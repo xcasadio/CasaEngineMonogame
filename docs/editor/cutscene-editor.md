@@ -370,7 +370,7 @@ Not captured: the real mouse drag, the typing in a field, the `Sound: on` state 
 
 ## Links
 
-- Engine guide: [cutscene_commandes_sequentielles_async_coroutine.md](../engine/cutscene_commandes_sequentielles_async_coroutine.md); a guide named `cutscenes.md` is next to it in `docs/engine/` and its architecture document is `docs/architecture/cutscenes.md`.
+- Engine guide: [cutscenes.md](../engine/cutscenes.md); reference of the actions: [cutscene_commandes_sequentielles_async_coroutine.md](../engine/cutscene_commandes_sequentielles_async_coroutine.md). Architecture: [cutscenes.md](../architecture/cutscenes.md).
 - Tutorial: [Cutscene](../tutorials/cutscene.md). Design notes: [cutscene-editor-design-notes.md](cutscene-editor-design-notes.md).
 - Spec: [cutscene-actions](../../openspec/specs/cutscene-actions/spec.md). Review: [retrodoc-review-cutscenes.md](../audits/retrodoc-review-cutscenes.md).
 - Related editor pages: [timeline-generic.md](timeline-generic.md) (the generic timeline control), [editor-inspector.md](editor-inspector.md), [editor-remote-control.md](editor-remote-control.md), [editor-message-boxes.md](editor-message-boxes.md).

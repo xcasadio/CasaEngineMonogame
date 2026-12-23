@@ -1,4 +1,4 @@
-# Architecture du contrôle Timeline : notes de conception
+# Timeline control architecture: design notes
 
 > **Status:** Design only
 > **Verified against:** `0d0ff91b6`
@@ -8,33 +8,33 @@
 
 > **Reading note:** the body below is kept as written and two passages are contradicted by the code today. Line 35 says that multiple selection is not built: `TimelineViewState.ExtraSelectedItemIds` exists (`CasaEngine.Editor/Controls/Timeline/TimelineViewState.cs:15`) and the Cutscene timeline is built with `multiSelect: true` (`CasaEngine.Editor/Controls/Cutscenes/CutsceneTimelineControl.cs:42`). Line 40 says that no consumer enables resizing: `CutsceneTimelinePanel` sets `CanResizeEnd = canResize` (`CasaEngine.Editor/Controls/CutsceneTimelinePanel.cs:1217`).
 
-L'état réel du contrôle est décrit dans [timeline_control_architecture.md](timeline_control_architecture.md). Chaque point ci-dessous a été cherché dans `CasaEngine.Editor/Controls/Timeline/` et n'y existe pas (lecture des fichiers du dossier).
+The actual state of the control is described in [timeline_control_architecture.md](timeline_control_architecture.md). Each point below was searched for in `CasaEngine.Editor/Controls/Timeline/` and does not exist there (reading of the files in the folder).
 
-## Coin supérieur gauche
+## Top-left corner
 
-Le `CornerHeader` n'affiche aujourd'hui que du texte (`Tracks` par défaut, `CornerHeaderText` pour le changer). Il pourrait accueillir plus tard des boutons globaux : ajouter une track, masquer toutes les tracks, verrouiller toutes les tracks, ouvrir un menu de configuration.
+The `CornerHeader` only shows text today (`Tracks` by default, `CornerHeaderText` to change it). It could later host global buttons: add a track, hide all tracks, lock all tracks, open a configuration menu.
 
-## En-têtes de pistes
+## Track headers
 
-Le `TrackHeaderPanel` affiche le nom de chaque piste, la sélection et le renommage en ligne. Il pourrait afficher en plus : l'icône du type de piste, un bouton mute, un bouton lock, un bouton visibility. `TimelineTrack` n'a que `Id`, `Label` et `IsEditable` (voir [timeline-generic-design-notes.md](timeline-generic-design-notes.md)).
+The `TrackHeaderPanel` shows the name of each track, the selection and the inline renaming. It could also show: the track type icon, a mute button, a lock button, a visibility button. `TimelineTrack` only has `Id`, `Label` and `IsEditable` (see [timeline-generic-design-notes.md](timeline-generic-design-notes.md)).
 
-## Overlays du viewport
+## Viewport overlays
 
-Le viewport dessine le fond, les rangées, la grille, la tête de lecture et les items (avec les états sélectionné, survolé, glissé). Il pourrait dessiner aussi, comme un canvas spécialisé plutôt qu'avec un overlay global posé au-dessus du contrôle (un overlay global complique le clipping, le calcul des coordonnées locales, le scroll horizontal, la synchronisation avec la règle, le hit testing et les interactions futures) :
+The viewport draws the background, the rows, the grid, the playhead and the items (with the selected, hovered and dragged states). It could also draw, as a specialized canvas rather than with a global overlay placed above the control (a global overlay complicates clipping, local coordinate computation, horizontal scrolling, synchronization with the ruler, hit testing and future interactions):
 
-- une ligne verticale sous la souris ;
-- des guides de drag.
+- a vertical line under the mouse;
+- drag guides.
 
-## Événement de vue
+## View event
 
-`TimelineControl` pourrait exposer un événement `ViewChanged` « si nécessaire » (changement de zoom ou de défilement). Il n'existe que `PixelsPerSecondChanged`.
+`TimelineControl` could expose a `ViewChanged` event "if needed" (zoom or scroll change). Only `PixelsPerSecondChanged` exists.
 
-## Évolutions envisagées
+## Envisioned evolutions
 
-- Zoom vertical.
-- Sélection multiple (la sélection est un seul item et une seule piste).
-- Pistes typées : audio, hitbox, particle, gameplay.
-- Undo/redo géré par le contrôle (l'annulation d'Animation2D est gérée par le panneau qui possède le document, pas par le contrôle).
-- Dirty flags dans le layout si celui-ci devient plus complexe.
-- Preview de l'animation pilotée par le contrôle (la preview d'Animation2D est pilotée par son panneau, le contrôle ne lit que le temps courant).
-- Pour les items avec durée : redimensionnement activé par un consommateur (`CanResizeStart` / `CanResizeEnd`, aucun consommateur actuel).
+- Vertical zoom.
+- Multiple selection (the selection is a single item and a single track).
+- Typed tracks: audio, hitbox, particle, gameplay.
+- Undo/redo handled by the control (the Animation2D undo is handled by the panel that owns the document, not by the control).
+- Dirty flags in the layout if it becomes more complex.
+- Animation preview driven by the control (the Animation2D preview is driven by its panel, the control only reads the current time).
+- For items with a duration: resizing enabled by a consumer (`CanResizeStart` / `CanResizeEnd`, no current consumer).

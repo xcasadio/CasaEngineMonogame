@@ -271,6 +271,7 @@ All taken on a temporary copy of `Projects/SpriteCutsceneSample`.
 - `content-browser-file-menu.png`: the right-click menu of `ring.sprite` in Details view: Open, Rename, Duplicate, Copy, Cut, Copy Path, Show in Explorer, Properties, Delete. The menu is drawn over the viewport; the row is highlighted.
 - `content-browser-folder-menu.png`: the menu of the folder `Animations`: the nine entries of a file plus the six Create entries; the last one runs to the bottom edge of the window.
 - `content-browser-inline-rename.png`: the rename box on the folder `Animations`, the whole name selected.
+- Not taken, to take by hand: the panel enlarged (the bottom tab group shows one row of cards only); the Grid view with a multiple selection (`Ctrl` + click) and the drop highlight during a drag; the Delete and Delete Items question boxes in Grid view; the preview tab of a fallback file (an image, a sound with Play and Stop); the Properties dialog (the automated capture showed the path of the temporary copy and was not kept).
 
 The grid capture comes from the start-up options. The others were taken after mouse clicks sent to the editor window by a script kept outside the repository (the Win32 call `mouse_event`) and `capture.window`; the editor offers no command to click.
 

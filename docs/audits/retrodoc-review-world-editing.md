@@ -379,7 +379,7 @@ Aucune relevée à la lecture. Cherché : avance par frame au lieu du temps éco
 - Hypothèses PSX (H) : 0
 - Doublons constatés (X) : 8
 - Doublons candidats (C) : 2
-- Défauts ajoutés le 2026-12-23, partie 8 (D21 à D26) : 6 (1 bloquant, 5 mineurs)
+- Défauts ajoutés le 2026-12-23, partie 8 (D21 à D27) : 7 (1 bloquant, 6 mineurs)
 
 ## 8. Défauts ajoutés pendant la vérification des documents
 
@@ -456,3 +456,16 @@ Aucune relevée à la lecture. Cherché : avance par frame au lieu du temps éco
   - C1 de cet audit ne relève que la double convention, pas l'aller-retour faux.
   - Le test `ComponentEditorInspectorTests.cs:57-59` ne vérifie que l'écriture, jamais la relecture.
 - Hypothèses : la même relecture touche peut-être d'autres appelants de `GetYawPitchRoll`. `rg` n'en trouve aucun hors de `TransformComponentEditor` (`rg GetYawPitchRoll --glob "*.cs"`).
+
+### D27 — Le commentaire XML d'`OverlayViewPipeline` décrit un symbole de compilation et une frontière d'assembly qui n'existent pas
+- Origine : relevé par la revue transversale finale (tâche 7.3), relu par le coordinateur à `2544a04f7`.
+- Gravité : mineur (commentaire faux, sans effet à l'exécution)
+- Fichier : `CasaEngine.Editor/Runtime/Rendering/OverlayViewPipeline.cs:16-19`
+- Symbole : `OverlayViewPipeline` (commentaire `<summary>`)
+- Preuve :
+  - Ligne 16 : « Active under the EDITOR compilation symbol only. » `rg "\bEDITOR\b" --glob "*.csproj" --glob "*.props" --glob "*.targets"` et `rg "#if .*\bEDITOR\b" --glob "*.cs"`, hors `MGUI/` et `NvgSharp/`, ne trouvent rien ; le fichier ne contient aucun `#if`.
+  - Lignes 17 à 19 : « the editor-only components (GridComponent, GizmoComponent, AxisComponent) are invoked indirectly via the injected action delegates so this assembly does not depend on them ». `GridComponent` et `AxisComponent` sont dans `CasaEngine.Editor/Runtime/DebugTools/`, le même projet que le pipeline ; `rg "class GizmoComponent\b"` ne trouve aucune classe de ce nom, celle du gizmo est `TransformGizmoComponent`.
+- Faits :
+  - Aucun symbole `EDITOR` ne conditionne ce pipeline : il est compilé avec le projet `CasaEngine.Editor` et actif dès qu'une vue le reçoit.
+  - La raison donnée aux délégués, ne pas dépendre de l'assembly des composants, ne tient plus : pipeline et composants sont dans le même projet.
+- Hypothèses : le commentaire date peut-être d'un temps où la classe était dans le runtime, ce que son namespace `CasaEngine.Framework.Rendering` suggère. L'historique git n'a pas été lu.

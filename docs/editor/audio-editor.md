@@ -16,7 +16,7 @@ Author the audio content of a project without writing code:
 - a **mixer** (`.audioMixer`): the bus tree of the project, with volumes, effects, sends and ducking, heard live in the editor;
 - a **profiler** (the "Audio" panel): the state of the audio backend and a level meter per bus.
 
-The runtime side is in [audio.md](../engine/audio.md); the mixer asset and the buses are explained there, this page only says how to edit them.
+The runtime side is in [audio.md](../engine/audio.md); the mixer asset and the buses are explained there, this page only says how to edit them. How the system is built is in [the architecture page](../architecture/audio.md).
 
 ## Prerequisites
 
@@ -190,6 +190,9 @@ Taken on a temporary copy of `Projects/CutsceneAudioLifetimeSample`; each row is
 - `audio-profiler-panel.png`: the Audio panel maximised, all meters at -inf (nothing was playing).
 
 The "Audio" panel could not be opened by `--activate-panel` or by a remote command (the panel is not in the default layout), so it was opened by a click on Windows > Audio sent by a script. The mixer document could not be opened remotely either; it was created by the Content Browser menu. These two captures are not replayable by `casa-editor` alone.
+
+Not taken, to take by hand: the mixer document with the live banner (`AudioMixerAsset` set in the project file) and the meters moving while a sound plays, the Audio panel with the meters moving, and the sound Inspector scrolled to the Playback and Spatial groups.
+
 ## Links
 
 - Engine guide: [audio.md](../engine/audio.md); the older reference [audio-system.md](../engine/audio-system.md).

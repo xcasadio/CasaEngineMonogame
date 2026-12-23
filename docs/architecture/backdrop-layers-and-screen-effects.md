@@ -6,7 +6,7 @@
 > **Summary:** How the six features (scrolling layers, cellular layers, effect quads, screen veil, screen feedback pass, frozen frame) are split into services without a GPU type and game components, in which order they update and draw inside a frame, which GPU states and render targets they touch, and where they meet the render pipeline and the views.
 > **Code:** `CasaEngine/Framework/Rendering/ScrollingLayers/`, `CellularLayers/`, `EffectQuads/`, `ScreenEffects/`, `ScreenFeedback/`, `FrozenFrames/`; `CasaEngine/Framework/Application/Components/` (`ScrollingLayerComponent`, `CellularLayerComponent`, `EffectQuadComponent`, `ScreenEffectComponent`, `FrozenFrameComponent`, `ScreenFeedbackComponent`); `CasaEngine/Framework/Rendering/RenderPipeline.cs` (`Render`, `PresentWithWindowFeedback`), `DefaultUICompositionService.cs`, `IPostUIOverlay.cs`, `PostUIOverlayOrder.cs`; `CasaEngine/Framework/Application/ComponentOrder.cs`, `CasaEngineGame.cs`
 
-The usage of each feature is in [the engine guide](../engine/backdrop-layers-and-screen-effects.md) and its detail pages. This document describes how they are built.
+The usage of each feature is in [the engine guide](../engine/backdrop-layers-and-screen-effects.md) and its detail pages. This document describes how they are built. One requirement of the spec [sprite-rendering](../../openspec/specs/sprite-rendering/spec.md), « Couches d'arrière-plan et quadrilatères libres », covers the PSX semi-transparency of the layers and the free quad.
 
 ## Solutions and projects
 

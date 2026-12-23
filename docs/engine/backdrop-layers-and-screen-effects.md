@@ -2,7 +2,7 @@
 
 > **Status:** Implemented
 > **Verified against:** `4696b8f74`
-> **Verification:** code, build, tests, demo
+> **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** Entry point of the system that draws what lies behind, between and over a 2D scene without being an entity: scrolling layers, cellular layers, effect quads, the screen veil (fade and wipe), the screen feedback pass and the frozen frame. For each feature it says what it is for, which service the game drives and when, and links the page that details it.
 > **Code:** `CasaEngine/Framework/Rendering/ScrollingLayers/`, `CasaEngine/Framework/Rendering/CellularLayers/`, `CasaEngine/Framework/Rendering/EffectQuads/`, `CasaEngine/Framework/Rendering/ScreenEffects/`, `CasaEngine/Framework/Rendering/ScreenFeedback/`, `CasaEngine/Framework/Rendering/FrozenFrames/`, `CasaEngine/Framework/Application/Components/` (`ScrollingLayerComponent`, `CellularLayerComponent`, `EffectQuadComponent`, `ScreenEffectComponent`, `FrozenFrameComponent`, `ScreenFeedbackComponent`), `CasaEngine/Framework/Application/ComponentOrder.cs`
 
@@ -131,6 +131,7 @@ The snippets of the veil, the feedback pass and the frozen frame are in their pa
   ![The screen feedback demo: an orange left half and a blue right half, four squares and a four-colour marker at the top left](../images/engine/backdrop-layers-and-screen-effects-screen-feedback.png)
 - Tests: 397 tests of `CasaEngine.Tests/Rendering/` (`CellularLayers`, `EffectQuads`, `FrozenFrames`, `ScreenEffects`, `ScreenFeedback`, `ScrollingLayers`) passed on 2026-12-23. They check what is submitted and the state, not the pixels, except the GPU tests of the feedback pass.
 - No demo of effect quads exists in `CasaEngine.Demos`.
+- Not captured, to take by hand: a frozen frame that stays frozen while the scene changes behind it (it needs a timed capture in the middle of the sequence); the screen feedback effect applied on a step tour; the fade and the wipe of the screen veil (no demo was captured); scrolling layers with a PSX semi-transparency mode (the `PsxBackdropLayers` content, which no demo uses).
 
 ## Editor integration
 

@@ -6,74 +6,74 @@
 > **Summary:** Specification passages for the particle system that the code does not contain: stackable modules, GPU simulation, overrides, advanced editor features, modern-engine feature catalogue, performance budgets and the roadmap beyond the fixed-module CPU V1.
 > **Code:** none yet; the built V1 is described in [particle-system-features.md](particle-system-features.md) and the V2 direction in [particle-system-v1-v2-migration.md](particle-system-v1-v2-migration.md)
 
-Ces passages sont repris de la specification fonctionnelle d'origine. Ils decrivent ce que le code ne contient pas. Quand un passage recoupe une fonctionnalite deja construite (flipbook, presets, undo/redo, hot reload), la description du document principal fait foi.
+These passages are taken from the original functional specification. They describe what the code does not contain. When a passage overlaps a feature that is already built (flipbook, presets, undo/redo, hot reload), the description in the main document prevails.
 
 ---
 
 ## V1 specification items that the code does not contain
 
-- Stop action : `None`, `DisableComponent`, `DestroyEntity`, `NotifyOnly` (aucune `StopAction` dans le code).
-- Prewarm simple pour les effets continus, comme feu ou fumee.
-- Seed aleatoire optionnelle exposee a l'authoring : le seed n'est qu'un parametre du constructeur de `ParticleRuntimeInstance` (defaut 1).
-- Custom data V1 optionnelle : `float Custom0`, `float Custom1`.
-- Rotation over lifetime (seule l'`AngularVelocity` constante existe).
-- Culling : option `AlwaysVisible` branchee sur le culling camera, et pause de la simulation quand l'effet est culle (le flag `AlwaysVisible` est stocke et expose mais aucun code de culling ne le lit).
-- `ParticleMaterial` (texture, blend mode, shader/effect optionnel) : le module de rendu de l'emetteur porte directement ces champs, sans objet materiau.
-- Reutilisation de `ParticleRuntimeInstance` par un pool pour les effets frequents.
-- Rendu 2D sprite distinct du billboard 3D : `ParticleRenderMode.Sprite` existe dans l'enum et est serialise, mais le renderer dessine toujours des billboards face camera.
+- Stop action: `None`, `DisableComponent`, `DestroyEntity`, `NotifyOnly` (no `StopAction` in the code).
+- Simple prewarm for continuous effects, such as fire or smoke.
+- Optional random seed exposed to authoring: the seed is only a parameter of the `ParticleRuntimeInstance` constructor (default 1).
+- Optional V1 custom data: `float Custom0`, `float Custom1`.
+- Rotation over lifetime (only the constant `AngularVelocity` exists).
+- Culling: `AlwaysVisible` option wired to the camera culling, and simulation pause when the effect is culled (the `AlwaysVisible` flag is stored and exposed but no culling code reads it).
+- `ParticleMaterial` (texture, blend mode, optional shader/effect): the emitter render module carries these fields directly, without a material object.
+- Reuse of `ParticleRuntimeInstance` through a pool for frequent effects.
+- 2D sprite rendering distinct from the 3D billboard: `ParticleRenderMode.Sprite` exists in the enum and is serialized, but the renderer always draws camera-facing billboards.
 
 ---
 
-## Modules empilables
+## Stackable modules
 
 ### ParticleModifier / Module
 
-Bloc de comportement appliqué aux particules.
+Behavior block applied to the particles.
 
-Exemples :
+Examples:
 
-- `GravityModifier` ;
-- `DragModifier` ;
-- `ColorOverLifetimeModifier` ;
-- `SizeOverLifetimeModifier` ;
-- `VelocityOverLifetimeModifier` ;
-- `RotationOverLifetimeModifier` ;
+- `GravityModifier`;
+- `DragModifier`;
+- `ColorOverLifetimeModifier`;
+- `SizeOverLifetimeModifier`;
+- `VelocityOverLifetimeModifier`;
+- `RotationOverLifetimeModifier`;
 - `CollisionModifier`.
 
-Pour la V1, les modifiers peuvent être codés sous forme de propriétés simples. Pour les versions avancées, ils deviennent des modules empilables comme dans les moteurs modernes.
+For V1, the modifiers can be coded as simple properties. For the advanced versions, they become stackable modules as in modern engines.
 
 ---
 
-## CPU d'abord, GPU ensuite
+## CPU first, GPU later
 
-### 3.3 CPU d’abord, GPU ensuite
+### 3.3 CPU first, GPU later
 
-Pour CasaEngine / MonoGame, la V1 doit être **CPU based**.
+For CasaEngine / MonoGame, V1 must be **CPU based**.
 
-Raisons :
+Reasons:
 
-- plus simple à debugger ;
-- plus simple à sérialiser ;
-- plus simple à prévisualiser dans l’éditeur ;
-- suffisant pour une V1 2D/3D billboard ;
-- compatible avec tous les backends MonoGame.
+- simpler to debug;
+- simpler to serialize;
+- simpler to preview in the editor;
+- sufficient for a 2D/3D billboard V1;
+- compatible with all MonoGame backends.
 
-Ensuite, l’évolution moderne peut ajouter :
+Then, the modern evolution can add:
 
-- rendu instancié GPU ;
-- simulation GPU optionnelle ;
-- compute shaders seulement si le backend choisi le supporte réellement ;
-- fallback CPU obligatoire.
-
----
+- GPU instanced rendering;
+- optional GPU simulation;
+- compute shaders only if the chosen backend really supports them;
+- mandatory CPU fallback.
 
 ---
 
-## Fenetre d'edition dediee
+---
 
-### 5.2 Fenêtre d’édition Particle Editor
+## Dedicated editing window
 
-Une fenêtre dédiée doit contenir :
+### 5.2 Particle Editor editing window
+
+A dedicated window must contain:
 
 ```text
 +---------------------------------------------------------------+
@@ -81,7 +81,7 @@ Une fenêtre dédiée doit contenir :
 +-------------------------+-------------------------------------+
 | Emitters list           | Preview viewport                    |
 | - Smoke                 |                                     |
-| - Sparks                |        effet en temps réel           |
+| - Sparks                |        real-time effect             |
 | - Flash                 |                                     |
 +-------------------------+-------------------------------------+
 | Properties / Modules                                          |
@@ -93,41 +93,41 @@ Une fenêtre dédiée doit contenir :
 
 ---
 
-## Fonctionnalites d'edition non construites
+## Editing features not built
 
-Preview : fond transparent, noir, gris ou checkerboard ; afficher/masquer la grille ; camera 2D et/ou orbit camera 3D ; affichage du nombre de draw calls estime (le panneau de preview affiche deja particules vivantes, mortes, emises, tuees, max atteint et un temps CPU).
+Preview: transparent, black, gray or checkerboard background; show/hide the grid; 2D camera and/or 3D orbit camera; display of the estimated draw call count (the preview panel already shows live, dead, emitted and killed particles, the maximum reached and a CPU time).
 
-Edition des proprietes : start delay, parametres de forme (rayon, taille, angle, emission depuis la surface), rotation, angular velocity, gravity, drag, simulation space, render mode, sort mode, depth test/write, render queue, layer et `AlwaysVisible` sont serialises mais n'ont pas de champ dans l'inspecteur de `ParticleAssetInspectorPanel`. Duplication d'emetteurs, copier/coller de courbe, de gradient ou de module, recherche de proprietes, reset aux valeurs par defaut.
+Property editing: start delay, shape parameters (radius, size, angle, emission from the surface), rotation, angular velocity, gravity, drag, simulation space, render mode, sort mode, depth test/write, render queue, layer and `AlwaysVisible` are serialized but have no field in the `ParticleAssetInspectorPanel` inspector. Emitter duplication, copy/paste of a curve, gradient or module, property search, reset to default values.
 
-Fonctionnalités avancées :
+Advanced features:
 
-- tangentes ;
-- interpolation smooth ;
-- bezier ;
-- édition multi-courbes ;
-- zoom/pan dans le graphe ;
-- snapping ;
-- preview de valeur sous le curseur.
+- tangents;
+- smooth interpolation;
+- bezier;
+- multi-curve editing;
+- zoom/pan in the graph;
+- snapping;
+- value preview under the cursor.
 
-### 5.8 Intégration PropertyGrid
+### 5.8 PropertyGrid integration
 
-Le système doit être compatible avec la future `PropertyGrid` CasaEngine/MGUI.
+The system must be compatible with the future CasaEngine/MGUI `PropertyGrid`.
 
-Contraintes :
+Constraints:
 
-- édition temps réel ;
-- pas d’allocation excessive à chaque frame ;
-- binding propre des propriétés ;
-- undo/redo ;
-- reset valeur par défaut ;
-- indication des overrides ;
-- validation des ranges.
+- real-time editing;
+- no excessive allocation on each frame;
+- clean property binding;
+- undo/redo;
+- reset to default value;
+- indication of overrides;
+- range validation.
 
 ---
 
-## Versioning et overrides
+## Versioning and overrides
 
-Prévoir des migrations :
+Plan migrations:
 
 ```csharp
 public interface IAssetMigration
@@ -140,7 +140,7 @@ public interface IAssetMigration
 
 ### 6.4 Overrides
 
-Dès la V1 ou V1.5, prévoir la notion d’override :
+From V1 or V1.5, plan the notion of override:
 
 ```json
 "overrides": {
@@ -149,46 +149,46 @@ Dès la V1 ou V1.5, prévoir la notion d’override :
 }
 ```
 
-Cela permettra :
+This will allow:
 
-- d’utiliser le même effet avec des variations ;
-- de modifier un effet par instance ;
-- de préparer un système de prefab.
+- using the same effect with variations;
+- modifying an effect per instance;
+- preparing a prefab system.
 
 ---
 
-## 7.2 V1.5 — Qualité de production (éléments non construits)
+## 7.2 V1.5 — Production quality (elements not built)
 
-Objectif : rendre le système confortable et fiable. Fonctionnalités restantes :
+Goal: make the system comfortable and reliable. Remaining features:
 
-- duplication d’émetteurs ;
-- drag & drop de textures ;
-- édition avancée des courbes ;
-- édition avancée des gradients ;
-- billboards orientés velocity ;
-- alignement caméra / monde / velocity ;
-- préchauffage stable ;
-- deterministic mode avec seed ;
-- profiling détaillé.
+- emitter duplication;
+- texture drag & drop;
+- advanced curve editing;
+- advanced gradient editing;
+- velocity-oriented billboards;
+- camera / world / velocity alignment;
+- stable prewarm;
+- deterministic mode with seed;
+- detailed profiling.
 
-## 7.3 V2 — Système modulaire
+## 7.3 V2 — Modular system
 
-Objectif : passer d’un système à propriétés fixes vers un système extensible.
+Goal: move from a fixed-property system to an extensible system.
 
-Fonctionnalités :
+Features:
 
-- modules empilables ;
-- catégories de modules : Spawn, Initialize, Update, Render ;
-- ordre de modules visible dans l’éditeur ;
-- activation/désactivation par module ;
-- presets de modules ;
-- paramètres exposés ;
-- système de blackboard/parameters ;
-- bindings vers gameplay : intensité, couleur, taille, direction ;
-- modules custom C# ;
-- API d’extension editor/runtime.
+- stackable modules;
+- module categories: Spawn, Initialize, Update, Render;
+- module order visible in the editor;
+- per-module enable/disable;
+- module presets;
+- exposed parameters;
+- blackboard/parameters system;
+- gameplay bindings: intensity, color, size, direction;
+- custom C# modules;
+- editor/runtime extension API.
 
-Exemple de stack :
+Stack example:
 
 ```text
 Emitter: Sparks
@@ -210,85 +210,85 @@ Emitter: Sparks
     - Sprite Billboard Renderer
 ```
 
-## 7.4 V2.5 — Effets composés et événements
+## 7.4 V2.5 — Composite effects and events
 
-Objectif : créer des effets complexes sans code gameplay spécifique.
+Goal: create complex effects without specific gameplay code.
 
-Fonctionnalités :
+Features:
 
-- sub emitters ;
-- event on spawn ;
-- event on death ;
-- event on collision ;
-- spawn child particles ;
-- trails simples ;
-- ribbons ;
-- particules attachées à bones/sockets ;
-- émission depuis mesh ;
-- émission depuis texture/mask ;
-- collisions simples avec sol/plan ;
-- collisions avec primitives ;
-- callbacks gameplay optionnels.
+- sub emitters;
+- event on spawn;
+- event on death;
+- event on collision;
+- spawn child particles;
+- simple trails;
+- ribbons;
+- particles attached to bones/sockets;
+- emission from a mesh;
+- emission from a texture/mask;
+- simple collisions with ground/plane;
+- collisions with primitives;
+- optional gameplay callbacks.
 
-Exemples :
+Examples:
 
-- une particule d’étincelle meurt → spawn mini flash ;
-- une goutte touche le sol → spawn splash ;
-- un projectile laisse une ribbon trail ;
-- un mesh brûle → émission depuis ses vertices.
+- a spark particle dies → spawn a mini flash;
+- a drop touches the ground → spawn a splash;
+- a projectile leaves a ribbon trail;
+- a mesh burns → emission from its vertices.
 
-## 7.5 V3 — Rendu avancé
+## 7.5 V3 — Advanced rendering
 
-Objectif : obtenir un rendu proche des moteurs modernes.
+Goal: obtain a rendering close to modern engines.
 
-Fonctionnalités :
+Features:
 
-- soft particles avec depth buffer ;
-- distortion / refraction ;
-- normal mapped particles ;
-- lit particles ;
-- shadow receiving optionnel ;
-- particles affected by lights ;
-- emissive particles ;
-- bloom-friendly HDR color ;
-- depth fading ;
-- camera fading ;
-- GPU instancing ;
-- sorting par matériau/render queue ;
-- atlas packing ;
-- ribbon renderer robuste ;
-- mesh particles ;
-- decal particles ;
-- volumetric-like particles via slicing ou impostors ;
-- interaction avec la pipeline forward/deferred.
+- soft particles with depth buffer;
+- distortion / refraction;
+- normal mapped particles;
+- lit particles;
+- optional shadow receiving;
+- particles affected by lights;
+- emissive particles;
+- bloom-friendly HDR color;
+- depth fading;
+- camera fading;
+- GPU instancing;
+- sorting by material/render queue;
+- atlas packing;
+- robust ribbon renderer;
+- mesh particles;
+- decal particles;
+- volumetric-like particles via slicing or impostors;
+- interaction with the forward/deferred pipeline.
 
-## 7.6 V4 — Simulation avancée / GPU
+## 7.6 V4 — Advanced simulation / GPU
 
-Objectif : supporter des volumes de particules élevés.
+Goal: support high particle volumes.
 
-Fonctionnalités :
+Features:
 
-- simulation GPU optionnelle ;
-- compute shader backend si disponible ;
-- fallback CPU ;
-- millions de particules pour effets non gameplay ;
-- simulation en texture/buffer ;
-- collisions depth buffer ;
-- vector fields ;
-- turbulence/noise fields ;
-- attractors/repulsors ;
-- curl noise ;
-- signed distance fields optionnels ;
-- LOD automatique ;
-- fixed timestep optionnel ;
-- simulation cache pour cinématiques.
+- optional GPU simulation;
+- compute shader backend if available;
+- CPU fallback;
+- millions of particles for non-gameplay effects;
+- simulation in texture/buffer;
+- depth buffer collisions;
+- vector fields;
+- turbulence/noise fields;
+- attractors/repulsors;
+- curl noise;
+- optional signed distance fields;
+- automatic LOD;
+- optional fixed timestep;
+- simulation cache for cinematics.
 
 
 ---
 
-## 8. Fonctionnalités avancées à prévoir
+## 8. Advanced features to plan
 
-### 8.1 Modules modernes
+### 8.1 Modern modules
 
 #### Spawn modules
 
@@ -349,90 +349,90 @@ Fonctionnalités :
 - Light renderer.
 - UI renderer.
 
-### 8.2 Champs de force
+### 8.2 Force fields
 
-Types de forces :
+Force types:
 
-- directionnelle ;
-- point attractor ;
-- point repulsor ;
-- vortex ;
-- turbulence ;
-- wind zone ;
-- noise field ;
-- vector field importé ;
+- directional;
+- point attractor;
+- point repulsor;
+- vortex;
+- turbulence;
+- wind zone;
+- noise field;
+- imported vector field;
 - gravity well.
 
-Ces forces peuvent être :
+These forces can be:
 
-- globales à la scène ;
-- locales à un effet ;
-- attachées à une entité ;
-- limitées par volume.
+- global to the scene;
+- local to an effect;
+- attached to an entity;
+- limited by volume.
 
 ### 8.3 Collisions
 
-Niveaux possibles :
+Possible levels:
 
 #### V1
 
-- pas de collision ou collision plan simple.
+- no collision or simple plane collision.
 
 #### V2
 
-- collision avec plan ;
-- collision avec AABB/sphere ;
-- kill on collision ;
-- bounce ;
-- dampening ;
+- collision with a plane;
+- collision with AABB/sphere;
+- kill on collision;
+- bounce;
+- dampening;
 - spawn event on collision.
 
 #### V3
 
-- collision avec physics world ;
-- collision depth buffer ;
-- collision heightmap/tilemap ;
-- collision signed distance field.
+- collision with the physics world;
+- depth buffer collision;
+- heightmap/tilemap collision;
+- signed distance field collision.
 
-### 8.4 Trails et ribbons
+### 8.4 Trails and ribbons
 
-Fonctionnalités :
+Features:
 
-- trail par particule ;
-- ribbon entre particules ;
-- width over lifetime ;
-- color over lifetime ;
-- texture tiling ;
-- UV scrolling ;
-- smoothing ;
-- max segments ;
-- lifetime des segments ;
-- alignement caméra ;
-- mode projectile/tracer.
+- per-particle trail;
+- ribbon between particles;
+- width over lifetime;
+- color over lifetime;
+- texture tiling;
+- UV scrolling;
+- smoothing;
+- max segments;
+- segment lifetime;
+- camera alignment;
+- projectile/tracer mode.
 
 
-### 8.5 Flipbooks : éléments non construits
+### 8.5 Flipbooks: elements not built
 
-- loop animation ;
-- random row ;
-- blending entre frames optionnel.
+- loop animation;
+- random row;
+- optional blending between frames.
 
-### 8.6 Particules éclairées
+### 8.6 Lit particles
 
-Fonctionnalités avancées :
+Advanced features:
 
-- particules unlit ;
-- particules lit ;
-- normal map ;
-- roughness/metallic optionnels ;
-- contribution aux light buffers ;
-- particules emissive ;
-- lien avec bloom ;
-- light spawn temporaire, par exemple flash d’explosion.
+- unlit particles;
+- lit particles;
+- normal map;
+- optional roughness/metallic;
+- contribution to the light buffers;
+- emissive particles;
+- link with bloom;
+- temporary light spawn, for example an explosion flash.
 
-### 8.7 Interaction avec le gameplay
+### 8.7 Interaction with gameplay
 
-Le système doit exposer une API claire :
+The system must expose a clear API:
 
 ```csharp
 particleSystem.Play();
@@ -444,45 +444,45 @@ particleSystem.Emit(25);
 particleSystem.EmitAt(position, count: 10);
 ```
 
-Fonctionnalités :
+Features:
 
-- paramètres exposés ;
-- overrides runtime ;
-- trigger burst depuis code ;
-- callbacks optionnels ;
-- pas de dépendance gameplay dans le coeur du système.
-
----
+- exposed parameters;
+- runtime overrides;
+- burst trigger from code;
+- optional callbacks;
+- no gameplay dependency in the core of the system.
 
 ---
 
-### 9.2 Systèmes runtime
+---
 
-Créer des systèmes dédiés :
+### 9.2 Runtime systems
+
+Create dedicated systems:
 
 ```text
 ParticleSystemManager
-  - crée/détruit les instances runtime
-  - update simulation
-  - gère pooling
-  - expose API globale
+  - creates/destroys the runtime instances
+  - updates the simulation
+  - handles pooling
+  - exposes the global API
 
 ParticleRenderSystem
-  - collecte les render packets
-  - trie par caméra/render queue/material
-  - remplit les buffers
-  - exécute les draw calls
+  - collects the render packets
+  - sorts by camera/render queue/material
+  - fills the buffers
+  - runs the draw calls
 
 ParticleEditorService
-  - preview isolée
+  - isolated preview
   - gizmos
   - thumbnails
   - hot reload
 ```
 
-### 9.3 Pipeline de rendu
+### 9.3 Rendering pipeline
 
-Intégration souhaitée :
+Desired integration:
 
 ```text
 Opaque geometry
@@ -492,52 +492,52 @@ Particles alpha blended
 Particles additive
 Distortion particles
 Post-processing / bloom
-UI particles optionnelles
+Optional UI particles
 ```
 
-À prévoir selon le moteur :
+To plan depending on the engine:
 
-- render queues ;
-- blend states partagés ;
-- depth buffer accessible ;
-- camera-specific particle collection ;
-- tri par distance pour transparence ;
-- mode UI particles rendu dans MGUI ou overlay.
+- render queues;
+- shared blend states;
+- accessible depth buffer;
+- camera-specific particle collection;
+- distance sorting for transparency;
+- UI particles mode rendered in MGUI or overlay.
 
-### 9.4 Multi-caméras et éditeur
+### 9.4 Multi-camera and editor
 
-Le système doit marcher avec :
+The system must work with:
 
-- caméra jeu ;
-- caméra éditeur ;
-- plusieurs viewports ;
-- preview asset isolée ;
-- split screen ;
-- rendu dans texture pour l’éditeur.
+- game camera;
+- editor camera;
+- several viewports;
+- isolated asset preview;
+- split screen;
+- render to texture for the editor.
 
-Une instance runtime ne doit pas être liée à une seule caméra. Le rendu doit produire des données consommables par chaque caméra.
+A runtime instance must not be bound to a single camera. The rendering must produce data that each camera can consume.
 
 ---
 
 ## 10. Performance
 
-### 10.1 Règles de base
+### 10.1 Base rules
 
-- Aucune allocation par frame en simulation.
-- Tableaux préalloués.
-- Freelist pour particules mortes.
-- Max particles strict.
-- Batch par texture/material/blend mode.
-- Culling avant rendu.
-- Update seulement les instances actives.
-- Éviter LINQ dans les boucles runtime.
-- Éviter les delegates/events par particule.
-- Utiliser des structs simples pour les particules.
-- Mesurer simulation time et render time.
+- No per-frame allocation in the simulation.
+- Preallocated arrays.
+- Freelist for dead particles.
+- Strict max particles.
+- Batch by texture/material/blend mode.
+- Culling before rendering.
+- Update only the active instances.
+- Avoid LINQ in runtime loops.
+- Avoid delegates/events per particle.
+- Use simple structs for the particles.
+- Measure simulation time and render time.
 
-### 10.2 Budgets recommandés
+### 10.2 Recommended budgets
 
-Définir des budgets par qualité :
+Define budgets per quality level:
 
 ```text
 Low quality:
@@ -553,45 +553,45 @@ High quality:
   max per effect: 10 000+
 ```
 
-Ces valeurs dépendent fortement du rendu, du tri, du backend et du hardware.
+These values depend heavily on the rendering, the sorting, the backend and the hardware.
 
-### 10.3 Profiling éditeur
+### 10.3 Editor profiling
 
-Afficher dans le Particle Editor :
+Display in the Particle Editor:
 
-- particules vivantes ;
-- particules émises par seconde ;
-- particules mortes par seconde ;
-- max particles atteint ;
-- simulation CPU time ;
-- render CPU time ;
-- draw calls ;
-- nombre de matériaux/textures ;
-- mémoire estimée ;
-- overdraw approximatif si possible.
+- live particles;
+- particles emitted per second;
+- particles dead per second;
+- max particles reached;
+- simulation CPU time;
+- render CPU time;
+- draw calls;
+- number of materials/textures;
+- estimated memory;
+- approximate overdraw if possible.
 
 ### 10.4 LOD
 
-Fonctionnalités avancées :
+Advanced features:
 
-- réduire rate over time avec la distance ;
-- réduire max particles ;
-- désactiver certains émetteurs ;
-- changer texture/material ;
-- désactiver collisions ;
-- désactiver lighting ;
-- remplacer par sprite impostor ;
-- cull complet au-delà d’une distance.
+- reduce rate over time with distance;
+- reduce max particles;
+- disable some emitters;
+- change texture/material;
+- disable collisions;
+- disable lighting;
+- replace with a sprite impostor;
+- full cull beyond a distance.
 
 ---
 
-## 11. UX éditeur moderne
+## 11. Modern editor UX
 
-### 11.1 Organisation des propriétés
+### 11.1 Property organization
 
-L’éditeur doit éviter un énorme panneau plat.
+The editor must avoid a huge flat panel.
 
-Organisation recommandée :
+Recommended organization:
 
 ```text
 Particle Effect
@@ -608,46 +608,46 @@ Particle Effect
       Debug
 ```
 
-### 11.2 Recherche et filtres
+### 11.2 Search and filters
 
-Fonctionnalités utiles :
+Useful features:
 
-- recherche de propriété ;
-- masquer propriétés avancées ;
-- afficher seulement les valeurs modifiées ;
-- afficher seulement les modules actifs ;
-- favoris ;
+- property search;
+- hide advanced properties;
+- show only modified values;
+- show only active modules;
+- favorites;
 - reset section.
 
 
-### Presets non construits
+### Presets not built
 
-Presets d'effets : Explosion, Magic hit, Rain, Snow, Dust footstep, Projectile trail, UI sparkle (l'editeur propose Default, Fire Loop, Smoke Puff, Spark Burst).
+Effect presets: Explosion, Magic hit, Rain, Snow, Dust footstep, Projectile trail, UI sparkle (the editor offers Default, Fire Loop, Smoke Puff, Spark Burst).
 
-Presets de modules : fade out alpha ; grow then shrink ; gravity sparks ; smoke upward drift ; fire gradient ; additive magic glow.
+Module presets: fade out alpha; grow then shrink; gravity sparks; smoke upward drift; fire gradient; additive magic glow.
 
 ### 11.5 Timeline
 
-Même en V1, une timeline simple est utile :
+Even in V1, a simple timeline is useful:
 
-- duration ;
-- start delay ;
-- bursts ;
-- curseur de temps ;
-- loop region ;
-- markers d’événements.
+- duration;
+- start delay;
+- bursts;
+- time cursor;
+- loop region;
+- event markers.
 
-Version avancée :
+Advanced version:
 
-- scrub temporel ;
-- simulation cache ;
-- visualisation des bursts ;
-- events ;
-- synchronisation audio/cutscene.
+- time scrub;
+- simulation cache;
+- burst visualization;
+- events;
+- audio/cutscene synchronization.
 
 ---
 
-## 12. API minimale recommandée
+## 12. Recommended minimal API
 
 ### 12.1 Runtime API
 
@@ -693,110 +693,110 @@ public interface IParticleEffectSerializer
 }
 ```
 
-### Phase 8 — V2 modulaire
+### Phase 8 — Modular V2
 
-- ⬜ Introduire interface `IParticleModule`.
-- ⬜ Séparer modules Spawn/Initialize/Update/Render.
-- ⬜ Ajouter ordre de modules éditable.
-- ⬜ Ajouter activation/désactivation de modules.
-- ⬜ Ajouter paramètres exposés.
-- ⬜ Ajouter bindings runtime.
-- ⬜ Ajouter modules custom C#.
+- ⬜ Introduce the `IParticleModule` interface.
+- ⬜ Separate the Spawn/Initialize/Update/Render modules.
+- ⬜ Add an editable module order.
+- ⬜ Add module enabling/disabling.
+- ⬜ Add exposed parameters.
+- ⬜ Add runtime bindings.
+- ⬜ Add custom C# modules.
 
-### Phase 9 — Rendu avancé
+### Phase 9 — Advanced rendering
 
-- ⬜ Ajouter stretched billboard.
-- ⬜ Ajouter velocity alignment.
-- ⬜ Ajouter soft particles.
-- ⬜ Ajouter distortion.
-- ⬜ Ajouter trails.
-- ⬜ Ajouter ribbons.
-- ⬜ Ajouter mesh particles.
-- ⬜ Ajouter particles lit/emissive.
+- ⬜ Add stretched billboard.
+- ⬜ Add velocity alignment.
+- ⬜ Add soft particles.
+- ⬜ Add distortion.
+- ⬜ Add trails.
+- ⬜ Add ribbons.
+- ⬜ Add mesh particles.
+- ⬜ Add lit/emissive particles.
 
-### Phase 10 — Simulation avancée
+### Phase 10 — Advanced simulation
 
-- ⬜ Ajouter collisions simples.
-- ⬜ Ajouter sub emitters.
-- ⬜ Ajouter events on death/collision.
-- ⬜ Ajouter forces locales.
-- ⬜ Ajouter turbulence/noise.
-- ⬜ Ajouter LOD.
-- ⬜ Ajouter GPU instancing.
-- ⬜ Étudier simulation GPU selon backend MonoGame.
+- ⬜ Add simple collisions.
+- ⬜ Add sub emitters.
+- ⬜ Add events on death/collision.
+- ⬜ Add local forces.
+- ⬜ Add turbulence/noise.
+- ⬜ Add LOD.
+- ⬜ Add GPU instancing.
+- ⬜ Study GPU simulation depending on the MonoGame backend.
 
 
 ---
 
-## 16. Points d’attention spécifiques à MonoGame
+## 16. MonoGame-specific points of attention
 
 ### 16.1 SpriteBatch
 
-`SpriteBatch` est pratique pour commencer, surtout en 2D, mais il ne doit pas devenir la seule architecture de rendu des particules.
+`SpriteBatch` is convenient to start with, especially in 2D, but it must not become the only particle rendering architecture.
 
-Limites à anticiper :
+Limits to anticipate:
 
-- moins de contrôle sur les données par particule ;
-- tri et batching limités par les modes SpriteBatch ;
-- shaders plus spécifiques plus difficiles à organiser ;
-- transition vers ribbons/mesh particles moins naturelle.
+- less control over per-particle data;
+- sorting and batching limited by the SpriteBatch modes;
+- more specific shaders harder to organize;
+- transition to ribbons/mesh particles less natural.
 
-Approche recommandée :
+Recommended approach:
 
-- V1 : SpriteBatch accepté pour 2D/simple ;
-- V1/V2 : créer un renderer particule dédié avec vertex buffers dynamiques ;
-- V2+ : envisager instancing pour les billboards ;
-- V4 : étudier GPU simulation seulement si le backend CasaEngine le permet.
+- V1: SpriteBatch accepted for 2D/simple;
+- V1/V2: create a dedicated particle renderer with dynamic vertex buffers;
+- V2+: consider instancing for the billboards;
+- V4: study GPU simulation only if the CasaEngine backend allows it.
 
 ### 16.2 DynamicVertexBuffer
 
-Pour les particules 3D billboard, générer des quads dynamiques est une bonne étape intermédiaire :
+For 3D billboard particles, generating dynamic quads is a good intermediate step:
 
-- un vertex buffer dynamique ;
-- un index buffer partagé ;
-- 4 vertices par particule ;
-- 6 indices par particule ;
-- tri côté CPU si nécessaire ;
-- batch par material/blend mode.
+- one dynamic vertex buffer;
+- one shared index buffer;
+- 4 vertices per particle;
+- 6 indices per particle;
+- CPU-side sorting if needed;
+- batch by material/blend mode.
 
-### 16.3 Shaders MGFX
+### 16.3 MGFX shaders
 
-Prévoir plusieurs effets/shaders :
+Plan several effects/shaders:
 
-- particle unlit alpha ;
-- particle additive ;
-- particle flipbook ;
-- particle soft ;
-- particle distortion ;
+- particle unlit alpha;
+- particle additive;
+- particle flipbook;
+- particle soft;
+- particle distortion;
 - particle lit.
 
-Ne pas tout faire dans un shader unique trop complexe en V1.
+Do not do everything in a single, too complex shader in V1.
 
 ---
 
-## 17. Recommandation de design final
+## 17. Final design recommendation
 
-Pour CasaEngine, la meilleure trajectoire est :
+For CasaEngine, the best trajectory is:
 
-1. **V1 CPU simple mais propre**, avec asset, component, emitters, curves, gradients, preview editor et JSON.
-2. **V1.5 production-ready**, avec undo/redo, presets, thumbnails, hot reload, flipbooks et profiling.
-3. **V2 modulaire**, avec modules empilables et paramètres exposés.
-4. **V3 rendu avancé**, avec trails, ribbons, soft particles, distortion, lit particles.
-5. **V4 GPU/large scale**, uniquement après avoir une base CPU fiable et un renderer dédié.
+1. **Simple but clean CPU V1**, with asset, component, emitters, curves, gradients, editor preview and JSON.
+2. **Production-ready V1.5**, with undo/redo, presets, thumbnails, hot reload, flipbooks and profiling.
+3. **Modular V2**, with stackable modules and exposed parameters.
+4. **Advanced rendering V3**, with trails, ribbons, soft particles, distortion, lit particles.
+5. **GPU/large scale V4**, only after having a reliable CPU base and a dedicated renderer.
 
-La priorité doit être l’ergonomie éditeur : un système de particules sans preview, courbes, gradients, presets et hot reload sera techniquement utilisable, mais peu productif.
+The priority must be editor ergonomics: a particle system without preview, curves, gradients, presets and hot reload will be technically usable, but not very productive.
 
 ---
 
-## 18. Références d’inspiration
+## 18. Inspiration references
 
-Ces références servent à aligner la spec sur des concepts utilisés dans des moteurs actuels :
+These references serve to align the spec with concepts used in current engines:
 
-- Unity Particle System modules : https://docs.unity3d.com/6000.4/Documentation/Manual/ParticleSystemModules.html
-- Unity Visual Effect Graph contexts : https://docs.unity3d.com/Packages/com.unity.visualeffectgraph%4017.0/manual/Contexts.html
-- Unreal Engine Niagara overview : https://dev.epicgames.com/documentation/unreal-engine/overview-of-niagara-effects-for-unreal-engine
-- Unreal Engine Niagara key concepts : https://dev.epicgames.com/documentation/unreal-engine/key-concepts-in-niagara-effects-for-unreal-engine
-- Godot GPUParticles3D : https://docs.godotengine.org/en/stable/classes/class_gpuparticles3d.html
-- Godot ParticleProcessMaterial : https://docs.godotengine.org/en/stable/classes/class_particleprocessmaterial.html
-- MonoGame SpriteBatch API : https://docs.monogame.net/api/Microsoft.Xna.Framework.Graphics.SpriteBatch.html
-- MonoGame DynamicVertexBuffer API : https://docs.monogame.net/api/Microsoft.Xna.Framework.Graphics.DynamicVertexBuffer.html
+- Unity Particle System modules: https://docs.unity3d.com/6000.4/Documentation/Manual/ParticleSystemModules.html
+- Unity Visual Effect Graph contexts: https://docs.unity3d.com/Packages/com.unity.visualeffectgraph%4017.0/manual/Contexts.html
+- Unreal Engine Niagara overview: https://dev.epicgames.com/documentation/unreal-engine/overview-of-niagara-effects-for-unreal-engine
+- Unreal Engine Niagara key concepts: https://dev.epicgames.com/documentation/unreal-engine/key-concepts-in-niagara-effects-for-unreal-engine
+- Godot GPUParticles3D: https://docs.godotengine.org/en/stable/classes/class_gpuparticles3d.html
+- Godot ParticleProcessMaterial: https://docs.godotengine.org/en/stable/classes/class_particleprocessmaterial.html
+- MonoGame SpriteBatch API: https://docs.monogame.net/api/Microsoft.Xna.Framework.Graphics.SpriteBatch.html
+- MonoGame DynamicVertexBuffer API: https://docs.monogame.net/api/Microsoft.Xna.Framework.Graphics.DynamicVertexBuffer.html

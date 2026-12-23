@@ -71,7 +71,7 @@ The probes have a model, a selector and a resolver but no owner of their seriali
 
 - `World.Load` (`CasaEngine/Framework/Scene/World/World.cs`): `EnvironmentSettings.ResetToDefaults()`, then `EnvironmentSettings.Load` if the `environment` key is an object.
 - `CasaEngineGame.Initialize`: calls `OpenGlSeamlessCubeMaps.Enable()` first, creates `LensFlareRendererComponent`, creates the renderers and the `RenderPipeline` with the renderer list (video background, static meshes, skinned meshes, sprites, particles, 3D lines, lens flares, 2D), and sets `RenderPipeline.BeforeViewRender` to call `LensFlareRendererComponent.BeginView`. Later, `CasaEngineGame` gives the pipeline the `IblConvolution` effect (`SetIblConvolutionEffect`).
-- `StaticMeshRendererComponent.LoadContent`: loads `SkyCubemap`, creates a `SkyCubemapRenderer`, gives it to `ForwardRenderPipeline.SetSkyRenderer`. A hot reload of that effect creates a new `SkyCubemapRenderer` (`TryReloadBuiltInShader`).
+- `StaticMeshRendererComponent.LoadContent`: loads `SkyCubemap`, creates a `SkyCubemapRenderer`, gives it to `ForwardRenderPipeline.SetSkyRenderer`. A hot reload of that effect creates a new `SkyCubemapRenderer` (`TryReloadBuiltInShader`); it then disposes the previous sky effect, the one `Game.Content` loaded, and does not release the previous renderer (D6 of [the review of the models](../audits/retrodoc-review-models.md)).
 - `RenderPipeline.Render`: flushes the IBL cache, then for each view calls `EnvironmentResolver.Resolve(view)`.
 - `EnvironmentShaderBinder.Bind` and `BindImageBasedLighting`: called from the material binding path (`ShaderBindCache` and the shader binders of S12).
 - `LensFlareComponent.OnEnable` / `OnDisable`: register with `LensFlareRendererComponent`.

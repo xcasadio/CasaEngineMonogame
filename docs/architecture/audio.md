@@ -6,7 +6,7 @@
 > **Summary:** How the engine audio runtime is built: `AudioService` and its voice pool on the game thread, the three backends, the lock-free software mixer rendered on an OpenAL audio thread, the streaming worker, the decoders, the bus graph and the PlayStation SPU emulation. What a sound actually sounds like is not covered: no agent listened to it.
 > **Code:** `CasaEngine/Framework/Audio/` (`AudioService`, `IAudioBackend`, `Backends/`, `Software/SoftwareMixer`, `Output/OpenAl/`, `Streaming/`, `Decoding/`, `Mixing/`, `Effects/`, `Spatial/`, `Psx/`), `CasaEngine/Framework/Application/Components/AudioSystemComponent.cs`, `CasaEngine/Framework/Scene/Entities/Components/SoundEmitterComponent.cs`, `AudioListenerComponent.cs`, `CasaEngine/Framework/Assets/Loaders/AudioClipLoader.cs`, `SoundAssetLoader.cs`, `AudioMixerAssetLoader.cs`
 
-The usage guide is [../engine/audio.md](../engine/audio.md). The detailed behaviour of each feature (bus effects, variations, priorities, fades, spatial sound) is in [../engine/audio-system.md](../engine/audio-system.md) and is not repeated here. The review that lists the defects and duplicates cited below is [the review](../audits/retrodoc-review-audio.md).
+The usage guide is [../engine/audio.md](../engine/audio.md); the mixer, the sound document and the profiler of the editor are in [../editor/audio-editor.md](../editor/audio-editor.md). The detailed behaviour of each feature (bus effects, variations, priorities, fades, spatial sound) is in [../engine/audio-system.md](../engine/audio-system.md) and is not repeated here. The review that lists the defects and duplicates cited below is [the review](../audits/retrodoc-review-audio.md).
 
 ## Solutions and projects
 

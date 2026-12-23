@@ -1,4 +1,4 @@
-# Intégration de Yarn Spinner — design notes
+# Yarn Spinner integration: design notes
 
 > **Status:** Design only
 > **Verified against:** `724ba94b7`
@@ -9,63 +9,63 @@
 Text moved unchanged in substance from `yarn_spinner_integration.md`. The names used below (`YarnVariableStore`, `YarnCommandDispatcher`, `DialogueStartRequest`, `StartDialogueCutsceneActionData`, `YarnDialoguePresenter`, ...) do not exist in the code. What exists instead: `YarnDialogueRunner.VariableStorage` (injectable `Yarn.IVariableStorage`), `AddCommandHandler`, `RegisterFunction`, and `DialogueService` as presenter; see the main document. The Yarn options step is not built: the runner's options handler is empty.
 
 
-## Étape 6 — Input : Continue, Close et état modal
+## Step 6: Input: Continue, Close and modal state
 
-### But
+### Goal
 
-Remplacer la fermeture directe de la boîte par une vraie progression de dialogue.
+Replace the direct closing of the box with a real dialogue progression.
 
-### Comportement
+### Behavior
 
 ```text
-Action pendant une ligne :
- ├─ si le texte est en cours d'animation :
- │   └─ afficher toute la ligne immédiatement
+Action during a line:
+ ├─ if the text is being animated:
+ │   └─ show the whole line immediately
  │
- ├─ sinon si Yarn attend une continuation :
- │   └─ appeler YarnDialogueRunner.Continue()
+ ├─ else if Yarn waits for a continuation:
+ │   └─ call YarnDialogueRunner.Continue()
  │
- └─ sinon si le dialogue est terminé :
-     └─ fermer la DialogueScreen
+ └─ else if the dialogue is finished:
+     └─ close the DialogueScreen
 ```
 
-Pour la V1, sans typewriter :
+For V1, without typewriter:
 
 ```text
 Action
- ├─ Continue si le dialogue continue
- └─ Close si le dialogue est fini
+ ├─ Continue if the dialogue goes on
+ └─ Close if the dialogue is finished
 ```
 
-### Point important
+### Important point
 
-Le bouton Action ne doit pas être traité deux fois :
+The Action button must not be handled twice:
 
 ```text
-❌ interaction PNJ + fermeture dialogue dans la même frame
-✅ consommer l'input quand DialogueScreen est ouvert
+❌ NPC interaction + dialogue closing in the same frame
+✅ consume the input when DialogueScreen is open
 ```
 
-### Critère de validation
+### Validation criterion
 
-Le même bouton Action peut :
+The same Action button can:
 
 ```text
-- ouvrir le dialogue ;
-- passer à la ligne suivante ;
-- fermer la boîte à la fin.
+- open the dialogue;
+- move to the next line;
+- close the box at the end.
 ```
 
 ---
 
 
-## Étape 9 — Choix simples
+## Step 9: Simple choices
 
-### But
+### Goal
 
-Permettre au joueur de choisir une réponse.
+Let the player choose an answer.
 
-### Exemple Yarn
+### Yarn example
 
 ```yarn
 title: Start
@@ -79,7 +79,7 @@ Guide: Veux-tu continuer ?
 ===
 ```
 
-### UI minimale
+### Minimal UI
 
 ```text
 Veux-tu continuer ?
@@ -88,37 +88,37 @@ Veux-tu continuer ?
   Non
 ```
 
-### Input nécessaire
+### Required input
 
 ```text
-Up / Down : changer le choix sélectionné
-Action : valider le choix
-Cancel : optionnel
+Up / Down: change the selected choice
+Action: confirm the choice
+Cancel: optional
 ```
 
-### Côté code
+### Code side
 
-Ajouter :
+Add:
 
 ```csharp
 public void ShowChoices(IReadOnlyList<DialogueChoicePresentation> choices);
 public void SelectChoice(int selectedIndex);
 ```
 
-### Critère de validation
+### Validation criterion
 
-Le joueur peut sélectionner un choix et Yarn continue dans la bonne branche.
+The player can select a choice and Yarn continues in the right branch.
 
 ---
 
 
-## Étape 10 — Variables Yarn
+## Step 10: Yarn variables
 
-### But
+### Goal
 
-Connecter les variables Yarn à un stockage CasaEngine.
+Connect Yarn variables to a CasaEngine storage.
 
-### Exemple Yarn
+### Yarn example
 
 ```yarn
 title: Start
@@ -128,7 +128,7 @@ Guide: Je me souviendrai de toi.
 ===
 ```
 
-### Store proposé
+### Proposed store
 
 ```csharp
 public sealed class YarnVariableStore
@@ -147,24 +147,24 @@ public sealed class YarnVariableStore
 }
 ```
 
-### À terme
+### Longer term
 
-Ce store devra être branché au système de sauvegarde CasaEngine.
+This store will have to be connected to the CasaEngine save system.
 
-### Critère de validation
+### Validation criterion
 
-Une variable définie dans un dialogue peut influencer un dialogue suivant.
+A variable set in one dialogue can influence a later dialogue.
 
 ---
 
 
-## Étape 12 — Commandes Yarn vers CasaEngine
+## Step 12: Yarn commands to CasaEngine
 
-### But
+### Goal
 
-Permettre à Yarn de déclencher des actions de jeu.
+Let Yarn trigger game actions.
 
-### Exemples de commandes
+### Command examples
 
 ```yarn
 <<play_sound "dialogue_open">>
@@ -185,7 +185,7 @@ IYarnCommandHandler
 CasaEngine service
 ```
 
-### Interfaces proposées
+### Proposed interfaces
 
 ```csharp
 public interface IYarnCommandHandler
@@ -216,12 +216,12 @@ public sealed class YarnCommandDispatcher
             }
         }
 
-        // Log warning: commande inconnue.
+        // Log warning: unknown command.
     }
 }
 ```
 
-### Handlers V1/V2 recommandés
+### Recommended V1/V2 handlers
 
 ```text
 SetFlagYarnCommandHandler
@@ -232,27 +232,27 @@ MoveEntityYarnCommandHandler
 SetCameraTargetYarnCommandHandler
 ```
 
-### Critère de validation
+### Validation criterion
 
-Une commande Yarn déclenche une action CasaEngine visible ou vérifiable.
+A Yarn command triggers a visible or verifiable CasaEngine action.
 
 ---
 
-## Étape 13 — Intégration avec les cutscenes
+## Step 13: Integration with cutscenes
 
-### But
+### Goal
 
-Permettre aux cutscenes CasaEngine de lancer un dialogue et d'attendre sa fin.
+Let CasaEngine cutscenes start a dialogue and wait for its end.
 
-CasaEngine possède déjà un système de cutscenes avec actions de type `Wait`, `MoveTo`, `Sequence`, `Parallel`, etc. Le dialogue ne doit pas remplacer les cutscenes. Il doit pouvoir être appelé par elles.
+CasaEngine already has a cutscene system with actions such as `Wait`, `MoveTo`, `Sequence`, `Parallel`, etc. The dialogue must not replace cutscenes. It must be callable by them.
 
-### Nouvelle action proposée
+### Proposed new action
 
 ```text
 StartDialogueCutsceneActionData
 ```
 
-### Exemple conceptuel
+### Conceptual example
 
 ```text
 Sequence
@@ -261,7 +261,7 @@ Sequence
  └─ MoveTo Player
 ```
 
-### Données
+### Data
 
 ```csharp
 public sealed class StartDialogueCutsceneActionData : CutsceneActionData
@@ -272,63 +272,63 @@ public sealed class StartDialogueCutsceneActionData : CutsceneActionData
 }
 ```
 
-### Critère de validation
+### Validation criterion
 
-Une cutscene peut lancer un dialogue et reprendre seulement quand il est terminé.
-
----
-
-## Étape 14 — Localisation
-
-### But
-
-Préparer le système pour plusieurs langues.
-
-Yarn Spinner est conçu pour extraire les textes visibles dans des fichiers de chaînes localisables. Même si la V1 peut rester en texte simple, il faut éviter de construire une architecture qui empêchera la localisation plus tard.
-
-### Décision recommandée
-
-Pour la V1 :
-
-```text
-- utiliser le texte directement depuis Yarn ;
-- ne pas bloquer l'intégration sur la localisation.
-```
-
-Pour la V2 :
-
-```text
-- extraire les line IDs ;
-- stocker les tables de localisation dans CasaEngine ;
-- permettre à YarnLineProvider de récupérer le texte dans la langue active ;
-- prévoir les assets localisables associés aux lignes : voix, portrait alternatif, timing.
-```
-
-### Critère de validation
-
-Changer la langue active permet d'afficher un autre texte pour les mêmes lignes de dialogue.
+A cutscene can start a dialogue and resume only when it is finished.
 
 ---
 
-## Étape 15 — Sauvegarde
+## Step 14: Localization
 
-### But
+### Goal
 
-Conserver l'état narratif entre deux sessions.
+Prepare the system for several languages.
 
-### À sauvegarder
+Yarn Spinner is designed to extract visible texts into localizable string files. Even if V1 can stay with plain text, the architecture must not prevent localization later.
+
+### Recommended decision
+
+For V1:
 
 ```text
-- variables Yarn ;
-- flags narratifs ;
-- nœuds déjà visités si nécessaire ;
-- dialogue en cours si le jeu autorise la sauvegarde pendant un dialogue ;
-- état de quête si les quêtes utilisent Yarn.
+- use the text directly from Yarn;
+- do not block the integration on localization.
 ```
 
-### Recommandation
+For V2:
 
-Ne pas sauvegarder directement des objets Yarn complexes. Sauvegarder un format CasaEngine stable :
+```text
+- extract the line IDs;
+- store the localization tables in CasaEngine;
+- let YarnLineProvider fetch the text in the active language;
+- plan for the localizable assets attached to lines: voice, alternate portrait, timing.
+```
+
+### Validation criterion
+
+Changing the active language displays a different text for the same dialogue lines.
+
+---
+
+## Step 15: Save
+
+### Goal
+
+Keep the narrative state between two sessions.
+
+### What to save
+
+```text
+- Yarn variables;
+- narrative flags;
+- already visited nodes if needed;
+- current dialogue if the game allows saving during a dialogue;
+- quest state if quests use Yarn.
+```
+
+### Recommendation
+
+Do not save complex Yarn objects directly. Save a stable CasaEngine format:
 
 ```json
 {
@@ -340,102 +340,102 @@ Ne pas sauvegarder directement des objets Yarn complexes. Sauvegarder un format 
 }
 ```
 
-### Critère de validation
+### Validation criterion
 
-Une variable définie par Yarn reste active après sauvegarde puis rechargement.
+A variable set by Yarn is still active after saving and then reloading.
 
 ---
 
-## Étape 16 — Outils éditeur
+## Step 16: Editor tools
 
-### But
+### Goal
 
-Permettre de gérer les dialogues depuis l'éditeur CasaEngine.
+Manage dialogues from the CasaEngine editor.
 
-### V1 éditeur
+### Editor V1
 
 ```text
-- importer un fichier .yarn ;
-- afficher la liste des nœuds ;
-- afficher les erreurs de compilation ;
-- afficher les warnings ;
+- import a .yarn file;
+- show the list of nodes;
+- show compilation errors;
+- show warnings;
 - bouton "Recompile";
 - bouton "Run preview";
 ```
 
-### V2 éditeur
+### Editor V2
 
 ```text
-- preview de dialogue dans l'éditeur ;
-- liste des speakers ;
-- recherche dans les lignes ;
-- liste des variables utilisées ;
-- liste des commandes utilisées ;
-- validation des commandes inconnues ;
-- validation des nœuds manquants ;
-- liens vers les assets audio/portrait ;
+- dialogue preview in the editor;
+- list of speakers;
+- search in lines;
+- list of variables used;
+- list of commands used;
+- validation of unknown commands;
+- validation of missing nodes;
+- links to audio/portrait assets;
 ```
 
-### V3 éditeur
+### Editor V3
 
 ```text
-- graphe de dialogue ;
-- édition visuelle ;
-- intégration avec FlowGraph si pertinent ;
-- historique des branches ;
-- test de conditions ;
-- simulation de variables ;
-- export localisation ;
-- rapport de couverture narrative.
+- dialogue graph;
+- visual editing;
+- integration with FlowGraph if relevant;
+- branch history;
+- condition testing;
+- variable simulation;
+- localization export;
+- narrative coverage report.
 ```
 
-### Critère de validation
+### Validation criterion
 
-Un dialogue `.yarn` invalide produit une erreur claire dans l'éditeur avant le lancement du jeu.
+An invalid `.yarn` dialogue produces a clear error in the editor before the game starts.
 
 ---
 
-# Décisions restées sans implémentation
+# Decisions left without implementation
 
-## Décision 2 — Le dialogue met-il le gameplay en pause ?
+## Decision 2: Does the dialogue pause the gameplay?
 
-Options :
-
-```text
-A. Le monde continue de s'updater
-B. Le gameplay est suspendu
-C. Seuls certains systèmes continuent
-```
-
-Recommandation V1 :
+Options:
 
 ```text
-Bloquer l'input gameplay, mais ne pas encore figer tout le World.
+A. The world keeps updating
+B. The gameplay is suspended
+C. Only some systems keep running
 ```
 
-Puis ajouter une option :
+V1 recommendation:
+
+```text
+Block the gameplay input, but do not freeze the whole World yet.
+```
+
+Then add an option:
 
 ```csharp
 public bool PauseGameplay { get; init; }
 ```
 
 
-## Décision 5 — Cutscene ou Dialogue d'abord ?
+## Decision 5: Cutscene or Dialogue first?
 
-Recommandation :
+Recommendation:
 
 ```text
-DialogueRunner indépendant d'abord.
-CutsceneAction StartDialogue ensuite.
+Independent DialogueRunner first.
+CutsceneAction StartDialogue next.
 ```
 
-Le dialogue ne doit pas être simplement une action de cutscene, car il a ses propres choix, variables, conditions et commandes.
+The dialogue must not be simply a cutscene action, because it has its own choices, variables, conditions and commands.
 
 ---
 
-# Ce que CasaEngine doit ajouter
+# What CasaEngine must add
 
-## Court terme
+## Short term
 
 ```text
 DialogueService
@@ -447,7 +447,7 @@ YarnDialogueAssetLoader
 YarnDialogueCompiler
 ```
 
-## Moyen terme
+## Medium term
 
 ```text
 YarnVariableStore
@@ -457,7 +457,7 @@ Dialogue validation editor
 Dialogue preview editor
 ```
 
-## Long terme
+## Long term
 
 ```text
 Dialogue graph editor

@@ -6,61 +6,61 @@
 > **Summary:** The proposed V2 modular particle pipeline, its V1-to-V2 module mapping, the migration rules and the transition plan; none of the public V2 module types or the `modules` JSON field exist yet.
 > **Code:** none yet; the current V1 and the internal module seam are described in [particle-system-v1-v2-migration.md](particle-system-v1-v2-migration.md)
 
-Aucun des types `RateOverTimeSpawnModule`, `BurstSpawnModule`, `ShapeSpawnModule`, `BillboardRenderModule` n'existe, et le JSON n'a pas de champ `modules`. Seule l'amorce interne decrite dans le document principal (interfaces `IParticleEmitterInitializeModule` et `IParticleEmitterUpdateModule`, implementees par `FixedParticleEmitterRuntimeModules`) est construite.
+None of the types `RateOverTimeSpawnModule`, `BurstSpawnModule`, `ShapeSpawnModule`, `BillboardRenderModule` exists, and the JSON has no `modules` field. Only the internal seed described in the main document (interfaces `IParticleEmitterInitializeModule` and `IParticleEmitterUpdateModule`, implemented by `FixedParticleEmitterRuntimeModules`) is built.
 
-## Direction V2 modulaire
+## Modular V2 direction
 
-La V2 doit transformer les modules fixes V1 en pipeline interne plus explicite, sans casser l'UX V1 ni les assets existants.
+V2 must turn the fixed V1 modules into a more explicit internal pipeline, without breaking the V1 UX or the existing assets.
 
-Objectif de decoupage:
-- Spawn: decide combien de particules naissent et quand
-- Shape: produit position et direction de spawn
-- Initialize: ecrit les valeurs initiales de lifetime, speed, size, color, rotation, custom data
-- Update: modifie velocity, position, size, color, alpha, frame, forces et events pendant la vie
-- Render: convertit l'etat particule en packets, materiaux ou draw data
+Split goal:
+- Spawn: decides how many particles are born and when
+- Shape: produces the spawn position and direction
+- Initialize: writes the initial values of lifetime, speed, size, color, rotation, custom data
+- Update: modifies velocity, position, size, color, alpha, frame, forces and events during the lifetime
+- Render: converts the particle state into packets, materials or draw data
 
-Mapping V1 vers V2:
-- `ParticleEmissionModule` -> `RateOverTimeSpawnModule` et `BurstSpawnModule`
+V1 to V2 mapping:
+- `ParticleEmissionModule` -> `RateOverTimeSpawnModule` and `BurstSpawnModule`
 - `ParticleShapeModule` -> `ShapeSpawnModule`
-- `ParticleInitialModule` -> modules initialize lifetime, velocity, size, rotation et color
-- `ParticleSimulationModule.Gravity` / `Drag` -> modules update force et drag
-- `SizeOverLifetime`, `AlphaOverLifetime`, `VelocityOverLifetime`, `ColorOverLifetime` -> modules update curve/gradient
+- `ParticleInitialModule` -> initialize modules for lifetime, velocity, size, rotation and color
+- `ParticleSimulationModule.Gravity` / `Drag` -> force and drag update modules
+- `SizeOverLifetime`, `AlphaOverLifetime`, `VelocityOverLifetime`, `ColorOverLifetime` -> curve/gradient update modules
 - `ParticleRendererModule` -> `BillboardRenderModule`
-- `ParticleFlipbookModule` -> module render/update de frame sheet
+- `ParticleFlipbookModule` -> frame sheet render/update module
 
-## Regles de migration
+## Migration rules
 
-Compatibilite:
-- les assets V1 doivent continuer a loader sans champ `modules`
-- les nouveaux champs restent optionnels avec defaults stables
-- un bump de version doit conserver une migration deterministic et testee
-- l'editeur ne doit pas reecrire massivement les assets si aucune edition utilisateur n'a lieu
+Compatibility:
+- V1 assets must keep loading without a `modules` field
+- new fields stay optional with stable defaults
+- a version bump must keep a deterministic and tested migration
+- the editor must not mass-rewrite assets if no user edit takes place
 
-Implementation runtime:
-- commencer par des interfaces internes, pas une API publique de plugin
-- garder les modules V1 comme facade authoring tant que l'UX n'est pas prete
-- compiler les modules fixes V1 en une sequence runtime preallouee au rebuild de l'instance
-- ne pas allouer dans Update/Draw: pas de LINQ, pas de closures, pas de List/Dictionary creee par frame
-- conserver les pools de particules et les buffers de render packets existants
+Runtime implementation:
+- start with internal interfaces, not a public plugin API
+- keep the V1 modules as the authoring facade until the UX is ready
+- compile the fixed V1 modules into a runtime sequence preallocated when the instance is rebuilt
+- do not allocate in Update/Draw: no LINQ, no closures, no List/Dictionary created per frame
+- keep the existing particle pools and render packet buffers
 
-Implementation editeur:
-- presenter d'abord les modules V1 comme sections stables de l'inspector actuel
-- ajouter la stack de modules seulement quand l'ordre, l'undo/redo et la serialization sont clairs
-- tout nouveau module visible doit avoir un preset ou un sample minimal
-- les diagnostics automation doivent continuer a couvrir preview, hot reload, undo/redo et smoke render
+Editor implementation:
+- first present the V1 modules as stable sections of the current inspector
+- add the module stack only when the order, undo/redo and serialization are clear
+- every new visible module must have a preset or a minimal sample
+- the automation diagnostics must keep covering preview, hot reload, undo/redo and smoke render
 
-Validation attendue:
-- tests de round-trip JSON V1 -> courant
-- tests d'equivalence entre modules fixes V1 et adapters V2
-- tests de simulation sans allocations evitables dans les hot paths critiques
-- build solution editor
-- smoke preview sur un asset particule existant
+Expected validation:
+- JSON round-trip tests V1 -> current
+- equivalence tests between fixed V1 modules and V2 adapters
+- simulation tests without avoidable allocations in the critical hot paths
+- editor solution build
+- preview smoke test on an existing particle asset
 
-## Plan de transition recommande
+## Recommended transition plan
 
-1. Ajouter des interfaces internes de module runtime et des adapters V1 sans changer le JSON public.
-2. Compiler `ParticleEmitterDefinition` en pipeline runtime prealloue pendant `ParticleRuntimeInstance` rebuild.
-3. Ajouter des tests d'equivalence module par module avec les comportements V1 actuels.
-4. Introduire un champ JSON optionnel `modules` dans une version future, tout en conservant les champs fixes.
-5. Faire lire l'editeur depuis les champs fixes ou `modules`, mais n'ecrire `modules` que pour les nouveaux assets opt-in.
-6. Deplacer progressivement l'UX inspector vers une stack de modules, avec undo/redo et samples.
+1. Add internal runtime module interfaces and V1 adapters without changing the public JSON.
+2. Compile `ParticleEmitterDefinition` into a pipeline preallocated during the `ParticleRuntimeInstance` rebuild.
+3. Add module-by-module equivalence tests with the current V1 behaviors.
+4. Introduce an optional JSON field `modules` in a future version, while keeping the fixed fields.
+5. Make the editor read from the fixed fields or from `modules`, but write `modules` only for new opt-in assets.
+6. Gradually move the inspector UX to a module stack, with undo/redo and samples.

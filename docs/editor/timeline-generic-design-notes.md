@@ -1,4 +1,4 @@
-# Base générique réutilisable pour les timelines CasaEngine : notes de conception
+# Reusable generic base for CasaEngine timelines: design notes
 
 > **Status:** Design only
 > **Verified against:** `0d0ff91b6`
@@ -8,31 +8,31 @@
 
 > **Reading note:** the body below is kept as written and several passages are contradicted by the code today. Line 53 says that a drag never changes the track of an item: `TimelineControl` declares `ItemTrackChangeCommitted` (`CasaEngine.Editor/Controls/Timeline/TimelineControl.cs:124`) and `CutsceneTimelinePanel` sets `CanChangeTrack` (`CasaEngine.Editor/Controls/CutsceneTimelinePanel.cs:1215`). Line 71 says that `CutsceneTimelineEditPolicy` refuses every resize: its `CanResizeItem` accepts the right edge of an item whose action declares a duration (`CasaEngine.Editor/Controls/Cutscenes/CutsceneTimelineEditPolicy.cs:92-95`). Line 114 says that no item enables the resize and that the Cutscene Timeline panel is read-only: `CutsceneTimelinePanel` sets `CanMove`, `CanChangeTrack` and `CanResizeEnd` on its items (`CasaEngine.Editor/Controls/CutsceneTimelinePanel.cs:1211, 1215, 1217`). Line 86 says that `CutsceneTimelineEditPolicy` always aligns on the frames: it also snaps an edge to neighbouring candidates within `SnapThresholdPixels` (`CasaEngine.Editor/Controls/Cutscenes/CutsceneTimelineEditPolicy.cs:24, 39-44`), as ADR-0280 describes. The sentence about `Markers` and `Items` of `TimelineSnapMode` still holds (no use in `CasaEngine.Editor` outside the enum).
 
-L'état réel du contrôle est décrit dans [timeline-generic.md](timeline-generic.md). Ce fichier garde, sans changer le fond, ce que le code ne contient pas (vérifié par lecture de `CasaEngine.Editor/Controls/Timeline/`, `Animation2dTimelineControl.cs`, `CutsceneTimelinePanel.cs`).
+The actual state of the control is described in [timeline-generic.md](timeline-generic.md). This file keeps, without changing the substance, what the code does not contain (checked by reading `CasaEngine.Editor/Controls/Timeline/`, `Animation2dTimelineControl.cs`, `CutsceneTimelinePanel.cs`).
 
-## Propriétés de piste non construites
+## Track properties not built
 
-`TimelineTrack` n'a aujourd'hui que `Id`, `Label` et `IsEditable`. Le design prévoyait en plus :
+`TimelineTrack` only has `Id`, `Label` and `IsEditable` today. The design also planned:
 
 ```csharp
 public string TrackType { get; set; } = string.Empty;   // Actor, SpritePart, AnimationEvent, Audio, Camera, Marker, Property
 public bool IsVisible { get; set; } = true;
 public bool IsLocked { get; set; }
-public object? Source { get; set; }                      // objet métier associé
+public object? Source { get; set; }                      // associated domain object
 ```
 
-| Propriété | Rôle prévu |
+| Property | Planned role |
 |---|---|
-| `TrackType` | Type logique de la piste |
-| `IsVisible` | La piste est affichée |
-| `IsLocked` | La piste est verrouillée (les policies d'exemple refusent un déplacement vers une piste verrouillée) |
-| `Source` | Objet métier associé à la piste |
+| `TrackType` | Logical type of the track |
+| `IsVisible` | The track is displayed |
+| `IsLocked` | The track is locked (the example policies refuse a move to a locked track) |
+| `Source` | Domain object associated with the track |
 
-Le modèle prévu nommait aussi la durée `Duration` ; le code utilise `TimelineModel.DurationSeconds`.
+The planned model also named the duration `Duration`; the code uses `TimelineModel.DurationSeconds`.
 
-## Intentions d'édition typées
+## Typed edit intents
 
-Le design prévoyait des événements publics qui remontent une édition typée :
+The design planned public events that report a typed edit:
 
 ```csharp
 public event Action<TimelineItem, TimelineItemEdit>? ItemEditCommitted;
@@ -50,70 +50,70 @@ public sealed class TimelineItemEdit
 public enum TimelineEditKind { Move, ResizeStart, ResizeEnd, MoveToTrack, MoveAndResize }
 ```
 
-Le code a `ItemTimeEditCommitted(TimelineItem, float)` et `ItemResizeCommitted(TimelineItem, float, float)`, et `DuplicateRequested(TimelineItem, float)` ; il n'y a ni `TimelineItemEdit` ni `TimelineEditKind`, et un glisser ne change jamais la piste d'un item (`ITimelineAdapter.MoveItem` reçoit la piste d'origine).
+The code has `ItemTimeEditCommitted(TimelineItem, float)` and `ItemResizeCommitted(TimelineItem, float, float)`, and `DuplicateRequested(TimelineItem, float)`; there is no `TimelineItemEdit` and no `TimelineEditKind`, and a drag never changes the track of an item (`ITimelineAdapter.MoveItem` receives the original track).
 
-## Adapters par domaine
+## Per-domain adapters
 
-Le design prévoyait un adapter par domaine, qui transforme les intentions du contrôle en modifications de l'asset et reconstruit le modèle :
+The design planned one adapter per domain, which turns the control intents into modifications of the asset and rebuilds the model:
 
 ```text
-AnimationTimelineAdapter  : ITimelineAdapter   (modèle bâti depuis l'asset d'animation)
-CutsceneTimelineAdapter   : ITimelineAdapter   (acteur -> TimelineTrack, commande -> TimelineItem)
+AnimationTimelineAdapter  : ITimelineAdapter   (model built from the animation asset)
+CutsceneTimelineAdapter   : ITimelineAdapter   (actor -> TimelineTrack, command -> TimelineItem)
 ```
 
-- Aucun des deux n'existe. L'intégration Animation2D est faite par `Animation2dTimelineControl`, qui hérite de `TimelineControl` et implémente lui-même `ITimelineAdapter` et `ITimelineContextMenuProvider`.
-- Il n'y a pas de `CutsceneTimelineAdapter` : le modèle cutscene est un arbre d'actions, et la timeline cutscene est une projection (ADR-0135, ADR-0137, ADR-0141 ; voir [cutscene-editor.md](cutscene-editor.md)).
-- Le mapping prévu pour une cutscene à plat (`Cutscene Actor -> TimelineTrack`, `Cutscene Command -> TimelineItem`, `Kind = Duration` si `command.Duration > 0`) n'a pas d'équivalent dans le code.
-- Le design prévoyait que le contrôle remplace son modèle par `_adapter.BuildModel()` après chaque édition. Le code ne le fait pas : `ITimelineAdapter.BuildModel()` n'est appelé par aucun code du contrôle, et `Animation2dTimelineControl` renvoie simplement son modèle courant.
+- Neither of the two exists. The Animation2D integration is done by `Animation2dTimelineControl`, which inherits from `TimelineControl` and itself implements `ITimelineAdapter` and `ITimelineContextMenuProvider`.
+- There is no `CutsceneTimelineAdapter`: the cutscene model is a tree of actions, and the cutscene timeline is a projection (ADR-0135, ADR-0137, ADR-0141; see [cutscene-editor.md](cutscene-editor.md)).
+- The planned mapping for a flat cutscene (`Cutscene Actor -> TimelineTrack`, `Cutscene Command -> TimelineItem`, `Kind = Duration` if `command.Duration > 0`) has no equivalent in the code.
+- The design planned that the control replaces its model with `_adapter.BuildModel()` after each edit. The code does not do this: `ITimelineAdapter.BuildModel()` is called by no code of the control, and `Animation2dTimelineControl` simply returns its current model.
 
-## Policy d'édition de cutscene avec validation de chevauchement
+## Cutscene edit policy with overlap validation
 
-Le design prévoyait une policy `CutsceneTimelineEditPolicy` qui refuse le chevauchement de deux items `Duration` sur une même piste d'acteur (`ValidateMove` renvoyait `TimelineValidationResult.Error("Two commands cannot overlap on the same actor track.")`), avec un `CanResizeItem` qui accepte tout item `Duration` de durée valide. Le code a une `CutsceneTimelineEditPolicy` qui ne fait autre chose que l'alignement sur les images de la preview, le plancher `LowestInstantSeconds`, et refuse tout resize et toute insertion ; sa `ValidateMove` renvoie toujours `Valid`.
+The design planned a `CutsceneTimelineEditPolicy` policy that refuses the overlap of two `Duration` items on the same actor track (`ValidateMove` returned `TimelineValidationResult.Error("Two commands cannot overlap on the same actor track.")`), with a `CanResizeItem` that accepts any `Duration` item of valid duration. The code has a `CutsceneTimelineEditPolicy` that does nothing other than the alignment on the preview frames, the `LowestInstantSeconds` floor, and refuses every resize and every insertion; its `ValidateMove` always returns `Valid`.
 
-## Contrôleurs de playback par domaine
+## Playback controllers per domain
 
-Le design prévoyait un contrôleur de lecture par domaine :
+The design planned one playback controller per domain:
 
 ```csharp
-public sealed class AnimationTimelinePlaybackController : ITimelinePlaybackController { /* Play/Pause/Stop/Seek/Update avance CurrentTime */ }
-public sealed class CutsceneTimelinePlaybackController : ITimelinePlaybackController { /* pilote un CutsceneRunner */ }
+public sealed class AnimationTimelinePlaybackController : ITimelinePlaybackController { /* Play/Pause/Stop/Seek/Update advances CurrentTime */ }
+public sealed class CutsceneTimelinePlaybackController : ITimelinePlaybackController { /* drives a CutsceneRunner */ }
 ```
 
-Le code a seulement `Animation2dTimelinePlaybackController` (le temps est lu par callback, `Update` ne fait rien). Il n'y a ni `CutsceneTimelinePlaybackController` ni `CutsceneRunner`. Pour la cutscene, le transport est `CutscenePreviewTransport` (voir [cutscene-editor.md](cutscene-editor.md)).
+The code only has `Animation2dTimelinePlaybackController` (the time is read by callback, `Update` does nothing). There is no `CutsceneTimelinePlaybackController` and no `CutsceneRunner`. For the cutscene, the transport is `CutscenePreviewTransport` (see [cutscene-editor.md](cutscene-editor.md)).
 
-## Modes de snap non construits
+## Snap modes not built
 
-`TimelineSnapMode` déclare `Markers` et `Items`, prévus pour accrocher le temps aux marqueurs et aux autres items. Aucune policy ne les traite : `Animation2dTimelineEditPolicy` gère `Frame` et `Step`, `CutsceneTimelineEditPolicy` aligne toujours sur les images.
+`TimelineSnapMode` declares `Markers` and `Items`, planned to snap the time to markers and to other items. No policy handles them: `Animation2dTimelineEditPolicy` handles `Frame` and `Step`, `CutsceneTimelineEditPolicy` always aligns on the frames.
 
-## Exemples de policy d'animation et de snap par image
+## Animation policy and frame snap examples
 
-Le design donnait, pour une policy d'animation, un `CanResizeItem` limité aux items `Kind == Duration` avec `CanResizeEnd`, et un `CanMoveItem` qui refuse une piste verrouillée (`IsLocked`, absent du modèle). Le code a `Animation2dTimelineEditPolicy` : `CanMoveItem` = `item.CanMove && targetTrack.IsEditable`, `CanResizeItem` = `item.IsEditable && newDuration >= 0`.
+For an animation policy, the design gave a `CanResizeItem` limited to the items with `Kind == Duration` and `CanResizeEnd`, and a `CanMoveItem` that refuses a locked track (`IsLocked`, absent from the model). The code has `Animation2dTimelineEditPolicy`: `CanMoveItem` = `item.CanMove && targetTrack.IsEditable`, `CanResizeItem` = `item.IsEditable && newDuration >= 0`.
 
-## Menu provider public
+## Public menu provider
 
-Le design prévoyait `ITimelineContextMenuProvider` avec une seule méthode `CreateContextMenu(TimelineControl, TimelineTrack?, TimelineItem?, float)` et des providers `AnimationTimelineContextMenuProvider`, `CutsceneTimelineContextMenuProvider`, `AudioTimelineContextMenuProvider`. Le code a une interface `internal` avec une seconde méthode (`CreateTrackHeaderContextMenu`), implémentée par `Animation2dTimelineControl` et `CutsceneTimelinePanel` ; il n'y a pas de classes provider séparées.
+The design planned `ITimelineContextMenuProvider` with a single method `CreateContextMenu(TimelineControl, TimelineTrack?, TimelineItem?, float)` and providers `AnimationTimelineContextMenuProvider`, `CutsceneTimelineContextMenuProvider`, `AudioTimelineContextMenuProvider`. The code has an `internal` interface with a second method (`CreateTrackHeaderContextMenu`), implemented by `Animation2dTimelineControl` and `CutsceneTimelinePanel`; there are no separate provider classes.
 
-## Rendus spécialisés
+## Specialized renderers
 
-Prévus : `AnimationTimelineItemRenderer` (losanges avec icônes) et `AudioTimelineItemRenderer` (forme d'onde). Seul `CutsceneTimelineItemRenderer` existe en plus de `DefaultTimelineItemRenderer`. Il n'y a aucune timeline audio ni de type d'asset audio adapté.
+Planned: `AnimationTimelineItemRenderer` (diamonds with icons) and `AudioTimelineItemRenderer` (waveform). Only `CutsceneTimelineItemRenderer` exists in addition to `DefaultTimelineItemRenderer`. There is no audio timeline and no adapted audio asset type.
 
-## Timelines gameplay et audio
+## Gameplay and audio timelines
 
-Le design citait comme usages futurs : timeline audio (clips, fades, markers), timeline gameplay (triggers, actions, conditions, scripts), éditeur de particules ou de caméra. Aucun n'existe dans le dépôt.
+The design cited as future uses: audio timeline (clips, fades, markers), gameplay timeline (triggers, actions, conditions, scripts), particle or camera editor. None exists in the repository.
 
-## Extraction vers MGUI
+## Extraction to MGUI
 
-À moyen terme, le contrôle pourrait être extrait vers `MGUI.Controls.Timeline`, seulement s'il ne dépend plus de types CasaEngine : il ne devrait alors dépendre que de concepts d'UI génériques (contrôle, panneau, barre de défilement, contexte de dessin, événements souris et clavier, thème générique) et jamais de `CutsceneAsset`, de l'asset d'animation, de `World`, de `Entity`, de la palette de thème de l'éditeur ni de l'inspecteur. Le contrôle actuel utilise `EditorThemePalette` (`CasaEngine.Editor.Styling`).
+In the medium term, the control could be extracted to `MGUI.Controls.Timeline`, only if it no longer depends on CasaEngine types: it should then depend only on generic UI concepts (control, panel, scrollbar, drawing context, mouse and keyboard events, generic theme) and never on `CutsceneAsset`, the animation asset, `World`, `Entity`, the editor theme palette or the inspector. The current control uses `EditorThemePalette` (`CasaEngine.Editor.Styling`).
 
-## Hit-test : zones non produites
+## Hit test: areas not produced
 
-`TimelineHitTestArea` déclare `TrackHeader`, `Ruler` et `Playhead` en plus de `None`, `TrackBody`, `ItemBody`, `ResizeStart`, `ResizeEnd`. `TimelineHitTest.HitTestTrack` et `HitTestTrackPrecise` ne renvoient que ces cinq dernières ; les trois autres zones sont déclarées mais non produites.
+`TimelineHitTestArea` declares `TrackHeader`, `Ruler` and `Playhead` in addition to `None`, `TrackBody`, `ItemBody`, `ResizeStart`, `ResizeEnd`. `TimelineHitTest.HitTestTrack` and `HitTestTrackPrecise` only return the last five; the other three areas are declared but not produced.
 
-## Ordre de migration et V1 cutscene prévus
+## Planned migration order and cutscene V1
 
-Le design découpait la migration en neuf étapes : renommer sans changer le comportement, ajouter `Duration` et `Kind`, rendre les items, hit-test générique, resize, `ITimelineEditPolicy`, `ITimelineAdapter`, adapter animation, adapter cutscene. Les étapes 1 à 7 sont dans le code (le resize est câblé mais aucun item ne l'active, voir `timeline-generic.md`) ; les étapes 8 et 9 ne le sont pas sous la forme prévue (voir « Adapters par domaine »). Le minimum prévu pour une V1 cutscene (durée, `Kind`, `DrawDurationItem`, hit-test des blocs, `MoveItem`, `ResizeItem`, adapter et policy cutscene) a été remplacé par le panneau Cutscene Timeline en lecture seule.
+The design split the migration into nine steps: rename without changing the behavior, add `Duration` and `Kind`, render the items, generic hit test, resize, `ITimelineEditPolicy`, `ITimelineAdapter`, animation adapter, cutscene adapter. Steps 1 to 7 are in the code (the resize is wired but no item enables it, see `timeline-generic.md`); steps 8 and 9 are not in the planned form (see "Per-domain adapters"). The planned minimum for a cutscene V1 (duration, `Kind`, `DrawDurationItem`, block hit test, `MoveItem`, `ResizeItem`, cutscene adapter and policy) was replaced by the read-only Cutscene Timeline panel.
 
-## Usage final prévu
+## Planned final usage
 
 ```csharp
 AnimationTimelineAdapter adapter = new(animationAsset);
@@ -124,4 +124,4 @@ timeline.ContextMenuProvider = new AnimationTimelineContextMenuProvider(adapter)
 timeline.PlaybackController = new AnimationTimelinePlaybackController(animationAsset);
 ```
 
-et l'équivalent pour la cutscene avec `CutsceneTimelineAdapter`, `CutsceneTimelineEditPolicy`, `CutsceneTimelineContextMenuProvider` et `CutsceneTimelinePlaybackController(cutsceneRunner)`. Aucun de ces types d'adapter, de provider ou de contrôleur nommés n'existe ; `ContextMenuProvider` est `internal`.
+and the equivalent for the cutscene with `CutsceneTimelineAdapter`, `CutsceneTimelineEditPolicy`, `CutsceneTimelineContextMenuProvider` and `CutsceneTimelinePlaybackController(cutsceneRunner)`. None of these named adapter, provider or controller types exists; `ContextMenuProvider` is `internal`.
