@@ -40,7 +40,8 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
 
     /// <summary>
     /// <paramref name="result"/>, a matrix in the space of this component's parent, times the world matrix with scale of the
-    /// parent, then of the root of the parent entity.
+    /// parent, then of what places this entity in its parent entity: the root of the parent entity, or the bone attachment the
+    /// entity names (ADR-0354).
     /// </summary>
     private protected Matrix ToWorldWithScale(Matrix result)
     {
@@ -49,9 +50,9 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
             result *= Parent.WorldMatrixWithScale;
         }
 
-        if (Owner?.Parent?.RootComponent != null)
+        if (Owner?.ParentSpaceComponent != null)
         {
-            result *= Owner.Parent.RootComponent.WorldMatrixWithScale;
+            result *= Owner.ParentSpaceComponent.WorldMatrixWithScale;
         }
 
         return result;
@@ -65,9 +66,9 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
             result *= Parent.WorldMatrixNoScale;
         }
 
-        if (Owner?.Parent?.RootComponent != null)
+        if (Owner?.ParentSpaceComponent != null)
         {
-            result *= Owner.Parent.RootComponent.WorldMatrixNoScale;
+            result *= Owner.ParentSpaceComponent.WorldMatrixNoScale;
         }
 
         return result;
@@ -104,9 +105,9 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
                 position += Parent.Position;
             }
 
-            if (Owner?.Parent?.RootComponent != null)
+            if (Owner?.ParentSpaceComponent != null)
             {
-                position += Owner.Parent.RootComponent.Position;
+                position += Owner.ParentSpaceComponent.Position;
             }
 
             return position;
@@ -120,9 +121,9 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
                 position += Parent.Position;
             }
 
-            if (Owner?.Parent?.RootComponent != null)
+            if (Owner?.ParentSpaceComponent != null)
             {
-                position += Owner.Parent.RootComponent.Position;
+                position += Owner.ParentSpaceComponent.Position;
             }
 
             LocalPosition = value - position;
@@ -140,9 +141,9 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
                 orientation += Parent.Orientation;
             }
 
-            if (Owner?.Parent?.RootComponent != null)
+            if (Owner?.ParentSpaceComponent != null)
             {
-                orientation += Owner.Parent.RootComponent.Orientation;
+                orientation += Owner.ParentSpaceComponent.Orientation;
             }
 
             return orientation;
@@ -156,9 +157,9 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
                 orientation *= Quaternion.Inverse(Parent.Orientation);
             }
 
-            if (Owner?.Parent?.RootComponent != null)
+            if (Owner?.ParentSpaceComponent != null)
             {
-                orientation *= Quaternion.Inverse(Owner.Parent.RootComponent.Orientation);
+                orientation *= Quaternion.Inverse(Owner.ParentSpaceComponent.Orientation);
             }
 
             LocalOrientation = value * orientation;
@@ -176,9 +177,9 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
                 scale *= Parent.Scale;
             }
 
-            if (Owner?.Parent?.RootComponent != null)
+            if (Owner?.ParentSpaceComponent != null)
             {
-                scale *= Owner.Parent.RootComponent.Scale;
+                scale *= Owner.ParentSpaceComponent.Scale;
             }
 
             return scale;
@@ -192,9 +193,9 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
                 scale *= Parent.Scale;
             }
 
-            if (Owner?.Parent?.RootComponent != null)
+            if (Owner?.ParentSpaceComponent != null)
             {
-                scale *= Owner.Parent.RootComponent.Scale;
+                scale *= Owner.ParentSpaceComponent.Scale;
             }
 
             LocalScale = value / scale;

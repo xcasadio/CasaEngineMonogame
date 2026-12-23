@@ -107,6 +107,12 @@ internal static class EditorEntityJsonSerializer
             node.Add("is_visible", false);
         }
 
+        // Written only when set (ADR-0354), so an entity without it is saved as before.
+        if (!string.IsNullOrEmpty(entity.ParentAttachmentName))
+        {
+            node.Add("parent_attachment", entity.ParentAttachmentName);
+        }
+
         if (entity.RootComponent != null && ShouldSaveComponent(entity.RootComponent))
         {
             var rootComponentNode = new JObject();

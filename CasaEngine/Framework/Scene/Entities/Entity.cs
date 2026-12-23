@@ -52,7 +52,40 @@ public class Entity : ObjectBase
     public CasaEngine.Framework.Scene.World.World World { get; private set; }
 
     public bool IsInitialized { get; private set; }
-    public Entity Parent { get; private set; }
+    public Entity Parent
+    {
+        get => _parent;
+        private set
+        {
+            _parent = value;
+            _parentAttachment = null;
+        }
+    }
+
+    private Entity _parent;
+    private string _parentAttachmentName;
+    private BoneAttachmentComponent _parentAttachment;
+
+    /// <summary>
+    /// The name of a <see cref="BoneAttachmentComponent"/> of the parent entity that places this entity instead of the root of
+    /// the parent (ADR-0354); null or empty (the default) keeps the root of the parent. Resolved when the entity is initialized
+    /// with its world, which fails when the parent has no bone attachment of that name. Read from <c>parent_attachment</c>.
+    /// </summary>
+    public string ParentAttachmentName
+    {
+        get => _parentAttachmentName;
+        set
+        {
+            _parentAttachmentName = value;
+            _parentAttachment = null;
+        }
+    }
+
+    /// <summary>
+    /// What places the components of this entity in the parent entity: the resolved parent attachment, otherwise the root of the
+    /// parent, otherwise null.
+    /// </summary>
+    internal SceneComponent ParentSpaceComponent => (SceneComponent)_parentAttachment ?? _parent?.RootComponent;
 
     //The world whose entity list, or queue of entities to add, holds this entity. ADR-0076: an entity lives
     //either there or under a parent entity, never in both places.
@@ -306,6 +339,7 @@ public class Entity : ObjectBase
         _isVisible = entity._isVisible;
         Policies = entity.Policies.Clone();
         Parent = entity.Parent;
+        _parentAttachmentName = entity._parentAttachmentName;
         // The copy is outside any world: only the inherited flags are given, nothing is notified (ADR-0255).
         IsEnabledInHierarchy = _isEnabled && (Parent == null || Parent.IsEnabledInHierarchy);
         IsVisibleInHierarchy = _isVisible && (Parent == null || Parent.IsVisibleInHierarchy);
@@ -380,6 +414,9 @@ public class Entity : ObjectBase
 
         EntryToken = Interlocked.Increment(ref s_entryTokenCounter);
 
+        // Before the components, which read their world matrices when they enter.
+        ResolveParentAttachment();
+
         RootComponent?.InitializeWithWorldOnce(world);
 
         for (int i = 0; i < _components.Count; i++)
@@ -393,6 +430,58 @@ public class Entity : ObjectBase
         }
 
         GameplayProxy?.InitializeWithWorld(world);
+    }
+
+    /// <summary>
+    /// Finds the bone attachment named <see cref="ParentAttachmentName"/> in the parent entity (its root component tree, then its
+    /// other components and their trees), ADR-0354. Throws when the name is set and nothing matches.
+    /// </summary>
+    private void ResolveParentAttachment()
+    {
+        _parentAttachment = null;
+        if (string.IsNullOrEmpty(_parentAttachmentName))
+        {
+            return;
+        }
+
+        if (_parent == null)
+        {
+            throw new InvalidOperationException(
+                $"Entity '{Name}' names the parent attachment '{_parentAttachmentName}' but has no parent entity.");
+        }
+
+        var found = FindBoneAttachment(_parent.RootComponent, _parentAttachmentName);
+        for (int i = 0; found == null && i < _parent._components.Count; i++)
+        {
+            found = FindBoneAttachment(_parent._components[i] as SceneComponent, _parentAttachmentName);
+        }
+
+        _parentAttachment = found ?? throw new InvalidOperationException(
+            $"Entity '{Name}': parent entity '{_parent.Name}' has no bone attachment component named '{_parentAttachmentName}'.");
+    }
+
+    private static BoneAttachmentComponent FindBoneAttachment(SceneComponent component, string name)
+    {
+        if (component == null)
+        {
+            return null;
+        }
+
+        if (component is BoneAttachmentComponent attachment && string.Equals(attachment.Name, name, StringComparison.Ordinal))
+        {
+            return attachment;
+        }
+
+        for (int i = 0; i < component.Children.Count; i++)
+        {
+            var found = FindBoneAttachment(component.Children[i], name);
+            if (found != null)
+            {
+                return found;
+            }
+        }
+
+        return null;
     }
 
     // ---- The state machine of ADR-0255 ----
@@ -1374,6 +1463,17 @@ public class Entity : ObjectBase
             }
 
             IsVisible = isVisibleNode.Value<bool>();
+        }
+
+        if (element.TryGetValue("parent_attachment", out var parentAttachmentNode) && parentAttachmentNode.Type != JTokenType.Null)
+        {
+            if (parentAttachmentNode.Type != JTokenType.String)
+            {
+                throw new InvalidDataException(
+                    $"Entity '{Name}': invalid 'parent_attachment' {parentAttachmentNode.ToString(Newtonsoft.Json.Formatting.None)}: expected a string.");
+            }
+
+            ParentAttachmentName = parentAttachmentNode.Value<string>();
         }
 
         GameplayProxyClassName = element["script_class_name"].GetString();
