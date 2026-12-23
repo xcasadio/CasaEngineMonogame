@@ -59,13 +59,14 @@ public class VideoCameraTrackSampleDataTests
             + VideoCameraTrackSampleTrack.Height * VideoCameraTrackSampleTrack.Height));
 
         Assert.Equal(CameraTrackInterpolation.Hermite, track.Interpolation);
-        Assert.Equal(VideoCameraTrackSampleTrack.SmoothKeyFrames, Enumerable.Range(0, track.KeyCount).Select(index => track.GetKey(index).Frame));
+        Assert.Equal(VideoCameraTrackSampleTrack.SmoothKeyFrames.Select(frame => frame / (double)VideoSampleClip.FramesPerSecond),
+            Enumerable.Range(0, track.KeyCount).Select(index => track.GetKey(index).TimeSeconds));
 
         // Four samples per picture: the camera faces the target within a degree and stays within 0.25 of the arc (the curve
         // through five keys cuts slightly inside the circle between them).
         for (var frame = 0.0; frame <= VideoSampleClip.FrameCount - 1; frame += 0.25)
         {
-            Assert.True(track.TrySample(frame, out var pose));
+            Assert.True(track.TrySampleFrame(frame, out var pose));
             var forward = Vector3.Transform(Vector3.Forward, pose.Rotation);
             var toTarget = Vector3.Normalize(target - pose.Position);
 
@@ -105,12 +106,13 @@ public class VideoCameraTrackSampleDataTests
         var track = LoadTrack();
 
         Assert.Equal(VideoSampleClip.FrameCount, track.KeyCount);
-        Assert.Equal(VideoSampleClip.FramesPerSecond, track.FrameRateNumerator);
-        Assert.Equal(1u, track.FrameRateDenominator);
+        Assert.Equal(VideoSampleClip.FramesPerSecond, track.DisplayFrameRate!.Value.Numerator);
+        Assert.Equal(1u, track.DisplayFrameRate.Value.Denominator);
+        Assert.Equal(VideoSampleClip.FrameCount / (double)VideoSampleClip.FramesPerSecond, track.DurationSeconds);
         Assert.True(track.HasDepthRange);
         for (var index = 0; index < track.KeyCount; index++)
         {
-            Assert.Equal(index, track.GetKey(index).Frame);
+            Assert.Equal(index / (double)VideoSampleClip.FramesPerSecond, track.GetKey(index).TimeSeconds);
         }
     }
 

@@ -303,7 +303,7 @@ public sealed class CameraTrackComponentTests
 
         Assert.Equal(30f, camera.LocalPosition.X);
         Assert.Equal(0.52f, camera.FieldOfView, 5);
-        Assert.Equal(2d, track.StandaloneTrackPosition);
+        Assert.Equal(2d, track.StandaloneTimeSeconds * 8d);
         Assert.True(track.IsPlaying);
         Assert.False(track.IsEnded);
     }
@@ -465,7 +465,7 @@ public sealed class CameraTrackComponentTests
         Assert.Equal(0, drawBytes);
         Assert.True(checksum > 0f);
         Assert.Equal(4801, clock.CommitCount);
-        Assert.Equal(4800d, track.StandaloneTrackPosition);
+        Assert.Equal(4800d, track.StandaloneTimeSeconds * 8d);
 
         (long CommitBytes, long DrawBytes, float Checksum) Run(int updates)
         {

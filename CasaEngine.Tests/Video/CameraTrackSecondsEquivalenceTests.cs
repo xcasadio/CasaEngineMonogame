@@ -9,17 +9,19 @@ using Xunit;
 namespace CasaEngine.Tests.Video;
 
 /// <summary>
-/// Characterization, before camera track keys move to seconds, of the step or the update on which each key of a track keyed in
-/// frames appears, and on which the track ends, against the exact rational rule that the seconds keys must keep:
+/// A camera track keyed in frames (version 1), upgraded on load to keys in seconds (ADR-0393), against the exact rational rule
+/// that version 1 kept (measured on its code before the change, T0.2 of the plan):
 /// <list type="bullet">
 /// <item>on a director on a game-driven clock at S steps per second (ADR-0352), key f of a track at n / d frames per second
 /// appears at step ceil(f d S / n), and a track whose last key is L ends at step ceil((L + 1) d S / n) - 1;</item>
 /// <item>played on its own time with a fixed delta δ, key f appears at update ceil(f d / (n δ)), counted from 1, and the track
 /// ends at update ceil((L + 1) d / (n δ)).</item>
 /// </list>
-/// The positions are read from the component itself, so the rule is compared with the real code, its double rounding
-/// included. The key of each picture on the clock of a video is pinned by <see cref="CameraTrackComponentGpuTests"/>. Runs in
-/// <see cref="ProjectEnvironmentCollection"/>: the asset catalogue is global state.
+/// The pose of the camera is read: on a step track, the position of the last key that appeared, exactly; on a linear or
+/// Hermite track (keys on a straight line, evenly spaced: the curve is that line), the position at the exact time, within
+/// the precision of a float. The key of each picture on the clock of a video is pinned by
+/// <see cref="CameraTrackComponentGpuTests"/>. Runs in <see cref="ProjectEnvironmentCollection"/>: the asset catalogue is
+/// global state.
 /// </summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class CameraTrackSecondsEquivalenceTests
@@ -52,10 +54,12 @@ public sealed class CameraTrackSecondsEquivalenceTests
         uint numerator, uint denominator, int stepsPerSecond, string interpolation)
     {
         int lastFrame = DrivenKeyCount - 1;
-        string json = TrackJson(Enumerable.Range(0, DrivenKeyCount).ToArray(), interpolation, numerator, denominator);
+        int[] frames = Enumerable.Range(0, DrivenKeyCount).ToArray();
+        string json = TrackJson(frames, interpolation, numerator, denominator);
         using var rig = new CameraTrackTestRig(json);
         Entity entity = rig.AddCamera(null);
         CameraTrackComponent track = CameraTrackTestRig.Track(entity);
+        PerspectiveCameraComponent camera = CameraTrackTestRig.Camera(entity);
         CutsceneDirector director = rig.World.RuntimeSystems.CreateCutsceneDirector(stepsPerSecond);
         director.Play(new CutsceneAsset { Name = "Driven", RootAction = new PlayCameraTrackCutsceneActionData { EntityName = entity.Name } });
 
@@ -63,19 +67,14 @@ public sealed class CameraTrackSecondsEquivalenceTests
         for (long step = 0; step <= endStep; step++)
         {
             director.Step();
-            if (step < endStep)
-            {
-                Assert.True(track.IsPlaying, $"step {step} of {endStep}");
-                double position = track.RenderTrackPosition;
-                for (int frame = 0; frame <= lastFrame; frame++)
-                {
-                    bool appeared = CeilingDivide((long)frame * denominator * stepsPerSecond, numerator) <= step;
-                    Assert.True(appeared == (position >= frame), $"step {step}: key {frame} at the position {position.ToString("R", CultureInfo.InvariantCulture)}");
-                }
-            }
+            Assert.Equal(step < endStep, track.IsPlaying);
+            int shown = step < endStep
+                ? frames.Last(frame => CeilingDivide((long)frame * denominator * stepsPerSecond, numerator) <= step)
+                : lastFrame;
+            double exactFrame = step < endStep ? Math.Min(step * (double)numerator / ((double)denominator * stepsPerSecond), lastFrame) : lastFrame;
+            AssertPose(camera, interpolation, shown, exactFrame, $"step {step} of {endStep}");
         }
 
-        Assert.False(track.IsPlaying);
         Assert.True(track.IsEnded);
     }
 
@@ -100,12 +99,12 @@ public sealed class CameraTrackSecondsEquivalenceTests
     [MemberData(nameof(StandaloneCases))]
     public void OnItsOwnTime_EachKeyAppears_AndTheTrackEnds_OnTheUpdatesOfTheExactRule(uint numerator, bool tickDelta, string interpolation)
     {
-        // The real fixed step (166 667 ticks) or the float 1/60: both are a little above 1/60.
-        float delta = tickDelta ? (float)TimeSpan.FromTicks(DisplayRateSettings.ToTicks(60d)).TotalSeconds : 1f / 60f;
+        float delta = Delta(tickDelta);
         int lastFrame = StandaloneFrames[^1];
         using var rig = new CameraTrackTestRig(TrackJson(StandaloneFrames, interpolation, numerator, 1));
         Entity entity = rig.AddCamera(null);
         CameraTrackComponent track = CameraTrackTestRig.Track(entity);
+        PerspectiveCameraComponent camera = CameraTrackTestRig.Camera(entity);
         track.Play();
 
         long endUpdate = UpdatesToReach(lastFrame + 1, numerator, 1, delta);
@@ -113,14 +112,47 @@ public sealed class CameraTrackSecondsEquivalenceTests
         {
             entity.Update(delta);
             Assert.Equal(update < endUpdate, track.IsPlaying);
-            if (update < endUpdate)
+            int shown = update < endUpdate ? StandaloneFrames.Last(frame => UpdatesToReach(frame, numerator, 1, delta) <= update) : lastFrame;
+            double exactFrame = update < endUpdate ? Math.Min(update * (double)delta * numerator, lastFrame) : lastFrame;
+            AssertPose(camera, interpolation, shown, exactFrame, $"update {update} of {endUpdate}");
+        }
+
+        Assert.True(track.IsEnded);
+    }
+
+    /// <summary>
+    /// A track of 216 000 updates at 60 per second, on its own time: its last key appears, and it ends, on the updates of the
+    /// exact rule at both deltas.
+    /// </summary>
+    [Theory]
+    [InlineData(15u, true)]
+    [InlineData(15u, false)]
+    [InlineData(24u, true)]
+    [InlineData(24u, false)]
+    [InlineData(30u, true)]
+    [InlineData(30u, false)]
+    [InlineData(60u, true)]
+    [InlineData(60u, false)]
+    public void OnItsOwnTime_ALongTrack_EndsOnTheUpdateOfTheExactRule(uint numerator, bool tickDelta)
+    {
+        float delta = Delta(tickDelta);
+        int lastFrame = (int)(216000L * numerator / 60) - 1;
+        int[] frames = [0, 1, lastFrame - 1, lastFrame];
+        using var rig = new CameraTrackTestRig(TrackJson(frames, "step", numerator, 1));
+        Entity entity = rig.AddCamera(null);
+        CameraTrackComponent track = CameraTrackTestRig.Track(entity);
+        PerspectiveCameraComponent camera = CameraTrackTestRig.Camera(entity);
+        track.Play();
+
+        long lastAppears = UpdatesToReach(lastFrame, numerator, 1, delta);
+        long endUpdate = UpdatesToReach(lastFrame + 1, numerator, 1, delta);
+        for (long update = 1; update <= endUpdate; update++)
+        {
+            entity.Update(delta);
+            if (update >= lastAppears - 1)
             {
-                double position = track.StandaloneTrackPosition;
-                foreach (int frame in StandaloneFrames)
-                {
-                    bool appeared = UpdatesToReach(frame, numerator, 1, delta) <= update;
-                    Assert.True(appeared == (position >= frame), $"update {update}: key {frame} at the position {position.ToString("R", CultureInfo.InvariantCulture)}");
-                }
+                Assert.Equal(update < endUpdate, track.IsPlaying);
+                AssertPose(camera, "step", update < lastAppears ? lastFrame - 1 : lastFrame, 0d, $"update {update}");
             }
         }
 
@@ -148,6 +180,25 @@ public sealed class CameraTrackSecondsEquivalenceTests
         }
     }
 
+    // The real fixed step (166 667 ticks) or the float 1/60: both are a little above 1/60.
+    private static float Delta(bool tickDelta)
+        => tickDelta ? (float)TimeSpan.FromTicks(DisplayRateSettings.ToTicks(60d)).TotalSeconds : 1f / 60f;
+
+    // The camera at key "shown" on a step track, exactly; else at the exact frame position on the line of the keys, which are
+    // at x = 10 (frame + 1) whatever frames they have.
+    private static void AssertPose(PerspectiveCameraComponent camera, string interpolation, int shown, double exactFrame, string where)
+    {
+        float x = camera.LocalPosition.X;
+        if (interpolation == "step")
+        {
+            Assert.True(10f * (shown + 1) == x, $"{where}: x {x.ToString("R", CultureInfo.InvariantCulture)}, key {shown} expected");
+            return;
+        }
+
+        double expected = 10d * (exactFrame + 1d);
+        Assert.True(Math.Abs(expected - x) <= 1e-3 * Math.Max(1d, expected), $"{where}: x {x.ToString("R", CultureInfo.InvariantCulture)}, {expected.ToString("R", CultureInfo.InvariantCulture)} expected");
+    }
+
     /// <summary>The first update, counted from 1, after which the time n δ / d · update of the track reaches the frame.</summary>
     private static long UpdatesToReach(long frame, uint numerator, uint denominator, float delta)
     {
@@ -169,11 +220,11 @@ public sealed class CameraTrackSecondsEquivalenceTests
 
     private static long CeilingDivide(long dividend, long divisor) => (dividend + divisor - 1) / divisor;
 
-    /// <summary>One key per frame: the position (10 · (frame + 1), 0, 0), the field of view 0.5 + 0.001 · frame.</summary>
+    /// <summary>One key per frame: the position (10 · (frame + 1), 0, 0), the field of view 0.5 + 0.001 · (frame mod 1000).</summary>
     private static string TrackJson(int[] frames, string interpolation, uint numerator, uint denominator)
     {
         var keys = string.Join(",", frames.Select(frame => FormattableString.Invariant(
-            $"{{\"frame\": {frame}, \"position\": [{10 * (frame + 1)}, 0, 0], \"rotation\": [0, 0, 0, 1], \"field_of_view\": {0.5f + 0.001f * frame}}}")));
+            $"{{\"frame\": {frame}, \"position\": [{10 * (frame + 1)}, 0, 0], \"rotation\": [0, 0, 0, 1], \"field_of_view\": {0.5f + 0.001f * (frame % 1000)}}}")));
         return FormattableString.Invariant(
             $"{{\"frame_rate\": {{\"numerator\": {numerator}, \"denominator\": {denominator}}}, \"interpolation\": \"{interpolation}\", \"keys\": [{keys}]}}");
     }

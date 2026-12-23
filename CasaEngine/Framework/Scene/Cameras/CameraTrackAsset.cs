@@ -5,10 +5,10 @@ using Newtonsoft.Json.Linq;
 
 namespace CasaEngine.Framework.Scene.Cameras;
 
-/// <summary>How a <see cref="CameraTrackAsset"/> produces a pose for a frame that is not a key frame.</summary>
+/// <summary>How a <see cref="CameraTrackAsset"/> produces a pose for a time that is not the time of a key.</summary>
 public enum CameraTrackInterpolation
 {
-    /// <summary>The pose of the last key whose frame is at or before the frame.</summary>
+    /// <summary>The pose of the last key whose time is at or before the time.</summary>
     Step,
 
     /// <summary>Position, field of view and depth range blend linearly between the two keys, the rotation along the shortest arc.</summary>
@@ -51,32 +51,53 @@ public readonly struct CameraTrackPose
     public float FarPlane { get; }
 }
 
-/// <summary>The pose of a <see cref="CameraTrackAsset"/> at a frame.</summary>
+/// <summary>The pose of a <see cref="CameraTrackAsset"/> at a time.</summary>
 public readonly struct CameraTrackKey
 {
-    public CameraTrackKey(int frame, CameraTrackPose pose)
+    public CameraTrackKey(double timeSeconds, CameraTrackPose pose)
     {
-        Frame = frame;
+        TimeSeconds = timeSeconds;
         Pose = pose;
     }
 
-    /// <summary>Zero-based frame index, the base of <c>MdecVideoPlayer.CurrentFrameIndex</c>.</summary>
-    public int Frame { get; }
+    /// <summary>Time of the key from the start of the track, in seconds (ADR-0393).</summary>
+    public double TimeSeconds { get; }
 
     public CameraTrackPose Pose { get; }
 }
 
+/// <summary>A frame rate as a fraction, <see cref="Numerator"/> / <see cref="Denominator"/> frames per second.</summary>
+public readonly struct CameraTrackFrameRate
+{
+    public CameraTrackFrameRate(uint numerator, uint denominator)
+    {
+        Numerator = numerator;
+        Denominator = denominator;
+    }
+
+    public uint Numerator { get; }
+
+    public uint Denominator { get; }
+}
+
 /// <summary>
-/// A <c>.cameratrack</c> asset (ADR-0266): one camera pose per key frame of a video, sampled by frame index.
+/// A <c>.cameratrack</c> asset (ADR-0266, keys in seconds since ADR-0393): camera poses at times of a shot, sampled at a time.
 /// <para/>
-/// JSON: <c>frame_rate</c> {<c>numerator</c>, <c>denominator</c>}, <c>interpolation</c> (<c>step</c>, the default, or
-/// <c>linear</c>), and <c>keys</c>, each with <c>frame</c> (integer from 0, strictly increasing), <c>position</c> [x, y, z],
-/// <c>rotation</c> [x, y, z, w] (not zero, normalised on load) and <c>field_of_view</c> (vertical, radians, in the bounds of
+/// JSON, version 2: <c>version</c> 2, <c>duration_seconds</c> (required, a finite number not below the time of the last key:
+/// the end of the track), <c>frame_rate</c> {<c>numerator</c>, <c>denominator</c>} (optional, for display and snapping only,
+/// never read for time), <c>interpolation</c> (<c>step</c>, the default, <c>linear</c> or <c>hermite</c>), and <c>keys</c>,
+/// each with <c>time_seconds</c> (a finite number from 0, strictly increasing), <c>position</c> [x, y, z], <c>rotation</c>
+/// [x, y, z, w] (not zero, normalised on load) and <c>field_of_view</c> (vertical, radians, in the bounds of
 /// <c>PerspectiveCameraComponent.FieldOfView</c>). A key may also give <c>near_plane</c> and <c>far_plane</c>: then every key
-/// must. Before the first key the track has no pose; after the last it keeps the last. Every invalid field is reported by an
-/// <see cref="InvalidDataException"/> that names the asset, the key index when there is one, and the field.
+/// must. A key <c>frame</c> is an error in version 2. Before the first key the track has no pose; after the last it keeps the
+/// last. Every invalid field is reported by an <see cref="InvalidDataException"/> that names the asset, the key index when
+/// there is one, and the field.
 /// <para/>
-/// With <c>interpolation</c> <c>hermite</c> (ADR-0348), each key may also give tangents, in units per frame:
+/// A file without <c>version</c> (or <c>schema_version</c>) is a version 1 file, keyed by integer <c>frame</c> at a required
+/// <c>frame_rate</c>: it is upgraded to version 2 on load (<see cref="UpgradedFrom"/>), and an invalid version 1 file is refused
+/// with the message it had before (ADR-0393).
+/// <para/>
+/// With <c>interpolation</c> <c>hermite</c> (ADR-0348), each key may also give tangents, in units per second:
 /// <c>position_in_tangent</c> and <c>position_out_tangent</c> [x, y, z], <c>field_of_view_in_tangent</c> and
 /// <c>field_of_view_out_tangent</c>, and with a depth range <c>near_plane_in_tangent</c>, <c>near_plane_out_tangent</c>,
 /// <c>far_plane_in_tangent</c> and <c>far_plane_out_tangent</c>; and the control quaternions of its rotation,
@@ -98,23 +119,35 @@ public sealed class CameraTrackAsset
         "rotation_in_tangent", "rotation_out_tangent",
     };
 
+    /// <summary>The version of the <c>.cameratrack</c> format this reader reads and the tooling writes.</summary>
+    public const int CurrentVersion = 2;
+
+    /// <summary>
+    /// A key is shown from this much before its time, on a track played on its own time or on the clock of a video (ADR-0393).
+    /// </summary>
+    internal const double TimeToleranceSeconds = 1e-6;
+
+    /// <summary>A key is shown from this many steps before its step, on a game-driven director (ADR-0393).</summary>
+    internal const double StepTolerance = 1e-6;
+
     private readonly CameraTrackKey[] _keys;
     private readonly HermiteKey[] _hermite;
 
     private CameraTrackAsset(
-        string name, uint rateNumerator, uint rateDenominator, CameraTrackInterpolation interpolation,
-        bool hasDepthRange, CameraTrackKey[] keys, HermiteKey[] hermite)
+        string name, int? upgradedFrom, CameraTrackFrameRate? displayFrameRate, CameraTrackInterpolation interpolation,
+        bool hasDepthRange, CameraTrackKey[] keys, HermiteKey[] hermite, double durationSeconds)
     {
         Name = name;
-        FrameRateNumerator = rateNumerator;
-        FrameRateDenominator = rateDenominator;
+        UpgradedFrom = upgradedFrom;
+        DisplayFrameRate = displayFrameRate;
         Interpolation = interpolation;
         HasDepthRange = hasDepthRange;
         _keys = keys;
         _hermite = hermite;
+        DurationSeconds = durationSeconds;
     }
 
-    // The tangents of a key of a Hermite track, per frame, and the control quaternions of its rotation: In arrives at the
+    // The tangents of a key of a Hermite track, per second, and the control quaternions of its rotation: In arrives at the
     // key, Out leaves it.
     private readonly struct HermiteKey
     {
@@ -148,11 +181,14 @@ public sealed class CameraTrackAsset
     /// <summary>Name of the asset, as given to <see cref="Parse"/>: its file path when loaded from a file.</summary>
     public string Name { get; }
 
-    /// <summary>Frames per second, numerator.</summary>
-    public uint FrameRateNumerator { get; }
+    /// <summary>The version the file was upgraded from on load (1), or null for a version 2 file.</summary>
+    public int? UpgradedFrom { get; }
 
-    /// <summary>Frames per second, denominator.</summary>
-    public uint FrameRateDenominator { get; }
+    /// <summary>The rate the track is shown and snapped at, if the file gives one; never read for time.</summary>
+    public CameraTrackFrameRate? DisplayFrameRate { get; }
+
+    /// <summary>The end of the track, in seconds, not before the time of its last key.</summary>
+    public double DurationSeconds { get; }
 
     public CameraTrackInterpolation Interpolation { get; }
 
@@ -161,9 +197,6 @@ public sealed class CameraTrackAsset
 
     /// <summary>Number of keys, at least 1.</summary>
     public int KeyCount => _keys.Length;
-
-    /// <summary>Frame of the last key.</summary>
-    public int LastFrame => _keys[^1].Frame;
 
     public CameraTrackKey GetKey(int index) => _keys[index];
 
@@ -184,10 +217,23 @@ public sealed class CameraTrackAsset
             throw new InvalidDataException($"Camera track '{name}': invalid JSON. {exception.Message}", exception);
         }
 
-        var rate = root["frame_rate"] as JObject
-            ?? throw Invalid(name, null, "frame_rate", "missing");
-        var rateNumerator = ReadPositiveUInt(rate["numerator"], name, "frame_rate.numerator");
-        var rateDenominator = ReadPositiveUInt(rate["denominator"], name, "frame_rate.denominator");
+        int? upgradedFrom = null;
+        var version = ReadVersion(root, name);
+        if (version == 1)
+        {
+            root = CameraTrackAssetUpgrader.Upgrade(root, name);
+            upgradedFrom = 1;
+        }
+
+        CameraTrackFrameRate? displayFrameRate = null;
+        if (root["frame_rate"] != null)
+        {
+            var rate = root["frame_rate"] as JObject
+                ?? throw Invalid(name, null, "frame_rate", "not an object");
+            displayFrameRate = new CameraTrackFrameRate(
+                ReadPositiveUInt(rate["numerator"], name, "frame_rate.numerator"),
+                ReadPositiveUInt(rate["denominator"], name, "frame_rate.denominator"));
+        }
 
         var interpolation = CameraTrackInterpolation.Step;
         var interpolationToken = root["interpolation"];
@@ -225,10 +271,24 @@ public sealed class CameraTrackAsset
                 throw Invalid(name, i, "near_plane/far_plane", "must be given by every key or by none");
             }
 
-            if (i > 0 && keys[i].Frame <= keys[i - 1].Frame)
+            if (i > 0 && keys[i].TimeSeconds <= keys[i - 1].TimeSeconds)
             {
-                throw Invalid(name, i, "frame", $"{keys[i].Frame} is not greater than the previous key's frame {keys[i - 1].Frame}");
+                throw Invalid(name, i, "time_seconds",
+                    $"{Format(keys[i].TimeSeconds)} is not greater than the previous key's time {Format(keys[i - 1].TimeSeconds)}");
             }
+        }
+
+        var durationToken = root["duration_seconds"];
+        if (durationToken == null || (durationToken.Type != JTokenType.Float && durationToken.Type != JTokenType.Integer))
+        {
+            throw Invalid(name, null, "duration_seconds", "missing or not a number");
+        }
+
+        var durationSeconds = durationToken.Value<double>();
+        if (!double.IsFinite(durationSeconds) || durationSeconds < keys[^1].TimeSeconds)
+        {
+            throw Invalid(name, null, "duration_seconds",
+                $"{Format(durationSeconds)} must be a finite number not below the time of the last key, {Format(keys[^1].TimeSeconds)}");
         }
 
         HermiteKey[] hermite = null;
@@ -250,8 +310,31 @@ public sealed class CameraTrackAsset
             }
         }
 
-        return new CameraTrackAsset(name, rateNumerator, rateDenominator, interpolation, hasDepthRange, keys, hermite);
+        return new CameraTrackAsset(name, upgradedFrom, displayFrameRate, interpolation, hasDepthRange, keys, hermite, durationSeconds);
     }
+
+    /// <summary>
+    /// The version a track file declares: <c>version</c>, else <c>schema_version</c>, else 1, the version of the files written
+    /// before the key existed (ADR-0393). A version that is not 1 or 2 is refused.
+    /// </summary>
+    internal static int ReadVersion(JObject root, string name)
+    {
+        var field = root["version"] != null ? "version" : "schema_version";
+        var token = root[field];
+        if (token == null)
+        {
+            return 1;
+        }
+
+        if (token.Type != JTokenType.Integer || token.Value<long>() is not (1 or CurrentVersion))
+        {
+            throw Invalid(name, null, field, $"{token.ToString(Formatting.None)} is not 1 or {CurrentVersion}");
+        }
+
+        return token.Value<int>();
+    }
+
+    private static string Format(double value) => value.ToString("R", CultureInfo.InvariantCulture);
 
     // Reads the tangents a Hermite track gives and computes the others. The rotations of the keys are put on the hemisphere
     // of the key before them, so that the track turns the short way and never changes sign between two samples.
@@ -269,7 +352,7 @@ public sealed class CameraTrackAsset
 
             rotations[i] = rotation;
             var pose = keys[i].Pose;
-            keys[i] = new CameraTrackKey(keys[i].Frame,
+            keys[i] = new CameraTrackKey(keys[i].TimeSeconds,
                 new CameraTrackPose(pose.Position, rotation, pose.FieldOfView, pose.HasDepthRange, pose.NearPlane, pose.FarPlane));
         }
 
@@ -309,7 +392,7 @@ public sealed class CameraTrackAsset
         return hermite;
     }
 
-    // The Catmull-Rom tangent of a key, per frame, spaced by the frames of the keys: the slope from the key before to the key
+    // The Catmull-Rom tangent of a key, per second, spaced by the times of the keys: the slope from the key before to the key
     // after; at an end, the slope to its neighbour; 0 for a single key.
     private static Vector3 CatmullRom(CameraTrackKey[] keys, int index, Func<CameraTrackPose, Vector3> value)
     {
@@ -320,7 +403,7 @@ public sealed class CameraTrackAsset
 
         var before = Math.Max(index - 1, 0);
         var after = Math.Min(index + 1, keys.Length - 1);
-        return (value(keys[after].Pose) - value(keys[before].Pose)) / (keys[after].Frame - keys[before].Frame);
+        return (value(keys[after].Pose) - value(keys[before].Pose)) / (float)(keys[after].TimeSeconds - keys[before].TimeSeconds);
     }
 
     private static float CatmullRom(CameraTrackKey[] keys, int index, Func<CameraTrackPose, float> value)
@@ -332,7 +415,7 @@ public sealed class CameraTrackAsset
 
         var before = Math.Max(index - 1, 0);
         var after = Math.Min(index + 1, keys.Length - 1);
-        return (value(keys[after].Pose) - value(keys[before].Pose)) / (keys[after].Frame - keys[before].Frame);
+        return (value(keys[after].Pose) - value(keys[before].Pose)) / (float)(keys[after].TimeSeconds - keys[before].TimeSeconds);
     }
 
     // The SQUAD control quaternion of a key: q exp(-(log(q⁻¹ q_next) + log(q⁻¹ q_previous)) / 4); the key itself at an end.
@@ -437,60 +520,74 @@ public sealed class CameraTrackAsset
     private const float MaxControlDot = 0.70710677f;
 
     /// <summary>
-    /// Gives the pose at <paramref name="frame"/>. False, with a default pose, before the first key. Allocates nothing.
+    /// Gives the pose at <paramref name="seconds"/> from the start of the track (ADR-0393): the last key whose time is at or
+    /// before it, within <see cref="TimeToleranceSeconds"/>; a step track gives that key, a linear or Hermite track blends it
+    /// with the next one at the exact fraction of the time between them. After the last key, the last key. False, with a
+    /// default pose, before the first key or for NaN. Allocates nothing.
     /// </summary>
-    public bool TrySample(int frame, out CameraTrackPose pose)
+    public bool TrySampleAt(double seconds, out CameraTrackPose pose)
     {
-        if (frame < _keys[0].Frame)
+        if (!(seconds + TimeToleranceSeconds >= _keys[0].TimeSeconds))
         {
             pose = default;
             return false;
         }
 
-        var low = FindKeyAtOrBefore(frame);
-        var key = _keys[low];
-        if (Interpolation == CameraTrackInterpolation.Step || low == _keys.Length - 1 || key.Frame == frame)
-        {
-            pose = key.Pose;
-            return true;
-        }
-
-        var next = _keys[low + 1];
-        pose = Blend(low, (frame - key.Frame) / (float)(next.Frame - key.Frame));
+        pose = PoseFrom(FindKeyAtOrBefore(seconds + TimeToleranceSeconds), seconds);
         return true;
     }
 
     /// <summary>
-    /// Gives the pose at a fractional <paramref name="frame"/>, a time between two pictures (ADR-0350 D7): a
-    /// <see cref="CameraTrackInterpolation.Step"/> track gives the last key at or before it, as
-    /// <see cref="TrySample(int, out CameraTrackPose)"/> does for its whole part; a linear track blends the two keys around it
-    /// at the exact fraction. On a whole frame it gives what <see cref="TrySample(int, out CameraTrackPose)"/> gives. False,
+    /// The pose at the step <paramref name="step"/> of a director at <paramref name="stepsPerSecond"/> steps per second
+    /// (ADR-0393): the last key whose time t satisfies t × steps per second ≤ step + <see cref="StepTolerance"/>, blended on
+    /// a linear or Hermite track at the time step / steps per second. A fractional step is a time between two steps. False,
     /// with a default pose, before the first key or for NaN. Allocates nothing.
     /// </summary>
-    public bool TrySample(double frame, out CameraTrackPose pose)
+    internal bool TrySampleAtStep(double step, int stepsPerSecond, out CameraTrackPose pose)
     {
-        if (!(frame >= _keys[0].Frame))
+        if (!(step + StepTolerance >= _keys[0].TimeSeconds * stepsPerSecond))
         {
             pose = default;
             return false;
         }
 
-        if (frame == Math.Floor(frame) && frame <= int.MaxValue)
+        var low = 0;
+        var high = _keys.Length - 1;
+        while (low < high)
         {
-            return TrySample((int)frame, out pose);
+            var middle = (low + high + 1) >> 1;
+            if (_keys[middle].TimeSeconds * stepsPerSecond <= step + StepTolerance)
+            {
+                low = middle;
+            }
+            else
+            {
+                high = middle - 1;
+            }
         }
 
-        var low = FindKeyAtOrBefore(frame);
+        pose = PoseFrom(low, step / stepsPerSecond);
+        return true;
+    }
+
+    /// <summary>
+    /// The index of the key <see cref="TrySampleAt"/> starts from at <paramref name="seconds"/>, or -1 before the first key.
+    /// </summary>
+    internal int KeyIndexAt(double seconds)
+        => seconds + TimeToleranceSeconds >= _keys[0].TimeSeconds ? FindKeyAtOrBefore(seconds + TimeToleranceSeconds) : -1;
+
+    // The pose from key low at the time: the key itself on a step track, after the last key or at or before its time; else
+    // the blend toward the next key.
+    private CameraTrackPose PoseFrom(int low, double seconds)
+    {
         var key = _keys[low];
-        if (Interpolation == CameraTrackInterpolation.Step || low == _keys.Length - 1)
+        if (Interpolation == CameraTrackInterpolation.Step || low == _keys.Length - 1 || !(seconds > key.TimeSeconds))
         {
-            pose = key.Pose;
-            return true;
+            return key.Pose;
         }
 
         var next = _keys[low + 1];
-        pose = Blend(low, (float)((frame - key.Frame) / (next.Frame - key.Frame)));
-        return true;
+        return Blend(low, (float)Math.Min((seconds - key.TimeSeconds) / (next.TimeSeconds - key.TimeSeconds), 1d));
     }
 
     // The pose between key low and the next one, at amount in [0, 1].
@@ -511,7 +608,7 @@ public sealed class CameraTrackAsset
                 linearFar);
         }
 
-        var span = _keys[low + 1].Frame - _keys[low].Frame;
+        var span = (float)(_keys[low + 1].TimeSeconds - _keys[low].TimeSeconds);
         var out0 = _hermite[low];
         var in1 = _hermite[low + 1];
         var t = amount;
@@ -576,15 +673,15 @@ public sealed class CameraTrackAsset
         return a * (MathF.Sin((1f - amount) * angle) / sine) + b * (MathF.Sin(amount * angle) / sine);
     }
 
-    // Index of the last key whose frame is at or before the frame; the frame is at or after the first key.
-    private int FindKeyAtOrBefore(double frame)
+    // Index of the last key whose time is at or before the time; the time is at or after the first key.
+    private int FindKeyAtOrBefore(double seconds)
     {
         var low = 0;
         var high = _keys.Length - 1;
         while (low < high)
         {
             var middle = (low + high + 1) >> 1;
-            if (_keys[middle].Frame <= frame)
+            if (_keys[middle].TimeSeconds <= seconds)
             {
                 low = middle;
             }
@@ -599,16 +696,21 @@ public sealed class CameraTrackAsset
 
     private static CameraTrackKey ReadKey(JObject element, string name, int index)
     {
-        var frameToken = element["frame"];
-        if (frameToken == null || frameToken.Type != JTokenType.Integer)
+        if (element["frame"] != null)
         {
-            throw Invalid(name, index, "frame", "missing or not an integer");
+            throw Invalid(name, index, "frame", "is a version 1 field; a version 2 key gives time_seconds");
         }
 
-        var frame = frameToken.Value<long>();
-        if (frame < 0 || frame > int.MaxValue)
+        var timeToken = element["time_seconds"];
+        if (timeToken == null || (timeToken.Type != JTokenType.Float && timeToken.Type != JTokenType.Integer))
         {
-            throw Invalid(name, index, "frame", $"{frame} is out of range");
+            throw Invalid(name, index, "time_seconds", "missing or not a number");
+        }
+
+        var timeSeconds = timeToken.Value<double>();
+        if (!double.IsFinite(timeSeconds) || timeSeconds < 0d)
+        {
+            throw Invalid(name, index, "time_seconds", $"{Format(timeSeconds)} must be a finite number from 0");
         }
 
         var position = ReadVector(element["position"], 3, name, index, "position");
@@ -652,7 +754,7 @@ public sealed class CameraTrackAsset
         }
 
         return new CameraTrackKey(
-            (int)frame,
+            timeSeconds,
             new CameraTrackPose(
                 new Vector3(position[0], position[1], position[2]),
                 quaternion,
@@ -693,7 +795,7 @@ public sealed class CameraTrackAsset
         return float.IsFinite(value);
     }
 
-    private static uint ReadPositiveUInt(JToken token, string name, string field)
+    internal static uint ReadPositiveUInt(JToken token, string name, string field)
     {
         if (token == null || token.Type != JTokenType.Integer)
         {
@@ -709,7 +811,7 @@ public sealed class CameraTrackAsset
         return (uint)value;
     }
 
-    private static InvalidDataException Invalid(string name, int? index, string field, string detail)
+    internal static InvalidDataException Invalid(string name, int? index, string field, string detail)
         => new(index.HasValue
             ? $"Camera track '{name}': key {index.Value}: invalid {field}: {detail}."
             : $"Camera track '{name}': invalid {field}: {detail}.");

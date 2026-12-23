@@ -48,7 +48,7 @@ public sealed class ManualClockCameraTrackTests
             scene.Director.Step();
 
             Assert.Equal(KeyAt(100f, step), scene.Camera.LocalPosition);
-            Assert.True(asset.TrySample(step, out var key));
+            Assert.True(asset.TrySampleFrame(step, out var key));
             Assert.Equal(key.FieldOfView, scene.Camera.FieldOfView, 5);
             Assert.Equal(step < 5, scene.Track.IsPlaying);
         }
@@ -101,7 +101,7 @@ public sealed class ManualClockCameraTrackTests
             scene.Director.Step();
 
             // The step track shows the whole key at or before the position; the others the exact value of the track.
-            Assert.True(asset.TrySample(interpolation == "step" ? stepKeys[step] : step * 24d / 15d, out var expected));
+            Assert.True(asset.TrySampleFrame(interpolation == "step" ? stepKeys[step] : step * 24d / 15d, out var expected));
             Assert.Equal(expected.Position, scene.Camera.LocalPosition);
             Assert.Equal(step < 6, scene.Track.IsPlaying);
         }
@@ -129,7 +129,7 @@ public sealed class ManualClockCameraTrackTests
         {
             scene.Director.Step();
 
-            Assert.True(asset.TrySample(interpolation == "step" ? step / 2 : step / 2d, out var expected));
+            Assert.True(asset.TrySampleFrame(interpolation == "step" ? step / 2 : step / 2d, out var expected));
             Assert.Equal(expected.Position, scene.Camera.LocalPosition);
             Assert.Equal(step < 9, scene.Track.IsPlaying);
 
@@ -557,7 +557,7 @@ public sealed class ManualClockCameraTrackTests
         AssertDraw(0.375d);
         clock.Advance(interval / 8d);
         AssertDraw(2.4375d);
-        Assert.True(asset.TrySample(4.5d, out var logic));
+        Assert.True(asset.TrySampleFrame(4.5d, out var logic));
         Assert.Equal(logic.Position, scene.Camera.Position);
         Assert.Equal(logic.FieldOfView, scene.Camera.FieldOfView);
 
@@ -590,7 +590,7 @@ public sealed class ManualClockCameraTrackTests
 
         void AssertDraw(double position)
         {
-            Assert.True(asset.TrySample(position, out var expected));
+            Assert.True(asset.TrySampleFrame(position, out var expected));
             clock.OpenRenderScope();
             try
             {
