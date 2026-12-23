@@ -1,5 +1,6 @@
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Configuration.Project;
+using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Scene.World;
 using CasaEngine.Framework.UI;
 using MGUI.Core.UI;
@@ -138,9 +139,13 @@ public sealed class WorldChangeUiClockGpuTests
         /// <summary>Initializes as a hosted game, which leaves the back buffer it is lent alone, then runs as a game.</summary>
         public void InitializeHost()
         {
+            RenderTargetPool sharedPool = RenderTargetPool.Shared;
             ExecutionPolicy = GameplayExecutionPolicies.EditorPreview;
             Initialize();
             ExecutionPolicy = GameplayExecutionPolicies.Runtime;
+
+            // Initialize installs the pool of this game for the whole process: the other tests keep theirs.
+            RenderTargetPool.Shared = sharedPool;
         }
 
         public void UpdateHost(GameTime gameTime) => Update(gameTime);
