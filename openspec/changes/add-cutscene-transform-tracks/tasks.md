@@ -1,0 +1,36 @@
+# Tasks
+
+## Règle de l'auteur
+
+« Toutes decission doit suivre cette regle : il faut implementer le jeu et les featurs comme si on le faisait dans un moteur de jeu moderne (unity, unreal, godot). On ne recréé pas le fonctionnement de la PSX et on ne rajoutes pas d'exception de feature qui ne sont pas dites 'moderne' dans le moteur et on ne contourne pas le features du moteur dans la DLL gameplay. »
+
+Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce fichier. Icônes : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked (question écrite sous la tâche, arrêt). Branche `xcasadio/cutscene-animation-tracks`. **Aucun code avant la réponse du coordinateur.**
+
+Builds : `dotnet build CasaEngine.MonoGame.sln -m:4` et `dotnet build CasaEngine.Editor.MonoGame.sln -m:4`. Tests : ciblés par classe ou par dossier. **Pas de suite complète sur cette branche** : elle se fait une seule fois, sur la branche commune (consigne du coordinateur). `Tools/check-docs.sh` est très lent : le contrôle des documents est ciblé, et c'est noté.
+
+## 1. Asset
+
+- [ ] ⏳ 1.1 Créer l'asset `.transformtrack`, son chargeur et son échantillonnage (design, décisions 1 et 2). Validation : un test par erreur, valeurs avant, entre et après les clés, saut, arc le plus court, canaux inégaux, reprise après un saut en arrière, aucune allocation, mesure sur 5 000 clés ; build moteur.
+
+## 2. Action
+
+- [ ] ⏳ 2.1 Ajouter `PlayTransformTrack` : données, type, lecture et écriture, validation, rôles, et pose par le directeur (décisions 3 à 6). Validation : aller-retour et erreurs ; pose locale et relative, référence tournée et mobile, entité avec parent ; arrêt, échec, remplacement, entité ou référence retirée, asset rendu dans chaque cas ; 30/60/144 et horloge avancée par le jeu ; aucune allocation ; build moteur.
+
+## 3. Éditeur
+
+- [ ] ⏳ 3.1 Ajouter l'action aux services d'édition, au choix d'asset et à la timeline (décision 7). Validation : tests de `CasaEngine.Tests/EditorServices/Cutscenes/` étendus ; build éditeur.
+
+## 4. Sample, documentation et ADR
+
+- [ ] ⏳ 4.1 Compléter la cinématique de `Projects/OrientedSpriteSample` : un personnage suit une piste relative à une entité du décor, avec un saut et une échelle animée. Validation : test des données ; sample lancé une fois. Reste 🧪 tant que l'auteur ne l'a pas vu.
+- [ ] ⏳ 4.2 Écrire `docs/engine/transform-tracks.md` avec les mesures, mettre à jour les autres documents de la section « Documentation Impact », écrire l'ADR-0424 (`Proposed`) et les index. Validation : contrôle ciblé des liens et des index.
+
+## 5. Intégration
+
+- [ ] ⏳ 5.1 Lancer les deux builds, les tests des dossiers touchés et `openspec validate add-cutscene-transform-tracks --strict`, puis envoyer le commit au coordinateur. Validation : sorties notées ici.
+
+## Workflow follow-up
+
+- Recette de l'auteur sur le sample et l'éditeur.
+- Suite complète sur la branche commune, par le coordinateur.
+- Archivage, avec le conflit de specs signalé dans la proposition.
