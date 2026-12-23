@@ -9,6 +9,7 @@ using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.CameraOcclusion;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Scene.Interpolation;
 using CasaEngine.Tests.Cutscenes;
 using CasaEngine.Tests.Video;
 using Microsoft.Xna.Framework;
@@ -123,6 +124,15 @@ public sealed class CameraOccluderSystemTests : IDisposable
     {
         System.BeginFrame(seconds);
         return View(marker, camera);
+    }
+
+    // A first picture in which the plate is out of the way, then the segment through it: the pair exists, and continuous
+    // motion fades from there (a new pair takes its final visibility at once, ADR-0394 D11).
+    private void FirstPictureFree(CameraOccluderComponent marker, PerspectiveCameraComponent camera)
+    {
+        camera.SetPositionAndTarget(EyeBelow, new Vector3(5f, 12f, 8f));
+        Assert.Equal(1f, DrawOneView(marker, camera));
+        camera.SetPositionAndTarget(EyeBelow, TargetAbove);
     }
 
     private float View(CameraOccluderComponent marker, CameraComponent camera, Matrix? projection = null, bool edit = false)
@@ -473,9 +483,9 @@ public sealed class CameraOccluderSystemTests : IDisposable
         marker.Response = CameraOccluderResponse.Dither;
         marker.FadeOutSeconds = 0.5f;
         PerspectiveCameraComponent camera = AddCamera();
-        camera.SetPositionAndTarget(EyeBelow, TargetAbove);
+        FirstPictureFree(marker, camera);
 
-        // The segment alone crosses the plate: the first frame already counts its time.
+        // The segment alone crosses the plate: each frame counts its time.
         float[] expected = [0.8f, 0.6f, 0.4f, 0.2f, 0f, 0f];
         for (int frame = 0; frame < expected.Length; frame++)
         {
@@ -497,7 +507,7 @@ public sealed class CameraOccluderSystemTests : IDisposable
         marker.FadeOutSeconds = 0.5f;
         marker.FadeInSeconds = 0.4f;
         PerspectiveCameraComponent camera = AddCamera();
-        camera.SetPositionAndTarget(EyeBelow, TargetAbove);
+        FirstPictureFree(marker, camera);
         Assert.Equal(0.8f, DrawOneView(marker, camera), 1e-5f);
         Assert.Equal(0.6f, DrawOneView(marker, camera), 1e-5f);
         Assert.Equal(1, System.LastViewOccludersFaded);
@@ -524,7 +534,7 @@ public sealed class CameraOccluderSystemTests : IDisposable
         marker.Response = CameraOccluderResponse.Dither;
         marker.FadeOutSeconds = 0.5f;
         PerspectiveCameraComponent camera = AddCamera();
-        camera.SetPositionAndTarget(EyeBelow, TargetAbove);
+        FirstPictureFree(marker, camera);
         Assert.Equal(0.8f, DrawOneView(marker, camera), 1e-5f);
 
         // The eye 0.05 under the plate: the near plane touches it.
@@ -548,6 +558,195 @@ public sealed class CameraOccluderSystemTests : IDisposable
         Assert.Equal(1f, DrawOneView(marker, camera));
     }
 
+    private static readonly Vector3 TargetBeside = new(5f, 12f, 8f);
+
+    private CameraOccluderComponent AddDitheredBeam()
+    {
+        CameraOccluderComponent marker = AddOccluder("Beam", Plate);
+        marker.Response = CameraOccluderResponse.Dither;
+        marker.FadeOutSeconds = 0.5f;
+        marker.FadeInSeconds = 0.5f;
+        return marker;
+    }
+
+    [Fact]
+    public void ANewPair_TakesItsFinalVisibilityAtOnce_FirstPictureAndMarkerEnabledAgain()
+    {
+        CameraOccluderComponent marker = AddDitheredBeam();
+        PerspectiveCameraComponent camera = AddCamera();
+
+        // The first picture of the camera: no fade from 1.
+        camera.SetPositionAndTarget(EyeBelow, TargetAbove);
+        Assert.Equal(0f, DrawOneView(marker, camera));
+
+        // Enabled again in the middle of a fade in: the marker comes back whole.
+        camera.SetPositionAndTarget(EyeBelow, TargetBeside);
+        Assert.Equal(0.2f, DrawOneView(marker, camera), 1e-5f);
+        marker.Owner.IsEnabled = false;
+        marker.Owner.IsEnabled = true;
+        Assert.Equal(1f, DrawOneView(marker, camera));
+
+        // Enabled again in the middle of a fade out: hidden at once.
+        camera.SetPositionAndTarget(EyeBelow, TargetAbove);
+        Assert.Equal(0.8f, DrawOneView(marker, camera), 1e-5f);
+        marker.Owner.IsEnabled = false;
+        marker.Owner.IsEnabled = true;
+        Assert.Equal(0f, DrawOneView(marker, camera));
+    }
+
+    [Fact]
+    public void ACut_TakesTheFinalVisibilityAtOnce_BothWays_AndContinuousMotionStillFades()
+    {
+        CameraOccluderComponent marker = AddDitheredBeam();
+        marker.ShowDelaySeconds = 0.95f;
+        PerspectiveCameraComponent camera = AddCamera();
+        Assert.Null(camera.RenderInterpolationClock);
+        FirstPictureFree(marker, camera);
+
+        // Continuous motion into the way: a fade.
+        Assert.Equal(0.8f, DrawOneView(marker, camera), 1e-5f);
+
+        // A cut to a free view: whole at once, the hits of the earlier picture do not hold the beam for the show delay.
+        camera.SetPositionAndTarget(EyeBelow, TargetBeside);
+        camera.ResetInterpolation();
+        Assert.Equal(1f, DrawOneView(marker, camera));
+
+        // A cut to a blocked view: hidden at once, by the segment alone.
+        camera.SetPositionAndTarget(EyeBelow, TargetAbove);
+        camera.ResetInterpolation();
+        Assert.Equal(0f, DrawOneView(marker, camera));
+        Assert.Equal(CameraOcclusionHit.Segment, LastHit(marker, camera));
+
+        // Continuous motion out of the way: held for the show delay, then a fade in.
+        camera.SetPositionAndTarget(EyeBelow, TargetBeside);
+        for (int frame = 0; frame < 9; frame++)
+        {
+            Assert.Equal(0f, DrawOneView(marker, camera));
+        }
+
+        Assert.Equal(0.2f, DrawOneView(marker, camera), 1e-5f);
+    }
+
+    [Fact]
+    public void ACutBetweenTwoViewsOfAFrame_SnapsTheViewsAfterIt()
+    {
+        CameraOccluderComponent marker = AddDitheredBeam();
+        PerspectiveCameraComponent camera = AddCamera();
+        FirstPictureFree(marker, camera);
+        camera.SetPositionAndTarget(EyeBelow, TargetBeside);
+
+        System.BeginFrame(FrameSeconds);
+        Assert.Equal(1f, View(marker, camera));
+        camera.SetPositionAndTarget(EyeBelow, TargetAbove);
+        camera.ResetInterpolation();
+        Assert.Equal(0f, View(marker, camera));
+        Assert.Equal(0f, View(marker, camera));
+    }
+
+    [Fact]
+    public void TwoCameras_OnlyTheCutOneSnaps()
+    {
+        CameraOccluderComponent marker = AddDitheredBeam();
+        PerspectiveCameraComponent first = AddCamera("First");
+        PerspectiveCameraComponent second = AddCamera("Second");
+        var secondEye = new Vector3(0.6f, 7f, -3f);
+        var secondTarget = new Vector3(0.6f, 12f, 8f);
+        first.SetPositionAndTarget(EyeBelow, TargetBeside);
+        second.SetPositionAndTarget(secondEye, new Vector3(5.1f, 12f, 8f));
+        System.BeginFrame(FrameSeconds);
+        Assert.Equal(1f, View(marker, first));
+        Assert.Equal(1f, View(marker, second));
+
+        first.SetPositionAndTarget(EyeBelow, TargetAbove);
+        second.SetPositionAndTarget(secondEye, secondTarget);
+        foreach (float expected in new[] { 0.8f, 0.6f })
+        {
+            System.BeginFrame(FrameSeconds);
+            Assert.Equal(expected, View(marker, first), 1e-5f);
+            Assert.Equal(expected, View(marker, second), 1e-5f);
+        }
+
+        first.SetPositionAndTarget(EyeBelow, TargetBeside);
+        first.ResetInterpolation();
+        System.BeginFrame(FrameSeconds);
+        Assert.Equal(1f, View(marker, first));
+        Assert.Equal(0.4f, View(marker, second), 1e-5f);
+    }
+
+    [Fact]
+    public void AViewSwitchedToAnotherCamera_TakesItsFinalVisibility_AndAReturnGoesOnFromTheTimeAway()
+    {
+        CameraOccluderComponent marker = AddDitheredBeam();
+        PerspectiveCameraComponent first = AddCamera("First");
+        PerspectiveCameraComponent second = AddCamera("Second");
+        second.SetPositionAndTarget(new Vector3(0.6f, 7f, -3f), new Vector3(0.6f, 12f, 8f));
+        FirstPictureFree(marker, first);
+        Assert.Equal(0.8f, DrawOneView(marker, first), 1e-5f);
+
+        // The view switches to the second camera, whose segment crosses the beam: its first picture, hidden at once.
+        Assert.Equal(0f, DrawOneView(marker, second));
+
+        // Back to the first camera, still in the way, after two frames away: its fade went on by the time away, 0.3 s of
+        // 0.5, from 0.8.
+        Assert.Equal(0f, DrawOneView(marker, second));
+        Assert.Equal(0.2f, DrawOneView(marker, first), 1e-5f);
+
+        // Out of the way, after an absence longer than the fade: the return is final.
+        first.SetPositionAndTarget(EyeBelow, TargetBeside);
+        for (int frame = 0; frame < 6; frame++)
+        {
+            DrawOneView(marker, second);
+        }
+
+        Assert.Equal(1f, DrawOneView(marker, first));
+    }
+
+    [Fact]
+    public void ACutsceneShotCut_IsACutOfItsCamera_WithoutAClock()
+    {
+        CameraOccluderComponent marker = AddDitheredBeam();
+        PerspectiveCameraComponent camera = AddCamera();
+        FirstPictureFree(marker, camera);
+        camera.SetPositionAndTarget(EyeBelow, TargetBeside);
+        Assert.Equal(1f, DrawOneView(marker, camera));
+        int cuts = camera.CutCount;
+
+        CutsceneDirector director = World.RuntimeSystems.CreateCutsceneDirector(30);
+        var shot = new CameraShotCutsceneActionData
+        {
+            EntityName = "Camera",
+            Eye = new CameraShotPointData { Position = EyeBelow },
+            Focus = new CameraShotPointData { Position = TargetAbove },
+            Wait = true,
+        };
+        shot.Eye.Transition.Curve = CameraShotCurve.Cut;
+        shot.Focus.Transition.Curve = CameraShotCurve.Cut;
+        director.Play(new CutsceneAsset { Name = "Shot", RootAction = shot });
+        director.Step();
+
+        Assert.Null(camera.RenderInterpolationClock);
+        Assert.Equal(cuts + 1, camera.CutCount);
+        Assert.Equal(0f, DrawOneView(marker, camera));
+    }
+
+    [Fact]
+    public void OnlyTheJumpPaths_CountACut()
+    {
+        PerspectiveCameraComponent camera = AddCamera();
+        int cuts = camera.CutCount;
+
+        // Moving the camera, and attaching it to a clock again, are no jumps.
+        camera.SetPositionAndTarget(EyeBelow, TargetAbove);
+        var clock = new RenderInterpolationClock(0.25);
+        camera.AttachRenderInterpolation(clock);
+        camera.AttachRenderInterpolation(clock);
+        Assert.Equal(cuts, camera.CutCount);
+
+        camera.ResetInterpolation();
+        Assert.Equal(cuts + 1, camera.CutCount);
+        camera.DetachRenderInterpolation();
+    }
+
     [Fact]
     public void TheFade_AdvancesOncePerGameFrame_WhateverTheNumberOfViews()
     {
@@ -555,7 +754,7 @@ public sealed class CameraOccluderSystemTests : IDisposable
         marker.Response = CameraOccluderResponse.Dither;
         marker.FadeOutSeconds = 0.5f;
         PerspectiveCameraComponent camera = AddCamera();
-        camera.SetPositionAndTarget(EyeBelow, TargetAbove);
+        FirstPictureFree(marker, camera);
 
         float[] expected = [0.8f, 0.6f, 0.4f];
         for (int frame = 0; frame < expected.Length; frame++)
@@ -803,7 +1002,7 @@ public sealed class CameraOccluderSystemTests : IDisposable
         marker.Response = CameraOccluderResponse.Dither;
         marker.FadeOutSeconds = 100f;
         PerspectiveCameraComponent camera = AddCamera();
-        camera.SetPositionAndTarget(EyeBelow, TargetAbove);
+        FirstPictureFree(marker, camera);
         RenderFrame frame = Frame(camera);
         for (int warmUp = 0; warmUp < 3; warmUp++)
         {

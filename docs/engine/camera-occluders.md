@@ -51,6 +51,7 @@ Camera Occlusion Target: `target_entity_name`, optional `bone`, `offset`.
 - `Hide`: a hidden mesh leaves the colour passes (opaque, background, transparent, nearest layer) and the scene depth pre-pass but keeps its shadow; the entity itself stays visible for the game.
 - `Dither`: the visibility v of the marker for the camera moves linearly towards 0 in `fade_out_seconds` while it gives way and back towards 1 in `fade_in_seconds`, from its current value; the camera volume sets it to 0 at once. Each pixel of the mesh is kept when v is above an ordered 4 × 4 Bayer threshold read at its position in the viewport, so v = 0.5 keeps exactly half of the pixels; colour and depth reject the same pixels, the shadow stays whole. v = 1 costs one branch in the pixel shader, v = 0 is `Hide`.
 - The fade advances once per game frame, by the unscaled time since the pair was last drawn; all times are in seconds.
+- A picture with no continuity takes its final visibility at once, both ways, without the show delay of earlier hits: the first picture of a camera (a view switched to a new camera included), a marker enabled again, and a cut of the camera. A cut is `ResetInterpolation()` on the camera or on the root of its entity, with or without a render clock, or the cut of a [`CameraShot`](cutscene_commandes_sequentielles_async_coroutine.md#camerashot-adr-0355). Game code that teleports a camera calls `ResetInterpolation()` on it, as it does for the interpolation.
 - `CameraOccluderSystem.GetVisibility(occluder, camera)` gives the visibility of the last view of a camera (1 when never tested).
 
 ## Debug and counters
@@ -73,3 +74,4 @@ Nothing is allocated per frame in steady state, a fade included; triangles are t
 - No camera collision, no physics or GPU-query test; sprites, particles, tiles and interface elements never give way.
 - A material whose shader has no dither (a project effect, ADR-0297) is hidden for the whole fade, with one note naming the entity and the material.
 - Without temporal anti-aliasing the dither stays a fixed pattern of the screen pixels during the fade.
+- A camera track that starts or loops with a jump, a cutscene gesture of no duration that places the camera entity, and a camera moved by a script without `ResetInterpolation()` are not cuts: the scenery fades. A view switched back to a camera it drew less than 2 s before goes on from that camera's fade, advanced by the time away.

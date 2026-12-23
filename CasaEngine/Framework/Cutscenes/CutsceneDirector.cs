@@ -1035,12 +1035,15 @@ public sealed class CutsceneDirector
                 continue;
             }
 
-            if (shot.Pose(this, tick, delta, up, cutsceneName)
-                && _renderInterpolationClock != null
-                && ReferenceEquals(shot.Camera.RenderInterpolationClock, _renderInterpolationClock))
+            if (shot.Pose(this, tick, delta, up, cutsceneName))
             {
-                // A cut is drawn as a cut: the camera does not travel from its previous place.
-                shot.Camera.ResetTransformInterpolation();
+                // A cut is a cut for the scenery that gives way to the camera (ADR-0394 D11), with or without a clock.
+                shot.Camera.NoteCut();
+                if (_renderInterpolationClock != null && ReferenceEquals(shot.Camera.RenderInterpolationClock, _renderInterpolationClock))
+                {
+                    // A cut is drawn as a cut: the camera does not travel from its previous place.
+                    shot.Camera.ResetTransformInterpolation();
+                }
             }
 
             _cameraShots[kept++] = shot;

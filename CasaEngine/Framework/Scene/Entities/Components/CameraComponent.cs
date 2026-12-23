@@ -26,6 +26,16 @@ public abstract class CameraComponent : SceneComponent
     protected bool _needToComputeProjectionMatrix;
     protected bool _needToComputeViewMatrix;
 
+    /// <summary>
+    /// The number of cuts of this camera (ADR-0394 D11): raised by <see cref="SceneComponent.ResetInterpolation"/> on the camera
+    /// or on the root of its entity, and by the cut of a camera shot of a cutscene, with or without a clock. A reader compares it
+    /// with the value it last saw: after a cut the next picture has no continuity with the previous one.
+    /// </summary>
+    internal int CutCount { get; private set; }
+
+    /// <summary>Notes a cut of this camera: see <see cref="CutCount"/>.</summary>
+    internal void NoteCut() => CutCount = unchecked(CutCount + 1);
+
     public Matrix ViewMatrix
     {
         get

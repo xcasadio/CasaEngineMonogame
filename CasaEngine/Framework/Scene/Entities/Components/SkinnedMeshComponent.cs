@@ -614,7 +614,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
             && (!ReferenceEquals(clock, _renderPoseClock) || !ReferenceEquals(_renderPose?.Runtime, _animationRuntime)))
         {
             // The new skeleton has no past pose: start at a matching placement for the entire entity.
-            root.ResetInterpolation();
+            root.ResetInterpolationState();
         }
     }
 

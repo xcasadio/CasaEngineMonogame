@@ -210,9 +210,11 @@ public sealed class CameraOccluderSystem
         float volumeRadius = MathF.Max(nearRadius, slot.PreviousNearRadius);
 
         Vector3 eye = frame.CameraPosition;
-        if (slot.PointFrame != _frame)
+        if (slot.PointFrame != _frame || slot.PointCutCount != camera.CutCount)
         {
+            // Read once per frame, and again after a cut.
             slot.PointFrame = _frame;
+            slot.PointCutCount = camera.CutCount;
             slot.HasPoint = TryGetAimedPoint(camera, eye, frame.View, out slot.Point);
         }
 
@@ -253,17 +255,36 @@ public sealed class CameraOccluderSystem
             }
 
             CameraOcclusionPair pair = GetPair(occluder, camera);
+            int cuts = camera.CutCount;
             if (pair.Frame != _frame)
             {
-                // The fade advances once per frame, by the time since the pair was last drawn (the time of this frame for a new
-                // pair); every view of the frame starts from the visibility the previous frame ended with.
-                pair.StepSeconds = pair.Frame < 0 ? _frameSeconds : pair.SecondsUnseen;
+                // The fade advances once per frame, by the time since the pair was last drawn, so a camera drawn again after
+                // a pause has gone on fading meanwhile; every view of the frame starts from the visibility the previous frame
+                // ended with. A picture with no continuity with an earlier one takes its final visibility at once (ADR-0394
+                // D11): a new pair (first picture of the camera, a view switched to it, marker enabled again, pair expired) or a
+                // cut of the camera.
+                pair.SnapThisFrame = pair.Frame < 0 || pair.SeenCutCount != cuts;
+                pair.StepSeconds = pair.SecondsUnseen;
                 pair.Frame = _frame;
                 pair.HitThisFrame = false;
                 pair.VolumeHitThisFrame = false;
                 pair.StartVisibility = pair.Visibility;
+                if (pair.SnapThisFrame)
+                {
+                    // The hits of an earlier picture do not hold the meshes hidden for show_delay_seconds.
+                    pair.HadHit = false;
+                }
+            }
+            else if (pair.SeenCutCount != cuts)
+            {
+                // A cut between two views of the same frame: only the hits after it count.
+                pair.SnapThisFrame = true;
+                pair.HitThisFrame = false;
+                pair.VolumeHitThisFrame = false;
+                pair.HadHit = false;
             }
 
+            pair.SeenCutCount = cuts;
             pair.SecondsUnseen = 0f;
             if (hit != CameraOcclusionHit.None)
             {
@@ -279,8 +300,10 @@ public sealed class CameraOccluderSystem
             // A hit of any view of the camera during the frame counts for all of them (ADR-0394 D9); after the last hit the
             // meshes stay hidden for show_delay_seconds.
             bool hidden = pair.HitThisFrame || (pair.HadHit && pair.SecondsSinceHit < occluder.ShowDelaySeconds);
-            pair.Visibility = StepVisibility(pair.StartVisibility, hidden, pair.VolumeHitThisFrame, occluder.Response,
-                occluder.FadeOutSeconds, occluder.FadeInSeconds, pair.StepSeconds);
+            pair.Visibility = pair.SnapThisFrame
+                ? (hidden ? 0f : 1f)
+                : StepVisibility(pair.StartVisibility, hidden, pair.VolumeHitThisFrame, occluder.Response,
+                    occluder.FadeOutSeconds, occluder.FadeInSeconds, pair.StepSeconds);
             occluder.SetViewState(pair.Visibility, hit);
             if (pair.Visibility <= 0f)
             {
@@ -555,6 +578,8 @@ public sealed class CameraOccluderSystem
         pair.SecondsSinceHit = 0f;
         pair.SecondsUnseen = 0f;
         pair.VolumeHitThisFrame = false;
+        pair.SnapThisFrame = false;
+        pair.SeenCutCount = 0;
         pair.StepSeconds = 0f;
         pair.StartVisibility = 1f;
         pair.Visibility = 1f;
@@ -568,6 +593,7 @@ public sealed class CameraOccluderSystem
         public float PreviousNearRadius;
         public float SecondsUnseen;
         public long PointFrame;
+        public int PointCutCount;
         public bool HasPoint;
         public Vector3 Point;
     }
@@ -583,6 +609,8 @@ internal sealed class CameraOcclusionPair
     public float SecondsSinceHit;
     public float SecondsUnseen;
     public bool VolumeHitThisFrame;
+    public bool SnapThisFrame;
+    public int SeenCutCount;
     public float StepSeconds;
     public float StartVisibility = 1f;
     public float Visibility = 1f;
