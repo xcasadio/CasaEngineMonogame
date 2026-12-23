@@ -30,64 +30,47 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     public SceneComponent Parent { get; set; }
     public List<SceneComponent> Children { get; } = new();
 
-    public Matrix WorldMatrixWithScale
+    // The three world matrices and the Position getter are virtual for BoneAttachmentComponent only (ADR-0353), which puts the
+    // transform of a bone between its local matrix and its parent; every other component uses these bodies.
+    public virtual Matrix WorldMatrixWithScale => ToWorldWithScale(LocalTransform.LocalMatrixWithScale);
+
+    public virtual Matrix WorldMatrixNoParentScale => ToWorldNoParentScale(LocalTransform.LocalMatrixWithScale);
+
+    public virtual Matrix WorldMatrixNoScale => ToWorldNoParentScale(LocalTransform.LocalMatrixNoScale);
+
+    /// <summary>
+    /// <paramref name="result"/>, a matrix in the space of this component's parent, times the world matrix with scale of the
+    /// parent, then of the root of the parent entity.
+    /// </summary>
+    private protected Matrix ToWorldWithScale(Matrix result)
     {
-        get
+        if (Parent != null)
         {
-            var result = LocalTransform.LocalMatrixWithScale;
-
-            if (Parent != null)
-            {
-                result *= Parent.WorldMatrixWithScale;
-            }
-
-            if (Owner?.Parent?.RootComponent != null)
-            {
-                result *= Owner.Parent.RootComponent.WorldMatrixWithScale;
-            }
-
-            return result;
+            result *= Parent.WorldMatrixWithScale;
         }
+
+        if (Owner?.Parent?.RootComponent != null)
+        {
+            result *= Owner.Parent.RootComponent.WorldMatrixWithScale;
+        }
+
+        return result;
     }
 
-    public Matrix WorldMatrixNoParentScale
+    /// <summary>Same as <see cref="ToWorldWithScale"/> with the world matrices without scale of the parent and the parent entity root.</summary>
+    private protected Matrix ToWorldNoParentScale(Matrix result)
     {
-        get
+        if (Parent != null)
         {
-            var result = LocalTransform.LocalMatrixWithScale;
-
-            if (Parent != null)
-            {
-                result *= Parent.WorldMatrixNoScale;
-            }
-
-            if (Owner?.Parent?.RootComponent != null)
-            {
-                result *= Owner.Parent.RootComponent.WorldMatrixNoScale;
-            }
-
-            return result;
+            result *= Parent.WorldMatrixNoScale;
         }
-    }
 
-    public Matrix WorldMatrixNoScale
-    {
-        get
+        if (Owner?.Parent?.RootComponent != null)
         {
-            var result = LocalTransform.LocalMatrixNoScale;
-
-            if (Parent != null)
-            {
-                result *= Parent.WorldMatrixNoScale;
-            }
-
-            if (Owner?.Parent?.RootComponent != null)
-            {
-                result *= Owner.Parent.RootComponent.WorldMatrixNoScale;
-            }
-
-            return result;
+            result *= Owner.Parent.RootComponent.WorldMatrixNoScale;
         }
+
+        return result;
     }
 
     public Matrix WorldInvertTransposeMatrix => WorldMatrixWithScale.Invert().Transpose();
@@ -110,7 +93,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
         set => LocalTransform.Scale = value;
     }
 
-    public Vector3 Position
+    public virtual Vector3 Position
     {
         get
         {
