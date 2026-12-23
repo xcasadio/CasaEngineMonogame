@@ -306,6 +306,7 @@ public class WorldViewportPanel : IDisposable
         _editorRuntime = editorRuntime;
         _windowInputSource = windowInputSource;
         _gizmoController = new EditorViewportGizmoController(editorRuntime);
+        _gizmoController.CanDraw = ShouldSynchronizeGizmo;
         _releaseViewInputAction = () => _editorRuntime.GameManager.ViewManager.ReleaseInput();
         _gizmoController.SelectedEntityChanged += OnGizmoSelectedEntityChanged;
         _gizmoController.DeleteEntitiesRequested += OnGizmoDeleteEntitiesRequested;
@@ -327,7 +328,7 @@ public class WorldViewportPanel : IDisposable
         _cameraController.ApplyPreferences(preferences.Camera3d);
         if (_camera != null)
         {
-            _camera.NearPlane = _cameraController.NearPlane;
+            EditorCameraFactory.ApplySettings(_camera, _cameraController.NearPlane);
         }
 
         _camera2dController.ApplyPreferences(preferences.Camera2d);
@@ -583,7 +584,7 @@ public class WorldViewportPanel : IDisposable
         {
             ActivateThisView(captureInput: false);
 
-            if (EnablePreviewSelection && !EnablePreviewGizmo)
+            if (EditorPreviewViewRules.ShouldClickSelectPreview(EnablePreviewSelection, EnablePreviewGizmo))
             {
                 SelectPreviewEntityRoot();
             }
@@ -915,7 +916,7 @@ public class WorldViewportPanel : IDisposable
         // update) is read first, the camera runs with it, then the camera result reaches the gizmo, which selects on a
         // click release. The 2D views pass no result and keep their press-time selection (D9).
         ViewportNavigationResult? navigationResult = null;
-        bool gizmoReceivesInput = !HasWorldOverride || EnablePreviewGizmo;
+        bool gizmoReceivesInput = ShouldSynchronizeGizmo();
         bool isPiloting = UpdateCameraPilot(inputContext, isKeyboardFocused, out bool pilotEndedByEscape);
 
         if (UsesCamera2d)
@@ -1312,12 +1313,12 @@ public class WorldViewportPanel : IDisposable
 
     private void SelectPreviewEntityRoot()
     {
-        if (_renderWorldOverride == null || _renderWorldOverride.Entities.Count == 0)
+        if (_renderWorldOverride == null)
         {
             return;
         }
 
-        var entity = PreviewSubject != null ? PreviewSubject() : _renderWorldOverride.Entities[0];
+        var entity = EditorPreviewViewRules.ResolveClickTarget(_renderWorldOverride.Entities, PreviewSubject);
         if (entity == null || ReferenceEquals(_selectedEntity, entity))
         {
             return;
@@ -3302,7 +3303,7 @@ public class WorldViewportPanel : IDisposable
 
     private bool ShouldSynchronizeGizmo()
     {
-        return !HasWorldOverride || EnablePreviewGizmo;
+        return EditorPreviewViewRules.ShouldShowGizmo(HasWorldOverride, EnablePreviewGizmo);
     }
 
     private World TryGetSelectionWorld()

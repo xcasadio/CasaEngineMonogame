@@ -41,4 +41,18 @@ public sealed class EditorCameraFactoryTests
         Assert.Equal(0.25f, camera.NearPlane);
         Assert.Equal(-1f, camera.ProjectionMatrix.M33);
     }
+
+    [Fact]
+    public void ApplySettings_OnACameraWhoseProjectionWasRead_ChangesTheProjection()
+    {
+        var camera = new PerspectiveCameraComponent();
+        camera.OnScreenResized(1920, 1080);
+        EditorCameraFactory.ApplySettings(camera, 0.1f);
+        Assert.Equal(-0.1f, camera.ProjectionMatrix.M43);
+
+        EditorCameraFactory.ApplySettings(camera, 1f);
+
+        Assert.Equal(1f, camera.NearPlane);
+        Assert.Equal(-1f, camera.ProjectionMatrix.M43);
+    }
 }
