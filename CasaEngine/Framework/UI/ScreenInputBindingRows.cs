@@ -9,7 +9,7 @@ namespace CasaEngine.Framework.UI;
 /// <summary>
 /// The <c>input_binding_rows</c> of a <see cref="DataDrivenScreen"/> (ADR-0398), resolved and checked once at load. A row is
 /// a gamepad button and shows the action it carries. Confirming a row takes it, confirming another one exchanges their
-/// actions, and a cancel releases the taken row. The images follow the setting whoever changes it. The two rows of an
+/// actions, and a cancel or a reset of the setting by the screen releases the taken row. The images follow the setting whoever changes it. The two rows of an
 /// exchange may each play an animation before their image changes, and one after.
 /// </summary>
 internal sealed class ScreenInputBindingRows
@@ -162,6 +162,23 @@ internal sealed class ScreenInputBindingRows
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Releases the taken row, with no exchange, after a <c>reset_setting</c> of this screen. The focus stays where the player
+    /// has it. An exchange that plays goes on: its rows show the buttons of the reset once they left.
+    /// </summary>
+    /// <param name="setting">The setting the action reset, whether its value changed or not.</param>
+    /// <returns>True when a row was released: what the navigation can reach changed.</returns>
+    public bool ReleaseAfterReset(string setting)
+    {
+        if (_held == null || setting != _setting)
+        {
+            return false;
+        }
+
+        Release();
+        return true;
     }
 
     private void RememberConfirm(Row row)

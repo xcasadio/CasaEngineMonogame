@@ -88,6 +88,26 @@ Un écran SHALL pouvoir lier des lignes aux boutons d'un réglage `input_binding
 - **WHEN** une ligne est prise et le joueur annule
 - **THEN** la ligne est relâchée et reprend le focus, aucune action n'a changé, et l'écran reste ouvert
 
+#### Scenario: Remise au défaut pendant une prise
+
+- **WHEN** une ligne est prise et le joueur valide une commande `reset_setting` de l'écran qui vise le réglage des lignes
+- **THEN** la ligne est relâchée sans échange, son marqueur « prise » est caché, les lignes montrent les boutons de l'asset, et le focus ne bouge pas
+
+#### Scenario: Remise au défaut d'un autre réglage
+
+- **WHEN** une ligne est prise et le joueur valide une commande `reset_setting` qui vise un autre réglage
+- **THEN** la ligne reste prise
+
+#### Scenario: Remise au défaut pendant un échange animé
+
+- **WHEN** le joueur valide une commande `reset_setting` pendant que les animations d'un échange jouent
+- **THEN** la commande est ignorée, comme toute entrée, et l'échange se termine
+
+#### Scenario: Remise au défaut à l'image où l'échange commence
+
+- **WHEN** une commande `reset_setting` sur le réglage des lignes est validée à l'image même où l'échange commence
+- **THEN** les boutons de l'asset sont rendus tout de suite, les animations vont à leur terme, et les lignes montrent alors les boutons de l'asset
+
 #### Scenario: Échange animé
 
 - **WHEN** les lignes déclarent des animations de départ et d'arrivée

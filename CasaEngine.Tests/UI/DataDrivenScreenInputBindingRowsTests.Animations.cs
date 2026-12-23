@@ -168,8 +168,38 @@ public sealed partial class DataDrivenScreenInputBindingRowsTests
         Assert.Equal("attack jump guard", Shown(screen));
     }
 
+    /// <summary>
+    /// The screen drops a reset clicked while the exchange plays. Only one clicked on the very frame of the confirm runs: the
+    /// exchange has begun, and ends on the buttons of the asset.
+    /// </summary>
+    [Theory]
+    [InlineData(true, "attack guard jump")]
+    [InlineData(false, "guard attack jump")]
+    public void AResetOfTheScreenDuringAnExchange_LetsTheAnimationsEnd(bool isOnTheFrameOfTheConfirm, string expected)
+    {
+        var envelope = Animated();
+        envelope["ui_commands"] = Resetting(InputBindingSettingTests.Player1)["ui_commands"];
+        var screen = Open(envelope);
+        Tap(Keys.Z);
+
+        Assert.True(((MGButton)Element(screen, "rowB")).TryHandleNavigationAction(UINavigationAction.Submit));
+        Frames(isOnTheFrameOfTheConfirm ? 0 : 1);
+        Click(screen, "back");
+
+        Assert.True(screen.IsCommandSuspended);
+        Assert.Equal("", Held(screen));
+        Assert.Equal("attack guard jump", Shown(screen));
+        Frames(60);
+
+        Assert.False(screen.IsCommandSuspended);
+        Assert.Equal(expected, Shown(screen));
+        Assert.Equal(1f, Element(screen, "imgA").Opacity);
+        Assert.Equal(1f, Element(screen, "imgB").Opacity);
+        Assert.Equal(isOnTheFrameOfTheConfirm ? Buttons.A : Buttons.B, _player.Service.GetButton(InputBindingSettingTests.Player1, "Attack"));
+    }
+
     [Fact]
-    public void AResetWhileARowIsTaken_ShowsItsButtons_AndTheExchangeStartsFromThem()
+    public void AResetByTheGameWhileARowIsTaken_ShowsItsButtons_AndTheExchangeStartsFromThem()
     {
         var screen = Open(Envelope(Rows()));
         _player.Service.SwapButtons(InputBindingSettingTests.Player1, "Attack", "Jump");
