@@ -21,7 +21,11 @@ internal sealed class ScreenParameters
     {
         _declared = declared;
         _values = values;
+        MemoryKey = string.Join('\u001F', values);
     }
+
+    /// <summary>The values in the order of the declaration, as one text for <see cref="ScreenMemory"/>. Empty without parameters.</summary>
+    public string MemoryKey { get; }
 
     /// <param name="asset">The envelope.</param>
     /// <param name="given">The values the caller gives, by the name of the parameter. Null gives none.</param>

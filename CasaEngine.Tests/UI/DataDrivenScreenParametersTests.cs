@@ -353,6 +353,34 @@ public sealed partial class DataDrivenScreenParametersTests : IDisposable
             LoadFails(Opener("""{ "type": "open_screen", "target": "Buttons", "parameters": { "player": "two" } }""")));
     }
 
+    // ---- What the screen remembers ----
+
+    [Fact]
+    public void TwoPlayers_EachFindTheirOwnFocus()
+    {
+        var envelope = Envelope(PlayerParameter);
+        envelope["remember_state"] = true;
+        envelope["default_focus"] = "rowA";
+        var one = Open(envelope, ("player", "one"));
+        Tap(Keys.Down);
+        Assert.Same(Element(one, "rowB"), _desktop.FocusedKeyboardHandler);
+        Close(one);
+
+        var two = Open(envelope, ("player", "two"));
+        Assert.Same(Element(two, "rowA"), _desktop.FocusedKeyboardHandler);
+        Tap(Keys.Down);
+        Tap(Keys.Down);
+        Assert.Same(Element(two, "rowX"), _desktop.FocusedKeyboardHandler);
+        Close(two);
+
+        // The default is "one": left out or given, it is the same screen.
+        one = Open(envelope);
+        Assert.Same(Element(one, "rowB"), _desktop.FocusedKeyboardHandler);
+        Close(one);
+        two = Open(envelope, ("player", "two"));
+        Assert.Same(Element(two, "rowX"), _desktop.FocusedKeyboardHandler);
+    }
+
     // ---- Helpers ----
 
     /// <summary>A screen whose button "btnReset" runs one action.</summary>

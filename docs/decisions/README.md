@@ -408,6 +408,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0397](0397-hdr-colours-for-effect-meshes-and-particles.md) | HDR colours for effect meshes and particles | Proposed | 2026-12-22 |
 | [ADR-0398](0398-each-player-has-rebindable-copies-of-the-input-mapping.md) | Each player has a copy of the input mapping, and exchanges its buttons | Accepted | 2026-12-23 |
 | [ADR-0403](0403-get-yaw-pitch-roll-is-the-inverse-of-create-from-yaw-pitch-roll.md) | GetYawPitchRoll is the inverse of Quaternion.CreateFromYawPitchRoll | Accepted | 2026-12-23 |
+| [ADR-0413](0413-a-data-driven-screen-declares-the-parameters-it-is-opened-with.md) | A data-driven screen declares the parameters it is opened with | Proposed | 2026-12-23 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 
