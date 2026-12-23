@@ -30,8 +30,14 @@ namespace CasaEngine.Framework.Application.Components;
 /// docs/tasks/archive/screen-effect-above-ui-tasks.md, T1.2), and <see cref="Draw"/> submits the same
 /// quad and flushes it immediately, the same out-of-pipeline pattern as
 /// <see cref="Rendering.TileMapSurfaceComponent"/>'s own direct <c>Flush</c> call.
+///
+/// Screen-space layer (ADR-0391): while <see cref="ScreenEffectService.SortOrder"/> is set, or while the overlay is
+/// <see cref="ScreenEffectLayer.BelowUI"/> under a camera that is not 2D, or under a 2D camera whose view has another
+/// screen-space layer at or under <see cref="ScreenLayerOrder.Veil"/>, <see cref="Update"/> submits nothing and registers
+/// this component as an <see cref="IScreenLayer"/> of the active view instead, at <c>SortOrder ?? ScreenLayerOrder.Veil</c>.
+/// The view then draws the overlay among its screen-space layers, in screen space over the rectangle of the view.
 /// </remarks>
-public class ScreenEffectComponent : GameComponent, IPostUIOverlay
+public class ScreenEffectComponent : GameComponent, IPostUIOverlay, IScreenLayer
 {
     private static readonly Rectangle PixelSource = new(0, 0, 1, 1);
 
@@ -45,6 +51,31 @@ public class ScreenEffectComponent : GameComponent, IPostUIOverlay
     /// the effect is not <see cref="ScreenEffectService.Active"/>, or no active view exists yet).
     /// </summary>
     private RenderView _registeredOverlayView;
+
+    /// <summary>The view this component is registered on as a screen-space layer, or null (ADR-0391).</summary>
+    private RenderView _registeredScreenLayerView;
+
+    /// <summary>The order this component is registered with on <see cref="_registeredScreenLayerView"/>.</summary>
+    private int _registeredScreenLayerOrder;
+
+    /// <summary>The path chosen by the last <see cref="Update"/>.</summary>
+    private OverlayPath _path;
+
+    /// <summary>How the overlay reaches the screen (ADR-0391).</summary>
+    internal enum OverlayPath
+    {
+        /// <summary>Nothing is drawn: the overlay is not active.</summary>
+        None,
+
+        /// <summary>A world quad under the 2D camera, queued by <see cref="Update"/> and drawn with the scene.</summary>
+        World2D,
+
+        /// <summary>A screen-space layer of the active view, at <c>SortOrder ?? ScreenLayerOrder.Veil</c>.</summary>
+        ScreenLayer,
+
+        /// <summary>A post-UI overlay of the active view (<see cref="ScreenEffectLayer.AboveUI"/>).</summary>
+        PostUI,
+    }
 
     public ScreenEffectComponent(Game game) : base(game)
     {
@@ -101,11 +132,15 @@ public class ScreenEffectComponent : GameComponent, IPostUIOverlay
     {
         Service.Update((float)gameTime.ElapsedGameTime.TotalSeconds);
 
-        UpdateAboveUIRegistration();
+        var activeView = _game?.GameManager?.ViewManager?.ActiveView;
+        _path = ResolvePath(activeView);
 
-        if (Service.Layer == ScreenEffectLayer.BelowUI && _game?.SpriteRendererComponent != null)
+        UpdateAboveUIRegistration(activeView, _path == OverlayPath.PostUI);
+        UpdateScreenLayerRegistration(activeView, _path == OverlayPath.ScreenLayer, ScreenLayerOrderOf(Service));
+
+        if (_path == OverlayPath.World2D && _game?.SpriteRendererComponent != null)
         {
-            var camera = _game.GameManager?.ViewManager?.ActiveView?.Camera as Camera2dComponent;
+            var camera = activeView?.Camera as Camera2dComponent;
             var cameraPosition = ResolveOverlayCentre(camera);
 
             int viewportWidth;
@@ -122,7 +157,7 @@ public class ScreenEffectComponent : GameComponent, IPostUIOverlay
             }
 
             var scissorRectangle = ResolveOverlayScissor(
-                _game.GameManager?.ViewManager?.ActiveView?.Surface, ResolveScissorRectangle(viewportWidth, viewportHeight));
+                activeView?.Surface, ResolveScissorRectangle(viewportWidth, viewportHeight));
             SubmitOverlay(_game.SpriteRendererComponent, cameraPosition, viewportWidth, viewportHeight, scissorRectangle: scissorRectangle);
         }
 
@@ -144,11 +179,8 @@ public class ScreenEffectComponent : GameComponent, IPostUIOverlay
     /// already had. No allocation: registration only adds/removes this instance from the view's
     /// preallocated overlay list.
     /// </remarks>
-    private void UpdateAboveUIRegistration()
+    private void UpdateAboveUIRegistration(RenderView activeView, bool shouldBeRegistered)
     {
-        var activeView = _game?.GameManager?.ViewManager?.ActiveView;
-        var shouldBeRegistered = Service.Layer == ScreenEffectLayer.AboveUI && Service.Active;
-
         if (_registeredOverlayView != null && (!shouldBeRegistered || _registeredOverlayView != activeView))
         {
             _registeredOverlayView.UnregisterPostUIOverlay(this);
@@ -163,6 +195,92 @@ public class ScreenEffectComponent : GameComponent, IPostUIOverlay
     }
 
     /// <summary>
+    /// Registers this component as a screen-space layer of the active view at <paramref name="order"/> exactly while
+    /// <paramref name="shouldBeRegistered"/> (ADR-0391); unregisters it when that stops holding, when the active view changes or
+    /// when the order changes, then registers it again. Registration changes with the state, never per frame.
+    /// </summary>
+    private void UpdateScreenLayerRegistration(RenderView activeView, bool shouldBeRegistered, int order)
+    {
+        if (_registeredScreenLayerView != null
+            && (!shouldBeRegistered || _registeredScreenLayerView != activeView || _registeredScreenLayerOrder != order))
+        {
+            _registeredScreenLayerView.UnregisterScreenLayer(this);
+            _registeredScreenLayerView = null;
+        }
+
+        if (shouldBeRegistered && _registeredScreenLayerView == null && activeView != null)
+        {
+            activeView.RegisterScreenLayer(this, order);
+            _registeredScreenLayerView = activeView;
+            _registeredScreenLayerOrder = order;
+        }
+    }
+
+    /// <summary>The path of the overlay on <paramref name="view"/>, the active view, from the state of <see cref="Service"/>.</summary>
+    private OverlayPath ResolvePath(RenderView view)
+        => ResolvePath(
+            Service.Active,
+            Service.Layer,
+            Service.SortOrder,
+            view?.Camera is Camera2dComponent,
+            view == null ? int.MaxValue : LowestOtherScreenLayerOrder(view, this));
+
+    /// <summary>
+    /// The path of the overlay (ADR-0391). An explicit <paramref name="sortOrder"/> makes it a screen-space layer under any
+    /// camera, whatever <paramref name="layer"/>. Otherwise <see cref="ScreenEffectLayer.AboveUI"/> is a post-UI overlay, and
+    /// <see cref="ScreenEffectLayer.BelowUI"/> is a screen-space layer at <see cref="ScreenLayerOrder.Veil"/> under a camera that is
+    /// not 2D; under a 2D camera it keeps the world quad of the scene, unless another screen-space layer of the view (the
+    /// interface included) is at or under <see cref="ScreenLayerOrder.Veil"/>, in which case it becomes a screen-space layer too,
+    /// so that the order asked for holds.
+    /// </summary>
+    internal static OverlayPath ResolvePath(bool active, ScreenEffectLayer layer, int? sortOrder, bool cameraIs2d, int lowestOtherScreenLayerOrder)
+    {
+        if (!active)
+        {
+            return OverlayPath.None;
+        }
+
+        if (sortOrder.HasValue)
+        {
+            return OverlayPath.ScreenLayer;
+        }
+
+        if (layer == ScreenEffectLayer.AboveUI)
+        {
+            return OverlayPath.PostUI;
+        }
+
+        if (!cameraIs2d || lowestOtherScreenLayerOrder <= ScreenLayerOrder.Veil)
+        {
+            return OverlayPath.ScreenLayer;
+        }
+
+        return OverlayPath.World2D;
+    }
+
+    /// <summary>The order of the overlay among the screen-space layers: <see cref="ScreenEffectService.SortOrder"/>, else <see cref="ScreenLayerOrder.Veil"/>.</summary>
+    internal static int ScreenLayerOrderOf(ScreenEffectService service) => service.SortOrder ?? ScreenLayerOrder.Veil;
+
+    /// <summary>
+    /// The lowest order among the screen-space layers of <paramref name="view"/>, its interface included, leaving out
+    /// <paramref name="self"/>: the overlay's own registration does not decide its path. No allocation.
+    /// </summary>
+    internal static int LowestOtherScreenLayerOrder(RenderView view, IScreenLayer self)
+    {
+        int lowest = view.InterfaceOrder;
+        var layers = view.ScreenLayers;
+        for (int i = 0; i < layers.Count; i++)
+        {
+            if (!ReferenceEquals(layers[i], self) && view.GetScreenLayerOrder(i) < lowest)
+            {
+                lowest = view.GetScreenLayerOrder(i);
+            }
+        }
+
+        return lowest;
+    }
+
+    /// <summary>
     /// <see cref="IPostUIOverlay"/> entry point: called by
     /// <see cref="DefaultUICompositionService.Compose"/> right after the view's own UI has drawn,
     /// while <see cref="ScreenEffectLayer.AboveUI"/> keeps this component registered on <paramref
@@ -172,6 +290,12 @@ public class ScreenEffectComponent : GameComponent, IPostUIOverlay
     /// direct <c>Flush</c> call, so nothing from this overlay is ever left queued from one frame to
     /// the next.
     /// </summary>
+    /// <remarks>
+    /// Under a 2D camera the quad keeps the camera centre and the camera view size, drawn through the frame of the view. Under
+    /// any other camera it is drawn in screen space over the rectangle of the view (<see cref="RenderFrame.ViewportRect"/>), not
+    /// the size of the window, so a split or buffered view is covered exactly (ADR-0391). After the tonemapping the colour is
+    /// a display colour (<see cref="ResolveOverlayColourFrame"/>).
+    /// </remarks>
     public void Draw(GraphicsDevice graphicsDevice, RenderView view, in RenderFrame frame)
     {
         var renderer = _game?.SpriteRendererComponent;
@@ -181,6 +305,16 @@ public class ScreenEffectComponent : GameComponent, IPostUIOverlay
         }
 
         var camera = view.Camera as Camera2dComponent;
+        if (camera == null)
+        {
+            if (SubmitScreenSpaceOverlay(renderer, in frame, ResolveDrawScissor(graphicsDevice, in frame), out var screenFrame))
+            {
+                renderer.Flush(in screenFrame, view.RenderStats);
+            }
+
+            return;
+        }
+
         var cameraPosition = ResolveOverlayCentre(camera);
 
         int viewportWidth;
@@ -197,17 +331,67 @@ public class ScreenEffectComponent : GameComponent, IPostUIOverlay
 
         SubmitOverlay(renderer, cameraPosition, viewportWidth, viewportHeight, scissorRectangle: scissorRectangle);
 
-        if (camera == null)
+        RenderFrame colourFrame = ResolveOverlayColourFrame(in frame);
+        renderer.Flush(in colourFrame, view.RenderStats);
+    }
+
+    /// <summary>
+    /// <see cref="IScreenLayer"/> entry point (ADR-0391): called by the composition of the view among its screen-space layers,
+    /// while <see cref="Update"/> keeps this component registered on <paramref name="view"/>. Submits the overlay in screen
+    /// space over the rectangle of the view, then flushes it at once. Draws nothing when the path of the overlay on this view
+    /// is no longer a screen-space layer (its camera became 2D since <see cref="Update"/>, for instance), so the overlay is
+    /// never drawn twice.
+    /// </summary>
+    void IScreenLayer.Draw(GraphicsDevice graphicsDevice, RenderView view, in RenderFrame frame)
+    {
+        var renderer = _game?.SpriteRendererComponent;
+        if (renderer == null || !ReferenceEquals(view, _registeredScreenLayerView) || ResolvePath(view) != OverlayPath.ScreenLayer)
         {
-            //  A view without a 2d camera (a perspective camera, for instance) would project the quad through its own
-            //  matrices and cover only a part of the screen: the quad is drawn through a frame that maps it to the viewport.
-            RenderFrame screenFrame = ResolveScreenSpaceFrame(in frame, viewportWidth, viewportHeight);
-            renderer.Flush(in screenFrame, view.RenderStats);
             return;
         }
 
-        renderer.Flush(in frame, view.RenderStats);
+        if (SubmitScreenSpaceOverlay(renderer, in frame, ResolveDrawScissor(graphicsDevice, in frame), out var screenFrame))
+        {
+            renderer.Flush(in screenFrame, view.RenderStats);
+        }
     }
+
+    /// <summary>
+    /// Submits the overlay in screen space: the quad, the wipe band, the picture or the mask covers the rectangle of the view
+    /// (<see cref="RenderFrame.ViewportRect"/>, one unit per pixel of its target), and <paramref name="screenFrame"/> is the
+    /// frame that draws it there, in display colours after the tonemapping. False, with nothing submitted, for an empty view.
+    /// No device is read: testable with an explicit texture.
+    /// </summary>
+    internal bool SubmitScreenSpaceOverlay(SpriteRendererComponent renderer, in RenderFrame frame, Rectangle scissorRectangle, out RenderFrame screenFrame, Texture2D overlayTexture = null)
+    {
+        int width = frame.ViewportRect.Width;
+        int height = frame.ViewportRect.Height;
+        if (width <= 0 || height <= 0)
+        {
+            screenFrame = default;
+            return false;
+        }
+
+        SubmitOverlay(renderer, Vector3.Zero, width, height, overlayTexture, scissorRectangle);
+        RenderFrame colourFrame = ResolveOverlayColourFrame(in frame);
+        screenFrame = ResolveScreenSpaceFrame(in colourFrame, width, height);
+        return true;
+    }
+
+    /// <summary>
+    /// The frame whose colour settings draw the overlay. When the view was composed after the tonemapping
+    /// (<see cref="RenderFrame.ComposedAfterTonemap"/>), the destination holds display colours: the overlay colour is not
+    /// decoded to linear light (<c>LinearColorActive</c> false). Otherwise the frame is kept, so a view composed in the HDR
+    /// target (a pipeline without a scene phase) keeps the linear colour of its scene and is tonemapped with it.
+    /// </summary>
+    internal static RenderFrame ResolveOverlayColourFrame(in RenderFrame frame)
+        => frame.ComposedAfterTonemap && frame.Environment.LinearColorActive
+            ? frame with { Environment = frame.Environment with { LinearColorActive = false } }
+            : frame;
+
+    /// <summary>The scissor at draw time: the device's, as the post-UI overlay already does; the view rectangle without a device.</summary>
+    private static Rectangle ResolveDrawScissor(GraphicsDevice graphicsDevice, in RenderFrame frame)
+        => graphicsDevice != null ? graphicsDevice.ScissorRectangle : frame.ViewportRect;
 
     /// <summary>
     /// The frame that draws the overlay quad of a view without a 2d camera: an orthographic projection of
@@ -431,6 +615,8 @@ public class ScreenEffectComponent : GameComponent, IPostUIOverlay
                 // gone: RenderView.PostUIOverlays would otherwise still hold and call into it.
                 _registeredOverlayView?.UnregisterPostUIOverlay(this);
                 _registeredOverlayView = null;
+                _registeredScreenLayerView?.UnregisterScreenLayer(this);
+                _registeredScreenLayerView = null;
 
                 _isDisposed = true;
             }

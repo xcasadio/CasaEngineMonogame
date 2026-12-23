@@ -16,7 +16,7 @@ namespace CasaEngine.Tests.Rendering.ScreenEffects;
 /// <summary>
 /// Characterizes the below-UI overlay of <see cref="ScreenEffectComponent"/> under a 2D camera and under a camera that is not
 /// 2D, and the order of <see cref="DefaultUICompositionService.Compose"/> (docs/tasks/screen-effect-belowui-coverage-tasks.md,
-/// T0.2). The 2D cases must never change; the perspective case pins the behaviour before the screen-space veil.
+/// T0.2). The 2D cases must never change; the perspective case was rewritten by T1.3 for the screen-space veil (ADR-0391).
 /// </summary>
 public class ScreenEffectComponentBelowUICoverageTests
 {
@@ -76,10 +76,11 @@ public class ScreenEffectComponentBelowUICoverageTests
         Assert.Equal(height, world.M22, 2);
     }
 
-    // Before the screen-space veil (T1.3 rewrites this test): without a 2D camera the quad is a world rectangle centred on
-    // the origin, sized in screen pixels taken as world units, queued with the scene.
+    // Rewritten by T1.3 (ADR-0391). Before, without a 2D camera the quad was a world rectangle centred on the origin, sized
+    // in screen pixels taken as world units, queued with the scene. Now nothing is queued with the scene: the veil is a
+    // screen-space layer of the active view at the order of the veil, drawn by the composition of the view.
     [Fact]
-    public void Update_UnderAPerspectiveCamera_QueuesAWorldQuadOnTheOrigin_SizedByTheScreen()
+    public void Update_UnderAPerspectiveCamera_QueuesNothing_AndRegistersAScreenLayerAtTheVeilOrder()
     {
         var game = CreateHeadlessGame();
         SetScreenSize(game, 960, 672);
@@ -87,7 +88,8 @@ public class ScreenEffectComponentBelowUICoverageTests
         SetSpriteRendererComponent(game, renderer);
         var camera = new PerspectiveCameraComponent();
         camera.OnScreenResized(960, 672);
-        SetGameManagerWithActiveView(game, new RenderView(new CasaEngine.Framework.Scene.World.World(), camera, new StubRenderSurface()));
+        var view = new RenderView(new CasaEngine.Framework.Scene.World.World(), camera, new StubRenderSurface());
+        SetGameManagerWithActiveView(game, view);
 
         var component = new ScreenEffectComponent(game);
         SetPixelTexture(component, CreateTexture());
@@ -95,13 +97,10 @@ public class ScreenEffectComponentBelowUICoverageTests
 
         component.Update(new GameTime());
 
-        var entry = Assert.Single(GetSpriteDatas(renderer).Cast<object>());
-        var world = (Matrix)GetField(entry, "WorldMatrix");
-        Assert.Equal(0f, world.Translation.X, 3);
-        Assert.Equal(0f, world.Translation.Y, 3);
-        Assert.Equal(0f, world.Translation.Z, 3);
-        Assert.Equal(960f, world.M11, 2);
-        Assert.Equal(672f, world.M22, 2);
+        Assert.Empty(GetSpriteDatas(renderer));
+        Assert.True(view.TryGetScreenLayerOrder(component, out var order));
+        Assert.Equal(ScreenLayerOrder.Veil, order);
+        Assert.Empty(view.PostUIOverlays);
     }
 
     [Fact]
