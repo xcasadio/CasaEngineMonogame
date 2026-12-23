@@ -1189,7 +1189,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     {
         try
         {
-            _selectors = ScreenSelectors.Read(Asset, window, _context, DeclaredCommand, AcceptsInput);
+            _selectors = ScreenSelectors.Read(Asset, window, _context, DeclaredCommand, AcceptsInput, Remember);
         }
         catch (InvalidOperationException exception)
         {

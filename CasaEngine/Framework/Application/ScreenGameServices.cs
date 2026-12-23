@@ -14,10 +14,12 @@ namespace CasaEngine.Framework.Application;
 /// <param name="HasUIInputMapping">True when the project names a UI input mapping.</param>
 /// <param name="Quit">Quits the game.</param>
 /// <param name="UserSettings">The settings of the player, null when the project declares none.</param>
+/// <param name="IsGamePadConnected">True when the gamepad of that number, from 1 to 4, is connected.</param>
 internal sealed record ScreenGameServices(
     Func<ScreenEffectService> ScreenEffects,
     VirtualResolutionSettings VirtualResolution,
     Func<Guid, IDisposable> HoldFont,
     bool HasUIInputMapping,
     Action Quit,
-    UserSettingsService UserSettings = null);
+    UserSettingsService UserSettings = null,
+    Func<int, bool> IsGamePadConnected = null);

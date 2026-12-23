@@ -81,4 +81,10 @@ public sealed class UIScreenActionContext
     /// fails at load.
     /// </summary>
     public UserSettingsService UserSettings { get; init; }
+
+    /// <summary>
+    /// True when the gamepad of that number, from 1 to 4, is connected. Null when the host reads none: an envelope that asks
+    /// for one then fails at load.
+    /// </summary>
+    public Func<int, bool> IsGamePadConnected { get; init; }
 }

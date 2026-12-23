@@ -47,6 +47,7 @@ public sealed partial class DataDrivenScreenSelectorTests : IDisposable
     private readonly HeadlessUiTestHarness.HeadlessRuntime _runtime;
     private readonly ScreenStack _stack = new(null);
     private readonly UINavigationInput _navigation;
+    private readonly HashSet<int> _gamePads = new();
     private bool _isFadeRunning;
     private int _frame;
 
@@ -274,6 +275,74 @@ public sealed partial class DataDrivenScreenSelectorTests : IDisposable
         Assert.Equal("two", Shown(screen));
     }
 
+    // ---- Options with a command or a condition ----
+
+    [Fact]
+    public void AnUnavailableOption_IsSkipped_UntilItsGamepadIsConnected()
+    {
+        var screen = Open(Envelope(PlayerWithGamePads));
+
+        Tap(Keys.Right);
+        Assert.Equal("one", Shown(screen));
+        Click(screen, "pickTwo");
+        Assert.Equal("one", Shown(screen));
+
+        _gamePads.Add(2);
+        Tap(Keys.Right);
+        Assert.Equal("two", Shown(screen));
+    }
+
+    [Fact]
+    public void AnUnavailableOption_InTheMiddle_IsJumpedOver()
+    {
+        var screen = Open(Envelope("""
+            { "element": "rowSound", "state": "s", "wrap": false, "options": [
+              { "value": "a", "marker": "oneOn" },
+              { "value": "b", "marker": "twoOn", "available_when": { "gamepad_connected": 4 } },
+              { "value": "c", "marker": "monoOn" } ] }
+            """));
+
+        Tap(Keys.Right);
+        Assert.Equal("mono", Shown(screen));
+        Tap(Keys.Left);
+        Assert.Equal("one", Shown(screen));
+    }
+
+    [Fact]
+    public void Confirming_RunsTheCommandOfTheChosenOption_OnlyWhileItIsAvailable()
+    {
+        _gamePads.Add(2);
+        var screen = Open(Envelope(PlayerWithGamePads));
+
+        Tap(Keys.Z);
+        Assert.Equal(new[] { "open:Other" }, _calls);
+
+        Tap(Keys.Right);
+        Tap(Keys.Z);
+        Assert.Equal(new[] { "open:Other", "quit" }, _calls);
+
+        _gamePads.Clear();
+        Tap(Keys.Z);
+        Assert.Equal(2, _calls.Count);
+        Assert.Equal("two", Shown(screen));
+    }
+
+    [Fact]
+    public void ASelectorWithNoOptionCommand_LeavesTheCommandOfItsButton()
+    {
+        var envelope = Envelope("""{ "element": "rowBusy", "state": "s", "options": [ { "value": "a" }, { "value": "b" } ] }""");
+        envelope["default_focus"] = "rowBusy";
+        Open(envelope);
+
+        Tap(Keys.Z);
+
+        Assert.Equal(new[] { "open:Other" }, _calls);
+    }
+
+    [Fact]
+    public void AConditionOnAGamepad_NeedsAHostThatReadsThem()
+        => Assert.Contains("option 'two' asks for a gamepad, but this host reads none", LoadFails(Envelope(PlayerWithGamePads), Context(readsGamePads: false)));
+
     [Fact]
     public void ASelector_AllocatesNothingPerFrame()
     {
@@ -321,6 +390,12 @@ public sealed partial class DataDrivenScreenSelectorTests : IDisposable
           "options": [ { "value": "one", "marker": "oneOn", "button": "pickOne" }, { "value": "two", "marker": "twoOn", "button": "pickTwo" } ] }
         """;
 
+    private const string PlayerWithGamePads = """
+        { "element": "rowSound", "state": "player",
+          "options": [ { "value": "one", "marker": "oneOn", "command": "Ping" },
+                       { "value": "two", "marker": "twoOn", "button": "pickTwo", "command": "Quit", "available_when": { "gamepad_connected": 2 } } ] }
+        """;
+
     private MGElement Element(DataDrivenScreen screen, string name)
         => _windows[screen].TryGetElementByName(name, out MGElement element) ? element : throw new InvalidOperationException(name);
 
@@ -342,7 +417,7 @@ public sealed partial class DataDrivenScreenSelectorTests : IDisposable
         ["selectors"] = new JArray(selectors.Select(JObject.Parse)),
     };
 
-    private UIScreenActionContext Context(bool hasMapping = true, bool hasSettings = true) => new()
+    private UIScreenActionContext Context(bool hasMapping = true, bool hasSettings = true, bool readsGamePads = true) => new()
     {
         ScreenExists = _ => true,
         WorldExists = _ => true,
@@ -357,6 +432,7 @@ public sealed partial class DataDrivenScreenSelectorTests : IDisposable
         IsFadeRunning = () => _isFadeRunning,
         HasUIInputMapping = hasMapping,
         UserSettings = hasSettings ? _settings : null,
+        IsGamePadConnected = readsGamePads ? _gamePads.Contains : null,
     };
 
     private DataDrivenScreen Build(JObject envelope, UIScreenActionContext context = null)

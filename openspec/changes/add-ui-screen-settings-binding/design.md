@@ -39,7 +39,7 @@ Un `.uiscreen` décrit le comportement d'un écran sans code. Ses commandes sont
 
 5. **Valider lance la commande de l'option choisie.** C'est ce qui remplace une condition dans une liste d'actions. Sans `command` sur l'option, le `CommandName` du bouton garde son effet. Un bouton avec les deux est refusé au chargement.
 
-6. **`available_when` n'a qu'une condition : `gamepad_connected`, de 1 à 4.** Elle est relue à chaque image, sans allocation. D'autres conditions s'ajouteront quand un besoin existera.
+6. **`available_when` n'a qu'une condition : `gamepad_connected`, de 1 à 4.** Elle est lue quand le joueur agit (gauche, droite, clic, valider), sans allocation : rien ne la montre à l'écran, la relire à chaque image n'apporterait rien. D'autres conditions s'ajouteront quand un besoin existera.
 
 7. **Une action de réglages finit sa liste, puis donne la main à une commande.** `save_settings` porte `succeeded_command` et `failed_command` ; `reload_settings` porte aussi `not_found_command`. Toutes sont facultatives. L'action doit être la dernière de sa liste : la suite est la commande du résultat, lancée comme une commande de fin d'animation. Un résultat « invalide » ou « erreur disque » lance `failed_command`.
 

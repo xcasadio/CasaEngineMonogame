@@ -12,30 +12,42 @@ internal sealed class ScreenSelectors
 {
     private readonly UserSettingsService _settings;
     private readonly Selector[] _selectors;
+    private readonly Func<int, bool> _isGamePadConnected;
     private readonly Func<bool> _acceptsInput;
 
     // The option a click chose since the last ApplyClick, with its selector.
     private Selector _clickedSelector;
     private int _clickedOption;
 
-    private ScreenSelectors(UserSettingsService settings, Selector[] selectors, Func<bool> acceptsInput)
+    private ScreenSelectors(UIScreenActionContext context, Selector[] selectors, Func<bool> acceptsInput, Action<UIScreenCommandData> run)
     {
-        _settings = settings;
+        _settings = context.UserSettings;
+        _isGamePadConnected = context.IsGamePadConnected;
         _selectors = selectors;
         _acceptsInput = acceptsInput;
 
         for (int i = 0; i < selectors.Length; i++)
         {
             var selector = selectors[i];
-            Choose(selector, selector.Setting == null ? 0 : selector.IndexOf(settings.GetValue(selector.Setting)));
+            Choose(selector, selector.Setting == null ? 0 : selector.IndexOf(_settings.GetValue(selector.Setting)));
+
+            bool hasCommand = false;
 
             for (int j = 0; j < selector.Options.Length; j++)
             {
+                hasCommand |= selector.Options[j].Command != null;
+
                 if (selector.Options[j].Button is { } button)
                 {
                     int option = j;
                     button.OnLeftClicked += (_, _) => RememberClick(selector, option);
                 }
+            }
+
+            // Only a button has options with a command: this was checked.
+            if (hasCommand)
+            {
+                ((MGButton)selector.Element).OnLeftClicked += (_, _) => Confirm(selector, run);
             }
         }
 
@@ -51,9 +63,11 @@ internal sealed class ScreenSelectors
     /// <param name="context">What the screen asks of the game.</param>
     /// <param name="findCommand">The entry of <c>ui_commands</c> of a name, or null.</param>
     /// <param name="acceptsInput">False while the screen drops the clicks it gets.</param>
+    /// <param name="run">Runs a command under the rule of a click.</param>
     /// <exception cref="InvalidOperationException">A selector is refused. The message names it, not the envelope.</exception>
     public static ScreenSelectors Read(
-        UIScreenAsset asset, MGWindow window, UIScreenActionContext context, Func<string, UIScreenCommandData> findCommand, Func<bool> acceptsInput)
+        UIScreenAsset asset, MGWindow window, UIScreenActionContext context, Func<string, UIScreenCommandData> findCommand, Func<bool> acceptsInput,
+        Action<UIScreenCommandData> run)
     {
         if (asset.Selectors.Count == 0)
         {
@@ -72,7 +86,7 @@ internal sealed class ScreenSelectors
         }
 
         CheckTogether(asset, selectors);
-        return new ScreenSelectors(context.UserSettings, selectors, acceptsInput);
+        return new ScreenSelectors(context, selectors, acceptsInput, run);
     }
 
     /// <summary>Stops following the settings. To call when the screen goes away: the service outlives it.</summary>
@@ -88,8 +102,9 @@ internal sealed class ScreenSelectors
     public bool IsOn(MGElement element) => Find(element) != null;
 
     /// <summary>
-    /// Chooses the option before (-1) or after (1) the chosen one, for the selector on <paramref name="element"/>. Past an end
-    /// it goes to the other one, or stays when the selector does not wrap.
+    /// Chooses the first available option before (-1) or after (1) the chosen one, for the selector on
+    /// <paramref name="element"/>. Past an end it goes on from the other one, or stops when the selector does not wrap. The
+    /// choice stays when no other option is available.
     /// </summary>
     public void Step(MGElement element, int direction)
     {
@@ -99,16 +114,26 @@ internal sealed class ScreenSelectors
         }
 
         int count = selector.Options.Length;
-        int option = selector.Chosen + direction;
+        int option = selector.Chosen;
 
-        if (selector.Wraps)
+        for (int i = 1; i < count; i++)
         {
-            option = (option + count) % count;
-        }
+            option += direction;
 
-        if (option >= 0 && option < count)
-        {
-            Pick(selector, option);
+            if (selector.Wraps)
+            {
+                option = (option + count) % count;
+            }
+            else if (option < 0 || option >= count)
+            {
+                return;
+            }
+
+            if (IsAvailable(selector.Options[option]))
+            {
+                Pick(selector, option);
+                return;
+            }
         }
     }
 
@@ -121,9 +146,26 @@ internal sealed class ScreenSelectors
         if (_clickedSelector is { } selector)
         {
             _clickedSelector = null;
-            Pick(selector, _clickedOption);
+
+            if (IsAvailable(selector.Options[_clickedOption]))
+            {
+                Pick(selector, _clickedOption);
+            }
         }
     }
+
+    /// <summary>An option that became unavailable while it was chosen stays shown, and its command does not run.</summary>
+    private void Confirm(Selector selector, Action<UIScreenCommandData> run)
+    {
+        var option = selector.Options[selector.Chosen];
+        if (option.Command != null && IsAvailable(option))
+        {
+            run(option.Command);
+        }
+    }
+
+    // Asked when the player acts, so a gamepad plugged in while the screen is open counts at once.
+    private bool IsAvailable(Option option) => option.RequiredGamePad is not { } number || _isGamePadConnected(number);
 
     private void RememberClick(Selector selector, int option)
     {
@@ -231,6 +273,11 @@ internal sealed class ScreenSelectors
                 throw new InvalidOperationException($"{where} has the option '{option.Value}' twice.");
             }
 
+            if (option.RequiredGamePad != null && context.IsGamePadConnected == null)
+            {
+                throw new InvalidOperationException($"{where}, option '{option.Value}' asks for a gamepad, but this host reads none.");
+            }
+
             selector.Options[i] = ReadOption(option, $"{where}, option '{option.Value}'", element, window, findCommand);
         }
 
@@ -277,7 +324,7 @@ internal sealed class ScreenSelectors
             }
         }
 
-        return new Option(data.Value, marker, button, command);
+        return new Option(data.Value, marker, button, command, data.RequiredGamePad);
     }
 
     private static void CheckValues(Selector selector, string where, UserSettingsService settings)
@@ -428,5 +475,5 @@ internal sealed class ScreenSelectors
         }
     }
 
-    private sealed record Option(string Value, MGElement Marker, MGButton Button, UIScreenCommandData Command);
+    private sealed record Option(string Value, MGElement Marker, MGButton Button, UIScreenCommandData Command, int? RequiredGamePad);
 }

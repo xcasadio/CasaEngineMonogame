@@ -467,7 +467,8 @@ public class GameManager
             fontId => _game.UIFonts.Acquire(fontId),
             _game.UIInputMapping != null,
             _game.Exit,
-            GameSettings.UserSettings.Settings.Count > 0 ? GameSettings.UserSettings : null);
+            GameSettings.UserSettings.Settings.Count > 0 ? GameSettings.UserSettings : null,
+            number => _game.InputComponent.GamePadManager.IsGamePadConnected((PlayerIndex)(number - 1)));
 
     /// <summary>What a data-driven screen asks of the game. <paramref name="game"/> is a parameter because <c>_game</c> is null in tests.</summary>
     internal UIScreenActionContext CreateScreenActionContext(IUIViewRuntime view, ScreenGameServices game)
@@ -494,6 +495,7 @@ public class GameManager
             InputExists = root != null ? root.InputExists : null,
             WasInputPressed = root != null ? root.WasInputPressed : null,
             UserSettings = game.UserSettings,
+            IsGamePadConnected = game.IsGamePadConnected,
         };
     }
 
