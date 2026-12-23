@@ -26,4 +26,4 @@
 - The choice is fixed for the whole game. A menu driven only by the player who paused, one focus per player, and telling a command which gamepad ran it are out of scope.
 - Two players who press together both move the one focus.
 - MGUI's own activity still comes from its one gamepad. With nothing focused, a key or a button of that gamepad gives the focus and the action acts on it at once, while the first direction or confirm of another gamepad only gives the focus. Its Cancel and its named entries need no focus and act at once. While the screen at the top waits with nothing focused, another gamepad gives no focus. The key case and the other gamepads were measured on a headless desktop; that the gamepad of MGUI follows the key case is read in `MGDesktop.Update`.
-- No real gamepad was used: the states are injected in the tests.
+- The tests inject the states of the gamepads. The author tried `Projects/PixelUiSample` with two real gamepads on 2026-12-23 and answered "manettes OK".
