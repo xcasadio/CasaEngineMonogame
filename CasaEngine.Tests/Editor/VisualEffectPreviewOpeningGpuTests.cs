@@ -633,6 +633,59 @@ public sealed class VisualEffectPreviewOpeningGpuTests
         });
     }
 
+    /// <summary>
+    /// The catalogued anchor axes and HDR colour sample (ADR-0396, ADR-0397) on its stand-in with the run clip: the preview is
+    /// ready and plays its 30 steps with every element, the bars on the hand, the box on its pivot and the HDR sprays and boxes.
+    /// </summary>
+    [GpuFact]
+    public void TheCataloguedAnchorAxesHdrSampleIsReadyAndPlaysOnItsStandIn()
+    {
+        WithSample((viewport, sample, _) =>
+        {
+            var catalog = JObject.Parse(File.ReadAllText(Path.Combine(sample, "AssetInfos.json")));
+            var standInEntry = Assert.Single(catalog["asset_infos"]!, entry => (string)entry["name"] == "AnchorPoseRig");
+            var effectEntry = Assert.Single(catalog["asset_infos"]!, entry => (string)entry["name"] == "AnchorAxesHdr");
+            string effectPath = Path.Combine(sample, ((string)effectEntry["file_name"]).Replace('\\', Path.DirectorySeparatorChar));
+            var effect = new VisualEffectAsset();
+            effect.Load(JObject.Parse(File.ReadAllText(effectPath)));
+            Assert.Equal(VisualEffectAsset.ParticleColorVersion, effect.Version);
+            viewport.SetStandIn((Guid)standInEntry["id"]);
+            viewport.Playback.StepsPerSecond = 15;
+            viewport.SetPreviewClip("Soldier_Run", 1f, true);
+            Assert.True(viewport.Start(effect), string.Join("\n", viewport.Assessment.Problems));
+            Assert.Equal(VisualEffectPreviewState.Ready, viewport.Assessment.State);
+            Assert.Empty(viewport.Assessment.Problems);
+            Assert.True(viewport.Playback.HasDrivenClip, viewport.Playback.ClipFailure);
+
+            var handOrientations = new List<Quaternion>();
+            for (int step = 1; step < 30; step++)
+            {
+                viewport.Playback.StepOnce();
+                Assert.Equal(step, viewport.Playback.StepIndex);
+                var root = Element(0);
+
+                // The bar in the axes of the root keeps the orientation of the stand-in, whatever the hand does.
+                Assert.True(MathF.Abs(Quaternion.Dot(Quaternion.Identity, root.Orientation)) > 0.9999f, $"step {step}: {root.Orientation}");
+                handOrientations.Add(Element(1).Orientation);
+
+                // The box: size k / 15 about a pivot k / 30 above the anchor, at (-2, 0, 0) from the stand-in.
+                var box = Element(2);
+                Assert.Equal(step / 15f, box.Scale.X, 4);
+                Assert.Equal(step / 30f, box.Position.Y, 4);
+                Assert.Equal(-2f, box.Position.X, 4);
+            }
+
+            // The bar in the axes of the hand turns with the swinging hand.
+            Assert.Contains(handOrientations, orientation => MathF.Abs(Quaternion.Dot(handOrientations[0], orientation)) < 0.999f);
+            Assert.True(viewport.Playback.HasEffect, viewport.Playback.Failure);
+
+            CasaEngine.Framework.Scene.Entities.Components.SceneComponent Element(int index)
+                => Assert.Single(viewport.GetOrCreatePreviewWorld().Entities,
+                    entity => entity.Name != null && entity.Name.StartsWith("Effect '", StringComparison.Ordinal)
+                              && entity.Name.EndsWith($" element {index}", StringComparison.Ordinal)).RootComponent!;
+        });
+    }
+
     private static void WithSample(Action<VisualEffectPreviewViewport, string, Guid> test)
     {
         GpuDeviceHost.Instance.Invoke(() =>

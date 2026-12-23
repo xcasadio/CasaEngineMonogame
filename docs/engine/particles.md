@@ -1,7 +1,7 @@
 # Particles
 
 > **Status:** Partial
-> **Verified against:** `bbb01da66`
+> **Verified against:** `bbb01da66`; format version 7 and the HDR colour keys against `ee5e82177`
 > **Verification:** code, manual check missing
 > **Summary:** How to make a game play CPU billboard particle effects: the `.particle` asset (emitters, modules, curves, gradients, bursts, flipbook), the simulation space, `ParticleSystemComponent`, and the `.particle` file format with its versions. Several authored fields are stored but have no effect at runtime; they are listed under Limitations.
 > **Code:** `CasaEngine/Framework/Particles/` (`Authoring/`, `Runtime/`, `Rendering/`, `Serialization/`), `CasaEngine/Framework/Scene/Entities/Components/ParticleSystemComponent.cs`, `CasaEngine/Framework/Application/Components/ParticleRendererComponent.cs`, `CasaEngine/Framework/Assets/Loaders/ParticleEffectAssetLoader.cs`
@@ -34,7 +34,7 @@ This guide is for people who make a game. The internals (runtime pools, packet e
 - Several emitters per effect, each with its own pool, timing and render state.
 - Continuous emission by rate and one-shot bursts, with a fractional accumulator so a low frame rate loses no particle.
 - Five emission shapes, optionally from the shell (surface) only.
-- Random start values from ranges; gravity (`Gravity * GravityScale`), drag, and curves for size, alpha and velocity over life; a colour gradient over life.
+- Random start values from ranges; gravity (`Gravity * GravityScale`), drag, and curves for size, alpha and velocity over life; a colour gradient over life, whose colour keys may have an intensity above 1 (HDR colour, [ADR-0397](../decisions/0397-hdr-colours-for-effect-meshes-and-particles.md), see [particle-system-features.md](particle-system-features.md#hdr-colour)).
 - Flipbook (sprite sheet) animation: a grid of `Columns` by `Rows`, `FrameCount` frames, optional random start frame, either a fixed `FramesPerSecond` or a `FrameOverLifetime` curve.
 - Three blend modes (`Alpha`, `Additive`, `Multiply`), depth test and depth write per emitter, and ordering by render queue, layer and (optionally) distance to the camera.
 - Playback control (`Play`, `Pause`, `Stop`, `Restart`), manual `Emit(count)`, a simulation speed and an emission scale, and a colour tint on the component.
@@ -106,14 +106,14 @@ Every missing key falls back to the default of the matching property, silently.
 
 #### Versions
 
-`ParticleEffectAsset.CurrentVersion` is 6. Saving writes the lowest version that holds the content, from 2 to 6; which keys need which version is listed in [particle-system-features.md](particle-system-features.md#serialization). Loading:
+`ParticleEffectAsset.CurrentVersion` is 7 (the intensity of the colour keys of a gradient). Saving writes the lowest version that holds the content, from 2 to 7; which keys need which version is listed in [particle-system-features.md](particle-system-features.md#serialization). Loading:
 
-- a file with `version` from 1 to 6 loads. A version 1 file is converted by nothing: `version` and `schema_version` are rewritten to 2 in memory, and it gets the default flipbook (1 by 1, one frame), which is the same as having none. A key that needs a higher version than the file declares is refused;
+- a file with `version` from 1 to 7 loads. A version 1 file is converted by nothing: `version` and `schema_version` are rewritten to 2 in memory, and it gets the default flipbook (1 by 1, one frame), which is the same as having none. A key that needs a higher version than the file declares is refused;
 - a file with no `version` key is read as version 2 (`ParticleEffectAsset.LegacyWriteVersion`);
-- a file with a `version` above 6 (or 0 or negative) is refused with `InvalidOperationException` "Particle effect asset version N is newer than supported version 6." (the same message for a version of 0 or below: D18, [the review](../audits/retrodoc-review-particles.md)). That message only reaches the log, wrapped with the file name by the loader; the entity then fails to enter the world with a different exception (D15, see [Limitations](#limitations));
+- a file with a `version` above 7 (or 0 or negative) is refused with `InvalidOperationException` "Particle effect asset version N is newer than supported version 7." (the same message for a version of 0 or below: D18, [the review](../audits/retrodoc-review-particles.md)). That message only reaches the log, wrapped with the file name by the loader; the entity then fails to enter the world with a different exception (D15, see [Limitations](#limitations));
 - nothing is logged when a version 1 file is read. `Projects/SampleProject/Particles/SmokePuff_Minimal.particle` and `SparkBurst_Additive.particle` are version 1 files that load this way.
 
-This is a version number, not a transformation: in memory every loaded asset reports version 6. See D12 in [the review](../audits/retrodoc-review-particles.md) (written before the version-less case changed) and, for the meaning of the "V1" and "V2" words in the older documents, [particle-system-v1-v2-migration.md](particle-system-v1-v2-migration.md).
+This is a version number, not a transformation: in memory every loaded asset reports version 7. See D12 in [the review](../audits/retrodoc-review-particles.md) (written before the version-less case changed) and, for the meaning of the "V1" and "V2" words in the older documents, [particle-system-v1-v2-migration.md](particle-system-v1-v2-migration.md).
 
 ## Required components
 
@@ -222,7 +222,7 @@ Set `Looping` on the component before `SetParticleEffectAsset`: the component wr
 
 - Nothing is drawn: no emitter in the file, `PlayOnStart` false and no `Play` call, or the entity is disabled.
 - `ArgumentOutOfRangeException` "Emitter max particles must be greater than zero." when the entity enters the world: `max_particles` is 0 or negative (D2).
-- `InvalidOperationException` "IAssetLoader can't load <path>" when the entity enters the world: the loader returned `null` for the `.particle` file. The cause (malformed JSON, a version above 6 such as "Particle effect asset version N is newer than supported version 6.", an unknown enum name) is only in the log, with the file name. An unknown asset id gives "Asset not found with id" instead (D15).
+- `InvalidOperationException` "IAssetLoader can't load <path>" when the entity enters the world: the loader returned `null` for the `.particle` file. The cause (malformed JSON, a version above 7 such as "Particle effect asset version N is newer than supported version 7.", an unknown enum name) is only in the log, with the file name. An unknown asset id gives "Asset not found with id" instead (D15).
 - Magenta and white quads: the texture id is empty or the texture failed to load (D3).
 - A non-looping burst emitter keeps looping: the component `Looping` (default true) overrode it (D7).
 - `ArgumentOutOfRangeException` from `SimulationSpeed` or `EmissionScale`: the value is not finite or is negative.

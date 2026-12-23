@@ -380,6 +380,58 @@
       "name": "AnchorDraws",
       "file_name": "Effects\\AnchorDraws.vfx",
       "asset_type": "vfx"
+    },
+    {
+      "id": "2488d3a1-2f02-5791-ad62-032041e28b56",
+      "name": "anchor-axes-hdr-white-box-image",
+      "file_name": "Textures\\AnchorAxesHdr\\white-box.png"
+    },
+    {
+      "id": "06f8e304-619d-51b5-919d-dcdecc8bd25e",
+      "name": "anchor-axes-hdr-white-box",
+      "file_name": "Textures\\AnchorAxesHdr\\white-box.texture"
+    },
+    {
+      "id": "f2ad5a59-11e7-5141-8c75-f0500dc9d0d3",
+      "name": "AnchorAxesHdrWhiteBox",
+      "file_name": "Models\\AnchorAxesHdr\\white-box.staticModel",
+      "asset_type": "staticmodel"
+    },
+    {
+      "id": "c64d6bc0-81ec-5ff2-9c0f-e4b9c3354332",
+      "name": "AnchorAxesHdrSparks",
+      "file_name": "Particles\\AnchorAxesHdrSparks.particle",
+      "asset_type": "particle"
+    },
+    {
+      "id": "f8afbbf7-24d8-552d-8a75-3d6c1d35b067",
+      "name": "AnchorAxesHdr",
+      "file_name": "Effects\\AnchorAxesHdr.vfx",
+      "asset_type": "vfx"
+    },
+    {
+      "id": "f37e7480-c1ea-5e6f-83e8-91d9bb9714a6",
+      "name": "skin-walk-rig.gltf",
+      "file_name": "Models\\SkinWalk\\skin-walk-rig.gltf",
+      "asset_type": "gltf"
+    },
+    {
+      "id": "14ab637a-2580-5e53-b7e3-13b082eb6e72",
+      "name": "SkinWalkRig",
+      "file_name": "Models\\SkinWalk\\SkinWalkRig.model",
+      "asset_type": "model"
+    },
+    {
+      "id": "73523ce2-727a-5f01-beef-5d1a3f2b1008",
+      "name": "SkinWalkRig",
+      "file_name": "Entities\\SkinWalkRig.entity",
+      "asset_type": "entity"
+    },
+    {
+      "id": "2babd6ea-6f0d-5b28-bd03-76a3ef33b751",
+      "name": "SkinWalkSparks",
+      "file_name": "Effects\\SkinWalkSparks.vfx",
+      "asset_type": "vfx"
     }
   ]
 }

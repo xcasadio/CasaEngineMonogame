@@ -747,6 +747,9 @@ public class CasaEngineGame : Game, IObservableUpdate
 
         AssetLoaderRegistry.RegisterLoaders(AssetContentManager);
 
+        // Before the first asset is read. The plugins are initialized already, except those of a project the editor opens later.
+        GameSettings.PluginAssets.Attach(AssetContentManager);
+
         // Order: settings and catalog (loaded above) -> audio component -> asset loaders -> mixer asset, which needs all three.
         AudioSystemComponent.ApplyProjectMixerAsset();
 
@@ -1281,6 +1284,7 @@ public class CasaEngineGame : Game, IObservableUpdate
         if (disposing)
         {
             _renderPipeline?.Dispose();
+            GameSettings.PluginAssets.Detach(AssetContentManager);
         }
 
         base.Dispose(disposing);

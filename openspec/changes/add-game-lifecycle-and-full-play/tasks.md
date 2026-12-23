@@ -202,7 +202,11 @@ Les tâches 1.1 à 1.5 et 4.1 n'attendent donc aucun autre changement, et E2 les
 
 ## 8. ADR et documentation
 
+<<<<<<< HEAD
 - [x] ✅ 8.1 Écrire ADR-0399 et ADR-0400 avec le skill `adr`, et leurs lignes dans l'index.
+=======
+- [ ] ⏳ 8.1 Écrire ADR-0399 et ADR-0400 avec le skill `adr`, et leurs lignes dans l'index.
+>>>>>>> chantier/rgce-editor-project
   - Dépend de : rien, sinon l'approbation de ce changement.
   - Fichiers : `docs/decisions/0399-*.md`, `docs/decisions/0400-*.md`, `docs/decisions/README.md`.
   - Validation : `bash Tools/check-docs.sh --strict`.

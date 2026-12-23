@@ -265,15 +265,16 @@ L'écrivain suit l'ordre de l'exemple. Il écrit toujours `interpolation`, `clos
    - L'événement part après la mise à jour complète de l'état. Il peut partir plusieurs fois par image : il sert à lever un drapeau, jamais à reconstruire sur place.
    - *Alternative :* deux événements, ou une révision validée distincte. Écartées : le couple `Revision` et `IsEditing` suffit à un lecteur par scrutation.
 
-   Règle pour un consommateur, valable en jeu et dans l'éditeur :
+   Règle pour un consommateur, valable en jeu et dans l'éditeur (corrigée après la revue du 2026-12-23 : le lecteur retient que sa dernière construction était un aperçu, car une session fermée sans modification ne change pas la révision) :
 
    ```csharp
    public override void Update(float elapsedTime)
    {
-       if (_spline.Revision != _builtRevision)
+       if (_spline.Revision != _builtRevision || (_builtAsPreview && !_spline.IsEditing))
        {
            _builtRevision = _spline.Revision;
-           if (_spline.IsEditing) BuildPreview(_spline.Spline); else BuildAll(_spline.Spline);
+           _builtAsPreview = _spline.IsEditing;
+           if (_builtAsPreview) BuildPreview(_spline.Spline); else BuildAll(_spline.Spline);
        }
    }
    ```

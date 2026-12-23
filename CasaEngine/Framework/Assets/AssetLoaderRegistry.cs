@@ -18,6 +18,7 @@ using CasaEngine.Framework.Gameplay;
 using CasaEngine.Framework.Input;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Framework.Splines;
 using CasaEngine.Framework.UI.MGUI;
 using CasaEngine.Framework.Video;
 
@@ -29,6 +30,17 @@ namespace CasaEngine.Framework.Assets;
 
 public static class AssetLoaderRegistry
 {
+    // Read from the registration itself, so that the list cannot miss a loader.
+    private static readonly Lazy<HashSet<Type>> EngineTypes = new(() =>
+    {
+        var manager = new AssetContentManager();
+        RegisterLoaders(manager);
+        return new HashSet<Type>(manager.LoaderTypes);
+    });
+
+    /// <summary>The asset types <see cref="RegisterLoaders"/> registers: a plugin cannot take them (ADR-0393).</summary>
+    internal static IReadOnlySet<Type> EngineAssetTypes => EngineTypes.Value;
+
     public static void RegisterLoaders(AssetContentManager assetContentManager)
     {
         assetContentManager.RegisterAssetLoader(typeof(Texture2D), new Texture2DLoader());
@@ -67,6 +79,7 @@ public static class AssetLoaderRegistry
         assetContentManager.RegisterAssetLoader(typeof(BitmapFont), new BitmapFontLoader());
         assetContentManager.RegisterAssetLoader(typeof(MdecVideoAsset), new MdecVideoAssetLoader());
         assetContentManager.RegisterAssetLoader(typeof(CameraTrackAsset), new CameraTrackAssetLoader());
+        assetContentManager.RegisterAssetLoader(typeof(SplineAsset), new SplineAssetLoader());
         assetContentManager.RegisterAssetLoader(typeof(CollisionTriangleMesh), new CollisionTriangleMeshLoader());
     }
 }

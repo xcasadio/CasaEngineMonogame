@@ -56,6 +56,7 @@
     <ProjectReference Include="..\CasaEngine.Compiler\CasaEngine.Compiler.csproj" />
     <ProjectReference Include="..\CasaEngine\CasaEngine.csproj" />
     <ProjectReference Include="..\CasaEngine.Editor\CasaEngine.Editor.csproj" />
+    <ProjectReference Include="..\CasaEngine.Editor.Extensibility\CasaEngine.Editor.Extensibility.csproj" />
     <ProjectReference Include="..\CasaEngine.EditorServices\CasaEngine.EditorServices.csproj" />
     <ProjectReference Include="..\CasaEngine.Shaders\CasaEngine.Shaders.csproj" />
     <ProjectReference Include="..\Tools\CasaEngine.Editor.Remote.Protocol\CasaEngine.Editor.Remote.Protocol.csproj" />

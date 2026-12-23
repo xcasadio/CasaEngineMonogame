@@ -20,3 +20,8 @@ Source : `CasaEngine/Framework/Assets/Data/TypedDataSchemaRegistry.cs`, `CasaEng
 
 - **WHEN** une valeur passe de `0.0` à `-0.0` par une modification du document
 - **THEN** la modification est écrite
+
+#### Scenario: Grand réel
+
+- **WHEN** un document est créé avec la valeur `-2.738427007729792E+19`, sauvé puis relu
+- **THEN** la valeur relue a les mêmes bits

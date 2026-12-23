@@ -57,6 +57,14 @@ public class ProjectSettings
     public string GameInstanceClass { get; set; } = string.Empty;
 
     /// <summary>
+    /// The plugins of the project, in the order of the project file (ADR-0393). Empty: the project only has
+    /// <see cref="GameplayDllName"/>, or no code. Written only when not empty.
+    /// </summary>
+    [Category("Gameplay")]
+    [Browsable(false)]
+    public List<CasaEngine.Engine.Plugins.ProjectPluginReference> Plugins { get; } = new();
+
+    /// <summary>
     /// Optional id or name of a <c>.uiscreen</c> asset whose markup replaces the engine's built-in dialogue box
     /// (<see cref="CasaEngine.Framework.Dialogue.UI.DialogueScreen"/>). Empty: the built-in markup. When the asset
     /// cannot be loaded, or does not declare the elements the dialogue screen drives, the screen logs a warning and

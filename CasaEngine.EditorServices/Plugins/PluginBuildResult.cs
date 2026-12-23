@@ -1,0 +1,30 @@
+namespace CasaEngine.EditorServices.Plugins;
+
+public enum PluginModuleKind
+{
+    Runtime,
+
+    /// <summary>The gameplay assembly of the project, loaded after the plugins.</summary>
+    Gameplay,
+
+    Editor,
+}
+
+/// <summary>A module the editor builds.</summary>
+/// <param name="OwnerId">The id of the plugin, or the name of the gameplay assembly.</param>
+/// <param name="AssemblyPath">Where the project expects the assembly.</param>
+public sealed record PluginBuildModule(string OwnerId, PluginModuleKind Kind, string CsprojPath, string AssemblyPath);
+
+/// <summary>The outcome of building every module of a project. After a failure nothing was installed.</summary>
+public sealed class PluginBuildResult
+{
+    public required bool Success { get; init; }
+
+    /// <summary>The module whose build failed, or null.</summary>
+    public PluginBuildModule? FailedModule { get; init; }
+
+    public IReadOnlyList<string> Errors { get; init; } = Array.Empty<string>();
+
+    /// <summary>The built assembly of each module, in build order.</summary>
+    public IReadOnlyList<(PluginBuildModule Module, string BuiltAssemblyPath)> Outputs { get; init; } = Array.Empty<(PluginBuildModule, string)>();
+}

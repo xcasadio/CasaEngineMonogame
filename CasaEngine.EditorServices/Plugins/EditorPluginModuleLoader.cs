@@ -1,0 +1,190 @@
+using System.Reflection;
+using CasaEngine.Core.Logging;
+using CasaEngine.EditorServices.Scripting;
+using CasaEngine.Engine.Plugins;
+
+namespace CasaEngine.EditorServices.Plugins;
+
+/// <summary>The editor module of one plugin: loaded, or the reason why it is not.</summary>
+public sealed record EditorPluginModule(LoadedPlugin Plugin, Assembly? Assembly, PluginFailure? Failure);
+
+/// <summary>
+/// Makes a <see cref="PluginManager"/> load its modules the editor's way (ADR-0393): each one is checked, then loaded from a copy of
+/// its folder, in a context that can be unloaded. The files of the plugin stay writable while the project is open.
+/// </summary>
+public sealed class EditorPluginModuleLoader
+{
+    private readonly PluginManager _manager;
+
+    // The build to load instead of a module that could not be replaced on disk, by path of the module.
+    private readonly Dictionary<string, string> _builtAssemblies = new(StringComparer.OrdinalIgnoreCase);
+
+    public EditorPluginModuleLoader(PluginManager manager)
+    {
+        ArgumentNullException.ThrowIfNull(manager);
+        _manager = manager;
+        manager.IsCollectible = true;
+        manager.PrepareModule = PrepareModule;
+
+        // The project before this one may have left its gameplay assembly, whose types would hide those of the plugins.
+        manager.Loading = () => EditorScriptAssemblyService.Unload();
+    }
+
+    /// <summary>Loads the editor modules of the active plugins, in load order, in the context of the runtime modules.</summary>
+    public IReadOnlyList<EditorPluginModule> LoadEditorModules()
+    {
+        var modules = new List<EditorPluginModule>();
+        var owners = ReadModuleOwners();
+        foreach (var plugin in _manager.Plugins)
+        {
+            if (plugin is not { State: LoadedPluginState.Loaded, Manifest.HasEditorModule: true })
+            {
+                continue;
+            }
+
+            var stage = PluginStage.Manifest;
+            try
+            {
+                var editor = EditorPluginManifest.Read(plugin.Manifest).Editor!;
+                stage = PluginStage.Load;
+                var source = GetSourcePath(editor.AssemblyPath);
+                if (!File.Exists(source))
+                {
+                    var hint = editor.CsprojPath != null && File.Exists(editor.CsprojPath) ? " Build it first, with File > Build Scripts." : string.Empty;
+                    modules.Add(Fail(plugin, stage, $"editor assembly not found: '{source}'.{hint}"));
+                    continue;
+                }
+
+                if (PluginReferenceValidator.FindEditorProblem(plugin.Manifest, source, owners, out var usesEditorExecutable) is { } problem)
+                {
+                    modules.Add(Fail(plugin, PluginStage.Dependency, problem));
+                    continue;
+                }
+
+                if (usesEditorExecutable)
+                {
+                    Logs.WriteWarning(
+                        $"Plugin '{plugin.Id}': '{editor.AssemblyName}' references CasaEngine.Editor, which is not a supported API; use CasaEngine.Editor.Extensibility.");
+                }
+
+                var assembly = _manager.Host.Load(CopyFolder(source));
+                stage = PluginStage.Types;
+                assembly.GetTypes();
+                modules.Add(new EditorPluginModule(plugin, assembly, null));
+            }
+            catch (Exception exception)
+            {
+                modules.Add(Fail(plugin, stage, PluginManager.Describe(exception), exception));
+            }
+        }
+
+        return modules;
+    }
+
+    /// <summary>The file a module is loaded from: the module itself, or the build that could not replace it.</summary>
+    internal string GetSourcePath(string assemblyPath) => _builtAssemblies.GetValueOrDefault(assemblyPath, assemblyPath);
+
+    /// <summary>Gives the builds to load instead of the modules they could not replace; the previous ones are forgotten.</summary>
+    internal void SetBuiltAssemblies(IReadOnlyDictionary<string, string> builtAssemblies)
+    {
+        _builtAssemblies.Clear();
+        foreach (var (assemblyPath, builtPath) in builtAssemblies)
+        {
+            _builtAssemblies.Add(assemblyPath, builtPath);
+        }
+    }
+
+    private string PrepareModule(PluginManifest? manifest, string assemblyPath)
+    {
+        var source = GetSourcePath(assemblyPath);
+        if (manifest == null)
+        {
+            // The gameplay assembly lies in the folder of the project: only its own files are copied, as without plugin.
+            return CopyFiles(source, Directory.EnumerateFiles(Path.GetDirectoryName(source)!, Path.GetFileNameWithoutExtension(source) + ".*")
+                .Where(file => IsSiblingOf(source, file)));
+        }
+
+        // Also checks the editor section, so that a plugin is either valid as a whole or reported.
+        EditorPluginManifest.Read(manifest);
+        if (PluginReferenceValidator.FindRuntimeProblem(source, ReadEditorModuleNames()) is { } problem)
+        {
+            throw new InvalidOperationException(problem);
+        }
+
+        return CopyFolder(source);
+    }
+
+    private HashSet<string> ReadEditorModuleNames()
+        => _manager.Plugins
+            .Where(plugin => plugin.Manifest is { HasEditorModule: true })
+            .Select(plugin => TryReadEditorModule(plugin.Manifest)?.AssemblyName)
+            .OfType<string>()
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    private Dictionary<string, PluginManifest> ReadModuleOwners()
+    {
+        var owners = new Dictionary<string, PluginManifest>(StringComparer.OrdinalIgnoreCase);
+        foreach (var plugin in _manager.Plugins)
+        {
+            if (plugin.Manifest == null || plugin.State == LoadedPluginState.Disabled)
+            {
+                continue;
+            }
+
+            if (plugin.Manifest.Runtime != null)
+            {
+                owners.TryAdd(plugin.Manifest.Runtime.AssemblyName, plugin.Manifest);
+            }
+
+            if (TryReadEditorModule(plugin.Manifest) is { } editor)
+            {
+                owners.TryAdd(editor.AssemblyName, plugin.Manifest);
+            }
+        }
+
+        return owners;
+    }
+
+    private static PluginModuleDescriptor? TryReadEditorModule(PluginManifest manifest)
+    {
+        try
+        {
+            return EditorPluginManifest.Read(manifest).Editor;
+        }
+        catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            // Reported for its own plugin.
+            return null;
+        }
+    }
+
+    private static EditorPluginModule Fail(LoadedPlugin plugin, PluginStage stage, string message, Exception? exception = null)
+    {
+        var failure = new PluginFailure(plugin.Id, stage, message, exception!);
+        Logs.WriteError(exception == null ? failure.ToString() : $"{failure}{System.Environment.NewLine}{exception}");
+        return new EditorPluginModule(plugin, null, failure);
+    }
+
+    private static bool IsSiblingOf(string assemblyPath, string file)
+    {
+        var suffix = Path.GetFileName(file)[Path.GetFileNameWithoutExtension(assemblyPath).Length..];
+        return suffix.ToLowerInvariant() is ".dll" or ".pdb" or ".deps.json";
+    }
+
+    private static string CopyFolder(string assemblyPath)
+        => CopyFiles(assemblyPath, Directory.EnumerateFiles(Path.GetDirectoryName(assemblyPath)!, "*", SearchOption.AllDirectories));
+
+    private static string CopyFiles(string assemblyPath, IEnumerable<string> files)
+    {
+        var sourceFolder = Path.GetDirectoryName(assemblyPath)!;
+        var shadowFolder = Path.Combine(Path.GetTempPath(), "casaeditor-plugins", Guid.NewGuid().ToString("N"));
+        foreach (var file in files)
+        {
+            var target = Path.Combine(shadowFolder, Path.GetRelativePath(sourceFolder, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(file, target);
+        }
+
+        return Path.Combine(shadowFolder, Path.GetFileName(assemblyPath));
+    }
+}

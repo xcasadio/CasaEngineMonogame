@@ -6,7 +6,7 @@ The architecture references written before 2026-12-22 stay in [../engine/README.
 
 ## Documents
 
-- [overview.md](overview.md) — Implemented. Entry page of the architecture documents: the two solutions and the git submodules, how the projects reference each other, the runtime and editor boundary, and the 34 systems with their documents.
+- [overview.md](overview.md) — Implemented. Entry page of the architecture documents: the two solutions and the git submodules, how the projects reference each other, the runtime and editor boundary, and the 35 systems with their documents.
 - [sprites.md](sprites.md) — Implemented. How a `.sprite` asset becomes pixels: asset types, the sprite renderer queue and its sort and draw order, the three sprite shaders, GPU states, ownership, serialization, the editor tooling and the defects found by the review.
 - [application-and-game-loop.md](application-and-game-loop.md) — Implemented. How `CasaEngineGame` and `GameManager` are built: projects, ownership, start sequence, update and draw order, deferred world change, execution policy, load-time discard, gameplay assembly loading, the journal and the defects found by the review.
 - [input.md](input.md) — Implemented. How input reaches gameplay and the UI: window sources and the per-frame snapshot, `InputComponent`, `InputRouter` and view contexts, UI capture, `PlayerInput` and button mappings, `.buttonsMapping` loading, frame order, and the defects found by the review.
@@ -18,6 +18,7 @@ The architecture references written before 2026-12-22 stay in [../engine/README.
 - [render-pipeline.md](render-pipeline.md) — Implemented. How the 3D render pipeline works inside: the multi-view loop, the ordered passes, render item sort, render targets, GPU states, frame order and the boundary with the view system.
 - [scripting-and-coroutines.md](scripting-and-coroutines.md): script creation and lifecycle, the coroutine manager, assembly loading and the editor reload chain.
 - [assets.md](assets.md) — Implemented. How the asset system is built: the static catalog, the content manager with its counted holds, the loader registry, the JSON readers of the runtime, the editor-side writers and importer, the events between them, and where the runtime and the editor meet.
+- [splines.md](splines.md) — Implemented. How a curve is stored, evaluated, measured, edited, shared between components and written without losing a bit.
 - [skeletal-animation.md](skeletal-animation.md) — Implemented. How the animation runtime is built: AnimationController modes and update order, pose data and dirty tracking, blending, layers, inertialization, root motion, events, the SkinnedMeshAnimationRuntime pose refresh and palette, serialization, ownership and the review defects.
 - [animation2d.md](animation2d.md) — Implemented. How a `.anim2d` asset becomes a drawn animation: data, composition snapshot, sampler, `AnimatedSpriteComponent`, collision timeline, serializers and review defects.
 - [backdrop-layers-and-screen-effects.md](backdrop-layers-and-screen-effects.md) — Implemented. Services and components, update and render order, GPU states and render targets of the 2D backdrop layers and screen effects.
