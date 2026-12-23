@@ -19,8 +19,10 @@ Voir `proposal.md` pour le besoin et les faits vérifiés. Les suites s'ajoutent
 "sequences": [
   { "name": "Dash",
     "steps": [ { "press": "Right", "count": 2, "duration": 0.25 } ] },
-  { "name": "Fireball", "mirrored": true,
+  { "name": "FireballRight",
     "steps": [ { "press": "Down" }, { "press": "Right", "within": 0.2 }, { "press": "Attack", "within": 0.2 } ] },
+  { "name": "FireballLeft",
+    "steps": [ { "press": "Down" }, { "press": "Left", "within": 0.2 }, { "press": "Attack", "within": 0.2 } ] },
   { "name": "SpinAttack",
     "steps": [ { "rotation": "Clockwise", "degrees": 180, "duration": 0.4 }, { "press": "Attack", "within": 0.15 } ] },
   { "name": "Struggle",
@@ -28,7 +30,7 @@ Voir `proposal.md` pour le besoin et les faits vérifiés. Les suites s'ajoutent
 ]
 ```
 
-Les étapes nomment des actions, comme le Combo d'Unreal. Une touche changée est donc suivie sans code en plus. `directions` sert aux rotations et à l'inversion ; il n'y en a qu'un par fichier.
+Les étapes nomment des actions, comme le Combo d'Unreal. Une touche changée est donc suivie sans code en plus. `directions` ne sert qu'aux rotations ; il n'y en a qu'un par fichier.
 
 *Écarté* : une nouvelle valeur de `button_behavior`. `InputMapping.Load` exige des champs de touche qui n'auraient aucun sens pour une suite. *Écarté* : un autre type de fichier, car les noms des actions seraient alors vérifiés entre deux fichiers.
 
@@ -64,7 +66,7 @@ Ces deux étapes ont aussi une limite de durée totale. Placées plus loin, elle
 - Un nom qui n'existe que dans la liste partagée lève `InvalidOperationException` avec une explication : ses appuis ne sont pas datés.
 
 ```csharp
-if (input.TryConsumeAction("Fireball", 0.1f)) { /* ... */ }
+if (input.TryConsumeAction("FireballRight", 0.1f)) { /* ... */ }
 else if (input.TryConsumeAction("Attack", 0.1f)) { /* ... */ }
 ```
 
@@ -79,9 +81,16 @@ Les lectures simples ne consomment rien. Une suite qui finit par une rotation n'
 - **Pause** : le moteur ne devine pas une pause à partir d'une échelle de temps nulle, car elle sert aussi aux arrêts sur image. Le jeu coupe `PlayerController.IsInputEnable`, ce que montre déjà `PlayerInputDemo`.
 - **Manette et interface** : la capture du clavier par l'interface ne coupe pas la manette (limite D3 de `player-input.md`). Le guide le rappellera. Ce changement ne corrige pas cette limite.
 
-### 7. Côté du joueur
+### 7. Une suite par côté
 
-`PlayerInput.IsFacingLeft` règle le côté, gardé par joueur et remis à faux avec les copies (Q3). Une suite `mirrored` s'écrit pour un personnage tourné vers la droite. Au moment de comparer, `left` et `right` sont échangées, et le sens de rotation s'inverse de lui-même. La progression n'est pas effacée quand le personnage se retourne : chaque appui a déjà été jugé avec le côté de son instant.
+Le moteur n'inverse rien (Q3). Le jeu déclare une suite pour chaque côté, et demande celle du côté où regarde le personnage :
+
+```csharp
+string fireball = isFacingLeft ? "FireballLeft" : "FireballRight";
+if (input.TryConsumeAction(fireball, 0.1f)) { /* ... */ }
+```
+
+Si le personnage se retourne pendant le geste, c'est le côté au moment de la lecture qui compte. L'autre suite, si elle est signalée, n'est simplement pas lue.
 
 ### 8. Mémoire et coût
 
@@ -104,14 +113,18 @@ Ce tableau vérifie que la fonction suffit. Rien de ce jeu n'entre dans le moteu
 | Ordre | Règle du jeu | Fonction | Avec ce changement |
 |---|---|---|---|
 | 0x26, 0x27 | Haut (ou bas), puis Rond, 2 pas au plus | 0x80047FB8 G, 0x8004808C | Deux appuis |
-| 0x28 | Une direction horizontale, l'opposée 3 pas au plus après, puis Rond 3 pas au plus après | 0x80047E18 G | Trois appuis, `mirrored` |
-| 0x25 | La même direction horizontale deux fois, de 1 à 3 pas d'écart, puis Rond 2 pas au plus après | 0x80048160 G | `count` 2, puis un appui, `mirrored` |
+| 0x28 | Une direction horizontale, l'opposée 3 pas au plus après, puis Rond 3 pas au plus après | 0x80047E18 G | Trois appuis ; une suite par côté |
+| 0x25 | La même direction horizontale deux fois, de 1 à 3 pas d'écart, puis Rond 2 pas au plus après | 0x80048160 G | `count` 2, puis un appui ; une suite par côté |
 | 0x25, autre lecture | Rond 3 fois en 10 pas | 0x8004B5AC G | `count` 3 |
 | 0x23, 0x24 | Demi-tour au moins, dans les 8 derniers pas, puis Rond | 0x800487DC, 0x800489FC | Rotation de 180, puis un appui |
 | 0x1C | La même direction deux fois, de 1 à 4 pas d'écart, avec Triangle ou selon l'état | 0x80048C20 | `count` 2, puis un appui ; ou `count` 2 et un test du jeu |
 | Lecture tardive | Rond cherché dans les 4 derniers pas, puis les suites | 0x8004B68C G | `TryConsumeAction` avec une tolérance |
 
-L'ordre des essais change selon l'état du combattant (0x80049A24, 0x800496A8, 0x8004B68C). C'est ce qui motive Q1-A.
+**Le besoin reste couvert sans inversion.** Trois suites dépendent du côté, donc trois de plus à déclarer : 0x28, 0x25 (première lecture) et la lecture tardive de 0x28. Le jeu d'origine juge aussi tout le geste avec le côté du moment de la lecture, comme la décision 7. Les rotations 0x23 et 0x24 ne regardent pas le côté. Pour 0x1C, les quatre directions ont déjà chacune leur suite.
+
+La lecture tardive de 0x28 (0x8004B4A4) cherche une seule direction, celle du côté, 3 pas au plus avant Rond : deux appuis, une suite par côté.
+
+L'ordre des essais change selon l'état du combattant (0x80049A24, 0x800496A8, 0x8004B68C). C'est ce qui motive la décision Q1.
 
 **L'étude est à corriger sur deux points**, dans `CASAENGINE_BATTLE_STUDY.md` §4.4. Je ne l'ai pas modifiée.
 - « Haut deux fois, bas deux fois » (0x26, 0x27) est en fait « haut puis Rond, bas puis Rond ». **Prouvé.**
@@ -127,7 +140,7 @@ L'ordre des essais change selon l'état du combattant (0x80049A24, 0x800496A8, 0
 - **Un jeu oublie de couper l'entrée dans un menu de pause** → un appui récent pourrait être pris au retour. Le guide et la démo montrent la bonne façon.
 - **Le clavier est partagé** → une suite au clavier est reconnue pour les quatre joueurs, comme toute action. Limite d'ADR-0398, rappelée dans le guide.
 - **Une action analogique sans zone de relâchement tremble autour de son seuil** → elle peut compter plusieurs appuis. Le guide conseille les demi-axes d'`additional_bindings`, qui ont un seuil de relâchement.
-- **Le changement dépend d'une branche encore en mouvement** → relire les fichiers cités au début de la tâche 1.1.
+- **Le changement dépend d'une branche encore en mouvement** → la fusionner au commit donné par le coordinateur (tâche 0.1), puis relire les fichiers cités.
 
 ## Migration Plan
 
@@ -135,4 +148,4 @@ Rien à migrer. Un moteur plus ancien ignore les nouveaux champs à la lecture, 
 
 ## Open Questions
 
-Aucune en dehors des questions Q1 à Q5 de `proposal.md`, à trancher avant la première tâche.
+Aucune. L'auteur a répondu à Q1 à Q5 le 2026-12-23 (`proposal.md`, « Décisions de l'auteur »).

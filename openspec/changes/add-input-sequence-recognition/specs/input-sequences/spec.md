@@ -40,7 +40,7 @@ Chaque délai SHALL être présent, fini, supérieur à 0 et d'au plus 10 second
 
 ### Requirement: Limites des directions
 
-Une rotation SHALL être en première étape, avec un angle multiple de 45, de 90 à 720, et les quatre directions déclarées. Une suite inversée SHALL demander les directions gauche et droite. Une déclaration hors de ces règles SHALL faire refuser le fichier.
+Une rotation SHALL être en première étape, avec un angle multiple de 45, de 90 à 720, et les quatre directions déclarées. Une déclaration hors de ces règles SHALL faire refuser le fichier.
 
 #### Scenario: Directions absentes
 
@@ -155,6 +155,15 @@ Une suite terminée SHALL être signalée tout de suite, sans attendre une suite
 - **WHEN** `Dash` demande deux fois `Right`, `DashAttack` demande deux fois `Right` puis `Attack`, et que le joueur fait la suite complète
 - **THEN** `Dash` est signalée au second `Right`, puis `DashAttack` à `Attack`
 
+### Requirement: Une suite par côté
+
+Le moteur SHALL lire chaque direction telle qu'elle est déclarée, sans l'inverser selon le côté du personnage. Deux suites symétriques SHALL être reconnues séparément, pour que le jeu lise celle du côté actuel.
+
+#### Scenario: Personnage tourné à gauche
+
+- **WHEN** `FireballRight` demande `Down`, `Right`, `Attack`, que `FireballLeft` demande `Down`, `Left`, `Attack`, et que le joueur presse `Down`, `Left`, `Attack` dans les délais
+- **THEN** seule `FireballLeft` est signalée
+
 ### Requirement: Même résultat à toute cadence
 
 Les délais SHALL être mesurés en temps réel écoulé, sans l'échelle de temps du jeu. Des appuis et relâchements qui durent chacun au moins une mise à jour, et dont les écarts restent à plus d'une mise à jour des limites, SHALL donner les mêmes suites à 30, 60 et 144 images par seconde. Des actions différentes pressées dans la même mise à jour SHALL pouvoir franchir des étapes successives, quel que soit leur ordre.
@@ -192,15 +201,6 @@ Une échelle de temps nulle SHALL ne pas arrêter la reconnaissance. Quand l'ent
 
 - **WHEN** le joueur presse `Down` et `Right`, que la fenêtre perd puis reprend le focus, et que le joueur presse `Attack`
 - **THEN** `Fireball` n'est pas signalée
-
-### Requirement: Côté du joueur
-
-Une suite marquée comme inversée SHALL échanger les directions gauche et droite quand le jeu déclare que le joueur regarde à gauche, rotations comprises. Chaque appui SHALL être lu avec le côté valable à cet instant. Les autres suites SHALL ne pas changer.
-
-#### Scenario: Personnage tourné à gauche
-
-- **WHEN** `Fireball` est inversée et que le joueur regarde à gauche
-- **THEN** `Down`, `Left`, `Attack` la termine, et `Down`, `Right`, `Attack` ne la termine pas
 
 ### Requirement: Aucune allocation pendant le jeu
 

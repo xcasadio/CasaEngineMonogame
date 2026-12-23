@@ -6,30 +6,17 @@ Règle de l'auteur (2026-12-22) : « il faut implémenter le jeu et les features
 
 Les durées sont en secondes, jamais en nombre d'images.
 
-## Questions pour l'auteur
+## Décisions de l'auteur
 
-Le plan est écrit avec l'option recommandée de chaque question. Aucun code avant ton accord.
+**Accord de l'auteur, 2026-12-23** : plan approuvé, avec les choix suivants. La rotation est gardée.
 
-**Q1. Quand deux suites se terminent sur le même appui, qui décide ?** Exemple : « Bas, Droite, Attaque » et « Droite, Attaque ».
-- A (recommandée) : le moteur signale les deux, et le jeu les demande dans son ordre de priorité. La première prise « consomme » l'appui, et les autres ne peuvent plus l'utiliser. Le jeu connaît l'état du personnage ; le moteur non.
-- B : l'ordre est écrit dans le fichier, par groupes. Le jeu a moins à écrire, mais une suite inutile dans l'état actuel peut en cacher une utile.
-
-**Q2. Quelle horloge pour les délais ?** `openspec/config.yaml` demande de suivre l'échelle de temps du jeu.
-- A (recommandée) : le temps réel, par exception à cette règle. Les doigts du joueur ne ralentissent pas pendant un ralenti, et un arrêt sur image au moment d'un coup ne doit pas perdre ses appuis.
-- B : le temps du jeu. Au ralenti à 50 %, un double appui de 0,25 s laisserait 0,5 s au joueur.
-
-**Q3. Le moteur inverse-t-il gauche et droite selon le côté où regarde le personnage ?**
-- A (recommandée) : oui, pour les suites qui le demandent (`"mirrored": true`). Le jeu dit seulement de quel côté regarde le joueur. C'est un besoin courant des jeux de combat, mais je ne l'ai trouvé dans aucune des documentations officielles lues.
-- B : non. Le jeu déclare deux suites, une par côté, et lit la bonne. La tâche 2.2 disparaît.
-
-**Q4. Que fait l'éditeur ?** Aujourd'hui, un `.buttonsMapping` ne s'ouvre pas dans l'éditeur.
-- A (recommandée) : un document qui crée et modifie les suites, et montre les actions en lecture seule.
-- B : l'éditeur garde seulement les suites quand il réécrit le fichier. On les écrit à la main. Le groupe 4 disparaît.
-- C : le document modifie aussi les actions et leurs touches. C'est plus grand ; je le proposerais dans un autre changement.
-
-**Q5. Peut-on lire un appui un peu après ?** Un joueur appuie souvent juste avant que son personnage puisse agir.
-- A (recommandée) : oui, `TryConsumeAction(nom, secondes)` accepte un appui récent, une seule fois. DBZ Legends lit aussi des appuis passés.
-- B : non, une suite n'est lisible que pendant une mise à jour. Q1-A perd alors son moyen de réserver un appui.
+| Question | Décision |
+|---|---|
+| Q1. Deux suites se terminent sur le même appui, comme « Bas, Droite, Attaque » et « Droite, Attaque » | **A.** Le moteur signale les deux. Le jeu les demande dans son ordre de priorité, et la première prise consomme l'appui. |
+| Q2. Horloge des délais | **A.** Le temps réel. C'est une exception assumée à la règle d'échelle de temps d'`openspec/config.yaml` : les doigts du joueur ne ralentissent pas avec le jeu, et un arrêt sur image ne doit pas perdre ses appuis. |
+| Q3. Inversion de gauche et droite selon le côté du personnage | **B.** Pas dans le moteur : le jeu déclare une suite par côté et lit la bonne. Aucune documentation moderne lue ne montre cette fonction. |
+| Q4. Éditeur | **A.** Un document crée et modifie les suites, et montre les actions en lecture seule. |
+| Q5. Lecture d'un appui récent | **A.** `TryConsumeAction(nom, secondes)` accepte un appui récent, une seule fois. |
 
 ## Why
 
@@ -70,12 +57,13 @@ Aucune de ces pages ne décrit de rotation. C'est un ajout générique, utile po
 - Un champ facultatif `sequences` dans `.buttonsMapping`. Une suite a un nom, lu comme celui d'une action.
 - Trois sortes d'étapes : un appui, des appuis répétés, une rotation.
 - Une lecture qui consomme l'appui, avec une petite tolérance de temps (Q5).
-- L'inversion gauche-droite par joueur (Q3).
 - Des règles fixes pour la pause, la perte du focus, l'entrée coupée et les suites proches.
 - L'éditeur (Q4), une démo, la documentation et un ADR.
 
 ### Hors périmètre
 
+- L'inversion de gauche et droite selon le côté du personnage (Q3).
+- La modification des actions et de leurs touches dans l'éditeur (Q4).
 - Maintenir une direction pendant un temps donné, relâcher un bouton comme étape, ou exiger deux boutons ensemble dans une étape. Le format permet de les ajouter plus tard.
 - Des actions qui annulent une suite, comme `input_cancel_actions` d'Unreal.
 - Une suite dans la liste partagée ou dans les touches de l'interface.
@@ -98,7 +86,7 @@ Aucune. `input-rebinding`, encore dans le changement `add-runtime-input-rebindin
 - **Éditeur** : `EditorAssetJsonSerializer.cs`, un document dans `CasaEngine.EditorServices/` et son panneau dans `CasaEngine.Editor/Controls/`, une route dans `GameEditor.cs`.
 - **Démo** : `CasaEngine.Demos/Demos/`.
 - **Compatibilité** : additive. Un fichier sans `sequences` se lit et se réécrit à l'identique.
-- **Dépendance obligatoire** : `add-runtime-input-rebinding` (branche `xcasadio/input-rebinding`), absent d'`origin/main` au commit `658c11f71`. Il doit être fusionné avant la tâche 1.1.
+- **Dépendance obligatoire** : `add-runtime-input-rebinding` (branche `xcasadio/input-rebinding`), absent d'`origin/main` au commit `658c11f71`. Il doit être fini, mais pas forcément dans `main` : le coordinateur donnera le commit de cette branche à fusionner dans `xcasadio/input-sequence-plan`. Aucun code avant cette fusion.
 - Aucune nouvelle bibliothèque.
 
 ## Documentation Impact

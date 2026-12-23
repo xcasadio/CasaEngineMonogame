@@ -6,24 +6,29 @@
 
 **Statuts :** ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠️ Blocked. Une tâche = un commit buildable, qui met à jour ce fichier et les documents touchés.
 
-**Avant de commencer :** l'accord de l'auteur sur Q1 à Q5, et `add-runtime-input-rebinding` fusionné dans `main`. Q3-B retire la tâche 2.2 ; Q4-B retire le groupe 4.
+**Accord de l'auteur, 2026-12-23** : plan approuvé, avec Q1 A, Q2 A, Q3 B, Q4 A et Q5 A (`proposal.md`).
+
+**Avant de commencer :** aucun code tant que `add-runtime-input-rebinding` n'est pas fini. Sa présence dans `main` n'est pas exigée : le coordinateur donne le commit de `xcasadio/input-rebinding` à fusionner ici.
 
 **Contrôles communs**, notés « contrôles » : `dotnet build CasaEngine.MonoGame.sln`, `dotnet build CasaEngine.Editor.MonoGame.sln`, puis les tests ciblés `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --filter "FullyQualifiedName~CasaEngine.Tests.Input."`.
+
+## 0. Dépendance
+
+- [ ] ⏳ 0.1 Fusionner dans `xcasadio/input-sequence-plan` le commit de `xcasadio/input-rebinding` donné par le coordinateur, puis relire les fichiers cités dans `proposal.md` et corriger le plan si l'un d'eux a changé. Validation : contrôles, avant tout nouveau code ; `openspec validate add-input-sequence-recognition --strict` ; commit fusionné écrit ici. Commit : celui de la fusion.
 
 ## 1. Format et reconnaissance
 
 - [ ] ⏳ 1.1 Lire, vérifier et écrire `directions` et `sequences` dans `.buttonsMapping` (design, décision 1). Écrire l'ADR, sa ligne d'index et la partie « format » de `docs/engine/input-sequences.md`. Validation : contrôles ; tests d'aller-retour, d'un ancien fichier inchangé, et d'une erreur par règle de refus. Commit : `feat(input): declare input sequences in a buttons mapping`.
-- [ ] ⏳ 1.2 Reconnaître les suites d'appuis et les appuis répétés, par joueur, avec l'horloge réelle ; les lire par leur nom avec `PlayerInput`. Mettre à jour `docs/architecture/input.md`. Validation : contrôles ; tests des exigences « Suite d'appuis », « Appuis répétés », « Lecture par joueur », « Touches choisies par le joueur » et « Suites qui se ressemblent » ; mêmes appuis rejoués à 30, 60 et 144 images par seconde ; ralenti et échelle de temps nulle ; 0 octet alloué ; `PlayerInputTests` sans modification. Commit : `feat(input): recognize press sequences for each player`.
+- [ ] ⏳ 1.2 Reconnaître les suites d'appuis et les appuis répétés, par joueur, avec l'horloge réelle ; les lire par leur nom avec `PlayerInput`. Mettre à jour `docs/architecture/input.md`. Validation : contrôles ; tests des exigences « Suite d'appuis », « Appuis répétés », « Lecture par joueur », « Touches choisies par le joueur », « Suites qui se ressemblent » et « Une suite par côté » ; mêmes appuis rejoués à 30, 60 et 144 images par seconde ; ralenti et échelle de temps nulle ; 0 octet alloué ; `PlayerInputTests` sans modification. Commit : `feat(input): recognize press sequences for each player`.
 - [ ] ⏳ 1.3 Reconnaître les rotations. Compléter le guide. Validation : contrôles ; tests des deux sens, d'un saut de 90 degrés, d'un saut plus grand, d'un changement de sens et du passage au neutre, aux trois cadences ; 0 octet alloué. Commit : `feat(input): recognize direction rotations`.
 
 ## 2. Règles de jeu
 
 - [ ] ⏳ 2.1 Effacer la progression quand l'entrée est coupée ou que la fenêtre perd le focus, et ignorer les actions tenues au retour ; ajouter `PlayerInput.TryConsumeAction`. Mettre à jour `docs/engine/player-input.md`. Validation : contrôles ; tests des exigences « Consommation d'un appui » et « Pause, focus et entrée coupée » ; test d'une session Play lancée deux fois et d'un changement de monde ; 0 octet alloué. Commit : `feat(input): consume recent presses and forget them when input is closed`.
-- [ ] ⏳ 2.2 Ajouter `mirrored` et `PlayerInput.IsFacingLeft`. Compléter le guide. Validation : contrôles ; tests de l'exigence « Côté du joueur », rotation et retournement en cours de suite compris. Commit : `feat(input): mirror input sequences with the side a player faces`.
 
 ## 3. Démo
 
-- [ ] ⏳ 3.1 Ajouter à `CasaEngine.Demos` une démo qui montre un double appui, une suite, une rotation, un appui répété, deux suites proches, le changement de côté et l'entrée coupée. Elle charge ses propres touches de joueur et les retire en sortant. Mettre à jour `docs/engine/demos-and-samples.md`. Validation : contrôles ; démo lancée une fois ; essai de l'auteur au clavier et à la manette (🧪 jusque-là). Commit : `feat(demos): show input sequences`.
+- [ ] ⏳ 3.1 Ajouter à `CasaEngine.Demos` une démo qui montre un double appui, une suite, une rotation, un appui répété, deux suites proches et l'entrée coupée. Elle charge ses propres touches de joueur et les retire en sortant. Mettre à jour `docs/engine/demos-and-samples.md`. Validation : contrôles ; démo lancée une fois ; essai de l'auteur au clavier et à la manette (🧪 jusque-là). Commit : `feat(demos): show input sequences`.
 
 ## 4. Éditeur
 
@@ -36,4 +41,4 @@
 
 ## Points ouverts
 
-- Q1 à Q5 de `proposal.md` attendent la réponse de l'auteur.
+- Le commit de `xcasadio/input-rebinding` à fusionner (tâche 0.1), donné par le coordinateur.
