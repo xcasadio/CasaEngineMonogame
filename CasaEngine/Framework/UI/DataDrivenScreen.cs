@@ -1221,9 +1221,8 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     }
 
     /// <summary>
-    /// <see cref="ScreenStack"/> takes the window off the desktop without telling MGUI it closed, so the focus would
-    /// stay on an element nothing updates, which leaves the keyboard dead for the screen below, and the desktop's focus
-    /// history would keep the window alive. Closing it through MGUI settles both. <c>CanCloseWindow</c> only speaks for
+    /// Closes the window through MGUI, so that the focus leaves it at once, before the screen is disposed.
+    /// <see cref="ScreenStack"/> releases the focus of every screen as well, without the close events. <c>CanCloseWindow</c> only speaks for
     /// the user's close button, not for the screen.
     /// <para/>
     /// A window with an exit effect, its own or its theme's, gives the focus away while it is still on the desktop, and

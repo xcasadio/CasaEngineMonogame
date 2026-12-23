@@ -4,7 +4,7 @@
 > **Verified against:** `fba57e09d`
 > **Verification:** manual check missing
 > **Summary:** The arguments that follow the project file on the command line of the launcher reach the gameplay code, uninterpreted, through `EngineRuntimeContext.LaunchArguments` and the optional `IPluginWithContext` interface.
-> **Code:** `CasaEngine.Launcher/Program.cs`, `EngineRuntimeContext`, `PluginContext`, `IPluginWithContext`, `AssemblyManager`, `ProjectSettingsHelper`, `CasaEngineGame.ResolveContentPath`
+> **Code:** `CasaEngine.Launcher/Program.cs`, `EngineRuntimeContext`, `GameInstanceContext`, `PluginContext`, `IPluginWithContext`, `AssemblyManager`, `ProjectSettingsHelper`, `CasaEngineGame.ResolveContentPath`
 
 The launcher passes everything after the project file to the gameplay code of the project, as is and in order ([ADR-0330](../decisions/0330-launch-arguments-reach-the-gameplay-code.md)). The engine reads none of these arguments: a game decides what they mean, for example a start scene or a debug switch.
 
@@ -47,9 +47,11 @@ public class GamePlugin : IPluginWithContext
 - The sample `Projects/CasaEngine.RPGDemo/Plugin.cs` writes its arguments to the log: `CasaEngine.Launcher Projects/RPGDemo/RPGDemo.json --foo bar` logs `[RPGDemo] Launch arguments (2): --foo bar`.
 - The gameplay project that the editor generates (`EditorGameplayProjectScaffolder`) starts with a `GamePlugin` that implements `IPluginWithContext` ([gameplay-csproj-scaffolding.md](../editor/gameplay-csproj-scaffolding.md)).
 
+A game instance receives the same list in `GameInstanceContext.LaunchArguments`, in `OnStart`, where it can still choose the first world. `Projects/CasaEngine.GameInstanceSample/SampleGameInstance.cs` reads `--world <name>` this way ([game-instance.md](game-instance.md)).
+
 ## In the editor
 
-The arguments are empty in the editor: when it opens a project, in Play, and when it reloads the gameplay scripts (`EditorScriptReloadCoordinator` calls `AssemblyManager.Load(string)`). The editor has no field for Play arguments.
+The arguments are empty in the editor: when it opens a project, in Play, and when it reloads the gameplay scripts (`EditorScriptReloadCoordinator` calls `AssemblyManager.Load(string)`). The editor has no field for Play arguments. The editor services can already read and write them (`EditorPlayOptionsStore`, file `.casaeditor/play.editor.json`), but nothing uses that file yet.
 
 ## Limits
 

@@ -212,6 +212,120 @@ public class GameManagerGameInstanceTests
         void Open(GameplayExecutionPolicy policy) => manager.OpenFirstScreen(policy, "Menu", (_, _) => new StubScreen());
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void ANewWorld_ForgetsTheStateOfTheScreens_AndKeepsTheirFactories(bool isHosted, bool isResumed)
+    {
+        var rig = new HeadlessGameRig(isHosted ? GameplayExecutionPolicies.EditorFullGame : GameplayExecutionPolicies.Runtime);
+        if (isHosted)
+        {
+            var main = HeadlessGameRig.NewView("Play");
+            rig.Manager.ViewManager.Add(main);
+            rig.Manager.Host = new HeadlessGameRig.StandInHost(main);
+        }
+
+        var first = HeadlessGameRig.NewWorld("A", "Camera");
+        rig.Manager.SetWorldToLoad(first);
+        rig.UpdateWorld();
+        first.Sleep();
+        rig.Manager.SetWorldToLoad(HeadlessGameRig.NewWorld("B", "Camera"));
+        rig.UpdateWorld();
+        int opened = 0;
+        rig.Manager.ScreenManager.RegisterFactory("Hud", () =>
+        {
+            opened++;
+            return new StubScreen();
+        });
+        rig.Manager.GameViews[0].UIView = new FirstScreenTests.StubUIViewRuntime();
+        rig.Manager.ScreenManager.TransitionTo("Hud");
+        Assert.Equal(1, opened);
+
+        if (isResumed)
+        {
+            rig.Manager.ResumeWorld(first);
+        }
+        else
+        {
+            rig.Manager.SetWorldToLoad(HeadlessGameRig.NewWorld("C", "Camera"));
+        }
+
+        rig.UpdateWorld();
+        Assert.Null(rig.Manager.ScreenManager.CurrentState);
+        rig.Manager.GameViews[0].UIView = new FirstScreenTests.StubUIViewRuntime();
+        rig.Manager.ScreenManager.TransitionTo("Hud");
+
+        Assert.Equal(2, opened);
+    }
+
+    [Fact]
+    public void AWorldAskedForInTheHook_IsLoadedBeforeAnythingHearsOfIt()
+    {
+        var rig = new HeadlessGameRig();
+        var second = HeadlessGameRig.NewWorld("B", "Camera");
+        var instance = new RecordingGameInstance();
+        instance.WorldReady = world =>
+        {
+            if (world.Name == "A")
+            {
+                rig.Manager.SetWorldToLoad(second);
+            }
+        };
+        rig.Manager.GameInstance = instance;
+        rig.Manager.WorldLoaded += (_, _) => instance.Log.Add($"WorldLoaded:{rig.Manager.CurrentWorld.Name}:{rig.Manager.CurrentWorld.HasBegunPlay}");
+        string firstScreen = GameSettings.ProjectSettings.FirstScreenName;
+        try
+        {
+            rig.Manager.SetWorldToLoad(HeadlessGameRig.NewWorld("A", "Camera"));
+            GameSettings.ProjectSettings.FirstScreenName = "Title";
+
+            // The first screen would throw here: no view of this game hosts an interface.
+            rig.UpdateWorld();
+            Assert.Equal(["loaded:A"], instance.Log);
+            Assert.False(second.HasBegunPlay);
+            Assert.Empty(second.Entities);
+
+            // It is still to be opened, on the world that stays.
+            Assert.Throws<InvalidOperationException>(rig.UpdateWorld);
+            Assert.Equal(["loaded:A", "loaded:B", "WorldLoaded:B:True"], instance.Log);
+        }
+        finally
+        {
+            GameSettings.ProjectSettings.FirstScreenName = firstScreen;
+        }
+    }
+
+    [Fact]
+    public void AWorldAskedForInTheHookOfAResume_SkipsTheEventOfTheResume()
+    {
+        var rig = new HeadlessGameRig();
+        var instance = new RecordingGameInstance();
+        rig.Manager.GameInstance = instance;
+        var first = HeadlessGameRig.NewWorld("A", "Camera");
+        rig.Manager.SetWorldToLoad(first);
+        rig.UpdateWorld();
+        first.Sleep();
+        rig.Manager.SetWorldToLoad(HeadlessGameRig.NewWorld("B", "Camera"));
+        rig.UpdateWorld();
+        instance.Log.Clear();
+        rig.Manager.WorldLoaded += (_, _) => instance.Log.Add("WorldLoaded");
+        rig.Manager.WorldResumed += (_, _) => instance.Log.Add("WorldResumed");
+        instance.WorldReady = world =>
+        {
+            if (world.Name == "A")
+            {
+                rig.Manager.SetWorldToLoad(HeadlessGameRig.NewWorld("C", "Camera"));
+            }
+        };
+
+        rig.Manager.ResumeWorld(first);
+        rig.UpdateWorld();
+
+        Assert.Equal(["resumed:A", "loaded:C", "WorldLoaded"], instance.Log);
+    }
+
     private sealed class StubScreen : IUIScreen
     {
         public UILayer Layer => UILayer.Menu;

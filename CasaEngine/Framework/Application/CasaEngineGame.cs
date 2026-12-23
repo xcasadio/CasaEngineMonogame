@@ -105,7 +105,8 @@ public class CasaEngineGame : Game, IObservableUpdate
 
     /// <summary>
     /// The mapping a <see cref="UIRoot"/> reads its navigation from (ADR-0080), or null when the project names none
-    /// or the editor owns the input. Read once in <see cref="Initialize"/>, before any view exists.
+    /// or the editor owns the input. Read in <see cref="Initialize"/>, before any view exists, and again at the start of each
+    /// session under a host (<see cref="BeginGameSession"/>), whose end forgets it.
     /// </summary>
     public ButtonsMapping UIInputMapping { get; private set; }
     internal byte[] DefaultFontSystemTtfData { get; private set; } = Array.Empty<byte>();
@@ -805,7 +806,30 @@ public class CasaEngineGame : Game, IObservableUpdate
             StartGameInstance(GameStartMode.FullGame, RuntimeContext.LaunchArguments, isInEditor: false);
         }
 
-        GameManager.EndLoadContent();
+        try
+        {
+            GameManager.EndLoadContent();
+        }
+        catch
+        {
+            EndGame();
+            throw;
+        }
+    }
+
+    /// <summary>The end of a game that owns its window: its world, then its game instance. It never throws.</summary>
+    private void EndGame()
+    {
+        try
+        {
+            GameManager?.CurrentWorld?.Clear();
+        }
+        catch (Exception exception)
+        {
+            Logs.WriteException(exception);
+        }
+
+        ShutdownGameInstance();
     }
 
     /// <summary>
@@ -825,6 +849,7 @@ public class CasaEngineGame : Game, IObservableUpdate
         _session = new GameSession(this);
         _hostedDisplaySettings = null;
         GameManager.Host = host;
+        GameManager.ResetTime();
         UIInputMapping = LoadUIInputMapping();
     }
 
@@ -1024,6 +1049,12 @@ public class CasaEngineGame : Game, IObservableUpdate
 
             // Last: the views are no longer walked, so the game can add or remove one.
             GameInstance?.OnUpdate(GameManager.LastFrameTime);
+        }
+        catch when (GameInstance != null && Host == null)
+        {
+            // The exception leaves the loop and nothing closes the game after it. A host ends its session itself.
+            EndGame();
+            throw;
         }
         finally
         {
@@ -1265,16 +1296,7 @@ public class CasaEngineGame : Game, IObservableUpdate
     /// </summary>
     protected override void UnloadContent()
     {
-        try
-        {
-            GameManager?.CurrentWorld?.Clear();
-        }
-        catch (Exception exception)
-        {
-            Logs.WriteException(exception);
-        }
-
-        ShutdownGameInstance();
+        EndGame();
         base.UnloadContent();
     }
 

@@ -224,6 +224,12 @@ public class GameManager
         {
             ViewManager.Clear();
         }
+        else
+        {
+            return;
+        }
+
+        ScreenManager.ForgetState();
     }
 
     private void BindViewsToWorld(Scene.World.World world, GameplayExecutionPolicy policy, Action<Scene.World.World, ViewManager> bootstrapViews)
@@ -314,6 +320,7 @@ public class GameManager
             }
         }
 
+        bool isReplacedByTheGame = false;
         if (_isNewWorld)
         {
 #if CASAENGINE_FIRST_WORLD_UPDATE_PROBE
@@ -333,8 +340,15 @@ public class GameManager
             _isNewWorld = false;
             OnWorldChange();
             GameInstance?.OnWorldLoaded(CurrentWorld);
-            WorldLoaded?.Invoke(this, EventArgs.Empty);
-            OpenFirstScreen(_game.ExecutionPolicy, GameSettings.ProjectSettings.FirstScreenName, CreateDataDrivenScreen);
+
+            // The game asked for another world: this one is already left, and the other is not loaded yet.
+            isReplacedByTheGame = HasPendingWorldLoad;
+            if (!isReplacedByTheGame)
+            {
+                WorldLoaded?.Invoke(this, EventArgs.Empty);
+                OpenFirstScreen(_game.ExecutionPolicy, GameSettings.ProjectSettings.FirstScreenName, CreateDataDrivenScreen);
+            }
+
 #if CASAENGINE_FIRST_WORLD_UPDATE_PROBE
             var probe = _game.StartupUpdateProbe;
             if (!_isNewWorld && ReferenceEquals(CurrentWorld, loadingWorld)
@@ -362,6 +376,11 @@ public class GameManager
         frameTime = _game?.StartupUpdateProbe?.ObserveUpdate(CurrentWorld, _game.ExecutionPolicy, frameTime) ?? frameTime;
 #endif
         LastFrameTime = frameTime;
+        if (isReplacedByTheGame)
+        {
+            return;
+        }
+
         CurrentWorld?.Update(frameTime);
 
         // ADR-0260: after the whole update, so that a cascade of disables (a parent entity, a script that switches several
@@ -466,6 +485,14 @@ public class GameManager
 
         _firstScreenOpened = true;
         PushNewScreen(view, createScreen(firstScreenName, view));
+    }
+
+    /// <summary>Counts the time and the frames of the worlds from zero, for a new session.</summary>
+    internal void ResetTime()
+    {
+        _scaledTotalTime = 0f;
+        _frameIndex = 0;
+        LastFrameTime = default;
     }
 
     /// <summary>Lets the first screen of the project open again, for the next session.</summary>
@@ -924,6 +951,11 @@ public class GameManager
         syncPlayerViewAssignments();
         OnWorldChange();
         GameInstance?.OnWorldResumed(world);
+        if (HasPendingWorldLoad)
+        {
+            return;
+        }
+
         WorldResumed?.Invoke(this, EventArgs.Empty);
     }
 

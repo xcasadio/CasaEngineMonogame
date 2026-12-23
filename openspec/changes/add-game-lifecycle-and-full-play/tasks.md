@@ -170,19 +170,21 @@ Les tâches 1.1 à 1.5 et 4.1 n'attendent donc aucun autre changement, et E2 les
 
 ## 6. Options de Play
 
-- [ ] ⏳ 6.1 Ajouter `EditorPlayOptions`, `EditorPlayOptionsStore` (fichier, découpage des arguments), la surcharge `TryStartPlay(EditorPlayOptions)` et `StartSession(EditorPlayOptions)`, dont l'implémentation par défaut appelle `StartSession()`.
+- [x] ✅ 6.1 Ajouter `EditorPlayOptions`, `EditorPlayOptionsStore` (fichier, découpage des arguments), la surcharge `TryStartPlay(EditorPlayOptions)` et `StartSession(EditorPlayOptions)`, dont l'implémentation par défaut appelle `StartSession()`.
   - Dépend de : 1.1.
   - Fichiers : deux nouveaux dans `CasaEngine.EditorServices/PlayMode/`, `EditorPlayModeService.cs`, `IEditorPlaySessionController.cs`.
   - Validation : builds ; `EditorPlayOptionsStoreTests.cs` (aller-retour, fichier absent, illisible, guillemets) et `EditorPlayModeServiceTests` étendu.
   - Commit : `feat(editor): add the play options and their project file`
+  > Validation (2026-12-23) : les deux solutions se compilent avec 0 erreur ; tests `EditorPlay*` : 43 réussis, 0 échec. `TryStartPlay()` appelle la surcharge avec les options par défaut. Le découpage n'a pas d'échappement : un argument ne peut pas contenir de guillemet double. Aucun fichier de l'éditeur n'appelle encore ces types : c'est la tâche 5.2.
 
 ## 7. Sample
 
-- [ ] ⏳ 7.1 Créer `Projects/GameInstanceSample` et `Projects/CasaEngine.GameInstanceSample`, sur le modèle de `WalkMeshSample` : deux mondes avec chacun sa caméra ; une `GameInstance` avec un compteur gardé d'un monde à l'autre ; un menu fait en code (Jouer, Options, Quitter) ; un contrôleur ajouté par le jeu ; un pipeline de fond posé sur `GameViews` ; un argument `--world <nom>`.
+- [x] ✅ 7.1 Créer `Projects/GameInstanceSample` et `Projects/CasaEngine.GameInstanceSample`, sur le modèle de `WalkMeshSample` : deux mondes avec chacun sa caméra ; une `GameInstance` avec un compteur gardé d'un monde à l'autre ; un menu fait en code (Jouer, Options, Quitter) ; un contrôleur ajouté par le jeu ; un pipeline de fond posé sur `GameViews` ; un argument `--world <nom>`.
   - Dépend de : 1.5.
   - Fichiers : les deux dossiers, `CasaEngine.MonoGame.sln`, `CasaEngine.Tests/Application/GameInstanceSampleDataTests.cs`.
   - Validation : builds ; test des données ; launcher : menu, passage d'un monde à l'autre, compteur gardé, argument, Quitter. Log et captures joints.
   - Commit : `feat(samples): add a game instance sample`
+  > Validation (2026-12-23) : les deux solutions se compilent avec 0 erreur ; `GameInstanceSampleDataTests` et tests voisins : 58 réussis, 0 échec. Lanceur réel : le menu s'affiche, `--world BlueWorld` ouvre ce monde, code 0 à la fermeture. Copie du `Main` du lanceur avec souris et clavier scriptés : Jouer, déplacement, passage rouge, bleu, rouge avec un compteur à 1, 2, 3, menu, Options avec fenêtre en 1280 x 720, et Quitter qui ferme la fenêtre, code 0 ; un nom inconnu écrit une erreur et charge le premier monde. Pas essayé : souris et clavier physiques, saisie du nom (tâche 7.2). Captures et logs hors du dépôt, dans `%TEMP%/egl/run-g*`. Constat : un écran écrit en code (`XamlUIScreenBase`) garde le focus du clavier quand la pile le retire, et `PlayerInput` ne lit alors plus rien ; `DataDrivenScreen` évite cela en fermant sa fenêtre. Le sample fait de même (`MenuScreenBase`) ; le moteur n'est pas changé, c'est hors de ce plan. Fichiers en plus : `.gitignore` et `CasaEngine.Tests.csproj` (référence au sample).
 
 - [ ] ⏳ 7.2 Jouer le sample dans l'éditeur, dans les deux modes, deux fois de suite, avec un monde modifié et non enregistré. Vérifier souris et clavier dans le menu, options d'affichage, saisie de texte, pause, Quitter et retour de la vue. Ajouter un test qui joue deux sessions de suite. Écrire le `README.md` du sample.
   - Dépend de : 5.5, 5.6, 7.1.
@@ -190,19 +192,38 @@ Les tâches 1.1 à 1.5 et 4.1 n'attendent donc aucun autre changement, et E2 les
   - Validation : test vert ; résultat de chaque point écrit sous la tâche, avec captures ; même parcours qu'avec le launcher.
   - Commit : `docs(samples): describe and check the game instance sample in play`
 
+- [x] ✅ 7.4 Corriger les remarques de la revue indépendante de la partie moteur (2026-12-23).
+  - `3fdac2fb2` : les écrans des vues du jeu se ferment après le vidage du monde et avant `OnShutdown`, l'hôte encore présent. La vue principale reste sans interface : l'hôte du lot 5 doit lui en redonner une.
+  - `1e8082297` : l'état des écrans est oublié quand un monde remplace les vues ; les fabriques restent.
+  - `5041114d0` : un monde demandé dans `OnWorldLoaded` ou `OnWorldResumed` est chargé avant toute annonce.
+  - `cedda27da` : sans hôte, une erreur du chargement ou d'une mise à jour vide le monde, appelle `OnShutdown` une fois, puis remonte. Avec un hôte, la fin de session s'en charge : le lot 5 doit arrêter la session dans ce cas.
+  - `e2bdff7cd` : temps et numéro d'image repartent de zéro à chaque session ; tests du mapping, du curseur et des vues créées à la reprise d'un monde.
+  - `6bb6df115` : `SkyBackgroundViewPipeline` est `IDisposable`.
+  > Validation (2026-12-23) : chaque défaut reproduit par un test avant correction ; après, les deux solutions se compilent avec 0 erreur et 4608 tests ciblés réussissent (garde d'allocation comprise). Les commits ont été séparés ensuite : contenu final identique à celui testé, commits intermédiaires non compilés un par un. Parcours scripté du sample rejoué, code 0. Suite complète et éditeur : non lancés.
+
+- [x] ✅ 7.3 Rendre le clavier quand un écran quitte `ScreenStack`. Origine : trouvé pendant 7.1 (le menu du sample, fait en code, gardait le focus après Jouer, et `PlayerInput` ne lisait plus aucune touche) ; correction demandée par le coordinateur, sans contournement côté jeu.
+  - Dépend de : 7.1.
+  - Fichiers : `CasaEngine/Framework/UI/ScreenStack.cs`, `DataDrivenScreen.cs` (commentaire), `CasaEngine.Tests/UI/ScreenStackFocusTests.cs`, `Projects/CasaEngine.GameInstanceSample/MenuScreenBase.cs`, `docs/engine/game-instance.md`.
+  - Cause : `ScreenStack` retirait la fenêtre de `Desktop.Windows` sans prévenir MGUI, qui gardait le focus sur un élément disparu. La fermer par `TryCloseWindow` lèverait `WindowClosed`, auquel des écrans répondent par un nouveau `PopScreen` (`UIOverlayDemo`).
+  - Correction : la fenêtre passe par la liste modale d'une fenêtre jamais affichée, seule voie publique qui la fait oublier de MGUI sans cet événement. Le focus revient à l'élément qui l'avait à l'ouverture de l'écran. MGUI n'est pas modifié ; une méthode publique `MGDesktop.RemoveWindow` serait plus directe.
+  - Commit : `fix(ui): release the keyboard focus of a screen that leaves the stack`
+  > Validation (2026-12-23) : `ScreenStackFocusTests` : 9 échecs sur 11 avant la correction, 11 réussis après ; tests UI, dialogue, game instance et garde d'allocation : 951 réussis, 0 échec. Contournement du sample retiré, parcours scripté rejoué (copie du `Main` du lanceur) : Jouer, déplacement, rouge, bleu, rouge, menu, Quitter, code 0. Souris et clavier physiques : non essayés.
+
 ## 8. ADR et documentation
 
-- [ ] ⏳ 8.1 Écrire ADR-0399 et ADR-0400 avec le skill `adr`, et leurs lignes dans l'index.
+- [x] ✅ 8.1 Écrire ADR-0399 et ADR-0400 avec le skill `adr`, et leurs lignes dans l'index.
   - Dépend de : rien, sinon l'approbation de ce changement.
   - Fichiers : `docs/decisions/0399-*.md`, `docs/decisions/0400-*.md`, `docs/decisions/README.md`.
   - Validation : `bash Tools/check-docs.sh --strict`.
   - Commit : `docs(adr): record the game instance and the two play modes`
+  > Validation (2026-12-23) : 2026-12-23 : passage complet de `bash Tools/check-docs.sh --strict`, fait avec les documents de 8.2 : code de sortie 1, 15 `MISSING-DOC`, tous dans les plans de `add-project-plugins`, `add-spline-asset` et `add-viewport-component-handles`, qui citent des documents que ces changements n'ont pas encore écrits. Aucun écart dans les ADR ni dans l'index. Un premier passage avait été coupé après 30 minutes, sans résultat. Les deux ADR sont au statut Proposed.
 
-- [ ] ⏳ 8.2 Écrire `docs/engine/game-instance.md` (cycle de vie, vues, contrôleurs, écrans, arrêt, règle des champs statiques, limites). Mettre à jour `application-and-game-loop.md` (engine et architecture), `gameplay-possession.md`, `cameras-and-views.md`, `launch-arguments.md`, `demos-and-samples.md`, l'index et la ligne S01 du suivi.
+- [ ] 🧪 8.2 Écrire `docs/engine/game-instance.md` (cycle de vie, vues, contrôleurs, écrans, arrêt, règle des champs statiques, limites). Mettre à jour `application-and-game-loop.md` (engine et architecture), `gameplay-possession.md`, `cameras-and-views.md`, `launch-arguments.md`, `demos-and-samples.md`, l'index et la ligne S01 du suivi.
   - Dépend de : 1.5, 7.1, 8.1.
   - Fichiers : les documents cités, `docs/documentation-coverage.md`.
   - Validation : `bash Tools/check-docs.sh --strict` ; extraits identiques au code du sample ; agent `doc-verifier`.
   - Commit : `docs(engine): document the game instance`
+  > Validation (2026-12-23) : 2026-12-23 : même passage complet de `bash Tools/check-docs.sh --strict` que 8.1 : 15 écarts, aucun dans les documents de cette tâche (fins de ligne de `game-instance.md` remises en CRLF pendant le passage, texte inchangé). Extraits C# comparés au code du sample par script : identiques, à l'indentation près. Reste à faire : l'agent `doc-verifier`, non lancé, car les règles d'exécution interdisent les sous-agents ; il revient à l'orchestrateur. Les documents disent que l'éditeur ne crée pas encore la game instance : à revoir en 8.3, après le lot 5.
 
 - [ ] ⏳ 8.3 Mettre à jour `docs/editor/play-in-editor.md` (deux modes, options, affichage simulé, arrêt ; D1, D2, D4 et « No first screen » retirés des limites), `docs/architecture/play-in-editor-guide.md`, `docs/editor/editor-remote-control.md`, deux captures et le suivi.
   - Dépend de : 7.2, 8.2.

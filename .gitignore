@@ -85,6 +85,10 @@ Projects/OrientedSpriteSample/*.pdb
 Projects/WalkMeshSample/*.dll
 Projects/WalkMeshSample/*.pdb
 
+# GameInstanceSample gameplay binaries (copied by CasaEngine.GameInstanceSample PostBuild) #
+Projects/GameInstanceSample/*.dll
+Projects/GameInstanceSample/*.pdb
+
 # Derived cache of a project (ADR-0297): compiled effects, written again by the editor #
 #######################################################################################
 .cache/
