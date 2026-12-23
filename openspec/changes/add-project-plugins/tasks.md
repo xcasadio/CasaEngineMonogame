@@ -93,6 +93,13 @@ Fichiers partagés : `tasks.md` (chaque tâche ne modifie que ses lignes). Chaqu
   - Commit : `feat(plugins): let plugins register typed data schemas and asset loaders`
   > Validation (2026-12-23) : E4 fusionnée (1.1, 1.4 et 1.5 terminées) ; builds jeu et éditeur sans erreur ; `PluginAssetRegistrationTests`, `LaunchArgumentsTests` (sans modification), `HostAssetRegistryTests`, `AssetRegistrationWithdrawalTests`, `PluginManagerTests` et tests `Scripting` : 147 réussis, dont trois compilations réelles de la même DLL de gameplay avec le même schéma, ancien contexte déchargé à chaque fois ; `Projects/WalkMeshSample` lancé 12 s par le launcher, réglages du joueur inchangés. Le retrait dans `EditorScriptAssemblyService.Unload` passe dans sa propre méthode : en Debug, un temporaire retenait l'assembly pendant la vérification. Trouvé hors tâche : un test d'E4 (`GameInstanceLifecycleTests`) retire l'assembly de tests d'`ElementFactory` et fait échouer trois `ScriptTypeResolutionTests` exécutés après lui ; signalé, non corrigé ici.
 
+- [x] ✅ 1.8 Corriger le retrait d'un schéma ou d'un loader (relecture indépendante de 1.6) : ne libérer que les assets des types retirés, et retirer l'inscription même si un `Dispose` échoue.
+  - Dépend de : 1.6. À faire avant 4.3.
+  - Fichiers : `CasaEngine/Framework/Assets/AssetContentManager.cs`, `CasaEngine.Tests/Assets/AssetRegistrationWithdrawalTests.cs`, `design.md`.
+  - Validation : asset étranger en attente intact ; échec d'un `Dispose` écrit au journal avec l'identifiant, les autres assets libérés, la même clé réinscrite.
+  - Commit : `fix(assets): free only the withdrawn assets when a plugin stops`
+  > Validation (2026-12-23) : tests écrits d'abord et rouges ; après correction, 68 tests verts (`AssetRegistrationWithdrawal`, `TypedData*`, `PluginAsset*`) ; build des tests sans erreur.
+
 ## 2. Contrat et registres d'éditeur
 
 - [x] ✅ 2.1 Créer `CasaEngine.Editor.Extensibility` avec les interfaces et les descriptions de la décision 7, l'ajouter à la solution éditeur, à `CasaEngine.Editor` et aux tests. Sans la façade des poignées, ajoutée en 2.5.

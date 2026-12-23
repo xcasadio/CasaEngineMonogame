@@ -65,10 +65,14 @@ public class AssetContentManager
             return Array.Empty<Guid>();
         }
 
-        CollectUnreferenced();
-        var held = RemoveFromCache((asset, lease) => lease.AssetType == type || asset.GetType() == type);
-        _assetLoaderByType.Remove(type);
-        return held;
+        try
+        {
+            return RemoveFromCache((asset, lease) => lease.AssetType == type || asset.GetType() == type);
+        }
+        finally
+        {
+            _assetLoaderByType.Remove(type);
+        }
     }
 
     /// <summary>
@@ -83,28 +87,66 @@ public class AssetContentManager
             return Array.Empty<Guid>();
         }
 
-        CollectUnreferenced();
-        var held = RemoveFromCache((asset, _) => asset is TypedDataAsset document && ReferenceEquals(document.Schema, schema));
-        TypedDataSchemas.Remove(schema);
-        return held;
+        try
+        {
+            return RemoveFromCache((asset, _) => asset is TypedDataAsset document && ReferenceEquals(document.Schema, schema));
+        }
+        finally
+        {
+            TypedDataSchemas.Remove(schema);
+        }
     }
 
-    // After a collection, every entry left in the cache is held.
+    // Frees the withdrawn assets nobody holds, takes the others out of the cache and returns their ids. An asset that fails to be
+    // freed is reported and stops nothing: the code that made it is about to go. The other assets of the cache are not touched.
     private List<Guid> RemoveFromCache(Func<object, AssetLease, bool> isWithdrawn)
+    {
+        bool freedThisPass;
+        do
+        {
+            freedThisPass = false;
+            foreach (var id in FindInCache((asset, lease) => lease.HandleCount == 0 && isWithdrawn(asset, lease)))
+            {
+                // Freeing an earlier asset may have acquired this one again.
+                if (!_leases.TryGetValue(id, out var lease) || lease.HandleCount > 0 || !_assets.Remove(id, out var asset))
+                {
+                    continue;
+                }
+
+                _leases.Remove(id);
+                freedThisPass = true;
+                try
+                {
+                    // It may give back its hold on another withdrawn asset: the next pass frees that one.
+                    DisposeFreedAsset(asset);
+                }
+                catch (Exception exception)
+                {
+                    Logs.WriteError($"Asset '{id}' of type '{asset.GetType().FullName}' could not be freed: {exception}");
+                }
+            }
+        }
+        while (freedThisPass);
+
+        var heldIds = FindInCache(isWithdrawn);
+        foreach (var id in heldIds)
+        {
+            _assets.Remove(id);
+            _leases.Remove(id);
+        }
+
+        return heldIds;
+    }
+
+    private List<Guid> FindInCache(Func<object, AssetLease, bool> isMatch)
     {
         var ids = new List<Guid>();
         foreach (var pair in _assets)
         {
-            if (isWithdrawn(pair.Value, _leases[pair.Key]))
+            if (isMatch(pair.Value, _leases[pair.Key]))
             {
                 ids.Add(pair.Key);
             }
-        }
-
-        foreach (var id in ids)
-        {
-            _assets.Remove(id);
-            _leases.Remove(id);
         }
 
         return ids;

@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using CasaEngine.Core.Logging;
 using CasaEngine.EditorServices;
 using CasaEngine.Engine.Plugins;
 using CasaEngine.Framework.Application;
@@ -97,6 +98,84 @@ public sealed class AssetRegistrationWithdrawalTests : IDisposable
         using var sameOther = manager.Acquire<OtherAsset>(OtherAssetId);
         Assert.Same(other.Asset, sameOther.Asset);
         Assert.True(manager.TypedDataSchemas.Contains(otherSchema));
+    }
+
+    [Fact]
+    public void PendingAssetsOfOtherTypes_AreNotFreedByAWithdrawal()
+    {
+        var manager = Project();
+        WriteDocument();
+        var schema = manager.TypedDataSchemas.Add<Rules>(Schema, 1);
+        var loader = new Loader<ModuleAsset>();
+        manager.RegisterAssetLoader(typeof(ModuleAsset), loader);
+        manager.RegisterAssetLoader(typeof(OtherAsset), new Loader<OtherAsset>());
+        manager.Acquire<TypedDataAsset>(DocumentId).Dispose();
+        var hold = manager.Acquire<OtherAsset>(OtherAssetId);
+        var other = hold.Asset;
+        hold.Dispose();
+
+        Assert.Empty(manager.WithdrawTypedDataSchema(schema));
+        Assert.Empty(manager.WithdrawAssetLoader(typeof(ModuleAsset), loader));
+
+        Assert.Equal(0, other.DisposeCount);
+        using var again = manager.Acquire<OtherAsset>(OtherAssetId);
+        Assert.Same(other, again.Asset);
+    }
+
+    [Fact]
+    public void AnAssetThatFailsToBeFreed_IsReported_AndStopsNeitherTheOthersNorTheWithdrawal()
+    {
+        var manager = Project();
+        var registry = new HostAssetRegistry(manager);
+        var registration = registry.RegisterAssetLoader(typeof(BrokenAsset), new Loader<BrokenAsset>());
+        var first = manager.Acquire<BrokenAsset>(ModuleAssetId);
+        var second = manager.Acquire<BrokenAsset>(OtherAssetId);
+        var assets = (First: first.Asset, Second: second.Asset);
+        first.Dispose();
+        second.Dispose();
+        var logger = new ErrorLogger();
+        Logs.AddLogger(logger);
+
+        registration.Dispose();
+        logger.IsActive = false;
+
+        Assert.Equal((1, 1), (assets.First.DisposeCount, assets.Second.DisposeCount));
+        Assert.Contains(logger.Errors, error => error.Contains(ModuleAssetId.ToString()) && error.Contains("on purpose"));
+        Assert.Contains(logger.Errors, error => error.Contains(OtherAssetId.ToString()));
+        registry.RegisterAssetLoader(typeof(BrokenAsset), new Loader<BrokenAsset>());
+        using var again = manager.Acquire<BrokenAsset>(ModuleAssetId);
+        Assert.NotSame(assets.First, again.Asset);
+    }
+
+    [Fact]
+    public void AnUnrelatedAssetThatFailsToBeFreed_DoesNotKeepASchema()
+    {
+        var manager = Project();
+        var registry = new HostAssetRegistry(manager);
+        manager.RegisterAssetLoader(typeof(BrokenAsset), new Loader<BrokenAsset>());
+        var registration = registry.RegisterTypedDataSchema<Rules>(Schema, 1);
+        manager.Acquire<BrokenAsset>(OtherAssetId).Dispose();
+
+        registration.Dispose();
+
+        registry.RegisterTypedDataSchema<NewRules>(Schema, 1).Dispose();
+    }
+
+    [Fact]
+    public void AnAssetHeldOnlyByAnotherAssetOfTheSameLoader_IsFreedWithIt()
+    {
+        var manager = Project();
+        var loader = new Loader<OwnerAsset>();
+        manager.RegisterAssetLoader(typeof(OwnerAsset), loader);
+        var dependency = manager.Acquire<OwnerAsset>(ModuleAssetId);
+        var owner = manager.Acquire<OwnerAsset>(OtherAssetId);
+        var assets = (Owner: owner.Asset, Dependency: dependency.Asset);
+        assets.Owner.Dependency = dependency;
+        owner.Dispose();
+
+        Assert.Empty(manager.WithdrawAssetLoader(typeof(OwnerAsset), loader));
+
+        Assert.Equal((1, 1), (assets.Owner.DisposeCount, assets.Dependency.DisposeCount));
     }
 
     [Fact]
@@ -198,6 +277,64 @@ public sealed class AssetRegistrationWithdrawalTests : IDisposable
 
     private sealed class OtherAsset : ModuleAsset
     {
+    }
+
+    private sealed class ErrorLogger : ILogger
+    {
+        public List<string> Errors { get; } = new();
+
+        public bool IsActive { get; set; } = true;
+
+        public void Close()
+        {
+        }
+
+        public void WriteTrace(string msg)
+        {
+        }
+
+        public void WriteDebug(string msg)
+        {
+        }
+
+        public void WriteInfo(string msg)
+        {
+        }
+
+        public void WriteWarning(string msg)
+        {
+        }
+
+        public void WriteError(string msg)
+        {
+            if (IsActive)
+            {
+                Errors.Add(msg);
+            }
+        }
+    }
+
+    private sealed class OwnerAsset : IDisposable
+    {
+        public IDisposable Dependency;
+        public int DisposeCount;
+
+        public void Dispose()
+        {
+            DisposeCount++;
+            Dependency?.Dispose();
+        }
+    }
+
+    private sealed class BrokenAsset : IDisposable
+    {
+        public int DisposeCount;
+
+        public void Dispose()
+        {
+            DisposeCount++;
+            throw new InvalidOperationException("on purpose");
+        }
     }
 
     private sealed class Loader<T> : IAssetLoader where T : new()

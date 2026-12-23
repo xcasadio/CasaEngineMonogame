@@ -381,10 +381,10 @@ L'ordre entre la création du jeu hébergé et l'ouverture du projet n'a donc pa
 
 **Retrait par l'hôte**, quand la portée est défaite (arrêt, rechargement, fermeture du projet, échec d'`Initialize`), sur chaque gestionnaire attaché :
 
-1. appeler `CollectUnreferenced`, qui libère les assets que personne ne tient ;
-2. retirer du cache les documents qui portent ce schéma, ou les assets du type de ce loader ;
+1. libérer, parmi les documents qui portent ce schéma ou les assets du type de ce loader, ceux que personne ne tient. Les autres assets du cache ne sont pas touchés. Un `Dispose` qui échoue est écrit au journal et n'arrête rien ;
+2. retirer les autres du cache ;
 3. pour ceux encore tenus, avertir avec le plugin et l'identifiant de l'asset, sans les libérer sous leur utilisateur ;
-4. retirer le schéma ou le loader. Une nouvelle inscription de la même clé réussit alors.
+4. retirer le schéma ou le loader, dans tous les cas. Une nouvelle inscription de la même clé réussit alors.
 
 Une prise rendue après le retrait n'a plus d'effet : chaque `AssetHandle` garde le bail reçu, et non le seul identifiant. Sinon elle diminuerait le compte du nouvel asset de même identifiant.
 
