@@ -1,6 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Text.Json;
 using CasaEngine.Editor.Remote.Protocol;
+using CasaEngine.EditorServices.PlayMode;
+using CasaEngine.Framework.Application;
 
 namespace CasaEngine.Editor.Remote;
 
@@ -43,30 +47,31 @@ internal static class EditorRemoteViewCommands
 
         registry.Register(new EditorRemoteCommand(
             "play.status",
-            "Play mode state: editing, starting, playing, paused or stopping.",
+            "Play mode state: editing, starting, playing, paused or stopping. During a session, also its mode (open_world or full_game) and the name of the world the game shows.",
             null,
             readOnly: true,
             destructive: false,
-            call => call.Succeed(new { state = host.PlayState })));
+            call => call.Succeed(DescribePlay(host))));
 
         registry.Register(new EditorRemoteCommand(
             "play.start",
-            "Builds the gameplay scripts if needed and starts play mode: runs the project's code. Fails, with the reason in logs.read, when it does not start.",
-            null,
+            "Builds the gameplay scripts if needed and starts play mode: runs the project's code. mode: open_world (default, the edited world) or full_game (from the first world of the game); arguments: the launch arguments of the game. The choice of the author in the toolbar is not used. During a session, changes nothing. Fails, with the reason in logs.read, when it does not start.",
+            PlayStartSchema,
             readOnly: false,
             destructive: true,
             call =>
             {
+                EditorPlayOptions options = ReadPlayOptions(call);
                 if (!host.IsPlaySessionActive)
                 {
-                    host.StartPlay();
+                    host.StartPlay(options);
                     if (!host.IsPlaySessionActive)
                     {
                         throw new EditorRemoteRefusedException(RemoteErrorReasons.Failed, "Play mode did not start: see logs.read for the reason.");
                     }
                 }
 
-                call.Succeed(new { state = host.PlayState });
+                call.Succeed(DescribePlay(host));
             }));
 
         registry.Register(new EditorRemoteCommand(
@@ -82,8 +87,50 @@ internal static class EditorRemoteViewCommands
                     host.StopPlay();
                 }
 
-                call.Succeed(new { state = host.PlayState });
+                call.Succeed(DescribePlay(host));
             }));
+    }
+
+    private const int MaxPlayArguments = 64;
+
+    private const string PlayStartSchema = """
+        {"type":"object","properties":{"mode":{"type":"string","enum":["open_world","full_game"]},"arguments":{"type":"array","items":{"type":"string"},"maxItems":64}},"additionalProperties":false}
+        """;
+
+    private static object DescribePlay(IEditorRemoteHost host)
+        => host.PlayMode is { } mode
+            ? new { state = host.PlayState, mode = EditorPlayOptionsStore.GetModeName(mode), world = host.CurrentWorldName }
+            : new { state = host.PlayState };
+
+    private static EditorPlayOptions ReadPlayOptions(EditorRemoteCall call)
+    {
+        GameStartMode mode = GameStartMode.OpenWorld;
+        if (call.GetOptionalString("mode", 32) is { } name && !EditorPlayOptionsStore.TryParseMode(name, out mode))
+        {
+            throw new EditorRemoteArgumentException($"Argument 'mode' must be 'open_world' or 'full_game', not '{name}'.");
+        }
+
+        var arguments = new List<string>();
+        if (call.HasArgument("arguments"))
+        {
+            JsonElement values = call.GetArgument("arguments");
+            if (values.ValueKind != JsonValueKind.Array || values.GetArrayLength() > MaxPlayArguments)
+            {
+                throw new EditorRemoteArgumentException($"Argument 'arguments' must be an array of at most {MaxPlayArguments} strings.");
+            }
+
+            foreach (JsonElement value in values.EnumerateArray())
+            {
+                if (value.ValueKind != JsonValueKind.String)
+                {
+                    throw new EditorRemoteArgumentException("Argument 'arguments' must hold strings only.");
+                }
+
+                arguments.Add(value.GetString());
+            }
+        }
+
+        return new EditorPlayOptions { Mode = mode, LaunchArguments = arguments };
     }
 
     private static void Capture(EditorRemoteCall call, IEditorRemoteHost host, string kind, string path)

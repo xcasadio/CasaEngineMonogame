@@ -4,6 +4,7 @@ using System.Linq;
 using CasaEngine.Editor.History;
 using CasaEngine.Editor.ViewportHandles;
 using CasaEngine.Editor.Workspaces;
+using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets;
 using System.IO;
 using CasaEngine.Core.Logging;
@@ -921,7 +922,9 @@ public partial class GameEditor
 
         public string PlayState => (_editor._playModeService?.State ?? EditorPlayModeState.Editing).ToString().ToLowerInvariant();
 
-        public void StartPlay() => _editor.StartPlayMode(EditorPlayOptions.Default);
+        public GameStartMode? PlayMode => _editor._playSessionController?.Mode;
+
+        public void StartPlay(EditorPlayOptions options) => _editor.StartPlayMode(options);
 
         public void StopPlay() => _editor.StopPlayMode();
 

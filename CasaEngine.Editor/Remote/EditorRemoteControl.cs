@@ -9,6 +9,8 @@ using CasaEngine.Editor.Remote.Protocol;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
+using CasaEngine.EditorServices.PlayMode;
+using CasaEngine.Framework.Application;
 
 namespace CasaEngine.Editor.Remote;
 
@@ -56,8 +58,11 @@ internal interface IEditorRemoteHost
     /// <summary>Play mode state in lower case: editing, starting, playing, paused or stopping.</summary>
     string PlayState { get; }
 
-    /// <summary>Starts play mode as the toolbar button does (scripts built first); failures are logged.</summary>
-    void StartPlay();
+    /// <summary>The mode of the running play session, or null while editing.</summary>
+    GameStartMode? PlayMode { get; }
+
+    /// <summary>Starts play mode as the toolbar button does (scripts built first), but with these options; failures are logged.</summary>
+    void StartPlay(EditorPlayOptions options);
 
     void StopPlay();
 

@@ -1,3 +1,5 @@
+using CasaEngine.Framework.Application;
+using CasaEngine.EditorServices.PlayMode;
 using CasaEngine.Editor.Log;
 using CasaEngine.Editor.Remote;
 using CasaEngine.Framework.Scene.Entities;
@@ -75,8 +77,13 @@ internal sealed class RemoteTestHost : IEditorRemoteHost
 
     public int StartPlayCount { get; private set; }
 
-    public void StartPlay()
+    public EditorPlayOptions PlayOptions { get; private set; }
+
+    public GameStartMode? PlayMode => IsPlaySessionActive ? PlayOptions?.Mode ?? GameStartMode.OpenWorld : null;
+
+    public void StartPlay(EditorPlayOptions options)
     {
+        PlayOptions = options;
         StartPlayCount++;
         IsPlaySessionActive = PlayStarts;
     }

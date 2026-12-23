@@ -20,7 +20,6 @@ internal sealed class EditorGameHost : IGameHost
     private static readonly Color LauncherClearColor = Color.CornflowerBlue;
 
     private readonly CasaEngineGame _game;
-    private readonly GameStartMode _mode;
     private readonly Func<bool> _isActive;
     private readonly Func<Rectangle> _getScreenBounds;
     private readonly Action<World> _showWorld;
@@ -44,13 +43,15 @@ internal sealed class EditorGameHost : IGameHost
     {
         _game = game ?? throw new ArgumentNullException(nameof(game));
         MainView = mainView;
-        _mode = mode;
+        Mode = mode;
         Window = window;
         _isActive = isActive ?? throw new ArgumentNullException(nameof(isActive));
         _getScreenBounds = getScreenBounds ?? throw new ArgumentNullException(nameof(getScreenBounds));
         _showWorld = showWorld ?? throw new ArgumentNullException(nameof(showWorld));
         _editorLook = mainView != null ? new ViewLook(mainView) : default;
     }
+
+    public GameStartMode Mode { get; }
 
     public GameWindow Window { get; }
 
@@ -104,7 +105,7 @@ internal sealed class EditorGameHost : IGameHost
     private void ApplyDefaultLook()
     {
         _editorLook.ApplyTo(MainView);
-        if (_mode == GameStartMode.FullGame)
+        if (Mode == GameStartMode.FullGame)
         {
             MainView.Pipeline = null;
             MainView.ClearColor = LauncherClearColor;

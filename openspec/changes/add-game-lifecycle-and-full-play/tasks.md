@@ -167,11 +167,12 @@ Les tâches 1.1 à 1.5 et 4.1 n'attendent donc aucun autre changement, et E2 les
   - Commit : `test(editor): smoke test the full game play mode`
   > Validation (2026-12-23) : le projet de tests et l'éditeur se compilent avec 0 erreur ; `EditorAutomationOptionsTests` et sessions : 149 tests réussis. `--play-smoke-mode` demande aussi la fumée ; un mot inconnu donne un `FAIL` sans jouer. Scénario `s9` ajouté au script. Fumées dans l'éditeur : avec les passages de 5.3 à 5.6.
 
-- [ ] ⏳ 5.6 Étendre `play.start` (`mode`, `arguments`) et `play.status` (mode, monde courant).
+- [ ] 🧪 5.6 Étendre `play.start` (`mode`, `arguments`) et `play.status` (mode, monde courant).
   - Dépend de : 5.3, E3 F.2. Peut se faire en même temps que 5.4 et 5.5.
   - Fichiers : `EditorRemoteViewCommands.cs`, `GameEditor.Remote.cs`, interface `IEditorRemoteHost`, `CasaEngine.Tests/Editor/Remote/RemoteTestHost.cs`.
   - Validation : builds ; `EditorRemoteViewCommandsTests` (sans paramètre, chaque mode, mode inconnu refusé) ; un aller-retour réel par `casa-editor`.
   - Commit : `feat(editor): start either play mode by remote control`
+  > Validation (2026-12-23) : après fusion de `chantier/add-viewport-component-handles` (b7a0111cb), compilation avec 0 erreur et 856 tests ciblés réussis (commandes distantes, sessions, poignées). Pendant une session, `play.start` ne change rien et renvoie son état, comme avant. Aller-retour réel par `casa-editor` : avec les passages de 5.3 à 5.5.
 
 ## 6. Options de Play
 

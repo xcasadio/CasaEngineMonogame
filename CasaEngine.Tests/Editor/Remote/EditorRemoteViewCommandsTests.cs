@@ -1,3 +1,4 @@
+using CasaEngine.Framework.Application;
 using CasaEngine.Editor.Remote;
 using CasaEngine.Editor.Remote.Protocol;
 using Xunit;
@@ -29,9 +30,14 @@ public sealed class EditorRemoteViewCommandsTests : IDisposable
         }
     }
 
-    private EditorRemoteCall Start(string method)
+    private EditorRemoteCall Start(string method, object? parameters = null)
     {
-        var call = new EditorRemoteCall(new RemoteRequest { Id = 1, Method = method });
+        var call = new EditorRemoteCall(new RemoteRequest
+        {
+            Id = 1,
+            Method = method,
+            Params = parameters == null ? null : RemoteMessageCodec.ToElement(parameters),
+        });
         _control.Dispatcher.Enqueue(call);
         _control.Pump();
         return call;
@@ -112,6 +118,56 @@ public sealed class EditorRemoteViewCommandsTests : IDisposable
         Assert.Equal(1, _host.StartPlayCount);
 
         Assert.Equal("editing", Start("play.stop").Completion.Result.Result!.Value.GetProperty("state").GetString());
+    }
+
+    [Fact]
+    public void PlayStart_WithoutParameter_IsTheOpenWorld()
+    {
+        var result = Start("play.start").Completion.Result.Result!.Value;
+
+        Assert.Equal(GameStartMode.OpenWorld, _host.PlayOptions!.Mode);
+        Assert.Empty(_host.PlayOptions.LaunchArguments);
+        Assert.Equal("open_world", result.GetProperty("mode").GetString());
+    }
+
+    [Theory]
+    [InlineData("open_world", GameStartMode.OpenWorld)]
+    [InlineData("full_game", GameStartMode.FullGame)]
+    public void PlayStart_StartsTheModeWithItsArguments_AndTheStatusTellsThem(string name, GameStartMode mode)
+    {
+        _host.CurrentWorld = new CasaEngine.Framework.Scene.World.World { Name = "Track" };
+
+        Start("play.start", new { mode = name, arguments = new[] { "-lap", "two words" } });
+
+        Assert.Equal(mode, _host.PlayOptions!.Mode);
+        Assert.Equal(["-lap", "two words"], _host.PlayOptions.LaunchArguments);
+        var status = Start("play.status").Completion.Result.Result!.Value;
+        Assert.Equal((name, "Track"), (status.GetProperty("mode").GetString(), status.GetProperty("world").GetString()));
+
+        var stopped = Start("play.stop").Completion.Result.Result!.Value;
+        Assert.False(stopped.TryGetProperty("mode", out _));
+    }
+
+    [Fact]
+    public void PlayStart_RefusesAnUnknownMode_AndNamesTheTwoModes()
+    {
+        var error = Start("play.start", new { mode = "arcade" }).Completion.Result.Error!;
+
+        Assert.Equal(RemoteErrorCodes.InvalidParams, error.Code);
+        Assert.Contains("open_world", error.Message);
+        Assert.Contains("full_game", error.Message);
+        Assert.Equal(0, _host.StartPlayCount);
+    }
+
+    [Theory]
+    [InlineData("-lap")]
+    [InlineData(new[] { 1, 2 })]
+    public void PlayStart_RefusesArgumentsThatAreNotTexts(object arguments)
+    {
+        var error = Start("play.start", new { arguments }).Completion.Result.Error!;
+
+        Assert.Equal(RemoteErrorCodes.InvalidParams, error.Code);
+        Assert.Equal(0, _host.StartPlayCount);
     }
 
     [Fact]

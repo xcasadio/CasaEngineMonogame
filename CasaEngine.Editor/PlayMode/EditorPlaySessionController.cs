@@ -29,6 +29,9 @@ internal sealed class EditorPlaySessionController : IEditorPlaySessionController
     /// <summary>The world the game shows now, or null: no session runs, or its first world is not loaded by name yet.</summary>
     public World PlayWorld => _host != null ? _gameProvider()?.GameManager.CurrentWorld : null;
 
+    /// <summary>The mode of the running session, or null.</summary>
+    internal GameStartMode? Mode => _host?.Mode;
+
     /// <summary>The host of the running session, or null.</summary>
     internal EditorGameHost Host => _host;
 
