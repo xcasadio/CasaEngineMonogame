@@ -14,6 +14,8 @@ using CasaEngine.Framework.Physics;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.UI;
 using CasaEngine.Framework.Rendering;
+using CasaEngine.Framework.Rendering.Shadows;
+using CasaEngine.Framework.Rendering.Draw;
 using CasaEngine.Framework.Scripting;
 using CasaEngine.Framework.Scripting.Coroutines;
 using CasaEngine.Framework.Scene.CharacterMotion;
@@ -45,6 +47,12 @@ public sealed class World : ObjectBase
 
     private readonly List<Entity> _entitiesVisible = new(1000);
     private Vector3[] _warpCullingCorners;
+    // The entities found in the volume of the shadow map, and those already drawn; kept and cleared, so no draw allocates.
+    private readonly List<Entity> _shadowCandidates = new();
+    private readonly HashSet<Entity> _drawnEntities = [];
+    private BoundingFrustum _shadowFrustum;
+    // How many times a draw searched the index for shadow casters: none while the shadows of the view are inactive.
+    internal int ShadowCasterQueryCount { get; private set; }
     private readonly List<VideoSpriteComponent> _viewBackgrounds = new();
 
     private readonly List<PlayerController> _playerControllers = [];
@@ -1547,6 +1555,8 @@ public sealed class World : ObjectBase
                 }
             }
 
+            SubmitOffScreenShadowCasters(in frame, drawHiddenEntities);
+
             if (DisplaySpacePartitioning)
             {
                 SpatialServices.WorldIndex.DebugDraw(Game.Line3dRendererComponent);
@@ -1555,7 +1565,48 @@ public sealed class World : ObjectBase
         finally
         {
             _entitiesVisible.Clear();
+            _shadowCandidates.Clear();
+            _drawnEntities.Clear();
             CurrentRenderFrame = null;
+        }
+    }
+
+    // The camera does not see what stands behind it, but its shadow can fall in view: the index is queried a second time
+    // with the volume of the shadow map, and what the first query missed submits its casters and nothing else.
+    private void SubmitOffScreenShadowCasters(in RenderFrame frame, bool drawHiddenEntities)
+    {
+        if (!ShadowPass.TryCreateShadowLight(frame.Shadows, frame.Lighting, frame.CameraPosition, out ShadowLight shadowLight))
+        {
+            return;
+        }
+
+        _shadowFrustum ??= new BoundingFrustum(shadowLight.LightViewProjection);
+        _shadowFrustum.Matrix = shadowLight.LightViewProjection;
+        ShadowCasterQueryCount++;
+
+        // Same widening as the camera volume: the depth warp draws a caster elsewhere than where it is stored.
+        if (DepthWarpView.Create(in frame).IsActive)
+        {
+            _warpCullingCorners ??= new Vector3[BoundingFrustum.CornerCount];
+            SpatialServices.WorldIndex.Query(DepthWarp.GetCullingBounds(_shadowFrustum, _warpCullingCorners), _shadowCandidates);
+        }
+        else
+        {
+            SpatialServices.WorldIndex.Query(_shadowFrustum, _shadowCandidates);
+        }
+
+        for (int i = 0; i < _entitiesVisible.Count; i++)
+        {
+            _drawnEntities.Add(_entitiesVisible[i]);
+        }
+
+        for (int i = 0; i < _shadowCandidates.Count; i++)
+        {
+            Entity entity = _shadowCandidates[i];
+            if (entity.RootComponent != null && !_drawnEntities.Contains(entity))
+            {
+                entity.SubmitShadowCasters(drawHiddenEntities);
+            }
         }
     }
 

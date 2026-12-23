@@ -1,10 +1,13 @@
 using System.Collections;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using CasaEngine.EditorServices;
 using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Draw;
+using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Framework.Rendering.Shadows;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Tests.Animation;
@@ -12,6 +15,7 @@ using CasaEngine.Tests.Video;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Xunit;
+using World = CasaEngine.Framework.Scene.World.World;
 
 namespace CasaEngine.Tests.Rendering;
 
@@ -267,5 +271,179 @@ public sealed class ShadowCasterSubmissionTests
 
         queue.Clear();
         Assert.Equal(0, renderer.PendingShadowCasterCount);
+    }
+
+    // ---- World.Draw ----
+
+    private const float Near = 1f;
+    private const float Far = 100f;
+
+    // The camera is at the origin and looks down -Z; the sun comes from behind it, so what stands behind casts in front.
+    private static RenderFrame CreateFrame(
+        ShadowSettings shadows,
+        LightingContext lighting,
+        in ResolvedEnvironmentSettings environment = default)
+        => new(
+            Matrix.CreateLookAt(Vector3.Zero, -Vector3.UnitZ, Vector3.Up),
+            Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver2, 1f, Near, Far),
+            Vector3.Zero,
+            new Rectangle(0, 0, 64, 64),
+            in environment,
+            lighting,
+            shadows);
+
+    private static ShadowSettings Shadows(ShadowProjection projection = ShadowProjection.Orthographic)
+        => new() { Enabled = true, MaxDistance = 50f, Projection = projection, LightDistance = 80f, ViewWidth = 100f, ViewHeight = 100f };
+
+    private static LightingContext Sun(bool castShadows = true)
+    {
+        var lighting = new LightingContext();
+        lighting.AddDirectionalLight(new CasaEngine.Framework.Rendering.DirectionalLight(new Vector3(0f, -1f, -1f), Vector3.One, Vector3.One, 1f, castShadows));
+        return lighting;
+    }
+
+    private static StaticModelSubMeshComponent AddBox(Harness harness, Vector3 position)
+    {
+        var root = CreateSubMesh();
+        root.ModelMesh.SetData(BoxCorners(), new uint[] { 0, 1, 2 });
+        root.LocalPosition = position;
+        EditorWorldEditingService.AddEntity(harness.Video.World, new Entity { Name = "box", RootComponent = root });
+        return root;
+    }
+
+    private static VertexPositionNormalTexture[] BoxCorners()
+    {
+        var corners = new VertexPositionNormalTexture[8];
+        for (int i = 0; i < corners.Length; i++)
+        {
+            corners[i].Position = new Vector3((i & 1) == 0 ? -1f : 1f, (i & 2) == 0 ? -1f : 1f, (i & 4) == 0 ? -1f : 1f);
+        }
+
+        return corners;
+    }
+
+    private static readonly Vector3 Behind = new(0f, 5f, 20f);
+    private static readonly Vector3 Ahead = new(0f, 0f, -20f);
+
+    [Theory]
+    [InlineData(ShadowProjection.Orthographic)]
+    [InlineData(ShadowProjection.Perspective)]
+    public void AMeshBehindTheCamera_IsACaster_AndNotADrawnMesh(ShadowProjection projection)
+    {
+        var harness = new Harness();
+        AddBox(harness, Behind);
+        var frame = CreateFrame(Shadows(projection), Sun());
+
+        harness.Video.World.Draw(in frame);
+
+        Assert.Equal(1, harness.Static.PendingShadowCasterCount);
+        Assert.Empty(harness.DrawnMeshes);
+    }
+
+    [Fact]
+    public void AVisibleMesh_IsNotAlsoACaster()
+    {
+        var harness = new Harness();
+        AddBox(harness, Ahead);
+        var frame = CreateFrame(Shadows(), Sun());
+
+        harness.Video.World.Draw(in frame);
+
+        Assert.Single(harness.DrawnMeshes);
+        Assert.Equal(0, harness.Static.PendingShadowCasterCount);
+    }
+
+    [Fact]
+    public void WithoutActiveShadows_TheWorldIsQueriedOnlyOnce()
+    {
+        var harness = new Harness();
+        AddBox(harness, Behind);
+        var disabled = Shadows();
+        disabled.Enabled = false;
+
+        foreach (RenderFrame frame in new[]
+        {
+            CreateFrame(disabled, Sun()),
+            CreateFrame(null, Sun()),
+            CreateFrame(Shadows(), Sun(castShadows: false)),
+            CreateFrame(Shadows(), null),
+        })
+        {
+            RenderFrame current = frame;
+            harness.Video.World.Draw(in current);
+        }
+
+        Assert.Equal(0, harness.Video.World.ShadowCasterQueryCount);
+        Assert.Equal(0, harness.Static.PendingShadowCasterCount);
+    }
+
+    [Fact]
+    public void AHiddenMeshBehindTheCamera_IsACaster_OnlyWhenTheViewShowsHiddenEntities()
+    {
+        var harness = new Harness();
+        AddBox(harness, Behind).Owner.IsVisible = false;
+        var frame = CreateFrame(Shadows(), Sun());
+
+        harness.Video.World.Draw(in frame);
+        Assert.Equal(0, harness.Static.PendingShadowCasterCount);
+
+        harness.Video.World.Draw(in frame, true);
+        Assert.Equal(1, harness.Static.PendingShadowCasterCount);
+    }
+
+    [Fact]
+    public void WithTheDepthWarp_TheLightVolumeIsWidenedLikeTheCameraOne()
+    {
+        var harness = new Harness();
+        // Stored far above the box of the light map, at the horizontal position of a caster.
+        AddBox(harness, new Vector3(0f, 500f, 20f));
+        var warped = new ResolvedEnvironmentSettings { DepthWarpEnabled = true, DepthWarpStrength = 0.01f };
+
+        var frame = CreateFrame(Shadows(), Sun());
+        harness.Video.World.Draw(in frame);
+        Assert.Equal(0, harness.Static.PendingShadowCasterCount);
+
+        frame = CreateFrame(Shadows(), Sun(), in warped);
+        harness.Video.World.Draw(in frame);
+        Assert.Equal(1, harness.Static.PendingShadowCasterCount);
+    }
+
+    // The query of the camera already allocates its frustum at each draw, so the same scene without shadows is the reference.
+    [Fact]
+    public void TheCasterSearch_AllocatesNothingPerFrame_OnceTheListsHaveTheirSize()
+    {
+        var harness = new Harness();
+        for (int i = 0; i < 16; i++)
+        {
+            AddBox(harness, Behind + new Vector3(i - 8, 0f, 0f));
+        }
+
+        var disabled = Shadows();
+        disabled.Enabled = false;
+        LightingContext sun = Sun();
+        RenderFrame without = CreateFrame(disabled, sun);
+        RenderFrame with = CreateFrame(Shadows(), sun);
+
+        Measure(harness, in without);
+        Measure(harness, in with);
+        long reference = Measure(harness, in without);
+        long measured = Measure(harness, in with);
+
+        Assert.Equal(reference, measured);
+        harness.Video.World.Draw(in with);
+        Assert.Equal(16, harness.Static.PendingShadowCasterCount);
+    }
+
+    private static long Measure(Harness harness, in RenderFrame frame)
+    {
+        World world = harness.Video.World;
+        long before = AllocationWindow.Start();
+        for (int i = 0; i < 100; i++)
+        {
+            world.Draw(in frame);
+            harness.Static.ClearSubmissions();
+        }
+
+        return GC.GetAllocatedBytesForCurrentThread() - before;
     }
 }

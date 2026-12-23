@@ -36,18 +36,12 @@ public sealed class ShadowPass : RenderPass
         }
 
         context.Shadows.Clear();
-        if (!context.Shadows.Settings.Enabled)
+        if (!TryCreateShadowLight(context.Shadows.Settings, context.Lighting, context.Frame.CameraPosition, out ShadowLight shadowLight))
         {
             return;
         }
 
-        int directionalLightIndex = FindShadowCastingDirectionalLightIndex(context.Lighting);
-        if (directionalLightIndex < 0)
-        {
-            return;
-        }
-
-        int resolution = Math.Max(1, context.Shadows.Settings.Resolution);
+        int resolution = shadowLight.AtlasViewport.Width;
         EnsureShadowMapAtlas(context.Device, resolution);
         if (_shadowMapAtlas is null)
         {
@@ -55,15 +49,6 @@ public sealed class ShadowPass : RenderPass
         }
 
         context.Shadows.ShadowMapAtlas = _shadowMapAtlas;
-
-        ShadowLight shadowLight = CreateDirectionalShadowLight(
-            context.Shadows.Settings,
-            directionalLightIndex,
-            context.Frame.CameraPosition,
-            context.Lighting.DirectionalLights[directionalLightIndex].Direction,
-            resolution);
-        Matrix lightViewProjection = shadowLight.LightViewProjection;
-
         context.Shadows.AddVisibleLight(shadowLight);
 
         using var guard = new GraphicsStateGuard(context.Device);
@@ -226,6 +211,38 @@ public sealed class ShadowPass : RenderPass
         }
 
         _shadowMapAtlas = null;
+    }
+
+    /// <summary>
+    /// The light of the shadow map of a view: false when its shadows are off or no directional light casts one. The pass
+    /// and the search for off-screen casters (<see cref="Scene.World.World.Draw(in RenderFrame)"/>) both ask here, so they
+    /// cannot disagree on the volume.
+    /// </summary>
+    internal static bool TryCreateShadowLight(
+        ShadowSettings settings,
+        LightingContext lighting,
+        Vector3 cameraPosition,
+        out ShadowLight shadowLight)
+    {
+        shadowLight = default;
+        if (settings is not { Enabled: true } || lighting is null)
+        {
+            return false;
+        }
+
+        int lightIndex = FindShadowCastingDirectionalLightIndex(lighting);
+        if (lightIndex < 0)
+        {
+            return false;
+        }
+
+        shadowLight = CreateDirectionalShadowLight(
+            settings,
+            lightIndex,
+            cameraPosition,
+            lighting.DirectionalLights[lightIndex].Direction,
+            Math.Max(1, settings.Resolution));
+        return true;
     }
 
     private static int FindShadowCastingDirectionalLightIndex(LightingContext lighting)
