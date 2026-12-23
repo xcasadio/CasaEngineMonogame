@@ -9,6 +9,9 @@ public sealed class ManualClockParallelTests
 {
     private const int Rate = 15;
 
+    /// <summary>A wait of <paramref name="steps"/> steps of the director: N / rate seconds last exactly N steps (StepsFor, ADR-0304).</summary>
+    private static WaitCutsceneActionData StepsWait(int steps) => new() { Seconds = (float)steps / Rate };
+
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
@@ -21,7 +24,7 @@ public sealed class ManualClockParallelTests
             Actions =
             {
                 Event("a"),
-                new SequenceCutsceneActionData { Actions = { new WaitFramesCutsceneActionData { Frames = steps }, Event("b") } },
+                new SequenceCutsceneActionData { Actions = { StepsWait(steps), Event("b") } },
             },
         };
 
@@ -54,7 +57,7 @@ public sealed class ManualClockParallelTests
             {
                 new ParallelCutsceneActionData
                 {
-                    Actions = { new WaitFramesCutsceneActionData { Frames = steps }, new WaitFramesCutsceneActionData { Frames = 1 } },
+                    Actions = { StepsWait(steps), StepsWait(1) },
                 },
                 Event("d"),
             },
@@ -75,14 +78,14 @@ public sealed class ManualClockParallelTests
                     Actions =
                     {
                         Event("e"),
-                        new SequenceCutsceneActionData { Actions = { new WaitFramesCutsceneActionData { Frames = 6 }, Event("f") } },
+                        new SequenceCutsceneActionData { Actions = { StepsWait(6), Event("f") } },
                     },
                 },
                 new SequenceCutsceneActionData
                 {
                     Actions =
                     {
-                        new ParallelCutsceneActionData { Actions = { new WaitFramesCutsceneActionData { Frames = 3 } } },
+                        new ParallelCutsceneActionData { Actions = { StepsWait(3) } },
                         Event("g"),
                     },
                 },
@@ -100,7 +103,7 @@ public sealed class ManualClockParallelTests
             Actions =
             {
                 Event("start"),
-                new WaitFramesCutsceneActionData { Frames = 4 },
+                StepsWait(4),
                 Event("ramp"),
                 new AtCutsceneActionData { Seconds = 9f / Rate, Actions = { Event("impact") } },
                 Event("end"),
@@ -126,8 +129,8 @@ public sealed class ManualClockParallelTests
             {
                 Actions =
                 {
-                    new WaitFramesCutsceneActionData { Frames = 5000 },
-                    new SequenceCutsceneActionData { Actions = { new WaitFramesCutsceneActionData { Frames = 4000 }, Event("x") } },
+                    StepsWait(5000),
+                    new SequenceCutsceneActionData { Actions = { StepsWait(4000), Event("x") } },
                 },
             },
         });

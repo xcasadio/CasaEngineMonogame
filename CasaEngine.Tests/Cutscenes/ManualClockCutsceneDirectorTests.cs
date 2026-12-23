@@ -13,6 +13,9 @@ public sealed class ManualClockCutsceneDirectorTests
 {
     private const int Rate = 15;
 
+    /// <summary>A wait of <paramref name="steps"/> steps of the director: N / rate seconds last exactly N steps (StepsFor, ADR-0304).</summary>
+    private static WaitCutsceneActionData StepsWait(int steps) => new() { Seconds = (float)steps / Rate };
+
     private long _frame;
 
     [Fact]
@@ -103,7 +106,7 @@ public sealed class ManualClockCutsceneDirectorTests
                 {
                     new SequenceCutsceneActionData
                     {
-                        Actions = { new WaitFramesCutsceneActionData { Frames = 3 }, new EventCutsceneActionData { Name = "late" } },
+                        Actions = { StepsWait(3), new EventCutsceneActionData { Name = "late" } },
                     },
                     new EventCutsceneActionData { Name = "early" },
                 },
@@ -208,7 +211,9 @@ public sealed class ManualClockCutsceneDirectorTests
         new MoveToCutsceneActionData { EntityName = "Actor" },
         new NavigateToCutsceneActionData { EntityName = "Actor" },
         new FadeScreenCutsceneActionData { DurationSeconds = 1f },
+#pragma warning disable CS0618 // The deprecated FadeScreenFrames (ADR-0341) is still refused on a game-driven clock.
         new FadeScreenFramesCutsceneActionData { Frames = 10 },
+#pragma warning restore CS0618
         new PlayVideoCutsceneActionData { Target = "video" },
         new PlayVideoSpriteCutsceneActionData { EntityName = "Actor" },
         new StartVideoSpriteCutsceneActionData { EntityName = "Actor" },
@@ -229,7 +234,7 @@ public sealed class ManualClockCutsceneDirectorTests
         var asset = new CutsceneAsset
         {
             Name = "Mixed",
-            RootAction = new SequenceCutsceneActionData { Actions = { new WaitFramesCutsceneActionData { Frames = 1 }, action } },
+            RootAction = new SequenceCutsceneActionData { Actions = { StepsWait(1), action } },
         };
 
         manual.Play(asset);

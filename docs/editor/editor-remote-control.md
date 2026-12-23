@@ -5,7 +5,7 @@
 > **Summary:** How a running editor is driven from outside by the `casa-editor` command line or the `casa-editor-mcp` MCP server: commands, rules, automation flags, security and limits.
 > **Code:** `CasaEngine.Editor/Remote/`, `Tools/CasaEngine.Editor.Cli`, `Tools/CasaEngine.Editor.Mcp`, `Tools/CasaEngine.Editor.Remote.Protocol`
 
-A running editor can be driven from outside: by the `casa-editor` command line, or by an AI agent through the `casa-editor-mcp` MCP server. Both call the same typed commands, served by the editor on a local pipe. Decisions: [ADR-0092](../decisions/0092-editor-remote-control-for-tools-and-ai-agents.md) (world, entities, captures, play) and [ADR-0093](../decisions/0093-editor-remote-control-covers-assets-panels-and-automation.md) (assets, panels, reparenting, automation flags) and [ADR-0145](../decisions/0145-editor-remote-control-edits-entity-assets.md) (entity assets).
+A running editor can be driven from outside: by the `casa-editor` command line, or by an AI agent through the `casa-editor-mcp` MCP server. Both call the same typed commands, served by the editor on a local pipe. Decisions: [ADR-0092](../decisions/0092-editor-remote-control-for-tools-and-ai-agents.md) (world, entities, captures, play) and [ADR-0093](../decisions/0093-editor-remote-control-covers-assets-panels-and-automation.md) (assets, panels, reparenting, automation flags), [ADR-0145](../decisions/0145-editor-remote-control-edits-entity-assets.md) (entity assets) and [ADR-0331](../decisions/0331-remote-command-for-material-render-states.md) (render states of materials).
 
 ## Start it
 
@@ -74,7 +74,8 @@ Without a serving editor the server lists a single tool, `editor_connection`, th
 | `asset.open` | Opens a `.material`, `.particle`, `.uiscreen`, `.sound` or `.entity` in its panel; returns the panel id. An `.entity` is refused in play mode. | — |
 | `panel.list` / `panel.activate` | Open panels (id, title, kind, active, modified); brings one to the front. | — |
 | `panel.close` | Closes a material, particle, UI screen, sound or entity asset panel; refused when it has unsaved changes. | — |
-| `material.create` / `material.get` / `material.set_property` / `material.save` | Material assets (default definition `lit-diffuse`). `material.get` returns each value as text in the form `material.set_property` parses: invariant numbers, `r,g,b,a` bytes for a colour, comma-separated vector components, the asset id for a texture. | Set: yes |
+| `material.create` / `material.get` / `material.set_property` / `material.save` | Material assets (default definition `lit-diffuse`). `material.get` returns each value as text in the form `material.set_property` parses: invariant numbers, `r,g,b,a` bytes for a colour, comma-separated vector components, the asset id for a texture. `material.get` also returns `render_states`. | Set: yes |
+| `material.set_render_states` | Sets render states of a material (ADR-0331): `blend_state`, `depth_stencil_state`, `rasterizer_state`, `sampler_state` (names of the material asset, any case), `depth_bias` in [-1, 1] and `slope_scale_depth_bias` in [-100, 100] (ADR-0329: a negative bias brings the surface closer; one unit depends on the graphics backend). At least one; the others keep their value; nothing changes when one is refused. One entry in the material history. | Yes |
 | `component.material_override` | Sets or clears the material of a static model slot. | Yes |
 | `particle.create` / `particle.get` / `particle.set_property` / `particle.save` | Particle assets, from a preset. | Set: yes |
 | `particle.drop` | Puts a particle asset on an entity (its particle system takes it, or one is added). | Yes |

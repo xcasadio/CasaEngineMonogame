@@ -160,3 +160,4 @@ The `lit-pbr` material (`LitPbrMaterial`, ADR-0109) complements `lit-diffuse` wi
 - `docs/engine/shader-naming-convention.md` pour la convention de nommage appliquee aux shaders actifs et aux shaders archives.
 - `docs/tasks/shader-source-hot-reload-tasks.md` pour le backlog du hot reload des sources `.fx` / `.fxh`.
 - `docs/engine/pbr-rendering.md` for PBR rendering (`lit-pbr`, IBL, bloom, limits).
+- `docs/engine/material-depth-bias.md` for the depth bias of a material (`depth_bias`, `slope_scale_depth_bias`, ADR-0329).

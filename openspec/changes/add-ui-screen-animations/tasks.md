@@ -162,7 +162,7 @@ Règle de toutes les décisions (décision de l'auteur du 2026-12-22) : « Toute
   Validation : `bash Tools/check-docs.sh --strict` passe, et `openspec validate add-ui-screen-animations` passe.
 
   Fait :
-  - ADR-0321 (statut `Proposed`, à valider par l'auteur) et sa ligne dans `docs/decisions/README.md` ;
+  - ADR-0321, renumérotée ADR-0345 en 6.4 (statut `Proposed`, à valider par l'auteur) et sa ligne dans `docs/decisions/README.md` ;
   - `docs/engine/data-driven-screens.md` : une section « Screen animations and input commands », et `play_animation` dans la table des actions, dans les règles de `on_open_command` et de `wait_fade`, et dans la liste des erreurs de chargement ;
   - `docs/engine/README.md` ;
   - `docs/editor/ui-screen-editor/screen-authoring-conventions.md` et `architecture.md`.
@@ -208,9 +208,14 @@ Règle de toutes les décisions (décision de l'auteur du 2026-12-22) : « Toute
   - Corrigé dans MGUI (`14681d28`) : une `MeasureDuration` pure par groupe, qui ne touche pas au calendrier, et `LengthOf` passe par elle.
   - Test `RestartingASequence_WhileItsNestedGroupRuns_DoesNotReplayTheNestedChildrenAtOnce` : il échoue avant la correction. Suite MGUI : 5383/5383.
   - N2, pas de changement : une erreur `RepeatForever` dans un groupe imbriqué part maintenant au départ du parent. Un débordement sur des durées énormes était déjà possible avant.
-- [x] ✅ 6.3 Décisions de l'auteur du 2026-12-23 : ADR-0321 passe en Accepted ; deux entrées de `input_commands` sur la même entrée restent acceptées, et la première déclarée l'emporte.
+- [x] ✅ 6.3 Décisions de l'auteur du 2026-12-23 : ADR-0321 (aujourd'hui ADR-0345) passe en Accepted ; deux entrées de `input_commands` sur la même entrée restent acceptées, et la première déclarée l'emporte.
   - Scénario « Deux entrées sur la même entrée » dans la spec `ui-screen-commands`, phrase dans `docs/engine/data-driven-screens.md` et dans l'ADR.
   - Test `TwoEntriesOnTheSameInput_RunTheFirstDeclaredCommandOnly`.
+- [x] ✅ 6.4 Fusionner avec origin/main, qui a reçu entre-temps `animate` et `wait_animations` (ADR-0334) et les mappings à plusieurs liaisons (ADR-0336). Décision de l'auteur du 2026-12-23 : garder les deux mécanismes d'animation.
+  - ADR-0321 renumérotée ADR-0345 : origin/main a publié une autre décision (le brouillard) sous ce numéro. L'ADR et `docs/engine/data-driven-screens.md` disent quand utiliser l'un ou l'autre : `wait_animations` bloque les entrées, une animation nommée non.
+  - `play_animation` reste à côté d'`animate` et de `wait_animations` dans les listes autorisées (`on_open_command`, avant une attente).
+  - Les entrées nommées de `UINavigationInput` lisent aussi les touches et boutons de `additional_bindings` ; un demi-axe est ignoré. Test `ANamedEntry_IsPressedByAnAdditionalKeyBinding_AndAcceptsAHalfAxis`, qui échoue quand les liaisons supplémentaires ne sont pas lues.
+  - Le champ des animations nommées de `DataDrivenScreen` devient `_namedAnimations` (le nom `_animations` est pris par `animate`).
 
 ## Workflow follow-up
 

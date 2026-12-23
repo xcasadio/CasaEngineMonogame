@@ -156,6 +156,14 @@ BEGIN_CONSTANTS
     float ShadowFilterTaps _ps(c107) _cb(c97.y);
     float ShadowLinearDepthNear _ps(c107) _cb(c97.z);
     float ShadowLinearDepthScale _ps(c107) _cb(c97.w);
+    float FogMode;
+    float3 FogColor;
+    float4 FogDistanceParameters;
+    float4 FogHeightParameters;
+    // Depth warp (ADR-0322), written by DepthWarpShaderBinder at every draw: see DepthWarp.fxh.
+    float4 WarpEyeStrength;
+    float4 WarpForwardPivot;
+    float4 WarpViewProjRowY;
 
     // Material constants of the PBR techniques (RiggedModelDrawPbr*), written by LitPbrMaterial.Bind. The Blinn-Phong
     // techniques never read them. No slot is pinned: the compiler places them. The base colour is a display colour.
@@ -196,6 +204,8 @@ END_CONSTANTS
 
 #define HAS_FORWARD_SHADOW_BINDINGS 1
 #include "ColorPipeline.fxh"
+#include "Fog.fxh"
+#include "DepthWarp.fxh"
 #include "Lighting.fxh"
 #include "Pbr.fxh"
 
@@ -453,10 +463,12 @@ VsOutputSkinnedQuad VertexShaderRiggedModelDraw(VsInputSkinnedQuad input)
     output.TexureCoordinateA = input.TexureCoordinateA;
     // World-space position and normal for lighting
     float4 worldPos = mul(pos, World);
-    output.Position3D = worldPos.xyz;
+    // The depth warp (DepthWarp.fxh) moves the shaded world position and the clip position by the same altitude shift.
+    float warpDeltaY = ComputeDepthWarpDeltaY(worldPos.xyz);
+    output.Position3D = worldPos.xyz + float3(0.0f, warpDeltaY, 0.0f);
     output.Normal3D = normalize(mul(norm, WorldInverseTranspose));
     // Clip-space: bone-space pos * WorldViewProj (cbuffer, pre-computed on C# side)
-    output.Position = mul(pos, WorldViewProj);
+    output.Position = ApplyDepthWarpToClip(mul(pos, WorldViewProj), warpDeltaY);
     return output;
 }
 
@@ -488,6 +500,9 @@ float4 PixelShaderRiggedModelDraw(VsOutputSkinnedQuad input, SKINNED_FRONT_FACE)
     }
     color.rgb = ApplyShadowTint(color.rgb, MaterialEmissiveColor(), lightResult.ShadowFactor);
     color.rgb = lerp(color.rgb, DecodeColor(SkinnedTintColor), SkinnedTintAmount);
+    // The fog (ADR-0321) blends after the per-component tint (ADR-0295) and before the premultiplication, so a tinted mesh is fogged
+    // like any other and a premultiplied output carries the fog scaled by the coverage.
+    color.rgb = ApplyFog(color.rgb, input.Position3D, 1.0f);
     if (SkinnedPremultiplyOutput > 0.5f)
     {
         color.rgb *= color.a;
@@ -510,9 +525,10 @@ VsOutputSkinnedQuad VertexShaderRiggedModelDrawDualQuaternion(VsInputSkinnedQuad
     output.Color = input.Color;
     output.TexureCoordinateA = input.TexureCoordinateA;
     float4 worldPos = mul(pos, World);
-    output.Position3D = worldPos.xyz;
+    float warpDeltaY = ComputeDepthWarpDeltaY(worldPos.xyz);
+    output.Position3D = worldPos.xyz + float3(0.0f, warpDeltaY, 0.0f);
     output.Normal3D = normalize(mul(norm, WorldInverseTranspose));
-    output.Position = mul(pos, WorldViewProj);
+    output.Position = ApplyDepthWarpToClip(mul(pos, WorldViewProj), warpDeltaY);
     return output;
 }
 
@@ -572,6 +588,9 @@ float4 PixelShaderRiggedModelDrawPbr(VsOutputSkinnedQuad input, SKINNED_FRONT_FA
     float3 color = lightResult.Diffuse + lightResult.Specular + ambient * surface.DiffuseAlbedo + emissive;
     color = ApplyShadowTint(color, emissive, lightResult.ShadowFactor);
     color = lerp(color, DecodeColor(SkinnedTintColor), SkinnedTintAmount);
+    // The fog (ADR-0321) blends after the per-component tint (ADR-0295) and before the premultiplication, so a tinted mesh is fogged
+    // like any other and a premultiplied output carries the fog scaled by the coverage.
+    color = ApplyFog(color, input.Position3D, 1.0f);
     if (SkinnedPremultiplyOutput > 0.5f)
     {
         color *= coverage;
@@ -592,7 +611,8 @@ VsShadowDepthOutput VertexShaderRiggedModelShadowDepth(VsInputSkinnedQuad input)
     float3 norm;
     ApplyBoneTransforms(input, pos, norm);
 
-    float4 clipPosition = mul(pos, WorldViewProj);
+    // The depth warp (DepthWarp.fxh) shifts the clip position by the altitude shift of the skinned world position.
+    float4 clipPosition = ApplyDepthWarpToClip(mul(pos, WorldViewProj), ComputeDepthWarpDeltaY(mul(pos, World).xyz));
     output.Position = clipPosition;
     output.Depth = EncodeShadowDepth(clipPosition);
     output.TexureCoordinateA = input.TexureCoordinateA;
@@ -608,7 +628,8 @@ VsShadowDepthOutput VertexShaderRiggedModelShadowDepthDualQuaternion(VsInputSkin
     float3 norm;
     ApplyBoneDualQuaternionTransforms(input, pos, norm);
 
-    float4 clipPosition = mul(pos, WorldViewProj);
+    // The depth warp (DepthWarp.fxh) shifts the clip position by the altitude shift of the skinned world position.
+    float4 clipPosition = ApplyDepthWarpToClip(mul(pos, WorldViewProj), ComputeDepthWarpDeltaY(mul(pos, World).xyz));
     output.Position = clipPosition;
     output.Depth = EncodeShadowDepth(clipPosition);
     output.TexureCoordinateA = input.TexureCoordinateA;
@@ -654,7 +675,8 @@ VsSceneDepthOutput VertexShaderRiggedModelSceneDepth(VsInputSkinnedQuad input)
     float3 norm;
     ApplyBoneTransforms(input, pos, norm);
 
-    float4 clipPosition = mul(pos, WorldViewProj);
+    // The depth warp (DepthWarp.fxh) shifts the clip position by the altitude shift of the skinned world position.
+    float4 clipPosition = ApplyDepthWarpToClip(mul(pos, WorldViewProj), ComputeDepthWarpDeltaY(mul(pos, World).xyz));
     output.Position = clipPosition;
     output.TexureCoordinateA = input.TexureCoordinateA;
     output.ViewDepth = clipPosition.w;
@@ -670,7 +692,8 @@ VsSceneDepthOutput VertexShaderRiggedModelSceneDepthDualQuaternion(VsInputSkinne
     float3 norm;
     ApplyBoneDualQuaternionTransforms(input, pos, norm);
 
-    float4 clipPosition = mul(pos, WorldViewProj);
+    // The depth warp (DepthWarp.fxh) shifts the clip position by the altitude shift of the skinned world position.
+    float4 clipPosition = ApplyDepthWarpToClip(mul(pos, WorldViewProj), ComputeDepthWarpDeltaY(mul(pos, World).xyz));
     output.Position = clipPosition;
     output.TexureCoordinateA = input.TexureCoordinateA;
     output.ViewDepth = clipPosition.w;

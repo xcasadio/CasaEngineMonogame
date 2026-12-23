@@ -16,6 +16,7 @@ using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Input;
+using CasaEngine.Framework.Rendering.ScreenEffects;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
@@ -64,6 +65,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     private float _previewSpeed = CutscenePreviewTransport.NormalSpeed;
     private MGStackPanel? _inputRow;
     private int _lastArmedInputVersion = -1;
+    private int _lastSignalNamesVersion = -1;
     private int _lastTimeTenths = -1;
     private long _lastTimeFrames = -1;
     private CutscenePreviewStatus? _lastTimeStatus;
@@ -1379,7 +1381,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         if (_preview != null)
         {
             // The veil of a fade is drawn over the image of the preview, from the screen effect of the play (ADR-0142).
-            _screenFadeOverlay = new CutsceneScreenFadeOverlay(_preview.ScreenEffects);
+            _screenFadeOverlay = new CutsceneScreenFadeOverlay(_preview.ScreenEffects, _editorRuntime?.Content);
             _previewViewport.SetPostUiOverlay(_screenFadeOverlay);
         }
 
@@ -1400,6 +1402,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             Visibility = Visibility.Collapsed,
         };
         _lastArmedInputVersion = -1;
+        _lastSignalNamesVersion = -1;
         documentRoot.TryAddChild(_inputRow, Dock.Top);
         // The play time and the speed list share one line: the transport row has no room left for the list at a usual panel width.
         var timeRow = new MGStackPanel(_window, Orientation.Horizontal)
@@ -1527,12 +1530,14 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         }
 
         int version = _preview.ArmedInputVersion;
-        if (version == _lastArmedInputVersion)
+        int signalVersion = _preview.SignalNamesVersion;
+        if (version == _lastArmedInputVersion && signalVersion == _lastSignalNamesVersion)
         {
             return;
         }
 
         _lastArmedInputVersion = version;
+        _lastSignalNamesVersion = signalVersion;
         _inputRow.TryRemoveAll();
         var names = _preview.ArmedInputNames;
         for (int index = 0; index < names.Count; index++)
@@ -1543,7 +1548,17 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
                 () => SimulatePreviewInput(name)));
         }
 
-        _inputRow.Visibility = names.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        // One button per signal the cutscene waits for (ADR-0344), as the game would send it.
+        var signals = _preview.SignalNames;
+        for (int index = 0; index < signals.Count; index++)
+        {
+            string signal = signals[index];
+            _inputRow.TryAddChild(CreateTransportButton(
+                EscapeMarkup(string.Concat("Signal \"", signal, "\"")),
+                () => SendPreviewSignal(signal)));
+        }
+
+        _inputRow.Visibility = names.Count + signals.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
     /// <summary>
@@ -1559,6 +1574,23 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         }
 
         bool done = _preview.SimulateInput(inputName);
+        RefreshPreviewStatus();
+        RefreshTimeText();
+        return done;
+    }
+
+    /// <summary>
+    /// Sends a signal to the play of the preview (ADR-0344). False, and nothing sent, when the document has no preview or no
+    /// asset, when no play runs or a seek is in progress.
+    /// </summary>
+    public bool SendPreviewSignal(string name)
+    {
+        if (_preview == null || _session == null)
+        {
+            return false;
+        }
+
+        bool done = _preview.SendSignal(name);
         RefreshPreviewStatus();
         RefreshTimeText();
         return done;
@@ -2294,9 +2326,32 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         bool FadeActive,
         bool Fading,
         uint FadeColor,
+        float FadeCoverage,
+        bool FadeMasked,
+        ScreenWipeEdge FadeWipeEdge,
         int WorldCount,
         bool SoundSilentAtSpeed,
         string BindingNote);
+
+    /// <summary>
+    /// The resting overlay of the preview for the status line: its colour, then, when it does not cover the whole view, how it is
+    /// cut (through a mask or wiped from an edge) and its coverage. An overlay that a mask or a wipe has fully drawn back covers
+    /// nothing, and the line says so rather than only giving an opaque colour.
+    /// </summary>
+    internal static string DescribeOverlay(ScreenEffectService fade)
+    {
+        string colour = $" Screen overlay rgba({fade.R},{fade.G},{fade.B},{fade.A})";
+        if (fade.Coverage >= 1f)
+        {
+            return fade.Mask != null ? colour + " through a mask, coverage 1." : colour + ".";
+        }
+
+        string cut = fade.Mask != null ? " through a mask" : $" wiped from {fade.WipeEdge}";
+        string coverage = fade.Coverage.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+        return fade.Coverage <= 0f
+            ? $"{colour}{cut}, coverage 0: nothing is covered."
+            : $"{colour}{cut}, coverage {coverage}.";
+    }
 
     /// <summary>Rebuilds the status text only when what it shows changes, never every frame.</summary>
     private void RefreshPreviewStatus()
@@ -2320,6 +2375,9 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             fade.Active,
             fade.IsFading,
             fade.IsFading ? 0u : ((uint)fade.R << 24) | ((uint)fade.G << 16) | ((uint)fade.B << 8) | fade.A,
+            fade.IsFading ? 0f : fade.Coverage,
+            !fade.IsFading && fade.Mask != null,
+            fade.IsFading ? default : fade.WipeEdge,
             _previewWorlds.Count,
             _preview.IsSoundOn && _previewSpeed != CutscenePreviewTransport.NormalSpeed,
             _preview.BindingNote);
@@ -2392,9 +2450,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
 
         if (fade.Active)
         {
-            text.Append(fade.IsFading
-                ? " Screen fade in progress."
-                : $" Screen overlay rgba({fade.R},{fade.G},{fade.B},{fade.A}).");
+            text.Append(fade.IsFading ? " Screen fade in progress." : DescribeOverlay(fade));
         }
 
         if (key.SoundSilentAtSpeed)

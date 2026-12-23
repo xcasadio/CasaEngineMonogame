@@ -209,6 +209,21 @@ internal sealed class RemoteTestHost : IEditorRemoteHost
         return error == null;
     }
 
+    /// <summary>What <see cref="GetMaterialRenderStates"/> answers: null for a material that is not open.</summary>
+    public CasaEngine.Editor.Controls.MaterialAssetInspectorPanel.RenderStateSnapshot? MaterialRenderStates { get; set; }
+
+    public List<(Guid AssetId, CasaEngine.Editor.Controls.MaterialAssetInspectorPanel.RenderStateSnapshot States)> MaterialRenderStateSets { get; } = new();
+
+    public CasaEngine.Editor.Controls.MaterialAssetInspectorPanel.RenderStateSnapshot? GetMaterialRenderStates(Guid assetId) => MaterialRenderStates;
+
+    public bool TrySetMaterialRenderStates(Guid assetId, CasaEngine.Editor.Controls.MaterialAssetInspectorPanel.RenderStateSnapshot states, out string error)
+    {
+        MaterialRenderStateSets.Add((assetId, states));
+        MaterialRenderStates = states;
+        error = null;
+        return true;
+    }
+
     /// <summary>When set, <see cref="TrySaveAsset"/> fails with this error.</summary>
     public string SaveAssetError { get; set; }
 

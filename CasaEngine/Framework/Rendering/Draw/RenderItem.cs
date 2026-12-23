@@ -103,4 +103,10 @@ public struct RenderItem
     /// Applied after <see cref="MaterialBase.Bind"/> so instance values win over material defaults.
     /// </summary>
     public MaterialPropertyBlock PropertyOverrides;
+
+    /// <summary>
+    /// Texture coordinate transform of this draw (ADR-0324), computed by the producer from the material, the time of the world
+    /// that submitted the mesh and the offset set by the game. The default value is the identity.
+    /// </summary>
+    public MaterialUvTransform UvTransform;
 }

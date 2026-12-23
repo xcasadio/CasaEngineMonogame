@@ -17,7 +17,9 @@ public static class CutsceneActionSummary
         return action switch
         {
             WaitCutsceneActionData wait => $"{action.Type}  {Number(wait.Seconds)} s",
+#pragma warning disable CS0618 // ADR-0341: the engine still reads, writes and runs the deprecated frame actions.
             WaitFramesCutsceneActionData waitFrames => $"{action.Type}  {Number(waitFrames.Frames)} frames",
+#pragma warning restore CS0618
             MoveToCutsceneActionData moveTo => $"{action.Type}  {Text(moveTo.EntityName)} → {Vector(moveTo.Destination)}",
             NavigateToCutsceneActionData navigateTo => $"{action.Type}  {Text(navigateTo.EntityName)} → {Vector(navigateTo.Destination)}",
             SequenceCutsceneActionData sequence => $"{action.Type}  {Count(sequence.Actions.Count)}",
@@ -28,8 +30,13 @@ public static class CutsceneActionSummary
                       PlayMusicCutsceneActionData playMusic => $"{action.Type}  {ShortId(playMusic.SoundAssetId)}  fade in {Number(playMusic.FadeInSeconds)} s{LifetimeSuffix(playMusic.Lifetime)}",
             StopMusicCutsceneActionData stopMusic => $"{action.Type}  fade out {Number(stopMusic.FadeOutSeconds)} s",
             FadeMusicCutsceneActionData fadeMusic => $"{action.Type}  → {Number(fadeMusic.TargetVolume)} over {Number(fadeMusic.DurationSeconds)} s",
+            // An explicit fade gives its duration first: the tree is narrow, and the colours, the longest part, are the part cut.
+            FadeScreenCutsceneActionData { IsExplicit: true, Mask: not null } maskScreen => $"{action.Type}  {Number(maskScreen.DurationSeconds)} s  mask {maskScreen.Mask}  {Hex(maskScreen.From)} → {Hex(maskScreen.To)}",
+            FadeScreenCutsceneActionData { IsExplicit: true } fadeScreen => $"{action.Type}  {Number(fadeScreen.DurationSeconds)} s  {Hex(fadeScreen.From)} → {Hex(fadeScreen.To)}",
             FadeScreenCutsceneActionData fadeScreen => $"{action.Type}  → #{fadeScreen.R:X2}{fadeScreen.G:X2}{fadeScreen.B:X2} over {Number(fadeScreen.DurationSeconds)} s",
+#pragma warning disable CS0618 // ADR-0341: the engine still reads, writes and runs the deprecated frame actions.
             FadeScreenFramesCutsceneActionData fadeFrames => $"{action.Type}  {Hex(fadeFrames.From)} → {Hex(fadeFrames.To)}  {Number(fadeFrames.Frames)} frames",
+#pragma warning restore CS0618
             OpenScreenCutsceneActionData openScreen => $"{action.Type}  {Text(openScreen.Target)}",
             PlayVideoCutsceneActionData playVideo => $"{action.Type}  {Text(playVideo.Target)}",
             ChangeWorldCutsceneActionData changeWorld => $"{action.Type}  {Text(changeWorld.Target)}",
@@ -45,6 +52,9 @@ public static class CutsceneActionSummary
             TintSpriteCutsceneActionData tintSprite => $"{action.Type}  {Text(tintSprite.EntityName)} → {Hex(tintSprite.Color)} over {Number(tintSprite.Duration)} s",
             ExitOnInputCutsceneActionData exitOnInput => $"{action.Type}  {Text(exitOnInput.Mapping)}: {(exitOnInput.Inputs.Count == 0 ? None : string.Join(", ", exitOnInput.Inputs))} → {Text(exitOnInput.NextCutscene)}",
             EventCutsceneActionData eventAction => $"{action.Type}  {Text(eventAction.Name)}",
+            WaitSignalCutsceneActionData waitSignal => waitSignal.TimeoutSeconds is { } timeout
+                ? $"{action.Type}  {Text(waitSignal.Name)}  timeout {Number(timeout)} s"
+                : $"{action.Type}  {Text(waitSignal.Name)}",
             PlayClipCutsceneActionData playClip => $"{action.Type}  {Text(playClip.EntityName)}: {Text(playClip.Clip)}",
             FaceEntityCutsceneActionData faceEntity => $"{action.Type}  {Text(faceEntity.EntityName)} → {Text(faceEntity.TowardName)}",
             MoveRelativeCutsceneActionData moveRelative => $"{action.Type}  {Text(moveRelative.EntityName)} → {Text(moveRelative.TowardName)}",

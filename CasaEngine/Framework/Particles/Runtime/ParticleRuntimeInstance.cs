@@ -224,6 +224,23 @@ public sealed class ParticleRuntimeInstance
         return emittedCount;
     }
 
+    /// <summary>
+    /// Moves the live particles of every world-space emitter by <paramref name="offset"/> (ADR-0323). The bounds of the
+    /// instance are translated with them.
+    /// </summary>
+    internal void TranslateWorldSpaceParticles(Vector3 offset)
+    {
+        for (int emitterIndex = 0; emitterIndex < Emitters.Length; emitterIndex++)
+        {
+            Emitters[emitterIndex].TranslateWorldSpaceParticles(offset);
+        }
+
+        if (HasBounds)
+        {
+            Bounds = new BoundingBox(Bounds.Min + offset, Bounds.Max + offset);
+        }
+    }
+
     public void UpdateBounds()
     {
         BoundingBox bounds = BoundingBoxHelper.Create();

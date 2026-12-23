@@ -41,6 +41,36 @@ public sealed class CutsceneDebugSnapshot
         Vector3? activeActionDestination,
         string activeActionState,
         string activeActionStopReason)
+        : this(
+            state,
+            assetId,
+            assetName,
+            assetFileName,
+            activeHandle,
+            validationMessages,
+            activeCoroutines,
+            activeActionType,
+            activeActionEntityName,
+            activeActionDestination,
+            activeActionState,
+            activeActionStopReason,
+            null)
+    { }
+
+    public CutsceneDebugSnapshot(
+        CutsceneRuntimeState state,
+        Guid assetId,
+        string assetName,
+        string assetFileName,
+        CoroutineHandle activeHandle,
+        IReadOnlyList<CutsceneValidationMessage> validationMessages,
+        IReadOnlyList<CoroutineDebugInfo> activeCoroutines,
+        string activeActionType,
+        string activeActionEntityName,
+        Vector3? activeActionDestination,
+        string activeActionState,
+        string activeActionStopReason,
+        string activeActionSignalName)
     {
         State = state;
         AssetId = assetId;
@@ -54,6 +84,7 @@ public sealed class CutsceneDebugSnapshot
         ActiveActionDestination = activeActionDestination;
         ActiveActionState = activeActionState;
         ActiveActionStopReason = activeActionStopReason;
+        ActiveActionSignalName = activeActionSignalName;
     }
 
     public CutsceneRuntimeState State { get; }
@@ -79,4 +110,7 @@ public sealed class CutsceneDebugSnapshot
     public string ActiveActionState { get; }
 
     public string ActiveActionStopReason { get; }
+
+    /// <summary>The name a <c>WaitSignal</c> waits for, or waited for, when it is the active action (ADR-0344); null otherwise.</summary>
+    public string ActiveActionSignalName { get; }
 }

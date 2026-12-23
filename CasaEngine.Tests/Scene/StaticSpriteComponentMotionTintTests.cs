@@ -66,6 +66,31 @@ public sealed class StaticSpriteComponentMotionTintTests
     }
 
     [Fact]
+    public void Move_InProgress_GoesOnFromTheShiftedPositionAfterAnEntityShift()
+    {
+        var sprite = CreateAt(0, 0, 5);
+        sprite.StartMove(new Vector2(100, 0), 50.0f);
+        sprite.Update(0.5f);
+        Assert.Equal(25.0f, sprite.Position.X, 3);
+
+        // A group shift translates the transform, then notifies the component (ADR-0323).
+        var offset = new Vector3(1000f, -200f, 30f);
+        sprite.Position += offset;
+        sprite.OnEntityShifted(offset);
+
+        sprite.Update(0.5f);
+        Assert.True(sprite.IsMoving);
+        Assert.Equal(1050.0f, sprite.Position.X, 3);
+        Assert.Equal(-200.0f, sprite.Position.Y, 3);
+        Assert.Equal(35.0f, sprite.Position.Z, 3);
+
+        sprite.Update(10.0f);
+        Assert.False(sprite.IsMoving);
+        Assert.Equal(1100.0f, sprite.Position.X, 3);
+        Assert.Equal(-200.0f, sprite.Position.Y, 3);
+    }
+
+    [Fact]
     public void Move_WithAStepLargerThanTheDistance_DoesNotOvershoot()
     {
         var sprite = CreateAt(0, 0);

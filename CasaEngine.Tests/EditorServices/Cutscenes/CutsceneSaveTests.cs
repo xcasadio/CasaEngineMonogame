@@ -10,7 +10,7 @@ namespace CasaEngine.Tests.EditorServices.Cutscenes;
 
 public sealed class CutsceneSaveTests
 {
-    private const int RepositoryCutsceneCount = 21;
+    private const int RepositoryCutsceneCount = 23;
 
     public static IEnumerable<object[]> RepositoryFiles()
     {

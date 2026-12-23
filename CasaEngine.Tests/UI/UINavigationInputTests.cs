@@ -43,7 +43,9 @@ public sealed class UINavigationInputTests
     private readonly MGWindow _window;
     private readonly HashSet<Keys> _keys = new();
     private readonly HashSet<Buttons> _pad = new();
+    private readonly Dictionary<AnalogAxis, float> _axes = new();
     private readonly Func<KeyButton, bool> _isHeld;
+    private readonly Func<AnalogAxis, float> _readAxis;
     private int _nowMs;
     private int _commandCount;
     private int _cancelCount;
@@ -55,6 +57,7 @@ public sealed class UINavigationInputTests
         _window.GetResources().AddCommand("Go", _ => _commandCount++);
         _desktop.Windows.Add(_window);
         _isHeld = IsHeld;
+        _readAxis = axis => _axes.TryGetValue(axis, out float value) ? value : 0f;
     }
 
     [Fact]
@@ -847,6 +850,22 @@ public sealed class UINavigationInputTests
     }
 
     [Fact]
+    public void ANamedEntry_IsPressedByAnAdditionalKeyBinding_AndAcceptsAHalfAxis()
+    {
+        var mapping = Mapping();
+        var entry = Entry("start", new KeyButton(Buttons.Start));
+        entry.AddBinding(InputBinding.ForKeyButton(new KeyButton(Keys.Enter)));
+        entry.AddBinding(InputBinding.ForHalfAxis(AnalogAxis.LeftStickY, false));
+        mapping.Buttons.Add(entry);
+        var navigation = Ready(mapping);
+
+        _keys.Add(Keys.Enter);
+        Step(navigation);
+
+        Assert.True(navigation.WasEntryPressed("start"));
+    }
+
+    [Fact]
     public void ANamedEntry_IsPressedOnItsEdgeOnly_NotWhileHeld_NorOnRepeat()
     {
         var mapping = Mapping(initialDelayMs: 10, intervalMs: 10);
@@ -965,6 +984,280 @@ public sealed class UINavigationInputTests
         Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
     }
 
+    [Fact]
+    public void AnActionWithThreeBindings_FiresFromEachOfThem()
+    {
+        var mapping = Mapping();
+        mapping.Buttons[0].AddBinding(InputBinding.ForKeyButton(new KeyButton(Buttons.Start)));
+        mapping.Buttons[0].AddBinding(InputBinding.ForKeyButton(new KeyButton(Keys.Enter)));
+        var navigation = Ready(mapping);
+
+        Press(navigation, () => _keys.Add(Keys.Z));
+        Press(navigation, () => _pad.Add(Buttons.A));
+        Press(navigation, () => _pad.Add(Buttons.Start));
+        Press(navigation, () => _keys.Add(Keys.Enter));
+
+        Assert.Equal(4, _commandCount);
+    }
+
+    [Fact]
+    public void TwoBindingsOfAnAction_HeldTogether_FireOnce_AndTheSecondAddsNothing()
+    {
+        var mapping = Mapping();
+        mapping.Buttons[0].AddBinding(InputBinding.ForKeyButton(new KeyButton(Buttons.Start)));
+        var navigation = Ready(mapping);
+
+        _pad.Add(Buttons.A);
+        _pad.Add(Buttons.Start);
+        Step(navigation);
+        Assert.Equal(1, _commandCount);
+
+        _pad.Remove(Buttons.A);
+        Step(navigation);
+        _keys.Add(Keys.Z);
+        Step(navigation);
+        Assert.Equal(1, _commandCount);
+
+        _pad.Clear();
+        _keys.Clear();
+        Step(navigation);
+        _pad.Add(Buttons.Start);
+        Step(navigation);
+        Assert.Equal(2, _commandCount);
+    }
+
+    [Fact]
+    public void AHalfAxisOnADirection_MovesAtItsThreshold_AndRepeats()
+    {
+        var mapping = Mapping(initialDelayMs: 100, intervalMs: 50);
+        mapping.Buttons[3].AddBinding(InputBinding.ForHalfAxis(AnalogAxis.LeftStickY, invert: true, deadZone: 0.5f));
+        var navigation = Ready(mapping);
+
+        _axes[AnalogAxis.LeftStickY] = -0.49f;
+        Step(navigation);
+        Assert.Equal("btnA", Focused());
+
+        _axes[AnalogAxis.LeftStickY] = -0.5f;
+        Step(navigation);
+        Assert.Equal("btnB", Focused());
+
+        _axes[AnalogAxis.LeftStickY] = -0.9f;
+        Step(navigation, 99);
+        Assert.Equal("btnB", Focused());
+
+        Step(navigation, 1);
+        Assert.Equal("btnC", Focused());
+
+        Step(navigation, 50);
+        Assert.Equal("btnD", Focused());
+
+        _axes[AnalogAxis.LeftStickY] = 0.9f;
+        Step(navigation, 50);
+        Assert.Equal("btnD", Focused());
+    }
+
+    [Fact]
+    public void AHeldHalfAxis_DoesNotMoveAgain_WhenItDipsAboveItsReleasePoint_AndMovesOnceReleasedBelowIt()
+    {
+        var mapping = Mapping(initialDelayMs: 10000, intervalMs: 10000);
+        mapping.Buttons[3].AddBinding(InputBinding.ForHalfAxis(AnalogAxis.LeftStickY, invert: true, deadZone: 0.5f));
+        var navigation = Ready(mapping);
+
+        _axes[AnalogAxis.LeftStickY] = -0.6f;
+        Step(navigation);
+        Assert.Equal("btnB", Focused());
+
+        _axes[AnalogAxis.LeftStickY] = -0.4f;
+        Step(navigation);
+        _axes[AnalogAxis.LeftStickY] = -0.6f;
+        Step(navigation);
+        Assert.Equal("btnB", Focused());
+
+        _axes[AnalogAxis.LeftStickY] = -0.3f;
+        Step(navigation);
+        _axes[AnalogAxis.LeftStickY] = -0.4f;
+        Step(navigation);
+        Assert.Equal("btnB", Focused());
+
+        _axes[AnalogAxis.LeftStickY] = -0.6f;
+        Step(navigation);
+        Assert.Equal("btnC", Focused());
+    }
+
+    [Fact]
+    public void AHalfAxisWithAReleaseThresholdOfOne_MovesAgain_AfterADipBelowItsThreshold()
+    {
+        var mapping = Mapping(initialDelayMs: 10000, intervalMs: 10000);
+        mapping.Buttons[3].AddBinding(InputBinding.ForHalfAxis(AnalogAxis.LeftStickY, invert: true, deadZone: 0.5f, releaseThreshold: 1f));
+        var navigation = Ready(mapping);
+
+        _axes[AnalogAxis.LeftStickY] = -0.6f;
+        Step(navigation);
+        _axes[AnalogAxis.LeftStickY] = -0.4f;
+        Step(navigation);
+        _axes[AnalogAxis.LeftStickY] = -0.6f;
+        Step(navigation);
+
+        Assert.Equal("btnC", Focused());
+    }
+
+    [Fact]
+    public void AHalfAxisHeldThroughASuspension_FiresNothing_UntilItIsReleased()
+    {
+        var mapping = Mapping(initialDelayMs: 10, intervalMs: 10);
+        mapping.Buttons[3].AddBinding(InputBinding.ForHalfAxis(AnalogAxis.LeftStickY, invert: true, deadZone: 0.5f));
+        var navigation = Ready(mapping);
+
+        navigation.IsSuspended = true;
+        _axes[AnalogAxis.LeftStickY] = -1f;
+        Step(navigation);
+
+        navigation.IsSuspended = false;
+        Step(navigation, 50);
+        Step(navigation, 50);
+        Assert.Equal("btnA", Focused());
+
+        _axes[AnalogAxis.LeftStickY] = 0f;
+        Step(navigation);
+        _axes[AnalogAxis.LeftStickY] = -1f;
+        Step(navigation);
+        Assert.Equal("btnB", Focused());
+    }
+
+    [Fact]
+    public void AHalfAxisOnAnActionThatIsNotADirection_IsRefused()
+    {
+        var mapping = Mapping();
+        mapping.Buttons[0].AddBinding(InputBinding.ForHalfAxis(AnalogAxis.Triggers, invert: false));
+
+        var error = Assert.Throws<InvalidOperationException>(() => new UINavigationInput(_desktop, mapping));
+
+        Assert.Contains("Submit", error.Message);
+        Assert.Contains("additional_bindings[0]", error.Message);
+        Assert.Contains(mapping.Name, error.Message);
+    }
+
+    [Fact]
+    public void AHalfAxisOfAnotherGamepad_IsRefused()
+    {
+        var mapping = Mapping();
+        mapping.Buttons[3] = Entry("NavigateDown", new KeyButton(Keys.Down));
+        mapping.Buttons[3].GamePadNumber = PlayerIndex.Two;
+        mapping.Buttons[3].AddBinding(InputBinding.ForHalfAxis(AnalogAxis.LeftStickY, invert: true));
+
+        var error = Assert.Throws<InvalidOperationException>(() => new UINavigationInput(_desktop, mapping));
+
+        Assert.Contains("gamepad Two", error.Message);
+    }
+
+    [Fact]
+    public void AnAdditionalKeyBinding_TakesItsKeyFromTheFallbacks()
+    {
+        var mapping = Mapping();
+        mapping.Buttons[3].AddBinding(InputBinding.ForKeyButton(new KeyButton(Keys.PageDown)));
+        var navigation = Ready(mapping);
+
+        _keys.Add(Keys.PageDown);
+        Step(navigation);
+        Assert.Equal("btnB", Focused());
+
+        Step(navigation, UINavigationInput.DefaultRepeatInitialDelayMs);
+        Assert.Equal("btnC", Focused());
+    }
+
+    [Fact]
+    public void AFrameWithNothingNew_AllocatesNothing_WithHalfAxesAndExtraBindings()
+    {
+        var mapping = Mapping();
+        mapping.Buttons[0].AddBinding(InputBinding.ForKeyButton(new KeyButton(Buttons.Start)));
+        mapping.Buttons[2].AddBinding(InputBinding.ForHalfAxis(AnalogAxis.LeftStickY, invert: false));
+        mapping.Buttons[3].AddBinding(InputBinding.ForHalfAxis(AnalogAxis.LeftStickY, invert: true));
+        var navigation = Ready(mapping);
+        Step(navigation, 16, throughDevices: true);
+        var now = TimeSpan.FromMilliseconds(_nowMs);
+
+        long before = AllocationWindow.Start();
+        for (int i = 0; i < 1000; i++)
+        {
+            navigation.Update(now);
+        }
+
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+
+    [Fact]
+    public void ADirectionTheScreenLeavesOut_SendsNothing_AndDoesNotRepeat()
+    {
+        var navigation = Ready(Mapping(initialDelayMs: 10, intervalMs: 10));
+        navigation.NavigationDirections = UIScreenNavigationDirections.Horizontal;
+
+        _keys.Add(Keys.Down);
+        Step(navigation);
+        Step(navigation, 50);
+        Step(navigation, 50);
+
+        Assert.Equal("btnA", Focused());
+    }
+
+    [Fact]
+    public void AVerticalScreen_IgnoresLeftAndRight_EvenToAnExplicitNeighbour_AndKeepsUpAndDown()
+    {
+        Assert.True(_window.TryGetElementByName("btnA", out MGButton first));
+        Assert.True(_window.TryGetElementByName("btnC", out MGButton third));
+        first.NavigationNeighbors[NavigationDirection.Left] = third;
+        var navigation = Ready(Mapping());
+        navigation.NavigationDirections = UIScreenNavigationDirections.Vertical;
+
+        _keys.Add(Keys.Left);
+        Step(navigation);
+        _keys.Clear();
+        Step(navigation);
+        Assert.Equal("btnA", Focused());
+
+        _keys.Add(Keys.Down);
+        Step(navigation);
+        _keys.Clear();
+        Step(navigation);
+        Assert.Equal("btnB", Focused());
+
+        navigation.NavigationDirections = UIScreenNavigationDirections.All;
+        first.Focus();
+        Step(navigation);
+        _keys.Add(Keys.Left);
+        Step(navigation);
+        Assert.Equal("btnC", Focused());
+    }
+
+    [Fact]
+    public void ADirectionHeldWhileLeftOut_CountsOnlyOnceReleased_WhenTheScreenAcceptsItAgain()
+    {
+        var navigation = Ready(Mapping());
+        navigation.NavigationDirections = UIScreenNavigationDirections.Horizontal;
+
+        _pad.Add(Buttons.DPadDown);
+        Step(navigation);
+        navigation.NavigationDirections = UIScreenNavigationDirections.All;
+        Step(navigation);
+        Step(navigation, 400);
+        Assert.Equal("btnA", Focused());
+
+        _pad.Clear();
+        Step(navigation);
+        _pad.Add(Buttons.DPadDown);
+        Step(navigation);
+        Assert.Equal("btnB", Focused());
+    }
+
+    /// <summary>Presses with <paramref name="press"/> for one frame, then releases everything.</summary>
+    private void Press(UINavigationInput navigation, Action press)
+    {
+        press();
+        Step(navigation);
+        _keys.Clear();
+        _pad.Clear();
+        Step(navigation);
+    }
+
     private UINavigationInput Ready(ButtonsMapping mapping)
     {
         var navigation = new UINavigationInput(_desktop, mapping)
@@ -1006,7 +1299,7 @@ public sealed class UINavigationInputTests
         }
         else
         {
-            navigation.Update(TimeSpan.FromMilliseconds(_nowMs), _isHeld);
+            navigation.Update(TimeSpan.FromMilliseconds(_nowMs), _isHeld, _readAxis);
         }
     }
 

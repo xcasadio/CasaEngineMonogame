@@ -73,4 +73,31 @@ internal static class TriangleMeshTestData
         => BuildZUp(
             [new(0, 0, 0), new(2, 0, 0), new(2, 2, 0), new(0, 2, 0), new(0, 0, 3), new(2, 0, 3), new(2, 2, 3), new(0, 2, 3)],
             [[0, 1, 2, -1, -1, 1], [0, 2, 3, 0, -1, -1], [4, 5, 6, -1, -1, 3], [4, 6, 7, 2, -1, -1]]);
+
+    /// <summary>
+    /// Squares of side 2 over (0,0)-(2,2), Z up, not connected, one per height of <paramref name="heights"/>: floor i is made of
+    /// triangles 2i and 2i + 1, split like <see cref="SquareTriangles"/>. Each floor is in group <paramref name="groups"/>[i] (0
+    /// when null).
+    /// </summary>
+    public static CollisionTriangleMesh StackedSquares(float[] heights, int[] groups = null)
+    {
+        var vertices = new Vector3[heights.Length * 4];
+        var triangles = new CollisionMeshTriangle[heights.Length * 2];
+
+        for (var i = 0; i < heights.Length; i++)
+        {
+            var h = heights[i];
+            var v = i * 4;
+            var t = i * 2;
+            vertices[v] = new Vector3(0, 0, h);
+            vertices[v + 1] = new Vector3(2, 0, h);
+            vertices[v + 2] = new Vector3(2, 2, h);
+            vertices[v + 3] = new Vector3(0, 2, h);
+            var group = groups?[i] ?? 0;
+            triangles[t] = new CollisionMeshTriangle(v, v + 1, v + 2, -1, -1, t + 1, group: group);
+            triangles[t + 1] = new CollisionMeshTriangle(v, v + 2, v + 3, t, -1, -1, group: group);
+        }
+
+        return new CollisionTriangleMesh(vertices, triangles, Vector3.UnitZ);
+    }
 }

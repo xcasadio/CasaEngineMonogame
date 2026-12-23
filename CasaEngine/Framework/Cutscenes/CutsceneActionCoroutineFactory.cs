@@ -144,13 +144,57 @@ internal static class CutsceneActionCoroutineFactory
 
             case FadeScreenCutsceneActionData fadeScreenAction:
                 ScreenEffectService fadeScreenService = GetScreenEffectService(world, owner);
-                if (fadeScreenService != null)
+                if (fadeScreenService == null)
+                {
+                    break;
+                }
+
+                if (!fadeScreenAction.IsExplicit)
                 {
                     yield return new FadeScreenInstruction(fadeScreenService, fadeScreenAction);
+                    break;
+                }
+
+                if (fadeScreenAction.Mask != null)
+                {
+                    // ADR-0343: the texture of the mask is read when the action starts; one that cannot be read fails the play.
+                    var (maskHold, maskFailure) = AcquireMaskTexture(fadeScreenAction, world);
+                    if (maskFailure != null)
+                    {
+                        FailPlay(owner, maskFailure, playToken);
+                        yield break;
+                    }
+
+                    // The texture is held while the ramp runs. Given back, it stays loaded until the asset manager collects
+                    // what nobody holds, at the next world change (ADR-0036); a ramp that arrives at a coverage of 1 no
+                    // longer needs it.
+                    try
+                    {
+                        StartMaskScreenFade(fadeScreenService, fadeScreenAction, maskHold.Asset.Resource);
+                        if (fadeScreenService.IsFading)
+                        {
+                            yield return new WaitForScreenRampInstruction(fadeScreenService);
+                        }
+                    }
+                    finally
+                    {
+                        maskHold.Dispose();
+                    }
+
+                    break;
+                }
+
+                // The explicit form (ADR-0340): like FadeScreenFrames, the layer is set and the ramp started during this
+                // very update, and the action ends with the service's ramp, on the clock that draws it.
+                StartExplicitScreenFade(fadeScreenService, fadeScreenAction);
+                if (fadeScreenService.IsFading)
+                {
+                    yield return new WaitForScreenRampInstruction(fadeScreenService);
                 }
 
                 break;
 
+#pragma warning disable CS0618 // ADR-0341: the engine still reads, writes and runs the deprecated frame actions.
             case WaitFramesCutsceneActionData waitFramesAction:
                 if (waitFramesAction.Frames is > 0)
                 {
@@ -187,6 +231,7 @@ internal static class CutsceneActionCoroutineFactory
                             fadeTo.R, fadeTo.G, fadeTo.B, fadeTo.A,
                             fadeFrames,
                             fadeFramesAction.BlendMode.GetValueOrDefault());
+#pragma warning restore CS0618
                     }
 
                     if (fadeFrames > 0)
@@ -432,6 +477,31 @@ internal static class CutsceneActionCoroutineFactory
                     owner.ArmInputWatch(watch, playToken);
                     break;
                 }
+
+            case WaitSignalCutsceneActionData waitSignalAction:
+                {
+                    string signalName = waitSignalAction.Name;
+                    if (owner.TryConsumeSignal(signalName, playToken))
+                    {
+                        // A signal sent before the action was reached: the sequence goes on in the same update.
+                        owner.EndSignalWait(signalName, playToken, "Signalled", WaitSignalInstruction.SignalReason);
+                        break;
+                    }
+
+                    float timeout = waitSignalAction.TimeoutSeconds.GetValueOrDefault();
+                    var waitSignal = new WaitSignalInstruction(owner, signalName, playToken, timeout > 0f ? WaitFor(owner, timeout) : null);
+                    owner.BeginSignalWait(signalName, playToken);
+                    try
+                    {
+                        yield return waitSignal;
+                    }
+                    finally
+                    {
+                        owner.EndSignalWait(signalName, playToken, waitSignal.State, waitSignal.StopReason);
+                    }
+                }
+
+                break;
 
             case EventCutsceneActionData eventAction:
                 owner.RaiseEvent(eventAction, playToken);
@@ -971,6 +1041,84 @@ internal static class CutsceneActionCoroutineFactory
     {
         Logs.WriteError($"Cutscene action failed: {reason}");
         owner.MarkRuntimeFailure(reason, playToken);
+    }
+
+    /// <summary>Sets the layer and starts the ramp of the explicit form of FadeScreen (ADR-0340).</summary>
+    private static void StartExplicitScreenFade(ScreenEffectService service, FadeScreenCutsceneActionData action)
+    {
+        Color from = action.From.GetValueOrDefault();
+        Color to = action.To.GetValueOrDefault();
+        float duration = Math.Max(0f, action.DurationSeconds);
+        service.Layer = action.Layer.GetValueOrDefault(ScreenEffectLayer.BelowUI);
+        if (action.WipeEdge is { } wipeEdge)
+        {
+            service.StartFade(
+                from.R, from.G, from.B, from.A,
+                to.R, to.G, to.B, to.A,
+                duration,
+                action.BlendMode,
+                wipeEdge,
+                action.WipeFrom.GetValueOrDefault(1f),
+                action.WipeTo.GetValueOrDefault(1f));
+        }
+        else
+        {
+            service.StartFade(
+                from.R, from.G, from.B, from.A,
+                to.R, to.G, to.B, to.A,
+                duration,
+                action.BlendMode);
+        }
+    }
+
+    /// <summary>Sets the layer and starts the ramp of a FadeScreen through a mask texture (ADR-0343).</summary>
+    private static void StartMaskScreenFade(ScreenEffectService service, FadeScreenCutsceneActionData action, Microsoft.Xna.Framework.Graphics.Texture2D texture)
+    {
+        Color from = action.From.GetValueOrDefault();
+        Color to = action.To.GetValueOrDefault();
+        service.Layer = action.Layer.GetValueOrDefault(ScreenEffectLayer.BelowUI);
+        service.StartFade(
+            from.R, from.G, from.B, from.A,
+            to.R, to.G, to.B, to.A,
+            Math.Max(0f, action.DurationSeconds),
+            action.BlendMode,
+            new ScreenTransitionMask(texture),
+            action.MaskFrom.GetValueOrDefault(),
+            action.MaskTo.GetValueOrDefault(),
+            action.MaskSoftness.GetValueOrDefault(FadeScreenCutsceneActionData.DefaultMaskSoftness),
+            action.MaskInvert.GetValueOrDefault());
+    }
+
+    /// <summary>
+    /// Takes a hold on the texture asset of the mask of a FadeScreen and loads its image (ADR-0343), or says why it cannot:
+    /// no running game, no texture asset of that name or id, or an image that cannot be read.
+    /// </summary>
+    private static (AssetHandle<Assets.Textures.Texture> Hold, string Failure) AcquireMaskTexture(FadeScreenCutsceneActionData action, World world)
+    {
+        CasaEngineGame game = world.Game;
+        if (game?.AssetContentManager == null)
+        {
+            return (null, $"FadeScreen: mask '{action.Mask}' needs a running game to read its texture, and this world has none.");
+        }
+
+        AssetHandle<Assets.Textures.Texture> hold = null;
+        try
+        {
+            hold = game.AssetContentManager.Acquire<Assets.Textures.Texture>(GameManager.FindTextureAsset(action.Mask).Id);
+            hold.Asset.Load(game.AssetContentManager);
+            if (hold.Asset.Resource == null)
+            {
+                hold.Dispose();
+                return (null, $"FadeScreen: mask '{action.Mask}' has no image.");
+            }
+
+            return (hold, null);
+        }
+        catch (Exception exception)
+        {
+            hold?.Dispose();
+            return (null, $"FadeScreen: mask '{action.Mask}' cannot be used. {exception.Message}");
+        }
     }
 
     private static ScreenEffectService GetScreenEffectService(World world, CutsceneDirector owner)
@@ -2006,6 +2154,74 @@ internal static class CutsceneActionCoroutineFactory
 
             _elapsed += context.DeltaTime;
             return _elapsed >= _duration;
+        }
+    }
+
+    /// <summary>
+    /// Completes when the ramp of the service that was current when this instruction was built is over, or when another
+    /// ramp or overlay replaced it (<see cref="ScreenEffectService.RampSerial"/>, ADR-0340). It keeps no clock of its own:
+    /// the service is advanced by whatever draws it.
+    /// </summary>
+    private sealed class WaitForScreenRampInstruction : ICoroutineInstruction
+    {
+        private readonly ScreenEffectService _service;
+        private readonly int _rampSerial;
+
+        public WaitForScreenRampInstruction(ScreenEffectService service)
+        {
+            _service = service;
+            _rampSerial = service.RampSerial;
+        }
+
+        public bool IsCompleted(CoroutineUpdateContext context)
+            => !_service.IsFading || _service.RampSerial != _rampSerial;
+    }
+
+    /// <summary>
+    /// Completes when the director holds a signal of its name for its play (ADR-0344), or when its delay, if any, is over.
+    /// Checked once per update of the director, on either clock. Allocation free.
+    /// </summary>
+    private sealed class WaitSignalInstruction : ICoroutineInstruction
+    {
+        public const string SignalReason = "Signal";
+        public const string TimeoutReason = "Timeout";
+
+        private readonly CutsceneDirector _owner;
+        private readonly string _name;
+        private readonly int _playToken;
+        private readonly ICoroutineInstruction _timeout;
+
+        public WaitSignalInstruction(CutsceneDirector owner, string name, int playToken, ICoroutineInstruction timeout)
+        {
+            _owner = owner;
+            _name = name;
+            _playToken = playToken;
+            _timeout = timeout;
+        }
+
+        /// <summary>Waiting, Signalled or TimedOut.</summary>
+        public string State { get; private set; } = "Waiting";
+
+        /// <summary>Null while waiting and when the wait was cut short (stop, replaced play); then Signal or Timeout.</summary>
+        public string StopReason { get; private set; }
+
+        public bool IsCompleted(CoroutineUpdateContext context)
+        {
+            if (_owner.TryConsumeSignal(_name, _playToken))
+            {
+                State = "Signalled";
+                StopReason = SignalReason;
+                return true;
+            }
+
+            if (_timeout != null && _timeout.IsCompleted(context))
+            {
+                State = "TimedOut";
+                StopReason = TimeoutReason;
+                return true;
+            }
+
+            return false;
         }
     }
 

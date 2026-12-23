@@ -27,7 +27,7 @@ namespace CasaEngine.Tests.Rendering;
 /// with its target evicted after a size change. Skipped where no device can be created.
 /// </summary>
 [Collection(GpuDeviceCollection.Name)]
-public class SceneDepthPrepassGpuTests
+public partial class SceneDepthPrepassGpuTests
 {
     private const int Size = 64;
     private const float Background = SceneDepthPrepass.BackgroundDepth;

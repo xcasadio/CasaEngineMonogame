@@ -164,6 +164,14 @@ internal static class EditorAssetJsonSerializer
         }
     }
 
+    private static JObject SaveAxisDeadZone(AxisDeadZone axisDeadZone)
+        => new()
+        {
+            ["shape"] = axisDeadZone.Shape.ToString(),
+            ["lower"] = axisDeadZone.Lower,
+            ["upper"] = axisDeadZone.Upper,
+        };
+
     private static void SaveInputMapping(InputMapping inputMapping, JObject node)
     {
         SaveObjectBase(inputMapping, node);
@@ -174,6 +182,12 @@ internal static class EditorAssetJsonSerializer
         node.Add("invert", inputMapping.Invert);
         node.Add("dead_zone", inputMapping.DeadZone);
 
+        // ADR-0342: only written when there is one, so an entry without it saves as it always did.
+        if (inputMapping.AxisDeadZone != null)
+        {
+            node.Add("axis_dead_zone", SaveAxisDeadZone(inputMapping.AxisDeadZone));
+        }
+
         var keyButtonNode = new JObject();
         SaveKeyButton(inputMapping.KeyButton, keyButtonNode);
         node.Add("key_button", keyButtonNode);
@@ -181,6 +195,42 @@ internal static class EditorAssetJsonSerializer
         var alternativeKeyButtonNode = new JObject();
         SaveKeyButton(inputMapping.AlternativeKeyButton, alternativeKeyButtonNode);
         node.Add("alternative_key_button", alternativeKeyButtonNode);
+
+        // ADR-0336: only written when there is one, so a mapping without extra bindings saves as it always did.
+        if (inputMapping.AdditionalBindings.Count > 0)
+        {
+            var bindingsNode = new JArray();
+            foreach (var binding in inputMapping.AdditionalBindings)
+            {
+                var bindingNode = new JObject();
+                if (binding.IsHalfAxis)
+                {
+                    bindingNode.Add("analog_axis", binding.AnalogAxis.ToString());
+                    bindingNode.Add("invert", binding.Invert);
+                    bindingNode.Add("dead_zone", binding.DeadZone);
+
+                    // ADR-0338: only written when it is not the default, so an older binding saves as it was.
+                    if (binding.ReleaseThreshold != InputBinding.DefaultReleaseThreshold)
+                    {
+                        bindingNode.Add("release_threshold", binding.ReleaseThreshold);
+                    }
+
+                    // ADR-0342: only written when there is one.
+                    if (binding.AxisDeadZone != null)
+                    {
+                        bindingNode.Add("axis_dead_zone", SaveAxisDeadZone(binding.AxisDeadZone));
+                    }
+                }
+                else
+                {
+                    SaveKeyButton(binding.KeyButton, bindingNode);
+                }
+
+                bindingsNode.Add(bindingNode);
+            }
+
+            node.Add("additional_bindings", bindingsNode);
+        }
     }
 
     private static void SaveKeyButton(KeyButton keyButton, JObject node)
@@ -593,6 +643,11 @@ internal static class EditorAssetJsonSerializer
             node.Add("focus_wrap", UIScreenFocusWrapNames.ToName(uiScreenAsset.FocusWrap));
         }
 
+        if (uiScreenAsset.NavigationDirections != UIScreenNavigationDirections.All)
+        {
+            node.Add("navigation_directions", UIScreenNavigationDirectionsNames.ToName(uiScreenAsset.NavigationDirections));
+        }
+
         if (!string.IsNullOrWhiteSpace(uiScreenAsset.CancelCommand))
         {
             node.Add("cancel_command", uiScreenAsset.CancelCommand);
@@ -617,6 +672,11 @@ internal static class EditorAssetJsonSerializer
             }
 
             node.Add("focus_markers", markersNode);
+        }
+
+        if (uiScreenAsset.HideFocusMarkersWhileBlocked)
+        {
+            node.Add("hide_focus_markers_while_blocked", true);
         }
 
         if (uiScreenAsset.Fonts.Count > 0)
@@ -698,6 +758,11 @@ internal static class EditorAssetJsonSerializer
             node.Add("target", action.Target);
         }
 
+        if (!string.IsNullOrWhiteSpace(action.Property))
+        {
+            node.Add("property", action.Property);
+        }
+
         if (action.Layer is { } layer)
         {
             node.Add("layer", layer.ToString());
@@ -712,10 +777,18 @@ internal static class EditorAssetJsonSerializer
         {
             node.Add("from", SaveFadeColor(from));
         }
+        else if (action.AnimationFrom is { } animationFrom)
+        {
+            node.Add("from", SaveAnimationValue(animationFrom));
+        }
 
         if (action.To is { } to)
         {
             node.Add("to", SaveFadeColor(to));
+        }
+        else if (action.AnimationTo is { } animationTo)
+        {
+            node.Add("to", SaveAnimationValue(animationTo));
         }
 
         if (action.DurationSeconds is { } durationSeconds)
@@ -723,8 +796,43 @@ internal static class EditorAssetJsonSerializer
             node.Add("duration_seconds", durationSeconds);
         }
 
+        if (action.DelaySeconds is { } delaySeconds)
+        {
+            node.Add("delay_seconds", delaySeconds);
+        }
+
+        if (!string.IsNullOrWhiteSpace(action.Easing))
+        {
+            node.Add("easing", action.Easing);
+        }
+
         return node;
     }
+
+    /// <summary>
+    /// A whole number is written as an integer, so that a colour stays <c>[255, 128, 0]</c> and reads back the same
+    /// (ADR-0334).
+    /// </summary>
+    private static JToken SaveAnimationValue(UIScreenAnimationValue value)
+    {
+        if (!value.IsArray)
+        {
+            return SaveAnimationNumber(value.Components[0]);
+        }
+
+        var components = new JArray();
+        foreach (float component in value.Components)
+        {
+            components.Add(SaveAnimationNumber(component));
+        }
+
+        return components;
+    }
+
+    private static JToken SaveAnimationNumber(float number)
+        => float.IsFinite(number) && number == MathF.Round(number) && MathF.Abs(number) < 1e9f
+            ? new JValue((long)number)
+            : new JValue(number);
 
     /// <summary>The fourth value is only written when it is not the opaque one <c>[r, g, b]</c> stands for.</summary>
     private static JArray SaveFadeColor(Color color)

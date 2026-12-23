@@ -442,8 +442,9 @@ public sealed class RenderPipeline : IDisposable
 
             // The colour pipeline is read ahead, like the shadow settings, because it decides how the view's target is
             // bound. Legacy (the default) never takes the HDR path: every line below behaves as before it existed.
+            var colorMode = ResolveColorPipelineMode(view);
             var colorPlan = ColorPipelinePlanner.Plan(new ColorPipelineInputs(
-                (view.EnvironmentOverride ?? view.World.EnvironmentSettings).ColorPipeline.Mode,
+                colorMode,
                 view.ClearColorBuffer,
                 viewRectangle.Width <= 0 || viewRectangle.Height <= 0,
                 view.Surface.IsBackBuffer,
@@ -771,6 +772,29 @@ public sealed class RenderPipeline : IDisposable
     }
 
     // ---- Linear HDR colour pipeline (ADR-0105) ----
+
+    /// <summary>
+    /// The colour pipeline a view asks for, except for a view drawn in two resolutions (ADR-0333 D9): it renders with the legacy
+    /// pipeline, and a <c>LinearHdr</c> request (an environment override at run time; the world itself is refused at load) is
+    /// ignored, with one warning per view.
+    /// </summary>
+    internal static ColorPipelineMode ResolveColorPipelineMode(RenderView view)
+    {
+        var mode = (view.EnvironmentOverride ?? view.World.EnvironmentSettings).ColorPipeline.Mode;
+        if (mode != ColorPipelineMode.LinearHdr
+            || view.Presenter is not VirtualResolutionPresenter { Mode: Configuration.Project.VirtualResolutionMode.LayeredIntegerFit })
+        {
+            return mode;
+        }
+
+        if (!view.LayeredLinearHdrWarningLogged)
+        {
+            view.LayeredLinearHdrWarningLogged = true;
+            Logs.WriteWarning($"[ColorPipeline] View '{view.Name}' is drawn in two resolutions (LayeredIntegerFit, ADR-0333), which uses the legacy colour pipeline only: its LinearHdr request is ignored.");
+        }
+
+        return ColorPipelineMode.Legacy;
+    }
 
     private bool HasTonemapShader()
     {

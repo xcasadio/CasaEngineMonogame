@@ -219,7 +219,7 @@ public sealed class DataDrivenScreenAnimationTests : IDisposable
 
         var error = LoadFails(envelope);
 
-        Assert.Contains("only 'play_sound', 'fade_screen', 'wait_fade' and 'play_animation' can run when a screen opens.", error);
+        Assert.Contains("only 'play_sound', 'fade_screen', 'wait_fade', 'animate', 'wait_animations' and 'play_animation' can run when a screen opens.", error);
     }
 
     [Fact]
@@ -235,7 +235,7 @@ public sealed class DataDrivenScreenAnimationTests : IDisposable
     {
         var error = LoadFails(Envelope(commands: new JArray(Command("Play", Action("open_screen", "Options"), Action("wait_fade")))));
 
-        Assert.Contains("only 'play_sound', 'fade_screen' and 'play_animation' can come before a wait.", error);
+        Assert.Contains("only 'play_sound', 'fade_screen', 'animate' and 'play_animation' can come before a wait.", error);
     }
 
     // ---- Playback ----

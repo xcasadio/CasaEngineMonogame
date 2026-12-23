@@ -1,10 +1,13 @@
-# ADR-0321: Data-driven UI screens declare animations and input commands
+# ADR-0345: Data-driven UI screens declare animation trees and input commands
 
 - **Status**: Accepted
 - **Date**: 2026-12-22
 - **Source**: OpenSpec change `openspec/changes/add-ui-screen-animations` (design decision 8), and the author's answers of 2026-12-22 recorded in its `proposal.md`
 
 ## Context
+
+- Numbered ADR-0321 until 2026-12-23: origin/main had published another decision (fog settings) under that number in the meantime, and this record took the next free number when the two lines merged.
+- ADR-0334, accepted on origin/main the same day, gives screens `animate` and `wait_animations`: one flat property animation per action, a wait that holds the list and blocks the input, and no nested sequence. The author kept both on 2026-12-23. This record covers what ADR-0334 leaves out: a whole animation tree (sequences, nested groups, repeats) that plays without holding the list, a command started by its end, and commands started by a named input, which keep running while the tree plays.
 
 - A data-driven screen (`DataDrivenScreen`, ADR-0078 to ADR-0082) could not play an animation, react to an input other than Submit and Cancel, or chain an action to the end of a duration. MGUI already has a time-driven animation engine and a JSON document for a whole animation tree (`UIAnimationSerializer`), but those animations only start from code; ADR-0011 of MGUI keeps XAML triggers and declarative storyboards out of scope.
 - The need comes from the menus of a converted game (title screen: entrance slides, blinking text, exit on one precise button or on its own after a delay). It is stated generically: nothing specific to that game enters the engine or the editor.

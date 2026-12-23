@@ -28,7 +28,7 @@ Responsabilité :
 - référencer le fichier source XAML et les métadonnées d'édition minimales
 - s'intégrer au catalogue d'assets et au cycle open/save/reload du projet
 
-Contenu (clés JSON lues par `UIScreenAsset.Load`) : `source_xaml_file` (`SourceXamlFile`), `theme_name` (`ThemeName`), `preview_resolution` (`PreviewResolution`, défaut 1920x1080), `resource_files` (`ResourceFiles`), `design_time_data_file` (`DesignTimeDataFile`, lu par l'éditeur seulement). Il porte aussi les champs de screen data-driven (commandes, focus, polices, modal) lus par `DataDrivenScreen` ; ils ne concernent pas l'édition, sauf `ui_animations` et `input_commands` (ADR-0321) : l'éditeur les conserve à l'enregistrement et l'aperçu peut jouer une animation déclarée.
+Contenu (clés JSON lues par `UIScreenAsset.Load`) : `source_xaml_file` (`SourceXamlFile`), `theme_name` (`ThemeName`), `preview_resolution` (`PreviewResolution`, défaut 1920x1080), `resource_files` (`ResourceFiles`), `design_time_data_file` (`DesignTimeDataFile`, lu par l'éditeur seulement). Il porte aussi les champs de screen data-driven (commandes, focus, polices, modal) lus par `DataDrivenScreen` ; ils ne concernent pas l'édition, sauf `ui_animations` et `input_commands` (ADR-0345) : l'éditeur les conserve à l'enregistrement et l'aperçu peut jouer une animation déclarée.
 
 Cette couche ne contient pas l'arbre éditable du screen, ni la logique de preview, et ne dépend pas des contrôles runtime MGUI.
 

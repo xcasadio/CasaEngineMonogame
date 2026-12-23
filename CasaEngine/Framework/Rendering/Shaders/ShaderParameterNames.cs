@@ -100,6 +100,34 @@ public static class ShaderParameterNames
     /// <summary>1 when the environment cube already holds linear light (a cube built from a .hdr panorama).</summary>
     public const string EnvironmentCubeIsLinear = "EnvironmentCubeIsLinear";
 
+    // --- Fog (ADR-0321): declared by the lit shaders (Fog.fxh), bound by EnvironmentShaderBinder ---
+    /// <summary>Fog mode as a float: 0 = off, 1 = linear, 2 = exponential, 3 = exponential squared.</summary>
+    public const string FogMode = "FogMode";
+    /// <summary>Fog colour, in the colour space of the output (decoded to linear light when the view draws through the HDR target).</summary>
+    public const string FogColor = "FogColor";
+    /// <summary>x = start, y = end, z = density, w = maximum opacity.</summary>
+    public const string FogDistanceParameters = "FogDistanceParameters";
+    /// <summary>x = 1 when the height attenuation is on, y = height, z = falloff rate.</summary>
+    public const string FogHeightParameters = "FogHeightParameters";
+
+    // --- Depth warp (ADR-0322): declared by the effects that draw geometry (DepthWarp.fxh), written at every draw by DepthWarpShaderBinder ---
+    /// <summary>xyz = eye of the camera of the view, w = warp strength (0 disables the warp).</summary>
+    public const string WarpEyeStrength = "WarpEyeStrength";
+    /// <summary>xyz = unit forward axis of the camera of the view, w = pivot height.</summary>
+    public const string WarpForwardPivot = "WarpForwardPivot";
+    /// <summary>The Y row of the view-projection matrix of the pass being drawn.</summary>
+    public const string WarpViewProjRowY = "WarpViewProjRowY";
+
+    // --- Texture coordinate transform of materials (ADR-0324): declared by UvTransform.fxh, written by UvTransformShaderBinder ---
+    /// <summary>xy = scale, zw = offset of the vertex texture coordinates: uv * xy + zw.</summary>
+    public const string UvTransform = "UvTransform";
+
+    /// <summary>xy = minimum, zw = size of the wrap sub-rectangle of the texture coordinates (ADR-0325); a size of 0 means no wrap.</summary>
+    public const string UvWrapRect = "UvWrapRect";
+
+    /// <summary>xy = lower bound, zw = upper bound of the wrapped texture coordinates, half a texel inside the sub-rectangle.</summary>
+    public const string UvWrapClamp = "UvWrapClamp";
+
     // --- Lighting ---
     public const string AmbientColor = "AmbientColor";
     public const string ActiveDirectionalLightCount = "ActiveDirectionalLightCount";

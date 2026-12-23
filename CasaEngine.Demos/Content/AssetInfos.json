@@ -1199,6 +1199,12 @@
       "asset_type": "sound"
     },
     {
+      "id": "dba0b624-4ac3-4fb6-90a2-5c29b2ee69e5",
+      "name": "entity_shift_speaker",
+      "file_name": "Audio\\entity_shift_speaker.sound",
+      "asset_type": "sound"
+    },
+    {
       "id": "7c9e5d31-4b62-4a08-8e17-2f6ba0c4d5e9",
       "name": "racing_game_music",
       "file_name": "Audio\\racing_game_music.sound",

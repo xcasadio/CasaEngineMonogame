@@ -1,4 +1,5 @@
 using System.Text.Json;
+using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.Remote;
 using CasaEngine.Editor.Remote.Protocol;
 using CasaEngine.Framework.Assets;
@@ -208,6 +209,59 @@ public sealed class EditorRemoteMaterialCommandsTests : IDisposable
 
         _host.MaterialSetError = "'alpha_cutoff' must be within [0, 1].";
         Assert.Equal(RemoteErrorCodes.InvalidParams, Call("material.set_property", new { asset = id.ToString(), property = "alpha_cutoff", value = 5 }).Error!.Code);
+    }
+
+    [Fact]
+    public void SetRenderStates_MergesTheGivenStates_WithTheCurrentOnes_AndReturnsThem()
+    {
+        Guid id = Catalog("Materials/Road.material");
+        _host.MaterialRenderStates = new MaterialAssetInspectorPanel.RenderStateSnapshot("Opaque", "Default", "CullCounterClockwise", "AnisotropicClamp", 0f, 0f);
+
+        JsonElement result = Ok(Call("material.set_render_states", new { asset = id.ToString(), rasterizer_state = "cullnone", depth_bias = -2e-5, slope_scale_depth_bias = -1 }));
+
+        var set = Assert.Single(_host.MaterialRenderStateSets);
+        Assert.Equal(id, set.AssetId);
+        Assert.Equal(new MaterialAssetInspectorPanel.RenderStateSnapshot("Opaque", "Default", "CullNone", "AnisotropicClamp", -2e-5f, -1f), set.States);
+        Assert.Single(_host.OpenedAssets);
+        JsonElement states = result.GetProperty("render_states");
+        Assert.Equal("CullNone", states.GetProperty("rasterizer_state").GetString());
+        Assert.Equal(-2e-5f, states.GetProperty("depth_bias").GetSingle());
+        Assert.Equal("AnisotropicClamp", states.GetProperty("sampler_state").GetString());
+
+        // An omitted bias term keeps its value.
+        Ok(Call("material.set_render_states", new { asset = id.ToString(), sampler_state = "PointWrap" }));
+        Assert.Equal(new MaterialAssetInspectorPanel.RenderStateSnapshot("Opaque", "Default", "CullNone", "PointWrap", -2e-5f, -1f), _host.MaterialRenderStateSets[1].States);
+    }
+
+    [Fact]
+    public void SetRenderStates_RefusesEmptyCalls_UnknownNames_AndOutOfBoundNumbers_WithoutChangingAnything()
+    {
+        Guid id = Catalog("Materials/Road.material");
+        _host.MaterialRenderStates = new MaterialAssetInspectorPanel.RenderStateSnapshot("Opaque", "Default", "CullCounterClockwise", "AnisotropicClamp", 0f, 0f);
+
+        Assert.Equal(RemoteErrorCodes.InvalidParams, Call("material.set_render_states", new { asset = id.ToString() }).Error!.Code);
+        Assert.Equal(RemoteErrorCodes.InvalidParams, Call("material.set_render_states", new { asset = id.ToString(), rasterizer_state = "Wireframe" }).Error!.Code);
+        Assert.Equal(RemoteErrorCodes.InvalidParams, Call("material.set_render_states", new { asset = id.ToString(), blend_state = "Opaque", depth_bias = 1.5 }).Error!.Code);
+        Assert.Equal(RemoteErrorCodes.InvalidParams, Call("material.set_render_states", new { asset = id.ToString(), slope_scale_depth_bias = -101 }).Error!.Code);
+        Assert.Equal(RemoteErrorCodes.InvalidParams, Call("material.set_render_states", new { asset = id.ToString(), depth_bias = "small" }).Error!.Code);
+        Assert.Empty(_host.MaterialRenderStateSets);
+
+        _host.IsPlaySessionActive = true;
+        Assert.Equal(RemoteErrorReasons.PlayModeActive, Call("material.set_render_states", new { asset = id.ToString(), depth_bias = -1e-4 }).Error!.Data!.Reason);
+        Assert.Empty(_host.MaterialRenderStateSets);
+    }
+
+    [Fact]
+    public void Get_ReturnsTheRenderStates()
+    {
+        Guid id = Catalog("Materials/Road.material");
+        _host.MaterialRenderStates = new MaterialAssetInspectorPanel.RenderStateSnapshot("AlphaBlend", "Read", "CullNone", "PointClamp", -1e-4f, -2f);
+
+        JsonElement states = Ok(Call("material.get", new { asset = id.ToString() })).GetProperty("render_states");
+
+        Assert.Equal("AlphaBlend", states.GetProperty("blend_state").GetString());
+        Assert.Equal("Read", states.GetProperty("depth_stencil_state").GetString());
+        Assert.Equal(-2f, states.GetProperty("slope_scale_depth_bias").GetSingle());
     }
 
     [Fact]

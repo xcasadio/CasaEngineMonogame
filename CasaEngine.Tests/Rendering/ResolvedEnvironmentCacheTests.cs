@@ -33,6 +33,9 @@ public class ResolvedEnvironmentCacheTests
     public void Resolve_FollowsTheWorldOfTheView()
     {
         var firstWorld = new World();
+        // Every CopyFrom increments the version (ADR-0321): the first world takes one copy of the defaults too, so both settings
+        // have the same version and are clean when the view changes world.
+        firstWorld.EnvironmentSettings.CopyFrom(new WorldEnvironmentSettings());
         var view = new RenderView(firstWorld, new PerspectiveCameraComponent(), new StubRenderSurface());
         Assert.Equal(EnvironmentResolver.LegacyAmbientColor, EnvironmentResolver.Resolve(view).AmbientColor);
 

@@ -10,18 +10,23 @@
   "resource_files": [],
   "default_focus": "btnStart",
   "focus_wrap": "vertical",
+  "navigation_directions": "vertical",
   "move_command": "Move",
   "on_open_command": "Open",
   "focus_markers": [
     { "element": "btnFade", "marker": "cursorFade" }
   ],
+  "hide_focus_markers_while_blocked": true,
   "fonts": [ "pixel-block" ],
   "ui_commands": [
     {
       "name": "Open",
       "actions": [
         { "type": "fade_screen", "layer": "AboveUI", "blend_mode": "Subtractive", "from": [ 255, 255, 255 ], "to": [ 0, 0, 0 ], "duration_seconds": 0.75 },
-        { "type": "wait_fade" }
+        { "type": "wait_fade" },
+        { "type": "animate", "target": "Choices", "property": "Opacity", "from": 0, "to": 1, "duration_seconds": 0.6, "easing": "QuadOut" },
+        { "type": "animate", "target": "Choices", "property": "RenderTransform.Translation", "from": [ 0, 8 ], "to": [ 0, 0 ], "duration_seconds": 0.6, "easing": "QuadOut" },
+        { "type": "wait_animations" }
       ]
     },
     {

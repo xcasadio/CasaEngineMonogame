@@ -17,16 +17,19 @@ namespace CasaEngine.Demos.Demos;
 /// Plays one cutscene asset on two entities at the same time. The asset declares a role, <c>attacker</c>, and its
 /// actions target <c>$attacker</c> instead of an entity name: each play binds the role to its own entity. The two plays run
 /// on two directors of the world, because a director plays one cutscene at a time. An Event action tells the game that the
-/// attacker has arrived, and the demo answers by changing the tint of that attacker.
+/// attacker has arrived, and the demo answers by changing the tint of that attacker. A second Event asks the player, and
+/// a WaitSignal action holds the play until the game answers with <see cref="CutsceneDirector.Signal"/>.
 /// <para/>
 /// Types to look at: <see cref="CutsceneAsset"/> (<see cref="CutsceneAsset.Roles"/>), <see cref="CutsceneDirector"/>
 /// (<see cref="CutsceneDirector.Play(CutsceneAsset, IReadOnlyDictionary{string, Entity})"/> and
 /// <see cref="CutsceneDirector.EventRaised"/>), <see cref="WorldRuntimeSystems.CreateCutsceneDirector"/> and
-/// <see cref="EventCutsceneActionData"/>.
+/// <see cref="EventCutsceneActionData"/>, <see cref="WaitSignalCutsceneActionData"/> and <see cref="CutsceneDirector.Signal"/>.
 /// </summary>
 public sealed class CutsceneRolesDemo : Demo
 {
     private const string AttackerRole = "attacker";
+    private const string AnswerAction = "Cutscene.Answer";
+    private const string AnswerSignal = "answered";
     private static readonly Vector3 Target = new(4f, 0.5f, 0f);
     private static readonly Color FlashColor = new(236, 190, 46);
 
@@ -35,26 +38,31 @@ public sealed class CutsceneRolesDemo : Demo
     private World? _world;
     private CutsceneAsset? _cutsceneAsset;
     private bool _autoPlayPending;
+    private string _askText = string.Empty;
 
     public override string Title => "Cutscene roles demo";
 
     public override string Description =>
         "One cutscene asset plays on two cubes at once. The asset targets a role, $attacker, and each play binds it to " +
         "its own cube; two extra directors of the world run the two plays. An Event action tells the demo that the " +
-        "cube has arrived, and the demo flashes that cube.";
+        "cube has arrived, and the demo flashes that cube. Then each play asks the player and waits: a WaitSignal " +
+        "action holds it until the demo signals \"answered\".";
 
     public override IReadOnlyList<DemoControl> Controls { get; } = new DemoControl[]
     {
         DemoControl.ForActions("restart both plays from the start", "Cutscene.Restart"),
         DemoControl.ForActions("stop both plays where they are", "Cutscene.Stop"),
         DemoControl.ForActions("put the cubes back on their start marker and restart", "Cutscene.Reset"),
+        DemoControl.ForActions("answer the cubes that wait: signal \"answered\" to their plays", AnswerAction),
     };
 
     public override IReadOnlyList<string> Highlights { get; } = new[]
     {
         "The asset names a role, not an entity: the same data drives the red cube and the blue one.",
         "The two cubes move at different speeds because each play has its own director and clock.",
-        "Each cube flashes gold when its Event action raises \"arrived\", then goes back to its colour.",
+        "Each cube flashes gold when its Event action raises \"arrived\".",
+        "Then its play raises \"ask\" and waits on a WaitSignal action: the cube stays gold until the answer key is pressed.",
+        "The answer only goes to the plays that asked: a signal sent earlier would be kept, and would let the wait go at once.",
     };
 
     public override string DocumentationPath => "docs/engine/cutscene_commandes_sequentielles_async_coroutine.md";
@@ -74,6 +82,7 @@ public sealed class CutsceneRolesDemo : Demo
         _world.AddEntity(CreateGround(graphicsDevice));
 
         _cutsceneAsset = CreateAsset();
+        _askText = "Press " + DemoBindingText.KeyboardText([DemoInput.Describe(game, AnswerAction)]) + " to continue";
         _autoPlayPending = true;
     }
 
@@ -105,9 +114,32 @@ public sealed class CutsceneRolesDemo : Demo
         {
             for (int index = 0; index < _lanes.Count; index++)
             {
-                _lanes[index].Director.Stop();
+                _lanes[index].Stop();
             }
         }
+
+        // The game holds the sequence: a lane that asked gets the signal its WaitSignal action waits for.
+        if (DemoInput.WasPressed(_game, AnswerAction))
+        {
+            for (int index = 0; index < _lanes.Count; index++)
+            {
+                _lanes[index].Answer();
+            }
+        }
+    }
+
+    public override void PostDraw(CasaEngineGame game, GameTime gameTime)
+    {
+        var spriteBatch = game.Renderer2DComponent?.SpriteBatch;
+        if (spriteBatch == null || !IsAnyLaneAsking())
+        {
+            return;
+        }
+
+        var font = game.FontSystem.GetFont(24);
+        spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
+        font.DrawText(spriteBatch, _askText, new Vector2(20f, 20f), Color.White);
+        spriteBatch.End();
     }
 
     public override void Clean()
@@ -123,6 +155,7 @@ public sealed class CutsceneRolesDemo : Demo
         _world = null;
         _game = null;
         _autoPlayPending = false;
+        _askText = string.Empty;
     }
 
     // The asset, built in code here so that the demo does not depend on a file: the same data is what a .cutscene file holds,
@@ -144,7 +177,10 @@ public sealed class CutsceneRolesDemo : Demo
                         TimeoutSeconds = 15f,
                     },
                     new EventCutsceneActionData { Name = "arrived", Payload = "gold" },
-                    new WaitCutsceneActionData { Seconds = 1.2f },
+                    new WaitCutsceneActionData { Seconds = 0.6f },
+                    new EventCutsceneActionData { Name = "ask" },
+                    // Held until the game calls Signal("answered"); no timeout, so the play waits for the player.
+                    new WaitSignalCutsceneActionData { Name = AnswerSignal },
                     new EventCutsceneActionData { Name = "done" },
                 },
             },
@@ -163,6 +199,19 @@ public sealed class CutsceneRolesDemo : Demo
 
         _autoPlayPending = false;
         PlayFromStart();
+    }
+
+    private bool IsAnyLaneAsking()
+    {
+        for (int index = 0; index < _lanes.Count; index++)
+        {
+            if (_lanes[index].IsAsking)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void PlayFromStart()
@@ -254,9 +303,29 @@ public sealed class CutsceneRolesDemo : Demo
 
         public CutsceneDirector Director { get; }
 
+        /// <summary>True from the "ask" event of the play until the lane is answered or the play restarts.</summary>
+        public bool IsAsking { get; private set; }
+
+        public void Stop()
+        {
+            Director.Stop();
+            IsAsking = false;
+        }
+
+        // Only a play that asked gets the signal: a signal sent before its WaitSignal action would be kept and let it go at once.
+        public void Answer()
+        {
+            if (IsAsking)
+            {
+                IsAsking = false;
+                Director.Signal(AnswerSignal);
+            }
+        }
+
         public void PlayFromStart(CutsceneAsset asset)
         {
             Director.Stop();
+            IsAsking = false;
             _material.DiffuseColor = _baseColor;
             if (Entity.RootComponent != null)
             {
@@ -274,7 +343,8 @@ public sealed class CutsceneRolesDemo : Demo
             world?.RuntimeSystems.ReleaseCutsceneDirector(Director);
         }
 
-        // The game decides what an event means: here "arrived" flashes the cube in the colour of its payload, "done" undoes it.
+        // The game decides what an event means: here "arrived" flashes the cube in the colour of its payload, "ask" waits for
+        // the player, "done" puts the colour back.
         private void OnEvent(in CutsceneEventNotification notification)
         {
             Logs.WriteInfo($"[CutsceneRolesDemo] {_name}: event '{notification.Name}' payload '{notification.Payload}' at {notification.ElapsedSeconds:0.00} s");
@@ -282,6 +352,9 @@ public sealed class CutsceneRolesDemo : Demo
             {
                 case "arrived":
                     _material.DiffuseColor = string.Equals(notification.Payload, "gold", StringComparison.Ordinal) ? FlashColor : Color.White;
+                    break;
+                case "ask":
+                    IsAsking = true;
                     break;
                 case "done":
                     _material.DiffuseColor = _baseColor;

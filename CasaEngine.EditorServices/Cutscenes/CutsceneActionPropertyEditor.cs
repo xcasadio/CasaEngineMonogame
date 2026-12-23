@@ -68,8 +68,11 @@ public static class CutsceneActionPropertyEditor
         {
             PlaySoundCutsceneActionData playSound => playSound.FormatErrors,
             PlayMusicCutsceneActionData playMusic => playMusic.FormatErrors,
+            FadeScreenCutsceneActionData fadeScreen => fadeScreen.FormatErrors,
+#pragma warning disable CS0618 // ADR-0341: the engine still reads, writes and runs the deprecated frame actions.
             WaitFramesCutsceneActionData waitFrames => waitFrames.FormatErrors,
             FadeScreenFramesCutsceneActionData fadeScreenFrames => fadeScreenFrames.FormatErrors,
+#pragma warning restore CS0618
             ShowSpriteCutsceneActionData showSprite => showSprite.FormatErrors,
             HideSpriteCutsceneActionData hideSprite => hideSprite.FormatErrors,
             PlayVideoSpriteCutsceneActionData playVideoSprite => playVideoSprite.FormatErrors,
@@ -82,6 +85,7 @@ public static class CutsceneActionPropertyEditor
             AtCutsceneActionData at => at.FormatErrors,
             ExitOnInputCutsceneActionData exitOnInput => exitOnInput.FormatErrors,
             EventCutsceneActionData eventAction => eventAction.FormatErrors,
+            WaitSignalCutsceneActionData waitSignal => waitSignal.FormatErrors,
             PlayClipCutsceneActionData playClip => playClip.FormatErrors,
             FaceEntityCutsceneActionData faceEntity => faceEntity.FormatErrors,
             MoveRelativeCutsceneActionData moveRelative => moveRelative.FormatErrors,
@@ -149,14 +153,30 @@ public static class CutsceneActionPropertyEditor
             ],
             [CutsceneActionTypes.FadeScreen] =
             [
-                Channel<FadeScreenCutsceneActionData>("r", a => a.R, (a, v) => a.R = v),
-                Channel<FadeScreenCutsceneActionData>("g", a => a.G, (a, v) => a.G = v),
-                Channel<FadeScreenCutsceneActionData>("b", a => a.B, (a, v) => a.B = v),
+                // Editing a channel asks for the colour-only form; editing a key of the explicit form (ADR-0340) leaves it,
+                // so that the save writes no r, g, b next to from and to.
+                Channel<FadeScreenCutsceneActionData>("r", a => a.R, (a, v) => { a.R = v; a.HasColourChannels = true; }),
+                Channel<FadeScreenCutsceneActionData>("g", a => a.G, (a, v) => { a.G = v; a.HasColourChannels = true; }),
+                Channel<FadeScreenCutsceneActionData>("b", a => a.B, (a, v) => { a.B = v; a.HasColourChannels = true; }),
                 Number<FadeScreenCutsceneActionData>("duration_seconds", a => a.DurationSeconds, (a, v) => a.DurationSeconds = v).Within(0),
                 Choice<FadeScreenCutsceneActionData, SpriteBlendMode>("blend_mode", a => a.BlendMode, (a, v) => a.BlendMode = v),
+                NullableColor<FadeScreenCutsceneActionData>("from", a => a.From, (a, v) => { a.From = v; a.HasColourChannels = false; }),
+                NullableColor<FadeScreenCutsceneActionData>("to", a => a.To, (a, v) => { a.To = v; a.HasColourChannels = false; }),
+                NullableChoice<FadeScreenCutsceneActionData, ScreenEffectLayer>("layer", a => a.Layer, (a, v) => { a.Layer = v; a.HasColourChannels = false; }),
+                NullableChoice<FadeScreenCutsceneActionData, ScreenWipeEdge>("wipe_edge", a => a.WipeEdge, (a, v) => { a.WipeEdge = v; a.HasColourChannels = false; }),
+                NullableNumber<FadeScreenCutsceneActionData>("wipe_from", a => a.WipeFrom, (a, v) => { a.WipeFrom = v; a.HasColourChannels = false; }).Within(0, 1),
+                NullableNumber<FadeScreenCutsceneActionData>("wipe_to", a => a.WipeTo, (a, v) => { a.WipeTo = v; a.HasColourChannels = false; }).Within(0, 1),
+                // The keys of a transition through a mask (ADR-0343) belong to the explicit form too. An empty mask is no
+                // mask: the save then writes no mask key, rather than an empty one that the loader refuses.
+                Text<FadeScreenCutsceneActionData>("mask", a => a.Mask ?? string.Empty, (a, v) => { a.Mask = string.IsNullOrEmpty(v) ? null : v; a.HasColourChannels = false; }).Means(CutsceneActionPropertySemantic.Texture),
+                NullableNumber<FadeScreenCutsceneActionData>("mask_from", a => a.MaskFrom, (a, v) => { a.MaskFrom = v; a.HasColourChannels = false; }).Within(0, 1),
+                NullableNumber<FadeScreenCutsceneActionData>("mask_to", a => a.MaskTo, (a, v) => { a.MaskTo = v; a.HasColourChannels = false; }).Within(0, 1),
+                NullableNumber<FadeScreenCutsceneActionData>("mask_softness", a => a.MaskSoftness, (a, v) => { a.MaskSoftness = v; a.HasColourChannels = false; }).Within(0, 1),
+                NullableFlag<FadeScreenCutsceneActionData>("mask_invert", a => a.MaskInvert, (a, v) => { a.MaskInvert = v; a.HasColourChannels = false; }),
             ],
             [CutsceneActionTypes.WaitFrames] =
             [
+#pragma warning disable CS0618 // ADR-0341: the engine still reads, writes and runs the deprecated frame actions.
                 NullableInteger<WaitFramesCutsceneActionData>("frames", a => a.Frames, (a, v) => a.Frames = v).Within(0),
             ],
             [CutsceneActionTypes.FadeScreenFrames] =
@@ -169,6 +189,7 @@ public static class CutsceneActionPropertyEditor
                 NullableChoice<FadeScreenFramesCutsceneActionData, ScreenWipeEdge>("wipe_edge", a => a.WipeEdge, (a, v) => a.WipeEdge = v),
                 NullableNumber<FadeScreenFramesCutsceneActionData>("wipe_from", a => a.WipeFrom, (a, v) => a.WipeFrom = v).Within(0, 1),
                 NullableNumber<FadeScreenFramesCutsceneActionData>("wipe_to", a => a.WipeTo, (a, v) => a.WipeTo = v).Within(0, 1),
+#pragma warning restore CS0618
             ],
             [CutsceneActionTypes.OpenScreen] =
             [
@@ -223,6 +244,11 @@ public static class CutsceneActionPropertyEditor
                 Text<TintSpriteCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
                 NullableColor<TintSpriteCutsceneActionData>("color", a => a.Color, (a, v) => a.Color = v),
                 NullableNumber<TintSpriteCutsceneActionData>("duration", a => a.Duration, (a, v) => a.Duration = v).Within(0),
+            ],
+            [CutsceneActionTypes.WaitSignal] =
+            [
+                Text<WaitSignalCutsceneActionData>("name", a => a.Name, (a, v) => a.Name = v),
+                NullableNumber<WaitSignalCutsceneActionData>("timeout_seconds", a => a.TimeoutSeconds, (a, v) => a.TimeoutSeconds = v).Within(0, null, true),
             ],
             [CutsceneActionTypes.Event] =
             [
@@ -298,6 +324,10 @@ public static class CutsceneActionPropertyEditor
     private static CutsceneActionProperty Flag<TAction>(string key, Func<TAction, bool> get, Action<TAction, bool> set)
         where TAction : CutsceneActionData
         => new(key, CutsceneActionPropertyKind.Boolean, false, typeof(bool), a => get((TAction)a), (a, v) => set((TAction)a, (bool)v!));
+
+    private static CutsceneActionProperty NullableFlag<TAction>(string key, Func<TAction, bool?> get, Action<TAction, bool?> set)
+        where TAction : CutsceneActionData
+        => new(key, CutsceneActionPropertyKind.Boolean, true, typeof(bool), a => get((TAction)a), (a, v) => set((TAction)a, (bool?)v));
 
     private static CutsceneActionProperty Identifier<TAction>(string key, Func<TAction, Guid> get, Action<TAction, Guid> set)
         where TAction : CutsceneActionData

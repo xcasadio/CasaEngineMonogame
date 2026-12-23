@@ -67,6 +67,9 @@ public enum CutsceneActionPropertySemantic
 
     /// <summary>A comma-separated list of input names of a buttons mapping.</summary>
     InputList,
+
+    /// <summary>A texture asset, written as its catalogue name or its GUID.</summary>
+    Texture,
 }
 
 /// <summary>

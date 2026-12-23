@@ -1,6 +1,7 @@
 using CasaEngine.EditorServices;
 using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Rendering;
+using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Rendering.Shaders;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -81,7 +82,7 @@ public sealed class LensFlareRendererGpuTests
         /// <paramref name="postTonemap"/> the flow is that of the linear pipeline (the hook of the queries, then the flush after
         /// the tone curve), otherwise that of the legacy one (the flush).
         /// </summary>
-        public Color[] Render(Vector3 camera, Rectangle view, int targetWidth, int targetHeight, bool postTonemap = false, Action drawScene = null)
+        public Color[] Render(Vector3 camera, Rectangle view, int targetWidth, int targetHeight, bool postTonemap = false, Action drawScene = null, ResolvedEnvironmentSettings environment = default)
         {
             using var target = new RenderTarget2D(Device, targetWidth, targetHeight, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8);
             var previousTargets = Device.GetRenderTargets();
@@ -97,7 +98,9 @@ public sealed class LensFlareRendererGpuTests
                     Matrix.CreateLookAt(camera, camera - Vector3.UnitZ, Vector3.Up),
                     Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver2, view.Width / (float)view.Height, 1f, 1000f),
                     camera,
-                    view);
+                    view,
+                    in environment,
+                    null);
                 Renderer.BeginView(View);
                 if (postTonemap)
                 {
@@ -120,18 +123,18 @@ public sealed class LensFlareRendererGpuTests
             return pixels;
         }
 
-        public Color[] Render(Vector3 camera, bool postTonemap = false, Action drawScene = null)
-            => Render(camera, new Rectangle(0, 0, ViewSize, ViewSize), ViewSize, ViewSize, postTonemap, drawScene);
+        public Color[] Render(Vector3 camera, bool postTonemap = false, Action drawScene = null, ResolvedEnvironmentSettings environment = default)
+            => Render(camera, new Rectangle(0, 0, ViewSize, ViewSize), ViewSize, ViewSize, postTonemap, drawScene, environment);
 
         /// <summary>
         /// Renders frames until the occlusion of <paramref name="flare"/> has its first result, and returns the pixels of that
         /// frame (the result is read before the drawing) and the state. Earlier frames draw nothing for the flare.
         /// </summary>
-        public (Color[] Pixels, LensFlareOcclusionState State) Measure(LensFlareComponent flare, Vector3 camera, bool postTonemap = false, Action drawScene = null)
+        public (Color[] Pixels, LensFlareOcclusionState State) Measure(LensFlareComponent flare, Vector3 camera, bool postTonemap = false, Action drawScene = null, ResolvedEnvironmentSettings environment = default)
         {
             for (var frame = 0; frame < 200; frame++)
             {
-                var pixels = Render(camera, postTonemap, drawScene);
+                var pixels = Render(camera, postTonemap, drawScene, environment);
                 var state = Renderer.GetOcclusionState(flare, View);
                 if (state != null && state.HasResult)
                 {
@@ -349,6 +352,67 @@ public sealed class LensFlareRendererGpuTests
     // ---- (7) the occlusion of ADR-0262 ----
 
     /// <summary>A query that never completes: it counts what the renderer does with it.</summary>
+    // ---- the depth warp (ADR-0322) ----
+
+    // Pivot 0, strength 0.05: a source 10 units ahead is drawn at half its height. The source at (0, 10, -10) sits on the top
+    // edge of the view of a 90 degree field; warped, at (0, 5, -10), it sits a quarter of the view below it: the test square
+    // goes from (24, 8) to (40, 24) instead of being clipped to the top rows.
+    private static readonly ResolvedEnvironmentSettings WarpedEnvironment = new()
+    {
+        DepthWarpEnabled = true,
+        DepthWarpPivotHeight = 0f,
+        DepthWarpStrength = 0.05f,
+    };
+
+    private static readonly Rectangle WarpedSourceSquare = new(24, 8, 16, 16);
+
+    [GpuFact]
+    public void Occlusion_WithTheDepthWarp_TheSquareIsTestedAndTheFlareDrawnAtTheWarpedSource()
+    {
+        InBothFlows((rig, postTonemap) =>
+        {
+            var flare = AddOccludedFlare(rig, new Vector3(0f, 10f, -10f));
+
+            var (pixels, state) = rig.Measure(flare, Vector3.Zero, postTonemap, environment: WarpedEnvironment);
+
+            Assert.Equal(1f, state.Measured);
+            AssertSquare(pixels, ViewSize, WarpedSourceSquare, Color.White);
+        });
+    }
+
+    [GpuFact]
+    public void Occlusion_WithTheDepthWarp_SceneCoveringTheWarpedSourceHidesIt()
+    {
+        InBothFlows((rig, postTonemap) =>
+        {
+            var flare = AddOccludedFlare(rig, new Vector3(0f, 10f, -10f));
+
+            // The scene covers the square of the warped source, at a depth in front of it (0.9009).
+            var (pixels, state) = rig.Measure(
+                flare, Vector3.Zero, postTonemap, () => rig.DrawOccluder(WarpedSourceSquare, 0.5f), WarpedEnvironment);
+
+            Assert.Equal(0f, state.Measured);
+            Assert.All(pixels, pixel => Assert.Equal(Color.Black, pixel));
+        });
+    }
+
+    [GpuFact]
+    public void Occlusion_WithoutTheDepthWarp_TheSourceStaysWhereItIs()
+    {
+        InBothFlows((rig, postTonemap) =>
+        {
+            var flare = AddOccludedFlare(rig, new Vector3(0f, 10f, -10f));
+
+            // The same scene, the same source, a view without warp: the square is on the top edge, clipped to the view, and
+            // the scene that covered the warped square does not touch it.
+            var (pixels, state) = rig.Measure(
+                flare, Vector3.Zero, postTonemap, () => rig.DrawOccluder(WarpedSourceSquare, 0.5f), default);
+
+            Assert.Equal(1f, state.Measured);
+            Assert.Equal(Color.Black, pixels[12 * ViewSize + 32]);
+        });
+    }
+
     private sealed class FakeQuery : IVisibilityQuery
     {
         public int BeginCount { get; private set; }

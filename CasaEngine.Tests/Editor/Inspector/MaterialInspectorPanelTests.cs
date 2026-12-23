@@ -189,4 +189,94 @@ public sealed class MaterialInspectorPanelTests : IDisposable
         Assert.False(second.HasLocalPropertyValue("detail_tiling"));
         Assert.False(panel.IsDirty);
     }
+
+    [Fact]
+    public void A_Vector2_Property_Gets_The_Two_Axis_Editor_And_Is_Set_Reset_And_Undone_Through_The_History()
+    {
+        var (panel, material, window) = OpenMaterial();
+        var scroll = FindProperty<Vector2>(panel, "uv_scroll_velocity");
+
+        Assert.Null(scroll.EditorKey);
+        Assert.Equal("InspectorVectorEditor`1", panel.Inspector.EditorRegistry.Resolve(scroll)(window).GetType().Name);
+        Assert.Equal(Vector2.Zero, scroll.GetValue());
+        Assert.False(scroll.IsOverridden);
+
+        Assert.True(scroll.TrySetValue(new Vector2(0.25f, -0.5f)));
+        Assert.True(material.TryGetPropertyValue("uv_scroll_velocity", out var stored));
+        Assert.True(stored.TryGetVector2(out Vector2 velocity));
+        Assert.Equal(new Vector2(0.25f, -0.5f), velocity);
+        Assert.True(scroll.IsOverridden);
+
+        scroll.ResetToDefault();
+        Assert.False(material.HasLocalPropertyValue("uv_scroll_velocity"));
+        Assert.Equal(Vector2.Zero, scroll.GetValue());
+
+        EditorHistoryService.Current.SetActiveContext(Context);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Equal(new Vector2(0.25f, -0.5f), scroll.GetValue());
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.False(material.HasLocalPropertyValue("uv_scroll_velocity"));
+    }
+
+    [Fact]
+    public void A_Vector2_Property_Is_Parsed_From_Its_Text_Form()
+    {
+        var (panel, material, _) = OpenMaterial();
+
+        Assert.True(panel.TryApplyPropertyValue("uv_wrap_rect_max", "0.5, 1", (_, _) => null, out string error), error);
+        Assert.True(material.TryGetPropertyValue("uv_wrap_rect_max", out var stored));
+        Assert.True(stored.TryGetVector2(out Vector2 corner));
+        Assert.Equal(new Vector2(0.5f, 1.0f), corner);
+        Assert.Equal(new Vector2(0.5f, 1.0f), FindProperty<Vector2>(panel, "uv_wrap_rect_max").GetValue());
+
+        Assert.False(panel.TryApplyPropertyValue("uv_wrap_rect_max", "0.5", (_, _) => null, out _));
+    }
+
+    [Fact]
+    public void The_Render_States_Are_Set_As_One_History_Entry_Undone_Redone_And_Saved()
+    {
+        var (panel, material, _) = OpenMaterial();
+        Assert.Equal(new MaterialAssetInspectorPanel.RenderStateSnapshot("Opaque", "Default", "CullCounterClockwise", "AnisotropicClamp", 0f, 0f), panel.GetRenderStates());
+
+        var states = new MaterialAssetInspectorPanel.RenderStateSnapshot("Opaque", "Default", "cullnone", "PointWrap", -2e-5f, -1f);
+        Assert.True(panel.TryApplyRenderStates(states, out string error), error);
+        Assert.Equal("CullNone", material.RasterizerStateName);
+        Assert.Equal("PointWrap", material.SamplerStateName);
+        Assert.Equal(-2e-5f, material.DepthBias);
+        Assert.Equal(-1f, material.SlopeScaleDepthBias);
+        Assert.True(panel.IsDirty);
+
+        EditorHistoryService.Current.SetActiveContext(Context);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Equal("CullCounterClockwise", material.RasterizerStateName);
+        Assert.Equal("AnisotropicClamp", material.SamplerStateName);
+        Assert.Equal(0f, material.DepthBias);
+        Assert.Equal(0f, material.SlopeScaleDepthBias);
+        Assert.False(panel.IsDirty);
+
+        Assert.True(EditorHistoryService.Current.Redo());
+        Assert.Equal(-2e-5f, material.DepthBias);
+        Assert.True(panel.TrySaveLoadedAsset(out string saveError), saveError);
+        JObject saved = JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "Brick.material")));
+        Assert.Equal("CullNone", saved["rasterizer_state"]!.Value<string>());
+        Assert.Equal(-2e-5f, saved["depth_bias"]!.Value<float>());
+        Assert.Equal(-1f, saved["slope_scale_depth_bias"]!.Value<float>());
+    }
+
+    [Fact]
+    public void Refused_Render_States_Change_Nothing()
+    {
+        var (panel, material, _) = OpenMaterial();
+
+        Assert.False(panel.TryApplyRenderStates(new MaterialAssetInspectorPanel.RenderStateSnapshot("Opaque", "Default", "Wireframe", "PointWrap", -1e-4f, 0f), out string error));
+        Assert.Contains("Wireframe", error);
+        Assert.False(panel.TryApplyRenderStates(new MaterialAssetInspectorPanel.RenderStateSnapshot("Opaque", "Default", "CullNone", "PointWrap", float.NaN, 0f), out _));
+
+        Assert.Equal("CullCounterClockwise", material.RasterizerStateName);
+        Assert.Equal("AnisotropicClamp", material.SamplerStateName);
+        Assert.Equal(0f, material.DepthBias);
+        Assert.False(panel.IsDirty);
+        EditorHistoryService.Current.SetActiveContext(Context);
+        Assert.False(EditorHistoryService.Current.CanUndo);
+    }
 }

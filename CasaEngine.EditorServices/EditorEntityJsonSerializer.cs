@@ -75,7 +75,8 @@ internal static class EditorEntityJsonSerializer
         }
 
         // ADR-0087: written only when the world declares it, so a world without it keeps its file unchanged. A world that
-        // uses the whole window (ADR-0300) writes the mode alone.
+        // uses the whole window (ADR-0300) writes the mode alone. Every other mode, LayeredIntegerFit (ADR-0333) included, is
+        // written by its name with the size.
         if (world.UsesWindowResolution)
         {
             node.Add("virtual_resolution", new JObject { ["mode"] = "Window" });
@@ -776,6 +777,11 @@ internal static class EditorEntityJsonSerializer
         settingsNode.Add("raises_push_on_contact", settings.RaisesPushOnContact);
         settingsNode.Add("raises_segment_events", settings.RaisesSegmentEvents);
         settingsNode.Add("field_move_mode", settings.FieldMoveMode.ToString());
+        if (settings.FieldGroundSelection != CharacterFieldGroundSelection.AtOrBelowProbe)
+        {
+            settingsNode.Add("field_ground_selection", settings.FieldGroundSelection.ToString());
+        }
+
         settingsNode.Add("raises_region_events", settings.RaisesRegionEvents);
         node.Add("settings", settingsNode);
 
