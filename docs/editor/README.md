@@ -27,6 +27,7 @@ One line per document, grouped by theme. Each document starts with a header bloc
 - [scripting-and-coroutines-editor.md](scripting-and-coroutines-editor.md): choosing a script in the Inspector, File > Build Scripts, the reload chain and the Play rebuild.
 - [audio-editor.md](audio-editor.md) — Implemented. The three audio tools of the editor: the `.sound` document (Sound Inspector, preview, waveform), the `.audioMixer` document and the Audio panel; access, saving, undo and the `sound.*` remote commands.
 - [editor-shell.md](editor-shell.md) — Implemented. The main window of the editor: project launcher, default layout, File, Edit, Windows, Tools and Help menus, global shortcuts, undo and redo, saving, saved layouts, the Logs and Editor Preferences panels and the start-up options.
+- [world-editing.md](world-editing.md) — Implemented. Editing the open world: World Viewport toolbar and gizmo, Hierarchy, Inspector of the world, entity and components, undo, drops, save, and the remote commands.
 
 ## Timeline, 2D animation, graphs, cutscenes
 

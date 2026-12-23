@@ -379,3 +379,80 @@ Aucune relevée à la lecture. Cherché : avance par frame au lieu du temps éco
 - Hypothèses PSX (H) : 0
 - Doublons constatés (X) : 8
 - Doublons candidats (C) : 2
+- Défauts ajoutés le 2026-12-23, partie 8 (D21 à D26) : 6 (1 bloquant, 5 mineurs)
+
+## 8. Défauts ajoutés pendant la vérification des documents
+
+- Origine : défauts de code trouvés pendant la rédaction et la vérification des documents du système (tâche 4.54), absents des parties 1 à 3. Ils sont consignés ici sur décision de l'auteur (`design.md`, D26).
+- Méthode : chaque entrée vient du rapport d'un agent `doc-verifier` en opus, en lecture seule, qui en a relu la preuve dans le code à `bed088134`. Le coordinateur l'a recopiée sans en changer le fond. Aucun build ni test n'a été lancé pour cet ajout.
+- Correction de l'audit, D26 : le fait « Retaper la valeur affichée change l'orientation » est à nuancer. Un texte laissé identique n'est pas validé (`MGUI/MGUI.Core/UI/Inspector/InspectorValueEditors.cs:266-272`) et une valeur égale à celle affichée n'est pas écrite (`:132-137`) ; c'est la saisie de toute autre valeur, même une copie arrondie de celle affichée (la colonne étroite coupe le texte), qui change l'orientation. Relevé par la seconde passe du vérificateur, relu à `bed088134`. Le reste de D26 tient.
+
+### D21 — En vue 2D, le mode rotation n'offre aucune rotation autour de Z ; les poignées restantes font sortir l'objet du plan XY
+- Gravité : mineur (fonctionnalité partielle, aucune ADR ne la décrit)
+- Fichier : `GizmoTool/Gizmo.cs:921-929, 951-959, 963-964, 597-608`
+- Symbole : `Gizmo.SelectAxis`, `Gizmo.Update` (mode `Rotate`)
+- Preuve :
+  - `if (!ConstrainToXYPlane)` entoure la boîte Z (921) et la sphère Z (951) ;
+  - la boîte XY n'est testée qu'en `Translate`, `NonUniformScale` et `UniformScale` (963-964) ;
+  - en rotation : `case GizmoAxis.X: rot *= Matrix.CreateFromAxisAngle(_rotationMatrix.Right, delta)` et `case GizmoAxis.Y: … _rotationMatrix.Up …` (599-604).
+- Faits :
+  - `ActiveAxis` n'est affecté que dans `Gizmo.cs` (`rg "ActiveAxis\s*="`). Avec `ConstrainToXYPlane` (`WorldViewportPanel.cs:1324, 2729`), seuls X et Y se sélectionnent en rotation.
+  - Faire tourner autour de X ou de Y bascule un sprite hors du plan, et rien ne permet de tourner dans le plan.
+- Hypothèses : l'effet visuel (sprite écrasé ou basculé) n'a pas été observé.
+
+### D22 — Les opérations d'`EditorWorldOperations` ne disent pas à l'appelant que l'historique a refusé la commande pendant un Play
+- Gravité : mineur (latent : aucun appelant actuel ne lit un `true` trompeur)
+- Fichier : `CasaEngine.Editor/Runtime/EditorWorldOperations.cs:477-480, 139, 174, 244, 332, 446, 474` ; `CasaEngine.Editor/History/EditorHistoryService.cs:114-121`
+- Symbole : `EditorWorldOperations.Execute`, `SetEntityVisibleInGame`, `TryReparentEntity`, `SetMaterialOverride`, `RenameEntity`, `TryRemoveComponent`, `SetProperty`
+- Preuve : `private static void Execute(...) { EditorHistoryService.Current.Execute(context, new EditorDelegateCommand(...)); }`, puis `if (RefuseWhileSuspended(command.Description)) { return; }`. Les méthodes rendent ensuite `true` sans contrôle.
+- Faits :
+  - Les commandes distantes refusent avant (`RequireEditable`, `EditorRemoteEditCommands.cs:334-340`, `EditorRemoteMaterialCommands.cs:264`, `EditorRemoteParticleCommands.cs:276`). La case « Visible in game » garde aussi avant (`EntityDetailsPanel.cs:830`).
+  - Ne sont pas gardés : `EntitiesPanel.cs:794, 815, 833, 841` et `EntityDetailsPanel.cs:1493`. Leur seul effet est l'avertissement du journal.
+  - Absent des autres audits : D7 de `retrodoc-review-play-in-editor-guide.md` traite des documents Sound, Sprite, StaticModel et Texture ; D13 de `retrodoc-review-editor-shell.md` traite d'Undo et Redo refusés sans message.
+- Hypothèses : aucune.
+
+### D23 — Une entité désactivée reçoit la boîte des entités cachées et reste cliquable, alors qu'elle n'est jamais dessinée
+- Gravité : mineur (marque et sélection en trop, données intactes ; ADR-0272 ligne 19 ne prévoit la boîte que pour « A hidden entity drawn by the view »)
+- Fichier : `CasaEngine.Editor/Runtime/Overlays/EditorHiddenEntityOverlayCollector.cs:38-53` ; `CasaEngine.Editor/Runtime/EditorViewportGizmoController.cs:821-836` ; `CasaEngine/Framework/Scene/Entities/Entity.cs:1258-1260`
+- Symbole : `EditorHiddenEntityOverlayCollector.CollectEntity`, `EditorViewportGizmoController.AddSelectableRoots`
+- Preuve :
+  - le collecteur teste `bool isHidden = parentIsHidden || !entity.IsVisible;` (45), sans test de `IsEnabled` ;
+  - le pool de clic ne teste que `IsVisible` (823) ;
+  - le dessin sort sur `if (!IsActiveInWorld || (!drawHidden && !IsVisibleInHierarchy))` (`Entity.cs:1260`).
+- Faits : une entité cachée et désactivée est encadrée sans être dessinée. Toute entité désactivée, cachée ou non, reste dans le pool de clic (test sur ses bornes) sans être dessinée. Les collecteurs de lumière, de caméra et de particules, eux, testent `IsEnabledInHierarchy` (`EditorCameraOverlayCollector.cs:49`, `EditorLightOverlayCollector.cs:40`, `EditorParticleOverlayCollector.cs:40`).
+- Hypothèses : le clic sur une entité désactivée est peut-être voulu ; la validité des bornes d'une entité désactivée n'a pas été vérifiée.
+
+### D24 — La passe « selection outline » d'`OverlayViewPipeline` n'est jamais branchée
+- Gravité : mineur (code mort ; le commentaire annonce un contour qui n'existe pas)
+- Fichier : `CasaEngine.Editor/Runtime/Rendering/OverlayViewPipeline.cs:52-55, 87-88, 149-150` ; `CasaEngine/Framework/Rendering/IViewRenderPipeline.cs:12`
+- Symbole : `OverlayViewPipeline.RenderSelectionOutlineAction`, `RenderSelectionOutline`
+- Preuve : `rg RenderSelectionOutlineAction` ne trouve que la déclaration et l'appel ; `rg ":\s*OverlayViewPipeline"` ne trouve aucune classe dérivée ; `EnsureEditorOverlays` (`WorldViewportPanel.cs:3003-3018`) ne pose pas ce délégué.
+- Faits : aucun contour de sélection n'est dessiné. Seule la boîte de sélection du gizmo (`Gizmo.cs:1260-1263`) marque la sélection.
+- Hypothèses : aucune.
+
+### D25 — Un dépôt de plusieurs assets en vue 2D espace les entités de 2,5 unités le long de l'axe droit de la caméra 3D
+- Gravité : mineur (entités presque superposées, avec un éventuel décalage en Z)
+- Fichier : `CasaEngine.Editor/Controls/WorldViewportPanel.cs:1921-1938` ; `CasaEngine/Framework/Scene/Entities/Components/OrbitCameraComponent.cs:94`
+- Symbole : `WorldViewportPanel.GetDropSpawnPosition`
+- Preuve : `basePosition = _is2dViewMode ? _camera2dController.Target : …; Vector3 right = _cameraOrbit?.Right ?? Vector3.Right; … basePosition + right * (dropIndex * 2.5f)`.
+- Faits :
+  - En 2D, l'axe vient de l'orbite 3D cachée : l'axe droit horizontal pour son lacet, avec une part en Z quand Y est en haut.
+  - Les unités 2D sont des pixels (`GridComponent.cs:191-192`) : 2,5 pixels séparent deux entités déposées ensemble.
+- Hypothèses : non observé dans l'éditeur.
+
+### D26 — La ligne `Rotation` de l'Inspector affiche des angles que son écriture ne relit pas : taper une valeur écrit une autre rotation
+- Gravité : bloquant (résultat faux : l'orientation écrite n'est pas celle affichée)
+- Fichier : `CasaEngine.Editor/Controls/ComponentEditors/TransformComponentEditor.cs:53-56` ; `CasaEngine/Core/Math/Extensions/QuaternionExtension.cs:7-50` ; `CasaEngine/Core/Math/Extensions/Geometry3D.cs:7-14` ; `MGUI/MGUI.Core/UI/Inspector/InspectorValueEditors.cs:832`
+- Symbole : `TransformComponentEditor.AddTransformSection`, `QuaternionExtension.GetYawPitchRoll`
+- Preuve :
+  - Lecture : `() => SceneComponent.LocalTransform.Orientation.GetYawPitchRoll()`. Écriture : `orientation.TrySetValue(Quaternion.CreateFromYawPitchRoll(value.X, value.Y, value.Z))`.
+  - Le commentaire de la ligne 55 reconnaît l'écart : « GetYawPitchRoll does not read the identity back as zero (O13) ».
+  - Pour l'identité, `AngleTo` donne `angle.Y = atan2(1, -0) = π/2` (`Geometry3D.cs:12`), puis `rotationaxes.Z = atan2(1, -0) = π/2` (`QuaternionExtension.cs:28`). Le résultat est (π/2, 0, π/2), affiché `1.5…`, 0, `1.5…` dans les captures `world-editing-component-transform.png` et `world-editing-camera-preview.png`.
+  - L'éditeur de vecteur écrit le vecteur entier à partir des valeurs relues : `Commit(_WithAxis(property.GetValue(), axis, component))`.
+- Faits :
+  - Sur un composant non tourné, taper un tangage écrit `CreateFromYawPitchRoll(π/2, tangage, π/2)` : la rotation reçoit aussi un lacet et un roulis de 90°.
+  - Retaper la valeur affichée change l'orientation, car `CreateFromYawPitchRoll(π/2, 0, π/2)` n'est pas l'identité, et crée une entrée d'historique (`ComponentEditorBase.cs:174-191`).
+  - O13 de `docs/tasks/inspector-control-tasks.md:205` mesure le même écart : un lacet de 0,5 est relu 1,07. Ce plan n'est pas un audit, et aucun `retrodoc-review-*.md` ne relève le défaut.
+  - C1 de cet audit ne relève que la double convention, pas l'aller-retour faux.
+  - Le test `ComponentEditorInspectorTests.cs:57-59` ne vérifie que l'écriture, jamais la relecture.
+- Hypothèses : la même relecture touche peut-être d'autres appelants de `GetYawPitchRoll`. `rg` n'en trouve aucun hors de `TransformComponentEditor` (`rg GetYawPitchRoll --glob "*.cs"`).

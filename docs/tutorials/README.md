@@ -18,3 +18,4 @@ The guides are in [../engine/README.md](../engine/README.md) and [../editor/READ
 - [sound-and-mixer.md](sound-and-mixer.md) — Implemented. Run the Audio demo from a copy of its output, play effects, a loop and music, move the Master, Sfx and Music buses, switch the effects on and start the spatial loop.
 - [cutscene.md](cutscene.md) — Implemented. Open, edit, preview and save a cutscene in the editor on SpriteCutsceneSample.
 - [ui-screen.md](ui-screen.md) — Implemented. Open the Main Menu screen of SampleProject, add and edit a text block, undo, save, and read the written XAML.
+- [first-world-in-the-editor.md](first-world-in-the-editor.md) — Implemented. Copy EmptyProject, add and rename an entity, add a visible component, move it, undo, save and read the world file.
