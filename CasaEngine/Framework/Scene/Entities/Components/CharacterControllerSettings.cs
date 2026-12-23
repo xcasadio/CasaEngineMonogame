@@ -67,6 +67,10 @@ public sealed class CharacterControllerSettings
         FieldMoveMode = other.FieldMoveMode;
         FieldGroundSelection = other.FieldGroundSelection;
         RaisesRegionEvents = other.RaisesRegionEvents;
+        MaxFlyingSpeed = other.MaxFlyingSpeed;
+        FlyingAcceleration = other.FlyingAcceleration;
+        FlyingDeceleration = other.FlyingDeceleration;
+        FlyingDashExitSpeed = other.FlyingDashExitSpeed;
     }
 
     public float Radius { get; set; } = 0.35f;
@@ -192,6 +196,21 @@ public sealed class CharacterControllerSettings
     /// </summary>
     public bool RaisesRegionEvents { get; set; }
 
+    /// <summary>Flying mode only (<see cref="CharacterMovementMode.Flying"/>): maximum speed, in any direction, in units per second.</summary>
+    public float MaxFlyingSpeed { get; set; } = 5f;
+
+    /// <summary>Flying mode only: how fast the velocity reaches the one the move intent asks for, in units per second squared.</summary>
+    public float FlyingAcceleration { get; set; } = 30f;
+
+    /// <summary>Flying mode only: how fast the character brakes without a move intent, in units per second squared.</summary>
+    public float FlyingDeceleration { get; set; } = 35f;
+
+    /// <summary>
+    /// Flying mode only: the highest speed the character keeps when a dash ends or is cancelled, in units per second. Default 0:
+    /// it stops.
+    /// </summary>
+    public float FlyingDashExitSpeed { get; set; }
+
     /// <summary>
     /// Channels the character sweeps against: what its own collision profile blocks.
     /// Resolved once per profile name, never looked up again while the name does not change.
@@ -253,6 +272,10 @@ public sealed class CharacterControllerSettings
         FieldMoveMode = ReadFieldMoveMode(element, "field_move_mode", FieldMoveMode);
         FieldGroundSelection = ReadFieldGroundSelection(element, "field_ground_selection", FieldGroundSelection);
         RaisesRegionEvents = ReadBoolean(element, "raises_region_events", RaisesRegionEvents);
+        MaxFlyingSpeed = ReadSingle(element, "max_flying_speed", MaxFlyingSpeed);
+        FlyingAcceleration = ReadSingle(element, "flying_acceleration", FlyingAcceleration);
+        FlyingDeceleration = ReadSingle(element, "flying_deceleration", FlyingDeceleration);
+        FlyingDashExitSpeed = ReadSingle(element, "flying_dash_exit_speed", FlyingDashExitSpeed);
 
         Validate();
     }
@@ -338,6 +361,15 @@ public sealed class CharacterControllerSettings
         {
             throw new InvalidOperationException("Character controller max passes must be at least 1.");
         }
+
+        if (!IsFiniteAndNotNegative(MaxFlyingSpeed)
+            || !IsFiniteAndNotNegative(FlyingAcceleration)
+            || !IsFiniteAndNotNegative(FlyingDeceleration)
+            || !IsFiniteAndNotNegative(FlyingDashExitSpeed))
+        {
+            throw new InvalidOperationException("Character controller flying speeds and accelerations must be finite and cannot be negative.");
+        }
+
         // Explicit members, not Enum.IsDefined, for both enumerations: Validate runs at every step, and Enum.IsDefined
         // allocates on its first call after each GC (240 bytes measured on .NET 9).
         if (FieldMoveMode != CharacterFieldMoveMode.Footprint
@@ -352,6 +384,26 @@ public sealed class CharacterControllerSettings
         {
             throw new InvalidOperationException($"Character controller field ground selection {(int)FieldGroundSelection} is unknown.");
         }
+    }
+
+    private static bool IsFiniteAndNotNegative(float value) => float.IsFinite(value) && value >= 0f;
+
+    /// <summary>Reads a movement mode by its name, case ignored; a number or an unknown name is refused, like the field move mode.</summary>
+    internal static CharacterMovementMode ReadMovementMode(JObject element, string propertyName, CharacterMovementMode defaultValue)
+    {
+        var value = element[propertyName]?.Value<string>();
+
+        if (value == null)
+        {
+            return defaultValue;
+        }
+
+        if (!Enum.TryParse<CharacterMovementMode>(value, ignoreCase: true, out var mode) || !Enum.IsDefined(mode) || int.TryParse(value, out _))
+        {
+            throw new InvalidOperationException($"Character controller movement mode '{value}' is unknown.");
+        }
+
+        return mode;
     }
 
     private static CharacterFieldGroundSelection ReadFieldGroundSelection(JObject element, string propertyName, CharacterFieldGroundSelection defaultValue)

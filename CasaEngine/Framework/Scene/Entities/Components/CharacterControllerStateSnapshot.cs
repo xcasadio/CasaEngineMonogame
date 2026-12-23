@@ -26,7 +26,12 @@ public readonly record struct CharacterControllerStateSnapshot(
     Vector3 LastActualDisplacement,
     int CurrentTriangleId = -1,
     float CurrentHeading = 0f,
-    MoveIntentSource MoveIntentSource = MoveIntentSource.Other)
+    MoveIntentSource MoveIntentSource = MoveIntentSource.Other,
+    CharacterMovementMode MovementMode = CharacterMovementMode.Walking,
+    float MoveIntentUp = 0f,
+    float DashRequestedDirectionUp = 0f,
+    float DashDirectionUp = 0f,
+    Vector3 FlyingContactNormal = default)
 {
     public JObject Save()
     {
@@ -54,6 +59,11 @@ public readonly record struct CharacterControllerStateSnapshot(
             ["current_triangle_id"] = CurrentTriangleId,
             ["current_heading"] = CurrentHeading,
             ["move_intent_source"] = MoveIntentSource.ToString(),
+            ["movement_mode"] = MovementMode.ToString(),
+            ["move_intent_up"] = MoveIntentUp,
+            ["dash_requested_direction_up"] = DashRequestedDirectionUp,
+            ["dash_direction_up"] = DashDirectionUp,
+            ["flying_contact_normal"] = SaveVector3(FlyingContactNormal),
         };
     }
 
@@ -83,7 +93,12 @@ public readonly record struct CharacterControllerStateSnapshot(
             element["last_actual_displacement"]?.GetVector3() ?? Vector3.Zero,
             element["current_triangle_id"]?.Value<int>() ?? -1,
             ReadSingle(element, "current_heading"),
-            ReadEnum(element, "move_intent_source", MoveIntentSource.Other));
+            ReadEnum(element, "move_intent_source", MoveIntentSource.Other),
+            CharacterControllerSettings.ReadMovementMode(element, "movement_mode", CharacterMovementMode.Walking),
+            ReadSingle(element, "move_intent_up"),
+            ReadSingle(element, "dash_requested_direction_up"),
+            ReadSingle(element, "dash_direction_up"),
+            element["flying_contact_normal"]?.GetVector3() ?? Vector3.Zero);
     }
 
     private static T ReadEnum<T>(JObject element, string propertyName, T defaultValue) where T : struct

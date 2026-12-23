@@ -1,9 +1,9 @@
 # Demos and sample projects
 
 > **Status:** Implemented
-> **Verified against:** `f041715a5`
+> **Verified against:** `f041715a5`; the Flying character demo and the number of demos against `60094b11c`
 > **Verification:** code, build, tests, demo, manual check missing
-> **Summary:** Catalogue of what `CasaEngine.Demos` (46 demos, in 11 themes) and the 23 folders of `Projects/` show, how to start each, and which guide explains the system it shows.
+> **Summary:** Catalogue of what `CasaEngine.Demos` (60 demos in 11 themes, 47 of them listed here) and the 23 folders of `Projects/` show, how to start each, and which guide explains the system it shows.
 > **Code:** `CasaEngine.Demos/Program.cs`, `CasaEngine.Demos/DemosGame.cs` (`LoadContentPrivate`, `AddDemo`, `ResolveStartupDemoIndex`), `CasaEngine.Demos/Demo.cs`, `CasaEngine.Demos/DemoCycleAutomation.cs`, `CasaEngine.Demos/DemoFrameStats.cs`, `CasaEngine.Demos/Demos/DemoUI/MainMenuScreen.cs`, `CasaEngine.Launcher/Program.cs`, `Projects/`
 
 ## Objective
@@ -71,6 +71,7 @@ The table of each theme lists the demos in the order of the main screen. "Guide"
 | Player input and possession demo | `PlayerInputDemo` | One player, three pawns: the controller possesses one at a time; the player's input can be cut. | [gameplay-possession.md](gameplay-possession.md), [player-input.md](player-input.md) |
 | Coroutine demo | `CoroutineDemo` | A cube patrols four corners from one coroutine method; its colour shows the running line. | [coroutines_specifications.md](coroutines_specifications.md) |
 | Save game demo | `SaveGameDemo` | Move a cube, save, move, load: the cube returns to the saved place, kept in a file on disk. | [save-games.md](save-games.md) |
+| Flying character | `FlyingCharacterDemo` | A character that walks, then flies in a closed room: dash, immediate stop, a fast curve around a pillar, and the normal of what it touches. | [character-motion.md](character-motion.md#flying-mode) |
 
 ### Scene and views
 
@@ -251,6 +252,7 @@ Read by one demo only (the exact effect is in the class summary of the demo; the
 | Audio demo | `CASAENGINE_AUDIO_STRESS_SECONDS` (starts the stress test without a key, logs, then exits after that many seconds) |
 | Colour pipeline demo | `CASAENGINE_COLOR_DEMO_LIGHT_INTENSITY`, `_BUFFERED`, `_PBR`, `_GLASS`, `_IBL`, `_IBL_FORCE_BASE_LEVEL`, `_IBL_CHANGE_ENVIRONMENT`, `_PROBES`, `_PROBE_CASE`, `_SSAO` |
 | Cutscene MoveTo demo | `CASAENGINE_CUTSCENE_RESTART_AT_MS` (restarts the cutscene after that delay) |
+| Flying character | `CASAENGINE_FLYING_DEMO_AUTOPILOT` (`1` plays a fixed sequence and logs the end of each phase; [character-motion.md](character-motion.md#verified-examples)) |
 | PBR material demo | `CASAENGINE_PBR_DEMO_VALIDATION`, `_IBL`, `_BLOOM`, `_GLASS`, `_SKINNED`, `_CLEARCOAT`, `_AMBIENT` ([demos-check-notes.md](demos-check-notes.md#pbr-material-demo)) |
 | Screen feedback demo | `CASAENGINE_DEMO_VIEW`, `CASAENGINE_DEMO_SCOPE`, `CASAENGINE_SCREEN_FEEDBACK_REFERENCE_HASH` ([screen-feedback-pass.md](screen-feedback-pass.md)) |
 | Skinned mesh demo | `CASAENGINE_SKINNED_DEMO_FREEZE`, `_PBR`, `_SHADOWS` ([demos-check-notes.md](demos-check-notes.md#skinned-mesh-demo)) |
@@ -303,6 +305,8 @@ Run on 2026-12-23 at `f041715a5` (no code change since `8ae432136`), on a copy o
 - A sample README is the source of its controls and of its launch command; the demos' controls are on their sheet and in the help panel (F1).
 
 ## Limitations
+
+- **Incomplete catalogue.** `DemosGame.LoadContentPrivate` registers 60 demos and the tables above list 47. Missing: Fog, Depth warp, UV scroll, Depth offset, Stacked floors, Entity shift, Render interpolation, Effect asset, Background layer, and the cutscene demos `CutsceneEntityPresenceDemo`, `CutsceneCameraFollowDemo`, `CutsceneDrivenCameraDemo` and `CutsceneCameraShotDemo`. The main screen shows them all.
 
 The defects below come from [the review of this system](../audits/retrodoc-review-demos-and-samples.md).
 

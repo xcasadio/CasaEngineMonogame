@@ -6,5 +6,8 @@ public enum CharacterMovementState
     Grounded,
     Falling,
     Jumping,
-    Sliding
+    Sliding,
+
+    /// <summary>The character is in <see cref="CharacterMovementMode.Flying"/> mode (ADR-0418).</summary>
+    Flying
 }

@@ -68,12 +68,16 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
     {
         _settings = other._settings.Clone();
         _moveIntent = other._moveIntent;
+        _moveIntentUp = other._moveIntentUp;
         _jumpRequested = other._jumpRequested;
         _jumpBufferRemainingSeconds = other._jumpBufferRemainingSeconds;
         _coyoteTimeRemainingSeconds = other._coyoteTimeRemainingSeconds;
         _dashRequested = other._dashRequested;
         _dashRequestedDirection = other._dashRequestedDirection;
+        _dashRequestedDirectionUp = other._dashRequestedDirectionUp;
         _dashDirection = other._dashDirection;
+        _dashDirectionUp = other._dashDirectionUp;
+        _flyingContactNormal = other._flyingContactNormal;
         _dashRemainingSeconds = other._dashRemainingSeconds;
         _dashCooldownRemainingSeconds = other._dashCooldownRemainingSeconds;
         _groundInfo = other._groundInfo;
@@ -87,6 +91,7 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
         // the latch to 0, consistent with Stop()/RestoreStateSnapshot also clearing it.
         IsVerticalOwnedExternally = other.IsVerticalOwnedExternally;
         ControlMode = other.ControlMode;
+        MovementMode = other.MovementMode;
         MovementState = other.MovementState;
         Velocity = other.Velocity;
         CurrentHeading = other.CurrentHeading;
@@ -174,7 +179,11 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
         GroundSlopeAngle,
         LastCollisionHit,
         LastRequestedDisplacement,
-        LastActualDisplacement);
+        LastActualDisplacement,
+        MovementMode,
+        WorldMoveIntent,
+        Vector3.Dot(Velocity, ResolveUp()),
+        IsDashing);
 
     public void ApplyEntityPolicyDefaults(Entity owner, ref EntityPolicyDefaultsBuilder defaults)
     {
@@ -243,6 +252,12 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
         {
             _lastRequestedDisplacement = Vector3.Zero;
             _lastActualDisplacement = Vector3.Zero;
+            return;
+        }
+
+        if (MovementMode == CharacterMovementMode.Flying)
+        {
+            UpdateFlying(rootComponent, elapsedTime);
             return;
         }
 
@@ -402,6 +417,8 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
     /// </summary>
     public void SetMoveIntent(Vector2 direction, MoveIntentSource source)
     {
+        _moveIntentUp = 0f;
+
         if (ControlMode == CharacterControlMode.Disabled)
         {
             _moveIntent = Vector2.Zero;
@@ -419,9 +436,10 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
         _moveIntent = direction;
     }
 
+    /// <summary>Requests a jump. Ignored while the control mode is <see cref="CharacterControlMode.Disabled"/> or the character flies.</summary>
     public void RequestJump()
     {
-        if (ControlMode == CharacterControlMode.Disabled)
+        if (ControlMode == CharacterControlMode.Disabled || MovementMode == CharacterMovementMode.Flying)
         {
             return;
         }
@@ -430,13 +448,20 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
         _jumpBufferRemainingSeconds = Math.Max(0f, _settings.JumpBufferSeconds);
     }
 
+    /// <summary>
+    /// Requests a horizontal dash; a zero direction means the move intent, then the velocity. In flight, this is
+    /// <see cref="RequestDash(Vector3)"/> with a horizontal direction.
+    /// </summary>
+    /// <returns>False when the dash is refused.</returns>
     public bool RequestDash(Vector2 direction)
     {
-        if (ControlMode == CharacterControlMode.Disabled
-            || _settings.DashSpeed <= 0f
-            || _settings.DashDurationSeconds <= 0f
-            || IsDashing
-            || _dashCooldownRemainingSeconds > 0f)
+        if (MovementMode == CharacterMovementMode.Flying)
+        {
+            GetMotionAxes(out _, out var h1, out var h2);
+            return RequestDash(h1 * direction.X - h2 * direction.Y);
+        }
+
+        if (!CanRequestDash())
         {
             return false;
         }
@@ -466,16 +491,21 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
         return true;
     }
 
+    /// <summary>Stops the character at once: velocity, move intent, jump and dash are cleared. The movement mode is kept: a flying character hovers.</summary>
     public void Stop()
     {
         _moveIntent = Vector2.Zero;
+        _moveIntentUp = 0f;
         _moveIntentSource = MoveIntentSource.Other;
         _jumpRequested = false;
         _jumpBufferRemainingSeconds = 0f;
         _coyoteTimeRemainingSeconds = 0f;
         _dashRequested = false;
         _dashRequestedDirection = Vector2.Zero;
+        _dashRequestedDirectionUp = 0f;
         _dashDirection = Vector2.Zero;
+        _dashDirectionUp = 0f;
+        _flyingContactNormal = Vector3.Zero;
         _dashRemainingSeconds = 0f;
         _dashCooldownRemainingSeconds = 0f;
         Velocity = Vector3.Zero;
@@ -492,7 +522,8 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
         // Move) unchanged.
         _lastContact = _lastContact.WithDisplacementReset();
 
-        if (ControlMode == CharacterControlMode.Disabled || requestedDisplacement.LengthSquared() <= MinMoveDistanceSquared)
+        var flying = MovementMode == CharacterMovementMode.Flying;
+        if (ControlMode == CharacterControlMode.Disabled || (!flying && requestedDisplacement.LengthSquared() <= MinMoveDistanceSquared))
         {
             _lastRequestedDisplacement = requestedDisplacement;
             _lastActualDisplacement = Vector3.Zero;
@@ -510,6 +541,20 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
         _settings.Validate();
         var up = ResolveUp();
         var (h1, h2) = ResolveHorizontalAxes(up);
+        if (flying)
+        {
+            var unusedVelocity = Vector3.Zero;
+            var flightContactNormal = _flyingContactNormal;
+            var flownDisplacement = MoveFlying(rootComponent, requestedDisplacement, ref unusedVelocity, up, h1, h2);
+            if (_flyingContactNormal == Vector3.Zero)
+            {
+                // This move did not push: the contact of the flight itself is still to be looked for.
+                _flyingContactNormal = flightContactNormal;
+            }
+
+            return flownDisplacement;
+        }
+
         var actualDisplacement = MoveWithCollisions(rootComponent, requestedDisplacement, up, h1, h2, out var h1Curtailed, out var h2Curtailed, out var sweepHit, out var h1Obstacle, out var h2Obstacle);
         _lastRequestedDisplacement = requestedDisplacement;
         _lastActualDisplacement = actualDisplacement;
@@ -579,12 +624,19 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
             _moveIntent,
             _jumpRequested,
             _dashRequested,
-            _dashRequestedDirection);
+            _dashRequestedDirection,
+            _moveIntentUp,
+            _dashRequestedDirectionUp);
     }
 
     public void ApplyInputSnapshot(CharacterControllerInputSnapshot inputSnapshot)
     {
         SetMoveIntent(inputSnapshot.MoveIntent, MoveIntentSource.Player);
+        GetMotionAxes(out var up, out var h1, out var h2);
+        if (inputSnapshot.MoveIntentUp != 0f)
+        {
+            SetMoveIntent(WorldMoveIntent + up * inputSnapshot.MoveIntentUp, MoveIntentSource.Player);
+        }
 
         if (inputSnapshot.JumpRequested)
         {
@@ -593,7 +645,14 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
 
         if (inputSnapshot.DashRequested)
         {
-            RequestDash(inputSnapshot.DashDirection);
+            if (inputSnapshot.DashDirectionUp != 0f)
+            {
+                RequestDash(h1 * inputSnapshot.DashDirection.X - h2 * inputSnapshot.DashDirection.Y + up * inputSnapshot.DashDirectionUp);
+            }
+            else
+            {
+                RequestDash(inputSnapshot.DashDirection);
+            }
         }
     }
 
@@ -623,7 +682,12 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
             _lastActualDisplacement,
             _currentTriangleId,
             CurrentHeading,
-            _moveIntentSource);
+            _moveIntentSource,
+            MovementMode,
+            _moveIntentUp,
+            _dashRequestedDirectionUp,
+            _dashDirectionUp,
+            _flyingContactNormal);
     }
 
     public void RestoreStateSnapshot(CharacterControllerStateSnapshot stateSnapshot)
@@ -636,16 +700,18 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
         }
 
         ControlMode = stateSnapshot.ControlMode;
+        MovementMode = stateSnapshot.MovementMode;
+        _flyingContactNormal = stateSnapshot.FlyingContactNormal;
         MovementState = stateSnapshot.MovementState;
         Velocity = stateSnapshot.Velocity;
-        _moveIntent = NormalizeDirection(stateSnapshot.MoveIntent);
+        RestoreDirection(stateSnapshot.MoveIntent, stateSnapshot.MoveIntentUp, out _moveIntent, out _moveIntentUp);
         _moveIntentSource = stateSnapshot.MoveIntentSource;
         _jumpRequested = stateSnapshot.JumpRequested;
         _jumpBufferRemainingSeconds = Math.Max(0f, stateSnapshot.JumpBufferRemainingSeconds);
         _coyoteTimeRemainingSeconds = Math.Max(0f, stateSnapshot.CoyoteTimeRemainingSeconds);
         _dashRequested = stateSnapshot.DashRequested;
-        _dashRequestedDirection = NormalizeDirection(stateSnapshot.DashRequestedDirection);
-        _dashDirection = NormalizeDirection(stateSnapshot.DashDirection);
+        RestoreDirection(stateSnapshot.DashRequestedDirection, stateSnapshot.DashRequestedDirectionUp, out _dashRequestedDirection, out _dashRequestedDirectionUp);
+        RestoreDirection(stateSnapshot.DashDirection, stateSnapshot.DashDirectionUp, out _dashDirection, out _dashDirectionUp);
         _dashRemainingSeconds = Math.Max(0f, stateSnapshot.DashRemainingSeconds);
         _dashCooldownRemainingSeconds = Math.Max(0f, stateSnapshot.DashCooldownRemainingSeconds);
         _groundInfo = stateSnapshot.IsGrounded
@@ -689,7 +755,9 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
 
         if (MovementState == CharacterMovementState.Disabled)
         {
-            MovementState = IsGrounded ? CharacterMovementState.Grounded : CharacterMovementState.Falling;
+            MovementState = MovementMode == CharacterMovementMode.Flying
+                ? CharacterMovementState.Flying
+                : IsGrounded ? CharacterMovementState.Grounded : CharacterMovementState.Falling;
         }
     }
 
@@ -701,6 +769,8 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
         {
             Settings.Load(settingsElement);
         }
+
+        SetMovementMode(CharacterControllerSettings.ReadMovementMode(element, "movement_mode", MovementMode));
 
         if (element.ContainsKey("control_mode"))
         {
@@ -940,7 +1010,9 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
 
         _dashRequested = false;
         _dashDirection = _dashRequestedDirection;
+        _dashDirectionUp = _dashRequestedDirectionUp;
         _dashRequestedDirection = Vector2.Zero;
+        _dashRequestedDirectionUp = 0f;
         _dashRemainingSeconds = _settings.DashDurationSeconds;
     }
 
@@ -954,14 +1026,29 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
         return IsGrounded || _coyoteTimeRemainingSeconds > 0f;
     }
 
-    private static Vector2 NormalizeDirection(Vector2 direction)
+    // A direction of the snapshot, brought back to length 1 when it is longer.
+    private static void RestoreDirection(Vector2 horizontal, float vertical, out Vector2 restoredHorizontal, out float restoredVertical)
     {
-        if (direction.LengthSquared() > 1f)
+        if (vertical == 0f)
         {
-            direction.Normalize();
+            if (horizontal.LengthSquared() > 1f)
+            {
+                horizontal.Normalize();
+            }
+        }
+        else
+        {
+            var direction = new Vector3(horizontal, vertical);
+            if (direction.LengthSquared() > 1f)
+            {
+                direction.Normalize();
+                horizontal = new Vector2(direction.X, direction.Y);
+                vertical = direction.Z;
+            }
         }
 
-        return direction;
+        restoredHorizontal = horizontal;
+        restoredVertical = vertical;
     }
 
     private static Vector3 NormalizeGroundNormal(Vector3 normal, Vector3 up)
@@ -1124,7 +1211,7 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
 
         var startPosition = rootComponent.Position;
         var fieldAdjustedDisplacement = ResolveHorizontalDisplacementAgainstField(
-            rootComponent, collisionComponent, fixture, isCapsule, requestedDisplacement, up, h1, h2, out h1Curtailed, out h2Curtailed, out h1Obstacle, out h2Obstacle);
+            Owner?.World?.CollisionField, rootComponent, collisionComponent, fixture, isCapsule, requestedDisplacement, up, h1, h2, out h1Curtailed, out h2Curtailed, out h1Obstacle, out h2Obstacle);
 
         var currentPosition = startPosition;
         var remainingDisplacement = fieldAdjustedDisplacement;
@@ -1177,7 +1264,7 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
 
     /// <summary>
     /// C5: resolves the horizontal (h1, h2) part of a requested displacement against
-    /// <see cref="World.MovementObstacleProbe"/> then <see cref="World.CollisionField"/>, axis by axis
+    /// <see cref="World.MovementObstacleProbe"/> then <paramref name="field"/> (the field of the world, null while flying), axis by axis
     /// (h1 then h2). An axis is blocked when the probe reports an obstacle at the candidate root
     /// (asked first: the entity before the cell, ADR-0047), or when any corner of the footprint at
     /// the candidate position has no ground, non-walkable ground, or ground higher than foot + step
@@ -1194,6 +1281,7 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
     /// test of that axis (<c>null</c> when the axis was not shortened or the field blocked last).
     /// </summary>
     private Vector3 ResolveHorizontalDisplacementAgainstField(
+        ICollisionField field,
         SceneComponent rootComponent,
         CollisionComponent collisionComponent,
         ColliderFixture fixture,
@@ -1212,7 +1300,6 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
         h1Obstacle = null;
         h2Obstacle = null;
 
-        var field = Owner?.World?.CollisionField;
         var probe = Owner?.World?.MovementObstacleProbe;
         if (field == null && probe == null)
         {

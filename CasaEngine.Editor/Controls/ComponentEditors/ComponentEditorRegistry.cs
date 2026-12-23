@@ -18,6 +18,7 @@ public static class ComponentEditorRegistry
         (typeof(PhysicsBaseComponent), (window, component, _) => new PhysicsComponentEditor(window, (PhysicsBaseComponent)component)),
         (typeof(AnimatedSpriteComponent), (window, component, refreshRequested) => new AnimatedSpriteComponentEditor(window, (AnimatedSpriteComponent)component, refreshRequested)),
         (typeof(SceneComponent), (window, component, _) => new TransformComponentEditor(window, (SceneComponent)component)),
+        (typeof(CharacterControllerComponent), (window, component, _) => new CharacterControllerComponentEditor(window, (CharacterControllerComponent)component)),
         (typeof(EntityComponent), (window, component, _) => new GenericComponentEditor(window, component)),
     ];
 

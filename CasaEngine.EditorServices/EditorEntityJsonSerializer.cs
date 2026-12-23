@@ -962,9 +962,33 @@ internal static class EditorEntityJsonSerializer
         }
 
         settingsNode.Add("raises_region_events", settings.RaisesRegionEvents);
+        AddFlyingSettings(settings, settingsNode);
         node.Add("settings", settingsNode);
 
+        if (component.MovementMode != CharacterMovementMode.Walking)
+        {
+            node.Add("movement_mode", component.MovementMode.ToString());
+        }
+
         node.Add("control_mode", component.ControlMode.ToString());
+    }
+
+    // ADR-0418: the flying settings are written only when they differ from their defaults, so older worlds keep their content.
+    private static void AddFlyingSettings(CharacterControllerSettings settings, JObject settingsNode)
+    {
+        var defaults = new CharacterControllerSettings();
+        AddUnlessDefault("max_flying_speed", settings.MaxFlyingSpeed, defaults.MaxFlyingSpeed);
+        AddUnlessDefault("flying_acceleration", settings.FlyingAcceleration, defaults.FlyingAcceleration);
+        AddUnlessDefault("flying_deceleration", settings.FlyingDeceleration, defaults.FlyingDeceleration);
+        AddUnlessDefault("flying_dash_exit_speed", settings.FlyingDashExitSpeed, defaults.FlyingDashExitSpeed);
+
+        void AddUnlessDefault(string key, float value, float defaultValue)
+        {
+            if (value != defaultValue)
+            {
+                settingsNode.Add(key, value);
+            }
+        }
     }
 
     /// <summary>

@@ -1,7 +1,7 @@
 # Entity asset editor
 
 > **Status:** Implemented
-> **Verified against:** `766750000`
+> **Verified against:** `766750000`; the Character controller section against `60094b11c`
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** The document tab that opens a `.entity` asset: a preview viewport, a one-entity Hierarchy, the Inspector with its Add Component dialog, saving, undo, and the remote commands that edit the same panel.
 > **Code:** `CasaEngine.Editor/Controls/EntityAssetEditorPanel.cs`, `CasaEngine.Editor/Controls/EntityAssetHierarchyPanel.cs`, `CasaEngine.Editor/Controls/EntityDetailsPanel.cs`, `CasaEngine.Editor/GameEditor.cs` (`TryOpenEntityAsset`, `SaveDirtyEntityAssetEditors`, `TrySaveEntityDocument`), `CasaEngine.Editor/Remote/EditorRemoteEntityAssetCommands.cs`, `CasaEngine.Editor/Runtime/EditorWorldOperations.cs`, `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs`
@@ -88,6 +88,25 @@ The Inspector offers, for the entity:
 
 For a selected component, the rows come from its own editor and from the shared property inspector; their labels, ranges and defaults are those of [editor-inspector.md](editor-inspector.md), not repeated here. Over the remote commands, the editable properties of a component are listed by `entity_asset.get` and set by `entity_asset.set_property`; the value types are numbers, booleans, strings, `[x,y,z]` vectors, `[r,g,b(,a)]` colours, GUID strings and enum names.
 
+### Character controller
+
+![The Inspector of a character controller: the Movement category with the movement mode Flying, the control mode and the speeds](../images/editor/world-and-entities-character-controller.png)
+
+A `Character controller` component, in a world or in an entity asset, shows all its settings (`CharacterControllerComponentEditor`). What each one does is in [character-controller-features.md](../engine/character-controller-features.md#settings-charactercontrollersettings) and, for the flight, in [character-motion.md](../engine/character-motion.md#flying-mode).
+
+| Category | Rows |
+|---|---|
+| `Movement` | `Movement Mode` (`Walking` or `Flying`), `Control Mode`, the walking speeds, gravity, the jump, slopes and steps |
+| `Flying` | `Max Speed`, `Acceleration`, `Deceleration`, `Dash Exit Speed` |
+| `Dash` | `Dash Speed`, `Dash Duration`, `Dash Cooldown`: for the walk and the flight |
+| `Collision` | the capsule, the contact margin, the collision profile |
+| `Collision Field` | how the character walks on the field of the world, with a `Heading Mode` group |
+| `Properties` | the other editable properties of the component |
+
+- Each change is one history entry, and the arrow at the end of a row gives the default back.
+- A value the engine would refuse at load, such as a radius of 0 or a negative speed, is refused: the component keeps the old one and the reason is written under the row.
+- The remote commands do not reach these settings: `entity.get` and `property.set` only know the properties of the component itself.
+
 ## Workflow
 
 1. Double-click a `.entity` file in the Content Browser. The tab opens and the Hierarchy and the Inspector show the entity.
@@ -140,6 +159,7 @@ Checked through the remote control: `entity_asset.set_property` on `SortingLayer
 | File | Shows |
 |---|---|
 | [world-and-entities-entity-asset.png](../images/editor/world-and-entities-entity-asset.png) | The entity asset document of `character_link`, in a temporary copy of `RPGDemo`: the tab, the Hierarchy with `1 entity`, the Inspector with its component tree. Replaying the row of `docs/images/README.md` takes it again. |
+| [world-and-entities-character-controller.png](../images/editor/world-and-entities-character-controller.png) | The Inspector on the character controller of `player`, in a temporary copy of `WalkMeshSample` set to `Flying`. |
 
 Not taken: the `Add Component` dialog, which the remote control does not reach (manual screenshot to take).
 

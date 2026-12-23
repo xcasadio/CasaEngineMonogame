@@ -249,6 +249,7 @@ public class DemosGame : CasaEngineGame
         AddDemo(new BackgroundLayerDemo(), ThemeRendering);
         // Registered last for the same reason; the main screen shows it in its theme.
         AddDemo(new TargetGroupCameraDemo(), ThemeSceneAndViews);
+        AddDemo(new FlyingCharacterDemo(), ThemeGameplay);
 
         _mainMenuEntries = new MainMenuScreen.Entry[_demos.Count];
         for (int i = 0; i < _demos.Count; i++)

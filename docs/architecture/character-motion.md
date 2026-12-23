@@ -1,7 +1,7 @@
 # Character motion architecture
 
 > **Status:** Implemented
-> **Verified against:** `bb78b7d43`
+> **Verified against:** `bb78b7d43`; the flying mode (ADR-0418) against `60094b11c`
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How character motion is built: the `CharacterControllerComponent` and its partial classes, the `CharacterMotionSystem` that steps every controller of a world, the commands and the authority that arbitrate them, `MoveTo` requests, external moves, and the segment, region and solid services the step feeds or reads.
 > **Code:** `CasaEngine/Framework/Scene/CharacterMotion/` (`CharacterMotionSystem`, `CharacterMotionCommand`, `CharacterMotionAuthority`, `ICharacterMotionService`, `ICharacterMotionHandle`, `CharacterMoveToOptions`, `CharacterExternalMove`, `JumpMove`, `LadderMove`), `CasaEngine/Framework/Scene/Entities/Components/CharacterController*.cs` (`CharacterControllerComponent`, `.WalkMesh.cs`, `.Regions.cs`, `CharacterControllerSettings`, `CharacterControllerContactReport`, `CharacterControllerStateSnapshot`), `CasaEngine/Framework/Scene/Solids/SolidRegistry.cs`, `CasaEngine/Framework/Scene/Regions/GroundRegionSystem.cs`, `CasaEngine/Framework/Scene/WalkMeshes/SegmentTriggerSystem.cs`, `CasaEngine/Framework/Scene/World/WorldRuntimeSystems.cs`
@@ -19,7 +19,7 @@ This page explains the inside. The usage is in [the engine guide](../engine/char
 
 ## Runtime and editor boundary
 
-Everything that moves a character is runtime code in `CasaEngine`. The only editor-side code is the write of the component into a world file (`EditorEntityJsonSerializer.SaveCharacterControllerComponent`, which writes the keys `CharacterControllerSettings.Load` reads, plus `control_mode`). A search of `CasaEngine.Editor` and `CasaEngine.EditorServices` found no tool, panel or gizmo for the system. The debug draw of the mesh, solids, segments and regions is a runtime component of the physics debug view (`PhysicsDebugViewRendererComponent`), not editor code.
+Everything that moves a character is runtime code in `CasaEngine`. The editor side has two pieces: the write of the component into a world file (`EditorEntityJsonSerializer.SaveCharacterControllerComponent`, which writes the keys `CharacterControllerSettings.Load` reads, plus `control_mode` and `movement_mode`), and its Inspector section (`CharacterControllerComponentEditor`, which validates a copy of the settings before it replaces them). There is no panel or gizmo for the system. The debug draw of the mesh, solids, segments and regions is a runtime component of the physics debug view (`PhysicsDebugViewRendererComponent`), not editor code.
 
 ## Dependencies
 
@@ -50,8 +50,9 @@ flowchart LR
 | Type | Owns |
 |---|---|
 | `CharacterMotionSystem` (`IWorldSystem`, `ICharacterMotionService`) | the step: the fixed-step clock, the registered components, the `MoveTo` requests, the per-step commands, the order of the sequence, the call of the segment and region evaluation |
-| `CharacterControllerComponent` | one character: intent, control mode, velocity, ground state, timers; resolves a step in one of three modes; the contact report |
+| `CharacterControllerComponent` | one character: intent, control mode, velocity, ground state, timers; resolves a step in one of three field move modes, or flies; the contact report |
 | `CharacterControllerComponent.WalkMesh.cs` | the heading mode: triangle acquisition, `TryWalkStep` with its probes, the external move hook, the segment-step data |
+| `CharacterControllerComponent.Flying.cs` | the flying mode (`MovementMode`, ADR-0418): mode changes, three-dimensional intent and dash, exact integration, its own sweep loop |
 | `CharacterControllerComponent.Regions.cs` | the region membership lists the region system keeps on the controller |
 | `CharacterControllerSettings` | the serializable settings, their load and `Validate` |
 | `CharacterMotionCommand`, `CharacterMotionAuthority` | one intent a driver proposes for one controller, with its priority |
@@ -65,7 +66,7 @@ flowchart LR
 
 ## Entry points
 
-- **Creation.** A controller is built by the world loader from the JSON of a component: `CharacterControllerComponent.Load` reads `settings` (through `CharacterControllerSettings.Load`) and `control_mode`. In code: `new CharacterControllerComponent()`, then `Settings = ...`, `entity.AddComponent`, `world.AddEntity`.
+- **Creation.** A controller is built by the world loader from the JSON of a component: `CharacterControllerComponent.Load` reads `settings` (through `CharacterControllerSettings.Load`), `control_mode` and `movement_mode`. In code: `new CharacterControllerComponent()`, then `Settings = ...`, `entity.AddComponent`, `world.AddEntity`.
 - **Registration.** `OnEnable` of each driven component calls `Owner.World.CharacterMotion.Register(this)`; `OnDisable` calls `Unregister(this)` (ADR-0257). The registry is a `switch` on the component type in `CharacterMotionSystem.RegisterComponent`.
 - **Running.** `World.Update` calls `WorldRuntimeSystems.Update`, which calls `CharacterMotion.Update(FrameTime)`.
 - **Asking for motion.** `SetMoveIntent` and the other commands on the controller; `CharacterMotionSystem.MoveTo`; `CharacterControllerComponent.BeginExternalMove`.
@@ -145,6 +146,21 @@ flowchart LR
 
 In the footprint and triangle mover modes, `MoveWithCollisions` first calls `ResolveHorizontalDisplacementAgainstField`: per axis (h1, then h2), `IsCandidateBlocked` asks the obstacle probe with the candidate root, then the field at the four corners of the footprint (`CharacterFootprint.GetCorners`, whose far corners are decremented by one ULP). A blocked axis goes to `AdvanceBlockedAxisToContact`: a one-ULP pre-probe, 24 bisection iterations on the position of the root, then a final check that steps back up to four ULPs. The sweep stage follows (up to 3 iterations, step offset, slide). In triangle mover mode the field moves the circle once instead of the corner test.
 
+### The flying step
+
+`Update` calls `UpdateFlying` before it picks a field move mode, so a flying character reads neither the field nor the triangle, and `ResolveHeadingField` returns null while it flies. The step is:
+
+1. Start a requested dash. A running dash covers `direction * DashSpeed * min(step, time left)`; when it ends inside the step, the velocity is limited to `FlyingDashExitSpeed` and the cooldown loses the rest of the step.
+2. `IntegrateFlight` moves the rest of the step: constant acceleration in a straight line to the velocity of the intent, then that velocity. The result does not depend on how the time is split.
+3. `MoveFlying` resolves the displacement: the obstacle probe through `ResolveHorizontalDisplacementAgainstField` with a null field, then `SweepAndSlide`.
+
+`SweepAndSlide` runs up to 3 sweeps, like `MoveWithCollisions`, but is a separate loop because games rely on the exact results of the other one. It differs in four ways:
+
+- each sweep looks one contact margin (`SkinWidth`, or a small minimum) beyond the displacement, so a contact is seen at every step that pushes;
+- no displacement is dropped (`MinMoveDistance` is not read);
+- the rest of the displacement and the velocity are clipped against all the surfaces touched in the step: along one plane, else along the edge of two, else zero. The velocity is not recomputed from the displacement;
+- positions are rounded, so a long flight along a volume can end touching it, and a sweep that starts touching gives no normal. `SweepFromBesideContact` then looks for a free place at the smallest margin along the six axis directions. That margin grows with the coordinates.
+
 ## Memory and ownership
 
 - The system owns its lists of registered components, its list of requests and its command table (`Dictionary<CharacterControllerComponent, CharacterMotionCommand>`, cleared at each step); components do not own the system.
@@ -162,15 +178,15 @@ No threading found: a search of `CasaEngine/Framework/Scene/CharacterMotion`, `S
 
 | Event | Declared on | Raised | Subscribers in the repository |
 |---|---|---|---|
-| `BeforeStep`, `AfterStep` | `CharacterMotionSystem` | once per step | tests only |
-| `JumpStarted`, `Landed`, `GroundChanged` | `CharacterControllerComponent` | in the footprint and triangle mover paths (`MarkJumpStarted`, `SetGroundInfo`); `SetGroundInfo` is also called in the heading path, so `Landed` and `GroundChanged` fire there too when the ground info changes | tests only (`CharacterControllerComponentTests`) |
+| `BeforeStep`, `AfterStep` | `CharacterMotionSystem` | once per step | tests and `FlyingCharacterDemo` |
+| `JumpStarted`, `Landed`, `GroundChanged` | `CharacterControllerComponent` | in the footprint and triangle mover paths (`MarkJumpStarted`, `SetGroundInfo`); `SetGroundInfo` is also called in the heading path, so `Landed` and `GroundChanged` fire there too when the ground info changes; a take-off from the ground (`SetMovementMode`) raises `GroundChanged` | tests only (`CharacterControllerComponentTests`) |
 | `SegmentTriggerSystem.EventRaised` | `World.SegmentTriggers` | after the evaluation of all controllers | `WalkMeshSampleScript` |
 | `GroundRegionSystem.EventRaised` | `World.GroundRegions` | after the evaluation | `TriangleCollisionFieldDemo` (logs), tests |
 | `SolidCylinderComponent.Pushed` | each solid | after the move, once per touched solid | `WalkMeshSampleScript` |
 
 ## Serialization
 
-- Component JSON: `type` `CharacterControllerComponent`, `settings` (object, every key optional), `control_mode` (name). Written by `EditorEntityJsonSerializer.SaveCharacterControllerComponent`, read by `CharacterControllerComponent.Load` and `CharacterControllerSettings.Load`. The key list is in [the engine guide](../engine/character-motion.md#configuration). A sample: the controllers of `Projects/WalkMeshSample/WalkMeshWorld.world`.
+- Component JSON: `type` `CharacterControllerComponent`, `settings` (object, every key optional), `control_mode` (name), `movement_mode` (name, written only when it is not `Walking`). Written by `EditorEntityJsonSerializer.SaveCharacterControllerComponent`, read by `CharacterControllerComponent.Load` and `CharacterControllerSettings.Load`. The key list is in [the engine guide](../engine/character-motion.md#configuration). A sample: the controllers of `Projects/WalkMeshSample/WalkMeshWorld.world`.
 - `SolidCylinderComponent`: `radius`, `half_height`, `is_solid`, `is_interactive` (`[SerializedProperty]`).
 - World: `character_motion_fixed_step`, written only when positive.
 - `CharacterControllerStateSnapshot` has `Save()` and `Load(JObject)` with its own key set (`position`, `control_mode`, `current_triangle_id`, `current_heading`, ...). Only `CharacterControllerRagdollBridgeComponent` uses the snapshot in the repository. It does not hold the active external move, which `RestoreStateSnapshot` cancels. The snapshot reads its enums with `Enum.Parse`, which throws on an unknown name; the settings enums have the weaker check of D6 ([the review](../audits/retrodoc-review-character-motion.md)).
@@ -212,7 +228,7 @@ Not applicable: the system loads no asset of its own. The `.collisionMesh` it wa
 - **Command arbitration by authority**: `CharacterMotionCommand` and `Submit`.
 - **Handle for a long request**: `ICharacterMotionHandle`, with `Owner` for group cancellation.
 - **Closed hierarchy of moves**: `CharacterExternalMove` and its two sealed subclasses.
-- **Partial class by mode**: `CharacterControllerComponent` is split into the common and footprint part, the heading part and the region part.
+- **Partial class by mode**: `CharacterControllerComponent` is split into the common and footprint part, the heading part, the region part and the flying part.
 - **Double buffering of memberships**: `GroundRegionSystem.EvaluateController` and `SegmentTriggerSystem.EvaluateController` keep a previous and a next list per controller, merge by order, compute every event first and raise them after. The two evaluations have the same shape (C1 of [the review](../audits/retrodoc-review-character-motion.md), a candidate duplicate of form).
 - **Two implementations of "move to a point"** (X1 of [the review](../audits/retrodoc-review-character-motion.md)): `CharacterMotionSystem.CharacterMoveToRequest` and `CharacterControllerMoveToDriverComponent` repeat the same bookkeeping (remembered control mode, elapsed time against a timeout, squared distance against `Math.Max(StoppingDistance, CompletionEpsilon)`, a `Cutscene` command, `Stop()` then restore at the end), with a constant `CompletionEpsilon = 0.0001f` in each. They differ: the request takes the axes of the controller, can follow an entity, has `ArrivalRadius` and the walk mesh final jump; the driver fixes the plane to X and Z (D2) and is called by `UpdateLegacyMoveToDrivers` only. The driver is named "legacy" by the system and is hidden from the editor.
 - **Duplicate of role, not of code** (answered in the review): `CharacterMotionSystem` computes no displacement; it calls `CharacterControllerComponent.Update`.

@@ -51,9 +51,11 @@ public readonly struct CharacterControllerContactReport
         Vector3 groundNormal,
         string groundSurfaceTag,
         PhysicsBaseComponent groundCollider,
-        IReadOnlyList<Entity> walkMeshObstacles = null)
+        IReadOnlyList<Entity> walkMeshObstacles = null,
+        Vector3 contactNormal = default)
     {
         _walkMeshObstacles = walkMeshObstacles;
+        ContactNormal = contactNormal;
         RequestedUpAmount = requestedUpAmount;
         RequestedH1Amount = requestedH1Amount;
         RequestedH2Amount = requestedH2Amount;
@@ -135,6 +137,15 @@ public readonly struct CharacterControllerContactReport
     /// <summary>Same as <see cref="H1Obstacle"/>, for the h2 axis.</summary>
     public Entity H2Obstacle { get; }
 
+    /// <summary>
+    /// Flying mode only (displacement half): unit normal of the volume touched during the step, or zero when no volume was touched.
+    /// With several volumes, the normal most opposed to the requested displacement. It is given at every step that pushes against
+    /// the volume, whatever the update rate. Zero in the walking modes, whose sweep is described by
+    /// <see cref="CharacterControllerComponent.LastCollisionHit"/>, and when only an obstacle of the game probe
+    /// (<see cref="H1Obstacle"/>, <see cref="H2Obstacle"/>) stopped the step.
+    /// </summary>
+    public Vector3 ContactNormal { get; }
+
     /// <summary>Ground half: whether the controller was grounded, as of the last <c>Update</c>.</summary>
     public bool IsGrounded { get; }
 
@@ -178,7 +189,8 @@ public readonly struct CharacterControllerContactReport
             ActualUpAmount, ActualH1Amount, ActualH2Amount,
             H1Curtailed, H2Curtailed, SweepHit,
             H1Obstacle, H2Obstacle,
-            IsGrounded, GroundNormal, GroundSurfaceTag, GroundCollider);
+            IsGrounded, GroundNormal, GroundSurfaceTag, GroundCollider,
+            contactNormal: ContactNormal);
     }
 
     /// <summary>Returns a copy with the displacement half replaced, keeping the ground half unchanged.</summary>
@@ -194,7 +206,8 @@ public readonly struct CharacterControllerContactReport
         bool sweepHit,
         Entity h1Obstacle,
         Entity h2Obstacle,
-        IReadOnlyList<Entity> walkMeshObstacles = null)
+        IReadOnlyList<Entity> walkMeshObstacles = null,
+        Vector3 contactNormal = default)
     {
         return new CharacterControllerContactReport(
             requestedUpAmount, requestedH1Amount, requestedH2Amount,
@@ -202,7 +215,7 @@ public readonly struct CharacterControllerContactReport
             h1Curtailed, h2Curtailed, sweepHit,
             h1Obstacle, h2Obstacle,
             IsGrounded, GroundNormal, GroundSurfaceTag, GroundCollider,
-            walkMeshObstacles);
+            walkMeshObstacles, contactNormal);
     }
 
     /// <summary>Returns a copy with the ground half replaced, keeping the displacement half unchanged.</summary>
@@ -214,6 +227,6 @@ public readonly struct CharacterControllerContactReport
             H1Curtailed, H2Curtailed, SweepHit,
             H1Obstacle, H2Obstacle,
             isGrounded, groundNormal, groundSurfaceTag, groundCollider,
-            _walkMeshObstacles);
+            _walkMeshObstacles, ContactNormal);
     }
 }
