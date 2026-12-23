@@ -114,7 +114,9 @@ public sealed class VisualEffectAssetEditingTests
             Assert.True(VisualEffectAssetEditing.TryAddTrack(mesh, property));
         }
 
-        Assert.Equal(8, mesh.Tracks.Count);
+        Assert.Equal(9, mesh.Tracks.Count);
+        Assert.Equal(Vector3.Zero, mesh.FindTrack(VisualEffectProperty.Position)!.EvaluateVector3(0));
+        Assert.Equal(EffectTrackKind.Vector3, mesh.FindTrack(VisualEffectProperty.Position)!.Kind);
         Assert.Equal(Vector3.Zero, mesh.FindTrack(VisualEffectProperty.Rotation)!.EvaluateVector3(0));
         Assert.Equal(EffectTrackKind.Vector3, mesh.FindTrack(VisualEffectProperty.Rotation)!.Kind);
         Assert.Equal(1f, mesh.FindTrack(VisualEffectProperty.Opacity)!.Evaluate(0).X);
@@ -133,11 +135,16 @@ public sealed class VisualEffectAssetEditingTests
     public void AnElement_OffersOnlyTheTracksItsTypeAllows()
     {
         Assert.Equal(
-            [VisualEffectProperty.Scale, VisualEffectProperty.Visible],
+            [VisualEffectProperty.Scale, VisualEffectProperty.Color, VisualEffectProperty.Visible],
             VisualEffectAssetEditing.GetAddableProperties(new VisualEffectParticlesElement()));
         Assert.DoesNotContain(VisualEffectProperty.Scale, VisualEffectAssetEditing.GetAddableProperties(new VisualEffectBoundMeshesElement()));
         Assert.DoesNotContain(VisualEffectProperty.Color, VisualEffectAssetEditing.GetAddableProperties(new VisualEffectBoundMeshesElement()));
         Assert.Contains(VisualEffectProperty.Layering, VisualEffectAssetEditing.GetAddableProperties(new VisualEffectBoundMeshesElement()));
+
+        // ADR-0389: the position track is offered to meshes only.
+        Assert.Contains(VisualEffectProperty.Position, VisualEffectAssetEditing.GetAddableProperties(new VisualEffectMeshElement()));
+        Assert.DoesNotContain(VisualEffectProperty.Position, VisualEffectAssetEditing.GetAddableProperties(new VisualEffectBoundMeshesElement()));
+        Assert.DoesNotContain(VisualEffectProperty.Position, VisualEffectAssetEditing.GetAddableProperties(new VisualEffectTrailElement()));
     }
 
     [Fact]
@@ -612,5 +619,44 @@ public sealed class VisualEffectAssetEditingTests
         Assert.Equal(before, VisualEffectAssetEditing.Capture(effect));
         Assert.Equal("$caster", cited.Anchor.Target);
         Assert.False(VisualEffectAssetEditing.TryEditBoneWalk(effect, 1, w => w.StepMax = 2, out _));
+    }
+
+    [Fact]
+    public void AnchorAxes_AreChosenOnlyWithAnAxesOption_AndAValueTheFormatRefusesIsRefusedWithItsReason()
+    {
+        var anchor = new EffectAnchorData { Target = "$target" };
+        Assert.False(VisualEffectAssetEditing.HasAnchorAxesChoice(anchor));
+        Assert.False(VisualEffectAssetEditing.TrySetAnchorAxes(anchor, EffectAnchorAxes.RootYaw, out string error));
+        Assert.Contains("inherit_bone_rotation", error);
+        Assert.Equal(EffectAnchorAxes.Bone, anchor.Axes);
+
+        anchor.InheritBoneRotation = true;
+        Assert.True(VisualEffectAssetEditing.HasAnchorAxesChoice(anchor));
+        Assert.True(VisualEffectAssetEditing.TrySetAnchorAxes(anchor, EffectAnchorAxes.RootYaw, out _));
+        Assert.False(VisualEffectAssetEditing.TrySetAnchorAxes(anchor, EffectAnchorAxes.Root, out error));
+        Assert.Contains("root needs a bone", error);
+        Assert.Equal(EffectAnchorAxes.RootYaw, anchor.Axes);
+
+        anchor.Bone = "Hand";
+        Assert.True(VisualEffectAssetEditing.TrySetAnchorAxes(anchor, EffectAnchorAxes.Root, out _));
+        Assert.False(VisualEffectAssetEditing.HasAnchorAxesChoice(new EffectAnchorData { Position = Vector3.Zero, InheritBoneRotation = true }));
+    }
+
+    [Fact]
+    public void ResetAnchorAxesIfUnusable_PutsBackTheBoneAxesOnlyWhenAnEditLeftAValueTheFormatRefuses()
+    {
+        var anchor = new EffectAnchorData { Target = "$target", Bone = "Hand", OffsetInBoneSpace = true, Axes = EffectAnchorAxes.Root };
+        Assert.False(VisualEffectAssetEditing.ResetAnchorAxesIfUnusable(anchor));
+        Assert.Equal(EffectAnchorAxes.Root, anchor.Axes);
+
+        anchor.Bone = null;
+        Assert.True(VisualEffectAssetEditing.ResetAnchorAxesIfUnusable(anchor));
+        Assert.Equal(EffectAnchorAxes.Bone, anchor.Axes);
+
+        anchor.Axes = EffectAnchorAxes.RootYaw;
+        Assert.False(VisualEffectAssetEditing.ResetAnchorAxesIfUnusable(anchor));
+        anchor.OffsetInBoneSpace = false;
+        Assert.True(VisualEffectAssetEditing.ResetAnchorAxesIfUnusable(anchor));
+        Assert.Equal(EffectAnchorAxes.Bone, anchor.Axes);
     }
 }

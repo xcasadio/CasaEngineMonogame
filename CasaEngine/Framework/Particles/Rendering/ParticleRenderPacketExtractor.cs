@@ -7,6 +7,10 @@ namespace CasaEngine.Framework.Particles.Rendering;
 public static class ParticleRenderPacketExtractor
 {
     public static int Extract(ParticleRuntimeInstance runtimeInstance, Vector3 cameraPosition, Color colorTint, List<ParticleRenderPacket> destination)
+        => Extract(runtimeInstance, cameraPosition, colorTint, Vector3.One, destination);
+
+    /// <summary>As <see cref="Extract(ParticleRuntimeInstance, Vector3, Color, List{ParticleRenderPacket})"/>, each packet carrying <paramref name="colorScale"/> times the intensity of its particle (ADR-0390).</summary>
+    internal static int Extract(ParticleRuntimeInstance runtimeInstance, Vector3 cameraPosition, Color colorTint, Vector3 colorScale, List<ParticleRenderPacket> destination)
     {
         ArgumentNullException.ThrowIfNull(runtimeInstance);
         ArgumentNullException.ThrowIfNull(destination);
@@ -15,7 +19,7 @@ public static class ParticleRenderPacketExtractor
         for (int emitterIndex = 0; emitterIndex < runtimeInstance.Emitters.Length; emitterIndex++)
         {
             ParticleEmitterRuntime emitter = runtimeInstance.Emitters[emitterIndex];
-            ExtractEmitter(emitter, emitterIndex, emitter.AliveParticleIndices, emitter.Particles, runtimeInstance.WorldMatrix, cameraPosition, colorTint, runtimeInstance.CameraOffsetOverride, destination);
+            ExtractEmitter(emitter, emitterIndex, emitter.AliveParticleIndices, emitter.Particles, runtimeInstance.WorldMatrix, cameraPosition, colorTint, colorScale, runtimeInstance.CameraOffsetOverride, destination);
         }
 
         return destination.Count;
@@ -26,7 +30,7 @@ public static class ParticleRenderPacketExtractor
     /// <paramref name="worldMatrix"/> instead of the matrix of the instance, which is not written (ADR-0378). The emitters, their
     /// definitions and the camera offset are the instance's; the packets come out in the same order as <see cref="Extract(ParticleRuntimeInstance, Vector3, Color, List{ParticleRenderPacket})"/>.
     /// </summary>
-    internal static int Extract(ParticleRuntimeInstance runtimeInstance, ParticleRenderSnapshot snapshot, Matrix worldMatrix, Vector3 cameraPosition, Color colorTint, List<ParticleRenderPacket> destination)
+    internal static int Extract(ParticleRuntimeInstance runtimeInstance, ParticleRenderSnapshot snapshot, Matrix worldMatrix, Vector3 cameraPosition, Color colorTint, Vector3 colorScale, List<ParticleRenderPacket> destination)
     {
         ArgumentNullException.ThrowIfNull(runtimeInstance);
         ArgumentNullException.ThrowIfNull(snapshot);
@@ -36,13 +40,13 @@ public static class ParticleRenderPacketExtractor
         for (int emitterIndex = 0; emitterIndex < runtimeInstance.Emitters.Length; emitterIndex++)
         {
             ParticleEmitterRuntime emitter = runtimeInstance.Emitters[emitterIndex];
-            ExtractEmitter(emitter, emitterIndex, snapshot.AliveParticleIndices(emitterIndex), snapshot.Particles(emitterIndex), worldMatrix, cameraPosition, colorTint, runtimeInstance.CameraOffsetOverride, destination);
+            ExtractEmitter(emitter, emitterIndex, snapshot.AliveParticleIndices(emitterIndex), snapshot.Particles(emitterIndex), worldMatrix, cameraPosition, colorTint, colorScale, runtimeInstance.CameraOffsetOverride, destination);
         }
 
         return destination.Count;
     }
 
-    private static void ExtractEmitter(ParticleEmitterRuntime emitter, int emitterIndex, ReadOnlySpan<int> aliveParticleIndices, Particle[] particles, Matrix worldMatrix, Vector3 cameraPosition, Color colorTint, float? cameraOffsetOverride, List<ParticleRenderPacket> destination)
+    private static void ExtractEmitter(ParticleEmitterRuntime emitter, int emitterIndex, ReadOnlySpan<int> aliveParticleIndices, Particle[] particles, Matrix worldMatrix, Vector3 cameraPosition, Color colorTint, Vector3 colorScale, float? cameraOffsetOverride, List<ParticleRenderPacket> destination)
     {
         bool localSpace = emitter.Definition.Simulation.SimulationSpace == ParticleSimulationSpace.Local;
         ParticleRendererModule renderer = emitter.Definition.Renderer;
@@ -79,6 +83,7 @@ public static class ParticleRenderPacketExtractor
                 Rotation = particle.Rotation,
                 Color = ApplyTint(particle.Color, particle.Alpha, colorTint),
                 Alpha = particle.Alpha * (colorTint.A / 255.0f),
+                ColorScale = particle.ColorIntensity * colorScale,
                 TextureAssetId = emitter.Definition.Renderer.TextureAssetId,
                 FlipbookColumns = flipbook?.Columns ?? 1,
                 FlipbookRows = flipbook?.Rows ?? 1,

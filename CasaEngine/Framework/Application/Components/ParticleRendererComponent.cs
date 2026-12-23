@@ -28,9 +28,14 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
     private ParticleRenderPacketSorter.SortKey[] _sortKeys = new ParticleRenderPacketSorter.SortKey[InitialPacketCapacity];
     private readonly Dictionary<Guid, AssetHandle<TextureAsset>> _textureHandles = new();
     private readonly CasaEngineGame _casaEngineGame;
-    private VertexPositionColorTexture[] _vertices = new VertexPositionColorTexture[InitialPacketCapacity * 4];
+    internal const string BaseTechniqueName = "TexturedPrimitive";
+    internal const string HdrScaleTechniqueName = "TexturedPrimitive_HdrScale";
+
+    private ParticleVertex[] _vertices = new ParticleVertex[InitialPacketCapacity * 4];
     private int[] _indices = new int[InitialPacketCapacity * 6];
     private Effect _effect;
+    private EffectTechnique _baseTechnique;
+    private EffectTechnique _hdrScaleTechnique;
     private ShaderWrapper _meshShader;
     private Texture2D _fallbackTexture;
     private Texture2D _whiteTexture;
@@ -66,10 +71,17 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
     {
         //  Cloned: the shared Game.Content cache hands out one instance per content name, and this component disposes its own.
         _effect = Game.Content.Load<Effect>(BuiltInShaderCatalog.TexturedPrimitiveContentName).Clone();
+
+        // The clone draws the quads of the factor 1 with the base technique, so that they keep their pixels bit for bit, and the
+        // others with the HDR colour factor (ADR-0390). The UI keeps the first technique of its own instance.
+        _baseTechnique = _effect.Techniques[BaseTechniqueName];
+        _hdrScaleTechnique = _effect.Techniques[HdrScaleTechniqueName];
+        _effect.CurrentTechnique = _baseTechnique;
         _meshShader = new ShaderWrapper(Game.Content.Load<Effect>(BuiltInShaderCatalog.UnlitTextureContentName).Clone());
         foreach (string parameter in new[] { ShaderParameterNames.WorldViewProj, ShaderParameterNames.World,
             ShaderParameterNames.TintColor, ShaderParameterNames.Alpha, ShaderParameterNames.EffectBaseTintColor,
-            ShaderParameterNames.EffectBaseTintAmount, ShaderParameterNames.BasColorTexture, ShaderParameterNames.ColorPipelineIsLinear })
+            ShaderParameterNames.EffectBaseTintAmount, ShaderParameterNames.EffectColorIntensity, ShaderParameterNames.BasColorTexture,
+            ShaderParameterNames.ColorPipelineIsLinear })
         {
             _meshShader.GetParameter(parameter);
         }
@@ -217,7 +229,7 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
         int vertexCount = checked(quadCount * 4);
         if (_vertices.Length < vertexCount)
         {
-            _vertices = new VertexPositionColorTexture[vertexCount];
+            _vertices = new ParticleVertex[vertexCount];
         }
 
         int indexCount = checked(quadCount * 6);
@@ -245,6 +257,7 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
         }
 
         int quadIndex = 0;
+        Span<VertexPositionColorTexture> corners = stackalloc VertexPositionColorTexture[4];
         for (int packetIndex = 0; packetIndex < _packets.Count; packetIndex++)
         {
             ParticleRenderPacket packet = _packets[packetIndex];
@@ -253,13 +266,22 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
                 continue;
             }
             int vertexOffset = quadIndex * 4;
+            Vector4 scale;
             if (packet.ExplicitQuadIndex >= 0)
             {
-                _explicitVertices.AsSpan(packet.ExplicitQuadIndex * 4, 4).CopyTo(_vertices.AsSpan(vertexOffset, 4));
+                // An explicit quad (a trail, ADR-0380) has the factor 1.
+                _explicitVertices.AsSpan(packet.ExplicitQuadIndex * 4, 4).CopyTo(corners);
+                scale = Vector4.One;
             }
             else
             {
-                WriteBillboardVertices(in packet, cameraRight, cameraUp, _vertices.AsSpan(vertexOffset, 4));
+                WriteBillboardVertices(in packet, cameraRight, cameraUp, corners);
+                scale = ParticleVertex.HdrScale(packet.ColorScale);
+            }
+
+            for (int corner = 0; corner < 4; corner++)
+            {
+                _vertices[vertexOffset + corner] = new ParticleVertex(in corners[corner], scale);
             }
 
             int indexOffset = quadIndex * 6;
@@ -340,12 +362,17 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
                     continue;
                 }
 
+                // A segment keeps one technique: the base one when every quad has the factor 1, the HDR one otherwise.
+                bool unitFactor = HasUnitColorFactor(in segmentPacket);
                 int segmentEndPacketIndex = segmentStartPacketIndex + 1;
                 while (segmentEndPacketIndex < _packets.Count && _packets[segmentEndPacketIndex].RenderMode != ParticleRenderMode.Mesh
-                    && HasSameRenderState(segmentPacket, _packets[segmentEndPacketIndex]))
+                    && HasSameRenderState(segmentPacket, _packets[segmentEndPacketIndex])
+                    && HasUnitColorFactor(_packets[segmentEndPacketIndex]) == unitFactor)
                 {
                     segmentEndPacketIndex++;
                 }
+
+                _effect.CurrentTechnique = unitFactor ? _baseTechnique : _hdrScaleTechnique;
 
                 if (afterMesh)
                 {
@@ -397,6 +424,14 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
         }
     }
 
+    /// <summary>
+    /// True when the quad of the packet has the HDR factor 1: an explicit quad (a trail), or a billboard whose factor is exactly
+    /// (1, 1, 1). Such a quad is drawn with the base technique: on OpenGL the factor is interpolated across the triangle, and an
+    /// interpolated 1 can differ from 1 by a rounding step, which would move a pixel by one level (ADR-0390).
+    /// </summary>
+    internal static bool HasUnitColorFactor(in ParticleRenderPacket packet)
+        => packet.ExplicitQuadIndex >= 0 || packet.ColorScale == Vector3.One;
+
     private void DrawMesh(in ParticleRenderPacket packet, in RenderContext context, RenderStats stats)
     {
         ParticleMeshResources resources = packet.MeshResources
@@ -404,6 +439,7 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
         var draw = resources.EffectDraw;
         draw.Opacity = packet.Alpha;
         draw.ColorMultiplier = new Vector3(packet.Color.R, packet.Color.G, packet.Color.B) / 255f;
+        draw.ColorIntensity = packet.ColorScale;
         Matrix transform = ParticleMeshResources.Transform(packet.Position, packet.MeshOrientation, packet.Size.X);
         GraphicsDevice device = context.Device;
         for (int i = 0; i < resources.Parts.Length; i++)
