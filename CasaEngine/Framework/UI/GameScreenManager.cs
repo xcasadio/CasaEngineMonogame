@@ -65,6 +65,15 @@ public sealed class GameScreenManager
         _factories.Clear();
     }
 
+    /// <summary>
+    /// Forgets the current state, whose screens went with the views of the replaced world, and keeps the factories: the same
+    /// state can open again on the new views. Pops no screen.
+    /// </summary>
+    internal void ForgetState()
+    {
+        CurrentState = null;
+    }
+
     public void PushScreen(IUIScreen screen, ViewId viewId)
     {
         ArgumentNullException.ThrowIfNull(screen);

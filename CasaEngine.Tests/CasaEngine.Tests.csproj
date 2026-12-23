@@ -63,6 +63,7 @@
     <ProjectReference Include="..\Tools\CasaEngine.Editor.Cli\CasaEngine.Editor.Cli.csproj" />
     <ProjectReference Include="..\Tools\CasaEngine.Editor.Mcp\CasaEngine.Editor.Mcp.csproj" />
     <ProjectReference Include="..\Projects\CasaEngine.RPGDemo\CasaEngine.RPGDemo.csproj" />
+    <ProjectReference Include="..\Projects\CasaEngine.GameInstanceSample\CasaEngine.GameInstanceSample.csproj" />
   </ItemGroup>
 
 </Project>

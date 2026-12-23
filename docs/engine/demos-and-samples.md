@@ -3,12 +3,12 @@
 > **Status:** Implemented
 > **Verified against:** `f041715a5`
 > **Verification:** code, build, tests, demo, manual check missing
-> **Summary:** Catalogue of what `CasaEngine.Demos` (60 demos, in 11 themes) and the 24 folders of `Projects/` show, how to start each, and which guide explains the system it shows.
+> **Summary:** Catalogue of what `CasaEngine.Demos` (60 demos, in 11 themes) and the 26 folders of `Projects/` show, how to start each, and which guide explains the system it shows.
 > **Code:** `CasaEngine.Demos/Program.cs`, `CasaEngine.Demos/DemosGame.cs` (`LoadContentPrivate`, `AddDemo`, `ResolveStartupDemoIndex`), `CasaEngine.Demos/Demo.cs`, `CasaEngine.Demos/DemoCycleAutomation.cs`, `CasaEngine.Demos/DemoFrameStats.cs`, `CasaEngine.Demos/Demos/DemoUI/MainMenuScreen.cs`, `CasaEngine.Launcher/Program.cs`, `Projects/`
 
 ## Objective
 
-This page is the entry point for the examples that ship with the engine: the demos of `CasaEngine.Demos`, which are built in code and teach one engine feature each, and the projects of `Projects/`, which are data folders (and, for three of them, a small game DLL) that the Launcher or the editor opens. For each one it says what it shows, how to start it, and which guide of `docs/engine/` explains the system.
+This page is the entry point for the examples that ship with the engine: the demos of `CasaEngine.Demos`, which are built in code and teach one engine feature each, and the projects of `Projects/`, which are data folders (and, for four of them, a small game DLL) that the Launcher or the editor opens. For each one it says what it shows, how to start it, and which guide of `docs/engine/` explains the system.
 
 The menu itself (controls, one world per demo, adding a demo, the input mapping file) is in [demos-main-menu.md](demos-main-menu.md). What to look at in some demos, with measured pixel values, is in [demos-check-notes.md](demos-check-notes.md). Neither is repeated here.
 
@@ -16,7 +16,7 @@ The menu itself (controls, one world per demo, adding a demo, the input mapping 
 
 - **Demo**: a class that derives from `Demo` (`CasaEngine.Demos/Demo.cs`) and is registered by `DemosGame.AddDemo(demo, theme)` in `DemosGame.LoadContentPrivate`. It builds its world in code. Its *sheet* (`Title`, `Description`, `Highlights`, `Controls`, `DocumentationPath`) is what the main screen shows.
 - **Theme**: the group a demo has in the main screen tree. There are 11, in the order of `DemosGame.ThemeOrder`: Getting started, Rendering, Animation, Physics, Gameplay, Scene and views, Cutscenes, 2D and tile maps, UI, Audio, Engine validation.
-- **Project of `Projects/`**: a folder with a project file (`<Name>.json`; `empty.json` for `EmptyProject`), an `AssetInfos.json` catalogue, worlds, screens and assets. Most have no code; the folders `CasaEngine.PerspectiveCameraSample`, `CasaEngine.RPGDemo` and `CasaEngine.WalkMeshSample` are the C# projects of a game DLL whose post-build step copies the DLL next to the data project of the same name. `SandBoxGame` is a stand-alone executable.
+- **Project of `Projects/`**: a folder with a project file (`<Name>.json`; `empty.json` for `EmptyProject`), an `AssetInfos.json` catalogue, worlds, screens and assets. Most have no code; the folders `CasaEngine.GameInstanceSample`, `CasaEngine.PerspectiveCameraSample`, `CasaEngine.RPGDemo` and `CasaEngine.WalkMeshSample` are the C# projects of a game DLL whose post-build step copies the DLL next to the data project of the same name. `SandBoxGame` is a stand-alone executable.
 - **Launcher**: `CasaEngine.Launcher`, an executable (`OutputType` `WinExe`) that opens a project file and runs it as a game.
 
 ## Features
@@ -150,6 +150,7 @@ Only `RPGDemo` is a game project, with its code project `CasaEngine.RPGDemo`. Al
 | `RPGDemo` | The data of the RPG game: maps, tile sets, entities, screens, shaders, a game mode. First world `TitleScreenWorld.world`, gameplay DLL `CasaEngine.RPGDemo.dll`. The DLL is not versioned; the post-build step of `CasaEngine.RPGDemo` copies it here. | No README. The project file is `RPGDemo.json`; `CasaEngine.Launcher/Properties/launchSettings.json` declares a launch profile whose arguments name it. Not launched while writing this page. | none | [application-and-game-loop.md](application-and-game-loop.md), [gameplay-mode.md](gameplay-mode.md) |
 | `CasaEngine.RPGDemo` | The C# library of the RPG game (47 `.cs` files: components, controllers, game modes, scripts, weapons, `Plugin`). | Library, built by `CasaEngine.MonoGame.sln`. | none | [application-and-game-loop.md](application-and-game-loop.md) |
 | `SandBoxGame` | A stand-alone MonoGame executable (`OutputType` `WinExe`) used as a sandbox: one box drawn in code; the three other boxes it prepares are never drawn (D3, D4). | Its own executable, built by `CasaEngine.MonoGame.sln`. Not launched. | none | [application-and-game-loop.md](application-and-game-loop.md) |
+| `CasaEngine.GameInstanceSample` | The gameplay DLL with `SampleGameInstance` and its screens; its post-build step copies the DLL to `GameInstanceSample`. | Library, built by `CasaEngine.MonoGame.sln`. | none | [game-instance.md](game-instance.md) |
 | `CasaEngine.PerspectiveCameraSample` | The gameplay DLL with the script `PictureOffsetKeys`; its post-build step copies the DLL to `PerspectiveCameraSample` and `OrientedSpriteSample`. | Library, built by `CasaEngine.MonoGame.sln`. | none | [perspective-camera-component.md](perspective-camera-component.md) |
 | `CasaEngine.WalkMeshSample` | The gameplay DLL with `WalkMeshSampleScript`; its post-build step copies the DLL to `WalkMeshSample`. | Library, built by `CasaEngine.MonoGame.sln`. | none | [scripting-and-coroutines.md](scripting-and-coroutines.md) |
 
@@ -159,6 +160,7 @@ Only `RPGDemo` is a game project, with its code project `CasaEngine.RPGDemo`. Al
 | --- | --- | --- | --- | --- |
 | `EmptyProject` | An empty project: `empty.json` and `DefaultWorld.world`. | Not stated. | none | [world-and-entities.md](world-and-entities.md) |
 | `SampleProject` | A menu that opens, wires its buttons and changes world from data alone (ADR-0078). | Launcher. | yes | [data-driven-screens.md](data-driven-screens.md) |
+| `GameInstanceSample` | Two worlds under one game instance: a menu, options, a sky set on the views, a controller made by code, and a count that survives the world changes (ADR-0399). | Launcher, after building the solution for the DLL; `--world BlueWorld` starts in the second world. | none | [game-instance.md](game-instance.md) |
 | `SkinnedAnimationSample` | A rigged soldier with four clips, a `.skeletonAnim` document, and a cutscene with roles previewed in a demo world; meant for the editor. | Editor, `--open-asset` (see README). | yes | [skeletal-animation.md](skeletal-animation.md) |
 | `SourceEffectSample` | An effect kept as text source in the catalogue (`Effects/Ripple.fx`, asset type `fx`), compiled by the tooling into a cache file. | Editor. | yes | [project-effect-cache.md](project-effect-cache.md) |
 | `SplineEditingSample` | A closed `.spline` of eight points with a `width` channel, a `tunnel` range and two markers, placed by two entities of `SplineWorld.world`; the second one is moved, turned and scaled. A spline draws nothing in the game: the sample is meant for the editor. | Editor. | none | [splines.md](splines.md) |
@@ -198,8 +200,8 @@ Only `RPGDemo` is a game project, with its code project `CasaEngine.RPGDemo`. Al
 
 ## Prerequisites
 
-- Build `CasaEngine.MonoGame.sln`: it contains `CasaEngine.Demos`, `CasaEngine.Launcher`, `SandBoxGame` and the three game-DLL projects. `CasaEngine.Editor.MonoGame.sln` contains none of them.
-- A sample that has a gameplay DLL (`RPGDemo`, `PerspectiveCameraSample`, `OrientedSpriteSample`, `WalkMeshSample`) needs the solution built first: the DLLs are not versioned and come from the post-build step of their code project.
+- Build `CasaEngine.MonoGame.sln`: it contains `CasaEngine.Demos`, `CasaEngine.Launcher`, `SandBoxGame` and the four game-DLL projects. `CasaEngine.Editor.MonoGame.sln` contains none of them.
+- A sample that has a gameplay DLL (`RPGDemo`, `GameInstanceSample`, `PerspectiveCameraSample`, `OrientedSpriteSample`, `WalkMeshSample`) needs the solution built first: the DLLs are not versioned and come from the post-build step of their code project.
 - The demos need nothing else: their content is copied next to the executable (`CasaEngine.Demos.csproj`).
 
 ## Configuration

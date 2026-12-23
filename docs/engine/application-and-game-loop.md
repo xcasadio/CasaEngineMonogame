@@ -6,7 +6,7 @@
 > **Summary:** How a CasaEngine game starts, which project file and settings it reads, what happens in one frame, how a world is loaded, replaced, put to sleep and resumed, which execution policy decides what runs, how the gameplay DLL and its plugin are loaded, and how the log works.
 > **Code:** `CasaEngine/Framework/Application/CasaEngineGame.cs`, `CasaEngine/Framework/Application/GameManager.cs`, `CasaEngine/Framework/Application/GameplayExecutionPolicy.cs`, `CasaEngine/Framework/Application/EngineRuntimeContext.cs`, `CasaEngine/Framework/Application/GameSettings.cs`, `CasaEngine/Framework/Application/LoadTimeDiscard.cs`, `CasaEngine/Framework/Application/ComponentOrder.cs`, `CasaEngine/Framework/Application/DefaultRuntimeViewBootstrapper.cs`, `CasaEngine/Framework/Configuration/Project/ProjectSettings.cs`, `CasaEngine/Framework/Configuration/Project/ProjectSettingsHelper.cs`, `CasaEngine/Engine/Plugins/AssemblyManager.cs`, `CasaEngine/Engine/Plugins/IPlugin.cs`, `CasaEngine/Engine/Plugins/ScriptAssemblyHost.cs`, `CasaEngine/Engine/Environment/EngineEnvironment.cs`, `CasaEngine/Core/Logging/`, `CasaEngine.Launcher/Program.cs`
 
-The defects quoted below (D numbers) come from the review [retrodoc-review-application-and-game-loop.md](../audits/retrodoc-review-application-and-game-loop.md). Each one was read again in the code for this document. Nothing is corrected by it. No OpenSpec spec covers this system. How the pieces fit inside is in the architecture document [application-and-game-loop.md](../architecture/application-and-game-loop.md).
+The defects quoted below (D numbers) come from the review [retrodoc-review-application-and-game-loop.md](../audits/retrodoc-review-application-and-game-loop.md). Each one was read again in the code for this document. Nothing is corrected by it. What concerns the game instance and the host was written against `53b16b1e5`; the rest was not read again then. No OpenSpec spec covers this system. How the pieces fit inside is in the architecture document [application-and-game-loop.md](../architecture/application-and-game-loop.md).
 
 ## Objective
 
@@ -42,7 +42,9 @@ A world is one `.world` asset. The game has exactly one current world at a time 
 - Open the project's first screen once, after the first world is loaded.
 - Scale the world time (`GameManager.TimeScale`).
 - Keep the time a world takes to load off the game clock (`LoadTimeDiscard`).
-- Choose what runs through four named execution policies.
+- Choose what runs through five named execution policies.
+- Create the game instance of the project, which lives across worlds ([game-instance.md](game-instance.md)).
+- Ask for the end of the game with `CasaEngineGame.RequestExit()`, wherever it runs.
 - Load the gameplay DLL, create the first `IPlugin` it holds and call `Initialize()`.
 - Write a journal to the debug output and to a file, filtered by verbosity.
 - Install a window-level UI that belongs to no view (`SetWindowUI`, `ClearWindowUI`).
@@ -93,6 +95,7 @@ The reader is `ProjectSettingsHelper.Load`. The writer is `ProjectSettingsHelper
 | `FirstWorldLoaded` | string | empty | File name of the world loaded first. Required key; an empty value stops the start (see Common errors). |
 | `GameplayDllName` | string | empty | File name of the gameplay DLL; empty loads nothing. Required key. |
 | `GameplayCsprojName` | string | empty | Path of the gameplay csproj, used by the editor to rebuild the DLL on Play. Optional. |
+| `GameInstanceClass` | string | empty | Full name of the class of the gameplay DLL that lives from the start to the end of the game ([game-instance.md](game-instance.md)). Empty creates nothing; a name that is not found stops the start. Optional. |
 | `DialogueScreenAsset` | string | empty | Screen asset that replaces the built-in dialogue box. Optional. |
 | `UIInputMapping` | string | empty | Buttons mapping asset the UI reads its navigation from. Optional, no editor UI. |
 | `ExternalToolsDirectory` | string | `ExternalTools` | Folder of external tools. Optional. |
@@ -105,7 +108,7 @@ The reader is `ProjectSettingsHelper.Load`. The writer is `ProjectSettingsHelper
 | `DebugIsFullScreen` | bool | false | Full screen. |
 | `VSyncEnabled` | bool | true | Vertical sync. |
 
-A key that is optional and absent keeps the value the `ProjectSettings` object already holds for `AllowUserResizing`, `IsFixedTimeStep`, `IsMouseVisible`, `ExternalToolsDirectory` and the four display keys. For `GameplayCsprojName`, `DialogueScreenAsset`, `UIInputMapping`, the audio keys and `VirtualResolution`, absent resets the value (the loader says so in its comments for the audio keys and `VirtualResolution`). A required key that is missing throws an exception that does not name the key (D9). `Save` writes `GameplayCsprojName`, `DialogueScreenAsset`, `UIInputMapping`, the audio keys and `VirtualResolution` only when they are set.
+A key that is optional and absent keeps the value the `ProjectSettings` object already holds for `AllowUserResizing`, `IsFixedTimeStep`, `IsMouseVisible`, `ExternalToolsDirectory` and the four display keys. For `GameplayCsprojName`, `GameInstanceClass`, `DialogueScreenAsset`, `UIInputMapping`, the audio keys and `VirtualResolution`, absent resets the value (the loader says so in its comments for the audio keys and `VirtualResolution`). A required key that is missing throws an exception that does not name the key (D9). `Save` writes `GameplayCsprojName`, `DialogueScreenAsset`, `UIInputMapping`, the audio keys and `VirtualResolution` only when they are set.
 
 The `Debug*` and `VSyncEnabled` keys exist only when the `FINAL` symbol is not defined. No project file of the repository defines `FINAL` (D10, see Limitations).
 
@@ -119,13 +122,14 @@ The `Debug*` and `VSyncEnabled` keys exist only when the `FINAL` symbol is not d
 
 ### The execution policy
 
-`CasaEngineGame.ExecutionPolicy` (default `GameplayExecutionPolicies.Runtime`) decides what the game runs. The four named policies and the editor use of each:
+`CasaEngineGame.ExecutionPolicy` (default `GameplayExecutionPolicies.Runtime`) decides what the game runs. The five named policies and the editor use of each:
 
 | Policy | Window and views | Scripts, `BeginPlay`, player controllers | Physics engine | Demo worlds | Used by |
 |---|---|---|---|---|---|
 | `Runtime` | managed by the game | yes | steps | refused | the standalone game (default) |
 | `EditorPreview` | managed by the editor | no | no | loaded | the editor in edit mode (`CasaEngine.Editor/GameEditor.cs`) |
 | `EditorSimulation` | managed by the editor | yes | steps | loaded | the editor in Play (`CasaEngine.Editor/PlayMode/EditorPlaySessionController.cs`) |
+| `EditorFullGame` | managed by the editor, with the screens and the interface mapping of the game | yes | steps | refused | nothing yet: made for the full game played in the editor ([ADR-0400](../decisions/0400-play-the-open-world-or-the-full-game.md)) |
 | `EditorLivePreview` | managed by the editor | no | does not step (the driver of the world steps it) | loaded | a world given it as `World.ExecutionPolicyOverride` |
 
 The full table of booleans, the per-world override and the reasons are in [world-execution-policy.md](world-execution-policy.md). `UseExternalViewManagement` is the boolean that matters most for the loop: when true, the game does not set the window up, does not build views, does not open the first screen and does not request the first world.
@@ -140,7 +144,7 @@ Not applicable: the system has no entity component. The game components it creat
 
 1. The host creates the game: `new CasaEngineGame(projectFileName, runtimeContext: ...)`. The constructor reads no file. It registers a handler for unhandled exceptions, takes the runtime context, builds the `GameManager`, and, without an external graphics device, sets the preferred back buffer from the project settings.
 2. `Run()` (MonoGame) calls `Initialize`. It loads the project file and the catalog, applies the window settings, creates the engine components and the render pipeline, loads the built-in effects, registers the asset loaders, applies the project mixer and reads the UI input mapping. The content folder is `ContentPath`, which is the second command-line argument when there is one, otherwise `Content` next to the executable. The first command-line argument is stored but nothing reads it back (D11).
-3. `LoadContent` creates the 128x128 orange default texture, calls the virtual `LoadContentPrivate()` (empty, for a subclass), then `GameManager.EndLoadContent()`. When the game manages its own window (not under external view management) and has no current world, `EndLoadContent` asks for the world named by `FirstWorldLoaded`.
+3. `LoadContent` creates the 128x128 orange default texture, calls the virtual `LoadContentPrivate()` (empty, for a subclass), then `GameManager.EndLoadContent()`. When the game manages its own window (not under external view management) and has no current world and no pending one, `EndLoadContent` asks for the world named by `FirstWorldLoaded`. Between the two calls the game creates its game instance, if the project has one, and calls `OnStart`, which may ask for another world ([game-instance.md](game-instance.md)).
 4. The first `Update` loads that world (see below). `Draw` clears the screen to black while the game has no view.
 
 ### One frame
@@ -153,7 +157,8 @@ Not applicable: the system has no entity component. The game components it creat
 4. Every view's UI runtime is updated, then the window-level UI, then `UpdateWorldUI` runs on each world shown by a view and on the current world.
 5. `GameManager.UpdateWorld`: a pending world change is applied (see below), then the world time advances (`TimeScale`), then `World.Update` runs the entities and their scripts (when the policy allows it), then views whose camera went inactive are given another camera.
 6. The game components are updated by their `UpdateOrder` (`base.Update`, or the game's own sort when the editor manages the views).
-7. `EndUpdate` is raised.
+7. `EndUpdate` is raised, then `FrameComputed`.
+8. `GameInstance.OnUpdate` is called, when there is a game instance.
 
 `CasaEngineGame.Draw`:
 
@@ -170,10 +175,10 @@ A request by name (`SetWorldToLoad(string)`) or a `ResumeWorld` does not change 
 
 - `SetWorldToLoad(string worldFileName)` loads the `.world` of that file name. The manager clears the world it replaces and loads the new one from the catalog. It throws when the current world is asleep.
 - `SetWorldToLoad(World world)` installs a world you built or loaded. The manager does not clear the world it replaces: you keep it and clear it yourself.
-- `ResumeWorld(World world)` gives back a world you put to sleep (`World.Sleep()`), without `LoadContent`, `BeginPlay`, `WorldLoaded` or the first screen. It raises `WorldChanged` then `WorldResumed`.
+- `ResumeWorld(World world)` gives back a world you put to sleep (`World.Sleep()`), without `LoadContent`, `BeginPlay`, `WorldLoaded` or the first screen. It raises `WorldChanged`, calls `GameInstance.OnWorldResumed`, then raises `WorldResumed`.
 - `RestoreWorld(World world)` reinstalls an already loaded world at once, without loading or `BeginPlay`. The editor uses it after a Play session.
 
-When a pending change starts, the manager frees the assets nobody holds (and logs `World change: <n> unreferenced asset(s) freed.`). For a new world it then puts the world's virtual resolution in force, clears the views, calls `World.LoadContent`, builds the views with the view bootstrapper, assigns views to players, calls `World.BeginPlay`, raises `WorldChanged` and `WorldLoaded`, opens the first screen (once, on the first world only) and starts the discard of the load time. When the editor manages the views, the clearing of the views, the view bootstrapper, the first screen and the discard of the load time are skipped; the other steps still run.
+When a pending change starts, the manager frees the assets nobody holds (and logs `World change: <n> unreferenced asset(s) freed.`). For a new world it then puts the world's virtual resolution in force, clears the views, calls `World.LoadContent`, builds the views with the view bootstrapper, assigns views to players, calls `World.BeginPlay`, raises `WorldChanged`, calls `GameInstance.OnWorldLoaded`, raises `WorldLoaded`, opens the first screen (once, on the first world only) and starts the discard of the load time. When the editor manages the views, the clearing of the views, the view bootstrapper, the first screen (except under `EditorFullGame`) and the discard of the load time are skipped; the other steps still run. The views a game made with `GameManager.CreateGameView` are always removed.
 
 The default bootstrapper builds one view, `Default view`, with the clear colour `CornflowerBlue`, over the first camera found on the entities of the world, or over a default camera when there is none. With a virtual resolution the view is the fitted image, or a render target of the virtual size in a buffered mode.
 
@@ -183,7 +188,7 @@ The default bootstrapper builds one view, `Default view`, with the clear colour 
 
 ### Close
 
-On `UnloadContent` the game clears the current world once (a failure is logged and does not stop the close), before the audio, physics and renderers are released ([ADR-0253](../decisions/0253-the-engine-clears-the-current-world-when-the-game-closes.md)). A current world replaced by another `World`, by a resume or by a restore is yours to clear; a request by name clears the current world itself.
+On `UnloadContent` the game clears the current world once (a failure is logged and does not stop the close), before the audio, physics and renderers are released ([ADR-0253](../decisions/0253-the-engine-clears-the-current-world-when-the-game-closes.md)). A current world replaced by another `World`, by a resume or by a restore is yours to clear; a request by name clears the current world itself. `GameInstance.OnShutdown` is called just after the current world is cleared.
 
 ## C# usage
 
@@ -317,7 +322,7 @@ The editor hosts a game of its own: `HostedEditorGameAdapter` (a `CasaEngineGame
 - `Draw` catches every exception and logs it, once per frame while the error lasts; `Update` catches nothing. See [the review](../audits/retrodoc-review-application-and-game-loop.md), D5.
 - A missing required key of the project file throws an exception that does not name the key. See [the review](../audits/retrodoc-review-application-and-game-loop.md), D9.
 - The `FINAL` configuration does not compile: `ContentPath` and the `Debug*` and `VSyncEnabled` settings exist only without `FINAL`, and the game reads them without a guard. No project file defines `FINAL`. See [the review](../audits/retrodoc-review-application-and-game-loop.md), D10.
-- Public members without a caller in the repository: `CasaEngineGame.Arguments`, `FrameComputed`, `LoadDisplaySettings`, `SaveDisplaySettings`, and several `GameExtension` helpers (`RemoveService`, `GetDrawableGameComponent`, `EnableAllGameComponent`, `SetEnableGameComponent`, `SetVisibleAllDrawableGameComponent`, `SetVisibleDrawableGameComponent`). A project outside the repository may use them. See [the review](../audits/retrodoc-review-application-and-game-loop.md), D11.
+- Public members without a caller in the repository, tests aside: `CasaEngineGame.Arguments`, `FrameComputed`, `LoadDisplaySettings`, `SaveDisplaySettings`, and several `GameExtension` helpers (`RemoveService`, `GetDrawableGameComponent`, `EnableAllGameComponent`, `SetEnableGameComponent`, `SetVisibleAllDrawableGameComponent`, `SetVisibleDrawableGameComponent`). A project outside the repository may use them. See [the review](../audits/retrodoc-review-application-and-game-loop.md), D11.
 - The default texture is created with mipmaps but only its first level is filled. See [the review](../audits/retrodoc-review-application-and-game-loop.md), D12.
 - The game subscribes to `AppDomain.UnhandledException` in its constructor and never unsubscribes; the handler assumes the exception object is an `Exception`. See [the review](../audits/retrodoc-review-application-and-game-loop.md), D13.
 - The default view bootstrapper takes the first camera it finds on the entities of the world without testing that it is active, and does not search child entities. See [the review](../audits/retrodoc-review-application-and-game-loop.md), D22.
@@ -354,6 +359,7 @@ The behaviour of MonoGame itself was not read: what it does with an exception th
 | `The world '<name>' is a demo world (demo_world): the game does not load it ...` | A world flagged `demo_world` requested under `Runtime`; an error is logged when another world is current, an exception is thrown when none is | `GameManager.RefuseDemoWorld` |
 | `First screen '<name>' needs an active view that hosts a UI, and there is none.` | `FirstScreenName` is set but no view hosts a UI | `GameManager.OpenFirstScreen` |
 | `No buttons mapping asset '<name>' is registered in this project.` (`InvalidOperationException`, at start) | `UIInputMapping` names an asset the catalog does not hold as a buttons mapping; read during `Initialize` | `GameManager.FindButtonsMappingAsset`, called by `CasaEngineGame.LoadUIInputMapping` |
+| `ScriptTypeResolutionException` that names `GameInstanceClass`, at start | The class is not in the gameplay DLL, or is not a `GameInstance` | `CasaEngineGame.CreateGameInstance` |
 | `TimeScale cannot be negative.` | Negative `TimeScale` | `GameManager.TimeScale` |
 | `Project setting 'VirtualResolution...` (`InvalidDataException`) | Wrong type, non-positive dimension or unknown mode | `ProjectSettingsHelper.Load` |
 | `View layout insets (ADR-0070) cannot be combined with a virtual resolution (ADR-0048) ...` | A virtual resolution and layout insets together | `VirtualResolutionRuntime.ThrowIfLayoutAreaIsNotTheWindow` |
@@ -367,6 +373,7 @@ The behaviour of MonoGame itself was not read: what it does with an exception th
 
 - Architecture: [application-and-game-loop.md](../architecture/application-and-game-loop.md).
 - Review: [retrodoc-review-application-and-game-loop.md](../audits/retrodoc-review-application-and-game-loop.md).
+- [game-instance.md](game-instance.md): the object of a game that lives across worlds, and what a game uses to run under a host.
 - [world-execution-policy.md](world-execution-policy.md): the policy booleans and the per-world override.
 - [entity-component-lifecycle.md](entity-component-lifecycle.md): component life cycle, sleep and resume of a world.
 - [data-driven-screens.md](data-driven-screens.md): the first screen, `ChangeWorld` and the screen actions.
@@ -375,4 +382,4 @@ The behaviour of MonoGame itself was not read: what it does with an exception th
 - [demos-main-menu.md](demos-main-menu.md): the demos application that changes world.
 - [save-games.md](save-games.md): `GameSettings.SaveGames`.
 - [../editor/play-in-editor.md](../editor/play-in-editor.md): the editor game and Play.
-- ADR: [0036](../decisions/0036-reference-counted-asset-handles-and-bitmap-fonts.md) (asset release at a world change), [0048](../decisions/0048-virtual-resolution-with-integer-fit-and-black-bands.md) and [0087](../decisions/0087-a-world-declares-its-design-resolution-and-may-render-into-a-buffer.md) (virtual resolution), [0070](../decisions/0070-view-layout-area-and-window-ui.md) (window UI and layout area), [0075](../decisions/0075-script-objects-by-full-name-from-the-gameplay-assembly.md) (script assembly), [0082](../decisions/0082-screens-run-a-command-on-open-and-mark-the-focus.md) (load time), [0146](../decisions/0146-a-world-can-run-under-its-own-execution-policy.md) (per-world policy), [0253](../decisions/0253-the-engine-clears-the-current-world-when-the-game-closes.md) (close), [0260](../decisions/0260-a-view-keeps-an-active-camera.md) (cameras and views), [0293](../decisions/0293-a-world-can-sleep-while-another-plays-and-resume.md) (sleep and resume), [0300](../decisions/0300-a-world-may-use-the-whole-window-or-render-at-the-presented-size.md) (whole window), [0313](../decisions/0313-cutscenes-are-previewed-in-demo-worlds-that-bind-their-roles.md) (demo worlds).
+- ADR: [0036](../decisions/0036-reference-counted-asset-handles-and-bitmap-fonts.md) (asset release at a world change), [0048](../decisions/0048-virtual-resolution-with-integer-fit-and-black-bands.md) and [0087](../decisions/0087-a-world-declares-its-design-resolution-and-may-render-into-a-buffer.md) (virtual resolution), [0070](../decisions/0070-view-layout-area-and-window-ui.md) (window UI and layout area), [0075](../decisions/0075-script-objects-by-full-name-from-the-gameplay-assembly.md) (script assembly), [0082](../decisions/0082-screens-run-a-command-on-open-and-mark-the-focus.md) (load time), [0146](../decisions/0146-a-world-can-run-under-its-own-execution-policy.md) (per-world policy), [0253](../decisions/0253-the-engine-clears-the-current-world-when-the-game-closes.md) (close), [0260](../decisions/0260-a-view-keeps-an-active-camera.md) (cameras and views), [0293](../decisions/0293-a-world-can-sleep-while-another-plays-and-resume.md) (sleep and resume), [0300](../decisions/0300-a-world-may-use-the-whole-window-or-render-at-the-presented-size.md) (whole window), [0399](../decisions/0399-a-game-instance-lives-across-worlds.md) (game instance), [0400](../decisions/0400-play-the-open-world-or-the-full-game.md) (the two play modes), [0313](../decisions/0313-cutscenes-are-previewed-in-demo-worlds-that-bind-their-roles.md) (demo worlds).

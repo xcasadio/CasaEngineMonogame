@@ -25,6 +25,8 @@ public class GameInstanceLifecycleTests
         public GameInstanceContext? Context { get; private set; }
         public Action? Start { get; init; }
         public Action? Shutdown { get; init; }
+        public Action? Loaded { get; init; }
+        public Action? Updated { get; init; }
 
         protected internal override void OnStart(GameInstanceContext context)
         {
@@ -35,12 +37,17 @@ public class GameInstanceLifecycleTests
             Start?.Invoke();
         }
 
-        protected internal override void OnWorldLoaded(World world) => Log.Add($"loaded:{world.Name}");
+        protected internal override void OnWorldLoaded(World world)
+        {
+            Log.Add($"loaded:{world.Name}");
+            Loaded?.Invoke();
+        }
 
         protected internal override void OnUpdate(FrameTime frameTime)
         {
             Log.Add("update");
             Frames.Add(frameTime);
+            Updated?.Invoke();
         }
 
         protected internal override void OnShutdown()
@@ -144,21 +151,14 @@ public class GameInstanceLifecycleTests
     [Fact]
     public void TheClassOfTheProject_IsCreatedByItsFullName()
     {
-        var assembly = typeof(NamedGameInstanceStub).Assembly;
-        ElementFactory.RegisterScriptAssembly(assembly);
-        try
-        {
-            var rig = new HeadlessGameRig();
-            rig.Context.ProjectSettings.GameInstanceClass = typeof(NamedGameInstanceStub).FullName!;
+        // The test assembly plays the gameplay assembly: it is registered once for the whole process
+        // (ScriptTestAssemblyRegistration), so a test never unregisters it.
+        var rig = new HeadlessGameRig();
+        rig.Context.ProjectSettings.GameInstanceClass = typeof(NamedGameInstanceStub).FullName!;
 
-            rig.Game.StartGameInstance(GameStartMode.FullGame, [], isInEditor: false);
+        rig.Game.StartGameInstance(GameStartMode.FullGame, [], isInEditor: false);
 
-            Assert.IsType<NamedGameInstanceStub>(rig.Game.GameInstance);
-        }
-        finally
-        {
-            ElementFactory.UnregisterScriptAssembly(assembly);
-        }
+        Assert.IsType<NamedGameInstanceStub>(rig.Game.GameInstance);
     }
 
     [Fact]
@@ -234,6 +234,71 @@ public class GameInstanceLifecycleTests
         Assert.Equal(0.02f, frame.UnscaledDeltaTime, 5);
     }
 
+    [Theory]
+    [InlineData("first world")]
+    [InlineData("loaded")]
+    [InlineData("update")]
+    public void AFailureOfTheGame_ShutsTheObjectDownOnce_AndIsTheOneReported(string step)
+    {
+        HeadlessGameRig? rig = null;
+        Action fail = () => throw new InvalidOperationException("game failed");
+        var world = HeadlessGameRig.NewWorld("First", "Camera");
+        int entitiesAtShutdown = -1;
+        var instance = new RecordingGameInstance
+        {
+            // Without a world asked for, this project has no first world: the end of the load fails.
+            Start = () =>
+            {
+                if (step != "first world")
+                {
+                    rig!.Manager.SetWorldToLoad(world);
+                }
+            },
+            Loaded = step == "loaded" ? fail : null,
+            Updated = step == "update" ? fail : null,
+            Shutdown = () =>
+            {
+                entitiesAtShutdown = world.Entities.Count;
+                throw new InvalidOperationException("shutdown failed");
+            },
+        };
+        rig = NewRig(instance);
+
+        var error = Assert.Throws<InvalidOperationException>(() =>
+        {
+            rig.Game.StartGame();
+            rig.Update();
+        });
+
+        Assert.NotEqual("shutdown failed", error.Message);
+        Assert.Equal(step == "first world" ? "FirstWorldLoaded is undefined" : "game failed", error.Message);
+        Assert.Single(instance.Log, "shutdown");
+        Assert.Null(rig.Game.GameInstance);
+        Assert.Equal(0, entitiesAtShutdown);
+        rig.Close();
+        Assert.Single(instance.Log, "shutdown");
+    }
+
+    [Fact]
+    public void UnderAHost_AFailedUpdate_LeavesTheEndToTheSession()
+    {
+        var instance = new RecordingGameInstance { Updated = () => throw new InvalidOperationException("game failed") };
+        var rig = NewRig(instance);
+        rig.Game.ExecutionPolicy = GameplayExecutionPolicies.EditorFullGame;
+        var view = HeadlessGameRig.NewView("Main");
+        rig.Manager.ViewManager.Add(view);
+        rig.Game.BeginGameSession(new HeadlessGameRig.StandInHost(view));
+        rig.Game.StartGameInstance(GameStartMode.FullGame, [], isInEditor: true);
+        rig.Manager.SetWorldToLoad(HeadlessGameRig.NewWorld("First", "Camera"));
+        rig.UpdateWorld();
+
+        Assert.Throws<InvalidOperationException>(() => rig.Update());
+        Assert.DoesNotContain("shutdown", instance.Log);
+
+        rig.Game.EndGameSession();
+        Assert.Single(instance.Log, "shutdown");
+    }
+
     [Fact]
     public void AnInstance_AddsNoAllocationToAnUpdate()
     {
@@ -258,7 +323,7 @@ public class GameInstanceLifecycleTests
         long least = long.MaxValue;
         for (int i = 0; i < 50; i++)
         {
-            long before = GC.GetAllocatedBytesForCurrentThread();
+            long before = AllocationWindow.Start();
             update(time);
             least = Math.Min(least, GC.GetAllocatedBytesForCurrentThread() - before);
         }

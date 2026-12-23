@@ -28,7 +28,8 @@ public abstract class GameInstance
     /// <summary>
     /// Called for each world that loaded, the first one included: the world has begun play and the views of the game
     /// (<see cref="GameManager.GameViews"/>) show it, with their default look. Comes just before
-    /// <see cref="GameManager.WorldLoaded"/>, so before the first screen of the project.
+    /// <see cref="GameManager.WorldLoaded"/>, so before the first screen of the project. A world asked for here is loaded at the next
+    /// update: the event, the first screen and the update of <paramref name="world"/> are skipped.
     /// </summary>
     protected internal virtual void OnWorldLoaded(Scene.World.World world)
     {
@@ -53,7 +54,7 @@ public abstract class GameInstance
     /// <summary>
     /// Called once per started object, after the current world is cleared and before the services of the game are released.
     /// It must release what the object holds, including a world it put to sleep. It is also called when
-    /// <see cref="OnStart"/> threw, so it must accept an object that is only partly started.
+    /// <see cref="OnStart"/> or a later step of the game threw, so it must accept an object that is only partly started.
     /// </summary>
     protected internal virtual void OnShutdown()
     {
