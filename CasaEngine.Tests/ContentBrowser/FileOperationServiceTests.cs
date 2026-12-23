@@ -420,6 +420,156 @@ public sealed class FileOperationServiceTests : IDisposable
         => "{\r\n  \"id\": \"6f1c1d0e-6a53-4c0e-9a4e-1f4d2a9b7c11\",\r\n  \"name\": \"x\",\r\n  \"source_xaml_file\": \"" + xamlFile
            + "\",\r\n  \"theme_name\": \"\",\r\n  \"preview_resolution\": { \"x\": 800, \"y\": 480 },\r\n  \"resource_files\": []\r\n}\r\n";
 
+    [Fact]
+    public void RedoDelete_WhenANewFileStopsThePutBack_NeverErasesTheTrashedOne()
+    {
+        WithProject(() =>
+        {
+            string first = CreateItem("a.txt", false, "old");
+            string second = CreateItem("b.txt", false, "B");
+            Register(first);
+            Register(second);
+            var history = DeleteWithHistory(first, second);
+            history.Undo();
+            // The catalog cannot be written, and a new file takes the place before the files are put back.
+            string catalogPath = Path.Combine(_rootPath, "AssetInfos.json");
+            File.SetAttributes(catalogPath, FileAttributes.ReadOnly);
+            Action<string> takeThePlace = _ => File.WriteAllText(first, "new");
+            _service.ErrorOccurred += takeThePlace;
+            history.Redo();
+            _service.ErrorOccurred -= takeThePlace;
+            File.SetAttributes(catalogPath, FileAttributes.Normal);
+
+            history.Undo();
+            history.Redo();
+
+            Assert.Equal("new", File.ReadAllText(first));
+            Assert.Equal("old", File.ReadAllText(Assert.Single(GetTrashedItems("a.txt"))));
+            Assert.False(File.Exists(second));
+
+            history.Undo();
+
+            Assert.Equal("new", File.ReadAllText(first));
+            Assert.Equal("old", File.ReadAllText(Path.Combine(_rootPath, "a_2.txt")));
+            Assert.Equal("B", File.ReadAllText(second));
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void UndoDelete_WhenTheTrashedCopyIsGone_LeavesTheNewItemInPlace(bool isDirectory)
+    {
+        WithProject(() =>
+        {
+            string path = CreateItem("a.txt", isDirectory, "old");
+            var history = DeleteWithHistory(path);
+            Directory.Delete(Path.Combine(_rootPath, ".editor-trash"), true);
+            CreateItem("a.txt", isDirectory, "new");
+
+            history.Undo();
+
+            Assert.Equal("new", ReadItem(path, isDirectory));
+            Assert.Empty(GetTrashedItems("a.txt"));
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RedoDelete_OntoAnOccupiedTrashSlot_ErasesNothing(bool isDirectory)
+    {
+        WithProject(() =>
+        {
+            string path = CreateItem("a.txt", isDirectory, "old");
+            var history = DeleteWithHistory(path);
+            string slot = Assert.Single(GetTrashedItems("a.txt"));
+            history.Undo();
+            Directory.CreateDirectory(Path.GetDirectoryName(slot)!);
+            CreateItem(Path.GetRelativePath(_rootPath, slot), isDirectory, "foreign");
+            var errors = new List<string>();
+            _service.ErrorOccurred += errors.Add;
+
+            history.Redo();
+
+            Assert.Equal("old", ReadItem(path, isDirectory));
+            Assert.Equal("foreign", ReadItem(slot, isDirectory));
+            Assert.Contains("already occupied", Assert.Single(errors));
+        });
+    }
+
+    [Fact]
+    public void UndoDelete_WhenAnItemCouldNotBePutBack_CanBeRetriedAtOnce()
+    {
+        WithProject(() =>
+        {
+            string first = CreateItem("a.txt", false, "A");
+            string second = CreateItem("b.txt", false, "B");
+            Guid firstId = Register(first);
+            Register(second);
+            var history = DeleteWithHistory(first, second);
+            string catalogPath = Path.Combine(_rootPath, "AssetInfos.json");
+            File.SetAttributes(catalogPath, FileAttributes.ReadOnly);
+            FileStream? locked = null;
+            Action<string> lockFirst = _ => locked ??= Lock(first);
+            _service.ErrorOccurred += lockFirst;
+            history.Undo();
+            _service.ErrorOccurred -= lockFirst;
+            locked!.Dispose();
+            File.SetAttributes(catalogPath, FileAttributes.Normal);
+            Assert.True(File.Exists(first));
+            Assert.False(File.Exists(second));
+
+            history.Redo();
+            history.Undo();
+
+            Assert.Equal("A", File.ReadAllText(first));
+            Assert.Equal("B", File.ReadAllText(second));
+            Assert.Equal("a.txt", AssetCatalog.Get(firstId)!.FileName);
+        });
+    }
+
+    [Fact]
+    public void RedoDelete_WhenTheRestoredScreenCannotMove_KeepsItOnItsXaml()
+    {
+        WithProject(() =>
+        {
+            string screenPath = CreateItem("x.uiscreen", false, Envelope("x.xaml"));
+            string xamlPath = CreateItem("x.xaml", false, OldXaml);
+            var history = DeleteWithHistory(screenPath, xamlPath);
+            CreateItem("x.xaml", false, NewXaml);
+            history.Undo();
+
+            // The screen can be written but not moved.
+            using (new FileStream(screenPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+            {
+                history.Redo();
+            }
+
+            Assert.Equal(Envelope("x_2.xaml"), File.ReadAllText(screenPath));
+        });
+    }
+
+    [Fact]
+    public void UndoDelete_DoesNotTakeAFreeNameTheCatalogStillHolds()
+    {
+        WithProject(() =>
+        {
+            string stale = CreateItem("a_2.txt", false, "stale");
+            Register(stale);
+            File.Delete(stale);
+            string path = CreateItem("a.txt", false, "old");
+            Guid id = Register(path);
+            var history = DeleteWithHistory(path);
+            CreateItem("a.txt", false, "new");
+
+            history.Undo();
+
+            Assert.Equal("a_3.txt", AssetCatalog.Get(id)!.FileName);
+            Assert.Equal("old", File.ReadAllText(Path.Combine(_rootPath, "a_3.txt")));
+        });
+    }
+
     private Guid Register(string path)
     {
         Assert.True(EditorAssetImportService.EnsureFileAssetRegistered(path));

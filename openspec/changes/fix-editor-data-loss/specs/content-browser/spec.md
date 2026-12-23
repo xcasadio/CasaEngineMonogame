@@ -47,3 +47,13 @@ L'éditeur SHALL remettre en place les éléments déjà déplacés quand une su
 
 - **WHEN** un élément d'une restauration de plusieurs ne peut pas être déplacé
 - **THEN** aucun n'est restauré et la même annulation peut être demandée de nouveau
+
+#### Scenario: Emplacement de corbeille occupé
+
+- **WHEN** une opération devrait déplacer un élément vers un emplacement de corbeille déjà occupé
+- **THEN** rien n'est effacé et un message donne l'emplacement
+
+#### Scenario: Copie de la corbeille disparue
+
+- **WHEN** la corbeille a été vidée hors de l'éditeur, un autre élément occupe le chemin, et l'utilisateur annule la suppression
+- **THEN** l'annulation échoue et le nouvel élément reste en place
