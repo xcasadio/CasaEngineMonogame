@@ -42,7 +42,7 @@ Règle moderne : c'est le réglage de Godot (`billboard` désactivé, activé, a
 Une fonction pure et partagée reçoit la position et l'échelle du composant, la vue et l'axe vertical, et rend la matrice du plan. Les deux composants l'appellent dans `Draw`, avec `World.CurrentRenderFrame`.
 
 - `FaceCamera` : axes droite et haut de la vue, comme les particules.
-- `FaceCameraUpright` : haut = axe vertical du monde ; normale = direction inverse du regard, projetée à l'horizontale. Si cette projection est nulle, on projette le haut de la caméra.
+- `FaceCameraUpright` : haut = axe vertical du monde ; normale = direction inverse du regard, projetée à l'horizontale. Si cette projection est nulle, on projette le haut de la caméra. Le sens dépend du côté : opposé au haut de l'écran vu d'en haut, dans son sens vu d'en bas. C'est la limite d'une caméra qui bascule vers la verticale, donc sans saut.
 
 La direction du regard est utilisée, pas la position de la caméra : le sprite reste parallèle à l'écran (question 1).
 

@@ -12,7 +12,8 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
 
 ## 1. Calcul de l'orientation
 
-- [ ] ⏳ 1.1 Ajouter `SpriteOrientationMode` et la fonction qui calcule le plan d'un sprite pour une vue (design, décisions 1 et 2). Déplacer la règle de l'axe vertical dans un endroit commun, sans changer son résultat. Validation : tests de chaque mode avec caméra de face, tournée, inclinée, avec roulis et à la verticale ; tests d'échelle et de parents ; tests avec un axe vertical +Z ; aucune allocation. Build moteur et tests verts.
+- [x] ✅ 1.1 Ajouter `SpriteOrientationMode` et la fonction qui calcule le plan d'un sprite pour une vue (design, décisions 1 et 2). Déplacer la règle de l'axe vertical dans un endroit commun, sans changer son résultat. Validation : tests de chaque mode avec caméra de face, tournée, inclinée, avec roulis et à la verticale ; tests d'échelle et de parents ; tests avec un axe vertical +Z ; aucune allocation. Build moteur et tests verts.
+  - Fait. Plan : `SpriteOrientation.ComputeFacingPlane` ; caméra lue dans la vue par `ViewBasis` ; axe vertical : `World.VerticalAxis`, qui remplace `CutsceneActionCoroutineFactory.ResolveUp`. 136 tests ciblés verts ; contrôle négatif : signe du repli vertical inversé, test rouge. Les parents sont testés avec les composants (2.2, 2.3), car la fonction reçoit une position et une échelle déjà composées.
 
 ## 2. Rendu
 

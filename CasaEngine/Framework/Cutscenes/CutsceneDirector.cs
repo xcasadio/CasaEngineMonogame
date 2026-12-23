@@ -1022,7 +1022,7 @@ public sealed class CutsceneDirector
 
         _lastShotDelta = delta;
         long tick = ++_shotTick;
-        Vector3 up = CutsceneActionCoroutineFactory.ResolveUp(_world);
+        Vector3 up = _world.VerticalAxis;
         string cutsceneName = _currentAsset?.Name;
         int kept = 0;
         for (int index = 0; index < _cameraShots.Count; index++)

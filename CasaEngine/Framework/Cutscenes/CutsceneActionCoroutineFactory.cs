@@ -1626,7 +1626,7 @@ internal static class CutsceneActionCoroutineFactory
                 : string.IsNullOrEmpty(data.Bone) ? $"the {pointName} anchor entity '{data.Target}'" : $"the {pointName} anchor bone '{data.Bone}' of entity '{data.Target}'";
         }
 
-        point = new CameraShotPointState(world, isEye, fixedPosition, sources, data.Follow, relative, data.AnchorHeight, ResolveUp(world), offset, data.Orbit, data.Transition, description, cutsceneName);
+        point = new CameraShotPointState(world, isEye, fixedPosition, sources, data.Follow, relative, data.AnchorHeight, world.VerticalAxis, offset, data.Orbit, data.Transition, description, cutsceneName);
         failure = null;
         return true;
     }
@@ -1642,7 +1642,7 @@ internal static class CutsceneActionCoroutineFactory
     /// </summary>
     private static bool TryResolveShotOffset(CameraShotPointData data, string pointName, World world, CutsceneDirector owner, string cutsceneName, out Vector3 offset, out string failure)
     {
-        if (TryResolveAnchorOffset(data.Offset, data.OffsetScaleParameters, data.OffsetTurnParameter, data.OffsetAddParameters, ResolveUp(world), owner.TryGetPlayParameter, out offset, out string missing))
+        if (TryResolveAnchorOffset(data.Offset, data.OffsetScaleParameters, data.OffsetTurnParameter, data.OffsetAddParameters, world.VerticalAxis, owner.TryGetPlayParameter, out offset, out string missing))
         {
             failure = null;
             return true;
@@ -2265,13 +2265,6 @@ internal static class CutsceneActionCoroutineFactory
     private const float PlanarEpsilonSquared = 1e-10f;
 
     /// <summary>
-    /// The vertical axis of the world: the one of its simulation space policy, or Y-up without a physics world. The rule of
-    /// <c>CharacterControllerComponent</c> (ADR-0303).
-    /// </summary>
-    internal static Vector3 ResolveUp(World world)
-        => world.PhysicsWorld?.SpacePolicy?.Up ?? Vector3.Up;
-
-    /// <summary>
     /// Why the transform of the entity belongs to another system, so that a gesture of the actions would not hold (P8,
     /// ADR-0303), or null when a gesture may write it. A dynamic physics body copies its pose to the entity at each update, and a
     /// <see cref="CharacterControllerComponent"/> writes its position and its orientation. A kinematic body follows the scene
@@ -2453,7 +2446,7 @@ internal static class CutsceneActionCoroutineFactory
         root = entity.RootComponent;
         from = root.Orientation;
         to = from;
-        Vector3 up = ResolveUp(world);
+        Vector3 up = world.VerticalAxis;
         Vector3 direction = toward.RootComponent.Position - root.Position;
         direction -= up * Vector3.Dot(direction, up);
         if (direction.LengthSquared() < PlanarEpsilonSquared)
@@ -2546,7 +2539,7 @@ internal static class CutsceneActionCoroutineFactory
         to = from;
         Vector3 towardPosition = toward.RootComponent.Position;
         Vector3 offset = from - towardPosition;
-        Vector3 up = ResolveUp(world);
+        Vector3 up = world.VerticalAxis;
         Vector3 heightPart = Vector3.Zero;
         if (action.KeepHeight)
         {
@@ -2611,7 +2604,7 @@ internal static class CutsceneActionCoroutineFactory
         to = from + Vector3.Transform(action.Offset, fromOrientation);
         moves = action.Offset != Vector3.Zero;
         turns = action.TurnDegrees != 0f;
-        turnAxis = ResolveUp(world);
+        turnAxis = world.VerticalAxis;
         turnRadians = MathHelper.ToRadians(action.TurnDegrees);
         failure = null;
         return true;
