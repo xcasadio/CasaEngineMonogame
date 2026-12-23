@@ -4,6 +4,7 @@ using CasaEngine.Framework.UI.Backend.MonoGame;
 using MGUI.Backend.MonoGame;
 using MGUI.FontStashSharp;
 using MGUI.Core.UI;
+using MGUI.Shared.Input.Semantic;
 using MGUI.Shared.Rendering;
 using MGUI.Shared.Text;
 using Microsoft.Xna.Framework;
@@ -28,6 +29,9 @@ public sealed class UIRoot : IUIViewRuntime
     private bool _disposed;
     private readonly UIFontRegistry _fonts;
     private readonly FontStashSharpTextEngine _textEngine;
+
+    // Read every frame for the design resolution of the screens (ADR-0411): the virtual resolution in force may change.
+    private readonly CasaEngineGame _game;
 
     // Null when the project names no UI input mapping: MGUI then reads the keyboard and the gamepad itself.
     private readonly UINavigationInput _navigationInput;
@@ -95,6 +99,8 @@ public sealed class UIRoot : IUIViewRuntime
         Desktop.TextEngine = _textEngine;
         BlockPointerWhileSuspended(Desktop);
         ScreenStack = new ScreenStack(this);
+        _game = game;
+        ScreenStack.DesignResolution = GameManager.DesignResolutionOf(game.ActiveVirtualResolution);
 
         // ADR-0036: the bitmap fonts the game holds reach this text engine by reference, now and while it lives.
         _fonts = game.UIFonts;
@@ -104,7 +110,7 @@ public sealed class UIRoot : IUIViewRuntime
         if (game.UIInputMapping != null)
         {
             _navigationInput = new UINavigationInput(Desktop, game.UIInputMapping) { CancelNotHandled = ReportCancelToTopScreen };
-            _navigationInput.SubmitOrCancelPressed = SkipVideosOfTopScreen;
+            _navigationInput.SubmitOrCancelActionPressed = HandleSubmitOrCancel;
         }
     }
 
@@ -122,10 +128,41 @@ public sealed class UIRoot : IUIViewRuntime
         }
     }
 
-    private bool SkipVideosOfTopScreen() => SkipVideosOfTopScreen(ScreenStack);
+    private bool HandleSubmitOrCancel(InputAction action) => HandleSubmitOrCancel(ScreenStack, action);
 
     /// <summary>
-    /// What <see cref="UINavigationInput.SubmitOrCancelPressed"/> does here: the screen at the top, when it is a
+    /// What <see cref="UINavigationInput.SubmitOrCancelActionPressed"/> does here: the screen at the top skips its videos
+    /// (<see cref="SkipVideosOfTopScreen(ScreenStack)"/>), then, for <see cref="InputAction.Submit"/>, the screen at the top of
+    /// the highest layer acts on it when it is an <see cref="IUIScreenSubmitHandler"/> (ADR-0410). Apart from the instance so
+    /// that a test runs this very code.
+    /// </summary>
+    /// <returns>True when the press is consumed.</returns>
+    internal static bool HandleSubmitOrCancel(ScreenStack screenStack, InputAction action)
+        => SkipVideosOfTopScreen(screenStack)
+           || action == InputAction.Submit && TopOfHighestLayer(screenStack) is IUIScreenSubmitHandler handler && handler.HandleSubmit();
+
+    /// <summary>
+    /// The screen of the highest <see cref="UILayer"/>, the last pushed among those of that layer; null for an empty stack. A
+    /// modal dialogue box stays the one that gets <c>Submit</c> when a screen of a lower layer, such as a HUD, is pushed after
+    /// it. Allocation-free.
+    /// </summary>
+    internal static IUIScreen TopOfHighestLayer(ScreenStack screenStack)
+    {
+        IReadOnlyList<IUIScreen> screens = screenStack.Screens;
+        IUIScreen top = null;
+        for (int i = screens.Count - 1; i >= 0; i--)
+        {
+            if (top == null || screens[i].Layer > top.Layer)
+            {
+                top = screens[i];
+            }
+        }
+
+        return top;
+    }
+
+    /// <summary>
+    /// The first thing a press of <c>Submit</c> or <c>Cancel</c> does here (<see cref="HandleSubmitOrCancel"/>): the screen at the top, when it is a
     /// <see cref="DataDrivenScreen"/>, skips its playing videos that can be skipped. Apart from the instance so that a
     /// test runs this very code.
     /// </summary>
@@ -169,6 +206,7 @@ public sealed class UIRoot : IUIViewRuntime
             return;
         }
 
+        ScreenStack.DesignResolution = GameManager.DesignResolutionOf(_game.ActiveVirtualResolution);
         RunFrame(Desktop, _navigationInput, ScreenStack, gameTime);
     }
 

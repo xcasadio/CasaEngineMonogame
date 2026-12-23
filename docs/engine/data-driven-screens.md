@@ -207,6 +207,20 @@ Everything else in the XAML is in design pixels too, and the mouse follows. A wi
 
 A window placed by alignment, with `ScreenHorizontalAlignment` or `ScreenVerticalAlignment`, is refused under this scale: declare its `Left` and `Top`.
 
+### Screens written in code
+
+A `XamlUIScreenBase` subclass gets the same factor (ADR-0411): the view's `ScreenStack.DesignResolution`, set by `UIRoot` from the virtual resolution in force, gives every screen its `DesignScale` before its window is built, and again whenever the view changes size or the resolution changes, frozen screens included. Nothing changes for a screen that does not ask: it reads `DesignScale` if it wants, and draws at its own scale. A screen that overrides `FollowsDesignScale` to return true is drawn like a data-driven screen, with one difference: a `Scale` in its XAML is multiplied by `k`, not overwritten (`MarkupScale` holds it):
+
+```csharp
+public sealed class StatusScreen : XamlUIScreenBase
+{
+    protected override bool FollowsDesignScale => true; // Left and Top of the XAML are design pixels
+    // ...
+}
+```
+
+A screen that places its window itself overrides `PlaceAtDesignScale(bounds)`, called at build before `OnWindowLoaded` and whenever `DesignScale` changes; the default implementation refuses a window placed by alignment. The engine's dialogue box follows the scale this way (see `dialogue-choices-and-bitmap-fonts.md`). Tests: `CasaEngine.Tests/UI/XamlUIScreenBaseDesignScaleTests.cs`.
+
 ### Bitmap fonts
 
 A screen names its fonts in `fonts`, by catalogue name or id, and a text element names the `face` of the `.fnt` in its `FontFamily`:
@@ -716,7 +730,7 @@ A project's mapping stops the game at one of two moments. While the game initial
 - Nothing edits a `.buttonsMapping` for now: it is written by hand.
 - A mistyped `FontFamily` falls back to the default font without a message: MGUI does not report it, and the layout moves with the wider font. Telling it apart needs a change in MGUI.
 - A screen follows the design resolution of the loaded world: a world may declare its own (ADR-0087), otherwise the project's applies. In a buffered mode the screen draws at scale 1 into the world's target, which is then shown in the window; `Projects/BufferedResolutionSample` shows it.
-- `ScaleUI` scales the window of a data-driven screen only. A screen with its own class, and the view's `UIScale`, do not change.
+- `ScaleUI` scales the window of a data-driven screen, and of a screen with its own class only when it follows the design scale (`FollowsDesignScale`, ADR-0411). The view's `UIScale` does not change.
 - In a window smaller than the design resolution, `k` is 1 and the view shows the center of the image, while a screen draws from the view's top-left corner, so the right and the bottom of the screen are cut.
 - A window moved by a drag goes back to `Left * k`, `Top * k` at the next change of size.
 - Tooltips, context menus and windows nested in a XAML window have not been tried under this scale.

@@ -416,6 +416,8 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0405](0405-a-screen-leaving-the-stack-during-its-update-skips-no-other-screen.md) | A screen leaving the stack during its update skips no other screen | Accepted | 2026-12-23 |
 | [ADR-0408](0408-an-animation-event-can-play-a-sound.md) | An animation event can play a sound | Accepted | 2026-12-23 |
 | [ADR-0409](0409-a-model-asset-adds-events-to-the-clips-it-shows.md) | A model asset adds events to the clips it shows | Accepted | 2026-12-23 |
+| [ADR-0410](0410-the-dialogue-box-continues-on-the-ui-submit-action.md) | The dialogue box continues on the UI submit action | Accepted | 2026-12-23 |
+| [ADR-0411](0411-every-screen-can-follow-the-design-scale-of-its-view.md) | Every screen can follow the design scale of its view | Accepted | 2026-12-23 |
 | [ADR-0412](0412-engine-specs-never-name-a-consuming-project.md) | Engine specs never name a consuming project or its game | Accepted | 2026-12-23 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).

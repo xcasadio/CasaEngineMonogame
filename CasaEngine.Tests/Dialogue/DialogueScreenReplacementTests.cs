@@ -164,6 +164,34 @@ public sealed class DialogueScreenReplacementTests : IDisposable
     }
 
     [Fact]
+    public void AScaledReplacement_AtTheDesignScale_IsDrawnAtBothScales()
+    {
+        // ADR-0411, O8 (a): the scale of the markup is multiplied by the design scale of the view.
+        var assets = NewAssets(setting: _screenId.ToString(), ValidMarkup.Replace("Padding=\"14\">", "Padding=\"14\" Scale=\"2\">"));
+        var (desktop, runtime) = HeadlessUiTestHarness.NewDesktop(960, 672);
+        var camera = new PerspectiveCameraComponent { FieldOfView = MathHelper.PiOver2, NearPlane = 1f, FarPlane = 100f };
+        camera.OnScreenResized(960, 672);
+        var service = new DialogueService();
+        var screen = new DialogueScreen(service, static () => { }, null, assets) { ShowCloseButton = false, MinWidth = 20, MaxWidth = 40 };
+        screen.DesignResolution = new Point(320, 224);
+        screen.BuildWindow(desktop);
+        desktop.Windows.Add(screen.WindowForTests);
+        screen.Show();
+        screen.Anchor = DialogueAnchor.AtPoint(new Vector3(0f, 0f, -10f), camera);
+        service.ShowLine(new DialogueLine("Hi."));
+        HeadlessUiTestHarness.AdvanceFrame(runtime, desktop, 16);
+        screen.Update(new GameTime(TimeSpan.FromMilliseconds(16), TimeSpan.FromMilliseconds(16)));
+
+        MGWindow window = screen.WindowForTests;
+        Assert.Equal(6f, window.Scale);
+        Assert.InRange(window.Left + window.WindowWidth * 3, 480 - 3, 480 + 3);
+        // Drawn six times its size, the box is taller than the room above the point: it is held at the screen margin, 8 design
+        // pixels times the design scale.
+        Assert.Equal(8 * 3, window.Top);
+        screen.Dispose();
+    }
+
+    [Fact]
     public void WithoutTheSetting_TheBuiltInMarkupIsUsed_AndNothingIsLogged()
     {
         var assets = NewAssets(setting: string.Empty);

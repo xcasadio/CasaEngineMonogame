@@ -1,4 +1,5 @@
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.UI.MGUI;
 using MGUI.Core.UI;
 using MGUI.Core.UI.XAML;
@@ -30,6 +31,10 @@ public abstract class XamlUIScreenBase : UIScreenBase, IDisposable
     // The bounds the screen last saw, from the build or from NotifyScreenBounds.
     private Rectangle _lastScreenBounds;
 
+    // The design scale (ADR-0411): the top left corner of a window that follows it, read in design pixels at build.
+    private Point _designTopLeft;
+    private bool _hasDesignTopLeft;
+
     // Set only by the constructor that acquires its envelope through the asset manager (ADR-0037,
     // ADR-0038); null for a screen built from a caller-supplied asset or an embedded document, which own
     // nothing here to give back.
@@ -37,6 +42,32 @@ public abstract class XamlUIScreenBase : UIScreenBase, IDisposable
 
     /// <summary>The window built from the XAML, or null until the screen has been initialized.</summary>
     protected MGWindow Window { get; private set; }
+
+    /// <summary>
+    /// The resolution the view's screens are written at (ADR-0079, ADR-0411), or null when the project does not set
+    /// <c>ScaleUI</c>. Set by <see cref="ScreenStack"/> before the window is built and with every
+    /// <see cref="ScreenStack.NotifyScreenBounds"/>; a test that builds the window itself sets it first.
+    /// </summary>
+    internal Point? DesignResolution { get; set; }
+
+    /// <summary>
+    /// The whole factor from design pixels to pixels of the desktop (ADR-0411): that of
+    /// <see cref="VirtualResolutionLayout.Compute"/> on the bounds of the desktop and <see cref="DesignResolution"/>, 1 without
+    /// one. Computed when the window is built and when the bounds or the resolution change; read by any screen, applied
+    /// only to one that <see cref="FollowsDesignScale"/>.
+    /// </summary>
+    public int DesignScale { get; private set; } = 1;
+
+    /// <summary>The scale the markup gives the window (<see cref="MGWindow.Scale"/> once loaded), which the design scale
+    /// multiplies for a screen that follows it. 1 until the window is built.</summary>
+    protected float MarkupScale { get; private set; } = 1f;
+
+    /// <summary>
+    /// Whether the window is drawn at the design scale (ADR-0411): false by default, so that a screen written before keeps
+    /// its look. A screen that returns true is drawn at <see cref="MarkupScale"/> times <see cref="DesignScale"/>, and its
+    /// <c>Left</c> and <c>Top</c> are read as design pixels (see <see cref="PlaceAtDesignScale"/>). Read when the window is built.
+    /// </summary>
+    protected virtual bool FollowsDesignScale => false;
 
     /// <summary>The envelope this screen was built from, or null for a screen built from a bare XAML document.</summary>
     protected UIScreenAsset Asset => _asset;
@@ -127,9 +158,57 @@ public abstract class XamlUIScreenBase : UIScreenBase, IDisposable
 
         Window = LoadWindow(desktop);
         _lastScreenBounds = desktop.ValidScreenBounds;
+        DesignScale = ComputeDesignScale(_lastScreenBounds, DesignResolution);
+        MarkupScale = Window.Scale;
+        if (FollowsDesignScale)
+        {
+            PlaceAtDesignScale(_lastScreenBounds);
+        }
 
         OnWindowLoaded(Window);
         return Window;
+    }
+
+    /// <summary>The whole factor of <paramref name="designResolution"/> in <paramref name="bounds"/>, 1 without a resolution.</summary>
+    internal static int ComputeDesignScale(Rectangle bounds, Point? designResolution)
+        => designResolution is { X: > 0, Y: > 0 } design
+            ? VirtualResolutionLayout.Compute(bounds.Width, bounds.Height, design.X, design.Y).Scale
+            : 1;
+
+    /// <summary>
+    /// Draws the window of a screen that <see cref="FollowsDesignScale"/> at <see cref="MarkupScale"/> times
+    /// <see cref="DesignScale"/>, its top left corner, read in design pixels at build, multiplied by the design scale, as a
+    /// data-driven screen does (ADR-0079). Called when the window is built, before <see cref="OnWindowLoaded"/>, then
+    /// whenever <see cref="DesignScale"/> changes, from the update. A screen that places its window itself overrides it.
+    /// Without a design resolution (no <c>ScaleUI</c>), a window placed by alignment is left as its markup places it, as a
+    /// data-driven screen is.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The view has a design resolution and the window is placed by alignment,
+    /// which ignores the scale.</exception>
+    protected virtual void PlaceAtDesignScale(Rectangle bounds)
+    {
+        if (Window.HasScreenPlacement)
+        {
+            if (DesignResolution is not { X: > 0, Y: > 0 })
+            {
+                return;
+            }
+
+            throw new InvalidOperationException(
+                $"Screen '{GetType().Name}' follows the design scale, so its window cannot be placed by alignment: declare its Left and Top.");
+        }
+
+        if (!_hasDesignTopLeft)
+        {
+            _designTopLeft = Window.TopLeft;
+            _hasDesignTopLeft = true;
+        }
+
+        // Written before the scale, which builds its transforms from them (as DataDrivenScreen does).
+        Window.Left = _designTopLeft.X * DesignScale;
+        Window.Top = _designTopLeft.Y * DesignScale;
+        Window.Scale = MarkupScale * DesignScale;
+        Window.ValidateWindowSizeAndPosition();
     }
 
     /// <summary>
@@ -138,15 +217,40 @@ public abstract class XamlUIScreenBase : UIScreenBase, IDisposable
     /// the window is built. <see cref="UIRoot"/> calls it every frame through <see cref="ScreenStack.NotifyScreenBounds"/>,
     /// including for screens frozen under a modal one.
     /// </summary>
-    public void NotifyScreenBounds(Rectangle bounds)
+    public void NotifyScreenBounds(Rectangle bounds) => NotifyScreenBounds(bounds, DesignResolution);
+
+    /// <summary>
+    /// The same, with the view's design resolution (ADR-0411), which <see cref="ScreenStack"/> passes: when
+    /// <see cref="DesignScale"/> changes, a screen that <see cref="FollowsDesignScale"/> is placed again
+    /// (<see cref="PlaceAtDesignScale"/>) before <see cref="OnScreenBoundsChanged"/>. Allocation-free: every frame.
+    /// </summary>
+    internal void NotifyScreenBounds(Rectangle bounds, Point? designResolution)
     {
-        if (Window == null || bounds == _lastScreenBounds)
+        DesignResolution = designResolution;
+        if (Window == null)
+        {
+            return;
+        }
+
+        int designScale = ComputeDesignScale(bounds, designResolution);
+        bool scaleChanged = designScale != DesignScale;
+        bool boundsChanged = bounds != _lastScreenBounds;
+        if (!scaleChanged && !boundsChanged)
         {
             return;
         }
 
         _lastScreenBounds = bounds;
-        OnScreenBoundsChanged(bounds);
+        DesignScale = designScale;
+        if (scaleChanged && FollowsDesignScale)
+        {
+            PlaceAtDesignScale(bounds);
+        }
+
+        if (boundsChanged)
+        {
+            OnScreenBoundsChanged(bounds);
+        }
     }
 
     /// <summary>

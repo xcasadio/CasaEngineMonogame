@@ -130,6 +130,12 @@ public sealed class UINavigationInput
     public Func<bool> SubmitOrCancelPressed { get; set; }
 
     /// <summary>
+    /// The same, called with the action after <see cref="SubmitOrCancelPressed"/> when that one did not consume it (ADR-0410).
+    /// When it returns true the action is consumed. A caller passes a delegate it keeps: it is called on a frame path.
+    /// </summary>
+    public Func<InputAction, bool> SubmitOrCancelActionPressed { get; set; }
+
+    /// <summary>
     /// While true, nothing goes from here to the desktop, so a focus that exists stays where it is (ADR-0081). The
     /// desktop's own auto-focus does not stop: with nothing focused, a key or a button gives the focus. The devices are
     /// still read: an input held here counts as one held when this object was built, so it fires nothing once this
@@ -331,7 +337,8 @@ public sealed class UINavigationInput
             InputActionMapper.TryMapKeyboardAction(shifted, isHeld(LeftShift) || isHeld(RightShift), out action);
         }
 
-        if (!isRepeat && action is InputAction.Submit or InputAction.Cancel && SubmitOrCancelPressed?.Invoke() == true)
+        if (!isRepeat && action is InputAction.Submit or InputAction.Cancel
+            && (SubmitOrCancelPressed?.Invoke() == true || SubmitOrCancelActionPressed?.Invoke(action) == true))
         {
             return;
         }

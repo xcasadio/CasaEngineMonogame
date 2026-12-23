@@ -33,7 +33,7 @@ namespace CasaEngine.Framework.Dialogue.UI;
 /// name, missing file, unreadable envelope, markup that fails to load) falls back to the embedded markup, which
 /// declares every element and so never has a problem to report.
 /// </summary>
-public sealed class DialogueScreen : XamlUIScreenBase
+public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
 {
     private const string XamlResourceName = "CasaEngine.Framework.Dialogue.UI.DialogueScreen.xaml";
 
@@ -63,6 +63,14 @@ public sealed class DialogueScreen : XamlUIScreenBase
     private MGButton _closeButton;
     private bool _subscribed;
 
+    // Hidden after it was shown: removed from its stack, so a later Close has nothing to close (ADR-0410).
+    private bool _hidden;
+
+    // While ContinueRequested runs, the end of the dialogue (the presenter closing) is held so that the box keeps its last line
+    // for its closing animation; it is applied after the handlers when the box is not closing.
+    private bool _continuing;
+    private bool _heldDialogueEnd;
+
     // The reveal of the current line (ADR-0391): its schedule, reused from line to line, the line it was built for, and the
     // time elapsed since it started, in ticks so that the sum of the frames is exact.
     private static readonly IReadOnlyList<DialogueMarkupAttribute> NoAttributes = Array.Empty<DialogueMarkupAttribute>();
@@ -73,8 +81,7 @@ public sealed class DialogueScreen : XamlUIScreenBase
     private bool _isRevealing;
     private float _charactersPerSecond;
 
-    // The placement on a world point (ADR-0393). _unanchoredWidth is the width of the box without an anchor, set at load;
-    // _isLaidOutAnchored says which of the two layouts the window has now.
+    // The placement on a world point (ADR-0393). _isLaidOutAnchored says which of the two layouts the window has now.
     private DialogueAnchor _anchor;
     private DialogueTailSide _tailSide;
     private MGElement _tailLeft;
@@ -85,7 +92,6 @@ public sealed class DialogueScreen : XamlUIScreenBase
     private MonoGame.Extended.Thickness _tailRightMargin;
     private HorizontalAlignment _tailLeftAlignment;
     private HorizontalAlignment _tailRightAlignment;
-    private int _unanchoredWidth;
     private bool _isLaidOutAnchored;
     private Vector2 _pivot = new(0.5f, 1f);
     private int _screenMargin = 8;
@@ -112,6 +118,9 @@ public sealed class DialogueScreen : XamlUIScreenBase
     private float _baseOpacity = 1f;
     private int _offsetX;
     private int _offsetY;
+
+    // True from the start of OnWindowLoaded: before it, a change of the design scale only scales the window.
+    private bool _isWindowLoaded;
 
     private enum AnimationPhase
     {
@@ -219,6 +228,73 @@ public sealed class DialogueScreen : XamlUIScreenBase
     /// </summary>
     public event EventHandler RevealCompleted;
 
+    /// <summary>
+    /// Whether the box acts on the UI submit action itself (ADR-0410): true by default. While it is the top screen, shows no
+    /// choice and does not open or close, a press of <c>Submit</c> of the project's UI input mapping shows the whole line being
+    /// typed; on a whole line it raises <see cref="ContinueRequested"/>, or closes the box (<see cref="Close"/>) when that event
+    /// has no subscriber. One press does one thing. False lets the press go on as before. Without a UI input mapping the box
+    /// never gets the action, whatever this says.
+    /// </summary>
+    public bool ContinueOnSubmit { get; set; } = true;
+
+    /// <summary>
+    /// Raised when the player asks to go on from a whole line (<see cref="ContinueOnSubmit"/>): the game shows the next line or
+    /// closes the box. With no subscriber, the press closes the box. While the handlers run, the end of the dialogue (the
+    /// presenter closing) does not empty the box: a handler that closes it plays the closing animation on the last line, and a
+    /// box left open is refreshed after the handlers.
+    /// </summary>
+    public event EventHandler ContinueRequested;
+
+    /// <summary>
+    /// Raised each time the box asks to close, right after the action given to the constructor: at the end of its closing
+    /// animation, during <see cref="Close"/> without one, or when its window is closed.
+    /// </summary>
+    public event EventHandler Closed;
+
+    /// <inheritdoc/>
+    public bool HandleSubmit()
+    {
+        if (!ContinueOnSubmit || Window == null || _phase != AnimationPhase.None || _presenter.HasChoices)
+        {
+            return false;
+        }
+
+        if (_isRevealing)
+        {
+            FinishReveal();
+            return true;
+        }
+
+        EventHandler continueRequested = ContinueRequested;
+        if (continueRequested != null)
+        {
+            _continuing = true;
+            _heldDialogueEnd = false;
+            try
+            {
+                continueRequested(this, EventArgs.Empty);
+            }
+            finally
+            {
+                _continuing = false;
+            }
+
+            if (_heldDialogueEnd)
+            {
+                _heldDialogueEnd = false;
+                if (_subscribed && _phase != AnimationPhase.Closing)
+                {
+                    RefreshPresentation();
+                }
+            }
+
+            return true;
+        }
+
+        Close();
+        return true;
+    }
+
     /// <summary>Shows every character of the line being typed at once. Does nothing when no line is being typed.</summary>
     public void CompleteReveal()
     {
@@ -269,7 +345,8 @@ public sealed class DialogueScreen : XamlUIScreenBase
         }
     }
 
-    /// <summary>The pixels kept between an anchored box and the edges of the screen. 8 by default.</summary>
+    /// <summary>The design pixels kept between an anchored box and the edges of the screen, drawn at the design scale (ADR-0411).
+    /// 8 by default.</summary>
     public int ScreenMargin
     {
         get => _screenMargin;
@@ -283,7 +360,8 @@ public sealed class DialogueScreen : XamlUIScreenBase
         }
     }
 
-    /// <summary>The narrowest an anchored box gets, in pixels. 320 by default. Read when a line is laid out.</summary>
+    /// <summary>The narrowest an anchored box gets, in pixels of the box (design pixels, times the scale of its markup when it
+    /// has one; ADR-0411). 320 by default. Read when a line is laid out.</summary>
     public int MinWidth
     {
         get => _minWidth;
@@ -294,7 +372,8 @@ public sealed class DialogueScreen : XamlUIScreenBase
         }
     }
 
-    /// <summary>The widest an anchored box gets, in pixels, and never more than the screen. 720 by default. Read when a line is laid out.</summary>
+    /// <summary>The widest an anchored box gets, in pixels of the box as <see cref="MinWidth"/>, and never more than the screen. 720
+    /// by default. Read when a line is laid out.</summary>
     public int MaxWidth
     {
         get => _maxWidth;
@@ -383,11 +462,11 @@ public sealed class DialogueScreen : XamlUIScreenBase
     /// <summary>
     /// Closes the box: plays <see cref="CloseAnimation"/> from the current scale and opacity, then asks to close (the action
     /// given to the constructor); without a closing animation, asks at once. The box's own close button goes through here.
-    /// Does nothing while the closing animation plays.
+    /// Does nothing while the closing animation plays, or once the box was hidden (removed from its stack).
     /// </summary>
     public void Close()
     {
-        if (_phase == AnimationPhase.Closing)
+        if (_phase == AnimationPhase.Closing || _hidden)
         {
             return;
         }
@@ -395,7 +474,7 @@ public sealed class DialogueScreen : XamlUIScreenBase
         if (_closeAnimation == null || Window == null || _closeAnimation.DurationSeconds <= 0d)
         {
             StopAnimation();
-            _requestClose();
+            RequestClose();
             return;
         }
 
@@ -412,23 +491,64 @@ public sealed class DialogueScreen : XamlUIScreenBase
     private const int TopMargin = 20;
     private const int BottomMargin = 48;
 
+    // The box without an anchor, in pixels of the box: between these widths, the room of the screen less the side margin.
+    private const int UnanchoredMinWidth = 320;
+    private const int UnanchoredMaxWidth = 720;
+    private const int UnanchoredSideMargin = 80;
+    private const int ContentPanelInset = 36;
+
+    // From the room of the screen in pixels of the box, at the scale it is drawn at, and never wider than that room.
+    private int UnanchoredWidth(Rectangle bounds)
+    {
+        int room = Math.Max(1, (int)(bounds.Width / _baseScale));
+        return Math.Min(room, Math.Min(UnanchoredMaxWidth, Math.Max(UnanchoredMinWidth, room - UnanchoredSideMargin)));
+    }
+
+    // A length of the box in pixels of the desktop, at the scale it is drawn at when its animation is full.
+    private int ToDesktopPixels(int length) => (int)MathF.Round(length * _baseScale);
+
+    // The margin to the edges of the screen of an anchored box, in pixels of the desktop.
+    private int ScreenMarginPixels => _screenMargin * DesignScale;
+
     private static XamlDocumentSource EmbeddedXaml()
         => XamlDocumentSource.FromString(
             GeneralUtils.ReadEmbeddedResourceAsString(Assembly.GetExecutingAssembly(), XamlResourceName),
             "DialogueScreen.xaml");
 
+    /// <summary>The box follows the design scale of its view (ADR-0411): it is drawn at the scale of its markup times that factor,
+    /// and its widths, margins and place are in pixels of the box.</summary>
+    protected override bool FollowsDesignScale => true;
+
+    /// <summary>Takes the new design scale: the scale the box is drawn at, then its layout, which depends on it. The box places
+    /// itself, so the place of its markup is not read.</summary>
+    protected override void PlaceAtDesignScale(Rectangle bounds)
+    {
+        _baseScale = MarkupScale * DesignScale;
+        if (!_isWindowLoaded)
+        {
+            Window.Scale = _baseScale;
+            return;
+        }
+
+        ApplyAnimationFrame(_animatedScale, _animatedOpacity);
+        ResizeToFitContent();
+    }
+
+    /// <summary>The view changed size: the box is laid out and placed again in it.</summary>
+    protected override void OnScreenBoundsChanged(Rectangle bounds) => ResizeToFitContent();
+
     protected override void OnWindowLoaded(MGWindow window)
     {
-        Rectangle bounds = window.Desktop.ValidScreenBounds;
-        int width = Math.Min(720, Math.Max(320, bounds.Width - 80));
-
-        _unanchoredWidth = width;
-        window.WindowWidth = width;
-        window.Left = bounds.X + (bounds.Width - width) / 2;
-        window.Top = bounds.Y + Math.Max(TopMargin, bounds.Height - MinWindowHeight - BottomMargin);
-        window.WindowClosed += (_, _) => _requestClose();
+        _isWindowLoaded = true;
         _baseScale = window.Scale;
         _baseOpacity = window.Opacity;
+        Rectangle bounds = window.Desktop.ValidScreenBounds;
+        int width = UnanchoredWidth(bounds);
+
+        window.WindowWidth = width;
+        window.Left = bounds.X + (bounds.Width - ToDesktopPixels(width)) / 2;
+        window.Top = bounds.Y + Math.Max(ToDesktopPixels(TopMargin), bounds.Height - ToDesktopPixels(MinWindowHeight + BottomMargin));
+        window.WindowClosed += (_, _) => RequestClose();
 
         // Tolerant lookups: a missing or mistyped element (only ever possible from a replacement markup -- the
         // embedded one declares all four) leaves the matching field null, and the part it drives is simply not
@@ -436,7 +556,7 @@ public sealed class DialogueScreen : XamlUIScreenBase
         _contentPanel = TryFindElement<MGStackPanel>(window, ContentPanelName);
         if (_contentPanel != null)
         {
-            _contentPanel.PreferredWidth = width - 36;
+            _contentPanel.PreferredWidth = width - ContentPanelInset;
         }
 
         _lineText = TryFindElement<MGTextBlock>(window, LineTextName);
@@ -598,6 +718,8 @@ public sealed class DialogueScreen : XamlUIScreenBase
             _subscribed = true;
         }
 
+        _hidden = false;
+
         // A box shown again starts its line over, at the speed set meanwhile, even when the presenter still holds the same line.
         _revealLine = null;
         RefreshPresentation();
@@ -619,10 +741,19 @@ public sealed class DialogueScreen : XamlUIScreenBase
             _presenter.PresentationChanged -= OnDialoguePresentationChanged;
             _subscribed = false;
         }
+
+        _hidden = true;
     }
 
     private void OnDialoguePresentationChanged(object sender, DialoguePresentationChangedEventArgs args)
     {
+        if (_continuing && args.CurrentState == DialogueRuntimeState.Closed)
+        {
+            _heldDialogueEnd = true;
+            return;
+        }
+
+        _heldDialogueEnd = false;
         RefreshPresentation();
     }
 
@@ -657,30 +788,39 @@ public sealed class DialogueScreen : XamlUIScreenBase
         ApplyAnimationOffset();
     }
 
+    /// <summary>The box without an anchor: between 320 and 720 pixels of the box wide, centred, bottom-anchored, all of it in
+    /// pixels of the box drawn at its scale (ADR-0411), so that at scale 1 it is where it always was. Placed again from the current
+    /// bounds, which follow the view.</summary>
     private void ResizeUnanchored()
     {
-
         Rectangle bounds = Window.GetDesktop().ValidScreenBounds;
         if (_isLaidOutAnchored)
         {
             _isLaidOutAnchored = false;
             RestoreTail(_tailLeft, _tailLeftMargin, _tailLeftAlignment);
             RestoreTail(_tailRight, _tailRightMargin, _tailRightAlignment);
-            Window.WindowWidth = _unanchoredWidth;
-            Window.Left = bounds.X + (bounds.Width - _unanchoredWidth) / 2;
-            if (_contentPanel != null)
-            {
-                _contentPanel.PreferredWidth = _unanchoredWidth - 36;
-            }
         }
 
-        Window.Top = bounds.Y + TopMargin;
+        int width = UnanchoredWidth(bounds);
+        if (Window.WindowWidth != width)
+        {
+            Window.WindowWidth = width;
+        }
+
+        if (_contentPanel != null && _contentPanel.PreferredWidth != width - ContentPanelInset)
+        {
+            _contentPanel.PreferredWidth = width - ContentPanelInset;
+        }
+
+        int top = bounds.Y + ToDesktopPixels(TopMargin);
+        Window.Left = bounds.X + (bounds.Width - ToDesktopPixels(width)) / 2;
+        Window.Top = top;
         Window.ApplySizeToContent(
             SizeToContent.Height,
             MinHeight: MinWindowHeight,
-            MaxHeight: Math.Max(MinWindowHeight, bounds.Height - TopMargin - BottomMargin),
+            MaxHeight: Math.Max(MinWindowHeight, (int)(bounds.Height / _baseScale) - TopMargin - BottomMargin),
             UpdateLayoutImmediately: true);
-        Window.Top = Math.Max(bounds.Y + TopMargin, bounds.Bottom - BottomMargin - Window.WindowHeight);
+        Window.Top = Math.Max(top, bounds.Bottom - ToDesktopPixels(BottomMargin) - DrawnHeight);
         Window.ValidateWindowSizeAndPosition();
     }
 
@@ -690,9 +830,10 @@ public sealed class DialogueScreen : XamlUIScreenBase
     private void ResizeAnchored()
     {
         Rectangle bounds = Window.GetDesktop().ValidScreenBounds;
-        int maxWidth = Math.Max(1, Math.Min(_maxWidth, (int)((bounds.Width - 2 * _screenMargin) / _baseScale)));
+        int margin = ScreenMarginPixels;
+        int maxWidth = Math.Max(1, Math.Min(_maxWidth, (int)((bounds.Width - 2 * margin) / _baseScale)));
         int minWidth = Math.Min(_minWidth, maxWidth);
-        int maxHeight = Math.Max(1, (int)((bounds.Height - 2 * _screenMargin) / _baseScale));
+        int maxHeight = Math.Max(1, (int)((bounds.Height - 2 * margin) / _baseScale));
         _isLaidOutAnchored = true;
 
         if (_contentPanel != null)
@@ -844,8 +985,9 @@ public sealed class DialogueScreen : XamlUIScreenBase
     {
         int width = DrawnWidth;
         int height = DrawnHeight;
-        int left = ClampInside((int)MathF.Round(position.X - _pivot.X * width), bounds.X + _screenMargin, bounds.Right - _screenMargin - width);
-        int top = ClampInside((int)MathF.Round(position.Y - _pivot.Y * height), bounds.Y + _screenMargin, bounds.Bottom - _screenMargin - height);
+        int margin = ScreenMarginPixels;
+        int left = ClampInside((int)MathF.Round(position.X - _pivot.X * width), bounds.X + margin, bounds.Right - margin - width);
+        int top = ClampInside((int)MathF.Round(position.Y - _pivot.Y * height), bounds.Y + margin, bounds.Bottom - margin - height);
 
         if (Window.Left != left)
         {
@@ -910,8 +1052,14 @@ public sealed class DialogueScreen : XamlUIScreenBase
             return false;
         }
 
-        _requestClose();
+        RequestClose();
         return true;
+    }
+
+    private void RequestClose()
+    {
+        _requestClose();
+        Closed?.Invoke(this, EventArgs.Empty);
     }
 
     private void StopAnimation()

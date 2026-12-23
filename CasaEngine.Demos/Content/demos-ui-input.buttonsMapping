@@ -1,0 +1,277 @@
+{
+  "id": "bad86050-573d-4471-8aed-377c7c74ef8a",
+  "name": "demos-ui-input",
+  "buttons": [
+    {
+      "id": "7619911b-3ac2-4bad-91bd-c6b537bdaf9c",
+      "name": "Submit",
+      "game_pad_number": "One",
+      "button_behavior": "DigitalInput",
+      "analog_axis": "MouseX",
+      "invert": false,
+      "dead_zone": 0.75,
+      "key_button": {
+        "key": "Enter",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "Keyboard"
+      },
+      "alternative_key_button": {
+        "key": "None",
+        "game_pad_button": "A",
+        "mouse_button": "LeftButton",
+        "input_device": "GamePad"
+      },
+      "additional_bindings": [
+        {
+          "input_device": "Keyboard",
+          "key": "Space"
+        }
+      ]
+    },
+    {
+      "id": "af9240ef-1e8c-4c1c-8a9e-58c3c679727d",
+      "name": "Cancel",
+      "game_pad_number": "One",
+      "button_behavior": "DigitalInput",
+      "analog_axis": "MouseX",
+      "invert": false,
+      "dead_zone": 0.75,
+      "key_button": {
+        "key": "Escape",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "Keyboard"
+      },
+      "alternative_key_button": {
+        "key": "None",
+        "game_pad_button": "B",
+        "mouse_button": "LeftButton",
+        "input_device": "GamePad"
+      },
+      "additional_bindings": [
+        {
+          "input_device": "GamePad",
+          "game_pad_button": "Back"
+        }
+      ]
+    },
+    {
+      "id": "b33658e3-3ed1-4027-b78e-7dfc8214bf06",
+      "name": "NavigateUp",
+      "game_pad_number": "One",
+      "button_behavior": "DigitalInput",
+      "analog_axis": "MouseX",
+      "invert": false,
+      "dead_zone": 0.75,
+      "key_button": {
+        "key": "Up",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "Keyboard"
+      },
+      "alternative_key_button": {
+        "key": "None",
+        "game_pad_button": "DPadUp",
+        "mouse_button": "LeftButton",
+        "input_device": "GamePad"
+      },
+      "additional_bindings": [
+        {
+          "analog_axis": "LeftStickY",
+          "invert": false,
+          "dead_zone": 0.5
+        }
+      ]
+    },
+    {
+      "id": "ae6adf7a-2dee-4d25-9a2e-2ebc2bc6a402",
+      "name": "NavigateDown",
+      "game_pad_number": "One",
+      "button_behavior": "DigitalInput",
+      "analog_axis": "MouseX",
+      "invert": false,
+      "dead_zone": 0.75,
+      "key_button": {
+        "key": "Down",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "Keyboard"
+      },
+      "alternative_key_button": {
+        "key": "None",
+        "game_pad_button": "DPadDown",
+        "mouse_button": "LeftButton",
+        "input_device": "GamePad"
+      },
+      "additional_bindings": [
+        {
+          "analog_axis": "LeftStickY",
+          "invert": true,
+          "dead_zone": 0.5
+        }
+      ]
+    },
+    {
+      "id": "6b8b644f-3924-4553-8241-215ed271af8d",
+      "name": "NavigateLeft",
+      "game_pad_number": "One",
+      "button_behavior": "DigitalInput",
+      "analog_axis": "MouseX",
+      "invert": false,
+      "dead_zone": 0.75,
+      "key_button": {
+        "key": "Left",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "Keyboard"
+      },
+      "alternative_key_button": {
+        "key": "None",
+        "game_pad_button": "DPadLeft",
+        "mouse_button": "LeftButton",
+        "input_device": "GamePad"
+      },
+      "additional_bindings": [
+        {
+          "analog_axis": "LeftStickX",
+          "invert": true,
+          "dead_zone": 0.5
+        }
+      ]
+    },
+    {
+      "id": "0511a958-b71c-491c-a18d-1fb18fc9770b",
+      "name": "NavigateRight",
+      "game_pad_number": "One",
+      "button_behavior": "DigitalInput",
+      "analog_axis": "MouseX",
+      "invert": false,
+      "dead_zone": 0.75,
+      "key_button": {
+        "key": "Right",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "Keyboard"
+      },
+      "alternative_key_button": {
+        "key": "None",
+        "game_pad_button": "DPadRight",
+        "mouse_button": "LeftButton",
+        "input_device": "GamePad"
+      },
+      "additional_bindings": [
+        {
+          "analog_axis": "LeftStickX",
+          "invert": false,
+          "dead_zone": 0.5
+        }
+      ]
+    },
+    {
+      "id": "aaaa5c33-1090-4cc3-b387-738e5b0bbfeb",
+      "name": "OpenContext",
+      "game_pad_number": "One",
+      "button_behavior": "DigitalInput",
+      "analog_axis": "MouseX",
+      "invert": false,
+      "dead_zone": 0.75,
+      "key_button": {
+        "key": "Apps",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "Keyboard"
+      },
+      "alternative_key_button": {
+        "key": "None",
+        "game_pad_button": "X",
+        "mouse_button": "LeftButton",
+        "input_device": "GamePad"
+      }
+    },
+    {
+      "id": "1b21424f-5f3c-40d8-aaf6-bb914d1d0c42",
+      "name": "ShoulderPrevious",
+      "game_pad_number": "One",
+      "button_behavior": "DigitalInput",
+      "analog_axis": "MouseX",
+      "invert": false,
+      "dead_zone": 0.75,
+      "key_button": {
+        "key": "None",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "Keyboard"
+      },
+      "alternative_key_button": {
+        "key": "None",
+        "game_pad_button": "LeftShoulder",
+        "mouse_button": "LeftButton",
+        "input_device": "GamePad"
+      }
+    },
+    {
+      "id": "8fbf969d-7f7d-4fa6-996f-4128655d0c88",
+      "name": "ShoulderNext",
+      "game_pad_number": "One",
+      "button_behavior": "DigitalInput",
+      "analog_axis": "MouseX",
+      "invert": false,
+      "dead_zone": 0.75,
+      "key_button": {
+        "key": "None",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "Keyboard"
+      },
+      "alternative_key_button": {
+        "key": "None",
+        "game_pad_button": "RightShoulder",
+        "mouse_button": "LeftButton",
+        "input_device": "GamePad"
+      }
+    },
+    {
+      "id": "f31e19a9-00de-41dc-b8d2-1a46280c6e9d",
+      "name": "Decrement",
+      "game_pad_number": "One",
+      "button_behavior": "DigitalInput",
+      "analog_axis": "MouseX",
+      "invert": false,
+      "dead_zone": 0.75,
+      "key_button": {
+        "key": "None",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "Keyboard"
+      },
+      "alternative_key_button": {
+        "key": "None",
+        "game_pad_button": "LeftTrigger",
+        "mouse_button": "LeftButton",
+        "input_device": "GamePad"
+      }
+    },
+    {
+      "id": "08cb0ef8-5011-4870-a9e9-3791c0a5e990",
+      "name": "Increment",
+      "game_pad_number": "One",
+      "button_behavior": "DigitalInput",
+      "analog_axis": "MouseX",
+      "invert": false,
+      "dead_zone": 0.75,
+      "key_button": {
+        "key": "None",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "Keyboard"
+      },
+      "alternative_key_button": {
+        "key": "None",
+        "game_pad_button": "RightTrigger",
+        "mouse_button": "LeftButton",
+        "input_device": "GamePad"
+      }
+    }
+  ]
+}

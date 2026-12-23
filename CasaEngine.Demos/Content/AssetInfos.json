@@ -1333,6 +1333,12 @@
       "asset_type": "buttonsmapping"
     },
     {
+      "id": "bad86050-573d-4471-8aed-377c7c74ef8a",
+      "name": "demos-ui-input",
+      "file_name": "demos-ui-input.buttonsMapping",
+      "asset_type": "buttonsmapping"
+    },
+    {
       "id": "5b0c5e0e-3a6e-4d0b-9d52-7a1f0c9e2b41",
       "name": "PbrSample",
       "file_name": "Materials\\pbr-sample.material",
@@ -1348,6 +1354,18 @@
       "id": "d9b5016c-03a3-4765-aee6-51a07870c50b",
       "name": "dialogue-block-page",
       "file_name": "Fonts\\dialogue-block.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "c7ae2471-088a-4d5d-b7d7-e9f30ce82975",
+      "name": "dialogue-pixel",
+      "file_name": "Fonts\\dialogue-pixel.fnt",
+      "asset_type": "fnt"
+    },
+    {
+      "id": "32e2f5a9-f3ea-470f-bcf8-1520fec7f9d5",
+      "name": "dialogue-pixel-page",
+      "file_name": "Fonts\\dialogue-pixel.png",
       "asset_type": "png"
     }
   ]
