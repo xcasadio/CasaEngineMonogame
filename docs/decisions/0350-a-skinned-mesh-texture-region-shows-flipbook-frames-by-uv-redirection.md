@@ -27,6 +27,7 @@ How modern engines do it: Unreal has the `Flipbook` material function and Unity 
 - The geometry is not touched: a face that straddles the border of the region is sampled per pixel, so no mesh has to be cut.
 - Cost: two constants per mesh draw and one test per pixel.
 - Limits: one rectangular region per mesh per draw; frames in the same texture; the test is on the raw coordinates, so a mesh that wraps its coordinates outside [0, 1] must place the region in the coordinates it uses.
+- The half-texel clamp protects the full-resolution level only. With a mipmapped texture and a mip filter, the jump of the coordinate at the border of the region can make the hardware pick a smaller level along that border (a thin seam), and smaller levels mix texels around the frame. Not measured; sampling with the derivatives of the original coordinate is the known remedy, not done here.
 - A whole-material flipbook (Q1 (b)) and frames in a second texture (Q1 (c)) are not done; they can reuse these constants later.
 
 See also: ADR-0351, ADR-0352, ADR-0324, ADR-0325.
