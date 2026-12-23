@@ -70,7 +70,7 @@ For a flat ground and an orthographic camera that looks down by an angle `a`, wh
 | `FaceCamera` | `s / tan(a)` | 8.7 |
 | `FaceCameraUpright` | `s / sin(a)` | 10 |
 
-Under a perspective camera, use `s / sin(a)` in both modes, where `a` is the angle below the horizon of the line of sight that goes through the bottom of the picture: it is smaller for a distant sprite. When the camera is almost level the value has no limit; raise the origin of the sprite instead.
+Under a perspective camera, use `s / sin(a)` in both modes, where `a` is the angle below the horizon of the line of sight that goes through the bottom of the picture: it is smaller for a distant sprite. This holds for a camera that is level or looks down. When the camera is almost level the value has no limit; raise the origin of the sprite instead.
 
 Two sprites with the same offset keep their real order. To separate two meshes that lie in one plane, use the [depth bias of their material](material-depth-bias.md).
 

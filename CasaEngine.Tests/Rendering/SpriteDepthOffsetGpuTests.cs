@@ -1,3 +1,4 @@
+using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Assets.Sprites;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Depth;
@@ -75,7 +76,7 @@ public sealed class SpriteDepthOffsetGpuTests
                 Vector3 camera = new Vector3(MathF.Sin(angle), 0f, MathF.Cos(angle)) * 200f;
                 RenderFrame frame = Frame(camera, Vector3.Zero, orthographic);
                 Matrix quad = Matrix.CreateScale(100f, 100f, 1f) * Matrix.Invert(frame.View);
-                quad.Translation = camera * (180f / 200f);
+                quad.Translation = camera * (20f / 200f);
                 void DrawOther() => scene.Harness.Renderer.DrawSprite(other, in quad, Color.White, SpriteBlendMode.Opaque, 0, Viewport, drawDebug: false);
 
                 Assert.Equal(0, Count(subject.Render(frame, 0f, DrawOther)));
@@ -124,6 +125,55 @@ public sealed class SpriteDepthOffsetGpuTests
         });
     }
 
+    /// <summary>
+    /// One flush that mixes entries with and without an offset, of the world and of the space of the view, plain and with the screen
+    /// texel snap: an object 20 units in front hides those without an offset only.
+    /// </summary>
+    [GpuFact]
+    public void InOneFlush_EachEntryKeepsItsOwnOffset()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var scene = new SpriteOrientationGpuTests.Scene();
+            SpriteRendererQueueProbe.SetField(scene.Harness.Renderer, "_screenTexelEffect",
+                GpuDeviceHost.Instance.Game.Content.Load<Effect>(SpriteRendererComponent.ScreenTexelSpriteContentName));
+            RenderFrame frame = Frame(new Vector3(0f, 0f, 200f), Vector3.Zero, orthographic: true);
+            Sprite other = scene.CreateSprite(8, OtherColor);
+            Matrix quad = Matrix.CreateScale(12f, 12f, 1f) * Matrix.CreateTranslation(0f, 0f, 20f);
+
+            float[] offsets = [0f, 30f, 0f, 30f, 0f, 40f];
+            var statics = new Subject[offsets.Length];
+            for (int index = 0; index < offsets.Length; index++)
+            {
+                //  The entries 2, 3 and 5 go through the effect of the snap.
+                statics[index] = new Subject(scene, false, SpriteOrientationMode.World, new Vector3(-42f + 14f * index, 0f, 0f), 1.25f,
+                    (_, _) => SpriteColor, screenTexelSnap: index is 2 or 3 or 5);
+            }
+
+            var animated = new Subject(scene, true, SpriteOrientationMode.World, new Vector3(42f, 0f, 0f), 1.25f, (_, _) => SpriteColor);
+            foreach (float animatedOffset in new[] { 0f, 30f })
+            {
+                Color[] pixels = animated.Render(frame, animatedOffset, () =>
+                {
+                    for (int index = 0; index < offsets.Length; index++)
+                    {
+                        statics[index].Submit(offsets[index]);
+                    }
+
+                    scene.Harness.Renderer.DrawSprite(other, in quad, Color.White, SpriteBlendMode.Opaque, 0, Viewport, drawDebug: false);
+                });
+
+                for (int index = 0; index <= offsets.Length; index++)
+                {
+                    float offset = index < offsets.Length ? offsets[index] : animatedOffset;
+                    int x = (int)((50f - 42f + 14f * index) * TargetSize / 100f);
+                    Color pixel = pixels[TargetSize / 2 * TargetSize + x];
+                    Assert.True(pixel == (offset > 0f ? SpriteColor : OtherColor), $"entry {index}, offset {offset}: {pixel}");
+                }
+            }
+        });
+    }
+
     [GpuFact]
     public void InThePlanarMode_TheOffsetHasNoEffect()
     {
@@ -160,7 +210,7 @@ public sealed class SpriteDepthOffsetGpuTests
         private readonly StaticSpriteComponent _static;
 
         public Subject(SpriteOrientationGpuTests.Scene scene, bool animated, SpriteOrientationMode mode, Vector3 position, float scale,
-            Func<int, int, Color> texel)
+            Func<int, int, Color> texel, bool screenTexelSnap = false)
         {
             _scene = scene;
             Sprite sprite = scene.CreateSprite(8, texel);
@@ -174,7 +224,7 @@ public sealed class SpriteDepthOffsetGpuTests
                 return;
             }
 
-            _static = new StaticSpriteComponent { OrientationMode = mode, LocalPosition = position, LocalScale = new Vector3(scale, scale, 1f) };
+            _static = new StaticSpriteComponent { OrientationMode = mode, LocalPosition = position, LocalScale = new Vector3(scale, scale, 1f), ScreenTexelSnap = screenTexelSnap };
             var entity = new Entity { Name = "static", RootComponent = _static };
             typeof(Entity).GetProperty(nameof(Entity.World))!.SetValue(entity, scene.Harness.World);
             SpriteRendererQueueProbe.SetField(_static, "_sprite", sprite);
@@ -190,12 +240,18 @@ public sealed class SpriteDepthOffsetGpuTests
                 return _scene.Render(frame, queueMore);
             }
 
-            _static.DepthOffset = depthOffset;
             return _scene.Render(frame, () =>
             {
-                _static.Submit(Viewport);
+                Submit(depthOffset);
                 queueMore?.Invoke();
             });
+        }
+
+        /// <summary>Queues the static sprite, while a frame is being rendered.</summary>
+        public void Submit(float depthOffset)
+        {
+            _static.DepthOffset = depthOffset;
+            _static.Submit(Viewport);
         }
     }
 }

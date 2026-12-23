@@ -65,7 +65,7 @@ La documentation donne donc la plus petite valeur utile. Pour une image dont une
 
 Ces deux formules ont été comparées à un calcul géométrique direct pour 15°, 30° et 60° : mêmes valeurs.
 
-Exemple : `s` = 5 et `a` = 30° donnent environ 8,7 et 10. En perspective, avec `a` l'angle du rayon qui passe par le bas de l'image, `s / sin(a)` suffit dans les deux modes ; `s / tan(a)` peut être trop petit quand ce bas est sous le centre de l'écran. Quand la caméra est presque à l'horizontale, la valeur devient très grande : mieux vaut alors relever l'origine du sprite.
+Exemple : `s` = 5 et `a` = 30° donnent environ 8,7 et 10. En perspective, avec `a` l'angle du rayon qui passe par le bas de l'image, `s / sin(a)` suffit dans les deux modes pour une caméra horizontale ou inclinée vers le bas ; `s / tan(a)` peut être trop petit quand ce bas est sous le centre de l'écran. Quand la caméra est presque à l'horizontale, la valeur devient très grande : mieux vaut alors relever l'origine du sprite.
 
 Deux sprites avec le même décalage gardent entre eux leur ordre de profondeur réel, à l'arrondi près.
 
@@ -79,7 +79,7 @@ Deux sprites avec le même décalage gardent entre eux leur ordre de profondeur 
 
 Le sprite avancé occupe exactement la même place à l'écran. S'il est visible, il l'est déjà avec ses limites actuelles. Elles restent donc indépendantes du réglage.
 
-Seule exception : un sprite situé au-delà du plan lointain, que le décalage ferait passer devant. Il reste non dessiné, ce qui est le résultat attendu.
+Seule exception : le plan lointain. Un sprite entièrement au-delà reste non dessiné, car ses limites l'écartent. Un sprite qui traverse ce plan peut montrer une partie de plus, celle que le décalage fait passer devant.
 
 ### 7. L'image reste identique
 
