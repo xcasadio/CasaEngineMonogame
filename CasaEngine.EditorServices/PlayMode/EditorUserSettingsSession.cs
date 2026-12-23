@@ -20,7 +20,8 @@ public static class EditorUserSettingsSession
         try
         {
             ProjectUserSettings.StartEditorSession(
-                GameSettings.UserSettings, game.RuntimeContext?.ProjectSettings, game.AssetContentManager, game.AudioSystemComponent?.Service);
+                GameSettings.UserSettings, game.RuntimeContext?.ProjectSettings, game.AssetContentManager, game.AudioSystemComponent?.Service,
+                game.InputComponent?.PlayerInputMappings);
             return true;
         }
         catch (Exception exception) when (exception is InvalidDataException or InvalidOperationException or IOException)

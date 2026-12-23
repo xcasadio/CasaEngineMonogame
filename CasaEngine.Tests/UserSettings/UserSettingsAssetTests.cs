@@ -49,6 +49,23 @@ public class UserSettingsAssetTests
         Assert.True(JToken.DeepEquals(document, saved), saved.ToString());
     }
 
+    [Fact]
+    public void InputBindings_AreReadAndWrittenBack_WithTheSameActionsForTwoPlayers()
+    {
+        var document = Document("""
+            [ { "name": "input.player1", "type": "input_bindings", "player": 1, "actions": [ "Attack", "Guard" ] },
+              { "name": "input.player4", "type": "input_bindings", "player": 4, "actions": [ "Guard", "Attack" ] } ]
+            """);
+        var asset = new UserSettingsAsset();
+        asset.Load(document);
+
+        Assert.Equal((UserSettingType.InputBindings, 4), (asset.Settings[1].Type, asset.Settings[1].Player));
+        Assert.Equal(new[] { "Guard", "Attack" }, asset.Settings[1].Actions);
+        Assert.Null(asset.Settings[1].Default);
+        Assert.True(EditorAssetJsonSerializer.TrySerialize(asset, out var saved));
+        Assert.True(JToken.DeepEquals(document, saved), saved.ToString());
+    }
+
     [Theory]
     [InlineData("""{ "type": "boolean", "default": true }""", "settings[0]", "'name' must be a text")]
     [InlineData("""{ "name": " ", "type": "boolean", "default": true }""", "settings[0]", "needs a name")]
@@ -65,6 +82,16 @@ public class UserSettingsAssetTests
     [InlineData("""{ "name": "s", "type": "choice", "default": "a" }""", "setting 's'", "must be an array of texts")]
     [InlineData("""{ "name": "s", "type": "boolean", "default": true, "defualt": false }""", "setting 's'", "unknown key 'defualt'")]
     [InlineData("""{ "name": "s", "type": "boolean", "default": true, "values": [] }""", "setting 's'", "unknown key 'values'")]
+    [InlineData("""{ "name": "s", "type": "input_bindings", "player": 0, "actions": [ "a", "b" ] }""", "setting 's'", "'player' must be a whole number from 1 to 4")]
+    [InlineData("""{ "name": "s", "type": "input_bindings", "player": 5, "actions": [ "a", "b" ] }""", "setting 's'", "'player' must be a whole number from 1 to 4")]
+    [InlineData("""{ "name": "s", "type": "input_bindings", "player": "1", "actions": [ "a", "b" ] }""", "setting 's'", "'player' must be a whole number from 1 to 4")]
+    [InlineData("""{ "name": "s", "type": "input_bindings", "actions": [ "a", "b" ] }""", "setting 's'", "'player' must be a whole number from 1 to 4")]
+    [InlineData("""{ "name": "s", "type": "input_bindings", "player": 1 }""", "setting 's'", "'actions' must be an array of texts")]
+    [InlineData("""{ "name": "s", "type": "input_bindings", "player": 1, "actions": [ "a" ] }""", "setting 's'", "at least two actions")]
+    [InlineData("""{ "name": "s", "type": "input_bindings", "player": 1, "actions": [ "a", "a" ] }""", "setting 's'", "the action 'a' is declared twice")]
+    [InlineData("""{ "name": "s", "type": "input_bindings", "player": 1, "actions": [ "a", " " ] }""", "setting 's'", "action 1 is empty")]
+    [InlineData("""{ "name": "s", "type": "input_bindings", "player": 1, "actions": [ "a", "b" ], "default": "a" }""", "setting 's'", "unknown key 'default'")]
+    [InlineData("""{ "name": "r", "type": "input_bindings", "player": 1, "actions": [ "a", "b" ] }, { "name": "s", "type": "input_bindings", "player": 1, "actions": [ "c", "b" ] }""", "setting 's'", "the action 'b' of the player 1 already belongs to the setting 'r'")]
     [InlineData("3", "settings[0]", "must be an object")]
     [InlineData("""{ "name": "s", "type": "boolean", "default": true, "engine_target": "audio.volume" }""", "setting 's'", "unknown engine target 'audio.volume'")]
     [InlineData("""{ "name": "s", "type": "boolean", "default": true, "engine_target": null }""", "setting 's'", "'engine_target' must be a text")]

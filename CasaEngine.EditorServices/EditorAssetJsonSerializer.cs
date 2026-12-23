@@ -201,6 +201,12 @@ internal static class EditorAssetJsonSerializer
                     settingNode["default"] = setting.Default == UserSettingDefinition.TrueText;
                     break;
 
+                case UserSettingType.InputBindings:
+                    settingNode["type"] = "input_bindings";
+                    settingNode["player"] = setting.Player;
+                    settingNode["actions"] = new JArray(setting.Actions);
+                    break;
+
                 default:
                     throw new InvalidOperationException($"User setting '{setting.Name}' has the unknown type '{setting.Type}'.");
             }

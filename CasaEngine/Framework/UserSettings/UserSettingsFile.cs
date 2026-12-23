@@ -20,6 +20,11 @@ internal static class UserSettingsFile
         var node = new JObject();
         for (int i = 0; i < settings.Count; i++)
         {
+            if (settings[i].Type == UserSettingType.InputBindings)
+            {
+                continue;
+            }
+
             node.Add(settings[i].Name, settings[i].Type == UserSettingType.Boolean ? new JValue(values[i] == 1) : new JValue(settings[i].Values[values[i]]));
         }
 
@@ -64,7 +69,7 @@ internal static class UserSettingsFile
         for (int i = 0; i < read.Length; i++)
         {
             var setting = settings[i];
-            if (!node.TryGetValue(setting.Name, StringComparison.Ordinal, out var token))
+            if (setting.Type == UserSettingType.InputBindings || !node.TryGetValue(setting.Name, StringComparison.Ordinal, out var token))
             {
                 read[i] = setting.DefaultIndex;
                 continue;

@@ -1,5 +1,7 @@
 using CasaEngine.Core.Logging;
+using CasaEngine.Framework.Input;
 using CasaEngine.Framework.SaveGames;
+using Microsoft.Xna.Framework.Input;
 
 namespace CasaEngine.Framework.UserSettings;
 
@@ -16,8 +18,11 @@ public sealed class UserSettingsService
     private readonly Dictionary<string, int> _indexByName = new(StringComparer.Ordinal);
     private UserSettingDefinition[] _settings = Array.Empty<UserSettingDefinition>();
 
-    // The active value of each setting, as an index in UserSettingDefinition.Values.
+    // The active value of each setting, as an index in UserSettingDefinition.Values. Unused for input bindings.
     private int[] _values = Array.Empty<int>();
+
+    // The active buttons of each setting that holds input bindings, null for the others.
+    private PlayerButtonBindings[] _bindings = Array.Empty<PlayerButtonBindings>();
 
     // Null when the settings drive nothing in the engine.
     private UserSettingTargets _targets;
@@ -41,10 +46,10 @@ public sealed class UserSettingsService
     public UserSettingDefinition GetDefinition(string name) => _settings[IndexOfSetting(name)];
 
     /// <summary>The active value, as one of <see cref="UserSettingDefinition.Values"/>: "true" or "false" for a boolean.</summary>
-    /// <exception cref="ArgumentException">No setting has this name.</exception>
+    /// <exception cref="ArgumentException">No setting has this name, or it holds input bindings.</exception>
     public string GetValue(string name)
     {
-        int setting = IndexOfSetting(name);
+        int setting = IndexOfValue(name);
         return _settings[setting].Values[_values[setting]];
     }
 
@@ -55,7 +60,7 @@ public sealed class UserSettingsService
     /// <exception cref="ArgumentException">No setting has this name, or it does not permit this value.</exception>
     public void SetValue(string name, string value)
     {
-        int setting = IndexOfSetting(name);
+        int setting = IndexOfValue(name);
         int index = _settings[setting].IndexOf(value);
 
         if (index < 0)
@@ -72,20 +77,41 @@ public sealed class UserSettingsService
     /// <exception cref="ArgumentException">No setting has this name, or it is not a boolean.</exception>
     public void SetBoolean(string name, bool value) => Change(IndexOfBoolean(name), value ? 1 : 0);
 
-    /// <summary>Gives a setting its declared default back. The other settings do not change.</summary>
-    /// <exception cref="ArgumentException">No setting has this name.</exception>
-    public void Reset(string name)
+    /// <summary>The gamepad button an action has now, in a setting that holds input bindings (ADR-0398).</summary>
+    /// <exception cref="ArgumentException">No setting has this name, it holds no input bindings, or it does not declare the action.</exception>
+    public Buttons GetButton(string name, string action)
     {
-        int setting = IndexOfSetting(name);
-        Change(setting, _settings[setting].DefaultIndex);
+        var bindings = _bindings[IndexOfBindings(name)];
+        return bindings.Buttons[bindings.IndexOf(action)];
     }
 
-    /// <summary>Gives every setting its declared default back.</summary>
+    /// <summary>
+    /// Exchanges the gamepad buttons of two actions of a player, at once (ADR-0398). A button still held counts for its new
+    /// action only once it was released. The asset does not change, and nothing is written to disk.
+    /// </summary>
+    /// <exception cref="ArgumentException">No setting has this name, it holds no input bindings, or it does not declare an action.</exception>
+    public void SwapButtons(string name, string firstAction, string secondAction)
+    {
+        int setting = IndexOfBindings(name);
+        var bindings = _bindings[setting];
+
+        if (bindings.Swap(bindings.IndexOf(firstAction), bindings.IndexOf(secondAction)))
+        {
+            SettingChanged?.Invoke(_settings[setting].Name);
+        }
+    }
+
+    /// <summary>Gives a setting its default back: the declared one, or the buttons of the asset for input bindings. The other
+    /// settings do not change.</summary>
+    /// <exception cref="ArgumentException">No setting has this name.</exception>
+    public void Reset(string name) => Reset(IndexOfSetting(name));
+
+    /// <summary>Gives every setting its default back.</summary>
     public void ResetAll()
     {
         for (int i = 0; i < _settings.Length; i++)
         {
-            Change(i, _settings[i].DefaultIndex);
+            Reset(i);
         }
     }
 
@@ -164,10 +190,13 @@ public sealed class UserSettingsService
     /// <param name="asset">Null declares none.</param>
     /// <param name="storage">Null keeps the saves in memory.</param>
     /// <param name="targets">What follows the settings that name an engine target, or null.</param>
-    internal void Start(UserSettingsAsset asset, SaveGameFileStorage storage, UserSettingTargets targets = null)
+    /// <param name="playerMappings">The copies the input bindings change, already loaded, or null.</param>
+    /// <exception cref="InvalidDataException">Input bindings do not fit the mapping of their player. Nothing changed.</exception>
+    internal void Start(UserSettingsAsset asset, SaveGameFileStorage storage, UserSettingTargets targets = null, PlayerInputMappings playerMappings = null)
     {
+        var bindings = CreateBindings(asset, playerMappings);
         _targets = targets;
-        Declare(asset);
+        Declare(asset, bindings);
         _memoryFile = null;
         _storage = _settings.Length == 0 ? null : storage;
 
@@ -181,9 +210,28 @@ public sealed class UserSettingsService
     /// Replaces the declared settings, each at its default, and drops the subscribers of <see cref="SettingChanged"/>.
     /// Null declares none.
     /// </summary>
-    internal void Declare(UserSettingsAsset asset)
+    internal void Declare(UserSettingsAsset asset) => Declare(asset, CreateBindings(asset, null));
+
+    private static PlayerButtonBindings[] CreateBindings(UserSettingsAsset asset, PlayerInputMappings playerMappings)
+    {
+        int count = asset?.Settings.Count ?? 0;
+        var bindings = count == 0 ? Array.Empty<PlayerButtonBindings>() : new PlayerButtonBindings[count];
+
+        for (int i = 0; i < count; i++)
+        {
+            if (asset.Settings[i].Type == UserSettingType.InputBindings)
+            {
+                bindings[i] = new PlayerButtonBindings(asset.Settings[i], playerMappings);
+            }
+        }
+
+        return bindings;
+    }
+
+    private void Declare(UserSettingsAsset asset, PlayerButtonBindings[] bindings)
     {
         SettingChanged = null;
+        _bindings = bindings;
         _indexByName.Clear();
         int count = asset?.Settings.Count ?? 0;
         _settings = count == 0 ? Array.Empty<UserSettingDefinition>() : new UserSettingDefinition[count];
@@ -195,6 +243,19 @@ public sealed class UserSettingsService
             _values[i] = _settings[i].DefaultIndex;
             _indexByName.Add(_settings[i].Name, i);
             ApplyToEngine(i);
+        }
+    }
+
+    private void Reset(int setting)
+    {
+        var bindings = _bindings[setting];
+        if (bindings == null)
+        {
+            Change(setting, _settings[setting].DefaultIndex);
+        }
+        else if (bindings.Apply(bindings.Defaults))
+        {
+            SettingChanged?.Invoke(_settings[setting].Name);
         }
     }
 
@@ -228,6 +289,24 @@ public sealed class UserSettingsService
         return _indexByName.TryGetValue(name, out int index)
             ? index
             : throw new ArgumentException($"No user setting is named '{name}'.", nameof(name));
+    }
+
+    private int IndexOfValue(string name)
+    {
+        int setting = IndexOfSetting(name);
+
+        return _bindings[setting] == null
+            ? setting
+            : throw new ArgumentException($"The user setting '{name}' holds input bindings, not one value.", nameof(name));
+    }
+
+    private int IndexOfBindings(string name)
+    {
+        int setting = IndexOfSetting(name);
+
+        return _bindings[setting] != null
+            ? setting
+            : throw new ArgumentException($"The user setting '{name}' does not hold input bindings.", nameof(name));
     }
 
     private int IndexOfBoolean(string name)

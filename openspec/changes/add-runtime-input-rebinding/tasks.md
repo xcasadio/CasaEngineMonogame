@@ -17,7 +17,8 @@ Toute décision suit cette règle : le jeu et les features s'implémentent comme
 
 ## 2. Échange et enregistrement
 
-- [ ] ⚠️ 2.1 Ajouter le type de réglage `input_bindings` : déclaration, échange, bouton tenu, retour aux défauts. Validation : contrôles ; tests des scénarios correspondants ; aucune allocation à la lecture d'une action. **Bloquée** : `add-user-settings`, 1.1.
+- [x] ✅ 2.1 Ajouter le type de réglage `input_bindings` : déclaration, échange, bouton tenu, retour aux défauts. Validation : contrôles ; tests des scénarios correspondants ; aucune allocation à la lecture d'une action.
+  - **Fait le 2026-12-23**, après la fusion de `xcasadio/options-engine-plans` (`0874741b0`). `UserSettingsService.SwapButtons` et `GetButton`, `PlayerButtonBindings` pour les boutons actifs ; `Reset` rend ceux de l'asset. Précisions apportées au plan : une déclaration demande au moins deux actions, refuse un axe et un bouton combiné, et refuse une action déjà réglée par un autre réglage du même joueur ; le bouton encore tenu est ignoré jusqu'à son relâchement, mais une touche de clavier de la même action agit toujours. `PlayerInput.GetButtonState` crée un objet à chaque appel depuis l'origine : trois lectures sans allocation s'ajoutent, `IsActionPressed`, `IsActionJustPressed` et `GetActionValue`. Le fichier ne garde pas encore les boutons (2.2). Validation : `CasaEngine.Tests` et l'éditeur construits sans erreur ; 309 tests ciblés réussis ; contrôle négatif : sans l'attente du relâchement et sans le contrôle de doublon, les tests correspondants échouent.
 - [ ] ⚠️ 2.2 Enregistrer et recharger les différences, avec le contrôle de permutation. Écrire l'ADR et sa ligne d'index. Validation : contrôles ; tests : relance, doublon, action inconnue, défauts changés. **Bloquée** : 2.1.
 
 ## 3. Écran

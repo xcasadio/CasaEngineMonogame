@@ -8,4 +8,7 @@ public enum UserSettingType
 
     /// <summary>Yes or no.</summary>
     Boolean,
+
+    /// <summary>The gamepad buttons one player gave to some gameplay actions (ADR-0398).</summary>
+    InputBindings,
 }

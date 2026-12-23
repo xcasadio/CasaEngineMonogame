@@ -667,7 +667,7 @@ public class CasaEngineGame : Game, IObservableUpdate
         if (!ExecutionPolicy.UseExternalViewManagement)
         {
             LoadPlayerInputMappings();
-            ProjectUserSettings.StartGame(GameSettings.UserSettings, RuntimeContext.ProjectSettings, AssetContentManager, AudioSystemComponent.Service);
+            ProjectUserSettings.StartGame(GameSettings.UserSettings, RuntimeContext.ProjectSettings, AssetContentManager, AudioSystemComponent.Service, InputComponent.PlayerInputMappings);
         }
 
         // Keep the raw TTF bytes so MGUI can share the same FontSystem instance and sizing calibration.

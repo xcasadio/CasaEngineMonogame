@@ -181,23 +181,42 @@ public sealed class PlayerInput
     /// (ADR-0398), else the one of the shared <see cref="InputMappingManager"/>.
     /// </summary>
     /// <exception cref="InvalidOperationException">Neither declares the action.</exception>
+    /// <remarks>Returns a new object at each call. <see cref="IsActionPressed"/>, <see cref="IsActionJustPressed"/> and
+    /// <see cref="GetActionValue"/> read the same state and allocate nothing.</remarks>
     public Engine.Input.ButtonState GetButtonState(string name)
+    {
+        var action = FindReadableAction(name);
+        return action == null
+            ? new Engine.Input.ButtonState()
+            : new Engine.Input.ButtonState { IsKeyPressed = action.Pressed, IsKeyJustPressed = action.Pressed && !action.PressedPreviousFrame, Value = action.Value };
+    }
+
+    /// <summary>True while the action is pressed. Same rules as <see cref="GetButtonState"/>.</summary>
+    /// <exception cref="InvalidOperationException">No action has this name.</exception>
+    public bool IsActionPressed(string name) => FindReadableAction(name) is { Pressed: true };
+
+    /// <summary>True on the update the action becomes pressed. Same rules as <see cref="GetButtonState"/>.</summary>
+    /// <exception cref="InvalidOperationException">No action has this name.</exception>
+    public bool IsActionJustPressed(string name) => FindReadableAction(name) is { Pressed: true, PressedPreviousFrame: false };
+
+    /// <summary>The value of an analog action, 0 for another. Same rules as <see cref="GetButtonState"/>.</summary>
+    /// <exception cref="InvalidOperationException">No action has this name.</exception>
+    public float GetActionValue(string name) => FindReadableAction(name)?.Value ?? 0f;
+
+    // Null when the gates of this player are closed. The name is then not checked.
+    private InputMapping FindReadableAction(string name)
     {
         if (!IsInputEnabled || !IsKeyboardAvailable && !IsGamePadConnected)
         {
-            return new Engine.Input.ButtonState();
+            return null;
         }
 
-        if (_playerInputMappings != null && _playerInputMappings.TryGet(PlayerIndex, name, out var action))
+        if (_playerInputMappings != null && _playerInputMappings.TryGet(PlayerIndex, name, out var action)
+            || _inputMappingManager.TryGet(name, out action))
         {
-            return new Engine.Input.ButtonState
-            {
-                IsKeyPressed = action.Pressed,
-                IsKeyJustPressed = action.Pressed && !action.PressedPreviousFrame,
-                Value = action.Value
-            };
+            return action;
         }
 
-        return _inputMappingManager.GetButtonState(name);
+        throw new InvalidOperationException("Input: the button named " + name + " does not exist.");
     }
 }

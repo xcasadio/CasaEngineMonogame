@@ -1,3 +1,4 @@
+using System.Linq;
 using CasaEngine.Framework.Common;
 using Newtonsoft.Json.Linq;
 
@@ -13,12 +14,16 @@ public sealed class UserSettingsAsset : ObjectBase
     private static readonly string[] ChoiceKeys = { "name", "type", "values", "default", "engine_target" };
     private static readonly string[] BooleanKeys = { "name", "type", "default", "engine_target" };
 
+    private static readonly string[] InputBindingsKeys = { "name", "type", "player", "actions" };
+
     private readonly List<UserSettingDefinition> _settings = new();
 
     /// <summary>The declared settings, in the order of the file. Their names are unique.</summary>
     public IReadOnlyList<UserSettingDefinition> Settings => _settings;
 
-    /// <exception cref="ArgumentException">A setting of that name, or of that engine target, is already declared.</exception>
+    /// <exception cref="ArgumentException">
+    /// A setting of that name, of that engine target, or that rebinds one of the same actions of the same player, is already declared.
+    /// </exception>
     public void Add(UserSettingDefinition setting)
     {
         ArgumentNullException.ThrowIfNull(setting);
@@ -33,6 +38,17 @@ public sealed class UserSettingsAsset : ObjectBase
             if (setting.EngineTarget != null && declared.EngineTarget == setting.EngineTarget)
             {
                 throw new ArgumentException($"the engine target '{setting.EngineTarget}' already follows the setting '{declared.Name}'.");
+            }
+
+            if (setting.Player == declared.Player)
+            {
+                foreach (string action in setting.Actions)
+                {
+                    if (declared.Actions.Contains(action))
+                    {
+                        throw new ArgumentException($"the action '{action}' of the player {setting.Player} already belongs to the setting '{declared.Name}'.");
+                    }
+                }
             }
         }
 
@@ -81,7 +97,7 @@ public sealed class UserSettingsAsset : ObjectBase
         {
             case "choice":
                 CheckKeys(node, ChoiceKeys);
-                return UserSettingDefinition.Choice(name, ReadValues(node), ReadText(node, "default"), engineTarget);
+                return UserSettingDefinition.Choice(name, ReadTexts(node, "values"), ReadText(node, "default"), engineTarget);
 
             case "boolean":
                 CheckKeys(node, BooleanKeys);
@@ -89,22 +105,31 @@ public sealed class UserSettingsAsset : ObjectBase
                     ? UserSettingDefinition.Boolean(name, (bool)defaultValue, engineTarget)
                     : throw new ArgumentException("'default' must be true or false.");
 
+            case "input_bindings":
+                CheckKeys(node, InputBindingsKeys);
+                return UserSettingDefinition.InputBindings(name, ReadPlayer(node), ReadTexts(node, "actions"));
+
             default:
-                throw new ArgumentException($"unknown type '{type}' (expected 'choice' or 'boolean').");
+                throw new ArgumentException($"unknown type '{type}' (expected 'choice', 'boolean' or 'input_bindings').");
         }
     }
 
-    private static List<string> ReadValues(JObject node)
+    private static int ReadPlayer(JObject node)
+        => node["player"] is JValue { Type: JTokenType.Integer, Value: long and >= 1 and <= UserSettingDefinition.MaxPlayer } player
+            ? (int)player
+            : throw new ArgumentException($"'player' must be a whole number from 1 to {UserSettingDefinition.MaxPlayer}.");
+
+    private static List<string> ReadTexts(JObject node, string key)
     {
-        if (node["values"] is not JArray array)
+        if (node[key] is not JArray array)
         {
-            throw new ArgumentException("'values' must be an array of texts.");
+            throw new ArgumentException($"'{key}' must be an array of texts.");
         }
 
         var values = new List<string>(array.Count);
         foreach (var value in array)
         {
-            values.Add(value.Type == JTokenType.String ? (string)value : throw new ArgumentException("'values' must be an array of texts."));
+            values.Add(value.Type == JTokenType.String ? (string)value : throw new ArgumentException($"'{key}' must be an array of texts."));
         }
 
         return values;
