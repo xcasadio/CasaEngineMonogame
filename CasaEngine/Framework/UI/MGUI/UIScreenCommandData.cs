@@ -222,6 +222,12 @@ public sealed class UIScreenActionData
     /// <summary>Where a <see cref="UIScreenActionType.FadeScreen"/> draws. Null when the file does not say.</summary>
     public ScreenEffectLayer? Layer { get; set; }
 
+    /// <summary>
+    /// The explicit order of a <see cref="UIScreenActionType.FadeScreen"/> among the screen-space layers of the view
+    /// (<c>sort_order</c>, optional, ADR-0391). Null when the file does not say: the order then follows from <see cref="Layer"/>.
+    /// </summary>
+    public int? SortOrder { get; set; }
+
     /// <summary>How a <see cref="UIScreenActionType.FadeScreen"/> blends. Null when the file does not say.</summary>
     public SpriteBlendMode? BlendMode { get; set; }
 
