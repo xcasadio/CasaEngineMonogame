@@ -223,3 +223,9 @@ Aucune relevée à la lecture. Cherché : tout avancement par image ou par appel
 - H : 0
 - X : 1
 - C : 1
+
+## 8. Défauts ajoutés pendant la vérification des documents
+
+- Origine : vérification des documents du système (tâche 4.40), par un agent `doc-verifier` en opus, en lecture seule, à `60a9022ff`. Cette partie existe sur décision de l'auteur (`design.md`, D26).
+- Aucun défaut de code n'a été ajouté.
+- Précision de l'audit, relevée par le vérificateur et contrôlée par le coordinateur : au point 12 de la partie 4, « `stackalloc` de 448 `int` » est le total de deux tampons, 384 `int` de coefficients (`MacroblockCoefficients`, 6 blocs de 64) et 64 `int` temporaires (`MdecFrameDecoder.cs:97-98`). Le constat (aucune allocation sur le tas) ne change pas.

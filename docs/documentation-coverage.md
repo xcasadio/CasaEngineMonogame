@@ -34,7 +34,7 @@ Living tracker of the documentation of CasaEngine: one row per system, updated i
 | S18 | 2D backdrop layers and screen effects | `backdrop-layers-and-screen-effects` | in use | verified | n/a | verified | n/a | code, build, tests, demo, manual check missing | `sprite-rendering` (une exigence) | established | [review](audits/retrodoc-review-backdrop-layers-and-screen-effects.md) | Frozen frame actually frozen while the scene changes behind it (needs a timed capture mid-sequence); screen feedback effect applied on a step tour; screen veil fade and wipe (no demo captured); scrolling layers with a PSX semi-transparency mode (PsxBackdropLayers content, no demo uses it) | Missing texture id (D1) and missing SetConfiguration (D2) raise an exception at every update; several updates before one draw submit layers, quads and the below-UI veil several times (D3) and the scissor is read at update time (D4), both open questions. Three cellular passages depend on game data outside the repository and the MonoGame frame-rate figures of screen-effects.md section 5.2 were not read. |
 | S19 | Particles | `particles` | in use | incomplete | missing | incomplete | missing |  | — | none | [review](audits/retrodoc-review-particles.md) | — | — |
 | S20 | Audio | `audio` | in use | incomplete | incomplete | missing | missing |  | — | established | [review](audits/retrodoc-review-audio.md) | — | — |
-| S21 | MDEC video | `video-guide` | in use | incomplete | n/a | missing | n/a |  | — | established | [review](audits/retrodoc-review-video-guide.md) | — | — |
+| S21 | MDEC video | `video-guide` | in use | verified | n/a | verified | n/a | code, build, tests, manual check missing | — | established | [review](audits/retrodoc-review-video-guide.md) | — | Sound never heard on a real device; no editor or encoder for the asset; container bounds gaps D1, D2; D4 is_visible on save unobserved; duplicate resolution X1; VideoSpriteComponent.Draw skips base.Draw (world-and-entities D10); benchmark figures of video.md unverified. |
 | S22 | Cutscenes | `cutscenes` | in use | incomplete | incomplete | missing | missing |  | `cutscene-actions` | suspected | [review](audits/retrodoc-review-cutscenes.md) | — | — |
 | S23 | Dialogue and bitmap fonts | `dialogue-and-fonts` | in use | incomplete | n/a | incomplete | n/a |  | — | none | [review](audits/retrodoc-review-dialogue-and-fonts.md) | — | — |
 | S24 | UI screens | `ui-screens` | partial | incomplete | incomplete | incomplete | missing |  | `screen-editor`, `ui-screen-commands` | none | [review](audits/retrodoc-review-ui-screens.md) | — | part of the API throws `NotImplementedException` (audit, section 6.2) |
@@ -259,6 +259,8 @@ The 114 documents that existed on 2026-12-22, with their `Status` header and the
 ### S21 — MDEC video
 
 - [engine/video.md](engine/video.md) — Implemented, linked page.
+- [engine/video-guide.md](engine/video-guide.md) — Implemented, guide (written by the retrodocumentation).
+- [architecture/video-guide.md](architecture/video-guide.md) — Implemented, architecture (written by the retrodocumentation).
 
 ### S22 — Cutscenes
 

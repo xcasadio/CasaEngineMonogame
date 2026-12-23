@@ -75,6 +75,7 @@ One line per document, grouped by theme. Each document starts with a header bloc
 - [particle-system-v1-v2-migration-design-notes.md](particle-system-v1-v2-migration-design-notes.md) — Design only. The proposed V2 modular particle pipeline, its V1-to-V2 module mapping, the migration rules and the transition plan; none of the public V2 module types or the `modules` JSON field exist yet.
 - [video.md](video.md) — Implemented. MDEC video playback from the `.mdecvideo` container: the decoder specification, container format, `MdecVideoPlayer`, the MGUI `Video` element, skipping, the `PlayVideo` cut-scene action and the world …
 - [tilemaps.md](tilemaps.md) — Implemented. Entry point of the tile map system: `.tileMap` and `.tileset` assets, layers, static, animated and auto tiles, tile collisions and `TileCollisionManager`, `TileMapComponent`, the offscreen surface, the Tiled import output and the review's limits.
+- [video-guide.md](video-guide.md) — Implemented. Guide to playing a `.mdecvideo` film: the asset, `VideoSpriteComponent` keys, `MdecVideoPlayer`, the UI `Video` element and the sound.
 
 ## Physics and collision
 
