@@ -125,7 +125,7 @@ En parallèle : 1.2 et 2.1 ; puis 2.2, 2.3 et 3.1 ; puis 3.2 et 4.1. La tâche 5
 
   > Validation (2026-12-23) : `dotnet build CasaEngine.MonoGame.sln` : 0 erreur. Tests Splines : 119 réussis sur 119, dont 34 cas de champ invalide.
 
-- [ ] ⏳ 3.2 Écrire l'asset dans `CasaEngine.EditorServices/Splines/EditorSplineAssetJsonWriter.cs`, avec l'écriture exacte des `float` (design, décision 9). Ajouter le cas dans `EditorAssetJsonSerializer` et l'extension dans `AssetPreviewClassifier`.
+- [x] ✅ 3.2 Écrire l'asset dans `CasaEngine.EditorServices/Splines/EditorSplineAssetJsonWriter.cs`, avec l'écriture exacte des `float` (design, décision 9). Ajouter le cas dans `EditorAssetJsonSerializer` et l'extension dans `AssetPreviewClassifier`.
 
   Validation, `CasaEngine.Tests/Splines/SplineAssetRoundTripTests.cs` :
   - aller-retour bit à bit de `0x15AE43FD`, -0, la plus petite valeur dénormalisée, `float.MaxValue` et 100 000 motifs finis tirés avec une graine fixe ;
@@ -136,6 +136,8 @@ En parallèle : 1.2 et 2.1 ; puis 2.2, 2.3 et 3.1 ; puis 3.2 et 4.1. La tâche 5
 
   Builds moteur et éditeur, tests Splines et `AssetPreviewTests` verts.
   Commit : `feat(editor): write .spline assets with exact floats`
+
+  > Validation (2026-12-23) : `dotnet build` de `CasaEngine.MonoGame.sln` et de `CasaEngine.Editor.MonoGame.sln` : 0 erreur. Tests Splines et `AssetPreviewTests` : 211 réussis sur 211, dont 100 008 `float` relus sans aucune différence et le contrôle négatif de `Save(Vector3)`.
 
 ## 4. Composant (lot D)
 
