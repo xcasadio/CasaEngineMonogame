@@ -1,0 +1,17 @@
+{
+  "id": "9c3e0015-6b1d-4f0a-8e51-0000000f7f00",
+  "name": "blue-material",
+  "definition_id": "unlit-texture",
+  "shader_asset_id": "00000000-0000-0000-0000-000000000000",
+  "is_transparent": false,
+  "queue": "Opaque",
+  "cast_shadows": false,
+  "receive_shadows": false,
+  "blend_state": "Opaque",
+  "depth_stencil_state": "Default",
+  "rasterizer_state": "CullCounterClockwise",
+  "sampler_state": "AnisotropicClamp",
+  "properties": {
+    "base_color_texture": "9c3e0014-6b1d-4f0a-8e51-0000000f7f00"
+  }
+}

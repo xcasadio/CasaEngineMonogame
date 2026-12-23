@@ -179,11 +179,12 @@ Les tâches 1.1 à 1.5 et 4.1 n'attendent donc aucun autre changement, et E2 les
 
 ## 7. Sample
 
-- [ ] ⏳ 7.1 Créer `Projects/GameInstanceSample` et `Projects/CasaEngine.GameInstanceSample`, sur le modèle de `WalkMeshSample` : deux mondes avec chacun sa caméra ; une `GameInstance` avec un compteur gardé d'un monde à l'autre ; un menu fait en code (Jouer, Options, Quitter) ; un contrôleur ajouté par le jeu ; un pipeline de fond posé sur `GameViews` ; un argument `--world <nom>`.
+- [x] ✅ 7.1 Créer `Projects/GameInstanceSample` et `Projects/CasaEngine.GameInstanceSample`, sur le modèle de `WalkMeshSample` : deux mondes avec chacun sa caméra ; une `GameInstance` avec un compteur gardé d'un monde à l'autre ; un menu fait en code (Jouer, Options, Quitter) ; un contrôleur ajouté par le jeu ; un pipeline de fond posé sur `GameViews` ; un argument `--world <nom>`.
   - Dépend de : 1.5.
   - Fichiers : les deux dossiers, `CasaEngine.MonoGame.sln`, `CasaEngine.Tests/Application/GameInstanceSampleDataTests.cs`.
   - Validation : builds ; test des données ; launcher : menu, passage d'un monde à l'autre, compteur gardé, argument, Quitter. Log et captures joints.
   - Commit : `feat(samples): add a game instance sample`
+  > Validation (2026-12-23) : les deux solutions se compilent avec 0 erreur ; `GameInstanceSampleDataTests` et tests voisins : 58 réussis, 0 échec. Lanceur réel : le menu s'affiche, `--world BlueWorld` ouvre ce monde, code 0 à la fermeture. Copie du `Main` du lanceur avec souris et clavier scriptés : Jouer, déplacement, passage rouge, bleu, rouge avec un compteur à 1, 2, 3, menu, Options avec fenêtre en 1280 x 720, et Quitter qui ferme la fenêtre, code 0 ; un nom inconnu écrit une erreur et charge le premier monde. Pas essayé : souris et clavier physiques, saisie du nom (tâche 7.2). Captures et logs hors du dépôt, dans `%TEMP%/egl/run-g*`. Constat : un écran écrit en code (`XamlUIScreenBase`) garde le focus du clavier quand la pile le retire, et `PlayerInput` ne lit alors plus rien ; `DataDrivenScreen` évite cela en fermant sa fenêtre. Le sample fait de même (`MenuScreenBase`) ; le moteur n'est pas changé, c'est hors de ce plan. Fichiers en plus : `.gitignore` et `CasaEngine.Tests.csproj` (référence au sample).
 
 - [ ] ⏳ 7.2 Jouer le sample dans l'éditeur, dans les deux modes, deux fois de suite, avec un monde modifié et non enregistré. Vérifier souris et clavier dans le menu, options d'affichage, saisie de texte, pause, Quitter et retour de la vue. Ajouter un test qui joue deux sessions de suite. Écrire le `README.md` du sample.
   - Dépend de : 5.5, 5.6, 7.1.

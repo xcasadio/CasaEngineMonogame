@@ -1,0 +1,16 @@
+{
+  "WindowTitle": "Game Instance Sample",
+  "ProjectName": "GameInstanceSample",
+  "FirstScreenName": "",
+  "AllowUserResizing": true,
+  "IsFixedTimeStep": false,
+  "IsMouseVisible": true,
+  "FirstWorldLoaded": "RedWorld.world",
+  "GameplayDllName": "CasaEngine.GameInstanceSample.dll",
+  "ExternalToolsDirectory": "ExternalTools",
+  "DebugIsFullScreen": false,
+  "DebugHeight": 540,
+  "DebugWidth": 960,
+  "VSyncEnabled": true,
+  "GameInstanceClass": "CasaEngine.GameInstanceSample.SampleGameInstance"
+}
