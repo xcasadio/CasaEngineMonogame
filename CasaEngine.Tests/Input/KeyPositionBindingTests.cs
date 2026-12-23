@@ -144,6 +144,7 @@ public sealed class KeyPositionBindingTests : IDisposable
 
         Assert.Equal("A", audio.LoopPoint);
         Assert.Contains(audio.HelpLines, line => line.StartsWith("A loop point", StringComparison.Ordinal));
+        Assert.Contains(audio.HelpLines, line => line.StartsWith("X same loop point", StringComparison.Ordinal));
         Assert.Contains(audio.HelpLines, line => line.Contains("Comma mute Master", StringComparison.Ordinal));
     }
 

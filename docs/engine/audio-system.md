@@ -865,6 +865,7 @@ PSX module) are in [audio-system-design-notes.md](audio-system-design-notes.md).
 | `P` | starts the music (fade in 1 s) / fades it out (2 s) |
 | `C` | crossfade to the other track (2 s) |
 | `Q` | loop point (E19.L-a): plays / stops `loop_point_demo.sound`, a 3 s stream at 44.1 kHz whose loop restarts at 1 s (`loop_start_sample` 44 100). To hear: a 440 Hz tone once, then 660 Hz beeps every 0.5 s without end, with no gap or click at the seam; the displayed position goes back from about 3 s to 1 s (it is ahead of the sound by about 2 s, the depth of the queue). The WAV (`CasaEngine.Demos/Content/Audio/loop_point_demo.wav`, 529,260 bytes) is versioned with the demo |
+| `X` | the same loop point on a resident sound (ADR-0401): plays / stops `loop_point_resident_demo.sound`, the same WAV and the same `loop_start_sample`, not streamed, on the `Sfx` bus. To hear: the same as `Q` on the software backend; on the MonoGame backend the whole file repeats (the tone comes back every 3 s) and the log says so once |
 | `PageUp` / `PageDown` | volume of the `Music` bus |
 | `Up` / `Down` | volume of the `Master` bus |
 | `Left` / `Right` | volume of the `Sfx` bus |

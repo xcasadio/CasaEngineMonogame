@@ -47,7 +47,7 @@ public partial class AudioDemo
 
         var spriteBatch = game.SpriteBatch;
         spriteBatch.Begin();
-        spriteBatch.Draw(_panelBackground, new Rectangle(10, 10, 520, 614), Color.White);
+        spriteBatch.Draw(_panelBackground, new Rectangle(10, 10, 520, 636), Color.White);
 
         var y = 16f;
         DrawLine(spriteBatch, ref y, audio.IsAudioAvailable

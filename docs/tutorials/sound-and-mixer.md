@@ -59,7 +59,7 @@ The keys below are those of `CasaEngine.Demos/Content/demos-input.buttonsMapping
 8. **Start the spatial loop**: press `O`. The Last action reads "orbit started" and the panel shows `Orbit (O) ON   distance 11,2   x -10,2  z 4,6` (values change every frame). Replayed. The loop circles the listener, a quarter turn per second, and its radius swings between 2 and 12 units every 8 seconds; the sound should move from ear to ear and fade with the distance (not verified). `K` turns Doppler on and off; `I` steps the game parameter `demo_intensity` through 0, 0.5 and 1. Not replayed: `K`, `I`, and `O` a second time.
 9. **Quit**: close the window. (Escape is bound to `App.Back` in the mapping file. Read in the code, not replayed: during a demo, `DemosGame.ReadMenuInput` sets `_returnToMenuRequested` on that action, which returns to the main screen.)
 
-Other keys of the demo (stereo beep `B`, varied click `V`, voice-stealing tests `J` and `H`, loop point `Q` position, GC stress `G`) are not part of this tutorial and were not replayed.
+Other keys of the demo (stereo beep `B`, varied click `V`, voice-stealing tests `J` and `H`, loop point `Q` position, loop point of a resident sound `X`, GC stress `G`) are not part of this tutorial and were not replayed.
 
 Replayed by other means: the keys were sent to the demo window by a script outside the repository (Win32 `keybd_event`, key held 400 ms; arrow and Page keys with the extended-key flag), and the screenshot was taken by the demo itself.
 

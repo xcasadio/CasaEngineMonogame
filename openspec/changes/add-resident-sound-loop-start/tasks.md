@@ -50,11 +50,15 @@ Règle de l'auteur : « il faut implémenter le jeu et les features comme si on 
 
 ## 3. Démo
 
-- [ ] ⏳ 3.1 Ajouter à l'Audio demo une touche qui joue et arrête `loop_point_resident_demo.sound` (design, décision 7) : asset, `AssetInfos.json`, `Content.mgcb`, touche libre dans `demos-input.buttonsMapping`, ligne du texte à l'écran et aide. Mettre à jour la table des touches de `docs/engine/audio-system.md`, l'exemple de `docs/engine/audio.md` et `docs/tutorials/sound-and-mixer.md`.
+- [ ] 🧪 3.1 Ajouter à l'Audio demo une touche qui joue et arrête `loop_point_resident_demo.sound` (design, décision 7) : asset, `AssetInfos.json`, `Content.mgcb`, touche libre dans `demos-input.buttonsMapping`, ligne du texte à l'écran et aide. Mettre à jour la table des touches de `docs/engine/audio-system.md`, l'exemple de `docs/engine/audio.md` et `docs/tutorials/sound-and-mixer.md`.
   Validation :
   - build de `CasaEngine.MonoGame.sln`, tests des touches de la démo (`KeyPositionBindingTests`) verts ;
   - démo lancée une fois ; un essai avec `CASAENGINE_AUDIO_BACKEND=MonoGame` montre un seul avertissement ;
   - `check-docs` sans violation.
+
+  Fait le 2026-12-23, touche `X` : build de `CasaEngine.MonoGame.sln` sans erreur ; `KeyPositionBindingTests`, `DemoInputConfigurationTests` et `ResidentSoundLoopStartTests` verts (46/46). Démo lancée avec le backend logiciel : après `X`, l'écran affiche « resident loop point playing » et une voix active. Avec `CASAENGINE_AUDIO_BACKEND=MonoGame` et cinq appuis envoyés, le journal contient un seul avertissement ; un premier passage n'avait pas reçu les touches et n'a rien prouvé. Le son n'a pas été écouté. Captures de la démo refaites, sauf deux du tutoriel (signalées dans `docs/images/README.md`). `check-docs.sh` n'a pas été lancé (trop lent) : contrôle ciblé des liens.
+
+  Pour écouter : lancer `CasaEngine.Demos/bin/Debug/net9.0-windows/CasaEngine.Demos.exe`, ouvrir « Audio demo », appuyer sur `X` (son résident), puis comparer avec la touche `A` d'un clavier AZERTY (position `Q`, musique).
 
   La tâche reste 🧪 tant que l'auteur n'a pas écouté : 440 Hz une seule fois, puis des bips sans trou ni claquement, comme avec la touche de la musique.
 
