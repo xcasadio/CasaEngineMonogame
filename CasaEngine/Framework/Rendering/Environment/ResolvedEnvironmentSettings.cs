@@ -93,6 +93,9 @@ public readonly struct ResolvedEnvironmentSettings
     /// <summary>Fog colour as a display colour. Use <see cref="EffectiveFogColor"/> for the colour to blend with.</summary>
     public Vector3 FogColor { get; init; }
 
+    /// <summary>Multiplier of the fog colour. 1 (the default value of the setting) in <see cref="CreateLegacy"/>.</summary>
+    public float FogColorIntensity { get; init; }
+
     public float FogStart { get; init; }
 
     public float FogEnd { get; init; }
@@ -150,12 +153,12 @@ public readonly struct ResolvedEnvironmentSettings
         : AmbientColor * AmbientIntensity;
 
     /// <summary>
-    /// The fog colour to blend with. When <see cref="LinearColorActive"/> the display colour is decoded to linear light
-    /// first, like <see cref="EffectiveAmbientColor"/>.
+    /// The fog colour to blend with: the fog colour times its intensity. When <see cref="LinearColorActive"/> the display colour
+    /// is decoded to linear light first, like <see cref="EffectiveAmbientColor"/>.
     /// </summary>
     public Vector3 EffectiveFogColor => LinearColorActive
-        ? ColorSpace.Decode(FogColor)
-        : FogColor;
+        ? ColorSpace.Decode(FogColor) * FogColorIntensity
+        : FogColor * FogColorIntensity;
 
     /// <summary>True when the ambient term must be the flat ambient colour even if an environment cube is bound.</summary>
     public bool UsesFlatAmbient => AmbientSource == AmbientSource.Flat;
@@ -182,6 +185,7 @@ public readonly struct ResolvedEnvironmentSettings
             ColorOffset = Vector3.Zero,
             FogMode = FogMode.Off,
             FogColor = FogSettings.DefaultColor,
+            FogColorIntensity = FogSettings.DefaultColorIntensity,
             FogStart = FogSettings.DefaultStart,
             FogEnd = FogSettings.DefaultEnd,
             FogDensity = FogSettings.DefaultDensity,

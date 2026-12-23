@@ -6,11 +6,13 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
 
 ## 1. Moteur
 
-- [ ] ⏳ 1.1 Ajouter `FogSettings.ColorIntensity` et sa résolution (design, décisions 1, 2 et 5) : clé `color_intensity`, `IsDefault`, `Load`, `Save`, `CopyFrom`, `ResetToDefaults`, `ResolvedEnvironmentSettings` et `EffectiveFogColor`. Validation :
+- [ ] 🧪 1.1 Ajouter `FogSettings.ColorIntensity` et sa résolution (design, décisions 1, 2 et 5) : clé `color_intensity`, `IsDefault`, `Load`, `Save`, `CopyFrom`, `ResetToDefaults`, `ResolvedEnvironmentSettings` et `EffectiveFogColor`. Validation :
   - `FogSettingsTests` couvre le défaut, les valeurs invalides, l'aller-retour, la clé absente à 1, un bloc `fog` existant identique à l'octet près et le remplacement par vue ;
   - un test vérifie `EffectiveFogColor` dans les deux pipelines ;
   - un contrôle négatif montre que ces tests échouent sans la multiplication ;
   - build de `CasaEngine.MonoGame.sln` et tests ciblés verts.
+  - Fait (2026-12-23) : `FogSettingsTests` 35 sur 35 ; sans la multiplication, le test de `EffectiveFogColor` échoue.
+    Reste : les deux tests GPU de liaison de `FogShaderCoverageTests`, lancés avec ceux de la tâche 1.2.
 - [ ] ⏳ 1.2 Ajouter `disable_fog` aux trois définitions et à `MaterialBase`, la constante `FogDisabled` aux quatre shaders, et son écriture dans les trois `Bind` (design, décisions 3 et 4). Validation :
   - `FogShaderCoverageTests`, `LitPbrMaterialDefinitionTests` et `MaterialDefinitionEditorRegistryTests` sont étendus à la nouvelle constante et à la nouvelle propriété ;
   - aller-retour du matériau, et matériau existant identique à l'octet près ;

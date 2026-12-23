@@ -18,6 +18,7 @@ public class FogSettingsTests
 
         Assert.Equal(FogMode.Off, fog.Mode);
         Assert.Equal(new Vector3(0.5f, 0.5f, 0.5f), fog.Color);
+        Assert.Equal(1.0f, fog.ColorIntensity);
         Assert.Equal(10.0f, fog.Start);
         Assert.Equal(100.0f, fog.End);
         Assert.Equal(0.01f, fog.Density);
@@ -40,6 +41,7 @@ public class FogSettingsTests
             Height = float.NaN,
             MaxOpacity = float.NaN,
             Color = new Vector3(float.NaN, -2.0f, 3.0f),
+            ColorIntensity = float.NaN,
         };
 
         Assert.Equal(FogSettings.DefaultStart, fog.Start);
@@ -49,6 +51,16 @@ public class FogSettingsTests
         Assert.Equal(FogSettings.DefaultHeight, fog.Height);
         Assert.Equal(FogSettings.DefaultMaxOpacity, fog.MaxOpacity);
         Assert.Equal(new Vector3(0.0f, 0.0f, 1.0f), fog.Color);
+
+        Assert.Equal(1.0f, fog.ColorIntensity);
+
+        fog.ColorIntensity = -1.0f;
+        Assert.Equal(0.0f, fog.ColorIntensity);
+        // No upper bound.
+        fog.ColorIntensity = 1000.0f;
+        Assert.Equal(1000.0f, fog.ColorIntensity);
+        fog.ColorIntensity = float.PositiveInfinity;
+        Assert.Equal(1.0f, fog.ColorIntensity);
 
         fog.Start = -5.0f;
         fog.MaxOpacity = 2.0f;
@@ -86,6 +98,35 @@ public class FogSettingsTests
     }
 
     [Fact]
+    public void Save_OfAFogBlockWrittenBeforeTheColorIntensity_KeepsTheSameText()
+    {
+        const string Block = """
+            {
+              "mode": "Linear",
+              "color": {
+                "x": 0.25,
+                "y": 0.5,
+                "z": 0.75
+              },
+              "start": 0.0,
+              "end": 100.0,
+              "density": 0.01,
+              "height_falloff_enabled": false,
+              "height": 0.0,
+              "height_falloff": 0.1,
+              "max_opacity": 1.0
+            }
+            """;
+        var settings = new WorldEnvironmentSettings();
+        settings.Load(new JObject { ["fog"] = JObject.Parse(Block) });
+        var saved = new JObject();
+        settings.Save(saved);
+
+        Assert.Equal(1.0f, settings.Fog.ColorIntensity);
+        Assert.Equal(Block.ReplaceLineEndings("\n"), saved["fog"]!.ToString().ReplaceLineEndings("\n"));
+    }
+
+    [Fact]
     public void Save_RemovesAStaleKeyWhenBackToDefault()
     {
         var saved = new JObject { ["fog"] = new JObject { ["mode"] = "Linear" } };
@@ -103,6 +144,7 @@ public class FogSettingsTests
 
         var node = Assert.IsType<JObject>(saved["fog"]);
         Assert.Equal("ExponentialSquared", (string?)node["mode"]);
+        Assert.Equal(2.5f, (float?)node["color_intensity"]);
         Assert.Equal(25.0f, (float?)node["start"]);
         Assert.Equal(400.0f, (float?)node["end"]);
         Assert.Equal(0.02f, (float?)node["density"]);
@@ -119,6 +161,7 @@ public class FogSettingsTests
     [Theory]
     [InlineData("mode")]
     [InlineData("color")]
+    [InlineData("color_intensity")]
     [InlineData("start")]
     [InlineData("end")]
     [InlineData("density")]
@@ -133,6 +176,7 @@ public class FogSettingsTests
         {
             case "mode": settings.Fog.Mode = FogMode.Linear; break;
             case "color": settings.Fog.Color = new Vector3(0.1f, 0.2f, 0.3f); break;
+            case "color_intensity": settings.Fog.ColorIntensity = 2.0f; break;
             case "start": settings.Fog.Start = 11.0f; break;
             case "end": settings.Fog.End = 101.0f; break;
             case "density": settings.Fog.Density = 0.5f; break;
@@ -287,6 +331,7 @@ public class FogSettingsTests
         Assert.Equal(FogMode.Off, resolved.FogMode);
         Assert.Equal(FogSettings.DefaultColor, resolved.FogColor);
         Assert.Equal(1.0f, resolved.FogMaxOpacity);
+        Assert.Equal(1.0f, resolved.FogColorIntensity);
         Assert.Equal(FogSettings.DefaultColor, resolved.EffectiveFogColor);
     }
 
@@ -374,12 +419,24 @@ public class FogSettingsTests
     }
 
     [Fact]
+    public void EffectiveFogColor_IsMultipliedByTheIntensity_AfterTheDecoding()
+    {
+        var color = new Vector3(0.5f, 1.0f, 0.25f);
+        var resolved = EnvironmentResolver.Resolve(CreateView(new World())) with { FogColor = color, FogColorIntensity = 3.0f };
+
+        Assert.Equal(color * 3.0f, resolved.EffectiveFogColor);
+        Assert.Equal(ColorSpace.Decode(color) * 3.0f, (resolved with { LinearColorActive = true }).EffectiveFogColor);
+        Assert.Equal(Vector3.Zero, (resolved with { FogColorIntensity = 0.0f }).EffectiveFogColor);
+    }
+
+    [Fact]
     public void CreateLegacyAndDefaultResolvedSettings_AreFogNeutral()
     {
         var legacy = ResolvedEnvironmentSettings.CreateLegacy(Color.Black, Vector3.Zero);
 
         Assert.Equal(FogMode.Off, legacy.FogMode);
         Assert.Equal(1.0f, legacy.FogMaxOpacity);
+        Assert.Equal(1.0f, legacy.FogColorIntensity);
         Assert.Equal(FogMode.Off, default(ResolvedEnvironmentSettings).FogMode);
     }
 
@@ -399,6 +456,7 @@ public class FogSettingsTests
     {
         settings.Fog.Mode = FogMode.ExponentialSquared;
         settings.Fog.Color = new Vector3(0.25f, 0.5f, 0.75f);
+        settings.Fog.ColorIntensity = 2.5f;
         settings.Fog.Start = 25.0f;
         settings.Fog.End = 400.0f;
         settings.Fog.Density = 0.02f;
@@ -412,6 +470,7 @@ public class FogSettingsTests
     {
         Assert.Equal(FogMode.ExponentialSquared, settings.Fog.Mode);
         Assert.Equal(new Vector3(0.25f, 0.5f, 0.75f), settings.Fog.Color);
+        Assert.Equal(2.5f, settings.Fog.ColorIntensity);
         Assert.Equal(25.0f, settings.Fog.Start);
         Assert.Equal(400.0f, settings.Fog.End);
         Assert.Equal(0.02f, settings.Fog.Density);
@@ -425,6 +484,7 @@ public class FogSettingsTests
     {
         Assert.Equal(FogMode.ExponentialSquared, resolved.FogMode);
         Assert.Equal(new Vector3(0.25f, 0.5f, 0.75f), resolved.FogColor);
+        Assert.Equal(2.5f, resolved.FogColorIntensity);
         Assert.Equal(25.0f, resolved.FogStart);
         Assert.Equal(400.0f, resolved.FogEnd);
         Assert.Equal(0.02f, resolved.FogDensity);

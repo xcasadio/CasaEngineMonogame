@@ -141,6 +141,7 @@ public static class EnvironmentResolver
             ColorOffset = source.ColorPipeline.ColorOffset,
             FogMode = source.Fog.Mode,
             FogColor = source.Fog.Color,
+            FogColorIntensity = source.Fog.ColorIntensity,
             FogStart = source.Fog.Start,
             FogEnd = source.Fog.End,
             FogDensity = source.Fog.Density,

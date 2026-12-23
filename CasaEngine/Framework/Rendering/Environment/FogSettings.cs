@@ -11,6 +11,7 @@ namespace CasaEngine.Framework.Rendering.Environment;
 public sealed class FogSettings
 {
     private Vector3 _color = DefaultColor;
+    private float _colorIntensity = DefaultColorIntensity;
     private float _start = DefaultStart;
     private float _end = DefaultEnd;
     private float _density = DefaultDensity;
@@ -19,6 +20,8 @@ public sealed class FogSettings
     private float _maxOpacity = DefaultMaxOpacity;
 
     public static readonly Vector3 DefaultColor = new(0.5f, 0.5f, 0.5f);
+
+    public const float DefaultColorIntensity = 1.0f;
 
     public const float DefaultStart = 10.0f;
 
@@ -42,6 +45,17 @@ public sealed class FogSettings
     {
         get => _color;
         set => _color = NormalizeColor(value);
+    }
+
+    /// <summary>
+    /// Multiplier of <see cref="Color"/>, applied after the decoding to linear light like the intensity of the ambient colour.
+    /// Above 1 the fog can brighten the surfaces it covers. A non-finite value becomes 1 and a negative value becomes 0; there
+    /// is no upper bound.
+    /// </summary>
+    public float ColorIntensity
+    {
+        get => _colorIntensity;
+        set => _colorIntensity = NormalizeNonNegative(value, DefaultColorIntensity);
     }
 
     /// <summary>
@@ -104,6 +118,7 @@ public sealed class FogSettings
     /// <summary>True when every field has its default value.</summary>
     public bool IsDefault => Mode == FogMode.Off
         && _color == DefaultColor
+        && _colorIntensity == DefaultColorIntensity
         && _start == DefaultStart
         && _end == DefaultEnd
         && _density == DefaultDensity
@@ -116,6 +131,7 @@ public sealed class FogSettings
     {
         Mode = FogMode.Off;
         Color = DefaultColor;
+        ColorIntensity = DefaultColorIntensity;
         Start = DefaultStart;
         End = DefaultEnd;
         Density = DefaultDensity;
@@ -146,6 +162,11 @@ public sealed class FogSettings
                 ReadComponent(colorObject, "x", DefaultColor.X),
                 ReadComponent(colorObject, "y", DefaultColor.Y),
                 ReadComponent(colorObject, "z", DefaultColor.Z));
+        }
+
+        if (element.TryGetValue("color_intensity", StringComparison.OrdinalIgnoreCase, out var colorIntensityNode))
+        {
+            ColorIntensity = colorIntensityNode.Value<float>();
         }
 
         if (element.TryGetValue("start", StringComparison.OrdinalIgnoreCase, out var startNode))
@@ -195,6 +216,12 @@ public sealed class FogSettings
             ["y"] = _color.Y,
             ["z"] = _color.Z,
         };
+        // Written only when set: a world saved before this key keeps the same bytes.
+        if (_colorIntensity != DefaultColorIntensity)
+        {
+            element["color_intensity"] = _colorIntensity;
+        }
+
         element["start"] = _start;
         element["end"] = _end;
         element["density"] = _density;
@@ -210,6 +237,7 @@ public sealed class FogSettings
 
         Mode = other.Mode;
         Color = other.Color;
+        ColorIntensity = other.ColorIntensity;
         Start = other.Start;
         End = other.End;
         Density = other.Density;
