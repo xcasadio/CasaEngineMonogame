@@ -17,7 +17,8 @@ Toute décision suit cette règle : le jeu et les features s'implémentent comme
 
 ## 2. API
 
-- [ ] ⏳ 2.1 Ajouter la capacité de backend et `AudioService.OutputMode`, avec le comportement sans mixeur (Q1) et la remise en stéréo à l'ouverture d'un projet. Écrire l'ADR et sa ligne d'index. Validation : contrôles ; tests avec le faux backend, avec et sans la capacité.
+- [x] ✅ 2.1 Ajouter la capacité de backend et `AudioService.OutputMode`, avec le comportement sans mixeur (Q1) et la remise en stéréo à l'ouverture d'un projet. Écrire l'ADR et sa ligne d'index. Validation : contrôles ; tests avec le faux backend, avec et sans la capacité.
+  - **Fait le 2026-12-23.** `AudioOutputMode`, `IAudioOutputModeBackend`, `AudioService.OutputMode`, ADR-0395. Validation : les deux solutions sans erreur ; tout `Audio`, un seul échec, `OpenAlCallbackDeviceLossTests` (durée réelle par appel, machine chargée par d'autres sessions ; réussi seul, chemin non touché) ; contrôle négatif (retour en stéréo et renvoi retirés) : 2 tests échouent comme prévu.
 
 ## 3. Démo et documentation
 
