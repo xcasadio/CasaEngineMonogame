@@ -73,6 +73,20 @@ Changement proposé le 2026-12-23, approuvé et lancé par l'auteur le 2026-12-2
   Fait au commit `3082dddff` : `dotnet build CasaEngine.MonoGame.sln` : 0 erreur ; `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur ; `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : 12893 réussis, 0 échec ; `openspec validate --all` : 9 réussis, 0 échec (avertissements de longueur des exigences, sur des specs existantes). Liens de la documentation vérifiés à la main (`Tools/check-docs.sh --strict` dépasse 30 min ici).
   Revue indépendante faite le 2026-12-23 sur `047e25b96` (et MGUI `ef273a08`) : **approve with remarks**, aucun constat bloquant. Importants : une ligne au `speed` ou `pause` invalide est refusée à l'affichage, après que `DialogueService` a déjà pris la ligne (l'exception sort de `PresentationChanged`, et n'est levée que si `CharactersPerSecond` > 0) ; la queue n'est pas placée vers le point ancré comme le dit l'exigence (le jeu règle `Pivot`) ; les nouveaux tests appellent en parallèle le `LineParser` statique de `YarnLineTextParser` (deux échecs de `YarnLineTextParserTests` observés, verts seuls). Mineurs : tabulation comptée 4 fois par MGUI et 1 fois par la frappe, pause en fin de ligne ignorée, frappe non réinitialisée à la réouverture sur la même ligne, `[space=n]` inaccessible depuis une ligne Yarn. Builds des deux solutions : 0 erreur ; tests ciblés Dialogue, UI, Input : 1156 réussis ; MGUI texte : 301 réussis ; `openspec validate` du changement : valide.
 
+## 10. Corrections de la revue indépendante
+
+Constats de la revue de 9.1 (`74f4e4fdc`), vérifiés dans le code avant correction ; un test de reproduction échoue avant chaque correction de bug.
+
+- [x] ✅ 10.1 Analyse Yarn sûre entre threads (constat 3) : `YarnLineTextParser` garde un `LineParser` par thread (`[ThreadStatic]`, créé à la première ligne du thread, sans allocation par ligne ajoutée). Validation : `YarnLineTextParserTests.Parse_FromSeveralThreadsAtOnce_GivesEachLineItsOwnResult` (8 threads, 400 lignes chacun) : 2936 résultats faux avant, 0 après ; tests `Dialogue` verts trois passes de suite.
+- [ ] ⏳ 10.2 Ligne invalide refusée avant tout changement d'état (constat 1).
+- [ ] ⏳ 10.3 Frappe : tabulations et échappements comptés comme MGUI, pause finale (constats 4 et 5).
+- [ ] ⏳ 10.4 Frappe relancée à la réouverture de la boîte (constat 6).
+- [ ] ⏳ 10.5 MGUI : rien dessiné avant le premier caractère, repli sans allocation (constat 7), puis pointeur.
+- [ ] ⏳ 10.6 Placement ancré : échelle de la fenêtre, ancrage sans projection (constats 8 et 9).
+- [ ] ⏳ 10.7 Queue pointée sous le point ancré (constat 2), captures de la démo.
+- [ ] ⏳ 10.8 `[space=n]` d'une ligne Yarn transmis au bloc de texte (constat 10).
+- [ ] ⏳ 10.9 Écran sauté d'une image par `ScreenStack.Update` (constat 11) : documenté, suites ; validations complètes.
+
 ## Workflow follow-up
 
 - Recette de l'auteur sur la démo (8.1 en 🧪 jusque-là).
