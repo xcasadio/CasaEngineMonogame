@@ -3,10 +3,10 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Framework.Splines;
 
 /// <summary>
-/// A 3D curve through control points, open or closed (ADR-0391). It belongs to nobody: an asset (<c>SplineAsset</c>), a
+/// A 3D curve through control points, open or closed (ADR-0404). It belongs to nobody: an asset (<c>SplineAsset</c>), a
 /// component or a game can hold one. With fewer than two points it is valid and has no segment.
 /// <para/>
-/// <b>Changes</b> (ADR-0392). <see cref="Revision"/> moves with every effective change. A reader compares it once per update and
+/// <b>Changes</b> (ADR-0405). <see cref="Revision"/> moves with every effective change. A reader compares it once per update and
 /// builds a preview while <see cref="IsEditing"/> is true, everything otherwise. It also remembers that its last build was a
 /// preview, and builds everything once <see cref="IsEditing"/> is false: a session that ends without a change does not move the
 /// revision. A change that alters no bit reports nothing.

@@ -1,6 +1,6 @@
 namespace CasaEngine.Engine.Plugins;
 
-/// <summary>Stops a game whose enabled plugins did not all load, after every plugin was tried (ADR-0393).</summary>
+/// <summary>Stops a game whose enabled plugins did not all load, after every plugin was tried (ADR-0406).</summary>
 public sealed class PluginLoadException : Exception
 {
     public PluginLoadException(IReadOnlyList<PluginFailure> failures)

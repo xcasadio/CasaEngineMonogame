@@ -1,7 +1,7 @@
 namespace CasaEngine.Framework.Splines;
 
 /// <summary>
-/// An edit gesture on a <see cref="Spline"/>, opened by <see cref="Spline.BeginEdit"/> (ADR-0392). While it is open, every
+/// An edit gesture on a <see cref="Spline"/>, opened by <see cref="Spline.BeginEdit"/> (ADR-0405). While it is open, every
 /// change of the curve is a <see cref="SplineChangeKind.Preview"/>. Close it with <see cref="Commit"/> or <see cref="Cancel"/>;
 /// <see cref="Dispose"/> cancels a session that is still open, so a gesture broken by an exception leaves no half-made edit.
 /// </summary>

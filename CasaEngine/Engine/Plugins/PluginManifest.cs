@@ -1,6 +1,6 @@
 namespace CasaEngine.Engine.Plugins;
 
-/// <summary>A <c>.casaplugin</c> file as the game reads it (ADR-0393). The editor part is known to exist, and never described.</summary>
+/// <summary>A <c>.casaplugin</c> file as the game reads it (ADR-0406). The editor part is known to exist, and never described.</summary>
 public sealed class PluginManifest
 {
     internal PluginManifest(

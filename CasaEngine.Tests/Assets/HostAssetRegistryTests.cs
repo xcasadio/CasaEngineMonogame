@@ -7,7 +7,7 @@ using Xunit;
 namespace CasaEngine.Tests.Assets;
 
 /// <summary>
-/// A host that loads no plugin registers the assets of a game module by the module's own function (ADR-0393), before or after the
+/// A host that loads no plugin registers the assets of a game module by the module's own function (ADR-0406), before or after the
 /// engine registers its loaders, and gets the refusals a plugin gets.
 /// </summary>
 public class HostAssetRegistryTests

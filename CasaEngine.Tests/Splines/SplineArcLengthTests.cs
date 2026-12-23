@@ -4,7 +4,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Splines;
 
-/// <summary>Length of a <see cref="Spline"/> and conversions between a distance and a place on it (ADR-0391).</summary>
+/// <summary>Length of a <see cref="Spline"/> and conversions between a distance and a place on it (ADR-0404).</summary>
 public class SplineArcLengthTests
 {
     private static readonly Vector3[] Points =

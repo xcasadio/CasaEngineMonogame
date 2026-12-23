@@ -1,6 +1,6 @@
 namespace CasaEngine.Engine.Plugins;
 
-/// <summary>One entry of the <c>Plugins</c> list of a project file (ADR-0393).</summary>
+/// <summary>One entry of the <c>Plugins</c> list of a project file (ADR-0406).</summary>
 public sealed class ProjectPluginReference
 {
     /// <summary>Path of the <c>.casaplugin</c> manifest, relative to the folder of the project.</summary>

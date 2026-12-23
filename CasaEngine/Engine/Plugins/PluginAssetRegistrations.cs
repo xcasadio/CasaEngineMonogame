@@ -4,7 +4,7 @@ using CasaEngine.Framework.Assets.Data;
 namespace CasaEngine.Engine.Plugins;
 
 /// <summary>
-/// The typed data schemas and asset loaders the plugins declare (ADR-0393). A declaration waits for the content manager of the game,
+/// The typed data schemas and asset loaders the plugins declare (ADR-0406). A declaration waits for the content manager of the game,
 /// which is created after the plugins in the launcher and before them in the editor, so a plugin declares the same way in both.
 /// </summary>
 public sealed class PluginAssetRegistrations

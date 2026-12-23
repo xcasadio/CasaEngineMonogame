@@ -21,7 +21,7 @@ using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Editor;
 
-/// <summary>The plugins of the open project in the editor (ADR-0393, ADR-0394): their life, their panels and their menus.</summary>
+/// <summary>The plugins of the open project in the editor (ADR-0406, ADR-0407): their life, their panels and their menus.</summary>
 public partial class GameEditor
 {
     private readonly EditorExtensionRegistries _pluginRegistries = EditorExtensionRegistries.Current;

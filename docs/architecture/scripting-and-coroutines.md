@@ -163,7 +163,7 @@ Details that the diagram cannot carry:
 - The out-of-date test (`AreScriptsOutOfDate`) compares the date of the `.csproj` and of every `*.cs` under its folder (outside `bin` and `obj`) with the date of the source DLL of the loaded copy. It sees neither a deleted file nor a file outside that folder (D11).
 - The canonical DLL is copied twice for the RPGDemo sample: by `RefreshCanonicalGameplayDll` and by its own `PostBuild` target (X3). `RefreshCanonicalGameplayDll` copies the DLL and the `.pdb` only (C2 for the duplicate of copy code with `EditorScriptAssemblyService.CopySiblingIfExists`, which also copies `.deps.json`).
 
-With plugins, `EditorPluginReloadCoordinator.TryReload` does the work ([ADR-0393](../decisions/0393-project-plugins-share-one-load-context.md)):
+With plugins, `EditorPluginReloadCoordinator.TryReload` does the work ([ADR-0406](../decisions/0406-project-plugins-share-one-load-context.md)):
 
 1. Every unsaved check is read; any name refuses the reload before the build.
 2. `EditorPluginBuildService.Build` builds all the modules; one failure stops here and changes nothing.

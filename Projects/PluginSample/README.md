@@ -1,6 +1,6 @@
 # PluginSample
 
-A project whose code is one plugin, `Spinner`, with a part for the game and a part for the editor (ADR-0393, ADR-0394). `PluginSample.json` names no gameplay DLL: it lists the plugin.
+A project whose code is one plugin, `Spinner`, with a part for the game and a part for the editor (ADR-0406, ADR-0407). `PluginSample.json` names no gameplay DLL: it lists the plugin.
 
 ## Content
 

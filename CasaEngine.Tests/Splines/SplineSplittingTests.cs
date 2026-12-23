@@ -4,7 +4,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Splines;
 
-/// <summary><see cref="Spline.SplitSegment"/> and <see cref="Spline.ComputeSmoothTangents"/> (ADR-0391).</summary>
+/// <summary><see cref="Spline.SplitSegment"/> and <see cref="Spline.ComputeSmoothTangents"/> (ADR-0404).</summary>
 public class SplineSplittingTests
 {
     private static Spline CreateSpline(SplineInterpolation interpolation, bool closed)

@@ -10,7 +10,7 @@ namespace CasaEngine.Tests.Plugins;
 
 /// <summary>
 /// Projects/PluginSample as it is shipped: a copy without the editor module and without the sources, loaded with the rules of the
-/// launcher (ADR-0393). The modules are built with the tests.
+/// launcher (ADR-0406). The modules are built with the tests.
 /// </summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class PluginSampleTests : IClassFixture<PluginSampleTests.ShippedSample>

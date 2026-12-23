@@ -1,4 +1,4 @@
-# ADR-0394: Editor plugins use a separate contract, and the host removes what they add
+# ADR-0407: Editor plugins use a separate contract, and the host removes what they add
 
 - **Status**: Proposed
 - **Date**: 2026-12-23

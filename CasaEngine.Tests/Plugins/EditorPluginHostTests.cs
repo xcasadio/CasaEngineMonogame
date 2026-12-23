@@ -16,7 +16,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Plugins;
 
-/// <summary>The life of the editor modules without the editor: order, isolated failures, complete removal (ADR-0394).</summary>
+/// <summary>The life of the editor modules without the editor: order, isolated failures, complete removal (ADR-0407).</summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class EditorPluginHostTests : IDisposable
 {

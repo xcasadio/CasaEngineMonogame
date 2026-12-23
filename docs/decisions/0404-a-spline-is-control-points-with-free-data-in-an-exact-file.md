@@ -1,4 +1,4 @@
-# ADR-0391: A spline is raw control points with free data, saved in a file that keeps every bit
+# ADR-0404: A spline is raw control points with free data, saved in a file that keeps every bit
 
 - **Status**: Proposed
 - **Date**: 2026-12-23

@@ -18,7 +18,7 @@ public enum PluginFailurePolicy
 
 /// <summary>
 /// Loads the runtime part of the enabled plugins of a project, then its gameplay assembly, in one load context, and stops them in
-/// reverse order (ADR-0393). A project without enabled plugin never comes here: see <see cref="AssemblyManager"/>.
+/// reverse order (ADR-0406). A project without enabled plugin never comes here: see <see cref="AssemblyManager"/>.
 /// </summary>
 public sealed class PluginManager
 {

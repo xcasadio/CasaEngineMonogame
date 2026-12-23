@@ -5,7 +5,7 @@ namespace CasaEngine.Engine.Plugins;
 
 /// <summary>
 /// Registers the schemas and loaders of a module at once on one content manager, for an executable, a cooker or a tool that
-/// references the module at compile time and loads no plugin (ADR-0393). It may be used before or after the engine registers its
+/// references the module at compile time and loads no plugin (ADR-0406). It may be used before or after the engine registers its
 /// own loaders. When the project also loads the module as a plugin, only one of the two paths may be used.
 /// </summary>
 public sealed class HostAssetRegistry : IPluginAssetRegistry

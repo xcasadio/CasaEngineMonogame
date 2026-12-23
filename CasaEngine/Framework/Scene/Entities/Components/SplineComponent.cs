@@ -12,7 +12,7 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 /// Places a <see cref="Splines.Spline"/> in the world: the one of a <c>.spline</c> asset, or one made by code
 /// (<see cref="RuntimeSpline"/>). It draws nothing. The curve of an asset is shared: every component that places it, and the
 /// editor, see the same instance, so a game that changes its curve sets a <see cref="Splines.Spline.Clone"/> as
-/// <see cref="RuntimeSpline"/> (ADR-0392).
+/// <see cref="RuntimeSpline"/> (ADR-0405).
 /// <para/>
 /// The points are in the local space of the component. A reader compares <see cref="Revision"/> once per update, and builds a
 /// preview while <see cref="IsEditing"/> is true, everything otherwise. After a preview it also builds everything once

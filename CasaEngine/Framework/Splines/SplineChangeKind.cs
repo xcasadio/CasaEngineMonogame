@@ -1,6 +1,6 @@
 namespace CasaEngine.Framework.Splines;
 
-/// <summary>What a <see cref="Spline.Changed"/> notification reports (ADR-0392).</summary>
+/// <summary>What a <see cref="Spline.Changed"/> notification reports (ADR-0405).</summary>
 public enum SplineChangeKind
 {
     /// <summary>The curve changed inside an edit session: more changes may follow, build a light preview.</summary>

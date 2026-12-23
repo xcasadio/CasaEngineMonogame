@@ -5,7 +5,7 @@ using Newtonsoft.Json.Linq;
 
 namespace CasaEngine.Engine.Plugins;
 
-/// <summary>Reads and validates <c>.casaplugin</c> manifests (ADR-0393). Every error names the file and the field.</summary>
+/// <summary>Reads and validates <c>.casaplugin</c> manifests (ADR-0406). Every error names the file and the field.</summary>
 public static partial class PluginManifestReader
 {
     /// <summary>The only format version this engine reads.</summary>

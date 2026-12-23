@@ -4,7 +4,7 @@ namespace CasaEngine.EditorServices.Plugins;
 
 /// <summary>
 /// Checks what the modules reference, from their files, so that the author learns about a module that cannot work in the delivered
-/// game (ADR-0393).
+/// game (ADR-0406).
 /// </summary>
 internal static class PluginReferenceValidator
 {

@@ -57,7 +57,7 @@ public class ProjectSettings
     public string GameInstanceClass { get; set; } = string.Empty;
 
     /// <summary>
-    /// The plugins of the project, in the order of the project file (ADR-0393). Empty: the project only has
+    /// The plugins of the project, in the order of the project file (ADR-0406). Empty: the project only has
     /// <see cref="GameplayDllName"/>, or no code. Written only when not empty.
     /// </summary>
     [Category("Gameplay")]

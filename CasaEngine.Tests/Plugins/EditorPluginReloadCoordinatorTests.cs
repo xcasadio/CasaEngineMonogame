@@ -16,7 +16,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Plugins;
 
-/// <summary>The reload of all the plugins: order of the steps, refusals, and nothing of the old code left behind (ADR-0393).</summary>
+/// <summary>The reload of all the plugins: order of the steps, refusals, and nothing of the old code left behind (ADR-0406).</summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class EditorPluginReloadCoordinatorTests : IDisposable
 {

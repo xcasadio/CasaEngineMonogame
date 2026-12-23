@@ -8,7 +8,7 @@ using Newtonsoft.Json.Linq;
 namespace CasaEngine.Editor.Extensibility;
 
 /// <summary>
-/// The content of the edited world while the plugins are reloaded (ADR-0393). The new code can fail to open it: an empty world is then
+/// The content of the edited world while the plugins are reloaded (ADR-0406). The new code can fail to open it: an empty world is then
 /// shown in its place, and the content is kept, with its unsaved changes, until a reload opens it or another world replaces it.
 /// </summary>
 internal sealed class ReloadedWorldKeeper

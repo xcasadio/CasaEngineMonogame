@@ -7,7 +7,7 @@ using CasaEngine.Framework.Assets.Data;
 namespace CasaEngine.Engine.Plugins;
 
 /// <summary>
-/// Hosts every module of a project, runtime and editor, in one load context (ADR-0393), so that a type is the same for all of them.
+/// Hosts every module of a project, runtime and editor, in one load context (ADR-0406), so that a type is the same for all of them.
 /// A dependency is, in this order: a module already loaded here; an assembly the host provides, whatever copy lies beside the
 /// plugin; a private dependency, found beside the module that needs it, then beside the others.
 /// </summary>

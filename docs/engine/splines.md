@@ -216,5 +216,5 @@ The editor itself was not run for this page.
 - [Architecture of the splines](../architecture/splines.md)
 - [assets.md](assets.md): catalog, loading by type, handles
 - [demos-and-samples.md](demos-and-samples.md): how to start the demo
-- [ADR-0391](../decisions/0391-a-spline-is-control-points-with-free-data-in-an-exact-file.md): data model and file
-- [ADR-0392](../decisions/0392-spline-changes-have-a-revision-and-an-edit-session.md): changes and edit session
+- [ADR-0404](../decisions/0404-a-spline-is-control-points-with-free-data-in-an-exact-file.md): data model and file
+- [ADR-0405](../decisions/0405-spline-changes-have-a-revision-and-an-edit-session.md): changes and edit session

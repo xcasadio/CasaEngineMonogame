@@ -1,7 +1,7 @@
 namespace CasaEngine.Editor.Extensibility;
 
 /// <summary>
-/// The entry point of the editor module of a plugin (ADR-0394). The module has exactly one concrete implementation, with a public
+/// The entry point of the editor module of a plugin (ADR-0407). The module has exactly one concrete implementation, with a public
 /// constructor without parameter. It is activated after the runtime modules, before the world of the project is loaded.
 /// </summary>
 public interface IEditorPlugin

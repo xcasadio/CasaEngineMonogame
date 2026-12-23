@@ -11,7 +11,7 @@ using CasaEngine.Engine.Plugins;
 namespace CasaEngine.Editor.Extensibility;
 
 /// <summary>
-/// Activates the editor modules of the open project and deactivates them in reverse order (ADR-0394). A module that fails is
+/// Activates the editor modules of the open project and deactivates them in reverse order (ADR-0407). A module that fails is
 /// reported and leaves nothing behind; the others, and its own runtime module, go on.
 /// </summary>
 internal sealed class EditorPluginHost

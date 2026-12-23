@@ -9,7 +9,7 @@ namespace CasaEngine.EditorServices.Plugins;
 public sealed record EditorPluginModule(LoadedPlugin Plugin, Assembly? Assembly, PluginFailure? Failure);
 
 /// <summary>
-/// Makes a <see cref="PluginManager"/> load its modules the editor's way (ADR-0393): each one is checked, then loaded from a copy of
+/// Makes a <see cref="PluginManager"/> load its modules the editor's way (ADR-0406): each one is checked, then loaded from a copy of
 /// its folder, in a context that can be unloaded. The files of the plugin stay writable while the project is open.
 /// </summary>
 public sealed class EditorPluginModuleLoader

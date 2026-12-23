@@ -6,7 +6,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Plugins;
 
-/// <summary>The viewport handle providers of a plugin go to the registry of the editor and leave with the plugin (ADR-0394, ADR-0398).</summary>
+/// <summary>The viewport handle providers of a plugin go to the registry of the editor and leave with the plugin (ADR-0407, ADR-0398).</summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class PluginViewportHandleRegistrationTests : IDisposable
 {

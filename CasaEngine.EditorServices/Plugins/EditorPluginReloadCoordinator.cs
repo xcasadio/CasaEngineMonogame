@@ -5,7 +5,7 @@ using CasaEngine.Framework.Configuration.Project;
 namespace CasaEngine.EditorServices.Plugins;
 
 /// <summary>
-/// Rebuilds and reloads every plugin of a project together, since they share one load context (ADR-0393). A refusal or a failed
+/// Rebuilds and reloads every plugin of a project together, since they share one load context (ADR-0406). A refusal or a failed
 /// build changes nothing: the current plugins stay active.
 /// </summary>
 public sealed class EditorPluginReloadCoordinator

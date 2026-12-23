@@ -13,8 +13,8 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Demos.Demos;
 
 /// <summary>
-/// A closed curve read from <c>Content/Splines/demo.spline</c> and placed by a <see cref="SplineComponent"/> (ADR-0391,
-/// ADR-0392). The demo draws the curve as lines, one named range in another colour and the markers as crosses. A cube follows
+/// A closed curve read from <c>Content/Splines/demo.spline</c> and placed by a <see cref="SplineComponent"/> (ADR-0404,
+/// ADR-0405). The demo draws the curve as lines, one named range in another colour and the markers as crosses. A cube follows
 /// the curve at a steady speed, in units per second, and takes its size from a channel.
 /// <para/>
 /// While the action is held, a point moves inside an edit session. The demo reads <see cref="SplineComponent.Revision"/> once

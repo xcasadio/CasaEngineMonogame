@@ -9,7 +9,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Plugins;
 
-/// <summary>The unsaved changes of the edited world survive a reload whose new code cannot open it (ADR-0393).</summary>
+/// <summary>The unsaved changes of the edited world survive a reload whose new code cannot open it (ADR-0406).</summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class ReloadedWorldKeeperTests
 {

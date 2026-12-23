@@ -1,4 +1,4 @@
-# ADR-0393: A project lists its plugins, and they share one load context
+# ADR-0406: A project lists its plugins, and they share one load context
 
 - **Status**: Proposed
 - **Date**: 2026-12-23

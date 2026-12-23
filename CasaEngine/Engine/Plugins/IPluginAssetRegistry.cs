@@ -3,7 +3,7 @@ using CasaEngine.Framework.Assets;
 namespace CasaEngine.Engine.Plugins;
 
 /// <summary>
-/// The typed data schemas and the asset loaders of a game module (ADR-0393). One registration function of the module takes it, so
+/// The typed data schemas and the asset loaders of a game module (ADR-0406). One registration function of the module takes it, so
 /// that a plugin host and a host that references the module directly (<see cref="HostAssetRegistry"/>) register the same things.
 /// </summary>
 public interface IPluginAssetRegistry

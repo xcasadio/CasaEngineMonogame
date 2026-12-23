@@ -8,7 +8,7 @@
 
 ## Objective
 
-A plugin of a project ([../engine/project-plugins.md](../engine/project-plugins.md)) can have an editor module. It adds tools for the components and the assets of the game, without a change in the editor, and it is not shipped with the game. The decision is in [ADR-0394](../decisions/0394-editor-plugins-use-a-separate-contract.md).
+A plugin of a project ([../engine/project-plugins.md](../engine/project-plugins.md)) can have an editor module. It adds tools for the components and the assets of the game, without a change in the editor, and it is not shipped with the game. The decision is in [ADR-0407](../decisions/0407-editor-plugins-use-a-separate-contract.md).
 
 ![The Spinners panel and the details of a SpinnerComponent](../images/editor/editor-plugins-spinner.png)
 

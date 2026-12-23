@@ -20,7 +20,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Plugins;
 
 /// <summary>
-/// The code of a plugin after real use of what it adds to the editor (ADR-0393, ADR-0394). A window of MGUI keeps every element
+/// The code of a plugin after real use of what it adds to the editor (ADR-0406, ADR-0407). A window of MGUI keeps every element
 /// created in it for its whole life, so the editor, which has one main window, does keep the old code of a plugin that showed
 /// something. These tests prove the two parts that do not depend on MGUI: nothing else holds the old code, and old code that stays
 /// in memory is never called nor found again.

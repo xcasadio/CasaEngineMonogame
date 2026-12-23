@@ -2,7 +2,7 @@ using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.Splines;
 
-// The free data of the curve: channels, ranges and markers, and how they follow the points (ADR-0391).
+// The free data of the curve: channels, ranges and markers, and how they follow the points (ADR-0404).
 public sealed partial class Spline
 {
     // Where a point inserted by index is assumed to cut its segment, and where a removed point is assumed to join two.

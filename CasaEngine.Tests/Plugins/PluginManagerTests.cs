@@ -11,7 +11,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Plugins;
 
-/// <summary>The load, the failures and the stop of the plugins of a project (ADR-0393).</summary>
+/// <summary>The load, the failures and the stop of the plugins of a project (ADR-0406).</summary>
 // The failures are tested in an unloadable context: a broken assembly of the default kind would stay in the test process.
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class PluginManagerTests : IDisposable

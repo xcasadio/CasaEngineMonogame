@@ -3,7 +3,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Plugins;
 
-/// <summary>The load order of the plugins and the reasons to leave one out (ADR-0393).</summary>
+/// <summary>The load order of the plugins and the reasons to leave one out (ADR-0406).</summary>
 public class PluginLoadPlanTests
 {
     [Fact]

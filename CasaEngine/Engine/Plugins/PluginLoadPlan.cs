@@ -1,7 +1,7 @@
 namespace CasaEngine.Engine.Plugins;
 
 /// <summary>
-/// The order plugins are loaded in (ADR-0393): a dependency before its users, and the order of the project otherwise. Plugins that
+/// The order plugins are loaded in (ADR-0406): a dependency before its users, and the order of the project otherwise. Plugins that
 /// cannot be loaded are listed with their reason and left out, with everything that depends on them.
 /// </summary>
 public sealed class PluginLoadPlan

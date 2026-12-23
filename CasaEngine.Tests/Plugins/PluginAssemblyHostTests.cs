@@ -5,7 +5,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Plugins;
 
-/// <summary>One load context for several modules (ADR-0393): shared types, host assemblies first, private dependencies, unload.</summary>
+/// <summary>One load context for several modules (ADR-0406): shared types, host assemblies first, private dependencies, unload.</summary>
 // Unload verification needs a quiet process, and everything that touches a module runs in its own frame: see ScriptAssemblyHostTests.
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class PluginAssemblyHostTests : IDisposable

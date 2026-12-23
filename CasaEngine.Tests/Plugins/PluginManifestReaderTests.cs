@@ -3,7 +3,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Plugins;
 
-/// <summary>The rules of the <c>.casaplugin</c> format (ADR-0393): each broken rule gives an error that names the file and the field.</summary>
+/// <summary>The rules of the <c>.casaplugin</c> format (ADR-0406): each broken rule gives an error that names the file and the field.</summary>
 public sealed class PluginManifestReaderTests : IDisposable
 {
     private const string Runtime = """ "Runtime": { "Assembly": "Binaries/Runtime/A.dll" } """;

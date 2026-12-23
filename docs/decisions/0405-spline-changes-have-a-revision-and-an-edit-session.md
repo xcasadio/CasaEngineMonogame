@@ -1,4 +1,4 @@
-# ADR-0392: Spline changes are read through a revision and an edit session, and components share the asset
+# ADR-0405: Spline changes are read through a revision and an edit session, and components share the asset
 
 - **Status**: Proposed
 - **Date**: 2026-12-23

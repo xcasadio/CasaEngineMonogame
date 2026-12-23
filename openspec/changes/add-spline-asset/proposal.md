@@ -22,7 +22,7 @@ Le besoin vient du dépôt RacingGame, changement `convert-tracks-to-splines` (d
 - **Révision et notification** : un compteur de révision, un événement de changement, et une session d'édition qui distingue l'aperçu, la validation et l'annulation.
 - **Asset `.spline`** : format JSON, chargeur runtime, écriture par les services d'édition. Chaque `float` est relu avec exactement les mêmes bits.
 - **Composant `SplineComponent`** : place un asset `.spline`, ou une courbe créée par code, dans un monde, et relaie ses changements.
-- **Démo** `SplineDemo` dans `CasaEngine.Demos`, guides et deux ADR (0391, 0392).
+- **Démo** `SplineDemo` dans `CasaEngine.Demos`, guides et deux ADR (0404, 0405).
 
 Aucun changement incompatible : tout est ajouté. Aucun format ni aucune API existante ne change.
 
@@ -63,7 +63,7 @@ Aucune.
 - **Editor** : aucun, pas d'interface ajoutée. Le guide de l'outil de courbe appartient à `add-viewport-component-handles`.
 - **Architecture** : nouveau `docs/architecture/splines.md` (session d'édition, caches, partage de l'instance, écriture exacte des `float`) et son index.
 - **Tutorials** : aucun. Un parcours n'a de sens qu'avec l'outil d'édition.
-- **ADR** : ADR-0391 (modèle et format) et ADR-0392 (révision, session d'édition, partage par le composant).
+- **ADR** : ADR-0404 (modèle et format) et ADR-0405 (révision, session d'édition, partage par le composant).
 - **Screenshots** : une capture de `SplineDemo` dans `docs/images/engine/`.
 - **Examples** : les extraits C# et JSON du guide sont repris de la démo et des tests, qui sont exécutés.
 - **Documentation validation** : `bash Tools/check-docs.sh --strict`, puis agent `doc-verifier` sur les deux nouveaux documents. Nouvelle ligne de système dans `docs/documentation-coverage.md`.

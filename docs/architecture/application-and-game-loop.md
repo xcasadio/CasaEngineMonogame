@@ -90,7 +90,7 @@ What the system depends on: MonoGame (`Game`, `GameComponent`, `GraphicsDeviceMa
 - `LoadContent()` ends with `GameManager.EndLoadContent()`, which requests `FirstWorldLoaded`.
 - World requests: `GameManager.SetWorldToLoad(string)`, `SetWorldToLoad(World)`, `ResumeWorld`, `RestoreWorld`; also `RequestWorldFromCutscene` (the `ChangeWorld` cutscene action) and the `ChangeWorld` delegate of `CreateScreenActionContext`.
 - Plugin: `AssemblyManager.Load(fileName)`, called by `ProjectSettingsHelper.Load` when `GameplayDllName` is not blank, and by `EditorScriptReloadCoordinator` on a rebuild.
-- Project plugins: when the project has an enabled entry in `Plugins`, `ProjectSettingsHelper.Load` calls `PluginManager.Load` instead, which also loads the DLL of `GameplayDllName`, last ([ADR-0393](../decisions/0393-project-plugins-share-one-load-context.md)).
+- Project plugins: when the project has an enabled entry in `Plugins`, `ProjectSettingsHelper.Load` calls `PluginManager.Load` instead, which also loads the DLL of `GameplayDllName`, last ([ADR-0406](../decisions/0406-project-plugins-share-one-load-context.md)).
 
 ## Lifecycles
 

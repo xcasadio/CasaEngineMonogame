@@ -10,7 +10,7 @@ namespace CasaEngine.EditorServices.Plugins;
 public delegate ScriptBuildResult PluginModuleBuilder(string csprojPath, string outputFolder, string assemblyFileName);
 
 /// <summary>
-/// Builds the modules of a project that have a csproj (ADR-0393): the runtime modules in load order, the gameplay assembly, then the
+/// Builds the modules of a project that have a csproj (ADR-0406): the runtime modules in load order, the gameplay assembly, then the
 /// editor modules. The project keeps its previous binaries until every build succeeded and <see cref="Install"/> is called.
 /// </summary>
 public sealed class EditorPluginBuildService

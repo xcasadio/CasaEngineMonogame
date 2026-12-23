@@ -219,9 +219,9 @@ Fichiers partagés : `tasks.md` (chaque tâche ne modifie que ses lignes). Chaqu
 
 ## 6. Documents
 
-- [x] ✅ 6.1 Écrire ADR-0393 (plugins de projet : format, contexte unique, ordre, erreurs, livraison) et ADR-0394 (contrat d'éditeur séparé, registres, retrait par l'hôte), avec l'index.
+- [x] ✅ 6.1 Écrire ADR-0406 (plugins de projet : format, contexte unique, ordre, erreurs, livraison) et ADR-0407 (contrat d'éditeur séparé, registres, retrait par l'hôte), avec l'index.
   - Dépend de : approbation de ce changement.
-  - Fichiers : `docs/decisions/0393-*.md`, `docs/decisions/0394-*.md`, `docs/decisions/README.md`.
+  - Fichiers : `docs/decisions/0406-*.md`, `docs/decisions/0407-*.md`, `docs/decisions/README.md`.
   - Validation : `bash Tools/check-docs.sh --strict`.
   - Commit : `docs(adr): record project plugins and the editor extension contract`
   > Validation (2026-12-23) : liens relatifs et lignes d'index des deux ADR vérifiés par un script ; `Tools/check-docs.sh --strict`, très lent sur la machine partagée, est lancé une fois sur l'état final (6.4). La limite de mémoire est notée avec sa mesure et comme temporaire : la correction est faite séparément dans MGUI.

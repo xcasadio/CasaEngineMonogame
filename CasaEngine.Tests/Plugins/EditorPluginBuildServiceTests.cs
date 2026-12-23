@@ -7,7 +7,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Plugins;
 
-/// <summary>The build of the modules of a project: order, stop at the first failure, installation (ADR-0393).</summary>
+/// <summary>The build of the modules of a project: order, stop at the first failure, installation (ADR-0406).</summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class EditorPluginBuildServiceTests : IDisposable
 {

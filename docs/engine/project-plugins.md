@@ -10,7 +10,7 @@
 
 A project can name one gameplay DLL (`GameplayDllName`, see [scripting-and-coroutines.md](scripting-and-coroutines.md)). A plugin does the same work and adds three things: a project can have several, a plugin can depend on another, and a plugin can have a second module that only the editor loads.
 
-The decision is in [ADR-0393](../decisions/0393-project-plugins-share-one-load-context.md). The editor module is described in [../editor/editor-plugins.md](../editor/editor-plugins.md), and [../tutorials/project-plugin.md](../tutorials/project-plugin.md) builds a plugin step by step.
+The decision is in [ADR-0406](../decisions/0406-project-plugins-share-one-load-context.md). The editor module is described in [../editor/editor-plugins.md](../editor/editor-plugins.md), and [../tutorials/project-plugin.md](../tutorials/project-plugin.md) builds a plugin step by step.
 
 A project without plugins works as before; nothing has to be converted.
 
