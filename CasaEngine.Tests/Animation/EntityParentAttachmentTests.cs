@@ -36,6 +36,39 @@ public class EntityParentAttachmentTests
         }
     }
 
+    [Theory]
+    [InlineData(0f, 1f)]
+    [InlineData(0.8f, 1f)]
+    [InlineData(-2.2f, 1f)]
+    [InlineData(3f, 0.01f)]
+    public void AChildEntityUnderAWorldAttachment_KeepsItsOffsetAndRotationInWorldAxes_WhileTheCharacterTurns(float yaw, float meshScale)
+    {
+        // ADR-0356: the attachment takes its rotation and its scale in world space.
+        var (world, mesh, child) = Scene("Grip");
+        var attachment = Assert.IsType<BoneAttachmentComponent>(Assert.Single(mesh.Children));
+        attachment.AbsoluteRotation = true;
+        attachment.AbsoluteScale = true;
+        var offset = new Vector3(0.3f, 0.5f, -0.2f);
+        var rotation = Quaternion.CreateFromYawPitchRoll(0.4f, 0.1f, -0.3f);
+        child.RootComponent.LocalPosition = offset;
+        child.RootComponent.LocalOrientation = rotation;
+        world.Update(0f);
+        mesh.LocalScale = new Vector3(meshScale);
+        mesh.PlayAnimation(ClipName, false);
+
+        foreach (float step in new[] { 0.25f, 0.5f })
+        {
+            mesh.LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw * (1f + step));
+            world.Update(step);
+
+            var root = child.RootComponent.WorldMatrixWithScale;
+            AssertNear(HandWorldPosition(mesh) + offset, root.Translation);
+            root.Decompose(out var scale, out var worldRotation, out _);
+            AssertNear(Vector3.One, scale);
+            Assert.True(MathF.Abs(Quaternion.Dot(rotation, worldRotation)) > 1f - Tolerance, $"expected {rotation}, got {worldRotation}");
+        }
+    }
+
     [Fact]
     public void ANameThatMatchesNoAttachment_FailsTheEntry_NamingTheEntityAndTheAttachment()
     {
