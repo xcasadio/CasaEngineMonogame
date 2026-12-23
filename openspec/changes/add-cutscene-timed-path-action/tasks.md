@@ -1,0 +1,62 @@
+# Tasks
+
+Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce fichier. L'icône donne le statut : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked (question écrite sous la tâche, arrêt). Branche dédiée `chantier/cutscene-timed-path`, créée depuis `main`. Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln`. Tests : `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj`.
+
+Préalable : les questions Q1 à Q11 de `design.md` ont une réponse de l'auteur, et ce changement est approuvé et lancé. Une réponse qui diffère d'une recommandation met d'abord à jour `design.md`, la spec et ces tâches.
+
+## 1. Données, format et validation
+
+- [ ] ⏳ 1.1 Ajouter `FollowPathCutsceneActionData` et son point (instant, position, `EventCutsceneActionData` optionnel), la constante `CutsceneActionTypes.FollowPath`, l'énumération de l'orientation (`None`, `Path`), le chargement et la sauvegarde dans `Serialization/CutsceneAssetJsonSerializer.cs` (champs optionnels non écrits quand ils sont absents, erreurs de format par clé), et les règles de `CutsceneValidator` (exigence « Validation de FollowPath », événement d'un point validé comme un `Event`).
+
+  Validation : tests dans `CasaEngine.Tests/Cutscenes/` (nouveau `FollowPathCutsceneActionTests.cs` ou voisin) :
+  - aller-retour d'un fichier à trois points avec un événement, sans `seconds`, `orient` ni `yaw_offset_degrees` réécrits ;
+  - chaque refus de la validation (pas de point, instant négatif ou non fini, instants non strictement croissants, `seconds` trop court, `orient` inconnu, `event` sans `name`, `position` mal formée) ;
+  - `CutsceneAssetJsonSerializerTests` existants verts.
+
+  Build `CasaEngine.MonoGame.sln`, tests verts.
+
+## 2. Exécution
+
+- [ ] ⏳ 2.1 Exécuter `FollowPath` dans `CutsceneActionCoroutineFactory` pour une entité sans contrôleur : position linéaire par instant absolu (D2), dernier point exact à la fin, `seconds` plus long que le chemin, événements des points émis par `RaiseEvent` une fois et dans l'ordre (D3), arrêt de la lecture (entité laissée où elle est, plus d'événement), entité introuvable ou corps dynamique refusés au démarrage (D5, Q10), horloge du monde et horloge avancée par le jeu (D8). Aucune allocation par mise à jour (D9). Mettre à jour la documentation XML de `CutsceneEventNotification.Action`.
+
+  Validation : tests :
+  - position au milieu d'un segment, avant le premier point, après le dernier ;
+  - même position au même instant à 1/30 s et à 1/144 s, et échelle de temps prise en compte ;
+  - trois événements franchis par une seule mise à jour, émis dans l'ordre ; événement à l'instant 0 ; gestionnaire qui arrête la lecture ;
+  - horloge avancée par le jeu, 60 pas par seconde, dernier point exact après 60 pas, aucune erreur d'horloge ;
+  - aucune allocation dans la boucle de suivi (mesure par `GC.GetAllocatedBytesForCurrentThread`, comme les tests existants du moteur qui le font, à repérer avant d'écrire le test).
+
+  Build `CasaEngine.MonoGame.sln`, tests verts.
+
+- [ ] ⏳ 2.2 Accepter une entité à `CharacterControllerComponent` et la poser par `Teleport` à chaque mise à jour (D4, Q2, Q7). Mesurer, dans un monde de test complet (coroutines puis système de mouvement, `WorldRuntimeSystems.Update`), la position après la mise à jour du monde dans les modes `Footprint`, `TriangleMover` et `HeadingDeflect`. Si elle diffère de la position du chemin dans un mode : passer la tâche en ⚠️, écrire l'écart mesuré et la question sous cette tâche, et s'arrêter.
+
+  Validation : un test par mode, qui compare la position après la mise à jour du monde à la position du chemin au même instant ; un test qui vérifie que les autres gestes (`MoveBy`, `FaceEntity`) refusent toujours une entité à contrôleur. Build et tests verts.
+
+- [ ] ⏳ 2.3 Orientation `Path` avec `yaw_offset_degrees`, selon la règle de `FaceEntity` (D6, Q4) ; segment sans longueur horizontale sans effet ; `None` ne touche pas l'orientation.
+
+  Validation : tests (segment vers +X, décalage de 90°, points superposés, `None` laisse l'orientation intacte, entité à contrôleur en `HeadingDeflect` dont l'orientation n'est pas réécrite par le contrôleur sans intention). Build et tests verts.
+
+- [ ] ⏳ 2.4 Écrire l'ADR « A cutscene can move an entity along a timed path » (D1 à D8, numéro libre au moment de la tâche, D10) avec le skill `adr`, l'inscrire dans `docs/decisions/README.md`, et documenter l'action dans `docs/engine/cutscene_commandes_sequentielles_async_coroutine.md` (format, exemple de fichier, événements, contrôleur, limites : vitesse non publiée, instants d'émission à la mise à jour).
+
+  Validation : `bash Tools/check-docs.sh --strict` sans erreur.
+
+## 3. Éditeur
+
+- [ ] ⏳ 3.1 Ajouter `FollowPath` à `CutsceneActionCatalog` (catégorie des déplacements), à `CutsceneActionPropertyEditor` (`entity`, `seconds`, `orient`, `yaw_offset_degrees` ; points selon la réponse à Q8), à `CutsceneActionSummary`, à `CutsceneActionDuration` et à `CutsceneTimelineProjection` (durée : `seconds` ou instant du dernier point), à `CutsceneReadOnlyDocumentBuilder` ; vérifier si `CasaEngine.Editor/Runtime/CutscenePreviewSession.cs` demande un cas pour l'action, et l'ajouter si oui. Mettre à jour `docs/editor/cutscene-editor.md`.
+
+  Validation : tests dans `CasaEngine.Tests/EditorServices/Cutscenes/` (création depuis le catalogue, résumé, durée de la barre, édition d'un champ simple, document en lecture seule) ; build `CasaEngine.Editor.MonoGame.sln` ; ouverture d'un `.cutscene` contenant un `FollowPath` dans l'éditeur, capture de la frise jointe au rapport ; `bash Tools/check-docs.sh --strict`.
+
+## 4. Sample
+
+- [ ] ⏳ 4.1 Ajouter au sample retenu (Q9, recommandé : `Projects/WalkMeshSample`) une cinématique où le personnage à contrôleur suit un chemin temporisé, avec un événement de pas sur des points auquel le sample répond par un son, et l'orientation `Path`. Mettre à jour le `README.md` du sample.
+
+  Validation : test de données du sample (sur le modèle de `CasaEngine.Tests/Cutscenes/SpriteCutsceneSampleDataTests.cs` : la cinématique se charge et se valide sans erreur ni avertissement) ; sample lancé une fois, capture jointe au rapport ; build `CasaEngine.MonoGame.sln`.
+
+## 5. Intégration
+
+- [ ] ⏳ 5.1 Builds des deux solutions, suite de tests complète, `openspec validate --all`, `bash Tools/check-docs.sh --strict`, puis revue indépendante par l'agent `verifier` (AGENTS.md §8) ; verdict rapporté tel quel.
+
+## Workflow follow-up
+
+- Avant l'archivage : appliquer la réponse de l'auteur à Q11 (exigence « Jeu d'actions reconnues », en retard sur le code et modifiée aussi par `add-sprite-scale-rotation-tween`).
+- Archiver le changement après l'approbation de l'auteur et la vérification des ADR et de la documentation (`adr-and-docs-check`).
