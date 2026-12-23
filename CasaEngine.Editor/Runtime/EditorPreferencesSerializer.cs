@@ -41,6 +41,7 @@ internal static class EditorPreferencesSerializer
                 [FlySpeedFollowsDistanceKey] = c3.FlySpeedFollowsDistance,
                 [EditorPreferenceBounds.FieldOfViewRateDegrees.Key] = c3.FieldOfViewRateDegrees,
                 [EditorPreferenceBounds.DragThresholdPixels.Key] = c3.DragThresholdPixels,
+                [EditorPreferenceBounds.NearPlane.Key] = c3.NearPlane,
                 [InvertYKey] = c3.InvertY,
             },
             [Camera2dKey] = new JObject
@@ -112,6 +113,7 @@ internal static class EditorPreferencesSerializer
                 FlySpeedFollowsDistance = ReadBool(c3, FlySpeedFollowsDistanceKey, defaults3d.FlySpeedFollowsDistance, warn),
                 FieldOfViewRateDegrees = ReadFloat(c3, EditorPreferenceBounds.FieldOfViewRateDegrees.Key, defaults3d.FieldOfViewRateDegrees, warn),
                 DragThresholdPixels = ReadFloat(c3, EditorPreferenceBounds.DragThresholdPixels.Key, defaults3d.DragThresholdPixels, warn),
+                NearPlane = ReadFloat(c3, EditorPreferenceBounds.NearPlane.Key, defaults3d.NearPlane, warn),
                 InvertY = ReadBool(c3, InvertYKey, defaults3d.InvertY, warn),
             },
             Camera2d = new Camera2dPreferences

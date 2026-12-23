@@ -15,6 +15,7 @@ How the "World Viewport" of the editor shows the cameras of the world being edit
 | Drawing | Every enabled, visible camera of the world (perspective and 2D) is marked by a camera icon of constant screen size (26 pixels), drawn over the scene with no depth test. The icon is at the position of the camera. |
 | Where | Edit mode, in a view that shows the editor overlays. Not in Play (the view shows the camera of the game), not in the asset previews without overlays (cutscene, 2D animation). |
 | Click | A left click on an icon (less than 13 pixels from its centre) selects the entity of the camera and wins over a bounding box hit nearer to the view. Among several icons, the nearest to the camera of the view wins. Ctrl or Shift adds to the selection. The icons of the lights select the same way. |
+| Asset previews | A view of a preview world marks only the cameras and the lights of the object it shows (`WorldViewportPanel.PreviewSubject`), none when it names no object (materials, visual effects). |
 | Not shown | The icon of a camera whose entity is removed, disabled or hidden (the same filters as the light icons), and the icon of the camera being piloted. |
 
 ## Frustum

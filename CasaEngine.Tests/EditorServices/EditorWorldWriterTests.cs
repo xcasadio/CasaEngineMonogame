@@ -32,6 +32,25 @@ namespace CasaEngine.Tests.EditorServices;
 [Collection(ProjectEnvironmentCollection.Name)]
 public class EditorWorldWriterTests
 {
+    [Theory]
+    [InlineData(typeof(IOException))]
+    [InlineData(typeof(UnauthorizedAccessException))]
+    public void TryPersistWorld_ReportsAFileError_InsteadOfThrowing(Type exceptionType)
+    {
+        var failure = (Exception)Activator.CreateInstance(exceptionType, "DefaultWorld.world is locked")!;
+        var refusals = new List<string>();
+
+        Assert.False(GameEditor.TryPersistWorld(() => throw failure, refusals.Add));
+
+        Assert.Equal("DefaultWorld.world is locked", Assert.Single(refusals));
+    }
+
+    [Fact]
+    public void TryPersistWorld_LetsAnyOtherExceptionThrough()
+    {
+        Assert.Throws<ArgumentException>(() => GameEditor.TryPersistWorld(() => throw new ArgumentException("bug"), _ => { }));
+    }
+
     [Fact]
     public void SaveWorld_RejectsBypassedReferenceEditsWithoutChangingTheFile()
     {

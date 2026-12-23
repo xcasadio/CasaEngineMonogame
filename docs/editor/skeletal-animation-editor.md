@@ -30,7 +30,7 @@ There is one tab per clip. Opening a clip that is already open activates its tab
 The clip opens as a document tab in the central dock group, next to the **World Viewport** tab. The tab is titled with the name of the asset in the asset catalog (the file name when the clip has no name) and never shows ` *`: the title of this tab is not marked as modified (`GameEditor.GetAnimationClipDocumentTitle`).
 
 - Central tab: a toolbar with three buttons, **Pause** (or **Play**), **Mode: Clip** (or **Mode: Blend**) and **Reset**, above the viewport.
-- The viewport is the standard one of the editor (ADR-0307): the editor camera, the grid, and the preview world of the tool with default lights. The character is framed when the tab opens, on the posed joints widened by a margin. The character cannot be moved with a gizmo. The code comment says a click selects it so that `F` frames it again; this was not driven here.
+- The viewport is the standard one of the editor (ADR-0307): the editor camera, the grid, and the preview world of the tool with default lights, which have no icon and no helper. The character is framed when the tab opens, on the posed joints widened by a margin. The character cannot be moved with a gizmo. The code comment says a click selects it so that `F` frames it again; this was not driven here.
 - Right side, **Inspector** tab, while the clip tab is the active document:
   - the title line, **Animation Clip Preview**, followed by the name of the clip;
   - the source line: the project-relative path of the file, then `Preview mesh: <name>` (or `<no compatible mesh>`);

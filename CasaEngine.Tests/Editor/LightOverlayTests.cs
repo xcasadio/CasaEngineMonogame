@@ -2,6 +2,7 @@ using CasaEngine.Editor.Runtime.Overlays;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
+using CasaEngine.Framework.Particles.Authoring;
 using Microsoft.Xna.Framework;
 using Xunit;
 
@@ -65,6 +66,43 @@ public class LightOverlayTests
         Assert.Equal(2, secondResult.Count);
         Assert.Contains(secondResult, item => ReferenceEquals(item.Light, point) && item.Type == LightType.Point && item.Range == 3.0f);
         Assert.Contains(secondResult, item => ReferenceEquals(item.Light, spot) && item.Type == LightType.Spot && item.Range == 5.0f);
+    }
+
+    [Fact]
+    public void CollectFrom_KeepsOnlyTheHelpersOfTheShownEntity()
+    {
+        var world = new World();
+        var previewLight = new Entity { Name = "PreviewLight", RootComponent = new LightComponent { Type = LightType.Directional } };
+        var ownLight = new LightComponent { Type = LightType.Point };
+        var ownCamera = new PerspectiveCameraComponent();
+        var ownParticles = new ParticleSystemComponent();
+        ownParticles.SetParticleEffectAsset(new ParticleEffectAsset());
+        var subject = new Entity { Name = "Subject" };
+        subject.AddComponent(ownLight);
+        subject.AddComponent(ownCamera);
+        subject.AddComponent(ownParticles);
+        world.Entities.Add(previewLight);
+        world.Entities.Add(subject);
+
+        var lights = new EditorLightOverlayCollector();
+        Assert.Equal(2, lights.Collect(world, null, null).Count);
+        Assert.Same(ownLight, Assert.Single(lights.CollectFrom(subject, null, null)).Light);
+        Assert.Single(new EditorCameraOverlayCollector().CollectFrom(subject, null, null));
+        Assert.Single(new EditorParticleOverlayCollector().CollectFrom(subject, subject, null));
+    }
+
+    [Fact]
+    public void CollectFrom_WithoutAShownEntity_GivesNoHelper()
+    {
+        var world = new World();
+        world.Entities.Add(new Entity { RootComponent = new LightComponent { Type = LightType.Spot } });
+        var lights = new EditorLightOverlayCollector();
+        lights.Collect(world, null, null);
+
+        Assert.Empty(lights.CollectFrom(null, null, null));
+        Assert.Empty(lights.Items);
+        Assert.Empty(new EditorCameraOverlayCollector().CollectFrom(null, null, null));
+        Assert.Empty(new EditorParticleOverlayCollector().CollectFrom(null, null, null));
     }
 
     [Fact]
