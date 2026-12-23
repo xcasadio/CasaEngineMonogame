@@ -74,7 +74,7 @@ A world asked for in `OnWorldLoaded` or `OnWorldResumed` replaces the one just g
 
 - An exception in `OnStart` stops the start: `OnShutdown` is called, then the exception goes up. `OnShutdown` must therefore accept an object that is only partly started.
 - An exception in `OnShutdown` is logged, and the close goes on.
-- An exception in the other calls is not caught: it leaves the update.
+- With the launcher, any other exception that leaves an update, or the load of the first world, ends the game: the current world is cleared, `OnShutdown` is called once, and the exception goes up unchanged. Under a host the exception goes up, and the host ends the session.
 
 ## Views
 

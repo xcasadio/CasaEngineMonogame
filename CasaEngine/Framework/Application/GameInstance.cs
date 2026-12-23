@@ -54,7 +54,7 @@ public abstract class GameInstance
     /// <summary>
     /// Called once per started object, after the current world is cleared and before the services of the game are released.
     /// It must release what the object holds, including a world it put to sleep. It is also called when
-    /// <see cref="OnStart"/> threw, so it must accept an object that is only partly started.
+    /// <see cref="OnStart"/> or a later step of the game threw, so it must accept an object that is only partly started.
     /// </summary>
     protected internal virtual void OnShutdown()
     {
