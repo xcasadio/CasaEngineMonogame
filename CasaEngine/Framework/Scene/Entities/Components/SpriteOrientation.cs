@@ -98,6 +98,17 @@ internal static class SpriteOrientation
         return ComputeFacingPlane(mode, world.Translation, component.Scale, new ViewBasis(view.View), verticalAxis);
     }
 
+    /// <summary>True for a finite distance, 0 or more: the values a depth offset takes (ADR-0394).</summary>
+    public static bool IsValidDepthOffset(float value) => float.IsFinite(value) && value >= 0f;
+
+    /// <summary>Distance from the origin of a sprite to the farthest corner of its local bounds, once scaled.</summary>
+    public static float ComputeRadius(in BoundingBox localBounds, Vector2 scale)
+    {
+        return new Vector2(
+            MathF.Max(MathF.Abs(localBounds.Min.X), MathF.Abs(localBounds.Max.X)) * scale.X,
+            MathF.Max(MathF.Abs(localBounds.Min.Y), MathF.Abs(localBounds.Max.Y)) * scale.Y).Length();
+    }
+
     /// <summary>
     /// The bounds of a sprite that faces the camera: they are asked before any view is known, so they hold the sprite turned any
     /// way about its origin.

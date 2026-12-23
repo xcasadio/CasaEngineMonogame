@@ -16,11 +16,12 @@ Tests : ciblés par classe pendant les tâches ; tests graphiques en série, sou
   - tests près du plan proche, avec un sprite face à la caméra, debout et tourné ;
   - `SpriteOrientationTests` et les tests des parties passent sans modification.
   - Fait : `SpriteDepthStep.BringNearer`, qui partage sa réduction et sa translation avec le pas entre les parties. Le plan proche se lit bien dans la projection par `M43 / M33` (perspective, perspective décentrée, orthographique). La réserve laissée devant le plan proche dépend du nombre de parties ; contrôle négatif avec une réserve trop petite : test rouge (la première version de ce test, dans `0009d2b70`, restait verte, contrairement à ce que disait cette note ; corrigé dans le commit suivant). Tests existants de l'orientation et des parties sans modification.
-- [ ] ⏳ 1.2 Ajouter `DepthOffset` aux deux composants et l'appliquer au dessin (design, décisions 2, 5, 6 et 7). Lire dans le code ce qui utilise la profondeur écrite par les sprites, et le noter dans le design. Validation :
+- [ ] 🧪 1.2 Ajouter `DepthOffset` aux deux composants et l'appliquer au dessin (design, décisions 2, 5, 6 et 7). Lire dans le code ce qui utilise la profondeur écrite par les sprites, et le noter dans le design. Validation :
   - tests des entrées envoyées : identiques avec la valeur 0, tri et limites inchangés avec une autre valeur, copie du composant, mode `Planar` sans effet, deux vues ;
   - test d'absence d'allocation ;
   - tests sur carte graphique : bas de l'image sous un sol, cube plus proche et plus lointain que le décalage, image identique avec et sans décalage à l'origine et loin d'elle, `screen_texel_snap`, ordre des parties sur un tour complet ;
   - contrôle négatif : sans le décalage, le test du sol échoue.
+  - Fait : 430 tests ciblés sans carte graphique passent. Ils ont trouvé un défaut, corrigé avant ce commit : en mode `World`, le décalage changeait le Z de tri. Reste : les tests sur carte graphique (`SpriteDepthOffsetGpuTests`, écrits et compilés) et leur contrôle négatif, qui attendent le verrou commun.
 
 ## 2. Format et éditeur
 

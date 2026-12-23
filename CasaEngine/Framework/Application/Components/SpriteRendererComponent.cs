@@ -1606,18 +1606,33 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
     }
 
     /// <summary>
-    /// Queues a sprite that faces the camera (ADR-0391): <paramref name="worldTransform"/> is its plane, not the transform of
-    /// its component. It is drawn on both sides: a camera that looks down steeply sees the back of an upright sprite standing at
-    /// the bottom of its frame. Without a sort key it is ordered by <paramref name="sortZ"/>, then by <paramref name="drawOrder"/>.
+    /// The z that orders a sprite placed by <paramref name="worldTransform"/> when it has no sort key: the one of the middle of
+    /// its picture, as the overloads without an explicit z take it.
+    /// </summary>
+    internal static float ComputeSortZ(SpriteData spriteData, in Matrix worldTransform)
+    {
+        var x = spriteData.PositionInTexture.Width / 2f - spriteData.Origin.X;
+        var y = spriteData.Origin.Y - spriteData.PositionInTexture.Height / 2f;
+        return x * worldTransform.M13 + y * worldTransform.M23 + worldTransform.M43;
+    }
+
+    /// <summary>
+    /// Queues a sprite whose plane <paramref name="worldTransform"/> is computed for the view being drawn, and is not the
+    /// transform of its component: the sprite faces the camera (ADR-0391) or is brought nearer to it (ADR-0394). A sprite that
+    /// faces the camera is <paramref name="twoSided"/>: a camera that looks down steeply sees the back of an upright sprite
+    /// standing at the bottom of its frame. <paramref name="inViewSpace"/> spares a plane the rounding of the world far from its
+    /// origin. Without a sort key it is ordered by <paramref name="sortZ"/>, then by <paramref name="drawOrder"/>.
     /// </summary>
     internal void DrawFacingSprite(Sprite sprite, in Matrix worldTransform, Color color, float colorScale, SpriteBlendMode blendMode,
-        float sortZ, int drawOrder, bool translucent, Rectangle scissorRectangle, bool drawDebug, object screenTexelOwner)
+        float sortZ, int drawOrder, bool translucent, Rectangle scissorRectangle, bool drawDebug, object screenTexelOwner,
+        bool twoSided, bool inViewSpace)
     {
         ValidateColorScale(colorScale);
         DrawSprite(sprite.Texture.Resource, sprite.SpriteData.PositionInTexture, sprite.SpriteData.Origin, Vector2.Zero, 0f, Vector2.One,
             color, 0f, SpriteEffects.None, scissorRectangle, drawDebug, hasSortKey: false, RenderSortKey2D.Default,
             hasWorldTransform: true, in worldTransform, blendMode: blendMode, drawOrder: drawOrder, translucent: translucent,
-            colorScale: colorScale, screenTexelOwner: screenTexelOwner, sortZ: sortZ, screenTexelFromWorldMatrix: true, twoSided: true);
+            colorScale: colorScale, screenTexelOwner: screenTexelOwner, sortZ: sortZ, screenTexelFromWorldMatrix: true,
+            inViewSpace: inViewSpace, twoSided: twoSided);
 
         if (drawDebug && IsDrawCollisionsEnabled)
         {
@@ -1627,13 +1642,13 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
 
     /// <summary>The overload above, ordered by <paramref name="sortKey"/>.</summary>
     internal void DrawFacingSprite(Sprite sprite, in Matrix worldTransform, Color color, float colorScale, in RenderSortKey2D sortKey,
-        SpriteBlendMode blendMode, Rectangle scissorRectangle, bool drawDebug, object screenTexelOwner)
+        SpriteBlendMode blendMode, Rectangle scissorRectangle, bool drawDebug, object screenTexelOwner, bool twoSided, bool inViewSpace)
     {
         ValidateColorScale(colorScale);
         DrawSprite(sprite.Texture.Resource, sprite.SpriteData.PositionInTexture, sprite.SpriteData.Origin, Vector2.Zero, 0f, Vector2.One,
             color, 0f, SpriteEffects.None, scissorRectangle, drawDebug, hasSortKey: true, in sortKey,
             hasWorldTransform: true, in worldTransform, blendMode: blendMode, colorScale: colorScale, screenTexelOwner: screenTexelOwner,
-            screenTexelFromWorldMatrix: true, twoSided: true);
+            screenTexelFromWorldMatrix: true, inViewSpace: inViewSpace, twoSided: twoSided);
 
         if (drawDebug && IsDrawCollisionsEnabled)
         {

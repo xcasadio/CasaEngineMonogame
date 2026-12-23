@@ -151,8 +151,8 @@ public class SpriteRendererComponentPlaneTests
     {
         var probe = new SpriteRendererQueueProbe();
         Sprite sprite = SpriteRendererQueueProbe.CreateSprite(Source, Origin);
-        probe.Renderer.DrawFacingSprite(sprite, in Plane, Color.Red, 2f, SpriteBlendMode.Additive, 77f, 9, true, new Rectangle(9, 9, 9, 9), false, this);
-        probe.Renderer.DrawFacingSprite(sprite, in Plane, Color.Red, 2f, SpriteBlendMode.Additive, 77f, 9, true, new Rectangle(9, 9, 9, 9), false, this);
+        probe.Renderer.DrawFacingSprite(sprite, in Plane, Color.Red, 2f, SpriteBlendMode.Additive, 77f, 9, true, new Rectangle(9, 9, 9, 9), false, this, twoSided: true, inViewSpace: true);
+        probe.Renderer.DrawFacingSprite(sprite, in Plane, Color.Red, 2f, SpriteBlendMode.Additive, 77f, 9, true, new Rectangle(9, 9, 9, 9), false, this, twoSided: true, inViewSpace: true);
         probe.Clear();
 
         probe.Renderer.DrawQuad(sprite.Texture.Resource, Source, Vector2.Zero, Vector3.Up, Vector3.One, Vector3.Zero, Vector3.Right, Color.White, 5f, 0,

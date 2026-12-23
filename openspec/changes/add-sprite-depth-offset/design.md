@@ -52,7 +52,7 @@ La distance du plan proche se lit dans la projection : `M43 / M33`, en perspecti
 
 C'est l'effet même du réglage. Tout objet situé à moins de `D` devant le sprite passe derrière lui à l'image : un petit muret, le pied d'un autre personnage. Le moteur ne peut pas distinguer ce cas du sol.
 
-La documentation donne donc la plus petite valeur utile. Pour une image qui descend de `s` sous un sol plat, avec une caméra inclinée d'un angle `a` vers le bas, en orthographique :
+La documentation donne donc la plus petite valeur utile. Pour une image dont une longueur `s`, mesurée le long de l'image, est sous un sol plat, avec une caméra inclinée d'un angle `a` vers le bas, en orthographique :
 
 | Mode | Décalage nécessaire |
 |---|---|
@@ -67,7 +67,7 @@ Deux sprites avec le même décalage gardent entre eux leur ordre de profondeur 
 
 ### 5. Le tri et l'écriture de profondeur
 
-- `SortZ`, la clé de tri et `DrawOrder` ne changent pas.
+- `SortZ`, la clé de tri et `DrawOrder` ne changent pas. En mode `World`, `SortZ` est le Z du milieu de l'image, pas celui de l'origine du sprite : il est calculé avant l'avance.
 - Un sprite opaque écrit sa profondeur avancée. Ce qui est dessiné après lui est donc comparé à cette profondeur.
 - Un sprite `translucent` utilise la profondeur avancée pour le test et n'écrit rien, comme aujourd'hui.
 
@@ -109,7 +109,10 @@ Un ADR pour les décisions 1, 3, 4 et 8. Il complète l'ADR-0391.
 ## Risks / Trade-offs
 
 - **Valeur trop grande : le sprite passe devant des objets plus proches** → documenté, avec la formule de la plus petite valeur.
-- **Autres lecteurs de la profondeur** (occlusion ambiante, effets plein écran) → la tâche 1.2 vérifie dans le code ce qui lit la profondeur écrite par les sprites, et le note ici.
+- **Autres lecteurs de la profondeur**, lus dans le code à la tâche 1.2 :
+  - `LayeredViewPipeline` redessine la profondeur des sprites (`SpriteRendererComponent.FlushDepth`) pour la composer avec la 3D. Elle vient des mêmes entrées, donc elle contient le décalage. C'est voulu.
+  - L'occlusion ambiante lit `SceneDepthPrepass`, où seuls les maillages statiques et skinnés écrivent. Les sprites n'y sont pas, avec ou sans décalage.
+  - Ce qui est dessiné après les sprites dans la même cible est testé contre leur profondeur avancée (décision 5).
 - **Conflits avec les deux changements ouverts sur les mêmes composants** → exécution l'une après l'autre.
 
 ## Migration Plan

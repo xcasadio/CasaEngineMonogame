@@ -26,16 +26,22 @@ public sealed class SpriteOrientationGpuTests
     private static readonly Color[] PartColors = [new(200, 30, 30), new(30, 200, 30), new(30, 30, 220), new(200, 200, 30)];
 
     [GpuTheory]
-    [InlineData(SpriteOrientationMode.World, 5f, false)]
-    [InlineData(SpriteOrientationMode.World, 15000f, false)]
-    [InlineData(SpriteOrientationMode.FaceCamera, 5f, false)]
-    [InlineData(SpriteOrientationMode.FaceCamera, 400f, false)]
-    [InlineData(SpriteOrientationMode.FaceCamera, 15000f, false)]
-    [InlineData(SpriteOrientationMode.FaceCameraUpright, 5f, false)]
-    [InlineData(SpriteOrientationMode.FaceCameraUpright, 15000f, false)]
-    [InlineData(SpriteOrientationMode.World, 400f, true)]
-    [InlineData(SpriteOrientationMode.FaceCameraUpright, 400f, true)]
-    public void TheHighestPart_StaysInFront_WhileTheCameraGoesRound(SpriteOrientationMode mode, float distance, bool orthographic)
+    [InlineData(SpriteOrientationMode.World, 5f, false, 0f)]
+    [InlineData(SpriteOrientationMode.World, 15000f, false, 0f)]
+    [InlineData(SpriteOrientationMode.FaceCamera, 5f, false, 0f)]
+    [InlineData(SpriteOrientationMode.FaceCamera, 400f, false, 0f)]
+    [InlineData(SpriteOrientationMode.FaceCamera, 15000f, false, 0f)]
+    [InlineData(SpriteOrientationMode.FaceCameraUpright, 5f, false, 0f)]
+    [InlineData(SpriteOrientationMode.FaceCameraUpright, 15000f, false, 0f)]
+    [InlineData(SpriteOrientationMode.World, 400f, true, 0f)]
+    [InlineData(SpriteOrientationMode.FaceCameraUpright, 400f, true, 0f)]
+    //  Brought nearer as a whole by a depth offset (ADR-0394).
+    [InlineData(SpriteOrientationMode.World, 400f, false, 100f)]
+    [InlineData(SpriteOrientationMode.World, 15000f, false, 4000f)]
+    [InlineData(SpriteOrientationMode.FaceCamera, 5f, false, 1000f)]
+    [InlineData(SpriteOrientationMode.FaceCamera, 400f, true, 100f)]
+    [InlineData(SpriteOrientationMode.FaceCameraUpright, 15000f, false, 4000f)]
+    public void TheHighestPart_StaysInFront_WhileTheCameraGoesRound(SpriteOrientationMode mode, float distance, bool orthographic, float depthOffset)
     {
         GpuDeviceHost.Instance.Invoke(() =>
         {
@@ -43,6 +49,7 @@ public sealed class SpriteOrientationGpuTests
             //  Far from the origin of the world, where its coordinates are rounded the most.
             scene.Rig.Root.LocalPosition = new Vector3(5000f, 800f, -3000f);
             scene.Rig.Sprite.OrientationMode = mode;
+            scene.Rig.Sprite.DepthOffset = depthOffset;
             //  The sprite covers the whole frame at every distance: 8 texels, eight times the frame, for the world mode leans.
             float scale = 8f * 2f * distance * MathF.Tan(FieldOfView * 0.5f) / 8f;
             scene.Rig.Sprite.LocalScale = new Vector3(scale, scale, 1f);
@@ -153,7 +160,7 @@ public sealed class SpriteOrientationGpuTests
         });
     }
 
-    private sealed class Scene : IDisposable
+    internal sealed class Scene : IDisposable
     {
         private readonly List<IDisposable> _resources = new();
         private readonly GraphicsDevice _device = GpuDeviceHost.Instance.GraphicsDevice;
@@ -172,11 +179,17 @@ public sealed class SpriteOrientationGpuTests
 
         public AnimatedSpriteRig Rig { get; }
 
-        public Sprite CreateSprite(int size, Color color)
+        public Sprite CreateSprite(int size, Color color) => CreateSprite(size, (_, _) => color);
+
+        public Sprite CreateSprite(int size, Func<int, int, Color> texel)
         {
             var texture = new Texture2D(_device, size, size, false, SurfaceFormat.Color);
             var data = new Color[size * size];
-            Array.Fill(data, color);
+            for (int index = 0; index < data.Length; index++)
+            {
+                data[index] = texel(index % size, index / size);
+            }
+
             texture.SetData(data);
             _resources.Add(texture);
             Sprite sprite = SpriteRendererQueueProbe.CreateSprite(new Rectangle(0, 0, size, size), new Point(size / 2, size / 2));
