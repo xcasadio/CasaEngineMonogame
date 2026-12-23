@@ -1,7 +1,7 @@
 # UI screens architecture
 
 > **Status:** Implemented
-> **Verified against:** `6ca39ee7d`
+> **Verified against:** `6ca39ee7d`; parameters of a screen: the change `add-ui-screen-open-parameters`, 2026-12-23
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How the runtime hosts MGUI: one `UIRoot` per view with a `ScreenStack`, the CasaEngine-owned MonoGame backend under `Backend/MonoGame/`, the order of UI update and draw in a frame, the state of the `GraphicsDevice` around the UI, who owns and disposes what, how a `.uiscreen` loads, and where the code breaks the rules of `AGENTS.md` section 9.
 > **Code:** `CasaEngine/Framework/UI/`, `CasaEngine/Framework/UI/MGUI/`, `CasaEngine/Framework/UI/Backend/MonoGame/` (`CasaDesktopRuntime`, `CasaDrawTransaction`, `CasaDrawStateController`, `CasaMonoGameRenderInterop`, `CasaClipManager`, `CasaRuntimeBackendServices`, `CasaRenderSurfaceAdapter`, `CasaGameRenderHost`, `Assets/CasaUIAssetProvider`, `Primitives/`), `CasaEngine/Framework/Application/CasaEngineGame.cs`, `CasaEngine/Framework/Application/GameManager.cs`, `CasaEngine/Framework/Rendering/RenderPipeline.cs`, `CasaEngine/Framework/Rendering/DefaultUICompositionService.cs`, `CasaEngine.AposShapes/`
@@ -84,7 +84,7 @@ The three readers of the envelope inside the editor (`UIScreenEditorSession`, `U
 
 - **Creation of a root:** `CasaEngineGame.OnViewAddedCreateUIRuntime` calls `UIViewRuntimeFactory.Create` (`MguiViewRuntimeFactory` returns `new UIRoot(game, surface, runtimeContext)`).
 - **First screen:** `GameManager.UpdateWorld`, after `WorldLoaded`, calls `OpenFirstScreen(policy, FirstScreenName, CreateDataDrivenScreen)`.
-- **Screens from data:** `GameManager.CreateDataDrivenScreen` builds a `DataDrivenScreen` with `CreateScreenActionContext`; the `open_screen` action, the `OpenScreen` and `PlayVideo` cutscene actions go through it.
+- **Screens from data:** `GameManager.CreateDataDrivenScreen` builds a `DataDrivenScreen` with `CreateScreenActionContext`; the `open_screen` action, the `OpenScreen` and `PlayVideo` cutscene actions go through it. The first two can give values to the parameters of the screen (ADR-0413); `GameManager.ReadScreenParameters` reads the declaration to check them.
 - **Screens from code:** `IUIViewRuntime.PushScreen`, `GameScreenManager.PushScreenToActiveView`.
 - **World UI:** `World.RegisterWorldUI`.
 - **Window UI:** `CasaEngineGame.SetWindowUI`.
@@ -96,7 +96,7 @@ The three readers of the envelope inside the editor (`UIScreenEditorSession`, `U
 
 **A screen.** `Push` calls `Initialize(root)` once (only if the screen is not already in the list), registers its windows on the desktop, adds it to the list, calls `Show`. `Pop`, `Remove` and `Clear` remove it from the list, call `Hide`, then take its windows off the desktop. A `XamlUIScreenBase` builds its window in `OnInitialize` through `BuildWindow(desktop)`, which loads the XAML and calls `OnWindowLoaded`.
 
-**A `DataDrivenScreen`.** `LoadWindow` holds the fonts (before the XAML loads, because a text element resolves its family during the load), opens a video creation scope when the provider offers one, and loads the XAML. `OnWindowLoaded` then, in order: collects the `Video` elements, refuses an envelope with format errors, registers the commands (checking each action), resolves the cancel, move and open commands, finds what the screen remembers, collects the focus candidates, checks the buttons and videos, resolves the focus markers, reads the selectors and the input binding rows, prepares the design scale or the fill, sets the wrap pending, and starts the open command. A failure anywhere throws `InvalidOperationException` naming the envelope; `GameManager.PushNewScreen` or the code that built the screen disposes it. After the push, `Hide` disposes it (or the end of the running command does, when the command itself closed the screen).
+**A `DataDrivenScreen`.** `LoadWindow` holds the fonts (before the XAML loads, because a text element resolves its family during the load), opens a video creation scope when the provider offers one, and loads the XAML. `OnWindowLoaded` then, in order: collects the `Video` elements, refuses an envelope with format errors, resolves the values of its parameters and shows their markers (`ScreenParameters`), registers the commands (checking each action), resolves the cancel, move and open commands, finds what the screen remembers, collects the focus candidates, checks the buttons and videos, resolves the focus markers, reads the selectors and the input binding rows, prepares the design scale or the fill, sets the wrap pending, and starts the open command. A failure anywhere throws `InvalidOperationException` naming the envelope; `GameManager.PushNewScreen` or the code that built the screen disposes it. After the push, `Hide` disposes it (or the end of the running command does, when the command itself closed the screen).
 
 **The draw transaction.** `CasaDesktopRuntime` creates its `CasaDrawTransaction` on the first `BeginDrawTransaction` and reuses it: `Rearm` puts it back in the state of a new one (ADR-0097). One transaction is open at a time; a second request throws. `Dispose` of the transaction ends the open batch and closes it, also when the end throws.
 
@@ -161,6 +161,7 @@ sequenceDiagram
 - **`UIFontRegistry`.** Counts holders per font. When the last holder leaves, the asset handle is disposed and the font stays on the text engines until the asset manager frees it. `OnFontDisposed` keeps an entry that still has holders (D16).
 - **Providers.** `CasaUIAssetProvider.TryResolveImage` adds to `_heldSprites` and `_heldSpriteData` at each call and has no cache; the lists are released at `Dispose` or `ReleaseHeldAssets` (D14). Animations and videos are cached by name.
 - **Pools and buffers.** `CasaRenderTargetPool` pools render targets for mask clips (at most 16 in all, 4 per key). `CasaDrawTransaction` keeps its textured-triangle buffers and its clip slots across uses. `DataDrivenScreen` keeps its lists and clears them.
+- **Values of the parameters.** They belong to the `DataDrivenScreen`, not to the envelope, which two open screens can share. `ScreenMemory` keys what `remember_state` keeps by the id of the asset and these values.
 - **Static state.** `CasaMonoGameRenderInterop` keeps static dictionaries of states; `CustomDepthStencilMap` has no bound.
 - **`WorldUIComponent`** owns its `RenderTargetSurface` and disposes it. It does not own the `UIView` set on it: the demo's `Clean` disposes the component but not the `UIRoot` it created.
 
@@ -185,7 +186,7 @@ No threading found. `rg` for `Thread`, `Task`, `lock`, `Interlocked`, `async` an
 
 ## Serialization
 
-A `.uiscreen` is a JSON object read by `UIScreenAsset.Load`. Keys: `source_xaml_file`, `theme_name`, `preview_resolution`, `design_time_data_file`, `resource_files`, `is_modal`, `fill_view`, `default_focus`, `fonts`, `ui_commands` (`name`, `actions`: `type`, `target`, and for `fade_screen` `layer`, `blend_mode`, `from`, `to`, `duration_seconds`), `focus_wrap`, `cancel_command`, `move_command`, `on_open_command`, `focus_markers` (`element`, `marker`).
+A `.uiscreen` is a JSON object read by `UIScreenAsset.Load`. Keys: `source_xaml_file`, `theme_name`, `preview_resolution`, `design_time_data_file`, `resource_files`, `is_modal`, `fill_view`, `default_focus`, `fonts`, `ui_commands` (`name`, `actions`: `type`, `target`, and for `fade_screen` `layer`, `blend_mode`, `from`, `to`, `duration_seconds`), `focus_wrap`, `cancel_command`, `move_command`, `on_open_command`, `focus_markers` (`element`, `marker`), `parameters` (`name`, `default`, `options`: `value`, `markers`). `default_focus`, `on_open_command`, the `setting` of a selector or of `input_binding_rows` and the `target` of `reset_setting` also take `{ "parameter", "values" }`, and `open_screen` takes `parameters`.
 
 - Base fields are read directly; a wrong JSON type throws and `AssetLoader` logs it without the field name (D15).
 - Every other field is read with a type check. A wrong type adds a sentence to `CommandFormatErrors`, and `DataDrivenScreen` refuses the envelope at load. A value left out keeps its default.
@@ -261,3 +262,4 @@ Rules: `AGENTS.md` section 9.3 (no LINQ, closures, per-frame lists or strings in
 - [ADR-0097](../decisions/0097-desktop-runtime-owns-its-draw-transaction.md): one transaction per runtime.
 - [ADR-0277](../decisions/0277-the-screen-preview-shows-a-screen-at-the-chosen-window-size-and-design-scale.md), [0278](../decisions/0278-a-screen-may-fill-the-view-in-design-pixels.md), [0279](../decisions/0279-the-screen-preview-holds-the-bitmap-fonts-a-screen-declares.md): preview and fill.
 - [ADR-0309](../decisions/0309-a-ui-frame-lays-out-the-screens-changes-before-it-is-drawn.md), [0312](../decisions/0312-the-ui-is-laid-out-just-before-it-is-drawn.md): place of the layout pass.
+- [ADR-0413](../decisions/0413-a-data-driven-screen-declares-the-parameters-it-is-opened-with.md): parameters of a data-driven screen.

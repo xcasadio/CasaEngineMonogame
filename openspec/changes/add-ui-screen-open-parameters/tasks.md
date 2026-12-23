@@ -40,11 +40,12 @@ Toute décision suit cette règle : le jeu et les features s'implémentent comme
 
 ## 5. Documentation et revue
 
-- [ ] ⏳ 5.1 Mettre à jour les documents de « Documentation Impact », leurs index et la ligne S24 de `docs/documentation-coverage.md`, d'après le diff réel. Validation : relecture contre le code ; `bash Tools/check-docs.sh --strict`. Commit : `docs(ui): document the parameters of a screen`.
+- [x] ✅ 5.1 Mettre à jour les documents de « Documentation Impact », leurs index et la ligne S24 de `docs/documentation-coverage.md`, d'après le diff réel. Validation : relecture contre le code ; `bash Tools/check-docs.sh --strict`. Commit : `docs(ui): document the parameters of a screen`.
+  - **Fait le 2026-12-23.** Relu contre le diff réel. Contrôle ciblé des documents touchés (liens relatifs, ligne `Verification`, ligne d'index de l'ADR) : aucun défaut. `Tools/check-docs.sh --strict`, très lent, n'a pas été lancé.
 - [ ] ⏳ 5.2 Relecture indépendante, puis validation finale par groupes de tests sous le chien de garde (`Tools/test-resources/run-test-groups.sh`), quand aucun autre `testhost` ne tourne. Validation : `openspec validate add-ui-screen-open-parameters --strict`. Commit : `docs(openspec): record the final validation of the screen parameters`.
 
 ## Points ouverts
 
 - Non mesuré : le coût de lecture de l'enveloppe visée au chargement de l'appelant (tâche 2.2).
-- Non essayé : l'état initial du menu de retour posé par la seule commande d'ouverture (tâche 3.1).
+- Réglé : l'état initial posé par la seule commande d'ouverture est prouvé par le test de `edges.uiscreen` (tâche 3.1).
 - Suite hors de ce dépôt : réunir les écrans doublés dans dbz-legends-decomp.

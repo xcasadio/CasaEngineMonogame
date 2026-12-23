@@ -1,7 +1,7 @@
 # Cutscene editor
 
 > **Status:** Implemented
-> **Verified against:** `738f78376`
+> **Verified against:** `738f78376`; `OpenScreen.parameters`: the change `add-ui-screen-open-parameters`, 2026-12-23, by tests
 > **Verification:** manual check missing
 > **Summary:** The editor for `.cutscene` assets: an action outliner, typed Inspector fields, structure editing, a timeline projection with a row per role, placement in time, row change, multiple selection, the roles, the `Event` and `WaitSignal` actions, the entity gestures and the presence actions of a cutscene, and a transport-driven preview in an isolated world.
 > **Code:** `CasaEngine.EditorServices/Cutscenes/`, `CasaEngine.Editor/Controls/CutsceneAssetInspectorPanel.cs`, `CutsceneOutlinerPanel*.cs`, `CutsceneDetailsPanel.cs`, `CutsceneTimelinePanel.cs`, `Controls/Cutscenes/`, `CasaEngine.Editor/Runtime/CutscenePreviewSession.cs`, `CasaEngine.Editor/Controls/ComponentEditors/CutsceneBindingComponentEditor.cs`, `CasaEngine.Editor/GameEditor.cs` (`TryOpenCutsceneAsset`, `TrySaveCutsceneDocument`), `CutsceneSaveGuard`, `WorldViewportPanel.SetLookThroughCamera`, `CutsceneDirector`
@@ -532,9 +532,12 @@ The fields of each action type, in the order of the Inspector:
 | `FadeMusic` | `target_volume`, `duration_seconds` |
 | `FadeScreen` | `Color` (`r`, `g`, `b`), `duration_seconds`, `blend_mode`, `from`, `to`, `layer`, `wipe_edge`, `wipe_from`, `wipe_to`, `mask`, `mask_from`, `mask_to`, `mask_softness`, `mask_invert` |
 | `FadeScreenFrames` | `from`, `to`, `frames`, `layer`, `blend_mode`, `wipe_edge`, `wipe_from`, `wipe_to` |
-| `OpenScreen`, `PlayVideo` | `target` (a screen) |
+| `OpenScreen` | `target` (a screen), `parameters` |
+| `PlayVideo` | `target` (a screen) |
 | `ChangeWorld` | `target` (a world) |
 | `ExitOnInput` | `mapping`, `inputs`, `next_cutscene` |
+
+The `parameters` of `OpenScreen` (ADR-0413) are one list per parameter the chosen screen declares: `(default: x)`, which writes nothing, then its values. A value the screen does not take is shown as `(missing)`. A text field of `name=value` entries separated by commas shows as well when the screen cannot be read or does not declare one of the names given: nothing is dropped. The outliner shows the values after the name of the screen, as in `OpenScreen  Buttons (player=two)`.
 
 #### Written form of references
 

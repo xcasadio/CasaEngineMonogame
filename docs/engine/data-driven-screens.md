@@ -1,12 +1,12 @@
 # Data-driven screens
 
 > **Status:** Implemented
-> **Verified against:** `1b3c049a7`; section "Buttons of a player": `cb1253824`
+> **Verified against:** `1b3c049a7`; section "Buttons of a player": `cb1253824`; section "Screens opened with parameters": the change `add-ui-screen-open-parameters`, 2026-12-23
 > **Verification:** manual check missing
 > **Summary:** How a project with no gameplay DLL opens XAML screens, wires buttons to data-declared command actions, navigates with a UI input mapping, fades, animates its elements, plays named animation trees, starts commands on inputs, plays videos, chains timed screens from a startup cutscene and offers an options menu bound to the player settings.
 > **Code:** `CasaEngine/Framework/UI/DataDrivenScreen.cs`, `CasaEngine/Framework/UI/MGUI/UIScreenAsset.cs`, `CasaEngine/Framework/UI/ScreenSelectors.cs`, `CasaEngine/Framework/UI/ScreenInputBindingRows.cs`, `CasaEngine/Framework/UI/UINavigationInput.cs`, `GameManager.OpenFirstScreen`
 
-The system as a whole (stack, bases, world UI, scaling) is in [UI screens](ui-screens.md); this page is the data-driven part. A project with no gameplay DLL can open a XAML screen, wire its buttons to actions and change world from its data alone. The decisions are ADR-0078, ADR-0079, ADR-0080, ADR-0081, ADR-0082, ADR-0334, ADR-0335, ADR-0336, ADR-0337, ADR-0338, ADR-0393, ADR-0397 and ADR-0398. `Projects/SampleProject` is the working example, and `Projects/PixelUiSample` adds a design resolution, a bitmap font, its own keys, a screen fade, a subtractive image, a fade when a screen opens, choices that fade and slide in after it, a marker on the focused button hidden during waits, several inputs per action, a title that navigates up and down only, an options menu and a screen that exchanges the buttons of a player.
+The system as a whole (stack, bases, world UI, scaling) is in [UI screens](ui-screens.md); this page is the data-driven part. A project with no gameplay DLL can open a XAML screen, wire its buttons to actions and change world from its data alone. The decisions are ADR-0078, ADR-0079, ADR-0080, ADR-0081, ADR-0082, ADR-0334, ADR-0335, ADR-0336, ADR-0337, ADR-0338, ADR-0393, ADR-0397, ADR-0398 and ADR-0413. `Projects/SampleProject` is the working example, and `Projects/PixelUiSample` adds a design resolution, a bitmap font, its own keys, a screen fade, a subtractive image, a fade when a screen opens, choices that fade and slide in after it, a marker on the focused button hidden during waits, several inputs per action, a title that navigates up and down only, an options menu and a screen that exchanges the buttons of a player.
 
 A project with a DLL keeps every existing path: a `XamlUIScreenBase` subclass reads none of the fields below. `FirstScreenName` applies to every project, though: a value left in a project with a DLL opens that screen, and one that names no screen stops the game when the first world loads.
 
@@ -53,6 +53,7 @@ A `.uiscreen` has optional fields besides its XAML source. A field left out keep
 - `on_open_command`: the name of a command that starts when the screen loads, before its first frame. It accepts only `play_sound`, `fade_screen`, `wait_fade`, `animate`, `wait_animations` and `play_animation`: the screen is not on the stack yet, so anything else is refused at load (ADR-0082, ADR-0334, ADR-0345). A `wait_fade` or a `wait_animations` here blocks the screen until the fade ends, like any wait. A fade started here shows `from` on its first frame on a project's first screen only: a screen opened by `open_screen` opens on a frame with a normal elapsed time, so its fade shows a first step at once, see [Fades](#fades). The command starts at load because every way of opening a screen goes through it, so the fade runs from the frame the screen opens, whichever way it opened. A first screen gets its first `Update` before its first frame, and a screen opened by `open_screen` gets it on the frame it opens, inside the loop that ran the action, except when the same list of actions closes the screen that opens it (D10, see [Limits](#limits)). Whether the window of a screen opened by `open_screen` is first drawn on the frame of the action or on the next one is an open question, see [Limits](#limits).
 - `ui_animations`, `input_commands`: named animations and inputs that start commands. See [Screen animations and input commands](#screen-animations-and-input-commands).
 - `input_binding_rows`: rows that exchange the gamepad buttons of a player. See [Buttons of a player](#buttons-of-a-player).
+- `parameters`: the values the screen can be opened with. See [Screens opened with parameters](#screens-opened-with-parameters).
 - `selectors`, `remember_state`: elements that pick one option among several, and a screen that finds its focus again. See [Options menus](#options-menus).
 - `focus_markers`: pairs `{ "element": "btnStart", "marker": "cursorStart" }` of XAML names. The marker is visible only while the element holds the keyboard focus, and it keeps its place when hidden. A marker can sit beside its button on a `Canvas` or inside the button, and one element can have several markers. The load refuses a marker named by two pairs, because only the last pair would drive it, and a marker that is, or contains, the element of any pair, its own or another one: hiding it would hide that element too and take its keyboard input. `CanHandleInputsWhileHidden` does not lift this refusal (ADR-0082).
 - `hide_focus_markers_while_blocked`: `true` hides every marker of `focus_markers` while a list of this screen waits, see [Fades](#fades). `false` by default, and written back only when `true` (ADR-0335).
@@ -71,7 +72,7 @@ A command runs its actions in order, on the `Update` that follows the click or t
 
 | `type` | `target` | Effect |
 |---|---|---|
-| `open_screen` | Screen asset name or id | Opens a new screen on top of the others |
+| `open_screen` | Screen asset name or id | Opens a new screen on top of the others, with the values of its optional `parameters`. See [Screens opened with parameters](#screens-opened-with-parameters) |
 | `close_screen` | None | Closes the screen running the action |
 | `change_world` | World file, as written in the catalogue | Loads that world. Its screens close with the old view |
 | `play_sound` | Sound asset name or id | Plays the sound. It goes on after the screen closes. A sound with an `exclusion_group` stops the voices of that group (ADR-0083) |
@@ -83,7 +84,7 @@ A command runs its actions in order, on the `Update` that follows the click or t
 | `play_animation` | Name of an animation declared in `ui_animations` | Starts the animation and goes on at once. See [Screen animations and input commands](#screen-animations-and-input-commands) |
 | `save_settings` | None | Writes the player settings to their file, then runs the command of the result. See [Options menus](#options-menus) |
 | `reload_settings` | None | Gives the player settings the values of their file, then runs the command of the result |
-| `reset_setting` | Name of a declared player setting | Gives that setting its declared default back. Nothing is written |
+| `reset_setting` | Name of a declared player setting, or one per value of a parameter | Gives that setting its declared default back. Nothing is written |
 
 ## Fades
 
@@ -546,7 +547,36 @@ The menus read their own copy of their mapping, so an exchange never changes the
 
 ### Coming back to a screen
 
-With `"remember_state": true`, a screen that opens again during the same run of the game gives the focus to the last named element that held it, and its `state` selectors their last option. An element that cannot take the focus any more leaves it to `default_focus`. Nothing is written to disk: the next launch starts over. Only the screens the game opens from data have this memory: a screen built by code with a `UIScreenActionContext` of its own is refused at load.
+With `"remember_state": true`, a screen that opens again during the same run of the game gives the focus to the last named element that held it, and its `state` selectors their last option. An element that cannot take the focus any more leaves it to `default_focus`. Nothing is written to disk: the next launch starts over. A screen with `parameters` has one memory per set of values. Only the screens the game opens from data have this memory: a screen built by code with a `UIScreenActionContext` of its own is refused at load.
+
+## Screens opened with parameters
+
+One file can serve several uses (ADR-0413): the screen declares its parameters, and whoever opens it gives their values. `Projects/PixelUiSample/Screens/buttons.uiscreen` serves two players, and `edges.uiscreen` arrives in two ways.
+
+```json
+"parameters": [
+  { "name": "player", "default": "one",
+    "options": [ { "value": "one", "markers": [ "titlePlayer1" ] },
+                 { "value": "two", "markers": [ "titlePlayer2" ] } ] }
+],
+"input_binding_rows": {
+  "setting": { "parameter": "player", "values": { "one": "input.player1", "two": "input.player2" } }
+}
+```
+
+```json
+{ "type": "open_screen", "target": "Buttons", "parameters": { "player": "two" } }
+```
+
+- `options`: at least two values. `default` is one of them: a parameter that is not given takes it, as when the screen is `FirstScreenName` or is opened by code without values.
+- `markers`: elements of the XAML shown for this value only. Hidden, they keep their place.
+- `{ "parameter", "values" }` replaces the text of these fields only: `default_focus`, `on_open_command`, the `setting` of `input_binding_rows` and of a selector, and the `target` of `reset_setting`. `values` has a text for each value of the parameter.
+- The values are set before the `on_open_command` and the first frame, and do not change until the screen closes. A command that sets a state without an animation uses `animate` with a `duration_seconds` of 0.
+- Every value is checked when the screen loads, not only the one it was opened with.
+- The values an `open_screen` gives are checked when the screen that holds the action loads. Only the declaration of the other screen is read.
+- The `OpenScreen` action of a cutscene takes the same `parameters`, checked when the action runs.
+- `change_world` transmits no value: the startup cutscene of a world opens its screen with the values it needs.
+- From code: a constructor of `DataDrivenScreen` takes the values. A `UIScreenActionContext` built by code needs `OpenScreenWithParameters` and `ReadScreenParameters` for the screens that give some.
 
 ## Timed screens from a cutscene
 
@@ -584,7 +614,7 @@ Four actions join `Wait`, `FadeScreen` and the others in a `.cutscene`. Every fi
 |---|---|---|
 | `WaitFrames` | `frames` | `frames` is missing, not an integer or negative |
 | `FadeScreenFrames` | `from`, `to`, `frames`, `layer`, `blend_mode`; optional wipe: `wipe_edge`, `wipe_from`, `wipe_to` | `wipe_edge` is not an exact name of `ScreenWipeEdge` (`Left`, `Right`, `Top`, `Bottom`), `wipe_from` or `wipe_to` is not a number from 0 to 1, one of them is missing while `wipe_edge` is given, or one is given without `wipe_edge`; a colour is not `[r, g, b]` or `[r, g, b, a]` of integers from 0 to 255, `layer` or `blend_mode` is not an exact name of `ScreenEffectLayer` (`BelowUI`, `AboveUI`) or `SpriteBlendMode` (`Opaque`, `AlphaBlend`, `Additive`, `Subtractive`), or `frames` is missing, not an integer or negative |
-| `OpenScreen` | `target`: a screen asset name or id | `target` is missing, empty, blank or not text |
+| `OpenScreen` | `target`: a screen asset name or id; optional `parameters`, an object of texts | `target` is missing, empty, blank or not text; `parameters` is not an object, or one of its values is not text |
 | `ChangeWorld` | `target`: a world file name, as written in the catalogue | `target` is missing, empty, blank or not text |
 
 Without the fourth value a colour has an alpha of 255, like the `fade_screen` of a screen.
@@ -592,7 +622,7 @@ Without the fourth value a colour has an alpha of 255, like the `fade_screen` of
 At run time:
 
 - `OpenScreen` pushes the data-driven screen on the active UI view, like `FirstScreenName`, and leaves the open-once rule of `FirstScreenName` alone. Under external view management, in the editor, it opens nothing, logs it and completes.
-- `OpenScreen` fails the play when the project has no such screen, when no active view hosts a UI, or when the world has no game. `ChangeWorld` fails the play when the project has no such world, or when the world has no game. The reason is logged once as an error, the director's state becomes `Failed`, and `Ended` is raised.
+- `OpenScreen` fails the play when the project has no such screen, when the screen does not declare a parameter it is given or does not take its value, when no active view hosts a UI, or when the world has no game. `ChangeWorld` fails the play when the project has no such world, or when the world has no game. The reason is logged once as an error, the director's state becomes `Failed`, and `Ended` is raised.
 - `ChangeWorld` requests the world with `GameManager.SetWorldToLoad` and completes at once. The world changes at the next `UpdateWorld`. If the cutscene still plays then, clearing the old world stops it and `Ended` is raised with `Stopped`. It has no guard for the editor's simulation.
 - `FadeScreenFrames` completes at once when the game has no screen effect service.
 - With `wipe_edge`, `FadeScreenFrames` is a wipe ([ADR-0172](../decisions/0172-a-frame-fade-can-sweep-the-screen-from-an-edge.md)): the overlay covers only a band of the view that touches that edge, `wipe_from` of the view at frame 0 and `wipe_to` on the last frame, interpolated by k/N like the colour. A band of 0 draws nothing. For instance `"wipe_edge": "Left", "wipe_from": 0, "wipe_to": 1` with an opaque black covers the view from the left over N frames, and `"wipe_from": 1, "wipe_to": 0` uncovers it towards the left. Without `wipe_edge` the overlay covers the whole view. The next `FadeScreen`, `FadeScreenFrames` without a wipe or `fade_screen` covers the whole view again.
@@ -721,6 +751,9 @@ Invalid data throws an `InvalidOperationException` when the screen opens, naming
 - an option whose `marker` the XAML does not declare, is already used by another option or by `focus_markers`, or is or contains a selector or an option button; a `focus_markers` marker that is or contains one; one whose `button` is not a `Button`, has a `CommandName`, is a selector or already chooses another option; one whose `command` is not declared, or whose selector is not a `Button` or already has a `CommandName`; one with an `available_when` other than `gamepad_connected` from 1 to 4;
 - an `input_binding_rows` in a project with no `UIInputMapping` or no player settings, or on a setting that is not declared or not of the type `input_bindings`; a button of the setting with no row, or in two rows; an action with no image, an image for an unknown action, or an image that cannot be found;
 - a row whose `element` is not a `Button` that can take the focus, has a `CommandName`, or is also a selector, one of its buttons or another row; whose `image` is not an `Image` or is that of another row; whose `held_marker` is already shown and hidden by something else, or is or contains a row or its image; whose button or image is, or is inside, a marker of `focus_markers` or of a selector; whose animation is not declared, never ends, has a `completed_command` or belongs to another row;
+- a parameter without a name, declared twice, with fewer than two options, with a value missing or repeated, or with a `default` that is not one of its values; a value given that the screen does not take; a marker of a value that the XAML does not declare, or that another value, `focus_markers`, a selector or a row already shows and hides;
+- a `{ "parameter", "values" }` on a parameter that is not declared, without a text for one of its values or with one for another value; a `default_focus` hidden by a marker for one of the values that name it; a row inside a marker of a parameter;
+- an `open_screen` that gives a parameter or a value the other screen does not take, or `parameters` on another action;
 - a `save_settings`, `reload_settings` or `reset_setting` in a project with no player settings, or a `reset_setting` on a setting that is not declared;
 - a `save_settings` or a `reload_settings` that is not the last action of its list, has a target, names a result command that is not declared, or has one after `open_screen`, `close_screen`, `change_world` or `quit`; a `not_found_command` on `save_settings`;
 - a `remember_state` or a `wrap` that is not a boolean, or a `remember_state` in a host that keeps no memory.

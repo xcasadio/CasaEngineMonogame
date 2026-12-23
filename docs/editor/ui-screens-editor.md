@@ -1,7 +1,7 @@
 # UI screen editor
 
 > **Status:** Partial
-> **Verified against:** `6ca39ee7d`
+> **Verified against:** `6ca39ee7d`; parameters of the preview: the change `add-ui-screen-open-parameters`, 2026-12-23, by tests
 > **Verification:** code, build, editor, manual check missing
 > **Summary:** How to open, edit, preview and save a UI screen (`.uiscreen` and its XAML) in the editor: the four panels, the commands that exist, what a save writes, undo and redo, the remote commands, and the known defects of the tool. The Export PNG button, the close questions and the reload from disk were read in the code and not replayed.
 > **Code:** `CasaEngine.Editor/Controls/UIScreenPreviewPanel.cs`, `UIScreenHierarchyPanel.cs`, `UIScreenInspectorPanel.cs`, `UIScreenToolboxPanel.cs`, `CasaEngine.Editor/GameEditor.cs`, `CasaEngine.Editor/Remote/EditorRemoteScreenCommands.cs`, `CasaEngine.EditorServices/ScreenEditor/`
@@ -43,7 +43,8 @@ The tab title is the asset name, followed by ` *` while the document is modified
 
 - a line `<.uiscreen file> -> <xaml file>`;
 - the resolution presets **1280×720**, **1920×1080**, **375×667**, **768×1024**;
-- **Grid** and **Snap** toggles (snap step 32 design pixels), the zoom buttons **-**, the zoom value (**100%**) and **+** (step 25%, from 25% to 400%), and **Export PNG**.
+- **Grid** and **Snap** toggles (snap step 32 design pixels), the zoom buttons **-**, the zoom value (**100%**) and **+** (step 25%, from 25% to 400%), and **Export PNG**;
+- for a screen that declares `parameters` (ADR-0413), one button per parameter with its value, the default at first. A click chooses the next value: the preview shows the elements of that value. The choice is kept while the document stays open, changes neither the document nor the history, and runs no command, so the effect of the `on_open_command` does not show.
 
 Under the drawing, a status line, for example `Loaded main-menu.xaml. Preview: 1920×1080, UI ×1, zoom 100%`, then `Preview rebuilt.` or `Preview refreshed.` after an edit. A load or build error is shown in the panel with a **Copy error** button.
 
