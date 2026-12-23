@@ -3,6 +3,8 @@ using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.History;
 using CasaEngine.Editor.Inspector;
 using CasaEngine.Engine.Environment;
+using CasaEngine.Engine.Geometry;
+using CasaEngine.Engine.Physics;
 using CasaEngine.EditorServices.History;
 using CasaEngine.Framework.Assets.Animations;
 using CasaEngine.Tests.ContentBrowser;
@@ -61,7 +63,6 @@ public sealed class Animation2dInspectorPanelTests : IDisposable
 
     private Rig Open(bool withContent = true)
     {
-        var harness = ContentBrowserViewTestHarness.Create(900, 900, surfaceHeight: 1600);
         var animation = new Animation2dData { Name = "walk" };
         if (withContent)
         {
@@ -72,11 +73,17 @@ public sealed class Animation2dInspectorPanelTests : IDisposable
             animation.Tracks.Add(track);
         }
 
+        return Open(animation, Path.Combine(_projectDirectory, "walk.anim2d"));
+    }
+
+    private static Rig Open(Animation2dData animation, string path)
+    {
+        var harness = ContentBrowserViewTestHarness.Create(900, 900, surfaceHeight: 1600);
         var panel = new Animation2dAssetInspectorPanel(harness.Window, null!, null!, null!);
         panel.SetHistoryContextId(HistoryId);
         MGElement content = panel.CreateInspectorContent();
         harness.Window.SetContent(content);
-        panel.LoadAsset(animation, Path.Combine(_projectDirectory, "walk.anim2d"));
+        panel.LoadAsset(animation, path);
         return new Rig { Harness = harness, Panel = panel, Content = content };
     }
 
@@ -191,6 +198,81 @@ public sealed class Animation2dInspectorPanelTests : IDisposable
         stack().Redo();
         Assert.False(rig.Panel.IsModified);
         Assert.False(rig.Panel.IsDirty);
+    }
+
+    [Fact]
+    public void Collision_Timeline_Survives_Inspector_History_And_Save_Reopen()
+    {
+        const string fileName = "guard.anim2d";
+        var clip = new Animation2dData { Name = "guard", AssetId = Guid.NewGuid(), FileName = fileName, EventTrackName = "Cues" };
+        var part = new Animation2dPartData { Id = "body", Name = "Body", DefaultSpriteId = Guid.NewGuid(), DefaultFlipX = true };
+        clip.Parts.Add(part);
+        var corners = new Animation2dTrackData { LaneId = "quad", Name = "Quad", TargetPartId = part.Id, Property = Animation2dTrackProperty.Corners };
+        var activeCorner = new Animation2dCornersKeyframeData(0.125f, true, new(-2, 1), new(3, 2), new(-4, -1), new(5, -2), new(-1, 2));
+        var disabledCorner = new Animation2dCornersKeyframeData(0.375f, false, default, default, default, default, default);
+        corners.CornerKeyframes.AddRange([activeCorner, disabledCorner]);
+        clip.Tracks.Add(corners);
+        var cue = new AnimationEventAsset(0.5f, "Cue", part.DefaultSpriteId, part.Id);
+        clip.Events.Add(cue);
+        var collision = new Animation2dCollisionKeyframeData { TimeSeconds = 0.25f };
+        var size = new Vector3(2f, 3f, 1f);
+        var position = new Vector3(1f, 2f, 0f);
+        var rotation = Quaternion.CreateFromYawPitchRoll(0.25f, 0f, 0f);
+        collision.Fixtures.Add(new ColliderFixture(new Box { Size = size })
+        {
+            LocalPosition = position,
+            LocalRotation = rotation,
+            ProfileName = CollisionProfileNames.AttackVolume,
+            Tag = "blade",
+        });
+        clip.CollisionKeyframes.Add(collision);
+        clip.CollisionKeyframes.Add(new Animation2dCollisionKeyframeData { TimeSeconds = 0.75f });
+
+        var rig = Open(clip, Path.Combine(_projectDirectory, fileName));
+        Assert.True(Prop<AnimationType>(rig, "animation/type").TrySetValue(AnimationType.Loop));
+        AssertState(AnimationType.Loop, fromHistory: true);
+        Stack().Undo();
+        AssertState(AnimationType.Once, fromHistory: true);
+        Stack().Redo();
+        AssertState(AnimationType.Loop, fromHistory: true);
+
+        Assert.True(rig.Panel.TrySaveLoadedAsset(out string error), error);
+        Assert.True(rig.Panel.ReloadFromDisk());
+        AssertState(AnimationType.Loop, fromHistory: false);
+
+        void AssertState(AnimationType type, bool fromHistory)
+        {
+            var actual = rig.Animation;
+            Assert.Equal(type, actual.AnimationType);
+            Assert.Equal(new[] { 0.25f, 0.75f }, actual.CollisionKeyframes.Select(key => key.TimeSeconds));
+            var fixture = Assert.Single(actual.CollisionKeyframes[0].Fixtures);
+            Assert.Equal(size, Assert.IsType<Box>(fixture.Shape).Size);
+            Assert.Equal(position, fixture.LocalPosition);
+            Assert.Equal(rotation, fixture.LocalRotation);
+            Assert.Equal(CollisionProfileNames.AttackVolume, fixture.ProfileName);
+            Assert.Equal("blade", fixture.Tag);
+            Assert.Empty(actual.CollisionKeyframes[1].Fixtures);
+            Assert.Equal(clip.Id, actual.Id);
+            Assert.Equal(fromHistory ? clip.AssetId : clip.Id, actual.AssetId);
+            Assert.Equal(fileName, actual.FileName);
+            Assert.Equal(clip.Name, actual.Name);
+            Assert.Equal("Cues", actual.EventTrackName);
+            var actualPart = Assert.Single(actual.Parts);
+            Assert.Equal(part.Id, actualPart.Id);
+            Assert.Equal(part.Name, actualPart.Name);
+            Assert.Equal(part.DefaultSpriteId, actualPart.DefaultSpriteId);
+            Assert.True(actualPart.DefaultFlipX);
+            var actualTrack = Assert.Single(actual.Tracks);
+            Assert.Equal(corners.Name, actualTrack.Name);
+            Assert.Equal(part.Id, actualTrack.TargetPartId);
+            Assert.Equal(new[] { activeCorner, disabledCorner }, actualTrack.CornerKeyframes);
+            if (fromHistory)
+            {
+                Assert.Equal("quad", actualTrack.LaneId);
+            }
+
+            Assert.Equal(cue, Assert.Single(actual.Events));
+        }
     }
 
     [Fact]

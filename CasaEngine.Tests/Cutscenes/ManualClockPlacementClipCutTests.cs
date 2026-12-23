@@ -15,7 +15,7 @@ namespace CasaEngine.Tests.Cutscenes;
 /// actor and clips of <see cref="ManualClockPlacementCutTests"/>; "HalfBack" moves the root joint back by 1.35, which
 /// compensates a move of 3 by less than half). Each step is committed, then drawn at alpha 0, 1/4, 1/2, 3/4 and 1. After the
 /// gesture, an event hides the entity and changes its opacity: drawn by step when only the root is cut, from the start of
-/// the interval when the whole body is cut (ADR-0352 D4).
+/// the interval when the whole body is cut (ADR-0379 D4).
 /// </summary>
 public sealed class ManualClockPlacementClipCutTests
 {
@@ -65,7 +65,7 @@ public sealed class ManualClockPlacementClipCutTests
 
     public static TheoryData<ClockMode> DrawnModes => new() { ClockMode.Deferred, ClockMode.Synchronous };
 
-    // ---- Kept by ADR-0355 (D6): no change of animation on the step of the placement, or no placement. ----
+    // ---- Kept by ADR-0382 (D6): no change of animation on the step of the placement, or no placement. ----
 
     [Theory]
     [MemberData(nameof(ModesAndGestures))]
@@ -125,7 +125,7 @@ public sealed class ManualClockPlacementClipCutTests
         AssertRootCutInterval(before, interval, new Vector3(3f, 0f, 0f), expectGlide: true);
     }
 
-    // ---- Changed by ADR-0355 (D3): before it, the new root was drawn over the skeleton blended from the clip before (T0.1);
+    // ---- Changed by ADR-0382 (D3): before it, the new root was drawn over the skeleton blended from the clip before (T0.1);
     // the whole body is now cut, as a drawing without interpolation shows it. ----
 
     [Theory]
@@ -180,7 +180,7 @@ public sealed class ManualClockPlacementClipCutTests
     {
         // Two commits without a drawing between them, the placement and Walk in the second: the first step is flushed by the
         // second commit, at the pose of the moment (Walk at half a step, 1.4), and the change of clip belongs to the second,
-        // read at its commit (D2 of the plan). Before ADR-0355, the skeleton glided from 1.4 to key 0 of Walk (1).
+        // read at its commit (D2 of the plan). Before ADR-0382, the skeleton glided from 1.4 to key 0 of Walk (1).
         int placed = PlaySequence(ClockMode.Deferred, "MoveBy", baseClip: "Idle", clipAtPlacement: "Walk").PlacementStep;
         Run run = PlaySequence(ClockMode.Deferred, "MoveBy", baseClip: "Idle", clipAtPlacement: "Walk", skipDrawStep: placed - 1);
 
@@ -278,7 +278,7 @@ public sealed class ManualClockPlacementClipCutTests
     {
         // R1 of the plan, deferred capture: the clip is played after the commit of the placement, before the first drawing.
         // The flush of the step reads its pose, but the change is read at the next commit: the placement is judged by
-        // ADR-0352 (HalfBack leaves 0.55 of the jump: root alone, the skeleton glides from 0 to -1.35), and the next
+        // ADR-0379 (HalfBack leaves 0.55 of the jump: root alone, the skeleton glides from 0 to -1.35), and the next
         // placement, with no new clip, is cut whole.
         (Entity actor, SkinnedMeshComponent mesh, RenderInterpolationClock clock) = CreateActorOnClock(ClockMode.Deferred);
         Sample before = Draw(clock, actor, mesh);
@@ -387,7 +387,7 @@ public sealed class ManualClockPlacementClipCutTests
         }
     }
 
-    // The whole body cut (ADR-0352 D4): the root and the skeleton at the pose of the step, the visibility and the values
+    // The whole body cut (ADR-0379 D4): the root and the skeleton at the pose of the step, the visibility and the values
     // changed on the step, over the whole interval.
     internal static void AssertWholeCut(Run run, int placed)
     {

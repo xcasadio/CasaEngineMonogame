@@ -1,6 +1,6 @@
 # Plan agent IA — Seuil d'appui des particules au sol
 
-Plan approuvé et lancé le 2026-12-19. Décision : [ADR-0347](../decisions/0347-configurable-particle-ground-rest-speed.md). La recette de l'auteur précède toute fusion.
+Plan approuvé et lancé le 2026-12-19. Décision : [ADR-0374](../decisions/0374-configurable-particle-ground-rest-speed.md). La recette de l'auteur précède toute fusion.
 
 ## Objectif
 
@@ -11,8 +11,8 @@ Régler par émetteur la vitesse normale sous laquelle un rebond se termine en a
 ## État vérifié du dépôt (2026-12-19)
 
 - `main` à `bd9c7e853`, MGUI à `eef1f783`, arbre du chantier propre à sa création.
-- [ADR-0344](../decisions/0344-particle-meshes-and-contact-events.md) et `ParticleRuntimeModuleInterfaces.cs:226–286` : la vitesse sortante après restitution et jitter est comparée à `abs(accélération verticale) × dt` ; l'appui bloque les nouveaux contacts. Même sans cette comparaison, `end.Y <= height` peut marquer en appui un vol trop bref pour le pas. `ParticleEmitterRuntime.cs:793–802` distingue le contact terminal de l'expiration.
-- `ParticleEmitterDefinition.cs:125–165,209–223`, `ParticleEffectAssetJsonSerializer.cs:12–39,580–651` et `ParticleAssetInspectorPanel.cs:801–822` : pas de réglage d'appui dans le modèle, le JSON ou l'inspecteur. Le format courant est v3 et la sortie sans fonctions v3 reste v2. [ADR-0346](../decisions/0346-independent-particle-spawn-velocity-frames.md) ne change que le repère de naissance dans le `.vfx`.
+- [ADR-0371](../decisions/0371-particle-meshes-and-contact-events.md) et `ParticleRuntimeModuleInterfaces.cs:226–286` : la vitesse sortante après restitution et jitter est comparée à `abs(accélération verticale) × dt` ; l'appui bloque les nouveaux contacts. Même sans cette comparaison, `end.Y <= height` peut marquer en appui un vol trop bref pour le pas. `ParticleEmitterRuntime.cs:793–802` distingue le contact terminal de l'expiration.
+- `ParticleEmitterDefinition.cs:125–165,209–223`, `ParticleEffectAssetJsonSerializer.cs:12–39,580–651` et `ParticleAssetInspectorPanel.cs:801–822` : pas de réglage d'appui dans le modèle, le JSON ou l'inspecteur. Le format courant est v3 et la sortie sans fonctions v3 reste v2. [ADR-0373](../decisions/0373-independent-particle-spawn-velocity-frames.md) ne change que le repère de naissance dans le `.vfx`.
 
 ## Décisions verrouillées
 
@@ -51,10 +51,10 @@ Régler par émetteur la vitesse normale sous laquelle un rebond se termine en a
 ### ✅ T1.1 — Appliquer et enregistrer le seuil
 
 - Objectif : conserver les rebonds faibles sur demande, sans régression du défaut.
-- Fichiers : `ParticleEmitterDefinition.cs`, `ParticleEffectAsset.cs`, `ParticleEffectAssetJsonSerializer.cs`, `Particle.cs`, `ParticleRuntimeModuleInterfaces.cs`, tests `ParticleSimulationTests`, `ParticleSubEmitterTests`, `ParticleEffectAssetJsonSerializerTests` ; ADR-0347, index des ADR et [documentation du format](../engine/particle-system-features.md#serialization).
+- Fichiers : `ParticleEmitterDefinition.cs`, `ParticleEffectAsset.cs`, `ParticleEffectAssetJsonSerializer.cs`, `Particle.cs`, `ParticleRuntimeModuleInterfaces.cs`, tests `ParticleSimulationTests`, `ParticleSubEmitterTests`, `ParticleEffectAssetJsonSerializerTests` ; ADR-0374, index des ADR et [documentation du format](../engine/particle-system-features.md#serialization).
 - Étapes :
   1. Avant tout changement de code, relever sur `bd9c7e853` une trace à entrées et graine fixées, avec jitter : bits des positions et vitesses à chaque pas (`BitConverter.SingleToInt32Bits`), `Grounded`, `ParticleRandom.State`, positions, ordinaux et ordre des événements. Figer ces valeurs dans les tests et y comparer la nouvelle exécution sans champ. Pour `CasingContacts.particle` et les autres `.particle` existants du sample, capturer les octets produits par `Load` puis `Save` sur la base, avec le même encodage et formatage ; comparer les sorties octet pour octet, pas les sources JSON que le sérialiseur normalise déjà. Garder les tests de comportement existants, dont `ParticleLegacyBaselineTests`, sans recalibrer leurs attentes.
-  2. Ajouter le champ, sa validation modèle et JSON et la sélection de version minimale. Mettre à jour la documentation du format dans ce commit (clé, unités, défaut et v4). Dans l'ADR-0347, amender ADR-0344 pour le seul cas explicite ; noter la grandeur comparée avant `VelocityOverLifetime` et le report assumé du retour bref.
+  2. Ajouter le champ, sa validation modèle et JSON et la sélection de version minimale. Mettre à jour la documentation du format dans ce commit (clé, unités, défaut et v4). Dans l'ADR-0374, amender ADR-0371 pour le seul cas explicite ; noter la grandeur comparée avant `VelocityOverLifetime` et le report assumé du retour bref.
   3. Garder la branche historique intacte. Implémenter le retour bref par un état fixe dans la particule, sans allocation par pas ni nouvelle file.
 - Validation : à 4 Hz, `gY = -4 m/s²`, `Y = 0,4375 m`, `vY = -1 m/s`, restitution `0,25`, sans jitter : `v_out = 0,46875 m/s < 1 m/s`. Sans champ, appui ; avec un seuil de `0,25 m/s`, séparation puis contacts 1 et 2, chacun avec un enfant `Contact` d'âge zéro à son point, et mort du parent au second avec `contact_limit: 2`, en `Step` et `Update`.
 - Retour bref : mêmes paramètres, position initiale `(0 ; 0,0625 ; 0) m`, vitesse `(1 ; -1 ; 0) m/s`, rétention 1, facteur de déplacement 1, sans traînée ni amortissement. Au pas 1 : impact à `X = 0,03125 m`, reste `0,21875 s`, `v_out = 0,28125 m/s`, retour après `0,140625 s`. Émettre seulement le contact 1 ; retenir `(0,171875 ; 0 ; 0) m` et `(1 ; -0,28125 ; 0) m/s`, sans appui. Au pas 2 : contact 2 à ce point, fraction 0, vitesse normale d'impact `-0,28125 m/s` avant toute force du pas, enfant au point puis mort du parent, sans tirage de rebond. Depuis `Y = 0,1875 m`, le retour prend `0,171875 s` pour `0,15625 s` restants : finir le pas en vol à `Y = 0,0048828125 m`, sans retour en attente. Couvrir aussi l'expiration avant émission du retour, la fin de pas exactement à l'impact, la traînée et l'amortissement, l'accélération non négative, le facteur de déplacement nul et différent de 1, le seuil égal et zéro, et l'absence de contacts répétés en appui. Mesurer zéro octet alloué après initialisation avec le patron `AllocationWindow`.

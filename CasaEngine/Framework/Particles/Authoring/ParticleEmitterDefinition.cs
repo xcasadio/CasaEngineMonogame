@@ -560,7 +560,7 @@ public sealed class ParticleRendererModule
     }
 }
 
-/// <summary>What a particle flipbook plays (ADR-0357).</summary>
+/// <summary>What a particle flipbook plays (ADR-0384).</summary>
 public enum ParticleFlipbookAnimation
 {
     /// <summary>The cells of the whole sheet, row by row from the top (the default).</summary>
@@ -570,7 +570,7 @@ public enum ParticleFlipbookAnimation
     SingleRow,
 }
 
-/// <summary>Which row a <see cref="ParticleFlipbookAnimation.SingleRow"/> flipbook plays (ADR-0357).</summary>
+/// <summary>Which row a <see cref="ParticleFlipbookAnimation.SingleRow"/> flipbook plays (ADR-0384).</summary>
 public enum ParticleFlipbookRowMode
 {
     /// <summary>The row <see cref="ParticleFlipbookModule.Row"/> for every particle (the default).</summary>
@@ -597,7 +597,7 @@ public sealed class ParticleFlipbookModule
 
     public FloatCurve FrameOverLifetime { get; set; } = FloatCurve.Constant(0.0f);
 
-    /// <summary>The whole sheet (default) or one row (ADR-0357).</summary>
+    /// <summary>The whole sheet (default) or one row (ADR-0384).</summary>
     public ParticleFlipbookAnimation Animation { get; set; }
 
     /// <summary>In <see cref="ParticleFlipbookAnimation.SingleRow"/>: a fixed row (default) or a row drawn at birth.</summary>
@@ -606,7 +606,7 @@ public sealed class ParticleFlipbookModule
     /// <summary>The row of <see cref="ParticleFlipbookRowMode.Fixed"/>, from 0 (top, the default) to <c>Rows - 1</c>.</summary>
     public int Row { get; set; }
 
-    /// <summary>True when the module uses a key of particle version 6: a row animation, a row mode or a row (ADR-0357).</summary>
+    /// <summary>True when the module uses a key of particle version 6: a row animation, a row mode or a row (ADR-0384).</summary>
     internal bool UsesRowKeys => Animation != ParticleFlipbookAnimation.WholeSheet || RowMode != ParticleFlipbookRowMode.Fixed || Row != 0;
 
     /// <summary>True when the row of each particle is drawn at its birth.</summary>

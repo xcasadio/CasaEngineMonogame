@@ -9,7 +9,7 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CasaEngine.Editor.Runtime.Overlays;
 
 /// <summary>
-/// Draws the lines of <see cref="EditorJointOverlayCollector"/> on top of the models (ADR-0354): the depth test is off so that the
+/// Draws the lines of <see cref="EditorJointOverlayCollector"/> on top of the models (ADR-0381): the depth test is off so that the
 /// joints show through the skin; a bone, a point and a joint the selection cites each have their color.
 /// </summary>
 public sealed class EditorJointWireOverlayRenderer : IDisposable

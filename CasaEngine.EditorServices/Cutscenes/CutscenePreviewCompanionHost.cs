@@ -5,7 +5,7 @@ using CasaEngine.Framework.Rendering.ScreenEffects;
 namespace CasaEngine.EditorServices.Cutscenes;
 
 /// <summary>
-/// The <see cref="ICutsceneEffectHost"/> of a companion cutscene of the preview (ADR-0356, P4): it gives the services of the
+/// The <see cref="ICutsceneEffectHost"/> of a companion cutscene of the preview (ADR-0383, P4): it gives the services of the
 /// host of the preview, read at each call, and passes it every request to the game, except an <c>ExitOnInput</c>, which it
 /// refuses without arming a watch: the input watch of the preview stays the one of the edited cutscene (O5). It notes that a
 /// companion asked for one.

@@ -215,13 +215,10 @@ public static class CutsceneAssetJsonSerializer
                 break;
 
             case FadeScreenCutsceneActionData fadeScreenAction:
-                node["r"] = fadeScreenAction.R;
-                node["g"] = fadeScreenAction.G;
-                node["b"] = fadeScreenAction.B;
-                node["duration_seconds"] = fadeScreenAction.DurationSeconds;
-                node["blend_mode"] = fadeScreenAction.BlendMode.ToString();
+                SaveFadeScreen(fadeScreenAction, node);
                 break;
 
+#pragma warning disable CS0618 // ADR-0341: the engine still reads, writes and runs the deprecated frame actions.
             case WaitFramesCutsceneActionData waitFramesAction:
                 if (waitFramesAction.Frames is { } waitFrames)
                 {
@@ -231,6 +228,7 @@ public static class CutsceneAssetJsonSerializer
                 break;
 
             case FadeScreenFramesCutsceneActionData fadeFramesAction:
+#pragma warning restore CS0618
                 if (fadeFramesAction.From is { } from)
                 {
                     node["from"] = SaveColor(from);
@@ -344,7 +342,7 @@ public static class CutsceneAssetJsonSerializer
                     node["entity"] = playCameraTrackAction.EntityName;
                 }
 
-                // ADR-0326 and ADR-0320: each key only when given, so a file without them is written back as it was.
+                // ADR-0353 and ADR-0347: each key only when given, so a file without them is written back as it was.
                 if (!string.IsNullOrEmpty(playCameraTrackAction.TrackName))
                 {
                     node["track"] = playCameraTrackAction.TrackName;
@@ -368,7 +366,7 @@ public static class CutsceneAssetJsonSerializer
                     node["entity"] = startCameraTrackAction.EntityName;
                 }
 
-                // ADR-0326: only when given, so a file without it is written back as it was.
+                // ADR-0353: only when given, so a file without it is written back as it was.
                 if (!string.IsNullOrEmpty(startCameraTrackAction.TrackName))
                 {
                     node["track"] = startCameraTrackAction.TrackName;
@@ -433,6 +431,19 @@ public static class CutsceneAssetJsonSerializer
                 if (exitOnInputAction.NextCutscene != null)
                 {
                     node["next_cutscene"] = exitOnInputAction.NextCutscene;
+                }
+
+                break;
+
+            case WaitSignalCutsceneActionData waitSignalAction:
+                if (waitSignalAction.Name != null)
+                {
+                    node["name"] = waitSignalAction.Name;
+                }
+
+                if (waitSignalAction.TimeoutSeconds is { } timeoutSeconds)
+                {
+                    node["timeout_seconds"] = timeoutSeconds;
                 }
 
                 break;
@@ -666,14 +677,7 @@ public static class CutsceneAssetJsonSerializer
                 TargetVolume = node["target_volume"]?.GetSingle() ?? 0f,
                 DurationSeconds = node["duration_seconds"]?.GetSingle() ?? 0f,
             },
-            CutsceneActionTypes.FadeScreen => new FadeScreenCutsceneActionData
-            {
-                R = node["r"]?.GetByte() ?? 0,
-                G = node["g"]?.GetByte() ?? 0,
-                B = node["b"]?.GetByte() ?? 0,
-                DurationSeconds = node["duration_seconds"]?.GetSingle() ?? 0f,
-                BlendMode = ParseBlendMode(node["blend_mode"]),
-            },
+            CutsceneActionTypes.FadeScreen => LoadFadeScreen(node),
             CutsceneActionTypes.WaitFrames => LoadWaitFrames(node),
             CutsceneActionTypes.FadeScreenFrames => LoadFadeScreenFrames(node),
             CutsceneActionTypes.OpenScreen => new OpenScreenCutsceneActionData { Target = ReadTarget(node) },
@@ -693,6 +697,7 @@ public static class CutsceneAssetJsonSerializer
             CutsceneActionTypes.At => LoadAt(node),
             CutsceneActionTypes.ExitOnInput => LoadExitOnInput(node),
             CutsceneActionTypes.Event => LoadEvent(node),
+            CutsceneActionTypes.WaitSignal => LoadWaitSignal(node),
             CutsceneActionTypes.PlayClip => LoadPlayClip(node),
             CutsceneActionTypes.FaceEntity => LoadFaceEntity(node),
             CutsceneActionTypes.MoveRelative => LoadMoveRelative(node),
@@ -746,6 +751,105 @@ public static class CutsceneAssetJsonSerializer
         return action;
     }
 
+    /// <summary>
+    /// The colour-only keys are read as before; the keys of the explicit form (ADR-0340) are read like those of
+    /// FadeScreenFrames, absent ones staying null.
+    /// </summary>
+    private static FadeScreenCutsceneActionData LoadFadeScreen(JObject node)
+    {
+        var action = new FadeScreenCutsceneActionData
+        {
+            R = node["r"]?.GetByte() ?? 0,
+            G = node["g"]?.GetByte() ?? 0,
+            B = node["b"]?.GetByte() ?? 0,
+            DurationSeconds = node["duration_seconds"]?.GetSingle() ?? 0f,
+            BlendMode = ParseBlendMode(node["blend_mode"]),
+            HasColourChannels = node["r"] != null || node["g"] != null || node["b"] != null,
+        };
+        action.From = ReadColor(node, "from", action.FormatErrors);
+        action.To = ReadColor(node, "to", action.FormatErrors);
+        action.Layer = ReadEnum<ScreenEffectLayer>(node, "layer", action.FormatErrors);
+        action.WipeEdge = ReadEnum<ScreenWipeEdge>(node, "wipe_edge", action.FormatErrors);
+        action.WipeFrom = ReadNumber(node, "wipe_from", action.FormatErrors);
+        action.WipeTo = ReadNumber(node, "wipe_to", action.FormatErrors);
+        action.Mask = ReadString(node, "mask", action.FormatErrors);
+        action.MaskFrom = ReadNumber(node, "mask_from", action.FormatErrors);
+        action.MaskTo = ReadNumber(node, "mask_to", action.FormatErrors);
+        action.MaskSoftness = ReadNumber(node, "mask_softness", action.FormatErrors);
+        action.MaskInvert = ReadBoolean(node, "mask_invert", action.FormatErrors);
+        return action;
+    }
+
+    /// <summary>The colour-only form writes what it always wrote; the explicit form writes only the keys that are set.</summary>
+    private static void SaveFadeScreen(FadeScreenCutsceneActionData action, JObject node)
+    {
+        if (!action.IsExplicit || action.HasColourChannels)
+        {
+            node["r"] = action.R;
+            node["g"] = action.G;
+            node["b"] = action.B;
+        }
+
+        node["duration_seconds"] = action.DurationSeconds;
+        node["blend_mode"] = action.BlendMode.ToString();
+
+        if (action.From is { } from)
+        {
+            node["from"] = SaveColor(from);
+        }
+
+        if (action.To is { } to)
+        {
+            node["to"] = SaveColor(to);
+        }
+
+        if (action.Layer is { } layer)
+        {
+            node["layer"] = layer.ToString();
+        }
+
+        if (action.WipeEdge is { } wipeEdge)
+        {
+            node["wipe_edge"] = wipeEdge.ToString();
+        }
+
+        if (action.WipeFrom is { } wipeFrom)
+        {
+            node["wipe_from"] = wipeFrom;
+        }
+
+        if (action.WipeTo is { } wipeTo)
+        {
+            node["wipe_to"] = wipeTo;
+        }
+
+        if (action.Mask != null)
+        {
+            node["mask"] = action.Mask;
+        }
+
+        if (action.MaskFrom is { } maskFrom)
+        {
+            node["mask_from"] = maskFrom;
+        }
+
+        if (action.MaskTo is { } maskTo)
+        {
+            node["mask_to"] = maskTo;
+        }
+
+        if (action.MaskSoftness is { } maskSoftness)
+        {
+            node["mask_softness"] = maskSoftness;
+        }
+
+        if (action.MaskInvert is { } maskInvert)
+        {
+            node["mask_invert"] = maskInvert;
+        }
+    }
+
+#pragma warning disable CS0618 // ADR-0341: the engine still reads, writes and runs the deprecated frame actions.
     private static WaitFramesCutsceneActionData LoadWaitFrames(JObject node)
     {
         var action = new WaitFramesCutsceneActionData();
@@ -756,6 +860,7 @@ public static class CutsceneAssetJsonSerializer
     private static FadeScreenFramesCutsceneActionData LoadFadeScreenFrames(JObject node)
     {
         var action = new FadeScreenFramesCutsceneActionData();
+#pragma warning restore CS0618
         action.From = ReadColor(node, "from", action.FormatErrors);
         action.To = ReadColor(node, "to", action.FormatErrors);
         action.Frames = ReadFrames(node, action.FormatErrors);
@@ -837,6 +942,14 @@ public static class CutsceneAssetJsonSerializer
         return action;
     }
 
+    private static WaitSignalCutsceneActionData LoadWaitSignal(JObject node)
+    {
+        var action = new WaitSignalCutsceneActionData();
+        action.Name = ReadString(node, "name", action.FormatErrors);
+        action.TimeoutSeconds = ReadNumber(node, "timeout_seconds", action.FormatErrors);
+        return action;
+    }
+
     private static EventCutsceneActionData LoadEvent(JObject node)
     {
         var action = new EventCutsceneActionData();
@@ -869,7 +982,7 @@ public static class CutsceneAssetJsonSerializer
 
     private static JObject SaveCameraShotPoint(CameraShotPointData point)
     {
-        // ADR-0328: each key only when it differs from its default, so a point is written back as it was read.
+        // ADR-0355: each key only when it differs from its default, so a point is written back as it was read.
         var node = new JObject();
         if (point.Position is { } position)
         {
@@ -963,7 +1076,7 @@ public static class CutsceneAssetJsonSerializer
 
     private static JObject SaveCameraShotOrbit(CameraShotOrbitData orbit)
     {
-        // ADR-0360: each key only when it differs from its default, like the other keys of a point.
+        // ADR-0387: each key only when it differs from its default, like the other keys of a point.
         var node = new JObject();
         if (orbit.Degrees != 0f)
         {
@@ -1070,7 +1183,7 @@ public static class CutsceneAssetJsonSerializer
         return point;
     }
 
-    /// <summary><c>"focus"</c> (ADR-0360); anything else is a format error, a missing key reads as none.</summary>
+    /// <summary><c>"focus"</c> (ADR-0387); anything else is a format error, a missing key reads as none.</summary>
     private static CameraShotRelativePoint ReadCameraShotRelativePoint(JObject pointNode, Dictionary<string, string> errors)
     {
         if (pointNode["relative_to"] is not { } value)
@@ -1087,7 +1200,7 @@ public static class CutsceneAssetJsonSerializer
         return CameraShotRelativePoint.None;
     }
 
-    /// <summary>The <c>orbit</c> object of a point (ADR-0360); its format errors are named <c>orbit.key</c>.</summary>
+    /// <summary>The <c>orbit</c> object of a point (ADR-0387); its format errors are named <c>orbit.key</c>.</summary>
     private static void ReadCameraShotOrbit(JObject pointNode, CameraShotOrbitData orbit, Dictionary<string, string> errors)
     {
         if (pointNode["orbit"] is not { } value)

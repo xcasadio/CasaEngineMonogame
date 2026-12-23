@@ -24,7 +24,7 @@ public struct Particle
     /// </summary>
     public int FlipbookFrame;
 
-    /// <summary>The row a single row flipbook plays, fixed or drawn at birth (ADR-0357); 0 for the whole sheet.</summary>
+    /// <summary>The row a single row flipbook plays, fixed or drawn at birth (ADR-0384); 0 for the whole sheet.</summary>
     public int FlipbookRow;
 
     /// <summary>Drawn mirrored along X (drawn once, at birth, from the flip module of the emitter).</summary>

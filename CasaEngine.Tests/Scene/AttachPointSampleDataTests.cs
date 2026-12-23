@@ -14,7 +14,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Scene;
 
 /// <summary>
-/// The attach point sample of <c>Projects/SkinnedAnimationSample</c> (ADR-0354), written by
+/// The attach point sample of <c>Projects/SkinnedAnimationSample</c> (ADR-0381), written by
 /// <c>Tools/generate-attach-points-sample.py</c>: its rig holds the empty node <c>tip_socket</c> under the arm bone and the clip
 /// <c>Swing</c>, its catalog entries name files of the sample, and its effect and cutscene cite <c>tip_socket</c> by its name,
 /// which the bone rows of the editor list as a point.

@@ -4,7 +4,7 @@ using Xunit;
 namespace CasaEngine.Tests.Application;
 
 /// <summary>
-/// What <c>CasaEngineGame.ApplyDisplaySettings</c> does with a rate (ADR-0322), on a fake game loop that validates its step
+/// What <c>CasaEngineGame.ApplyDisplaySettings</c> does with a rate (ADR-0349), on a fake game loop that validates its step
 /// as MonoGame 3.8.5.1 does (above zero, not above <c>MaxElapsedTime</c>).
 /// </summary>
 public class DisplayRateControllerTests

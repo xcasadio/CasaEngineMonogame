@@ -141,7 +141,7 @@ public class ScreenEffectComponentSubmissionTests
     {
         var renderer = CreateSpriteRenderer();
         var component = CreateScreenEffectComponent();
-        component.Service.StartFadeFrames(0, 0, 0, 255, 0, 0, 0, 255, 0, SpriteBlendMode.AlphaBlend, edge, 0.5f, 0.5f);
+        component.Service.StartFade(0, 0, 0, 255, 0, 0, 0, 255, 0f, SpriteBlendMode.AlphaBlend, edge, 0.5f, 0.5f);
 
         component.SubmitOverlay(renderer, new Vector3(100f, 50f, 0f), 320, 240, CreateTexture());
 
@@ -158,7 +158,7 @@ public class ScreenEffectComponentSubmissionTests
     {
         var renderer = CreateSpriteRenderer();
         var component = CreateScreenEffectComponent();
-        component.Service.StartFadeFrames(0, 0, 0, 255, 0, 0, 0, 255, 0, SpriteBlendMode.AlphaBlend, ScreenWipeEdge.Left, 1f, 0f);
+        component.Service.StartFade(0, 0, 0, 255, 0, 0, 0, 255, 0f, SpriteBlendMode.AlphaBlend, ScreenWipeEdge.Left, 1f, 0f);
 
         component.SubmitOverlay(renderer, Vector3.Zero, 320, 240, CreateTexture());
 
@@ -170,7 +170,7 @@ public class ScreenEffectComponentSubmissionTests
     {
         var renderer = CreateSpriteRenderer();
         var component = CreateScreenEffectComponent();
-        component.Service.StartFadeFrames(255, 255, 255, 255, 255, 255, 255, 255, 0, SpriteBlendMode.Subtractive, ScreenWipeEdge.Top, 0.5f, 0.5f);
+        component.Service.StartFade(255, 255, 255, 255, 255, 255, 255, 255, 0f, SpriteBlendMode.Subtractive, ScreenWipeEdge.Top, 0.5f, 0.5f);
         var picture = CreateTexture();
         component.SetOverlayPicture(picture, new Rectangle(8, 4, 64, 32));
 

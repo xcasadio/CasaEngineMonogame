@@ -9,7 +9,7 @@ using Newtonsoft.Json.Linq;
 namespace CasaEngine.EditorServices.Effects;
 
 /// <summary>
-/// The edits an editor makes to a <see cref="VisualEffectAsset"/> (ADR-0324), without any UI: adding, moving and removing
+/// The edits an editor makes to a <see cref="VisualEffectAsset"/> (ADR-0351), without any UI: adding, moving and removing
 /// elements, parameters, tracks and keys. A track keeps its kind, its interpolation and its keys read-only, so an edit builds
 /// a new <see cref="EffectTrack"/> that takes the place of the old one in its element. Every method either makes the whole edit
 /// or none of it. The asset is not validated here: an edit may leave a problem that <see cref="VisualEffectValidator"/> reports.
@@ -30,7 +30,7 @@ public static class VisualEffectAssetEditing
             VisualEffectElementType.Particles => new VisualEffectParticlesElement(),
             VisualEffectElementType.BoundMeshes => new VisualEffectBoundMeshesElement(),
 
-            // ADR-0353: on the root of the actor, from its origin to one metre above it, each segment drawn a tenth of a second.
+            // ADR-0380: on the root of the actor, from its origin to one metre above it, each segment drawn a tenth of a second.
             VisualEffectElementType.Trail => new VisualEffectTrailElement
             {
                 Anchor = new EffectAnchorData { Target = "$actor" },
@@ -45,7 +45,7 @@ public static class VisualEffectAssetEditing
     }
 
     /// <summary>
-    /// Edits the trail element at <paramref name="index"/> (ADR-0353): <paramref name="change"/> is made on a copy of the element,
+    /// Edits the trail element at <paramref name="index"/> (ADR-0380): <paramref name="change"/> is made on a copy of the element,
     /// kept only when the format accepts it. A refused edit leaves the effect as it was and gives, in <paramref name="error"/>, the
     /// first problem it would add to the element; problems the element already had do not refuse an edit.
     /// </summary>
@@ -90,12 +90,12 @@ public static class VisualEffectAssetEditing
         return true;
     }
 
-    /// <summary>The frames per second of a flipbook the editor gives a mesh element (ADR-0357): the format requires a value.</summary>
+    /// <summary>The frames per second of a flipbook the editor gives a mesh element (ADR-0384): the format requires a value.</summary>
     public const double DefaultMeshFlipbookFramesPerSecond = 10.0;
 
     /// <summary>
     /// Gives the mesh element at <paramref name="index"/> a flipbook of one cell at <see cref="DefaultMeshFlipbookFramesPerSecond"/>,
-    /// or removes its flipbook (ADR-0357). False when there is no mesh element at this place or nothing changes.
+    /// or removes its flipbook (ADR-0384). False when there is no mesh element at this place or nothing changes.
     /// </summary>
     public static bool TrySetMeshFlipbook(VisualEffectAsset asset, int index, bool enabled)
     {
@@ -112,7 +112,7 @@ public static class VisualEffectAssetEditing
     }
 
     /// <summary>
-    /// Edits the flipbook of the mesh element at <paramref name="index"/> (ADR-0357), as <see cref="TryEditTrail"/> edits a trail:
+    /// Edits the flipbook of the mesh element at <paramref name="index"/> (ADR-0384), as <see cref="TryEditTrail"/> edits a trail:
     /// <paramref name="change"/> is made on a copy, kept only when it adds no problem to the element; a refused edit leaves the
     /// effect as it was and gives the first problem in <paramref name="error"/>.
     /// </summary>
@@ -256,7 +256,7 @@ public static class VisualEffectAssetEditing
         return true;
     }
 
-    // ---- Bone walks (ADR-0358) -----------------------------------------------------------------------------
+    // ---- Bone walks (ADR-0385) -----------------------------------------------------------------------------
 
     /// <summary>
     /// Adds a bone walk under a name no other walk has (<c>walk1</c>, <c>walk2</c>...): on <c>$target</c>, law <c>walk</c>, one bone
@@ -348,7 +348,7 @@ public static class VisualEffectAssetEditing
     /// <summary>
     /// Changes a bone walk through <paramref name="change"/>, applied to a copy that the validator checks first: the walk is left
     /// as it was when the change adds a problem to the effect. The anchors that cite the walk take its new target and child path,
-    /// which they must share (ADR-0358).
+    /// which they must share (ADR-0385).
     /// </summary>
     public static bool TryEditBoneWalk(VisualEffectAsset asset, int index, Action<VisualEffectBoneWalk> change, out string error)
     {
@@ -464,7 +464,7 @@ public static class VisualEffectAssetEditing
     /// Gives <paramref name="element"/> a track for <paramref name="property"/> with one key at time 0 that holds the value the
     /// property has without a track (a scale of 1, a white colour, an opacity of 1, no tint, alpha blending, all layers, visible,
     /// no rotation added to <c>rotation_degrees</c>, no dissolve), or, for the edge of the dissolve, a suggested orange edge
-    /// 0.09 wide (ADR-0359).
+    /// 0.09 wide (ADR-0386).
     /// False when the element cannot animate the property or already has a track for it.
     /// </summary>
     public static bool TryAddTrack(VisualEffectElement element, VisualEffectProperty property)

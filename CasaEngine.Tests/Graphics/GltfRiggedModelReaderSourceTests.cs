@@ -53,7 +53,7 @@ public class GltfRiggedModelReaderSourceTests
                 Assert.Equal(0.5f, node.BindLocalTransformMg.M21);
             }
 
-            Assert.Null(EditorAssetImportService.ReadStaticModelForImport(path, null));
+            Assert.Null(EditorAssetImportService.ReadStaticModel(path, null));
         }
         finally
         {

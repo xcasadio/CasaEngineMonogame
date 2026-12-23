@@ -9,6 +9,8 @@ description: "Écrire, faire approuver et exécuter un plan d'agent IA CasaEngin
 
 Dès que le travail demande **plus d'un commit** (`AGENTS.md` §3). En dessous, exécution directe avec le rapport de fin de tâche.
 
+**Nouveau chantier : ne pas utiliser ce skill.** Depuis le 2026-12-22, un nouveau chantier se planifie en changement OpenSpec (skill `openspec-propose`, `AGENTS.md` §3). Ce skill ne sert plus qu'aux plans déjà ouverts dans `docs/tasks/`.
+
 ## Règle absolue : ne rien inventer, ne rien supposer, demander
 
 Toute règle, tout fait, toute API, tout fichier cité dans le plan provient d'un fichier du dépôt (vérifié par `rg`, `fd` ou lecture), d'une réponse de l'auteur, ou d'une documentation officielle citée avec son URL. Sinon : ne pas écrire, poser la question. Pendant l'exécution, un blocage se traite par ⚠️ Blocked, une question dans « Points ouverts », et un **arrêt** : jamais de contournement, jamais de supposition.

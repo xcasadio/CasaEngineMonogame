@@ -79,7 +79,7 @@ public sealed class CutscenePreviewEffectHostTests
             RootAction = new RepeatCutsceneActionData
             {
                 Count = 3,
-                Actions = { new OpenScreenCutsceneActionData { Target = "Intro" }, new WaitFramesCutsceneActionData { Frames = 1 } },
+                Actions = { new OpenScreenCutsceneActionData { Target = "Intro" }, new WaitCutsceneActionData { Seconds = Step } },
             },
         };
 
@@ -189,7 +189,7 @@ public sealed class CutscenePreviewEffectHostTests
             RootAction = new RepeatCutsceneActionData
             {
                 Count = 3,
-                Actions = { exitOnInput, new WaitFramesCutsceneActionData { Frames = 1 } },
+                Actions = { exitOnInput, new WaitCutsceneActionData { Seconds = Step } },
             },
         };
 

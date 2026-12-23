@@ -39,4 +39,5 @@ public static class CutsceneActionTypes
     public const string FadeEntity = "FadeEntity";
     public const string CameraShot = "CameraShot";
     public const string PlayEffect = "PlayEffect";
+    public const string WaitSignal = "WaitSignal";
 }

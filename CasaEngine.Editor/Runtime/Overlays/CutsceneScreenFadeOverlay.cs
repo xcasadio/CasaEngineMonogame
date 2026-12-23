@@ -2,7 +2,9 @@ using System;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Rendering.ScreenEffects;
+using CasaEngine.Framework.Rendering.Shaders;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Content;
 using Microsoft.Xna.Framework.Graphics;
 
 namespace CasaEngine.Editor.Runtime.Overlays;
@@ -17,7 +19,9 @@ namespace CasaEngine.Editor.Runtime.Overlays;
 /// during a wipe), in screen coordinates: the preview
 /// camera is not a 2D camera, so the formula of the game does not apply. The blend states below are copies of the private
 /// ones of <c>SpriteRendererComponent</c> (a test compares them field by field). Every device state the draw changes is
-/// restored.
+/// restored. A veil with a <see cref="ScreenEffectService.Mask"/> is drawn through it over the whole viewport with the
+/// <c>SpriteBatch</c> technique of the engine's mask effect (ADR-0343), loaded from the content given to the constructor;
+/// without content, or with a mask that has no texture, it is not drawn.
 /// </remarks>
 public sealed class CutsceneScreenFadeOverlay : IPostUIOverlay, IDisposable
 {
@@ -59,13 +63,22 @@ public sealed class CutsceneScreenFadeOverlay : IPostUIOverlay, IDisposable
     };
 
     private readonly ScreenEffectService _effect;
+    private readonly ContentManager _content;
     private SpriteBatch _spriteBatch;
     private Texture2D _pixel;
+    private Effect _maskEffect;
 
     public CutsceneScreenFadeOverlay(ScreenEffectService effect)
+        : this(effect, null)
+    {
+    }
+
+    /// <summary>An overlay that can also draw a veil through a mask, with the mask effect loaded from <paramref name="content"/>.</summary>
+    public CutsceneScreenFadeOverlay(ScreenEffectService effect, ContentManager content)
     {
         ArgumentNullException.ThrowIfNull(effect);
         _effect = effect;
+        _content = content;
     }
 
     /// <summary>How many times the veil has been drawn.</summary>
@@ -97,6 +110,13 @@ public sealed class CutsceneScreenFadeOverlay : IPostUIOverlay, IDisposable
             return;
         }
 
+        // A veil through a mask needs its texture and the mask effect (ADR-0343); without them nothing is drawn.
+        var mask = _effect.Mask;
+        if (mask != null && (mask.Texture == null || mask.Texture.IsDisposed || _content == null))
+        {
+            return;
+        }
+
         ArgumentNullException.ThrowIfNull(graphicsDevice);
 
         // The size comes from the viewport bound at this moment: with shadows on, the bound target is an intermediate one.
@@ -115,6 +135,13 @@ public sealed class CutsceneScreenFadeOverlay : IPostUIOverlay, IDisposable
 
         using var guard = new GraphicsStateGuard(graphicsDevice);
 
+        if (mask != null)
+        {
+            DrawThroughMask(mask, new Rectangle(x, y, width, height));
+            DrawCount++;
+            return;
+        }
+
         _spriteBatch.Begin(
             SpriteSortMode.Deferred,
             GetBlendState(_effect.Blend),
@@ -127,11 +154,38 @@ public sealed class CutsceneScreenFadeOverlay : IPostUIOverlay, IDisposable
         DrawCount++;
     }
 
+    // ADR-0343: the source of the mask stretched over the viewport, the mask effect computing the cover of each pixel.
+    private void DrawThroughMask(ScreenTransitionMask mask, Rectangle area)
+    {
+        if (_maskEffect == null)
+        {
+            _maskEffect = _content.Load<Effect>(BuiltInShaderCatalog.ScreenTransitionMaskContentName).Clone();
+            _maskEffect.CurrentTechnique = _maskEffect.Techniques[BuiltInShaderCatalog.ScreenTransitionMaskSpriteBatchTechnique];
+        }
+
+        _maskEffect.Parameters["Coverage"].SetValue(_effect.Coverage);
+        _maskEffect.Parameters["Softness"].SetValue(_effect.MaskSoftness);
+        _maskEffect.Parameters["Invert"].SetValue(_effect.MaskInvert ? 1f : 0f);
+        _maskEffect.Parameters["ColorCover"].SetValue(Framework.Application.Components.SpriteRendererComponent.ScalesColorByCover(_effect.Blend) ? 1f : 0f);
+
+        _spriteBatch.Begin(
+            SpriteSortMode.Immediate,
+            GetBlendState(_effect.Blend),
+            SamplerState.LinearClamp,
+            DepthStencilState.None,
+            RasterizerState.CullNone,
+            _maskEffect);
+        _spriteBatch.Draw(mask.Texture, area, mask.Source, new Color(_effect.R, _effect.G, _effect.B, _effect.A));
+        _spriteBatch.End();
+    }
+
     public void Dispose()
     {
         _spriteBatch?.Dispose();
         _spriteBatch = null;
         _pixel?.Dispose();
         _pixel = null;
+        _maskEffect?.Dispose();
+        _maskEffect = null;
     }
 }

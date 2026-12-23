@@ -10,6 +10,7 @@ namespace CasaEngine.Framework.Cutscenes;
 /// <see cref="FadeScreenCutsceneActionData"/>, it sets the layer and starts the ramp from an explicit colour,
 /// so its result does not depend on what a previous fade left behind.
 /// </summary>
+[Obsolete("A frame has no fixed duration. Use the explicit form of FadeScreenCutsceneActionData with the same colours, layer, blend and wipe, and frames / rate seconds. See docs/decisions/0341-frame-counted-cutscene-and-fade-apis-are-deprecated.md.")]
 public sealed class FadeScreenFramesCutsceneActionData : CutsceneActionData
 {
     public override string Type => CutsceneActionTypes.FadeScreenFrames;

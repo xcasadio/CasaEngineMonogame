@@ -74,7 +74,7 @@ In `.world` and `.entity` files, an omitted `render_layer` means `Default`. If s
 
 Each background priority group keeps its own depth for opaque and cutout geometry. The renderer resets depth between groups and before normal geometry, preserving colour and stencil. A view must have a depth attachment and must not require preserving its previous depth. Background meshes do not contribute to scene depth or dynamic shadows. Depth-tested effects, including projected subtractive discs, still test foreground depth but no longer test against the background floor.
 
-The editor's 3D grid draws over background meshes, but nearer `Default` opaque meshes still hide it. The 2D grid is unchanged. Viewport picking still uses the nearest eligible bounding box on the CPU: a nearer backdrop can win a click even where an actor appears in front of it. Select the actor in the hierarchy when the backdrop overlaps it. See [ADR-0340](../decisions/0340-background-mesh-render-layer.md).
+The editor's 3D grid draws over background meshes, but nearer `Default` opaque meshes still hide it. The 2D grid is unchanged. Viewport picking still uses the nearest eligible bounding box on the CPU: a nearer backdrop can win a click even where an actor appears in front of it. Select the actor in the hierarchy when the backdrop overlaps it. See [ADR-0367](../decisions/0367-background-mesh-render-layer.md).
 
 ## Overrides par objet
 
@@ -170,3 +170,4 @@ The `lit-pbr` material (`LitPbrMaterial`, ADR-0109) complements `lit-diffuse` wi
 - `docs/engine/shader-naming-convention.md` pour la convention de nommage appliquee aux shaders actifs et aux shaders archives.
 - `docs/tasks/shader-source-hot-reload-tasks.md` pour le backlog du hot reload des sources `.fx` / `.fxh`.
 - `docs/engine/pbr-rendering.md` for PBR rendering (`lit-pbr`, IBL, bloom, limits).
+- `docs/engine/material-depth-bias.md` for the depth bias of a material (`depth_bias`, `slope_scale_depth_bias`, ADR-0329).

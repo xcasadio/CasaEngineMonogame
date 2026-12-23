@@ -113,7 +113,9 @@ public static class VirtualResolutionLayout
     ///   window height / virtual height)</c>, image <c>floor(virtual width * s) by floor(virtual height * s)</c>, at least 1
     ///   pixel each way;</item>
     ///   <item><see cref="VirtualResolutionMode.NativeFit"/>: the image of <see cref="VirtualResolutionMode.BufferedFit"/>
-    ///   (ADR-0300).</item>
+    ///   (ADR-0300);</item>
+    ///   <item><see cref="VirtualResolutionMode.LayeredIntegerFit"/>: the image of
+    ///   <see cref="VirtualResolutionMode.BufferedIntegerFit"/> (ADR-0333).</item>
     /// </list>
     /// In both cases the image is centered with offsets floored, as in <see cref="Compute"/>.
     /// </summary>
@@ -130,6 +132,7 @@ public static class VirtualResolutionLayout
         switch (mode)
         {
             case VirtualResolutionMode.BufferedIntegerFit:
+            case VirtualResolutionMode.LayeredIntegerFit:
             {
                 int scale = Math.Max(1, Math.Min(windowWidth / virtualWidth, windowHeight / virtualHeight));
                 imageWidth = virtualWidth * scale;

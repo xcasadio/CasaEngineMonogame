@@ -11,7 +11,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Cutscenes;
 
 /// <summary>
-/// PlayCameraTrack with a follow and a bone (ADR-0320) over a real camera track and a real world, without a graphics device:
+/// PlayCameraTrack with a follow and a bone (ADR-0347) over a real camera track and a real world, without a graphics device:
 /// the camera follows the root of an entity, or one of its bones, by name or by role, the failures of the start name the entity
 /// and the bone and leave the track unstarted, and the follow ends with the play, the track or the entity. The track here has
 /// 41 keys at 10 keys per second, all at (1, 2, 3), so the position of the camera minus (1, 2, 3) is where it follows. A frame

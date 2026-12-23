@@ -8,7 +8,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Particles;
 
-/// <summary>The sample file <c>DustTrail_Minimal.particle</c>: it uses the additions of ADR-0329 and does what its demo shows.</summary>
+/// <summary>The sample file <c>DustTrail_Minimal.particle</c>: it uses the additions of ADR-0356 and does what its demo shows.</summary>
 public class ParticleSampleDustTrailTests
 {
     private const int Cadence = 30;

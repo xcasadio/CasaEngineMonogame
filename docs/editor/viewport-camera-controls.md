@@ -59,7 +59,7 @@ The 3D grid of the main view and of the previews scales and follows the camera (
 | and so on, by powers of 10 | |
 
 - The grid is centred on the pivot projected on the horizontal plane (Z = 0 for a Z-up world, Y = 0 for a Y-up one), rounded to a multiple of 10 times the spacing, so its major lines stay fixed in the world while the camera moves. The centre lines no longer mark the world axes once the grid has moved away from the origin.
-- The 3D grid tests and writes scene depth before transparent meshes draw ([ADR-0339](../decisions/0339-composite-the-editor-ground-grid-before-mesh-transparency.md)). A grid line behind a faded character is seen through the character instead of overwriting it; a nearer line still occludes the character. The 2D tile grid remains a post-world overlay.
+- The 3D grid tests and writes scene depth before transparent meshes draw ([ADR-0366](../decisions/0366-composite-the-editor-ground-grid-before-mesh-transparency.md)). A grid line behind a faded character is seen through the character instead of overwriting it; a nearer line still occludes the character. The 2D tile grid remains a post-world overlay.
 - The grid keeps its previous look (spacing 1 at the origin) in Play, in a front 2D preview (cutscene, 2D animation) and in the 2D view. The entity asset preview frames its entity when it opens, so its grid and its fly speed follow the size of the entity.
 - The "Grid" button of the toolbar of the main view shows or hides the grid (3D and 2D); it is on by default and the choice is the preference `viewport.show_grid`. A preview has no such button and always draws its grid.
 

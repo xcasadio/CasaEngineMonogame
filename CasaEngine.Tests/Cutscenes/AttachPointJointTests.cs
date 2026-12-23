@@ -21,7 +21,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Cutscenes;
 
 /// <summary>
-/// An attach point is an empty named node of the glTF, child of a skin bone (ADR-0354 D1): the reader makes it a joint of the
+/// An attach point is an empty named node of the glTF, child of a skin bone (ADR-0381 D1): the reader makes it a joint of the
 /// skeleton that is not in the skin palette, and every action that cites a bone finds it by its name, with the translation and
 /// the rotation of the node as an offset from its bone. The probe has two skin bones, "root" at the origin and "arm" one meter
 /// along X under it, and the empty node "tip_socket" two meters along X under "arm", turned 90 degrees about Z. The clip

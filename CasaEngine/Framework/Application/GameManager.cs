@@ -24,6 +24,7 @@ public class GameManager
     private const string FontAssetType = "fnt";
     private const string ButtonsMappingAssetType = "buttonsmapping";
     private const string CutsceneAssetType = "cutscene";
+    private const string TextureAssetType = "texture";
 
     private readonly CasaEngineGame _game;
     private readonly AssetContentManager _assetContentManager;
@@ -468,7 +469,11 @@ public class GameManager
 
     /// <summary>What a data-driven screen asks of the game. <paramref name="game"/> is a parameter because <c>_game</c> is null in tests.</summary>
     internal UIScreenActionContext CreateScreenActionContext(IUIViewRuntime view, ScreenGameServices game)
-        => new()
+    {
+        // Only a view that reads its UI through a mapping has entries to ask about.
+        var root = game.HasUIInputMapping ? view as UIRoot : null;
+
+        return new()
         {
             ScreenExists = IsScreenAsset,
             WorldExists = IsWorldAsset,
@@ -484,7 +489,10 @@ public class GameManager
             DesignResolution = DesignResolutionOf(game.VirtualResolution),
             AcquireFont = assetIdOrName => game.HoldFont(FindFontAsset(assetIdOrName).Id),
             HasUIInputMapping = game.HasUIInputMapping,
+            InputExists = root != null ? root.InputExists : null,
+            WasInputPressed = root != null ? root.WasInputPressed : null,
         };
+    }
 
     /// <summary>
     /// Starts the fade a checked <c>fade_screen</c> action describes (ADR-0081). The layer goes first: it stays on the
@@ -565,6 +573,17 @@ public class GameManager
         return IsCataloguedAs(assetInfo, CutsceneAssetType)
             ? assetInfo
             : throw new InvalidOperationException($"No cutscene asset '{assetIdOrName}' is registered in this project.");
+    }
+
+    /// <summary>The texture asset (<c>.texture</c>) the name or id designates, for the mask of a screen transition (ADR-0343).</summary>
+    /// <exception cref="InvalidOperationException">The project has no such texture.</exception>
+    internal static AssetInfo FindTextureAsset(string assetIdOrName)
+    {
+        var assetInfo = FindAsset(assetIdOrName);
+
+        return IsCataloguedAs(assetInfo, TextureAssetType)
+            ? assetInfo
+            : throw new InvalidOperationException($"No texture asset '{assetIdOrName}' is registered in this project.");
     }
 
     private static AssetInfo FindAsset(string assetIdOrName)

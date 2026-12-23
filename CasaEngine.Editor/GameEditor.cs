@@ -6207,7 +6207,7 @@ public partial class GameEditor : Game, IObservableUpdate
         }
     }
 
-    /// <summary>Opens the document of a <c>.vfx</c> visual effect asset (ADR-0324): one panel per file, disposed with its tab.</summary>
+    /// <summary>Opens the document of a <c>.vfx</c> visual effect asset (ADR-0351): one panel per file, disposed with its tab.</summary>
     private bool TryOpenVisualEffectAsset(string fullPath)
     {
         if (!VisualEffectAssetInspectorPanel.TryLoadAsset(fullPath, out var visualEffectAsset, out string loadError))

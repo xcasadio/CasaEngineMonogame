@@ -37,7 +37,7 @@ The 3D view of a `.gltf` or `.glb` shows the model as a game draws it (ADR-0290)
 - The model is shown in its bind pose; no animation is played. The view keeps the neutral lighting of the previews.
 - A file the runtime loader refuses (for example a required extension it does not support, or an image that is neither PNG nor JPEG) shows "The runtime cannot load this model (see the logs)." in the Inspector and no view; there is no fallback.
 - The tab owns the `RiggedModel` and disposes it when it closes, after the viewport and the preview world.
-- The `.staticModel` document below still reads its own asset, and the editor import into a `.staticModel` reads the file with the runtime reader and converts it (`RiggedModelToStaticModelConverter`, ADR-0298); it keeps the vertex colours in `colors` and writes each embedded PNG or JPEG image next to the model as `<model>-image-<index>.png` or `.jpg`, imported as a `.texture` like an external image (ADR-0299).
+- The `.staticModel` document below still reads its own asset, and the editor import into a `.staticModel` reads the file with the runtime reader and converts it (`RiggedModelToStaticModelConverter`, ADR-0298; tooling gets the same read, with no asset written, from `EditorAssetImportService.ReadStaticModel`, ADR-0320); it keeps the vertex colours in `colors` and writes each embedded PNG or JPEG image next to the model as `<model>-image-<index>.png` or `.jpg`, imported as a `.texture` like an external image (ADR-0299).
 - Tests: `CasaEngine.Tests/Editor/GltfModelPreviewTests.cs` (the model read, the component, a refused file) and `GltfModelPreviewRuntimeParityGpuTests.cs` (the preview draws the same pixels as a game entity on a `.model` of the same file).
 
 ## `.texture`

@@ -1,6 +1,6 @@
 # Plan agent IA — Arc, vitesse et amortissement par axe, taille uniforme des particules
 
-Plan pour quatre ajouts au système de particules (ADR-0228), sur la base des assets d'effet d'ADR-0324. L'auteur a choisi le 2026-12-15 d'ajouter ces capacités au moteur plutôt que d'approcher l'effet avec l'existant. **Plan approuvé et lancé par l'auteur le 2026-12-15** (« Approuvé et fait toutes les taches ») : P1, P3 à P6 = (a), P2 = (b). Exécution autonome, tâche par tâche.
+Plan pour quatre ajouts au système de particules (ADR-0228), sur la base des assets d'effet d'ADR-0351. L'auteur a choisi le 2026-12-15 d'ajouter ces capacités au moteur plutôt que d'approcher l'effet avec l'existant. **Plan approuvé et lancé par l'auteur le 2026-12-15** (« Approuvé et fait toutes les taches ») : P1, P3 à P6 = (a), P2 = (b). Exécution autonome, tâche par tâche.
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
@@ -18,18 +18,18 @@ Le plan ajoute au `.particle` :
 - un amortissement exponentiel par axe, appliqué après le déplacement ;
 - une taille de départ uniforme, un seul tirage pour les deux axes.
 
-Tous ces ajouts sont exacts au pas quand l'instance est avancée par son propriétaire (ADR-0324 P9(4)). Ils sont additifs : un `.particle` existant se lit et se réécrit à l'identique, et se joue de la même façon. Ils s'éditent dans l'inspecteur des particules, sont montrés par une démo et documentés.
+Tous ces ajouts sont exacts au pas quand l'instance est avancée par son propriétaire (ADR-0351 P9(4)). Ils sont additifs : un `.particle` existant se lit et se réécrit à l'identique, et se joue de la même façon. Ils s'éditent dans l'inspecteur des particules, sont montrés par une démo et documentés.
 
 ## État vérifié du dépôt (2026-12-15)
 
-Lu sur `chantier/effect-assets` à `634178259` (base `2dd0bc7e5`, ADR-0324, vérifiée, pas encore fusionnée dans `main`).
+Lu sur `chantier/effect-assets` à `634178259` (base `2dd0bc7e5`, ADR-0351, vérifiée, pas encore fusionnée dans `main`).
 
 - **Forme.** `ParticleShapeModule` (`CasaEngine/Framework/Particles/Authoring/ParticleEmitterDefinition.cs:155-165`) a `ShapeType`, `Size`, `Radius`, `AngleDegrees` et `EmitFromShell`. Il n'a ni arc ni orientation.
 - **Échantillonnage du cercle.** `ParticleShapeSampler.SampleCircle` (`Runtime/ParticleShapeSampler.cs:42-49`) tire un angle sur tout le tour, place la naissance dans le plan XY et tire la direction de la position (`NormalizeOrFallback(position, Vector3.UnitY)`, l. 48). `NormalizeOrFallback` rend `UnitY` dès que `|position|² ≤ 1e-6` (`Epsilon`, l. 10 ; l. 123-131), donc pour toute naissance à moins de 0,001 du centre ; un rayon nul est valide (`ParticleEmitterDefinition.cs:175`). Dans le `SampleProject`, seul `SmokePuff_Minimal.particle` a un cercle (rayon 0,35) ; `FireLoop_Minimal` est un point, `SparkBurst_Additive` un cône.
 - **Valeurs de départ.** `ParticleInitialModule` (`ParticleEmitterDefinition.cs:193-205`) tire `Speed` (`FloatRange`) et `Size` (`Vector2Range`). `Vector2Range.Sample` tire x et y à part (`Authoring/Vector2Range.cs:25-26`). La vitesse vaut `direction * speed` (`Runtime/ParticleRuntimeModuleInterfaces.cs:44-45`).
 - **Intégration.** `Integrate` (`ParticleRuntimeModuleInterfaces.cs:108-120`) ajoute la gravité, applique `Drag` (`v *= max(0, 1 − drag·dt)` sur les trois axes, l. 113-116), puis déplace (l. 120). Le pas de propriétaire appelle `Integrate` avec `dt = 1/c` (`UpdateStep`, l. 88-105).
 - **Ordre d'un pas.** `ParticleEmitterRuntime.Step` (`Runtime/ParticleEmitterRuntime.cs:239-268`) vieillit et déplace les particules existantes, puis émet. Une particule née à un pas est dessinée à l'âge 0, à sa position de naissance.
-- **Sérialisation.** `ParticleEffectAssetJsonSerializer` écrit toujours `size`, `radius` et `angle_degrees` de la forme (l. 182-188), et `drag` de la simulation (l. 249-255). Les modules ajoutés par ADR-0324 (`flip`) ne s'écrivent que s'ils diffèrent du défaut (l. 94-101).
+- **Sérialisation.** `ParticleEffectAssetJsonSerializer` écrit toujours `size`, `radius` et `angle_degrees` de la forme (l. 182-188), et `drag` de la simulation (l. 249-255). Les modules ajoutés par ADR-0351 (`flip`) ne s'écrivent que s'ils diffèrent du défaut (l. 94-101).
 - **Aléa.** `ParticleRandom.NextFloat` rend `min` sans tirer quand `min == max` (`Authoring/ParticleRandom.cs:43-46`).
 - **Tests.** `CasaEngine.Tests/Particles/ParticleShapeSamplerTests.cs`, `ParticleSimulationTests.cs`, `ParticleStepPlaybackTests.cs` (`StepExact_*`), `ParticleEffectAdditionsTests.cs` (dont `Serialization_ExistingParticleFile_IsReadAndWrittenBackIdentically`, l. 312).
 - **Édition.** `CasaEngine.Editor/Controls/ParticleAssetInspectorPanel.cs`.
@@ -57,7 +57,7 @@ P1, P3 à P6 en (a), P2 en (b). Tous les nouveaux champs ne s'écrivent que s'il
 - **Ne jamais pousser.** Le merge reste une décision humaine.
 - **Ne rien inventer.** Sinon : passer la tâche en ⚠️ Blocked, écrire la question dans « Points ouverts », et **s'arrêter**.
 - **Build obligatoire** (`dotnet build CasaEngine.MonoGame.sln`, et `CasaEngine.Editor.MonoGame.sln` pour T2.1) ; **tests** `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` à chaque tâche de code.
-- **Particules :** les règles d'ADR-0324 tiennent :
+- **Particules :** les règles d'ADR-0351 tiennent :
   - les fichiers existants se relisent à l'identique ;
   - les tests `StepExact_*` passent, et les nouveaux sont exacts au pas : le temps et l'âge sont des comptes de pas entiers ;
   - aucune allocation, LINQ ni closure dans la mise à jour des particules.
@@ -81,13 +81,13 @@ P1, P3 à P6 en (a), P2 en (b). Tous les nouveaux champs ne s'écrivent que s'il
 
 ## Phase 0 — Décision
 
-### ✅ T0.1 — ADR-0329 et index
+### ✅ T0.1 — ADR-0356 et index
 
 - Objectif : enregistrer P1 à P6 tels que l'auteur les aura confirmés.
-- Fichiers : `docs/decisions/0329-particle-arc-axis-velocity-damping-uniform-size.md` (`Proposed`), `docs/decisions/README.md`, `docs/tasks/README.md` (ligne de ce plan).
+- Fichiers : `docs/decisions/0356-particle-arc-axis-velocity-damping-uniform-size.md` (`Proposed`), `docs/decisions/README.md`, `docs/tasks/README.md` (ligne de ce plan).
 - Validation : relecture ; aucun code.
-- Note de validation (2026-12-15) : ADR-0329 écrite (`Proposed`, P1 à P7) et ajoutée à l'index de `docs/decisions/README.md` ; la ligne du plan dans `docs/tasks/README.md` existait déjà. Relue, aucun nom de jeu ni de projet client.
-- Commit : `docs(particles): record the arc, per-axis velocity and damping and uniform size decision (ADR-0329)`
+- Note de validation (2026-12-15) : ADR-0356 écrite (`Proposed`, P1 à P7) et ajoutée à l'index de `docs/decisions/README.md` ; la ligne du plan dans `docs/tasks/README.md` existait déjà. Relue, aucun nom de jeu ni de projet client.
+- Commit : `docs(particles): record the arc, per-axis velocity and damping and uniform size decision (ADR-0356)`
 
 ## Phase 1 — Runtime et format
 
@@ -159,7 +159,7 @@ P1, P3 à P6 en (a), P2 en (b). Tous les nouveaux champs ne s'écrivent que s'il
   2. Ajouter un aller-retour d'un fichier qui porte les quatre ajouts.
   3. Ajouter une mesure de `GC.GetAllocatedBytesForCurrentThread()` autour de 100 pas d'un émetteur qui les utilise tous : 0 octet après le premier pas.
 - Validation : tests.
-- Note de validation (2026-12-15) : `Serialization_ExistingParticleFile_IsReadAndWrittenBackIdentically` (trois fichiers du `SampleProject`) passe et vérifie en plus qu'aucune des six clés d'ADR-0329 n'apparaît dans l'écriture ; `ParticlePlaybackIdentityTests` passe, tolérance nulle. Ajouts : `Serialization_FileWithTheShapeAndVelocityAdditions_IsReadAndWrittenBackIdentically` (fichier JSON portant les quatre ajouts, valeurs relues, écriture stable) et `Step_UsingTheShapeAndVelocityAdditions_AllocatesNothing` (cercle à arc, rotation, direction de l'angle, vitesse ajoutée, taille uniforme, amortissement, espace `World` avec matrice d'entité ; 40 pas d'échauffement pour le JIT, puis 0 octet sur 100 pas via `AllocationWindow`). Build : 0 erreur. `dotnet test` complet : 12 870 réussis, 1 échec : `CharacterControllerSolidTests.WalkMeshStep_WithSolidsAndPush_DoesNotAllocate` (physique, intermittent, sans rapport ; passe isolé).
+- Note de validation (2026-12-15) : `Serialization_ExistingParticleFile_IsReadAndWrittenBackIdentically` (trois fichiers du `SampleProject`) passe et vérifie en plus qu'aucune des six clés d'ADR-0356 n'apparaît dans l'écriture ; `ParticlePlaybackIdentityTests` passe, tolérance nulle. Ajouts : `Serialization_FileWithTheShapeAndVelocityAdditions_IsReadAndWrittenBackIdentically` (fichier JSON portant les quatre ajouts, valeurs relues, écriture stable) et `Step_UsingTheShapeAndVelocityAdditions_AllocatesNothing` (cercle à arc, rotation, direction de l'angle, vitesse ajoutée, taille uniforme, amortissement, espace `World` avec matrice d'entité ; 40 pas d'échauffement pour le JIT, puis 0 octet sur 100 pas via `AllocationWindow`). Build : 0 erreur. `dotnet test` complet : 12 870 réussis, 1 échec : `CharacterControllerSolidTests.WalkMeshStep_WithSolidsAndPush_DoesNotAllocate` (physique, intermittent, sans rapport ; passe isolé).
 - Suite (2026-12-21) : les échecs intermittents des tests d'allocation cités dans ces notes sont expliqués et corrigés dans [alloc-test-stability-tasks.md](alloc-test-stability-tasks.md).
 - Commit : `test(particles): cover the shape and velocity additions round trip and allocations`
 
@@ -170,7 +170,7 @@ P1, P3 à P6 en (a), P2 en (b). Tous les nouveaux champs ne s'écrivent que s'il
 - Objectif : éditer `arc_degrees`, `rotation_degrees`, `velocity_add`, `damping` et `uniform_size`.
 - Fichiers : `CasaEngine.Editor/Controls/ParticleAssetInspectorPanel.cs`, ses tests (`ParticleAssetInspectorPanelTests.cs`).
 - Validation : build de l'éditeur, tests, ouverture du `.particle` de la démo dans l'éditeur (capture).
-- Note de validation (2026-12-15) : sept lignes ajoutées à chaque émetteur de `ParticleAssetInspectorPanel` (`shapearc` borné à [0,01 ; 360], `shaperotation` (Vector3, degrés), `directionfromangle`, `velocityaddmin` et `velocityaddmax` (Vector3), `damping` (Vector3 borné à 0 au moins), `uniformsize`), nouvel assistant `CreateVector3` ; chaque écriture passe par `ApplyChange` (une entrée d'historique, annulable). Test `The_Shape_Velocity_Damping_And_Uniform_Size_Rows_Edit_The_Asset_Through_The_History` (défauts, bornes, 8 entrées d'historique, annulation complète). Les clés d'automatisation (`TryApplyAutomationProperty`) et la liste fermée de `EditorRemoteParticleCommands` ne sont pas étendues, comme pour `Flip X Probability` et `Camera Offset` d'ADR-0324 (surface distante revue pour la sécurité : à décider à part). Build `CasaEngine.Editor.MonoGame.sln` et `CasaEngine.MonoGame.sln` : 0 erreur. `dotnet test` : 12 871 réussis, 1 échec : `CharacterControllerSolidTests.WalkMeshStep_WithSolidsAndPush_DoesNotAllocate` (physique, intermittent, sans rapport). Capture faite à T2.2 : `--open-asset Particles/DustTrail_Minimal.particle --screenshot-out` ouvre le `.particle` de la démo dans l'éditeur (1600x900) ; l'Inspecteur affiche l'en-tête de l'asset, `Emitters (1)` et l'émetteur « Dust Trail », l'aperçu joue l'effet (11 vivantes) et le gizmo de forme montre l'arc orienté. Limite : aucune option d'automatisation ne fait défiler l'Inspecteur, donc les sept lignes ne sont pas visibles sur la capture (1600x900) ; elles se vérifient par le test du panneau.
+- Note de validation (2026-12-15) : sept lignes ajoutées à chaque émetteur de `ParticleAssetInspectorPanel` (`shapearc` borné à [0,01 ; 360], `shaperotation` (Vector3, degrés), `directionfromangle`, `velocityaddmin` et `velocityaddmax` (Vector3), `damping` (Vector3 borné à 0 au moins), `uniformsize`), nouvel assistant `CreateVector3` ; chaque écriture passe par `ApplyChange` (une entrée d'historique, annulable). Test `The_Shape_Velocity_Damping_And_Uniform_Size_Rows_Edit_The_Asset_Through_The_History` (défauts, bornes, 8 entrées d'historique, annulation complète). Les clés d'automatisation (`TryApplyAutomationProperty`) et la liste fermée de `EditorRemoteParticleCommands` ne sont pas étendues, comme pour `Flip X Probability` et `Camera Offset` d'ADR-0351 (surface distante revue pour la sécurité : à décider à part). Build `CasaEngine.Editor.MonoGame.sln` et `CasaEngine.MonoGame.sln` : 0 erreur. `dotnet test` : 12 871 réussis, 1 échec : `CharacterControllerSolidTests.WalkMeshStep_WithSolidsAndPush_DoesNotAllocate` (physique, intermittent, sans rapport). Capture faite à T2.2 : `--open-asset Particles/DustTrail_Minimal.particle --screenshot-out` ouvre le `.particle` de la démo dans l'éditeur (1600x900) ; l'Inspecteur affiche l'en-tête de l'asset, `Emitters (1)` et l'émetteur « Dust Trail », l'aperçu joue l'effet (11 vivantes) et le gizmo de forme montre l'arc orienté. Limite : aucune option d'automatisation ne fait défiler l'Inspecteur, donc les sept lignes ne sont pas visibles sur la capture (1600x900) ; elles se vérifient par le test du panneau.
 - Commit : `feat(editor): edit the particle shape arc, start velocity, damping and uniform size`
 
 ### ✅ T2.2 — Démo et documentation
@@ -206,11 +206,11 @@ P1, P3 à P6 en (a), P2 en (b). Tous les nouveaux champs ne s'écrivent que s'il
 ## Hors périmètre
 
 - Aucun changement de `drag` : il reste tel quel, avant le déplacement.
-- Aucun changement des ancres ni des éléments d'ADR-0324 (`.vfx`, rotation d'un élément `particles`) : O1 se lit, il ne se construit pas ici.
+- Aucun changement des ancres ni des éléments d'ADR-0351 (`.vfx`, rotation d'un élément `particles`) : O1 se lit, il ne se construit pas ici.
 - L'arc ne vaut que pour la forme `Circle` ; les autres formes gardent leur échantillonnage (la rotation P3 vaut pour toutes).
 - Pas de changement de `CurrentVersion` ni des `.particle` existants.
 - Pas de particules sur le GPU, de collisions ni de sous-émetteurs.
 
 ## Points ouverts
 
-- **O1** (lecture seulement, voir « Hors périmètre »). L'entité d'un élément `particles` d'un `.vfx` porte-t-elle une rotation venue de l'ancre ? ADR-0324 P6 donne au `mesh` une rotation propre, pas aux particules. Si non, `rotation_degrees` (P3) suffit à orienter l'arc. À lire en T1.1, avant d'écrire la démo. **Lu le 2026-12-15 (T1.1) : non.** `VisualEffectRuntime.Place` ne pose que `LocalPosition` sur l'entité d'un élément `particles` (`VisualEffectRuntime.cs:672-691`), sans rotation venue de l'ancre : `rotation_degrees` (P3) suffit à orienter l'arc.
+- **O1** (lecture seulement, voir « Hors périmètre »). L'entité d'un élément `particles` d'un `.vfx` porte-t-elle une rotation venue de l'ancre ? ADR-0351 P6 donne au `mesh` une rotation propre, pas aux particules. Si non, `rotation_degrees` (P3) suffit à orienter l'arc. À lire en T1.1, avant d'écrire la démo. **Lu le 2026-12-15 (T1.1) : non.** `VisualEffectRuntime.Place` ne pose que `LocalPosition` sur l'entité d'un élément `particles` (`VisualEffectRuntime.cs:672-691`), sans rotation venue de l'ancre : `rotation_degrees` (P3) suffit à orienter l'arc.

@@ -3,7 +3,7 @@ using CasaEngine.Core.Logging;
 namespace CasaEngine.Framework.Application;
 
 /// <summary>
-/// Owns the update and draw rate of a game (ADR-0322): applies a <see cref="DisplayRateSettings"/> to the game loop, keeps it
+/// Owns the update and draw rate of a game (ADR-0349): applies a <see cref="DisplayRateSettings"/> to the game loop, keeps it
 /// as applied (so that reading it back gives the same values, the cap included with a fixed step), refuses a rate the loop
 /// cannot run, and caps the frames of a variable step through its <see cref="FrameRateLimiter"/>.
 /// </summary>

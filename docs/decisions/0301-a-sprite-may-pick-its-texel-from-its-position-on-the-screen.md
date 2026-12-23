@@ -1,6 +1,6 @@
 # ADR-0301: A sprite may pick its texel from its position on the screen
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-11
 - **Source**: this chantier: `docs/tasks/screen-texel-snap-tasks.md` (decisions D1 to D5; D2 adjusted by the measure of T1.2 and by T1.3)
 

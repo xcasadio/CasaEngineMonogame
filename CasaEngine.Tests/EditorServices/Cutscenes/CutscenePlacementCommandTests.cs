@@ -351,11 +351,11 @@ public sealed class CutscenePlacementCommandTests
         var root = Parallel();
         var session = Session(root);
 
-        var command = CutscenePlacement.TryCreateAdd(session, root, CutsceneActionTypes.WaitFrames, 0.5, out var created, out _);
+        var command = CutscenePlacement.TryCreateAdd(session, root, CutsceneActionTypes.Repeat, 0.5, out var created, out _);
         history.Execute(command!);
 
-        var waitFrames = Assert.IsType<WaitFramesCutsceneActionData>(created);
-        Assert.Equal(1, waitFrames.Frames);
+        var repeat = Assert.IsType<RepeatCutsceneActionData>(created);
+        Assert.Equal(1, repeat.Count);
         Assert.Equal(0.5f, Assert.IsType<AtCutsceneActionData>(Assert.Single(root.Actions)).Seconds);
     }
 

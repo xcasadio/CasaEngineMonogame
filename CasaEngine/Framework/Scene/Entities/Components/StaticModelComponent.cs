@@ -59,18 +59,36 @@ public class StaticModelComponent : PrimitiveComponent
 
     /// <summary>
     /// When set, every sub-mesh of the model is drawn by the effect draw: no lighting, the vertex colours kept, a blend mode, an
-    /// opacity, a colour multiplier and a base tint (ADR-0324 P10). Null (the default) draws the model with its materials.
+    /// opacity, a colour multiplier and a base tint (ADR-0351 P10). Null (the default) draws the model with its materials.
     /// Runtime only: not serialized, not copied by <see cref="Clone"/>, not shown in the editor grid.
     /// </summary>
     [Browsable(false)]
     public StaticModelEffectDraw EffectDraw { get; set; }
+    // ADR-0324: runtime-only offsets set by the game, never serialized nor cloned; shared with the generated sub-meshes.
+    private readonly MaterialUvOffsetOverrides _uvOffsetOverrides = new();
+
+    /// <summary>
+    /// Sets the texture coordinate offset of the material slot <paramref name="slotIndex"/> of this model (ADR-0324): it replaces
+    /// the offset and the scroll of the material of that slot, for this component only, in the colour, depth and shadow passes;
+    /// the scale stays the one of the material. Runtime-only: not saved and not copied by <see cref="Clone"/>. Allocation-free
+    /// once the slot has been set once.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="slotIndex"/> is negative.</exception>
+    /// <exception cref="ArgumentException"><paramref name="offset"/> is not finite.</exception>
+    public void SetUvOffset(int slotIndex, Vector2 offset) => _uvOffsetOverrides.Set(slotIndex, offset);
+
+    /// <summary>Gives the slot <paramref name="slotIndex"/> back the offset and scroll of its material; false when it had no offset set.</summary>
+    public bool ClearUvOffset(int slotIndex) => _uvOffsetOverrides.Clear(slotIndex);
+
+    /// <summary>The offset set by <see cref="SetUvOffset"/> for <paramref name="slotIndex"/>, when there is one.</summary>
+    public bool TryGetUvOffset(int slotIndex, out Vector2 offset) => _uvOffsetOverrides.TryGet(slotIndex, out offset);
 
     public StaticModelComponent() { }
 
     public override void Draw(float elapsedTime)
     {
         // A mesh element of an effect drawn at the render time of a clock is shown by the drawn state of its element, not by
-        // the visibility of its entity (ADR-0351).
+        // the visibility of its entity (ADR-0378).
         if (EffectDraw is { IsDrawn: false })
         {
             return;
@@ -288,6 +306,7 @@ public class StaticModelComponent : PrimitiveComponent
         {
             Name = GetGeneratedComponentName(node, modelMesh),
             IsGeneratedFromModel = true,
+            UvOffsetOverrides = _uvOffsetOverrides,
         };
 
         // Apply the node's local transform.

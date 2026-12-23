@@ -1,7 +1,7 @@
 # Plan agent IA — Cible enfant d'un effet visuel
 
 Plan d'exécution complémentaire au [plan des assets d'effet visuel](effect-assets-tasks.md).
-Décision proposée : [ADR-0334](../decisions/0334-visual-effects-target-child-entities.md). Plan et contrat approuvés et code lancé par l'auteur le 2026-12-16.
+Décision proposée : [ADR-0361](../decisions/0361-visual-effects-target-child-entities.md). Plan et contrat approuvés et code lancé par l'auteur le 2026-12-16.
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
@@ -12,10 +12,10 @@ Une `.vfx` peut désigner, sous l'entité qu'elle cible déjà par nom ou rôle,
 ## État vérifié du dépôt (2026-12-16)
 
 - Base demandée : `main` à `2f62c0b18` (`git rev-parse main`) ; arbre propre à la création (`git status --short --branch`).
-- [ADR-0324](../decisions/0324-visual-effect-assets.md) définit les cibles de `bound_meshes`, les ancres et le contrat d'échec. `VisualEffectRuntime.cs:439-503` ne collecte que les composants portés par la cible ; `ResolveEntity` limite le nom et le rôle aux racines via `CutsceneActionCoroutineFactory.cs:2563-2588`.
+- [ADR-0351](../decisions/0351-visual-effect-assets.md) définit les cibles de `bound_meshes`, les ancres et le contrat d'échec. `VisualEffectRuntime.cs:439-503` ne collecte que les composants portés par la cible ; `ResolveEntity` limite le nom et le rôle aux racines via `CutsceneActionCoroutineFactory.cs:2563-2588`.
 - `Entity.AddChild` attache un enfant sans l'ajouter à `World.Entities` (`Entity.cs:820-836`, `World.cs:392-410`, `WorldChildEntityInWorldListTests.cs:101-116`). Le contrôle de présence est réutilisé après le démarrage pour `bound_meshes` et pour relire une ancre (`VisualEffectRuntime.cs:660-698,763-775,831-841,935-953`). Modifier seulement `ResolveEntity` ne suffit donc pas.
 - Le transform mondial d'un composant racine compose celui de son entité parente (`SceneComponent.cs:34-49`). L'ancre réutilise la lecture de la position mondiale du composant racine ou de l'os (`CutsceneActionCoroutineFactory.cs:1631-1656`).
-- [ADR-0323](../decisions/0323-logic-steps-are-drawn-interpolated.md) distingue la transformation logique de la transformation interpolée lue dans la portée de rendu. Pour `PlayClip` au pas, `DriveAnimation` pose l'état logique à `start + (k + 0,5) / cadence × vitesse`, tandis que `SetRenderAnimationTime` fournit l'instant de la clé entière au rendu (`CutsceneActionCoroutineFactory.cs:1106-1127`). Le lecteur de l'ancre os utilise `CurrentModelPose`. [ADR-0325](../decisions/0325-a-game-driven-director-poses-camera-tracks-at-its-steps.md) fixe la clé entière de la **piste caméra**, pas l'instant logique de l'os suivi.
+- [ADR-0350](../decisions/0350-logic-steps-are-drawn-interpolated.md) distingue la transformation logique de la transformation interpolée lue dans la portée de rendu. Pour `PlayClip` au pas, `DriveAnimation` pose l'état logique à `start + (k + 0,5) / cadence × vitesse`, tandis que `SetRenderAnimationTime` fournit l'instant de la clé entière au rendu (`CutsceneActionCoroutineFactory.cs:1106-1127`). Le lecteur de l'ancre os utilise `CurrentModelPose`. [ADR-0352](../decisions/0352-a-game-driven-director-poses-camera-tracks-at-its-steps.md) fixe la clé entière de la **piste caméra**, pas l'instant logique de l'os suivi.
 - L'inspecteur a déjà des champs de cible pour les deux usages (`VisualEffectAssetInspectorPanel.cs:949-1020`). L'aperçu charge un asset d'entité comme doublure et le lie aux rôles de l'effet (`VisualEffectPreviewViewport.cs:75-100`, `VisualEffectPreviewPlayback.cs:111-138`, `VisualEffectAssetEditing.cs:380-404,480-487`).
 
 ## Décisions verrouillées
@@ -23,7 +23,7 @@ Une `.vfx` peut désigner, sous l'entité qu'elle cible déjà par nom ou rôle,
 | Réf | Décision |
 |---|---|
 | D1 | Cibler et suivre un descendant par chemin à la lecture d'un effet, avec erreur au démarrage si la cible manque et sans changement pour les effets existants. |
-| D2 | Base `2f62c0b18`, branche `chantier/effect-child-target`, ADR-0334 réservée. Cette livraison contient seulement le plan, son ADR `Proposed` et leurs index. |
+| D2 | Base `2f62c0b18`, branche `chantier/effect-child-target`, ADR-0361 réservée. Cette livraison contient seulement le plan, son ADR `Proposed` et leurs index. |
 
 ### Contrat proposé (P1)
 
@@ -31,7 +31,7 @@ Une `.vfx` peut désigner, sous l'entité qu'elle cible déjà par nom ou rôle,
 - `target` reste interprété comme aujourd'hui. Partir de cette racine et, à chaque segment, sélectionner un enfant direct par `Entity.Name` (comparaison ordinale, sensible à la casse). Pas de recherche récursive par nom, de chemin absolu, de `.` ou `..`, de segment vide ou tout espace, ni d'échappement de `/`. Plusieurs enfants du même nom au même niveau rendent le segment ambigu. Le champ absent garde le comportement existant ; un champ explicite `null`, vide ou d'un autre type est invalide. Une ancre `position` ou `targets` ne peut pas porter de chemin.
 - Résoudre la référence une fois au démarrage de l'effet, même pour un élément différé. Pour `bound_meshes`, `component_filter`, les pistes et la restauration gardent leur portée sur l'entité choisie ; ils ne collectent pas les maillages de ses descendants. Pour une ancre, `bone` désigne un os de l'enfant choisi ; `follow: true` relit sa position mondiale à chaque avance, `follow: false` la lit une fois au début de l'élément.
 - **Pose et affichage :** au pas `k`, lire hors de la portée de rendu la transformation mondiale logique de l'enfant, et, pour un os, la `CurrentModelPose` déjà posée pour ce pas. Pour un `PlayClip` piloté au pas, c'est la pose à `k + 0,5` dans le cas nominal (départ 0, vitesse 1, hors bouclage ou fin), ni la clé entière `k` réservée au rendu ni une pose interpolée. Ne pas changer l'ordre des mises à jour : la source doit être posée avant que l'effet la lise. Comme pour une cible racine, le maillage ou l'émetteur de l'effet reste à sa dernière position logique entre deux pas, sans être attaché à l'horloge de rendu. Un décalage visible avec l'enfant interpolé est une limite assumée de cette proposition.
-- Uniquement pour une cible avec chemin, vérifier que l'entité résolue appartient encore à une hiérarchie inscrite dans le même monde, sans branche en retrait. Ne pas relire le chemin ni basculer vers un autre objet. Si la référence n'est plus lisible, appliquer les règles d'ADR-0324 : dernière position valide et avertissement émis une fois pour l'ancre ; arrêt des écritures de `bound_meshes` sur la cible perdue.
+- Uniquement pour une cible avec chemin, vérifier que l'entité résolue appartient encore à une hiérarchie inscrite dans le même monde, sans branche en retrait. Ne pas relire le chemin ni basculer vers un autre objet. Si la référence n'est plus lisible, appliquer les règles d'ADR-0351 : dernière position valide et avertissement émis une fois pour l'ancre ; arrêt des écritures de `bound_meshes` sur la cible perdue.
 - À la lecture de l'asset, valider la forme ; au démarrage, valider la présence et l'unicité. Un échec de résolution nomme l'effet, l'élément, la cible de base et le chemin, et précise le motif ou le premier segment en cause. Réutiliser `LastEffectFailure` et l'échec `PlayEffect:` de la cutscene, sans repli sur le parent ni élément résiduel.
 - **Équivalent moderne :** Unity sépare la liaison d'une piste à un objet de scène ([`PlayableDirector.SetGenericBinding`](https://docs.unity3d.com/ScriptReference/Playables.PlayableDirector.SetGenericBinding.html)) de la recherche d'un descendant ([`Transform.Find`](https://docs.unity3d.com/ScriptReference/Transform.Find.html)). Unreal attache à un composant explicite et, au besoin, à un socket nommé ([`Attach Actor To Component`](https://dev.epicgames.com/documentation/en-us/unreal-engine/BlueprintAPI/Transformation/AttachActorToComponent)). Godot expose un chemin relatif dans l'arbre de scène ([`NodePath`](https://docs.godotengine.org/en/stable/classes/class_nodepath.html)). Ici, le rôle nomme l'ancrage et le chemin ne descend que dans son arbre, sans syntaxe de remontée, sans système de sockets et sans attachement physique d'une entité d'effet.
 
@@ -103,7 +103,7 @@ Une `.vfx` peut désigner, sous l'entité qu'elle cible déjà par nom ou rôle,
 |---|---|---|
 | O1 | Contrat P1 approuvé par l'auteur le 2026-12-16, pose logique et affichage non interpolé compris. | T1.1, T2.1 |
 | O2 | Clos : les trois échecs initiaux venaient d'une fixture qui inscrivait la racine directement dans `World.Entities`, sans faire entrer sa hiérarchie. Les tests de cible enfant passent par l'entrée normale du moteur ; le contrôle de présence reste inchangé pour les cibles sans chemin. | T1.1 |
-| O3 | Recette visuelle de l'auteur : démo et aperçu avec une doublure valide puis sans le descendant. ADR-0334 reste `Proposed` jusque-là. | T2.1 |
+| O3 | Recette visuelle de l'auteur : démo et aperçu avec une doublure valide puis sans le descendant. ADR-0361 reste `Proposed` jusque-là. | T2.1 |
 
 ## Hors périmètre
 
