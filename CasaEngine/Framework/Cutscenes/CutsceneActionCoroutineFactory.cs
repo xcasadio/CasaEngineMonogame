@@ -1800,13 +1800,7 @@ internal static class CutsceneActionCoroutineFactory
                 return true;
             }
 
-            if (!mesh.TryGetDrawnJoint(_source.Joint, out var joint))
-            {
-                return false;
-            }
-
-            position = Vector3.Transform(joint.Translation, mesh.WorldMatrixWithScale);
-            return true;
+            return mesh.TryGetDrawnJointPosition(_source.Joint, out position);
         }
 
         private static bool SharesRenderClock(SceneComponent component, RenderInterpolationClock clock)

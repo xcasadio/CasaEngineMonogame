@@ -274,6 +274,13 @@ public class Entity : ObjectBase
     internal EntityWorldPhase WorldPhase { get; private set; }
 
     /// <summary>
+    /// How many times this entity started to leave a world, by itself or with its parent. Whoever follows an entity and only
+    /// looks at it now and then keeps the value and compares it: an entity that left and came back in between is told apart
+    /// from one that stayed. <see cref="EntryToken"/> cannot tell: it also changes when a game rebuilds an entity in place.
+    /// </summary>
+    internal int WorldExitCount { get; private set; }
+
+    /// <summary>
     /// True from the <c>OnBeginPlay</c> of this entity's proxy until its <c>OnEndPlay</c> (ADR-0258). It is raised when the
     /// entity becomes active in a world whose game has begun, and lowered when the end of play is sent, so a deactivation
     /// keeps it and an entity that is activated again after its end begins again. Held whether or not a proxy exists.
@@ -594,6 +601,10 @@ public class Entity : ObjectBase
     private void SetPhaseRecursive(EntityWorldPhase phase)
     {
         WorldPhase = phase;
+        if (phase == EntityWorldPhase.Leaving)
+        {
+            WorldExitCount++;
+        }
 
         for (int i = 0; i < _children.Count; i++)
         {
