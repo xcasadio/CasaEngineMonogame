@@ -51,6 +51,9 @@
       <Button Name="btnBack" CommandName="Back">
         <TextBlock FontFamily="pixel-block" Foreground="White" Text="BACK" />
       </Button>
+      <Button Name="btnButtons" CommandName="Buttons">
+        <TextBlock FontFamily="pixel-block" Foreground="White" Text="BUTTONS" />
+      </Button>
       <OverlayPanel VerticalAlignment="Center">
         <TextBlock Name="msgDone" FontFamily="pixel-block" Foreground="Lime" Opacity="0" Text="DONE" />
         <TextBlock Name="msgNoFile" FontFamily="pixel-block" Foreground="Yellow" Opacity="0" Text="NOTHING SAVED YET" />

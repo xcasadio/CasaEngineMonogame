@@ -54,6 +54,12 @@
       ]
     },
     {
+      "name": "Buttons",
+      "actions": [
+        { "type": "open_screen", "target": "Buttons" }
+      ]
+    },
+    {
       "name": "Save",
       "actions": [
         { "type": "save_settings", "succeeded_command": "SayDone", "failed_command": "SayFailed" }

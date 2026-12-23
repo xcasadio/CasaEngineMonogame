@@ -1,0 +1,153 @@
+{
+  "id": "dedaabba-f120-48ed-8367-626312a8e810",
+  "name": "Buttons",
+  "source_xaml_file": "buttons.xaml",
+  "theme_name": "",
+  "preview_resolution": {
+    "x": 320,
+    "y": 180
+  },
+  "resource_files": [],
+  "is_modal": true,
+  "default_focus": "rowX",
+  "focus_wrap": "vertical",
+  "navigation_directions": "vertical",
+  "cancel_command": "Back",
+  "move_command": "Move",
+  "input_binding_rows": {
+    "setting": "input.player1",
+    "action_images": { "Attack": "label-attack", "Guard": "label-guard", "Jump": "label-jump" },
+    "rows": [
+      { "element": "rowX", "button": "X", "image": "imgX", "held_marker": "heldX", "leave_animation": "leaveX", "enter_animation": "enterX" },
+      { "element": "rowB", "button": "B", "image": "imgB", "held_marker": "heldB", "leave_animation": "leaveB", "enter_animation": "enterB" },
+      { "element": "rowA", "button": "A", "image": "imgA", "held_marker": "heldA", "leave_animation": "leaveA", "enter_animation": "enterA" }
+    ]
+  },
+  "fonts": [ "pixel-block" ],
+  "ui_animations": [
+    {
+      "name": "leaveX",
+      "animation": {
+        "version": 1,
+        "root": {
+          "kind": "Storyboard",
+          "element": "imgX",
+          "children": [
+            { "kind": "Property", "path": "RenderTransform.Translation", "valueType": "Vector2", "duration": "00:00:00.2", "from": "0,0", "to": "16,0", "easing": "QuadIn" },
+            { "kind": "Property", "path": "Opacity", "valueType": "Single", "duration": "00:00:00.2", "from": "1", "to": "0", "easing": "QuadIn" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "enterX",
+      "animation": {
+        "version": 1,
+        "root": {
+          "kind": "Storyboard",
+          "element": "imgX",
+          "children": [
+            { "kind": "Property", "path": "RenderTransform.Translation", "valueType": "Vector2", "duration": "00:00:00.2", "from": "16,0", "to": "0,0", "easing": "QuadOut" },
+            { "kind": "Property", "path": "Opacity", "valueType": "Single", "duration": "00:00:00.2", "from": "0", "to": "1", "easing": "QuadOut" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "leaveB",
+      "animation": {
+        "version": 1,
+        "root": {
+          "kind": "Storyboard",
+          "element": "imgB",
+          "children": [
+            { "kind": "Property", "path": "RenderTransform.Translation", "valueType": "Vector2", "duration": "00:00:00.2", "from": "0,0", "to": "16,0", "easing": "QuadIn" },
+            { "kind": "Property", "path": "Opacity", "valueType": "Single", "duration": "00:00:00.2", "from": "1", "to": "0", "easing": "QuadIn" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "enterB",
+      "animation": {
+        "version": 1,
+        "root": {
+          "kind": "Storyboard",
+          "element": "imgB",
+          "children": [
+            { "kind": "Property", "path": "RenderTransform.Translation", "valueType": "Vector2", "duration": "00:00:00.2", "from": "16,0", "to": "0,0", "easing": "QuadOut" },
+            { "kind": "Property", "path": "Opacity", "valueType": "Single", "duration": "00:00:00.2", "from": "0", "to": "1", "easing": "QuadOut" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "leaveA",
+      "animation": {
+        "version": 1,
+        "root": {
+          "kind": "Storyboard",
+          "element": "imgA",
+          "children": [
+            { "kind": "Property", "path": "RenderTransform.Translation", "valueType": "Vector2", "duration": "00:00:00.2", "from": "0,0", "to": "16,0", "easing": "QuadIn" },
+            { "kind": "Property", "path": "Opacity", "valueType": "Single", "duration": "00:00:00.2", "from": "1", "to": "0", "easing": "QuadIn" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "enterA",
+      "animation": {
+        "version": 1,
+        "root": {
+          "kind": "Storyboard",
+          "element": "imgA",
+          "children": [
+            { "kind": "Property", "path": "RenderTransform.Translation", "valueType": "Vector2", "duration": "00:00:00.2", "from": "16,0", "to": "0,0", "easing": "QuadOut" },
+            { "kind": "Property", "path": "Opacity", "valueType": "Single", "duration": "00:00:00.2", "from": "0", "to": "1", "easing": "QuadOut" }
+          ]
+        }
+      }
+    }
+  ],
+  "ui_commands": [
+    {
+      "name": "Back",
+      "actions": [
+        { "type": "close_screen" }
+      ]
+    },
+    {
+      "name": "Save",
+      "actions": [
+        { "type": "save_settings", "succeeded_command": "SayDone", "failed_command": "SayFailed" }
+      ]
+    },
+    {
+      "name": "Reset",
+      "actions": [
+        { "type": "reset_setting", "target": "input.player1" }
+      ]
+    },
+    {
+      "name": "SayDone",
+      "actions": [
+        { "type": "animate", "target": "msgFailed", "property": "Opacity", "to": 0, "duration_seconds": 0 },
+        { "type": "animate", "target": "msgDone", "property": "Opacity", "from": 1, "to": 0, "duration_seconds": 2, "easing": "QuadIn" }
+      ]
+    },
+    {
+      "name": "SayFailed",
+      "actions": [
+        { "type": "animate", "target": "msgDone", "property": "Opacity", "to": 0, "duration_seconds": 0 },
+        { "type": "animate", "target": "msgFailed", "property": "Opacity", "from": 1, "to": 0, "duration_seconds": 2, "easing": "QuadIn" }
+      ]
+    },
+    {
+      "name": "Move",
+      "actions": [
+        { "type": "play_sound", "target": "cursor_move" }
+      ]
+    }
+  ]
+}

@@ -14,8 +14,9 @@ For the isolated first-world-update diagnostic and its fixed/variable-clock smok
 
 - Arrow keys, D-pad or left stick: move the focus. Held, they repeat. The focus wraps at the ends: up and down on both screens. On the title, left and right do nothing.
 - Left and right on `SOUND` and `SHOW`, on the options screen: change the option in yellow. A click on an option chooses it too.
+- `BUTTONS`, on the options screen: confirm a button to take it, then another one to exchange their actions. Cancel releases the taken one. On that screen, left and right do nothing.
 - `Z`, Enter, gamepad A or Start: confirm.
-- `X` or gamepad B: cancel, on the options screen.
+- `X` or gamepad B: cancel, on the options screen and on the buttons screen.
 - Tab, Shift+Tab: move the focus. The mapping does not bind Tab, so it keeps working.
 - Mouse: click a button.
 - Resize the window: the screen takes the largest whole factor that fits, and the rest of the window is black.
@@ -34,6 +35,10 @@ For the isolated first-world-update diagnostic and its fixed/variable-clock smok
   - `RESET`: `reset_setting` gives the declared default back, without writing it.
   - `remember_state`: leave the screen and open it again, the focus and the option of `SHOW` are where they were. The next launch starts over.
 - `Screens/options.xaml`: an option is a grey text with its yellow `marker` on top, so the chosen one is yellow.
+- `game-input.buttonsMapping`, named by `PlayerInputMapping` in the project file: the actions of a game, `Attack`, `Guard` and `Jump` (ADR-0398). The sample has no gameplay, so nothing reacts to them; the log gives their buttons at startup.
+- `player.userSettings`, setting `input.player1`: the buttons of these actions, for player 1.
+- `Screens/buttons.uiscreen`, field `input_binding_rows`: one row per button, with the image of the action it carries. `TAKEN` shows on the taken row, which the focus skips. The two rows of an exchange play their `leave_animation`, the images change, then they play their `enter_animation`. `SAVE` keeps the choice for the next launch, `RESET` gives the buttons of the mapping back. The menus keep their own buttons.
+- `Labels/`: the images of the actions. `make-labels.ps1` writes `labels.png` with the glyphs of `Fonts/pixel-block.glyphs.txt`.
 - `Screens/edges.uiscreen`, field `fill_view` (ADR-0278): the screen's window takes the whole view in design pixels, whatever size its XAML declares, and `Screens/edges.xaml` anchors a label to each corner with `CanvasRight` and `CanvasBottom`. Here the view is the integer-fit image, always 320x180 design pixels, so the window keeps that size; a view that is not letterboxed (a project without `ScaleUI`, a window-level UI) gives the window the extra room, and the labels stay in the corners.
 - `Audio/cursor_move.sound`: `exclusion_group` stops the previous move sound, so a held direction never stacks it.
 - `Screens/title.xaml`: everything is in design pixels, including `Left` and `Top`. A text element names the font in its `FontFamily`, and a button holds a `TextBlock` to carry it.

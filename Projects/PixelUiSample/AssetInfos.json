@@ -101,6 +101,48 @@
       "name": "cursor_move",
       "file_name": "Audio\\cursor_move.sound",
       "asset_type": "sound"
+    },
+    {
+      "id": "c8dd5458-89ae-4346-9441-c57867fb519a",
+      "name": "labels-sheet",
+      "file_name": "Labels\\labels.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "3132698a-e788-4c05-ab26-c76caf3e66bb",
+      "name": "labels",
+      "file_name": "Labels\\labels.texture",
+      "asset_type": "texture"
+    },
+    {
+      "id": "c9dfd85c-1a54-484f-b9bc-04aeeda01f0d",
+      "name": "label-attack",
+      "file_name": "Labels\\label-attack.sprite",
+      "asset_type": "sprite"
+    },
+    {
+      "id": "b9424cd2-edc9-4ce7-9a9c-01aa60c9f2df",
+      "name": "label-guard",
+      "file_name": "Labels\\label-guard.sprite",
+      "asset_type": "sprite"
+    },
+    {
+      "id": "a2733e4e-e7e9-48ea-9c31-5ea46796a813",
+      "name": "label-jump",
+      "file_name": "Labels\\label-jump.sprite",
+      "asset_type": "sprite"
+    },
+    {
+      "id": "5402ea2c-37e3-4449-a5b7-635d62bd0355",
+      "name": "game-input",
+      "file_name": "game-input.buttonsMapping",
+      "asset_type": "buttonsmapping"
+    },
+    {
+      "id": "dedaabba-f120-48ed-8367-626312a8e810",
+      "name": "Buttons",
+      "file_name": "Screens\\buttons.uiscreen",
+      "asset_type": "uiscreen"
     }
   ]
 }

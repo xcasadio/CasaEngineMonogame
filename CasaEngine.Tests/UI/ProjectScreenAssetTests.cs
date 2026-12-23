@@ -8,6 +8,7 @@ using CasaEngine.Framework.UI;
 using CasaEngine.Framework.UI.MGUI;
 using MGUI.Core.UI;
 using MGUI.Core.UI.XAML;
+using MGUI.Shared.Assets;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
 using Xunit;
@@ -162,6 +163,7 @@ public class ProjectScreenAssetTests
     [Theory]
     [InlineData("title")]
     [InlineData("options")]
+    [InlineData("buttons")]
     [InlineData("splash")]
     public void ThePixelSampleScreens_PassTheChecksOfADataDrivenScreen(string screenName)
     {
@@ -183,7 +185,9 @@ public class ProjectScreenAssetTests
             .Select(entry => (string)entry["name"]!).ToHashSet(StringComparer.Ordinal);
 
         var settings = new UserSettingsService();
-        settings.Declare(LoadPixelSampleSettings(projectPath, catalog, project));
+        var players = new PlayerInputMappings(new InputMappingManager());
+        players.Load(() => LoadPixelSampleMapping(projectPath, catalog, (string)project["PlayerInputMapping"]!));
+        settings.Start(LoadPixelSampleSettings(projectPath, catalog, project), null, null, players);
 
         var heldFonts = new List<string>();
         var context = new UIScreenActionContext
@@ -217,6 +221,11 @@ public class ProjectScreenAssetTests
         };
 
         var (desktop, _) = HeadlessUiTestHarness.NewDesktop(960, 540);
+        foreach (var sprite in catalog.Where(info => (string?)info["asset_type"] == "sprite"))
+        {
+            desktop.Resources.AddTexture((string)sprite["name"]!, new MGTextureData(new StubImage()));
+        }
+
         var envelopePath = Path.Combine(projectPath, "Screens", screenName + ".uiscreen");
         var screen = new DataDrivenScreen(ReadEnvelope(envelopePath), envelopePath, context);
 
@@ -273,6 +282,22 @@ public class ProjectScreenAssetTests
         var asset = LoadPixelSampleSettings(projectPath, catalog, project);
 
         Assert.Equal("audio.output_mode", asset.Settings.Single(setting => setting.Name == "audio.output").EngineTarget);
+    }
+
+    private sealed class StubImage : IUIImageResource
+    {
+        public int Width => 8;
+        public int Height => 8;
+        public bool IsDisposed => false;
+    }
+
+    private static ButtonsMapping LoadPixelSampleMapping(string projectPath, JToken catalog, string name)
+    {
+        var info = catalog.Single(entry => (string?)entry["name"] == name);
+        Assert.Equal("buttonsmapping", (string?)info["asset_type"]);
+        var mapping = new ButtonsMapping();
+        mapping.Load(JObject.Parse(File.ReadAllText(Path.Combine(projectPath, (string)info["file_name"]!))));
+        return mapping;
     }
 
     private static UserSettingsAsset LoadPixelSampleSettings(string projectPath, JToken catalog, JObject project)

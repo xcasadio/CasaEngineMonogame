@@ -11,6 +11,16 @@
       ],
       "default": "stereo",
       "engine_target": "audio.output_mode"
+    },
+    {
+      "name": "input.player1",
+      "type": "input_bindings",
+      "player": 1,
+      "actions": [
+        "Attack",
+        "Guard",
+        "Jump"
+      ]
     }
   ]
 }
