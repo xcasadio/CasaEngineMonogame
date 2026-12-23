@@ -54,6 +54,18 @@ Préalable rempli le 2026-12-23 : l'auteur a retenu les onze recommandations de 
 
 ## 4. Validation finale
 
-- [ ] ⏳ 4.1 Build des deux solutions ; suite complète par groupes sous le chien de garde (aucun autre `testhost` en marche) ; sample lancé une fois ; revue indépendante du code (agent `general-purpose`, modèle opus) avec verdict rapporté.
+- [ ] 🧪 4.1 Build des deux solutions ; suite complète par groupes sous le chien de garde (aucun autre `testhost` en marche) ; sample lancé une fois ; revue indépendante du code (agent `general-purpose`, modèle opus) avec verdict rapporté.
 
   Validation : résultats exacts recopiés ici ; tout échec repasse la tâche concernée en ⚠️ ou 🧪.
+
+  Résultat partiel (`f7591c49d`) : builds `CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln` en Release, 0 erreur ; build Debug de l'éditeur, 0 erreur. Sample lancé : quatre lectures de l'aperçu de `Approach` dans l'éditeur avec capture (`--screenshot-out`, son coupé), sans erreur ; le journal montre que le premier pas demandé est `FootstepWood` (« no clip provider is wired », son coupé), les captures montrent `Soldier_Walk` qui boucle pendant l'arrêt de `Hero`. Revue indépendante du code (agent `general-purpose`, modèle opus) : APPROVE WITH COMMENTS, aucun défaut bloquant ni majeur ; six constats mineurs ou nits, non corrigés, laissés à l'auteur (points ouverts ci-dessous). Reste 🧪 : la suite complète est planifiée par le coordinateur ; les tests ciblés de cette session n'ont pas tourné, le verrou de tests partagé étant tenu par une suite complète en cours (plus de 110 minutes, fichier ouvert par son propriétaire) ; l'écoute revient à l'auteur.
+
+## Points ouverts
+
+- Revue 4.1, constat 1 : `EntityGroundSurface` n'utilise l'axe haut du champ que pour un champ de triangles ; une grille de hauteurs prend l'axe du monde (marge de 1e-3 sur le mauvais axe si les deux diffèrent). Ajouter le cas de la grille et un test ?
+- Constat 2 : `AnimationEventSound` (runtime) compare `Surfaces` par référence, alors que `AnimationEventSoundAsset` compare entrée par entrée. Aligner ou documenter ?
+- Constat 3 : test d'aller-retour à l'octet d'un `.model` sans `surfaces` manquant (D9).
+- Constat 4 : `design.md` D6 dit « une fois par citation », le code et ADR-0418 « une fois par id distinct ».
+- Constat 5 : message de `SkinnedMesh` (« its events play no sound ») trompeur quand c'est le `.sound` d'une entrée qui manque.
+- Constat 6 : ADR-0418 dit « no other key » pour une entrée ; le lecteur ignore les clés inconnues. Valider dans le lecteur ou préciser l'ADR (un ADR numéroté est en lecture seule) ?
+- Sample : d'après le code, `Hero` ne marche pas sur l'herbe ; les pas sur l'herbe ne sont joués que pendant son arrêt près d'`Enemy`. Changer les données pour qu'il marche sur l'herbe ?
