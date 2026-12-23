@@ -330,7 +330,7 @@ Toutes les décisions sont tranchées : D0 par la réponse de l'auteur du 2026-1
 - Commit : `docs(engine): declared attach points and skeleton bone walks`
 - Validation (2026-12-23) : contrôle des docs sans violation. En-têtes `Verified against` à `097131b4e` ; seules les parties sur les joints et les marches ont été relues contre le code.
 
-### 🧪 T4.3 — Recette sur captures
+### ✅ T4.3 — Recette sur captures
 
 - Objectif : montrer à l'auteur que les tirages ne prennent pas le joint marqué.
 - Étapes :
@@ -346,9 +346,9 @@ Toutes les décisions sont tranchées : D0 par la réponse de l'auteur du 2026-1
 - Étape 3 : os tirés par `AnchorDraws.vfx` identiques avant et après, graines 1 et 7 (test épinglé, lancé sur `b25713cf6` puis après le chantier). Pas de capture de cet effet.
 - Étape 4 : `CasaEngine.Launcher/bin/Debug/net9.0-windows/CasaEngine.Launcher.exe Projects/SkinnedAnimationSample/SkinnedAnimationSample.json` (chemins depuis la racine du dépôt) ; le monde `DefaultWorld` se charge sans erreur, avec un avertissement : il n'a pas de caméra. Ce monde montre le soldat, pas le nouveau rig.
 - Les captures ont montré un rig gris et trop épais : couleurs passées dans les sommets et colonne amincie, dans un commit à part. Suite complète après ce changement : total 15205 executed 15205 failed 1 still red 0 -> OK.
-- En attente de la réponse de l'auteur sur la recette.
+- **Recette acceptée par l'auteur le 2026-12-23**, transmise par la coordination : « oui à tout » (recette bonne, fusion après la vérification). ADR-0395 reste `Proposed`.
 
-### ⏳ T4.4 — Vérification indépendante
+### ✅ T4.4 — Vérification indépendante
 
 - Objectif : faire revoir le diff complet de la branche par un vérificateur qui n'a pas écrit le code.
 - Étapes : la coordination lance le vérificateur (modèle opus) avec ce plan et le diff. Points à vérifier :
@@ -362,6 +362,11 @@ Toutes les décisions sont tranchées : D0 par la réponse de l'auteur du 2026-1
   - aucune allocation nouvelle par pas.
 - Validation : rapport CONFIRMED, ou réserves appliquées.
 - Commit : `docs(tasks): record skin walk bones verification`
+- Verdict (2026-12-23) : **CONFIRMED WITH RESERVES**, sur le tip `d1b14d3de`, trois réserves de sévérité faible, sans effet sur le comportement. Toutes sont appliquées :
+  1. l'ADR, la documentation et ce plan disent qu'une marque présente dans le seul `.skeleton` est refusée ;
+  2. l'aide de l'éditeur, le message du validateur, la documentation XML et les commentaires parlent des os du squelette ; un test vérifie l'aide et un autre le message. Deux commentaires de même sens, non cités par le vérificateur, sont corrigés aussi (`EditorJointWireOverlayRenderer.cs`, `CutsceneActionProperty.cs`) ;
+  3. l'avertissement CS8632 de `SkinWalkSampleDataTests.cs` est retiré ; aucune ligne ajoutée par la branche ne donne d'avertissement.
+- Validation après les réserves : les deux solutions construites sans erreur ; 208 tests ciblés verts ; suite complète : 15 205 exécutés, aucun sauté, un échec, `OpenAlCallbackDeviceLossTests` (temporisation, instable aussi sur `main` d'après le vérificateur), vert relancé seul ; contrôle des docs sans violation.
 
 ---
 
