@@ -1,4 +1,6 @@
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Assets.Loaders;
+using CasaEngine.Framework.UserSettings;
 using CasaEngine.Framework.Assets.Fonts;
 using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Input;
@@ -252,6 +254,22 @@ public class ProjectScreenAssetTests
         var soundInfo = catalog.Single(info => (string?)info["asset_type"] == "sound");
         var sound = JObject.Parse(File.ReadAllText(Path.Combine(projectPath, (string)soundInfo["file_name"]!)));
         Assert.Contains(catalog, info => (string?)info["id"] == (string?)sound["audio_file_asset_id"]);
+    }
+
+    /// <summary>The player settings PixelUiSample names are catalogued and valid (ADR-0396).</summary>
+    [Fact]
+    public void ThePixelSampleSettings_AreCataloguedAndValid()
+    {
+        var projectPath = Path.Combine(FindRepositoryRoot(), "Projects", "PixelUiSample");
+        var catalog = JObject.Parse(File.ReadAllText(Path.Combine(projectPath, "AssetInfos.json")))["asset_infos"]!;
+        var project = JObject.Parse(File.ReadAllText(Path.Combine(projectPath, "PixelUiSample.json")));
+
+        var info = catalog.Single(entry => (string?)entry["name"] == (string?)project["UserSettings"]);
+        Assert.Equal("usersettings", (string?)info["asset_type"]);
+        var asset = (UserSettingsAsset)new UserSettingsAssetLoader().LoadAsset(Path.Combine(projectPath, (string)info["file_name"]!), new AssetContentManager());
+
+        Assert.Equal((string?)info["id"], asset.Id.ToString());
+        Assert.Equal("audio.output_mode", asset.Settings.Single(setting => setting.Name == "audio.output").EngineTarget);
     }
 
     private static UIScreenAsset ReadEnvelope(string envelopePath)

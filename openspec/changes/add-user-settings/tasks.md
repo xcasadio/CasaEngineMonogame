@@ -31,5 +31,6 @@ Toute décision suit cette règle : le jeu et les features s'implémentent comme
 
 ## 4. Sample et documentation
 
-- [ ] ⏳ 4.1 Déclarer un réglage dans `Projects/PixelUiSample`. Validation : contrôles ; test qui charge le sample ; valeur du fichier écrit à la main retrouvée dans le Launcher.
+- [x] ✅ 4.1 Déclarer un réglage dans `Projects/PixelUiSample`. Validation : contrôles ; test qui charge le sample ; valeur du fichier écrit à la main retrouvée dans le Launcher.
+  - **Fait le 2026-12-23.** `player.userSettings` déclare `audio.output`. Une ligne de journal donne au démarrage l'état du fichier et les valeurs. Validation : build des tests et du Launcher sans erreur ; 95 tests ciblés réussis ; Launcher lancé trois fois : sans fichier (`stereo`), avec un fichier écrit à la main (`mono`), avec un fichier coupé (refusé, `stereo`, le jeu tourne). Le menu qui change ce réglage vient avec `add-ui-screen-settings-binding`.
 - [ ] ⏳ 4.2 Écrire `docs/engine/user-settings.md` (usage, fichier, limites, différence avec les parties et l'affichage) et sa ligne d'index ; mettre à jour `docs/engine/save-games.md` et `docs/engine/audio-system-design-notes.md`. Validation : relecture contre le code.

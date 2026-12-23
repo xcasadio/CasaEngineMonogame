@@ -173,7 +173,15 @@ public sealed class UserSettingsService
 
         if (_storage != null)
         {
-            Reload();
+            var status = Reload();
+            var values = new string[_settings.Length];
+
+            for (int i = 0; i < values.Length; i++)
+            {
+                values[i] = $"{_settings[i].Name}={_settings[i].Values[_values[i]]}";
+            }
+
+            Logs.WriteInfo($"User settings: file {status}, {string.Join(", ", values)}.");
         }
     }
 
