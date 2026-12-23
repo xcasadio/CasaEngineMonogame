@@ -130,6 +130,7 @@ public class AnimatedSpriteOrientationTests
         AssertSamePixel(ToWorld(position + cornerBottomLeft), _probe[1].CornerAt(new Vector2(8f, 14f) + texelOffset), in frame, "corner bottom left");
         AssertSamePixel(ToWorld(position + cornerBottomRight), _probe[1].CornerAt(new Vector2(28f, 14f) + texelOffset), in frame, "corner bottom right");
 
+        Assert.Equal(mode != SpriteOrientationMode.World, _probe[0].Get<bool>("NoCull"));
         for (int index = 0; index < 2; index++)
         {
             Assert.Equal(withSortKey, _probe[index].Get<bool>("HasSortKey"));
@@ -252,6 +253,40 @@ public class AnimatedSpriteOrientationTests
 
         Assert.Equal(before, _rig.Sprite.WorldMatrixWithScale);
         Assert.Equal(bounds, _rig.Sprite.GetBoundingBox());
+    }
+
+    [Theory]
+    [InlineData(SpriteOrientationMode.FaceCamera, false)]
+    [InlineData(SpriteOrientationMode.FaceCamera, true)]
+    [InlineData(SpriteOrientationMode.FaceCameraUpright, false)]
+    [InlineData(SpriteOrientationMode.FaceCameraUpright, true)]
+    public void TheBounds_HoldTheCornersDrawn_ForEveryCamera(SpriteOrientationMode mode, bool withCorners)
+    {
+        //  A turned part away from the origin, whose origin is not its centre.
+        var part = _rig.AddPart(SpriteRendererQueueProbe.CreateSprite(Source, new Point(-9, 17)), 1, new Vector2(7f, -4f), rotation: 0.9f);
+        if (withCorners)
+        {
+            _rig.AddCorners(part, new Vector2(-12f, 11f), new Vector2(30f, 9f), new Vector2(-10f, -8f), new Vector2(14f, -7f));
+        }
+
+        _rig.Play();
+        _rig.Sprite.OrientationMode = mode;
+
+        SpriteBoundsAssert.HoldTheCornersOfEveryView(_rig.Sprite, _harness.World, _probe, () => _rig.Sprite.SubmitOriented(Rectangle.Empty), tight: true);
+    }
+
+    [Fact]
+    public void TheBoundsOfThePlanarAndWorldModes_AreTheSame_AndThoseOfTheTransform()
+    {
+        _rig.AddPart(SpriteRendererQueueProbe.CreateSprite(Source, Origin), 1, new Vector2(7f, -4f));
+        _rig.Play();
+        BoundingBox planar = _rig.Sprite.GetBoundingBox();
+        var local = new BoundingBox(new Vector3(2f, -11f, 0f), new Vector3(22f, -1f, 0.1f));
+
+        _rig.Sprite.OrientationMode = SpriteOrientationMode.World;
+
+        Assert.Equal(CasaEngine.Core.Math.Geometry.BoundingBoxHelper.Transform(local, _rig.Sprite.WorldMatrixWithScale), planar);
+        Assert.Equal(planar, _rig.Sprite.GetBoundingBox());
     }
 
     [Fact]

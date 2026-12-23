@@ -74,7 +74,8 @@ Réalisation (2026-12-23, `SpriteDepthStep`) :
 - Le pas est le plus grand de deux valeurs : 16 pas d'un tampon de profondeur 24 bits à la distance du sprite, calculés d'après la projection, et 2^-20 de la plus grande coordonnée du monde.
 - Un premier essai sur carte graphique a montré un défaut loin de l'origine du monde : l'arrondi du produit `World × ViewProj`, fait dans le shader, dépassait le pas. Les parties et les quadrilatères 3D sont donc donnés au shader dans l'espace de la vue (`InViewSpace`). Les autres entrées gardent leur chemin.
 - Les coins d'une partie à coins suivent la convention de données de l'ADR-0068 : la fenêtre d'un axe en miroir est nommée un texel plus tôt. Le décalage de texture vaut donc 1 sur un axe en miroir et 0 sinon (`SpriteOrientation.ComputeCornerTexelOffset`).
-- Le renderer dessine un quadrilatère des deux côtés. Le composant ne l'envoie pas quand le plan est vu de dos.
+- En mode `World`, une face vue de dos n'est pas dessinée. Le renderer dessine un quadrilatère des deux côtés, donc le composant ne l'envoie pas dans ce cas.
+- Dans les deux modes face à la caméra, aucune face n'est éliminée. Une caméra très plongeante voit de dos un sprite debout placé en bas de l'image : il disparaîtrait sinon (trouvé par le test des limites, tâche 2.4).
 
 Avec un `DepthSortable2DComponent`, la clé de tri existante est gardée : `BuildComposedAnimationBaseSortKey` et `BuildPartSortKey` ne changent pas.
 

@@ -71,6 +71,11 @@ En mode `FaceCameraUpright`, le sprite SHALL tourner autour de l'axe vertical du
 - **WHEN** la caméra regarde droit vers le bas
 - **THEN** les coins dessinés sont tous des nombres finis
 
+#### Scenario: Caméra très plongeante
+
+- **WHEN** la caméra regarde presque droit vers le bas et que le sprite se tient en bas de l'image, donc vu de dos
+- **THEN** le sprite reste dessiné : dans les deux modes face à la caméra, aucune face n'est éliminée
+
 ### Requirement: Orientation calculée par vue
 
 L'orientation face à la caméra SHALL être calculée pour chaque vue dessinée, avec la caméra de cette vue. Elle ne SHALL modifier ni la transformation du composant, ni l'état du jeu, et ne SHALL faire aucune allocation.

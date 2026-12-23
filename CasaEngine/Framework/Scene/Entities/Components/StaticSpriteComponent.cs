@@ -391,6 +391,16 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
 
     public override BoundingBox GetBoundingBox()
     {
+        if (_spriteData != null && SpriteOrientation.FacesCamera(_orientationMode))
+        {
+            var bounds = SpriteDataBoundsCalculator.CalculateLocalBounds(_spriteData);
+            var scale = Scale;
+            var farthest = new Vector2(
+                MathF.Max(MathF.Abs(bounds.Min.X), MathF.Abs(bounds.Max.X)) * scale.X,
+                MathF.Max(MathF.Abs(bounds.Min.Y), MathF.Abs(bounds.Max.Y)) * scale.Y);
+            return SpriteOrientation.ComputeFacingBounds(this, farthest.Length());
+        }
+
         if (_spriteData != null)
         {
             return SpriteDataBoundsCalculator.CalculateLocalBounds(_spriteData).Transform(WorldMatrixWithScale);
@@ -480,6 +490,9 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         Translucent = element.ContainsKey("translucent") && ReadTranslucent(element["translucent"]);
         ColorScale = element.ContainsKey("color_scale") ? ReadColorScale(element["color_scale"]) : 1f;
         ScreenTexelSnap = element.ContainsKey("screen_texel_snap") && ReadScreenTexelSnap(element["screen_texel_snap"]);
+        OrientationMode = element.ContainsKey("orientation_mode")
+            ? SpriteOrientation.ReadMode(element["orientation_mode"], nameof(StaticSpriteComponent), Array.FindAll(Enum.GetValues<SpriteOrientationMode>(), IsSupportedOrientationMode))
+            : SpriteOrientationMode.World;
     }
 
     private static bool ReadScreenTexelSnap(JToken token)

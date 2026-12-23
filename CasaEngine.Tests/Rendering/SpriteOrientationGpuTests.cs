@@ -88,6 +88,36 @@ public sealed class SpriteOrientationGpuTests
     }
 
     [GpuTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnUprightSprite_AtTheBottomOfTheFrameOfASteepCamera_IsStillDrawn(bool withCorners)
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var scene = new Scene();
+            scene.Rig.Sprite.OrientationMode = SpriteOrientationMode.FaceCameraUpright;
+            scene.Rig.Sprite.LocalScale = new Vector3(4f, 4f, 1f);
+            var part = scene.Rig.AddPart(scene.CreateSprite(8, PartColors[0]), 0);
+            if (withCorners)
+            {
+                scene.Rig.AddCorners(part, new Vector2(-4f, 4f), new Vector2(4f, 4f), new Vector2(-4f, -4f), new Vector2(4f, -4f));
+            }
+
+            scene.Rig.Play();
+            //  The camera looks down at 85 degrees, and the sprite stands behind the point right below it.
+            var camera = new Vector3(0f, 100f, 0f);
+            var forward = new Vector3(0f, -MathF.Sin(1.4835f), -MathF.Cos(1.4835f));
+            scene.Rig.Root.LocalPosition = new Vector3(0f, 0f, 25f);
+            var frame = new RenderFrame(Matrix.CreateLookAt(camera, camera + forward, Vector3.Up),
+                Matrix.CreatePerspectiveFieldOfView(FieldOfView, 1f, NearPlane, 1000f), camera, new Rectangle(0, 0, TargetSize, TargetSize));
+
+            Color[] pixels = scene.Render(frame);
+
+            Assert.Contains(PartColors[0], pixels);
+        });
+    }
+
+    [GpuTheory]
     [InlineData(20f)]
     [InlineData(-20f)]
     public void AnObjectOfTheWorld_HidesTheHalfItCovers_OnlyWhenItIsInFront(float objectOffset)

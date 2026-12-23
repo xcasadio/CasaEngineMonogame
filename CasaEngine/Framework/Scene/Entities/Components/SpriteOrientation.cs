@@ -1,5 +1,6 @@
 using CasaEngine.Framework.Rendering;
 using Microsoft.Xna.Framework;
+using Newtonsoft.Json.Linq;
 
 namespace CasaEngine.Framework.Scene.Entities.Components;
 
@@ -12,6 +13,26 @@ internal static class SpriteOrientation
     public static bool FacesCamera(SpriteOrientationMode mode)
     {
         return mode is SpriteOrientationMode.FaceCamera or SpriteOrientationMode.FaceCameraUpright;
+    }
+
+    /// <summary>Reads the 'orientation_mode' of a component: the exact name of one of <paramref name="supportedModes"/>.</summary>
+    /// <exception cref="InvalidDataException">The value is anything else.</exception>
+    public static SpriteOrientationMode ReadMode(JToken token, string componentName, SpriteOrientationMode[] supportedModes)
+    {
+        if (token.Type == JTokenType.String)
+        {
+            var name = token.Value<string>();
+            foreach (var mode in supportedModes)
+            {
+                if (string.Equals(mode.ToString(), name, StringComparison.Ordinal))
+                {
+                    return mode;
+                }
+            }
+        }
+
+        throw new InvalidDataException(
+            $"{componentName}: invalid 'orientation_mode' {token.ToString(Newtonsoft.Json.Formatting.None)}: expected one of {string.Join(", ", supportedModes)}.");
     }
 
     /// <summary>
@@ -75,6 +96,17 @@ internal static class SpriteOrientation
 
         var verticalAxis = component.Owner?.World?.VerticalAxis ?? Vector3.Up;
         return ComputeFacingPlane(mode, world.Translation, component.Scale, new ViewBasis(view.View), verticalAxis);
+    }
+
+    /// <summary>
+    /// The bounds of a sprite that faces the camera: they are asked before any view is known, so they hold the sprite turned any
+    /// way about its origin.
+    /// </summary>
+    public static BoundingBox ComputeFacingBounds(SceneComponent component, float radius)
+    {
+        var position = component.WorldMatrixWithScale.Translation;
+        var extent = new Vector3(radius);
+        return new BoundingBox(position - extent, position + extent);
     }
 
     /// <summary>

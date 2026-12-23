@@ -615,12 +615,13 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         var sortZ = plane.Translation.Z;
         var baseSortKey = BuildComposedAnimationBaseSortKey();
         var depthStep = default(SpriteDepthStep);
+        var twoSided = SpriteOrientation.FacesCamera(_orientationMode);
         var drawsCorners = true;
         if (frame is { } view)
         {
             var basis = new ViewBasis(view.View);
             depthStep = new SpriteDepthStep(in basis, view.Projection, plane.Translation);
-            drawsCorners = SpriteOrientation.IsSeenFromTheFront(in plane, in basis, view.Projection);
+            drawsCorners = twoSided || SpriteOrientation.IsSeenFromTheFront(in plane, in basis, view.Projection);
         }
 
         var rank = 0;
@@ -643,7 +644,7 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
 
             if (part.HasCorners)
             {
-                //  The renderer draws a quad on both sides, since its corners may mirror it: the plane decides instead.
+                //  The renderer draws a quad on both sides, since its corners may mirror it: in the world mode, the plane decides.
                 if (drawsCorners)
                 {
                     SubmitCornerQuad(sprite, part, in partPlane, sortZ, in baseSortKey, scissorRectangle);
@@ -656,12 +657,12 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
             {
                 var sortKey = BuildPartSortKey(baseSortKey, part);
                 _spriteRenderer.DrawSprite(sprite, part.Position, part.Rotation, GetPartSpriteEffects(part), in partPlane, Color,
-                    in sortKey, sprite.SpriteData.PsxSemiTransparency, scissorRectangle, drawDebug: true);
+                    in sortKey, sprite.SpriteData.PsxSemiTransparency, scissorRectangle, drawDebug: true, twoSided);
                 continue;
             }
 
             _spriteRenderer.DrawSprite(sprite, part.Position, part.Rotation, GetPartSpriteEffects(part), in partPlane, Color, sortZ,
-                part.DrawOrder, scissorRectangle, drawDebug: true);
+                part.DrawOrder, scissorRectangle, drawDebug: true, twoSided);
         }
     }
 
@@ -1113,6 +1114,13 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         var min = Vector3.One * int.MaxValue;
         var max = Vector3.One * int.MinValue;
 
+        if (SpriteOrientation.FacesCamera(_orientationMode)
+            && _currentCompositionSampler != null
+            && Animation2dBoundsCalculator.TryCalculateRadius(_currentCompositionSampler.RuntimeState, _spriteDataById, new Vector2(Scale.X, Scale.Y), out var radius))
+        {
+            return SpriteOrientation.ComputeFacingBounds(this, radius);
+        }
+
         if (_currentCompositionSampler != null
             && _currentCompositionSampler.RuntimeState.PartCount > 0
             && Animation2dBoundsCalculator.TryCalculateLocalBounds(_currentCompositionSampler.RuntimeState, _spriteDataById, out var composedBounds))
@@ -1136,6 +1144,9 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
 
         Color = element["color"].GetColor();
         SpriteEffect = element["sprite_effect"].GetEnum<SpriteEffects>();
+        OrientationMode = element.ContainsKey("orientation_mode")
+            ? SpriteOrientation.ReadMode(element["orientation_mode"], nameof(AnimatedSpriteComponent), Enum.GetValues<SpriteOrientationMode>())
+            : SpriteOrientationMode.Planar;
 
         foreach (var animationNode in element["animations"])
         {

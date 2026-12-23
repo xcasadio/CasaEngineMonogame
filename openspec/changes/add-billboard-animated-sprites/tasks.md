@@ -28,11 +28,13 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
   - Code et tests sans carte graphique faits. **En attente** : `SpriteOrientationGpuTests` après la correction de l'espace de la vue ; d'autres sessions avaient des `testhost` en cours.
 - [x] ✅ 2.3 Ajouter les deux modes face à la caméra à `StaticSpriteComponent`. Validation : tests avec les modes de fusion, `translucent`, `color_scale` et `screen_texel_snap` ; `StaticSpriteWorldTransformTests` passe sans modification.
   - Fait. `StaticSpriteComponent.OrientationMode`, `World` par défaut, `Planar` refusé. En mode face à la caméra, la grille de `screen_texel_snap` vient de la matrice de l'entrée, pas de la chaîne du composant. Tests ciblés verts (248, dont `StaticSpriteWorldTransformTests` sans modification).
-- [ ] ⏳ 2.4 Adapter les limites des deux composants (design, décision 5). Validation : test qui compare les limites aux coins dessinés pour de nombreuses caméras ; limites inchangées en modes `Planar` et `World`.
+- [x] ✅ 2.4 Adapter les limites des deux composants (design, décision 5). Validation : test qui compare les limites aux coins dessinés pour de nombreuses caméras ; limites inchangées en modes `Planar` et `World`.
+  - Fait. Limites testées pour 216 caméras par mode, contre les coins envoyés, avec un rayon exact. 530 tests ciblés verts ; contrôle négatif : position de partie oubliée dans le rayon, test rouge. Le test a trouvé un défaut, corrigé ici : un sprite debout vu de dos par une caméra plongeante disparaissait (design, décision 4 ; scénario ajouté à la spec).
 
 ## 3. Format et éditeur
 
-- [ ] ⏳ 3.1 Lire et écrire `orientation_mode`, et le montrer dans l'inspecteur. Validation : tests d'aller-retour, de valeur par défaut non écrite, de valeur inconnue et de `Planar` refusé sur un sprite statique ; test d'annulation dans l'inspecteur ; builds moteur et éditeur.
+- [x] ✅ 3.1 Lire et écrire `orientation_mode`, et le montrer dans l'inspecteur. Validation : tests d'aller-retour, de valeur par défaut non écrite, de valeur inconnue et de `Planar` refusé sur un sprite statique ; test d'annulation dans l'inspecteur ; builds moteur et éditeur.
+  - Clé écrite seulement si elle diffère du défaut, lue par `SpriteOrientation.ReadMode`. L'inspecteur générique montre déjà la propriété ; pour un sprite statique, une liste propre (`StaticSpriteOrientationValueEditor`) ne propose pas `Planar`. La commande distante refuse `Planar` par le setter, mais son type décrit encore les quatre noms. 166 tests ciblés passent ; contrôles négatifs (défaut toujours écrit, `Planar` lu sur un sprite statique, liste générique) : 3 rouges. Les deux solutions se construisent sans erreur.
 
 ## 4. Sample et documentation
 
