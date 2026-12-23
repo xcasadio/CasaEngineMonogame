@@ -66,16 +66,12 @@ public static class CutsceneActionCatalog
         new(CutsceneActionTypes.ExitOnInput, WorldAndInputCategory),
     ];
 
-    /// <summary>
-    /// The creatable types, grouped by category in the order of the categories. The deprecated <c>WaitFrames</c> and
-    /// <c>FadeScreenFrames</c> (ADR-0341) are not offered; an existing action of these types stays editable.
-    /// </summary>
+    /// <summary>The creatable types, grouped by category in the order of the categories.</summary>
     public static IReadOnlyList<CutsceneActionKind> Kinds => AllKinds;
 
     /// <summary>
-    /// Creates an action of a type with the defaults of its class, except <c>Repeat.count</c> and
-    /// <c>WaitFrames.frames</c>, which start at 1. The action can be invalid until its required fields are filled. The
-    /// deprecated frame actions (ADR-0341) can still be created here, though <see cref="Kinds"/> no longer lists them.
+    /// Creates an action of a type with the defaults of its class, except <c>Repeat.count</c>, which starts at 1. The action
+    /// can be invalid until its required fields are filled. Every duration is in seconds (ADR-0392).
     /// </summary>
     /// <exception cref="ArgumentException">The type is not in the catalogue.</exception>
     public static CutsceneActionData Create(string type)
@@ -93,10 +89,6 @@ public static class CutsceneActionCatalog
             CutsceneActionTypes.StopMusic => new StopMusicCutsceneActionData(),
             CutsceneActionTypes.FadeMusic => new FadeMusicCutsceneActionData(),
             CutsceneActionTypes.FadeScreen => new FadeScreenCutsceneActionData(),
-#pragma warning disable CS0618 // ADR-0341: the engine still reads, writes and runs the deprecated frame actions.
-            CutsceneActionTypes.WaitFrames => new WaitFramesCutsceneActionData { Frames = 1 },
-            CutsceneActionTypes.FadeScreenFrames => new FadeScreenFramesCutsceneActionData(),
-#pragma warning restore CS0618
             CutsceneActionTypes.OpenScreen => new OpenScreenCutsceneActionData(),
             CutsceneActionTypes.PlayVideo => new PlayVideoCutsceneActionData(),
             CutsceneActionTypes.ChangeWorld => new ChangeWorldCutsceneActionData(),

@@ -785,6 +785,11 @@ internal static class EditorAssetJsonSerializer
             node.Add("layer", layer.ToString());
         }
 
+        if (action.SortOrder is { } sortOrder)
+        {
+            node.Add("sort_order", sortOrder);
+        }
+
         if (action.BlendMode is { } blendMode)
         {
             node.Add("blend_mode", blendMode.ToString());

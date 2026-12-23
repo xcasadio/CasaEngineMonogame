@@ -203,6 +203,7 @@ internal sealed class EditorRemoteControl : IDisposable
         {
             EditorRemoteHandleCommands.Register(Registry, host, handles);
         }
+        EditorRemoteCameraTrackCommands.Register(Registry, host);
     }
 
     /// <summary><c>%TEMP%/CasaEngine/editor-remote</c>: captures, under names the client cannot choose (plan P8).</summary>

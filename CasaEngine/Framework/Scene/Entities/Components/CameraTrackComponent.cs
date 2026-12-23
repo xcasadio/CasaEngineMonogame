@@ -11,8 +11,8 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 
 /// <summary>
 /// A camera behaviour (ADR-0148) that poses the perspective camera of its entity from a <see cref="CameraTrackAsset"/>
-/// (ADR-0266): one pose per key frame, read on the frame of a video of the world, so the camera and the picture never drift
-/// apart. While it plays it owns the pose: the local position and orientation of the camera component, its
+/// (ADR-0266, keys in seconds since ADR-0393): the pose at a time, read at the time of the picture of a video of the world,
+/// so the camera and the picture never drift apart. While it plays it owns the pose: the local position and orientation of the camera component, its
 /// <see cref="PerspectiveCameraComponent.FieldOfView"/> and, when the track gives one, its depth range. The camera is
 /// expected to have no parent. Without a depth range in the track the camera keeps the one it has.
 /// <para/>
@@ -22,12 +22,14 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 /// listed by its world only once it is initialised, so a video declared after the camera is still found.
 /// <para/>
 /// With a clock, <see cref="Play"/> poses the camera at once for the picture the video shows, then the video poses it again
-/// in each of its updates, with no delay: a step track at each change of picture, a linear or Hermite track at the played time of the
-/// video between its pictures (<see cref="VideoSpriteComponent.PositionSeconds"/>, ADR-0350 D7). The track ends when the
-/// video ends, on the key of its last picture. Without a clock the track counts its own time, scaled like the time of a
-/// <see cref="VideoSpriteComponent"/>, at the frame rate of the track: a step track at each whole frame, a linear or Hermite track at
-/// the exact time; it ends once the last key has been shown for a whole frame. At its end the camera keeps the pose of the
-/// last key. Before the first key the track has no pose: the camera keeps the one it has (<see cref="HasPose"/>).
+/// in each of its updates, with no delay: a step track at each change of picture, at the time of the picture, a linear or
+/// Hermite track at the played time of the video between its pictures (<see cref="VideoSpriteComponent.PositionSeconds"/>,
+/// ADR-0350 D7). The track ends when the video ends, at the time of its last picture. Without a clock the track counts its
+/// own time, scaled like the time of a <see cref="VideoSpriteComponent"/>: a step track at each new key, a linear or Hermite
+/// track at the exact time; it ends at <see cref="CameraTrackAsset.DurationSeconds"/>. A key is shown from
+/// <see cref="CameraTrackAsset.TimeToleranceSeconds"/> before its time, and the track ends as close to its end (ADR-0393).
+/// At its end the camera keeps the pose of the last key. Before the first key the track has no pose: the camera keeps the
+/// one it has (<see cref="HasPose"/>).
 /// <para/>
 /// A clock that cannot be found, or an entity without a perspective camera, is reported once by <see cref="Play"/> with its
 /// context; the track then does not play and <see cref="IsEnded"/> is true. Nothing is logged by the frames.
@@ -70,8 +72,9 @@ public class CameraTrackComponent : EntityComponent, IDisposable
     private double _timeBeforeUpdate;
     private int? _lastAdvanceUpdate;
     private int? _naturalEndUpdate;
-    private double _drivenPosition;
-    private int _ownFrame = -1;
+    private double _drivenStep;
+    private int _drivenStepsPerSecond;
+    private int _ownKey = -1;
     private ICameraTrackFollowSource _follow;
     private bool _hasFollow;
     private bool _followLost;
@@ -117,9 +120,11 @@ public class CameraTrackComponent : EntityComponent, IDisposable
     /// <summary>True once the track gave a pose to the camera since the last <see cref="Play"/>.</summary>
     public bool HasPose => _hasPose;
 
-    internal double StandaloneTrackPosition => _time * _asset.FrameRateNumerator / _asset.FrameRateDenominator;
-
-    internal double RenderTrackPosition => _isDriven ? _drivenPosition : StandaloneTrackPosition;
+    /// <summary>
+    /// The position the camera interpolates between two captures at render time: the step of a driven play (ADR-0393), the
+    /// time in seconds of a play on its own time.
+    /// </summary>
+    internal double RenderTrackPosition => _isDriven ? _drivenStep : _time;
 
     internal double StandaloneTimeSeconds => _time;
 
@@ -134,20 +139,23 @@ public class CameraTrackComponent : EntityComponent, IDisposable
         double start = _lastAdvanceUpdate == update ? _timeBeforeUpdate : _time;
         snap = requestedTime >= 0d && requestedTime < Math.Max(0d, start - nominalStep);
         double resolvedTime = snap ? _time : Math.Min(requestedTime, _time);
-        position = resolvedTime * _asset.FrameRateNumerator / _asset.FrameRateDenominator;
+        position = resolvedTime;
         if (forceEnd)
         {
-            position = _asset.LastFrame;
+            position = _asset.GetKey(_asset.KeyCount - 1).TimeSeconds;
         }
 
-        ended = forceEnd || (_isEnded && position >= _asset.LastFrame + 1d);
-        return forceEnd || (requestedTime >= 0d && position >= _asset.GetKey(0).Frame);
+        ended = forceEnd || (_isEnded && position >= _asset.DurationSeconds - CameraTrackAsset.TimeToleranceSeconds);
+        return forceEnd || (requestedTime >= 0d && position + CameraTrackAsset.TimeToleranceSeconds >= _asset.GetKey(0).TimeSeconds);
     }
 
     internal bool TrySampleRenderTrack(double position, RenderInterpolationClock clock,
         ICameraTrackFollowSource terminalFollow, out CameraTrackPose pose)
     {
-        if (!_asset.TrySample(position, out pose))
+        var sampled = _isDriven
+            ? _asset.TrySampleAtStep(position, _drivenStepsPerSecond, out pose)
+            : _asset.TrySampleAt(position, out pose);
+        if (!sampled)
         {
             return false;
         }
@@ -202,8 +210,8 @@ public class CameraTrackComponent : EntityComponent, IDisposable
     }
 
     /// <summary>
-    /// Starts the track from its first picture. The camera is posed at once for the picture the clock shows, or for the first
-    /// frame of the track without a clock. Playing again restarts it.
+    /// Starts the track from its start. The camera is posed at once for the picture the clock shows, or for the time 0 of the
+    /// track without a clock. Playing again restarts it.
     /// </summary>
     /// <exception cref="InvalidOperationException">The component has no track to play: its own track is not loaded
     /// (<see cref="Track"/> is blank, or <see cref="InitializeWithWorld"/> did not run).</exception>
@@ -316,8 +324,8 @@ public class CameraTrackComponent : EntityComponent, IDisposable
         _time = 0.0;
         _lastAdvanceUpdate = null;
         _naturalEndUpdate = null;
-        _drivenPosition = 0.0;
-        _ownFrame = 0;
+        _drivenStep = 0.0;
+        _ownKey = -1;
         SetFollow(follow);
 
         if (!ResolveCamera() || !ResolveClock())
@@ -343,7 +351,7 @@ public class CameraTrackComponent : EntityComponent, IDisposable
         }
         else
         {
-            ApplyFrame(0);
+            ApplyStandalone(0.0);
         }
     }
 
@@ -417,44 +425,56 @@ public class CameraTrackComponent : EntityComponent, IDisposable
         }
 
         _time += elapsedTime;
-        var position = StandaloneTrackPosition;
-        var frame = (long)position;
-        if (frame > _asset.LastFrame)
+        if (_time >= _asset.DurationSeconds - CameraTrackAsset.TimeToleranceSeconds)
         {
-            ApplyFrame(_asset.LastFrame);
+            ApplyKey(_asset.KeyCount - 1);
             _naturalEndUpdate = update;
             End();
             return;
         }
 
+        ApplyStandalone(_time);
+    }
+
+    // A linear or Hermite track follows the exact time between its keys; a step track poses each new key once.
+    private void ApplyStandalone(double seconds)
+    {
         if (_asset.Interpolation != CameraTrackInterpolation.Step)
         {
-            // A linear or Hermite track follows the exact time between its frames.
-            _ownFrame = (int)frame;
-            ApplyPose(position);
+            ApplyTime(seconds);
+            return;
         }
-        else if (frame != _ownFrame)
+
+        var key = _asset.KeyIndexAt(seconds);
+        if (key != _ownKey)
         {
-            _ownFrame = (int)frame;
-            ApplyFrame(_ownFrame);
+            _ownKey = key;
+            if (key >= 0)
+            {
+                ApplyKey(key);
+            }
         }
     }
 
     /// <summary>
     /// Poses a driven play (<see cref="PlayDriven"/>) for the step <paramref name="step"/> of its director, 0 on the step of
-    /// the play, at <paramref name="stepsPerSecond"/> steps per second (ADR-0352 P2, P3). The step is at the position
-    /// <c>step * rate / stepsPerSecond</c> of the track, computed from the count and never accumulated: a step track shows the
-    /// whole key at or before it, a linear or Hermite track the exact value. The track poses its last key and ends on the
-    /// step whose successor reaches the frame after it, so that a track at the rate of its director shows each of its keys for
-    /// one step, and a play that follows it poses its first key on the very next step.
+    /// the play, at <paramref name="stepsPerSecond"/> steps per second (ADR-0352 P2, P3, in seconds since ADR-0393), computed
+    /// from the count and never accumulated: step s shows the last key whose time t satisfies t × steps per second ≤ s +
+    /// <see cref="CameraTrackAsset.StepTolerance"/>, a linear or Hermite track the exact value at the time s / steps per
+    /// second. The track poses its last key and ends on the step s such that s + 1 = max(1, ⌈D × steps per second −
+    /// <see cref="CameraTrackAsset.StepTolerance"/>⌉), D the <see cref="CameraTrackAsset.DurationSeconds"/>, so that a track
+    /// keyed at the rate of its director shows each of its keys for one step, and a play that follows it poses its first key on
+    /// the very next step.
     /// </summary>
     internal void PoseDriven(long step, int stepsPerSecond)
     {
-        var position = PositionAtStep(step, stepsPerSecond);
-        if (PositionAtStep(step + 1, stepsPerSecond) >= _asset.LastFrame + 1.0)
+        _drivenStepsPerSecond = stepsPerSecond;
+        var endStep = Math.Max(1d, Math.Ceiling(_asset.DurationSeconds * stepsPerSecond - CameraTrackAsset.StepTolerance));
+        if (step + 1 >= endStep)
         {
-            _drivenPosition = _asset.LastFrame;
-            ApplyFrame(_asset.LastFrame);
+            var last = _asset.KeyCount - 1;
+            _drivenStep = _asset.GetKey(last).TimeSeconds * stepsPerSecond;
+            ApplyKey(last);
             End();
             if (_follow != null && !_followLost)
             {
@@ -465,20 +485,11 @@ public class CameraTrackComponent : EntityComponent, IDisposable
             return;
         }
 
-        _drivenPosition = position;
-        if (_asset.Interpolation == CameraTrackInterpolation.Step)
+        _drivenStep = step;
+        if (_asset.TrySampleAtStep(step, stepsPerSecond, out var pose))
         {
-            ApplyFrame((int)Math.Floor(position));
+            SetPose(pose);
         }
-        else
-        {
-            ApplyPose(position);
-        }
-    }
-
-    private double PositionAtStep(long step, int stepsPerSecond)
-    {
-        return step * (double)_asset.FrameRateNumerator / ((double)_asset.FrameRateDenominator * stepsPerSecond);
     }
 
     /// <summary>
@@ -532,17 +543,17 @@ public class CameraTrackComponent : EntityComponent, IDisposable
         }
     }
 
-    // A step track takes the key of the picture; a linear or Hermite track the played time of the video between its
-    // pictures, never past its last picture (the pose it ends on), and the key of the picture once the video ended.
+    // A step track takes the time of the picture; a linear or Hermite track the played time of the video between its
+    // pictures, never past its last picture (the pose it ends on), and the time of the picture once the video ended.
     private void ApplyClock(int frame)
     {
         if (_asset.Interpolation == CameraTrackInterpolation.Step || _clock.IsEnded)
         {
-            ApplyFrame(frame);
+            ApplyTime(_clock.FrameTimeSeconds(frame));
         }
         else
         {
-            ApplyPose(Math.Min(_clock.PositionFrames, _clock.FrameCount - 1));
+            ApplyTime(Math.Min(_clock.PositionSeconds, _clock.FrameTimeSeconds(_clock.FrameCount - 1)));
         }
     }
 
@@ -562,17 +573,14 @@ public class CameraTrackComponent : EntityComponent, IDisposable
         }
     }
 
-    private void ApplyFrame(int frame)
+    private void ApplyKey(int index)
     {
-        if (_asset.TrySample(frame, out var pose))
-        {
-            SetPose(pose);
-        }
+        SetPose(_asset.GetKey(index).Pose);
     }
 
-    private void ApplyPose(double frame)
+    private void ApplyTime(double seconds)
     {
-        if (_asset.TrySample(frame, out var pose))
+        if (_asset.TrySampleAt(seconds, out var pose))
         {
             SetPose(pose);
         }

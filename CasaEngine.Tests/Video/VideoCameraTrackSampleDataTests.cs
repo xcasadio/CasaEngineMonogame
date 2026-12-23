@@ -50,6 +50,36 @@ public class VideoCameraTrackSampleDataTests
         Assert.True(VideoCameraTrackSampleTrack.BuildSmooth().AsSpan().SequenceEqual(committed), "Tracks/orbit-smooth.cameratrack differs from VideoCameraTrackSampleTrack.BuildSmooth().");
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheVersion2Track_ReadsBackBitForBitEqualToTheUpgradeOfTheVersion1FileItReplaces(bool smooth)
+    {
+        var version1 = CameraTrackAsset.Parse(System.Text.Encoding.UTF8.GetString(smooth ? VideoCameraTrackSampleTrack.BuildSmoothVersion1() : VideoCameraTrackSampleTrack.BuildVersion1()), "version 1");
+        var version2 = CameraTrackAsset.Parse(System.Text.Encoding.UTF8.GetString(smooth ? VideoCameraTrackSampleTrack.BuildSmooth() : VideoCameraTrackSampleTrack.Build()), "version 2");
+
+        Assert.Equal((int?)1, version1.UpgradedFrom);
+        Assert.Null(version2.UpgradedFrom);
+        Assert.Equal(BitConverter.DoubleToInt64Bits(version1.DurationSeconds), BitConverter.DoubleToInt64Bits(version2.DurationSeconds));
+        Assert.Equal(version1.KeyCount, version2.KeyCount);
+        for (int index = 0; index < version1.KeyCount; index++)
+        {
+            Assert.Equal(BitConverter.DoubleToInt64Bits(version1.GetKey(index).TimeSeconds), BitConverter.DoubleToInt64Bits(version2.GetKey(index).TimeSeconds));
+        }
+
+        for (int sample = 0; sample <= 600; sample++)
+        {
+            double seconds = version1.DurationSeconds * sample / 600;
+            Assert.True(version1.TrySampleAt(seconds, out var expected));
+            Assert.True(version2.TrySampleAt(seconds, out var actual));
+            Assert.Equal(expected.Position, actual.Position);
+            Assert.Equal(expected.Rotation, actual.Rotation);
+            Assert.Equal(expected.FieldOfView, actual.FieldOfView);
+            Assert.Equal(expected.NearPlane, actual.NearPlane);
+            Assert.Equal(expected.FarPlane, actual.FarPlane);
+        }
+    }
+
     [Fact]
     public void TheSmoothTrack_IsHermite_AndBetweenItsKeysStillLooksAtTheTargetFromAboutTheSameDistance()
     {
@@ -59,13 +89,14 @@ public class VideoCameraTrackSampleDataTests
             + VideoCameraTrackSampleTrack.Height * VideoCameraTrackSampleTrack.Height));
 
         Assert.Equal(CameraTrackInterpolation.Hermite, track.Interpolation);
-        Assert.Equal(VideoCameraTrackSampleTrack.SmoothKeyFrames, Enumerable.Range(0, track.KeyCount).Select(index => track.GetKey(index).Frame));
+        Assert.Equal(VideoCameraTrackSampleTrack.SmoothKeyFrames.Select(frame => frame / (double)VideoSampleClip.FramesPerSecond),
+            Enumerable.Range(0, track.KeyCount).Select(index => track.GetKey(index).TimeSeconds));
 
         // Four samples per picture: the camera faces the target within a degree and stays within 0.25 of the arc (the curve
         // through five keys cuts slightly inside the circle between them).
         for (var frame = 0.0; frame <= VideoSampleClip.FrameCount - 1; frame += 0.25)
         {
-            Assert.True(track.TrySample(frame, out var pose));
+            Assert.True(track.TrySampleFrame(frame, out var pose));
             var forward = Vector3.Transform(Vector3.Forward, pose.Rotation);
             var toTarget = Vector3.Normalize(target - pose.Position);
 
@@ -105,12 +136,13 @@ public class VideoCameraTrackSampleDataTests
         var track = LoadTrack();
 
         Assert.Equal(VideoSampleClip.FrameCount, track.KeyCount);
-        Assert.Equal(VideoSampleClip.FramesPerSecond, track.FrameRateNumerator);
-        Assert.Equal(1u, track.FrameRateDenominator);
+        Assert.Equal(VideoSampleClip.FramesPerSecond, track.DisplayFrameRate!.Value.Numerator);
+        Assert.Equal(1u, track.DisplayFrameRate.Value.Denominator);
+        Assert.Equal(VideoSampleClip.FrameCount / (double)VideoSampleClip.FramesPerSecond, track.DurationSeconds);
         Assert.True(track.HasDepthRange);
         for (var index = 0; index < track.KeyCount; index++)
         {
-            Assert.Equal(index, track.GetKey(index).Frame);
+            Assert.Equal(index / (double)VideoSampleClip.FramesPerSecond, track.GetKey(index).TimeSeconds);
         }
     }
 

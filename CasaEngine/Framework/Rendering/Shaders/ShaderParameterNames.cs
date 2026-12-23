@@ -126,6 +126,10 @@ public static class ShaderParameterNames
     /// <summary>The Y row of the view-projection matrix of the pass being drawn.</summary>
     public const string WarpViewProjRowY = "WarpViewProjRowY";
 
+    // --- Camera occlusion dither (ADR-0394): declared by the engine mesh shaders (CameraOcclusionDither.fxh), written by CameraOcclusionShaderBinder ---
+    /// <summary>x = occlusion of the draw, 1 - visibility (0 draws every pixel), yz = size of the viewport in pixels.</summary>
+    public const string CameraOcclusionDither = "CameraOcclusionDither";
+
     // --- Texture coordinate transform of materials (ADR-0324): declared by UvTransform.fxh, written by UvTransformShaderBinder ---
     /// <summary>xy = scale, zw = offset of the vertex texture coordinates: uv * xy + zw.</summary>
     public const string UvTransform = "UvTransform";
