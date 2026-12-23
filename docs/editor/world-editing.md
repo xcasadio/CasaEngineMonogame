@@ -147,10 +147,10 @@ The rows come from the editor of the component type (`ComponentEditorRegistry`),
 | Row | Meaning |
 |---|---|
 | `Position` | The local position, three numbers. The reset button goes to 0, 0, 0. |
-| `Rotation` | The local rotation as yaw, pitch and roll in radians. It has no reset button. Typing in a box writes another rotation than the one shown (D26). |
+| `Rotation` | The local rotation as yaw, pitch and roll in radians. The reset button goes to 0, 0, 0. |
 | `Scale` | The local scale. The reset button goes to 1, 1, 1. |
 
-On a component with an unrotated transform, the `Rotation` row of the capture below reads values that are not zero (the first and third boxes start with `1.`, cut by the narrow column). The code says that the angles read back from the identity are not zero (`TransformComponentEditor`, comment on the `Rotation` row). Each box writes the three displayed angles back as one rotation, so typing in a box of an unrotated component also applies a yaw and a roll of about 90 degrees, and typing any other value, even a rounded copy of the one shown, changes the orientation; a text left unchanged writes nothing (D26 of [the review](../audits/retrodoc-review-world-editing.md)). Use the gizmo or `Position` and `Scale` instead.
+An unrotated component reads 0, 0, 0 in the `Rotation` row. Each box writes the three displayed angles back as one rotation, so changing one box leaves the other two as they are while the pitch stays between -π/2 and π/2. A pitch typed beyond that range is shown, after the write, as other angles of the same rotation (the pitch 2 reads as π − 2, with the yaw and the roll turned by half a turn). At a pitch of ±π/2 the roll reads 0 and the yaw holds the whole rotation.
 
 The numeric rows follow the controls of [editor-inspector.md](editor-inspector.md). An edit of a component property is the history entry `Edit <display name> <property>`, for example `Edit Arrow Position` for the `Position` row of an `Arrow` component (the history entry takes the label of the row). The remote `property.set` names the property instead: its entry reads `Edit Arrow LocalPosition`. Each box of a vector row records its own entry, so typing in two boxes makes two entries. The `Near Plane` and `Far Plane` rows only have a lower bound, 0.001 and 0.01: nothing stops a near plane larger than the far plane (D19).
 
@@ -223,7 +223,6 @@ The editor-wide keys are ignored while a text box that can be edited, a context 
 - D13: `Local` space only changes translation; the scale handles are aligned to the world but write the local scale; a scale component brought to 0 stays at 0 in uniform scale. See [the review](../audits/retrodoc-review-world-editing.md).
 - D14: the viewport can select several entities; the Hierarchy and the Inspector only follow the first, and Delete takes all of them. See [the review](../audits/retrodoc-review-world-editing.md).
 - D15: there is no way with the pointer to remove a component or to move an entity under another one. See [the review](../audits/retrodoc-review-world-editing.md).
-- D26: the `Rotation` row of the `Transform` category shows angles that its write does not read back: typing in a box writes a rotation other than the one shown, even for an unrotated component, and typing any other value, even a rounded copy of the one shown, changes the orientation and adds a history entry. See [the review](../audits/retrodoc-review-world-editing.md).
 - D17: names with `[` in the Hierarchy and in component labels are read as markup. See [the review](../audits/retrodoc-review-world-editing.md).
 - D18: `SaveCurrentProject` does not catch a failed write and clears the modified mark without looking at the write of the world. See [the review](../audits/retrodoc-review-world-editing.md).
 - D19: nothing prevents `Near Plane` from exceeding `Far Plane`; the pilot then refuses the camera. See [the review](../audits/retrodoc-review-world-editing.md).
@@ -236,7 +235,7 @@ The editor-wide keys are ignored while a text box that can be edited, a context 
 | File | Shows |
 |---|---|
 | [world-editing-main-window.png](../images/editor/world-editing-main-window.png) | The editor window with `Crate` selected: Hierarchy, viewport with the move gizmo, Inspector with the entity properties. The name box label is cut to `Entit`. |
-| [world-editing-component-transform.png](../images/editor/world-editing-component-transform.png) | The `Arrow` component selected after its position was set to 3, 0, 1: the Transform and Model categories. The values of `Rotation` are cut. |
+| [world-editing-component-transform.png](../images/editor/world-editing-component-transform.png) | The `Arrow` component selected after its position was set to 3, 0, 1: the Transform and Model categories. `Rotation` reads 0, 0, 0. |
 | [world-editing-camera-preview.png](../images/editor/world-editing-camera-preview.png) | A selected perspective camera: its yellow frustum and the corner preview labelled `Cam`. See [world-viewport-cameras.md](world-viewport-cameras.md). |
 
 Taken on a temporary copy of `Projects/EmptyProject`; replaying the rows of [../images/README.md](../images/README.md) takes them again. Manual captures to take: the `Add Component` dialog, the context menu of the Hierarchy, the `Rename Entity` dialog, and the gizmo in rotate and scale modes.

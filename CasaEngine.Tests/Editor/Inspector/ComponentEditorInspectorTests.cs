@@ -57,7 +57,7 @@ public sealed class ComponentEditorInspectorTests : IDisposable
         Assert.Equal(new Vector3(1, 2, 3), light.LocalTransform.Position);
         Assert.Equal("Edit Light Position", Stack.UndoDescription);
 
-        // The row writes yaw, pitch and roll as before (Quaternion.CreateFromYawPitchRoll); reading them back is GetYawPitchRoll, unchanged.
+        // The row writes yaw, pitch and roll (Quaternion.CreateFromYawPitchRoll) and reads them back with GetYawPitchRoll.
         Assert.True(Find<Vector3>(tree, "Transform/Rotation").TrySetValue(new Vector3(0.5f, 0, 0)));
         Assert.Equal(Quaternion.CreateFromYawPitchRoll(0.5f, 0, 0), light.LocalTransform.Orientation);
 
@@ -65,6 +65,21 @@ public sealed class ComponentEditorInspectorTests : IDisposable
         Stack.Undo();
         Assert.Equal(Vector3.Zero, light.LocalTransform.Position);
         Assert.Equal(Quaternion.Identity, light.LocalTransform.Orientation);
+    }
+
+    [Fact]
+    public void Changing_The_Yaw_Leaves_The_Pitch_And_The_Roll()
+    {
+        var light = new LightComponent();
+        InspectorTree tree = Build(light);
+        IInspectorProperty<Vector3> rotation = Find<Vector3>(tree, "Transform/Rotation");
+        Vector3 read = rotation.GetValue();
+
+        Assert.True(rotation.TrySetValue(new Vector3(0.5f, read.Y, read.Z)));
+
+        Assert.Equal(0f, rotation.GetValue().Y, 1e-5f);
+        Assert.Equal(0f, rotation.GetValue().Z, 1e-5f);
+        Assert.Equal(Quaternion.CreateFromYawPitchRoll(0.5f, 0, 0), light.LocalTransform.Orientation);
     }
 
     [Fact]
