@@ -37,6 +37,7 @@ One line per document, grouped by theme. Each document starts with a header bloc
 - [pbr-rendering.md](pbr-rendering.md) — Implemented. The `lit-pbr` material and its keys, image-based lighting, local reflection probes, skinned PBR, transparency, glTF import and the limits of the PBR path next to the Blinn-Phong `lit-diffuse` path.
 - [render-stats-demo-workflow.md](render-stats-demo-workflow.md) — Implemented. Manual checklist that validates the per-view `RenderStats` shown by `DebugOverlay` with `SplitScreenDemo` and `ViewManagerSandbox`, including build and launch commands.
 - [environment-and-sky.md](environment-and-sky.md) — Implemented. The environment block of a world: background, sky cubes (cubemap, panorama, procedural, physical atmosphere), ambient and specular light, IBL, reflection probes, the gradient sky pipeline and the lens flare placed in the system.
+- [render-pipeline.md](render-pipeline.md) — Implemented. What the 3D render pipeline draws for a view and in which order: passes, draw order, lights, shadow and colour settings, statistics, limits from the review.
 
 ## 2D rendering, cameras, sprites, screen effects, layers
 

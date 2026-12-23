@@ -379,3 +379,25 @@ Aucune relevée à la lecture. Recherche `rg "(?i)\bpsx\b|playstation|\bps1\b|de
 - Hypothèses PSX (H) : 1
 - Doublons constatés (X) : 7
 - Doublons candidats (C) : 1
+- Défauts ajoutés le 2026-12-23, partie 8 (D15 à D16) : 2 (1 bloquant, 1 mineur)
+
+## 8. Défauts ajoutés pendant la vérification des documents
+
+- Origine : défauts de code trouvés pendant la rédaction et la vérification des documents du système (tâche 4.20), absents des parties 1 à 3. Ils sont consignés ici sur décision de l'auteur (`design.md`, D26).
+- Méthode : chaque entrée vient du rapport d'un agent `doc-verifier` en opus, en lecture seule, qui en a relu la preuve dans le code à `19ac21338`. Le coordinateur l'a recopiée sans en changer le fond. Aucun build ni test n'a été lancé pour cet ajout.
+
+### D15 — Un caster hors du frustum de la caméra n'est pas dessiné dans la shadow map
+- Gravité : bloquant (résultat faux : l'ombre d'un objet hors champ, par exemple derrière la caméra mais dans la carte, disparaît et réapparaît quand la caméra tourne)
+- Fichier : `CasaEngine/Framework/Scene/World/World.cs:1323-1324` ; `CasaEngine/Framework/Rendering/Draw/ShadowPass.cs:85`
+- Symbole : `World.Draw`, `ShadowPass.Execute`, `SkinnedMeshRendererComponent.DrawShadowCasters`
+- Preuve : `var boundingFrustum = new BoundingFrustum(frame.ViewProjection); SpatialServices.WorldIndex.Query(boundingFrustum, _entitiesVisible);` ; seuls ces `Entity.Draw` appellent `AddMesh` (`StaticModelSubMeshComponent.cs:90`, `SkinnedMeshComponent.cs:417`) ; `StaticMeshRendererComponent.Flush` construit les `RenderItem` à partir de `_meshInfos` seulement (`StaticMeshRendererComponent.cs:329`) et la passe d'ombre parcourt cette liste (`ShadowPass.cs:85`) ; même chose côté skinné (`SkinnedMeshRendererComponent.cs:457-460`).
+- Faits : aucun autre chemin ne soumet de caster à la passe d'ombre. La carte orthographique couvre un carré de demi-côté `MaxDistance` (100 par défaut) autour de la caméra, plus grand que le frustum, mais seuls les objets du frustum y sont écrits.
+- Hypothèses : non vérifié en exécution.
+
+### D16 — `RegisterPostShadowCallback` remplace le rappel existant au lieu de l'ajouter
+- Gravité : mineur (piège latent d'une API publique ; aucun autre appelant dans le dépôt)
+- Fichier : `CasaEngine/Framework/Application/Components/StaticMeshRendererComponent.cs:67-68`
+- Symbole : `StaticMeshRendererComponent.RegisterPostShadowCallback`, `ForwardRenderPipeline.PostShadowPassCallback`
+- Preuve : `public void RegisterPostShadowCallback(Action<RenderContext> callback) => _pipeline.PostShadowPassCallback = callback;` ; le renderer skinné l'occupe (`SkinnedMeshRendererComponent.cs:188`) ; `CasaEngineGame.MeshRendererComponent` est public (`CasaEngineGame.cs:71`).
+- Faits : le nom dit « Register », mais un second appel efface le premier. Si un jeu l'appelle, les casters skinnés ne sont plus écrits qu'au début du flush skinné (`SkinnedMeshRendererComponent.cs:309`), après la passe opaque statique : les maillages statiques ne reçoivent plus l'ombre des maillages skinnés.
+- Hypothèses : aucune.
