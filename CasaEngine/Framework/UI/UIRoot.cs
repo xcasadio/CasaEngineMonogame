@@ -4,6 +4,7 @@ using CasaEngine.Framework.UI.Backend.MonoGame;
 using MGUI.Backend.MonoGame;
 using MGUI.FontStashSharp;
 using MGUI.Core.UI;
+using MGUI.Shared.Input.Semantic;
 using MGUI.Shared.Rendering;
 using MGUI.Shared.Text;
 using Microsoft.Xna.Framework;
@@ -109,7 +110,7 @@ public sealed class UIRoot : IUIViewRuntime
         if (game.UIInputMapping != null)
         {
             _navigationInput = new UINavigationInput(Desktop, game.UIInputMapping) { CancelNotHandled = ReportCancelToTopScreen };
-            _navigationInput.SubmitOrCancelPressed = SkipVideosOfTopScreen;
+            _navigationInput.SubmitOrCancelActionPressed = HandleSubmitOrCancel;
         }
     }
 
@@ -121,7 +122,17 @@ public sealed class UIRoot : IUIViewRuntime
         }
     }
 
-    private bool SkipVideosOfTopScreen() => SkipVideosOfTopScreen(ScreenStack);
+    private bool HandleSubmitOrCancel(InputAction action) => HandleSubmitOrCancel(ScreenStack, action);
+
+    /// <summary>
+    /// What <see cref="UINavigationInput.SubmitOrCancelActionPressed"/> does here: the screen at the top skips its videos
+    /// (<see cref="SkipVideosOfTopScreen(ScreenStack)"/>), then, for <see cref="InputAction.Submit"/>, acts on it when it is an
+    /// <see cref="IUIScreenSubmitHandler"/> (ADR-0364). Apart from the instance so that a test runs this very code.
+    /// </summary>
+    /// <returns>True when the press is consumed.</returns>
+    internal static bool HandleSubmitOrCancel(ScreenStack screenStack, InputAction action)
+        => SkipVideosOfTopScreen(screenStack)
+           || action == InputAction.Submit && screenStack.Top is IUIScreenSubmitHandler handler && handler.HandleSubmit();
 
     /// <summary>
     /// What <see cref="UINavigationInput.SubmitOrCancelPressed"/> does here: the screen at the top, when it is a

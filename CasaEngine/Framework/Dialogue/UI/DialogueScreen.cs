@@ -33,7 +33,7 @@ namespace CasaEngine.Framework.Dialogue.UI;
 /// name, missing file, unreadable envelope, markup that fails to load) falls back to the embedded markup, which
 /// declares every element and so never has a problem to report.
 /// </summary>
-public sealed class DialogueScreen : XamlUIScreenBase
+public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
 {
     private const string XamlResourceName = "CasaEngine.Framework.Dialogue.UI.DialogueScreen.xaml";
 
@@ -219,6 +219,52 @@ public sealed class DialogueScreen : XamlUIScreenBase
     /// <see cref="CompleteReveal"/>, or the line was shown at once. Not raised for an empty line.
     /// </summary>
     public event EventHandler RevealCompleted;
+
+    /// <summary>
+    /// Whether the box acts on the UI submit action itself (ADR-0364): true by default. While it is the top screen, shows no
+    /// choice and does not open or close, a press of <c>Submit</c> of the project's UI input mapping shows the whole line being
+    /// typed; on a whole line it raises <see cref="ContinueRequested"/>, or closes the box (<see cref="Close"/>) when that event
+    /// has no subscriber. One press does one thing. False lets the press go on as before. Without a UI input mapping the box
+    /// never gets the action, whatever this says.
+    /// </summary>
+    public bool ContinueOnSubmit { get; set; } = true;
+
+    /// <summary>
+    /// Raised when the player asks to go on from a whole line (<see cref="ContinueOnSubmit"/>): the game shows the next line or
+    /// closes the box. With no subscriber, the press closes the box.
+    /// </summary>
+    public event EventHandler ContinueRequested;
+
+    /// <summary>
+    /// Raised each time the box asks to close, right after the action given to the constructor: at the end of its closing
+    /// animation, during <see cref="Close"/> without one, or when its window is closed.
+    /// </summary>
+    public event EventHandler Closed;
+
+    /// <inheritdoc/>
+    public bool HandleSubmit()
+    {
+        if (!ContinueOnSubmit || Window == null || _phase != AnimationPhase.None || _presenter.HasChoices)
+        {
+            return false;
+        }
+
+        if (_isRevealing)
+        {
+            FinishReveal();
+            return true;
+        }
+
+        EventHandler continueRequested = ContinueRequested;
+        if (continueRequested != null)
+        {
+            continueRequested(this, EventArgs.Empty);
+            return true;
+        }
+
+        Close();
+        return true;
+    }
 
     /// <summary>Shows every character of the line being typed at once. Does nothing when no line is being typed.</summary>
     public void CompleteReveal()
@@ -970,7 +1016,11 @@ public sealed class DialogueScreen : XamlUIScreenBase
         return true;
     }
 
-    private void RequestClose() => _requestClose();
+    private void RequestClose()
+    {
+        _requestClose();
+        Closed?.Invoke(this, EventArgs.Empty);
+    }
 
     private void StopAnimation()
     {

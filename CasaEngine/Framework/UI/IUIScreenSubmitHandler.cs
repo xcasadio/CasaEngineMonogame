@@ -1,0 +1,15 @@
+namespace CasaEngine.Framework.UI;
+
+/// <summary>
+/// A screen that acts on the UI submit action itself while it is at the top of its <see cref="ScreenStack"/> (ADR-0364), as the
+/// dialogue box does to go on. Optional, read by <see cref="UIRoot"/> on each press of <c>Submit</c> of the project's UI input
+/// mapping, before the desktop sees it; without a mapping it is never called.
+/// </summary>
+public interface IUIScreenSubmitHandler
+{
+    /// <summary>
+    /// Called on a press of <c>Submit</c> (never a repeat) while the screen is at the top and the navigation is not
+    /// suspended. True consumes the press: the desktop does not get it. False lets it go on, to the focused element.
+    /// </summary>
+    bool HandleSubmit();
+}
