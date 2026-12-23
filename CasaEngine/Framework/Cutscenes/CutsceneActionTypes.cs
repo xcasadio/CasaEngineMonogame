@@ -31,6 +31,7 @@ public static class CutsceneActionTypes
     public const string ExitOnInput = "ExitOnInput";
     public const string Event = "Event";
     public const string PlayClip = "PlayClip";
+    public const string PlaySpriteAnimation = "PlaySpriteAnimation";
     public const string FaceEntity = "FaceEntity";
     public const string MoveRelative = "MoveRelative";
     public const string MoveBy = "MoveBy";

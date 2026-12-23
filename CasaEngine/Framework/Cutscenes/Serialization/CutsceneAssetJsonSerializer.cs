@@ -489,6 +489,27 @@ public static class CutsceneAssetJsonSerializer
 
                 break;
 
+            case PlaySpriteAnimationCutsceneActionData spriteAnimationAction:
+                if (spriteAnimationAction.EntityName != null)
+                {
+                    node["entity"] = spriteAnimationAction.EntityName;
+                }
+
+                if (spriteAnimationAction.Animation != null)
+                {
+                    node["animation"] = spriteAnimationAction.Animation;
+                }
+
+                node["wait"] = spriteAnimationAction.Wait == PlayClipWait.None ? "none" : "end";
+                if (spriteAnimationAction.Loop is { } spriteAnimationLoop)
+                {
+                    node["loop"] = spriteAnimationLoop;
+                }
+
+                node["speed"] = spriteAnimationAction.Speed;
+                node["start_seconds"] = spriteAnimationAction.StartSeconds;
+                break;
+
             case FaceEntityCutsceneActionData faceEntityAction:
                 if (faceEntityAction.EntityName != null)
                 {
@@ -699,6 +720,7 @@ public static class CutsceneAssetJsonSerializer
             CutsceneActionTypes.Event => LoadEvent(node),
             CutsceneActionTypes.WaitSignal => LoadWaitSignal(node),
             CutsceneActionTypes.PlayClip => LoadPlayClip(node),
+            CutsceneActionTypes.PlaySpriteAnimation => LoadPlaySpriteAnimation(node),
             CutsceneActionTypes.FaceEntity => LoadFaceEntity(node),
             CutsceneActionTypes.MoveRelative => LoadMoveRelative(node),
             CutsceneActionTypes.MoveBy => LoadMoveBy(node),
@@ -1328,6 +1350,18 @@ public static class CutsceneAssetJsonSerializer
         action.StartSeconds = ReadNumber(node, "start_seconds", action.FormatErrors) ?? 0f;
         action.StartSecondsAddParameter = ReadOptionalText(node, "start_seconds_add", action.FormatErrors);
         action.Wait = ReadPlayClipWait(node, action.FormatErrors) ?? PlayClipWait.End;
+        return action;
+    }
+
+    private static PlaySpriteAnimationCutsceneActionData LoadPlaySpriteAnimation(JObject node)
+    {
+        var action = new PlaySpriteAnimationCutsceneActionData();
+        action.EntityName = ReadString(node, "entity", action.FormatErrors);
+        action.Animation = ReadString(node, "animation", action.FormatErrors);
+        action.Wait = ReadPlayClipWait(node, action.FormatErrors) ?? PlayClipWait.End;
+        action.Loop = ReadBoolean(node, "loop", action.FormatErrors);
+        action.Speed = ReadNumber(node, "speed", action.FormatErrors) ?? 1f;
+        action.StartSeconds = ReadNumber(node, "start_seconds", action.FormatErrors) ?? 0f;
         return action;
     }
 

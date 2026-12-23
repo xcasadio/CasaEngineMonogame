@@ -15,7 +15,7 @@ Builds : `dotnet build CasaEngine.MonoGame.sln -m:4` et `dotnet build CasaEngine
 
 ## 2. Actions
 
-- [ ] ⏳ 2.1 Ajouter `PlaySpriteAnimation` : données, type, lecture et écriture, validation, rôles, exécution, refus sur l'horloge avancée par le jeu ; élargir `TintSprite`. Validation : aller-retour, une erreur par champ, fin, prise par une autre lecture, entité retirée, arrêt et remplacement de la cinématique, 30/60/144 ; build moteur.
+- [ ] 🧪 2.1 Ajouter `PlaySpriteAnimation` : données, type, lecture et écriture, validation, rôles, exécution, refus sur l'horloge avancée par le jeu ; élargir `TintSprite`. Validation : aller-retour, une erreur par champ, fin, prise par une autre lecture, entité retirée, arrêt et remplacement de la cinématique, 30/60/144 ; build moteur.
 
 ## 3. Éditeur
 

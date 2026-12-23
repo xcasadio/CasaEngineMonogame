@@ -70,6 +70,7 @@ public static class CutsceneRoles
             MoveSpriteCutsceneActionData moveSprite => moveSprite.EntityName,
             TintSpriteCutsceneActionData tintSprite => tintSprite.EntityName,
             PlayClipCutsceneActionData playClip => playClip.EntityName,
+            PlaySpriteAnimationCutsceneActionData playSpriteAnimation => playSpriteAnimation.EntityName,
             FaceEntityCutsceneActionData faceEntity => faceEntity.EntityName,
             MoveRelativeCutsceneActionData moveRelative => moveRelative.EntityName,
             MoveByCutsceneActionData moveBy => moveBy.EntityName,

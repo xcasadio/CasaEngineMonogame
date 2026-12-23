@@ -547,13 +547,12 @@ internal static class CutsceneActionCoroutineFactory
 
             case TintSpriteCutsceneActionData tintSpriteAction:
                 {
-                    if (!TryGetSpriteEntity(world, owner, tintSpriteAction.EntityName, "TintSprite", out _, out StaticSpriteComponent tintSprite, out string tintSpriteFailure))
+                    if (!TryStartTintSprite(tintSpriteAction, world, owner, out string tintSpriteFailure))
                     {
                         FailPlay(owner, tintSpriteFailure, playToken);
                         yield break;
                     }
 
-                    tintSprite.StartTint(tintSpriteAction.Color.Value, tintSpriteAction.Duration.Value);
                     break;
                 }
 
@@ -663,6 +662,40 @@ internal static class CutsceneActionCoroutineFactory
                         }
 
                         if (clipMesh.AnimationPlayGeneration != clipGeneration || clipMesh.HasAnimationEnded)
+                        {
+                            break;
+                        }
+
+                        yield return null;
+                    }
+
+                    break;
+                }
+
+            case PlaySpriteAnimationCutsceneActionData spriteAnimationAction:
+                {
+                    if (!TryStartSpriteAnimation(spriteAnimationAction, world, owner, out Entity animatedEntity, out AnimatedSpriteComponent animatedSprite, out string spriteAnimationFailure))
+                    {
+                        FailPlay(owner, spriteAnimationFailure, playToken);
+                        yield break;
+                    }
+
+                    if (spriteAnimationAction.Wait == PlayClipWait.None)
+                    {
+                        break;
+                    }
+
+                    // As for PlayClip: another value of the counter means that another caller took the component.
+                    int animationGeneration = animatedSprite.AnimationPlayGeneration;
+                    while (true)
+                    {
+                        if (!IsEntityInWorld(world, animatedEntity))
+                        {
+                            FailPlay(owner, $"PlaySpriteAnimation: entity '{spriteAnimationAction.EntityName}' left the world while animation '{spriteAnimationAction.Animation}' was playing.", playToken);
+                            yield break;
+                        }
+
+                        if (animatedSprite.AnimationPlayGeneration != animationGeneration || animatedSprite.IsCurrentAnimationFinished)
                         {
                             break;
                         }
@@ -2015,6 +2048,82 @@ internal static class CutsceneActionCoroutineFactory
             return false;
         }
 
+        failure = null;
+        return true;
+    }
+
+    /// <summary>The animated sprite the sprite actions use (ADR-0423): the root of the entity, or else the first one among its components.</summary>
+    internal static AnimatedSpriteComponent FindAnimatedSprite(Entity entity)
+        => entity?.RootComponent as AnimatedSpriteComponent ?? entity?.GetComponent<AnimatedSpriteComponent>();
+
+    /// <summary>Starts the tint on the root static sprite of the entity, or else on its animated sprite, or says why it cannot.</summary>
+    private static bool TryStartTintSprite(TintSpriteCutsceneActionData action, World world, CutsceneDirector owner, out string failure)
+    {
+        failure = null;
+        Entity entity = ResolveEntity(world, owner, action.EntityName);
+        if (entity == null)
+        {
+            failure = $"TintSprite: entity '{action.EntityName}' was not found in the world.";
+            return false;
+        }
+
+        if (entity.RootComponent is StaticSpriteComponent staticSprite)
+        {
+            staticSprite.StartTint(action.Color.Value, action.Duration.Value);
+            return true;
+        }
+
+        AnimatedSpriteComponent animatedSprite = FindAnimatedSprite(entity);
+        if (animatedSprite == null)
+        {
+            failure = $"TintSprite: entity '{action.EntityName}' has no sprite to tint: its root component is not a StaticSpriteComponent and it has no AnimatedSpriteComponent.";
+            return false;
+        }
+
+        animatedSprite.StartTint(action.Color.Value, action.Duration.Value);
+        return true;
+    }
+
+    /// <summary>
+    /// Starts the animation of a PlaySpriteAnimation action (ADR-0423). Everything is checked before anything changes. Says why it
+    /// cannot, naming the entity and the animation.
+    /// </summary>
+    private static bool TryStartSpriteAnimation(PlaySpriteAnimationCutsceneActionData action, World world, CutsceneDirector owner, out Entity entity, out AnimatedSpriteComponent sprite, out string failure)
+    {
+        sprite = null;
+        entity = ResolveEntity(world, owner, action.EntityName);
+        if (entity == null)
+        {
+            failure = $"PlaySpriteAnimation: entity '{action.EntityName}' was not found in the world (animation '{action.Animation}').";
+            return false;
+        }
+
+        sprite = FindAnimatedSprite(entity);
+        if (sprite == null)
+        {
+            failure = $"PlaySpriteAnimation: entity '{action.EntityName}' has no AnimatedSpriteComponent to play animation '{action.Animation}'.";
+            return false;
+        }
+
+        if (!sprite.TryGetAssetPlayback(action.Animation, out bool assetLoops, out _))
+        {
+            failure = $"PlaySpriteAnimation: the animated sprite of entity '{action.EntityName}' has no animation '{action.Animation}'.";
+            return false;
+        }
+
+        if (action.Wait == PlayClipWait.End && (action.Loop ?? assetLoops))
+        {
+            failure = $"PlaySpriteAnimation: animation '{action.Animation}' of entity '{action.EntityName}' loops, so waiting for its end would never end: use loop false, or wait \"none\".";
+            return false;
+        }
+
+        if (sprite.LogicalTickRate != 0 && (action.Loop != null || action.Speed != 1f || action.StartSeconds != 0f))
+        {
+            failure = $"PlaySpriteAnimation: the animated sprite of entity '{action.EntityName}' ends its animations on a logical tick clock, so animation '{action.Animation}' cannot take a loop, a speed or a start.";
+            return false;
+        }
+
+        sprite.PlayAnimation(action.Animation, action.Loop, action.Speed, action.StartSeconds);
         failure = null;
         return true;
     }

@@ -735,6 +735,7 @@ public sealed class CutsceneDirector
         StartCameraTrackCutsceneActionData => "the camera track outlives the cutscene, so only the world's updates, not the steps of the director, would advance it",
         MoveSpriteCutsceneActionData => "the sprite moves on the world's updates",
         TintSpriteCutsceneActionData => "the sprite is tinted on the world's updates",
+        PlaySpriteAnimationCutsceneActionData => "the animation of the sprite advances on the world's updates",
         ExitOnInputCutsceneActionData => "input is read on the world's frames",
         PlayClipCutsceneActionData { FadeSeconds: > 0f } => "a cross-fade of clips advances on the world's updates",
         _ => null,

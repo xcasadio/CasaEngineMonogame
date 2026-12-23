@@ -389,6 +389,30 @@ public static class CutsceneValidator
 
                 break;
 
+            case PlaySpriteAnimationCutsceneActionData spriteAnimationAction:
+                ValidateRequiredString(spriteAnimationAction.EntityName, "entity", spriteAnimationAction.FormatErrors, path, "PlaySpriteAnimation", result);
+                ValidateRequiredString(spriteAnimationAction.Animation, "animation", spriteAnimationAction.FormatErrors, path, "PlaySpriteAnimation", result);
+                ReportFormatError("wait", spriteAnimationAction.FormatErrors, path, "PlaySpriteAnimation", result);
+                ReportFormatError("loop", spriteAnimationAction.FormatErrors, path, "PlaySpriteAnimation", result);
+                ReportFormatError("speed", spriteAnimationAction.FormatErrors, path, "PlaySpriteAnimation", result);
+                ReportFormatError("start_seconds", spriteAnimationAction.FormatErrors, path, "PlaySpriteAnimation", result);
+                if (spriteAnimationAction.Loop == true && spriteAnimationAction.Wait == PlayClipWait.End && !spriteAnimationAction.FormatErrors.ContainsKey("wait"))
+                {
+                    result.AddError(path, "PlaySpriteAnimation.loop with wait \"end\" would never end: use wait \"none\", or loop false.");
+                }
+
+                if (!spriteAnimationAction.FormatErrors.ContainsKey("speed") && !(spriteAnimationAction.Speed > 0f && float.IsFinite(spriteAnimationAction.Speed)))
+                {
+                    result.AddError(path, "PlaySpriteAnimation.speed must be a finite number greater than zero.");
+                }
+
+                if (!spriteAnimationAction.FormatErrors.ContainsKey("start_seconds") && !(spriteAnimationAction.StartSeconds >= 0f && float.IsFinite(spriteAnimationAction.StartSeconds)))
+                {
+                    result.AddError(path, "PlaySpriteAnimation.start_seconds must be a finite number greater than or equal to zero.");
+                }
+
+                break;
+
             case FaceEntityCutsceneActionData faceEntityAction:
                 ValidateRequiredString(faceEntityAction.EntityName, "entity", faceEntityAction.FormatErrors, path, "FaceEntity", result);
                 ValidateRequiredString(faceEntityAction.TowardName, "toward", faceEntityAction.FormatErrors, path, "FaceEntity", result);
