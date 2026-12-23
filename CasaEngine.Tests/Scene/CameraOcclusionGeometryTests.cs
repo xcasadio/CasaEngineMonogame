@@ -224,31 +224,48 @@ public sealed class CameraOcclusionGeometryTests
 
     // A cube of 4 x 4 x 4 centred on the origin, without its +Z face when open: 10 triangles left.
     private static StaticModelMesh CreateCube(bool open)
-    {
-        StaticModelMesh cube = FromPrimitive(new BoxPrimitive(4f, 4f, 4f));
-        if (!open)
-        {
-            return cube;
-        }
+        => open ? CreateBoxWithout(new Vector3(4f, 4f, 4f), Vector3.UnitZ) : FromPrimitive(new BoxPrimitive(4f, 4f, 4f));
 
-        var vertices = cube.GetVertices();
-        var indices = cube.GetIndices();
+    // A box centred on the origin without the face whose outward normal is <paramref name="missingFace"/>: 10 triangles.
+    private static StaticModelMesh CreateBoxWithout(Vector3 size, Vector3 missingFace)
+    {
+        StaticModelMesh box = FromPrimitive(new BoxPrimitive(size.X, size.Y, size.Z));
+        var vertices = box.GetVertices();
+        var indices = box.GetIndices();
+        float face = Vector3.Dot(size / 2f, Vector3.Max(missingFace, -missingFace));
         var kept = new List<uint>();
         for (int index = 0; index + 2 < indices.Count; index += 3)
         {
-            if (vertices[(int)indices[index]].Position.Z > 1.9f && vertices[(int)indices[index + 1]].Position.Z > 1.9f
-                && vertices[(int)indices[index + 2]].Position.Z > 1.9f)
+            bool onFace = true;
+            for (int corner = 0; corner < 3; corner++)
             {
-                continue;
+                onFace &= Vector3.Dot(vertices[(int)indices[index + corner]].Position, missingFace) > face - 1e-3f;
             }
 
-            kept.AddRange([indices[index], indices[index + 1], indices[index + 2]]);
+            if (!onFace)
+            {
+                kept.AddRange([indices[index], indices[index + 1], indices[index + 2]]);
+            }
         }
 
         Assert.Equal(30, kept.Count);
         var mesh = new StaticModelMesh();
         mesh.SetData(vertices.ToArray(), kept.ToArray());
         return mesh;
+    }
+
+    // Random eye positions inside the box of half size <paramref name="halfSize"/>, at least <paramref name="margin"/> from its faces.
+    private static IEnumerable<Vector3> EyesInside(Vector3 halfSize, float margin, int count, int seed)
+    {
+        var random = new Random(seed);
+        Vector3 reach = halfSize - new Vector3(margin);
+        for (int index = 0; index < count; index++)
+        {
+            yield return new Vector3(
+                (random.NextSingle() * 2f - 1f) * reach.X,
+                (random.NextSingle() * 2f - 1f) * reach.Y,
+                (random.NextSingle() * 2f - 1f) * reach.Z);
+        }
     }
 
     private static CameraOcclusionProbe SphereOnly(Vector3 eye, float radius = 0.13f) => new(false, eye, eye, true, eye, radius);
@@ -288,22 +305,81 @@ public sealed class CameraOcclusionGeometryTests
     }
 
     [Fact]
-    public void AnOpenMesh_NeverContainsTheEye()
+    public void AClosedSurface_IsEstablishedOncePerMesh_WithMergedPositions_AndDegenerateTrianglesLeftOut()
     {
-        int tests = 0;
+        // The faces of a box primitive have their own vertices: merged by position, the box is closed. The seam of a ring too.
+        Assert.True(CreateCube(open: false).IsClosedSurface);
+        Assert.True(FromPrimitive(new TorusPrimitive(2f, 0.4f, 32)).IsClosedSurface);
+        Assert.False(CreateCube(open: true).IsClosedSurface);
+        Assert.False(CreateLPiece().IsClosedSurface);
+        Assert.False(CreatePlate().IsClosedSurface);
+        Assert.False(new StaticModelMesh().IsClosedSurface);
 
-        // A cube without a face, the L piece (a plate and a post) and the hole of a ring: their boxes hold the eye.
-        Assert.Equal(CameraOcclusionHit.None, CameraOcclusionGeometry.TestStaticMesh(SphereOnly(Vector3.Zero), CreateCube(open: true), Matrix.Identity, true, ref tests));
-        Assert.Equal(CameraOcclusionHit.None, CameraOcclusionGeometry.TestStaticMesh(SphereOnly(new Vector3(3f, 4f, 2f)), CreateLPiece(), Matrix.Identity, true, ref tests));
-        StaticModelMesh ring = FromPrimitive(new TorusPrimitive(2f, 0.4f, 32));
-        Assert.Equal(CameraOcclusionHit.None, CameraOcclusionGeometry.TestStaticMesh(SphereOnly(Vector3.Zero, 0.01f), ring, Matrix.Identity, true, ref tests));
+        // A triangle with two corners at the same position is left out; one with an index past the vertices makes it open.
+        StaticModelMesh cube = CreateCube(open: false);
+        var vertices = cube.GetVertices().ToArray();
+        var indices = cube.GetIndices().ToList();
+        indices.AddRange([0u, 0u, 1u]);
+        var withDegenerate = new StaticModelMesh();
+        withDegenerate.SetData(vertices, indices.ToArray());
+        Assert.True(withDegenerate.IsClosedSurface);
+        var withBadIndex = new StaticModelMesh();
+        withBadIndex.SetData(vertices, [.. cube.GetIndices(), 0u, 1u, (uint)vertices.Length]);
+        Assert.False(withBadIndex.IsClosedSurface);
 
-        // Inside the tube of the ring itself, the eye is inside a closed mesh.
-        Assert.Equal(CameraOcclusionHit.CameraVolume, CameraOcclusionGeometry.TestStaticMesh(SphereOnly(new Vector3(1f, 0f, 0f), 0.01f), ring, Matrix.Identity, true, ref tests));
+        // Replaced data is established again.
+        StaticModelMesh replaced = CreateCube(open: false);
+        Assert.True(replaced.IsClosedSurface);
+        StaticModelMesh open = CreateCube(open: true);
+        replaced.SetData(open.GetVertices().ToArray(), open.GetIndices().ToArray());
+        Assert.False(replaced.IsClosedSurface);
     }
 
     [Fact]
-    public void TheInsideTest_RunsOnlyWhenTheEyeIsInsideTheBox()
+    public void TheEyeInsideAClosedCube_IsContained_AllOverIt()
+    {
+        StaticModelMesh cube = CreateCube(open: false);
+        int tests = 0;
+        foreach (Vector3 eye in EyesInside(new Vector3(2f), 0.2f, 4000, 7))
+        {
+            Assert.Equal(CameraOcclusionHit.CameraVolume, CameraOcclusionGeometry.TestStaticMesh(SphereOnly(eye), cube, Matrix.Identity, true, ref tests));
+        }
+    }
+
+    [Fact]
+    public void AnOpenMesh_NeverContainsTheEye_AllOverItsBox()
+    {
+        // S1 of the verification: a cube without a face, a room without a ceiling and a corridor closed at one end only.
+        var open = new (StaticModelMesh Mesh, Vector3 HalfSize)[]
+        {
+            (CreateCube(open: true), new Vector3(2f)),
+            (CreateBoxWithout(new Vector3(10f, 4f, 10f), Vector3.UnitY), new Vector3(5f, 2f, 5f)),
+            (CreateBoxWithout(new Vector3(2f, 2f, 10f), Vector3.UnitZ), new Vector3(1f, 1f, 5f)),
+        };
+
+        foreach (var (mesh, halfSize) in open)
+        {
+            Assert.False(mesh.IsClosedSurface);
+            int tests = 0;
+            foreach (Vector3 eye in EyesInside(halfSize, 0.2f, 4000, 11))
+            {
+                Assert.Equal(CameraOcclusionHit.None, CameraOcclusionGeometry.TestStaticMesh(SphereOnly(eye), mesh, Matrix.Identity, true, ref tests));
+            }
+        }
+
+        // The example of the verification, and the L piece and the hole of a ring.
+        int count = 0;
+        Assert.Equal(CameraOcclusionHit.None, CameraOcclusionGeometry.TestStaticMesh(SphereOnly(new Vector3(1.5f, 0f, -1.7f)), CreateCube(open: true), Matrix.Identity, true, ref count));
+        Assert.Equal(CameraOcclusionHit.None, CameraOcclusionGeometry.TestStaticMesh(SphereOnly(new Vector3(3f, 4f, 2f)), CreateLPiece(), Matrix.Identity, true, ref count));
+        StaticModelMesh ring = FromPrimitive(new TorusPrimitive(2f, 0.4f, 32));
+        Assert.Equal(CameraOcclusionHit.None, CameraOcclusionGeometry.TestStaticMesh(SphereOnly(Vector3.Zero, 0.01f), ring, Matrix.Identity, true, ref count));
+
+        // Inside the tube of the ring itself, the eye is inside a closed mesh.
+        Assert.Equal(CameraOcclusionHit.CameraVolume, CameraOcclusionGeometry.TestStaticMesh(SphereOnly(new Vector3(1f, 0f, 0f), 0.01f), ring, Matrix.Identity, true, ref count));
+    }
+
+    [Fact]
+    public void TheInsideTest_RunsOnlyForAClosedMesh_WhenTheEyeIsInsideItsBox()
     {
         StaticModelMesh piece = CreateLPiece();
 
@@ -312,16 +388,95 @@ public sealed class CameraOcclusionGeometryTests
         Assert.Equal(CameraOcclusionHit.None, CameraOcclusionGeometry.TestStaticMesh(SphereOnly(new Vector3(3f, 4f, 5.1f), 0.2f), piece, Matrix.Identity, true, ref tests));
         Assert.Equal(4, tests);
 
-        // The eye inside the box: a second pass for the inside test.
+        // The eye inside the box of an open mesh: no rays.
         tests = 0;
         Assert.Equal(CameraOcclusionHit.None, CameraOcclusionGeometry.TestStaticMesh(SphereOnly(new Vector3(3f, 4f, 4.9f), 0.2f), piece, Matrix.Identity, true, ref tests));
-        Assert.Equal(8, tests);
+        Assert.Equal(4, tests);
+
+        // The eye inside a closed cube: a second pass over its 12 triangles for the rays.
+        tests = 0;
+        StaticModelMesh cube = CreateCube(open: false);
+        Assert.Equal(CameraOcclusionHit.CameraVolume, CameraOcclusionGeometry.TestStaticMesh(SphereOnly(Vector3.Zero), cube, Matrix.Identity, true, ref tests));
+        Assert.Equal(24, tests);
 
         // A face within the camera volume ends the test before the inside pass.
         tests = 0;
-        StaticModelMesh cube = CreateCube(open: false);
         Assert.Equal(CameraOcclusionHit.CameraVolume, CameraOcclusionGeometry.TestStaticMesh(SphereOnly(new Vector3(0f, 0f, 1.95f)), cube, Matrix.Identity, true, ref tests));
         Assert.True(tests <= 12);
+    }
+
+    [Theory]
+    [InlineData(0f, 0f, 0f)]
+    [InlineData(0.5f, 0.5f, 0.5f)]
+    public void ARayThroughAnEdgeOrACorner_DoesNotChangeTheAnswer(float x, float y, float z)
+    {
+        // Rays from these points meet shared edges of the triangulated faces more often than a random point; the vote of the
+        // three rays keeps the answer.
+        StaticModelMesh cube = CreateCube(open: false);
+        int tests = 0;
+        Assert.True(CameraOcclusionGeometry.IsInsideClosedMesh(new Vector3(x, y, z), cube.GetVertices(), cube.GetIndices(), ref tests));
+        Assert.False(CameraOcclusionGeometry.IsInsideClosedMesh(new Vector3(x, y, z) + new Vector3(5f, 0f, 0f), cube.GetVertices(), cube.GetIndices(), ref tests));
+    }
+
+    // The first of the three inside rays, as the geometry casts it.
+    private static readonly Vector3 InsideRayA = Vector3.Normalize(new Vector3(1f, 0.31f, 0.17f));
+
+    // The cube with its +X face made of four triangles around <paramref name="hub"/>, a point of that face: closed, and a ray
+    // aimed at the hub runs exactly through a corner shared by four triangles.
+    private static (VertexPositionNormalTexture[] Vertices, uint[] Indices) CubeWithHub(Vector3 hub)
+    {
+        StaticModelMesh open = CreateBoxWithout(new Vector3(4f, 4f, 4f), Vector3.UnitX);
+        var vertices = open.GetVertices().ToList();
+        var indices = open.GetIndices().ToList();
+        uint first = (uint)vertices.Count;
+        foreach (Vector3 position in new[] { hub, new Vector3(2f, -2f, -2f), new Vector3(2f, 2f, -2f), new Vector3(2f, 2f, 2f), new Vector3(2f, -2f, 2f) })
+        {
+            vertices.Add(new VertexPositionNormalTexture(position, Vector3.UnitX, Vector2.Zero));
+        }
+
+        for (uint corner = 0; corner < 4; corner++)
+        {
+            indices.AddRange([first, first + 1 + corner, first + 1 + (corner + 1) % 4]);
+        }
+
+        return (vertices.ToArray(), indices.ToArray());
+    }
+
+    private static int CrossingsOfRayA(Vector3 origin, IReadOnlyList<VertexPositionNormalTexture> vertices, IReadOnlyList<uint> indices)
+    {
+        int crossings = 0;
+        for (int index = 0; index + 2 < indices.Count; index += 3)
+        {
+            if (CameraOcclusionGeometry.RayIntersectsTriangle(origin, InsideRayA, vertices[(int)indices[index]].Position,
+                    vertices[(int)indices[index + 1]].Position, vertices[(int)indices[index + 2]].Position))
+            {
+                crossings++;
+            }
+        }
+
+        return crossings;
+    }
+
+    [Fact]
+    public void ARayThroughACornerOfFourTriangles_IsOutvotedByTheTwoOthers()
+    {
+        var hub = new Vector3(2f, 0.5f, 0.25f);
+        var (vertices, indices) = CubeWithHub(hub);
+        var mesh = new StaticModelMesh();
+        mesh.SetData(vertices, indices);
+        Assert.True(mesh.IsClosedSurface);
+
+        // Inside: ray A counts the corner more than once, an even number of crossings, so alone it would say outside.
+        Vector3 inside = hub - InsideRayA * 2f;
+        Assert.Equal(0, CrossingsOfRayA(inside, vertices, indices) % 2);
+        int tests = 0;
+        Assert.True(CameraOcclusionGeometry.IsInsideClosedMesh(inside, vertices, indices, ref tests));
+
+        // Outside: ray A goes in through -X and out through the corner, an odd number, so alone it would say inside.
+        Vector3 outside = hub - InsideRayA * 8f;
+        Assert.True(outside.X < -2f);
+        Assert.Equal(1, CrossingsOfRayA(outside, vertices, indices) % 2);
+        Assert.False(CameraOcclusionGeometry.IsInsideClosedMesh(outside, vertices, indices, ref tests));
     }
 
     [Fact]

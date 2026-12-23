@@ -56,8 +56,9 @@ public static class CameraOcclusionGeometry
 {
     private const float ParallelEpsilon = 1e-9f;
 
-    // Three lines through the eye for the inside test of a closed mesh, skewed off the axes and the diagonals so that a ray
-    // from the centre of a box or a symmetric mesh does not run along an edge shared by two triangles.
+    // Three rays from the eye for the inside test of a closed mesh, skewed off the axes and the diagonals so that a ray from the
+    // centre of a box or a symmetric mesh does not run along an edge shared by two triangles; the vote of the three keeps the answer
+    // when one of them still does (IsInsideClosedMesh).
     private static readonly Vector3 InsideRayA = Vector3.Normalize(new Vector3(1f, 0.31f, 0.17f));
     private static readonly Vector3 InsideRayB = Vector3.Normalize(new Vector3(-0.23f, 1f, 0.41f));
     private static readonly Vector3 InsideRayC = Vector3.Normalize(new Vector3(0.37f, -0.19f, 1f));
@@ -261,9 +262,10 @@ public static class CameraOcclusionGeometry
     /// The probe against a static mesh drawn with <paramref name="world"/> (ADR-0394 D7): its local box first, then, when
     /// <paramref name="triangles"/> is set and the mesh is a triangle list, each triangle. The segment and the sphere centre go into
     /// the local space of the mesh; the sphere radius is divided by the smallest scale of <paramref name="world"/>, so the local test
-    /// never misses what the world sphere touches. When no triangle touches the sphere and the eye is inside the box of the mesh,
-    /// the eye inside a closed mesh is the camera volume as well (<see cref="IsInsideClosedMesh"/>). <paramref name="triangleTests"/>
-    /// counts the triangles tested.
+    /// never misses what the world sphere touches. When no triangle touches the sphere, the eye is inside the box of the mesh and
+    /// the mesh is a closed surface (<see cref="StaticModelMesh.IsClosedSurface"/>, established once per mesh), the eye inside it is
+    /// the camera volume as well (<see cref="IsInsideClosedMesh"/>); an open mesh never contains the eye.
+    /// <paramref name="triangleTests"/> counts the triangles tested.
     /// </summary>
     public static CameraOcclusionHit TestStaticMesh(in CameraOcclusionProbe probe, StaticModelMesh mesh, in Matrix world, bool triangles, ref int triangleTests)
     {
@@ -328,7 +330,7 @@ public static class CameraOcclusionGeometry
         }
 
         if (sphereOnBox && (hit & CameraOcclusionHit.CameraVolume) == 0 && DistanceSquaredToBox(center, min, max) <= 0f
-            && IsInsideClosedMesh(center, vertices, indices, ref triangleTests))
+            && mesh.IsClosedSurface && IsInsideClosedMesh(center, vertices, indices, ref triangleTests))
         {
             hit |= CameraOcclusionHit.CameraVolume;
         }
@@ -337,10 +339,11 @@ public static class CameraOcclusionGeometry
     }
 
     /// <summary>
-    /// True when <paramref name="point"/> is inside the closed surface made by the triangle list: each of six rays from the point,
-    /// both ways along three skewed lines, crosses the triangles an odd number of times. An open mesh (a wall, a box without a
-    /// face) leaves at least one ray free and is never taken as containing the point; a ray that runs exactly through an edge
-    /// counts it twice and the answer is then false. <paramref name="triangleTests"/> counts the triangles tested.
+    /// True when <paramref name="point"/> is inside the surface made by the triangle list, which must be closed (the caller checks
+    /// it, <see cref="StaticModelMesh.IsClosedSurface"/>; on an open mesh the answer means nothing): at least two of three rays
+    /// from the point, along skewed directions, cross the triangles an odd number of times. On a closed surface one ray would do;
+    /// the vote keeps the answer when one ray runs exactly through an edge or a corner and counts it twice.
+    /// <paramref name="triangleTests"/> counts the triangles tested.
     /// </summary>
     public static bool IsInsideClosedMesh(Vector3 point, IReadOnlyList<VertexPositionNormalTexture> vertices, IReadOnlyList<uint> indices, ref int triangleTests)
     {
@@ -353,13 +356,11 @@ public static class CameraOcclusionGeometry
             Vector3 b = vertices[(int)indices[index + 1]].Position;
             Vector3 c = vertices[(int)indices[index + 2]].Position;
             triangleTests++;
-            crossings ^= RayBit(point, InsideRayA, a, b, c, 0) | RayBit(point, -InsideRayA, a, b, c, 1)
-                | RayBit(point, InsideRayB, a, b, c, 2) | RayBit(point, -InsideRayB, a, b, c, 3)
-                | RayBit(point, InsideRayC, a, b, c, 4) | RayBit(point, -InsideRayC, a, b, c, 5);
+            crossings ^= RayBit(point, InsideRayA, a, b, c, 0) | RayBit(point, InsideRayB, a, b, c, 1) | RayBit(point, InsideRayC, a, b, c, 2);
         }
 
-        // One bit per ray, flipped at each crossing: all six odd.
-        return crossings == 0b111111;
+        // One bit per ray, flipped at each crossing: inside when at least two of the three are odd.
+        return crossings is 0b011 or 0b101 or 0b110 or 0b111;
     }
 
     private static int RayBit(Vector3 origin, Vector3 direction, Vector3 a, Vector3 b, Vector3 c, int bit)
