@@ -900,7 +900,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
             return true;
         }
 
-        _gizmo.Gizmo.ResetDrag();
+        _gizmo.Gizmo.StartDrag(new Vector2(mouseState.X, mouseState.Y));
         if (_handles.TryGetSelectedHandle(out IViewportHandleTarget target, out ViewportHandle handle)
             && _handles.Session.Arm(target, handle.Id))
         {

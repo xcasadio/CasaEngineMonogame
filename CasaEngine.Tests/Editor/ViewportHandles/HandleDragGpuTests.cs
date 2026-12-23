@@ -1,0 +1,348 @@
+#nullable enable
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using CasaEngine.Editor.History;
+using CasaEngine.Editor.Runtime;
+using CasaEngine.Editor.ViewportHandles;
+using CasaEngine.EditorServices.ViewportHandles;
+using CasaEngine.Framework.Application;
+using CasaEngine.Framework.Input;
+using CasaEngine.Framework.Rendering;
+using CasaEngine.Framework.Scene.Cameras;
+using CasaEngine.Framework.Scene.Entities;
+using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Scene.World;
+using CasaEngine.Tests.UI.Backend;
+using FontStashSharp;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
+using Xunit;
+
+namespace CasaEngine.Tests.Editor.ViewportHandles;
+
+/// <summary>
+/// ADR-0398: whole drags of a handle, through the camera navigation, the gizmo and the edit session of the world viewport, with a
+/// simulated mouse and keyboard. A real device is needed: the gizmo creates its meshes on it.
+/// </summary>
+[Collection(GpuDeviceCollection.Name)]
+public sealed class HandleDragGpuTests
+{
+    private const int Width = 800;
+    private const int Height = 600;
+
+    /// <summary>Runs the frames of the main viewport, in the order of <c>WorldViewportPanel.UpdateInput</c>.</summary>
+    private sealed class DragScene : IDisposable
+    {
+        private readonly HostedEditorGameAdapter _runtime;
+        private readonly RenderTargetSurface _surface;
+        private readonly EditorViewportCameraController _navigation = new();
+        private readonly PerspectiveCameraComponent _camera;
+        private readonly OrbitCameraComponent _orbit;
+        private readonly GameTime _frameTime;
+        private readonly World _world = new() { Name = "Level" };
+        private readonly EditorHistoryContext _context = new(EditorHistoryContextKind.World, "handle-drag-gpu-tests");
+        private readonly FakeHandleComponent _component = new() { Asset = new FakeHandleAsset() };
+        private readonly Entity _entity;
+        private readonly int _framesPerStep;
+        private Entity? _selectedEntity;
+        private EntityComponent? _selectedComponent;
+        private Vector2 _pointer = new(20f, 20f);
+
+        public DragScene(int framesPerSecond)
+        {
+            var host = GpuDeviceHost.Instance;
+            _frameTime = new GameTime(TimeSpan.Zero, TimeSpan.FromSeconds(1.0 / framesPerSecond));
+            // The same movement of the hand, in the same time: twice as many steps at 60 frames per second.
+            _framesPerStep = framesPerSecond / 30;
+            _runtime = CreateRuntime(host);
+            _surface = new RenderTargetSurface(host.GraphicsDevice, Width, Height);
+
+            _component.Asset!.Points.AddRange([Vector3.Zero, new Vector3(2f, 0f, 0f), new Vector3(4f, 0f, 1f)]);
+            _entity = new Entity { Name = "Curve", RootComponent = _component };
+            _world.AddEntity(_entity);
+            _world.Update(0f);
+
+            var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
+            game.ExecutionPolicy = GameplayExecutionPolicies.EditorPreview;
+            SetField(typeof(CasaEngineGame), game, "_screenSizeWidth", Width);
+            SetField(typeof(CasaEngineGame), game, "_screenSizeHeight", Height);
+            SetField(typeof(World), _world, "<Game>k__BackingField", game);
+            _navigation.SetState(0.4f, -0.5f, 12f, new Vector3(2f, 0f, 0f));
+            _navigation.CreateCameraEntity("EditorViewportCamera", _world, out _camera, out _orbit);
+            _camera.OnScreenResized(Width, Height);
+            _navigation.ApplyTo(_orbit);
+
+            var registry = new ViewportHandleProviderRegistry();
+            registry.Register(typeof(FakeHandleComponent), new FakeHandleProvider());
+            var selection = new ViewportHandleSelection(() => _selectedEntity, component => Select(component.Owner, component));
+            Handles = new ViewportHandleController(
+                registry, History, _context, new PendingSharedAssetEdits(), selection, (Vector3 _, out Vector2 screen) =>
+                {
+                    screen = default;
+                    return false;
+                }, TimeProvider.System);
+
+            Gizmo = new EditorViewportGizmoController(_runtime) { HistoryContext = _context, Handles = Handles };
+            Gizmo.EnsureInitialized(new RenderView(_world, null, null), _camera, _surface, _world);
+            Gizmo.SelectedEntityChanged += entity => Select(entity, null);
+            Gizmo.DeleteEntitiesRequested += entities => DeletedEntities.AddRange(entities);
+            History.SetActiveContext(_context);
+            Select(_entity, null);
+            Frame();
+        }
+
+        public EditorHistoryService History { get; } = new();
+
+        public ViewportHandleController Handles { get; }
+
+        public EditorViewportGizmoController Gizmo { get; }
+
+        public List<Entity> DeletedEntities { get; } = [];
+
+        public FakeHandleAsset Asset => _component.Asset!;
+
+        public Entity? SelectedEntity => _selectedEntity;
+
+        public Vector3 CameraPosition => _camera.Position;
+
+        public bool IsLeftDown { get; set; }
+
+        public Vector2 Project(Vector3 world)
+        {
+            var projected = new Viewport(0, 0, Width, Height).Project(world, _camera.ProjectionMatrix, _camera.ViewMatrix, Matrix.Identity);
+            return new Vector2(projected.X, projected.Y);
+        }
+
+        /// <summary>A position on the X axis of the gizmo when it is at <paramref name="center"/>: 2.5 units of its own size along it.</summary>
+        public Vector2 OnAxisX(Vector3 center)
+        {
+            float scale = Vector3.Distance(_camera.Position, center) / 25f;
+            return Project(center + new Vector3(2.5f, 0.1f, 0.1f) * scale);
+        }
+
+        public void Frame(params Keys[] keys)
+        {
+            var left = IsLeftDown ? ButtonState.Pressed : ButtonState.Released;
+            var mouse = new MouseState(
+                (int)MathF.Round(_pointer.X), (int)MathF.Round(_pointer.Y), 0, left, ButtonState.Released, ButtonState.Released,
+                ButtonState.Released, ButtonState.Released);
+            var input = new ViewInputContext(
+                ViewId.Empty, 0, new KeyboardState(keys), mouse, new Rectangle(0, 0, Width, Height), mouse.Position, mouse.Position, 0, 0,
+                InputRoutingState.Empty);
+
+            Handles.Refresh(isAvailable: true);
+            Gizmo.Deactivate();
+            var navigation = _navigation.Update(
+                _frameTime, _orbit, _camera, input, receivesInput: true, isKeyboardFocused: true, allowFreeCameraMovement: true,
+                canHandleKeyboardInput: true, _ => { }, () => { }, Gizmo.IsHoveringHandle);
+            Gizmo.Update(_frameTime, input, receivesInput: true, isKeyboardFocused: true, _camera, _surface, _world, navigation);
+
+            // As before the drawing of the view.
+            Handles.Refresh(isAvailable: true);
+            Gizmo.Synchronize(_camera, _surface, _world);
+        }
+
+        /// <summary>Moves the pointer in a straight line, in ten steps of a thirtieth of a second.</summary>
+        public void MoveTo(Vector2 pointer, params Keys[] keys)
+        {
+            Vector2 start = _pointer;
+            int frames = 10 * _framesPerStep;
+            for (int frame = 1; frame <= frames; frame++)
+            {
+                _pointer = Vector2.Lerp(start, pointer, frame / (float)frames);
+                Frame(keys);
+            }
+        }
+
+        public void ClickPoint(int index)
+        {
+            MoveTo(Project(Asset.Points[index]));
+            IsLeftDown = true;
+            Frame();
+            IsLeftDown = false;
+            Frame();
+            Frame();
+        }
+
+        /// <summary>Hovers the X axis of the selected handle and presses.</summary>
+        public void PressAxisX(int index)
+        {
+            MoveTo(OnAxisX(Asset.Points[index]));
+            Assert.True(Gizmo.IsHoveringHandle);
+            IsLeftDown = true;
+            Frame();
+        }
+
+        public void Dispose()
+        {
+            Gizmo.Dispose();
+            Handles.Dispose();
+            _surface.Dispose();
+        }
+
+        private void Select(Entity? entity, EntityComponent? component)
+        {
+            _selectedEntity = entity;
+            _selectedComponent = component;
+            Handles.SetSelection(entity, component);
+            Gizmo.SetSelectedTransformable(entity?.RootComponent, _world);
+        }
+
+        private static HostedEditorGameAdapter CreateRuntime(GpuDeviceHost host)
+        {
+            var runtime = (HostedEditorGameAdapter)RuntimeHelpers.GetUninitializedObject(typeof(HostedEditorGameAdapter));
+            SetField(typeof(Game), runtime, "_components", new GameComponentCollection());
+            SetField(typeof(Game), runtime, "_services", host.Game.Services);
+            SetField(typeof(Game), runtime, "_content", host.Game.Content);
+            SetField(typeof(CasaEngineGame), runtime, "<FontSystem>k__BackingField", new FontSystem());
+            return runtime;
+        }
+
+        private static void SetField(Type type, object target, string name, object value)
+            => type.GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(target, value);
+    }
+
+    private static void Run(int framesPerSecond, Action<DragScene> test)
+        => GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var scene = new DragScene(framesPerSecond);
+            test(scene);
+        });
+
+    private static Vector3 DragPointAlongX(int framesPerSecond)
+    {
+        Vector3 result = default;
+        Run(framesPerSecond, scene =>
+        {
+            Vector3 camera = scene.CameraPosition;
+            scene.ClickPoint(1);
+            Assert.Equal(FakeHandleTarget.Point(1), scene.Handles.Selection.Handle);
+
+            Vector3 start = scene.Asset.Points[1];
+            scene.PressAxisX(1);
+            Assert.True(scene.Handles.Session.IsActive);
+            Vector2 axis = scene.OnAxisX(start + Vector3.UnitX) - scene.OnAxisX(start);
+            scene.MoveTo(scene.OnAxisX(start) + axis * 2f);
+            Assert.False(scene.History.CanUndo);
+            scene.IsLeftDown = false;
+            scene.Frame();
+
+            Vector3 moved = scene.Asset.Points[1];
+            Assert.InRange(moved.X, start.X + 1.5f, start.X + 2.5f);
+            Assert.Equal(start.Y, moved.Y);
+            Assert.Equal(start.Z, moved.Z);
+            Assert.Equal(camera, scene.CameraPosition);
+            Assert.Equal(1, scene.Asset.CommittedCount);
+            Assert.Equal(FakeHandleTarget.Point(1), scene.Handles.Selection.Handle);
+            result = moved;
+
+            Assert.True(scene.History.Undo());
+            Assert.Equal(start, scene.Asset.Points[1]);
+            Assert.False(scene.History.CanUndo);
+        });
+        return result;
+    }
+
+    [GpuFact]
+    public void PickDragReleaseUndo_GivesTheSameResultAtThirtyAndSixtyFramesPerSecond()
+    {
+        Vector3 at30 = DragPointAlongX(30);
+        Vector3 at60 = DragPointAlongX(60);
+
+        Assert.Equal(at30.X, at60.X, 3);
+    }
+
+    [GpuFact]
+    public void EscapeInTheMiddle_PutsTheStartBack_AndTheHeldButtonMovesNothingMore()
+        => Run(60, scene =>
+        {
+            scene.ClickPoint(1);
+            Vector3 start = scene.Asset.Points[1];
+            Vector3 camera = scene.CameraPosition;
+            scene.PressAxisX(1);
+            Vector2 pressed = scene.OnAxisX(start);
+            scene.MoveTo(pressed + new Vector2(60f, 0f));
+            Assert.NotEqual(start, scene.Asset.Points[1]);
+
+            scene.Frame(Keys.Escape);
+            Assert.Equal(start, scene.Asset.Points[1]);
+            Assert.False(scene.Handles.Session.IsActive);
+            Assert.Equal(FakeHandleTarget.Point(1), scene.Handles.Selection.Handle);
+
+            // The button is still down and the pointer goes on, along the axis then away from it. The gizmo must have let the axis go:
+            // without the wait for the release it keeps it, and drags its own marker away from the point.
+            scene.MoveTo(pressed);
+            scene.MoveTo(pressed + new Vector2(0f, 150f));
+            Assert.False(scene.Gizmo.IsHoveringHandle);
+            Assert.Equal(start, scene.Asset.Points[1]);
+            scene.IsLeftDown = false;
+            scene.Frame();
+            scene.Frame();
+
+            Assert.Equal(start, scene.Asset.Points[1]);
+            Assert.Equal(camera, scene.CameraPosition);
+            Assert.False(scene.History.CanUndo);
+            Assert.Equal(FakeHandleTarget.Point(1), scene.Handles.Selection.Handle);
+
+            // The next press works again.
+            scene.PressAxisX(1);
+            scene.MoveTo(pressed + new Vector2(60f, 0f));
+            scene.IsLeftDown = false;
+            scene.Frame();
+            Assert.NotEqual(start, scene.Asset.Points[1]);
+            Assert.True(scene.History.CanUndo);
+        });
+
+    [GpuFact]
+    public void Delete_RemovesTheSelectedPoint_AndNeverItsEntity()
+        => Run(60, scene =>
+        {
+            scene.ClickPoint(1);
+
+            // Held for several frames: one point, and the entity stays although no handle is selected any more.
+            for (int frame = 0; frame < 5; frame++)
+            {
+                scene.Frame(Keys.Delete);
+            }
+
+            Assert.Equal(2, scene.Asset.Points.Count);
+            Assert.False(scene.Handles.Selection.HasHandle);
+            Assert.Empty(scene.DeletedEntities);
+
+            // During a drag the key does nothing at all.
+            scene.Frame();
+            scene.ClickPoint(1);
+            scene.PressAxisX(1);
+            scene.Frame(Keys.Delete);
+            scene.IsLeftDown = false;
+            scene.Frame(Keys.Delete);
+            scene.Frame();
+            Assert.Equal(2, scene.Asset.Points.Count);
+            Assert.Empty(scene.DeletedEntities);
+
+            // Without a handle, the key belongs to the entity again.
+            scene.Frame(Keys.Escape);
+            Assert.False(scene.Handles.Selection.HasHandle);
+            scene.Frame();
+            scene.Frame(Keys.Delete);
+            Assert.Equal(scene.SelectedEntity, Assert.Single(scene.DeletedEntities));
+        });
+
+    [GpuFact]
+    public void AnUndoDuringTheDrag_OnlyCancelsIt()
+        => Run(60, scene =>
+        {
+            scene.ClickPoint(1);
+            Vector3 start = scene.Asset.Points[1];
+            scene.PressAxisX(1);
+            Vector2 pressed = scene.OnAxisX(start);
+            scene.MoveTo(pressed + new Vector2(60f, 0f));
+
+            Assert.True(scene.History.Undo());
+            scene.MoveTo(pressed + new Vector2(120f, 0f));
+
+            Assert.Equal(start, scene.Asset.Points[1]);
+            Assert.False(scene.History.CanUndo);
+        });
+}

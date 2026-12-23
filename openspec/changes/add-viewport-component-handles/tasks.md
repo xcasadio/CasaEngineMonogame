@@ -122,22 +122,25 @@ E1 désigne le changement `add-spline-asset`. Ses tâches 1.2, 2.1 et 2.3 suffis
   - Validation : build ; tests des règles de clavier et d'abandon ; tests existants `FullyQualifiedName~EditorViewportGizmoInputTests|FullyQualifiedName~HiddenEntitiesViewTests|FullyQualifiedName~GizmoRayTests`.
   - Commit : `feat(editor): move the selected handle with the viewport gizmo`
   > Validation (2026-12-23) : builds sans erreur ; 161 tests réussis (dossier `ViewportHandles` et les trois classes existantes). Le geste avec une souris simulée est testé en E.4, pas ici. Écarts : interface `IViewportHandleSource` en plus, que le contrôleur de E.2 implémente ; constantes `InsertAfterId` et `DeleteId` dans `ViewportHandle.cs` ; méthode publique `Gizmo.ResetDrag()` dans `GizmoTool`, car le gizmo garde le dernier point et le reste d'accrochage du geste précédent. Ce défaut existe aussi pour les entités ; il n'est pas corrigé ici.
-- [ ] ⏳ E.2 Brancher la vue principale : disponibilité, cible de la sélection, affichage, sous-sélection gardée aux rafraîchissements et à l'ajout d'entités, délai d'un geste distant, lignes « Handles » et « Selected handle » dans `GetAutomationStateSnapshot`.
+- [x] ✅ E.2 Brancher la vue principale : disponibilité, cible de la sélection, affichage, sous-sélection gardée aux rafraîchissements et à l'ajout d'entités, délai d'un geste distant, lignes « Handles » et « Selected handle » dans `GetAutomationStateSnapshot`.
   - Dépend de : E.1, C.2, E2 4.4.
   - Fichiers : `CasaEngine.Editor/Controls/WorldViewportPanel.cs`, `CasaEngine.Editor/ViewportHandles/ViewportHandleController.cs`, `CasaEngine.Tests/Editor/ViewportHandles/ViewportHandleControllerTests.cs`.
   - Validation : build ; tests : entité ajoutée pendant un geste, entité retirée, monde changé, délai de 30 secondes mesuré en temps, appui de l'utilisateur pendant un geste distant.
   - Commit : `feat(editor): show and edit component handles in the world viewport`
-- [ ] ⏳ E.3 Brancher l'éditeur : sélection du composant, sauvegarde de l'asset avant le monde, abandon avant sauvegarde, contenu d'origine remis à l'ouverture d'un autre monde. Ordre de `StartPlayMode` : abandonner le geste, recharger les scripts, copier le monde, démarrer la session.
+  > Validation (2026-12-23) : Validation (2026-12-23) : builds sans erreur ; 477 tests réussis (dossiers `ViewportHandles` et `Inspector`, gizmo, vue, `AllocationWindowGuardTests`), dont 16 nouveaux. Le délai est mesuré avec un `TimeProvider`, donc sans dépendre du nombre d'images. `ViewportHandleController` sert aussi d'hôte aux commandes distantes. La vue ne montre des poignées que si `ShowsComponentHandles` est posé, ce que E.3 fait pour la vue principale. Écart : `ViewportHandleSelection.SelectComponent` en plus.
+- [x] ✅ E.3 Brancher l'éditeur : sélection du composant, sauvegarde de l'asset avant le monde, abandon avant sauvegarde, contenu d'origine remis à l'ouverture d'un autre monde. Ordre de `StartPlayMode` : abandonner le geste, recharger les scripts, copier le monde, démarrer la session.
   - Dépend de : E.2, D.1, E2 4.4.
   - Fichiers : `CasaEngine.Editor/GameEditor.cs`, `CasaEngine.Tests/Editor/ViewportHandles/HandleEditingLifecycleTests.cs`.
   - Attention : E4 5.1 à 5.5 attendent cette tâche.
   - Validation : build ; tests des parties sorties de `GameEditor`, dont l'ordre de Play ; lancer l'éditeur sur une copie de `Projects/EmptyProject` : déplacer une entité, annuler, sauver, Play, Stop, comme avant.
   - Commit : `feat(editor): save, play and undo with component handle edits`
-- [ ] ⏳ E.4 Ajouter un test graphique d'un geste complet avec une souris simulée et le vrai gizmo.
+  > Validation (2026-12-23) : Validation (2026-12-23) : builds sans erreur ; 227 tests ciblés réussis (`ViewportHandles`, assets partagés, Play), dont 6 nouveaux. Éditeur lancé sur une copie d'`EmptyProject` avec `--remote` : entité créée, déplacée par `property.set` (pas à la souris), annuler, rétablir, sauver, Play, Stop : même résultat qu'avant, sans nouvel avertissement. L'ordre est dans `HandleEditingLifecycle.cs` (fichier en plus). Écarts : `GameEditor.Plugins.cs` remet aussi le contenu d'origine quand un projet avec plugins se ferme, car un état peut venir d'un plugin ; `RebuildScriptsNow` abandonne le geste avant de copier le monde.
+- [x] ✅ E.4 Ajouter un test graphique d'un geste complet avec une souris simulée et le vrai gizmo.
   - Dépend de : E.2.
   - Fichiers : `CasaEngine.Tests/Editor/ViewportHandles/HandleDragGpuTests.cs`.
   - Validation : tests, en série : choisir, tirer sur X, relâcher, annuler ; puis Échap au milieu ; même résultat avec des images de 1/30 et de 1/60 de seconde. Contrôle négatif : sans l'attente du relâchement après Échap, le test échoue.
   - Commit : `test(editor): cover a full handle drag with a simulated mouse`
+  > Validation (2026-12-23) : Validation (2026-12-23) : builds sans erreur ; 4 tests graphiques nouveaux, 232 tests ciblés réussis (`ViewportHandles`, gizmo). Souris et clavier simulés, avec la vraie navigation, le vrai gizmo et la vraie session : choisir, tirer sur X, relâcher, annuler ; Échap au milieu ; annuler au milieu ; Suppr enfoncée longtemps retire un seul point et jamais l'entité. Contrôle négatif fait : sans l'attente du relâchement, le test d'Échap échoue, car le gizmo garde l'axe. Défaut trouvé et corrigé : le gizmo perdait le premier pas du pointeur, donc la distance dépendait du nombre d'images (5 % d'écart entre 30 et 60). `Gizmo.StartDrag` remplace `ResetDrag` et mesure depuis l'appui, pour les poignées seulement ; le déplacement d'une entité garde ce défaut, hors tâche.
 
 ## F. Commandes distantes
 
@@ -147,11 +150,12 @@ E1 désigne le changement `add-spline-asset`. Ses tâches 1.2, 2.1 et 2.3 suffis
   - Validation : build ; tests avec un hôte factice : réponses, arguments manquants ou en trop, `position` et `delta` ensemble refusés, nombre non fini refusé, geste absent, refus pendant Play.
   - Commit : `feat(editor): add remote commands for viewport handles`
   > Validation (2026-12-23) : builds sans erreur ; 30 tests de `EditorRemoteHandleCommandsTests` réussis avec un hôte factice. Les commandes ne sont pas encore branchées (F.2). Un argument inconnu est refusé.
-- [ ] ⏳ F.2 Brancher les commandes dans l'éditeur et mettre à jour leur document (55 commandes deviennent 61, si E2 et E4 n'en ont pas ajouté avant).
+- [x] ✅ F.2 Brancher les commandes dans l'éditeur et mettre à jour leur document (55 commandes deviennent 61, si E2 et E4 n'en ont pas ajouté avant).
   - Dépend de : F.1, E.3. E4 5.6 attend cette tâche.
   - Fichiers : `CasaEngine.Editor/Remote/EditorRemoteControl.cs`, `CasaEngine.Editor/GameEditor.Remote.cs`, `docs/editor/editor-remote-control.md`, `docs/architecture/remote-control-and-automation.md`.
   - Validation : build ; `FullyQualifiedName~CasaEngine.Tests.Editor.Remote.` ; `casa-editor commands` liste les six commandes dans l'éditeur lancé ; `bash Tools/check-docs.sh --strict`.
   - Commit : `feat(editor): serve the viewport handle commands`
+  > Validation (2026-12-23) : builds sans erreur ; 576 tests réussis (`CasaEngine.Tests.Editor.Remote.`). Dans l'éditeur lancé sur une copie de l'exemple, `casa-editor commands` liste 61 commandes, dont les six `viewport.*`. Le contrôle `check-docs.sh --strict` de ces deux documents est lancé avec I.2, et son résultat est noté là.
 
 ## G. Outil de courbe (attend E1)
 

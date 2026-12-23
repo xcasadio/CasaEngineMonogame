@@ -54,6 +54,13 @@ public sealed class ViewportHandleSelection
         }
     }
 
+    /// <summary>Selects a component without any of its handles.</summary>
+    public void SelectComponent(EntityComponent component)
+    {
+        Clear();
+        _selectComponent(component);
+    }
+
     public void Clear()
     {
         if (!Handle.HasValue)

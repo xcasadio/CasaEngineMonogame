@@ -108,6 +108,8 @@ public partial class GameEditor
             return;
         }
 
+        // Their states may be of a type of a plugin.
+        _handleEditing.DiscardAssets();
         _editorHistory.ClearAll();
         _editorDirtyState.ClearAll();
         CloseEditWorld();

@@ -391,13 +391,31 @@ public class Gizmo : IDisposable
     }
 
     /// <summary>
-    /// Forgets what the previous drag left: its last intersection and the rest of its snap. Called when a drag starts, it makes the
-    /// drag depend on its own pointer positions only.
+    /// Starts a translation drag of <see cref="ActiveAxis"/> at the pointer position of the press. The deltas and the snap remainder
+    /// of the previous drag are forgotten, and the first move is measured from here: without it, the first step of the pointer is
+    /// lost, and the distance depends on the frame rate.
     /// </summary>
-    public void ResetDrag()
+    public void StartDrag(Vector2 mousePosition)
     {
         ResetDeltas();
         _translationScaleSnapDelta = Vector3.Zero;
+
+        // The planes of Update, in the space of the axes.
+        var toAxes = Matrix.Invert(_rotationMatrix);
+        var position = Vector3.Transform(_position, toAxes);
+        var plane = ActiveAxis switch
+        {
+            GizmoAxis.X or GizmoAxis.XY => new Plane(Vector3.Forward, position.Z),
+            GizmoAxis.ZX => new Plane(Vector3.Down, position.Y),
+            _ => new Plane(Vector3.Left, position.X),
+        };
+        var ray = ConvertMouseToRay(mousePosition);
+        ray.Position = Vector3.Transform(ray.Position, toAxes);
+        ray.Direction = Vector3.TransformNormal(ray.Direction, toAxes);
+        if (ray.Intersects(plane) is { } distance)
+        {
+            _intersectPosition = ray.Position + ray.Direction * distance;
+        }
     }
 
     protected void ResetDeltas()
