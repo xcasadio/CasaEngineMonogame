@@ -21,7 +21,9 @@
 ## Consequences
 
 - A footstep on a clip of a glTF needs no editor import and no change to the glTF, which can be re-exported.
-- The clips stay shared by every model of the same geometry: the last model initialized gives its events to everyone, as the separated clips already do. Fixing that sharing is out of this decision.
+- The clips stay shared by every model of the same geometry: the last model initialized gives its events to everyone, as the separated clips already do. Fixing that sharing is out of this decision. Two effects of it: a model without the key leaves the clips with the events another model of the same geometry gave them, and when that other model is freed while the geometry is still held, its clips keep pointing to `.sound` assets it no longer holds.
+- Adding events replaces the clips of the shared `RiggedModel` (`OverrideRuntimeAnimationAssets`), which resets its own pose and controller, as loading separated clips already does; a glTF-only model now does it too when it has the key.
+- An event the track refuses (empty name, negative time) skips the events of its clip with a logged error, like an invalid sound; the `.sound` assets already acquired for that clip are held until the model is freed.
 - Deferred: events read from glTF `extras`, an editor for these events.
 
 See also: ADR-0037, ADR-0408.

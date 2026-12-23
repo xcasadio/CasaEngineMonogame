@@ -65,6 +65,19 @@ public sealed class SkinnedMeshAnimationEventsTests
         Assert.Equal("Footstep", Assert.Single(skinnedMesh.RiggedModel.AnimationClips[0].EventTrack!.Keyframes).EventName);
     }
 
+    [Theory]
+    [InlineData("{ \"time_seconds\": -0.1, \"event_name\": \"Early\" }")]
+    [InlineData("{ \"time_seconds\": 0.1, \"event_name\": \"\" }")]
+    public void AnEventTheTrackRefuses_SkipsItsClip_WithoutFailingTheModel(string refusedEvent)
+    {
+        var skinnedMesh = LoadModel("{ \"Reach\": [ " + refusedEvent + " ] }");
+        skinnedMesh.SetRiggedModel(AnimationEventSoundPlaybackTests.CreateSkinnedMesh(Array.Empty<AnimationEventKeyframe>()).RiggedModel);
+
+        skinnedMesh.Initialize(CreateManager(new SoundAsset()));
+
+        Assert.Null(skinnedMesh.RiggedModel.AnimationClips[0].EventTrack);
+    }
+
     [Fact]
     public void TwoModelsOfTheSameGeometry_DoNotStackTheirEvents()
     {

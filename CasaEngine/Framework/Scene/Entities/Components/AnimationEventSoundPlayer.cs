@@ -49,7 +49,8 @@ internal sealed class AnimationEventSoundPlayer
             for (var eventIndex = 0; eventIndex < eventTrack.Count; eventIndex++)
             {
                 var sound = eventTrack.GetKeyframe(eventIndex).Sound;
-                if (sound == null || distinctSounds.Contains(sound))
+                // By reference, as Enqueue: two equal sounds of two events are two entries of the queue.
+                if (sound == null || distinctSounds.Exists(known => ReferenceEquals(known, sound)))
                 {
                     continue;
                 }
@@ -129,6 +130,9 @@ internal sealed class AnimationEventSoundPlayer
         {
             ForgetVoices();
             _voiceService = audioService;
+
+            // A host can give another service than the one of the game, preloaded by the component.
+            Preload(audioService);
         }
 
         if (audioService == null || owner.IsEnabledInHierarchy == false)

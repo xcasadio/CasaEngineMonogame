@@ -175,8 +175,9 @@ public class SkinnedMesh : ObjectBase, IDisposable
                 clips[clipIndex] = source.WithModelEvents(eventTrack, source);
                 changed = true;
             }
-            catch (InvalidOperationException exception)
+            catch (Exception exception) when (exception is InvalidOperationException or ArgumentException)
             {
+                // ArgumentException: an empty event name or a negative time, refused by the event track.
                 Logs.WriteError($"[SkinnedMesh] Model '{Name}', clip '{clipEvents.ClipName}': the events of key 'animation_events' are not added. {exception.Message}");
             }
         }

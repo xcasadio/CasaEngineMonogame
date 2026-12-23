@@ -700,10 +700,11 @@ of the asset, then the draw applies; the voice belongs to the world. The service
 effect host of the world's cutscene director when a host is set (as for the sound actions of a
 play), otherwise the one of the world's game.
 
-**Préchargement.** `AudioService.PreloadSound(asset)` charge tout de suite, par le fournisseur de
-clips, le fichier principal et les variations de l'asset, pour que la première lecture ne lise aucun
-fichier. Il rend le nombre de fichiers chargés ; sans fournisseur, pour un son streamé ou après
-`Dispose`, il ne charge rien. Le composant de maillage animé l'appelle pour les sons de ses événements.
+**Preloading.** `AudioService.PreloadSound(asset)` loads at once, through the clip provider, the
+main file and the variations of the asset, so that the first play reads no file. It returns the
+number of files loaded; without a provider, for a streamed sound or after `Dispose`, it loads
+nothing. The skinned mesh component calls it for the sounds of its events, on the service of its
+world's game and again on any other service its events are played on.
 
 ---
 
