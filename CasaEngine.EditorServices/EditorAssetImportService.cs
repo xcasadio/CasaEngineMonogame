@@ -946,7 +946,7 @@ public static class EditorAssetImportService
         }
 
         string copiedTextureFileName = avoidExistingDestinationFileCollisions
-            ? CreateUniqueImportedFileName(Path.GetFileName(sourceTexturePath), texturesDirectory, sourceTexturePath, usedTextureFileNames)
+            ? CreateUniqueImportedFileName(Path.GetFileName(sourceTexturePath), texturesDirectory, sourceTexturePath, usedTextureFileNames, IsTextureWrapperOfAnotherImage)
             : CreateUniqueImportedFileName(Path.GetFileName(sourceTexturePath), usedTextureFileNames);
         string copiedTextureFullPath = Path.Combine(texturesDirectory, copiedTextureFileName);
         if (imageBytes != null)
@@ -1056,19 +1056,45 @@ public static class EditorAssetImportService
         return candidate;
     }
 
-    private static string CreateUniqueImportedFileName(string fileName, string targetDirectory, string sourceFilePath, HashSet<string> usedFileNames)
+    private static string CreateUniqueImportedFileName(string fileName, string targetDirectory, string sourceFilePath, HashSet<string> usedFileNames,
+        Func<string, bool>? isRefused = null)
     {
         string baseName = Path.GetFileNameWithoutExtension(fileName);
         string extension = Path.GetExtension(fileName);
         string candidate = fileName;
         int suffix = 2;
 
-        while (!usedFileNames.Add(candidate) || IsExistingDifferentPath(Path.Combine(targetDirectory, candidate), sourceFilePath))
+        while (!usedFileNames.Add(candidate)
+               || IsExistingDifferentPath(Path.Combine(targetDirectory, candidate), sourceFilePath)
+               || isRefused?.Invoke(Path.Combine(targetDirectory, candidate)) == true)
         {
             candidate = $"{baseName}_{suffix++}{extension}";
         }
 
         return candidate;
+    }
+
+    // The wrapper of an image has its path with the extension changed: images that differ only by their extension
+    // would share it, and the second import would rewrite the wrapper of the first.
+    private static bool IsTextureWrapperOfAnotherImage(string imagePath)
+    {
+        string wrapperPath = Path.ChangeExtension(imagePath, Constants.FileNameExtensions.Texture);
+        if (!File.Exists(wrapperPath))
+        {
+            return false;
+        }
+
+        // A wrapper whose image cannot be told is not ours to rewrite.
+        try
+        {
+            var imageId = JObject.Parse(File.ReadAllText(wrapperPath))["texture_asset_id"]?.Value<string>();
+            var image = Guid.TryParse(imageId, out Guid id) ? AssetCatalog.Get(id) : null;
+            return image == null || !IsSameFullPath(Path.Combine(EngineEnvironment.ProjectPath, image.FileName), imagePath);
+        }
+        catch (Newtonsoft.Json.JsonException)
+        {
+            return true;
+        }
     }
 
     private static bool IsExistingDifferentPath(string candidatePath, string sourceFilePath)

@@ -735,6 +735,102 @@ public class EditorAssetImportServiceTests
         }
     }
 
+    [Fact]
+    public void ImportTiledMap_ImageSharingItsBaseName_KeepsTheTextureAssetOfTheOtherImage()
+    {
+        WithTextureImportProject((projectDirectory, sourceDirectory) =>
+        {
+            ImportMap(projectDirectory, "first", WriteImage(sourceDirectory, "wood.png", 1));
+            string wrapperPath = Path.Combine(projectDirectory, "wood.texture");
+            byte[] wrapperBytes = File.ReadAllBytes(wrapperPath);
+
+            ImportMap(projectDirectory, "second", WriteImage(sourceDirectory, "wood.jpg", 2));
+
+            Assert.Equal(wrapperBytes, File.ReadAllBytes(wrapperPath));
+            Assert.Equal("wood.png", GetSampledImage(wrapperPath));
+            Assert.Equal("wood_2.jpg", GetSampledImage(Path.Combine(projectDirectory, "wood_2.texture")));
+            Assert.Equal(File.ReadAllBytes(Path.Combine(sourceDirectory, "wood.jpg")), File.ReadAllBytes(Path.Combine(projectDirectory, "wood_2.jpg")));
+        });
+    }
+
+    [Fact]
+    public void ImportTiledMap_TwoImagesWithTheSameBaseName_GivesEachItsTextureAsset()
+    {
+        WithTextureImportProject((projectDirectory, sourceDirectory) =>
+        {
+            ImportMap(projectDirectory, "level", WriteImage(sourceDirectory, "wood.png", 1), WriteImage(sourceDirectory, "wood.jpg", 2));
+
+            Assert.Equal("wood.png", GetSampledImage(Path.Combine(projectDirectory, "wood.texture")));
+            Assert.Equal("wood_2.jpg", GetSampledImage(Path.Combine(projectDirectory, "wood_2.texture")));
+        });
+    }
+
+    [Fact]
+    public void ImportTiledMap_SameImageAgain_AddsNoFile()
+    {
+        WithTextureImportProject((projectDirectory, _) =>
+        {
+            string imagePath = WriteImage(projectDirectory, "wood.png", 1);
+            ImportMap(projectDirectory, "level", imagePath);
+            string[] files = Directory.GetFiles(projectDirectory).Order().ToArray();
+
+            ImportMap(projectDirectory, "level", imagePath);
+
+            Assert.Equal(files, Directory.GetFiles(projectDirectory).Order().ToArray());
+            Assert.Equal("wood.png", GetSampledImage(Path.Combine(projectDirectory, "wood.texture")));
+        });
+    }
+
+    private static void WithTextureImportProject(Action<string, string> test)
+    {
+        string projectDirectory = CreateTempDirectory();
+        string sourceDirectory = CreateTempDirectory();
+        string? previousProjectPath = EngineEnvironment.ProjectPath;
+
+        try
+        {
+            EngineEnvironment.ProjectPath = projectDirectory;
+            EditorAssetCatalogService.Clear();
+            test(projectDirectory, sourceDirectory);
+        }
+        finally
+        {
+            EditorAssetCatalogService.Clear();
+            EngineEnvironment.ProjectPath = previousProjectPath;
+            Directory.Delete(projectDirectory, true);
+            Directory.Delete(sourceDirectory, true);
+        }
+    }
+
+    // The import tests the extension of an image, not its content.
+    private static string WriteImage(string directory, string fileName, byte content)
+    {
+        string path = Path.Combine(directory, fileName);
+        File.WriteAllBytes(path, new[] { content });
+        return path;
+    }
+
+    private static void ImportMap(string projectDirectory, string mapName, params string[] imagePaths)
+    {
+        string sourceDirectory = Path.GetDirectoryName(imagePaths[0])!;
+        string tmxPath = Path.Combine(sourceDirectory, mapName + ".tmx");
+        string tilesets = string.Concat(imagePaths.Select((imagePath, index) =>
+            $"<tileset firstgid=\"{index + 1}\" name=\"set{index}\" tilewidth=\"16\" tileheight=\"16\" tilecount=\"1\" columns=\"1\">"
+            + $"<image source=\"{Path.GetFileName(imagePath)}\" width=\"16\" height=\"16\"/></tileset>"));
+        File.WriteAllText(tmxPath,
+            "<map version=\"1.10\" orientation=\"orthogonal\" width=\"1\" height=\"1\" tilewidth=\"16\" tileheight=\"16\" infinite=\"0\">"
+            + tilesets
+            + "<layer id=\"1\" name=\"Ground\" width=\"1\" height=\"1\"><data encoding=\"csv\">1</data></layer></map>");
+
+        EditorAssetImportService.ImportTiledMap(tmxPath, Path.Combine(projectDirectory, mapName + ".tmx"));
+    }
+
+    private static string GetSampledImage(string wrapperPath)
+    {
+        var wrapper = JObject.Parse(File.ReadAllText(wrapperPath));
+        return AssetCatalog.Get(Guid.Parse(wrapper["texture_asset_id"]!.Value<string>()!))!.FileName;
+    }
+
     private static string FindRepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
