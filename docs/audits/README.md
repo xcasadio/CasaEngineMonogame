@@ -100,6 +100,7 @@ Les audits sont en lecture seule. Ceux marqués « historique » décrivent un �
 - [retrodoc-review-world-editing.md](retrodoc-review-world-editing.md) — revue du système S29, Édition du monde, à `297800529` : 20 défauts de code (5 bloquants, 3 majeurs), 0 imitations PSX établies et 0 hypothèses à confirmer par l'auteur, 8 doublons constatés et 2 candidats.
 - [retrodoc-review-editor-shell.md](retrodoc-review-editor-shell.md) — revue du système S28, Shell de l'éditeur, à `df5e27c15` : 22 défauts de code (5 bloquants, 4 majeurs), 0 imitations PSX établies et 0 hypothèses à confirmer par l'auteur, 5 doublons constatés et 3 candidats.
 - [retrodoc-review-play-in-editor-guide.md](retrodoc-review-play-in-editor-guide.md) — revue du système S30, Play dans l'éditeur, à `79caf8049` : 11 défauts de code (0 bloquants, 2 majeurs), 0 imitations PSX établies et 0 hypothèses à confirmer par l'auteur, 1 doublons constatés et 1 candidats.
+- [retrodoc-review-content-browser.md](retrodoc-review-content-browser.md) — revue du système S31, Content Browser, à `76fcbb6ca` : 20 défauts de code (2 bloquants, 4 majeurs), 0 imitations PSX établies et 0 hypothèses à confirmer par l'auteur, 4 doublons constatés et 1 candidats.
 
 ## Sous-dossiers
 
