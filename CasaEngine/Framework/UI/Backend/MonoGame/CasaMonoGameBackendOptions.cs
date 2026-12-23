@@ -22,6 +22,11 @@ public sealed class CasaMonoGameBackendOptions
     /// <see cref="AssetProvider"/> is set.</summary>
     public AudioService AudioService { get; init; }
     public ITextMeasurementEngine TextEngine { get; init; }
+
+    /// <summary>The time of the host when the runtime is created, in the clock of <c>PreviewUpdate</c>. The first frame of the UI
+    /// takes the time since then, not the time since the host started (ADR-0082). Zero for a UI created with its host.</summary>
+    internal TimeSpan StartTime { get; init; }
+
     public Action<CasaBackendAdapterRegistry> ConfigureAdapters { get; init; }
     public Func<CasaDrawTransaction, IShapeRenderer2D> CreateShapeRenderer { get; init; }
 

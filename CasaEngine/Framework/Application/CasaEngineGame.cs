@@ -39,6 +39,9 @@ public class CasaEngineGame : Game, IObservableUpdate
     /// <summary>Fired at the very start of Update. MGUI desktops subscribe to refresh input state.</summary>
     public event EventHandler<TimeSpan> PreviewUpdate;
 
+    /// <summary>The total game time of the last <see cref="PreviewUpdate"/>: where the clock of a UI created now starts.</summary>
+    internal TimeSpan LastPreviewUpdateTime { get; private set; }
+
     /// <summary>Fired at the very end of Update. MGUI desktops subscribe to finalize frame state.</summary>
     public new event EventHandler<EventArgs> EndUpdate;
     public AssetContentManager AssetContentManager { get; } = new();
@@ -767,6 +770,7 @@ public class CasaEngineGame : Game, IObservableUpdate
             }
 
             // Fire MGUI PreviewUpdate so all ViewRenderHost instances refresh their input state.
+            LastPreviewUpdateTime = gameTime.TotalGameTime;
             PreviewUpdate?.Invoke(this, gameTime.TotalGameTime);
 
             // Update all per-view UI runtimes BEFORE gameplay so the UI has first-chance input.

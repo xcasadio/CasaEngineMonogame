@@ -182,7 +182,7 @@ The default bootstrapper builds one view, `Default view`, with the clear colour 
 
 ### Load time
 
-`LoadTimeDiscard` drops the time a world takes to start: the first frame of a world runs at time zero, the second takes at most one normal step, and what the load, the draw and the presentation took is dropped. It is active only in the runtime (not under external view management), so the fade of a first screen is not eaten by the load. The rule behind it is in [ADR-0082](../decisions/0082-screens-run-a-command-on-open-and-mark-the-focus.md).
+`LoadTimeDiscard` drops the time a world takes to start: the first frame of a world runs at time zero, the second takes at most one normal step, and what the load, the draw and the presentation took is dropped. It is active only in the runtime (not under external view management), so the fade of a first screen is not eaten by the load. The UI of a world follows the same rule after a change of world: its clock starts when its view is created, so an animation started with a new world plays its whole length. The rule behind it is in [ADR-0082](../decisions/0082-screens-run-a-command-on-open-and-mark-the-focus.md).
 
 ### Close
 
