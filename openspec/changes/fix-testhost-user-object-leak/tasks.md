@@ -1,0 +1,39 @@
+# Tasks
+
+Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce fichier. L'icône donne le statut : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked (question écrite sous la tâche, arrêt). Branche `fix/testhost-user-object-leak` de CasaEngine, créée depuis `origin/main` ; branche de MGUI créée depuis `origin/develop`.
+
+Règle de tout le chantier : aucune suite complète en un seul processus ; les tests se lancent par groupe d'espace de noms, un à la fois, sans parallélisation, sous le chien de garde réglé à 2 000 objets USER ; aucune relance automatique ; un arrêt par le chien de garde passe la tâche en ⚠️.
+
+## 1. Outillage de diagnostic et analyse de cause
+
+- [ ] ⏳ 1.1 Ajouter `Tools/test-resources/watchdog.ps1` et `Tools/test-resources/run-test-groups.sh` (design D5), et écrire `docs/audits/testhost-user-object-exhaustion.md` (analyse de cause, tests touchés, mesures d'avant le correctif, expérience de preuve, hypothèses non établies) avec sa ligne dans `docs/audits/README.md`. Validation : le lanceur, sur le code non corrigé, reproduit pour `CasaEngine.Tests` (filtre sans test, `Core`) et `MGUI.Tests` (filtre sans test) des maxima du même ordre que ceux de `proposal.md`, notés sous la tâche ; contrôle des règles de `Tools/check-docs.sh` sur les deux fichiers de `docs/`.
+- [ ] ⏳ 1.2 Journal de ressources par test, sur demande, dans `CasaEngine.Tests/Diagnostics/` (design D5). Validation : build de `CasaEngine.Tests` ; groupe `Core` lancé avec la demande : le CSV contient 23 lignes ; lancé sans : aucun fichier ; les deux résultats notés sous la tâche.
+
+## 2. Correctif de CasaEngine.Tests
+
+- [ ] ⏳ 2.1 Pompe d'événements SDL sur le thread des tests GPU (design D1) et test de non-régression du repos (design D6). Validation : build ; groupes `Core`, `Physics`, `Rendering`, `Video` et `UI` sous le lanceur, sans arrêt du chien de garde, maxima notés sous la tâche à côté des valeurs d'avant ; contrôle négatif : pompe désactivée, le test de non-régression échoue.
+- [ ] ⏳ 2.2 Création du périphérique au premier test graphique et ignorance à l'exécution (design D2). Validation : build ; filtre sans test graphique : maximum d'objets USER noté, et relevé des fenêtres du processus sans fenêtre SDL ; groupe `Rendering` : même nombre de tests réussis qu'avant (2 163) ; essai du périphérique indisponible (création forcée en échec, modification locale non commitée) : les tests graphiques sont rapportés ignorés avec la raison.
+- [ ] ⏳ 2.3 Libération du jeu de test à la fin du processus, attente bornée (design D3). Validation : build ; groupes `Rendering` et `Video` : code de sortie 0 et durée de processus comparable à celle de la tâche 2.2, notée.
+- [ ] ⏳ 2.4 Traits `Category=Graphics` et `Category=NativeWindow` portés par `GpuFactAttribute` et `GpuTheoryAttribute` (design D4). Validation : build ; `dotnet test --filter "Category=Graphics" --list-tests` liste les tests graphiques ; un groupe lancé avec `Category!=Graphics` ne crée aucune fenêtre, mesure notée.
+- [ ] ⏳ 2.5 ADR dans `docs/decisions/` (pompe, création paresseuse, catégories, politique de suite complète) avec sa ligne d'index, et `docs/architecture/test-resource-safety.md` avec sa ligne dans `docs/architecture/README.md` ; ligne de `docs/documentation-coverage.md` si un système du suivi est concerné, sinon justification notée. Validation : chaque commande citée a été lancée telle quelle ; contrôle des règles de `Tools/check-docs.sh` sur les fichiers changés.
+
+## 3. Correctif de MGUI.Tests (sous-module)
+
+- [ ] ⏳ 3.1 Dans MGUI : pompe d'événements SDL et attente bornée dans `MGUI.Tests/Integration/GpuDeviceHost.cs`, création paresseuse et traits comme en 2.2 et 2.4, test de non-régression du repos. Validation : build de `MGUI.Tests` ; filtre sans test et groupe `Integration` sous le lanceur, sans arrêt du chien de garde (avant : 2 052 en 2 s), maxima notés ; contrôle négatif du test de non-régression.
+- [ ] ⏳ 3.2 Dans MGUI : ADR dans `MGUI/Docs/decisions/` avec sa ligne d'index, et règle de tests dans les règles de MGUI (design D7). Validation : l'ADR est dans l'index.
+- [ ] ⏳ 3.3 Fusionner la branche MGUI dans une branche de `develop` (`--no-ff`) et monter le pointeur du sous-module. Validation : `git submodule status` montre le commit ; `CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln` buildent sans erreur.
+
+## 4. Règles des agents
+
+- [ ] ⏳ 4.1 Sous-section de tests dans `AGENTS.md` §6 (design D7), même règle en court dans `.claude/agents/build-ci.md` et `.github/agents/build-ci.agent.md`. Validation : les commandes citées ont été lancées telles quelles ; les deux fichiers jumeaux portent le même texte.
+
+## 5. Validation d'ensemble
+
+- [ ] ⏳ 5.1 Tous les groupes d'espace de noms de `CasaEngine.Tests` puis de `MGUI.Tests`, un à la fois sous le lanceur, avec relevé de la mémoire du processus (design D1, limite connue). Validation : aucun arrêt du chien de garde ; somme des tests égale au total d'avant (15 059 et 5 408) ou écart expliqué ; table des maxima par groupe ajoutée à `docs/audits/testhost-user-object-exhaustion.md` ; `openspec validate --all`.
+
+## Workflow follow-up
+
+- Revue indépendante (agent opus) du correctif avant de le déclarer fait.
+- Revue de l'auteur ; push de MGUI `develop` et fusion dans `main` sur sa demande seulement.
+- Apport du correctif aux autres worktrees (design Q3).
+- `openspec archive fix-testhost-user-object-leak` après la fusion.
