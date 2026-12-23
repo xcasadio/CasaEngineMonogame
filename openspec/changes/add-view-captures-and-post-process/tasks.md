@@ -1,0 +1,27 @@
+# Tasks
+
+Mêmes règles, builds et préalables que `add-visual-effect-scene-captures`, qui passe avant. Tests ciblés : `CasaEngine.Tests.Effects.`, `CasaEngine.Tests.Rendering.Captures.`, `CasaEngine.Tests.Rendering.ScreenFeedback.`.
+
+## 1. Runtime
+
+- [ ] ⏳ 1.1 Rendre la vue relisible quand une capture ou un `post_process` l'attend. Validation : tests du planificateur, chemin inchangé sans demande, écran partagé. Build runtime.
+- [ ] ⏳ 1.2 Ajouter la source `view`. Validation GPU : interface absente, `Legacy` et `LinearHdr`, pipeline à deux résolutions, maillage absent de sa propre image, vue non relisible.
+- [ ] ⏳ 1.3 Ajouter `post_process` au modèle, au validateur et au format. Validation : aller-retour, défauts non écrits, chaque erreur avec son chemin, version trop ancienne refusée.
+- [ ] ⏳ 1.4 Dessiner la couche et ses entrées standard. Validation GPU : interface intacte, opacité, deux éléments, `textures`, état restauré, avec la passe de l'ADR-0288 et l'image figée, aucune allocation.
+- [ ] ⏳ 1.5 Brancher les pistes, le pas dessiné et la fin. Validation : deux cadences, pause, arrêt, remplacement, `PlayEffect` sur les deux horloges, voile `BelowUI` sous une caméra 2D.
+
+## 2. Éditeur, démo et documentation
+
+- [ ] ⏳ 2.1 Ajouter la source `view` et l'élément à l'inspecteur et à la timeline. Validation : tests d'ajout, réglage, annulation et enregistrement ; paramètres lus du shader. Build éditeur.
+- [ ] ⏳ 2.2 Montrer les deux dans l'aperçu. Validation : tests de l'aperçu, capture de fenêtre par handle.
+- [ ] ⏳ 2.3 Ajouter à `EffectAssetDemo` la vue ondulée sous une interface et la vue figée sur des maillages, jouées par une cutscene. Validation : démo lancée et capturée. Reste 🧪 jusqu'à la recette de l'auteur.
+- [ ] ⏳ 2.4 Mettre à jour les documents de « Documentation Impact ». Validation : contrôles de `Tools/check-docs.sh`, `openspec validate add-view-captures-and-post-process --strict`.
+
+## 3. Intégration du chantier
+
+- [ ] ⏳ 3.1 Faire tourner une seule fois, pour les deux changements : les deux builds, la suite complète par `Tools/test-resources/run-test-groups.sh`, `openspec validate --all --strict`. Validation : résultats notés ici, sans autre processus de test en parallèle. Sur la base `b59012862`, sept éléments étrangers au chantier échouent déjà en mode strict (trois changements, quatre specs) : aucun échec de plus n'est admis.
+
+## Workflow follow-up
+
+- Recette de l'auteur, puis ADR-0413 en `Accepted` par l'auteur ou le coordinateur.
+- `openspec archive` des deux changements après la fusion, dans leur ordre.
