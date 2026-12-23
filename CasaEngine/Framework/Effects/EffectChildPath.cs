@@ -3,8 +3,8 @@ using CasaEngine.Framework.Scene.Entities;
 namespace CasaEngine.Framework.Effects;
 
 /// <summary>
-/// The descent of the <c>child_path</c> of an effect target (ADR-0334): one child per segment, by exact name, below the entity the
-/// target names. Shared by the runtime of the effects and by the editor, which offers the joints of the same child (ADR-0354).
+/// The descent of the <c>child_path</c> of an effect target (ADR-0361): one child per segment, by exact name, below the entity the
+/// target names. Shared by the runtime of the effects and by the editor, which offers the joints of the same child (ADR-0381).
 /// </summary>
 internal static class EffectChildPath
 {

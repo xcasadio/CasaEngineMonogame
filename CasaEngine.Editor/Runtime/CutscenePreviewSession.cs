@@ -33,7 +33,7 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
     private readonly PreviewWorldDriver _driver;
     private readonly CutscenePreviewEffectHost _host;
 
-    // ADR-0356: the companion cutscenes of the binding, each on a director of its own in the preview world.
+    // ADR-0383: the companion cutscenes of the binding, each on a director of its own in the preview world.
     private readonly CutscenePreviewCompanionSet _companions;
     private readonly Func<Guid, CutsceneAsset> _loadCompanion;
     private readonly List<string> _entityNames = [];
@@ -64,6 +64,7 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
 
     // The asset of the last launch: an action that leaves the marked start state launches it again.
     private CutsceneAsset? _launchedAsset;
+    private readonly List<string> _signalNames = [];
 
     // True while the world shows the first instant of the play (ADR-0139): a zero-duration update was done after the launch.
     // That state is display-only, a play continued from it would be one frame ahead of the play clock.
@@ -114,7 +115,7 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
     public string BindingNote { get; private set; } = string.Empty;
 
     /// <summary>
-    /// The line about the companion cutscenes of the last launch (ADR-0356): each one, its start, its state and why it does not
+    /// The line about the companion cutscenes of the last launch (ADR-0383): each one, its start, its state and why it does not
     /// play. Empty when the binding lists none. Rebuilt when a companion starts or ends, not every frame.
     /// </summary>
     public string CompanionNote => _companions.Note;
@@ -145,6 +146,30 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
 
     /// <summary>Changes only when the armed watch changes: a loop that arms the same action again keeps it.</summary>
     public int ArmedInputVersion => _host.ArmedVersion;
+
+    /// <summary>The names the <c>WaitSignal</c> actions of the launched cutscene wait for (ADR-0344), in tree order.</summary>
+    public IReadOnlyList<string> SignalNames => _signalNames;
+
+    /// <summary>Changes each time <see cref="SignalNames"/> is rebuilt, at each launch.</summary>
+    public int SignalNamesVersion { get; private set; }
+
+    /// <summary>
+    /// Sends a signal to the play, as the game would with <see cref="CutsceneDirector.Signal"/> (ADR-0344). False, and
+    /// nothing sent, when no play runs or a seek is in progress. A seek replays the play from its start and does not send
+    /// the signals again.
+    /// </summary>
+    public bool SendSignal(string name)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        if (string.IsNullOrWhiteSpace(name) || !IsPlaying || _transport.Mode == CutscenePreviewTransportMode.Seeking)
+        {
+            return false;
+        }
+
+        _director!.Signal(name);
+        return true;
+    }
 
     /// <summary>The cutscene the armed watch plays on a press, or an empty string.</summary>
     public string ArmedNextCutscene => _host.ArmedNextCutscene;
@@ -585,6 +610,8 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
         _timingsValid = true;
         _documentChanged = false;
         _launchedAsset = asset;
+        CutsceneSignalNames.Collect(asset.RootAction, _signalNames);
+        SignalNamesVersion++;
         _transport.Start();
 
         // ADR-0313: a demo world that binds the cutscene gives its roles and play parameters.
@@ -600,7 +627,7 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
             return true;
         }
 
-        // ADR-0356: the companions are prepared on directors of their own; those of a negative start play their steps before
+        // ADR-0383: the companions are prepared on directors of their own; those of a negative start play their steps before
         // the edited cutscene (O2), then those of start 0 are started before it, in their order (P6).
         _companions.Launch(_driver.World!, binding.Companions, _loadCompanion);
         _companions.RunUntilEditedStart(this);
@@ -677,7 +704,7 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
 
     void ICutscenePreviewStepper.Step(float seconds)
     {
-        // ADR-0356, P5: a companion starts before the first step at which the clock of the edited cutscene reached its start.
+        // ADR-0383, P5: a companion starts before the first step at which the clock of the edited cutscene reached its start.
         if (_director != null && _director.IsPlaying)
         {
             _companions.LaunchDue(_director.PlayElapsedSeconds);

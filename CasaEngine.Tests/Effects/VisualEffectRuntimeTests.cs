@@ -27,7 +27,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Effects;
 
 /// <summary>
-/// The visual effects (ADR-0324) played by a cutscene director on a clock the game advances, 4 steps per second so that a step is
+/// The visual effects (ADR-0351) played by a cutscene director on a clock the game advances, 4 steps per second so that a step is
 /// a quarter of a second: a track is read at the exact step, an element lives from its start inclusive to its end exclusive.
 /// </summary>
 [Collection(ProjectEnvironmentCollection.Name)]
@@ -435,7 +435,7 @@ public sealed partial class VisualEffectRuntimeTests
         clock.OpenRenderScope();
         try
         {
-            // ADR-0351: the elements are drawn on the clock of the child, between their logic placements of the two steps
+            // ADR-0378: the elements are drawn on the clock of the child, between their logic placements of the two steps
             // (2 then 10 for the root, 2.5 then 11.5 for the bone read in the logic pose).
             AssertX(6f, childRoot.Position.X);
             AssertX(6.5f, DrawnBoneX());

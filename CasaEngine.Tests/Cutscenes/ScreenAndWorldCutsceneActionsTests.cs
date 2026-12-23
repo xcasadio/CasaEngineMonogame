@@ -274,7 +274,7 @@ public sealed class ScreenAndWorldCutsceneActionsTests : IDisposable
             Actions =
             {
                 new ChangeWorldCutsceneActionData { Target = "second.world" },
-                new WaitFramesCutsceneActionData { Frames = 0 },
+                new WaitCutsceneActionData { Seconds = 0f },
             },
         });
 

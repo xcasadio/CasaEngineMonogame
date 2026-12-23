@@ -2,6 +2,7 @@ using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.History;
 using CasaEngine.Editor.Inspector;
 using CasaEngine.Engine.Environment;
+using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Tests.UI;
@@ -237,11 +238,14 @@ public sealed class EntityDetailsInspectorTests : IDisposable
         Assert.Same(panel.ComponentInspector, inspector);
         InspectorAdoptionAssert.NoHandMadeRowsOutsideTheInspector(content, allowedTextBoxes: 1); // the entity name of the toolbar
         Assert.False(panel.IsShowingComponentInspector);
-        Assert.Equal(new[] { "script", "modes", "environment", "shadows" }, InspectorAdoptionAssert.CategoryIds(inspector));
+        Assert.Equal(new[] { "script", "modes", "environment", "fog", "depthWarp", "shadows" }, InspectorAdoptionAssert.CategoryIds(inspector));
         foreach (string id in new[]
                  {
                      "script/script", "modes/gameMode", "modes/defaultPawn", "modes/gameplayMode",
                      "environment/backgroundMode", "environment/ambientTint", "environment/exposure", "environment/ssaoBias",
+                     "fog/mode", "fog/color", "fog/start", "fog/end", "fog/density", "fog/heightAttenuation", "fog/height",
+                     "fog/heightFalloff", "fog/maxOpacity",
+                     "depthWarp/enabled", "depthWarp/pivotHeight", "depthWarp/strength",
                      "shadows/enabled", "shadows/resolution", "shadows/shadowColor", "shadows/depthRange",
                  })
         {
@@ -276,6 +280,32 @@ public sealed class EntityDetailsInspectorTests : IDisposable
         Assert.Equal(before, world.EnvironmentSettings.ColorPipeline.Exposure);
         Assert.Equal(before, exposure.GetValue());
         Assert.False(EditorHistoryService.Current.Undo());
+    }
+
+    [Fact]
+    public void The_Fog_And_Depth_Warp_Values_Are_History_Entries_Of_The_World_Environment()
+    {
+        var (panel, _) = OpenPanelWithContent();
+        var world = new World();
+        panel.SetSelectedWorld(world);
+
+        var fogMode = InspectorAdoptionAssert.Property<FogMode>(panel.ComponentInspector, "fog/mode");
+        Assert.True(fogMode.TrySetValue(FogMode.Exponential));
+        Assert.Equal(FogMode.Exponential, world.EnvironmentSettings.Fog.Mode);
+        Assert.True(EditorHistoryService.Current.TryGet(Context, out var stack));
+        Assert.Equal("Change Fog Mode", stack.UndoDescription);
+
+        float strengthBefore = world.EnvironmentSettings.DepthWarp.Strength;
+        var strength = InspectorAdoptionAssert.Property<float>(panel.ComponentInspector, "depthWarp/strength");
+        Assert.True(strength.TrySetValue(0.05f));
+        Assert.Equal(0.05f, world.EnvironmentSettings.DepthWarp.Strength);
+        Assert.Equal("Change Depth Warp Strength", stack.UndoDescription);
+
+        Undo();
+        Assert.Equal(strengthBefore, world.EnvironmentSettings.DepthWarp.Strength);
+        Undo();
+        Assert.Equal(FogMode.Off, world.EnvironmentSettings.Fog.Mode);
+        Assert.Equal(FogMode.Off, fogMode.GetValue());
     }
 
     [Fact]

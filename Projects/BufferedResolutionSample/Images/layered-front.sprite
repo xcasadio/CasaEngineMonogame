@@ -1,0 +1,17 @@
+{
+  "id": "33b16fca-11e8-4548-bc9b-1bc1e3a57160",
+  "name": "layered-front",
+  "sprite_sheet_asset_id": "119f7a11-16f2-4a41-8494-1de95b3ab860",
+  "location": {
+    "x": 0,
+    "y": 0,
+    "w": 320,
+    "h": 240
+  },
+  "hotspot": {
+    "x": 160,
+    "y": 120
+  },
+  "collisions": [],
+  "sockets": []
+}

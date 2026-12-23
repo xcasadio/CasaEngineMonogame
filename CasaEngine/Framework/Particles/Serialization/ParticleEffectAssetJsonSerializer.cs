@@ -51,7 +51,7 @@ public static class ParticleEffectAssetJsonSerializer
         }
         WriteVersion(node, version);
 
-        // Additive keys (ADR-0324): written only when they differ from their default, so an effect that does not use them
+        // Additive keys (ADR-0351): written only when they differ from their default, so an effect that does not use them
         // is written exactly as before.
         if (asset.Seed != ParticleEffectAsset.DefaultSeed)
         {
@@ -350,7 +350,7 @@ public static class ParticleEffectAssetJsonSerializer
             ["emit_from_shell"] = shape.EmitFromShell,
         };
 
-        // Additive keys (ADR-0329): written only when they differ from their default.
+        // Additive keys (ADR-0356): written only when they differ from their default.
         if (shape.ArcDegrees != 360.0f)
         {
             node["arc_degrees"] = shape.ArcDegrees;
@@ -400,7 +400,7 @@ public static class ParticleEffectAssetJsonSerializer
             ["start_color"] = SaveColorGradient(initial.StartColor),
         };
 
-        // Additive keys (ADR-0329): written only when they differ from their default.
+        // Additive keys (ADR-0356): written only when they differ from their default.
         if (!initial.VelocityAdd.IsZero)
         {
             node["velocity_add"] = SaveVector3Range(initial.VelocityAdd);
@@ -566,7 +566,7 @@ public static class ParticleEffectAssetJsonSerializer
             ["color_over_lifetime"] = SaveColorGradient(simulation.ColorOverLifetime),
         };
 
-        // Additive key (ADR-0329): written only when it differs from its default.
+        // Additive key (ADR-0356): written only when it differs from its default.
         if (simulation.Damping != Vector3.Zero)
         {
             node["damping"] = SaveVector3(simulation.Damping);
@@ -777,7 +777,7 @@ public static class ParticleEffectAssetJsonSerializer
             ["frame_over_lifetime"] = SaveFloatCurve(flipbook.FrameOverLifetime ?? FloatCurve.Constant(0.0f)),
         };
 
-        // Version 6 keys (ADR-0357), written only when they differ from their default.
+        // Version 6 keys (ADR-0384), written only when they differ from their default.
         if (flipbook.Animation != ParticleFlipbookAnimation.WholeSheet)
         {
             node["animation"] = GetFlipbookAnimationName(flipbook.Animation);
@@ -794,7 +794,7 @@ public static class ParticleEffectAssetJsonSerializer
         return node;
     }
 
-    /// <summary>The name of a flipbook animation in a <c>.particle</c> file (ADR-0357).</summary>
+    /// <summary>The name of a flipbook animation in a <c>.particle</c> file (ADR-0384).</summary>
     public static string GetFlipbookAnimationName(ParticleFlipbookAnimation animation)
         => animation switch
         {
@@ -803,7 +803,7 @@ public static class ParticleEffectAssetJsonSerializer
             _ => throw new ArgumentOutOfRangeException(nameof(animation), animation, "Unknown flipbook animation."),
         };
 
-    /// <summary>The name of a flipbook row mode in a <c>.particle</c> file (ADR-0357).</summary>
+    /// <summary>The name of a flipbook row mode in a <c>.particle</c> file (ADR-0384).</summary>
     public static string GetFlipbookRowModeName(ParticleFlipbookRowMode rowMode)
         => rowMode switch
         {

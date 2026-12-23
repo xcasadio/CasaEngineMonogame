@@ -25,7 +25,8 @@ public sealed class CompiledMaterial
         bool isTransparent = false,
         RenderQueue queue = RenderQueue.Opaque,
         bool castShadows = true,
-        bool receiveShadows = true)
+        bool receiveShadows = true,
+        RasterizerState depthBiasedRasterizerState = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(definitionId);
         ArgumentNullException.ThrowIfNull(properties);
@@ -43,6 +44,7 @@ public sealed class CompiledMaterial
         BlendState = blendState ?? BlendState.Opaque;
         DepthStencilState = depthStencilState ?? DepthStencilState.Default;
         RasterizerState = rasterizerState ?? RasterizerState.CullCounterClockwise;
+        DepthBiasedRasterizerState = depthBiasedRasterizerState ?? RasterizerState;
         SamplerState = samplerState ?? SamplerState.AnisotropicClamp;
         IsTransparent = isTransparent;
         Queue = queue;
@@ -68,6 +70,13 @@ public sealed class CompiledMaterial
     public DepthStencilState DepthStencilState { get; }
 
     public RasterizerState RasterizerState { get; }
+
+    /// <summary>
+    /// The rasterizer state with the depth bias of the material (ADR-0329), used by the colour pass and the scene depth
+    /// pre-pass of the static meshes; <see cref="RasterizerState"/> when the material has no bias. The shadow pass and the
+    /// skinned path use <see cref="RasterizerState"/>.
+    /// </summary>
+    public RasterizerState DepthBiasedRasterizerState { get; }
 
     public SamplerState SamplerState { get; }
 

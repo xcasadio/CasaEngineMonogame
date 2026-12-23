@@ -3,7 +3,7 @@ using CasaEngine.Framework.Rendering.Models;
 namespace CasaEngine.Framework.Cutscenes;
 
 /// <summary>
-/// Fades the skinned mesh of an entity to an opacity (ADR-0319). The entity is resolved when the action starts, by name or by
+/// Fades the skinned mesh of an entity to an opacity (ADR-0346). The entity is resolved when the action starts, by name or by
 /// <c>$role</c> (ADR-0302), and the mesh is the one <c>PlayClip</c> would use: the root
 /// <see cref="CasaEngine.Framework.Scene.Entities.Components.SkinnedMeshComponent"/>, or else the first one. Its
 /// <c>Opacity</c> goes linearly from its value at the start to <see cref="Opacity"/> over <see cref="Seconds"/> of the play

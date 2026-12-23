@@ -5,7 +5,7 @@ La décision de forme a été arbitrée avec l'auteur le 2026-12-14 : **une cam�
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
-> **Statut : plan approuvé par l'auteur le 2026-12-14, choix P1 à P11 compris ; lancé le 2026-12-14 ; T0.1 à T2.3 faites, vérification indépendante CONFIRMED ; recette de l'auteur OK le 2026-12-15. Tâches terminées ; fusion dans `main` : décision de l'auteur.** ADR réservée : **ADR-0328**.
+> **Statut : plan approuvé par l'auteur le 2026-12-14, choix P1 à P11 compris ; lancé le 2026-12-14 ; T0.1 à T2.3 faites, vérification indépendante CONFIRMED ; recette de l'auteur OK le 2026-12-15. Tâches terminées ; fusion dans `main` : décision de l'auteur.** ADR réservée : **ADR-0355**.
 >
 > **Premier cas d'usage décodé le 2026-12-14** (règle « Arrêt avant T1.2 ») : il n'emploie que des points liés à un os avec décalage, lus une fois ou suivis pendant un nombre de pas puis figés, des transitions coupe, linéaire et cosinus, des attentes et un retour amorti, avec une échelle par axe et un ajout en y réglés par la lecture (P11). Aucune orbite (O1) ni rotation du décalage. P2, P3 et P11 sont confirmés tels quels. Un point « suivi puis figé » s'écrit avec deux plans : un plan suivi, puis un plan lu une fois sur la même ancre, qui commence au dernier pas suivi.
 
@@ -27,12 +27,12 @@ Le plan livre le format, le runtime (horloge du monde et horloge avancée par le
 Lu sur `main` à `2336c4484` et sur la branche `chantier/cutscene-driven-camera` à `112b5d3b4`, fusionnée dans `main` le 2026-12-14 : `main` est à `112b5d3b4`, base de cette branche (rebasée le 2026-12-14).
 
 - Une caméra se pose par `PerspectiveCameraComponent.SetPositionAndTarget(position, target)`, haut `Vector3.Up`, sans roulis ; la méthode lève une exception si la cible est à la position ou à la verticale (`CasaEngine/Framework/Scene/Entities/Components/PerspectiveCameraComponent.cs:162-179`).
-- Une piste `.cameratrack` est une liste de clés absolues (position, rotation en quaternion, champ de vision, plans facultatifs), lues en marches, en linéaire ou en Hermite ; aucune clé ne porte de cible visée ni d'ancre (`CasaEngine/Framework/Scene/Cameras/CameraTrackAsset.cs`, ADR-0266, ADR-0321).
-- `PlayCameraTrack` peut suivre une entité ou un os : la position de la clé devient un décalage en axes du monde ajouté à la position de la source (ADR-0320) ; l'os se lit par `TryGetJointSource` (`CasaEngine/Framework/Cutscenes/CutsceneActionCoroutineFactory.cs:1224`), privé à la fabrique.
+- Une piste `.cameratrack` est une liste de clés absolues (position, rotation en quaternion, champ de vision, plans facultatifs), lues en marches, en linéaire ou en Hermite ; aucune clé ne porte de cible visée ni d'ancre (`CasaEngine/Framework/Scene/Cameras/CameraTrackAsset.cs`, ADR-0266, ADR-0348).
+- `PlayCameraTrack` peut suivre une entité ou un os : la position de la clé devient un décalage en axes du monde ajouté à la position de la source (ADR-0347) ; l'os se lit par `TryGetJointSource` (`CasaEngine/Framework/Cutscenes/CutsceneActionCoroutineFactory.cs:1224`), privé à la fabrique.
 - Une lecture reçoit des paramètres numériques nommés (`Play(asset, roles, parameters)`, `CutsceneDirector.cs:303`, lus par `TryGetPlayParameter`, `CutsceneDirector.cs:458`), déjà lus par deux actions (`start_seconds_add`, `stop_distance_add`).
 - Les rôles d'une cutscene se lient à des entités par `CutsceneDirector.Play(asset, roles)` et se nomment `$rôle` dans le champ `entity` (ADR-0302) ; les poses des rôles sont enregistrées au début de la lecture (`CutsceneDirector.cs:455`, `:474`).
-- Un directeur peut avancer sur une horloge du jeu (`CreateCutsceneDirector(rate)`, `Step()`, ADR-0304) ; le rendu dessine les pas de logique interpolés (ADR-0323) et une pose écrite dans une portée de rendu ouverte est interdite.
-- Branche `chantier/cutscene-driven-camera` (ADR-0325 à ADR-0327, `Proposed`) : un directeur à horloge du jeu pose les pistes caméra dans une phase de `Step()` après les coroutines (`PoseDrivenCameraTracks`) ; chaque `Play` d'une `CameraTrackComponent` incrémente `PlayGeneration` ; clé `track` des actions caméra. **Ce plan part de son résultat : sa base est `main` à `112b5d3b4`, qui la contient.**
+- Un directeur peut avancer sur une horloge du jeu (`CreateCutsceneDirector(rate)`, `Step()`, ADR-0304) ; le rendu dessine les pas de logique interpolés (ADR-0350) et une pose écrite dans une portée de rendu ouverte est interdite.
+- Branche `chantier/cutscene-driven-camera` (ADR-0352 à ADR-0354, `Proposed`) : un directeur à horloge du jeu pose les pistes caméra dans une phase de `Step()` après les coroutines (`PoseDrivenCameraTracks`) ; chaque `Play` d'une `CameraTrackComponent` incrémente `PlayGeneration` ; clé `track` des actions caméra. **Ce plan part de son résultat : sa base est `main` à `112b5d3b4`, qui la contient.**
 - Aucune action ne vise un point, n'amortit vers une cible mobile ou ne ramène une caméra au repos : la liste des actions (`CutsceneActionTypes.cs:5-39`) n'en a pas.
 - `AnimationTransitionEasing` (`CasaEngine/Framework/Animations/AnimationTransitionEasing.cs`) sert aux fondus d'animation, pas aux cutscenes.
 - Tests des cutscenes dans `CasaEngine.Tests/Cutscenes/` (dont `ManualClockRenderInterpolationTests.cs`, `PlayCameraTrackFollowCutsceneActionTests.cs`) ; démos `CutsceneCameraFollowDemo.cs`, `CutsceneManualClockDemo.cs`.
@@ -43,7 +43,7 @@ Lu sur `main` à `2336c4484` et sur la branche `chantier/cutscene-driven-camera`
 |---|---|
 | D1 | Caméra « comme dans les moteurs modernes » (réponse de l'auteur, 2026-12-14) : plans de caméra virtuels à œil suivi, cible visée et amortissement, comme Cinemachine. Les pistes `.cameratrack` restent telles quelles. |
 | D2 | Le plan part du résultat de `chantier/cutscene-driven-camera` : sa branche part de `main` à `112b5d3b4`, qui la contient. |
-| D3 | ADR-0328 pour cette décision (numéro réservé le 2026-12-14). |
+| D3 | ADR-0355 pour cette décision (numéro réservé le 2026-12-14). |
 
 ## Choix proposés (à confirmer par l'auteur)
 
@@ -56,10 +56,10 @@ Lu sur `main` à `2336c4484` et sur la branche `chantier/cutscene-driven-camera`
 | P4 | Le plan reste vivant après sa transition, avec ses ancres suivies, tant que la cutscene joue ; à la fin de la lecture, la caméra garde sa dernière pose et sa dernière cible (P5). `wait: true` (défaut) fait finir l'action à la fin de la transition, `wait: false` tout de suite. | Le plan meurt à la fin de l'action. |
 | P5 | Point de départ : l'œil part de la position de la caméra ; la cible part de la dernière cible posée sur cette caméra, gardée par la `PerspectiveCameraComponent` (propriété additive, lue seule, posée par `SetPositionAndTarget` et par les plans, effacée par la pose d'une piste (`CameraTrackComponent`) ; une écriture directe de l'orientation par le jeu ne l'efface pas, et la documentation le dit). Ainsi un plan d'une nouvelle lecture continue la cible de la lecture précédente. Sans cible gardée, la cible part d'un point devant la caméra, à la distance de la nouvelle cible. | Refuser une transition sans cible gardée (coupe obligatoire). |
 | P6 | Orientation : regard de l'œil vers la cible, haut de `ResolveUp(world)`, sans roulis ; champ de vision inchangé. Une cible à l'œil ou à la verticale garde l'orientation précédente et écrit un seul avertissement par plan. | Exception, comme `SetPositionAndTarget`. |
-| P7 | Pose dans la même phase que les pistes caméra : sur une horloge du jeu, dans `Step()` après les coroutines (ADR-0325 P1) ; sous le directeur du monde, après la mise à jour du monde (ADR-0320 D8). Le rendu interpolé repart à la coupe. | Pose dans la coroutine de l'action. |
+| P7 | Pose dans la même phase que les pistes caméra : sur une horloge du jeu, dans `Step()` après les coroutines (ADR-0352 P1) ; sous le directeur du monde, après la mise à jour du monde (ADR-0347 D8). Le rendu interpolé repart à la coupe. | Pose dans la coroutine de l'action. |
 | P8 | Un plan arrête une piste qui joue sur la même caméra ; un `Play` de piste sur cette caméra (nouvelle `PlayGeneration`) met fin au plan vivant. | Refuser un plan sur une caméra qui joue une piste. |
 | P9 | La caméra doit être sans parent et porter une `PerspectiveCameraComponent` (même règle que les pistes, ADR-0266). | Accepter un parent et poser en local. |
-| P10 | La lecture d'un os passe par une aide commune tirée de `TryGetJointSource` (même message d'échec nommé) ; une source perdue en cours de suivi garde la dernière valeur et écrit un seul avertissement (règle de l'ADR-0320). | Arrêter le plan à la perte. |
+| P10 | La lecture d'un os passe par une aide commune tirée de `TryGetJointSource` (même message d'échec nommé) ; une source perdue en cours de suivi garde la dernière valeur et écrit un seul avertissement (règle de l'ADR-0347). | Arrêter le plan à la perte. |
 
 ## Règles d'exécution pour l'agent
 
@@ -88,13 +88,13 @@ Lu sur `main` à `2336c4484` et sur la branche `chantier/cutscene-driven-camera`
 
 ## Phase 0 — Décision
 
-### ✅ T0.1 — ADR-0328 et index
+### ✅ T0.1 — ADR-0355 et index
 
-- Objectif : écrire l'ADR-0328 (`Proposed`) avec D1 à D3 et les choix confirmés, et inscrire ce plan au tableau de `docs/tasks/README.md`.
-- Fichiers : `docs/decisions/0328-cutscenes-drive-virtual-camera-shots.md`, `docs/decisions/README.md`, `docs/tasks/README.md`, ce plan.
+- Objectif : écrire l'ADR-0355 (`Proposed`) avec D1 à D3 et les choix confirmés, et inscrire ce plan au tableau de `docs/tasks/README.md`.
+- Fichiers : `docs/decisions/0355-cutscenes-drive-virtual-camera-shots.md`, `docs/decisions/README.md`, `docs/tasks/README.md`, ce plan.
 - Validation : relecture ; les liens des index s'ouvrent.
-- Commit : `docs(decisions): propose ADR-0328, virtual camera shots in cutscenes`
-- Validation faite (2026-12-14) : ADR-0328 `Proposed` écrite d'après D1 à D3 et P1 à P11, ajoutée à `docs/decisions/README.md` ; liens relus ; aucun code touché (pas de build ni de test).
+- Commit : `docs(decisions): propose ADR-0355, virtual camera shots in cutscenes`
+- Validation faite (2026-12-14) : ADR-0355 `Proposed` écrite d'après D1 à D3 et P1 à P11, ajoutée à `docs/decisions/README.md` ; liens relus ; aucun code touché (pas de build ni de test).
 
 ## Phase 1 — Format et runtime
 
@@ -155,11 +155,11 @@ Lu sur `main` à `2336c4484` et sur la branche `chantier/cutscene-driven-camera`
 
 ### ✅ T2.3 — Documentation
 
-- Objectif : section des plans de caméra dans la documentation des cutscenes (format, exemples, limites) et ADR-0328 mise à jour.
-- Fichiers : `docs/engine/` (document des cutscenes), `docs/decisions/0328-…`.
+- Objectif : section des plans de caméra dans la documentation des cutscenes (format, exemples, limites) et ADR-0355 mise à jour.
+- Fichiers : `docs/engine/` (document des cutscenes), `docs/decisions/0355-…`.
 - Validation : relecture.
 - Commit : `docs(cutscenes): document virtual camera shots`
-- Validation faite (2026-12-14) : section « CameraShot » ajoutée au document des cutscenes (`docs/engine/cutscene_commandes_sequentielles_async_coroutine.md` : ligne du tableau des actions, format, lois, point de départ, orientation, pose, échecs, éditeur, limites dont « une écriture directe de l'orientation par le jeu n'efface pas la cible gardée »), note `KeptTarget` dans `perspective-camera-component.md`, ADR-0328 complétée par les précisions d'implémentation (reste `Proposed`). Relecture faite ; `bash Tools/check-docs.sh --strict` : 0 violation ; recherche des noms interdits dans le diff : aucune occurrence. Aucun code touché (pas de build ni de test).
+- Validation faite (2026-12-14) : section « CameraShot » ajoutée au document des cutscenes (`docs/engine/cutscene_commandes_sequentielles_async_coroutine.md` : ligne du tableau des actions, format, lois, point de départ, orientation, pose, échecs, éditeur, limites dont « une écriture directe de l'orientation par le jeu n'efface pas la cible gardée »), note `KeptTarget` dans `perspective-camera-component.md`, ADR-0355 complétée par les précisions d'implémentation (reste `Proposed`). Relecture faite ; `bash Tools/check-docs.sh --strict` : 0 violation ; recherche des noms interdits dans le diff : aucune occurrence. Aucun code touché (pas de build ni de test).
 
 ### ✅ T2.4 — Vérification indépendante et recette
 

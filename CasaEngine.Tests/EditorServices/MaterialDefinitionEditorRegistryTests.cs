@@ -12,7 +12,8 @@ public class MaterialDefinitionEditorRegistryTests
 
         var descriptors = registry.GetDescriptors("lit-diffuse");
 
-        Assert.Equal(15, descriptors.Count);
+        // 15 lit-diffuse properties, the three texture coordinate properties of ADR-0324 and the two corners of ADR-0325.
+        Assert.Equal(20, descriptors.Count);
 
         var baseColor = GetDescriptor(descriptors, "base_color_texture");
         Assert.Equal("Surface", baseColor.Category);
@@ -89,6 +90,11 @@ public class MaterialDefinitionEditorRegistryTests
             {
                 Assert.Equal("Emission", emission.Key);
                 Assert.Equal(new[] { "ambient_color", "emissive_color" }, GetKeys(emission));
+            },
+            uv =>
+            {
+                Assert.Equal("UV", uv.Key);
+                Assert.Equal(new[] { "uv_offset", "uv_scale", "uv_scroll_velocity", "uv_wrap_rect_min", "uv_wrap_rect_max" }, GetKeys(uv));
             });
     }
 

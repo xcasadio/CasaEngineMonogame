@@ -4,6 +4,8 @@ using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.UI.MGUI;
 using CasaEngine.Framework.Video;
 using MGUI.Core.UI;
+using MGUI.Core.UI.Animation;
+using MGUI.Core.UI.Animation.Easing;
 using MGUI.Shared.Assets;
 using MGUI.Shared.Input.Keyboard;
 using Microsoft.Xna.Framework;
@@ -30,9 +32,18 @@ namespace CasaEngine.Framework.UI;
 /// <b>Navigation comes from the envelope too</b> (ADR-0080): the focus can wrap at the ends, and a Cancel nothing
 /// consumed and a focus move can each run a command.
 /// <para/>
-/// <b>A command can wait for a screen fade</b> (ADR-0081): <see cref="Update"/> then goes on with its list on a later
-/// frame. Meanwhile no other command runs, and while the screen is at the top <see cref="UIRoot"/> stops the navigation
-/// of the keyboard and the gamepad, which leaves a focus that exists in place.
+/// <b>A command can wait for a screen fade</b> (ADR-0081) <b>or for the animations of its elements</b> (ADR-0334):
+/// <see cref="Update"/> then goes on with its list on a later frame. Meanwhile no other command runs, and while the
+/// screen is at the top <see cref="UIRoot"/> stops the navigation of the keyboard and the gamepad, which leaves a focus
+/// that exists in place.
+/// <para/>
+/// <b>Named animations come from the envelope too</b> (<c>ui_animations</c>, ADR-0345): each is read and checked once
+/// at load, <c>play_animation</c> starts one without holding the list, they advance with the time of the desktop's
+/// animation clock, and the end of one can run a command, under the same rule as a click. Closing the screen stops them.
+/// <para/>
+/// <b>A named input can run a command</b> (<c>input_commands</c>, ADR-0345): an entry of the UI input mapping that is no
+/// navigation action runs its command on its press, under the same rule as a click. <see cref="Update"/> reads the
+/// inputs before the ends of animations, so a press wins over an animation that ends on the same frame.
 /// </summary>
 public sealed class DataDrivenScreen : XamlUIScreenBase
 {
@@ -71,11 +82,20 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     // Set when the screen leaves its stack (Hide): its videos no longer play, whatever disposes them later.
     private bool _hasLeftTheStack;
 
+    // The animation of each animate action, built at load and started each time the action runs (ADR-0334).
+    private readonly Dictionary<UIScreenActionData, (MGElement Element, UIAnimation Animation)> _animationsByAction = new();
+
+    // The same animations, for the wait to look at without enumerating a dictionary.
+    private readonly List<UIAnimation> _animations = new();
+    // Set by the first Update, which reads no input command (see ReadInputCommands).
+    private bool _hasReadInputs;
+
     // The pairs of focus_markers, resolved at load: element, then marker.
     private readonly List<(MGElement Element, MGElement Marker)> _focusMarkers = new();
 
-    // The focus the markers last showed.
+    // The focus the markers last showed, and whether they were last hidden for a wait (ADR-0335).
     private MGElement _markedFocus;
+    private bool _areMarkersHiddenForAWait;
 
     // Where the focus was at the last Update, whichever window held it.
     private MGElement _lastFocused;
@@ -85,6 +105,17 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
 
     // Where the XAML puts the window, in design pixels. The window's own Left and Top hold the scaled position.
     private Point _designTopLeft;
+
+    // The animations of ui_animations by name, read once at load and kept for the screen's lifetime: playing one again
+    // starts the same instance over, which raises no Cancelled.
+    private readonly Dictionary<string, ScreenAnimation> _namedAnimations = new(StringComparer.Ordinal);
+
+    // The animations that have a completed command, in declaration order, so Update walks them without an enumerator.
+    private readonly List<ScreenAnimation> _completingAnimations = new();
+
+    // The pairs of input_commands, resolved at load: entry of the UI input mapping, then the command it runs.
+    private string[] _inputNames = Array.Empty<string>();
+    private UIScreenCommandData[] _inputCommands = Array.Empty<UIScreenCommandData>();
 
     /// <summary>Builds the screen from a catalogued asset, held for the screen's lifetime.</summary>
     /// <exception cref="InvalidOperationException">No screen asset of that id or name can be resolved.</exception>
@@ -110,9 +141,12 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     /// <inheritdoc/>
     public override bool IsModal => Asset.IsModal;
 
+    /// <summary>The directions that move the focus while this screen is at the top (ADR-0337).</summary>
+    public UIScreenNavigationDirections NavigationDirections => Asset.NavigationDirections;
+
     /// <summary>
-    /// True while a list of actions waits for a screen fade, frozen under a modal screen or not. See
-    /// <see cref="ScreenStack.IsNavigationSuspended"/> (ADR-0081).
+    /// True while a list of actions waits for a screen fade or for the screen's animations, frozen under a modal screen
+    /// or not. See <see cref="ScreenStack.IsNavigationSuspended"/> (ADR-0081, ADR-0334).
     /// </summary>
     public bool IsCommandSuspended => _runningCommand != null;
 
@@ -165,8 +199,10 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
             throw InvalidEnvelope(string.Join(" ", Asset.CommandFormatErrors));
         }
 
+        ReadAnimations(window);
         RegisterCommands(window);
         ResolveNavigationCommands();
+        ResolveInputCommands();
         CollectFocusCandidates(window);
         CheckButtons(window);
         CheckVideos();
@@ -180,9 +216,11 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     protected override void OnScreenBoundsChanged(Rectangle bounds) => ApplyDesignScale(bounds);
 
     /// <summary>
-    /// Gives the default focus, sets the wrap up, and runs the command a click, a Submit, a Cancel or a focus move left,
-    /// or goes on with the one waiting for a fade. A move is looked at first: the default focus it must not count is
-    /// only asked for afterwards.
+    /// Gives the default focus, sets the wrap up, and runs the command a click, a Submit, a Cancel, a focus move, the
+    /// press of a named input or the end of an animation left, or goes on with the one waiting for a fade. A move is
+    /// looked at first: the default focus it must not count is only asked for afterwards. The inputs are read before
+    /// the ends of animations: both reach this frame, as the desktop raises the end while it updates, and the first one
+    /// <see cref="Remember"/> keeps wins.
     /// </summary>
     public override void Update(GameTime gameTime)
     {
@@ -191,6 +229,8 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
         ApplyDefaultFocus();
         ApplyFocusWrap();
         ShowFocusMarkers();
+        ReadInputCommands();
+        TakeAnimationCompletions();
 
         if (_pendingCommand != null)
         {
@@ -202,6 +242,10 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
         if (_runningCommand != null)
         {
             RunCommand();
+
+            // Again, so that a wait that began or ended in this list shows on this frame, not on the next one. Only for
+            // that: an action that moved the focus leaves the markers as they were until the next frame (ADR-0082).
+            ShowFocusMarkers(onlyWhenTheWaitChanged: true);
         }
     }
 
@@ -276,6 +320,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     public override void Hide()
     {
         _hasLeftTheStack = true;
+        StopAnimations();
         CloseWindow();
 
         if (_isRunningCommand)
@@ -291,6 +336,9 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     public override void Dispose()
     {
         _runningCommand = null;
+        StopAnimations();
+        _namedAnimations.Clear();
+        _completingAnimations.Clear();
 
         foreach (var sound in _sounds.Values)
         {
@@ -305,6 +353,13 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
         }
 
         _fonts.Clear();
+        for (int i = 0; i < _animations.Count; i++)
+        {
+            _animations[i].Cancel();
+        }
+
+        _animations.Clear();
+        _animationsByAction.Clear();
         _focusMarkers.Clear();
         _markedFocus = null;
         _lastFocused = null;
@@ -343,6 +398,78 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
         }
     }
 
+    /// <summary>
+    /// Before the commands, whose <c>play_animation</c> actions name these animations. Each document is read once, on
+    /// the window, whose elements exist only once the XAML is loaded.
+    /// </summary>
+    private void ReadAnimations(MGWindow window)
+    {
+        foreach (var data in Asset.UIAnimations)
+        {
+            if (string.IsNullOrWhiteSpace(data.Name))
+            {
+                throw InvalidEnvelope("An animation in 'ui_animations' has no name.");
+            }
+
+            if (_namedAnimations.ContainsKey(data.Name))
+            {
+                throw InvalidEnvelope($"Animation '{data.Name}' is declared twice.");
+            }
+
+            UIScreenCommandData completedCommand = null;
+            if (!string.IsNullOrWhiteSpace(data.CompletedCommand))
+            {
+                completedCommand = DeclaredCommand(data.CompletedCommand) ?? throw InvalidEnvelope(
+                    $"Animation '{data.Name}' names completed command '{data.CompletedCommand}', which 'ui_commands' does not declare.");
+            }
+
+            UIAnimation root;
+            try
+            {
+                root = UIScreenAnimationReader.Read(data, window);
+            }
+            catch (InvalidOperationException exception)
+            {
+                throw new InvalidOperationException($"UIScreen asset '{AssetFilePath}': {exception.Message}", exception);
+            }
+
+            var animation = new ScreenAnimation(root, completedCommand);
+            _namedAnimations.Add(data.Name, animation);
+
+            if (completedCommand != null)
+            {
+                _completingAnimations.Add(animation);
+            }
+        }
+    }
+
+    /// <summary>The entry of <c>ui_commands</c> of that name, null when there is none.</summary>
+    private UIScreenCommandData DeclaredCommand(string name)
+    {
+        foreach (var command in Asset.UICommands)
+        {
+            if (command.Name == name)
+            {
+                return command;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Cancels the animations still running and lets go of their completion, without waiting for MGUI:
+    /// <see cref="ScreenStack"/> takes the window off the desktop's list directly, which does not promise MGUI cancels
+    /// them. A cancelled animation runs no command.
+    /// </summary>
+    private void StopAnimations()
+    {
+        foreach (var animation in _namedAnimations.Values)
+        {
+            animation.Stop();
+        }
+    }
+
     private void RegisterCommands(MGWindow window)
     {
         var resources = window.GetResources();
@@ -361,7 +488,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
 
             foreach (var action in command.Actions)
             {
-                PrepareAction(command, action);
+                PrepareAction(window, command, action);
             }
 
             CheckWaits(command);
@@ -380,7 +507,103 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
             throw InvalidEnvelope("'cancel_command' needs a project with a UIInputMapping: nothing else reports a Cancel.");
         }
 
+        if (Asset.NavigationDirections != UIScreenNavigationDirections.All && !_context.HasUIInputMapping)
+        {
+            throw InvalidEnvelope("'navigation_directions' needs a project with a UIInputMapping: only its reader leaves a direction out.");
+        }
+
         CheckOnOpenCommand();
+    }
+
+    /// <summary>
+    /// Checks <c>input_commands</c> and resolves each pair once. An entry of the UI input mapping that names a navigation
+    /// action is refused: <see cref="UINavigationInput"/> already reads it, and one press must not do two things.
+    /// </summary>
+    private void ResolveInputCommands()
+    {
+        var inputCommands = Asset.InputCommands;
+        if (inputCommands.Count == 0)
+        {
+            return;
+        }
+
+        if (_context.InputExists == null || _context.WasInputPressed == null)
+        {
+            throw InvalidEnvelope("'input_commands' needs a project with a UIInputMapping: nothing else reads a named input.");
+        }
+
+        var names = new string[inputCommands.Count];
+        var commands = new UIScreenCommandData[inputCommands.Count];
+
+        for (int i = 0; i < inputCommands.Count; i++)
+        {
+            var pair = inputCommands[i];
+
+            if (string.IsNullOrWhiteSpace(pair.Input))
+            {
+                throw InvalidEnvelope($"input_commands[{i}] names no input.");
+            }
+
+            if (UINavigationInput.IsNavigationEntryName(pair.Input))
+            {
+                throw InvalidEnvelope(
+                    $"'input_commands' names input '{pair.Input}', a navigation action of the UI: navigation actions cannot run an input command.");
+            }
+
+            if (!_context.InputExists(pair.Input))
+            {
+                throw InvalidEnvelope($"'input_commands' names input '{pair.Input}', which the UI input mapping does not declare.");
+            }
+
+            if (string.IsNullOrWhiteSpace(pair.Command))
+            {
+                throw InvalidEnvelope($"'input_commands' gives input '{pair.Input}' no command.");
+            }
+
+            names[i] = pair.Input;
+            commands[i] = DeclaredCommand(pair.Command) ?? throw InvalidEnvelope(
+                $"'input_commands' gives input '{pair.Input}' command '{pair.Command}', which 'ui_commands' does not declare.");
+        }
+
+        _inputNames = names;
+        _inputCommands = commands;
+    }
+
+    /// <summary>
+    /// Hands the command of each named input pressed on this frame to <see cref="Remember"/>. Not on the screen's first
+    /// <see cref="Update"/>: a screen opened by a command gets it on the frame that command ran, and the press of that
+    /// frame belongs to the screen that opened it. An input held since then gives nothing until it is pressed again.
+    /// </summary>
+    private void ReadInputCommands()
+    {
+        if (!_hasReadInputs)
+        {
+            _hasReadInputs = true;
+            return;
+        }
+
+        for (int i = 0; i < _inputNames.Length; i++)
+        {
+            if (_context.WasInputPressed(_inputNames[i]))
+            {
+                Remember(_inputCommands[i]);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Hands the completed command of each animation that ended since the last update to <see cref="Remember"/>. An end
+    /// is consumed whether <see cref="Remember"/> keeps it or not: it never runs later.
+    /// </summary>
+    private void TakeAnimationCompletions()
+    {
+        for (int i = 0; i < _completingAnimations.Count; i++)
+        {
+            if (_completingAnimations[i].TakeCompletion() is { } command)
+            {
+                Remember(command);
+            }
+        }
     }
 
     /// <summary>
@@ -396,10 +619,11 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
 
         foreach (var action in _onOpenCommand.Actions)
         {
-            if (action.Type is not (UIScreenActionType.PlaySound or UIScreenActionType.FadeScreen or UIScreenActionType.WaitFade))
+            if (action.Type is not (UIScreenActionType.PlaySound or UIScreenActionType.FadeScreen or UIScreenActionType.WaitFade
+                or UIScreenActionType.Animate or UIScreenActionType.WaitAnimations or UIScreenActionType.PlayAnimation))
             {
                 throw InvalidEnvelope(
-                    $"'on_open_command' names '{_onOpenCommand.Name}', which has a '{UIScreenActionTypeNames.ToName(action.Type)}' action: only 'play_sound', 'fade_screen' and 'wait_fade' can run when a screen opens.");
+                    $"'on_open_command' names '{_onOpenCommand.Name}', which has a '{UIScreenActionTypeNames.ToName(action.Type)}' action: only 'play_sound', 'fade_screen', 'wait_fade', 'animate', 'wait_animations' and 'play_animation' can run when a screen opens.");
             }
         }
     }
@@ -441,8 +665,8 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
         throw InvalidEnvelope($"'{field}' names command '{name}', which 'ui_commands' does not declare.");
     }
 
-    /// <summary>Checks one action, and takes the hold a sound needs.</summary>
-    private void PrepareAction(UIScreenCommandData command, UIScreenActionData action)
+    /// <summary>Checks one action, and takes the hold a sound needs or builds the animation an <c>animate</c> starts.</summary>
+    private void PrepareAction(MGWindow window, UIScreenCommandData command, UIScreenActionData action)
     {
         switch (action.Type)
         {
@@ -472,12 +696,27 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
             case UIScreenActionType.CloseScreen:
             case UIScreenActionType.Quit:
             case UIScreenActionType.WaitFade:
+            case UIScreenActionType.WaitAnimations:
                 RefuseTarget(command, action);
+                break;
+
+            case UIScreenActionType.Animate:
+                RequireTarget(command, action);
+                PrepareAnimation(window, command, action);
                 break;
 
             case UIScreenActionType.FadeScreen:
                 RefuseTarget(command, action);
                 CheckFade(command, action);
+                break;
+
+            case UIScreenActionType.PlayAnimation:
+                RequireTarget(command, action);
+                if (!_namedAnimations.ContainsKey(action.Target))
+                {
+                    throw InvalidEnvelope($"Command '{command.Name}' plays animation '{action.Target}', which 'ui_animations' does not declare.");
+                }
+
                 break;
 
             default:
@@ -529,6 +768,160 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     }
 
     /// <summary>
+    /// Builds the animation once (ADR-0334). The path must be registered, apply to the element and animate a
+    /// <c>float</c>, a <c>Vector2</c> or a <c>Color</c>; the values must have the form of that type.
+    /// </summary>
+    private void PrepareAnimation(MGWindow window, UIScreenCommandData command, UIScreenActionData action)
+    {
+        UIEngineAnimationTargets.EnsureRegistered();
+
+        string where = $"Command '{command.Name}' has an 'animate' action on '{action.Target}'";
+
+        if (!window.TryGetElementByName(action.Target, out MGElement element))
+        {
+            throw InvalidEnvelope($"{where}, which the XAML does not declare.");
+        }
+
+        if (string.IsNullOrWhiteSpace(action.Property))
+        {
+            throw InvalidEnvelope($"{where} with no 'property'.");
+        }
+
+        if (!UIAnimationTargets.IsRegistered(action.Property))
+        {
+            throw InvalidEnvelope($"{where} with the property '{action.Property}', which is not an animation path. Known paths: {string.Join(", ", UIAnimationTargets.Paths)}.");
+        }
+
+        if (!UIAnimationTargets.IsApplicable(action.Property, element))
+        {
+            throw InvalidEnvelope(
+                $"{where} with the property '{action.Property}', which does not apply to a {element.GetType().Name}: it animates a {UIAnimationTargets.GetOwnerType(action.Property)?.Name}.");
+        }
+
+        if (action.AnimationTo == null)
+        {
+            throw InvalidEnvelope($"{where} with no 'to'.");
+        }
+
+        if (action.DurationSeconds is not { } duration)
+        {
+            throw InvalidEnvelope($"{where} with no 'duration_seconds'.");
+        }
+
+        CheckSeconds(where, "duration_seconds", duration);
+        float delay = action.DelaySeconds ?? 0f;
+        CheckSeconds(where, "delay_seconds", delay);
+
+        IUIEasingFunction easing = UIEasing.Linear;
+        if (!string.IsNullOrEmpty(action.Easing) && !UIEasing.TryGet(action.Easing, out easing))
+        {
+            throw InvalidEnvelope($"{where} with the easing '{action.Easing}', which is unknown. Known easings: {string.Join(", ", UIEasing.Names)}.");
+        }
+
+        var valueType = UIAnimationTargets.GetValueType(action.Property);
+        UIAnimation animation;
+
+        if (valueType == typeof(float))
+        {
+            animation = BuildAnimation(action, easing, ReadNumber(where, "from", action.AnimationFrom), ReadNumber(where, "to", action.AnimationTo).Value);
+        }
+        else if (valueType == typeof(Vector2))
+        {
+            animation = BuildAnimation(action, easing, ReadVector2(where, "from", action.AnimationFrom), ReadVector2(where, "to", action.AnimationTo).Value);
+        }
+        else if (valueType == typeof(Color))
+        {
+            animation = BuildAnimation(action, easing, ReadColor(where, "from", action.AnimationFrom), ReadColor(where, "to", action.AnimationTo).Value);
+        }
+        else
+        {
+            throw InvalidEnvelope(
+                $"{where} with the property '{action.Property}', which animates a {valueType?.Name}: only a float, a Vector2 or a Color path can be animated from a screen.");
+        }
+
+        animation.Duration = TimeSpan.FromSeconds(duration);
+        animation.Delay = TimeSpan.FromSeconds(delay);
+
+        _animationsByAction.Add(action, (element, animation));
+        _animations.Add(animation);
+    }
+
+    private static UIAnimation BuildAnimation<T>(UIScreenActionData action, IUIEasingFunction easing, T? from, T to)
+        where T : struct
+    {
+        var animation = new UIPropertyAnimation<T>(action.Property) { To = to, Easing = easing };
+        if (from is { } start)
+        {
+            animation.From = start;
+        }
+
+        return animation;
+    }
+
+    private void CheckSeconds(string where, string field, float seconds)
+    {
+        if (!float.IsFinite(seconds) || seconds < 0f)
+        {
+            throw InvalidEnvelope($"{where} with a '{field}' of {seconds.ToString(System.Globalization.CultureInfo.InvariantCulture)}: it must be zero or more.");
+        }
+    }
+
+    private float? ReadNumber(string where, string field, UIScreenAnimationValue value)
+    {
+        if (value == null)
+        {
+            return null;
+        }
+
+        if (value.IsArray || !float.IsFinite(value.Components[0]))
+        {
+            throw InvalidEnvelope($"{where}: '{field}' must be a number for this property.");
+        }
+
+        return value.Components[0];
+    }
+
+    private Vector2? ReadVector2(string where, string field, UIScreenAnimationValue value)
+    {
+        if (value == null)
+        {
+            return null;
+        }
+
+        if (!value.IsArray || value.Components.Count != 2 || !float.IsFinite(value.Components[0]) || !float.IsFinite(value.Components[1]))
+        {
+            throw InvalidEnvelope($"{where}: '{field}' must be [x, y] for this property.");
+        }
+
+        return new Vector2(value.Components[0], value.Components[1]);
+    }
+
+    private Color? ReadColor(string where, string field, UIScreenAnimationValue value)
+    {
+        if (value == null)
+        {
+            return null;
+        }
+
+        bool isColor = value.IsArray && value.Components.Count is 3 or 4;
+        var channels = new byte[] { 0, 0, 0, byte.MaxValue };
+
+        for (int i = 0; isColor && i < value.Components.Count; i++)
+        {
+            float channel = value.Components[i];
+            isColor = channel >= 0f && channel <= 255f && channel == MathF.Floor(channel);
+            channels[i] = isColor ? (byte)channel : (byte)0;
+        }
+
+        if (!isColor)
+        {
+            throw InvalidEnvelope($"{where}: '{field}' must be [r, g, b] or [r, g, b, a], each a whole number from 0 to 255, for this property.");
+        }
+
+        return new Color(channels[0], channels[1], channels[2], channels[3]);
+    }
+
+    /// <summary>
     /// Only what surely leaves the screen running may come before a wait: a modal screen opened by the list freezes
     /// this one, and a list that closed it, changed the world or quit has nobody left to resume it. It would die with
     /// no sign. A non-modal screen would not stop it and is refused all the same: this reads the type of the action,
@@ -540,15 +933,16 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
 
         foreach (var action in command.Actions)
         {
-            if (action.Type == UIScreenActionType.WaitFade)
+            if (action.Type is UIScreenActionType.WaitFade or UIScreenActionType.WaitAnimations)
             {
                 if (blocker != null)
                 {
                     throw InvalidEnvelope(
-                        $"Command '{command.Name}' has a 'wait_fade' after '{UIScreenActionTypeNames.ToName(blocker.Type)}': only 'play_sound' and 'fade_screen' can come before a wait.");
+                        $"Command '{command.Name}' has a '{UIScreenActionTypeNames.ToName(action.Type)}' after '{UIScreenActionTypeNames.ToName(blocker.Type)}': only 'play_sound', 'fade_screen', 'animate' and 'play_animation' can come before a wait.");
                 }
             }
-            else if (action.Type is not (UIScreenActionType.PlaySound or UIScreenActionType.FadeScreen))
+            else if (action.Type is not (UIScreenActionType.PlaySound or UIScreenActionType.FadeScreen or UIScreenActionType.Animate
+                or UIScreenActionType.PlayAnimation))
             {
                 blocker ??= action;
             }
@@ -704,25 +1098,34 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     }
 
     /// <summary>
-    /// Writes only when the focus changed: this runs every frame, and a marker is not expected to change otherwise.
-    /// This reads the focus rather than listening to <see cref="MGDesktop.FocusedKeyboardHandlerChanged"/>, which also
-    /// fires for a screen frozen under a modal one: that screen gets no <see cref="Update"/>, so it keeps its markers.
+    /// Writes only when the focus changed, or when a wait that hides the markers began or ended (ADR-0335): this runs
+    /// every frame, and a marker is not expected to change otherwise. This reads the focus rather than listening to
+    /// <see cref="MGDesktop.FocusedKeyboardHandlerChanged"/>, which also fires for a screen frozen under a modal one:
+    /// that screen gets no <see cref="Update"/>, so it keeps its markers.
     /// </summary>
-    private void ShowFocusMarkers()
+    private void ShowFocusMarkers(bool onlyWhenTheWaitChanged = false)
     {
-        var focused = Window.Desktop.FocusedKeyboardHandler;
+        if (_focusMarkers.Count == 0)
+        {
+            return;
+        }
 
-        if (focused == _markedFocus)
+        var focused = Window.Desktop.FocusedKeyboardHandler;
+        bool isHiddenForAWait = Asset.HideFocusMarkersWhileBlocked && IsCommandSuspended;
+        bool hasTheWaitChanged = isHiddenForAWait != _areMarkersHiddenForAWait;
+
+        if (!hasTheWaitChanged && (onlyWhenTheWaitChanged || focused == _markedFocus))
         {
             return;
         }
 
         _markedFocus = focused;
+        _areMarkersHiddenForAWait = isHiddenForAWait;
 
         for (int i = 0; i < _focusMarkers.Count; i++)
         {
             var (element, marker) = _focusMarkers[i];
-            marker.Visibility = element == focused ? Visibility.Visible : Visibility.Hidden;
+            marker.Visibility = !isHiddenForAWait && element == focused ? Visibility.Visible : Visibility.Hidden;
         }
     }
 
@@ -931,10 +1334,19 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     /// here, and the first <see cref="Update"/> after it would take that for a move of its own frame. A move nothing
     /// watched runs no <c>move_command</c>.
     /// </summary>
+    /// <remarks>
+    /// It also drops the ends of animations of that frame: a frozen screen is not at the top, so the rule of a click
+    /// drops their commands, as it did when an end went to <see cref="Remember"/> at once.
+    /// </remarks>
     internal void FollowFocusWhileFrozen()
     {
         _lastFocused = Window.Desktop.FocusedKeyboardHandler;
         _isDefaultFocusArriving = false;
+
+        for (int i = 0; i < _completingAnimations.Count; i++)
+        {
+            _completingAnimations[i].TakeCompletion();
+        }
     }
 
     /// <summary>
@@ -987,7 +1399,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
         }
     }
 
-    /// <returns>True when the list stopped on a fade that is still running.</returns>
+    /// <returns>True when the list stopped on a fade or on animations that are still running.</returns>
     private bool RunUntilWait()
     {
         var actions = _runningCommand.Actions;
@@ -997,6 +1409,11 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
             var action = actions[_nextActionIndex];
 
             if (action.Type == UIScreenActionType.WaitFade && _context.IsFadeRunning())
+            {
+                return true;
+            }
+
+            if (action.Type == UIScreenActionType.WaitAnimations && IsAnyAnimationActive())
             {
                 return true;
             }
@@ -1036,10 +1453,96 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
                 _context.StartFade(action);
                 break;
 
-            // WaitFade does nothing here: reaching this line means no fade runs.
+            case UIScreenActionType.Animate:
+                var (element, animation) = _animationsByAction[action];
+                element.Animations.Start(animation);
+                break;
+
+            case UIScreenActionType.PlayAnimation:
+                // An action after the one that closed the screen: its animations are stopped for good.
+                if (!_hasLeftTheStack)
+                {
+                    _namedAnimations[action.Target].Play(Window);
+                }
+
+                break;
+
+            // WaitFade and WaitAnimations do nothing here: reaching this line means nothing they wait for runs.
         }
+    }
+
+    /// <summary>True while an animation an <c>animate</c> of this screen started is delayed, running or paused.</summary>
+    private bool IsAnyAnimationActive()
+    {
+        for (int i = 0; i < _animations.Count; i++)
+        {
+            if (_animations[i].IsActive)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private InvalidOperationException InvalidEnvelope(string problem)
         => new($"UIScreen asset '{AssetFilePath}': {problem}");
+
+    /// <summary>
+    /// One animation of <c>ui_animations</c>, with its completion subscribed once, at load. The end only marks the
+    /// animation as completed: MGUI raises it while the desktop updates, before the screen's <see cref="Update"/>, which
+    /// takes it after the inputs and hands the completed command to <see cref="Remember"/>, under the same rule as a click.
+    /// </summary>
+    private sealed class ScreenAnimation
+    {
+        private readonly UIAnimation _root;
+        private readonly UIScreenCommandData _completedCommand;
+        private bool _isCompleted;
+
+        public ScreenAnimation(UIAnimation root, UIScreenCommandData completedCommand)
+        {
+            _root = root;
+            _completedCommand = completedCommand;
+
+            if (_completedCommand != null)
+            {
+                _root.Completed += OnCompleted;
+            }
+        }
+
+        /// <summary>
+        /// Starts the animation, or starts it over from its beginning when it runs: on the element its root names, else
+        /// on the window. The list of actions goes on at once.
+        /// </summary>
+        public void Play(MGWindow window) => (_root.Owner ?? window).Animations.Start(_root);
+
+        public void Stop()
+        {
+            if (_root.IsActive)
+            {
+                _root.Cancel();
+            }
+
+            if (_completedCommand != null)
+            {
+                _root.Completed -= OnCompleted;
+            }
+
+            _isCompleted = false;
+        }
+
+        /// <summary>The completed command when the animation ended since the last call, else null. Clears the end.</summary>
+        public UIScreenCommandData TakeCompletion()
+        {
+            if (!_isCompleted)
+            {
+                return null;
+            }
+
+            _isCompleted = false;
+            return _completedCommand;
+        }
+
+        private void OnCompleted(object sender, EventArgs e) => _isCompleted = true;
+    }
 }

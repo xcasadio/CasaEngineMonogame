@@ -20,6 +20,9 @@ public class UnlitTextureMaterial : MaterialBase
 
     public override Texture2D ShadowMaskTexture => Queue == RenderQueue.AlphaTest ? BasColor : null;
 
+    /// <summary>The base texture gives the half texel of the wrap sub-rectangle (ADR-0325).</summary>
+    public override Texture2D UvWrapReferenceTexture => BasColor;
+
     /// <summary>Multiplicative tint applied to the texture color.</summary>
     public Color Tint { get; set; } = Color.White;
 
@@ -53,6 +56,9 @@ public class UnlitTextureMaterial : MaterialBase
         var worldViewProj = world * context.Frame.ViewProjection;
         shader.SetParameter(ShaderParameterNames.WorldViewProj, worldViewProj);
         shader.SetParameter(ShaderParameterNames.World, world);
+        DepthWarpShaderBinder.Bind(shader, in context);
+        // ADR-0324: the identity; the draw of a RenderItem writes the transform of the item after Bind.
+        UvTransformShaderBinder.BindIdentity(shader);
 
         // -- Material params --
         shader.SetParameter(ShaderParameterNames.TintColor, Tint.ToVector4());

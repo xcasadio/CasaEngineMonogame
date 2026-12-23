@@ -8,7 +8,9 @@
     "type": "Sequence",
     "actions": [
       {
-        "type": "FadeScreenFrames",
+        "type": "FadeScreen",
+        "duration_seconds": 0,
+        "blend_mode": "AlphaBlend",
         "from": [
           0,
           0,
@@ -21,16 +23,16 @@
           0,
           255
         ],
-        "frames": 0,
-        "layer": "AboveUI",
-        "blend_mode": "AlphaBlend"
+        "layer": "AboveUI"
       },
       {
         "type": "OpenScreen",
         "target": "FirstScreen"
       },
       {
-        "type": "FadeScreenFrames",
+        "type": "FadeScreen",
+        "duration_seconds": 1,
+        "blend_mode": "AlphaBlend",
         "from": [
           0,
           0,
@@ -41,18 +43,22 @@
           0,
           0,
           0,
-          0
+          255
         ],
-        "frames": 30,
         "layer": "AboveUI",
-        "blend_mode": "AlphaBlend"
+        "mask": "diagonal-mask",
+        "mask_from": 1,
+        "mask_to": 0,
+        "mask_softness": 0.15
       },
       {
-        "type": "WaitFrames",
-        "frames": 90
+        "type": "Wait",
+        "seconds": 1.5
       },
       {
-        "type": "FadeScreenFrames",
+        "type": "FadeScreen",
+        "duration_seconds": 0.5,
+        "blend_mode": "AlphaBlend",
         "from": [
           0,
           0,
@@ -65,9 +71,7 @@
           0,
           255
         ],
-        "frames": 30,
-        "layer": "AboveUI",
-        "blend_mode": "AlphaBlend"
+        "layer": "AboveUI"
       },
       {
         "type": "ChangeWorld",

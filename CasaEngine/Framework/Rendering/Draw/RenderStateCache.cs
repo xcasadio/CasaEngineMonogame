@@ -20,7 +20,7 @@ public sealed class RenderStateCache
     /// Returns <c>true</c> if any state actually changed.
     /// </summary>
     public bool Apply(GraphicsDevice device, in RenderItem item, RenderStats stats = null)
-        => Apply(device, item.Material, item.CompiledMaterial, null, null, null, null, stats);
+        => Apply(device, item.Material, item.CompiledMaterial, null, null, null, null, stats, useDepthBias: true);
 
     internal bool Apply(GraphicsDevice device, in RenderItem item, DepthStencilState depth, RasterizerState rasterizer, RenderStats stats)
         => Apply(device, item.Material, item.CompiledMaterial, null, depth, rasterizer, null, stats);
@@ -59,13 +59,18 @@ public sealed class RenderStateCache
         DepthStencilState depthOverride,
         RasterizerState rasterizerOverride,
         SamplerState samplerOverride,
-        RenderStats stats)
+        RenderStats stats,
+        bool useDepthBias = false)
     {
         bool changed = false;
 
         var blend     = blendOverride ?? compiledMaterial?.BlendState        ?? material.BlendState        ?? BlendState.Opaque;
         var depth     = depthOverride ?? compiledMaterial?.DepthStencilState ?? material.DepthStencilState ?? DepthStencilState.Default;
-        var raster    = rasterizerOverride ?? compiledMaterial?.RasterizerState ?? material.RasterizerState ?? RasterizerState.CullCounterClockwise;
+        // ADR-0329: a render item of a static mesh carries the depth bias of its material; the other callers (skinned path) do not.
+        var raster    = rasterizerOverride
+            ?? (useDepthBias
+                ? MaterialRasterizerStates.WithDepthBias(material, compiledMaterial)
+                : MaterialRasterizerStates.WithoutDepthBias(material, compiledMaterial));
         var sampler   = samplerOverride    ?? compiledMaterial?.SamplerState    ?? material.SamplerState    ?? SamplerState.AnisotropicClamp;
 
         if (!ReferenceEquals(blend, _currentBlend))

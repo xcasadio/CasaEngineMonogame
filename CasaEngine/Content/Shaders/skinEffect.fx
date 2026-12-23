@@ -156,6 +156,14 @@ BEGIN_CONSTANTS
     float ShadowFilterTaps _ps(c107) _cb(c97.y);
     float ShadowLinearDepthNear _ps(c107) _cb(c97.z);
     float ShadowLinearDepthScale _ps(c107) _cb(c97.w);
+    float FogMode;
+    float3 FogColor;
+    float4 FogDistanceParameters;
+    float4 FogHeightParameters;
+    // Depth warp (ADR-0322), written by DepthWarpShaderBinder at every draw: see DepthWarp.fxh.
+    float4 WarpEyeStrength;
+    float4 WarpForwardPivot;
+    float4 WarpViewProjRowY;
 
     // Material constants of the PBR techniques (RiggedModelDrawPbr*), written by LitPbrMaterial.Bind. The Blinn-Phong
     // techniques never read them. No slot is pinned: the compiler places them. The base colour is a display colour.
@@ -176,7 +184,7 @@ BEGIN_CONSTANTS
     // Both are display colours, mixed before DecodeColor. No slot is pinned. Only the lit techniques read them.
     float3 SkinnedBaseTintColor;
     float SkinnedBaseTintAmount;
-    // Per-component dissolve (ADR-0359): a value noise fixed to the body, read at the bind position, is compared with the amount. Under it
+    // Per-component dissolve (ADR-0386): a value noise fixed to the body, read at the bind position, is compared with the amount. Under it
     // the pixel is rejected; in the band [amount, amount + edge width) it takes the edge colour (a display colour, above 1 allowed).
     // SkinnedDissolveNoise is (scale, offset xyz): noise position = bind position * scale + offset. An amount of 0 disables the effect.
     // No slot is pinned. The lit and depth techniques read them; the normal and debug techniques do not.
@@ -204,6 +212,8 @@ END_CONSTANTS
 
 #define HAS_FORWARD_SHADOW_BINDINGS 1
 #include "ColorPipeline.fxh"
+#include "Fog.fxh"
+#include "DepthWarp.fxh"
 #include "Lighting.fxh"
 #include "Pbr.fxh"
 
@@ -274,7 +284,7 @@ float ComputeSkinnedCoverage(float primaryAlpha, float vertexAlpha, float2 uv)
     return saturate(coverage);
 }
 
-// Dissolve (ADR-0359). A fractional hash of a lattice cell, without sine (the dot-product hash family of D. Hoskins, "Hash without
+// Dissolve (ADR-0386). A fractional hash of a lattice cell, without sine (the dot-product hash family of D. Hoskins, "Hash without
 // Sine"), in [0, 1).
 float SkinnedDissolveHash(float3 cell)
 {
@@ -390,7 +400,7 @@ struct VsOutputSkinnedQuad
     float3 Position3D : TEXCOORD1;
     float3 Normal3D : TEXCOORD2;
     // The bind position of the vertex, before the bones (after the morph targets when a morphed buffer is drawn): the dissolve noise
-    // follows the body (ADR-0359).
+    // follows the body (ADR-0386).
     float3 BindPosition : TEXCOORD3;
 };
 
@@ -532,10 +542,12 @@ VsOutputSkinnedQuad VertexShaderRiggedModelDraw(VsInputSkinnedQuad input)
     output.BindPosition = input.Position;
     // World-space position and normal for lighting
     float4 worldPos = mul(pos, World);
-    output.Position3D = worldPos.xyz;
+    // The depth warp (DepthWarp.fxh) moves the shaded world position and the clip position by the same altitude shift.
+    float warpDeltaY = ComputeDepthWarpDeltaY(worldPos.xyz);
+    output.Position3D = worldPos.xyz + float3(0.0f, warpDeltaY, 0.0f);
     output.Normal3D = normalize(mul(norm, WorldInverseTranspose));
     // Clip-space: bone-space pos * WorldViewProj (cbuffer, pre-computed on C# side)
-    output.Position = mul(pos, WorldViewProj);
+    output.Position = ApplyDepthWarpToClip(mul(pos, WorldViewProj), warpDeltaY);
     return output;
 }
 
@@ -568,6 +580,9 @@ float4 PixelShaderRiggedModelDraw(VsOutputSkinnedQuad input, SKINNED_FRONT_FACE)
     color.rgb = ApplyShadowTint(color.rgb, MaterialEmissiveColor(), lightResult.ShadowFactor);
     color.rgb = lerp(color.rgb, DecodeColor(SkinnedTintColor), SkinnedTintAmount);
     color.rgb = ApplySkinnedDissolve(color.rgb, input.BindPosition);
+    // The fog (ADR-0321) blends after the per-component tint (ADR-0295) and before the premultiplication, so a tinted mesh is fogged
+    // like any other and a premultiplied output carries the fog scaled by the coverage.
+    color.rgb = ApplyFog(color.rgb, input.Position3D, 1.0f);
     if (SkinnedPremultiplyOutput > 0.5f)
     {
         color.rgb *= color.a;
@@ -591,9 +606,10 @@ VsOutputSkinnedQuad VertexShaderRiggedModelDrawDualQuaternion(VsInputSkinnedQuad
     output.TexureCoordinateA = input.TexureCoordinateA;
     output.BindPosition = input.Position;
     float4 worldPos = mul(pos, World);
-    output.Position3D = worldPos.xyz;
+    float warpDeltaY = ComputeDepthWarpDeltaY(worldPos.xyz);
+    output.Position3D = worldPos.xyz + float3(0.0f, warpDeltaY, 0.0f);
     output.Normal3D = normalize(mul(norm, WorldInverseTranspose));
-    output.Position = mul(pos, WorldViewProj);
+    output.Position = ApplyDepthWarpToClip(mul(pos, WorldViewProj), warpDeltaY);
     return output;
 }
 
@@ -654,6 +670,9 @@ float4 PixelShaderRiggedModelDrawPbr(VsOutputSkinnedQuad input, SKINNED_FRONT_FA
     color = ApplyShadowTint(color, emissive, lightResult.ShadowFactor);
     color = lerp(color, DecodeColor(SkinnedTintColor), SkinnedTintAmount);
     color = ApplySkinnedDissolve(color, input.BindPosition);
+    // The fog (ADR-0321) blends after the per-component tint (ADR-0295) and before the premultiplication, so a tinted mesh is fogged
+    // like any other and a premultiplied output carries the fog scaled by the coverage.
+    color = ApplyFog(color, input.Position3D, 1.0f);
     if (SkinnedPremultiplyOutput > 0.5f)
     {
         color *= coverage;
@@ -674,7 +693,8 @@ VsShadowDepthOutput VertexShaderRiggedModelShadowDepth(VsInputSkinnedQuad input)
     float3 norm;
     ApplyBoneTransforms(input, pos, norm);
 
-    float4 clipPosition = mul(pos, WorldViewProj);
+    // The depth warp (DepthWarp.fxh) shifts the clip position by the altitude shift of the skinned world position.
+    float4 clipPosition = ApplyDepthWarpToClip(mul(pos, WorldViewProj), ComputeDepthWarpDeltaY(mul(pos, World).xyz));
     output.Position = clipPosition;
     output.Depth = EncodeShadowDepth(clipPosition);
     output.TexureCoordinateA = input.TexureCoordinateA;
@@ -691,7 +711,8 @@ VsShadowDepthOutput VertexShaderRiggedModelShadowDepthDualQuaternion(VsInputSkin
     float3 norm;
     ApplyBoneDualQuaternionTransforms(input, pos, norm);
 
-    float4 clipPosition = mul(pos, WorldViewProj);
+    // The depth warp (DepthWarp.fxh) shifts the clip position by the altitude shift of the skinned world position.
+    float4 clipPosition = ApplyDepthWarpToClip(mul(pos, WorldViewProj), ComputeDepthWarpDeltaY(mul(pos, World).xyz));
     output.Position = clipPosition;
     output.Depth = EncodeShadowDepth(clipPosition);
     output.TexureCoordinateA = input.TexureCoordinateA;
@@ -740,7 +761,8 @@ VsSceneDepthOutput VertexShaderRiggedModelSceneDepth(VsInputSkinnedQuad input)
     float3 norm;
     ApplyBoneTransforms(input, pos, norm);
 
-    float4 clipPosition = mul(pos, WorldViewProj);
+    // The depth warp (DepthWarp.fxh) shifts the clip position by the altitude shift of the skinned world position.
+    float4 clipPosition = ApplyDepthWarpToClip(mul(pos, WorldViewProj), ComputeDepthWarpDeltaY(mul(pos, World).xyz));
     output.Position = clipPosition;
     output.TexureCoordinateA = input.TexureCoordinateA;
     output.ViewDepth = clipPosition.w;
@@ -757,7 +779,8 @@ VsSceneDepthOutput VertexShaderRiggedModelSceneDepthDualQuaternion(VsInputSkinne
     float3 norm;
     ApplyBoneDualQuaternionTransforms(input, pos, norm);
 
-    float4 clipPosition = mul(pos, WorldViewProj);
+    // The depth warp (DepthWarp.fxh) shifts the clip position by the altitude shift of the skinned world position.
+    float4 clipPosition = ApplyDepthWarpToClip(mul(pos, WorldViewProj), ComputeDepthWarpDeltaY(mul(pos, World).xyz));
     output.Position = clipPosition;
     output.TexureCoordinateA = input.TexureCoordinateA;
     output.ViewDepth = clipPosition.w;

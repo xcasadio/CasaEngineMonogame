@@ -206,7 +206,7 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
 
     /// <summary>
     /// Submits the current picture to <paramref name="renderer"/> when this film is a view background whose entity is visible in
-    /// the hierarchy (ADR-0256: itself and its parents; at the drawn step for an entity drawn on a render clock, ADR-0351).
+    /// the hierarchy (ADR-0256: itself and its parents; at the drawn step for an entity drawn on a render clock, ADR-0378).
     /// Called by the world at the start of the draw of each view. Returns whether it submitted.
     /// </summary>
     internal bool TrySubmitBackground(ViewBackgroundRendererComponent renderer)

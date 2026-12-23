@@ -1,4 +1,4 @@
-# Display rate (ADR-0322)
+# Display rate (ADR-0349)
 
 > **Status:** Implemented
 > **Verified against:** `17034bc61`
@@ -26,7 +26,7 @@ game.ApplyDisplaySettings(current.WithVSync(false).WithRate(rate));
 - `GetDisplaySettings().Rate` always holds the current rate, as it was applied (the cap included while a fixed step does not use it); applying it again reports no change. Settings built with the four-value constructor have no rate: applying them changes the size, full screen and vertical sync only.
 - The change is immediate and does not reset the graphics device. With `persistToProjectSettings` (the default) the rate is also stored in the project settings.
 - With a variable step and a cap, the game waits after each presented frame for the next deadline: sleeps of 1 ms while 2 ms or more remain, then yields, as MonoGame's fixed step does. The average rate is the cap; a single frame may end late when the system timer sleeps longer.
-- Logic that runs at its own steps and is drawn interpolated (ADR-0323, [render-interpolation.md](render-interpolation.md)) stays smooth in every mode.
+- Logic that runs at its own steps and is drawn interpolated (ADR-0350, [render-interpolation.md](render-interpolation.md)) stays smooth in every mode.
 
 ## Files
 

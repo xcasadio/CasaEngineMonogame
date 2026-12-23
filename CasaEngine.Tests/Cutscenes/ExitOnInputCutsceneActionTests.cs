@@ -117,7 +117,7 @@ public sealed class ExitOnInputCutsceneActionTests
     public void AnUnresolvedWatch_FailsThePlayWithTheReason()
     {
         var rig = new Rig();
-        rig.Play(Cutscene("Start", Arm("exit", "unknown-cutscene"), new WaitFramesCutsceneActionData { Frames = 5 }));
+        rig.Play(Cutscene("Start", Arm("exit", "unknown-cutscene"), new WaitCutsceneActionData { Seconds = 5f }));
 
         rig.RunFrame(false);
 
@@ -226,7 +226,7 @@ public sealed class ExitOnInputCutsceneActionTests
         var rig = new Rig();
         var start = new SequenceCutsceneActionData();
         start.Actions.Add(Arm("first", "next-first"));
-        start.Actions.Add(new WaitFramesCutsceneActionData { Frames = 2 });
+        start.Actions.Add(new WaitCutsceneActionData { Seconds = 2f });
         start.Actions.Add(Arm("second", "next-second"));
         start.Actions.Add(Loop());
         rig.Play(new CutsceneAsset { Name = "Start", RootAction = start });
@@ -277,7 +277,7 @@ public sealed class ExitOnInputCutsceneActionTests
         var rig = new Rig();
         var root = new SequenceCutsceneActionData();
         root.Actions.Add(Arm("exit", "next"));
-        root.Actions.Add(new WaitFramesCutsceneActionData { Frames = 2 });
+        root.Actions.Add(new WaitCutsceneActionData { Seconds = 2f });
         if (end == "Failed")
         {
             root.Actions.Add(new HideSpriteCutsceneActionData { EntityName = "Missing" });
@@ -301,7 +301,7 @@ public sealed class ExitOnInputCutsceneActionTests
         }
         else if (end == "Replaced")
         {
-            rig.World.CutsceneDirector.Play(Cutscene("Other", new WaitFramesCutsceneActionData { Frames = 9 }));
+            rig.World.CutsceneDirector.Play(Cutscene("Other", new WaitCutsceneActionData { Seconds = 9f }));
         }
 
         rig.RunFrames(3, down: false);
@@ -344,7 +344,7 @@ public sealed class ExitOnInputCutsceneActionTests
             keyboard,
             new MouseManager(),
             new GamePadManager(),
-            Cutscene("next", new WaitFramesCutsceneActionData { Frames = 1 }));
+            Cutscene("next", new WaitCutsceneActionData { Seconds = 1f }));
         var run = watch.Run();
         for (int i = 0; i < 20; i++)
         {
@@ -366,6 +366,7 @@ public sealed class ExitOnInputCutsceneActionTests
     private static string Property(CutsceneReadOnlyActionNode node, string name)
         => node.Properties.Single(property => property.Name == name).Value;
 
+    // One second per update, so that a Wait of N seconds lasts N updates.
     private static CoroutineUpdateContext Context(long update) => new(1f, 1f, 1f, update);
 
     private static ExitOnInputCutsceneActionData Arm(string input, string next)
@@ -378,7 +379,7 @@ public sealed class ExitOnInputCutsceneActionTests
     private static RepeatCutsceneActionData Loop()
     {
         var repeat = new RepeatCutsceneActionData { Count = 0 };
-        repeat.Actions.Add(new WaitFramesCutsceneActionData { Frames = 1 });
+        repeat.Actions.Add(new WaitCutsceneActionData { Seconds = 1f });
         return repeat;
     }
 

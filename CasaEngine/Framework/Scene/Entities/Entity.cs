@@ -221,7 +221,7 @@ public class Entity : ObjectBase
     public bool IsVisibleInHierarchy { get; internal set; } = true;
 
     /// <summary>
-    /// The visibility in the hierarchy to draw (ADR-0351): for each entity of the chain whose root is drawn on a render clock
+    /// The visibility in the hierarchy to draw (ADR-0378): for each entity of the chain whose root is drawn on a render clock
     /// whose scope is open, its visibility at the drawn step, captured with its root; for the others, <see cref="IsVisible"/>.
     /// Without any such entity in the chain, <see cref="IsVisibleInHierarchy"/>. Read by the draw paths only: the logic and the
     /// notifications (<c>OnVisibilityChanged</c>) keep <see cref="IsVisibleInHierarchy"/>. Allocates nothing, and reads only
@@ -1102,6 +1102,44 @@ public class Entity : ObjectBase
         return false;
     }
 
+    /// <summary>
+    /// Tells every component of this entity (the list, the root component and the scene components under them, each one
+    /// once) that the entity was translated by <paramref name="offset"/> as part of a group shift (ADR-0323), after the
+    /// transforms of the whole group were translated. The entities under this one are not visited: the world visits each of
+    /// them itself.
+    /// </summary>
+    internal void NotifyShifted(Vector3 offset)
+    {
+        var visited = new HashSet<EntityComponent>();
+        for (int i = 0; i < _components.Count; i++)
+        {
+            NotifyShifted(_components[i], offset, visited);
+        }
+
+        if (RootComponent != null)
+        {
+            NotifyShifted(RootComponent, offset, visited);
+        }
+    }
+
+    private static void NotifyShifted(EntityComponent component, Vector3 offset, HashSet<EntityComponent> visited)
+    {
+        if (!visited.Add(component))
+        {
+            return;
+        }
+
+        component.OnEntityShifted(offset);
+
+        if (component is SceneComponent sceneComponent)
+        {
+            for (int i = 0; i < sceneComponent.Children.Count; i++)
+            {
+                NotifyShifted(sceneComponent.Children[i], offset, visited);
+            }
+        }
+    }
+
     public void ClearBoundingBoxDirty()
     {
         RootComponent?.ClearBoundingBoxDirtyRecursive();
@@ -1281,7 +1319,7 @@ public class Entity : ObjectBase
     /// <summary>
     /// Draws the components and the child entities of this entity. An entity that is not active in a world
     /// (<see cref="IsActiveInWorld"/>) or not visible in the hierarchy (<see cref="IsDrawnVisibleInHierarchy"/>: itself or a
-    /// parent is hidden, at the drawn step for an entity drawn on a render clock, ADR-0351) is not drawn, nor are its children
+    /// parent is hidden, at the drawn step for an entity drawn on a render clock, ADR-0378) is not drawn, nor are its children
     /// and its gameplay proxy (ADR-0256).
     /// </summary>
     public void Draw(float elapsedTime)

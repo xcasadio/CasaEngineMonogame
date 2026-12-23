@@ -152,6 +152,20 @@ BEGIN_CONSTANTS
     float ShadowFilterTaps _ps(c107) _cb(c97.y);
     float ShadowLinearDepthNear _ps(c107) _cb(c97.z);
     float ShadowLinearDepthScale _ps(c107) _cb(c97.w);
+    float FogMode;
+    float3 FogColor;
+    float4 FogDistanceParameters;
+    float4 FogHeightParameters;
+    // Depth warp (ADR-0322), written by DepthWarpShaderBinder at every draw: see DepthWarp.fxh.
+    float4 WarpEyeStrength;
+    float4 WarpForwardPivot;
+    float4 WarpViewProjRowY;
+
+    // The texture coordinate transform (ADR-0324), written at every draw: see UvTransform.fxh.
+    float4 UvTransform = float4(1, 1, 0, 0);
+    // The wrap sub-rectangle (ADR-0325), written at every draw: UvWrapRect xy min, zw size (zero = off); UvWrapClamp xy lower, zw upper bound.
+    float4 UvWrapRect;
+    float4 UvWrapClamp;
 
     float4x4 World _vs(c34) _cb(c33);
     float3x3 WorldInverseTranspose _vs(c38) _cb(c37);
@@ -165,6 +179,9 @@ END_CONSTANTS
 
 
 #include "ColorPipeline.fxh"
+#include "Fog.fxh"
+#include "DepthWarp.fxh"
+#include "UvTransform.fxh"
 
 #define HAS_ENVIRONMENT_BINDINGS 1
 #define HAS_FORWARD_SHADOW_BINDINGS 1
@@ -285,7 +302,7 @@ VSOutputTx VSBasicTx(VSInputTx vin)
     CommonVSOutput cout = ComputeCommonVSOutput(vin.Position);
     SetCommonVSOutputParams;
     
-    vout.TexCoord = vin.TexCoord;
+    vout.TexCoord = ApplyUvTransform(vin.TexCoord);
 
     return vout;
 }
@@ -299,7 +316,7 @@ VSOutputTx VSBasicTxVc(VSInputTxVc vin)
     CommonVSOutput cout = ComputeCommonVSOutput(vin.Position);
     SetCommonVSOutputParams;
     
-    vout.TexCoord = vin.TexCoord;
+    vout.TexCoord = ApplyUvTransform(vin.TexCoord);
     vout.Diffuse *= DecodeColor4(vin.Color);
     
     return vout;
@@ -340,7 +357,7 @@ VSOutputTx VSBasicVertexLightingTx(VSInputNmTx vin)
     CommonVSOutput cout = ComputeCommonVSOutputWithLighting(vin.Position, vin.Normal, 3);
     SetCommonVSOutputParams;
     
-    vout.TexCoord = vin.TexCoord;
+    vout.TexCoord = ApplyUvTransform(vin.TexCoord);
 
     return vout;
 }
@@ -354,7 +371,7 @@ VSOutputTx VSBasicVertexLightingTxVc(VSInputNmTxVc vin)
     CommonVSOutput cout = ComputeCommonVSOutputWithLighting(vin.Position, vin.Normal, 3);
     SetCommonVSOutputParams;
     
-    vout.TexCoord = vin.TexCoord;
+    vout.TexCoord = ApplyUvTransform(vin.TexCoord);
     vout.Diffuse *= DecodeColor4(vin.Color);
     
     return vout;
@@ -395,7 +412,7 @@ VSOutputTx VSBasicOneLightTx(VSInputNmTx vin)
     CommonVSOutput cout = ComputeCommonVSOutputWithLighting(vin.Position, vin.Normal, 1);
     SetCommonVSOutputParams;
     
-    vout.TexCoord = vin.TexCoord;
+    vout.TexCoord = ApplyUvTransform(vin.TexCoord);
 
     return vout;
 }
@@ -409,7 +426,7 @@ VSOutputTx VSBasicOneLightTxVc(VSInputNmTxVc vin)
     CommonVSOutput cout = ComputeCommonVSOutputWithLighting(vin.Position, vin.Normal, 1);
     SetCommonVSOutputParams;
     
-    vout.TexCoord = vin.TexCoord;
+    vout.TexCoord = ApplyUvTransform(vin.TexCoord);
     vout.Diffuse *= DecodeColor4(vin.Color);
     
     return vout;
@@ -454,7 +471,7 @@ VSOutputPixelLightingTx VSBasicPixelLightingTx(VSInputNmTx vin)
     SetCommonVSOutputParamsPixelLighting;
     
     vout.Diffuse = float4(1, 1, 1, DiffuseColor.a);
-    vout.TexCoord = vin.TexCoord;
+    vout.TexCoord = ApplyUvTransform(vin.TexCoord);
 
     return vout;
 }
@@ -470,7 +487,7 @@ VSOutputPixelLightingTx VSBasicPixelLightingTxVc(VSInputNmTxVc vin)
     
     vout.Diffuse.rgb = DecodeColor(vin.Color.rgb);
     vout.Diffuse.a = vin.Color.a * DiffuseColor.a;
-    vout.TexCoord = vin.TexCoord;
+    vout.TexCoord = ApplyUvTransform(vin.TexCoord);
     
     return vout;
 }
@@ -487,6 +504,7 @@ float4 PSBasic(VSOutput pin) : SV_Target0
 // Pixel shader: texture.
 float4 PSBasicTx(VSOutputTx pin) : SV_Target0
 {
+    pin.TexCoord = ApplyUvWrap(pin.TexCoord);
     float4 color = SampleBaseTexture(pin.TexCoord) * pin.Diffuse;
     ApplyAlphaTest(color.a);
     return color;
@@ -509,6 +527,7 @@ float4 PSBasicVertexLighting(VSOutput pin) : SV_Target0
 // Pixel shader: vertex lighting + texture.
 float4 PSBasicVertexLightingTx(VSOutputTx pin) : SV_Target0
 {
+    pin.TexCoord = ApplyUvWrap(pin.TexCoord);
     float4 color = SampleBaseTexture(pin.TexCoord) * pin.Diffuse;
 
     ApplyAlphaTest(color.a);
@@ -551,6 +570,8 @@ float4 PSBasicPixelLighting(VSOutputPixelLighting pin) : SV_Target0
     float4 color = ShadePixelLighting(pin, shadowFactor);
     color.rgb = ApplyShadowTint(color.rgb, MaterialEmissiveColor(), shadowFactor);
 
+    color.rgb = ApplyFog(color.rgb, pin.PositionWS.xyz, 1.0f);
+
     return color;
 }
 
@@ -558,6 +579,7 @@ float4 PSBasicPixelLighting(VSOutputPixelLighting pin) : SV_Target0
 // Untinted pixel lighting + texture colour.
 float4 ShadePixelLightingTx(VSOutputPixelLightingTx pin, out float shadowFactor)
 {
+    pin.TexCoord = ApplyUvWrap(pin.TexCoord);
     float4 color = SampleBaseTexture(pin.TexCoord) * pin.Diffuse;
     
     float3 eyeVector = normalize(EyePosition - pin.PositionWS.xyz);
@@ -587,6 +609,8 @@ float4 PSBasicPixelLightingTx(VSOutputPixelLightingTx pin) : SV_Target0
     float4 color = ShadePixelLightingTx(pin, shadowFactor);
     color.rgb = ApplyShadowTint(color.rgb, MaterialEmissiveColor(), shadowFactor);
 
+    color.rgb = ApplyFog(color.rgb, pin.PositionWS.xyz, 1.0f);
+
     return color;
 }
 
@@ -612,6 +636,8 @@ float4 PSBasicPixelLightingOneLight(VSOutputPixelLighting pin) : SV_Target0
     AddSpecular(color, lightResult.Specular);
     color.rgb = ApplyShadowTint(color.rgb, MaterialEmissiveColor(), lightResult.ShadowFactor);
 
+    color.rgb = ApplyFog(color.rgb, pin.PositionWS.xyz, 1.0f);
+
     return color;
 }
 
@@ -619,6 +645,7 @@ float4 PSBasicPixelLightingOneLight(VSOutputPixelLighting pin) : SV_Target0
 // Pixel shader: pixel lighting + texture (one light only).
 float4 PSBasicPixelLightingTxOneLight(VSOutputPixelLightingTx pin) : SV_Target0
 {
+    pin.TexCoord = ApplyUvWrap(pin.TexCoord);
     float4 color = SampleBaseTexture(pin.TexCoord) * pin.Diffuse;
 
     float3 eyeVector = normalize(EyePosition - pin.PositionWS.xyz);
@@ -637,6 +664,8 @@ float4 PSBasicPixelLightingTxOneLight(VSOutputPixelLightingTx pin) : SV_Target0
     AddSpecular(color, lightResult.Specular);
     color.rgb = ApplyShadowTint(color.rgb, MaterialEmissiveColor(), lightResult.ShadowFactor);
 
+    color.rgb = ApplyFog(color.rgb, pin.PositionWS.xyz, 1.0f);
+
     return color;
 }
 
@@ -652,7 +681,7 @@ VSOutputPixelLightingTxTan VSBasicPixelLightingTxTan(VSInputNmTxTan vin)
     vout.PositionWS = float4(cout.Pos_ws, 1);
     vout.NormalWS = cout.Normal_ws;
     vout.Diffuse = float4(1, 1, 1, DiffuseColor.a);
-    vout.TexCoord = vin.TexCoord;
+    vout.TexCoord = ApplyUvTransform(vin.TexCoord);
     vout.TangentWS = normalize(mul(vin.Tangent.xyz, (float3x3)World));
     vout.BitangentWS = cross(vout.NormalWS, vout.TangentWS) * vin.Tangent.w;
 
@@ -672,7 +701,7 @@ VSOutputPixelLightingTxTan VSBasicPixelLightingTxTanVc(VSInputNmTxTanVc vin)
     vout.NormalWS = cout.Normal_ws;
     vout.Diffuse.rgb = DecodeColor(vin.Color.rgb);
     vout.Diffuse.a = vin.Color.a * DiffuseColor.a;
-    vout.TexCoord = vin.TexCoord;
+    vout.TexCoord = ApplyUvTransform(vin.TexCoord);
     vout.TangentWS = normalize(mul(vin.Tangent.xyz, (float3x3)World));
     vout.BitangentWS = cross(vout.NormalWS, vout.TangentWS) * vin.Tangent.w;
 
@@ -683,6 +712,7 @@ VSOutputPixelLightingTxTan VSBasicPixelLightingTxTanVc(VSInputNmTxTanVc vin)
 // Pixel shader: pixel lighting + texture + normal map.
 float4 PSBasicPixelLightingTxNorm(VSOutputPixelLightingTxTan pin) : SV_Target0
 {
+    pin.TexCoord = ApplyUvWrap(pin.TexCoord);
     float4 color = SampleBaseTexture(pin.TexCoord) * pin.Diffuse;
 
     // Sample normal map and unpack from [0,1] to [-1,1]
@@ -708,6 +738,8 @@ float4 PSBasicPixelLightingTxNorm(VSOutputPixelLightingTxTan pin) : SV_Target0
     AddSpecular(color, lightResult.Specular);
     color.rgb = ApplyShadowTint(color.rgb, MaterialEmissiveColor(), lightResult.ShadowFactor);
 
+    color.rgb = ApplyFog(color.rgb, pin.PositionWS.xyz, 1.0f);
+
     return color;
 }
 
@@ -720,6 +752,8 @@ float4 PSBasicPixelLightingReflection(VSOutputPixelLighting pin) : SV_Target0
     float3 eyeVector = normalize(EyePosition - pin.PositionWS.xyz);
     float3 worldNormal = normalize(pin.NormalWS);
     color.rgb = ApplyReflectionContributionWithShadowTint(color.rgb, MaterialEmissiveColor(), ComputeReflectionContribution(eyeVector, worldNormal), shadowFactor);
+
+    color.rgb = ApplyFog(color.rgb, pin.PositionWS.xyz, 1.0f);
 
     return color;
 }
@@ -734,12 +768,15 @@ float4 PSBasicPixelLightingTxReflection(VSOutputPixelLightingTx pin) : SV_Target
     float3 worldNormal = normalize(pin.NormalWS);
     color.rgb = ApplyReflectionContributionWithShadowTint(color.rgb, MaterialEmissiveColor(), ComputeReflectionContribution(eyeVector, worldNormal), shadowFactor);
 
+    color.rgb = ApplyFog(color.rgb, pin.PositionWS.xyz, 1.0f);
+
     return color;
 }
 
 
 float4 PSBasicPixelLightingTxNormReflection(VSOutputPixelLightingTxTan pin) : SV_Target0
 {
+    pin.TexCoord = ApplyUvWrap(pin.TexCoord);
     float4 color = SampleBaseTexture(pin.TexCoord) * pin.Diffuse;
 
     float3 normalMap = SAMPLE_TEXTURE(NormalTexture, pin.TexCoord).rgb * 2.0 - 1.0;
@@ -763,6 +800,8 @@ float4 PSBasicPixelLightingTxNormReflection(VSOutputPixelLightingTxTan pin) : SV
     ApplyAlphaTest(color.a);
     AddSpecular(color, lightResult.Specular);
     color.rgb = ApplyReflectionContributionWithShadowTint(color.rgb, MaterialEmissiveColor(), ComputeReflectionContribution(eyeVector, worldNormal), lightResult.ShadowFactor);
+
+    color.rgb = ApplyFog(color.rgb, pin.PositionWS.xyz, 1.0f);
 
     return color;
 }

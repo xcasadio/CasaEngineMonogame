@@ -3,7 +3,7 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Framework.Effects;
 
 /// <summary>
-/// The samples of a trail element (ADR-0353): the world positions of its base and tip and the time of the effect at each sample,
+/// The samples of a trail element (ADR-0380): the world positions of its base and tip and the time of the effect at each sample,
 /// in a ring allocated once. The logic keeps the last <see cref="MaxSamples"/> samples; the ring holds one more, so that the
 /// view of the step before the last commit (<see cref="EffectTrailView"/>) stays readable after the next sample.
 /// </summary>
@@ -49,7 +49,7 @@ internal sealed class EffectTrailSamples
 
     /// <summary>
     /// <paramref name="view"/> without the samples overwritten or forgotten since it was taken: the ring keeps one sample more than
-    /// the logic, so the view of the step before the last commit stays whole after one new sample (ADR-0353).
+    /// the logic, so the view of the step before the last commit stays whole after one new sample (ADR-0380).
     /// </summary>
     public EffectTrailView Readable(EffectTrailView view)
     {

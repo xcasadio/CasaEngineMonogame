@@ -7,6 +7,7 @@ using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Rendering.Depth;
+using CasaEngine.Framework.Rendering.ScreenEffects;
 using CasaEngine.Tests.ContentBrowser;
 using CasaEngine.Tests.Editor.Inspector;
 using Microsoft.Xna.Framework;
@@ -220,7 +221,8 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
         rig.Property<float>("fade_in_seconds");
         rig.Property<bool>("crossfade");
 
-        // The three channels of the fade are one colour property; the duration and the blend mode follow.
+        // The three channels of the fade are one colour property; the duration and the blend mode follow, then the six
+        // keys of the explicit form (ADR-0340) and the five keys of a transition through a mask (ADR-0343).
         rig.Add<FadeScreenCutsceneActionData>(CutsceneActionTypes.FadeScreen);
         rig.Property<Color>("r,g,b");
         Assert.False(rig.Has("r"));
@@ -228,7 +230,13 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
         Assert.False(rig.Has("b"));
         rig.Property<float>("duration_seconds");
         rig.Property<SpriteBlendMode>("blend_mode");
-        Assert.Equal(3, rig.PropertyCount());
+        foreach (string key in new[] { "from", "to", "layer", "wipe_edge", "wipe_from", "wipe_to", "mask", "mask_from", "mask_to", "mask_softness" })
+        {
+            Assert.True(rig.Has(key), key);
+        }
+
+        rig.Property<bool>("mask_invert");
+        Assert.Equal(14, rig.PropertyCount());
 
         // A nullable value shows its default and is not overridden until the action holds a value; a nullable number shows no value.
         rig.Add<ShowSpriteCutsceneActionData>(CutsceneActionTypes.ShowSprite);
@@ -236,6 +244,35 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
         Assert.False(rig.Property<float?>("x").CanResetToDefault);
         Assert.Null(rig.Property<float?>("x").GetValue());
         Assert.False(rig.Property<string>("sprite").CanResetToDefault);
+    }
+
+    [Fact]
+    public void AnOptionalEnumeration_ShowsNone_WhileUnset_AndNoneClearsIt()
+    {
+        var rig = Open();
+        var fade = rig.Add<FadeScreenCutsceneActionData>(CutsceneActionTypes.FadeScreen);
+        var wipeEdge = rig.Property<CutsceneChoice>("wipe_edge");
+
+        // Unset: the list shows "(none)", not the first name of the enumeration, and the label is not bold.
+        Assert.Null(fade.WipeEdge);
+        Assert.Equal("(none)", wipeEdge.GetValue().Label);
+        Assert.False(wipeEdge.IsOverridden);
+        Assert.Equal(
+            new[] { "(none)", "Left", "Right", "Top", "Bottom" },
+            ((ICutsceneChoiceSource)wipeEdge).Choices.Select(choice => choice.Label).ToArray());
+
+        ClearHistory();
+        Assert.True(wipeEdge.TrySetValue(new CutsceneChoice("Top", "Top")));
+        Assert.Equal(ScreenWipeEdge.Top, fade.WipeEdge);
+        Assert.Equal("Top", wipeEdge.GetValue().Label);
+        Assert.True(wipeEdge.IsOverridden);
+
+        Assert.True(wipeEdge.TrySetValue(new CutsceneChoice("(none)", string.Empty)));
+        Assert.Null(fade.WipeEdge);
+        Assert.Equal("(none)", wipeEdge.GetValue().Label);
+
+        // The layer, another optional enumeration, follows the same rule.
+        Assert.Equal("(none)", rig.Property<CutsceneChoice>("layer").GetValue().Label);
     }
 
     [Fact]

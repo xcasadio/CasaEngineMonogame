@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.Remote.Protocol;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.EditorServices;
@@ -60,14 +61,19 @@ internal static class EditorRemoteMaterialCommands
 
         registry.Register(new EditorRemoteCommand(
             "material.get",
-            "Opens a material in its panel and reads its properties: key, type, effective value, whether it is set locally, bounds and enum options.",
+            "Opens a material in its panel and reads its properties (key, type, effective value, whether it is set locally, bounds and enum options) and its render states (render_states: blend, depth-stencil, rasterizer and sampler state names, depth bias terms).",
             "{\"type\":\"object\",\"properties\":{\"asset\":" + AssetArgument + "},\"required\":[\"asset\"],\"additionalProperties\":false}",
             readOnly: true,
             destructive: false,
             call =>
             {
                 RemoteAssetReference asset = OpenMaterial(call, host);
-                call.Succeed(new { asset_id = asset.Info.Id, properties = host.GetMaterialProperties(asset.Info.Id) });
+                call.Succeed(new
+                {
+                    asset_id = asset.Info.Id,
+                    properties = host.GetMaterialProperties(asset.Info.Id),
+                    render_states = ToResult(host.GetMaterialRenderStates(asset.Info.Id)),
+                });
             }));
 
         registry.Register(new EditorRemoteCommand(
@@ -88,6 +94,33 @@ internal static class EditorRemoteMaterialCommands
                 }
 
                 call.Succeed(new { asset_id = asset.Info.Id, property });
+            }));
+
+        registry.Register(new EditorRemoteCommand(
+            "material.set_render_states",
+            "Sets render states of a material through the material panel's undo history, as one entry (history.undo with context = the material id): blend_state, depth_stencil_state, rasterizer_state, sampler_state (names of the material asset), depth_bias in [-1, 1] and slope_scale_depth_bias in [-100, 100] (a negative bias brings the surface closer to the camera; one unit depends on the graphics backend). At least one; the others keep their value. Nothing changes when one is refused.",
+            "{\"type\":\"object\",\"properties\":{\"asset\":" + AssetArgument + ",\"blend_state\":{\"type\":\"string\"},\"depth_stencil_state\":{\"type\":\"string\"},\"rasterizer_state\":{\"type\":\"string\"},\"sampler_state\":{\"type\":\"string\"},\"depth_bias\":{\"type\":\"number\",\"minimum\":-1,\"maximum\":1},\"slope_scale_depth_bias\":{\"type\":\"number\",\"minimum\":-100,\"maximum\":100}},\"required\":[\"asset\"],\"additionalProperties\":false}",
+            readOnly: false,
+            destructive: false,
+            call =>
+            {
+                RequireEditable(host);
+                MaterialAssetInspectorPanel.RenderStateSnapshot requested = ReadRenderStateArguments(call, out bool any);
+                if (!any)
+                {
+                    throw new EditorRemoteArgumentException("Give at least one render state.");
+                }
+
+                RemoteAssetReference asset = OpenMaterial(call, host);
+                MaterialAssetInspectorPanel.RenderStateSnapshot current = host.GetMaterialRenderStates(asset.Info.Id)
+                    ?? throw new EditorRemoteRefusedException(RemoteErrorReasons.Failed, $"'{asset.Info.FileName}' is not open: see logs.read.");
+                MaterialAssetInspectorPanel.RenderStateSnapshot next = Merge(call, requested, current);
+                if (!host.TrySetMaterialRenderStates(asset.Info.Id, next, out string error))
+                {
+                    throw new EditorRemoteArgumentException(error);
+                }
+
+                call.Succeed(new { asset_id = asset.Info.Id, render_states = ToResult(host.GetMaterialRenderStates(asset.Info.Id)) });
             }));
 
         registry.Register(new EditorRemoteCommand(
@@ -233,6 +266,94 @@ internal static class EditorRemoteMaterialCommands
             default:
                 throw new EditorRemoteArgumentException("A value is a number, true/false, a string or an array of up to 4 numbers.");
         }
+    }
+
+    /// <summary>Bound of <c>depth_bias</c> (ADR-0331): one unit moves a surface by 0.5 to 2 of the window depth range on the backends measured.</summary>
+    public const float MaxDepthBias = 1.0f;
+
+    /// <summary>Bound of <c>slope_scale_depth_bias</c> (ADR-0331).</summary>
+    public const float MaxSlopeScaleDepthBias = 100.0f;
+
+    /// <summary>
+    /// The render states given to <c>material.set_render_states</c>, checked (ADR-0331): names among the allowed names of
+    /// <see cref="MaterialAsset"/>, bias terms finite and within their bounds. Missing states are left empty (null names, 0).
+    /// </summary>
+    internal static MaterialAssetInspectorPanel.RenderStateSnapshot ReadRenderStateArguments(EditorRemoteCall call, out bool any)
+    {
+        string blend = ReadStateName(call, "blend_state", MaterialBase.BlendStateNames);
+        string depthStencil = ReadStateName(call, "depth_stencil_state", MaterialBase.DepthStencilStateNames);
+        string rasterizer = ReadStateName(call, "rasterizer_state", MaterialBase.RasterizerStateNames);
+        string sampler = ReadStateName(call, "sampler_state", MaterialBase.SamplerStateNames);
+        float depthBias = ReadBiasTerm(call, "depth_bias", MaxDepthBias);
+        float slopeScale = ReadBiasTerm(call, "slope_scale_depth_bias", MaxSlopeScaleDepthBias);
+        any = blend != null || depthStencil != null || rasterizer != null || sampler != null
+            || call.HasArgument("depth_bias") || call.HasArgument("slope_scale_depth_bias");
+        return new MaterialAssetInspectorPanel.RenderStateSnapshot(blend, depthStencil, rasterizer, sampler, depthBias, slopeScale);
+    }
+
+    private static MaterialAssetInspectorPanel.RenderStateSnapshot Merge(
+        EditorRemoteCall call,
+        MaterialAssetInspectorPanel.RenderStateSnapshot requested,
+        MaterialAssetInspectorPanel.RenderStateSnapshot current)
+        => new(
+            requested.BlendState ?? current.BlendState,
+            requested.DepthStencilState ?? current.DepthStencilState,
+            requested.RasterizerState ?? current.RasterizerState,
+            requested.SamplerState ?? current.SamplerState,
+            call.HasArgument("depth_bias") ? requested.DepthBias : current.DepthBias,
+            call.HasArgument("slope_scale_depth_bias") ? requested.SlopeScaleDepthBias : current.SlopeScaleDepthBias);
+
+    private static object ToResult(MaterialAssetInspectorPanel.RenderStateSnapshot? states)
+        => states is not { } value
+            ? null
+            : new
+            {
+                blend_state = value.BlendState,
+                depth_stencil_state = value.DepthStencilState,
+                rasterizer_state = value.RasterizerState,
+                sampler_state = value.SamplerState,
+                depth_bias = value.DepthBias,
+                slope_scale_depth_bias = value.SlopeScaleDepthBias,
+            };
+
+    private static string ReadStateName(EditorRemoteCall call, string name, IReadOnlyList<string> allowed)
+    {
+        string value = call.GetOptionalString(name, 64);
+        if (value == null)
+        {
+            return null;
+        }
+
+        for (int i = 0; i < allowed.Count; i++)
+        {
+            if (string.Equals(allowed[i], value, StringComparison.OrdinalIgnoreCase))
+            {
+                return allowed[i];
+            }
+        }
+
+        throw new EditorRemoteArgumentException($"'{value}' is not a value of '{name}'. Allowed values: {string.Join(", ", allowed)}.");
+    }
+
+    private static float ReadBiasTerm(EditorRemoteCall call, string name, float bound)
+    {
+        if (!call.HasArgument(name))
+        {
+            return 0f;
+        }
+
+        JsonElement value = call.GetArgument(name);
+        if (value.ValueKind != JsonValueKind.Number || !value.TryGetDouble(out double number) || !double.IsFinite(number))
+        {
+            throw new EditorRemoteArgumentException($"Argument '{name}' must be a finite number.");
+        }
+
+        if (number < -bound || number > bound)
+        {
+            throw new EditorRemoteArgumentException(string.Create(CultureInfo.InvariantCulture, $"'{name}' must be within [{-bound}, {bound}]."));
+        }
+
+        return (float)number;
     }
 
     private static string CheckNumber(MaterialPropertyDefinition definition, float number)

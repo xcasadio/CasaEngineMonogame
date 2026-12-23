@@ -524,8 +524,10 @@ public sealed class CutsceneTimelineProjectionTests
     [Fact]
     public void Frames_AreConvertedAtSixtyPerSecond_AndEstimated()
     {
+#pragma warning disable CS0618 // The deprecated frame actions (ADR-0341) stay editable.
         var wait = new WaitFramesCutsceneActionData { Frames = 30 };
         var fade = new FadeScreenFramesCutsceneActionData { Frames = 60 };
+#pragma warning restore CS0618
 
         var layout = CutsceneTimelineProjection.Build(Sequence(wait, fade));
 

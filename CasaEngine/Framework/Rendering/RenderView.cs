@@ -244,6 +244,12 @@ public sealed class RenderView
     internal bool PixelPerfectWarningLogged { get; set; }
 
     /// <summary>
+    /// Set once <see cref="RenderPipeline"/> has reported that it ignores a <c>LinearHdr</c> request on this view, drawn in two
+    /// resolutions with the legacy colour pipeline only (ADR-0333 D9), so the warning is logged once per view.
+    /// </summary>
+    internal bool LayeredLinearHdrWarningLogged { get; set; }
+
+    /// <summary>
     /// Aggregated render statistics for the last completed render of this view.
     /// Reset by <see cref="RenderPipeline"/> before each rendered frame.
     /// </summary>

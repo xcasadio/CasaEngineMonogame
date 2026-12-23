@@ -27,10 +27,6 @@ public sealed class CutsceneSaveFingerprintTests
             "631947aa095dd0592a46e62ac10e18ac259f67554270f311bfd340d88e2772fc"];
         yield return ["Projects/SpriteCutsceneSample/Cutscenes/loop.cutscene",
             "1a32301651ac5e2e4e58344aa357ed3bb88f1b56a24caa7141d788492f499edf"];
-        yield return ["Projects/TimedScreenSample/Cutscenes/first.cutscene",
-            "984681b179ea06f6a162155d93130a42a98c2942380b74d445c226a5434da341"];
-        yield return ["Projects/TimedScreenSample/Cutscenes/second.cutscene",
-            "a0426cc7789a92e468f2e42d22bedc3c34c6ee6938222487b040a7dea3291521"];
         yield return ["Projects/VideoSample/Cutscenes/play.cutscene",
             "5f3cb2dcf38d5a8eba092fd5998bf07f666daf728aeada83876d0bdc96edaf79"];
         yield return ["Projects/VideoSpriteExitSample/Cutscenes/end.cutscene",
@@ -47,10 +43,13 @@ public sealed class CutsceneSaveFingerprintTests
             "8ae9742f1cd676e5de149057a2e5c9da5a13d4a7fc3024ef9bec9c93ec91eb60"];
     }
 
+    // The two cutscenes of Projects/TimedScreenSample left the table when their content was rewritten in seconds with the
+    // explicit form of FadeScreen (ADR-0340): they are no longer files of before the At action. Their save is covered by
+    // the round trips of SecondsFadeCutsceneActionTests and by TimedScreenSampleDataTests.
     [Fact]
-    public void TheTableHoldsTheFourteenFilesOfBeforeTheAtAction()
+    public void TheTableHoldsTheTwelveFilesOfBeforeTheAtActionThatKeptTheirContent()
     {
-        Assert.Equal(14, Fingerprints().Count());
+        Assert.Equal(12, Fingerprints().Count());
     }
 
     [Theory]

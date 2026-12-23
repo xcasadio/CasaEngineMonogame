@@ -5,7 +5,7 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Framework.Effects;
 
 /// <summary>
-/// Checks a <see cref="VisualEffectAsset"/> before it is played or saved (ADR-0324): every problem is reported with the path of
+/// Checks a <see cref="VisualEffectAsset"/> before it is played or saved (ADR-0351): every problem is reported with the path of
 /// the offending part (<c>elements[1].tracks.scale.keys[2]</c>) and a message that says what is wrong. The problems the loader
 /// found in the file (<see cref="VisualEffectAsset.LoadErrors"/>) are reported first. The asset ids an element names are not
 /// looked up here (the validator does not know the catalog); roles are not checked against a cutscene (the effect does not
@@ -13,7 +13,7 @@ namespace CasaEngine.Framework.Effects;
 /// </summary>
 public static class VisualEffectValidator
 {
-    /// <summary>The play parameter that carries the seed of the play (ADR-0324 P11): it cannot be declared.</summary>
+    /// <summary>The play parameter that carries the seed of the play (ADR-0351 P11): it cannot be declared.</summary>
     public const string SeedParameterName = "seed";
 
     public static VisualEffectValidationResult Validate(VisualEffectAsset asset)
@@ -87,7 +87,7 @@ public static class VisualEffectValidator
         }
     }
 
-    // ADR-0358: a target, a law and its bounds, and the candidate joints.
+    // ADR-0385: a target, a law and its bounds, and the candidate joints.
     private static void ValidateBoneWalks(VisualEffectAsset asset, VisualEffectValidationResult result)
     {
         for (int index = 0; index < asset.BoneWalks.Count; index++)
@@ -289,7 +289,7 @@ public static class VisualEffectValidator
         ValidateTracks(asset, element, path, result);
     }
 
-    // ADR-0357: a grid of cells, a cadence and pages made of whole blocks of cells.
+    // ADR-0384: a grid of cells, a cadence and pages made of whole blocks of cells.
     private static void ValidateMeshFlipbook(VisualEffectMeshFlipbook flipbook, string path, VisualEffectValidationResult result)
     {
         if (!double.IsFinite(flipbook.FramesPerSecond) || flipbook.FramesPerSecond <= 0.0)
@@ -401,7 +401,7 @@ public static class VisualEffectValidator
         }
     }
 
-    // ADR-0353: a trail follows a single target, optionally one of its bones; it takes no anchor from the action.
+    // ADR-0380: a trail follows a single target, optionally one of its bones; it takes no anchor from the action.
     private static void ValidateTrailAnchor(EffectAnchorData? anchor, string path, VisualEffectValidationResult result)
     {
         if (anchor == null)
@@ -580,7 +580,7 @@ public static class VisualEffectValidator
             }
         }
 
-        // ADR-0358: without a bone, the two options read the rigid axes of the root of the single target.
+        // ADR-0385: without a bone, the two options read the rigid axes of the root of the single target.
         if (anchor.RequiresBonePose && !anchor.HasSingleTarget)
         {
             result.AddError(path, "inherit_bone_rotation and offset_in_bone_space need a single target, with or without a bone.");

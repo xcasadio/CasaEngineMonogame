@@ -25,7 +25,7 @@ Avec le focus dans l'inspecteur, Ctrl+Z annule et Ctrl+Y ou Ctrl+Maj+Z rétablit
 |---|---|
 | D1 | Les trois raccourcis utilisent l'historique existant du document actif depuis l'inspecteur hors saisie ; l'annulation locale du texte garde la priorité pendant la saisie. |
 | D2 | Le contrôle de propriété distingue la transaction de saisie du focus dans MGUI (T1) ; le moteur adapte seulement la garde des trois raccourcis d'historique (T2). Menu ou modal et zones de saisie ordinaires, dont la recherche, conservent leur capture. |
-| D3 | Deux commits d'exécution, un par dépôt et par tâche, après les commits du plan. ADR-0047 réservé à l'API MGUI dans T1 ; ADR-0345 réservé au routage moteur dans T2 et cite ADR-0047. Pas de push ni de merge. |
+| D3 | Deux commits d'exécution, un par dépôt et par tâche, après les commits du plan. ADR-0047 réservé à l'API MGUI dans T1 ; ADR-0372 réservé au routage moteur dans T2 et cite ADR-0047. Pas de push ni de merge. |
 | D4 | La coordination donne le feu vert après vérification indépendante du plan. Pas de second passage chez l'auteur avant l'exécution ; recette de l'auteur à la fin. |
 
 ## Règles d'exécution pour l'agent
@@ -73,7 +73,7 @@ Avec le focus dans l'inspecteur, Ctrl+Z annule et Ctrl+Y ou Ctrl+Maj+Z rétablit
 ### ✅ T2 — Acheminer les trois raccourcis d'historique
 
 - Objectif : utiliser l'état de T1 pour appliquer les trois raccourcis au document actif sans doubler une action locale ni modifier les autres raccourcis.
-- Fichiers : `CasaEngine.Editor/GameEditor.cs`, tests ciblés dans `CasaEngine.Tests/Editor/Inspector/`, pointeur `MGUI`, [documentation de l'historique](../editor/editor-history.md), ADR-0345 et [index des ADR](../decisions/README.md), ce plan.
+- Fichiers : `CasaEngine.Editor/GameEditor.cs`, tests ciblés dans `CasaEngine.Tests/Editor/Inspector/`, pointeur `MGUI`, [documentation de l'historique](../editor/editor-history.md), ADR-0372 et [index des ADR](../decisions/README.md), ce plan.
 - Étapes :
   1. Consulter `IsFocusedInspectorPropertyFieldIdle` seulement pour la garde de Ctrl+Z, Ctrl+Y et Ctrl+Maj+Z. Une frappe va à un seul historique : le texte pendant sa transaction, sinon `TryUndo`/`TryRedo` dans le contexte déjà actif. Garder la priorité des menus contextuels, overlays modaux et autres champs de saisie, y compris la recherche. Ne pas modifier le modèle de focus, la capture du runtime ni les autres raccourcis.
   2. Garder l'ordre de la frame : le moteur décide sur l'état laissé par la mise à jour précédente du bureau, puis `_desktop.Update()` peut livrer cette même pression au champ. Transaction fermée, le traitement local reste sans effet : les deux piles sont vides et le `Show` déclenché par le changement du document n'ajoute aucune entrée. Les régressions reproduisent cet ordre avec la même pression et vérifient à la fois le texte affiché et la valeur du document.
@@ -81,17 +81,17 @@ Avec le focus dans l'inspecteur, Ctrl+Z annule et Ctrl+Y ou Ctrl+Maj+Z rétablit
      - **Pas de résurrection** : valider A → B en gardant le focus, annuler dans le document (champ à A), taper C, puis faire Ctrl+Z local : le champ revient à A et jamais à B. Un Ctrl+Z supplémentaire ne rétablit pas B.
      - **Valeur refusée** : après le refus, Ctrl+Z et Ctrl+Y visent le document et ne ressuscitent pas le texte rejeté.
      - **Maintien de touche** : maintenir Ctrl+Z après validation au-delà du délai de répétition produit exactement une annulation du document et aucune opération locale, même si `KeyRepeat` est livré.
-  4. Épingler le SHA de T1. Écrire dans `docs/decisions/` l'ADR-0345 `Proposed` en anglais selon le [modèle](../decisions/template.md), sur la frontière entre l'état de saisie MGUI et l'historique détenu par l'hôte ; citer l'ADR-0047 MGUI, indexer l'ADR moteur et documenter les raccourcis dans le guide d'historique.
+  4. Épingler le SHA de T1. Écrire dans `docs/decisions/` l'ADR-0372 `Proposed` en anglais selon le [modèle](../decisions/template.md), sur la frontière entre l'état de saisie MGUI et l'historique détenu par l'hôte ; citer l'ADR-0047 MGUI, indexer l'ADR moteur et documenter les raccourcis dans le guide d'historique.
 - Validation : `dotnet build CasaEngine.Editor.MonoGame.sln -c Debug` ; `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj -c Debug` avec les régressions du routage et les tests existants `DocumentInspectorHistoryTests`, `AssetDocumentHistoryContextTests`, `VisualEffectAssetInspectorPanelTests` et `ParticleAssetInspectorPanelTests`. Exécuter `bash Tools/check-docs.sh --strict` et rejouer le scénario dans l'éditeur de la worktree dédiée, sur une copie d'un sample compatible. Noter la recette de l'auteur si elle reste en attente.
 - Commit : `fix(editor): route inspector undo and redo to the active document` (dans le moteur).
-- Résultat : build Debug, 70 tests ciblés et recette instrumentée sur une copie du sample réussis. Suite moteur complète : 13 329 réussites et deux échecs (`WalkMeshStep_DoesNotAllocate` et le test OpenAL de latence après perte du périphérique), tous deux réussis en relance isolée. Les trois raccourcis fonctionnent, et la saisie qui suit l'annulation atteint encore la même propriété. Recette de l'auteur en attente. Voir [ADR-0345](../decisions/0345-route-inspector-history-by-text-draft.md).
+- Résultat : build Debug, 70 tests ciblés et recette instrumentée sur une copie du sample réussis. Suite moteur complète : 13 329 réussites et deux échecs (`WalkMeshStep_DoesNotAllocate` et le test OpenAL de latence après perte du périphérique), tous deux réussis en relance isolée. Les trois raccourcis fonctionnent, et la saisie qui suit l'annulation atteint encore la même propriété. Recette de l'auteur en attente. Voir [ADR-0372](../decisions/0372-route-inspector-history-by-text-draft.md).
 - Recette de l'auteur au clavier : acceptée le 2026-12-19 (« editeur recette OK »). Vérification indépendante : CONFIRMED.
 
 ---
 
 ## Points ouverts
 
-Aucune décision de comportement ouverte. Le contrat d'API est consigné dans l'ADR-0047 MGUI ; l'ADR-0345 décrit son usage par le moteur.
+Aucune décision de comportement ouverte. Le contrat d'API est consigné dans l'ADR-0047 MGUI ; l'ADR-0372 décrit son usage par le moteur.
 
 ## Hors périmètre
 

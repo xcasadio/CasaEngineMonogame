@@ -42,6 +42,15 @@
       ]
     },
     {
+      "name": "Layered",
+      "actions": [
+        {
+          "type": "change_world",
+          "target": "LayeredWorld.world"
+        }
+      ]
+    },
+    {
       "name": "Window",
       "actions": [
         {
