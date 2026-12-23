@@ -27,6 +27,9 @@ public partial class CharacterControllerComponent
     private const float MinFlyingContactMargin = 0.001f;
     private const float FlyingContactMarginSteps = 32f;
 
+    // Reach of the search of the last contact, as a share of the contact margin.
+    private const float LastContactReach = 1.5f;
+
     // Below this share of its length, what a contact leaves of a vector is a rounding error.
     private const float ClipRoundingShare = 1e-5f;
 
@@ -42,6 +45,10 @@ public partial class CharacterControllerComponent
     // Up components of the requested and of the running dash, whose horizontal parts are _dashRequestedDirection and _dashDirection.
     private float _dashRequestedDirectionUp;
     private float _dashDirectionUp;
+
+    // Normal of the volume the last displacement of the flight pushed against, or zero. A slide keeps its distance to that volume, and
+    // is too parallel to it for a sweep along the movement to see it again: the next displacement looks for it first.
+    private Vector3 _flyingContactNormal;
 
     /// <summary>
     /// How the controller moves its entity: a state, like <see cref="ControlMode"/>, changed by <see cref="SetMovementMode"/> and
@@ -95,10 +102,10 @@ public partial class CharacterControllerComponent
         _currentTriangleId = GroundSample.NoTriangle;
         _requestedTriangleId = GroundSample.NoTriangle;
         _fieldTriangle = -1;
-        SetGroundInfo(CharacterControllerGroundInfo.None);
-
+        _flyingContactNormal = Vector3.Zero;
         MovementMode = mode;
         StoreWorldMoveIntent(intent);
+        SetGroundInfo(CharacterControllerGroundInfo.None);
 
         if (ControlMode != CharacterControlMode.Disabled)
         {
@@ -327,6 +334,7 @@ public partial class CharacterControllerComponent
             rootComponent.Position = position;
         }
 
+        _flyingContactNormal = contactNormal;
         var actual = position - start;
         _lastRequestedDisplacement = displacement;
         _lastActualDisplacement = actual;
@@ -349,10 +357,21 @@ public partial class CharacterControllerComponent
     {
         contactNormal = Vector3.Zero;
         var margin = Math.Max(_settings.SkinWidth, GetSmallestContactMargin(position));
-        Span<Vector3> normals = stackalloc Vector3[MaxSweepIterations];
+        Span<Vector3> normals = stackalloc Vector3[MaxSweepIterations + 1];
+        var count = 0;
         var mostOpposed = float.MaxValue;
 
-        for (var count = 0; count < MaxSweepIterations; count++)
+        if (TrySweepLastContact(physicsWorld, sweepShape, requested, margin, collisionComponent, ref position, out var lastContactHit, out var lastContactNormal))
+        {
+            mostOpposed = Vector3.Dot(requested, lastContactNormal);
+            contactNormal = lastContactNormal;
+            _lastCollisionHit = lastContactHit;
+            normals[count++] = lastContactNormal;
+            remaining = ClipToContacts(remaining, normals[..count]);
+            velocity = ClipToContacts(velocity, normals[..count]);
+        }
+
+        for (var iteration = 0; iteration < MaxSweepIterations; iteration++)
         {
             var length = remaining.Length();
             if (length <= 0f)
@@ -394,13 +413,51 @@ public partial class CharacterControllerComponent
 
             var allowed = Math.Clamp(hitResult.HitFraction * reach - margin, 0f, length);
             position += direction * allowed;
-            normals[count] = normal;
-            var contacts = normals[..(count + 1)];
+            normals[count++] = normal;
+            var contacts = normals[..count];
             remaining = ClipToContacts(direction * (length - allowed), contacts);
             velocity = ClipToContacts(velocity, contacts);
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Looks for the volume of the last contact, straight along its normal, when the displacement still pushes against it. Without it,
+    /// the contact of an oblique push would be lost for a few updates after each slide.
+    /// </summary>
+    private bool TrySweepLastContact(
+        IPhysicsWorld physicsWorld,
+        PhysicsQueryShape sweepShape,
+        Vector3 requested,
+        float margin,
+        CollisionComponent collisionComponent,
+        ref Vector3 position,
+        out HitResult hitResult,
+        out Vector3 normal)
+    {
+        hitResult = default;
+        normal = Vector3.Zero;
+        if (Vector3.Dot(requested, _flyingContactNormal) >= 0f)
+        {
+            return false;
+        }
+
+        // A little more than the largest gap a contact leaves.
+        var reach = _flyingContactNormal * (-LastContactReach * margin);
+        var touched = Sweep(physicsWorld, sweepShape, position, position + reach, collisionComponent, out hitResult);
+        if (touched && hitResult.Normal == Vector3.Zero)
+        {
+            touched = SweepFromBesideContact(physicsWorld, sweepShape, reach, collisionComponent, ref position, ref hitResult);
+        }
+
+        if (!touched || hitResult.Normal == Vector3.Zero)
+        {
+            return false;
+        }
+
+        normal = Vector3.Normalize(hitResult.Normal);
+        return Vector3.Dot(requested, normal) < 0f;
     }
 
     /// <summary>

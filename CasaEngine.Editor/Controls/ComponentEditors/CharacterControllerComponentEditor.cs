@@ -1,5 +1,6 @@
 using System;
 using CasaEngine.Editor.History;
+using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Scene.Entities.Components;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Inspector;
@@ -153,6 +154,19 @@ public sealed class CharacterControllerComponentEditor : ComponentEditorBase
 
         string Validate(T value)
         {
+            if (value is float number && !float.IsFinite(number))
+            {
+                return $"{name} must be a finite number.";
+            }
+
+            // Checked by the controller only at its first sweep: an unknown name would stop the game there.
+            if (name == nameof(CharacterControllerSettings.ProfileName)
+                && !string.IsNullOrWhiteSpace(value as string)
+                && !GameSettings.PhysicsEngineSettings.CollisionProfiles.TryGetProfileId((string)(object)value, out _))
+            {
+                return $"Unknown collision profile '{value}'.";
+            }
+
             try
             {
                 With(value).Validate();

@@ -72,6 +72,77 @@ public sealed partial class CharacterControllerFlyingTests
         }
     }
 
+    [Theory]
+    [InlineData(1f, 1f)]
+    [InlineData(1f, 0.2f)]
+    [InlineData(0.2f, 1f)]
+    public void The_contact_of_an_oblique_push_is_never_lost(float x, float y)
+    {
+        foreach (var rate in Rates)
+        {
+            using var rig = Flying(speed: 8f);
+            rig.AddBox(new Vector3(0f, 4f, 0f), new Vector3(200f, 2f, 60f));
+            rig.Controller.SetMoveIntent(new Vector3(x, y, 0f));
+            var touched = false;
+            for (var i = 0; i < rate * 4; i++)
+            {
+                rig.Run(rate, 1f / rate);
+                var contact = rig.Controller.LastContact;
+                touched |= contact.SweepHit;
+                Assert.Equal(touched, contact.SweepHit);
+                if (touched)
+                {
+                    AssertNear(Vector3.Down, contact.ContactNormal, 1e-3f);
+                    Assert.Equal(0f, rig.Controller.Velocity.Y, 1e-3f);
+                    Assert.InRange(rig.Position.Y, 3f - 0.9f - Skin, 3f - 0.9f + Skin);
+                }
+            }
+
+            Assert.True(touched);
+
+            // A state restored during the slide keeps the contact too, and pushing away leaves it at once.
+            using var other = Flying(speed: 8f);
+            other.AddBox(new Vector3(0f, 4f, 0f), new Vector3(200f, 2f, 60f));
+            other.Controller.RestoreStateSnapshot(CharacterControllerStateSnapshot.Load(rig.Controller.CaptureStateSnapshot().Save()));
+            other.Run(rate, 1f / rate);
+            Assert.True(other.Controller.LastContact.SweepHit);
+            other.Controller.SetMoveIntent(new Vector3(x, -y, 0f));
+            other.Run(rate, 1f / rate);
+            Assert.False(other.Controller.LastContact.SweepHit);
+        }
+    }
+
+    [Fact]
+    public void The_edge_of_a_volume_ends_its_contact()
+    {
+        using var rig = Flying(speed: 8f);
+        rig.AddBox(new Vector3(0f, 4f, 0f), new Vector3(10f, 2f, 10f));
+        rig.Controller.SetMoveIntent(new Vector3(1f, 1f, 0f));
+        rig.Run(60, 3f);
+
+        Assert.True(rig.Position.Y > 6f);
+        Assert.False(rig.Controller.LastContact.SweepHit);
+    }
+
+    [Fact]
+    public void A_dash_is_cancelled_against_a_wall()
+    {
+        using var rig = Dasher(exitSpeed: 3f);
+        rig.AddBox(new Vector3(6f, 0f, 0f), new Vector3(2f, 20f, 20f));
+        rig.Controller.RequestDash(Vector3.Right);
+        var updates = 0;
+        while (!rig.Controller.LastContact.SweepHit && updates++ < 60)
+        {
+            rig.Run(60, 1f / 60f);
+        }
+
+        Assert.True(rig.Controller.IsDashing);
+        AssertNear(Vector3.Left, rig.Controller.LastContact.ContactNormal, 1e-3f);
+        Assert.True(rig.Controller.CancelDash());
+        Assert.False(rig.Controller.IsDashing);
+        AssertNear(Vector3.Zero, rig.Controller.Velocity, 1e-3f);
+    }
+
     [Fact]
     public void A_diagonal_flight_slides_under_a_ceiling()
     {

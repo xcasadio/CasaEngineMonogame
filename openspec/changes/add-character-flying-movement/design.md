@@ -120,6 +120,7 @@ Elle réutilise `Sweep` et le volume de `GetSweepShape`, avec trois différences
 - **La marge est anticipée** : le balayage dépasse la cible de `SkinWidth`. Le personnage s'arrête donc toujours avant la marge, et le contact est vu à chaque mise à jour tant qu'il pousse.
 - **Aucun déplacement n'est trop petit** : `MinMoveDistance` ne s'applique pas.
 - **Un contact par arrondi ne coince pas** : un long vol rasant peut finir en touchant le volume, car les positions sont arrondies. Un balayage parti d'un contact ne donne pas de normale. Le contrôleur cherche alors une place libre à la plus petite marge, dans les six directions des axes. Ce cas a été trouvé par les tests.
+- **Un contact oblique ne se perd pas** : après un choc en biais, le déplacement devient presque parallèle à la surface et son balayage ne la revoit plus pendant quelques mises à jour. Le contrôleur retient donc la normale du dernier contact, et cherche d'abord ce volume droit devant elle tant que l'ordre pousse contre lui. Cette normale fait partie de l'état sauvegardé. Ce défaut a été trouvé par la revue du code.
 
 Après un contact, la vitesse perd sa partie dirigée vers chaque surface touchée. Dans une arête, elle suit l'arête ; dans un coin, elle est nulle. Elle n'est pas recalculée en divisant par le temps.
 

@@ -76,6 +76,7 @@ public sealed class CharacterControllerComponentEditorTests : IDisposable
     [InlineData("Flying/FlyingAcceleration", -1f)]
     [InlineData("Flying/MaxFlyingSpeed", float.NaN)]
     [InlineData("Movement/MaxSlopeAngle", 90f)]
+    [InlineData("Dash/DashSpeed", float.PositiveInfinity)]
     public void A_refused_value_changes_nothing_and_says_why(string id, float value)
     {
         var property = Property<float>(id);
@@ -90,6 +91,18 @@ public sealed class CharacterControllerComponentEditorTests : IDisposable
 
         Assert.True(property.TrySetValue(before + 0.01f));
         Assert.True(string.IsNullOrEmpty(property.ErrorMessage));
+    }
+
+    [Fact]
+    public void An_unknown_collision_profile_is_refused()
+    {
+        var profile = Property<string>("Collision/ProfileName");
+
+        Assert.False(profile.TrySetValue("Pwan"));
+        Assert.Equal("Pawn", _component.Settings.ProfileName);
+        Assert.Contains("Pwan", profile.ErrorMessage);
+        Assert.True(profile.TrySetValue("WorldStatic"));
+        Assert.Equal("WorldStatic", _component.Settings.ProfileName);
     }
 
     [Fact]

@@ -77,6 +77,7 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
         _dashRequestedDirectionUp = other._dashRequestedDirectionUp;
         _dashDirection = other._dashDirection;
         _dashDirectionUp = other._dashDirectionUp;
+        _flyingContactNormal = other._flyingContactNormal;
         _dashRemainingSeconds = other._dashRemainingSeconds;
         _dashCooldownRemainingSeconds = other._dashCooldownRemainingSeconds;
         _groundInfo = other._groundInfo;
@@ -504,6 +505,7 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
         _dashRequestedDirectionUp = 0f;
         _dashDirection = Vector2.Zero;
         _dashDirectionUp = 0f;
+        _flyingContactNormal = Vector3.Zero;
         _dashRemainingSeconds = 0f;
         _dashCooldownRemainingSeconds = 0f;
         Velocity = Vector3.Zero;
@@ -676,7 +678,8 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
             MovementMode,
             _moveIntentUp,
             _dashRequestedDirectionUp,
-            _dashDirectionUp);
+            _dashDirectionUp,
+            _flyingContactNormal);
     }
 
     public void RestoreStateSnapshot(CharacterControllerStateSnapshot stateSnapshot)
@@ -690,6 +693,7 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
 
         ControlMode = stateSnapshot.ControlMode;
         MovementMode = stateSnapshot.MovementMode;
+        _flyingContactNormal = stateSnapshot.FlyingContactNormal;
         MovementState = stateSnapshot.MovementState;
         Velocity = stateSnapshot.Velocity;
         RestoreDirection(stateSnapshot.MoveIntent, stateSnapshot.MoveIntentUp, out _moveIntent, out _moveIntentUp);

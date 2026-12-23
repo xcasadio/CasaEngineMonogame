@@ -2824,7 +2824,7 @@
       "invert": false,
       "dead_zone": 0.75,
       "key_button": {
-        "key": "F",
+        "key": "V",
         "game_pad_button": "None",
         "mouse_button": "LeftButton",
         "input_device": "Keyboard"

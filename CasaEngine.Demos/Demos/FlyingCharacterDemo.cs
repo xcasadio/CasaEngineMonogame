@@ -92,6 +92,7 @@ public sealed class FlyingCharacterDemo : Demo
     private SceneComponent _model;
     private LitDiffuseMaterial _bodyMaterial;
     private bool _attached;
+    private float _yaw;
     private string _hud = string.Empty;
 
     // The orders read in the frame, given to the controller at each step.
@@ -297,7 +298,7 @@ public sealed class FlyingCharacterDemo : Demo
             _controller.Stop();
         }
 
-        if (DemoInput.WasPressed(_game, DashAction))
+        if (!_stopHeld && DemoInput.WasPressed(_game, DashAction))
         {
             // Without a direction, the dash takes the one of the intent, then the one of the velocity.
             _controller.RequestDash(_heldDirection);
@@ -384,14 +385,15 @@ public sealed class FlyingCharacterDemo : Demo
     {
         Vector3 velocity = _controller.Velocity;
         float horizontal = MathF.Sqrt(velocity.X * velocity.X + velocity.Z * velocity.Z);
-        if (horizontal < 0.5f)
+        bool moves = horizontal >= 0.5f;
+        if (moves)
         {
-            return;
+            _yaw = MathF.Atan2(velocity.X, velocity.Z);
         }
 
-        float yaw = MathF.Atan2(velocity.X, velocity.Z);
-        float pitch = _controller.MovementMode == CharacterMovementMode.Flying ? MathHelper.Clamp(MathF.Atan2(-velocity.Y, horizontal), -MaxLean, MaxLean) : 0f;
-        _model.LocalOrientation = Quaternion.CreateFromYawPitchRoll(yaw, pitch, 0f);
+        // Upright while walking, hovering, or going straight up or down.
+        float pitch = moves && _controller.MovementMode == CharacterMovementMode.Flying ? MathHelper.Clamp(MathF.Atan2(-velocity.Y, horizontal), -MaxLean, MaxLean) : 0f;
+        _model.LocalOrientation = Quaternion.CreateFromYawPitchRoll(_yaw, pitch, 0f);
     }
 
     /// <summary>The fixed sequence of <c>CASAENGINE_FLYING_DEMO_AUTOPILOT</c>, one call per step.</summary>
@@ -513,6 +515,7 @@ public sealed class FlyingCharacterDemo : Demo
         _world = null;
         _game = null;
         _attached = false;
+        _yaw = 0f;
         _heldDirection = Vector3.Zero;
         _curveHeld = false;
         _stopHeld = false;

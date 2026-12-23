@@ -30,7 +30,8 @@ public readonly record struct CharacterControllerStateSnapshot(
     CharacterMovementMode MovementMode = CharacterMovementMode.Walking,
     float MoveIntentUp = 0f,
     float DashRequestedDirectionUp = 0f,
-    float DashDirectionUp = 0f)
+    float DashDirectionUp = 0f,
+    Vector3 FlyingContactNormal = default)
 {
     public JObject Save()
     {
@@ -62,6 +63,7 @@ public readonly record struct CharacterControllerStateSnapshot(
             ["move_intent_up"] = MoveIntentUp,
             ["dash_requested_direction_up"] = DashRequestedDirectionUp,
             ["dash_direction_up"] = DashDirectionUp,
+            ["flying_contact_normal"] = SaveVector3(FlyingContactNormal),
         };
     }
 
@@ -95,7 +97,8 @@ public readonly record struct CharacterControllerStateSnapshot(
             CharacterControllerSettings.ReadMovementMode(element, "movement_mode", CharacterMovementMode.Walking),
             ReadSingle(element, "move_intent_up"),
             ReadSingle(element, "dash_requested_direction_up"),
-            ReadSingle(element, "dash_direction_up"));
+            ReadSingle(element, "dash_direction_up"),
+            element["flying_contact_normal"]?.GetVector3() ?? Vector3.Zero);
     }
 
     private static T ReadEnum<T>(JObject element, string propertyName, T defaultValue) where T : struct
