@@ -368,3 +368,9 @@ Défauts déjà consignés ailleurs, cités sans être réécrits :
 - H : 3.
 - X : 6.
 - C : 2.
+
+## 8. Défauts ajoutés pendant la vérification des documents
+
+- Origine : vérification des documents du système (tâche 4.34), par un agent `doc-verifier` en opus, en lecture seule, à `4696b8f74`. Cette partie existe sur décision de l'auteur (`design.md`, D26).
+- Aucun défaut de code n'a été ajouté.
+- Correction de l'audit, relevée par le rédacteur, confirmée par le vérificateur et contrôlée par le coordinateur : `EffectQuadDemo`, cité en P4 (« Systèmes qui en dépendent »), dans « Périmètre lu » (« Pas lu ») et dans la partie 6 (« Limites de lecture »), n'existe pas dans le dépôt (`rg "EffectQuad" CasaEngine.Demos` ne trouve rien). Aucune démo ne montre les quads d'effet ; leurs seuls consommateurs dans le dépôt sont les tests `EffectQuadServiceTests` et `EffectQuadComponentSubmissionTests`.

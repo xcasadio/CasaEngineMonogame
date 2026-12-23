@@ -1,9 +1,12 @@
 # Effect quads
 
 > **Status:** Implemented
-> **Verified against:** `bf5aa3c2`
+> **Verified against:** `4696b8f74`
+> **Verification:** code, build, tests
 > **Summary:** `EffectQuadService` and `EffectQuadComponent` draw, every frame, a list of free PS1 quads pushed by the game through `SpriteRendererComponent.DrawPsxQuad`; the document covers the quad value, the service, the component and limits.
 > **Code:** `CasaEngine/Framework/Rendering/EffectQuads/EffectQuadService.cs`, `EffectQuad.cs`, `CasaEngine/Framework/Application/Components/EffectQuadComponent.cs`
+
+> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the free textured quad of the PS1, drawn through `SpriteRendererComponent.DrawPsxQuad`). See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md).
 
 The engine side of the effects of the Alundra port (ADR-0071): a game pushes, every drawn frame, a list of **free PS1 quads** with their
 sheet, raw texture window, four world corners, PSX mode and sort key, and the engine draws them through
@@ -49,7 +52,7 @@ Same house pattern as `CellularLayerComponent`; `ComponentUpdateOrder.EffectQuad
   released at the next resolution and at `Dispose`, ADR-0037); then every quad of the frame is submitted.
 - The submission is from `Update`, not `Draw`: the game pushes from `GameManager.UpdateWorld`, which runs before every component `Update`. The
   frame persists, so each drawn frame submits it once; a fixed time step that ran several updates per drawn frame would queue it several
-  times (the Alundra project sets `IsFixedTimeStep` to false).
+  times (the code comment of `EffectQuadComponent` says the game of this repository does not use one; `IsFixedTimeStep` is a project setting, see the limits).
 - `ResolveTextures(Func<Guid, Texture2D>)` is the public seam of a demo or a test. It **records the version it resolves**, so the next `Update`
   does not resolve that version again through the catalog (the synthetic texture is not overwritten).
 - A sheet that fails to load (a null texture or an exception of the loader, a missing catalog entry included) is logged once at resolution and
@@ -68,3 +71,6 @@ No demo shows this feature. `EffectQuadServiceTests` and `EffectQuadComponentSub
 
 - Like every free quad, the quads are resampled at the output resolution (ADR-0068): exact at k = 1 and for 1:1 quads at any factor.
 - The service holds one frame and one list of sheets; several producers would need several services.
+- **Several updates before one draw queue the frame several times (D3, open question).** `Update` submits the persistent frame at every call and the queue is emptied only by the flush of the view. With `IsFixedTimeStep` on, copies of one quad with the same key and depth pile up; for a mode other than opaque each copy blends with the previous. Whether the engine must support that is not decided. See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md), D3.
+- **The scissor is read in `Update` (D4, open question).** `ResolveScissorRectangle` returns `GraphicsDevice.ScissorRectangle` outside any render pass, while the comment of `Submit` says the device scissor is never used. Whether the rasterizer states of the sprite renderer apply it is not checked. See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md), D4.
+- This page is a detail of [the overview](backdrop-layers-and-screen-effects.md).

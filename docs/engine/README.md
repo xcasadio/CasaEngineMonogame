@@ -59,6 +59,7 @@ One line per document, grouped by theme. Each document starts with a header bloc
 - [frozen-frame.md](frozen-frame.md) — Implemented. `FrozenFrameService` and `FrozenFrameComponent` keep the last composed frame of the active view and show it frozen below the screen effect veil; the document covers the interface, the capture contract, release duty, …
 - [screen-feedback-pass.md](screen-feedback-pass.md) — Implemented. `ScreenFeedbackService` and `ScreenFeedbackComponent` run a full-screen effect supplied by the game, after the interface and the veil, reading the image of the view and its own previous output (ping-pong history); the game decides when the effect advances (ADR-0288); a `Window` scope covers the whole window, bands included (ADR-0294).
 - [cameras-and-views.md](cameras-and-views.md) — Implemented. Entry point of the camera and view system: camera components and behaviours, `RenderView` and `ViewManager`, update modes, split screen, render to a texture, virtual resolution and presenters, debug overlay and post-UI overlays; limits from the review.
+- [backdrop-layers-and-screen-effects.md](backdrop-layers-and-screen-effects.md) — Implemented. Guide of the six features that draw behind, between and over a 2D scene: scrolling and cellular layers, effect quads, the screen veil, the feedback pass and the frozen frame.
 
 ## Tilemaps, particles, video
 
