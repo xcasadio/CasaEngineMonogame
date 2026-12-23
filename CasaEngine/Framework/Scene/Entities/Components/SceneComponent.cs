@@ -133,8 +133,8 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     /// <summary>
     /// The world orientation (ADR-0358). Without a parent and without a parent entity space it is <see cref="LocalOrientation"/>,
     /// read and written exactly. Otherwise it is the rotation of <see cref="WorldMatrixNoScale"/>, normalized, the bone of a
-    /// <see cref="BoneAttachmentComponent"/> included; writing it sets the local orientation so that it reads back to single
-    /// precision rounding (Q or -Q), and keeps the local position and scale. Allocation free.
+    /// <see cref="BoneAttachmentComponent"/> included; writing it sets the local orientation so that it reads back the written
+    /// value, normalized, to single precision rounding (Q or -Q), and keeps the local position and scale. Allocation free.
     /// </summary>
     public Quaternion Orientation
     {
@@ -157,7 +157,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
 
             // The frame the local matrix is multiplied by: the parents, the parent entity space, and the bone of an attachment.
             var frame = Matrix.Invert(LocalTransform.LocalMatrixNoScale) * WorldMatrixNoScale;
-            var local = Matrix.CreateFromQuaternion(value) * Matrix.Invert(frame);
+            var local = Matrix.CreateFromQuaternion(Quaternion.Normalize(value)) * Matrix.Invert(frame);
             LocalOrientation = Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(local));
         }
     }

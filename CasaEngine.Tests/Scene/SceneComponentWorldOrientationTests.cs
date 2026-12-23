@@ -31,8 +31,8 @@ public class SceneComponentWorldOrientationTests
 
         root.Orientation = value;
 
-        Assert.Equal(value, root.LocalOrientation);
-        Assert.Equal(value, root.Orientation);
+        AssertSameBits(value, root.LocalOrientation);
+        AssertSameBits(value, root.Orientation);
     }
 
     [Fact]
@@ -131,6 +131,10 @@ public class SceneComponentWorldOrientationTests
         Assert.True(mesh.PlayAnimation(BoneAttachmentTestRig.ClipName, false));
         mesh.Update(1f);
 
+        // At the end of the clip the hand is turned a quarter turn about Y in the space of the mesh, which is tilted about X.
+        Assert.Equal(BoneAttachmentStatus.FollowingBone, attachment.Status);
+        var expected = Matrix.CreateFromQuaternion(BoneAttachmentTestRig.QuarterTurn) * Matrix.CreateFromQuaternion(TiltAboutX);
+        AssertAxesMatchMatrix(expected, attachment.Orientation);
         AssertAxesMatchMatrix(attachment.WorldMatrixNoScale, attachment.Orientation);
         AssertUnit(attachment.Orientation);
 
@@ -138,6 +142,68 @@ public class SceneComponentWorldOrientationTests
 
         AssertSameRotation(Written, attachment.Orientation);
         AssertAxesMatchMatrix(attachment.WorldMatrixNoScale, Written);
+    }
+
+    [Fact]
+    public void AChainOfThreeLevels_ComposesTheRotationsInOrder_AndReadsBackAWrite()
+    {
+        var top = new TestSceneComponent { LocalOrientation = QuarterTurnAboutY, LocalPosition = new Vector3(1f, 0f, 0f) };
+        var middle = new TestSceneComponent { LocalOrientation = TiltAboutX, LocalPosition = new Vector3(0f, 2f, 0f) };
+        var bottom = new TestSceneComponent { LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, 0.35f) };
+        top.AddChildComponent(middle);
+        middle.AddChildComponent(bottom);
+        _ = new Entity { Name = "Chain", RootComponent = top };
+
+        var composed = Matrix.CreateFromQuaternion(bottom.LocalOrientation) * Matrix.CreateFromQuaternion(TiltAboutX)
+            * Matrix.CreateFromQuaternion(QuarterTurnAboutY);
+        AssertAxesMatchMatrix(composed, bottom.Orientation);
+
+        bottom.Orientation = Written;
+
+        AssertSameRotation(Written, bottom.Orientation);
+    }
+
+    [Fact]
+    public void AScaledParent_DoesNotChangeTheOrientation()
+    {
+        var (parent, child) = ParentAndChild(QuarterTurnAboutY, TiltAboutX);
+        var unscaled = child.Orientation;
+
+        parent.LocalScale = new Vector3(2f, 0.5f, 3f);
+
+        AssertSameRotation(unscaled, child.Orientation);
+        child.Orientation = Written;
+        AssertSameRotation(Written, child.Orientation);
+    }
+
+    [Fact]
+    public void AComponentNestedInAChildEntity_ReadsTheRotationOfItsWorldMatrixWithoutScale_AndReadsBackAWrite()
+    {
+        var parent = new Entity { Name = "Parent", RootComponent = new TestSceneComponent { LocalOrientation = QuarterTurnAboutY } };
+        var childRoot = new TestSceneComponent { LocalOrientation = TiltAboutX };
+        var nested = new TestSceneComponent();
+        childRoot.AddChildComponent(nested);
+        var childEntity = new Entity { Name = "Child", RootComponent = childRoot };
+        parent.AddChild(childEntity);
+
+        // The parent entity space is applied twice to such a component (left to a separate change): the orientation follows
+        // the matrix as it is.
+        AssertAxesMatchMatrix(nested.WorldMatrixNoScale, nested.Orientation);
+
+        nested.Orientation = Written;
+
+        AssertSameRotation(Written, nested.Orientation);
+    }
+
+    [Fact]
+    public void WritingAQuaternionThatIsNotUnitUnderAParent_WritesItsRotation()
+    {
+        var (_, child) = ParentAndChild(QuarterTurnAboutY, Quaternion.Identity);
+
+        child.Orientation = Written * 3f;
+
+        AssertSameRotation(Written, child.Orientation);
+        AssertUnit(child.LocalOrientation);
     }
 
     [Fact]
@@ -191,6 +257,14 @@ public class SceneComponentWorldOrientationTests
             && MathF.Abs(expected.Z - actual.Z) <= Tolerance
             && MathF.Abs(expected.W - actual.W) <= Tolerance,
             $"expected {expected} (or its opposite), got {actual}");
+    }
+
+    private static void AssertSameBits(Quaternion expected, Quaternion actual)
+    {
+        Assert.Equal(BitConverter.SingleToInt32Bits(expected.X), BitConverter.SingleToInt32Bits(actual.X));
+        Assert.Equal(BitConverter.SingleToInt32Bits(expected.Y), BitConverter.SingleToInt32Bits(actual.Y));
+        Assert.Equal(BitConverter.SingleToInt32Bits(expected.Z), BitConverter.SingleToInt32Bits(actual.Z));
+        Assert.Equal(BitConverter.SingleToInt32Bits(expected.W), BitConverter.SingleToInt32Bits(actual.W));
     }
 
     private static void AssertUnit(Quaternion value)

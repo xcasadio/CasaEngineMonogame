@@ -36,7 +36,7 @@ Sinon, `Orientation` = `Quaternion.Normalize(Quaternion.CreateFromRotationMatrix
 
 ### 3. Écriture relative au repère parent
 
-Sinon, soit `F` le repère dans lequel la matrice locale est multipliée : `F = Invert(LocalMatrixNoScale) × WorldMatrixNoScale` (pour une attache, il contient l'os). La rotation locale écrite est celle de `M(value) × Invert(F)` (partie rotation), normalisée. L'ordre de composition des quaternions de MonoGame n'est pas supposé : le calcul se fait en matrices, et le test de reproduction fixe le résultat par comparaison avec `WorldMatrixNoScale`.
+Sinon, soit `F` le repère dans lequel la matrice locale est multipliée : `F = Invert(LocalMatrixNoScale) × WorldMatrixNoScale` (pour une attache, il contient l'os). La rotation locale écrite est celle de `M(Normalize(value)) × Invert(F)` (partie rotation), normalisée (constat de la revue indépendante de 3.1 : un quaternion non unitaire écrit sous un parent ne donnait pas une rotation). L'ordre de composition des quaternions de MonoGame n'est pas supposé : le calcul se fait en matrices, et le test de reproduction fixe le résultat par comparaison avec `WorldMatrixNoScale`.
 
 - Alternative : garder la forme actuelle en corrigeant seulement l'accesseur. Écartée : le mutateur multiplie aujourd'hui `value` par l'inverse des orientations des parents dans un ordre dont la justesse n'est pas établie pour des rotations qui ne commutent pas, et l'attache d'os n'y est pas.
 
@@ -53,7 +53,7 @@ ADR-0358 (accesseur d'orientation du monde défini par la matrice du monde sans 
 - [Gizmo de l'éditeur] → il lit et écrit `Orientation` (`GizmoTransformableAdapter.cs:30-31`) et l'annulation réécrit l'orientation du monde relue (`EditorViewportGizmoController.cs:676`, `:689`) : la rotation d'un composant imbriqué (sélectionné depuis l'arbre des composants, pas par un clic dans la vue) et de la racine d'une entité enfant devient juste ; l'annulation restaure à l'arrondi près sous un parent. À vérifier en 2.2.
 - [Lumière sous un parent] → `LightComponent.Direction` est `Forward` (`LightComponent.cs:66`) : la direction d'une lumière sous un parent tourné change, donc son éclairage (constat de 1.1).
 - [Arrondi : `Normalize(CreateFromRotationMatrix(...))` ne rend pas bit à bit une valeur écrite] → seulement sous un parent ; la spec demande une tolérance et accepte `-Q`.
-- [Coût : une inversion de matrice à l'écriture sous un parent] → structures sur la pile, aucune allocation ; l'écriture n'est pas un chemin par image du moteur.
+- [Coût : deux inversions de matrice à l'écriture sous un parent] → structures sur la pile, aucune allocation ; l'écriture est faite à chaque image par certains appelants (`CharacterControllerComponent.WalkMesh.cs:461`, `CutsceneActionCoroutineFactory.cs:599`, `CharacterControllerRootMotionBridgeComponent.cs:93`), pour un coût négligeable.
 
 ## Migration Plan
 

@@ -37,6 +37,8 @@ Aucune.
 
 ## Impact
 
+Correction après la tâche 1.1 (voir `tasks.md`) : l'Inspector n'est pas touché (il édite l'orientation locale) ; le gizmo reçoit un composant imbriqué depuis l'arbre des composants, pas par un clic dans la vue ; `LightComponent.Direction` (`Forward`) s'ajoute aux appelants corrigés ; les collisions de sprite et les gestes de cinématique reçoivent une orientation juste mais une `Position` toujours additive.
+
 Appelants recensés (recherche des références de `SceneComponent.Orientation` par le serveur de langage, puis `rg "\.Orientation\b"`) :
 
 - **Inchangés quand l'entité visée n'a pas de parent** (ils lisent ou écrivent tous la racine d'une entité : chemin exact gardé ; l'absence de parent est à confirmer appelant par appelant en tâche 1.1) : actions de cinématique `FaceEntity`, `FollowPath`, `MoveBy` (`CasaEngine/Framework/Cutscenes/CutsceneActionCoroutineFactory.cs:599`, `:603`, `:1065`, `:1204`, `:2036`, `:2186`, `:2227`) ; `CharacterControllerComponent` (`CharacterControllerComponent.cs:606`, `:635` ; `CharacterControllerComponent.WalkMesh.cs:461`) ; `CharacterControllerRootMotionBridgeComponent.cs:93` ; `MaterialPreviewViewport.cs:147` (racine de l'entité d'aperçu, `:128-129`) ; démos `HelloWorldDemo.cs:140`, `MovingAnEntityDemo.cs:152` (racines, `:72`, `:84`), `WorldResumeDemo.cs:500`, `TriangleCollisionFieldDemo.cs:352` ; `Projects/CasaEngine.RPGDemo/Scripts/ScriptEnemySpawner.cs:40` ; les tests qui lisent l'orientation de la racine d'une entité sans parent (`RestoreTransformCutsceneActionTests`, `FaceEntityCutsceneActionTests`, `FollowPathCutsceneActionRuntimeTests`, `CharacterController*Tests`, `ManualClockCutsceneDirectorTests`, `ScreenTexelGridTests.cs:114`, `:118`).
