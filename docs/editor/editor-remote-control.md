@@ -82,6 +82,7 @@ Without a serving editor the server lists a single tool, `editor_connection`, th
 | `screen.get` / `screen.set_property` | UI screen node tree; sets an inspector property of a node. | Yes |
 | `sound.create` / `sound.get` / `sound.set_property` / `sound.save` | Sound assets. | **No** |
 | `entity_asset.create` / `entity_asset.get` / `entity_asset.set_property` / `entity_asset.add_component` / `entity_asset.remove_component` / `entity_asset.save` | Entity assets (`.entity`): one entity, its components and their editable properties, edited through the asset's panel (rules below). | Edits: yes |
+| `camera_track.upgrade` | Rewrites version 1 camera tracks (`.cameratrack`) as version 2, in seconds ([ADR-0393](../decisions/0393-camera-track-keys-are-seconds.md)): the track given by `asset`, or every catalogued track. Returns `written`, `unchanged` (already version 2, never rewritten) and `failed` (file and the loader's error; with `asset` the call fails instead). A written file reads back bit for bit equal to the upgrade the loader makes in memory, and keeps the keys the reader does not know (`CameraTrackAssetJsonWriter`). Refused in play mode. | **No** |
 
 Rules:
 
