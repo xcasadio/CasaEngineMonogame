@@ -26,10 +26,15 @@ public sealed class SkeletonJointAsset
     public Matrix InverseBindMatrix { get; set; } = Matrix.Identity;
 
     public int SkinPaletteIndex { get; set; } = -1;
+
+    /// <summary>True when the joint is declared an attach point (<c>attach_point</c>, written only when true, ADR-0395).</summary>
+    public bool IsDeclaredAttachPoint { get; set; }
 }
 
 public static class SkeletonAssetJsonSerializer
 {
+    private const string AttachPointKey = "attach_point";
+
     public static void Save(SkeletonAsset skeletonAsset, JObject node)
     {
         ArgumentNullException.ThrowIfNull(skeletonAsset);
@@ -63,7 +68,7 @@ public static class SkeletonAssetJsonSerializer
         {
             if (jointsNode[index] is JObject jointNode)
             {
-                skeletonAsset.Joints.Add(LoadJoint(jointNode));
+                skeletonAsset.Joints.Add(LoadJoint(skeletonAsset, jointNode));
             }
         }
     }
@@ -72,7 +77,7 @@ public static class SkeletonAssetJsonSerializer
     {
         ArgumentNullException.ThrowIfNull(joint);
 
-        return new JObject
+        var node = new JObject
         {
             ["name"] = joint.Name,
             ["parent_index"] = joint.ParentIndex,
@@ -80,9 +85,15 @@ public static class SkeletonAssetJsonSerializer
             ["inverse_bind_matrix"] = AnimationAuthoringJsonSerialization.SaveMatrix(joint.InverseBindMatrix),
             ["skin_palette_index"] = joint.SkinPaletteIndex,
         };
+        if (joint.IsDeclaredAttachPoint)
+        {
+            node[AttachPointKey] = true;
+        }
+
+        return node;
     }
 
-    private static SkeletonJointAsset LoadJoint(JObject node)
+    private static SkeletonJointAsset LoadJoint(SkeletonAsset skeletonAsset, JObject node)
     {
         ArgumentNullException.ThrowIfNull(node);
 
@@ -93,6 +104,23 @@ public static class SkeletonAssetJsonSerializer
             LocalBindTransform = AnimationAuthoringJsonSerialization.LoadBoneTransform(node["local_bind_transform"]),
             InverseBindMatrix = AnimationAuthoringJsonSerialization.LoadMatrix(node["inverse_bind_matrix"]),
             SkinPaletteIndex = node["skin_palette_index"]?.Value<int>() ?? -1,
+            IsDeclaredAttachPoint = LoadAttachPoint(skeletonAsset, node),
         };
+    }
+
+    private static bool LoadAttachPoint(SkeletonAsset skeletonAsset, JObject node)
+    {
+        JToken value = node[AttachPointKey];
+        if (value == null)
+        {
+            return false;
+        }
+
+        if (value.Type != JTokenType.Boolean)
+        {
+            throw new InvalidDataException($"Skeleton asset '{skeletonAsset.Name}', joint '{node["name"]}': {AttachPointKey} '{value}' is not a boolean.");
+        }
+
+        return value.Value<bool>();
     }
 }

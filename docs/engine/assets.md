@@ -201,6 +201,7 @@ The loader is chosen by the C# type passed to `Acquire<T>`, `LoadCopy<T>` or `Lo
 | `MdecVideoAsset` | `.mdecvideo` | `MdecVideoAssetLoader` |
 | `CameraTrackAsset` | `.cameratrack` | `CameraTrackAssetLoader` |
 | `CollisionTriangleMesh` | `.collisionMesh` | `CollisionTriangleMeshLoader` |
+| `SplineAsset` | `.spline` | `SplineAssetLoader` ([splines.md](splines.md)) |
 | `ObjectBase` | a JSON file read with `ObjectBase.Load` | `AssetLoader<ObjectBase>` |
 
 Notes on the table:

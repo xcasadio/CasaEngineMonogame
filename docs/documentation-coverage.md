@@ -52,6 +52,7 @@ The final report of the retrodocumentation, [audits/retrodoc-final-report.md](au
 | S32 | Remote control and automation | `remote-control-and-automation` | in use | n/a | verified | verified | n/a | code, build, tests, editor, manual check missing | — | suspected | [review](audits/retrodoc-review-remote-control-and-automation.md) | Window title bar ending with [Remote Control]; Tools menu open with the Remote Control check box ticked | Automation exit code ignores most step failures (D1); document undo smoke on a sound leaves the .sound file edited (D2); world.create does not save the catalog (D3); read-only and destructive flags do not follow their definition (D5); diagnostics log source has no cursor (D6); MCP server not run, play.start and project.save not run. |
 | S33 | Demos and sample projects | `demos-and-samples` | in use | verified | n/a | n/a | n/a | code, build, tests, demo, manual check missing | — | established | [review](audits/retrodoc-review-demos-and-samples.md) | — | Launcher reads args[0] unchecked (D1); demos depend on the current folder (D2); five sheets name another subject's page (D7) and five have none (D8); SandBoxGame draws one box and allocates in Draw (D3, D4). Sample READMEs not replayed except VideoSample; RPGDemo and SandBoxGame not started. |
 | S34 | Repository tooling | `repo-tooling` | in use | n/a | n/a | n/a | n/a |  | — | none | [review](audits/retrodoc-review-repo-tooling.md) | — | — |
+| S35 | Splines | `splines` | in use | incomplete | n/a | incomplete | n/a | code, build, tests, demo, manual check missing | `splines`, `spline-assets` (in the change `add-spline-asset`, not archived yet) | none | — | — | Added on 2026-12-23, after the retrodocumentation: no review audit and no independent verification yet. No editor document or viewport handle for a curve; keys and gamepad of the demo not tried by hand. |
 
 S27 and S34 are reviewed for PSX imitations and duplicates only; they receive no guide.
 
@@ -363,3 +364,8 @@ The documents of each system, with their `Status` header: the 114 documents that
 - [engine/demos-check-notes.md](engine/demos-check-notes.md) — Implemented, journal or note (corrected by the retrodocumentation; its dated measurements were not taken again).
 - [engine/demos-main-menu.md](engine/demos-main-menu.md) — Implemented, guide (upgraded by the retrodocumentation).
 - [engine/demos-and-samples.md](engine/demos-and-samples.md) — Implemented, guide (written by the retrodocumentation).
+
+### S35 — Splines
+
+- [engine/splines.md](engine/splines.md) — Implemented, guide.
+- [architecture/splines.md](architecture/splines.md) — Implemented, architecture.

@@ -33,7 +33,7 @@ public class ParticleEffectAssetJsonSerializerTests
 
         Assert.Equal(asset.Id, loaded.Id);
         Assert.Equal("SparkBurst", loaded.Name);
-        Assert.Equal(6, loaded.Version);
+        Assert.Equal(ParticleEffectAsset.CurrentVersion, loaded.Version);
         Assert.Single(loaded.Emitters);
 
         ParticleEmitterDefinition emitter = loaded.Emitters[0];
@@ -133,12 +133,12 @@ public class ParticleEffectAssetJsonSerializerTests
     {
         Assert.True(ParticleEffectAssetJsonSerializer.CanMigrate(ParticleEffectAsset.CurrentVersion));
         Assert.False(ParticleEffectAssetJsonSerializer.CanMigrate(ParticleEffectAsset.CurrentVersion + 1));
-        for (int version = 1; version <= 6; version++)
+        for (int version = 1; version <= 7; version++)
         {
             Assert.True(ParticleEffectAssetJsonSerializer.CanMigrate(version));
         }
-        Assert.Contains("supported version 6", Assert.Throws<InvalidOperationException>(
-            () => ParticleEffectAssetJsonSerializer.Load(new ParticleEffectAsset(), new JObject { ["version"] = 7 })).Message);
+        Assert.Contains("supported version 7", Assert.Throws<InvalidOperationException>(
+            () => ParticleEffectAssetJsonSerializer.Load(new ParticleEffectAsset(), new JObject { ["version"] = 8 })).Message);
     }
 
     [Fact]
@@ -230,8 +230,8 @@ public class ParticleEffectAssetJsonSerializerTests
         JObject legacy = Save(loaded);
         Assert.Equal(2, (int)legacy["version"]!);
         ParticleEffectAssetJsonSerializer.MigrateToCurrent(legacy);
-        Assert.Equal(6, (int)legacy["version"]!);
-        Assert.Equal(6, (int)legacy["schema_version"]!);
+        Assert.Equal(ParticleEffectAsset.CurrentVersion, (int)legacy["version"]!);
+        Assert.Equal(ParticleEffectAsset.CurrentVersion, (int)legacy["schema_version"]!);
         loaded.Load(legacy);
         Assert.Equal(2, (int)Save(loaded)["version"]!);
 

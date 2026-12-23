@@ -18,6 +18,7 @@ using CasaEngine.Framework.Gameplay;
 using CasaEngine.Framework.Input;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Framework.Splines;
 using CasaEngine.Framework.UI.MGUI;
 using CasaEngine.Framework.Video;
 
@@ -78,6 +79,7 @@ public static class AssetLoaderRegistry
         assetContentManager.RegisterAssetLoader(typeof(BitmapFont), new BitmapFontLoader());
         assetContentManager.RegisterAssetLoader(typeof(MdecVideoAsset), new MdecVideoAssetLoader());
         assetContentManager.RegisterAssetLoader(typeof(CameraTrackAsset), new CameraTrackAssetLoader());
+        assetContentManager.RegisterAssetLoader(typeof(SplineAsset), new SplineAssetLoader());
         assetContentManager.RegisterAssetLoader(typeof(CollisionTriangleMesh), new CollisionTriangleMeshLoader());
     }
 }
