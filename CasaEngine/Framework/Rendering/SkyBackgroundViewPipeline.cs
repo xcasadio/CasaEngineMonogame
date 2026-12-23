@@ -35,7 +35,8 @@ public sealed class SkyBackgroundViewPipeline : IViewRenderPipeline, IScenePhase
     {
         EnsureResources(graphicsDevice);
         DrawBackground(in frame);
-        _inner.RenderView(graphicsDevice, view, in frame, renderers);
+        var sceneFrame = frame with { ViewSkyDrawn = true };
+        _inner.RenderView(graphicsDevice, view, in sceneFrame, renderers);
     }
 
     /// <summary>
@@ -58,7 +59,8 @@ public sealed class SkyBackgroundViewPipeline : IViewRenderPipeline, IScenePhase
 
         EnsureResources(graphicsDevice);
         DrawBackground(in frame);
-        innerScene.RenderScene(graphicsDevice, view, in frame, renderers);
+        var sceneFrame = frame with { ViewSkyDrawn = true };
+        innerScene.RenderScene(graphicsDevice, view, in sceneFrame, renderers);
     }
 
     private void EnsureResources(GraphicsDevice graphicsDevice)

@@ -226,6 +226,108 @@
           "nodes": []
         }
       }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "21c6f563-dcde-4370-b29a-d2f430ff924f",
+        "name": "CameraBindings",
+        "root_component": null,
+        "components": [
+          {
+            "id": "93e54f51-b930-42d2-8cb9-603902f93a33",
+            "name": "Cutscene Binding",
+            "type": "CutsceneBindingComponent",
+            "cutscene_asset_id": "67500ab7-f864-4fd2-91b5-36048a36fc20",
+            "roles": {
+              "subject": "Hero"
+            },
+            "parameters": {},
+            "companions": [
+              {
+                "cutscene_asset_id": "7ba387d1-2e79-4f2a-849d-ab04f4df9a81"
+              }
+            ]
+          }
+        ],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "887bc15e-206a-5a26-b7a2-e7799143098c",
+        "name": "AttachPointRig",
+        "root_component": {
+          "id": "e064ac14-cd79-559f-a982-aef851234376",
+          "name": "Mesh",
+          "type": "SkinnedMeshComponent",
+          "coordinates": {
+            "position": {
+              "x": 0,
+              "y": 0,
+              "z": -1.5
+            },
+            "scale": {
+              "x": 1,
+              "y": 1,
+              "z": 1
+            },
+            "rotation": {
+              "x": 0,
+              "y": 0,
+              "z": 0,
+              "w": 1
+            }
+          },
+          "children_component": [],
+          "skinned_mesh_id": "db902831-d51b-5b03-ad25-198f427ae53d"
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "b2bfc074-9dcc-5e34-9da6-c5bc724c66e3",
+        "name": "AttachPointBindings",
+        "root_component": null,
+        "components": [
+          {
+            "id": "6829d918-a94d-5bf0-89d7-e92651bd791b",
+            "name": "Cutscene Binding",
+            "type": "CutsceneBindingComponent",
+            "cutscene_asset_id": "58ea7a95-48d2-5cb4-8f32-961f1a65db5a",
+            "roles": {
+              "target": "AttachPointRig"
+            },
+            "parameters": {}
+          }
+        ],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
     }
   ],
   "script_class_name": null,

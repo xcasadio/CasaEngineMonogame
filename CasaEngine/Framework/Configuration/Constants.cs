@@ -33,6 +33,8 @@ public static class Constants
         public const string Environment = ".environment";
         public const string Shader = ".shader";
         public const string Particle = ".particle";
+        /// <summary>A visual effect: timed elements (meshes, particles, bound meshes) with keyed property tracks. See ADR-0351.</summary>
+        public const string VisualEffect = ".vfx";
         public const string Cutscene = ".cutscene";
         public const string Dialogue = ".dialogue";
         public const string Sound = ".sound";

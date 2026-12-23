@@ -25,12 +25,20 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
     };
 
     private readonly List<ParticleRenderPacket> _packets = new(InitialPacketCapacity);
+    private ParticleRenderPacketSorter.SortKey[] _sortKeys = new ParticleRenderPacketSorter.SortKey[InitialPacketCapacity];
     private readonly Dictionary<Guid, AssetHandle<TextureAsset>> _textureHandles = new();
     private readonly CasaEngineGame _casaEngineGame;
     private VertexPositionColorTexture[] _vertices = new VertexPositionColorTexture[InitialPacketCapacity * 4];
     private int[] _indices = new int[InitialPacketCapacity * 6];
     private Effect _effect;
+    private ShaderWrapper _meshShader;
     private Texture2D _fallbackTexture;
+    private Texture2D _whiteTexture;
+    private VertexPositionColorTexture[] _explicitVertices = Array.Empty<VertexPositionColorTexture>();
+    private int _explicitQuadCount;
+    private int _reservedPackets;
+    private int _reservedQuads;
+    private int _reservedExplicitQuads;
 
     public int PendingPacketCount => _packets.Count;
 
@@ -58,7 +66,16 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
     {
         //  Cloned: the shared Game.Content cache hands out one instance per content name, and this component disposes its own.
         _effect = Game.Content.Load<Effect>(BuiltInShaderCatalog.TexturedPrimitiveContentName).Clone();
+        _meshShader = new ShaderWrapper(Game.Content.Load<Effect>(BuiltInShaderCatalog.UnlitTextureContentName).Clone());
+        foreach (string parameter in new[] { ShaderParameterNames.WorldViewProj, ShaderParameterNames.World,
+            ShaderParameterNames.TintColor, ShaderParameterNames.Alpha, ShaderParameterNames.EffectBaseTintColor,
+            ShaderParameterNames.EffectBaseTintAmount, ShaderParameterNames.BasColorTexture, ShaderParameterNames.ColorPipelineIsLinear })
+        {
+            _meshShader.GetParameter(parameter);
+        }
         _fallbackTexture = CreateFallbackTexture(GraphicsDevice);
+        _whiteTexture = new Texture2D(GraphicsDevice, 1, 1, false, SurfaceFormat.Color);
+        _whiteTexture.SetData(new[] { Color.White });
     }
 
     public override void Update(GameTime gameTime)
@@ -75,6 +92,7 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
     {
         ArgumentNullException.ThrowIfNull(packets);
 
+        EnsurePacketCapacity(checked(_packets.Count + packets.Count));
         for (int packetIndex = 0; packetIndex < packets.Count; packetIndex++)
         {
             _packets.Add(packets[packetIndex]);
@@ -83,22 +101,78 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
 
     public void Submit(in ParticleRenderPacket packet)
     {
+        EnsurePacketCapacity(checked(_packets.Count + 1));
         _packets.Add(packet);
     }
 
+    /// <summary>
+    /// Submits a quad whose four corners, texture coordinates and colours are given (ADR-0380), sorted and batched with the other
+    /// packets by the values of <paramref name="packet"/>; its size, rotation, pivot, flipbook and colour are not read. Without a
+    /// texture it is drawn white. Allocates nothing within the capacity reserved with <see cref="ReserveExplicitQuads"/>.
+    /// </summary>
+    internal void SubmitExplicitQuad(in ParticleRenderPacket packet, in ParticleExplicitQuad quad)
+    {
+        EnsureExplicitQuadCapacity(checked(_explicitQuadCount + 1));
+        WriteExplicitVertices(in quad, _explicitVertices.AsSpan(_explicitQuadCount * 4, 4));
+        _explicitQuadCount++;
+        ParticleRenderPacket explicitPacket = packet;
+        explicitPacket.ExplicitQuad = _explicitQuadCount;
+        explicitPacket.RenderMode = ParticleRenderMode.Billboard;
+        EnsurePacketCapacity(checked(_packets.Count + 1));
+        _packets.Add(explicitPacket);
+    }
+
+    internal void ReserveExplicitQuads(int quads)
+    {
+        int total = checked(_reservedExplicitQuads + quads);
+        EnsureExplicitQuadCapacity(total);
+        _reservedExplicitQuads = total;
+    }
+
+    internal void ReleaseExplicitQuads(int quads)
+    {
+        _reservedExplicitQuads -= quads;
+    }
+
+    private void EnsureExplicitQuadCapacity(int quadCount)
+    {
+        int vertexCount = checked(quadCount * 4);
+        if (_explicitVertices.Length < vertexCount)
+        {
+            Array.Resize(ref _explicitVertices, vertexCount);
+        }
+    }
+
+    internal static void WriteExplicitVertices(in ParticleExplicitQuad quad, Span<VertexPositionColorTexture> vertices)
+    {
+        vertices[0] = new VertexPositionColorTexture(quad.Position0, quad.Color0, quad.TextureCoordinate0);
+        vertices[1] = new VertexPositionColorTexture(quad.Position1, quad.Color1, quad.TextureCoordinate1);
+        vertices[2] = new VertexPositionColorTexture(quad.Position2, quad.Color2, quad.TextureCoordinate2);
+        vertices[3] = new VertexPositionColorTexture(quad.Position3, quad.Color3, quad.TextureCoordinate3);
+    }
+
+    /// <summary>Draws the sorted packets. This pass owns vertex bindings and leaves them empty.</summary>
     public void Flush(in RenderFrame frame, RenderStats stats = null)
     {
+        GraphicsDevice.SetVertexBuffer(null);
         if (_packets.Count == 0 || _effect == null)
         {
             return;
         }
 
         long flushStartTimestamp = Stopwatch.GetTimestamp();
-        EnsureCapacity(_packets.Count);
-        ParticleRenderPacketSorter.Sort(_packets);
-        BuildBillboardBuffers(in frame);
         int particleCount = _packets.Count;
-        DrawPackets(in frame, stats);
+        try
+        {
+            ParticleRenderPacketSorter.Sort(_packets, _sortKeys);
+            int quadCount = BuildBillboardBuffers(in frame);
+            DrawPackets(in frame, stats, quadCount);
+        }
+        finally
+        {
+            _packets.Clear();
+            _explicitQuadCount = 0;
+        }
         FrameFlushedParticleCount += particleCount;
         if (stats != null)
         {
@@ -112,58 +186,120 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
         {
             stats.ParticleRenderCpuMilliseconds += flushCpuMilliseconds;
         }
-
-        _packets.Clear();
     }
 
-    private void EnsureCapacity(int packetCount)
+    internal void ReserveCapacity(int packets, int quads)
     {
-        int vertexCount = packetCount * 4;
+        int totalPackets = checked(_reservedPackets + packets);
+        int totalQuads = checked(_reservedQuads + quads);
+        EnsurePacketCapacity(totalPackets);
+        EnsureQuadCapacity(totalQuads);
+        _reservedPackets = totalPackets;
+        _reservedQuads = totalQuads;
+    }
+
+    internal void ReleaseCapacity(int packets, int quads)
+    {
+        _reservedPackets -= packets;
+        _reservedQuads -= quads;
+    }
+
+    private void EnsurePacketCapacity(int packetCount)
+    {
+        if (_sortKeys.Length < packetCount)
+        {
+            _sortKeys = new ParticleRenderPacketSorter.SortKey[_packets.EnsureCapacity(packetCount)];
+        }
+    }
+
+    private void EnsureQuadCapacity(int quadCount)
+    {
+        int vertexCount = checked(quadCount * 4);
         if (_vertices.Length < vertexCount)
         {
             _vertices = new VertexPositionColorTexture[vertexCount];
         }
 
-        int indexCount = packetCount * 6;
+        int indexCount = checked(quadCount * 6);
         if (_indices.Length < indexCount)
         {
             _indices = new int[indexCount];
         }
     }
 
-    private void BuildBillboardBuffers(in RenderFrame frame)
+    private int BuildBillboardBuffers(in RenderFrame frame)
     {
         Vector3 cameraRight = new(frame.View.M11, frame.View.M21, frame.View.M31);
         Vector3 cameraUp = new(frame.View.M12, frame.View.M22, frame.View.M32);
+        if (_packets.Count > _vertices.Length / 4)
+        {
+            int quadCount = 0;
+            for (int i = 0; i < _packets.Count; i++)
+            {
+                if (_packets[i].RenderMode != ParticleRenderMode.Mesh)
+                {
+                    quadCount++;
+                }
+            }
+            EnsureQuadCapacity(quadCount); // For callers submitting packets without a component reservation.
+        }
 
+        int quadIndex = 0;
         for (int packetIndex = 0; packetIndex < _packets.Count; packetIndex++)
         {
             ParticleRenderPacket packet = _packets[packetIndex];
-            float halfWidth = packet.Size.X * 0.5f;
-            float halfHeight = packet.Size.Y * 0.5f;
-            float rotationCos = MathF.Cos(packet.Rotation);
-            float rotationSin = MathF.Sin(packet.Rotation);
-            Vector3 rotatedRight = (cameraRight * rotationCos + cameraUp * rotationSin) * halfWidth;
-            Vector3 rotatedUp = (-cameraRight * rotationSin + cameraUp * rotationCos) * halfHeight;
-            GetFlipbookTextureCoordinates(packet, out Vector2 uvTopLeft, out Vector2 uvTopRight, out Vector2 uvBottomRight, out Vector2 uvBottomLeft);
+            if (packet.RenderMode == ParticleRenderMode.Mesh)
+            {
+                continue;
+            }
+            int vertexOffset = quadIndex * 4;
+            if (packet.ExplicitQuadIndex >= 0)
+            {
+                _explicitVertices.AsSpan(packet.ExplicitQuadIndex * 4, 4).CopyTo(_vertices.AsSpan(vertexOffset, 4));
+            }
+            else
+            {
+                WriteBillboardVertices(in packet, cameraRight, cameraUp, _vertices.AsSpan(vertexOffset, 4));
+            }
 
-            int vertexOffset = packetIndex * 4;
-            _vertices[vertexOffset + 0] = new VertexPositionColorTexture(packet.Position - rotatedRight + rotatedUp, packet.Color, uvTopLeft);
-            _vertices[vertexOffset + 1] = new VertexPositionColorTexture(packet.Position + rotatedRight + rotatedUp, packet.Color, uvTopRight);
-            _vertices[vertexOffset + 2] = new VertexPositionColorTexture(packet.Position + rotatedRight - rotatedUp, packet.Color, uvBottomRight);
-            _vertices[vertexOffset + 3] = new VertexPositionColorTexture(packet.Position - rotatedRight - rotatedUp, packet.Color, uvBottomLeft);
-
-            int indexOffset = packetIndex * 6;
+            int indexOffset = quadIndex * 6;
             _indices[indexOffset + 0] = vertexOffset + 0;
             _indices[indexOffset + 1] = vertexOffset + 1;
             _indices[indexOffset + 2] = vertexOffset + 2;
             _indices[indexOffset + 3] = vertexOffset + 0;
             _indices[indexOffset + 4] = vertexOffset + 2;
             _indices[indexOffset + 5] = vertexOffset + 3;
+            quadIndex++;
         }
+        return quadIndex;
     }
 
-    private void DrawPackets(in RenderFrame frame, RenderStats stats)
+    internal static void WriteBillboardVertices(in ParticleRenderPacket packet, Vector3 cameraRight, Vector3 cameraUp,
+        Span<VertexPositionColorTexture> vertices)
+    {
+        float halfWidth = packet.Size.X * 0.5f;
+        float halfHeight = packet.Size.Y * 0.5f;
+        float rotationCos = MathF.Cos(packet.Rotation);
+        float rotationSin = MathF.Sin(packet.Rotation);
+        Vector3 rotatedRight = (cameraRight * rotationCos + cameraUp * rotationSin) * halfWidth;
+        Vector3 rotatedUp = (-cameraRight * rotationSin + cameraUp * rotationCos) * halfHeight;
+        GetFlipbookTextureCoordinates(packet, out Vector2 uvTopLeft, out Vector2 uvTopRight, out Vector2 uvBottomRight, out Vector2 uvBottomLeft);
+
+        Vector3 center = packet.Position;
+        if (packet.BillboardPivot != Vector2.Zero)
+        {
+            float pivotX = packet.FlipX ? -packet.BillboardPivot.X : packet.BillboardPivot.X;
+            float pivotY = packet.FlipY ? -packet.BillboardPivot.Y : packet.BillboardPivot.Y;
+            center -= (rotatedRight * pivotX + rotatedUp * pivotY) * 2f;
+        }
+
+        vertices[0] = new VertexPositionColorTexture(center - rotatedRight + rotatedUp, packet.Color, uvTopLeft);
+        vertices[1] = new VertexPositionColorTexture(center + rotatedRight + rotatedUp, packet.Color, uvTopRight);
+        vertices[2] = new VertexPositionColorTexture(center + rotatedRight - rotatedUp, packet.Color, uvBottomRight);
+        vertices[3] = new VertexPositionColorTexture(center - rotatedRight - rotatedUp, packet.Color, uvBottomLeft);
+    }
+
+    private void DrawPackets(in RenderFrame frame, RenderStats stats, int quadCount)
     {
         if (_effect == null)
         {
@@ -176,6 +312,7 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
         RasterizerState previousRasterizerState = graphicsDevice.RasterizerState;
         SamplerState previousSamplerState = graphicsDevice.SamplerStates[0];
         IndexBuffer previousIndexBuffer = graphicsDevice.Indices;
+        Texture previousTexture = graphicsDevice.Textures[0];
 
         try
         {
@@ -186,25 +323,49 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
             //  Row-vector convention: world * view * projection, with an identity world.
             _effect.Parameters[ShaderParameterNames.WorldViewProj].SetValue(frame.View * frame.Projection);
             _effect.Parameters[ShaderParameterNames.ColorPipelineIsLinear]?.SetValue(frame.Environment.LinearColorActive ? 1.0f : 0.0f);
+            _meshShader.SetParameter(ShaderParameterNames.ColorPipelineIsLinear, frame.Environment.LinearColorActive ? 1.0f : 0.0f);
+            var meshContext = new RenderContext { Device = graphicsDevice, Frame = frame, Environment = frame.Environment };
 
             int segmentStartPacketIndex = 0;
+            int quadStart = 0;
+            bool afterMesh = false;
             while (segmentStartPacketIndex < _packets.Count)
             {
                 ParticleRenderPacket segmentPacket = _packets[segmentStartPacketIndex];
+                if (segmentPacket.RenderMode == ParticleRenderMode.Mesh)
+                {
+                    DrawMesh(in segmentPacket, in meshContext, stats);
+                    segmentStartPacketIndex++;
+                    afterMesh = true;
+                    continue;
+                }
+
                 int segmentEndPacketIndex = segmentStartPacketIndex + 1;
-                while (segmentEndPacketIndex < _packets.Count && HasSameRenderState(segmentPacket, _packets[segmentEndPacketIndex]))
+                while (segmentEndPacketIndex < _packets.Count && _packets[segmentEndPacketIndex].RenderMode != ParticleRenderMode.Mesh
+                    && HasSameRenderState(segmentPacket, _packets[segmentEndPacketIndex]))
                 {
                     segmentEndPacketIndex++;
                 }
 
+                if (afterMesh)
+                {
+                    graphicsDevice.SetVertexBuffer(null);
+                    graphicsDevice.RasterizerState = RasterizerState.CullNone;
+                    graphicsDevice.SamplerStates[0] = SamplerState.LinearClamp;
+                    AddStateChanges(stats, 2);
+                    afterMesh = false;
+                }
                 graphicsDevice.BlendState = GetBlendState(segmentPacket.BlendMode);
                 graphicsDevice.DepthStencilState = GetDepthStencilState(segmentPacket.DepthTest, segmentPacket.DepthWrite);
-                _effect.Parameters[ShaderParameterNames.BasColorTexture].SetValue(ResolveTexture(segmentPacket.TextureAssetId));
+                _effect.Parameters[ShaderParameterNames.BasColorTexture].SetValue(UsesWhiteTexture(segmentPacket)
+                    ? _whiteTexture
+                    : ResolveTexture(segmentPacket.TextureAssetId));
                 AddStateChanges(stats, 2);
                 AddTextureBind(stats);
 
-                int primitiveCount = (segmentEndPacketIndex - segmentStartPacketIndex) * 2;
-                int startIndex = segmentStartPacketIndex * 6;
+                int segmentQuads = segmentEndPacketIndex - segmentStartPacketIndex;
+                int primitiveCount = segmentQuads * 2;
+                int startIndex = quadStart * 6;
                 int passCount = _effect.CurrentTechnique.Passes.Count;
                 foreach (EffectPass pass in _effect.CurrentTechnique.Passes)
                 {
@@ -213,14 +374,14 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
                         PrimitiveType.TriangleList,
                         _vertices,
                         0,
-                        _packets.Count * 4,
+                        quadCount * 4,
                         _indices,
                         startIndex,
                         primitiveCount);
                 }
 
-                    AddDrawCalls(stats, passCount);
-
+                AddDrawCalls(stats, passCount);
+                quadStart += segmentQuads;
                 segmentStartPacketIndex = segmentEndPacketIndex;
             }
         }
@@ -230,7 +391,46 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
             graphicsDevice.DepthStencilState = previousDepthStencilState;
             graphicsDevice.RasterizerState = previousRasterizerState;
             graphicsDevice.SamplerStates[0] = previousSamplerState;
+            graphicsDevice.Textures[0] = previousTexture;
             graphicsDevice.Indices = previousIndexBuffer;
+            graphicsDevice.SetVertexBuffer(null);
+        }
+    }
+
+    private void DrawMesh(in ParticleRenderPacket packet, in RenderContext context, RenderStats stats)
+    {
+        ParticleMeshResources resources = packet.MeshResources
+            ?? throw new InvalidOperationException("A mesh particle render packet must have prepared model resources.");
+        var draw = resources.EffectDraw;
+        draw.Opacity = packet.Alpha;
+        draw.ColorMultiplier = new Vector3(packet.Color.R, packet.Color.G, packet.Color.B) / 255f;
+        Matrix transform = ParticleMeshResources.Transform(packet.Position, packet.MeshOrientation, packet.Size.X);
+        GraphicsDevice device = context.Device;
+        for (int i = 0; i < resources.Parts.Length; i++)
+        {
+            ref readonly var part = ref resources.Parts[i];
+            var material = draw.Resolve(part.Source);
+            device.SetVertexBuffer(part.Mesh.VertexBuffer);
+            device.Indices = part.Mesh.IndexBuffer;
+            device.BlendState = material.BlendState;
+            device.DepthStencilState = material.DepthStencilState;
+            device.RasterizerState = material.RasterizerState ?? RasterizerState.CullCounterClockwise;
+            device.SamplerStates[0] = material.SamplerState ?? SamplerState.LinearClamp;
+            AddStateChanges(stats, 4);
+            material.SelectTechnique(_meshShader, in context, part.Mesh.HasVertexColors ? ShaderFeature.VertexColor : ShaderFeature.None);
+            material.Bind(_meshShader, in context, part.ModelTransform * transform);
+            if (material.BasColor != null)
+            {
+                AddTextureBind(stats);
+            }
+
+            int passes = _meshShader.PassCount;
+            for (int pass = 0; pass < passes; pass++)
+            {
+                _meshShader.ApplyPass(pass);
+                device.DrawIndexedPrimitives(PrimitiveType.TriangleList, part.BaseVertex, part.StartIndex, part.PrimitiveCount);
+            }
+            AddDrawCalls(stats, passes);
         }
     }
 
@@ -266,7 +466,12 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
         => left.BlendMode == right.BlendMode
             && left.DepthTest == right.DepthTest
             && left.DepthWrite == right.DepthWrite
-            && left.TextureAssetId == right.TextureAssetId;
+            && left.TextureAssetId == right.TextureAssetId
+            && UsesWhiteTexture(left) == UsesWhiteTexture(right);
+
+    // An explicit quad without a texture is drawn white (ADR-0380); a billboard without a texture keeps the fallback texture.
+    private static bool UsesWhiteTexture(in ParticleRenderPacket packet)
+        => packet.ExplicitQuadIndex >= 0 && packet.TextureAssetId == Guid.Empty;
 
     internal static void GetFlipbookTextureCoordinates(
         in ParticleRenderPacket packet,
@@ -289,13 +494,23 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
         float right = left + inverseColumns;
         float bottom = top + inverseRows;
 
+        if (packet.FlipX)
+        {
+            (left, right) = (right, left);
+        }
+
+        if (packet.FlipY)
+        {
+            (top, bottom) = (bottom, top);
+        }
+
         uvTopLeft = new Vector2(left, top);
         uvTopRight = new Vector2(right, top);
         uvBottomRight = new Vector2(right, bottom);
         uvBottomLeft = new Vector2(left, bottom);
     }
 
-    private Texture2D ResolveTexture(Guid textureAssetId)
+    internal Texture2D ResolveTexture(Guid textureAssetId)
     {
         if (textureAssetId == Guid.Empty || _casaEngineGame == null)
         {
@@ -311,8 +526,18 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
         return handle?.Asset.Resource ?? _fallbackTexture!;
     }
 
-    // ADR-0037: held for the whole particle system's life (no invalidation path here, same policy the
-    // Texture2D cache followed before), released in Dispose.
+    internal void ForgetFailedTextures()
+    {
+        foreach (var entry in _textureHandles)
+        {
+            if (entry.Value == null)
+            {
+                _textureHandles.Remove(entry.Key);
+            }
+        }
+    }
+
+    // ADR-0037: successful handles are held until Dispose.
     private AssetHandle<TextureAsset> TryAcquireTexture(Guid textureAssetId)
     {
         AssetHandle<TextureAsset> handle = null;
@@ -368,7 +593,9 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
         if (disposing)
         {
             _effect?.Dispose();
+            _meshShader?.Effect.Dispose();
             _fallbackTexture?.Dispose();
+            _whiteTexture?.Dispose();
             foreach (AssetHandle<TextureAsset> handle in _textureHandles.Values)
             {
                 handle?.Dispose();

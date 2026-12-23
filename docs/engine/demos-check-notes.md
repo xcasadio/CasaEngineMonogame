@@ -1,7 +1,8 @@
 # Demos: what to check by eye
 
 > **Status:** Implemented
-> **Verified against:** `225eafe42`
+> **Verified against:** `225eafe42`; driven camera demo in [T3.1](../tasks/render-commit-reads-tasks.md#phase-3--démo-documentation-et-vérification)
+> **Verification:** manual check missing
 > **Summary:** What to look at, which keys to press and which harness environment variables to set when judging a `CasaEngine.Demos` demo by eye (cutscenes, environment, skinned mesh, rigid character, texture flipbook and bone attachments, PBR, shadows, colour settings).
 > **Code:** `CasaEngine.Demos/Demos/*Demo.cs`, `CasaEngine.Demos/Content/demos-input.buttonsMapping`
 
@@ -9,7 +10,8 @@ Notes for the demos whose result is judged by looking at them. Each demo's contr
 on its sheet, on the main screen of `CasaEngine.Demos` and in the in-demo help panel (F1): see
 [demos-main-menu.md](demos-main-menu.md).
 
-Start a demo directly with `CASAENGINE_START_DEMO=<title>`, from `CasaEngine.Demos/`.
+Start a demo directly with `CASAENGINE_START_DEMO=<title>`, from the output folder of `CasaEngine.Demos` (the current folder
+must hold `Content/DemosGame.json`; the catalogue of demos and samples is [demos-and-samples.md](demos-and-samples.md)).
 
 ## Cutscene MoveTo demo
 
@@ -39,7 +41,7 @@ Each cube is bound to the role by its own play, and each play runs on its own ex
 - Check: both cubes walk towards the yellow marker, the red one arrives first (its clock is its own); each cube flashes gold
   when its `Event` action raises `arrived`, then returns to its colour 1.2 s later (`done`); a stop halts both; a restart
   leaves nothing behind.
-- The log (`log.txt` next to the executable) holds one line per event: `[CutsceneRolesDemo] Red: event 'arrived' payload 'gold' at 2,25 s`.
+- The log (`log.txt` in the current folder of the launch, the output folder when started from it) holds one line per event: `[CutsceneRolesDemo] Red: event 'arrived' payload 'gold' at 2,25 s`.
 
 ## Cutscene gestures demo
 
@@ -52,19 +54,233 @@ pair is played by the world's own director with a reach of 0; the back pair, who
   starts again by itself 1.5 s after its play has completed.
 - Check, in each pair: the attacker turns towards its target (0.3 s); it walks up to it with the walk clip, and stops 1 m from
   it in the front pair and 2.5 m from it in the back pair (the visible effect of the `reach` parameter); it plays the run clip once
-  as its attack; at the `hit` event the target jumps to a held pose (the one frame `TPose` clip, started by the demo code); the
-  attacker steps back 0.8 m and returns to its start position and rotation; a stop halts both plays where they are, and a
+  as its attack; 0.1 s into the clip, the `hit` event makes the target jump to a held pose (the one frame `TPose` clip,
+  started by the demo code); after the run finishes, the attacker steps back 0.8 m and returns to its start position and
+  rotation; a stop halts both plays where they are, and a
   restart leaves nothing behind.
 - When the attack lands, a click is played on the head of the target (`PlaySound` with `entity`, `bone: "mixamorig:Head"` and
   `follow`, ADR-0317). Its asset, `cutscene_hit_spatial`, is spatial (inverse distance clamped from 2 m) and a listener sits on
   the camera: check that the click of the front pair is louder than the one of the back pair, and that both come slightly from the right
-  of the picture, where the targets stand. The model has no attack or hit clip, so `Run` stands for the attack and `TPose` for the reaction.
-- The on-screen text and the log (`log.txt` next to the executable) hold one line per event with the clock of its play:
-  `[CutsceneGesturesDemo] Front (world director): 'hit' at about 1,6 s, reach 0,0 m`; the events are `arrived`, `hit` and `done`.
+  of the picture, where the targets stand. The PCM `cutscene_hit.wav` is trimmed from `menu_screenclick.wav` and has a 1.5 ms
+  fade-in. The model has no attack or hit clip, so `Run` stands for the attack and `TPose` for the reaction. The cue at 0.1 s
+  is the most forward (-Z) joint position of either hand or foot over the interpolated clip: the right hand at -0.491 m.
+- The on-screen text and the log (`log.txt` in the current folder of the launch) hold one line per event with the clock of its play:
+  `[CutsceneGesturesDemo] Front (world director): 'hit' at about 1,0 s, reach 0,0 m`; the events are `arrived`, `hit` and `done`.
+  The log also records when `Run` starts and ends and when the recoil starts.
+
+## Cutscene entity presence demo
+
+Two skinned entities, hidden at the start, appear, fade out and come back, driven by one cutscene asset built in code on the
+world's director (ADR-0346): `SetVisible` hides both for 0.8 s, then shows them in the same frame; after 1 s a `Parallel` fades
+both to 0 over 2 s with `FadeEntity`, 0.5 s later another one fades both back to 1 over 2 s. The left entity uses the defaults
+(`Alpha`, `NearestLayer`); the right one `Additive` with `AllLayers`.
+
+- R or Space restarts the play, S stops it where it is, and it starts again by itself 1.5 s after it has completed. A restart puts
+  both entities back to their normal look first.
+- Check: nothing is drawn for the first 0.8 s; both entities appear in the same frame, already moving (their idle clip runs while
+  they are hidden); the left one fades evenly, its body keeping one intensity where an arm crosses it; the right one glows more
+  where it covers itself, and its additive fade dims it to nothing; when both are back at 1 they look and cast their shadow as
+  before the fade (no lingering transparency). The shadow of an entity goes as soon as its first fade starts and returns at the end.
+- The on-screen text shows the events `appeared`, `faded out` and `faded in` with the clock of the play, and the opacity and
+  blend mode of both entities; the log holds the same events (`[CutsceneEntityPresenceDemo] 'faded out' at about 3,8 s`).
+- Not checked by a launch: the demo is built with the solution; the author's view of it is still to do.
+
+## Cutscene camera follow demo
+
+A skinned model walks six metres away along a line, posed by a director on a game-driven clock at 15 steps per second
+(`WorldRuntimeSystems.CreateCutsceneDirector(15)`, advanced by the demo with `CutsceneDirector.Step()`), and the camera plays a
+track of offsets from the head bone of the model (`PlayCameraTrack` with `follow` and `bone`, ADR-0347), played by the director of
+the world. The track (`Content/Cameras/follow_dolly.cameratrack`) keeps the camera behind the head, in world axes, and dollies it
+in and out over 8 s.
+
+- Space restarts the play, S stops it where it is, I (`Ik.Toggle`) turns the render interpolation off and on. The play starts
+  again by itself 20 steps after the model has walked its line.
+- The demo builds the supported order of the commit (ADR-0350, ADR-0347): the model steps before `World.Update`, the world updates
+  the camera entity (which poses the camera from the logic pose of the bone), and the demo commits the clock in
+  `Demo.PostUpdate`, after `World.Update`. The bone, the model and the camera are captured by the same commit. The camera root is
+  attached to the clock by the demo (a director attaches the models it poses, never a camera).
+- Check, interpolation on: the model stays at the same place on the screen and the scenery (pillars, ground) slides past
+  smoothly; the camera does not shake against the model while it dollies. Interpolation off (I): the scenery and the model
+  move by whole steps, 15 times per second, and the model stays at the same place on the screen (the camera follows the same
+  step). A camera that stayed one commit late would shake against the model by up to a step of travel when the frame time
+  is irregular; that is the counter-example the tests measure, not what this demo shows.
+- The on-screen text gives the logic positions of the bone and of the camera and their difference (the offset of the key,
+  in world axes: its z moves from 3.4 to 2.4 and back); the log holds `[CutsceneCameraFollowDemo] 'walked' at step 90 (6,000 s)`
+  at each play. Checked on 2026-12-14 by two launches (one of 18 s, one of 17 s, two plays each; screen captures of the
+  interpolated view), no warning or error in the log. The smoothness, on and off, is still to be seen by eye.
+
+## Cutscene driven camera demo
+
+Choose it under **Cutscenes**, or launch with `CASAENGINE_START_DEMO="Cutscene driven camera demo"` from `CasaEngine.Demos/`.
+The demo runs at 15 logic steps per second and targets 60 drawn frames per second (the HUD shows the measured rate).
+Space restarts the current mode, S stops it, and R switches modes and restarts. Completed plays restart after a short pause.
+M toggles the camera's render-time track sample and the cyan disk's draw-only binding together (on by default).
+I toggles all render interpolation independently, to show the logic steps directly.
+
+- **Driven (default):** the model runs six metres in three seconds, jumps three metres sideways and turns -90 degrees
+  with an instant `MoveBy`, then runs four metres in its new direction. One camera plays three named tracks in sequence:
+  `driven_side_tracking`, `driven_follow_orbit` (head follow) and `driven_front_hold`. Check the cyan reticle on the head
+  in all three views. Watch the follow through the jump at step 45 and the cuts into the second and third pieces at
+  steps 31 and 77; no frame should slide from the outgoing view into the new one. Restart with M off to compare the
+  earlier camera path while still drawing the interpolated model. The director poses the camera after the model; the
+  demo commits that step on their shared clock with synchronous skinned pose capture. Before the third piece, the HUD
+  briefly marks the final interval where the track has already ended in logic and reports the distance between the
+  drawn eye minus the current key offset and the drawn head. With M on these positions still agree.
+- **Standalone (R):** the model runs in place and the camera plays its own `driven_demo_optics` Hermite track independently
+  of the director. After step 19 the demo holds one due commit, then advances the autonomous track once and commits the
+  caught-up steps at their distinct dates before drawing. The HUD keeps the batch dates and shows its current alpha, drawn
+  and logic eye, FOV (degrees), near plane and far plane. With M on the draw uses the dated track interval; with M off the
+  catch-up commits capture the same camera pose and the optics read logic. The cyan reticle always marks the drawn head.
+- **Foot placement (either mode):** the orange disk stays at the latest logic left-foot XZ in model space. With M on the
+  smaller cyan disk's standard skinned submission uses the drawn foot XZ instead; with M off the disks share their logic
+  XZ. The HUD shows the drawn joint and the unchanged logic XZ. Their separate heights keep both colors visible when
+  they coincide.
+- For captures, use `CASAENGINE_DRIVEN_CAMERA_STANDALONE=1` to start in standalone mode or
+  `CASAENGINE_DRIVEN_CAMERA_RENDER_SAMPLE=0` to start with both opt-ins off, together with the usual
+  `CASAENGINE_CAPTURE_SCREENSHOT_PATH` and `CASAENGINE_CAPTURE_SCREENSHOT_DELAY_MS`. Use a live pass to judge fluidity
+  and the cuts; a single image shows only the state at capture.
+
+## Cutscene camera shot demo
+
+Launch it with `CASAENGINE_START_DEMO="Cutscene camera shot demo"`, from `CasaEngine.Demos/`. Two skinned characters (one idle, one
+running in place) are framed by `CameraShot` actions (ADR-0355) in one cutscene built in code, played by a director on a
+game-driven clock (5 steps per second, advanced by the demo with `CutsceneDirector.Step()`). Shot 1 cuts to the first character
+(step 0), shot 2 eases to the second character over 2 s (step 8), shot 3 follows the right hand of the second character with the
+focus while the eye moves in a line and reads its anchor once (step 23), and shot 4 is a damped return to a fixed
+rest pose (step 43). Its half-life is one step, so the gap to the rest eye halves at every step. The play starts again by itself 20 steps
+after it has completed.
+
+- Space restarts the play and alternates clip anchor sampling (not track sampling), S stops it where it is, I (`Ik.Toggle`)
+  turns the render interpolation off and on.
+- Check: the cut at step 0 is a cut (no slide); the ease starts and ends slowly; in shot 3 the focus follows the swinging hand;
+  in shot 4 the on-screen gap to the rest eye halves from step to step (interpolation off, I, shows it step by step) until the camera
+  lands on the rest pose. The log holds `[CutsceneCameraShotDemo]` lines for the four shots and `'at rest'`.
+- The original demo was seen and accepted by the author on 2026-12-15.
+
+## Visual effect asset demo
+
+Launch it with `CASAENGINE_START_DEMO="Visual effect asset demo"`, from `CasaEngine.Demos/` (ADR-0351, `EffectAssetDemo.cs`). Three
+effects are built in code, written to `Content/Effects/*.vfx` (not tracked by git), read back from those files and played by a
+director on a game-driven clock of 15 steps per second (`CutsceneDirector.PlayEffect`, advanced by the demo with
+`CutsceneDirector.Step()`; the world never advances them). The play starts again by itself 20 steps after it has ended.
+
+- Left, `CharacterFade` ([ADR-0361](../decisions/0361-visual-effects-target-child-entities.md)): the smaller skinned `Companion`
+  is a child of the character bound to `$character`. Only the child takes a red tint and fades from opacity 1 to 0 at step 14
+  (`bound_meshes` with `child_path`, an `alpha` blend track and `keep_at_end`). The parent stays at opacity 1. The glowing marker uses a mesh anchor with the
+  same `child_path`; it travels sideways with the parent and bobs with the child. The demo restores the child's opacity on replay.
+- Centre, `ExpandingGlow` (`mesh`): a sphere with vertex colours, additive and without lighting, grows from 0 to 3 times its size
+  from step 0 to step 13 (`scale`, multiplied by the play parameter `size`, 1 by default) while `opacity` goes from 1 to 0; 14 steps.
+- Right, `ImpactSparks`: a textured box (`mesh`, alpha blend) grows from 0.5 to 1.5 and fades to 0.2 over 14 steps; an impact ring
+  (`particles`, 5 images in a flipbook at 7.5 images per second, so images 0, 0, 1, 1, 2, 2, 3, 3, 4, 4 over 10 steps, drawn in front
+  of the box by the camera offset `impact_offset`); and, from step 2, sparks (`particles`, 15 per second for 14 steps, so one per step
+  from step 2 to step 15, each living 8 steps, flipped in X and in Y with probability 0.5, drawn from the seed 7 passed as the play
+  parameter `seed`). The effect lasts 24 steps, until the last spark has died.
+- Space plays again, S pauses and resumes the clock, R advances it by one step while it is paused.
+- Check: the log (`log.txt` in `CasaEngine.Demos/`) and the screen give one line per step. Pause or step through the first 15 steps.
+  At steps 0, 7 and 14 the parent and child opacities are `1/1`, `1/0.5` and `1/0`. While visible, the marker has the same world X
+  as the child and its Y is 1.65 units higher. The glow scale is `3 * step / 13` and its opacity `1 - step / 13`, ending at 3 and 0 at step 13;
+  the impact image is 0, 0, 1, 1, 2, 2, 3, 3, 4, 4 then none; the sparks alive are 1 at step 2, up to 8 from step 9 to step 15, then
+  7, 6, 5, 4, 3, 2, 1 and 0 at step 23. Each play after the first ends with the line `same sparks as the first play`: the
+  sum of the positions of the sparks at each step is compared with the one recorded in the first play.
+- `CASAENGINE_EFFECT_DEMO_PAUSE_STEP=<n>` pauses the clock when the first play reaches step n, so that a capture shows that step
+  (`CASAENGINE_CAPTURE_SCREENSHOT_PATH`, `CASAENGINE_CAPTURE_SCREENSHOT_DELAY_MS`).
+- Limit: the models, the textures and the two particle systems the effects name are made by the demo and held in the asset manager
+  under fixed ids. The `.vfx` files name them but the editor cannot resolve them, so opening these files in the editor lists the
+  effect, its elements and its tracks and edits them, but the preview of a mesh or particle element cannot load its asset.
+- Preview check with catalogued assets (not the generated demo files): choose a stand-in with the named child and play the effect.
+  Choose one without that child and check that the preview reports the missing segment rather than playing on the parent.
+- Checked on 2026-12-16 with captures at steps 7 and 14 and a complete replay. At step 14 the parent and marker are still visible
+  and the child is fully transparent; the second play reports `same sparks as the first play`. Author acceptance is pending.
+
+### Catalogued particle contacts
+
+Set `CASAENGINE_PARTICLE_EVENTS_SAMPLE` to the absolute folder of `Projects/SkinnedAnimationSample` (or a copy) and launch **Visual effect asset demo** from `CasaEngine.Demos`. This selects `ParticleContacts.vfx` and its dependencies from that folder's catalog instead of generating demo effects in memory.
+
+- Use the same Space / S / R controls. `Soldier_Walk` is sampled at the game clock's step before each `.vfx` update. At step 6 (0.400 s), the hand emits a colored casing and eight sparks. Step 12 (0.800 s) shows the first group of eight age-zero contact sparks at the ground cross; the casing has already bounced onward. Step 18 (1.200 s) shows the second spark group and no casing. The crosses come from newborn contact particles, not from demo physics.
+- The three dust takes originate on the same world-Y plane under the sampled hand. The two blue arrows are textured mesh particles: horizontal, stationary and at different seeded yaw angles. The separate star on the right is a legacy billboard. On replay the trace and captured poses repeat.
+- Set `CASAENGINE_EFFECT_DEMO_PAUSE_STEP` to `6`, `12`, or `18` for a still. Unset the variable to observe the entire replay and `same trace as the first play` in the log. Unset `CASAENGINE_PARTICLE_EVENTS_SAMPLE` to return to the original demo.
+- In the editor, use a copy of the sample and choose `SoldierHierarchy` as the effect's **Preview entity**. Open the casing particle asset and edit **Collision** or **Sub Emitters** using Undo/Redo, then save and reopen the copy. The stand-in preview is not the runtime's animated shot. See the [sample README](../../Projects/SkinnedAnimationSample/README.md#particle-contacts-and-event-bursts-adr-0371).
+
+### Catalogued particle rest speed
+
+Set `CASAENGINE_PARTICLE_REST_SPEED_SAMPLE` to the absolute sample folder or a copy of it and launch **Visual effect asset demo**. This plays `Effects/ParticleRestSpeed.vfx` at 15 steps/s. Leave `CASAENGINE_PARTICLE_SPAWN_FRAME_SAMPLE` unset to select this variant.
+
+- Set `CASAENGINE_EFFECT_DEMO_PAUSE_STEP=8` to hold the first play at the first contact. Both casings are still alive and each emits eight sparks at world Y `0.02`. Press R for step 9: only the right casing (`0.05 m/s`) emits a second burst at its contact point and disappears. The left casing (automatic threshold) stays on the plane. The HUD and `log.txt` count the bursts separately.
+- Space restarts, S pauses or resumes, and R advances one step while paused. Unset the pause and sample variables to return to normal. For the authoring steps, see the [sample README](../../Projects/SkinnedAnimationSample/README.md#configurable-particle-rest-speed-adr-0374).
+
+### Catalogued billboard pivots
+
+Set `CASAENGINE_PARTICLE_BILLBOARD_PIVOT_SAMPLE` to the absolute sample folder or a copy of it, and launch **Visual effect asset demo**. `Effects/ParticleBillboardPivot.vfx` draws two identical contacts at 15 steps/s. Set `CASAENGINE_EFFECT_DEMO_PAUSE_STEP=5` to hold the first play at contact. The gold mark is at the center of the left cyan quad, and at the midpoint of the bottom edge on the right. The log records newborn quad and marker positions. Space restarts, S pauses or resumes, and R advances one step while paused. The [sample README](../../Projects/SkinnedAnimationSample/README.md#billboard-render-pivots-adr-0375) describes the same assets in the editor.
+
+### Catalogued particle spawn frames
+
+Set `CASAENGINE_PARTICLE_SPAWN_FRAME_SAMPLE` to the absolute folder of `Projects/SkinnedAnimationSample` (or a copy). From `CasaEngine.Demos`, launch **Visual effect asset demo**. This selects `Effects/ParticleSpawnFrames.vfx` and its catalogued dependencies and leaves the contacts sample unchanged. The clock is 15 steps per second. Space stops the current effect and starts it again; S pauses/resumes and R steps while paused. `CASAENGINE_EFFECT_DEMO_PAUSE_STEP` can hold the first play at step `6` or `12`.
+
+- At step 0, each group launches along world +X at 2 units/s. At step 4 only the left hand changes pose: at step 6 the followed origins have moved, but all initial velocities still point along +X.
+- At step 10 the body turns from +X toward +Z and the separate aim turns from +X toward +Y. The step-12 trace lists the third births: frozen frames still launch along +X, followed body frames along +Z, and the separately bound aim along +Y. Frozen origins stay at the first origin of their group. The first sparks are still visible at step 12 and keep their +X velocities. Compare the `p` and `v` values on screen or in `log.txt`.
+- Let two plays finish to compare their traces (`same trace as the first play`). Press Space during playback: the logged active effect count must go from 1 to 0 before the new play. Unset the sample and pause variables to return to normal.
+- For the same asset and initial pose in the editor, see the [sample README](../../Projects/SkinnedAnimationSample/README.md#independent-particle-spawn-frames-adr-0373). The editor aliases both roles to one stand-in and does not run the hand/body/aim steps that this demo drives.
+
+### Catalogued bone pose sampling
+
+Set `CASAENGINE_VFX_ANCHOR_STEP_POSE_SAMPLE` to the absolute folder of `Projects/SkinnedAnimationSample` (or a copy), set `CASAENGINE_EFFECT_DEMO_PAUSE_STEP=0`, and launch **Visual effect asset demo** from `CasaEngine.Demos`. It opens `Effects/AnchorStepPose.vfx` and uses a 15 steps/s clip director that publishes the step-start pose before the effect reads. The walking clip plays at 3× speed to make the hand movement easier to see.
+
+- At step 0, gold markers take the hand pose at clip time zero; cyan markers take the logical pose from the middle of that step. Display offsets separate the markers and keep them clear of the rig; the HUD and log report the actual joint positions without those offsets.
+- Press **R** once. The upper pair (fixed) stays where it was born; the lower pair (followed) moves to the two poses of the next step. **S** pauses or resumes, and **Space** restarts. Clear the sample and pause variables to return to the original demo.
+- The [sample README](../../Projects/SkinnedAnimationSample/README.md#bone-pose-sampling-adr-0376) describes opening this same asset in the editor. The stand-in displays the logical pose for both colors because it does not drive a clip.
+
+### Catalogued effects on a render clock
+
+Set `CASAENGINE_VFX_RENDER_CLOCK_SAMPLE` to the absolute folder of `Projects/SkinnedAnimationSample` (or a copy) and launch **Visual effect asset demo** from `CasaEngine.Demos` ([ADR-0378](../decisions/0378-visual-effects-drawn-at-the-render-time-of-their-clock.md)). It plays `Effects/RenderClockImpact.vfx` on `Entities/RenderClockRig.entity`. The demo attaches the body to a render interpolation clock of 15 steps per second (ADR-0350) and advances that clock itself (`AdvancesWithWorld = false`); the effect director has no clock. Each frame, the demo steps the logic and the effects, then commits.
+
+- The body idles until step 5. At step 5, `Soldier_Run` starts from its first key, far from the idle pose, and the effect starts: a gold box fixed at the left hand (`follow: false`), a red tint flash on the body (`bound_meshes`, `tint_amount` from 0.85 to 0 in 0.4 s), and dust puffs under the left and right foot in turn at 0.2, 0.47, 0.73 and 1.0 s.
+- Space replays. S pauses or resumes: paused, the logic stops and the drawing is held at `Alpha` 0.5, or at `CASAENGINE_EFFECT_DEMO_FREEZE_ALPHA` (from 0 up to, but not including, 1), unless it is already past that value. R, while paused, finishes the interval, advances one step, commits and holds again. `CASAENGINE_EFFECT_DEMO_PAUSE_STEP=5` or `6` holds the first play just after commit 5 or 6.
+- The screen gives `Alpha` and the drawn step of the body and of the effect. The body is drawn at `step - 1 + Alpha`. The effect has the same value when its elements are on the body's clock, and shows the logic step otherwise.
+- Check: held after commit 5, the body is halfway between the idle pose and the first key of the run, and neither the box nor the tint is drawn. Held after commit 6, the box appears at the hand of the step 5 pose and the tint is at full strength. Each play after the first ends with `same trace as the first play` in `log.txt`.
+- Before and after: the demo uses only APIs that existed before ADR-0378. Applied to the engine before it, the run held after commit 5 already shows the box and the full tint while the body is still halfway: the effect is drawn one step ahead of its body.
+- Checked on 2026-12-20, with captures held at steps 5, 6 and 12 at `Alpha` 0.500, on this engine and on the engine before ADR-0378. Author acceptance is pending.
+- The [sample README](../../Projects/SkinnedAnimationSample/README.md#effects-on-a-render-clock-adr-0378) describes opening the same asset in the editor.
+
+### Catalogued trails
+
+Set `CASAENGINE_VFX_TRAIL_SAMPLE` to the absolute folder of `Projects/SkinnedAnimationSample` (or a copy) and launch **Visual effect asset demo** from `CasaEngine.Demos` ([ADR-0380](../decisions/0380-visual-effect-trail-element.md)). It plays `Effects/HandTrail.vfx` on `Entities/AnchorPoseRig.entity` while a clip director that samples the step-start poses runs `Soldier_Run` in a loop, stepped before the effect at every step. The clock runs at 15 steps per second; set `CASAENGINE_VFX_TRAIL_STEPS_PER_SECOND=30` for 30 (any other value gives 15).
+
+- The left hand draws an additive orange ribbon with `Textures/trail_gradient.texture` stretched along it; the right hand an alpha cyan ribbon whose `age_color` fades to transparent black. Each segment lives 0.4 s after its newer sample, so 6 segments at 15 steps per second and 12 at 30.
+- `CASAENGINE_EFFECT_DEMO_PAUSE_STEP=0` holds the first play at step 0: one sample per hand, no segment, nothing drawn. Press R once: one segment per hand. Step 8 at 15 (step 16 at 30, the same time) shows the whole ribbon of 0.4 s. Space replays, S pauses or resumes, R advances one step while paused.
+- The screen and `log.txt` give, at each step, the box of the living segments of each trail. The effect lasts 2 s; each play after the first ends with `same trace as the first play`.
+- Checked on 2026-12-21 with captures held at steps 0, 1 and 8 at 15 steps per second and at step 16 at 30, and complete replays at both rates. Author acceptance is pending.
+- The [sample README](../../Projects/SkinnedAnimationSample/README.md#trails-adr-0380) describes opening the same asset in the editor.
+
+### Mesh motion sample
+
+`Effects/MeshMotion.vfx` of `Projects/SkinnedAnimationSample` ([ADR-0384](../decisions/0384-effect-mesh-rotation-flipbook-and-particle-rows.md)) is checked in the editor preview, at 15 steps per second: a numbered card turned on three axes by a `rotation` track and animated by a mesh `flipbook` of two pages of 4 cells, and particles that play one row each. The [sample README](../../Projects/SkinnedAnimationSample/README.md#mesh-rotation-mesh-flipbooks-and-particle-rows-adr-0384) gives, for steps 0, 1, 2, 3, 4, 8, 9 and 16, the expected angles and the expected cell.
+
+- The card turns 6, 24 and 3 degrees per step about X, Y and Z; it shows cells 1 to 4 twice, then 5 to 8 twice, then 1 again at step 16.
+- Each particle keeps its row, discs or squares, for its whole life; the two rows appear among the particles of one play.
+- Captures of the editor preview at the eight steps were made on 2026-12-22 for the author's acceptance, which is pending.
+
+### Anchor draws sample
+
+`Effects/AnchorDraws.vfx` of `Projects/SkinnedAnimationSample` ([ADR-0385](../decisions/0385-effect-anchors-root-axes-and-bone-walks.md)) is checked in the editor preview with **AnchorPoseRig** as **Preview entity**, at 15 steps per second: an orange bar one metre up and half a metre in front of the root of the soldier, turned with it, and three sparks that draw their bone from the walk `sparks` (law `walk`, steps 1 to 16, over the 49 skin bones). The [sample README](../../Projects/SkinnedAnimationSample/README.md#root-axes-and-bone-walks-adr-0385) gives the bones expected for seeds 1 and 7.
+
+- With the stand-in turned by 90 degrees about Y in a copy of the project, the bar turns with the soldier and stays in front of him; the drawn bones do not change.
+- The **Drawn bone** row of each spark shows `(not drawn yet)` before its start (steps 0, 6 and 12), then its bone; the sparks burst on those bones.
+- Captures of the editor preview at steps 0, 2, 8 and 14, for the two orientations and the two seeds, were made on 2026-12-22 for the author's acceptance, which is pending.
+
+### Catalogued dissolve
+
+Set `CASAENGINE_VFX_DISSOLVE_SAMPLE` to the absolute folder of `Projects/SkinnedAnimationSample` (or a copy) and launch **Visual effect asset demo** from `CasaEngine.Demos` ([ADR-0386](../decisions/0386-skinned-meshes-dissolve-with-a-glowing-edge.md)). It plays `Effects/SoldierDissolve.vfx` on three copies of `Entities/SoldierHierarchy.entity` in their bind pose, at 15 steps per second: on the left an opaque soldier, in the centre one in `alpha` at opacity 0.6, on the right one in `additive` with `nearest_layer`.
+
+- Each soldier dissolves from amount 0 to 1 in 14 steps, with an orange edge (1, 0.45, 0.15) 0.08 wide, 8 noise cells and seed 1; the three use the same pattern. The effect keeps its values at the end (`keep_at_end`), so the soldiers stay dissolved until the next play.
+- `CASAENGINE_EFFECT_DEMO_PAUSE_STEP=7` holds the first play at step 7, amount 0.5. Space replays, S pauses or resumes, R advances one step while paused.
+- `CASAENGINE_VFX_DISSOLVE_AMOUNT=<0 to 1>` does not play the effect: it holds the three soldiers at that amount with the edge, noise size and seed of the effect. Held at 0.5, the image is the one of the play paused at step 7.
+- The screen and `log.txt` give, at each step, the amount, edge colour, width, noise size and seed of each soldier. Each play after the first ends with `same trace as the first play`.
+- Checked on 2026-12-22 with captures held at 0, 0.25, 0.5, 0.75 and 1 and the first play paused at each step from 0 to 14. Author acceptance is pending.
+- The [sample README](../../Projects/SkinnedAnimationSample/README.md#dissolve-adr-0386) describes opening the same asset in the editor.
 
 ## Cutscene manual clock demo
 
-The attack of the gestures demo, built in code, played on one pair of skinned actors by a director on a game-driven clock
+The attack of the gestures demo, written again in code with three differences (the turn lasts 0.2 s instead of 0.3 s, the `hit` event and its sound come after the `Run` clip has ended instead of 0.1 s into it, and the hit sound is played on the target with no bone and no follow), played on one pair of skinned actors by a director on a game-driven clock
 (ADR-0304): `WorldRuntimeSystems.CreateCutsceneDirector(15)`, advanced by the demo with `CutsceneDirector.Step()` once for each
 1/15 s of game time it accumulates. The world never advances that director.
 
@@ -72,7 +288,7 @@ The attack of the gestures demo, built in code, played on one pair of skinned ac
   itself 20 steps after it has completed.
 - Check: the attacker turns, walks up to the target, attacks, steps back and returns, as in the gestures demo; paused, the
   actors hold their pose, and each R moves them by one step.
-- The on-screen text and the log (`log.txt` in `CasaEngine.Demos/`, the working folder of the launch) hold one line per event
+- The on-screen text and the log (`log.txt` in the current folder of the launch) hold one line per event
   with its step: `[CutsceneManualClockDemo] 'hit' at step 23 (1,533 s)`. The steps are the same at every play and every launch:
   checked on 2026-12-11, after the parallel branches start on their step (ADR-0306), by two launches of 30 s (seven and
   eight plays), all with `arrived` at step 12, `hit` at 23 and `done` at 35, and no error in the log. Before ADR-0306 they were
@@ -82,7 +298,91 @@ The attack of the gestures demo, built in code, played on one pair of skinned ac
   the two actors do not move together. Checked on 2026-12-11, before ADR-0306, by one launch of 30 s (`arrived` 14, `hit` 25,
   `done` 37 at each play), then on 2026-12-12 with both ADR-0305 and ADR-0306 by two launches of 30 s (seven and eight plays):
   `arrived` 12, `hit` 23, `done` 35 at each play, no error in the log.
+- Render interpolation (ADR-0350): the three directors draw the actors on one `RenderInterpolationClock` of 1/15 s, which
+  the demo advances with the time of its frame (not while paused) and commits once per frame after its steps, dated by
+  the remainder of its accumulator; a step made while paused is drawn where it lands; `Ik.Toggle` (I) turns the
+  interpolation off and on, and the header of the trace says `interpolated` or `by steps`. Restarting resets the
+  interpolation of both actors. Checked on 2026-12-13 by one launch of 30 s with the interpolation on (seven plays):
+  `arrived` 12, `hit` 23, `done` 35 at each play, no error in the log. Without the key (no input in that launch), the trace
+  with the interpolation off is proven by the tests (`ManualClockRenderInterpolationTests`); the smoothness, on and off,
+  is still to be seen by eye.
 
+### Placements compensated by a clip
+
+Set `CASAENGINE_PLACEMENT_CUT_SAMPLE=1` to replace the attack by six actors that idle for ten steps, then are placed by a
+gesture of no duration and, all but one, play a clip on the same step (`CutsceneManualClockDemo.PlacementCut.cs`). Front
+row, left to right:
+
+- compensated: `MoveBy` of 1.2 m toward the camera, then the idle clip with its root joint moved back by 1.2 m on all its
+  keys, built in the demo's code: the body stays where it was;
+- uncompensated: the same `MoveBy` with the idle clip as it is: the body jumps by 1.2 m;
+- turned: `FaceEntity` of no duration toward the centre of the ground, with the idle clip;
+- compensated, sync: the first case on a second clock that captures skinned poses synchronously, with its own director.
+
+Back row, between them:
+
+- partial (left): the same `MoveBy` with the idle clip whose root joint is moved back by 0.45 of the move on all its keys:
+  cut with the root, the body would still jump by 0.55 of the move;
+- no change (right): the same `MoveBy` with no clip on that step: the idle clip goes on.
+
+All actors but the synchronous one are on one director and one clock with deferred capture. The demo advances both clocks by the
+time of its frame (`AdvancesWithWorld = false`), steps both directors, then commits each clock after the steps of its
+director. The screen gives `Alpha`, the drawn step and, per actor, the mean distance of its drawn joints to where they were
+drawn in the last frame before the placement, and the ratio of the mean jump of the joints when the skeleton is cut with
+the root to that of the root alone, computed by the demo on the logic pose of the step (`e_cut / e_root` of ADR-0379).
+
+- S holds or resumes: held, the logic stops and the drawing stays at `Alpha` 0.5, or at
+  `CASAENGINE_PLACEMENT_CUT_FREEZE_ALPHA` (from 0 up to, but not including, 1). R, while held, finishes the interval,
+  advances one step, commits and holds again. Space replays. The play starts again by itself 20 steps after its end.
+- `CASAENGINE_PLACEMENT_CUT_PAUSE_AT_PLACEMENT=1` holds the first play just after the commit of the placement (step 10),
+  from `Alpha` 0, for a capture (`CASAENGINE_CAPTURE_SCREENSHOT_PATH`, `CASAENGINE_CAPTURE_SCREENSHOT_DELAY_MS=6000`).
+- Before the rule of ADR-0379, held at step 10: both compensated actors are drawn 1.2 m ahead at `Alpha` 0 and 0.6 m at
+  0.5, like the uncompensated one at the start of the interval; the turned actor has turned at once (0.525 m). Checked on
+  2026-12-21 with captures at `Alpha` 0, 0.25 and 0.5.
+- With the rule of ADR-0379, held at step 10: both compensated actors stay 0.015 m from where they were at `Alpha` 0, 0.25
+  and 0.5 (the difference between the last idle frame and the first key of the shifted clip); the uncompensated actor
+  (1.2 m) and the turned actor (0.525 m) are drawn as before. S holds, R advances one step while held, Space replays:
+  checked on 2026-12-21 with injected key presses. Replayed while held, the roots are back home but the compensated actors
+  keep their shifted clip until the first step of the new play, so they are drawn 1.2 m behind until S resumes.
+- Partial and no-change actors added on 2026-12-21, still under the rule of ADR-0379, held at step 10: the partial actor
+  (ratio 0.56) is not compensated and is drawn with the new root over the skeleton of the clip before, 1.200 m away at
+  `Alpha` 0, 1.067 m at 0.25 and 0.933 m at 0.5; the no-change actor is drawn 1.200 m away over the interval; the other
+  four are drawn as above. Captures in `D:/development/r7-runs/placement-clip-cut-20261221/before/` (outside the
+  repository).
+- With the rule of ADR-0382, held at step 10: the partial actor is drawn 0.667 m away at `Alpha` 0, 0.25 and 0.5 (the
+  pose of its step under the new root, from the start of the interval); the uncompensated and turned actors play the idle
+  clip again on that step, so they are cut whole too (1.207 m and 0.529 m over the interval); the no-change actor is drawn
+  as before (1.200 m); both compensated actors do not change (0.015 m). The no-change actor now stands for the root-only
+  recipe of ADR-0379, which the uncompensated and turned actors no longer show. Captures and sheet in
+  `D:/development/r7-runs/placement-clip-cut-20261221/` (outside the repository).
+
+## Render interpolation demo
+
+A cube and its camera moved by a logic at 15 steps per second, drawn at the rate of the screen between their two last steps
+(ADR-0350): `WorldRuntimeSystems.CreateRenderInterpolationClock(1/15)`, advanced by the demo before the steps of the frame,
+each step committed with `RenderInterpolationClock.Commit(lateSeconds)`, the cube and the camera attached with
+`SceneComponent.AttachRenderInterpolation`.
+
+- Space turns the interpolation on or off; S teleports the cube half a turn ahead with `ResetInterpolation`; R commits every
+  step or one step out of two. The on-screen text gives the step, the mode, `Alpha`, the measured interval and the commits.
+- Check: interpolation on, the cube and the camera move smoothly, one step late; off, they jump 15 times per second. A
+  teleport shows the cube at once on the other side of its path, with no streak. One step out of two: the interval reads
+  about 133 ms and the motion stays smooth. At the switch to one step out of two the drawing holds for one step (the next
+  step is late, nothing is extrapolated); back to every step it goes on from where it is drawn, without jumping forward, and catches up for one step at double
+  speed. This one-step transient at a change of rate is expected (ADR-0350). The cube passes near the edges of the screen: it does not vanish there (the
+  culling stays on the logic boxes).
+- Checked by eye on 2026-12-13: smooth motion, teleport without streak, one step out of two with the expected one-step
+  transient at the switch, no culling at the screen edges. A launch of 25 s left no error in the log: in `DEBUG`, a
+  transform written while the world is drawn would throw.
+- M changes the display rate at once (ADR-0349, [display-rate.md](display-rate.md)): fixed step at 60, then 120 per second,
+  variable step with vertical sync, without it, without it capped at 75 frames per second, then round again. The on-screen
+  text gives the mode and the measured frames per second; the demo puts back the settings it found when it ends.
+- Check: in every mode the interpolated cube moves smoothly and the logic stays at 15 steps per second; the measured rate
+  follows the mode. With `CASAENGINE_DEMO_DISPLAY_RATE_CYCLE` set to a number of seconds the demo changes mode on its own
+  and logs the measured rate of each. Logged on 2026-12-14 on a 100 Hz screen, 3 s per mode: as found 99.9, fixed 60:
+  60.0, fixed 120 with vertical sync: 99.9 (drawn at the screen rate, the steps catch up), variable with vertical sync:
+  100.4, without: 2198.7, capped at 75: 75.0 frames per second; 45 logic steps every 3 s in each mode, no error. The
+  smoothness in each mode is to be seen by eye.
 
 ## Environment showcase
 
@@ -102,6 +402,8 @@ $env:CASAENGINE_CAPTURE_SCREENSHOT_PATH = 'artifacts/validation/environment-show
 $env:CASAENGINE_CAPTURE_SCREENSHOT_DELAY_MS = '1500'
 dotnet run --project CasaEngine.Demos/CasaEngine.Demos.csproj -c Debug --no-build
 ```
+
+Run from the repository root, this command stops with a `DirectoryNotFoundException` on `Content\DemosGame.json` (tried on 2026-12-23 at `ccaa3ad81`; D2 of [the review](../audits/retrodoc-review-demos-and-samples.md)): the demos read their project file from the current folder. Set the same variables and start `CasaEngine.Demos.exe` from its output folder instead, as [demos-main-menu.md](demos-main-menu.md) does.
 
 ## Skinned mesh demo
 
@@ -161,6 +463,18 @@ white ambient light alone shades the scene, so each surface shows its vertex col
 
 Start it with `CASAENGINE_START_DEMO=Mesh blend modes`; add `CASAENGINE_CAPTURE_SCREENSHOT_PATH` to capture a frame and
 exit.
+
+## Background Layer demo
+
+Start with `CASAENGINE_START_DEMO=Background Layer`. Procedural geometry and particles need no imported assets.
+Space toggles Default/Background, I switches one/two groups, and R reverses priorities. Orbit the camera with
+Alt and left drag. In Background, the actor and the additive bar, subtractive disc and depth-tested particles
+appear over the nearer slab; the actor still hides the effects. With two groups the panel can cover the slab
+despite being farther away; with one group the nearer slab wins.
+
+For repeatable captures or measurements, set `CASAENGINE_BACKGROUND_DEMO_MODE` to `default`, `one`, `two`,
+or `reverse`, and `CASAENGINE_BACKGROUND_DEMO_VIEW` to `front` or `side`. The defaults are `default` and
+`front`. `CASAENGINE_CAPTURE_SCREENSHOT_PATH` captures a frame and exits.
 
 ## Static model vertex colours demo
 
@@ -227,12 +541,12 @@ left of the texture; three faces are stored side by side in the first row (eyes 
 vertex reads a white texel. Its asset is `flipbook_character.model`; both are listed in `AssetInfos.json` and
 `Content.mgcb`.
 
-- Each character plays a blink flipbook on the face region (ADR-0350 to ADR-0352): half closed, closed, half closed, then
+- Each character plays a blink flipbook on the face region (ADR-0396 to ADR-0398): half closed, closed, half closed, then
   open, held for a wait drawn between 0.8 and 2.5 seconds by the component (seeds 1 and 2). The right character starts
   its flipbook 0.8 seconds later.
 - The left character loops `Poses`. Its right hand is a `BoneAttachmentComponent` that follows the position of `HandR`
   only, with a yellow bar under it. Its left hand is an attachment that follows the whole of `HandL`, and a child entity,
-  a small copy of the character playing `Sway`, names it with `parent_attachment` (ADR-0353, ADR-0354).
+  a small copy of the character playing `Sway`, names it with `parent_attachment` (ADR-0399, ADR-0400).
 - Space (or A on a gamepad, action `TextureFlipbook.Toggle`) stops or plays both flipbooks.
 - The text on screen shows the frame (0 to 3) and the current wait of each flipbook, and the `Status` of each attachment.
 - Check: only the face changes, the rest of the character keeps its colours; the two characters blink at different
@@ -299,3 +613,7 @@ Numbers use the invariant culture (a dot). Check, on `Colour pipeline demo` in `
 values, then one with the values of the RacingGame original (`CASAENGINE_DEMO_BRIGHTNESS=0.95`,
 `CASAENGINE_DEMO_CONTRAST=1.05`, `CASAENGINE_DEMO_COLOR_OFFSET=0.027,-0.0105,-0.0175`): the second should be a little darker, more
 contrasted and pulled towards red. The settings have no effect in `Legacy`.
+
+## Verification note (2026-12-23)
+
+Corrected against the code on this date, at `f041715a5`: the place of `log.txt` (the current folder of the launch: `DemosGame.Initialize` adds `new FileLogger("log.txt")`; seen by running the demos from a copy of their output folder), the folder to start from, and the difference between the gestures demo and the manual clock demo (`CutsceneGesturesDemo.CreateAsset`, `CutsceneManualClockDemo.CreateAsset`). The dated measurements of this page (pixel values, step counts, capture dates) were not measured again, and the keys of the other demos were not read again here.

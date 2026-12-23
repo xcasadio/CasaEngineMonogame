@@ -300,7 +300,7 @@ public sealed class SolidInteractionTests
         }
 
         Assert.True(rig.World.Solids.TryFindInteractionTarget(rig.Pawn, 3f, 30f * Degrees, 1f, out _));
-        var before = GC.GetAllocatedBytesForCurrentThread();
+        var before = AllocationWindow.Start();
         var found = 0;
         for (var i = 0; i < 1000; i++)
         {
@@ -537,7 +537,7 @@ public sealed class SolidInteractionTests
         }
 
         Assert.True(world.Solids.TryFindInteractionTarget(speaker, Vector3.UnitX, Vector3.UnitZ, 3f, 30f * Degrees, 1f, out _));
-        var before = GC.GetAllocatedBytesForCurrentThread();
+        var before = AllocationWindow.Start();
         var found = 0;
         for (var i = 0; i < 1000; i++)
         {

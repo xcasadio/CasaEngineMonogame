@@ -1,7 +1,8 @@
 # CasaEngine extensible MonoGame backend: design notes
 
 > **Status:** Design only
-> **Verified against:** `20aedb99`
+> **Verified against:** `6ca39ee7d`
+> **Verification:** code
 > **Summary:** Validation and acceptance items of the extensible UI backend that no code supports: an editor vector overlay sample on the viewport focus overlay, and vector overlays without `IUIDrawContext`.
 > **Code:** none (not built); current layering in [casaengine-mgui-backend-extensibility.md](casaengine-mgui-backend-extensibility.md)
 

@@ -1,0 +1,56 @@
+{
+  "id": "1aa959f5-4d9e-5d29-b0ca-6b8a8443999b",
+  "name": "LegacyStar",
+  "type": "ParticleEffectAsset",
+  "version": 2,
+  "schema_version": 2,
+  "seed": 344,
+  "emitters": [
+    {
+      "name": "Legacy billboard",
+      "duration": 0.1,
+      "looping": false,
+      "max_particles": 1,
+      "emission": {
+        "rate_over_time": 0,
+        "bursts": [
+          {
+            "time": 0,
+            "count_min": 1,
+            "count_max": 1
+          }
+        ]
+      },
+      "shape": {
+        "shape_type": "Point"
+      },
+      "initial": {
+        "lifetime": {
+          "min": 2.5,
+          "max": 2.5
+        },
+        "speed": {
+          "min": 0,
+          "max": 0
+        },
+        "size": {
+          "min": {
+            "x": 0.4,
+            "y": 0.4
+          },
+          "max": {
+            "x": 0.4,
+            "y": 0.4
+          }
+        }
+      },
+      "simulation": {
+        "simulation_space": "World"
+      },
+      "renderer": {
+        "texture_asset_id": "a210edc3-454f-5272-9920-78fc047de08d",
+        "blend_mode": "Additive"
+      }
+    }
+  ]
+}

@@ -5,7 +5,7 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Framework.Dialogue.UI;
 
 /// <summary>
-/// The world point a <see cref="DialogueScreen"/> follows (ADR-0347): an entity plus an offset in world units, or a fixed
+/// The world point a <see cref="DialogueScreen"/> follows (ADR-0393): an entity plus an offset in world units, or a fixed
 /// world point. The box puts its pivot on the projection of that point every update.
 /// </summary>
 public sealed class DialogueAnchor

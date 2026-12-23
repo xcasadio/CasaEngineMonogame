@@ -1,7 +1,10 @@
 using CasaEngine.Editor.Controls.ComponentEditors;
 using CasaEngine.Editor.History;
 using CasaEngine.EditorServices.History;
+using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Tests.UI;
+using MGUI.Core.UI;
 using MGUI.Core.UI.Inspector;
 using Microsoft.Xna.Framework;
 using Xunit;
@@ -133,5 +136,34 @@ public sealed class ComponentEditorInspectorTests : IDisposable
         Assert.True(Find<float>(tree, "Camera/NearPlane").TrySetValue(0.5f));
         Assert.Equal(0.5f, camera.NearPlane);
         Assert.Equal("Edit Perspective Camera Near Plane", Stack.UndoDescription);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Mesh_Rendering_Rows_Are_Editable_And_Undoable(bool skinned)
+    {
+        PrimitiveComponent model = skinned ? new SkinnedMeshComponent() : new StaticModelComponent();
+        var (desktop, _) = HeadlessUiTestHarness.NewDesktop();
+        var window = new MGWindow(desktop, 0, 0, 480, 640);
+        InspectorTree tree = ComponentEditorRegistry.Create(window, model, historyContext: Context).BuildTree();
+        var layer = Find<MeshRenderLayer>(tree, "Properties/Rendering/RenderLayer");
+        var priority = Find<int>(tree, "Properties/Rendering/BackgroundPriority");
+
+        Assert.True(layer.TrySetValue(MeshRenderLayer.Background));
+        Assert.True(priority.TrySetValue(-4));
+        Assert.Equal((MeshRenderLayer.Background, -4), GetSettings());
+
+        Stack.Undo();
+        Assert.Equal((MeshRenderLayer.Background, 0), GetSettings());
+        Stack.Undo();
+        Assert.Equal((MeshRenderLayer.Default, 0), GetSettings());
+        Stack.Redo();
+        Stack.Redo();
+        Assert.Equal((MeshRenderLayer.Background, -4), GetSettings());
+
+        (MeshRenderLayer, int) GetSettings() => model is SkinnedMeshComponent mesh
+            ? (mesh.RenderLayer, mesh.BackgroundPriority)
+            : (((StaticModelComponent)model).RenderLayer, ((StaticModelComponent)model).BackgroundPriority);
     }
 }

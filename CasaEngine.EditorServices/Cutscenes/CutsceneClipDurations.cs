@@ -1,7 +1,6 @@
 using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Scene.Entities;
-using CasaEngine.Framework.Scene.Entities.Components;
 using World = CasaEngine.Framework.Scene.World.World;
 
 namespace CasaEngine.EditorServices.Cutscenes;
@@ -28,24 +27,14 @@ public static class CutsceneClipDurations
             return null;
         }
 
-        var entity = FindEntity(world, entityName);
-        var mesh = entity?.RootComponent as SkinnedMeshComponent ?? entity?.GetComponent<SkinnedMeshComponent>();
-        if (mesh == null)
+        var clip = PreviewClipLookup.FindClip(FindEntity(world, entityName), clipName);
+        if (clip == null)
         {
             return null;
         }
 
-        var clips = mesh.AnimationClips;
-        for (int index = 0; index < clips.Count; index++)
-        {
-            if (string.Equals(clips[index].Name, clipName, StringComparison.Ordinal))
-            {
-                double seconds = clips[index].DurationSeconds;
-                return double.IsFinite(seconds) && seconds >= 0 ? seconds : null;
-            }
-        }
-
-        return null;
+        double seconds = clip.DurationSeconds;
+        return double.IsFinite(seconds) && seconds >= 0 ? seconds : null;
     }
 
     private static Entity? FindEntity(World world, string entityName)

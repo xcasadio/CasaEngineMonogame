@@ -111,6 +111,8 @@ public class RiggedModel : IAssetable
     private readonly List<MorphClip> _morphClips = new();
     private SkinnedMeshBounds.JointBox[][] _skinnedJointBoxes;
     private RiggedModelMesh[] _skinnedJointBoxesMeshes;
+    private float _bindLargestDimension;
+    private RiggedModelMesh[] _bindLargestDimensionMeshes;
     int _currentAnimation = 0;
     public int CurrentFrame = 0;
     public bool AnimationRunning = false;
@@ -486,10 +488,11 @@ public class RiggedModel : IAssetable
             }
         }
 
-        // The immediate draw has no component, so no tint (ADR-0295, ADR-0296).
+        // The immediate draw has no component, so no tint and no dissolve (ADR-0295, ADR-0296, ADR-0386).
         Effect.Parameters[ShaderParameterNames.SkinnedTintAmount]?.SetValue(0.0f);
         Effect.Parameters[ShaderParameterNames.SkinnedBaseTintAmount]?.SetValue(0.0f);
-        // Nor any texture flipbook region (ADR-0350).
+        Effect.Parameters[ShaderParameterNames.SkinnedDissolveAmount]?.SetValue(0.0f);
+        // Nor any texture flipbook region (ADR-0396).
         Effect.Parameters[ShaderParameterNames.SkinnedFlipbookSource]?.SetValue(Vector4.Zero);
 
         bool supportsCoverage = Effect.Parameters[ShaderParameterNames.SkinnedSourceCoverage] is not null
@@ -1055,6 +1058,44 @@ public class RiggedModel : IAssetable
         }
 
         return _skinnedJointBoxes[meshIndex];
+    }
+
+    /// <summary>
+    /// The largest dimension of the box around the bind positions of every vertex of the model (the positions the skinning shader
+    /// reads, without the morph targets), computed once for the current meshes; 0 when the model has no vertex. The dissolve noise is
+    /// sized on it (ADR-0386).
+    /// </summary>
+    internal float GetBindLargestDimension()
+    {
+        if (ReferenceEquals(_bindLargestDimensionMeshes, Meshes))
+        {
+            return _bindLargestDimension;
+        }
+
+        var min = new Vector3(float.PositiveInfinity);
+        var max = new Vector3(float.NegativeInfinity);
+        if (Meshes != null)
+        {
+            for (var meshIndex = 0; meshIndex < Meshes.Length; meshIndex++)
+            {
+                var vertices = Meshes[meshIndex]?.Vertices;
+                if (vertices == null)
+                {
+                    continue;
+                }
+
+                for (var vertexIndex = 0; vertexIndex < vertices.Length; vertexIndex++)
+                {
+                    min = Vector3.Min(min, vertices[vertexIndex].Position);
+                    max = Vector3.Max(max, vertices[vertexIndex].Position);
+                }
+            }
+        }
+
+        var size = max - min;
+        _bindLargestDimension = min.X <= max.X ? MathF.Max(size.X, MathF.Max(size.Y, size.Z)) : 0.0f;
+        _bindLargestDimensionMeshes = Meshes;
+        return _bindLargestDimension;
     }
 
     public Matrix GetMeshNodeTransform(RiggedModelMesh mesh)

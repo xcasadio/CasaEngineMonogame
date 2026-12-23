@@ -1,0 +1,44 @@
+{
+  "id": "bef5e700-53ee-5267-af3e-7a1d99380577",
+  "name": "AttachPointSpark",
+  "type": "VisualEffectAsset",
+  "version": 2,
+  "schema_version": 2,
+  "duration_seconds": 2,
+  "elements": [
+    {
+      "type": "mesh",
+      "name": "Socket marker",
+      "model": "6a220bb5-1903-4943-a7ff-297fc87f4201",
+      "anchor": {
+        "target": "$target",
+        "bone": "tip_socket",
+        "inherit_bone_rotation": true
+      },
+      "tracks": {
+        "scale": {
+          "keys": [
+            {
+              "t": 0,
+              "v": 0
+            },
+            {
+              "t": 0.3,
+              "v": 0.12
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "particles",
+      "name": "Socket sparks",
+      "particle": "e1dea50d-9f72-4fa8-9d3e-80602d6887a2",
+      "anchor": {
+        "target": "$target",
+        "bone": "tip_socket",
+        "inherit_bone_rotation": true
+      }
+    }
+  ]
+}

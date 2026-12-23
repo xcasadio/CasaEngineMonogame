@@ -342,7 +342,7 @@ public class OpenAlCallbackFeederTests
         feeder.CompleteWindow(22_000_000);
         feeder.Fill(memory.Pointer, memory.Bytes);
 
-        var before = GC.GetAllocatedBytesForCurrentThread();
+        var before = AllocationWindow.Start();
         for (var i = 0; i < 1000; i++)
         {
             clock.Now += 10_000 + (i % 7 == 0 ? 50_000 : 0);

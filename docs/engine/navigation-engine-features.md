@@ -1,70 +1,78 @@
-# Navigation des personnages dans CasaEngine
+# Character navigation in CasaEngine
 
 > **Status:** Partial
-> **Verified against:** `7bb760f7`
-> **Summary:** Describes the built V1 navigation core (TileMap navigation grid, grid A* pathfinder, navigation agent, controller driver, debug draw); NavMesh 3D, off-mesh links, V2 and V3 features are design only.
+> **Verified against:** `eddd3b224`
+> **Verification:** code, build, tests, demo, manual check missing
+> **Summary:** Reference of the built V1 navigation core (TileMap navigation grid, grid A* pathfinder, navigation agent, controller driver, debug draw); NavMesh 3D, off-mesh links, V2 and V3 features are design only. The usage guide is [ai-navigation.md](ai-navigation.md).
 > **Code:** `CasaEngine/Framework/AI/Navigation/` (`NavigationGrid2D`, `GridPathfinder2D`, `NavigationAgentComponent`, `CharacterControllerNavigationDriverComponent`), `CasaEngine/Framework/AI/Pathfinding/`
 
-Decisions d'origine : [ADR-0023](../decisions/0023-navigation-v1-on-tilemap-grids.md). Le panorama des moteurs, la V1 telle que proposee, la V2 et la V3 (NavMesh 3D, off-mesh links, navigation polygons, platformer, crowd, etc.) sont dans [navigation-engine-features-design-notes.md](navigation-engine-features-design-notes.md).
+Original decisions: [ADR-0023](../decisions/0023-navigation-v1-on-tilemap-grids.md). The survey of other engines, V1 as it was proposed, V2 and V3 (3D NavMesh, off-mesh links, navigation polygons, platformer, crowd and so on) are in [navigation-engine-features-design-notes.md](navigation-engine-features-design-notes.md). How to use the grid route is in [ai-navigation.md](ai-navigation.md), how it is built in [the architecture page](../architecture/ai-navigation.md), and the defects found by the review in [retrodoc-review-ai-navigation.md](../audits/retrodoc-review-ai-navigation.md).
 
-Principe : la navigation (calculer un chemin) est separee du deplacement (`CharacterControllerComponent`) et de l'animation. La navigation ne pilote pas le controller par `Move(...)` : elle produit un chemin qu'un driver convertit en intention `Vector2` pour `SetMoveIntent`.
+Principle: navigation (computing a path) is separate from movement (`CharacterControllerComponent`) and from animation. Navigation does not drive the controller through `Move(...)` (`CharacterControllerComponent.Move`), and does not move it by itself: it produces a path that a driver turns into a move intent `Vector2` for the controller. The driver builds a `CharacterMotionCommand` with the authority `Navigation`; `CharacterMotionSystem` keeps the command of the highest authority per controller and applies it (`SetControlMode`, `SetMoveIntent`) before the controllers update.
 
 ```text
 NavigationGrid2D
     -> GridPathfinder2D
     -> NavigationPath
-    -> CharacterControllerNavigationDriverComponent.SetPath(...)
+    -> NavigationAgentComponent.RequestPath() -> CharacterControllerNavigationDriverComponent.SetPath(...)
+    -> CharacterMotionCommand (authority Navigation), selected by CharacterMotionSystem
     -> CharacterControllerComponent.SetMoveIntent(Vector2)
     -> CharacterControllerComponent.Update(...)
 ```
 
-## Types (V1 construite)
+## Types (V1 built)
 
-Tous sous `CasaEngine/Framework/AI/Navigation/`.
+All under `CasaEngine/Framework/AI/Navigation/`.
 
 | Type | Role |
 |---|---|
-| `NavigationGrid2D` | Grille de `NavigationGridCell` (`Width`, `Height`, `CellSize`, `Origin`). Une cellule est a la position `Origin + ((x + 0.5) * CellSize, 0, (y + 0.5) * CellSize)` : la grille est dans le plan X/Z (`GetWorldPosition`, `TryGetCellFromWorld`, `ProjectToNavigation`). Toutes les cellules sont bloquees a la creation. `TryFindPath` delegue a `GridPathfinder2D.Shared`. |
-| `NavigationGridCell` | Struct : `IsWalkable`, `Cost` (fini et strictement positif, sinon `ArgumentOutOfRangeException`), `Layers` ; `CanEnter(layerMask)`. |
-| `NavigationLayerMask` | Flags : `None`, `Ground`, `Water`, `Flying`, `Door`, `Dangerous`, `All`. |
-| `NavigationQuery` | `AgentSettings`, `LayerMask` (`All` par defaut), `AllowDiagonalMovement` (false), `PreventDiagonalCornerCutting` (true), `CanEnter(cell)`, `Clone()`. |
-| `NavigationAgentSettings` | `Radius` (0.35), `Height` (1.8), `MaxSpeed` (3), `LayerMask`. |
-| `NavigationPath` | `Points` (liste de `Vector3`), `CurrentPointIndex`, `IsFinished`, `Clear`, `AddPoint`. |
-| `GridPathfinder2D` | A* de grille (`TryFindPath` sur positions monde ou sur cellules `Point`). Cout par cellule = cout de la cellule d'arrivee, diagonale multipliee par 1,41421356, heuristique octile (diagonales) ou Manhattan (4 voisins). Echoue (renvoie `false`, pas de chemin partiel) si depart ou arrivee est hors grille ou non marchable pour la requete. Les diagonales qui coupent un coin d'obstacle sont refusees quand `PreventDiagonalCornerCutting` est vrai. |
-| `NavigationAgentComponent` | `EntityComponent` / `IWorldSystemDrivenComponent` : `NavigationMap`, `Query`, `Destination`, `CurrentPath`, `StoppingDistance` (0.1), `AutoRequestPathOnUpdate` (true), `HasDestination`, `HasPath`, `ReachedDestination`, `IsPathRequestPending`. `MoveTo(destination)` marque une requete, `RequestPath()` calcule le chemin sur la grille et l'envoie au driver (`SetPath`), `Cancel()` annule aussi le driver. Il est mis a jour par `CharacterMotionSystem` (`UpdateNavigationAgents`). Pas de repath automatique, pas d'obstacles dynamiques. |
-| `CharacterControllerNavigationDriverComponent` | Suit des waypoints (`MoveTo`, `SetPath`, `FollowTarget`, `Cancel`) et produit une `CharacterMotionCommand` d'intention (`TryBuildMotionCommand`) : l'intention est le vecteur vers la cible dans (X, -Z), normalisee aux waypoints intermediaires et proportionnelle a la distance restante au dernier waypoint (ralentissement a l'arrivee). Un waypoint intermediaire est aussi atteint quand il est depasse. `AutoSetControlMode` (true), `ControlMode` (`AI`), `RestoreControlModeOnComplete` (true), `IsMoving`, `HasReachedDestination`, `CurrentWaypointIndex`, `Waypoints`, `LastMoveIntent`. |
-| `CharacterControllerSteeringBridgeComponent` | Integration a utiliser quand la source du mouvement est un `SteeringAgentComponent` plutot qu'un chemin de grille. |
-| `NavigationDebugDraw2D`, `NavigationDebugDraw3D`, `NavigationDebugDrawBudget` | Adaptateurs fins au-dessus de `Renderer2DComponent` et `Line3dRendererComponent`, avec un budget de primitives par frame (2048 par defaut, `ResetFrameBudget`). 2D : `DrawGrid(grid, visibleCells, query, walkableColor, blockedColor)` (cellules visibles clippees sur la grille), `DrawPath`. 3D : `DrawPath`, `DrawLink`. |
+| `NavigationGrid2D` | Grid of `NavigationGridCell` (`Width`, `Height`, `CellSize`, `Origin`). A cell is at the position `Origin + ((x + 0.5) * CellSize, 0, (y + 0.5) * CellSize)`: the grid lies in the X/Z plane (`GetWorldPosition`, `TryGetCellFromWorld`, `ProjectToNavigation`). Every cell is blocked at creation. `TryFindPath` delegates to `GridPathfinder2D.Shared`. |
+| `NavigationGridCell` | Readonly struct: `IsWalkable`, `Cost` (finite and strictly positive, otherwise `ArgumentOutOfRangeException`), `Layers`; `CanEnter(layerMask)`. |
+| `NavigationLayerMask` | Flags: `None`, `Ground`, `Water`, `Flying`, `Door`, `Dangerous`, `All`. |
+| `NavigationQuery` | `AgentSettings` (not read by any search), `LayerMask` (`All` by default), `AllowDiagonalMovement` (false), `PreventDiagonalCornerCutting` (true), `CanEnter(cell)`, `Clone()`. |
+| `NavigationAgentSettings` | `Radius` (0.35), `Height` (1.8), `MaxSpeed` (3), `LayerMask`. No search reads them (D22). |
+| `NavigationPath` | `Points` (list of `Vector3`), `CurrentPointIndex`, `IsFinished`, `Clear`, `AddPoint`. The driver does not read `CurrentPointIndex`: it copies the points and keeps its own index. |
+| `GridPathfinder2D` | Grid A* (`TryFindPath` on world positions or on `Point` cells). Cost of a step = cost of the destination cell, multiplied by 1.41421356 on a diagonal; heuristic octile (diagonals) or Manhattan (4 neighbours). Returns `false` (no partial path) if the start or the goal is outside the grid or not walkable for the query, or if there is no route. Diagonals that cut a corner of an obstacle are refused when `PreventDiagonalCornerCutting` is true. The returned path goes through the centre of each cell, from the start cell to the goal cell. |
+| `NavigationAgentComponent` | `EntityComponent` and `IWorldSystemDrivenComponent`: `NavigationMap`, `Query`, `Destination`, `CurrentPath`, `StoppingDistance` (0.1), `AutoRequestPathOnUpdate` (true), `HasDestination`, `HasPath`, `ReachedDestination`, `IsPathRequestPending`. `MoveTo(destination)` marks a request, `RequestPath()` computes the path on the grid and sends it to the driver (`SetPath`), `Cancel()` also cancels the driver. It is updated by `CharacterMotionSystem` (`UpdateNavigationAgents`) while it is active. No automatic repath, no dynamic obstacles. |
+| `CharacterControllerNavigationDriverComponent` | Follows waypoints (`MoveTo`, `SetPath`, `FollowTarget`, `Cancel`) and produces a `CharacterMotionCommand` of intent (`TryBuildMotionCommand`): the intent is the vector to the target in (X, -Z), normalised at intermediate waypoints and proportional to the remaining distance at the last waypoint (slowing down on arrival). An intermediate waypoint also counts as reached when it has been passed. `AutoSetControlMode` (true), `ControlMode` (`AI`), `RestoreControlModeOnComplete` (true), `IsMoving`, `HasReachedDestination`, `CurrentWaypointIndex`, `Waypoints`, `LastMoveIntent`. |
+| `CharacterControllerSteeringBridgeComponent` | Bridge from a `SteeringAgentComponent` to the controller. Not part of the grid route: no engine code adds a behaviour to a steering agent (see [ai-navigation.md](ai-navigation.md#code-that-has-no-caller)). |
+| `NavigationDebugDraw2D`, `NavigationDebugDraw3D`, `NavigationDebugDrawBudget` | Thin adapters over `Renderer2DComponent` and `Line3dRendererComponent`, with a primitive budget per frame (2048 by default, `ResetFrameBudget`). 2D: `DrawGrid(grid, visibleCells, query, walkableColor, blockedColor)` (visible cells clipped to the grid), `DrawPath`. 3D: `DrawPath`, `DrawLink`. Nothing in the repository calls the drawing methods; the tests cover the clipping and the budget only. |
 
-`NavigationEdge` (depart, arrivee, `EdgeInformation`) est un type du chemin legacy (`PathPlanner`), pas de la grille.
+`NavigationEdge` (start, end, `EdgeInformation`) is a type of the older path code (`PathPlanner`), not of the grid.
 
-## Donnees de navigation d'une TileMap
+## Navigation data of a TileMap
 
-`NavigationGrid2D.TryCreateFromTileMap(tileMapData, tileSets, cellSize, out grid)` (surcharge a un seul `TileSetData` aussi) construit la grille depuis `TileMapData` sans nouveau format d'asset. Elle renvoie `false` si aucune couche n'est marquee `navigation.role=grid` (insensible a la casse) ; la couche de navigation est explicite, rien n'est deduit du nom ou de l'apparence des tiles. Une propriete mal formee, un tileset source hors limites ou un tile introuvable levent `InvalidOperationException`.
+`NavigationGrid2D.TryCreateFromTileMap(tileMapData, tileSets, cellSize, out grid)` (an overload takes a single `TileSetData`) builds the grid from `TileMapData` without a new asset format. It returns `false` if no layer is marked `navigation.role=grid` (case-insensitive); the navigation layer is explicit, nothing is inferred from a layer name or the look of the tiles. A malformed property, a source tileset out of range or a missing tile throws `InvalidOperationException`.
 
-| Niveau | Propriete | Role |
+| Level | Property | Role |
 |---|---|---|
-| `TileMapLayerData.CustomProperties` | `navigation.role=grid` | Identifie la couche utilisee (la premiere trouvee). |
-| `TileMapLayerData.CustomProperties` | `navigation.defaultWalkable` (defaut `false`) | Marche par defaut des cellules vides. |
-| `TileMapLayerData.CustomProperties` | `navigation.defaultCost` (defaut 1) | Cout par defaut quand le tile n'en definit pas. |
-| `TileData.CustomProperties` | `navigation.walkable` | Autorise ou interdit le passage ; sans cette propriete, le tile est marchable sauf si `TileData.CollisionType` vaut `Blocked`. |
-| `TileData.CustomProperties` | `navigation.cost` | Cout de traversee du tile. |
-| `TileData.CustomProperties` | `navigation.layers` (ex. `Ground,Water`, separateurs `,` `;` `\|`) | Masque des couches autorisees ; vide ou absent = `All`. |
+| `TileMapLayerData.CustomProperties` | `navigation.role=grid` | Identifies the layer used (the first one found). |
+| `TileMapLayerData.CustomProperties` | `navigation.defaultWalkable` (default `false`) | Default walkability of empty cells. |
+| `TileMapLayerData.CustomProperties` | `navigation.defaultCost` (default 1) | Default cost when the tile has none. |
+| `TileData.CustomProperties` | `navigation.walkable` | Allows or forbids passage; without it the tile is walkable unless `TileData.CollisionType` is `Blocked`. |
+| `TileData.CustomProperties` | `navigation.cost` | Cost of crossing the tile. |
+| `TileData.CustomProperties` | `navigation.layers` (for example `Ground,Water`, separators `,` `;` `\|`) | Mask of the allowed layers; empty or absent means `All`. |
 
-Une cellule vide est marchable selon `navigation.defaultWalkable`, avec le cout par defaut et toutes les couches.
+An empty cell is walkable according to `navigation.defaultWalkable`, with the default cost and all layers.
 
-## Integration cutscene
+The grid is always created with its origin at (0, 0, 0): the position of the tile map is not read, `Origin` has no setter, and map row `y` runs along +Z (D30, see [the engine guide](ai-navigation.md#limitations) and [the review](../audits/retrodoc-review-ai-navigation.md)).
 
-`CutsceneActionCoroutineFactory` fournit l'action NavigateTo, resolue par `NavigationAgentComponent` et `CharacterControllerNavigationDriverComponent`. Demo : `CasaEngine.Demos/Demos/CutsceneNavigateToDemo.cs`.
+## Cutscene integration
 
-## Pathfinding legacy
+`CutsceneActionCoroutineFactory` provides the `NavigateTo` action. It needs, on the target entity, a `NavigationAgentComponent` with its map set, a `CharacterControllerNavigationDriverComponent` and a `CharacterControllerComponent`, then calls `MoveTo` and `RequestPath()` at once. The action is described in [cutscenes.md](cutscenes.md). Demo: `CasaEngine.Demos/Demos/CutsceneNavigateToDemo.cs`.
 
-`AStarSearch<T, TK>`, `DijkstraSearch`, `PathPlanner<T>`, `PathManager<T>`, `PathSmoother` (`CasaEngine/Framework/AI/Pathfinding/`) restent comme briques generiques sur `Graph<T, TK>` ; la grille V1 ne les utilise pas. Defauts constates dans le code :
+## Older pathfinding
 
-- `PathPlanner<T>` : deux methodes initialisent la recherche avec le noeud de l'entite comme source et comme cible (`search.Initialize(closestNodeToEntity, closestNodeToEntity)`) au lieu du noeud de destination ; `NodesToPositions` lit `graph.GetNode(i)` au lieu du noeud liste ; `ClosestNodeToPosition` renvoie l'index local dans la liste des voisins.
-- `AStarSearch<T, TK>` alloue des listes a chaque `Initialize` et reconstruit le chemin par `Insert(0, ...)`.
-- `PathManager<T>.UpdateWithTime` mesure le temps avec `DateTime.Today.Ticks`, qui ne reflete pas le temps ecoule dans la frame.
+`AStarSearch<T, TK>`, `DijkstraSearch`, `PathPlanner<T>`, `PathManager<T>` and `PathSmoother` (`CasaEngine/Framework/AI/Pathfinding/`, with `Graph<T, TK>` in `AI/Graphs/`) are generic building blocks that the V1 grid does not use. Nothing in the repository calls them either: `rg -w` on each name over tests and demos finds only their own folders. Defects found in the code, from [the review](../audits/retrodoc-review-ai-navigation.md):
+
+- `PathPlanner<T>`: two methods initialise the search with the entity's node as both source and target (`search.Initialize(closestNodeToEntity, closestNodeToEntity)`) instead of the destination node (D3); `NodesToPositions` reads `graph.GetNode(i)` instead of the listed node, and `ClosestNodeToPosition` returns the index in the neighbours list instead of the node index (D4).
+- `AStarSearch<T, TK>` allocates lists on each `Initialize` and builds the path with `Insert(0, ...)`.
+- `PathManager<T>.UpdateWithTime` measures time with `DateTime.Today.Ticks`, which does not move during the day, so the time budget never stops the loop (D6).
+
+## Limits
+
+Defects of the grid route are listed in the [engine guide](ai-navigation.md#limitations) (D15, D17, D19 to D22, D28). Not checked for this page: the debug draw on screen, a grid built from a tile map in a running game, and a path that goes around blocked cells with a controller on a real ground (the demo's grid has no blocked cell).
 
 ## Tests
 
-`CasaEngine.Tests/AI/Navigation/` : `NavigationGrid2DTests`, `GridPathfinder2DTests`, `NavigationDebugDrawTests`, `CharacterControllerNavigationBridgeTests` ; `CasaEngine.Tests/Cutscenes/CutsceneDirectorTests.cs` pour NavigateTo.
+`CasaEngine.Tests/AI/Navigation/`: `NavigationGrid2DTests`, `GridPathfinder2DTests`, `NavigationPrimitivesTests`, `NavigationDebugDrawTests`, `CharacterControllerNavigationBridgeTests`, `SteeringSpatialIndexClearTests`; `CasaEngine.Tests/Cutscenes/CutsceneDirectorTests.cs` for `NavigateTo`. Run on 2026-12-23: `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --no-build --filter "FullyQualifiedName~CasaEngine.Tests.AI.Navigation"` gave 25 passed, 0 failed.

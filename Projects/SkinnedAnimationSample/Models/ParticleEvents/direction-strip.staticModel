@@ -1,0 +1,110 @@
+{
+  "id": "43c400b2-5486-5649-90f2-b0b690be96c9",
+  "name": "direction-strip",
+  "root_node": {
+    "name": "direction-strip",
+    "mesh_index": 0,
+    "position": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "rotation": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0,
+      "w": 1.0
+    },
+    "scale": {
+      "x": 1.0,
+      "y": 1.0,
+      "z": 1.0
+    },
+    "children": []
+  },
+  "meshes": [
+    {
+      "name": "direction-strip",
+      "slot_name": "direction-strip",
+      "material_slot_index": 0,
+      "primitive_type": "TriangleList",
+      "material_index": 0,
+      "texture_asset_id": "db81d6ff-7000-5a7c-9651-2badbe5373fa",
+      "material_asset_id": "f6d451e2-d698-58c5-8f36-5272f529c901",
+      "vertices": [
+        {
+          "position": {
+            "x": -0.75,
+            "y": 0.0,
+            "z": -0.13
+          },
+          "normal": {
+            "x": 0.0,
+            "y": 1.0,
+            "z": 0.0
+          },
+          "texture_coordinate": {
+            "x": 0.0,
+            "y": 0.0
+          }
+        },
+        {
+          "position": {
+            "x": -0.75,
+            "y": 0.0,
+            "z": 0.13
+          },
+          "normal": {
+            "x": 0.0,
+            "y": 1.0,
+            "z": 0.0
+          },
+          "texture_coordinate": {
+            "x": 0.0,
+            "y": 1.0
+          }
+        },
+        {
+          "position": {
+            "x": 0.75,
+            "y": 0.0,
+            "z": 0.24
+          },
+          "normal": {
+            "x": 0.0,
+            "y": 1.0,
+            "z": 0.0
+          },
+          "texture_coordinate": {
+            "x": 1.0,
+            "y": 1.0
+          }
+        },
+        {
+          "position": {
+            "x": 0.75,
+            "y": 0.0,
+            "z": -0.24
+          },
+          "normal": {
+            "x": 0.0,
+            "y": 1.0,
+            "z": 0.0
+          },
+          "texture_coordinate": {
+            "x": 1.0,
+            "y": 0.0
+          }
+        }
+      ],
+      "indices": [
+        0,
+        2,
+        1,
+        0,
+        3,
+        2
+      ]
+    }
+  ]
+}

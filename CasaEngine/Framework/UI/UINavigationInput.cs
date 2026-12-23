@@ -52,6 +52,9 @@ public sealed class UINavigationInput
 
     private readonly MGDesktop _desktop;
     private readonly Slot[] _slots;
+
+    // Every named entry of the mapping, navigation or not, for WasEntryPressed. Built once.
+    private readonly NamedEntry[] _namedEntries;
     private readonly TimeSpan _repeatInitialDelay;
     private readonly TimeSpan _repeatInterval;
 
@@ -94,6 +97,7 @@ public sealed class UINavigationInput
 
         var bindings = new List<SlotBinding>();
         _slots = BuildSlots(desktop, mapping, bindings);
+        _namedEntries = BuildNamedEntries(desktop, mapping);
 
         _keyButtons = new KeyButton[bindings.Count];
         _halfAxes = new InputBinding[bindings.Count];
@@ -140,6 +144,24 @@ public sealed class UINavigationInput
     /// </summary>
     public UIScreenNavigationDirections NavigationDirections { get; set; }
 
+    /// <summary>
+    /// True when <paramref name="name"/> is that of a UI <see cref="InputAction"/>: the entries a mapping reads as
+    /// navigation. Any other entry is not looked at by navigation, and a mapping can serve gameplay as well.
+    /// </summary>
+    public static bool IsNavigationEntryName(string name) => TryGetUIAction(name, out _);
+
+    /// <summary>True when the mapping has an entry of that exact name, navigation or not.</summary>
+    public bool HasEntry(string name) => FindNamedEntry(name) != null;
+
+    /// <summary>
+    /// True only on the frame of the last <see cref="Update(TimeSpan)"/> where the named entry went from released to
+    /// pressed: never on a repeat, never while it is held. An entry held when this object was built, or during a
+    /// suspension, gives nothing until it is released and pressed again, as for navigation. False when there is no
+    /// such entry. Only the keys and buttons of an entry count, from the keyboard or the UI's gamepad: a half axis or a
+    /// mouse button of the entry is never pressed here.
+    /// </summary>
+    public bool WasEntryPressed(string name) => FindNamedEntry(name)?.Pressed == true;
+
     /// <summary>Reads the devices through the desktop's input tracker, and acts on what changed.</summary>
     /// <param name="now">The total elapsed time of the frame.</param>
     public void Update(TimeSpan now) => Update(now, _isHeldOnDevices, _readAxisOnDevices);
@@ -159,6 +181,7 @@ public sealed class UINavigationInput
         ReadBindings(read, _heldBindings, isHeld, readAxis);
 
         bool ignoresWhatIsHeld = !_hasReadDevices || IsSuspended;
+        UpdateNamedEntries(isHeld, ignoresWhatIsHeld);
         _hasReadDevices = true;
 
         bool hasChanged = false;
@@ -196,6 +219,37 @@ public sealed class UINavigationInput
             _lastRepeatAt = now;
             FireRepeats(held, now, isHeld);
         }
+    }
+
+    private void UpdateNamedEntries(Func<KeyButton, bool> isHeld, bool resetIgnored)
+    {
+        for (int i = 0; i < _namedEntries.Length; i++)
+        {
+            var entry = _namedEntries[i];
+            bool held = false;
+            for (int j = 0; j < entry.Inputs.Length && !held; j++)
+            {
+                held = isHeld(entry.Inputs[j]);
+            }
+
+            entry.IsIgnored = (entry.IsIgnored || resetIgnored) && held;
+            bool counted = held && !entry.IsIgnored;
+            entry.Pressed = counted && !entry.WasCounted;
+            entry.WasCounted = counted;
+        }
+    }
+
+    private NamedEntry FindNamedEntry(string name)
+    {
+        for (int i = 0; i < _namedEntries.Length; i++)
+        {
+            if (string.Equals(_namedEntries[i].Name, name, StringComparison.Ordinal))
+            {
+                return _namedEntries[i];
+            }
+        }
+
+        return null;
     }
 
     private bool IsAccepted(Slot slot)
@@ -393,6 +447,51 @@ public sealed class UINavigationInput
         return slots.ToArray();
     }
 
+    private static NamedEntry[] BuildNamedEntries(MGDesktop desktop, ButtonsMapping mapping)
+    {
+        var entries = new List<NamedEntry>(mapping.Buttons.Count);
+        var inputs = new List<KeyButton>();
+
+        foreach (var entry in mapping.Buttons)
+        {
+            if (string.IsNullOrEmpty(entry.Name))
+            {
+                continue;
+            }
+
+            inputs.Clear();
+            AddNamedInput(inputs, desktop, entry, entry.KeyButton);
+            AddNamedInput(inputs, desktop, entry, entry.AlternativeKeyButton);
+            foreach (var binding in entry.AdditionalBindings)
+            {
+                if (!binding.IsHalfAxis)
+                {
+                    AddNamedInput(inputs, desktop, entry, binding.KeyButton);
+                }
+            }
+
+            entries.Add(new NamedEntry(entry.Name, inputs.ToArray()));
+        }
+
+        return entries.ToArray();
+    }
+
+    /// <summary>Adds the input when the UI reads it: not when it binds nothing, is a mouse button, or reads another gamepad than the UI's.</summary>
+    private static void AddNamedInput(List<KeyButton> inputs, MGDesktop desktop, InputMapping entry, KeyButton input)
+    {
+        bool isRead = input?.InputDevice switch
+        {
+            InputDevices.Keyboard => input.Key != Keys.None,
+            InputDevices.GamePad => input.GamePadButton != 0 && entry.GamePadNumber == desktop.InputTracker.GamePad.PlayerIndex,
+            _ => false,
+        };
+
+        if (isRead)
+        {
+            inputs.Add(input);
+        }
+    }
+
     private static void AddKeyButton(List<SlotBinding> bindings, int slot, KeyButton input)
     {
         if (input != null)
@@ -493,6 +592,28 @@ public sealed class UINavigationInput
         => new($"UI input mapping '{(string.IsNullOrEmpty(mapping.FileName) ? mapping.Name : mapping.FileName)}': {problem}");
 
     /// <summary>One binding while the slots are built: a key button or a half axis, and the slot it gives.</summary>
+    /// <summary>One named entry of the mapping and what was read of it on the last update.</summary>
+    private sealed class NamedEntry
+    {
+        public NamedEntry(string name, KeyButton[] inputs)
+        {
+            Name = name;
+            Inputs = inputs;
+        }
+
+        public string Name { get; }
+
+        /// <summary>The keys and buttons the UI reads for this entry.</summary>
+        public KeyButton[] Inputs { get; }
+
+        /// <summary>Held at the start, or during a suspension: it counts once it has been released.</summary>
+        public bool IsIgnored { get; set; }
+
+        public bool WasCounted { get; set; }
+
+        public bool Pressed { get; set; }
+    }
+
     private readonly record struct SlotBinding(int Slot, KeyButton KeyButton, InputBinding HalfAxis);
 
     /// <summary>One action and the range of bindings that give it. <see cref="BindingCount"/> is never 0.</summary>

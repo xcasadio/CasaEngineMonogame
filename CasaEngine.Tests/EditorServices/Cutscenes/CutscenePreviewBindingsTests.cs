@@ -15,6 +15,8 @@ namespace CasaEngine.Tests.EditorServices.Cutscenes;
 public sealed class CutscenePreviewBindingsTests
 {
     private static readonly Guid CutsceneId = Guid.Parse("00000000-0000-0000-0000-00000000c310");
+    private static readonly Guid ActorsId = Guid.Parse("00000000-0000-0000-0000-00000000c356");
+    private static readonly Guid OtherId = Guid.Parse("00000000-0000-0000-0000-00000000c357");
 
     private static CutsceneAsset Asset()
     {
@@ -144,5 +146,88 @@ public sealed class CutscenePreviewBindingsTests
         Assert.Equal("$target", missing.ResolveEntityName("$target"));
         Assert.Equal("Hero", missing.ResolveEntityName("$self"));
         Assert.False(missing.EntityNames.ContainsKey("target"));
+    }
+
+    [Fact]
+    public void ABindingWithoutCompanions_ResolvesAsBefore_WithNoCompanion()
+    {
+        var binding = CutscenePreviewBindings.Resolve(Entities(Binding()), CutsceneId);
+
+        Assert.True(binding.IsBound);
+        Assert.Empty(binding.Companions);
+        Assert.Empty(CutscenePreviewBinding.None.Companions);
+        Assert.Empty(CutscenePreviewBindings.Resolve(Entities(), CutsceneId).Companions);
+    }
+
+    [Fact]
+    public void Companions_KeepTheirOrderAndStart_EachWithItsOwnBinding()
+    {
+        var main = Binding();
+        main.AddCompanion(OtherId, 0.5f);
+        main.AddCompanion(ActorsId, -1f);
+        var actors = new CutsceneBindingComponent { CutsceneAssetId = ActorsId };
+        actors.SetRole("self", "Enemy");
+        actors.SetParameter("reach", 3f);
+        var entities = Entities(main, actors);
+
+        var binding = CutscenePreviewBindings.Resolve(entities, CutsceneId);
+
+        Assert.Equal(new[] { OtherId, ActorsId }, binding.Companions.Select(companion => companion.CutsceneAssetId));
+        Assert.Equal(new[] { 0.5f, -1f }, binding.Companions.Select(companion => companion.StartSeconds));
+
+        // A companion the world does not bind plays without roles or parameters.
+        Assert.False(binding.Companions[0].Binding.IsBound);
+        Assert.Equal(string.Empty, binding.Companions[0].Binding.Error);
+
+        var actorsBinding = binding.Companions[1].Binding;
+        Assert.True(actorsBinding.IsBound);
+        Assert.Same(entities[1].Children.First(), actorsBinding.Roles["self"]);
+        Assert.Equal(3f, actorsBinding.Parameters["reach"]);
+        Assert.Equal(0, binding.Companions[1].IgnoredCompanionCount);
+    }
+
+    [Fact]
+    public void ACompanionWhoseBindingNamesAMissingEntity_GivesAnErrorThatNamesTheRoleAndTheEntity()
+    {
+        var main = Binding();
+        main.AddCompanion(ActorsId);
+        var actors = new CutsceneBindingComponent { CutsceneAssetId = ActorsId };
+        actors.SetRole("self", "Nobody");
+
+        var binding = CutscenePreviewBindings.Resolve(Entities(main, actors), CutsceneId);
+
+        Assert.Equal(string.Empty, binding.Error);
+        string error = binding.Companions[0].Binding.Error;
+        Assert.Contains("'self'", error, StringComparison.Ordinal);
+        Assert.Contains("'Nobody'", error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheCompanionsOfACompanion_AreNotFollowed_AndAreCounted()
+    {
+        var main = Binding();
+        main.AddCompanion(ActorsId);
+        var actors = new CutsceneBindingComponent { CutsceneAssetId = ActorsId };
+        actors.AddCompanion(CutsceneId);
+        actors.AddCompanion(OtherId);
+
+        var binding = CutscenePreviewBindings.Resolve(Entities(main, actors), CutsceneId);
+
+        Assert.Single(binding.Companions);
+        Assert.Equal(2, binding.Companions[0].IgnoredCompanionCount);
+        Assert.Empty(binding.Companions[0].Binding.Companions);
+    }
+
+    [Fact]
+    public void ACompanionThatIsTheBoundCutsceneItself_IsLeftOut()
+    {
+        var main = new CutsceneBindingComponent { CutsceneAssetId = OtherId };
+        main.AddCompanion(CutsceneId);
+        main.AddCompanion(ActorsId);
+        main.CutsceneAssetId = CutsceneId;
+
+        var binding = CutscenePreviewBindings.Resolve(Entities(main), CutsceneId);
+
+        Assert.Equal(new[] { ActorsId }, binding.Companions.Select(companion => companion.CutsceneAssetId));
     }
 }

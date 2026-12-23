@@ -124,7 +124,10 @@ internal sealed class TimelineViewport : MGElement
             DA.Context.StrokeLineSegment(origin, new Vector2(x, timeAreaBounds.Top), new Vector2(x, timeAreaBounds.Bottom), isMajor ? gridColor : gridColor * 0.5f, 1f);
         }
 
-        DrawPlayhead(DA, origin, layoutBounds, timeAreaBounds);
+        if (_owner.PlayheadEnabled)
+        {
+            DrawPlayhead(DA, origin, layoutBounds, timeAreaBounds);
+        }
         DrawItems(DA, layoutBounds, timeAreaBounds);
     }
 
@@ -303,7 +306,7 @@ internal sealed class TimelineViewport : MGElement
             _owner.SetSelectedItemId(hitEvent?.Id, true);
         }
 
-        if (hitEvent == null)
+        if (hitEvent == null && _owner.PlayheadEnabled)
         {
             float timeSeconds = GetTimeAtPosition(layoutPosition.X, timeAreaBounds.Left);
             _owner.SetCurrentTimeSeconds(timeSeconds, notify: false);
@@ -452,7 +455,7 @@ internal sealed class TimelineViewport : MGElement
         Rectangle layoutBounds = GetInputBounds();
         Point layoutPosition = ConvertCoordinateSpace(CoordinateSpace.Screen, CoordinateSpace.Layout, e.Position);
         Rectangle timeAreaBounds = GetTimeAreaBounds(layoutBounds);
-        float x = Math.Max(layoutPosition.X, timeAreaBounds.Left);
+        float x = _owner.PreserveRequestedEditBounds ? layoutPosition.X : Math.Max(layoutPosition.X, timeAreaBounds.Left);
         float rawTime = GetTimeAtPosition(x, timeAreaBounds.Left);
         if (_dragGrabOffset > 0f)
         {
@@ -470,7 +473,9 @@ internal sealed class TimelineViewport : MGElement
             case DragMode.ResizeStart:
             {
                 float fixedEnd = _draggedItem.StartTime + _draggedItem.Duration;
-                float newStart = Math.Clamp(cursorTime, 0f, fixedEnd - TimelineControlMetrics.MinimumItemDurationSeconds);
+                float newStart = _owner.PreserveRequestedEditBounds
+                    ? cursorTime
+                    : Math.Clamp(cursorTime, 0f, fixedEnd - TimelineControlMetrics.MinimumItemDurationSeconds);
                 _dragStartTime = newStart;
                 _dragDuration = fixedEnd - newStart;
                 break;
@@ -478,7 +483,9 @@ internal sealed class TimelineViewport : MGElement
 
             case DragMode.ResizeEnd:
             {
-                float newEnd = Math.Max(cursorTime, _draggedItem.StartTime + TimelineControlMetrics.MinimumItemDurationSeconds);
+                float newEnd = _owner.PreserveRequestedEditBounds
+                    ? cursorTime
+                    : Math.Max(cursorTime, _draggedItem.StartTime + TimelineControlMetrics.MinimumItemDurationSeconds);
                 _dragStartTime = _draggedItem.StartTime;
                 _dragDuration = newEnd - _draggedItem.StartTime;
                 break;
@@ -543,6 +550,16 @@ internal sealed class TimelineViewport : MGElement
             }
         }
 
+        CancelPointerEdit();
+    }
+
+    internal bool CancelPointerEdit()
+    {
+        if (_draggedItem == null && _pressedItem == null)
+        {
+            return false;
+        }
+
         _draggedItem = null;
         _pressedItem = null;
         _dragMode = DragMode.None;
@@ -550,6 +567,7 @@ internal sealed class TimelineViewport : MGElement
         _dragTargetTrackId = null;
         _ignoreNextRelease = true;
         _owner.InvalidateViewPresentation();
+        return true;
     }
 
     private void OnMouseMovedInside(object? sender, BaseMouseMovedEventArgs e)
@@ -586,9 +604,14 @@ internal sealed class TimelineViewport : MGElement
             return;
         }
 
+        ClearHover();
+        _owner.InvalidateViewPresentation();
+    }
+
+    internal void ClearHover()
+    {
         _hoveredItem = null;
         RefreshToolTip();
-        _owner.InvalidateViewPresentation();
     }
 
     private void OnScrolled(object? sender, BaseMouseScrolledEventArgs e)
@@ -726,7 +749,11 @@ internal sealed class TimelineViewport : MGElement
 
     private float GetTimeAtPosition(float x, float contentLeft)
     {
-        return _owner.ViewTransform.ViewportXToTime(x - contentLeft);
+        float viewportX = x - contentLeft;
+        float contentX = viewportX + _owner.ViewTransform.ScrollX;
+        return _owner.PreserveRequestedEditBounds && contentX < 0f
+            ? -_owner.ViewTransform.ContentXToTime(-contentX)
+            : _owner.ViewTransform.ViewportXToTime(viewportX);
     }
 
     private static bool IsMajorTick(float timeSeconds, float majorTickStep)

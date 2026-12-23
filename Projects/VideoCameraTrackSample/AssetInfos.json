@@ -25,6 +25,12 @@
       "asset_type": "cameratrack"
     },
     {
+      "id": "7f1f8c24-8ee9-4265-bc98-5e46929e74e4",
+      "name": "orbit-smooth",
+      "file_name": "Tracks\\orbit-smooth.cameratrack",
+      "asset_type": "cameratrack"
+    },
+    {
       "id": "7e6155ba-e11d-493e-94ff-9b68e13eabc1",
       "name": "box-image",
       "file_name": "Images\\box.png",

@@ -57,6 +57,25 @@ public class ParticleRenderPacketSorterTests
         Assert.Equal(3, packets[2].ParticleIndex);
     }
 
+    [Fact]
+    public void Sort_PreservesInsertionOrderWhenDistanceAndUnsortedPacketsShareALayer()
+    {
+        var packets = new List<ParticleRenderPacket>
+        {
+            CreatePacket(0, 3000, 0, 1f, ParticleSortMode.None),
+            CreatePacket(1, 3000, 0, 9f, ParticleSortMode.None),
+            CreatePacket(2, 3000, 0, 4f, ParticleSortMode.Distance),
+            CreatePacket(3, 3000, 0, 16f, ParticleSortMode.Distance),
+            CreatePacket(4, 3000, 0, 4f, ParticleSortMode.Distance),
+            CreatePacket(5, 2000, 0, 0f, ParticleSortMode.None),
+        };
+        var original = packets.ToArray();
+
+        ParticleRenderPacketSorter.Sort(packets);
+
+        Assert.Equal(new[] { original[5], original[3], original[0], original[1], original[2], original[4] }, packets);
+    }
+
     private static ParticleRenderPacket CreatePacket(int particleIndex, int renderQueue, int layer, float distance, ParticleSortMode sortMode)
         => new()
         {

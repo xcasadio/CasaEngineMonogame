@@ -4,6 +4,7 @@ using System.Runtime.ExceptionServices;
 using CasaEngine.Core.Serialization;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Scene.Interpolation;
 using CasaEngine.Framework.Scripting;
 using CasaEngine.Framework.Scripting.Coroutines;
 using Microsoft.Xna.Framework;
@@ -68,7 +69,7 @@ public class Entity : ObjectBase
 
     /// <summary>
     /// The name of a <see cref="BoneAttachmentComponent"/> of the parent entity that places this entity instead of the root of
-    /// the parent (ADR-0354); null or empty (the default) keeps the root of the parent. Resolved when the entity is initialized
+    /// the parent (ADR-0400); null or empty (the default) keeps the root of the parent. Resolved when the entity is initialized
     /// with its world, which fails when the parent has no bone attachment of that name. Read from <c>parent_attachment</c>.
     /// </summary>
     public string ParentAttachmentName
@@ -253,6 +254,42 @@ public class Entity : ObjectBase
     public bool IsVisibleInHierarchy { get; internal set; } = true;
 
     /// <summary>
+    /// The visibility in the hierarchy to draw (ADR-0378): for each entity of the chain whose root is drawn on a render clock
+    /// whose scope is open, its visibility at the drawn step, captured with its root; for the others, <see cref="IsVisible"/>.
+    /// Without any such entity in the chain, <see cref="IsVisibleInHierarchy"/>. Read by the draw paths only: the logic and the
+    /// notifications (<c>OnVisibilityChanged</c>) keep <see cref="IsVisibleInHierarchy"/>. Allocates nothing, and reads only
+    /// <see cref="IsVisibleInHierarchy"/> while no render scope is open.
+    /// </summary>
+    internal bool IsDrawnVisibleInHierarchy
+    {
+        get
+        {
+            if (!RenderInterpolationClock.IsAnyRenderScopeOpen)
+            {
+                // No scope open: no root of the chain gives a drawn visibility, so the walk below would return this.
+                return IsVisibleInHierarchy;
+            }
+
+            bool drawnFound = false;
+            bool visible = true;
+            for (Entity entity = this; entity != null; entity = entity.Parent)
+            {
+                if (entity.RootComponent != null && entity.RootComponent.TryGetDrawnVisibility(out bool drawn))
+                {
+                    drawnFound = true;
+                    visible &= drawn;
+                }
+                else
+                {
+                    visible &= entity._isVisible;
+                }
+            }
+
+            return drawnFound ? visible : IsVisibleInHierarchy;
+        }
+    }
+
+    /// <summary>
     /// True when this entity has finished entering a world, is not leaving it, its world is not asleep and
     /// <see cref="IsEnabledInHierarchy"/> is true (ADR-0255). Held by the engine: the components of an active entity
     /// are active (<see cref="EntityComponent.IsActiveInWorld"/>). An entity initialized with a world but never entered
@@ -434,7 +471,7 @@ public class Entity : ObjectBase
 
     /// <summary>
     /// Finds the bone attachment named <see cref="ParentAttachmentName"/> in the parent entity (its root component tree, then its
-    /// other components and their trees), ADR-0354. Throws when the name is set and nothing matches.
+    /// other components and their trees), ADR-0400. Throws when the name is set and nothing matches.
     /// </summary>
     private void ResolveParentAttachment()
     {
@@ -1196,9 +1233,10 @@ public class Entity : ObjectBase
     {
         RootComponent?.ClearBoundingBoxDirtyRecursive();
 
-        foreach (var component in Components)
+        // Index loop: the world calls this at every update, and a foreach over Components would box its enumerator.
+        for (var i = 0; i < _components.Count; i++)
         {
-            if (component is SceneComponent sceneComponent)
+            if (_components[i] is SceneComponent sceneComponent)
             {
                 sceneComponent.ClearBoundingBoxDirtyRecursive();
             }
@@ -1369,8 +1407,9 @@ public class Entity : ObjectBase
 
     /// <summary>
     /// Draws the components and the child entities of this entity. An entity that is not active in a world
-    /// (<see cref="IsActiveInWorld"/>) or not visible in the hierarchy (<see cref="IsVisibleInHierarchy"/>: itself or a
-    /// parent is hidden) is not drawn, nor are its children and its gameplay proxy (ADR-0256).
+    /// (<see cref="IsActiveInWorld"/>) or not visible in the hierarchy (<see cref="IsDrawnVisibleInHierarchy"/>: itself or a
+    /// parent is hidden, at the drawn step for an entity drawn on a render clock, ADR-0378) is not drawn, nor are its children
+    /// and its gameplay proxy (ADR-0256).
     /// </summary>
     public void Draw(float elapsedTime)
     {
@@ -1384,7 +1423,7 @@ public class Entity : ObjectBase
     /// </summary>
     public void Draw(float elapsedTime, bool drawHidden)
     {
-        if (!IsActiveInWorld || (!drawHidden && !IsVisibleInHierarchy))
+        if (!IsActiveInWorld || (!drawHidden && !IsDrawnVisibleInHierarchy))
         {
             return;
         }
@@ -1490,6 +1529,40 @@ public class Entity : ObjectBase
             var entityComponent = ElementFactory.LoadComponent<EntityComponent>((JObject)componentNode);
             //_components.Add(entityComponent);
             AddComponent(entityComponent);
+        }
+
+        if (element.TryGetValue("children", out var childrenNode))
+        {
+            if (childrenNode is not JArray children)
+            {
+                throw new InvalidDataException($"Entity '{Name}': 'children' must be an array.");
+            }
+
+            var loadedChildren = new List<Entity>(children.Count);
+            for (int i = 0; i < children.Count; i++)
+            {
+                if (children[i] is not JObject childNode)
+                {
+                    throw new InvalidDataException($"Entity '{Name}': children[{i}] must be an object.");
+                }
+
+                var child = new Entity();
+                try
+                {
+                    child.Load(childNode);
+                }
+                catch (Exception exception) when (exception is not OutOfMemoryException and not StackOverflowException)
+                {
+                    throw new InvalidDataException($"Entity '{Name}': failed to load children[{i}].", exception);
+                }
+
+                loadedChildren.Add(child);
+            }
+
+            foreach (var child in loadedChildren)
+            {
+                AddChild(child);
+            }
         }
     }
 

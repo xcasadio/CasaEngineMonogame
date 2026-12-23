@@ -1,0 +1,60 @@
+{
+  "id": "b552f79d-1092-46cd-90d5-bc47c5dd4a12",
+  "name": "BillboardPivotBottom",
+  "type": "ParticleEffectAsset",
+  "version": 5,
+  "schema_version": 5,
+  "emitters": [
+    {
+      "name": "Falling particle",
+      "looping": false,
+      "duration": 0.1,
+      "max_particles": 1,
+      "emission": { "rate_over_time": 0, "bursts": [{ "time": 0, "count_min": 1, "count_max": 1 }] },
+      "initial": {
+        "lifetime": { "min": 1.5, "max": 1.5 },
+        "speed": { "min": 0, "max": 0 },
+        "size": { "min": { "x": 0.22, "y": 0.22 }, "max": { "x": 0.22, "y": 0.22 } },
+        "velocity_add": { "min": { "x": 0, "y": -1, "z": 0 }, "max": { "x": 0, "y": -1, "z": 0 } }
+      },
+      "simulation": { "simulation_space": "World", "gravity": { "x": 0, "y": -9.8, "z": 0 }, "gravity_scale": 1 },
+      "renderer": { "texture_asset_id": "a210edc3-454f-5272-9920-78fc047de08d" },
+      "emitter_id": "2273e665-4517-4cd1-9b23-e33252311f01",
+      "collision": { "ground_height": -0.45, "contact_limit": 1 },
+      "subemitters": [
+        { "event": "Contact", "target_emitter_id": "2273e665-4517-4cd1-9b23-e33252311f02", "count": 1 },
+        { "event": "Contact", "target_emitter_id": "2273e665-4517-4cd1-9b23-e33252311f03", "count": 1 }
+      ]
+    },
+    {
+      "name": "Contact quad",
+      "looping": false,
+      "duration": 0.1,
+      "max_particles": 1,
+      "emission": { "rate_over_time": 0 },
+      "initial": {
+        "lifetime": { "min": 1.2, "max": 1.2 },
+        "speed": { "min": 0, "max": 0 },
+        "size": { "min": { "x": 1, "y": 0.7 }, "max": { "x": 1, "y": 0.7 } }
+      },
+      "simulation": { "simulation_space": "World" },
+      "renderer": { "texture_asset_id": "b552f79d-1092-46cd-90d5-bc47c5dd4a14", "depth_test": false, "billboard_pivot": { "x": 0, "y": -0.5 } },
+      "emitter_id": "2273e665-4517-4cd1-9b23-e33252311f02"
+    },
+    {
+      "name": "Contact marker",
+      "looping": false,
+      "duration": 0.1,
+      "max_particles": 1,
+      "emission": { "rate_over_time": 0 },
+      "initial": {
+        "lifetime": { "min": 1.2, "max": 1.2 },
+        "speed": { "min": 0, "max": 0 },
+        "size": { "min": { "x": 0.22, "y": 0.22 }, "max": { "x": 0.22, "y": 0.22 } }
+      },
+      "simulation": { "simulation_space": "World" },
+      "renderer": { "texture_asset_id": "a210edc3-454f-5272-9920-78fc047de08d", "depth_test": false, "layer": 1 },
+      "emitter_id": "2273e665-4517-4cd1-9b23-e33252311f03"
+    }
+  ]
+}

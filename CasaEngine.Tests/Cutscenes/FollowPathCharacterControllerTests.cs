@@ -13,7 +13,7 @@ namespace CasaEngine.Tests.Cutscenes;
 
 /// <summary>
 /// FollowPath on an entity with a <see cref="CharacterControllerComponent"/>, in a whole world: the update runs the coroutines,
-/// then the character motion system, which updates the controller after the action has posed it. The world is Y-up, its field
+/// then the character motion system, which updates the controller after the action has posed it. The world is Y-up, its ground
 /// the square [0, 20] x [0, 20] in (x, z) at height 0 (<see cref="TriangleMeshTestData.RectangleYUp"/>), and the controller has
 /// a gravity of 20. A step is a quarter of a second: the update number n after the first one poses the time
 /// (n - 1) / 4 of the path.

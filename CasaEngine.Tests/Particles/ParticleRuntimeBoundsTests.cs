@@ -1,7 +1,13 @@
+using CasaEngine.EditorServices.Effects;
 using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Authoring;
+using CasaEngine.Framework.Particles.Rendering;
 using CasaEngine.Framework.Particles.Runtime;
+using CasaEngine.Framework.Application.Components;
+using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using Newtonsoft.Json.Linq;
 using Xunit;
 
 namespace CasaEngine.Tests.Particles;
@@ -25,6 +31,70 @@ public class ParticleRuntimeBoundsTests
         Assert.Equal(new Vector3(2.0f, 2.0f, 2.0f), runtime.LocalBounds.Max);
         Assert.Equal(new Vector3(8.0f, -2.0f, -2.0f), runtime.WorldBounds.Min);
         Assert.Equal(new Vector3(12.0f, 2.0f, 2.0f), runtime.WorldBounds.Max);
+    }
+
+    [Fact]
+    public void BillboardPivotBoundsIncludeTheDrawnQuadWithoutScalingItWithTheEmitter()
+    {
+        var definition = CreateDefinition(ParticleSimulationSpace.Local, new Vector2(4f, 2f));
+        definition.Renderer.BillboardPivot = new Vector2(0.25f, -0.5f);
+        var asset = new ParticleEffectAsset();
+        asset.Emitters.Add(definition);
+        var instance = new ParticleRuntimeInstance(asset)
+        {
+            WorldMatrix = Matrix.CreateScale(0.1f, 2f, 0.5f) * Matrix.CreateTranslation(10f, 0f, 0f),
+            CameraOffsetOverride = 1f,
+        };
+        var emitter = instance.Emitters[0];
+        emitter.Emit(1);
+        emitter.GetParticle(0).Rotation = MathHelper.PiOver2;
+        var packets = new List<ParticleRenderPacket>(1);
+        Span<VertexPositionColorTexture> vertices = stackalloc VertexPositionColorTexture[4];
+        UpdateAndExtract();
+        var packet = Assert.Single(packets);
+        Assert.Equal(new Vector3(10f, 0f, 0f), Vector3.Transform(emitter.GetParticle(0).Position, instance.WorldMatrix));
+        Assert.Equal(new Vector3(9f, 0f, 0f), packet.Position);
+        Assert.Equal(100f, packet.DistanceToCameraSquared);
+        Assert.Equal(new Vector3(-2f), emitter.LocalBounds.Min);
+        ParticleRendererComponent.WriteBillboardVertices(in packet, Vector3.UnitY, Vector3.UnitZ, vertices);
+        foreach (var vertex in vertices)
+        {
+            Assert.Equal(ContainmentType.Contains, instance.Bounds.Contains(vertex.Position));
+        }
+        Assert.InRange(instance.Bounds.Max.X, 14.60f, 14.61f);
+
+        for (int i = 0; i < 64; i++)
+        {
+            UpdateAndExtract();
+            ParticleRendererComponent.WriteBillboardVertices(in packet, Vector3.UnitY, Vector3.UnitZ, vertices);
+        }
+        long before = AllocationWindow.Start();
+        for (int i = 0; i < 64; i++)
+        {
+            UpdateAndExtract();
+            ParticleRendererComponent.WriteBillboardVertices(in packet, Vector3.UnitY, Vector3.UnitZ, vertices);
+        }
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+
+        void UpdateAndExtract()
+        {
+            instance.UpdateBounds();
+            ParticleRenderPacketExtractor.Extract(instance, Vector3.Zero, Color.White, packets);
+        }
+    }
+
+    [Fact]
+    public void BillboardPivotDoesNotAffectAuthoringBoundsBeforeParticlesAreAlive()
+    {
+        var asset = new ParticleEffectAsset();
+        var definition = CreateDefinition(ParticleSimulationSpace.World, new Vector2(4f, 2f));
+        asset.Emitters.Add(definition);
+        var component = new ParticleSystemComponent();
+        component.SetParticleEffectAsset(asset);
+        BoundingBox legacy = component.GetBoundingBox();
+
+        definition.Renderer.BillboardPivot = new Vector2(2f, -1f);
+        Assert.Equal(legacy, component.GetBoundingBox());
     }
 
     [Fact]
@@ -78,6 +148,58 @@ public class ParticleRuntimeBoundsTests
 
         Assert.False(runtime.HasBounds);
         Assert.Equal(default, runtime.WorldBounds);
+    }
+
+    [Fact]
+    public void OpeningWaitsForVisibleParticlesAndPausesTheCataloguedEffects()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root != null && !File.Exists(Path.Combine(root.FullName, "CasaEngine.MonoGame.sln")))
+        {
+            root = root.Parent;
+        }
+
+        Assert.NotNull(root);
+        foreach (string relative in new[]
+        {
+            Path.Combine("SkinnedAnimationSample", "Particles", "PreviewSparks.particle"),
+            Path.Combine("SampleProject", "Particles", "SparkBurst_Additive.particle"),
+        })
+        {
+            var asset = new ParticleEffectAsset();
+            asset.Load(JObject.Parse(File.ReadAllText(Path.Combine(root.FullName, "Projects", relative))));
+            var instance = new ParticleRuntimeInstance(asset, asset.Seed);
+            instance.Play();
+
+            Assert.False(ParticlePreviewOpening.TryGetVisibleBounds(instance, out _));
+            Assert.True(ParticlePreviewOpening.TryFindFirstFrame(instance, seconds => instance.Update(seconds), out int steps), relative);
+            Assert.InRange(steps, 1, ParticlePreviewOpening.MaxSteps);
+            Assert.Equal(ParticlePlaybackState.Paused, instance.PlaybackState);
+            Assert.True(ParticlePreviewOpening.TryGetVisibleBounds(instance, out var bounds));
+
+            instance.Update(1f / ParticlePreviewOpening.StepsPerSecond);
+            Assert.True(ParticlePreviewOpening.TryGetVisibleBounds(instance, out var pausedBounds));
+            Assert.Equal(bounds, pausedBounds);
+        }
+    }
+
+    [Fact]
+    public void OpeningBudgetsDelayedEmissionWithoutMistakingItForAnEmptyEffect()
+    {
+        var emitter = CreateDefinition(ParticleSimulationSpace.Local, Vector2.One);
+        emitter.StartDelay = 4f;
+        emitter.Emission.RateOverTime = 10f;
+        var asset = new ParticleEffectAsset();
+        asset.Emitters.Add(emitter);
+        var instance = new ParticleRuntimeInstance(asset, asset.Seed);
+        instance.Play();
+
+        Assert.False(ParticlePreviewOpening.TryFindFirstFrame(instance, seconds => instance.Update(seconds), out int steps));
+        Assert.Equal(ParticlePreviewOpening.MaxSteps, steps);
+        Assert.Equal(ParticlePlaybackState.Playing, instance.PlaybackState);
+        Assert.Equal(0, instance.Metrics.AliveCount);
+        instance.Update(3f);
+        Assert.True(ParticlePreviewOpening.TryGetVisibleBounds(instance, out _));
     }
 
     [Fact]

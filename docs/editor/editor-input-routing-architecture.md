@@ -1,7 +1,8 @@
 # Input Routing Architecture
 
 > **Status:** Implemented
-> **Verified against:** `6d3557a9`
+> **Verified against:** `76fcbb6ca`
+> **Verification:** code, build, tests, manual check missing
 > **Summary:** The single input model shared by in-game views, editor viewports and MGUI: one raw snapshot per frame, routed per view by `InputRouter`, with the responsibility split between host, view manager, router, UI runtime and editor controllers.
 > **Code:** `CasaEngine/Framework/Input/InputRouter.cs`, `ViewInputContext`, `IWindowInputSource`, `ViewManager`, `IUIViewRuntime`, `WorldViewportPanel`
 
@@ -92,7 +93,7 @@ Responsible for:
 - editor-only hotkeys
 
 Must not:
-- poll window input directly
+- poll window input directly (the shell-level shortcuts of `GameEditor` are the exception: F5, Ctrl+Z, Ctrl+S and the others are read from `GetKeyboardState()` of the frame snapshot even when the window is inactive, and without asking whether MGUI handled the key; see [editor-shell.md](../architecture/editor-shell.md), defect D14 of the [review](../audits/retrodoc-review-editor-shell.md))
 - duplicate routing decisions already made by `InputRouter`
 
 ### WorldViewportPanel
@@ -112,7 +113,7 @@ Must not:
 ## Runtime Objects
 
 ### WindowInputSnapshot
-A raw host-level snapshot for one frame (`CasaEngine/Framework/Input/IWindowInputSource.cs`), produced by an `IWindowInputSource` (for example `Win32WindowInputSource`, `MonoGameWindowInputSource`, `FrameCachedWindowInputSource`).
+A raw host-level snapshot for one frame (`CasaEngine/Framework/Input/IWindowInputSource.cs`), produced by an `IWindowInputSource` (the four implementations in the runtime are `Win32WindowInputSource`, `MonoGameWindowInputSource`, `FrameCachedWindowInputSource` and `ProjectedMouseInputSource`; the editor builds a `FrameCachedWindowInputSource` around a `MonoGameWindowInputSource` in `GameEditor.Initialize`, and no construction of `Win32WindowInputSource` exists in the repository outside its own file).
 
 Fields:
 - `long FrameId`
@@ -135,3 +136,5 @@ Fields:
 - `InputRoutingState RoutingState`
 
 `IsFallback` is true when the routing reason is `InputRoutingReason.Fallback`.
+
+Not verified by hand: the editor was not launched for this document, so the routing of real keyboard and pointer input between the shell, the viewport and the panels comes from the code and the tests only.

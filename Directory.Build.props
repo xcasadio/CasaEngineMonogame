@@ -7,4 +7,7 @@
 
     <DefaultItemExcludes>$(DefaultItemExcludes);artifacts/**;artifacts\**</DefaultItemExcludes>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(FirstWorldUpdateProbe)' == 'true'">
+    <DefineConstants>$(DefineConstants);CASAENGINE_FIRST_WORLD_UPDATE_PROBE</DefineConstants>
+  </PropertyGroup>
 </Project>

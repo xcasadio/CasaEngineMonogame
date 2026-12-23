@@ -2,6 +2,7 @@
 
 > **Status:** Implemented
 > **Verified against:** `7f3f6593`
+> **Verification:** manual check missing
 > **Summary:** The per-world distance fog: the `fog` settings block and its keys, the three modes and the height attenuation, which shaders apply it and which do not, how it is resolved per view, the editor panel and the Fog demo.
 > **Code:** `CasaEngine/Framework/Rendering/Environment/FogSettings.cs`, `FogMode.cs`, `WorldEnvironmentSettings.cs`, `EnvironmentResolver.cs`, `EnvironmentShaderBinder.cs` (`BindFog`), `CasaEngine/Content/Shaders/Fog.fxh`, `CasaEngine.Editor/Controls/EntityDetailsPanel.cs`, `CasaEngine.Demos/Demos/FogDemo.cs`
 

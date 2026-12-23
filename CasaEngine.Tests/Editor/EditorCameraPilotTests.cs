@@ -872,7 +872,7 @@ public sealed class EditorCameraPilotTests : IDisposable
             scene.Session.CompleteFrame(changed);
         }
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         for (int i = 0; i < 1000; i++)
         {
             scene.Session.PrepareFrame(scene.World, true);

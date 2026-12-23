@@ -1,7 +1,8 @@
 # Static sprite component
 
 > **Status:** Implemented
-> **Verified against:** `4b947e4c`
+> **Verified against:** `be615027a`
+> **Verification:** code, build, tests, manual check missing
 > **Summary:** `StaticSpriteComponent` draws one `.sprite` asset in the world; the document covers its JSON keys (colour, blend mode, draw order, translucent, colour scale), loading rules, draw ordering, motion and tint driven by cutscenes.
 > **Code:** `CasaEngine/Framework/Scene/Entities/Components/StaticSpriteComponent.cs`, `SpriteRendererComponent.DrawSprite`
 
@@ -19,6 +20,7 @@ All keys are on the component node, next to `spriteDataName`. `color`, `blend_mo
 | `draw_order` | integer | `0` | Order of the sprite among sprites of equal Z and no sort key (see [Draw order of sprites of equal depth](#draw-order-of-sprites-of-equal-depth)). |
 | `translucent` | boolean | `false` | The sprite blends over what lies behind it: drawn after the other sprites without a sort key, the farthest first, without writing depth (see [Translucent sprites](#translucent-sprites)). |
 | `color_scale` | number | `1` | Factor applied to the red, green and blue of `color` before they modulate the texture, from 0 to 2; above 1 the sprite is brighter than its texture (see [Colour scale](#colour-scale)). |
+| `screen_texel_snap` | boolean | `false` | The sprite picks the texel of each pixel from its position on the screen (ADR-0301); see [sprites.md](sprites.md#screen-texel-snap). |
 
 The entity node carries `is_visible` (boolean, true when absent). `Entity.IsVisible` false cuts the entity's `Draw`, so an entity can start hidden and a cutscene shows it.
 
@@ -44,16 +46,18 @@ Note the two colour formats: the component uses the object of the entities, a cu
 
 ### Malformed fields
 
-A `color` without one of the four keys, with a non-integer or a value outside 0..255, a `blend_mode` that is not an exact enum name, a `draw_order` that is not a JSON integer of the `int` range (a decimal, a string, a boolean, `null`, an array or an object), a `translucent` that is not a JSON boolean, a `color_scale` that is not a JSON number from 0 to 2, or an `is_visible` that is not a boolean, fails the load with an `InvalidDataException` that names the component or the entity, the field and the value. There is no silent default.
+A `color` without one of the four keys, with a non-integer or a value outside 0..255, a `blend_mode` that is not an exact enum name, a `draw_order` that is not a JSON integer of the `int` range (a decimal, a string, a boolean, `null`, an array or an object), a `translucent` or `screen_texel_snap` that is not a JSON boolean, a `color_scale` that is not a JSON number from 0 to 2, or an `is_visible` that is not a boolean, fails the load with an `InvalidDataException` that names the component type (the entity, for `is_visible`), the field and the value. There is no silent default.
 
 ### Sprite name resolution
 
-`Load` only keeps `spriteDataName`. The name is resolved in `InitializeWithWorld`, once the entity and its world are known, through the asset catalogue. A name that is not in the catalogue throws an `InvalidDataException` that names the sprite (also for `TryLoadSpriteData`). The copy constructor carries the name, the id, the colour, the blend mode and the draw order, and a clone builds its sprite in `InitializeWithWorld`, so an entity declared in a `.world` and a cloned asset entity both draw. The editor saves `color`, `blend_mode` and `draw_order` only when they differ from the defaults (`EditorEntityJsonSerializer`).
+`Load` only keeps `spriteDataName`. The name is resolved in `InitializeWithWorld`, once the entity and its world are known, through the asset catalogue. A name that is not in the catalogue throws an `InvalidDataException` that names the sprite (also for `TryLoadSpriteData`). The copy constructor carries the sprite name and data, the id, the colour, the blend mode, the draw order, `translucent`, `screen_texel_snap` and the colour scale, and a clone builds its sprite in `InitializeWithWorld`, so an entity declared in a `.world` and a cloned asset entity both draw. The editor saves `color`, `blend_mode` and `draw_order` only when they differ from the defaults (`EditorEntityJsonSerializer`).
 
 ## Draw order of a blended sprite
 
+> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the average, additive and subtractive blend modes of the PSX GPU). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S15.
+
 - `Opaque` (the default) keeps the plain draw path, with `Color` as the tint.
-- Any other mode applies to the whole sprite. The per-texel semi-transparency of `SpriteData.PsxSemiTransparency` ([sprite-psx-semi-transparency.md](sprite-psx-semi-transparency.md)) is a separate path and is not tied to `blend_mode`.
+- Any other mode applies to the whole sprite. The per-texel semi-transparency of `SpriteData.PsxSemiTransparency` ([sprite-psx-semi-transparency.md](sprite-psx-semi-transparency.md)) is a separate path and is not tied to `blend_mode`; `StaticSpriteComponent` does not use it (D11 of [the review](../audits/retrodoc-review-sprites.md)).
 - **With a `DepthSortable2DComponent`** on the entity, `StaticSpriteComponent.Submit` calls the `SpriteRendererComponent.DrawSprite` overload that takes the world transform, a sort key and the blend mode.
 - **Without it**, it calls the world-transform overload that takes the blend mode and `DrawOrder`, which queues the sprite without a sort key. It keeps its order by the world Z of its transform, like an opaque sprite. The reason: the comparator compares sort keys as soon as one of the two entries has one (`CompareSpriteDisplayData`), so a keyed entry leaves the Z order. Among entries without a key, the larger Z is drawn first.
 
@@ -90,14 +94,14 @@ A `color` without one of the four keys, with a non-integer or a value outside 0.
 
 ## 2D convention
 
-Measured on a capture of `Projects/SpriteCutsceneSample` at the Launcher (320x180 design resolution, shown at 960x540; `VirtualResolution` 320x180 in `SpriteCutsceneSample.json`):
+From the code (`Camera2dComponent`, `SpriteRendererComponent` core `DrawSprite`), checked against the project file of `Projects/SpriteCutsceneSample` (`VirtualResolution` 320x180):
 
-> **Unverified:** the figures below come from a capture; the code settles only that the hotspot is `SpriteData.Origin`, which `SpriteRendererComponent` uses as the quad origin.
-
-- One world unit is one design pixel.
+- One world unit is one texel of the source rectangle at scale 1, and one pixel of the camera viewport at `Zoom` 1 (the orthographic volume is the viewport size divided by `Zoom`).
 - Y points up.
-- The 2D camera is centred on the point it is posed on (`Camera2dComponent.CentreOn`): centred on the origin, x is in -160..160 and y in -90..90.
-- The hotspot of a sprite (the `hotspot` of the `.sprite` file, `SpriteData.Origin`) is placed on the component position. The sample's sprites have their hotspot at the centre of the 48x48 image, and a sprite sent to (-60, 35) was measured centred there.
+- The 2D camera is centred on the point it is posed on (`Camera2dComponent.CentreOn`): with a viewport of 320x180 centred on the origin, x is in -160..160 and y in -90..90.
+- The hotspot of a sprite (the `hotspot` of the `.sprite` file, `SpriteData.Origin`) is placed on the component position: the left edge of the quad is at `position.x - origin.x` and its top edge at `position.y + origin.y`.
+
+> **Unverified:** that the viewport of the view is the 320x180 `VirtualResolution` when the sample runs at the Launcher (the virtual resolution presenter was not read), and the measure of a sprite sent to (-60, 35) on a capture shown at 960x540 (the capture was not repeated).
 
 ## Motion and tint
 

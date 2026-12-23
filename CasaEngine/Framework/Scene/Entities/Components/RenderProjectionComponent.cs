@@ -112,6 +112,39 @@ public class RenderProjectionComponent : SceneComponent, IEntityPolicyDefaultsPr
         }
     }
 
+    private static readonly Vector3[] IdentityProbes =
+    [
+        new(0f, 0f, 0f),
+        new(1.25f, -2.5f, 3.75f),
+        new(-17.5f, 41.25f, -9.5f),
+    ];
+
+    /// <summary>
+    /// True when this component would place its children somewhere else than where its entity root is (ADR-0350): the
+    /// policy derives a render position that differs from the logical one, or <see cref="SnapToPixel"/> snaps it. Such a
+    /// component places itself in Update from the logic position of the root, so it cannot follow an interpolated root.
+    /// The policy is probed on a few positions: a translation-only mapping that differs from the identity differs on them.
+    /// </summary>
+    internal bool MovesAwayFromItsRoot(SimulationSpacePolicy policy)
+    {
+        ArgumentNullException.ThrowIfNull(policy);
+        foreach (var probe in IdentityProbes)
+        {
+            var renderPosition = policy.DeriveRenderPosition(probe);
+            if (SnapToPixel)
+            {
+                renderPosition = policy.SnapRenderPosition(renderPosition);
+            }
+
+            if (renderPosition != probe)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>
     /// A render projection derives a world position from its entity root every update, so without physics
     /// driving it an entity carrying one still needs dynamic index maintenance and a tick every frame -

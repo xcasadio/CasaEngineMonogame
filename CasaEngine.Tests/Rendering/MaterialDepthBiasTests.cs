@@ -170,7 +170,7 @@ public class MaterialDepthBiasTests
         _ = material.DepthBiasedRasterizerState;
         _ = DepthBiasRasterizerStateCache.Get(RasterizerState.CullNone, -3e-5f, 0f);
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         for (int i = 0; i < 1000; i++)
         {
             _ = MaterialRasterizerStates.WithDepthBias(material, null);

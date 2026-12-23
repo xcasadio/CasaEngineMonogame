@@ -4,7 +4,7 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Framework.UI;
 
 /// <summary>
-/// Gives the position, on the desktop of a view, of a world point seen by a camera (ADR-0346): to put a label or a
+/// Gives the position, on the desktop of a view, of a world point seen by a camera (ADR-0392): to put a label or a
 /// dialogue box over a world object, the way <c>Camera.WorldToScreenPoint</c>, <c>Camera3D.unproject_position</c> or
 /// <c>ProjectWorldToScreen</c> do.
 /// <para/>

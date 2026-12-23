@@ -659,6 +659,7 @@ internal sealed class AudioMixerBusDetailView : IDisposable
     {
         var field = new NumericField(_window, string.Empty, min, max, step)
         {
+            AcceptsMouseScrollWheel = false,
             Tag = tag,
             VerticalAlignment = VerticalAlignment.Center,
         };

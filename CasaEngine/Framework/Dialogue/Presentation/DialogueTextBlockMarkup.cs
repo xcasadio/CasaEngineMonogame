@@ -9,7 +9,7 @@ namespace CasaEngine.Framework.Dialogue.Presentation;
 /// <para/>
 /// <c>[space=n/]</c> in a Yarn line (an attribute named <see cref="SpaceAttributeName"/> whose value is a whole number from 1
 /// to <see cref="MaxSpaceWidth"/>) becomes the <c>[space=n]</c> tag of the text block at its position: a horizontal space of n
-/// layout pixels that counts no character, so the reveal is unchanged (MGUI ADR-0047). Any other value makes the line invalid,
+/// layout pixels that counts no character, so the reveal is unchanged (MGUI ADR-0050). Any other value makes the line invalid,
 /// as an invalid speed or pause does (<see cref="DialogueRevealSchedule.TryValidate"/>).
 /// </summary>
 public static class DialogueTextBlockMarkup

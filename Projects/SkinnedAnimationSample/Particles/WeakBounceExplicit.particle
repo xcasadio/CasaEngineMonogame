@@ -1,0 +1,45 @@
+{
+  "id": "a99143d2-30cb-43eb-9c1e-7878fcbf5325",
+  "name": "WeakBounceExplicit",
+  "type": "ParticleEffectAsset",
+  "version": 4,
+  "schema_version": 4,
+  "seed": 347,
+  "emitters": [
+    {
+      "name": "Casing",
+      "duration": 0.1,
+      "looping": false,
+      "max_particles": 1,
+      "emission": { "rate_over_time": 0, "bursts": [{ "time": 0, "count_min": 1, "count_max": 1 }] },
+      "shape": { "shape_type": "Point" },
+      "initial": {
+        "lifetime": { "min": 1.5, "max": 1.5 },
+        "speed": { "min": 0, "max": 0 },
+        "size": { "min": { "x": 0.34, "y": 0.34 }, "max": { "x": 0.34, "y": 0.34 } },
+        "velocity_add": { "min": { "x": 0.4, "y": -1, "z": 0 }, "max": { "x": 0.4, "y": -1, "z": 0 } }
+      },
+      "simulation": { "simulation_space": "World", "gravity": { "x": 0, "y": -60, "z": 0 }, "gravity_scale": 1 },
+      "renderer": { "render_mode": "Mesh", "model_asset_id": "82a24dcc-f5dd-56e1-91fb-baef2170429f", "depth_write": false },
+      "emitter_id": "98c716b4-556e-4d68-a370-586eade5d8ca",
+      "collision": { "ground_height": 0.02, "restitution": 0.06, "tangential_retention": 0, "contact_limit": 2, "rest_speed": 0.05 },
+      "subemitters": [{ "event": "Contact", "target_emitter_id": "f8a194cc-21f6-40da-bde6-cb25e9573786", "count": 8 }]
+    },
+    {
+      "name": "Contact sparks",
+      "duration": 0.1,
+      "looping": false,
+      "max_particles": 16,
+      "emission": { "rate_over_time": 0, "bursts": [] },
+      "shape": { "shape_type": "Sphere" },
+      "initial": {
+        "lifetime": { "min": 0.32, "max": 0.32 },
+        "speed": { "min": 0.25, "max": 0.85 },
+        "size": { "min": { "x": 0.29, "y": 0.29 }, "max": { "x": 0.29, "y": 0.29 } }
+      },
+      "simulation": { "simulation_space": "World" },
+      "renderer": { "texture_asset_id": "a210edc3-454f-5272-9920-78fc047de08d", "blend_mode": "Additive" },
+      "emitter_id": "f8a194cc-21f6-40da-bde6-cb25e9573786"
+    }
+  ]
+}

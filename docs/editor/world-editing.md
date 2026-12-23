@@ -1,0 +1,252 @@
+# World editing
+
+> **Status:** Implemented
+> **Verified against:** `93c158860`
+> **Verification:** code, build, tests, editor, manual check missing
+> **Summary:** How to edit the world that is open in the editor: the World Viewport with its toolbar and gizmo, the Hierarchy, the Inspector of the world, of an entity and of a component, undo and redo, dropping assets, saving, and the remote commands that do the same edits.
+> **Code:** `CasaEngine.Editor/Controls/WorldViewportPanel.cs`, `CasaEngine.Editor/Controls/EntitiesPanel.cs`, `CasaEngine.Editor/Controls/EntityDetailsPanel.cs`, `CasaEngine.Editor/Controls/ComponentEditors/`, `CasaEngine.Editor/Runtime/EditorViewportGizmoController.cs`, `CasaEngine.Editor/Runtime/EditorViewportGizmoInput.cs`, `CasaEngine.Editor/Runtime/EditorWorldOperations.cs`, `CasaEngine.Editor/GameEditor.cs` (`SaveCurrentProject`, `ExecuteUndo`), `GizmoTool/Gizmo.cs`
+
+This guide is for someone who builds a level in the editor. It covers the world that is open in the main "World Viewport" tab. An entity asset (`.entity`) has its own tab: see [world-and-entities-editor.md](world-and-entities-editor.md). The runtime model of worlds and entities is in [the engine guide](../engine/world-and-entities.md); how the editor does it inside is in [the architecture document](../architecture/world-editing.md).
+
+Several defects of [the review](../audits/retrodoc-review-world-editing.md) touch the gestures below. They are listed, with their identifiers, under [Limitations](#limitations). Three of them lose work without a message (D1, D5, D9): read them before you edit a world you care about.
+
+## Objective
+
+Create, move, rename and delete the entities of a world, give them components, set the properties of the world, of an entity and of a component, undo what was wrong, and write the world to its `.world` file.
+
+## Prerequisites
+
+- A project open in the editor, with a current world. The editor opens the world named by the project file (`FirstWorldLoaded`); `Projects/EmptyProject` opens `DefaultWorld.world`, a world with no entity.
+- The editor is not in Play mode: `File > Save` refuses during a play session (`GameEditor.SaveCurrentProject`) and the remote edit commands refuse too ([editor-remote-control.md](editor-remote-control.md)).
+- A world that was never saved needs a file name: the save throws `The current world does not have a file name and cannot be saved.` when the world and the project settings have none (D18).
+
+## Access
+
+- The default layout opens the panels `Hierarchy` and `Toolbox` on the left, the tab `World Viewport` in the middle, `Inspector` on the right, and `Content Browser` and `Logs` below. Observed with `panel.list` on a copy of `EmptyProject`: `panel_hierarchy`, `panel_toolbox`, `panel_world_viewport`, `panel_inspector`, `panel_content_browser`, `panel_output`.
+- Another world opens by double-clicking its `.world` file in the Content Browser (when the current world is modified, the editor first asks whether to save it: `GameEditor.OpenWorldAsset`), or with the remote command `world.open`, which refuses while the current world has unsaved changes (`unsaved_changes`). The layout is described in [editor-shell.md](editor-shell.md).
+- The title of the tab is `World Viewport`, followed by ` *` while the world has unsaved changes (`GameEditor.GetWorldDocumentTitle`).
+
+## Interface
+
+![The editor with a world that has one entity, Crate, selected: Hierarchy on the left, the viewport with the move gizmo in the middle, the Inspector on the right](../images/editor/world-editing-main-window.png)
+
+The capture is the editor window on a copy of `EmptyProject`, after an entity named `Crate` received an `Arrow` component. Left: the `Hierarchy` tab with the world row `DefaultWorld`, the entity `Crate` and the line `1 entity - 1 selected`. Middle: the viewport with its toolbar, the grid, the dark arrow and the move gizmo. Right: the `Inspector` with the entity name box, the component tree (`Arrow`, and under it `Sub Mesh [Root]`) and, below, the properties of the entity (`Script`, `Entity`). In this capture the label of the name box is cut to `Entit`.
+
+### Toolbar of the World Viewport
+
+The toolbar is made of toggle buttons with icons, left to right. The name in the code is the text shown when the icon is missing; four buttons also have a tooltip.
+
+| Button (code name) | Tooltip | What it does |
+|---|---|---|
+| `Move` | none | Gizmo mode Move (translate). On at start. |
+| `Rotate` | none | Gizmo mode Rotate. |
+| `Scale` | none | Gizmo mode non-uniform scale. The key 4 selects the uniform scale and keeps this button checked. |
+| `World` | none | The gizmo works in world space. On at start. |
+| `Local` | none | The gizmo works in local space. It only changes translation (D13). |
+| `2D` | none | Switches the view between the 3D perspective view and the 2D view; see [editor-2d-viewport.md](editor-2d-viewport.md). |
+| `Hid.` | `Hidden entities` | Draws and picks the entities whose `Visible in game` is off. On by default; see [world-viewport-hidden-entities-and-up-axis.md](world-viewport-hidden-entities-and-up-axis.md). |
+| `Grid` | `Grid` | Shows or hides the grid. On by default. |
+| `Cam.` | `Camera preview` | Shows or hides the corner preview of the selected camera. On by default; see [world-viewport-cameras.md](world-viewport-cameras.md). |
+| `Pilot` | the reason the camera cannot be piloted, or `Look through the selected camera` | Looks through the selected camera; see [world-viewport-cameras.md](world-viewport-cameras.md). |
+| `Play`, `Pause` | none | Start and pause a play session; see [play-in-editor.md](play-in-editor.md). Not exercised for this guide. |
+
+The three mode buttons and the two space buttons behave as radio buttons: clicking the checked one leaves it checked.
+
+## Panels
+
+| Panel | What it shows for the world | Code |
+|---|---|---|
+| `World Viewport` | The world as the game would draw it, with the grid, the gizmo on the selection, and the overlays of cameras, lights and hidden entities. | `WorldViewportPanel` |
+| `Hierarchy` | A toolbar of four icon buttons (add, duplicate, delete, refresh), a `Search` box, a tree with the world row and its entities, and a summary line. | `EntitiesPanel` |
+| `Inspector` | The name box, the add-component button, the component tree, and the properties of the world, of the entity or of the selected component. | `EntityDetailsPanel` |
+
+### Hierarchy
+
+- The summary line reads `<n> entity - ...` or `<n> entities - ...`: `0 entities` for an empty world, `1 entity - 1 selected` with an entity selected, `<n> entities - world selected` when the world row is selected, and `No world loaded` without a world. The count includes child entities. It never counts more than one selected entity (D14).
+- Typing in `Search` keeps the entities whose name contains the text, ignoring case, and their ancestors, all expanded.
+- An entity the game does not draw (it or an ancestor has `Visible in game` off) has a dimmed name.
+- The tree only lists entities: their components are in the Inspector.
+
+### Inspector
+
+- With nothing selected the area reads `Select an entity or the world to inspect its properties.`
+- With the world row selected the header is the world name and the categories are `Script`, `Game Modes`, `Environment` and `Directional Shadows (V1)`.
+- With an entity selected and no component, the header is the entity name and the categories are `Script` and `Entity`.
+- With a component selected in the component tree, the header is the component label and the rows are those of the editor of that component. The label is the display name of the type, followed by `[<name>]` when the component has another name, as in `Sub Mesh [Root]`. The header escapes the brackets; the label of the component tree does not, so there they are read as markup (D17).
+- The Inspector follows the undo, the redo and the remote commands: it reads the values again at each frame.
+
+## Actions
+
+### In the Hierarchy
+
+- **Add Entity.** The first toolbar button, or `Add Entity` in the context menu. The new entity is named `Entity`, then `Entity (2)`, `Entity (3)` and so on, and is selected. With an entity selected it becomes the child of that entity, and a child is not written to the file (D5). Click the world row first, or use the context menu with nothing selected, to add an entity at the root. History entry: `Add Entity`.
+- **Duplicate.** The second toolbar button, or `Duplicate` in the context menu. The copy is named `<name> Copy`, with a number if needed, and is added at the end of the list of the same parent, not next to the original (D2). History entry: `Duplicate Entity`. The duplicate of a child is a child (D5).
+- **Delete.** The third toolbar button, or `Delete` in the context menu. The entity and its children leave the world and the parent, or nothing, is selected. History entry: `Delete Entity`. See D1 and D2 for entities that come from a `.entity` asset.
+- **Rename.** `Rename` in the context menu opens a dialog titled `Rename Entity` with a `Name` box and the buttons `OK` and `Cancel`. An empty name is refused. History entry: `Rename Entity`, one per rename.
+- **Drop a particle asset.** Drag a `.particle` file from the Content Browser onto an entity row of the tree: the entity gets a Particle System component, or its component is updated. History entry: `Add Particle System Component` or `Update Particle System Component` (`EntitiesPanel`).
+- **Refresh.** The fourth toolbar button or `Refresh` in the context menu rebuilds the tree.
+- **Select.** Click a line: the Inspector and the viewport follow. The world row selects the world.
+- **Frame.** Double-click an entity: the view moves to frame the entity (`WorldViewportPanel.FocusEntity`). Nothing happens for an entity with no root component or while the view looks through a camera.
+- **Context menu.** Right-click the tree. `Rename`, `Duplicate` and `Delete` exist only when an entity is selected, and act on the selected entity; whether the right-click selects the line under the pointer was not checked.
+
+### In the viewport
+
+- **Select.** Left-click an entity (see [Selection](#selection)).
+- **Move, rotate, scale.** Pick a mode on the toolbar or with W, E, R or 4, then drag a handle of the gizmo. The change is applied while you drag and recorded as one history entry when you release the button: `Move Entity`, `Rotate Entity`, `Scale Entity`, or `Move 3 Entities` with several (`EditorViewportGizmoController`). A drag that changes nothing records nothing.
+- **Snap and precision.** The key I turns snapping on and off; the steps are 5 units, 30 degrees and 0.5 for the scale, and the editor has no setting for them (`Gizmo.TranslationSnapValue`, `RotationSnapValue`, `ScaleSnapValue`). Holding Shift divides each delta by 10.
+- **Pivot.** The key P cycles the pivot of the gizmo through `ObjectCenter` (the first selected entity), `SelectionCenter` (the middle of the selection) and `WorldOrigin`.
+- **Drop an asset.** Drag a `.staticModel`, `.entity` or `.particle` file from the Content Browser into the viewport. Each file creates an entity at the target of the view, the next ones 2.5 units to the right (in the 2D view the spacing runs along the right axis of the 3D camera: D25 of [the review](../audits/retrodoc-review-world-editing.md)). A `.staticModel` or `.particle` entity is named after the file; an entity from a `.entity` file keeps the name of the entity of the asset and takes the file name only when that name is empty. With several files, only the last created entity is selected. History entry: `Drop Asset Entity`, or `Drop <n> Asset Entities`. With one entity selected and exactly one `.particle` dragged, the particle goes on the selected entity instead (`Add Particle System Component` or `Update Particle System Component`). A `.entity` dropped here becomes an inline copy (D3). Nothing is accepted while the viewport shows a preview of another world.
+- **Delete.** The Delete key deletes the selected entities (D4).
+
+### In the Inspector
+
+- **Rename the entity.** Type in the name box. Each change of the text is one history entry `Rename Entity` (D10); an empty name is ignored.
+- **Add Component.** The button to the right of the name box opens the dialog `Add Component`: the line `Choose the type of component to add.`, a list of type names sorted by name, and the buttons `Add` and `Cancel`. The first name is selected. The new component gets a unique name and is selected. A scene component becomes a child of the selected scene component; with no root it becomes the root; any other case puts it in the component list of the entity. History entry: `Add Component`. The dialog does not open when the entity is not selected.
+- **Select a component.** Click it in the component tree. Selecting an entity or the world shows the categories of that entity or world again.
+- **Remove a component, move an entity under another one.** Not possible with the pointer (D15): use the remote commands `component.remove` and `entity.reparent`.
+
+### Selection
+
+- A click selects on release, so a drag never changes the selection. In the 3D view a click replaces the selection; Ctrl or Shift adds to it (`EditorViewportGizmoInput.ReadSelection`).
+- In the 2D views the press selects: Ctrl adds, and Alt removes. Alt+click removes the selected entities the pointer ray touches, depending on the order of the pool, and also adds the nearest entity that was not selected (D11).
+- A click on a camera or light icon selects the entity of that icon; the icon wins over a box behind it. A click on a gizmo handle does not change the selection.
+- The viewport only picks the bounding box of the root component of each entity and of its descendants. An entity with no root component cannot be clicked. With `Hid.` off, hidden entities are not picked.
+- The Escape key clears the gizmo selection (3D and 2D views, when the view has the keyboard).
+- What each panel shows. The Hierarchy highlights one entity and counts at most one selected. The Inspector shows the first selected entity. The viewport shows the gizmo on every entity it selected. With Ctrl+click, the three panels therefore disagree (D14).
+
+### Remote commands
+
+The same edits can be done from outside with [the remote control](editor-remote-control.md): `world.entities` and `entity.get` read the world; `entity.create` (with an optional `parent_id`), `entity.rename`, `entity.delete`, `entity.duplicate`, `entity.reparent`, `component.types`, `component.add`, `component.remove` and `property.set` edit it; `selection.get` and `selection.set` read and set the selection; `history.undo` and `history.redo` step the history; `project.save` saves. Each edit is one history entry, so a person can undo what an agent did. `entity.create` with a `parent_id` makes a child that the save does not write (D5, observed). `property.set` names a property as `entity.get` lists it, for example `LocalPosition`, and takes the values listed in the remote control guide.
+
+## Editable properties
+
+### World
+
+| Category | Rows (labels on screen) |
+|---|---|
+| `Script` | `Script` |
+| `Game Modes` | `Game Mode`, `Default Pawn`, `Gameplay Mode` |
+| `Environment` | `Background Mode`, `Background Color`, `Environment Asset`, `Background Cubemap`, `Reflection Cubemap`, `Ambient Tint`, `Ambient Intensity`, `Ambient Source`, `Specular Intensity`, `Color Pipeline`, `Tonemapper`, `Exposure`, `Anti-Aliasing`, `SSAO`, `SSAO Radius`, `SSAO Intensity`, `SSAO Bias`, `Bloom`, `Bloom Threshold`, `Bloom Intensity`, `Bloom Radius`, and the button `Rebuild Environment` |
+| `Directional Shadows (V1)` | `Enabled`, `Resolution`, `Depth Bias`, `Normal Bias`, `Max Distance`, `Mode`, `Shadow Color`, `Filter Radius`, `Filter Taps`, `Fade Distance`, `Depth Range` |
+
+All the rows are always shown (`EntityDetailsPanel.AddWorldEnvironmentCategory`). The numeric rows have a minimum of 0 (`NonNegative` in the code). Every change is one history entry named like `Change Environment Background Color` or `Toggle Bloom`. Choosing a `Game Mode` rebuilds the tree; `Default Pawn` writes the game mode asset, a file shared by every world that uses it, and it is saved by `File > Save` before the world.
+
+### Entity
+
+| Category | Rows |
+|---|---|
+| `Script` | `Script` (history `Change Entity Script`) |
+| `Entity` | `Visible in game`, `Policy Source`, `Mobility`, `Tick Policy`, `Spatial Policy`, `Render Policy`, and the read-only `Effective runtime policy` |
+
+`Policy Source` is `EngineDefault` for a new entity; the four policy rows are enabled only when it is `Explicit`. `Visible in game` is the entity's own `is_visible`; turning it off dims the name in the Hierarchy (history `Change Entity Visibility`).
+
+### Component
+
+The rows come from the editor of the component type (`ComponentEditorRegistry`), in this order of precedence: `StaticModelComponent` (the `Model` category with `Model Asset`, the `Materials` category), `StaticModelSubMeshComponent` (a read-only `Mesh` category), `LightComponent`, `CutsceneBindingComponent`, `CameraComponent` (the `Camera` category with `FieldOfView`, `Near Plane`, `Far Plane`), physics components, any other `SceneComponent` (the `Transform` category), and any other component (a `Properties` category, or `No editable properties are available yet for this component.`). A `SceneComponent` editor starts with the `Transform` category:
+
+| Row | Meaning |
+|---|---|
+| `Position` | The local position, three numbers. The reset button goes to 0, 0, 0. |
+| `Rotation` | The local rotation as yaw, pitch and roll in radians. It has no reset button. Typing in a box writes another rotation than the one shown (D26). |
+| `Scale` | The local scale. The reset button goes to 1, 1, 1. |
+
+On a component with an unrotated transform, the `Rotation` row of the capture below reads values that are not zero (the first and third boxes start with `1.`, cut by the narrow column). The code says that the angles read back from the identity are not zero (`TransformComponentEditor`, comment on the `Rotation` row). Each box writes the three displayed angles back as one rotation, so typing in a box of an unrotated component also applies a yaw and a roll of about 90 degrees, and typing any other value, even a rounded copy of the one shown, changes the orientation; a text left unchanged writes nothing (D26 of [the review](../audits/retrodoc-review-world-editing.md)). Use the gizmo or `Position` and `Scale` instead.
+
+The numeric rows follow the controls of [editor-inspector.md](editor-inspector.md). An edit of a component property is the history entry `Edit <display name> <property>`, for example `Edit Arrow Position` for the `Position` row of an `Arrow` component (the history entry takes the label of the row). The remote `property.set` names the property instead: its entry reads `Edit Arrow LocalPosition`. Each box of a vector row records its own entry, so typing in two boxes makes two entries. The `Near Plane` and `Far Plane` rows only have a lower bound, 0.001 and 0.01: nothing stops a near plane larger than the far plane (D19).
+
+![The Arrow component selected: Transform with Position 3, 0, 1, Model Asset None, and the Inspector tree](../images/editor/world-editing-component-transform.png)
+
+## Workflow
+
+1. Open the project. The world opens in the viewport.
+2. In the Hierarchy, click the world row, then the first toolbar button. An entity `Entity` appears, selected.
+3. Rename it with `Rename` in the context menu.
+4. In the Inspector, click the add-component button, choose a type, click `Add`.
+5. Drag a handle of the gizmo, or edit `Position` in the `Transform` category.
+6. Undo with Ctrl+Z, redo with Ctrl+Y.
+7. Save with `File > Save` or Ctrl+S.
+
+The [tutorial](../tutorials/first-world-in-the-editor.md) replays this path, says which steps went through the remote control, and shows what the file holds afterwards.
+
+## Shortcuts
+
+The gizmo keys work when the viewport has the keyboard focus; W, E and R are ignored while the right mouse button or Ctrl is held (`EditorViewportGizmoInput.ReadModeKey`, `EditorViewportGizmoController.Update`).
+
+| Keys | Action | Code |
+|---|---|---|
+| W, E, R | Move, Rotate, Scale (non-uniform) | `EditorViewportGizmoInput.cs` |
+| 4 | Uniform scale; not blocked by Ctrl | `EditorViewportGizmoInput.cs` |
+| O | Switch between local and world space | `EditorViewportGizmoController.cs` |
+| I | Snapping on or off | `EditorViewportGizmoController.cs` |
+| P | Next pivot | `EditorViewportGizmoController.cs` |
+| Shift (held) | Precision, deltas divided by 10 | `EditorViewportGizmoController.cs`, `Gizmo.cs` |
+| Esc | Clear the gizmo selection | `EditorViewportGizmoController.cs` |
+| Delete | Delete the selected entities (held key: D4) | `Gizmo.cs`, `WorldViewportPanel.cs` |
+| F | Frame the selected entity (right button up) | [viewport-camera-controls.md](viewport-camera-controls.md) |
+| Ctrl+Z | Undo | `GameEditor.cs` |
+| Ctrl+Y, Ctrl+Shift+Z | Redo | `GameEditor.cs` |
+| Ctrl+S | Save the project, like `File > Save` | `GameEditor.cs` |
+| F5, Shift+F5 | Start, stop Play | `GameEditor.cs` |
+| Ctrl+D, Ctrl+C, Ctrl+X, Ctrl+V | Do not act on entities, like the `Duplicate`, `Cut`, `Copy` and `Paste` entries of the `Edit` menu (D9) | `GameEditor.cs` |
+
+The editor-wide keys are ignored while a text box that can be edited, a context menu or a modal overlay has the keyboard (`GameEditor.IsEditorShellCapturingKeyboard`, which calls `ShouldCaptureGameplayInput` of MGUI). A box of the Inspector commits its text on Enter or when it loses the keyboard focus; Enter does not take the focus away, so Ctrl+Z, Ctrl+Y and Ctrl+S are ignored after a typed value until another control takes the focus: a click in the World Viewport, a click on a row of the component tree or the opening of a menu of the menu bar does it; Escape and a click on an empty area of the window do not (read in the code, not tried in the editor). The keys of the camera are in [viewport-camera-controls.md](viewport-camera-controls.md).
+
+## Saving
+
+- `File > Save` and Ctrl+S call `GameEditor.SaveCurrentProject`: it refuses during Play and without a project, writes the modified asset documents, the modified game modes, then the current world and the project settings, then the asset catalog. The log gets `Project saved: <project file>`. The tab loses its ` *`.
+- The world is written to its file as JSON by `EditorWorldWriter.SaveWorld`. On `EmptyProject` the save also rewrote `AssetInfos.json` and `empty.json`; the [tutorial](../tutorials/first-world-in-the-editor.md#ordered-steps) lists the differences.
+- An entity that references a `.entity` asset only saves its position, rotation and scale: its new name, its added components and the other property changes are lost on reload (D1). Child entities are not written (D5, and D18 of [the world and entities review](../audits/retrodoc-review-world-and-entities.md)).
+- `SaveCurrentProject` does not catch an exception from the write (D18).
+- The remote command `project.save` does the save from outside; it fails when something was not written.
+
+## Undo and redo
+
+- Every edit above is one entry of the world history (context `World`, panel `World Viewport`), whichever panel made it; see [editor-history.md](editor-history.md). Entries seen: `Add Entity`, `Duplicate Entity`, `Delete Entity`, `Delete <n> Entities`, `Rename Entity`, `Add Component`, `Move Entity`, `Rotate Entity`, `Scale Entity`, `Drop Asset Entity`, `Edit <type> <property>`, `Change Entity Visibility`, `Pilot Camera`.
+- Ctrl+Z, Ctrl+Y, and `Edit > Undo` and `Edit > Redo` act on the history of the active document. The menu entries carry the description of the entry: `Undo <description>`.
+- Undoing an `Add Entity` removes the entity; undoing a `Delete Entity` puts the same entity back, with its components and children, but at the end of the list of the world. For an entity that comes from a `.entity` asset, the reference to the asset is lost by this (D2).
+- A drag of the gizmo that is lost because the pointer left the 2D view has no entry (D8).
+- The modified mark follows the save point: after the replay in the tutorial, undoing everything back to the empty world left the tab marked modified (` *`), and redoing the same entries brought it back to unmodified.
+- Edits are refused during Play.
+
+## Limitations
+
+- D1: an entity of the world that references a `.entity` asset only saves its pose; rename, added components and changed properties are lost on reload, without a message. See [the review](../audits/retrodoc-review-world-editing.md).
+- D2: Delete then Undo, and moving an entity under another one, turn such an entity into an inline entity and put it at the end of the list. See [the review](../audits/retrodoc-review-world-editing.md).
+- D3: a `.entity` file dropped in the viewport becomes an inline copy with no link to the asset. See [the review](../audits/retrodoc-review-world-editing.md).
+- D4: holding Delete deletes the selection at each frame, and after a child the parent, up to a root. Each deletion is one entry. Press the key once. See [the review](../audits/retrodoc-review-world-editing.md). Not tried in the editor.
+- D5: `Add Entity` with an entity selected, and `Duplicate` of a child, create a child that is shown but not saved. The remote `entity.create` with `parent_id` gave the same: the file was byte-identical after the save. See [the review](../audits/retrodoc-review-world-editing.md) and D18 of [the world and entities review](../audits/retrodoc-review-world-and-entities.md).
+- D6, D7: the gizmo leaves the rasterizer, blend and depth states changed after its draw, and allocates during a drag. Not visible in use. See [the review](../audits/retrodoc-review-world-editing.md).
+- D8: in the 2D views a drag of the gizmo is not captured; leaving the view loses the manipulation without an entry. See [the review](../audits/retrodoc-review-world-editing.md).
+- D9: Ctrl+D, Ctrl+C, Ctrl+X and Ctrl+V, and the `Duplicate`, `Cut`, `Copy` and `Paste` entries of the `Edit` menu that call the same methods, act on a cutscene or on the last UI screen that was active, never on entities, and Ctrl+S then writes that screen. Entities cannot be copied, cut or pasted; only the `Duplicate` of the Hierarchy exists. See [the review](../audits/retrodoc-review-world-editing.md).
+- D10: renaming from the Inspector makes one history entry and one Hierarchy rebuild per character. The Hierarchy dialog makes one. See [the review](../audits/retrodoc-review-world-editing.md).
+- D11: Alt+click in the 2D views removes the entities the pointer ray touches and also adds the nearest one that was not selected. See [the review](../audits/retrodoc-review-world-editing.md).
+- D12: the rotation of the gizmo depends on the frame rate. See [the review](../audits/retrodoc-review-world-editing.md).
+- D13: `Local` space only changes translation; the scale handles are aligned to the world but write the local scale; a scale component brought to 0 stays at 0 in uniform scale. See [the review](../audits/retrodoc-review-world-editing.md).
+- D14: the viewport can select several entities; the Hierarchy and the Inspector only follow the first, and Delete takes all of them. See [the review](../audits/retrodoc-review-world-editing.md).
+- D15: there is no way with the pointer to remove a component or to move an entity under another one. See [the review](../audits/retrodoc-review-world-editing.md).
+- D26: the `Rotation` row of the `Transform` category shows angles that its write does not read back: typing in a box writes a rotation other than the one shown, even for an unrotated component, and typing any other value, even a rounded copy of the one shown, changes the orientation and adds a history entry. See [the review](../audits/retrodoc-review-world-editing.md).
+- D17: names with `[` in the Hierarchy and in component labels are read as markup. See [the review](../audits/retrodoc-review-world-editing.md).
+- D18: `SaveCurrentProject` does not catch a failed write and clears the modified mark without looking at the write of the world. See [the review](../audits/retrodoc-review-world-editing.md).
+- D19: nothing prevents `Near Plane` from exceeding `Far Plane`; the pilot then refuses the camera. See [the review](../audits/retrodoc-review-world-editing.md).
+- A position or rotation read from a child component of a rotated or scaled parent is wrong (D1 and D2 of [the world and entities review](../audits/retrodoc-review-world-and-entities.md)); the gizmo and its undo inherit it (the first section of [the review](../audits/retrodoc-review-world-editing.md)).
+- The component list of the Add Component dialog is built when the dialog opens; the remote `component.types` keeps the list of its first call (X1 of [the review](../audits/retrodoc-review-world-editing.md)).
+- Not verified: no pointer was used in the editor. The panels, the toolbar and the results of edits were seen on captures taken through the remote control; the clicks, drags, keys, context menu, dialogs (`Add Component`, `Rename Entity`), drops from the Content Browser, the gizmo drag and the `Edit` menu come from the code. The `Play` and `Pause` buttons were not checked.
+
+## Screenshots
+
+| File | Shows |
+|---|---|
+| [world-editing-main-window.png](../images/editor/world-editing-main-window.png) | The editor window with `Crate` selected: Hierarchy, viewport with the move gizmo, Inspector with the entity properties. The name box label is cut to `Entit`. |
+| [world-editing-component-transform.png](../images/editor/world-editing-component-transform.png) | The `Arrow` component selected after its position was set to 3, 0, 1: the Transform and Model categories. The values of `Rotation` are cut. |
+| [world-editing-camera-preview.png](../images/editor/world-editing-camera-preview.png) | A selected perspective camera: its yellow frustum and the corner preview labelled `Cam`. See [world-viewport-cameras.md](world-viewport-cameras.md). |
+
+Taken on a temporary copy of `Projects/EmptyProject`; replaying the rows of [../images/README.md](../images/README.md) takes them again. Manual captures to take: the `Add Component` dialog, the context menu of the Hierarchy, the `Rename Entity` dialog, and the gizmo in rotate and scale modes.
+
+## Links
+
+- [Engine guide: worlds and entities](../engine/world-and-entities.md) and [architecture of world editing](../architecture/world-editing.md)
+- [Tutorial: First world in the editor](../tutorials/first-world-in-the-editor.md)
+- [world-and-entities-editor.md](world-and-entities-editor.md), [editor-inspector.md](editor-inspector.md), [editor-history.md](editor-history.md), [editor-shell.md](editor-shell.md), [editor-remote-control.md](editor-remote-control.md)
+- [viewport-camera-controls.md](viewport-camera-controls.md), [world-viewport-cameras.md](world-viewport-cameras.md), [world-viewport-hidden-entities-and-up-axis.md](world-viewport-hidden-entities-and-up-axis.md), [editor-2d-viewport.md](editor-2d-viewport.md)
+- Decisions: [ADR-0089](../decisions/0089-viewport-camera-navigation-follows-unreal.md) (viewport controls), [ADR-0092](../decisions/0092-editor-remote-control-for-tools-and-ai-agents.md) (remote control), [ADR-0252](../decisions/0252-the-editor-enters-an-entity-before-restoring-its-flags.md) (entity flags on undo)
+- [Review of the system](../audits/retrodoc-review-world-editing.md)

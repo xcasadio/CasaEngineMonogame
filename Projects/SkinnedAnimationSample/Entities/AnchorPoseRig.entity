@@ -1,0 +1,19 @@
+{
+  "id": "91626dba-8c3d-4623-ac38-c8eec56d184d",
+  "name": "AnchorPoseRig",
+  "root_component": {
+    "id": "16b42971-ed42-4f6f-a697-423112c656c8",
+    "name": "Mesh",
+    "type": "SkinnedMeshComponent",
+    "local_transform": {
+      "position": { "x": 0, "y": 0, "z": 0 },
+      "scale": { "x": 1, "y": 1, "z": 1 },
+      "rotation": { "x": 0, "y": 0, "z": 0, "w": 1 }
+    },
+    "children_component": [],
+    "skinned_mesh_id": "9c8d225a-99d2-4102-9fd2-b4e73ecba8cf"
+  },
+  "components": [],
+  "script_class_name": null,
+  "children": []
+}

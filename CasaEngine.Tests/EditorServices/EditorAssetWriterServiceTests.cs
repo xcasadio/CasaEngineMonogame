@@ -2,6 +2,7 @@ using CasaEngine.EditorServices;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Scene.World;
 using CasaEngine.Tests;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
@@ -12,6 +13,73 @@ namespace CasaEngine.Tests.EditorServices;
 [Collection(ProjectEnvironmentCollection.Name)]
 public class EditorAssetWriterServiceTests
 {
+    [Fact]
+    public void EntityHierarchy_RoundTripsThroughTheEditorAssetPath()
+    {
+        string directory = CreateTempDirectory();
+        string? previous = EngineEnvironment.ProjectPath;
+        try
+        {
+            EngineEnvironment.ProjectPath = directory;
+            var root = new Entity { Name = "Rig", RootComponent = new PlayerStartComponent { LocalPosition = new Vector3(1, 2, 3) } };
+            var child = new Entity { Name = "Arm", RootComponent = new PlayerStartComponent { LocalPosition = new Vector3(4, 5, 6) } };
+            var leaf = new Entity { Name = "Lamp", RootComponent = new PlayerStartComponent { LocalPosition = new Vector3(7, 8, 9) } };
+            child.AddChild(leaf);
+            root.AddChild(child);
+            root.AddChild(new Entity { Name = "Other", RootComponent = new PlayerStartComponent() });
+
+            EditorAssetWriterService.SaveAsset("rig.entity", root, EditorAssetSaveSource.EntityAssetEditorPanel);
+            var original = JObject.Parse(File.ReadAllText(Path.Combine(directory, "rig.entity")));
+            var loaded = new Entity();
+            loaded.Load(original);
+            var children = loaded.Children.ToArray();
+            var loadedLeaf = Assert.Single(children[0].Children);
+            Assert.Equal(new[] { "Arm", "Other" }, children.Select(entity => entity.Name));
+            Assert.Same(loaded, children[0].Parent);
+            Assert.Same(children[0], loadedLeaf.Parent);
+            Assert.Equal(leaf.Id, loadedLeaf.Id);
+            Assert.Equal(leaf.RootComponent.LocalPosition, loadedLeaf.RootComponent.LocalPosition);
+
+            var world = new World();
+            world.AddEntity(loaded);
+            world.Update(0f);
+            Assert.Equal(new Vector3(12, 15, 18), loadedLeaf.RootComponent.Position);
+            loadedLeaf.RootComponent.LocalPosition = new Vector3(11, 12, 13);
+            EditorAssetWriterService.SaveAsset("rig.entity", loaded, EditorAssetSaveSource.EntityAssetEditorPanel);
+            var reloaded = new Entity();
+            reloaded.Load(JObject.Parse(File.ReadAllText(Path.Combine(directory, "rig.entity"))));
+            Assert.Equal(new Vector3(11, 12, 13), Assert.Single(reloaded.Children.First().Children).RootComponent.LocalPosition);
+            Assert.Equal(leaf.Id, Assert.Single(reloaded.Children.First().Children).Id);
+
+            var firstClone = reloaded.Clone();
+            var secondClone = reloaded.Clone();
+            Assert.Null(firstClone.Parent);
+            Assert.NotEqual(firstClone.Id, secondClone.Id);
+            Assert.NotEqual(firstClone.Children.First().Id, secondClone.Children.First().Id);
+            Assert.NotSame(firstClone.Children.First(), secondClone.Children.First());
+        }
+        finally
+        {
+            EngineEnvironment.ProjectPath = previous;
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("{}")]
+    [InlineData("[null]")]
+    [InlineData("[{}]")]
+    public void EntityHierarchy_InvalidChildrenAreRejectedWithContext(string children)
+    {
+        var source = new Entity { Name = "Root" };
+        var document = new JObject();
+        EditorEntityJsonSerializer.SaveEntity(source, document);
+        document["children"] = JToken.Parse(children);
+        var error = Assert.Throws<InvalidDataException>(() => new Entity().Load(document));
+        Assert.Contains("children", error.Message);
+    }
+
     [Fact]
     public void SaveAsset_WithEntity_RaisesAssetSavedWithEntitySaveSource()
     {

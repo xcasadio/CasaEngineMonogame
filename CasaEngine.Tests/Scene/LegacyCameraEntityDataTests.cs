@@ -58,6 +58,13 @@ public sealed class LegacyCameraEntityDataTests
 
         var written = new JObject();
         EditorEntityJsonSerializer.SaveEntity(entity, written);
+        Assert.Null(written["children"]);
+        var reloaded = new Entity();
+        reloaded.Load(written);
+        Assert.Equal(entity.Id, reloaded.Id);
+        Assert.Equal(entity.Name, reloaded.Name);
+        Assert.Equal(entity.Policies.PolicySourceMode, reloaded.Policies.PolicySourceMode);
+        Assert.Empty(reloaded.Children);
         CameraComponent camera = LoadCamera(written);
 
         AssertTerms(ExpectedView, camera.ViewMatrix, "view");

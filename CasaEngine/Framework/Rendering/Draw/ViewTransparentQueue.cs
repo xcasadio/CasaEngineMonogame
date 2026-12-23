@@ -11,6 +11,7 @@ internal sealed class ViewTransparentQueue
     private readonly List<RenderItem> _staticItems = new();
     private readonly List<SkinnedMeshRendererComponent.TransparentMesh> _skinnedItems = new();
     private readonly List<SkinnedMeshRendererComponent> _skinnedSources = new();
+    private readonly List<(SkinnedMeshRendererComponent Source, SkinnedMeshRendererComponent.SkinnedMeshInfo Info)> _skinnedSubmissions = new();
     private int _nextSource;
 
     internal bool RetainSkinnedShadowCasters { get; set; }
@@ -21,6 +22,15 @@ internal sealed class ViewTransparentQueue
     {
         _skinnedSources.Add(source);
         return _nextSource++;
+    }
+
+    internal void RetainSkinnedSubmissions(SkinnedMeshRendererComponent source, List<SkinnedMeshRendererComponent.SkinnedMeshInfo> submissions)
+    {
+        // Transparent primitives share submission state, and later passes may still need the same shadow casters.
+        foreach (var info in submissions)
+        {
+            _skinnedSubmissions.Add((source, info));
+        }
     }
 
     internal void AddStatic(
@@ -117,6 +127,11 @@ internal sealed class ViewTransparentQueue
         _entries.Clear();
         _staticItems.Clear();
         _skinnedItems.Clear();
+        foreach (var submission in _skinnedSubmissions)
+        {
+            submission.Source.RecycleSubmission(submission.Info);
+        }
+        _skinnedSubmissions.Clear();
         _nextSource = 0;
         RetainSkinnedShadowCasters = false;
     }

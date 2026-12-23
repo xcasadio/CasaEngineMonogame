@@ -20,10 +20,12 @@ internal sealed class CameraTrackTestRig : IDisposable
     public const string TrackName = "unit-track";
     public const string FilmName = "unit-track-film";
 
-    private static readonly Guid TrackId = Guid.Parse("d6000000-0000-4000-8000-000000000001");
+    public static readonly Guid TrackId = Guid.Parse("d6000000-0000-4000-8000-000000000001");
     private static readonly Guid FilmId = Guid.Parse("d6000000-0000-4000-8000-000000000002");
 
     private const int ScreenSize = 64;
+
+    private readonly TrackLoader _loader;
 
     public CameraTrackTestRig(string trackJson, string videoPath = null, GraphicsDevice device = null)
     {
@@ -38,7 +40,34 @@ internal sealed class CameraTrackTestRig : IDisposable
         typeof(CasaEngineGame).GetField("_screenSizeWidth", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(Harness.Game, ScreenSize);
         typeof(CasaEngineGame).GetField("_screenSizeHeight", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(Harness.Game, ScreenSize);
 
-        Harness.Manager.RegisterAssetLoader(typeof(CameraTrackAsset), new TrackLoader(trackJson));
+        _loader = new TrackLoader(trackJson);
+        Harness.Manager.RegisterAssetLoader(typeof(CameraTrackAsset), _loader);
+    }
+
+    /// <summary>
+    /// Catalogues one more camera track, served from <paramref name="json"/>, under <paramref name="name"/>. Returns its id.
+    /// </summary>
+    public Guid AddTrack(string name, string json)
+    {
+        var info = new AssetInfo { Name = name, FileName = name + ".cameratrack", AssetType = "cameratrack" };
+        AssetCatalog.AddInternal(info);
+        _loader.Add(info.FileName, json);
+        return info.Id;
+    }
+
+    /// <summary>The number of holds on the asset <paramref name="id"/> in the asset cache: 0 when nobody holds it.</summary>
+    public int HandleCount(Guid id)
+    {
+        var leases = (System.Collections.IDictionary)typeof(AssetContentManager)
+            .GetField("_leases", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .GetValue(Harness.Manager)!;
+        if (!leases.Contains(id))
+        {
+            return 0;
+        }
+
+        var lease = leases[id]!;
+        return (int)lease.GetType().GetField("HandleCount")!.GetValue(lease)!;
     }
 
     public WorldVideoHarness Harness { get; }
@@ -76,11 +105,14 @@ internal sealed class CameraTrackTestRig : IDisposable
         return entity;
     }
 
-    /// <summary>A camera entity whose track follows the film named <paramref name="clock"/>, or its own time when null.</summary>
-    public Entity AddCamera(string clock, string name = "Camera")
+    /// <summary>
+    /// A camera entity whose track follows the film named <paramref name="clock"/>, or its own time when null. Its own track
+    /// is <paramref name="track"/>: blank for a camera that plays only the tracks it is given.
+    /// </summary>
+    public Entity AddCamera(string clock, string name = "Camera", string track = TrackName)
     {
         var entity = new Entity { Name = name, RootComponent = new PerspectiveCameraComponent() };
-        entity.AddComponent(new CameraTrackComponent { Track = TrackName, Clock = clock ?? string.Empty });
+        entity.AddComponent(new CameraTrackComponent { Track = track, Clock = clock ?? string.Empty });
         World.AddEntityReferenceImmediate(new EntityReference { Entity = entity }, entity);
         return entity;
     }
@@ -94,10 +126,24 @@ internal sealed class CameraTrackTestRig : IDisposable
     private sealed class TrackLoader : IAssetLoader
     {
         private readonly string _json;
+        private readonly Dictionary<string, string> _jsonByFileName = new();
 
         public TrackLoader(string json) => _json = json;
 
-        public object LoadAsset(string fileName, AssetContentManager assetContentManager) => CameraTrackAsset.Parse(_json, fileName);
+        public void Add(string fileName, string json) => _jsonByFileName[fileName] = json;
+
+        public object LoadAsset(string fileName, AssetContentManager assetContentManager)
+        {
+            foreach (var pair in _jsonByFileName)
+            {
+                if (fileName.EndsWith(pair.Key, StringComparison.Ordinal))
+                {
+                    return CameraTrackAsset.Parse(pair.Value, fileName);
+                }
+            }
+
+            return CameraTrackAsset.Parse(_json, fileName);
+        }
 
         public bool IsFileSupported(string fileName) => true;
     }
