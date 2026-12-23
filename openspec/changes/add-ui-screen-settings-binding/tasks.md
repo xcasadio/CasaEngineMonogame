@@ -14,7 +14,8 @@ Tout ce changement attend l'archivage de `add-user-settings`.
 
 ## 1. Format
 
-- [ ] ⚠️ 1.1 Lire et écrire `selectors`, `remember_state` et les trois actions. Validation : contrôles ; tests d'aller-retour, d'un fichier sans ces champs, et d'une erreur de format par champ. **Bloquée** : `add-user-settings`.
+- [x] ✅ 1.1 Lire et écrire `selectors`, `remember_state` et les trois actions. Validation : contrôles ; tests d'aller-retour, d'un fichier sans ces champs, et d'une erreur de format par champ.
+  - **Fait le 2026-12-23.** `UIScreenSelectorData`, `UIScreenAsset.Settings.cs`, trois types d'action. Précisions : `button` sur une option pour la souris (Q1 : A), `marker` facultatif, et une condition `available_when` inconnue est une erreur. Validation : build des tests (moteur et éditeur) sans erreur ; 135 tests ciblés réussis : aller-retour, fichier sans les champs, 21 erreurs de format.
 
 ## 2. Sélecteurs
 

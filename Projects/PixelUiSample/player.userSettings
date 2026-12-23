@@ -1,0 +1,16 @@
+{
+  "id": "d2c0c1d4-7a35-4a0b-9d0a-5e6b0c7f4e21",
+  "name": "player-settings",
+  "settings": [
+    {
+      "name": "audio.output",
+      "type": "choice",
+      "values": [
+        "stereo",
+        "mono"
+      ],
+      "default": "stereo",
+      "engine_target": "audio.output_mode"
+    }
+  ]
+}

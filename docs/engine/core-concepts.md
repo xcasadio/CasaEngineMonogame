@@ -172,6 +172,7 @@ The same excerpt in the demo is read step by step in the tutorial [first-scene-i
 | Scripts and coroutines | [scripting-and-coroutines.md](scripting-and-coroutines.md) | [scripting-and-coroutines-editor.md](../editor/scripting-and-coroutines-editor.md) | [scripting-and-coroutines.md](../architecture/scripting-and-coroutines.md) | See the [tutorials index](../tutorials/README.md) |
 | User interface screens | [ui-screens.md](ui-screens.md) | [ui-screens-editor.md](../editor/ui-screens-editor.md) | [ui-screens.md](../architecture/ui-screens.md) | [ui-screen.md](../tutorials/ui-screen.md) |
 | Saving the player's progress | [save-games.md](save-games.md) | Not applicable here | Not applicable here | [save-game.md](../tutorials/save-game.md) |
+| Keeping the options of the player | [user-settings.md](user-settings.md) | Not applicable here | Not applicable here | — |
 
 ## Links
 

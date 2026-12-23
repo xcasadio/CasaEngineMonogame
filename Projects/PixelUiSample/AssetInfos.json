@@ -85,6 +85,12 @@
       "asset_type": "buttonsmapping"
     },
     {
+      "id": "d2c0c1d4-7a35-4a0b-9d0a-5e6b0c7f4e21",
+      "name": "player-settings",
+      "file_name": "player.userSettings",
+      "asset_type": "usersettings"
+    },
+    {
       "id": "099ffa52-678b-494a-9721-0520fe04233c",
       "name": "menu_screenclick",
       "file_name": "Audio\\menu_screenclick.wav",

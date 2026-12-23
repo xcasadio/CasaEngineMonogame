@@ -48,6 +48,21 @@ public enum UIScreenActionType
     /// the list goes on at once (ADR-0345).
     /// </summary>
     PlayAnimation,
+
+    /// <summary>
+    /// Writes the settings of the player to their file, then runs the command of the result (ADR-0397). The last action of
+    /// its list.
+    /// </summary>
+    SaveSettings,
+
+    /// <summary>
+    /// Gives the settings of the player the values of their file, then runs the command of the result (ADR-0397). The last
+    /// action of its list.
+    /// </summary>
+    ReloadSettings,
+
+    /// <summary>Gives the setting of the player named by <see cref="UIScreenActionData.Target"/> its default back (ADR-0397).</summary>
+    ResetSetting,
 }
 
 /// <summary>The names of <see cref="UIScreenActionType"/> in a <c>.uiscreen</c> file.</summary>
@@ -63,6 +78,9 @@ public static class UIScreenActionTypeNames
     public const string Animate = "animate";
     public const string WaitAnimations = "wait_animations";
     public const string PlayAnimation = "play_animation";
+    public const string SaveSettings = "save_settings";
+    public const string ReloadSettings = "reload_settings";
+    public const string ResetSetting = "reset_setting";
 
     /// <summary>The type a file name stands for, <see cref="UIScreenActionType.Unknown"/> when it stands for none.</summary>
     public static UIScreenActionType Parse(string name)
@@ -78,6 +96,9 @@ public static class UIScreenActionTypeNames
             Animate => UIScreenActionType.Animate,
             WaitAnimations => UIScreenActionType.WaitAnimations,
             PlayAnimation => UIScreenActionType.PlayAnimation,
+            SaveSettings => UIScreenActionType.SaveSettings,
+            ReloadSettings => UIScreenActionType.ReloadSettings,
+            ResetSetting => UIScreenActionType.ResetSetting,
             _ => UIScreenActionType.Unknown,
         };
 
@@ -96,6 +117,9 @@ public static class UIScreenActionTypeNames
             UIScreenActionType.Animate => Animate,
             UIScreenActionType.WaitAnimations => WaitAnimations,
             UIScreenActionType.PlayAnimation => PlayAnimation,
+            UIScreenActionType.SaveSettings => SaveSettings,
+            UIScreenActionType.ReloadSettings => ReloadSettings,
+            UIScreenActionType.ResetSetting => ResetSetting,
             _ => throw new ArgumentOutOfRangeException(nameof(type), type, "This action type has no name in a file."),
         };
 }
@@ -260,6 +284,18 @@ public sealed class UIScreenActionData
     /// file does not say: <c>Linear</c>.
     /// </summary>
     public string Easing { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Name of the entry of <see cref="UIScreenAsset.UICommands"/> run when a <see cref="UIScreenActionType.SaveSettings"/>
+    /// or a <see cref="UIScreenActionType.ReloadSettings"/> succeeded. Empty runs nothing.
+    /// </summary>
+    public string SucceededCommand { get; set; } = string.Empty;
+
+    /// <summary>The same, when it failed: the disk refused, or the file is damaged.</summary>
+    public string FailedCommand { get; set; } = string.Empty;
+
+    /// <summary>The same, when a <see cref="UIScreenActionType.ReloadSettings"/> found no file.</summary>
+    public string NotFoundCommand { get; set; } = string.Empty;
 
     /// <summary>
     /// The JSON an <see cref="UIScreenActionType.Unknown"/> action was read from, written back as it was. Null for
