@@ -5,6 +5,8 @@ using MGUI.Shared.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Xunit;
+using Xunit.Abstractions;
+using Xunit.Sdk;
 
 namespace CasaEngine.Tests.UI.Backend;
 
@@ -91,7 +93,9 @@ internal sealed class GpuDeviceHost
         _probe = new Lazy<(bool, string)>(Probe, LazyThreadSafetyMode.ExecutionAndPublication);
     }
 
-    /// <summary>True if a real <see cref="GraphicsDevice"/> could be created in this process. Probed once, lazily.</summary>
+    /// <summary>True if a real <see cref="GraphicsDevice"/> could be created in this process. Probed once, lazily: the first
+    /// read creates the game, its SDL window and the device. Test discovery must never read it, or every test process would own
+    /// a window, even one that runs no graphics test.</summary>
     public bool IsAvailable => _probe.Value.Available;
 
     /// <summary>Null when <see cref="IsAvailable"/>; otherwise a human-readable explanation, usable as an xunit <c>Skip</c> reason.</summary>
@@ -121,7 +125,7 @@ internal sealed class GpuDeviceHost
     {
         try
         {
-            Invoke(() =>
+            InvokeOnGpuThread(() =>
             {
                 _game = new HeadlessGame();
                 _game.RunOneFrame();
@@ -139,10 +143,21 @@ internal sealed class GpuDeviceHost
     }
 
     /// <summary>Runs <paramref name="action"/> on the dedicated GPU thread and blocks the caller until it completes,
-    /// re-throwing any exception on the calling thread.</summary>
+    /// re-throwing any exception on the calling thread. The first call creates the device; it throws when none can be created.</summary>
     public void Invoke(Action action)
     {
         ArgumentNullException.ThrowIfNull(action);
+
+        if (!IsAvailable)
+        {
+            throw new InvalidOperationException(UnavailableReason);
+        }
+
+        InvokeOnGpuThread(action);
+    }
+
+    private void InvokeOnGpuThread(Action action)
+    {
 
         ExceptionDispatchInfo capturedError = null;
         using ManualResetEventSlim done = new(false);
@@ -236,15 +251,94 @@ internal sealed class GpuDeviceHost
 }
 
 /// <summary>Like <see cref="FactAttribute"/>, but skips (rather than fails) when no real <see cref="GraphicsDevice"/> can be
-/// created in this process, e.g. a headless CI agent with no GPU or display.</summary>
+/// created in this process, e.g. a headless CI agent with no GPU or display. The device is probed when the test runs, not when
+/// the attribute is built: xunit builds every attribute during discovery, in every test process.</summary>
+[XunitTestCaseDiscoverer("CasaEngine.Tests.UI.Backend.GpuFactDiscoverer", "CasaEngine.Tests")]
 public sealed class GpuFactAttribute : FactAttribute
 {
-    public GpuFactAttribute()
+}
+
+/// <summary>Builds the test case of a <see cref="GpuFactAttribute"/>.</summary>
+public sealed class GpuFactDiscoverer : IXunitTestCaseDiscoverer
+{
+    private readonly IMessageSink _diagnosticMessageSink;
+
+    public GpuFactDiscoverer(IMessageSink diagnosticMessageSink)
+    {
+        _diagnosticMessageSink = diagnosticMessageSink;
+    }
+
+    public IEnumerable<IXunitTestCase> Discover(ITestFrameworkDiscoveryOptions discoveryOptions, ITestMethod testMethod, IAttributeInfo factAttribute)
+    {
+        yield return new GpuTestCase(_diagnosticMessageSink, discoveryOptions.MethodDisplayOrDefault(), discoveryOptions.MethodDisplayOptionsOrDefault(), testMethod);
+    }
+}
+
+/// <summary>Builds the test cases of a <see cref="CasaEngine.Tests.Video.GpuTheoryAttribute"/>.</summary>
+public sealed class GpuTheoryDiscoverer : TheoryDiscoverer
+{
+    public GpuTheoryDiscoverer(IMessageSink diagnosticMessageSink)
+        : base(diagnosticMessageSink)
+    {
+    }
+
+    protected override IEnumerable<IXunitTestCase> CreateTestCasesForDataRow(ITestFrameworkDiscoveryOptions discoveryOptions, ITestMethod testMethod, IAttributeInfo theoryAttribute, object[] dataRow)
+    {
+        yield return new GpuTestCase(DiagnosticMessageSink, discoveryOptions.MethodDisplayOrDefault(), discoveryOptions.MethodDisplayOptionsOrDefault(), testMethod, dataRow);
+    }
+
+    protected override IEnumerable<IXunitTestCase> CreateTestCasesForTheory(ITestFrameworkDiscoveryOptions discoveryOptions, ITestMethod testMethod, IAttributeInfo theoryAttribute)
+    {
+        yield return new GpuTheoryTestCase(DiagnosticMessageSink, discoveryOptions.MethodDisplayOrDefault(), discoveryOptions.MethodDisplayOptionsOrDefault(), testMethod);
+    }
+}
+
+/// <summary>A test case that creates the device when it runs and reports itself skipped when there is none.</summary>
+public sealed class GpuTestCase : XunitTestCase
+{
+    [Obsolete("Called by the de-serializer; should only be called by deriving classes for de-serialization purposes")]
+    public GpuTestCase()
+    {
+    }
+
+    public GpuTestCase(IMessageSink diagnosticMessageSink, TestMethodDisplay defaultMethodDisplay, TestMethodDisplayOptions defaultMethodDisplayOptions, ITestMethod testMethod, object[] testMethodArguments = null)
+        : base(diagnosticMessageSink, defaultMethodDisplay, defaultMethodDisplayOptions, testMethod, testMethodArguments)
+    {
+    }
+
+    public override Task<RunSummary> RunAsync(IMessageSink diagnosticMessageSink, IMessageBus messageBus, object[] constructorArguments, ExceptionAggregator aggregator, CancellationTokenSource cancellationTokenSource)
+    {
+        if (string.IsNullOrEmpty(SkipReason) && !GpuDeviceHost.Instance.IsAvailable)
+        {
+            SkipReason = GpuDeviceHost.Instance.UnavailableReason;
+        }
+
+        return base.RunAsync(diagnosticMessageSink, messageBus, constructorArguments, aggregator, cancellationTokenSource);
+    }
+}
+
+/// <summary>Like <see cref="GpuTestCase"/>, for a theory whose data rows are enumerated when it runs.</summary>
+public sealed class GpuTheoryTestCase : XunitTheoryTestCase
+{
+    [Obsolete("Called by the de-serializer; should only be called by deriving classes for de-serialization purposes")]
+    public GpuTheoryTestCase()
+    {
+    }
+
+    public GpuTheoryTestCase(IMessageSink diagnosticMessageSink, TestMethodDisplay defaultMethodDisplay, TestMethodDisplayOptions defaultMethodDisplayOptions, ITestMethod testMethod)
+        : base(diagnosticMessageSink, defaultMethodDisplay, defaultMethodDisplayOptions, testMethod)
+    {
+    }
+
+    public override Task<RunSummary> RunAsync(IMessageSink diagnosticMessageSink, IMessageBus messageBus, object[] constructorArguments, ExceptionAggregator aggregator, CancellationTokenSource cancellationTokenSource)
     {
         if (!GpuDeviceHost.Instance.IsAvailable)
         {
-            Skip = GpuDeviceHost.Instance.UnavailableReason;
+            // XunitTheoryTestCase has no settable skip reason: report the whole theory as one skipped test.
+            return new XunitTestCaseRunner(this, DisplayName, GpuDeviceHost.Instance.UnavailableReason, constructorArguments, TestMethodArguments, messageBus, aggregator, cancellationTokenSource).RunAsync();
         }
+
+        return base.RunAsync(diagnosticMessageSink, messageBus, constructorArguments, aggregator, cancellationTokenSource);
     }
 }
 

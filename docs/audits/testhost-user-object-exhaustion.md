@@ -101,6 +101,9 @@ thread pumps the SDL events after each work item and while idle.
 | `Video` | 372 | not measured | 18 |
 | `UI` | 809, 43 s | not measured | 18 |
 
+Since the device is created by the first graphics test instead of test discovery, a process that runs no graphics
+test owns no window: 1 USER object and 0 GDI object at most for the filter that matches no test and for `Core`.
+
 Regression tests: `CasaEngine.Tests/UI/Backend/GpuDeviceHostResourceTests.cs`. Negative controls: with both barriers
 off the watchdog stops the process; with the driver on and the pump active, the busy-thread test fails (27 to 1 263
 USER objects in one second).

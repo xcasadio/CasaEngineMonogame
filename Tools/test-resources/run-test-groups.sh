@@ -38,7 +38,7 @@ for group in "$@"; do
   dotnet test "$PROJECT" $NO_BUILD --filter "FullyQualifiedName~$ROOT_NS.$group." \
     -- xUnit.ParallelizeTestCollections=false xUnit.MaxParallelThreads=1 > "$OUT/test-$group.log" 2>&1
   code=$?
-  summary=$(grep -E "^(Réussi|Échec|Passed|Failed)!|Aucun test|No test" "$OUT/test-$group.log" | tail -1)
+  summary=$(grep -E "^(Réussi|Échec|Ignoré|Passed|Failed|Skipped)!|Aucun test|No test" "$OUT/test-$group.log" | tail -1)
   echo "$(date -Iseconds) END $group exit=$code seconds=$(( $(date +%s) - start )) $summary" >> "$OUT/groups.log"
   if grep -q ",killed" "$OUT/samples.csv"; then
     echo "$(date -Iseconds) KILLED during $group: the watchdog stopped a testhost above $LIMIT USER objects" >> "$OUT/groups.log"
