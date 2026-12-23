@@ -304,6 +304,14 @@ screen.Anchor = null;
   plus que la place de la boîte autour du point.
 - **Limites.** Seule la position horizontale de la queue suit le point ; sa hauteur est celle du balisage. La boîte reste
   modale.
+- **Échelle de conception** ([ADR-0365](../decisions/0365-every-screen-can-follow-the-design-scale-of-its-view.md)).
+  Dans un projet `ScaleUI`, la boîte suit le facteur entier `k` de la vue (`DesignScale`) : elle est dessinée à `k` fois
+  le `Scale` de son balisage, et ses largeurs (`MinWidth`, `MaxWidth`, 320 à 720 sans ancrage), ses marges de placement
+  et `ScreenMargin` sont en pixels de la boîte, donc en pixels de conception pour un balisage sans `Scale`. La pointe de
+  la queue reste sous le point projeté quel que soit `k`. Sans ancrage, la boîte n'est jamais plus large que la place de
+  l'écran ; elle est replacée quand la vue change de taille ou de facteur. À `k` = 1 et sans `Scale` de balisage, elle
+  est où elle était. Tests : `DialogueScreenDesignScaleTests` et
+  `DialogueScreenReplacementTests.AScaledReplacement_AtTheDesignScale_IsDrawnAtBothScales`.
 
 Tests : `CasaEngine.Tests/UI/UIWorldProjectionTests.cs` (centre, bords, derrière la caméra, hors plans, rectangle de
 vue) et `CasaEngine.Tests/Dialogue/DialogueScreenAnchorTests.cs` (sans ancrage inchangé, pivot, suivi d'une entité, bord
