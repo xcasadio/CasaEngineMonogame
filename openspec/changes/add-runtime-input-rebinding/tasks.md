@@ -1,0 +1,30 @@
+# Tasks
+
+## Règle moteur moderne
+
+Toute décision suit cette règle : le jeu et les features s'implémentent comme dans un moteur de jeu moderne (Unity, Unreal, Godot). On ne recrée pas le fonctionnement de la PSX ; on n'ajoute au moteur aucune exception de feature qui ne soit pas « moderne » ; on ne contourne pas les features du moteur dans la DLL gameplay (décision de l'auteur du 2026-12-22).
+
+**Statuts :** ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠️ Blocked. Une tâche = un commit buildable, qui met à jour ce fichier.
+
+**Contrôles communs**, notés « contrôles » : `dotnet build CasaEngine.MonoGame.sln`, `dotnet build CasaEngine.Editor.MonoGame.sln` et `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj`.
+
+**Avant 1.1 :** accord de l'auteur sur ce plan et réponses aux questions de `proposal.md`.
+
+## 1. Touches par joueur
+
+- [ ] ⏳ 1.1 Ajouter la clé de projet `PlayerInputMapping`, la copie par joueur et la lecture par `PlayerInput`. Validation : contrôles ; tests des scénarios « Touches de jeu par joueur », et `PlayerInputTests` sans modification.
+
+## 2. Échange et enregistrement
+
+- [ ] ⚠️ 2.1 Ajouter le type de réglage `input_bindings` : déclaration, échange, bouton tenu, retour aux défauts. Validation : contrôles ; tests des scénarios correspondants ; aucune allocation à la lecture d'une action. **Bloquée** : `add-user-settings`, 1.1.
+- [ ] ⚠️ 2.2 Enregistrer et recharger les différences, avec le contrôle de permutation. Écrire l'ADR et sa ligne d'index. Validation : contrôles ; tests : relance, doublon, action inconnue, défauts changés. **Bloquée** : 2.1.
+
+## 3. Écran
+
+- [ ] ⚠️ 3.1 Lire, écrire et vérifier `input_binding_rows` ; prendre, échanger, abandonner. Validation : contrôles ; tests d'aller-retour, d'une erreur par règle, et des scénarios de l'écran ; test que l'interface garde ses touches. **Bloquée** : `add-ui-screen-settings-binding`, 2.1.
+- [ ] ⚠️ 3.2 Ajouter les animations de l'échange. Validation : contrôles ; même résultat à 30 et à 60 images/s. **Bloquée** : 3.1.
+
+## 4. Sample et documentation
+
+- [ ] ⚠️ 4.1 Ajouter un écran de touches à `Projects/PixelUiSample`, avec retour aux défauts. Validation : contrôles ; test qui charge le sample ; essai de l'auteur à la manette (🧪 jusque-là). **Bloquée** : 2.2, 3.2.
+- [ ] ⚠️ 4.2 Mettre à jour `docs/engine/player-input.md`, `docs/engine/user-settings.md` et `docs/engine/data-driven-screens.md`. Validation : relecture contre le code. **Bloquée** : 4.1.
