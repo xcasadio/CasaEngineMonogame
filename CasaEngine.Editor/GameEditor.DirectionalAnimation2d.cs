@@ -60,7 +60,7 @@ public partial class GameEditor
     private void ActivateDirectionalAnimation2dDocument(string panelId, DirectionalAnimation2dAssetInspectorPanel panel)
     {
         _activeDirectionalAnimation2dPanel = panel;
-        panel.RefreshErrors();
+        panel.RefreshReferences();
         _editorContext.SetActiveDocument(new EditorDocumentContext(
             EditorDocumentKind.DirectionalAnimation2d,
             panelId,
@@ -178,7 +178,7 @@ public partial class GameEditor
         var panelId = $"{EditorPanelIds.DirectionalAnimation2dAssetDocumentPrefix}{documentId:N}";
         if (!_directionalAnimation2dPanels.TryGetValue(panelId, out var panel))
         {
-            panel = new DirectionalAnimation2dAssetInspectorPanel(_mainWindow);
+            panel = new DirectionalAnimation2dAssetInspectorPanel(_mainWindow, GraphicsDevice, _editorRuntime, _windowInputSource);
             panel.DirtyStateChanged += OnDirectionalAnimation2dDirtyStateChanged;
             panel.SetHistoryContextId(panelId);
             _directionalAnimation2dPanels.Add(panelId, panel);
@@ -228,6 +228,15 @@ public partial class GameEditor
         EditorDiagnosticsBuffer.Append(LogVerbosity.Info,
             $"[Editor] Opened directional animation asset='{data.Name}', panel='{panelId}'");
         return true;
+    }
+
+    /// <summary>An animation or a sprite was saved: the open documents check their set and build their preview again.</summary>
+    private void RefreshDirectionalAnimation2dReferences()
+    {
+        foreach (var panel in _directionalAnimation2dPanels.Values)
+        {
+            panel.RefreshReferences();
+        }
     }
 
     private void CloseDirectionalAnimation2dDocument(string panelId)

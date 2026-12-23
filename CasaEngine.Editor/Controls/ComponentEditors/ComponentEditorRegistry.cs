@@ -15,6 +15,7 @@ public static class ComponentEditorRegistry
         (typeof(CutsceneBindingComponent), (window, component, refreshRequested) => new CutsceneBindingComponentEditor(window, (CutsceneBindingComponent)component, refreshRequested)),
         (typeof(CameraComponent), (window, component, _) => new CameraComponentEditor(window, (CameraComponent)component)),
         (typeof(PhysicsBaseComponent), (window, component, _) => new PhysicsComponentEditor(window, (PhysicsBaseComponent)component)),
+        (typeof(AnimatedSpriteComponent), (window, component, refreshRequested) => new AnimatedSpriteComponentEditor(window, (AnimatedSpriteComponent)component, refreshRequested)),
         (typeof(SceneComponent), (window, component, _) => new TransformComponentEditor(window, (SceneComponent)component)),
         (typeof(EntityComponent), (window, component, _) => new GenericComponentEditor(window, component)),
     ];

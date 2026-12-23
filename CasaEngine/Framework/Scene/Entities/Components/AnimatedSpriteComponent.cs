@@ -580,7 +580,7 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
 
         var angle = DirectionalSpriteView.ComputeAngleDegrees(WorldMatrixNoScale, WorldMatrixWithScale.Translation, new ViewBasis(frame.View),
             frame.Projection, Owner.World.VerticalAxis);
-        var index = DirectionalSpriteView.SelectDirection(directions, angle);
+        var index = DirectionalAnimation2dAngles.FindNearest(directions, angle);
         mirrored = directions[index].FlipX;
         if (index == 0)
         {

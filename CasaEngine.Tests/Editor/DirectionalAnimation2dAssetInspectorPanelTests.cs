@@ -212,9 +212,27 @@ public sealed class DirectionalAnimation2dAssetInspectorPanelTests : IDisposable
         Assert.Contains("direction 2", Assert.Single(panel.Errors), StringComparison.Ordinal);
 
         AssetCatalog.ClearInternal();
-        panel.RefreshErrors();
+        panel.RefreshReferences();
 
         Assert.Equal(2, panel.Errors.Count);
+    }
+
+    [Fact]
+    public void TheAngleSlider_NamesTheDirectionThatIsShown()
+    {
+        var panel = Open(Direction(0f, Front), Direction(90f, Side), Direction(270f, Side, flipX: true));
+        var content = panel.CreateContent().TraverseVisualTree().ToList();
+        var slider = content.OfType<MGSlider>().Single(element => Equals(element.Tag, DirectionalAnimation2dAssetInspectorPanel.AngleSliderTag));
+        var text = content.OfType<MGTextBlock>().Single(element => Equals(element.Tag, DirectionalAnimation2dAssetInspectorPanel.DirectionTextTag));
+        Assert.Equal("Direction 1 (0°)", text.Text);
+
+        slider.SetValue(260f);
+        Assert.Equal("Direction 3 (270°), mirrored", text.Text);
+
+        // Moving the slider is not an edit of the asset; an edit names the direction again.
+        Assert.False(panel.IsModified);
+        Assert.True(Prop<bool>(panel, 2, "flipx").TrySetValue(false));
+        Assert.Equal("Direction 3 (270°)", text.Text);
     }
 
     [Theory]

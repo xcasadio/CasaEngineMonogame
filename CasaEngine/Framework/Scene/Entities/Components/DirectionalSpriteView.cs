@@ -32,27 +32,6 @@ internal static class DirectionalSpriteView
         return DirectionalAnimation2dAngles.Normalize(MathHelper.ToDegrees(MathF.Atan2(sine, cosine)));
     }
 
-    /// <summary>
-    /// Index of the direction nearest to an angle, the first of the list when two are equally near, -1 for an empty list. Equal
-    /// is within <see cref="DirectionalAnimation2dData.AngleToleranceDegrees"/>, which hides the noise of the measured angle.
-    /// </summary>
-    public static int SelectDirection(List<DirectionalAnimation2dDirection> directions, float angleDegrees)
-    {
-        var nearestIndex = -1;
-        var nearestDistance = float.MaxValue;
-        for (var index = 0; index < directions.Count; index++)
-        {
-            var distance = DirectionalAnimation2dAngles.Distance(directions[index].AngleDegrees, angleDegrees);
-            if (nearestIndex < 0 || distance < nearestDistance - DirectionalAnimation2dData.AngleToleranceDegrees)
-            {
-                nearestIndex = index;
-                nearestDistance = distance;
-            }
-        }
-
-        return nearestIndex;
-    }
-
     //  An entity that looks straight up or down faces where its top points, or away from it: the limit of a pose that tips to
     //  the vertical.
     private static Vector3 GetHorizontalForward(in Matrix pose, Vector3 verticalAxis)

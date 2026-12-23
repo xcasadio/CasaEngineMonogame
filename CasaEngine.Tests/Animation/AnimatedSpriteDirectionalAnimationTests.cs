@@ -14,7 +14,7 @@ namespace CasaEngine.Tests.Animation;
 /// <summary>How <see cref="AnimatedSpriteComponent"/> declares, loads and plays its directional animations.</summary>
 public class AnimatedSpriteDirectionalAnimationTests
 {
-    private static readonly Guid SetId = new("20000000-0000-0000-0000-000000000001");
+    internal static readonly Guid SetId = new("20000000-0000-0000-0000-000000000001");
     private static readonly Guid FrontId = new("20000000-0000-0000-0000-000000000002");
     private static readonly Guid BackId = new("20000000-0000-0000-0000-000000000003");
 
@@ -218,7 +218,7 @@ public class AnimatedSpriteDirectionalAnimationTests
         public bool IsFileSupported(string fileName) => true;
     }
 
-    private static AssetContentManager UseAssets(World world)
+    internal static AssetContentManager UseAssets(World world)
     {
         var infos = new Dictionary<Guid, AssetInfo>
         {

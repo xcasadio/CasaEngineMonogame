@@ -848,6 +848,13 @@ public partial class GameEditor : Game, IObservableUpdate
         if (e.RelativePath.EndsWith(Constants.FileNameExtensions.Sprite, StringComparison.OrdinalIgnoreCase))
         {
             HandleSavedSpriteAsset(e);
+            RefreshDirectionalAnimation2dReferences();
+            return;
+        }
+
+        if (e.RelativePath.EndsWith(Constants.FileNameExtensions.Animation2d, StringComparison.OrdinalIgnoreCase))
+        {
+            RefreshDirectionalAnimation2dReferences();
             return;
         }
 
@@ -8406,6 +8413,11 @@ public partial class GameEditor : Game, IObservableUpdate
             animation2dInspectorPanel.Update(gameTime);
         }
 
+        foreach (var directionalAnimation2dPanel in _directionalAnimation2dPanels.Values)
+        {
+            directionalAnimation2dPanel.Update(gameTime);
+        }
+
         foreach (var cutsceneInspectorPanel in _cutsceneInspectorPanels.Values)
         {
             cutsceneInspectorPanel.Update(gameTime);
@@ -12384,6 +12396,10 @@ public partial class GameEditor : Game, IObservableUpdate
             foreach (var animation2dInspectorPanel in _animation2dInspectorPanels.Values)
             {
                 animation2dInspectorPanel.DrawViewport(gameTime);
+            }
+            foreach (var directionalAnimation2dPanel in _directionalAnimation2dPanels.Values)
+            {
+                directionalAnimation2dPanel.DrawViewport(gameTime);
             }
             foreach (var cutsceneInspectorPanel in _cutsceneInspectorPanels.Values)
             {

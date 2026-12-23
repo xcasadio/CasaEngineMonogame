@@ -22,4 +22,25 @@ public static class DirectionalAnimation2dAngles
         var difference = MathF.Abs(Normalize(firstDegrees) - Normalize(secondDegrees));
         return difference > 180f ? 360f - difference : difference;
     }
+
+    /// <summary>
+    /// Index of the direction nearest to an angle, the first of the list when two are equally near, -1 for an empty list. Equal
+    /// is within <see cref="DirectionalAnimation2dData.AngleToleranceDegrees"/>, which hides the noise of the measured angle.
+    /// </summary>
+    public static int FindNearest(List<DirectionalAnimation2dDirection> directions, float angleDegrees)
+    {
+        var nearestIndex = -1;
+        var nearestDistance = float.MaxValue;
+        for (var index = 0; index < directions.Count; index++)
+        {
+            var distance = Distance(directions[index].AngleDegrees, angleDegrees);
+            if (nearestIndex < 0 || distance < nearestDistance - DirectionalAnimation2dData.AngleToleranceDegrees)
+            {
+                nearestIndex = index;
+                nearestDistance = distance;
+            }
+        }
+
+        return nearestIndex;
+    }
 }

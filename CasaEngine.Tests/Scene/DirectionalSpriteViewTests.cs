@@ -125,7 +125,7 @@ public class DirectionalSpriteViewTests
     [InlineData(8, 337f, 7)]
     [InlineData(8, 180f, 4)]
     public void TheNearestDirection_IsShown_AcrossTheTurn(int count, float angle, int expected)
-        => Assert.Equal(expected, DirectionalSpriteView.SelectDirection(
+        => Assert.Equal(expected, DirectionalAnimation2dAngles.FindNearest(
             Directions(Enumerable.Range(0, count).Select(index => index * 360f / count).ToArray()), angle));
 
     [Theory]
@@ -134,13 +134,13 @@ public class DirectionalSpriteViewTests
     [InlineData(44.9999f)]
     public void ATie_GivesTheFirstOfTheList(float angle)
     {
-        Assert.Equal(0, DirectionalSpriteView.SelectDirection(Directions(0f, 90f), angle));
-        Assert.Equal(0, DirectionalSpriteView.SelectDirection(Directions(90f, 0f), angle));
-        Assert.Equal(0, DirectionalSpriteView.SelectDirection(Directions(-90f, 90f), 180f));
+        Assert.Equal(0, DirectionalAnimation2dAngles.FindNearest(Directions(0f, 90f), angle));
+        Assert.Equal(0, DirectionalAnimation2dAngles.FindNearest(Directions(90f, 0f), angle));
+        Assert.Equal(0, DirectionalAnimation2dAngles.FindNearest(Directions(-90f, 90f), 180f));
     }
 
     [Fact]
-    public void AnEmptyList_HasNoDirection() => Assert.Equal(-1, DirectionalSpriteView.SelectDirection(Directions(), 10f));
+    public void AnEmptyList_HasNoDirection() => Assert.Equal(-1, DirectionalAnimation2dAngles.FindNearest(Directions(), 10f));
 
     [Fact]
     public void MeasuringAndSelecting_AllocateNothing()
@@ -150,14 +150,14 @@ public class DirectionalSpriteViewTests
         var sum = 0;
         for (var index = 0; index < 100; index++)
         {
-            sum += DirectionalSpriteView.SelectDirection(directions, index);
+            sum += DirectionalAnimation2dAngles.FindNearest(directions, index);
         }
 
         long before = AllocationWindow.Start();
         for (var index = 0; index < 1000; index++)
         {
             var angle = DirectionalSpriteView.ComputeAngleDegrees(Matrix.Identity, Position, in camera, in Perspective, Vector3.Up);
-            sum += DirectionalSpriteView.SelectDirection(directions, angle + index);
+            sum += DirectionalAnimation2dAngles.FindNearest(directions, angle + index);
         }
 
         Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);

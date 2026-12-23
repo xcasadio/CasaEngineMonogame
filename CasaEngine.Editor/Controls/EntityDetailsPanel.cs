@@ -49,7 +49,7 @@ public sealed class EntityDetailsPanel
     private static readonly int[] ShadowFilterTaps = [12, 32, 64];
 
     // The asset pickers narrowed to one asset type: the world rows, and the material overrides of the static model component.
-    private static readonly string[] FilteredAssetTypes = ["gamemode", "gameplaymode", "entity", "environment", "dds", "material"];
+    private static readonly string[] FilteredAssetTypes = ["gamemode", "gameplaymode", "entity", "environment", "dds", "material", "directionalAnim2d"];
 
     // The settings are written this long after their last change, so dragging the splitter writes the file once.
     private const long InspectorSettingsSaveDelayMilliseconds = 1000;

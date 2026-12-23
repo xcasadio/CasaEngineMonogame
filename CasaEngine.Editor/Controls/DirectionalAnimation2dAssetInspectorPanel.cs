@@ -5,22 +5,26 @@ using System.IO;
 using CasaEngine.Core.Logging;
 using CasaEngine.Editor.History;
 using CasaEngine.Editor.Inspector;
+using CasaEngine.Editor.Runtime;
 using CasaEngine.EditorServices;
-using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Assets.Animations;
 using CasaEngine.Framework.Assets.Loaders;
+using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Configuration;
-using MGUI.Core.UI;
+using CasaEngine.Framework.Input;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.Inspector;
+using MGUI.Core.UI;
+using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
 using Thickness = MonoGame.Extended.Thickness;
 
 namespace CasaEngine.Editor.Controls;
 
 /// <summary>
-/// Document for a <c>.directionalAnim2d</c> asset (ADR-0307): the tab shows what the runtime refuses in the set
-/// (<see cref="CreateContent"/>); the list of directions is in the editor's Inspector while the tab is the active document
+/// Document for a <c>.directionalAnim2d</c> asset (ADR-0307): the tab shows the set playing, seen from the angle of a slider, or what
+/// the runtime refuses in the set (<see cref="CreateContent"/>); the list of directions is in the editor's Inspector while the tab is the active document
 /// (<see cref="CreateInspectorContent"/>), with the buttons to add, order and remove them, Save and Reload.
 /// </summary>
 /// <remarks>
@@ -35,14 +39,32 @@ public sealed class DirectionalAnimation2dAssetInspectorPanel : IDisposable
     /// <summary>Editor key of an animation selector, limited to the <c>.anim2d</c> assets.</summary>
     internal const string AnimationEditorKey = "directional-animation2d-animation";
 
+    /// <summary>Tag of the slider that sets the angle of the preview, for finding it in the visual tree.</summary>
+    internal const string AngleSliderTag = "directional-animation2d-angle";
+
+    /// <summary>Tag of the text that names the direction shown, for finding it in the visual tree.</summary>
+    internal const string DirectionTextTag = "directional-animation2d-direction";
+
     private const string NoErrorText = "The set has no error.";
 
     private readonly MGWindow _window;
+    private readonly GraphicsDevice _graphicsDevice;
+    private readonly HostedEditorGameAdapter _editorRuntime;
+    private readonly IWindowInputSource _windowInputSource;
+    private readonly PreviewWorldDriver _previewWorldDriver;
+    private readonly DirectionalAnimation2dPreview _preview = new();
     private readonly DocumentInspectorHistory _history;
     private readonly List<string> _errors = new();
 
     private MGElement _root;
     private MGElement _inspectorRoot;
+    private WorldViewportPanel _previewViewport;
+    private MGTextBlock _previewText;
+    private MGButton _playButton;
+    private MGButton _pauseButton;
+    private int _shownDirection = -1;
+    private string _previewError;
+    private bool _disposed;
     private MGTextBlock _errorText;
     private MGTextBlock _headerText;
     private MGTextBlock _sourceText;
@@ -55,10 +77,34 @@ public sealed class DirectionalAnimation2dAssetInspectorPanel : IDisposable
     private string _loadedRelativePath;
     private bool _isDirty;
 
-    public DirectionalAnimation2dAssetInspectorPanel(MGWindow window)
+    /// <summary>The document without a preview: only the list, its errors and the file. For tests.</summary>
+    internal DirectionalAnimation2dAssetInspectorPanel(MGWindow window)
+        : this(window, null, null, null)
+    {
+    }
+
+    internal DirectionalAnimation2dAssetInspectorPanel(
+        MGWindow window,
+        GraphicsDevice graphicsDevice,
+        HostedEditorGameAdapter editorRuntime,
+        IWindowInputSource windowInputSource)
     {
         ArgumentNullException.ThrowIfNull(window);
         _window = window;
+        _graphicsDevice = graphicsDevice;
+        _editorRuntime = editorRuntime;
+        _windowInputSource = windowInputSource;
+        if (editorRuntime != null)
+        {
+            _previewWorldDriver = new PreviewWorldDriver(
+                editorRuntime,
+                new PreviewWorldDriverOptions
+                {
+                    WorldName = "Directional Animation Preview",
+                    UpdateMode = PreviewWorldUpdateMode.Continuous,
+                });
+        }
+
         _history = new DocumentInspectorHistory(EditorHistoryContextKind.DirectionalAnimation2d, OnDocumentChanged, CaptureSnapshot, RestoreSnapshot);
     }
 
@@ -133,10 +179,25 @@ public sealed class DirectionalAnimation2dAssetInspectorPanel : IDisposable
         };
 
         var root = new MGDockPanel(_window);
+        root.TryAddChild(CreatePreviewBar(), Dock.Top);
         root.TryAddChild(_errorText, Dock.Top);
+        if (_previewWorldDriver != null)
+        {
+            _previewViewport = new WorldViewportPanel(_window, _graphicsDevice, _editorRuntime, _windowInputSource)
+            {
+                EnablePreviewSelection = false,
+                EnablePreviewGizmo = false,
+                ShowEditorOverlays = false,
+                UseFront2dCamera = true,
+            };
+            root.TryAddChild(_previewViewport.CreateContent(), Dock.Top);
+        }
+
         _root = root;
 
         ShowErrors();
+        ShowPreviewWorld();
+        ShowPreviewState();
         return _root;
     }
 
@@ -267,8 +328,38 @@ public sealed class DirectionalAnimation2dAssetInspectorPanel : IDisposable
         }
     }
 
-    /// <summary>Checks the set again, for instance when its tab becomes active: an animation may have been added or deleted since.</summary>
-    public void RefreshErrors()
+    /// <summary>
+    /// Checks the set and builds its preview again, for instance when its tab becomes active or when an animation or a sprite is
+    /// saved: what the set refers to may have changed since. The preview goes on from the same time and angle.
+    /// </summary>
+    public void RefreshReferences()
+    {
+        RefreshErrors();
+        RebuildPreview();
+    }
+
+    public void Update(GameTime gameTime)
+    {
+        if (_disposed || _previewWorldDriver?.World == null)
+        {
+            return;
+        }
+
+        _previewWorldDriver.Tick(gameTime);
+        bool wasPlaying = _preview.IsPlaying;
+        _preview.Advance((float)gameTime.ElapsedGameTime.TotalSeconds);
+        if (wasPlaying != _preview.IsPlaying)
+        {
+            ShowPreviewState();
+        }
+    }
+
+    public void DrawViewport(GameTime gameTime)
+    {
+        _previewViewport?.DrawViewport(gameTime);
+    }
+
+    private void RefreshErrors()
     {
         _errors.Clear();
         _data?.CollectErrors(static id => DirectionalAnimation2dDataLoader.IsAnimation(AssetCatalog.Get(id)), _errors);
@@ -277,6 +368,148 @@ public sealed class DirectionalAnimation2dAssetInspectorPanel : IDisposable
 
     public void Dispose()
     {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _preview.Detach();
+        _previewViewport?.Dispose();
+        _previewWorldDriver?.Dispose();
+        _previewViewport = null;
+    }
+
+    private MGElement CreatePreviewBar()
+    {
+        var bar = CreateButtonRow();
+        bar.Margin = new Thickness(8, 6, 8, 0);
+        _playButton = CreateButton("Play", () => ControlPreview(_preview.Play), preferredWidth: null);
+        _pauseButton = CreateButton("Pause", () => ControlPreview(_preview.Pause), preferredWidth: null);
+        bar.TryAddChild(_playButton);
+        bar.TryAddChild(_pauseButton);
+        bar.TryAddChild(CreateButton("Stop", () => ControlPreview(_preview.Stop), preferredWidth: null));
+        bar.TryAddChild(new MGTextBlock(_window, "Angle") { VerticalAlignment = VerticalAlignment.Center });
+
+        var slider = new MGSlider(_window, 0f, 360f, _preview.AngleDegrees)
+        {
+            MinWidth = 220,
+            ShowValueLabel = true,
+            ValueLabelFormat = "0",
+            Tag = AngleSliderTag,
+        };
+        slider.ValueChangedNonAlloc += (_, args) =>
+        {
+            _preview.AngleDegrees = args.NewValue;
+            ShowDirection();
+        };
+        bar.TryAddChild(slider);
+
+        _previewText = new MGTextBlock(_window, string.Empty)
+        {
+            VerticalAlignment = VerticalAlignment.Center,
+            Opacity = 0.8f,
+            Tag = DirectionTextTag,
+        };
+        bar.TryAddChild(_previewText);
+        return bar;
+    }
+
+    private void ControlPreview(Action control)
+    {
+        control();
+        ShowPreviewState();
+    }
+
+    /// <summary>Loads the animations of the set and plays them, or empties the preview when the runtime would refuse the set.</summary>
+    private void RebuildPreview()
+    {
+        _previewError = null;
+        _preview.Detach();
+        if (_previewWorldDriver != null)
+        {
+            _previewWorldDriver.Clear();
+            if (_data != null && _errors.Count == 0)
+            {
+                try
+                {
+                    var animations = new List<Animation2dData>(_data.Directions.Count);
+                    foreach (var direction in _data.Directions)
+                    {
+                        // A fresh copy each time: the shared instance may be older than the file.
+                        animations.Add(_editorRuntime.AssetContentManager.LoadCopy<Animation2dData>(direction.AnimationId));
+                    }
+
+                    var animation = new DirectionalAnimation2d(_data, animations);
+                    _previewWorldDriver.Rebuild(world => _preview.Attach(world, animation));
+                }
+                catch (Exception exception)
+                {
+                    Logs.WriteException(exception);
+                    _previewError = exception.Message;
+                    _preview.Detach();
+                    _previewWorldDriver.Clear();
+                }
+            }
+
+            ShowPreviewWorld();
+        }
+
+        _shownDirection = -1;
+        ShowErrors();
+        ShowPreviewState();
+    }
+
+    private void ShowPreviewWorld()
+    {
+        if (_previewViewport == null)
+        {
+            return;
+        }
+
+        _previewViewport.SetWorldOverride(_previewWorldDriver.World);
+        if (_preview.Entity != null)
+        {
+            _previewViewport.FocusEntity(_preview.Entity);
+        }
+    }
+
+    private void ShowPreviewState()
+    {
+        if (_playButton == null)
+        {
+            return;
+        }
+
+        _playButton.IsEnabled = _preview.CanPlay && !_preview.IsPlaying;
+        _pauseButton.IsEnabled = _preview.CanPlay && _preview.IsPlaying;
+        ShowDirection();
+    }
+
+    /// <summary>Names the direction shown at the current angle. The text is made again only when the direction changes.</summary>
+    private void ShowDirection()
+    {
+        if (_previewText == null)
+        {
+            return;
+        }
+
+        int index = _data == null || _errors.Count > 0
+            ? -1
+            : DirectionalAnimation2dAngles.FindNearest(_data.Directions, _preview.AngleDegrees);
+        if (index < 0)
+        {
+            _shownDirection = -1;
+            _previewText.Text = string.Empty;
+        }
+        else if (index != _shownDirection)
+        {
+            _shownDirection = index;
+            var direction = _data.Directions[index];
+            _previewText.Text = string.Create(
+                CultureInfo.InvariantCulture,
+                $"Direction {index + 1} ({direction.AngleDegrees}°){(direction.FlipX ? ", mirrored" : string.Empty)}");
+        }
     }
 
     /// <summary>Appends a direction without an animation, in the middle of the widest gap between the angles.</summary>
@@ -366,7 +599,7 @@ public sealed class DirectionalAnimation2dAssetInspectorPanel : IDisposable
     /// <summary>After a load, a change, an undo or a redo: the errors and, when asked, the rows follow the set.</summary>
     private void OnDocumentChanged(bool rebuildInspector)
     {
-        RefreshErrors();
+        RefreshReferences();
         if (rebuildInspector)
         {
             RefreshInspector();
@@ -494,7 +727,7 @@ public sealed class DirectionalAnimation2dAssetInspectorPanel : IDisposable
         string text = _data == null
             ? string.Empty
             : _errors.Count == 0
-                ? NoErrorText
+                ? _previewError == null ? NoErrorText : $"The preview cannot be shown: {_previewError}"
                 : string.Create(CultureInfo.InvariantCulture, $"{_errors.Count} error(s): the game refuses this set.\n{string.Join("\n", _errors)}");
         if (_errorText != null)
         {
