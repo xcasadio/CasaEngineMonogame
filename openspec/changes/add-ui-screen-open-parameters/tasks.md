@@ -8,7 +8,7 @@ Toute décision suit cette règle : le jeu et les features s'implémentent comme
 
 **Contrôles communs**, notés « contrôles » : `dotnet build CasaEngine.MonoGame.sln`, `dotnet build CasaEngine.Editor.MonoGame.sln`, puis les tests ciblés de `CasaEngine.Tests` par `--filter` (`AGENTS.md` §6). Pas de suite complète après chaque tâche.
 
-**Aucune tâche ne commence avant l'approbation du plan et les réponses à Q1 et Q2 (`proposal.md`).**
+**Accord de l'auteur, 2026-12-23** : plan approuvé, Q1 : A et Q2 : A (`proposal.md`).
 
 ## 1. Format
 
@@ -37,7 +37,6 @@ Toute décision suit cette règle : le jeu et les features s'implémentent comme
 
 ## Points ouverts
 
-- Q1 et Q2 de `proposal.md`.
 - Non mesuré : le coût de lecture de l'enveloppe visée au chargement de l'appelant (tâche 2.2).
 - Non essayé : l'état initial du menu de retour posé par la seule commande d'ouverture (tâche 3.1).
 - Suite hors de ce dépôt : réunir les écrans doublés dans dbz-legends-decomp.

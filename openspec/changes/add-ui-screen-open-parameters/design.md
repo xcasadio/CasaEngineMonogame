@@ -121,4 +121,4 @@ Aucune migration. Un fichier sans les nouveaux champs se lit et se réécrit à 
 
 ## Open Questions
 
-Q1 et Q2 de `proposal.md`. Une réponse B à l'une d'elles demande de revoir les décisions 1 à 4 avant tout code.
+Aucune : Q1 et Q2 ont reçu la réponse A le 2026-12-23 (`proposal.md`).

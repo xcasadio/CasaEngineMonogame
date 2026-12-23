@@ -6,7 +6,7 @@ Toute décision suit cette règle : il faut implémenter le jeu et les features 
 
 ## Questions pour l'auteur
 
-L'auteur a accepté la préparation de ce plan le 2026-12-23. Le plan lui-même attend son approbation : aucun code avant.
+**Accord de l'auteur, 2026-12-23** : plan approuvé, avec l'option recommandée pour chaque question (Q1 : A, valeurs dans une liste déclarée ; Q2 : A, `change_world` ne transmet rien).
 
 **Q1. Un paramètre prend-il ses valeurs dans une liste déclarée, ou accepte-t-il un texte libre ?**
 - A (recommandée) : une liste déclarée (`one`, `two`). Tout se contrôle au chargement, pour chaque valeur, et l'aperçu de l'éditeur sait quoi proposer. Les deux besoins connus ont deux valeurs chacun.
