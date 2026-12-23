@@ -51,6 +51,7 @@ Affirmations sûres seulement ; le reste est marqué « (à vérifier) ».
 - [La conversion viewport → bureau diffère selon le mode de présentation] → mesurée avant le code (tâche 1.1) ; un mode non couvert est refusé avec un message clair plutôt que mal placé.
 - [Un attribut `speed` invalide refuse toute la ligne] → c'est voulu (donnée invalide) ; l'erreur nomme l'attribut.
 - [Le préfixe de l'orateur décale les positions des attributs] → couvert par un test dédié.
+- [Un écran retiré de la pile pendant `ScreenStack.Update` fait sauter l'écran suivant pour une image] → antérieur à ce changement (la boucle `for (int i = startIndex; i < _screens.Count; i++) _screens[i].Update(gameTime);` est inchangée depuis la base de la branche) : si un écran se retire de `_screens` pendant son `Update`, les indices se décalent et l'écran qui le suivait n'est pas mis à jour à cette image. Ce changement rend le cas plus fréquent : à la fin d'une animation de fermeture, `DialogueScreen` demande sa fermeture depuis son `Update` (`EndPhase` appelle le `requestClose` donné au constructeur), et un appelant qui retire l'écran tout de suite déclenche le saut. Non corrigé ici (hors du périmètre de la revue) ; suite possible : itérer sur un instantané de la pile, ou différer les retraits demandés pendant `Update` à la fin de la boucle, comme le font les moteurs modernes pour les destructions demandées pendant une mise à jour.
 
 ## Migration Plan
 
