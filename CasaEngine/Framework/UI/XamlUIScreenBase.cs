@@ -22,18 +22,18 @@ namespace CasaEngine.Framework.UI;
 /// </summary>
 public abstract class XamlUIScreenBase : UIScreenBase, IDisposable
 {
-    private readonly UIScreenAsset _asset;
-    private readonly string _assetFilePath;
+    // Written once: by a constructor, or by GiveAsset for a screen whose class the envelope names (ADR-0426).
+    private UIScreenAsset _asset;
+    private string _assetFilePath;
     private readonly XamlDocumentSource _source;
     private readonly string _themeName;
 
     // The bounds the screen last saw, from the build or from NotifyScreenBounds.
     private Rectangle _lastScreenBounds;
 
-    // Set only by the constructor that acquires its envelope through the asset manager (ADR-0037,
-    // ADR-0038); null for a screen built from a caller-supplied asset or an embedded document, which own
-    // nothing here to give back.
-    private readonly AssetHandle<UIScreenAsset> _assetHandle;
+    // Set only when the envelope was acquired through the asset manager (ADR-0037, ADR-0038); null for a
+    // screen built from a caller-supplied asset or an embedded document, which own nothing here to give back.
+    private AssetHandle<UIScreenAsset> _assetHandle;
 
     /// <summary>The window built from the XAML, or null until the screen has been initialized.</summary>
     protected MGWindow Window { get; private set; }
@@ -81,6 +81,24 @@ public abstract class XamlUIScreenBase : UIScreenBase, IDisposable
     {
         _assetHandle = AcquireScreenAsset(assetContentManager, assetIdOrName, out _assetFilePath);
         _asset = _assetHandle.Asset;
+    }
+
+    /// <summary>For a class created by its name, which receives its envelope next, see <see cref="GiveAsset"/>.</summary>
+    private protected XamlUIScreenBase()
+    {
+    }
+
+    /// <summary>Gives the envelope to a screen built without one. The screen holds it until <see cref="Dispose"/>.</summary>
+    private protected void GiveAsset(AssetHandle<UIScreenAsset> assetHandle, string assetFilePath)
+    {
+        if (_asset != null)
+        {
+            throw new InvalidOperationException($"Screen '{GetType().Name}' already has the envelope '{_assetFilePath}'.");
+        }
+
+        _assetHandle = assetHandle;
+        _asset = assetHandle.Asset;
+        _assetFilePath = assetFilePath;
     }
 
     /// <summary>

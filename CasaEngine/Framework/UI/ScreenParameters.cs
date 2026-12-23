@@ -79,6 +79,18 @@ internal sealed class ScreenParameters
         return null;
     }
 
+    /// <summary>The value of the parameter of that name on this screen. Allocates nothing.</summary>
+    /// <exception cref="InvalidOperationException">The screen does not declare it.</exception>
+    public string ValueOf(string name)
+    {
+        int index = IndexOf(name);
+        return index >= 0
+            ? _values[index]
+            : throw new InvalidOperationException(_declared.Count == 0
+                ? $"The class of the screen reads the parameter '{name}', but the screen declares none."
+                : $"The class of the screen reads the parameter '{name}', which it does not declare (it declares: {string.Join(", ", _declared.Select(candidate => candidate.Name))}).");
+    }
+
     /// <summary>
     /// The text of a field on this screen. Allocates nothing. A <paramref name="choice"/> must have been through
     /// <see cref="TextsOf"/>.

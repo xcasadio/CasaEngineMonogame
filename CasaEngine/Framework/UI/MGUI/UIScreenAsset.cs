@@ -7,9 +7,18 @@ namespace CasaEngine.Framework.UI.MGUI;
 
 public sealed partial class UIScreenAsset : ObjectBase
 {
+    /// <summary>The key of <see cref="ScreenClassName"/> in the file, which the errors name.</summary>
+    internal const string ScreenClassNameKey = "screen_class_name";
+
     public string SourceXamlFile { get; set; } = string.Empty;
 
     public string ThemeName { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Full name of the class of the game that runs the screen, derived from <see cref="DataDrivenScreen"/> (ADR-0426). Empty
+    /// for a screen made of data only. Only the text is kept: a type would keep the assembly of the game loaded.
+    /// </summary>
+    public string ScreenClassName { get; set; } = string.Empty;
 
     public Point PreviewResolution { get; set; } = new(1920, 1080);
 
@@ -168,6 +177,8 @@ public sealed partial class UIScreenAsset : ObjectBase
                 CommandFormatErrors.Add($"'hide_focus_markers_while_blocked' must be a boolean, but is a {hideMarkers.Type}.");
             }
         }
+
+        ScreenClassName = ReadOptionalString(element, ScreenClassNameKey, $"'{ScreenClassNameKey}'");
 
         // First: the fields below may depend on a parameter.
         LoadParameters(element);
