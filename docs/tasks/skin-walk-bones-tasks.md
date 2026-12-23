@@ -300,7 +300,7 @@ Toutes les décisions sont tranchées : D0 par la réponse de l'auteur du 2026-1
 
 ## Phase 4 — Sample, documentation, recette, vérification
 
-### ⏳ T4.1 — Sample
+### ✅ T4.1 — Sample
 
 - Objectif : un rig dont la peau contient un joint d'accessoire marqué, et un effet qui marche sur `"skin"`.
 - Fichiers :
@@ -313,6 +313,10 @@ Toutes les décisions sont tranchées : D0 par la réponse de l'auteur du 2026-1
 - Étapes : écrire le script, le lancer, committer ses sorties, documenter le scénario et la commande de régénération.
 - Validation : build ; `dotnet test` ; lancer le sample une fois dans l'éditeur et une fois en jeu (captures en T4.3).
 - Commit : `feat(samples): skin walk sample with a declared attach point`
+- Validation (2026-12-23) : solution principale et projet de tests construits sans erreur ; script lancé deux fois, mêmes fichiers. Suite complète : total 15205 executed 15205 failed 0 still red 0 -> OK.
+- Tirages épinglés pour les graines 1 et 5 : `middle, middle, upper` et `middle, lower, upper`. Sans la marque, les deux graines tirent `lower, prop, prop` (même test).
+- Ce test est dans `VisualEffectBoneWalkTests.cs`, à côté de celui d'`AnchorDraws`, car il a besoin du montage privé de cette classe. `SkinWalkSampleDataTests.cs` garde le rig, l'effet et le catalogue. `VisualEffectTrailFormatTests` liste tous les `.vfx` de `Projects/` : le nouveau y est ajouté.
+- Lancement dans l'éditeur et en jeu : captures de T4.3.
 
 ### ⏳ T4.2 — Documentation
 

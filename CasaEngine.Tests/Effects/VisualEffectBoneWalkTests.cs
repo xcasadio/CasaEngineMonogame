@@ -501,6 +501,66 @@ public sealed partial class VisualEffectRuntimeTests
         }
     }
 
+    /// <summary>
+    /// The sample <c>SkinWalkSparks.vfx</c> on its rig draws the bones its README lists, never the joint "prop" of the skin, a
+    /// declared attach point (ADR-0395). Without the declaration both seeds draw it twice.
+    /// </summary>
+    [Theory]
+    [InlineData(1u, true, "middle", "middle", "upper")]
+    [InlineData(5u, true, "middle", "lower", "upper")]
+    [InlineData(1u, false, "lower", "prop", "prop")]
+    [InlineData(5u, false, "lower", "prop", "prop")]
+    public void SkinWalkSample_NeverDrawsTheDeclaredAttachPoint(uint seed, bool declared, string bone1, string bone2, string bone3)
+    {
+        string sample = Path.Combine(FindSolutionRoot(), "Projects", "SkinnedAnimationSample");
+        var effect = new VisualEffectAsset();
+        effect.Load(Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(Path.Combine(sample, "Effects", "SkinWalkSparks.vfx"))));
+        effect.Seed = seed;
+        var fixture = new Fixture();
+        var sparks = new ParticleEffectAsset();
+        sparks.Emitters.Add(Emitter(Rate));
+        fixture.Add(sparks, "sparks", ((VisualEffectParticlesElement)effect.Elements[0]).ParticleAssetId);
+
+        string gltf = File.ReadAllText(Path.Combine(sample, "Models", "SkinWalk", "skin-walk-rig.gltf"));
+        string path = Path.Combine(Path.GetTempPath(), $"casa-skin-walk-{Guid.NewGuid():N}.gltf");
+        RiggedModel rigged;
+        try
+        {
+            var root = Newtonsoft.Json.Linq.JObject.Parse(gltf);
+            if (!declared)
+            {
+                ((Newtonsoft.Json.Linq.JObject)root["nodes"]!.Single(node => (string)node["name"] == "prop")).Remove("extras");
+            }
+
+            File.WriteAllText(path, root.ToString());
+            rigged = new GltfRiggedModelReader().LoadAsset(path)!;
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+
+        rigged.Meshes = Array.Empty<RiggedModel.RiggedModelMesh>();
+        var skinned = new SkinnedMesh();
+        skinned.SetRiggedModel(rigged);
+        Entity actor = fixture.EnterRoot("SkinWalkRig", new SkinnedMeshComponent { SkinnedMesh = skinned });
+
+        CutsceneDirector director = fixture.Director();
+        int id = director.PlayEffect(effect, roles: new Dictionary<string, Entity> { ["actor"] = actor });
+        Assert.True(id > 0, director.LastEffectFailure);
+        for (int step = 0; step < 5; step++)
+        {
+            director.Step();
+        }
+
+        string[] expected = [bone1, bone2, bone3];
+        for (int spark = 0; spark < expected.Length; spark++)
+        {
+            Assert.True(director.FindEffect(id)!.TryGetDrawnBone(spark, out string joint, out _));
+            Assert.Equal(expected[spark], joint);
+        }
+    }
+
     private static string FindSolutionRoot()
     {
         DirectoryInfo directory = new(AppContext.BaseDirectory);
