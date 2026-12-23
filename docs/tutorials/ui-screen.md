@@ -70,7 +70,7 @@ Copy the project folder, for example with `cp -r Projects/SampleProject "$TEMP/u
    >     <TextBlock Name="lbl1" Text="Credits" />
    ```
 
-   Only one line is new, written after `btnQuit`, with `Name` first. The formatting of every other tag is untouched. The `main-menu.uiscreen` file is identical to the sample: the screen editor does not write it (D24). Replayed.
+   Only one line is new, written after `btnQuit`, with `Name` first. The formatting of every other tag is untouched. The `main-menu.uiscreen` file is identical to the sample: the screen editor writes it only when the attachments to the world changed (ADR-0399). Replayed.
 
 10. Close the editor. If you quit with an unsaved screen, the editor asks `Save changes to the modified documents before quitting?` with the list of the documents and the buttons **Save**, **Don't Save**, **Cancel** (closing the tab of the screen instead asks `Save changes to '<title>' before closing?` under the title `Close Screen`). Not replayed.
 

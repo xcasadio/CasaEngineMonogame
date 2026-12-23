@@ -74,6 +74,8 @@ public sealed class UIScreenPreviewPanel
     // CasaEngine.EditorServices and not visible here, so the XAML bytes are read and kept separately.
     private byte[] _loadedXamlBytes;
     private byte[] _loadedAssetBytes;
+    // The world_attachments of the .uiscreen when it was last loaded or saved: it is written only when the document has others.
+    private IReadOnlyList<UIScreenWorldAttachmentData> _savedWorldAttachments = Array.Empty<UIScreenWorldAttachmentData>();
     // The external version last announced to the user, so that one version is announced once.
     private byte[] _announcedXamlBytes;
     private byte[] _announcedAssetBytes;
@@ -394,8 +396,10 @@ public sealed class UIScreenPreviewPanel
     /// <summary>
     /// Writes <see cref="CurrentDocument"/> back to <see cref="LoadedSourceXamlPath"/> with the same
     /// lossless-save guarantees as <see cref="EditorServices.ScreenEditor.Session.UIScreenEditorSession.Save"/>
-    /// (T4.4, D13). Returns <c>false</c> with a message naming the problem when there is nothing to save or
-    /// the write itself fails; returns <c>true</c> on success.
+    /// (T4.4, D13). When its <see cref="UIScreenDocument.WorldAttachments"/> changed since the last load or save, the
+    /// <c>world_attachments</c> of the <c>.uiscreen</c>, and no other key, are written first (ADR-0399). Nothing is written when
+    /// the content of one of the files cannot be made. Returns <c>false</c> with a message naming the problem when there is
+    /// nothing to save or a write fails; returns <c>true</c> on success.
     /// </summary>
     public bool TrySaveDocument(out string errorMessage)
     {
@@ -424,12 +428,29 @@ public sealed class UIScreenPreviewPanel
             return false;
         }
 
+        string savedPath = _loadedAssetFilePath;
         try
         {
-            // The written bytes are the known version from now on, so the watcher event this write fires does not
+            // Both contents before the first write. The asset goes first: if the XAML then fails, the screen stays modified and
+            // the next save writes the XAML only.
+            byte[] newAsset = HasUnsavedWorldAttachments() ? PrepareAsset(assetOnDisk) : null;
+            savedPath = _loadedSourceXamlPath;
+            var newXaml = UIScreenDocumentFileWriter.Prepare(_currentDocument, _xamlSerializer);
+
+            // The written bytes are the known version from now on, so the watcher event a write fires does not
             // itself look like an external change. Reading the file back could take another program's content instead.
-            _loadedXamlBytes = UIScreenDocumentFileWriter.Write(_currentDocument, _loadedSourceXamlPath, _xamlSerializer);
-            // The asset is not written: an accepted external version of it is now the known one.
+            if (newAsset != null)
+            {
+                savedPath = _loadedAssetFilePath;
+                File.WriteAllBytes(_loadedAssetFilePath, newAsset);
+                assetOnDisk = newAsset;
+                _loadedAssetBytes = newAsset;
+                MarkWorldAttachmentsSaved();
+                savedPath = _loadedSourceXamlPath;
+            }
+
+            _loadedXamlBytes = UIScreenDocumentFileWriter.Write(_currentDocument, _loadedSourceXamlPath, newXaml);
+            // An accepted external version of the asset is now the known one.
             _loadedAssetBytes = assetOnDisk ?? _loadedAssetBytes;
             _acceptedXamlBytes = null;
             _acceptedAssetBytes = null;
@@ -441,20 +462,54 @@ public sealed class UIScreenPreviewPanel
         }
         catch (IOException ex)
         {
-            errorMessage = $"Failed to save '{_loadedSourceXamlPath}': {ex.Message}";
+            errorMessage = $"Failed to save '{savedPath}': {ex.Message}";
             return false;
         }
         catch (UnauthorizedAccessException ex)
         {
-            errorMessage = $"Failed to save '{_loadedSourceXamlPath}': {ex.Message}";
+            errorMessage = $"Failed to save '{savedPath}': {ex.Message}";
             return false;
         }
         catch (InvalidOperationException ex)
         {
-            // The serializer refuses a document it cannot write, a document without a root for instance.
-            errorMessage = $"Failed to save '{_loadedSourceXamlPath}': {ex.Message}";
+            // The serializer refuses a document it cannot write, a document without a root for instance, and the envelope is
+            // refused when one of its fields is malformed.
+            errorMessage = $"Failed to save '{savedPath}': {ex.Message}";
             return false;
         }
+    }
+
+    private bool HasUnsavedWorldAttachments()
+    {
+        var attachments = _currentDocument.WorldAttachments;
+        if (attachments.Count != _savedWorldAttachments.Count)
+        {
+            return true;
+        }
+
+        for (int i = 0; i < attachments.Count; i++)
+        {
+            if (!attachments[i].HasSameValues(_savedWorldAttachments[i]))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private byte[] PrepareAsset(byte[] assetOnDisk)
+        => assetOnDisk != null
+            ? UIScreenWorldAttachmentFileWriter.Prepare(assetOnDisk, _currentDocument.WorldAttachments)
+            : throw new InvalidOperationException("the file is not there, and the attachments to the world cannot be written.");
+
+    /// <summary>The loaded asset takes what its file has now: it is the instance Play in the editor shows.</summary>
+    private void MarkWorldAttachmentsSaved()
+    {
+        _savedWorldAttachments = _currentDocument.WorldAttachments;
+        _currentAsset.WorldAttachments.Clear();
+        _currentAsset.WorldAttachments.AddRange(_savedWorldAttachments.Select(attachment => attachment.Clone()));
+        _currentAsset.WorldAttachmentPreviewErrors.Clear();
     }
 
     /// <summary>
@@ -932,6 +987,7 @@ public sealed class UIScreenPreviewPanel
 
             var document = _xamlParser.ParseFile(sourceXamlPath);
             document.SetWorldAttachments(asset.WorldAttachments);
+            _savedWorldAttachments = document.WorldAttachments;
             _loadedXamlBytes = File.ReadAllBytes(sourceXamlPath);
             _currentDocument = document;
             documentParsed = true;

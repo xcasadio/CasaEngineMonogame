@@ -127,12 +127,14 @@ The Edit menu holds **Undo**, **Redo** (with the description of the entry), **Du
 
 ## Saving
 
-File > Save and Ctrl+S both call `SaveCurrentProject`, which saves the **whole project**: every modified screen document first (with the other modified asset documents), then the current world and the asset catalog. For a screen, `UIScreenDocumentFileWriter.Write` writes the **XAML file only**:
+File > Save and Ctrl+S both call `SaveCurrentProject`, which saves the **whole project**: every modified screen document first (with the other modified asset documents), then the current world and the asset catalog. For a screen, `UIScreenDocumentFileWriter` writes the **XAML file**:
 
 - if the document did not change semantically, the original bytes are written back unchanged;
 - otherwise the lossless serializer edits the kept XML tree: comments, namespaces, attribute order and the formatting of untouched tags are preserved, a new node is written as a new element (the `Name` attribute first, then the other attributes by name), and the BOM of the source is kept. Details: [xaml-support-matrix.md](ui-screen-editor/xaml-support-matrix.md).
 
-The `.uiscreen` file is never written by the screen editor (D24 in the review): changing the preview resolution or any envelope field is not saved by it. After a successful save the tab loses its ` *`.
+The `.uiscreen` file is written in one case: when the attachments to the world changed since the last load or save ([ADR-0399](../decisions/0399-screen-elements-are-attached-to-the-world.md)). `UIScreenWorldAttachmentFileWriter` reads the file again and replaces its `world_attachments` key only; the other keys, known to the engine or not, stay as they are on disk. Changing the preview resolution or any other envelope field is not saved (D24 in the review). The content of both files is made before the first write: an envelope that cannot be read, or that has a malformed field, fails the save with both files intact. The `.uiscreen` goes first; if the XAML then cannot be written, the message names it, the screen stays modified, and the next save writes the XAML only.
+
+After a successful save the tab loses its ` *`.
 
 Closing the tab of a modified screen, or quitting the editor with one, asks a question with the buttons **Save**, **Don't Save** and **Cancel**. Closing a tab asks `Save changes to '<title>' before closing?` under the title `Close Screen`; quitting asks `Save changes to the modified documents before quitting?` followed by the list of the modified documents, under the title `Quit`. A save failure cancels the close. Under editor automation nothing is asked and the documents are abandoned with a log line. Not replayed.
 
@@ -164,8 +166,8 @@ No remote command adds, deletes or selects a node. The launch option `--set-scre
 - Export PNG: it draws the whole desktop to a render target without restoring the targets in a `finally`, opens the file with `File.OpenWrite` (it does not truncate an existing longer file) and reports an error only to the debug output (D3). ADR-0277 lists it as not done: "Export PNG does not export the preview frame". The button needs a modal Win32 dialog, so no automation can drive it. Not replayed.
 - The preview resolution: the `screen-editor` spec says the preview does not use `preview_resolution`; the code and ADR-0277 apply it when a screen opens (D4). This guide follows the code.
 - Failures to open a screen, and a failed clipboard copy, are silent (D9).
-- The screen editor never writes the `.uiscreen` (D24).
-- Answering Yes to the question about an external change does not reload the `.uiscreen`: the save writes the XAML only, and the open screen keeps the envelope it loaded until it is loaded again.
+- The screen editor writes no other field of the `.uiscreen` than `world_attachments` (D24).
+- Answering Yes to the question about an external change does not reload the `.uiscreen`: the save writes the XAML, and `world_attachments` when the editor changed them, and the open screen keeps the envelope it loaded until it is loaded again.
 - Loading a screen reads its XAML twice, once to parse it and once to remember its bytes. A change made by another program between the two reads is not detected.
 - A property whose value is `null` stays in the model and is serialized as an empty attribute, for the preview and for the save (D27 in [the review](../audits/retrodoc-review-ui-screens.md); `UIScreenXamlSerializer.ReconcileAttributes`). Three paths lead there: clearing an existing value in an Inspector field, `screen.set_property` with `null` or an empty text, and undoing the first assignment of a property that was not set (`SetPropertyCommand.Undo`). What follows depends on the path:
   - An undo or a redo rebuilds the preview from the serialized document (`GameEditor.RefreshScreenPanelsAfterCommand`). MGUI cannot load `Width=""`: the rebuild fails with `Preview rebuild failed.` and shows the MGUI error in place of the preview. The panel keeps its document: it can still be undone, redone and saved, and the save writes the empty attribute. Covered by `UIScreenPreviewPanelTests`, not replayed in the editor.
