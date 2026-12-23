@@ -397,8 +397,7 @@ Aucune relevée à la lecture. J'ai cherché ce qui avance par frame plutôt qu'
 - Hypothèses PSX (H) : 0
 - Doublons constatés (X) : 5
 - Doublons candidats (C) : 1
-- Défauts ajoutés le 2026-12-23, partie 8 (D23 à D24) : 2 (2 questions)
-- Défaut ajouté le 2026-12-23, partie 8 (D25) : 1 (1 mineur)
+- Défauts ajoutés le 2026-12-23, partie 8 (D23 à D27) : 5 (3 mineurs, 2 questions)
 
 ## 8. Défauts ajoutés pendant la vérification des documents
 
@@ -435,3 +434,33 @@ Aucune relevée à la lecture. J'ai cherché ce qui avance par frame plutôt qu'
   - `LoadContent(bool)` rappelle `LoadPlayerStartupSettings`, `InternalAddEntities`, `InitializePlayerControllers` et `CreateGameplayProxy` (`World.cs:586-619`).
   - Le défaut est déjà décrit hors des revues de la rétrodocumentation (`docs/audits/analysis-component-lifecycle.md`, L52), mais il n'est dans aucun `retrodoc-review-*.md`.
 - Hypothèses : je n'ai lu ni ce qu'un second `InitializePlayerControllers` ou un second `InternalAddEntities` produit sur les données de SandBoxGame, ni le fichier de projet de SandBoxGame. Le sample n'a pas été lancé.
+
+### D26 — Un second chargement de projet garde des réglages et le catalogue du projet précédent (application et boucle de jeu)
+- Gravité : mineur (seul l'éditeur, qui recharge un projet dans le même processus, voit l'effet)
+- Fichier : `CasaEngine/Framework/Configuration/Project/ProjectSettingsHelper.cs:24-26, 33, 52-55, 63-67`
+- Symbole : `ProjectSettingsHelper.Load`
+- Preuve :
+  - `projectSettings.AllowUserResizing = rootElement["AllowUserResizing"]?.GetBoolean() ?? projectSettings.AllowUserResizing;`. `IsFixedTimeStep`, `IsMouseVisible`, `ExternalToolsDirectory`, `DebugIsFullScreen`, `DebugHeight`, `DebugWidth` et `VSyncEnabled` suivent le même schéma.
+  - Le même fichier écarte exprès ce schéma pour d'autres clés : « Absent means false, not "keep the previous value": otherwise opening an unmuted project right after a muted one would leave the mute on » (l. 35-36), et « never the previous project's value » (l. 39, 42, 45, 48).
+  - `if (!File.Exists(assetInfoFileName)) { return; }` (l. 64-67) arrive avant `AssetCatalog.Load`, seul appel qui vide le catalogue (`AssetCatalog.cs:52`).
+- Faits :
+  - `GameSettings.ProjectSettings` est une instance unique (`GameSettings.cs:10`), réécrite champ par champ.
+  - Un projet ouvert après un autre hérite des clés facultatives qu'il n'écrit pas.
+  - Un projet sans `AssetInfos.json` garde le catalogue statique du projet précédent, et `AssetCatalog.IsLoaded` reste `true`.
+  - L'éditeur appelle `Load` à chaque ouverture de projet (`CasaEngine.EditorServices/EditorProjectAuthoringService.cs:18`).
+- Hypothèses : l'éditeur ne vide peut-être pas le catalogue lui-même avant `Load`. Ce point n'a pas été lu.
+
+### D27 — Le commentaire de `SetWorldToLoad(World)` attribue le vidage à l'origine du monde remplacé, pas à la façon de le remplacer
+- Gravité : mineur (commentaire seul ; le code, ADR-0253 et le guide concordent entre eux)
+- Fichier : `CasaEngine/Framework/Application/GameManager.cs:586-587`
+- Symbole : `GameManager.SetWorldToLoad(Scene.World.World)` (commentaire XML)
+- Preuve :
+  - le commentaire dit : « Only a world loaded by name (<see cref="SetWorldToLoad(string)"/>) is cleared by the manager when it is replaced » ;
+  - `UpdateWorld` fait `if (_currentWorld != null) { _currentWorld.Clear(); }` dès qu'un nom en attente s'applique (`GameManager.cs:149, 162-165`), sans regarder comment le monde courant a été installé ;
+  - le commentaire de `SetWorldToLoad(string)` dit l'inverse et il est juste : « the current world is cleared first » (`GameManager.cs:561`) ;
+  - ADR-0253, l. 19, dit : « `GameManager` clears the current world only when it is replaced by a world named by file ».
+- Faits :
+  - un monde installé par `SetWorldToLoad(World)`, puis remplacé par `SetWorldToLoad(string)`, est vidé par le manager, ce que le commentaire exclut ;
+  - un monde chargé par nom, puis remplacé par `SetWorldToLoad(World)`, par `ResumeWorld` ou par `RestoreWorld`, n'est pas vidé (`GameManager.cs:602-604, 731-749, 759-768`), ce que le commentaire semble promettre.
+  - Les deux commentaires XML de la même classe se contredisent.
+- Hypothèses : aucune.
