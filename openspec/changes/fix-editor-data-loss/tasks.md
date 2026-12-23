@@ -54,10 +54,11 @@ Documents : « Docs » donne les pages à corriger dans le même commit, avec le
 
 ## 3. Documents et enregistrement
 
-- [ ] ⏳ 3.1 S28-D2 : garder la révision évincée (décision 8). Commit : `fix(editor): keep the modified state past the history capacity`.
+- [x] ✅ 3.1 S28-D2 : garder la révision évincée (décision 8). Commit : `fix(editor): keep the modified state past the history capacity`.
   - Fichiers : `EditorHistoryStack.cs`.
   - Test, dans `EditorDirtyStateServiceTests` : 101 commandes puis tout annuler laisse le document modifié ; un enregistrement fait à la révision évincée le rend non modifié ; `Clear` garde son comportement.
   - Docs : `docs/editor/editor-history.md`.
+  - Échec avant correctif (2026-12-23) : les tests « tout annuler reste modifié » et « enregistrement à la révision évincée » rouges ; le test de `Clear` est un garde-fou, vert avant et après. Après : 22/22 (`EditorDirtyStateServiceTests`, `ModifiedDocumentsTests`, `AssetDocumentHistoryContextTests`).
 - [ ] ⏳ 3.2 S28-D1 : signaler une erreur de fichier à l'enregistrement du monde (décision 9). Commit : `fix(editor): report a file error when saving the world`.
   - Fichiers : `GameEditor.cs` (`TryPersistWorld`, `SaveCurrentProject`, `SaveDockLayout`).
   - Test, à côté des tests existants de `TryPersistWorld` : `IOException` et `UnauthorizedAccessException` rendent faux et sont rapportées ; une autre exception remonte. À la main : monde en lecture seule, Ctrl+S puis fermeture.

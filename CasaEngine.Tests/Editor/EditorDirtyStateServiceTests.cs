@@ -134,6 +134,59 @@ public sealed class EditorDirtyStateServiceTests : IDisposable
         Assert.False(IsDirty);
     }
 
+    private const int PastTheHistoryCapacity = 101;
+
+    private static void UndoAll()
+    {
+        var history = EditorHistoryService.Current.GetOrCreate(Context);
+        while (history.CanUndo)
+        {
+            history.Undo();
+        }
+    }
+
+    [Fact]
+    public void UndoingEverything_AfterMoreEditsThanTheHistoryKeeps_LeavesTheDocumentModified()
+    {
+        for (int i = 0; i < PastTheHistoryCapacity; i++)
+        {
+            Edit();
+        }
+
+        UndoAll();
+
+        Assert.True(IsDirty);
+    }
+
+    [Fact]
+    public void UndoingBackToASaveWhoseEntryWasEvicted_LeavesTheDocumentUnmodified()
+    {
+        Edit();
+        EditorDirtyStateService.Current.MarkSaved(Context);
+        for (int i = 1; i < PastTheHistoryCapacity; i++)
+        {
+            Edit();
+        }
+
+        UndoAll();
+
+        Assert.False(IsDirty);
+    }
+
+    [Fact]
+    public void ClearingAHistoryThatEvictedEntries_ResetsItsRevision()
+    {
+        for (int i = 0; i < PastTheHistoryCapacity; i++)
+        {
+            Edit();
+        }
+
+        ClearHistory();
+
+        Assert.Equal(0, EditorHistoryService.Current.GetOrCreate(Context).CurrentRevision);
+        Assert.True(IsDirty);
+    }
+
     [Fact]
     public void TheClearNotification_ReportsTheKeptModifiedState()
     {
