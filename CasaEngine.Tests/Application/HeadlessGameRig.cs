@@ -83,6 +83,16 @@ internal sealed class HeadlessGameRig
     /// <summary>One frame of the manager: what the game runs between its user interface and its components.</summary>
     public void UpdateWorld() => Manager.UpdateWorld(Time());
 
+    /// <summary>One update of the game, as its loop runs it.</summary>
+    public void Update(GameTime? time = null) => Call("Update", time ?? Time());
+
+    /// <summary>What MonoGame does once the exit of the game is confirmed.</summary>
+    public void Close() => Call("UnloadContent");
+
+    private void Call(string method, params object[] arguments)
+        => typeof(CasaEngineGame).GetMethod(method, Fields | BindingFlags.DeclaredOnly)!
+            .Invoke(Game, BindingFlags.DoNotWrapExceptions, null, arguments, null);
+
     public static GameTime Time() => new(TimeSpan.FromSeconds(1), TimeSpan.FromMilliseconds(20));
 
     public void Set(Type type, string field, object value)

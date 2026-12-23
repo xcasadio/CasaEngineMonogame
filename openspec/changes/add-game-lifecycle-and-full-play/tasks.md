@@ -82,11 +82,12 @@ Les tâches 1.1 à 1.5 et 4.1 n'attendent donc aucun autre changement, et E2 les
   - Commit : `feat(application): bind the game views and notify the game instance on every world`
   > Validation (2026-12-23) : les deux solutions se construisent sans erreur ; 131 tests ciblés réussis : `GameManager*`, `GameViewsTests`, `ViewCameraRebindingTests`, `FirstScreenTests`, contrôleurs, cutscenes, fermeture et session de Play. Les tests passent par `HeadlessGameRig`, un jeu sans périphérique ni fenêtre qui charge de vrais mondes. Sous un hôte, le premier écran et ceux des cutscenes visent la vue de l'hôte, pas la vue active, qui peut être un aperçu.
 
-- [ ] ⏳ 1.4 Dans `CasaEngineGame` : création de l'objet (fabrique, puis `GameInstanceClass`), `OnStart` avant `EndLoadContent`, `OnUpdate` en fin de mise à jour, `OnShutdown` dans `UnloadContent`. `OnShutdown` est appelé une seule fois, aussi après un `OnStart` en échec.
+- [x] ✅ 1.4 Dans `CasaEngineGame` : création de l'objet (fabrique, puis `GameInstanceClass`), `OnStart` avant `EndLoadContent`, `OnUpdate` en fin de mise à jour, `OnShutdown` dans `UnloadContent`. `OnShutdown` est appelé une seule fois, aussi après un `OnStart` en échec.
   - Dépend de : 1.3, 4.1.
   - Fichiers : `CasaEngineGame.cs`, `GameManager.cs` (temps de la dernière image).
   - Validation : builds ; `GameInstanceLifecycleTests.cs` (ordre complet des appels, arguments, classe introuvable, échec au démarrage, échelle de temps nulle, aucune allocation par image) ; lancement de `Projects/WalkMeshSample` par le launcher, sans changement.
   - Commit : `feat(application): run the game instance from start to shutdown`
+  > Validation (2026-12-23) : les deux solutions se compilent avec 0 erreur ; `GameInstanceLifecycleTests` et les tests filtrés de 1.3 : 142 réussis, 0 échec. L'ajout d'un objet n'augmente pas les octets alloués par mise à jour. `WalkMeshSample` par le lanceur : l'image s'affiche, la fermeture de la fenêtre rend le code 0, aucune erreur dans `log.txt`. Avec un hôte ou l'aperçu de l'éditeur (vues gérées à l'extérieur), `LoadContent` ne crée pas l'objet : `StartGameInstance` et `ShutdownGameInstance`, internes, servent à la session.
 
 - [ ] ⏳ 1.5 Ajouter `RequestExit`, `HostWindow`, `IsGameActive`, `GameScreenBounds`, l'affichage simulé avec un hôte, la recréation interne de l'interface d'une vue, et la fin de session interne (design, décision 7, étapes 2 à 5). L'action `quit` et `ScriptTitleScreenWorld` passent à `RequestExit`.
   - Dépend de : 1.4.

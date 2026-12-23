@@ -1,5 +1,6 @@
 
 using CasaEngine.Core.Logging;
+using CasaEngine.Core.Time;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Configuration.Project;
@@ -71,6 +72,9 @@ public class GameManager
 
     /// <summary>The game instance of the running session, or null.</summary>
     internal GameInstance GameInstance { get; set; }
+
+    /// <summary>The time of the last update, as the current world received it.</summary>
+    internal FrameTime LastFrameTime { get; private set; }
 
     /// <summary>What owns the window when the game does not, or null.</summary>
     internal IGameHost Host
@@ -357,6 +361,7 @@ public class GameManager
 #if CASAENGINE_FIRST_WORLD_UPDATE_PROBE
         frameTime = _game?.StartupUpdateProbe?.ObserveUpdate(CurrentWorld, _game.ExecutionPolicy, frameTime) ?? frameTime;
 #endif
+        LastFrameTime = frameTime;
         CurrentWorld?.Update(frameTime);
 
         // ADR-0260: after the whole update, so that a cascade of disables (a parent entity, a script that switches several

@@ -705,7 +705,98 @@ public class CasaEngineGame : Game, IObservableUpdate
         CreateDefaultTexture();
         base.LoadContent();
         LoadContentPrivate();
+        StartGame();
+    }
+
+    /// <summary>
+    /// The start of a game that owns its window: its game instance, which may choose the first world, then the first world of
+    /// the project. Under external view management the editor starts and ends the sessions itself.
+    /// </summary>
+    internal void StartGame()
+    {
+        if (!ExecutionPolicy.UseExternalViewManagement)
+        {
+            StartGameInstance(GameStartMode.FullGame, RuntimeContext.LaunchArguments, isInEditor: false);
+        }
+
         GameManager.EndLoadContent();
+    }
+
+    /// <summary>
+    /// Creates the game instance of a session, if there is one, and starts it. When its start throws, the object is shut down
+    /// and the exception goes up.
+    /// </summary>
+    internal void StartGameInstance(GameStartMode startMode, IReadOnlyList<string> launchArguments, bool isInEditor)
+    {
+        var instance = CreateGameInstance();
+        if (instance == null)
+        {
+            return;
+        }
+
+        instance.Game = this;
+        GameManager.GameInstance = instance;
+
+        try
+        {
+            instance.OnStart(new GameInstanceContext(this, launchArguments, RuntimeContext.ProjectPath, startMode, isInEditor));
+        }
+        catch
+        {
+            ShutdownGameInstance();
+            throw;
+        }
+    }
+
+    /// <summary>Ends the game instance of the session, once. A failure is logged and does not stop the end of the session.</summary>
+    internal void ShutdownGameInstance()
+    {
+        var instance = GameInstance;
+        if (instance == null)
+        {
+            return;
+        }
+
+        try
+        {
+            instance.OnShutdown();
+        }
+        catch (Exception exception)
+        {
+            Logs.WriteException(exception);
+        }
+        finally
+        {
+            GameManager.GameInstance = null;
+        }
+    }
+
+    /// <summary>The object of the host first, then the class the project names; null when there is neither.</summary>
+    /// <exception cref="InvalidOperationException">The factory of the host gives no object.</exception>
+    /// <exception cref="ScriptTypeResolutionException">No gameplay assembly has the class the project names.</exception>
+    private GameInstance CreateGameInstance()
+    {
+        if (RuntimeContext.GameInstanceFactory != null)
+        {
+            return RuntimeContext.GameInstanceFactory()
+                ?? throw new InvalidOperationException($"{nameof(EngineRuntimeContext.GameInstanceFactory)} gave no game instance.");
+        }
+
+        string className = RuntimeContext.ProjectSettings.GameInstanceClass;
+        if (string.IsNullOrWhiteSpace(className))
+        {
+            return null;
+        }
+
+        try
+        {
+            return ElementFactory.CreateScriptObject<GameInstance>(className, nameof(ProjectSettings.GameInstanceClass));
+        }
+        catch (ScriptTypeResolutionException exception)
+        {
+            exception.CompleteFileName(_projectFileName);
+            throw;
+        }
     }
 
     private void CreateDefaultTexture()
@@ -805,6 +896,9 @@ public class CasaEngineGame : Game, IObservableUpdate
             EndUpdate?.Invoke(this, EventArgs.Empty);
 
             FrameComputed?.Invoke(this, EventArgs.Empty);
+
+            // Last: the views are no longer walked, so the game can add or remove one.
+            GameInstance?.OnUpdate(GameManager.LastFrameTime);
         }
         finally
         {
@@ -1035,7 +1129,8 @@ public class CasaEngineGame : Game, IObservableUpdate
     }
 
     /// <summary>
-    /// Clears the current world when the game closes (ADR-0253), once and before anything it uses is released.
+    /// Clears the current world when the game closes (ADR-0253), once and before anything it uses is released, then ends the
+    /// game instance.
     /// MonoGame 3.8.5.1 closes in this order: <c>OnExiting</c> (which a handler can cancel), <c>UnloadContent</c>, then, when
     /// the caller disposes the game, <see cref="Dispose(bool)"/> - game components (audio, physics, renderers), the content
     /// manager, the graphics device. This runs after the exit is confirmed and before any of that, so <c>OnEndPlay</c> and
@@ -1054,6 +1149,7 @@ public class CasaEngineGame : Game, IObservableUpdate
             Logs.WriteException(exception);
         }
 
+        ShutdownGameInstance();
         base.UnloadContent();
     }
 
