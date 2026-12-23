@@ -61,9 +61,11 @@ Préalable rempli le 2026-12-23 : les questions Q1 à Q12 de `design.md` ont une
 
 ## 5. Sample
 
-- [ ] ⏳ 5.1 Ajouter à `Projects/SkinnedAnimationSample` (Q12) des pas sonores sur `Soldier_Walk` (un `.sound` à deux variantes et une plage de hauteur, `.wav` écrits pour le dépôt), sur l'os de chaque pied, groupe `feet`, et un `.model` qui ne référence que `Soldier.glb` avec un `animation_events`. Mettre à jour le `README.md` du sample.
+- [ ] 🧪 5.1 Ajouter à `Projects/SkinnedAnimationSample` (Q12) des pas sonores sur `Soldier_Walk` (un `.sound` à deux variantes et une plage de hauteur, `.wav` écrits pour le dépôt), sur l'os de chaque pied, groupe `feet`, et un `.model` qui ne référence que `Soldier.glb` avec un `animation_events`. Mettre à jour le `README.md` du sample.
 
   Validation : test de données du sample (les assets se chargent sans erreur) ; sample lancé une fois, pas entendus, capture jointe au rapport ; build `CasaEngine.MonoGame.sln`.
+
+  État : `Soldier_Walk` porte `FootstepLeft` (0,3 s, `mixamorig:LeftFoot`) et `FootstepRight` (0,833 s, `mixamorig:RightFoot`), groupe `feet` ; instants mesurés sur le clip (images où chaque pied atteint sa hauteur la plus basse, échantillonnage des clés à 30 Hz par un script local non versionné). `Audio/Footstep.sound` (spatial, deux fichiers synthétisés pour le dépôt, ±0,12 octave, volume 0,75 à 1), `Models/Soldier_GltfClips.model` (glTF seul, `animation_events` sur `Walk`), `AssetInfos.json` et `README.md` mis à jour ; test `SkinnedAnimationSampleSoundDataTests` écrit ; build sans erreur. Le sample est écouté par l'aperçu de la cinématique `Approach` (politique `EditorLivePreview`), puisque l'aperçu du `.skeletonAnim` est muet. Restent, après la fusion de `main` : le test, le lancement et la capture.
 
 ## 6. Intégration
 
