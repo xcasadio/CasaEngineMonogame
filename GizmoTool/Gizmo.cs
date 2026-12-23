@@ -349,8 +349,10 @@ public class Gizmo : IDisposable
             }
 
             selectionChanged |= PickObject(mouseloc, removeFromSelection);
+
+            // Only without an axis: the 2D views pick on the press, right after the start of a drag.
+            ResetDeltas();
         }
-        ResetDeltas();
 
         if (selectionChanged)
         {
@@ -391,9 +393,9 @@ public class Gizmo : IDisposable
     }
 
     /// <summary>
-    /// Starts a translation drag of <see cref="ActiveAxis"/> at the pointer position of the press. The deltas and the snap remainder
-    /// of the previous drag are forgotten, and the first move is measured from here: without it, the first step of the pointer is
-    /// lost, and the distance depends on the frame rate.
+    /// Starts a drag of <see cref="ActiveAxis"/> at the pointer position of the press. The deltas and the snap remainder of the
+    /// previous drag are forgotten, and the first move or scale step is measured from here: without it, the first step of the
+    /// pointer is lost, and the distance depends on the frame rate.
     /// </summary>
     public void StartDrag(Vector2 mousePosition)
     {
@@ -543,8 +545,8 @@ public class Gizmo : IDisposable
                                     {
                                         _tDelta = _intersectPosition - _lastIntersectionPosition;
                                     }
+                                    delta = new Vector3(_tDelta.X, 0, _tDelta.Z);
                                 }
-                                delta = new Vector3(_tDelta.X, 0, _tDelta.Z);
                             }
                                 break;
                         }

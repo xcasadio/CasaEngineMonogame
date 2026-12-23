@@ -3,6 +3,7 @@ using CasaEngine.Editor.ViewportHandles;
 using CasaEngine.Editor.ViewportHandles.Splines;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Splines;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
@@ -70,6 +71,33 @@ public sealed class HandleEditingLifecycleTests : IDisposable
         Assert.Single(_scene.Pending.GetModifiedAssets());
         Assert.True(_lifecycle.TrySaveAssets());
         Assert.NotEqual(saved, File.ReadAllText(FilePath));
+    }
+
+    [Fact]
+    public void TheHistory_KeepsTheAssetOfItsEntries_UntilTheyAreForgotten()
+    {
+        var component = Assert.IsType<SplineComponent>(_target.Component);
+        var world = component.Owner!.World!;
+        _scene.Drag(_target, SplineHandleScene.Point(1), Vector3.UnitY);
+        Assert.True(_lifecycle.TrySaveAssets());
+
+        // The only user is deleted, and a world change (Play, Stop) frees what nobody holds.
+        component.Detach();
+        _scene.ReleaseHold();
+        Assert.Equal(0, _scene.Assets.CollectUnreferenced());
+
+        // The deletion is undone, then the drag: the component shows the curve the entry changes, and the save writes it.
+        component.InitializeWithWorld(world);
+        Assert.Same(_scene.Spline, component.Spline);
+        Assert.True(_scene.History.Undo());
+        Assert.Equal(Vector3.UnitX, component.Spline.GetPoint(1).Position);
+        Assert.True(_lifecycle.TrySaveAssets());
+        Assert.Equal(0f, (float)JObject.Parse(File.ReadAllText(FilePath))["points"]![1]!["position"]!["y"]!);
+
+        // A reload of the plugins empties the histories: nothing holds the asset any more.
+        _scene.History.ClearCommands();
+        component.Detach();
+        Assert.Equal(1, _scene.Assets.CollectUnreferenced());
     }
 
     [Fact]

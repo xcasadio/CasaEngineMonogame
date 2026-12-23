@@ -518,12 +518,19 @@ internal sealed class EditorViewportGizmoController : IDisposable
 
         if (leftJustPressed && !BeginHandleDragIfNeeded(ref mouseState))
         {
-            BeginManipulationIfNeeded();
+            BeginManipulationIfNeeded(new Vector2(mouseState.X, mouseState.Y));
         }
 
         if (selection.Pick == ViewportSelectionPick.OnPress)
         {
             PickSelection(keyboardState, mouseState, selection, camera, surface);
+        }
+
+        if (leftJustReleased && (_isDraggingHandle || _activeManipulation != null))
+        {
+            // The gizmo only moves while the button is down: the move made in the frame of the release would be lost.
+            _gizmo.Gizmo.Update(gameTime, keyboardState, WithLeftButtonDown(mouseState));
+            MoveDraggedHandle();
         }
 
         _gizmo.Gizmo.Update(gameTime, keyboardState, mouseState);
@@ -776,7 +783,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
         _gizmo?.Gizmo.RefreshPresentation();
     }
 
-    private void BeginManipulationIfNeeded()
+    private void BeginManipulationIfNeeded(Vector2 pointer)
     {
         if (_gizmo == null
             || _gizmo.Gizmo.ActiveAxis == GizmoAxis.None
@@ -785,6 +792,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
             return;
         }
 
+        _gizmo.Gizmo.StartDrag(pointer);
         _activeManipulation = new ManipulationSession(
             BuildManipulationDescription(_gizmo.Gizmo.ActiveMode, _gizmo.CurrentSelection.Count),
             CaptureSelectionSnapshots(_gizmo.CurrentSelection));
@@ -914,6 +922,10 @@ internal sealed class EditorViewportGizmoController : IDisposable
         mouseState = _leftButtonGate.Filter(mouseState, out _);
         return true;
     }
+
+    private static MouseState WithLeftButtonDown(in MouseState mouse) => new(
+        mouse.X, mouse.Y, mouse.ScrollWheelValue, ButtonState.Pressed, mouse.MiddleButton, mouse.RightButton, mouse.XButton1, mouse.XButton2,
+        mouse.HorizontalScrollWheelValue);
 
     private void MoveDraggedHandle()
     {

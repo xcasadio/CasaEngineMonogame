@@ -282,6 +282,67 @@ public sealed class ViewportHandleEditSessionTests
     }
 
     [Fact]
+    public void UndoBetweenThePressAndTheFirstMove_OnlyEndsTheGesture()
+    {
+        Drag(3);
+        Assert.True(_session.Commit());
+        var committed = _asset.Points.ToArray();
+        Assert.True(_session.Arm(_target, FakeHandleTarget.Point(1)));
+
+        Assert.True(_history.Undo());
+
+        Assert.False(_session.IsActive);
+        Assert.False(_session.Move(Vector3.UnitY));
+        Assert.False(_session.Commit());
+        AssertPoints(committed);
+        Assert.Equal(1, EntryCount());
+        AssertPoints(_startPoints);
+    }
+
+    [Fact]
+    public void APressWithoutMove_LeavesNoOpenEdit()
+    {
+        Assert.True(_session.Arm(_target, FakeHandleTarget.Point(1)));
+        Assert.False(_session.Commit());
+        Assert.False(_history.HasInteractiveEdit);
+
+        Assert.True(_session.Arm(_target, FakeHandleTarget.Point(1)));
+        _session.Cancel();
+        Assert.False(_history.HasInteractiveEdit);
+        Assert.Equal(0, _target.BeginCount);
+    }
+
+    [Theory]
+    [InlineData("change")]
+    [InlineData("action")]
+    [InlineData("drag")]
+    public void AnEditOfAnotherSession_StartsFromTheContentBeforeTheOpenDrag(string edit)
+    {
+        Drag(3);
+        var inspector = new ViewportHandleEditSession(_history, Context, _pending, _selection);
+        var target = new FakeHandleTarget(_component, _asset, sharesAsset: true);
+
+        switch (edit)
+        {
+            case "change":
+                Assert.True(inspector.ApplyChange(target, "Edit", () => _asset.Points[0] = Vector3.One, out _));
+                break;
+            case "action":
+                Assert.True(inspector.ExecuteAction(target, FakeHandleTarget.Delete, FakeHandleTarget.Point(0), out _));
+                break;
+            default:
+                Assert.True(inspector.Arm(target, FakeHandleTarget.Point(0)));
+                Assert.True(inspector.Move(Vector3.UnitZ));
+                Assert.True(inspector.Commit());
+                break;
+        }
+
+        Assert.False(_session.IsActive);
+        Assert.Equal(1, EntryCount());
+        AssertPoints(_startPoints);
+    }
+
+    [Fact]
     public void UndoDuringAGesture_CancelsItAndKeepsThePreviousEntry()
     {
         Drag(2);
