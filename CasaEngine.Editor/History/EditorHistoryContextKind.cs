@@ -19,4 +19,5 @@ public enum EditorHistoryContextKind
     Cutscene,
     Sound,
     VisualEffect,
+    PluginAsset,
 }

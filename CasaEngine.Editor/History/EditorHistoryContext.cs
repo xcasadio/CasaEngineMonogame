@@ -34,6 +34,7 @@ public readonly record struct EditorHistoryContext(EditorHistoryContextKind Kind
             EditorDocumentKind.StaticModel => new EditorHistoryContext(EditorHistoryContextKind.StaticModel, document.Id),
             EditorDocumentKind.Sound => new EditorHistoryContext(EditorHistoryContextKind.Sound, document.Id),
             EditorDocumentKind.VisualEffect => new EditorHistoryContext(EditorHistoryContextKind.VisualEffect, document.Id),
+            EditorDocumentKind.PluginAsset => new EditorHistoryContext(EditorHistoryContextKind.PluginAsset, document.Id),
             _ => Empty,
         };
     }

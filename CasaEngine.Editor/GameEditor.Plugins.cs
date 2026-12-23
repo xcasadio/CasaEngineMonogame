@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using CasaEngine.Editor.Controls.ContextualPanels;
 using CasaEngine.Editor.Extensibility;
@@ -12,6 +13,8 @@ using CasaEngine.Engine.Plugins;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Scene.World;
 using MGUI.Core.UI;
+using MGUI.Core.UI.Containers;
+using MGUI.Core.UI.Docking.DockLayout;
 using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Editor;
@@ -23,6 +26,11 @@ public partial class GameEditor
     private EditorPluginModuleLoader _pluginLoader;
     private EditorPluginHost _pluginHost;
     private PluginPanelViews _pluginPanelViews;
+
+    // The assets opened by a plugin, by id of their panel.
+    private readonly Dictionary<string, PluginAssetDocumentPanel> _pluginDocuments = new(StringComparer.Ordinal);
+    private PluginAssetDocumentPanel _activePluginDocument;
+    private MGContentPresenter _pluginInspectorView;
 
     // The panels a plugin opens while it is activated, before the layout is there; null once they can be opened at once.
     private List<string> _pluginPanelsToOpen;
@@ -69,8 +77,14 @@ public partial class GameEditor
         panelsToOpen?.ForEach(OpenPluginPanel);
     }
 
+    /// <summary>Closes the documents of the plugins, whatever their state: the caller has asked before.</summary>
     private void StopEditorPlugins()
     {
+        foreach (var panelId in _pluginDocuments.Keys.ToList())
+        {
+            CloseDocumentPanel(panelId);
+        }
+
         _pluginHost.Deactivate();
         PluginPanelViews.Refresh();
     }
@@ -112,6 +126,12 @@ public partial class GameEditor
     /// <summary>The editor exits, once its worlds are closed: the plugins are stopped, and their code goes with the process.</summary>
     private void StopPluginsForExit()
     {
+        foreach (var document in _pluginDocuments.Values)
+        {
+            document.Dispose();
+        }
+
+        _pluginDocuments.Clear();
         _pluginHost.Deactivate();
         _pluginLoader.StopPlugins();
     }
@@ -171,10 +191,32 @@ public partial class GameEditor
         ActivateDockPanel(panelId);
     }
 
+    private void CloseDocumentPanel(string panelId)
+    {
+        var node = FindDocumentPanelNode(panelId);
+        if (node == null || _dockHost?.ClosePanel(node) != true)
+        {
+            ReleaseDocumentPanel(panelId);
+        }
+    }
+
     private bool IsPluginPanelOpen(string panelId) => FindDocumentPanelNode(panelId) != null;
 
+    /// <summary>The tool panels and the open documents of the plugins, for the paths that dock a panel by its id.</summary>
     private EditorPanelDescriptor FindPluginPanelDescriptor(string panelId)
-        => _pluginRegistries.Panels.Find(panelId) is not { } entry
+    {
+        if (_pluginDocuments.TryGetValue(panelId, out var document))
+        {
+            return new EditorPanelDescriptor
+            {
+                Id = panelId,
+                Title = GetPluginDocumentTitle(document),
+                Kind = EditorPanelKind.Document,
+                ContentFactory = () => CreatePluginDocumentContent(panelId),
+            };
+        }
+
+        return _pluginRegistries.Panels.Find(panelId) is not { } entry
             ? null
             : new EditorPanelDescriptor
             {
@@ -183,12 +225,19 @@ public partial class GameEditor
                 Kind = EditorPanelKind.Tool,
                 ContentFactory = () => PluginPanelViews.GetOrCreate(panelId),
             };
+    }
 
     private void ReleaseAbsentPluginPanels() => _pluginPanelViews?.ReleaseAbsent(IsPluginPanelOpen);
 
     /// <summary>True when the closed panel belongs to a plugin.</summary>
     private bool TryReleasePluginPanel(string panelId)
     {
+        if (panelId.StartsWith(PluginAssetDocumentPanel.PanelIdPrefix, StringComparison.Ordinal))
+        {
+            ReleasePluginDocument(panelId);
+            return true;
+        }
+
         if (!PluginPanels.IsPluginPanelId(panelId))
         {
             return false;
@@ -198,32 +247,137 @@ public partial class GameEditor
         return true;
     }
 
-    // Documents of the asset types of the plugins: none yet.
-    private bool TryOpenPluginAsset(string fullPath) => false;
-
-    private bool TryActivatePluginDocument(string panelId) => false;
-
-    private void CollectPluginDocumentPanelIds(List<string> panelIds)
+    /// <summary>Opens a file whose type a plugin added; false when no plugin opens it, or when its editor failed.</summary>
+    private bool TryOpenPluginAsset(string fullPath)
     {
+        var assetType = _pluginRegistries.AssetTypes.Find(Path.GetExtension(fullPath));
+        if (assetType?.Contribution.OpenEditor == null)
+        {
+            return false;
+        }
+
+        EnsureDockHostInitialized();
+        var panelId = PluginAssetDocumentPanel.GetPanelId(Path.GetRelativePath(GetCurrentProjectDirectory(), fullPath));
+        if (!_pluginDocuments.ContainsKey(panelId))
+        {
+            var document = PluginAssetDocumentPanel.TryOpen(assetType, fullPath, panelId, _editorHistory);
+            if (document == null)
+            {
+                return false;
+            }
+
+            document.ModifiedChanged += modified => RefreshPluginDocumentTitle(modified.HistoryContext);
+            _pluginDocuments.Add(panelId, document);
+        }
+
+        // An open document keeps its unsaved changes; its tab is docked again when the layout no longer has it.
+        if (FindDocumentPanelNode(panelId) == null)
+        {
+            var targetGroup = GetDocumentDockGroup();
+            if (targetGroup == null)
+            {
+                ReleaseDocumentPanel(panelId);
+                return false;
+            }
+
+            DockOperation.DockAsTab(_dockHost.LayoutModel, CreateDocumentPanelNode(panelId), targetGroup);
+        }
+
+        ActivateDockPanel(panelId);
+        TryActivatePluginDocument(panelId);
+        return true;
     }
 
-    private EditorSavableDocument FindPluginSavableDocument(string panelId) => null;
+    private MGElement CreatePluginDocumentContent(string panelId)
+        => (_pluginDocuments.TryGetValue(panelId, out var document) ? document.GetContent(_mainWindow) : null)
+            ?? CreateUnavailablePanelContent(panelId, "The plugin could not show this file: see the log.");
+
+    private bool TryActivatePluginDocument(string panelId)
+    {
+        if (panelId == null || !_pluginDocuments.TryGetValue(panelId, out var document))
+        {
+            return false;
+        }
+
+        _activePluginDocument = document;
+        _editorContext.SetActiveDocument(new EditorDocumentContext(EditorDocumentKind.PluginAsset, panelId, document.Title, document));
+        SyncGlobalSelectionFromActiveDocument();
+        RefreshActiveHistoryContext();
+        RefreshPluginInspector();
+        return true;
+    }
+
+    private void CollectPluginDocumentPanelIds(List<string> panelIds) => panelIds.AddRange(_pluginDocuments.Keys);
+
+    private EditorSavableDocument FindPluginSavableDocument(string panelId)
+        => _pluginDocuments.TryGetValue(panelId, out var document) ? CreatePluginSavableDocument(panelId, document) : null;
 
     private void CollectPluginSavableDocuments(List<EditorSavableDocument> documents)
-    {
-    }
+        => documents.AddRange(_pluginDocuments.Select(pair => CreatePluginSavableDocument(pair.Key, pair.Value)));
+
+    private static EditorSavableDocument CreatePluginSavableDocument(string panelId, PluginAssetDocumentPanel document)
+        => new(panelId, document.Kind, document.Title, () => document.IsModified, document.TrySave);
 
     private void SaveDirtyPluginDocuments()
     {
+        foreach (var document in _pluginDocuments.Values)
+        {
+            document.TrySave();
+        }
     }
 
     private void RefreshPluginDocumentTitle(EditorHistoryContext context)
     {
+        if (context.Kind == EditorHistoryContextKind.PluginAsset && _pluginDocuments.TryGetValue(context.Id, out var document))
+        {
+            UpdateDockPanelTitle(context.Id, GetPluginDocumentTitle(document));
+        }
+    }
+
+    private static string GetPluginDocumentTitle(PluginAssetDocumentPanel document) => document.IsModified ? document.Title + " *" : document.Title;
+
+    private void ReleasePluginDocument(string panelId)
+    {
+        if (!_pluginDocuments.Remove(panelId, out var document))
+        {
+            return;
+        }
+
+        var wasActive = ReferenceEquals(_activePluginDocument, document);
+        if (wasActive)
+        {
+            _activePluginDocument = null;
+            RefreshPluginInspector();
+        }
+
+        _editorHistory.Remove(document.HistoryContext);
+        _editorDirtyState.Remove(document.HistoryContext);
+        document.Dispose();
+        if (ReferenceEquals(_editorContext.ActiveDocument?.Payload, document))
+        {
+            SyncActiveEditorDocumentFromDockState();
+        }
     }
 
     private void RegisterPluginInspector(ContextualDockPanelHost host)
+        => host.Register(new ContextualPanelDefinition
+        {
+            Role = EditorPanelRole.Inspector,
+            DocumentKind = EditorDocumentKind.PluginAsset,
+            Title = "Inspector",
+            ContentFactory = GetOrCreatePluginInspectorContent,
+            Refresh = _ => RefreshPluginInspector(),
+        });
+
+    private MGElement GetOrCreatePluginInspectorContent()
     {
+        _pluginInspectorView ??= new MGContentPresenter(_mainWindow);
+        RefreshPluginInspector();
+        return _pluginInspectorView;
     }
+
+    private void RefreshPluginInspector()
+        => _pluginInspectorView?.SetContent(_activePluginDocument?.GetInspectorContent(_mainWindow) ?? new MGSpacer(_mainWindow, 0, 0));
 
     /// <summary>False when the project has no plugin: its gameplay assembly is then rebuilt alone.</summary>
     /// <param name="ready">True when the plugins are the ones of the current sources.</param>
