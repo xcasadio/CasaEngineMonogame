@@ -39,7 +39,7 @@ Living tracker of the documentation of CasaEngine: one row per system, updated i
 | S23 | Dialogue and bitmap fonts | `dialogue-and-fonts` | in use | incomplete | n/a | incomplete | n/a |  | — | none | [review](audits/retrodoc-review-dialogue-and-fonts.md) | — | — |
 | S24 | UI screens | `ui-screens` | partial | incomplete | incomplete | incomplete | missing |  | `screen-editor`, `ui-screen-commands` | none | [review](audits/retrodoc-review-ui-screens.md) | — | part of the API throws `NotImplementedException` (audit, section 6.2) |
 | S25 | AI: navigation and steering | `ai-navigation` | in use | incomplete | n/a | missing | n/a |  | — | suspected | [review](audits/retrodoc-review-ai-navigation.md) | — | grid pathfinding is exercised; steering was found with neither test nor demo |
-| S26 | AI: decision and learning | `ai-decision` | unverified | incomplete | n/a | n/a | n/a |  | — | none | — | — | neither test nor demo found by the audit |
+| S26 | AI: decision and learning | `ai-decision` | unverified | incomplete | n/a | n/a | n/a |  | — | none | [review](audits/retrodoc-review-ai-decision.md) | — | neither test nor demo found by the audit |
 | S27 | Core utilities | `core-utilities` | partial | missing | n/a | n/a | n/a |  | — | none | — | — | part of the API throws `NotImplementedException` (audit, section 6.2) |
 | S28 | Editor shell | `editor-shell` | in use | n/a | incomplete | incomplete | n/a |  | — | none | — | — | incomplete-implementation markers (audit, section 6.2) |
 | S29 | World editing | `world-editing` | in use | n/a | incomplete | missing | missing |  | — | none | — | — | incomplete-implementation markers (audit, section 6.2) |
