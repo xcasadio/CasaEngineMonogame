@@ -22,6 +22,7 @@ Windows > Editor Preferences docks the panel, or brings it to the front (see [ed
 | 3D viewport | "Fly speed follows the pivot distance" (check box) | `camera_3d.fly_speed_follows_distance` |
 | 3D viewport | "Field of view rate (deg/s)" | `camera_3d.field_of_view_rate_degrees` |
 | 3D viewport | "Click / drag threshold (px)" | `camera_3d.drag_threshold_pixels` |
+| 3D viewport | "Near plane (units)" | `camera_3d.near_plane` |
 | 3D viewport | "Invert Y (look and orbit)" (check box) | `camera_3d.invert_y` |
 | 2D viewport | "Pan speed" | `camera_2d.pan_speed` |
 | 2D viewport | "Zoom steps per notch" | `camera_2d.zoom_steps_per_notch` |
@@ -48,6 +49,7 @@ Windows > Editor Preferences docks the panel, or brings it to the front (see [ed
     "fly_speed_wheel_factor": 1.25,
     "field_of_view_rate_degrees": 45.0,
     "drag_threshold_pixels": 4.0,
+    "near_plane": 0.1,
     "invert_y": false,
     "fly_speed_follows_distance": true
   },
@@ -75,6 +77,7 @@ Windows > Editor Preferences docks the panel, or brings it to the front (see [ed
 | `camera_3d.fly_speed_follows_distance` | The fly speed is multiplied by the pivot distance divided by 10, so the fly keeps its scale in a world with large units (ADR-0275). False: a fixed speed in units per second. A check box of the panel. | true | — |
 | `camera_3d.field_of_view_rate_degrees` | Z / C field-of-view change, degrees per second. | 45 | 5 – 180 |
 | `camera_3d.drag_threshold_pixels` | Pointer travel that turns a left press into a camera drag. | 4 | 1 – 20 |
+| `camera_3d.near_plane` | Distance under which the 3D views cut what they draw, in units. A smaller value lets the camera come closer to an object, but two almost coplanar surfaces far away can flicker. The camera of the game keeps its own near plane. | 0.1 | 0.01 – 10 |
 | `camera_3d.invert_y` | Inverts look and Alt orbit. | false | — |
 | `camera_2d.pan_speed` | 2D pan multiplier (1 = the world follows the cursor). | 1 | 0.1 – 10 |
 | `camera_2d.zoom_steps_per_notch` | 2D zoom steps per wheel notch. | 1 | 1 – 5 |

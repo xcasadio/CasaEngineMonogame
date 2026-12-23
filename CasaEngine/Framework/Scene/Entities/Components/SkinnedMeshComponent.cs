@@ -62,7 +62,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
     private float _dissolveEdgeWidth;
     private float _dissolveNoiseCells = SkinnedDissolve.DefaultNoiseCells;
 
-    // Texture flipbooks (ADR-0396, ADR-0397): definitions and their playing states, one random generator per component, and the
+    // Texture flipbooks (ADR-0415, ADR-0416): definitions and their playing states, one random generator per component, and the
     // model whose meshes the states point at.
     private readonly List<SkinnedMeshTextureFlipbook> _textureFlipbooks = new();
     private readonly List<TextureFlipbookPlayer> _textureFlipbookPlayers = new();
@@ -287,14 +287,14 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
     public SkinnedBlendLayering BlendLayering { get; set; }
 
     /// <summary>
-    /// The texture flipbooks of this component (ADR-0396, ADR-0398), in declaration order: the index of a flipbook is its
+    /// The texture flipbooks of this component (ADR-0415, ADR-0398), in declaration order: the index of a flipbook is its
     /// position here. Read from <c>texture_flipbooks</c>; set by code with <see cref="AddTextureFlipbook"/>.
     /// </summary>
     [Browsable(false)]
     public IReadOnlyList<SkinnedMeshTextureFlipbook> TextureFlipbooks => _textureFlipbooks;
 
     /// <summary>
-    /// Seed of the random generator that draws the holds of the flipbooks of this component (ADR-0397); null (the default)
+    /// Seed of the random generator that draws the holds of the flipbooks of this component (ADR-0416); null (the default)
     /// uses a seed drawn when the component was created. Setting it makes a new generator and draws the hold of every
     /// flipbook again, in declaration order, without changing their frame or time.
     /// </summary>

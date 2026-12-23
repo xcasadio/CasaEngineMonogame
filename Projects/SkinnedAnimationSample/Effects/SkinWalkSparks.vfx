@@ -1,0 +1,45 @@
+{
+  "id": "2babd6ea-6f0d-5b28-bd03-76a3ef33b751",
+  "name": "SkinWalkSparks",
+  "type": "VisualEffectAsset",
+  "version": 7,
+  "schema_version": 7,
+  "duration_seconds": 2.0,
+  "bone_walks": {
+    "sparks": {
+      "target": "$actor",
+      "law": "uniform"
+    }
+  },
+  "elements": [
+    {
+      "type": "particles",
+      "name": "Spark 1",
+      "particle": "e1dea50d-9f72-4fa8-9d3e-80602d6887a2",
+      "anchor": {
+        "target": "$actor",
+        "bone_walk": "sparks"
+      }
+    },
+    {
+      "type": "particles",
+      "name": "Spark 2",
+      "start_seconds": 0.4,
+      "particle": "e1dea50d-9f72-4fa8-9d3e-80602d6887a2",
+      "anchor": {
+        "target": "$actor",
+        "bone_walk": "sparks"
+      }
+    },
+    {
+      "type": "particles",
+      "name": "Spark 3",
+      "start_seconds": 0.8,
+      "particle": "e1dea50d-9f72-4fa8-9d3e-80602d6887a2",
+      "anchor": {
+        "target": "$actor",
+        "bone_walk": "sparks"
+      }
+    }
+  ]
+}

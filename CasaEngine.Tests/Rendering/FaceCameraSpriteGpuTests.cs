@@ -14,7 +14,7 @@ using Xunit;
 namespace CasaEngine.Tests.Rendering;
 
 /// <summary>
-/// ADR-0403 on a real device: a static sprite turned edge-on to a tilted camera far from the origin is drawn facing it in the
+/// ADR-0417 on a real device: a static sprite turned edge-on to a tilted camera far from the origin is drawn facing it in the
 /// mode, on the plain path and on the screen texel path, through <c>World.Draw</c> and a flush, read back; its bounding box
 /// keeps it in the frame where the box of its own orientation would cull it. The depth path is covered by
 /// <see cref="PerLayerResolutionGpuTests"/>.

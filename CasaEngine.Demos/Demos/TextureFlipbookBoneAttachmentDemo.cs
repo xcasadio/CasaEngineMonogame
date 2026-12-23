@@ -16,7 +16,7 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CasaEngine.Demos.Demos;
 
 /// <summary>
-/// Texture flipbooks and bone attachments of skinned meshes (ADR-0396 to ADR-0400). The model is the rigid-part character with a
+/// Texture flipbooks and bone attachments of skinned meshes (ADR-0415, ADR-0416 and ADR-0398 to ADR-0400). The model is the rigid-part character with a
 /// texture: its head front shows the 16 x 16 texel region at the top left of a 64 x 32 texture, and three faces are stored side by
 /// side in that texture (eyes open, half closed, closed). Each character plays a blink flipbook on that region: half closed, closed,
 /// half closed, open, then the open face is held for a random time; each component draws its holds from its own seed.
@@ -26,7 +26,7 @@ namespace CasaEngine.Demos.Demos;
 /// hand is an attachment that follows the whole bone, and a child entity, a small copy of the character, names it with
 /// <see cref="Entity.ParentAttachmentName"/>: it turns with the arm. The left character also turns on itself; a third attachment on
 /// its right hand takes its rotation and scale in world space (ADR-0402), and a child entity under it carries a sprite drawn facing
-/// the camera (ADR-0403), placed above the hand along the up axis of the world. The right character, a second instance of the same model, loops "Sway" and starts its flipbook
+/// the camera (ADR-0417), placed above the hand along the up axis of the world. The right character, a second instance of the same model, loops "Sway" and starts its flipbook
 /// later, so the two blink independently.
 /// </summary>
 /// <remarks>

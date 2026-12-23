@@ -31,4 +31,4 @@ How modern engines do it: Unreal `USceneComponent::bAbsoluteRotation` ("If Relat
 - Limits: the additive `Position`, `Orientation` and `Scale` getters of `SceneComponent` do not compose rotations, so a child of an attachment whose world rotation is not the identity reads a wrong `Position` (the world matrices, used to draw, are right); the decomposed scale of a chain that mixes rotation and non-uniform scale is not exact (shear), only for a scale channel that is not in world space.
 - A world rule on every `SceneComponent` (Unreal's flags on any component, Godot's `top_level`) is not done; it can be proposed when another component needs it.
 
-See also: ADR-0399, ADR-0400, ADR-0403.
+See also: ADR-0399, ADR-0400, ADR-0417.

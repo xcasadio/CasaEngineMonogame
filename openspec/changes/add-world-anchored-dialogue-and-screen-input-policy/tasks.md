@@ -19,7 +19,7 @@ Changement proposé le 2026-12-23, approuvé et lancé par l'auteur le 2026-12-2
   - **Tests existants de la boîte** : `CasaEngine.Tests/Dialogue/DialogueScreenLayoutTests.cs` (bureau sans affichage, `BuildWindow` puis `desktop.Update`) et `CasaEngine.Tests/Dialogue/DialogueScreenReplacementTests.cs`.
   - **Balisage de la ligne.** `[speed=10]` donne un attribut `speed` dont la propriété `speed` est un `int` ou un `float` selon l'écriture (`YarnLineTextParser.BuildAttributes`, `CasaEngine/Framework/Dialogue/Yarn/YarnLineTextParser.cs:63-80`).
 - [x] ✅ 1.2 Écrire les ADR des décisions 1 à 7 du design (skill `adr`, modèle `docs/decisions/template.md`, section « How modern engines do it », statut `Proposed`) et mettre à jour `docs/decisions/README.md`. Validation : `bash Tools/check-docs.sh --strict` sans violation.
-  Fait : ADR-0391 à ADR-0395 (`Proposed`), index mis à jour. `check-docs.sh --strict` dépasse 10 min même avec `--only` : liens relatifs des cinq ADR et de l'index vérifiés à la main (tous présents).
+  Fait : ADR-0391 à ADR-0394 et ADR-0414 (`Proposed`), index mis à jour. `check-docs.sh --strict` dépasse 10 min même avec `--only` : liens relatifs des cinq ADR et de l'index vérifiés à la main (tous présents).
 
 ## 2. Politique d'entrée de tout écran
 

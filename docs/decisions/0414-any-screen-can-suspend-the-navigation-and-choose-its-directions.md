@@ -1,4 +1,4 @@
-# ADR-0395: Any screen can suspend the navigation and choose its directions
+# ADR-0414: Any screen can suspend the navigation and choose its directions
 
 - **Status**: Accepted
 - **Date**: 2026-12-23

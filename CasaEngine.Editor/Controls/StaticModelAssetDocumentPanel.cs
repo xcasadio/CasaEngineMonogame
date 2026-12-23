@@ -131,6 +131,7 @@ internal sealed class StaticModelAssetDocumentPanel : IDisposable
             {
                 EnablePreviewSelection = true,
                 EnablePreviewGizmo = false,
+                PreviewSubject = () => _viewport.ModelEntity,
             };
             _viewportContent = _viewportPanel.CreateContent();
             _viewportPanel.SetWorldOverride(_viewport.GetOrCreatePreviewWorld());
