@@ -100,7 +100,7 @@ En parallèle : 1.2 et 2.1 ; puis 2.2, 2.3 et 3.1 ; puis 3.2 et 4.1. La tâche 5
 
   > Validation (2026-12-23) : `dotnet build CasaEngine.MonoGame.sln` : 0 erreur. Tests Splines : 161 réussis sur 161. Correction technique : avec une corde par valeur de la table, une courbe de Bézier très tournante du test dépassait la tolérance (1,7e-4). La table garde 64 valeurs par segment, mais chacune est mesurée sur deux cordes, soit 128 cordes par segment ; la tolérance de 1e-4 est alors tenue.
 
-- [ ] ⏳ 2.3 Ajouter `SplitSegment` et `ComputeSmoothTangents` (design, décision 5).
+- [x] ✅ 2.3 Ajouter `SplitSegment` et `ComputeSmoothTangents` (design, décision 5).
 
   Validation, `CasaEngine.Tests/Splines/SplineSplittingTests.cs` :
   - en Bézier et en linéaire, la courbe garde sa forme à une tolérance donnée ;
@@ -111,6 +111,8 @@ En parallèle : 1.2 et 2.1 ; puis 2.2, 2.3 et 3.1 ; puis 3.2 et 4.1. La tâche 5
 
   Build moteur et tests Splines verts.
   Commit : `feat(splines): split segments and compute smooth tangents`
+
+  > Validation (2026-12-23) : `dotnet build CasaEngine.MonoGame.sln` : 0 erreur. Tests Splines : 172 réussis sur 172.
 
 ## 3. Asset (lot C)
 
@@ -160,7 +162,7 @@ En parallèle : 1.2 et 2.1 ; puis 2.2, 2.3 et 3.1 ; puis 3.2 et 4.1. La tâche 5
 
 ## 5. Démo et documentation (lots E et F)
 
-- [ ] ⏳ 5.1 Ajouter `SplineDemo` à `CasaEngine.Demos`, enregistrée en dernier pour ne déplacer aucun index. Le fichier est `Content/Splines/demo.spline`, copié par le `.csproj`. La démo montre :
+- [ ] 🧪 5.1 Ajouter `SplineDemo` à `CasaEngine.Demos`, enregistrée en dernier pour ne déplacer aucun index. Le fichier est `Content/Splines/demo.spline`, copié par le `.csproj`. La démo montre :
   - une courbe fermée tracée en lignes, avec une plage d'une autre couleur et des marqueurs ;
   - un cube qui la suit à vitesse constante, en unités par seconde, et dont la taille suit un canal ;
   - une action maintenue qui déplace un point dans une session : la ligne suit tout de suite, les bornes posées le long de la courbe ne sont replacées qu'à la validation ; une seconde action annule.
@@ -169,6 +171,8 @@ En parallèle : 1.2 et 2.1 ; puis 2.2, 2.3 et 3.1 ; puis 3.2 et 4.1. La tâche 5
 
   Validation : `CasaEngine.Tests/Splines/SplineDemoDataTests.cs` (le fichier se charge et se réécrit à l'identique), `DemoInputConfigurationTests` et `DemoMainMenuTests` verts. Build moteur. Démo lancée, observations notées ici. La tâche reste 🧪 tant que l'auteur ne l'a pas vue.
   Commit : `feat(demos): add the spline demo`
+
+  > Validation (2026-12-23) : `dotnet build CasaEngine.MonoGame.sln` : 0 erreur. Tests Splines, `DemoInputConfigurationTests` et `DemoMainMenuTests` : 199 réussis sur 199. Démo lancée quatre fois avec capture, code de sortie 0, aucune erreur ni alerte dans `log.txt`. Observé sur les captures : la courbe, la plage orange, les deux marqueurs et le cube qui change de taille ; pendant le geste, la ligne suit le point et les bornes restent sur l'ancien tracé ; après validation, les bornes sont sur le nouveau tracé ; après annulation, le point revient à (5 ; 1 ; -4,5) et le tracé est celui du départ. Les gestes ont été joués par la variable `CASAENGINE_SPLINE_DEMO_SAMPLE` (`hold`, `commit`, `cancel`), ajoutée à la démo comme dans les autres. Reste à faire : l'auteur essaie Espace et C (ou A et X) et regarde le cube avancer.
 
 - [ ] ⏳ 5.2 Écrire ADR-0391 (modèle de données, marqueurs, format, écriture exacte des `float`) et ADR-0392 (révision, session d'édition, instance partagée et `RuntimeSpline`), avec le skill `adr`. Statut `Proposed`. Mettre à jour `docs/decisions/README.md`.
 
