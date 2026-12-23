@@ -284,7 +284,7 @@ Notations : piste à n / d images par seconde (`numerator`, `denominator`, entie
 - Commit : `docs(tasks): rebase the cutscene seconds plan on the integrated main`
 - **Fait (2026-12-23)** : base `977287a20` (`main` du moteur intégré avec `origin/main` `2a872be57` et poussé, MGUI `b40f4ceb9`), fusionnée dans la branche par `5348a708b` (seul conflit : la table de `docs/tasks/README.md`, résolue en gardant les deux côtés). Inventaire relancé et relu entrée par entrée ; `fichier:ligne` mis à jour pour A à G. Écarts trouvés : D2 et D3 migrés par l'intégration ; D1 reste (`WaitFramesCutsceneActionData`, que la recherche à bornes de mot des deux côtés manquait : recherche de la validation globale corrigée) ; 19 fichiers de test à convertir au lieu de 31 ; G12 inchangé (11 fichiers) ; cadences relevées (piste et vidéo du sample à 15 images par seconde, égales) ; les deux `.cameratrack` du sample sont produits par un générateur de test comparé octet pour octet, ce que T3.1 suit désormais. ADR : ADR-0392 et ADR-0393 pour ce chantier ; ADR-0391 pour BelowUI ; ADR-0388 pour le fondu au pas ; numéros locaux cités décalés de +27 (0321 → 0348, 0323 → 0350, 0325 → 0352), ceux d'`origin` (0340, 0341, 0343, 0344) inchangés. Lancement de l'auteur noté en tête. Documentation seulement : pas de build ni de tests requis ; portage Python de `check-docs` : 826 fichiers, 2471 liens, 0 violation (sous-modules MGUI et NvgSharp initialisés dans le worktree depuis les objets locaux).
 
-### ⏳ T0.2 — Tests de caractérisation
+### ✅ T0.2 — Tests de caractérisation
 
 - Objectif : fixer, avant tout changement, ce que donnent aujourd'hui les durées et les clés en images, pour prouver ensuite que les mises à niveau ne changent rien.
 - Fichiers : `CasaEngine.Tests/Cutscenes/CutsceneSecondsEquivalenceTests.cs`, `CasaEngine.Tests/Cutscenes/StepsForPrecisionTests.cs`, `CasaEngine.Tests/Video/CameraTrackSecondsEquivalenceTests.cs` (nouveaux).
@@ -295,6 +295,10 @@ Notations : piste à n / d images par seconde (`numerator`, `denominator`, entie
   4. Écrire les écarts mesurés sous la tâche.
 - Validation : `dotnet test --filter` des nouveaux tests ; ils décrivent l'état d'aujourd'hui (les cas d'écart sont marqués comme tels).
 - Commit : `test(cutscenes): characterize frame-counted durations and camera track keys`
+- **Fait (2026-12-23)** : `StepsForPrecisionTests` (3 tests), `CutsceneSecondsEquivalenceTests` (4 tests, 26 cas du monde), `CameraTrackSecondsEquivalenceTests` (3 tests, 45 cas pilotés, 16 autonomes, 5 cadences de vidéo) : 119 cas, tous verts. Suite complète sans `--no-build` : 15 163 / 15 163, 0 échec. Écarts mesurés aujourd'hui :
+  - **Directeur piloté** : `WaitFrames` N et `Wait` (float) N / R finissent au même pas pour N ∈ {0, 1, 2, 59, 60, 61, 3600} et R ∈ {15, 24, 25, 30, 50, 60} ; `StepsFor` donne N jusqu'à 30 727 (R = 15, 30, 60), 49 152 (24), 25 613 (25, 50), et N + 1 juste au-dessus ; à 25 614 pas, `Wait` dure un pas de plus à R = 25 et 50, comme prévu.
+  - **Directeur du monde** (166 667 ticks, puis fl32(1/60)) : `WaitFrames` et `FadeScreenFrames` tiennent leur contrat (action suivante à la mise à jour N + 1, fondu fini à N). `Wait` N / 60 finit une mise à jour plus tard pour N ∈ {692, 964, 3600} (les deux deltas) et N ∈ {109, 241} (fl32(1/60)) ; le `FadeScreen` explicite finit, et l'action suivante démarre, une mise à jour plus tard pour N ∈ {241, 692, 964, 3600} (ticks) et N ∈ {60, 109, 241, 692, 964, 3600} (fl32(1/60)). **L'alpha diffère d'au plus 1 (un pas de l'alpha 8 bits)** à quelques mises à jour (au plus 7 pour un N), même quand les fins coïncident : le delta n'est pas exactement 1/60 et les deux rampes arrondissent différemment ; ce n'est pas un écart d'accumulation, et T1.5 le garde (tolérance de 1 sur l'alpha, fins et débuts sans écart).
+  - **Pistes caméra** : le code v1 suit exactement la règle rationnelle (apparition de la clé f au pas ⌈f d S / n⌉, fin au pas ⌈(L + 1) d S / n⌉ − 1 ; en autonome, mise à jour ⌈f d / (n δ)⌉ et fin à ⌈(L + 1) d / (n δ)⌉), position lue dans le composant, arrondi `double` de `PositionAtStep` compris (R12) : **aucun écart** pour n / d ∈ {15, 24, 30, 60, 30000/1001}, S ∈ {15, 30, 60}, `step`, `linear` et `hermite`, ni en autonome aux deux deltas jusqu'à la clé 899 (3600 mises à jour à 15 images par seconde). Les 216 000 mises à jour restent à T1.7. Sur l'horloge d'une vidéo, la clé de chaque image est déjà fixée par `CameraTrackComponentGpuTests` ; les instants des images, en `double`, sont à plus d'une microseconde les uns des autres jusqu'à 216 000 images pour les cinq cadences (argument de R12).
 
 ### ⏳ T0.3 — Deux ADR (ADR-0392 et ADR-0393)
 
@@ -349,7 +353,7 @@ Notations : piste à n / d images par seconde (`numerator`, `denominator`, entie
 
 - Objectif : D8.
 - Fichiers : `CasaEngine/Framework/Scripting/Coroutines/WaitForSeconds.cs`, `CasaEngine/Framework/Rendering/ScreenEffects/ScreenEffectService.cs` (accumulation interne en `double`, fin à 10⁻⁶ s près) ; tests.
-- Validation : cas de T0.2 étape 2 sans écart, aux deux deltas, jusqu'à N = 3600 pour la rampe et 216 000 pour `Wait` ; tests d'allocation existants ; build ; tests.
+- Validation : cas de T0.2 étape 2 sans écart de mise à jour de fin ni de début de l'action suivante, aux deux deltas, jusqu'à N = 3600 pour la rampe et 216 000 pour `Wait` ; l'alpha reste à 1 près de celui de `FadeScreenFrames`, comme mesuré en T0.2 ; tests d'allocation existants ; build ; tests.
 - Commit : `fix(coroutines): accumulate second waits and screen fade ramps in double precision`
 
 ### ⏳ T1.6 — `.cameratrack` version 2 et mise à niveau v1 au chargement
