@@ -1,7 +1,7 @@
 # Particles architecture
 
 > **Status:** Implemented
-> **Verified against:** `bbb01da66`
+> **Verified against:** `bbb01da66`; format version 7 and the HDR colour keys against `ee5e82177`
 > **Verification:** code, manual check missing
 > **Summary:** How a `.particle` asset becomes quads on screen: the authoring types, the per-emitter runtime pools, the packet extraction and sort, `ParticleRendererComponent`, the serialization and its version handling, who owns what, and the defects of the review that sit in these paths.
 > **Code:** `CasaEngine/Framework/Particles/` (`Authoring/`, `Runtime/`, `Rendering/`, `Serialization/`), `CasaEngine/Framework/Scene/Entities/Components/ParticleSystemComponent.cs`, `CasaEngine/Framework/Application/Components/ParticleRendererComponent.cs`, `CasaEngine/Framework/Assets/Loaders/ParticleEffectAssetLoader.cs`, `CasaEngine/Framework/Rendering/DefaultViewPipeline.cs`
@@ -131,9 +131,9 @@ No C# event declared in the system. Hot reload is a direct call: `CasaEngineGame
 
 Writer and reader: `ParticleEffectAssetJsonSerializer` (`Save`, `Load`). The key tables are in [../engine/particle-system-features.md](../engine/particle-system-features.md#serialization) and [../engine/particles.md](../engine/particles.md#the-particle-file). Facts about versions:
 
-- `Save` writes `version` and `schema_version` with the lowest version that holds the content, from 2 to 6, whatever `asset.Version` is.
-- `Load` reads `version` (absent: `LegacyWriteVersion`, 2), asks `CanMigrate` (`0 < version <= CurrentVersion`, 6), throws `InvalidOperationException` naming the version, not the file, when it refuses, rewrites both headers of the `JObject` it is given to `max(version, 2)` (the caller's node is modified in place) and sets `asset.Version` to 6.
-- There is no transformation between versions. A key that needs a higher version than the file declares throws `JsonSerializationException` with its path. The public `MigrateToCurrent` rewrites the headers to 6 and is not called by `Load`.
+- `Save` writes `version` and `schema_version` with the lowest version that holds the content, from 2 to 7, whatever `asset.Version` is.
+- `Load` reads `version` (absent: `LegacyWriteVersion`, 2), asks `CanMigrate` (`0 < version <= CurrentVersion`, 7), throws `InvalidOperationException` naming the version, not the file, when it refuses, rewrites both headers of the `JObject` it is given to `max(version, 2)` (the caller's node is modified in place) and sets `asset.Version` to 7.
+- There is no transformation between versions. A key that needs a higher version than the file declares throws `JsonSerializationException` with its path. The public `MigrateToCurrent` rewrites the headers to 7 and is not called by `Load`.
 - Effect on files (silent version 1, absent version read as 2, default flipbook, D12): [../engine/particles.md#versions](../engine/particles.md#versions). The serializer tests (`ParticleEffectAssetJsonSerializerTests`) have changed since the review and were not reread.
 - Most other keys fall back to their default without a message (the newer modules check theirs and throw with the path); an emitter that is not a JSON object is skipped; a missing `emitters` array leaves the asset empty (D2).
 - `GetEnum` of `JsonHelper` throws on an unknown enum name without the key (the review records this under the assets system, D1 of its review).
