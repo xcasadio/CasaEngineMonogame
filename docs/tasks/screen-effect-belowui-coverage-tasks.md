@@ -8,9 +8,30 @@ Besoin, décrit de façon générique d'après la demande du coordinateur du 202
 
 **État : approuvé par le coordinateur en l'absence de l'auteur, 2026-12-23, sur SCREEN-EFFECT-BELOWUI-PV.** La vérification indépendante du plan (SCREEN-EFFECT-BELOWUI-PV, commit du plan `7918b5717`) a rendu « APPROVE avec réserves » ; les réserves R1 à R7 sont appliquées dans ce fichier telles qu'écrites ; O1 à O6 sont pris à leur recommandation (O1 en A avec le fait corrigé de R1, O5 seulement si le protocole de R4 mesure un écart). Le lancement est donné par la même approbation ; exécution dans l'ordre du plan.
 
+**État depuis le 2026-12-23 : amendé par la décision de l'auteur sur R1 (ci-dessous), en attente d'une nouvelle vérification indépendante.** T0.1 et T0.2 sont faits (caractérisation, inchangée par la décision). Aucune tâche à partir de T0.3 ne démarre avant la vérification du plan amendé et l'accord du coordinateur. Ce qui suit dans ce fichier est le plan amendé ; là où un passage d'avant l'amendement contredit la section « Décision de l'auteur », la section l'emporte.
+
+## Décision de l'auteur du 2026-12-23 sur R1 (ordre explicite des couches d'écran)
+
+Transmise par le coordinateur le 2026-12-23, texte cité mot pour mot :
+
+> « The author is back and decided on R1 (2026-12-23): explicit sort order, as in Godot (CanvasLayer.layer) or Unity (sortingOrder). Screen-space layers (the BelowUI veil, the screen-space 2D layer of Renderer2DComponent, the UI) get an editable order. By default the veil sits above the scene and below the UI, and a screen-space 2D layer chooses above or below the veil; the existing demos keep their current look. This replaces 'O1 A with Renderer2D veiled' and 'a HUD above a fade goes through UIView' as the rule. »
+
+Et, du même jour, sur les cutscenes :
+
+> « The author decided (2026-12-23) that WaitFrames, FadeScreenFrames and every other frame-counted cutscene action or key will be removed from the engine: sequences work in seconds, as in modern engines. An engine plan (chantier/cutscene-seconds) is being written; old files will be upgraded on load, and the game converter will write seconds in a separate game plan. Do not add new uses of frame-counted actions or keys in your work; where you need one now, use the seconds-based form if it exists, else keep the existing use unchanged and list it in your report. »
+
+Références modernes : `CanvasLayer.layer` de Godot (https://docs.godotengine.org/en/latest/classes/class_canvaslayer.html : la scène 2D par défaut est à 0, une couche d'indice plus haut est dessinée au-dessus) ; `Canvas.sortingOrder` d'Unity (https://docs.unity3d.com/ScriptReference/Canvas-sortingOrder.html : un entier, un canvas d'ordre plus haut est dessiné au-dessus des canvas d'ordre plus bas de la même couche de tri).
+
+Ce que la décision change dans ce plan :
+
+- **Remplacé** : « option A avec la file de `Renderer2DComponent` voilée sous une caméra qui n'est pas 2D » (ancien O1, D2) et « un HUD au-dessus d'un fondu passe par `UIView` » (R1, ancien écart d'« Équivalent moderne »). La règle devient : les couches d'écran d'une vue sont triées par un **ordre explicite**, entier, modifiable.
+- **Gardé** : la place de la phase (option A, dans la composition de la vue, après la scène, après le tonemap pour un pipeline à phase de scène, R3) ; la vue active seulement (O3) ; le chemin 2D d'aujourd'hui pour le cas par défaut (O2) ; la correction d'`AboveUI` mesurée (O5, écart mesuré en T0.1) ; la démo nouvelle (O6).
+- **Ajouté** : un ordre par couche d'écran et ses valeurs par défaut, le passage de la file de `Renderer2DComponent` dans cette phase, une clé optionnelle d'ordre sur l'action d'écran UI `fade_screen`, les tests, la migration (aucune : contenu existant inchangé), la doc, le texte de l'ADR-0364.
+- **Cutscenes** : aucune clé n'est ajoutée à `FadeScreenFrames` (action comptée en images). L'action en secondes `FadeScreen` n'a pas de clé `layer` aujourd'hui (`FadeScreenCutsceneActionData.cs`). L'ordre du voile dans une cutscene est donc renvoyé au plan `chantier/cutscene-seconds` (O8). Usage compté en images gardé tel quel et signalé : l'état `wipe` de la démo de T0.1 appelle `ScreenEffectService.StartFadeFrames` à 0 image, seule API du service qui pose un volet (aucune forme en secondes).
+
 Réserves appliquées :
 
-- **R1** : `Renderer2DComponent` est une couche 2D en espace écran (`SpriteBatch.Begin` sans matrice, `Renderer2DComponent.cs:142-147`), citée par 18 fichiers de démos et par `NavigationDebugDraw2D`. Sous une caméra qui n'est pas 2D, l'option A voile ce que sa **file** contient (`DrawSprite`, `DrawText`, `DrawLine`, vidés dans le pipeline) ; l'écart est écrit dans « Équivalent moderne », dans O1 et dans l'ADR-0364 : un HUD qui doit rester au-dessus d'un fondu passe par `UIView`. T0.1 et T1.3 ont un repère « trace `Renderer2DComponent` en haut à gauche ».
+- **R1** : `Renderer2DComponent` est une couche 2D en espace écran (`SpriteBatch.Begin` sans matrice, `Renderer2DComponent.cs:142-147`), citée par 18 fichiers de démos et par `NavigationDebugDraw2D`. Sous une caméra qui n'est pas 2D, l'option A voile ce que sa **file** contient (`DrawSprite`, `DrawText`, `DrawLine`, vidés dans le pipeline) ; l'écart est écrit dans « Équivalent moderne », dans O1 et dans l'ADR-0364 : un HUD qui doit rester au-dessus d'un fondu passe par `UIView`. T0.1 et T1.3 ont un repère « trace `Renderer2DComponent` en haut à gauche ». **Remplacé par la décision de l'auteur du 2026-12-23** (ordre explicite des couches d'écran, section plus haut) : la file n'est plus voilée par défaut et « un HUD passe par `UIView` » n'est plus la règle ; le repère reste (T0.1, T1.5).
   - **Précision de l'exécutant, 2026-12-23, lue dans le code** : seuls `ColorPipelineDemo.cs:546` (`DrawText`) et `NavigationDebugDraw2D` passent par la file. Les 17 autres fichiers de démos, dont `CutsceneManualClockDemo.cs:243-262`, `CutsceneCameraShotDemo.cs:192-213` et `AnimationBlendDemo.Hud.cs:20-98`, dessinent leur trace avec `Renderer2DComponent.SpriteBatch` dans `Demo.PostDraw`, appelé par `DemosGame.AfterRenderPipeline` (`CasaEngine.Demos/DemosGame.cs:641-649`), lui-même appelé après `RenderPipeline.Render` (`CasaEngine/Framework/Application/CasaEngineGame.cs:879-884`), donc après l'interface : ces traces ne sont voilées ni aujourd'hui ni après ce chantier. La démo de T0.1 porte les deux repères (trace en file, trace en `PostDraw`) pour le mesurer.
 - **R2** : `FrozenFrameDemo` dessine son voile en `AboveUI` (`FrozenFrameDemo.cs:205-206`) : il ne prouve pas l'identité du chemin 2D `BelowUI`. Référence 2D `BelowUI` : `TileMapDemo` et l'état `ortho2d` ; `FrozenFrameDemo` reste une non-régression d'`AboveUI` et de l'image figée.
 - **R3** : « après le tonemap » ne vaut que pour un pipeline `IScenePhaseViewPipeline` avec `SupportsScenePhase` (`RenderPipeline.cs:1135-1136`). `OverlayViewPipeline` (éditeur) ne l'implémente pas : en `LinearHdr` son `Compose` tourne dans la cible HDR, le voile y est tonemappé comme l'interface et doit garder `LinearColorActive` ; il passe aussi au-dessus de la grille et des gizmos. Limites écrites dans T1.2, l'ADR et la doc.
@@ -32,13 +53,14 @@ Ce fichier doit être mis à jour pendant le travail : l'icône au début de cha
 Livrer :
 
 - une **caractérisation** du comportement d'aujourd'hui, sur captures prises par le moteur lui-même (aucune entrée synthétique) dans une démo dédiée : caméra en perspective à plusieurs poses, caméra 2D, pipeline `Legacy` et `LinearHdr`, avec une mesure chiffrée de la part de la vue couverte et de ce qui passe au-dessus du voile ;
-- sous une vue dont la caméra n'est pas une `Camera2dComponent`, le voile `BelowUI` **dessiné en espace écran**, dans un repère qui couvre le rectangle de la vue, au point d'insertion fixé par O1 (après les particules, les lignes 3D, les reflets d'objectif et `Renderer2DComponent`, avant `UIView.Draw()`), en couleurs d'affichage dans le pipeline HDR ;
+- sous une vue dont la caméra n'est pas une `Camera2dComponent`, le voile `BelowUI` **dessiné en espace écran**, dans un repère qui couvre le rectangle de la vue, à son ordre dans la phase des couches d'écran de la vue (amendement du 2026-12-23 : après la scène, les particules, les lignes 3D et les reflets d'objectif ; par défaut sous la couche 2D de `Renderer2DComponent` et sous l'interface), en couleurs d'affichage dans le pipeline HDR ;
+- un **ordre explicite et modifiable** des couches d'écran (voile, couche 2D de `Renderer2DComponent`, interface), avec des valeurs par défaut qui gardent l'aspect d'aujourd'hui, et une clé optionnelle d'ordre sur l'action d'écran UI `fade_screen` ;
 - la **zone d'un volet** (`Coverage`, `WipeEdge`, `GetCoveredArea`) et une **image** (`SetOverlayPicture`) calculées sur le rectangle de la vue, en pixels de sa cible ;
 - sous une caméra 2D, un rendu **identique au pixel** à celui d'aujourd'hui (chemin inchangé, O2), prouvé par captures avant et après ;
 - **aucune allocation** par image une fois l'effet actif, prouvée par test ;
 - les **tests**, la **démo**, la correction de la documentation (`docs/engine/screen-effects.md:272` et §3), l'**ADR-0364**, la **recette de l'auteur sur captures** et une **vérification indépendante**.
 
-Le format des assets, `ScreenEffectService`, les actions de cutscene et d'écran UI, la couche `AboveUI` (sauf O5) et le chemin 2D ne changent pas. Le reste est dans « Hors périmètre ».
+Les actions de cutscene, la couche `AboveUI` (sauf O5) et le chemin 2D par défaut ne changent pas ; `ScreenEffectService` gagne seulement `SortOrder` et l'action UI `fade_screen` une clé optionnelle (amendement du 2026-12-23, D7). Le reste est dans « Hors périmètre ».
 
 ## État vérifié du dépôt (2026-12-23, `main` local `0dbbce38d`)
 
@@ -83,7 +105,7 @@ Ce que le moteur fait donc : le voile `BelowUI` d'une vue sans caméra 2D est un
 
 **Écart assumé (O2)** : sous une caméra 2D, le voile garde son chemin d'aujourd'hui (quad du monde à la passe 750, dans la file des sprites) pour rester identique au pixel ; il y est donc sous les particules, les lignes 3D, les reflets d'objectif et `Renderer2DComponent`, et dans la cible HDR en `LinearHdr`. L'unification des deux chemins est un chantier à part, à décider sur les captures de T0.1.
 
-**Écart assumé (O1, R1)** : sous une caméra qui n'est pas 2D, le voile `BelowUI` couvre ce que la file de `Renderer2DComponent` dessine (API 2D immédiate de bas niveau, pas l'interface du moteur), alors que sous une caméra 2D cette file passe au-dessus du voile. `BelowUI` veut dire « sous le système d'interface » (`UIView`) : un HUD qui doit rester au-dessus d'un fondu passe par `UIView`, comme un canvas de HUD trié au-dessus d'un canvas de fondu (Unity) ou un `CanvasLayer` d'indice plus haut (Godot). Ce qu'un jeu dessine après le pipeline (par exemple `Demo.PostDraw` des démos) n'est voilé dans aucun cas.
+~~Écart assumé (O1, R1)~~ **remplacé par la décision de l'auteur du 2026-12-23** : les couches d'écran d'une vue (le voile, la couche 2D en espace écran de `Renderer2DComponent`, l'interface) portent chacune un **ordre explicite**, comme `CanvasLayer.layer` (Godot) ou `Canvas.sortingOrder` (Unity) ; la plus haute est dessinée au-dessus. Par défaut le voile est au-dessus de la scène et sous l'interface, la couche 2D au-dessus du voile (l'aspect d'aujourd'hui, mesuré en T0.1) ; un jeu qui veut sa couche 2D sous le voile lui donne un ordre plus bas, sans contournement. Ce qu'un jeu dessine après le pipeline (par exemple `Demo.PostDraw` des démos) n'est pas une couche de la vue et n'est voilé dans aucun cas.
 
 **Limite (R3)** : la place « après le tonemap » ne vaut que pour un pipeline de vue qui sépare la scène de l'interface (`IScenePhaseViewPipeline`, `SupportsScenePhase`, `RenderPipeline.cs:1135-1136`). Les vues de l'éditeur (`OverlayViewPipeline`, qui ne l'implémente pas) composent leur interface dans la cible HDR en `LinearHdr` : le voile y est tonemappé comme leur interface, et il passe au-dessus de la grille et des gizmos (`OverlayViewPipeline.RenderUIOverlay`, `:154-162`), comme le voile `AboveUI` aujourd'hui.
 
@@ -103,6 +125,26 @@ Calculer un quad du monde collé au plan proche de la caméra. Il dépend du pla
 
 ## Contrat proposé (option A)
 
+### Ordre des couches d'écran (amendement du 2026-12-23)
+
+Les sous-sections suivantes d'avant l'amendement (« Quel chemin », « Ordre de dessin », « API ») sont lues avec ces règles, qui les remplacent quand elles divergent.
+
+- **Phase des couches d'écran.** `Compose` de la vue dessine une liste triée de couches d'écran, puis les `IPostUIOverlay` (liste inchangée : image figée -100, voile `AboveUI` 0, toujours au-dessus de toutes les couches d'écran). L'interface (`UIView.Draw()`) est une entrée de cette liste, à l'ordre de la vue. Ordre croissant = dessiné plus tard = au-dessus ; à ordre égal, ordre d'inscription, l'interface comptant comme inscrite la première (une couche d'ordre égal à celui de l'interface passe donc au-dessus d'elle).
+- **Ordres nommés** (classe de constantes, nom fixé par l'ADR-0364, proposé `ScreenLayerOrder`) : `Veil` = 100, `Screen2D` = 200, `Interface` = 1000. Entiers signés de 32 bits, sans borne ; des valeurs espacées laissent la place entre deux couches.
+
+| Couche d'écran | Où est porté l'ordre | Valeur par défaut | Modifiable par |
+|---|---|---|---|
+| Voile d'effet d'écran (`ScreenEffectService`) | `ScreenEffectService.SortOrder` (`int?`), nouveau | null : l'ordre vient de `Layer` (`BelowUI` → `Veil` = 100 ; `AboveUI` → chemin `IPostUIOverlay` d'aujourd'hui, inchangé) | code ; clé `sort_order` de l'action UI `fade_screen` (T1.4) ; cutscene : O8 |
+| Couche 2D en espace écran (`Renderer2DComponent`, sa file `DrawSprite`, `DrawText`, `DrawLine`) | `Renderer2DComponent.ScreenLayerOrder` (`int`), nouveau | `Screen2D` = 200 (au-dessus du voile, comme aujourd'hui) | code (composant du jeu, ni sérialisé ni montré par l'éditeur aujourd'hui, O9) |
+| Interface (`UIView.Draw()`) | `RenderView.InterfaceOrder` (`int`), nouveau | `Interface` = 1000 | code (une vue est construite par le code, O9) |
+
+- **Voile, ordre explicite.** `SortOrder` non null : le voile est une couche d'écran à cet ordre, sous toute caméra (2D comprise) et quelle que soit `Layer` (l'ordre explicite l'emporte, écrit dans l'ADR). `Clear` laisse `SortOrder` tel quel, comme il laisse `Layer` (réglage de rendu, pas état du fondu).
+- **Voile, ordre par défaut** (`SortOrder` null, `Layer` = `BelowUI`) : sous une caméra qui n'est pas 2D, couche d'écran à l'ordre 100. Sous une `Camera2dComponent`, chemin d'aujourd'hui (quad du monde à la passe 750, identité au pixel, O2) **tant que l'ordre de la couche 2D est supérieur à 100** ; si un jeu met la couche 2D sous le voile ou à son ordre (ordre ≤ 100), le voile passe lui aussi en couche d'écran à l'ordre 100, pour que l'ordre demandé soit tenu (O7). Le voile d'aujourd'hui en 2D passe déjà sous la couche 2D : l'aspect par défaut ne change pas.
+- **Couche 2D dans la phase.** La file de `Renderer2DComponent` n'est plus vidée dans la boucle des renderers (`Legacy`) ni par `FlushPostTonemapRenderers` (`LinearHdr`), mais à son ordre dans la phase des couches d'écran. Pour les pipelines du jeu rien ne change à l'image par défaut : elle était déjà le dernier renderer (`CasaEngineGame.cs:555-565`) et `FlushPostTonemapRenderers` tourne juste avant `Compose` (`RenderPipeline.cs:1210-1215`). États gardés : test de profondeur en `Legacy` (même cible, même tampon de profondeur à ce moment, à prouver par l'empreinte de l'état `none` avant et après), aucun après le tonemap (contrat d'`IPostTonemapRenderer`). Une seule file pour le jeu, vidée par la première vue qui la dessine, comme aujourd'hui (`Flush` vide la file). Vues de l'éditeur (`OverlayViewPipeline`) : la couche passerait au-dessus de la grille et des gizmos ; l'éditeur ne référence pas `Renderer2DComponent` (lu, aucune occurrence dans `CasaEngine.Editor`), écrit comme limite.
+- **Service de composition fourni par l'hôte.** `EngineRuntimeContext` accepte un `IUICompositionService` (`EngineRuntimeContext.cs:51`) : la phase des couches d'écran est écrite dans une fonction partagée que `DefaultUICompositionService` appelle, et la doc dit qu'un service fourni doit l'appeler à la place de `UIView.Draw()`.
+- **Aucune allocation** : liste préallouée, insertion stable, changement d'ordre par désinscription et réinscription (jamais par image) ; `Compose` en boucle `for`.
+- **Contenu existant** : aucun asset ne porte d'ordre aujourd'hui ; sans clé, `SortOrder` vaut null et chaque couche prend sa valeur par défaut, qui reproduit l'ordre mesuré en T0.1 (voile, puis couche 2D, puis interface, puis image figée et voile `AboveUI`). Aucune migration de fichier.
+
 ### Quel chemin
 
 | Couche | Caméra de la vue active | Chemin |
@@ -119,13 +161,12 @@ Calculer un quad du monde collé au plan proche de la caméra. Il dépend du pla
 |---|---|---|
 | fond, maillages opaques, transparents | scène | cible HDR |
 | sprites du monde, particules, lignes 3D | scène | cible HDR |
-| reflets d'objectif, `Renderer2DComponent` | scène | après le tonemap |
-| **voile `BelowUI`** | **avant `UIView.Draw()`** | **avant `UIView.Draw()`, après le tonemap** |
-| interface (`UIView.Draw()`) | | |
+| reflets d'objectif | scène | après le tonemap |
+| **phase des couches d'écran** (amendement) : voile 100, couche 2D de `Renderer2DComponent` 200, interface 1000, par défaut | **dans `Compose`** | **dans `Compose`, après le tonemap** |
 | `IPostUIOverlay` (image figée -100, voile `AboveUI` 0) | | |
 | passe plein écran à historique (ADR-0288) | après | après |
 
-- Le voile couvre `Renderer2DComponent` sous une caméra qui n'est pas 2D (O1). L'image figée (ADR-0086) reste dessinée après l'interface, au-dessus du voile `BelowUI`, comme aujourd'hui.
+- ~~Le voile couvre `Renderer2DComponent` sous une caméra qui n'est pas 2D (O1).~~ Amendé le 2026-12-23 : la couche 2D est au-dessus du voile par défaut, à l'ordre qu'on lui donne sinon. L'image figée (ADR-0086) reste dessinée après l'interface, au-dessus du voile `BelowUI`, comme aujourd'hui.
 - Profondeur : aucun test (`ignoresDepth: true`, comme aujourd'hui) ; en HDR la profondeur de la scène n'est pas dans la destination.
 - Couleur : quand la vue passe par la cible HDR **et** que son pipeline sépare la scène de l'interface (`Compose` après le tonemap), la destination est en couleurs d'affichage : le repère d'écran pose `LinearColorActive = false` sur l'environnement du cadre. Quand le pipeline ne sépare pas la scène (`OverlayViewPipeline`, R3), `Compose` tourne dans la cible HDR : le cadre garde `LinearColorActive` tel quel, sinon la couleur serait décodée deux fois. Le composant ne voit pas lui-même quel cas s'applique ; la façon de le savoir (par exemple une information posée sur le cadre par `RenderPipeline`) est fixée en T1.2 après lecture et écrite dans l'ADR. À confirmer par la mesure de T0.1 (protocole R4) ; O5 pour `AboveUI`.
 
@@ -139,10 +180,10 @@ Calculer un quad du monde collé au plan proche de la caméra. Il dépend du pla
 
 ### API (additive, nom définitif fixé par l'ADR-0364, O4)
 
-- `IPreUIOverlay` (même signature que `IPostUIOverlay.Draw`), `RenderView.RegisterPreUIOverlay(overlay, order)`, `UnregisterPreUIOverlay`, `PreUIOverlays` (jamais null, tableau vide partagé), même liste préallouée et même insertion stable que les surcouches après l'interface ; `PreUIOverlayOrder.Default` = 0.
-- `DefaultUICompositionService.Compose` : surcouches avant l'interface, puis `UIView.Draw()`, puis surcouches après l'interface.
-- `ScreenEffectComponent` implémente `IPreUIOverlay` de façon explicite (les deux interfaces ont la même méthode `Draw`).
-- Aucun champ sérialisé, aucun changement de `ScreenEffectService`, aucune action de cutscene ou d'écran UI.
+- Amendé le 2026-12-23 (noms proposés, fixés par l'ADR-0364) : interface de couche d'écran `IScreenLayer` (même signature que `IPostUIOverlay.Draw`), `RenderView.RegisterScreenLayer(layer, order)`, `UnregisterScreenLayer`, `ScreenLayers` (jamais null, tableau vide partagé), même liste préallouée et même insertion stable que les surcouches après l'interface ; `RenderView.InterfaceOrder` ; constantes `ScreenLayerOrder.Veil`, `Screen2D`, `Interface`.
+- `DefaultUICompositionService.Compose` : couches d'écran d'ordre inférieur à `InterfaceOrder`, puis `UIView.Draw()`, puis les autres couches d'écran, puis les surcouches après l'interface (inchangées), par une fonction partagée qu'un service de composition fourni peut appeler.
+- `ScreenEffectComponent` implémente `IScreenLayer` de façon explicite (les deux interfaces ont la même méthode `Draw`) ; `Renderer2DComponent` l'implémente aussi.
+- `ScreenEffectService.SortOrder` (`int?`) ; `Renderer2DComponent.ScreenLayerOrder` (`int`) ; clé optionnelle `sort_order` (entier) de l'action UI `fade_screen` (lue par `UIScreenAsset`, écrite par `EditorAssetJsonSerializer`, contrôlée par `DataDrivenScreen`). Aucune action ni clé de cutscene (O8).
 
 ### Allocation
 
@@ -151,14 +192,15 @@ Calculer un quad du monde collé au plan proche de la caméra. Il dépend du pla
 
 ## Décisions verrouillées
 
-Verrouillées par l'approbation du coordinateur du 2026-12-23 (SCREEN-EFFECT-BELOWUI-PV), réserves R1 à R7 appliquées, O1 à O6 à leur recommandation.
+Verrouillées par l'approbation du coordinateur du 2026-12-23 (SCREEN-EFFECT-BELOWUI-PV), réserves R1 à R7 appliquées, O1 à O6 à leur recommandation. D1, D2, D4 et D7 sont amendés par la décision de l'auteur du 2026-12-23 et attendent la vérification du plan amendé.
 
 | Réf | Décision |
 |---|---|
-| D1 | Option A : une phase de surcouches d'écran avant l'interface dans `DefaultUICompositionService.Compose`, atteinte par les trois pipelines de vue ; interface `IPreUIOverlay` et liste à part (O4). |
-| D2 | Sous une caméra qui n'est pas 2D, le voile `BelowUI` est dessiné dans cette phase, en espace écran, sur le rectangle de la vue active seulement (O3), après le tonemap en HDR pour un pipeline à phase de scène (R3) ; `Update` ne le met plus en file. La file de `Renderer2DComponent` passe sous le voile dans ce cas (O1, R1). |
+| D1 | ~~Option A : une phase de surcouches d'écran avant l'interface ; interface `IPreUIOverlay` et liste à part (O4).~~ **Amendé le 2026-12-23 (décision de l'auteur)** : option A, une **phase des couches d'écran triées par un ordre explicite** dans la composition de la vue, atteinte par les trois pipelines de vue ; l'interface y est une entrée à `RenderView.InterfaceOrder` ; les `IPostUIOverlay` restent après, inchangés. Interface de couche d'écran et liste à part (O4, nom fixé par l'ADR-0364 ; `IPreUIOverlay` n'est plus le nom proposé). |
+| D2 | ~~La file de `Renderer2DComponent` passe sous le voile (O1, R1).~~ **Amendé le 2026-12-23** : sous une caméra qui n'est pas 2D, ou avec un ordre explicite, le voile est une couche d'écran à son ordre (100 par défaut), en espace écran, sur le rectangle de la vue active seulement (O3), après le tonemap pour un pipeline à phase de scène (R3) ; `Update` ne le met plus en file. La couche 2D de `Renderer2DComponent` est dessinée à son ordre (200 par défaut, au-dessus du voile, aspect d'aujourd'hui). |
+| D7 | Amendement du 2026-12-23 : ordres par défaut `Veil` = 100, `Screen2D` = 200, `Interface` = 1000 ; `ScreenEffectService.SortOrder` null par défaut (l'ordre vient de `Layer`) ; clé optionnelle `sort_order` de l'action UI `fade_screen`, absente = null ; aucune clé de cutscene dans ce plan (O8) ; aucune migration de fichier. |
 | D3 | Sous une caméra 2D, le chemin d'aujourd'hui est gardé tel quel (O2) ; l'identité au pixel est prouvée par `TileMapDemo` et l'état `ortho2d` (R2). |
-| D4 | Aucune allocation par image (mesure R5) ; API additive ; aucun format d'asset ni service modifié. |
+| D4 | Aucune allocation par image (mesure R5) ; API additive. ~~Aucun format d'asset ni service modifié.~~ Amendé le 2026-12-23 : `ScreenEffectService` gagne `SortOrder`, l'action UI `fade_screen` une clé optionnelle (D7) ; rien d'autre. |
 | D5 | `AboveUI` n'est corrigé que si le protocole de R4 mesure un écart (O5) ; il partage alors la fonction de dessin, avec un test par couche. |
 | D6 | Démo nouvelle sur `main` (O6). |
 
@@ -189,6 +231,7 @@ Verrouillées par l'approbation du coordinateur du 2026-12-23 (SCREEN-EFFECT-BEL
 - `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur.
 - `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : tout passe (un échec connu et sans lien, s'il revient, est relancé seul et écrit).
 - `bash Tools/check-docs.sh --strict` : 0 erreur.
+- Ordre des couches d'écran : avec les valeurs par défaut, les 62 états de T0.1 gardent leur ordre de dessin mesuré (voile, couche 2D, interface) ; avec un ordre explicite, l'ordre demandé est tenu sous les deux types de caméra.
 - Démo `Screen effect coverage demo` : sous chaque pose en perspective, 100 % des points relevés de la vue portent la couleur attendue du voile ; l'étiquette MGUI n'est pas voilée ; en 2D, les pixels sont identiques à ceux d'avant le chantier.
 
 ---
@@ -250,55 +293,80 @@ Grille 16 × 12 de la vue active, part des points qui portent la couleur du voil
 - Fait le 2026-12-23. Fichier nouveau `CasaEngine.Tests/Rendering/ScreenEffects/ScreenEffectComponentBelowUICoverageTests.cs`, sept tests sans périphérique : (1) sous une `Camera2dComponent` de 320 × 240 centrée sur (100, 50), le quad est mis en file à ce centre, à cette taille, à la passe 750, sans test de profondeur ; volet de couverture 0,5 sur chacun des quatre bords (gauche (20, 50) 160 × 240, droite (180, 50) 160 × 240, haut (100, 110) 320 × 120, bas (100, −10) 320 × 120) ; (2) sous une `PerspectiveCameraComponent`, le quad est mis en file à l'origine, à la taille de l'écran (960 × 672) prise pour des unités du monde, marqué dans le code comme le test que T1.2 réécrit ; (3) `Compose` appelle `UIView.Draw()` puis les `IPostUIOverlay`.
 - Validation : tests filtrés 7 réussis ; `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` 14214 réussis, 0 échec ; build de `CasaEngine.MonoGame.sln` et de `CasaEngine.Editor.MonoGame.sln` 0 erreur.
 
-### ⏳ T0.3 — ADR-0364
+### ⚠️ T0.3 — ADR-0364
 
-- Objectif : enregistrer D1 à D4 et les réponses aux points ouverts.
-- Fichiers : `docs/decisions/0364-the-below-ui-screen-veil-draws-in-screen-space.md` (titre définitif à l'écriture), `docs/decisions/README.md`.
-- Étapes : skill `adr` ; contexte (faits de « État vérifié » et mesures de T0.1) ; décision (phase avant l'interface, chemin par type de caméra, repère et zone sur le rectangle de la vue, vue active, couleurs d'affichage pour un pipeline à phase de scène) ; conséquences (écart 2D ; file de `Renderer2DComponent` voilée sous une caméra qui n'est pas 2D, un HUD au-dessus d'un fondu passe par `UIView` ; ce qui est dessiné après le pipeline n'est pas voilé ; vues de l'éditeur : voile tonemappé avec leur interface en `LinearHdr` et au-dessus de la grille et des gizmos, R3 ; image figée au-dessus) ; « See also » ADR-0033, ADR-0034, ADR-0172, ADR-0288. Statut `Proposed`.
-- Validation : `bash Tools/check-docs.sh --strict`.
-- Commit : `docs(decisions): record the screen-space below-UI veil (ADR-0364)`
+- Bloquée jusqu'à la vérification indépendante du plan amendé et l'accord du coordinateur (amendement du 2026-12-23).
+- Objectif : enregistrer D1 à D7 et les réponses aux points ouverts.
+- Fichiers : `docs/decisions/0364-screen-space-layers-of-a-view-have-an-explicit-order.md` (titre définitif à l'écriture), `docs/decisions/README.md`.
+- Étapes : skill `adr` ; contexte (faits de « État vérifié », mesures de T0.1, décision de l'auteur du 2026-12-23 citée) ; décision : phase des couches d'écran de la vue triée par un ordre explicite (Godot `CanvasLayer.layer`, Unity `Canvas.sortingOrder`, URL citées) ; ordres nommés et valeurs par défaut (voile 100, couche 2D 200, interface 1000) ; `SortOrder` du voile, null = ordre venu de `Layer`, explicite l'emporte ; règle du chemin 2D (O2, O7) ; couche 2D de `Renderer2DComponent` dessinée à son ordre ; repère et zone sur le rectangle de la vue ; vue active seulement ; couleurs d'affichage pour un pipeline à phase de scène ; `IPostUIOverlay` toujours après les couches d'écran ; clé `sort_order` de `fade_screen`. Conséquences : contenu existant inchangé, aucune migration ; sous une caméra 2D le voile par défaut reste sous les particules et les lignes 3D (O10) ; ce qui est dessiné après le pipeline n'est pas une couche ; vues de l'éditeur (R3, et la couche 2D au-dessus de la grille et des gizmos) ; un service de composition fourni par l'hôte doit appeler la phase ; ordre du voile dans une cutscene renvoyé au plan des cutscenes en secondes (O8) ; écart d'`AboveUI` corrigé (O5). « See also » ADR-0033, ADR-0034, ADR-0107, ADR-0172, ADR-0288. Statut `Proposed`.
+- Validation : `bash Tools/check-docs.sh --strict` (ou son portage Python, écrit dans la note).
+- Commit : `docs(decisions): record the explicit order of a view's screen-space layers (ADR-0364)`
 
-## Phase 1 — Voile en espace écran
+## Phase 1 — Couches d'écran ordonnées et voile en espace écran
 
-### ⏳ T1.1 — Phase de surcouches avant l'interface
+### ⏳ T1.1 — Phase des couches d'écran ordonnées
 
-- Objectif : `IPreUIOverlay`, inscription sur `RenderView`, appel dans `DefaultUICompositionService.Compose` avant `UIView.Draw()`.
-- Fichiers : `CasaEngine/Framework/Rendering/IPreUIOverlay.cs` et `PreUIOverlayOrder.cs` (nouveaux, noms selon O4), `CasaEngine/Framework/Rendering/RenderView.cs`, `CasaEngine/Framework/Rendering/DefaultUICompositionService.cs`, tests.
+- Objectif : interface de couche d'écran, inscription ordonnée sur `RenderView`, `InterfaceOrder`, constantes d'ordre, phase dans `Compose`.
+- Fichiers : `CasaEngine/Framework/Rendering/IScreenLayer.cs` et `ScreenLayerOrder.cs` (nouveaux, noms selon l'ADR-0364), `CasaEngine/Framework/Rendering/RenderView.cs`, `CasaEngine/Framework/Rendering/DefaultUICompositionService.cs`, tests.
 - Étapes :
-  1. Liste et ordres préalloués (capacité 4), insertion stable, double inscription ignorée, retrait sans effet si absent ; `PreUIOverlays` jamais null.
-  2. `Compose` : boucle `for` sur les surcouches avant l'interface, puis `UIView.Draw()`, puis les surcouches après l'interface (inchangé).
-  3. Tests : ordre des appels (avant, UI, après) ; ordre entre deux surcouches avant l'interface ; aucune allocation d'un `Compose` avec une surcouche inscrite (`GC.GetAllocatedBytesForCurrentThread`).
-- Validation : build des deux solutions ; tests.
-- Commit : `feat(rendering): compose screen overlays before a view's interface`
-
-### ⏳ T1.2 — Voile `BelowUI` en espace écran sous une caméra qui n'est pas 2D
-
-- Objectif : le contrat de « Quel chemin » et « Repère, zone, ciseau ».
-- Fichiers : `CasaEngine/Framework/Application/Components/ScreenEffectComponent.cs`, tests de `CasaEngine.Tests/Rendering/ScreenEffects/`.
-- Étapes :
-  1. `Update` : en `BelowUI`, si la caméra de la vue active est une `Camera2dComponent`, chemin d'aujourd'hui inchangé ; sinon, aucune mise en file, inscription comme surcouche avant l'interface sur la vue active (même logique que `UpdateAboveUIRegistration`, désinscription au changement de couche, d'état, de caméra ou de vue, et dans `Dispose`).
-  2. Dessin avant l'interface : taille = rectangle de la vue ; quad soumis par `SubmitOverlay` (centre à l'origine), renderer vidé tout de suite avec `ResolveScreenSpaceFrame` à cette taille, `LinearColorActive` faux quand `Compose` tourne après le tonemap et gardé sinon (R3) ; ciseau du périphérique ; rien si la caméra de la vue est devenue 2D. Si T0.1 mesure un écart d'`AboveUI` (O5), la même fonction de dessin sert les deux couches.
-  3. Tests sans périphérique (R5) : inscription exactement quand `BelowUI` ∧ `Active` ∧ caméra non 2D, sur la vue active seulement ; aucune mise en file dans ce cas ; volet de chaque bord : les coins de la zone couverte tombent sur les bords attendus de l'espace de découpe pour une vue 960 × 672 et pour un rectangle de vue partagée ; image étirée sur la zone ; `LinearColorActive` du cadre d'écran dans les deux cas de R3 ; aucune allocation sur l'inscription, `Compose` et `SubmitOverlay` avec une texture explicite ; T0.2 (2) réécrit pour le nouveau contrat ; T0.2 (1) inchangé et vert ; un test par couche si O5 s'applique.
+  1. Liste et ordres préalloués (capacité 4), insertion stable, double inscription ignorée, retrait sans effet si absent ; `ScreenLayers` jamais null ; `InterfaceOrder` = `ScreenLayerOrder.Interface` par défaut.
+  2. `Compose` (fonction partagée) : couches d'ordre inférieur à `InterfaceOrder`, puis `UIView.Draw()`, puis les autres couches, puis les `IPostUIOverlay` (inchangé).
+  3. Tests : sans couche inscrite, `Compose` appelle comme aujourd'hui `UIView.Draw()` puis les surcouches (le test de T0.2 reste vert) ; ordre des appels pour des couches à 100, 200, 1000 (égal à l'interface : après elle), 1500 et une surcouche ; ordre d'inscription à ordre égal ; `InterfaceOrder` changé place l'interface ailleurs ; aucune allocation d'un `Compose` avec des couches inscrites (`GC.GetAllocatedBytesForCurrentThread`).
 - Validation : build des deux solutions ; tests filtrés puis suite complète.
-- Commit : `fix(screen-effects): draw the below-UI veil in screen space under any camera`
+- Commit : `feat(rendering): compose a view's screen-space layers in an explicit order`
 
-### ⏳ T1.3 — Captures après, identité 2D
+### ⏳ T1.2 — Couche 2D de `Renderer2DComponent` à son ordre
 
-- Objectif : prouver la couverture et l'identité au pixel du chemin 2D.
-- Fichiers : ce plan (« Mesures de T1.3 »).
+- Objectif : la file de `Renderer2DComponent` est dessinée dans la phase des couches d'écran, à `ScreenLayerOrder` (200 par défaut), avec l'image d'aujourd'hui par défaut.
+- Fichiers : `CasaEngine/Framework/Application/Components/Renderer2DComponent.cs`, l'endroit où une vue reçoit ses couches (lu au lancement de la tâche : `ViewManager` à l'ajout de la vue, ou `RenderPipeline` au rendu, choix écrit dans la note), `CasaEngine/Framework/Rendering/IPostTonemapRenderer.cs` et `DefaultViewPipeline.cs` si la couche cesse d'être un renderer de la boucle, tests.
 - Étapes :
-  1. Rejouer toutes les captures de T0.1 sur le moteur de T1.2.
-  2. Sous chaque pose en perspective (`front`, `turned`, `behind`, `far`, `split` vue active) : 100 % des points de la grille portent la couleur attendue ; particules, lignes 3D et trace en file de `Renderer2DComponent` (en haut à gauche) sous le voile ; trace de `PostDraw` et étiquette d'interface au-dessus ; volet sur la moitié gauche exacte de la vue ; en `split`, la vue non active n'est pas voilée et le voile ne déborde pas sur elle (R6) ; en `LinearHdr`, couleur de `tint` égale à celle de `Legacy` (tolérance écrite, R4) ; `flash` avec bloom : pas de halo du voile ; octets alloués par image : 0 sur la mesure de la démo (R5).
-  3. `ortho2d` (Legacy et LinearHdr, effets `BelowUI`) : empreintes de pixels et rapports **identiques** à ceux de T0.1 (R2). Un écart arrête la tâche en ⚠️. `TileMapDemo` (`BelowUI`) : mêmes délais de capture qu'en T0.1, comparés à l'œil (la rampe dépend du temps, voir la note de T0.1). `FrozenFrameDemo` : rapport `PASS` et PNG identiques (non-régression d'`AboveUI` et de l'image figée ; un écart n'est admis que s'il vient de O5 et est écrit).
-- Validation : rapports et empreintes comparés, résultat écrit ; aucune entrée synthétique.
-- Commit : `test(screen-effects): measure below-UI veil coverage after the fix`
+  1. Lire comment le pipeline sait que `Compose` tourne après le tonemap (le même fait que R3 pour le voile) et s'en servir pour les états de la couche : test de profondeur en `Legacy`, aucun après le tonemap.
+  2. `Renderer2DComponent` cesse d'être vidé dans la boucle des renderers et par `FlushPostTonemapRenderers` ; il implémente l'interface de couche d'écran ; sa file est vidée par la première vue qui la dessine, comme aujourd'hui ; `ScreenLayerOrder` modifiable par le code, un changement réinscrit la couche (jamais par image).
+  3. Tests : la couche est inscrite à 200 par défaut et à l'ordre posé sinon ; elle n'est plus appelée dans la boucle des renderers ; ses états de profondeur dans les deux cas ; aucune allocation.
+  4. Captures : états `none` de T0.1 sous `front`, `ortho2d` et `split`, en `Legacy` et en `LinearHdr` : empreintes identiques à T0.1 (un écart arrête la tâche en ⚠️) ; `ColorPipelineDemo` (seule démo qui passe par la file, `ColorPipelineDemo.cs:546`) capturée avant et après, comparée à l'œil.
+- Validation : build des deux solutions ; tests filtrés puis suite complète ; empreintes.
+- Commit : `refactor(rendering): draw the screen-space 2D layer at its order among a view's screen layers`
 
-### ⏳ T1.4 — Documentation
+### ⏳ T1.3 — Voile en espace écran à son ordre
+
+- Objectif : le contrat de « Ordre des couches d'écran », « Quel chemin » et « Repère, zone, ciseau » ; correction d'`AboveUI` (O5, écart mesuré en T0.1).
+- Fichiers : `CasaEngine/Framework/Rendering/ScreenEffects/ScreenEffectService.cs` (`SortOrder`), `CasaEngine/Framework/Application/Components/ScreenEffectComponent.cs`, tests de `CasaEngine.Tests/Rendering/ScreenEffects/`.
+- Étapes :
+  1. `SortOrder` (`int?`, null par défaut, laissé par `Clear`).
+  2. `Update` : choix du chemin. Couche d'écran à `SortOrder ?? ScreenLayerOrder.Veil` quand `SortOrder` est posé, ou quand `Layer` = `BelowUI` et que la caméra de la vue active n'est pas une `Camera2dComponent`, ou quand elle l'est mais que l'ordre de la couche 2D est inférieur ou égal à l'ordre du voile (O7) ; sinon, en `BelowUI`, chemin 2D d'aujourd'hui ; en `AboveUI` sans `SortOrder`, chemin `IPostUIOverlay` d'aujourd'hui. Inscription et désinscription comme `UpdateAboveUIRegistration` (changement de couche, d'ordre, d'état, de caméra ou de vue, et `Dispose`).
+  3. Dessin : taille = rectangle de la vue ; quad soumis par `SubmitOverlay`, renderer de sprites vidé tout de suite avec `ResolveScreenSpaceFrame` à cette taille, `LinearColorActive` faux quand `Compose` tourne après le tonemap et gardé sinon (R3) ; ciseau du périphérique ; rien si le chemin a changé depuis `Update` (pas de double voile). La même fonction sert `AboveUI` (O5 : rectangle de la vue au lieu de `ScreenSizeWidth`/`ScreenSizeHeight`, `LinearColorActive` selon R3), sous caméra 2D comme sans.
+  4. Tests sans périphérique (R5) : choix du chemin pour chaque combinaison (couche, `SortOrder`, caméra, ordre de la couche 2D), sur la vue active seulement ; ordre d'inscription égal à `SortOrder` ; volet de chaque bord sur une vue 960 × 672 et sur un rectangle de vue partagée ; image étirée sur la zone ; `LinearColorActive` du cadre dans les deux cas de R3, par couche ; aucune allocation ; test de T0.2 (2) réécrit pour le nouveau contrat ; tests de T0.2 (1) inchangés et verts.
+- Validation : build des deux solutions ; tests filtrés puis suite complète.
+- Commit : `fix(screen-effects): draw the veil in screen space at its layer order under any camera`
+
+### ⏳ T1.4 — Clé `sort_order` de l'action UI `fade_screen`
+
+- Objectif : un écran de données peut poser l'ordre du voile qu'il lance.
+- Fichiers : `CasaEngine/Framework/UI/MGUI/UIScreenCommandData.cs` (champ `SortOrder`, `int?`), `CasaEngine/Framework/UI/MGUI/UIScreenAsset.cs` (lecture), `CasaEngine/Framework/UI/DataDrivenScreen.cs` (contrôle : entier si présent), `CasaEngine/Framework/Application/GameManager.cs` (passage au service, `:490`), `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs` (écriture, clé omise si null), la ligne d'éditeur si l'éditeur d'écrans UI montre la clé `layer` de `fade_screen` (lu au lancement : aucune ligne trouvée en lisant `CasaEngine.Editor` et `CasaEngine.EditorServices` ; sinon c'est écrit), `docs/` du format d'écran UI (fichier lu au lancement), tests de `CasaEngine.Tests/UI/UIScreenAssetSerializationTests.cs`.
+- Étapes :
+  1. Clé optionnelle `sort_order` ; absente = null = ordre venu de `layer` (contenu existant inchangé) ; valeur non entière refusée avec un message qui nomme la commande, comme les autres champs de `fade_screen`.
+  2. Le lancement du fondu pose `SortOrder` avant la couche, comme `GameManager` pose déjà `Layer` en premier.
+  3. Tests : fichier sans la clé lu et réécrit à l'identique ; aller-retour avec la clé ; refus d'une valeur non entière ; `SortOrder` posé sur le service au lancement.
+- Validation : build des deux solutions ; tests filtrés puis suite complète.
+- Commit : `feat(ui): let a fade_screen action set the veil's layer order`
+
+### ⏳ T1.5 — Captures après, identité 2D
+
+- Objectif : prouver la couverture, l'ordre et l'identité au pixel du chemin 2D par défaut.
+- Fichiers : `CasaEngine.Demos/Demos/ScreenEffectCoverageDemo.cs` (effet `tintover2d` : voile `tint` d'ordre 300, au-dessus de la couche 2D ; effet `tint2dbelow` : couche 2D à l'ordre 50, sous le voile par défaut ; noms définitifs à l'écriture), `docs/engine/demos-main-menu.md`, ce plan (« Mesures de T1.5 »).
+- Étapes :
+  1. Rejouer toutes les captures de T0.1 sur le moteur de T1.4, plus les deux effets nouveaux sous `front` et `ortho2d`.
+  2. Sous chaque pose en perspective (`front`, `turned`, `behind`, `far`, `split` vue active) : 100 % des points de la grille portent la couleur attendue (hors cases des repères au-dessus du voile) ; particules et lignes 3D sous le voile ; trace en file de `Renderer2DComponent`, trace de `PostDraw` et étiquette d'interface au-dessus par défaut ; avec `tintover2d` et `tint2dbelow`, la trace en file sous le voile, sous les deux caméras ; volet sur la moitié gauche exacte de la vue ; en `split`, la vue non active n'est pas voilée et le voile ne déborde pas sur elle (R6) ; en `LinearHdr`, couleur de `tint` et de `tintabove` égale à celle de `Legacy` (tolérance écrite, R4, O5) ; `flash` avec bloom : pas de halo du voile ; octets alloués par image égaux à ceux de l'état `none` (R5).
+  3. `ortho2d` (`Legacy` et `LinearHdr`, effets `BelowUI` par défaut) : empreintes et rapports **identiques** à ceux de T0.1 (R2). Un écart arrête la tâche en ⚠️. `TileMapDemo` (`BelowUI`) : mêmes délais de capture qu'en T0.1, comparés à l'œil. `FrozenFrameDemo` : rapport `PASS` ; un écart de PNG n'est admis que s'il vient de O5 et est écrit.
+- Validation : build des deux solutions ; rapports et empreintes comparés, résultat écrit ; aucune entrée synthétique.
+- Commit : `test(screen-effects): measure veil coverage and screen layer order after the change`
+
+### ⏳ T1.6 — Documentation
 
 - Objectif : la doc dit ce que le code fait.
-- Fichiers : `docs/engine/screen-effects.md` (en-tête `Verified against`, §1, §3 « le cran de rendu », §6 : remplacer la ligne 272 par le contrat des deux chemins, préciser la limite de la vue active `:275-276`), `docs/engine/demos-main-menu.md` si T0.1 ne l'a pas fait, [screen-effect-perspective-camera-tasks.md](screen-effect-perspective-camera-tasks.md) (O1 : renvoi vers ce plan), `docs/tasks/README.md`.
-- Validation : `bash Tools/check-docs.sh --strict`.
-- Commit : `docs(screen-effects): document the screen-space below-UI veil`
+- Fichiers : `docs/engine/screen-effects.md` (en-tête `Verified against`, §1, §3 « le cran de rendu », §6 : remplacer la ligne 272 par le contrat des chemins et de l'ordre, préciser la limite de la vue active `:275-276`), la doc du pipeline de rendu qui décrit la composition de la vue et `Renderer2DComponent` (fichier lu au lancement), la doc du format d'écran UI (clé `sort_order`, si T1.4 ne l'a pas fait), `docs/engine/demos-main-menu.md`, [screen-effect-perspective-camera-tasks.md](screen-effect-perspective-camera-tasks.md) (O1 : renvoi vers ce plan), `docs/tasks/README.md`.
+- Validation : `bash Tools/check-docs.sh --strict` (ou son portage Python, écrit dans la note).
+- Commit : `docs(rendering): document the ordered screen-space layers and the screen-space veil`
 
 ## Phase 2 — Recette et vérification
 
@@ -318,16 +386,20 @@ Grille 16 × 12 de la vue active, part des points qui portent la couleur du voil
 
 ## Points ouverts
 
-O1 à O6 sont retenus à leur recommandation par l'approbation du coordinateur du 2026-12-23 (SCREEN-EFFECT-BELOWUI-PV), O1 avec le fait corrigé de R1 et sa précision, O5 seulement si le protocole de R4 mesure un écart.
+O1 à O6 sont retenus à leur recommandation par l'approbation du coordinateur du 2026-12-23 (SCREEN-EFFECT-BELOWUI-PV), O1 avec le fait corrigé de R1 et sa précision, O5 seulement si le protocole de R4 mesure un écart (il en a mesuré un en T0.1 : O5 s'applique). O1 et O4 sont amendés par la décision de l'auteur du 2026-12-23. O7 à O10 sont ouverts par l'amendement et attendent la vérification du plan amendé.
 
 | Réf | Sujet | Recommandation (retenue) | Tâche concernée |
 |---|---|---|---|
-| O1 | Point d'insertion : avant l'interface dans `Compose` (option A, le voile couvre `Renderer2DComponent`) ou renderer d'écran avant `Renderer2DComponent` (option B, le voile reste sous le texte 2D, comme dans le chemin 2D). | **A.** Le besoin est « après la scène, avant l'interface » ; A connaît la vue, couvre les trois pipelines par construction et tombe après le tonemap pour un pipeline à phase de scène (R3). La file de `Renderer2DComponent` est utilisée par `ColorPipelineDemo.cs:546` et `NavigationDebugDraw2D` ; les traces des autres démos sont dessinées après le pipeline (précision de R1) ; l'écart est écrit dans l'ADR : un HUD au-dessus d'un fondu passe par `UIView`. B se rejette sur sa complexité (accroche par type de renderer dans deux boucles de vidage). | T0.3, T1.1, T1.2 |
+| O1 | **Amendé le 2026-12-23 par la décision de l'auteur** (ordre explicite des couches d'écran ; la place de la phase, option A, est gardée ; « file de `Renderer2DComponent` voilée » et « HUD par `UIView` » ne sont plus la règle). Texte d'avant : point d'insertion : avant l'interface dans `Compose` (option A, le voile couvre `Renderer2DComponent`) ou renderer d'écran avant `Renderer2DComponent` (option B, le voile reste sous le texte 2D, comme dans le chemin 2D). | **A.** Le besoin est « après la scène, avant l'interface » ; A connaît la vue, couvre les trois pipelines par construction et tombe après le tonemap pour un pipeline à phase de scène (R3). La file de `Renderer2DComponent` est utilisée par `ColorPipelineDemo.cs:546` et `NavigationDebugDraw2D` ; les traces des autres démos sont dessinées après le pipeline (précision de R1) ; l'écart est écrit dans l'ADR : un HUD au-dessus d'un fondu passe par `UIView`. B se rejette sur sa complexité (accroche par type de renderer dans deux boucles de vidage). | T0.3, T1.1, T1.2 |
 | O2 | Chemin 2D : le garder tel quel (identité au pixel exigée) ou le passer lui aussi en espace écran (un seul chemin, mais le voile passerait au-dessus des particules, des lignes, du texte 2D et des sprites de la passe `UI` = 1000, et sortirait de la cible HDR). | **Le garder** dans ce chantier, identité prouvée par `TileMapDemo` et `ortho2d` (R2) ; décider de l'unification dans un chantier à part, sur les captures de T0.1, avec l'accord de l'auteur sur chaque différence d'image. | T1.2, T1.3 |
 | O3 | Vues multiples : voile sur la vue active seulement, ou sur chaque vue. | **Vue active seulement**, comme `AboveUI` et la limite écrite ; un voile par vue (comme `SetManualCameraFade` par caméra de joueur) demanderait un état par vue dans le service, hors périmètre. | T1.2 |
-| O4 | Forme de l'API : interface `IPreUIOverlay` et liste à part, ou paramètre de phase sur l'inscription existante. | **Interface et liste à part**, symétriques de `IPostUIOverlay` : additif, aucun appelant existant touché ; nom définitif dans l'ADR-0364. | T0.3, T1.1 |
+| O4 | **Amendé le 2026-12-23** : interface et liste à part, mais pour des couches d'écran ordonnées où l'interface est une entrée (`IScreenLayer`, nom proposé), plus `IPreUIOverlay`. Texte d'avant : forme de l'API : interface `IPreUIOverlay` et liste à part, ou paramètre de phase sur l'inscription existante. | **Interface et liste à part**, symétriques de `IPostUIOverlay` : additif, aucun appelant existant touché ; nom définitif dans l'ADR-0364. | T0.3, T1.1 |
 | O5 | `AboveUI` sans caméra 2D : il prend la taille de l'écran et non celle de la vue, et garde `LinearColorActive` en HDR (lu, à mesurer en T0.1). Le corriger ici ? | **Oui si T0.1 mesure un écart** avec le protocole de R4 (teinte intermédiaire) : même fonction de dessin, même repère, un test par couche ; sinon ne rien changer. Un écart mesuré est corrigé dans T1.2 et écrit dans l'ADR. | T0.1, T1.2 |
 | O6 | Démo : nouvelle démo dédiée ou état ajouté à la démo du directeur à horloge du jeu (branche `chantier/screen-fade-game-clock`, pas encore dans `main`). | **Nouvelle démo** sur `main` : elle ne dépend pas de l'autre branche, et la démo de l'autre branche (T1.5) en profitera après fusion. | T0.1 |
+| O7 | Sous une caméra 2D, le voile par défaut garde son chemin d'aujourd'hui (passe 750, sous la couche 2D). Si un jeu met la couche 2D à un ordre inférieur ou égal à celui du voile, ce chemin ne peut pas tenir l'ordre. | **Le voile passe alors en couche d'écran** à son ordre, sous la caméra 2D aussi : l'ordre demandé est tenu ; l'identité au pixel n'est exigée que pour les valeurs par défaut (contenu existant). Autre choix possible : refuser l'ordre (contrôle) ; écarté, car il demanderait au jeu de contourner. | T1.3, T1.5 |
+| O8 | Ordre du voile dans une cutscene. La clé `layer` n'existe que sur `FadeScreenFrames`, action comptée en images que l'auteur retire (2026-12-23) ; `FadeScreen` (en secondes) n'a pas de clé `layer`. | **Aucune clé de cutscene dans ce plan.** Le plan `chantier/cutscene-seconds`, qui définit la forme en secondes du fondu à couche, porte `layer` et `sort_order` ensemble ; ce plan-ci lui fournit `ScreenEffectService.SortOrder`. À confirmer par le coordinateur (recouvrement entre les deux plans). | T0.3, T1.3 |
+| O9 | « Editable order » pour la couche 2D et pour l'interface : `Renderer2DComponent` est un composant du jeu, ni sérialisé ni montré par l'éditeur ; une vue (`RenderView`) est construite par le code. | **Propriétés modifiables par le code** (`Renderer2DComponent.ScreenLayerOrder`, `RenderView.InterfaceOrder`), comme `Canvas.sortingOrder` est une propriété de script ; un réglage de projet ou une ligne d'éditeur serait un changement de format, hors périmètre sauf demande. Le voile, lui, est réglable dans un asset (`fade_screen`, T1.4). | T1.1, T1.2 |
+| O10 | « By default the veil sits above the scene » et « the existing demos keep their current look » se contredisent sous une caméra 2D : le voile d'aujourd'hui y est sous les particules et les lignes 3D (mesuré en T0.1, `ortho2d`), et O2 garde ce chemin. | **L'aspect d'aujourd'hui l'emporte sous une caméra 2D** (identité au pixel, O2) ; « au-dessus de la scène » vaut sous toute autre caméra et pour tout ordre explicite. L'unification reste un chantier à part (O2). À confirmer par l'auteur. | T0.3, T1.3 |
 
 ## Ordre de fusion
 
@@ -335,7 +407,7 @@ O1 à O6 sont retenus à leur recommandation par l'approbation du coordinateur d
 2. Puis `main` fusionné dans `chantier/screen-fade-game-clock` (commit de fusion) ; ses tâches T1.5 (démo du flash `BelowUI` sous caméra en perspective) et T1.6 (recette) sont débloquées (son O11) et faites sur cette base ; puis cette branche dans `main`.
 - Recouvrement attendu, textuel seulement : `docs/engine/screen-effects.md`, `docs/decisions/README.md` (ADR-0361 et ADR-0364), `docs/tasks/README.md`. Le code ne se recoupe pas : l'autre branche touche `ScreenEffectService`, le directeur et la fabrique de coroutines ; celle-ci `ScreenEffectComponent`, `RenderView` et `DefaultUICompositionService`.
 - L'ordre inverse est possible mais laisserait les T1.5 et T1.6 de l'autre branche bloquées dans `main` : non recommandé.
-- Conséquence pour T1.5 de l'autre branche : sa trace est dessinée dans `PostDraw` (`CutsceneManualClockDemo.cs:235-262`), après le pipeline : elle reste au-dessus du voile (précision de R1). Une trace passée par la file de `Renderer2DComponent` serait voilée sous sa caméra en perspective ; sa recette doit le prévoir.
+- Conséquence pour T1.5 de l'autre branche : sa trace est dessinée dans `PostDraw` (`CutsceneManualClockDemo.cs:235-262`), après le pipeline : elle reste au-dessus du voile (précision de R1). Une trace passée par la file de `Renderer2DComponent` reste elle aussi au-dessus du voile par défaut (amendement du 2026-12-23), sauf si la démo lui donne un ordre plus bas.
 
 ## Hors périmètre
 
@@ -346,3 +418,6 @@ O1 à O6 sont retenus à leur recommandation par l'approbation du coordinateur d
 - L'aperçu des cutscenes de l'éditeur, qui dessine son propre voile.
 - Le fondu au pas d'une horloge du jeu (branche `chantier/screen-fade-game-clock`, ADR-0361).
 - Le fondu du son couplé au voile (option des fondus de caméra d'Unreal) : aucune des deux branches n'y touche (R7).
+- L'ordre du voile posé par une cutscene (O8, plan `chantier/cutscene-seconds`).
+- Un ordre sérialisé ou montré par l'éditeur pour la couche 2D et pour l'interface (O9).
+- L'ordre des surcouches après l'interface (image figée, voile `AboveUI` sans ordre explicite) par rapport aux couches d'écran : elles restent au-dessus de toutes.
