@@ -71,6 +71,12 @@ Fonction pure : avant de l'entité, position, caméra et axe vertical en entrée
 
 La position de la caméra est utilisée en perspective (question 2). Le choix est indépendant du mode d'orientation du sprite.
 
+Précisions d'implémentation (2026-12-23) :
+
+- la pose lue est celle du composant sprite telle qu'elle est dessinée, parents compris. Sans rotation propre du composant, c'est celle de l'entité ;
+- une entité qui regarde exactement vers le haut ou le bas garde le cap de sa pose juste avant la verticale ;
+- deux directions sont à égalité quand l'écart est inférieur à 0,001°, pour que le bruit de calcul ne change pas le choix.
+
 Sans mémoire d'une image à l'autre (question 3), le résultat est le même pour toutes les vues et dans les tests.
 
 ### 5. Le miroir porte sur la composition

@@ -19,7 +19,8 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
 
 ## 2. Choix de la direction
 
-- [ ] ⏳ 2.1 Écrire la mesure de l'angle et le choix de la direction (design, décision 4). Validation : tests pour 1, 4, 5 et 8 directions, passage par 0°, égalité, entité tournée, caméra au-dessus, caméra orthographique et axe vertical +Z ; aucune allocation.
+- [x] ✅ 2.1 Écrire la mesure de l'angle et le choix de la direction (design, décision 4). Validation : tests pour 1, 4, 5 et 8 directions, passage par 0°, égalité, entité tournée, caméra au-dessus, caméra orthographique et axe vertical +Z ; aucune allocation.
+  - Fait. `DirectionalSpriteView` : `ComputeAngleDegrees` et `SelectDirection`, sur `ViewBasis.GetHorizontalDirection` et `World.VerticalAxis`. L'avant vient d'une matrice monde et non de `SceneComponent.Forward`, qui est faux pour un composant enfant d'un parent tourné (`SceneComponent.Orientation` additionne les quaternions, hors périmètre). 35 tests ciblés verts ; contrôle négatif : signe de l'angle, égalité et caméra orthographique faussés, tests rouges.
 
 ## 3. Composant
 
