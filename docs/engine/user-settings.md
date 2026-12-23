@@ -1,10 +1,10 @@
 # Player settings
 
 > **Status:** Implemented
-> **Verified against:** `647b288b5` + this change
+> **Verified against:** `647b288b5`; input bindings: `921f4a6b5`
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** Settings that the player changes and finds again at the next launch, declared by the project in a `.userSettings` asset and kept in one readable file per user, apart from the saves.
-> **Code:** `CasaEngine/Framework/UserSettings/` (`UserSettingsAsset`, `UserSettingDefinition`, `UserSettingsService`, `UserSettingsFile`, `UserSettingTargets`, `ProjectUserSettings`), `CasaEngine/Framework/SaveGames/UserFileKind.cs`, `CasaEngine/Framework/Application/GameSettings.cs` (`GameSettings.UserSettings`), `CasaEngine.EditorServices/PlayMode/EditorUserSettingsSession.cs`
+> **Code:** `CasaEngine/Framework/UserSettings/` (`UserSettingsAsset`, `UserSettingDefinition`, `UserSettingsService`, `UserSettingsFile`, `UserSettingTargets`, `ProjectUserSettings`, `PlayerButtonBindings`), `CasaEngine/Framework/SaveGames/UserFileKind.cs`, `CasaEngine/Framework/Application/GameSettings.cs` (`GameSettings.UserSettings`), `CasaEngine.EditorServices/PlayMode/EditorUserSettingsSession.cs`
 
 ## Objective
 
@@ -28,7 +28,7 @@ Which store to use:
 
 ## Features
 
-- Two types: `choice` (one value of a list) and `boolean`.
+- Three types: `choice` (one value of a list), `boolean`, and `input_bindings` (the gamepad buttons a player gives to some actions).
 - Read, change and reset a value by its name; one event for each real change.
 - Save and reload on request, with a typed result.
 - The file is read before the first world.
@@ -59,12 +59,36 @@ The declaration:
 | Key | Type | Rule |
 |---|---|---|
 | `name` | text | Not empty, unique in the asset, case sensitive. |
-| `type` | text | `choice` or `boolean`. |
+| `type` | text | `choice`, `boolean` or `input_bindings`. |
 | `values` | array of texts | `choice` only. At least two, none empty, none repeated. |
-| `default` | text or boolean | One of the values. |
+| `default` | text or boolean | One of the values. Not for `input_bindings`. |
+| `player` | number | `input_bindings` only. From 1 to 4. |
+| `actions` | array of texts | `input_bindings` only. The actions the player may change: at least two, none empty, none repeated, none already in another setting of the same player. |
 | `engine_target` | text | Optional. `audio.output_mode`, which accepts the values `stereo` and `mono` and drives `AudioService.OutputMode` ([audio-system.md](audio-system.md)). One setting per target. |
 
 Any other key in a setting is refused.
+
+### Buttons of a player
+
+A setting of the type `input_bindings` lets one player exchange the gamepad buttons of some gameplay actions ([ADR-0398](../decisions/0398-each-player-has-rebindable-copies-of-the-input-mapping.md)):
+
+```json
+{ "name": "input.player1", "type": "input_bindings", "player": 1, "actions": [ "Attack", "Guard", "Jump" ] }
+```
+
+- The project needs a `PlayerInputMapping` ([player-input.md](player-input.md#actions-of-each-player)). Its buttons are the defaults; the asset is never changed.
+- Each action is a digital one with exactly one gamepad button in `key_button` or `alternative_key_button`, and two actions of the list cannot share a button. Otherwise the game stops at startup, with the name of the setting and of the action. Its keys and its `additional_bindings` stay fixed.
+- The only change is an exchange of two buttons, so no action loses its button. A button still held counts for its new action only once it was released.
+- In the file of the player: the changed actions, and the buttons of the asset at that time. The setting is absent when nothing is changed.
+
+```json
+"input.player1": {
+  "buttons": { "Attack": "B", "Guard": "A" },
+  "defaults": { "Attack": "A", "Guard": "B", "Jump": "X" }
+}
+```
+
+- A choice that is not an exchange of those defaults refuses the whole file, like any value that is not permitted. When a new version of the game changed the buttons of the asset so that the choice no longer fits, this setting alone takes the new defaults, and the log says so.
 
 The file of the player, `LocalApplicationData/<ProjectName>/UserSettings/settings.json`:
 
@@ -105,7 +129,15 @@ service.Save();                            // Saved or IoError
 service.Reload();                          // Loaded, NotFound, Invalid or IoError
 ```
 
-`GetValue` and `SetValue` also work on a boolean, with the texts `true` and `false`. `Settings` and `GetDefinition` give the declaration, for a menu built by code.
+For input bindings (from `InputBindingSettingTests.cs`, where the names are constants):
+
+```csharp
+service.SwapButtons("input.player1", "Attack", "Guard");
+service.GetButton("input.player1", "Attack");   // Buttons.B
+service.Reset("input.player1");                 // the buttons of the asset
+```
+
+`GetValue` and `SetValue` refuse input bindings. They also work on a boolean, with the texts `true` and `false`. `Settings` and `GetDefinition` give the declaration, for a menu built by code.
 
 ## Verified examples
 
@@ -140,6 +172,7 @@ Reading a value is a dictionary lookup and allocates nothing. `Save` and `Reload
 - `User settings asset '<asset>', setting '<setting>': …` (`InvalidDataException`, at startup): the declaration breaks a rule of [Configuration](#configuration); the end of the message says which.
 - `User settings: ProjectSettings.ProjectName is not set…` (`InvalidOperationException`, at startup): fill in `ProjectName`.
 - `No user setting is named '<name>'.`, `The user setting '<name>' does not permit the value…`, `… is not a boolean.` (`ArgumentException`): a mistake in the call.
+- `User setting '<name>': …` (`InvalidDataException`, at startup): the input bindings do not fit the `PlayerInputMapping`; the message names the action.
 - `User-settings file '<path>' refused, nothing in it is applied: …` (log): the file of the player is damaged. The next `Save` replaces it.
 
 ## Links

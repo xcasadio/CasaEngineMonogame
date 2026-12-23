@@ -68,7 +68,8 @@ CodeGraph was not used for this document; the lists above come from `rg` and fro
 | `KeyboardLayout` | Table from a QWERTY position to the key of the active layout. |
 | `InputRouter` | Chooses the target view of the frame, builds the `ViewInputContext`, keeps the player-to-view table, answers the UI arbitration questions. |
 | `InputRoutingState`, `InputRoutingReason`, `ViewInputContext` | The decision and the context handed out. |
-| `PlayerInput` | Per-player facade with three gates (input enabled, routed view, UI capture). |
+| `PlayerInputMappings` | One copy per player of the project's `PlayerInputMapping`, each on the pad of its player (ADR-0398). Updated after the shared list. |
+| `PlayerInput` | Per-player facade with three gates (input enabled, routed view, UI capture). Reads an action in the copy of its player, then in the shared list. |
 | `Axis`, `AxisManager`, `InputConfigurations`, `ButtonConfiguration`, `ButtonMapper`, `CommandButton` | Unreachable or caller-less code (D6, D7). |
 
 ## Entry points

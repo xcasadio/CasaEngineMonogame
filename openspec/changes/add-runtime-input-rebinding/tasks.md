@@ -31,3 +31,4 @@ Toute décision suit cette règle : le jeu et les features s'implémentent comme
 
 - [ ] ⚠️ 4.1 Ajouter un écran de touches à `Projects/PixelUiSample`, avec retour aux défauts. Validation : contrôles ; test qui charge le sample ; essai de l'auteur à la manette (🧪 jusque-là). **Bloquée** : 2.2, 3.2.
 - [ ] ⚠️ 4.2 Mettre à jour `docs/engine/player-input.md`, `docs/engine/user-settings.md` et `docs/engine/data-driven-screens.md`. Validation : relecture contre le code. **Bloquée** : 4.1.
+  - **Avancé le 2026-12-23**, sans attendre 4.1 : `docs/engine/player-input.md` et `docs/engine/user-settings.md` décrivent les tâches 1.1 à 2.2, avec `docs/engine/input.md`, `docs/architecture/input.md` et la ligne S04 du suivi. Restent : `docs/engine/data-driven-screens.md` (`input_binding_rows`), l'exemple du sample et la relecture indépendante.
