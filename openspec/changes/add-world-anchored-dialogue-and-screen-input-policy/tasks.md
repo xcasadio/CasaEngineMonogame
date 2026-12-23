@@ -56,7 +56,9 @@ Changement proposé le 2026-12-23, approuvé et lancé par l'auteur le 2026-12-2
 
 ## 7. Ouverture et fermeture animées
 
-- [ ] ⏳ 7.1 Ajouter les animations d'ouverture et de fermeture et la suspension de la navigation pendant celles-ci (par 2.1). Validation : tests des scénarios d'animation de `dialogue-window` (valeurs à mi-chemin et finales, frappe après l'ouverture, fermeture différée, appui ignoré pendant l'ouverture, aucune animation par défaut) ; build et tests verts ; doc de 5.2 complétée.
+- [x] ✅ 7.1 Ajouter les animations d'ouverture et de fermeture et la suspension de la navigation pendant celles-ci (par 2.1). Validation : tests des scénarios d'animation de `dialogue-window` (valeurs à mi-chemin et finales, frappe après l'ouverture, fermeture différée, appui ignoré pendant l'ouverture, aucune animation par défaut) ; build et tests verts ; doc de 5.2 complétée.
+  Fait : `DialogueWindowAnimation` (`DurationSeconds`, `Scale`, `Opacity`, `Easing` ; défauts de l'effet d'entrée de MGUI : 0,2 s, 0,9, 0, `CubicOut`) et, dans `DialogueScreen`, `OpenAnimation`, `CloseAnimation`, `Close()`, `IsOpening`, `IsClosing`, `SuspendNavigationWhileAnimating` et `IsNavigationSuspended` ; le bouton « Close » passe par `Close()`. Tests `DialogueScreenAnimationTests` (9, dont l'appui ignoré par `UIRoot.RunFrame`). Doc : §7 de `docs/engine/dialogue-choices-and-bitmap-fonts.md` ; précision ajoutée à ADR-0348 (défauts, mécanisme). Build `CasaEngine.MonoGame.sln` : 0 erreur ; `CasaEngine.Tests` : 12892 réussis, 0 échec (une passe précédente n'avait imprimé aucune ligne de résultat, cause non établie ; la passe suivante est complète).
+  Écart : MGUI met une fenêtre à l'échelle depuis son coin haut gauche et n'applique pas de transformation de rendu à une fenêtre ; la boîte décale donc `Left` et `Top` pour garder son pivot fixe, à un demi-pixel près, et borne l'échelle à 0,001 (matrice inverse définie).
 
 ## 8. Démo
 

@@ -2,8 +2,8 @@
 
 > **Status:** Implemented
 > **Verified against:** `088fd33f0`
-> **Summary:** Generic choice state of the dialogue pipeline (`DialogueService`, `IDialoguePresenter`, `DialogueScreen`), registration of fixed-size bitmap fonts in the MGUI text engine, replacement of the dialogue box markup by a project asset, the typed reveal of a line (`CharactersPerSecond`, `[speed]`, `[pause]`), and a box anchored on a world point with a tail (`Anchor`, `TailSide`).
-> **Code:** `CasaEngine/Framework/Dialogue/` (`DialogueService`, `IDialoguePresenter`, `DialogueScreen`, `DialogueRevealSchedule`, `DialogueAnchor`), `CasaEngine/Framework/UI/UIWorldProjection.cs`, `MGUI/MGUI.FontStashSharp/FontStashSharpTextEngine.cs`, `ProjectSettings.DialogueScreenAsset`
+> **Summary:** Generic choice state of the dialogue pipeline (`DialogueService`, `IDialoguePresenter`, `DialogueScreen`), registration of fixed-size bitmap fonts in the MGUI text engine, replacement of the dialogue box markup by a project asset, the typed reveal of a line (`CharactersPerSecond`, `[speed]`, `[pause]`), a box anchored on a world point with a tail (`Anchor`, `TailSide`), and its opening and closing animations (`OpenAnimation`, `CloseAnimation`).
+> **Code:** `CasaEngine/Framework/Dialogue/` (`DialogueService`, `IDialoguePresenter`, `DialogueScreen`, `DialogueRevealSchedule`, `DialogueAnchor`, `DialogueWindowAnimation`), `CasaEngine/Framework/UI/UIWorldProjection.cs`, `MGUI/MGUI.FontStashSharp/FontStashSharpTextEngine.cs`, `ProjectSettings.DialogueScreenAsset`
 
 Mécanisme générique du pipeline de dialogue (`DialogueService` / `IDialoguePresenter` /
 `DialogueScreen`, cf. [yarn_spinner_integration.md](yarn_spinner_integration.md) pour le contexte
@@ -287,3 +287,42 @@ Tests : `CasaEngine.Tests/UI/UIWorldProjectionTests.cs` (centre, bords, derrièr
 vue) et `CasaEngine.Tests/Dialogue/DialogueScreenAnchorTests.cs` (sans ancrage inchangé, pivot, suivi d'une entité, bord
 de l'écran, point derrière la caméra, largeur bornée, retrait de l'ancrage, queue de chaque côté, aucune allocation) ;
 `DialogueScreenReplacementTests` vérifie qu'un remplacement sans queues est utilisé sans avertissement.
+
+---
+
+## 7. Ouverture et fermeture animées
+
+Décisions : [ADR-0348](../decisions/0348-the-dialogue-box-opens-and-closes-with-an-animation-in-seconds.md) (animations) et
+[ADR-0349](../decisions/0349-any-screen-can-suspend-the-navigation-and-choose-its-directions.md) (navigation suspendue).
+Sans animation réglée (défaut), la boîte s'ouvre et se ferme d'un coup, comme avant.
+
+```csharp
+screen.OpenAnimation = new DialogueWindowAnimation { DurationSeconds = 0.25, Scale = 0.6f, Opacity = 0f, Easing = "BackOut" };
+screen.CloseAnimation = new DialogueWindowAnimation { DurationSeconds = 0.15, Scale = 0.8f, Opacity = 0f, Easing = "CubicIn" };
+// fermer la boîte en jouant l'animation, puis demander la fermeture :
+screen.Close();
+```
+
+- **Valeurs.** `DialogueWindowAnimation` : `DurationSeconds` (secondes de temps écoulé, >= 0), `Scale` (>= 0), `Opacity`
+  (0 à 1), `Easing` (nom connu de `UIEasing.TryGet` : `Linear`, `QuadOut`, `CubicOut`, un littéral de Bézier…). Par défaut :
+  0,2 s, échelle 0,9, opacité 0, `CubicOut`, comme l'effet d'entrée de MGUI (`UIEnterExitSettings`). Un nom de courbe
+  inconnu est refusé à l'affectation (`ArgumentException`) ; une durée, une échelle ou une opacité hors bornes aussi
+  (`ArgumentOutOfRangeException`). L'écran lit les valeurs au départ de l'animation.
+- **Ouverture.** `Show()` lance `OpenAnimation` : la boîte va de l'échelle et de l'opacité de l'animation aux pleines, autour
+  de son pivot (`Pivot` si elle est ancrée, sinon le milieu du bord bas). La frappe commence à la fin de l'ouverture, avec
+  le seul temps écoulé au-delà ; une ligne montrée d'un coup (vitesse 0) est visible pendant l'ouverture.
+- **Fermeture.** `Close()` joue `CloseAnimation` depuis l'échelle et l'opacité du moment, puis appelle l'action de
+  fermeture donnée au constructeur ; sans animation de fermeture, il l'appelle tout de suite. Un `Close()` pendant la
+  fermeture ne fait rien. Le bouton « Close » de la boîte passe par `Close()`. `IsOpening` et `IsClosing` disent la phase.
+- **Navigation.** Pendant l'ouverture et la fermeture, l'écran déclare la navigation suspendue (`IsNavigationSuspended`,
+  ADR-0349) : un appui ne déplace pas le focus et ne valide aucun choix, la souris n'atteint rien.
+  `SuspendNavigationWhileAnimating = false` lève cette suspension.
+- **Temps.** L'animation avance dans `Update`, en ticks de temps écoulé, sans allocation, quelle que soit la cadence.
+- **Limites.** MGUI met à l'échelle une fenêtre depuis son coin haut gauche (`MGWindow.Scale`) : l'écran décale `Left` et
+  `Top` pour que le pivot reste fixe, à un demi-pixel près (positions entières). L'échelle est bornée à 0,001 en bas, pour
+  que la matrice inverse de la fenêtre reste définie. Les clés de l'enveloppe `.uiscreen` pour ces animations sont
+  différées (Q4 (b)).
+
+Tests : `CasaEngine.Tests/Dialogue/DialogueScreenAnimationTests.cs` (sans animation, mi-chemin et fin selon la courbe,
+pivot fixe, frappe après l'ouverture, fermeture différée, navigation suspendue et réglage, appui ignoré pendant l'ouverture
+par `UIRoot.RunFrame`, courbe inconnue, aucune allocation).

@@ -83,6 +83,34 @@ public sealed class DialogueScreen : XamlUIScreenBase
     private int _minWidth = 320;
     private int _maxWidth = 720;
 
+    // The opening and closing animations (ADR-0348), played in Update over elapsed time. The window scales from its top left
+    // corner, so an offset of its place keeps the pivot still: _offsetX and _offsetY are the part of Left and Top that the
+    // current scale adds, taken off before any layout and put back after it.
+    private const float SmallestScale = 0.001f;
+    private DialogueWindowAnimation _openAnimation;
+    private DialogueWindowAnimation _closeAnimation;
+    private AnimationPhase _phase;
+    private long _phaseTicks;
+    private long _phaseDurationTicks;
+    private float _phaseFromScale;
+    private float _phaseFromOpacity;
+    private float _phaseToScale;
+    private float _phaseToOpacity;
+    private MGUI.Core.UI.Animation.Easing.IUIEasingFunction _phaseEasing;
+    private float _animatedScale = 1f;
+    private float _animatedOpacity = 1f;
+    private float _baseScale = 1f;
+    private float _baseOpacity = 1f;
+    private int _offsetX;
+    private int _offsetY;
+
+    private enum AnimationPhase
+    {
+        None,
+        Opening,
+        Closing,
+    }
+
     /// <summary>
     /// Whether the window carries its own "Close" button. Default true, so every existing caller keeps
     /// the behaviour it had. A game whose dialogue boxes are dismissed by a gameplay button (and whose
@@ -225,7 +253,9 @@ public sealed class DialogueScreen : XamlUIScreenBase
             }
 
             _pivot = value;
+            RemoveAnimationOffset();
             PlaceAtAnchor();
+            ApplyAnimationOffset();
         }
     }
 
@@ -237,7 +267,9 @@ public sealed class DialogueScreen : XamlUIScreenBase
         {
             ArgumentOutOfRangeException.ThrowIfNegative(value);
             _screenMargin = value;
+            RemoveAnimationOffset();
             PlaceAtAnchor();
+            ApplyAnimationOffset();
         }
     }
 
@@ -283,8 +315,78 @@ public sealed class DialogueScreen : XamlUIScreenBase
     public override void Update(GameTime gameTime)
     {
         ArgumentNullException.ThrowIfNull(gameTime);
-        AdvanceReveal(gameTime.ElapsedGameTime);
+        TimeSpan elapsed = gameTime.ElapsedGameTime;
+
+        // The reveal gets only the time past the end of the opening.
+        TimeSpan revealElapsed = _phase == AnimationPhase.Opening
+            ? TimeSpan.FromTicks(Math.Max(0L, elapsed.Ticks - (_phaseDurationTicks - _phaseTicks)))
+            : elapsed;
+        if (AdvanceAnimation(elapsed))
+        {
+            return;
+        }
+
+        if (_phase != AnimationPhase.Opening)
+        {
+            AdvanceReveal(revealElapsed);
+        }
+
+        RemoveAnimationOffset();
         PlaceAtAnchor();
+        ApplyAnimationOffset();
+    }
+
+    /// <summary>
+    /// How the box opens when it is shown (ADR-0348), or null, the default: it appears at once, as before. The box grows from
+    /// the animation's scale and opacity to full ones about its pivot (<see cref="Pivot"/> when anchored, the middle of its
+    /// bottom edge otherwise), and the reveal of the line starts at the end. A line shown at once is visible while it opens.
+    /// </summary>
+    public DialogueWindowAnimation OpenAnimation
+    {
+        get => _openAnimation;
+        set => _openAnimation = value;
+    }
+
+    /// <summary>How <see cref="Close"/> closes the box (ADR-0348), or null, the default: it asks to close at once.</summary>
+    public DialogueWindowAnimation CloseAnimation
+    {
+        get => _closeAnimation;
+        set => _closeAnimation = value;
+    }
+
+    /// <summary>Whether the box suspends the navigation of the UI while it opens or closes (ADR-0349), so that a press then
+    /// neither moves the focus nor presses a choice. True by default.</summary>
+    public bool SuspendNavigationWhileAnimating { get; set; } = true;
+
+    /// <summary>True while the opening animation plays.</summary>
+    public bool IsOpening => _phase == AnimationPhase.Opening;
+
+    /// <summary>True while the closing animation plays, between <see cref="Close"/> and the request to close.</summary>
+    public bool IsClosing => _phase == AnimationPhase.Closing;
+
+    /// <inheritdoc/>
+    public override bool IsNavigationSuspended => SuspendNavigationWhileAnimating && _phase != AnimationPhase.None;
+
+    /// <summary>
+    /// Closes the box: plays <see cref="CloseAnimation"/> from the current scale and opacity, then asks to close (the action
+    /// given to the constructor); without a closing animation, asks at once. The box's own close button goes through here.
+    /// Does nothing while the closing animation plays.
+    /// </summary>
+    public void Close()
+    {
+        if (_phase == AnimationPhase.Closing)
+        {
+            return;
+        }
+
+        if (_closeAnimation == null || Window == null || _closeAnimation.DurationSeconds <= 0d)
+        {
+            StopAnimation();
+            _requestClose();
+            return;
+        }
+
+        StartPhase(AnimationPhase.Closing, _closeAnimation, _animatedScale, _animatedOpacity, _closeAnimation.Scale, _closeAnimation.Opacity);
     }
 
     public override UILayer Layer => UILayer.Modal;
@@ -312,6 +414,8 @@ public sealed class DialogueScreen : XamlUIScreenBase
         window.Left = bounds.X + (bounds.Width - width) / 2;
         window.Top = bounds.Y + Math.Max(TopMargin, bounds.Height - MinWindowHeight - BottomMargin);
         window.WindowClosed += (_, _) => _requestClose();
+        _baseScale = window.Scale;
+        _baseOpacity = window.Opacity;
 
         // Tolerant lookups: a missing or mistyped element (only ever possible from a replacement markup -- the
         // embedded one declares all four) leaves the matching field null, and the part it drives is simply not
@@ -336,7 +440,7 @@ public sealed class DialogueScreen : XamlUIScreenBase
         if (ShowCloseButton)
         {
             _closeButton = TryFindElement<MGButton>(window, CloseButtonName);
-            _closeButton?.AddCommandHandler((_, _) => _requestClose());
+            _closeButton?.AddCommandHandler((_, _) => Close());
         }
         else
         {
@@ -470,6 +574,15 @@ public sealed class DialogueScreen : XamlUIScreenBase
         }
 
         RefreshPresentation();
+
+        if (_openAnimation != null && Window != null)
+        {
+            StartPhase(AnimationPhase.Opening, _openAnimation, _openAnimation.Scale, _openAnimation.Opacity, 1f, 1f);
+        }
+        else
+        {
+            StopAnimation();
+        }
     }
 
     public override void Hide()
@@ -504,11 +617,21 @@ public sealed class DialogueScreen : XamlUIScreenBase
             return;
         }
 
+        RemoveAnimationOffset();
         if (_anchor != null)
         {
             ResizeAnchored();
-            return;
         }
+        else
+        {
+            ResizeUnanchored();
+        }
+
+        ApplyAnimationOffset();
+    }
+
+    private void ResizeUnanchored()
+    {
 
         Rectangle bounds = Window.GetDesktop().ValidScreenBounds;
         if (_isLaidOutAnchored)
@@ -598,6 +721,114 @@ public sealed class DialogueScreen : XamlUIScreenBase
             Window.Top = top;
         }
     }
+
+    private void StartPhase(AnimationPhase phase, DialogueWindowAnimation animation, float fromScale, float fromOpacity, float toScale, float toOpacity)
+    {
+        _phase = phase;
+        _phaseTicks = 0;
+        _phaseDurationTicks = TimeSpan.FromSeconds(animation.DurationSeconds).Ticks;
+        _phaseFromScale = fromScale;
+        _phaseFromOpacity = fromOpacity;
+        _phaseToScale = toScale;
+        _phaseToOpacity = toOpacity;
+        _phaseEasing = animation.EasingFunction;
+        if (_phaseDurationTicks <= 0)
+        {
+            EndPhase();
+            return;
+        }
+
+        ApplyAnimationFrame(fromScale, fromOpacity);
+    }
+
+    /// <summary>Moves the animation on by <paramref name="elapsed"/>; true when it ended a closing and asked to close, so that
+    /// nothing else of the frame runs.</summary>
+    private bool AdvanceAnimation(TimeSpan elapsed)
+    {
+        if (_phase == AnimationPhase.None)
+        {
+            return false;
+        }
+
+        _phaseTicks += Math.Max(0L, elapsed.Ticks);
+        if (_phaseTicks >= _phaseDurationTicks)
+        {
+            return EndPhase();
+        }
+
+        float amount = _phaseEasing.Ease((float)((double)_phaseTicks / _phaseDurationTicks));
+        ApplyAnimationFrame(
+            _phaseFromScale + (_phaseToScale - _phaseFromScale) * amount,
+            _phaseFromOpacity + (_phaseToOpacity - _phaseFromOpacity) * amount);
+        return false;
+    }
+
+    // An opening ends on the full box and lets the reveal start; a closing ends on its last values and asks to close.
+    private bool EndPhase()
+    {
+        AnimationPhase phase = _phase;
+        _phase = AnimationPhase.None;
+        ApplyAnimationFrame(_phaseToScale, _phaseToOpacity);
+        if (phase != AnimationPhase.Closing)
+        {
+            return false;
+        }
+
+        _requestClose();
+        return true;
+    }
+
+    private void StopAnimation()
+    {
+        _phase = AnimationPhase.None;
+        ApplyAnimationFrame(1f, 1f);
+    }
+
+    // The window scales from its top left corner: the offset added to Left and Top keeps the pivot where the full box has it.
+    private void ApplyAnimationFrame(float scale, float opacity)
+    {
+        _animatedScale = scale;
+        _animatedOpacity = opacity;
+        if (Window == null)
+        {
+            return;
+        }
+
+        RemoveAnimationOffset();
+        Window.Scale = _baseScale * Math.Max(SmallestScale, scale);
+        Window.Opacity = _baseOpacity * opacity;
+        ApplyAnimationOffset();
+    }
+
+    private void RemoveAnimationOffset()
+    {
+        if (Window == null || (_offsetX == 0 && _offsetY == 0))
+        {
+            return;
+        }
+
+        Window.Left -= _offsetX;
+        Window.Top -= _offsetY;
+        _offsetX = 0;
+        _offsetY = 0;
+    }
+
+    private void ApplyAnimationOffset()
+    {
+        if (Window == null || _animatedScale == 1f)
+        {
+            return;
+        }
+
+        Vector2 pivot = _anchor != null ? _pivot : new Vector2(0.5f, 1f);
+        float shrink = _baseScale * (1f - Math.Max(SmallestScale, _animatedScale));
+        _offsetX = (int)MathF.Round(shrink * pivot.X * Window.WindowWidth);
+        _offsetY = (int)MathF.Round(shrink * pivot.Y * Window.WindowHeight);
+        Window.Left += _offsetX;
+        Window.Top += _offsetY;
+    }
+
+    internal (int Left, int Top) LayoutPositionForTests => Window == null ? default : (Window.Left - _offsetX, Window.Top - _offsetY);
 
     // A box wider or higher than the room keeps its first edge inside.
     private static int ClampInside(int value, int min, int max) => max < min ? min : Math.Clamp(value, min, max);
