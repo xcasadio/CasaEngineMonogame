@@ -29,6 +29,7 @@ public class NumericField : MGStackPanel
     public float Min { get; set; } = float.MinValue;
     public float Max { get; set; } = float.MaxValue;
     public float Step { get; set; } = 1f;
+    internal bool AcceptsMouseScrollWheel { get; set; } = true;
 
     public float Value
     {
@@ -161,6 +162,11 @@ public class NumericField : MGStackPanel
 
     private void OnScrolled(object sender, BaseMouseScrolledEventArgs e)
     {
+        if (!AcceptsMouseScrollWheel)
+        {
+            return;
+        }
+
         float delta = e.ScrollWheelDelta > 0 ? Step : -Step;
         SetValue(_value + delta, notify: true);
     }

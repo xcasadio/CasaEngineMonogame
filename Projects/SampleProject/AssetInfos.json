@@ -5515,6 +5515,12 @@
       "asset_type": "particle"
     },
     {
+      "id": "11a55cb0-7f63-4399-bd84-cc4369bfec80",
+      "name": "DustTrail_Minimal",
+      "file_name": "Particles\\DustTrail_Minimal.particle",
+      "asset_type": "particle"
+    },
+    {
       "id": "5d8e9d4b-bf9b-43df-994d-74a275dbff3f",
       "name": "SparkBurst_Additive",
       "file_name": "Particles\\SparkBurst_Additive.particle",

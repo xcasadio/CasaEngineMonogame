@@ -68,6 +68,17 @@ public enum CutsceneActionPropertySemantic
     /// <summary>A comma-separated list of input names of a buttons mapping.</summary>
     InputList,
 
+    /// <summary>A camera track asset, written as its catalogue name (ADR-0353); the runtime also reads its GUID.</summary>
+    CameraTrack,
+
+    /// <summary>A visual effect asset (<c>.vfx</c>, ADR-0351), written as its GUID.</summary>
+    VisualEffect,
+
+    /// <summary>
+    /// The name of a joint of the skeleton of an entity (ADR-0381): a bone of the skin or a point. The entity is the value of the
+    /// property under <see cref="CutsceneActionProperty.EntityKey"/>.
+    /// </summary>
+    Joint,
     /// <summary>A texture asset, written as its catalogue name or its GUID.</summary>
     Texture,
 }
@@ -105,7 +116,10 @@ public sealed class CutsceneActionProperty
         _set = set;
     }
 
-    /// <summary>The JSON key the serializer writes the field under.</summary>
+    /// <summary>
+    /// The JSON key the serializer writes the field under. A field of a nested object is the path of its keys joined by
+    /// <c>.</c>, as in <c>eye.blend.curve</c>; the format errors of the action use the same path.
+    /// </summary>
     public string Key { get; }
 
     /// <summary>What the value designates; <see cref="CutsceneActionPropertySemantic.Plain"/> unless stated.</summary>
@@ -119,6 +133,38 @@ public sealed class CutsceneActionProperty
 
     /// <summary>True when <see cref="Minimum"/> itself is refused (the value must be greater than it).</summary>
     public bool IsMinimumExclusive { get; private set; }
+
+    /// <summary>
+    /// True when a save leaves the key out while the value is its default (ADR-0355): a file that spells the default out is no
+    /// load loss.
+    /// </summary>
+    public bool OmitsDefault { get; private set; }
+
+    /// <summary>
+    /// For a <see cref="CutsceneActionPropertySemantic.Joint"/> property, the key of the property of the same action that names
+    /// the entity whose skeleton holds the joint; otherwise null.
+    /// </summary>
+    public string? EntityKey { get; private set; }
+
+    /// <summary>
+    /// For a <see cref="CutsceneActionPropertySemantic.Joint"/> property of a point that can also take a list of entities, the
+    /// key of that list (<c>eye.targets</c>); otherwise null. A joint is never valid under a list (ADR-0381 D9).
+    /// </summary>
+    public string? TargetsKey { get; private set; }
+
+    internal CutsceneActionProperty JointOf(string entityKey, string? targetsKey = null)
+    {
+        Semantic = CutsceneActionPropertySemantic.Joint;
+        EntityKey = entityKey;
+        TargetsKey = targetsKey;
+        return this;
+    }
+
+    internal CutsceneActionProperty OmittedAtDefault()
+    {
+        OmitsDefault = true;
+        return this;
+    }
 
     internal CutsceneActionProperty Means(CutsceneActionPropertySemantic semantic)
     {

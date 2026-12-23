@@ -17,6 +17,7 @@ internal static class EditorPreferencesSerializer
     private const string ViewportKey = "viewport";
     private const string ShowHiddenEntitiesKey = "show_hidden_entities";
     private const string ShowGridKey = "show_grid";
+    private const string ShowJointsKey = "show_joints";
     private const string ShowCameraPreviewKey = "show_camera_preview";
     private const string InvertYKey = "invert_y";
     private const string FlySpeedFollowsDistanceKey = "fly_speed_follows_distance";
@@ -53,6 +54,7 @@ internal static class EditorPreferencesSerializer
                 [ShowHiddenEntitiesKey] = preferences.Viewport.ShowHiddenEntities,
                 [ShowGridKey] = preferences.Viewport.ShowGrid,
                 [ShowCameraPreviewKey] = preferences.Viewport.ShowCameraPreview,
+                [ShowJointsKey] = preferences.Viewport.ShowJoints,
             },
         };
 
@@ -123,6 +125,7 @@ internal static class EditorPreferencesSerializer
                 ShowHiddenEntities = ReadBool(viewport, ShowHiddenEntitiesKey, defaultsViewport.ShowHiddenEntities, warn),
                 ShowGrid = ReadBool(viewport, ShowGridKey, defaultsViewport.ShowGrid, warn),
                 ShowCameraPreview = ReadBool(viewport, ShowCameraPreviewKey, defaultsViewport.ShowCameraPreview, warn),
+                ShowJoints = ReadBool(viewport, ShowJointsKey, defaultsViewport.ShowJoints, warn),
             },
         };
 

@@ -76,6 +76,16 @@ public class SkinnedMeshComponentAssetHandleTests
     }
 
     [Fact]
+    public void Clone_PreservesTheSkinnedMeshAssetId()
+    {
+        var source = new Component { SkinnedMeshAssetId = SkinnedMeshId };
+
+        var clone = source.Clone();
+
+        Assert.Equal(SkinnedMeshId, clone.SkinnedMeshAssetId);
+    }
+
+    [Fact]
     public void InitializeWithWorld_AcquiresTheSkinnedMesh_HeldUntilDetach()
     {
         var manager = NewManager(out var loader);

@@ -7,7 +7,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Dialogue;
 
-/// <summary>The schedule of a typed dialogue line (ADR-0345), read through the real markup parser.</summary>
+/// <summary>The schedule of a typed dialogue line (ADR-0391), read through the real markup parser.</summary>
 public sealed class DialogueRevealScheduleTests
 {
     private const string ThirtyCharacters = "abcdefghijklmnopqrstuvwxyz0123";
@@ -111,7 +111,7 @@ public sealed class DialogueRevealScheduleTests
         var schedule = Build("ab[speed=10]cde[/speed]fg[pause=0.2/]hij", 30f);
         _ = schedule.VisibleCharactersAt(0.1d);
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         int sum = 0;
         for (int i = 0; i < 200; i++)
         {

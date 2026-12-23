@@ -30,6 +30,11 @@ public abstract class CameraComponent : SceneComponent
     {
         get
         {
+            if (TryGetPresentedLocalMatrix(out var presented))
+            {
+                return Matrix.Invert(ComposeWorldMatrixNoScale(presented));
+            }
+
             if (_needToComputeViewMatrix || IsViewOutOfDate())
             {
                 ComputeViewMatrix();
@@ -44,6 +49,11 @@ public abstract class CameraComponent : SceneComponent
     {
         get
         {
+            if (TryGetPresentedProjection(out var projection))
+            {
+                return projection;
+            }
+
             if (_needToComputeProjectionMatrix)
             {
                 ComputeProjectionMatrix();
@@ -60,7 +70,7 @@ public abstract class CameraComponent : SceneComponent
 
     public float NearPlane
     {
-        get => _viewport.MinDepth;
+        get => TryGetPresentedDepthRange(out var near, out _) ? near : _viewport.MinDepth;
         set
         {
             _viewport.MinDepth = Math.Clamp(value, 0.001f, Math.Max(0.0011f, _viewport.MaxDepth - 0.001f));
@@ -71,7 +81,7 @@ public abstract class CameraComponent : SceneComponent
 
     public float FarPlane
     {
-        get => _viewport.MaxDepth;
+        get => TryGetPresentedDepthRange(out _, out var far) ? far : _viewport.MaxDepth;
         set
         {
             _viewport.MaxDepth = Math.Max(value, _viewport.MinDepth + 0.001f);
@@ -147,6 +157,18 @@ public abstract class CameraComponent : SceneComponent
     /// </summary>
     protected virtual bool IsViewOutOfDate()
     {
+        return false;
+    }
+
+    internal virtual bool TryGetPresentedDepthRange(out float near, out float far)
+    {
+        near = far = default;
+        return false;
+    }
+
+    internal virtual bool TryGetPresentedProjection(out Matrix projection)
+    {
+        projection = default;
         return false;
     }
 

@@ -2,18 +2,20 @@
 
 > **Status:** Implemented
 > **Verified against:** `09f78dab0`
+> **Verification:** manual check missing
 > **Summary:** The main screen of `CasaEngine.Demos` (themed demo tree, one fresh world per demo), how to add a demo, the demo input mapping and the environment variables that automate a run.
 > **Code:** `CasaEngine.Demos/DemosGame.cs`, `CasaEngine.Demos/Demos/DemoUI/MainMenuScreen.cs`, `DemoInput`, `Demo`
 
 `CasaEngine.Demos` starts on a main screen that presents the demos. Choosing one loads a fresh world for it; during a
-demo, Esc or the gamepad Select (Back) button returns to the main screen. Every demo uses the whole window.
+demo, Esc or the gamepad Select (Back) button returns to the main screen. Every demo uses the whole window. What each demo shows, and the sample projects of `Projects/`, are in
+[demos-and-samples.md](demos-and-samples.md).
 
 ## Main screen
 
 - It lives in a world of its own, the menu world, rebuilt every time the player comes back. That world has a fixed
   camera and no scene; the screen covers its whole view (`Content/Screens/main-menu.xaml`, `MainMenuScreen`, MGUI
   built-in Dark theme).
-- Left: the themes and their demos, in a tree. Right: the sheet of the selected demo (title, theme, description).
+- Left: the themes and their demos, in a tree. Right: the sheet of the selected demo (title, theme, description, then the controls, the points to look at and the documentation page when the demo has them; `MainMenuScreen.ShowSheetOf`).
   Bottom: the controls hint, and the Launch and Quit buttons.
 - It opens on the first registered demo (index 0), or on the demo the player just left.
 
@@ -26,6 +28,7 @@ demo, Esc or the gamepad Select (Back) button returns to the main screen. Every 
 | Main screen | Enter, A, double click on a demo, Launch | Launches the selected demo ("Loading ..." shows for one frame). |
 | Main screen | Quit, closing the window | Quits. Esc and Back do not quit from the main screen. |
 | Demo | Esc, Select (Back) | Returns to the main screen. |
+| Demo | F1, Start | Hides or shows the help panel. |
 
 The keys and buttons of a demo are on its sheet and in its help panel; both are written from the input configuration
 (see "Input" below).
@@ -42,13 +45,14 @@ The keys and buttons of a demo are on its sheet and in its help panel; both are 
 
 ## Themes
 
-The themes and their demos are a learning path, in this order (ADR-0090). The registration order in
-`DemosGame.LoadContentPrivate` is the order of the tree.
+The themes and their demos are a learning path, in this order (ADR-0090). Inside a theme, the registration order in
+`DemosGame.LoadContentPrivate` is the order of the tree; the themes are ordered by `DemosGame.ThemeOrder`, so a demo
+registered last (for example Skinned tint and blend) appears in its own theme, not at the end.
 
 | Theme | Demos (by `Title`) |
 | --- | --- |
 | Getting started | Hello world, Moving an entity, Loading a model, World made in the editor: the minimal, commented demos to read first. |
-| Rendering | Static model demo, Material system demo, Particle system demo, Lens flare demo, Environment showcase, Fog, Depth warp, UV scroll, Depth offset, Mesh blend modes, Skinned tint and blend |
+| Rendering | Static model demo, Material system demo, Particle system demo, Lens flare demo, Environment showcase, Fog, Depth warp, UV scroll, Depth offset, Mesh blend modes, Static model vertex colours, Skinned tint and blend |
 | Animation | Skinned mesh demo, Rigid-part character, Animation blend demo, Animation IK demo, Skeletal animation blending |
 | Physics | Collision 3d basic demo, Collision 2d basic demo, Top down elevation demo, Triangle collision field demo, Stacked floors |
 | Gameplay | Player input and possession demo, Coroutine demo, Save game demo |
@@ -82,7 +86,7 @@ return game.AssetContentManager.LoadCopy<World>(worldAsset.Id);
 ## Adding a demo
 
 ```csharp
-// DemosGame.LoadContentPrivate: the registration order is the order of the main screen. Name a demo by its title in
+// DemosGame.LoadContentPrivate: the registration order is the order inside the theme. Name a demo by its title in
 // scripts and documentation: its index changes when a demo is added before it.
 AddDemo(new MyDemo(), ThemeRendering);
 ```
@@ -143,8 +147,9 @@ public override IReadOnlyList<DemoControl> Controls { get; } = new DemoControl[]
 - `CASAENGINE_START_DEMO` (title, or index) starts that demo directly, without the main screen. Use the title: the
   index of a demo is its place in the learning path and is not stable (ADR-0090).
 - `CASAENGINE_CAPTURE_SCREENSHOT_PATH` (and `CASAENGINE_CAPTURE_SCREENSHOT_DELAY_MS`) captures the main screen, or the
-  demo started by `CASAENGINE_START_DEMO`, then quits. A path ending in `.jpg` or `.jpeg` writes a JPEG, any other a PNG. The in-demo reminder "Esc / Select: back to the menu" is hidden
-  while the back buffer is captured or probed (`CASAENGINE_DEMO_PIXELS_PATH`).
+  demo started by `CASAENGINE_START_DEMO`, then quits. A path ending in `.jpg` or `.jpeg` writes a JPEG, any other a PNG. The in-demo reminder "Esc / Select: back to the menu" and the help panel are hidden
+  while the back buffer is captured or probed (`CASAENGINE_DEMO_PIXELS_PATH`), and in a demo that reads its own image
+  (`Demo.ReadsItsOwnImage`); `CASAENGINE_DEMO_SHOW_HELP` set to any non-empty value keeps both in a capture.
 - `CASAENGINE_THEN_DEMO=<title>` switches, once, to that demo after `CASAENGINE_THEN_DEMO_FRAME` updates (default 120) of the demo
   started by `CASAENGINE_START_DEMO`, through the same path as a request from the menu. With a capture path, the capture is of
   the demo switched to, which proves what the first demo leaves behind.
@@ -161,10 +166,19 @@ public override IReadOnlyList<DemoControl> Controls { get; } = new DemoControl[]
   positions of world A), `result=PASS` or `FAIL`, sets the exit code (0 when every check holds) and closes. Start it with
   `CASAENGINE_START_DEMO="World resume demo"` from the `CasaEngine.Demos` folder. Without the variable the demo waits for
   its two keys. Inside `CASAENGINE_DEMO_CYCLE` the demo plays world A only.
-- `CASAENGINE_SKINNED_TINT_STATE=<0 to 4>` starts the Skinned tint and blend demo in that state (no effect, tint 0.5, tint 1, additive
-  with a fading tint, hidden), for a capture. Without it the demo starts in state 0 and the Space key (gamepad A) goes to the next one.
-  `CASAENGINE_SKINNED_TINT_BASE=1` starts it with the red tint driving the base colour tint (`BaseTintColor`, `BaseTintAmount`)
-  instead of the final colour tint; the B key (gamepad X) switches between the two while the demo runs.
+- `CASAENGINE_SKINNED_TINT_STATE=<0 to 5>` starts the Skinned tint and blend demo in that state (six states: no effect, tint 0.5, tint 1,
+  additive with a fading tint, alpha at opacity 0.5 over a blue copy, hidden), for a capture. Without it the demo starts in state 0 and the
+  Space key (gamepad A) goes to the next one. `CASAENGINE_SKINNED_TINT_BASE=1` starts it with the red tint driving the base colour tint
+  (`BaseTintColor`, `BaseTintAmount`) instead of the final colour tint; the B key (gamepad X) switches between the two while the demo
+  runs. `CASAENGINE_SKINNED_TINT_LAYERING=1` starts it with the nearest blended layer instead of all layers; the L key (gamepad Y) switches.
+- `CASAENGINE_SHOW_DEBUG_OVERLAY` (`1`, `true`, `yes` or `on`) shows the debug overlay on every view.
+- `CASAENGINE_CAPTURE_ON_IBL_GENERATION=1`, with a capture path, takes one more capture, with the suffix `-gen`, at the end of the first
+  frame in which the generation counter of the IBL cache has increased.
+- Colour pipeline harness, applied to the world of any demo once the demo has built it: `CASAENGINE_DEMO_COLOR_PIPELINE`
+  (`Legacy` or `LinearHdr`), `CASAENGINE_DEMO_TONEMAPPER` (`AcesApprox` or `Reinhard`), `CASAENGINE_DEMO_EXPOSURE`,
+  `CASAENGINE_DEMO_AA` (`Fxaa` or `None`), `CASAENGINE_DEMO_BLOOM` and `_BLOOM_THRESHOLD`, `_BLOOM_INTENSITY`, `_BLOOM_RADIUS`,
+  `CASAENGINE_DEMO_SSAO` and `_SSAO_RADIUS`, `_SSAO_INTENSITY`, `_SSAO_BIAS`, `CASAENGINE_DEMO_BRIGHTNESS`, `_CONTRAST` and
+  `_COLOR_OFFSET`. Numbers use the invariant culture; an unreadable value is logged and ignored. See [color-pipeline.md](color-pipeline.md).
 - `CASAENGINE_DEPTH_OFFSET_DEMO_BIAS_OFF=1` starts the Depth offset demo without the depth bias of its road materials, to capture the flickering road (`B` turns the bias back on).
 - `CASAENGINE_UV_SCROLL_DEMO_PAUSED=1` starts the UV scroll demo paused (time scale 0): two captures at different delays
   are identical. Without it the demo runs and its pause key (gamepad X) stops and resumes the game.

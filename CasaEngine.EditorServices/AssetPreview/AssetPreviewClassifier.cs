@@ -37,6 +37,7 @@ public static class AssetPreviewClassifier
         Constants.FileNameExtensions.Environment,
         Constants.FileNameExtensions.Shader,
         Constants.FileNameExtensions.Particle,
+        Constants.FileNameExtensions.VisualEffect,
         Constants.FileNameExtensions.Cutscene,
         Constants.FileNameExtensions.Dialogue,
         Constants.FileNameExtensions.Sound,

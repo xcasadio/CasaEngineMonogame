@@ -1,0 +1,42 @@
+{
+  "id": "1547c8b5-b229-4627-9865-e73fbf245903",
+  "name": "SpawnFrameSpark",
+  "type": "ParticleEffectAsset",
+  "version": 2,
+  "schema_version": 2,
+  "emitters": [
+    {
+      "name": "Three sparks along local X",
+      "duration": 1.0,
+      "looping": false,
+      "max_particles": 3,
+      "emission": {
+        "rate_over_time": 0,
+        "bursts": [
+          { "time": 0, "count_min": 1, "count_max": 1 },
+          { "time": 0.4, "count_min": 1, "count_max": 1 },
+          { "time": 0.8, "count_min": 1, "count_max": 1 }
+        ]
+      },
+      "shape": {
+        "shape_type": "Point",
+        "rotation_degrees": { "x": 0, "y": 0, "z": -90 }
+      },
+      "initial": {
+        "lifetime": { "min": 1.25, "max": 1.25 },
+        "speed": { "min": 2, "max": 2 },
+        "size": {
+          "min": { "x": 0.22, "y": 0.22 },
+          "max": { "x": 0.22, "y": 0.22 }
+        }
+      },
+      "simulation": {
+        "simulation_space": "World"
+      },
+      "renderer": {
+        "texture_asset_id": "a210edc3-454f-5272-9920-78fc047de08d",
+        "blend_mode": "Additive"
+      }
+    }
+  ]
+}

@@ -2,6 +2,7 @@
 
 > **Status:** Implemented
 > **Verified against:** `7f3f6593`
+> **Verification:** manual check missing
 > **Summary:** `World.ShiftEntities`, the operation that moves a group of entities by a vector in one frame as a change of origin: when it applies, what it translates (transforms, spatial index, character controller and moves in progress, physics bodies, audio listener and voices, live particles of world-space emitters, foot-lock pins, sprite motions), what it leaves alone, the limits, and the Entity shift demo.
 > **Code:** `CasaEngine/Framework/Scene/World/World.cs`, `CasaEngine/Framework/Scene/Entities/Entity.cs`, `CasaEngine/Framework/Scene/Entities/Components/EntityComponent.cs`, `CharacterControllerComponent.WalkMesh.cs`, `PhysicsBaseComponent.cs`, `AudioListenerComponent.cs`, `SoundEmitterComponent.cs`, `ParticleSystemComponent.cs`, `SkinnedMeshComponent.cs`, `StaticSpriteComponent.cs`, `CasaEngine/Framework/Scene/CharacterMotion/`, `CasaEngine/Framework/AI/Navigation/`, `CasaEngine/Framework/Physics/Bepu/BepuBodyBackend.cs`, `CasaEngine/Framework/Audio/AudioService.cs`, `CasaEngine/Framework/Particles/Runtime/ParticleEmitterRuntime.cs`, `CasaEngine.Demos/Demos/EntityShiftDemo.cs`
 

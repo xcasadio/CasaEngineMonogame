@@ -33,7 +33,7 @@ public class ParticleEffectAssetJsonSerializerTests
 
         Assert.Equal(asset.Id, loaded.Id);
         Assert.Equal("SparkBurst", loaded.Name);
-        Assert.Equal(ParticleEffectAsset.CurrentVersion, loaded.Version);
+        Assert.Equal(6, loaded.Version);
         Assert.Single(loaded.Emitters);
 
         ParticleEmitterDefinition emitter = loaded.Emitters[0];
@@ -133,6 +133,195 @@ public class ParticleEffectAssetJsonSerializerTests
     {
         Assert.True(ParticleEffectAssetJsonSerializer.CanMigrate(ParticleEffectAsset.CurrentVersion));
         Assert.False(ParticleEffectAssetJsonSerializer.CanMigrate(ParticleEffectAsset.CurrentVersion + 1));
+        for (int version = 1; version <= 6; version++)
+        {
+            Assert.True(ParticleEffectAssetJsonSerializer.CanMigrate(version));
+        }
+        Assert.Contains("supported version 6", Assert.Throws<InvalidOperationException>(
+            () => ParticleEffectAssetJsonSerializer.Load(new ParticleEffectAsset(), new JObject { ["version"] = 7 })).Message);
+    }
+
+    [Fact]
+    public void BillboardPivotRoundTripsInV5AndClearingItRestoresTheMinimumVersion()
+    {
+        var asset = new ParticleEffectAsset();
+        var emitter = new ParticleEmitterDefinition();
+        asset.Emitters.Add(emitter);
+        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
+        emitter.Collision = new ParticleGroundCollisionModule { RestSpeed = 0f };
+        emitter.Renderer.BillboardPivot = new Vector2(0.25f, -0.5f);
+
+        JObject document = Save(asset);
+        Assert.Equal(5, (int)document["version"]!);
+        Assert.Equal(5, (int)document["schema_version"]!);
+        var loaded = new ParticleEffectAsset();
+        loaded.Load(document);
+        Assert.Equal(emitter.Renderer.BillboardPivot, loaded.Emitters[0].Renderer.BillboardPivot);
+        Assert.Equal(0f, loaded.Emitters[0].Collision.RestSpeed);
+
+        loaded.Emitters[0].Renderer.BillboardPivot = new Vector2(BitConverter.Int32BitsToSingle(int.MinValue), 0f);
+        JObject cleared = Save(loaded);
+        Assert.Equal(4, (int)cleared["version"]!);
+        Assert.Null(cleared["emitters"]![0]!["renderer"]!["billboard_pivot"]);
+    }
+
+    [Theory]
+    [InlineData(4, "{\"x\":0,\"y\":0}", "requires particle version 5")]
+    [InlineData(5, "null", "finite numeric x and y")]
+    [InlineData(5, "{\"x\":0}", "finite numeric x and y")]
+    [InlineData(5, "{\"x\":\"0\",\"y\":0}", "finite numeric x and y")]
+    [InlineData(5, "{\"x\":1e100,\"y\":0}", "finite numeric x and y")]
+    public void BillboardPivotRejectsInvalidDataWithItsPath(int version, string pivot, string reason)
+    {
+        var document = JObject.Parse($"{{\"version\":{version},\"emitters\":[{{\"renderer\":{{\"billboard_pivot\":{pivot}}}}}]}}");
+        var error = Assert.Throws<JsonSerializationException>(
+            () => ParticleEffectAssetJsonSerializer.Load(new ParticleEffectAsset(), document));
+        Assert.StartsWith("emitters[0].renderer.billboard_pivot:", error.Message);
+        Assert.Contains(reason, error.Message);
+    }
+
+    [Fact]
+    public void MeshAndNonfinitePivotsAreRejectedByAuthoringValidation()
+    {
+        var asset = new ParticleEffectAsset();
+        var emitter = new ParticleEmitterDefinition();
+        asset.Emitters.Add(emitter);
+        emitter.Renderer.BillboardPivot = new Vector2(float.NaN, 0f);
+        Assert.Contains(asset.Validate(), error => error.Contains("billboard_pivot") && error.Contains("finite"));
+
+        emitter.Renderer.RenderMode = ParticleRenderMode.Mesh;
+        emitter.Renderer.ModelAssetId = Guid.NewGuid();
+        emitter.Renderer.BillboardPivot = new Vector2(0.25f, 0f);
+        Assert.Contains(asset.Validate(), error => error.Contains("Mesh") && error.Contains("billboard_pivot"));
+        Assert.Contains("billboard_pivot", Assert.Throws<JsonSerializationException>(
+            () => new ParticleEffectAsset().Load(Save(asset))).Message);
+    }
+
+    private static JObject Save(ParticleEffectAsset asset)
+    {
+        var document = new JObject();
+        ParticleEffectAssetJsonSerializer.Save(asset, document);
+        return document;
+    }
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(0.25f)]
+    public void GroundRestSpeed_UsesVersionFourOnlyForAnExplicitValue(float speed)
+    {
+        var asset = new ParticleEffectAsset();
+        var emitter = new ParticleEmitterDefinition { Collision = new ParticleGroundCollisionModule { RestSpeed = speed } };
+        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
+        asset.Emitters.Add(emitter);
+
+        JObject document = Save(asset);
+        Assert.Equal(4, (int)document["version"]!);
+        Assert.Equal(4, (int)document["schema_version"]!);
+        Assert.Equal(speed, (float)document["emitters"]![0]!["collision"]!["rest_speed"]!);
+        var loaded = new ParticleEffectAsset();
+        loaded.Load(document);
+        Assert.Equal(speed, loaded.Emitters[0].Collision.RestSpeed);
+
+        loaded.Emitters[0].Collision.RestSpeed = null;
+        Assert.Equal(3, (int)Save(loaded)["version"]!);
+        Assert.Null(Save(loaded)["emitters"]![0]!["collision"]!["rest_speed"]);
+        loaded.Emitters[0].Collision = null;
+        Assert.Equal(3, (int)Save(loaded, preserveEditorIds: true)["version"]!);
+        JObject legacy = Save(loaded);
+        Assert.Equal(2, (int)legacy["version"]!);
+        ParticleEffectAssetJsonSerializer.MigrateToCurrent(legacy);
+        Assert.Equal(6, (int)legacy["version"]!);
+        Assert.Equal(6, (int)legacy["schema_version"]!);
+        loaded.Load(legacy);
+        Assert.Equal(2, (int)Save(loaded)["version"]!);
+
+        static JObject Save(ParticleEffectAsset value, bool preserveEditorIds = false)
+        {
+            var node = new JObject();
+            ParticleEffectAssetJsonSerializer.Save(value, node, preserveEditorIds);
+            return node;
+        }
+    }
+
+    [Theory]
+    [InlineData(1, "0")]
+    [InlineData(2, "0")]
+    [InlineData(3, "0")]
+    [InlineData(4, "-1")]
+    [InlineData(4, "null")]
+    [InlineData(4, "\"0\"")]
+    [InlineData(4, "1e100")]
+    public void GroundRestSpeed_ReportsInvalidFieldsEvenWhenLoadingAnEditorDraft(int version, string literal)
+    {
+        var node = JObject.Parse("""{"emitters":[{"collision":{"ground_height":0}}]}""");
+        node["version"] = version;
+        node["emitters"]![0]!["collision"]!["rest_speed"] = JToken.Parse(literal);
+        var error = Assert.Throws<Newtonsoft.Json.JsonSerializationException>(
+            () => ParticleEffectAssetJsonSerializer.Load(new ParticleEffectAsset(), node, allowIncompleteConfiguration: true));
+        Assert.Contains("emitters[0].collision.rest_speed", error.Message);
+    }
+
+    [Theory]
+    [InlineData("mesh_yaw_degrees")]
+    [InlineData("x")]
+    [InlineData("y")]
+    [InlineData("z")]
+    public void DiscreteOverridesRequireVersionThreeAndRemovalRestoresVersionTwo(string setting)
+    {
+        var asset = new ParticleEffectAsset { Version = 1 };
+        var emitter = new ParticleEmitterDefinition();
+        asset.Emitters.Add(new ParticleEmitterDefinition());
+        asset.Emitters.Add(emitter);
+        var grid = new DiscreteFloatRange(-0.75f, 0.25f, 7);
+        SetGrid(emitter.Initial, grid);
+
+        var node = new JObject();
+        ParticleEffectAssetJsonSerializer.Save(asset, node);
+        Assert.Equal(3, (int)node["version"]!);
+        Assert.Equal(3, (int)node["schema_version"]!);
+        JToken initial = node["emitters"]![1]!["initial"]!;
+        JToken written = setting == "mesh_yaw_degrees" ? initial[setting]! : initial["velocity_add_grid"]![setting]!;
+        Assert.True(JToken.DeepEquals(JObject.Parse("""{ "origin": -0.75, "step": 0.25, "count": 7 }"""), written));
+
+        var reloaded = new ParticleEffectAsset();
+        reloaded.Load(node);
+        var rewritten = new JObject();
+        ParticleEffectAssetJsonSerializer.Save(reloaded, rewritten);
+        Assert.True(JToken.DeepEquals(node, rewritten));
+
+        SetGrid(reloaded.Emitters[1].Initial, null);
+        ParticleEffectAssetJsonSerializer.Save(reloaded, rewritten);
+        Assert.Equal(2, (int)rewritten["version"]!);
+        Assert.Equal(2, (int)rewritten["schema_version"]!);
+        JToken cleared = rewritten["emitters"]![1]!["initial"]!;
+        Assert.Null(cleared["mesh_yaw_degrees"]);
+        Assert.Null(cleared["velocity_add_grid"]);
+
+        void SetGrid(ParticleInitialModule module, DiscreteFloatRange value)
+        {
+            switch (setting)
+            {
+                case "mesh_yaw_degrees": module.MeshYawDegrees = value; break;
+                case "x": module.VelocityAddXGrid = value; break;
+                case "y": module.VelocityAddYGrid = value; break;
+                default: module.VelocityAddZGrid = value; break;
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(3, """{ "mesh_yaw_degrees": { "origin": 0, "step": 1, "count": 1.5 } }""", "mesh_yaw_degrees.count")]
+    [InlineData(3, """{ "mesh_yaw_degrees": { "step": 1, "count": 2 } }""", "mesh_yaw_degrees.origin")]
+    [InlineData(3, """{ "mesh_yaw_degrees": { "origin": 0, "step": "1", "count": 2 } }""", "mesh_yaw_degrees.step")]
+    [InlineData(3, """{ "velocity_add_grid": { "y": { "origin": 1, "step": 0, "count": 1 } } }""", "velocity_add_grid.y")]
+    [InlineData(3, """{ "velocity_add_grid": { "x": { "origin": 1, "step": 1, "count": 2147483648 } } }""", "velocity_add_grid.x.count")]
+    [InlineData(3, """{ "velocity_add_grid": {} }""", "velocity_add_grid")]
+    [InlineData(2, """{ "mesh_yaw_degrees": { "origin": 0, "step": 1, "count": 2 } }""", "mesh_yaw_degrees")]
+    public void InvalidGridReportsTheEmitterAndField(int version, string initial, string path)
+    {
+        var node = new JObject { ["version"] = version, ["emitters"] = new JArray(new JObject { ["initial"] = JObject.Parse(initial) }) };
+        var error = Assert.Throws<JsonSerializationException>(() => ParticleEffectAssetJsonSerializer.Load(new ParticleEffectAsset(), node));
+        Assert.Contains($"emitters[0].initial.{path}", error.Message);
     }
 
     private static ParticleEffectAsset CreateAsset(Guid textureAssetId)

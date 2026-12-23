@@ -14,6 +14,8 @@ namespace CasaEngine.Framework.Application.Components;
 public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushableRenderer
 {
     private readonly List<MeshInfo> _meshInfos = new();
+    private readonly List<MeshInfo> _backgroundMeshes = new();
+    private BackgroundMeshPass _backgroundPass;
     private readonly RenderSubmissionOrder _submissionOrder;
     internal ViewTransparentQueue ViewTransparentQueue { get; set; }
     private Effect _effect;
@@ -110,17 +112,27 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
         bool receiveShadows = true)
     {
         AddMesh(
-            staticModelMesh,
-            world,
-            worldInvertTranspose,
-            materialOverridesBySlotIndex,
-            propertyOverrides,
-            propertyOverridesBySlotIndex,
-            castShadows,
-            receiveShadows,
-            uvTime: 0.0,
-            uvOffsetOverrides: null);
+            staticModelMesh, world, worldInvertTranspose, materialOverridesBySlotIndex, propertyOverrides,
+            propertyOverridesBySlotIndex, castShadows, receiveShadows, effectDraw: null);
     }
+
+    /// <summary>
+    /// Enqueues a sub-mesh drawn by an effect draw (ADR-0351 P10): when <paramref name="effectDraw"/> is not null, the material of
+    /// every slot is replaced by the effect material it keeps for the original one, and <paramref name="propertyOverrides"/> and
+    /// <paramref name="propertyOverridesBySlotIndex"/> are not applied.
+    /// </summary>
+    public void AddMesh(
+        StaticModelMesh staticModelMesh,
+        Matrix world,
+        Matrix worldInvertTranspose,
+        IReadOnlyDictionary<int, MaterialBase> materialOverridesBySlotIndex,
+        MaterialPropertyBlock propertyOverrides,
+        IReadOnlyDictionary<int, MaterialPropertyBlock> propertyOverridesBySlotIndex,
+        bool castShadows,
+        bool receiveShadows,
+        StaticModelEffectDraw effectDraw)
+        => AddMesh(staticModelMesh, world, worldInvertTranspose, materialOverridesBySlotIndex, propertyOverrides,
+            propertyOverridesBySlotIndex, castShadows, receiveShadows, effectDraw, MeshRenderLayer.Default, 0);
 
     /// <summary>Enqueue a <see cref="StaticModelMesh"/> sub-mesh for rendering, with the clock of its texture coordinate transform.</summary>
     /// <param name="uvTime">
@@ -139,8 +151,26 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
         bool receiveShadows,
         double uvTime,
         MaterialUvOffsetOverrides uvOffsetOverrides)
+        => AddMesh(staticModelMesh, world, worldInvertTranspose, materialOverridesBySlotIndex, propertyOverrides,
+            propertyOverridesBySlotIndex, castShadows, receiveShadows, null, MeshRenderLayer.Default, 0, uvTime, uvOffsetOverrides);
+
+    internal void AddMesh(
+        StaticModelMesh staticModelMesh,
+        Matrix world,
+        Matrix worldInvertTranspose,
+        IReadOnlyDictionary<int, MaterialBase> materialOverridesBySlotIndex,
+        MaterialPropertyBlock propertyOverrides,
+        IReadOnlyDictionary<int, MaterialPropertyBlock> propertyOverridesBySlotIndex,
+        bool castShadows,
+        bool receiveShadows,
+        StaticModelEffectDraw effectDraw,
+        MeshRenderLayer renderLayer,
+        int backgroundPriority,
+        double uvTime = 0.0,
+        MaterialUvOffsetOverrides uvOffsetOverrides = null)
     {
-        _meshInfos.Add(new MeshInfo
+        var submissions = renderLayer == MeshRenderLayer.Background ? _backgroundMeshes : _meshInfos;
+        submissions.Add(new MeshInfo
         {
             StaticModelMesh  = staticModelMesh,
             World            = world,
@@ -151,6 +181,8 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
             PropertyOverridesBySlotIndex = propertyOverridesBySlotIndex,
             CastShadows = castShadows,
             ReceiveShadows = receiveShadows,
+            EffectDraw = effectDraw,
+            BackgroundPriority = backgroundPriority,
             SubmissionOrder = _submissionOrder.Next(),
             UvTime = uvTime,
             UvOffsetOverrides = uvOffsetOverrides,
@@ -333,13 +365,110 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
 
     private void Flush(in RenderFrame frame, RenderStats stats, ViewTransparentQueue transparentQueue)
     {
+        stats ??= new RenderStats();
+        bool skipSky = frame.BackgroundMeshesComposited;
+        try
+        {
+            if (HasBackgroundMeshes)
+            {
+                var pass = BackgroundPass;
+                var device = _effect.GraphicsDevice;
+                pass.ValidateSurface(device, clearDepth: !frame.PreserveSceneDepth);
+                CollectBackground(pass, in frame);
+                DrawBackgroundSky(in frame, stats);
+                pass.Draw(device, in frame, stats);
+                skipSky = true;
+            }
+
+            FlushForeground(in frame, stats, transparentQueue, skipSky);
+        }
+        finally
+        {
+            ClearSubmissions();
+            _backgroundPass?.Clear();
+        }
+    }
+
+    internal bool HasBackgroundMeshes => _backgroundMeshes.Count > 0;
+
+    internal BackgroundMeshPass BackgroundPass => _backgroundPass ??=
+        new BackgroundMeshPass(Game.Content.Load<Effect>(BuiltInShaderCatalog.DebugPrimitiveColorContentName));
+
+    internal void ClearSubmissions()
+    {
+        _meshInfos.Clear();
+        _backgroundMeshes.Clear();
+        _renderItems.Clear();
+    }
+
+    internal void CollectBackground(BackgroundMeshPass pass, in RenderFrame frame)
+    {
+        BuildRenderItems(_backgroundMeshes, in frame);
+        for (int i = 0; i < _renderItems.Count; i++)
+        {
+            var item = _renderItems[i];
+            item.Features &= ~ShaderFeature.Instanced;
+            item.ComponentReceiveShadows = false;
+            pass.AddStatic(this, in item, in frame);
+        }
+        _backgroundMeshes.Clear();
+    }
+
+    internal void DrawBackgroundSky(in RenderFrame frame, RenderStats stats)
+    {
+        if (frame.ViewSkyDrawn || (ViewBackgroundRenderer?.DrewBackground ?? false))
+        {
+            return;
+        }
+
+        var context = new RenderContext
+        {
+            Device = _effect.GraphicsDevice,
+            Frame = frame,
+            Environment = frame.Environment,
+            Stats = stats,
+        };
+        _pipeline.DrawSky(in context);
+    }
+
+    internal void DrawBackground(in RenderItem item, BackgroundMeshPass pass, in RenderFrame frame, RenderStats stats)
+    {
+        var context = new RenderContext
+        {
+            Device = _effect.GraphicsDevice,
+            Frame = frame,
+            Lighting = frame.Lighting ?? DefaultLighting,
+            Environment = frame.Environment,
+            Ibl = frame.Ibl,
+            Stats = stats,
+        };
+        bool transparent = item.Queue >= RenderQueue.Transparent;
+        if (transparent)
+        {
+            stats.TransparentItems++;
+        }
+        else
+        {
+            stats.OpaqueItems++;
+        }
+        RenderPass.DrawBackgroundItem(in item, in context, _stateCache, _shaderCache, _shaderSelector, pass, transparent);
+    }
+
+    protected override void UnloadContent()
+    {
+        _backgroundPass?.Dispose();
+        _backgroundPass = null;
+        base.UnloadContent();
+    }
+
+    private void FlushForeground(in RenderFrame frame, RenderStats stats, ViewTransparentQueue transparentQueue, bool skipSky)
+    {
         GraphicsDevice graphicsDevice = _effect.GraphicsDevice;
 
         // Reset per-frame state caches
         _stateCache.ResetFrame();
         _shaderCache.ResetFrame();
 
-        stats ??= new RenderStats();
         var context = new RenderContext
         {
             Device   = graphicsDevice,
@@ -350,107 +479,13 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
             Ibl = frame.Ibl,
             SceneDepth = frame.SceneDepth,
             Stats    = stats,
-            SkipSky  = ViewBackgroundRenderer?.DrewBackground ?? false,
+            SkipSky  = skipSky || (ViewBackgroundRenderer?.DrewBackground ?? false),
         };
 
         ApplyShadowSettings(frame.Shadows, _shadowResources.Settings);
         _shadowResources.Clear();
 
-        // --- Phase 4: build a sorted RenderItem list ---
-        _renderItems.Clear();
-        _order.Reset();
-
-        foreach (var meshInfo in _meshInfos)
-        {
-            if (meshInfo.StaticModelMesh == null)
-            {
-                continue;
-            }
-
-            var vb = meshInfo.StaticModelMesh.VertexBuffer;
-            var ib = meshInfo.StaticModelMesh.IndexBuffer;
-            if (vb == null || ib == null)
-            {
-                continue;
-            }
-
-            var mesh = meshInfo.StaticModelMesh;
-
-            if (mesh.SubMeshes.Count > 0)
-            {
-                foreach (var subMesh in mesh.SubMeshes)
-                {
-                    var mat = GetMaterialOverride(meshInfo.MaterialOverridesBySlotIndex, subMesh.MaterialSlotIndex)
-                        ?? subMesh.Material
-                        ?? meshInfo.Material;
-                    if (mat == null)
-                    {
-                        continue;
-                    }
-
-                    var propertyOverrides = GetPropertyOverride(meshInfo.PropertyOverridesBySlotIndex, subMesh.MaterialSlotIndex)
-                        ?? meshInfo.PropertyOverrides;
-
-                    float dist = Vector3.Distance(meshInfo.World.Translation, frame.CameraPosition);
-                    var compiledMaterial = ResolveCompiledMaterial(mat);
-                    var item = new RenderItem
-                    {
-                        Mesh                  = mesh,
-                        SubMesh               = subMesh,
-                        Material              = mat,
-                        CompiledMaterial      = compiledMaterial,
-                        ComponentCastShadows  = meshInfo.CastShadows,
-                        ComponentReceiveShadows = meshInfo.ReceiveShadows,
-                        EffectiveShaderId     = compiledMaterial?.EffectiveShader.ShaderId ?? EffectiveShaderResolver.Resolve(mat).ShaderId,
-                        World                 = meshInfo.World,
-                        WorldInverseTranspose = meshInfo.WorldInvertTranspose,
-                        DistanceToCamera      = dist,
-                        PropertyOverrides     = propertyOverrides,
-                        Features              = ResolveRenderFeatures(mat, compiledMaterial, mesh),
-                        SubmissionIndex       = _renderItems.Count,
-                        SubmissionOrder       = meshInfo.SubmissionOrder,
-                        UvTransform           = ResolveUvTransform(mat, meshInfo.UvTime, meshInfo.UvOffsetOverrides, subMesh.MaterialSlotIndex),
-                    };
-                    item.SortKey = _order.GenerateKey(item.Queue, item.EffectiveShaderId, mat.Id, vb, dist);
-                    _renderItems.Add(item);
-                }
-            }
-            else
-            {
-                var mat = GetMaterialOverride(meshInfo.MaterialOverridesBySlotIndex, mesh.MaterialSlotIndex)
-                    ?? meshInfo.Material;
-                if (mat == null)
-                {
-                    continue;
-                }
-
-                var propertyOverrides = GetPropertyOverride(meshInfo.PropertyOverridesBySlotIndex, mesh.MaterialSlotIndex)
-                    ?? meshInfo.PropertyOverrides;
-
-                float dist = Vector3.Distance(meshInfo.World.Translation, frame.CameraPosition);
-                var compiledMaterial = ResolveCompiledMaterial(mat);
-                var item = new RenderItem
-                {
-                    Mesh                  = mesh,
-                    SubMesh               = null,
-                    Material              = mat,
-                    CompiledMaterial      = compiledMaterial,
-                    ComponentCastShadows  = meshInfo.CastShadows,
-                    ComponentReceiveShadows = meshInfo.ReceiveShadows,
-                    EffectiveShaderId     = compiledMaterial?.EffectiveShader.ShaderId ?? EffectiveShaderResolver.Resolve(mat).ShaderId,
-                    World                 = meshInfo.World,
-                    WorldInverseTranspose = meshInfo.WorldInvertTranspose,
-                    DistanceToCamera      = dist,
-                    PropertyOverrides     = propertyOverrides,
-                    Features              = ResolveRenderFeatures(mat, compiledMaterial, mesh),
-                    SubmissionIndex       = _renderItems.Count,
-                    SubmissionOrder       = meshInfo.SubmissionOrder,
-                    UvTransform           = ResolveUvTransform(mat, meshInfo.UvTime, meshInfo.UvOffsetOverrides, mesh.MaterialSlotIndex),
-                };
-                item.SortKey = _order.GenerateKey(item.Queue, item.EffectiveShaderId, mat.Id, vb, dist);
-                _renderItems.Add(item);
-            }
-        }
+        BuildRenderItems(_meshInfos, in frame);
 
         if (transparentQueue is not null)
         {
@@ -554,7 +589,71 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
             }
         }
 
-        _meshInfos.Clear();
+    }
+
+    private void BuildRenderItems(List<MeshInfo> submissions, in RenderFrame frame)
+    {
+        _renderItems.Clear();
+        _order.Reset();
+        foreach (var info in submissions)
+        {
+            var mesh = info.StaticModelMesh;
+            if (mesh?.VertexBuffer is null || mesh.IndexBuffer is null)
+            {
+                continue;
+            }
+
+            float distance = Vector3.Distance(info.World.Translation, frame.CameraPosition);
+            if (mesh.SubMeshes.Count == 0)
+            {
+                AddRenderItem(info, mesh, null, mesh.MaterialSlotIndex, distance);
+                continue;
+            }
+
+            foreach (var subMesh in mesh.SubMeshes)
+            {
+                AddRenderItem(info, mesh, subMesh, subMesh.MaterialSlotIndex, distance);
+            }
+        }
+    }
+
+    private void AddRenderItem(MeshInfo info, StaticModelMesh mesh, SubMesh subMesh, int slot, float distance)
+    {
+        var material = GetMaterialOverride(info.MaterialOverridesBySlotIndex, slot) ?? subMesh?.Material ?? info.Material;
+        if (material is null)
+        {
+            return;
+        }
+
+        var overrides = GetPropertyOverride(info.PropertyOverridesBySlotIndex, slot) ?? info.PropertyOverrides;
+        if (info.EffectDraw is { } effectDraw)
+        {
+            material = effectDraw.Resolve(material);
+            overrides = null;
+        }
+
+        var compiled = ResolveCompiledMaterial(material);
+        var item = new RenderItem
+        {
+            Mesh = mesh,
+            SubMesh = subMesh,
+            Material = material,
+            CompiledMaterial = compiled,
+            ComponentCastShadows = info.CastShadows,
+            ComponentReceiveShadows = info.ReceiveShadows,
+            EffectiveShaderId = compiled?.EffectiveShader.ShaderId ?? EffectiveShaderResolver.Resolve(material).ShaderId,
+            World = info.World,
+            WorldInverseTranspose = info.WorldInvertTranspose,
+            DistanceToCamera = distance,
+            PropertyOverrides = overrides,
+            Features = ResolveRenderFeatures(material, compiled, mesh),
+            SubmissionIndex = _renderItems.Count,
+            SubmissionOrder = info.SubmissionOrder,
+            BackgroundPriority = info.BackgroundPriority,
+            UvTransform = ResolveUvTransform(material, info.UvTime, info.UvOffsetOverrides, slot),
+        };
+        item.SortKey = _order.GenerateKey(item.Queue, item.EffectiveShaderId, material.Id, mesh.VertexBuffer, distance);
+        _renderItems.Add(item);
     }
 
     internal void ResetTransparentState()
@@ -659,6 +758,9 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
         public bool CastShadows = true;
         public long SubmissionOrder;
         public bool ReceiveShadows = true;
+        public int BackgroundPriority;
+        /// <summary>When set, the material of every slot is replaced by the effect material of this draw (ADR-0351 P10).</summary>
+        public StaticModelEffectDraw EffectDraw;
         public double UvTime;
         public MaterialUvOffsetOverrides UvOffsetOverrides;
     }

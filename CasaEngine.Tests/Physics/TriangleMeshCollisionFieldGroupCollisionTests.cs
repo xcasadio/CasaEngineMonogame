@@ -165,7 +165,7 @@ public class TriangleMeshCollisionFieldGroupCollisionTests
         field.TrySampleNearestGround(AboveBalcony, 10f, 10f, 0u, out _);
         field.Locate(AboveBalcony, 2);
 
-        var before = GC.GetAllocatedBytesForCurrentThread();
+        var before = AllocationWindow.Start();
         for (var i = 0; i < 1000; i++)
         {
             field.TrySampleGround(AboveBalcony, float.MaxValue, out _);

@@ -12,36 +12,46 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Demos.Demos;
 
 /// <summary>
-/// Builds three particle effects in code and plays them: a looping fire, a one-shot spark burst and a one-shot smoke
-/// puff. An effect is data (a <see cref="ParticleEffectAsset"/> holding emitter definitions); an entity plays it through
-/// a <see cref="ParticleSystemComponent"/>.
+/// Builds four particle effects in code and plays them: a looping fire, a one-shot spark burst, a one-shot smoke
+/// puff and a dust trail left by an entity that runs along the front of the scene. An effect is data (a
+/// <see cref="ParticleEffectAsset"/> holding emitter definitions); an entity plays it through a
+/// <see cref="ParticleSystemComponent"/>.
 /// <para/>
 /// Types to look at: <see cref="ParticleEmitterDefinition"/> (emission, shape, initial values, simulation and renderer
 /// modules), <see cref="FloatCurve"/> and <see cref="ColorGradient"/> (values over a particle's lifetime) and
-/// <see cref="ParticleBlendMode"/>. The same data can be authored in the editor and loaded from a file; here it is built
-/// in code so everything is visible in one place.
+/// <see cref="ParticleBlendMode"/>. The dust trail uses the arc and orientation of a circle shape, a start velocity added
+/// per axis, a damping per axis and a uniform start size (ADR-0356). The same data can be authored in the editor and loaded
+/// from a file; here it is built in code so everything is visible in one place.
 /// </summary>
 public sealed class ParticleSystemDemo : Demo
 {
     // Longer than the one-shot effects' durations (0.8 s for the sparks, 1.25 s for the smoke), so each has ended
     // when Update restarts it.
     private const float BurstIntervalSeconds = 1.35f;
+    // The entity of the dust trail runs from x = -3 to x = 3 in 3 s, in front of the three other effects.
+    private const float DustRunStartX = -3.0f;
+    private const float DustRunEndX = 3.0f;
+    private const float DustRunSeconds = 3.0f;
+    private const float DustRunZ = 1.3f;
     // Id of the soft round sprite in the demo's asset catalogue (Textures\soft_particle.texture in AssetInfos.json).
     private static readonly Guid SoftParticleTextureAssetId = new("2af8c1e7-8d4e-4a87-b146-8b84d888fff2");
     private ParticleSystemComponent? _sparkBurst;
     private ParticleSystemComponent? _smokePuff;
+    private ParticleSystemComponent? _dustTrail;
     private float _burstTimer;
+    private float _runTimer;
 
     public override string Title => "Particle system demo";
 
     public override string Description =>
-        "The CPU particle system: a looping additive fire, recurring spark bursts and alpha-blended smoke " +
-        "puffs, drawn as sorted billboards.";
+        "The CPU particle system: a looping additive fire, recurring spark bursts, alpha-blended smoke " +
+        "puffs and a dust trail behind a running emitter, drawn as sorted billboards.";
 
     public override IReadOnlyList<string> Highlights { get; } = new[]
     {
         "Three emitters, three blend setups: additive fire and sparks, alpha smoke.",
         "The billboards always face the camera: orbit around the fire to see it.",
+        "The dust trail: puffs leave on a horizontal arc behind the moving emitter, rise, slow down sideways only, and stay square.",
     };
 
     public override string DocumentationPath => "docs/engine/particle-system-features.md";
@@ -56,6 +66,7 @@ public sealed class ParticleSystemDemo : Demo
         AddParticleEntity(world, "Fire Loop", new Vector3(0.0f, 0.1f, 0.0f), CreateFireLoop(), playOnStart: true, out _);
         AddParticleEntity(world, "Spark Burst", new Vector3(-2.4f, 0.35f, 0.0f), CreateSparkBurst(), playOnStart: true, out _sparkBurst);
         AddParticleEntity(world, "Smoke Puff", new Vector3(2.4f, 0.35f, 0.0f), CreateSmokePuff(), playOnStart: true, out _smokePuff);
+        AddParticleEntity(world, "Dust Trail", new Vector3(DustRunStartX, 0.05f, DustRunZ), CreateDustTrail(), playOnStart: true, out _dustTrail);
         // Start the timer full so the first Update restarts the bursts at once instead of waiting a whole interval.
         _burstTimer = BurstIntervalSeconds;
     }
@@ -71,6 +82,8 @@ public sealed class ParticleSystemDemo : Demo
     // drops the particles still alive so every burst starts clean.
     public override void Update(GameTime gameTime)
     {
+        UpdateRunner((float)gameTime.ElapsedGameTime.TotalSeconds);
+
         _burstTimer += (float)gameTime.ElapsedGameTime.TotalSeconds;
         if (_burstTimer < BurstIntervalSeconds)
         {
@@ -86,7 +99,23 @@ public sealed class ParticleSystemDemo : Demo
     {
         _sparkBurst = null;
         _smokePuff = null;
+        _dustTrail = null;
         _burstTimer = 0.0f;
+        _runTimer = 0.0f;
+    }
+
+    // The entity of the dust trail runs along +X in front of the scene and starts again at the left. The effect is in world
+    // space, so each puff stays where it was born and the puffs make a trail.
+    private void UpdateRunner(float elapsedSeconds)
+    {
+        if (_dustTrail == null)
+        {
+            return;
+        }
+
+        _runTimer = (_runTimer + elapsedSeconds) % DustRunSeconds;
+        float x = MathHelper.Lerp(DustRunStartX, DustRunEndX, _runTimer / DustRunSeconds);
+        _dustTrail.LocalPosition = new Vector3(x, 0.05f, DustRunZ);
     }
 
     private static void AddGround(CasaEngineGame game)
@@ -272,6 +301,53 @@ public sealed class ParticleSystemDemo : Demo
         emitter.Renderer.SortMode = ParticleSortMode.Distance;
         emitter.Renderer.RenderQueue = 3100;
         emitter.Renderer.Layer = 1;
+        asset.Emitters.Add(emitter);
+        return asset;
+    }
+
+    private static ParticleEffectAsset CreateDustTrail()
+    {
+        // The dust trail: a looping emitter whose puffs leave from one point. The shape is a circle of radius 0 and an arc of
+        // 140 degrees, turned flat by RotationDegrees (pitch 90) and aimed behind an emitter that runs toward +X (yaw 180, roll -70
+        // to centre the arc); DirectionFromAngle makes each puff leave along its own angle, which a zero radius could not do.
+        // VelocityAdd draws the rise on its own, Damping slows the puffs on X and Z only (the rise keeps its speed), and
+        // UniformSize draws one size for both axes so every quad is a square. All of them are off by default.
+        var asset = new ParticleEffectAsset { Name = "DustTrail_Minimal" };
+        var emitter = new ParticleEmitterDefinition
+        {
+            Name = "Dust Trail",
+            Duration = 1.0f,
+            Looping = true,
+            MaxParticles = 96,
+        };
+
+        emitter.Emission.RateOverTime = 16.0f;
+        emitter.Shape.ShapeType = ParticleShapeType.Circle;
+        emitter.Shape.Radius = 0.0f;
+        emitter.Shape.ArcDegrees = 140.0f;
+        emitter.Shape.RotationDegrees = new Vector3(90.0f, 180.0f, -70.0f);
+        emitter.Shape.DirectionFromAngle = true;
+        emitter.Initial.Lifetime = new FloatRange(0.5f, 0.8f);
+        emitter.Initial.Speed = new FloatRange(1.5f, 3.0f);
+        emitter.Initial.Rotation = FloatRange.Constant(0.0f);
+        emitter.Initial.AngularVelocity = FloatRange.Constant(0.0f);
+        emitter.Initial.Size = new Vector2Range(new Vector2(0.2f, 0.2f), new Vector2(0.45f, 0.45f));
+        emitter.Initial.UniformSize = true;
+        emitter.Initial.VelocityAdd = new Vector3Range(new Vector3(0.0f, 0.6f, 0.0f), new Vector3(0.0f, 1.0f, 0.0f));
+        emitter.Initial.StartColor = ColorGradient.Constant(new Color(176, 156, 128, 204));
+        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
+        emitter.Simulation.Gravity = Vector3.Zero;
+        emitter.Simulation.GravityScale = 0.0f;
+        emitter.Simulation.Damping = new Vector3(3.0f, 0.0f, 3.0f);
+        var size = new FloatCurve();
+        size.AddKey(0.0f, 0.5f);
+        size.AddKey(1.0f, 1.4f);
+        emitter.Simulation.SizeOverLifetime = size;
+        emitter.Simulation.AlphaOverLifetime = FloatCurve.FadeOut();
+        emitter.Renderer.TextureAssetId = SoftParticleTextureAssetId;
+        emitter.Renderer.BlendMode = ParticleBlendMode.Alpha;
+        emitter.Renderer.SortMode = ParticleSortMode.Distance;
+        emitter.Renderer.RenderQueue = 3000;
         asset.Emitters.Add(emitter);
         return asset;
     }

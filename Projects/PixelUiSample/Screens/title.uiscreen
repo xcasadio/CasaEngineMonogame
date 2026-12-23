@@ -50,6 +50,12 @@
       ]
     },
     {
+      "name": "Splash",
+      "actions": [
+        { "type": "open_screen", "target": "Splash" }
+      ]
+    },
+    {
       "name": "Quit",
       "actions": [
         { "type": "quit" }

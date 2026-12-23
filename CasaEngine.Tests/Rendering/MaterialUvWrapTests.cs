@@ -217,7 +217,7 @@ public class MaterialUvWrapTests
         };
         material.GetUvTransform(1.0);
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         for (int i = 0; i < 1000; i++)
         {
             material.GetUvTransform(i * 0.016);

@@ -20,6 +20,7 @@ public enum EditorAssetSaveSource
     TextureEditorPanel = 9,
     StaticModelEditorPanel = 10,
     CutsceneEditorPanel = 11,
+    VisualEffectEditorPanel = 12,
 }
 
 public sealed class EditorAssetSavedEventArgs : EventArgs

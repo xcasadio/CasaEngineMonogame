@@ -1,7 +1,8 @@
 # Screen feedback pass (ADR-0288, ADR-0289, ADR-0294)
 
 > **Status:** Implemented
-> **Verified against:** `9a2f907d`
+> **Verified against:** `4696b8f74`
+> **Verification:** code, build, tests, demo
 > **Summary:** `ScreenFeedbackService` and `ScreenFeedbackComponent` run a full-screen effect supplied by the game at the end of the rendering of the active view, after the interface and the veil. The effect reads the image of the view and its own previous output (a ping-pong history), and the game decides when the effect advances. The pass also runs on a view drawn into the render target of its own surface, such as a buffered virtual resolution view (ADR-0289). The pass can also cover the whole window, bands included, for a view shown by a `VirtualResolutionPresenter` (ADR-0294). This document covers the interface, the scope, the standard inputs, the cadence, eligibility, the target of the pass, the frozen frame and the limits.
 > **Code:** `CasaEngine/Framework/Rendering/ScreenFeedback/` (`ScreenFeedbackService`, `ScreenFeedbackOptions`, `ScreenFeedbackScope`, `ScreenFeedbackPlanner`, `ScreenFeedbackPass`), `CasaEngine/Framework/Application/Components/ScreenFeedbackComponent.cs`, `FrameCapturePlanner`, `RenderPipeline.Render`
 
@@ -66,7 +67,7 @@ feedback.Start(transitionEffect, new ScreenFeedbackOptions { Scope = ScreenFeedb
 
 - The effect is applied only on the tours where the game called `Step()`.
 - On the other tours the last output is shown as it is: the screen does not step back, and the effect does not advance twice.
-- The game keeps its own rhythm, for example one step every two frames of a 60 Hz original, whatever the rendering rate.
+- The game keeps its own rhythm, whatever the rendering rate: `Step` advances the effect once per call followed by a render, not by elapsed time.
 
 ## Eligibility and output
 
@@ -95,7 +96,7 @@ feedback.Step();
 feedback.Stop();
 ```
 
-`Angle` and `Scale` stand for the game's own parameters. Only the five inputs above are set by the engine.
+`Angle` and `Scale` stand for the game's own parameters. Only the six inputs above are set by the engine (`ScreenFeedbackPass.BindInputs`).
 
 ## Proof
 
@@ -120,3 +121,5 @@ The "Screen feedback demo" (`CasaEngine.Demos/Demos/ScreenFeedbackDemo.cs`, proo
 - The image the effect reads includes the interface and the veil of the view.
 - In the `View` scope the pass runs at the size of the view's target: for a buffered view it is the virtual size, not the window size. Use the `Window` scope to cover the bands.
 - The `Window` scope has no effect on a view that is not shown by a `VirtualResolutionPresenter`; there is no window-wide pass for several views.
+- `ScreenFeedbackPass.Run` and `RenderPipeline.PresentWithWindowFeedback` save and restore the GPU state by hand, and the history targets come from `RenderTargetPool.Shared`, which is never emptied: both are recorded by other reviews ([render pipeline review](../audits/retrodoc-review-render-pipeline.md) X1, [cameras and views review](../audits/retrodoc-review-cameras-and-views.md) X4 and D6).
+- The demo run of 2026-12-23 (`Screen feedback demo`, view `BackBuffer`, default scope, from a temporary copy of the demo output) ended with `result=PASS` in its log. The `Buffered` view and the `Window` scope of the demo were not run. This page is a detail of [the overview](backdrop-layers-and-screen-effects.md).

@@ -1,0 +1,66 @@
+{
+  "id": "3a5be55d-4ba8-457a-a27e-140d7c347be0",
+  "name": "AnchorStepPose",
+  "type": "VisualEffectAsset",
+  "version": 4,
+  "schema_version": 4,
+  "duration_seconds": 2.0,
+  "elements": [
+    {
+      "type": "mesh",
+      "name": "Fixed / step start",
+      "model": "6a220bb5-1903-4943-a7ff-297fc87f4201",
+      "anchor": {
+        "target": "$actor", "bone": "mixamorig:LeftHand", "bone_pose_sample": "step_start",
+        "offset": { "x": -0.30, "y": 0.62, "z": 0 }, "follow": false
+      },
+      "tracks": {
+        "scale": { "keys": [{ "t": 0, "v": 0.085 }] },
+        "tint_color": { "keys": [{ "t": 0, "v": [1, 0.65, 0.08] }] },
+        "tint_amount": { "keys": [{ "t": 0, "v": 1 }] }
+      }
+    },
+    {
+      "type": "mesh",
+      "name": "Fixed / logical",
+      "model": "6a220bb5-1903-4943-a7ff-297fc87f4201",
+      "anchor": {
+        "target": "$actor", "bone": "mixamorig:LeftHand",
+        "offset": { "x": -0.30, "y": 0.50, "z": 0 }, "follow": false
+      },
+      "tracks": {
+        "scale": { "keys": [{ "t": 0, "v": 0.085 }] },
+        "tint_color": { "keys": [{ "t": 0, "v": [0.1, 0.9, 1] }] },
+        "tint_amount": { "keys": [{ "t": 0, "v": 1 }] }
+      }
+    },
+    {
+      "type": "mesh",
+      "name": "Follow / step start",
+      "model": "6a220bb5-1903-4943-a7ff-297fc87f4201",
+      "anchor": {
+        "target": "$actor", "bone": "mixamorig:LeftHand", "bone_pose_sample": "step_start",
+        "offset": { "x": -0.30, "y": 0.28, "z": 0 }
+      },
+      "tracks": {
+        "scale": { "keys": [{ "t": 0, "v": 0.085 }] },
+        "tint_color": { "keys": [{ "t": 0, "v": [1, 0.65, 0.08] }] },
+        "tint_amount": { "keys": [{ "t": 0, "v": 1 }] }
+      }
+    },
+    {
+      "type": "mesh",
+      "name": "Follow / logical",
+      "model": "6a220bb5-1903-4943-a7ff-297fc87f4201",
+      "anchor": {
+        "target": "$actor", "bone": "mixamorig:LeftHand",
+        "offset": { "x": -0.30, "y": 0.16, "z": 0 }
+      },
+      "tracks": {
+        "scale": { "keys": [{ "t": 0, "v": 0.085 }] },
+        "tint_color": { "keys": [{ "t": 0, "v": [0.1, 0.9, 1] }] },
+        "tint_amount": { "keys": [{ "t": 0, "v": 1 }] }
+      }
+    }
+  ]
+}

@@ -1,7 +1,8 @@
 # Component persistence
 
 > **Status:** Implemented
-> **Verified against:** `20aedb99`
+> **Verified against:** `81ab6c5be`
+> **Verification:** code, tests
 > **Summary:** How a component's data is loaded from a `.world` or `.entity` file, how `[SerializedProperty]` marks the properties of a game component, and how unresolved component types are kept.
 > **Code:** `ElementFactory.Load` / `LoadComponent`, `SerializedProperties`, `UnresolvedComponent`, `EditorEntityJsonSerializer`
 

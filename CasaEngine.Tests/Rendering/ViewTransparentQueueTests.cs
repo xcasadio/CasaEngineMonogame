@@ -18,6 +18,17 @@ public class ViewTransparentQueueTests
     }
 
     [Fact]
+    public void BackgroundGroupsSortBeforeCoverageDepthAndStableTies()
+    {
+        var blend = new BackgroundMeshPass.DrawKey(0, true, -5f, 10, 1);
+        Assert.True((blend with { Priority = int.MinValue }).CompareTo(new(int.MaxValue, false, 0f, 0, 0)) < 0);
+        Assert.True(new BackgroundMeshPass.DrawKey(0, false, 0f, 11, 0).CompareTo(blend) < 0);
+        Assert.True((blend with { Depth = -8f, SubmissionOrder = 11 }).CompareTo(blend) < 0);
+        Assert.True((blend with { SubmissionOrder = 9, PrimitiveIndex = 2 }).CompareTo(blend) < 0);
+        Assert.True((blend with { PrimitiveIndex = 0 }).CompareTo(blend) < 0);
+    }
+
+    [Fact]
     public void OpposingViewsReverseTheOrderForTheSameWorldCenters()
     {
         Matrix forward = Matrix.CreateLookAt(Vector3.Zero, -Vector3.UnitZ, Vector3.Up);

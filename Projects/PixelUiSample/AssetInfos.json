@@ -31,6 +31,12 @@
       "asset_type": "uiscreen"
     },
     {
+      "id": "d70ba540-9df5-4ffc-9b09-c61d0203aec1",
+      "name": "Splash",
+      "file_name": "Screens\\splash.uiscreen",
+      "asset_type": "uiscreen"
+    },
+    {
       "id": "3ca7f315-8f89-4611-94df-f6a5e5c03c3f",
       "name": "Edges",
       "file_name": "Screens\\edges.uiscreen",

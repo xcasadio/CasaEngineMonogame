@@ -1,7 +1,8 @@
 # Particle System V1 And V2 Migration
 
 > **Status:** Partial
-> **Verified against:** `2c6f8cae`
+> **Verified against:** `9f08ec813`
+> **Verification:** code
 > **Summary:** What the V1 CPU particle system supports and where it stops, and how far the V2 direction has gone: only an internal module seam exists. The proposed V2 pipeline, mapping, migration rules and plan are in the design notes.
 > **Code:** `CasaEngine/Framework/Particles/`, `ParticleSystemComponent`, `ParticleRendererComponent`, `CasaEngine.Editor/Controls/ParticleAssetInspectorPanel.cs`
 
@@ -81,4 +82,4 @@ Technical limits:
 
 ## State of the V2 direction
 
-Only an internal seam exists. `ParticleEmitterRuntime` initializes and updates particles through the internal interfaces `IParticleEmitterInitializeModule` and `IParticleEmitterUpdateModule` (`CasaEngine/Framework/Particles/Runtime/ParticleRuntimeModuleInterfaces.cs`), implemented by `FixedParticleEmitterRuntimeModules`, which reads the fixed V1 properties of the emitter definition. There is no public module type, no module list in the asset and no `modules` JSON field. Asset loading accepts versions 1 to `CurrentVersion` and `ParticleEffectAssetJsonSerializer.MigrateToCurrent` only rewrites the `version` and `schema_version` fields; missing fields take their defaults, so V1 files load unchanged.
+Only an internal seam exists. `ParticleEmitterRuntime` initializes and updates particles through the internal interfaces `IParticleEmitterInitializeModule` and `IParticleEmitterUpdateModule` (`CasaEngine/Framework/Particles/Runtime/ParticleRuntimeModuleInterfaces.cs`), implemented by `FixedParticleEmitterRuntimeModules`, which reads the fixed V1 properties of the emitter definition. There is no public module type, no module list in the asset and no `modules` JSON field. Asset loading accepts versions 1 to `CurrentVersion`, and a file with no `version` key is read as `CurrentVersion`. `ParticleEffectAssetJsonSerializer.MigrateToCurrent` only rewrites the `version` and `schema_version` fields and nothing is logged; missing fields take their defaults, so version 1 files load unchanged. The "V1" and "V2" of this document name a generation of the system, not the `.particle` format number (see [particles.md](particles.md#versions)).

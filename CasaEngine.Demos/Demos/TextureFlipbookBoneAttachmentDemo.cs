@@ -14,7 +14,7 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CasaEngine.Demos.Demos;
 
 /// <summary>
-/// Texture flipbooks and bone attachments of skinned meshes (ADR-0350 to ADR-0354). The model is the rigid-part character with a
+/// Texture flipbooks and bone attachments of skinned meshes (ADR-0396 to ADR-0400). The model is the rigid-part character with a
 /// texture: its head front shows the 16 x 16 texel region at the top left of a 64 x 32 texture, and three faces are stored side by
 /// side in that texture (eyes open, half closed, closed). Each character plays a blink flipbook on that region: half closed, closed,
 /// half closed, open, then the open face is held for a random time; each component draws its holds from its own seed.

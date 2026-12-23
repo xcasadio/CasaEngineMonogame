@@ -43,7 +43,7 @@ namespace CasaEngine.Framework.Application.Components.DebugTools
             _linesVertices = BuildLines(ViewportUpAxis.Y);
             _linesVerticesZUp = BuildLines(ViewportUpAxis.Z);
 
-            // Drawing is handled by OverlayViewPipeline.RenderGrid per-view.
+            // Drawing is handled by OverlayViewPipeline per-view.
             Visible = false;
 
             base.LoadContent();
@@ -246,19 +246,31 @@ namespace CasaEngine.Framework.Application.Components.DebugTools
                 return;
             }
 
-            gd.DepthStencilState = DepthStencilState.Default;
-            gd.RasterizerState = RasterizerState.CullCounterClockwise;
-            gd.BlendState = BlendState.Opaque;
-            gd.Indices = null;
-            gd.SetVertexBuffer(null);
-
-            _gridEffect.Parameters[ShaderParameterNames.WorldViewProj]?.SetValue(world * frame.View * frame.Projection);
-            _gridEffect.Parameters[ShaderParameterNames.ColorMultiplier]?.SetValue(Vector4.One);
-
-            foreach (EffectPass pass in _gridEffect.CurrentTechnique.Passes)
+            var previousDepthStencilState = gd.DepthStencilState;
+            var previousRasterizerState = gd.RasterizerState;
+            var previousBlendState = gd.BlendState;
+            try
             {
-                pass.Apply();
-                gd.DrawUserPrimitives(PrimitiveType.LineList, vertices, 0, vertices.Length / 2);
+                gd.DepthStencilState = DepthStencilState.Default;
+                gd.RasterizerState = RasterizerState.CullCounterClockwise;
+                gd.BlendState = BlendState.Opaque;
+                gd.Indices = null;
+                gd.SetVertexBuffer(null);
+
+                _gridEffect.Parameters[ShaderParameterNames.WorldViewProj]?.SetValue(world * frame.View * frame.Projection);
+                _gridEffect.Parameters[ShaderParameterNames.ColorMultiplier]?.SetValue(Vector4.One);
+
+                foreach (EffectPass pass in _gridEffect.CurrentTechnique.Passes)
+                {
+                    pass.Apply();
+                    gd.DrawUserPrimitives(PrimitiveType.LineList, vertices, 0, vertices.Length / 2);
+                }
+            }
+            finally
+            {
+                gd.DepthStencilState = previousDepthStencilState;
+                gd.RasterizerState = previousRasterizerState;
+                gd.BlendState = previousBlendState;
             }
         }
     }

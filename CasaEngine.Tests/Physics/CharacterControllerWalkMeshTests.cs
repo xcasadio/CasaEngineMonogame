@@ -557,11 +557,28 @@ public sealed class CharacterControllerWalkMeshTests
             rig.Controller.Update(Step);
         }
 
-        var before = GC.GetAllocatedBytesForCurrentThread();
+        var before = AllocationWindow.Start();
         for (var i = 0; i < 1000; i++)
         {
             rig.Controller.Update(Step);
         }
+
+        Assert.Equal(0L, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+
+    [Fact]
+    public void WalkMeshStep_JustAfterAGc_DoesNotAllocate()
+    {
+        var rig = CreateRig(Rectangle(0f, 0f, 6.5f, 10f), new Vector3(5f, 5f, 0f), null, new PointProbe(new Vector3(6f, 4f, 0f)));
+        rig.Controller.SetMoveIntent(Intent(0f));
+        for (var i = 0; i < 10; i++)
+        {
+            rig.Controller.Update(Step);
+        }
+
+        // AllocationWindow.Start runs a GC: the first step after it must not allocate either.
+        var before = AllocationWindow.Start();
+        rig.Controller.Update(Step);
 
         Assert.Equal(0L, GC.GetAllocatedBytesForCurrentThread() - before);
     }

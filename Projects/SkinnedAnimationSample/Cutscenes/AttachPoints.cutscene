@@ -1,0 +1,60 @@
+{
+  "id": "58ea7a95-48d2-5cb4-8f32-961f1a65db5a",
+  "name": "AttachPoints",
+  "type": "CutsceneAsset",
+  "version": 1,
+  "schema_version": 1,
+  "roles": [
+    "target"
+  ],
+  "root_action": {
+    "type": "Sequence",
+    "actions": [
+      {
+        "type": "CameraShot",
+        "entity": "Camera",
+        "wait": false,
+        "eye": {
+          "position": {
+            "x": 1.6,
+            "y": 2.0,
+            "z": 2.4
+          }
+        },
+        "focus": {
+          "target": "$target",
+          "bone": "tip_socket"
+        }
+      },
+      {
+        "type": "Parallel",
+        "actions": [
+          {
+            "type": "PlayClip",
+            "entity": "$target",
+            "clip": "Swing",
+            "loop": true,
+            "wait": "none"
+          },
+          {
+            "type": "PlayEffect",
+            "effect": "bef5e700-53ee-5267-af3e-7a1d99380577",
+            "entity": "$target",
+            "bone": "tip_socket"
+          },
+          {
+            "type": "PlaySound",
+            "sound_asset_id": "1bef531e-33b2-54fe-99ff-58d22177c539",
+            "entity": "$target",
+            "bone": "tip_socket",
+            "follow": true
+          }
+        ]
+      },
+      {
+        "type": "Wait",
+        "seconds": 1
+      }
+    ]
+  }
+}

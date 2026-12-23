@@ -1,0 +1,22 @@
+{
+  "id": "c0045af5-b798-5605-b4a8-2cd1bef00bc8",
+  "name": "dust",
+  "texture_asset_id": "194f21e0-4bb9-559e-b472-243c5737ebed",
+  "sampler_state": {
+    "texture_filter": "Anisotropic",
+    "address_u": "Clamp",
+    "address_v": "Clamp",
+    "address_w": "Clamp",
+    "border_color": {
+      "r": 255,
+      "g": 255,
+      "b": 255,
+      "a": 255
+    },
+    "max_anisotropy": 4,
+    "max_mip_level": 0,
+    "mip_map_level_of_detail_bias": 0.0,
+    "comparison_function": "Never",
+    "filter_mode": "Default"
+  }
+}

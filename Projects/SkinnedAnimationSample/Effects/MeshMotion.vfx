@@ -1,0 +1,64 @@
+{
+  "id": "e16017c0-91c7-5361-bb03-8d67381502f2",
+  "name": "MeshMotion",
+  "type": "VisualEffectAsset",
+  "version": 6,
+  "schema_version": 6,
+  "duration_seconds": 2.0,
+  "elements": [
+    {
+      "type": "mesh",
+      "name": "Numbered card",
+      "model": "ba3cf659-0d9c-5fb4-8e15-3e51b5c488bc",
+      "double_sided": true,
+      "anchor": {
+        "position": {
+          "x": 0.0,
+          "y": 1.2,
+          "z": 0.0
+        }
+      },
+      "flipbook": {
+        "columns": 4,
+        "rows": 2,
+        "cells_per_page": 4,
+        "frames_per_page": 8,
+        "frames_per_second": 15.0
+      },
+      "tracks": {
+        "rotation": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+              }
+            },
+            {
+              "t": 2.0,
+              "v": {
+                "x": 180.0,
+                "y": 720.0,
+                "z": 90.0
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "particles",
+      "name": "Rows of particles",
+      "particle": "343298d7-43b3-515d-8858-45fc6897bab9",
+      "anchor": {
+        "position": {
+          "x": 0.0,
+          "y": 0.4,
+          "z": 0.0
+        }
+      }
+    }
+  ]
+}

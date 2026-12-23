@@ -223,7 +223,7 @@ public class TriangleMeshCollisionFieldFallbackEdgeTests
         var position = new Vector3(1f, 0.5f, 0.4f);
         field.TrySampleNearestGround(position, 10f, 10f, 0u, out _);
 
-        var before = GC.GetAllocatedBytesForCurrentThread();
+        var before = AllocationWindow.Start();
         for (var i = 0; i < 1000; i++)
         {
             field.TrySampleNearestGround(position, 10f, 10f, 0u, out _);

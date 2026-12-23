@@ -1,89 +1,72 @@
-# Architecture collision 2D / 2.5D / 3D — design notes
+# 2D / 2.5D / 3D collision architecture - design notes
 
 > **Status:** Design only
-> **Verified against:** `fd3ea29c`
+> **Verified against:** `cd06e20b1`
+> **Verification:** code
 > **Summary:** Proposals of the collision architecture that the code does not contain: world presets, an `ISimulationSpacePolicy` interface with a matrix render transform, disc and hull lowering of 2D shapes, a Convex2D optimisation and a tile-backed collision field.
 > **Code:** none; the built part is described in [collision-2d-3d-architecture.md](collision-2d-3d-architecture.md)
 
-Ces éléments étaient décrits dans le document d'architecture mais n'existent pas dans le code
-(`CasaEngine/Engine/Physics/`, vérifié). Ce sont des propositions, pas des API.
+These items were described in the architecture document but do not exist in the code (`CasaEngine/Engine/Physics/`, checked again on 2026-12-23 with a text search for each name). They are proposals, not APIs.
 
-## Presets de monde
+## World presets
 
-Un monde choisirait un preset — des données, pas du code :
+A world would pick a preset - data, not code:
 
-| Preset | Politique d'espace | Flags | Gravité monde | Notes |
+| Preset | Space policy | Flags | World gravity | Notes |
 |---|---|---|---|---|
-| `Full3d` | `Identity3d` | dynamique complète, CCD | `(0, -9.81, 0)` | comportement par défaut |
-| `Planar2d` | `Planar2d(XY, extrusion 1)` | dynamique complète | `(0, -g, 0)` | platformer physiqué ; corps verrouillés au plan par défaut |
-| `TopDownElevation` | `TopDownElevation` | `CollisionsOnly` | `Vector3.Zero` | ARPG 2.5D ; gravité et frottement gérés par le gameplay sur l'axe d'élévation ; tout en ghost objects + champs |
+| `Full3d` | `Identity3d` | full dynamics, CCD | `(0, -9.81, 0)` | default behaviour |
+| `Planar2d` | `Planar2d(XY, extrusion 1)` | full dynamics | `(0, -g, 0)` | physics platformer; bodies locked to the plane by default |
+| `TopDownElevation` | `TopDownElevation` | `CollisionsOnly` | `Vector3.Zero` | 2.5D ARPG; gravity and friction handled by gameplay on the elevation axis; everything as ghost objects + fields |
 
-`PhysicsEngineSettings` s'étendrait (additivement) : table de canaux et profils chargés depuis les
-données du projet. Aujourd'hui : aucun preset ni type de preset n'existe ; la politique est choisie
-par monde (`World.SpacePolicyName`) mais gravité et flags sont globaux, et la table de canaux se
-remplit par code. `PhysicsEngineFlags.CollisionsOnly` n'est lu par aucun code du moteur.
+`PhysicsEngineSettings` would be extended (additively): channel and profile table loaded from the project data. Today no preset and no preset type exists; the policy is chosen per world (`World.SpacePolicyName`) but gravity and flags are global, and the channel table is filled in code. `PhysicsEngineFlags.CollisionsOnly` is read by no engine code. The `Full3d` gravity of this proposal is -9.81, while the code default (`PhysicsEngineSettings.Gravity`) is -9.87 ([D8](../audits/retrodoc-review-physics-and-collision.md) of the review).
 
-## Interface `ISimulationSpacePolicy`
+## `ISimulationSpacePolicy` interface
 
-Forme conceptuelle proposée ; le code a une classe `SimulationSpacePolicy` à méthodes virtuelles :
+Proposed conceptual shape; the code has a class `SimulationSpacePolicy` with virtual methods:
 
 ```csharp
-// nom possible : ISimulationSpacePolicy — forme conceptuelle
+// possible name: ISimulationSpacePolicy - conceptual shape
 public interface ISimulationSpacePolicy
 {
     void ApplyDefaultConstraints(PhysicsDefinition definition);
     Shape3d Lower(Shape2d shape);
 
-    // pose de rendu dérivée de la pose logique (identité par défaut)
+    // render pose derived from the logical pose (identity by default)
     Matrix DeriveRenderTransform(in Vector3 logicalPosition, in Quaternion logicalRotation);
 }
 ```
 
-Dans le code, la dérivation de rendu est `DeriveRenderPosition(Vector3)` (translation seule), pas une
-matrice, et `Planar2d(plan, extrusion)` n'a pas de paramètre de plan : le plan XY est codé en dur
-dans `Planar2dSimulationSpacePolicy`, l'extrusion est `ExtrusionDepth` sur la classe de base.
-Intégration long terme évoquée : projeter la pose de rendu dans le pipeline lui-même (aujourd'hui,
-c'est `RenderProjectionComponent` qui s'en charge).
+In the code, the render derivation is `DeriveRenderPosition(Vector3)` (translation only), not a matrix, and `Planar2d(plane, extrusion)` has no plane parameter: the XY plane is hard-coded in `Planar2dSimulationSpacePolicy`, and the extrusion is `ExtrusionDepth` on the base class. A long-term integration was mentioned: projecting the render pose in the pipeline itself (today `RenderProjectionComponent` does it).
 
-## Abaissement des formes 2D
+## Lowering of 2D shapes
 
-Proposé : `Rectangle → Box(w, h, profondeur d'extrusion)`, `Circle → Cylinder` sur l'axe normal au
-plan, `Polygone → hull extrudé` (v2). Dans le code, seuls le rectangle (`Box`) et le cercle (`Sphere`)
-sont abaissés ; ligne, polygone et compound lèvent `NotSupportedException`. L'abaissement du cercle en
-disque (cylindre) et du polygone en hull extrudé n'est pas construit.
+Proposed: `Rectangle` to `Box(w, h, extrusion depth)`, `Circle` to `Cylinder` on the axis normal to the plane, `Polygone` to an extruded hull (v2). In the code, only the rectangle (`Box`) and the circle (`Sphere`) are lowered; a line, a polygon and a compound throw `NotSupportedException`. Lowering the circle to a disc (cylinder) and the polygon to an extruded hull is not built.
 
-## Pipeline Convex2D
+## Convex2D pipeline
 
-Le pipeline 2D convexe d'un backend pourrait revenir un jour comme optimisation interne de la
-politique planaire, jamais comme API. Aucun code n'y correspond.
+The convex 2D pipeline of a backend could come back one day as an internal optimisation of the planar policy, never as an API. No code corresponds to it.
 
-## Champ adossé à la TileMap
+## Field backed by the TileMap
 
-Piste : `TileCollisionManager` deviendrait un détail d'implémentation d'un `ICollisionField` adossé à
-la TileMap. Aujourd'hui `TileCollisionManager` est un `ICollideableComponent` par corps statique de
-tuile, et les données de tuiles ne portent aucune hauteur de sol par cellule.
+Hint: `TileCollisionManager` would become an implementation detail of an `ICollisionField` backed by the TileMap. Today `TileCollisionManager` is an `ICollideableComponent` per static tile body, and the tile data carries no per-cell ground height.
 
-## Extensions de `HeightGridCollisionField` non livrées
+## Unshipped extensions of `HeightGridCollisionField`
 
-- normales de pente par cellule (tout échantillon rapporte `Up`) ;
-- tolérance vers le haut dans l'intervalle d'acceptation du sol (un sol strictement au-dessus du point
-  d'échantillonnage n'est jamais rapporté).
+- per-cell slope normals (every sample reports `Up`);
+- an upward tolerance in the ground acceptance interval (ground strictly above the sampling point is never reported).
 
-## Pas de glissement le long d'un mur
+## No sliding along a wall
 
-Le mover avance jusqu'au contact sur un axe bloqué (ADR-0045) mais ne glisse pas le long d'un mur
-quand un seul coin touche : une marche en diagonale contre un coin diffère encore du comportement
-d'origine du jeu porté.
+The mover advances to contact on a blocked axis (ADR-0045) but does not slide along a wall when a single corner touches: a diagonal walk against a corner still differs from the behaviour of the original game that was ported.
 
-## Scènes de validation de généricité
+## Generality validation scenes
 
-Trois scènes de démo, aucune spécifique à un jeu, avaient été proposées :
+Three demo scenes, none specific to a game, had been proposed:
 
 ```text
-- un platformer Planar2d (corps dynamiques verrouillés au plan) ;
-- une scène top-down à élévation : un pont, une entité dessus, une entité dessous ;
-- une scène 3D existante, strictement inchangée (politique Identity3d).
+- a Planar2d platformer (dynamic bodies locked to the plane);
+- a top-down elevation scene: a bridge, one entity on it, one entity under it;
+- an existing 3D scene, strictly unchanged (Identity3d policy).
 ```
 
-Existent aujourd'hui : `TopDownElevationDemo` et `Collision2dBasicDemo` (`CasaEngine.Demos/Demos/`).
-`TopDownElevationDemo` ne contient pas de scène de pont (aucun terme `bridge`/`pont` dans le fichier).
+Today there are: `TopDownElevationDemo` and `Collision2dBasicDemo` (`CasaEngine.Demos/Demos/`). `TopDownElevationDemo` has no bridge scene (no `bridge` term in the file).

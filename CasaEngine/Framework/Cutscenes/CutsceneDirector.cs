@@ -1,8 +1,12 @@
 using System.Collections;
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.AI.Navigation;
+using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Effects;
+using CasaEngine.Framework.Scene.Cameras;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Scene.Interpolation;
 using CasaEngine.Framework.Scene.World;
 using CasaEngine.Framework.Scripting.Coroutines;
 using Microsoft.Xna.Framework;
@@ -38,6 +42,24 @@ public sealed class CutsceneDirector
     private long _manualStepIndex;
     private bool _isStepping;
 
+    // The camera tracks this director poses at its steps (ADR-0352): one entry per driven play, kept and reused.
+    private readonly List<DrivenCameraTrack> _drivenCameraTracks = [];
+
+    // The camera shots this director poses (ADR-0355): one per camera, kept and reused. A pass is one pose of all of them.
+    private readonly List<CameraShotRuntime> _cameraShots = [];
+    private long _shotTick;
+    private float _lastShotDelta;
+
+    // The visual effects this director advances (ADR-0351 P8): the ones a PlayEffect action started, which belong to the play,
+    // and the ones PlayEffect(...) started, which do not. Kept and reused; ended effects leave it at the end of the phase.
+    private readonly List<VisualEffectRuntime> _effects = [];
+
+    // The mesh and particles elements drawn on a render clock whose logic ended, kept until their last step was drawn
+    // (ADR-0378). Not seen by EffectCount nor IsEffectPlaying; its capacity is reserved when an effect starts.
+    private readonly List<EffectElementRenderState> _drawnEndedElements = [];
+    private int _nextEffectId;
+    private bool _effectPhaseDone = true;
+
     public CutsceneDirector(World world)
     {
         _world = world ?? throw new ArgumentNullException(nameof(world));
@@ -48,6 +70,11 @@ public sealed class CutsceneDirector
     /// <see cref="Step"/> updates, <paramref name="stepsPerSecond"/> steps per second.
     /// </summary>
     internal CutsceneDirector(World world, int stepsPerSecond)
+        : this(world, stepsPerSecond, false)
+    {
+    }
+
+    internal CutsceneDirector(World world, int stepsPerSecond, bool sampleClipAnchorPoses)
         : this(world)
     {
         if (stepsPerSecond <= 0)
@@ -56,8 +83,11 @@ public sealed class CutsceneDirector
         }
 
         StepsPerSecond = stepsPerSecond;
+        SampleClipAnchorPoses = sampleClipAnchorPoses;
         _manualCoroutines = new CoroutineManager { RunsStartedCoroutinesInSameUpdate = true };
     }
+
+    internal bool SampleClipAnchorPoses { get; }
 
     /// <summary>The index of the current or next step of a game-driven clock; it grows by one after each <see cref="Step"/>.</summary>
     internal long ManualStepIndex => _manualStepIndex;
@@ -67,6 +97,83 @@ public sealed class CutsceneDirector
 
     /// <summary>The steps per second of a game-driven clock (ADR-0304); 0 for a director the world advances.</summary>
     public int StepsPerSecond { get; }
+
+    private RenderInterpolationClock _renderInterpolationClock;
+    private readonly List<SceneComponent> _renderAttachedRoots = [];
+    private readonly HashSet<SceneComponent> _renderRefusedRoots = [];
+    private bool _renderDetachPending;
+
+    /// <summary>
+    /// The clock on which the entities this director poses are drawn interpolated (ADR-0350), or null (the default) to draw
+    /// them at their steps. The root of an entity is attached to it before the director first writes its transform or poses
+    /// its clip, unless it is already attached to a clock or cannot be drawn interpolated (a warning is logged once per
+    /// play then). The roots the director attached are detached at the first <see cref="Step"/> after the end of a play
+    /// that no other play follows, so that the last step of the play is still drawn between its steps; at once when the
+    /// clock is changed and when the world releases the director. A play that starts before that step keeps them attached
+    /// until its own end. Once detached they are drawn at their logic state. A clip driven on the
+    /// steps gives its meshes the render time of the step, so that the pose drawn at step k is key k; the state of the clip
+    /// is posed as without a clock. The director does not validate the steps: the game commits the clock once per frame of
+    /// its logic in which steps ran, after all the <see cref="Step"/> calls of that frame. A gesture of no duration on an
+    /// entity of this clock is a placement: its transform is drawn at the new place without interpolating the jump. So is the
+    /// first pose of a camera track this director drives (ADR-0352 P7), for a camera its owner attached to this clock: the
+    /// director never attaches a camera.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">Set on a director the world advances.</exception>
+    public RenderInterpolationClock RenderInterpolationClock
+    {
+        get => _renderInterpolationClock;
+        set
+        {
+            if (value != null && _manualCoroutines == null)
+            {
+                throw new InvalidOperationException("Only a director on a game-driven clock (WorldRuntimeSystems.CreateCutsceneDirector(int)) draws its entities on a render interpolation clock.");
+            }
+
+            if (!ReferenceEquals(value, _renderInterpolationClock))
+            {
+                DetachRenderAttachedRoots();
+            }
+
+            _renderInterpolationClock = value;
+        }
+    }
+
+    // Detaches the roots this director attached and that are still on its clock (ADR-0350); also called by the world when
+    // it releases the director, whose play may have ended before.
+    internal void DetachRenderAttachedRoots()
+    {
+        for (int index = 0; index < _renderAttachedRoots.Count; index++)
+        {
+            SceneComponent root = _renderAttachedRoots[index];
+            if (ReferenceEquals(root.RenderInterpolationClock, _renderInterpolationClock))
+            {
+                root.DetachRenderInterpolation();
+            }
+        }
+
+        _renderAttachedRoots.Clear();
+        _renderRefusedRoots.Clear();
+        _renderDetachPending = false;
+    }
+
+    /// <summary>Attaches the root of an entity this director is about to pose to its render interpolation clock, if any.</summary>
+    internal void AttachForRendering(SceneComponent root)
+    {
+        var clock = _renderInterpolationClock;
+        if (clock == null || root == null || root.RenderInterpolationClock != null)
+        {
+            return;
+        }
+
+        if (root.TryAttachRenderInterpolation(clock, out string refusal))
+        {
+            _renderAttachedRoots.Add(root);
+        }
+        else if (refusal != null && _renderRefusedRoots.Add(root))
+        {
+            Logs.WriteWarning($"Cutscene '{_currentAsset?.Name}': {refusal} It is drawn at its steps.");
+        }
+    }
 
     /// <summary>
     /// The steps a positive duration lasts on a game-driven clock (ADR-0304 P2): the first step at which the elapsed time
@@ -86,8 +193,10 @@ public sealed class CutsceneDirector
 
     /// <summary>
     /// Advances a director on a game-driven clock by one step (ADR-0304): its coroutines run once with a delta of
-    /// 1 / <see cref="StepsPerSecond"/>, then the play clock counts the step, if the same play is still running. The time
-    /// of the play is the step count divided by the rate, so that it never drifts. Exceptions of the coroutines follow
+    /// 1 / <see cref="StepsPerSecond"/>, then the camera tracks it drives are posed (ADR-0352), then the play clock counts
+    /// the step, if the same play is still running. The camera tracks are posed after every action of the step, whatever the
+    /// order of the branches, so that a camera that follows a bone reads the bone of this step. The time of the play is the
+    /// step count divided by the rate, so that it never drifts. Exceptions of the coroutines follow
     /// <see cref="CoroutineManager.ThrowCoroutineExceptionsInDebug"/> of the world's manager.
     /// </summary>
     /// <exception cref="InvalidOperationException">The world advances this director, or a handler calls Step during a step.</exception>
@@ -103,7 +212,14 @@ public sealed class CutsceneDirector
             throw new InvalidOperationException("Step cannot be called while the same director is stepping.");
         }
 
+        if (_renderDetachPending && !IsPlaying)
+        {
+            DetachRenderAttachedRoots();
+        }
+
+        ReleaseDrawnEndedElements();
         _isStepping = true;
+        _effectPhaseDone = false;
         try
         {
             int playToken = _playToken;
@@ -111,11 +227,16 @@ public sealed class CutsceneDirector
             _manualCoroutines.ThrowCoroutineExceptionsInDebug = _world.RuntimeSystems.CoroutineManager.ThrowCoroutineExceptionsInDebug;
             _manualCoroutines.Update(new CoroutineUpdateContext(delta, delta, 1f, _manualStepIndex));
             _manualStepIndex++;
+            PoseDrivenCameraTracks();
+            PoseCameraShots(delta);
+            AdvanceEffects(delta);
+            _effectPhaseDone = true;
             AdvancePlayClock(playToken, delta);
         }
         finally
         {
             _isStepping = false;
+            _effectPhaseDone = true;
         }
     }
 
@@ -381,6 +502,8 @@ public sealed class CutsceneDirector
 
         _state = CutsceneRuntimeState.Playing;
         _endRaised = false;
+        _renderDetachPending = false;
+        _renderRefusedRoots.Clear();
         // A play started during a step runs from the next step (ADR-0306 P3), even on a manager that runs the coroutines
         // started during its update.
         _activeHandle = Coroutines.StartCoroutineOnNextUpdate(RunAsset(asset, _playToken), this, $"Cutscene:{asset.Name}");
@@ -457,6 +580,9 @@ public sealed class CutsceneDirector
     internal Entity GetBoundEntity(string roleName)
         => _roleBindings.TryGetValue(roleName, out Entity entity) ? entity : null;
 
+    /// <summary>The name of the cutscene in progress, for messages.</summary>
+    internal string CurrentCutsceneName => _currentAsset?.Name;
+
     /// <summary>The value of the play parameter given by the play in progress, false when it gave none under that name.</summary>
     internal bool TryGetPlayParameter(string parameterName, out float value)
         => _playParameters.TryGetValue(parameterName, out value);
@@ -525,12 +651,45 @@ public sealed class CutsceneDirector
         }
     }
 
+    private void ReportMissingShotParameters(CutsceneAsset asset, CameraShotPointData point, string path)
+    {
+        if (point == null)
+        {
+            return;
+        }
+
+        ReportMissingShotParameter(asset, point.OffsetTurnParameter, path);
+        for (int index = 0; index < point.OffsetScaleParameters.Count; index++)
+        {
+            ReportMissingShotParameter(asset, point.OffsetScaleParameters[index], path);
+        }
+
+        for (int index = 0; index < point.OffsetAddParameters.Count; index++)
+        {
+            ReportMissingShotParameter(asset, point.OffsetAddParameters[index], path);
+        }
+    }
+
+    private void ReportMissingShotParameter(CutsceneAsset asset, string parameterName, string path)
+    {
+        if (!string.IsNullOrEmpty(parameterName) && !_playParameters.ContainsKey(parameterName))
+        {
+            _lastValidation.AddError(path, $"Play parameter '{parameterName}' of cutscene '{asset.Name}' is not supplied, and {CutsceneActionTypes.CameraShot} reads it.");
+        }
+    }
+
     private void ReportMissingParameters(CutsceneAsset asset, CutsceneActionData action, string path)
     {
         string parameterName = CutscenePlayParameters.GetParameterReference(action);
         if (parameterName != null && !_playParameters.ContainsKey(parameterName))
         {
             _lastValidation.AddError(path, $"Play parameter '{parameterName}' of cutscene '{asset.Name}' is not supplied, and {action.Type} reads it.");
+        }
+
+        if (action is CameraShotCutsceneActionData cameraShot)
+        {
+            ReportMissingShotParameters(asset, cameraShot.Eye, path);
+            ReportMissingShotParameters(asset, cameraShot.Focus, path);
         }
 
         List<CutsceneActionData> children = action switch
@@ -559,7 +718,8 @@ public sealed class CutsceneDirector
     /// <summary>
     /// Why an action cannot run on a game-driven clock (ADR-0304 P4), or null when it can: its effect follows the world's
     /// time or the world's frames, which the director's steps do not drive. PlaySound, PlayMusic and StopMusic only start
-    /// something at a step and are allowed; FadeMusic follows the steps of the director.
+    /// something at a step and are allowed; FadeMusic follows the steps of the director. PlayCameraTrack is allowed: the
+    /// director poses its track at each step (ADR-0352). StartCameraTrack is not: the track it starts outlives the cutscene.
     /// </summary>
     internal static string GetWorldTimeReason(CutsceneActionData action) => action switch
     {
@@ -572,8 +732,7 @@ public sealed class CutsceneDirector
         PlayVideoCutsceneActionData => "a video plays on its own time",
         PlayVideoSpriteCutsceneActionData => "a video plays on its own time",
         StartVideoSpriteCutsceneActionData => "a video plays on its own time",
-        PlayCameraTrackCutsceneActionData => "the camera track advances on the world's updates",
-        StartCameraTrackCutsceneActionData => "the camera track advances on the world's updates",
+        StartCameraTrackCutsceneActionData => "the camera track outlives the cutscene, so only the world's updates, not the steps of the director, would advance it",
         MoveSpriteCutsceneActionData => "the sprite moves on the world's updates",
         TintSpriteCutsceneActionData => "the sprite is tinted on the world's updates",
         ExitOnInputCutsceneActionData => "input is read on the world's frames",
@@ -655,9 +814,38 @@ public sealed class CutsceneDirector
 
         _endRaised = true;
         StopInputWatch();
+        if (IsReleased)
+        {
+            DetachRenderAttachedRoots();
+        }
+        else
+        {
+            _renderDetachPending = true;
+        }
 
         // The bindings, the parameters, the recorded poses and the signals end with their play, before a handler can start the
         // next one with its own.
+        // So do the camera tracks it drives: nothing of a stopped or ended play poses the camera (the coroutines of those plays
+        // give the tracks back as they finish).
+        for (int index = 0; index < _drivenCameraTracks.Count; index++)
+        {
+            var driven = _drivenCameraTracks[index];
+            if (driven.PlayToken == _playToken && driven.Track.PlayGeneration == driven.Generation)
+            {
+                driven.Track.ReleaseRenderSource();
+            }
+        }
+
+        _drivenCameraTracks.Clear();
+        if (state == CutsceneRuntimeState.Completed && _cameraShots.Count > 0)
+        {
+            // The last pose of a play that completed: the actions of its last step are done, and a play that an Ended handler
+            // starts next would not pose it. A stopped or failed play poses nothing more.
+            PoseCameraShots(ShotDelta);
+        }
+
+        EndCameraShots();
+        StopPlayEffects(state);
         _roleBindings.Clear();
         _playParameters.Clear();
         _rolePoses.Clear();
@@ -698,6 +886,452 @@ public sealed class CutsceneDirector
 
     /// <summary>True once the world released this extra director: it is stopped, and it takes no new play.</summary>
     internal bool IsReleased { get; set; }
+
+    /// <summary>
+    /// Starts a camera track this director poses at each of its steps (ADR-0352), for a PlayCameraTrack action of the play
+    /// identified by <paramref name="playToken"/>: the first picture is posed at the end of this very step, by
+    /// <see cref="Step"/>. A track that cannot start (see <see cref="CameraTrackComponent"/>) is not kept: it is already ended.
+    /// </summary>
+    internal void PlayDrivenCameraTrack(CameraTrackComponent track, AssetHandle<CameraTrackAsset> given, ICameraTrackFollowSource follow, int playToken)
+    {
+        if (_manualCoroutines == null)
+        {
+            throw new InvalidOperationException("Only a director on a game-driven clock (WorldRuntimeSystems.CreateCutsceneDirector(int)) poses camera tracks at its steps.");
+        }
+
+        track.PlayDriven(given, follow);
+        if (track.IsPlaying)
+        {
+            _drivenCameraTracks.Add(new DrivenCameraTrack(track, track.PlayGeneration, playToken, PlayElapsedFrames));
+        }
+    }
+
+    /// <summary>
+    /// The phase of <see cref="Step"/> that poses the camera tracks this director drives (ADR-0352 P1): after the update of the
+    /// coroutines, so after every PlayClip and MoveBy of the step, and before the play clock counts the step. A track whose
+    /// play ended, was stopped or taken over by another play, whose entity left the world, or whose director play stopped or
+    /// was replaced, is dropped without a pose. Allocates nothing.
+    /// </summary>
+    private void PoseDrivenCameraTracks()
+    {
+        int kept = 0;
+        for (int index = 0; index < _drivenCameraTracks.Count; index++)
+        {
+            DrivenCameraTrack driven = _drivenCameraTracks[index];
+            CameraTrackComponent track = driven.Track;
+            if (!IsPlayingToken(driven.PlayToken) || !track.IsPlaying || track.PlayGeneration != driven.Generation)
+            {
+                continue;
+            }
+
+            long step = PlayElapsedFrames - driven.StartFrame;
+            track.PoseDriven(step, StepsPerSecond);
+            if (step == 0)
+            {
+                // The start of a piece is a cut: drawn interpolated, the camera does not travel from its previous place.
+                track.ResetRenderInterpolation(_renderInterpolationClock);
+            }
+
+            if (track.IsPlaying)
+            {
+                _drivenCameraTracks[kept++] = driven;
+            }
+        }
+
+        _drivenCameraTracks.RemoveRange(kept, _drivenCameraTracks.Count - kept);
+    }
+
+    private float ShotDelta => IsManualClock ? 1f / StepsPerSecond : _lastShotDelta;
+
+    /// <summary>
+    /// Starts the points of a camera shot (ADR-0355) for the action of the play identified by <paramref name="playToken"/>: they
+    /// replace the live points of the camera, starting from their values at this step, or join the shot of the camera. A track
+    /// that plays on the camera is stopped (P8); a later play of a track on it ends the shot.
+    /// </summary>
+    internal void StartCameraShot(PerspectiveCameraComponent camera, CameraTrackComponent track, CameraShotPointState eye, CameraShotPointState focus, int playToken)
+    {
+        if (track != null && track.IsPlaying)
+        {
+            track.Stop();
+        }
+
+        // A naturally ended track can still present its final interval, but a shot takes the camera immediately.
+        camera.SetTrackRenderSource(null);
+
+        CameraShotRuntime shot = null;
+        for (int index = 0; index < _cameraShots.Count; index++)
+        {
+            CameraShotRuntime candidate = _cameraShots[index];
+            if (!ReferenceEquals(candidate.Camera, camera))
+            {
+                continue;
+            }
+
+            if (candidate.PlayToken == playToken && candidate.OwnsCamera)
+            {
+                shot = candidate;
+            }
+            else
+            {
+                candidate.Kill();
+                _cameraShots.RemoveAt(index);
+            }
+
+            break;
+        }
+
+        if (shot == null)
+        {
+            shot = new CameraShotRuntime(camera, track, playToken);
+            _cameraShots.Add(shot);
+        }
+
+        shot.Install(eye, focus, camera, this, _shotTick + 1, ShotDelta);
+    }
+
+    /// <summary>
+    /// True when the camera has a live shot of the play <paramref name="playToken"/> with a focus point (ADR-0387 P1): the
+    /// centre a new relative eye of that play turns around.
+    /// </summary>
+    internal bool HasLiveCameraShotFocus(PerspectiveCameraComponent camera, int playToken)
+    {
+        for (int index = 0; index < _cameraShots.Count; index++)
+        {
+            CameraShotRuntime shot = _cameraShots[index];
+            if (ReferenceEquals(shot.Camera, camera))
+            {
+                return shot.PlayToken == playToken && shot.OwnsCamera && shot.Focus != null;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// The phase that poses the camera shots (ADR-0355 P7): at the end of <see cref="Step"/> after the camera tracks, and for a
+    /// director the world advances at the end of the update of the world, by <c>WorldRuntimeSystems.PoseCameraShots</c>. A shot
+    /// whose play ended, was stopped or replaced, whose camera left the world, or that a camera track took over, is dropped
+    /// without a pose. Allocates nothing.
+    /// </summary>
+    internal void PoseCameraShots(float delta)
+    {
+        if (_cameraShots.Count == 0)
+        {
+            return;
+        }
+
+        _lastShotDelta = delta;
+        long tick = ++_shotTick;
+        Vector3 up = CutsceneActionCoroutineFactory.ResolveUp(_world);
+        string cutsceneName = _currentAsset?.Name;
+        int kept = 0;
+        for (int index = 0; index < _cameraShots.Count; index++)
+        {
+            CameraShotRuntime shot = _cameraShots[index];
+            bool playing = shot.PlayToken == _playToken && _state is CutsceneRuntimeState.Playing or CutsceneRuntimeState.Completed;
+            if (!playing || !shot.OwnsCamera || !CutsceneActionCoroutineFactory.IsEntityInWorld(_world, shot.Camera.Owner))
+            {
+                shot.Kill();
+                continue;
+            }
+
+            if (shot.Pose(this, tick, delta, up, cutsceneName)
+                && _renderInterpolationClock != null
+                && ReferenceEquals(shot.Camera.RenderInterpolationClock, _renderInterpolationClock))
+            {
+                // A cut is drawn as a cut: the camera does not travel from its previous place.
+                shot.Camera.ResetTransformInterpolation();
+            }
+
+            _cameraShots[kept++] = shot;
+        }
+
+        _cameraShots.RemoveRange(kept, _cameraShots.Count - kept);
+    }
+
+    /// <summary>
+    /// The phase that advances the visual effects (ADR-0351 P8), after the camera shots: at the end of <see cref="Step"/> on a
+    /// game-driven clock, one step for each effect, and for a director the world advances at the end of the update of the world,
+    /// by <c>WorldRuntimeSystems.PoseCameraShots</c>, by the time of that update. An effect started during the coroutines of the
+    /// step shows its first picture after that step and its second one after the next (P5). Effects that ended leave the list.
+    /// Allocates nothing.
+    /// </summary>
+    internal void AdvanceEffects(float delta)
+    {
+        if (_effects.Count == 0)
+        {
+            return;
+        }
+
+        int kept = 0;
+        for (int index = 0; index < _effects.Count; index++)
+        {
+            VisualEffectRuntime effect = _effects[index];
+            if (effect.SkipNextAdvance)
+            {
+                effect.SkipNextAdvance = false;
+            }
+            else if (_manualCoroutines != null)
+            {
+                effect.AdvanceStep();
+            }
+            else
+            {
+                effect.Advance(delta);
+            }
+
+            if (!effect.IsEnded)
+            {
+                _effects[kept++] = effect;
+            }
+        }
+
+        _effects.RemoveRange(kept, _effects.Count - kept);
+    }
+
+    /// <summary>
+    /// Plays a visual effect (ADR-0351 P7) that no cutscene owns: it advances with this director even when the director plays
+    /// nothing, survives a new <see cref="Play(CutsceneAsset)"/> and the end of the play, and ends at its duration or by
+    /// <see cref="StopEffect"/> or <see cref="StopEffects"/>. On a director with a game-driven clock it shows its first picture
+    /// at once and its next one at each <see cref="Step"/>, except that an effect started during a <see cref="Step"/> (by a
+    /// handler of <see cref="Ended"/>, say) shows its second picture after the next step, not after the same one.
+    /// </summary>
+    /// <param name="asset">The effect to play. Its elements are built now; the asset is not kept once the effect ended.</param>
+    /// <param name="anchor">The anchor of the elements that have none of their own; may be null when every one has its own.</param>
+    /// <param name="roles">The entities the <c>$role</c> references of the effect and of its anchor name; copied. May be null.</param>
+    /// <param name="parameters">The values of the parameters of the effect, and the play parameter <c>seed</c>; copied. May be null.</param>
+    /// <returns>The identifier of the effect, positive; 0 when it could not start, the reason being logged and kept in <see cref="LastEffectFailure"/>.</returns>
+    public int PlayEffect(
+        VisualEffectAsset asset,
+        EffectAnchorData anchor = null,
+        IReadOnlyDictionary<string, Entity> roles = null,
+        IReadOnlyDictionary<string, float> parameters = null)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+        if (IsReleased)
+        {
+            throw new InvalidOperationException("This CutsceneDirector was released by its world and cannot play effects.");
+        }
+
+        VisualEffectRuntime effect = StartEffect(asset, anchor, roles, parameters, 0, out string failure);
+        if (effect == null)
+        {
+            LastEffectFailure = failure;
+            Logs.WriteWarning($"Visual effect '{asset.Name}' does not start: {failure}");
+            return 0;
+        }
+
+        LastEffectFailure = null;
+        return effect.Id;
+    }
+
+    /// <summary>Why the last <see cref="PlayEffect(VisualEffectAsset, EffectAnchorData, IReadOnlyDictionary{string, Entity}, IReadOnlyDictionary{string, float})"/> did not start, or null when it started.</summary>
+    public string LastEffectFailure { get; private set; }
+
+    /// <summary>The number of visual effects this director advances, the ones of the play included.</summary>
+    public int EffectCount => _effects.Count;
+
+    /// <summary>The effect <paramref name="effectId"/> this director advances, or null.</summary>
+    internal VisualEffectRuntime FindEffect(int effectId)
+    {
+        for (int index = 0; index < _effects.Count; index++)
+        {
+            if (_effects[index].Id == effectId)
+            {
+                return _effects[index];
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>True while the effect <paramref name="effectId"/> plays on this director.</summary>
+    public bool IsEffectPlaying(int effectId)
+    {
+        for (int index = 0; index < _effects.Count; index++)
+        {
+            if (_effects[index].Id == effectId && !_effects[index].IsEnded)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Stops the effect <paramref name="effectId"/> now (see <see cref="VisualEffectRuntime.Stop"/>); does nothing for an id that is
+    /// not playing. The elements of that effect still drawn after the end of their logic (ADR-0378) are removed at once too.
+    /// </summary>
+    public void StopEffect(int effectId)
+    {
+        ReleaseDrawnEndedElementsOf(effectId, playToken: 0);
+        for (int index = 0; index < _effects.Count; index++)
+        {
+            VisualEffectRuntime effect = _effects[index];
+            if (effect.Id == effectId)
+            {
+                _effects.RemoveAt(index);
+                effect.Stop();
+                return;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Stops every effect of this director now, the ones of the play and the others, and removes at once the elements still
+    /// drawn after the end of their logic (ADR-0378).
+    /// </summary>
+    public void StopEffects()
+    {
+        while (_effects.Count > 0)
+        {
+            VisualEffectRuntime effect = _effects[^1];
+            _effects.RemoveAt(_effects.Count - 1);
+            effect.Stop();
+        }
+
+        for (int index = _drawnEndedElements.Count - 1; index >= 0; index--)
+        {
+            _drawnEndedElements[index].Release();
+        }
+
+        _drawnEndedElements.Clear();
+    }
+
+    /// <summary>The number of mesh and particles elements kept after the end of their logic until their last step was drawn (ADR-0378).</summary>
+    internal int DrawnEndedElementCount => _drawnEndedElements.Count;
+
+    // ADR-0378: an element whose last step was drawn, or whose clock left the world, is released at the start of a step.
+    private void ReleaseDrawnEndedElements()
+    {
+        int kept = 0;
+        for (int index = 0; index < _drawnEndedElements.Count; index++)
+        {
+            EffectElementRenderState element = _drawnEndedElements[index];
+            if (element.IsDrawnToItsEnd)
+            {
+                element.Release();
+            }
+            else
+            {
+                _drawnEndedElements[kept++] = element;
+            }
+        }
+
+        _drawnEndedElements.RemoveRange(kept, _drawnEndedElements.Count - kept);
+    }
+
+    // Releases at once the waiting elements of the effect effectId or, when playToken is not 0, of every effect the play
+    // playToken started. The elements an earlier completed play left waiting keep their deferred release (ADR-0378).
+    private void ReleaseDrawnEndedElementsOf(int effectId, int playToken)
+    {
+        int kept = 0;
+        for (int index = 0; index < _drawnEndedElements.Count; index++)
+        {
+            EffectElementRenderState element = _drawnEndedElements[index];
+            bool matches = playToken != 0 ? element.Effect.PlayToken == playToken : element.Effect.Id == effectId;
+            if (matches)
+            {
+                element.Release();
+            }
+            else
+            {
+                _drawnEndedElements[kept++] = element;
+            }
+        }
+
+        _drawnEndedElements.RemoveRange(kept, _drawnEndedElements.Count - kept);
+    }
+
+    /// <summary>Starts an effect for a <c>PlayEffect</c> action of the play identified by <paramref name="playToken"/>; it ends with that play.</summary>
+    internal VisualEffectRuntime StartPlayEffect(VisualEffectAsset asset, EffectAnchorData anchor, int playToken, out string failure)
+        => StartEffect(asset, anchor, _roleBindings, _playParameters, playToken, out failure);
+
+    private VisualEffectRuntime StartEffect(
+        VisualEffectAsset asset,
+        EffectAnchorData anchor,
+        IReadOnlyDictionary<string, Entity> roles,
+        IReadOnlyDictionary<string, float> parameters,
+        int playToken,
+        out string failure)
+    {
+        VisualEffectRuntime effect = VisualEffectRuntime.Start(
+            _world,
+            asset,
+            anchor,
+            roles,
+            parameters,
+            IsManualClock ? StepsPerSecond : 0,
+            playToken,
+            string.IsNullOrEmpty(asset.Name) ? asset.Id.ToString() : asset.Name,
+            _renderInterpolationClock,
+            IsManualClock ? _drawnEndedElements : null,
+            out failure);
+        if (effect == null)
+        {
+            return null;
+        }
+
+        if (effect.RenderClockElementCount > 0)
+        {
+            // Every element that may wait for its last drawn step has its place, so ending one allocates nothing (ADR-0378).
+            int capacity = _drawnEndedElements.Count + effect.RenderClockElementCount;
+            for (int index = 0; index < _effects.Count; index++)
+            {
+                capacity += _effects[index].RenderClockElementCount;
+            }
+
+            _drawnEndedElements.EnsureCapacity(capacity);
+        }
+
+        effect.Id = ++_nextEffectId;
+        effect.SkipNextAdvance = _manualCoroutines != null && _isStepping && !_effectPhaseDone;
+        _effects.Add(effect);
+        return effect;
+    }
+
+    // The effects of the play that ends: nothing of a play outlives it, except that the elements a completed play leaves
+    // drawn on a render clock are released once their last step was drawn (ADR-0378). A stopped or failed play removes its own at
+    // once; the ones an earlier completed play left waiting keep their release. Called while _playToken is still the ending play.
+    private void StopPlayEffects(CutsceneRuntimeState state)
+    {
+        bool completed = state == CutsceneRuntimeState.Completed;
+        if (!completed)
+        {
+            ReleaseDrawnEndedElementsOf(effectId: 0, _playToken);
+        }
+
+        for (int index = _effects.Count - 1; index >= 0; index--)
+        {
+            VisualEffectRuntime effect = _effects[index];
+            if (effect.PlayToken != 0)
+            {
+                _effects.RemoveAt(index);
+                if (completed)
+                {
+                    effect.StopWithCompletedPlay();
+                }
+                else
+                {
+                    effect.Stop();
+                }
+            }
+        }
+    }
+
+    private void EndCameraShots()
+    {
+        for (int index = 0; index < _cameraShots.Count; index++)
+        {
+            _cameraShots[index].Kill();
+        }
+
+        _cameraShots.Clear();
+    }
+
+    /// <summary>A camera track played by this director: the play it started, and the step of the play it started on.</summary>
+    private readonly record struct DrivenCameraTrack(CameraTrackComponent Track, int Generation, int PlayToken, long StartFrame);
 
     /// <summary>
     /// Advances the play clock after a coroutine update, only when the play running now is the one that was running

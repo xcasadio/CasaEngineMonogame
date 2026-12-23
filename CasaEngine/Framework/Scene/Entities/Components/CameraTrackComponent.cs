@@ -4,6 +4,8 @@ using CasaEngine.Core.Serialization;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Configuration;
 using CasaEngine.Framework.Scene.Cameras;
+using CasaEngine.Framework.Scene.Interpolation;
+using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.Scene.Entities.Components;
 
@@ -14,19 +16,38 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 /// <see cref="PerspectiveCameraComponent.FieldOfView"/> and, when the track gives one, its depth range. The camera is
 /// expected to have no parent. Without a depth range in the track the camera keeps the one it has.
 /// <para/>
-/// JSON: <c>track</c>, the name or the id of a catalogued <c>cameratrack</c> asset, resolved by
+/// JSON: <c>track</c> (optional), the name or the id of a catalogued <c>cameratrack</c> asset, resolved by
 /// <see cref="InitializeWithWorld"/>; <c>clock</c> (optional), the name of an entity of the world whose root component is a
 /// <see cref="VideoSpriteComponent"/>. The clock is looked up by <see cref="Play"/>, not at initialisation: an entity is
 /// listed by its world only once it is initialised, so a video declared after the camera is still found.
 /// <para/>
-/// With a clock, <see cref="Play"/> poses the camera at once for the picture the video shows, then each change of picture of
-/// the video poses it again, in the update that changes it, with no delay. The track ends when the video ends. Without a
-/// clock the track counts its own time, scaled like the time of a <see cref="VideoSpriteComponent"/>, at the frame rate of
-/// the track, and ends once the last key has been shown for a whole frame. At its end the camera keeps the pose of the
+/// With a clock, <see cref="Play"/> poses the camera at once for the picture the video shows, then the video poses it again
+/// in each of its updates, with no delay: a step track at each change of picture, a linear or Hermite track at the played time of the
+/// video between its pictures (<see cref="VideoSpriteComponent.PositionSeconds"/>, ADR-0350 D7). The track ends when the
+/// video ends, on the key of its last picture. Without a clock the track counts its own time, scaled like the time of a
+/// <see cref="VideoSpriteComponent"/>, at the frame rate of the track: a step track at each whole frame, a linear or Hermite track at
+/// the exact time; it ends once the last key has been shown for a whole frame. At its end the camera keeps the pose of the
 /// last key. Before the first key the track has no pose: the camera keeps the one it has (<see cref="HasPose"/>).
 /// <para/>
 /// A clock that cannot be found, or an entity without a perspective camera, is reported once by <see cref="Play"/> with its
 /// context; the track then does not play and <see cref="IsEnded"/> is true. Nothing is logged by the frames.
+/// <para/>
+/// The own track is optional (ADR-0353 P9): a blank <c>track</c> is accepted, and the component then plays only a track a
+/// cutscene action gives it. A <c>track</c> that is given is still checked by <see cref="InitializeWithWorld"/>. A track
+/// given to a play (ADR-0353 P8, the internal <c>Play</c> with a handle) is valid for that play alone: the component holds
+/// it, and gives it back at the next play, at <see cref="Stop"/>, at <see cref="Detach"/> and at <see cref="Dispose"/>. A
+/// play without a given track plays the own track again.
+/// <para/>
+/// A track played with a follow source (ADR-0347, started by the cutscene action PlayCameraTrack) keeps the orientation, the
+/// field of view and the depth range of each key, and its position becomes an offset, in world axes, added to the current
+/// position of the source. The source is read each time a pose is written and in every <see cref="Update"/> while the track
+/// plays, so a step track or a track clocked by a video still follows a source that moves between two pictures. It stops
+/// being read, with one warning, when it can no longer be read: the camera then keeps the last position it added. The source
+/// ends with the track, <see cref="Stop"/> and a play without source. A track played without source behaves as before.
+/// <para/>
+/// A track played by a director on a clock the game advances (ADR-0352, started by the cutscene action PlayCameraTrack) is
+/// driven: the component counts no time and reads no source in <see cref="Update"/>, and the director poses it at each of its
+/// steps, after the other actions of the step, by <see cref="PoseDriven"/>. A driven track has no video clock.
 /// </summary>
 [DisplayName("Camera Track")]
 public class CameraTrackComponent : EntityComponent, IDisposable
@@ -34,17 +55,34 @@ public class CameraTrackComponent : EntityComponent, IDisposable
     private static readonly string CameraTrackAssetType = Constants.FileNameExtensions.CameraTrack.TrimStart('.');
 
     private readonly Action<int> _onFrameChanged;
-    private AssetHandle<CameraTrackAsset> _assetHandle;
-    private CameraTrackAsset _asset;
+    private readonly Action _onAdvanced;
+    private AssetHandle<CameraTrackAsset> _ownHandle;
+    private CameraTrackAsset _ownAsset;
+    private AssetHandle<CameraTrackAsset> _givenHandle;
+    private CameraTrackAsset _asset; // the track of the current play: the given one, or else the own one
     private VideoSpriteComponent _clock;
     private PerspectiveCameraComponent _camera;
     private bool _isPlaying;
     private bool _isEnded;
+    private bool _isDriven;
     private bool _hasPose;
     private double _time;
+    private double _timeBeforeUpdate;
+    private int? _lastAdvanceUpdate;
+    private int? _naturalEndUpdate;
+    private double _drivenPosition;
     private int _ownFrame = -1;
+    private ICameraTrackFollowSource _follow;
+    private bool _hasFollow;
+    private bool _followLost;
+    private bool _followPoseWritten;
+    private Vector3 _followPosition;
+    private CameraTrackPose _lastPose;
 
-    /// <summary>Name or id of the catalogued <c>cameratrack</c> asset. Resolved by <see cref="InitializeWithWorld"/>.</summary>
+    /// <summary>
+    /// Name or id of the catalogued <c>cameratrack</c> asset. Resolved by <see cref="InitializeWithWorld"/>. Blank: the
+    /// component has no track of its own and plays only a track a cutscene action gives it (ADR-0353 P9).
+    /// </summary>
     [SerializedProperty("track")]
     public string Track { get; set; } = string.Empty;
 
@@ -70,20 +108,82 @@ public class CameraTrackComponent : EntityComponent, IDisposable
     /// </summary>
     internal int PlayGeneration { get; private set; }
 
-    /// <summary>True once <see cref="InitializeWithWorld"/> loaded the track; false before it and after <see cref="Detach"/>.</summary>
-    internal bool IsLoaded => _asset != null;
+    /// <summary>
+    /// True once <see cref="InitializeWithWorld"/> loaded the own track; false before it, after <see cref="Detach"/> and when
+    /// <see cref="Track"/> is blank.
+    /// </summary>
+    internal bool IsLoaded => _ownAsset != null;
 
     /// <summary>True once the track gave a pose to the camera since the last <see cref="Play"/>.</summary>
     public bool HasPose => _hasPose;
 
+    internal double StandaloneTrackPosition => _time * _asset.FrameRateNumerator / _asset.FrameRateDenominator;
+
+    internal double RenderTrackPosition => _isDriven ? _drivenPosition : StandaloneTrackPosition;
+
+    internal double StandaloneTimeSeconds => _time;
+
+    internal bool StandaloneEndedBeforeCurrentUpdate =>
+        _isEnded && _naturalEndUpdate != Owner.World.UpdateSequence;
+
+    internal bool TryResolveStandalonePresentation(double requestedTime, double nominalStep,
+        out double position, out bool ended, out bool snap)
+    {
+        int update = Owner.World.UpdateSequence;
+        bool forceEnd = StandaloneEndedBeforeCurrentUpdate;
+        double start = _lastAdvanceUpdate == update ? _timeBeforeUpdate : _time;
+        snap = requestedTime >= 0d && requestedTime < Math.Max(0d, start - nominalStep);
+        double resolvedTime = snap ? _time : Math.Min(requestedTime, _time);
+        position = resolvedTime * _asset.FrameRateNumerator / _asset.FrameRateDenominator;
+        if (forceEnd)
+        {
+            position = _asset.LastFrame;
+        }
+
+        ended = forceEnd || (_isEnded && position >= _asset.LastFrame + 1d);
+        return forceEnd || (requestedTime >= 0d && position >= _asset.GetKey(0).Frame);
+    }
+
+    internal bool TrySampleRenderTrack(double position, RenderInterpolationClock clock,
+        ICameraTrackFollowSource terminalFollow, out CameraTrackPose pose)
+    {
+        if (!_asset.TrySample(position, out pose))
+        {
+            return false;
+        }
+
+        if (_hasFollow)
+        {
+            Vector3 followPosition = _followPosition;
+            var follow = _followLost ? null : _follow ?? terminalFollow;
+            if (follow != null && follow.TryGetDrawnWorldPosition(clock, out var drawn))
+            {
+                followPosition = drawn;
+            }
+
+            var worldPosition = pose.Position + followPosition;
+            // A followed key is a world-space offset, even if the drawing camera has a parent.
+            var parentWorld = _camera.ComposeWorldMatrixNoScale(Matrix.Identity);
+            var localPosition = parentWorld == Matrix.Identity
+                ? worldPosition
+                : Vector3.Transform(worldPosition, Matrix.Invert(parentWorld));
+            pose = new CameraTrackPose(localPosition, pose.Rotation, pose.FieldOfView,
+                pose.HasDepthRange, pose.NearPlane, pose.FarPlane);
+        }
+
+        return true;
+    }
+
     public CameraTrackComponent()
     {
         _onFrameChanged = OnFrameChanged;
+        _onAdvanced = OnAdvanced;
     }
 
     public CameraTrackComponent(CameraTrackComponent other) : base(other)
     {
         _onFrameChanged = OnFrameChanged;
+        _onAdvanced = OnAdvanced;
         Track = other.Track;
         Clock = other.Clock;
     }
@@ -105,34 +205,141 @@ public class CameraTrackComponent : EntityComponent, IDisposable
     /// Starts the track from its first picture. The camera is posed at once for the picture the clock shows, or for the first
     /// frame of the track without a clock. Playing again restarts it.
     /// </summary>
-    /// <exception cref="InvalidOperationException">The track is not loaded: <see cref="InitializeWithWorld"/> did not run.</exception>
+    /// <exception cref="InvalidOperationException">The component has no track to play: its own track is not loaded
+    /// (<see cref="Track"/> is blank, or <see cref="InitializeWithWorld"/> did not run).</exception>
     public void Play()
     {
-        if (_asset == null)
+        PlayCore(null, null, false);
+    }
+
+    /// <summary>
+    /// Aligns a presentation clock date with a time in the current standalone play. One clock second equals one track second.
+    /// Affects only captures for a camera that enables <see cref="PerspectiveCameraComponent.SampleCameraTrackAtRenderTime"/>.
+    /// The alignment is runtime-only and ends when the play, camera source or clock is replaced, or the track is stopped.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">There is no active standalone play in a world.</exception>
+    /// <exception cref="ArgumentException">The clock is not the camera's attached presentation clock in that world.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Either date is not finite, or the track time is negative.</exception>
+    public void AlignPresentationClock(RenderInterpolationClock clock, double clockSeconds, double trackSeconds)
+    {
+        ArgumentNullException.ThrowIfNull(clock);
+        if (!double.IsFinite(clockSeconds))
         {
-            throw new InvalidOperationException(
-                $"{nameof(CameraTrackComponent)}: the track '{Track}' is not loaded; the component is not initialized in a world.");
+            throw new ArgumentOutOfRangeException(nameof(clockSeconds), "The alignment date must be finite.");
         }
 
+        if (!double.IsFinite(trackSeconds) || trackSeconds < 0d)
+        {
+            throw new ArgumentOutOfRangeException(nameof(trackSeconds), "The track time must be finite and non-negative.");
+        }
+
+        if (!_isPlaying || _isDriven || _clock != null || Owner?.World is not { } world)
+        {
+            throw new InvalidOperationException("Aligning presentation requires an active standalone camera track in a world.");
+        }
+
+        var clocks = world.RuntimeSystems.RenderInterpolationClocks;
+        if (ReferenceEquals(_camera.RenderInterpolationClock, clock))
+        {
+            for (int i = 0; i < clocks.Count; i++)
+            {
+                if (ReferenceEquals(clocks[i], clock))
+                {
+                    _camera.AlignStandaloneTrack(this, clockSeconds, trackSeconds);
+                    return;
+                }
+            }
+        }
+
+        throw new ArgumentException("The clock must be attached to the camera and registered in its world.", nameof(clock));
+    }
+
+    /// <summary>
+    /// <see cref="Play()"/> with a position to follow (ADR-0347): the source is set before the first pose, so the first picture
+    /// already carries the follow. A later <see cref="Play()"/> or <see cref="Stop"/> clears it.
+    /// </summary>
+    internal void Play(ICameraTrackFollowSource follow)
+    {
+        PlayCore(null, follow, false);
+    }
+
+    /// <summary>
+    /// <see cref="Play(ICameraTrackFollowSource)"/> of a track a cutscene action names (ADR-0353 P8). The component takes the
+    /// hold: it gives it back at the next play, at <see cref="Stop"/>, at <see cref="Detach"/> and at <see cref="Dispose"/>,
+    /// whatever happens to the play. A null <paramref name="track"/> plays the own track.
+    /// </summary>
+    internal void Play(AssetHandle<CameraTrackAsset> track, ICameraTrackFollowSource follow)
+    {
+        PlayCore(track, follow, false);
+    }
+
+    /// <summary>
+    /// <see cref="Play(AssetHandle{CameraTrackAsset}, ICameraTrackFollowSource)"/> for a director on a clock the game advances
+    /// (ADR-0352): the play is driven. Nothing is posed here, and <see cref="Update"/> does nothing for it; the director calls
+    /// <see cref="PoseDriven"/> at each of its steps, the first one on the step of this call.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The component has no track to play, or has a video clock: a video plays on
+    /// its own time, not on the steps of a director. Nothing is held then.</exception>
+    internal void PlayDriven(AssetHandle<CameraTrackAsset> track, ICameraTrackFollowSource follow)
+    {
+        PlayCore(track, follow, true);
+    }
+
+    private void PlayCore(AssetHandle<CameraTrackAsset> given, ICameraTrackFollowSource follow, bool driven)
+    {
+        if (given == null && _ownAsset == null)
+        {
+            throw new InvalidOperationException(
+                $"{nameof(CameraTrackComponent)}: no track to play. Its own track '{Track}' is "
+                + (string.IsNullOrEmpty(Track) ? "blank" : "not loaded (the component is not initialized in a world)")
+                + ", and none was given to this play.");
+        }
+
+        if (driven && !string.IsNullOrEmpty(Clock))
+        {
+            throw new InvalidOperationException(
+                $"{nameof(CameraTrackComponent)}: a track clocked by the video '{Clock}' cannot be driven by the steps of a director.");
+        }
+
+        // The component holds the given track before anything else can fail: it is given back at the next play, at Stop, at
+        // Detach and at Dispose.
+        _camera?.ReleaseTrackRenderSource(this);
+        ReleaseGiven();
+        _givenHandle = given;
+        _asset = given != null ? given.Asset : _ownAsset;
         PlayGeneration++;
         Unsubscribe();
         _isPlaying = false;
         _isEnded = false;
         _hasPose = false;
+        _isDriven = driven;
         _time = 0.0;
+        _lastAdvanceUpdate = null;
+        _naturalEndUpdate = null;
+        _drivenPosition = 0.0;
         _ownFrame = 0;
+        SetFollow(follow);
 
         if (!ResolveCamera() || !ResolveClock())
         {
             _isEnded = true;
+            ClearFollow();
             return;
         }
 
+        _camera.SetTrackRenderSource(null);
         _isPlaying = true;
+        if (driven)
+        {
+            // The director poses the first picture on this step, after the actions that move what the camera follows.
+            return;
+        }
+
         if (_clock != null)
         {
             _clock.FrameChanged += _onFrameChanged;
-            ApplyFrame(_clock.CurrentFrameIndex);
+            _clock.Advanced += _onAdvanced;
+            ApplyClock(_clock.CurrentFrameIndex);
         }
         else
         {
@@ -143,20 +350,49 @@ public class CameraTrackComponent : EntityComponent, IDisposable
     /// <summary>Stops the track where it is. The camera keeps its pose. <see cref="IsEnded"/> is false afterwards.</summary>
     public void Stop()
     {
+        ReleaseRenderSource();
         Unsubscribe();
         _isPlaying = false;
         _isEnded = false;
+        _isDriven = false;
+        ClearFollow();
+        ReleaseGiven();
     }
+
+    internal void ReleaseRenderSource() => _camera?.ReleaseTrackRenderSource(this);
 
     public override void Update(float elapsedTime)
     {
         base.Update(elapsedTime);
 
-        if (!_isPlaying)
+        if (!_isPlaying || _isDriven)
         {
+            // A driven play (ADR-0352 P4) reads neither the time of the world nor the source: only its director poses it.
             return;
         }
 
+        if (_follow == null)
+        {
+            UpdateTrack(elapsedTime);
+            return;
+        }
+
+        // ADR-0347: the track may pose the camera or not in this update; the camera follows the source either way.
+        _followPoseWritten = false;
+        UpdateTrack(elapsedTime);
+        if (!_followPoseWritten && _hasPose && !_followLost)
+        {
+            SetPose(_lastPose);
+        }
+
+        if (!_isPlaying)
+        {
+            ClearFollow();
+        }
+    }
+
+    private void UpdateTrack(float elapsedTime)
+    {
         if (_clock != null)
         {
             // The last picture may already be shown without any change of picture: the end is read from the clock.
@@ -173,19 +409,87 @@ public class CameraTrackComponent : EntityComponent, IDisposable
             return;
         }
 
+        int update = Owner?.World?.UpdateSequence ?? 0;
+        if (_lastAdvanceUpdate != update)
+        {
+            _lastAdvanceUpdate = update;
+            _timeBeforeUpdate = _time;
+        }
+
         _time += elapsedTime;
-        var frame = (long)(_time * _asset.FrameRateNumerator / _asset.FrameRateDenominator);
+        var position = StandaloneTrackPosition;
+        var frame = (long)position;
         if (frame > _asset.LastFrame)
         {
             ApplyFrame(_asset.LastFrame);
+            _naturalEndUpdate = update;
             End();
             return;
         }
 
-        if (frame != _ownFrame)
+        if (_asset.Interpolation != CameraTrackInterpolation.Step)
+        {
+            // A linear or Hermite track follows the exact time between its frames.
+            _ownFrame = (int)frame;
+            ApplyPose(position);
+        }
+        else if (frame != _ownFrame)
         {
             _ownFrame = (int)frame;
             ApplyFrame(_ownFrame);
+        }
+    }
+
+    /// <summary>
+    /// Poses a driven play (<see cref="PlayDriven"/>) for the step <paramref name="step"/> of its director, 0 on the step of
+    /// the play, at <paramref name="stepsPerSecond"/> steps per second (ADR-0352 P2, P3). The step is at the position
+    /// <c>step * rate / stepsPerSecond</c> of the track, computed from the count and never accumulated: a step track shows the
+    /// whole key at or before it, a linear or Hermite track the exact value. The track poses its last key and ends on the
+    /// step whose successor reaches the frame after it, so that a track at the rate of its director shows each of its keys for
+    /// one step, and a play that follows it poses its first key on the very next step.
+    /// </summary>
+    internal void PoseDriven(long step, int stepsPerSecond)
+    {
+        var position = PositionAtStep(step, stepsPerSecond);
+        if (PositionAtStep(step + 1, stepsPerSecond) >= _asset.LastFrame + 1.0)
+        {
+            _drivenPosition = _asset.LastFrame;
+            ApplyFrame(_asset.LastFrame);
+            End();
+            if (_follow != null && !_followLost)
+            {
+                _camera.RetainTerminalTrackFollow(this, _follow);
+            }
+
+            ClearFollow();
+            return;
+        }
+
+        _drivenPosition = position;
+        if (_asset.Interpolation == CameraTrackInterpolation.Step)
+        {
+            ApplyFrame((int)Math.Floor(position));
+        }
+        else
+        {
+            ApplyPose(position);
+        }
+    }
+
+    private double PositionAtStep(long step, int stepsPerSecond)
+    {
+        return step * (double)_asset.FrameRateNumerator / ((double)_asset.FrameRateDenominator * stepsPerSecond);
+    }
+
+    /// <summary>
+    /// Draws the camera at its current pose until the next step, when it is attached to <paramref name="clock"/> (ADR-0350):
+    /// the start of a driven track is a cut, not a movement. Does nothing for a camera on another clock, or on none.
+    /// </summary>
+    internal void ResetRenderInterpolation(RenderInterpolationClock clock)
+    {
+        if (clock != null && _camera != null && ReferenceEquals(_camera.RenderInterpolationClock, clock))
+        {
+            _camera.ResetDrivenTrackInterpolation(this);
         }
     }
 
@@ -216,7 +520,29 @@ public class CameraTrackComponent : EntityComponent, IDisposable
     {
         if (_isPlaying)
         {
+            ApplyClock(frame);
+        }
+    }
+
+    private void OnAdvanced()
+    {
+        if (_isPlaying && _asset.Interpolation != CameraTrackInterpolation.Step)
+        {
+            ApplyClock(_clock.CurrentFrameIndex);
+        }
+    }
+
+    // A step track takes the key of the picture; a linear or Hermite track the played time of the video between its
+    // pictures, never past its last picture (the pose it ends on), and the key of the picture once the video ended.
+    private void ApplyClock(int frame)
+    {
+        if (_asset.Interpolation == CameraTrackInterpolation.Step || _clock.IsEnded)
+        {
             ApplyFrame(frame);
+        }
+        else
+        {
+            ApplyPose(Math.Min(_clock.PositionFrames, _clock.FrameCount - 1));
         }
     }
 
@@ -232,19 +558,40 @@ public class CameraTrackComponent : EntityComponent, IDisposable
         if (_clock != null)
         {
             _clock.FrameChanged -= _onFrameChanged;
+            _clock.Advanced -= _onAdvanced;
         }
     }
 
     private void ApplyFrame(int frame)
     {
-        if (!_asset.TrySample(frame, out var pose))
+        if (_asset.TrySample(frame, out var pose))
         {
-            return;
+            SetPose(pose);
+        }
+    }
+
+    private void ApplyPose(double frame)
+    {
+        if (_asset.TrySample(frame, out var pose))
+        {
+            SetPose(pose);
+        }
+    }
+
+    private void SetPose(in CameraTrackPose pose)
+    {
+        var camera = _camera;
+        var position = pose.Position;
+        if (_follow != null)
+        {
+            _lastPose = pose;
+            _followPoseWritten = true;
+            position += ReadFollowPosition();
         }
 
-        var camera = _camera;
-        camera.LocalPosition = pose.Position;
+        camera.LocalPosition = position;
         camera.LocalOrientation = pose.Rotation;
+        camera.ClearKeptTarget();
         camera.FieldOfView = pose.FieldOfView;
         if (pose.HasDepthRange)
         {
@@ -262,7 +609,47 @@ public class CameraTrackComponent : EntityComponent, IDisposable
         }
 
         _hasPose = true;
+        camera.SetTrackRenderSource(_clock == null ? this : null);
     }
+
+    private void SetFollow(ICameraTrackFollowSource follow)
+    {
+        _follow = follow;
+        _hasFollow = follow != null;
+        _followLost = false;
+        _followPoseWritten = false;
+        _followPosition = Vector3.Zero;
+    }
+
+    private void ClearFollow()
+    {
+        // Keep the last logic offset as the presentation fallback.
+        _follow = null;
+        _followLost = false;
+    }
+
+    // The source gone: the camera keeps the last position it added, the track goes on, and the loss is reported once.
+    private Vector3 ReadFollowPosition()
+    {
+        if (!_followLost)
+        {
+            if (_follow.TryGetWorldPosition(out var position))
+            {
+                _followPosition = position;
+            }
+            else
+            {
+                _followLost = true;
+                Logs.WriteWarning(
+                    $"{nameof(CameraTrackComponent)} '{Name}' of entity '{Owner?.Name}': the position to follow ({_follow.Description}) can no longer be read. The camera keeps the last offset it added for the rest of track '{PlayedTrackLabel}'.");
+            }
+        }
+
+        return _followPosition;
+    }
+
+    // The own track is named by Track; a track given to the play only has its id.
+    private string PlayedTrackLabel => _givenHandle != null ? _givenHandle.Id.ToString() : Track;
 
     private bool ResolveCamera()
     {
@@ -273,7 +660,7 @@ public class CameraTrackComponent : EntityComponent, IDisposable
         }
 
         Logs.WriteError(
-            $"{nameof(CameraTrackComponent)} '{Name}' of entity '{Owner?.Name}': the entity has no perspective camera to pose with track '{Track}'. The track does not play.");
+            $"{nameof(CameraTrackComponent)} '{Name}' of entity '{Owner?.Name}': the entity has no perspective camera to pose with track '{PlayedTrackLabel}'. The track does not play.");
         return false;
     }
 
@@ -326,30 +713,60 @@ public class CameraTrackComponent : EntityComponent, IDisposable
     {
         if (string.IsNullOrEmpty(Track))
         {
-            throw CreateFailure("no track is named.", null);
+            // ADR-0353 P9: the component may have no track of its own.
+            return;
         }
 
-        var assetInfo = Guid.TryParse(Track, out var assetId) ? AssetCatalog.Get(assetId) : AssetCatalog.Get(Track);
+        _ownHandle = TryAcquire(Track, assetContentManager, out var failure, out var cause);
+        if (_ownHandle == null)
+        {
+            throw CreateFailure(failure, cause);
+        }
+
+        _ownAsset = _ownHandle.Asset;
+        _asset = _ownAsset;
+    }
+
+    /// <summary>
+    /// Resolves a catalogued <c>cameratrack</c> by id or by name, checks its type, and takes a hold on it (ADR-0353): the rule
+    /// of <see cref="Track"/>, for the component and for the cutscene actions that name a track. Returns null and says why in
+    /// <paramref name="failure"/> when it cannot; nothing is held then.
+    /// </summary>
+    internal static AssetHandle<CameraTrackAsset> TryAcquire(
+        string track, AssetContentManager assetContentManager, out string failure, out Exception cause)
+    {
+        cause = null;
+        if (string.IsNullOrEmpty(track))
+        {
+            failure = "no track is named.";
+            return null;
+        }
+
+        var assetInfo = Guid.TryParse(track, out var assetId) ? AssetCatalog.Get(assetId) : AssetCatalog.Get(track);
         if (assetInfo == null)
         {
-            throw CreateFailure("it is not in the asset catalog.", null);
+            failure = "it is not in the asset catalog.";
+            return null;
         }
 
         if (!string.Equals(assetInfo.AssetType, CameraTrackAssetType, StringComparison.OrdinalIgnoreCase))
         {
-            throw CreateFailure($"asset '{assetInfo.Name}' ({assetInfo.Id}) is a '{assetInfo.AssetType}' asset, not a camera track.", null);
+            failure = $"asset '{assetInfo.Name}' ({assetInfo.Id}) is a '{assetInfo.AssetType}' asset, not a camera track.";
+            return null;
         }
 
         try
         {
-            _assetHandle = assetContentManager.Acquire<CameraTrackAsset>(assetInfo.Id);
+            var handle = assetContentManager.Acquire<CameraTrackAsset>(assetInfo.Id);
+            failure = null;
+            return handle;
         }
         catch (Exception exception)
         {
-            throw CreateFailure($"the asset '{assetInfo.Name}' ({assetInfo.Id}) cannot be loaded: {exception.Message}", exception);
+            cause = exception;
+            failure = $"the asset '{assetInfo.Name}' ({assetInfo.Id}) cannot be loaded: {exception.Message}";
+            return null;
         }
-
-        _asset = _assetHandle.Asset;
     }
 
     private InvalidDataException CreateFailure(string reason, Exception innerException)
@@ -360,14 +777,56 @@ public class CameraTrackComponent : EntityComponent, IDisposable
 
     private void ReleaseTrack()
     {
+        _camera?.ReleaseTrackRenderSource(this);
         Unsubscribe();
+        ClearFollow();
         _clock = null;
         _camera = null;
         _isPlaying = false;
         _isEnded = false;
+        _isDriven = false;
         _hasPose = false;
         _asset = null;
-        _assetHandle?.Dispose();
-        _assetHandle = null;
+        _ownAsset = null;
+        _ownHandle?.Dispose();
+        _ownHandle = null;
+        _givenHandle?.Dispose();
+        _givenHandle = null;
+    }
+
+    // Gives back the track of the last play, if it was given (ADR-0353 P8); the own track, if any, is the track again.
+    private void ReleaseGiven()
+    {
+        if (_givenHandle == null)
+        {
+            return;
+        }
+
+        _givenHandle.Dispose();
+        _givenHandle = null;
+        _asset = _ownAsset;
+    }
+}
+
+/// <summary>
+/// A world position a <see cref="CameraTrackComponent"/> follows while a track plays (ADR-0347). Read at every pose, with
+/// nothing allocated by a read.
+/// </summary>
+internal interface ICameraTrackFollowSource
+{
+    /// <summary>What is followed, for the warning logged once when the position cannot be read any more.</summary>
+    string Description { get; }
+
+    /// <summary>The current world position, or false when it can no longer be read (the entity left the world, the pose is gone).</summary>
+    bool TryGetWorldPosition(out Vector3 position);
+
+    /// <summary>Whether presentation can read the source, without sampling a joint or preparing its palette.</summary>
+    bool CanReadDrawnWorldPosition(RenderInterpolationClock clock) => false;
+
+    /// <summary>The presented world position, or false when the track must retain the last valid logic offset.</summary>
+    bool TryGetDrawnWorldPosition(RenderInterpolationClock clock, out Vector3 position)
+    {
+        position = default;
+        return false;
     }
 }

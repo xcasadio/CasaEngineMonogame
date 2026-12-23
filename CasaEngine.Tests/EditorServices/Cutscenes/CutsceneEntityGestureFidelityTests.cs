@@ -31,7 +31,7 @@ public sealed class CutsceneEntityGestureFidelityTests
             new JObject { ["type"] = "PlayClip", ["entity"] = "$actor", ["clip"] = "Swing", ["loop"] = true, ["wait"] = "none", ["hold"] = true, ["speed"] = 1.5, ["fade_seconds"] = 0.25 },
             new JObject { ["type"] = "FaceEntity", ["entity"] = "$actor", ["toward"] = "$target", ["seconds"] = 0.5, ["yaw_offset_degrees"] = -90 },
             new JObject { ["type"] = "MoveRelative", ["entity"] = "$actor", ["toward"] = "$target", ["stop_distance"] = 1.25, ["stop_distance_add"] = "reach", ["seconds"] = 2, ["keep_height"] = false },
-            new JObject { ["type"] = "MoveBy", ["entity"] = "$actor", ["offset"] = Vector(0, 0.5f, -1.5f), ["seconds"] = 0.25 },
+            new JObject { ["type"] = "MoveBy", ["entity"] = "$actor", ["offset"] = Vector(0, 0.5f, -1.5f), ["seconds"] = 0.25, ["turn_degrees"] = 450 },
             new JObject { ["type"] = "RestoreTransform", ["entity"] = "$actor", ["position"] = true, ["rotation"] = false, ["seconds"] = 1 },
             new JObject { ["type"] = "PlaySound", ["sound_asset_id"] = Guid.NewGuid().ToString(), ["entity"] = "$target", ["bone"] = "hand_r", ["follow"] = true });
 
@@ -46,6 +46,7 @@ public sealed class CutsceneEntityGestureFidelityTests
         Assert.Equal("$target", (string?)actions[1]["toward"]);
         Assert.Equal("reach", (string?)actions[2]["stop_distance_add"]);
         Assert.Equal(-1.5f, (float?)actions[3]["offset"]!["z"]);
+        Assert.Equal(450f, (float?)actions[3]["turn_degrees"]);
         Assert.False((bool?)actions[4]["rotation"]);
         Assert.Equal("$target", (string?)actions[5]["entity"]);
         Assert.Equal("hand_r", (string?)actions[5]["bone"]);
@@ -76,6 +77,7 @@ public sealed class CutsceneEntityGestureFidelityTests
         { "MoveBy", "entity", 5 },
         { "MoveBy", "offset", "left" },
         { "MoveBy", "seconds", "soon" },
+        { "MoveBy", "turn_degrees", "left" },
         { "RestoreTransform", "entity", 5 },
         { "RestoreTransform", "position", "yes" },
         { "RestoreTransform", "rotation", 0 },

@@ -12,6 +12,7 @@ namespace CasaEngine.EditorServices;
 public sealed class EntityWorldPlacement
 {
     private EntityActivationFlags? _flagsAtLastExit;
+    private EntityReference? _referenceAtLastExit;
 
     public EntityWorldPlacement(Entity entity, Entity? parent)
     {
@@ -26,11 +27,23 @@ public sealed class EntityWorldPlacement
 
     public void Enter(World world)
     {
-        EditorWorldEditingService.EnterWorld(world, Entity, Parent, _flagsAtLastExit);
+        if (Parent == null && _referenceAtLastExit != null)
+        {
+            Entity.ClearToBeRemoved();
+            EditorWorldEditingService.AddEntityReference(world, _referenceAtLastExit);
+            _flagsAtLastExit?.ApplyTo(Entity);
+        }
+        else
+        {
+            EditorWorldEditingService.EnterWorld(world, Entity, Parent, _flagsAtLastExit);
+        }
     }
 
     public void Leave(World world)
     {
+        _referenceAtLastExit = Parent == null
+            ? EditorEntityJsonSerializer.GetEntityReferences(world).FirstOrDefault(reference => ReferenceEquals(reference.Entity, Entity))
+            : null;
         _flagsAtLastExit = EditorWorldEditingService.LeaveWorld(world, Entity);
     }
 }

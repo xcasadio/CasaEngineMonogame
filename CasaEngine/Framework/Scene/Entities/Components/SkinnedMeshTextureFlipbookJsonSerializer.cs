@@ -5,7 +5,7 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 
 /// <summary>
 /// Reads and writes the optional <c>texture_flipbooks</c> and <c>texture_flipbook_seed</c> keys of a skinned mesh component
-/// (ADR-0352). The runtime reads; the editor writes.
+/// (ADR-0398). The runtime reads; the editor writes.
 /// </summary>
 public static class SkinnedMeshTextureFlipbookJsonSerializer
 {

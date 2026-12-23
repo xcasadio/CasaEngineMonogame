@@ -77,6 +77,116 @@ public sealed class CameraTrackComponentGpuTests : IDisposable
     }
 
     [GpuFact]
+    public void ALinearTrackFollowsThePlayedTimeOfTheFilm_BetweenItsPictures_InTheSameUpdate()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var rig = NewRig(CameraTrackTestRig.TrackJson(new[] { 0, 1, 2 }, "linear"));
+            var film = rig.AddFilm();
+            var filmComponent = CameraTrackTestRig.Film(film);
+            var cameraEntity = rig.AddCamera("Film");
+            var camera = CameraTrackTestRig.Camera(cameraEntity);
+            var track = CameraTrackTestRig.Track(cameraEntity);
+            track.Play();
+            filmComponent.Play();
+            Assert.Equal(Key0, camera.LocalPosition);
+
+            // Only the film is updated: 10 pictures per second, half a picture in, the camera is halfway to the next key.
+            film.Update(0.05f);
+            Assert.Equal(0, filmComponent.CurrentFrameIndex);
+            Assert.Equal(0.05, filmComponent.PositionSeconds, 6);
+            Assert.Equal(15f, camera.LocalPosition.X, 3);
+
+            film.Update(0.075f);
+            Assert.Equal(1, filmComponent.CurrentFrameIndex);
+            Assert.Equal(22.5f, camera.LocalPosition.X, 3);
+            Assert.Equal(0.5125f, camera.FieldOfView, 4);
+
+            // The film ends: the camera is on the key of its last picture.
+            film.Update(1f);
+            Assert.True(filmComponent.IsEnded);
+            cameraEntity.Update(0.016f);
+            Assert.Equal(Key2, camera.LocalPosition);
+            Assert.True(track.IsEnded);
+        });
+    }
+
+    [GpuFact]
+    public void ATrackKeyedPastTheLastPicture_NeverMovesBackAtTheEndOfTheFilm()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            // Three pictures, keys at 0 and 3: during the last picture the camera stops at the pose of picture 2.
+            using var rig = NewRig(CameraTrackTestRig.TrackJson(new[] { 0, 3 }, "linear"));
+            var film = rig.AddFilm();
+            var cameraEntity = rig.AddCamera("Film");
+            var camera = CameraTrackTestRig.Camera(cameraEntity);
+            var track = CameraTrackTestRig.Track(cameraEntity);
+            track.Play();
+            CameraTrackTestRig.Film(film).Play();
+
+            var previous = camera.LocalPosition.X;
+            for (var i = 0; i < 40 && !CameraTrackTestRig.Film(film).IsEnded; i++)
+            {
+                film.Update(0.01f);
+                Assert.True(camera.LocalPosition.X >= previous - 1e-4f, $"update {i}: {camera.LocalPosition.X} after {previous}");
+                previous = camera.LocalPosition.X;
+            }
+
+            Assert.True(CameraTrackTestRig.Film(film).IsEnded);
+            Assert.Equal(30f, camera.LocalPosition.X, 3);
+        });
+    }
+
+    [GpuFact]
+    public void ALinearTrackFollowingAFilm_AllocatesNothingAtEachUpdateOfTheFilm()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var rig = NewRig(CameraTrackTestRig.TrackJson(new[] { 0, 1, 2 }, "linear"));
+            var film = rig.AddFilm();
+            var cameraEntity = rig.AddCamera("Film");
+            var camera = CameraTrackTestRig.Camera(cameraEntity);
+            var track = CameraTrackTestRig.Track(cameraEntity);
+            track.Play();
+            CameraTrackTestRig.Film(film).Play();
+            film.Update(0.001f);
+
+            // Small steps between the pictures: the film advances, raises its advance and the track poses the camera.
+            var before = AllocationWindow.Start();
+            for (var i = 0; i < 30; i++)
+            {
+                film.Update(0.003f);
+            }
+
+            var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+            Assert.Equal(0, allocated);
+            Assert.True(track.IsPlaying);
+            Assert.True(camera.LocalPosition.X > 10f);
+        });
+    }
+
+    [GpuFact]
+    public void AStepTrackStaysOnTheKeyOfThePicture_BetweenItsPictures()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var rig = NewRig();
+            var film = rig.AddFilm();
+            var cameraEntity = rig.AddCamera("Film");
+            var camera = CameraTrackTestRig.Camera(cameraEntity);
+            CameraTrackTestRig.Track(cameraEntity).Play();
+            CameraTrackTestRig.Film(film).Play();
+
+            film.Update(0.05f);
+            Assert.Equal(Key0, camera.LocalPosition);
+            film.Update(0.075f);
+            Assert.Equal(Key1, camera.LocalPosition);
+        });
+    }
+
+    [GpuFact]
     public void TheFirstPictureHasTheKeyOfItsFrame_WhateverTheOrderOfThePlays()
     {
         GpuDeviceHost.Instance.Invoke(() =>

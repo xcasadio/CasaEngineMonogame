@@ -12,6 +12,24 @@ namespace CasaEngine.EditorServices;
 /// </summary>
 public static class EditorWorldEditingService
 {
+    /// <summary>Returns the backing asset ID of a referenced branch, or null for an inline entity.</summary>
+    public static Guid? GetReferencedBranchAssetId(World world, Entity? entity)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        if (entity == null)
+        {
+            return null;
+        }
+
+        while (entity.Parent != null)
+        {
+            entity = entity.Parent;
+        }
+
+        return EditorEntityJsonSerializer.GetEntityReferences(world)
+            .FirstOrDefault(reference => reference.AssetId != Guid.Empty && ReferenceEquals(reference.Entity, entity))?.AssetId;
+    }
+
     public static IEnumerable<ITransformableObject> GetSelectableComponents(World world)
     {
         ArgumentNullException.ThrowIfNull(world);
@@ -37,6 +55,7 @@ public static class EditorWorldEditingService
         ArgumentNullException.ThrowIfNull(entityReference.Entity);
 
         world.AddEntityReferenceImmediate(entityReference, entityReference.Entity);
+        EditorEntityJsonSerializer.CaptureLoadedReference(entityReference);
     }
 
     public static void RemoveEntity(World world, Entity entity)

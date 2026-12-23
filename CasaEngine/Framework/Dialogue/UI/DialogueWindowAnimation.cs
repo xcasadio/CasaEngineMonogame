@@ -3,7 +3,7 @@ using MGUI.Core.UI.Animation.Easing;
 namespace CasaEngine.Framework.Dialogue.UI;
 
 /// <summary>
-/// How a <see cref="DialogueScreen"/> opens or closes (ADR-0348): over <see cref="DurationSeconds"/> seconds of elapsed time,
+/// How a <see cref="DialogueScreen"/> opens or closes (ADR-0394): over <see cref="DurationSeconds"/> seconds of elapsed time,
 /// between full scale and opacity and <see cref="Scale"/> and <see cref="Opacity"/>, along the named curve <see cref="Easing"/>.
 /// The defaults are those of an MGUI entry effect: 0.2 s, from a scale of 0.9 and an opacity of 0, along <c>CubicOut</c>.
 /// The screen reads the values when the animation starts.

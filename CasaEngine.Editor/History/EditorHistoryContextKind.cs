@@ -18,4 +18,5 @@ public enum EditorHistoryContextKind
     StaticModel,
     Cutscene,
     Sound,
+    VisualEffect,
 }

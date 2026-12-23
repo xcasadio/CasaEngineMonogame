@@ -1,0 +1,51 @@
+{
+  "id": "ae958b26-a11a-47bd-a719-cb22fd7902f4",
+  "name": "SoldierDissolve",
+  "type": "VisualEffectAsset",
+  "version": 8,
+  "schema_version": 8,
+  "duration_seconds": 1.4,
+  "elements": [
+    {
+      "type": "bound_meshes",
+      "name": "Dissolve soldier",
+      "target": "$actor",
+      "child_path": "Rig/Soldier",
+      "keep_at_end": true,
+      "tracks": {
+        "dissolve_amount": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": 0.0
+            },
+            {
+              "t": 0.933333,
+              "v": 1.0
+            }
+          ]
+        },
+        "dissolve_edge_color": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": [
+                1.0,
+                0.45,
+                0.15
+              ]
+            }
+          ]
+        },
+        "dissolve_edge_width": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": 0.08
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

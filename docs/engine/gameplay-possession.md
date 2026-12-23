@@ -1,61 +1,64 @@
-# Possession dans CasaEngine
+# Possession in CasaEngine
 
 > **Status:** Implemented
-> **Verified against:** `7bb760f7`
+> **Verified against:** `81ab6c5be`
+> **Verification:** code, tests
 > **Summary:** Explicit `Controller` to `Entity` possession that drives movement authority (`CharacterControlMode`), and the local multi-player spawn loop of `World` built on it.
 > **Code:** `CasaEngine/Framework/Gameplay/Controller.cs`, `PlayerController`, `AIController`, `World.InitializePlayerControllers`, `PlayerStartComponent`
 
-## Vue d'ensemble
+## Overview
 
-La possession relie un [`PlayerController`](../../CasaEngine/Framework/Gameplay/PlayerController.cs) ou un [`AIController`](../../CasaEngine/Framework/Gameplay/AIController.cs) à une `Entity` quelconque via `Controller.Possess(Entity)` / `Controller.UnPossess()`. Il n'existe pas de classe `Pawn` : la possession s'applique à n'importe quelle `Entity`. Quand l'entité possédée porte un `CharacterControllerComponent`, la possession capture le `ControlMode` courant du composant, applique le mode propre au controller, puis restaure le mode capturé à la libération :
+Possession links a [`PlayerController`](../../CasaEngine/Framework/Gameplay/PlayerController.cs) or an [`AIController`](../../CasaEngine/Framework/Gameplay/AIController.cs) to any `Entity` through `Controller.Possess(Entity)` / `Controller.UnPossess()`. There is no `Pawn` class: possession applies to any `Entity`. When the possessed entity carries a `CharacterControllerComponent`, possession captures the current `ControlMode` of the component, applies the mode of the controller, then restores the captured mode on release:
 
-- `PlayerController` impose `CharacterControlMode.Player` ;
-- `AIController` impose `CharacterControlMode.AI` ;
-- `Controller` (base) n'impose rien (`PossessedControlMode` vaut `null`).
+- `PlayerController` imposes `CharacterControlMode.Player`;
+- `AIController` imposes `CharacterControlMode.AI`;
+- `Controller` (the base class) imposes nothing (`PossessedControlMode` is `null`).
 
-Cela connecte les deux systèmes qui existaient déjà séparément : `PlayerController`/`AIController` (qui joue) et `CharacterControllerComponent.ControlMode` (qui a l'autorité de mouvement sur le corps).
+This connects two systems that already existed separately: `PlayerController`/`AIController` (who plays) and `CharacterControllerComponent.ControlMode` (who has movement authority over the body).
 
 ## API
 
 ```csharp
 var controller = new PlayerController();
-controller.Possess(pawn); // capture pawn.ControlMode, applique CharacterControlMode.Player
+controller.Possess(pawn); // captures pawn.ControlMode, applies CharacterControlMode.Player
 
-// ... plus tard
-controller.UnPossess(); // restaure le ControlMode capturé, controller.Pawn redevient null
+// ... later
+controller.UnPossess(); // restores the captured ControlMode, controller.Pawn becomes null again
 ```
 
-- `Controller.Pawn` est de type `Entity` (setter privé, assigné seulement par `Possess`/`UnPossess`) : n'importe quelle entité est possédable ; la capture/restauration du mode ne s'applique que si elle porte un `CharacterControllerComponent`.
-- Reposséder l'entité déjà possédée est un no-op ; posséder une nouvelle entité alors qu'une autre l'est déjà appelle d'abord `UnPossess()` sur l'ancienne.
-- Les hooks protégés `OnPossess(Entity)` / `OnUnPossess(Entity)` permettent aux controllers dérivés de réagir (câblage d'input, changement d'état FSM, etc.) sans dupliquer la logique de capture/restauration du `ControlMode`.
-- Si l'entité n'a pas de `CharacterControllerComponent`, la possession pose simplement `Controller.Pawn` sans toucher à aucun composant.
+- `Controller.Pawn` is of type `Entity` (private setter, assigned only by `Possess`/`UnPossess`): any entity can be possessed; the capture and restore of the mode apply only if it carries a `CharacterControllerComponent`.
+- Possessing the entity that is already possessed is a no-op; possessing a new entity while another one is possessed first calls `UnPossess()` on the old one.
+- The protected hooks `OnPossess(Entity)` / `OnUnPossess(Entity)` let derived controllers react (input wiring, FSM state change, etc.) without duplicating the capture and restore logic of the `ControlMode`.
+- If the entity has no `CharacterControllerComponent`, possession only sets `Controller.Pawn` and touches no component.
 
-## Multi-joueur local
+## Local multiplayer
 
-`World.InitializePlayerControllers()` (qui ne fait rien quand `PlayerStartupSettings.DefaultPawnAssetId` est `Guid.Empty`) boucle sur les index de joueur déclarés par les [`PlayerStartComponent`](../../CasaEngine/Framework/Scene/Entities/Components/PlayerStartComponent.cs) du monde (`PlayerStartComponent.PlayerIndex`, sérialisé sous la clé JSON `player_index`) :
+`World.InitializePlayerControllers()` (which does nothing when `PlayerStartupSettings.DefaultPawnAssetId` is `Guid.Empty`) loops over the player indices declared by the [`PlayerStartComponent`](../../CasaEngine/Framework/Scene/Entities/Components/PlayerStartComponent.cs)s of the world (`PlayerStartComponent.PlayerIndex`, serialized under the JSON key `player_index`):
 
-1. `CollectLocalPlayerIndices` récupère les `PlayerIndex` distincts parmi les `PlayerStartComponent` du monde, triés, ou `[PlayerIndex.One]` si aucun `PlayerStartComponent` n'en déclare (repli mono-joueur) ;
-2. pour chaque index, un pawn est spawné (`SpawnEntity<Entity>(PlayerStartupSettings.DefaultPawnAssetId)`) puis un `PlayerController` est créé et lui est associé via `CreateLocalPlayerController` ;
-3. `CreateLocalPlayerController` crée le `PlayerController` (la classe `PlayerController` du moteur, ou la classe nommée par `PlayerStartupSettings.PlayerControllerClass`, clé JSON `player_controller_class`, si elle est renseignée), pose `Player = new LocalPlayer { ControllerId = playerIndex }`, appelle `Possess(pawn)`, câble `PlayerInput` quand un `Game.InputComponent` existe, puis place le pawn sur le `PlayerStartComponent` correspondant à l'index (`FindPlayerStart`) s'il existe.
+1. `CollectLocalPlayerIndices` collects the distinct `PlayerIndex` values among the `PlayerStartComponent`s of the world, sorted, or `[PlayerIndex.One]` if no `PlayerStartComponent` declares one (single-player fallback);
+2. for each index, a pawn is spawned (`SpawnEntity<Entity>(PlayerStartupSettings.DefaultPawnAssetId)`), then a `PlayerController` is created and associated with it through `CreateLocalPlayerController`;
+3. `CreateLocalPlayerController` creates the `PlayerController` (the `PlayerController` class of the engine, or the class named by `PlayerStartupSettings.PlayerControllerClass`, JSON key `player_controller_class`, when it is set), sets `Player = new LocalPlayer { ControllerId = playerIndex }`, calls `Possess(pawn)`, wires `PlayerInput` when a `Game.InputComponent` exists, then places the pawn on the `PlayerStartComponent` that matches the index (`FindPlayerStart`) if there is one.
 
-Chaque pawn spawné a un `Entity.Id` propre : `World.SpawnEntity<T>(Guid)` charge une copie de l'asset (`AssetContentManager.LoadCopy`) puis appelle `Clone()`, dont le constructeur de copie génère un nouvel `Id` (`ObjectBase(ObjectBase)`), donc plusieurs joueurs spawnés depuis le même `DefaultPawnAssetId` ne partagent pas l'`Id` de l'asset source.
+Each spawned pawn has its own `Entity.Id`: `World.SpawnEntity<T>(Guid)` loads a copy of the asset (`AssetContentManager.LoadCopy`) then calls `Clone()`, whose copy constructor generates a new `Id` (`ObjectBase(ObjectBase)`), so several players spawned from the same `DefaultPawnAssetId` do not share the `Id` of the source asset.
 
-L'affectation vue/UI par joueur (`GameManager.SyncPlayerViewAssignments`, `PlayerController.AssignedViewId`/`UIView`) fonctionne pour N joueurs : `LocalPlayer.ControllerId` (le `PlayerIndex`) est la clé commune entre le spawn décrit ici et le routage de vue/input.
+The view and UI assignment per player (`GameManager.SyncPlayerViewAssignments`, `PlayerController.AssignedViewId`/`UIView`) works for N players: `LocalPlayer.ControllerId` (the `PlayerIndex`) is the key shared by the spawn described here and the view and input routing.
 
-## Sérialisation
+## Serialization
 
-`PlayerStartComponent.PlayerIndex` est lu depuis la clé JSON `player_index` si présente (`element.ContainsKey("player_index")`), sinon la valeur par défaut `PlayerIndex.One` s'applique. `PlayerStartupSettings.DefaultPawnAssetId` utilise la clé `default_pawn_asset_id` ; le profil de collision `"Pawn"` (`CollisionProfiles.Pawn`) est indépendant de la possession.
+`PlayerStartComponent.PlayerIndex` is read from the JSON key `player_index` if present (`element.ContainsKey("player_index")`); otherwise the default value `PlayerIndex.One` applies. The value is cast to `PlayerIndex` without a range check (D5, see [Limitations](#limitations)). `PlayerStartupSettings.DefaultPawnAssetId` uses the key `default_pawn_asset_id`; the collision profile `"Pawn"` (`CollisionProfiles.Pawn`) is independent of possession.
 
 ## Tests
 
-- [`CasaEngine.Tests/Gameplay/ControllerPossessionTests.cs`](../../CasaEngine.Tests/Gameplay/ControllerPossessionTests.cs) (8 tests) — `Possess`/`UnPossess`, capture/restauration du `ControlMode`, changement de pawn, re-possession no-op, entité sans `CharacterControllerComponent`, argument null.
-- [`CasaEngine.Tests/Gameplay/LocalMultiplayerTests.cs`](../../CasaEngine.Tests/Gameplay/LocalMultiplayerTests.cs) (11 tests) — `CollectLocalPlayerIndices`, `FindPlayerStart`, `CreateLocalPlayerController`, repli mono-joueur.
+- [`CasaEngine.Tests/Gameplay/ControllerPossessionTests.cs`](../../CasaEngine.Tests/Gameplay/ControllerPossessionTests.cs) (8 tests): `Possess`/`UnPossess`, capture and restore of the `ControlMode`, change of pawn, no-op re-possession, entity without a `CharacterControllerComponent`, null argument.
+- [`CasaEngine.Tests/Gameplay/LocalMultiplayerTests.cs`](../../CasaEngine.Tests/Gameplay/LocalMultiplayerTests.cs) (11 tests): `CollectLocalPlayerIndices`, `FindPlayerStart`, `CreateLocalPlayerController`, single-player fallback.
 
-## Limites
+## Limitations
 
-- Pas de join/leave à chaud : les `PlayerController` sont créés une seule fois au chargement du monde, il n'existe pas d'API pour ajouter ou retirer un joueur en cours de partie.
-- Pas d'appairage device ↔ joueur : `PlayerIndex` est posé par `PlayerStartComponent`/`LocalPlayer`, rien ne relie dynamiquement une manette ou un clavier détecté à un index de joueur.
-- Pas de `ControlRotation` : contrairement au modèle Unreal d'origine, rien ne sépare la visée de l'orientation du corps possédé.
-- `AIController` reste minimal : il applique `CharacterControlMode.AI` à la possession mais n'a toujours pas de logique de décision (pas de cerveau IA) ; navigation et steering restent portés par des composants dédiés (`CharacterControllerNavigationDriverComponent`, `CharacterControllerSteeringBridgeComponent`).
+- No hot join or leave: the `PlayerController`s are created once when the world loads, and there is no API to add or remove a player during a game.
+- No device to player pairing: `PlayerIndex` is set by `PlayerStartComponent`/`LocalPlayer`, and nothing dynamically links a detected gamepad or keyboard to a player index.
+- No `ControlRotation`: unlike the original Unreal model, nothing separates the aim from the orientation of the possessed body.
+- `AIController` stays minimal: it applies `CharacterControlMode.AI` on possession but still has no decision logic (no AI brain); navigation and steering stay in dedicated components (`CharacterControllerNavigationDriverComponent`, `CharacterControllerSteeringBridgeComponent`).
+- **Player controllers are not emptied (D13).** `World.Clear` does not empty `World.PlayerControllers` (the only write is the `Add` in `CreateLocalPlayerController`) and does not call `UnPossess`. After a `Clear`, the list keeps controllers whose pawn is destroyed, and a second `LoadContent` on the same object adds new ones. `GameManager` loads a new copy of each world, so the case arises only when a world is reused after `Clear`. See [the review](../audits/retrodoc-review-world-and-entities.md), D13.
+- **Unchecked `player_index` (D5).** `PlayerStartComponent.Load` casts the integer to `PlayerIndex` without a range check, so a corrupted value gives an index that is not a member of the enum. See [the review](../audits/retrodoc-review-world-and-entities.md), D5.
 
-Origine : [docs/audits/analysis-possession-gameplay-framework.md](../audits/analysis-possession-gameplay-framework.md), points 2, 4, 5 et 6 des recommandations.
+Origin: [docs/audits/analysis-possession-gameplay-framework.md](../audits/analysis-possession-gameplay-framework.md), points 2, 4, 5 and 6 of the recommendations.

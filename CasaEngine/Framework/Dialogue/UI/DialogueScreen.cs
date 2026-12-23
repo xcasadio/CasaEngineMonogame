@@ -63,7 +63,7 @@ public sealed class DialogueScreen : XamlUIScreenBase
     private MGButton _closeButton;
     private bool _subscribed;
 
-    // The reveal of the current line (ADR-0345): its schedule, reused from line to line, the line it was built for, and the
+    // The reveal of the current line (ADR-0391): its schedule, reused from line to line, the line it was built for, and the
     // time elapsed since it started, in ticks so that the sum of the frames is exact.
     private static readonly IReadOnlyList<DialogueMarkupAttribute> NoAttributes = Array.Empty<DialogueMarkupAttribute>();
     private readonly DialogueRevealSchedule _reveal = new();
@@ -73,7 +73,7 @@ public sealed class DialogueScreen : XamlUIScreenBase
     private bool _isRevealing;
     private float _charactersPerSecond;
 
-    // The placement on a world point (ADR-0347). _unanchoredWidth is the width of the box without an anchor, set at load;
+    // The placement on a world point (ADR-0393). _unanchoredWidth is the width of the box without an anchor, set at load;
     // _isLaidOutAnchored says which of the two layouts the window has now.
     private DialogueAnchor _anchor;
     private DialogueTailSide _tailSide;
@@ -92,7 +92,7 @@ public sealed class DialogueScreen : XamlUIScreenBase
     private int _minWidth = 320;
     private int _maxWidth = 720;
 
-    // The opening and closing animations (ADR-0348), played in Update over elapsed time. The window scales from its top left
+    // The opening and closing animations (ADR-0394), played in Update over elapsed time. The window scales from its top left
     // corner, so an offset of its place keeps the pivot still: _offsetX and _offsetY are the part of Left and Top that the
     // current scale adds, taken off before any layout and put back after it.
     private const float SmallestScale = 0.001f;
@@ -190,7 +190,7 @@ public sealed class DialogueScreen : XamlUIScreenBase
     internal bool UsesReplacementMarkupForTests { get; private set; }
 
     /// <summary>
-    /// The speed at which a line is typed, in characters per second of elapsed time (ADR-0345). 0, the default, shows the
+    /// The speed at which a line is typed, in characters per second of elapsed time (ADR-0391). 0, the default, shows the
     /// whole line at once, as before. The <c>[speed=c]…[/speed]</c> and <c>[pause=s/]</c> attributes of a line change it
     /// locally (<see cref="DialogueRevealSchedule"/>); the speaker is visible from the start. Read when a line is shown, and when
     /// the box is shown again (<see cref="Show"/>), which starts the reveal of its line over.
@@ -229,7 +229,7 @@ public sealed class DialogueScreen : XamlUIScreenBase
     }
 
     /// <summary>
-    /// The world point the box follows (ADR-0347), or null, the default: the box is then between 320 and 720 pixels wide,
+    /// The world point the box follows (ADR-0393), or null, the default: the box is then between 320 and 720 pixels wide,
     /// centred and bottom-anchored, as before. With an anchor, the box is as wide as its whole text between
     /// <see cref="MinWidth"/> and <see cref="MaxWidth"/>, and every update puts its <see cref="Pivot"/> on the projection
     /// of the point, kept <see cref="ScreenMargin"/> pixels inside the screen. A point that does not project (behind the
@@ -306,7 +306,7 @@ public sealed class DialogueScreen : XamlUIScreenBase
     }
 
     /// <summary>
-    /// The side whose tail is shown (ADR-0347), chosen by the game: <c>imgTailLeft</c> for <see cref="DialogueTailSide.Left"/>,
+    /// The side whose tail is shown (ADR-0393), chosen by the game: <c>imgTailLeft</c> for <see cref="DialogueTailSide.Left"/>,
     /// <c>imgTailRight</c> for <see cref="DialogueTailSide.Right"/>, none for <see cref="DialogueTailSide.None"/>, the
     /// default. Either element may be left out of a replacement markup: it is then simply not shown. While the box is anchored
     /// and its point projects, the tail shown is moved along its row so that its tip stands under the anchored point, as far as
@@ -350,7 +350,7 @@ public sealed class DialogueScreen : XamlUIScreenBase
     }
 
     /// <summary>
-    /// How the box opens when it is shown (ADR-0348), or null, the default: it appears at once, as before. The box grows from
+    /// How the box opens when it is shown (ADR-0394), or null, the default: it appears at once, as before. The box grows from
     /// the animation's scale and opacity to full ones about its pivot (<see cref="Pivot"/> when anchored, the middle of its
     /// bottom edge otherwise), and the reveal of the line starts at the end. A line shown at once is visible while it opens.
     /// </summary>
@@ -360,14 +360,14 @@ public sealed class DialogueScreen : XamlUIScreenBase
         set => _openAnimation = value;
     }
 
-    /// <summary>How <see cref="Close"/> closes the box (ADR-0348), or null, the default: it asks to close at once.</summary>
+    /// <summary>How <see cref="Close"/> closes the box (ADR-0394), or null, the default: it asks to close at once.</summary>
     public DialogueWindowAnimation CloseAnimation
     {
         get => _closeAnimation;
         set => _closeAnimation = value;
     }
 
-    /// <summary>Whether the box suspends the navigation of the UI while it opens or closes (ADR-0349), so that a press then
+    /// <summary>Whether the box suspends the navigation of the UI while it opens or closes (ADR-0395), so that a press then
     /// neither moves the focus nor presses a choice. True by default.</summary>
     public bool SuspendNavigationWhileAnimating { get; set; } = true;
 
@@ -1002,7 +1002,7 @@ public sealed class DialogueScreen : XamlUIScreenBase
         DialogueLine line = _presenter.CurrentLine;
         bool isNewLine = !ReferenceEquals(line, _revealLine);
 
-        // DialogueService refuses a line with an invalid speed or pause before it changes anything (ADR-0345). Another
+        // DialogueService refuses a line with an invalid speed or pause before it changes anything (ADR-0391). Another
         // presenter may still hand one over: the box then warns once and shows the line whole, since a subscriber that threw
         // would leave that presenter half changed.
         if (isNewLine)

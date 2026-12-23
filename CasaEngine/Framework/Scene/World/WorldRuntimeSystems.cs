@@ -1,5 +1,6 @@
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Scene.CharacterMotion;
+using CasaEngine.Framework.Scene.Interpolation;
 using CasaEngine.Framework.Scripting.Coroutines;
 
 namespace CasaEngine.Framework.Scene.World;
@@ -8,6 +9,7 @@ public sealed class WorldRuntimeSystems
 {
     private readonly World _world;
     private readonly List<CutsceneDirector> _extraCutsceneDirectors = [];
+    private readonly List<RenderInterpolationClock> _renderInterpolationClocks = [];
     private int _walkDepth;
 
     public WorldRuntimeSystems(World world)
@@ -49,6 +51,14 @@ public sealed class WorldRuntimeSystems
         return director;
     }
 
+    /// <summary>Creates a game-driven director that can sample clip poses for camera bone anchors.</summary>
+    public CutsceneDirector CreateCutsceneDirector(int stepsPerSecond, bool sampleClipAnchorPoses)
+    {
+        var director = new CutsceneDirector(_world, stepsPerSecond, sampleClipAnchorPoses);
+        _extraCutsceneDirectors.Add(director);
+        return director;
+    }
+
     /// <summary>
     /// Stops a director created by <see cref="CreateCutsceneDirector()"/> or <see cref="CreateCutsceneDirector(int)"/> at once, which raises its Ended, and unregisters it:
     /// at once outside an update or a clear, at the end of the pass in progress otherwise (the pass skips it).
@@ -69,14 +79,102 @@ public sealed class WorldRuntimeSystems
 
         director.IsReleased = true;
         director.Stop();
+        director.StopEffects();
+        director.DetachRenderAttachedRoots();
         if (_walkDepth == 0)
         {
             _extraCutsceneDirectors.Remove(director);
         }
     }
 
+    /// <summary>Creates a clock with deferred skinned pose capture (ADR-0350).</summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="nominalStepSeconds"/> is not a positive finite number.</exception>
+    public RenderInterpolationClock CreateRenderInterpolationClock(double nominalStepSeconds)
+    {
+        return CreateRenderInterpolationClock(nominalStepSeconds, captureSkinnedPosesSynchronously: false);
+    }
+
+    /// <summary>
+    /// Creates a render interpolation clock for a logic that steps every <paramref name="nominalStepSeconds"/> seconds
+    /// (ADR-0350). The world advances it with the time of each of its updates unless its
+    /// <see cref="RenderInterpolationClock.AdvancesWithWorld"/> is false; the game opens its render scope around drawing.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="nominalStepSeconds"/> is not a positive finite number.</exception>
+    /// <param name="nominalStepSeconds">The step of the logic, used as the interval until two steps were committed.</param>
+    /// <param name="captureSkinnedPosesSynchronously">
+    /// Capture skinned poses at the root commit. Use only if logic finalizes the root and skeleton before each commit and reset.
+    /// </param>
+    public RenderInterpolationClock CreateRenderInterpolationClock(double nominalStepSeconds, bool captureSkinnedPosesSynchronously)
+    {
+        var clock = new RenderInterpolationClock(nominalStepSeconds, captureSkinnedPosesSynchronously);
+        _renderInterpolationClocks.Add(clock);
+        return clock;
+    }
+
+    /// <summary>
+    /// Unregisters a clock created by <see cref="CreateRenderInterpolationClock(double)"/>: the world no longer advances nor draws it.
+    /// Released while it is drawn, its render scope is closed at once, so it never stays open for the logic.
+    /// </summary>
+    /// <exception cref="ArgumentException">The clock was not created by this world, or was already released.</exception>
+    public void ReleaseRenderInterpolationClock(RenderInterpolationClock clock)
+    {
+        ArgumentNullException.ThrowIfNull(clock);
+        if (!_renderInterpolationClocks.Remove(clock))
+        {
+            throw new ArgumentException("This render interpolation clock was not created by this world, or was already released.", nameof(clock));
+        }
+
+        while (clock.IsRenderScopeOpen)
+        {
+            clock.CloseRenderScope();
+        }
+    }
+
+    /// <summary>The render interpolation clocks of the world, in creation order.</summary>
+    public IReadOnlyList<RenderInterpolationClock> RenderInterpolationClocks => _renderInterpolationClocks;
+
+    /// <summary>Opens the render scope of every clock of the world (ADR-0350); <see cref="CloseRenderScopes"/> closes them.</summary>
+    public void OpenRenderScopes()
+    {
+        for (int index = 0; index < _renderInterpolationClocks.Count; index++)
+        {
+            _renderInterpolationClocks[index].OpenRenderScope();
+        }
+    }
+
+    /// <summary>Closes the scopes opened by <see cref="OpenRenderScopes"/>.</summary>
+    public void CloseRenderScopes()
+    {
+        for (int index = 0; index < _renderInterpolationClocks.Count; index++)
+        {
+            RenderInterpolationClock clock = _renderInterpolationClocks[index];
+            if (clock.IsRenderScopeOpen)
+            {
+                clock.CloseRenderScope();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Advances the clocks whose <see cref="RenderInterpolationClock.AdvancesWithWorld"/> is true by the time of the frame.
+    /// The world calls it first in its update, before its gameplay mode, its systems and its entities, so that a step any of
+    /// them commits during the update is dated at its time.
+    /// </summary>
+    public void AdvanceRenderInterpolationClocks(FrameTime frameTime)
+    {
+        for (int index = 0; index < _renderInterpolationClocks.Count; index++)
+        {
+            RenderInterpolationClock clock = _renderInterpolationClocks[index];
+            if (clock.AdvancesWithWorld)
+            {
+                clock.Advance(frameTime.DeltaTime);
+            }
+        }
+    }
+
     public void Update(FrameTime frameTime)
     {
+
         // Coroutines issue the motion requests that CharacterMotion consumes, so they must run
         // first: in the reverse order a request issued on frame N only takes effect on frame N+1.
         int playToken = CutsceneDirector.PlayToken;
@@ -112,6 +210,26 @@ public sealed class WorldRuntimeSystems
         CharacterMotion.Update(frameTime);
     }
 
+    /// <summary>
+    /// Poses the camera shots and advances the visual effects (ADR-0351 P8) of the directors the world advances (ADR-0355 P7). The world calls it at the end of its update,
+    /// after its entities, so that a camera that follows a bone reads the bone of this update. A director on a game-driven clock
+    /// poses its shots in its own <see cref="Cutscenes.CutsceneDirector.Step"/>.
+    /// </summary>
+    public void PoseCameraShots(FrameTime frameTime)
+    {
+        CutsceneDirector.PoseCameraShots(frameTime.DeltaTime);
+        CutsceneDirector.AdvanceEffects(frameTime.DeltaTime);
+        for (int index = 0; index < _extraCutsceneDirectors.Count; index++)
+        {
+            CutsceneDirector extra = _extraCutsceneDirectors[index];
+            if (!extra.IsReleased && !extra.IsManualClock)
+            {
+                extra.PoseCameraShots(frameTime.DeltaTime);
+                extra.AdvanceEffects(frameTime.DeltaTime);
+            }
+        }
+    }
+
     public void Clear()
     {
         CharacterMotion.Clear();
@@ -125,10 +243,12 @@ public sealed class WorldRuntimeSystems
                 if (!extra.IsReleased)
                 {
                     extra.Stop();
+                    extra.StopEffects();
                 }
             }
 
             CutsceneDirector.Stop();
+            CutsceneDirector.StopEffects();
         }
         finally
         {

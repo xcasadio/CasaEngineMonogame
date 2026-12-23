@@ -1,0 +1,66 @@
+{
+  "id": "e1dea50d-9f72-4fa8-9d3e-80602d6887a2",
+  "name": "PreviewSparks",
+  "type": "ParticleEffectAsset",
+  "version": 1,
+  "schema_version": 1,
+  "emitters": [
+    {
+      "name": "Warm burst",
+      "duration": 0.45,
+      "looping": false,
+      "start_delay": 0.08,
+      "max_particles": 48,
+      "emission": {
+        "rate_over_time": 0,
+        "bursts": [{ "time": 0, "count_min": 24, "count_max": 32 }]
+      },
+      "shape": { "shape_type": "Cone", "angle_degrees": 45 },
+      "initial": {
+        "lifetime": { "min": 0.35, "max": 0.7 },
+        "speed": { "min": 0.5, "max": 1.6 },
+        "size": { "min": { "x": 0.04, "y": 0.04 }, "max": { "x": 0.12, "y": 0.12 } }
+      },
+      "simulation": {
+        "color_over_lifetime": {
+          "color_keys": [
+            { "time": 0, "color": { "r": 255, "g": 224, "b": 116, "a": 255 } },
+            { "time": 1, "color": { "r": 255, "g": 112, "b": 32, "a": 255 } }
+          ],
+          "alpha_keys": [{ "time": 0, "alpha": 1 }, { "time": 1, "alpha": 0 }]
+        }
+      },
+      "renderer": {
+        "texture_asset_id": "2af8c1e7-8d4e-4a87-b146-8b84d888fff2",
+        "blend_mode": "Additive"
+      }
+    },
+    {
+      "name": "Cool trailing sparks",
+      "duration": 0.55,
+      "looping": false,
+      "start_delay": 0.25,
+      "max_particles": 32,
+      "emission": { "rate_over_time": 34 },
+      "shape": { "shape_type": "Cone", "angle_degrees": 18 },
+      "initial": {
+        "lifetime": { "min": 0.3, "max": 0.65 },
+        "speed": { "min": 0.3, "max": 0.8 },
+        "size": { "min": { "x": 0.07, "y": 0.07 }, "max": { "x": 0.14, "y": 0.14 } }
+      },
+      "simulation": {
+        "color_over_lifetime": {
+          "color_keys": [
+            { "time": 0, "color": { "r": 144, "g": 212, "b": 255, "a": 255 } },
+            { "time": 1, "color": { "r": 50, "g": 90, "b": 255, "a": 255 } }
+          ],
+          "alpha_keys": [{ "time": 0, "alpha": 1 }, { "time": 1, "alpha": 0 }]
+        }
+      },
+      "renderer": {
+        "texture_asset_id": "2af8c1e7-8d4e-4a87-b146-8b84d888fff2",
+        "blend_mode": "Additive"
+      }
+    }
+  ]
+}
