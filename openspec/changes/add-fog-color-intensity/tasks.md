@@ -32,7 +32,10 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
   - Fait (2026-12-23) : ligne « Color Intensity » du monde (minimum 0, sans maximum), avec valeur, annuler et rétablir
     testés ; « Disable Fog » est une case à cocher de la section « Advanced » de l'inspecteur de matériau, vérifiée par test.
     `CasaEngine.Editor.MonoGame.sln` : 0 erreur. L'éditeur n'a pas été ouvert à la main : l'essai revient à l'auteur.
-- [ ] ⏳ 2.2 Montrer les deux réglages dans `FogDemo` : l'intensité devient un champ réglable, et une colonne d'objets a un matériau sans brouillard. Validation : démo lancée dans les deux pipelines si elle le permet, captures regardées, valeurs affichées justes. La tâche reste 🧪 tant que l'auteur ne l'a pas vue.
+- [ ] 🧪 2.2 Montrer les deux réglages dans `FogDemo` : l'intensité devient un champ réglable, et une colonne d'objets a un matériau sans brouillard. Validation : démo lancée dans les deux pipelines si elle le permet, captures regardées, valeurs affichées justes. La tâche reste 🧪 tant que l'auteur ne l'a pas vue.
+  - Fait (2026-12-23) : démo lancée en `Legacy` et en `LinearHdr`, captures regardées. La huitième colonne garde sa couleur
+    (230, 90, 80 en `Legacy`, la teinte exacte du matériau) ; la même sphère avec brouillard est à 208, 115, 115.
+    L'intensité s'affiche à 1,00. Changer sa valeur au clavier n'a pas été essayé ici : c'est l'essai de l'auteur.
 
 ## 3. Documentation
 
