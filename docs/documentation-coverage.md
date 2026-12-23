@@ -56,7 +56,7 @@ S27 and S34 are reviewed for PSX imitations and duplicates only; they receive no
 | Document | Folder | State | Verification |
 |---|---|---|---|
 | [`overview.md`](architecture/overview.md) (architecture overview) | `docs/architecture/` | verified | code, build |
-| `overview.md` (engine overview) | `docs/engine/` | missing |  |
+| [`overview.md`](engine/overview.md) (engine overview) | `docs/engine/` | verified | code, build, tests, demo, editor |
 | [`core-concepts.md`](engine/core-concepts.md) (core concepts) | `docs/engine/` | verified | code, build, tests |
 
 ## Planned tutorials
