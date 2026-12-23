@@ -4,7 +4,7 @@
 
 Toute décision suit cette règle : le jeu et les features s'implémentent comme dans un moteur de jeu moderne (Unity, Unreal, Godot). On ne recrée pas le fonctionnement de la PSX ; on n'ajoute au moteur aucune exception de feature qui ne soit pas « moderne » ; on ne contourne pas les features du moteur dans la DLL gameplay (décision de l'auteur du 2026-12-22).
 
-Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce fichier. L'icône donne le statut : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked (question écrite sous la tâche, arrêt). Branche dédiée créée depuis `main`. **Plan approuvé par l'auteur le 2026-12-23**, avec toutes les options recommandées. Exécution sur la branche `xcasadio/battle-engine-plans`, choisie par l'auteur.
+Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce fichier. L'icône donne le statut : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked (question écrite sous la tâche, arrêt). Branche dédiée créée depuis `main`. **Plan approuvé par l'auteur le 2026-12-23**, avec toutes les options recommandées. Exécution sur la branche `xcasadio/directional-sprites`, partie de `xcasadio/battle-engine-plans` (consigne du coordinateur du 2026-12-23).
 
 Tests : ciblés par classe ou dossier pendant les tâches ; suite complète une seule fois, à la fin, par `Tools/test-resources/run-test-groups.sh` (AGENTS.md §6). Relecture finale par un agent `general-purpose` (modèle opus) : aucun agent `verifier` n'est installé.
 
@@ -14,7 +14,8 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
 
 ## 1. Asset
 
-- [ ] ⏳ 1.1 Créer `DirectionalAnimation2dData`, son extension, son chargement et son écriture dans `EditorAssetJsonSerializer` (design, décision 1). Validation : tests d'aller-retour et un test par cas refusé ; builds moteur et éditeur.
+- [x] ✅ 1.1 Créer `DirectionalAnimation2dData`, son extension, son chargement et son écriture dans `EditorAssetJsonSerializer` (design, décision 1). Validation : tests d'aller-retour et un test par cas refusé ; builds moteur et éditeur.
+  - Fait. `DirectionalAnimation2dDataLoader` lève une `InvalidDataException` qui nomme le fichier, le jeu et la direction ; un identifiant qui ne désigne pas un `.anim2d` est refusé comme absent. `Load` accepte un jeu incohérent (liste vide, angles en double), que l'éditeur doit pouvoir ouvrir et réparer ; `CollectErrors` donne les raisons du refus. Le projet de tests, qui référence le moteur et l'éditeur, se construit sans erreur ; 89 tests ciblés verts ; contrôle négatif : égalité des angles et écriture de `flip_x` faussées, 5 tests rouges.
 
 ## 2. Choix de la direction
 
