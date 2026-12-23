@@ -12,7 +12,8 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
   - Fait : 5402 tests de `MGUI.Tests` sur 5402 ; contrôle négatif : sans le refus de la clé hors de l'arbre, 1 échec sur 29, son test.
   - Écart : un nœud qui porte un `Owner` sans nom est refusé aussi (design, décision 1).
   - Compatibilité de source : un appel avec un `null` littéral en second argument devient ambigu ; le seul appel concerné, dans les tests de MGUI, porte maintenant un cast.
-- [ ] ⏳ 1.2 Documenter : la section du sérialiseur de `MGUI/Docs/animation-architecture.md` (quand utiliser chaque surcharge, extrait d'usage) et un ADR dans `MGUI/Docs/decisions/` avec sa ligne d'index (design, décision 4). Validation : l'ADR est dans l'index, et l'extrait de la doc compile tel quel dans un test.
+- [x] ✅ 1.2 Documenter : la section du sérialiseur de `MGUI/Docs/animation-architecture.md` (quand utiliser chaque surcharge, extrait d'usage) et un ADR dans `MGUI/Docs/decisions/` avec sa ligne d'index (design, décision 4). Validation : l'ADR est dans l'index, et l'extrait de la doc compile tel quel dans un test.
+  - Fait : MGUI ADR-0048 ; extrait repris tel quel par `Serialize_WithElementNames_TheDocumentedSnippet`, qui passe (30 tests sur 30 dans la classe).
 - [ ] ⏳ 1.3 Fusionner la branche MGUI dans `develop` (`--no-ff`), puis monter le pointeur du sous-module MGUI de CasaEngine sur ce commit. Validation : `git submodule status` montre le commit ; les deux solutions de CasaEngine buildent sans erreur.
 
 ## 2. CasaEngine
