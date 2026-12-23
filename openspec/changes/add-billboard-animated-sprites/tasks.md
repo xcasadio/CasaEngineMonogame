@@ -1,0 +1,43 @@
+# Tasks
+
+## Règle moteur moderne
+
+Toute décision suit cette règle : le jeu et les features s'implémentent comme dans un moteur de jeu moderne (Unity, Unreal, Godot). On ne recrée pas le fonctionnement de la PSX ; on n'ajoute au moteur aucune exception de feature qui ne soit pas « moderne » ; on ne contourne pas les features du moteur dans la DLL gameplay (décision de l'auteur du 2026-12-22).
+
+Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce fichier. L'icône donne le statut : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked (question écrite sous la tâche, arrêt). Branche dédiée créée depuis `main`. Aucun code avant l'accord de l'auteur.
+
+Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln`. Tests : `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj`.
+
+## 1. Calcul de l'orientation
+
+- [ ] ⏳ 1.1 Ajouter `SpriteOrientationMode` et la fonction qui calcule le plan d'un sprite pour une vue (design, décisions 1 et 2). Déplacer la règle de l'axe vertical dans un endroit commun, sans changer son résultat. Validation : tests de chaque mode avec caméra de face, tournée, inclinée, avec roulis et à la verticale ; tests d'échelle et de parents ; tests avec un axe vertical +Z ; aucune allocation. Build moteur et tests verts.
+
+## 2. Rendu
+
+- [ ] ⏳ 2.1 Ajouter à `SpriteRendererComponent` les surcharges de la décision 3 : sprite avec matrice, retournement et tri explicite, et quadrilatère à coins 3D. Validation : tests des coins envoyés, des retournements et du tri ; tests existants inchangés et verts.
+- [ ] ⏳ 2.2 Dessiner `AnimatedSpriteComponent` dans les trois nouveaux modes, avec le tri et la profondeur de la décision 4. Validation :
+  - tests des parties tournées, retournées et à coins, avec et sans `DepthSortable2DComponent` ;
+  - test sur carte graphique, sur le modèle de `OrientedSpriteGpuTests` : l'ordre des parties est stable sur un tour complet, à courte et à longue distance ;
+  - test d'un objet 3D devant et derrière ;
+  - la valeur retenue pour le pas de profondeur est notée dans le design ;
+  - `AnimatedSpriteComposedSortTests` passe sans modification.
+- [ ] ⏳ 2.3 Ajouter les deux modes face à la caméra à `StaticSpriteComponent`. Validation : tests avec les modes de fusion, `translucent`, `color_scale` et `screen_texel_snap` ; `StaticSpriteWorldTransformTests` passe sans modification.
+- [ ] ⏳ 2.4 Adapter les limites des deux composants (design, décision 5). Validation : test qui compare les limites aux coins dessinés pour de nombreuses caméras ; limites inchangées en modes `Planar` et `World`.
+
+## 3. Format et éditeur
+
+- [ ] ⏳ 3.1 Lire et écrire `orientation_mode`, et le montrer dans l'inspecteur. Validation : tests d'aller-retour, de valeur par défaut non écrite, de valeur inconnue et de `Planar` refusé sur un sprite statique ; test d'annulation dans l'inspecteur ; builds moteur et éditeur.
+
+## 4. Sample et documentation
+
+- [ ] ⏳ 4.1 Ajouter à `Projects/OrientedSpriteSample` un monde avec une caméra qui tourne, un sprite animé par mode, un sprite statique face à la caméra et un cube. Validation : test de chargement des données ; sample lancé. La tâche reste 🧪 tant que l'auteur ne l'a pas vu.
+- [ ] ⏳ 4.2 Mettre à jour `docs/engine/oriented-sprites.md`, `docs/engine/static-sprite-component.md`, `docs/engine/animation2d-composed-format-v1.md` et leur index. Écrire l'ADR (skill `adr`, statut `Proposed`) et mettre à jour `docs/decisions/README.md`. Validation : liens et index vérifiés sur les fichiers touchés. `Tools/check-docs.sh` dépasse une heure sur cette machine : le lancer seulement avec l'accord de l'auteur.
+
+## 5. Intégration
+
+- [ ] ⏳ 5.1 Lancer les deux builds, toute la suite de tests et `openspec validate --all`, puis faire vérifier le changement par l'agent `verifier`. Validation : sorties et verdict notés ici.
+
+## Workflow follow-up
+
+- Recette de l'auteur sur le sample et l'éditeur.
+- Passage de l'ADR de `Proposed` à `Accepted` après la recette.
