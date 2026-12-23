@@ -375,11 +375,14 @@ The X/Y framing is equivalent to `Zoom = 1`; only the depth window changes (see 
 
 The 3D cameras of the editor (edit camera of the world view, previews of model, material, sprite,
 particles and animation clip) have no far plane: `EditorCameraFactory` gives them
-`FarPlane = float.PositiveInfinity` (ADR-0121).
+`FarPlane = float.PositiveInfinity` (ADR-0121). It also gives them the near plane of the
+`camera_3d.near_plane` preference (0.1 by default, see [editor-preferences.md](../editor/editor-preferences.md)) instead of
+the default 1 of `CameraComponent`, so that an object is not cut when the camera comes near it.
 
 - **Projection**: `Matrix.CreatePerspectiveFieldOfView(…, near, +∞)` gives the exact infinite-far perspective
   (`M33 = M34 = -1`, `M43 = -near`). The depth precision depends on the near plane; within the first 1,000
-  units, it is that of a far plane of 1,000.
+  units, it is that of a far plane of 1,000 with the same near plane. With the near plane at 0.1, the depth step at a
+  given distance is ten times that of a near plane at 1: two almost coplanar surfaces far away can flicker.
 - **What reads the depth of the viewport of the camera** (`MinDepth`, `MaxDepth`, therefore `NearPlane`, `FarPlane`,
   `ViewDistance`): the projection and the saving of the camera. `ViewDistance` is `+∞`, and saving a scene camera with an
   infinite far plane is not supported (ADR-0121): `EditorEntityJsonSerializer.SaveCameraComponent` writes `ViewDistance` and the
@@ -395,7 +398,7 @@ particles and animation clip) have no far plane: `EditorCameraFactory` gives the
   when the camera is far from the origin, in perspective as in orthographic.
 - **Cubemap sky**: `SkyCubemap.fx` computes `normalize(worldPosition.xyz - EyePosition * worldPosition.w)`,
   the same direction as before for a finite projection, and defined at infinity.
-- The cameras of play mode and of the runtime keep their far plane.
+- The cameras of play mode and of the runtime keep their near and far planes.
 
 ## 2D layers at the virtual size, 3D at the native size (ADR-0333)
 

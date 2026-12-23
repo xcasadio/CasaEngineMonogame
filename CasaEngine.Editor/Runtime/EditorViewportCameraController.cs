@@ -60,6 +60,9 @@ internal sealed class EditorViewportCameraController
     public float Distance { get; private set; } = DefaultDistance;
     public Vector3 Target { get; private set; } = Vector3.Zero;
 
+    /// <summary>The near plane of the view camera, from the preferences; given to the camera when it is created.</summary>
+    public float NearPlane { get; private set; } = EditorCameraFactory.DefaultNearPlane;
+
     /// <summary>
     /// World axis that points up for the view (ADR-0273). The navigation state and the orbit receive this same axis, so
     /// the yaw and the pitch keep the same meaning for the gestures and for the pose of the camera.
@@ -96,6 +99,7 @@ internal sealed class EditorViewportCameraController
         _navigation.FieldOfViewRate = MathHelper.ToRadians(preferences.FieldOfViewRateDegrees);
         _navigation.DragThresholdPixels = preferences.DragThresholdPixels;
         _navigation.InvertY = preferences.InvertY;
+        NearPlane = preferences.NearPlane;
     }
 
     /// <summary>
@@ -130,7 +134,7 @@ internal sealed class EditorViewportCameraController
     public Entity CreateCameraEntity(string name, World world, out PerspectiveCameraComponent camera, out OrbitCameraComponent orbit)
     {
         camera = CreateCameraComponent();
-        Entity cameraEntity = EditorCameraFactory.CreateCameraEntity(name, camera, world);
+        Entity cameraEntity = EditorCameraFactory.CreateCameraEntity(name, camera, world, NearPlane);
         orbit = CreateOrbitComponent();
         cameraEntity.AddComponent(orbit);
         return cameraEntity;

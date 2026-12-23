@@ -1,3 +1,4 @@
+using CasaEngine.Editor;
 using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.History;
 using CasaEngine.Engine.Environment;
@@ -289,6 +290,21 @@ public sealed class SpriteAssetInspectorPanelTests : IDisposable
         Assert.Equal(3, Prop<int>(rig, "origin/y").GetValue());
         Assert.False(rig.Panel.IsModified);
         Assert.False(Stack().CanUndo);
+    }
+
+    [Fact]
+    public void Opening_A_Sprite_Again_Reads_Its_File_Only_When_It_Is_Not_Modified()
+    {
+        var rig = Open();
+        Assert.True(Prop<int>(rig, "origin/y").TrySetValue(30));
+
+        Assert.False(GameEditor.ShouldLoadSpriteOnOpen(createdPanel: false, rig.Panel));
+        Assert.True(GameEditor.ShouldLoadSpriteOnOpen(createdPanel: true, rig.Panel));
+
+        Assert.True(rig.Panel.TrySaveLoadedAsset(out string? error, force: true), error);
+        EditorDirtyStateService.Current.MarkSaved(Context);
+
+        Assert.True(GameEditor.ShouldLoadSpriteOnOpen(createdPanel: false, rig.Panel));
     }
 
     private static InspectorNode FindNode(Rig rig, string id)
