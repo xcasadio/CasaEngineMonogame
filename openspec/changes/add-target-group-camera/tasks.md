@@ -75,9 +75,23 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
   Builds des deux solutions.
 
   Fait : `TargetGroupCameraComponentEditor`, inscrit dans `ComponentEditorRegistry`. L'aller-retour est testé dans un monde et dans une entité. `BindingChoiceProperty`, de l'éditeur des cinématiques, passe de `private` à `internal` pour servir aux deux éditeurs. `TargetGroupCameraComponentEditorTests`, avec les tests voisins : 100 réussis sur 100. Builds des deux solutions : 0 erreur.
-- [ ] ⏳ 3.2 Vérifier dans l'éditeur, sur une copie de `Projects/EmptyProject` : ajout du composant et de deux cibles, déplacement d'une cible au gizmo, aperçu de la caméra, enregistrement, rechargement, Play. Mettre à jour `docs/editor/world-viewport-cameras.md`. Commit : `docs(editor): describe the preview of a target group camera`.
+- [ ] 🧪 3.2 Vérifier dans l'éditeur, sur une copie de `Projects/EmptyProject` : ajout du composant et de deux cibles, déplacement d'une cible au gizmo, aperçu de la caméra, enregistrement, rechargement, Play. Mettre à jour `docs/editor/world-viewport-cameras.md`. Commit : `docs(editor): describe the preview of a target group camera`.
 
   Validation : résultat et captures notés sous la tâche. La tâche reste 🧪 tant que l'auteur ne l'a pas vue.
+
+  Fait : vérifié le 2026-12-23, éditeur piloté à distance, sur deux copies d'`EmptyProject`.
+  - Composants ajoutés par `component.add`. Les deux cibles ont été écrites dans le fichier `.world` : aucune commande à distance n'appuie sur « Add target ».
+  - Aperçu : les deux flèches sont cadrées, puis recadrées quand une cible passe de (3, 0, 0) à (12, 4, 0). Le déplacement vient de `property.set`, pas du gizmo.
+  - Annulation : l'orbite revient à ses valeurs de départ. Enregistrement et relecture : les cibles sont conservées. Play : même cadrage.
+  - Les captures ne sont pas dans le dépôt.
+
+  Constaté, hors de cette tâche : l'aperçu en coin ne montre pas les cubes (`StaticModelComponent`) copiés de `PerspectiveCameraSample`. C'est pareil avec une caméra ordinaire. La vue principale et le Play les montrent. Cause non cherchée.
+
+  Recette de l'auteur :
+  1. Ouvrir `C:/Users/casad/AppData/Roaming/orca/chat-scratch/924d01fcc560d48c6421b44440c8b0c7/GroupCameraRecipe/empty.json` avec `CasaEngine.Editor.exe --project`, ou refaire le montage dans une copie d'`EmptyProject`.
+  2. Choisir `GroupCamera`, puis son composant « Target Group Camera ». Dans « Targets », essayer « Remove », « Add target », le choix de l'entité et le rayon. Annuler et rétablir chaque geste (Ctrl+Z, Ctrl+Y).
+  3. Déplacer `player_2` au gizmo, puis choisir l'entité `GroupCamera` : l'aperçu en coin montre les deux flèches.
+  4. Enregistrer, lancer le Play : même cadrage.
 
 ## 4. Démo
 
