@@ -1301,6 +1301,18 @@
       "name": "PbrSample",
       "file_name": "Materials\\pbr-sample.material",
       "asset_type": "material"
+    },
+    {
+      "id": "b68d658b-e747-442d-a269-320e654bef4e",
+      "name": "dialogue-block",
+      "file_name": "Fonts\\dialogue-block.fnt",
+      "asset_type": "fnt"
+    },
+    {
+      "id": "d9b5016c-03a3-4765-aee6-51a07870c50b",
+      "name": "dialogue-block-page",
+      "file_name": "Fonts\\dialogue-block.png",
+      "asset_type": "png"
     }
   ]
 }

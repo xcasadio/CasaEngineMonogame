@@ -1,0 +1,15 @@
+<Window xmlns="clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core"
+        Left="24" Top="24" Width="260" Height="220"
+        TitleText="Menu written in code"
+        IsUserResizable="False"
+        Padding="12">
+
+  <!-- The menu of the world dialogue demo: a screen written in code (WorldDialogueMenuScreen) that declares a vertical
+       navigation and suspends it while it fades in. lblState shows what the screen declares, frame by frame. -->
+  <StackPanel Orientation="Vertical" Spacing="8">
+    <TextBlock Name="lblState" Text="" WrapText="True" />
+    <Button Name="btnFirst" Content="First entry" />
+    <Button Name="btnSecond" Content="Second entry" />
+    <Button Name="btnClose" Content="Close the menu" />
+  </StackPanel>
+</Window>

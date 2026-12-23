@@ -12,7 +12,12 @@ namespace CasaEngine.Framework.Dialogue.Yarn;
 /// </summary>
 public static class YarnLineTextParser
 {
-    private static readonly global::Yarn.Markup.LineParser LineParser = CreateMarkupParser();
+    // A Yarn LineParser shared by threads that parse at once mixes their lines (Parse_FromSeveralThreadsAtOnce_GivesEachLineItsOwnResult):
+    // one instance per thread, made on the first line that thread parses and reused after, so a line allocates no new parser.
+    [ThreadStatic]
+    private static global::Yarn.Markup.LineParser t_lineParser;
+
+    private static global::Yarn.Markup.LineParser LineParser => t_lineParser ??= CreateMarkupParser();
 
     /// <summary>
     /// Replaces <c>{0}</c>-style substitution markers in <paramref name="rawText"/> with

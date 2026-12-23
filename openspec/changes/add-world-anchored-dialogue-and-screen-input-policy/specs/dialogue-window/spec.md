@@ -49,8 +49,8 @@ Un attribut `speed` de la ligne, de valeur c strictement positive en caractères
 
 #### Scenario: Vitesse invalide
 
-- **WHEN** un attribut `speed` vaut 0, est négatif ou n'est pas un nombre
-- **THEN** la ligne est refusée avec une erreur qui nomme l'attribut et sa valeur
+- **WHEN** un attribut `speed` vaut 0, est négatif ou n'est pas un nombre, quelle que soit la vitesse de la boîte
+- **THEN** la ligne est refusée avec une erreur qui nomme l'attribut et sa valeur, levée vers l'appelant qui montre la ligne avant que l'état du dialogue, sa ligne courante ou un événement ne change
 
 ### Requirement: Pause par balisage
 
@@ -60,6 +60,25 @@ Un attribut auto-fermant `pause` de valeur s, en secondes, positive ou nulle, SH
 
 - **WHEN** la ligne contient `ab[pause=0.5/]cd` tapée à 10 caractères par seconde
 - **THEN** `ab` est visible à 0,2 s, `c` n'apparaît qu'à 0,8 s
+
+#### Scenario: Pause en fin de ligne
+
+- **WHEN** la ligne `abc[pause=1/]` est tapée à 10 caractères par seconde
+- **THEN** `abc` est visible à 0,3 s et la fin de la frappe n'est signalée qu'à 1,3 s
+
+### Requirement: Espace fixe par balisage
+
+Un attribut auto-fermant `space` de valeur n, nombre entier de 1 à 9999, SHALL devenir à sa position un espace horizontal de n pixels de mise en page dans le texte de la boîte, sans compter de caractère pour la frappe. Une autre valeur SHALL refuser la ligne comme une vitesse invalide.
+
+#### Scenario: Espace transmis au texte
+
+- **WHEN** la ligne `Hi[space=8/]there` est tapée à 60 caractères par seconde
+- **THEN** le texte de la boîte contient un espace de 8 pixels entre `Hi` et `there`, et la frappe compte 7 caractères
+
+#### Scenario: Espace invalide
+
+- **WHEN** un attribut `space` vaut 0, plus de 9999, un nombre décimal ou n'est pas un nombre
+- **THEN** la ligne est refusée avec une erreur qui nomme l'attribut et sa valeur, avant que l'état du dialogue ne change
 
 ### Requirement: Fin et saut de la frappe
 
@@ -98,7 +117,12 @@ Avec un ancrage (entité plus décalage, ou point fixe du monde), la boîte SHAL
 #### Scenario: Point derrière la caméra
 
 - **WHEN** le point ancré est derrière la caméra
-- **THEN** la boîte garde sa dernière place valide
+- **THEN** le pivot de la boîte garde sa dernière place valide, même si la boîte change de taille
+
+#### Scenario: Boîte mise à l'échelle par son balisage
+
+- **WHEN** le balisage de la boîte déclare une échelle de fenêtre
+- **THEN** le pivot et le maintien dans l'écran utilisent la taille dessinée de la boîte
 
 ### Requirement: Largeur d'une boîte ancrée
 
@@ -117,6 +141,16 @@ La boîte SHALL montrer l'élément de queue du côté choisi par le jeu (`Left`
 
 - **WHEN** le jeu choisit `Right` sur une boîte ancrée dont le balisage déclare les deux éléments de queue
 - **THEN** seule la queue de droite est visible
+
+#### Scenario: Pointe sous le point ancré
+
+- **WHEN** une boîte ancrée montre une queue et que son point se projette dans la largeur de la boîte, y compris quand la boîte est retenue au bord de l'écran
+- **THEN** la pointe de la queue est sous le point projeté, à un pixel près
+
+#### Scenario: Point au-delà de la boîte
+
+- **WHEN** le point projeté est au-delà de la largeur de la boîte retenue au bord de l'écran
+- **THEN** la queue s'arrête au bout de sa rangée, dans la boîte
 
 ### Requirement: Ouverture et fermeture animées
 

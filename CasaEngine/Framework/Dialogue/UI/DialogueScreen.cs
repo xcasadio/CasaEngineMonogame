@@ -4,6 +4,7 @@ using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Configuration.Project;
 using CasaEngine.Framework.Dialogue.Presentation;
 using CasaEngine.Framework.Dialogue.Runtime;
+using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.UI;
 using CasaEngine.Framework.UI.MGUI;
 using MGUI.Core.UI;
@@ -40,6 +41,8 @@ public sealed class DialogueScreen : XamlUIScreenBase
     private const string LineTextName = "lblLine";
     private const string ChoicesPanelName = "pnlChoices";
     private const string CloseButtonName = "btnClose";
+    private const string TailLeftName = "imgTailLeft";
+    private const string TailRightName = "imgTailRight";
 
     private readonly IDialoguePresenter _presenter;
     private readonly Action _requestClose;
@@ -53,10 +56,69 @@ public sealed class DialogueScreen : XamlUIScreenBase
 
     private MGStackPanel _contentPanel;
     private MGTextBlock _lineText;
+    // The text of the current line as the text block is given it, its space attributes turned into tags.
+    private string _blockLineText = string.Empty;
     private MGStackPanel _choicesPanel;
     private readonly List<MGButton> _choiceButtons = new();
     private MGButton _closeButton;
     private bool _subscribed;
+
+    // The reveal of the current line (ADR-0345): its schedule, reused from line to line, the line it was built for, and the
+    // time elapsed since it started, in ticks so that the sum of the frames is exact.
+    private static readonly IReadOnlyList<DialogueMarkupAttribute> NoAttributes = Array.Empty<DialogueMarkupAttribute>();
+    private readonly DialogueRevealSchedule _reveal = new();
+    private DialogueLine _revealLine;
+    private long _revealTicks;
+    private int _speakerCharacters;
+    private bool _isRevealing;
+    private float _charactersPerSecond;
+
+    // The placement on a world point (ADR-0347). _unanchoredWidth is the width of the box without an anchor, set at load;
+    // _isLaidOutAnchored says which of the two layouts the window has now.
+    private DialogueAnchor _anchor;
+    private DialogueTailSide _tailSide;
+    private MGElement _tailLeft;
+    private MGElement _tailRight;
+
+    // Where the markup puts each tail, given back when the box is no longer anchored or the tail no longer shown.
+    private MonoGame.Extended.Thickness _tailLeftMargin;
+    private MonoGame.Extended.Thickness _tailRightMargin;
+    private HorizontalAlignment _tailLeftAlignment;
+    private HorizontalAlignment _tailRightAlignment;
+    private int _unanchoredWidth;
+    private bool _isLaidOutAnchored;
+    private Vector2 _pivot = new(0.5f, 1f);
+    private int _screenMargin = 8;
+    private int _minWidth = 320;
+    private int _maxWidth = 720;
+
+    // The opening and closing animations (ADR-0348), played in Update over elapsed time. The window scales from its top left
+    // corner, so an offset of its place keeps the pivot still: _offsetX and _offsetY are the part of Left and Top that the
+    // current scale adds, taken off before any layout and put back after it.
+    private const float SmallestScale = 0.001f;
+    private DialogueWindowAnimation _openAnimation;
+    private DialogueWindowAnimation _closeAnimation;
+    private AnimationPhase _phase;
+    private long _phaseTicks;
+    private long _phaseDurationTicks;
+    private float _phaseFromScale;
+    private float _phaseFromOpacity;
+    private float _phaseToScale;
+    private float _phaseToOpacity;
+    private MGUI.Core.UI.Animation.Easing.IUIEasingFunction _phaseEasing;
+    private float _animatedScale = 1f;
+    private float _animatedOpacity = 1f;
+    private float _baseScale = 1f;
+    private float _baseOpacity = 1f;
+    private int _offsetX;
+    private int _offsetY;
+
+    private enum AnimationPhase
+    {
+        None,
+        Opening,
+        Closing,
+    }
 
     /// <summary>
     /// Whether the window carries its own "Close" button. Default true, so every existing caller keeps
@@ -127,6 +189,219 @@ public sealed class DialogueScreen : XamlUIScreenBase
     /// False before the window is built.</summary>
     internal bool UsesReplacementMarkupForTests { get; private set; }
 
+    /// <summary>
+    /// The speed at which a line is typed, in characters per second of elapsed time (ADR-0345). 0, the default, shows the
+    /// whole line at once, as before. The <c>[speed=c]…[/speed]</c> and <c>[pause=s/]</c> attributes of a line change it
+    /// locally (<see cref="DialogueRevealSchedule"/>); the speaker is visible from the start. Read when a line is shown, and when
+    /// the box is shown again (<see cref="Show"/>), which starts the reveal of its line over.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is negative, infinite or not a number.</exception>
+    public float CharactersPerSecond
+    {
+        get => _charactersPerSecond;
+        set
+        {
+            if (!(value >= 0f) || !float.IsFinite(value))
+            {
+                throw new ArgumentOutOfRangeException(nameof(value), value, "The speed of the reveal must be a finite number of characters per second, 0 or more.");
+            }
+
+            _charactersPerSecond = value;
+        }
+    }
+
+    /// <summary>True while the current line is being typed: some of its characters are not visible yet.</summary>
+    public bool IsRevealing => _isRevealing;
+
+    /// <summary>
+    /// Raised once per line when all its characters are visible, whether the reveal reached its end, was completed by
+    /// <see cref="CompleteReveal"/>, or the line was shown at once. Not raised for an empty line.
+    /// </summary>
+    public event EventHandler RevealCompleted;
+
+    /// <summary>Shows every character of the line being typed at once. Does nothing when no line is being typed.</summary>
+    public void CompleteReveal()
+    {
+        if (_isRevealing)
+        {
+            FinishReveal();
+        }
+    }
+
+    /// <summary>
+    /// The world point the box follows (ADR-0347), or null, the default: the box is then between 320 and 720 pixels wide,
+    /// centred and bottom-anchored, as before. With an anchor, the box is as wide as its whole text between
+    /// <see cref="MinWidth"/> and <see cref="MaxWidth"/>, and every update puts its <see cref="Pivot"/> on the projection
+    /// of the point, kept <see cref="ScreenMargin"/> pixels inside the screen. A point that does not project (behind the
+    /// camera, no camera) leaves the box where it last was.
+    /// </summary>
+    public DialogueAnchor Anchor
+    {
+        get => _anchor;
+        set
+        {
+            if (ReferenceEquals(_anchor, value))
+            {
+                return;
+            }
+
+            _anchor = value;
+            ResizeToFitContent();
+        }
+    }
+
+    /// <summary>The point of the box put on the anchored point, in fractions of its width and height: (0.5, 1), the default, is
+    /// the middle of its bottom edge, so the box stands above the point.</summary>
+    public Vector2 Pivot
+    {
+        get => _pivot;
+        set
+        {
+            if (!float.IsFinite(value.X) || !float.IsFinite(value.Y))
+            {
+                throw new ArgumentOutOfRangeException(nameof(value), value, "The pivot must be finite.");
+            }
+
+            _pivot = value;
+            RemoveAnimationOffset();
+            PlaceAtAnchor();
+            ApplyAnimationOffset();
+        }
+    }
+
+    /// <summary>The pixels kept between an anchored box and the edges of the screen. 8 by default.</summary>
+    public int ScreenMargin
+    {
+        get => _screenMargin;
+        set
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(value);
+            _screenMargin = value;
+            RemoveAnimationOffset();
+            PlaceAtAnchor();
+            ApplyAnimationOffset();
+        }
+    }
+
+    /// <summary>The narrowest an anchored box gets, in pixels. 320 by default. Read when a line is laid out.</summary>
+    public int MinWidth
+    {
+        get => _minWidth;
+        set
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(value);
+            _minWidth = value;
+        }
+    }
+
+    /// <summary>The widest an anchored box gets, in pixels, and never more than the screen. 720 by default. Read when a line is laid out.</summary>
+    public int MaxWidth
+    {
+        get => _maxWidth;
+        set
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(value);
+            _maxWidth = value;
+        }
+    }
+
+    /// <summary>
+    /// The side whose tail is shown (ADR-0347), chosen by the game: <c>imgTailLeft</c> for <see cref="DialogueTailSide.Left"/>,
+    /// <c>imgTailRight</c> for <see cref="DialogueTailSide.Right"/>, none for <see cref="DialogueTailSide.None"/>, the
+    /// default. Either element may be left out of a replacement markup: it is then simply not shown. While the box is anchored
+    /// and its point projects, the tail shown is moved along its row so that its tip stands under the anchored point, as far as
+    /// the width of the box allows (a box held at the edge of the screen included); its tip is the lowest point of a
+    /// <c>Polygon</c> or <c>Polyline</c>, the middle of any other element. Without an anchor, the tail stays where the markup
+    /// puts it.
+    /// </summary>
+    public DialogueTailSide TailSide
+    {
+        get => _tailSide;
+        set
+        {
+            _tailSide = value;
+            ApplyTail();
+        }
+    }
+
+    /// <summary>Advances the reveal of the current line by the elapsed time of the frame, and follows the anchor.</summary>
+    public override void Update(GameTime gameTime)
+    {
+        ArgumentNullException.ThrowIfNull(gameTime);
+        TimeSpan elapsed = gameTime.ElapsedGameTime;
+
+        // The reveal gets only the time past the end of the opening.
+        TimeSpan revealElapsed = _phase == AnimationPhase.Opening
+            ? TimeSpan.FromTicks(Math.Max(0L, elapsed.Ticks - (_phaseDurationTicks - _phaseTicks)))
+            : elapsed;
+        if (AdvanceAnimation(elapsed))
+        {
+            return;
+        }
+
+        if (_phase != AnimationPhase.Opening)
+        {
+            AdvanceReveal(revealElapsed);
+        }
+
+        RemoveAnimationOffset();
+        PlaceAtAnchor();
+        ApplyAnimationOffset();
+    }
+
+    /// <summary>
+    /// How the box opens when it is shown (ADR-0348), or null, the default: it appears at once, as before. The box grows from
+    /// the animation's scale and opacity to full ones about its pivot (<see cref="Pivot"/> when anchored, the middle of its
+    /// bottom edge otherwise), and the reveal of the line starts at the end. A line shown at once is visible while it opens.
+    /// </summary>
+    public DialogueWindowAnimation OpenAnimation
+    {
+        get => _openAnimation;
+        set => _openAnimation = value;
+    }
+
+    /// <summary>How <see cref="Close"/> closes the box (ADR-0348), or null, the default: it asks to close at once.</summary>
+    public DialogueWindowAnimation CloseAnimation
+    {
+        get => _closeAnimation;
+        set => _closeAnimation = value;
+    }
+
+    /// <summary>Whether the box suspends the navigation of the UI while it opens or closes (ADR-0349), so that a press then
+    /// neither moves the focus nor presses a choice. True by default.</summary>
+    public bool SuspendNavigationWhileAnimating { get; set; } = true;
+
+    /// <summary>True while the opening animation plays.</summary>
+    public bool IsOpening => _phase == AnimationPhase.Opening;
+
+    /// <summary>True while the closing animation plays, between <see cref="Close"/> and the request to close.</summary>
+    public bool IsClosing => _phase == AnimationPhase.Closing;
+
+    /// <inheritdoc/>
+    public override bool IsNavigationSuspended => SuspendNavigationWhileAnimating && _phase != AnimationPhase.None;
+
+    /// <summary>
+    /// Closes the box: plays <see cref="CloseAnimation"/> from the current scale and opacity, then asks to close (the action
+    /// given to the constructor); without a closing animation, asks at once. The box's own close button goes through here.
+    /// Does nothing while the closing animation plays.
+    /// </summary>
+    public void Close()
+    {
+        if (_phase == AnimationPhase.Closing)
+        {
+            return;
+        }
+
+        if (_closeAnimation == null || Window == null || _closeAnimation.DurationSeconds <= 0d)
+        {
+            StopAnimation();
+            _requestClose();
+            return;
+        }
+
+        StartPhase(AnimationPhase.Closing, _closeAnimation, _animatedScale, _animatedOpacity, _closeAnimation.Scale, _closeAnimation.Opacity);
+    }
+
     public override UILayer Layer => UILayer.Modal;
     public override bool IsModal => true;
 
@@ -147,10 +422,13 @@ public sealed class DialogueScreen : XamlUIScreenBase
         Rectangle bounds = window.Desktop.ValidScreenBounds;
         int width = Math.Min(720, Math.Max(320, bounds.Width - 80));
 
+        _unanchoredWidth = width;
         window.WindowWidth = width;
         window.Left = bounds.X + (bounds.Width - width) / 2;
         window.Top = bounds.Y + Math.Max(TopMargin, bounds.Height - MinWindowHeight - BottomMargin);
         window.WindowClosed += (_, _) => _requestClose();
+        _baseScale = window.Scale;
+        _baseOpacity = window.Opacity;
 
         // Tolerant lookups: a missing or mistyped element (only ever possible from a replacement markup -- the
         // embedded one declares all four) leaves the matching field null, and the part it drives is simply not
@@ -168,11 +446,26 @@ public sealed class DialogueScreen : XamlUIScreenBase
         }
 
         _choicesPanel = TryFindElement<MGStackPanel>(window, ChoicesPanelName);
+        _tailLeft = TryFindElement<MGElement>(window, TailLeftName);
+        _tailRight = TryFindElement<MGElement>(window, TailRightName);
+        if (_tailLeft != null)
+        {
+            _tailLeftMargin = _tailLeft.Margin;
+            _tailLeftAlignment = _tailLeft.HorizontalAlignment;
+        }
+
+        if (_tailRight != null)
+        {
+            _tailRightMargin = _tailRight.Margin;
+            _tailRightAlignment = _tailRight.HorizontalAlignment;
+        }
+
+        ApplyTail();
 
         if (ShowCloseButton)
         {
             _closeButton = TryFindElement<MGButton>(window, CloseButtonName);
-            _closeButton?.AddCommandHandler((_, _) => _requestClose());
+            _closeButton?.AddCommandHandler((_, _) => Close());
         }
         else
         {
@@ -305,7 +598,18 @@ public sealed class DialogueScreen : XamlUIScreenBase
             _subscribed = true;
         }
 
+        // A box shown again starts its line over, at the speed set meanwhile, even when the presenter still holds the same line.
+        _revealLine = null;
         RefreshPresentation();
+
+        if (_openAnimation != null && Window != null)
+        {
+            StartPhase(AnimationPhase.Opening, _openAnimation, _openAnimation.Scale, _openAnimation.Opacity, 1f, 1f);
+        }
+        else
+        {
+            StopAnimation();
+        }
     }
 
     public override void Hide()
@@ -340,7 +644,36 @@ public sealed class DialogueScreen : XamlUIScreenBase
             return;
         }
 
+        RemoveAnimationOffset();
+        if (_anchor != null)
+        {
+            ResizeAnchored();
+        }
+        else
+        {
+            ResizeUnanchored();
+        }
+
+        ApplyAnimationOffset();
+    }
+
+    private void ResizeUnanchored()
+    {
+
         Rectangle bounds = Window.GetDesktop().ValidScreenBounds;
+        if (_isLaidOutAnchored)
+        {
+            _isLaidOutAnchored = false;
+            RestoreTail(_tailLeft, _tailLeftMargin, _tailLeftAlignment);
+            RestoreTail(_tailRight, _tailRightMargin, _tailRightAlignment);
+            Window.WindowWidth = _unanchoredWidth;
+            Window.Left = bounds.X + (bounds.Width - _unanchoredWidth) / 2;
+            if (_contentPanel != null)
+            {
+                _contentPanel.PreferredWidth = _unanchoredWidth - 36;
+            }
+        }
+
         Window.Top = bounds.Y + TopMargin;
         Window.ApplySizeToContent(
             SizeToContent.Height,
@@ -351,21 +684,422 @@ public sealed class DialogueScreen : XamlUIScreenBase
         Window.ValidateWindowSizeAndPosition();
     }
 
+    /// <summary>The layout of an anchored box: as wide as its whole text between the two bounds, as high as its content, measured
+    /// from the top left of the screen so that nothing clamps it, then put on the anchored point. The bounds are in pixels of the
+    /// box before the scale of its markup (<see cref="MGWindow.Scale"/>), which the room on the screen is divided by.</summary>
+    private void ResizeAnchored()
+    {
+        Rectangle bounds = Window.GetDesktop().ValidScreenBounds;
+        int maxWidth = Math.Max(1, Math.Min(_maxWidth, (int)((bounds.Width - 2 * _screenMargin) / _baseScale)));
+        int minWidth = Math.Min(_minWidth, maxWidth);
+        int maxHeight = Math.Max(1, (int)((bounds.Height - 2 * _screenMargin) / _baseScale));
+        _isLaidOutAnchored = true;
+
+        if (_contentPanel != null)
+        {
+            _contentPanel.PreferredWidth = null;
+        }
+
+        // The point of the pivot before the new size: a point that does not project keeps it there.
+        Vector2 previousPivot = new(
+            Window.Left + _pivot.X * DrawnWidth,
+            Window.Top + _pivot.Y * DrawnHeight);
+
+        // Measured from the top left, so that nothing clamps it.
+        Window.Left = bounds.X;
+        Window.Top = bounds.Y;
+        Window.ApplySizeToContent(
+            SizeToContent.WidthAndHeight,
+            MinWidth: minWidth,
+            MinHeight: 0,
+            MaxWidth: maxWidth,
+            MaxHeight: maxHeight,
+            UpdateLayoutImmediately: true);
+        if (!PlaceAtAnchor())
+        {
+            PutPivotAt(previousPivot, bounds);
+        }
+    }
+
+    // The size of the box on the screen at full animation: its layout size times the scale of its markup.
+    private int DrawnWidth => (int)MathF.Round(Window.WindowWidth * _baseScale);
+
+    private int DrawnHeight => (int)MathF.Round(Window.WindowHeight * _baseScale);
+
+    /// <summary>Puts the pivot of an anchored box on the projection of its point, inside the screen; false, the box left where it
+    /// is, when the point does not project. Allocation-free: every update.</summary>
+    private bool PlaceAtAnchor()
+    {
+        if (_anchor == null || Window == null)
+        {
+            return false;
+        }
+
+        CameraComponent camera = _anchor.Camera ?? Root?.View?.Camera;
+        if (camera == null || !_anchor.TryGetWorldPoint(out Vector3 worldPoint))
+        {
+            return false;
+        }
+
+        Rectangle bounds = Window.GetDesktop().ValidScreenBounds;
+        if (!UIWorldProjection.TryProject(camera, bounds, worldPoint, out Vector2 position))
+        {
+            return false;
+        }
+
+        PutPivotAt(position, bounds);
+        AimTail(position.X);
+        return true;
+    }
+
+    /// <summary>Moves the tail shown along its row so that its tip stands under <paramref name="pointX"/>, within the row. Its row
+    /// (the slot its parent gives it) is read from the last layout, relative to the window, so it does not depend on where the
+    /// window is now. Allocation-free; the margin is written only when it changes.</summary>
+    private void AimTail(float pointX)
+    {
+        MGElement tail = _tailSide switch
+        {
+            DialogueTailSide.Left => _tailLeft,
+            DialogueTailSide.Right => _tailRight,
+            _ => null,
+        };
+        if (tail == null)
+        {
+            return;
+        }
+
+        Rectangle slot = tail.AllocatedBounds;
+        int tailWidth = tail.LayoutBounds.Width;
+        if (slot.Width <= 0 || tailWidth <= 0)
+        {
+            return; // not laid out yet: the next update aims it
+        }
+
+        if (tail.HorizontalAlignment != HorizontalAlignment.Left)
+        {
+            tail.HorizontalAlignment = HorizontalAlignment.Left;
+        }
+
+        float tipInWindow = (pointX - Window.Left) / _baseScale;
+        float slotInWindow = slot.Left - Window.LayoutBounds.Left;
+        int margin = (int)MathF.Round(tipInWindow - slotInWindow - TipOffset(tail, tailWidth));
+        margin = Math.Clamp(margin, 0, Math.Max(0, slot.Width - tailWidth));
+
+        MonoGame.Extended.Thickness current = tail.Margin;
+        if (current.Left != margin || current.Right != 0)
+        {
+            tail.Margin = new MonoGame.Extended.Thickness(margin, current.Top, 0, current.Bottom);
+        }
+    }
+
+    // The tip of a tail from its left edge: the lowest point of a shape made of points, the middle of any other element.
+    private static float TipOffset(MGElement tail, int tailWidth)
+    {
+        if (tail is MGPolyline shape && shape.Points.Count > 0)
+        {
+            IReadOnlyList<Vector2> points = shape.Points;
+            float minX = points[0].X;
+            float maxX = points[0].X;
+            Vector2 lowest = points[0];
+            for (int i = 1; i < points.Count; i++)
+            {
+                Vector2 point = points[i];
+                minX = Math.Min(minX, point.X);
+                maxX = Math.Max(maxX, point.X);
+                if (point.Y > lowest.Y)
+                {
+                    lowest = point;
+                }
+            }
+
+            // The element is wider than its points by the padding of its stroke, on each side.
+            float padding = (tailWidth - MathF.Ceiling(maxX - minX)) / 2f;
+            return lowest.X - minX + padding;
+        }
+
+        return tailWidth / 2f;
+    }
+
+    private static void RestoreTail(MGElement tail, MonoGame.Extended.Thickness margin, HorizontalAlignment alignment)
+    {
+        if (tail == null)
+        {
+            return;
+        }
+
+        if (!tail.Margin.Equals(margin))
+        {
+            tail.Margin = margin;
+        }
+
+        if (tail.HorizontalAlignment != alignment)
+        {
+            tail.HorizontalAlignment = alignment;
+        }
+    }
+
+    /// <summary>Puts the pivot of the box on <paramref name="position"/>, kept <see cref="ScreenMargin"/> pixels inside the screen with
+    /// the size it is drawn at.</summary>
+    private void PutPivotAt(Vector2 position, Rectangle bounds)
+    {
+        int width = DrawnWidth;
+        int height = DrawnHeight;
+        int left = ClampInside((int)MathF.Round(position.X - _pivot.X * width), bounds.X + _screenMargin, bounds.Right - _screenMargin - width);
+        int top = ClampInside((int)MathF.Round(position.Y - _pivot.Y * height), bounds.Y + _screenMargin, bounds.Bottom - _screenMargin - height);
+
+        if (Window.Left != left)
+        {
+            Window.Left = left;
+        }
+
+        if (Window.Top != top)
+        {
+            Window.Top = top;
+        }
+    }
+
+    private void StartPhase(AnimationPhase phase, DialogueWindowAnimation animation, float fromScale, float fromOpacity, float toScale, float toOpacity)
+    {
+        _phase = phase;
+        _phaseTicks = 0;
+        _phaseDurationTicks = TimeSpan.FromSeconds(animation.DurationSeconds).Ticks;
+        _phaseFromScale = fromScale;
+        _phaseFromOpacity = fromOpacity;
+        _phaseToScale = toScale;
+        _phaseToOpacity = toOpacity;
+        _phaseEasing = animation.EasingFunction;
+        if (_phaseDurationTicks <= 0)
+        {
+            EndPhase();
+            return;
+        }
+
+        ApplyAnimationFrame(fromScale, fromOpacity);
+    }
+
+    /// <summary>Moves the animation on by <paramref name="elapsed"/>; true when it ended a closing and asked to close, so that
+    /// nothing else of the frame runs.</summary>
+    private bool AdvanceAnimation(TimeSpan elapsed)
+    {
+        if (_phase == AnimationPhase.None)
+        {
+            return false;
+        }
+
+        _phaseTicks += Math.Max(0L, elapsed.Ticks);
+        if (_phaseTicks >= _phaseDurationTicks)
+        {
+            return EndPhase();
+        }
+
+        float amount = _phaseEasing.Ease((float)((double)_phaseTicks / _phaseDurationTicks));
+        ApplyAnimationFrame(
+            _phaseFromScale + (_phaseToScale - _phaseFromScale) * amount,
+            _phaseFromOpacity + (_phaseToOpacity - _phaseFromOpacity) * amount);
+        return false;
+    }
+
+    // An opening ends on the full box and lets the reveal start; a closing ends on its last values and asks to close.
+    private bool EndPhase()
+    {
+        AnimationPhase phase = _phase;
+        _phase = AnimationPhase.None;
+        ApplyAnimationFrame(_phaseToScale, _phaseToOpacity);
+        if (phase != AnimationPhase.Closing)
+        {
+            return false;
+        }
+
+        _requestClose();
+        return true;
+    }
+
+    private void StopAnimation()
+    {
+        _phase = AnimationPhase.None;
+        ApplyAnimationFrame(1f, 1f);
+    }
+
+    // The window scales from its top left corner: the offset added to Left and Top keeps the pivot where the full box has it.
+    private void ApplyAnimationFrame(float scale, float opacity)
+    {
+        _animatedScale = scale;
+        _animatedOpacity = opacity;
+        if (Window == null)
+        {
+            return;
+        }
+
+        RemoveAnimationOffset();
+        Window.Scale = _baseScale * Math.Max(SmallestScale, scale);
+        Window.Opacity = _baseOpacity * opacity;
+        ApplyAnimationOffset();
+    }
+
+    private void RemoveAnimationOffset()
+    {
+        if (Window == null || (_offsetX == 0 && _offsetY == 0))
+        {
+            return;
+        }
+
+        Window.Left -= _offsetX;
+        Window.Top -= _offsetY;
+        _offsetX = 0;
+        _offsetY = 0;
+    }
+
+    private void ApplyAnimationOffset()
+    {
+        if (Window == null || _animatedScale == 1f)
+        {
+            return;
+        }
+
+        Vector2 pivot = _anchor != null ? _pivot : new Vector2(0.5f, 1f);
+        float shrink = _baseScale * (1f - Math.Max(SmallestScale, _animatedScale));
+        _offsetX = (int)MathF.Round(shrink * pivot.X * Window.WindowWidth);
+        _offsetY = (int)MathF.Round(shrink * pivot.Y * Window.WindowHeight);
+        Window.Left += _offsetX;
+        Window.Top += _offsetY;
+    }
+
+    internal (int Left, int Top) LayoutPositionForTests => Window == null ? default : (Window.Left - _offsetX, Window.Top - _offsetY);
+
+    // A box wider or higher than the room keeps its first edge inside.
+    private static int ClampInside(int value, int min, int max) => max < min ? min : Math.Clamp(value, min, max);
+
+    private void ApplyTail()
+    {
+        // The tail no longer shown goes back where the markup puts it; the one shown is aimed by the next placement.
+        if (_tailSide != DialogueTailSide.Left)
+        {
+            RestoreTail(_tailLeft, _tailLeftMargin, _tailLeftAlignment);
+        }
+
+        if (_tailSide != DialogueTailSide.Right)
+        {
+            RestoreTail(_tailRight, _tailRightMargin, _tailRightAlignment);
+        }
+
+        if (_tailLeft != null)
+        {
+            _tailLeft.Visibility = _tailSide == DialogueTailSide.Left ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        if (_tailRight != null)
+        {
+            _tailRight.Visibility = _tailSide == DialogueTailSide.Right ? Visibility.Visible : Visibility.Collapsed;
+        }
+    }
+
     internal MGWindow WindowForTests => Window;
     internal IReadOnlyList<MGButton> ChoiceButtonsForTests => _choiceButtons;
     internal MGButton CloseButtonForTests => _closeButton;
 
     private void RefreshLine()
     {
-        if (_lineText == null)
+        DialogueLine line = _presenter.CurrentLine;
+        bool isNewLine = !ReferenceEquals(line, _revealLine);
+
+        // DialogueService refuses a line with an invalid speed or pause before it changes anything (ADR-0345). Another
+        // presenter may still hand one over: the box then warns once and shows the line whole, since a subscriber that threw
+        // would leave that presenter half changed.
+        if (isNewLine)
+        {
+            if (DialogueRevealSchedule.TryValidate(line.Text, line.Attributes, out string error))
+            {
+                _reveal.Reset(line.Text, line.Attributes, _charactersPerSecond);
+                // [space=n/] of the line becomes the space tag of the text block, which counts no character (DialogueTextBlockMarkup).
+                _blockLineText = DialogueTextBlockMarkup.WithSpaceTags(line.Text, line.Attributes);
+            }
+            else
+            {
+                Logs.WriteWarning($"DialogueScreen: {error} The line is shown whole.");
+                _reveal.Reset(line.Text, NoAttributes, 0f);
+                _blockLineText = line.Text;
+            }
+        }
+
+        if (_lineText != null)
+        {
+            string text = line.Speaker.Length == 0 ? _blockLineText : $"[b]{line.Speaker}[/b]\n{_blockLineText}";
+            _lineText.SetText(text, MGTextInvalidationMode.ReflowLocal);
+        }
+
+        if (isNewLine)
+        {
+            StartReveal(line);
+        }
+    }
+
+    /// <summary>Starts the reveal of a line whose schedule was just built: typed when it lasts, shown at once otherwise.</summary>
+    private void StartReveal(DialogueLine line)
+    {
+        _revealLine = line;
+        _revealTicks = 0;
+        _speakerCharacters = DialogueRevealSchedule.CountCharacters(line.Speaker);
+
+        if (_reveal.DurationSeconds > 0d)
+        {
+            _isRevealing = true;
+            ApplyVisibleCharacters(_reveal.VisibleCharactersAt(0d));
+            return;
+        }
+
+        _isRevealing = false;
+        if (_lineText != null)
+        {
+            _lineText.MaxVisibleCharacters = null;
+        }
+
+        if (!line.IsEmpty)
+        {
+            RevealCompleted?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    private void AdvanceReveal(TimeSpan elapsed)
+    {
+        if (!_isRevealing)
         {
             return;
         }
 
-        DialogueLine line = _presenter.CurrentLine;
-        string text = line.Speaker.Length == 0 ? line.Text : $"[b]{line.Speaker}[/b]\n{line.Text}";
-        _lineText.SetText(text, MGTextInvalidationMode.ReflowLocal);
+        _revealTicks += Math.Max(0L, elapsed.Ticks);
+        double seconds = TimeSpan.FromTicks(_revealTicks).TotalSeconds;
+        if (_reveal.IsCompleteAt(seconds))
+        {
+            FinishReveal();
+            return;
+        }
+
+        ApplyVisibleCharacters(_reveal.VisibleCharactersAt(seconds));
     }
+
+    private void FinishReveal()
+    {
+        _isRevealing = false;
+        if (_lineText != null)
+        {
+            _lineText.MaxVisibleCharacters = null;
+        }
+
+        RevealCompleted?.Invoke(this, EventArgs.Empty);
+    }
+
+    // The text block counts the speaker's characters first (its tags and line break count none), then those of the line.
+    private void ApplyVisibleCharacters(int lineCharacters)
+    {
+        if (_lineText != null)
+        {
+            _lineText.MaxVisibleCharacters = _speakerCharacters + lineCharacters;
+        }
+    }
+
+    internal int? VisibleCharacterLimitForTests => _lineText?.MaxVisibleCharacters;
+
+    internal string LineTextForTests => _lineText?.Text;
 
     private void RefreshChoices()
     {

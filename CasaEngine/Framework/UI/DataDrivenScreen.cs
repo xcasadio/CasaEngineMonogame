@@ -121,7 +121,10 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     public override bool IsModal => Asset.IsModal;
 
     /// <summary>The directions that move the focus while this screen is at the top (ADR-0337).</summary>
-    public UIScreenNavigationDirections NavigationDirections => Asset.NavigationDirections;
+    public override UIScreenNavigationDirections NavigationDirections => Asset.NavigationDirections;
+
+    /// <summary>The navigation is suspended while a list of actions waits (<see cref="IsCommandSuspended"/>, ADR-0349).</summary>
+    public override bool IsNavigationSuspended => IsCommandSuspended;
 
     /// <summary>
     /// True while a list of actions waits for a screen fade or for the screen's animations, frozen under a modal screen

@@ -369,6 +369,30 @@ public sealed class YarnDialogueRunnerTests
     }
 
     [Fact]
+    public void Line_InvalidRevealMarkup_IsRefused_ExceptionPropagatesAndRunnerStops()
+    {
+        DialogueAsset asset = CompileAsset(
+            "InvalidSpeed",
+            """
+            title: Start
+            ---
+            First.
+            [speed=0]Too slow.[/speed]
+            Never shown.
+            ===
+            """);
+        var presenter = new DialogueService();
+        var runner = new YarnDialogueRunner(presenter);
+        runner.Start(asset);
+
+        FormatException exception = Assert.Throws<FormatException>(() => runner.Continue());
+
+        Assert.Contains("'speed'", exception.Message);
+        Assert.False(runner.IsRunning);
+        Assert.False(presenter.IsOpen);
+    }
+
+    [Fact]
     public void RegisterFunction_DeclaredFunction_ImplementationRunsInLineText()
     {
         var functionDeclarations = new global::Yarn.Library();
