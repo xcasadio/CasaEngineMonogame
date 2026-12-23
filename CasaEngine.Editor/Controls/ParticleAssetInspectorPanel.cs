@@ -220,6 +220,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             {
                 EnablePreviewSelection = true,
                 EnablePreviewGizmo = false,
+                PreviewSubject = () => _particlePreview.PreviewEntity,
             };
 
             var documentRoot = new MGDockPanel(_window);

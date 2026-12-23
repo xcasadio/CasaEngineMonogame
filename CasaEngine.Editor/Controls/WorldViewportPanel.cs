@@ -67,6 +67,14 @@ public class WorldViewportPanel : IDisposable
 
     public bool ShowEditorOverlays { get; set; } = true;
 
+    /// <summary>
+    /// Gives the entity a preview shows, read when it is needed since a preview may replace it. In a view of a preview world,
+    /// only this entity has light, camera and particle helpers, and a click selects it: the rest of that world (the lights of
+    /// the preview) is not marked. Null (the default): no helper at all, and a click selects the first entity of the world.
+    /// Not read by a view of the edited world.
+    /// </summary>
+    public Func<Entity> PreviewSubject { get; set; }
+
     public bool UseFront2dCamera { get; set; }
 
     public bool ShowGizmoToolbar { get; set; }
@@ -1309,8 +1317,8 @@ public class WorldViewportPanel : IDisposable
             return;
         }
 
-        var entity = _renderWorldOverride.Entities[0];
-        if (ReferenceEquals(_selectedEntity, entity))
+        var entity = PreviewSubject != null ? PreviewSubject() : _renderWorldOverride.Entities[0];
+        if (entity == null || ReferenceEquals(_selectedEntity, entity))
         {
             return;
         }
@@ -3163,17 +3171,32 @@ public class WorldViewportPanel : IDisposable
         _grid.DrawForView(graphicsDevice, in frame, _cameraController.UpAxis, in placement);
     }
 
+    private IReadOnlyList<EditorLightOverlayItem> CollectLightItems(World world)
+        => HasWorldOverride
+            ? _lightOverlayCollector.CollectFrom(PreviewSubject?.Invoke(), _selectedEntity, _selectedComponent)
+            : _lightOverlayCollector.Collect(world, _selectedEntity, _selectedComponent);
+
+    private IReadOnlyList<EditorCameraOverlayItem> CollectCameraItems(World world)
+        => HasWorldOverride
+            ? _cameraOverlayCollector.CollectFrom(PreviewSubject?.Invoke(), _selectedEntity, _selectedComponent)
+            : _cameraOverlayCollector.Collect(world, _selectedEntity, _selectedComponent);
+
+    private IReadOnlyList<EditorParticleOverlayItem> CollectParticleItems(World world)
+        => HasWorldOverride
+            ? _particleOverlayCollector.CollectFrom(PreviewSubject?.Invoke(), _selectedEntity, _selectedComponent)
+            : _particleOverlayCollector.Collect(world, _selectedEntity, _selectedComponent);
+
     private void RenderEditorVectorOverlay(GraphicsDevice graphicsDevice, RenderView view, RenderFrame frame)
     {
         _externalVectorOverlayAction?.Invoke(graphicsDevice, view, frame);
         CaptureLightingDiagnostics(in frame);
 
-        var lightItems = _lightOverlayCollector.Collect(view.World, _selectedEntity, _selectedComponent);
+        var lightItems = CollectLightItems(view.World);
         _lightWireOverlayRenderer?.Draw(graphicsDevice, in frame, lightItems);
 
         if (EditorCameraOverlayRules.ShouldDrawSelectedCameraFrustum(ShowEditorOverlays, _isPlayModeActive))
         {
-            var cameraItems = _cameraOverlayCollector.Collect(view.World, _selectedEntity, _selectedComponent);
+            var cameraItems = CollectCameraItems(view.World);
             _cameraFrustumOverlayRenderer?.Draw(graphicsDevice, in frame, cameraItems);
         }
         else if (_cameraFrustumOverlayRenderer != null)
@@ -3181,7 +3204,7 @@ public class WorldViewportPanel : IDisposable
             _cameraFrustumOverlayRenderer.LastDrawnItemCount = 0;
         }
 
-        var particleItems = _particleOverlayCollector.Collect(view.World, _selectedEntity, _selectedComponent);
+        var particleItems = CollectParticleItems(view.World);
         _particleWireOverlayRenderer?.Draw(graphicsDevice, in frame, particleItems);
 
         if (DrawsHiddenEntities)
@@ -3216,12 +3239,12 @@ public class WorldViewportPanel : IDisposable
         _externalUiOverlayAction?.Invoke(graphicsDevice, view, frame);
         CaptureLightingDiagnostics(in frame);
 
-        var lightItems = _lightOverlayCollector.Collect(view.World, _selectedEntity, _selectedComponent);
+        var lightItems = CollectLightItems(view.World);
         _lightBillboardOverlayRenderer?.Draw(graphicsDevice, in frame, lightItems);
 
         if (EditorCameraOverlayRules.ShouldDrawCameraIcons(ShowEditorOverlays, _isPlayModeActive))
         {
-            var cameraItems = _cameraOverlayCollector.Collect(view.World, _selectedEntity, _selectedComponent);
+            var cameraItems = CollectCameraItems(view.World);
             _cameraBillboardOverlayRenderer?.Draw(graphicsDevice, in frame, cameraItems);
         }
         else if (_cameraBillboardOverlayRenderer != null)

@@ -168,6 +168,7 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
             {
                 EnablePreviewSelection = true,
                 EnablePreviewGizmo = false,
+                PreviewSubject = () => _previewEntity,
                 FocusBoundsOverride = TryGetCharacterFocusBounds,
             };
             root.TryAddChild(_viewportPanel.CreateContent(), Dock.Top);
