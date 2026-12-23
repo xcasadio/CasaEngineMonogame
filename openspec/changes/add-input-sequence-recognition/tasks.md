@@ -1,0 +1,39 @@
+# Tasks
+
+## Règle moteur moderne
+
+« Il faut implémenter le jeu et les features comme si on le faisait dans un moteur de jeu moderne (Unity, Unreal, Godot). On ne recrée pas le fonctionnement de la PSX, on ne rajoute pas au moteur d'exception de feature qui ne soit pas "moderne", et on ne contourne pas les features du moteur dans la DLL gameplay. » Durées en secondes, jamais en nombre d'images.
+
+**Statuts :** ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠️ Blocked. Une tâche = un commit buildable, qui met à jour ce fichier et les documents touchés.
+
+**Avant de commencer :** l'accord de l'auteur sur Q1 à Q5, et `add-runtime-input-rebinding` fusionné dans `main`. Q3-B retire la tâche 2.2 ; Q4-B retire le groupe 4.
+
+**Contrôles communs**, notés « contrôles » : `dotnet build CasaEngine.MonoGame.sln`, `dotnet build CasaEngine.Editor.MonoGame.sln`, puis les tests ciblés `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --filter "FullyQualifiedName~CasaEngine.Tests.Input."`.
+
+## 1. Format et reconnaissance
+
+- [ ] ⏳ 1.1 Lire, vérifier et écrire `directions` et `sequences` dans `.buttonsMapping` (design, décision 1). Écrire l'ADR, sa ligne d'index et la partie « format » de `docs/engine/input-sequences.md`. Validation : contrôles ; tests d'aller-retour, d'un ancien fichier inchangé, et d'une erreur par règle de refus. Commit : `feat(input): declare input sequences in a buttons mapping`.
+- [ ] ⏳ 1.2 Reconnaître les suites d'appuis et les appuis répétés, par joueur, avec l'horloge réelle ; les lire par leur nom avec `PlayerInput`. Mettre à jour `docs/architecture/input.md`. Validation : contrôles ; tests des exigences « Suite d'appuis », « Appuis répétés », « Lecture par joueur », « Touches choisies par le joueur » et « Suites qui se ressemblent » ; mêmes appuis rejoués à 30, 60 et 144 images par seconde ; ralenti et échelle de temps nulle ; 0 octet alloué ; `PlayerInputTests` sans modification. Commit : `feat(input): recognize press sequences for each player`.
+- [ ] ⏳ 1.3 Reconnaître les rotations. Compléter le guide. Validation : contrôles ; tests des deux sens, d'un saut de 90 degrés, d'un saut plus grand, d'un changement de sens et du passage au neutre, aux trois cadences ; 0 octet alloué. Commit : `feat(input): recognize direction rotations`.
+
+## 2. Règles de jeu
+
+- [ ] ⏳ 2.1 Effacer la progression quand l'entrée est coupée ou que la fenêtre perd le focus, et ignorer les actions tenues au retour ; ajouter `PlayerInput.TryConsumeAction`. Mettre à jour `docs/engine/player-input.md`. Validation : contrôles ; tests des exigences « Consommation d'un appui » et « Pause, focus et entrée coupée » ; test d'une session Play lancée deux fois et d'un changement de monde ; 0 octet alloué. Commit : `feat(input): consume recent presses and forget them when input is closed`.
+- [ ] ⏳ 2.2 Ajouter `mirrored` et `PlayerInput.IsFacingLeft`. Compléter le guide. Validation : contrôles ; tests de l'exigence « Côté du joueur », rotation et retournement en cours de suite compris. Commit : `feat(input): mirror input sequences with the side a player faces`.
+
+## 3. Démo
+
+- [ ] ⏳ 3.1 Ajouter à `CasaEngine.Demos` une démo qui montre un double appui, une suite, une rotation, un appui répété, deux suites proches, le changement de côté et l'entrée coupée. Elle charge ses propres touches de joueur et les retire en sortant. Mettre à jour `docs/engine/demos-and-samples.md`. Validation : contrôles ; démo lancée une fois ; essai de l'auteur au clavier et à la manette (🧪 jusque-là). Commit : `feat(demos): show input sequences`.
+
+## 4. Éditeur
+
+- [ ] ⏳ 4.1 Écrire le document `.buttonsMapping` sans interface : lecture, modification des suites, annulation, problèmes, enregistrement refusé si une suite est invalide. Validation : contrôles ; tests du dossier des services d'édition touché, dont l'annulation de chaque modification et les actions inchangées après enregistrement. Commit : `feat(editor): add the buttons mapping document`.
+- [ ] ⏳ 4.2 Ajouter le panneau et sa route dans l'éditeur. Écrire `docs/editor/buttons-mapping-editor.md` avec une image, et corriger `asset-documents.md` et `content-browser.md`. Validation : contrôles ; tests du panneau et de la route ; éditeur lancé, une suite ajoutée, annulée, rétablie, enregistrée et relue ; essai de l'auteur (🧪 jusque-là). Commit : `feat(editor): edit input sequences in a document`.
+
+## 5. Contrôle final
+
+- [ ] ⏳ 5.1 Contrôler l'ensemble : relecture indépendante du code, `doc-verifier` sur les nouveaux documents, ligne S04 de `docs/documentation-coverage.md`, `bash Tools/check-docs.sh --strict`, `openspec validate add-input-sequence-recognition --strict`, puis la suite complète par groupes avec `Tools/test-resources/run-test-groups.sh` si aucun autre `testhost` ne tourne. Validation : résultats exacts écrits ici. Commit : `docs(input): record the final checks of input sequences`.
+
+## Points ouverts
+
+- Q1 à Q5 de `proposal.md` attendent la réponse de l'auteur.
