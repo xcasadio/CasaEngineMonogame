@@ -38,17 +38,33 @@ Source : `CasaEngine/Framework/Scene/Entities/Components/SceneComponent.cs`
 
 ### Requirement: Position monde composée
 
-`Position` SHALL tenir compte de la rotation du parent, et l'écrire puis la relire SHALL rendre la même valeur, à la précision des flottants. Elle SHALL rendre la même valeur avec et sans interpolation de rendu quand la pose présentée est la pose logique.
+`Position` SHALL tenir compte de la rotation et de l'échelle du parent, et l'écrire puis la relire SHALL rendre la même valeur, à la précision des flottants, sauf sous un parent d'échelle nulle, où l'écriture est sans effet. Elle SHALL rendre la même valeur avec et sans interpolation de rendu quand la pose présentée est la pose logique.
 
 #### Scenario: Lumière sous un parent tourné
 
 - **WHEN** une lumière est à 10 en x sous un parent en (100, 0, 0) tourné de 90° autour de z
 - **THEN** elle éclaire depuis (100, 10, 0)
 
+#### Scenario: Enfant sous un parent mis à l'échelle
+
+- **WHEN** un enfant est à 10 en x sous un parent à l'origine, d'échelle 3
+- **THEN** sa position monde est (30, 0, 0), là où il est dessiné
+
 #### Scenario: Écriture sous un parent tourné
 
 - **WHEN** un script écrit la position monde d'un composant dont le parent est déplacé et tourné
 - **THEN** la position relue est celle qui a été écrite
+
+### Requirement: Pose sonore sans l'échelle du parent
+
+Le moteur SHALL placer l'écoute et les sources sonores d'un composant par sa matrice monde sans échelle.
+
+Source : `CasaEngine/Framework/Scene/Entities/Components/AudioScenePose.cs`
+
+#### Scenario: Source sous un parent mis à l'échelle
+
+- **WHEN** une source sonore est à 10 en x sous un parent à l'origine, d'échelle 3
+- **THEN** elle est entendue depuis (10, 0, 0)
 
 ### Requirement: Échelle monde par produit
 

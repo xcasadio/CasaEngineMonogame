@@ -2,6 +2,8 @@
 
 Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce fichier. L'icône donne le statut : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked (question écrite sous la tâche, arrêt). Branche dédiée créée depuis `main`.
 
+Plan approuvé par l'auteur le 2026-12-23. Ordre des chantiers : après `fix-editor-data-loss`, avant `fix-child-entity-world-pose`.
+
 Validation commune, non répétée : le build des solutions touchées (`dotnet build CasaEngine.MonoGame.sln`, `dotnet build CasaEngine.Editor.MonoGame.sln`), les tests ciblés cités, les tests `[GpuFact]` en série, et `bash Tools/check-docs.sh --strict` quand un document change. Chaque test nouveau est lancé une fois **avant** le correctif, et son échec est noté sous la tâche.
 
 Les trois groupes sont indépendants.
@@ -30,6 +32,10 @@ Les trois groupes sont indépendants.
   - Fichiers : `ParticleSystemDemo.cs` (289, 376).
   - Test : pas de test unitaire, la démo construit ses émetteurs dans une scène ; lancer `ParticleSystemDemo` et comparer une capture avant et après.
   - Docs : la page des démos, si elle signale le défaut.
+- [ ] ⏳ 2.3 S19-D17 : retirer Fire, Smoke et Magic de « Start Gradient » (décision 5). Commit : `fix(editor): remove the invisible presets from the start gradient row`.
+  - Fichiers : `ParticleAssetInspectorPanel.cs` (`AddGradientRow`, `CreateGradientEditor`).
+  - Test, dans `ParticleAssetInspectorPanelTests` : la ligne « Start Gradient » n'a plus ces trois boutons et garde White, Spark, Ember et Reset ; « Color Lifetime » les a tous.
+  - Docs : `docs/editor/particles-editor.md`, `docs/tutorials/particles.md` si elle fait cliquer un de ces boutons.
 
 ## 3. Tuiles cassables
 
@@ -43,12 +49,48 @@ Les trois groupes sont indépendants.
 
 - [ ] ⏳ 4.1 Valider l'ensemble : les deux builds, la suite par groupes sous le chien de garde (`bash Tools/test-resources/run-test-groups.sh`, aucun autre `testhost` en cours), les tests graphiques en série, `openspec validate --all`, `bash Tools/check-docs.sh --strict`. Faire relire le code par un agent `general-purpose` sur opus et les documents par `doc-verifier`. Noter les sorties et les verdicts sous la tâche. Commit : `docs(openspec): record the validation of the shadow and content fixes`.
 
+## Exécution en parallèle
+
+Demande de l'auteur du 2026-12-23. Règles communes :
+
+- Au plus 4 workers à la fois, relecteurs compris, et un commit par tâche, fait par un seul worker après réunion des parties.
+- Dans une tâche : fixer d'abord les signatures nouvelles, puis code et tests s'écrivent en même temps dans des fichiers différents. Le test tourne une fois sur le code d'avant, le correctif vient ensuite. Un seul build à la fois par worktree.
+- La documentation se prépare pendant le code et se corrige sur le diff final. Build, tests verts, relecture du diff, puis commit restent dans cet ordre.
+- `docs/decisions/README.md`, `docs/documentation-coverage.md` et ce `tasks.md` : un seul worker les écrit à la fois, juste avant son commit.
+- Les tests graphiques passent en série sur la machine. La suite complète tourne une seule fois, dans la tâche d'intégration, jamais dans deux worktrees à la fois.
+
+Dans chaque tâche :
+
+| Tâche | En même temps | Pas en même temps |
+|---|---|---|
+| 1.1 | Une fois les signatures internes fixées : parcours (`Entity.cs`, `SceneComponent.cs`, deux composants) ; renderer statique et `ShadowPass.cs` ; renderer skinné ; tests | Build et tests, après réunion des parties |
+| 1.2 | Tests CPU ; test graphique ; texte de l'ADR ; doc | `World.cs` et la recherche de lumière de `ShadowPass.cs` : un seul worker. Exécution des tests graphiques, en série |
+| 1.3 | Scène de la démo ; doc | Les mesures avant et après, seules sur la machine |
+| 2.1 | Tests ; extraction puis correction ; doc | Extraire avant de corriger |
+| 2.2 | Rien d'utile : deux lignes et une capture | - |
+| 2.3 | Test ; code ; doc | - |
+| 3.1 | Tests ; code ; doc | La vérification dans RPGDemo, à la fin |
+| 4.1 | Relecture du code et des documents | Builds, puis suite complète, seuls sur la machine |
+
+Lots possibles dans des worktrees distincts, sans fichier de code ni de test en commun (indication) :
+
+| Lot | Tâches, dans l'ordre | Fichiers de code |
+|---|---|---|
+| A | 1.1, 1.2, 1.3 | Ceux du rendu, `World.cs`, `Entity.cs`, `SceneComponent.cs`, `StaticShadowValidationDemo.cs` |
+| B | 2.1, 2.2, 2.3 | `GameEditor.cs`, `ParticleEmitterPresets.cs`, `ParticleSystemDemo.cs`, `ParticleAssetInspectorPanel.cs` |
+| C | 3.1 | `TileMapComponent.cs` |
+
+- 2.1 et 2.3 corrigent les mêmes pages sur les particules : même lot.
+- 1.3 et 2.2 peuvent toucher la page des démos (`docs/engine/demos-and-samples.md`) : un seul worker l'écrit à la fois.
+- Seul le lot A a des tests graphiques.
+- 4.1 attend la réunion des lots.
+
 ## Points ouverts
 
-- P1 (boutons de « Start Gradient ») ne bloque aucune tâche. Texte et proposition : `design.md`, Open Questions.
+- P2 (valeurs `fire`, `smoke` et `magic` de `startgradient` par le texte) ne bloque aucune tâche. Texte et proposition : `design.md`, Open Questions. P1 a été tranchée le 2026-12-23.
 
 ## Workflow follow-up
 
-- Recette de l'auteur sur 1.3, 2.1, 2.2 et 3.1.
+- Recette de l'auteur sur 1.3, 2.1, 2.2, 2.3 et 3.1.
 - Passage de l'ADR de `Proposed` à `Accepted`.
 - `openspec archive fix-shadow-casters-and-content` après la fusion.

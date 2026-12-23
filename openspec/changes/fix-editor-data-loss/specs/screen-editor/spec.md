@@ -50,7 +50,7 @@ Source : `docs/editor/ui-screen-editor/architecture.md`, `docs/editor/ui-screen-
 
 ### Requirement: Enregistrement et fermeture
 
-L'éditeur SHALL enregistrer chaque écran modifié par File > Save ou `Ctrl+S` (l'indicateur de modification disparaît, sélection et historique d'annulation conservés), demander d'enregistrer (Oui/Non/Annuler) à la fermeture d'un onglet modifié ou à la sortie de l'éditeur, annuler la fermeture ou la sortie si l'enregistrement échoue, et recharger un écran non modifié dont le fichier change sur le disque. Pour un écran modifié, il SHALL garder les modifications non enregistrées et avertir, puis avertir avant qu'un enregistrement écrase la version externe.
+L'éditeur SHALL enregistrer chaque écran modifié par File > Save ou `Ctrl+S` (l'indicateur de modification disparaît, sélection et historique d'annulation conservés), demander d'enregistrer (Oui/Non/Annuler) à la fermeture d'un onglet modifié ou à la sortie de l'éditeur, annuler la fermeture ou la sortie si l'enregistrement échoue, et recharger un écran non modifié dont le fichier change sur le disque. Pour un écran modifié, il SHALL garder les modifications non enregistrées et avertir, puis demander par Oui ou Non avant qu'un enregistrement écrase la version externe. Sans personne devant l'écran (automatisation, pilotage à distance), il SHALL refuser cet enregistrement avec une erreur.
 
 Source : `docs/editor/ui-screen-editor/xaml-support-matrix.md`, `docs/editor/ui-screen-editor/screen-authoring-conventions.md`
 
@@ -72,4 +72,14 @@ Source : `docs/editor/ui-screen-editor/xaml-support-matrix.md`, `docs/editor/ui-
 #### Scenario: Enregistrement après un changement externe
 
 - **WHEN** l'utilisateur enregistre un écran dont le fichier a changé sur le disque depuis son chargement
-- **THEN** l'éditeur avertit avant d'écraser la version externe
+- **THEN** l'éditeur demande « le fichier a changé, l'écraser ? » par Oui ou Non
+
+#### Scenario: Refus d'écraser
+
+- **WHEN** l'utilisateur répond Non à cette question
+- **THEN** le fichier externe est intact, l'écran reste modifié et la fermeture en cours est annulée
+
+#### Scenario: Enregistrement sans personne devant l'écran
+
+- **WHEN** l'automatisation ou une commande à distance enregistre un écran dont le fichier a changé sur le disque
+- **THEN** l'écran n'est pas écrit, reste modifié, et l'appelant reçoit une erreur

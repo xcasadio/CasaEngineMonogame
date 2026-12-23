@@ -21,20 +21,22 @@ Décisions de l'auteur du 2026-12-23 :
 
 - **La pose monde suit les matrices.** Le test qui fige le double parent change. Un nouvel ADR remplace ce que l'ADR-0064 en dit.
 - **Un corps dynamique d'une entité enfant est piloté en coordonnées monde.**
-- **Aucun mode ni option de compatibilité.** Une compensation trouvée dans un jeu est une erreur à corriger dans ce jeu, dans son propre dépôt, et seulement avec l'accord de l'auteur. Rien n'établit qu'aucun jeu ne compense : une tâche en lecture seule le vérifie avant la fusion.
+- **La position d'un enfant tient compte de l'échelle du parent.** Le son et la physique gardent leur matrice actuelle, sans l'échelle.
+- **Le corps dynamique décalé de sa racine est corrigé aussi pour une entité sans parent.**
+- **Aucun mode ni option de compatibilité.** Si un jeu compense à la main la mauvaise position des enfants, « ce n'est pas voulu ». Une compensation trouvée dans un jeu est une erreur à corriger dans ce jeu, dans son propre dépôt, et seulement avec l'accord de l'auteur. Rien n'établit qu'aucun jeu ne compense : une tâche en lecture seule le vérifie avant la fusion.
 
 Concrètement :
 
 - La racine de l'entité parente ne s'applique qu'à un composant sans `Parent`, partout où la composition est écrite.
 - `Orientation` compose, en lecture comme en écriture ; `Forward` et `Up` suivent.
-- `Position` est la translation d'une matrice monde. `Scale` reste un produit, inexact sous un parent tourné à échelle non uniforme, et documenté comme tel.
+- `Position` est la translation de la matrice monde avec échelle, là où l'objet est dessiné. `Scale` reste un produit, inexact sous un parent tourné à échelle non uniforme, et documenté comme tel.
 - Le corps dynamique donne au composant parent la pose locale qui place le corps là où la simulation le met.
 
 **BREAKING** : `Position`, `Orientation`, `Forward`, `Up`, `Scale` et les matrices monde rendent d'autres valeurs pour un composant d'une entité enfant, et `Position` et `Orientation` pour un composant sous un composant tourné ou mis à l'échelle. Aucune signature ne change.
 
 ### Ce qui ne change pas
 
-Un composant sans aucun parent, donc la racine d'une entité de premier niveau. C'est le cas de presque tous les lecteurs dans les démos et les exemples. Les deux cas d'entité enfant du dépôt sont l'épée de RPGDemo (`MeleeWeapon.cs:17`, composant racine) et `SoldierHierarchy.entity` (transforms identité).
+La pose monde d'un composant sans aucun parent, donc la racine d'une entité de premier niveau. Seule exception voulue : la racine déplacée par un corps dynamique qui a un décalage local. C'est le cas de presque tous les lecteurs dans les démos et les exemples. Les deux cas d'entité enfant du dépôt sont l'épée de RPGDemo (`MeleeWeapon.cs:17`, composant racine) et `SoldierHierarchy.entity` (transforms identité).
 
 ### Hors périmètre
 
@@ -59,8 +61,9 @@ Aucune.
 - **Runtime** : `SceneComponent.cs`, `RenderProjectionComponent.cs`, `ScreenTexelGrid.cs`, `PhysicsBaseComponent.cs` ; commentaires d'`AudioScenePose.cs` et de `World.ApplyEntityShift`.
 - **Lecteurs** : de nombreux emplacements lisent une valeur qui change. La liste complète est dans `design.md`, avec ce que chacun risque.
 - **Formats** : aucun changement. Le même fichier peut s'afficher ailleurs s'il porte une entité enfant.
+- **Ordre** (décision de l'auteur du 2026-12-23) : en dernier, après `fix-editor-data-loss` et `fix-shadow-casters-and-content`. Ce dernier ajoute un parcours des casters d'ombre dans `SceneComponent` et `Entity` : le relevé des lecteurs est rejoué en 1.1.
 - **Taille** : L. 8 tâches. Peu de lignes de code, beaucoup de vérifications : c'est le plus risqué des trois changements.
-- **Conflit prévisible** : `fix/editor-camera-near-plane`, non fusionnée, touche des lecteurs de l'éditeur (gizmo, repères de lumière, de caméra et de particules).
+- **Lignes décalées** : `fix/editor-camera-near-plane`, fusionnée avant les trois changements, touche des lecteurs de l'éditeur (gizmo, repères de lumière, de caméra et de particules).
 
 ## Documentation Impact
 

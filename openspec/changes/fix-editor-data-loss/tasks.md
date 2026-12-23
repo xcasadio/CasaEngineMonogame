@@ -2,6 +2,8 @@
 
 Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce fichier. L'icône donne le statut : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked (question écrite sous la tâche, arrêt). Branche dédiée créée depuis `main`.
 
+Plan approuvé par l'auteur le 2026-12-23. Ordre des chantiers : ce changement commence après la fusion de `fix/editor-camera-near-plane` dans `main`, puis `fix-shadow-casters-and-content`, puis `fix-child-entity-world-pose`.
+
 Validation commune, non répétée : `dotnet build CasaEngine.Editor.MonoGame.sln` (et `CasaEngine.MonoGame.sln` quand le runtime est touché), les tests ciblés cités par `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --filter "FullyQualifiedName~<classe>"`, et `bash Tools/check-docs.sh --strict` quand un document change. Chaque test nouveau est lancé une fois **avant** le correctif, et son échec est noté sous la tâche.
 
 Documents : « Docs » donne les pages à corriger dans le même commit, avec leur index et la ligne du système dans `docs/documentation-coverage.md`.
@@ -32,15 +34,15 @@ Documents : « Docs » donne les pages à corriger dans le même commit, avec le
   - Fichiers : `UIScreenPreviewPanel.cs`, `GameEditor.cs`.
   - Test, dans `UIScreenPreviewPanelTests` : la règle pure rend « garder et avertir » pour un écran modifié, « recharger » sinon, et n'avertit qu'une fois par version ; une lecture en échec garde le document. À la main : modifier le `.xaml` dans un autre éditeur, avec puis sans modification en cours.
   - Docs : `screen-authoring-conventions.md:300`, `ui-screens-editor.md`.
-- [ ] ⏳ 1.7 S24-D2 : avertir avant d'écraser la version externe (décision 5). **Attend la réponse à P1.** Commit : `fix(screen-editor): warn before a save overwrites an external change`.
-  - Fichiers : `UIScreenPreviewPanel.cs`, `GameEditor.cs`, et la fermeture d'écran modifié si P1 la touche.
-  - Test : la règle de conflit compare les octets du `.xaml` et du `.uiscreen` ; un refus laisse le fichier externe intact et l'écran modifié ; un accord écrit et efface le conflit.
-  - Docs : les mêmes pages que 1.6.
+- [ ] ⏳ 1.7 S24-D2 : avertir avant d'écraser la version externe (décision 5). Commit : `fix(screen-editor): warn before a save overwrites an external change`.
+  - Fichiers : `UIScreenPreviewPanel.cs`, `GameEditor.cs`, `GameEditor.Remote.cs` (`SaveProject`), et les coordinateurs `ModifiedScreenCloseCoordinator.cs` et `ModifiedScreensExitCoordinator.cs` si la reprise de l'action passe par eux.
+  - Test : la règle de conflit compare les octets du `.xaml` et du `.uiscreen` ; Non laisse le fichier externe intact, l'écran modifié et la fermeture annulée ; Oui écrit et efface le conflit ; un second changement externe repose la question ; sans personne devant l'écran, rien n'est écrit et l'erreur nomme l'écran. À la main : Ctrl+S, fermeture de l'onglet, sortie de l'éditeur et changement de projet avec un conflit ; `project.save` à distance.
+  - Docs : les mêmes pages que 1.6, et `docs/editor/editor-remote-control.md` pour le refus de `project.save`.
 
 ## 2. Édition du monde
 
 - [ ] ⏳ 2.1 S29-D4 : une suppression par appui, avec le focus de la vue (décision 6). Commit : `fix(editor): delete the selection once per Delete key press`.
-  - Fichiers : `GizmoTool/Gizmo.cs`, `EditorViewportGizmoInput.cs`, `EditorViewportGizmoController.cs`.
+  - Fichiers : `GizmoTool/Gizmo.cs`, `EditorViewportGizmoInput.cs`, `EditorViewportGizmoController.cs`, et `TransformGizmoComponent.cs` si l'événement change.
   - Test, dans `EditorViewportGizmoInputTests` : touche tenue sur trois mises à jour, une seule demande ; sans focus, aucune ; relâchée puis appuyée, une deuxième. À la main : Suppr tenue sur une entité enfant, dans la vue du monde et dans l'éditeur d'entité ; le parent reste.
   - Docs : `docs/editor/world-editing.md:99`, `docs/architecture/world-editing.md:196`.
 - [ ] ⏳ 2.2 S29-D26 : corriger `GetYawPitchRoll` sur place (décision 7), avec son ADR (statut `Proposed`, prochain numéro libre) et l'index `docs/decisions/README.md`. Commit : `fix(math): make GetYawPitchRoll the inverse of CreateFromYawPitchRoll`.
@@ -74,9 +76,9 @@ Documents : « Docs » donne les pages à corriger dans le même commit, avec le
   - Fichiers : `ContentBrowserTrashService.cs`, `FileOperationService.cs`, `ContentBrowserPanel.cs` (`ExecutedContentBrowserCommand`).
   - Test, dans `FileOperationServiceTests` : fichier puis dossier recréé, contenu intact après l'annulation, élément toujours dans la corbeille ; deux éléments dont un occupé, aucun restauré ; annulation refusée puis rétablissement, aucun fichier touché ; destination libérée, la nouvelle annulation réussit.
   - Docs : `docs/editor/content-browser.md:122` et `:226`.
-- [ ] ⏳ 4.2 S07-D14 : New Project refuse un dossier occupé (décision 11). **Attend la confirmation de P2.** Commit : `fix(editor): refuse to create a project over an existing one`.
+- [ ] ⏳ 4.2 S07-D14 : New Project refuse un dossier occupé (décision 11). Commit : `fix(editor): refuse to create a project over an existing one`.
   - Fichiers : `EditorProjectAuthoringService.cs`, `ProjectLauncherWindow.cs`, `GameEditor.cs` (`QueueProjectCreate`).
-  - Test, dans `EditorProjectAuthoringServiceTests` : un cas par fichier témoin ; aucun octet du dossier ne change et le projet ouvert reste ouvert ; un dossier vide est accepté. À la main : le lanceur affiche le refus et reste ouvert.
+  - Test, dans `EditorProjectAuthoringServiceTests` : un cas par fichier témoin, et un projet d'un autre nom seul est accepté ; aucun octet du dossier ne change et le projet ouvert reste ouvert ; un dossier vide est accepté. À la main : le lanceur affiche le refus et reste ouvert.
   - Docs : `gameplay-csproj-scaffolding.md:138`, `scripting-and-coroutines-editor.md:117`, `docs/architecture/scripting-and-coroutines.md:225`, `editor-shell.md:45` ; relire `docs/tutorials/first-world-in-the-editor.md`.
 - [ ] ⏳ 4.3 S09-D24 : ne plus réécrire le `.texture` d'une autre image (décision 12). Commit : `fix(import): do not overwrite the texture asset of another image`.
   - Fichiers : `EditorAssetImportService.cs`.
@@ -87,9 +89,51 @@ Documents : « Docs » donne les pages à corriger dans le même commit, avec le
 
 - [ ] ⏳ 5.1 Valider l'ensemble : les deux builds, la suite par groupes sous le chien de garde (`bash Tools/test-resources/run-test-groups.sh`, aucun autre `testhost` en cours), `openspec validate --all`, `bash Tools/check-docs.sh --strict`. Faire relire le code par un agent `general-purpose` sur opus et les documents par `doc-verifier`. Noter les sorties et les verdicts sous la tâche. Commit : `docs(openspec): record the validation of the editor data loss fixes`.
 
+## Exécution en parallèle
+
+Demande de l'auteur du 2026-12-23. Règles communes :
+
+- Au plus 4 workers à la fois, relecteurs compris, et un commit par tâche, fait par un seul worker après réunion des parties.
+- Dans une tâche : fixer d'abord les signatures nouvelles, puis code et tests s'écrivent en même temps dans des fichiers différents. Le test tourne une fois sur le code d'avant, le correctif vient ensuite. Un seul build à la fois par worktree.
+- La documentation se prépare pendant le code et se corrige sur le diff final. Build, tests verts, relecture du diff, puis commit restent dans cet ordre.
+- `docs/decisions/README.md`, `docs/documentation-coverage.md` et ce `tasks.md` : un seul worker les écrit à la fois, juste avant son commit.
+- Les tests graphiques passent en série sur la machine. La suite complète tourne une seule fois, dans la tâche d'intégration, jamais dans deux worktrees à la fois.
+
+Dans chaque tâche :
+
+| Tâche | En même temps | Pas en même temps |
+|---|---|---|
+| 1.1, 3.1 | Code et test, puis la page de doc pendant la relecture | Trop petites pour plus d'un worker de code |
+| 1.2, 1.3, 1.4 | Test ; code ; doc | `UIScreenPreviewPanel.cs` ou `GameEditor.cs` : un seul worker de code |
+| 1.5 | Test d'identité ; code ; doc | Les trois commandes dépendent de la fabrique découpée : elle d'abord |
+| 1.6 | Règle pure et son test ; doc | Le branchement dans le panneau et `GameEditor.cs`, après la règle |
+| 1.7 | Règle de conflit et son test ; réponse de `project.save` ; doc | Les quatre chemins d'enregistrement, tous dans `GameEditor.cs` |
+| 2.1 | Règle d'appui et son test ; doc | `Gizmo.cs` et le contrôleur changent ensemble |
+| 2.2 | Méthode et ses tests ; texte de l'ADR ; doc | L'inspecteur et la capture, après la méthode |
+| 3.2 | Test ; code ; doc | - |
+| 3.3, 3.4 | Rien d'utile : quelques lignes et une vérification à la main | - |
+| 4.1 | Test ; code ; doc | Service et commande changent ensemble |
+| 4.2 | Règle et son test ; doc | Lanceur et `GameEditor.cs`, après la règle |
+| 4.3 | Test ; code ; doc | - |
+| 5.1 | Relecture du code et des documents | Builds, puis suite complète, seuls sur la machine |
+
+Lots possibles dans des worktrees distincts, sans fichier de code, de test ni de guide en commun (indication ; seuls les fichiers partagés ci-dessus se croisent) :
+
+| Lot | Tâches, dans l'ordre | Fichiers de code |
+|---|---|---|
+| A | 1.2 à 1.7, 3.2, 3.3, 3.4, 4.2 | `GameEditor.cs`, `GameEditor.Remote.cs`, `UIScreenPreviewPanel.cs`, `UIScreenHierarchyPanel.cs`, commandes et fabrique d'écran, coordinateurs de fermeture, `EditorProjectAuthoringService.cs`, `ProjectLauncherWindow.cs` |
+| B | 2.1, 2.2 | `Gizmo.cs`, `TransformGizmoComponent.cs`, `EditorViewportGizmoInput.cs`, `EditorViewportGizmoController.cs`, `QuaternionExtension.cs`, `TransformComponentEditor.cs` |
+| C | 4.1 | `ContentBrowserTrashService.cs`, `FileOperationService.cs`, `ContentBrowserPanel.cs` |
+| D | 1.1, 3.1, 4.3 | `UIScreenXamlSerializer.cs`, `UIScreenSemanticSnapshot.cs`, `EditorHistoryStack.cs`, `EditorAssetImportService.cs` |
+
+- Le lot A ne se découpe pas : presque toutes ses tâches touchent `GameEditor.cs`, et les autres partagent leurs fichiers avec elles. Il fixe la durée du chantier.
+- 2.1 et 2.2 n'ont pas de code commun, mais corrigent toutes deux `docs/editor/world-editing.md` : même lot.
+- Quatre lots occupent les quatre workers : il n'en reste alors aucun pour paralléliser l'intérieur d'une tâche.
+- 5.1 attend la réunion de tous les lots.
+
 ## Points ouverts
 
-- P1 (forme de l'avertissement avant écrasement) bloque 1.7. P2 (ce qui compte comme un projet) bloque 4.2. Texte et propositions : `design.md`, Open Questions.
+Aucun. P1 et P2 ont été tranchées par l'auteur le 2026-12-23 (`design.md`, décisions 5 et 11).
 
 ## Workflow follow-up
 

@@ -14,13 +14,13 @@ Décisions de l'auteur du 2026-12-23 :
 
 - **S10-D15** : une deuxième requête et une liste de casters séparée par vue quand les ombres sont actives, sans allocation par image.
 - **S19-D17** : `StartColor` reste lu à t = 0 ; ce sont les préréglages et la démo qui sont corrigés.
+- **Boutons de dégradé** (S19-D17) : retirer Fire, Smoke et Magic de « Start Gradient » seulement ; « Color Lifetime » les garde.
 - **S17-D1** : un corps par cellule cassable ; un coup large peut en couper plusieurs.
 
 ### Hors périmètre
 
 - Les ombres de plusieurs lumières, les cascades, un réglage pour revenir à l'ancien comportement.
 - Les fichiers de particules déjà créés avec un préréglage : ils ne sont pas réparés.
-- Les boutons de dégradé de la ligne « Start Gradient » : point ouvert P1.
 - S17-D2 et S17-D3, et les défauts non bloquants des rapports.
 
 ## Capabilities
@@ -38,11 +38,12 @@ Aucune.
 ## Impact
 
 - **Runtime** : `World.cs`, `Entity.cs`, `SceneComponent.cs`, `StaticModelSubMeshComponent.cs`, `SkinnedMeshComponent.cs`, `StaticMeshRendererComponent.cs`, `SkinnedMeshRendererComponent.cs`, `ForwardRenderPipeline.cs`, `ShadowPass.cs`, `TileMapComponent.cs`.
-- **Éditeur** : `GameEditor.cs` (préréglages, extraits dans une classe testable).
+- **Éditeur** : `GameEditor.cs` (préréglages, extraits dans une classe testable), `ParticleAssetInspectorPanel.cs` (boutons de « Start Gradient »).
 - **Démo** : `ParticleSystemDemo.cs`.
 - **API et formats** : aucune signature publique ni aucun format ne change.
 - **Performance** : une requête de plus et davantage de casters dessinés par vue, seulement avec les ombres actives ; plus de corps statiques sur une carte à tuiles cassables.
-- **Taille** : M. 7 tâches ; les ombres en font l'essentiel.
+- **Taille** : M. 8 tâches ; les ombres en font l'essentiel.
+- **Ordre** (décision de l'auteur du 2026-12-23) : après `fix-editor-data-loss`, avant `fix-child-entity-world-pose`.
 
 ## Documentation Impact
 

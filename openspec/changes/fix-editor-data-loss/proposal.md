@@ -34,7 +34,8 @@ Décisions de l'auteur du 2026-12-23, reprises telles quelles :
 - **Racine d'écran** (S24-D29, N1) : refuser l'ajout dans une racine feuille sans sélection ; refuser de supprimer ou de couper la racine.
 - **Changement externe d'un écran** (S24-D2) : garder les modifications non enregistrées et avertir ; avertir aussi avant qu'un enregistrement écrase la version externe.
 - **Rotation** (S29-D26) : corriger la méthode publique `GetYawPitchRoll` sur place, même signature.
-- **New Project** (S07-D14) : refuser un dossier qui contient déjà un projet.
+- **Avertissement avant écrasement** (S24-D2) : une boîte Oui / Non « le fichier a changé, l'écraser ? » ; sans personne devant l'écran (automatisation, pilotage à distance), l'enregistrement est refusé avec une erreur.
+- **New Project** (S07-D14) : refuser un dossier qui contient déjà un projet, c'est-à-dire `AssetInfos.json`, `DefaultWorld.world` ou un fichier de projet du même nom.
 - **Restauration** (S31-D2) : refuser quand la destination existe, avec un message, en contrôlant toutes les destinations avant de commencer.
 
 Corrections sans choix à faire :
@@ -78,12 +79,12 @@ Corrections sans choix à faire :
 - **Runtime** : `QuaternionExtension.cs` seulement.
 - **Formats** : aucun changement. Un attribut XAML vide que l'éditeur écrivait à tort n'est plus écrit.
 - **Taille** : M. 17 tâches, la plupart petites ; S24-D1 et S24-D2 sont les deux plus grosses.
-- **Conflit prévisible** : la branche `fix/editor-camera-near-plane`, non fusionnée, touche `EditorViewportGizmoController.cs` et `WorldViewportPanel.cs` (tâche 2.1).
+- **Ordre** (décision de l'auteur du 2026-12-23) : ce changement passe en premier, après la fusion de `fix/editor-camera-near-plane` dans `main`. Cette branche touche `EditorViewportGizmoController.cs` (tâche 2.1) : les numéros de ligne sont à relire après sa fusion. Viennent ensuite `fix-shadow-casters-and-content`, puis `fix-child-entity-world-pose`.
 
 ## Documentation Impact
 
 - **Engine** : aucun. `GetYawPitchRoll` n'est cité dans aucun guide de `docs/engine/`.
-- **Editor** : `ui-screen-editor/` (`xaml-support-matrix.md`, `screen-authoring-conventions.md`, `architecture.md`), `ui-screens-editor.md`, `world-editing.md`, `editor-inspector.md`, `editor-history.md`, `editor-shell.md`, `sprites-editor.md`, `content-browser.md`, `gameplay-csproj-scaffolding.md`, `scripting-and-coroutines-editor.md`, `assets-editor.md`.
+- **Editor** : `ui-screen-editor/` (`xaml-support-matrix.md`, `screen-authoring-conventions.md`, `architecture.md`), `ui-screens-editor.md`, `world-editing.md`, `editor-inspector.md`, `editor-history.md`, `editor-shell.md`, `sprites-editor.md`, `content-browser.md`, `gameplay-csproj-scaffolding.md`, `scripting-and-coroutines-editor.md`, `assets-editor.md`, `editor-remote-control.md`.
 - **Architecture** : `ui-screens.md`, `world-editing.md`, `editor-shell.md`, `sprites.md`, `scripting-and-coroutines.md`, `assets.md`, là où ils décrivent un de ces défauts.
 - **Tutorials** : `first-world-in-the-editor.md`, si l'étape New Project est touchée par le refus ; à relire dans la tâche 4.2.
 - **ADR** : un, pour la valeur rendue par `GetYawPitchRoll` (API publique).

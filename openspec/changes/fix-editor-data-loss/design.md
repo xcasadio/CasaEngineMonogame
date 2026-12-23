@@ -50,7 +50,10 @@ Une racine feuille **sélectionnée** garde le comportement actuel : elle est en
 - Non modifié : rechargement comme aujourd'hui, puis historique vidé et document marqué enregistré, comme pour les matériaux (`GameEditor.cs:991-997`).
 - Modifié : le document reste, un avertissement est affiché une fois par version externe, et la version externe est retenue comme « non prise ».
 - Une lecture qui échoue (fichier en cours d'écriture) garde le document et réessaie au changement suivant.
-- Avant d'écrire, l'enregistrement compare les octets du disque à ceux du dernier chargement ou enregistrement, pour le `.xaml` et le `.uiscreen`. S'ils diffèrent, il avertit. La forme de cet avertissement est le point ouvert P1.
+- Avant d'écrire, l'enregistrement compare les octets du disque à ceux du dernier chargement ou enregistrement, pour le `.xaml` et le `.uiscreen`. S'ils diffèrent, il demande avant d'écrire (décision de l'auteur du 2026-12-23) :
+  - Une boîte Oui / Non : « le fichier a changé, l'écraser ? ». Oui écrit la version de l'éditeur. Non garde les modifications et annule la fermeture en cours. Tout enregistrer pose une question par écran en conflit.
+  - Sans personne devant l'écran, donc sous automatisation ou pour `project.save` à distance, aucune boîte : l'écran n'est pas écrit et l'appelant reçoit une erreur. `SaveCurrentProjectCore` ignore aujourd'hui le résultat de `SaveDirtyScreenDocuments`, et `project.save` ne regarde que le monde : le refus doit remonter jusqu'à sa réponse.
+  - La boîte répond plus tard (`EditorMessageBoxes.AskYesNo`), alors que toute la chaîne d'enregistrement rend un booléen tout de suite. Les conflits sont donc cherchés et les questions posées **avant** de lancer l'enregistrement ; l'action demandée (enregistrer, fermer, quitter, changer de projet) reprend une fois les réponses connues. L'accord vaut pour la version externe vue : si le fichier change encore, la question est reposée.
 
 ### 6. Suppr : un appui, une suppression
 
@@ -76,7 +79,7 @@ Le vecteur rendu garde son ordre (X = lacet, Y = tangage, Z = roulis). Pour tout
 
 ### 11. New Project
 
-Le contrôle vient avant `ClearProject()` et avant le `try` qui avale les exceptions hors DEBUG. Il est exposé comme fonction de lecture, pour que le lanceur refuse avant de se fermer et avant l'ajout aux projets récents, et que `QueueProjectCreate` refuse avant de fermer les documents. Le dossier est occupé s'il contient `AssetInfos.json`, `DefaultWorld.world` ou `<Nom>.json`, les trois fichiers que la création réécrit. Voir P2.
+Le contrôle vient avant `ClearProject()` et avant le `try` qui avale les exceptions hors DEBUG. Il est exposé comme fonction de lecture, pour que le lanceur refuse avant de se fermer et avant l'ajout aux projets récents, et que `QueueProjectCreate` refuse avant de fermer les documents. Le dossier est occupé s'il contient `AssetInfos.json`, `DefaultWorld.world` ou `<Nom>.json`, les trois fichiers que la création réécrit (décision de l'auteur du 2026-12-23). Un dossier qui porte seulement un projet d'un autre nom est accepté.
 
 ### 12. Nom d'une texture importée
 
@@ -87,7 +90,8 @@ Le contrôle vient avant `ClearProject()` et avant le `try` qui avale les except
 - [`GameEditor` se teste mal seul] → extraire les règles en fonctions pures (refus, résolution de l'onglet, conflit) ; le reste en vérification manuelle, tâche en 🧪.
 - [Valeurs de `GetYawPitchRoll` lues par un jeu externe] → ADR et note de rupture dans le rapport.
 - [Avertissements répétés pendant qu'un outil externe réécrit le fichier] → un seul avertissement par version externe.
-- [Conflit avec `fix/editor-camera-near-plane`] → faire la tâche 2.1 après sa fusion si elle est proche, sinon résoudre à la main.
+- [Lignes décalées par `fix/editor-camera-near-plane`] → le changement commence après sa fusion dans `main` ; relire les emplacements cités.
+- [La question avant écrasement traverse quatre chemins : enregistrer, fermer, quitter, changer de projet] → une seule règle de recherche des conflits, testée, et chaque chemin vérifié à la main.
 - [Une vieille disposition ou un script qui comptait sur Suppr tenue] → aucun usage trouvé dans le dépôt.
 
 ## Migration Plan
@@ -96,5 +100,4 @@ Aucune donnée à migrer. Chaque tâche est un commit réversible seul, sauf 1.6
 
 ## Open Questions
 
-- **P1. Forme de l'avertissement avant d'écraser une version externe.** Proposé : à l'enregistrement d'un écran, une boîte Oui / Non « le fichier a changé sur le disque, l'écraser ? » ; Non garde les modifications et annule la fermeture en cours. Pour « tout enregistrer », une question par écran en conflit. Pour un enregistrement sans personne devant l'écran (commande distante, automatisation), refus avec erreur. À trancher avant la tâche 1.7.
-- **P2. Ce qui compte comme « un projet » pour New Project.** Proposé : les trois fichiers de la décision 11. Un dossier qui porte un projet d'un autre nom, sans `AssetInfos.json` ni `DefaultWorld.world`, serait alors accepté : la création n'y réécrirait aucun de ces trois fichiers. À confirmer avant la tâche 4.2.
+Aucune. P1 (avertissement avant écrasement) et P2 (ce qui compte comme un projet) ont été tranchées par l'auteur le 2026-12-23 : décisions 5 et 11.

@@ -56,6 +56,8 @@ Pour l'émetteur par défaut, Fire Loop, Smoke Puff et les deux émetteurs de la
 
 `AlphaOverLifetime`, présent sur l'émetteur par défaut, multiplie en plus l'alpha du dégradé : l'extinction serait comptée deux fois. Quand le dégradé porte déjà l'extinction, le préréglage n'ajoute pas `FadeOut`. Le rendu final est validé à l'œil par l'auteur.
 
+Dans l'inspecteur, la ligne « Start Gradient » perd les boutons Fire, Smoke et Magic (décision de l'auteur du 2026-12-23). Elle garde White, Spark, Ember et Reset, dont l'alpha est non nul à t = 0. « Color Lifetime », construite par le même code, garde tous ses boutons.
+
 ### 6. Un corps par cellule cassable
 
 Dans `RebuildCollisionChunkForType`, une cellule `IsBreakable` sans volume propre crée son corps d'une cellule au lieu de rejoindre la grille à fusionner. La surcharge existante `CreateCollisionObject(layerIndex, Rectangle, collisionType)` est appelée avec un rectangle d'une cellule : son gestionnaire connaît alors la bonne cellule. Les cellules non cassables fusionnent comme avant.
@@ -81,4 +83,6 @@ Aucune donnée à migrer. Chaque groupe s'annule seul. Un effet de particules d�
 
 ## Open Questions
 
-- **P1. Boutons de dégradé de la ligne « Start Gradient ».** Dans l'inspecteur de particules, Fire, Smoke et Magic posent encore un dégradé d'alpha 0 dans `StartColor` (`ParticleAssetInspectorPanel.cs:1369-1375`, code partagé avec la ligne « Color Lifetime »). Le même piège reste donc à un clic. La décision de l'auteur ne parle que des préréglages et de la démo. Proposé : retirer ces trois boutons de « Start Gradient » seulement. Ne bloque aucune tâche ; un accord ajoute une petite tâche au groupe 2.
+P1 (boutons de « Start Gradient ») a été tranchée par l'auteur le 2026-12-23 : décision 5.
+
+- **P2. La même valeur par le texte.** `particle.set_property` et `--set-particle-property` acceptent encore `startgradient=fire`, `smoke` ou `magic` (`ParticleAssetInspectorPanel.cs:1848-1852`, `EditorRemoteParticleCommands.cs:74`), et posent le même dégradé invisible. La réponse de l'auteur parle des boutons de « Start Gradient » et ne dit rien de ce chemin. Proposé : refuser ces trois valeurs avec un message qui renvoie à `colorlifetime`. Ne bloque aucune tâche ; sans réponse, ce chemin ne change pas.

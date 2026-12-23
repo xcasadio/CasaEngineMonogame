@@ -17,6 +17,11 @@ Source : `CasaEngine.EditorServices/EditorProjectAuthoringService.cs` (`CreatePr
 - **WHEN** l'utilisateur crée un projet dans un dossier qui contient `AssetInfos.json`, `DefaultWorld.world` ou le fichier de projet du même nom
 - **THEN** l'éditeur refuse avec un message et aucun fichier du dossier ne change
 
+#### Scenario: Projet d'un autre nom
+
+- **WHEN** le dossier ne contient ni `AssetInfos.json`, ni `DefaultWorld.world`, ni fichier de projet du même nom
+- **THEN** la création est acceptée
+
 #### Scenario: Dossier vide
 
 - **WHEN** l'utilisateur crée un projet dans un dossier vide

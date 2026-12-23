@@ -36,7 +36,9 @@ Lecture : `parent.Orientation * LocalOrientation`, l'ordre de quaternions qui co
 
 ### 3. Position
 
-Sans parent, lecture et écriture directes de `LocalPosition` : même coût et mêmes bits qu'aujourd'hui. Avec parent, la lecture est la translation de la matrice monde, et l'écriture passe par l'inverse de la matrice du parent. La matrice retenue est le point ouvert P1 ; la branche d'interpolation prend la même.
+Sans parent, lecture et écriture directes de `LocalPosition` : même coût et mêmes bits qu'aujourd'hui. Avec parent, la lecture est la translation de `WorldMatrixWithScale`, et l'écriture passe par l'inverse de la matrice avec échelle du parent (décision de l'auteur du 2026-12-23) : la position est là où l'objet est dessiné. La branche d'interpolation, qui lit aujourd'hui la matrice sans échelle, prend la même. Sous un parent d'échelle nulle, la matrice n'a pas d'inverse : l'écriture laisse la position locale inchangée.
+
+Le son (`AudioScenePose`) et les corps créés ou placés par `WorldMatrixNoScale` gardent cette matrice. Sous un parent mis à l'échelle, ils restent donc ailleurs que l'objet dessiné, comme aujourd'hui. Le code de physique qui lit `Position`, et non la matrice, est le point ouvert P4.
 
 Aucune allocation : tout reste en types valeur.
 
@@ -46,9 +48,11 @@ Reste le produit des échelles. Sous un parent tourné à échelle non uniforme,
 
 ### 5. Corps dynamique
 
-`corps = localComposant * localParent * auDessus`, donc `localParent = Inverse(localComposant) * corps * Inverse(auDessus)`, où `auDessus` est la matrice monde sans échelle du parent spatial de `Parent`. Les matrices sans échelle sont les bonnes ici, car le corps est créé avec `WorldMatrixNoScale` (`PhysicsBaseComponent.cs:239`), quelle que soit la réponse à P1. L'échelle locale du parent n'est pas modifiée.
+`corps = localComposant * localParent * auDessus`, donc `localParent = Inverse(localComposant) * corps * Inverse(auDessus)`, où `auDessus` est la matrice monde sans échelle du parent spatial de `Parent`. Les matrices sans échelle sont les bonnes ici, car le corps est créé avec `WorldMatrixNoScale` (`PhysicsBaseComponent.cs:239`), et la physique garde cette matrice. `localComposant` est lui aussi pris sans échelle. L'échelle locale du parent n'est pas modifiée.
 
-Quand `auDessus` et `localComposant` sont l'identité, l'écriture actuelle est conservée : les entités de premier niveau ne perdent aucune précision. Le facteur `localComposant` est le point ouvert P2.
+Quand `auDessus` et `localComposant` sont l'identité, l'écriture actuelle est conservée : les entités de premier niveau ne perdent aucune précision. Le facteur `localComposant` s'applique aussi à une entité sans parent (décision de l'auteur du 2026-12-23) : aujourd'hui, un corps décalé déplace la racine de ce décalage dès la première mise à jour.
+
+Sous un parent mis à l'échelle, l'enfant est dessiné avec l'échelle et son corps est placé sans : les deux ne coïncident pas. C'est la conséquence de garder la matrice actuelle de la physique ; elle est documentée, pas corrigée.
 
 Conséquence de la décision de l'auteur : déplacer l'entité parente ne déplace pas un enfant dont le corps est dynamique, puisque la simulation fixe sa pose monde.
 
@@ -143,6 +147,11 @@ Fusion en une fois, après les tâches 3.1 à 3.3. Retour arrière : annuler les
 
 ## Open Questions
 
-- **P1. Quelle matrice pour `Position` : avec ou sans échelle ?** Les deux diffèrent sous un parent mis à l'échelle. Proposé : **avec** échelle, c'est là que l'objet est dessiné, donc là que le gizmo et la lumière doivent être. En contrepartie, l'audio et les corps physiques, qui lisent la matrice sans échelle, restent à un autre endroit sous un tel parent, comme aujourd'hui. Avec cette réponse, écrire `Position` sous un parent d'échelle nulle n'a pas de solution ; proposé : laisser la position locale inchangée. À trancher avant la tâche 1.3.
-- **P2. Corps dynamique décalé de son parent.** Aujourd'hui, un corps dont le composant a un décalage local déplace la racine de ce décalage dès la première mise à jour, même pour une entité de premier niveau. La formule complète le corrige aussi. Les données lues (RPGDemo : `character_link`, `character_octopus`, `weapon_rock`) ont un décalage nul. Proposé : corriger les deux ensemble. Sinon, garder l'ancien résultat pour les entités de premier niveau. À trancher avant la tâche 2.1.
-- **P3. Dossiers des jeux externes.** À demander à l'auteur au moment de la tâche 3.3.
+P1 (échelle du parent) et P2 (corps décalé d'une entité sans parent) ont été tranchées par l'auteur le 2026-12-23 : décisions 3 et 5.
+
+- **P3. Dossiers des jeux externes.** À demander à l'auteur au moment de la tâche 3.3. Bloque 3.3 et la fusion.
+- **P4. Le code de physique qui lit `Position`.** L'auteur a décidé que la position suit l'échelle du parent **et** que la physique garde sa matrice actuelle, sans l'échelle. Or une partie de la physique ne lit pas cette matrice, mais `Position` :
+  - les corps d'un `StaticSpriteComponent` (`:352`, `:627`, par `SpriteCollisionHelper.UpdateBodyTransformation`), alors que ceux d'un `AnimatedSpriteComponent` lisent `WorldMatrixNoScale` ;
+  - `SolidRegistry` (`:95, 237, 256, 327`), `GroundRegionSystem`, `CharacterControllerComponent` et `CharacterMotionSystem`.
+
+  Sous un parent mis à l'échelle, ces lecteurs suivraient l'échelle avec la correction, ce que la deuxième moitié de la réponse semble exclure. Deux lectures possibles : les laisser suivre `Position`, donc l'objet dessiné ; ou leur faire lire la translation de `WorldMatrixNoScale`, comme les autres corps. Sans parent mis à l'échelle, les deux donnent le même résultat. À trancher par l'auteur avant la tâche 1.3.
