@@ -218,11 +218,12 @@ Fichiers partagés : `tasks.md` (chaque tâche ne modifie que ses lignes). Chaqu
 
 ## 6. Documents
 
-- [ ] ⏳ 6.1 Écrire ADR-0393 (plugins de projet : format, contexte unique, ordre, erreurs, livraison) et ADR-0394 (contrat d'éditeur séparé, registres, retrait par l'hôte), avec l'index.
+- [x] ✅ 6.1 Écrire ADR-0393 (plugins de projet : format, contexte unique, ordre, erreurs, livraison) et ADR-0394 (contrat d'éditeur séparé, registres, retrait par l'hôte), avec l'index.
   - Dépend de : approbation de ce changement.
   - Fichiers : `docs/decisions/0393-*.md`, `docs/decisions/0394-*.md`, `docs/decisions/README.md`.
   - Validation : `bash Tools/check-docs.sh --strict`.
   - Commit : `docs(adr): record project plugins and the editor extension contract`
+  > Validation (2026-12-23) : liens relatifs et lignes d'index des deux ADR vérifiés par un script ; `Tools/check-docs.sh --strict`, très lent sur la machine partagée, est lancé une fois sur l'état final (6.4). La limite de mémoire est notée avec sa mesure et comme temporaire : la correction est faite séparément dans MGUI.
 - [ ] ⏳ 6.2 Écrire `docs/engine/project-plugins.md` et `docs/editor/editor-plugins.md`, et mettre à jour les documents d'`application-and-game-loop`, de `scripting-and-coroutines` (éditeur et architecture) et d'`editor-shell`, ainsi que « Typed data » dans `docs/engine/asset-handles-and-bitmap-fonts.md` (plugin, hôte direct avec `HostAssetRegistry`, un seul des deux chemins), avec les limites connues et la règle d'exclusion.
   - Dépend de : 5.3, 2.5, 4.4.
   - Fichiers : ces documents, leurs `README.md`, `docs/images/editor/`, `docs/documentation-coverage.md`.

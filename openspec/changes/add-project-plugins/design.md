@@ -311,7 +311,8 @@ Limite connue, déjà présente : un document `.entity` ouvert garde des composa
 
 - **Preuve** : deux images mémoire de l'éditeur après un rechargement. Sans ces deux événements, rien d'autre ne tient l'ancien code, sauf un `.entity` ouvert.
 - **Effet** : l'ancien code et ses objets restent en mémoire, et cela s'ajoute à chaque rechargement. Le nouveau code est actif. L'ancien ne reçoit plus rien et n'est plus trouvé par les recherches de types (`EditorPluginUnloadTests`). L'éditeur écrit un avertissement à chaque fois.
-- **Remède** : redémarrer l'éditeur après de nombreux rechargements. La correction appartient à MGUI, qui n'est pas modifié ici.
+- **Mesure** (une fois, 2026-12-23, `PluginSample`, éditeur Debug, .NET 9.0.23) : chaque rechargement ajoute environ 8,5 Mo d'objets managés atteignables et 17,6 Mo de mémoire privée (10 rechargements par Play après une modification) ; 10 Play sans rechargement ajoutent 0,9 Mo et 1,4 Mo chacun. Un monde plus grand coûte plus.
+- **Remède** : redémarrer l'éditeur après de nombreux rechargements. La correction appartient à MGUI, qui n'est pas modifié ici ; elle est en cours dans MGUI, séparément.
 - Un projet à `GameplayDllName` seul écrit déjà un avertissement du même genre au rechargement. Sa cause n'a pas été analysée.
 
 Autre cache, hors du moteur : `System.Xaml` garde les assemblies chargés au moment où il résout un nom d'assembly pour la première fois. L'éditeur crée sa fenêtre avant d'ouvrir un projet, donc il n'est pas touché. Un test doit suivre le même ordre.
