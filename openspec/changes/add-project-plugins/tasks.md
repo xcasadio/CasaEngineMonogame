@@ -198,11 +198,12 @@ Fichiers partagés : `tasks.md` (chaque tâche ne modifie que ses lignes). Chaqu
 
 ## 5. Sample et preuve
 
-- [ ] ⏳ 5.1 Écrire les deux modules de `Projects/PluginSample/Plugins/Spinner` : `SpinnerComponent` (vitesse en degrés par seconde, avance avec le temps écoulé, `[SerializedProperty]`), et une partie éditeur avec un éditeur de composant, un panneau et une commande. Références `Private=false`, sorties dans `Binaries/`, ignorées par git.
+- [x] ✅ 5.1 Écrire les deux modules de `Projects/PluginSample/Plugins/Spinner` : `SpinnerComponent` (vitesse en degrés par seconde, avance avec le temps écoulé, `[SerializedProperty]`), et une partie éditeur avec un éditeur de composant, un panneau et une commande. Références `Private=false`, sorties dans `Binaries/`, ignorées par git.
   - Dépend de : 2.1.
   - Fichiers : `Projects/PluginSample/Plugins/**`, `CasaEngine.MonoGame.sln` (module runtime), `CasaEngine.Editor.MonoGame.sln` (les deux modules), `.gitignore`.
   - Validation : builds jeu et éditeur ; `Binaries/Runtime` ne contient aucun assembly du moteur.
   - Commit : `feat(samples): add the Spinner plugin with runtime and editor modules`
+  > builds jeu et éditeur sans erreur ; `Binaries/Runtime` et `Binaries/Editor` ne contiennent chacun que leur module (`.dll`, `.pdb`, `.deps.json`), sans assembly du moteur. Précisions : les deux `.csproj` lisent les assemblies du moteur donnés par l'éditeur (`CasaEngine.EnginePath.props`), ou les sources du moteur dans une solution ; `DisableTransitiveProjectReferences` est nécessaire, sinon les dépendances du moteur sont copiées malgré `Private=false`.
 - [ ] ⏳ 5.2 Ajouter le projet, son monde et son `README.md`, et prouver la livraison : le sample chargé avec la politique du launcher après suppression de `Binaries/Editor`.
   - Dépend de : 1.5, 5.1.
   - Fichiers : `Projects/PluginSample/{PluginSample.json,SpinnerWorld.world,AssetInfos.json,README.md}`, `CasaEngine.Tests/Plugins/PluginSampleTests.cs`.
