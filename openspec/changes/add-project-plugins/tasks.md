@@ -41,11 +41,12 @@ Fichiers partagés : `tasks.md` (chaque tâche ne modifie que ses lignes). Chaqu
 
 ## 1. Runtime
 
-- [ ] ⏳ 1.1 Ajouter `PluginRegistrationScope`, `IPluginWithShutdown` et les membres additifs de `PluginContext`. `AssemblyManager.ReleaseRegistrations()` défait la portée du plugin précédent, et `Load` l'appelle avant tout (design, décisions 2 et 3).
+- [x] ✅ 1.1 Ajouter `PluginRegistrationScope`, `IPluginWithShutdown` et les membres additifs de `PluginContext`. `AssemblyManager.ReleaseRegistrations()` défait la portée du plugin précédent, et `Load` l'appelle avant tout (design, décisions 2 et 3).
   - Dépend de : rien.
   - Fichiers : `CasaEngine/Engine/Plugins/{PluginRegistrationScope,IPluginWithShutdown,PluginContext,AssemblyManager}.cs`, `CasaEngine.Tests/Plugins/PluginRegistrationScopeTests.cs`.
   - Validation : ordre inverse, une seule fois, suite malgré une exception ; `AssemblyManagerRegistrationTests` et `LaunchArgumentsTests` verts sans modification ; builds jeu et éditeur.
   - Commit : `feat(plugins): add registration scopes and optional plugin shutdown`
+  > Validation (2026-12-23) : builds jeu et éditeur sans erreur ; `PluginRegistrationScopeTests`, `AssemblyManagerRegistrationTests` et `LaunchArgumentsTests` : 20 réussis, les deux derniers sans modification. `Shutdown` est ajouté à la portée après `Initialize`, donc il passe avant les autres entrées. Un ajout à une portée déjà défaite est défait tout de suite, puis refusé.
 - [ ] ⏳ 1.2 Lire le manifeste `.casaplugin` et la clé `Plugins` du projet, l'enregistrer, et vider la liste à la création d'un projet (décision 1).
   - Dépend de : 1.1, et de E4 4.1 pour `ProjectSettings.cs` et `ProjectSettingsHelper.cs`. Si E4 4.1 n'est pas intégrée, commencer par les autres fichiers ; le commit attend.
   - Fichiers : `CasaEngine/Engine/Plugins/{ProjectPluginReference,PluginManifest,PluginModuleDescriptor,PluginManifestReader}.cs`, `ProjectSettings.cs`, `ProjectSettingsHelper.cs` (lecture et écriture), `Constants.cs`, `CasaEngine.EditorServices/EditorProjectAuthoringService.cs` (`CreateProject`), `CasaEngine.Tests/Plugins/PluginManifestReaderTests.cs`, `CasaEngine.Tests/Configuration/ProjectSettingsPluginsTests.cs`.
