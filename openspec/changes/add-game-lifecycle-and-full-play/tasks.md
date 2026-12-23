@@ -160,11 +160,12 @@ Les tâches 1.1 à 1.5 et 4.1 n'attendent donc aucun autre changement, et E2 les
   - Commit : `feat(editor): choose the play mode and arguments from the viewport toolbar`
   > Validation (2026-12-23) : la solution de l'éditeur se compile avec 0 erreur ; 158 tests ciblés réussis. Écart au texte de `design.md`, décision 11 : la liste et le champ sont directement dans la barre du viewport, pas dans un menu, car un menu contextuel de MGUI ne porte pas de champ de saisie ; même écriture que dans `ContentBrowserPanel`. Une session demandée par `play.start` ou par la fumée n'utilise pas ce choix. Passage dans l'éditeur (choix gardé, propre au projet, `F5`) : avec ceux de 5.3 à 5.6.
 
-- [ ] ⏳ 5.5 Ajouter `--play-smoke-mode` et les contrôles du mode complet : objet de jeu démarré, premier monde, monde de la vue, monde vidé, monde édité réveillé. Ajouter un scénario au script de fumée.
+- [ ] 🧪 5.5 Ajouter `--play-smoke-mode` et les contrôles du mode complet : objet de jeu démarré, premier monde, monde de la vue, monde vidé, monde édité réveillé. Ajouter un scénario au script de fumée.
   - Dépend de : 5.4.
   - Fichiers : `EditorAutomationOptions.cs`, `GameEditor.cs`, `Tools/automation-smokes.sh`.
   - Validation : builds ; `EditorAutomationOptionsTests` ; `--play-smoke` sur une copie de `SampleProject` : mêmes lignes `PASS` qu'avant.
   - Commit : `test(editor): smoke test the full game play mode`
+  > Validation (2026-12-23) : le projet de tests et l'éditeur se compilent avec 0 erreur ; `EditorAutomationOptionsTests` et sessions : 149 tests réussis. `--play-smoke-mode` demande aussi la fumée ; un mot inconnu donne un `FAIL` sans jouer. Scénario `s9` ajouté au script. Fumées dans l'éditeur : avec les passages de 5.3 à 5.6.
 
 - [ ] ⏳ 5.6 Étendre `play.start` (`mode`, `arguments`) et `play.status` (mode, monde courant).
   - Dépend de : 5.3, E3 F.2. Peut se faire en même temps que 5.4 et 5.5.

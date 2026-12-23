@@ -9010,6 +9010,8 @@ public partial class GameEditor : Game, IObservableUpdate
     private CasaEngine.Framework.Scene.World.World _automationPlaySmokeEditWorld;
     private int _automationPlaySmokeEditEntityCount;
     private readonly List<string> _automationPlaySmokeResults = new();
+    private GameInstance _automationPlaySmokeInstance;
+    private CasaEngine.Framework.Scene.World.World _automationPlaySmokePlayedWorld;
 
     private void ProcessAutomationPlaySmoke(TimeSpan totalGameTime)
     {
@@ -9037,12 +9039,19 @@ public partial class GameEditor : Game, IObservableUpdate
                     return;
                 }
 
+                if (_automationOptions.UnknownPlaySmokeMode != null)
+                {
+                    RecordPlaySmokeCheck($"--play-smoke-mode takes open-world or full-game, not '{_automationOptions.UnknownPlaySmokeMode}'", false);
+                    CompletePlaySmoke(totalGameTime);
+                    return;
+                }
+
                 _automationPlaySmokeEditWorld = gameManager.CurrentWorld;
                 _automationPlaySmokeEditEntityCount = gameManager.CurrentWorld.Entities.Count;
                 RecordPlaySmoke($"baseline: world='{_automationPlaySmokeEditWorld.Name}' entities={_automationPlaySmokeEditEntityCount} camera={_worldViewportPanel?.DescribeViewCameraForAutomation()}");
                 RecordPlaySmoke($"baseline scripts: {EditorScriptAssemblyService.LoadedSourcePath ?? "<none>"}");
                 CaptureAutomationScreenshot("1-edit");
-                _pendingPlaySmokeAction = () => StartPlayMode(EditorPlayOptions.Default);
+                _pendingPlaySmokeAction = () => StartPlayMode(new EditorPlayOptions { Mode = _automationOptions.PlaySmokeMode });
                 AdvancePlaySmokePhase(1, totalGameTime);
                 return;
             }
@@ -9073,7 +9082,15 @@ public partial class GameEditor : Game, IObservableUpdate
                     RecordPlaySmokeCheck("play session started", playing);
                     RecordPlaySmokeCheck("world swapped to play copy", worldSwapped);
                     RecordPlaySmokeCheck("play world materialized", materialized);
-                    RecordPlaySmokeCheck("policy is EditorSimulation", ReferenceEquals(_editorRuntime.ExecutionPolicy, GameplayExecutionPolicies.EditorSimulation));
+                    if (_automationOptions.PlaySmokeMode == GameStartMode.FullGame)
+                    {
+                        RecordFullGameSmokeStart(currentWorld);
+                    }
+                    else
+                    {
+                        RecordPlaySmokeCheck("policy is EditorSimulation", ReferenceEquals(_editorRuntime.ExecutionPolicy, GameplayExecutionPolicies.EditorSimulation));
+                    }
+
                     RecordPlaySmokeCheck("viewport in play mode", _worldViewportPanel?.IsPlayModeActive == true);
                     RecordPlaySmoke($"play: entities={currentWorld.Entities.Count} camera={_worldViewportPanel?.DescribeViewCameraForAutomation()}");
                     RecordPlaySmoke($"play scripts: {EditorScriptAssemblyService.LoadedSourcePath ?? "<none>"}");
@@ -9134,12 +9151,49 @@ public partial class GameEditor : Game, IObservableUpdate
                 RecordPlaySmokeCheck("policy back to EditorPreview", ReferenceEquals(_editorRuntime.ExecutionPolicy, GameplayExecutionPolicies.EditorPreview));
                 RecordPlaySmokeCheck("timescale restored after stop", gameManager.TimeScale == 1f);
                 RecordPlaySmokeCheck("viewport left play mode", _worldViewportPanel?.IsPlayModeActive != true);
+                if (_automationOptions.PlaySmokeMode == GameStartMode.FullGame)
+                {
+                    RecordFullGameSmokeStop(currentWorld);
+                }
+
                 RecordPlaySmoke($"restored: camera={_worldViewportPanel?.DescribeViewCameraForAutomation()}");
                 CaptureAutomationScreenshot("3-restored");
                 CompletePlaySmoke(totalGameTime);
                 return;
             }
         }
+    }
+
+    private void RecordFullGameSmokeStart(CasaEngine.Framework.Scene.World.World playedWorld)
+    {
+        _automationPlaySmokePlayedWorld = playedWorld;
+        _automationPlaySmokeInstance = _editorRuntime.GameInstance;
+
+        string expectedInstance = GameSettings.ProjectSettings.GameInstanceClass;
+        RecordPlaySmokeCheck("policy is EditorFullGame", ReferenceEquals(_editorRuntime.ExecutionPolicy, GameplayExecutionPolicies.EditorFullGame));
+        RecordPlaySmokeCheck(
+            string.IsNullOrWhiteSpace(expectedInstance) ? "no game instance, as the project asks" : $"game instance '{expectedInstance}' started",
+            string.IsNullOrWhiteSpace(expectedInstance)
+                ? _automationPlaySmokeInstance == null
+                : _automationPlaySmokeInstance?.GetType().FullName == expectedInstance);
+        RecordPlaySmoke($"full game: world='{playedWorld.Name}' file='{playedWorld.FileName}' first='{GameSettings.ProjectSettings.FirstWorldLoaded}'");
+        if (_automationPlaySmokeInstance == null)
+        {
+            RecordPlaySmokeCheck("first world is the one of the project",
+                string.Equals(playedWorld.FileName, GameSettings.ProjectSettings.FirstWorldLoaded, StringComparison.OrdinalIgnoreCase));
+        }
+
+        RecordPlaySmokeCheck("view shows the world of the game", ReferenceEquals(_worldViewportPanel?.MainView?.World, playedWorld));
+    }
+
+    private void RecordFullGameSmokeStop(CasaEngine.Framework.Scene.World.World restoredWorld)
+    {
+        RecordPlaySmokeCheck("world of the game cleared", _automationPlaySmokePlayedWorld is { Entities.Count: 0 });
+        RecordPlaySmokeCheck("game instance ended", _editorRuntime.GameInstance == null && _editorRuntime.Host == null);
+        RecordPlaySmokeCheck("edit world awake", restoredWorld is { IsAsleep: false });
+        RecordPlaySmokeCheck("view shows the edit world", ReferenceEquals(_worldViewportPanel?.MainView?.World, restoredWorld));
+        _automationPlaySmokePlayedWorld = null;
+        _automationPlaySmokeInstance = null;
     }
 
     private void AdvancePlaySmokePhase(int phase, TimeSpan totalGameTime)
