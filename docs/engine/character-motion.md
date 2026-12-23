@@ -3,7 +3,7 @@
 > **Status:** Implemented
 > **Verified against:** `bb78b7d43`
 > **Verification:** code, build, tests, demo, manual check missing
-> **Summary:** How a game moves a character: the `CharacterControllerComponent`, its three movement modes (footprint, triangle mover, and the heading mode on a walk mesh), steps, jumps, `MoveTo`, solids and push, ground regions and the settings that tune them. The page also names what is not covered or not verified.
+> **Summary:** How a game moves a character: the `CharacterControllerComponent`, its three field move modes (footprint, triangle mover, and the heading mode on a walk mesh), the flying mode, steps, jumps, `MoveTo`, solids and push, ground regions and the settings that tune them. The page also names what is not covered or not verified.
 > **Code:** `CasaEngine/Framework/Scene/CharacterMotion/` (`CharacterMotionSystem`, `ICharacterMotionService`, `ICharacterMotionHandle`, `CharacterMoveToOptions`, `CharacterMotionCommand`, `CharacterMotionAuthority`, `CharacterExternalMove`, `JumpMove`, `LadderMove`), `CasaEngine/Framework/Scene/Entities/Components/CharacterController*.cs`, `CasaEngine/Framework/Scene/Entities/Components/SolidCylinderComponent.cs`, `CasaEngine/Framework/Scene/Solids/SolidRegistry.cs`, `CasaEngine/Framework/Scene/Regions/`, `CasaEngine/Framework/Scene/WalkMeshes/SegmentTriggerSystem.cs`
 
 ## Objective
@@ -46,6 +46,8 @@ The intent is a `Vector2` of length at most 1 (a longer one is normalized). Its 
 | `TriangleMover` | a circle of radius `Radius` that the triangle field slides along its walls; the ground is sampled under the centre | the same as `Footprint`, and a field that offers `ITriangleFieldMover` with the same up axis ([ADR-0168](../decisions/0168-a-character-controller-moves-on-a-triangle-field-as-a-circle.md)) | `Footprint` |
 | `HeadingDeflect` | a point on a triangle of a walk mesh, walking along a heading that three probes deflect away from walls; no gravity | a `TriangleMeshCollisionField` as `World.CollisionField` (installed by a `CollisionMeshComponent`); no `CollisionComponent` | `Footprint` |
 
+These modes say how a character **walks**. `CharacterControllerComponent.MovementMode` (`Walking` by default, or `Flying`) says whether it walks at all: see [Flying mode](#flying-mode).
+
 ### Heading, triangle and step (heading mode)
 
 - **Triangle.** The controller keeps the index of the triangle it stands on (`CurrentTriangleId`, -1 when there is none or in another mode).
@@ -76,6 +78,19 @@ The mode of `Projects/WalkMeshSample`. The root rests on the plane of the triang
 - `OrientToHeading` writes the orientation of the entity from the heading.
 - `LastContact.WalkMeshObstacles` lists the entities touched during the step, in the order of the first contact.
 - A step reports its result in `LastRequestedDisplacement`, `LastActualDisplacement` and `LastContact` (`H1Curtailed`, `H2Curtailed` are true when the step was refused or shortened).
+
+### Flying mode
+
+A flying character moves in three dimensions, without gravity nor ground ([ADR-0402](../decisions/0402-a-character-flies-by-a-movement-mode.md)). It suits flight, swimming, weightlessness or a drone. The mode is a state of the component, not a setting: change it with `SetMovementMode(CharacterMovementMode.Flying)`, or start in it with `"movement_mode": "Flying"`, next to `control_mode`. The field move mode is kept for the return to the ground.
+
+- **Mode changes** keep the position, the velocity, the control mode and the intent. They cancel a pending jump, a dash and a `JumpMove` or `LadderMove`. Back in `Walking`, the character falls until it finds the ground; in the heading mode it is put at once on the triangle below, however far, so land close to the ground.
+- **Intent.** `SetMoveIntent(Vector3)` takes a direction of the world, of length 1 at most (a longer one is normalized), and `WorldMoveIntent` reads it back. The `Vector2` overload gives a horizontal flight, so `MoveTo`, navigation and cutscenes work, at a constant height. In `Walking`, only the horizontal part counts.
+- **Speed.** The velocity goes in a straight line to the intent times `MaxFlyingSpeed`, at `FlyingAcceleration`. Without intent the character brakes at `FlyingDeceleration`, then hovers. For an immediate stop, call `Stop()`: it clears the velocity, the intent and the dash, and the character keeps flying.
+- **What does not apply:** gravity, the fall speed limit, jumps (`RequestJump` is ignored), the ground snap, the step height, moving platforms, and `IsVerticalOwnedExternally`. `IsGrounded` is false and `MovementState` is `Flying`.
+
+**Update rate.** An update integrates the motion exactly: with constant orders and nothing in the way, the character is at the same place at 30, 60 or 144 updates per second. Orders that change all the time, such as a curve around a target, are different: they change once per update, so the path depends on the rate. Set `World.CharacterMotion.FixedTimeStep` (or `character_motion_fixed_step` in the world file) and give the orders in `BeforeStep`; the path is then identical at every frame rate. This setting changes the step of every character of the world. To draw the movement smoothly between two steps, use the render interpolation ([ADR-0350](../decisions/0350-logic-steps-are-drawn-interpolated.md)). The walking modes do not have the exact integration.
+
+A fast curve is an intent that turns at each step, with a high `MaxFlyingSpeed` and a high `FlyingAcceleration`.
 
 ### Moves handed to a script: jump and ladder
 
@@ -172,6 +187,17 @@ The keys common to all modes (`radius`, `height`, `max_horizontal_speed`, `gravi
 | `raises_segment_events` | false | Evaluate the trigger segments for this controller |
 | `raises_region_events` | false | Evaluate the ground regions for this controller (any mode) |
 | `field_move_mode` | `Footprint` | `Footprint`, `TriangleMover` or `HeadingDeflect` (text; a number or an unknown name is refused) |
+
+The flying mode reads four more keys of `settings`, and `movement_mode`, a sibling of `settings` like `control_mode` (`Walking` by default, or `Flying`):
+
+| Key | Default | Role |
+|---|---|---|
+| `max_flying_speed` | 5 | Maximum speed, in any direction |
+| `flying_acceleration` | 30 | Acceleration towards the velocity of the intent; 0 leaves the velocity as it is |
+| `flying_deceleration` | 35 | Braking without intent; 0 leaves the velocity as it is |
+| `flying_dash_exit_speed` | 0 | Highest speed kept when a dash ends in flight |
+
+A negative or non-finite value and an unknown mode are refused at load.
 
 World keys: `character_motion_fixed_step` (seconds, written only when above 0), `space_policy`. `SolidCylinderComponent` keys: `radius` (0.5), `half_height` (1), `is_solid` (true), `is_interactive` (false).
 
@@ -312,7 +338,7 @@ No dedicated editor tool exists for the system: a search of `CasaEngine.Editor` 
 
 - **`InvalidOperationException: MoveTo target entity '<name>' has no CharacterControllerComponent.`** (or `has no root component`): `MoveTo` needs both. The followed entity needs a root too.
 - **`ArgumentOutOfRangeException`** from `CharacterMoveToOptions.Validate` (negative `StoppingDistance`, `TimeoutSeconds` or `ArrivalRadius`).
-- **`InvalidOperationException` from `BeginExternalMove`**: the controller is not in heading mode with a triangle field, has no root, already has a move, or the move was already used. An `ArgumentException` says the move names a triangle the mesh does not have; `JumpMove` and `LadderMove` constructors reject non-finite points, a `stepCount` below 1, a negative `height`, a `speed` at or below 0 and equal ends.
+- **`InvalidOperationException` from `BeginExternalMove`**: the controller flies, is not in heading mode with a triangle field, has no root, already has a move, or the move was already used. An `ArgumentException` says the move names a triangle the mesh does not have; `JumpMove` and `LadderMove` constructors reject non-finite points, a `stepCount` below 1, a negative `height`, a `speed` at or below 0 and equal ends.
 - **`ArgumentException` from `Teleport(position, triangleId)`** when the index is not a triangle of the mesh.
 - **A heading-mode controller that does not move on a mesh**: the root is too low (see Constraints). The engine writes no message for it (D10, see [the review](../audits/retrodoc-review-character-motion.md)); in `Projects/WalkMeshSample`, the log shows no "on triangle" line.
 - **A controller in `HeadingDeflect` mode in a world without a triangle field** silently runs the footprint path. Without a `CollisionComponent` that path adds the displacement as is, and gravity applies unless `gravity` is 0.
@@ -326,4 +352,4 @@ No dedicated editor tool exists for the system: a search of `CasaEngine.Editor` 
 - Pages of the system: [character-controller-features.md](character-controller-features.md), [character-controller-features-design-notes.md](character-controller-features-design-notes.md), [walk-mesh.md](walk-mesh.md), [ground-regions.md](ground-regions.md), [triangle-collision-field.md](triangle-collision-field.md), [gameplay-possession.md](gameplay-possession.md) (a controller that possesses a pawn sets its control mode).
 - Physics in general: [physics-and-collision.md](physics-and-collision.md).
 - Review: [retrodoc-review-character-motion.md](../audits/retrodoc-review-character-motion.md).
-- ADR: [0025](../decisions/0025-kinematic-character-controller-v1.md) (the controller), [0045](../decisions/0045-a-blocked-field-step-advances-to-contact.md), [0047](../decisions/0047-dynamic-movement-obstacles-in-the-character-controller-field-stage.md), [0168](../decisions/0168-a-character-controller-moves-on-a-triangle-field-as-a-circle.md), [0256](../decisions/0256-an-inactive-component-is-neither-updated-nor-drawn-and-visibility-only-affects-rendering.md), [0257](../decisions/0257-components-register-in-onenable-and-ondisable.md), [0268](../decisions/0268-a-character-controller-walks-a-walk-mesh-at-the-fixed-step-of-the-world.md), [0269](../decisions/0269-solid-cylinders-block-characters-on-a-walk-mesh-and-tell-who-to-talk-to.md), [0270](../decisions/0270-trigger-segments-raise-touch-cross-and-facing-events-for-walking-characters.md), [0271](../decisions/0271-a-character-hands-its-position-to-a-jump-or-a-ladder-move.md), [0283](../decisions/0283-a-character-controller-picks-footprint-glide-or-heading-moves-by-a-setting.md), [0285](../decisions/0285-ground-regions-are-polygons-a-game-adds-to-the-world-at-run-time.md), [0286](../decisions/0286-ground-regions-raise-enter-inside-and-exit-events-for-characters.md).
+- ADR: [0025](../decisions/0025-kinematic-character-controller-v1.md) (the controller), [0402](../decisions/0402-a-character-flies-by-a-movement-mode.md) (the flying mode), [0045](../decisions/0045-a-blocked-field-step-advances-to-contact.md), [0047](../decisions/0047-dynamic-movement-obstacles-in-the-character-controller-field-stage.md), [0168](../decisions/0168-a-character-controller-moves-on-a-triangle-field-as-a-circle.md), [0256](../decisions/0256-an-inactive-component-is-neither-updated-nor-drawn-and-visibility-only-affects-rendering.md), [0257](../decisions/0257-components-register-in-onenable-and-ondisable.md), [0268](../decisions/0268-a-character-controller-walks-a-walk-mesh-at-the-fixed-step-of-the-world.md), [0269](../decisions/0269-solid-cylinders-block-characters-on-a-walk-mesh-and-tell-who-to-talk-to.md), [0270](../decisions/0270-trigger-segments-raise-touch-cross-and-facing-events-for-walking-characters.md), [0271](../decisions/0271-a-character-hands-its-position-to-a-jump-or-a-ladder-move.md), [0283](../decisions/0283-a-character-controller-picks-footprint-glide-or-heading-moves-by-a-setting.md), [0285](../decisions/0285-ground-regions-are-polygons-a-game-adds-to-the-world-at-run-time.md), [0286](../decisions/0286-ground-regions-raise-enter-inside-and-exit-events-for-characters.md).

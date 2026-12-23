@@ -6,7 +6,7 @@
 > **Summary:** `CharacterControllerComponent` is the kinematic character mover (intent commands, sweep and slide, ground, slope, step, dash, coyote time, jump buffer, optional collision field and obstacle probe) with its companion components; crouch, network prediction and a dedicated debug draw are not built, and ladders exist only as a `LadderMove` in the heading mode.
 > **Code:** `CasaEngine/Framework/Scene/Entities/Components/CharacterController*.cs`, `CasaEngine/Framework/Physics/IMovementObstacleProbe.cs`, `CasaEngine/Framework/Scene/CharacterMotion/CharacterMotionSystem.cs`
 
-Original decisions: [ADR-0025](../decisions/0025-kinematic-character-controller-v1.md), [ADR-0045](../decisions/0045-a-blocked-field-step-advances-to-contact.md), [ADR-0047](../decisions/0047-dynamic-movement-obstacles-in-the-character-controller-field-stage.md). What is not built: [character-controller-features-design-notes.md](character-controller-features-design-notes.md). The whole system (modes, `MoveTo`, heading mode, solids) is introduced in [character-motion.md](character-motion.md); this page describes the footprint and sweep path in detail.
+Original decisions: [ADR-0025](../decisions/0025-kinematic-character-controller-v1.md), [ADR-0045](../decisions/0045-a-blocked-field-step-advances-to-contact.md), [ADR-0047](../decisions/0047-dynamic-movement-obstacles-in-the-character-controller-field-stage.md). What is not built: [character-controller-features-design-notes.md](character-controller-features-design-notes.md). The whole system (modes, `MoveTo`, heading mode, solids) is introduced in [character-motion.md](character-motion.md); this page describes the footprint and sweep path in detail. A character that flies does not use this path: see [Flying mode](character-motion.md#flying-mode).
 
 ## Principle
 
@@ -24,7 +24,8 @@ Dependencies checked by `ValidateDependencies()`: an `Owner`, its `RootComponent
 |---|---|
 | `CharacterControllerSettings` | Serializable settings (JSON key `settings` of the component); `Validate()` throws `InvalidOperationException`. |
 | `CharacterControlMode` | `Player`, `AI`, `Script`, `Cutscene`, `Disabled` (JSON key `control_mode`). |
-| `CharacterMovementState` | `Disabled`, `Grounded`, `Falling`, `Jumping`, `Sliding`. |
+| `CharacterMovementMode` | `Walking`, `Flying` (JSON key `movement_mode`). |
+| `CharacterMovementState` | `Disabled`, `Grounded`, `Falling`, `Jumping`, `Sliding`, `Flying`. |
 | `CharacterControllerGroundInfo` | Resolved ground state: `IsGrounded`, normal, collider, slope angle. |
 | `CharacterControllerDebugSnapshot` | Debug data that can be read (`DebugSnapshot`). |
 | `CharacterControllerContactReport` | Contact report (`LastContact`): displacement requested and applied along up, h1, h2, `H1Curtailed`, `H2Curtailed`, `SweepHit`, `H1Obstacle`, `H2Obstacle`, `WalkMeshObstacles` (heading mode), and the ground half (state, normal, surface tag, collider). |
@@ -59,6 +60,7 @@ Dependencies checked by `ValidateDependencies()`: an `Owner`, its `RootComponent
 | `MinMoveDistance` (`min_move_distance`) | 0.001 | A requested displacement of a length equal or lower (same unit as the position) is dropped instead of applied. `0` applies every non-zero displacement (for an owner that advances by steps of one fixed unit); a zero displacement is still dropped. Cannot be negative. |
 | `FieldMoveMode` (`field_move_mode`, text) | `Footprint` | Move mode against `World.CollisionField`. `Footprint`: the four corners of the footprint. `TriangleMover`: a circle of radius `Radius` moved by the stateful query of a triangle field (`ITriangleFieldMover`), ground sampled at the centre; falls back to `Footprint` if the field does not offer that query or does not have the same up axis ([ADR-0168](../decisions/0168-a-character-controller-moves-on-a-triangle-field-as-a-circle.md)). `HeadingDeflect`: the heading and deflection mode (the heading is an angle, a step is deflected by three probes, the foot rests on the plane of the triangle under the centre, a fixed step); it reads the eleven `Heading mode only` settings (`GroundOffset`, `SlopeMode`, `ProbeAngle`, `DeflectStep`, `MaxPasses`, `ObstacleContactStops`, `FrontWallDeflects`, `OrientToHeading`, `InputHeadingOffset`, `RaisesPushOnContact`, `RaisesSegmentEvents`), the segment event, the solids and `BeginExternalMove`; falls back to `Footprint` without a `TriangleMeshCollisionField` in the world ([ADR-0283](../decisions/0283-a-character-controller-picks-footprint-glide-or-heading-moves-by-a-setting.md), [walk-mesh.md](walk-mesh.md)). `Validate()` refuses a value outside the enum. |
 | `RaisesRegionEvents` (`raises_region_events`) | false | Evaluate the ground regions of the world for this controller, in any mode ([ground-regions.md](ground-regions.md)). |
+| `MaxFlyingSpeed`, `FlyingAcceleration`, `FlyingDeceleration`, `FlyingDashExitSpeed` | 5, 30, 35, 0 | Flying mode only: see [character-motion.md](character-motion.md#configuration). |
 
 `Validate()` also requires `Height >= 2 * Radius`, `0 <= SkinWidth < Radius`, non-negative speeds, accelerations, gravity, jump, jump and dash timings, `GroundSnapDistance`, `StepHeight`, `MaxFallSpeed` and `MinMoveDistance`, non-negative `ProbeAngle` and `DeflectStep`, `MaxPasses` of at least 1, and a non-empty profile name. The keys of the heading mode are listed with their defaults in [character-motion.md](character-motion.md#configuration).
 
@@ -71,7 +73,9 @@ There is no `LayerMask`: filtering goes through the channels of the collision pr
 | Command | Role |
 |---|---|
 | `SetMoveIntent(Vector2 direction)` | Horizontal intent, normalized if its length exceeds 1; reset to zero if the mode is `Disabled`. An overload takes a `MoveIntentSource`. |
-| `RequestJump()` | Requests a jump for the next possible resolution (remembered for `JumpBufferSeconds`). |
+| `SetMoveIntent(Vector3 direction)` | Same intent as a direction of the world. Only the flying mode uses its vertical part. An overload takes a `MoveIntentSource`. |
+| `SetMovementMode(CharacterMovementMode mode)` | Switches between walking and [flying](character-motion.md#flying-mode). |
+| `RequestJump()` | Requests a jump for the next possible resolution (remembered for `JumpBufferSeconds`). Ignored while flying. |
 | `RequestDash(Vector2 direction)` | Requests a horizontal dash and returns `true` if it is accepted; falls back to the current intent, then to the velocity, if the direction is zero. Refused if the dash is disabled (`DashSpeed` or `DashDurationSeconds` is zero), running, cooling down, in `Disabled` mode or without a direction. |
 | `Stop()` | Cancels intent, jump, dash, timers, velocity, last displacements and contact report. |
 | `Move(Vector3 requestedDisplacement)` | Moves the character through the collision solver and returns the displacement actually applied; used by the root motion bridge. |
@@ -82,7 +86,7 @@ There is no `LayerMask`: filtering goes through the channels of the collision pr
 
 Events: `JumpStarted`, `Landed`, `GroundChanged`.
 
-Readable data: `MovementState`, `Velocity`, `IsGrounded`, `GroundNormal`, `GroundCollider`, `GroundVelocity`, `GroundSlopeAngle`, `LastCollisionHit`, `LastRequestedDisplacement`, `LastActualDisplacement`, `LastContact`, `MoveIntent`, `DebugSnapshot`, `ControlMode`, and the remaining timers `JumpBufferRemainingSeconds`, `CoyoteTimeRemainingSeconds`, `DashRemainingSeconds`, `DashCooldownRemainingSeconds` (`IsDashing`).
+Readable data: `MovementState`, `Velocity`, `IsGrounded`, `GroundNormal`, `GroundCollider`, `GroundVelocity`, `GroundSlopeAngle`, `LastCollisionHit`, `LastRequestedDisplacement`, `LastActualDisplacement`, `LastContact`, `MoveIntent`, `WorldMoveIntent`, `DebugSnapshot`, `ControlMode`, `MovementMode`, and the remaining timers `JumpBufferRemainingSeconds`, `CoyoteTimeRemainingSeconds`, `DashRemainingSeconds`, `DashCooldownRemainingSeconds` (`IsDashing`).
 
 ## `Update` pipeline (footprint and triangle mover modes)
 

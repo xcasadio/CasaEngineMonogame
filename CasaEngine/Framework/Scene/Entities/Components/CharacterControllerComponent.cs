@@ -68,6 +68,7 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
     {
         _settings = other._settings.Clone();
         _moveIntent = other._moveIntent;
+        _moveIntentUp = other._moveIntentUp;
         _jumpRequested = other._jumpRequested;
         _jumpBufferRemainingSeconds = other._jumpBufferRemainingSeconds;
         _coyoteTimeRemainingSeconds = other._coyoteTimeRemainingSeconds;
@@ -247,6 +248,12 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
             return;
         }
 
+        if (MovementMode == CharacterMovementMode.Flying)
+        {
+            UpdateFlying(rootComponent, elapsedTime);
+            return;
+        }
+
         ReportIgnoredGroundSelection();
 
         var headingField = ResolveHeadingField();
@@ -403,6 +410,8 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
     /// </summary>
     public void SetMoveIntent(Vector2 direction, MoveIntentSource source)
     {
+        _moveIntentUp = 0f;
+
         if (ControlMode == CharacterControlMode.Disabled)
         {
             _moveIntent = Vector2.Zero;
@@ -420,9 +429,10 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
         _moveIntent = direction;
     }
 
+    /// <summary>Requests a jump. Ignored while the control mode is <see cref="CharacterControlMode.Disabled"/> or the character flies.</summary>
     public void RequestJump()
     {
-        if (ControlMode == CharacterControlMode.Disabled)
+        if (ControlMode == CharacterControlMode.Disabled || MovementMode == CharacterMovementMode.Flying)
         {
             return;
         }
@@ -434,6 +444,7 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
     public bool RequestDash(Vector2 direction)
     {
         if (ControlMode == CharacterControlMode.Disabled
+            || MovementMode == CharacterMovementMode.Flying
             || _settings.DashSpeed <= 0f
             || _settings.DashDurationSeconds <= 0f
             || IsDashing
@@ -467,9 +478,11 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
         return true;
     }
 
+    /// <summary>Stops the character at once: velocity, move intent, jump and dash are cleared. The movement mode is kept: a flying character hovers.</summary>
     public void Stop()
     {
         _moveIntent = Vector2.Zero;
+        _moveIntentUp = 0f;
         _moveIntentSource = MoveIntentSource.Other;
         _jumpRequested = false;
         _jumpBufferRemainingSeconds = 0f;
@@ -640,6 +653,7 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
         MovementState = stateSnapshot.MovementState;
         Velocity = stateSnapshot.Velocity;
         _moveIntent = NormalizeDirection(stateSnapshot.MoveIntent);
+        _moveIntentUp = 0f;
         _moveIntentSource = stateSnapshot.MoveIntentSource;
         _jumpRequested = stateSnapshot.JumpRequested;
         _jumpBufferRemainingSeconds = Math.Max(0f, stateSnapshot.JumpBufferRemainingSeconds);
@@ -690,7 +704,9 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
 
         if (MovementState == CharacterMovementState.Disabled)
         {
-            MovementState = IsGrounded ? CharacterMovementState.Grounded : CharacterMovementState.Falling;
+            MovementState = MovementMode == CharacterMovementMode.Flying
+                ? CharacterMovementState.Flying
+                : IsGrounded ? CharacterMovementState.Grounded : CharacterMovementState.Falling;
         }
     }
 

@@ -107,10 +107,11 @@ public partial class CharacterControllerComponent
 
     /// <summary>
     /// The field of the world when this controller is in the heading mode (<see cref="CharacterFieldMoveMode.HeadingDeflect"/> and a
-    /// <see cref="TriangleMeshCollisionField"/> in the world), otherwise null: the controller then runs the footprint path (ADR-0283).
+    /// <see cref="TriangleMeshCollisionField"/> in the world), otherwise null: the controller then runs the footprint path (ADR-0283),
+    /// or flies (ADR-0402).
     /// </summary>
     private TriangleMeshCollisionField ResolveHeadingField()
-        => _settings.FieldMoveMode == CharacterFieldMoveMode.HeadingDeflect ? Owner?.World?.CollisionField as TriangleMeshCollisionField : null;
+        => MovementMode == CharacterMovementMode.Walking && _settings.FieldMoveMode == CharacterFieldMoveMode.HeadingDeflect ? Owner?.World?.CollisionField as TriangleMeshCollisionField : null;
 
     /// <summary>The external move that drives the character (see <see cref="BeginExternalMove"/>), or null when the controller walks by itself.</summary>
     public CharacterExternalMove ExternalMove => _externalMove;
@@ -125,7 +126,7 @@ public partial class CharacterControllerComponent
     /// <see cref="CaptureStateSnapshot"/>; <see cref="RestoreStateSnapshot"/> and <see cref="Teleport(Vector3, int)"/> cancel it.
     /// </summary>
     /// <exception cref="ArgumentNullException"><paramref name="move"/> is null.</exception>
-    /// <exception cref="InvalidOperationException">The controller is not in the heading mode with a triangle field in the world, the character has no root, a move is already active, or <paramref name="move"/> was already used.</exception>
+    /// <exception cref="InvalidOperationException">The controller flies or is not in the heading mode with a triangle field in the world, the character has no root, a move is already active, or <paramref name="move"/> was already used.</exception>
     /// <exception cref="ArgumentException">The move names a triangle the field does not know.</exception>
     public void BeginExternalMove(CharacterExternalMove move)
     {
@@ -134,7 +135,7 @@ public partial class CharacterControllerComponent
         if (walkMesh == null || Owner.RootComponent == null)
         {
             throw new InvalidOperationException(
-                $"An external move needs a character with a root component, the field move mode {nameof(CharacterFieldMoveMode.HeadingDeflect)} and a triangle field in its world.");
+                $"An external move needs a character with a root component, the movement mode {nameof(CharacterMovementMode.Walking)}, the field move mode {nameof(CharacterFieldMoveMode.HeadingDeflect)} and a triangle field in its world.");
         }
 
         if (_externalMove != null)
