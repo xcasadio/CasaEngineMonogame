@@ -60,14 +60,15 @@ internal sealed class ViewportHandleEditSession : IEditorInteractiveEdit
     public Vector3 StartPosition { get; private set; }
 
     /// <summary>
-    /// Prepares a drag of <paramref name="handle"/> and takes the starting content. Nobody is notified until the first move.
-    /// Cancels a gesture still open. Returns false when the handle cannot move or when the history refuses edits.
+    /// Prepares a drag of <paramref name="handle"/> and takes the starting content. No consumer is notified until the first move,
+    /// but the history knows the gesture: an undo before that move ends it, and does not change the content under it.
+    /// Cancels a gesture still open, of any session. Returns false when the handle cannot move or when the history refuses edits.
     /// </summary>
     public bool Arm(IViewportHandleTarget target, ViewportHandleId handle)
     {
         ArgumentNullException.ThrowIfNull(target);
 
-        Cancel();
+        CancelOpenEdit();
         try
         {
             if (!target.TryGetHandle(handle, out var current) || !current.CanMove)
@@ -75,13 +76,13 @@ internal sealed class ViewportHandleEditSession : IEditorInteractiveEdit
                 return false;
             }
 
-            string description = $"Move {target.Describe(handle)}";
-            if (_history.RefuseWhileSuspended(description))
+            Prepare(target, $"Move {target.Describe(handle)}", handle);
+            if (!_history.BeginInteractiveEdit(this))
             {
+                Reset();
                 return false;
             }
 
-            Prepare(target, description, handle);
             StartPosition = current.WorldPosition;
             return true;
         }
@@ -106,10 +107,9 @@ internal sealed class ViewportHandleEditSession : IEditorInteractiveEdit
         var target = _target;
         try
         {
-            if (!IsEditing && !Open())
+            if (!IsEditing)
             {
-                Reset();
-                return false;
+                Open();
             }
 
             if (!target.MoveHandle(_handle.Value, totalWorldDelta))
@@ -168,7 +168,7 @@ internal sealed class ViewportHandleEditSession : IEditorInteractiveEdit
     {
         ArgumentNullException.ThrowIfNull(target);
 
-        Cancel();
+        CancelOpenEdit();
         try
         {
             if (!target.CanExecute(actionId, selected, out reason))
@@ -203,7 +203,7 @@ internal sealed class ViewportHandleEditSession : IEditorInteractiveEdit
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(change);
 
-        Cancel();
+        CancelOpenEdit();
         try
         {
             ViewportHandleId? handle = _selection.GetHandle(target.Component);
@@ -250,20 +250,16 @@ internal sealed class ViewportHandleEditSession : IEditorInteractiveEdit
         out string reason,
         ref ViewportHandleId? handleAfter)
     {
-        if (_history.RefuseWhileSuspended(description))
+        Prepare(target, description, handle);
+        if (!_history.BeginInteractiveEdit(this))
         {
+            Reset();
             reason = "the editor history is suspended during a play session";
             return false;
         }
 
         reason = string.Empty;
-        Prepare(target, description, handle);
-        if (!Open())
-        {
-            Reset();
-            return false;
-        }
-
+        Open();
         if (!change())
         {
             RestoreAndEnd();
@@ -271,6 +267,13 @@ internal sealed class ViewportHandleEditSession : IEditorInteractiveEdit
         }
 
         return Close(handleAfter);
+    }
+
+    // Before anything is read: the content must not be the one of a drag in progress, in this session or in another one.
+    private void CancelOpenEdit()
+    {
+        Cancel();
+        _history.CancelInteractiveEdit();
     }
 
     private void Prepare(IViewportHandleTarget target, string description, ViewportHandleId? handle)
@@ -283,13 +286,8 @@ internal sealed class ViewportHandleEditSession : IEditorInteractiveEdit
         Description = description;
     }
 
-    private bool Open()
+    private void Open()
     {
-        if (!_history.BeginInteractiveEdit(this))
-        {
-            return false;
-        }
-
         if (_sharedAsset != null)
         {
             _pendingAssets.Record(_sharedAsset, _startState!);
@@ -298,7 +296,6 @@ internal sealed class ViewportHandleEditSession : IEditorInteractiveEdit
         // Set first: a BeginEdit that throws half-way is ended and restored like any open edit.
         IsEditing = true;
         _target!.BeginEdit();
-        return true;
     }
 
     // One synchronous call: the consumers are notified by EndEdit, then the entry is recorded, before any tick of the world.
@@ -349,7 +346,6 @@ internal sealed class ViewportHandleEditSession : IEditorInteractiveEdit
     {
         var target = _target!;
         var startState = _startState!;
-        _history.EndInteractiveEdit(this);
         Reset();
         try
         {
@@ -364,6 +360,7 @@ internal sealed class ViewportHandleEditSession : IEditorInteractiveEdit
 
     private void Reset()
     {
+        _history.EndInteractiveEdit(this);
         _target = null;
         _startState = null;
         _sharedAsset = null;
