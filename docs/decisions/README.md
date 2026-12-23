@@ -399,6 +399,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0388](0388-catalogue-typed-game-data-with-explicit-schemas.md) | Catalogue typed game data with explicit schemas | Accepted | 2026-12-23 |
 | [ADR-0389](0389-documentation-categories-verification-line-and-coverage-tracker.md) | Documentation categories, verification line and coverage tracker (amends ADR-0173) | Proposed | 2026-12-22 |
 | [ADR-0390](0390-gpu-test-host-owns-no-leaking-window.md) | The GPU test host leaks no USER object and creates no window at discovery | Accepted | 2026-12-23 |
+| [ADR-0391](0391-a-views-screen-space-layers-are-drawn-in-an-explicit-order.md) | A view's screen-space layers are drawn in an explicit order | Proposed | 2026-12-23 |
 | [ADR-0392](0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md) | Cutscene durations are seconds, and version 1 cutscene files are upgraded on load | Proposed | 2026-12-23 |
 | [ADR-0393](0393-camera-track-keys-are-seconds.md) | Camera track keys are seconds | Proposed | 2026-12-23 |
 | [ADR-0395](0395-declared-attach-points-are-not-skeleton-bones.md) | Declared attach points are not skeleton bones | Proposed | 2026-12-23 |

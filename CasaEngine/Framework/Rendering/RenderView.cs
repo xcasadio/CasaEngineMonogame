@@ -1,3 +1,4 @@
+using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Rendering.Draw;
 using CasaEngine.Framework.Rendering.Environment;
@@ -224,6 +225,129 @@ public sealed class RenderView
             _postUIOverlays.RemoveAt(index);
             _postUIOverlayOrders.RemoveAt(index);
         }
+    }
+
+    // ---- Screen-space layers (ADR-0391) ----
+
+    /// <summary>The screen-space layers of this view, by order then registration. Null until a layer is first registered.</summary>
+    private List<IScreenLayer> _screenLayers;
+
+    /// <summary>The order of each layer of <see cref="_screenLayers"/>, index for index.</summary>
+    private List<int> _screenLayerOrders;
+
+    /// <summary>The orders already reported as shared on this view, so each is reported once.</summary>
+    private List<int> _reportedSharedScreenLayerOrders;
+
+    private int _interfaceOrder = ScreenLayerOrder.Interface;
+
+    /// <summary>
+    /// The order of the interface (<see cref="UIView"/>) among the screen-space layers of this view (ADR-0391):
+    /// <see cref="ScreenLayerOrder.Interface"/> by default. A layer of a lower order draws under the interface, a layer of a
+    /// higher order above it. An order shared with a registered layer is reported once (the result is not guaranteed).
+    /// </summary>
+    public int InterfaceOrder
+    {
+        get => _interfaceOrder;
+        set
+        {
+            _interfaceOrder = value;
+            if (_screenLayerOrders != null && _screenLayerOrders.Contains(value))
+            {
+                ReportSharedScreenLayerOrder(value);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The screen-space layers registered on this view, in draw order (order, then registration). Never null: an empty,
+    /// shared array when none are registered, so composing this view never allocates.
+    /// </summary>
+    public IReadOnlyList<IScreenLayer> ScreenLayers => _screenLayers ?? (IReadOnlyList<IScreenLayer>)Array.Empty<IScreenLayer>();
+
+    /// <summary>The order the layer at <paramref name="index"/> of <see cref="ScreenLayers"/> was registered with.</summary>
+    public int GetScreenLayerOrder(int index) => _screenLayerOrders[index];
+
+    /// <summary>True, with its order, when <paramref name="layer"/> is registered on this view.</summary>
+    public bool TryGetScreenLayerOrder(IScreenLayer layer, out int order)
+    {
+        var index = _screenLayers?.IndexOf(layer) ?? -1;
+        order = index >= 0 ? _screenLayerOrders[index] : 0;
+        return index >= 0;
+    }
+
+    /// <summary>
+    /// The lowest order among the screen-space layers of this view, the interface included (<see cref="InterfaceOrder"/>).
+    /// </summary>
+    public int LowestScreenLayerOrder
+    {
+        get
+        {
+            int lowest = _interfaceOrder;
+            if (_screenLayerOrders is { Count: > 0 } && _screenLayerOrders[0] < lowest)
+            {
+                lowest = _screenLayerOrders[0];
+            }
+
+            return lowest;
+        }
+    }
+
+    /// <summary>
+    /// Registers <paramref name="layer"/> as a screen-space layer of this view at <paramref name="order"/> (ADR-0391). A no-op
+    /// if it is already registered, whatever its order: to change the order, unregister then register again. The backing list
+    /// is a small preallocated one (capacity 4). An order already taken on this view, the interface order included, is
+    /// reported once: the draw order of two layers of the same order is not guaranteed.
+    /// </summary>
+    public void RegisterScreenLayer(IScreenLayer layer, int order)
+    {
+        ArgumentNullException.ThrowIfNull(layer);
+        _screenLayers ??= new List<IScreenLayer>(4);
+        _screenLayerOrders ??= new List<int>(4);
+        if (_screenLayers.Contains(layer))
+        {
+            return;
+        }
+
+        if (order == _interfaceOrder || _screenLayerOrders.Contains(order))
+        {
+            ReportSharedScreenLayerOrder(order);
+        }
+
+        // Stable insertion: after every layer of an order lower than or equal to this one.
+        var index = _screenLayerOrders.Count;
+        while (index > 0 && _screenLayerOrders[index - 1] > order)
+        {
+            index--;
+        }
+
+        _screenLayers.Insert(index, layer);
+        _screenLayerOrders.Insert(index, order);
+    }
+
+    /// <summary>Removes a screen-space layer of this view. A no-op if it was never registered.</summary>
+    public void UnregisterScreenLayer(IScreenLayer layer)
+    {
+        var index = _screenLayers?.IndexOf(layer) ?? -1;
+        if (index >= 0)
+        {
+            _screenLayers.RemoveAt(index);
+            _screenLayerOrders.RemoveAt(index);
+        }
+    }
+
+    /// <summary>The number of orders reported as shared on this view (one warning each).</summary>
+    internal int SharedScreenLayerOrderReports => _reportedSharedScreenLayerOrders?.Count ?? 0;
+
+    private void ReportSharedScreenLayerOrder(int order)
+    {
+        _reportedSharedScreenLayerOrders ??= new List<int>(2);
+        if (_reportedSharedScreenLayerOrders.Contains(order))
+        {
+            return;
+        }
+
+        _reportedSharedScreenLayerOrders.Add(order);
+        Logs.WriteWarning($"[ScreenLayers] View '{Name}': two screen-space layers share the order {order}; their draw order is not guaranteed (ADR-0391). Use distinct orders.");
     }
 
     // ---- Debug ----

@@ -582,15 +582,12 @@ public class CasaEngineGame : Game, IObservableUpdate
             SpriteRendererComponent,
             ParticleRendererComponent,
             Line3dRendererComponent,
-            // After the tone curve and before the interface (ADR-0261): the flares are drawn before Renderer2DComponent.
+            // After the tone curve and before the interface (ADR-0261).
             LensFlareRendererComponent,
-            Renderer2DComponent,
+            // Renderer2DComponent is not a renderer of the view: it is a screen-space layer of every view, registered below and
+            // drawn at its order by the composition of the view (ADR-0391).
         }, SpriteBatch!);
-        _renderPipeline.BeforeViewRender = view =>
-        {
-            PhysicsDebugViewRendererComponent.RenderForView(view);
-            LensFlareRendererComponent.BeginView(view);
-        };
+        _renderPipeline.BeforeViewRender = PrepareViewForRendering;
         _renderPipeline.Retention = FrozenFrameComponent.Retention;
         _renderPipeline.ScreenFeedback = ScreenFeedbackComponent.Pass;
 
@@ -841,6 +838,19 @@ public class CasaEngineGame : Game, IObservableUpdate
         }
 
         _renderScopeWorlds.Clear();
+    }
+
+    /// <summary>
+    /// Runs for each view just before the render pipeline draws it (<see cref="RenderPipeline.BeforeViewRender"/>): the physics
+    /// debug lines and the lens flares of the view, the screen-space 2D layer registered on the view at its order, and the
+    /// screen effect overlay told that the view is drawn (ADR-0391).
+    /// </summary>
+    internal void PrepareViewForRendering(RenderView view)
+    {
+        PhysicsDebugViewRendererComponent.RenderForView(view);
+        LensFlareRendererComponent.BeginView(view);
+        Renderer2DComponent.RegisterOn(view);
+        ScreenEffectComponent.BeginView(view);
     }
 
     protected override void Draw(GameTime gameTime)

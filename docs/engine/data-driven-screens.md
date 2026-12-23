@@ -93,12 +93,16 @@ A command runs its actions in order, on the `Update` that follows the click or t
 }
 ```
 
-`fade_screen` drives the service described in [screen-effects.md](screen-effects.md). All its fields are required, and none has a default:
+`fade_screen` drives the service described in [screen-effects.md](screen-effects.md). All its fields but `sort_order` are required, and none has a default:
 
 - `layer`: `AboveUI` darkens the UI with the world, `BelowUI` leaves the UI on top.
 - `blend_mode`: `Opaque`, `AlphaBlend`, `Additive` or `Subtractive`.
 - `from`, `to`: `[r, g, b]` or `[r, g, b, a]`, whole numbers from 0 to 255. Without the fourth value the alpha is 255. A subtractive fade to black goes from `[0, 0, 0]`, which changes nothing on screen, to `[255, 255, 255]`. An alpha fade goes from `[0, 0, 0, 0]` to `[0, 0, 0, 255]` with `AlphaBlend`.
 - `duration_seconds`: zero or more. Zero applies `to` at once, and a `wait_fade` after it does not wait.
+
+One field is optional:
+
+- `sort_order`: a whole number, the order of the fade among the screen-space layers of the view (ADR-0391): a higher order draws later, above. The scene's 2D layer is at 200 and the interface at 1000 by default, so `300` puts the fade above the 2D layer and under the interface, and `1500` above the interface. With `sort_order` the fade is a screen-space layer under any camera, whatever `layer`. Without it the order follows from `layer`, as before, and a fade without the key clears the order an earlier fade gave. See [screen-effects.md](screen-effects.md).
 
 `wait_fade` waits for any fade of the service, not only the one of its own list. With no fade running it goes straight on.
 

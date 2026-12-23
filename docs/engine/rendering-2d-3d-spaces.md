@@ -35,6 +35,8 @@ RenderPipeline / RenderView                    order of the passes
 `Renderer2DComponent` and MGUI draw in screen coordinates (pixels, `ZOrder` from 0 to 1), with no scene view/projection
 matrix.
 
+The queue of `Renderer2DComponent` is a screen-space layer of each view (ADR-0391): the composition of the view draws it at `Renderer2DComponent.ScreenLayerOrder`, 200 by default, above the screen effect veil (100) and under the interface (`RenderView.InterfaceOrder`, 1000). See [screen-effects.md](screen-effects.md) §3.1.
+
 Reserved for the UI and the HUD. **Do not route a tilemap there**: the map would lose culling, static chunks, depth per layer
 and its coexistence with the entities of the world.
 
@@ -418,8 +420,8 @@ One view, one `World.Draw`, two resolutions (`LayeredViewPipeline`, plugged in b
 4. the other renderers are flushed into the native target with the native frame and the same projection (a perspective
    projection depends only on the width/height ratio, which the whole factor keeps): meshes and their transparent
    queue, then, in place of the sprites, their translucent (ADR-0170) and `IgnoresDepth` (ADR-0034) entries, at the
-   native resolution, then particles, 3D lines, halos, `Renderer2DComponent` and any renderer added by a project;
-5. the interface is composed into the native target, above the 3D; the full-screen pass (`View` and `Window` scopes) and
+   native resolution, then particles, 3D lines, halos and any renderer added by a project;
+5. the interface is composed into the native target, above the 3D, with the screen-space layers of the view in their order, the 2D layer of `Renderer2DComponent` among them (ADR-0391); the full-screen pass (`View` and `Window` scopes) and
    the presentation are those of `NativeFit`.
 
 A mesh behind an opaque 2D layer is hidden by it, cut on its virtual pixels; in front of a background layer, it

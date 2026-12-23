@@ -11,9 +11,11 @@ namespace CasaEngine.Tests.Rendering;
 public class ColorPipelineRendererTests
 {
     [Fact]
-    public void OnlyTheScreenRenderer_IsFlushedAfterTheTonemapping()
+    public void TheScreen2dLayer_IsComposedAfterTheTonemapping_AndTheSceneRenderersAreNotPostTonemap()
     {
-        Assert.True(typeof(IPostTonemapRenderer).IsAssignableFrom(typeof(Renderer2DComponent)));
+        // The screen sprites and text are a screen-space layer of the view (ADR-0391), composed after the tonemapping.
+        Assert.True(typeof(IScreenLayer).IsAssignableFrom(typeof(Renderer2DComponent)));
+        Assert.False(typeof(IPostTonemapRenderer).IsAssignableFrom(typeof(Renderer2DComponent)));
         Assert.True(typeof(IViewFlushableRenderer).IsAssignableFrom(typeof(IPostTonemapRenderer)));
 
         // Particles, 3D sprites, lines and meshes live in the scene: they decode in their shaders instead.
@@ -63,7 +65,7 @@ public class ColorPipelineRendererTests
 
         int tonemap = source.IndexOf("DrawTonemap(hdrTarget, viewRectangle.Width", StringComparison.Ordinal);
         int flush = source.IndexOf("FlushPostTonemapRenderers(view, in frame);", StringComparison.Ordinal);
-        int compose = source.IndexOf(".Compose(_graphicsDevice, view, in frame);", flush, StringComparison.Ordinal);
+        int compose = source.IndexOf(".Compose(_graphicsDevice, view, in composeFrame);", flush, StringComparison.Ordinal);
         Assert.True(tonemap >= 0 && flush > tonemap && compose > flush);
 
         // The depth test is forced off for the flush: the depth of the scene lives in the HDR target.
@@ -78,9 +80,14 @@ public class ColorPipelineRendererTests
         string source = LoadSource("Framework", "Application", "Components", "Renderer2DComponent.cs");
 
         Assert.Contains("FlushQueues(depthTest: true);", source);
-        Assert.Contains("FlushQueues(depthTest: false);", source);
+        Assert.Contains("FlushQueues(depthTest: !frame.ComposedAfterTonemap);", source);
         Assert.Contains("Game.GraphicsDevice.DepthStencilState = depthTest ? DepthStencilState.Default : DepthStencilState.None;", source);
         Assert.Contains("depthTest ? GameSettings.GraphicsSettings.DepthStencilState : DepthStencilState.None,", source);
+
+        // The composition after the tonemapping tells the layer that the depth of the scene is not bound; every view gets the
+        // layer before it is drawn (ADR-0391).
+        Assert.Contains("frame with { ComposedAfterTonemap = true }", LoadSource("Framework", "Rendering", "RenderPipeline.cs"));
+        Assert.Contains("Renderer2DComponent.RegisterOn(view);", LoadSource("Framework", "Application", "CasaEngineGame.cs"));
     }
 
     [Fact]
