@@ -95,6 +95,7 @@ The reader is `ProjectSettingsHelper.Load`. The writer is `ProjectSettingsHelper
 | `GameplayCsprojName` | string | empty | Path of the gameplay csproj, used by the editor to rebuild the DLL on Play. Optional. |
 | `DialogueScreenAsset` | string | empty | Screen asset that replaces the built-in dialogue box. Optional. |
 | `UIInputMapping` | string | empty | Buttons mapping asset the UI reads its navigation from. Optional, no editor UI. |
+| `UserSettings` | string | empty | Declaration of the player settings, a `.userSettings` asset ([user-settings.md](user-settings.md)). Optional, no editor UI. |
 | `ExternalToolsDirectory` | string | `ExternalTools` | Folder of external tools. Optional. |
 | `IsAudioMuted` | bool | false | Mutes the master bus. Absent means false. |
 | `IsMasterLimiterEnabled` | bool | null (limiter on) | Master limiter. Absent means null. |
@@ -105,7 +106,7 @@ The reader is `ProjectSettingsHelper.Load`. The writer is `ProjectSettingsHelper
 | `DebugIsFullScreen` | bool | false | Full screen. |
 | `VSyncEnabled` | bool | true | Vertical sync. |
 
-A key that is optional and absent keeps the value the `ProjectSettings` object already holds for `AllowUserResizing`, `IsFixedTimeStep`, `IsMouseVisible`, `ExternalToolsDirectory` and the four display keys. For `GameplayCsprojName`, `DialogueScreenAsset`, `UIInputMapping`, the audio keys and `VirtualResolution`, absent resets the value (the loader says so in its comments for the audio keys and `VirtualResolution`). A required key that is missing throws an exception that does not name the key (D9). `Save` writes `GameplayCsprojName`, `DialogueScreenAsset`, `UIInputMapping`, the audio keys and `VirtualResolution` only when they are set.
+A key that is optional and absent keeps the value the `ProjectSettings` object already holds for `AllowUserResizing`, `IsFixedTimeStep`, `IsMouseVisible`, `ExternalToolsDirectory` and the four display keys. For `GameplayCsprojName`, `DialogueScreenAsset`, `UIInputMapping`, `UserSettings`, the audio keys and `VirtualResolution`, absent resets the value (the loader says so in its comments for the audio keys and `VirtualResolution`). A required key that is missing throws an exception that does not name the key (D9). `Save` writes `GameplayCsprojName`, `DialogueScreenAsset`, `UIInputMapping`, `UserSettings`, the audio keys and `VirtualResolution` only when they are set.
 
 The `Debug*` and `VSyncEnabled` keys exist only when the `FINAL` symbol is not defined. No project file of the repository defines `FINAL` (D10, see Limitations).
 
@@ -354,6 +355,7 @@ The behaviour of MonoGame itself was not read: what it does with an exception th
 | `The world '<name>' is a demo world (demo_world): the game does not load it ...` | A world flagged `demo_world` requested under `Runtime`; an error is logged when another world is current, an exception is thrown when none is | `GameManager.RefuseDemoWorld` |
 | `First screen '<name>' needs an active view that hosts a UI, and there is none.` | `FirstScreenName` is set but no view hosts a UI | `GameManager.OpenFirstScreen` |
 | `No buttons mapping asset '<name>' is registered in this project.` (`InvalidOperationException`, at start) | `UIInputMapping` names an asset the catalog does not hold as a buttons mapping; read during `Initialize` | `GameManager.FindButtonsMappingAsset`, called by `CasaEngineGame.LoadUIInputMapping` |
+| `No user settings asset '<name>' is registered in this project.` (`InvalidOperationException`, at start) | `UserSettings` names an asset the catalog does not hold as player settings; read during `Initialize` | `GameManager.FindUserSettingsAsset`, called by `ProjectUserSettings` |
 | `TimeScale cannot be negative.` | Negative `TimeScale` | `GameManager.TimeScale` |
 | `Project setting 'VirtualResolution...` (`InvalidDataException`) | Wrong type, non-positive dimension or unknown mode | `ProjectSettingsHelper.Load` |
 | `View layout insets (ADR-0070) cannot be combined with a virtual resolution (ADR-0048) ...` | A virtual resolution and layout insets together | `VirtualResolutionRuntime.ThrowIfLayoutAreaIsNotTheWindow` |
@@ -374,5 +376,6 @@ The behaviour of MonoGame itself was not read: what it does with an exception th
 - [cutscene_commandes_sequentielles_async_coroutine.md](cutscene_commandes_sequentielles_async_coroutine.md): demo worlds.
 - [demos-main-menu.md](demos-main-menu.md): the demos application that changes world.
 - [save-games.md](save-games.md): `GameSettings.SaveGames`.
+- [user-settings.md](user-settings.md): `GameSettings.UserSettings`.
 - [../editor/play-in-editor.md](../editor/play-in-editor.md): the editor game and Play.
 - ADR: [0036](../decisions/0036-reference-counted-asset-handles-and-bitmap-fonts.md) (asset release at a world change), [0048](../decisions/0048-virtual-resolution-with-integer-fit-and-black-bands.md) and [0087](../decisions/0087-a-world-declares-its-design-resolution-and-may-render-into-a-buffer.md) (virtual resolution), [0070](../decisions/0070-view-layout-area-and-window-ui.md) (window UI and layout area), [0075](../decisions/0075-script-objects-by-full-name-from-the-gameplay-assembly.md) (script assembly), [0082](../decisions/0082-screens-run-a-command-on-open-and-mark-the-focus.md) (load time), [0146](../decisions/0146-a-world-can-run-under-its-own-execution-policy.md) (per-world policy), [0253](../decisions/0253-the-engine-clears-the-current-world-when-the-game-closes.md) (close), [0260](../decisions/0260-a-view-keeps-an-active-camera.md) (cameras and views), [0293](../decisions/0293-a-world-can-sleep-while-another-plays-and-resume.md) (sleep and resume), [0300](../decisions/0300-a-world-may-use-the-whole-window-or-render-at-the-presented-size.md) (whole window), [0313](../decisions/0313-cutscenes-are-previewed-in-demo-worlds-that-bind-their-roles.md) (demo worlds).
