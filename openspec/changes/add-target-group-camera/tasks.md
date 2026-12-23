@@ -1,0 +1,84 @@
+# Tasks
+
+Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce fichier. L'icône donne le statut : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked (question écrite sous la tâche, arrêt). Branche dédiée créée depuis `main`.
+
+- Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln`.
+- Tests ciblés : `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --filter "FullyQualifiedName~<classe>"`. Suite complète seulement en 5.1, selon `AGENTS.md` §6.
+- Ne pas commencer avant l'approbation du plan et les réponses aux deux questions de `proposal.md`. Une réponse B demande de réviser le plan.
+
+## 1. Calculs
+
+- [ ] ⏳ 1.1 Écrire le calcul du cadrage, sans dépendance au monde (design, décision 3). Commit : `feat(camera): compute the framing of a target group`.
+
+  Validation, `TargetGroupFramingTests` :
+  - deux cibles touchent les bords de la fenêtre, à la même profondeur puis à des profondeurs différentes ;
+  - 4:3 et 16:9, `PictureOffset` et `PictureScale`, contrôlés avec la vraie projection de la caméra ;
+  - axes Y et Z vers le haut ;
+  - une cible, rayon nul, minimum et maximum ;
+  - les six cadrages du design : distances 738, 1138, 1946, 2270, 2128 et 3840, à 0,5 % près ;
+  - aucune allocation.
+- [ ] ⏳ 1.2 Écrire l'amortissement exact et le mélange de deux poses (design, décisions 4 et 5). Commit : `feat(camera): add rate-independent damping and pose blending`.
+
+  Validation, `TargetGroupMotionTests` :
+  - 50 puis 25 unités restantes après une et deux demi-vies ;
+  - même résultat à 30, 60 et 144 images par seconde à vitesse constante ;
+  - écart borné par le tableau du design pour un départ brusque ;
+  - demi-vie nulle, temps nul, angle par le plus court chemin.
+
+## 2. Composant
+
+- [ ] ⏳ 2.1 Créer `TargetGroupCameraComponent` : cibles, réglages, chargement, pose par l'orbite, passe du monde (design, décisions 1, 6, 7 et 8). Écrire l'ADR avec le skill `adr`, statut `Proposed`. Mettre à jour l'index des ADR, `docs/engine/camera-behaviour-components.md`, `docs/engine/README.md`, `docs/engine/cameras-and-views.md`, `docs/architecture/cameras-and-views.md` et la ligne S03 du suivi. Commit : `feat(camera): add the target group camera component`.
+
+  Validation, `TargetGroupCameraComponentTests` :
+  - cible nommée, tardive, introuvable (un seul avertissement), ajoutée et retirée par code, en double ;
+  - caméra placée avant ses cibles dans le monde : aucune image de retard ;
+  - liste vide, une cible, pause, première pose ;
+  - angle changé en jeu ; orbite ou caméra absente ;
+  - piste de caméra et plan de cinématique prioritaires ;
+  - une erreur de chargement par champ, valeurs par défaut, et l'extrait JSON du guide ;
+  - copie sans entité gardée ; aucune allocation avec quatre cibles.
+
+  Builds des deux solutions ; `bash Tools/check-docs.sh --strict`.
+- [ ] ⏳ 2.2 Ajouter `BlendFrom`, `SnapToTargets` et la transition au changement du groupe (design, décision 5). Compléter le guide. Commit : `feat(camera): blend into the group framing`.
+
+  Validation, mêmes tests complétés :
+  - première image égale à la source, dernière égale au cadrage ;
+  - source plus loin, tournée ailleurs, avec un autre champ ;
+  - durée nulle, interruption, pause au milieu ;
+  - champ normal remis à la fin et à la désactivation ;
+  - cible détruite, désactivée, réactivée, réapparue ; dernière cible retirée puis groupe rempli ;
+  - même pose à 30, 60 et 144 images par seconde.
+
+## 3. Éditeur
+
+- [ ] ⏳ 3.1 Écrire le composant dans `EditorEntityJsonSerializer` et créer son éditeur (design, décisions 8 et 9). Appliquer le cadrage final dans le monde édité. Mettre à jour `docs/editor/editor-inspector.md`. Commit : `feat(editor): save and edit the target group camera`.
+
+  Validation :
+  - aller-retour de tous les champs, dans un monde et dans une entité ;
+  - un monde sans ce composant se réécrit à l'identique ;
+  - ajout, retrait et choix d'une cible, chacun annulé puis rétabli ;
+  - nom absent conservé ; aucun amortissement dans le monde édité.
+
+  Builds des deux solutions.
+- [ ] ⏳ 3.2 Vérifier dans l'éditeur, sur une copie de `Projects/EmptyProject` : ajout du composant et de deux cibles, déplacement d'une cible au gizmo, aperçu de la caméra, enregistrement, rechargement, Play. Mettre à jour `docs/editor/world-viewport-cameras.md`. Commit : `docs(editor): describe the preview of a target group camera`.
+
+  Validation : résultat et captures notés sous la tâche. La tâche reste 🧪 tant que l'auteur ne l'a pas vue.
+
+## 4. Démo
+
+- [ ] ⏳ 4.1 Créer `TargetGroupCameraDemo` et l'inscrire dans `DemosGame` (design, décision 10). Ajouter la capture et sa ligne dans `docs/images/README.md`. Lier la démo dans le guide. Commit : `feat(demos): add the target group camera demo`.
+
+  Validation : la démo est lancée une fois avec la capture automatique ; toutes ses commandes sont essayées ou listées comme non essayées. La tâche reste 🧪 tant que l'auteur ne l'a pas vue.
+
+## 5. Intégration
+
+- [ ] ⏳ 5.1 Lancer les deux builds, la suite complète par groupes sous le chien de garde (`AGENTS.md` §6), `bash Tools/check-docs.sh --strict` et `openspec validate --all`. Faire relire le code par `general-purpose` en opus, et les documents par `doc-verifier`. Commit : `docs(openspec): record the validation of the target group camera`.
+
+  Validation : sorties et verdicts notés sous la tâche.
+
+## Workflow follow-up
+
+- Recette de l'auteur : tâches 3.2 et 4.1.
+- ADR de `Proposed` à `Accepted` après la recette.
+- `openspec archive add-target-group-camera` après la fusion.
+- Dans dbz-legends-decomp, `add-battle-flight` : reprendre les réglages du design, remplacer « à 1 % près » par la présence dans l'image et la tolérance choisie par l'auteur, puis débloquer la tâche 5.3.
