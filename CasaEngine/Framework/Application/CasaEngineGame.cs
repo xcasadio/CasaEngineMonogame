@@ -833,6 +833,16 @@ public class CasaEngineGame : Game, IObservableUpdate
         }
     }
 
+    // ADR-0394: the camera occluders of each drawn world advance once per draw of the game, by its unscaled frame time,
+    // before any view is drawn.
+    private void BeginCameraOcclusionFrame(float elapsedSeconds)
+    {
+        for (int index = 0; index < _renderScopeWorlds.Count; index++)
+        {
+            _renderScopeWorlds[index].RuntimeSystems.CameraOccluders.BeginFrame(elapsedSeconds);
+        }
+    }
+
     private void CloseRenderScopes()
     {
         for (int index = 0; index < _renderScopeWorlds.Count; index++)
@@ -853,6 +863,7 @@ public class CasaEngineGame : Game, IObservableUpdate
             // attached to the render interpolation clocks of the drawn worlds. The scopes are open before the render frames
             // are built, so the cameras follow too.
             OpenRenderScopes();
+            BeginCameraOcclusionFrame((float)gameTime.ElapsedGameTime.TotalSeconds);
             if (_renderPipeline != null)
             {
                 // ---- Multi-view pipeline path ----

@@ -1515,7 +1515,8 @@ public sealed class World : ObjectBase
     /// <summary>
     /// Draws the world for <paramref name="frame"/>. With <paramref name="drawHiddenEntities"/> set, the entities whose
     /// <see cref="Entity.IsVisible"/> is <c>false</c> are drawn too, without changing it: only a view that edits the world
-    /// asks for it, the game never does.
+    /// asks for it, the game never does. The camera occluders are tested for the view first, and only a view of the game
+    /// makes them give way (ADR-0394).
     /// </summary>
     public void Draw(in RenderFrame frame, bool drawHiddenEntities)
     {
@@ -1523,6 +1524,7 @@ public sealed class World : ObjectBase
 
         try
         {
+            RuntimeSystems.CameraOccluders.BeginView(in frame, drawHiddenEntities);
             SubmitViewBackground();
 
             var boundingFrustum = new BoundingFrustum(frame.ViewProjection);
@@ -1554,6 +1556,7 @@ public sealed class World : ObjectBase
         }
         finally
         {
+            RuntimeSystems.CameraOccluders.EndView();
             _entitiesVisible.Clear();
             CurrentRenderFrame = null;
         }

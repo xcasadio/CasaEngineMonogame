@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Globalization;
 using CasaEngine.Core.Logging;
 using CasaEngine.Core.Serialization;
+using CasaEngine.Framework.Scene.CameraOcclusion;
 
 namespace CasaEngine.Framework.Scene.Entities.Components;
 
@@ -54,6 +55,10 @@ public class CameraOccluderComponent : EntityComponent
     // Keys already reported as invalid (one warning per key), and the warnings given before the component had an entity.
     private readonly HashSet<string> _reportedKeys = new(StringComparer.Ordinal);
     private List<string> _pendingWarnings;
+
+    private CameraOccluderSystem _registeredSystem;
+    private bool _noOwnMeshNoted;
+    private bool _boundsOnlyNoted;
 
     public CameraOccluderComponent()
     {
@@ -139,10 +144,149 @@ public class CameraOccluderComponent : EntityComponent
         set => _fadeInSeconds = Sanitize("fade_in_seconds", value, DefaultFadeInSeconds);
     }
 
+    /// <summary>
+    /// The visibility of the meshes of this entity for the view being drawn: 1 drawn, 0 given way. Set by the
+    /// <see cref="CameraOccluderSystem"/> at the start of each world draw and set back to 1 at its end.
+    /// </summary>
+    internal float CurrentViewVisibility { get; private set; } = 1f;
+
+    /// <summary>What touched the meshes in the view being drawn; <see cref="CameraOcclusionHit.None"/> outside a world draw.</summary>
+    internal CameraOcclusionHit CurrentViewHit { get; private set; }
+
+    /// <summary>The state of this marker per camera, kept by the system.</summary>
+    internal List<CameraOcclusionPair> Pairs { get; } = new();
+
     public override void InitializeWithWorld(CasaEngine.Framework.Scene.World.World world)
     {
         base.InitializeWithWorld(world);
         FlushPendingWarnings();
+    }
+
+    protected override void OnEnable()
+    {
+        base.OnEnable();
+
+        System.Diagnostics.Debug.Assert(_registeredSystem == null, "CameraOccluderComponent.OnEnable twice in a row (ADR-0255).");
+        CameraOccluderSystem system = Owner?.World?.RuntimeSystems.CameraOccluders;
+        if (system == null)
+        {
+            return;
+        }
+
+        system.Register(this);
+        _registeredSystem = system;
+    }
+
+    protected override void OnDisable()
+    {
+        _registeredSystem?.Unregister(this);
+        _registeredSystem = null;
+
+        base.OnDisable();
+    }
+
+    internal void SetViewState(float visibility, CameraOcclusionHit hit)
+    {
+        CurrentViewVisibility = visibility;
+        CurrentViewHit = hit;
+    }
+
+    internal void ResetViewState()
+    {
+        CurrentViewVisibility = 1f;
+        CurrentViewHit = CameraOcclusionHit.None;
+    }
+
+    /// <summary>
+    /// Called by the system when the entity has no mesh of its own: one note, the first time, when its child entities have
+    /// meshes, since the marker does not reach them (ADR-0394 D1).
+    /// </summary>
+    internal void NoteNoOwnMesh()
+    {
+        if (_noOwnMeshNoted)
+        {
+            return;
+        }
+
+        _noOwnMeshNoted = true;
+        Entity owner = Owner;
+        if (owner == null)
+        {
+            return;
+        }
+
+        IReadOnlyList<Entity> children = owner.ChildList;
+        for (int index = 0; index < children.Count; index++)
+        {
+            if (HasMeshes(children[index]))
+            {
+                Logs.WriteInfo($"Entity '{owner.Name}', CameraOccluderComponent '{Name}': the entity has no mesh of its own, only its child entities have; a camera occluder does not reach child entities, mark each of them (ADR-0394).");
+                return;
+            }
+        }
+    }
+
+    /// <summary>One note, the first time a mesh cannot be tested by its triangles and is tested by its box (ADR-0394 D7).</summary>
+    internal void NoteBoundsOnly(string meshName)
+    {
+        if (_boundsOnlyNoted)
+        {
+            return;
+        }
+
+        _boundsOnlyNoted = true;
+        Logs.WriteInfo($"Entity '{Owner?.Name}', CameraOccluderComponent '{Name}': mesh '{meshName}' is not a static triangle list and is tested by its box (ADR-0394).");
+    }
+
+    private static bool HasMeshes(Entity entity)
+    {
+        if (HasMeshes(entity.RootComponent))
+        {
+            return true;
+        }
+
+        IReadOnlyList<EntityComponent> components = entity.ComponentList;
+        for (int index = 0; index < components.Count; index++)
+        {
+            if (components[index] is SceneComponent sceneComponent && HasMeshes(sceneComponent))
+            {
+                return true;
+            }
+        }
+
+        IReadOnlyList<Entity> children = entity.ChildList;
+        for (int index = 0; index < children.Count; index++)
+        {
+            if (HasMeshes(children[index]))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool HasMeshes(SceneComponent component)
+    {
+        if (component == null)
+        {
+            return false;
+        }
+
+        if (component is StaticModelSubMeshComponent { ModelMesh: not null } or SkinnedMeshComponent { SkinnedMesh: not null })
+        {
+            return true;
+        }
+
+        for (int index = 0; index < component.Children.Count; index++)
+        {
+            if (HasMeshes(component.Children[index]))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private float Sanitize(string key, float value, float defaultValue)

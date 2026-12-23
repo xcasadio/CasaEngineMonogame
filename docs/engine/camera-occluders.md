@@ -40,7 +40,7 @@ Camera Occlusion Target: `target_entity_name`, optional `bone`, `offset`.
 ## Rules
 
 - Tested at the draw of each view, with the presented camera; a view that edits the world never makes anything give way.
-- Aimed point: the target component, else the kept target of a perspective camera (a cutscene shot focus, the last `SetPositionAndTarget`) in world space, else none. A point behind the eye or more than 5° off the view axis is ignored.
+- Aimed point: the target component, else the kept target of a perspective camera (a cutscene shot focus, the last `SetPositionAndTarget`) in world space, else none. A point behind the eye is ignored, and a kept target more than 5° off the view axis too (a direct turn of the camera does not clear it). A target bone is read in the pose of the last update.
 - A hidden mesh leaves colour and depth but keeps its shadow; the entity itself stays visible for the game.
 - Times are in seconds, on the unscaled game frame time.
 

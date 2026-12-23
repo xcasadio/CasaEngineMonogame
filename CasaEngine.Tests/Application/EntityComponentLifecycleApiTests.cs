@@ -110,7 +110,7 @@ public class EntityComponentLifecycleApiTests
     // the emitter. G2 (physics and collisions): the physics base component (so the collision component, which inherits it),
     // the static and animated sprites and the tile map. G3 (rendering and media): the particle system, the video sprite and the
     // camera base, for OnDisable only (so the 2D and perspective cameras, which inherit it); the lens flare
-    // (ADR-0261) joins it. G4 (motion and steering): the nine components
+    // (ADR-0261) joins it, and the camera occluder (ADR-0394), which registers with its world. G4 (motion and steering): the nine components
     // driven by the character motion system and the steering obstacle and wall. The components that came with the local line
     // follow the same rule (the collision mesh and the solid cylinder, which register in OnEnable; the camera track, which stops in
     // OnDisable only). OnVisibilityChanged is overridden by no engine component.
@@ -138,6 +138,7 @@ public class EntityComponentLifecycleApiTests
         "CasaEngine.Framework.Scene.Entities.Components.CameraComponent",
         "CasaEngine.Framework.Scene.Entities.Components.LensFlareComponent",
         "CasaEngine.Framework.Scene.Entities.Components.CameraTrackComponent",
+        "CasaEngine.Framework.Scene.Entities.Components.CameraOccluderComponent",
     ];
 
     private static readonly string[] MotionAndSteeringGroup =

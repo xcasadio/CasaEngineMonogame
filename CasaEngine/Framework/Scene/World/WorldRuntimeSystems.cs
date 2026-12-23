@@ -1,4 +1,5 @@
 using CasaEngine.Framework.Cutscenes;
+using CasaEngine.Framework.Scene.CameraOcclusion;
 using CasaEngine.Framework.Scene.CharacterMotion;
 using CasaEngine.Framework.Scene.Interpolation;
 using CasaEngine.Framework.Scripting.Coroutines;
@@ -22,6 +23,9 @@ public sealed class WorldRuntimeSystems
     public CharacterMotionSystem CharacterMotion { get; }
     public CoroutineManager CoroutineManager { get; } = new();
     public CutsceneDirector CutsceneDirector { get; }
+
+    /// <summary>The camera occluders of the world, tested in each view it is drawn in (ADR-0394).</summary>
+    public CameraOccluderSystem CameraOccluders { get; } = new();
 
     /// <summary>
     /// Creates a cutscene director in addition to <see cref="CutsceneDirector"/>, so that the world plays several cutscenes

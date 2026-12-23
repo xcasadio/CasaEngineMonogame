@@ -1,0 +1,622 @@
+using CasaEngine.Core.Logging;
+using CasaEngine.Framework.Cutscenes;
+using CasaEngine.Framework.Rendering;
+using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Framework.Scene.CameraOcclusion;
+using CasaEngine.Framework.Scene.Entities;
+using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Tests.Cutscenes;
+using CasaEngine.Tests.Video;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using Xunit;
+using World = CasaEngine.Framework.Scene.World.World;
+
+namespace CasaEngine.Tests.Scene;
+
+/// <summary>
+/// The camera occluder system (ADR-0394 D3, D4, D9): the aimed point, the test of each view, the state per camera and its
+/// time. Frames are built by hand, without a graphics device. Runs in <see cref="ProjectEnvironmentCollection"/>: the asset
+/// catalogue and the log are global state.
+/// </summary>
+[Collection(ProjectEnvironmentCollection.Name)]
+public sealed class CameraOccluderSystemTests : IDisposable
+{
+    private const float FrameSeconds = 0.1f;
+
+    // A horizontal plate at a height of 9, x from 0 to 1, z from 0 to 5: the top of a beam.
+    private static readonly Vector3[] Plate = [new(0f, 9f, 0f), new(1f, 9f, 0f), new(1f, 9f, 5f), new(0f, 9f, 5f)];
+
+    // From under the plate, aiming above it: the segment crosses the plate at (0.5, 9, 1.4).
+    private static readonly Vector3 EyeBelow = new(0.5f, 7f, -3f);
+    private static readonly Vector3 TargetAbove = new(0.5f, 12f, 8f);
+
+    private static readonly Matrix Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, 1f, 0.1f, 1000f);
+
+    private readonly CameraTrackTestRig _rig = new(CameraTrackTestRig.TrackJson([0, 1]));
+    private readonly CapturingLogger _logger = new();
+
+    public CameraOccluderSystemTests()
+    {
+        Logs.AddLogger(_logger);
+    }
+
+    public void Dispose()
+    {
+        Logs.Close();
+        _rig.Dispose();
+    }
+
+    private World World => _rig.World;
+
+    private CameraOccluderSystem System => World.RuntimeSystems.CameraOccluders;
+
+    private sealed class CapturingLogger : ILogger
+    {
+        public List<string> Warnings { get; } = new();
+
+        public List<string> Infos { get; } = new();
+
+        public void Close() { }
+
+        public void WriteTrace(string msg) { }
+
+        public void WriteDebug(string msg) { }
+
+        public void WriteInfo(string msg) => Infos.Add(msg);
+
+        public void WriteWarning(string msg) => Warnings.Add(msg);
+
+        public void WriteError(string msg) { }
+    }
+
+    private static StaticModelMesh Quad(Vector3[] corners)
+    {
+        var mesh = new StaticModelMesh();
+        mesh.SetData(
+            new[]
+            {
+                Vertex(corners[0]), Vertex(corners[1]), Vertex(corners[2]), Vertex(corners[3]),
+            },
+            new uint[] { 0, 2, 1, 0, 3, 2 });
+        return mesh;
+    }
+
+    private static VertexPositionNormalTexture Vertex(Vector3 position) => new(position, Vector3.Up, Vector2.Zero);
+
+    private CameraOccluderComponent AddOccluder(string name, Vector3[] corners, Entity parent = null)
+    {
+        var entity = new Entity { Name = name, RootComponent = new StaticModelSubMeshComponent { ModelMesh = Quad(corners) } };
+        var marker = new CameraOccluderComponent();
+        entity.AddComponent(marker);
+        Enter(entity, parent);
+        return marker;
+    }
+
+    private void Enter(Entity entity, Entity parent = null)
+    {
+        if (parent == null)
+        {
+            World.AddEntityReferenceImmediate(new EntityReference { Entity = entity }, entity);
+        }
+        else
+        {
+            parent.AddChild(entity);
+        }
+    }
+
+    private PerspectiveCameraComponent AddCamera(string name = "Camera", string track = "")
+        => CameraTrackTestRig.Camera(_rig.AddCamera(null, name, track));
+
+    private static RenderFrame Frame(CameraComponent camera, Matrix? projection = null)
+        => new(camera.ViewMatrix, projection ?? Projection, camera.Position, new Rectangle(0, 0, 64, 64)) { Camera = camera };
+
+    // One view of a game frame: the frame begins, the view is tested, and the visibility it gave is returned.
+    private float DrawOneView(CameraOccluderComponent marker, CameraComponent camera, float seconds = FrameSeconds)
+    {
+        System.BeginFrame(seconds);
+        return View(marker, camera);
+    }
+
+    private float View(CameraOccluderComponent marker, CameraComponent camera, Matrix? projection = null, bool edit = false)
+    {
+        RenderFrame frame = Frame(camera, projection);
+        System.BeginView(in frame, edit);
+        float visibility = marker.CurrentViewVisibility;
+        System.EndView();
+        Assert.Equal(1f, marker.CurrentViewVisibility);
+        return visibility;
+    }
+
+    [Fact]
+    public void AMarker_RegistersWhileItsEntityIsActive()
+    {
+        CameraOccluderComponent marker = AddOccluder("Beam", Plate);
+
+        Assert.Same(marker, Assert.Single(System.Occluders));
+        Assert.Same(marker, marker.Owner.CameraOccluder);
+
+        marker.Owner.IsEnabled = false;
+        Assert.Empty(System.Occluders);
+        Assert.Null(marker.Owner.CameraOccluder);
+
+        marker.Owner.IsEnabled = true;
+        Assert.Same(marker, Assert.Single(System.Occluders));
+    }
+
+    [Fact]
+    public void TheSegmentToTheKeptTarget_HidesTheBeam()
+    {
+        CameraOccluderComponent marker = AddOccluder("Beam", Plate);
+        PerspectiveCameraComponent camera = AddCamera();
+        camera.SetPositionAndTarget(EyeBelow, TargetAbove);
+
+        Assert.Equal(0f, DrawOneView(marker, camera));
+        Assert.Equal(1, System.LastViewOccludersHidden);
+
+        // The same eye aiming beside the plate: the segment misses it, and the eye is far from it.
+        camera.SetPositionAndTarget(EyeBelow, new Vector3(5f, 12f, 8f));
+        Assert.Equal(1f, DrawOneView(marker, camera));
+    }
+
+    [Fact]
+    public void WithoutAnAimedPoint_OnlyTheCameraVolumeCounts()
+    {
+        CameraOccluderComponent marker = AddOccluder("Beam", Plate);
+        PerspectiveCameraComponent camera = AddCamera();
+        camera.SetPositionAndTarget(EyeBelow, TargetAbove);
+        camera.ClearKeptTarget();
+
+        Assert.Equal(1f, DrawOneView(marker, camera));
+
+        // The eye 0.05 under the plate: the near plane cuts it.
+        camera.LocalPosition = new Vector3(0.5f, 8.95f, 2.5f);
+        Assert.Null(camera.KeptTarget);
+        Assert.Equal(0f, DrawOneView(marker, camera));
+        Assert.Equal(CameraOcclusionHit.CameraVolume, LastHit(marker, camera));
+    }
+
+    [Fact]
+    public void TheEyeInsideTheBox_HidesTheBeam()
+    {
+        var box = new Vector3[] { new(0f, 8f, 0f), new(1f, 8f, 0f), new(1f, 10f, 5f), new(0f, 10f, 5f) };
+        CameraOccluderComponent marker = AddOccluder("Ramp", box);
+        marker.Test = CameraOccluderTest.Bounds;
+        PerspectiveCameraComponent camera = AddCamera();
+        camera.SetPositionAndTarget(new Vector3(0.5f, 9.9f, 0.5f), new Vector3(0.5f, 9.9f, -20f));
+
+        Assert.Equal(0f, DrawOneView(marker, camera));
+        Assert.True((LastHit(marker, camera) & CameraOcclusionHit.CameraVolume) != 0);
+    }
+
+    [Fact]
+    public void TheTargetClearance_ShortensTheSegmentAtTheAimedPoint()
+    {
+        CameraOccluderComponent marker = AddOccluder("Beam", Plate);
+        PerspectiveCameraComponent camera = AddCamera();
+        Vector3 direction = Vector3.Normalize(TargetAbove - EyeBelow);
+        float toPlate = (9f - EyeBelow.Y) / direction.Y;
+        // The aimed point 0.3 past the plate along the segment.
+        camera.SetPositionAndTarget(EyeBelow, EyeBelow + direction * (toPlate + 0.3f));
+
+        Assert.Equal(1f, DrawOneView(marker, camera));
+
+        marker.TargetClearance = 0.1f;
+        Assert.Equal(0f, DrawOneView(marker, camera));
+    }
+
+    [Fact]
+    public void TheKeptTargetOfACameraWithAParent_IsMovedIntoTheWorld()
+    {
+        CameraOccluderComponent marker = AddOccluder("Beam", Plate);
+        var parent = new Entity { Name = "Rig", RootComponent = new TransformComponent { LocalPosition = new Vector3(100f, 0f, 0f) } };
+        Enter(parent);
+        var cameraEntity = new Entity { Name = "Camera", RootComponent = new PerspectiveCameraComponent() };
+        Enter(cameraEntity, parent);
+        var camera = (PerspectiveCameraComponent)cameraEntity.RootComponent;
+        var shift = new Vector3(100f, 0f, 0f);
+        camera.SetPositionAndTarget(EyeBelow - shift, TargetAbove - shift);
+        Assert.Equal(EyeBelow, camera.Position);
+
+        Assert.True(CameraOccluderSystem.TryGetAimedPoint(camera, camera.Position, camera.ViewMatrix, out Vector3 point));
+        Assert.True(Vector3.Distance(TargetAbove, point) < 1e-4f, point.ToString());
+        Assert.Equal(0f, DrawOneView(marker, camera));
+    }
+
+    [Theory]
+    [InlineData(90f)]
+    [InlineData(180f)]
+    [InlineData(6f)]
+    public void AKeptTargetOffTheViewAxis_IsNoPoint(float degrees)
+    {
+        CameraOccluderComponent marker = AddOccluder("Beam", Plate);
+        PerspectiveCameraComponent camera = AddCamera();
+        camera.SetPositionAndTarget(EyeBelow, TargetAbove);
+
+        // A direct turn of the camera does not clear the kept target (ADR-0355): it is stale.
+        camera.LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.Up, MathHelper.ToRadians(degrees)) * camera.LocalOrientation;
+        Assert.NotNull(camera.KeptTarget);
+
+        Assert.False(CameraOccluderSystem.TryGetAimedPoint(camera, camera.Position, camera.ViewMatrix, out _));
+        Assert.Equal(1f, DrawOneView(marker, camera));
+    }
+
+    [Fact]
+    public void AKeptTargetWithinTheTolerance_IsKept()
+    {
+        PerspectiveCameraComponent camera = AddCamera();
+        camera.SetPositionAndTarget(EyeBelow, TargetAbove);
+        camera.LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.Up, MathHelper.ToRadians(4f)) * camera.LocalOrientation;
+
+        Assert.True(CameraOccluderSystem.TryGetAimedPoint(camera, camera.Position, camera.ViewMatrix, out _));
+    }
+
+    [Fact]
+    public void ATargetComponent_ComesBeforeTheKeptTarget_AndIsUsedOffTheAxis()
+    {
+        CameraOccluderComponent marker = AddOccluder("Beam", Plate);
+        PerspectiveCameraComponent camera = AddCamera();
+        camera.SetPositionAndTarget(EyeBelow, new Vector3(5f, 12f, 8f));
+        Assert.Equal(1f, DrawOneView(marker, camera));
+
+        // An entity above the plate, well off the view axis (more than 5 degrees), in front of the eye.
+        var actor = new Entity { Name = "Actor", RootComponent = new TransformComponent { LocalPosition = TargetAbove - new Vector3(0f, 1f, 0f) } };
+        Enter(actor);
+        camera.Owner.AddComponent(new CameraOcclusionTargetComponent { TargetEntityName = "Actor", Offset = new Vector3(0f, 1f, 0f) });
+
+        Assert.True(CameraOccluderSystem.TryGetAimedPoint(camera, camera.Position, camera.ViewMatrix, out Vector3 point));
+        Assert.True(Vector3.Distance(TargetAbove, point) < 1e-4f, point.ToString());
+        Assert.Equal(0f, DrawOneView(marker, camera));
+    }
+
+    [Fact]
+    public void ATargetBehindTheEye_IsNoPoint()
+    {
+        PerspectiveCameraComponent camera = AddCamera();
+        camera.SetPositionAndTarget(EyeBelow, TargetAbove);
+        var actor = new Entity { Name = "Actor", RootComponent = new TransformComponent { LocalPosition = EyeBelow - new Vector3(0f, 0f, 10f) } };
+        Enter(actor);
+        camera.Owner.AddComponent(new CameraOcclusionTargetComponent { TargetEntityName = "Actor" });
+
+        Assert.False(CameraOccluderSystem.TryGetAimedPoint(camera, camera.Position, camera.ViewMatrix, out _));
+    }
+
+    [Fact]
+    public void ATargetBone_IsReadInThePoseOfItsMesh()
+    {
+        PerspectiveCameraComponent camera = AddCamera();
+        camera.SetPositionAndTarget(new Vector3(0f, 0f, 10f), new Vector3(0f, 0f, -4f));
+        SkinnedMeshComponent mesh = PlaySoundAtEntityCutsceneActionTests.AddSkinnedActor(World, "Actor", new Vector3(0f, 0f, -4f));
+        Assert.True(mesh.PlayAnimation("Reach", false));
+        mesh.Update(1f);
+        camera.Owner.AddComponent(new CameraOcclusionTargetComponent { TargetEntityName = "Actor", Bone = "Hand" });
+
+        Assert.True(CameraOccluderSystem.TryGetAimedPoint(camera, camera.Position, camera.ViewMatrix, out Vector3 point));
+        Vector3 expected = Vector3.Transform(mesh.CurrentModelPose!.GetTransform(1).Translation, mesh.WorldMatrixWithScale);
+        Assert.True(Vector3.Distance(expected, point) < 1e-4f, $"{expected} {point}");
+        Assert.True(Vector3.Distance(new Vector3(4f, 0f, -4f), point) < 1e-3f, point.ToString());
+    }
+
+    [Theory]
+    [InlineData("Nobody", "", "is not in the world")]
+    [InlineData("Actor", "Tail", "has no SkinnedMeshComponent")]
+    public void AMissingTarget_GivesOneWarningAndNoPoint(string entityName, string bone, string reason)
+    {
+        CameraOccluderComponent marker = AddOccluder("Beam", Plate);
+        PerspectiveCameraComponent camera = AddCamera();
+        camera.SetPositionAndTarget(EyeBelow, TargetAbove);
+        Enter(new Entity { Name = "Actor", RootComponent = new TransformComponent() });
+        camera.Owner.AddComponent(new CameraOcclusionTargetComponent { TargetEntityName = entityName, Bone = bone });
+
+        // The kept target would hide the beam: the target component comes first, and gives no point.
+        for (int frame = 0; frame < 3; frame++)
+        {
+            Assert.Equal(1f, DrawOneView(marker, camera));
+        }
+
+        string warning = Assert.Single(_logger.Warnings, message => message.Contains(nameof(CameraOcclusionTargetComponent), StringComparison.Ordinal));
+        Assert.Contains(reason, warning, StringComparison.Ordinal);
+        Assert.Contains("ADR-0394", warning, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ACutsceneShot_HidesTheScenery_BetweenTheEyeAndTheFocus()
+    {
+        CameraOccluderComponent marker = AddOccluder("Beam", Plate);
+        PerspectiveCameraComponent camera = AddCamera();
+        CutsceneDirector director = World.RuntimeSystems.CreateCutsceneDirector(30);
+        var shot = new CameraShotCutsceneActionData
+        {
+            EntityName = "Camera",
+            Eye = new CameraShotPointData { Position = EyeBelow },
+            Focus = new CameraShotPointData { Position = TargetAbove },
+            Wait = true,
+        };
+        shot.Eye.Transition.Curve = CameraShotCurve.Cut;
+        shot.Focus.Transition.Curve = CameraShotCurve.Cut;
+        director.Play(new CutsceneAsset { Name = "Shot", RootAction = shot });
+        director.Step();
+        Assert.Equal(TargetAbove, camera.KeptTarget);
+
+        Assert.Equal(0f, DrawOneView(marker, camera));
+    }
+
+    [Fact]
+    public void ACameraTrack_ClearsTheKeptTarget_AndOnlyTheVolumeCounts()
+    {
+        // A wall in front of the first key of the track: (10, 0, 0) looking down -Z.
+        var wall = new Vector3[] { new(9f, -1f, -5f), new(11f, -1f, -5f), new(11f, 1f, -5f), new(9f, 1f, -5f) };
+        CameraOccluderComponent marker = AddOccluder("Wall", wall);
+        PerspectiveCameraComponent camera = AddCamera(track: CameraTrackTestRig.TrackName);
+        camera.SetPositionAndTarget(new Vector3(10f, 0f, 0f), new Vector3(10f, 0f, -10f));
+        Assert.Equal(0f, DrawOneView(marker, camera));
+
+        CameraTrackTestRig.Track(camera.Owner).Play();
+
+        Assert.Null(camera.KeptTarget);
+        Assert.Equal(1f, DrawOneView(marker, camera));
+    }
+
+    [Fact]
+    public void TwoCameras_OnlyTheOneWhoseSegmentCrossesHidesTheBeam()
+    {
+        CameraOccluderComponent marker = AddOccluder("Beam", Plate);
+        PerspectiveCameraComponent below = AddCamera("Below");
+        below.SetPositionAndTarget(EyeBelow, TargetAbove);
+        PerspectiveCameraComponent beside = AddCamera("Beside");
+        beside.SetPositionAndTarget(new Vector3(5f, 7f, -3f), new Vector3(5f, 12f, 8f));
+
+        System.BeginFrame(FrameSeconds);
+        Assert.Equal(0f, View(marker, below));
+        Assert.Equal(1f, View(marker, beside));
+        Assert.Equal(0f, View(marker, below));
+    }
+
+    [Fact]
+    public void TwoViewsOfOneCamera_ShareItsState_AndTheLargerVolume()
+    {
+        CameraOccluderComponent marker = AddOccluder("Beam", Plate);
+        PerspectiveCameraComponent camera = AddCamera();
+        // One unit under the plate, looking along it: the segment stays under the plate.
+        camera.SetPositionAndTarget(new Vector3(0.5f, 8f, 2.5f), new Vector3(0.5f, 8f, 50f));
+        Matrix deepNear = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, 1f, 1.5f, 1000f);
+
+        // First frame: the view with the near plane at 0.1 is drawn first and does not touch the plate; the second one does.
+        System.BeginFrame(FrameSeconds);
+        Assert.Equal(1f, View(marker, camera));
+        Assert.Equal(0f, View(marker, camera, deepNear));
+
+        // From the next frame on, both views test the larger volume of the camera, so they agree.
+        for (int frame = 0; frame < 3; frame++)
+        {
+            System.BeginFrame(FrameSeconds);
+            Assert.Equal(0f, View(marker, camera));
+            Assert.Equal(0f, View(marker, camera, deepNear));
+        }
+
+        // The deep view is gone: one frame later, the camera volume is its own again.
+        System.BeginFrame(FrameSeconds);
+        Assert.Equal(0f, View(marker, camera));
+        System.BeginFrame(FrameSeconds);
+        Assert.Equal(1f, View(marker, camera));
+    }
+
+    [Fact]
+    public void TheShowDelay_CountsGameFramesOnce_WhateverTheNumberOfViews()
+    {
+        CameraOccluderComponent marker = AddOccluder("Beam", Plate);
+        marker.ShowDelaySeconds = 0.5f;
+        PerspectiveCameraComponent camera = AddCamera();
+        camera.SetPositionAndTarget(EyeBelow, TargetAbove);
+        System.BeginFrame(0.2f);
+        Assert.Equal(0f, View(marker, camera));
+
+        camera.SetPositionAndTarget(EyeBelow, new Vector3(5f, 12f, 8f));
+        float[] expected = [0f, 0f, 1f];
+        for (int frame = 0; frame < expected.Length; frame++)
+        {
+            System.BeginFrame(0.2f);
+            for (int view = 0; view < 3; view++)
+            {
+                Assert.Equal(expected[frame], View(marker, camera));
+            }
+        }
+    }
+
+    [Fact]
+    public void WithoutShowDelay_TheBeamComesBackAtTheFirstFrameWithoutHit()
+    {
+        CameraOccluderComponent marker = AddOccluder("Beam", Plate);
+        PerspectiveCameraComponent camera = AddCamera();
+        camera.SetPositionAndTarget(EyeBelow, TargetAbove);
+        Assert.Equal(0f, DrawOneView(marker, camera));
+
+        camera.SetPositionAndTarget(EyeBelow, new Vector3(5f, 12f, 8f));
+        Assert.Equal(1f, DrawOneView(marker, camera));
+    }
+
+    [Fact]
+    public void AnEditView_NeverHidesAnything()
+    {
+        CameraOccluderComponent marker = AddOccluder("Beam", Plate);
+        PerspectiveCameraComponent camera = AddCamera();
+        camera.SetPositionAndTarget(EyeBelow, TargetAbove);
+
+        System.BeginFrame(FrameSeconds);
+        Assert.Equal(1f, View(marker, camera, edit: true));
+        Assert.Equal(0, System.LastViewOccludersTested);
+    }
+
+    [Fact]
+    public void AFrameWithoutCamera_HidesNothing()
+    {
+        CameraOccluderComponent marker = AddOccluder("Beam", Plate);
+        System.BeginFrame(FrameSeconds);
+        var frame = new RenderFrame(Matrix.CreateLookAt(EyeBelow, TargetAbove, Vector3.Up), Projection, EyeBelow, new Rectangle(0, 0, 64, 64));
+
+        System.BeginView(in frame, false);
+        Assert.Equal(1f, marker.CurrentViewVisibility);
+        Assert.Equal(0, System.LastViewOccludersTested);
+        System.EndView();
+    }
+
+    [Fact]
+    public void AnEntityHiddenByTheGame_IsNotTested()
+    {
+        CameraOccluderComponent marker = AddOccluder("Beam", Plate);
+        PerspectiveCameraComponent camera = AddCamera();
+        camera.SetPositionAndTarget(EyeBelow, TargetAbove);
+        marker.Owner.IsVisible = false;
+
+        Assert.Equal(1f, DrawOneView(marker, camera));
+        Assert.Equal(0, System.LastViewOccludersTested);
+        Assert.False(marker.Owner.IsVisible);
+    }
+
+    [Fact]
+    public void TheBlockSwitches_TurnEachTestOff()
+    {
+        CameraOccluderComponent marker = AddOccluder("Beam", Plate);
+        PerspectiveCameraComponent camera = AddCamera();
+        camera.SetPositionAndTarget(EyeBelow, TargetAbove);
+
+        marker.BlockSegment = false;
+        Assert.Equal(1f, DrawOneView(marker, camera));
+
+        marker.BlockSegment = true;
+        marker.BlockCameraVolume = false;
+        camera.SetPositionAndTarget(new Vector3(0.5f, 8.95f, 2.5f), new Vector3(0.5f, 8.95f, 50f));
+        Assert.Equal(1f, DrawOneView(marker, camera));
+        marker.BlockCameraVolume = true;
+        Assert.Equal(0f, DrawOneView(marker, camera));
+    }
+
+    [Fact]
+    public void TheCameraRadius_WidensTheVolume()
+    {
+        CameraOccluderComponent marker = AddOccluder("Beam", Plate);
+        PerspectiveCameraComponent camera = AddCamera();
+        camera.SetPositionAndTarget(new Vector3(0.5f, 8f, 2.5f), new Vector3(0.5f, 8f, 50f));
+        Assert.Equal(1f, DrawOneView(marker, camera));
+
+        marker.CameraRadius = 1f;
+        Assert.Equal(0f, DrawOneView(marker, camera));
+    }
+
+    [Fact]
+    public void AMarkedEntityWithMeshesOnlyInItsChildren_GetsOneNote()
+    {
+        var parent = new Entity { Name = "Scaffold", RootComponent = new TransformComponent() };
+        var marker = new CameraOccluderComponent();
+        parent.AddComponent(marker);
+        Enter(parent);
+        Enter(new Entity { Name = "Plank", RootComponent = new StaticModelSubMeshComponent { ModelMesh = Quad(Plate) } }, parent);
+        PerspectiveCameraComponent camera = AddCamera();
+        camera.SetPositionAndTarget(EyeBelow, TargetAbove);
+
+        for (int frame = 0; frame < 3; frame++)
+        {
+            Assert.Equal(1f, DrawOneView(marker, camera));
+        }
+
+        string note = Assert.Single(_logger.Infos, info => info.Contains("Scaffold", StringComparison.Ordinal));
+        Assert.Contains("child entities", note, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AChildEntity_IsNotHiddenByTheMarkerOfItsParent()
+    {
+        CameraOccluderComponent marker = AddOccluder("Beam", Plate);
+        var child = new Entity { Name = "Lamp", RootComponent = new StaticModelSubMeshComponent { ModelMesh = Quad(Plate) } };
+        Enter(child, marker.Owner);
+        PerspectiveCameraComponent camera = AddCamera();
+        camera.SetPositionAndTarget(EyeBelow, TargetAbove);
+
+        Assert.Equal(0f, DrawOneView(marker, camera));
+        Assert.Null(child.CameraOccluder);
+    }
+
+    [Fact]
+    public void TheWorldDraw_TestsTheView_AndGivesTheVisibilityBackAfterIt()
+    {
+        CameraOccluderComponent marker = AddOccluder("Beam", Plate);
+        PerspectiveCameraComponent camera = AddCamera();
+        camera.SetPositionAndTarget(EyeBelow, TargetAbove);
+
+        System.BeginFrame(FrameSeconds);
+        RenderFrame frame = Frame(camera);
+        World.Draw(in frame);
+
+        Assert.Equal(1, System.LastViewOccludersHidden);
+        Assert.Equal(1f, marker.CurrentViewVisibility);
+    }
+
+    [Fact]
+    public void ThePairOfAnUnseenCamera_GoesBackToThePool()
+    {
+        CameraOccluderComponent marker = AddOccluder("Beam", Plate);
+        PerspectiveCameraComponent camera = AddCamera();
+        camera.SetPositionAndTarget(EyeBelow, TargetAbove);
+        DrawOneView(marker, camera);
+        Assert.Single(marker.Pairs);
+
+        for (int frame = 0; frame < 21; frame++)
+        {
+            System.BeginFrame(FrameSeconds);
+        }
+
+        Assert.Empty(marker.Pairs);
+    }
+
+    [Fact]
+    public void TheTestOfAView_AllocatesNothing_InTheSteadyState()
+    {
+        // R5: the system is measured without World.Draw, whose own BoundingFrustum allocates before this chantier.
+        CameraOccluderComponent hit = AddOccluder("Beam", Plate);
+        CameraOccluderComponent miss = AddOccluder("Far", [new(50f, 9f, 0f), new(51f, 9f, 0f), new(51f, 9f, 5f), new(50f, 9f, 5f)]);
+        PerspectiveCameraComponent byKept = AddCamera("ByKept");
+        byKept.SetPositionAndTarget(EyeBelow, TargetAbove);
+        PerspectiveCameraComponent byTarget = AddCamera("ByTarget");
+        byTarget.SetPositionAndTarget(EyeBelow, TargetAbove);
+        Enter(new Entity { Name = "Actor", RootComponent = new TransformComponent { LocalPosition = TargetAbove } });
+        byTarget.Owner.AddComponent(new CameraOcclusionTargetComponent { TargetEntityName = "Actor" });
+        RenderFrame keptFrame = Frame(byKept);
+        RenderFrame targetFrame = Frame(byTarget);
+
+        for (int warmUp = 0; warmUp < 3; warmUp++)
+        {
+            RunFrame(in keptFrame, in targetFrame);
+        }
+
+        long before = AllocationWindow.Start();
+        for (int frame = 0; frame < 10; frame++)
+        {
+            RunFrame(in keptFrame, in targetFrame);
+        }
+
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.Equal(0L, allocated);
+        Assert.Equal(2, System.LastViewOccludersTested);
+        Assert.Equal(1, System.LastViewOccludersHidden);
+        Assert.NotNull(miss.Owner);
+        Assert.Equal(1f, hit.CurrentViewVisibility);
+    }
+
+    private void RunFrame(in RenderFrame first, in RenderFrame second)
+    {
+        System.BeginFrame(FrameSeconds);
+        System.BeginView(in first, false);
+        System.EndView();
+        System.BeginView(in second, false);
+        System.EndView();
+    }
+
+    private CameraOcclusionHit LastHit(CameraOccluderComponent marker, CameraComponent camera)
+    {
+        RenderFrame frame = Frame(camera);
+        System.BeginView(in frame, false);
+        CameraOcclusionHit hit = marker.CurrentViewHit;
+        System.EndView();
+        return hit;
+    }
+}
