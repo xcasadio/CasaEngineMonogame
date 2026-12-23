@@ -53,15 +53,21 @@ Documents : « Docs » donne les pages à corriger dans le même commit, avec le
 
 ## 2. Édition du monde
 
-- [ ] ⏳ 2.1 S29-D4 : une suppression par appui, avec le focus de la vue (décision 6). Commit : `fix(editor): delete the selection once per Delete key press`.
+- [ ] 🧪 2.1 S29-D4 : une suppression par appui, avec le focus de la vue (décision 6). Commit : `fix(editor): delete the selection once per Delete key press`.
   - Fichiers : `GizmoTool/Gizmo.cs`, `EditorViewportGizmoInput.cs`, `EditorViewportGizmoController.cs`, et `TransformGizmoComponent.cs` si l'événement change.
-  - Test, dans `EditorViewportGizmoInputTests` : touche tenue sur trois mises à jour, une seule demande ; sans focus, aucune ; relâchée puis appuyée, une deuxième. À la main : Suppr tenue sur une entité enfant, dans la vue du monde et dans l'éditeur d'entité ; le parent reste.
+  - Test, dans `EditorViewportGizmoInputTests` : touche tenue sur trois mises à jour, une seule demande ; sans focus, aucune ; relâchée puis appuyée, une deuxième. À la main : Suppr tenue sur une entité enfant dans la vue du monde, le parent reste ; dans la vue de l'éditeur d'entité, Suppr ne supprime rien (aperçu).
   - Docs : `docs/editor/world-editing.md:99`, `docs/architecture/world-editing.md:196`.
-- [ ] ⏳ 2.2 S29-D26 : corriger `GetYawPitchRoll` sur place (décision 7), avec son ADR (statut `Proposed`, prochain numéro libre) et l'index `docs/decisions/README.md`. Commit : `fix(math): make GetYawPitchRoll the inverse of CreateFromYawPitchRoll`.
+  - Fait : `EditorViewportGizmoInput.ReadDeleteKey` ; le gizmo ne lit plus la touche et expose `RequestDeleteSelection` (l’événement `DeleteSelectionEvent` ne change pas). Avant le correctif (ancienne règle « touche tenue »), 3 tests sur 24 échouaient : 3 demandes au lieu d’une, 2 sans focus au lieu de 0, 4 au lieu de 2. Après : 42/42 avec `HiddenEntitiesViewTests`, build de la solution éditeur, `check-docs --strict` 0 violation.
+  - Après relecture : Suppr est ignorée tant que le bouton gauche tient une poignée (sinon la sélection passait au parent, que le glissement déplaçait sans historique ni état modifié), et l’état du clavier est suivi aussi pendant le Play, le pilotage de caméra et un aperçu sans gizmo. Rouge avant : Suppr acceptée pendant le glissement ; `GizmoDeleteKeyTests` avec l’ancienne lecture remise dans `Gizmo.Update` (1 suppression au lieu de 0). Le suivi pendant le Play n’a pas de test : sans gizmo, donc sans carte graphique, le contrôleur ne le rend pas observable. Après : 59/59, build de la solution éditeur.
+  - Constat : la vue de l’éditeur d’entité montre un monde d’aperçu, où `WorldViewportPanel` coupe déjà la suppression (`AllowDeleteSelection = !HasWorldOverride`) ; Suppr n’y supprime rien, avant comme après.
+  - Reste à vérifier à la main : dans la vue du monde, tenir Suppr sur une entité enfant (l’enfant part, le parent reste) ; taper Suppr dans un champ de texte avec le pointeur sur la vue (rien n’est supprimé) ; presser Suppr pendant le glissement d’une poignée sur une entité enfant (rien n’est supprimé, ni au relâchement) ; arrêter le Play en tenant Suppr (rien n’est supprimé). La vue de l’éditeur d’entité ne supprime rien.
+- [x] ✅ 2.2 S29-D26 : corriger `GetYawPitchRoll` sur place (décision 7), avec son ADR (statut `Proposed`, prochain numéro libre) et l'index `docs/decisions/README.md`. Commit : `fix(math): make GetYawPitchRoll the inverse of CreateFromYawPitchRoll`.
   - Fichiers : `QuaternionExtension.cs`, `TransformComponentEditor.cs` (valeur par défaut de la ligne Rotation), `ComponentEditorInspectorTests.cs` (commentaire devenu faux).
   - Test, nouveau `CasaEngine.Tests/Core/QuaternionExtensionTests.cs` : identité → zéro ; aller-retour sur une grille d'angles, comparé en rotation ; tangage de ±90° ; aucune valeur non finie. Un test de l'inspecteur : changer le lacet laisse le tangage et le roulis.
   - Builds : les deux solutions.
   - Docs : `docs/editor/editor-inspector.md:95`, `docs/editor/world-editing.md:153` et sa capture.
+  - Fait : angles tirés de la matrice du quaternion (tangage dans [-π/2 ; π/2], roulis 0 au blocage de cardan), ADR-0403 (`Accepted`, approuvé par l’auteur le 2026-12-23 ; 0399 à 0402 sont pris sur d’autres branches locales), bouton de remise à zéro de la ligne Rotation. Avant le correctif, 5 tests échouaient sur 12 : identité lue (1,571 ; 0 ; 1,571), aller-retour faux sur la grille et à ±90°, changer le lacet tournait aussi les autres axes. Après : 36/36 avec `EditorViewportGizmoInputTests`, build des deux solutions, `check-docs --strict` 0 violation.
+  - Captures refaites sur une copie temporaire de `Projects/EmptyProject` : `world-editing-component-transform.png` et `world-editing-camera-preview.png` (elle montrait aussi la rotation fausse).
 
 ## 3. Documents et enregistrement
 
@@ -157,5 +163,4 @@ Aucun. P1 et P2 ont été tranchées par l'auteur le 2026-12-23 (`design.md`, d�
 ## Workflow follow-up
 
 - Recette de l'auteur sur les vérifications manuelles de 1.3, 1.6, 1.7, 2.1, 3.2, 3.3 et 4.2 (🧪 jusque-là).
-- Passage de l'ADR de `Proposed` à `Accepted`.
 - `openspec archive fix-editor-data-loss` après la fusion.
