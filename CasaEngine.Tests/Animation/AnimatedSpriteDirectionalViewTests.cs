@@ -30,7 +30,7 @@ public class AnimatedSpriteDirectionalViewTests
     private static Animation2dCompositionRuntimeState Displayed(AnimatedSpriteComponent component, World world, float angleDegrees)
     {
         world.SetCurrentRenderFrame(Frame(angleDegrees));
-        var state = component.SampleDisplayedState();
+        var state = component.SampleDisplayedState(out _);
         world.SetCurrentRenderFrame(null);
         return state;
     }
@@ -249,7 +249,7 @@ public class AnimatedSpriteDirectionalViewTests
         var component = Play(FourWays(AnimationType.Loop), out _);
         component.SeekCurrentAnimation(0.6f);
 
-        Assert.Same(component.CurrentCompositionState, component.SampleDisplayedState());
+        Assert.Same(component.CurrentCompositionState, component.SampleDisplayedState(out _));
     }
 
     [Fact]
@@ -274,7 +274,7 @@ public class AnimatedSpriteDirectionalViewTests
             {
                 component.Update(0.03f);
                 world.SetCurrentRenderFrame(frames[index % frames.Length]);
-                component.SampleDisplayedState();
+                component.SampleDisplayedState(out _);
             }
         }
 

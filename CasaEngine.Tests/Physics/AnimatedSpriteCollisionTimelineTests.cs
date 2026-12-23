@@ -79,7 +79,7 @@ public class AnimatedSpriteCollisionTimelineTests
                 var camera = new Vector3(0f, 0f, z);
                 world.SetCurrentRenderFrame(new RenderFrame(Matrix.CreateLookAt(camera, Vector3.Zero, Vector3.Up),
                     Matrix.CreatePerspectiveFieldOfView(1f, 1f, 1f, 100f), camera, new Rectangle(0, 0, 8, 8)));
-                bool showsTheFirst = ReferenceEquals(component.CurrentCompositionState, component.SampleDisplayedState());
+                bool showsTheFirst = ReferenceEquals(component.CurrentCompositionState, component.SampleDisplayedState(out _));
                 world.SetCurrentRenderFrame(null);
 
                 Assert.Equal(z < 0f, showsTheFirst);

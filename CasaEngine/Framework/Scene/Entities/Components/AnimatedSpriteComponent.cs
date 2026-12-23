@@ -62,10 +62,8 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
     private readonly List<Guid> _spriteIdsToResolve = new();
     private readonly Dictionary<Animation2d, Animation2dCompositionSampler> _compositionSamplerByAnimation = new();
 
-    //One sampler per direction but the first, which shows the current sampler. They are used while drawing only, raise no event
-    //and own no collision body.
-    private readonly Dictionary<DirectionalAnimation2d, Animation2dCompositionSampler[]> _viewSamplersByDirectionalAnimation = new();
-    private Animation2dCompositionSampler[] _currentViewSamplers;
+    private readonly Dictionary<DirectionalAnimation2d, DirectionalViews> _viewsByDirectionalAnimation = new();
+    private DirectionalViews _currentDirectionalViews;
 
     private AssetContentManager _assetContentManager;
     private IPhysicsWorld _physicsWorldContext;
@@ -209,7 +207,8 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
 
         CurrentAnimation = anim;
         CurrentDirectionalAnimation = directionalAnimation;
-        _currentViewSamplers = directionalAnimation != null ? _viewSamplersByDirectionalAnimation.GetValueOrDefault(directionalAnimation) : null;
+        _currentDirectionalViews = directionalAnimation != null ? _viewsByDirectionalAnimation.GetValueOrDefault(directionalAnimation) : null;
+        IsBoundingBoxDirty = true;
         CurrentAnimation.Reset();
         _compositionSamplerByAnimation.TryGetValue(CurrentAnimation, out _currentCompositionSampler);
         _currentCompositionSampler?.Reset();
@@ -272,8 +271,8 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         _directionalAnimations.Clear();
         _compositionSamplerByAnimation.Clear();
         _currentCompositionSampler = null;
-        _viewSamplersByDirectionalAnimation.Clear();
-        _currentViewSamplers = null;
+        _viewsByDirectionalAnimation.Clear();
+        _currentDirectionalViews = null;
         //CurrentAnimation is one of the animations just dropped: keeping it would make the
         //SetCurrentAnimation below take its same-name shortcut and leave the sampler unbound.
         CurrentAnimation = null;
@@ -563,22 +562,32 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
     /// The parts to draw in the current view: those of the current animation or, for a directional animation, those of the
     /// direction nearest to the camera of the view, at the same time. Without a view, the first direction.
     /// </summary>
-    internal Animation2dCompositionRuntimeState SampleDisplayedState()
+    /// <param name="mirrored">True when the whole composition is mirrored around the origin of the sprite.</param>
+    internal Animation2dCompositionRuntimeState SampleDisplayedState(out bool mirrored)
     {
-        if (_currentViewSamplers == null || Owner?.World?.CurrentRenderFrame is not { } frame)
+        mirrored = false;
+        if (_currentDirectionalViews == null)
         {
+            return _currentCompositionSampler.RuntimeState;
+        }
+
+        var directions = CurrentDirectionalAnimation.DirectionalAnimation2dData.Directions;
+        if (Owner?.World?.CurrentRenderFrame is not { } frame)
+        {
+            mirrored = directions[0].FlipX;
             return _currentCompositionSampler.RuntimeState;
         }
 
         var angle = DirectionalSpriteView.ComputeAngleDegrees(WorldMatrixNoScale, WorldMatrixWithScale.Translation, new ViewBasis(frame.View),
             frame.Projection, Owner.World.VerticalAxis);
-        var index = DirectionalSpriteView.SelectDirection(CurrentDirectionalAnimation.DirectionalAnimation2dData.Directions, angle);
+        var index = DirectionalSpriteView.SelectDirection(directions, angle);
+        mirrored = directions[index].FlipX;
         if (index == 0)
         {
             return _currentCompositionSampler.RuntimeState;
         }
 
-        var sampler = _currentViewSamplers[index];
+        var sampler = _currentDirectionalViews.Samplers[index];
         var time = ClampToLastImage(sampler, _currentCompositionSampler.CurrentTime);
         if (sampler.CurrentTime != time)
         {
@@ -648,13 +657,7 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         _directionalAnimations.Add(directionalAnimation);
         RegisterCompositionSampler(directionalAnimation.LeadAnimation);
 
-        var viewSamplers = new Animation2dCompositionSampler[directionalAnimation.Animations.Count];
-        for (var index = 1; index < viewSamplers.Length; index++)
-        {
-            viewSamplers[index] = new Animation2dCompositionSampler(Animation2dCompositionAdapter.Create(directionalAnimation.Animations[index]));
-        }
-
-        _viewSamplersByDirectionalAnimation[directionalAnimation] = viewSamplers;
+        _viewsByDirectionalAnimation[directionalAnimation] = new DirectionalViews(directionalAnimation);
         directionalAnimation.ReportTimingDifferences();
         if (_assetContentManager != null)
         {
@@ -726,13 +729,24 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         }
         _spriteById[spriteAssetId] = Sprite.Create(spriteData, _assetContentManager);
 
-        IsBoundingBoxDirty = true;
+        ResetDirectionalBounds();
         if (wasCurrentSprite)
         {
             UpdateCurrentSprite();
         }
 
         return true;
+    }
+
+    /// <summary>Forgets the bounds of the directional animations: the size of a sprite changed.</summary>
+    internal void ResetDirectionalBounds()
+    {
+        foreach (var views in _viewsByDirectionalAnimation.Values)
+        {
+            views.Radius = null;
+        }
+
+        IsBoundingBoxDirty = true;
     }
 
     private void RegisterCompositionSampler(Animation2d animation2d)
@@ -747,7 +761,7 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
 
     private void DrawComposedAnimation()
     {
-        var runtimeState = SampleDisplayedState();
+        var runtimeState = SampleDisplayedState(out var mirrored);
         var position = new Vector2(Position.X, Position.Y);
         var scale = new Vector2(Scale.X, Scale.Y);
 
@@ -770,29 +784,29 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
                 continue;
             }
 
-            var partPosition = new Vector2(
-                position.X + part.Position.X * scale.X,
-                position.Y + part.Position.Y * scale.Y);
             if (part.HasCorners)
             {
-                DrawCornerQuad(sprite, part, partPosition, scale, baseSortKey);
+                DrawCornerQuad(sprite, part, mirrored, position, scale, baseSortKey);
                 continue;
             }
 
-            var spriteEffects = GetPartSpriteEffects(part);
+            GetPartPlacement(sprite, part, mirrored, out var localPosition, out var rotation, out var spriteEffects);
+            var partPosition = new Vector2(
+                position.X + localPosition.X * scale.X,
+                position.Y + localPosition.Y * scale.Y);
 
             if (_depthSortable2DComponent != null)
             {
                 var sortKey = BuildPartSortKey(baseSortKey, part);
                 // ADR-0051: a sprite that carries a PSX semi-transparency mode is queued as two disjoint passes.
                 // The zOrder path below stays opaque.
-                _spriteRenderer.DrawSprite(sprite, partPosition, part.Rotation, scale, Color, Position.Z, sortKey,
+                _spriteRenderer.DrawSprite(sprite, partPosition, rotation, scale, Color, Position.Z, sortKey,
                     spriteEffects, sprite.SpriteData.PsxSemiTransparency);
                 continue;
             }
 
             var zOrder = Position.Z - part.DrawOrder * 0.0001f - part.SourceIndex * 0.000001f;
-            _spriteRenderer.DrawSprite(sprite, partPosition, part.Rotation, scale, Color, zOrder, spriteEffects);
+            _spriteRenderer.DrawSprite(sprite, partPosition, rotation, scale, Color, zOrder, spriteEffects);
         }
     }
 
@@ -804,7 +818,7 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
     /// </summary>
     internal void SubmitOriented(Rectangle scissorRectangle)
     {
-        var runtimeState = SampleDisplayedState();
+        var runtimeState = SampleDisplayedState(out var mirrored);
         var frame = Owner?.World?.CurrentRenderFrame;
         var plane = SpriteOrientation.ComputePlane(_orientationMode, this, in frame);
         var sortZ = plane.Translation.Z;
@@ -842,36 +856,37 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
                 //  The renderer draws a quad on both sides, since its corners may mirror it: in the world mode, the plane decides.
                 if (drawsCorners)
                 {
-                    SubmitCornerQuad(sprite, part, in partPlane, sortZ, in baseSortKey, scissorRectangle);
+                    SubmitCornerQuad(sprite, part, mirrored, in partPlane, sortZ, in baseSortKey, scissorRectangle);
                 }
 
                 continue;
             }
 
+            GetPartPlacement(sprite, part, mirrored, out var partPosition, out var rotation, out var spriteEffects);
             if (_depthSortable2DComponent != null)
             {
                 var sortKey = BuildPartSortKey(baseSortKey, part);
-                _spriteRenderer.DrawSprite(sprite, part.Position, part.Rotation, GetPartSpriteEffects(part), in partPlane, Color,
+                _spriteRenderer.DrawSprite(sprite, partPosition, rotation, spriteEffects, in partPlane, Color,
                     in sortKey, sprite.SpriteData.PsxSemiTransparency, scissorRectangle, drawDebug: true, twoSided);
                 continue;
             }
 
-            _spriteRenderer.DrawSprite(sprite, part.Position, part.Rotation, GetPartSpriteEffects(part), in partPlane, Color, sortZ,
+            _spriteRenderer.DrawSprite(sprite, partPosition, rotation, spriteEffects, in partPlane, Color, sortZ,
                 part.DrawOrder, scissorRectangle, drawDebug: true, twoSided);
         }
     }
 
-    private void SubmitCornerQuad(Sprite sprite, Animation2dPartRuntimeState part, in Matrix plane, float sortZ,
+    private void SubmitCornerQuad(Sprite sprite, Animation2dPartRuntimeState part, bool mirrored, in Matrix plane, float sortZ,
         in RenderSortKey2D baseSortKey, Rectangle scissorRectangle)
     {
         var window = sprite.SpriteData.PositionInTexture;
         window.Offset(part.CornerSourceOffset);
         var texelOffset = SpriteOrientation.ComputeCornerTexelOffset(part.CornerTopLeft, part.CornerTopRight, part.CornerBottomLeft,
             part.CornerBottomRight);
-        var topLeft = Vector3.Transform(new Vector3(part.Position + part.CornerTopLeft, 0f), plane);
-        var topRight = Vector3.Transform(new Vector3(part.Position + part.CornerTopRight, 0f), plane);
-        var bottomLeft = Vector3.Transform(new Vector3(part.Position + part.CornerBottomLeft, 0f), plane);
-        var bottomRight = Vector3.Transform(new Vector3(part.Position + part.CornerBottomRight, 0f), plane);
+        var topLeft = Vector3.Transform(new Vector3(MirrorX(part.Position + part.CornerTopLeft, mirrored), 0f), plane);
+        var topRight = Vector3.Transform(new Vector3(MirrorX(part.Position + part.CornerTopRight, mirrored), 0f), plane);
+        var bottomLeft = Vector3.Transform(new Vector3(MirrorX(part.Position + part.CornerBottomLeft, mirrored), 0f), plane);
+        var bottomRight = Vector3.Transform(new Vector3(MirrorX(part.Position + part.CornerBottomRight, mirrored), 0f), plane);
 
         if (_depthSortable2DComponent != null)
         {
@@ -891,14 +906,20 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
     /// mode as a rectangle part (the zOrder path stays opaque). The corners carry the whole geometry: the rotation and the flips of
     /// the part and the <see cref="SpriteEffect"/> of the component are ignored for this part.
     /// </summary>
-    private void DrawCornerQuad(Sprite sprite, Animation2dPartRuntimeState part, Vector2 partPosition, Vector2 scale, in RenderSortKey2D baseSortKey)
+    private void DrawCornerQuad(Sprite sprite, Animation2dPartRuntimeState part, bool mirrored, Vector2 position, Vector2 scale,
+        in RenderSortKey2D baseSortKey)
     {
         var window = sprite.SpriteData.PositionInTexture;
         window.Offset(part.CornerSourceOffset);
-        var topLeft = partPosition + part.CornerTopLeft * scale;
-        var topRight = partPosition + part.CornerTopRight * scale;
-        var bottomLeft = partPosition + part.CornerBottomLeft * scale;
-        var bottomRight = partPosition + part.CornerBottomRight * scale;
+        if (mirrored)
+        {
+            window.Offset(GetMirroredWindowOffset(part));
+        }
+
+        var topLeft = position + MirrorX(part.Position + part.CornerTopLeft, mirrored) * scale;
+        var topRight = position + MirrorX(part.Position + part.CornerTopRight, mirrored) * scale;
+        var bottomLeft = position + MirrorX(part.Position + part.CornerBottomLeft, mirrored) * scale;
+        var bottomRight = position + MirrorX(part.Position + part.CornerBottomRight, mirrored) * scale;
 
         if (_depthSortable2DComponent != null)
         {
@@ -924,6 +945,39 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         return _depthSortable2DComponent != null
             ? _depthSortable2DComponent.BuildSortKey(Position, Owner.World.CurrentRenderFrame)
             : default;
+    }
+
+    private static Vector2 MirrorX(Vector2 point, bool mirrored) => mirrored ? new Vector2(-point.X, point.Y) : point;
+
+    /// <summary>
+    /// What to give the renderer to draw a rectangle part, mirrored or not around the origin of the sprite. The renderer turns
+    /// and flips a rectangle about its centre, so the centre is what changes side: the origin of the image counts.
+    /// </summary>
+    private void GetPartPlacement(Sprite sprite, Animation2dPartRuntimeState part, bool mirrored, out Vector2 position,
+        out float rotation, out SpriteEffects effects)
+    {
+        position = part.Position;
+        rotation = part.Rotation;
+        effects = GetPartSpriteEffects(part);
+        if (mirrored)
+        {
+            position.X = 2f * sprite.SpriteData.Origin.X - sprite.SpriteData.PositionInTexture.Width - position.X;
+            rotation = -rotation;
+            effects ^= SpriteEffects.FlipHorizontally;
+        }
+    }
+
+    /// <summary>
+    /// How far the window of a part with corners moves, in texels, when the part is mirrored: an axis that runs to the left or to
+    /// the top names its window one texel back (ADR-0068), and the mirror changes the side to which an axis runs.
+    /// </summary>
+    private static Point GetMirroredWindowOffset(Animation2dPartRuntimeState part)
+    {
+        var offset = SpriteOrientation.ComputeCornerTexelOffset(part.CornerTopLeft, part.CornerTopRight, part.CornerBottomLeft,
+            part.CornerBottomRight);
+        var mirroredOffset = SpriteOrientation.ComputeCornerTexelOffset(MirrorX(part.CornerTopLeft, true), MirrorX(part.CornerTopRight, true),
+            MirrorX(part.CornerBottomLeft, true), MirrorX(part.CornerBottomRight, true));
+        return new Point((int)MathF.Round(offset.X - mirroredOffset.X), (int)MathF.Round(offset.Y - mirroredOffset.Y));
     }
 
     private SpriteEffects GetPartSpriteEffects(Animation2dPartRuntimeState part)
@@ -1315,6 +1369,11 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         var min = Vector3.One * int.MaxValue;
         var max = Vector3.One * int.MinValue;
 
+        if (_currentDirectionalViews != null)
+        {
+            return GetDirectionalBoundingBox(_currentDirectionalViews);
+        }
+
         if (SpriteOrientation.FacesCamera(_orientationMode)
             && _currentCompositionSampler != null
             && Animation2dBoundsCalculator.TryCalculateRadius(_currentCompositionSampler.RuntimeState, _spriteDataById, new Vector2(Scale.X, Scale.Y), out var radius))
@@ -1329,6 +1388,46 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
             return composedBounds.Transform(WorldMatrixWithScale);
         }
         return GetDefaultBoundingBox();
+    }
+
+    /// <summary>
+    /// The bounds of a directional animation hold every direction at every time, turned any way: they are asked before the view,
+    /// so the direction, is known. They are wide, but depend neither on the camera nor on the time.
+    /// </summary>
+    private BoundingBox GetDirectionalBoundingBox(DirectionalViews views)
+    {
+        var radius = views.Radius ??= Animation2dBoundsCalculator.CalculateRadius(CurrentDirectionalAnimation, _spriteDataById);
+        if (radius <= 0f)
+        {
+            return GetDefaultBoundingBox();
+        }
+
+        Vector3 centre;
+        if (_orientationMode == SpriteOrientationMode.World)
+        {
+            var world = WorldMatrixWithScale;
+            centre = world.Translation;
+            radius *= GetLargestStretch(new Vector3(world.M11, world.M12, world.M13), new Vector3(world.M21, world.M22, world.M23));
+        }
+        else
+        {
+            //The planar mode draws from Position, the modes that face the camera from the matrix.
+            centre = _orientationMode == SpriteOrientationMode.Planar ? Position : WorldMatrixWithScale.Translation;
+            radius *= MathF.Max(MathF.Abs(Scale.X), MathF.Abs(Scale.Y));
+        }
+
+        return new BoundingBox(centre - new Vector3(radius), centre + new Vector3(radius));
+    }
+
+    //The largest length a unit vector of the plane of the sprite takes in the world. Rotated parents with uneven scales may shear
+    //the axes, so the longer of the two is not enough.
+    private static float GetLargestStretch(Vector3 axisX, Vector3 axisY)
+    {
+        var squaredX = axisX.LengthSquared();
+        var squaredY = axisY.LengthSquared();
+        var halfDifference = (squaredX - squaredY) * 0.5f;
+        var dot = Vector3.Dot(axisX, axisY);
+        return MathF.Sqrt((squaredX + squaredY) * 0.5f + MathF.Sqrt(halfDifference * halfDifference + dot * dot));
     }
 
     private BoundingBox GetDefaultBoundingBox()
@@ -1372,5 +1471,27 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
 
     /// <summary>The <c>.directionalAnim2d</c> assets loaded when the component enters a world.</summary>
     public List<Guid> DirectionalAnimationAssetIds => _directionalAnimationAssetIds;
+
+    /// <summary>What this component needs to draw the directions of a directional animation.</summary>
+    private sealed class DirectionalViews
+    {
+        public DirectionalViews(DirectionalAnimation2d directionalAnimation)
+        {
+            Samplers = new Animation2dCompositionSampler[directionalAnimation.Animations.Count];
+            for (var index = 1; index < Samplers.Length; index++)
+            {
+                Samplers[index] = new Animation2dCompositionSampler(Animation2dCompositionAdapter.Create(directionalAnimation.Animations[index]));
+            }
+        }
+
+        /// <summary>
+        /// One sampler per direction but the first, which shows the current sampler of the component. They are used while drawing
+        /// only, raise no event and own no collision body.
+        /// </summary>
+        public Animation2dCompositionSampler[] Samplers { get; }
+
+        /// <summary>Distance from the origin to the farthest corner of every direction, before any scale; null until asked.</summary>
+        public float? Radius { get; set; }
+    }
 
 }

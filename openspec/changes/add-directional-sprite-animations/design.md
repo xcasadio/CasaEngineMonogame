@@ -85,9 +85,14 @@ Une direction en miroir change le signe des positions horizontales et des rotati
 
 Les volumes de collision ne sont pas concernés : ils viennent de la première direction.
 
+Précisions d'implémentation (2026-12-23) :
+
+- le rendu tourne et retourne un rectangle autour de son centre. C'est donc le centre qui change de côté, et l'origine de l'image entre dans le calcul ; changer le signe de la position ne suffit que pour une image centrée ;
+- les quatre coins libres changent de signe en X et chacun garde son coin de texture. Les échanger annulerait le retournement de l'image. Le mode `Planar` décale alors la fenêtre d'un texel, comme le veut ADR-0068 pour un axe retourné.
+
 ### 6. Limites calculées au chargement
 
-Une distance maximale à l'origine est calculée une fois par jeu, sur toutes les directions et toutes les clés. Elle sert de rayon aux limites. Elle est large, mais ne dépend ni de la caméra ni du temps.
+Une distance maximale à l'origine est calculée une fois par jeu, sur toutes les directions et toutes les clés. Elle sert de rayon aux limites. Elle est large, mais ne dépend ni de la caméra ni du temps. Le calcul se fait à la première demande des limites, donc à l'entrée dans le monde, et se refait quand une image est rechargée.
 
 ### 7. Composant et noms
 
