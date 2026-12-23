@@ -1,0 +1,39 @@
+# Tasks
+
+Une tâche = un commit qui met aussi ce fichier à jour. Statuts : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done, ⚠️ Blocked. Branche : `xcasadio/fog-color-intensity`. **L'implémentation attend l'accord de l'auteur sur ce plan.**
+
+Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln`. Tests ciblés pendant les tâches ; suite complète une seule fois, à la tâche 4.1.
+
+## 1. Moteur
+
+- [ ] ⏳ 1.1 Ajouter `FogSettings.ColorIntensity` et sa résolution (design, décisions 1, 2 et 5) : clé `color_intensity`, `IsDefault`, `Load`, `Save`, `CopyFrom`, `ResetToDefaults`, `ResolvedEnvironmentSettings` et `EffectiveFogColor`. Validation :
+  - `FogSettingsTests` couvre le défaut, les valeurs invalides, l'aller-retour, la clé absente à 1, un bloc `fog` existant identique à l'octet près et le remplacement par vue ;
+  - un test vérifie `EffectiveFogColor` dans les deux pipelines ;
+  - un contrôle négatif montre que ces tests échouent sans la multiplication ;
+  - build de `CasaEngine.MonoGame.sln` et tests ciblés verts.
+- [ ] ⏳ 1.2 Ajouter `disable_fog` aux trois définitions et à `MaterialBase`, la constante `FogDisabled` aux quatre shaders, et son écriture dans les trois `Bind` (design, décisions 3 et 4). Validation :
+  - `FogShaderCoverageTests`, `LitPbrMaterialDefinitionTests` et `MaterialDefinitionEditorRegistryTests` sont étendus à la nouvelle constante et à la nouvelle propriété ;
+  - aller-retour du matériau, et matériau existant identique à l'octet près ;
+  - test GPU : image avec brouillard identique avant et après pour les valeurs par défaut ; objet exempté identique au monde sans brouillard, en `lit-diffuse`, `lit-pbr`, `unlit-texture` et sur un modèle animé ; l'objet suivant garde son brouillard ;
+  - test GPU d'une intensité de 2 dans les deux pipelines ;
+  - contrôle négatif : sans l'écriture du 0, le test de l'objet suivant échoue ;
+  - builds des deux solutions et tests ciblés verts.
+
+## 2. Éditeur et démo
+
+- [ ] ⏳ 2.1 Ajouter « Color Intensity » à la section Fog du monde et vérifier la case « Disable Fog » dans l'inspecteur de matériau (design, décision 6). Validation : tests de l'inspecteur (valeur, annuler, rétablir) ; essai dans l'éditeur noté ici ; build de `CasaEngine.Editor.MonoGame.sln`. La tâche reste 🧪 tant que l'auteur ne l'a pas vue.
+- [ ] ⏳ 2.2 Montrer les deux réglages dans `FogDemo` : l'intensité devient un champ réglable, et une colonne d'objets a un matériau sans brouillard. Validation : démo lancée dans les deux pipelines si elle le permet, captures regardées, valeurs affichées justes. La tâche reste 🧪 tant que l'auteur ne l'a pas vue.
+
+## 3. Documentation
+
+- [ ] ⏳ 3.1 Mettre à jour les documents de la section « Documentation Impact » de `proposal.md`, leurs index et les lignes S11 et S12 de `docs/documentation-coverage.md`. Écrire l'ADR (skill `adr`, statut `Proposed`) avec le premier numéro libre au moment de l'écriture, toutes branches comprises. Validation : `bash Tools/check-docs.sh --strict` sans violation nouvelle.
+
+## 4. Fin
+
+- [ ] ⏳ 4.1 Lancer les deux builds, la suite complète une fois par groupes (`Tools/test-resources/run-test-groups.sh`) et `openspec validate --all`. Refaire les mesures du design avec le vrai code. Faire vérifier le changement par l'agent `verifier`. Validation : sorties, écarts de couleur et verdict notés ici.
+
+## Workflow follow-up
+
+- Recette de l'auteur sur l'éditeur et la démo, puis passage de l'ADR à `Accepted`.
+- Supprimer la branche `xcasadio/fog-prototype` après la tâche 4.1, avec l'accord de l'auteur.
+- Dans dbz-legends-decomp : avancer le sous-module, puis utiliser les deux réglages dans le convertisseur.
