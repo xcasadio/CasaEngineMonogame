@@ -396,6 +396,12 @@ internal sealed class EditorViewportGizmoController : IDisposable
 
         if (EditorViewportGizmoInput.ReadDeleteKey(keyboardState, _previousKeyboardState, isKeyboardFocused, mouseState.LeftButton, IsHoveringHandle))
         {
+            // On the release frame of a drag the move is not recorded yet, and the deletion drops the manipulation.
+            if (mouseState.LeftButton == ButtonState.Released)
+            {
+                CommitManipulationIfNeeded();
+            }
+
             _gizmo.Gizmo.RequestDeleteSelection();
         }
 
