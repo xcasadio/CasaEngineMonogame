@@ -415,3 +415,50 @@ Commit lu : `cc50101d0` (HEAD).
 - H : 1
 - X : 5
 - C : 1
+- Défauts ajoutés le 2026-12-23, partie 8 (D22 à D24) : 3 (3 mineurs)
+
+## 8. Défauts ajoutés pendant la vérification des documents
+
+- Origine : défauts de code trouvés pendant la rédaction et la vérification des documents du système (tâche 4.30), absents des parties 1 à 3. Ils sont consignés ici sur décision de l'auteur (`design.md`, D26).
+- Méthode : chaque entrée vient du rapport d'un agent `doc-verifier` en opus, en lecture seule, qui en a relu la preuve dans le code à `3488c77ec`. Le coordinateur l'a recopiée sans en changer le fond. Aucun build ni test n'a été lancé pour cet ajout.
+- Correction de citation, relevée pendant la vérification des documents et contrôlée par le coordinateur : dans D3, le test de `Guid.Empty` de `Animation2dSpriteReferenceCollector.AddUnique` est aux lignes 31 à 34 du fichier (qui compte 46 lignes), et non aux lignes 247 à 250. Le fait décrit par D3 ne change pas.
+
+### D22 — `Update` quitte avant `base.Update` quand la politique coupe les sprites animés : ni les enfants ni le cache de matrice ne sont mis à jour
+- Gravité : mineur (comportement silencieux sur les composants enfants, même famille que D16)
+- Fichier : `CasaEngine/Framework/Scene/Entities/Components/AnimatedSpriteComponent.cs:228-231, 264` ; `CasaEngine/Framework/Scene/Entities/Components/SceneComponent.cs:501-515`
+- Symbole : `AnimatedSpriteComponent.Update`
+- Preuve : `if (!Owner.World.ExecutionPolicy.UpdateAnimatedSprites) { return; }` (228-231), avant `base.Update(elapsedTime);` (264). `SceneComponent.Update` rafraîchit `_lastWorldMatrix` et `IsBoundingBoxDirty` (505-510), puis appelle `Children[i].Update(elapsedTime)` (512-515).
+- Faits : quand la politique du monde met `UpdateAnimatedSprites` à false, les composants enfants d'un `AnimatedSpriteComponent` ne sont pas mis à jour, et le cache de matrice monde du composant n'est pas rafraîchi. La pause (`IsPlaybackPaused`, 233) n'a pas cet effet : elle laisse `base.Update` tourner.
+- Hypothèses : l'effet n'apparaît que pour une entité dont la politique de mise à jour appelle `Update` malgré la politique du monde (une entité en mise à jour conditionnelle n'est pas mise à jour, `ShouldUpdateWhenConditional`, 223). Ce cas n'est pas vérifié par un lancement.
+
+### D23 — Le texte d'état du panneau Animation2D n'est jamais placé dans l'interface : tous ses messages sont invisibles
+- Gravité : mineur (les refus d'édition sont muets pour l'auteur ; aucune perte de données, et un sprite non résolu est aussi journalisé)
+- Fichier : `CasaEngine.Editor/Controls/Animation2dAssetInspectorPanel.cs:309-311, 330, 1069-1075`
+- Symbole : `Animation2dAssetInspectorPanel.CreateInspectorContent`, `SetStatus`
+- Preuve :
+  - `_headerText = new MGTextBlock(...)`, `_sourceText = new MGTextBlock(...)` et `_statusText = new MGTextBlock(_window, string.Empty);` (309-311). Seul `_inspector` est ajouté : `_inspectorRoot.TryAddChild(_inspector, Dock.Top);` (330).
+  - `rg _statusText` dans `CasaEngine.Editor` renvoie, pour ce fichier, les seules lignes 59, 311, 1071 et 1073 : aucun `TryAddChild`, aucun accesseur. Aucun test n'y lit l'état (`Animation2dInspectorPanelTests.cs` : 0 occurrence de `Status`).
+  - `_headerText` et `_sourceText` n'ont aucune autre occurrence que leur déclaration et leur création.
+  - Tous les autres panneaux d'asset ajoutent leur `_statusText`, par exemple `MaterialAssetInspectorPanel.cs:125` et `ParticleAssetInspectorPanel.cs:135`.
+- Faits :
+  - Les messages suivants ne s'affichent jamais :
+    - « Saved <path> » (446) ;
+    - « Unsaved changes kept for <path> » (400) ;
+    - « An identical event already exists at this time. » (2320) ;
+    - « Select a track lane to choose the target part for the new keyframe. » (2015) ;
+    - « Invalid event time. » (740) ;
+    - le compte des références de sprite non résolues (1338) ;
+    - la description de chaque mutation (3292).
+  - Un insert refusé, ou un événement identique, ne laisse donc aucune trace visible.
+- Hypothèses : aucune.
+
+### D24 — Code mort dans le panneau Animation2D : sauvegarde, rechargement, ajout d'événement et validation sans appelant
+- Gravité : mineur (même nature que D19)
+- Fichier : `CasaEngine.Editor/Controls/Animation2dAssetInspectorPanel.cs:813, 821, 845, 3134`
+- Symbole : `Animation2dAssetInspectorPanel.SaveLoadedAsset`, `ReloadLoadedAsset`, `AddAnimationEvent`, `BuildValidationMessages`
+- Preuve : `rg "\b(SaveLoadedAsset|ReloadLoadedAsset|AddAnimationEvent|BuildValidationMessages)\b"` sur le fichier ne renvoie que les quatre déclarations (813, 821, 845, 3134). Les quatre méthodes sont `private`.
+- Faits :
+  - Aucune commande du panneau n'enregistre ni ne recharge le fichier par ces méthodes ; la sauvegarde passe par `GameEditor.TrySaveAnimation2dDocument`.
+  - `AddAnimationEvent`, qui ajoute un `NewEvent` à 0 s sans passer par l'historique, n'est jamais atteint.
+  - Les contrôles de `BuildValidationMessages` (animation sans partie ou sans piste, événements non triés, cibles absentes) ne sont jamais exécutés ni affichés.
+- Hypothèses : aucune.

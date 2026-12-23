@@ -1,7 +1,8 @@
 # Animation2D composed format V1
 
 > **Status:** Implemented
-> **Verified against:** `c164e603`
+> **Verified against:** `3488c77ec`
+> **Verification:** code, build, tests, manual check missing
 > **Summary:** The `.anim2d` JSON format of composed (multi-part) 2D sprite animations, its load rules, the runtime sampler, the logical tick clock of `AnimatedSpriteComponent`, and the limits of the format.
 > **Code:** `CasaEngine/Framework/Assets/Animations/Animation2d*.cs`, `AnimatedSpriteComponent`, `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs`
 
@@ -69,6 +70,8 @@ confirmed from source, the passage is marked `Unverified`.
 
 ### Corner track (`Property == Corners`, ADR-0069)
 
+> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the free four-vertex textured quad, `POLY_FT4`). See [the review](../audits/retrodoc-review-animation2d.md).
+
 A part whose corner track is active is drawn as a free quad (four free vertices, the way the PS1
 draws its images) instead of a rectangle. One key:
 
@@ -87,8 +90,7 @@ A disabled key is `{ "time_seconds": 0.3, "enabled": false }` (corners and offse
   the sprite.
 - Step semantics: the last key at the time or before applies. Before the first key and on a disabled key the
   part is a rectangle, as without the track. A missing field reads as zero (`enabled`: false).
-- `corner_keyframes` is written only when not empty, so a file without a corner track is read and rewritten
-  byte for byte.
+- `corner_keyframes` is written only when not empty, so no `corner_keyframes` key is added to a file without a corner track (the rest of the file is still rewritten by the editor serializer, which for example always writes track names and `event_track_name`).
 - Drawing (`AnimatedSpriteComponent.DrawComposedAnimation`): a part with active corners goes through
   `SpriteRendererComponent.DrawPsxQuad` (ADR-0068) with the same sort key, z and PSX mode as a rectangle part.
   **The rotation and the flips of the part and the `SpriteEffect` of the component are ignored for it**: the
@@ -107,7 +109,7 @@ on `Load` and defaulted from `TargetPartId` by
 through the editor serializer currently drops any distinct `lane_id` that was present in a
 hand-authored or externally produced file.
 
-> **Unverified:** whether dropping `lane_id` on write is intentional; the code does not say.
+> **Unverified:** whether dropping `lane_id` on write is intentional; the code does not say, and the question is left to the author. The asset save and the undo snapshot of the editor panel disagree: the snapshot writes `lane_id`, the save does not (review defect D12 and duplicate X2, see [the review](../audits/retrodoc-review-animation2d.md)).
 
 ### Events (`AnimationEventAsset`, a `readonly record struct`)
 
@@ -131,14 +133,14 @@ The editor serializer symmetrically never writes a `restart` event back out.
 No other legacy/mono-sprite `.anim2d` schema (e.g. a single top-level sprite-sequence without
 `parts`/`tracks`) is handled anywhere in `Animation2dData.Load` or the asset loader — not found in the code.
 
-> **Unverified:** whether an older schema ever existed in this repository's history; the current code does not special-case one.
+The history answers the question: the first version of `Animation2dData` (commit `c33c2ab17`) was `Animation2dData : AnimationData` with a `Frames` list of `FrameData`, and the current `Load` does not read frames. No `.anim2d` file of the repository holds a `"frames"` key (checked with `rg`), so no existing asset depends on that older shape.
 
 ### Collision keyframes (`Animation2dCollisionKeyframeData`)
 
 | C# property | JSON field | Type | Default | Role |
 |---|---|---|---|---|
 | `TimeSeconds` | `time_seconds` | float | `0` | Activation time of this fixture set. |
-| `Fixtures` | `fixtures` | array of collider-fixture objects | empty list | Set of `ColliderFixture` (`CasaEngine.Engine.Physics`) active from this keyframe until the next one; loaded via `ColliderFixture.Load` and saved via `EditorEntityJsonSerializer.SaveColliderFixture`. Fixture-level fields are out of scope for this document (defined in `CasaEngine.Engine.Physics.ColliderFixture`, not read here). |
+| `Fixtures` | `fixtures` | array of collider-fixture objects | empty list | Set of `ColliderFixture` (`CasaEngine.Engine.Physics`) active from this keyframe until the next one; loaded via `ColliderFixture.Load` and saved via `EditorEntityJsonSerializer.SaveColliderFixture`. `ColliderFixture.Load` reads `shape`, `local_position`, `local_rotation`, `collision_profile` and `tag`; the shape and profile rules are in [physics-and-collision.md](physics-and-collision.md). |
 
 Step semantics documented directly on the type: "the set is active from `TimeSeconds` until
 the next keyframe, and no set is active before the first keyframe".
@@ -199,7 +201,7 @@ precomputed `DurationSeconds` and `AnimationType`.
   duration, and a time already at the duration (`Seek(Duration)`) wraps on the next update.
   The sampler counts the turns of its last update (`LastUpdateLoopTurns`). For a non-Loop clip, if `DurationSeconds <= 0`, the
   clip is immediately finished and sampled at time 0. Otherwise time advances
-  clamped to `DurationSeconds`, `IsFinished` becomes `true` once the clamp triggers, events in
+  clamped to `DurationSeconds`, `IsFinished` becomes `true` once the clamp triggers (the test is `CurrentTime > DurationSeconds`, so a step that lands exactly on the duration is not yet finished: review defect D2), events in
   the crossed range are dispatched, then tracks are applied at the new time.
 - **`Seek(timeSeconds)`:** clamps to `>= 0`, normalizes via `NormalizeTime` (wraps for `Loop`,
   clamps to `[0, DurationSeconds]` otherwise, or `0` if `DurationSeconds <= 0`), recomputes
@@ -238,6 +240,8 @@ precomputed `DurationSeconds` and `AnimationType`.
 
 
 ## Two clocks: rendering and logical ends (`AnimatedSpriteComponent`, ADR-0046)
+
+> **PSX imitation:** this feature reproduces a behaviour of the original game (the fixed 50 Hz integer tick of the Alundra port). See [the review](../audits/retrodoc-review-animation2d.md).
 
 An animation played by `AnimatedSpriteComponent` has two clocks.
 
@@ -280,6 +284,8 @@ Rules of the logical clock:
 - No sorting is applied to `Parts`, `Tracks`, or any track's keyframe list at load time; only
   `Events` (by lane then time then name) and `CollisionKeyframes` (by time) are sorted.
 - `Seek` does not dispatch events; only `Update` does.
+- Track keyframes out of order give a wrong duration and a wrong sampled value, without any message (review defect D6); a numeric `property` or `interpolation` value loads, then throws when the sampler is built (D13); an event at 0 s never fires (D14); `AnimationType.PingPong` is accepted and played as `Once` (D10). See [the review](../audits/retrodoc-review-animation2d.md).
+- Usage and notifications: [animation2d.md](animation2d.md). Internals: [the architecture document](../architecture/animation2d.md).
 
 ## Example
 
