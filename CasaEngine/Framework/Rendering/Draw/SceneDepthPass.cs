@@ -65,8 +65,16 @@ public sealed class SceneDepthPass : RenderPass
                 }
 
                 if ((item.Features & ShaderFeature.Instanced) != 0
+                    || item.IsCameraOccluded
                     || item.Mesh.VertexBuffer is null
                     || item.Mesh.IndexBuffer is null)
+                {
+                    continue;
+                }
+
+                // A fading mesh whose colour shader has no dither is shown hidden: its depth goes with it (ADR-0394 D11).
+                if (item.CameraOcclusion > 0f && shaderSelector is not null
+                    && !CameraOcclusionShaderBinder.CanDraw(shaderSelector.Resolve(in item).Shader, item.CameraOcclusion))
                 {
                     continue;
                 }
@@ -84,6 +92,11 @@ public sealed class SceneDepthPass : RenderPass
     {
         var device = context.Device;
         var shader = SceneDepthShader!;
+
+        if (!CameraOcclusionShaderBinder.CanDraw(shader, item.CameraOcclusion))
+        {
+            return;
+        }
 
         device.SetVertexBuffer(item.Mesh.VertexBuffer);
         device.Indices = item.Mesh.IndexBuffer;
@@ -110,6 +123,7 @@ public sealed class SceneDepthPass : RenderPass
         shader.SetParameter(ShaderParameterNames.World, item.World);
         DepthWarpShaderBinder.Bind(shader, in context);
         UvTransformShaderBinder.Bind(shader, in item.UvTransform);
+        bool dithered = CameraOcclusionShaderBinder.Begin(shader, item.CameraOcclusion, device);
 
         if (item.SubMesh is { } subMesh)
         {
@@ -127,6 +141,11 @@ public sealed class SceneDepthPass : RenderPass
                 shader.ApplyPass(passIndex);
                 device.DrawIndexedPrimitives(item.Mesh.PrimitiveType, 0, 0, primitiveCount);
             }
+        }
+
+        if (dithered)
+        {
+            CameraOcclusionShaderBinder.End(shader);
         }
 
         if (context.Stats is not null)

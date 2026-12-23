@@ -402,6 +402,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0391](0391-a-views-screen-space-layers-are-drawn-in-an-explicit-order.md) | A view's screen-space layers are drawn in an explicit order | Proposed | 2026-12-23 |
 | [ADR-0392](0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md) | Cutscene durations are seconds, and version 1 cutscene files are upgraded on load | Proposed | 2026-12-23 |
 | [ADR-0393](0393-camera-track-keys-are-seconds.md) | Camera track keys are seconds | Proposed | 2026-12-23 |
+| [ADR-0394](0394-scenery-may-give-way-to-the-camera.md) | Scenery may give way to the camera | Proposed | 2026-12-23 |
 | [ADR-0395](0395-declared-attach-points-are-not-skeleton-bones.md) | Declared attach points are not skeleton bones | Proposed | 2026-12-23 |
 | [ADR-0396](0396-effect-anchor-axes-and-mesh-position-tracks.md) | Effect anchors choose the source of their axes, and effect meshes take a position track | Proposed | 2026-12-22 |
 | [ADR-0397](0397-hdr-colours-for-effect-meshes-and-particles.md) | HDR colours for effect meshes and particles | Proposed | 2026-12-22 |

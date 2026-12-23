@@ -67,6 +67,12 @@ public class Entity : ObjectBase
 
     internal IReadOnlyList<EntityComponent> ComponentList => _components;
 
+    /// <summary>
+    /// The active camera occluder of this entity (ADR-0394), held by the camera occluder system while the marker is active;
+    /// the meshes of the entity read it when they draw. Null when the entity has none.
+    /// </summary>
+    internal CameraOccluderComponent CameraOccluder { get; set; }
+
     public EntityPolicyState Policies { get; private set; } = new();
 
     public new string Name

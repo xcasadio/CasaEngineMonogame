@@ -108,7 +108,9 @@ public class StaticModelSubMeshComponent : PrimitiveComponent
             renderLayer: owningModel?.RenderLayer ?? MeshRenderLayer.Default,
             backgroundPriority: owningModel?.BackgroundPriority ?? 0,
             uvTime: Owner?.World?.ScaledTime ?? 0.0,
-            uvOffsetOverrides: UvOffsetOverrides);
+            uvOffsetOverrides: UvOffsetOverrides,
+            cameraOcclusion: GetCameraOcclusion(),
+            cameraOccluder: Owner?.CameraOccluder);
     }
 
     public override BoundingBox GetBoundingBox()

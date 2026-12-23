@@ -36,6 +36,16 @@ public abstract class PrimitiveComponent : SceneComponent
         base.Draw(elapsedTime);
     }
 
+    /// <summary>
+    /// How much the camera occluder of the owning entity takes this primitive away in the view being drawn (ADR-0394): 0 when
+    /// the entity has none or it does not give way, 1 when its meshes leave the colour and depth passes.
+    /// </summary>
+    internal float GetCameraOcclusion()
+    {
+        CameraOccluderComponent occluder = Owner?.CameraOccluder;
+        return occluder == null ? 0f : 1f - occluder.CurrentViewVisibility;
+    }
+
     public override void Load(JObject element)
     {
         base.Load(element);

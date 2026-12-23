@@ -47,7 +47,8 @@ world.RuntimeSystems.ReleaseRenderInterpolationClock(clock);
 
 - Attach the **root** scene component of an entity: children components and child entities follow through their parent.
 - Attaching starts without interpolation. `ResetInterpolation()` draws the current state until the next step: call it
-  after a teleport.
+  after a teleport. On a camera, or on the root of an entity that carries cameras (in its component list or as scene children,
+  not in child entities), it is also a cut of those cameras, with or without a clock: the scenery that gives way to them takes its final visibility at once ([camera-occluders.md](camera-occluders.md), ADR-0394 D11).
 - A component that leaves its world (`Detach`) leaves the clock. A re-parented entity leaves and enters its world again
   (ADR-0248), so its root must be attached again; so must an entity whose delete is undone. A component attached to a clock cannot be attached to
   another one.

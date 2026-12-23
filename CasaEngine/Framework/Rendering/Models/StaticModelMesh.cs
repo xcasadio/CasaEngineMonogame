@@ -19,6 +19,9 @@ public class StaticModelMesh
     private Color[] _colors = Array.Empty<Color>();
     private Dictionary<SubMesh, SubMeshCenter> _subMeshCenters;
 
+    // Whether the triangles make a closed surface (IsClosedSurface): 0 not established yet, 1 closed, 2 open.
+    private int _closedSurface;
+
     public string Name { get; set; } = string.Empty;
 
     public string SlotName { get; set; } = string.Empty;
@@ -117,6 +120,7 @@ public class StaticModelMesh
         _colors = Array.Empty<Color>();
         _indices = indices;
         _subMeshCenters?.Clear();
+        _closedSurface = 0;
         UpdateBounds(vertices);
     }
 
@@ -130,6 +134,7 @@ public class StaticModelMesh
         _colors = Array.Empty<Color>();
         _indices = indices;
         _subMeshCenters?.Clear();
+        _closedSurface = 0;
         UpdateBounds(_vertices);
     }
 
@@ -254,7 +259,82 @@ public class StaticModelMesh
         _colors = LoadColors(element, _vertices.Length, Name);
         _indices = element.GetElements("indices", o => o.GetUInt32()).ToArray();
         _subMeshCenters?.Clear();
+        _closedSurface = 0;
         UpdateBounds(_vertices);
+    }
+
+    /// <summary>
+    /// True when the indices, read as a triangle list, make a closed surface: once the vertices of the same position are merged,
+    /// every edge is shared by an even number of triangles (ADR-0394 D7). A triangle with two corners at the same position is
+    /// left out; an empty list, or one with an index past the vertices, is open. Established at the first read and kept with the
+    /// mesh, so it costs nothing afterwards; <see cref="SetData(VertexPositionNormalTexture[], uint[])"/>, its tangent overload
+    /// and <see cref="Load"/> make it established again. Arrays changed in place after <c>SetData</c> are not seen.
+    /// </summary>
+    internal bool IsClosedSurface
+    {
+        get
+        {
+            if (_closedSurface == 0)
+            {
+                _closedSurface = IsClosedTriangleList(_vertices, _indices) ? 1 : 2;
+            }
+
+            return _closedSurface == 1;
+        }
+    }
+
+    private static bool IsClosedTriangleList(VertexPositionNormalTexture[] vertices, uint[] indices)
+    {
+        // One id per position; adding 0 turns -0 into +0, whose hash differs.
+        var ids = new Dictionary<Vector3, int>(vertices.Length);
+        var merged = new int[vertices.Length];
+        for (int index = 0; index < vertices.Length; index++)
+        {
+            Vector3 position = vertices[index].Position + Vector3.Zero;
+            if (!ids.TryGetValue(position, out int id))
+            {
+                id = ids.Count;
+                ids.Add(position, id);
+            }
+
+            merged[index] = id;
+        }
+
+        // An edge seen an odd number of times stays in the set.
+        var oddEdges = new HashSet<(int, int)>();
+        int triangles = 0;
+        for (int index = 0; index + 2 < indices.Length; index += 3)
+        {
+            if (indices[index] >= vertices.Length || indices[index + 1] >= vertices.Length || indices[index + 2] >= vertices.Length)
+            {
+                return false;
+            }
+
+            int a = merged[indices[index]];
+            int b = merged[indices[index + 1]];
+            int c = merged[indices[index + 2]];
+            if (a == b || b == c || a == c)
+            {
+                continue;
+            }
+
+            triangles++;
+            ToggleEdge(oddEdges, a, b);
+            ToggleEdge(oddEdges, b, c);
+            ToggleEdge(oddEdges, c, a);
+        }
+
+        return triangles > 0 && oddEdges.Count == 0;
+    }
+
+    private static void ToggleEdge(HashSet<(int, int)> oddEdges, int a, int b)
+    {
+        // A tuple key: the hash of a long packing both ids is their exclusive or, which collides for most neighbouring ids.
+        (int, int) key = a < b ? (a, b) : (b, a);
+        if (!oddEdges.Add(key))
+        {
+            oddEdges.Remove(key);
+        }
     }
 
     internal Vector3 GetDrawCenter(SubMesh subMesh)
