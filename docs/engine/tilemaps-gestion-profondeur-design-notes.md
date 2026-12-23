@@ -1,48 +1,49 @@
-# Gestion de la profondeur des TileMaps : notes de conception
+# TileMap depth handling: design notes
 
 > **Status:** Design only
-> **Verified against:** `2c6f8cae`
+> **Verified against:** `3488c77ec`
+> **Verification:** code
 > **Summary:** Proposals for TileMap depth handling that the code does not contain: elevation resolver, sortable objects from object layers, sorting groups, a per-view 2D render queue, and the matching samples.
 > **Code:** none yet; the built part is described in [tilemaps-gestion-profondeur.md](tilemaps-gestion-profondeur.md)
 
-Ces passages decrivent des elements absents du code (aucun `TileMapDepthResolver`, `SortingGroup2D`, `RenderItem2D` ni `RenderQueue2D` n'existe ; `TileMapDepthSettings.SpawnAsEntity` et `EmitsSortableObjects` ne sont lus par aucun code de rendu). Le contenu est repris tel quel du document principal.
+These passages describe elements absent from the code (no `TileMapDepthResolver`, `SortingGroup2D`, `RenderItem2D` or `RenderQueue2D` exists; `TileMapDepthSettings.SpawnAsEntity` and `EmitsSortableObjects` are read by no rendering code). The content is taken over as is from the main document.
 
 ---
 
-## Resolution de l'elevation
+## Elevation resolution
 
-Pour les personnages, l'elevation peut venir de plusieurs sources :
-
-```text
-- valeur explicite sur l'entity ;
-- volume ou zone de la map ;
-- object layer TileMap ;
-- custom property de tile ou layer ;
-- script de gameplay lors d'une transition escalier / pont.
-```
-
-Nom possible : `TileMapDepthResolver`.
-
-Responsabilites :
+For characters, the elevation can come from several sources:
 
 ```text
-- convertir un SortAnchor monde en cellule TileMap si necessaire ;
-- lire les zones de profondeur pertinentes ;
-- retourner une elevation et eventuellement une pass/layer conseillee ;
-- ne pas gerer la collision a la place du systeme physique.
+- explicit value on the entity;
+- volume or zone of the map;
+- TileMap object layer;
+- custom property of a tile or layer;
+- gameplay script during a stair / bridge transition.
 ```
 
-Cette resolution doit etre optionnelle. Une entity hors TileMap ou dans une scene non tilemap doit rester rendable.
+Possible name: `TileMapDepthResolver`.
+
+Responsibilities:
+
+```text
+- convert a world SortAnchor to a TileMap cell if needed;
+- read the relevant depth zones;
+- return an elevation and possibly a recommended pass/layer;
+- not handle collision in place of the physics system.
+```
+
+This resolution must be optional. An entity outside a TileMap or in a non-tilemap scene must stay renderable.
 
 ---
 
-## Objets sortables issus de la TileMap
+## Sortable objects coming from the TileMap
 
-Les objets hauts ne doivent pas rester une collection de tiles independantes si un personnage doit passer devant ou derriere eux.
+Tall objects must not stay a collection of independent tiles if a character has to pass in front of or behind them.
 
-Ils doivent devenir des objets sortables ou des entities.
+They must become sortable objects or entities.
 
-Exemples :
+Examples:
 
 ```text
 TreeProp
@@ -53,17 +54,17 @@ BridgeEntity
 DoorEntity
 ```
 
-Sources possibles :
+Possible sources:
 
 ```text
-- object layer Tiled ;
-- object layer CasaEngine ;
-- tile avec custom properties indiquant un prefab ;
-- layer marque ObjectSource ;
-- conversion editor depuis une selection de tiles vers un prop.
+- Tiled object layer;
+- CasaEngine object layer;
+- tile with custom properties indicating a prefab;
+- layer marked ObjectSource;
+- editor conversion from a tile selection to a prop.
 ```
 
-Exemples de proprietes sur un objet :
+Examples of properties on an object:
 
 ```text
 entity.prefab = Props/Tree01
@@ -75,91 +76,91 @@ depth.localSortOffset = 0
 collision.profile = TreeTrunk
 ```
 
-Le runtime peut alors creer une entity ou un renderable sortable a partir de cet objet.
+The runtime can then create a sortable entity or renderable from this object.
 
 
 ---
 
-## Objets composes et SortingGroup
+## Composite objects and SortingGroup
 
-Un objet compose ne doit pas etre melange avec le joueur tile par tile.
+A composite object must not be mixed with the player tile by tile.
 
-Exemple d'arbre compose :
+Example of a composite tree:
 
 ```text
 Tree01
-    tronc gauche
-    tronc droite
-    feuillage gauche
-    feuillage droite
+    left trunk
+    right trunk
+    left foliage
+    right foliage
 ```
 
-Le groupe complet doit avoir un seul `SortAnchor`, generalement la base du tronc.
+The complete group must have a single `SortAnchor`, usually the base of the trunk.
 
-Nom possible : `SortingGroup2D`.
+Possible name: `SortingGroup2D`.
 
-Responsabilites :
+Responsibilities:
 
 ```text
-- fournir une cle de tri externe unique ;
-- conserver un ordre interne stable ;
-- contenir plusieurs sprites ou sous-renderables ;
-- permettre des parties foreground separees si necessaire.
+- provide a single external sort key;
+- keep a stable internal order;
+- contain several sprites or sub-renderables;
+- allow separate foreground parts if needed.
 ```
 
-Deux modeles sont utiles.
+Two models are useful.
 
-### Mode A : objet entier sortable
+### Mode A: whole sortable object
 
 ```text
 Tree01
     RenderPass = YSortedWorld
-    SortAnchor = base du tronc
-    parties internes = tronc + feuillage
+    SortAnchor = base of the trunk
+    internal parts = trunk + foliage
 ```
 
-Simple et suffisant pour beaucoup de props.
+Simple and sufficient for many props.
 
-### Mode B : objet splitte
+### Mode B: split object
 
 ```text
 Tree01Trunk
     RenderPass = YSortedWorld
-    SortAnchor = base du tronc
+    SortAnchor = base of the trunk
 
 Tree01Canopy
     RenderPass = Foreground
-    toujours devant
+    always in front
 ```
 
-Plus propre pour les grands arbres, arches, toits et entrees de grotte.
+Cleaner for large trees, arches, roofs and cave entrances.
 
 ---
 
 ---
 
-## Rendu : integration recommandee
+## Rendering: recommended integration
 
-Le systeme cible doit collecter les items 2D visibles dans la vue courante, calculer leur `RenderSortKey2D`, puis les dessiner dans l'ordre.
+The target system must collect the 2D items visible in the current view, compute their `RenderSortKey2D`, then draw them in order.
 
-Important : il faut eviter les delegates capturants et allocations par frame dans les chemins `Draw`.
+Important: capturing delegates and per-frame allocations must be avoided in the `Draw` paths.
 
-Un `RenderItem2D` ne devrait donc pas etre un simple `Action Draw`. Il devrait plutot contenir une commande de rendu ou une reference vers un renderer existant avec des donnees preparees.
+A `RenderItem2D` should therefore not be a simple `Action Draw`. It should rather contain a render command or a reference to an existing renderer with prepared data.
 
-Forme conceptuelle :
+Conceptual form:
 
 ```text
 RenderItem2D
     SortKey
     Kind
-    RendererId ou RenderQueue
-    Texture / Buffer / SpriteId / Material selon le type
+    RendererId or RenderQueue
+    Texture / Buffer / SpriteId / Material depending on the type
     WorldMatrix
     SourceRectangle
     Color
 ```
 
-Le systeme doit rester compatible avec les renderers existants :
+The system must stay compatible with the existing renderers:
 
 ```text
 SpriteRendererComponent
@@ -168,41 +169,41 @@ ParticleRendererComponent
 Line3dRendererComponent
 ```
 
-Approche recommandee :
+Recommended approach:
 
 ```text
-1. Les composants produisent des commandes de rendu 2D.
-2. Les commandes portent une cle de tri.
-3. Une queue 2D par vue trie les commandes.
-4. Les commandes sont dispatch vers les renderers existants.
-5. Les renderers flushent dans le contexte du RenderFrame courant.
+1. The components produce 2D render commands.
+2. The commands carry a sort key.
+3. A per-view 2D queue sorts the commands.
+4. The commands are dispatched to the existing renderers.
+5. The renderers flush in the context of the current RenderFrame.
 ```
 
-Cette approche permet aux personnages et aux TileMaps de participer au meme ordre visuel sans que `TileMapComponent` connaisse les classes de gameplay.
+This approach lets characters and TileMaps take part in the same visual order without `TileMapComponent` knowing the gameplay classes.
 
 ---
 
-## Cas pratiques
+## Practical cases
 
-### Personnage et arbre
+### Character and tree
 
 ```text
 Player
     RenderPass = YSortedWorld
     SortingLayer = Characters
-    SortAnchor = pieds
+    SortAnchor = feet
 
 TreeTrunk
     RenderPass = YSortedWorld
     SortingLayer = Props
-    SortAnchor = base du tronc
+    SortAnchor = base of the trunk
 ```
 
-Si le `SortCoordinate` du joueur est plus petit que celui de l'arbre, le joueur est dessine avant l'arbre et apparait derriere.
+If the player's `SortCoordinate` is smaller than the tree's, the player is drawn before the tree and appears behind it.
 
-Si le `SortCoordinate` du joueur est plus grand, le joueur est dessine apres l'arbre et apparait devant.
+If the player's `SortCoordinate` is larger, the player is drawn after the tree and appears in front of it.
 
-### Feuillage toujours devant
+### Foliage always in front
 
 ```text
 TreeCanopy
@@ -210,9 +211,9 @@ TreeCanopy
     SortingLayer = ForegroundCanopy
 ```
 
-La canopee ne participe pas au Y-sort avec le joueur. Elle reste devant.
+The canopy does not take part in the Y-sort with the player. It stays in front.
 
-### Pont
+### Bridge
 
 ```text
 BridgeDeck
@@ -228,29 +229,29 @@ PlayerOnBridge
     Elevation = 1
 ```
 
-Un joueur au sol ne passe pas devant le pont uniquement parce qu'il est plus bas a l'ecran. Un joueur sur le pont est trie dans la meme elevation que le pont.
+A player on the ground does not pass in front of the bridge only because they are lower on the screen. A player on the bridge is sorted in the same elevation as the bridge.
 
-### Ombre et personnage
+### Shadow and character
 
 ```text
 CharacterShadow
-    meme SortAnchor que le personnage
+    same SortAnchor as the character
     LocalSortOffset = -10
 
 CharacterBody
-    meme SortAnchor que le personnage
+    same SortAnchor as the character
     LocalSortOffset = 0
 ```
 
-L'ombre reste juste derriere le corps sans changer la position de l'entity.
+The shadow stays just behind the body without changing the position of the entity.
 
 ---
 
-## Proprietes d'objet non lues par le runtime
+## Object properties not read by the runtime
 
-Les cles `entity.prefab` et `collision.profile` et la cle de couche `depth.spawnAsEntities` citees dans les exemples ne sont lues par aucun code (seule `depth.spawnAsEntity` l'est, et son resultat n'est pas consomme au rendu).
+The keys `entity.prefab` and `collision.profile` and the layer key `depth.spawnAsEntities` cited in the examples are read by no code (only `depth.spawnAsEntity` is, and its result is not consumed at rendering).
 
-Exemple d'objet Tiled :
+Example of a Tiled object:
 
 ```text
 name = tree_01
@@ -266,102 +267,102 @@ collision.profile = TreeTrunk
 
 ---
 
-## Separation avec collision, navigation et gameplay
+## Separation from collision, navigation and gameplay
 
-La profondeur visuelle ne doit pas piloter directement la collision.
+Visual depth must not directly drive collision.
 
-Un meme objet peut avoir :
+A single object can have:
 
 ```text
 VisualBounds
-    toute la taille visible
+    whole visible size
 
 SortAnchor
-    point de contact visuel avec le sol
+    visual contact point with the ground
 
 CollisionShape
-    zone physique reelle
+    real physical zone
 
 NavigationCost
-    information pour pathfinding
+    information for pathfinding
 
 InteractionBounds
-    zone d'interaction gameplay
+    gameplay interaction zone
 ```
 
-Exemple arbre :
+Tree example:
 
 ```text
-VisualBounds = tronc + feuillage
-SortAnchor = base du tronc
-CollisionShape = petit rectangle autour du tronc
-InteractionBounds = zone proche du tronc
+VisualBounds = trunk + foliage
+SortAnchor = base of the trunk
+CollisionShape = small rectangle around the trunk
+InteractionBounds = zone close to the trunk
 ```
 
-Exemple pont :
+Bridge example:
 
 ```text
 VisualElevation = 1
-WalkableElevation = 1 sur le tablier
-GroundPassageElevation = 0 sous le pont
-Collision = depend de l'etat du joueur et de la zone
+WalkableElevation = 1 on the deck
+GroundPassageElevation = 0 under the bridge
+Collision = depends on the player state and on the zone
 ```
 
 ---
 
 ---
-## Etapes restantes de la migration
+## Remaining migration steps
 
-### Etape 6 : convertir les object layers en entities ou props sortables (non fait)
+### Step 6: convert object layers to sortable entities or props (not done)
 
-Utiliser `TileMapObjectLayerData` et les proprietes `entity.*` / `depth.*` pour creer des entities ou renderables sortables.
+Use `TileMapObjectLayerData` and the `entity.*` / `depth.*` properties to create sortable entities or renderables.
 
-Resultat attendu : arbres, coffres, poteaux et ponts peuvent etre places dans l'editeur TileMap et rendus avec les personnages.
+Expected result: trees, chests, posts and bridges can be placed in the TileMap editor and rendered with the characters.
 
-**Non construit.** `TileMapDepthSettings.SpawnAsEntity` et `EmitsSortableObjects` sont lus au chargement (`TileMapObjectLayerData`, `TileMapLayerData`) mais aucun code de rendu ne convertit un object layer en entity ou en renderable sortable.
+**Not built.** `TileMapDepthSettings.SpawnAsEntity` and `EmitsSortableObjects` are read at load time (`TileMapObjectLayerData`, `TileMapLayerData`) but no rendering code converts an object layer into a sortable entity or renderable.
 
-### Etape 7 : gerer elevation et zones speciales
+### Step 7: handle elevation and special zones
 
-Ajouter une resolution d'elevation optionnelle pour ponts, escaliers et plateformes.
+Add an optional elevation resolution for bridges, stairs and platforms.
 
-Resultat attendu : un personnage peut passer sous un pont ou dessus sans tricher avec un `z_offset` global.
+Expected result: a character can pass under or over a bridge without cheating with a global `z_offset`.
 
-### Etape 8 : ajouter samples et validations
+### Step 8: add samples and validations
 
-Creer une scene de test contenant au minimum :
+Create a test scene containing at least:
 
 ```text
-- joueur devant / derriere arbre ;
-- canopee foreground ;
-- coffre sortable ;
-- pont avec deux elevations ;
-- deux entities au meme Y pour tester StableId ;
-- TileMap ground chunked conservee.
+- player in front of / behind a tree;
+- foreground canopy;
+- sortable chest;
+- bridge with two elevations;
+- two entities at the same Y to test StableId;
+- chunked ground TileMap kept.
 ```
 
 ---
 
-## Synthese
+## Summary
 
-La gestion moderne de profondeur pour CasaEngine doit etre un systeme de rendu 2D commun, pas une logique cachee dans la TileMap.
+Modern depth handling for CasaEngine must be a common 2D rendering system, not logic hidden in the TileMap.
 
-Le modele cible est :
+The target model is:
 
 ```text
 TileMap
-    fournit layers fixes, chunks, object layers, zones et metadata
+    provides fixed layers, chunks, object layers, zones and metadata
 
 Entities
-    fournissent SortAnchor, layer, elevation et offsets locaux
+    provide SortAnchor, layer, elevation and local offsets
 
 DepthResolver
-    resout les informations de map utiles aux entities
+    resolves the map information useful to the entities
 
 RenderSortKey2D
-    fournit un ordre stable et explicite
+    provides a stable and explicit order
 
-RenderQueue2D par vue
-    trie TileMap, props, personnages et effets dans le meme espace visuel
+Per-view RenderQueue2D
+    sorts TileMap, props, characters and effects in the same visual space
 ```
 
-Avec ce modele, les personnages s'integrent naturellement dans un monde TileMap sans devenir des tiles, sans casser le chunking, et sans multiplier les cas speciaux dans `TileMapComponent`.
+With this model, characters integrate naturally into a TileMap world without becoming tiles, without breaking chunking, and without multiplying special cases in `TileMapComponent`.

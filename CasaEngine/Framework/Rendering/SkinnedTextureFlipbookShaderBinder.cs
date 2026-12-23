@@ -4,7 +4,7 @@ using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.Rendering;
 
-/// <summary>Gives the skinned renderer the texture flipbook region of a mesh (ADR-0350), in texels.</summary>
+/// <summary>Gives the skinned renderer the texture flipbook region of a mesh (ADR-0396), in texels.</summary>
 internal interface ISkinnedMeshTextureRegionSource
 {
     /// <summary>
@@ -15,7 +15,7 @@ internal interface ISkinnedMeshTextureRegionSource
 }
 
 /// <summary>
-/// Writes the two texture flipbook constants of <c>skinEffect.fx</c> (ADR-0350) for one mesh draw: the region of
+/// Writes the two texture flipbook constants of <c>skinEffect.fx</c> (ADR-0396) for one mesh draw: the region of
 /// <paramref name="regions"/> converted to texture coordinates with the size of the mesh texture, or a region off (size 0)
 /// when there is none. Every skinned draw site calls it, so a mesh never inherits the region of the previous one.
 /// </summary>

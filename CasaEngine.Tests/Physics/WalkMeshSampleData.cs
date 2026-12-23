@@ -77,7 +77,7 @@ internal static class WalkMeshSampleData
     public const int LadderBottomPointId = 21;
     public const int LadderTopPointId = 22;
 
-    // The walk of the startup cutscene (ADR-0355): a FollowPath that takes the player from its start round the pit, up the ramp and
+    // The walk of the startup cutscene (ADR-0401): a FollowPath that takes the player from its start round the pit, up the ramp and
     // onto the plateau, a point a metre apart every half second. Each point after the first raises the step event, which the
     // script answers with the step sound. The root of the player is GroundOffset above the floor at each point.
 

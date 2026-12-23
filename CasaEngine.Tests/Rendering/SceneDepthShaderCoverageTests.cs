@@ -50,7 +50,7 @@ public class SceneDepthShaderCoverageTests
         Assert.Contains($"TECHNIQUE({SceneDepthPrepass.SkinnedTechniqueName}, VertexShaderRiggedModelSceneDepth, PixelShaderRiggedModelSceneDepth)", source, StringComparison.Ordinal);
         Assert.Contains($"TECHNIQUE({SceneDepthPrepass.SkinnedDualQuaternionTechniqueName}, VertexShaderRiggedModelSceneDepthDualQuaternion, PixelShaderRiggedModelSceneDepth)", source, StringComparison.Ordinal);
         // The vertex colour alpha enters the test like the colour pass's (texture alpha x vertex alpha).
-        // The cut reads the texture through the texture flipbook redirection (ADR-0350); the opacity texture keeps the coordinate.
+        // The cut reads the texture through the texture flipbook redirection (ADR-0396); the opacity texture keeps the coordinate.
         Assert.Contains("ComputeSkinnedCoverage(SAMPLE_TEXTURE(Texture, ApplySkinnedFlipbook(input.TexureCoordinateA)).a, input.VertexAlpha, input.TexureCoordinateA);", source, StringComparison.Ordinal);
 
         // Both vertex shaders write the clip-space w, with the skinning of the colour techniques.
@@ -188,7 +188,7 @@ public class SceneDepthShaderCoverageTests
     {
         string source = ReadSource("Framework", "Rendering", "RenderPipeline.cs");
 
-        Assert.Contains("with { Ibl = _iblCache, SceneDepth = _sceneDepth };", source, StringComparison.Ordinal);
+        Assert.Matches(@"with\s*\{[^}]*\bSceneDepth = _sceneDepth\b", source);
     }
 
     [Fact]

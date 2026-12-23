@@ -15,7 +15,7 @@ internal readonly struct SkinnedMaterialCoverage
 
     // Cached once (ADR-0292): the colour channel adds or reverse-subtracts the premultiplied source with
     // One/One, the alpha channel uses Add/Zero/One so the alpha of the target is kept.
-    private static readonly BlendState AdditiveBlendState = new()
+    internal static readonly BlendState AdditiveBlendState = new()
     {
         Name = "SkinnedMesh.Additive",
         ColorBlendFunction = BlendFunction.Add,
@@ -27,7 +27,7 @@ internal readonly struct SkinnedMaterialCoverage
     };
 
     // ReverseSubtract computes dst - src; BlendFunction.Subtract would compute src - dst.
-    private static readonly BlendState SubtractiveBlendState = new()
+    internal static readonly BlendState SubtractiveBlendState = new()
     {
         Name = "SkinnedMesh.Subtractive",
         ColorBlendFunction = BlendFunction.ReverseSubtract,
@@ -65,6 +65,7 @@ internal readonly struct SkinnedMaterialCoverage
     /// is not a source <c>BLEND</c> one, and <see cref="SourceBlendState"/> is the state of the mode the component asked for.
     /// </summary>
     public bool IsComponentBlend => _isComponentBlend;
+    internal bool WasBlend { get; }
 
     /// <summary>
     /// The blend state of a source <c>BLEND</c> material: <see cref="BlendState.AlphaBlend"/>, or the cached
@@ -72,7 +73,13 @@ internal readonly struct SkinnedMaterialCoverage
     /// (<see cref="IsComponentBlend"/>), the state of the mode of the component. All three expect
     /// a premultiplied shader output.
     /// </summary>
-    public BlendState SourceBlendState => _sourceBlendMode switch
+    public BlendState SourceBlendState => BlendStateOf(_sourceBlendMode);
+
+    /// <summary>
+    /// The cached blend state of a blend mode: <see cref="BlendState.AlphaBlend"/>, or the additive or subtractive state of ADR-0292.
+    /// All three expect a premultiplied shader output. Shared with the effect draw of a static model (ADR-0351).
+    /// </summary>
+    internal static BlendState BlendStateOf(RiggedMaterialBlendMode blendMode) => blendMode switch
     {
         RiggedMaterialBlendMode.Additive => AdditiveBlendState,
         RiggedMaterialBlendMode.Subtractive => SubtractiveBlendState,
@@ -86,7 +93,8 @@ internal readonly struct SkinnedMaterialCoverage
         Texture2D legacySourceTexture,
         Texture2D straightSourceTexture,
         RiggedMaterialBlendMode sourceBlendMode,
-        bool isComponentBlend = false)
+        bool isComponentBlend = false,
+        bool wasBlend = false)
     {
         _source = source;
         _override = materialOverride;
@@ -95,6 +103,7 @@ internal readonly struct SkinnedMaterialCoverage
         _straightSourceTexture = straightSourceTexture;
         _sourceBlendMode = sourceBlendMode;
         _isComponentBlend = isComponentBlend;
+        WasBlend = wasBlend;
     }
 
     public Texture2D ResolveColorTexture(Texture2D texture)
@@ -170,6 +179,7 @@ internal readonly struct SkinnedMaterialCoverage
 
         float sourceFactor = imported?.BaseColorFactor.W ?? 1.0f;
         var blendMode = sourceMode == Blend ? imported.BlendMode : RiggedMaterialBlendMode.Alpha;
+        bool wasBlend = sourceMode == Blend || overrideMode == Blend;
         bool isComponentBlend = false;
         if (componentBlendMode.HasValue)
         {
@@ -194,7 +204,8 @@ internal readonly struct SkinnedMaterialCoverage
             sourceTexture?.LegacyTexture,
             sourceTexture?.Texture,
             blendMode,
-            isComponentBlend);
+            isComponentBlend,
+            wasBlend);
     }
 
     public void Bind(ShaderWrapper shader, Texture2D fallback, RenderStats stats)

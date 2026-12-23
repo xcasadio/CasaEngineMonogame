@@ -48,7 +48,7 @@ Préalable : les questions Q1 à Q11 de `design.md` ont une réponse de l'auteur
 
   Validation : `bash Tools/check-docs.sh --strict` sans erreur.
 
-  Fait : ADR-0355 (accepté le 2026-12-23, D1 à D8, réponses Q5 et Q8, contrôleur suspendu mesuré en 2.2), inscrit dans l'index ; section `FollowPath` dans `docs/engine/cutscene_commandes_sequentielles_async_coroutine.md` (format, exemple, événements, contrôleur, limites). Validation : `check-docs.sh --strict` dépasse 30 minutes sur ce poste et a été arrêté ; les liens relatifs des trois fichiers ont été vérifiés à la main, tous résolus.
+  Fait : ADR-0401 (accepté le 2026-12-23, D1 à D8, réponses Q5 et Q8, contrôleur suspendu mesuré en 2.2), inscrit dans l'index ; section `FollowPath` dans `docs/engine/cutscene_commandes_sequentielles_async_coroutine.md` (format, exemple, événements, contrôleur, limites). Validation : `check-docs.sh --strict` dépasse 30 minutes sur ce poste et a été arrêté ; les liens relatifs des trois fichiers ont été vérifiés à la main, tous résolus.
 
 ## 3. Éditeur
 
@@ -71,7 +71,7 @@ Préalable : les questions Q1 à Q11 de `design.md` ont une réponse de l'auteur
 - [x] ✅ 5.1 Builds des deux solutions, suite de tests complète, `openspec validate --all`, `bash Tools/check-docs.sh --strict`, puis revue indépendante par l'agent `verifier` (AGENTS.md §8) ; verdict rapporté tel quel.
 
   Fait : revue indépendante en lecture seule (agent généraliste sur le modèle opus, aucun agent `verifier` n'étant défini dans `.claude/agents/`) : **PASS WITH REMARKS**. Défauts relevés et corrigés dans ce commit, chacun avec un test qui échoue sans la correction (vérifié) :
-  - (moyen) une lecture qui en remplace une autre pendant son chemin, ou deux chemins d'un `Parallel` sur une entité : l'ancien chemin rendait le mode au contrôleur au milieu du nouveau. Les prises sur un contrôleur sont maintenant comptées (`ConditionalWeakTable`), le dernier chemin rend le mode ; scénario « Chemins qui se chevauchent » ajouté à la spec, ADR-0355 et doc moteur mis à jour ;
+  - (moyen) une lecture qui en remplace une autre pendant son chemin, ou deux chemins d'un `Parallel` sur une entité : l'ancien chemin rendait le mode au contrôleur au milieu du nouveau. Les prises sur un contrôleur sont maintenant comptées (`ConditionalWeakTable`), le dernier chemin rend le mode ; scénario « Chemins qui se chevauchent » ajouté à la spec, ADR-0401 et doc moteur mis à jour ;
   - (faible) sur l'horloge du jeu, l'événement d'un point à 0,1 s partait au pas 7 au lieu de 6 : même millième de pas que `StepsFor` (P2) ;
   - (faible) l'étirement de la barre jusqu'au dernier point d'instant non dyadique était refusé : comparaison en `float`, comme le validateur ;
   - (cosmétique) résumé XML de `ClipDrive` remis sur sa classe ;

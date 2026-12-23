@@ -1,5 +1,6 @@
 using CasaEngine.Core.Serialization;
 using CasaEngine.Framework.Rendering.Depth;
+using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Rendering.ScreenEffects;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
@@ -134,6 +135,36 @@ public static class CutsceneAssetJsonSerializer
                 }
 
                 node["actions"] = SaveActions(repeatAction.Actions);
+                break;
+
+            case PlayEffectCutsceneActionData playEffectAction:
+                node["effect"] = playEffectAction.EffectAssetId.ToString();
+                if (!string.IsNullOrEmpty(playEffectAction.EntityName))
+                {
+                    node["entity"] = playEffectAction.EntityName;
+                }
+
+                if (!string.IsNullOrEmpty(playEffectAction.Bone))
+                {
+                    node["bone"] = playEffectAction.Bone;
+                }
+
+                if (playEffectAction.Offset != Vector3.Zero)
+                {
+                    node["offset"] = SaveVector3(playEffectAction.Offset);
+                }
+
+                // Each flag only when it leaves its default, so that a file without them is written back as it was.
+                if (!playEffectAction.Follow)
+                {
+                    node["follow"] = false;
+                }
+
+                if (!playEffectAction.Wait)
+                {
+                    node["wait"] = false;
+                }
+
                 break;
 
             case PlaySoundCutsceneActionData playSoundAction:
@@ -311,12 +342,34 @@ public static class CutsceneAssetJsonSerializer
                     node["entity"] = playCameraTrackAction.EntityName;
                 }
 
+                // ADR-0353 and ADR-0347: each key only when given, so a file without them is written back as it was.
+                if (!string.IsNullOrEmpty(playCameraTrackAction.TrackName))
+                {
+                    node["track"] = playCameraTrackAction.TrackName;
+                }
+
+                if (!string.IsNullOrEmpty(playCameraTrackAction.FollowName))
+                {
+                    node["follow"] = playCameraTrackAction.FollowName;
+                }
+
+                if (!string.IsNullOrEmpty(playCameraTrackAction.Bone))
+                {
+                    node["bone"] = playCameraTrackAction.Bone;
+                }
+
                 break;
 
             case StartCameraTrackCutsceneActionData startCameraTrackAction:
                 if (startCameraTrackAction.EntityName != null)
                 {
                     node["entity"] = startCameraTrackAction.EntityName;
+                }
+
+                // ADR-0353: only when given, so a file without it is written back as it was.
+                if (!string.IsNullOrEmpty(startCameraTrackAction.TrackName))
+                {
+                    node["track"] = startCameraTrackAction.TrackName;
                 }
 
                 break;
@@ -480,6 +533,11 @@ public static class CutsceneAssetJsonSerializer
 
                 node["offset"] = SaveVector3(moveByAction.Offset);
                 node["seconds"] = moveByAction.Seconds;
+                if (moveByAction.TurnDegrees != 0f)
+                {
+                    node["turn_degrees"] = moveByAction.TurnDegrees;
+                }
+
                 break;
 
             case FollowPathCutsceneActionData followPathAction:
@@ -495,6 +553,66 @@ public static class CutsceneAssetJsonSerializer
                 node["position"] = restoreTransformAction.Position;
                 node["rotation"] = restoreTransformAction.Rotation;
                 node["seconds"] = restoreTransformAction.Seconds;
+                break;
+
+            case FadeEntityCutsceneActionData fadeEntityAction:
+                if (fadeEntityAction.EntityName != null)
+                {
+                    node["entity"] = fadeEntityAction.EntityName;
+                }
+
+                if (fadeEntityAction.Opacity is { } fadeOpacity)
+                {
+                    node["opacity"] = fadeOpacity;
+                }
+
+                node["seconds"] = fadeEntityAction.Seconds;
+                if (fadeEntityAction.Blend is { } fadeBlend)
+                {
+                    node["blend"] = fadeBlend.ToString();
+                }
+
+                if (fadeEntityAction.Layering is { } fadeLayering)
+                {
+                    node["layering"] = fadeLayering.ToString();
+                }
+
+                break;
+
+            case CameraShotCutsceneActionData cameraShotAction:
+                if (cameraShotAction.EntityName != null)
+                {
+                    node["entity"] = cameraShotAction.EntityName;
+                }
+
+                if (cameraShotAction.Eye != null)
+                {
+                    node["eye"] = SaveCameraShotPoint(cameraShotAction.Eye);
+                }
+
+                if (cameraShotAction.Focus != null)
+                {
+                    node["focus"] = SaveCameraShotPoint(cameraShotAction.Focus);
+                }
+
+                if (!cameraShotAction.Wait)
+                {
+                    node["wait"] = false;
+                }
+
+                break;
+
+            case SetVisibleCutsceneActionData setVisibleAction:
+                if (setVisibleAction.EntityName != null)
+                {
+                    node["entity"] = setVisibleAction.EntityName;
+                }
+
+                if (setVisibleAction.Visible is { } visible)
+                {
+                    node["visible"] = visible;
+                }
+
                 break;
 
             case PlayVideoCutsceneActionData playVideoAction:
@@ -552,6 +670,7 @@ public static class CutsceneAssetJsonSerializer
                 TimeoutSeconds = node["timeout_seconds"]?.GetSingle() ?? 0f,
             },
             CutsceneActionTypes.PlaySound => LoadPlaySound(node),
+            CutsceneActionTypes.PlayEffect => LoadPlayEffect(node),
             CutsceneActionTypes.PlayMusic => LoadPlayMusic(node),
             CutsceneActionTypes.StopMusic => new StopMusicCutsceneActionData
             {
@@ -589,8 +708,25 @@ public static class CutsceneAssetJsonSerializer
             CutsceneActionTypes.MoveBy => LoadMoveBy(node),
             CutsceneActionTypes.FollowPath => LoadFollowPath(node),
             CutsceneActionTypes.RestoreTransform => LoadRestoreTransform(node),
+            CutsceneActionTypes.SetVisible => LoadSetVisible(node),
+            CutsceneActionTypes.FadeEntity => LoadFadeEntity(node),
+            CutsceneActionTypes.CameraShot => LoadCameraShot(node),
             _ => new UnknownCutsceneActionData(actionType)
         };
+    }
+
+    private static PlayEffectCutsceneActionData LoadPlayEffect(JObject node)
+    {
+        var action = new PlayEffectCutsceneActionData
+        {
+            EffectAssetId = node["effect"] is { } idNode ? idNode.GetGuid() : Guid.Empty,
+        };
+        action.EntityName = ReadString(node, "entity", action.FormatErrors);
+        action.Bone = ReadString(node, "bone", action.FormatErrors);
+        action.Offset = ReadVector3(node, "offset", action.FormatErrors) ?? Vector3.Zero;
+        action.Follow = ReadBoolean(node, "follow", action.FormatErrors) ?? true;
+        action.Wait = ReadBoolean(node, "wait", action.FormatErrors) ?? true;
+        return action;
     }
 
     private static PlaySoundCutsceneActionData LoadPlaySound(JObject node)
@@ -778,6 +914,9 @@ public static class CutsceneAssetJsonSerializer
     {
         var action = new PlayCameraTrackCutsceneActionData();
         action.EntityName = ReadString(node, "entity", action.FormatErrors);
+        action.TrackName = ReadString(node, "track", action.FormatErrors);
+        action.FollowName = ReadString(node, "follow", action.FormatErrors);
+        action.Bone = ReadString(node, "bone", action.FormatErrors);
         return action;
     }
 
@@ -785,6 +924,7 @@ public static class CutsceneAssetJsonSerializer
     {
         var action = new StartCameraTrackCutsceneActionData();
         action.EntityName = ReadString(node, "entity", action.FormatErrors);
+        action.TrackName = ReadString(node, "track", action.FormatErrors);
         return action;
     }
 
@@ -845,12 +985,310 @@ public static class CutsceneAssetJsonSerializer
         return action;
     }
 
+    private static JObject SaveCameraShotPoint(CameraShotPointData point)
+    {
+        // ADR-0355: each key only when it differs from its default, so a point is written back as it was read.
+        var node = new JObject();
+        if (point.Position is { } position)
+        {
+            node["position"] = SaveVector3(position);
+        }
+
+        if (point.Target != null)
+        {
+            node["target"] = point.Target;
+        }
+
+        if (point.Targets.Count > 0)
+        {
+            node["targets"] = new JArray(point.Targets);
+        }
+
+        if (point.Bone != null)
+        {
+            node["bone"] = point.Bone;
+        }
+
+        if (point.RelativeTo == CameraShotRelativePoint.Focus)
+        {
+            node["relative_to"] = "focus";
+        }
+
+        if (point.Offset != Vector3.Zero)
+        {
+            node["offset"] = SaveVector3(point.Offset);
+        }
+
+        if (!point.Follow)
+        {
+            node["follow"] = false;
+        }
+
+        if (!point.AnchorHeight)
+        {
+            node["anchor_height"] = false;
+        }
+
+        if (point.OffsetScaleParameters.Count > 0)
+        {
+            node["offset_scale"] = new JArray(point.OffsetScaleParameters);
+        }
+
+        if (point.OffsetTurnParameter != null)
+        {
+            node["offset_turn_degrees"] = point.OffsetTurnParameter;
+        }
+
+        if (point.OffsetAddParameters.Count > 0)
+        {
+            node["offset_add"] = new JArray(point.OffsetAddParameters);
+        }
+
+        if (!point.Orbit.IsDefault)
+        {
+            node["orbit"] = SaveCameraShotOrbit(point.Orbit);
+        }
+
+        var blend = new JObject();
+        CameraShotTransitionData transition = point.Transition;
+        if (transition.Curve != CameraShotCurve.Cut)
+        {
+            blend["curve"] = SaveCameraShotCurve(transition.Curve);
+        }
+
+        if (transition.Seconds != 0f)
+        {
+            blend["seconds"] = transition.Seconds;
+        }
+
+        if (transition.HalfLifeSeconds != 0f)
+        {
+            blend["half_life_seconds"] = transition.HalfLifeSeconds;
+        }
+
+        if (transition.Tolerance != CameraShotBlend.DefaultTolerance)
+        {
+            blend["tolerance"] = transition.Tolerance;
+        }
+
+        if (blend.Count > 0)
+        {
+            node["blend"] = blend;
+        }
+
+        return node;
+    }
+
+    private static JObject SaveCameraShotOrbit(CameraShotOrbitData orbit)
+    {
+        // ADR-0387: each key only when it differs from its default, like the other keys of a point.
+        var node = new JObject();
+        if (orbit.Degrees != 0f)
+        {
+            node["degrees"] = orbit.Degrees;
+        }
+
+        if (orbit.Radius != 0f)
+        {
+            node["radius"] = orbit.Radius;
+        }
+
+        if (orbit.Height != 0f)
+        {
+            node["height"] = orbit.Height;
+        }
+
+        if (orbit.DegreesPerSecond != 0f)
+        {
+            node["degrees_per_second"] = orbit.DegreesPerSecond;
+        }
+
+        if (orbit.RadiusPerSecond != 0f)
+        {
+            node["radius_per_second"] = orbit.RadiusPerSecond;
+        }
+
+        if (orbit.HeightPerSecond != 0f)
+        {
+            node["height_per_second"] = orbit.HeightPerSecond;
+        }
+
+        if (orbit.Seconds != 0f)
+        {
+            node["seconds"] = orbit.Seconds;
+        }
+
+        if (orbit.HoldAtEnd)
+        {
+            node["hold_at_end"] = true;
+        }
+
+        return node;
+    }
+
+    private static string SaveCameraShotCurve(CameraShotCurve curve)
+    {
+        return curve switch
+        {
+            CameraShotCurve.Linear => "linear",
+            CameraShotCurve.Ease => "ease",
+            CameraShotCurve.Damp => "damp",
+            _ => "cut",
+        };
+    }
+
+    private static CameraShotCutsceneActionData LoadCameraShot(JObject node)
+    {
+        var action = new CameraShotCutsceneActionData();
+        action.EntityName = ReadString(node, "entity", action.FormatErrors);
+        action.Eye = ReadCameraShotPoint(node, "eye", action.FormatErrors);
+        action.Focus = ReadCameraShotPoint(node, "focus", action.FormatErrors);
+        action.Wait = ReadBoolean(node, "wait", action.FormatErrors) ?? true;
+        return action;
+    }
+
+    /// <summary>
+    /// An object with the keys of <see cref="CameraShotPointData"/>; anything else is a format error. Format errors of the
+    /// point are copied to <paramref name="errors"/> under <c>key.name</c>, with the message starting by that same name.
+    /// </summary>
+    private static CameraShotPointData ReadCameraShotPoint(JObject node, string key, Dictionary<string, string> errors)
+    {
+        if (node[key] is not { } value)
+        {
+            return null;
+        }
+
+        if (value is not JObject pointNode)
+        {
+            errors[key] = $"{key} must be an object, but is {value.ToString(Newtonsoft.Json.Formatting.None)}.";
+            return new CameraShotPointData();
+        }
+
+        var point = new CameraShotPointData();
+        Dictionary<string, string> local = point.FormatErrors;
+        point.Position = ReadVector3(pointNode, "position", local);
+        point.Target = ReadString(pointNode, "target", local);
+        point.Bone = ReadString(pointNode, "bone", local);
+        ReadStringList(pointNode, "targets", point.Targets, local);
+        point.RelativeTo = ReadCameraShotRelativePoint(pointNode, local);
+        point.Offset = ReadVector3(pointNode, "offset", local) ?? Vector3.Zero;
+        point.Follow = ReadBoolean(pointNode, "follow", local) ?? true;
+        point.AnchorHeight = ReadBoolean(pointNode, "anchor_height", local) ?? true;
+        ReadStringList(pointNode, "offset_scale", point.OffsetScaleParameters, local);
+        point.OffsetTurnParameter = ReadString(pointNode, "offset_turn_degrees", local);
+        ReadStringList(pointNode, "offset_add", point.OffsetAddParameters, local);
+        ReadCameraShotOrbit(pointNode, point.Orbit, local);
+        ReadCameraShotTransition(pointNode, point.Transition, local);
+
+        foreach (KeyValuePair<string, string> error in local)
+        {
+            errors[$"{key}.{error.Key}"] = $"{key}.{error.Value}";
+        }
+
+        return point;
+    }
+
+    /// <summary><c>"focus"</c> (ADR-0387); anything else is a format error, a missing key reads as none.</summary>
+    private static CameraShotRelativePoint ReadCameraShotRelativePoint(JObject pointNode, Dictionary<string, string> errors)
+    {
+        if (pointNode["relative_to"] is not { } value)
+        {
+            return CameraShotRelativePoint.None;
+        }
+
+        if (value is { Type: JTokenType.String } && value.GetString() == "focus")
+        {
+            return CameraShotRelativePoint.Focus;
+        }
+
+        errors["relative_to"] = $"relative_to must be \"focus\", but is {value.ToString(Newtonsoft.Json.Formatting.None)}.";
+        return CameraShotRelativePoint.None;
+    }
+
+    /// <summary>The <c>orbit</c> object of a point (ADR-0387); its format errors are named <c>orbit.key</c>.</summary>
+    private static void ReadCameraShotOrbit(JObject pointNode, CameraShotOrbitData orbit, Dictionary<string, string> errors)
+    {
+        if (pointNode["orbit"] is not { } value)
+        {
+            return;
+        }
+
+        if (value is not JObject orbitNode)
+        {
+            errors["orbit"] = $"orbit must be an object, but is {value.ToString(Newtonsoft.Json.Formatting.None)}.";
+            return;
+        }
+
+        var orbitErrors = new Dictionary<string, string>();
+        orbit.Degrees = ReadNumber(orbitNode, "degrees", orbitErrors) ?? 0f;
+        orbit.Radius = ReadNumber(orbitNode, "radius", orbitErrors) ?? 0f;
+        orbit.Height = ReadNumber(orbitNode, "height", orbitErrors) ?? 0f;
+        orbit.DegreesPerSecond = ReadNumber(orbitNode, "degrees_per_second", orbitErrors) ?? 0f;
+        orbit.RadiusPerSecond = ReadNumber(orbitNode, "radius_per_second", orbitErrors) ?? 0f;
+        orbit.HeightPerSecond = ReadNumber(orbitNode, "height_per_second", orbitErrors) ?? 0f;
+        orbit.Seconds = ReadNumber(orbitNode, "seconds", orbitErrors) ?? 0f;
+        orbit.HoldAtEnd = ReadBoolean(orbitNode, "hold_at_end", orbitErrors) ?? false;
+
+        foreach (KeyValuePair<string, string> error in orbitErrors)
+        {
+            errors[$"orbit.{error.Key}"] = $"orbit.{error.Value}";
+        }
+    }
+
+    private static void ReadCameraShotTransition(JObject pointNode, CameraShotTransitionData transition, Dictionary<string, string> errors)
+    {
+        if (pointNode["blend"] is not { } value)
+        {
+            return;
+        }
+
+        if (value is not JObject blendNode)
+        {
+            errors["blend"] = $"blend must be an object, but is {value.ToString(Newtonsoft.Json.Formatting.None)}.";
+            return;
+        }
+
+        var blendErrors = new Dictionary<string, string>();
+        if (blendNode["curve"] is { } curveValue)
+        {
+            string curveName = curveValue.Type == JTokenType.String ? curveValue.GetString() : null;
+            switch (curveName)
+            {
+                case "cut":
+                    transition.Curve = CameraShotCurve.Cut;
+                    break;
+                case "linear":
+                    transition.Curve = CameraShotCurve.Linear;
+                    break;
+                case "ease":
+                    transition.Curve = CameraShotCurve.Ease;
+                    break;
+                case "damp":
+                    transition.Curve = CameraShotCurve.Damp;
+                    break;
+                default:
+                    blendErrors["curve"] = $"curve must be one of cut, linear, ease, damp, but is {curveValue.ToString(Newtonsoft.Json.Formatting.None)}.";
+                    break;
+            }
+        }
+
+        transition.Seconds = ReadNumber(blendNode, "seconds", blendErrors) ?? 0f;
+        transition.HalfLifeSeconds = ReadNumber(blendNode, "half_life_seconds", blendErrors) ?? 0f;
+        transition.Tolerance = ReadNumber(blendNode, "tolerance", blendErrors) ?? CameraShotBlend.DefaultTolerance;
+
+        foreach (KeyValuePair<string, string> error in blendErrors)
+        {
+            errors[$"blend.{error.Key}"] = $"blend.{error.Value}";
+        }
+    }
+
     private static MoveByCutsceneActionData LoadMoveBy(JObject node)
     {
         var action = new MoveByCutsceneActionData();
         action.EntityName = ReadString(node, "entity", action.FormatErrors);
         action.Offset = ReadVector3(node, "offset", action.FormatErrors) ?? Vector3.Zero;
         action.Seconds = ReadNumber(node, "seconds", action.FormatErrors) ?? 0f;
+        action.TurnDegrees = ReadNumber(node, "turn_degrees", action.FormatErrors) ?? 0f;
         return action;
     }
 
@@ -972,6 +1410,25 @@ public static class CutsceneAssetJsonSerializer
         action.Position = ReadBoolean(node, "position", action.FormatErrors) ?? true;
         action.Rotation = ReadBoolean(node, "rotation", action.FormatErrors) ?? true;
         action.Seconds = ReadNumber(node, "seconds", action.FormatErrors) ?? 0f;
+        return action;
+    }
+
+    private static SetVisibleCutsceneActionData LoadSetVisible(JObject node)
+    {
+        var action = new SetVisibleCutsceneActionData();
+        action.EntityName = ReadString(node, "entity", action.FormatErrors);
+        action.Visible = ReadBoolean(node, "visible", action.FormatErrors);
+        return action;
+    }
+
+    private static FadeEntityCutsceneActionData LoadFadeEntity(JObject node)
+    {
+        var action = new FadeEntityCutsceneActionData();
+        action.EntityName = ReadString(node, "entity", action.FormatErrors);
+        action.Opacity = ReadNumber(node, "opacity", action.FormatErrors);
+        action.Seconds = ReadNumber(node, "seconds", action.FormatErrors) ?? 0f;
+        action.Blend = ReadEnum<RiggedMaterialBlendMode>(node, "blend", action.FormatErrors);
+        action.Layering = ReadEnum<SkinnedBlendLayering>(node, "layering", action.FormatErrors);
         return action;
     }
 

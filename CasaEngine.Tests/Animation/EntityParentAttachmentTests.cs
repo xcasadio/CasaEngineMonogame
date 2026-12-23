@@ -11,7 +11,7 @@ using static CasaEngine.Tests.Animation.BoneAttachmentTestRig;
 namespace CasaEngine.Tests.Animation;
 
 /// <summary>
-/// ADR-0354: a child entity that names a bone attachment of its parent is placed by it instead of the root of the parent; a
+/// ADR-0400: a child entity that names a bone attachment of its parent is placed by it instead of the root of the parent; a
 /// name that matches nothing fails its entry; without a name nothing changes.
 /// </summary>
 public class EntityParentAttachmentTests

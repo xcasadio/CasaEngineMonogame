@@ -27,6 +27,8 @@ public sealed class EngineRuntimeContext
 
     internal MaterialAuthoringAssetCache MaterialAuthoringCache { get; set; }
 
+    internal Action<Scene.World.World>? WorldContentLoaded { get; set; }
+
     public IUIViewRuntimeFactory UIViewRuntimeFactory { get; set; }
 
     public IUICompositionService UICompositionService { get; set; }

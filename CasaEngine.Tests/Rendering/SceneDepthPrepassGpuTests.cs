@@ -1485,7 +1485,7 @@ public partial class SceneDepthPrepassGpuTests
                 for (int i = 0; i < 64; i++)
                 {
                     renderer.AddMesh(allocationModel, Matrix.Identity, pose, SkinningModeSelection.LinearBlend);
-                    long before = GC.GetAllocatedBytesForCurrentThread();
+                    long before = AllocationWindow.Start();
                     renderer.Flush(in frame, rig.Stats);
                     allocated += GC.GetAllocatedBytesForCurrentThread() - before;
                 }
@@ -2191,7 +2191,7 @@ public partial class SceneDepthPrepassGpuTests
                 {
                     staticRenderer.AddMesh(staticMesh, staticWorld, Matrix.Identity);
                     skinnedRenderer.AddMesh(model, Matrix.Identity, pose, SkinningModeSelection.LinearBlend);
-                    long before = GC.GetAllocatedBytesForCurrentThread();
+                    long before = AllocationWindow.Start();
                     if (shared)
                     {
                         DefaultViewPipeline.FlushRenderers(rig.Device, view, in frame, renderers);

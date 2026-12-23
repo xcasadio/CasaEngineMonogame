@@ -217,7 +217,6 @@ public sealed class ManualClockCutsceneDirectorTests
         new PlayVideoCutsceneActionData { Target = "video" },
         new PlayVideoSpriteCutsceneActionData { EntityName = "Actor" },
         new StartVideoSpriteCutsceneActionData { EntityName = "Actor" },
-        new PlayCameraTrackCutsceneActionData { EntityName = "Actor" },
         new StartCameraTrackCutsceneActionData { EntityName = "Actor" },
         new MoveSpriteCutsceneActionData { EntityName = "Actor" },
         new TintSpriteCutsceneActionData { EntityName = "Actor" },
@@ -244,6 +243,33 @@ public sealed class ManualClockCutsceneDirectorTests
         Assert.Equal(CutsceneRuntimeState.Invalid, snapshot.State);
         Assert.Contains(snapshot.ValidationMessages, message => message.Path == "root_action.actions[1]" && message.Message.Contains("game-driven clock", StringComparison.Ordinal) && message.Message.Contains(action.Type, StringComparison.Ordinal));
         Assert.DoesNotContain(world.CutsceneDirector.GetDebugSnapshot().ValidationMessages, message => message.Message.Contains("game-driven clock", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AStartCameraTrack_IsRefusedUnderAManualDirector_WithTheReasonThatTheTrackOutlivesTheCutscene()
+    {
+        var world = new World();
+        CutsceneDirector manual = world.RuntimeSystems.CreateCutsceneDirector(Rate);
+
+        manual.Play(new CutsceneAsset { Name = "Start", RootAction = new StartCameraTrackCutsceneActionData { EntityName = "Actor" } });
+
+        CutsceneValidationMessage message = Assert.Single(manual.GetDebugSnapshot().ValidationMessages);
+        Assert.Equal("root_action", message.Path);
+        Assert.Contains("StartCameraTrack", message.Message, StringComparison.Ordinal);
+        Assert.Contains("camera track outlives the cutscene", message.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("advances on the world's updates", message.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void APlayCameraTrack_IsNotRefusedUnderAManualDirector_ADirectorOfStepsPosesTheTrack()
+    {
+        var world = new World();
+        CutsceneDirector manual = world.RuntimeSystems.CreateCutsceneDirector(Rate);
+
+        manual.Play(new CutsceneAsset { Name = "Track", RootAction = new PlayCameraTrackCutsceneActionData { EntityName = "Actor" } });
+
+        Assert.Equal(CutsceneRuntimeState.Playing, manual.GetDebugSnapshot().State);
+        Assert.Empty(manual.GetDebugSnapshot().ValidationMessages);
     }
 
     [Fact]

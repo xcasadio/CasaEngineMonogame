@@ -45,8 +45,9 @@ internal sealed class EditorPlaySessionController : IEditorPlaySessionController
             return false;
         }
 
+        var playWorld = EditorWorldPlaySnapshot.CreatePlayWorld(editWorld);
         _editWorld = editWorld;
-        _playWorld = EditorWorldPlaySnapshot.CreatePlayWorld(editWorld);
+        _playWorld = playWorld;
 
         // The edit world sleeps from the moment it is set aside, before the play world takes its place: only one world
         // has an active listener, and the voices and registrations of the edit world are given back.

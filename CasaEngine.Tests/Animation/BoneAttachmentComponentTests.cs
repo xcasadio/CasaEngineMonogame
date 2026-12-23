@@ -9,7 +9,7 @@ using static CasaEngine.Tests.Animation.BoneAttachmentTestRig;
 namespace CasaEngine.Tests.Animation;
 
 /// <summary>
-/// ADR-0353: a <see cref="BoneAttachmentComponent"/> under a skinned mesh follows a bone in the current pose, its local offset
+/// ADR-0399: a <see cref="BoneAttachmentComponent"/> under a skinned mesh follows a bone in the current pose, its local offset
 /// is in the frame of the bone, what is under it follows it, its channels can be reduced to the position, an unknown bone and
 /// a mesh without pose leave it on the mesh, and reading its matrices allocates nothing.
 /// </summary>

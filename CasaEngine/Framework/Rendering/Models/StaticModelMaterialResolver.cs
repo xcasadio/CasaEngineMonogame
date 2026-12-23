@@ -76,6 +76,7 @@ public static class StaticModelMaterialResolver
         return new LitDiffuseMaterial
         {
             Name = $"{NormalizeSlotName(slotName)} [Missing Material]",
+            IsMissingStaticModelMaterial = true,
             DiffuseColor = Color.Magenta,
             EmissiveColor = new Vector3(0.1f, 0.0f, 0.1f),
             SpecularColor = Vector3.Zero,

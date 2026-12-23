@@ -1,0 +1,2111 @@
+using System.Globalization;
+using System.Text;
+using CasaEngine.Core.Logging;
+using CasaEngine.Framework.Animations;
+using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Cutscenes;
+using CasaEngine.Framework.Particles;
+using CasaEngine.Framework.Particles.Authoring;
+using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Framework.Scene.Entities;
+using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Scene.Interpolation;
+using CasaEngine.Framework.Scene.World;
+using Microsoft.Xna.Framework;
+
+namespace CasaEngine.Framework.Effects;
+
+/// <summary>
+/// A visual effect that is playing (ADR-0351): the elements of a <see cref="VisualEffectAsset"/> built in a world, each
+/// living from its start to its end, its tracks applied to the entity of the element at every step or every update.
+/// <para/>
+/// <b>Clock.</b> On a game-driven clock (<c>stepsPerSecond</c> above zero) the effect counts whole steps: it shows step 0 when it
+/// starts, and each <see cref="AdvanceStep"/> shows the next one; the time of step <c>k</c> is <c>k / stepsPerSecond</c> as a
+/// double, an instant within <see cref="EffectTrack.StepSnapSeconds"/> of a step counts as that step, and an element or an
+/// effect lives from its start inclusive to its end exclusive. Without a clock (<c>stepsPerSecond</c> zero) the effect follows the
+/// elapsed time it is given (<see cref="Advance"/>).
+/// <para/>
+/// <b>Allocation.</b> Everything is built when the effect starts (the entities, the particle instances, the tracks); advancing the
+/// effect allocates nothing.
+/// <para/>
+/// <b>Render clock (ADR-0378).</b> On a game-driven clock, a mesh or particles element whose anchor is drawn on a render
+/// interpolation clock is drawn at the render time of that clock: its root is interpolated with the bodies of the clock, its
+/// visibility and its draw values are drawn by step, and its entity lives one more commit after the end of its logic, so that
+/// its last step is drawn. Its logic does not change.
+/// </summary>
+public sealed class VisualEffectRuntime
+{
+    private const double InstantSnapSeconds = EffectTrack.StepSnapSeconds;
+
+    private readonly World _world;
+    private readonly VisualEffectAsset _asset;
+    private readonly int _stepsPerSecond;
+    private readonly string _label;
+    private readonly uint _seed;
+    private readonly Dictionary<string, float> _parameters = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Entity> _roles = new(StringComparer.Ordinal);
+    private readonly List<ElementState> _elements = new();
+    private readonly RenderInterpolationClock _directorClock;
+    private readonly List<EffectElementRenderState> _pendingReleases;
+    private readonly int _totalSteps;
+    private readonly BoneWalkState[] _walks;
+    private int _step;
+    private double _time;
+    private float _delta;
+    private bool _ended;
+
+    private VisualEffectRuntime(
+        World world,
+        VisualEffectAsset asset,
+        int stepsPerSecond,
+        int playToken,
+        string label,
+        uint seed,
+        RenderInterpolationClock directorClock,
+        List<EffectElementRenderState> pendingReleases)
+    {
+        _world = world;
+        _directorClock = directorClock;
+        _pendingReleases = pendingReleases;
+        _asset = asset;
+        _stepsPerSecond = stepsPerSecond;
+        PlayToken = playToken;
+        _label = label;
+        _seed = seed;
+        _walks = new BoneWalkState[asset.BoneWalks.Count];
+        if (stepsPerSecond > 0)
+        {
+            // The steps k that live: k / c < duration, an instant within the snap of a step being that step.
+            _totalSteps = (int)Math.Max(1.0, Math.Ceiling(asset.DurationSeconds * stepsPerSecond - InstantSnapSeconds * stepsPerSecond));
+        }
+    }
+
+    /// <summary>The identifier the director gave this effect, positive; 0 for an effect that no director holds.</summary>
+    public int Id { get; internal set; }
+
+    /// <summary>The asset this effect plays.</summary>
+    public VisualEffectAsset Asset => _asset;
+
+    /// <summary>True once the effect ended, by reaching its duration or by <see cref="Stop"/>: its elements are gone.</summary>
+    public bool IsEnded => _ended;
+
+    /// <summary>The steps per second of the game-driven clock the effect counts, or 0 when it follows elapsed time.</summary>
+    public int StepsPerSecond => _stepsPerSecond;
+
+    /// <summary>The step the effect shows, from 0 (a game-driven clock only).</summary>
+    public int StepIndex => _step;
+
+    /// <summary>The number of steps an effect on a game-driven clock shows before it ends (0 without a clock).</summary>
+    public int TotalSteps => _totalSteps;
+
+    /// <summary>
+    /// The seed of the random stream of the bone walk at <paramref name="walkIndex"/> in <see cref="VisualEffectAsset.BoneWalks"/>
+    /// (ADR-0385): the seed of the play mixed with the index of the walk, so that the streams of the particles (seed of the play
+    /// plus element index) do not change.
+    /// </summary>
+    public static uint GetBoneWalkSeed(uint seed, int walkIndex) => unchecked(seed ^ ((uint)(walkIndex + 1) * 0x9E3779B9u));
+
+    /// <summary>
+    /// The joint the anchor of the element at <paramref name="elementIndex"/> drew from its bone walk (ADR-0385), with its rank in
+    /// the candidates of the walk. False when the element names no walk or has not drawn yet.
+    /// </summary>
+    public bool TryGetDrawnBone(int elementIndex, out string jointName, out int rank)
+    {
+        jointName = null;
+        rank = -1;
+        if ((uint)elementIndex >= (uint)_elements.Count || _elements[elementIndex].Anchor is not { BoneDrawn: true } anchor)
+        {
+            return false;
+        }
+
+        jointName = anchor.Sources[0].Skeleton.GetJoint(anchor.Sources[0].Joint).Name;
+        rank = anchor.DrawnRank;
+        return true;
+    }
+
+    /// <summary>The time the effect shows, in seconds: <c>step / stepsPerSecond</c> on a game-driven clock.</summary>
+    public double ElapsedSeconds => _stepsPerSecond > 0 ? _step / (double)_stepsPerSecond : _time;
+
+    /// <summary>The seed of the random draws of this play: the seed of the asset, or the play parameter <c>seed</c>.</summary>
+    public uint Seed => _seed;
+
+    /// <summary>The value a play parameter has for this play (the supplied one, else the default of the asset), false for an undeclared name.</summary>
+    public bool TryGetParameter(string name, out float value) => _parameters.TryGetValue(name, out value);
+
+    /// <summary>The play of a cutscene that started this effect, or 0 for an effect the game started and no play owns.</summary>
+    internal int PlayToken { get; }
+
+    /// <summary>The number of mesh and particles elements drawn at the render time of a clock (ADR-0378).</summary>
+    internal int RenderClockElementCount { get; private set; }
+
+    /// <summary>True for an effect that started during the coroutines of the step the director is running: its first advance is the next step (P5).</summary>
+    internal bool SkipNextAdvance { get; set; }
+
+    /// <summary>The hold the effect keeps on its asset while it plays (ADR-0037), given back when it ends. Null when the caller owns the asset.</summary>
+    internal AssetHandle<VisualEffectAsset> AssetHandle { get; set; }
+
+    /// <summary>
+    /// True when the next <see cref="AdvanceStep"/> ends the effect: what a <c>wait</c> of the action <c>PlayEffect</c> waits for
+    /// on a game-driven clock, so that it ends on the step a <c>Wait</c> of the same duration ends.
+    /// </summary>
+    internal bool EndsOnNextStep => _stepsPerSecond > 0 && !_ended && AtOrAfter((_step + 1) / (double)_stepsPerSecond, _asset.DurationSeconds);
+
+    /// <summary>
+    /// Starts <paramref name="asset"/> in <paramref name="world"/>: checks the asset, resolves the roles and the anchors, builds
+    /// the entities of the elements (disabled and hidden), then shows the effect at its step 0 (or time 0). Returns null, with
+    /// the reason in <paramref name="failure"/>, when it cannot start; nothing of it is left in the world then.
+    /// </summary>
+    /// <param name="actionAnchor">The anchor of the elements that have none of their own, or null when there is none.</param>
+    /// <param name="roles">The entities of the <c>$role</c> references, copied. May be null.</param>
+    /// <param name="parameters">The play parameters, copied; the ones the asset does not declare are ignored. May be null.</param>
+    /// <param name="stepsPerSecond">The steps per second of the game-driven clock, or 0 to follow elapsed time.</param>
+    /// <param name="playToken">The play of a cutscene that owns this effect, or 0.</param>
+    /// <param name="directorClock">The render interpolation clock of the director, or null (ADR-0378).</param>
+    /// <param name="pendingReleases">
+    /// Where an element drawn on a clock waits, once its logic ended, for the commits that draw its last step; null when no
+    /// element may be drawn on a clock (an effect that follows elapsed time).
+    /// </param>
+    internal static VisualEffectRuntime Start(
+        World world,
+        VisualEffectAsset asset,
+        EffectAnchorData actionAnchor,
+        IReadOnlyDictionary<string, Entity> roles,
+        IReadOnlyDictionary<string, float> parameters,
+        int stepsPerSecond,
+        int playToken,
+        string label,
+        RenderInterpolationClock directorClock,
+        List<EffectElementRenderState> pendingReleases,
+        out string failure)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        ArgumentNullException.ThrowIfNull(asset);
+
+        VisualEffectValidationResult validation = asset.Validate();
+        if (!validation.IsValid)
+        {
+            failure = $"the visual effect '{label}' is not valid: {DescribeErrors(validation)}";
+            return null;
+        }
+
+        uint seed = asset.Seed;
+        if (parameters != null
+            && parameters.TryGetValue(VisualEffectValidator.SeedParameterName, out float seedValue)
+            && float.IsFinite(seedValue)
+            && seedValue >= 0f
+            && seedValue <= uint.MaxValue)
+        {
+            seed = (uint)MathF.Round(seedValue);
+        }
+
+        var effect = new VisualEffectRuntime(world, asset, stepsPerSecond, playToken, label, seed, directorClock, pendingReleases);
+        if (roles != null)
+        {
+            foreach (KeyValuePair<string, Entity> binding in roles)
+            {
+                effect._roles[binding.Key] = binding.Value;
+            }
+        }
+
+        for (int index = 0; index < asset.Parameters.Count; index++)
+        {
+            VisualEffectParameter parameter = asset.Parameters[index];
+            float value = parameter.DefaultValue;
+            if (parameters != null && parameters.TryGetValue(parameter.Name, out float supplied) && float.IsFinite(supplied))
+            {
+                value = supplied;
+            }
+
+            effect._parameters[parameter.Name] = value;
+        }
+
+        if (!effect.Build(actionAnchor, out failure) || !effect.TrySampleInitialPlacements(out failure))
+        {
+            effect.Discard();
+            return null;
+        }
+
+        effect.Apply();
+        failure = null;
+        return effect;
+    }
+
+    /// <summary>
+    /// Shows the next step of an effect on a game-driven clock: elements that start are activated, elements that end are removed,
+    /// the tracks are applied and the particles advance by one step. Does nothing for an effect that ended. Allocates nothing.
+    /// </summary>
+    internal void AdvanceStep()
+    {
+        if (_ended)
+        {
+            return;
+        }
+
+        _step++;
+        Apply();
+    }
+
+    /// <summary>
+    /// Shows the effect <paramref name="deltaSeconds"/> later, for an effect that follows elapsed time. Does nothing for an effect
+    /// that ended. Allocates nothing.
+    /// </summary>
+    internal void Advance(float deltaSeconds)
+    {
+        if (_ended)
+        {
+            return;
+        }
+
+        _delta = deltaSeconds;
+        _time += deltaSeconds;
+        Apply();
+    }
+
+    /// <summary>
+    /// Ends the effect now: the entities of its elements are destroyed, and the skinned meshes it touched get back the values they had,
+    /// except the properties of an element marked <c>keep_at_end</c>, which keep the value they reached. Does nothing twice.
+    /// </summary>
+    public void Stop()
+    {
+        if (_ended)
+        {
+            return;
+        }
+
+        End(deferDrawnElements: false);
+    }
+
+    /// <summary>
+    /// Ends the effect because the play that owns it completed: as <see cref="Stop"/>, except that an element drawn at the render
+    /// time of a clock is released once its last step was drawn (ADR-0378), as at the end of its own logic.
+    /// </summary>
+    internal void StopWithCompletedPlay()
+    {
+        if (_ended)
+        {
+            return;
+        }
+
+        End(deferDrawnElements: true);
+    }
+
+    private static string DescribeErrors(VisualEffectValidationResult validation)
+    {
+        var builder = new StringBuilder();
+        int count = Math.Min(validation.Errors.Count, 3);
+        for (int index = 0; index < count; index++)
+        {
+            if (index > 0)
+            {
+                builder.Append("; ");
+            }
+
+            builder.Append(validation.Errors[index].Path).Append(": ").Append(validation.Errors[index].Message);
+        }
+
+        if (validation.Errors.Count > count)
+        {
+            builder.Append(CultureInfo.InvariantCulture, $"; and {validation.Errors.Count - count} more");
+        }
+
+        return builder.ToString();
+    }
+
+    // ---- Building ----------------------------------------------------------------------------------------------
+
+    private bool Build(EffectAnchorData actionAnchor, out string failure)
+    {
+        Vector3 up = CutsceneActionCoroutineFactory.ResolveUp(_world);
+        for (int index = 0; index < _asset.Elements.Count; index++)
+        {
+            VisualEffectElement element = _asset.Elements[index];
+            var state = new ElementState(element, index)
+            {
+                Start = element.StartSeconds,
+                End = element.EndSeconds ?? _asset.DurationSeconds,
+            };
+            _elements.Add(state);
+            ResolveTracks(state);
+
+            string path = $"element {index} ({DescribeElement(element)})";
+            bool built;
+            switch (element)
+            {
+                case VisualEffectMeshElement mesh:
+                    built = BuildMesh(state, mesh, actionAnchor, up, path, out failure);
+                    break;
+                case VisualEffectParticlesElement particles:
+                    built = BuildParticles(state, particles, actionAnchor, up, path, out failure);
+                    break;
+                case VisualEffectBoundMeshesElement bound:
+                    built = BuildBound(state, bound, path, out failure);
+                    break;
+                case VisualEffectTrailElement trail:
+                    built = BuildTrail(state, trail, up, path, out failure);
+                    break;
+                default:
+                    failure = $"{path}: unknown element type.";
+                    built = false;
+                    break;
+            }
+
+            if (!built)
+            {
+                failure = $"effect '{_label}', {path}: {failure}";
+                return false;
+            }
+        }
+
+        failure = null;
+        return true;
+    }
+
+    private static string DescribeElement(VisualEffectElement element)
+    {
+        string type = element.Type switch
+        {
+            VisualEffectElementType.Mesh => "mesh",
+            VisualEffectElementType.Particles => "particles",
+            VisualEffectElementType.Trail => "trail",
+            _ => "bound_meshes",
+        };
+        return string.IsNullOrEmpty(element.Name) ? type : $"{type} '{element.Name}'";
+    }
+
+    private bool TrySampleInitialPlacements(out string failure)
+    {
+        // ADR-0385, R1: the bones of every element of step 0 are drawn here, in the order of the element indices, before any
+        // anchor of step 0 is read; the elements of later steps draw at their activation.
+        foreach (ElementState state in _elements)
+        {
+            if (state.Anchor is { Walk: not null } drawn && AtOrAfter(0.0, state.Start))
+            {
+                DrawBone(drawn);
+            }
+        }
+
+        foreach (ElementState state in _elements)
+        {
+            if (state.Anchor is not { HasExtendedPlacement: true } anchor || !AtOrAfter(0.0, state.Start))
+            {
+                continue;
+            }
+
+            if (state.VelocityFrame != null)
+            {
+                if (!ReadIndependentPlacement(state, starting: true, warn: false, out string readFailure))
+                {
+                    failure = $"effect '{_label}', element {state.Index} ({DescribeElement(state.Element)}): {readFailure}.";
+                    return false;
+                }
+            }
+            else if (!TryReadAnchor(state, out anchor.Last))
+            {
+                failure = $"effect '{_label}', element {state.Index} ({DescribeElement(state.Element)}): {anchor.ReadFailure}.";
+                return false;
+            }
+
+            anchor.HasLast = true;
+        }
+
+        failure = null;
+        return true;
+    }
+
+    private void ResolveTracks(ElementState state)
+    {
+        for (int index = 0; index < state.Element.Tracks.Count; index++)
+        {
+            VisualEffectPropertyTrack entry = state.Element.Tracks[index];
+            EffectTrack track = entry.Track;
+            float multiplier = 1f;
+            if (track.ScaleByParameter != null && _parameters.TryGetValue(track.ScaleByParameter, out float value))
+            {
+                multiplier = value;
+            }
+
+            switch (entry.Property)
+            {
+                case VisualEffectProperty.Scale:
+                    state.ScaleTrack = track;
+                    state.ScaleMultiplier = multiplier;
+                    break;
+                case VisualEffectProperty.Color:
+                    state.ColorTrack = track;
+                    state.ColorMultiplier = multiplier;
+                    break;
+                case VisualEffectProperty.Opacity:
+                    state.OpacityTrack = track;
+                    state.OpacityMultiplier = multiplier;
+                    break;
+                case VisualEffectProperty.TintColor:
+                    state.TintColorTrack = track;
+                    state.TintColorMultiplier = multiplier;
+                    break;
+                case VisualEffectProperty.TintAmount:
+                    state.TintAmountTrack = track;
+                    state.TintAmountMultiplier = multiplier;
+                    break;
+                case VisualEffectProperty.Blend:
+                    state.BlendTrack = track;
+                    break;
+                case VisualEffectProperty.Layering:
+                    state.LayeringTrack = track;
+                    break;
+                case VisualEffectProperty.Visible:
+                    state.VisibleTrack = track;
+                    break;
+                case VisualEffectProperty.Rotation:
+                    state.RotationTrack = track;
+                    state.RotationMultiplier = multiplier;
+                    break;
+                case VisualEffectProperty.DissolveAmount:
+                    state.DissolveAmountTrack = track;
+                    state.DissolveAmountMultiplier = multiplier;
+                    break;
+                case VisualEffectProperty.DissolveEdgeColor:
+                    state.DissolveEdgeColorTrack = track;
+                    state.DissolveEdgeColorMultiplier = multiplier;
+                    break;
+                case VisualEffectProperty.DissolveEdgeWidth:
+                    state.DissolveEdgeWidthTrack = track;
+                    state.DissolveEdgeWidthMultiplier = multiplier;
+                    break;
+            }
+        }
+    }
+
+    private bool BuildMesh(ElementState state, VisualEffectMeshElement mesh, EffectAnchorData actionAnchor, Vector3 up, string path, out string failure)
+    {
+        if (!BuildAnchor(state, mesh.Anchor ?? actionAnchor, up, path, out failure))
+        {
+            return false;
+        }
+
+        var draw = new StaticModelEffectDraw
+        {
+            BlendMode = mesh.Blend,
+            DoubleSided = mesh.DoubleSided,
+        };
+        var model = new StaticModelComponent
+        {
+            StaticModelAssetId = mesh.ModelAssetId,
+            EffectDraw = draw,
+        };
+        Vector3 rotation = mesh.RotationDegrees;
+        if (rotation != Vector3.Zero)
+        {
+            model.LocalOrientation = ComposeRotation(rotation);
+        }
+
+        state.BaseRotationDegrees = rotation;
+        state.ElementOrientation = model.LocalOrientation;
+        state.Flipbook = mesh.Flipbook;
+        state.Draw = draw;
+        state.Root = model;
+        if (!CreateEntity(state, model, path, out failure))
+        {
+            return false;
+        }
+
+        DrawOnRenderClock(state);
+        return true;
+    }
+
+    private bool BuildParticles(ElementState state, VisualEffectParticlesElement particles, EffectAnchorData actionAnchor, Vector3 up, string path, out string failure)
+    {
+        if (!BuildAnchor(state, particles.Anchor ?? actionAnchor, up, path, out failure))
+        {
+            return false;
+        }
+
+        if (particles.VelocityFrame is { } frame)
+        {
+            if (!BuildVelocityFrame(state, frame, out failure))
+            {
+                return false;
+            }
+
+            state.Anchor.RequireValidPlacement = true;
+        }
+
+        if (_world.Game?.AssetContentManager == null)
+        {
+            failure = "the world has no game to load the particle effect from.";
+            return false;
+        }
+
+        try
+        {
+            state.ParticleHandle = _world.Game.AssetContentManager.Acquire<ParticleEffectAsset>(particles.ParticleAssetId);
+        }
+        catch (Exception exception)
+        {
+            failure = $"the particle effect {particles.ParticleAssetId} cannot be loaded: {exception.Message}";
+            return false;
+        }
+
+        ParticleEffectAsset particleAsset = state.ParticleHandle.Asset;
+        var component = new ParticleSystemComponent { OwnerDriven = true, PlayOnStart = true };
+        component.SetParticleEffectAsset(particleAsset, _seed + (uint)state.Index);
+
+        // The component gives its own looping flag to every emitter: an emitter keeps the one its definition says.
+        for (int emitterIndex = 0; emitterIndex < component.RuntimeInstance.Emitters.Length; emitterIndex++)
+        {
+            var emitter = component.RuntimeInstance.Emitters[emitterIndex];
+            if (state.VelocityFrame != null && !emitter.IsEventTarget
+                && emitter.Definition.Simulation.SimulationSpace == ParticleSimulationSpace.Local)
+            {
+                failure = $"velocity_frame requires ordinary emitters to use World simulation space; particle effect "
+                    + $"{particles.ParticleAssetId}, emitter {emitterIndex} ('{emitter.Definition.Name}') uses Local.";
+                return false;
+            }
+
+            emitter.Looping = emitter.Definition.Looping;
+        }
+
+        if (particles.CameraOffsetParameter != null && _parameters.TryGetValue(particles.CameraOffsetParameter, out float cameraOffset))
+        {
+            component.RuntimeInstance.CameraOffsetOverride = cameraOffset;
+        }
+
+        state.Root = component;
+        state.Particles = component;
+        if (!CreateEntity(state, component, path, out failure))
+        {
+            return false;
+        }
+
+        DrawOnRenderClock(state);
+        return true;
+    }
+
+    // ADR-0380: a trail reads its own anchor (never the one of the action), and its ring of samples is allocated here, once.
+    private bool BuildTrail(ElementState state, VisualEffectTrailElement trail, Vector3 up, string path, out string failure)
+    {
+        if (trail.Anchor == null)
+        {
+            failure = "a trail element needs an anchor with a target.";
+            return false;
+        }
+
+        if (!BuildAnchor(state, trail.Anchor, up, path, out failure))
+        {
+            return false;
+        }
+
+        state.Trail = trail;
+        state.TrailSamples = new EffectTrailSamples(trail.MaxSamples, trail.SegmentLifetimeSeconds);
+
+        // The entity of the element stays at the identity: the corners of the ribbon are in world coordinates (C2).
+        var component = new EffectTrailComponent(trail, state.TrailSamples);
+        state.TrailComponent = component;
+        state.Root = component;
+        if (!CreateEntity(state, component, path, out failure))
+        {
+            return false;
+        }
+
+        // The root follows the clock as for the other elements, but the ribbon does not read it (C2).
+        DrawOnRenderClock(state);
+        return true;
+    }
+
+    // ADR-0378: a mesh, particles or trail element whose anchor resolves a render clock is drawn at the render time of that clock.
+    private void DrawOnRenderClock(ElementState state)
+    {
+        RenderInterpolationClock clock = ResolveRenderClock(state);
+        if (clock == null)
+        {
+            return;
+        }
+
+        var render = new EffectElementRenderState(_world, clock, this, state.Entity, state.Draw, state.Particles, state.TrailComponent)
+        {
+            ParticleHandle = state.ParticleHandle,
+        };
+        state.ParticleHandle = null;
+        state.Render = render;
+        if (state.Draw != null)
+        {
+            state.Draw.RenderState = render;
+        }
+
+        if (state.Particles != null)
+        {
+            state.Particles.EffectRenderState = render;
+        }
+
+        if (state.TrailComponent != null)
+        {
+            state.TrailComponent.EffectRenderState = render;
+        }
+
+        clock.Attach(render);
+        state.Root.AttachRenderInterpolation(clock);
+        RenderClockElementCount++;
+    }
+
+    /// <summary>
+    /// The render clock an element is drawn on (ADR-0378), resolved once: only on a game-driven clock; for an entity anchor, the
+    /// clock of its root or the first one found up its parent entities, else the clock of the director; for a fixed position,
+    /// the clock of the director; for several targets, their common clock, else the clock of the director with a warning. Null
+    /// when none is found. A velocity frame does not count.
+    /// </summary>
+    private RenderInterpolationClock ResolveRenderClock(ElementState state)
+    {
+        AnchorState anchor = state.Anchor;
+        if (_stepsPerSecond <= 0 || _pendingReleases == null || anchor == null)
+        {
+            return null;
+        }
+
+        if (anchor.HasFixed)
+        {
+            return _directorClock;
+        }
+
+        RenderInterpolationClock common = FindRenderClock(anchor.Sources[0]);
+        for (int index = 1; index < anchor.Sources.Length; index++)
+        {
+            if (!ReferenceEquals(FindRenderClock(anchor.Sources[index]), common))
+            {
+                string outcome = _directorClock != null ? "on the render clock of its director" : "at its logic state";
+                Logs.WriteWarning($"Visual effect '{_label}', element {state.Index} ({DescribeElement(state.Element)}): "
+                    + $"the anchor entities are not drawn on the same render clock; the element is drawn {outcome}.");
+                return _directorClock;
+            }
+        }
+
+        return common ?? _directorClock;
+    }
+
+    // The clock of the component, else of its parent components, else of the roots of the parent entities (as SharesRenderClock).
+    private static RenderInterpolationClock FindRenderClock(in CutsceneActionCoroutineFactory.SoundSource source)
+    {
+        SceneComponent component = (SceneComponent)source.Mesh ?? source.Entity.RootComponent;
+        while (component != null)
+        {
+            if (component.RenderInterpolationClock != null)
+            {
+                return component.RenderInterpolationClock;
+            }
+
+            component = component.Parent ?? component.Owner?.Parent?.RootComponent;
+        }
+
+        return null;
+    }
+
+    private bool CreateEntity(ElementState state, SceneComponent root, string path, out string failure)
+    {
+        var entity = new Entity { Name = $"Effect '{_label}' element {state.Index}", RootComponent = root };
+        entity.IsEnabled = false;
+        entity.IsVisible = false;
+        state.Entity = entity;
+        try
+        {
+            _world.AddRuntimeEntityImmediate(entity);
+        }
+        catch (Exception exception)
+        {
+            state.Entity = null;
+            failure = $"the entity of the element cannot enter the world: {exception.Message}";
+            return false;
+        }
+
+        failure = null;
+        return true;
+    }
+
+    private bool BuildBound(ElementState state, VisualEffectBoundMeshesElement bound, string path, out string failure)
+    {
+        if (!TryResolveTarget(bound.Target, bound.ChildPath, out Entity target, out failure))
+        {
+            return false;
+        }
+
+        var meshes = new List<SkinnedMeshComponent>();
+        CollectSkinnedMeshes(target.RootComponent, bound.ComponentNameFilter, meshes);
+        if (meshes.Count == 0)
+        {
+            string description = DescribeTarget(bound.Target, bound.ChildPath);
+            failure = bound.ComponentNameFilter == null
+                ? $"the entity {description} has no SkinnedMeshComponent."
+                : $"the entity {description} has no SkinnedMeshComponent named '{bound.ComponentNameFilter}'.";
+            return false;
+        }
+
+        state.Target = target;
+        state.TargetIsChild = bound.ChildPath != null;
+        state.Meshes = meshes.ToArray();
+        state.SavedOpacity = new float[meshes.Count];
+        state.SavedBaseTintColor = new Vector3[meshes.Count];
+        state.SavedBaseTintAmount = new float[meshes.Count];
+        state.SavedBlend = new (RiggedMaterialBlendMode?, bool)[meshes.Count];
+        state.SavedLayering = new SkinnedBlendLayering[meshes.Count];
+        state.SavedDissolve = new SkinnedDissolve[meshes.Count];
+        failure = null;
+        return true;
+    }
+
+    // The skinned meshes the entity carries: its root component and the scene components under it. The entities under it are
+    // other entities of the world and are not read.
+    private static void CollectSkinnedMeshes(SceneComponent component, string nameFilter, List<SkinnedMeshComponent> meshes)
+    {
+        if (component == null)
+        {
+            return;
+        }
+
+        if (component is SkinnedMeshComponent mesh && (nameFilter == null || string.Equals(mesh.Name, nameFilter, StringComparison.Ordinal)))
+        {
+            meshes.Add(mesh);
+        }
+
+        for (int index = 0; index < component.Children.Count; index++)
+        {
+            CollectSkinnedMeshes(component.Children[index], nameFilter, meshes);
+        }
+    }
+
+    private Entity ResolveEntity(string reference)
+    {
+        if (CutsceneRoles.IsRoleReference(reference))
+        {
+            return _roles.TryGetValue(CutsceneRoles.GetRoleName(reference), out Entity bound)
+                && bound != null
+                && CutsceneActionCoroutineFactory.IsEntityInWorld(_world, bound)
+                    ? bound
+                    : null;
+        }
+
+        return CutsceneActionCoroutineFactory.FindEntityByName(_world, reference);
+    }
+
+    private static string DescribeTarget(string reference, string childPath)
+        => childPath == null ? $"'{reference}'" : $"'{reference}' at child_path '{childPath}'";
+
+    private bool TryResolveTarget(string reference, string childPath, out Entity target, out string failure, bool isAnchor = false)
+    {
+        target = ResolveEntity(reference);
+        if (target == null)
+        {
+            failure = $"the {(isAnchor ? "anchor entity" : "entity")} '{reference}' was not found in the world"
+                + (childPath == null ? "." : $" for child_path '{childPath}'.");
+            return false;
+        }
+
+        if (childPath == null)
+        {
+            failure = null;
+            return true;
+        }
+
+        if (!EffectChildPath.TryResolve(target, reference, childPath, out target, out failure))
+        {
+            return false;
+        }
+
+        if (!IsChildInWorld(_world, target))
+        {
+            failure = $"entity '{reference}', child_path '{childPath}': descendant is not in the world.";
+            target = null;
+            return false;
+        }
+
+        failure = null;
+        return true;
+    }
+
+    private static bool IsChildInWorld(World world, Entity entity)
+    {
+        for (Entity current = entity; current != null; current = current.Parent)
+        {
+            if (current.ToBeRemoved || current.WorldPhase != EntityWorldPhase.Entered || !ReferenceEquals(current.World, world))
+            {
+                return false;
+            }
+
+            Entity parent = current.Parent;
+            if (parent == null)
+            {
+                return CutsceneActionCoroutineFactory.IsEntityInWorld(world, current);
+            }
+
+            bool found = false;
+            IReadOnlyList<Entity> children = parent.ChildList;
+            for (int index = 0; index < children.Count; index++)
+            {
+                if (ReferenceEquals(children[index], current))
+                {
+                    found = true;
+                    break;
+                }
+            }
+
+            if (!found)
+            {
+                return false;
+            }
+        }
+
+        return false;
+    }
+
+    private bool BuildAnchor(ElementState state, EffectAnchorData anchor, Vector3 up, string path, out string failure)
+    {
+        if (anchor == null)
+        {
+            failure = "the element has no anchor and the play gives none.";
+            return false;
+        }
+
+        if (anchor.ChildPath != null
+            && (anchor.Target == null || anchor.Position.HasValue || anchor.Targets.Count > 0
+                || !VisualEffectValidator.IsValidChildPath(anchor.ChildPath)))
+        {
+            failure = $"anchor target '{anchor.Target}', child_path '{anchor.ChildPath}': requires a single target and a valid relative child path.";
+            return false;
+        }
+
+        // ADR-0385: without a bone, the two options read the rigid axes of the root of the single target.
+        if (anchor.RequiresBonePose && !anchor.HasSingleTarget)
+        {
+            failure = "inherit_bone_rotation and offset_in_bone_space need a single target, with or without a bone.";
+            return false;
+        }
+
+        if (VisualEffectValidator.GetBonePoseSampleError(anchor) is { } bonePoseSampleError)
+        {
+            failure = $"bone_pose_sample: {bonePoseSampleError}";
+            return false;
+        }
+
+        if (anchor.GroundHeight is { } height && !float.IsFinite(height))
+        {
+            failure = "ground_height must be a finite number.";
+            return false;
+        }
+
+        if (!CutsceneActionCoroutineFactory.TryResolveAnchorOffset(
+                anchor.Offset,
+                anchor.OffsetScaleParameters,
+                anchor.OffsetTurnParameter,
+                anchor.OffsetAddParameters,
+                anchor.OffsetInBoneSpace ? Vector3.Up : up,
+                _parameters.TryGetValue,
+                out Vector3 offset,
+                out string missingParameter))
+        {
+            failure = $"the play parameter '{missingParameter}' is not supplied.";
+            return false;
+        }
+
+        var anchorState = new AnchorState
+        {
+            Follow = anchor.Follow,
+            Offset = offset,
+            IsChild = anchor.ChildPath != null,
+            SampleStepStart = anchor.BonePoseSample == EffectBonePoseSample.StepStart,
+            InheritBoneRotation = anchor.InheritBoneRotation,
+            OffsetInBoneSpace = anchor.OffsetInBoneSpace,
+            GroundHeight = anchor.GroundHeight,
+        };
+        if (anchor.Position.HasValue)
+        {
+            anchorState.Fixed = anchor.Position.Value;
+            anchorState.HasFixed = true;
+            anchorState.Description = "the fixed position";
+        }
+        else
+        {
+            int count = anchor.Targets.Count > 0 ? anchor.Targets.Count : 1;
+            anchorState.Sources = new CutsceneActionCoroutineFactory.SoundSource[count];
+            for (int index = 0; index < count; index++)
+            {
+                string name = anchor.Targets.Count > 0 ? anchor.Targets[index] : anchor.Target;
+                if (!TryResolveTarget(name, anchor.ChildPath, out Entity entity, out failure, isAnchor: true))
+                {
+                    return false;
+                }
+
+                if (entity.RootComponent == null)
+                {
+                    failure = $"the anchor entity {DescribeTarget(name, anchor.ChildPath)} has no root component to read.";
+                    return false;
+                }
+
+                if (anchor.BoneWalk != null)
+                {
+                    if (!TryResolveBoneWalk(anchor, entity, out BoneWalkState walk, out failure))
+                    {
+                        return false;
+                    }
+
+                    // Read once its bone is drawn, when the element is activated.
+                    anchorState.Walk = walk;
+                    anchorState.Sources[index] = new CutsceneActionCoroutineFactory.SoundSource(entity, walk.Mesh, walk.Skeleton, walk.Candidates[0]);
+                }
+                else if (string.IsNullOrEmpty(anchor.Bone))
+                {
+                    anchorState.Sources[index] = new CutsceneActionCoroutineFactory.SoundSource(entity, null, null, -1);
+                }
+                else if (!CutsceneActionCoroutineFactory.TryGetJointSource("PlayEffect", entity, name, anchor.Bone, out anchorState.Sources[index], out failure))
+                {
+                    if (anchor.ChildPath != null)
+                    {
+                        failure = $"entity '{name}', child_path '{anchor.ChildPath}': {failure}";
+                    }
+
+                    return false;
+                }
+            }
+
+            if (anchor.Targets.Count > 0)
+            {
+                anchorState.Description = $"the anchor of the centre of {count} entities";
+            }
+            else
+            {
+                string description = DescribeTarget(anchor.Target, anchor.ChildPath);
+                anchorState.Description = anchor.BoneWalk != null
+                    ? $"the anchor bone drawn by bone walk '{anchor.BoneWalk}' of entity {description}"
+                    : string.IsNullOrEmpty(anchor.Bone)
+                        ? $"the anchor entity {description}"
+                        : $"the anchor bone '{anchor.Bone}' of entity {description}";
+            }
+        }
+
+        state.Anchor = anchorState;
+        failure = null;
+        return true;
+    }
+
+    // ADR-0385: a walk is resolved once, by the first anchor that names it; every anchor that names it shares its stream and its
+    // previous rank. The candidates are the skin bones sorted by palette index, or the named joints in their order.
+    private bool TryResolveBoneWalk(EffectAnchorData anchor, Entity entity, out BoneWalkState walk, out string failure)
+    {
+        walk = null;
+        int walkIndex = -1;
+        for (int index = 0; index < _asset.BoneWalks.Count; index++)
+        {
+            if (string.Equals(_asset.BoneWalks[index].Name, anchor.BoneWalk, StringComparison.Ordinal))
+            {
+                walkIndex = index;
+                break;
+            }
+        }
+
+        if (walkIndex < 0)
+        {
+            failure = $"bone_walk '{anchor.BoneWalk}' names no bone walk of the effect.";
+            return false;
+        }
+
+        VisualEffectBoneWalk data = _asset.BoneWalks[walkIndex];
+        if (anchor.Bone != null || !string.Equals(data.Target, anchor.Target, StringComparison.Ordinal)
+            || !string.Equals(data.ChildPath, anchor.ChildPath, StringComparison.Ordinal))
+        {
+            failure = $"bone_walk '{data.Name}' needs an anchor without bone, on the target and child_path of the walk.";
+            return false;
+        }
+
+        if (_walks[walkIndex] is { } resolved)
+        {
+            walk = resolved;
+            failure = null;
+            return true;
+        }
+
+        string target = DescribeTarget(data.Target, data.ChildPath);
+        SkinnedMeshComponent mesh = entity.RootComponent as SkinnedMeshComponent ?? entity.GetComponent<SkinnedMeshComponent>();
+        if (mesh?.CurrentModelPose?.Skeleton is not { } skeleton)
+        {
+            failure = $"bone walk '{data.Name}': entity {target} has no SkinnedMeshComponent with a skeleton to draw bones from.";
+            return false;
+        }
+
+        int[] candidates;
+        if (data.Bones == null)
+        {
+            var skin = new List<int>();
+            for (int joint = 0; joint < skeleton.Count; joint++)
+            {
+                if (skeleton.GetJoint(joint).SkinPaletteIndex >= 0)
+                {
+                    skin.Add(joint);
+                }
+            }
+
+            skin.Sort((left, right) => skeleton.GetJoint(left).SkinPaletteIndex.CompareTo(skeleton.GetJoint(right).SkinPaletteIndex));
+            candidates = skin.ToArray();
+        }
+        else
+        {
+            candidates = new int[data.Bones.Count];
+            for (int index = 0; index < candidates.Length; index++)
+            {
+                if (!skeleton.TryGetJointIndex(data.Bones[index], out candidates[index]))
+                {
+                    failure = $"bone walk '{data.Name}': joint '{data.Bones[index]}' was not found in the skeleton of entity {target}.";
+                    return false;
+                }
+            }
+        }
+
+        if (candidates.Length == 0)
+        {
+            failure = $"bone walk '{data.Name}': entity {target} has no skin bone to draw.";
+            return false;
+        }
+
+        walk = new BoneWalkState(data, mesh, skeleton, candidates, GetBoneWalkSeed(_seed, walkIndex));
+        _walks[walkIndex] = walk;
+        failure = null;
+        return true;
+    }
+
+    // ADR-0385: one draw per element, when it is activated (step 0 before the initial placements). Allocates nothing.
+    private static void DrawBone(AnchorState anchor)
+    {
+        BoneWalkState walk = anchor.Walk;
+        int count = walk.Candidates.Length;
+        int rank = walk.Data.Law == VisualEffectBoneWalkLaw.Uniform
+            ? walk.Random.NextInt(0, count - 1)
+            : (int)((walk.Previous + (long)walk.Random.NextInt(walk.Data.StepMin, walk.Data.StepMax ?? walk.Data.StepMin)) % count);
+        walk.Previous = rank;
+        CutsceneActionCoroutineFactory.SoundSource source = anchor.Sources[0];
+        anchor.Sources[0] = new CutsceneActionCoroutineFactory.SoundSource(source.Entity, walk.Mesh, walk.Skeleton, walk.Candidates[rank]);
+        anchor.DrawnRank = rank;
+        anchor.BoneDrawn = true;
+    }
+
+    private bool BuildVelocityFrame(ElementState state, EffectVelocityFrameData frame, out string failure)
+    {
+        if (!TryResolveTarget(frame.Target, frame.ChildPath, out Entity entity, out failure))
+        {
+            failure = $"velocity_frame: {failure}";
+            return false;
+        }
+
+        string target = DescribeTarget(frame.Target, frame.ChildPath);
+        if (entity.RootComponent == null)
+        {
+            failure = $"velocity_frame: entity {target} has no root component to read.";
+            return false;
+        }
+
+        var source = new CutsceneActionCoroutineFactory.SoundSource(entity, null, null, -1);
+        if (frame.Bone != null
+            && !CutsceneActionCoroutineFactory.TryGetJointSource("velocity_frame", entity, frame.Target, frame.Bone, out source, out failure))
+        {
+            failure = $"velocity_frame for entity {target}: {failure}";
+            return false;
+        }
+
+        string description = frame.Bone == null ? $"entity {target}" : $"bone '{frame.Bone}' of entity {target}";
+        state.VelocityFrame = new VelocityFrameState(source, frame.ChildPath != null, frame.Follow,
+            $"velocity_frame {description} cannot provide a valid rigid rotation");
+        failure = null;
+        return true;
+    }
+
+    // ---- Time ---------------------------------------------------------------------------------------------------
+
+    // True when time has reached the instant: an instant within the snap above the time counts as reached, so that an instant
+    // written as k / c is reached at the step k.
+    private static bool AtOrAfter(double time, double instant) => time >= instant - InstantSnapSeconds;
+
+    private Vector4 Evaluate(EffectTrack track, float multiplier)
+        => _stepsPerSecond > 0 ? track.EvaluateAtStep(_step, _stepsPerSecond, multiplier) : track.Evaluate(_time, multiplier);
+
+    private void Apply()
+    {
+        double time = ElapsedSeconds;
+        if (AtOrAfter(time, _asset.DurationSeconds))
+        {
+            End(deferDrawnElements: true);
+            return;
+        }
+
+        for (int index = 0; index < _elements.Count; index++)
+        {
+            UpdateElement(_elements[index], time);
+        }
+    }
+
+    private void UpdateElement(ElementState state, double time)
+    {
+        bool starting = state.Phase == ElementPhase.NotStarted;
+        if (starting)
+        {
+            if (!AtOrAfter(time, state.Start))
+            {
+                return;
+            }
+
+            state.Phase = ElementPhase.Active;
+            state.ActivationStep = _step;
+            state.ActivationTime = time;
+            if (state.Anchor is { Walk: not null, BoneDrawn: false } drawn)
+            {
+                DrawBone(drawn);
+            }
+
+            if (state.Element.Type == VisualEffectElementType.BoundMeshes)
+            {
+                ActivateBound(state);
+            }
+        }
+
+        if (state.Phase != ElementPhase.Active)
+        {
+            return;
+        }
+
+        if (AtOrAfter(time, state.End))
+        {
+            EndElement(state, restore: true, deferDrawnElement: true);
+            return;
+        }
+
+        if (state.TrailSamples != null)
+        {
+            if (starting)
+            {
+                state.Entity.IsVisible = true;
+                state.Entity.IsEnabled = true;
+            }
+
+            UpdateTrail(state, time);
+            ApplyTrail(state, time);
+            return;
+        }
+
+        bool shown = false;
+        if (state.Anchor != null)
+        {
+            bool hadPlacement = state.Anchor.HasLast;
+            if (!Place(state, starting))
+            {
+                return;
+            }
+
+            if (starting || (!hadPlacement && state.Anchor.HasExtendedPlacement))
+            {
+                state.Entity.IsVisible = true;
+                state.Entity.IsEnabled = true;
+                shown = true;
+                if (state.Render != null)
+                {
+                    state.Render.LogicVisible = true;
+                }
+            }
+        }
+
+        switch (state.Element.Type)
+        {
+            case VisualEffectElementType.Mesh:
+                ApplyMesh(state, time);
+                break;
+            case VisualEffectElementType.Particles:
+                ApplyParticles(state);
+                break;
+            default:
+                ApplyBound(state);
+                break;
+        }
+
+        if (shown && state.Render != null)
+        {
+            // Drawn from its first step, without gliding from where the element waited before it (ADR-0378).
+            state.Root.ResetInterpolation();
+        }
+    }
+
+    // ADR-0380: one sample per active step, the base and the tip placed in the rigid axes of the bone (or of the root). An unreadable
+    // anchor adds nothing, and the samples already taken keep ageing.
+    private void UpdateTrail(ElementState state, double time)
+    {
+        AnchorState anchor = state.Anchor;
+        bool read = anchor.TryReadRigidFrame(_world, out Vector3 position, out Quaternion rotation, out bool usedLogicalFallback);
+        if (usedLogicalFallback && !anchor.PoseFallbackWarned)
+        {
+            anchor.PoseFallbackWarned = true;
+            Logs.WriteWarning($"Visual effect '{_label}', element {state.Index} ({DescribeElement(state.Element)}): "
+                + "bone_pose_sample step_start has no valid driven clip sample; using the current logical pose.");
+        }
+
+        if (!read)
+        {
+            if (!anchor.LostWarned)
+            {
+                anchor.LostWarned = true;
+                Logs.WriteWarning($"Visual effect '{_label}', element {state.Index} ({DescribeElement(state.Element)}): "
+                    + $"{anchor.ReadFailure}; the trail adds no sample until it can be read.");
+            }
+
+            return;
+        }
+
+        VisualEffectTrailElement trail = state.Trail;
+        state.TrailSamples.Add(
+            position + Vector3.Transform(trail.Base, rotation),
+            position + Vector3.Transform(trail.Tip, rotation),
+            time);
+    }
+
+    private void ApplyTrail(ElementState state, double time)
+    {
+        ApplyVisible(state);
+        EffectTrailComponent component = state.TrailComponent;
+        component.LogicTime = time;
+        if (state.ColorTrack != null)
+        {
+            Vector4 color = Evaluate(state.ColorTrack, state.ColorMultiplier);
+            component.ColorMultiplier = new Vector3(color.X, color.Y, color.Z);
+        }
+
+        if (state.OpacityTrack != null)
+        {
+            component.Opacity = Evaluate(state.OpacityTrack, state.OpacityMultiplier).X;
+        }
+
+        if (state.BlendTrack != null)
+        {
+            component.Blend = (RiggedMaterialBlendMode)(int)MathF.Round(Evaluate(state.BlendTrack, 1f).X);
+        }
+    }
+
+    /// <summary>The samples of the trail element at <paramref name="elementIndex"/>, or null when it is not a trail (ADR-0380).</summary>
+    internal EffectTrailSamples GetTrailSamples(int elementIndex) => _elements[elementIndex].TrailSamples;
+
+    private void ActivateBound(ElementState state)
+    {
+        if (!IsTargetInWorld(state))
+        {
+            state.TargetLost = true;
+            return;
+        }
+
+        for (int index = 0; index < state.Meshes.Length; index++)
+        {
+            SkinnedMeshComponent mesh = state.Meshes[index];
+            state.SavedOpacity[index] = mesh.Opacity;
+            state.SavedBaseTintColor[index] = mesh.BaseTintColor;
+            state.SavedBaseTintAmount[index] = mesh.BaseTintAmount;
+            state.SavedBlend[index] = mesh.BlendOverride;
+            state.SavedLayering[index] = mesh.BlendLayering;
+            state.SavedDissolve[index] = mesh.Dissolve;
+            if (state.HasDissolveTrack)
+            {
+                // The noise of the element: its size from the file, its offset from the seed of the instance and the index of
+                // the element, as for particles, so two plays of the same seed dissolve the same way (ADR-0386).
+                mesh.DissolveNoiseCells = ((VisualEffectBoundMeshesElement)state.Element).DissolveNoiseCells;
+                mesh.DissolveSeed = _seed + (uint)state.Index;
+            }
+        }
+
+        state.SavedVisible = state.Target.IsVisible;
+    }
+
+    private bool IsInWorld(Entity entity)
+        => entity != null && !entity.ToBeRemoved && CutsceneActionCoroutineFactory.IsEntityInWorld(_world, entity);
+
+    private bool IsTargetInWorld(ElementState state)
+        => state.TargetIsChild ? IsChildInWorld(_world, state.Target) : IsInWorld(state.Target);
+
+    private bool Place(ElementState state, bool starting)
+    {
+        AnchorState anchor = state.Anchor;
+        if (state.VelocityFrame != null)
+        {
+            if (!ReadIndependentPlacement(state, starting, warn: true, out _))
+            {
+                return false;
+            }
+        }
+        else if (starting ? !anchor.HasLast : anchor.Follow || (!anchor.HasExtendedPlacement && !anchor.HasLast))
+        {
+            if (TryReadAnchor(state, out var placement))
+            {
+                anchor.Last = placement;
+                anchor.HasLast = true;
+            }
+            else if (!anchor.LostWarned)
+            {
+                anchor.LostWarned = true;
+                string outcome = anchor.HasLast ? "keeps its last placement"
+                    : anchor.HasExtendedPlacement ? "is not shown or advanced without a valid placement"
+                    : "keeps its current place";
+                Logs.WriteWarning($"Visual effect '{_label}', element {state.Index}: {anchor.ReadFailure}; the element {outcome}.");
+            }
+        }
+
+        if (anchor.HasLast)
+        {
+            state.Root.LocalPosition = anchor.Last.Position;
+            if (anchor.InheritBoneRotation)
+            {
+                state.Root.LocalOrientation = Quaternion.Concatenate(state.ElementOrientation, anchor.Last.Rotation);
+                if (state.Particles?.RuntimeInstance is { } instance)
+                {
+                    foreach (var emitter in instance.Emitters)
+                    {
+                        emitter.WorldEmissionRotation = anchor.Last.Rotation;
+                    }
+                }
+            }
+
+            if (state.VelocityFrame is { } frame)
+            {
+                var emitters = state.Particles.RuntimeInstance.Emitters;
+                for (int index = 0; index < emitters.Length; index++)
+                {
+                    if (!emitters[index].IsEventTarget)
+                    {
+                        emitters[index].WorldInitialVelocityRotation = frame.Last;
+                    }
+                }
+            }
+        }
+
+        return anchor.HasLast || !anchor.HasExtendedPlacement;
+    }
+
+    private bool TryReadAnchor(ElementState state, out AnchorPlacement placement)
+    {
+        AnchorState anchor = state.Anchor;
+        bool read = anchor.TryRead(_world, out placement, out bool usedLogicalFallback);
+        if (usedLogicalFallback && !anchor.PoseFallbackWarned)
+        {
+            anchor.PoseFallbackWarned = true;
+            Logs.WriteWarning($"Visual effect '{_label}', element {state.Index} ({DescribeElement(state.Element)}): "
+                + "bone_pose_sample step_start has no valid driven clip sample; using the current logical pose.");
+        }
+
+        return read;
+    }
+
+    private bool ReadIndependentPlacement(ElementState state, bool starting, bool warn, out string failure)
+    {
+        AnchorState anchor = state.Anchor;
+        VelocityFrameState frame = state.VelocityFrame;
+        bool hasPlacement = anchor.HasLast;
+        AnchorPlacement placement = anchor.Last;
+        Quaternion rotation = frame.Last;
+        bool anchorOk = (hasPlacement && (starting || !anchor.Follow)) || TryReadAnchor(state, out placement);
+        bool frameOk = (hasPlacement && (starting || !frame.Follow)) || frame.TryRead(_world, out rotation);
+        failure = null;
+
+        if (!anchorOk && (!warn || !anchor.LostWarned))
+        {
+            failure = anchor.ReadFailure;
+            if (warn)
+            {
+                anchor.LostWarned = true;
+                string outcome = hasPlacement ? "keeps its last anchor placement" : "waits for a valid spawn placement";
+                Logs.WriteWarning($"Visual effect '{_label}', element {state.Index}: {failure}; the element {outcome}.");
+            }
+        }
+
+        if (!frameOk && (!warn || !frame.LostWarned))
+        {
+            failure ??= frame.ReadFailure;
+            if (warn)
+            {
+                frame.LostWarned = true;
+                string outcome = hasPlacement ? "keeps its last velocity frame" : "waits for a valid spawn placement";
+                Logs.WriteWarning($"Visual effect '{_label}', element {state.Index}: {frame.ReadFailure}; the element {outcome}.");
+            }
+        }
+
+        // Activation needs two valid reads on the same step. Once active, each source can recover independently.
+        if (!hasPlacement && (!anchorOk || !frameOk))
+        {
+            return false;
+        }
+
+        if (anchorOk)
+        {
+            anchor.Last = placement;
+        }
+
+        if (frameOk)
+        {
+            frame.Last = rotation;
+        }
+
+        anchor.HasLast = true;
+        return true;
+    }
+
+    private void ApplyScale(ElementState state)
+    {
+        if (state.ScaleTrack == null)
+        {
+            return;
+        }
+
+        Vector4 value = Evaluate(state.ScaleTrack, state.ScaleMultiplier);
+        state.Root.LocalScale = state.ScaleTrack.Kind == EffectTrackKind.Number
+            ? new Vector3(value.X, value.X, value.X)
+            : new Vector3(value.X, value.Y, value.Z);
+    }
+
+    private void ApplyVisible(ElementState state)
+    {
+        bool visible = state.VisibleTrack == null || Evaluate(state.VisibleTrack, 1f).X >= 0.5f;
+        if (state.Render != null)
+        {
+            // Drawn by step from the state of the element; the entity stays visible until it is released (ADR-0378).
+            state.Render.LogicVisible = visible;
+        }
+        else
+        {
+            state.Entity.IsVisible = visible;
+        }
+    }
+
+    /// <summary>
+    /// The orientation of <c>rotation_degrees</c> (and of a <c>rotation</c> track, ADR-0384): <c>CreateFromYawPitchRoll(Y, X, Z)</c>,
+    /// the column-vector matrix Ry · Rx · Rz, so Z turns a vertex first, then X, then Y.
+    /// </summary>
+    internal static Quaternion ComposeRotation(Vector3 degrees)
+        => Quaternion.CreateFromYawPitchRoll(
+            MathHelper.ToRadians(degrees.Y),
+            MathHelper.ToRadians(degrees.X),
+            MathHelper.ToRadians(degrees.Z));
+
+    // ADR-0384: the angles of the track are added axis by axis to rotation_degrees, composed again, and written at every step, with
+    // the rotation the anchor keeps (follow: false included) applied after that of the element.
+    private void ApplyRotation(ElementState state)
+    {
+        if (state.RotationTrack == null)
+        {
+            return;
+        }
+
+        Vector4 value = Evaluate(state.RotationTrack, state.RotationMultiplier);
+        state.ElementOrientation = ComposeRotation(state.BaseRotationDegrees + new Vector3(value.X, value.Y, value.Z));
+        AnchorState anchor = state.Anchor;
+        state.Root.LocalOrientation = anchor is { InheritBoneRotation: true, HasLast: true }
+            ? Quaternion.Concatenate(state.ElementOrientation, anchor.Last.Rotation)
+            : state.ElementOrientation;
+    }
+
+    // ADR-0384: the image is counted from the activation of the element, after start_frame; the cell of the atlas comes from the
+    // pages of the flipbook and is drawn by the UV transform of the draw, identity without a flipbook.
+    private void ApplyFlipbook(ElementState state, double time)
+    {
+        VisualEffectMeshFlipbook flipbook = state.Flipbook;
+        if (flipbook == null)
+        {
+            return;
+        }
+
+        double images = _stepsPerSecond > 0
+            ? FloorNear((_step - state.ActivationStep) * flipbook.FramesPerSecond / _stepsPerSecond)
+            : Math.Floor(Math.Max(0d, time - state.ActivationTime) * flipbook.FramesPerSecond);
+        int cell = flipbook.GetCell(flipbook.StartFrame + (long)images);
+        int columns = flipbook.Columns;
+        int rows = flipbook.Rows;
+        state.Draw.UvTransform = new Vector4(1f / columns, 1f / rows, cell % columns / (float)columns, cell / columns / (float)rows);
+    }
+
+    // The floor of a number of images, a value within 1e-9 of a whole number counting as that number (as the particles).
+    private static double FloorNear(double value)
+    {
+        double nearest = Math.Round(value, MidpointRounding.AwayFromZero);
+        return Math.Abs(value - nearest) < 1e-9 ? nearest : Math.Floor(value);
+    }
+
+    private void ApplyMesh(ElementState state, double time)
+    {
+        ApplyRotation(state);
+        ApplyFlipbook(state, time);
+        ApplyScale(state);
+        ApplyVisible(state);
+        StaticModelEffectDraw draw = state.Draw;
+        if (state.OpacityTrack != null)
+        {
+            draw.Opacity = Evaluate(state.OpacityTrack, state.OpacityMultiplier).X;
+        }
+
+        if (state.ColorTrack != null)
+        {
+            Vector4 color = Evaluate(state.ColorTrack, state.ColorMultiplier);
+            draw.ColorMultiplier = new Vector3(color.X, color.Y, color.Z);
+        }
+
+        if (state.TintColorTrack != null)
+        {
+            Vector4 color = Evaluate(state.TintColorTrack, state.TintColorMultiplier);
+            draw.BaseTintColor = new Vector3(color.X, color.Y, color.Z);
+        }
+
+        if (state.TintAmountTrack != null)
+        {
+            draw.BaseTintAmount = Evaluate(state.TintAmountTrack, state.TintAmountMultiplier).X;
+        }
+
+        if (state.BlendTrack != null)
+        {
+            draw.BlendMode = (RiggedMaterialBlendMode)(int)MathF.Round(Evaluate(state.BlendTrack, 1f).X);
+        }
+    }
+
+    private void ApplyParticles(ElementState state)
+    {
+        ApplyScale(state);
+        ApplyVisible(state);
+        if (_stepsPerSecond > 0)
+        {
+            state.Particles.StepByOwner(_stepsPerSecond);
+        }
+        else if (_delta > 0f)
+        {
+            state.Particles.UpdateByOwner(_delta);
+        }
+    }
+
+    private void ApplyBound(ElementState state)
+    {
+        if (state.TargetLost)
+        {
+            return;
+        }
+
+        if (!IsTargetInWorld(state))
+        {
+            state.TargetLost = true;
+            return;
+        }
+
+        float opacity = state.OpacityTrack != null ? Evaluate(state.OpacityTrack, state.OpacityMultiplier).X : 1f;
+        bool useImplicitBlend = state.BlendTrack == null && opacity < 1f;
+        for (int index = 0; index < state.Meshes.Length; index++)
+        {
+            SkinnedMeshComponent mesh = state.Meshes[index];
+            if (state.OpacityTrack != null)
+            {
+                mesh.Opacity = opacity;
+            }
+
+            if (state.TintColorTrack != null)
+            {
+                Vector4 color = Evaluate(state.TintColorTrack, state.TintColorMultiplier);
+                mesh.BaseTintColor = new Vector3(color.X, color.Y, color.Z);
+            }
+
+            if (state.TintAmountTrack != null)
+            {
+                mesh.BaseTintAmount = Evaluate(state.TintAmountTrack, state.TintAmountMultiplier).X;
+            }
+
+            if (state.BlendTrack != null)
+            {
+                mesh.BlendModeOverride = (RiggedMaterialBlendMode)(int)MathF.Round(Evaluate(state.BlendTrack, 1f).X);
+            }
+            else if (useImplicitBlend)
+            {
+                var previousBlend = state.SavedBlend[index];
+                mesh.BlendOverride = (RiggedMaterialBlendMode.Alpha,
+                    state.LayeringTrack == null && (previousBlend.Mode == null || previousBlend.UseNearestFadedSurface));
+            }
+            else if (state.ImplicitBlendApplied)
+            {
+                mesh.BlendOverride = state.SavedBlend[index];
+            }
+
+            if (state.LayeringTrack != null)
+            {
+                mesh.BlendLayering = (SkinnedBlendLayering)(int)MathF.Round(Evaluate(state.LayeringTrack, 1f).X);
+            }
+
+            if (state.DissolveAmountTrack != null)
+            {
+                mesh.DissolveAmount = Evaluate(state.DissolveAmountTrack, state.DissolveAmountMultiplier).X;
+            }
+
+            if (state.DissolveEdgeColorTrack != null)
+            {
+                Vector4 edge = Evaluate(state.DissolveEdgeColorTrack, state.DissolveEdgeColorMultiplier);
+                mesh.DissolveEdgeColor = new Vector3(edge.X, edge.Y, edge.Z);
+            }
+
+            if (state.DissolveEdgeWidthTrack != null)
+            {
+                mesh.DissolveEdgeWidth = Evaluate(state.DissolveEdgeWidthTrack, state.DissolveEdgeWidthMultiplier).X;
+            }
+        }
+
+        state.ImplicitBlendApplied = useImplicitBlend;
+        if (state.VisibleTrack != null)
+        {
+            state.Target.IsVisible = Evaluate(state.VisibleTrack, 1f).X >= 0.5f;
+        }
+    }
+
+    // ---- Ending -------------------------------------------------------------------------------------------------
+
+    private void End(bool deferDrawnElements)
+    {
+        _ended = true;
+
+        // Last element first, so that two elements that touch the same property give back what each found.
+        for (int index = _elements.Count - 1; index >= 0; index--)
+        {
+            EndElement(_elements[index], restore: true, deferDrawnElements);
+        }
+
+        ReleaseAsset();
+    }
+
+    private void ReleaseAsset()
+    {
+        AssetHandle?.Dispose();
+        AssetHandle = null;
+    }
+
+    // Used by Start when it fails half way: nothing of the effect stays, and nothing it touched needs to be given back.
+    private void Discard()
+    {
+        _ended = true;
+        for (int index = _elements.Count - 1; index >= 0; index--)
+        {
+            EndElement(_elements[index], restore: false, deferDrawnElement: false);
+        }
+
+        ReleaseAsset();
+    }
+
+    private void EndElement(ElementState state, bool restore, bool deferDrawnElement)
+    {
+        ElementPhase phase = state.Phase;
+        state.Phase = ElementPhase.Ended;
+        if (phase == ElementPhase.Ended)
+        {
+            return;
+        }
+
+        if (state.Element.Type == VisualEffectElementType.BoundMeshes)
+        {
+            if (phase == ElementPhase.Active && restore && !state.TargetLost && IsTargetInWorld(state))
+            {
+                RestoreBound(state);
+            }
+
+            return;
+        }
+
+        if (state.Render is { } render)
+        {
+            // An element drawn on a clock stays until its last step was drawn (ADR-0378), unless it never showed.
+            if (deferDrawnElement && phase == ElementPhase.Active && IsInWorld(state.Entity))
+            {
+                render.MarkEnded();
+                _pendingReleases.Add(render);
+            }
+            else
+            {
+                render.Release();
+            }
+
+            return;
+        }
+
+        if (state.Entity != null && IsInWorld(state.Entity))
+        {
+            state.Entity.Destroy();
+        }
+
+        // Released at once: the samples go with the element (ADR-0380).
+        state.TrailSamples?.Clear();
+        state.ParticleHandle?.Dispose();
+        state.ParticleHandle = null;
+    }
+
+    private static void RestoreBound(ElementState state)
+    {
+        var bound = (VisualEffectBoundMeshesElement)state.Element;
+        if (bound.KeepAtEnd)
+        {
+            return;
+        }
+
+        for (int index = 0; index < state.Meshes.Length; index++)
+        {
+            SkinnedMeshComponent mesh = state.Meshes[index];
+            if (state.OpacityTrack != null)
+            {
+                mesh.Opacity = state.SavedOpacity[index];
+            }
+
+            if (state.TintColorTrack != null)
+            {
+                mesh.BaseTintColor = state.SavedBaseTintColor[index];
+            }
+
+            if (state.TintAmountTrack != null)
+            {
+                mesh.BaseTintAmount = state.SavedBaseTintAmount[index];
+            }
+
+            if (state.BlendTrack != null || state.ImplicitBlendApplied)
+            {
+                mesh.BlendOverride = state.SavedBlend[index];
+            }
+
+            if (state.LayeringTrack != null)
+            {
+                mesh.BlendLayering = state.SavedLayering[index];
+            }
+
+            if (state.HasDissolveTrack)
+            {
+                SkinnedDissolve saved = state.SavedDissolve[index];
+                mesh.DissolveAmount = saved.Amount;
+                mesh.DissolveEdgeColor = saved.EdgeColor;
+                mesh.DissolveEdgeWidth = saved.EdgeWidth;
+                mesh.DissolveNoiseCells = saved.NoiseCells;
+                mesh.DissolveSeed = saved.Seed;
+            }
+        }
+
+        if (state.VisibleTrack != null)
+        {
+            state.Target.IsVisible = state.SavedVisible;
+        }
+    }
+
+    // ---- State of an element ------------------------------------------------------------------------------------
+
+    private enum ElementPhase
+    {
+        NotStarted,
+        Active,
+        Ended,
+    }
+
+    private readonly record struct AnchorPlacement(Vector3 Position, Quaternion Rotation);
+
+    // The random stream and the previous rank of one bone walk of a play (ADR-0385), shared by the anchors that name it.
+    private sealed class BoneWalkState(
+        VisualEffectBoneWalk data, SkinnedMeshComponent mesh, SkeletonDefinition skeleton, int[] candidates, uint seed)
+    {
+        public VisualEffectBoneWalk Data { get; } = data;
+        public SkinnedMeshComponent Mesh { get; } = mesh;
+        public SkeletonDefinition Skeleton { get; } = skeleton;
+        public int[] Candidates { get; } = candidates;
+        public ParticleRandom Random = new(seed);
+        public long Previous = data.Initial;
+    }
+
+    private sealed class AnchorState
+    {
+        public BoneWalkState Walk;
+        public bool BoneDrawn;
+        public int DrawnRank = -1;
+        public bool HasFixed;
+        public Vector3 Fixed;
+        public CutsceneActionCoroutineFactory.SoundSource[] Sources;
+        public bool Follow;
+        public Vector3 Offset;
+        public string Description;
+        public bool HasLast;
+        public AnchorPlacement Last;
+        public bool LostWarned;
+        public bool PoseFallbackWarned;
+        public bool IsChild;
+        public bool SampleStepStart;
+        public bool InheritBoneRotation;
+        public bool OffsetInBoneSpace;
+        public float? GroundHeight;
+        public bool RequireValidPlacement;
+
+        public bool RequiresBonePose => InheritBoneRotation || OffsetInBoneSpace;
+        public bool HasExtendedPlacement => RequireValidPlacement || RequiresBonePose || GroundHeight.HasValue;
+        public string ReadFailure => $"{Description} {(RequiresBonePose ? "cannot provide a valid rigid pose" : "cannot be read")}";
+
+        public bool TryRead(World world, out AnchorPlacement placement, out bool usedLogicalFallback)
+        {
+            placement = default;
+            usedLogicalFallback = false;
+            Quaternion rotation = Quaternion.Identity;
+            Vector3 position;
+            if (RequiresBonePose)
+            {
+                // The joint of the bone, or the root of the target without a bone (ADR-0385).
+                if (!TryReadRigidFrame(world, out position, out rotation, out usedLogicalFallback))
+                {
+                    return false;
+                }
+            }
+            else if (!TryReadPosition(world, out position, out usedLogicalFallback))
+            {
+                return false;
+            }
+
+            position += OffsetInBoneSpace ? Vector3.Transform(Offset, rotation) : Offset;
+            if (HasExtendedPlacement && !IsFinite(position))
+            {
+                return false;
+            }
+
+            if (GroundHeight is { } height)
+            {
+                position.Y = height;
+            }
+
+            placement = new AnchorPlacement(position, rotation);
+            return true;
+        }
+
+        private bool TryReadPosition(World world, out Vector3 position, out bool usedLogicalFallback)
+        {
+            usedLogicalFallback = false;
+            if (HasFixed)
+            {
+                position = Fixed;
+                return true;
+            }
+
+            Vector3 sum = Vector3.Zero;
+            for (int index = 0; index < Sources.Length; index++)
+            {
+                CutsceneActionCoroutineFactory.SoundSource source = Sources[index];
+                if (!SourceIsInWorld(world, source.Entity) || (HasExtendedPlacement && source.Entity.ToBeRemoved))
+                {
+                    position = default;
+                    return false;
+                }
+
+                if (SampleStepStart)
+                {
+                    var pose = ReadBonePose(source, out usedLogicalFallback);
+                    if (pose == null || !ReferenceEquals(pose.Skeleton, source.Skeleton))
+                    {
+                        position = default;
+                        return false;
+                    }
+
+                    sum += Vector3.Transform(pose.GetTransform(source.Joint).Translation, source.Mesh.WorldMatrixWithScale);
+                }
+                else
+                {
+                    if (!CutsceneActionCoroutineFactory.TryGetSoundSourcePosition(source, out System.Numerics.Vector3 sourcePosition))
+                    {
+                        position = default;
+                        return false;
+                    }
+
+                    sum += new Vector3(sourcePosition.X, sourcePosition.Y, sourcePosition.Z);
+                }
+            }
+
+            position = sum / Sources.Length;
+            return true;
+        }
+
+        /// <summary>
+        /// The rigid frame of the single source of a trail (ADR-0380) or of an anchor that inherits rotation or offsets in bone
+        /// axes (ADR-0385): the joint of its bone in the chosen pose, or the root of its entity without a bone; scale and shear
+        /// removed. False when the source left the world or gives no proper rotation.
+        /// </summary>
+        public bool TryReadRigidFrame(World world, out Vector3 position, out Quaternion rotation, out bool usedLogicalFallback)
+        {
+            position = default;
+            rotation = default;
+            usedLogicalFallback = false;
+            CutsceneActionCoroutineFactory.SoundSource source = Sources[0];
+            if (!SourceIsInWorld(world, source.Entity) || source.Entity.ToBeRemoved)
+            {
+                return false;
+            }
+
+            if (source.Mesh != null)
+            {
+                return TryReadRigidJoint(source, ReadBonePose(source, out usedLogicalFallback), out position, out rotation);
+            }
+
+            if (source.Entity.RootComponent is not { } root)
+            {
+                return false;
+            }
+
+            Matrix matrix = root.WorldMatrixWithScale;
+            position = matrix.Translation;
+            return IsFinite(position) && TryReadRigidRotation(matrix, out rotation);
+        }
+
+        private SkeletonPoseModel ReadBonePose(in CutsceneActionCoroutineFactory.SoundSource source, out bool usedLogicalFallback)
+        {
+            if (SampleStepStart && source.Mesh.StepStartAnchorPose is { } sample)
+            {
+                usedLogicalFallback = false;
+                return sample;
+            }
+
+            usedLogicalFallback = SampleStepStart;
+            return source.Mesh.CurrentModelPose;
+        }
+
+        private bool SourceIsInWorld(World world, Entity entity)
+            => IsChild ? IsChildInWorld(world, entity) : CutsceneActionCoroutineFactory.IsEntityInWorld(world, entity);
+    }
+
+    private sealed class VelocityFrameState(
+        CutsceneActionCoroutineFactory.SoundSource source, bool isChild, bool follow, string readFailure)
+    {
+        public bool Follow { get; } = follow;
+        public string ReadFailure { get; } = readFailure;
+        public Quaternion Last;
+        public bool LostWarned;
+
+        public bool TryRead(World world, out Quaternion rotation)
+        {
+            rotation = default;
+            Entity entity = source.Entity;
+            if (entity.ToBeRemoved || !(isChild ? IsChildInWorld(world, entity) : CutsceneActionCoroutineFactory.IsEntityInWorld(world, entity)))
+            {
+                return false;
+            }
+
+            return source.Mesh != null
+                ? TryReadRigidJoint(source, source.Mesh.CurrentModelPose, out _, out rotation)
+                : entity.RootComponent is { } root && TryReadRigidRotation(root.WorldMatrixWithScale, out rotation);
+        }
+    }
+
+    private static bool TryReadRigidJoint(in CutsceneActionCoroutineFactory.SoundSource source, SkeletonPoseModel pose, out Vector3 position, out Quaternion rotation)
+    {
+        position = default;
+        rotation = default;
+        if (pose == null || !ReferenceEquals(pose.Skeleton, source.Skeleton) || !ReferenceEquals(source.Mesh.Owner, source.Entity))
+        {
+            return false;
+        }
+
+        Matrix joint = pose.GetTransform(source.Joint) * source.Mesh.WorldMatrixWithScale;
+        position = joint.Translation;
+        return IsFinite(position) && TryReadRigidRotation(joint, out rotation);
+    }
+
+    private static bool TryReadRigidRotation(Matrix matrix, out Quaternion rotation)
+    {
+        rotation = default;
+        if (!TryNormalize(matrix.Right, out var right) || !TryNormalize(matrix.Up, out var up)
+            || !TryNormalize(matrix.Backward, out var back))
+        {
+            return false;
+        }
+
+        // Preserve up under shear. A collapsed or reflected basis does not give a proper rotation.
+        Vector3 rigidRight = Vector3.Cross(up, back);
+        if (Vector3.Dot(right, rigidRight) <= 1e-6f)
+        {
+            return false;
+        }
+
+        rigidRight.Normalize();
+        var rigid = Matrix.Identity;
+        rigid.Right = rigidRight;
+        rigid.Up = up;
+        rigid.Backward = Vector3.Cross(rigidRight, up);
+        rotation = Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(rigid));
+        return true;
+    }
+
+    private static bool TryNormalize(Vector3 axis, out Vector3 unit)
+    {
+        float scale = Math.Max(Math.Abs(axis.X), Math.Max(Math.Abs(axis.Y), Math.Abs(axis.Z)));
+        if (!(scale > 0f) || !IsFinite(axis))
+        {
+            unit = default;
+            return false;
+        }
+
+        unit = Vector3.Normalize(new Vector3(axis.X / scale, axis.Y / scale, axis.Z / scale));
+        return true;
+    }
+
+    private static bool IsFinite(Vector3 value) =>
+        float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
+
+    private sealed class ElementState
+    {
+        public ElementState(VisualEffectElement element, int index)
+        {
+            Element = element;
+            Index = index;
+        }
+
+        public VisualEffectElement Element { get; }
+
+        public int Index { get; }
+
+        public double Start;
+        public double End;
+        public ElementPhase Phase;
+
+        public EffectTrack ScaleTrack;
+        public EffectTrack ColorTrack;
+        public EffectTrack OpacityTrack;
+        public EffectTrack TintColorTrack;
+        public EffectTrack TintAmountTrack;
+        public EffectTrack BlendTrack;
+        public EffectTrack LayeringTrack;
+        public EffectTrack VisibleTrack;
+        public EffectTrack RotationTrack;
+        public float RotationMultiplier = 1f;
+        public EffectTrack DissolveAmountTrack;
+        public EffectTrack DissolveEdgeColorTrack;
+        public EffectTrack DissolveEdgeWidthTrack;
+        public float ScaleMultiplier = 1f;
+        public float ColorMultiplier = 1f;
+        public float OpacityMultiplier = 1f;
+        public float TintColorMultiplier = 1f;
+        public float TintAmountMultiplier = 1f;
+        public float DissolveAmountMultiplier = 1f;
+        public float DissolveEdgeColorMultiplier = 1f;
+        public float DissolveEdgeWidthMultiplier = 1f;
+
+        public bool HasDissolveTrack => DissolveAmountTrack != null || DissolveEdgeColorTrack != null || DissolveEdgeWidthTrack != null;
+
+        // Mesh and particles elements.
+        public AnchorState Anchor;
+        public VelocityFrameState VelocityFrame;
+        public Quaternion ElementOrientation = Quaternion.Identity;
+        public Vector3 BaseRotationDegrees;
+        public VisualEffectMeshFlipbook Flipbook;
+        public int ActivationStep;
+        public double ActivationTime;
+        public Entity Entity;
+        public SceneComponent Root;
+        public StaticModelEffectDraw Draw;
+        public ParticleSystemComponent Particles;
+        public AssetHandle<ParticleEffectAsset> ParticleHandle;
+        public EffectElementRenderState Render;
+
+        // Bound meshes elements.
+        public Entity Target;
+        public bool TargetIsChild;
+        public SkinnedMeshComponent[] Meshes;
+        public bool TargetLost;
+        public bool ImplicitBlendApplied;
+        public float[] SavedOpacity;
+        public Vector3[] SavedBaseTintColor;
+        public float[] SavedBaseTintAmount;
+        public (RiggedMaterialBlendMode? Mode, bool UseNearestFadedSurface)[] SavedBlend;
+        public SkinnedBlendLayering[] SavedLayering;
+        public SkinnedDissolve[] SavedDissolve;
+        public bool SavedVisible;
+
+        // Trail elements (ADR-0380).
+        public VisualEffectTrailElement Trail;
+        public EffectTrailSamples TrailSamples;
+        public EffectTrailComponent TrailComponent;
+    }
+}

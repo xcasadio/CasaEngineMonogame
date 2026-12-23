@@ -7,7 +7,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Dialogue;
 
-/// <summary>The schedule of a typed dialogue line (ADR-0345), read through the real markup parser.</summary>
+/// <summary>The schedule of a typed dialogue line (ADR-0391), read through the real markup parser.</summary>
 public sealed class DialogueRevealScheduleTests
 {
     private const string ThirtyCharacters = "abcdefghijklmnopqrstuvwxyz0123";

@@ -42,6 +42,13 @@ public static class ShaderParameterNames
     internal const string SkinnedBaseTintAmount = "SkinnedBaseTintAmount";
     internal const string SkinnedFlipbookSource = "SkinnedFlipbookSource";
     internal const string SkinnedFlipbookFrame = "SkinnedFlipbookFrame";
+    internal const string SkinnedDissolveAmount = "SkinnedDissolveAmount";
+    internal const string SkinnedDissolveEdgeColor = "SkinnedDissolveEdgeColor";
+    internal const string SkinnedDissolveEdgeWidth = "SkinnedDissolveEdgeWidth";
+    internal const string SkinnedDissolveNoise = "SkinnedDissolveNoise";
+    public const string EffectBaseTintColor = "EffectBaseTintColor";
+    public const string EffectBaseTintAmount = "EffectBaseTintAmount";
+    public const string EffectUvTransform = "EffectUvTransform";
     public const string NormalTexture = "NormalTexture";
     public const string DetailTexture = "DetailTexture";
     public const string HasDetailTexture = "HasDetailTexture";

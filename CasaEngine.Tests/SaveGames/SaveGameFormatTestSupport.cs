@@ -281,7 +281,7 @@ internal static class SaveGameFormatAssert
     public static long AllocatedBytes(Action action)
     {
         action();
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         action();
         return GC.GetAllocatedBytesForCurrentThread() - before;
     }

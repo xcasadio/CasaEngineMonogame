@@ -6,7 +6,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.UI;
 
-/// <summary>The position on the desktop of a view of a world point seen by a camera (ADR-0346), on known matrices.</summary>
+/// <summary>The position on the desktop of a view of a world point seen by a camera (ADR-0392), on known matrices.</summary>
 public class UIWorldProjectionTests
 {
     private const float Tolerance = 1e-3f;

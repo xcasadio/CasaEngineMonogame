@@ -76,6 +76,28 @@ public static class CutsceneValidator
 
                 break;
 
+            case PlayEffectCutsceneActionData playEffectAction:
+                if (playEffectAction.EffectAssetId == Guid.Empty)
+                {
+                    result.AddError(path, "PlayEffect.effect is required.");
+                }
+
+                ReportFormatError("entity", playEffectAction.FormatErrors, path, "PlayEffect", result);
+                ReportFormatError("bone", playEffectAction.FormatErrors, path, "PlayEffect", result);
+                ReportFormatError("offset", playEffectAction.FormatErrors, path, "PlayEffect", result);
+                ReportFormatError("follow", playEffectAction.FormatErrors, path, "PlayEffect", result);
+                ReportFormatError("wait", playEffectAction.FormatErrors, path, "PlayEffect", result);
+
+                // The bone is a bone of the entity the effect is placed at.
+                if (string.IsNullOrEmpty(playEffectAction.EntityName)
+                    && !playEffectAction.FormatErrors.ContainsKey("entity")
+                    && !string.IsNullOrEmpty(playEffectAction.Bone))
+                {
+                    result.AddError(path, "PlayEffect.bone needs an entity.");
+                }
+
+                break;
+
             case PlaySoundCutsceneActionData playSoundAction:
                 if (playSoundAction.SoundAssetId == Guid.Empty)
                 {
@@ -219,10 +241,23 @@ public static class CutsceneValidator
 
             case PlayCameraTrackCutsceneActionData playCameraTrackAction:
                 ValidateRequiredString(playCameraTrackAction.EntityName, "entity", playCameraTrackAction.FormatErrors, path, "PlayCameraTrack", result);
+                ReportFormatError("track", playCameraTrackAction.FormatErrors, path, "PlayCameraTrack", result);
+                ReportFormatError("follow", playCameraTrackAction.FormatErrors, path, "PlayCameraTrack", result);
+                ReportFormatError("bone", playCameraTrackAction.FormatErrors, path, "PlayCameraTrack", result);
+
+                // ADR-0347: a bone is a bone of the followed entity.
+                if (string.IsNullOrEmpty(playCameraTrackAction.FollowName)
+                    && !playCameraTrackAction.FormatErrors.ContainsKey("follow")
+                    && !string.IsNullOrEmpty(playCameraTrackAction.Bone))
+                {
+                    result.AddError(path, "PlayCameraTrack.bone needs follow.");
+                }
+
                 break;
 
             case StartCameraTrackCutsceneActionData startCameraTrackAction:
                 ValidateRequiredString(startCameraTrackAction.EntityName, "entity", startCameraTrackAction.FormatErrors, path, "StartCameraTrack", result);
+                ReportFormatError("track", startCameraTrackAction.FormatErrors, path, "StartCameraTrack", result);
                 break;
 
             case MoveSpriteCutsceneActionData moveSpriteAction:
@@ -396,6 +431,7 @@ public static class CutsceneValidator
                 ValidateRequiredString(moveByAction.EntityName, "entity", moveByAction.FormatErrors, path, "MoveBy", result);
                 ReportFormatError("offset", moveByAction.FormatErrors, path, "MoveBy", result);
                 ReportFormatError("seconds", moveByAction.FormatErrors, path, "MoveBy", result);
+                ReportFormatError("turn_degrees", moveByAction.FormatErrors, path, "MoveBy", result);
                 if (!moveByAction.FormatErrors.ContainsKey("seconds") && moveByAction.Seconds < 0f)
                 {
                     result.AddError(path, "MoveBy.seconds must be greater than or equal to zero.");
@@ -405,6 +441,43 @@ public static class CutsceneValidator
 
             case FollowPathCutsceneActionData followPathAction:
                 ValidateFollowPath(followPathAction, path, result);
+                break;
+
+            case CameraShotCutsceneActionData cameraShotAction:
+                ValidateRequiredString(cameraShotAction.EntityName, "entity", cameraShotAction.FormatErrors, path, "CameraShot", result);
+                ReportFormatError("wait", cameraShotAction.FormatErrors, path, "CameraShot", result);
+                ReportFormatError("eye", cameraShotAction.FormatErrors, path, "CameraShot", result);
+                ReportFormatError("focus", cameraShotAction.FormatErrors, path, "CameraShot", result);
+                if (cameraShotAction.Eye == null && cameraShotAction.Focus == null)
+                {
+                    result.AddError(path, "CameraShot needs an eye, a focus, or both.");
+                }
+
+                ValidateCameraShotPoint(cameraShotAction.Eye, "eye", cameraShotAction.FormatErrors, path, roles, result);
+                ValidateCameraShotPoint(cameraShotAction.Focus, "focus", cameraShotAction.FormatErrors, path, roles, result);
+                break;
+
+            case FadeEntityCutsceneActionData fadeEntityAction:
+                ValidateRequiredString(fadeEntityAction.EntityName, "entity", fadeEntityAction.FormatErrors, path, "FadeEntity", result);
+                ValidateRequiredNumber(fadeEntityAction.Opacity, "opacity", fadeEntityAction.FormatErrors, path, "FadeEntity", result);
+                ReportFormatError("seconds", fadeEntityAction.FormatErrors, path, "FadeEntity", result);
+                ReportFormatError("blend", fadeEntityAction.FormatErrors, path, "FadeEntity", result);
+                ReportFormatError("layering", fadeEntityAction.FormatErrors, path, "FadeEntity", result);
+                if (fadeEntityAction.Opacity is < 0f or > 1f)
+                {
+                    result.AddError(path, "FadeEntity.opacity must be between zero and one.");
+                }
+
+                if (!fadeEntityAction.FormatErrors.ContainsKey("seconds") && fadeEntityAction.Seconds < 0f)
+                {
+                    result.AddError(path, "FadeEntity.seconds must be greater than or equal to zero.");
+                }
+
+                break;
+
+            case SetVisibleCutsceneActionData setVisibleAction:
+                ValidateRequiredString(setVisibleAction.EntityName, "entity", setVisibleAction.FormatErrors, path, "SetVisible", result);
+                ValidateRequired(setVisibleAction.Visible, "visible", setVisibleAction.FormatErrors, path, "SetVisible", result);
                 break;
 
             case RestoreTransformCutsceneActionData restoreTransformAction:
@@ -473,11 +546,12 @@ public static class CutsceneValidator
         }
     }
 
-    /// <summary>A <c>$name</c> in an entity field (<c>entity</c>, and <c>toward</c> of the actions that have one) must be a role the asset declares.</summary>
+    /// <summary>A <c>$name</c> in an entity field (<c>entity</c>, and <c>toward</c> or <c>follow</c> of the actions that have one) must be a role the asset declares.</summary>
     private static void ValidateRoleReference(CutsceneActionData action, string path, List<string> roles, CutsceneValidationResult result)
     {
         ValidateRoleReference(action, CutsceneRoles.GetEntityReference(action), "entity", path, roles, result);
         ValidateRoleReference(action, CutsceneRoles.GetTowardReference(action), "toward", path, roles, result);
+        ValidateRoleReference(action, CutsceneRoles.GetFollowReference(action), "follow", path, roles, result);
     }
 
     private static void ValidateRoleReference(CutsceneActionData action, string reference, string field, string path, List<string> roles, CutsceneValidationResult result)
@@ -497,6 +571,134 @@ public static class CutsceneValidator
         }
 
         result.AddError(path, $"{action.Type}.{field} '{reference}' is not a declared role of the cutscene.");
+    }
+
+    /// <summary>
+    /// One point of a CameraShot (ADR-0355): exactly one source, a bone only with a target, valid role references and parameter
+    /// names, and a transition whose numbers fit its curve. The format errors of the point are the entries of
+    /// <paramref name="actionErrors"/> under <c>name.</c>: the editor clears them there, one key at a time.
+    /// </summary>
+    private static void ValidateCameraShotPoint(CameraShotPointData point, string name, Dictionary<string, string> actionErrors, string path, List<string> roles, CutsceneValidationResult result)
+    {
+        if (point == null)
+        {
+            return;
+        }
+
+        const string actionName = "CameraShot";
+        string errorPrefix = name + ".";
+        foreach (KeyValuePair<string, string> error in actionErrors)
+        {
+            if (error.Key.StartsWith(errorPrefix, StringComparison.Ordinal))
+            {
+                result.AddError(path, $"{actionName}.{error.Value}");
+            }
+        }
+
+        bool Has(string key) => actionErrors.ContainsKey(errorPrefix + key);
+
+        bool sourceKnown = Has("position") || Has("target") || Has("targets") || Has("relative_to");
+        bool relative = point.RelativeTo != CameraShotRelativePoint.None;
+        int sources = (point.Position.HasValue ? 1 : 0) + (point.Target != null ? 1 : 0) + (point.Targets.Count > 0 ? 1 : 0) + (relative ? 1 : 0);
+        if (sources > 1 || (sources == 0 && !sourceKnown))
+        {
+            result.AddError(path, relative
+                ? $"{actionName}.{name} needs exactly one of position, target, targets and relative_to."
+                : $"{actionName}.{name} needs exactly one of position, target and targets.");
+        }
+
+        // ADR-0387 O2: only the eye may be anchored on the other point, so the two points never read each other.
+        if (relative && name == "focus")
+        {
+            result.AddError(path, $"{actionName}.focus.relative_to is refused: only the eye may be relative to the focus.");
+        }
+
+        if (!point.AnchorHeight && point.Position.HasValue)
+        {
+            result.AddError(path, $"{actionName}.{name}.anchor_height false needs an anchor that reads an entity or the other point, not a position.");
+        }
+
+        if (!Has("orbit.seconds") && !(point.Orbit.Seconds >= 0f))
+        {
+            result.AddError(path, $"{actionName}.{name}.orbit.seconds must be greater than or equal to zero.");
+        }
+
+        if (point.Bone != null && point.Target == null && !Has("target"))
+        {
+            result.AddError(path, $"{actionName}.{name}.bone needs target.");
+        }
+
+        ValidateCameraShotRole(point.Target, $"{name}.target", path, roles, result);
+        for (int index = 0; index < point.Targets.Count; index++)
+        {
+            ValidateCameraShotRole(point.Targets[index], $"{name}.targets[{index}]", path, roles, result);
+        }
+
+        ValidateCameraShotParameterList(point.OffsetScaleParameters, $"{name}.offset_scale", Has("offset_scale"), path, result);
+        ValidateCameraShotParameterList(point.OffsetAddParameters, $"{name}.offset_add", Has("offset_add"), path, result);
+        if (point.OffsetTurnParameter != null && !CutscenePlayParameters.IsValidName(point.OffsetTurnParameter))
+        {
+            result.AddError(path, $"{actionName}.{name}.offset_turn_degrees '{point.OffsetTurnParameter}' is not a parameter name: use ASCII letters, digits, '-' and '_'.");
+        }
+
+        CameraShotTransitionData transition = point.Transition;
+        if (!Has("blend.seconds") && !(transition.Seconds >= 0f))
+        {
+            result.AddError(path, $"{actionName}.{name}.blend.seconds must be greater than or equal to zero.");
+        }
+
+        if (!Has("blend.tolerance") && !(transition.Tolerance >= 0f))
+        {
+            result.AddError(path, $"{actionName}.{name}.blend.tolerance must be greater than or equal to zero.");
+        }
+
+        if (transition.Curve == CameraShotCurve.Damp
+            && !Has("blend.half_life_seconds")
+            && !(transition.HalfLifeSeconds > 0f))
+        {
+            result.AddError(path, $"{actionName}.{name}.blend.half_life_seconds must be greater than zero for the damp curve.");
+        }
+    }
+
+    private static void ValidateCameraShotRole(string reference, string field, string path, List<string> roles, CutsceneValidationResult result)
+    {
+        if (!CutsceneRoles.IsRoleReference(reference))
+        {
+            return;
+        }
+
+        string roleName = CutsceneRoles.GetRoleName(reference);
+        for (int index = 0; index < roles.Count; index++)
+        {
+            if (string.Equals(roles[index], roleName, StringComparison.Ordinal))
+            {
+                return;
+            }
+        }
+
+        result.AddError(path, $"CameraShot.{field} '{reference}' is not a declared role of the cutscene.");
+    }
+
+    private static void ValidateCameraShotParameterList(List<string> names, string field, bool hasFormatError, string path, CutsceneValidationResult result)
+    {
+        if (hasFormatError || names.Count == 0)
+        {
+            return;
+        }
+
+        if (names.Count != 3)
+        {
+            result.AddError(path, $"CameraShot.{field} must list three parameter names (x, y, z), but lists {names.Count}.");
+            return;
+        }
+
+        for (int index = 0; index < names.Count; index++)
+        {
+            if (!CutscenePlayParameters.IsValidName(names[index]))
+            {
+                result.AddError(path, $"CameraShot.{field}[{index}] '{names[index]}' is not a parameter name: use ASCII letters, digits, '-' and '_'.");
+            }
+        }
     }
 
     /// <summary>

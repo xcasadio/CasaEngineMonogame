@@ -1,0 +1,296 @@
+using Microsoft.Xna.Framework;
+
+namespace CasaEngine.Framework.Effects;
+
+/// <summary>What a keyed property track holds. Every value is stored in a <see cref="Vector4"/>; the kind says which components count.</summary>
+public enum EffectTrackKind
+{
+    /// <summary>One number (component X).</summary>
+    Number,
+
+    /// <summary>A vector of three numbers (components X, Y, Z).</summary>
+    Vector3,
+
+    /// <summary>A color without alpha, three numbers (components X, Y, Z = red, green, blue).</summary>
+    Color,
+
+    /// <summary>A boolean (component X, true when 0.5 or more). Always read as a step.</summary>
+    Boolean,
+
+    /// <summary>An integer choice, such as a blend mode (component X, rounded). Always read as a step.</summary>
+    Enum,
+}
+
+/// <summary>How a track goes from one key to the next.</summary>
+public enum EffectTrackInterpolation
+{
+    /// <summary>The value of a key holds until the next key.</summary>
+    Step,
+
+    /// <summary>Straight line between two keys.</summary>
+    Linear,
+
+    /// <summary>Half cosine between two keys: slow at both ends.</summary>
+    Ease,
+}
+
+/// <summary>One key of an <see cref="EffectTrack"/>: a time in seconds and a value.</summary>
+public readonly struct EffectTrackKey
+{
+    public EffectTrackKey(double time, Vector4 value)
+    {
+        Time = time;
+        Value = value;
+    }
+
+    /// <summary>The time of the key, in seconds from the start of the effect.</summary>
+    public double Time { get; }
+
+    /// <summary>The value of the key. Only the components of the track kind count.</summary>
+    public Vector4 Value { get; }
+}
+
+/// <summary>
+/// A property of a visual effect element animated by keys in seconds. Before the first key the track holds the value of the
+/// first key, after the last key the value of the last key. Between two keys it follows <see cref="Interpolation"/>.
+/// Evaluating allocates nothing.<para/>
+/// A track can be read at a time in seconds (<see cref="Evaluate"/>) or at a whole step of a game-driven clock
+/// (<see cref="EvaluateAtStep"/>): the time of step <c>k</c> is <c>k / stepsPerSecond</c> as a double, and a key time that lies
+/// within <see cref="StepSnapSeconds"/> of a step is moved to that step, so a key written at <c>k / stepsPerSecond</c> is reached
+/// exactly at step <c>k</c>.
+/// </summary>
+public sealed class EffectTrack
+{
+    /// <summary>A key time closer than this to a step of the clock (seconds) counts as that step.</summary>
+    public const double StepSnapSeconds = 1e-6;
+
+    private readonly List<EffectTrackKey> _keys = new();
+
+    public EffectTrack(EffectTrackKind kind, EffectTrackInterpolation interpolation)
+    {
+        if (!Enum.IsDefined(kind))
+        {
+            throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown track kind.");
+        }
+
+        if (!Enum.IsDefined(interpolation))
+        {
+            throw new ArgumentOutOfRangeException(nameof(interpolation), interpolation, "Unknown track interpolation.");
+        }
+
+        Kind = kind;
+        Interpolation = interpolation;
+    }
+
+    public EffectTrackKind Kind { get; }
+
+    /// <summary>The law between two keys. A <see cref="EffectTrackKind.Boolean"/> or <see cref="EffectTrackKind.Enum"/> track is always read as a step.</summary>
+    public EffectTrackInterpolation Interpolation { get; }
+
+    /// <summary>
+    /// The name of the play parameter that multiplies the value of the track, or null. The track only keeps the name; the player
+    /// resolves the parameter and passes the multiplier to <see cref="Evaluate"/>.
+    /// </summary>
+    public string? ScaleByParameter { get; set; }
+
+    /// <summary>Lower bound of every component of the value, applied after the multiplier, or null for none. Ignored for a boolean or enum track.</summary>
+    public float? Min { get; set; }
+
+    /// <summary>Upper bound of every component of the value, applied after the multiplier, or null for none. Ignored for a boolean or enum track.</summary>
+    public float? Max { get; set; }
+
+    public int KeyCount => _keys.Count;
+
+    /// <summary>The keys, sorted by strictly increasing time.</summary>
+    public IReadOnlyList<EffectTrackKey> Keys => _keys;
+
+    /// <summary>The time of the last key, or 0 for an empty track.</summary>
+    public double LastKeyTime => _keys.Count == 0 ? 0.0 : _keys[^1].Time;
+
+    /// <summary>Adds a key. Keys may be added in any order; two keys cannot share a time.</summary>
+    /// <exception cref="ArgumentException">The time or a component of the value is not finite, or a key already exists at this time.</exception>
+    public void AddKey(double time, Vector4 value)
+    {
+        if (!double.IsFinite(time))
+        {
+            throw new ArgumentException("A key time must be finite.", nameof(time));
+        }
+
+        if (!float.IsFinite(value.X) || !float.IsFinite(value.Y) || !float.IsFinite(value.Z) || !float.IsFinite(value.W))
+        {
+            throw new ArgumentException("A key value must be finite.", nameof(value));
+        }
+
+        int index = _keys.Count;
+        while (index > 0 && _keys[index - 1].Time > time)
+        {
+            index--;
+        }
+
+        if (index > 0 && _keys[index - 1].Time == time)
+        {
+            throw new ArgumentException($"A key already exists at {time} seconds.", nameof(time));
+        }
+
+        _keys.Insert(index, new EffectTrackKey(time, value));
+    }
+
+    public void AddNumberKey(double time, float value) => AddKey(time, new Vector4(value, 0f, 0f, 0f));
+
+    public void AddVectorKey(double time, Vector3 value) => AddKey(time, new Vector4(value, 0f));
+
+    public void AddBooleanKey(double time, bool value) => AddKey(time, new Vector4(value ? 1f : 0f, 0f, 0f, 0f));
+
+    public void AddEnumKey(double time, int value) => AddKey(time, new Vector4(value, 0f, 0f, 0f));
+
+    /// <summary>
+    /// The value at <paramref name="timeSeconds"/>, multiplied by <paramref name="multiplier"/> then bounded by <see cref="Min"/>
+    /// and <see cref="Max"/> (number, vector and color tracks only). Key times are used as written.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The track has no key.</exception>
+    public Vector4 Evaluate(double timeSeconds, float multiplier = 1f)
+    {
+        return EvaluateCore(timeSeconds, 0, multiplier);
+    }
+
+    /// <summary>
+    /// The value at the whole step <paramref name="step"/> of a clock of <paramref name="stepsPerSecond"/> steps per second:
+    /// the time is <c>step / stepsPerSecond</c> and the key times are snapped to the steps (see the type remarks).
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="stepsPerSecond"/> is zero or less.</exception>
+    /// <exception cref="InvalidOperationException">The track has no key.</exception>
+    public Vector4 EvaluateAtStep(int step, int stepsPerSecond, float multiplier = 1f)
+    {
+        if (stepsPerSecond <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(stepsPerSecond), stepsPerSecond, "The clock must have at least one step per second.");
+        }
+
+        return EvaluateCore(step / (double)stepsPerSecond, stepsPerSecond, multiplier);
+    }
+
+    /// <summary>The number of the track at <paramref name="timeSeconds"/> (component X).</summary>
+    public float EvaluateNumber(double timeSeconds, float multiplier = 1f) => Evaluate(timeSeconds, multiplier).X;
+
+    /// <summary>The vector or color of the track at <paramref name="timeSeconds"/> (components X, Y, Z).</summary>
+    public Vector3 EvaluateVector3(double timeSeconds, float multiplier = 1f)
+    {
+        Vector4 value = Evaluate(timeSeconds, multiplier);
+        return new Vector3(value.X, value.Y, value.Z);
+    }
+
+    /// <summary>The boolean of the track at <paramref name="timeSeconds"/>.</summary>
+    public bool EvaluateBoolean(double timeSeconds) => Evaluate(timeSeconds).X >= 0.5f;
+
+    /// <summary>The integer of the track at <paramref name="timeSeconds"/>.</summary>
+    public int EvaluateEnum(double timeSeconds) => (int)MathF.Round(Evaluate(timeSeconds).X);
+
+    /// <summary>The weight of the half-cosine law at <paramref name="t"/> (clamped to 0..1): exactly 0 at 0 and exactly 1 at 1.</summary>
+    public static double EaseWeight(double t)
+    {
+        if (t <= 0.0)
+        {
+            return 0.0;
+        }
+
+        if (t >= 1.0)
+        {
+            return 1.0;
+        }
+
+        return 0.5 - 0.5 * Math.Cos(Math.PI * t);
+    }
+
+    private Vector4 EvaluateCore(double time, int stepsPerSecond, float multiplier)
+    {
+        int count = _keys.Count;
+        if (count == 0)
+        {
+            throw new InvalidOperationException("A track without key has no value.");
+        }
+
+        // Last key whose (snapped) time is not after the evaluation time.
+        int index = -1;
+        for (int i = 0; i < count; i++)
+        {
+            if (KeyTime(i, stepsPerSecond) > time)
+            {
+                break;
+            }
+
+            index = i;
+        }
+
+        Vector4 value;
+        if (index < 0)
+        {
+            value = _keys[0].Value;
+        }
+        else if (index == count - 1 || IsStepRead())
+        {
+            value = _keys[index].Value;
+        }
+        else
+        {
+            double t0 = KeyTime(index, stepsPerSecond);
+            double t1 = KeyTime(index + 1, stepsPerSecond);
+            double fraction = (time - t0) / (t1 - t0);
+            float weight = (float)(Interpolation == EffectTrackInterpolation.Ease ? EaseWeight(fraction) : fraction);
+            Vector4 a = _keys[index].Value;
+            Vector4 b = _keys[index + 1].Value;
+            value = a + (b - a) * weight;
+        }
+
+        return IsContinuousKind() ? Apply(value, multiplier) : value;
+    }
+
+    private double KeyTime(int index, int stepsPerSecond)
+    {
+        double time = _keys[index].Time;
+        if (stepsPerSecond <= 0)
+        {
+            return time;
+        }
+
+        double nearestStep = Math.Round(time * stepsPerSecond) / stepsPerSecond;
+        return Math.Abs(time - nearestStep) < StepSnapSeconds ? nearestStep : time;
+    }
+
+    private bool IsStepRead()
+    {
+        return Interpolation == EffectTrackInterpolation.Step || Kind is EffectTrackKind.Boolean or EffectTrackKind.Enum;
+    }
+
+    private bool IsContinuousKind()
+    {
+        return Kind is EffectTrackKind.Number or EffectTrackKind.Vector3 or EffectTrackKind.Color;
+    }
+
+    private Vector4 Apply(Vector4 value, float multiplier)
+    {
+        value.X = ApplyComponent(value.X, multiplier);
+        if (Kind != EffectTrackKind.Number)
+        {
+            value.Y = ApplyComponent(value.Y, multiplier);
+            value.Z = ApplyComponent(value.Z, multiplier);
+        }
+
+        return value;
+    }
+
+    private float ApplyComponent(float component, float multiplier)
+    {
+        component *= multiplier;
+        if (Min.HasValue)
+        {
+            component = MathF.Max(component, Min.Value);
+        }
+
+        if (Max.HasValue)
+        {
+            component = MathF.Min(component, Max.Value);
+        }
+
+        return component;
+    }
+}

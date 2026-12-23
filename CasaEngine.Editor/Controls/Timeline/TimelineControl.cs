@@ -44,6 +44,14 @@ internal class TimelineControl : MGGrid
 
     internal TimelineRuler Ruler => _ruler;
 
+    internal bool PlayheadEnabled { get; init; } = true;
+
+    internal bool PreserveRequestedEditBounds { get; init; }
+
+    internal bool CancelDragWithEscape { get; init; }
+
+    internal void CancelPointerEdit() => _viewport.CancelPointerEdit();
+
     /// <summary>True when holding the left button down in the ruler and moving the mouse scrubs the playhead continuously; otherwise only a click does.</summary>
     public bool RulerDragScrubEnabled { get; }
 
@@ -287,6 +295,7 @@ internal class TimelineControl : MGGrid
     public void SetModel(TimelineModel? model)
     {
         _model = model;
+        _viewport.ClearHover();
 
         if (_model == null)
         {
@@ -875,8 +884,10 @@ internal class TimelineControl : MGGrid
             return;
         }
 
-        float actualTime = Math.Clamp(timeSeconds, 0f, GetTimelineEndSeconds());
-        if (Math.Abs(actualTime - timelineEvent.StartTime) < TimelineControlMetrics.Epsilon)
+        float actualTime = PreserveRequestedEditBounds ? timeSeconds : Math.Clamp(timeSeconds, 0f, GetTimelineEndSeconds());
+        if (PreserveRequestedEditBounds
+            ? actualTime == timelineEvent.StartTime
+            : Math.Abs(actualTime - timelineEvent.StartTime) < TimelineControlMetrics.Epsilon)
         {
             return;
         }
@@ -980,10 +991,13 @@ internal class TimelineControl : MGGrid
             return;
         }
 
-        float actualStart = Math.Clamp(newStartTime, 0f, GetTimelineEndSeconds());
-        float actualDuration = Math.Max(0f, newDuration);
-        if (Math.Abs(actualStart - item.StartTime) < TimelineControlMetrics.Epsilon
-            && Math.Abs(actualDuration - item.Duration) < TimelineControlMetrics.Epsilon)
+        float actualStart = PreserveRequestedEditBounds ? newStartTime : Math.Clamp(newStartTime, 0f, GetTimelineEndSeconds());
+        float actualDuration = PreserveRequestedEditBounds ? newDuration : Math.Max(0f, newDuration);
+        bool unchanged = PreserveRequestedEditBounds
+            ? actualStart == item.StartTime && actualDuration == item.Duration
+            : Math.Abs(actualStart - item.StartTime) < TimelineControlMetrics.Epsilon
+                && Math.Abs(actualDuration - item.Duration) < TimelineControlMetrics.Epsilon;
+        if (unchanged)
         {
             return;
         }
@@ -1311,7 +1325,7 @@ internal class TimelineControl : MGGrid
         return FindItem(eventId) != null;
     }
 
-    private TimelineItem? FindItem(Guid eventId)
+    internal TimelineItem? FindItem(Guid eventId)
     {
         if (_model == null)
         {
@@ -1470,6 +1484,11 @@ internal class TimelineControl : MGGrid
                 return TryDeleteSelectedItem();
 
             case Keys.Escape:
+                if (CancelDragWithEscape && _viewport.CancelPointerEdit())
+                {
+                    return true;
+                }
+
                 if (ViewState.SelectedItemId.HasValue)
                 {
                     SetSelectedItemId(null, true);

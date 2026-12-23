@@ -9,6 +9,12 @@ public sealed class ParticleEmitterDefinition
 {
     public string Name { get; set; } = "Emitter";
 
+    /// <summary>Stable identifier for emitters participating in sub-emission; independent of name and list order.</summary>
+    public Guid EmitterId { get; set; }
+
+    /// <summary>Rules are dispatched in declaration order. Referenced targets cannot have rules of their own.</summary>
+    public List<ParticleSubEmitterRule> SubEmitters { get; } = new();
+
     public bool Enabled { get; set; } = true;
 
     public float Duration { get; set; } = 5.0f;
@@ -25,7 +31,13 @@ public sealed class ParticleEmitterDefinition
 
     public ParticleInitialModule Initial { get; set; } = new();
 
+    /// <summary>The chance, drawn when a particle is born, that it is mirrored (default: never).</summary>
+    public ParticleFlipModule Flip { get; set; } = new();
+
     public ParticleSimulationModule Simulation { get; set; } = new();
+
+    /// <summary>Optional point collision against a world Y plane. Null disables collision.</summary>
+    public ParticleGroundCollisionModule Collision { get; set; }
 
     public ParticleRendererModule Renderer { get; set; } = new();
 
@@ -73,6 +85,15 @@ public sealed class ParticleEmitterDefinition
             errors.Add($"{label} initial module is missing.");
         }
 
+        if (Flip == null)
+        {
+            errors.Add($"{label} flip module is missing.");
+        }
+        else
+        {
+            Flip.Validate(errors, label);
+        }
+
         if (Simulation == null)
         {
             errors.Add($"{label} simulation module is missing.");
@@ -82,6 +103,11 @@ public sealed class ParticleEmitterDefinition
             Simulation.Validate(errors, label);
         }
 
+        if (GetCollisionConfigurationError() is { } collisionError)
+        {
+            errors.Add($"{label} collision: {collisionError}");
+        }
+
         if (Renderer == null)
         {
             errors.Add($"{label} renderer module is missing.");
@@ -89,11 +115,122 @@ public sealed class ParticleEmitterDefinition
         else
         {
             Renderer.Validate(errors, label);
+            if (GetMeshConfigurationError() is { } meshError)
+            {
+                errors.Add($"{label}: {meshError}");
+            }
         }
+    }
+
+    internal string GetCollisionConfigurationError()
+    {
+        if (Collision is not { } collision)
+        {
+            return null;
+        }
+        if (Simulation?.SimulationSpace != ParticleSimulationSpace.World)
+        {
+            return "ground collision requires World simulation space.";
+        }
+        if (!float.IsFinite(collision.GroundHeight))
+        {
+            return "ground_height must be finite.";
+        }
+        if (!(collision.Restitution >= 0f && collision.Restitution <= 1f))
+        {
+            return "restitution must be in [0, 1].";
+        }
+        if (!(collision.TangentialRetention >= 0f && collision.TangentialRetention <= 1f))
+        {
+            return "tangential_retention must be in [0, 1].";
+        }
+        if (collision.ContactLimit < 0)
+        {
+            return "contact_limit must be zero or positive.";
+        }
+        if (collision.RestSpeed is { } restSpeed && (!float.IsFinite(restSpeed) || restSpeed < 0f))
+        {
+            return "rest_speed must be finite and non-negative.";
+        }
+
+        var curve = Simulation.VelocityOverLifetime;
+        if (curve == null)
+        {
+            return "velocity_over_lifetime must be present for ground collision.";
+        }
+        for (int index = 0; index < curve.Count; index++)
+        {
+            if (curve.Keys[index].Value < 0f)
+            {
+                return "velocity_over_lifetime cannot have negative values with ground collision.";
+            }
+        }
+
+        return null;
+    }
+
+    internal string GetMeshConfigurationError()
+    {
+        if (Renderer.RenderMode != ParticleRenderMode.Mesh)
+        {
+            return Renderer.ModelAssetId == Guid.Empty ? null : "a model asset requires Mesh render mode.";
+        }
+
+        if (Renderer.ModelAssetId == Guid.Empty)
+        {
+            return "Mesh rendering requires a static model asset.";
+        }
+        if (Renderer.BillboardPivot != Vector2.Zero)
+        {
+            return "Mesh rendering does not support a nonzero billboard_pivot.";
+        }
+        if (Renderer.TextureAssetId != Guid.Empty || Flip is { IsDefault: false }
+            || Renderer.Flipbook is { IsDefault: false })
+        {
+            return "Mesh rendering does not support quad textures, flipbooks or mirroring; textures come from the model.";
+        }
+        if (Renderer.BlendMode is not (ParticleBlendMode.Alpha or ParticleBlendMode.Additive)
+            || !Renderer.DepthTest || Renderer.DepthWrite)
+        {
+            return "Mesh rendering requires Alpha or Additive blending and read-only depth.";
+        }
+
+        return null;
     }
 
     private static bool IsFinite(float value)
         => !float.IsNaN(value) && !float.IsInfinity(value);
+}
+
+public enum ParticleEventKind
+{
+    Birth,
+    Contact,
+    Death,
+}
+
+/// <summary>Emit <see cref="Count"/> particles at the event position in the dedicated target emitter.</summary>
+public readonly record struct ParticleSubEmitterRule(ParticleEventKind Event, Guid TargetEmitterId, int Count);
+
+internal readonly record struct ResolvedParticleSubEmitter(ParticleEventKind Event, int TargetIndex, int Count);
+
+/// <summary>Collision settings for the horizontal plane <c>Y = GroundHeight</c> in World simulation space.</summary>
+public sealed class ParticleGroundCollisionModule
+{
+    public float GroundHeight { get; set; }
+    public float Restitution { get; set; }
+    public float TangentialRetention { get; set; } = 1f;
+
+    /// <summary>The number of contacts that ends the particle, or zero for no limit.</summary>
+    public int ContactLimit { get; set; }
+
+    /// <summary>Outgoing normal speed in world m/s at or below which the particle rests; null uses the automatic threshold.</summary>
+    public float? RestSpeed { get; set; }
+
+    /// <summary>Optional signed velocity perturbations in world units per second, sampled in X, Y, Z order on nonterminal contacts.</summary>
+    public DiscreteFloatRange JitterX { get; set; }
+    public DiscreteFloatRange JitterY { get; set; }
+    public DiscreteFloatRange JitterZ { get; set; }
 }
 
 /// <summary>
@@ -152,8 +289,36 @@ public sealed class ParticleShapeModule
 
     public bool EmitFromShell { get; set; }
 
+    /// <summary>
+    /// The arc of a <see cref="ParticleShapeType.Circle"/>, in degrees, in ]0, 360] (default 360, the whole circle): the angle of a
+    /// birth is drawn in [0, arc[. Other shapes ignore it.
+    /// </summary>
+    public float ArcDegrees { get; set; } = 360.0f;
+
+    /// <summary>
+    /// The orientation of the shape, in degrees about X (pitch), Y (yaw) and Z (roll), default zero. It turns the position and the
+    /// direction of a birth, before the matrix of the entity. Every shape uses it.
+    /// </summary>
+    public Vector3 RotationDegrees { get; set; }
+
+    /// <summary>
+    /// True makes a <see cref="ParticleShapeType.Circle"/> emit along its drawn angle, <c>(cos a, sin a, 0)</c>, even for a
+    /// radius of zero; false (default) emits away from the centre, along the position of the birth.
+    /// </summary>
+    public bool DirectionFromAngle { get; set; }
+
     internal void Validate(List<string> errors, string label)
     {
+        if (!IsFinite(ArcDegrees) || ArcDegrees <= 0.0f || ArcDegrees > 360.0f)
+        {
+            errors.Add($"{label} shape arc must be greater than 0 and at most 360 degrees.");
+        }
+
+        if (!IsFinite(RotationDegrees.X) || !IsFinite(RotationDegrees.Y) || !IsFinite(RotationDegrees.Z))
+        {
+            errors.Add($"{label} shape rotation must be finite.");
+        }
+
         if (!IsFinite(Size.X) || !IsFinite(Size.Y) || !IsFinite(Size.Z)
             || Size.X < 0.0f || Size.Y < 0.0f || Size.Z < 0.0f)
         {
@@ -190,7 +355,68 @@ public sealed class ParticleInitialModule
 
     public Vector2Range Size { get; set; } = Vector2Range.Constant(Vector2.One);
 
+    /// <summary>
+    /// A velocity drawn per axis, in the axes of the emitter, and added to the start velocity (<c>direction * speed</c>); in
+    /// <see cref="ParticleSimulationSpace.World"/> space it is turned by the rotation of the entity, without its scale. The zero
+    /// range (default) draws nothing and adds nothing.
+    /// </summary>
+    public Vector3Range VelocityAdd { get; set; }
+
+    /// <summary>Optional local mesh yaw in degrees, sampled at birth independently of billboard rotation.</summary>
+    public DiscreteFloatRange MeshYawDegrees { get; set; }
+
+    /// <summary>When set, replaces the continuous velocity addition on the X axis, in world units per second.</summary>
+    public DiscreteFloatRange VelocityAddXGrid { get; set; }
+
+    /// <summary>When set, replaces the continuous velocity addition on the Y axis, in world units per second.</summary>
+    public DiscreteFloatRange VelocityAddYGrid { get; set; }
+
+    /// <summary>When set, replaces the continuous velocity addition on the Z axis, in world units per second.</summary>
+    public DiscreteFloatRange VelocityAddZGrid { get; set; }
+
+    internal bool HasVelocityAddGrid => VelocityAddXGrid != null || VelocityAddYGrid != null || VelocityAddZGrid != null;
+
+    /// <summary>
+    /// True draws the start size once, <c>t</c> in [0, 1[, and uses <c>lerp(min, max, t)</c> on both axes of <see cref="Size"/>, so
+    /// a range whose two axes are proportional gives quads of one shape (a square range gives squares). False (default) draws
+    /// each axis on its own.
+    /// </summary>
+    public bool UniformSize { get; set; }
+
     public ColorGradient StartColor { get; set; } = ColorGradient.White;
+}
+
+/// <summary>
+/// Authoring data for the random mirroring of particles. Each particle draws, once, when it is born, whether it is mirrored
+/// horizontally and whether it is mirrored vertically. A probability of 0 never mirrors (and draws no random number, so
+/// an effect without this module keeps its particles), 1 always mirrors.
+/// </summary>
+public sealed class ParticleFlipModule
+{
+    /// <summary>The chance, between 0 and 1, that a particle is mirrored along X.</summary>
+    public float XProbability { get; set; }
+
+    /// <summary>The chance, between 0 and 1, that a particle is mirrored along Y.</summary>
+    public float YProbability { get; set; }
+
+    /// <summary>True when neither axis can be mirrored.</summary>
+    public bool IsDefault => XProbability <= 0.0f && YProbability <= 0.0f;
+
+    internal void Validate(List<string> errors, string label)
+    {
+        if (!IsProbability(XProbability))
+        {
+            errors.Add($"{label} flip X probability must be between 0 and 1.");
+        }
+
+        if (!IsProbability(YProbability))
+        {
+            errors.Add($"{label} flip Y probability must be between 0 and 1.");
+        }
+    }
+
+    private static bool IsProbability(float value)
+        => !float.IsNaN(value) && value >= 0.0f && value <= 1.0f;
 }
 
 /// <summary>
@@ -205,6 +431,13 @@ public sealed class ParticleSimulationModule
     public float GravityScale { get; set; }
 
     public float Drag { get; set; }
+
+    /// <summary>
+    /// An exponential damping per axis, in 1/s, in the axes of the simulation (default zero): after a particle has moved, its velocity
+    /// is multiplied by <c>exp(-k * dt)</c> on each axis. At a step clock of <c>c</c> steps per second, that is the exact factor
+    /// <c>exp(-k / c)</c> per step. <see cref="Drag"/> is unchanged: it is applied before the move, on the three axes together.
+    /// </summary>
+    public Vector3 Damping { get; set; }
 
     public FloatCurve SizeOverLifetime { get; set; } = FloatCurve.Constant(1.0f);
 
@@ -229,6 +462,12 @@ public sealed class ParticleSimulationModule
         if (!IsFinite(Drag) || Drag < 0.0f)
         {
             errors.Add($"{label} drag must be finite and non-negative.");
+        }
+
+        if (!IsFinite(Damping.X) || !IsFinite(Damping.Y) || !IsFinite(Damping.Z)
+            || Damping.X < 0.0f || Damping.Y < 0.0f || Damping.Z < 0.0f)
+        {
+            errors.Add($"{label} damping must be finite and non-negative on every axis.");
         }
 
         if (SizeOverLifetime == null)
@@ -263,6 +502,9 @@ public sealed class ParticleRendererModule
 {
     public ParticleRenderMode RenderMode { get; set; } = ParticleRenderMode.Billboard;
 
+    /// <summary>The shared static model used by <see cref="ParticleRenderMode.Mesh"/>.</summary>
+    public Guid ModelAssetId { get; set; }
+
     public Guid TextureAssetId { get; set; } = Guid.Empty;
 
     public ParticleFlipbookModule Flipbook { get; set; } = new();
@@ -281,11 +523,30 @@ public sealed class ParticleRendererModule
 
     public bool AlwaysVisible { get; set; }
 
+    /// <summary>
+    /// How far, in world units, a particle is drawn closer to the eye along the line from the eye to the particle (default 0).
+    /// Its place on the screen does not change; it wins the depth test against what is close behind it.
+    /// </summary>
+    public float CameraOffset { get; set; }
+
+    /// <summary>The anchored point in the unflipped billboard, in signed fractions of its current size from the center.</summary>
+    public Vector2 BillboardPivot { get; set; }
+
     internal void Validate(List<string> errors, string label)
     {
         if (RenderQueue < 0)
         {
             errors.Add($"{label} render queue must be non-negative.");
+        }
+
+        if (float.IsNaN(CameraOffset) || float.IsInfinity(CameraOffset))
+        {
+            errors.Add($"{label} camera offset must be finite.");
+        }
+
+        if (!float.IsFinite(BillboardPivot.X) || !float.IsFinite(BillboardPivot.Y))
+        {
+            errors.Add($"{label} billboard_pivot components must be finite.");
         }
 
         if (Flipbook == null)
@@ -297,6 +558,26 @@ public sealed class ParticleRendererModule
             Flipbook.Validate(errors, label);
         }
     }
+}
+
+/// <summary>What a particle flipbook plays (ADR-0384).</summary>
+public enum ParticleFlipbookAnimation
+{
+    /// <summary>The cells of the whole sheet, row by row from the top (the default).</summary>
+    WholeSheet,
+
+    /// <summary>The cells of one row: <see cref="ParticleFlipbookModule.FrameCount"/> counts the cells of a row.</summary>
+    SingleRow,
+}
+
+/// <summary>Which row a <see cref="ParticleFlipbookAnimation.SingleRow"/> flipbook plays (ADR-0384).</summary>
+public enum ParticleFlipbookRowMode
+{
+    /// <summary>The row <see cref="ParticleFlipbookModule.Row"/> for every particle (the default).</summary>
+    Fixed,
+
+    /// <summary>A row drawn at the birth of each particle, from 0 to <c>Rows - 1</c>.</summary>
+    Random,
 }
 
 /// <summary>
@@ -316,12 +597,51 @@ public sealed class ParticleFlipbookModule
 
     public FloatCurve FrameOverLifetime { get; set; } = FloatCurve.Constant(0.0f);
 
+    /// <summary>The whole sheet (default) or one row (ADR-0384).</summary>
+    public ParticleFlipbookAnimation Animation { get; set; }
+
+    /// <summary>In <see cref="ParticleFlipbookAnimation.SingleRow"/>: a fixed row (default) or a row drawn at birth.</summary>
+    public ParticleFlipbookRowMode RowMode { get; set; }
+
+    /// <summary>The row of <see cref="ParticleFlipbookRowMode.Fixed"/>, from 0 (top, the default) to <c>Rows - 1</c>.</summary>
+    public int Row { get; set; }
+
+    /// <summary>True when the module uses a key of particle version 6: a row animation, a row mode or a row (ADR-0384).</summary>
+    internal bool UsesRowKeys => Animation != ParticleFlipbookAnimation.WholeSheet || RowMode != ParticleFlipbookRowMode.Fixed || Row != 0;
+
+    /// <summary>True when the row of each particle is drawn at its birth.</summary>
+    internal bool DrawsRandomRow => Animation == ParticleFlipbookAnimation.SingleRow && RowMode == ParticleFlipbookRowMode.Random;
+
+    internal bool IsDefault
+    {
+        get
+        {
+            if (Columns != 1 || Rows != 1 || FrameCount != 1 || RandomStartFrame || FramesPerSecond != 0f || UsesRowKeys)
+            {
+                return false;
+            }
+            var keys = FrameOverLifetime?.Keys;
+            for (int i = 0; keys != null && i < keys.Count; i++)
+            {
+                if (keys[i].Value != 0f)
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// The frames the flipbook plays: <see cref="FrameCount"/>, at most the cells of the sheet, or of a row in
+    /// <see cref="ParticleFlipbookAnimation.SingleRow"/>.
+    /// </summary>
     public int EffectiveFrameCount
     {
         get
         {
-            int atlasCapacity = GetAtlasCapacity();
-            return Math.Clamp(FrameCount, 1, atlasCapacity);
+            int capacity = Animation == ParticleFlipbookAnimation.SingleRow ? Math.Max(1, Columns) : GetAtlasCapacity();
+            return Math.Clamp(FrameCount, 1, capacity);
         }
     }
 
@@ -351,6 +671,37 @@ public sealed class ParticleFlipbookModule
         if (FrameOverLifetime == null)
         {
             errors.Add($"{label} flipbook frame-over-lifetime curve is missing.");
+        }
+
+        if (!Enum.IsDefined(Animation))
+        {
+            errors.Add($"{label} flipbook animation {(int)Animation} is not an animation.");
+        }
+
+        if (!Enum.IsDefined(RowMode))
+        {
+            errors.Add($"{label} flipbook row mode {(int)RowMode} is not a row mode.");
+        }
+
+        if (Animation == ParticleFlipbookAnimation.SingleRow)
+        {
+            if (Columns > 0 && FrameCount > Columns)
+            {
+                errors.Add($"{label} flipbook single_row frame count ({FrameCount}) must not exceed the columns ({Columns}).");
+            }
+
+            if (RowMode == ParticleFlipbookRowMode.Fixed && (Row < 0 || (Rows > 0 && Row >= Rows)))
+            {
+                errors.Add($"{label} flipbook row ({Row}) must be from 0 to rows - 1 ({Rows - 1}).");
+            }
+            else if (RowMode == ParticleFlipbookRowMode.Random && Row != 0)
+            {
+                errors.Add($"{label} flipbook row is only read with row_mode fixed: a random row is drawn at birth.");
+            }
+        }
+        else if (RowMode != ParticleFlipbookRowMode.Fixed || Row != 0)
+        {
+            errors.Add($"{label} flipbook row_mode and row need animation single_row.");
         }
     }
 

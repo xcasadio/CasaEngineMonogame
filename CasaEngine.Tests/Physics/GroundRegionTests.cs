@@ -267,7 +267,7 @@ public sealed class GroundRegionTests
         var outside = new Vector3(30f, 30f, 0f);
         system.TryFindFirstContaining(inside, out _);
 
-        var before = GC.GetAllocatedBytesForCurrentThread();
+        var before = AllocationWindow.Start();
         for (var i = 0; i < 1000; i++)
         {
             system.TryFindFirstContaining(inside, out _);
@@ -339,7 +339,7 @@ public sealed class GroundRegionTests
         system.DrawDebug(drawer);
         drawer.Lines.Clear();
 
-        var before = GC.GetAllocatedBytesForCurrentThread();
+        var before = AllocationWindow.Start();
         var drawn = 0;
         for (var i = 0; i < 100; i++)
         {

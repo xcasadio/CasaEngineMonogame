@@ -160,6 +160,7 @@ public class ProjectScreenAssetTests
     [Theory]
     [InlineData("title")]
     [InlineData("options")]
+    [InlineData("splash")]
     public void ThePixelSampleScreens_PassTheChecksOfADataDrivenScreen(string screenName)
     {
         var projectPath = Path.Combine(FindRepositoryRoot(), "Projects", "PixelUiSample");
@@ -174,6 +175,10 @@ public class ProjectScreenAssetTests
         var assets = new AssetContentManager();
         var soundId = Guid.NewGuid();
         using var soundHold = assets.Register(soundId, new SoundAsset());
+
+        var mappingFile = (string)Find("name", (string)project["UIInputMapping"]!, "buttonsmapping")!["file_name"]!;
+        var mappingEntries = JObject.Parse(File.ReadAllText(Path.Combine(projectPath, mappingFile)))["buttons"]!
+            .Select(entry => (string)entry["name"]!).ToHashSet(StringComparer.Ordinal);
 
         var heldFonts = new List<string>();
         var context = new UIScreenActionContext
@@ -191,6 +196,8 @@ public class ProjectScreenAssetTests
             Quit = static () => { },
             StartFade = static _ => { },
             IsFadeRunning = static () => false,
+            InputExists = input => mappingEntries.Contains(input),
+            WasInputPressed = static _ => false,
             DesignResolution = new Point((int)project["VirtualResolution"]!["Width"]!, (int)project["VirtualResolution"]!["Height"]!),
             AcquireFont = name =>
             {

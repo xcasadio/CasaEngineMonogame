@@ -1,7 +1,8 @@
 # Editor inspector
 
 > **Status:** Implemented
-> **Verified against:** `5e5463e02`
+> **Verified against:** `354bcf49c`
+> **Verification:** code, build, tests, manual check missing
 > **Summary:** Every view of the contextual Inspector dock (14 views) shows its properties in the MGUI inspector control: collapsible categories, search, one label column, a reset button, an error message under a row and saved folding. Every value committed from the Inspector of a document is one entry of the editor history.
 > **Code:** `CasaEngine.Editor/Inspector/`, `CasaEngine.Editor/Controls/EntityDetailsPanel.cs`, `CasaEngine.Editor/Controls/ComponentEditors/`, `CasaEngine.Editor/Controls/MaterialAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/TileMapInspectorPanel.cs`, `CasaEngine.Editor/Controls/AssetPreviewPanel.cs`, `CasaEngine.Editor/Controls/TextureAssetDocumentPanel.cs`, `CasaEngine.Editor/Controls/StaticModelAssetDocumentPanel.cs`, `CasaEngine.Editor/Controls/AnimationClipPreviewPanel.cs`, `CasaEngine.Editor/Controls/SoundAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/SpriteAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/ParticleAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/Animation2dAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/CutsceneDetailsPanel.cs`, `CasaEngine.Editor/Controls/UIScreenInspectorPanel.cs`, `CasaEngine.Editor/GameEditor.DocumentUndoSmoke.cs`, `CasaEngine/Core/Inspection/`
 
@@ -12,12 +13,14 @@ The editor shows the properties of the selected object in `MGInspector`, the MGU
 - One category per section (Transform, Light, Camera, a material section...), folded and unfolded by a click on its header. Groups such as `Advanced` start folded.
 - A search field above the rows: only the properties whose name contains the text stay, with their categories.
 - One label column for every row, resized by dragging the splitter between labels and values.
-- A reset button at the end of a row whose value differs from its default. In the material inspector, the button removes the material's own value, and the label of a value that the material sets itself is shown in bold.
+- A reset button at the end of a row whose value differs from its default. In the material inspector, the button removes the material's own value, and the label of a value that the material sets itself is meant to be bold. The control builds that label as `[b]<name>[/b]` in a text block that does not read inline formatting, so the editor shows the tags as text (D21 of [the materials review](../audits/retrodoc-review-materials-and-shaders.md), a defect of the MGUI submodule: `InspectorRow`, `_OverriddenLabelText`). The cutscene rows set the same flag (`IsOverridden`), so the same display applies to a cutscene value that has a reset.
 - An error message under a property when its value is refused (for example the cutscene and UI screen rows), and "'<text>' is not a number." under a number or vector row whose typed text is not a number (MGUI ADR-0046).
 - Every Inspector view uses the control. Document headers (title, source path, status) and the Save / Reload bars stay above it; content that is not a property (curve and gradient editors, add and remove buttons, the role rows of the cutscene document, messages) is an element of the host in a custom row of its category.
 - Every committed value is one entry of the editor history; a value that does not change adds no entry.
 
 ## The 14 views
+
+Every panel of the table creates an `MGInspector` (the World, Entity and Component views share `EntityDetailsPanel`, which the entity-asset Inspector also uses). No Inspector view of the editor builds its own rows. Not seen in the running editor: the views were not opened in this pass.
 
 | View | Panel | Settings key | History path |
 |---|---|---|---|
@@ -37,7 +40,7 @@ The editor shows the properties of the selected object in `MGInspector`, the MGU
 | Cutscene | `CutsceneDetailsPanel` (history in `CutsceneAssetInspectorPanel`) | `cutscene` | cutscene document `SetProperty`, recorded by the cutscene panel |
 | UIScreen | `UIScreenInspectorPanel` | `uiscreen` | `UICommandStack` |
 
-Notes: the Physics, StaticModel and SubMesh component sections are rows of the control, not a separate grid. `CutsceneBindingComponentEditor` (ADR-0313) edits the cutscene of a `CutsceneBindingComponent` and its roles as properties shown by `CutsceneChoiceValueEditor` ("(none)", the choices, a stored value that is none of them marked "(missing)" and kept), and one number per play parameter.
+Notes: the Physics, StaticModel and SubMesh component sections are rows of the control, not a separate grid. `CutsceneBindingComponentEditor` (ADR-0313) edits the cutscene of a `CutsceneBindingComponent` and its roles as properties shown by `CutsceneChoiceValueEditor` ("(none)", the choices, a stored value that is none of them marked "(missing)" and kept), and one number per play parameter, then a "Companions" category (ADR-0383): one group per companion cutscene, with its cutscene, its `Start seconds` and Up, Down and Remove buttons, and an "Add companion" button. Each change of the list is one history entry.
 
 ## Undo and redo
 

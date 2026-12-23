@@ -9,7 +9,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Dialogue;
 
-/// <summary>The dialogue box types its line in characters per second (ADR-0345), on a headless desktop.</summary>
+/// <summary>The dialogue box types its line in characters per second (ADR-0391), on a headless desktop.</summary>
 public sealed class DialogueScreenRevealTests
 {
     private const string ThirtyCharacters = "abcdefghijklmnopqrstuvwxyz0123";

@@ -1,0 +1,27 @@
+{
+  "id": "67500ab7-f864-4fd2-91b5-36048a36fc20",
+  "name": "ApproachCamera",
+  "type": "CutsceneAsset",
+  "version": 1,
+  "schema_version": 1,
+  "roles": [ "subject" ],
+  "root_action": {
+    "type": "Sequence",
+    "actions": [
+      {
+        "type": "CameraShot",
+        "entity": "Camera",
+        "wait": false,
+        "eye": {
+          "target": "$subject",
+          "offset": { "x": 1.5, "y": 1.8, "z": 3.5 }
+        },
+        "focus": {
+          "target": "$subject",
+          "bone": "mixamorig:Head"
+        }
+      },
+      { "type": "Wait", "seconds": 4.0 }
+    ]
+  }
+}

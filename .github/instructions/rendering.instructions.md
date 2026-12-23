@@ -26,3 +26,7 @@ Les règles générales sont dans `AGENTS.md` (§9.4 : restauration de l'état G
 - Limiter les `SpriteBatch.Begin` / `End` ; éviter les changements d'état redondants et les changements de texture ; batcher les draw calls ; aucune allocation pendant le rendu.
 - Mesurer : draw calls, changements d'état, allocations.
 - Logs uniquement au chargement, jamais dans `Draw`.
+
+## Documentation
+
+Toute tâche qui touche ces fichiers évalue son impact documentaire avec le skill `documentation-lifecycle` (`AGENTS.md` §10), avant, pendant et après. Sans impact, écrire `Documentation impact: None` avec une justification courte et factuelle.

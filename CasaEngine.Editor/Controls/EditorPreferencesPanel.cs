@@ -112,6 +112,7 @@ internal sealed class EditorPreferencesPanel
     {
         var field = new NumericField(_window, label, range.Min, range.Max, step)
         {
+            AcceptsMouseScrollWheel = false,
             VerticalAlignment = VerticalAlignment.Center,
         };
         field.ValueChanged += (_, value) =>

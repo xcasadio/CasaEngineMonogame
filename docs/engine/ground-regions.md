@@ -1,7 +1,8 @@
 # Ground regions and the interaction target by facing
 
 > **Status:** Implemented
-> **Verified against:** `941f146a` (code of ADR-0285 to ADR-0287 replayed on the single triangle field of ADR-0282 and ADR-0283)
+> **Verified against:** `cd06e20b1`
+> **Verification:** code, tests
 > **Summary:** `World.GroundRegions`: polygons of the ground added at run time, the "first region that contains this point" query, enter, inside and exit events for characters, the debug draw, and the `SolidRegistry.TryFindInteractionTarget` overload that takes its facing and up axis from the caller.
 > **Code:** `CasaEngine/Framework/Scene/Regions/`, `CasaEngine/Framework/Scene/Solids/SolidRegistry.cs`, `CasaEngine/Framework/Scene/Entities/Components/CharacterControllerComponent.Regions.cs`, `CharacterControllerSettings.cs`, `CasaEngine/Framework/Scene/CharacterMotion/CharacterMotionSystem.cs`
 

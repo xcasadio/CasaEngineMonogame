@@ -23,7 +23,7 @@ namespace CasaEngine.WalkMeshSample;
 /// the segment events, the moves); this script only gives the intentions: the keyboard of the player, the two scripted
 /// characters, the lock of the gate, the jump over the pit and the ladder. It reads its places from the data: the points of the
 /// walk mesh (waypoints, ends of the ladder) and the flag of the gate triangles. The walk of the startup cutscene (a FollowPath,
-/// ADR-0355) raises a step event on its points, which the script answers with the step sound; <c>P</c> plays the walk again.
+/// ADR-0401) raises a step event on its points, which the script answers with the step sound; <c>P</c> plays the walk again.
 /// </summary>
 public sealed class WalkMeshSampleScript : GameplayProxy
 {
@@ -202,7 +202,7 @@ public sealed class WalkMeshSampleScript : GameplayProxy
             PlayWalk();
         }
 
-        // The walk of the cutscene holds the controller in Disabled while it moves the player (ADR-0355): the keys wait for it.
+        // The walk of the cutscene holds the controller in Disabled while it moves the player (ADR-0401): the keys wait for it.
         if (_playerController.ControlMode == CharacterControlMode.Disabled)
         {
             return;

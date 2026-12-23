@@ -1,0 +1,322 @@
+# World, entities and components
+
+> **Status:** Implemented
+> **Verified against:** `81ab6c5be`
+> **Verification:** code, build, tests, manual check missing
+> **Summary:** How a game is built from a `World`, its entities and their components: what each one is, how entities and components are placed in a hierarchy, the update and draw policies of an entity, the `.world` and `.entity` keys, the gameplay mode and player start, and the limits of the transform properties.
+> **Code:** `CasaEngine/Framework/Scene/World/World.cs`, `CasaEngine/Framework/Scene/Entities/Entity.cs`, `CasaEngine/Framework/Scene/Entities/EntityPolicies.cs`, `EntityPolicyResolver.cs`, `EntityPolicyState.cs`, `EntityReference.cs`, `CasaEngine/Framework/Scene/Entities/Components/EntityComponent.cs`, `SceneComponent.cs`, `TransformComponent.cs`, `UnresolvedComponent.cs`, `PlayerStartComponent.cs`, `ChildActorComponent.cs`, `CasaEngine/Core/Math/LocalTransform.cs`, `CasaEngine/Framework/Gameplay/`
+
+No OpenSpec spec describes this system. The rules below come from the code and from the ADR linked in [Links](#links). The defects quoted come from the review [retrodoc-review-world-and-entities.md](../audits/retrodoc-review-world-and-entities.md) (D numbers); each was checked again against the code for this document, and nothing is corrected by it.
+
+Out of scope, only named: the cameras (`CameraComponent` and derived, see [camera-behaviour-components.md](camera-behaviour-components.md)), the physics and collision components (`PhysicsBaseComponent`, `CollisionComponent`, `SolidCylinderComponent`), the character controller and walk meshes (see [character-controller-features.md](character-controller-features.md), [walk-mesh.md](walk-mesh.md)), and the components that draw or play something (models, sprites, tile maps, particles, sound, video). `ArrowComponent` belongs with the models.
+
+## Objective
+
+A game is a `World` that holds entities. An entity has a name, an optional root component that carries its place, a list of other components, child entities and an optional script. The components do the work: draw, collide, move, play a sound. The world updates and draws the entities, keeps them in a spatial index so that only the visible ones are drawn, and runs the systems that need a world (coroutines, cutscenes, character motion, the gameplay mode).
+
+## Concepts
+
+| Term | Type and path | What it is |
+|---|---|---|
+| World | `World` in `CasaEngine/Framework/Scene/World/World.cs` | The `.world` asset once loaded. Holds the entity list, the physics world, the spatial index, the runtime systems and the gameplay mode. |
+| Entity | `Entity` in `CasaEngine/Framework/Scene/Entities/Entity.cs` | A named container: `RootComponent`, `Components`, `Children`, `Parent`, `IsEnabled`, `IsVisible`, a gameplay proxy (script). It has no transform of its own. |
+| Entity component | `EntityComponent` in `CasaEngine/Framework/Scene/Entities/Components/EntityComponent.cs` | Behaviour with no place in the world: inventory, movement logic, attribute management. Has an `Owner`. |
+| Scene component | `SceneComponent` in `CasaEngine/Framework/Scene/Entities/Components/SceneComponent.cs` | An entity component with a `LocalTransform`, a bounding box and child scene components. The root component of an entity is a scene component. |
+| Transform component | `TransformComponent` in `CasaEngine/Framework/Scene/Entities/Components/TransformComponent.cs` | A scene component with no state and no visual: the root of an entity that only carries a pose. |
+| Local transform | `LocalTransform` in `CasaEngine/Core/Math/LocalTransform.cs` | `Position`, `Orientation` (quaternion) and `Scale` relative to the parent, and the matrices built from them. |
+| Entity reference | `EntityReference` in `CasaEngine/Framework/Scene/Entities/EntityReference.cs` | One line of the `entity_references` of a `.world`: either a copy of an `.entity` asset with a name and an initial transform, or an inline entity. |
+
+Two trees exist side by side:
+
+- The entity tree: `Entity.Children` and `Entity.Parent`. An entity lives either in the entity list of a world or under a parent entity, never in both ([ADR-0076](../decisions/0076-an-entity-lives-in-a-world-list-or-under-a-parent-never-both.md)): `World.AddEntity` throws for a child entity and `Entity.AddChild` throws for an entity that is in a world list.
+- The component tree of an entity: the `RootComponent`, its `Children` and theirs. An entity component that is not a scene component sits in `Entity.Components`, next to the root, with no children.
+
+A scene component added under another one (`SceneComponent.AddChildComponent`) gets the same `Owner` as its parent.
+
+### Local and world values
+
+A scene component stores a local transform (`LocalPosition`, `LocalOrientation`, `LocalScale`, or `LocalTransform`). The world matrices (`WorldMatrixWithScale`, `WorldMatrixNoParentScale`, `WorldMatrixNoScale`) multiply the local matrix by the matrix of its parent component, then by the world matrix of the root component of the parent entity if the entity has a parent. `Position`, `Orientation`, `Scale`, `Forward` and `Up` are the "world" properties that gameplay code usually reads and writes; their limits are in [Limitations](#limitations).
+
+For a root component of an entity that has no parent entity, the local and the world values are the same.
+
+### Policies of an entity
+
+Four enums in `CasaEngine/Framework/Scene/Entities/EntityPolicies.cs` tell the world how to treat an entity. The values are held by `EntityPolicyState` (`Entity.Policies`) and resolved by `EntityPolicyResolver`.
+
+| Policy | Values | What the world does with it |
+|---|---|---|
+| `TickPolicy` | `Never`, `Conditional`, `EveryFrame` | Whether `World.Update` calls `Entity.Update`. `Conditional` updates the entity only when an update was requested (`Entity.RequestConditionalUpdate`, cleared after the update) or when one of its components or its proxy answers true (`IConditionalEntityUpdateSource`). |
+| `SpatialPolicy` | `StaticIndex`, `DynamicIndex` | `DynamicIndex`: after the update, when a bounding box of the entity is marked dirty, the world moves the entity in its spatial index. `StaticIndex`: the entity keeps the box it had when it entered; moving it does not change the frustum test. |
+| `RenderDynamicPolicy` | `Static`, `MaterialAnimated`, `GeometryAnimated` | Any value other than `Static` makes the world invalidate the views of this world that use the on-demand update mode (`ViewUpdateMode.OnDemand`). |
+| `Mobility` | `Static`, `Movable` | No behaviour of its own: it enters the check of suspect combinations, the diagnostics counters (`World.PolicyDiagnostics`) and the debug overlay. |
+
+`Entity.PolicySourceMode` chooses where the values come from:
+
+- `EngineDefault` (the default): the engine computes them from the components. The root component, the components of the list and the scene components under them each set a set of defaults, and the sets are merged (any `Movable` wins, the larger `TickPolicy` and `RenderDynamicPolicy` win, any `DynamicIndex` wins). With no matching component the entity gets `EntityPolicySet.DynamicDefault`: `Movable`, `EveryFrame`, `DynamicIndex`, `Static`.
+- `Explicit`: the four values written on the entity are used (`ApplyExplicitPolicies`, or the properties of `Entity.Policies`).
+
+Defaults set by components (`EntityPolicyResolver`, private method `AccumulateDefaults`):
+
+| Component | Defaults |
+|---|---|
+| `StaticModelComponent`, `PlayerStartComponent` | `StaticDecoration`: `Static`, `Never`, `StaticIndex`, `Static` |
+| `AnimatedSpriteComponent`, `TileMapComponent` | `StaticMaterialAnimated`: `Static`, `Conditional`, `StaticIndex`, `MaterialAnimated` |
+| `SkinnedMeshComponent` | `DynamicGeometryAnimated`: `Movable`, `EveryFrame`, `DynamicIndex`, `GeometryAnimated` |
+| `PhysicsBaseComponent` and derived, `SteeringAgentComponent`, `SteeringPhysicsBridgeComponent`, `StaticSpriteComponent` | `DynamicDefault` |
+| Components that implement `IEntityPolicyDefaultsProvider` (`CharacterControllerComponent`, `AudioListenerComponent`, `RenderProjectionComponent`) | what they declare |
+
+The values computed this way are cached. The cache is invalidated when a policy, the root component or the component list changes (`Entity.AddComponent`, `RemoveComponent`, `RootComponent`), but not when a scene component is added to or removed from a component tree that is already there, although the descendants count in the defaults: in `EngineDefault` mode such a change keeps the previous policies. For example, a `SkinnedMeshComponent` added under a `StaticModelComponent` root after the first resolution leaves the entity in `Never` and `StaticIndex` (D23). See [the review](../audits/retrodoc-review-world-and-entities.md), D23.
+
+The consequence for a gameplay author: an entity whose root is a `StaticModelComponent` is, by default, never updated and never moved in the spatial index. A script that moves it every frame must declare explicit policies (see [C# usage](#c-usage)).
+
+A legacy key, `updates_enabled`, is still read: it replaces the `TickPolicy` of the resolved set by `EveryFrame` or `Never`. `Entity.UpdatesEnabled` is `[Obsolete]`.
+
+The world logs a warning once per entity for three suspect combinations (`EntityPolicyResolver.GetSuspectCombinationReason`): `Static` mobility with `DynamicIndex`, `Never` tick with `DynamicIndex`, `Never` tick with `GeometryAnimated`.
+
+### Enabled, visible, active
+
+- `Entity.IsEnabled` and `Entity.IsVisible` are flags of one entity. `IsEnabledInHierarchy` and `IsVisibleInHierarchy` also take the parent entities into account.
+- `Entity.IsActiveInWorld` is true while the entity has finished entering a world, is not leaving it, is enabled in its hierarchy and its world is not asleep (`World.IsAsleep`). Only an active entity is updated and drawn. An invisible entity is active but not drawn.
+- The same state applies to each component (`EntityComponent.IsActiveInWorld`), with `OnEnable` and `OnDisable` as the paired callbacks. The callbacks, their order and the failure rules are in [entity-component-lifecycle.md](entity-component-lifecycle.md).
+
+### Gameplay mode and player start
+
+- A `GameplayMode` (`CasaEngine/Framework/Gameplay/GameplayMode.cs`) holds the rules of a world: result, pause, restart, objectives. `GameplayModeRunner` (`World.GameplayModeRunner`) runs the active mode and is updated first by `World.Update`. A mode starts from code with `World.SetGameplayMode(mode)`, or at `BeginPlay` from the `gameplay_mode_asset_id` of the world. `World.GameplayEvents` is the `GameplayEventBus` that objectives listen to. Types, phases and objectives are in [gameplay-mode.md](gameplay-mode.md).
+- The player startup settings (`PlayerStartupSettings`, a `.gameMode` asset named by `player_startup_settings_asset_id`) hold the default pawn asset, the player controller class and the HUD class. They are separate from the gameplay mode.
+- `PlayerStartComponent` (`CasaEngine/Framework/Scene/Entities/Components/PlayerStartComponent.cs`, displayed as "Player Start") is a scene component that marks where a player begins. Its `PlayerIndex` is saved as `player_index`. It draws nothing and, as an engine default, makes the entity static (`StaticDecoration`). When the execution policy runs player controllers and the settings name a default pawn, `World.LoadContent` spawns one pawn per distinct player index found on the entities of the world (index `One` when there is none), creates a `PlayerController`, possesses the pawn, and copies the local transform of the matching start to the root of the pawn. Possession, local multi-player and their limits are in [gameplay-possession.md](gameplay-possession.md).
+
+## Features
+
+- A `World` that loads from a `.world`, enters its entities, updates and draws them, and clears them ([Visible lifecycle](#visible-lifecycle)).
+- Entities made of a root component, a component list, child entities and a script (`GameplayProxy`, named only here).
+- Scene components with a local transform and a tree of children; clone of an entity and of its components (`Entity.Clone`, `EntityComponent.Clone`).
+- Entity policies for update and spatial indexing, with engine defaults per component.
+- Spatial index: `World.QueryEntities(BoundingBox, List<Entity>, filter)` returns the root entities whose box meets a box. The same index is queried with the camera frustum at draw time.
+- Spawn from an asset at run time: `World.SpawnEntity<T>(Guid)` and `SpawnEntity<T>(string)`.
+- Removal: `Entity.Destroy()` or `World.RemoveEntity(entity)`; the world takes the entity out at its next update.
+- Begin and end of play for entities and the world, startup cutscene, execution policy per world (see [world-execution-policy.md](world-execution-policy.md)).
+- A gameplay mode with a result, a pause, objectives and an event bus; the player startup settings, `PlayerStartComponent`, and the possession of an entity by a controller (see [Gameplay mode and player start](#gameplay-mode-and-player-start)).
+- Component data saved as keys (`type`, `local_transform`, `children_component`) and as `[SerializedProperty]` properties (see [component-persistence.md](component-persistence.md)); an unknown component type is kept as `UnresolvedComponent`.
+- World and entity sleep: `World.Sleep()` and `World.Wake()` (see [entity-component-lifecycle.md](entity-component-lifecycle.md)).
+
+## Prerequisites
+
+- A loaded asset catalog (`AssetCatalog`) for `.world` and `.entity` assets; `World.LoadContent(CasaEngineGame)` is called by the game manager, with `GameManager.UpdateWorld` (`CasaEngine/Framework/Application/GameManager.cs`).
+- Component types are found by their simple class name, case-insensitively, in the loaded assemblies and the registered script assemblies (`ElementFactory.FindTypeByName`, private). The `type` key of a component node holds that name. Script objects (gameplay proxy, player controller, gameplay mode) are found by exact full name in the script assemblies only ([ADR-0075](../decisions/0075-script-objects-by-full-name-from-the-gameplay-assembly.md)).
+- A world needs a camera to be seen; the demos add one as an entity (`CasaEngine.Demos/Demos/HelloWorldDemo.cs`, `CreateCamera`).
+
+## Configuration
+
+### `.world`
+
+Read by `World.Load`; written by `EditorEntityJsonSerializer.SaveWorld` (`CasaEngine.EditorServices/EditorEntityJsonSerializer.cs`).
+
+| Key | Type | Notes |
+|---|---|---|
+| `id`, `name` | Guid, string | `ObjectBase.Load`. |
+| `entity_references` | array | Required. Each item: `asset_id`; when it is the empty Guid, an inline `entity` object; otherwise `name` and `initial_local_transform` (the older key `initial_coordinates` is also read). |
+| `script_class_name` | string or null | Required key. Full name of the world script class. |
+| `script` | object | Optional. State handed to the world script. |
+| `space_policy` | string | Optional. Name of the simulation space policy; empty means the project default. |
+| `character_motion_fixed_step` | float | Optional. Written only when positive; negative values are clamped to 0. |
+| `player_startup_settings_asset_id` | Guid | Optional. The `.gameMode` asset. The older key `game_mode_asset_id` is also read; the new key wins when both exist. The editor writes only the new one. |
+| `gameplay_mode_asset_id` | Guid | Optional. The `.gameplayMode` asset started at `BeginPlay`. |
+| `startup_cutscene_asset_id` | Guid | Optional. Written only when set. Absent means none, also on a reload ([ADR-0088](../decisions/0088-a-world-starts-a-cutscene-and-cutscenes-count-frames.md)). |
+| `demo_world` | bool | Optional. Written only when true. Any other value fails at load, naming the world ([ADR-0313](../decisions/0313-cutscenes-are-previewed-in-demo-worlds-that-bind-their-roles.md)). |
+| `environment` | object | Optional. Environment settings (named only). |
+| `virtual_resolution` | object | Optional. `width`, `height`, `mode`; or `{ "mode": "Window" }` ([ADR-0087](../decisions/0087-a-world-declares-its-design-resolution-and-may-render-into-a-buffer.md), [ADR-0300](../decisions/0300-a-world-may-use-the-whole-window-or-render-at-the-presented-size.md)). |
+
+Smallest world, as shipped in `Projects/EmptyProject/DefaultWorld.world`:
+
+```json
+{
+  "id": "0b0811b7-6891-4492-a69c-3c0019a8ad54",
+  "name": "DefaultWorld",
+  "entity_references": [],
+  "script_class_name": null,
+  "game_mode_asset_id": "00000000-0000-0000-0000-000000000000"
+}
+```
+
+The collision field, the obstacle probe, the segment triggers, the ground regions and the solids of a world are not serialized: they come from code or from components (`World` documents each).
+
+### `.entity` (and the inline `entity` of a world)
+
+Read by `Entity.Load`; written by `EditorEntityJsonSerializer.SaveEntity`.
+
+| Key | Type | Notes |
+|---|---|---|
+| `id`, `name` | Guid, string | |
+| `policy_source`, `mobility`, `tick_policy`, `spatial_policy`, `render_dynamic_policy` | enum names | Optional on load, case-insensitive. Always written. |
+| `updates_enabled` | bool | Legacy, read only (see [Policies of an entity](#policies-of-an-entity)). |
+| `is_visible` | bool | Optional; written only when false. A value that is not a boolean throws `InvalidDataException` naming the entity. |
+| `script_class_name`, `script` | string, object | `script_class_name` is required on load. |
+| `root_component` | object or the string `"null"` | Required key. The editor writes the string `"null"` for no root. |
+| `components` | array | Required key. The components of the list. |
+
+No code reads or writes a `flow_graph` key, which older files such as `Projects/SampleProject/Entities/Box.entity` still contain; the editor does not write it back. Saving an entity removes the key from the file (D21). See [the review](../audits/retrodoc-review-world-and-entities.md), D21.
+
+### Component node
+
+| Key | Notes |
+|---|---|
+| `id`, `name`, `type` | `type` is the simple class name. |
+| `local_transform` | `position`, `scale` (`x`, `y`, `z`) and `rotation` (`x`, `y`, `z`, `w`). The older key `coordinates` is read first when present. The editor writes `local_transform`. |
+| `children_component` | Array of component nodes (scene components only). |
+
+Properties marked `[SerializedProperty]` and the type-specific keys follow ([component-persistence.md](component-persistence.md)). Samples: `Projects/SampleProject/Entities/Box.entity` (a model root with a collision child), `Projects/RPGDemo/DefaultWorld.world` (inline entities, a player start).
+
+## Required components
+
+- The root component carries the place of the entity. An entity with no `RootComponent` can be updated but is not drawn by the world, whatever its list holds (`World.Draw` skips it).
+- A root that only marks a place can be a `TransformComponent`; the comment of that class gives the case of a gameplay world whose root carries a logical pose while a child carries the visuals.
+- `PlayerStartComponent`: see [Gameplay mode and player start](#gameplay-mode-and-player-start).
+- `UnresolvedComponent` stands for a node whose `type` no assembly declares. It keeps its transform, keeps its children in the stored node and is written back unchanged ([component-persistence.md](component-persistence.md), [ADR-0119](../decisions/0119-unresolved-components-are-kept.md)).
+- `ChildActorComponent` exists but cannot hold an entity (see [Limitations](#limitations)); do not use it.
+- A component that is not a `SceneComponent` goes in `Entity.Components`. A scene component put there is updated but not drawn unless it is a `PrimitiveComponent` (D10).
+
+## Visible lifecycle
+
+1. Creation. A world loads from its asset: `GameManager` clears the previous world, loads a copy of the `.world`, calls `World.LoadContent(game)` (physics context, player startup settings, entities of `entity_references`, player controllers, world script), builds the views, then `World.BeginPlay()`. `WorldLoaded` is raised after that.
+2. Entry. `World.AddEntity(entity)` only queues the entity. The entity enters when the world drains its queue: during `LoadContent`, and at the start of each `World.Update`. After `AddEntity`, the entity is not yet in `World.Entities`.
+3. Update. Each frame `GameManager.UpdateWorld` calls `World.Update(FrameTime)`: gameplay mode, queue of new entities, coroutines, cutscene clocks and character motion, then each active entity according to its `TickPolicy`, then the removals, then the world script.
+4. Draw. For each view, `World.Draw` queries the spatial index with the view frustum and draws the active, visible root entities that have a root component; child entities are drawn by their parent. The order inside an entity is: root component tree, the primitive components of the list, child entities, the entity script.
+5. Removal. `Entity.Destroy()` stops the entity's coroutines, ends its play, disables and hides it. The world takes it out during its next update (a child entity: when it is removed from its parent) and detaches its components.
+6. Clear. `World.Clear()` ends the play, stops the gameplay mode and the runtime systems, empties the entity list and releases the physics context.
+
+The cascade of callbacks (`OnEnable`, `OnBeginPlay`, `OnDisable`, `Detach`), the order for parents and children, and the rules when a callback throws are in [entity-component-lifecycle.md](entity-component-lifecycle.md). The internal order is in the [architecture document](../architecture/world-and-entities.md#update-and-render-order).
+
+## C# usage
+
+The namespaces are `CasaEngine.Framework.Scene.World` (`World`), `CasaEngine.Framework.Scene.Entities` (`Entity`, the policy enums) and `CasaEngine.Framework.Scene.Entities.Components` (components).
+
+Create an entity with a root component and add it to the world, from `CasaEngine.Demos/Demos/HelloWorldDemo.cs` (`Initialize`):
+
+```csharp
+var cubeEntity = new Entity { Name = "cube" };
+_cube = new StaticModelComponent { StaticModel = cubeModel };
+cubeEntity.RootComponent = _cube;
+_cube.Position = new Vector3(0f, 1f, 0f);
+_cube.Scale = new Vector3(2f);
+
+world.AddEntity(cubeEntity);
+```
+
+Move it every frame, from `CasaEngine.Demos/Demos/MovingAnEntityDemo.cs` (`Update`): read the position, add `direction * speed * elapsedSeconds`, write it back.
+
+```csharp
+Vector3 position = _cube.Position + direction * speed * elapsedSeconds;
+// ... clamp ...
+_cube.Position = position;
+_cube.Orientation = Quaternion.CreateFromAxisAngle(Vector3.Up, System.MathF.Atan2(-direction.X, -direction.Z));
+```
+
+In that demo the root of the entity is a `StaticModelComponent` and the file declares no policy, so by the rule of [Policies of an entity](#policies-of-an-entity) the entity keeps its start box in the spatial index (see [Common errors](#common-errors)). To move an entity safely, declare it movable as in the next excerpt.
+
+Declare that an entity moves, from `CasaEngine.Demos/Demos/SceneManagementDemo.cs` (`MakeMovable`). Without it, an entity whose root is a `StaticModelComponent` keeps its start box in the spatial index:
+
+```csharp
+entity.Policies.PolicySourceMode = EntityPolicySourceMode.Explicit;
+entity.Policies.Mobility = Mobility.Movable;
+entity.Policies.TickPolicy = TickPolicy.EveryFrame;
+entity.Policies.SpatialPolicy = SpatialPolicy.DynamicIndex;
+```
+
+Spawn an entity from an asset and place it before it enters, from `Projects/CasaEngine.RPGDemo/Scripts/ScriptEnemySpawner.cs` (`OnBeginPlay`):
+
+```csharp
+var spawnEntity = world.SpawnEntity<Entity>(Guid.Parse("afd86c38-7a42-40e6-92b8-58b0d2def9d7"));
+
+spawnEntity.RootComponent.LocalTransform.Position = Owner.RootComponent.Position;
+spawnEntity.RootComponent.LocalTransform.Orientation = Owner.RootComponent.Orientation;
+```
+
+Build a hierarchy of components. This follows `CasaEngine.Tests/Application/ComponentEntryOnceTests.cs` (`SceneChildAddedOnAnEntityOfTheWorld_IsInitializedAndEnteredOnce_AndItsChildToo`), where `root`, `child` and `grandChild` are scene components:
+
+```csharp
+child.AddChildComponent(grandChild);
+root.AddChildComponent(child);
+```
+
+A child component added to a component whose entity is already initialized is initialized, and entered with the world, by the call itself ([ADR-0250](../decisions/0250-a-components-re-entry-into-a-world-is-safe-and-the-engine-enters-a-component-once.md)).
+
+Build a hierarchy of entities: create the child without adding it to a world, then `parent.AddChild(child)`; the world enters a child added to one of its entities. See `CasaEngine.Tests/Application/ComponentVisibilityNotificationTests.cs` (`TheCachesFollowAddChildAndRemoveChild_OutsideAndInsideAWorld`) for the calls, and the comment in `Projects/CasaEngine.RPGDemo/Scripts/ScriptPlayer.cs` (`OnBeginPlay`) for the rule.
+
+Find a component: `entity.GetComponent<T>()` returns the first match in the root tree (depth first), then in the list; `GetRequiredComponent<T>()` throws `InvalidOperationException` when none is found.
+
+Remove: `entity.Destroy()` (or `world.RemoveEntity(entity)`, which calls it). The entity is gone after the next `World.Update`.
+
+## Verified examples
+
+- The four demo excerpts above come from files of `CasaEngine.Demos` and `Projects/CasaEngine.RPGDemo`, which are part of `CasaEngine.MonoGame.sln` and were compiled by the build of that solution (see Verification below). They were not run for this document.
+- The hierarchy snippets come from tests that were run (see below).
+- Tests run: `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --no-build` with a filter on the namespaces `CasaEngine.Tests.Scene` and `CasaEngine.Tests.Gameplay` plus the classes `ComponentActivityLifecycleTests`, `PlayBeginEndPairingTests`, `InactiveComponentUpdateDrawTests`, `EntityComponentLifecycleApiTests`, `GameManagerResumeWorldTests`, `ComponentVisibilityNotificationTests`, `ExitToleratesThrowingOnDisableTests`, `ComponentEntryOnceTests` and `EntityLeavesWorldDetachTests`: 973 passed, 0 failed.
+- No test exercises a scene component whose entity is a child of a rotated or scaled parent through `Position`, `Orientation` or `Scale` (D1 to D3); the sprite test `ASpriteUnderATurnedParentEntity_FollowsTheTurn` in `CasaEngine.Tests/Scene/StaticSpriteWorldTransformTests.cs` checks the matrices only.
+
+## Editor integration
+
+- The world is edited in `WorldViewportPanel`, `EntitiesPanel` and `EntityDetailsPanel` (`CasaEngine.Editor/Controls/`); an `.entity` asset opens in its own panel (`EntityAssetEditorPanel`, `EntityAssetHierarchyPanel` in `CasaEngine.Editor/Controls/`), opened by `GameEditor.TryOpenEntityAsset`.
+- The editor writes the files with `EditorEntityJsonSerializer` in `CasaEngine.EditorServices`; the runtime never writes assets.
+- The remote-control commands `entity_asset.create`, `entity_asset.get`, `entity_asset.set_property`, `entity_asset.add_component`, `entity_asset.remove_component` and `entity_asset.save` act on an entity asset (`CasaEngine.Editor/Remote/EditorRemoteEntityAssetCommands.cs`).
+- The labels, panels and steps are in the editor guide [world-and-entities-editor.md](../editor/world-and-entities-editor.md).
+
+## Constraints
+
+- The world, its entities and their components are used from the game thread. No threading code was found in `World`, `Entity` or `SceneComponent` (see the [architecture document](../architecture/world-and-entities.md#threading)).
+- Units and axes are those of the transform you write; the engine fixes none for a world (`TransformComponent` quotes one convention: X east, Y depth, Z elevation, for a top-down simulation space).
+- An entity lives either in a world list or under a parent, never both (ADR-0076, enforced by an exception).
+- Policies are read each frame, not at entry: changing them takes effect at the next update. `StaticIndex` entities that move are tested at their old box when drawn.
+- Script classes are named by full name, exact case; component classes by simple name. Two types with the same simple name in the loaded assemblies are not told apart: the first found wins (`BuildTypeCache` groups every type, not only the components). When the winner is not a component, the node becomes an `UnresolvedComponent`. See [the assets review](../audits/retrodoc-review-assets.md), D4.
+- A component must tolerate `InitializeWithWorld` being called again ([ADR-0250](../decisions/0250-a-components-re-entry-into-a-world-is-safe-and-the-engine-enters-a-component-once.md)); it registers with a system in `OnEnable` and withdraws in `OnDisable`.
+- `World.ExecutionPolicyOverride` can be set only before `LoadContent` ([world-execution-policy.md](world-execution-policy.md)).
+- A child entity is not in the spatial index and is drawn by its parent. It is drawn only when the box of the root entity meets the frustum. That box (`Entity.GetBoundingBox`) covers the root component, the components of the list and their descendants that draw, but not the child entities: the bounds of a child entity do not count for the visibility of its parent ([ADR-0152](../decisions/0152-the-bounds-of-an-entity-include-its-children.md), "Not treated"). A child entity placed far from its parent disappears when the parent is out of the view.
+
+## Limitations
+
+- **Transform properties.** `SceneComponent.Orientation` adds quaternions instead of composing them: with a rotated parent component or parent entity, the value read is not the world orientation (D1). `Position` and `Scale` add the positions and multiply the scales of the parents and ignore their rotation (D2). The matrices (`WorldMatrixWithScale`, ...) compose by product, so the two do not agree under a rotated parent. For a component under another component of an entity that is itself a child, the transform of the parent entity is applied twice, in the matrices and in the properties (D3). `Forward` and `Up` read `Orientation`, and the editor gizmo reads the properties through `ITransformableObject`. Safe cases: a root component of a root entity, or a parent with identity rotation and unit scale. See [the review](../audits/retrodoc-review-world-and-entities.md), D1, D2, D3. D3 was read in the code and not exercised by a test or a run.
+- **Physics writing a transform.** `PhysicsBaseComponent.Update` writes the world pose of a dynamic body into the local transform of its parent component, so the result is only right for a parent that is a root component of a root entity. See [the sprites review](../audits/retrodoc-review-sprites.md), D34.
+- **Drawing children.** `Entity.Draw` draws the root component, whose `SceneComponent.Draw` goes down into the children, and among the components of the list only `PrimitiveComponent`. A `Draw` override that does not call `base.Draw` hides its whole subtree, without an error; `Update` has the same rule. A scene component that is not a primitive and sits in the list is never drawn. See [the review](../audits/retrodoc-review-world-and-entities.md), D10, and [the sprites review](../audits/retrodoc-review-sprites.md), D26.
+- **Child entity visibility.** A child entity is culled with its parent, by the box of the parent that does not include the child entities (see [Constraints](#constraints)). A child far from its parent is not drawn when the parent is out of the frustum, even if the child itself is in view.
+- **Policy cache.** Adding or removing a scene component under a component already in the entity does not invalidate the cached policies (D23); see [Policies of an entity](#policies-of-an-entity). See [the review](../audits/retrodoc-review-world-and-entities.md), D23.
+- **Hierarchy calls.** `Entity.AddChild`, `RemoveChild`, `SceneComponent.AddChildComponent` and `RemoveChildComponent` do not refuse a cycle, a node that already has another parent, or the removal of a node that is not a child; `RemoveChild` raises `ChildRemoved` even then, and the world takes the entity out. `SceneComponent.Parent` and `Children` are public and can be edited without `Attach`. See [the review](../audits/retrodoc-review-world-and-entities.md), D7.
+- **Component lookup.** `GetComponent<T>` searches the root tree and then the list, but not the children of a scene component of the list (D11). See [the review](../audits/retrodoc-review-world-and-entities.md).
+- **Saved data.** The saved entity has no `children` and no `is_enabled`: child entities and a disabled flag are lost on save (D18). The loaders fail without the entity or key name on a missing required key (only the file name is logged, see [Common errors](#common-errors)) (`entity_references`, `script_class_name`, `root_component`, `components`, `local_transform`), and `player_index` is cast without a range check (D5). See [the review](../audits/retrodoc-review-world-and-entities.md).
+- **Reload of a world.** `World.Load` keeps the player startup settings id, the older game mode id and the gameplay mode id of the previous document when the new one has no such key (D12). See [the review](../audits/retrodoc-review-world-and-entities.md).
+- **Player controllers.** `World.Clear` does not empty `World.PlayerControllers`, and a second `LoadContent` on the same object adds new ones (D13). See [the review](../audits/retrodoc-review-world-and-entities.md).
+- **Leaving.** A `Detach` that throws stops `World.Clear` before the entity list, the solids, the spatial index and the bus are emptied, and before the physics context is released (D14). See [the review](../audits/retrodoc-review-world-and-entities.md).
+- **Dead or partial code.** `ChildActorComponent` has no way to receive an entity: its private `Actor` is written only by the copy constructor, so it is always null and its box is empty. `SpawnEntity<T>(Guid)` casts the result of `Entity.Clone()` to `T`, which fails for any subclass of `Entity` that does not override `Clone`; `SpawnEntity<T>(string)` ignores `T` and returns `Entity` (D17). See [the review](../audits/retrodoc-review-world-and-entities.md).
+- **Gameplay mode.** `GameplayModeRunner.Restart` does not reset the objectives, so the next update can end in success at once; a mode ended by `GameplayResult.Cancelled` is not stopped, and an objective mode keeps its listeners on the bus (D15). `PlayerStartupSettings.AIControllerClass` defaults to the short name `AIController`, and the runtime reads neither `AIControllerClass` nor `HUDClass` (D16). See [the review](../audits/retrodoc-review-world-and-entities.md) and [gameplay-mode.md](gameplay-mode.md).
+- **Not verified.** The editor flows in the editor guide were not replayed for this document. The effect of D3 on a real scene was read in the code only.
+
+## Performance
+
+- `World.Update` allocates every frame: a `List<Entity>` for the removals, and an enumerator when it checks the bounding box of an entity with a `DynamicIndex` policy (D4); `World.Draw` allocates a `BoundingFrustum` per view and frame (D4). See [the review](../audits/retrodoc-review-world-and-entities.md). `AGENTS.md` section 9.3 forbids these in hot paths.
+- `SceneComponent.WorldMatrixWithScale` is not cached: each read multiplies the local matrices up the parent chain, and `SceneComponent.Update` reads it once per frame, and a second time when the matrix changed. Keep component trees shallow when many entities move.
+- Policies are the lever that the user controls: `TickPolicy.Never` and `StaticIndex` remove an entity from the per-frame work (it is not updated and not moved in the index). A moving entity needs `DynamicIndex`.
+- `World.DisplaySpacePartitioning` draws the boxes of the spatial index; it is a debug option.
+- `Entity.GetComponent<T>` walks the trees; keep the result in a field instead of calling it each frame.
+- `World.QueryEntities` fills a list you give it: reuse the list.
+
+## Common errors
+
+- `InvalidOperationException` from `World.AddEntity(entity)`: the entity is a child of another entity (message names both and says to call `RemoveChild` first).
+- `InvalidOperationException` from `Entity.AddChild(child)`: the child is already in the entity list of a world, or was queued with `World.AddEntity` or `SpawnEntity` (message says to create the child without adding it to a world).
+- `InvalidOperationException` from `entity.StartCoroutine(...)` on an entity with no world, and from `GetRequiredComponent<T>()` when the component is missing.
+- `InvalidOperationException` from setting `World.ExecutionPolicyOverride` after `LoadContent`.
+- `ScriptTypeResolutionException` when a script class name is empty, not found, ambiguous or not of the right base type; in the editor preview it is logged and the object is created without its script.
+- `InvalidDataException` when `is_visible` is not a boolean; `InvalidOperationException` when `demo_world` is not a boolean.
+- An unknown component `type` is not an error: it is logged (`Unknown component type ...`) and the node becomes an `UnresolvedComponent`.
+- A `.world` or `.entity` file that fails to load: `AssetLoader<T>.LoadAsset` logs `Can't load asset <path>` with the original exception and returns null, then `AssetContentManager` throws `InvalidOperationException` (`IAssetLoader can't load <path>`). For a missing required key the original exception is a null reference or a Newtonsoft exception that does not name the key (D5).
+- An entity that moves but still has `StaticIndex` (for example a `StaticModelComponent` root) is culled by the box it had at entry: it can vanish while it is on screen, and nothing is logged.
+- A child entity that disappears while it is in view, next to a parent that is out of view: the box used for the culling is the one of the parent entity, which does not include its child entities. Nothing is logged.
+- A `SpawnEntity` result is not in `World.Entities` until the next update.
+
+## Links
+
+- Architecture: [world-and-entities.md](../architecture/world-and-entities.md) (internal order, ownership, spatial index, serialization).
+- Editor guide: [world-and-entities-editor.md](../editor/world-and-entities-editor.md).
+- Tutorial: [first-scene-in-code.md](../tutorials/first-scene-in-code.md).
+- Pages of the system: [entity-component-lifecycle.md](entity-component-lifecycle.md), [world-execution-policy.md](world-execution-policy.md), [component-persistence.md](component-persistence.md), [gameplay-mode.md](gameplay-mode.md) and its [design notes](gameplay-mode-design-notes.md), [gameplay-possession.md](gameplay-possession.md).
+- Neighbouring systems: [camera-behaviour-components.md](camera-behaviour-components.md), [character-controller-features.md](character-controller-features.md), [walk-mesh.md](walk-mesh.md), [ground-regions.md](ground-regions.md), [collision-2d-3d-architecture.md](collision-2d-3d-architecture.md), [sprites.md](sprites.md), [demos-main-menu.md](demos-main-menu.md).
+- Review: [retrodoc-review-world-and-entities.md](../audits/retrodoc-review-world-and-entities.md), [retrodoc-review-sprites.md](../audits/retrodoc-review-sprites.md) (D26, D34).
+- ADR: [0024](../decisions/0024-gameplaymode-v1.md) (gameplay mode), [0037](../decisions/0037-counted-handles-replace-load-and-categories.md) (asset handles), [0075](../decisions/0075-script-objects-by-full-name-from-the-gameplay-assembly.md), [0076](../decisions/0076-an-entity-lives-in-a-world-list-or-under-a-parent-never-both.md), [0118](../decisions/0118-serialized-properties-of-game-components.md), [0119](../decisions/0119-unresolved-components-are-kept.md), [0146](../decisions/0146-a-world-can-run-under-its-own-execution-policy.md), [0152](../decisions/0152-the-bounds-of-an-entity-include-its-children.md), [0248](../decisions/0248-every-way-an-entity-leaves-a-world-detaches-its-components.md) to [0260](../decisions/0260-a-view-keeps-an-active-camera.md) (life cycle), [0274](../decisions/0274-the-bounds-of-an-entity-count-the-extent-of-its-walk-mesh.md), [0293](../decisions/0293-a-world-can-sleep-while-another-plays-and-resume.md).

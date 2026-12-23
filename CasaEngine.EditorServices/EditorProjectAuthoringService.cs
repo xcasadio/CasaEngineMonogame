@@ -16,6 +16,10 @@ public static class EditorProjectAuthoringService
     {
         ClearProject();
         ProjectSettingsHelper.Load(fileName, runtimeContext);
+        if (runtimeContext != null)
+        {
+            runtimeContext.WorldContentLoaded = EditorEntityJsonSerializer.CaptureLoadedReferences;
+        }
         EditorProjectSession.CurrentProjectFilePath = fileName;
 
         var loadedProjectSettings = runtimeContext?.ProjectSettings ?? GameSettings.ProjectSettings;
@@ -72,6 +76,7 @@ public static class EditorProjectAuthoringService
     public static void CreateProject(string projectName, string path, EngineRuntimeContext? runtimeContext = null, bool buildGameplayProject = true)
     {
         var context = runtimeContext ?? GameSettings.CreateRuntimeContext();
+        context.WorldContentLoaded = EditorEntityJsonSerializer.CaptureLoadedReferences;
         var projectSettings = context.ProjectSettings;
 
 #if !DEBUG

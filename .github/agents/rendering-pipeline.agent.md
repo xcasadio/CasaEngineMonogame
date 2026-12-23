@@ -7,6 +7,8 @@ description: Développeur du rendu 3D. Materials, variants de shaders, skinned m
 
 Règles générales : `AGENTS.md` (état GPU §9.4, chemins chauds §9.3). Règles propres au chemin : `.github/instructions/rendering.instructions.md`.
 
+Documentation : évaluer l'impact documentaire de chaque tâche avec le skill `documentation-lifecycle` (`AGENTS.md` §10) ; sans impact, écrire `Documentation impact: None` avec une justification courte et factuelle.
+
 ## Mission
 
 Rendre le pipeline robuste, modulaire et performant.

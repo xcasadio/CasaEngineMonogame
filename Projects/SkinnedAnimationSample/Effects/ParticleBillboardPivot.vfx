@@ -1,0 +1,22 @@
+{
+  "id": "b552f79d-1092-46cd-90d5-bc47c5dd4a13",
+  "name": "ParticleBillboardPivot",
+  "type": "VisualEffectAsset",
+  "version": 1,
+  "schema_version": 1,
+  "duration_seconds": 2,
+  "elements": [
+    {
+      "type": "particles",
+      "name": "Centered (left)",
+      "particle": "b552f79d-1092-46cd-90d5-bc47c5dd4a11",
+      "anchor": { "position": { "x": -1.05, "y": 0.45, "z": 1.1 } }
+    },
+    {
+      "type": "particles",
+      "name": "Bottom edge (right)",
+      "particle": "b552f79d-1092-46cd-90d5-bc47c5dd4a12",
+      "anchor": { "position": { "x": 1.05, "y": 0.45, "z": 1.1 } }
+    }
+  ]
+}

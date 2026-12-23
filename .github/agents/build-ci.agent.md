@@ -7,6 +7,8 @@ description: Agent build et CI. Assure le build des solutions, la configuration 
 
 Règles générales : `AGENTS.md` à la racine (workflow §3, git §4, build et tests §6).
 
+Documentation : évaluer l'impact documentaire de chaque tâche avec le skill `documentation-lifecycle` (`AGENTS.md` §10) ; sans impact, écrire `Documentation impact: None` avec une justification courte et factuelle.
+
 ## Mission
 
 Rendre le build robuste, en local comme en CI, et réduire la friction de développement.
@@ -15,6 +17,7 @@ Rendre le build robuste, en local comme en CI, et réduire la friction de dével
 
 - Ne jamais casser `CasaEngine.MonoGame.sln` ni `CasaEngine.Editor.MonoGame.sln`.
 - Scripts idempotents, messages clairs.
+- Tests : règles « Lancer les tests sans épuiser la machine » d'`AGENTS.md` §6. Tests ciblés d'abord ; suite complète seulement en validation finale, par groupes sous `Tools/test-resources/run-test-groups.sh`, jamais dans deux worktrees à la fois ; tests graphiques en série ; aucune relance automatique ; arrêt par identifiant des processus lancés ; tout épuisement de ressources est signalé à l'auteur immédiatement et arrête la tâche.
 
 ## Workflow
 
