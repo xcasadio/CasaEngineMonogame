@@ -94,11 +94,12 @@ Fichiers partagés : `tasks.md` (chaque tâche ne modifie que ses lignes). Chaqu
 
 ## 2. Contrat et registres d'éditeur
 
-- [ ] ⏳ 2.1 Créer `CasaEngine.Editor.Extensibility` avec les interfaces et les descriptions de la décision 7, l'ajouter à la solution éditeur, à `CasaEngine.Editor` et aux tests. Sans la façade des poignées, ajoutée en 2.5.
+- [x] ✅ 2.1 Créer `CasaEngine.Editor.Extensibility` avec les interfaces et les descriptions de la décision 7, l'ajouter à la solution éditeur, à `CasaEngine.Editor` et aux tests. Sans la façade des poignées, ajoutée en 2.5.
   - Dépend de : 1.1.
   - Fichiers : `CasaEngine.Editor.Extensibility/**`, `CasaEngine.Editor.MonoGame.sln`, `CasaEngine.Editor/CasaEngine.Editor.csproj`, `CasaEngine.Tests/CasaEngine.Tests.csproj`, `CasaEngine.Tests/Plugins/EditorExtensibilityContractTests.cs`.
   - Validation : test qui vérifie que l'assembly ne référence pas `CasaEngine.Editor` ; documentation XML sur chaque type public ; build éditeur.
   - Commit : `feat(editor): add the editor extensibility contract assembly`
+  > Validation (2026-12-23) : build éditeur sans erreur ; `EditorExtensibilityContractTests` vert (pas de référence à `CasaEngine.Editor`, résumé XML sur chaque type public, plugin activé par un hôte factice sans fenêtre). `OpenEditor` reçoit un `IAssetEditorContext` (chemin et historique du document), pour donner au document son propre historique.
 - [ ] ⏳ 2.2 Implémenter les registres d'éditeurs de composants, de panneaux, de menus et de types d'assets, et la façade par plugin : refus des doublons, recherche du type le plus proche, préfixe des panneaux, retrait par portée.
   - Dépend de : 2.1.
   - Fichiers : `CasaEngine.Editor/Extensibility/Registries/**`, `CasaEngine.Tests/Plugins/EditorExtensionRegistriesTests.cs`.
