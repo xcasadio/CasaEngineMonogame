@@ -56,6 +56,12 @@ public static class CameraOcclusionGeometry
 {
     private const float ParallelEpsilon = 1e-9f;
 
+    // Three lines through the eye for the inside test of a closed mesh, skewed off the axes and the diagonals so that a ray
+    // from the centre of a box or a symmetric mesh does not run along an edge shared by two triangles.
+    private static readonly Vector3 InsideRayA = Vector3.Normalize(new Vector3(1f, 0.31f, 0.17f));
+    private static readonly Vector3 InsideRayB = Vector3.Normalize(new Vector3(-0.23f, 1f, 0.41f));
+    private static readonly Vector3 InsideRayC = Vector3.Normalize(new Vector3(0.37f, -0.19f, 1f));
+
     /// <summary>
     /// The distance from the eye to the farthest of the four corners of the near plane, read from the inverse of
     /// <paramref name="projection"/> (near plane at clip depth 0, as built by <see cref="Matrix.CreatePerspectiveFieldOfView"/>),
@@ -145,6 +151,39 @@ public static class CameraOcclusionGeometry
         return t >= 0f && t <= 1f;
     }
 
+    /// <summary>
+    /// True when the ray from <paramref name="origin"/> along <paramref name="direction"/> crosses the triangle at a distance
+    /// greater than 0, from either side (Möller–Trumbore).
+    /// </summary>
+    public static bool RayIntersectsTriangle(Vector3 origin, Vector3 direction, Vector3 a, Vector3 b, Vector3 c)
+    {
+        Vector3 edge1 = b - a;
+        Vector3 edge2 = c - a;
+        Vector3 p = Vector3.Cross(direction, edge2);
+        float determinant = Vector3.Dot(edge1, p);
+        if (MathF.Abs(determinant) < ParallelEpsilon)
+        {
+            return false;
+        }
+
+        float inverse = 1f / determinant;
+        Vector3 s = origin - a;
+        float u = Vector3.Dot(s, p) * inverse;
+        if (u < 0f || u > 1f)
+        {
+            return false;
+        }
+
+        Vector3 q = Vector3.Cross(s, edge1);
+        float v = Vector3.Dot(direction, q) * inverse;
+        if (v < 0f || u + v > 1f)
+        {
+            return false;
+        }
+
+        return Vector3.Dot(edge2, q) * inverse > 0f;
+    }
+
     /// <summary>The squared distance from <paramref name="point"/> to the triangle (closest point, Ericson, Real-Time Collision Detection 5.1.5).</summary>
     public static float DistanceSquaredToTriangle(Vector3 point, Vector3 a, Vector3 b, Vector3 c)
     {
@@ -222,7 +261,9 @@ public static class CameraOcclusionGeometry
     /// The probe against a static mesh drawn with <paramref name="world"/> (ADR-0394 D7): its local box first, then, when
     /// <paramref name="triangles"/> is set and the mesh is a triangle list, each triangle. The segment and the sphere centre go into
     /// the local space of the mesh; the sphere radius is divided by the smallest scale of <paramref name="world"/>, so the local test
-    /// never misses what the world sphere touches. <paramref name="triangleTests"/> counts the triangles tested.
+    /// never misses what the world sphere touches. When no triangle touches the sphere and the eye is inside the box of the mesh,
+    /// the eye inside a closed mesh is the camera volume as well (<see cref="IsInsideClosedMesh"/>). <paramref name="triangleTests"/>
+    /// counts the triangles tested.
     /// </summary>
     public static CameraOcclusionHit TestStaticMesh(in CameraOcclusionProbe probe, StaticModelMesh mesh, in Matrix world, bool triangles, ref int triangleTests)
     {
@@ -286,7 +327,44 @@ public static class CameraOcclusionGeometry
             }
         }
 
+        if (sphereOnBox && (hit & CameraOcclusionHit.CameraVolume) == 0 && DistanceSquaredToBox(center, min, max) <= 0f
+            && IsInsideClosedMesh(center, vertices, indices, ref triangleTests))
+        {
+            hit |= CameraOcclusionHit.CameraVolume;
+        }
+
         return hit;
+    }
+
+    /// <summary>
+    /// True when <paramref name="point"/> is inside the closed surface made by the triangle list: each of six rays from the point,
+    /// both ways along three skewed lines, crosses the triangles an odd number of times. An open mesh (a wall, a box without a
+    /// face) leaves at least one ray free and is never taken as containing the point; a ray that runs exactly through an edge
+    /// counts it twice and the answer is then false. <paramref name="triangleTests"/> counts the triangles tested.
+    /// </summary>
+    public static bool IsInsideClosedMesh(Vector3 point, IReadOnlyList<VertexPositionNormalTexture> vertices, IReadOnlyList<uint> indices, ref int triangleTests)
+    {
+        ArgumentNullException.ThrowIfNull(vertices);
+        ArgumentNullException.ThrowIfNull(indices);
+        int crossings = 0;
+        for (int index = 0; index + 2 < indices.Count; index += 3)
+        {
+            Vector3 a = vertices[(int)indices[index]].Position;
+            Vector3 b = vertices[(int)indices[index + 1]].Position;
+            Vector3 c = vertices[(int)indices[index + 2]].Position;
+            triangleTests++;
+            crossings ^= RayBit(point, InsideRayA, a, b, c, 0) | RayBit(point, -InsideRayA, a, b, c, 1)
+                | RayBit(point, InsideRayB, a, b, c, 2) | RayBit(point, -InsideRayB, a, b, c, 3)
+                | RayBit(point, InsideRayC, a, b, c, 4) | RayBit(point, -InsideRayC, a, b, c, 5);
+        }
+
+        // One bit per ray, flipped at each crossing: all six odd.
+        return crossings == 0b111111;
+    }
+
+    private static int RayBit(Vector3 origin, Vector3 direction, Vector3 a, Vector3 b, Vector3 c, int bit)
+    {
+        return RayIntersectsTriangle(origin, direction, a, b, c) ? 1 << bit : 0;
     }
 
     private static bool Slab(float origin, float direction, float min, float max, ref float enter, ref float exit)

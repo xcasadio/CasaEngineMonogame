@@ -313,12 +313,17 @@ Vérification indépendante du plan (`5936bbed6`), verdict **APPROVE avec réser
   - Tenus : R1 à R6 ; estompage de sortie prouvé (0,9 à 0 au pas de 0,1, 0 exactement à 0,50 s) ; cadence indépendante du nombre d'images ; composant retiré en plein estompage sans état restant ; autre vue identique au pixel ; constante de tramage remise à 0 après chaque dessin ; ombre entière ; sérialisation et inspecteur ; coût de la vue ; D-23 ; liens. Builds à 0 erreur, 134 tests ciblés sur 134 ; cinq mutations détectées.
   - Réserves, à corriger avant la fusion (décision du coordinateur du 2026-12-23) : T4.3 à T4.7. Le vérificateur revérifie V1 à V3 après les corrections ; la tâche passe à ✅ sur son second verdict.
 
-### ⏳ T4.3 — V1 : œil à l'intérieur d'un maillage fermé
+### ✅ T4.3 — V1 : œil à l'intérieur d'un maillage fermé
 
 - Constat : avec `Triangles`, un œil au centre d'une boîte fermée dont les faces sont plus loin que le volume de la caméra ne la fait pas céder sans point visé, et seulement par le segment (donc en fondu) avec un point visé ; la description du réglage et D7 se contredisent.
 - Objectif : avec `Triangles`, un œil à l'intérieur d'un maillage fermé le fait céder à l'image même (raison : volume de la caméra), avec ou sans point visé. Le test ne se fait que si l'œil est dans la boîte du maillage, pour que le décor lointain ne coûte rien de plus. Un maillage ouvert (un mur, l'anneau vu par son trou) n'est pas pris comme contenant l'œil. Description du réglage et D7 d'ADR-0394 alignées.
 - Validation : tests (boîte fermée œil au centre, avec et sans point visé, `Hide` et `Dither` ; mur ouvert ; anneau ; œil hors de la boîte) ; build ; tests ciblés.
 - Commit : `fix(scene): give way when the eye is inside a closed occluder mesh`
+- Note de validation (2026-12-23) :
+  - `CameraOcclusionGeometry.TestStaticMesh` : avec `Triangles`, quand aucun triangle ne touche la sphère et que l'œil est dans la boîte locale du maillage, un second passage teste si l'œil est dans un maillage fermé (`IsInsideClosedMesh`) : six rayons depuis l'œil, dans les deux sens de trois droites écartées des axes et des diagonales, doivent chacun croiser les triangles un nombre impair de fois ; le touché est alors le volume de la caméra (immédiat, aussi en `Dither`). Un maillage ouvert laisse un rayon libre ; un œil hors de la boîte ne coûte rien de plus. Nouveau `RayIntersectsTriangle`.
+  - Description du réglage `Camera Volume`, D7 d'ADR-0394 et `docs/engine/camera-occluders.md` alignés.
+  - Tests : cube fermé (œil au centre et décentré, sans point, point dedans, point dehors), matrice du monde mise à l'échelle et tournée, cube sans une face, pièce en L, trou de l'anneau (non contenus) et intérieur du tube de l'anneau (contenu), nombre de triangles testés (passage seulement si l'œil est dans la boîte), rayon ; système : `Dither`, œil au centre d'une boîte fermée, 0 à l'image même avec et sans point visé. Contre-épreuve : sans le passage, 7 échecs. 117 tests `CameraOccl*` sur 117, build du projet de tests à 0 erreur.
+  - Recette inchangée : dans la démo, l'œil (z = 4,45) n'entre dans la boîte d'aucun décor marqué.
 
 ### ⏳ T4.4 — V2 : paire nouvelle et coupe de caméra en `Dither`
 

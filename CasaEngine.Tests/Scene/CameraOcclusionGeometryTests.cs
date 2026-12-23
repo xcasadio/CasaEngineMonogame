@@ -1,3 +1,4 @@
+using CasaEngine.Engine.Primitives.ThreeD;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.CameraOcclusion;
 using Microsoft.Xna.Framework;
@@ -212,6 +213,126 @@ public sealed class CameraOcclusionGeometryTests
 
         Assert.Equal(CameraOcclusionHit.Segment, CameraOcclusionGeometry.TestStaticMesh(probe, piece, Matrix.Identity, true, ref tests));
         Assert.Equal(0, tests);
+    }
+
+    private static StaticModelMesh FromPrimitive(GeometricPrimitive primitive)
+    {
+        var mesh = new StaticModelMesh();
+        mesh.SetData(primitive.Vertices.ToArray(), primitive.Indices.ToArray());
+        return mesh;
+    }
+
+    // A cube of 4 x 4 x 4 centred on the origin, without its +Z face when open: 10 triangles left.
+    private static StaticModelMesh CreateCube(bool open)
+    {
+        StaticModelMesh cube = FromPrimitive(new BoxPrimitive(4f, 4f, 4f));
+        if (!open)
+        {
+            return cube;
+        }
+
+        var vertices = cube.GetVertices();
+        var indices = cube.GetIndices();
+        var kept = new List<uint>();
+        for (int index = 0; index + 2 < indices.Count; index += 3)
+        {
+            if (vertices[(int)indices[index]].Position.Z > 1.9f && vertices[(int)indices[index + 1]].Position.Z > 1.9f
+                && vertices[(int)indices[index + 2]].Position.Z > 1.9f)
+            {
+                continue;
+            }
+
+            kept.AddRange([indices[index], indices[index + 1], indices[index + 2]]);
+        }
+
+        Assert.Equal(30, kept.Count);
+        var mesh = new StaticModelMesh();
+        mesh.SetData(vertices.ToArray(), kept.ToArray());
+        return mesh;
+    }
+
+    private static CameraOcclusionProbe SphereOnly(Vector3 eye, float radius = 0.13f) => new(false, eye, eye, true, eye, radius);
+
+    [Theory]
+    [InlineData(0f, 0f, 0f)]
+    [InlineData(1.3f, -0.7f, 0.4f)]
+    [InlineData(-1.8f, 1.6f, -1.5f)]
+    public void TheEyeInsideAClosedMesh_IsTheCameraVolume_WhenNoFaceIsNear(float x, float y, float z)
+    {
+        StaticModelMesh cube = CreateCube(open: false);
+        var eye = new Vector3(x, y, z);
+        int tests = 0;
+
+        Assert.Equal(CameraOcclusionHit.CameraVolume, CameraOcclusionGeometry.TestStaticMesh(SphereOnly(eye), cube, Matrix.Identity, true, ref tests));
+
+        // With an aimed point inside the cube, and with one outside it: the eye inside is still the camera volume.
+        var inside = new CameraOcclusionProbe(true, eye, eye + new Vector3(0.05f, 0.05f, 0f), true, eye, 0.13f);
+        Assert.Equal(CameraOcclusionHit.CameraVolume, CameraOcclusionGeometry.TestStaticMesh(inside, cube, Matrix.Identity, true, ref tests));
+        var outside = new CameraOcclusionProbe(true, eye, new Vector3(0f, 0f, 20f), true, eye, 0.13f);
+        Assert.Equal(CameraOcclusionHit.CameraVolume | CameraOcclusionHit.Segment,
+            CameraOcclusionGeometry.TestStaticMesh(outside, cube, Matrix.Identity, true, ref tests));
+    }
+
+    [Fact]
+    public void TheEyeInsideAClosedMesh_IsFoundThroughTheWorldMatrix()
+    {
+        StaticModelMesh cube = CreateCube(open: false);
+        Matrix world = Matrix.CreateScale(0.5f, 3f, 1f) * Matrix.CreateRotationY(0.7f) * Matrix.CreateTranslation(10f, 2f, -4f);
+        int tests = 0;
+
+        Vector3 inside = Vector3.Transform(new Vector3(0.6f, -1.2f, 0.3f), world);
+        Assert.Equal(CameraOcclusionHit.CameraVolume, CameraOcclusionGeometry.TestStaticMesh(SphereOnly(inside, 0.01f), cube, world, true, ref tests));
+
+        Vector3 outside = Vector3.Transform(new Vector3(2.6f, -1.2f, 0.3f), world);
+        Assert.Equal(CameraOcclusionHit.None, CameraOcclusionGeometry.TestStaticMesh(SphereOnly(outside, 0.01f), cube, world, true, ref tests));
+    }
+
+    [Fact]
+    public void AnOpenMesh_NeverContainsTheEye()
+    {
+        int tests = 0;
+
+        // A cube without a face, the L piece (a plate and a post) and the hole of a ring: their boxes hold the eye.
+        Assert.Equal(CameraOcclusionHit.None, CameraOcclusionGeometry.TestStaticMesh(SphereOnly(Vector3.Zero), CreateCube(open: true), Matrix.Identity, true, ref tests));
+        Assert.Equal(CameraOcclusionHit.None, CameraOcclusionGeometry.TestStaticMesh(SphereOnly(new Vector3(3f, 4f, 2f)), CreateLPiece(), Matrix.Identity, true, ref tests));
+        StaticModelMesh ring = FromPrimitive(new TorusPrimitive(2f, 0.4f, 32));
+        Assert.Equal(CameraOcclusionHit.None, CameraOcclusionGeometry.TestStaticMesh(SphereOnly(Vector3.Zero, 0.01f), ring, Matrix.Identity, true, ref tests));
+
+        // Inside the tube of the ring itself, the eye is inside a closed mesh.
+        Assert.Equal(CameraOcclusionHit.CameraVolume, CameraOcclusionGeometry.TestStaticMesh(SphereOnly(new Vector3(1f, 0f, 0f), 0.01f), ring, Matrix.Identity, true, ref tests));
+    }
+
+    [Fact]
+    public void TheInsideTest_RunsOnlyWhenTheEyeIsInsideTheBox()
+    {
+        StaticModelMesh piece = CreateLPiece();
+
+        // The sphere touches the box from outside, far from the triangles: one pass over the 4 triangles.
+        int tests = 0;
+        Assert.Equal(CameraOcclusionHit.None, CameraOcclusionGeometry.TestStaticMesh(SphereOnly(new Vector3(3f, 4f, 5.1f), 0.2f), piece, Matrix.Identity, true, ref tests));
+        Assert.Equal(4, tests);
+
+        // The eye inside the box: a second pass for the inside test.
+        tests = 0;
+        Assert.Equal(CameraOcclusionHit.None, CameraOcclusionGeometry.TestStaticMesh(SphereOnly(new Vector3(3f, 4f, 4.9f), 0.2f), piece, Matrix.Identity, true, ref tests));
+        Assert.Equal(8, tests);
+
+        // A face within the camera volume ends the test before the inside pass.
+        tests = 0;
+        StaticModelMesh cube = CreateCube(open: false);
+        Assert.Equal(CameraOcclusionHit.CameraVolume, CameraOcclusionGeometry.TestStaticMesh(SphereOnly(new Vector3(0f, 0f, 1.95f)), cube, Matrix.Identity, true, ref tests));
+        Assert.True(tests <= 12);
+    }
+
+    [Fact]
+    public void ARayThroughATriangle_IsCountedFromEitherSide_AndNotBehindItsOrigin()
+    {
+        Vector3 a = new(-1f, -1f, 5f), b = new(1f, -1f, 5f), c = new(0f, 1f, 5f);
+
+        Assert.True(CameraOcclusionGeometry.RayIntersectsTriangle(Vector3.Zero, Vector3.UnitZ, a, b, c));
+        Assert.True(CameraOcclusionGeometry.RayIntersectsTriangle(new Vector3(0f, 0f, 10f), -Vector3.UnitZ, a, b, c));
+        Assert.False(CameraOcclusionGeometry.RayIntersectsTriangle(Vector3.Zero, -Vector3.UnitZ, a, b, c));
+        Assert.False(CameraOcclusionGeometry.RayIntersectsTriangle(Vector3.Zero, Vector3.UnitX, a, b, c));
     }
 
     [Fact]

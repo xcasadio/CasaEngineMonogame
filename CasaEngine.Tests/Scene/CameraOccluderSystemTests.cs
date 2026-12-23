@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Reflection;
 using CasaEngine.Core.Logging;
+using CasaEngine.Engine.Primitives.ThreeD;
 using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Rendering;
@@ -88,8 +89,11 @@ public sealed class CameraOccluderSystemTests : IDisposable
     private static VertexPositionNormalTexture Vertex(Vector3 position) => new(position, Vector3.Up, Vector2.Zero);
 
     private CameraOccluderComponent AddOccluder(string name, Vector3[] corners, Entity parent = null)
+        => AddOccluder(name, Quad(corners), parent);
+
+    private CameraOccluderComponent AddOccluder(string name, StaticModelMesh mesh, Entity parent = null)
     {
-        var entity = new Entity { Name = name, RootComponent = new StaticModelSubMeshComponent { ModelMesh = Quad(corners) } };
+        var entity = new Entity { Name = name, RootComponent = new StaticModelSubMeshComponent { ModelMesh = mesh } };
         var marker = new CameraOccluderComponent();
         entity.AddComponent(marker);
         Enter(entity, parent);
@@ -190,6 +194,30 @@ public sealed class CameraOccluderSystemTests : IDisposable
 
         Assert.Equal(0f, DrawOneView(marker, camera));
         Assert.True((LastHit(marker, camera) & CameraOcclusionHit.CameraVolume) != 0);
+    }
+
+    [Fact]
+    public void TheEyeInsideAClosedMesh_GivesWayAtOnce_WithOrWithoutAnAimedPoint()
+    {
+        var box = new BoxPrimitive(4f, 4f, 4f);
+        var mesh = new StaticModelMesh();
+        mesh.SetData(box.Vertices.ToArray(), box.Indices.ToArray());
+        CameraOccluderComponent marker = AddOccluder("Room", mesh);
+        marker.Response = CameraOccluderResponse.Dither;
+        marker.FadeOutSeconds = 0.5f;
+        Assert.Equal(CameraOccluderTest.Triangles, marker.Test);
+        PerspectiveCameraComponent camera = AddCamera();
+
+        // The eye at the centre, its faces 2 units away, the aimed point outside: hidden at once, no fade.
+        camera.SetPositionAndTarget(Vector3.Zero, new Vector3(0f, 0f, -20f));
+        Assert.NotNull(camera.KeptTarget);
+        Assert.Equal(0f, DrawOneView(marker, camera));
+        Assert.Equal(CameraOcclusionHit.CameraVolume | CameraOcclusionHit.Segment, LastHit(marker, camera));
+
+        // Without an aimed point.
+        camera.ClearKeptTarget();
+        Assert.Equal(0f, DrawOneView(marker, camera));
+        Assert.Equal(CameraOcclusionHit.CameraVolume, LastHit(marker, camera));
     }
 
     [Fact]

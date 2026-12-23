@@ -97,7 +97,7 @@ public class CameraOccluderComponent : EntityComponent
 
     /// <summary>Give way, at once, when the volume of the camera (the eye and its near plane) touches the meshes.</summary>
     [SerializedProperty("block_camera_volume"), Category(CategoryName), DisplayName("Camera Volume"), DefaultValue(true)]
-    [Description("Give way at once when the eye is inside the meshes or the near plane cuts them.")]
+    [Description("Give way at once when the near plane cuts the meshes or the eye is inside them: inside a closed mesh with the Triangles test, inside its box with Bounds.")]
     public bool BlockCameraVolume { get; set; } = true;
 
     /// <summary>World units added to the radius of the camera volume; 0 or more.</summary>
