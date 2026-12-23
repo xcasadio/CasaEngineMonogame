@@ -35,7 +35,7 @@ Voir `proposal.md` pour le besoin et la comparaison avec les moteurs modernes. C
 
 `TargetGroupCameraComponent` est un `EntityComponent`, sur l'entité de la caméra (ADR-0148). Il calcule `Target` et `Distance` de l'orbite. `Yaw` et `Pitch` restent la propriété de l'orbite : le jeu ou un script les règle.
 
-Pendant une transition, l'angle affiché diffère de l'angle voulu. L'orbite reçoit donc une méthode interne qui pose la caméra avec des valeurs données, sans changer `Yaw` et `Pitch`. Hors transition, le composant écrit la cible et la distance en une seule pose.
+Pendant une transition, l'angle affiché diffère de l'angle voulu. L'orbite reçoit donc une méthode interne qui pose la caméra avec des valeurs données, sans changer `Yaw` et `Pitch`. Une écriture de l'orbite pendant la transition est gardée, mais ne pose pas la caméra. Si le groupe se vide à ce moment, l'orbite prend les angles affichés et redevient libre ; elle retrouve les angles voulus au retour d'une cible, sauf si le jeu en a écrit d'autres. Hors transition, le composant écrit la cible et la distance en une seule pose.
 
 Il donne aussi sa cible à la caméra (`SetKeptTarget`, interne), pour qu'un plan de cinématique parte du bon point (ADR-0355, P5).
 

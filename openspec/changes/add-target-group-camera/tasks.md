@@ -108,9 +108,21 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 
 ## 5. Intégration
 
-- [ ] ⏳ 5.1 Lancer les deux builds, la suite complète par groupes sous le chien de garde (`AGENTS.md` §6), `bash Tools/check-docs.sh --strict` et `openspec validate --all`. Faire relire le code par `general-purpose` en opus, et les documents par `doc-verifier`. Commit : `docs(openspec): record the validation of the target group camera`.
+- [x] ✅ 5.1 Lancer les deux builds, la suite complète par groupes sous le chien de garde (`AGENTS.md` §6), `bash Tools/check-docs.sh --strict` et `openspec validate --all`. Faire relire le code par `general-purpose` en opus, et les documents par `doc-verifier`. Commit : `docs(openspec): record the validation of the target group camera`.
 
   Validation : sorties et verdicts notés sous la tâche.
+
+  Fait : le 2026-12-23, après fusion d'`origin/main` `a7607c40b` dans la branche (un conflit, l'index des ADR, les deux lignes gardées).
+
+  - Builds des deux solutions : 0 erreur.
+  - Suite complète par groupes sous le chien de garde et le verrou : 15 319 tests, 2 échecs, aucun arrêt par le chien de garde (18 objets USER au plus). Les deux échecs venaient de ce chantier : `EntityComponentLifecycleApiTests` tient la liste des composants qui redéfinissent `OnEnable` et `OnDisable`, et le nouveau composant n'y était pas. Ajouté ; groupe `Application` relancé : 508 sur 508. Seul ce fichier de test a changé depuis la suite, qui n'a pas été relancée en entier. Le groupe `Diagnostics` ne contient aucun test. `AllocationWindowGuardTests`, hors groupe : 2 sur 2. `OpenAlCallbackDeviceLossTests` est passé.
+  - `openspec validate --all` : 14 sur 14.
+  - `check-docs.sh --strict` non lancé (trop lent, consigne du coordinateur). Contrôle ciblé des liens, ancres et index des documents changés : 964 liens, aucun cassé.
+  - Relecture du code (opus) : REFUTED avec quatre défauts importants, puis une régression du correctif, puis CONFIRMED. Corrigés avec un test chacun : un plan d'un directeur à horloge de jeu était écrasé ; l'angle sautait quand l'orbite tournait pendant une transition ; une écriture de l'orbite pendant une transition montrait l'angle final ; une cible nommée ne pouvait pas être retirée ni changée avant la première pose. Les deux restes mineurs du dernier verdict sont corrigés et testés, sans nouvelle relecture.
+  - Relecture des documents (`doc-verifier`) : REFUTED pour le guide, le document d'architecture et l'ADR. Les erreurs signalées dans les documents de ce chantier sont corrigées, sans nouvelle relecture.
+  - Démo relancée sur le code final : code de sortie 0.
+  - Limites laissées : une position de cible invalide (NaN) contamine l'amortissement ; une écriture de l'orbite pendant un plan à horloge de jeu remplace sa pose jusqu'au pas suivant, comme sur une orbite seule.
+  - Hors tâche, non corrigé : `docs/engine/demos-and-samples.md` annonce 46 démos alors que `DemosGame` en inscrit une soixantaine.
 
 ## Workflow follow-up
 
