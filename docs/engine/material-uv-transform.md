@@ -70,7 +70,7 @@ Limits:
 
 ## Not covered
 
-- Skinned meshes (`skinEffect.fx`): their draws bind the identity.
+- Skinned meshes (`skinEffect.fx`): their draws bind the identity. A skinned mesh animates a texture region with a texture flipbook instead: see [skinned-mesh-animation.md](skinned-mesh-animation.md#texture-flipbooks) (ADR-0350).
 - `KHR_texture_transform` at glTF import, sprites, tile maps and particles.
 - A rotation, or one transform per texture: one scale and one offset per material.
 

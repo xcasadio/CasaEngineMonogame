@@ -1,11 +1,11 @@
-# Skinned mesh: vertex colours, meshes without texture, step animation and playback control
+# Skinned mesh: vertex colours, meshes without texture, step animation, playback control and texture flipbooks
 
 > **Status:** Implemented
-> **Verified against:** `225eafe42`
-> **Summary:** How `SkinnedMeshComponent` draws rigid-part characters (vertex colour, meshes without texture), how its animation is played (step interpolation and playback control), and how its bounds follow the pose.
-> **Code:** `SkinnedMeshComponent`, `SkinnedMeshRendererComponent`, `SkinnedMeshBounds`, `GltfRiggedModelReader`, `skinEffect.fx`, `AnimationClipAsset`, `AnimationInterpolationMode`
+> **Verified against:** `54815b533`
+> **Summary:** How `SkinnedMeshComponent` draws rigid-part characters (vertex colour, meshes without texture), how its animation is played (step interpolation and playback control), how a texture region plays a flipbook, and how its bounds follow the pose.
+> **Code:** `SkinnedMeshComponent`, `SkinnedMeshRendererComponent`, `SkinnedMeshBounds`, `GltfRiggedModelReader`, `skinEffect.fx`, `AnimationClipAsset`, `AnimationInterpolationMode`, `SkinnedMeshTextureFlipbook`, `SkinnedMeshTextureFlipbookJsonSerializer`, `SkinnedTextureFlipbookShaderBinder`
 
-How a `SkinnedMeshComponent` draws a character made of rigid parts (every vertex follows one bone, most meshes without a texture, the colour coming from the vertices) and how its animation is played. Decisions: ADR-0157 (colour and texture), ADR-0158 (step tracks and `.skeletonAnim`), ADR-0159 (playback control and signals).
+How a `SkinnedMeshComponent` draws a character made of rigid parts (every vertex follows one bone, most meshes without a texture, the colour coming from the vertices) and how its animation is played. Decisions: ADR-0157 (colour and texture), ADR-0158 (step tracks and `.skeletonAnim`), ADR-0159 (playback control and signals), ADR-0350 to ADR-0352 (texture flipbooks).
 
 ## Vertex colour and meshes without texture
 
@@ -65,6 +65,46 @@ mesh.BlendLayering = SkinnedBlendLayering.NearestLayer;   // AllLayers (default)
 - `BaseTintColor` and `BaseTintAmount` (ADR-0296) are two more runtime-only properties, with the same status. They steer the colour the texture is multiplied by, before the product: `texel * lerp(m, BaseTintColor, BaseTintAmount)`, where `m` is the vertex colour (diffuse shader) or `BaseColor * vertex colour` (PBR shader). The texture stays visible at an amount of 1, and a target above 1 brightens it. A NaN or infinite component of the target, and a NaN amount, become 0.
 - The target is a display colour, mixed before the decoding: pass the same value in the `Legacy` and the `LinearHdr` colour pipelines (in `LinearHdr` the tone mapping and the exposure of the view then apply). It can be used with `TintColor` and `TintAmount`: the base tint is applied first, the tint of the final colour last. At a `BaseTintAmount` of 0 the image is the one of a component without the property. Not covered: static models, serialization, a tint per primitive or per bone.
 - `BlendLayering` (ADR-0316), runtime-only with the same status, decides what happens where the blended primitives of the component cover each other: `AllLayers` blends them all (they add up), `NearestLayer` blends only the nearest one, so the component has one opacity or one intensity everywhere. Limits: a transparent primitive of another component behind it, sorted after it, and the particles and 3D lines behind it are hidden where it covers it; texels of alpha 0 of a blended primitive write depth too. Details: [pbr-rendering.md](pbr-rendering.md), section Transparency.
+
+## Texture flipbooks
+
+A region of the texture of a mesh can show, in turn, images stored elsewhere in the same texture: eyes that blink, a mouth, a screen. The texture is never written; the draw redirects the texture coordinates that fall in the region (ADR-0350). Each component has its own state, so two characters sharing a model play independently (ADR-0351). Format: ADR-0352.
+
+```json
+"texture_flipbooks": [
+  {
+    "texture": "Face",
+    "source": [64, 32, 16, 8],
+    "frames": [ { "rect": [64, 32], "seconds": 2.0 }, { "rect": [80, 32], "seconds": 0.08 }, { "rect": [96, 32], "seconds": 0.08 } ],
+    "mode": "Loop",
+    "hold_min_seconds": 1.0,
+    "hold_max_seconds": 3.0,
+    "auto_start": true
+  }
+],
+"texture_flipbook_seed": 1234
+```
+
+- `texture` is the `TextureName` of the meshes: the glTF material name, or the mesh name when the material has none. Every mesh of that name gets the flipbook. A name that matches no mesh throws an `InvalidDataException` when the model is bound to the component (`InitializeWithWorld`, or the next `Update` after `SkinnedMesh` is set by code), once.
+- `source` and `rect` are in texels of the mesh texture, origin top left. A frame `rect` is `[x, y]`, or `[x, y, width, height]` of the size of `source`. `seconds` is greater than 0. Invalid data throws an `InvalidDataException` naming the component, the texture and the key.
+- `Loop` (default): after the duration of the last frame, the last frame stays for a hold drawn uniformly between `hold_min_seconds` and `hold_max_seconds` (0 and 0 by default), then the first frame comes back. `Once`: the last frame stays and the flipbook stops.
+- Time: the elapsed seconds given to `SkinnedMeshComponent.Update`, time scale included, after the animation. The frame at a given time does not depend on the update rate; a paused world stops the flipbooks.
+- The holds come from one `System.Random` per component, seeded by `texture_flipbook_seed` (or `TextureFlipbookSeed` in code), otherwise by a seed drawn at the creation of the component. The same seed gives the same holds.
+- The editor writes the two keys only when they are set; the Inspector does not show them.
+
+```csharp
+int blink = mesh.FindTextureFlipbook("Face");     // -1 when none
+mesh.StopTextureFlipbook(blink);                   // stays on its current frame
+mesh.PlayTextureFlipbook(blink);                   // resumes; a finished Once flipbook starts again
+mesh.RestartTextureFlipbook(blink);                // first frame, time 0, new hold
+int frame = mesh.GetTextureFlipbookFrame(blink);
+mesh.AddTextureFlipbook(new SkinnedMeshTextureFlipbook("Face", new Rectangle(64, 32, 16, 8),
+    new[] { new TextureFlipbookFrame(new Point(64, 32), 2f), new TextureFlipbookFrame(new Point(80, 32), 0.08f) },
+    TextureFlipbookMode.Loop, holdMinSeconds: 1f, holdMaxSeconds: 3f));
+```
+
+- Draw: `SkinnedMeshRendererComponent` writes `SkinnedFlipbookSource` and `SkinnedFlipbookFrame` for every mesh it draws (colour, `NearestLayer` depth, scene depth pre-pass, shadow), converted to texture coordinates with the size of `RiggedModelMesh.Texture`, and turns them off at the end of its flush. In `skinEffect.fx`, `ApplySkinnedFlipbook` moves a coordinate inside the source rectangle (minimum included, maximum excluded) to the frame rectangle, clamped half a texel inside it, in the six pixel shaders that sample `Texture`; the alpha cut of the depth and shadow passes therefore follows the frame. `OpacityTexture` keeps the original coordinates.
+- Limits: one rectangular region per mesh; frames in the same texture as the region; the test is on the raw coordinates (a mesh that wraps outside [0, 1] must place the region in the coordinates it uses); a frame outside the texture is not detected (the clamp keeps the sample inside the frame rectangle, the sampler clamps or wraps outside the texture); a mesh without a texture, or the immediate `RiggedModel.Draw`, draws the region off; static models use the material UV transform instead ([material-uv-transform.md](material-uv-transform.md)). Cost: two constants per mesh draw and one test per pixel.
 
 ## Bounds
 
