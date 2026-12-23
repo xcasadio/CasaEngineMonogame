@@ -2,6 +2,7 @@
 
 > **Status:** Implemented
 > **Verified against:** `5bdc7410`
+> **Verification:** manual check missing
 > **Summary:** The animated texture coordinate transform of the `lit-diffuse`, `unlit-texture` and `lit-pbr` materials: the `uv_` keys, the formula and its clock (the scaled time of the world), the offset set by the game per slot, the wrap inside a sub-rectangle of a shared texture, the passes and shaders that apply it, the limits and the UV scroll demo.
 > **Code:** `CasaEngine/Framework/Materials/Definitions/BuiltInMaterialDefinitions.cs`, `CasaEngine/Framework/Materials/Compilation/MaterialCompiler.cs`, `CasaEngine/Framework/Materials/Runtime/MaterialBase.cs`, `MaterialUvTransform.cs`, `MaterialUvOffsetOverrides.cs`, `CasaEngine/Framework/Rendering/UvTransformShaderBinder.cs`, `CasaEngine/Content/Shaders/UvTransform.fxh`, `CasaEngine/Framework/Application/Components/StaticMeshRendererComponent.cs`, `CasaEngine/Framework/Scene/Entities/Components/StaticModelComponent.cs`, `CasaEngine/Framework/Scene/World/World.cs`, `CasaEngine.Demos/Demos/UvScrollDemo.cs`
 

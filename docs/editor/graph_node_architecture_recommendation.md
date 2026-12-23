@@ -1,59 +1,64 @@
-# Recommandation d'architecture pour l'integration de graphes a noeuds dans CasaEngine
+# Architecture recommendation for node graphs in CasaEngine
 
 > **Status:** Partial
-> **Verified against:** `a3cc4a29`
+> **Verified against:** `76fcbb6ca`
+> **Verification:** code
 > **Summary:** The generic node-graph control and document model exist in MGUI; CasaEngine has no graph editor, graph asset or graph compiler yet. This document states the existing MGUI contract and the layering rules; the plan is in the design notes.
 > **Code:** `MGUI/MGUI.Core/UI/MGGraphControls.cs`, `MGUI/MGUI.Core/UI/Graph/`, `CasaEngine/Framework/Animations/IAnimationGraphNode.cs`
 
-La suite recommandee (integration editor, domaine dialogue, versions) est dans [graph_node_architecture_recommendation-design-notes.md](graph_node_architecture_recommendation-design-notes.md).
+The follow-up recommendation (editor integration, dialogue domain, versions) is in [graph_node_architecture_recommendation-design-notes.md](graph_node_architecture_recommendation-design-notes.md).
 
-## Constat verifie dans le depot
+## Facts verified in the repository
 
-Le depot contient une V1 fonctionnelle du controle de graphe generique dans MGUI (sous-module `MGUI/`).
+The repository contains a working V1 of the generic graph control in MGUI (the `MGUI/` submodule).
 
-Elements verifies:
+Verified elements:
 
-- un controle `MGGraphView` dans `MGUI/MGUI.Core/UI/MGGraphControls.cs`;
-- un modele et des services dans `MGUI/MGUI.Core/UI/Graph/` (sous-dossiers `Commands`, `Interaction`, `Model`, `Presentation`, `Rendering`, `Serialization`, `Validation`);
-- un guide V1 dans `MGUI/docs/graph-view-v1-guide.md`;
-- un plan de taches dans `MGUI/docs/Tasks/graph-tasks.md`;
-- un sample `GraphViewDialogue` dans `MGUI/MGUI.Samples/Features/GraphViewDialogue.xaml` et `GraphViewDialogue.xaml.cs`;
-- une couverture de tests dediee dans `MGUI/MGUI.Tests/Graph/`.
+- an `MGGraphView` control in `MGUI/MGUI.Core/UI/MGGraphControls.cs`;
+- a model and services in `MGUI/MGUI.Core/UI/Graph/` (subfolders `Commands`, `Interaction`, `Model`, `Presentation`, `Rendering`, `Serialization`, `Validation`);
+- a V1 guide in `MGUI/docs/graph-view-v1-guide.md`;
+- a task plan in `MGUI/docs/Tasks/graph-tasks.md`;
+- a `GraphViewDialogue` sample in `MGUI/MGUI.Samples/Features/GraphViewDialogue.xaml` and `GraphViewDialogue.xaml.cs`;
+- dedicated tests in `MGUI/MGUI.Tests/Graph/`.
 
-Le depot ne contient pas, cote CasaEngine, de couche equivalente pour:
+On the CasaEngine side, the repository has no equivalent layer for:
 
-- des editeurs de graphes metiers;
-- des assets de graphes metiers;
-- des compilers de graphes generiques;
-- un pipeline runtime generique de graphes pour dialogue, material, shader ou visual scripting.
+- business graph editors;
+- business graph assets;
+- generic graph compilers;
+- a generic runtime graph pipeline for dialogue, material, shader or visual scripting.
 
-Exception: CasaEngine possede une base runtime de graphe d'animation avec `IAnimationGraphNode` et `AnimationController.PlayGraph` dans `CasaEngine/Framework/Animations/`.
+No type of `CasaEngine`, `CasaEngine.Editor`, `CasaEngine.EditorServices` or the demos references `MGGraphView`, `GraphDocument` or `GraphSerializer` (checked by text search).
 
-## Role des couches
+Two other graph types exist and are not node-graph documents: `Graph<T, TK>` and `GraphBuilder` of the pathfinding code (`CasaEngine/Framework/AI/Graphs/`), and a private `Graph` class inside `AudioMixerAssetValidator`.
 
-MGUI fournit le controle generique de graphe et son infrastructure d'edition: controles visuels, document de graphe et ses modeles, commandes undo / redo, validation structurelle, serialisation JSON versionnee, navigation viewport, selection, connexions, commentaires.
+Exception: CasaEngine has a runtime animation graph base with `IAnimationGraphNode` and `AnimationController.PlayGraph` in `CasaEngine/Framework/Animations/`.
 
-```text
-MGUI sait afficher, editer, valider structurellement et serialiser un graphe generique.
-```
+## Role of the layers
 
-Le sens metier d'un graphe (noeuds, validation, format de donnees) releve de CasaEngine.Editor et du runtime, pas de MGUI:
+MGUI provides the generic graph control and its editing infrastructure: visual controls, the graph document and its models, undo / redo commands, structural validation, versioned JSON serialization, viewport navigation, selection, connections, comments.
 
 ```text
-CasaEngine.Editor decide quels noeuds existent, ce qu'ils signifient et comment ils sont authorises dans un domaine donne.
-Le runtime execute des donnees metier, pas des controles MGUI.
+MGUI can display, edit, structurally validate and serialize a generic graph.
 ```
 
-## Contrat reel du socle MGUI actuel
+The business meaning of a graph (nodes, validation, data format) belongs to CasaEngine.Editor and the runtime, not to MGUI:
 
-### Controles publics
+```text
+CasaEngine.Editor decides which nodes exist, what they mean and how they are authorized in a given domain.
+The runtime executes business data, not MGUI controls.
+```
+
+## Actual contract of the current MGUI base
+
+### Public controls
 
 - `MGGraphView`
 - `MGGraphNode`
 - `MGGraphPort`
 - `MGGraphCommentBox`
 
-### Modele et services
+### Model and services
 
 - `GraphDocument`
 - `GraphNodeModel`
@@ -66,44 +71,46 @@ Le runtime execute des donnees metier, pas des controles MGUI.
 - `GraphDocumentValidator`
 - `GraphTypeCompatibilityService`
 
-### Forme du modele
+### Shape of the model
 
-- `GraphNodeModel` porte un `NodeType` (pas de `TypeId`);
-- les ports d'un noeud sont une seule collection `Ports` (pas de listes `Inputs` et `Outputs`);
-- `Properties` et `EditorMetadata` sont des `Dictionary<string, string>` (pas de `Dictionary<string, object>`);
-- le serialiseur s'appelle `GraphSerializer` (pas de `GraphDocumentSerializer`).
+- `GraphNodeModel` carries a `NodeType` (no `TypeId`);
+- the ports of a node are a single `Ports` collection (no `Inputs` and `Outputs` lists);
+- `Properties` and `EditorMetadata` are `Dictionary<string, string>` (not `Dictionary<string, object>`);
+- the serializer is called `GraphSerializer` (not `GraphDocumentSerializer`).
 
-## Contraintes de dependances
+## Dependency constraints
 
 ```text
 CasaEngine.Editor -> MGUI
 CasaEngine.Editor -> CasaEngine runtime
 ```
 
-A eviter: `MGUI -> CasaEngine`, `MGUI -> CasaEngine.Editor`, `MGUI -> systems runtime CasaEngine`. Le sens metier d'un noeud ne doit pas vivre dans MGUI (noeuds de materiau CasaEngine, references d'assets CasaEngine, execution runtime de dialogue, compilation shader ou material, logique de gameplay).
+To avoid: `MGUI -> CasaEngine`, `MGUI -> CasaEngine.Editor`, `MGUI -> CasaEngine runtime systems`. The business meaning of a node must not live in MGUI (CasaEngine material nodes, CasaEngine asset references, runtime execution of dialogue, shader or material compilation, gameplay logic).
 
-> **Unverified:** that MGUI never depends on CasaEngine. `MGUI/MGUI.Core/MGUI.Core.csproj` has no project reference to CasaEngine, but the dependency graph of the whole submodule was not audited.
+The code does not break this rule today. Checked by text search in the submodule: no `.csproj`, `.props` or `.targets` file of `MGUI/` mentions CasaEngine; `MGUI.Core.csproj` references only `MGUI.MonoGame.Integration`, `MGUI.Rendering.Abstractions` and `MGUI.Shared`; no C# file of MGUI outside the tests and samples has a `using CasaEngine`. The only occurrences of the name are `InternalsVisibleTo("CasaEngine.Tests")` in `MGUI.Core` and `MGUI.Shared`, two text strings of a probe, and a doc comment in `MGUI/MGUI.Core/UI/Docking/Controls/MGDockHost.cs` ("CasaEngine's editor opens its documents that way"). Nothing enforces the rule at build time: it holds because no reference was added.
 
-## Validation prise en charge par MGUI
+## Validation supported by MGUI
 
-La validation structurelle est faite par `GraphDocumentValidator` et `GraphTypeCompatibilityService`:
+Structural validation is done by `GraphDocumentValidator` and `GraphTypeCompatibilityService`:
 
-- compatibilite de direction (sortie vers entree);
-- compatibilite de type;
-- cardinalite du port cible (`Single`);
-- prevention des cycles quand `GraphDocument.DisallowCycles` est actif;
-- ports requis non connectes (`RequiredPortUnconnected`).
+- direction compatibility (output to input);
+- type compatibility;
+- cardinality of the target port (`Single`);
+- cycle prevention when `GraphDocument.DisallowCycles` is on;
+- required ports left unconnected (`RequiredPortUnconnected`).
 
 ```text
-MGUI valide la structure.
-CasaEngine valide le sens metier.
+MGUI validates the structure.
+CasaEngine validates the business meaning.
 ```
 
 ## Serialization
 
-MGUI possede une serialisation JSON versionnee avec migration (`GraphSerializer`, `GraphMigrationService`). C'est le format du document d'edition generique, pas le format des assets runtime CasaEngine.
+MGUI has a versioned JSON serialization with migration (`GraphSerializer`, `GraphMigrationService`). This is the format of the generic editing document, not the format of the CasaEngine runtime assets.
 
-## Rendu et performance
+## Rendering and performance
 
-- les edges sont rendus centralement par la vue de graphe: une connexion n'est pas un controle UI individuel;
-- la geometrie d'edge et le culling existent dans MGUI (`MGUI/MGUI.Core/UI/Graph/Rendering/`: `GraphEdgeGeometryCache`, `GraphBezierGeometry`, `GraphCullingService`, `GraphPortAnchorResolver`).
+- edges are drawn centrally by the graph view: MGUI has no control class for a connection, only for the view, the node, the port and the comment box;
+- edge geometry and culling exist in MGUI (`MGUI/MGUI.Core/UI/Graph/Rendering/`: `GraphEdgeGeometryCache`, `GraphBezierGeometry`, `GraphCullingService`, `GraphPortAnchorResolver`).
+
+The cost of drawing a graph was not measured.

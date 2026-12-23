@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the anchor axes and HDR colour sample of SkinnedAnimationSample (ADR-0389, ADR-0390). Standard library only.
+"""Generate the anchor axes and HDR colour sample of SkinnedAnimationSample (ADR-0396, ADR-0397). Standard library only.
 
 Writes a white box model with its image and texture (Models/AnchorAxesHdr, Textures/AnchorAxesHdr), the particle effect
 AnchorAxesHdrSparks.particle, a slow additive spray whose colour keys carry an intensity of 2, and the effect AnchorAxesHdr.vfx

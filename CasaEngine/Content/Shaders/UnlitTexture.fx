@@ -123,7 +123,7 @@ TECHNIQUE(Unlit_Colored,  VS_Main, PS_Colored)
 //   rgb        = DecodeColor(texel.rgb * modulation) * EffectColorIntensity
 //   alpha      = texel.a * TintColor.a * vertexColor.a * Alpha
 //
-// An HDR colour c (ADR-0390) reaches TintColor as c / k, k = max(1, max(c)), and EffectColorIntensity is lerp(k, 1,
+// An HDR colour c (ADR-0397) reaches TintColor as c / k, k = max(1, max(c)), and EffectColorIntensity is lerp(k, 1,
 // EffectBaseTintAmount), both computed on the CPU: for c <= 1 the factor is exactly 1 and the pixel is the one it always was.
 
 float3 EffectBaseTintColor = float3(1, 1, 1);

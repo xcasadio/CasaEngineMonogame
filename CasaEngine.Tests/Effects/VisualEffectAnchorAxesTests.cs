@@ -10,7 +10,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Effects;
 
-/// <summary>Anchors placed at a bone while their axes come from the root of the target, or from its heading (ADR-0389).</summary>
+/// <summary>Anchors placed at a bone while their axes come from the root of the target, or from its heading (ADR-0396).</summary>
 public sealed partial class VisualEffectRuntimeTests
 {
     private static readonly Quaternion ThirtyPitch = Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathHelper.ToRadians(30f));
@@ -250,7 +250,7 @@ public sealed partial class VisualEffectRuntimeTests
     }
 }
 
-/// <summary>An anchor on the heading of the root drawn at the render time of a clock (ADR-0378, ADR-0389).</summary>
+/// <summary>An anchor on the heading of the root drawn at the render time of a clock (ADR-0378, ADR-0396).</summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class VisualEffectAnchorAxesRenderClockTests
 {

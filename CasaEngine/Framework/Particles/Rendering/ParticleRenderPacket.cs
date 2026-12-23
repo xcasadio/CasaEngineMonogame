@@ -26,7 +26,7 @@ public struct ParticleRenderPacket
     private bool _hasColorScale;
 
     /// <summary>
-    /// The HDR factor of the colour of the particle (ADR-0390): its intensity times the colour factor of its effect element,
+    /// The HDR factor of the colour of the particle (ADR-0397): its intensity times the colour factor of its effect element,
     /// kept apart from the 8-bit <see cref="Color"/>. (1, 1, 1) for a packet that has none, a default one included.
     /// </summary>
     internal Vector3 ColorScale

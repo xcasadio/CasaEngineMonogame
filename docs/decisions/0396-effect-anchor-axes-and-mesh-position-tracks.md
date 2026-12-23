@@ -1,4 +1,4 @@
-# ADR-0389: Effect anchors choose the source of their axes, and effect meshes take a position track
+# ADR-0396: Effect anchors choose the source of their axes, and effect meshes take a position track
 
 - **Status**: Proposed
 - **Date**: 2026-12-22

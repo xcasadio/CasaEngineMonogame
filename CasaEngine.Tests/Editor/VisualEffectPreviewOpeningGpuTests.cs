@@ -634,7 +634,7 @@ public sealed class VisualEffectPreviewOpeningGpuTests
     }
 
     /// <summary>
-    /// The catalogued anchor axes and HDR colour sample (ADR-0389, ADR-0390) on its stand-in with the run clip: the preview is
+    /// The catalogued anchor axes and HDR colour sample (ADR-0396, ADR-0397) on its stand-in with the run clip: the preview is
     /// ready and plays its 30 steps with every element, the bars on the hand, the box on its pivot and the HDR sprays and boxes.
     /// </summary>
     [GpuFact]

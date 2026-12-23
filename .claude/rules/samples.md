@@ -16,3 +16,7 @@ Les règles générales sont dans `AGENTS.md` (§6 : un sample minimal est oblig
 - Assets : en minimiser le nombre, réutiliser l'existant, documenter le pipeline de contenu.
 - Ajouter le sample au menu de sélection des démos quand il en existe un.
 - Pas de dépendance inutile.
+
+## Documentation
+
+Toute tâche qui touche ces fichiers évalue son impact documentaire avec le skill `documentation-lifecycle` (`AGENTS.md` §10), avant, pendant et après. Sans impact, écrire `Documentation impact: None` avec une justification courte et factuelle.

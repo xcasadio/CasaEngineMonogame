@@ -1,67 +1,68 @@
-# GameplayMode dans CasaEngine
+# GameplayMode in CasaEngine
 
 > **Status:** Partial
-> **Verified against:** `7bb760f7`
+> **Verified against:** `81ab6c5be`
+> **Verification:** code, tests
 > **Summary:** `GameplayMode` holds the gameplay rules of a `World` (result, pause, restart, objectives, events) and `GameplayModeRunner` runs the active mode; the player startup settings (`.gameMode`) are a separate asset. The editor panel for the live mode state is design only.
 > **Code:** `CasaEngine/Framework/Gameplay/` (`GameplayMode`, `GameplayModeRunner`, `GameplayState`, `GameplayContext`, `ObjectiveGameplayMode`, `GameplayModeAsset`, `PlayerStartupSettings`), `World.SetGameplayMode`
 
-## But
+## Purpose
 
-`GameplayMode` est responsable des règles de gameplay d'un `World` : succès ou échec d'un niveau, pause, reprise, arrêt et redémarrage, timer, score, vies, état runtime simple, objectifs. Il ne prend en charge ni le rendu, ni l'input brut, ni la physique, ni l'audio bas niveau, ni l'UI complète, ni les dialogues, ni les cutscenes : il reçoit seulement un contexte limité (`GameplayContext`). Décisions d'origine : [ADR-0024](../decisions/0024-gameplaymode-v1.md).
+`GameplayMode` is responsible for the gameplay rules of a `World`: success or failure of a level, pause, resume, stop and restart, timer, score, lives, simple runtime state, objectives. It does not handle rendering, raw input, physics, low-level audio, the full UI, dialogues or cutscenes: it only receives a limited context (`GameplayContext`). Original decisions: [ADR-0024](../decisions/0024-gameplaymode-v1.md).
 
-Il n'existe pas de classe `GameMode` dans le code : la configuration de démarrage joueur (pion, classe de controller, HUD) vit dans `PlayerStartupSettings` (voir plus bas).
+There is no `GameMode` class in the code: the player startup configuration (pawn, controller class, HUD) lives in `PlayerStartupSettings` (see below).
 
-Ce qui n'est pas construit (panneau d'éditeur du mode actif et de son état, pistes de migration du spawn non retenues) est dans [gameplay-mode-design-notes.md](gameplay-mode-design-notes.md).
+What is not built (an editor panel for the active mode and its state, spawn migration paths that were not kept) is in [gameplay-mode-design-notes.md](gameplay-mode-design-notes.md).
 
-## Types runtime
+## Runtime types
 
-Tous sous `CasaEngine/Framework/Gameplay/`.
+All under `CasaEngine/Framework/Gameplay/`.
 
-| Type | Rôle |
+| Type | Role |
 |---|---|
 | `GameplayResult` | `Running`, `Success`, `Failure`, `Cancelled` |
 | `GameplayPhase` | `NotStarted`, `Playing`, `Paused`, `Success`, `Failure`, `Stopped` |
 | `GameplayState` | `Phase`, `Result`, `ElapsedTime`, `Score`, `Lives`, `Variables` (`Dictionary<string, object>`) |
-| `GameplayContext` | `World`, `Events` (`GameplayEventBus`), `CoroutineManager` (= `World.RuntimeSystems.CoroutineManager`). Ne contient que des contrats existants : pas de `Scene`, audio, input, UI, dialogue ni cutscene. |
-| `GameplayMode` | Classe abstraite (pas un `ObjectBase`, pas un asset). `Initialize(context, state)` puis hooks virtuels : `OnInitialize`, `Start`, `Update(FrameTime)`, `Pause`, `Resume`, `Stop`, `Restart`, `Abort`, et `EvaluateResult()` (renvoie `Running` par défaut). `Context` et `State` sont protégés. |
-| `GameplayModeRunner` | Cycle de vie du mode actif : `CurrentMode`, `CurrentState`, `Events`, `Start`, `Update`, `Pause`, `Resume`, `Stop`, `Restart`, `Abort`. |
-| `ObjectiveGameplayMode` | Mode abstrait dont le résultat vient d'objectifs (`GameplayObjective`). |
-| `GameplayObjective` | `Id`, `DisplayName`, `IsCompleted`, `IsFailed`, `Initialize(context)`, `Update(frameTime)`. Deux implémentations : `CollectItemsObjective`, `SurviveTimerObjective`. |
-| `GameplayEventBus` | `Register`/`Unregister` d'`IGameplayEventListener`, `Publish(IGameplayEvent)` (appel direct des listeners, dans l'ordre d'inscription). Événement fourni : `ItemCollectedEvent` (`Entity`, `ItemId`). |
-| `GameplayModeAsset` | Asset `.gameplayMode` : `ModeClassName` (clé JSON `mode_class_name`) et `CreateMode()`. |
+| `GameplayContext` | `World`, `Events` (`GameplayEventBus`), `CoroutineManager` (= `World.RuntimeSystems.CoroutineManager`). Holds only existing contracts: no `Scene`, audio, input, UI, dialogue or cutscene. |
+| `GameplayMode` | Abstract class (not an `ObjectBase`, not an asset). `Initialize(context, state)` then virtual hooks: `OnInitialize`, `Start`, `Update(FrameTime)`, `Pause`, `Resume`, `Stop`, `Restart`, `Abort`, and `EvaluateResult()` (returns `Running` by default). `Context` and `State` are protected. |
+| `GameplayModeRunner` | Life cycle of the active mode: `CurrentMode`, `CurrentState`, `Events`, `Start`, `Update`, `Pause`, `Resume`, `Stop`, `Restart`, `Abort`. |
+| `ObjectiveGameplayMode` | Abstract mode whose result comes from objectives (`GameplayObjective`). |
+| `GameplayObjective` | `Id`, `DisplayName`, `IsCompleted`, `IsFailed`, `Initialize(context)`, `Update(frameTime)`. Two implementations: `CollectItemsObjective`, `SurviveTimerObjective`. |
+| `GameplayEventBus` | `Register`/`Unregister` of `IGameplayEventListener`, `Publish(IGameplayEvent)` (direct call of the listeners, in registration order). Provided event: `ItemCollectedEvent` (`Entity`, `ItemId`). |
+| `GameplayModeAsset` | `.gameplayMode` asset: `ModeClassName` (JSON key `mode_class_name`) and `CreateMode()`. |
 
 ### `GameplayModeRunner`
 
-- `Start(mode, context)` : appelle `Stop()` sur le mode précédent, crée un nouveau `GameplayState`, appelle `mode.Initialize` puis `mode.Start()`, puis pose `Phase = Playing` et `Result = Running`.
-- `Update(frameTime)` : sans effet hors de la phase `Playing`. Sinon ajoute `frameTime.DeltaTime` à `ElapsedTime`, appelle `mode.Update`, puis `EvaluateResult()` : `Success` met la phase à `Success`, `Failure` à `Failure`, `Cancelled` à `Stopped`.
-- `Pause()` (depuis `Playing`) et `Resume()` (depuis `Paused`) changent la phase puis appellent `mode.Pause()` / `mode.Resume()`.
-- `Stop()` appelle `mode.Stop()` puis vide `CurrentMode` et `CurrentState`.
-- `Restart()` remet `ElapsedTime` à 0, `Result` à `Running`, `Phase` à `Playing` puis appelle `mode.Restart()`. `Abort()` appelle `mode.Abort()` puis pose `Result = Cancelled` et `Phase = Stopped`.
-- Le runner n'appelle ni le rendu, ni la physique, ni l'UI, ni les scripts d'entité.
+- `Start(mode, context)`: calls `Stop()` on the previous mode, creates a new `GameplayState`, calls `mode.Initialize` then `mode.Start()`, then sets `Phase = Playing` and `Result = Running`.
+- `Update(frameTime)`: has no effect outside the `Playing` phase. Otherwise adds `frameTime.DeltaTime` to `ElapsedTime`, calls `mode.Update`, then `EvaluateResult()`: `Success` sets the phase to `Success`, `Failure` to `Failure`, `Cancelled` to `Stopped`.
+- `Pause()` (from `Playing`) and `Resume()` (from `Paused`) change the phase, then call `mode.Pause()` / `mode.Resume()`.
+- `Stop()` calls `mode.Stop()` then clears `CurrentMode` and `CurrentState`.
+- `Restart()` sets `ElapsedTime` to 0, `Result` to `Running` and `Phase` to `Playing`, then calls `mode.Restart()`. `Abort()` calls `mode.Abort()` then sets `Result = Cancelled` and `Phase = Stopped`. The effects of `Restart()` on the mode, and what a `Cancelled` result does not do, are in [Limitations](#limitations).
+- The runner calls neither rendering, physics, UI nor entity scripts.
 
 ### `ObjectiveGameplayMode`
 
-Les objectifs sont ajoutés par la sous-classe dans la liste protégée `Objectives` (lecture seule publique : `ActiveObjectives`). `OnInitialize` appelle `Initialize(Context)` sur chaque objectif et inscrit au bus d'événements ceux qui sont des `IGameplayEventListener` ; `Stop` les désinscrit. `Update` met à jour chaque objectif. `EvaluateResult` renvoie `Failure` dès qu'un objectif a échoué, `Running` tant qu'un objectif n'est pas complété, `Success` quand tous sont complétés, et `Running` s'il n'y a aucun objectif.
+The subclass adds objectives to the protected `Objectives` list (public read-only view: `ActiveObjectives`). `OnInitialize` calls `Initialize(Context)` on each objective and registers on the event bus those that are `IGameplayEventListener`; `Stop` unregisters them. `Update` updates each objective. `EvaluateResult` returns `Failure` as soon as an objective has failed, `Running` while an objective is not completed, `Success` when all are completed, and `Running` when there is no objective.
 
-`CollectItemsObjective` (`RequiredCount`, `RequiredItemId`, `CurrentCount`) compte les `ItemCollectedEvent` (filtrés par `RequiredItemId` sans tenir compte de la casse, s'il est renseigné) ou les appels à `OnItemCollected()`. `SurviveTimerObjective` (`Duration`) se complète quand le temps cumulé de ses `Update` atteint `Duration`.
+`CollectItemsObjective` (`RequiredCount`, `RequiredItemId`, `CurrentCount`) counts the `ItemCollectedEvent`s (filtered by `RequiredItemId`, case-insensitive, when it is set) or the calls to `OnItemCollected()`. `SurviveTimerObjective` (`Duration`) completes when the accumulated time of its `Update` calls reaches `Duration`.
 
-## Intégration dans `World`
+## Integration in `World`
 
-- `World.GameplayModeRunner` (créé avec le monde) et `World.GameplayEvents` (le bus du runner).
-- `World.SetGameplayMode(GameplayMode)` démarre un mode par code : `GameplayModeRunner.Start(mode, new GameplayContext(this, GameplayModeRunner.Events))`.
-- `World.GameplayModeAssetId` (clé JSON `gameplay_mode_asset_id`) : au `BeginPlay`, `StartGameplayModeAsset` acquiert l'asset `GameplayModeAsset`, appelle `CreateMode()` (le nom de classe se résout par `ElementFactory.CreateScriptObject<GameplayMode>`, donc une classe de l'assembly de gameplay, ADR-0075) et démarre le mode s'il n'est pas null. Un id vide ne démarre rien.
-- `World.Update(FrameTime)` appelle `GameplayModeRunner.Update(frameTime)` en premier, avant `InternalAddEntities()`, `RuntimeSystems.Update(frameTime)` et l'update des entités.
-- `World.Clear()` appelle `GameplayModeRunner.Stop()` avant `RuntimeSystems.Clear()`.
+- `World.GameplayModeRunner` (created with the world) and `World.GameplayEvents` (the bus of the runner).
+- `World.SetGameplayMode(GameplayMode)` starts a mode from code: `GameplayModeRunner.Start(mode, new GameplayContext(this, GameplayModeRunner.Events))`.
+- `World.GameplayModeAssetId` (JSON key `gameplay_mode_asset_id`): at `BeginPlay`, `StartGameplayModeAsset` acquires the `GameplayModeAsset`, calls `CreateMode()` (the class name is resolved by `ElementFactory.CreateScriptObject<GameplayMode>`, so it is a class of the gameplay assembly, ADR-0075) and starts the mode if it is not null. An empty id starts nothing.
+- `World.Update(FrameTime)` calls `GameplayModeRunner.Update(frameTime)` first, before `InternalAddEntities()`, `RuntimeSystems.Update(frameTime)` and the update of the entities.
+- `World.Clear()` calls `GameplayModeRunner.Stop()` before `RuntimeSystems.Clear()`.
 
-## Configuration de démarrage joueur (`.gameMode`)
+## Player startup settings (`.gameMode`)
 
-`PlayerStartupSettings` (extension `.gameMode`, loader `AssetLoader<PlayerStartupSettings>`) porte : `DefaultPawnAssetId` (`default_pawn_asset_id`), `PlayerControllerClass` (`player_controller_class`, nom complet d'une classe de l'assembly de gameplay, ADR-0075 ; vide = le `PlayerController` du moteur), `AIControllerClass` (`ai_controller_class`, optionnelle à la lecture, défaut `AIController`) et `HUDClass` (`hud_class`, ou l'ancienne clé `hud_classClass` à la lecture). Un nom de classe court ou inconnu lève `ScriptTypeResolutionException`. `World.InitializePlayerControllers()` consomme ces réglages (voir [gameplay-possession.md](gameplay-possession.md)).
+`PlayerStartupSettings` (extension `.gameMode`, loader `AssetLoader<PlayerStartupSettings>`) holds: `DefaultPawnAssetId` (`default_pawn_asset_id`), `PlayerControllerClass` (`player_controller_class`, full name of a class of the gameplay assembly, ADR-0075; empty = the `PlayerController` of the engine), `AIControllerClass` (`ai_controller_class`, optional when read, default `AIController`) and `HUDClass` (`hud_class`, or the older key `hud_classClass` when read). A short or unknown class name in `player_controller_class` throws `ScriptTypeResolutionException`; `AIControllerClass` and `HUDClass` are never resolved (see [Limitations](#limitations)). `World.InitializePlayerControllers()` consumes these settings (see [gameplay-possession.md](gameplay-possession.md)).
 
-Le monde référence ce fichier par `PlayerStartupSettingsAssetId`. Le monde lit la clé JSON `player_startup_settings_asset_id`, et aussi l'ancienne clé `game_mode_asset_id` (si les deux existent, `player_startup_settings_asset_id` l'emporte : `World.Load` la lit en dernier) ; l'éditeur n'écrit que `player_startup_settings_asset_id`. `World.LoadPlayerStartupSettings()` (publique) recharge les réglages. Le seul fichier `.gameMode` du dépôt est `Projects/RPGDemo/RpgGameMode.gameMode` (clé `hud_classClass`, `player_controller_class` vide).
+The world references this file by `PlayerStartupSettingsAssetId`. The world reads the JSON key `player_startup_settings_asset_id`, and also the older key `game_mode_asset_id` (when both exist, `player_startup_settings_asset_id` wins: `World.Load` reads it last); the editor writes only `player_startup_settings_asset_id`. `World.LoadPlayerStartupSettings()` (public) reloads the settings. The only `.gameMode` file in the repository is `Projects/RPGDemo/RpgGameMode.gameMode` (key `hud_classClass`, empty `player_controller_class`).
 
-## Exemples
+## Examples
 
-Mode de survie (échec si le joueur meurt, succès après une durée), le code de gameplay appelle `OnPlayerDead()` :
+A survival mode (failure if the player dies, success after a duration); the gameplay code calls `OnPlayerDead()`:
 
 ```csharp
 public sealed class SurvivalGameplayMode : GameplayMode
@@ -96,18 +97,27 @@ public sealed class SurvivalGameplayMode : GameplayMode
 }
 ```
 
-Démarrage par code : `world.SetGameplayMode(new SurvivalGameplayMode(60f));`. `Projects/CasaEngine.RPGDemo/GameModes/RPGActionGameMode.cs` est un `GameplayMode` dont `EvaluateResult` n'a pas encore de règle (le test « joueur mort » est commenté) ; aucun asset `.gameplayMode` du dépôt ne le référence.
+Start from code: `world.SetGameplayMode(new SurvivalGameplayMode(60f));`. `Projects/CasaEngine.RPGDemo/GameModes/RPGActionGameMode.cs` is a `GameplayMode` whose `EvaluateResult` has no rule yet (the "player dead" test is commented out); no `.gameplayMode` asset of the repository references it.
 
-## Édition dans l'inspecteur du monde
+## Editing in the world inspector
 
-L'inspecteur de l'éditeur (`EntityDetailsPanel`, [ADR-0077](../decisions/0077-the-world-inspector-edits-the-world-game-mode.md)) montre, pour le monde sélectionné et sous la ligne « Script » :
+The editor inspector (`EntityDetailsPanel`, [ADR-0077](../decisions/0077-the-world-inspector-edits-the-world-game-mode.md)) shows, for the selected world and below the "Script" row:
 
-- **Game Mode** : `World.PlayerStartupSettingsAssetId`, choisi parmi les seuls `.gameMode`. Le changer recharge les réglages du monde (`World.LoadPlayerStartupSettings`) quand le monde a un `Game`.
-- **Default Pawn** : `DefaultPawnAssetId` du mode du monde, choisi parmi les seuls `.entity`. Le pion appartient au `.gameMode`, partagé par tous les mondes qui l'utilisent : un texte sous les lignes le dit, et la ligne est grisée quand le monde n'a pas de mode.
-- **Gameplay Mode** : `World.GameplayModeAssetId`, choisi parmi les seuls `.gameplayMode`. Lu au démarrage du jeu seulement : rien à recharger.
+- **Game Mode**: `World.PlayerStartupSettingsAssetId`, chosen among the `.gameMode` assets only. Changing it reloads the settings of the world (`World.LoadPlayerStartupSettings`) when the world has a `Game`.
+- **Default Pawn**: `DefaultPawnAssetId` of the mode of the world, chosen among the `.entity` assets only. The pawn belongs to the `.gameMode`, shared by all the worlds that use it: a text under the rows says so, and the row is greyed out when the world has no mode.
+- **Gameplay Mode**: `World.GameplayModeAssetId`, chosen among the `.gameplayMode` assets only. Read only when the game starts: nothing to reload.
 
-Chaque choix passe par l'historique et s'annule. Game Mode et Gameplay Mode sont sauvés avec le monde. Le `.gameMode` d'un pion modifié n'est écrit qu'avec la sauvegarde du projet, par `PendingGameModeEdits` (`CasaEngine.Editor/Controls/`) : clés `id`, `name`, `default_pawn_asset_id`, `player_controller_class`, `ai_controller_class`, `hud_class` (l'ancienne clé `hud_classClass` reste lue, elle n'est plus écrite, `EditorAssetJsonSerializer`). Quitter le monde courant sans sauver abandonne les modifications (le pion d'origine est remis) ; un rechargement des scripts les garde ; une écriture qui échoue est journalisée (avertissement) et son entrée est conservée.
+Each choice goes through the history and can be undone. Game Mode and Gameplay Mode are saved with the world. The `.gameMode` of an edited pawn is written only when the project is saved, by `PendingGameModeEdits` (`CasaEngine.Editor/Controls/`): keys `id`, `name`, `default_pawn_asset_id`, `player_controller_class`, `ai_controller_class`, `hud_class` (the older key `hud_classClass` is still read and no longer written, `EditorAssetJsonSerializer`). Leaving the current world without saving drops the changes (the original pawn is put back); a script reload keeps them; a write that fails is logged (warning) and its entry is kept.
+
+## Limitations
+
+The defects below come from the review [retrodoc-review-world-and-entities.md](../audits/retrodoc-review-world-and-entities.md).
+
+- **Restart does not reset the objectives (D15).** `GameplayMode.Restart` is an empty virtual method and `ObjectiveGameplayMode` does not override it, so `GameplayModeRunner.Restart()` resets only `ElapsedTime`, `Result` and `Phase`. `IsCompleted`, `CurrentCount` and the elapsed time of the objectives keep their values, and the next `Update` can return `Success` at once.
+- **A cancelled mode is not stopped (D15).** When `EvaluateResult()` returns `Cancelled`, the runner sets the phase to `Stopped` but does not call `mode.Stop()`: an `ObjectiveGameplayMode` keeps its listeners on the event bus. See [the review](../audits/retrodoc-review-world-and-entities.md), D15.
+- **Controller and HUD class names (D16).** `PlayerStartupSettings.AIControllerClass` defaults to the short name `AIController`, while `PlayerControllerClass` is a full name. Only `player_controller_class` is resolved by the runtime (`World.CreateLocalPlayerController`); no runtime code reads `AIControllerClass` or `HUDClass`, which the editor serializer writes (`EditorAssetJsonSerializer`). See [the review](../audits/retrodoc-review-world-and-entities.md), D16.
+- **Reload of a world (D12).** `World.Load` keeps the player startup settings id, the older game mode id and the gameplay mode id of the previous document when the new document has no such key. See [the review](../audits/retrodoc-review-world-and-entities.md), D12.
 
 ## Tests
 
-`CasaEngine.Tests/Gameplay/GameplayModeRunnerTests.cs` : démarrage, transitions terminales, pause/reprise, stop, restart, `World.SetGameplayMode`, lecture de la forme historique de `.gameMode`, résultat d'un `ObjectiveGameplayMode`, événements, création par `GameplayModeAsset`. Éditeur : `CasaEngine.Tests/Editor/EntityDetailsGameModeRowsTests.cs`, `EntityDetailsDefaultPawnRowTests.cs`, `PendingGameModeEditsTests.cs`.
+`CasaEngine.Tests/Gameplay/GameplayModeRunnerTests.cs`: start, terminal transitions, pause/resume, stop, restart, `World.SetGameplayMode`, reading of the historical shape of `.gameMode`, result of an `ObjectiveGameplayMode`, events, creation by `GameplayModeAsset`. Editor: `CasaEngine.Tests/Editor/EntityDetailsGameModeRowsTests.cs`, `EntityDetailsDefaultPawnRowTests.cs`, `PendingGameModeEditsTests.cs`.

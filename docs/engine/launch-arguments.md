@@ -2,6 +2,7 @@
 
 > **Status:** Implemented
 > **Verified against:** `fba57e09d`
+> **Verification:** manual check missing
 > **Summary:** The arguments that follow the project file on the command line of the launcher reach the gameplay code, uninterpreted, through `EngineRuntimeContext.LaunchArguments` and the optional `IPluginWithContext` interface.
 > **Code:** `CasaEngine.Launcher/Program.cs`, `EngineRuntimeContext`, `PluginContext`, `IPluginWithContext`, `AssemblyManager`, `ProjectSettingsHelper`, `CasaEngineGame.ResolveContentPath`
 

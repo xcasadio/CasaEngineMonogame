@@ -218,7 +218,7 @@ The card, its atlas and the particle sheet were made for this repository and are
 
 The rig and the effect were made for this repository and are distributed under its MIT license. To regenerate them, from the repository root with Python 3: `python Tools/generate-skin-walk-sample.py Projects/SkinnedAnimationSample`. Identifiers are derived from the file paths; running the script again rewrites the same files and catalog entries.
 
-### Anchor axes, mesh position tracks and HDR colours (ADR-0389, ADR-0390)
+### Anchor axes, mesh position tracks and HDR colours (ADR-0396, ADR-0397)
 
 1. Open `Effects/AnchorAxesHdr.vfx`. Under **Preview**, choose **AnchorPoseRig** as **Preview entity**, keep **Steps per second** at **15**, then choose **Soldier_Run** as **Preview clip** with **Clip loop** on. Use **Restart**, then **Step**.
 2. The two bars, half a metre long, are centred half a metre from the left hand along −Z. The orange one (**Axes** `Root`) keeps the direction of the soldier's root while the hand swings; the cyan one (**Axes** `Bone`) turns with the hand. Select **Bar in root axes**: its **Anchor** shows **Axes** `Root` next to **Inherit rotation (bone or root)** and **Offset in bone or root axes**.

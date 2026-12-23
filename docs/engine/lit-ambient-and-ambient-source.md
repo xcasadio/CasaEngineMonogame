@@ -1,7 +1,8 @@
 # Lit ambient term and ambient source
 
 > **Status:** Implemented
-> **Verified against:** `5dce7cc7`
+> **Verified against:** `19ac21338`
+> **Verification:** code, build, tests, demo
 > **Summary:** The ambient term of the lit diffuse formula in `LitForward.fx` and `skinEffect.fx`, and the world-wide `AmbientSource` switch (`Auto` or `Flat`) that decides whether a reflection cube also drives the ambient.
 > **Code:** `CasaEngine/Framework/Rendering/Environment/AmbientSource.cs`, `WorldEnvironmentSettings.AmbientSource`, `EnvironmentShaderBinder`, `CasaEngine/Content/Shaders/Lighting.fxh`, `LitForward.fx`, `skinEffect.fx`
 

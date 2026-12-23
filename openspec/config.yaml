@@ -27,6 +27,7 @@ rules:
     - "Séparer les faits vérifiés (avec fichier:ligne) des hypothèses ; une hypothèse non confirmée devient une question."
     - "Écrire explicitement le périmètre et le hors-périmètre ; une amélioration hors périmètre se documente, elle ne s'implémente pas."
     - "Citer l'origine du besoin quand il vient de dbz-legends-decomp (identifiant du changement DBZ)."
+    - "Porter une section « Documentation Impact » à huit rubriques (Engine, Editor, Architecture, Tutorials, ADR, Screenshots, Examples, Documentation validation), ou la ligne « Documentation impact: None » suivie d'une justification courte et factuelle (skill documentation-lifecycle)."
   specs:
     - "Ne décrire que des comportements vus dans le code ou décidés avec l'auteur ; citer le fichier source des comportements existants."
     - "Garder la sérialisation additive : un nouveau champ a une valeur par défaut qui préserve les fichiers existants."
@@ -40,7 +41,8 @@ rules:
     - "Une tâche = un commit atomique et buildable, message en anglais au format type(area): summary, qui inclut la mise à jour de tasks.md."
     - "Indiquer pour chaque tâche sa validation (build de la ou des solutions touchées, tests, sample à lancer)."
     - "Prévoir un sample ou une démo minimal pour toute feature visible non triviale."
-    - "Prévoir la mise à jour de la documentation (docs/engine/, docs/editor/) et de son index quand une API, une feature ou un format change."
+    - "Prévoir la mise à jour de la documentation (docs/engine/, docs/editor/, docs/architecture/, docs/tutorials/), de son index et du suivi docs/documentation-coverage.md quand une API, une feature ou un format change."
+    - "Ne cocher une tâche que si les conditions de fin de tâche du skill documentation-lifecycle sont remplies : implémentation validée, impact documentaire évalué, documents et index à jour, exemples vérifiés, limitations exactes, validations manuelles restantes signalées par 🧪, documents dans le commit de la tâche."
 
 operations:
   apply:
@@ -66,14 +68,16 @@ lifecycle:
     independent-review:
       title: Revue indépendante
       instructions: |
-        Pour un changement non trivial, faire vérifier l'implémentation par l'agent verifier
-        (AGENTS.md §8) avant de la déclarer faite. Rapporter son verdict tel quel.
+        Pour un changement non trivial, faire vérifier l'implémentation par un agent indépendant
+        avant de la déclarer faite : general-purpose avec le modèle opus pour le code, doc-verifier
+        pour un document (AGENTS.md §8). Rapporter son verdict tel quel.
     adr-and-docs-check:
       title: Vérification des ADR et de la documentation
       instructions: |
         Vérifier que chaque décision d'architecture, de format d'asset, d'API publique ou de
-        backend du changement a son ADR dans docs/decisions/, et que la documentation touchée
-        est à jour. Lancer bash Tools/check-docs.sh --strict. Signaler tout manque à l'auteur
+        backend du changement a son ADR dans docs/decisions/, que la documentation touchée
+        est à jour, et que la ligne de chaque système touché dans docs/documentation-coverage.md
+        l'est aussi. Lancer bash Tools/check-docs.sh --strict. Signaler tout manque à l'auteur
         avant d'archiver.
 
   triggers:

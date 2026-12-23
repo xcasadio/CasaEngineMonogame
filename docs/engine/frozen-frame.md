@@ -1,9 +1,12 @@
 # Frozen frame (ADR-0086)
 
 > **Status:** Implemented
-> **Verified against:** `bf5aa3c2`
+> **Verified against:** `4696b8f74`
+> **Verification:** code, build, tests, demo
 > **Summary:** `FrozenFrameService` and `FrozenFrameComponent` keep the last composed frame of the active view and show it frozen below the screen effect veil; the document covers the interface, the capture contract, release duty, overlay order and limits.
 > **Code:** `CasaEngine/Framework/Rendering/FrozenFrames/FrozenFrameService.cs`, `CasaEngine/Framework/Application/Components/FrozenFrameComponent.cs`, `FrameRetention`, `FrameCapturePlanner`
+
+> **PSX imitation:** this feature reproduces a behaviour of the original game (the image shown is the one drawn by the tour before the request, user interface and veils included). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S18.
 
 The engine keeps the last composed frame of the active view and can show it frozen, below the screen effect veil. **Engine = mechanism,
 game DLL = policy**: the engine decides nothing about when to freeze; the game asks, shows and releases. The option (`RetainLastFrame`) is off by default and
@@ -80,3 +83,5 @@ the `AboveUI` layer) and the release. None of this is in the engine.
 - Tests: the service, the planner, the registration and the overlay order run without a GPU (`CasaEngine.Tests/Rendering/FrozenFrames`); the
   pixels are checked by the demo "Frozen frame demo", which reads the back buffer in process and compares it with predictions computed from
   the colours it poses (`CASAENGINE_START_DEMO="Frozen frame demo"`, run from `CasaEngine.Demos/`).
+- **`FrozenFrameComponent.Draw` leaves the GPU state it set (D7).** It begins a `SpriteBatch` with `BlendState.Opaque`, `SamplerState.PointClamp`, `DepthStencilState.None` and `RasterizerState.CullNone` and ends it without reading or restoring the previous states. The overlay that follows (the veil) restores its own; the guard of the view restores everything at the end of the view. No visible effect is known. See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md), D7.
+- The demo run of 2026-12-23 (`Frozen frame demo`, from a temporary copy of the demo output) ended with `result=PASS` in its log. This page is a detail of [the overview](backdrop-layers-and-screen-effects.md).
