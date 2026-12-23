@@ -1,0 +1,40 @@
+# Tasks
+
+## Règle moteur moderne
+
+Toute décision suit cette règle : le jeu et les features s'implémentent comme dans un moteur de jeu moderne (Unity, Unreal, Godot). On ne recrée pas le fonctionnement de la PSX ; on n'ajoute au moteur aucune exception de feature qui ne soit pas « moderne » ; on ne contourne pas les features du moteur dans la DLL gameplay (décision de l'auteur du 2026-12-22).
+
+Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce fichier. L'icône donne le statut : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked (question écrite sous la tâche, arrêt). Branche dédiée créée depuis `main`, après la fusion de `add-billboard-animated-sprites`. **Plan à approuver par l'auteur avant tout code.**
+
+Tests : ciblés par classe pendant les tâches ; tests graphiques en série, sous le verrou commun ; suite complète une seule fois, à la fin (AGENTS.md §6).
+
+## 1. Rendu
+
+- [ ] ⏳ 1.1 Extraire de `SpriteDepthStep` le calcul qui avance un plan vers la caméra, et ajouter l'avance d'une distance limitée par le plan proche (design, décisions 1 à 3). Validation :
+  - tests en perspective et en orthographique : l'image d'un point ne bouge pas, sa profondeur avance de la distance demandée ;
+  - test de la distance du plan proche lue dans la projection, pour les caméras du moteur ;
+  - tests près du plan proche, avec un sprite face à la caméra, debout et tourné ;
+  - `SpriteOrientationTests` et les tests des parties passent sans modification.
+- [ ] ⏳ 1.2 Ajouter `DepthOffset` aux deux composants et l'appliquer au dessin (design, décisions 2, 5, 6 et 7). Lire dans le code ce qui utilise la profondeur écrite par les sprites, et le noter dans le design. Validation :
+  - tests des entrées envoyées : identiques avec la valeur 0, tri et limites inchangés avec une autre valeur, copie du composant, mode `Planar` sans effet, deux vues ;
+  - test d'absence d'allocation ;
+  - tests sur carte graphique : bas de l'image sous un sol, cube plus proche et plus lointain que le décalage, image identique avec et sans décalage à l'origine et loin d'elle, `screen_texel_snap`, ordre des parties sur un tour complet ;
+  - contrôle négatif : sans le décalage, le test du sol échoue.
+
+## 2. Format et éditeur
+
+- [ ] ⏳ 2.1 Lire et écrire `depth_offset`, et le montrer dans l'inspecteur avec un minimum de 0. Validation : tests d'aller-retour, de valeur 0 non écrite et de valeurs refusées ; test d'annulation dans l'inspecteur ; builds moteur et éditeur.
+
+## 3. Sample et documentation
+
+- [ ] ⏳ 3.1 Ajouter à `Projects/OrientedSpriteSample` un monde avec un sol, un sprite dont l'image descend sous le sol, le même avec un décalage, et un cube proche. Validation : test de chargement des données ; sample lancé et capturé. La tâche reste 🧪 tant que l'auteur ne l'a pas vu.
+- [ ] ⏳ 3.2 Mettre à jour les documents de la section « Documentation Impact » de la proposition, leurs index et la ligne S15 du suivi. Écrire l'ADR (skill `adr`, statut `Proposed`). Validation : liens et ancres vérifiés sur les fichiers touchés ; formules de la décision 4 vérifiées par un test de la tâche 1.2.
+
+## 4. Intégration
+
+- [ ] ⏳ 4.1 Lancer les deux builds, la suite complète par groupes sous `Tools/test-resources/run-test-groups.sh` et `openspec validate --all`, puis faire relire le changement par un agent `general-purpose` (modèle opus). Validation : sorties et verdict notés ici.
+
+## Workflow follow-up
+
+- Recette de l'auteur sur le sample et l'éditeur.
+- Passage de l'ADR de `Proposed` à `Accepted` après la recette.
