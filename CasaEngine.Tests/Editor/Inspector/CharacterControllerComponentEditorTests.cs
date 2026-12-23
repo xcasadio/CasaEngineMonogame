@@ -98,6 +98,7 @@ public sealed class CharacterControllerComponentEditorTests : IDisposable
     {
         var profile = Property<string>("Collision/ProfileName");
 
+        Assert.False(profile.TrySetValue(" "));
         Assert.False(profile.TrySetValue("Pwan"));
         Assert.Equal("Pawn", _component.Settings.ProfileName);
         Assert.Contains("Pwan", profile.ErrorMessage);

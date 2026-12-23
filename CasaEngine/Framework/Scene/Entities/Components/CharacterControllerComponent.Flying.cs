@@ -438,7 +438,9 @@ public partial class CharacterControllerComponent
     {
         hitResult = default;
         normal = Vector3.Zero;
-        if (Vector3.Dot(requested, _flyingContactNormal) >= 0f)
+        // A flight parallel to the volume does not push: what is left is a rounding error.
+        var tolerance = ClipPlaneTolerance * requested.Length();
+        if (Vector3.Dot(requested, _flyingContactNormal) >= -tolerance)
         {
             return false;
         }
@@ -457,7 +459,7 @@ public partial class CharacterControllerComponent
         }
 
         normal = Vector3.Normalize(hitResult.Normal);
-        return Vector3.Dot(requested, normal) < 0f;
+        return Vector3.Dot(requested, normal) < -tolerance;
     }
 
     /// <summary>

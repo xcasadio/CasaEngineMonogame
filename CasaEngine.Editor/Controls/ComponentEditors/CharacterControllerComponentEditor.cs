@@ -161,7 +161,7 @@ public sealed class CharacterControllerComponentEditor : ComponentEditorBase
 
             // Checked by the controller only at its first sweep: an unknown name would stop the game there.
             if (name == nameof(CharacterControllerSettings.ProfileName)
-                && !string.IsNullOrWhiteSpace(value as string)
+                && !string.IsNullOrEmpty(value as string)
                 && !GameSettings.PhysicsEngineSettings.CollisionProfiles.TryGetProfileId((string)(object)value, out _))
             {
                 return $"Unknown collision profile '{value}'.";

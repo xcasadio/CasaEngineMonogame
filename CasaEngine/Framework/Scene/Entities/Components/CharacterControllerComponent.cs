@@ -544,7 +544,15 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
         if (flying)
         {
             var unusedVelocity = Vector3.Zero;
-            return MoveFlying(rootComponent, requestedDisplacement, ref unusedVelocity, up, h1, h2);
+            var flightContactNormal = _flyingContactNormal;
+            var flownDisplacement = MoveFlying(rootComponent, requestedDisplacement, ref unusedVelocity, up, h1, h2);
+            if (_flyingContactNormal == Vector3.Zero)
+            {
+                // This move did not push: the contact of the flight itself is still to be looked for.
+                _flyingContactNormal = flightContactNormal;
+            }
+
+            return flownDisplacement;
         }
 
         var actualDisplacement = MoveWithCollisions(rootComponent, requestedDisplacement, up, h1, h2, out var h1Curtailed, out var h2Curtailed, out var sweepHit, out var h1Obstacle, out var h2Obstacle);

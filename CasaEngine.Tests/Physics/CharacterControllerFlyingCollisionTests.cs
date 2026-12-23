@@ -113,6 +113,34 @@ public sealed partial class CharacterControllerFlyingTests
     }
 
     [Fact]
+    public void A_move_between_two_updates_keeps_the_contact_and_a_parallel_flight_has_none()
+    {
+        using var rig = Flying(speed: 8f);
+        rig.AddBox(new Vector3(0f, 4f, 0f), new Vector3(200f, 2f, 60f));
+        rig.Controller.SetMoveIntent(new Vector3(1f, 1f, 0f));
+        while (!rig.Controller.LastContact.SweepHit)
+        {
+            rig.Run(144, 1f / 144f);
+            Assert.True(rig.Position.X < 20f);
+        }
+
+        for (var i = 0; i < 144; i++)
+        {
+            rig.Controller.Move(new Vector3(0.01f, 0f, 0f));
+            rig.Run(144, 1f / 144f);
+            Assert.True(rig.Controller.LastContact.SweepHit);
+            Assert.Equal(0f, rig.Controller.Velocity.Y, 1e-3f);
+        }
+
+        rig.Controller.SetMoveIntent(Vector3.Right);
+        for (var i = 0; i < 144; i++)
+        {
+            rig.Run(144, 1f / 144f);
+            Assert.False(rig.Controller.LastContact.SweepHit);
+        }
+    }
+
+    [Fact]
     public void The_edge_of_a_volume_ends_its_contact()
     {
         using var rig = Flying(speed: 8f);
