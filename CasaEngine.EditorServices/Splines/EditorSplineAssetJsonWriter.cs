@@ -11,8 +11,14 @@ namespace CasaEngine.EditorServices.Splines;
 /// </summary>
 internal static class EditorSplineAssetJsonWriter
 {
+    /// <exception cref="InvalidOperationException">The asset has no name: the engine would refuse the file.</exception>
     public static void Save(SplineAsset asset, JObject node)
     {
+        if (string.IsNullOrWhiteSpace(asset.Name))
+        {
+            throw new InvalidOperationException($"The spline asset '{asset.Id}' needs a name to be saved.");
+        }
+
         var spline = asset.Spline;
         EditorJsonSaveHelper.SaveObjectBase(asset, node);
         node.Add("interpolation", spline.Interpolation switch

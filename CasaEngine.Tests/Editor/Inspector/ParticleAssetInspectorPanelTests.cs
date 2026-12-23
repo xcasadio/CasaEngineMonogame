@@ -1233,4 +1233,103 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Assert.Equal(ParticleFlipbookAnimation.WholeSheet, rig.Emitter(0).Renderer.Flipbook.Animation);
         Assert.Equal(1, rig.Emitter(0).Renderer.Flipbook.Columns);
     }
+
+    // ---- HDR colour keys (ADR-0397) ------------------------------------------------------------------------------
+
+    private static IEnumerable<T> Descendants<T>(MGElement element)
+        where T : MGElement
+    {
+        foreach (MGElement child in element.GetVisualTreeChildren(true, true))
+        {
+            if (child is T match)
+            {
+                yield return match;
+            }
+
+            foreach (T nested in Descendants<T>(child))
+            {
+                yield return nested;
+            }
+        }
+    }
+
+    [Fact]
+    public void A_Colour_Key_Is_Edited_With_The_Hdr_Picker_And_Keeps_Its_Intensity()
+    {
+        var rig = Open(emitterCount: 1);
+        using var panel = rig.Panel;
+        var gradient = new ColorGradient();
+        gradient.AddColorKey(0.0f, new Color(255, 0, 0, 200), 2.0f);
+        gradient.AddColorKey(1.0f, Color.White, 4.0f);
+        gradient.AddAlphaKey(0.0f, 1.0f);
+        rig.Emitter(0).Simulation.ColorOverLifetime = gradient;
+        panel.LoadAsset(rig.Asset, Path.Combine(_projectDirectory, "fire.particle"));
+        const string row = "emitters/emitter0/curves/colorlifetime/editor";
+
+        // The picker shows the colour times the intensity.
+        var pickers = Descendants<Vector3ColorEditor>(CustomRow(rig, row)).ToArray();
+        Assert.Equal(2, pickers.Length);
+        Assert.Equal(new Vector3(2f, 0f, 0f), pickers[0].Value);
+        Assert.Equal(new Vector3(4f, 4f, 4f), pickers[1].Value);
+
+        // An edited value is split by its largest channel; the alpha of the key stays.
+        pickers[0].Value = new Vector3(3f, 1.5f, 0f);
+        ColorGradientKey edited = rig.Emitter(0).Simulation.ColorOverLifetime.ColorKeys[0];
+        Assert.Equal(3f, edited.Intensity);
+        Assert.Equal(new Color(255, 128, 0, 200), edited.Color);
+        Assert.Equal(0f, edited.Time);
+
+        // Moving a key and adding one keep the intensity.
+        Descendants<NumericField>(CustomRow(rig, row)).First(field => field.Label == "T").Value = 0.25f;
+        ColorGradientKey moved = rig.Emitter(0).Simulation.ColorOverLifetime.ColorKeys[0];
+        Assert.Equal((0.25f, 3f, edited.Color), (moved.Time, moved.Intensity, moved.Color));
+        rig.Panel.Inspector!.SearchText = "Color Lifetime";
+        Layout(rig);
+        Click(rig, Buttons(CustomRow(rig, row)).First(button => button.Content is MGTextBlock { Text: "Add Color" }));
+        Assert.Equal(3, rig.Emitter(0).Simulation.ColorOverLifetime.ColorKeys.Count);
+        Assert.Equal(4f, rig.Emitter(0).Simulation.ColorOverLifetime.ColorKeys[2].Intensity);
+
+        // Each edit is one entry of the history.
+        Assert.Equal(3, UndoAll());
+        ColorGradientKey restored = rig.Emitter(0).Simulation.ColorOverLifetime.ColorKeys[0];
+        Assert.Equal((0f, 2f, new Color(255, 0, 0, 200)), (restored.Time, restored.Intensity, restored.Color));
+    }
+
+    [Theory]
+    [InlineData(2f, 1f, 0.5f, 2f, 1f, 0.5f, 0.25f)]
+    [InlineData(0.5f, 0.25f, 0f, 1f, 0.5f, 0.25f, 0f)]
+    [InlineData(-1f, 0f, 0f, 1f, 0f, 0f, 0f)]
+    [InlineData(100f, 50f, 0f, 100f, 1f, 0.5f, 0f)]
+    public void An_Hdr_Value_Splits_Into_A_Colour_And_An_Intensity_By_Its_Largest_Channel(float r, float g, float b, float intensity, float baseR, float baseG, float baseB)
+    {
+        ParticleAssetInspectorPanel.SplitHdr(new Vector3(r, g, b), 77, out Color color, out float k);
+
+        Assert.Equal(intensity, k);
+        Assert.Equal(new Color((int)MathF.Round(baseR * 255f), (int)MathF.Round(baseG * 255f), (int)MathF.Round(baseB * 255f), 77), color);
+        Assert.InRange(Vector3.Distance(Vector3.Max(new Vector3(r, g, b), Vector3.Zero), ParticleAssetInspectorPanel.HdrValue(new ColorGradientKey(0f, color, k))), 0f, 0.01f * k);
+    }
+
+    /// <summary>
+    /// A key shown by the picker and committed without change keeps its light to the 8-bit level: every key of intensity 1 comes
+    /// back the same, and a key whose colour times its intensity is a whole 8-bit colour, such as (96, 64, 24) × 2, comes back as
+    /// that colour with the intensity 1.
+    /// </summary>
+    [Fact]
+    public void A_Key_Committed_Without_Change_Keeps_Its_Light()
+    {
+        for (int level = 0; level <= 255; level++)
+        {
+            var key = new ColorGradientKey(0f, new Color(level, 255 - level, level / 2, 40), 1f);
+            ParticleAssetInspectorPanel.SplitHdr(ParticleAssetInspectorPanel.HdrValue(key), key.Color.A, out Color color, out float intensity);
+            Assert.Equal((key.Color, 1f), (color, intensity));
+        }
+
+        ParticleAssetInspectorPanel.SplitHdr(
+            ParticleAssetInspectorPanel.HdrValue(new ColorGradientKey(0f, new Color(96, 64, 24, 255), 2f)), 255, out Color doubled, out float one);
+        Assert.Equal((new Color(192, 128, 48, 255), 1f), (doubled, one));
+
+        ParticleAssetInspectorPanel.SplitHdr(
+            ParticleAssetInspectorPanel.HdrValue(new ColorGradientKey(0f, new Color(255, 128, 0, 255), 3f)), 255, out Color bright, out float three);
+        Assert.Equal((new Color(255, 128, 0, 255), 3f), (bright, three));
+    }
 }

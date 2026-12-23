@@ -7,7 +7,9 @@ namespace CasaEngine.Framework.Splines;
 /// component or a game can hold one. With fewer than two points it is valid and has no segment.
 /// <para/>
 /// <b>Changes</b> (ADR-0392). <see cref="Revision"/> moves with every effective change. A reader compares it once per update and
-/// builds a preview while <see cref="IsEditing"/> is true, everything otherwise. A change that alters no bit reports nothing.
+/// builds a preview while <see cref="IsEditing"/> is true, everything otherwise. It also remembers that its last build was a
+/// preview, and builds everything once <see cref="IsEditing"/> is false: a session that ends without a change does not move the
+/// revision. A change that alters no bit reports nothing.
 /// <para/>
 /// <b>Errors.</b> A refused call leaves the curve as it was: <see cref="ArgumentOutOfRangeException"/> for an index, a segment or
 /// a parameter outside the curve, <see cref="ArgumentException"/> for a value that is not finite or a name that is empty
@@ -145,7 +147,9 @@ public sealed partial class Spline
 
     /// <summary>
     /// Raised after each effective change, once the curve is up to date, possibly several times per frame: raise a flag there,
-    /// do not rebuild. A handler that changes the curve gets an <see cref="InvalidOperationException"/>. The curve keeps its
+    /// do not rebuild. A handler that changes the curve gets an <see cref="InvalidOperationException"/>. Every handler is called
+    /// even if one throws; the caller of the change then gets the exception, or an <see cref="AggregateException"/> for several.
+    /// The curve keeps its
     /// handlers alive until they unsubscribe; comparing <see cref="Revision"/> avoids that.
     /// </summary>
     public event SplineChangedHandler Changed;
@@ -286,15 +290,22 @@ public sealed partial class Spline
             return;
         }
 
+        var errors = new SplineHandlerErrors();
         _notifying = true;
-        try
+        foreach (var single in Delegate.EnumerateInvocationList(handler))
         {
-            handler(this, kind);
+            try
+            {
+                single(this, kind);
+            }
+            catch (Exception exception)
+            {
+                errors.Add(exception);
+            }
         }
-        finally
-        {
-            _notifying = false;
-        }
+
+        _notifying = false;
+        errors.ThrowIfAny();
     }
 
     private void ThrowIfNotifying()

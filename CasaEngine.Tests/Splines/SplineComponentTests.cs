@@ -394,4 +394,25 @@ public sealed class SplineComponentTests : IDisposable
             }
         }
     }
+
+    [Fact]
+    public void AHandlerThatThrows_DoesNotHideTheChangeFromTheComponents()
+    {
+        var spline = new Spline();
+        spline.AddPoint(new SplinePoint(Vector3.Zero));
+        spline.Changed += (_, _) => throw new NotSupportedException();
+        var first = Enter(new SplineComponent { RuntimeSpline = spline });
+        first.SplineChanged += (_, _) => throw new NotImplementedException();
+        var kinds = Record(first);
+        var second = Enter(new SplineComponent { RuntimeSpline = spline });
+        int firstRevision = first.Revision;
+        int secondRevision = second.Revision;
+
+        var exception = Assert.Throws<AggregateException>(() => spline.SetPointPosition(0, Vector3.One));
+
+        Assert.Equal([typeof(NotSupportedException), typeof(NotImplementedException)], exception.InnerExceptions.Select(inner => inner.GetType()));
+        Assert.NotEqual(firstRevision, first.Revision);
+        Assert.NotEqual(secondRevision, second.Revision);
+        Assert.Equal([SplineChangeKind.Committed], kinds);
+    }
 }

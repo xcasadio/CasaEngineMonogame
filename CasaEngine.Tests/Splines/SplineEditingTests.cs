@@ -352,4 +352,90 @@ public class SplineEditingTests
         Assert.Equal([SplineChangeKind.Committed], kinds);
         Assert.Equal(revision + 1, spline.Revision);
     }
+
+    // The reader that docs/engine/splines.md recommends, polled once per update.
+    private sealed class PollingReader
+    {
+        private int _builtRevision;
+        private bool _builtAsPreview;
+
+        public int Previews { get; private set; }
+
+        public Spline Built { get; private set; }
+
+        public void Update(Spline spline)
+        {
+            if (spline.Revision != _builtRevision || (_builtAsPreview && !spline.IsEditing))
+            {
+                _builtRevision = spline.Revision;
+                _builtAsPreview = spline.IsEditing;
+                if (_builtAsPreview)
+                {
+                    Previews++;
+                }
+                else
+                {
+                    Built = spline.Clone();
+                }
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void APollingReader_BuildsEverythingAfterASessionWithoutChange(bool commit)
+    {
+        var spline = CreateSpline(3);
+        var reader = new PollingReader();
+        reader.Update(spline);
+
+        // An undo commits, then a click opens a session before the reader looks again.
+        spline.SetPointPosition(0, Vector3.One);
+        var session = spline.BeginEdit();
+        reader.Update(spline);
+        Assert.Equal(1, reader.Previews);
+        Assert.False(reader.Built.ContentEquals(spline));
+
+        if (commit)
+        {
+            session.Commit();
+        }
+        else
+        {
+            session.Cancel();
+        }
+
+        reader.Update(spline);
+
+        Assert.True(reader.Built.ContentEquals(spline));
+        var built = reader.Built;
+        reader.Update(spline);
+        Assert.Same(built, reader.Built);
+    }
+
+    [Fact]
+    public void AHandlerThatThrows_DoesNotHideTheChangeFromTheOthers()
+    {
+        var spline = CreateSpline(3);
+        var first = new NotSupportedException("first");
+        var second = new NotSupportedException("second");
+        SplineChangedHandler throwsFirst = (_, _) => throw first;
+        SplineChangedHandler throwsSecond = (_, _) => throw second;
+        spline.Changed += throwsFirst;
+        var kinds = Record(spline);
+
+        Assert.Same(first, Assert.Throws<NotSupportedException>(() => spline.SetPointPosition(0, Vector3.One)));
+        Assert.Equal([SplineChangeKind.Committed], kinds);
+
+        spline.Changed += throwsSecond;
+        var both = Assert.Throws<AggregateException>(() => spline.SetPointPosition(0, Vector3.Zero));
+        Assert.Equal([first, second], both.InnerExceptions);
+        Assert.Equal(2, kinds.Count);
+
+        spline.Changed -= throwsFirst;
+        spline.Changed -= throwsSecond;
+        spline.SetPointPosition(0, Vector3.Up);
+        Assert.Equal(3, kinds.Count);
+    }
 }

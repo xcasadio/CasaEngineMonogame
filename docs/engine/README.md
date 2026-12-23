@@ -6,7 +6,7 @@ One line per document, grouped by theme. Each document starts with a header bloc
 
 - [overview.md](overview.md) — Implemented. First page for a game maker: what the repository holds, prerequisites, build and test commands, how to start the demos, a sample project and the editor, and a map from each system to its engine guide, editor guide and tutorial.
 - [core-concepts.md](core-concepts.md) — Implemented. Entry point to the engine guides: project, world, entity, component, asset and the update and draw loop, each with its type, birth, death, registration and the guide that details it.
-- [demos-and-samples.md](demos-and-samples.md) — Implemented. Catalogue of the 46 demos of CasaEngine.Demos and the 23 projects of Projects/, how to start each, and the guide that explains what it shows.
+- [demos-and-samples.md](demos-and-samples.md) — Implemented. Catalogue of the 60 demos of CasaEngine.Demos and the 23 projects of Projects/, how to start each, and the guide that explains what it shows.
 
 ## Animation
 
@@ -161,4 +161,5 @@ One line per document, grouped by theme. Each document starts with a header bloc
 - [casaengine-mgui-backend-extensibility-design-notes.md](casaengine-mgui-backend-extensibility-design-notes.md) — Design only. Validation and acceptance items of the extensible UI backend that no code supports: an editor vector overlay sample on the viewport focus overlay, and vector overlays without `IUIDrawContext`.
 - [application-and-game-loop.md](application-and-game-loop.md) — Implemented. How a game starts, the project file and its keys, one frame of `CasaEngineGame`, loading, replacing, sleeping and resuming a world with `GameManager`, the execution policies, the gameplay DLL and its plugin, and the journal.
 - [assets.md](assets.md) — Implemented. Entry point of the asset system: the catalog file `AssetInfos.json` and `AssetCatalog`, the id and the name of an asset, loading by type through counted handles, the asset types and their file extensions, the JSON conventions and readers, the `.texture` asset, and the errors a game meets when an asset does not load.
+- [splines.md](splines.md) — Implemented. 3D curves: control points, three interpolations, constant speed, named channels, ranges and markers, the `.spline` asset, `SplineComponent`, and edits with a revision and a session.
 - [ui-screens.md](ui-screens.md) — Implemented. Per-view UI screens: the screen stack, the screen bases, the MGUI backend frame order and world-space UI.

@@ -11,8 +11,9 @@ public sealed partial class Spline
     /// <summary>
     /// The position at <paramref name="t"/>, in [0, 1], of a segment. In <see cref="SplineInterpolation.CatmullRom"/> it is, bit
     /// for bit, what <see cref="Vector3.CatmullRom(Vector3, Vector3, Vector3, Vector3, float)"/> returns for the point before,
-    /// the two points of the segment and the point after. That formula does not always reach the end point exactly at
-    /// <paramref name="t"/> = 1: for the exact point, read the next segment at 0. Allocates nothing.
+    /// the two points of the segment and the point after. That formula, and the one of <see cref="SplineInterpolation.Linear"/>, do
+    /// not always reach the end point exactly at <paramref name="t"/> = 1: for the exact point, read the next segment at 0.
+    /// Allocates nothing.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The curve has no such segment, or <paramref name="t"/> is outside [0, 1].</exception>
     public Vector3 EvaluatePosition(int segment, float t) => EvaluatePosition(new SplineLocation(segment, t));

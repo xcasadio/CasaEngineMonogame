@@ -36,7 +36,7 @@ public class ScriptTitleScreenWorld : GameplayProxy
         if (world.Game.GameManager.ViewManager.GetActiveUIView() == null) return;
 
         void OnStartGame() => world.Game.GameManager.SetWorldToLoad("DefaultWorld.world");
-        void OnExit()      => world.Game.Exit();
+        void OnExit()      => world.Game.RequestExit();
 
         _titleScreen = new TitleScreen(world.Game.AssetContentManager, OnStartGame, OnExit);
         world.Game.GameManager.ScreenManager.PushScreenToActiveView(_titleScreen);

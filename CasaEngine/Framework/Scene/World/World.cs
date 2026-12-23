@@ -768,6 +768,8 @@ public sealed class World : ObjectBase
         //after everything initialized entities are added
         InternalAddEntities();
 
+        ConnectPlayerControllerInputs();
+
         if (ExecutionPolicy.InitializePlayerControllers)
         {
             InitializePlayerControllers();
@@ -903,6 +905,96 @@ public sealed class World : ObjectBase
         return null;
     }
 
+    /// <summary>
+    /// Adds a player controller made by game code: it gets the input of its player and, when this world is the current world,
+    /// a view of the game, like a controller the engine creates. Set <see cref="PlayerController.Player"/> before: it gives the
+    /// player. A controller added before the world loads is connected when it loads; the controllers of the default pawn are
+    /// created all the same, whatever was added. The pawn is up to the caller (<see cref="Controller.Possess"/>).
+    /// </summary>
+    /// <exception cref="ArgumentNullException"><paramref name="playerController"/> is null.</exception>
+    /// <exception cref="InvalidOperationException">The controller is already in this world.</exception>
+    public void AddPlayerController(PlayerController playerController)
+    {
+        ArgumentNullException.ThrowIfNull(playerController);
+
+        if (_playerControllers.Contains(playerController))
+        {
+            throw new InvalidOperationException($"The player controller is already in the world '{Name}'.");
+        }
+
+        _playerControllers.Add(playerController);
+        ConnectPlayerControllerInput(playerController);
+        AssignViewsToPlayers();
+    }
+
+    /// <summary>
+    /// Removes a player controller: it leaves its pawn, its input and its view. The pawn stays in the world. Returns false when
+    /// the controller is not in this world.
+    /// </summary>
+    public bool RemovePlayerController(PlayerController playerController)
+    {
+        if (playerController == null || !_playerControllers.Remove(playerController))
+        {
+            return false;
+        }
+
+        ReleasePlayerController(playerController);
+        AssignViewsToPlayers();
+        return true;
+    }
+
+    /// <summary>Removes every player controller of this world, as <see cref="RemovePlayerController"/> does for one.</summary>
+    public void ClearPlayerControllers()
+    {
+        while (_playerControllers.Count > 0)
+        {
+            var playerController = _playerControllers[^1];
+            _playerControllers.RemoveAt(_playerControllers.Count - 1);
+            ReleasePlayerController(playerController);
+        }
+    }
+
+    private void ReleasePlayerController(PlayerController playerController)
+    {
+        playerController.UnPossess();
+        playerController.Input = null;
+        playerController.AssignedViewId = ViewId.Empty;
+        playerController.UIView = null;
+
+        // The other worlds of the game do not own the assignment of the players.
+        if (IsCurrentWorld)
+        {
+            Game.InputComponent?.InputRouter?.UnassignPlayer(playerController.PlayerIndex);
+        }
+    }
+
+    /// <summary>Gives their input to the controllers added while the world had no game. Internal so that a test can run it.</summary>
+    internal void ConnectPlayerControllerInputs()
+    {
+        foreach (var playerController in _playerControllers)
+        {
+            ConnectPlayerControllerInput(playerController);
+        }
+    }
+
+    private void ConnectPlayerControllerInput(PlayerController playerController)
+    {
+        if (playerController.Input == null && Game?.InputComponent != null)
+        {
+            playerController.Input = new PlayerInput(playerController, Game.InputComponent);
+        }
+    }
+
+    private bool IsCurrentWorld => Game?.GameManager != null && ReferenceEquals(Game.GameManager.CurrentWorld, this);
+
+    private void AssignViewsToPlayers()
+    {
+        if (IsCurrentWorld)
+        {
+            Game.GameManager.SyncPlayerViewAssignments();
+        }
+    }
+
     internal PlayerController CreateLocalPlayerController(PlayerIndex playerIndex, Entity pawn, PlayerStartComponent playerStart)
     {
         // Empty = the engine's PlayerController, created by code; otherwise the full name of a class of the
@@ -912,11 +1004,7 @@ public sealed class World : ObjectBase
             : ElementFactory.CreateScriptObject<PlayerController>(PlayerStartupSettings.PlayerControllerClass, "player_controller_class", PlayerStartupSettings);
         playerController.Player = new LocalPlayer { ControllerId = playerIndex };
         playerController.Possess(pawn);
-        if (Game?.InputComponent != null)
-        {
-            playerController.Input = new PlayerInput(playerController, Game.InputComponent);
-        }
-        _playerControllers.Add(playerController);
+        AddPlayerController(playerController);
 
         if (playerStart != null)
         {

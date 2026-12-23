@@ -397,6 +397,9 @@ public static class ElementFactory
             .GroupBy(x => x.Name, StringComparer.InvariantCultureIgnoreCase)
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.InvariantCultureIgnoreCase);
 
+    /// <summary>The type a component of this simple name is created with, or null (first found, case-insensitive).</summary>
+    internal static Type FindTypeBySimpleName(string typeName) => FindTypeByName(typeName);
+
     private static Type FindTypeByName(string typeName)
     {
         if (string.IsNullOrEmpty(typeName))
