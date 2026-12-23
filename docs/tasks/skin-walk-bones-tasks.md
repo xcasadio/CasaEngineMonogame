@@ -330,7 +330,7 @@ Toutes les décisions sont tranchées : D0 par la réponse de l'auteur du 2026-1
 - Commit : `docs(engine): declared attach points and skeleton bone walks`
 - Validation (2026-12-23) : contrôle des docs sans violation. En-têtes `Verified against` à `097131b4e` ; seules les parties sur les joints et les marches ont été relues contre le code.
 
-### ⏳ T4.3 — Recette sur captures
+### 🧪 T4.3 — Recette sur captures
 
 - Objectif : montrer à l'auteur que les tirages ne prennent pas le joint marqué.
 - Étapes :
@@ -341,6 +341,12 @@ Toutes les décisions sont tranchées : D0 par la réponse de l'auteur du 2026-1
   5. Ranger les captures et les journaux hors dépôt, et donner leur chemin à la coordination. La tâche reste 🧪 jusqu'à la réponse de l'auteur.
 - Validation : captures par fenêtre ou par la commande de capture, jamais par entrée synthétique ; journaux d'os tirés identiques à l'étape 3.
 - Commit : `docs(tasks): skin walk bones recipe captures` (mise à jour du plan seulement)
+- Validation (2026-12-23) : 11 captures, chacune avec un vrai périphérique graphique et une vraie image, faites par la commande de capture de l'éditeur ou par handle, sans entrée synthétique. Positions des étincelles relevées par les diagnostics : graine 1 `middle, middle, upper`, graine 5 `middle, lower, upper` ; sans la marque, graine 1 `lower, prop, prop`.
+- Écart à l'étape 1 : l'aperçu d'un `.vfx` ne se pilote ni par le contrôle à distance ni par les options d'automatisation. Les captures viennent de l'aperçu d'une cutscene, sur des copies du projet hors dépôt. La surbrillance des candidats de la marche n'est donc pas capturée ; elle est couverte par un test de T3.1. Le joint `prop` listé `(point)` est capturé dans l'inspecteur d'une action.
+- Étape 3 : os tirés par `AnchorDraws.vfx` identiques avant et après, graines 1 et 7 (test épinglé, lancé sur `b25713cf6` puis après le chantier). Pas de capture de cet effet.
+- Étape 4 : `CasaEngine.Launcher/bin/Debug/net9.0-windows/CasaEngine.Launcher.exe Projects/SkinnedAnimationSample/SkinnedAnimationSample.json` (chemins depuis la racine du dépôt) ; le monde `DefaultWorld` se charge sans erreur, avec un avertissement : il n'a pas de caméra. Ce monde montre le soldat, pas le nouveau rig.
+- Les captures ont montré un rig gris et trop épais : couleurs passées dans les sommets et colonne amincie, dans un commit à part. Suite complète après ce changement : total 15205 executed 15205 failed 1 still red 0 -> OK.
+- En attente de la réponse de l'auteur sur la recette.
 
 ### ⏳ T4.4 — Vérification indépendante
 
