@@ -6,7 +6,7 @@ Un écran piloté par les données (`.uiscreen`) déclare ses animations dans `u
 
 ## What Changes
 
-- MGUI : une surcharge publique de `UIAnimationSerializer.Serialize` qui prend l'arbre d'animation et les noms des éléments visés par ses nœuds, sans aucun élément vivant. Elle fait les mêmes contrôles que la surcharge existante (nœud actif, type de nœud, chemin de propriété, type de valeur, easing) et refuse un nom vide ou un nœud qui porte à la fois un élément et un nom.
+- MGUI : une surcharge publique de `UIAnimationSerializer.Serialize` qui prend l'arbre d'animation et les noms des éléments visés par ses nœuds, sans aucun élément vivant. Elle fait les mêmes contrôles que la surcharge existante (nœud actif, type de nœud, chemin de propriété, type de valeur, easing) et refuse un nom vide, un nœud qui porte déjà un élément vivant, un nom donné hors de l'arbre, et toute feuille que la lecture refuserait.
 - La surcharge existante ne change pas de comportement.
 - Documentation : MGUI (`animation-architecture.md`, un ADR) et CasaEngine (`docs/engine/data-driven-screens.md` : écrire une entrée de `ui_animations` depuis un outil).
 - Le pointeur du sous-module MGUI de CasaEngine monte sur le commit qui contient la surcharge.

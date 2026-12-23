@@ -25,8 +25,9 @@ Voir `proposal.md`, « Why ». État du code (MGUI `b40f4ceb`, pointeur de `orig
 ## Decisions
 
 1. **Une surcharge `UIAnimationSerializer.Serialize(UIAnimation animation, IReadOnlyDictionary<UIAnimation, string> elementNames)`.** Un nœud présent dans `elementNames` écrit son `element` depuis ce nom. Le parcours, les contrôles et le JSON sont ceux de la surcharge existante : les deux surcharges passent par le même parcours privé, qui prend une fonction « nom de l'élément de ce nœud, ou rien ».
-   - Les clés se comparent par référence (`UIAnimation` ne redéfinit pas `Equals`) : un nœud est nommé, pas une valeur.
+   - Les clés se comparent par référence, quel que soit le comparateur du dictionnaire : un nœud est nommé, pas une valeur.
    - Refus, avec le chemin du nœud (`root`, `root/0`, …) : un nom vide ou blanc ; un nœud qui porte un `Owner`, nommé ou non (sans nom, son élément disparaîtrait du document sans bruit) ; une clé qui n'est pas un nœud de l'arbre (sinon une faute de frappe dans l'outil passerait sans bruit).
+   - Chaque feuille écrite est relue par le code de `Deserialize`, qui n'a pas besoin d'élément pour une feuille : un type de valeur que la cible n'attend pas ou une piste invalide est refusé à l'écriture. La surcharge existante garde son comportement (ajout après la revue indépendante du 2026-12-23).
    - Alternatives écartées :
      - rendre publique une écriture des DTO (`Serialize(UIAnimationDocumentDto)`) : l'outil formaterait lui-même les valeurs `from` / `to` et les noms d'easing, sans les contrôles de la surcharge existante ;
      - une propriété publique `UIAnimation.ElementName`, résolue à la lecture : elle ajoute au modèle d'exécution une seconde source de vérité pour l'élément visé (`Owner` et le nom), pour un besoin d'outil ;
