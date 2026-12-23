@@ -475,6 +475,14 @@ public sealed class VisualEffectRuntime
                     state.PositionTrack = track;
                     state.PositionMultiplier = multiplier;
                     break;
+                case VisualEffectProperty.UvOffset:
+                    state.UvOffsetTrack = track;
+                    state.UvOffsetMultiplier = multiplier;
+                    break;
+                case VisualEffectProperty.UvScale:
+                    state.UvScaleTrack = track;
+                    state.UvScaleMultiplier = multiplier;
+                    break;
             }
         }
     }
@@ -1527,6 +1535,22 @@ public sealed class VisualEffectRuntime
         state.Draw.UvTransform = new Vector4(1f / columns, 1f / rows, cell % columns / (float)columns, cell / columns / (float)rows);
     }
 
+    // ADR-0421: the tracks transform the UV of the mesh first (uv × scale + offset), then the flipbook maps the result to its cell,
+    // so an offset of 1 is the size of a cell. Without a flipbook the cell is the whole texture.
+    private void ApplyUv(ElementState state, double time)
+    {
+        ApplyFlipbook(state, time);
+        if (state.UvOffsetTrack == null && state.UvScaleTrack == null)
+        {
+            return;
+        }
+
+        Vector4 cell = state.Flipbook != null ? state.Draw.UvTransform : StaticModelEffectDraw.IdentityUvTransform;
+        Vector4 scale = state.UvScaleTrack != null ? Evaluate(state.UvScaleTrack, state.UvScaleMultiplier) : Vector4.One;
+        Vector4 offset = state.UvOffsetTrack != null ? Evaluate(state.UvOffsetTrack, state.UvOffsetMultiplier) : Vector4.Zero;
+        state.Draw.UvTransform = new Vector4(cell.X * scale.X, cell.Y * scale.Y, cell.Z + cell.X * offset.X, cell.W + cell.Y * offset.Y);
+    }
+
     // The floor of a number of images, a value within 1e-9 of a whole number counting as that number (as the particles).
     private static double FloorNear(double value)
     {
@@ -1554,7 +1578,7 @@ public sealed class VisualEffectRuntime
     {
         ApplyPosition(state);
         ApplyRotation(state);
-        ApplyFlipbook(state, time);
+        ApplyUv(state, time);
         ApplyScale(state);
         ApplyVisible(state);
         StaticModelEffectDraw draw = state.Draw;
@@ -2137,6 +2161,10 @@ public sealed class VisualEffectRuntime
         public EffectTrack PositionTrack;
         public float RotationMultiplier = 1f;
         public float PositionMultiplier = 1f;
+        public EffectTrack UvOffsetTrack;
+        public EffectTrack UvScaleTrack;
+        public float UvOffsetMultiplier = 1f;
+        public float UvScaleMultiplier = 1f;
         public EffectTrack DissolveAmountTrack;
         public EffectTrack DissolveEdgeColorTrack;
         public EffectTrack DissolveEdgeWidthTrack;

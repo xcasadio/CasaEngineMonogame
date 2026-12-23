@@ -14,12 +14,13 @@ Builds : `dotnet build -m:4` de `CasaEngine.MonoGame.sln` et de `CasaEngine.Edit
   - les `.vfx` de `Projects/` gardent leurs octets (`VisualEffectTrailFormatTests`) ;
   - build de `CasaEngine.MonoGame.sln`, tests `CasaEngine.Tests.Effects` verts.
   - **Fait le 2026-12-24.** Vérifié par la session : `CasaEngine.MonoGame.sln` construite, 0 erreur ; tests des effets réussis (détail en 4.1). La première valeur des pistes dans `VisualEffectAssetEditing` est dans ce commit, car l'éditeur liste toutes les propriétés du format.
-- [ ] ⏳ 1.2 Jouer les pistes et les combiner avec `flipbook` (design, décisions 3 et 5). Validation :
+- [x] ✅ 1.2 Jouer les pistes et les combiner avec `flipbook` (design, décisions 3 et 5). Validation :
   - tests par pas et sur le temps du monde : défilement, sauts à rythme variable, une seule piste, case et pistes ensemble, élément qui commence après le début de l'effet ;
   - même résultat pour des avances différentes ; valeur dessinée par pas sur l'horloge de rendu ; aucune allocation sur 200 pas ;
   - test GPU : une zone de planche choisie par les pistes a les pixels attendus, sans autre test graphique en cours ;
   - contrôle négatif : l'ordre inverse, case puis pistes, fait échouer le test de combinaison ;
   - build de `CasaEngine.MonoGame.sln` et tests ciblés verts.
+  - **Fait le 2026-12-24.** Vérifié par la session : tests par pas, sur le temps du monde, sur l'horloge de rendu et sans allocation, et test GPU réussis. Contrôle négatif fait : avec l'ordre inverse, `WithAFlipbook_TheTracksActInsideTheCell` et `TheUvTracksOfAnEffect_ShowTheirPartOfTheCell` échouent.
 
 ## 2. Éditeur et exemple
 

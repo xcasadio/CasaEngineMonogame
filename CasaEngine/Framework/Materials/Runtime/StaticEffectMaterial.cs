@@ -62,7 +62,7 @@ public sealed class StaticEffectMaterial : MaterialBase
     public float ColorIntensity { get; set; } = 1.0f;
 
     /// <summary>
-    /// The transform of the UV of the mesh, scale in xy and offset in zw: the cell of a flipbook (ADR-0384). The identity
+    /// The transform of the UV of the mesh, scale in xy and offset in zw: the cell of a flipbook (ADR-0384) and the texture tracks of an effect mesh (ADR-0421). The identity
     /// <c>(1, 1, 0, 0)</c> by default; set at every bind, so a draw never keeps the cell of another.
     /// </summary>
     public Vector4 UvTransform { get; set; } = StaticModelEffectDraw.IdentityUvTransform;
