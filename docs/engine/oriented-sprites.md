@@ -83,7 +83,7 @@ The world draws an entity when its bounds meet the frustum. The bounds of an ent
 - `AnimatedSpriteComponent` and `VideoSpriteComponent` are not oriented: they still ignore the orientation of their component.
 - The sort key of a `DepthSortable2DComponent` is computed from the summed position of the sprite.
 - The debug shapes of a sprite (border, origin, collisions) are flat: they take the place and the size the transform gives, not its rotation.
-- **Facing the camera** (`billboard`): the gizmo of the editor shows the orientation of the component, not the drawn one; the rotation is replaced as a whole, with no roll of the sprite in the plane of the image; there is no mode with a fixed axis (Godot `BILLBOARD_FIXED_Y`) and no billboard for 3D models; a negative scale (mirror) is not kept, the lengths of the axes are used.
+- **Facing the camera** (`billboard`): the gizmo of the editor shows the orientation of the component, not the drawn one; the rotation is replaced as a whole, with no roll of the sprite in the plane of the image; there is no mode with a fixed axis (Godot `BILLBOARD_FIXED_Y`) and no billboard for 3D models; a negative scale (mirror) is not kept, the lengths of the axes are used; the sort key and the debug shapes use the plain matrix, so two overlapping translucent facing sprites whose origin is off centre can sort differently from what the screen shows; with the screen texel snap, the grid of a facing sprite is computed in single precision from its drawn matrix, not along the chain in double precision (ADR-0301), so two layers far from the origin of the world can disagree by a texel.
 
 ## Sample and tests
 
