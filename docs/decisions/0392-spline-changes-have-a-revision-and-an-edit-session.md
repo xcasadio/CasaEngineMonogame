@@ -12,9 +12,9 @@
 
 ## Decision
 
-- A curve has a `Revision` that moves with every effective change, and an `IsEditing` flag. A reader compares the revision once per update, builds a preview while the curve is being edited and everything otherwise.
+- A curve has a `Revision` that moves with every effective change, and an `IsEditing` flag. A reader compares the revision once per update, builds a preview while the curve is being edited and everything otherwise. It remembers that its last build was a preview, and builds everything once the curve is no longer edited, even if the revision did not move: a session that changed nothing reports nothing.
 - `BeginEdit` opens an edit session, one at a time. Changes inside it are previews. `Commit` keeps them, `Cancel` restores the content bit for bit, and `Dispose` cancels a session left open. The end of a session that changed the curve moves the revision again, otherwise a reader of the last preview would not know it is over.
-- The `Changed` event reports a preview, a commit or a cancellation after the curve is up to date. It may come several times per frame: it raises a flag, it does not rebuild. A handler that changes the curve is refused.
+- The `Changed` event reports a preview, a commit or a cancellation after the curve is up to date. It may come several times per frame: it raises a flag, it does not rebuild. A handler that changes the curve is refused. A handler that throws does not hide the change from the next ones: all are called, then the caller gets the exception, or all of them together.
 - `SplineComponent` holds the shared instance of the asset and never copies it: an edit is seen by every component that places the asset. It listens to the curve from its entry in a world to `Detach`.
 - `SplineComponent.RuntimeSpline`, never saved, takes precedence over the asset. A game that changes its curve sets a `Clone` there.
 - An asset that is missing or invalid is logged once with the entity and the identifier; the component then has no curve.

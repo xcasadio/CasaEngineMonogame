@@ -1,7 +1,7 @@
 # Splines
 
 > **Status:** Implemented
-> **Verified against:** `6d64fa330`
+> **Verified against:** `4852a179e`
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** 3D curves through control points, with named data along them: made by code or read from a `.spline` asset, placed in a world by `SplineComponent`, followed at constant speed, and edited with a revision number and an edit session.
 > **Code:** `CasaEngine/Framework/Splines/` (`Spline`, `SplineEditSession`, `SplineAsset`), `CasaEngine/Framework/Scene/Entities/Components/SplineComponent.cs`, `CasaEngine.EditorServices/Splines/EditorSplineAssetJsonWriter.cs`, `CasaEngine.Demos/Demos/SplineDemo.cs`
@@ -133,19 +133,22 @@ if (_spline.TryEvaluateWorldDirection(location, out var direction))
 }
 ```
 
-**React to changes.** Compare the revision once per update. While `IsEditing` is true, rebuild only what is light; rebuild everything when it is false (`SplineDemo.Update`):
+**React to changes.** Compare the revision once per update. While `IsEditing` is true, rebuild only what is light, and remember that this build was a preview. Rebuild everything when `IsEditing` is false, if the revision moved or if the last build was a preview (`SplineDemo.Update`):
 
 ```csharp
-if (_spline.Revision != _builtRevision)
+if (_spline.Revision != _builtRevision || (_builtAsPreview && !_spline.IsEditing))
 {
     _builtRevision = _spline.Revision;
+    _builtAsPreview = _spline.IsEditing;
     BuildLine();
-    if (!_spline.IsEditing)
+    if (!_builtAsPreview)
     {
         PlacePosts();
     }
 }
 ```
+
+The second condition matters: a session that ends without a change does not move the revision. If a change made just before that session was first seen while it was open, only a preview was built for it (`SplineEditingTests.APollingReader_BuildsEverythingAfterASessionWithoutChange`).
 
 This needs no subscription and handles any number of changes per frame. A handler of `Changed` or `SplineChanged` should only raise a flag.
 
@@ -182,9 +185,9 @@ The editor itself was not run for this page.
 
 ## Limitations
 
-- In Catmull-Rom, the position at `T` = 1 may differ from the end point by a rounding error. For the exact point, read the next segment at 0.
+- In Linear and in Catmull-Rom, the position at `T` = 1 may differ from the end point by a rounding error. For the exact point, read the next segment at 0.
 - Lengths are in the local space of the curve. Under a component with a scale, a constant step of distance is not a constant speed in the world unless the scale is taken into account.
-- The length is measured along 128 chords per segment, a little short of the true one: less than 1e-4 of it on the curves of the tests.
+- The length is measured along 128 chords per segment, a little short of the true one: less than 1e-4 of it on the curves of the tests. Equal steps of distance give arcs equal within 1 percent on the same curves, with no drift along the curve.
 - `SplitSegment` keeps the shape in Linear and Bezier. In Catmull-Rom the curve passes through the new point but changes a little around it.
 - A direction does not exist where the derivative is zero: between points at the same place, or at a Bezier point whose tangent on that side is zero. `TryEvaluateDirection` returns false there.
 - On an open curve, a range whose end comes before its start holds nothing. On a closed curve it passes through the junction.
@@ -200,12 +203,13 @@ The editor itself was not run for this page.
 
 ## Common errors
 
-- `InvalidDataException`: the `.spline` file is invalid. The message names the file, the element and the field, for example a channel whose number of values is not the number of points.
+- `InvalidDataException`: the `.spline` file is invalid. The message names the file, the element and the field, for example a channel whose number of values is not the number of points. A key written twice in an object is refused too.
 - `InvalidOperationException` "An edit session is already open on this spline.": a session was neither committed, cancelled nor disposed.
 - `InvalidOperationException` from `Commit` or `Cancel`: the session is already closed.
 - `InvalidOperationException` from `SplineComponent.EvaluateWorldPosition`: the component has no curve, because it is outside a world, has no asset, or the asset could not be loaded.
 - `ArgumentOutOfRangeException` from a distance or an evaluation: the curve has no segment, or the location is not on it.
-- A `SplineChannel` kept after a cancel or a `CopyFrom` no longer follows the curve: ask `GetChannel` again.
+- A `SplineChannel` kept after its channel was removed, or after a cancel or a `CopyFrom` that leaves no channel of that name, no longer follows the curve: ask `GetChannel` again. When the name is still there, the view goes on following.
+- `InvalidOperationException` when a `.spline` asset is saved: the asset has no name, and the engine would refuse the file.
 
 ## Links
 

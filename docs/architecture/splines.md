@@ -1,7 +1,7 @@
 # Splines architecture
 
 > **Status:** Implemented
-> **Verified against:** `6d64fa330`
+> **Verified against:** `4852a179e`
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How a curve is stored, evaluated, measured, edited, shared between components and written without losing a bit.
 > **Code:** `CasaEngine/Framework/Splines/`, `CasaEngine/Framework/Assets/Loaders/SplineAssetLoader.cs`, `CasaEngine/Framework/Scene/Entities/Components/SplineComponent.cs`, `CasaEngine.EditorServices/Splines/EditorSplineAssetJsonWriter.cs`
@@ -78,14 +78,15 @@ No threading found. A curve is used on the game thread; its table is built by a 
 
 ## Events
 
-- `Spline.Changed` is raised after the change, with the curve up to date. While its handlers run, every change is refused, so a handler always sees one stable content. An exception of a handler reaches the caller and leaves the curve usable.
+- `Spline.Changed` is raised after the change, with the curve up to date. While its handlers run, every change is refused, so a handler always sees one stable content. Every handler is called even if one throws; the exception then reaches the caller, or an `AggregateException` for several (`SplineHandlerErrors`), and the curve stays usable. `SplineComponent.SplineChanged` follows the same rule.
 - `SplineComponent.SplineChanged` relays it in a world, and reports the replacement of the curve.
-- `Revision` moves before the event, and with the end of a session that changed the curve. Comparing it is the recommended way to follow a curve ([ADR-0392](../decisions/0392-spline-changes-have-a-revision-and-an-edit-session.md)).
+- `Revision` moves before the event, and with the end of a session that changed the curve. A session that changed nothing does not move it, so a reader that built a preview must also build everything once `IsEditing` is false. Comparing it is the recommended way to follow a curve ([ADR-0392](../decisions/0392-spline-changes-have-a-revision-and-an-edit-session.md)).
 
 ## Serialization
 
 - The format is described in [the guide](../engine/splines.md#configuration). The file has no version number; unknown keys are ignored.
-- The reader parses a number as a double and rounds it to a float.
+- The reader parses a number as a double and rounds it to a float, integers of any size included. Newtonsoft drops the sign of an integer `-0`: `SplineAsset.Parse` reads it from the text, but `SplineAsset.Load` receives a `JObject` where it is already lost. The writer always writes `-0.0`.
+- A duplicate key is refused. The writer refuses an asset without a name, before the file is opened.
 - `EditorSplineAssetJsonWriter.Number` keeps the shortest text of the float when that way of reading gives the same bits back, and writes the exact double otherwise. `SplineAssetRoundTripTests` checks 100 000 random finite patterns and the known difficult values.
 - The generic helper `EditorJsonSaveHelper.Save` for a `Vector3` does not have this guarantee: the same tests show it loses the value `0x15AE43FD`. The other asset types that use it can lose the last bit of a number.
 - A tangent is omitted only when all its bits are zero, and the three data lists when they are empty.
