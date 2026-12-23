@@ -4,6 +4,10 @@ using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.UI;
 using CasaEngine.Framework.UI.MGUI;
 using MGUI.Core.UI;
+using MGUI.Core.UI.Animation;
+using MGUI.Core.UI.Animation.Composition;
+using MGUI.Core.UI.Animation.KeyFrames;
+using MGUI.Core.UI.Animation.Targets;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
 using Xunit;
@@ -389,6 +393,32 @@ public sealed class DataDrivenScreenAnimationTests : IDisposable
     }
 
     [Fact]
+    public void AnAnimationWrittenByATool_WithNoLiveElement_LoadsAndMovesTheNamedElement()
+    {
+        var envelope = Envelope(
+            animations: new JArray(new JObject { ["name"] = "intro", ["animation"] = SlideWrittenByATool("lblTitle") }),
+            commands: new JArray(Command("Open", Action("play_animation", "intro"))));
+        envelope["on_open_command"] = "Open";
+        var screen = Build(envelope);
+        var title = Element(screen, "lblTitle");
+
+        Advance(screen, TenthOfASecond, 1);
+        Assert.Equal(-160f, title.RenderTransform.Translation.X, 3);
+
+        Advance(screen, TenthOfASecond, 1);
+        Assert.Equal(Vector2.Zero, title.RenderTransform.Translation);
+    }
+
+    [Fact]
+    public void AnAnimationWrittenByATool_NamingAnElementTheXamlDoesNotDeclare_FailsTheLoad()
+    {
+        var error = LoadFails(Envelope(
+            animations: new JArray(new JObject { ["name"] = "intro", ["animation"] = SlideWrittenByATool("logo") })));
+
+        Assert.Contains("Animation 'intro': root/0: cannot resolve element 'logo'.", error);
+    }
+
+    [Fact]
     public void ARootThatNamesNoElement_PlaysOnTheWindow()
     {
         var envelope = Envelope(
@@ -542,6 +572,19 @@ public sealed class DataDrivenScreenAnimationTests : IDisposable
         }
 
         return Element(screen, "lblTitle").Opacity;
+    }
+
+    /// <summary>The document a tool writes with no live element: a sequence whose slide, from 320 pixels to the left, lasts 0.2 s.</summary>
+    private static JObject SlideWrittenByATool(string elementName)
+    {
+        UIPropertyAnimation<Vector2> slide = new(UIBuiltInAnimationTargets.Paths.RenderTransformTranslation)
+        {
+            From = new Vector2(-320f, 0f),
+            To = Vector2.Zero,
+            Duration = TimeSpan.FromSeconds(0.2),
+        };
+        var root = new UISequenceAnimation().Append(slide);
+        return JObject.Parse(UIAnimationSerializer.Serialize(root, new Dictionary<UIAnimation, string> { [slide] = elementName }));
     }
 
     private static MGElement Element(DataDrivenScreen screen, string name)
