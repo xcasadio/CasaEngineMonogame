@@ -1,6 +1,6 @@
 # ADR-0082: Screens run a command on open and mark the focus
 
-- **Status**: Accepted
+- **Status**: Accepted. Amended by ADR-0359 (a screen leaving the stack during its update no longer makes another one miss a frame; the two `ScreenStack.Update` limits below are gone)
 - **Date**: 2026-11-01
 - **Source**: this chantier: `docs/tasks/screen-open-and-focus-markers-tasks.md` (decisions D1 to D6, delegated to and settled by the author on 2026-11-01), branch `chantier/screen-open-and-focus-markers`. Amends ADR-0078 and ADR-0081.
 

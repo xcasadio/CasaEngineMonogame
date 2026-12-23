@@ -14,9 +14,11 @@ Préalable : correction approuvée et lancée par l'auteur le 2026-12-23.
 
 ## 2. Décision et documentation
 
-- [ ] ⏳ 2.1 ADR-0359 (le retrait pendant la mise à jour de la pile ne fait sauter aucun écran ; modifie ADR-0082), statut d'ADR-0082, index `docs/decisions/README.md`.
+- [x] ✅ 2.1 ADR-0359 (le retrait pendant la mise à jour de la pile ne fait sauter aucun écran ; modifie ADR-0082), statut d'ADR-0082, index `docs/decisions/README.md`.
 
   Validation : `bash Tools/check-docs.sh --strict`.
+
+  Fait : ADR-0359 (`Proposed`), statut d'ADR-0082 « Amended by ADR-0359 », deux lignes de l'index. `bash Tools/check-docs.sh --strict --only` sur les trois fichiers : 0 violation.
 
 - [ ] ⏳ 2.2 Retirer la limite de `docs/engine/data-driven-screens.md` (`open_screen` et `close_screen` dans une même liste ; `close_screen` d'un écran qui n'est pas au sommet) et mettre à jour son en-tête `Verified against`.
 
