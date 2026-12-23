@@ -1,7 +1,8 @@
 # CasaEngine UI Screen Authoring Conventions
 
 > **Status:** Implemented
-> **Verified against:** `531d3c42`
+> **Verified against:** `6ca39ee7d`
+> **Verification:** code, build, editor
 > **Summary:** How to author a CasaEngine UI screen: the `.uiscreen` envelope and its XAML, naming, structure, image sources, bindings, design-time data, and the editor workflow.
 > **Code:** `CasaEngine/Framework/UI/MGUI/UIScreenAsset.cs`, `CasaEngine/Framework/UI/XamlUIScreenBase.cs`, `CasaEngine.EditorServices/ScreenEditor/`, `CasaEngine.Editor/Controls/UIScreen*Panel.cs`
 
@@ -39,8 +40,9 @@ It may also declare these optional fields (all read by `UIScreenAsset.Load`):
 | Field | Purpose |
 |-------|---------|
 | `theme_name` | Name of an `MGTheme` applied to the window by `UIScreenLoader.Load`. An empty name keeps the theme the document itself declares; an unknown name falls back to MGUI's default theme (`MGResources.GetThemeOrDefault`). The editor preview does not read it. |
-| `preview_resolution` | `{ "x": <int>, "y": <int> }`. Defaults to 1920x1080. Read and written by `UIScreenAsset`, but no code uses it: the editor preview builds its window at the resolution preset chosen in the preview panel (1280x720 by default). |
-| `resource_files` | List of extra file names. Read and written by `UIScreenAsset`; no editor or runtime code reads the list. |
+| `preview_resolution` | `{ "x": <int>, "y": <int> }`. Defaults to 1920x1080. Read and written by `UIScreenAsset`. The editor applies it as the preview resolution when a screen is opened (`UIScreenPreviewPanel.LoadAsset`, ADR-0277); the presets of the preview panel change it afterwards for that panel only and nothing writes it back. The `screen-editor` spec says the preview does not use this field (D4 in the [review](../../audits/retrodoc-review-ui-screens.md)). |
+| `fill_view` | Boolean, false by default, written back only when true (ADR-0278). When true, the screen fills the view in design pixels instead of keeping the size its XAML declares; the editor preview applies it at the chosen preview resolution. |
+| `resource_files` | List of extra file names. Read and written by `UIScreenAsset`; no editor or runtime code reads the list (the only other use is `EditorAssetJsonSerializer.SaveUIScreenAsset`, which writes it back). |
 | `design_time_data_file` | Path (same resolution rules as `source_xaml_file`) of a JSON document naming a view-model type and giving it property values. The editor preview instantiates that type from the loaded gameplay assembly, populates it, and uses it as the preview's data context; a missing or invalid file is logged and reported in the preview, which then renders without a data context (ADR-0038). The runtime never reads this field. |
 
 `UIScreenAsset` also carries the fields of a data-driven screen (`is_modal`, `default_focus`, `ui_commands`, `fonts`, `focus_wrap`, `cancel_command`, `move_command`, `on_open_command`, `focus_markers`), read by `DataDrivenScreen`: see ADR-0078 to ADR-0082.
@@ -139,7 +141,7 @@ A 2D animation plays on the UI clock, in real time, not on the game's logic tick
 Both are bindable, so a view model can start an animation in phase with the game (the Alundra HUD restarts its
 magic pips at the frame the original's counter gives). A collapsed element is not updated (MGUI ADR-0016), so its animation pauses until it shows again.
 
-> **Unverified:** that an image that is entirely clipped (not collapsed) is also not updated: `MGElement.Update` calls `UpdateSelf` in the code read, and the clipped case was not settled.
+An image whose visible area is entirely clipped (a zero-size `ActualLayoutBounds`) is not updated either: `MGElement.Update` returns before `UpdateSelf` in that case, unless the element is hidden and can handle inputs while hidden (`MGUI/MGUI.Core/UI/MGElement.cs`, the "fully clipped" fast path of `Update`).
 
 A frame's part position shifts the image in the element's own pixels, **X to the right and Y downward**
 (`MGImage` translates its destination bounds by `_AnimatedDrawOffset`, taken from
@@ -260,8 +262,8 @@ The file is a JSON document of the shape:
   Path=...}` in the markup binds against it exactly as it would against a real game view model.
 
 At design time (`UIDesignModeContext.IsDesignTime == true`):
-- `UIDesignModeContext.EnterDesignTime()` is called by `UIScreenPreviewPanel` after each preview build and never reset, so the flag is on from the second build of a preview onward.
-- The preview builder (`UIScreenPreviewBuilder.InjectMockData`) fills the text of a `TextBlock` or `TextBox` that has no `Text`, and the `Content` of a `Button` that has no child element, with `UIScreenMockDataContext.GetText(key)`. The key is the element's `Name` (or the control type, or `Label` for a `Button`, when it has no name).
+- `UIDesignModeContext.EnterDesignTime()` is called by `UIScreenPreviewPanel.RefreshPreviewOnly` and `LoadDocumentDirectly` after they build a preview, and not by `LoadAsset`; nothing resets it (`ExitDesignTime` has no caller). The flag is static and global: the first rebuild of the session has no mock data, and every build after it has, including the `LoadAsset` of another screen opened later.
+- The preview builder (`UIScreenPreviewBuilder.InjectMockData`) fills the text of a `TextBlock` or `TextBox` that has no `Text`, and the `Content` of every `Button` that has no child element, with `UIScreenMockDataContext.GetText(key)`. For a `Button` the test is on child elements only: a `Content` attribute that is set is overwritten, so a `Button Content="Play"` previews as `(btnPlay)` once design time is on (observed in the editor; D28 in the [review](../../audits/retrodoc-review-ui-screens.md)). The key is the element's `Name` (or the control type, or `Label` for a `Button`, when it has no name).
 - `UIScreenMockDataContext` registers bare keys: `Title` gives `"Screen Title"`, `Score` gives `"12,500"`, and so on. An element named `Title` or `Score` gets that text; an element named `lblScore` gets `"(lblScore)"`, the fallback for an unregistered key.
 - Register custom mock values via `UIScreenMockDataContext.Register(key, value)` for project-specific content.
 
@@ -283,19 +285,19 @@ Place each category in a matching sub-directory under `Content/Screens/`.
 
 ## 8. Editor Workflow
 
-1. Create the `.uiscreen` envelope and its `.xaml` file by hand (section 1); the Content Browser context menu registers no command that creates a UI screen. The runtime acquires a screen through the asset catalogue, by id or name.
+1. Create the `.uiscreen` envelope and its `.xaml` file by hand (section 1); no command of the editor creates a UI screen. The runtime acquires a screen through the asset catalogue, by id or name.
 2. Open the `.uiscreen` file in the screen editor (`GameEditor.TryOpenUIScreenAsset`, routed by file extension from the Content Browser).
-3. Use the **Toolbox** to add controls: clicking a control button inserts it after, or inside, the selected node (`GameEditor.OnToolboxControlRequested`); the toolbox has no drag and drop.
-4. Edit properties in the **Properties** panel.
+3. Use the **Toolbox** to add controls: clicking a control button appends it as the last child of the selected node when that node can hold children, otherwise as the last child of its parent (`GameEditor.OnToolboxControlRequested`, `UIScreenNodeFactory`); the toolbox has no drag and drop.
+4. Edit properties in the **Inspector** panel.
    An `Image`'s **Source** row edits its `SourceName`: type an asset id or name (or a binding), or use the
    browse button under it to pick a sprite or 2D animation from the catalogue, which writes that asset's id
    and updates the preview (ADR-0038).
 5. Adjust visual position with the drag handles in the preview surface: dragging an element moves it (`Margin`, or its position in a `StackPanel`), dragging a corner handle resizes it; optional 32 px grid snapping.
-6. Switch resolution presets (1280x720, 1920x1080, 375x667, 768x1024) to verify responsiveness.
+6. Switch resolution presets (1280×720, 1920×1080, 375×667, 768×1024) to verify responsiveness.
 7. Save with **File > Save** or **Ctrl+S**: every modified screen writes its XAML back, losslessly (only the edited
    attributes change), and loses its `*`; the screen keeps its selection and undo history. Closing a modified screen,
    or quitting the editor with one, asks whether to save it first. A XAML file changed on disk by another program
-   reloads the preview automatically.
+   reloads the preview automatically, and that reload drops unsaved edits of the open screen without asking (D2 in the [review](../../audits/retrodoc-review-ui-screens.md)). The `.uiscreen` envelope is not rewritten by a save (D24).
 8. All edits are undoable with `Ctrl+Z` / `Ctrl+Y` (or `Ctrl+Shift+Z` to redo).
 
 ---

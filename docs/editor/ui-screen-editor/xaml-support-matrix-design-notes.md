@@ -2,6 +2,7 @@
 
 > **Status:** Design only
 > **Verified against:** `531d3c42`
+> **Verification:** code
 > **Summary:** Post-V1 candidates for the UI screen editor's XAML support (structured property elements, styles, editable bindings, templates), not built.
 > **Code:** none (not built)
 

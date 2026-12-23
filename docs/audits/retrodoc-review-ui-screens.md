@@ -513,3 +513,119 @@ Aucune relevée à la lecture.
 - H : 0.
 - X : 6.
 - C : 3.
+- Défauts ajoutés le 2026-12-23, partie 8 (D25 à D31) : 7 (2 bloquants, 1 majeur, 3 mineurs, 1 question)
+
+## 8. Défauts ajoutés pendant la vérification des documents
+
+- Origine : défauts de code trouvés pendant la rédaction et la vérification des documents du système (tâche 4.46), absents des parties 1 à 3. Ils sont consignés ici sur décision de l'auteur (`design.md`, D26).
+- Méthode : chaque entrée vient du rapport d'un agent `doc-verifier` en opus, en lecture seule, qui en a relu la preuve dans le code à `6ca39ee7d`. Le coordinateur l'a recopiée sans en changer le fond. Aucun build ni test n'a été lancé pour cet ajout.
+- Correction de l'audit, X4 : `UIScreenValidator` n'a aucun appelant du tout, ni dans l'éditeur ni dans les tests. `rg "UIScreenValidator" --glob "*.cs"` ne rend que son propre fichier (`CasaEngine.EditorServices/ScreenEditor/Xaml/UIScreenValidator.cs:18, 22, 26`), relu à `6ca39ee7d`. La phrase de X4 « seulement dans les tests » est donc fausse ; le reste de X4 tient.
+
+### D25 — Le commentaire de `ScreenStack.Update` dit « lowest blocking screen » alors que le code prend le plus haut
+- Gravité : mineur (commentaire contraire au code, sans effet d'exécution)
+- Fichier : `CasaEngine/Framework/UI/ScreenStack.cs:160-161`
+- Symbole : `ScreenStack.Update`, `ScreenStack.TopBlockingScreen`
+- Preuve :
+  - l.160 : « `// Find the lowest blocking screen (blocks everything below it).` » ;
+  - l.161 : « `int startIndex = TopBlockingScreen != null ? _screens.IndexOf(TopBlockingScreen) : 0;` » ;
+  - `TopBlockingScreen` parcourt la pile du haut vers le bas et rend le premier écran bloquant trouvé (l.45-51).
+- Faits : l'index de départ est celui de l'écran bloquant le plus haut. Les écrans bloquants situés plus bas sont gelés. Le commentaire dit l'inverse.
+- Hypothèses : aucune.
+
+### D26 — La documentation de `IsModal` et des démos dit qu'un écran modal bloque l'input des écrans en dessous ; le code n'arrête que leur `Update`
+- Gravité : mineur (documentation contraire au code, qui trompe un auteur d'écran écrit en code)
+- Fichier : `CasaEngine/Framework/UI/IUIScreen.cs:15-20`
+- Symbole : `IUIScreen.IsModal`, `ScreenStack.Update`, démos `UIOverlayDemo` et `PauseMenuScreen`
+- Preuve :
+  - `IUIScreen.cs:16` : « When true this screen blocks input and updates from reaching any screen below it » ;
+  - `PauseMenuScreen.cs:8` : « Blocks input to layers below it while visible » ;
+  - `UIOverlayDemo.cs:60` : « While a modal screen is open, the HUD buttons below it do not react. » ;
+  - `ScreenStack.cs:171-172` ne fait que sauter l'`Update` des écrans du dessous ;
+  - `BlocksViewsBelow` n'est lu ailleurs que par `InputRouter.cs:394`, côté gameplay ;
+  - les boutons de `HudScreen` sont des gestionnaires MGUI (`HudScreen.cs:45-46`).
+- Faits :
+  - Seul `DataDrivenScreen` écarte un clic quand il n'est pas au sommet (`DataDrivenScreen.cs:953-958`).
+  - Un écran écrit en code, gelé sous un écran modal, reçoit encore ses clics par MGUI.
+- Hypothèses :
+  - Dans `UIOverlayDemo`, cliquer « Open Pause Menu » pendant la pause empilerait `_pauseScreen` une deuxième fois. `OnOpenPauseMenu` ne teste pas la présence de l'écran (`UIOverlayDemo.cs:176-180`), ce qui rejoint D13.
+  - Rien de cela n'a été exécuté.
+
+### D27 — Une propriété vidée ou rendue à `null` est écrite en attribut vide, l'aperçu tombe et l'écran n'est plus enregistrable
+- Gravité : bloquant (perte des modifications non enregistrées : le panneau perd son document et refuse d'enregistrer).
+- Fichier : `CasaEngine.EditorServices/ScreenEditor/Xaml/UIScreenXamlSerializer.cs:75`
+- Symbole : `UIScreenXamlSerializer.ReconcileAttributes`, `SerializeNode`, `SetPropertyCommand.Undo`, `UIScreenNode.SetProperty`, `UIScreenPreviewPanel.LoadDocumentDirectly`, `GameEditor.RefreshScreenPanelsAfterCommand`
+- Preuve :
+  - `SetOrCreateAttribute(element, property.Name, property.EffectiveSerializedValue ?? string.Empty)` (l.75), même expression à la l.478 ;
+  - `SetProperty` garde l'entrée quand la valeur est `null` (`UIScreenNode.cs:109-112`) ;
+  - `_previousValue = … : null` puis `Undo() => _node.SetProperty(_propertyName, _previousValue)` (`SetPropertyCommand.cs:24-32`) ;
+  - un champ vide de l'Inspector devient `null` (`UIScreenInspectorPanel.cs:371`) ;
+  - une valeur `null` de `screen.set_property` est acceptée (`EditorRemoteScreenCommands.cs:118-121`) ;
+  - en cas d'échec, `_currentDocument = null;` (`UIScreenPreviewPanel.cs:713`), et `TrySaveDocument` répond « No UIScreen document is currently loaded. » (`:333-336`).
+- Faits :
+  - Trois chemins mènent à une propriété qui reste dans le modèle avec la valeur `null` : vider une valeur existante dans l'Inspector, `screen.set_property` avec `null` ou un texte vide, annuler la première affectation d'une propriété non définie.
+  - Cette propriété est sérialisée `Width=""`, aussi bien pour l'aperçu que pour l'enregistrement.
+  - Le rebuild échoue, le panneau n'a plus de document, et `RefreshScreenPanelsAfterCommand` sort tôt quand `CurrentDocument` vaut `null` (`GameEditor.cs:2555-2558`).
+  - Observé dans l'éditeur : après la troisième annulation d'une édition de `Width`, l'aperçu échoue, la Hierarchy affiche « No screen loaded », et `screen.get` répond « has no document loaded ».
+- Hypothèses :
+  - une propriété texte (`Text=""`) se charge sans erreur : seuls les types numériques font tomber l'aperçu ;
+  - rouvrir l'écran ne le recharge pas tant qu'il est modifié (`GameEditor.cs:5619-5624`) ;
+  - non rejoué par l'Inspector.
+
+### D28 — Les données d'exemple de design-time écrasent dans l'aperçu le `Content` d'un `Button`, et le mode design-time n'est jamais quitté
+- Gravité : mineur (affichage faux dans l'aperçu ; le fichier n'est pas modifié).
+- Fichier : `CasaEngine.EditorServices/ScreenEditor/Preview/UIScreenPreviewBuilder.cs:232-239`
+- Symbole : `UIScreenPreviewBuilder.InjectMockData`, `UIDesignModeContext`
+- Preuve :
+  - le commentaire « Inject button label only when no content is set yet (i.e. no child elements) » est suivi de `if (!xmlElement.HasElements) … SetAttributeValue("Content", …)`, qui ne regarde pas l'attribut `Content` ;
+  - `EnterDesignTime()` est appelé aux l.470 et 706 de `UIScreenPreviewPanel.cs` ;
+  - `ExitDesignTime` n'a aucun appelant (`rg`) ;
+  - le champ est statique : `private static bool _isDesignTime` (`UIDesignModeContext.cs:23`).
+- Faits :
+  - L'injection travaille sur une copie analysée du XAML (`CreateTaggedMarkup`, l.132-134) : le disque n'est pas touché.
+  - Après le premier rebuild de la session, tous les aperçus, ceux des autres écrans compris, affichent `(btnPlay)` à la place de `Play` (observé, capture `ui-screens-saved.png`).
+- Hypothèses : aucune.
+
+### D29 — Un ajout sans sélection sur une racine feuille ne fait rien, mais laisse une entrée d'historique dont l'annulation efface la racine
+- Gravité : bloquant (perte de l'écran dans le panneau, qui devient non enregistrable ; cas rare : racine feuille et rien de sélectionné).
+- Fichier : `CasaEngine.EditorServices/ScreenEditor/Commands/AddNodeCommand.cs:71-75`
+- Symbole : `AddNodeCommand.Undo`, `UIScreenNodeFactory.InsertNode`, `GameEditor.OnToolboxControlRequested`
+- Preuve :
+  - `// else: silently do nothing` (`UIScreenNodeFactory.cs:80-81`) : le nœud n'a pas de parent et la racine n'a pas changé ;
+  - `Undo` tombe alors dans `_document.ClearRoot();` (`AddNodeCommand.cs:74`) ;
+  - la toolbox exécute la commande sans condition (`GameEditor.cs:2377-2383`).
+- Faits :
+  - L'historique reçoit « Add <type> ».
+  - L'annulation vide le document, et le rebuild lève « must have a root » (`UIScreenXamlSerializer.cs:15-18`), ce qui laisse le panneau sans document (D27).
+  - La sélection pointe vers un nœud absent du document (`GameEditor.cs:2390-2392`), d'où « Node not found. » dans l'Inspector.
+- Hypothèses : non rejoué ; le rétablissement suivant ferait du nouveau nœud la racine (`UIScreenNodeFactory.cs:65-69`).
+
+### D30 — L'ajout par la toolbox sur une feuille sélectionnée va en fin de parent, pas après le nœud sélectionné comme le dit la spec
+- Gravité : question (lecture de « après » dans la spec).
+- Fichier : `CasaEngine.EditorServices/ScreenEditor/Factory/UIScreenNodeFactory.cs:88-92`
+- Symbole : `UIScreenNodeFactory.InsertNode`
+- Preuve :
+  - `parentNode.Parent.AddChild(newNode);`, sous le commentaire « Insert as sibling (after parentNode) » ;
+  - `openspec/specs/screen-editor/spec.md:125,132` : « insère après le nœud sélectionné ou dedans ».
+- Faits : le nouveau nœud va en dernière position du parent, pas juste après la feuille sélectionnée. L'audit (§4, point 22) donne l'exigence pour tenue.
+- Hypothèses : aucune.
+
+### D31 — Une propriété vidée par l'Inspector ou `screen.set_property` est corrigée dans l'aperçu sans reconstruction : l'aperçu reste juste et l'enregistrement écrit l'attribut vide sur le disque
+- Gravité : majeur (un XAML que la reconstruction suivante ne charge plus est écrit sur le disque, sans aucun signal).
+- Fichier : `CasaEngine.Editor/Controls/MGElementPropertyApplier.cs:57-63`
+- Symbole : `MGElementPropertyApplier.TryApply`, `UIScreenPreviewPanel.TryApplyPropertyUpdate`, `UIScreenPreviewPanel.RefreshPreviewOnly`, le gestionnaire `PropertyModified` de `GameEditor`, `GameEditor.RemoteHost.TrySetScreenProperty`
+- Preuve :
+  - `case "Width": element.PreferredWidth = TryParseNullableInt(value); return true;` : une valeur `null` ou vide donne `null` (`MGElementPropertyApplier.cs:57-59`, `:124-129`) ;
+  - le gestionnaire `PropertyModified` n'appelle `RefreshPreviewOnly` que si cette correction directe échoue (`GameEditor.cs:1999-2004`) ;
+  - le chemin distant fait de même (`GameEditor.Remote.cs:576-582`) ;
+  - `OnEditorHistoryChanged` ne reconstruit rien pour le contexte `UIScreen` (`GameEditor.cs:2593-2607`) ;
+  - en cas d'échec, `RefreshPreviewOnly` affiche l'erreur sans remettre `_currentDocument` à `null` (`UIScreenPreviewPanel.cs:473-477`) ;
+  - l'enregistrement sérialise `property.EffectiveSerializedValue ?? string.Empty` (`UIScreenXamlSerializer.cs:75`, via `UIScreenPreviewPanel.cs:341`).
+- Faits :
+  - Vider `Width` ou `Height` dans l'Inspector, ou les passer à `null` ou à un texte vide par `screen.set_property` : le modèle garde la propriété à `null` (D27), mais l'aperçu montre la taille automatique et le panneau garde son document.
+  - Un enregistrement écrit `Width=""` dans le XAML.
+  - La reconstruction suivante (commande structurelle, annulation, rétablissement) échoue comme en D27.
+  - Pour une propriété hors de la liste du chemin rapide, l'aperçu affiche `Preview refresh failed` si MGUI refuse la valeur, mais le document reste chargé et enregistrable.
+- Hypothèses :
+  - le XAML enregistré avec `Width=""` ne se charge plus au runtime ni à la réouverture (même analyseur MGUI ; seule la reconstruction dans l'éditeur a été observée) ;
+  - MGUI refuse-t-il `Margin=""` ou `Opacity=""` ? Non établi ;
+  - non rejoué.

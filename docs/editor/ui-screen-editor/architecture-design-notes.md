@@ -2,6 +2,7 @@
 
 > **Status:** Design only
 > **Verified against:** `531d3c42`
+> **Verification:** code
 > **Summary:** V1 decisions of the UI screen editor architecture that were deferred and are not built, moved out of architecture.md.
 > **Code:** none (not built)
 

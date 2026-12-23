@@ -58,3 +58,4 @@ One line per document, grouped by theme. Each document starts with a header bloc
 <!-- docs-restructure: T4.11 -->
 
 - [ui-screen-editor/README.md](ui-screen-editor/README.md) — index of the UI Screen Editor documents.
+- [ui-screens-editor.md](ui-screens-editor.md) — Partial. Guide of the UI screen editor: opening a screen, the four panels, saving, undo, remote commands and known defects.
