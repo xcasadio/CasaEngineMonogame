@@ -112,13 +112,14 @@ public sealed class ParticleFlipbookRowFormatTests
     }
 
     [Fact]
-    public void Version8_IsNewerThanTheReader()
+    public void Version9_IsNewerThanTheReader()
     {
         Assert.True(ParticleEffectAssetJsonSerializer.CanMigrate(6));
         Assert.True(ParticleEffectAssetJsonSerializer.CanMigrate(7));
-        Assert.False(ParticleEffectAssetJsonSerializer.CanMigrate(8));
-        Assert.Contains("supported version 7", Assert.Throws<InvalidOperationException>(
-            () => ParticleEffectAssetJsonSerializer.Load(new ParticleEffectAsset(), new JObject { ["version"] = 8 })).Message);
+        Assert.True(ParticleEffectAssetJsonSerializer.CanMigrate(8));
+        Assert.False(ParticleEffectAssetJsonSerializer.CanMigrate(9));
+        Assert.Contains("supported version 8", Assert.Throws<InvalidOperationException>(
+            () => ParticleEffectAssetJsonSerializer.Load(new ParticleEffectAsset(), new JObject { ["version"] = 9 })).Message);
     }
 
     [Fact]

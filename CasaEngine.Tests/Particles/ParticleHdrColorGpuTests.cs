@@ -293,7 +293,7 @@ public sealed class ParticleHdrColorGpuTests
         });
     }
 
-    private static void Run(SurfaceFormat format, bool linear, Action<Scene, ParticleRendererComponent> body)
+    internal static void Run(SurfaceFormat format, bool linear, Action<Scene, ParticleRendererComponent> body)
     {
         GpuDeviceHost.Instance.Invoke(() =>
         {
@@ -324,7 +324,7 @@ public sealed class ParticleHdrColorGpuTests
     private static Effect Effect(ParticleRendererComponent renderer)
         => (Effect)typeof(ParticleRendererComponent).GetField("_effect", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(renderer)!;
 
-    private static ParticleRenderPacket Quad(Color color, ParticleBlendMode mode, Vector3 position, float size) => new()
+    internal static ParticleRenderPacket Quad(Color color, ParticleBlendMode mode, Vector3 position, float size) => new()
     {
         Position = position, Size = new Vector2(size), Color = color, BlendMode = mode, FlipbookColumns = 1, FlipbookRows = 1,
     };
@@ -338,7 +338,7 @@ public sealed class ParticleHdrColorGpuTests
             && MathF.Abs(expected.Z - actual.Z) < Tolerance,
             $"{label}: expected {expected}, got {actual}");
 
-    private static ParticleEffectAsset CreateMeshAsset()
+    internal static ParticleEffectAsset CreateMeshAsset()
     {
         var asset = new ParticleEffectAsset();
         var emitter = new ParticleEmitterDefinition { Name = "Hdr mesh", MaxParticles = 1, Looping = false };
@@ -349,7 +349,7 @@ public sealed class ParticleHdrColorGpuTests
     }
 
     /// <summary>A flat white square of side 1 on the ground plane, without vertex colours, texture or light.</summary>
-    private static StaticModel CreateModel()
+    internal static StaticModel CreateModel()
     {
         var mesh = new StaticModelMesh
         {
@@ -368,7 +368,7 @@ public sealed class ParticleHdrColorGpuTests
         return model;
     }
 
-    private static void ConfigureCatalog(AssetContentManager assets, StaticModel model)
+    internal static void ConfigureCatalog(AssetContentManager assets, StaticModel model)
     {
         var info = new AssetInfo(ModelId) { Name = "Hdr square", FileName = "square.staticModel" };
         assets.RuntimeContext = new EngineRuntimeContext(null, Path.GetTempPath(), id => id == ModelId ? info : null);
@@ -382,7 +382,7 @@ public sealed class ParticleHdrColorGpuTests
         public object LoadAsset(string fileName, AssetContentManager assetContentManager) => model;
     }
 
-    private sealed class Scene
+    internal sealed class Scene
     {
         public Scene(GraphicsDevice device, RenderTarget2D target, bool linear)
         {
@@ -447,7 +447,7 @@ public sealed class ParticleHdrColorGpuTests
             return halves[centre].ToVector4();
         }
 
-        private void Begin()
+        public void Begin()
         {
             Device.SetRenderTarget(Target);
             Device.Viewport = new Viewport(0, 0, Size, Size);

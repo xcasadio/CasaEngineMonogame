@@ -9,11 +9,14 @@ namespace CasaEngine.Framework.Particles.Authoring;
 /// </summary>
 public sealed class ParticleEffectAsset : ObjectBase
 {
-    public const int CurrentVersion = 7;
+    public const int CurrentVersion = 8;
     internal const int LegacyWriteVersion = 2;
 
     /// <summary>The version that adds the intensity of the colour keys of a gradient (ADR-0397).</summary>
     internal const int HdrColorVersion = 7;
+
+    /// <summary>The version that adds the texture filter of an emitter (ADR-0417).</summary>
+    internal const int TextureFilterVersion = 8;
 
     /// <summary>The seed of an effect that does not set one: the seed every instance used before the asset had a field for it.</summary>
     public const uint DefaultSeed = 1u;

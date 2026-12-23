@@ -90,6 +90,7 @@ public static class ParticleRenderPacketExtractor
                 FlipbookFrameIndex = particle.FlipbookFrame,
                 FlipX = particle.FlipX,
                 FlipY = particle.FlipY,
+                TextureFilter = renderer.TextureFilter,
                 BlendMode = emitter.Definition.Renderer.BlendMode,
                 SortMode = emitter.Definition.Renderer.SortMode,
                 RenderMode = emitter.Definition.Renderer.RenderMode,

@@ -184,6 +184,10 @@ public sealed class ParticleEmitterDefinition
         {
             return "Mesh rendering does not support a nonzero billboard_pivot.";
         }
+        if (Renderer.TextureFilter != ParticleTextureFilter.Linear)
+        {
+            return "Mesh rendering does not support texture_filter; the filter comes from the material of the model.";
+        }
         if (Renderer.TextureAssetId != Guid.Empty || Flip is { IsDefault: false }
             || Renderer.Flipbook is { IsDefault: false })
         {
@@ -509,6 +513,9 @@ public sealed class ParticleRendererModule
 
     public ParticleFlipbookModule Flipbook { get; set; } = new();
 
+    /// <summary>How the texture is read when a quad is drawn larger or smaller than it (default <see cref="ParticleTextureFilter.Linear"/>).</summary>
+    public ParticleTextureFilter TextureFilter { get; set; }
+
     public ParticleBlendMode BlendMode { get; set; } = ParticleBlendMode.Alpha;
 
     public ParticleSortMode SortMode { get; set; } = ParticleSortMode.None;
@@ -547,6 +554,11 @@ public sealed class ParticleRendererModule
         if (!float.IsFinite(BillboardPivot.X) || !float.IsFinite(BillboardPivot.Y))
         {
             errors.Add($"{label} billboard_pivot components must be finite.");
+        }
+
+        if (!Enum.IsDefined(TextureFilter))
+        {
+            errors.Add($"{label} texture filter {(int)TextureFilter} is not a texture filter.");
         }
 
         if (Flipbook == null)
