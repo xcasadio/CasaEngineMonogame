@@ -144,21 +144,14 @@ public class GameInstanceLifecycleTests
     [Fact]
     public void TheClassOfTheProject_IsCreatedByItsFullName()
     {
-        var assembly = typeof(NamedGameInstanceStub).Assembly;
-        ElementFactory.RegisterScriptAssembly(assembly);
-        try
-        {
-            var rig = new HeadlessGameRig();
-            rig.Context.ProjectSettings.GameInstanceClass = typeof(NamedGameInstanceStub).FullName!;
+        // The test assembly plays the gameplay assembly: it is registered once for the whole process
+        // (ScriptTestAssemblyRegistration), so a test never unregisters it.
+        var rig = new HeadlessGameRig();
+        rig.Context.ProjectSettings.GameInstanceClass = typeof(NamedGameInstanceStub).FullName!;
 
-            rig.Game.StartGameInstance(GameStartMode.FullGame, [], isInEditor: false);
+        rig.Game.StartGameInstance(GameStartMode.FullGame, [], isInEditor: false);
 
-            Assert.IsType<NamedGameInstanceStub>(rig.Game.GameInstance);
-        }
-        finally
-        {
-            ElementFactory.UnregisterScriptAssembly(assembly);
-        }
+        Assert.IsType<NamedGameInstanceStub>(rig.Game.GameInstance);
     }
 
     [Fact]
