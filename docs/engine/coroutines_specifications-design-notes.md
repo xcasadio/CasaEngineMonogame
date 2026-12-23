@@ -1,21 +1,22 @@
 # Coroutines — design notes
 
 > **Status:** Design only
-> **Verified against:** `caf1c6e8`
+> **Verified against:** `82f80707d`
+> **Verification:** code
 > **Summary:** Coroutine features proposed in the original specification and not built: extra update phases, owner policies, more wait instructions, an editor debug window, a sequence-command layer, performance options.
 > **Code:** none (see [coroutines_specifications.md](coroutines_specifications.md) for what exists)
 
-Text moved unchanged in substance from `coroutines_specifications.md`. Nothing here exists in the code (`rg` for `CoroutineUpdatePhase`, `CoroutineOwnerPolicy`, `ISequenceCommand`, `WaitForAnimation`, `WaitForEvent`, `WaitForEndOfFrame` finds no match). The built equivalent of the sequence layer is the cutscene system, see [cutscene_commandes_sequentielles_async_coroutine.md](cutscene_commandes_sequentielles_async_coroutine.md).
+Text moved unchanged in substance from `coroutines_specifications.md`. Nothing here exists in the code (`rg` for `CoroutineUpdatePhase`, `CoroutineOwnerPolicy`, `ISequenceCommand`, `SequenceContext`, `WaitForAnimation`, `WaitForEvent`, `WaitForEndOfFrame`, `WaitForFixedUpdate`, `WaitForLateUpdate` finds no match in the C# files of the repository, outside an unrelated test name in `MGUI/`). The built equivalent of the sequence layer is the cutscene system, see [cutscene_commandes_sequentielles_async_coroutine.md](cutscene_commandes_sequentielles_async_coroutine.md).
 
-## Phases d'exécution (V2)
+## Execution phases (V2)
 
-Pour la V1, une seule phase suffit :
+For V1, a single phase is enough:
 
 ```text
 Update
 ```
 
-Pour une V2, le système peut gérer plusieurs phases :
+For a V2, the system could handle several phases:
 
 ```csharp
 public enum CoroutineUpdatePhase
@@ -27,7 +28,7 @@ public enum CoroutineUpdatePhase
 }
 ```
 
-Instructions futures :
+Future instructions:
 
 ```csharp
 yield return new WaitForFixedUpdate();
@@ -37,23 +38,23 @@ yield return new WaitForEndOfFrame();
 
 ---
 
-## Politique de propriétaire
+## Owner policy
 
-État réel : un propriétaire désactivé ne stoppe pas ses coroutines ; la destruction, le `Detach()` et le retrait du monde les stoppent. Le tableau ci-dessous est la recommandation d'origine, non implémentée au-delà de ce comportement.
+Actual state: a disabled owner does not stop its coroutines (they wait while the owner is not active in its world, see [coroutines_specifications.md](coroutines_specifications.md#owner)); destruction, `Detach()` and removal from the world stop them. The table below is the original recommendation, not implemented beyond that behaviour.
 
-Le moteur doit définir clairement ce qui arrive aux coroutines quand leur propriétaire change d’état.
+The engine must define clearly what happens to the coroutines when the state of their owner changes.
 
-Recommandation V1 :
+V1 recommendation:
 
-| Événement propriétaire | Comportement recommandé |
+| Owner event | Recommended behaviour |
 |---|---|
-| Composant désactivé | Option configurable |
-| GameObject désactivé | Stop automatique par défaut |
-| Scène déchargée | Stop automatique |
-| Objet détruit | Stop automatique |
-| Changement de monde | Stop automatique sauf coroutines globales |
+| Component disabled | Configurable option |
+| GameObject disabled | Automatic stop by default |
+| Scene unloaded | Automatic stop |
+| Object destroyed | Automatic stop |
+| World change | Automatic stop except global coroutines |
 
-Option possible :
+Possible option:
 
 ```csharp
 public enum CoroutineOwnerPolicy
@@ -64,17 +65,17 @@ public enum CoroutineOwnerPolicy
 }
 ```
 
-Pour la V1, on peut commencer avec :
+For V1, one can start with:
 
 ```text
 StopWhenOwnerDestroyed
 ```
 
-et ajouter les autres politiques ensuite.
+and add the other policies later.
 
-## Instructions d'attente à prévoir
+## Wait instructions to plan
 
-## 4.2 V2 utile
+## 4.2 Useful for V2
 
 ```text
 WaitForAnimation
@@ -91,7 +92,7 @@ WaitForLateUpdate
 
 ---
 
-## 4.3 V3 avancée
+## 4.3 Advanced V3
 
 ```text
 WaitForTask
@@ -103,41 +104,40 @@ WaitForPhysicsStep
 WaitForRenderFence
 ```
 
-## Fenêtre d'éditeur Debug > Coroutines
+## Editor window Debug > Coroutines
 
-Dans l’éditeur CasaEngine, prévoir une fenêtre :
+In the CasaEngine editor, plan a window:
 
 ```text
 Debug > Coroutines
 ```
 
-Informations à afficher :
+Information to display:
 
-| Colonne | Description |
+| Column | Description |
 |---|---|
-| Id | identifiant interne |
-| Name | nom de la coroutine |
-| Owner | objet ou composant propriétaire |
-| Current Yield | instruction en attente |
-| Remaining Time | temps restant si connu |
+| Id | internal identifier |
+| Name | name of the coroutine |
+| Owner | owner object or component |
+| Current Yield | instruction being waited on |
+| Remaining Time | remaining time if known |
 | State | Running / Waiting / Stopped / Completed |
-| Started At | frame ou temps de démarrage |
+| Started At | start frame or time |
 
-Actions utiles :
+Useful actions:
 
-- arrêter une coroutine ;
-- arrêter toutes les coroutines d’un objet ;
-- filtrer par scène ;
-- filtrer par propriétaire ;
-- afficher les coroutines globales ;
-- afficher les coroutines bloquées depuis trop longtemps.
+- stop a coroutine;
+- stop all the coroutines of an object;
+- filter by scene;
+- filter by owner;
+- show the global coroutines;
+- show the coroutines that have been blocked for too long.
 
+## Serialization: recommended alternative
 
-## Sérialisation : alternative recommandée
+For the sequences that must be saved, use an explicit script system.
 
-Pour les séquences qui doivent être sauvegardées, utiliser un système de script explicite.
-
-Exemple :
+Example:
 
 ```json
 {
@@ -151,11 +151,11 @@ Exemple :
 }
 ```
 
-La coroutine peut servir à exécuter ce script, mais l’état sauvegardable doit appartenir au système de script, pas à l’`IEnumerator`.
+The coroutine can be used to run this script, but the state that can be saved must belong to the script system, not to the `IEnumerator`.
 
-## Extension vers un système de commandes séquentielles
+## Extension towards a sequential command system
 
-À terme, les coroutines peuvent servir de base à un système plus haut niveau :
+Later, the coroutines can serve as the base of a higher-level system:
 
 ```csharp
 public interface ISequenceCommand
@@ -164,7 +164,7 @@ public interface ISequenceCommand
 }
 ```
 
-Exemples de commandes :
+Examples of commands:
 
 ```text
 MoveEntityCommand
@@ -177,7 +177,7 @@ EnableInputCommand
 LoadSceneCommand
 ```
 
-Exemple :
+Example:
 
 ```csharp
 public sealed class WaitCommand : ISequenceCommand
@@ -191,22 +191,22 @@ public sealed class WaitCommand : ISequenceCommand
 }
 ```
 
-Cela permettrait à CasaEngine d’avoir :
+This would give CasaEngine:
 
-- un runtime simple ;
-- une représentation éditable ;
-- une sérialisation propre ;
-- un affichage des actions dans l’éditeur ;
-- une base pour les cinématiques et événements scriptés.
+- a simple runtime;
+- an editable representation;
+- clean serialization;
+- a display of the actions in the editor;
+- a base for cutscenes and scripted events.
 
-## Optimisations possibles (V2/V3)
+## Possible optimizations (V2/V3)
 
-Pour une V2/V3 :
+For a V2/V3:
 
-- pooler certaines instructions ;
-- éviter les lambdas dans les chemins critiques ;
-- utiliser des structs pour certaines instructions ;
-- créer des instructions réutilisables ;
-- ajouter des compteurs de coroutines actives ;
-- profiler les allocations ;
-- limiter les coroutines par propriétaire si nécessaire.
+- pool some instructions;
+- avoid lambdas in critical paths;
+- use structs for some instructions;
+- create reusable instructions (the single-use limit of the current instructions, D5 of [the review](../audits/retrodoc-review-scripting-and-coroutines.md), is a related point);
+- add counters of active coroutines;
+- profile the allocations;
+- limit the coroutines per owner if needed.

@@ -2,6 +2,7 @@ using System.Reflection;
 using CasaEngine.Engine.Input;
 using CasaEngine.EditorServices.Audio;
 using CasaEngine.Framework.Assets.Animations;
+using CasaEngine.Framework.Assets.Data;
 using CasaEngine.Framework.Assets.Sprites;
 using CasaEngine.Framework.Assets.Textures;
 using CasaEngine.Framework.Assets.TileMap;
@@ -122,6 +123,10 @@ internal static class EditorAssetJsonSerializer
 
             case VisualEffectAsset visualEffectAsset:
                 VisualEffectAssetJsonSerializer.Save(visualEffectAsset, rootObject);
+                return true;
+
+            case TypedDataAsset typedDataAsset:
+                rootObject = typedDataAsset.CopyDocument();
                 return true;
 
             default:

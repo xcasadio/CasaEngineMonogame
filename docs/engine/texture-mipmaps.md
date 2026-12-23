@@ -1,7 +1,8 @@
 # Texture mipmaps from the loader
 
 > **Status:** Implemented
-> **Verified against:** `5dce7cc7`
+> **Verified against:** `14837dac0`
+> **Verification:** code, build, tests, manual check missing
 > **Summary:** How `Texture2DLoader.GenerateMipmaps` and the `generate_mipmaps` field of a `.texture` asset build a CPU mipmap chain through `MipmapChain`, with limits and the device check in the static shadow demo.
 > **Code:** `CasaEngine/Framework/Assets/Loaders/Texture2DLoader.cs`, `CasaEngine/Framework/Assets/Loaders/MipmapChain.cs`, `CasaEngine/Framework/Assets/Textures/Texture.cs`
 
@@ -25,7 +26,7 @@ var texture = (Texture2D)loader.LoadAsset(path, assetContentManager);
 
 ## Asking for the chain from a `.texture` asset
 
-A game that loads its textures by id, from assets, sets `generate_mipmaps` in the `.texture` file (ADR-0124):
+A game that loads its textures by id, from assets, sets `generate_mipmaps` in the `.texture` file (ADR-0124). Origin of the example: the ids and the `sampler_state` of `TextureJson` in `CasaEngine.Tests/EditorServices/TextureAssetDocumentTests.cs`, with the name changed and `generate_mipmaps` added. The ten keys of `sampler_state` are all read with no check for a missing key (`JsonHelper.GetSamplerState`, called by `Texture.Load`), so all of them are required; a missing one makes the load fail and `AssetLoader<T>` returns `null` (see [assets.md](assets.md)).
 
 ```json
 {
@@ -33,7 +34,18 @@ A game that loads its textures by id, from assets, sets `generate_mipmaps` in th
   "name": "Car.Paint.Texture",
   "texture_asset_id": "a4f6260f-45cc-58b4-9d69-de59ac8e43ef",
   "generate_mipmaps": true,
-  "sampler_state": { }
+  "sampler_state": {
+    "texture_filter": "Linear",
+    "address_u": "Clamp",
+    "address_v": "Clamp",
+    "address_w": "Clamp",
+    "border_color": { "r": 10, "g": 20, "b": 30, "a": 255 },
+    "max_anisotropy": 4,
+    "max_mip_level": 3,
+    "mip_map_level_of_detail_bias": 0.5,
+    "comparison_function": "Less",
+    "filter_mode": "Comparison"
+  }
 }
 ```
 
@@ -77,3 +89,5 @@ The array-returning methods allocate; call them at load time or on an occasional
 ## Checking it on a real device
 
 `StaticShadowValidationDemo` with `CASAENGINE_SHADOW_DEMO_MIPMAP_CHECK=1` writes a 37 x 19 PNG and a 64 x 32 TGA to a temporary folder, loads them with `GenerateMipmaps = true`, logs the level count and every level size, compares level 0 with `Texture2D.FromStream` and every level with the CPU chain read back from the device, logs `verdict=PASS|FAIL` and deletes the files. Start it with `CASAENGINE_START_DEMO="Static shadow validation demo"`; the lines are in the demo's `log.txt`.
+
+This check was not replayed for this page (the `manual check missing` value of the header): the behaviour described here comes from the code and the tests, and no demo was started.

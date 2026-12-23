@@ -7,7 +7,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Effects;
 
-/// <summary>The axes source of an anchor and the position track of a mesh: version 9 format, default and validation (ADR-0389).</summary>
+/// <summary>The axes source of an anchor and the position track of a mesh: version 9 format, default and validation (ADR-0396).</summary>
 public sealed class VisualEffectAnchorAxesFormatTests
 {
     private const string ModelId = "11111111-1111-1111-1111-111111111111";

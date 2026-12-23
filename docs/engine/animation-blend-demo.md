@@ -1,7 +1,8 @@
 # Animation Blend Demo
 
 > **Status:** Implemented
-> **Verified against:** `c164e603`
+> **Verified against:** `de39d5746`
+> **Verification:** code, build, demo
 > **Summary:** The `Animation blend demo` of `CasaEngine.Demos`: seven pages that show the animation runtime (blend tree, blend spaces, cross-fades, layers, additive, root motion) on the `kid_idle`, `kid_walk` and `kid_run` clips.
 > **Code:** `CasaEngine.Demos/Demos/AnimationBlendDemo.cs`, `AnimationBlendDemo.Hud.cs`, `AnimationHudText.cs`, `CasaEngine.Demos/Content/demos-input.buttonsMapping`
 
@@ -35,5 +36,12 @@ Implementation notes:
 - The demo loads `SkinnedMesh\kid_idle.glb`, `kid_walk.glb` and `kid_run.glb` as `RiggedModel`.
 - The displayed mesh keeps the idle geometry and material setup; the walk and run clips are rebound onto the idle runtime skeleton (`RebindClip`) before the blend graphs are built.
 - The 2D page uses four samples: idle at (0, 0), walk at (0, 1), and two procedural strafe clips (`CreateDirectionalStrafeClip`) at (-1, 0) and (1, 0), because the content set does not ship dedicated strafe clips.
-- The layered, additive and root-motion pages add small procedural clips (upper-body action, additive breathing, root-motion burst) on top of the authored locomotion set, to exercise masked override playback, additive blending, animation events and root-motion extraction.
+- The layered, additive and root-motion pages add small procedural clips (upper-body action, additive breathing, root-motion burst) on top of the authored locomotion set, to exercise masked override playback, additive blending and root-motion extraction; the upper-body clip also carries an animation event, which never fires (D26).
 - In apply mode (`RootMotionMode.Apply`), `AnimationController` removes the sampled root transform from the output pose (`RemoveRootMotionFromOutputPose`), and the demo applies the consumed delta to the entity, so the movement is not doubled.
+
+Limits (from [the review of the system](../audits/retrodoc-review-skeletal-animation.md)):
+- The upper-body, additive and root-motion pages set a layer while a blend space plays as a graph. A graph does not advance its layers (D1), so the layer clip stays at its first pose; the effect was not looked at in the running demo.
+- The only clip event of the demo (`UpperBody/Peak`) is carried by the upper-body action clip, which is played as a layer, and the events of a layer clip never fire (D26); no clip event is dispatched either while a graph plays (D3). The "Animation event" message therefore cannot appear.
+- The demo was launched and captured on its default page (see the screenshot in [skeletal-animation.md](skeletal-animation.md#verified-examples)); the keys and pages above were checked against the code, not by pressing them.
+
+System guide: [skeletal-animation.md](skeletal-animation.md). `SkeletalAnimationBlendingDemo` (the foot-lock demo, see [animation-foot-lock.md](animation-foot-lock.md)) also names this page as its documentation (`DocumentationPath`), but the page describes `AnimationBlendDemo` only.

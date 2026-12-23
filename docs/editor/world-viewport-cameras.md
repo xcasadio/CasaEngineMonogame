@@ -1,9 +1,10 @@
 # World viewport: the cameras of the world
 
 > **Status:** Implemented
-> **Verified against:** `15af0c4e`
+> **Verified against:** `93c158860`
+> **Verification:** code, tests, editor, manual check missing
 > **Summary:** How the editor World Viewport shows, selects, previews and pilots the cameras of the world being edited.
-> **Code:** see the decision cited below
+> **Code:** `CasaEngine.Editor/Runtime/Overlays/EditorCameraOverlayCollector.cs`, `EditorCameraBillboardOverlayRenderer.cs`, `EditorCameraFrustum.cs`, `EditorCameraFrustumOverlayRenderer.cs`, `CasaEngine.Editor/Runtime/Overlays/EditorOverlayIconPicker.cs`, `EditorCameraPreviewRules.cs`, `EditorCameraPilotSession.cs`, `CasaEngine.Editor/Controls/WorldViewportPanel.cs`
 
 How the "World Viewport" of the editor shows the cameras of the world being edited. Decision: [ADR-0276](../decisions/0276-the-editor-viewport-shows-the-cameras-of-the-world-previews-and-pilots-the-selected-one.md). All of it works in edit mode only, in the main view (the one with the toolbar); none of it changes the world, except the gestures of the pilot, which can be undone.
 
@@ -69,4 +70,5 @@ By the "Pilot" button or Esc (the view must have the keyboard focus), at the sta
 - The field of view and the roll are not piloted.
 - The preview cannot be clicked or moved.
 - No command of the remote control ([editor-remote-control.md](editor-remote-control.md)) shows or pilots a camera.
+- Seen in the editor, on a copy of `EmptyProject` driven by the remote control (a perspective camera added at 0, 2, 8 and selected): the yellow frustum in the view and, bottom right, the corner preview with the box labelled `Cam` and the sky colour of the world; see [world-editing.md](world-editing.md#screenshots). Not seen: the camera icon in that picture, the click on an icon, the `Pilot` button and everything it does, the hidden-entity and Play cases. They come from the code (`EditorCameraPilotSession`, `EditorCameraPreviewRules`, `EditorCameraFrustum`) and its tests.
 - The GPU rendering (the icons, the corner, the bands) is checked by looking at the editor, not by an automated test; the rules behind it (collection, click, corners of the frustum, sizes, eligibility, history) are tested in `CasaEngine.Tests/Editor/`.

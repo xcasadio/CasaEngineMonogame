@@ -56,7 +56,7 @@ public sealed class StaticEffectMaterial : MaterialBase
     public float BaseTintAmount { get; set; }
 
     /// <summary>
-    /// The factor of the decoded colour (ADR-0390): <c>lerp(k, 1, BaseTintAmount)</c> for an HDR colour of intensity k, so the
+    /// The factor of the decoded colour (ADR-0397): <c>lerp(k, 1, BaseTintAmount)</c> for an HDR colour of intensity k, so the
     /// base tint keeps its law. 1 by default, and for every colour up to 1.
     /// </summary>
     public float ColorIntensity { get; set; } = 1.0f;

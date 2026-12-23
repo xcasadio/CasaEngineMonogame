@@ -1,25 +1,26 @@
 # Character Controller: design notes
 
 > **Status:** Design only
-> **Verified against:** `7bb760f7`
-> **Summary:** Character controller features that the code does not contain: crouch and prone, full moving platforms, controller-integrated foot IK, ladders and other traversal moves, network prediction, deterministic replay, a dedicated debug draw and initial depenetration.
-> **Code:** none yet; the implemented controller is described in [character-controller-features.md](character-controller-features.md)
+> **Verified against:** `bb78b7d43`
+> **Verification:** code
+> **Summary:** Character controller features that the code does not contain: crouch and prone, full moving platforms, controller-integrated foot IK, traversal moves other than the jump and ladder moves of the heading mode, network prediction, deterministic replay, a dedicated debug draw and initial depenetration.
+> **Code:** none yet; the implemented controller is described in [character-controller-features.md](character-controller-features.md) and [character-motion.md](character-motion.md)
 
-## Exclusions restantes de la V1
+## Remaining exclusions of V1
 
-Ces sujets ne sont pas construits ; les requetes physiques (sweeps) et le solveur de base sont en place pour les accueillir :
+These subjects are not built; the physics queries (sweeps) and the base solver are in place to host them:
 
-- Crouch/prone.
-- Moving platforms completes : rotation et attache ne sont pas suivies, seule la vitesse lineaire du sol est heritee (c'est la partie implementee).
-- IK pieds integre au controller ; un solveur IK deux os existe cote animation (`IkSolverTwoBone`).
-- Ladders, ledge grab, wall jump, swimming, flying.
-- Prediction reseau.
-- Replay deterministe.
+- Crouch and prone.
+- Full moving platforms: rotation and attachment are not followed, only the linear velocity of the ground is inherited (that part is implemented).
+- Foot IK integrated into the controller; a two-bone IK solver exists on the animation side (`IkSolverTwoBone`, `CasaEngine/Framework/Animations/IkSolverTwoBone.cs`).
+- Ledge grab, wall jump, swimming, flying. Ladders and jumps to a target exist only as the `LadderMove` and `JumpMove` of the heading mode on a walk mesh ([walk-mesh.md](walk-mesh.md#jump-and-ladder)); the other modes have none.
+- Network prediction.
+- Deterministic replay.
 
-## Travail propose non realise
+## Proposed work not done
 
-- Depenetration initiale dediee : exposer et utiliser une requete overlap ou depenetration pour sortir d'un etat initial deja en collision (le multi-hit `ShapeSweepPenetrating` existe, le controller ne l'utilise pas).
-- Rendu debug dedie au controller : rendu de la capsule, des sweeps, des normales et du sol. Aujourd'hui seules des donnees de debug sont exposees.
-- Abstraction de masque de collision propre a CasaEngine : si elle est creee, elle devra mapper vers le filtrage physique existant (les canaux du profil de collision).
-- Controleur 2D : a traiter separement du controleur 3D.
-- Controleur dynamique base sur rigid body : utile plus tard pour ragdoll, objets physiques, knockback violent ou vehicules ; il ne donne pas le niveau de controle attendu pour la locomotion principale.
+- Dedicated initial depenetration: expose and use an overlap or depenetration query to get out of a state that is already in collision (the multi-hit `ShapeSweepPenetrating` exists, the controller does not use it).
+- Debug draw dedicated to the controller: draw the capsule, the sweeps, the normals and the ground. Today only debug data is exposed.
+- A CasaEngine-specific collision mask abstraction: if created, it must map to the existing physics filtering (the channels of the collision profile).
+- 2D controller: to be treated separately from the 3D controller.
+- Dynamic controller based on a rigid body: useful later for ragdoll, physical objects, violent knockback or vehicles; it does not give the level of control expected for the main locomotion.

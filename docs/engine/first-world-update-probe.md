@@ -2,6 +2,7 @@
 
 > **Status:** Implemented
 > **Verified against:** `4452e8c8a`
+> **Verification:** manual check missing
 > **Summary:** An opt-in test build observes the first runtime world's readiness and first three updates, with independent wall-clock and first-update delta stimuli.
 > **Code:** `CasaEngine/Framework/Application/FirstWorldUpdateProbe.cs`, `GameManager.cs`, `CasaEngineGame.cs`, `LoadTimeDiscard.cs`, `Directory.Build.props`
 

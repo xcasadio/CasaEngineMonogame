@@ -52,7 +52,7 @@ public sealed class StaticModelEffectDraw
 
     /// <summary>
     /// The HDR factor of the colour of a particle drawn as a mesh, kept apart from its 8-bit colour in
-    /// <see cref="ColorMultiplier"/> (ADR-0390 R1): the intensity k of the draw is that of this factor, so the particle has the
+    /// <see cref="ColorMultiplier"/> (ADR-0397 R1): the intensity k of the draw is that of this factor, so the particle has the
     /// value it has as a quad. Default (1, 1, 1); same bounds as <see cref="ColorMultiplier"/>. Not a state of a step: the
     /// particle renderer sets it before each draw.
     /// </summary>
@@ -145,7 +145,7 @@ public sealed class StaticModelEffectDraw
         material.BaseTintAmount = values.BaseTintAmount;
         material.UvTransform = values.UvTransform;
 
-        // ADR-0390: an HDR colour c reaches the shader as c / k with k = max(1, max(c)), and the decoded colour is multiplied by
+        // ADR-0397: an HDR colour c reaches the shader as c / k with k = max(1, max(c)), and the decoded colour is multiplied by
         // lerp(k, 1, base tint amount). The colour multiplier and the intensity each have their own k, so a particle drawn as a
         // mesh takes its k from its factor alone (R1). For colours up to 1 both k are 1 and every number below is the one it was.
         float colorK = HdrIntensity(values.ColorMultiplier);
@@ -160,7 +160,7 @@ public sealed class StaticModelEffectDraw
         return material;
     }
 
-    /// <summary>The intensity of an HDR colour: its largest component, at least 1 (ADR-0390).</summary>
+    /// <summary>The intensity of an HDR colour: its largest component, at least 1 (ADR-0397).</summary>
     internal static float HdrIntensity(Vector3 color) => MathF.Max(1.0f, MathF.Max(color.X, MathF.Max(color.Y, color.Z)));
 
     private static Vector3 Normalize(Vector3 value)

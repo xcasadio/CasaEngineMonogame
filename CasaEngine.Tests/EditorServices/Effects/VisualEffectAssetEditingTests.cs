@@ -141,7 +141,7 @@ public sealed class VisualEffectAssetEditingTests
         Assert.DoesNotContain(VisualEffectProperty.Color, VisualEffectAssetEditing.GetAddableProperties(new VisualEffectBoundMeshesElement()));
         Assert.Contains(VisualEffectProperty.Layering, VisualEffectAssetEditing.GetAddableProperties(new VisualEffectBoundMeshesElement()));
 
-        // ADR-0389: the position track is offered to meshes only.
+        // ADR-0396: the position track is offered to meshes only.
         Assert.Contains(VisualEffectProperty.Position, VisualEffectAssetEditing.GetAddableProperties(new VisualEffectMeshElement()));
         Assert.DoesNotContain(VisualEffectProperty.Position, VisualEffectAssetEditing.GetAddableProperties(new VisualEffectBoundMeshesElement()));
         Assert.DoesNotContain(VisualEffectProperty.Position, VisualEffectAssetEditing.GetAddableProperties(new VisualEffectTrailElement()));

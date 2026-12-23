@@ -5,7 +5,7 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CasaEngine.Framework.Particles.Rendering;
 
 /// <summary>
-/// A corner of a particle quad (ADR-0390): the position, the 8-bit colour and the texture coordinate of a
+/// A corner of a particle quad (ADR-0397): the position, the 8-bit colour and the texture coordinate of a
 /// <see cref="VertexPositionColorTexture"/>, and the HDR colour factor of the particle as a second texture coordinate,
 /// <c>factor / k</c> in xyz and <c>k = max(1, max(factor))</c> in w, computed on the CPU.
 /// </summary>

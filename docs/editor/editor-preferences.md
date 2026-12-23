@@ -2,18 +2,36 @@
 
 > **Status:** Implemented
 > **Verified against:** `738f78376`
+> **Verification:** manual check missing
 > **Summary:** The per-user mouse and camera preferences of the editor viewports: the `Windows > Editor Preferences` panel and the `%APPDATA%/CasaEngine/editor.preferences.json` file with its keys, defaults and bounds.
-> **Code:** `CasaEngine.Editor/Runtime/EditorPreferences.cs`, `EditorPreferencesSerializer`, `EditorPreferencesStore`, `EditorPreferencesPanel`
+> **Code:** `CasaEngine.Editor/Runtime/EditorPreferences.cs`, `EditorPreferencesSerializer`, `EditorPreferencesStore`, `CasaEngine.Editor/Controls/EditorPreferencesPanel.cs`
 
 `Windows > Editor Preferences` edits the per-user mouse and camera preferences of the editor's viewports. Decision: [ADR-0091](../decisions/0091-editor-user-preferences-file.md); the fly speed and grid keys: [ADR-0275](../decisions/0275-the-editor-viewport-scales-its-fly-speed-and-its-grid-with-the-camera-distance.md); the camera preview key: [ADR-0276](../decisions/0276-the-editor-viewport-shows-the-cameras-of-the-world-previews-and-pilots-the-selected-one.md). The controls themselves are described in [viewport-camera-controls.md](viewport-camera-controls.md).
 
 ## Panel
 
+Windows > Editor Preferences docks the panel, or brings it to the front (see [editor-shell.md](editor-shell.md)). Each number field has a "−" button, a text box and a "+" button; a value typed or stepped is clamped to the bounds of the table below.
+
+| Section | Label on screen | Key |
+| --- | --- | --- |
+| 3D viewport | "Rotation (rad/px)" | `camera_3d.rotation_sensitivity` |
+| 3D viewport | "Pan (x distance/px)" | `camera_3d.pan_sensitivity` |
+| 3D viewport | "Wheel step (x distance)" | `camera_3d.wheel_step_ratio` |
+| 3D viewport | "Fly speed (units/s)" | `camera_3d.fly_speed` |
+| 3D viewport | "Fly speed wheel factor" | `camera_3d.fly_speed_wheel_factor` |
+| 3D viewport | "Fly speed follows the pivot distance" (check box) | `camera_3d.fly_speed_follows_distance` |
+| 3D viewport | "Field of view rate (deg/s)" | `camera_3d.field_of_view_rate_degrees` |
+| 3D viewport | "Click / drag threshold (px)" | `camera_3d.drag_threshold_pixels` |
+| 3D viewport | "Invert Y (look and orbit)" (check box) | `camera_3d.invert_y` |
+| 2D viewport | "Pan speed" | `camera_2d.pan_speed` |
+| 2D viewport | "Zoom steps per notch" | `camera_2d.zoom_steps_per_notch` |
+| 2D viewport | "Invert Y (pan)" (check box) | `camera_2d.invert_y` |
+
 - Every change applies at once to every viewport: the world viewport, material viewports and asset previews.
-- `Reset to defaults` restores the values below.
+- `Reset to defaults` restores every preference of the file, the four `viewport.*` toggles of the toolbar included (the panel itself has no row for them).
 - The panel follows the fly speed changed with right button + wheel in any viewport.
 - Over a numeric field, the mouse wheel scrolls the panel instead of changing the preference. Type the value or use the field buttons to edit it.
-- The bottom line shows the file in use.
+- The bottom line shows the path of the file in use.
 
 ## File
 
@@ -69,12 +87,12 @@
 - A missing key takes its default.
 - A value out of its bounds is clamped; a value of the wrong type takes its default. Both are reported once as a warning naming the key.
 - A `version` other than 1 is reported as a warning: the known keys are read, the others are ignored.
-- A file that is not valid Json loads the defaults with a warning, and is left as it is until a preference changes.
-- The file is written once, a second after the last change, and when the editor closes. Typing a value does not write the file at each keystroke.
+- A file that is not valid Json loads the defaults with a warning, and is left as it is until a preference changes. The first change then rewrites the whole file in version 1 with the known keys only: an unreadable file, or the keys of a newer version, are lost without a backup (D18 of [the review](../audits/retrodoc-review-editor-shell.md)).
+- The file is written once, a second after the last change (checked once per editor frame), and when the editor closes (only if the exit is not cancelled by a question). Typing a value does not write the file at each keystroke. A write error is logged as a warning with the path and does not stop the editor.
 
 ## Limits
 
 - An editor started from inside the Claude desktop app writes `%APPDATA%` in a virtualised location, invisible elsewhere. Start the editor outside the app to edit the real file.
-- Editor automation runs use a temporary file (`%TEMP%/CasaEngine/editor.preferences.automation.json`) and leave the user's file untouched.
+- Editor automation runs use a temporary file (`%TEMP%/CasaEngine/editor.preferences.automation.json`) and leave the user's file untouched. An editor started only with `--project`, `--open-asset` or `--remote` is not an automation run and uses the user's file.
 - A value is applied while it is typed: "0.005" goes through "0", clamped to the minimum, before the last digit. Only the final value is saved.
-- A Z / C field-of-view change is not a preference: it is lost when the viewport is resized.
+- A Z / C field-of-view change is not a preference: it is lost when the viewport is resized. This sentence and the one about the Claude desktop app above were kept from the earlier version of the document and were not re-traced in this pass.

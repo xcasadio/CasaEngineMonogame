@@ -8,7 +8,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Effects;
 
-/// <summary>The position track of an effect mesh: the pivot its model grows and turns about (ADR-0389).</summary>
+/// <summary>The position track of an effect mesh: the pivot its model grows and turns about (ADR-0396).</summary>
 public sealed partial class VisualEffectRuntimeTests
 {
     private static EffectTrack PositionTrack(params (double Time, Vector3 Value)[] keys)
@@ -184,7 +184,7 @@ public sealed partial class VisualEffectRuntimeTests
     }
 }
 
-/// <summary>A position track drawn at the render time of a clock (ADR-0378, ADR-0389).</summary>
+/// <summary>A position track drawn at the render time of a clock (ADR-0378, ADR-0396).</summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class VisualEffectMeshPositionRenderClockTests
 {

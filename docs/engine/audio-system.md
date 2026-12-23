@@ -1,129 +1,131 @@
-# Système audio CasaEngine — V1
+# CasaEngine audio system — V1
 
 > **Status:** Partial
-> **Verified against:** `4b947e4c`
+> **Verified against:** `4696b8f74`
+> **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** The engine audio runtime: sound assets, voices, streamed music, mixing buses with effects, spatial sound, the software mixer backend and the audio demo. What is not built (Ogg streaming, persisted player volumes, a PSX sequencer) is in the design notes.
 > **Code:** `CasaEngine/Framework/Audio/` (`AudioService`, `SoundAsset`, `MusicPlayer`, `SoftwareAudioBackend`, `AudioMixer`), `AudioSystemComponent`, `SoundEmitterComponent`, `AudioListenerComponent`
 
-Sons courts, musiques streamées et bus de mixage. Les décisions d'architecture sont figées dans
+Short sounds, streamed music and mixing buses. The architecture decisions are fixed in
 [analysis-audio-system.md](../audits/analysis-audio-system.md) (§3).
-Decisions: see [ADR-0001](../decisions/0001-audio-runtime-architecture-v1.md), [ADR-0002](../decisions/0002-audio-asset-format-and-editor-scope-v1.md), [ADR-0039](../decisions/0039-software-stereo-voices.md), [ADR-0040](../decisions/0040-project-audio-mute-setting.md) and [ADR-0055](../decisions/0055-engine-owned-software-audio-mixer-with-thin-native-outputs.md) (mixeur logiciel du moteur, §1 bis).
-SPU PlayStation logiciel, hébergé par le backend logiciel : [psx-spu.md](psx-spu.md) ([ADR-0058](../decisions/0058-a-software-playstation-spu-hosted-by-the-software-audio-backend.md)).
-Graphe de bus, effets, départs, ducking, fondus et snapshots du backend logiciel : §2 bis ([ADR-0059](../decisions/0059-a-bus-graph-with-effects-mixed-by-the-software-audio-backend.md)).
-Variations aléatoires et priorités de voix : §3 et §4 ([ADR-0063](../decisions/0063-sound-variations-and-voice-priorities.md)).
-Écouteur, sons 2D et 3D, Doppler et paramètres de jeu : §5 quater ([ADR-0064](../decisions/0064-listener-spatial-audio-doppler-and-game-parameters.md)).
-Asset de mixeur `.audioMixer` du projet : §2 ter ([ADR-0067](../decisions/0067-a-project-mixer-asset-applied-to-the-live-mixer.md)) ; panneau de mixage de l'éditeur : [audio-mixer-panel.md](../editor/audio-mixer-panel.md).
-Ce qui n'est pas construit (streaming Ogg, persistance des volumes du joueur, séquenceur PSX) : [audio-system-design-notes.md](audio-system-design-notes.md).
+Decisions: see [ADR-0001](../decisions/0001-audio-runtime-architecture-v1.md), [ADR-0002](../decisions/0002-audio-asset-format-and-editor-scope-v1.md), [ADR-0039](../decisions/0039-software-stereo-voices.md), [ADR-0040](../decisions/0040-project-audio-mute-setting.md) and [ADR-0055](../decisions/0055-engine-owned-software-audio-mixer-with-thin-native-outputs.md) (the engine software mixer, §1 bis).
+Software PlayStation SPU, hosted by the software backend: [psx-spu.md](psx-spu.md) ([ADR-0058](../decisions/0058-a-software-playstation-spu-hosted-by-the-software-audio-backend.md)).
+Bus graph, effects, sends, ducking, fades and snapshots of the software backend: §2 bis ([ADR-0059](../decisions/0059-a-bus-graph-with-effects-mixed-by-the-software-audio-backend.md)).
+Random variations and voice priorities: §3 and §4 ([ADR-0063](../decisions/0063-sound-variations-and-voice-priorities.md)).
+Listener, 2D and 3D sounds, Doppler and game parameters: §5 quater ([ADR-0064](../decisions/0064-listener-spatial-audio-doppler-and-game-parameters.md)).
+Project mixer asset `.audioMixer`: §2 ter ([ADR-0067](../decisions/0067-a-project-mixer-asset-applied-to-the-live-mixer.md)); editor mixing panel: [audio-mixer-panel.md](../editor/audio-mixer-panel.md).
+What is not built (Ogg streaming, persistence of the player's volumes, PSX sequencer): [audio-system-design-notes.md](audio-system-design-notes.md).
+Entry point of the audio documentation, for people who make a game: [audio.md](audio.md); how it is built: [../architecture/audio.md](../architecture/audio.md).
 
 ---
 
-## 1. Vue d'ensemble
+## 1. Overview
 
 ```text
-SoundAsset (.sound)          asset JSON : fichier audio + volume + pitch + loop + bus + streaming
-                             + variations aléatoires + priorité + mode spatial + liaisons
+SoundAsset (.sound)          JSON asset: audio file + volume + pitch + loop + bus + streaming
+                             + random variations + priority + spatial mode + bindings
         ↓
-AudioService                 pool de voix, routage vers les bus, fades, propriété (owner),
-                             tirage des variations, vol de voix par priorité,
-                             écouteur, voix spatiales, Doppler, paramètres de jeu
-   ├─ AudioMixer             arbre de bus nommés, gain effectif
-   ├─ MusicPlayer            pistes streamées, fade in/out, crossfade
-   └─ IAudioBackend          frontière plateforme
-              ├─ SoftwareAudioBackend   mixeur C# du moteur + sortie native mince (§1 bis)
+AudioService                 voice pool, routing to the buses, fades, ownership (owner),
+                             variation draw, voice stealing by priority,
+                             listener, spatial voices, Doppler, game parameters
+   ├─ AudioMixer             tree of named buses, effective gain
+   ├─ MusicPlayer            streamed tracks, fade in/out, crossfade
+   └─ IAudioBackend          platform boundary
+              ├─ SoftwareAudioBackend   engine C# mixer + thin native output (§1 bis)
               ├─ MonoGameAudioBackend   OpenAL, SoundEffect + DynamicSoundEffectInstance
-              ├─ NullAudioBackend       aucun périphérique : tout devient silencieux
-              └─ FakeAudioBackend       tests (dans CasaEngine.Tests)
+              ├─ NullAudioBackend       no device: everything is silent
+              └─ FakeAudioBackend       tests (in CasaEngine.Tests)
         ↑
-AudioSystemComponent         GameComponent : choisit et possède le backend, appelle Update
+AudioSystemComponent         GameComponent: chooses and owns the backend, calls Update
 ```
 
-Les fichiers `.wav` et `.ogg` sont chargés par `AudioClipLoader` en `PcmAudioClip` : PCM 16 bits
-entrelacé, mono ou stéréo, sans aucun type MonoGame, lisible par les deux backends (§1 bis).
-Formats lus (ADR-0057) : WAV en PCM entier 8/16/24/32 bits, flottant 32 bits, ADPCM Microsoft et
-IMA/DVI ; Ogg Vorbis (NVorbis 0.10.4, la version déjà livrée par MonoGame). Le décodage est
-complet, au chargement.
+`.wav` and `.ogg` files are loaded by `AudioClipLoader` into a `PcmAudioClip`: interleaved 16-bit PCM,
+mono or stereo, with no MonoGame type, readable by both backends (§1 bis).
+Formats read (ADR-0057): WAV in 8/16/24/32-bit integer PCM, 32-bit float, Microsoft ADPCM and
+IMA/DVI; Ogg Vorbis (NVorbis 0.10.4, the version MonoGame already ships). Decoding is
+complete, at load time.
 
-Point d'entrée depuis le jeu : `game.AudioSystemComponent.Service`.
+Entry point from the game: `game.AudioSystemComponent.Service`.
 
-`AudioService` ne contient **aucun type MonoGame ni `Game`** : c'est ce qui rend les bus, les voix,
-les fades et le streaming testables, un périphérique OpenAL ne pouvant pas être ouvert en CI.
+`AudioService` contains **no MonoGame type and no `Game`**: this is what makes buses, voices,
+fades and streaming testable, since an OpenAL device cannot be opened in CI.
 
 ---
 
-## 1 bis. Mixeur logiciel du moteur (ADR-0055)
+## 1 bis. The engine software mixer (ADR-0055)
 
-Le moteur mixe lui-même son audio, en C# ; une sortie native minimale envoie le flux à la carte.
-C'est OpenAL Soft qui demande le mix, au moment où il en a besoin (ADR-0133) : le moteur ne
-garde pas d'avance. Le backend implémente le même contrat `IAudioBackend` que les autres,
-et le jeu utilise la même API d'`AudioService`.
+The engine mixes its own audio, in C#; a minimal native output sends the stream to the sound card.
+OpenAL Soft asks for the mix at the moment it needs it (ADR-0133): the engine keeps no lead. The
+backend implements the same `IAudioBackend` contract as the others, and the game uses the same
+`AudioService` API.
 
 ```text
-thread de jeu                               thread de mix d'OpenAL Soft (WASAPI)
-AudioService ─▶ SoftwareAudioBackend         rappel du tampon à rappel, environ toutes les 10 ms
-                 table des voix, états          │ OpenAlCallbackFeeder.Fill
-                 │ commandes (file sans verrou)  ▼
-                 └──────────────▶ SoftwareMixer.Render ─▶ écrit dans la mémoire d'OpenAL Soft
-                 ◀────────────── fins de voix, buffers de streaming consommés
-thread « CasaEngine Audio » : ouverture, fermeture, latence, perte du périphérique
+game thread                                 OpenAL Soft mixing thread (WASAPI)
+AudioService ─▶ SoftwareAudioBackend         callback of the callback buffer, about every 10 ms
+                 voice table, states            │ OpenAlCallbackFeeder.Fill
+                 │ commands (lock-free ring)     ▼
+                 └──────────────▶ SoftwareMixer.Render ─▶ writes into OpenAL Soft's memory
+                 ◀────────────── voice ends, consumed streaming buffers
+"CasaEngine Audio" thread: opening, closing, latency, device loss
 ```
 
-- **Choix du backend**, une fois au démarrage, dans cet ordre :
-  1. la variable d'environnement `CASAENGINE_AUDIO_BACKEND` (`Software` ou `MonoGame`), valable
-     pour tous les hôtes, éditeur compris ;
-  2. sinon le réglage de projet `AudioBackend` (absent = non renseigné) ;
-  3. sinon le défaut, `AudioBackendSelection.DefaultKind` : **`Software`**. Pour utiliser le
-     backend MonoGame : `CASAENGINE_AUDIO_BACKEND=MonoGame` (tous les hôtes) ou
-     `"AudioBackend": "MonoGame"` dans le fichier de projet.
+- **Backend choice**, once at startup, in this order:
+  1. the environment variable `CASAENGINE_AUDIO_BACKEND` (`Software` or `MonoGame`), valid for
+     every host, the editor included;
+  2. otherwise the project setting `AudioBackend` (absent = not set);
+  3. otherwise the default, `AudioBackendSelection.DefaultKind`: **`Software`**. To use the
+     MonoGame backend: `CASAENGINE_AUDIO_BACKEND=MonoGame` (every host) or
+     `"AudioBackend": "MonoGame"` in the project file.
 
-  La ligne `Audio backend: <type> (source: environment|project|default)` est consignée au
-  démarrage. Si la sortie logicielle ne s'ouvre pas, le moteur revient au backend MonoGame
-  (`(fallback from Software)`). L'éditeur crée son runtime sans projet : il suit la variable ou le
-  défaut, jamais le réglage du projet ouvert ensuite.
-- **Sortie** : OpenAL Soft livré par MonoGame (`openal`), lié directement. Le moteur ouvre **son
-  propre** périphérique et contexte, rendu courant sur le seul thread audio
-  (`ALC_EXT_thread_local_context`), et ne touche jamais le contexte global de MonoGame. Le flux
-  est stéréo, en flottant 32 bits, joué sans spatialisation (`AL_SOFT_direct_channels`) au débit
-  du périphérique. **Mode rappel** (ADR-0133) : avec l'extension `AL_SOFT_callback_buffer`, la
-  source joue un seul tampon à rappel ; OpenAL Soft appelle le mixeur quand il lui faut des
-  échantillons, et rien n'est mis en file (avance de 0 ms). La liaison passe par des délégués
-  gardés en champ, sans code `unsafe`. Sans l'extension, la sortie revient à la file de l'ADR-0055
-  (4 buffers de 10 ms, 40 ms d'avance) et consigne un avertissement. **Tampon du périphérique** :
-  le moteur livre un `alsoft.ini` à côté de chaque exécutable (`period_size = 480`, `periods = 2`),
-  qu'OpenAL Soft lit après `%AppData%\alsoft.ini` et avant le fichier nommé par `ALSOFT_CONF` ;
-  pour un autre réglage, nommer son propre fichier par `ALSOFT_CONF`. Windows accorde la taille
-  finale en mode partagé. Avec ce backend, l'audio de MonoGame n'est jamais initialisé.
-- **Sémantique** : volume linéaire [0, 1] ; pitch en octaves (±1), appliqué comme 2^pitch ; boucle
-  du clip entier. Un clip mono est panoramiqué à **puissance constante** (−3 dB au centre), un clip
-  stéréo par **balance** ; une voix stéréo (musique, `PlayClipStereo`) est restituée exactement,
-  gauche vers gauche et droite vers droite. C'est un changement audible par rapport au backend
-  MonoGame, qui tourne la position OpenAL de la source. Un son spatial (§5 quater) remplace le pan
-  de la voix par son pan spatial, avec la même loi.
-- **Mixage** : flottant 32 bits, rééchantillonnage cubique (Hermite à 4 points), rampe linéaire
-  des gains sur un bloc quand le volume ou le pan change (pas de clic), écrêtage dur en sortie.
-  Tout débit de clip ou de flux positif est accepté (pas de bornes 8–48 kHz). Le rendu ne fait
-  aucune allocation.
-- **Tests** : le mixeur se rend hors ligne, à l'échantillon près, sans carte son ; une suite de
-  conformité vérifie le même contrat sur le faux backend et le backend logiciel. La tenue en temps
-  réel se mesure avec le mode stress de la démo (§11).
+  The line `Audio backend: <type> (source: environment|project|default)` is logged at
+  startup. If the software output does not open, the engine falls back to the MonoGame backend
+  (`(fallback from Software)`). The editor creates its runtime without a project: it follows the variable or the
+  default, never the setting of the project opened afterwards.
+- **Output**: OpenAL Soft shipped by MonoGame (`openal`), linked directly. The engine opens **its
+  own** device and context, made current on the audio thread only
+  (`ALC_EXT_thread_local_context`), and never touches MonoGame's global context. The stream
+  is stereo, 32-bit float, played without spatialisation (`AL_SOFT_direct_channels`) at the
+  device rate. **Callback mode** (ADR-0133): with the `AL_SOFT_callback_buffer` extension, the
+  source plays a single callback buffer; OpenAL Soft calls the mixer when it needs
+  samples, and nothing is queued (0 ms lead). The binding goes through delegates
+  kept in a field, with no `unsafe` code. Without the extension, the output falls back to the queue of ADR-0055
+  (4 buffers of 10 ms, 40 ms lead) and logs a warning. **Device buffer**:
+  the engine ships an `alsoft.ini` next to each executable (`period_size = 480`, `periods = 2`),
+  which OpenAL Soft reads after `%AppData%\alsoft.ini` and before the file named by `ALSOFT_CONF`;
+  for another setting, name your own file with `ALSOFT_CONF`. Windows grants the
+  final size in shared mode. With this backend, MonoGame audio is never initialised.
+- **Semantics**: linear volume [0, 1]; pitch in octaves (±1), applied as 2^pitch; looping
+  of the whole clip. A mono clip is panned with **constant power** (−3 dB at the centre), a stereo
+  clip by **balance**; a stereo voice (music, `PlayClipStereo`) is rendered exactly,
+  left to left and right to right. This is an audible change from the MonoGame backend,
+  which rotates the OpenAL position of the source. A spatial sound (§5 quater) replaces the pan
+  of the voice with its spatial pan, with the same law.
+- **Mixing**: 32-bit float, cubic resampling (4-point Hermite), linear ramp
+  of the gains over a block when the volume or pan changes (no click), hard clip at the output.
+  Any positive clip or stream rate is accepted (no 8–48 kHz bounds). Rendering makes
+  no allocation.
+- **Tests**: the mixer renders offline, sample by sample, without a sound card; a
+  conformance suite checks the same contract on the fake backend and on the software backend. Real-time
+  behaviour is measured with the stress mode of the demo (§11).
 
 ---
 
-## 2. Bus de mixage
+## 2. Mixing buses
 
-Les « channels » du moteur sont des **bus nommés**, créés par défaut sous `Master` :
+The engine "channels" are **named buses**, created by default under `Master`:
 
-| Bus | Usage |
+| Bus | Use |
 |---|---|
-| `Master` | racine : son volume et son mute s'appliquent à tout |
-| `Music` | musiques et ambiances (streamées) |
-| `Sfx` | effets sonores de gameplay |
-| `Voice` | dialogues et voix |
-| `Ui` | retours d'interface |
-| `Editor` | **éditeur uniquement** : preview d'asset, isolée des bus du jeu |
+| `Master` | root: its volume and its mute apply to everything |
+| `Music` | music and ambiences (streamed) |
+| `Sfx` | gameplay sound effects |
+| `Voice` | dialogue and voices |
+| `Ui` | interface feedback |
+| `Editor` | **editor only**: asset preview, isolated from the game buses |
 
-Le volume envoyé au périphérique est `volume de la voix × gain effectif du bus`, le gain effectif
-étant le produit des volumes jusqu'à `Master` (0 si un ancêtre est muet). Les gains ne sont
-recalculés que lorsqu'un volume ou un mute change, jamais par frame.
+The volume sent to the device is `voice volume × effective gain of the bus`, the effective gain
+being the product of the volumes up to `Master` (0 if an ancestor is muted). Gains are
+recomputed only when a volume or a mute changes, never per frame.
 
 ```csharp
 var mixer = game.AudioSystemComponent.Mixer;
@@ -131,19 +133,19 @@ mixer.GetBus(AudioBusNames.Music).Volume = 0.5f;
 mixer.GetBus(AudioBusNames.Sfx).IsMuted = true;
 ```
 
-Le parent d'un bus est fixé à la création et ne change jamais : l'arbre ne peut pas contenir de
-cycle. Les bus par défaut sont figés dans le moteur ; un projet peut en ajouter au-dessus.
+The parent of a bus is fixed at creation and never changes: the tree cannot contain a
+cycle. The default buses are fixed in the engine; a project can add some above them.
 
 ---
 
-## 2 bis. Graphe de bus, effets et fondus sous le backend logiciel (ADR-0059)
+## 2 bis. Bus graph, effects and fades under the software backend (ADR-0059)
 
-Avec le backend logiciel (capacité `IAudioBusBackend`), les bus deviennent un vrai graphe mixé sur
-le thread audio : chaque voix (y compris les voix stéréo, la musique streamée et le SPU PSX) est
-mixée dans le tampon de son bus, puis chaque bus applique ses effets, son gain propre, ses départs,
-et s'ajoute à son parent, jusqu'à `Master`. `AudioService` ne multiplie plus le gain du bus dans le
-volume de chaque voix. Les autres backends (MonoGame, faux backends de test) gardent exactement le
-comportement du §2 ; effets, départs et ducking y sont absents, avec une ligne de journal limitée.
+With the software backend (capability `IAudioBusBackend`), the buses become a real graph mixed on
+the audio thread: each voice (stereo voices, streamed music and the PSX SPU included) is
+mixed into the buffer of its bus, then each bus applies its effects, its own gain, its sends,
+and adds itself to its parent, up to `Master`. `AudioService` no longer multiplies the bus gain into the
+volume of each voice. The other backends (MonoGame, test fakes) keep exactly the
+behaviour of §2; effects, sends and ducking are absent there, with a throttled log line.
 
 ```csharp
 var mixer = game.AudioSystemComponent.Mixer;
@@ -151,81 +153,82 @@ var service = game.AudioSystemComponent.Service;
 var music = mixer.GetBus(AudioBusNames.Music);
 var sfx = mixer.GetBus(AudioBusNames.Sfx);
 
-music.AddEffect(new BiquadFilterEffect(BiquadFilterType.LowPass, 800f)); // au plus 4 effets par bus
+music.AddEffect(new BiquadFilterEffect(BiquadFilterType.LowPass, 800f)); // at most 4 effects per bus
 music.AddEffect(new DuckingEffect(source: mixer.GetBus(AudioBusNames.Voice), depthDb: 12f));
 
 var reverbBus = mixer.CreateBus("Reverb", AudioBusNames.Master);
 reverbBus.AddEffect(new ReverbEffect(roomSize: 0.8f));
-sfx.SetSend(reverbBus, 0.4f);                       // départ post-fader ; 0 le retire
+sfx.SetSend(reverbBus, 0.4f);                       // post-fader send; 0 removes it
 
-service.FadeBus(AudioBusNames.Music, 0.2f, 1.5f);   // fondu de bus à durée explicite
+service.FadeBus(AudioBusNames.Music, 0.2f, 1.5f);   // bus fade of explicit duration
 var calm = service.CaptureSnapshot();
-// ... changements de volumes et d'effets ...
-service.ApplySnapshot(calm, 0.5f);                  // retour en rampe
-service.MasterLimiter.CeilingDb = -1f;              // actif par défaut
+// ... changes of volumes and effects ...
+service.ApplySnapshot(calm, 0.5f);                  // ramp back
+service.MasterLimiter.CeilingDb = -1f;              // active by default
 ```
 
-- **Ordre du mix** : un bus est mixé après tous ceux qui l'alimentent (ses enfants, les bus qui lui
-  envoient un départ, la source d'un ducking). Dans le tampon d'un bus : effets insérés dans l'ordre
-  d'ajout, puis gain propre, puis départs et parent. Après `Master` : le limiteur, puis l'écrêtage
-  dur conservé en dernier recours.
-- **Gains** : le gain propre d'un bus (`muet ? 0 : volume`) est publié en dernière valeur, jamais
-  perdu, et rampé sur un bloc audio (10 ms). Au plus 32 bus ; au-delà, un avertissement et le bus
-  est mixé directement dans `Master`, sans son gain propre ni celui de ses parents.
-- **Fondus** : `FadeVoice`, les fondus de `MusicPlayer` et `FadeBus` deviennent des rampes
-  interpolées à l'échantillon sur le thread audio, qui démarrent au bloc suivant. Le contrat public
-  ne change pas : `GetVoiceVolume`, `IsFading`, la fin de `StopWithFade` et les fondus enchaînés
-  suivent une chronologie tenue sur le thread de jeu, à un bloc près du son. Couper le son d'un bus
-  pendant un fondu prend effet au `Update` suivant.
-- **Effets** (`CasaEngine.Framework.Audio.Effects`) : `BiquadFilterEffect` (passe-bas, passe-haut,
-  passe-bande, crête, plateaux ; Audio EQ Cookbook du W3C), `CompressorEffect` (Giannoulis,
-  Massberg et Reiss, 2012), `ReverbEffect` (Freeverb, d'après J. O. Smith, CCRMA), `LimiterEffect`,
-  `DuckingEffect`. Les paramètres se changent à tout moment depuis le thread de jeu ; ils sont lus
-  au bloc suivant, sans lissage.
-- **Départs** : au plus 4 par bus, niveau dans [0, 1], pris après les effets et le gain propre du bus
-  (pas celui de ses ancêtres). Un départ ou un ducking qui fermerait une boucle est refusé
-  (`InvalidOperationException`).
-- **Ducking** : `DuckingEffect`, inséré sur le bus à atténuer, suit le niveau du bus source dans le
-  même bloc et réduit le bus cible de `DepthDb` au-dessus de `ThresholdDb`, avec attaque et
-  relâchement.
-- **Limiteur du Master** : `AudioService.MasterLimiter`, actif par défaut à −1 dBFS ;
-  `IsEnabled = false` le coupe. Tout son au-dessus du plafond est réduit au lieu d'être écrêté.
-  Un projet peut le couper par le réglage `IsMasterLimiterEnabled: false` de son fichier de projet
-  (sans interface, comme `IsAudioMuted`), appliqué au démarrage et, dans l'éditeur, à chaque
-  ouverture de projet ; sans ce réglage le limiteur est actif (ADR-0062).
-- **Snapshots** : `CaptureSnapshot` retient le volume propre de chaque bus et les paramètres des
-  effets insérés ; `ApplySnapshot` rétablit les volumes par `FadeBus` et les paramètres aussitôt.
-  Le bus `Editor`, le muet des bus (donc le muet projet du `Master`) et le limiteur ne sont jamais
-  touchés.
-- **Mesure des niveaux** (capacité `IAudioMeteringBackend`, ADR-0060) : le thread audio publie, pour
-  chaque bloc, la crête par canal et la valeur efficace de chaque bus (après ses effets et son gain)
-  et de la sortie, et compte les échantillons au-delà de la pleine échelle avant le limiteur. Chaque
-  lecteur garde son curseur (`AudioMeterCursor`) ; l'historique garde 64 blocs
-  (`SoftwareMixer.MeterHistoryBlocks`), donc aucune crête n'est perdue pour un lecteur qui lit au moins toutes
-  les 80 ms tant qu'un bloc dure 1,25 ms ou plus (ADR-0060), et un lecteur plus lent connaît le nombre de
-  blocs manqués (`AudioMeterRead.MissedBlockCount`) ; rien n'est verrouillé ni alloué.
+- **Mix order**: a bus is mixed after all the ones that feed it (its children, the buses that send to it,
+  the source of a ducking). Inside the buffer of a bus: insert effects in the order they were added,
+  then own gain, then sends and parent. After `Master`: the limiter, then the
+  hard clip kept as a last resort.
+- **Gains**: the own gain of a bus (`muted ? 0 : volume`) is published as a last value, never
+  lost, and ramped over one audio block (10 ms). At most 32 buses; beyond that, a warning and the bus
+  is mixed directly into `Master`, without its own gain or that of its parents.
+- **Fades**: `FadeVoice`, the fades of `MusicPlayer` and `FadeBus` become ramps
+  interpolated per sample on the audio thread, starting at the next block. The public contract
+  does not change: `GetVoiceVolume`, `IsFading`, the end of `StopWithFade` and the crossfades
+  follow a timeline kept on the game thread, within one block of the sound. Muting a bus
+  during a fade takes effect at the next `Update`.
+- **Effects** (`CasaEngine.Framework.Audio.Effects`): `BiquadFilterEffect` (low-pass, high-pass,
+  band-pass, peak, shelves; W3C Audio EQ Cookbook), `CompressorEffect` (Giannoulis,
+  Massberg and Reiss, 2012), `ReverbEffect` (Freeverb, after J. O. Smith, CCRMA), `LimiterEffect`,
+  `DuckingEffect`. Parameters can be changed at any time from the game thread; they are read
+  at the next block, without smoothing.
+- **Sends**: at most 4 per bus, level in [0, 1], taken after the effects and own gain of the bus
+  (not that of its ancestors). A send or a ducking that would close a loop is refused
+  (`InvalidOperationException`). A send added or removed changes level at once, without a ramp; only a level change of an
+  existing send is ramped (`SoftwareMixer.SetBusSend`; D6 of [the review](../audits/retrodoc-review-audio.md)).
+- **Ducking**: `DuckingEffect`, inserted on the bus to attenuate, follows the level of the source bus in the
+  same block and reduces the target bus by `DepthDb` above `ThresholdDb`, with attack and
+  release.
+- **Master limiter**: `AudioService.MasterLimiter`, active by default at −1 dBFS;
+  `IsEnabled = false` turns it off. Any sound above the ceiling is reduced instead of clipped.
+  A project can turn it off with the setting `IsMasterLimiterEnabled: false` of its project file
+  (no interface, like `IsAudioMuted`), applied at startup and, in the editor, at each
+  project open; without this setting the limiter is active (ADR-0062).
+- **Snapshots**: `CaptureSnapshot` keeps the own volume of each bus and the parameters of the inserted
+  effects; `ApplySnapshot` restores the volumes through `FadeBus` and the parameters at once.
+  The `Editor` bus, the bus mutes (so the project mute of `Master`) and the limiter are never
+  touched.
+- **Level metering** (capability `IAudioMeteringBackend`, ADR-0060): the audio thread publishes, for
+  each block, the peak per channel and the RMS value of each bus (after its effects and gain)
+  and of the output, and counts the samples beyond full scale before the limiter. Each
+  reader keeps its cursor (`AudioMeterCursor`); the history keeps 64 blocks
+  (`SoftwareMixer.MeterHistoryBlocks`), so no peak is lost for a reader that reads at least every
+  80 ms as long as a block lasts 1.25 ms or more (ADR-0060), and a slower reader knows the number of
+  missed blocks (`AudioMeterRead.MissedBlockCount`); nothing is locked or allocated.
 
 ```csharp
-var cursor = default(AudioMeterCursor);        // un par lecteur
+var cursor = default(AudioMeterCursor);        // one per reader
 Span<AudioLevel> buses = stackalloc AudioLevel[32];
 if (service.TryGetMeterBusIndex(AudioBusNames.Music, out var music)
     && service.TryReadLevels(ref cursor, buses, out var output, out var read))
 {
-    var musicPeak = buses[music].Peak;          // linéaire, 1 = pleine échelle
+    var musicPeak = buses[music].Peak;          // linear, 1 = full scale
     var overs = output.Overs;
 }
 ```
 
-  Le panneau « Audio » de l'éditeur (Windows > Audio) affiche ces niveaux :
+  The editor "Audio" panel (Windows > Audio) displays these levels:
   [audio-profiler-panel.md](../editor/audio-profiler-panel.md).
 
 ---
 
-## 2 ter. Asset de mixeur `.audioMixer` (ADR-0067)
+## 2 ter. The `.audioMixer` mixer asset (ADR-0067)
 
-Un projet peut décrire ses bus dans **un** asset `.audioMixer`, désigné par le réglage de projet
-facultatif `AudioMixerAsset` (id de l'asset, recommandé, ou son nom ; vide = mixeur par défaut du
-moteur). L'asset est la seule source de vérité : il est appliqué au mixeur vivant, jamais l'inverse.
+A project can describe its buses in **one** `.audioMixer` asset, designated by the optional project
+setting `AudioMixerAsset` (id of the asset, recommended, or its name; empty = the engine default mixer). The asset is the only
+source of truth: it is applied to the live mixer, never the other way round.
 
 ```json
 {
@@ -245,45 +248,46 @@ moteur). L'asset est la seule source de vérité : il est appliqué au mixeur vi
 }
 ```
 
-- **Contenu** : bus (nom, parent, volume), effets insérés (`biquad` : `filter`, `frequency_hz`, `q`,
-  `gain_db` ; `compressor` : `threshold_db`, `ratio`, `knee_db`, `attack_seconds`, `release_seconds`,
-  `makeup_gain_db` ; `reverb` : `room_size`, `damping`, `wet`, `dry`, `stereo_separation` ;
-  `ducking` : `source`, `depth_db`, `threshold_db`, `attack_seconds`, `release_seconds`) et départs
-  (`target`, `level`). Le bus **Master** n'y figure pas (son muet appartient au projet, §5 ter), ni
-  Editor, ni les muets, ni le limiteur, ni de snapshots.
-- **Version** : `version` absente = 1 ; une version plus récente ou nulle est refusée (le projet garde
-  le mixeur par défaut, avec un avertissement). Les clés sont dans le runtime, l'écriture dans
-  l'éditeur.
-- **Validation tolérante, entrée par entrée** : nom vide, réservé (Master, Editor) ou en double ;
-  parent inconnu ou en cycle (le bus et ses descendants sont ignorés) ; effet, départ ou ducking
-  invalide ; plus de 4 effets ou 4 départs ; au-delà de la capacité de bus du backend logiciel (32,
-  Master compris, donc 26 bus d'asset au plus). Chaque entrée écartée est consignée avec le nom de
-  l'asset et du bus ; seul un fichier illisible ou d'une version plus récente est refusé en entier.
-  Aucune exception n'atteint le démarrage du jeu.
-- **Application** (`AudioMixerAssetApplier`, idempotente) : au démarrage, juste après
-  l'enregistrement des chargeurs d'assets, puis dans l'éditeur à chaque ouverture de projet. Deux
-  passes : création des bus (parents d'abord) et volumes, puis effets et départs. Elle ne retire,
-  ne renomme ni ne reparente jamais un bus (le moteur ne le sait pas), et ne touche ni Master, ni
-  Editor, ni les muets, ni le limiteur, ni les effets et départs posés par le jeu. Un paramètre
-  d'effet changé est modifié sur place ; un changement de type ou de source de ducking remplace
-  l'effet. Les volumes de l'asset sont des valeurs de départ : le jeu peut les réécrire.
+- **Content**: buses (name, parent, volume), inserted effects (`biquad`: `filter`, `frequency_hz`, `q`,
+  `gain_db`; `compressor`: `threshold_db`, `ratio`, `knee_db`, `attack_seconds`, `release_seconds`,
+  `makeup_gain_db`; `reverb`: `room_size`, `damping`, `wet`, `dry`, `stereo_separation`;
+  `ducking`: `source`, `depth_db`, `threshold_db`, `attack_seconds`, `release_seconds`) and sends
+  (`target`, `level`). The **Master** bus is not in it (its mute belongs to the project, §5 ter), nor
+  Editor, nor the mutes, nor the limiter, nor snapshots.
+- **Version**: `version` absent = 1; a newer or zero version is refused (the project keeps
+  the default mixer, with a warning). The keys are in the runtime, the writing is in the
+  editor.
+- **Tolerant validation, entry by entry**: empty, reserved (Master, Editor) or duplicate name;
+  unknown or cyclic parent (the bus and its descendants are ignored); invalid effect, send
+  or ducking; more than 4 effects or 4 sends; beyond the bus capacity of the software backend (32,
+  Master included, so at most 26 asset buses). Each discarded entry is logged with the name of the
+  asset and of the bus; only an unreadable file or one of a newer version is refused whole.
+  No exception reaches the game startup. The graph used to detect cycles holds the parents of the live
+  buses, but not the sends and duckings that game code put on a live bus: a cycle through those passes the validator
+  (the bus itself refuses it, `AudioBus`, `AudioMixer.Reaches`; D9 of [the review](../audits/retrodoc-review-audio.md)).
+- **Application** (`AudioMixerAssetApplier`, idempotent): at startup, right after the registration of the
+  asset loaders, then in the editor at each project open. Two passes: creation of the buses (parents first) and
+  volumes, then effects and sends. It never removes, renames or re-parents a bus (the engine cannot), and touches neither Master, nor
+  Editor, nor the mutes, nor the limiter, nor the effects and sends set by the game. A changed effect
+  parameter is modified in place; a change of type or of ducking source replaces the effect. The volumes of
+  the asset are starting values: the game can rewrite them.
 
 ```csharp
 var applier = new AudioMixerAssetApplier(audioService);
-applier.Apply(mixerAsset);   // asset -> mixeur vivant
-applier.Release();           // volumes d'origine, effets et départs retirés
+applier.Apply(mixerAsset);   // asset -> live mixer
+applier.Release();           // original volumes, effects and sends removed
 ```
 
-Exemple livré, **non activé** : `CasaEngine.Demos/Content/Audio/demo_mixer.audioMixer`. Pour l'essayer,
-ajouter à la racine de `CasaEngine.Demos/Content/DemosGame.json` la ligne
+Shipped example, **not enabled**: `CasaEngine.Demos/Content/Audio/demo_mixer.audioMixer`. To try it,
+add to the root of `CasaEngine.Demos/Content/DemosGame.json` the line
 `"AudioMixerAsset": "23ddf15f-ea55-4c8b-9077-9b033f10b0f9"`.
 
 ---
 
-## 3. L'asset `.sound`
+## 3. The `.sound` asset
 
-Un `.sound` référence son fichier audio par identifiant de catalogue, comme un `.texture`
-référence son `.png`.
+A `.sound` references its audio file by catalog id, as a `.texture`
+references its `.png`.
 
 ```json
 {
@@ -298,22 +302,22 @@ référence son `.png`.
 }
 ```
 
-| Champ | Sens |
+| Field | Meaning |
 |---|---|
-| `audio_file_asset_id` | id du `.wav` dans `AssetInfos.json` |
-| `volume` | 0..1, avant le gain du bus |
-| `pitch` | -1..1 (une octave en dessous / au-dessus) |
-| `is_looped` | boucle |
-| `bus_name` | bus par défaut, surchargeable à l'appel |
-| `is_streaming` | `true` = décodé à la volée (musique), `false` = chargé en mémoire (SFX) |
+| `audio_file_asset_id` | id of the `.wav` in `AssetInfos.json` |
+| `volume` | 0..1, before the gain of the bus |
+| `pitch` | -1..1 (one octave below / above) |
+| `is_looped` | loop |
+| `bus_name` | default bus, overridable at the call |
+| `is_streaming` | `true` = decoded on the fly (music), `false` = loaded in memory (SFX) |
 
-Le streaming est **authoré**, pas déduit de l'extension : le même `.wav` peut servir aux deux.
-Tout champ absent prend sa valeur par défaut, donc un document incomplet se charge au lieu
-d'échouer.
+Streaming is **authored**, not deduced from the extension: the same `.wav` can serve both.
+Any absent field takes its default value, so an incomplete document loads instead of
+failing.
 
-**Variations aléatoires, priorité, spatialisation, liaisons et point de boucle** (ADR-0063, ADR-0064, ADR-0074), champs additifs : chaque clé n'est écrite que si
-sa valeur diffère de son défaut, donc un `.sound` qui ne s'en sert pas garde exactement les clés
-ci-dessus.
+**Random variations, priority, spatialisation, bindings and loop point** (ADR-0063, ADR-0064, ADR-0074), additive fields: each key is written only if
+its value differs from its default, so a `.sound` that does not use them keeps exactly the keys
+above.
 
 ```json
 {
@@ -333,101 +337,108 @@ ci-dessus.
 }
 ```
 
-| Champ | Défaut | Sens |
+| Field | Default | Meaning |
 |---|---|---|
-| `variation_audio_file_asset_ids` | aucun | fichiers tirés en plus de `audio_file_asset_id` ; chacun doit être catalogué dans `AssetInfos.json` |
-| `variation_volume_min` / `variation_volume_max` | 1 / 1 | facteur de volume tiré dans [min, max], borné à [0, 1] : la variation ne fait qu'atténuer |
-| `variation_pitch_min` / `variation_pitch_max` | 0 / 0 | décalage de pitch en octaves tiré dans [min, max], borné à [-1, 1] |
-| `priority` | 0 | priorité de vol de voix, 0..100 ; 0 = aucune (§4) |
-| `exclusion_group` | vide | groupe de sons qui ne se superposent pas : lancer un son du groupe arrête les voix de ce groupe, quel que soit l'asset (ADR-0083). Casse ignorée, sans effet sur un flux |
-| `exclusion_fade_seconds` | 0 | fondu que le son qui arrive donne aux voix qu'il arrête, 10 s au plus ; 0 = arrêt net. L'arrêt est net aussi si le backend est plein ou si la voix est en pause. Sous le repli MonoGame, le fondu avance par image |
-| `spatial_mode` | `None` | `None`, `Spatial2D` ou `Spatial3D` (§5 quater) |
-| `distance_model` | `InverseDistanceClamped` | modèle de distance d'OpenAL 1.1 (§5 quater) |
-| `reference_distance` / `max_distance` / `rolloff_factor` | 1 / sans limite / 1 | réglages du modèle, en unités monde |
-| `doppler_factor` | 0 | 0 = Doppler désactivé |
-| `parameter_bindings` | aucune | liaisons de paramètres de jeu vers le volume ou le pitch (§5 quater), huit au plus |
-| `loop_start_sample` | 0 | entier, en trames (un échantillon par canal) à partir du premier octet audio : la trame où une piste streamée et bouclée revient à la fin de ses données ; 0 = le début du fichier (§5) |
+| `variation_audio_file_asset_ids` | none | files drawn in addition to `audio_file_asset_id`; each must be catalogued in `AssetInfos.json` |
+| `variation_volume_min` / `variation_volume_max` | 1 / 1 | volume factor drawn in [min, max], clamped to [0, 1]: a variation can only attenuate |
+| `variation_pitch_min` / `variation_pitch_max` | 0 / 0 | pitch offset in octaves drawn in [min, max], clamped to [-1, 1] |
+| `priority` | 0 | voice-stealing priority, 0..100; 0 = none (§4) |
+| `exclusion_group` | empty | group of sounds that do not overlap: starting a sound of the group stops the voices of that group, whatever the asset (ADR-0083). Case ignored, no effect on a stream |
+| `exclusion_fade_seconds` | 0 | fade that the incoming sound gives to the voices it stops, 10 s at most; 0 = hard stop. The stop is also hard if the backend is full or if the voice is paused. Under the MonoGame fallback, the fade advances per frame |
+| `spatial_mode` | `None` | `None`, `Spatial2D` or `Spatial3D` (§5 quater) |
+| `distance_model` | `InverseDistanceClamped` | distance model of OpenAL 1.1 (§5 quater) |
+| `reference_distance` / `max_distance` / `rolloff_factor` | 1 / unlimited / 1 | settings of the model, in world units |
+| `doppler_factor` | 0 | 0 = Doppler off |
+| `parameter_bindings` | none | bindings of game parameters to volume or pitch (§5 quater), at most eight |
+| `loop_start_sample` | 0 | integer, in frames (one sample per channel) from the first audio byte: the frame a looped streamed track returns to at the end of its data; 0 = the start of the file (§5) |
 
-Les plages sont **relatives** à la valeur jouée : le facteur multiplie le volume, le décalage
-s'ajoute au pitch. Le tirage est uniforme ; une plage inversée est triée au tirage, une plage
-dégénérée (min = max) ne tire rien. Le fichier est tiré uniformément parmi le fichier principal et
-les variations non vides, sans anti-répétition (le même fichier peut sortir deux fois de suite).
-Le chargement est tolérant : une valeur d'un type inattendu (texte, `null`, objet) garde le défaut
-avec un avertissement qui nomme l'asset et la clé ; une entrée de liste qui n'est pas un GUID est
-ignorée de même. Un asset marqué streaming est refusé par `PlaySound` (journal étranglé, `AudioVoiceHandle.None`) : il se joue par
-`MusicPlayer.Play` (§5), qui n'applique ni variations, ni priorité, ni groupe d'exclusion.
+The ranges are **relative** to the played value: the factor multiplies the volume, the offset
+is added to the pitch. The draw is uniform; an inverted range is sorted at the draw, a
+degenerate range (min = max) draws nothing. The file is drawn uniformly among the main file and
+the non-empty variations, without anti-repetition (the same file can come out twice in a row).
 
-**Point de boucle** (`loop_start_sample`, ADR-0074). `SoundAsset.LoopStartSample` est un `long`, lu comme un entier
-JSON exact (pas par un flottant : 16 777 217 reste 16 777 217) ; une valeur négative devient 0 ; un jeton d'un autre
-type (texte, nombre à virgule, booléen) garde 0 avec un avertissement qui nomme l'asset et la clé. La clé n'est écrite
-qu'à une valeur non nulle, juste après `is_streaming`. Elle ne sert qu'à un son à la fois bouclé et streamé : un son
-résident l'ignore. L'inspecteur n'a pas de ligne pour ce champ (son champ numérique est flottant) : on le règle dans
-le fichier `.sound` ; la copie d'aperçu de l'inspecteur le garde.
+**Loading is tolerant for most keys, not all.** The keys `priority`, `exclusion_group`, `exclusion_fade_seconds`,
+the variation ranges, the spatial settings and the bindings are read by checking the type: an unexpected value (text,
+`null`, object) keeps the default with a warning that names the asset and the key; a list entry that is not a
+GUID is ignored in the same way. Six keys are read without a type check: `audio_file_asset_id`, `volume`, `pitch`, `is_looped`,
+`bus_name` and `is_streaming` (`SoundAsset.Load`). The read goes through `Value<T>()` of Newtonsoft with no type test, so a value that cannot be converted throws, from Newtonsoft or, for `audio_file_asset_id`, from the `Guid.Parse` of `JsonHelper.GetGuid` (which values Newtonsoft converts is not established by any test of the repository); `SoundAssetLoader` catches the exception, logs the file
+name and returns null: the whole sound is lost (D2 of [the review](../audits/retrodoc-review-audio.md)). `SoundEmitterComponent.Load` reads six keys the same way: `sound_asset_id`, `play_on_start`,
+`bus_name`, `volume_override`, `pitch_override` and `is_looped_override` (D2 and D13 of the review). An asset marked streaming is refused by `PlaySound` (throttled log, `AudioVoiceHandle.None`): it is played by
+`MusicPlayer.Play` (§5), which applies neither variations, nor priority, nor exclusion group.
 
-Dans l'éditeur : clic droit sur un dossier → **Create Sound**, puis double-clic pour ouvrir
-le document (ADR-0307) : l'onglet montre la forme d'onde du fichier principal et les boutons Play et Stop (preview) ;
-les paramètres sont dans l'Inspector tant que l'onglet est le document actif (fichier, fichiers de variation, volume,
-pitch, plages de variation, priorité, groupe d'exclusion, loop, bus, mode spatial, modèle et distances, Doppler,
-nombre de liaisons, streaming, avec Save et Reload). La liste
-des bus propose les quatre bus du moteur puis les autres bus de l'asset de mixeur du projet (§2 ter) ;
-un bus du `.sound` absent des deux s'affiche « (unknown bus) » sans être sélectionnable. La forme d'onde
-de l'onglet dessine le fichier audio principal (décodé une fois à l'ouverture et au changement de
-fichier, jusqu'à 64 Mo de fichier).
+**Loop point** (`loop_start_sample`, ADR-0074). `SoundAsset.LoopStartSample` is a `long`, read as an exact JSON integer
+(not through a float: 16 777 217 stays 16 777 217); a negative value becomes 0; a token of another
+type (text, decimal number, boolean) keeps 0 with a warning that names the asset and the key. The key is written
+only at a non-zero value, right after `is_streaming`. It is used only by a sound that is both looped and streamed: a
+resident sound ignores it. The inspector has no row for this field (its numeric field is a float): set it in
+the `.sound` file; the preview copy of the inspector keeps it.
+
+In the editor: right-click a folder → **Create Sound**, then double-click to open
+the document (ADR-0307): the tab shows the waveform of the main file and the Play and Stop buttons (preview);
+the parameters are in the Inspector as long as the tab is the active document (file, variation files, volume,
+pitch, variation ranges, priority, exclusion group, loop, bus, spatial mode, model and distances, Doppler,
+number of bindings, streaming, with Save and Reload). The list
+of buses offers the four engine buses, then the other buses of the project mixer asset (§2 ter);
+a bus of the `.sound` absent from both shows as "(unknown bus)" and cannot be selected. The waveform
+of the tab draws the main audio file (decoded once at open and at file
+change, up to 64 MB of file).
 
 ---
 
-## 4. Jouer un son
+## 4. Playing a sound
 
 ```csharp
 var audio = game.AudioSystemComponent.Service;
 var asset = game.AssetContentManager.Load<SoundAsset>(soundAssetId);
 
-// One-shot, avec les réglages de l'asset, rattaché au monde courant.
+// One-shot, with the settings of the asset, attached to the current world.
 var voice = audio.PlaySound(asset, world);
 
-// Avec surcharges : tout champ laissé à null garde la valeur de l'asset.
+// With overrides: any field left null keeps the value of the asset.
 audio.PlaySound(asset, new SoundPlaybackOverrides(volume: 0.5f, isLooped: true), world);
 
-// Fade out puis libération.
+// Fade out, then release.
 audio.StopWithFade(voice, 1f);
 ```
 
-`PlaySound` retourne `AudioVoiceHandle.None` quand l'asset est cassé, le fichier introuvable ou
-le backend saturé : c'est un log throttlé, jamais une exception. **Le code gameplay n'a pas à se
-protéger d'un asset son cassé.**
+`PlaySound` returns `AudioVoiceHandle.None` when the asset is broken, the file not found or
+the backend saturated: it is a throttled log, never an exception. **Gameplay code does not have to
+guard against a broken sound asset.** A clip that fails to load is not cached: each `PlaySound` of that sound asks the
+clip provider again, which repeats the `Acquire` and the logged exception (the log line of the provider is throttled, the call is not;
+D4 of [the review](../audits/retrodoc-review-audio.md)).
 
-Le paramètre `owner` porte la durée de vie : une voix appartenant à un monde est coupée par
-`World.Clear()`, une voix sans propriétaire (UI, preview éditeur) survit aux changements de monde.
+The `owner` parameter carries the lifetime: a voice belonging to a world is stopped by
+`World.Clear()`, a voice without an owner (UI, editor preview) survives world changes.
 
-**Composition avec les variations.** Les surcharges remplacent les valeurs de l'asset, puis le
-tirage des variations s'applique par-dessus (facteur de volume, décalage de pitch), et le résultat
-est borné (volume dans [0, 1], pitch dans [-1, 1]). Un seul tirage par lecture : une voix en boucle
-garde le sien. La source aléatoire est `AudioService.VariationRandom` (`Random.Shared` par défaut,
-thread de jeu seulement), remplaçable pour un test ou un rejeu déterministe. Si le fichier tiré ne
-se charge pas, rien ne joue (journal étranglé), sans repli sur un autre fichier. Chaque fichier
-tiré est chargé et décodé à sa première lecture, sur le thread de jeu, puis reste en mémoire pour
-la vie du fournisseur de clips.
+**Composition with variations.** The overrides replace the values of the asset, then the
+variation draw applies on top (volume factor, pitch offset), and the result
+is clamped (volume in [0, 1], pitch in [-1, 1]). One draw per playback: a looped voice
+keeps its own. The random source is `AudioService.VariationRandom` (`Random.Shared` by default,
+game thread only), replaceable for a test or a deterministic replay. If the drawn file does not
+load, nothing plays (throttled log), with no fallback to another file. Each drawn file
+is loaded and decoded at its first playback, on the game thread, then stays in memory for
+the life of the clip provider.
 
-**Priorités et vol de voix.** Quand toutes les voix du backend sont prises, un son sans priorité
-est refusé. Un son de priorité `p > 0` (celle de l'asset, ou
-`SoundPlaybackOverrides.Priority`, dont 0 retire la priorité) libère d'abord une voix déjà
-terminée qui n'a pas encore été recyclée ; sinon il coupe la voix de priorité la plus basse
-strictement inférieure à `p`, la plus ancienne à égalité, et prend sa place. Une voix sans
-priorité, une voix streamée (musique) et une voix stéréo du backend ne sont jamais volées ;
-`PlayClip`, `PlayClipStereo` et `PlayStream` jouent toujours sans priorité. Une voix en pause ou
-en fondu peut être volée ; sa poignée devient périmée (`IsAlive` faux), et un émetteur en boucle de
-basse priorité le voit par `IsPlaying`. `AudioService.StolenVoiceCount` compte les vols ; si le
-backend refuse quand même la nouvelle voix après un vol (cas dégradé), c'est un refus et la
-victime reste perdue. Il n'y a pas de voix virtuelles.
+**Priorities and voice stealing.** When all the voices of the backend are taken, a sound without priority
+is refused. A sound of priority `p > 0` (that of the asset, or
+`SoundPlaybackOverrides.Priority`, where 0 removes the priority) first frees a voice that has already
+ended but has not been recycled yet; otherwise it cuts the voice of lowest priority
+strictly below `p`, the oldest on a tie, and takes its place. A voice without
+priority, a streamed voice (music) and a stereo voice of the backend are never stolen;
+`PlayClip`, `PlayClipStereo` and `PlayStream` always play without priority. A paused or
+fading voice can be stolen; its handle becomes stale (`IsAlive` false), and a looping emitter of
+low priority sees it through `IsPlaying`. `AudioService.StolenVoiceCount` counts the steals; if the
+backend still refuses the new voice after a steal (degraded case), it is a refusal and the
+victim stays lost. There are no virtual voices.
 
 ```csharp
-// Ce son peut prendre la place d'une voix de priorité plus basse.
+// This sound can take the place of a voice of lower priority.
 audio.PlaySound(asset, new SoundPlaybackOverrides(volume: 0.5f) { Priority = 30 }, world);
 ```
 
 ---
 
-## 5. Musique streamée
+## 5. Streamed music
 
 ```csharp
 var music = game.AudioSystemComponent.Service.Music;
@@ -435,37 +446,39 @@ var music = game.AudioSystemComponent.Service.Music;
 var track = music.Play(themeAsset, fadeInSeconds: 1f, world);
 music.Stop(track, fadeOutSeconds: 2f);
 
-// Deux pistes jouent en même temps pendant la transition.
+// Two tracks play at the same time during the transition.
 var next = music.Crossfade(track, battleThemeAsset, durationSeconds: 2f, world);
 ```
 
-Le fichier est lu par blocs et jamais chargé entièrement. La boucle **replace le lecteur au point de
-boucle du son** (`loop_start_sample`, §3 ; 0 par défaut, le début du fichier) ; elle ne passe pas par
-`IsLooped`, que MonoGame refuse sur une voix dynamique. Le premier passage joue tout le fichier, les
-suivants repartent du point de boucle. Une lecture s'arrête toujours à la fin des données : chaque raccord
-soumet donc un buffer plus court que les autres (la région bouclée restante), sans remplissage à travers
-le raccord. Le point de boucle est vérifié une fois dans `Play` : à la fin des données ou au-delà, un
-avertissement (soumis au délai unique du lecteur) et la boucle revient à 0. Une piste n'est
-abandonnée qu'une fois sa file de buffers vidée, jamais sur une famine passagère.
+The file is read by blocks and never loaded entirely. The loop **puts the reader back at the loop point of
+the sound** (`loop_start_sample`, §3; 0 by default, the start of the file); it does not go through
+`IsLooped`, which MonoGame refuses on a dynamic voice. The first pass plays the whole file, the
+following ones restart from the loop point. A read always stops at the end of the data: each seam therefore
+submits a buffer shorter than the others (the remaining looped region), with no padding across
+the seam. The loop point is checked once in `Play`: at the end of the data or beyond, a
+warning (subject to the single delay of the player) and the loop returns to 0. A track is
+dropped only once its buffer queue is empty, never on a passing starvation.
 
-**Profondeur de la file (ADR-0073).** `MusicPlayer.DefaultQueuedBufferTarget` vaut 24 buffers de 16 Kio, soit environ
-2,2 s d'avance à 44,1 kHz stéréo 16 bits (environ 4,5 s à 22,05 kHz). À un raccord de boucle, le buffer court réduit
-cette marge. Coût par piste jouée : 384 Kio de file, un anneau de
-768 Kio côté travailleur et une lecture de 384 Kio, synchrone, dans `Play` ; le mélangeur logiciel accepte 64 buffers par
-voix. `GetPosition` peut précéder le son entendu d'environ 2,2 s. La voix stéréo logicielle (§5 bis) garde sa propre
-file, de 3 buffers d'environ 20 ms.
+**Queue depth (ADR-0073).** `MusicPlayer.DefaultQueuedBufferTarget` is 24 buffers of 16 KiB, about
+2.2 s of lead at 44.1 kHz stereo 16-bit (about 4.5 s at 22.05 kHz). At a loop seam, the short buffer reduces
+this margin. Cost per track played: 384 KiB of queue, a 768 KiB ring on the worker side and a synchronous
+384 KiB read in `Play`; the software mixer accepts 64 buffers per
+voice. `GetPosition` can be ahead of the sound heard by about 2.2 s. The software stereo voice (§5 bis) keeps its own
+queue, of 3 buffers of about 20 ms.
 
-> **Unverified:** les mesures citées par l'ADR-0073 (marge de 2045 ms au pire raccord mesuré, 81 trames, piste 13 de
-> l'extraction Alundra, contre 96 ms avec 3 buffers ; pire arrêt du thread de jeu de 351,5 ms, O-E19-63) viennent
-> d'une campagne de mesure hors du dépôt ; le code ne les reproduit pas.
+> **Unverified:** the measurements quoted by ADR-0073 (a margin of 2045 ms at the worst measured seam, 81 frames, track 13 of
+> the extracted game tracks, against 96 ms with 3 buffers; worst game-thread stall of 351.5 ms, O-E19-63) come
+> from a measurement campaign outside the repository; the code does not reproduce them. Open question for the author: is the
+> campaign data to be added to the repository or to the ADR?
 
-**Lecture hors du thread de jeu (ADR-0056).** Avec un backend réel (logiciel ou MonoGame), `Play`
-ouvre le fichier, lit l'en-tête et remplit la première file de façon synchrone, puis un thread
-« CasaEngine Audio Streaming » lit et boucle le fichier dans un anneau par piste ; `Update` ne
-fait plus que transmettre les buffers prêts à la voix. Les faux backends des tests gardent la
-lecture en ligne. En mode travailleur, `GetPosition` donne la position du dernier buffer transmis.
+**Reading off the game thread (ADR-0056).** With a real backend (software or MonoGame), `Play`
+opens the file, reads the header and fills the first queue synchronously, then a thread
+"CasaEngine Audio Streaming" reads and loops the file into one ring per track; `Update` only
+passes the ready buffers to the voice. The fake backends of the tests keep inline
+reading. In worker mode, `GetPosition` gives the position of the last buffer passed on. The mode is chosen by a test on the two concrete backend types
+(`AudioService` constructor); a third real backend would be read inline on the game thread (D8 of [the review](../audits/retrodoc-review-audio.md)).
 
-**Position jouée d'une voix en flux (ADR-0162).** `AudioService.GetStreamPlayedFrames(voice)` donne le nombre cumulé de trames (une par canal) que le backend a fini de jouer sur une voix créée par `PlayStream`. Elle est déduite de `GetPendingBufferCount` : le service garde, par voix, un anneau (alloué une fois, `StreamPositionHistoryCapacity` = 256 entrées) du total soumis après chaque buffer, et la position est le total au rang `soumis - en attente`. Elle vaut 0 tant qu'aucun buffer n'est consommé (voix non démarrée comprise), ne recule jamais, ne dépasse jamais ce qui a été soumis, reste figée en pause ou en famine, et vaut 0 pour une voix résidente, un handle périmé ou `None`. Granularité : un buffer soumis ; sur le backend logiciel un buffer compte comme consommé environ deux trames de sortie avant d'être audible ; sur MonoGame s'ajoute la latence du backend. Moins de 256 buffers en file par voix ; un buffer abandonné par le backend (journalisé) décale le compte. Elle sert à la vidéo ([video.md §3.1](video.md)) ; `MusicPlayer.GetPosition` mesure autre chose : jusqu'où le décodeur a lu dans le fichier.
+**Played position of a streamed voice (ADR-0162).** `AudioService.GetStreamPlayedFrames(voice)` gives the cumulative number of frames (one per channel) that the backend has finished playing on a voice created by `PlayStream`. It is deduced from `GetPendingBufferCount`: the service keeps, per voice, a ring (allocated once, `StreamPositionHistoryCapacity` = 256 entries) of the total submitted after each buffer, and the position is the total at rank `submitted - pending`. It is 0 as long as no buffer is consumed (a voice not started included), never goes back, never exceeds what was submitted, stays frozen in pause or in starvation, and is 0 for a resident voice, a stale handle or `None`. Granularity: one submitted buffer; on the software backend a buffer counts as consumed about two output frames before it is audible; on MonoGame the latency of the backend is added. Fewer than 256 buffers queued per voice; a buffer dropped by the backend (logged) shifts the count. It is used by the video ([video.md §3.1](video.md)); `MusicPlayer.GetPosition` measures something else: how far the decoder has read in the file.
 
 **Exact played position of a streaming voice (ADR-0264, kept by ADR-0281).** The video player paces its picture on it when the backend has it, else on `GetStreamPlayedFrames` above.
 `IAudioStreamPositionBackend` is an optional backend capability, detected by a type test like the other ones (ADR-0056); `IAudioBackend` is unchanged.
@@ -497,7 +510,7 @@ music.Start(track);                          // starts a track created with star
 music.TryGetPlayedFrames(track, out var f);  // false: no position; true with 0 before the start
 ```
 
-- **`WindowedReadStream`** is a read-only, seekable view on a range of a readable and seekable stream. Its position 0 is the start of the range and its `Length` the length of the range; a seek before 0 throws `IOException`, a position past the end is allowed and reads return 0; the inner position is restored before each read, so it does not matter where the inner stream was left; `Read(Span<byte>)` does not allocate. It disposes the inner stream with itself by default. `WavStreamReader` reads it unchanged.
+- **`WindowedReadStream`** is a read-only, seekable view on a range of a readable and seekable stream. Its position 0 is the start of the range and its `Length` the length of the range; a seek before 0 throws `IOException`, a position past the end is allowed and reads return 0; the inner position is restored before each read, so it does not matter where the inner stream was left; `Read(Span<byte>)` does not allocate. It disposes the inner stream with itself by default. `WavStreamReader` reads it unchanged. It has no production caller in the repository: the video code uses the similar `BoundedReadStream` (X4 of [the review](../audits/retrodoc-review-audio.md)).
 - **The track** is never looped, runs at the default voice parameters, and has every command of a track (`Stop`, `Pause`, `Resume`, `FadeVolume`). With `start: false` the voice is created and its queue filled, but it is silent and still until `Start`. `Start` does nothing for a track already started or a stale handle, and does not resume a paused track.
 - **Ownership.** The player owns the reader from the call on, and disposes it when the track ends and when no track could start (voice refused, player disposed). `Play` returns `MusicTrackHandle.None` then. The owner given is the one of the voice, so `AudioService.StopVoicesOwnedBy(owner)` stops it and the track is dropped at the next `Update`.
 - **End of a track.** A track that plays to its end is released by `MusicPlayer.Update`: the voice is stopped and the handle is stale, so `TryGetPlayedFrames` returns false. A caller that needs the position after the end keeps its last value.
@@ -505,116 +518,116 @@ music.TryGetPlayedFrames(track, out var f);  // false: no position; true with 0 
 
 ---
 
-## 5 bis. Voix stéréo logicielles
+## 5 bis. Software stereo voices
 
-Une voix mono ne peut porter qu'un couple (volume, pan) : sur DesktopGL, le pan d'une source mono
-ne fait que tourner sa position OpenAL, ce qui ne donne jamais des gains gauche/droite choisis. Le
-port Alundra a besoin des volumes gauche et droite exacts que l'original écrit par tonalité — une
-**voix stéréo logicielle** joue un clip mono sur une voix de streaming stéréo que le moteur nourrit
-lui-même, chaque frame de sortie étant `gauche = son × gainGauche`, `droite = son × gainDroite`.
+A mono voice can only carry one (volume, pan) pair: on DesktopGL, the pan of a mono source
+only rotates its OpenAL position, which never gives chosen left/right gains. A
+caller that needs the exact left and right gains of each voice cannot use it: a **software stereo voice** plays a mono clip on a stereo streaming voice that the engine feeds
+itself, each output frame being `left = sound × leftGain`, `right = sound × rightGain`.
 
 ```csharp
 var voice = audio.PlayClipStereo(clip, AudioBusNames.Sfx, AudioVoiceParameters.Default, leftGain: 0.8f, rightGain: 0.2f);
-audio.SetVoiceStereoGains(voice, leftGain: 0.5f, rightGain: 0.5f); // remix en direct
+audio.SetVoiceStereoGains(voice, leftGain: 0.5f, rightGain: 0.5f); // live remix
 audio.GetVoiceStereoGains(voice, out var left, out var right);
 ```
 
-`parameters.Volume` et `IsLooped` s'appliquent normalement (bus compris) ; `Pan` et `Pitch` sont
-**ignorés**, les gains explicites en tenant déjà lieu. La voix retournée est une voix ordinaire
-pour tout le reste : `Stop`, `StopVoicesOwnedBy`, `StopAll`, `Pause`, `Resume`, `FadeVoice`.
+`parameters.Volume` and `IsLooped` apply normally (bus included); `Pan` and `Pitch` are
+**ignored**, the explicit gains taking their place. The returned voice is an ordinary voice
+for everything else: `Stop`, `StopVoicesOwnedBy`, `StopAll`, `Pause`, `Resume`, `FadeVoice`.
 
-Un clip ne peut être joué en stéréo que s'il expose ses échantillons mono 16 bits
-(`IAudioClipSamples`, porté par `PcmAudioClip` pour un clip mono) ; sinon `PlayClipStereo` renvoie
+A clip can be played in stereo only if it exposes its 16-bit mono samples
+(`IAudioClipSamples`, carried by `PcmAudioClip` for a mono clip); otherwise `PlayClipStereo` returns
 `AudioVoiceHandle.None`.
 
-**Sous le backend logiciel (ADR-0056)**, un `PcmAudioClip` mono est joué par la capacité
-`IStereoVoiceBackend` : une voix résidente dont les gains gauche et droite sont appliqués au
-mixage, au bloc suivant, à n'importe quel débit, avec le rééchantillonnage cubique du mixeur. Les
-limites ci-dessous ne valent alors plus ; elles restent celles des autres backends et des clips qui
-ne sont pas des `PcmAudioClip`.
+**Under the software backend (ADR-0056)**, a mono `PcmAudioClip` is played by the capability
+`IStereoVoiceBackend`: a resident voice whose left and right gains are applied at
+mixing, at the next block, at any rate, with the cubic resampling of the mixer. The
+limits below then no longer apply; they remain those of the other backends and of clips that
+are not a `PcmAudioClip`. Two paths resample a mono clip (`StereoVoiceMixer` on the MonoGame path, `SoftwareMixer` with its cubic):
+ADR-0056 wants both (C1 of [the review](../audits/retrodoc-review-audio.md)).
 
-**Région de boucle et vitesse (ADR-0056).** `AudioVoiceParameters.WithLoopRegion(début, fin)` fait
-boucler une voix résidente ou stéréo sur `[début, fin[` (en trames du clip, après une éventuelle
-intro) ; `WithRateMultiplier(r)` (]0, 16]) multiplie la vitesse, au-delà de l'octave du pitch.
-Toutes les méthodes `With*` les conservent. Le backend MonoGame ignore la région (boucle du clip
-entier) et replie le multiplicateur sur son pitch borné à ±1 octave.
+**Loop region and speed (ADR-0056).** `AudioVoiceParameters.WithLoopRegion(start, end)` makes a resident or
+stereo voice loop on `[start, end[` (in frames of the clip, after an optional
+intro); `WithRateMultiplier(r)` (]0, 16]) multiplies the speed, beyond the octave of the pitch.
+All the `With*` methods keep them. The MonoGame backend ignores the region (loop of the
+whole clip) and folds the multiplier into its pitch bounded to ±1 octave.
 
-Limites du chemin historique (voir [ADR-0039](../decisions/0039-software-stereo-voices.md)) :
+Limits of the historical path (see [ADR-0039](../decisions/0039-software-stereo-voices.md)):
 
-- Un changement de gain n'atteint que les buffers pas encore soumis : jusqu'à ~60 ms de latence à
-  la profondeur de file par défaut, contre un changement immédiat côté PSX d'origine.
-- MonoGame refuse une voix de streaming hors 8 000-48 000 Hz : un clip hors de cette plage est
-  rééchantillonné par le moteur (facteur entier, interpolation linéaire en dessous, moyenne par
-  blocs au-dessus), une approximation déclarée.
-- La boucle reprend le clip entier, sans points de boucle.
-- Le PCM mono de chaque clip chargé est gardé deux fois (dans le `SoundEffect` et pour la voix
-  stéréo).
+- A gain change reaches only the buffers not yet submitted: up to ~60 ms of latency at
+  the default queue depth, against an immediate change under the software backend.
+- MonoGame refuses a streaming voice outside 8,000-48,000 Hz: a clip outside this range
+  is resampled by the engine (integer factor, linear interpolation below, block averaging
+  above), a declared approximation.
+- The loop takes the whole clip again, with no loop points.
+- The mono PCM of each loaded clip is kept twice (in the `SoundEffect` and for the stereo
+  voice).
 
 ---
 
-## 5 ter. Muet projet
+## 5 ter. Project mute
 
-Le mute est un **réglage projet**, pas un réglage utilisateur local (ADR-0040) : la clé
-`IsAudioMuted` du fichier `.json` du projet mute le bus `Master`. Absente, elle vaut `false` ;
-elle n'est écrite dans le fichier que si elle vaut `true`, donc un projet non muet garde un
-fichier identique au bit près.
+The mute is a **project setting**, not a local user setting (ADR-0040): the key
+`IsAudioMuted` of the project `.json` file mutes the `Master` bus. Absent, it is `false`;
+it is written to the file only if it is `true`, so a non-muted project keeps a bit-for-bit identical
+file.
 
-Appliquée au démarrage (le runtime charge le projet avant de créer `AudioSystemComponent`) et, côté
-éditeur, à chaque ouverture de projet — muter `Master` coupe donc aussi les previews de l'éditeur,
-puisque le bus `Editor` en descend. Accès en jeu :
+Applied at startup (the runtime loads the project before creating `AudioSystemComponent`) and, on the
+editor side, at each project open — muting `Master` therefore also cuts the editor previews,
+since the `Editor` bus descends from it. Access in game:
 
 ```csharp
-game.AudioSystemComponent.IsMuted = true; // mute Master et répercute dans les réglages projet
+game.AudioSystemComponent.IsMuted = true; // mutes Master and mirrors it into the project settings
 ```
 
-Pas d'interface utilisateur : le réglage s'édite dans le fichier projet. Autres réglages audio du projet :
-`AudioBackend` (§1 bis), `IsMasterLimiterEnabled` (§2 bis) et `AudioMixerAsset` (§2 ter).
+No user interface: the setting is edited in the project file. Other audio settings of the project:
+`AudioBackend` (§1 bis), `IsMasterLimiterEnabled` (§2 bis) and `AudioMixerAsset` (§2 ter).
 
 ---
 
-## 5 quater. Écouteur, spatialisation, Doppler et paramètres de jeu (ADR-0064)
+## 5 quater. Listener, spatialisation, Doppler and game parameters (ADR-0064)
 
-**Écouteur.** Le point d'écoute vient d'un `AudioListenerComponent` (composant de scène, « Audio
-Listener » dans « Add Component ») qui pousse sa pose monde dans `AudioService` chaque fois qu'elle
-change ; son entité est toujours mise à jour (politique `DynamicDefault`). Le code peut aussi appeler
-`AudioService.SetListener(source, pose)` et `RemoveListener(source)`. Le dernier écouteur enregistré
-gagne ; un second écouteur est signalé une fois au journal ; quand il disparaît (détachement, entité
-désactivée), le précédent reprend. **Sans écouteur, rien n'est spatialisé** : les sons jouent sans
-spatialisation. C'est un état de chaque frame : un son spatial lancé avant l'arrivée de l'écouteur se
-spatialise dès l'`Update` qui suit.
+**Listener.** The listening point comes from an `AudioListenerComponent` (scene component, "Audio
+Listener" in "Add Component") that pushes its world pose into `AudioService` each time it
+changes; its entity is always updated (policy `DynamicDefault`). Code can also call
+`AudioService.SetListener(source, pose)` and `RemoveListener(source)`. The last registered listener
+wins; a second listener is reported once in the log; when it disappears (detach,
+entity disabled), the previous one takes over. **Without a listener, nothing is spatialised**: sounds play without
+spatialisation. This is a per-frame state: a spatial sound started before the listener arrives is
+spatialised from the `Update` that follows.
 
-**Mode spatial par asset** (`spatial_mode`, §3) : `None` (défaut), `Spatial2D` (distances, directions
-et vitesses projetées sur le plan X/Y, Z ignoré : un monde en pixels, +Y vers le haut) ou `Spatial3D`.
-Seuls `PlaySoundAt(asset, position, overrides, owner)` et `SetVoicePosition(voice, position)`
-spatialisent ; un asset spatial joué par `PlaySound` sans position, par une cinématique ou par la
-prévisualisation de l'inspecteur joue comme un son non spatial. Positions en
-`System.Numerics.Vector3`, en **unités monde** : la spécification ne fixe aucune unité, les distances
-de l'asset se règlent dans celles du jeu.
+**Spatial mode per asset** (`spatial_mode`, §3): `None` (default), `Spatial2D` (distances, directions
+and velocities projected on the X/Y plane, Z ignored: a pixel world, +Y up) or `Spatial3D`.
+Only `PlaySoundAt(asset, position, overrides, owner)` and `SetVoicePosition(voice, position)`
+spatialise; a spatial asset played by `PlaySound` without a position, by a cutscene or by the
+inspector preview plays as a non-spatial sound. Positions are
+`System.Numerics.Vector3`, in **world units**: the specification fixes no unit, the distances
+of the asset are set in those of the game.
 
-**Atténuation.** Les modèles de distance de la spécification OpenAL 1.1
-(<https://www.openal.org/documentation/openal-1.1-specification.pdf>, §3.4.1 à §3.4.6), formules
-appliquées à la lettre, aucun code repris : `InverseDistance`, `InverseDistanceClamped` (défaut, celui
-de la spécification), `LinearDistance`, `LinearDistanceClamped`, `ExponentDistance`,
-`ExponentDistanceClamped`, `None`. Réglages par asset : `reference_distance` (défaut 1),
-`max_distance` (défaut sans limite), `rolloff_factor` (défaut 1). Ajouts du moteur : le gain est
-borné à [0, 1] (un volume ne dépasse jamais 1) ; une formule non évaluable (division par zéro,
-dénominateur négatif ou nul du modèle inverse, référence égale au maximum en linéaire) n'atténue pas.
+**Attenuation.** The distance models of the OpenAL 1.1 specification
+(<https://www.openal.org/documentation/openal-1.1-specification.pdf>, §3.4.1 to §3.4.6), formulas
+applied to the letter, no code taken: `InverseDistance`, `InverseDistanceClamped` (default, the one
+of the specification), `LinearDistance`, `LinearDistanceClamped`, `ExponentDistance`,
+`ExponentDistanceClamped`, `None`. Per-asset settings: `reference_distance` (default 1),
+`max_distance` (default unlimited), `rolloff_factor` (default 1). Engine additions: the gain is
+clamped to [0, 1] (a volume never exceeds 1); a formula that cannot be evaluated (division by zero,
+negative or zero denominator of the inverse model, reference equal to the maximum in linear) does not attenuate.
 
-**Pan spatial.** Produit scalaire de la direction de la source avec le vecteur droit de l'écouteur
-(sinus de l'azimut, sans distinction avant/arrière) ; la spécification ne définit pas le
-panoramique, c'est un choix du moteur. Il remplace le pan propre de la voix tant que la voix est
-spatiale et qu'un écouteur est actif (`SetVoicePan` est alors sans effet audible ; sans écouteur, le pan
-propre s'applique de nouveau).
+**Spatial pan.** Dot product of the direction of the source with the right vector of the listener
+(sine of the azimuth, with no front/back distinction); the specification does not define
+panning, it is an engine choice. It replaces the own pan of the voice as long as the voice is
+spatial and a listener is active (`SetVoicePan` then has no audible effect; without a listener, the own
+pan applies again).
 
-**Doppler** (désactivé par défaut) : `doppler_factor` de l'asset (0 = désactivé), formule de la
-spécification (§3.5.2) ; vitesse du son `AudioService.SpeedOfSound`, défaut 343,3 **unités monde par
-seconde** (la valeur de la spécification, pensée pour des mètres) : à régler selon l'échelle du jeu
-(dans un monde en pixels, des vitesses ordinaires approchent 343,3 et saturent l'effet). Les vitesses
-sont dérivées des poses poussées d'une frame à l'autre (nulles quand la pose n'a pas été poussée dans
-la frame). Ajout du moteur : rapport borné à [0,25 ; 4]. Il n'y a pas de détection de téléportation :
-un saut de position donne un rapport extrême, borné, pendant une frame.
+**Doppler** (off by default): `doppler_factor` of the asset (0 = off), formula of the
+specification (§3.5.2); speed of sound `AudioService.SpeedOfSound`, default 343.3 **world units per
+second** (the value of the specification, meant for metres): to be set to the scale of the game
+(in a pixel world, ordinary velocities approach 343.3 and saturate the effect). Velocities
+are derived from the poses pushed from one frame to the next (zero when the pose was not pushed in
+the frame). Engine addition: the ratio is clamped to [0.25, 4]. There is no teleport detection:
+a position jump gives an extreme, clamped ratio for one frame.
 
-**Paramètres de jeu.** Une liaison du `.sound` relie un paramètre nommé au volume ou au pitch :
+**Game parameters.** A binding of the `.sound` links a named parameter to the volume or the pitch:
 
 ```json
 "parameter_bindings": [
@@ -623,240 +636,272 @@ un saut de position donne un rapport extrême, borné, pendant une frame.
 ]
 ```
 
-L'entrée est bornée à sa plage, la sortie est interpolée linéairement (une plage d'entrée dégénérée
-fait une marche) ; une sortie `Volume` est un facteur dans [0, 1], une sortie `Pitch` des octaves
-dans [-1, 1] ; les liaisons de volume se multiplient, celles de pitch s'additionnent et la somme est
-bornée à une octave. Un paramètre jamais écrit est neutre. Huit liaisons au plus par son.
+The input is clamped to its range, the output is linearly interpolated (a degenerate input range
+makes a step); a `Volume` output is a factor in [0, 1], a `Pitch` output octaves
+in [-1, 1]; the volume bindings multiply, the pitch ones add and the sum is
+clamped to one octave. A parameter never written is neutral. At most eight bindings per sound.
 
 ```csharp
-var intensity = audio.GetGameParameterIndex("intensity"); // une fois
-audio.SetGameParameter(intensity, 0.8f);                   // à chaque changement, sans allocation
+var intensity = audio.GetGameParameterIndex("intensity"); // once
+audio.SetGameParameter(intensity, 0.8f);                   // at each change, no allocation
 ```
 
-Registre de 64 paramètres ; `SetGameParameter(string, float)` ne crée le nom qu'une fois. Les pistes
-de musique (`MusicPlayer`) reçoivent les liaisons de leur asset, pas la spatialisation. Le volume et
-le pitch liés font partie des valeurs de départ de la voix : un son ou une piste liés ne jouent jamais
-leur premier bloc à plein volume.
+Registry of 64 parameters; `SetGameParameter(string, float)` creates the name only once. The music
+tracks (`MusicPlayer`) receive the bindings of their asset, not the spatialisation. The bound volume and
+pitch are part of the starting values of the voice: a bound sound or track never plays its first
+block at full volume.
 
-**Composition.** Gain de distance × facteurs des liaisons de volume, pan spatial, et rapport de vitesse
-(Doppler × `2^somme` des liaisons de pitch) forment une modulation par voix, orthogonale au volume de
-la voix, à ses fondus et aux bus. Sous le backend logiciel elle passe par un canal de dernières valeurs
-au thread audio (capacité `IAudioVoiceModulationBackend`, aucune file, aucune attente) ; sous le
-backend MonoGame, elle est repliée dans le volume et les paramètres envoyés, et le pitch total reste
-borné à ±1 octave. Seuls les changements au-delà de petits seuils sont envoyés. `SetVoicePitch` et
-`GetVoicePitch` règlent le pitch de base d'une voix.
+**Composition.** Distance gain × factors of the volume bindings, spatial pan, and speed ratio
+(Doppler × `2^sum` of the pitch bindings) form a per-voice modulation, orthogonal to the volume of
+the voice, to its fades and to the buses. Under the software backend it goes through a last-value channel
+to the audio thread (capability `IAudioVoiceModulationBackend`, no queue, no wait); the gain, the pan and the rate
+are three separate writes, so the audio thread can read the new gain with the previous pan for one block (D7 of
+[the review](../audits/retrodoc-review-audio.md), an open question). Under the
+MonoGame backend, it is folded into the volume and the parameters sent, and the total pitch stays
+bounded to ±1 octave. Only changes beyond small thresholds are sent. `SetVoicePitch` and
+`GetVoicePitch` set the base pitch of a voice.
 
-**Composants.** La pose d'un écouteur ou d'un émetteur est lue dans la matrice monde sans échelle du
-composant (`WorldMatrixNoScale`), qui compose les rotations des parents. Un composant placé au niveau
-de l'entité (sans parent) garde sa propre matrice, comme le gizmo de l'éditeur ; dans une entité
-enfant, la racine de l'entité parente est appliquée deux fois par le moteur (comportement existant).
-Un émetteur ne suit son entité que si celle-ci est mise à jour (politique de tick).
+**Components.** The pose of a listener or an emitter is read from the world matrix without scale of the
+component (`WorldMatrixNoScale`), which composes the rotations of the parents. A component placed at the entity level
+(no parent) keeps its own matrix, like the editor gizmo; in a child entity, the root of the parent entity is applied
+twice by the engine (existing behaviour). An emitter follows its entity only if the entity is updated (tick policy).
 
 ---
 
-## 6. Composant d'entité
+## 6. Entity component
 
-`SoundEmitterComponent` pose un son sur une entité. C'est un **composant de scène** (ADR-0064) : il a
-un transform, peut être racine ou enfant d'un composant de scène, et l'éditeur l'édite avec la section
-Transform. Il apparaît automatiquement dans « Add Component ». Un émetteur sauvegardé sous l'ancienne
-forme (sans transform ni enfants) se charge toujours, avec un transform identité.
+`SoundEmitterComponent` puts a sound on an entity. It is a **scene component** (ADR-0064): it has
+a transform, can be the root or a child of a scene component, and the editor edits it with the Transform section.
+It appears automatically in "Add Component". An emitter saved in the old
+form (no transform or children) still loads, with an identity transform.
 
-| Propriété | Sens |
+| Property | Meaning |
 |---|---|
-| `SoundAssetId` | asset `.sound` à jouer |
-| `PlayOnStart` | joue dès l'entrée dans le monde |
-| `IsLoopedOverride` | `null` garde la valeur de l'asset |
-| `BusName` | vide garde le bus de l'asset |
-| `VolumeOverride` | multiplie le volume de l'asset |
-| `PitchOverride` | s'ajoute au pitch de l'asset |
+| `SoundAssetId` | `.sound` asset to play |
+| `PlayOnStart` | plays as soon as it enters the world |
+| `IsLoopedOverride` | `null` keeps the value of the asset |
+| `BusName` | empty keeps the bus of the asset |
+| `VolumeOverride` | multiplies the volume of the asset |
+| `PitchOverride` | added to the pitch of the asset |
 
-Un asset marqué streaming part vers le `MusicPlayer`, les autres deviennent une voix normale.
-Détacher le composant coupe le son.
+An asset marked streaming goes to the `MusicPlayer`, the others become a normal voice.
+Detaching the component cuts the sound.
 
-Les surcharges du composant composent avec les variations de l'asset (§4) : `VolumeOverride` et
-`PitchOverride` donnent la valeur de base, le tirage s'applique par-dessus. Le composant joue avec
-la priorité de l'asset. Si l'asset a un mode spatial, l'émetteur joue à sa position monde
-(`PlaySoundAt`) et la suit quand elle change (§5 quater) ; sinon il joue comme un son non spatial.
+The overrides of the component compose with the variations of the asset (§4): `VolumeOverride` and
+`PitchOverride` give the base value, the draw applies on top. The component plays with the
+priority of the asset. If the asset has a spatial mode, the emitter plays at its world position
+(`PlaySoundAt`) and follows it when it changes (§5 quater); otherwise it plays as a non-spatial sound.
 
 ---
 
 ## 7. Cutscenes
 
-Quatre actions sont disponibles :
+Four actions are available:
 
-| Action | Bloquante ? | Champs |
+| Action | Blocking? | Fields |
 |---|---|---|
-| `PlaySound` | non | `sound_asset_id`, `volume`, `bus_name`, `lifetime` |
-| `PlayMusic` | non | `sound_asset_id`, `fade_in_seconds`, `crossfade`, `lifetime` |
-| `StopMusic` | non | `fade_out_seconds` |
-| `FadeMusic` | **oui** | `target_volume`, `duration_seconds` |
+| `PlaySound` | no | `sound_asset_id`, `volume`, `bus_name`, `lifetime` |
+| `PlayMusic` | no | `sound_asset_id`, `fade_in_seconds`, `crossfade`, `lifetime` |
+| `StopMusic` | no | `fade_out_seconds` |
+| `FadeMusic` | **yes** | `target_volume`, `duration_seconds` |
 
-Les trois premières sont non bloquantes : une cutscene veut en général un son **par-dessus** une
-action, pas à la place. `FadeMusic` attend la fin de la rampe, parce que l'action suivante doit
-démarrer sur le nouveau niveau ; elle ramène le volume du bus `Music` à `target_volume` (borné à [0, 1]) sur
-`duration_seconds`, elle n'agit pas piste par piste. `StopMusic` appelle `MusicPlayer.StopAll(fade_out_seconds)` ;
-`PlayMusic` avec `crossfade` arrête d'abord les pistes en cours avec le fondu de `fade_in_seconds`.
+The first three are non-blocking: a cutscene usually wants a sound **on top of** an
+action, not instead of it. `FadeMusic` waits for the end of the ramp, because the next action
+must start on the new level; it brings the volume of the `Music` bus to `target_volume` (clamped to [0, 1]) over
+`duration_seconds`, it does not act track by track. `StopMusic` calls `MusicPlayer.StopAll(fade_out_seconds)`;
+`PlayMusic` with `crossfade` first stops the current tracks with the fade of `fade_in_seconds`.
 
-`PlaySound` compose avec les variations de l'asset comme l'émetteur (§6) : `volume` multiplie le
-volume de l'asset, puis le tirage s'applique ; le son joue avec la priorité de l'asset.
+`PlaySound` composes with the variations of the asset like the emitter (§6): `volume` multiplies the
+volume of the asset, then the draw applies; the sound plays with the priority of the asset.
 
-**Durée de vie** (`lifetime`, [ADR-0161](../decisions/0161-a-cutscene-sound-or-music-can-outlive-its-world.md)).
-Par défaut (`"World"`, clé absente du fichier) la voix appartient au monde courant : `ChangeWorld`
-vide ce monde et `StopVoicesOwnedBy` l'arrête. Avec `"lifetime": "Game"`, la voix n'a pas de
-propriétaire (`owner` nul de `PlaySound` et de `MusicPlayer.Play`) et survit au changement de
-monde. Une voix `Game` s'arrête par `StopMusic` (qui coupe toutes les pistes, comme un
-`PlayMusic` en `crossfade`), par son groupe d'exclusion (ADR-0083), par la fin d'une session
-play-in-editor ou par la libération du service audio. **Limites** : il n'y a pas d'action
-`StopSound`, donc un son `Game` en boucle ne s'arrête que par son groupe d'exclusion ; seuls les
-sons des deux actions sont concernés (pas `SoundEmitterComponent` ni les écrans UI). Exemple :
-`Projects/CutsceneAudioLifetimeSample` (données testées ; l'écoute n'a pas été vérifiée).
+**Lifetime** (`lifetime`, [ADR-0161](../decisions/0161-a-cutscene-sound-or-music-can-outlive-its-world.md)).
+By default (`"World"`, key absent from the file) the voice belongs to the current world: `ChangeWorld`
+clears that world and `StopVoicesOwnedBy` stops it. With `"lifetime": "Game"`, the voice has no
+owner (null `owner` of `PlaySound` and of `MusicPlayer.Play`) and survives the change of
+world. A `Game` voice is stopped by `StopMusic` (which cuts every track, like a
+`PlayMusic` with `crossfade`), by its exclusion group (ADR-0083), by the end of a
+play-in-editor session or by the release of the audio service. **Limits**: there is no
+`StopSound` action, so a looped `Game` sound stops only through its exclusion group; only the
+sounds of the two actions are concerned (not `SoundEmitterComponent` nor UI screens). Example:
+`Projects/CutsceneAudioLifetimeSample` (tested data; listening was not verified).
 
 ---
 
 ## 8. Play-in-editor
 
-L'éditeur et le jeu partagent le même processus et le même périphérique. La règle :
+The editor and the game share the same process and the same device. The rule:
 
-- **Stop** coupe toutes les voix du jeu, y compris celles qu'aucun monde ne possède ;
-- **Pause** met ces voix en pause (un `TimeScale` à zéro gèle la simulation, pas le matériel
-  audio) et **Resume** ne relance que ce que la pause de session avait arrêté ;
-- le bus **`Editor`** est épargné dans les deux cas : une preview d'asset survit au Stop et reste
-  audible pendant une session ;
-- la preview de l'inspecteur de son joue **sans priorité** : elle ne vole jamais une voix du jeu,
-  et elle est refusée quand toutes les voix sont prises. Elle tire les variations à chaque appui.
-  Le bus `Editor` reste hors des groupes d'exclusion : une preview n'arrête aucune voix du jeu, et un son du jeu n'arrête pas une preview ;
-- une seule preview joue à la fois dans tout l'éditeur (`EditorAudioPreviewPlayer`, porté par
-  `HostedEditorGameAdapter.AudioPreview`) : lancer celle d'un onglet (`.sound`, `wav`, `ogg`) arrête celle d'un autre onglet,
-  dont la ligne de statut l'indique ; Stop et la fermeture d'un onglet n'arrêtent que sa propre preview, la perte du focus rien ;
+- **Stop** cuts every voice of the game, including those no world owns;
+- **Pause** pauses these voices (a `TimeScale` at zero freezes the simulation, not the audio
+  hardware) and **Resume** restarts only what the session pause had stopped;
+- the **`Editor`** bus is spared in both cases: an asset preview survives the Stop and stays
+  audible during a session;
+- the preview of the sound inspector plays **without priority**: it never steals a voice of the game,
+  and it is refused when all the voices are taken. It draws the variations at each press.
+  The `Editor` bus stays out of the exclusion groups: a preview stops no voice of the game, and a game sound does not stop a preview;
+- only one preview plays at a time in the whole editor (`EditorAudioPreviewPlayer`, carried by
+  `HostedEditorGameAdapter.AudioPreview`): starting that of a tab (`.sound`, `wav`, `ogg`) stops that of another tab,
+  whose status line says so; Stop and closing a tab stop only their own preview, losing focus stops nothing;
 
 ---
 
-## 9. Limites connues (V1)
+## 9. Known limits (V1)
 
-- **Pas de MP3, de FLAC ni d'Opus.** Ce seraient de nouvelles dépendances (question ouverte O13 du
-  plan). Le `.mp3` n'est pas annoncé comme jouable dans le Content Browser. Convertir en `.wav` ou
-  en `.ogg`.
-- **Streaming : WAV PCM 16 bits uniquement.** C'est le format du contrat
-  `IAudioBackend.SubmitBuffer`. Une piste **Ogg** marquée streaming est refusée avec un message
-  clair : NVorbis alloue à chaque paquet décodé, ce que les règles du moteur interdisent pour le
-  streaming (question ouverte O11). Un `.ogg` se joue donc en clip résident (`is_streaming` à faux).
-- **Clips résidents** : WAV PCM entier 8/16/24/32 bits, flottant 32 bits (`WAVE_FORMAT_EXTENSIBLE`
-  compris), ADPCM Microsoft (étiquette 2) et IMA/DVI (étiquette 0x11), Ogg Vorbis ; mono ou stéréo.
-  L'ADPCM dans `WAVE_FORMAT_EXTENSIBLE` et les autres étiquettes (MP3 dans un WAV, a-law…) sont
-  refusés avec une erreur consignée.
-- **Backend MonoGame : streaming entre 8 000 et 48 000 Hz.** Limite de `DynamicSoundEffectInstance`
-  (`MonoGameAudioBackend.MinStreamingSampleRate` / `MaxStreamingSampleRate`) : une piste hors plage
-  est refusée avec un log throttlé, sans exception ni voix perdue. Le backend logiciel n'a pas cette
-  limite. Sur le chemin historique (§5 bis), les voix stéréo rééchantillonnent encore par facteur
-  entier.
-- **Spatialisation** (§5 quater) : un seul point d'écoute ; pas de cône directionnel, de gain
-  d'écouteur, de gain minimal ou maximal par source, ni de HRTF ; les pistes de musique et les sons de
-  cinématique ne sont pas spatialisés ; pas de détection de téléportation pour le Doppler ; le mode
-  spatial vient de l'asset seul (pas de surcharge par l'émetteur). les liaisons de paramètres ne
-  s'éditent pas dans l'inspecteur (le fichier `.sound` seulement).
-- **Débranchement du périphérique** : le son s'arrête jusqu'au relancement du jeu (pas de reprise automatique,
-  statu quo décidé : D27 de [audio-modern-tasks.md](../tasks/audio-modern-tasks.md)).
-  Si le thread audio meurt, le backend logiciel devient muet sans faire attendre le jeu.
-- **Limite de voix.** 64 par défaut côté backend. Au-delà, la voix est refusée avec un log
-  throttlé, jamais une exception, sauf pour un son de priorité explicitement plus haute qu'une voix
-  en cours, qui la vole (§4). Voix sans priorité et voix streamées jamais volées ; pas de voix
-  virtuelles (une voix volée est perdue, elle ne reprend pas) ; pas de délai ni de séquence de
-  sons.
-- **Point de boucle** (§3, §5) : un seul point, celui du début de la boucle ; pas de point de fin (la boucle part de la
-  fin des données), pas de fondu de raccord du moteur (il se cuit dans le fichier) ; un son résident ignore la clé ;
-  pas de ligne d'inspecteur. Une région bouclée plus courte qu'un buffer fait soumettre des buffers courts, donc
-  une file moins profonde en durée (le cas extrême, un point sur la dernière trame, soumet des buffers d'une trame).
-- **Variations** : pas d'anti-répétition du fichier tiré ; un fichier de variation est chargé à sa
-  première lecture, sur le thread de jeu (à-coup possible pour un gros fichier), et reste en
-  mémoire ensuite.
-- **Effets, départs, ducking et limiteur : backend logiciel seulement** (§2 bis). Sous le backend
-  MonoGame, la sortie est seulement écrêtée.
-- **Asset de mixeur** (§2 ter) : un bus ne se retire, ne se renomme ni ne se reparente pas à chaud ;
-  après un changement de projet dans l'éditeur, les bus du projet précédent restent vivants (remis à
-  leur volume d'origine, sans effet ni départ) jusqu'au redémarrage. Les muets ne sont pas dans
-  l'asset. Le dessin d'un gros Ogg décode tout le fichier (comme sa lecture, l'Ogg étant résident).
-- **Latence du backend logiciel** (ADR-0133) : en mode rappel, le tampon du périphérique que
-  Windows accorde, plus l'attente du prochain appel d'OpenAL Soft (environ 10 ms). La latence de
-  Windows et du matériel après OpenAL Soft n'est pas mesurée. À la fin d'une fenêtre de
-  500 ms après le départ (`OpenAlLatencyWindow.WindowMilliseconds`), la sortie consigne une ligne
-  `OpenAL audio output: mode=…, sample rate=…, device latency=…, lead=…` (et le seuil des
-  sous-alimentations en mode rappel).
+Defects found by [the review](../audits/retrodoc-review-audio.md) that touch the behaviour described in this page are in the sections that describe it: D2 (§3), D4 (§4), D8 (§5), D6 and D9 (§2 bis, §2 ter), D7 (§5 quater), C1 (§5 bis). The others are here.
 
-  > **Unverified:** la mesure faite sur le PC de l'auteur, à 48 kHz : 22 ms de tampon (60 ms sans le `alsoft.ini`
-  > du moteur), donc environ 22 à 32 ms entre la demande d'un son et sa sortie d'OpenAL Soft. C'est un résultat
-  > de mesure sur une machine, que le code ne reproduit pas.
-- **Sous-alimentations en mode rappel** : une estimation, pas un compte du périphérique. Un appel
-  d'OpenAL Soft qui arrive plus tard que le seuil après le précédent est compté ; le seuil est la
-  plus grande des valeurs entre la plus grande latence du périphérique lue pendant la fenêtre et
-  deux fois la durée de la plus grande demande. Une pause du ramasse-miettes doit tenir dans le
-  tampon du périphérique.
+- **No MP3, FLAC or Opus.** These would be new dependencies (open question O13 of the
+  plan). `.mp3` is not advertised as playable in the Content Browser. Convert to `.wav` or
+  `.ogg`.
+- **Streaming: 16-bit PCM WAV only.** This is the format of the contract
+  `IAudioBackend.SubmitBuffer`. An **Ogg** track marked streaming is refused with a clear
+  message: NVorbis allocates for each decoded packet, which the engine rules forbid for
+  streaming (open question O11). An `.ogg` therefore plays as a resident clip (`is_streaming` false).
+- **Resident clips**: 8/16/24/32-bit integer PCM WAV, 32-bit float (`WAVE_FORMAT_EXTENSIBLE`
+  included), Microsoft ADPCM (tag 2) and IMA/DVI (tag 0x11), Ogg Vorbis; mono or stereo.
+  ADPCM in `WAVE_FORMAT_EXTENSIBLE` and the other tags (MP3 in a WAV, a-law…) are
+  refused with a logged error.
+- **MonoGame backend: streaming between 8,000 and 48,000 Hz.** Limit of `DynamicSoundEffectInstance`
+  (`MonoGameAudioBackend.MinStreamingSampleRate` / `MaxStreamingSampleRate`): a track outside the range
+  is refused with a throttled log, without an exception or a lost voice. The software backend has no such
+  limit. On the historical path (§5 bis), stereo voices still resample by an integer
+  factor. With this backend, an exception other than `InstancePlayLimitException` and `NoAudioHardwareException` raised while a
+  voice starts leaves its slot taken and reaches the caller (D3 of [the review](../audits/retrodoc-review-audio.md)).
+- **Spatialisation** (§5 quater): one listening point only; no directional cone, listener
+  gain, minimum or maximum gain per source, or HRTF; music tracks and cutscene sounds are not
+  spatialised; no teleport detection for the Doppler; the spatial mode
+  comes from the asset alone (no override by the emitter); the parameter bindings are not
+  edited in the inspector (the `.sound` file only).
+- **Device unplugged**: the sound stops until the game is restarted (no automatic recovery,
+  status quo decided: D27 of [audio-modern-tasks.md](../tasks/audio-modern-tasks.md)).
+  If the audio thread dies, the software backend becomes silent without making the game wait.
+- **Voice limit.** 64 by default on the backend. Beyond that, the voice is refused with a throttled log,
+  never an exception, except for a sound of explicitly higher priority than a running
+  voice, which steals it (§4). Voices without priority and streamed voices are never stolen; no virtual
+  voices (a stolen voice is lost, it does not resume); no delay or sequence of
+  sounds.
+- **Loop point** (§3, §5): one point only, the start of the loop; no end point (the loop starts from the
+  end of the data), no seam fade from the engine (it is baked into the file); a resident sound ignores the key;
+  no inspector row. A looped region shorter than a buffer makes short buffers be submitted, so
+  a queue that is shallower in duration (the extreme case, a point on the last frame, submits buffers of one frame).
+- **Variations**: no anti-repetition of the drawn file; a variation file is loaded at its
+  first playback, on the game thread (a hitch is possible for a big file), and stays in
+  memory afterwards.
+- **Effects, sends, ducking and limiter: software backend only** (§2 bis). Under the MonoGame
+  backend, the output is only clipped.
+- **Mixer asset** (§2 ter): a bus cannot be removed, renamed or re-parented live;
+  after a project change in the editor, the buses of the previous project stay alive (put back to
+  their original volume, without effect or send) until restart. The mutes are not in the
+  asset. Drawing a big Ogg decodes the whole file (like playing it, an Ogg being resident).
+- **Software backend latency** (ADR-0133): in callback mode, the device buffer that
+  Windows grants, plus the wait for the next OpenAL Soft call (about 10 ms). The latency of
+  Windows and of the hardware after OpenAL Soft is not measured. At the end of a
+  500 ms window after the start (`OpenAlLatencyWindow.WindowMilliseconds`), the output logs one line
+  `OpenAL audio output: mode=…, sample rate=…, device latency=…, lead=…` (and the threshold of the
+  underruns in callback mode).
 
-  > **Unverified:** le résultat de deux passages de 60 s du mode stress (ramasse-miettes forcé toutes les 500 ms) :
-  > 1 coupure estimée dans la première seconde du premier, 0 ensuite, et le choix de l'auteur de garder le tampon
-  > de 22 ms. Mesure sur une machine, que le code ne reproduit pas.
-- **Perte du périphérique en mode rappel** : OpenAL Soft n'appelle plus le rappel. Le thread
-  « CasaEngine Audio » lit `ALC_CONNECTED` à chaque passage ; une fois le périphérique perdu, il
-  consigne une ligne et rend lui-même le mixeur au rythme du périphérique, dans un tampon jeté :
-  les commandes du jeu sont vidées, les voix avancent et finissent, la sortie reste disponible.
-  Pas de réouverture. Ce thread se réveille au rythme de la minuterie Windows :
-  un appel du jeu qui trouverait l'anneau de commandes plein attendrait jusqu'à ce délai.
+  > **Unverified:** the measurement made on the author's PC, at 48 kHz: 22 ms of buffer (60 ms without the engine's `alsoft.ini`),
+  > so about 22 to 32 ms between the request of a sound and its output from OpenAL Soft. This is a result
+  > of a measurement on one machine, which the code does not reproduce. In this session, the demo run on a temporary copy
+  > logged `mode=callback, sample rate=48000 Hz, device latency=22.0 ms, lead=0.0 ms`: that confirms the 22 ms buffer
+  > on the machine used here only. The figure without `alsoft.ini` and the 22 to 32 ms were not checked. Open question for the author: which machine
+  > is meant, and is the figure without `alsoft.ini` to be measured again?
+- **Underruns in callback mode**: an estimate, not a count by the device. A call
+  of OpenAL Soft that arrives later than the threshold after the previous one is counted; the threshold is the
+  larger of the largest device latency read during the window and
+  twice the duration of the largest request. A garbage-collector pause must fit in the
+  device buffer.
 
-  > **Unverified:** la valeur « environ 15,6 ms » de cette minuterie : elle dépend de la résolution de minuterie de
-  > Windows (le code ne fait qu'un `Thread.Sleep` dans `OpenAlAudioOutput`).
+  > **Unverified:** the result of two 60 s passes of the stress mode (garbage collector forced every 500 ms):
+  > 1 estimated cut in the first second of the first one, 0 afterwards, and the author's choice to keep the 22 ms
+  > buffer. Measurement on one machine, which the code does not reproduce. In this session, one 60 s pass
+  > (`CASAENGINE_START_DEMO="Audio demo" CASAENGINE_AUDIO_BACKEND=Software CASAENGINE_AUDIO_STRESS_SECONDS=60`) logged
+  > `Audio stress done: backend=SoftwareAudioBackend seconds=60 underruns=0 gc=119`. One run does not confirm or refute the
+  > earlier figures. Open question for the author: is a second pass wanted, and is the earlier result to be kept as a reference?
+- **Loss of the device in callback mode**: OpenAL Soft no longer calls the callback. The
+  "CasaEngine Audio" thread reads `ALC_CONNECTED` at each pass; once the device is lost, it
+  logs a line and renders the mixer itself at the device pace, into a discarded buffer:
+  the commands of the game are drained, the voices advance and end, the output stays available.
+  No reopening. This thread wakes at the pace of the Windows timer:
+  a game call that finds the command ring full would wait up to that delay.
+
+  > **Unverified:** the value "about 15.6 ms" of this timer: it depends on the timer resolution of
+  > Windows (the code only does a `Thread.Sleep` in `OpenAlAudioOutput`, with a delay computed as a quarter of the buffer duration).
+  > Open question for the author: is the value to be measured on the target machine?
+- **Full command ring.** On the software backend, a state-changing call that finds the ring full retries with a bounded wait of up to 100 ms
+  (`SoftwareAudioBackend.CommandRetryMilliseconds`, `RingWait`) on the game thread. When the wait ends with the ring still full, the command is dropped:
+  a throttled error is logged ("the mixer command ring stayed full, a command was dropped") and the local state is left unchanged, so the call has no effect.
+  A Stop that cannot be sent when a voice is released keeps its slot off the free list until it is resent; a refused stream buffer is dropped with a throttled
+  warning; the volume update is not retried. Adding a bus effect in that state builds and drops the DSP state at each
+  retry (D12 and D5 of [the review](../audits/retrodoc-review-audio.md); whether the wait is intended by ADR-0055 is left to the author).
 - **Played position of a streaming voice** (ADR-0264, section 5): the software backend only; the MonoGame backend has none. The count leads the audible position by about two frames of the stream and ignores the output latency, and it wraps after 2^32 frames. A device that stops consuming freezes it.
-- **Pas de persistance des volumes utilisateur.** Les réglages de bus ne sont pas sauvegardés.
-- **La sortie vers la carte son n'est pas couverte par les tests automatiques.** Le mixeur logiciel
-  l'est, à l'échantillon près, hors ligne ; la sortie OpenAL passe par le mode stress de la démo.
+- **No persistence of the user volumes.** The bus settings are not saved.
+- **The output to the sound card is not covered by the automatic tests.** The software mixer
+  is, sample by sample, offline; the OpenAL output goes through the stress mode of the demo.
 
 ---
 
-## 10. Évolutions prévues
+## 10. Planned evolutions
 
-Les évolutions non construites (streaming Ogg, persistance des volumes du joueur, séquenceur SEQ/VAB et XA du
-module PSX) sont dans [audio-system-design-notes.md](audio-system-design-notes.md).
+The evolutions that are not built (Ogg streaming, persistence of the player's volumes, SEQ/VAB sequencer and XA of the
+PSX module) are in [audio-system-design-notes.md](audio-system-design-notes.md).
 
 ---
 
-## 11. Démo
+## 11. Demo
 
-`AudioDemo` dans `CasaEngine.Demos` :
+`AudioDemo` in `CasaEngine.Demos`:
 
-| Touche | Effet |
+| Key | Effect |
 |---|---|
-| `Espace` | joue le SFX une fois |
-| `L` | boucle le SFX / l'arrête |
-| `U` | fade out du SFX bouclé (1 s) |
-| `S` | arrête tout |
-| `B` | bip mono sur une voix stéréo logicielle : gauche seule, puis droite seule, puis les deux (un pas par appui) |
-| `P` | démarre la musique (fade in 1 s) / la fade out (2 s) |
-| `C` | crossfade vers l'autre piste (2 s) |
-| `Q` | point de boucle (E19.L-a) : joue / arrête `loop_point_demo.sound`, un flux de 3 s à 44,1 kHz dont la boucle repart à 1 s (`loop_start_sample` 44 100). À entendre : un ton de 440 Hz une seule fois, puis des bips de 660 Hz toutes les 0,5 s sans fin, sans trou ni clic au raccord ; la position affichée revient d'environ 3 s à 1 s (elle précède le son d'environ 2 s, la profondeur de la file). Le WAV (`CasaEngine.Demos/Content/Audio/loop_point_demo.wav`, 529 260 octets) est versionné avec la démo |
-| `PagePréc` / `PageSuiv` | volume du bus `Music` |
-| `Haut` / `Bas` | volume du bus `Master` |
-| `Gauche` / `Droite` | volume du bus `Sfx` |
-| `M` / `N` | mute `Master` / `Sfx` |
-| `R` | Réverbération : envoi de `Sfx` vers un bus de retour `DemoReverb` (enfant de Master, `ReverbEffect`), niveau 0,5, activé ou désactivé (backend logiciel seulement) |
-| `T` | Filtre passe-bas à 600 Hz (`BiquadFilterEffect`) inséré sur le bus `Music`, activé ou désactivé (backend logiciel seulement) |
-| `D` | Ducking (`DuckingEffect`) de `Music` par `Sfx`, activé ou désactivé : lancer la musique (`P`) puis un son (`Espace` ou `L`) pour entendre la musique baisser (backend logiciel seulement) |
-| `G` | mode stress : SFX en boucle et musique, allocations massives et ramasse-miettes forcé toutes les 500 ms, avec le SPU PSX, une réverbération en départ et le limiteur du Master actifs ; arrêt par un second appui |
-| `V` | joue `menu_click_varied.sound` : volume tiré dans [0,6 ; 1], pitch dans [-0,15 ; 0,15] octave |
-| `J` | remplit toutes les voix libres de boucles du clic à faible volume, de priorité 1 (`S` les arrête) |
-| `H` | joue le clic avec la priorité 10 : après `J`, il vole une boucle de priorité 1 ; `Espace` (sans priorité) est refusé |
-| `O` | son spatial 3D (boucle du clic) en orbite autour de l'écouteur posé à l'origine : le pan passe de droite à gauche, le volume suit la distance (rayon de 2 à 12 unités sur 8 s) ; second appui : arrêt |
-| `K` | Doppler activé ou coupé sur ce son (`SpeedOfSound` à 16 unités/s pour la démo : seule la variation du rayon le rend audible) ; la voix est relancée |
-| `I` | paramètre de jeu `demo_intensity` à 0, 0,5 puis 1, lié au volume (0,3 à 1) et au pitch (−0,3 à +0,3 octave) du son spatial |
+| `Space` | plays the SFX once |
+| `L` | loops the SFX / stops it |
+| `U` | fade out of the looped SFX (1 s) |
+| `S` | stops everything |
+| `B` | mono beep on a software stereo voice: left only, then right only, then both (one step per press) |
+| `P` | starts the music (fade in 1 s) / fades it out (2 s) |
+| `C` | crossfade to the other track (2 s) |
+| `Q` | loop point (E19.L-a): plays / stops `loop_point_demo.sound`, a 3 s stream at 44.1 kHz whose loop restarts at 1 s (`loop_start_sample` 44 100). To hear: a 440 Hz tone once, then 660 Hz beeps every 0.5 s without end, with no gap or click at the seam; the displayed position goes back from about 3 s to 1 s (it is ahead of the sound by about 2 s, the depth of the queue). The WAV (`CasaEngine.Demos/Content/Audio/loop_point_demo.wav`, 529,260 bytes) is versioned with the demo |
+| `PageUp` / `PageDown` | volume of the `Music` bus |
+| `Up` / `Down` | volume of the `Master` bus |
+| `Left` / `Right` | volume of the `Sfx` bus |
+| `M` / `N` | mutes `Master` / `Sfx` |
+| `R` | Reverb: send from `Sfx` to a `DemoReverb` return bus (child of Master, `ReverbEffect`), level 0.5, on or off (software backend only) |
+| `T` | Low-pass filter at 600 Hz (`BiquadFilterEffect`) inserted on the `Music` bus, on or off (software backend only) |
+| `D` | Ducking (`DuckingEffect`) of `Music` by `Sfx`, on or off: start the music (`P`) then a sound (`Space` or `L`) to hear the music go down (software backend only) |
+| `G` | stress mode: looped SFX and music, massive allocations and a garbage collector forced every 500 ms, with the PSX SPU, a reverb send and the Master limiter active; stopped by a second press |
+| `V` | plays `menu_click_varied.sound`: volume drawn in [0.6; 1], pitch in [-0.15; 0.15] octave |
+| `J` | fills every free voice with loops of the click at low volume, priority 1 (`S` stops them) |
+| `H` | plays the click with priority 10: after `J`, it steals a priority-1 loop; `Space` (no priority) is refused |
+| `O` | 3D spatial sound (loop of the click) orbiting around the listener placed at the origin: the pan goes from right to left, the volume follows the distance (radius from 2 to 12 units over 8 s); second press: stop |
+| `K` | Doppler on or off on this sound (`SpeedOfSound` at 16 units/s for the demo: only the variation of the radius makes it audible); the voice is restarted |
+| `I` | game parameter `demo_intensity` at 0, 0.5 then 1, bound to the volume (0.3 to 1) and the pitch (−0.3 to +0.3 octave) of the spatial sound |
 
-> **Unverified:** l'offset 60 des données du WAV et sa génération par `docs/plan-e19-loop-annexe/la-1008/gen_loop_point_demo.py`
-> « du dépôt parent » (D-E19-107) : ce script n'est pas dans ce dépôt.
+The keys above are the names of the entries of the input mapping (`CasaEngine.Demos/Content/demos-input.buttonsMapping`, for example `Audio.MuteMaster` is bound to `M`). The HUD prints the key
+names according to the keyboard layout of the machine: in the capture of this session, which shows the HUD, the loop point shows as `A` and the Master mute as `Comma`.
 
-L'écran affiche le backend actif et le nombre de voix (actives, refusées, volées) ; avec le backend
-logiciel, aussi l'avance, le débit de sortie et le compteur de sous-alimentations.
+The data offset 60 of the WAV `loop_point_demo.wav` is confirmed: the `data` tag is at byte 52 and the data start at byte 60 (header read with a hexadecimal dump; size 529,200 bytes of data, 3 s of 16-bit stereo at 44.1 kHz).
 
-Mode stress sans clavier, depuis `CasaEngine.Demos/bin/Debug/net9.0-windows/` :
+> **Unverified:** the generation of that WAV by the script `docs/plan-e19-loop-annexe/la-1008/gen_loop_point_demo.py` "of the parent repository" (D-E19-107): the script is not in this repository (`ls docs/plan-e19-loop-annexe` finds no folder, and `fd "gen_loop_point_demo" .` finds no file).
+> Open question for the author: is the script to be added to the repository, or is the WAV the only source?
+
+The screen shows the active backend and the number of voices (active, refused, stolen); with the
+software backend, also the lead, the output rate and the underrun counter.
+
+Stress mode without a keyboard, from `CasaEngine.Demos/bin/Debug/net9.0-windows/`:
 
 ```bash
 CASAENGINE_START_DEMO="Audio demo" CASAENGINE_AUDIO_BACKEND=Software CASAENGINE_AUDIO_STRESS_SECONDS=60 ./CasaEngine.Demos.exe
 ```
 
-Le jeu se ferme seul ; `log.txt` contient une ligne `Audio stress: backend=… elapsed=… underruns=…`
-par seconde, puis `Audio stress done: backend=… seconds=60 underruns=… gc=…`.
+The game closes by itself; `log.txt` contains a line `Audio stress: backend=… elapsed=… underruns=…`
+per second, then `Audio stress done: backend=… seconds=60 underruns=… gc=…`.
+
+---
+
+## 12. Verification notes
+
+- Code read this session against this page: `AudioService` (constructor, `Update`, `TryCreatePsxSpu`, constants), `AudioSystemComponent`, `AudioBackendSelection`, `IAudioBackend`, `SoftwareAudioBackend`, `SoftwareMixer` (constants, `Render`, `RenderBlock`, `MixBuses`), `OpenAlAudioOutput`, `OpenAlCallbackFeeder`, `StreamingWorker`, `MusicPlayer`, `SoundAsset`, `SoundEmitterComponent`, `AudioListenerComponent`, `ProjectAudioSettings`, the effect constructors. The `.sound` key tables, the bindings, the cutscene actions and the editor sections were not re-read line by line.
+- Build: no code file changed since the builds of both solutions at `8ae432136` (`git diff --stat 8ae432136 HEAD` outside the documentation folders is empty).
+- Tests: `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --no-build --filter "FullyQualifiedName~CasaEngine.Tests.Audio"`: 1490 passed, 0 failed.
+- Demo: the audio demo was started from a temporary copy of its output folder, once with a screenshot ([the capture](../images/engine/audio-engine-demo-hud.png)) and once in stress mode for 60 s.
+- Manual check missing: what any of this sounds like (levels, clicks, balance, reverb tone, fades, loop seam) and the MonoGame backend in a run.

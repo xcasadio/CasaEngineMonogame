@@ -1714,7 +1714,7 @@ public sealed class VisualEffectAssetInspectorPanelTests : IDisposable
         }
     }
 
-    // ---- HDR colours (ADR-0390) ---------------------------------------------------------------------------------
+    // ---- HDR colours (ADR-0397) ---------------------------------------------------------------------------------
 
     private static IInspectorProperty<Vector3> KeyValueRow(VisualEffectAssetInspectorPanel panel, int element, VisualEffectProperty property)
         => InspectorAdoptionAssert.Property<Vector3>(panel.Inspector!, $"elements/element{element}/tracks/track_{VisualEffectProperties.GetName(property)}/key0/value");

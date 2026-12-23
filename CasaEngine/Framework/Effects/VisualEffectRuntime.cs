@@ -1534,7 +1534,7 @@ public sealed class VisualEffectRuntime
         return Math.Abs(value - nearest) < 1e-9 ? nearest : Math.Floor(value);
     }
 
-    // ADR-0389: the pivot of the model is the position of the anchor (offset and ground_height included) plus the track, in the axes
+    // ADR-0396: the pivot of the model is the position of the anchor (offset and ground_height included) plus the track, in the axes
     // of the offset; written at every step from the placement the anchor keeps (follow: false included). Neither the scale nor
     // the orientation of the element moves it. Without a placement the element keeps its place, as without the track.
     private void ApplyPosition(ElementState state)
@@ -1592,7 +1592,7 @@ public sealed class VisualEffectRuntime
         ApplyVisible(state);
         if (state.ColorTrack != null)
         {
-            // ADR-0390: the HDR factor of every particle of the element, after the tint of the component.
+            // ADR-0397: the HDR factor of every particle of the element, after the tint of the component.
             Vector4 color = Evaluate(state.ColorTrack, state.ColorMultiplier);
             state.Particles.ColorScale = new Vector3(color.X, color.Y, color.Z);
         }
@@ -1876,7 +1876,7 @@ public sealed class VisualEffectRuntime
             if (RequiresBonePose)
             {
                 // The joint of the bone, or the root of the target without a bone (ADR-0385); the axes from the root or its heading,
-                // the position still from the bone (ADR-0389).
+                // the position still from the bone (ADR-0396).
                 if (!TryReadRigidFrame(world, out position, out rotation, out usedLogicalFallback)
                     || (Axes != EffectAnchorAxes.Bone && !TryReadRootAxes(out rotation)))
                 {
@@ -1981,7 +1981,7 @@ public sealed class VisualEffectRuntime
         }
 
         /// <summary>
-        /// The rigid rotation of the root of the resolved entity (ADR-0389), or only its heading about <see cref="Up"/>: the rotation
+        /// The rigid rotation of the root of the resolved entity (ADR-0396), or only its heading about <see cref="Up"/>: the rotation
         /// about up by the signed angle from the projection of the world forward to the projection of the forward of the root.
         /// False when the root gives no proper rotation, or when a projection is shorter than 1e-6.
         /// </summary>
@@ -2049,7 +2049,7 @@ public sealed class VisualEffectRuntime
         return IsFinite(position) && TryReadRigidRotation(joint, out rotation);
     }
 
-    /// <summary>The heading of <paramref name="rotation"/> about <paramref name="up"/> (a unit vector), ADR-0389.</summary>
+    /// <summary>The heading of <paramref name="rotation"/> about <paramref name="up"/> (a unit vector), ADR-0396.</summary>
     internal static bool TryReduceToHeading(Quaternion rotation, Vector3 up, out Quaternion heading)
     {
         heading = default;

@@ -1411,7 +1411,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
                 Change(ReplaceGradientColorKey(currentGradient, capturedIndex, value, currentKey.Color, currentKey.Intensity), true,
                     () => Selection.Move(colorPrefix, capturedIndex, target));
             }));
-            // ADR-0390: the HDR picker shows the colour times the intensity of the key, and splits an edited value back by its
+            // ADR-0397: the HDR picker shows the colour times the intensity of the key, and splits an edited value back by its
             // largest channel.
             Vector3ColorEditor colorEditor = new(_window, HdrValue(key));
             colorEditor.ValueChanged += (_, updatedValue) =>
@@ -2279,7 +2279,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
     private static ColorGradient AddGradientColorKey(ColorGradient gradient)
     {
         var result = CloneGradient(gradient);
-        // The added key copies the last one, its intensity included (ADR-0390).
+        // The added key copies the last one, its intensity included (ADR-0397).
         ColorGradientKey last = gradient.ColorKeys.Count == 0 ? new ColorGradientKey(1.0f, Color.White) : gradient.ColorKeys[gradient.ColorKeys.Count - 1];
         result.AddColorKey(1.0f, last.Color, last.Intensity);
         return result;
@@ -2365,11 +2365,11 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         return result;
     }
 
-    /// <summary>The value the HDR picker shows for a colour key: its colour times its intensity (ADR-0390).</summary>
+    /// <summary>The value the HDR picker shows for a colour key: its colour times its intensity (ADR-0397).</summary>
     internal static Vector3 HdrValue(ColorGradientKey key) => key.Color.ToVector3() * key.Intensity;
 
     /// <summary>
-    /// Splits an HDR value of the picker into the 8-bit colour and the intensity of a colour key (ADR-0390): the intensity is the
+    /// Splits an HDR value of the picker into the 8-bit colour and the intensity of a colour key (ADR-0397): the intensity is the
     /// largest channel, at least 1, and the colour is the value divided by it, rounded to the nearest 8-bit level. The alpha of
     /// the key is kept. The split is the one form of a value, as the intensity of an HDR picker is derived from the value: a
     /// value whose channels are all 1 or less has the intensity 1, so a key (96, 64, 24) × 2 edited without change becomes
