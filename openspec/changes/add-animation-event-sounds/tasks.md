@@ -45,9 +45,11 @@ Préalable rempli le 2026-12-23 : les questions Q1 à Q12 de `design.md` ont une
 
 ## 3. Événements des clips d'un glTF
 
-- [ ] ⏳ 3.1 Lire et écrire la clé `animation_events` de `SkinnedMeshAsset` (non écrite si vide) ; dans `SkinnedMesh.Initialize`, ajouter ces événements aux clips du modèle par nom (D9), acquérir leurs `.sound` et les rendre dans `Dispose` ; erreur qui nomme modèle et clip pour un nom inconnu. Rédiger l'ADR-0363 (statut Proposed) et l'inscrire dans l'index.
+- [ ] 🧪 3.1 Lire et écrire la clé `animation_events` de `SkinnedMeshAsset` (non écrite si vide) ; dans `SkinnedMesh.Initialize`, ajouter ces événements aux clips du modèle par nom (D9), acquérir leurs `.sound` et les rendre dans `Dispose` ; erreur qui nomme modèle et clip pour un nom inconnu. Rédiger l'ADR-0363 et l'inscrire dans l'index.
 
   Validation : tests : `.model` qui ne référence qu'un glTF (rig CPU des tests) dont le clip reçoit un événement et son son ; fusion avec les événements propres d'un `.skeletonAnim` au même instant ; clip inconnu ; `.model` existant réécrit à l'identique ; `bash Tools/check-docs.sh --strict` ; build `CasaEngine.MonoGame.sln`. Documenter la clé dans `docs/engine/skinned-mesh-animation.md` et le partage préexistant du `RiggedModel` entre deux `.model`.
+
+  État : code, tests (`SkinnedMeshAnimationEventsTests`), ADR-0363 (Accepted) et documentation écrits ; les deux solutions buildent sans erreur ; `check-docs --strict` sans violation. Tests non lancés (même consigne que 2.1). Deux `.model` sur la même géométrie : un clip garde les événements du dernier modèle initialisé, sans cumul (`AnimationClip.ModelEventsSource`). Un son invalide dans `animation_events` écrit une erreur et laisse ce clip sans les événements ajoutés, au lieu de refuser le modèle.
 
 ## 4. Éditeur
 

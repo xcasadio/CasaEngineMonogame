@@ -341,7 +341,7 @@ public sealed class AnimationEventSoundPlaybackTests
         return mesh;
     }
 
-    private static SkinnedMesh CreateSkinnedMesh(AnimationEventKeyframe[] events)
+    internal static SkinnedMesh CreateSkinnedMesh(AnimationEventKeyframe[] events)
     {
         var skeleton = new SkeletonDefinition(
             new[]

@@ -5,7 +5,7 @@
 > **Summary:** How `SkinnedMeshComponent` draws rigid-part characters (vertex colour, meshes without texture), how its animation is played (step interpolation, playback control and the sounds of its events), how a texture region plays a flipbook, how a component or an entity follows a bone, and how its bounds follow the pose.
 > **Code:** `SkinnedMeshComponent`, `SkinnedMeshRendererComponent`, `SkinnedMeshBounds`, `GltfRiggedModelReader`, `skinEffect.fx`, `AnimationClipAsset`, `AnimationInterpolationMode`, `AnimationEventSound`, `AnimationEventSoundPlayer`, `SkinnedMeshTextureFlipbook`, `SkinnedMeshTextureFlipbookJsonSerializer`, `SkinnedTextureFlipbookShaderBinder`, `BoneAttachmentComponent`, `Entity.ParentAttachmentName`
 
-How a `SkinnedMeshComponent` draws a character made of rigid parts (every vertex follows one bone, most meshes without a texture, the colour coming from the vertices) and how its animation is played. Decisions: ADR-0157 (colour and texture), ADR-0158 (step tracks and `.skeletonAnim`), ADR-0159 (playback control and signals), ADR-0350 to ADR-0352 (texture flipbooks), ADR-0353 and ADR-0354 (bone attachments), ADR-0362 (animation event sounds).
+How a `SkinnedMeshComponent` draws a character made of rigid parts (every vertex follows one bone, most meshes without a texture, the colour coming from the vertices) and how its animation is played. Decisions: ADR-0157 (colour and texture), ADR-0158 (step tracks and `.skeletonAnim`), ADR-0159 (playback control and signals), ADR-0350 to ADR-0352 (texture flipbooks), ADR-0353 and ADR-0354 (bone attachments), ADR-0362 (animation event sounds), ADR-0363 (events added by a `.model`).
 
 ## Vertex colour and meshes without texture
 
@@ -66,6 +66,22 @@ An event of a `.skeletonAnim` can carry a `sound` the engine plays itself, with 
 - One update plays an event at most once, even over several loop turns, and within a group only the last crossed sound. `AnimationEventTriggered` is still raised at every crossing, with the `Sound` of the keyframe.
 - Silent: no audio service, a world whose policy is `IsEditorPreview`, a disabled entity, a `.sound` that was not loaded. No exception and no message per update; the event is still signalled.
 - Limits: the crossing rules of the signal apply (interval `(start, end]`, so an event at time 0 never plays: put a start event just after 0; during a cross-fade only the clip that fades out plays its events; a graph or a `Seek` plays none). The position is the one of the update, not of the exact time of the event. A group voice is stopped without fade. The `sound` of a `.anim2d` event is kept by the reader, the writer and the editor, but not played.
+
+### Events added by a `.model`
+
+The clips of a glTF have no events. A `.model` adds events to its clips, glTF or separated, with the key `animation_events` (ADR-0363), without touching the glTF:
+
+```json
+"animation_events": {
+  "Walk": [ { "time_seconds": 0.4, "event_name": "Footstep",
+              "sound": { "sound_asset_id": "<guid>", "bone": "LeftFoot", "group": "feet" } } ]
+}
+```
+
+- Each key is a clip name, each value an array of events in the `.skeletonAnim` format. The key is not written when empty.
+- `SkinnedMesh.Initialize` adds them in a copy of the clip, sorted by time, after the own events of the clip at the same time. The `SkinnedMesh` holds the `.sound` assets they cite and gives them back in `Dispose`.
+- A clip name the model lacks, or an invalid sound, is logged with the model and the clip; the other clips still get their events. A malformed key fails the read of the `.model`.
+- Limit: the clips of a geometry are shared by every `.model` that references it (`RiggedModel.OverrideRuntimeAnimationAssets`, as for the separated clips): the last model initialized gives its events to everyone.
 
 ## Tint and blend mode per component
 
