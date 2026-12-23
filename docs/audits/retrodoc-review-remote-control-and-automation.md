@@ -319,3 +319,8 @@ Rien à signaler hors du système. Remarque interne à S32 : `GameEditor.Remote.
 - H : 2
 - X : 4
 - C : 2
+
+## 8. Défauts ajoutés pendant la vérification des documents
+
+- Origine : la rédaction et la vérification des documents du système (tâche 4.60) n'ont ajouté aucun défaut de code. Cette partie ne porte qu'une précision, consignée selon la décision de l'auteur (`design.md`, D26).
+- Précision de l'audit, X1 : le titre compte « six copies » du refus en mode Play. Le message `The editor is in play mode: call play.stop first.` est écrit sept fois, dans six fichiers : `EditorRemoteEditCommands.cs:338`, `EditorRemoteEntityAssetCommands.cs:43` et `:218`, `EditorRemoteMaterialCommands.cs:268`, `EditorRemoteParticleCommands.cs:280`, `EditorRemoteScreenCommands.cs:71`, `EditorRemoteSoundCommands.cs:348` (recherche `rg` relue à `f041715a5`). La liste de fichiers de X1 porte bien ces sept emplacements. `EditorRemoteAssetCommands.cs:88` porte un huitième refus, avec son propre message. Relevé par la seconde passe du `doc-verifier`.

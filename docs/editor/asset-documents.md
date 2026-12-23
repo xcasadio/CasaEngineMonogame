@@ -91,11 +91,12 @@ A tool that builds entities in code, without a running game, writes a `.world` f
 | Option | Effect |
 |---|---|
 | `--set-texture-sampler <key>=<value>` | edits the opened `.texture`, saves it, and reports `Automation texture edit: <key>=<value read back from the saved file>` |
-| `--set-static-model-material <mesh index>=<material id>` | assigns the material of a mesh of the opened `.staticModel`, saves it, and reports the id read back from the saved file |
+| `--set-static-model-material <mesh index>=<material id>` | assigns the material of a mesh of the opened `.staticModel`, saves it, and reports the id read back from the saved file; the file is restored at the end of the run (next bullet) |
 | `--animation-clip-blend` | switches the opened `.skeletonAnim` to `Mode: Blend` once, and reports `Animation clip blend: blend: done` (or `refused` without a second clip); nothing is saved |
 
-- The edited file is snapshotted as bytes and restored byte for byte at the end of the run.
-- An invalid key, value, index or id writes `[Automation] Failed to update ...`, and the run exits with code 1.
+- The edited file is snapshotted as bytes and restored byte for byte at the end of the run, when the diagnostics file has been written (`GameEditor.RunAutomation`), and the asset is reloaded. This holds with `--keep-open` too: the file is back to its original bytes while the editor stays open.
+- `--keep-open` keeps the editor open after the run and sets no exit code from the outcome ([remote control guide](editor-remote-control.md), D12 of [the review](../audits/retrodoc-review-remote-control-and-automation.md)).
+- An invalid key, value, index or id writes `[Automation] Failed to update ...`, and the run exits with code 1 (without `--keep-open`).
 - A malformed option, with no `=` or an empty side, is ignored when the arguments are parsed, like `--set-material-property` and `--set-particle-property`: the diagnostics then report `<none>` for that edit.
 - Example: `CasaEngine.Editor.exe --project <project.json> --open-asset UI/Sprites/Ui.Menu.ButtonsTexture.texture --set-texture-sampler address_u=Wrap --diagnostics-out diag.txt`.
 
