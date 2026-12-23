@@ -548,8 +548,8 @@ vertex reads a white texel. Its asset is `flipbook_character.model`; both are li
   only, with a yellow bar under it. Its left hand is an attachment that follows the whole of `HandL`, and a child entity,
   a small copy of the character playing `Sway`, names it with `parent_attachment` (ADR-0399, ADR-0400).
 - The left character turns on itself (0.6 radian per second). A third attachment on `HandR` takes its rotation and scale in
-  world space (`AbsoluteRotation`, `AbsoluteScale`, ADR-0356), and a child entity names it: its root is a
-  `StaticSpriteComponent` (`TileSets\player_100.sprite`, scale 0.025) drawn facing the camera (`FaceCamera`, ADR-0357),
+  world space (`AbsoluteRotation`, `AbsoluteScale`, ADR-0402), and a child entity names it: its root is a
+  `StaticSpriteComponent` (`TileSets\player_100.sprite`, scale 0.025) drawn facing the camera (`FaceCamera`, ADR-0403),
   1.6 units above the hand along the up axis of the world. The yellow bar (position only) stays for comparison.
 - Space (or A on a gamepad, action `TextureFlipbook.Toggle`) stops or plays both flipbooks.
 - The text on screen shows the frame (0 to 3) and the current wait of each flipbook, and the `Status` of each attachment

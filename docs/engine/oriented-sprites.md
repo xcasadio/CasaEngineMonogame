@@ -45,7 +45,7 @@ There is no dedicated component: make the sprite a child component of the camera
 
 ## Facing the camera of each view
 
-A sprite that is not a child of a camera can still face it: `"billboard": "FaceCamera"` (`StaticSpriteComponent.Billboard`, `SpriteBillboardMode.FaceCamera`, ADR-0357), like Godot's `SpriteBase3D.billboard`.
+A sprite that is not a child of a camera can still face it: `"billboard": "FaceCamera"` (`StaticSpriteComponent.Billboard`, `SpriteBillboardMode.FaceCamera`, ADR-0403), like Godot's `SpriteBase3D.billboard`.
 
 ```json
 {
@@ -56,7 +56,7 @@ A sprite that is not a child of a camera can still face it: `"billboard": "FaceC
 ```
 
 - When the queue is flushed for a view, the rotation of the world matrix of the sprite is replaced by the world rotation of the camera of that view (the inverse of the rotation of the view matrix); its world position and the lengths of its world axes (its scale) are kept, and the quad and the origin of the sprite are applied in front, as without the mode. With split screen, each view sees the sprite face it.
-- The sprite follows its parents in position: under an entity that turns, or under a bone attachment (ADR-0353, ADR-0356), it moves with them and keeps its orientation on the screen.
+- The sprite follows its parents in position: under an entity that turns, or under a bone attachment (ADR-0399, ADR-0402), it moves with them and keeps its orientation on the screen.
 - Only the drawing changes. `LocalOrientation`, the world matrices, `Position`, the collision bodies and the sort key (the z of the translation of the entry) are those of the component.
 - Every path of the renderer that draws a static sprite uses the facing matrix: the plain draw, the screen texel snap (ADR-0301), whose grid is then computed from the drawn matrix, and the depth draw of a view drawn in two resolutions (ADR-0333).
 - The bounding box in the mode is a cube that holds the quad in any orientation: centred on the world position of the component, of half side the distance from it to the farthest corner of the local box at world scale. A view does not cull a sprite whose own orientation would put it out of the frustum.

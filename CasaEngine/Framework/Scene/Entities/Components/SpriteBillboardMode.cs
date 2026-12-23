@@ -1,7 +1,7 @@
 namespace CasaEngine.Framework.Scene.Entities.Components;
 
 /// <summary>
-/// How a <see cref="StaticSpriteComponent"/> turns toward the camera when it is drawn (ADR-0357), like Godot's
+/// How a <see cref="StaticSpriteComponent"/> turns toward the camera when it is drawn (ADR-0403), like Godot's
 /// <c>SpriteBase3D.billboard</c>. Written in the JSON key <c>billboard</c> by the name of the value.
 /// </summary>
 public enum SpriteBillboardMode

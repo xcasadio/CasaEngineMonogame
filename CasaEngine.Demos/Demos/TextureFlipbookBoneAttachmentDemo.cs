@@ -25,8 +25,8 @@ namespace CasaEngine.Demos.Demos;
 /// <see cref="BoneAttachmentComponent"/> that follows the position of the bone only: the bar keeps hanging straight down. Its left
 /// hand is an attachment that follows the whole bone, and a child entity, a small copy of the character, names it with
 /// <see cref="Entity.ParentAttachmentName"/>: it turns with the arm. The left character also turns on itself; a third attachment on
-/// its right hand takes its rotation and scale in world space (ADR-0356), and a child entity under it carries a sprite drawn facing
-/// the camera (ADR-0357), placed above the hand along the up axis of the world. The right character, a second instance of the same model, loops "Sway" and starts its flipbook
+/// its right hand takes its rotation and scale in world space (ADR-0402), and a child entity under it carries a sprite drawn facing
+/// the camera (ADR-0403), placed above the hand along the up axis of the world. The right character, a second instance of the same model, loops "Sway" and starts its flipbook
 /// later, so the two blink independently.
 /// </summary>
 /// <remarks>
@@ -163,7 +163,7 @@ public class TextureFlipbookBoneAttachmentDemo : Demo
         _leftHand = new BoneAttachmentComponent { Name = LeftHandAttachment, BoneName = "HandL" };
         _first.AddChildComponent(_leftHand);
 
-        // Right hand again: the position of the bone, with the rotation and the scale of the world (ADR-0356); a child entity names it.
+        // Right hand again: the position of the bone, with the rotation and the scale of the world (ADR-0402); a child entity names it.
         _rightHandWorld = new BoneAttachmentComponent
         {
             Name = RightHandWorldAttachment, BoneName = "HandR", FollowRotation = false, FollowScale = false, AbsoluteRotation = true, AbsoluteScale = true,

@@ -6,7 +6,7 @@
 > **Summary:** How `SkinnedMeshComponent` draws rigid-part characters (vertex colour, meshes without texture), how its animation is played (step interpolation and playback control), how a texture region plays a flipbook, how a component or an entity follows a bone, and how its bounds follow the pose.
 > **Code:** `SkinnedMeshComponent`, `SkinnedMeshRendererComponent`, `SkinnedMeshBounds`, `GltfRiggedModelReader`, `skinEffect.fx`, `AnimationClipAsset`, `AnimationInterpolationMode`, `SkinnedMeshTextureFlipbook`, `SkinnedMeshTextureFlipbookJsonSerializer`, `SkinnedTextureFlipbookShaderBinder`, `BoneAttachmentComponent`, `Entity.ParentAttachmentName`
 
-How a `SkinnedMeshComponent` draws a character made of rigid parts (every vertex follows one bone, most meshes without a texture, the colour coming from the vertices) and how its animation is played. Decisions: ADR-0157 (colour and texture), ADR-0158 (step tracks and `.skeletonAnim`), ADR-0159 (playback control and signals), ADR-0396 to ADR-0398 (texture flipbooks), ADR-0399, ADR-0400 and ADR-0356 (bone attachments).
+How a `SkinnedMeshComponent` draws a character made of rigid parts (every vertex follows one bone, most meshes without a texture, the colour coming from the vertices) and how its animation is played. Decisions: ADR-0157 (colour and texture), ADR-0158 (step tracks and `.skeletonAnim`), ADR-0159 (playback control and signals), ADR-0396 to ADR-0398 (texture flipbooks), ADR-0399, ADR-0400 and ADR-0402 (bone attachments).
 
 ## Vertex colour and meshes without texture
 
@@ -133,7 +133,7 @@ A `BoneAttachmentComponent` ("Bone Attachment" in the editor) placed under a `Sk
 
 ### Rotation and scale in world space
 
-`absolute_rotation` and `absolute_scale` (`AbsoluteRotation`, `AbsoluteScale`), `false` by default, like Unreal's `bAbsoluteRotation` and `bAbsoluteScale` (ADR-0356), let the attachment follow the position of the bone while its rotation or its scale is taken in world space: a sprite held in a hand that keeps facing the same way while the character turns, an offset written in world axes.
+`absolute_rotation` and `absolute_scale` (`AbsoluteRotation`, `AbsoluteScale`), `false` by default, like Unreal's `bAbsoluteRotation` and `bAbsoluteScale` (ADR-0402), let the attachment follow the position of the bone while its rotation or its scale is taken in world space: a sprite held in a hand that keeps facing the same way while the character turns, an offset written in world axes.
 
 ```json
 {

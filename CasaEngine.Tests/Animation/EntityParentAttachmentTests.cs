@@ -43,7 +43,7 @@ public class EntityParentAttachmentTests
     [InlineData(3f, 0.01f)]
     public void AChildEntityUnderAWorldAttachment_KeepsItsOffsetAndRotationInWorldAxes_WhileTheCharacterTurns(float yaw, float meshScale)
     {
-        // ADR-0356: the attachment takes its rotation and its scale in world space.
+        // ADR-0402: the attachment takes its rotation and its scale in world space.
         var (world, mesh, child) = Scene("Grip");
         var attachment = Assert.IsType<BoneAttachmentComponent>(Assert.Single(mesh.Children));
         attachment.AbsoluteRotation = true;

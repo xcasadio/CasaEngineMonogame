@@ -44,7 +44,7 @@ Sinon, soit `F` le repère dans lequel la matrice locale est multipliée : `F = 
 
 Le premier commit de code ajoute les tests des scénarios de `scene-component-transform` ; ceux sous un parent échouent sur le code actuel (attendu : la somme des quaternions n'est pas unitaire ; relire après écrire ne rend pas la valeur). Le constat d'échec est noté sous la tâche, puis la correction suit dans la tâche suivante.
 
-ADR-0358 (accesseur d'orientation du monde défini par la matrice du monde sans échelle, chemin exact sans parent).
+ADR-0404 (accesseur d'orientation du monde défini par la matrice du monde sans échelle, chemin exact sans parent).
 
 ## Risks / Trade-offs
 

@@ -1,4 +1,4 @@
-# ADR-0357: A static sprite can face the camera of each view
+# ADR-0403: A static sprite can face the camera of each view
 
 - **Status**: Proposed
 - **Date**: 2026-12-23
@@ -18,7 +18,7 @@ How modern engines do it: Godot `SpriteBase3D.billboard` (`BaseMaterial3D.Billbo
 - The mode is passed with the queue entry. At the flush of each view, on every path that poses `World` for such an entry, the world matrix of the component is rebuilt from the lengths of its axes (scale), the world rotation of the camera of that view (the inverse of the rotation of `frame.View`) and its translation; the quad matrix is applied in front of it. The rotation of the sprite is replaced as a whole: no roll of its own (Q5). The camera is read at the flush, after the updates, so each view sees the sprite face it.
 - An entry that faces the camera and asks for the screen texel snap (ADR-0301) computes its grid from that drawn matrix, not from the chain of its component.
 - The mode changes the drawing only: the transform of the component, its world matrices, its collisions and the sort key (the z of the translation of the entry) are unchanged. Its bounding box becomes the box that holds the quad in any orientation: a cube around the world position of the component, of half side the largest distance from that position to a corner of the quad at world scale (the origin of the sprite can be off its centre), so that no view culls it wrongly.
-- The mode is part of this change (Q6), next to the world rule of the bone attachment (ADR-0356).
+- The mode is part of this change (Q6), next to the world rule of the bone attachment (ADR-0402).
 
 ## Consequences
 
@@ -27,4 +27,4 @@ How modern engines do it: Godot `SpriteBase3D.billboard` (`BaseMaterial3D.Billbo
 - The gizmo of the editor shows the orientation of the component, not the one of the drawing. A mirrored scale (negative axis) is not kept by the mode: the lengths of the axes are used. A fixed-axis mode (Godot `BILLBOARD_FIXED_Y`) and a billboard for 3D models are not done; a mode can be added to the enumeration without changing the format.
 - The rebuild of the matrix at the flush costs a few operations per entry in the mode, and allocates nothing.
 
-See also: ADR-0151, ADR-0301, ADR-0356.
+See also: ADR-0151, ADR-0301, ADR-0402.

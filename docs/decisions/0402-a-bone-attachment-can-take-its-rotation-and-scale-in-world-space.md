@@ -1,4 +1,4 @@
-# ADR-0356: A bone attachment can take its rotation and scale in world space
+# ADR-0402: A bone attachment can take its rotation and scale in world space
 
 - **Status**: Proposed
 - **Date**: 2026-12-23
@@ -6,8 +6,8 @@
 
 ## Context
 
-- `BoneAttachmentComponent` (ADR-0353) reduces the bone transform to the followed channels: with `follow_rotation` false the rotation of the bone is replaced by the identity, with `follow_scale` false its scale is removed (`BoneAttachmentComponent.GetBoneMatrix`). Its three world matrices then multiply by the world matrix of the mesh and by the space of the parent entity (`SceneComponent.ToWorldWithScale`, `ToWorldNoParentScale`). A channel that is not followed keeps the one of the mesh: the rotation and the scale of the mesh and of its whole chain of parents stay in the frame of the attachment.
-- A child entity that names the attachment (ADR-0354) has it as its parent space (`Entity.ParentSpaceComponent`).
+- `BoneAttachmentComponent` (ADR-0399) reduces the bone transform to the followed channels: with `follow_rotation` false the rotation of the bone is replaced by the identity, with `follow_scale` false its scale is removed (`BoneAttachmentComponent.GetBoneMatrix`). Its three world matrices then multiply by the world matrix of the mesh and by the space of the parent entity (`SceneComponent.ToWorldWithScale`, `ToWorldNoParentScale`). A channel that is not followed keeps the one of the mesh: the rotation and the scale of the mesh and of its whole chain of parents stay in the frame of the attachment.
+- A child entity that names the attachment (ADR-0400) has it as its parent space (`Entity.ParentSpaceComponent`).
 - A game that holds an object at a bone of a character that turns (a sprite in a hand) and wants the object to keep a rotation and a scale chosen in world space must cancel the rotation of the character itself on every frame.
 
 How modern engines do it: Unreal `USceneComponent::bAbsoluteRotation` ("If RelativeRotation should be considered relative to the world, rather than the parent"), with `bAbsoluteScale` and `bAbsoluteLocation`; `EAttachmentRule::KeepWorld` only sets the relative transform at the time of the attachment. Unity `PositionConstraint` moves an object to follow its sources, the rotation being the job of a separate `RotationConstraint`. Godot `Node3D.top_level` makes a node ignore the transform of its parent.
@@ -31,4 +31,4 @@ How modern engines do it: Unreal `USceneComponent::bAbsoluteRotation` ("If Relat
 - Limits: the additive `Position`, `Orientation` and `Scale` getters of `SceneComponent` do not compose rotations, so a child of an attachment whose world rotation is not the identity reads a wrong `Position` (the world matrices, used to draw, are right); the decomposed scale of a chain that mixes rotation and non-uniform scale is not exact (shear), only for a scale channel that is not in world space.
 - A world rule on every `SceneComponent` (Unreal's flags on any component, Godot's `top_level`) is not done; it can be proposed when another component needs it.
 
-See also: ADR-0353, ADR-0354, ADR-0357.
+See also: ADR-0399, ADR-0400, ADR-0403.

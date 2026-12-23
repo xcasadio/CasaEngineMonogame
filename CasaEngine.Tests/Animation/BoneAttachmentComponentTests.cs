@@ -204,7 +204,7 @@ public class BoneAttachmentComponentTests
         Assert.False(copy.FollowRotation);
     }
 
-    // ---- ADR-0356: rotation and scale in world space ----
+    // ---- ADR-0402: rotation and scale in world space ----
 
     [Theory]
     [InlineData(0f)]

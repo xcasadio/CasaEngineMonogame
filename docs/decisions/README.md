@@ -369,8 +369,6 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0354](0354-moveby-may-turn-the-entity.md) | MoveBy may turn the entity | Proposed | 2026-12-14 |
 | [ADR-0355](0355-cutscenes-drive-virtual-camera-shots.md) | Cutscenes drive virtual camera shots | Proposed | 2026-12-14 |
 | [ADR-0356](0356-particle-arc-axis-velocity-damping-uniform-size.md) | Particle shape arc and orientation, per-axis start velocity and damping, uniform start size | Proposed | 2026-12-15 |
-| [ADR-0356](0356-a-bone-attachment-can-take-its-rotation-and-scale-in-world-space.md) | A bone attachment can take its rotation and scale in world space | Proposed | 2026-12-23 |
-| [ADR-0357](0357-a-static-sprite-can-face-the-camera-of-each-view.md) | A static sprite can face the camera of each view | Proposed | 2026-12-23 |
 | [ADR-0360](0360-opt-in-clip-anchor-pose.md) | Opt-in clip anchor poses at logic steps | Proposed | 2026-12-16 |
 | [ADR-0361](0361-visual-effects-target-child-entities.md) | Visual effects can target child entities | Proposed | 2026-12-16 |
 | [ADR-0363](0363-entity-assets-persist-child-entities.md) | Entity assets persist child entities | Proposed | 2026-12-16 |
@@ -412,6 +410,8 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0399](0399-a-bone-attachment-component-follows-a-bone-of-its-skinned-mesh.md) | A bone attachment component follows a bone of its skinned mesh | Accepted | 2026-12-23 |
 | [ADR-0400](0400-a-child-entity-can-follow-a-bone-attachment-of-its-parent.md) | A child entity can follow a bone attachment of its parent | Accepted | 2026-12-23 |
 | [ADR-0401](0401-a-cutscene-can-move-an-entity-along-a-timed-path.md) | A cutscene can move an entity along a timed path | Accepted | 2026-12-23 |
+| [ADR-0402](0402-a-bone-attachment-can-take-its-rotation-and-scale-in-world-space.md) | A bone attachment can take its rotation and scale in world space | Proposed | 2026-12-23 |
+| [ADR-0403](0403-a-static-sprite-can-face-the-camera-of-each-view.md) | A static sprite can face the camera of each view | Proposed | 2026-12-23 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 

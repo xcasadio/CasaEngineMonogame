@@ -30,7 +30,7 @@ public enum BoneAttachmentStatus
 /// <c>BoneAttachment3D</c> (ADR-0399): its world matrix is its local matrix, times the bone transform reduced to the followed
 /// channels, times the world matrix of the mesh. What is under it follows it. The position of the bone is always followed;
 /// rotation and scale when <see cref="FollowRotation"/> and <see cref="FollowScale"/> are true (the default), otherwise the
-/// mesh's are kept. With <see cref="AbsoluteRotation"/> or <see cref="AbsoluteScale"/> (ADR-0356), like Unreal's
+/// mesh's are kept. With <see cref="AbsoluteRotation"/> or <see cref="AbsoluteScale"/> (ADR-0402), like Unreal's
 /// <c>bAbsoluteRotation</c> and <c>bAbsoluteScale</c>, the rotation or the scale of the attachment is its local one taken in
 /// world space, while its position stays the one of the bone. The matrices are computed when read and allocate nothing: a
 /// reader in an update that runs before the update of the mesh reads the pose of the previous frame.
@@ -78,7 +78,7 @@ public class BoneAttachmentComponent : SceneComponent
     public bool FollowScale { get; set; } = true;
 
     /// <summary>
-    /// False (default): the world rotation of the attachment comes from the chain (bone, mesh, parents). True (ADR-0356): it
+    /// False (default): the world rotation of the attachment comes from the chain (bone, mesh, parents). True (ADR-0402): it
     /// is <see cref="SceneComponent.LocalOrientation"/> taken in world space; neither the bone, the mesh nor any parent
     /// turns it. The position is not changed, and <see cref="FollowRotation"/> keeps setting the frame of the local offset.
     /// </summary>
@@ -86,7 +86,7 @@ public class BoneAttachmentComponent : SceneComponent
     public bool AbsoluteRotation { get; set; }
 
     /// <summary>
-    /// False (default): the world scale of the attachment comes from the chain (bone, mesh, parents). True (ADR-0356): it is
+    /// False (default): the world scale of the attachment comes from the chain (bone, mesh, parents). True (ADR-0402): it is
     /// <see cref="SceneComponent.LocalScale"/> taken in world space; neither the bone, the mesh nor any parent scales it.
     /// The position is not changed, and <see cref="FollowScale"/> keeps setting the frame of the local offset.
     /// </summary>
@@ -174,7 +174,7 @@ public class BoneAttachmentComponent : SceneComponent
         => ComposeWorldMatrixNoScale(LocalTransform.LocalMatrixNoScale * GetBoneMatrix(withScale: false));
 
     /// <summary>
-    /// The world rotation under the world rule (ADR-0356): the local one in world space, or the rotation of the chain without
+    /// The world rotation under the world rule (ADR-0402): the local one in world space, or the rotation of the chain without
     /// scale, a pure rotation whose decomposition is exact.
     /// </summary>
     private Quaternion WorldRotation()

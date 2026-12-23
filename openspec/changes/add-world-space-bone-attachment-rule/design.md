@@ -33,7 +33,7 @@ Deux propriétés sérialisées de `BoneAttachmentComponent`, fausses par défau
 - Alternative (a) : une énumération par canal (`Bone`, `Model`, `World`) qui remplace `follow_rotation` et `follow_scale`. Plus lisible, mais elle change le format d'un composant tout juste fusionné et demande une migration des clés existantes. Écartée.
 - Alternative (b) : les drapeaux sur `SceneComponent` pour tout composant. Plus général, mais touche le calcul des matrices de tous les composants, chemin chaud, et l'accesseur `Orientation` (défaut traité à part). Écartée pour ce changement, reprise en Q1.
 
-ADR-0356.
+ADR-0402.
 
 ### 2. Calcul des matrices sous la règle du monde
 
@@ -55,11 +55,11 @@ Une propriété `Billboard` de `StaticSpriteComponent`, énumération `SpriteBil
 
 La clé de tri garde la translation de la matrice (`SpriteRendererComponent.cs:816-817`) : inchangée. Les collisions lisent la transformation du composant (`StaticSpriteComponent.cs:352`, `:627`) : inchangées. La boîte englobante d'un sprite face à la caméra devient un cube qui contient le quad dans toute orientation (autour de la position du monde du composant, de demi-côté la plus grande distance de cette position à un coin du quad à l'échelle du monde, l'origine du sprite pouvant être hors de son centre ; précision de la tâche 1.2), pour que l'élimination par vue ne l'écarte pas.
 
-ADR-0357.
+ADR-0403.
 
 ### 4. Ordre de mise à jour
 
-Inchangé : les matrices sont calculées à la lecture ; une lecture faite avant la mise à jour du modèle lit la pose de l'image précédente (ADR-0353). La rotation de la caméra est lue au vidage, après les mises à jour.
+Inchangé : les matrices sont calculées à la lecture ; une lecture faite avant la mise à jour du modèle lit la pose de l'image précédente (ADR-0399). La rotation de la caméra est lue au vidage, après les mises à jour.
 
 ## Risks / Trade-offs
 

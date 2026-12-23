@@ -108,7 +108,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     public SpriteEffects SpriteEffect { get; set; }
 
     /// <summary>
-    /// How the sprite turns toward the camera when drawn (ADR-0357). <see cref="SpriteBillboardMode.None"/> (the default)
+    /// How the sprite turns toward the camera when drawn (ADR-0403). <see cref="SpriteBillboardMode.None"/> (the default)
     /// draws it with its world transform; <see cref="SpriteBillboardMode.FaceCamera"/> draws it, in each view, with the
     /// rotation of the camera of that view, its world position and scale kept. Only the drawing changes: the transform, the
     /// collisions and the sort key of the component do not. Its bounding box then holds the quad in any orientation.
@@ -390,7 +390,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     }
 
     /// <summary>
-    /// The box that holds <paramref name="local"/> in any orientation about the origin of <paramref name="world"/> (ADR-0357):
+    /// The box that holds <paramref name="local"/> in any orientation about the origin of <paramref name="world"/> (ADR-0403):
     /// a cube around the world position, of half side the largest distance from the origin to a corner of the local box
     /// scaled by the lengths of the world axes.
     /// </summary>
@@ -421,7 +421,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     /// Queues the sprite on the renderer, placed by the world transform of this component: position, orientation and
     /// scale, parents included (ADR-0151). A sprite sorted by a <see cref="DepthSortable2DComponent"/> goes through its
     /// sort key; any other goes through the z of its transform, then its draw order. In <see cref="SpriteBillboardMode.FaceCamera"/>
-    /// the renderer replaces the rotation by the one of the camera of each view at its flush (ADR-0357).
+    /// the renderer replaces the rotation by the one of the camera of each view at its flush (ADR-0403).
     /// </summary>
     internal void Submit(Rectangle scissorRectangle)
     {
