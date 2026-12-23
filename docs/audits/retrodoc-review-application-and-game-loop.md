@@ -397,3 +397,41 @@ Aucune relevée à la lecture. J'ai cherché ce qui avance par frame plutôt qu'
 - Hypothèses PSX (H) : 0
 - Doublons constatés (X) : 5
 - Doublons candidats (C) : 1
+- Défauts ajoutés le 2026-12-23, partie 8 (D23 à D24) : 2 (2 questions)
+- Défaut ajouté le 2026-12-23, partie 8 (D25) : 1 (1 mineur)
+
+## 8. Défauts ajoutés pendant la vérification des documents
+
+- Origine : défauts de code trouvés pendant la rédaction et la vérification des documents du système (tâche 4.2), absents des parties 1 à 3. Ils sont consignés ici sur décision de l'auteur (`design.md`, D26).
+- Méthode : chaque entrée vient du rapport d'un agent `doc-verifier` en opus, en lecture seule, qui en a relu la preuve dans le code à `fef8d7e74`. Le coordinateur l'a recopiée sans en changer le fond. Aucun build ni test n'a été lancé pour cet ajout.
+
+### D23 — `VirtualResolution.Mode` accepte peut-être une valeur numérique
+- Gravité : question (dépend du comportement de Newtonsoft et de .NET, qu'aucun test du dépôt ne prouve)
+- Fichier : `CasaEngine/Framework/Configuration/Project/ProjectSettingsHelper.cs:88-89`
+- Symbole : `ProjectSettingsHelper.ReadVirtualResolution`
+- Preuve : `string modeName = (string)declaration["Mode"];` puis `Enum.TryParse(modeName, ignoreCase: false, out mode) && Enum.IsDefined(mode)`. Aucun test d'absence de nombre. `ReadAudioBackend`, lui, écarte les nombres exprès (`&& !int.TryParse(value, out _)`, ligne 222).
+- Faits : les deux lectures d'enum du même fichier ne suivent pas la même règle. `rg` ne trouve dans `CasaEngine.Tests/Configuration` aucun test d'un `Mode` numérique.
+- Hypothèses : le cast `(string)` d'un `JValue` entier renvoie peut-être `"1"`, et `Enum.TryParse` accepte peut-être une chaîne numérique. Dans ce cas, `"Mode": 1` ou `"Mode": "1"` se chargerait en `BufferedIntegerFit`, sans erreur. Je n'ai vérifié ni l'un ni l'autre.
+
+### D24 — SandBoxGame dépend de D2 pour installer son premier monde
+- Gravité : question (couplage latent : corriger D2 casserait ce sample)
+- Fichier : `Projects/SandBoxGame/SandBoxGame.cs:47, 109`, `CasaEngine/Framework/Application/GameManager.cs:117-124, 603`
+- Symbole : `SandBoxGame.LoadContent`, `GameManager.EndLoadContent`
+- Preuve : `GameManager.SetWorldToLoad(world)` (ligne 47) vient avant `base.LoadContent()` (ligne 109). `EndLoadContent` ne demande `FirstWorldLoaded` que si `CurrentWorld == null`.
+- Faits : si `SetWorldToLoad(World)` différait vraiment le changement, comme le veut ADR-0293, `EndLoadContent` verrait un monde courant nul. Il lèverait alors « FirstWorldLoaded is undefined », ou mettrait un nom en attente qui retomberait dans D1.
+- Hypothèses : je n'ai pas lu le fichier de projet utilisé par SandBoxGame.
+
+### D25 — SandBoxGame charge son monde deux fois
+- Gravité : mineur (sample seulement ; un second `World.LoadContent` recrée le contexte physique et rejoue l'initialisation)
+- Fichier : `Projects/SandBoxGame/SandBoxGame.cs:111`, `CasaEngine/Framework/Application/GameManager.cs:184-195, 603-604`
+- Symbole : `SandBoxGame.LoadContent`, `GameManager.UpdateWorld`, `World.LoadContent(CasaEngineGame)`
+- Preuve :
+  - `SandBoxGame.cs:47` : `GameManager.SetWorldToLoad(world);`, qui met `_isNewWorld = true` (`GameManager.cs:604`) ;
+  - `SandBoxGame.cs:111` : `world.LoadContent(this);`, après `base.LoadContent()` ;
+  - au premier `UpdateWorld`, `if (_isNewWorld) { … CurrentWorld.LoadContent(_game); … CurrentWorld.BeginPlay(); }` (`GameManager.cs:184-203`).
+- Faits :
+  - `World.LoadContent(CasaEngineGame)` (`World.cs:562-567`) n'a aucune garde ;
+  - `InitializePhysicsWorldContext` libère puis recrée le contexte physique (`World.cs:569-573`) ;
+  - `LoadContent(bool)` rappelle `LoadPlayerStartupSettings`, `InternalAddEntities`, `InitializePlayerControllers` et `CreateGameplayProxy` (`World.cs:586-619`).
+  - Le défaut est déjà décrit hors des revues de la rétrodocumentation (`docs/audits/analysis-component-lifecycle.md`, L52), mais il n'est dans aucun `retrodoc-review-*.md`.
+- Hypothèses : je n'ai lu ni ce qu'un second `InitializePlayerControllers` ou un second `InternalAddEntities` produit sur les données de SandBoxGame, ni le fichier de projet de SandBoxGame. Le sample n'a pas été lancé.

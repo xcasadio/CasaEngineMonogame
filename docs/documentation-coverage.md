@@ -14,7 +14,7 @@ Living tracker of the documentation of CasaEngine: one row per system, updated i
 
 | Id | System | Slug | Implementation | Engine guide | Editor guide | Architecture | Tutorial | Verification | Spec | PSX imitation | Review audit | Manual screenshots to take | Known limits |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| S01 | Application and game loop | `application-and-game-loop` | in use | missing | n/a | missing | n/a |  | — | none | [review](audits/retrodoc-review-application-and-game-loop.md) | — | — |
+| S01 | Application and game loop | `application-and-game-loop` | in use | verified | n/a | verified | n/a | code, build, tests, manual check missing | — | none | [review](audits/retrodoc-review-application-and-game-loop.md) | — | A world requested by instance after a name is cleared and the name stays pending (D1); SetWorldToLoad(World) is not deferred (D2); an unknown world name clears the current world then throws every frame (D3); Update and Draw allocate every frame (D4); the FINAL configuration does not compile (D10). MonoGame behaviour was not read. |
 | S02 | World, scene, entities and components | `world-and-entities` | in use | incomplete | missing | incomplete | missing |  | — | suspected | [review](audits/retrodoc-review-world-and-entities.md) | — | incomplete-implementation markers (audit, section 6.2) |
 | S03 | Cameras and views | `cameras-and-views` | in use | incomplete | n/a | missing | n/a |  | — | established | [review](audits/retrodoc-review-cameras-and-views.md) | — | incomplete-implementation markers (audit, section 6.2) |
 | S04 | Input | `input` | in use | incomplete | n/a | missing | n/a |  | — | suspected | [review](audits/retrodoc-review-input.md) | — | — |
@@ -80,6 +80,11 @@ S27 and S34 are reviewed for PSX imitations and duplicates only; they receive no
 ## Existing documents by system
 
 The 114 documents that existed on 2026-12-22, with their `Status` header and the role proposed by the audit annex [audits/retrodoc-audit-existing-docs.md](audits/retrodoc-audit-existing-docs.md). The task of each system confirms the role when it reads the document in full. S01, S13, S27, S31 and S34 had no document.
+
+### S01 — Application and game loop
+
+- [engine/application-and-game-loop.md](engine/application-and-game-loop.md) — Implemented, guide (written by the retrodocumentation).
+- [architecture/application-and-game-loop.md](architecture/application-and-game-loop.md) — Implemented, architecture (written by the retrodocumentation).
 
 ### S02 — World, scene, entities and components
 
