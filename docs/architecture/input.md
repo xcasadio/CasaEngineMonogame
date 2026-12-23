@@ -89,7 +89,8 @@ CodeGraph was not used for this document; the lists above come from `rg` and fro
 - **`InputRouter`.** Created once with the game; its tables (`_playerViews`, `_viewInputs`, `_previousMouseStatesByView`) live as long as the game. `UnregisterViewInput` clears the router state that names the view and the previous mouse state of the view.
 - **Window source.** Subscribes to `Window.TextInput`, `KeyDown`, `KeyUp` and `FileDrop` the first time it is read, and re-subscribes if `getWindow` returns another window (`EnsureWindowSubscription`). It has no `Dispose`; it never unsubscribes at the end of the game.
 - **Mappings.** `InputMapping` objects are owned by whoever creates them. The `InputMappingManager` only holds references; a script that adds mappings removes them itself (`ScriptSign.OnEndPlay`). A `ButtonsMapping` loaded with `LoadCopy` belongs to the code that loaded it.
-- **`PlayerInput`.** Created with the player controller; it holds references to the managers and a function that returns the router, so a router set after its creation is seen.
+- **Input sequences.** The recognizers live as long as the copies of `PlayerInputMappings` (`Load` to `Clear`). They forget their progress on each update where the last `PlayerInput` built for the player may not read actions, or where `InputComponent.IsWindowActive` returns false. The game sets that function to its own window (`CasaEngineGame.Initialize`), and the editor replaces it by its own (`GameEditor`).
+- **`PlayerInput`.** Created with the player controller, it registers itself in `PlayerInputMappings`, which keeps one per player until `Clear`; it holds references to the managers and a function that returns the router, so a router set after its creation is seen.
 
 ## Update and render order
 

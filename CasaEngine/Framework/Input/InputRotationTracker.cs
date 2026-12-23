@@ -9,10 +9,12 @@ internal sealed class InputRotationTracker
     // The most turns a rotation needs: its largest angle by turns of 45 degrees.
     private const int Capacity = InputSequenceValidator.MaxDegrees / InputSequenceValidator.DegreesStep;
 
-    private readonly InputMapping _up;
-    private readonly InputMapping _down;
-    private readonly InputMapping _left;
-    private readonly InputMapping _right;
+    // Whether each action is held, and the place of the four directions in it.
+    private readonly bool[] _isHeld;
+    private readonly int _up;
+    private readonly int _down;
+    private readonly int _left;
+    private readonly int _right;
 
     // A ring of the last turns, all in the same sense: their size in eighths, and when the direction before was left.
     private readonly int[] _sizes = new int[Capacity];
@@ -24,8 +26,9 @@ internal sealed class InputRotationTracker
     private int _direction = -1;
     private double _leftAt = double.NaN;
 
-    public InputRotationTracker(InputMapping up, InputMapping down, InputMapping left, InputMapping right)
+    public InputRotationTracker(bool[] isHeld, int up, int down, int left, int right)
     {
+        _isHeld = isHeld;
         _up = up;
         _down = down;
         _left = left;
@@ -34,6 +37,14 @@ internal sealed class InputRotationTracker
 
     /// <summary>The number of turns seen since the start. It names the last one.</summary>
     public long TurnCount { get; private set; }
+
+    /// <summary>Starts again, as if no direction had been seen.</summary>
+    public void Forget()
+    {
+        _count = 0;
+        _direction = -1;
+        _leftAt = double.NaN;
+    }
 
     /// <returns>True when the direction turned on this update.</returns>
     public bool Update(double now)
@@ -114,8 +125,8 @@ internal sealed class InputRotationTracker
 
     private int ReadDirection()
     {
-        int x = (_right.Pressed ? 1 : 0) - (_left.Pressed ? 1 : 0);
-        int y = (_up.Pressed ? 1 : 0) - (_down.Pressed ? 1 : 0);
+        int x = (_isHeld[_right] ? 1 : 0) - (_isHeld[_left] ? 1 : 0);
+        int y = (_isHeld[_up] ? 1 : 0) - (_isHeld[_down] ? 1 : 0);
         return (x, y) switch
         {
             (0, 1) => 0,

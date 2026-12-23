@@ -26,12 +26,12 @@ public class InputSequenceTests
 
     private static readonly InputSequence RightAttack = new("RightAttack", new[] { InputSequenceStep.Press("Right"), InputSequenceStep.Press("Attack", 0.2f) });
 
-    private sealed class NoKeyboard : IKeyboardStateProvider
+    internal sealed class NoKeyboard : IKeyboardStateProvider
     {
         public KeyboardState GetState() => new();
     }
 
-    private sealed class NoMouse : IMouseStateProvider
+    internal sealed class NoMouse : IMouseStateProvider
     {
         public MouseState GetState() => new();
     }

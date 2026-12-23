@@ -556,7 +556,7 @@ public class CasaEngineGame : Game, IObservableUpdate
         SpriteRendererComponent = new SpriteRendererComponent(this);
         ParticleRendererComponent = new ParticleRendererComponent(this);
         LensFlareRendererComponent = new LensFlareRendererComponent(this);
-        InputComponent = new InputComponent(this);
+        InputComponent = new InputComponent(this) { IsWindowActive = () => IsActive };
         ViewBackgroundRendererComponent = new ViewBackgroundRendererComponent(this);
         MeshRendererComponent = new StaticMeshRendererComponent(this) { ViewBackgroundRenderer = ViewBackgroundRendererComponent };
         SkinnedMeshRendererComponent = new SkinnedMeshRendererComponent(this);

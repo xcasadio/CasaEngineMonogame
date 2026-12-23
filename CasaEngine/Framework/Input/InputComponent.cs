@@ -30,6 +30,12 @@ public class InputComponent : GameComponent
     /// </summary>
     public InputRouter InputRouter { get; set; }
 
+    /// <summary>
+    /// Tells whether the window that receives the input is active, read at each update. While it is not, the input sequences in
+    /// progress and the presses not taken are forgotten (ADR-0400). Null counts as always active. The host of the window sets it.
+    /// </summary>
+    public Func<bool> IsWindowActive { get; set; }
+
     public InputComponent(Game game)
         : base(game)
     {
@@ -107,7 +113,7 @@ public class InputComponent : GameComponent
 
         _axisManager.Update(KeyboardManager, MouseManager, GamePadManager, elapsedTime);
         InputMappingManager.Update(KeyboardManager, MouseManager, GamePadManager);
-        PlayerInputMappings.Update(KeyboardManager, MouseManager, GamePadManager, gameTime.ElapsedGameTime.TotalSeconds);
+        PlayerInputMappings.Update(KeyboardManager, MouseManager, GamePadManager, gameTime.ElapsedGameTime.TotalSeconds, IsWindowActive?.Invoke() ?? true);
 
         base.Update(gameTime);
     }

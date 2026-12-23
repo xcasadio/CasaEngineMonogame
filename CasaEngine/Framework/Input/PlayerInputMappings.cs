@@ -18,6 +18,9 @@ public sealed class PlayerInputMappings
     private ButtonsMapping[] _copies = Array.Empty<ButtonsMapping>();
     private InputSequenceRecognizer[] _recognizers = Array.Empty<InputSequenceRecognizer>();
 
+    // The facade of each player, which knows whether that player may read input now. Null: nobody closes it.
+    private readonly PlayerInput[] _facades = new PlayerInput[PlayerCount];
+
     // Seconds of real time since the start, for the times of the input sequences (ADR-0400).
     private double _now;
 
@@ -80,6 +83,17 @@ public sealed class PlayerInputMappings
     {
         _copies = Array.Empty<ButtonsMapping>();
         _recognizers = Array.Empty<InputSequenceRecognizer>();
+        Array.Clear(_facades);
+    }
+
+    /// <summary>The last facade built for a player decides when its input is closed.</summary>
+    internal void Register(PlayerInput facade)
+    {
+        int index = (int)facade.PlayerIndex;
+        if (index >= 0 && index < _facades.Length)
+        {
+            _facades[index] = facade;
+        }
     }
 
     /// <summary>The action of that name in the copy of a player (exact, ordinal match). False when there is none.</summary>
@@ -116,8 +130,23 @@ public sealed class PlayerInputMappings
         return false;
     }
 
+    /// <summary>See <see cref="PlayerInput.TryConsumeAction"/>.</summary>
+    /// <param name="isKnown">False when the mapping of the player has neither an action nor a sequence of this name.</param>
+    internal bool TryConsume(PlayerIndex player, string name, float withinSeconds, out bool isKnown)
+    {
+        int index = (int)player;
+        if (index >= 0 && index < _recognizers.Length)
+        {
+            return _recognizers[index].TryTake(name, withinSeconds, out isKnown);
+        }
+
+        isKnown = false;
+        return false;
+    }
+
     /// <param name="elapsedSeconds">The real time since the last update, without the time scale of the game.</param>
-    internal void Update(KeyboardManager keyboardManager, MouseManager mouseManager, GamePadManager gamePadManager, double elapsedSeconds)
+    /// <param name="isWindowActive">False forgets the sequences in progress and the presses not taken of every player.</param>
+    internal void Update(KeyboardManager keyboardManager, MouseManager mouseManager, GamePadManager gamePadManager, double elapsedSeconds, bool isWindowActive = true)
     {
         _now += elapsedSeconds;
         for (int player = 0; player < _copies.Length; player++)
@@ -128,7 +157,14 @@ public sealed class PlayerInputMappings
                 actions[i].Update(keyboardManager, mouseManager, gamePadManager);
             }
 
-            _recognizers[player].Update(_now);
+            if (isWindowActive && _facades[player] is null or { CanReadActions: true })
+            {
+                _recognizers[player].Update(_now);
+            }
+            else
+            {
+                _recognizers[player].Forget();
+            }
         }
     }
 

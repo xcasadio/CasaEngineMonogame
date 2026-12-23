@@ -36,7 +36,6 @@ public sealed class PlayerInput
             () => inputComponent.InputRouter,
             inputComponent.PlayerInputMappings)
     {
-        ArgumentNullException.ThrowIfNull(playerController);
     }
 
     internal PlayerInput(
@@ -48,6 +47,7 @@ public sealed class PlayerInput
         Func<InputRouter> inputRouterAccessor,
         PlayerInputMappings playerInputMappings = null)
     {
+        ArgumentNullException.ThrowIfNull(playerController);
         _playerController = playerController;
         _keyboardManager = keyboardManager;
         _mouseManager = mouseManager;
@@ -55,6 +55,7 @@ public sealed class PlayerInput
         _inputMappingManager = inputMappingManager;
         _inputRouterAccessor = inputRouterAccessor;
         _playerInputMappings = playerInputMappings;
+        _playerInputMappings?.Register(this);
     }
 
     private static InputComponent RequireInputComponent(InputComponent inputComponent)
@@ -203,6 +204,46 @@ public sealed class PlayerInput
     /// <exception cref="InvalidOperationException">No action has this name.</exception>
     public float GetActionValue(string name) => ReadAction(name).Value;
 
+    /// <summary>
+    /// Takes the last press of an action of this player, or the last completion of one of its input sequences (ADR-0400), when it
+    /// is recent and nobody took it. The same press then cannot be taken again: neither by its action, nor by another sequence
+    /// that it ended. Ask for the most important one first. The other reads do not see what was taken. Allocates nothing.
+    /// </summary>
+    /// <param name="withinSeconds">How old the press may be, in seconds of real time. 0 accepts the last input update only.</param>
+    /// <returns>False when there is nothing to take, and while this player may not read input.</returns>
+    /// <exception cref="InvalidOperationException">The input mapping of the players declares neither an action nor a sequence of
+    /// this name. The presses of the shared <see cref="InputMappingManager"/> have no time.</exception>
+    public bool TryConsumeAction(string name, float withinSeconds)
+    {
+        if (!(withinSeconds >= 0f))
+        {
+            throw new ArgumentOutOfRangeException(nameof(withinSeconds), withinSeconds, "The time must be 0 or more.");
+        }
+
+        if (!CanReadActions)
+        {
+            return false;
+        }
+
+        bool isKnown = false;
+        if (_playerInputMappings != null && _playerInputMappings.TryConsume(PlayerIndex, name, withinSeconds, out isKnown))
+        {
+            return true;
+        }
+
+        if (isKnown)
+        {
+            return false;
+        }
+
+        throw new InvalidOperationException(_inputMappingManager.TryGet(name, out _)
+            ? $"Input: '{name}' is an action of the shared list, whose presses have no time. Declare it in the player input mapping to take it."
+            : $"Input: the player input mapping has no action and no sequence named '{name}'.");
+    }
+
+    /// <summary>True when the gates of this player let it read actions now.</summary>
+    internal bool CanReadActions => IsInputEnabled && (IsKeyboardAvailable || IsGamePadConnected);
+
     private readonly record struct ActionReading(bool IsPressed, bool IsJustPressed, float Value)
     {
         public ActionReading(InputMapping action)
@@ -214,7 +255,7 @@ public sealed class PlayerInput
     // Nothing is pressed when the gates of this player are closed. The name is then not checked.
     private ActionReading ReadAction(string name)
     {
-        if (!IsInputEnabled || !IsKeyboardAvailable && !IsGamePadConnected)
+        if (!CanReadActions)
         {
             return default;
         }

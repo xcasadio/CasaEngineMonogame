@@ -4,7 +4,7 @@
 > **Verified against:** `79cbd6571` and the changes that follow it
 > **Verification:** code, build, tests
 > **Summary:** Double taps, directions followed by a button, rotations and repeated presses, declared in a `.buttonsMapping`. The engine recognizes them for each player, and the game reads them by name like an action.
-> **Code:** `CasaEngine/Framework/Input/` (`InputSequence.cs`, `InputSequenceReader.cs`, `InputSequenceValidator.cs`, `InputSequenceRecognizer.cs`, `InputRotationTracker.cs`, `PlayerInputMappings.cs`, `PlayerInput.cs`, `ButtonsMapping.cs`)
+> **Code:** `CasaEngine/Framework/Input/` (`InputSequence.cs`, `InputSequenceReader.cs`, `InputSequenceValidator.cs`, `InputSequenceRecognizer.cs`, `InputRotationTracker.cs`, `PlayerInputMappings.cs`, `PlayerInput.cs` (`TryConsumeAction`), `InputComponent.cs` (`IsWindowActive`), `ButtonsMapping.cs`)
 
 Decision: [ADR-0400](../decisions/0400-input-sequences-are-declared-in-the-mapping-of-the-players.md).
 
@@ -29,6 +29,35 @@ if (input.IsActionJustPressed("Dash"))
 | `GetButtonState(name)` | the three together, in a new object at each call |
 
 The actions keep their own state: the press that completes a sequence is still a press of its action.
+
+## Taking a press
+
+A press often ends several things at once: `FireballRight`, `DashAttack` and `Attack` itself. The game decides which one wins by asking in order, and the first one taken uses the press:
+
+```csharp
+if (input.TryConsumeAction("FireballRight", 0.1f)) { /* ... */ }
+else if (input.TryConsumeAction("Attack", 0.1f)) { /* ... */ }
+```
+
+`TryConsumeAction(name, withinSeconds)` accepts an action or a sequence of the player mapping, pressed or completed at most that long ago. A press made a little before the character can act is then not lost.
+
+- A press is taken once. Taking a sequence takes its last press: its action, and the other sequences that this press ended, cannot be taken any more. Taking the action does the same to them.
+- Taking a sequence does not touch the progress of the others, and `IsActionPressed` and `IsActionJustPressed` do not see what was taken.
+- A time of 0 accepts the last input update only. The time is real time, like the limits of the sequences.
+- A sequence ended by a rotation has no last press: only itself is taken.
+- A name that the player mapping does not have throws, even when the shared list has it: the presses of the shared list have no time.
+
+## Pause, menus and focus
+
+The engine forgets the sequences in progress and the presses not taken of a player when:
+
+- `PlayerController.IsInputEnable` is `false`;
+- the player can read neither the keyboard nor a gamepad (the interface holds the keyboard and no pad is connected);
+- the window is not active, for every player.
+
+When the input comes back, an action already held counts only once released and pressed again. The button that closed a menu does not make the character jump.
+
+**Set `IsInputEnable` to `false` in a pause menu.** A time scale of 0 is not enough: it also serves hit stops, so it stops nothing here. When a gamepad is connected, an interface that holds the keyboard does not close the input either ([player-input.md](player-input.md#limitations)).
 
 ## Configuration
 
@@ -88,6 +117,7 @@ The direction has eight positions, read from the four actions of `directions`; t
 
 - The devices are read once per update. At 30 updates per second a press may be dated 33 ms late, so use limits of 0.1 s or more, and expect different results between frame rates only within one update of a limit.
 - An analog action that trembles around its threshold can count several presses. For a stick, use half axes in `additional_bindings`: they have a release threshold.
+- The `PlayerInput` built last for a player tells whether that player's input is closed. Build it after `PlayerInputMappings.Load`: `Clear` forgets it. A world does this by itself.
 - The keyboard is shared: a sequence made on it is recognized for the four players, as any action.
 - Two sequences with the same start cannot wait for each other. If the short one must not start first, its action has to be one that the longer one can interrupt.
 

@@ -1323,6 +1323,9 @@ public partial class GameEditor : Game, IObservableUpdate
         _editorRuntime.GameManager.WorldLoaded += OnAutomationWorldLoaded;
 
         _editorRuntime.InitializeHost();
+
+        // The input comes from the window of the editor: the hosted game has no window of its own.
+        _editorRuntime.InputComponent.IsWindowActive = () => IsActive;
         if (_editorRuntime.AudioSystemComponent is { } editorAudio)
         {
             // ADR-0040: the editor runtime starts without a project; its mute follows every project opened later.

@@ -42,17 +42,24 @@ internal sealed class InputSequenceRig
         Mappings.Load(() => Mapping(sequences));
         for (int player = 0; player < Controllers.Length; player++)
         {
-            Controllers[player] = new PlayerController { Player = new LocalPlayer { ControllerId = (PlayerIndex)player } };
-            Players[player] = new PlayerInput(Controllers[player], _keyboard, _mouse, _gamePads, Shared, () => null!, Mappings);
+            CreateFacade(player);
         }
 
         Step();
+    }
+
+    /// <summary>What a world does for a player when it begins play.</summary>
+    public void CreateFacade(int player)
+    {
+        Controllers[player] = new PlayerController { Player = new LocalPlayer { ControllerId = (PlayerIndex)player } };
+        Players[player] = new PlayerInput(Controllers[player], _keyboard, _mouse, _gamePads, Shared, () => null!, Mappings);
     }
 
     public InputMappingManager Shared { get; }
     public PlayerInputMappings Mappings { get; }
     public PlayerController[] Controllers { get; } = new PlayerController[4];
     public PlayerInput[] Players { get; } = new PlayerInput[4];
+    public bool IsWindowActive { get; set; } = true;
     public PlayerInput Input => Players[0];
     public Buttons[] Held => _pads.Held;
 
@@ -74,7 +81,7 @@ internal sealed class InputSequenceRig
         _gamePads.Update(_pads, (float)_step);
         _keyboard.Update(new KeyboardState());
         Shared.Update(_keyboard, _mouse, _gamePads);
-        Mappings.Update(_keyboard, _mouse, _gamePads, _step);
+        Mappings.Update(_keyboard, _mouse, _gamePads, _step, IsWindowActive);
     }
 
     public void Hold(Buttons buttons, double seconds)

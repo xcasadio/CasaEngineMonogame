@@ -16,21 +16,32 @@ internal sealed class InputSequenceRecognizer
     private readonly InputMapping[] _actions;
     private readonly SequenceState[] _sequences;
 
-    // The state of each action on the last update, and whether it went down on this one.
-    private readonly bool[] _wasPressed;
+    // Whether each action is held, and whether it went down on this update. An ignored action was already held when the reading
+    // started: it counts as released until it really is.
+    private readonly bool[] _isHeld;
+    private readonly bool[] _isIgnored;
     private readonly bool[] _wentDown;
+
+    // For each action: the number of its presses, when the last one was, and the last one that was taken.
+    private readonly long[] _pressCount;
+    private readonly double[] _pressedAt;
+    private readonly long[] _takenPress;
 
     private readonly InputRotationTracker _rotation;
 
-    // The first update only takes note of the actions already held: they are not presses.
     private bool _isStarting = true;
+    private double _now;
 
     /// <param name="mapping">A valid mapping, see <see cref="InputSequenceValidator"/>.</param>
     public InputSequenceRecognizer(ButtonsMapping mapping)
     {
         _actions = mapping.Buttons.ToArray();
-        _wasPressed = new bool[_actions.Length];
+        _isHeld = new bool[_actions.Length];
+        _isIgnored = new bool[_actions.Length];
         _wentDown = new bool[_actions.Length];
+        _pressCount = new long[_actions.Length];
+        _pressedAt = new double[_actions.Length];
+        _takenPress = new long[_actions.Length];
         _sequences = new SequenceState[mapping.Sequences.Count];
         for (int i = 0; i < _sequences.Length; i++)
         {
@@ -40,23 +51,32 @@ internal sealed class InputSequenceRecognizer
         if (mapping.Directions is { } directions)
         {
             _rotation = new InputRotationTracker(
-                _actions[IndexOf(directions.Up)],
-                _actions[IndexOf(directions.Down)],
-                _actions[IndexOf(directions.Left)],
-                _actions[IndexOf(directions.Right)]);
+                _isHeld,
+                IndexOf(directions.Up),
+                IndexOf(directions.Down),
+                IndexOf(directions.Left),
+                IndexOf(directions.Right));
         }
     }
 
     /// <summary>Reads the actions, already updated, at the time <paramref name="now"/> of a clock in seconds.</summary>
     public void Update(double now)
     {
+        _now = now;
         bool isAnyDown = false;
         for (int i = 0; i < _actions.Length; i++)
         {
             bool isPressed = _actions[i].Pressed;
-            _wentDown[i] = isPressed && !_wasPressed[i] && !_isStarting;
-            _wasPressed[i] = isPressed;
-            isAnyDown |= _wentDown[i];
+            _isIgnored[i] = isPressed && (_isIgnored[i] || _isStarting);
+            bool isHeld = isPressed && !_isIgnored[i];
+            _wentDown[i] = isHeld && !_isHeld[i];
+            _isHeld[i] = isHeld;
+            if (_wentDown[i])
+            {
+                isAnyDown = true;
+                _pressCount[i]++;
+                _pressedAt[i] = now;
+            }
         }
 
         _isStarting = false;
@@ -66,6 +86,66 @@ internal sealed class InputSequenceRecognizer
         {
             _sequences[i].Update(now, isAnyDown || hasTurned, hasTurned);
         }
+    }
+
+    /// <summary>
+    /// Forgets the progress of the sequences and the presses not taken. The actions held on the next update count once released.
+    /// </summary>
+    public void Forget()
+    {
+        if (_isStarting)
+        {
+            return;
+        }
+
+        _isStarting = true;
+        Array.Clear(_isHeld);
+        Array.Copy(_pressCount, _takenPress, _pressCount.Length);
+        _rotation?.Forget();
+        for (int i = 0; i < _sequences.Length; i++)
+        {
+            _sequences[i].Forget();
+        }
+    }
+
+    /// <summary>
+    /// Takes the last press of an action, or the last completion of a sequence, when it is at most <paramref name="within"/>
+    /// seconds old at the last update and nobody took it. Taking a sequence takes its last press, so its action and the other
+    /// sequences that the same press ended cannot be taken any more; taking the action does the same.
+    /// </summary>
+    /// <param name="isKnown">False when neither an action nor a sequence has this name.</param>
+    public bool TryTake(string name, double within, out bool isKnown)
+    {
+        isKnown = true;
+        for (int i = 0; i < _actions.Length; i++)
+        {
+            if (_actions[i].Name == name)
+            {
+                return _now - _pressedAt[i] <= within + Tolerance && TryTakePress(i, _pressCount[i]);
+            }
+        }
+
+        for (int i = 0; i < _sequences.Length; i++)
+        {
+            if (_sequences[i].Name == name)
+            {
+                return _sequences[i].TryTake(within);
+            }
+        }
+
+        isKnown = false;
+        return false;
+    }
+
+    private bool TryTakePress(int action, long press)
+    {
+        if (press <= _takenPress[action])
+        {
+            return false;
+        }
+
+        _takenPress[action] = press;
+        return true;
     }
 
     /// <summary>The state of the sequence of that name (exact, ordinal match). False when there is none.</summary>
@@ -124,6 +204,11 @@ internal sealed class InputSequenceRecognizer
         // The turns up to this one belong to a sequence already reported.
         private long _lastUsedTurn;
 
+        // The last completion: when, and the number of the press that ended it. A sequence ended by a rotation has no press.
+        private double _completedAt;
+        private long _lastPress;
+        private bool _canBeTaken;
+
         public SequenceState(InputSequence sequence, InputSequenceRecognizer owner)
         {
             Name = sequence.Name;
@@ -163,11 +248,34 @@ internal sealed class InputSequenceRecognizer
         {
             int lastAction = _steps[^1].Action;
             IsJustPressed = mayAdvance && Advance(now, hasTurned);
-            IsPressed = IsJustPressed || IsPressed && lastAction >= 0 && _owner._wasPressed[lastAction];
+            IsPressed = IsJustPressed || IsPressed && lastAction >= 0 && _owner._isHeld[lastAction];
             if (IsJustPressed)
             {
+                _completedAt = now;
+                _lastPress = lastAction >= 0 ? _owner._pressCount[lastAction] : 0;
+                _canBeTaken = true;
                 ForgetProgress();
             }
+        }
+
+        public bool TryTake(double within)
+        {
+            if (!_canBeTaken || _owner._now - _completedAt > within + Tolerance)
+            {
+                return false;
+            }
+
+            _canBeTaken = false;
+            int lastAction = _steps[^1].Action;
+            return lastAction < 0 || _owner.TryTakePress(lastAction, _lastPress);
+        }
+
+        public void Forget()
+        {
+            IsPressed = false;
+            IsJustPressed = false;
+            _canBeTaken = false;
+            ForgetProgress();
         }
 
         // Several actions may go down on one update, in an order nobody knows: a press may then follow another press of the

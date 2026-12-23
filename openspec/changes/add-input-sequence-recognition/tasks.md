@@ -28,7 +28,8 @@
 
 ## 2. Règles de jeu
 
-- [ ] ⏳ 2.1 Effacer la progression quand l'entrée est coupée ou que la fenêtre perd le focus, et ignorer les actions tenues au retour ; ajouter `PlayerInput.TryConsumeAction`. Mettre à jour `docs/engine/player-input.md`. Validation : contrôles ; tests des exigences « Consommation d'un appui » et « Pause, focus et entrée coupée » ; test d'une session Play lancée deux fois et d'un changement de monde ; 0 octet alloué. Commit : `feat(input): consume recent presses and forget them when input is closed`.
+- [x] ✅ 2.1 Effacer la progression quand l'entrée est coupée ou que la fenêtre perd le focus, et ignorer les actions tenues au retour ; ajouter `PlayerInput.TryConsumeAction`. Mettre à jour `docs/engine/player-input.md`. Validation : contrôles ; tests des exigences « Consommation d'un appui » et « Pause, focus et entrée coupée » ; test d'une session Play lancée deux fois et d'un changement de monde ; 0 octet alloué. Commit : `feat(input): consume recent presses and forget them when input is closed`.
+  - **Fait le 2026-12-23.** `InputComponent.IsWindowActive` est donné par le jeu, puis remplacé par l'éditeur. Une direction tenue au retour ne commence pas non plus une rotation. La première mise à jour après une coupure ne fait que relever les actions tenues : un appui fait exactement à ce moment attend donc le suivant. Validation : deux solutions construites, 0 erreur ; tests `Input`, `UserSettings`, `EditorPlaySession` et `RPGDemo` 442/442. Les deux sessions Play et le changement de monde sont testés au niveau des copies (vidées, rechargées, façade reconstruite), pas avec l'éditeur lancé.
 
 ## 3. Démo
 
