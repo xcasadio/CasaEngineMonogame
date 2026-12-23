@@ -237,7 +237,7 @@ Grille 16 × 12 de la vue active, part des points qui portent la couleur du voil
 - **Allocation** (thread du jeu, 120 images) : 3384 octets par image sous `front`, avec ou sans voile (`none` comme `tint`) ; 2568 sous `ortho2d`, 5104 sous `split`, 2160 sous `turned` et `behind`. Le voile n'ajoute rien à ce que la démo et le moteur allouent déjà.
 - Empreintes de `ortho2d` (`Legacy`) pour T1.3 : `none` `A0A4942C2A80…`, `fade` `1136621A84AC…`, `flash` `7460283D0F69…`, `wipe` `31B6E54BE934…`, `tint` `F53F30B84575…` (rapports complets dans `before/`).
 
-### ⏳ T0.2 — Tests de caractérisation
+### ✅ T0.2 — Tests de caractérisation
 
 - Objectif : figer en tests ce qui ne doit pas changer et ce qui va changer.
 - Fichiers : `CasaEngine.Tests/Rendering/ScreenEffects/` (fichiers existants `ScreenEffectComponentViewSizeTests.cs` et voisins, ou un fichier nouveau).
@@ -247,6 +247,8 @@ Grille 16 × 12 de la vue active, part des points qui portent la couleur du voil
   3. Ordre de `Compose` : un faux `UIView` et un faux `IPostUIOverlay` enregistrent l'ordre des appels (UI, puis surcouches).
 - Validation : tests filtrés verts ; suite complète.
 - Commit : `test(screen-effects): characterize the below-UI overlay under 2D and perspective cameras`
+- Fait le 2026-12-23. Fichier nouveau `CasaEngine.Tests/Rendering/ScreenEffects/ScreenEffectComponentBelowUICoverageTests.cs`, sept tests sans périphérique : (1) sous une `Camera2dComponent` de 320 × 240 centrée sur (100, 50), le quad est mis en file à ce centre, à cette taille, à la passe 750, sans test de profondeur ; volet de couverture 0,5 sur chacun des quatre bords (gauche (20, 50) 160 × 240, droite (180, 50) 160 × 240, haut (100, 110) 320 × 120, bas (100, −10) 320 × 120) ; (2) sous une `PerspectiveCameraComponent`, le quad est mis en file à l'origine, à la taille de l'écran (960 × 672) prise pour des unités du monde, marqué dans le code comme le test que T1.2 réécrit ; (3) `Compose` appelle `UIView.Draw()` puis les `IPostUIOverlay`.
+- Validation : tests filtrés 7 réussis ; `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` 14214 réussis, 0 échec ; build de `CasaEngine.MonoGame.sln` et de `CasaEngine.Editor.MonoGame.sln` 0 erreur.
 
 ### ⏳ T0.3 — ADR-0364
 
