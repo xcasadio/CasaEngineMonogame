@@ -1,12 +1,14 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using CasaEngine.Editor.PlayMode;
+using CasaEngine.EditorServices;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Assets.Loaders;
 using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Configuration.Project;
+using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.UserSettings;
 using CasaEngine.Tests.Audio;
 using Xunit;
@@ -91,6 +93,45 @@ public sealed class ProjectUserSettingsTests : IDisposable
     }
 
     [Theory]
+    [InlineData("""{ "settings": { "game.hints": false } }""", false)]
+    [InlineData("""{ "settings": { "game.hints": false, "x": new () } }""", true)]
+    public void AGame_ReadsTheFileOfItsPlayer_AndKeepsItsDefaultsWhenItIsDamaged(string text, bool expected)
+    {
+        string previousName = GameSettings.ProjectSettings.ProjectName;
+        string name = "casa-test-" + Guid.NewGuid().ToString("N");
+        string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), name);
+        try
+        {
+            GameSettings.ProjectSettings.ProjectName = name;
+            Directory.CreateDirectory(Path.Combine(folder, "UserSettings"));
+            File.WriteAllText(Path.Combine(folder, "UserSettings", "settings.json"), text);
+            var service = new UserSettingsService();
+
+            ProjectUserSettings.StartGame(service, _project, _assets, null);
+
+            Assert.Equal(expected, service.GetBoolean("game.hints"));
+        }
+        finally
+        {
+            GameSettings.ProjectSettings.ProjectName = previousName;
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData("""{ "name": "player-settings", "settings": [] }""")]
+    [InlineData("""{ "id": "not-an-id", "name": "player-settings", "settings": [] }""")]
+    [InlineData("""{ "id": "6b0bd3a1-6c0e-4b52-8f0e-0f8e4a4f9b11", "settings": [] }""")]
+    public void ADeclarationWithoutAUsableIdOrName_StopsTheGame_WithTheNameOfItsFile(string text)
+    {
+        File.WriteAllText(Path.Combine(_folder, "player.userSettings"), text);
+
+        var exception = Assert.Throws<InvalidDataException>(() => ProjectUserSettings.StartGame(new UserSettingsService(), _project, _assets, null));
+
+        Assert.Contains("player.userSettings", exception.Message);
+    }
+
+    [Theory]
     [InlineData("missing", "No user settings asset 'missing'")]
     [InlineData("some-world", "No user settings asset 'some-world'")]
     public void AWrongAssetName_StopsTheGame(string name, string expected)
@@ -134,6 +175,24 @@ public sealed class ProjectUserSettingsTests : IDisposable
         Assert.True(controller.StartSession());
         Assert.True(GameSettings.UserSettings.GetBoolean("game.hints"));
         controller.StopSession();
+    }
+
+    [Fact]
+    public void APlaySessionThatCannotCopyItsWorld_LeavesNoSettingBehind()
+    {
+        using var audio = new AudioService(new FakeAudioBackend());
+        var game = Game(audio);
+        var controller = new EditorPlaySessionController(() => game);
+        var reference = new EntityReference { Entity = new Entity { Name = "Referenced" } };
+        EditorWorldEditingService.AddEntityReference(game.GameManager.CurrentWorld, reference);
+
+        // The editor refuses to copy a world that references an entity asset it did not see loaded.
+        reference.AssetId = Guid.NewGuid();
+
+        Assert.Throws<InvalidOperationException>(() => controller.StartSession());
+
+        Assert.Empty(GameSettings.UserSettings.Settings);
+        Assert.Equal(AudioOutputMode.Stereo, audio.OutputMode);
     }
 
     [Fact]

@@ -75,8 +75,8 @@ The file of the player, `LocalApplicationData/<ProjectName>/UserSettings/setting
 It is made to be read and repaired by hand: comments and a byte order mark are accepted. The rules for reading it:
 
 - a declared setting that is absent takes its default;
-- a name that is not declared is ignored;
-- anything else that is wrong refuses the whole file, and no value changes: a value that is not permitted or of the wrong type, unreadable JSON, a name written twice, text after the document, invalid UTF-8, more than 1 MiB.
+- a name that is not declared is ignored, in `settings` and beside it;
+- a file with any of these problems is refused as a whole, and no value changes: a value that is not permitted or of the wrong type, unreadable JSON, a name written twice, text after the document, invalid UTF-8, more than 1 MiB.
 
 ## Required components
 
@@ -122,6 +122,7 @@ service.Reload();                          // Loaded, NotFound, Invalid or IoErr
 
 - Call the service from the game thread.
 - Do not remove a published value from a `choice`, nor change the type of a published setting: the files of the players that hold the old value are refused as a whole. Adding a value, adding a setting and removing a setting are safe.
+- `SettingChanged` is raised once per changed value. A subscriber that itself changes another setting during a `Reload` may have that one announced twice.
 - The subscribers of `SettingChanged` are dropped when a game starts and when a play session starts or stops. Subscribe from the game, once it runs.
 
 ## Limitations
@@ -137,10 +138,12 @@ Reading a value is a dictionary lookup and allocates nothing. `Save` and `Reload
 ## Common errors
 
 - `No user settings asset '<name>' is registered in this project.` (`InvalidOperationException`, at startup): the asset is missing from the catalogue, or has another type.
-- `User settings asset '<asset>', setting '<setting>': …` (`InvalidDataException`, at startup): the declaration breaks a rule of [Configuration](#configuration); the end of the message says which.
+- `Cannot load the user settings asset '<file>': User settings asset '<asset>', setting '<setting>': …` (`InvalidDataException`, at startup): the declaration breaks a rule of [Configuration](#configuration); the end of the message says which.
 - `User settings: ProjectSettings.ProjectName is not set…` (`InvalidOperationException`, at startup): fill in `ProjectName`.
 - `No user setting is named '<name>'.`, `The user setting '<name>' does not permit the value…`, `… is not a boolean.` (`ArgumentException`): a mistake in the call.
 - `User-settings file '<path>' refused, nothing in it is applied: …` (log): the file of the player is damaged. The next `Save` replaces it.
+- `file IoError` in the startup line of the log: another program held the file, or it could not be opened. The defaults are active, and the next `Save` replaces a file that was valid. `Reload` first when the game wants to try again.
+- `User settings: the LocalApplicationData folder is not available…` (`InvalidOperationException`, at startup): the system gives the user no data folder. Saved games stop on the same condition.
 
 ## Links
 

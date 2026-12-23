@@ -21,7 +21,8 @@ public sealed class UserSettingsAssetLoader : IAssetLoader
             asset.Load(JObject.Parse(File.ReadAllText(fileName)));
             return asset;
         }
-        catch (Exception exception) when (exception is JsonException or InvalidDataException)
+        // ArgumentException and FormatException: an id or a name that is absent or malformed.
+        catch (Exception exception) when (exception is JsonException or InvalidDataException or ArgumentException or FormatException)
         {
             throw new InvalidDataException($"Cannot load the user settings asset '{fileName}': {exception.Message}", exception);
         }

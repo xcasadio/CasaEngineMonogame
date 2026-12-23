@@ -28,6 +28,7 @@ public sealed class UserSettingsService
 
     /// <summary>
     /// Raised after a value really changed, with the name of the setting. Setting the value it already has raises nothing.
+    /// A subscriber that changes another setting during a <see cref="Reload"/> may have that one announced twice.
     /// The subscribers are dropped when the settings are declared again: they belong to the game that ended.
     /// </summary>
     public event Action<string> SettingChanged;
