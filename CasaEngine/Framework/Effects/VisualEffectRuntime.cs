@@ -995,7 +995,8 @@ public sealed class VisualEffectRuntime
     }
 
     // ADR-0385: a walk is resolved once, by the first anchor that names it; every anchor that names it shares its stream and its
-    // previous rank. The candidates are the skin bones sorted by palette index, or the named joints in their order.
+    // previous rank. The candidates are the skeleton bones (ADR-0395: the joints of the skin palette that are not declared attach
+    // points) sorted by palette index, or the named joints in their order.
     private bool TryResolveBoneWalk(EffectAnchorData anchor, Entity entity, out BoneWalkState walk, out string failure)
     {
         walk = null;
@@ -1044,7 +1045,7 @@ public sealed class VisualEffectRuntime
             var skin = new List<int>();
             for (int joint = 0; joint < skeleton.Count; joint++)
             {
-                if (skeleton.GetJoint(joint).SkinPaletteIndex >= 0)
+                if (skeleton.GetJoint(joint).IsSkeletonBone)
                 {
                     skin.Add(joint);
                 }
@@ -1068,7 +1069,7 @@ public sealed class VisualEffectRuntime
 
         if (candidates.Length == 0)
         {
-            failure = $"bone walk '{data.Name}': entity {target} has no skin bone to draw.";
+            failure = $"bone walk '{data.Name}': entity {target} has no skeleton bone to draw.";
             return false;
         }
 

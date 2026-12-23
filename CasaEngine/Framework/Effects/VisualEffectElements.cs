@@ -386,9 +386,10 @@ public enum VisualEffectBoneWalkLaw
 
 /// <summary>
 /// A law that draws the bone of the anchors that name it (ADR-0385). The law draws a rank in the list of the candidate bones,
-/// from 0 to n - 1: by default the skin bones of the target, sorted by increasing palette index; or the joints named by
-/// <see cref="Bones"/>, in that order. Each element that names the walk draws one bone when it is activated, in the order of
-/// the activation steps, then of the element indices; the walk keeps the previous rank between the draws of one play.
+/// from 0 to n - 1: by default the skeleton bones of the skin of the target, sorted by increasing palette index, without the
+/// declared attach points (ADR-0395); or the joints named by <see cref="Bones"/>, in that order. Each element that names the
+/// walk draws one bone when it is activated, in the order of the activation steps, then of the element indices; the walk keeps
+/// the previous rank between the draws of one play.
 /// </summary>
 public sealed class VisualEffectBoneWalk
 {
@@ -413,7 +414,7 @@ public sealed class VisualEffectBoneWalk
     /// <summary>The "previous" rank before the first draw of the <see cref="VisualEffectBoneWalkLaw.Walk"/> law, 0 or more. 0 by default.</summary>
     public int Initial { get; set; }
 
-    /// <summary>The candidate joints by name, in rank order, or null for the skin bones sorted by palette index.</summary>
+    /// <summary>The candidate joints by name, in rank order, or null for the skeleton bones of the skin sorted by palette index. A list may name an attach point.</summary>
     public List<string>? Bones { get; set; }
 
     public const int DefaultStepMin = 1;

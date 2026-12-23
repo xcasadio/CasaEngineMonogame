@@ -408,6 +408,30 @@
       "name": "AnchorAxesHdr",
       "file_name": "Effects\\AnchorAxesHdr.vfx",
       "asset_type": "vfx"
+    },
+    {
+      "id": "f37e7480-c1ea-5e6f-83e8-91d9bb9714a6",
+      "name": "skin-walk-rig.gltf",
+      "file_name": "Models\\SkinWalk\\skin-walk-rig.gltf",
+      "asset_type": "gltf"
+    },
+    {
+      "id": "14ab637a-2580-5e53-b7e3-13b082eb6e72",
+      "name": "SkinWalkRig",
+      "file_name": "Models\\SkinWalk\\SkinWalkRig.model",
+      "asset_type": "model"
+    },
+    {
+      "id": "73523ce2-727a-5f01-beef-5d1a3f2b1008",
+      "name": "SkinWalkRig",
+      "file_name": "Entities\\SkinWalkRig.entity",
+      "asset_type": "entity"
+    },
+    {
+      "id": "2babd6ea-6f0d-5b28-bd03-76a3ef33b751",
+      "name": "SkinWalkSparks",
+      "file_name": "Effects\\SkinWalkSparks.vfx",
+      "asset_type": "vfx"
     }
   ]
 }

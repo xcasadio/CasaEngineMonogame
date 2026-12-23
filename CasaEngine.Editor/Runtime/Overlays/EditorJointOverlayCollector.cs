@@ -10,10 +10,10 @@ namespace CasaEngine.Editor.Runtime.Overlays;
 /// <summary>What a line of the joint overlay shows, which gives its color (ADR-0381).</summary>
 public enum EditorJointLineKind
 {
-    /// <summary>A bone of the skin, from its parent joint to it.</summary>
+    /// <summary>A skeleton bone, from its parent joint to it.</summary>
     Bone,
 
-    /// <summary>An axis of a point, a joint without skin such as an empty attach node of the glTF.</summary>
+    /// <summary>An axis of a point: a joint without skin, such as an empty attach node of the glTF, or a declared attach point (ADR-0395).</summary>
     Point,
 
     /// <summary>A line of a joint the selection cites, drawn even when the "Joints" button is off (ADR-0381 O4).</summary>
@@ -32,7 +32,7 @@ public readonly record struct EditorJointHighlight(SkinnedMeshComponent Mesh, in
 /// <summary>
 /// Collects the joints of the skinned models of a world as lines (ADR-0381 D2, D8): for each <see cref="SkinnedMeshComponent"/>
 /// of a drawn entity, its logical pose (<see cref="SkinnedMeshComponent.CurrentModelPose"/>, the one the actions read) placed by
-/// <see cref="SceneComponent.WorldMatrixWithScale"/>. A bone of the skin is a segment from its parent joint; a point is three
+/// <see cref="SceneComponent.WorldMatrixWithScale"/>. A skeleton bone is a segment from its parent joint; a point is three
 /// short axes along its own axes; a joint the selection cites is a larger cross. Reuses its lists: nothing is allocated once the
 /// lists have grown to the size of the world.
 /// </summary>
@@ -59,7 +59,7 @@ public sealed class EditorJointOverlayCollector
     /// <summary>How many highlighted joints the last collect found in the world.</summary>
     public int HighlightCount { get; private set; }
 
-    /// <summary>How many bones of the skin the last collect found.</summary>
+    /// <summary>How many skeleton bones the last collect found.</summary>
     public int BoneCount { get; private set; }
 
     /// <summary>How many points the last collect found.</summary>
@@ -158,7 +158,7 @@ public sealed class EditorJointOverlayCollector
         {
             SkeletonJointDefinition joint = joints[index];
             Matrix jointWorld = pose.GetTransform(index) * world;
-            if (joint.SkinPaletteIndex >= 0)
+            if (joint.IsSkeletonBone)
             {
                 BoneCount++;
                 if (joint.ParentIndex >= 0)
@@ -177,7 +177,7 @@ public sealed class EditorJointOverlayCollector
         }
     }
 
-    // A cross along the three axes of the joint, and for a bone of the skin its segment from its parent.
+    // A cross along the three axes of the joint, and for a skeleton bone its segment from its parent.
     private void AddHighlight(SkeletonPoseModel pose, in Matrix world, IReadOnlyList<SkeletonJointDefinition> joints, int index)
     {
         HighlightCount++;
@@ -187,7 +187,7 @@ public sealed class EditorJointOverlayCollector
         AddCrossAxis(jointWorld, origin, Vector3.UnitY);
         AddCrossAxis(jointWorld, origin, Vector3.UnitZ);
         SkeletonJointDefinition joint = joints[index];
-        if (joint.SkinPaletteIndex >= 0 && joint.ParentIndex >= 0)
+        if (joint.IsSkeletonBone && joint.ParentIndex >= 0)
         {
             Vector3 parent = (pose.GetTransform(joint.ParentIndex) * world).Translation;
             _highlightLines.Add(new EditorJointLine(parent, origin, EditorJointLineKind.Highlight));
