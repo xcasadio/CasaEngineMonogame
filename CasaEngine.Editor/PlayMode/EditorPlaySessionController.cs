@@ -46,6 +46,11 @@ internal sealed class EditorPlaySessionController : IEditorPlaySessionController
             return false;
         }
 
+        if (!EditorUserSettingsSession.TryStart(game))
+        {
+            return false;
+        }
+
         var playWorld = EditorWorldPlaySnapshot.CreatePlayWorld(editWorld);
         _editWorld = editWorld;
         _playWorld = playWorld;
@@ -85,6 +90,7 @@ internal sealed class EditorPlaySessionController : IEditorPlaySessionController
 
                 game.GameManager.TimeScale = 1f;
                 game.ExecutionPolicy = GameplayExecutionPolicies.EditorPreview;
+                EditorUserSettingsSession.Stop();
             }
 
             // The edit world wakes after the play world was cleared (its listener is gone), then it is current again.

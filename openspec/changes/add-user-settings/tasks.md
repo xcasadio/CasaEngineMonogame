@@ -21,7 +21,8 @@ Toute décision suit cette règle : le jeu et les features s'implémentent comme
 
 - [x] ✅ 2.1 Rendre le dossier et l'extension de `SaveGameFileStorage` paramétrables, sans changer les parties. Validation : contrôles ; les tests de `CasaEngine.Tests/SaveGames` passent sans modification.
   - **Fait le 2026-12-23.** `UserFileKind` porte le dossier, l'extension et le début des messages ; sans lui, `SaveGameFileStorage` écrit les parties comme avant. Validation : build des tests (moteur et éditeur) sans erreur ; `SaveGames` et `UserSettings`, 400 tests réussis, ceux des parties sans modification ; contrôle négatif (même dossier pour les deux) : un test échoue comme prévu.
-- [ ] ⏳ 2.2 Enregistrer et recharger, avec résultats typés et tout ou rien ; lire au démarrage. Écrire l'ADR et sa ligne d'index. Validation : contrôles ; tests dans un dossier temporaire : absent, illisible, trop grand, valeur non permise, réglage absent, nom inconnu, disque refusé.
+- [x] ✅ 2.2 Enregistrer et recharger, avec résultats typés et tout ou rien ; lire au démarrage. Écrire l'ADR et sa ligne d'index. Validation : contrôles ; tests dans un dossier temporaire : absent, illisible, trop grand, valeur non permise, réglage absent, nom inconnu, disque refusé.
+  - **Fait le 2026-12-23.** `Save`, `Reload`, lecture au démarrage dans `CasaEngineGame.Initialize`, ADR-0396. Le plan se contredisait sur l'éditeur : décision 7 corrigée et exigence « Jeu lancé dans l'éditeur » ajoutée ; `EditorUserSettingsSession` porte ce cas. Un fichier trop grand donne « invalide ». Validation : les deux solutions sans erreur ; 455 tests ciblés réussis (réglages, parties, Play), dont 18 fichiers abîmés, UTF-8 invalide, trop grand et fichier tenu par un autre programme ; contrôle négatif (valeur refusée remplacée par son défaut, réglages gardés après l'arrêt du Play) : les tests visés échouent.
 
 ## 3. Lien avec le moteur
 

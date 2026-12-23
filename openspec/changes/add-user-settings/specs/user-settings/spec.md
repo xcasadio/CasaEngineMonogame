@@ -93,6 +93,15 @@ Le moteur SHALL lire le fichier avant le premier monde. Si le fichier est absent
 - **WHEN** le jeu démarre avec un fichier illisible
 - **THEN** les défauts sont actifs, le jeu démarre, et le journal nomme le fichier
 
+### Requirement: Jeu lancé dans l'éditeur
+
+Une session de Play de l'éditeur SHALL partir des défauts, et ne SHALL ni lire ni écrire le fichier du joueur. Ce qu'elle enregistre SHALL rester en mémoire jusqu'à son arrêt. Une déclaration invalide SHALL refuser la session, avec un message dans le journal.
+
+#### Scenario: Enregistrement pendant le Play
+
+- **WHEN** un jeu joué dans l'éditeur change un réglage, enregistre, puis que la session s'arrête et recommence
+- **THEN** le réglage vaut son défaut, et le fichier du joueur n'a pas changé
+
 ### Requirement: Réglage lié au moteur
 
 Un réglage SHALL pouvoir nommer une cible du moteur dans une liste fermée. La cible SHALL recevoir la valeur active au démarrage et à chaque changement. Une cible inconnue, ou une valeur que la cible n'accepte pas, SHALL être une déclaration invalide.

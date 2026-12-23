@@ -17,6 +17,7 @@ using CasaEngine.Framework.Input;
 
 using CasaEngine.Framework.Configuration.Project;
 using CasaEngine.Framework.Particles.Authoring;
+using CasaEngine.Framework.UserSettings;
 using MGUI.Shared.Rendering;
 using System.Diagnostics;
 using EventArgs = System.EventArgs;
@@ -660,6 +661,12 @@ public class CasaEngineGame : Game, IObservableUpdate
 
         // Needs the loaders, and comes before base.Initialize(): a UIRoot reads it when its view is added.
         UIInputMapping = LoadUIInputMapping();
+
+        // Needs the loaders and the audio component, and comes before the first world. The editor starts them with each play session.
+        if (!ExecutionPolicy.UseExternalViewManagement)
+        {
+            ProjectUserSettings.StartGame(GameSettings.UserSettings, RuntimeContext.ProjectSettings, AssetContentManager);
+        }
 
         // Keep the raw TTF bytes so MGUI can share the same FontSystem instance and sizing calibration.
         DefaultFontSystemTtfData = File.ReadAllBytes(Path.Combine(Content.RootDirectory, "Fonts", "tahoma.ttf"));

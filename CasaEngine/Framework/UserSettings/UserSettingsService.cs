@@ -1,17 +1,27 @@
+using CasaEngine.Core.Logging;
+using CasaEngine.Framework.SaveGames;
+
 namespace CasaEngine.Framework.UserSettings;
 
 /// <summary>
 /// The active values of the settings the project declares (ADR-0396), reached through <c>GameSettings.UserSettings</c>.
-/// A change acts at once. An unknown name or a refused value is a mistake of the caller and throws.
+/// A change acts at once, and is written to the file of the player only by <see cref="Save"/>. An unknown name or a refused
+/// value is a mistake of the caller and throws; a problem with the file never does.
 /// Game thread only. Reading a value allocates nothing.
 /// </summary>
 public sealed class UserSettingsService
 {
+    private const string FileName = "settings";
+
     private readonly Dictionary<string, int> _indexByName = new(StringComparer.Ordinal);
     private UserSettingDefinition[] _settings = Array.Empty<UserSettingDefinition>();
 
     // The active value of each setting, as an index in UserSettingDefinition.Values.
     private int[] _values = Array.Empty<int>();
+
+    // Null when no file is used: the last save is then kept in memory.
+    private SaveGameFileStorage _storage;
+    private byte[] _memoryFile;
 
     /// <summary>
     /// Raised after a value really changed, with the name of the setting. Setting the value it already has raises nothing.
@@ -73,6 +83,87 @@ public sealed class UserSettingsService
         for (int i = 0; i < _settings.Length; i++)
         {
             Change(i, _settings[i].DefaultIndex);
+        }
+    }
+
+    /// <summary>
+    /// Writes every active value to the file of the player,
+    /// <c>LocalApplicationData/&lt;ProjectName&gt;/UserSettings/settings.json</c>, replaced in one go. A failure is logged.
+    /// In a play session of the editor the values are kept in memory instead, until the session ends.
+    /// </summary>
+    public UserSettingsSaveStatus Save()
+    {
+        byte[] data = UserSettingsFile.Write(_settings, _values);
+
+        if (_storage == null)
+        {
+            _memoryFile = data;
+            return UserSettingsSaveStatus.Saved;
+        }
+
+        return _storage.Write(FileName, data).IsSuccess ? UserSettingsSaveStatus.Saved : UserSettingsSaveStatus.IoError;
+    }
+
+    /// <summary>
+    /// Gives the settings the values of the last <see cref="Save"/>, all of them or none: a setting the file does not name
+    /// takes its default. <see cref="SettingChanged"/> is raised for each value that changed, once all of them are active.
+    /// A failure is logged.
+    /// </summary>
+    public UserSettingsLoadStatus Reload()
+    {
+        byte[] data = _memoryFile;
+
+        if (_storage != null)
+        {
+            switch (_storage.TryRead(FileName, out data).Status)
+            {
+                case SaveGameStorageStatus.NotFound: return UserSettingsLoadStatus.NotFound;
+                case SaveGameStorageStatus.TooLarge: return UserSettingsLoadStatus.Invalid;
+                case SaveGameStorageStatus.IoError: return UserSettingsLoadStatus.IoError;
+            }
+        }
+
+        if (data == null)
+        {
+            return UserSettingsLoadStatus.NotFound;
+        }
+
+        if (!UserSettingsFile.TryRead(data, _settings, out int[] values, out string error))
+        {
+            Logs.WriteError($"User-settings file '{_storage?.GetSlotPath(FileName)}' refused, nothing in it is applied: {error}");
+            return UserSettingsLoadStatus.Invalid;
+        }
+
+        var settings = _settings;
+        int[] previous = _values;
+        _values = values;
+
+        for (int i = 0; i < settings.Length; i++)
+        {
+            if (previous[i] != values[i])
+            {
+                SettingChanged?.Invoke(settings[i].Name);
+            }
+        }
+
+        return UserSettingsLoadStatus.Loaded;
+    }
+
+    /// <summary>
+    /// Declares the settings of the game that starts, then gives them the values of its file. A file that is absent or
+    /// refused leaves the defaults. No file is read or written when nothing is declared.
+    /// </summary>
+    /// <param name="asset">Null declares none.</param>
+    /// <param name="storage">Null keeps the saves in memory.</param>
+    internal void Start(UserSettingsAsset asset, SaveGameFileStorage storage)
+    {
+        Declare(asset);
+        _memoryFile = null;
+        _storage = _settings.Length == 0 ? null : storage;
+
+        if (_storage != null)
+        {
+            Reload();
         }
     }
 
