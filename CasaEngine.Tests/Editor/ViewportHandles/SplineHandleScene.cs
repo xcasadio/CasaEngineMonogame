@@ -123,6 +123,9 @@ internal sealed class SplineHandleScene : IDisposable
         return lines;
     }
 
+    /// <summary>Gives back the hold of the scene: only the components, the pending edits and the history are left.</summary>
+    public void ReleaseHold() => _hold.Dispose();
+
     public void Dispose()
     {
         if (_usesEditorState)
