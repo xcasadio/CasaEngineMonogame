@@ -499,13 +499,14 @@ Aucune relevée à la lecture. J'ai cherché ce qui avance par frame au lieu du 
 - Hypothèses PSX (H) : 0
 - Doublons constatés (X) : 5
 - Doublons candidats (C) : 3
-- Défauts ajoutés le 2026-12-23, partie 8 (D23 à D25) : 3 (2 majeurs, 1 mineur)
+- Défauts ajoutés le 2026-12-23, partie 8 (D23 à D26) : 4 (2 majeurs, 2 mineurs)
 
 ## 8. Défauts ajoutés pendant la vérification des documents
 
 - Origine : défauts de code trouvés pendant la rédaction et la vérification des documents du système (tâche 4.52), absents des parties 1 à 3. Ils sont consignés ici sur décision de l'auteur (`design.md`, D26).
 - Méthode : chaque entrée vient du rapport d'un agent `doc-verifier` en opus, en lecture seule, qui en a relu la preuve dans le code à `0d0ff91b6`. Le coordinateur l'a recopiée sans en changer le fond. Aucun build ni test n'a été lancé pour cet ajout.
 - Précision de l'audit, D13 : la commande distante `history.undo` répond `done: true` dans le même cas (transaction ouverte de l'Inspector d'écran). `CasaEngine.Editor/Remote/EditorRemoteEditCommands.cs:382-405` teste `stack.CanUndo`, appelle `stack.Undo()` puis `call.Succeed(new { done = true, description })`, alors que `EditorHistoryStack.Undo` sort sans rien faire si une transaction est ouverte. Le cas a été observé pendant le rejeu du tutoriel des écrans d'UI (tâche 4.46) ; preuve relue à `0d0ff91b6`.
+- Origine de D26 : ce défaut vient de la vérification de `docs/architecture/overview.md` (tâche 4.63) ; sa preuve a été relue à `ccaa3ad81` par un `doc-verifier` en opus.
 - Correction de citation, D22 : l'affectation `_descriptors[descriptor.Id] = descriptor;` est à la ligne 17 de `EditorPanelRegistry.cs`, pas à la ligne 16. Le fait décrit par D22 est inchangé.
 
 ### D23 — Edit > Cut et Ctrl+X hors écran écrasent le presse-papiers de nœuds
@@ -535,3 +536,11 @@ Aucune relevée à la lecture. J'ai cherché ce qui avance par frame au lieu du 
   - Chaque chemin de `TimelineHitTest` fait `return new TimelineHitTestResult { … }`. `TimelineHitTestResult` est une classe (`TimelineHitTestResult.cs:17`, `public sealed class`).
 - Faits : chaque mouvement du pointeur au-dessus d'une piste, hors glisser, alloue un objet, même quand l'item survolé ne change pas (la sortie anticipée de la ligne 572 vient après l'appel). L'infobulle n'est reconstruite qu'au changement d'item.
 - Hypothèses : aucune.
+
+### D26 — `CasaEngine.Editor` ouvre ses internes à un assembly `CasaEngine.SimpleEditor` qui n'existe plus
+- Gravité : mineur (attribut mort, sans effet tant qu'aucun assembly ne porte ce nom ; tout assembly non signé qui prendrait ce nom recevrait l'accès aux types `internal` de l'éditeur)
+- Fichier : `CasaEngine.Editor/InternalsVisibleTo.SimpleEditor.cs:3`
+- Symbole : `[assembly: InternalsVisibleTo("CasaEngine.SimpleEditor")]`
+- Preuve : aucun des 42 `.csproj` du dépôt, sous-modules compris, ne s'appelle `CasaEngine.SimpleEditor` ni ne porte cet `AssemblyName`, et aucune des deux solutions ne le déclare (`CasaEngine.Editor.MonoGame.sln:6-58`, `CasaEngine.MonoGame.sln:6-44`). La recherche textuelle de `SimpleEditor` hors `docs/` ne trouve que ce fichier.
+- Faits : le projet a existé. `docs/decisions/0178-backfill-architecture-editor-refacto.md:24` dit que « `EditorServices`, `Editor` and `SimpleEditor` no longer define `EDITOR` », et `docs/audits/editor-input-routing-validation.md:11` builde `CasaEngine.SimpleEditor/CasaEngine.SimpleEditor.csproj`, aujourd'hui absent. `docs/architecture/world-editing.md:27` cite ce projet comme un consommateur de `EditorWorldOperations`.
+- Hypothèses : reliquat de la suppression du projet ; l'auteur décide de le retirer ou de le garder.

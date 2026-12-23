@@ -6,6 +6,7 @@ The architecture references written before 2026-12-22 stay in [../engine/README.
 
 ## Documents
 
+- [overview.md](overview.md) — Implemented. Entry page of the architecture documents: the two solutions and the git submodules, how the projects reference each other, the runtime and editor boundary, and the 34 systems with their documents.
 - [sprites.md](sprites.md) — Implemented. How a `.sprite` asset becomes pixels: asset types, the sprite renderer queue and its sort and draw order, the three sprite shaders, GPU states, ownership, serialization, the editor tooling and the defects found by the review.
 - [application-and-game-loop.md](application-and-game-loop.md) — Implemented. How `CasaEngineGame` and `GameManager` are built: projects, ownership, start sequence, update and draw order, deferred world change, execution policy, load-time discard, gameplay assembly loading, the journal and the defects found by the review.
 - [input.md](input.md) — Implemented. How input reaches gameplay and the UI: window sources and the per-frame snapshot, `InputComponent`, `InputRouter` and view contexts, UI capture, `PlayerInput` and button mappings, `.buttonsMapping` loading, frame order, and the defects found by the review.
