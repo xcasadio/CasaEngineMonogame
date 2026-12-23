@@ -28,4 +28,5 @@ The number is provisional: open branches also add records.
 - C# code that builds a `DataDrivenScreen` itself chooses the class; the field is not read.
 - A class that overrides `Update`, `Hide` or `Dispose` must call the base method.
 - The `completed_command` of an animation follows the rule of a click. When two of them end on the same frame, only the first command runs.
+- The assembly of a closed screen unloads only with the MGUI commit `4ec6616d`, not in the submodule yet: before it, MGUI keeps the assembly. The test is skipped until then.
 - If the editor opens data-driven screens in play mode one day, stopping the session will have to close them before a script reload.

@@ -24,7 +24,8 @@ Toute décision suit cette règle : le jeu et les features s'implémentent comme
 
 ## 3. Documentation
 
-- [ ] ⏳ 3.1 Mettre à jour les documents de « Documentation Impact » et la ligne S24, d'après le diff réel. Validation : relecture contre le code, contrôle ciblé des liens, `openspec validate add-ui-screen-class --strict`. Commit : `docs(ui): document the class of a screen`.
+- [x] ✅ 3.1 Mettre à jour les documents de « Documentation Impact » et la ligne S24, d'après le diff réel. Validation : relecture contre le code, contrôle ciblé des liens, `openspec validate add-ui-screen-class --strict`. Commit : `docs(ui): document the class of a screen`.
+  - **Fait le 2026-12-23.** Relu contre le code ; liens et en-têtes contrôlés par un script ciblé, `Tools/check-docs.sh` non lancé (très lent). Pas de relecture par un autre agent.
 
 ## Points ouverts
 

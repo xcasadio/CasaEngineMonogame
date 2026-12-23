@@ -1,12 +1,12 @@
 # Data-driven screens
 
 > **Status:** Implemented
-> **Verified against:** `1b3c049a7`; section "Buttons of a player": `cb1253824`; section "Screens opened with parameters": the change `add-ui-screen-open-parameters`, 2026-12-23
+> **Verified against:** `1b3c049a7`; section "Buttons of a player": `cb1253824`; section "Screens opened with parameters": the change `add-ui-screen-open-parameters`, 2026-12-23; section "A class of the game for a screen": the change `add-ui-screen-class`, 2026-12-23
 > **Verification:** manual check missing
 > **Summary:** How a project with no gameplay DLL opens XAML screens, wires buttons to data-declared command actions, navigates with a UI input mapping, fades, animates its elements, plays named animation trees, starts commands on inputs, plays videos, chains timed screens from a startup cutscene and offers an options menu bound to the player settings.
 > **Code:** `CasaEngine/Framework/UI/DataDrivenScreen.cs`, `CasaEngine/Framework/UI/MGUI/UIScreenAsset.cs`, `CasaEngine/Framework/UI/ScreenSelectors.cs`, `CasaEngine/Framework/UI/ScreenInputBindingRows.cs`, `CasaEngine/Framework/UI/UINavigationInput.cs`, `GameManager.OpenFirstScreen`
 
-The system as a whole (stack, bases, world UI, scaling) is in [UI screens](ui-screens.md); this page is the data-driven part. A project with no gameplay DLL can open a XAML screen, wire its buttons to actions and change world from its data alone. The decisions are ADR-0078, ADR-0079, ADR-0080, ADR-0081, ADR-0082, ADR-0334, ADR-0335, ADR-0336, ADR-0337, ADR-0338, ADR-0393, ADR-0397, ADR-0398 and ADR-0413. `Projects/SampleProject` is the working example, and `Projects/PixelUiSample` adds a design resolution, a bitmap font, its own keys, a screen fade, a subtractive image, a fade when a screen opens, choices that fade and slide in after it, a marker on the focused button hidden during waits, several inputs per action, a title that navigates up and down only, an options menu and a screen that exchanges the buttons of a player.
+The system as a whole (stack, bases, world UI, scaling) is in [UI screens](ui-screens.md); this page is the data-driven part. A project with no gameplay DLL can open a XAML screen, wire its buttons to actions and change world from its data alone. The decisions are ADR-0078, ADR-0079, ADR-0080, ADR-0081, ADR-0082, ADR-0334, ADR-0335, ADR-0336, ADR-0337, ADR-0338, ADR-0393, ADR-0397, ADR-0398, ADR-0413 and ADR-0426. `Projects/SampleProject` is the working example, and `Projects/PixelUiSample` adds a design resolution, a bitmap font, its own keys, a screen fade, a subtractive image, a fade when a screen opens, choices that fade and slide in after it, a marker on the focused button hidden during waits, several inputs per action, a title that navigates up and down only, an options menu and a screen that exchanges the buttons of a player.
 
 A project with a DLL keeps every existing path: a `XamlUIScreenBase` subclass reads none of the fields below. `FirstScreenName` applies to every project, though: a value left in a project with a DLL opens that screen, and one that names no screen stops the game when the first world loads.
 
@@ -53,6 +53,7 @@ A `.uiscreen` has optional fields besides its XAML source. A field left out keep
 - `on_open_command`: the name of a command that starts when the screen loads, before its first frame. It accepts only `play_sound`, `fade_screen`, `wait_fade`, `animate`, `wait_animations` and `play_animation`: the screen is not on the stack yet, so anything else is refused at load (ADR-0082, ADR-0334, ADR-0345). A `wait_fade` or a `wait_animations` here blocks the screen until the fade ends, like any wait. A fade started here shows `from` on its first frame on a project's first screen only: a screen opened by `open_screen` opens on a frame with a normal elapsed time, so its fade shows a first step at once, see [Fades](#fades). The command starts at load because every way of opening a screen goes through it, so the fade runs from the frame the screen opens, whichever way it opened. A first screen gets its first `Update` before its first frame, and a screen opened by `open_screen` gets it on the frame it opens, inside the loop that ran the action, except when the same list of actions closes the screen that opens it (D10, see [Limits](#limits)). Whether the window of a screen opened by `open_screen` is first drawn on the frame of the action or on the next one is an open question, see [Limits](#limits).
 - `ui_animations`, `input_commands`: named animations and inputs that start commands. See [Screen animations and input commands](#screen-animations-and-input-commands).
 - `input_binding_rows`: rows that exchange the gamepad buttons of a player. See [Buttons of a player](#buttons-of-a-player).
+- `screen_class_name`: the full name of the class of the game that runs the screen. See [A class of the game for a screen](#a-class-of-the-game-for-a-screen).
 - `parameters`: the values the screen can be opened with. See [Screens opened with parameters](#screens-opened-with-parameters).
 - `selectors`, `remember_state`: elements that pick one option among several, and a screen that finds its focus again. See [Options menus](#options-menus).
 - `focus_markers`: pairs `{ "element": "btnStart", "marker": "cursorStart" }` of XAML names. The marker is visible only while the element holds the keyboard focus, and it keeps its place when hidden. A marker can sit beside its button on a `Canvas` or inside the button, and one element can have several markers. The load refuses a marker named by two pairs, because only the last pair would drive it, and a marker that is, or contains, the element of any pair, its own or another one: hiding it would hide that element too and take its keyboard input. `CanHandleInputsWhileHidden` does not lift this refusal (ADR-0082).
@@ -577,6 +578,53 @@ One file can serve several uses (ADR-0413): the screen declares its parameters, 
 - The `OpenScreen` action of a cutscene takes the same `parameters`, checked when the action runs.
 - `change_world` transmits no value: the startup cutscene of a world opens its screen with the values it needs.
 - From code: a constructor of `DataDrivenScreen` takes the values. A `UIScreenActionContext` built by code needs `OpenScreenWithParameters` and `ReadScreenParameters` for the screens that give some.
+
+## A class of the game for a screen
+
+When a screen needs rules, such as two cursors or a choice checked against another, its envelope names a class of the gameplay DLL (ADR-0426). The data keeps the layout, the commands and the animations.
+
+```json
+"screen_class_name": "MyGame.ModeSelectScreen"
+```
+
+```csharp
+public class ModeSelectScreen : DataDrivenScreen
+{
+    private MGTextBlock _title;
+
+    protected override void OnLoaded()
+    {
+        _title = FindControl<MGTextBlock>("title");
+        if (GetParameter("arrival") == "back") SetDefaultFocus("rowVersus");
+    }
+
+    protected override void OnCommand(string name)
+    {
+        if (name == "ChooseVersus") PlayAnimation("versusChosen");
+    }
+}
+```
+
+The class is found like `mode_class_name`: full name, exact case, in the gameplay assemblies only. It is public, top-level and concrete, with a public constructor without parameters. The screen is not usable in that constructor.
+
+| Member | Role |
+|---|---|
+| `OnLoaded()` | Called once, after the checks of the envelope, before the `on_open_command` and the first frame |
+| `OnCommand(name)` | Called when a command of the envelope begins, before its actions. A command with no action is a signal to the class |
+| `GetParameter(name)` | The value the screen was opened with, or its default |
+| `SetDefaultFocus(element)` | In `OnLoaded` only. Comes before the remembered focus and `default_focus` |
+| `TryRunCommand(name)` | Asks for a command under the rule of a click. False when the screen takes no input |
+| `PlayAnimation(name)`, `StopAnimation(name)` | Play and stop an animation of `ui_animations`, with no command |
+| `Game` | The `CasaEngineGame`: services, inputs, worlds |
+
+- `PlayAnimation` blocks no input. Animations of different elements or properties play together. An animation that already plays starts over.
+- A stopped animation gives its properties back the values they had before it, and its `completed_command` does not run. It can play again.
+- The `completed_command` of an animation follows the rule of a click: it is lost while the screen waits, and only the first one runs when two animations end on the same frame. Do not make a rule of the game depend on it.
+- The animations stop when the screen closes, and the later calls do nothing.
+- A class can extend `Update`, `Hide` and `Dispose`. It must call the base method.
+- `TryRunCommand` refuses inside `OnCommand`: a command is running. Ask for it in a later `Update`.
+- The preview of the editor shows the screen without its class.
+- C# code that builds a `DataDrivenScreen` itself chooses the class: `screen_class_name` is not read.
 
 ## Timed screens from a cutscene
 
