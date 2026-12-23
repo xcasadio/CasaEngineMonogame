@@ -55,6 +55,7 @@ public static class CutsceneActionSummary
             WaitSignalCutsceneActionData waitSignal => waitSignal.TimeoutSeconds is { } timeout
                 ? $"{action.Type}  {Text(waitSignal.Name)}  timeout {Number(timeout)} s"
                 : $"{action.Type}  {Text(waitSignal.Name)}",
+            PlaySpriteAnimationCutsceneActionData playSpriteAnimation => $"{action.Type}  {Text(playSpriteAnimation.EntityName)}: {Text(playSpriteAnimation.Animation)}",
             PlayClipCutsceneActionData playClip => $"{action.Type}  {Text(playClip.EntityName)}: {Text(playClip.Clip)}",
             FaceEntityCutsceneActionData faceEntity => $"{action.Type}  {Text(faceEntity.EntityName)} → {Text(faceEntity.TowardName)}",
             MoveRelativeCutsceneActionData moveRelative => $"{action.Type}  {Text(moveRelative.EntityName)} → {Text(moveRelative.TowardName)}",

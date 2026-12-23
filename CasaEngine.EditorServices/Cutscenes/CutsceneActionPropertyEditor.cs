@@ -88,6 +88,7 @@ public static class CutsceneActionPropertyEditor
             EventCutsceneActionData eventAction => eventAction.FormatErrors,
             WaitSignalCutsceneActionData waitSignal => waitSignal.FormatErrors,
             PlayClipCutsceneActionData playClip => playClip.FormatErrors,
+            PlaySpriteAnimationCutsceneActionData playSpriteAnimation => playSpriteAnimation.FormatErrors,
             FaceEntityCutsceneActionData faceEntity => faceEntity.FormatErrors,
             MoveRelativeCutsceneActionData moveRelative => moveRelative.FormatErrors,
             MoveByCutsceneActionData moveBy => moveBy.FormatErrors,
@@ -275,6 +276,15 @@ public static class CutsceneActionPropertyEditor
                 Number<PlayClipCutsceneActionData>("fade_seconds", a => a.FadeSeconds, (a, v) => a.FadeSeconds = v).Within(0),
                 Number<PlayClipCutsceneActionData>("start_seconds", a => a.StartSeconds, (a, v) => a.StartSeconds = v).Within(0),
                 Text<PlayClipCutsceneActionData>("start_seconds_add", a => a.StartSecondsAddParameter, (a, v) => a.StartSecondsAddParameter = v),
+            ],
+            [CutsceneActionTypes.PlaySpriteAnimation] =
+            [
+                Text<PlaySpriteAnimationCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
+                Text<PlaySpriteAnimationCutsceneActionData>("animation", a => a.Animation, (a, v) => a.Animation = v),
+                Choice<PlaySpriteAnimationCutsceneActionData, PlayClipWait>("wait", a => a.Wait, (a, v) => a.Wait = v),
+                NullableFlag<PlaySpriteAnimationCutsceneActionData>("loop", a => a.Loop, (a, v) => a.Loop = v),
+                Number<PlaySpriteAnimationCutsceneActionData>("speed", a => a.Speed, (a, v) => a.Speed = v).Within(0, null, true),
+                Number<PlaySpriteAnimationCutsceneActionData>("start_seconds", a => a.StartSeconds, (a, v) => a.StartSeconds = v).Within(0),
             ],
             [CutsceneActionTypes.FaceEntity] =
             [

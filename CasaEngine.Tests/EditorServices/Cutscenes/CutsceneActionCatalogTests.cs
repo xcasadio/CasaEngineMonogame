@@ -154,6 +154,7 @@ public sealed class CutsceneActionCatalogTests
             ["Event"] = "Event  (none)",
             ["WaitSignal"] = "WaitSignal  (none)",
             ["PlayClip"] = "PlayClip  (none): (none)",
+            ["PlaySpriteAnimation"] = "PlaySpriteAnimation  (none): (none)",
             ["FaceEntity"] = "FaceEntity  (none) → (none)",
             ["MoveRelative"] = "MoveRelative  (none) → (none)",
             ["MoveBy"] = "MoveBy  (none)",

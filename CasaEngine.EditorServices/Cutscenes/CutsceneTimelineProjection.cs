@@ -31,6 +31,7 @@ public static class CutsceneTimelineProjection
             or PlayVideoCutsceneActionData
             or MoveSpriteCutsceneActionData
             or PlayClipCutsceneActionData
+            or PlaySpriteAnimationCutsceneActionData
             or WaitSignalCutsceneActionData;
     }
 
@@ -228,7 +229,11 @@ public static class CutsceneTimelineProjection
                     return PlaceMeasured(action, CutsceneTimelineRowKind.Screen, null, start, true);
 
                 case PlayClipCutsceneActionData playClip:
-                    return PlacePlayClip(playClip, start);
+                    return PlaceClip(playClip, playClip.EntityName, playClip.Clip, playClip.Wait, playClip.Loop, playClip.Speed, playClip.StartSeconds, start);
+
+                // Without a loop the asset decides, which the timeline does not know: the start then shortens the bar, as for one play.
+                case PlaySpriteAnimationCutsceneActionData sprite:
+                    return PlaceClip(sprite, sprite.EntityName, sprite.Animation, sprite.Wait, sprite.Loop == true, sprite.Speed, sprite.StartSeconds, start);
 
                 // The gestures declare their duration, and a sequence waits for it (ADR-0303).
                 case FaceEntityCutsceneActionData faceEntity:
@@ -790,44 +795,44 @@ public static class CutsceneTimelineProjection
             return seconds;
         }
 
-        // The length of the clip over its speed when the preview world gives it (P7), else the measured duration. Only
-        // wait "end" holds the sequence.
-        private double PlacePlayClip(PlayClipCutsceneActionData playClip, double start)
+        // The length of the clip, or of the sprite animation, over its speed when the preview world gives it (P7), else the measured
+        // duration. Only wait "end" holds the sequence.
+        private double PlaceClip(CutsceneActionData action, string? entity, string? clip, PlayClipWait wait, bool loop, float speed, float startSeconds, double start)
         {
-            bool advances = playClip.Wait == PlayClipWait.End;
-            if (TryGetClipSeconds(playClip, out double clipSeconds))
+            bool advances = wait == PlayClipWait.End;
+            if (TryGetClipSeconds(entity, clip, loop, speed, startSeconds, out double clipSeconds))
             {
-                AddBar(playClip, CutsceneTimelineRowKind.Entity, playClip.EntityName, start, clipSeconds, false, false);
+                AddBar(action, CutsceneTimelineRowKind.Entity, entity, start, clipSeconds, false, false);
                 return advances ? clipSeconds : 0;
             }
 
-            return PlaceMeasured(playClip, CutsceneTimelineRowKind.Entity, playClip.EntityName, start, advances);
+            return PlaceMeasured(action, CutsceneTimelineRowKind.Entity, entity, start, advances);
         }
 
-        private bool TryGetClipSeconds(PlayClipCutsceneActionData playClip, out double seconds)
+        private bool TryGetClipSeconds(string? entity, string? clip, bool loop, float speed, float startSeconds, out double seconds)
         {
             seconds = 0;
             if (_clipDurations == null
-                || string.IsNullOrEmpty(playClip.EntityName)
-                || string.IsNullOrEmpty(playClip.Clip)
-                || !float.IsFinite(playClip.Speed)
-                || playClip.Speed <= 0f)
+                || string.IsNullOrEmpty(entity)
+                || string.IsNullOrEmpty(clip)
+                || !float.IsFinite(speed)
+                || speed <= 0f)
             {
                 return false;
             }
 
-            if (_clipDurations(playClip.EntityName, playClip.Clip) is not { } clipSeconds || !double.IsFinite(clipSeconds) || clipSeconds < 0)
+            if (_clipDurations(entity, clip) is not { } clipSeconds || !double.IsFinite(clipSeconds) || clipSeconds < 0)
             {
                 return false;
             }
 
             // A clip that is not looped plays from its fixed start (ADR-0305); a play parameter is not known in the editor.
-            if (!playClip.Loop && float.IsFinite(playClip.StartSeconds) && playClip.StartSeconds > 0f)
+            if (!loop && float.IsFinite(startSeconds) && startSeconds > 0f)
             {
-                clipSeconds = Math.Max(0, clipSeconds - playClip.StartSeconds);
+                clipSeconds = Math.Max(0, clipSeconds - startSeconds);
             }
 
-            seconds = clipSeconds / playClip.Speed;
+            seconds = clipSeconds / speed;
             return true;
         }
 
@@ -848,6 +853,7 @@ public static class CutsceneTimelineProjection
             return action switch
             {
                 PlayClipCutsceneActionData { Clip.Length: > 0 } playClip => playClip.Clip,
+                PlaySpriteAnimationCutsceneActionData { Animation.Length: > 0 } playSpriteAnimation => playSpriteAnimation.Animation,
                 EventCutsceneActionData { Name.Length: > 0 } eventAction => eventAction.Name,
                 _ => CutsceneActionSummary.Describe(action),
             };

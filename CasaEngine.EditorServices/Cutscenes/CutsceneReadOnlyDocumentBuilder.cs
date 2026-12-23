@@ -216,6 +216,15 @@ public static class CutsceneReadOnlyDocumentBuilder
                 node.AddProperty("start_seconds_add", playClipAction.StartSecondsAddParameter ?? string.Empty);
                 break;
 
+            case PlaySpriteAnimationCutsceneActionData spriteAnimationAction:
+                node.AddProperty("entity", spriteAnimationAction.EntityName ?? string.Empty);
+                node.AddProperty("animation", spriteAnimationAction.Animation ?? string.Empty);
+                node.AddProperty("wait", spriteAnimationAction.Wait == PlayClipWait.None ? "none" : "end");
+                node.AddProperty("loop", spriteAnimationAction.Loop is { } spriteAnimationLoop ? FormatBool(spriteAnimationLoop) : string.Empty);
+                node.AddProperty("speed", FormatNumber(spriteAnimationAction.Speed));
+                node.AddProperty("start_seconds", FormatNumber(spriteAnimationAction.StartSeconds));
+                break;
+
             case FaceEntityCutsceneActionData faceEntityAction:
                 node.AddProperty("entity", faceEntityAction.EntityName ?? string.Empty);
                 node.AddProperty("toward", faceEntityAction.TowardName ?? string.Empty);
