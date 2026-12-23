@@ -401,6 +401,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0390](0390-gpu-test-host-owns-no-leaking-window.md) | The GPU test host leaks no USER object and creates no window at discovery | Proposed | 2026-12-23 |
 | [ADR-0391](0391-sprites-choose-how-they-face-the-camera.md) | Sprites choose how they face the camera, computed for each view when they are drawn | Proposed | 2026-12-23 |
 | [ADR-0392](0392-directional-animations-are-an-asset-led-by-their-first-direction.md) | Directional animations are an asset led by their first direction | Proposed | 2026-12-23 |
+| [ADR-0394](0394-a-sprite-comes-nearer-to-the-camera-by-a-distance-of-the-world.md) | A sprite comes nearer to the camera, for the depth test, by a distance of the world | Proposed | 2026-12-23 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 

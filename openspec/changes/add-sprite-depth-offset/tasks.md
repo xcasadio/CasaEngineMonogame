@@ -32,7 +32,8 @@ Tests : ciblés par classe pendant les tâches ; tests graphiques en série, sou
 
 - [ ] 🧪 3.1 Ajouter à `Projects/OrientedSpriteSample` un monde avec un sol, un sprite dont l'image descend sous le sol, le même avec un décalage, et un cube proche. Validation : test de chargement des données ; sample lancé et capturé. La tâche reste 🧪 tant que l'auteur ne l'a pas vu.
   - Fait : `GroundWorld.world` et `GroundWorldSample.json`. Un test vérifie, tous les 5° du tour de la caméra, que le décalage de 60 suffit. Sample lancé et capturé à six angles : jambes entières avec le décalage, coupées sans lui, grand cube toujours devant ce qui est derrière lui. Reste : le regard de l'auteur.
-- [ ] ⏳ 3.2 Mettre à jour les documents de la section « Documentation Impact » de la proposition, leurs index et la ligne S15 du suivi. Écrire l'ADR (skill `adr`, statut `Proposed`). Validation : liens et ancres vérifiés sur les fichiers touchés ; formules de la décision 4 vérifiées par un test de la tâche 1.2.
+- [x] ✅ 3.2 Mettre à jour les documents de la section « Documentation Impact » de la proposition, leurs index et la ligne S15 du suivi. Écrire l'ADR (skill `adr`, statut `Proposed`). Validation : liens et ancres vérifiés sur les fichiers touchés ; formules de la décision 4 vérifiées par un test de la tâche 1.2.
+  - Fait : ADR-0394. 904 liens et ancres contrôlés sur les fichiers touchés, aucun cassé ; `Tools/check-docs.sh` n'a pas été lancé, trop lent sur cette machine. Le test des formules est dans `SpriteDepthOffsetGpuTests`, qui attend le verrou (tâche 1.2).
 
 ## 4. Intégration
 

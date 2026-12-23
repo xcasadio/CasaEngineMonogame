@@ -1,7 +1,7 @@
 # Static sprite component
 
 > **Status:** Implemented
-> **Verified against:** `a01c8b470`
+> **Verified against:** `f79a87b32`
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** `StaticSpriteComponent` draws one `.sprite` asset in the world; the document covers its JSON keys (colour, blend mode, draw order, translucent, colour scale), loading rules, draw ordering, motion and tint driven by cutscenes.
 > **Code:** `CasaEngine/Framework/Scene/Entities/Components/StaticSpriteComponent.cs`, `SpriteRendererComponent.DrawSprite`
@@ -22,6 +22,7 @@ All keys are on the component node, next to `spriteDataName`. `color`, `blend_mo
 | `color_scale` | number | `1` | Factor applied to the red, green and blue of `color` before they modulate the texture, from 0 to 2; above 1 the sprite is brighter than its texture (see [Colour scale](#colour-scale)). |
 | `screen_texel_snap` | boolean | `false` | The sprite picks the texel of each pixel from its position on the screen (ADR-0301); see [sprites.md](sprites.md#screen-texel-snap). |
 | `orientation_mode` | string | `World` | How the sprite is turned: exact name `World`, `FaceCamera` or `FaceCameraUpright` (ADR-0391); see [oriented-sprites.md](oriented-sprites.md#orientation-modes). |
+| `depth_offset` | number | `0` | How much nearer to the camera the sprite is for the depth test, in units of the world, 0 or more (ADR-0394); see [oriented-sprites.md](oriented-sprites.md#depth-offset). |
 
 The entity node carries `is_visible` (boolean, true when absent). `Entity.IsVisible` false cuts the entity's `Draw`, so an entity can start hidden and a cutscene shows it.
 
@@ -47,7 +48,7 @@ Note the two colour formats: the component uses the object of the entities, a cu
 
 ### Malformed fields
 
-A `color` without one of the four keys, with a non-integer or a value outside 0..255, a `blend_mode` that is not an exact enum name, a `draw_order` that is not a JSON integer of the `int` range (a decimal, a string, a boolean, `null`, an array or an object), a `translucent` or `screen_texel_snap` that is not a JSON boolean, a `color_scale` that is not a JSON number from 0 to 2, an `orientation_mode` that is not one of its three names, or an `is_visible` that is not a boolean, fails the load with an `InvalidDataException` that names the component type (the entity, for `is_visible`), the field and the value. There is no silent default.
+A `color` without one of the four keys, with a non-integer or a value outside 0..255, a `blend_mode` that is not an exact enum name, a `draw_order` that is not a JSON integer of the `int` range (a decimal, a string, a boolean, `null`, an array or an object), a `translucent` or `screen_texel_snap` that is not a JSON boolean, a `color_scale` that is not a JSON number from 0 to 2, an `orientation_mode` that is not one of its three names, a `depth_offset` that is not a JSON number of 0 or more, or an `is_visible` that is not a boolean, fails the load with an `InvalidDataException` that names the component type (the entity, for `is_visible`), the field and the value. There is no silent default.
 
 ### Sprite name resolution
 
