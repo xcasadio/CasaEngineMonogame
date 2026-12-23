@@ -318,7 +318,7 @@ Toutes les décisions sont tranchées : D0 par la réponse de l'auteur du 2026-1
 - Ce test est dans `VisualEffectBoneWalkTests.cs`, à côté de celui d'`AnchorDraws`, car il a besoin du montage privé de cette classe. `SkinWalkSampleDataTests.cs` garde le rig, l'effet et le catalogue. `VisualEffectTrailFormatTests` liste tous les `.vfx` de `Projects/` : le nouveau y est ajouté.
 - Lancement dans l'éditeur et en jeu : captures de T4.3.
 
-### ⏳ T4.2 — Documentation
+### ✅ T4.2 — Documentation
 
 - Objectif : documenter la clé, le prédicat, la cohérence avec le `.skeleton` et le nouveau sens de `"skin"`.
 - Fichiers :
@@ -328,6 +328,7 @@ Toutes les décisions sont tranchées : D0 par la réponse de l'auteur du 2026-1
   - en-têtes `Verified against` mis à jour.
 - Validation : contrôle des docs.
 - Commit : `docs(engine): declared attach points and skeleton bone walks`
+- Validation (2026-12-23) : contrôle des docs sans violation. En-têtes `Verified against` à `097131b4e` ; seules les parties sur les joints et les marches ont été relues contre le code.
 
 ### ⏳ T4.3 — Recette sur captures
 

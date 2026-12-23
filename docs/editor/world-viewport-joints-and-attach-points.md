@@ -1,26 +1,28 @@
 # World viewport: joints and attach points
 
 > **Status:** Implemented
-> **Verified against:** `86163cf9a`
-> **Summary:** How to declare an attach point (an empty named node of the glTF under a bone), how the editor viewports draw the bones and the points of skinned models, and how the `bone` fields of cutscene actions and visual effects list them.
+> **Verified against:** `097131b4e`
+> **Summary:** How to declare an attach point (an empty named node of the glTF under a bone, or a joint of the skin marked as one), how the editor viewports draw the bones and the points of skinned models, and how the `bone` fields of cutscene actions and visual effects list them.
 > **Code:** `CasaEngine.Editor/Runtime/Overlays/EditorJointOverlayCollector.cs`, `EditorJointWireOverlayRenderer.cs`, `WorldViewportPanel`, `CasaEngine.EditorServices/Cutscenes/PreviewJointLookup.cs`, `CutsceneJointChoices.cs`, `CasaEngine.Editor/Controls/CutsceneDetailsPanel.cs`, `VisualEffectAssetInspectorPanel.cs`, `VisualEffectPreviewViewport.cs`
 
-Decision: [ADR-0381](../decisions/0381-editor-shows-and-lists-model-joints.md).
+Decisions: [ADR-0381](../decisions/0381-editor-shows-and-lists-model-joints.md), [ADR-0395](../decisions/0395-declared-attach-points-are-not-skeleton-bones.md) (declared attach points).
 
 ## Attach points
 
-An attach point is an **empty named node of the glTF, child of a bone** (or of another point). It has no mesh and no skin; its translation, rotation and scale are the offset from its parent. Every node of a glTF scene becomes a joint of the skeleton of the rigged model, so the point follows its bone when a clip plays, and every key that already cites a bone finds it by name: `PlaySound.bone`, `PlayEffect.bone`, `PlayCameraTrack.bone`, the `bone` of the `eye` and `focus` points of `CameraShot`, and the `bone` of the `anchor` and `velocity_frame` of a `.vfx` element. No key is added; a point is cited exactly as a bone is.
+An attach point is an **empty named node of the glTF, child of a bone** (or of another point). It has no mesh and no skin; its translation, rotation and scale are the offset from its parent. Every node of a glTF scene becomes a joint of the skeleton of the rigged model, so the point follows its bone when a clip plays, and every key that already cites a bone finds it by name: `PlaySound.bone`, `PlayEffect.bone`, `PlayCameraTrack.bone`, the `bone` of the `eye` and `focus` points of `CameraShot`, and the `bone` of the `anchor` and `velocity_frame` of a `.vfx` element. No key is needed; a point is cited exactly as a bone is.
+
+A joint **in the skin** can be an attach point too, for a prop skinned rigidly to its own joint: its node declares `"extras": { "attach_point": true }` (ADR-0395, see [../engine/skinned-mesh-animation.md](../engine/skinned-mesh-animation.md#declared-attach-points)). It keeps its place in the skin, and everything below treats it as a point.
 
 | Rule | Why |
 | --- | --- |
 | Names are unique in the scene and compared by ordinal (case counts). | `SkeletonDefinition` refuses a duplicated joint name. |
 | A point needs a skinned mesh with a logical pose, as a bone does. | The actions read the joint in `SkinnedMeshComponent.CurrentModelPose` and fail without a pose. |
-| A model whose clips use a separate `.skeleton` sees a point only if that skeleton has it, in the same order and under the same name as the model's nodes. | `RiggedModel.OverrideRuntimeAnimationAssets` refuses a skeleton whose node count or names differ from the model. |
+| A model whose clips use a separate `.skeleton` sees a point only if that skeleton has it, in the same order and under the same name as the model's nodes, and with the same declaration. | `RiggedModel.OverrideRuntimeAnimationAssets` refuses a skeleton whose node count, names or declared attach points differ from the model. |
 | A point is authored in the modelling tool or by a converter. | The editor neither creates, moves nor renames a point. |
 
-A joint is a **bone** when it is a bone of the skin (`SkinPaletteIndex >= 0`) and a **point** otherwise. When the scene of a glTF has more than one top-level node, the reader adds a root of its own, `__GltfRoot__`, which is a point too and appears in the lists; give the scene a single top-level node, as the sample rig does, to keep the lists to the nodes of the file.
+A joint is a **bone** when it is in the skin (`SkinPaletteIndex >= 0`) and not declared an attach point, and a **point** otherwise (`SkeletonJointDefinition.IsSkeletonBone`). When the scene of a glTF has more than one top-level node, the reader adds a root of its own, `__GltfRoot__`, which is a point too and appears in the lists; give the scene a single top-level node, as the sample rig does, to keep the lists to the nodes of the file.
 
-The sample `Projects/SkinnedAnimationSample` has a rig with a point `tip_socket` under its bone `arm`, an effect and a cutscene that cite it: see the section "Attach points and the joint picker" of its README.
+The sample `Projects/SkinnedAnimationSample` has a rig with a point `tip_socket` under its bone `arm`, an effect and a cutscene that cite it: see the section "Attach points and the joint picker" of its README. Its rig `SkinWalkRig` has a declared attach point, `prop`, in its skin.
 
 ## The Joints button
 
@@ -28,7 +30,7 @@ The sample `Projects/SkinnedAnimationSample` has a rig with a point `tip_socket`
 
 | Line | Colour | Shape |
 | --- | --- | --- |
-| Bone of the skin | Blue | A segment from its parent joint to it |
+| Skeleton bone | Blue | A segment from its parent joint to it |
 | Point | Yellow | Three short axes (0.1 world units) along its own axes |
 | Joint the selection cites | Magenta | A cross of 0.4 world units, plus the segment to its parent for a bone |
 
@@ -44,7 +46,7 @@ When the preview knows the bound model, a `bone` field is a drop-down list of it
 | Entry | Meaning |
 | --- | --- |
 | `(none)` | First; writes the empty value (no key). |
-| `name` | A bone of the skin. |
+| `name` | A skeleton bone. |
 | `name (point)` | A point. The value written is the name alone. |
 | `name (missing)` | Last, when the stored value is not a joint of the model. It is kept as it is and never erased unless another entry is chosen. |
 
