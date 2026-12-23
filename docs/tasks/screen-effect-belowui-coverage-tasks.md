@@ -443,11 +443,13 @@ Grille 16 × 12 de la vue active, part des points qui portent la couleur du voil
 
 ## Phase 2 — Recette et vérification
 
-### ⏳ T2.1 — Recette de l'auteur sur captures
+### ✅ T2.1 — Recette de l'auteur sur captures
 
 - Objectif : faire valider l'image par l'auteur : captures avant et après de chaque pose, de `split`, du HDR et des démos 2D, avec les rapports. Les exceptions nommées (P6) sont montrées une à une, avant et après : `tintabove` en `LinearHdr` sous `front` et `ortho2d` ((56, 12, 136) → (128, 64, 192)) ; `tint`, `flash` et `wipe` `BelowUI` sous caméra en perspective, en `Legacy` et en `LinearHdr` ; l'accord de l'auteur porte sur chacune.
 - Validation : accord écrit de l'auteur, cité dans la note ; sans accord, la tâche reste 🧪.
 - Commit : `docs(tasks): record the below-UI coverage recipe`
+- Fait le 2026-12-23. Recette montrée dans `D:/development/r7-runs/screen-effect-belowui-20261223/` : `README.md` (guide en langage simple), `recipe/` (23 images avant et après, côte à côte), `after/compare.md` (81 états comparés à `base-932d/`, base fusionnée `932d703f9`). Exceptions nommées montrées une à une : `01` à `03`, `tintabove` en `LinearHdr` sous `front`, `ortho2d` et `split`, (56, 12, 136) → (128, 64, 192) ; `04` à `08`, `tint` `BelowUI` sous caméra en perspective, couverture de la grille 98,4 % (`front`), 49,5 % (`turned`), 0 % (`behind`), 12,5 % (`far`) → 99,5 % sous toutes les poses, au-dessus de la particule et des lignes 3D, et en `LinearHdr` (154, 60, 208) → (128, 64, 192) ; `09` et `10`, `flash` au-dessus de la particule et des lignes, blanc pur en `LinearHdr` avec bloom ; `11` à `13`, `wipe` sur la moitié exacte de la vue sous toutes les poses. Pour information : masque, écran partagé, vue tamponnée, identité de la caméra 2D (`17`, `18`), états d'ordre `tintover2d` et `tint2dbelow` (`19` à `22`), carte de tuiles à 600 ms (`23`).
+- **Accord de l'auteur du 2026-12-23**, transmis par le coordinateur : « oui à tout ». Il porte sur chaque exception nommée ci-dessus et sur l'écart de T1.2 : la file que nulle vue n'a composée reste dessinée après le pipeline, avec un avertissement unique, au lieu d'être vidée sans dessin (texte de P3).
 
 ### ⏳ T2.2 — Vérification indépendante
 
