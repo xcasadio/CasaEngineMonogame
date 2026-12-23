@@ -219,7 +219,8 @@ public static class EditorGameplayProjectScaffolder
                 // launcher, uninterpreted (empty in the editor).
                 public void Initialize(PluginContext context)
                 {
-                    // Global registrations of the game.
+                    // Declare here the types of the .typeddata documents of the game, before any content is loaded:
+                    // context.TypedDataSchemas.Register<MyData>("my-game.my-data", version: 1);
                 }
             }
 

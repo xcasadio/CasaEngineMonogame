@@ -1,6 +1,7 @@
 using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.AI.Messaging;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Assets.Data;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Physics;
@@ -8,6 +9,7 @@ using CasaEngine.Framework.Scripting;
 using CasaEngine.Framework.Scene.World;
 using CasaEngine.RPGDemo.Controllers;
 using CasaEngine.RPGDemo.Controllers.PlayerState;
+using CasaEngine.RPGDemo.Data;
 using CasaEngine.RPGDemo.Weapons;
 using Microsoft.Xna.Framework;
 using Controller = CasaEngine.RPGDemo.Controllers.Controller;
@@ -52,6 +54,12 @@ public class ScriptPlayer : GameplayProxy, IScriptCharacter
 
     public override void OnBeginPlay(World world)
     {
+        // The schema of the document is declared by the plugin.
+        using (var settings = world.Game.AssetContentManager.Acquire<TypedDataAsset>(AssetCatalog.Get("player_settings").Id))
+        {
+            Character.Settings = settings.Asset.ReadData<CharacterSettings>();
+        }
+
         var animatedSprite = Owner.GetComponent<AnimatedSpriteComponent>();
         animatedSprite.SetCurrentAnimation("swordman_stand_right", true);
 

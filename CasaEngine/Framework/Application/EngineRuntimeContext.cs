@@ -1,4 +1,5 @@
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Assets.Data;
 using CasaEngine.Framework.UI;
 using CasaEngine.Framework.Input;
 
@@ -34,6 +35,12 @@ public sealed class EngineRuntimeContext
     public IUICompositionService UICompositionService { get; set; }
 
     public IWindowInputSource WindowInputSource { get; set; }
+
+    /// <summary>
+    /// The typed data schemas of the project. The gameplay plugin declares them when it initializes, before any content is
+    /// loaded; every content manager of this context, and every clone of it, reads this same registry.
+    /// </summary>
+    public TypedDataSchemaRegistry TypedDataSchemas { get; private init; } = new();
 
     private IReadOnlyList<string> _launchArguments = Array.Empty<string>();
 
@@ -102,6 +109,7 @@ public sealed class EngineRuntimeContext
             MaterialCache = MaterialCache,
             MaterialAuthoringCache = MaterialAuthoringCache,
             WindowInputSource = WindowInputSource,
+            TypedDataSchemas = TypedDataSchemas,
             _launchArguments = _launchArguments,
         };
     }

@@ -120,6 +120,7 @@ public static class EditorProjectAuthoringService
         {
 #endif
             ClearProject();
+            context.TypedDataSchemas.RemovePluginSchemas();
 
             context.ProjectPath = path;
             EngineEnvironment.ProjectPath = path;

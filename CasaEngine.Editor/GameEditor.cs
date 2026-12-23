@@ -1452,7 +1452,7 @@ public partial class GameEditor : Game, IObservableUpdate
         }
 
         bool reloaded = TryPersistWorld(
-            () => EditorScriptReloadCoordinator.TryRebuildAndReload(PrepareWorldsForScriptReload),
+            () => EditorScriptReloadCoordinator.TryRebuildAndReload(PrepareWorldsForScriptReload, _editorRuntimeContext),
             error => ShowWorldPersistenceError("Reload Scripts", error));
         if (reloaded)
         {

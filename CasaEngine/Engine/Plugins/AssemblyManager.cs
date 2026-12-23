@@ -19,8 +19,16 @@ public class AssemblyManager
     private Assembly _registeredAssembly;
 
     /// <summary>Loads the gameplay assembly and initializes its plugin with empty launch arguments (ADR-0330).</summary>
+    /// <remarks>No project receives the typed data schemas that the plugin declares: a warning says so.</remarks>
     public void Load(string fileName)
-        => Load(fileName, new PluginContext(Array.Empty<string>(), EngineEnvironment.ProjectPath));
+    {
+        var context = new PluginContext(Array.Empty<string>(), EngineEnvironment.ProjectPath);
+        Load(fileName, context);
+        if (!context.TypedDataSchemas.IsEmpty)
+        {
+            Logs.WriteWarning($"The typed data schemas declared by '{fileName}' are ignored: it was loaded without the context of a project.");
+        }
+    }
 
     /// <summary>
     /// Loads the gameplay assembly and initializes its plugin: <see cref="IPluginWithContext.Initialize(PluginContext)"/>
@@ -29,6 +37,9 @@ public class AssemblyManager
     public void Load(string fileName, PluginContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
+
+        // Before the loader, which unloads the previous assembly in the editor: its schemas reference its types.
+        context.TypedDataSchemas.RemovePluginSchemas();
 
         var fullPath = Path.Combine(EngineEnvironment.ProjectPath, fileName);
         if (!File.Exists(fullPath))
@@ -53,13 +64,23 @@ public class AssemblyManager
 
     internal static void InitializePlugin(IPlugin plugin, PluginContext context)
     {
-        if (plugin is IPluginWithContext pluginWithContext)
+        if (plugin is not IPluginWithContext pluginWithContext)
         {
-            pluginWithContext.Initialize(context);
+            plugin.Initialize();
             return;
         }
 
-        plugin.Initialize();
+        bool succeeded = false;
+        context.TypedDataSchemas.BeginPluginDeclaration();
+        try
+        {
+            pluginWithContext.Initialize(context);
+            succeeded = true;
+        }
+        finally
+        {
+            context.TypedDataSchemas.EndPluginDeclaration(succeeded);
+        }
     }
 
     // One owner of the registration by path (ADR-0075, D5): with the default loader this manager registers the
