@@ -53,7 +53,7 @@ Une propriété `Billboard` de `StaticSpriteComponent`, énumération `SpriteBil
 - Alternative : remplacer la rotation dans `Submit`. Écartée : la rotation dépendrait de la caméra au moment de la soumission, pas de la vue dessinée.
 - Alternative : demander au code de jeu de poser la rotation de la caméra à chaque image. C'est ce que le moteur doit éviter (voir « Why »).
 
-La clé de tri garde la translation de la matrice (`SpriteRendererComponent.cs:816-817`) : inchangée. Les collisions lisent la transformation du composant (`StaticSpriteComponent.cs:352`, `:627`) : inchangées. La boîte englobante d'un sprite face à la caméra devient un cube qui contient le quad dans toute orientation (demi-diagonale du quad à l'échelle du monde, autour de la position du monde), pour que l'élimination par vue ne l'écarte pas.
+La clé de tri garde la translation de la matrice (`SpriteRendererComponent.cs:816-817`) : inchangée. Les collisions lisent la transformation du composant (`StaticSpriteComponent.cs:352`, `:627`) : inchangées. La boîte englobante d'un sprite face à la caméra devient un cube qui contient le quad dans toute orientation (autour de la position du monde du composant, de demi-côté la plus grande distance de cette position à un coin du quad à l'échelle du monde, l'origine du sprite pouvant être hors de son centre ; précision de la tâche 1.2), pour que l'élimination par vue ne l'écarte pas.
 
 ADR-0357.
 
