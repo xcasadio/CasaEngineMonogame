@@ -678,6 +678,17 @@ Les surcharges du composant composent avec les variations de l'asset (§4) : `Vo
 la priorité de l'asset. Si l'asset a un mode spatial, l'émetteur joue à sa position monde
 (`PlaySoundAt`) et la suit quand elle change (§5 quater) ; sinon il joue comme un son non spatial.
 
+**Sons des événements d'animation** ([ADR-0362](../decisions/0362-an-animation-event-can-play-a-sound.md)).
+Un événement de `.skeletonAnim` peut porter un `sound` que `SkinnedMeshComponent` joue lui-même,
+sur un os ou à la racine de l'entité, avec suivi et groupe par composant : voir
+[skinned-mesh-animation.md](skinned-mesh-animation.md). Le volume de l'événement multiplie celui de
+l'asset, puis le tirage s'applique ; la voix appartient au monde.
+
+**Préchargement.** `AudioService.PreloadSound(asset)` charge tout de suite, par le fournisseur de
+clips, le fichier principal et les variations de l'asset, pour que la première lecture ne lise aucun
+fichier. Il rend le nombre de fichiers chargés ; sans fournisseur, pour un son streamé ou après
+`Dispose`, il ne charge rien. Le composant de maillage animé l'appelle pour les sons de ses événements.
+
 ---
 
 ## 7. Cutscenes

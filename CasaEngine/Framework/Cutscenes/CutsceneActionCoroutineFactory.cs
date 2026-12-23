@@ -1607,8 +1607,7 @@ internal static class CutsceneActionCoroutineFactory
             return false;
         }
 
-        Vector3 world = Vector3.Transform(pose.GetTransform(source.Joint).Translation, source.Mesh.WorldMatrixWithScale);
-        position = new System.Numerics.Vector3(world.X, world.Y, world.Z);
+        position = AudioScenePose.GetJointWorldPosition(pose, source.Joint, source.Mesh.WorldMatrixWithScale);
         return true;
     }
 

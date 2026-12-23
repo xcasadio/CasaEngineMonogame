@@ -21,6 +21,9 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
     private SkinnedMeshAnimationRuntime _indexedPoseRuntime;
     private int _indexedPoseVersion;
     private RiggedModelPoseProvider _legacyPoseProvider;
+
+    // ADR-0362: plays the sounds of the animation events this component crosses; null while its clips carry none.
+    private AnimationEventSoundPlayer _eventSoundPlayer;
     private readonly List<TwoBoneIkConstraint> _twoBoneIkConstraints = new();
     private readonly List<LookAtConstraint> _lookAtConstraints = new();
     private readonly List<BoneRotationConstraint> _boneRotationConstraints = new();
@@ -404,7 +407,15 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
         }
 
         EnsureAnimationRuntime();
+        _eventSoundPlayer?.Preload(world?.Game?.AudioSystemComponent?.Service);
         BindTextureFlipbooks();
+    }
+
+    /// <summary>The voices of event sounds that follow a bone stop following it, and keep playing where they are (ADR-0362).</summary>
+    protected override void OnDisable()
+    {
+        _eventSoundPlayer?.StopFollowing();
+        base.OnDisable();
     }
 
     /// <summary>
@@ -437,6 +448,8 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
         // therefore advances the lock blends by 0 s.
         _footLockPendingDeltaSeconds = elapsedTime;
         _animationRuntime?.Update(elapsedTime);
+        // After the pose of this update is refreshed: a sound on a bone starts where this update put the bone (ADR-0362).
+        _eventSoundPlayer?.Flush(this);
         MarkBoundingBoxDirtyWhenPoseChanged();
         BindTextureFlipbooks();
         AdvanceTextureFlipbooks(elapsedTime);
@@ -835,6 +848,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
     {
         EnsureAnimationRuntime();
         _animationRuntime?.DriveAnimation(timeSeconds, elapsedSeconds);
+        _eventSoundPlayer?.Flush(this);
     }
 
     /// <summary>
@@ -845,6 +859,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
     {
         EnsureAnimationRuntime();
         _animationRuntime?.AdvanceAnimation(deltaSeconds);
+        _eventSoundPlayer?.Flush(this);
     }
 
     public void SetAnimationLayer(
@@ -1123,6 +1138,13 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
         _animationRuntime.AnimationFinished += OnAnimationRuntimeAnimationFinished;
         _animationRuntime.AnimationLooped += OnAnimationRuntimeAnimationLooped;
         _animationRuntime.PosePostProcessing += OnAnimationRuntimePosePostProcessing;
+
+        var eventSoundPlayer = new AnimationEventSoundPlayer(_animationRuntime.AnimationClips);
+        if (eventSoundPlayer.HasSounds)
+        {
+            _eventSoundPlayer = eventSoundPlayer;
+            _eventSoundPlayer.Preload(Owner?.World?.Game?.AudioSystemComponent?.Service);
+        }
     }
 
     // The posed bounds (GetBoundingBox) follow the skinning palette: a world re-indexes the entity only when its bounds are
@@ -1161,6 +1183,9 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
         _animationRuntime.PosePostProcessing -= OnAnimationRuntimePosePostProcessing;
         _animationRuntime.Dispose();
         _animationRuntime = null;
+
+        _eventSoundPlayer?.StopFollowing();
+        _eventSoundPlayer = null;
     }
 
     private ISkinnedMeshPoseProvider GetPoseProvider(RiggedModel riggedModel)
@@ -1180,6 +1205,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
 
     private void OnAnimationRuntimeAnimationEventTriggered(AnimationEventKeyframe eventKeyframe)
     {
+        _eventSoundPlayer?.Enqueue(eventKeyframe.Sound);
         AnimationEventTriggered?.Invoke(eventKeyframe);
     }
 

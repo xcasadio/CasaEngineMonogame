@@ -26,7 +26,7 @@ Préalable rempli le 2026-12-23 : les questions Q1 à Q12 de `design.md` ont une
 
 ## 2. Lecture du son
 
-- [ ] ⏳ 2.1 Ajouter le joueur interne du `SkinnedMeshComponent` (D6 à D8, D11) : file à capacité fixe, sons joués après le rafraîchissement de la pose à la fin de `Update`, `DriveAnimation` et `AdvanceAnimation`, position de l'os ou de la racine (calcul partagé avec la cinématique), suivi, groupe par composant, un son par événement et par groupe et par mise à jour, cas sans son, propriétaire de voix = le monde. Dans l'éditeur 2D, remplacer les reconstructions d'`AnimationEventAsset` champ par champ par des copies qui gardent `Sound`.
+- [ ] 🧪 2.1 Ajouter le joueur interne du `SkinnedMeshComponent` (D6 à D8, D11) : file à capacité fixe, sons joués après le rafraîchissement de la pose à la fin de `Update`, `DriveAnimation` et `AdvanceAnimation`, position de l'os ou de la racine (calcul partagé avec la cinématique), suivi, groupe par composant, un son par événement et par groupe et par mise à jour, cas sans son, propriétaire de voix = le monde. Dans l'éditeur 2D, remplacer les reconstructions d'`AnimationEventAsset` champ par champ par des copies qui gardent `Sound`.
 
   Validation : tests dans `CasaEngine.Tests/Animation/` sur le modèle de `BoneAttachmentTestRig` et de `PlaySoundAtEntityCutsceneActionTests` (service audio de test) :
   - son joué une fois sans abonné, signal toujours reçu par un abonné ;
@@ -40,6 +40,8 @@ Préalable rempli le 2026-12-23 : les questions Q1 à Q12 de `design.md` ont une
   - aller-retour d'un `.anim2d` à `sound` par le sérialiseur de l'éditeur.
 
   Build des deux solutions, suite complète verte. Mettre à jour `docs/engine/skinned-mesh-animation.md` et `docs/engine/audio-system.md` (son d'événement, groupe par composant, limites : cross-fade, instant 0).
+
+  État : code, tests (`AnimationEventSoundPlaybackTests`, 18 cas) et documentation écrits ; les deux solutions buildent sans erreur. Les tests n'ont pas été lancés : consigne du coordinateur du 2026-12-23 (aucun `dotnet test` tant que `main` du moteur n'a pas reçu le correctif de fuite d'objets USER de l'hôte de test GPU). À lancer après la fusion de `main`, selon les règles de test d'`AGENTS.md` (commit `4deb2aaaf`). Le calcul de la position d'un os est partagé avec la cinématique (`AudioScenePose.GetJointWorldPosition`).
 
 ## 3. Événements des clips d'un glTF
 

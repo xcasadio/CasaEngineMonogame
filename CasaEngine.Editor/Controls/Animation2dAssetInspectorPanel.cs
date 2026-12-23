@@ -125,6 +125,9 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
 
         public Guid SpriteAssetId { get; init; }
 
+        /// <summary>The <c>sound</c> of a copied event, kept by the paste (ADR-0362).</summary>
+        public AnimationEventSoundAsset Sound { get; init; }
+
         public Vector2 Vector2Value { get; init; }
 
         public bool BoolValue { get; init; }
@@ -2093,7 +2096,10 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
                     return;
                 }
 
-                var pastedEvent = new AnimationEventAsset(timeSeconds, _copiedTimelineItem.EventName, _copiedTimelineItem.SpriteAssetId, ResolvePersistedEventTargetPartId(laneIndex));
+                var pastedEvent = new AnimationEventAsset(timeSeconds, _copiedTimelineItem.EventName, _copiedTimelineItem.SpriteAssetId, ResolvePersistedEventTargetPartId(laneIndex))
+                {
+                    Sound = _copiedTimelineItem.Sound,
+                };
                 if (ContainsPersistedEvent(pastedEvent))
                 {
                     SetStatus("An identical event already exists at this time.");
@@ -2176,6 +2182,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             TrackProperty = timelineEvent.TrackProperty,
             EventName = timelineEvent.Event.EventName,
             SpriteAssetId = timelineEvent.Event.SpriteAssetId,
+            Sound = timelineEvent.Event.Sound,
             Vector2Value = timelineEvent.Vector2Value,
             BoolValue = timelineEvent.BoolValue,
             IntValue = timelineEvent.IntValue,
