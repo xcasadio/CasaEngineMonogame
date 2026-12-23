@@ -7,7 +7,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Effects;
 
-/// <summary>Anchors on the rigid axes of the target root and bone walks: version 7 format, defaults and validation (ADR-0384).</summary>
+/// <summary>Anchors on the rigid axes of the target root and bone walks: version 7 format, defaults and validation (ADR-0385).</summary>
 public sealed class VisualEffectAnchorDrawFormatTests
 {
     private const string ModelId = "11111111-1111-1111-1111-111111111111";

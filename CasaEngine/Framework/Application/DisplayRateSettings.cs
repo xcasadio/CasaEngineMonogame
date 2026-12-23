@@ -2,7 +2,7 @@ namespace CasaEngine.Framework.Application;
 
 /// <summary>
 /// How often the game updates and draws: a fixed step at a rate, or a variable step with an optional frame rate cap
-/// (ADR-0348). Applied by <c>CasaEngineGame.ApplyDisplaySettings</c> without a restart.
+/// (ADR-0349). Applied by <c>CasaEngineGame.ApplyDisplaySettings</c> without a restart.
 /// </summary>
 public readonly struct DisplayRateSettings : IEquatable<DisplayRateSettings>
 {

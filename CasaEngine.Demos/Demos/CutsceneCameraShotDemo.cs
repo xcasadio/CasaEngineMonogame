@@ -18,14 +18,14 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CasaEngine.Demos.Demos;
 
 /// <summary>
-/// Virtual camera shots played by a director on a game-driven clock (ADR-0354). One cutscene, built in code, frames two
+/// Virtual camera shots played by a director on a game-driven clock (ADR-0355). One cutscene, built in code, frames two
 /// skinned characters with <c>CameraShot</c> actions: a cut on the first character, an ease to the second, a shot that follows
 /// a bone that moves (the hand of the running character), a damped return to a rest pose whose gap to the rest eye is
-/// halved at every step, then an orbit (ADR-0386): the focus slides from the rest focus to the moving hand while the eye, anchored
+/// halved at every step, then an orbit (ADR-0387): the focus slides from the rest focus to the moving hand while the eye, anchored
 /// on the focus, turns half a turn around it at a height of the world, and stops where it is when the orbit ends.
 /// <para/>
 /// The cutscene runs on a clock the demo advances at 5 steps per second. The director poses the camera at each of its steps,
-/// after the coroutines of that step; the characters and the camera are drawn interpolated between their steps (ADR-0349), the
+/// after the coroutines of that step; the characters and the camera are drawn interpolated between their steps (ADR-0350), the
 /// demo attaches the camera to the same <see cref="RenderInterpolationClock"/> and commits it right after its steps.
 /// <para/>
 /// Types to look at: <see cref="CameraShotCutsceneActionData"/>, <see cref="CameraShotPointData"/> (the anchor: a fixed
@@ -118,7 +118,7 @@ public sealed class CutsceneCameraShotDemo : Demo
     }
 
     // Created after Initialize, so the camera entity comes after the characters in the world. A camera shot needs a camera without
-    // a parent that carries a perspective camera component (ADR-0354 P9).
+    // a parent that carries a perspective camera component (ADR-0355 P9).
     public override CameraComponent CreateCamera(CasaEngineGame game)
     {
         var entity = new Entity { Name = CameraName };
@@ -312,7 +312,7 @@ public sealed class CutsceneCameraShotDemo : Demo
                             new EventCutsceneActionData { Name = "at rest" },
                             new WaitCutsceneActionData { Seconds = 1f },
 
-                            // 5. An orbit around a moving focus (ADR-0386): the focus slides from the rest focus to the hand in two
+                            // 5. An orbit around a moving focus (ADR-0387): the focus slides from the rest focus to the hand in two
                             // seconds; the eye, anchored on the focus without its height, starts on the rest eye (0 degrees, the +Z
                             // side, 7 m away, 2 m high) and turns 180 degrees in two seconds, the radius shrinking to 3 m and the
                             // height rising to 3.5 m. It stops where it is when the orbit ends; the action waits for that end.
@@ -352,7 +352,7 @@ public sealed class CutsceneCameraShotDemo : Demo
         return point;
     }
 
-    // An eye relative to the focus, at a height of the world, on an orbit that holds at its end (ADR-0386).
+    // An eye relative to the focus, at a height of the world, on an orbit that holds at its end (ADR-0387).
     private static CameraShotPointData OrbitAroundFocus()
     {
         var point = new CameraShotPointData { RelativeTo = CameraShotRelativePoint.Focus, AnchorHeight = false };

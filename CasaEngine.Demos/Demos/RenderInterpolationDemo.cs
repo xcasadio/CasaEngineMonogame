@@ -16,7 +16,7 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CasaEngine.Demos.Demos;
 
 /// <summary>
-/// A logic at 15 steps per second drawn at the rate of the screen (ADR-0349): the demo moves a cube and its camera once for
+/// A logic at 15 steps per second drawn at the rate of the screen (ADR-0350): the demo moves a cube and its camera once for
 /// each 1/15 s of game time it accumulates, and commits each step on a <see cref="RenderInterpolationClock"/> created with
 /// <see cref="WorldRuntimeSystems.CreateRenderInterpolationClock(double)"/>. The cube and the camera are attached to the clock
 /// with <see cref="SceneComponent.AttachRenderInterpolation"/>, so they are drawn between their two last steps.
@@ -25,7 +25,7 @@ namespace CasaEngine.Demos.Demos;
 /// accumulator (<see cref="RenderInterpolationClock.Commit(double)"/>): the drawing is one step late, and smooth whatever the
 /// screen rate.
 /// <para/>
-/// The display rate changes while it runs (ADR-0348): a fixed step at 60 then 120 per second, then a variable step with
+/// The display rate changes while it runs (ADR-0349): a fixed step at 60 then 120 per second, then a variable step with
 /// vertical sync, without it, and without it capped at 75 frames per second, each applied at once by
 /// <see cref="CasaEngineGame.ApplyDisplaySettings"/> with a <see cref="DisplayRateSettings"/>; the settings the demo found
 /// are put back when it ends.

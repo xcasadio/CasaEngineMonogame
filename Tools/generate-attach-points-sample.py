@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the attach point sample of SkinnedAnimationSample (ADR-0380). Requires only Python's standard library.
+"""Generate the attach point sample of SkinnedAnimationSample (ADR-0381). Requires only Python's standard library.
 
 Writes a small skinned rig whose glTF holds an empty node, tip_socket, under its arm bone; its model, entity and sound;
 an effect and a cutscene that cite tip_socket by its name through the existing bone key; and binds the cutscene in
@@ -115,7 +115,7 @@ def rig_gltf():
         nodes=[
             dict(name="root", children=[1, 3]),
             dict(name="arm", translation=[0.0, 1.0, 0.0], children=[2]),
-            # The attach point: an empty node under the arm, with a visible offset and turn (ADR-0380 D1).
+            # The attach point: an empty node under the arm, with a visible offset and turn (ADR-0381 D1).
             dict(name="tip_socket", translation=[0.25, 0.8, 0.0], rotation=quaternion_z(-45)),
             dict(name="body", mesh=0, skin=0),
         ],

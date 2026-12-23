@@ -276,7 +276,7 @@ public sealed class CutsceneReadOnlyDocumentBuilderTests
         Assert.Equal(["runtime_type=" + typeof(PlaySoundCutsceneActionData).FullName], Lines(children[7]));
         Assert.Equal(["runtime_type=" + typeof(PlaySoundCutsceneActionData).FullName, "entity=$target", "bone=hand_r", "follow=true"], Lines(children[8]));
 
-        // MoveBy shows its turn only when it is not zero, as it saves it (ADR-0353).
+        // MoveBy shows its turn only when it is not zero, as it saves it (ADR-0354).
         Assert.Equal(["entity=$actor", "offset=0, 0, 0", "seconds=1", "turn_degrees=-450"], Lines(children[9]));
     }
 }

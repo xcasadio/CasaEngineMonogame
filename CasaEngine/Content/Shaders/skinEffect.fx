@@ -184,7 +184,7 @@ BEGIN_CONSTANTS
     // Both are display colours, mixed before DecodeColor. No slot is pinned. Only the lit techniques read them.
     float3 SkinnedBaseTintColor;
     float SkinnedBaseTintAmount;
-    // Per-component dissolve (ADR-0385): a value noise fixed to the body, read at the bind position, is compared with the amount. Under it
+    // Per-component dissolve (ADR-0386): a value noise fixed to the body, read at the bind position, is compared with the amount. Under it
     // the pixel is rejected; in the band [amount, amount + edge width) it takes the edge colour (a display colour, above 1 allowed).
     // SkinnedDissolveNoise is (scale, offset xyz): noise position = bind position * scale + offset. An amount of 0 disables the effect.
     // No slot is pinned. The lit and depth techniques read them; the normal and debug techniques do not.
@@ -284,7 +284,7 @@ float ComputeSkinnedCoverage(float primaryAlpha, float vertexAlpha, float2 uv)
     return saturate(coverage);
 }
 
-// Dissolve (ADR-0385). A fractional hash of a lattice cell, without sine (the dot-product hash family of D. Hoskins, "Hash without
+// Dissolve (ADR-0386). A fractional hash of a lattice cell, without sine (the dot-product hash family of D. Hoskins, "Hash without
 // Sine"), in [0, 1).
 float SkinnedDissolveHash(float3 cell)
 {
@@ -400,7 +400,7 @@ struct VsOutputSkinnedQuad
     float3 Position3D : TEXCOORD1;
     float3 Normal3D : TEXCOORD2;
     // The bind position of the vertex, before the bones (after the morph targets when a morphed buffer is drawn): the dissolve noise
-    // follows the body (ADR-0385).
+    // follows the body (ADR-0386).
     float3 BindPosition : TEXCOORD3;
 };
 

@@ -397,14 +397,14 @@ internal static class CutsceneActionCoroutineFactory
                         yield break;
                     }
 
-                    // ADR-0351 P6: a track clocked by a video plays on the time of the video, not on the steps of a director.
+                    // ADR-0352 P6: a track clocked by a video plays on the time of the video, not on the steps of a director.
                     if (owner.IsManualClock && !string.IsNullOrEmpty(cameraTrack.Clock))
                     {
                         FailPlay(owner, $"PlayCameraTrack: entity '{playCameraTrackAction.EntityName}' cannot play its camera track on a game-driven clock: its CameraTrackComponent is clocked by the video '{cameraTrack.Clock}', and a video plays on its own time.", playToken);
                         yield break;
                     }
 
-                    // ADR-0346: with a follow, the position of the entity or of its bone is resolved before the track starts.
+                    // ADR-0347: with a follow, the position of the entity or of its bone is resolved before the track starts.
                     ICameraTrackFollowSource follow = null;
                     if (!string.IsNullOrEmpty(playCameraTrackAction.FollowName)
                         && !TryGetCameraTrackFollow(world, owner, playCameraTrackAction, trackEntity, out follow, out string followFailure))
@@ -413,7 +413,7 @@ internal static class CutsceneActionCoroutineFactory
                         yield break;
                     }
 
-                    // ADR-0352: the track the action names, resolved last so that nothing fails after the hold is taken. The
+                    // ADR-0353: the track the action names, resolved last so that nothing fails after the hold is taken. The
                     // component holds it from the play on, and gives it back whatever happens to the play.
                     AssetHandle<CameraTrackAsset> givenTrack = null;
                     if (!string.IsNullOrEmpty(playCameraTrackAction.TrackName)
@@ -424,7 +424,7 @@ internal static class CutsceneActionCoroutineFactory
                     }
 
                     // A track that cannot start (clock or camera not found) is reported by the component and is already ended.
-                    // On a game-driven clock the director poses it at each of its steps, after the actions of the step (ADR-0351).
+                    // On a game-driven clock the director poses it at each of its steps, after the actions of the step (ADR-0352).
                     if (owner.IsManualClock)
                     {
                         owner.PlayDrivenCameraTrack(cameraTrack, givenTrack, follow, playToken);
@@ -772,7 +772,7 @@ internal static class CutsceneActionCoroutineFactory
                         }
 
                         // Only an action that turns writes the orientation, so one that does not leaves a turn made by
-                        // another action alone (ADR-0353).
+                        // another action alone (ADR-0354).
                         if (turns)
                         {
                             byRoot.Orientation = TurnedOrientation(byFromOrientation, byTurnAxis, byTurnRadians, byProgress);
@@ -881,7 +881,7 @@ internal static class CutsceneActionCoroutineFactory
 
             case SetVisibleCutsceneActionData setVisibleAction:
                 {
-                    // ADR-0345: instantaneous. Visibility only affects rendering (ADR-0256), so the entity goes on updating.
+                    // ADR-0346: instantaneous. Visibility only affects rendering (ADR-0256), so the entity goes on updating.
                     Entity visibleEntity = ResolveEntity(world, owner, setVisibleAction.EntityName);
                     if (visibleEntity == null)
                     {
@@ -1205,7 +1205,7 @@ internal static class CutsceneActionCoroutineFactory
             }
             if (Owner.RenderInterpolationClock != null && Mesh.AnimationPlayGeneration == _generation)
             {
-                // Drawn interpolated, step k shows key k (ADR-0349 D5): the state keeps the middle of the step.
+                // Drawn interpolated, step k shows key k (ADR-0350 D5): the state keeps the middle of the step.
                 double renderTime = _startSeconds + (double)step / Owner.StepsPerSecond * Action.Speed;
                 Mesh.SetRenderAnimationTime((float)(Action.Loop ? renderTime : Math.Min(renderTime, _duration)));
             }
@@ -1222,7 +1222,7 @@ internal static class CutsceneActionCoroutineFactory
     {
         // A gesture of no duration places the entity: drawn interpolated, the jump is not drawn as a movement. The skeletons
         // of the entity note the placement before the root is reset: at the capture of the step, one whose new pose
-        // compensates the jump is cut with the root, the others keep their own render pose (ADR-0378).
+        // compensates the jump is cut with the root, the others keep their own render pose (ADR-0379).
         if (seconds <= 0f && owner.RenderInterpolationClock != null && ReferenceEquals(root.RenderInterpolationClock, owner.RenderInterpolationClock))
         {
             root.NotePlacement();
@@ -1477,7 +1477,7 @@ internal static class CutsceneActionCoroutineFactory
 
     /// <summary>
     /// The joint <paramref name="bone"/> of the mesh <c>PlayClip</c> would animate on <paramref name="entity"/> (ADR-0317 P2,
-    /// shared with the camera track that follows a bone, ADR-0346). Fails naming the entity and the bone, with the name of the
+    /// shared with the camera track that follows a bone, ADR-0347). Fails naming the entity and the bone, with the name of the
     /// action first, when the entity has no <see cref="SkinnedMeshComponent"/>, the mesh has no pose, or its skeleton has no such joint.
     /// </summary>
     internal static bool TryGetJointSource(string actionName, Entity entity, string entityName, string bone, out SoundSource source, out string failure)
@@ -1510,7 +1510,7 @@ internal static class CutsceneActionCoroutineFactory
         return true;
     }
 
-    /// <summary>The seconds a point moves on the clock: its linear or ease law, and its orbit (ADR-0386 P8), the longest.</summary>
+    /// <summary>The seconds a point moves on the clock: its linear or ease law, and its orbit (ADR-0387 P8), the longest.</summary>
     private static float TimedSeconds(CameraShotPointState point)
         => point == null ? 0f : Math.Max(point.Curve is CameraShotCurve.Linear or CameraShotCurve.Ease ? point.Seconds : 0f, point.OrbitSeconds);
 
@@ -1518,7 +1518,7 @@ internal static class CutsceneActionCoroutineFactory
         => point != null && point.Curve == CameraShotCurve.Damp && !point.Finished && !point.Dead;
 
     /// <summary>
-    /// Resolves the points of a CameraShot action and starts them on the camera (ADR-0354). Everything is checked before
+    /// Resolves the points of a CameraShot action and starts them on the camera (ADR-0355). Everything is checked before
     /// anything changes. Says why it cannot, naming the entity, the point and what is missing.
     /// </summary>
     private static bool TryStartCameraShot(CameraShotCutsceneActionData action, World world, CutsceneDirector owner, int playToken, out CameraShotPointState eye, out CameraShotPointState focus, out string failure)
@@ -1556,7 +1556,7 @@ internal static class CutsceneActionCoroutineFactory
             return false;
         }
 
-        // ADR-0386 P1: a relative eye needs a centre when it starts: this focus, the live focus of the shot, or the kept target.
+        // ADR-0387 P1: a relative eye needs a centre when it starts: this focus, the live focus of the shot, or the kept target.
         if (eye != null && eye.IsRelative && focus == null && !camera.KeptTarget.HasValue && !owner.HasLiveCameraShotFocus(camera, playToken))
         {
             failure = $"CameraShot: the eye is relative to the focus, but camera '{action.EntityName}' has no focus.";
@@ -1635,10 +1635,10 @@ internal static class CutsceneActionCoroutineFactory
     internal delegate bool PlayParameterReader(string name, out float value);
 
     /// <summary>
-    /// The offset of an anchor for this play (ADR-0354 P11): the offset of the file multiplied axis by axis by the three scale
+    /// The offset of an anchor for this play (ADR-0355 P11): the offset of the file multiplied axis by axis by the three scale
     /// parameters, turned about the up axis of the world by the turn parameter in degrees, then added the three add
     /// parameters. A parameter the play does not supply is a named error. Shared by the camera shots and the visual effects
-    /// (ADR-0350 P6), whose anchors are the same.
+    /// (ADR-0351 P6), whose anchors are the same.
     /// </summary>
     private static bool TryResolveShotOffset(CameraShotPointData data, string pointName, World world, CutsceneDirector owner, string cutsceneName, out Vector3 offset, out string failure)
     {
@@ -1725,7 +1725,7 @@ internal static class CutsceneActionCoroutineFactory
         => $"CameraShot: play parameter '{name}' of cutscene '{cutsceneName}' is not supplied.";
 
     /// <summary>
-    /// The position a PlayCameraTrack action follows (ADR-0346), resolved when the action starts. Fails, with a message that starts
+    /// The position a PlayCameraTrack action follows (ADR-0347), resolved when the action starts. Fails, with a message that starts
     /// with PlayCameraTrack and names the entity (and the bone), when the entity is not in the world, is the camera itself (its
     /// position would drift with each pose), has no root component, has no usable bone (as for PlaySound), or its position
     /// cannot be read.
@@ -1776,7 +1776,7 @@ internal static class CutsceneActionCoroutineFactory
     }
 
     /// <summary>
-    /// The position a camera track follows (ADR-0346): the origin of the joint, or the root of the entity, now. Created once per
+    /// The position a camera track follows (ADR-0347): the origin of the joint, or the root of the entity, now. Created once per
     /// action; a read allocates nothing. Unreadable once the entity left the world or the joint can no longer be read.
     /// </summary>
     private sealed class CameraTrackFollowSource : ICameraTrackFollowSource
@@ -2048,11 +2048,11 @@ internal static class CutsceneActionCoroutineFactory
     }
 
     /// <summary>
-    /// Takes a hold on the camera track an action names (ADR-0352): by id or by name, of the <c>cameratrack</c> type, loaded
+    /// Takes a hold on the camera track an action names (ADR-0353): by id or by name, of the <c>cameratrack</c> type, loaded
     /// through the asset cache. Says why it cannot, naming the action and the value; nothing is held then.
     /// </summary>
     /// <summary>
-    /// Starts the effect of a PlayEffect action (ADR-0350 P7): the anchor of the action is the one of the elements that have none of
+    /// Starts the effect of a PlayEffect action (ADR-0351 P7): the anchor of the action is the one of the elements that have none of
     /// their own; without an entity the offset is a position of the world. The effect holds its asset until it ends.
     /// </summary>
     private static bool TryStartPlayEffect(PlayEffectCutsceneActionData action, World world, CutsceneDirector owner, int playToken, out VisualEffectRuntime effect, out string failure)
@@ -2139,7 +2139,7 @@ internal static class CutsceneActionCoroutineFactory
             return false;
         }
 
-        // ADR-0352: a track the action names does not need the own track of the component.
+        // ADR-0353: a track the action names does not need the own track of the component.
         if (!trackGiven && !track.IsLoaded)
         {
             failure = string.IsNullOrEmpty(track.Track)
@@ -2326,7 +2326,7 @@ internal static class CutsceneActionCoroutineFactory
     }
 
     /// <summary>
-    /// What a skinned mesh had before its first fade (ADR-0345): the blend mode override and the layering that a fade ending
+    /// What a skinned mesh had before its first fade (ADR-0346): the blend mode override and the layering that a fade ending
     /// at 1 gives back. Weakly keyed by the component, so that it keeps nothing alive and outlives no play of its own: the entry
     /// is added when a fade starts on a component that has none, and removed when a fade ends at 1. Read only when a fade
     /// starts or ends, never per update.
@@ -2573,7 +2573,7 @@ internal static class CutsceneActionCoroutineFactory
     /// of the entity at that moment: the entity keeps going the same way if it turns while it moves.
     /// An offset of zero does not move the entity: <paramref name="moves"/> is false. A turn of zero does not turn it:
     /// <paramref name="turns"/> is false. The turn is about <paramref name="turnAxis"/>, the vertical axis of the world, from
-    /// <paramref name="fromOrientation"/> (ADR-0353).
+    /// <paramref name="fromOrientation"/> (ADR-0354).
     /// </summary>
     private static bool TryStartMoveBy(MoveByCutsceneActionData action, World world, CutsceneDirector owner, out SceneComponent root, out Vector3 from, out Vector3 to, out bool moves, out Quaternion fromOrientation, out Vector3 turnAxis, out float turnRadians, out bool turns, out string failure)
     {
@@ -2620,7 +2620,7 @@ internal static class CutsceneActionCoroutineFactory
     /// <summary>
     /// The orientation of a turn at <paramref name="progress"/>: the start orientation, then a rotation about the world axis of
     /// <paramref name="radians"/> times the progress. Cumulative, not a slerp from the start to the end, so it keeps the
-    /// direction and the turns of 360 degrees and more; the composition of <c>FaceEntity</c> (ADR-0353).
+    /// direction and the turns of 360 degrees and more; the composition of <c>FaceEntity</c> (ADR-0354).
     /// </summary>
     private static Quaternion TurnedOrientation(Quaternion from, Vector3 axis, float radians, float progress)
         => Quaternion.Normalize(Quaternion.Concatenate(from, Quaternion.CreateFromAxisAngle(axis, radians * progress)));

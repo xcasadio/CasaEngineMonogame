@@ -5,7 +5,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Cutscenes;
 
-/// <summary>The track key of the PlayCameraTrack and StartCameraTrack cutscene actions (ADR-0352) without a graphics device.</summary>
+/// <summary>The track key of the PlayCameraTrack and StartCameraTrack cutscene actions (ADR-0353) without a graphics device.</summary>
 public sealed class CameraTrackKeyCutsceneActionTests
 {
     private static CutsceneActionData Create(string type, string track) => type == "PlayCameraTrack"

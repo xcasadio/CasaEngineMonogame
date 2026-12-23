@@ -9,7 +9,7 @@ using Xunit;
 namespace CasaEngine.Tests.EditorServices.Cutscenes;
 
 /// <summary>
-/// The editor core of <c>CameraShot</c> (ADR-0354): the Inspector rows of the eye, the focus and their transitions, the format
+/// The editor core of <c>CameraShot</c> (ADR-0355): the Inspector rows of the eye, the focus and their transitions, the format
 /// errors and load losses under the path of their key, the roles, the summary and the read-only document.
 /// </summary>
 public sealed class CameraShotEditorTests

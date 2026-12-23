@@ -151,7 +151,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         => AddMesh(mesh, world, poseProvider, skinningModeSelection, castShadows, receiveShadows, material, pbrMaterial,
             tintColor, tintAmount, blendModeOverride, opacity, baseTintColor, baseTintAmount, blendLayering, SkinnedDissolve.None);
 
-    /// <param name="dissolve">The dissolve of the draw (ADR-0385); <see cref="SkinnedDissolve.None"/> changes nothing.</param>
+    /// <param name="dissolve">The dissolve of the draw (ADR-0386); <see cref="SkinnedDissolve.None"/> changes nothing.</param>
     public void AddMesh(
         RiggedModel mesh,
         Matrix world,
@@ -613,7 +613,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
     }
 
     /// <summary>
-    /// Sets the dissolve constants of a draw (ADR-0385), for every mesh of every pass that draws the surface: the amount always, neutral
+    /// Sets the dissolve constants of a draw (ADR-0386), for every mesh of every pass that draws the surface: the amount always, neutral
     /// included, so a dissolved component never leaks into the next one; the edge and the noise when the amount is above 0 (the shader
     /// reads them only then).
     /// </summary>
@@ -1351,7 +1351,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         /// <summary>Per-component layering of the blended primitives (ADR-0316).</summary>
         public SkinnedBlendLayering BlendLayering { get; set; }
 
-        /// <summary>Per-component dissolve (ADR-0385).</summary>
+        /// <summary>Per-component dissolve (ADR-0386).</summary>
         public SkinnedDissolve Dissolve { get; set; }
 
         public bool UseNearestFadedSurface { get; set; }

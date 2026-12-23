@@ -4,7 +4,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Scene;
 
-/// <summary>The render interpolation clock of ADR-0349: steps validated by the owner, alpha over the measured interval.</summary>
+/// <summary>The render interpolation clock of ADR-0350: steps validated by the owner, alpha over the measured interval.</summary>
 public class RenderInterpolationClockTests
 {
     private const double Frame = 1d / 60d;

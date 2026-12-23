@@ -57,7 +57,7 @@ It is the 3d camera of the engine (ADR-0149); there is no arc ball, look-at, tar
 - No cutscene action drives the offset or the scale.
 - The inspector does not show the offset nor the scale: its generic section edits no `Vector2`. They are set in the file or by code.
 - A negative scale (a mirrored picture) is refused: it would reverse the winding of the triangles.
-- `KeptTarget` (read-only) is the last target posed by `SetPositionAndTarget` or by a `CameraShot` (ADR-0354); a camera track that poses the camera clears it. A direct write of `LocalOrientation` by the game does not clear it: the next shot starts its focus from the old target. See "CameraShot" in [the cutscene document](cutscene_commandes_sequentielles_async_coroutine.md#camerashot-adr-0354).
+- `KeptTarget` (read-only) is the last target posed by `SetPositionAndTarget` or by a `CameraShot` (ADR-0355); a camera track that poses the camera clears it. A direct write of `LocalOrientation` by the game does not clear it: the next shot starts its focus from the old target. See "CameraShot" in [the cutscene document](cutscene_commandes_sequentielles_async_coroutine.md#camerashot-adr-0355).
 - The offset shifts the whole picture: it is not a per-layer parallax.
 
 ## Sample

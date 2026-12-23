@@ -24,7 +24,7 @@ using Xunit;
 namespace CasaEngine.Tests.Editor.Inspector;
 
 /// <summary>
-/// The document of a <c>.vfx</c> visual effect (ADR-0350, plan T2.1): its Inspector shows the effect, its elements, the problems and
+/// The document of a <c>.vfx</c> visual effect (ADR-0351, plan T2.1): its Inspector shows the effect, its elements, the problems and
 /// the settings of the preview; every edit is one entry of the snapshot history that undo and redo put back, and the effect is saved
 /// through the asset writer. The project path and the editor history are global state, hence the serialized collection.
 /// </summary>
@@ -935,7 +935,7 @@ public sealed class VisualEffectAssetInspectorPanelTests : IDisposable
         Assert.False(VisualEffectAssetInspectorPanel.TryLoadAsset(Path.Combine(_projectDirectory, "missing.vfx"), out _, out _));
     }
 
-    // ---- Bone lists of the anchors and velocity frames (ADR-0380) ----------------------------------------------------------------
+    // ---- Bone lists of the anchors and velocity frames (ADR-0381) ----------------------------------------------------------------
 
     private const string JointAnchor = "elements/element0/anchor";
     private const string JointFrame = "elements/element0/velocity_frame";
@@ -1261,7 +1261,7 @@ public sealed class VisualEffectAssetInspectorPanelTests : IDisposable
         public const int Cadence = CasaEngine.EditorServices.Effects.VisualEffectPreviewPlayback.DefaultStepsPerSecond;
     }
 
-    // ---- Trail (ADR-0379) ---------------------------------------------------------------------------------------
+    // ---- Trail (ADR-0380) ---------------------------------------------------------------------------------------
 
     private const string TrailNode = "elements/element1";
 
@@ -1394,7 +1394,7 @@ public sealed class VisualEffectAssetInspectorPanelTests : IDisposable
         Assert.Null(TrailOf(panel).Anchor!.Bone);
     }
 
-    // ---- Mesh rotation track and mesh flipbook (ADR-0383) -------------------------------------------------------
+    // ---- Mesh rotation track and mesh flipbook (ADR-0384) -------------------------------------------------------
 
     private const string MeshNode = "elements/element0";
 
@@ -1484,7 +1484,7 @@ public sealed class VisualEffectAssetInspectorPanelTests : IDisposable
         Assert.Equal(1, MeshOf(panel).Flipbook!.Columns);
     }
 
-    // ---- Bone walks and the bone source of an anchor (ADR-0384) ----
+    // ---- Bone walks and the bone source of an anchor (ADR-0385) ----
 
     private const string FirstWalk = "effect/bone_walks/walk0";
 

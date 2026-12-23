@@ -63,7 +63,7 @@
 | `camera_2d.invert_y` | Inverts the vertical 2D pan. | false | — |
 | `viewport.show_hidden_entities` | The "Hidden entities" toolbar button of the world viewport: draws, marks and picks the entities whose `is_visible` is false (ADR-0272). Set by the button, not by the panel. | true | — |
 | `viewport.show_grid` | The "Grid" toolbar button of the main view: shows or hides the grid (3D and 2D) (ADR-0275). The asset previews always draw their grid. Set by the button, not by the panel. | true | — |
-| `viewport.show_joints` | The "Joints" toolbar button of the world viewport: draws the bones and attach points of the skinned models (ADR-0380, see [world-viewport-joints-and-attach-points.md](world-viewport-joints-and-attach-points.md)). The cutscene and visual effect previews follow it. Set by the button, not by the panel. | false | — |
+| `viewport.show_joints` | The "Joints" toolbar button of the world viewport: draws the bones and attach points of the skinned models (ADR-0381, see [world-viewport-joints-and-attach-points.md](world-viewport-joints-and-attach-points.md)). The cutscene and visual effect previews follow it. Set by the button, not by the panel. | false | — |
 | `viewport.show_camera_preview` | The "Camera preview" toolbar button of the main view: shows in a corner what the selected perspective camera sees (ADR-0276, see [world-viewport-cameras.md](world-viewport-cameras.md)). Set by the button, not by the panel. | true | — |
 
 - A missing key takes its default.

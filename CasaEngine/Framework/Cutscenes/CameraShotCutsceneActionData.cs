@@ -22,7 +22,7 @@ public sealed class CameraShotTransitionData
     public float Tolerance { get; set; } = CameraShotBlend.DefaultTolerance;
 }
 
-/// <summary>The other point of the same camera shot a point may be anchored on (ADR-0386).</summary>
+/// <summary>The other point of the same camera shot a point may be anchored on (ADR-0387).</summary>
 public enum CameraShotRelativePoint
 {
     /// <summary>The point has its own source: a position, a target or targets.</summary>
@@ -33,7 +33,7 @@ public enum CameraShotRelativePoint
 }
 
 /// <summary>
-/// An orbit offset of a camera shot point (ADR-0386): an angle about the world up axis, a horizontal radius and a height,
+/// An orbit offset of a camera shot point (ADR-0387): an angle about the world up axis, a horizontal radius and a height,
 /// each advancing at a constant rate for <see cref="Seconds"/>, computed at every pass around the current anchor. All zero
 /// by default, which adds nothing.
 /// </summary>
@@ -73,7 +73,7 @@ public sealed class CameraShotOrbitData
 /// <summary>
 /// One point of a camera shot (the eye or the focus): an anchor and a transition. The anchor has exactly one source:
 /// <see cref="Position"/> (fixed), <see cref="Target"/> (an entity or a <c>$role</c>, optionally a <see cref="Bone"/> of it) or
-/// <see cref="Targets"/> (the centre of the roots of several entities) or <see cref="RelativeTo"/> (the other point, ADR-0386),
+/// <see cref="Targets"/> (the centre of the roots of several entities) or <see cref="RelativeTo"/> (the other point, ADR-0387),
 /// plus an <see cref="Offset"/> in world axes and an <see cref="Orbit"/>. The
 /// play parameters named by <see cref="OffsetScaleParameters"/>, <see cref="OffsetTurnParameter"/> and
 /// <see cref="OffsetAddParameters"/> adjust the offset for the entities the game binds to the roles, in that order: multiply
@@ -93,16 +93,16 @@ public sealed class CameraShotPointData
     /// <summary>The entities whose root positions are averaged, by name or <c>$role</c>. Empty when not used.</summary>
     public List<string> Targets { get; } = new();
 
-    /// <summary>The other point of the shot the anchor reads (ADR-0386), or <see cref="CameraShotRelativePoint.None"/> (default).</summary>
+    /// <summary>The other point of the shot the anchor reads (ADR-0387), or <see cref="CameraShotRelativePoint.None"/> (default).</summary>
     public CameraShotRelativePoint RelativeTo { get; set; }
 
     /// <summary>
     /// True (default) keeps the height of the anchor. False removes the component of the anchor along the world up axis, so that
-    /// the offset and the orbit give a height of the world (ADR-0386). Not used with <see cref="Position"/>.
+    /// the offset and the orbit give a height of the world (ADR-0387). Not used with <see cref="Position"/>.
     /// </summary>
     public bool AnchorHeight { get; set; } = true;
 
-    /// <summary>The orbit offset around the anchor (ADR-0386). Every field zero by default.</summary>
+    /// <summary>The orbit offset around the anchor (ADR-0387). Every field zero by default.</summary>
     public CameraShotOrbitData Orbit { get; } = new();
 
     /// <summary>The offset added to the source, in world axes and meters. Zero by default.</summary>
@@ -128,7 +128,7 @@ public sealed class CameraShotPointData
 }
 
 /// <summary>
-/// Poses the eye and the focus (the point looked at) of the camera of a named entity (ADR-0354). Each of <see cref="Eye"/>
+/// Poses the eye and the focus (the point looked at) of the camera of a named entity (ADR-0355). Each of <see cref="Eye"/>
 /// and <see cref="Focus"/> is optional: a point that is absent keeps its live value. At least one must be present.
 /// </summary>
 public sealed class CameraShotCutsceneActionData : CutsceneActionData

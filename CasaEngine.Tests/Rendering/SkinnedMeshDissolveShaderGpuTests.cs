@@ -10,7 +10,7 @@ using Xunit;
 namespace CasaEngine.Tests.Rendering;
 
 /// <summary>
-/// ADR-0385 on a real device, at the level of the compiled skinning effect: each technique is drawn directly, with the dissolve
+/// ADR-0386 on a real device, at the level of the compiled skinning effect: each technique is drawn directly, with the dissolve
 /// constants set on a clone of the effect, over a square that fills a 64 x 64 8-bit target. The amount 0 gives the image of the shader of
 /// before the change (frozen hashes); the amount 1 rejects every pixel; between them a body-fixed value noise rejects a part of the
 /// pixels and paints an edge band; the shadow and scene depth techniques reject the same pixels as the colour techniques. Skipped where
@@ -55,7 +55,7 @@ public class SkinnedMeshDissolveShaderGpuTests
     };
 
     /// <summary>
-    /// The FNV-1a hash of the 64 x 64 image of each technique, drawn by the shader of before ADR-0385 (recorded on the base commit
+    /// The FNV-1a hash of the 64 x 64 image of each technique, drawn by the shader of before ADR-0386 (recorded on the base commit
     /// <c>a065f1ec1</c> before the shader was changed), for the display and the linear colour pipeline.
     /// </summary>
     private static uint FrozenHash(string technique, bool linear) => (technique, linear) switch

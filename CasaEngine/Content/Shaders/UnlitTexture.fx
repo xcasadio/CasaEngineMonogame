@@ -113,7 +113,7 @@ float4 PS_Colored(VS_OUTPUT input) : SV_TARGET
 TECHNIQUE(Unlit_Textured, VS_Main, PS_Textured)
 TECHNIQUE(Unlit_Colored,  VS_Main, PS_Colored)
 
-// --- Effect techniques (ADR-0350) ---
+// --- Effect techniques (ADR-0351) ---
 //
 // The draw of a static model that an effect plays (StaticEffectMaterial): no lighting, the vertex colours of the mesh kept,
 // the base tint of ADR-0296 and a premultiplied output (the three blend modes of the effect expect it, as the skinned ones do).
@@ -126,7 +126,7 @@ TECHNIQUE(Unlit_Colored,  VS_Main, PS_Colored)
 float3 EffectBaseTintColor = float3(1, 1, 1);
 float  EffectBaseTintAmount = 0.0f;
 
-// The cell of an atlas a mesh flipbook shows (ADR-0383): uv * xy + zw, the identity by default. Read by the two effect vertex
+// The cell of an atlas a mesh flipbook shows (ADR-0384): uv * xy + zw, the identity by default. Read by the two effect vertex
 // shaders only; StaticEffectMaterial sets it at every bind.
 float4 EffectUvTransform = float4(1, 1, 0, 0);
 

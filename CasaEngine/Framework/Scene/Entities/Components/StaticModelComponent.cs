@@ -59,7 +59,7 @@ public class StaticModelComponent : PrimitiveComponent
 
     /// <summary>
     /// When set, every sub-mesh of the model is drawn by the effect draw: no lighting, the vertex colours kept, a blend mode, an
-    /// opacity, a colour multiplier and a base tint (ADR-0350 P10). Null (the default) draws the model with its materials.
+    /// opacity, a colour multiplier and a base tint (ADR-0351 P10). Null (the default) draws the model with its materials.
     /// Runtime only: not serialized, not copied by <see cref="Clone"/>, not shown in the editor grid.
     /// </summary>
     [Browsable(false)]
@@ -88,7 +88,7 @@ public class StaticModelComponent : PrimitiveComponent
     public override void Draw(float elapsedTime)
     {
         // A mesh element of an effect drawn at the render time of a clock is shown by the drawn state of its element, not by
-        // the visibility of its entity (ADR-0377).
+        // the visibility of its entity (ADR-0378).
         if (EffectDraw is { IsDrawn: false })
         {
             return;

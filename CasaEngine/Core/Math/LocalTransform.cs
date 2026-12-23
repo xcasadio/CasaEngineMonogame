@@ -130,7 +130,7 @@ public class LocalTransform
         }
     }
 
-    /// <summary>The render scope this transform is attached to (ADR-0349), or null.</summary>
+    /// <summary>The render scope this transform is attached to (ADR-0350), or null.</summary>
     public IRenderScope RenderScope => _render?.Scope;
 
     internal Vector3 LogicPosition => _position;
@@ -140,7 +140,7 @@ public class LocalTransform
     internal Vector3 LogicScale => _scale;
 
     /// <summary>
-    /// Attaches this transform to <paramref name="scope"/> (ADR-0349): from now on it keeps its state before and after each
+    /// Attaches this transform to <paramref name="scope"/> (ADR-0350): from now on it keeps its state before and after each
     /// step of its clock, and returns their interpolation while the scope is open. The state before and after start equal
     /// to the current state. Returns the state to register on the clock.
     /// </summary>
@@ -189,7 +189,7 @@ public class LocalTransform
     public event EventHandler OrientationChanged;
     public event EventHandler ScaleChanged;
 }
-/// <summary>The state of a <see cref="LocalTransform"/> before and after the last step of its clock (ADR-0349).</summary>
+/// <summary>The state of a <see cref="LocalTransform"/> before and after the last step of its clock (ADR-0350).</summary>
 internal sealed class LocalTransformRenderState : IRenderInterpolated
 {
     private readonly LocalTransform _transform;

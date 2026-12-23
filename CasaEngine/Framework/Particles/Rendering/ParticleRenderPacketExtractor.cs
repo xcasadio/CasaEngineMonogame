@@ -23,7 +23,7 @@ public static class ParticleRenderPacketExtractor
 
     /// <summary>
     /// Extracts the particles kept in <paramref name="snapshot"/> instead of the living ones of the instance, placed by
-    /// <paramref name="worldMatrix"/> instead of the matrix of the instance, which is not written (ADR-0377). The emitters, their
+    /// <paramref name="worldMatrix"/> instead of the matrix of the instance, which is not written (ADR-0378). The emitters, their
     /// definitions and the camera offset are the instance's; the packets come out in the same order as <see cref="Extract(ParticleRuntimeInstance, Vector3, Color, List{ParticleRenderPacket})"/>.
     /// </summary>
     internal static int Extract(ParticleRuntimeInstance runtimeInstance, ParticleRenderSnapshot snapshot, Matrix worldMatrix, Vector3 cameraPosition, Color colorTint, List<ParticleRenderPacket> destination)

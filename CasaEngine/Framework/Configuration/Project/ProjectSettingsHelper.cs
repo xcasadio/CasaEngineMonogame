@@ -26,7 +26,7 @@ public static class ProjectSettingsHelper
         projectSettings.IsFixedTimeStep = rootElement["IsFixedTimeStep"]?.GetBoolean() ?? projectSettings.IsFixedTimeStep;
         projectSettings.IsMouseVisible = rootElement["IsMouseVisible"]?.GetBoolean() ?? projectSettings.IsMouseVisible;
 
-        // Absent means the default rate (60 steps, no cap), never the previous project's (ADR-0348).
+        // Absent means the default rate (60 steps, no cap), never the previous project's (ADR-0349).
         projectSettings.FixedStepsPerSecond = rootElement["FixedStepsPerSecond"]?.Value<double>() ?? DisplayRateSettings.DefaultFixedStepsPerSecond;
         projectSettings.MaxFramesPerSecond = rootElement["MaxFramesPerSecond"]?.Value<double>() ?? 0d;
 

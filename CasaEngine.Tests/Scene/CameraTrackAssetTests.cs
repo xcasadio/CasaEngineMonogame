@@ -240,7 +240,7 @@ public sealed class CameraTrackAssetTests
     private static string Format(Quaternion q)
         => string.Create(CultureInfo.InvariantCulture, $"[{q.X:R}, {q.Y:R}, {q.Z:R}, {q.W:R}]");
 
-    // ---- Continuous time (ADR-0349 D7) ----
+    // ---- Continuous time (ADR-0350 D7) ----
 
     [Fact]
     public void TrySampleAtAFraction_Linear_BlendsAtTheExactFraction()
@@ -333,7 +333,7 @@ public sealed class CameraTrackAssetTests
         Assert.True(sum > 0f);
     }
 
-    // ---- Hermite keys (ADR-0347) ----
+    // ---- Hermite keys (ADR-0348) ----
 
     private const string Hermite = "\"interpolation\": \"hermite\", ";
 

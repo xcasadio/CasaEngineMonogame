@@ -49,7 +49,7 @@ public sealed record CutscenePreviewWorldChoice(
 }
 
 /// <summary>
-/// Chooses a remembered world, a linked demo, a linked startup world or a neutral preview (ADR-0363).
+/// Chooses a remembered world, a linked demo, a linked startup world or a neutral preview (ADR-0364).
 /// It reads no file: the caller supplies the data.
 /// </summary>
 public static class CutscenePreviewWorldResolver

@@ -110,7 +110,7 @@ public sealed class CameraShotSerializationTests
     [Fact]
     public void AShotWithoutTheOrbitKeys_IsWrittenBackByteForByte()
     {
-        // ADR-0386 P9: the new keys are additive; a file without them is saved as the same text.
+        // ADR-0387 P9: the new keys are additive; a file without them is saved as the same text.
         const string text = """
             {
               "type": "CameraShot",

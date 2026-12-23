@@ -7,7 +7,7 @@ using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Editor.Runtime.Overlays;
 
-/// <summary>What a line of the joint overlay shows, which gives its color (ADR-0380).</summary>
+/// <summary>What a line of the joint overlay shows, which gives its color (ADR-0381).</summary>
 public enum EditorJointLineKind
 {
     /// <summary>A bone of the skin, from its parent joint to it.</summary>
@@ -16,7 +16,7 @@ public enum EditorJointLineKind
     /// <summary>An axis of a point, a joint without skin such as an empty attach node of the glTF.</summary>
     Point,
 
-    /// <summary>A line of a joint the selection cites, drawn even when the "Joints" button is off (ADR-0380 O4).</summary>
+    /// <summary>A line of a joint the selection cites, drawn even when the "Joints" button is off (ADR-0381 O4).</summary>
     Highlight,
 }
 
@@ -30,7 +30,7 @@ public readonly record struct EditorJointLine(Vector3 Start, Vector3 End, Editor
 public readonly record struct EditorJointHighlight(SkinnedMeshComponent Mesh, int JointIndex);
 
 /// <summary>
-/// Collects the joints of the skinned models of a world as lines (ADR-0380 D2, D8): for each <see cref="SkinnedMeshComponent"/>
+/// Collects the joints of the skinned models of a world as lines (ADR-0381 D2, D8): for each <see cref="SkinnedMeshComponent"/>
 /// of a drawn entity, its logical pose (<see cref="SkinnedMeshComponent.CurrentModelPose"/>, the one the actions read) placed by
 /// <see cref="SceneComponent.WorldMatrixWithScale"/>. A bone of the skin is a segment from its parent joint; a point is three
 /// short axes along its own axes; a joint the selection cites is a larger cross. Reuses its lists: nothing is allocated once the

@@ -8,7 +8,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Effects;
 
-/// <summary>Anchors that inherit the rotation or offset in the axes of the target root, without a bone (ADR-0384).</summary>
+/// <summary>Anchors that inherit the rotation or offset in the axes of the target root, without a bone (ADR-0385).</summary>
 public sealed partial class VisualEffectRuntimeTests
 {
     private static readonly Quaternion QuarterYaw = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathHelper.PiOver2);
@@ -150,7 +150,7 @@ public sealed partial class VisualEffectRuntimeTests
     }
 }
 
-/// <summary>An anchor on the axes of the target root drawn at the render time of a clock (ADR-0377, ADR-0384).</summary>
+/// <summary>An anchor on the axes of the target root drawn at the render time of a clock (ADR-0378, ADR-0385).</summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class VisualEffectRootAnchorRenderClockTests
 {

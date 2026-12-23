@@ -116,7 +116,7 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
                 ParticleMeshResources.Yaw(particle.MeshYawDegrees), worldEmissionRotation ?? ParticleMeshResources.EmitterOrientation(worldMatrix));
         }
 
-        // Drawn after every other draw (ADR-0383), so an emitter without a random row keeps the random sequence it always had.
+        // Drawn after every other draw (ADR-0384), so an emitter without a random row keeps the random sequence it always had.
         particle.FlipbookRow = flipbook == null || flipbook.Animation != ParticleFlipbookAnimation.SingleRow
             ? 0
             : flipbook.DrawsRandomRow ? random.NextInt(0, Math.Max(1, flipbook.Rows) - 1) : flipbook.Row;

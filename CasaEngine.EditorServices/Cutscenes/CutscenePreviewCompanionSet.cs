@@ -8,7 +8,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.EditorServices.Cutscenes;
 
 /// <summary>
-/// The companion cutscenes of a preview play (ADR-0382): the other cutscenes the binding of the edited cutscene lists, each
+/// The companion cutscenes of a preview play (ADR-0383): the other cutscenes the binding of the edited cutscene lists, each
 /// played on a director of its own that the preview world advances with its own (<see cref="Framework.Scene.World.WorldRuntimeSystems.CreateCutsceneDirector()"/>),
 /// with its own binding, from its start on the clock of the edited cutscene.
 /// </summary>
@@ -53,7 +53,7 @@ public sealed class CutscenePreviewCompanionSet
     public int PrerollStepCount { get; private set; }
 
     /// <summary>
-    /// The line the preview shows about the companions (ADR-0382, P9): each companion, its start, its state and why it does not
+    /// The line the preview shows about the companions (ADR-0383, P9): each companion, its start, its state and why it does not
     /// play; empty without a companion. Rebuilt when a companion starts or ends, never on a step where nothing changes.
     /// </summary>
     public string Note { get; private set; } = string.Empty;

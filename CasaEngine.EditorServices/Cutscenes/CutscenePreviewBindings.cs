@@ -24,7 +24,7 @@ public sealed record CutscenePreviewBinding(
     string Error)
 {
     /// <summary>
-    /// The companions of the binding used (ADR-0382), in their order, each with its own binding in the same world; empty when the
+    /// The companions of the binding used (ADR-0383), in their order, each with its own binding in the same world; empty when the
     /// cutscene is not bound or its binding lists none. The companions of a companion's binding are not followed.
     /// </summary>
     public IReadOnlyList<CutscenePreviewCompanionBinding> Companions { get; init; } = [];
@@ -85,7 +85,7 @@ public sealed record CutscenePreviewBinding(
 }
 
 /// <summary>
-/// A companion of a preview binding (ADR-0382): the cutscene the preview plays with the bound one, its start on the clock of the
+/// A companion of a preview binding (ADR-0383): the cutscene the preview plays with the bound one, its start on the clock of the
 /// bound cutscene, and its own binding in the same world (<see cref="CutscenePreviewBinding.None"/> when the world does not bind
 /// it, an <see cref="CutscenePreviewBinding.Error"/> when an entity name of its binding is not in the world).
 /// </summary>
@@ -106,7 +106,7 @@ public static class CutscenePreviewBindings
     /// The binding of <paramref name="cutsceneAssetId"/> among <paramref name="entities"/> and their children. Each entity name
     /// of the binding is looked up in the same order (the first entity of that name); a name the world lacks gives an
     /// <see cref="CutscenePreviewBinding.Error"/> that names the role and the entity. The companions of the binding
-    /// (ADR-0382) are resolved the same way, each with its own binding; their own companions are not followed.
+    /// (ADR-0383) are resolved the same way, each with its own binding; their own companions are not followed.
     /// </summary>
     public static CutscenePreviewBinding Resolve(IEnumerable<Entity> entities, Guid cutsceneAssetId)
     {

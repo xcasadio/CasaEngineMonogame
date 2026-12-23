@@ -8,7 +8,7 @@ using Xunit;
 namespace CasaEngine.Tests.Particles;
 
 /// <summary>
-/// Read identity of the particle playback (ADR-0355 P7): the particles of the sample files and of default circle emitters, played
+/// Read identity of the particle playback (ADR-0356 P7): the particles of the sample files and of default circle emitters, played
 /// by whole steps with a fixed seed, are the ones the runtime produced before the shape and velocity additions, with a
 /// zero tolerance.
 /// The reference was captured from the runtime of <c>chantier/effect-assets</c> at 634178259, before any change of the particle

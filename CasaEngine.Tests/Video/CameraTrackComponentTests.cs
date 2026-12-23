@@ -819,7 +819,7 @@ public sealed class CameraTrackComponentTests
         Assert.Contains(expected, exception.Message);
     }
 
-    // ---- A track given to a play (ADR-0352) ----
+    // ---- A track given to a play (ADR-0353) ----
 
     // The own track: 3 keys at 10 frames per second. The given track: 10 keys at 1 frame per second, so that the two tell apart
     // by the key they show after a few seconds.

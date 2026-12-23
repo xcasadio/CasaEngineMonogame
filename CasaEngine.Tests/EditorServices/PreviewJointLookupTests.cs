@@ -9,7 +9,7 @@ using Xunit;
 namespace CasaEngine.Tests.EditorServices;
 
 /// <summary>
-/// The joints an editor list offers for a <c>bone</c> (ADR-0380 D5, D7): the skeleton of the logical pose of the mesh PlayClip
+/// The joints an editor list offers for a <c>bone</c> (ADR-0381 D5, D7): the skeleton of the logical pose of the mesh PlayClip
 /// would animate, in skeleton order, each joint a bone of the skin or a point. The probe is the attach point rig of
 /// <see cref="AttachPointJointTests"/>: the skin bones "root" and "arm", the empty node "tip_socket" under "arm", and the node
 /// "body" that carries the mesh.
@@ -80,7 +80,7 @@ public sealed class PreviewJointLookupTests
         try
         {
             // The rigged model reaches the mesh after the component took it: the component knows the skeleton, but builds no
-            // pose. The runtime fails there without a pose (ADR-0380 D7), so the list must not fall back on the skeleton.
+            // pose. The runtime fails there without a pose (ADR-0381 D7), so the list must not fall back on the skeleton.
             RiggedModel model = new GltfRiggedModelReader().LoadAsset(path);
             var skinnedMesh = new SkinnedMesh();
             var component = new SkinnedMeshComponent { SkinnedMesh = skinnedMesh };

@@ -71,7 +71,7 @@ public abstract class Demo
 
     /// <summary>
     /// Called after the update of the game, so after <c>World.Update</c> and the gameplay scripts of the world. A demo whose logic
-    /// steps before the update of its world and commits a render interpolation clock here (ADR-0349) commits after every write
+    /// steps before the update of its world and commits a render interpolation clock here (ADR-0350) commits after every write
     /// of the step, the entities updated by the world included. The default is a no-op.
     /// </summary>
     public virtual void PostUpdate(GameTime gameTime)

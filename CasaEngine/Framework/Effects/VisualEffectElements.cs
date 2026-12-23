@@ -3,7 +3,7 @@ using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.Effects;
 
-/// <summary>The kinds of element of a visual effect (ADR-0350 P2).</summary>
+/// <summary>The kinds of element of a visual effect (ADR-0351 P2).</summary>
 public enum VisualEffectElementType
 {
     /// <summary>A static model with an effect material.</summary>
@@ -15,11 +15,11 @@ public enum VisualEffectElementType
     /// <summary>The skinned meshes carried by an entity of the world.</summary>
     BoundMeshes,
 
-    /// <summary>A ribbon swept between two points of a bone, sampled at each step of the effect (ADR-0379).</summary>
+    /// <summary>A ribbon swept between two points of a bone, sampled at each step of the effect (ADR-0380).</summary>
     Trail,
 }
 
-/// <summary>The properties a track of an element can animate (ADR-0350 P4).</summary>
+/// <summary>The properties a track of an element can animate (ADR-0351 P4).</summary>
 public enum VisualEffectProperty
 {
     /// <summary>Scale of the element: a number (uniform) or a vector.</summary>
@@ -47,16 +47,16 @@ public enum VisualEffectProperty
     Visible,
 
     /// <summary>
-    /// Degrees about the three axes, a vector added axis by axis to the fixed rotation of a mesh (meshes only, ADR-0383).
+    /// Degrees about the three axes, a vector added axis by axis to the fixed rotation of a mesh (meshes only, ADR-0384).
     /// </summary>
     Rotation,
-    /// <summary>How much of a skinned mesh is dissolved, 0 to 1 (ADR-0385, bound meshes only).</summary>
+    /// <summary>How much of a skinned mesh is dissolved, 0 to 1 (ADR-0386, bound meshes only).</summary>
     DissolveAmount,
 
-    /// <summary>The colour of the edge band of the dissolve, components 0 or more, above 1 allowed (ADR-0385, bound meshes only).</summary>
+    /// <summary>The colour of the edge band of the dissolve, components 0 or more, above 1 allowed (ADR-0386, bound meshes only).</summary>
     DissolveEdgeColor,
 
-    /// <summary>The width of the edge band of the dissolve, in noise units, 0 to 1 (ADR-0385, bound meshes only).</summary>
+    /// <summary>The width of the edge band of the dissolve, in noise units, 0 to 1 (ADR-0386, bound meshes only).</summary>
     DissolveEdgeWidth,
 }
 
@@ -147,10 +147,10 @@ public static class VisualEffectProperties
 
     /// <summary>
     /// True when an element of this type can animate the property: a mesh takes every property but the layering and the
-    /// dissolve (the rotation only on a mesh, ADR-0383); the meshes of an entity take every property but the scale, the colour
+    /// dissolve (the rotation only on a mesh, ADR-0384); the meshes of an entity take every property but the scale, the colour
     /// and the rotation (a skinned mesh has the base tint, not a colour multiplier: use <c>tint_color</c> and <c>tint_amount</c>),
-    /// and they alone take the dissolve (ADR-0385); a particle element takes the scale and the visibility; a trail takes the
-    /// colour, the opacity, the blend mode and the visibility (ADR-0379).
+    /// and they alone take the dissolve (ADR-0386); a particle element takes the scale and the visibility; a trail takes the
+    /// colour, the opacity, the blend mode and the visibility (ADR-0380).
     /// </summary>
     public static bool IsAllowed(VisualEffectElementType elementType, VisualEffectProperty property)
     {
@@ -166,7 +166,7 @@ public static class VisualEffectProperties
         };
     }
 
-    /// <summary>True for the properties of the dissolve of a skinned mesh (ADR-0385), which only bound meshes animate.</summary>
+    /// <summary>True for the properties of the dissolve of a skinned mesh (ADR-0386), which only bound meshes animate.</summary>
     public static bool IsDissolve(VisualEffectProperty property)
         => property is VisualEffectProperty.DissolveAmount or VisualEffectProperty.DissolveEdgeColor or VisualEffectProperty.DissolveEdgeWidth;
 
@@ -263,7 +263,7 @@ public enum EffectBonePoseSample
 }
 
 /// <summary>
-/// Where an element of an effect is placed: the anchor of a camera shot point (ADR-0354) without its transition. It has
+/// Where an element of an effect is placed: the anchor of a camera shot point (ADR-0355) without its transition. It has
 /// exactly one source: <see cref="Position"/> (fixed), <see cref="Target"/> (an entity or a <c>$role</c>, optionally a
 /// <see cref="Bone"/> of it) or <see cref="Targets"/> (the centre of the roots of several entities), plus an
 /// <see cref="Offset"/> in world axes by default. The play parameters named by <see cref="OffsetScaleParameters"/>,
@@ -286,22 +286,22 @@ public sealed class EffectAnchorData
 
     /// <summary>
     /// The name of a <see cref="VisualEffectAsset.BoneWalks"/> entry: the element draws its bone from that walk when it is
-    /// activated, then reads it as a fixed <see cref="Bone"/> (ADR-0384). Exclusive with <see cref="Bone"/>; the target of the
+    /// activated, then reads it as a fixed <see cref="Bone"/> (ADR-0385). Exclusive with <see cref="Bone"/>; the target of the
     /// anchor is the target of the walk.
     /// </summary>
     public string? BoneWalk { get; set; }
 
-    /// <summary>Sample the logical pose (default) or the start of the last valid driven clip step (ADR-0375).</summary>
+    /// <summary>Sample the logical pose (default) or the start of the last valid driven clip step (ADR-0376).</summary>
     public EffectBonePoseSample BonePoseSample { get; set; }
 
     /// <summary>
-    /// Orient the element with the rigid rotation of <see cref="Bone"/>, or of the root of the target without a bone (ADR-0384).
+    /// Orient the element with the rigid rotation of <see cref="Bone"/>, or of the root of the target without a bone (ADR-0385).
     /// False by default.
     /// </summary>
     public bool InheritBoneRotation { get; set; }
 
     /// <summary>
-    /// Read and adjust the offset in the rigid axes of <see cref="Bone"/>, or of the root of the target without a bone (ADR-0384),
+    /// Read and adjust the offset in the rigid axes of <see cref="Bone"/>, or of the root of the target without a bone (ADR-0385),
     /// instead of world axes. False by default.
     /// </summary>
     public bool OffsetInBoneSpace { get; set; }
@@ -338,11 +338,11 @@ public sealed class EffectAnchorData
     /// <summary>A single target with a fixed bone or a bone walk.</summary>
     internal bool HasSingleBoneSource => HasSingleTarget && (!string.IsNullOrWhiteSpace(Bone) || !string.IsNullOrWhiteSpace(BoneWalk));
 
-    /// <summary>The rigid axes of the root of the target (ADR-0384): the bone options without a bone nor a bone walk.</summary>
+    /// <summary>The rigid axes of the root of the target (ADR-0385): the bone options without a bone nor a bone walk.</summary>
     internal bool UsesRootAxes => RequiresBonePose && Target != null && Bone == null && BoneWalk == null;
 }
 
-/// <summary>How a bone walk draws the rank of its next bone (ADR-0384).</summary>
+/// <summary>How a bone walk draws the rank of its next bone (ADR-0385).</summary>
 public enum VisualEffectBoneWalkLaw
 {
     /// <summary>A rank drawn in <c>[0, n - 1]</c>.</summary>
@@ -353,7 +353,7 @@ public enum VisualEffectBoneWalkLaw
 }
 
 /// <summary>
-/// A law that draws the bone of the anchors that name it (ADR-0384). The law draws a rank in the list of the candidate bones,
+/// A law that draws the bone of the anchors that name it (ADR-0385). The law draws a rank in the list of the candidate bones,
 /// from 0 to n - 1: by default the skin bones of the target, sorted by increasing palette index; or the joints named by
 /// <see cref="Bones"/>, in that order. Each element that names the walk draws one bone when it is activated, in the order of
 /// the activation steps, then of the element indices; the walk keeps the previous rank between the draws of one play.
@@ -389,7 +389,7 @@ public sealed class VisualEffectBoneWalk
 
 /// <summary>
 /// One element of a visual effect. It lives from <see cref="StartSeconds"/> inclusive to <see cref="EndSeconds"/> exclusive
-/// (ADR-0350 P3); its tracks animate its properties by time since the start of the effect.
+/// (ADR-0351 P3); its tracks animate its properties by time since the start of the effect.
 /// </summary>
 public abstract class VisualEffectElement
 {
@@ -424,7 +424,7 @@ public abstract class VisualEffectElement
 
 /// <summary>
 /// A static model drawn with an effect material: its blend mode, no lighting, the vertex colors of the model kept
-/// (ADR-0350 P2 and P10).
+/// (ADR-0351 P2 and P10).
 /// </summary>
 public sealed class VisualEffectMeshElement : VisualEffectElement
 {
@@ -441,19 +441,19 @@ public sealed class VisualEffectMeshElement : VisualEffectElement
 
     /// <summary>
     /// The orientation added to that of the model, in degrees about the world axes. A <c>rotation</c> track adds its angles to it,
-    /// axis by axis (ADR-0383).
+    /// axis by axis (ADR-0384).
     /// </summary>
     public Vector3 RotationDegrees { get; set; }
 
     /// <summary>Where the mesh is placed, or null to take the anchor of the action.</summary>
     public EffectAnchorData? Anchor { get; set; }
 
-    /// <summary>The cells of an atlas the mesh shows one after the other, or null to show its texture as it is (ADR-0383).</summary>
+    /// <summary>The cells of an atlas the mesh shows one after the other, or null to show its texture as it is (ADR-0384).</summary>
     public VisualEffectMeshFlipbook? Flipbook { get; set; }
 }
 
 /// <summary>
-/// The texture of a mesh played as a grid of cells (ADR-0383): <see cref="Columns"/> × <see cref="Rows"/> cells of one atlas, read
+/// The texture of a mesh played as a grid of cells (ADR-0384): <see cref="Columns"/> × <see cref="Rows"/> cells of one atlas, read
 /// row by row from the top. The UV of the model cover one cell, 0 to 1. At the image <c>f</c> of the element
 /// (<c>StartFrame + floor(age × FramesPerSecond)</c>, the age counted from the activation of the element), the cell in the page
 /// is <c>f mod C</c> and the page <c>floor(f / N) mod (Columns × Rows / C)</c>, where C is <see cref="EffectiveCellsPerPage"/>
@@ -508,7 +508,7 @@ public sealed class VisualEffectMeshFlipbook
     }
 }
 
-/// <summary>The rigid axes used to initialize the velocity of world-space particles (ADR-0372).</summary>
+/// <summary>The rigid axes used to initialize the velocity of world-space particles (ADR-0373).</summary>
 public sealed class EffectVelocityFrameData
 {
     /// <summary>The source entity, by name or <c>$role</c>.</summary>
@@ -532,7 +532,7 @@ public sealed class VisualEffectParticlesElement : VisualEffectElement
     /// <summary>The asset id of the particle effect. Empty is refused by the validator.</summary>
     public Guid ParticleAssetId { get; set; }
 
-    /// <summary>The play parameter that replaces the camera offset of the renderer of the particles (ADR-0350 P9), or null.</summary>
+    /// <summary>The play parameter that replaces the camera offset of the renderer of the particles (ADR-0351 P9), or null.</summary>
     public string? CameraOffsetParameter { get; set; }
 
     /// <summary>Where the particles are emitted, or null to take the anchor of the action.</summary>
@@ -563,13 +563,13 @@ public sealed class VisualEffectBoundMeshesElement : VisualEffectElement
     public bool KeepAtEnd { get; set; }
 
     /// <summary>
-    /// The size of the dissolve noise, in cells over the largest dimension of the bind box of the model (ADR-0385): the same
+    /// The size of the dissolve noise, in cells over the largest dimension of the bind box of the model (ADR-0386): the same
     /// value gives the same grain whatever the scale of the model. A finite number above 0; 8 when the file does not say.
     /// </summary>
     public float DissolveNoiseCells { get; set; } = SkinnedDissolve.DefaultNoiseCells;
 }
 
-/// <summary>How the texture of a trail is laid along the ribbon (ADR-0379).</summary>
+/// <summary>How the texture of a trail is laid along the ribbon (ADR-0380).</summary>
 public enum VisualEffectTrailTextureMode
 {
     /// <summary>The rectangle is stretched once over the living ribbon: u0 at the most recent sample, u1 at the lifetime.</summary>
@@ -591,7 +591,7 @@ public readonly record struct VisualEffectUvRect(float U0, float V0, float U1, f
 
 /// <summary>
 /// A ribbon drawn between two points, <see cref="Base"/> and <see cref="Tip"/>, fixed in the rigid axes of a bone (or of the root
-/// of the entity without a bone) and sampled at each step of the effect clock (ADR-0379). A segment links two successive samples
+/// of the entity without a bone) and sampled at each step of the effect clock (ADR-0380). A segment links two successive samples
 /// and is drawn while its most recent sample is younger than <see cref="SegmentLifetimeSeconds"/>.
 /// </summary>
 public sealed class VisualEffectTrailElement : VisualEffectElement

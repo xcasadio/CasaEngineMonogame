@@ -16,7 +16,7 @@ using Xunit;
 namespace CasaEngine.Tests.Rendering;
 
 /// <summary>
-/// A static model drawn by an effect draw (ADR-0350 P10) through the real flush of the static renderer: no lighting, the
+/// A static model drawn by an effect draw (ADR-0351 P10) through the real flush of the static renderer: no lighting, the
 /// vertex colours kept, the four techniques (textured or not, with vertex colours or not), the three blend modes, the opacity,
 /// the colour multiplier, the base tint, the depth read, the two faces, and the wiring from the model component to the renderer.
 /// The render target is a half-float one cleared to a known colour; every case reads the centre pixel. Skipped where no device
@@ -281,7 +281,7 @@ public class StaticModelEffectGpuTests
     }
 
     /// <summary>
-    /// ADR-0383: an atlas of 2 × 4 cells of plain colours, sampled by points; the centre of the quad (UV 0.5) shows the centre of
+    /// ADR-0384: an atlas of 2 × 4 cells of plain colours, sampled by points; the centre of the quad (UV 0.5) shows the centre of
     /// the cell the UV transform selects. The identity is drawn by the other cases of this class.
     /// </summary>
     [GpuFact]
@@ -320,7 +320,7 @@ public class StaticModelEffectGpuTests
     }
 
     /// <summary>
-    /// ADR-0383: the particle renderer keeps its own clone of the shader, taken with the values the shared shader holds, a
+    /// ADR-0384: the particle renderer keeps its own clone of the shader, taken with the values the shared shader holds, a
     /// flipbook cell included. A mesh particle binds the effect draw of its emitter, which never sets the UV transform: every
     /// bind writes the identity, so the cell of an effect mesh never reaches a particle.
     /// </summary>

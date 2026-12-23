@@ -493,7 +493,7 @@ public class PerspectiveCameraComponent : CameraComponent, IRenderInterpolated
 
     /// <summary>
     /// The last point this camera was aimed at by <see cref="SetPositionAndTarget"/> or by a cutscene camera shot, or null when
-    /// there is none (ADR-0354 P5). A cutscene shot that starts on this camera starts its focus from it, so that a shot of a new
+    /// there is none (ADR-0355 P5). A cutscene shot that starts on this camera starts its focus from it, so that a shot of a new
     /// play continues the aim of the previous play. A camera track pose clears it. It is not saved, and a direct write of
     /// <see cref="SceneComponent.LocalOrientation"/> by the game does not clear it: the game that turns the camera that way
     /// should expect the next shot to start from the old target.

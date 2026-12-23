@@ -1,4 +1,4 @@
-# Render interpolation (ADR-0349)
+# Render interpolation (ADR-0350)
 
 > **Status:** Partial
 > **Verified against:** `1a7eb76cf`
@@ -26,7 +26,7 @@ world.RuntimeSystems.ReleaseRenderInterpolationClock(clock);
 - `Alpha` = time since the last commit / last measured interval between two commits, clamped to [0, 1]. A cycle that does
   not run commits nothing: the interval covers it.
 - `Commit(lateSeconds)` dates the step `lateSeconds` before the clock's time: give the accumulator left after a fixed step
-  (the demo does; `CharacterMotionSystem.CurrentStepLateSeconds` is a later phase of ADR-0349) so the interval stays exact when the screen rate is not a multiple of
+  (the demo does; `CharacterMotionSystem.CurrentStepLateSeconds` is a later phase of ADR-0350) so the interval stays exact when the screen rate is not a multiple of
   the step rate. Two commits at the same instant keep the state before the first one.
 - A commit that comes before the drawing reached the previous step draws on from the state drawn at its instant; a late
   one holds the drawing at the previous step. A change of rate shows a one-step transient; nothing is extrapolated.
@@ -86,7 +86,7 @@ before the commit it is for, or before a synchronous reset to use it for that pl
 animation state is replaced before capture, during a cross-fade, with a graph or an enabled layer. The sample does not
 apply post-processing (constraints, foot lock); under applied root motion the joint stays at its bind transform.
 
-### Placement compensated by the skeleton (ADR-0378, ADR-0381)
+### Placement compensated by the skeleton (ADR-0379, ADR-0382)
 
 A cutscene gesture of no duration on a director with a clock cuts the root of the entity alone. Before that, every skinned
 mesh of the entity whose render pose is on the clock notes the placement; at the capture of the step (the commit with
@@ -99,14 +99,14 @@ nothing changes. Without a clock nothing is noted. The public resets (`ResetInte
 reset then a gesture in the same step never draws the new root with the former skeleton. A clip that compensates one step
 later is not seen, and child entities are not cut with their parent.
 
-When the animation of the mesh changed on the step of the placement (ADR-0381), the body is cut whole as soon as
+When the animation of the mesh changed on the step of the placement (ADR-0382), the body is cut whole as soon as
 `e_root > 1e-4`, without measuring `e_cut`: a drawing without interpolation shows the new root and the new pose on the same
 image. The render pose reads the pair (`TargetState ?? CurrentState`, `GraphRoot`) of the controller at each commit and
 compares it with the one of the commit before: a `Play` (the same clip played again included), a `CrossFade`, a new graph
 or a `Stop` count; the end of a cross-fade, a `Seek`, a pause, a speed and a layer do not. Turns count too. With deferred
 capture, an animation written after the commit and before the first drawing is seen one step later.
 
-### Read a drawn joint (ADR-0368)
+### Read a drawn joint (ADR-0369)
 
 `SkinnedMeshComponent.CurrentModelPose` always returns the logic pose. `TryGetDrawnJoint(index, out Matrix joint)` returns
 a model-space transform by value: in the render scope it uses the same joint hierarchy as the skinning palette, before
@@ -117,7 +117,7 @@ For a draw-time marker, resolve the joint index from the skeleton once. In `Draw
 `joint * mesh.WorldMatrixWithScale` and project its translation with the active view's camera and viewport. This uses
 the full drawn hierarchy; don't interpolate the joint's world positions yourself or mix it with a camera read made in `Update`.
 
-### Place a skinned child from a drawn joint (ADR-0369)
+### Place a skinned child from a drawn joint (ADR-0370)
 
 Resolve the joint index on the source's current skeleton. Call `child.BindDrawnJointXZ(source, jointIndex)` once both
 components have their place in the scene graph. The source must be the child's direct spatial parent: either its parent
@@ -132,13 +132,13 @@ Use `ClearDrawnJointXZ()` to remove the runtime binding. Without active interpol
 invalidated parent or skeleton, the mesh draws at its ordinary placement. Re-resolve and bind after replacing the source
 skeleton; the binding does not follow a joint name or serialize with the scene.
 
-### Read a drawn camera track (ADR-0368)
+### Read a drawn camera track (ADR-0369)
 
 Set `PerspectiveCameraComponent.SampleCameraTrackAtRenderTime = true` on a camera whose root is attached to the clock.
 Commit after the track has posed the logic camera. In the render scope, the camera samples the track at the fractional
 position between the committed positions instead of blending the two resulting camera poses. The existing camera getters
 give the same pose and optics to a draw-time caller as to the view. See
-[camera behaviour components](camera-behaviour-components.md#render-time-track-sampling-adr-0368) for the limits.
+[camera behaviour components](camera-behaviour-components.md#render-time-track-sampling-adr-0369) for the limits.
 For a standalone track that advances once before several commits, align its play to the clock so each commit captures
 its own track time rather than repeating the latest logic position.
 
@@ -147,15 +147,15 @@ its own track time rather than repeating the latest logic position.
 - Culling stays on the logic bounding boxes, at most one step away from what is drawn.
 - Except for the optics of an opted-in camera track, interpolation applies to transforms: opacity, colours and material
   parameters change at the logic rate. Exception
-  ([ADR-0377](../decisions/0377-visual-effects-drawn-at-the-render-time-of-their-clock.md)): a skinned mesh with a render
+  ([ADR-0378](../decisions/0378-visual-effects-drawn-at-the-render-time-of-their-clock.md)): a skinned mesh with a render
   pose draws its opacity, tints, blend override and blend layering, and an entity whose root is attached draws its
   visibility (children, lights, lens flares and view background included), by step with the pose, one step late; a fade
   on the time of the world becomes a staircase at the rate of the clock. `IsVisibleInHierarchy` and `OnVisibilityChanged`
   stay on the logic.
 - Visual effects: on a director with a game-driven clock, a `mesh` or `particles` element whose anchor is drawn on a clock
   is drawn on that clock: its root interpolated, its visibility, draw values and particles by step, one step late with the body
-  ([ADR-0377](../decisions/0377-visual-effects-drawn-at-the-render-time-of-their-clock.md),
-  [visual-effects.md](visual-effects.md#render-clock-adr-0377)).
+  ([ADR-0378](../decisions/0378-visual-effects-drawn-at-the-render-time-of-their-clock.md),
+  [visual-effects.md](visual-effects.md#render-clock-adr-0378)).
 - Character motion: commit in `CharacterMotionSystem.AfterStep` with `CurrentStepLateSeconds`, so that steps run late in
   an update are dated at their own time ([walk-mesh.md](walk-mesh.md)); `CharacterControllerComponent.Teleport` resets the
   interpolation of its entity.

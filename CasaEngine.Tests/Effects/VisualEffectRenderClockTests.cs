@@ -20,7 +20,7 @@ using static CasaEngine.Tests.Effects.VisualEffectRenderClockBaselineTests;
 namespace CasaEngine.Tests.Effects;
 
 /// <summary>
-/// ADR-0377: the mesh and particles elements of an effect played by a director on a game-driven clock, anchored on a body that
+/// ADR-0378: the mesh and particles elements of an effect played by a director on a game-driven clock, anchored on a body that
 /// the host draws on a render clock, are drawn at the render time of that clock: one step late, with the body.
 /// </summary>
 [Collection(ProjectEnvironmentCollection.Name)]
@@ -527,7 +527,7 @@ public sealed class VisualEffectRenderClockTests
 
     // ---- Helpers --------------------------------------------------------------------------------------------
 
-    // ---- Trail (ADR-0379) ---------------------------------------------------------------------------------------
+    // ---- Trail (ADR-0380) ---------------------------------------------------------------------------------------
 
     private static readonly FieldInfo TrailRendererPackets
         = typeof(ParticleRendererComponent).GetField("_packets", BindingFlags.Instance | BindingFlags.NonPublic)!;

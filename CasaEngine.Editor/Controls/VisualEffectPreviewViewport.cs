@@ -20,7 +20,7 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Editor.Controls;
 
 /// <summary>
-/// The preview world of a visual effect (ADR-0350), for the standard viewport (ADR-0307): a world with the neutral preview
+/// The preview world of a visual effect (ADR-0351), for the standard viewport (ADR-0307): a world with the neutral preview
 /// lighting, an optional stand-in entity that the roles and the anchors of the effect are bound to (an entity asset of the
 /// project, for example the character of a <c>bound_meshes</c> element), and the <see cref="VisualEffectPreviewPlayback"/> that
 /// plays the effect in it. The viewport owns the world and the stand-in, not the effect asset.
@@ -110,7 +110,7 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
     }
 
     /// <summary>
-    /// The clip played on the stand-in with the effect (ADR-0376): its name (null or empty for none), speed and loop, as a PlayClip
+    /// The clip played on the stand-in with the effect (ADR-0377): its name (null or empty for none), speed and loop, as a PlayClip
     /// action. Takes effect at the next <see cref="Start"/>; a clip the stand-in does not have degrades the preview, which plays on.
     /// </summary>
     public void SetPreviewClip(string? clipName, float speed, bool loop)
@@ -128,13 +128,13 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
     public void CollectStandInClipNames(List<string> names) => PreviewClipLookup.CollectClipNames(_standIn, names);
 
     /// <summary>
-    /// Adds the joints a <c>bone</c> of <paramref name="target"/> can name on the stand-in (ADR-0380): see <see cref="CollectJoints"/>.
+    /// Adds the joints a <c>bone</c> of <paramref name="target"/> can name on the stand-in (ADR-0381): see <see cref="CollectJoints"/>.
     /// </summary>
     public void CollectStandInJoints(string? target, string? childPath, List<PreviewJoint> joints)
         => CollectJoints(_standIn, target, childPath, joints);
 
     /// <summary>
-    /// Adds the joints a <c>bone</c> of <paramref name="target"/> can name in the preview (ADR-0380): a <c>$role</c> is the
+    /// Adds the joints a <c>bone</c> of <paramref name="target"/> can name in the preview (ADR-0381): a <c>$role</c> is the
     /// stand-in, as the preview binds every role to it (<see cref="VisualEffectPreviewPlayback"/>), then its descendant at
     /// <paramref name="childPath"/>; a named entity or no stand-in gives nothing.
     /// </summary>
@@ -202,7 +202,7 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
         ClearOpeningNote();
         _queuedSeekSeconds = null;
         string? standInFailure = ResetStandIn(_standInAssetId);
-        // The clip is checked on the stand-in before the assessment, which reports a missing clip without blocking (ADR-0376).
+        // The clip is checked on the stand-in before the assessment, which reports a missing clip without blocking (ADR-0377).
         string? clipProblem = standInFailure == null ? VisualEffectPreviewPlayback.CheckClip(_standIn, _clipName) : null;
         var playback = Playback;
         playback.ClipName = clipProblem == null ? _clipName : null;
@@ -467,7 +467,7 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
         ReportClipFailure();
     }
 
-    // A clip that fails, at the start or later, degrades the preview once; the effect plays on (ADR-0376).
+    // A clip that fails, at the start or later, degrades the preview once; the effect plays on (ADR-0377).
     private void ReportClipFailure()
     {
         string failure = _playback?.ClipFailure ?? string.Empty;

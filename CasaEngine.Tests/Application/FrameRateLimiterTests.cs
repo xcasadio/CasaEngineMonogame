@@ -4,7 +4,7 @@ using Xunit;
 namespace CasaEngine.Tests.Application;
 
 /// <summary>
-/// The frame rate cap of a variable step (ADR-0348, P6 (a)), on a clock of 1 000 000 ticks per second that the limiter
+/// The frame rate cap of a variable step (ADR-0349, P6 (a)), on a clock of 1 000 000 ticks per second that the limiter
 /// advances by sleeping (1 ms, or more when the clock says so) or yielding (10 µs).
 /// </summary>
 public class FrameRateLimiterTests

@@ -8,7 +8,7 @@ using Xunit;
 namespace CasaEngine.Tests.Scene;
 
 /// <summary>
-/// The render transform of ADR-0349: an attached root is drawn between its state before and after the last step while a
+/// The render transform of ADR-0350: an attached root is drawn between its state before and after the last step while a
 /// render scope is open, and read at its logic state outside it.
 /// </summary>
 public sealed class RenderInterpolationTransformTests

@@ -20,7 +20,7 @@ namespace CasaEngine.Demos.Demos;
 /// Types to look at: <see cref="ParticleEmitterDefinition"/> (emission, shape, initial values, simulation and renderer
 /// modules), <see cref="FloatCurve"/> and <see cref="ColorGradient"/> (values over a particle's lifetime) and
 /// <see cref="ParticleBlendMode"/>. The dust trail uses the arc and orientation of a circle shape, a start velocity added
-/// per axis, a damping per axis and a uniform start size (ADR-0355). The same data can be authored in the editor and loaded
+/// per axis, a damping per axis and a uniform start size (ADR-0356). The same data can be authored in the editor and loaded
 /// from a file; here it is built in code so everything is visible in one place.
 /// </summary>
 public sealed class ParticleSystemDemo : Demo

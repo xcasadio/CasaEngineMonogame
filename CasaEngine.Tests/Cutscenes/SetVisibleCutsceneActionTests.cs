@@ -10,7 +10,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 
 namespace CasaEngine.Tests.Cutscenes;
 
-/// <summary>The SetVisible cutscene action (ADR-0345) without a graphics device.</summary>
+/// <summary>The SetVisible cutscene action (ADR-0346) without a graphics device.</summary>
 public sealed class SetVisibleCutsceneActionTests
 {
     private long _frame;

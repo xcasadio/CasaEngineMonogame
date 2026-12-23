@@ -14,7 +14,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Cutscenes;
 
 /// <summary>
-/// The gate of ADR-0351: a camera that follows a bone of a model, on a director on a clock the game advances. The model, a
+/// The gate of ADR-0352: a camera that follows a bone of a model, on a director on a clock the game advances. The model, a
 /// skinned mesh, is animated by a PlayClip ("Reach" moves its hand 4 units along X in a second, 0.133 per step at 30 steps per
 /// second) and moved by a MoveBy (3 units along X in a second, 0.1 per step) of the same director, so the model travels 0.233
 /// per step, and the camera plays three

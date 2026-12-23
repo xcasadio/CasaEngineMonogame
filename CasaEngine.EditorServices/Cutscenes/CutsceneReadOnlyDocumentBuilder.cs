@@ -150,7 +150,7 @@ public static class CutsceneReadOnlyDocumentBuilder
             case PlayCameraTrackCutsceneActionData playCameraTrackAction:
                 node.AddProperty("entity", playCameraTrackAction.EntityName ?? string.Empty);
 
-                // ADR-0352 and ADR-0346: the track, then the entity and the bone that the camera follows, each only when
+                // ADR-0353 and ADR-0347: the track, then the entity and the bone that the camera follows, each only when
                 // given, as they are saved.
                 if (!string.IsNullOrEmpty(playCameraTrackAction.TrackName))
                 {
@@ -172,7 +172,7 @@ public static class CutsceneReadOnlyDocumentBuilder
             case StartCameraTrackCutsceneActionData startCameraTrackAction:
                 node.AddProperty("entity", startCameraTrackAction.EntityName ?? string.Empty);
 
-                // ADR-0352: only when given, as it is saved.
+                // ADR-0353: only when given, as it is saved.
                 if (!string.IsNullOrEmpty(startCameraTrackAction.TrackName))
                 {
                     node.AddProperty("track", startCameraTrackAction.TrackName);
@@ -237,7 +237,7 @@ public static class CutsceneReadOnlyDocumentBuilder
                 node.AddProperty("offset", FormatVector3(moveByAction.Offset));
                 node.AddProperty("seconds", FormatNumber(moveByAction.Seconds));
 
-                // ADR-0353: the turn, only when it is not zero, as it is saved.
+                // ADR-0354: the turn, only when it is not zero, as it is saved.
                 if (moveByAction.TurnDegrees != 0f)
                 {
                     node.AddProperty("turn_degrees", FormatNumber(moveByAction.TurnDegrees));
@@ -264,7 +264,7 @@ public static class CutsceneReadOnlyDocumentBuilder
                 node.AddProperty("entity", cameraShotAction.EntityName ?? string.Empty);
                 node.AddProperty("wait", FormatBool(cameraShotAction.Wait));
 
-                // ADR-0354: every row of a point the shot has, under its path (eye.target, focus.blend.curve).
+                // ADR-0355: every row of a point the shot has, under its path (eye.target, focus.blend.curve).
                 foreach (var row in CutsceneActionPropertyEditor.GetProperties(cameraShotAction))
                 {
                     bool inEye = cameraShotAction.Eye != null && row.Key.StartsWith("eye.", StringComparison.Ordinal);

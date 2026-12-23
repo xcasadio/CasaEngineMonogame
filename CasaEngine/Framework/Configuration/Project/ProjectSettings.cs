@@ -20,14 +20,14 @@ public class ProjectSettings
     public bool IsFixedTimeStep { get; set; }
 
     /// <summary>
-    /// Updates per second with a fixed step (<see cref="IsFixedTimeStep"/>, ADR-0348). Absent from the project file: 60, the
+    /// Updates per second with a fixed step (<see cref="IsFixedTimeStep"/>, ADR-0349). Absent from the project file: 60, the
     /// step a game has by default. Changed at run time by <c>CasaEngineGame.ApplyDisplaySettings</c>.
     /// </summary>
     [Category("Project")]
     public double FixedStepsPerSecond { get; set; } = CasaEngine.Framework.Application.DisplayRateSettings.DefaultFixedStepsPerSecond;
 
     /// <summary>
-    /// Highest number of frames per second with a variable step (ADR-0348); 0, or absent from the project file, for none.
+    /// Highest number of frames per second with a variable step (ADR-0349); 0, or absent from the project file, for none.
     /// Changed at run time by <c>CasaEngineGame.ApplyDisplaySettings</c>.
     /// </summary>
     [Category("Project")]

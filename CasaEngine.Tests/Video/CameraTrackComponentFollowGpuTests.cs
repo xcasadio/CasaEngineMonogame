@@ -6,7 +6,7 @@ using Xunit;
 namespace CasaEngine.Tests.Video;
 
 /// <summary>
-/// The camera track component that follows a world position (ADR-0346) and is clocked by a real world video: the camera follows
+/// The camera track component that follows a world position (ADR-0347) and is clocked by a real world video: the camera follows
 /// the source in the updates in which the picture does not change, and the offset added is the key of the picture. The asset
 /// catalogue is global state: these tests share the single-threaded GPU collection. The film has 3 pictures at 10 pictures per
 /// second.

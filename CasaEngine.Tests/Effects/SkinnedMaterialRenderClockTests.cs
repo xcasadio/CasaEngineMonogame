@@ -20,7 +20,7 @@ using static CasaEngine.Tests.Effects.VisualEffectRenderClockBaselineTests;
 namespace CasaEngine.Tests.Effects;
 
 /// <summary>
-/// ADR-0377 (D12): the material values and the visibility a writer poses on a skinned body drawn on a render clock are drawn
+/// ADR-0378 (D12): the material values and the visibility a writer poses on a skinned body drawn on a render clock are drawn
 /// with its pose, one step late, whoever writes them; the logic and the notifications do not change. The body is the one of
 /// <see cref="SkinnedMaterialRenderClockBaselineTests"/>, with its child entity, on a clock the game advances.
 /// </summary>
@@ -82,7 +82,7 @@ public sealed class SkinnedMaterialRenderClockTests
     [Fact]
     public void ADissolvePosedAtAStep_IsDrawnWithThePoseOfThatStep_FromTheNextCommit()
     {
-        // ADR-0385: the dissolve travels in the material values, so it is captured with the pose like the tints.
+        // ADR-0386: the dissolve travels in the material values, so it is captured with the pose like the tints.
         var scene = new ClockedBody();
         scene.Clock.Advance(StepSeconds);
         scene.Scene.Body.DissolveAmount = 0.6f;

@@ -117,10 +117,10 @@ Branche `chantier/model-attach-points` créée depuis `main` local `0a7d6145e` (
 - Commit : `test(cutscenes): pin empty glTF child nodes as named attach joints`
 - Note de validation (2026-12-21) : `AttachPointJointTests` vert (5 tests). Le lecteur range les os de peau dans la palette avec un os factice en tête : `FlatListToBoneNodes` vaut `DummyBone0`, `root`, `arm`, sans `tip_socket` (`SkinPaletteIndex = -1`). Aucun fichier hors test touché.
 
-### ✅ T0.2 — ADR-0380
+### ✅ T0.2 — ADR-0381
 
 - Objectif : enregistrer D1 à D9 (`Proposed`).
-- Fichiers : `docs/decisions/0380-editor-shows-and-lists-model-joints.md` (titre à ajuster), `docs/decisions/README.md`.
+- Fichiers : `docs/decisions/0381-editor-shows-and-lists-model-joints.md` (titre à ajuster), `docs/decisions/README.md`.
 - Étapes :
   1. Skill `adr`, modèle `docs/decisions/template.md` : contexte (voie glTF existante, champs texte libres), décision (D1 à D9), conséquences (aucun format, repli texte, pose logique), alternatives écartées (points déclarés hors du glTF, clé `socket`, saisie libre à côté de la liste), équivalents modernes (voir « Équivalent moderne » ci-dessous).
   2. Ligne d'index.
@@ -140,7 +140,7 @@ Branche `chantier/model-attach-points` créée depuis `main` local `0a7d6145e` (
   1. Extraire la descente `child_path` de `VisualEffectRuntime.TryResolveTarget` (l.712-745) en `internal static bool EffectChildPath.TryResolve(Entity, string, out Entity, out string)` ; le runtime l'appelle avec les mêmes messages (O1). C'est le seul changement runtime hors test du chantier.
   2. `PreviewJointLookup.Collect(Entity? entity, string? childPath, List<PreviewJoint> joints)` : `PreviewJoint` = nom, index, `IsSkinBone` ; maillage par `PreviewClipLookup.FindSkinnedMesh` ; squelette `CurrentModelPose.Skeleton` seulement (D7) ; ordre du squelette ; rien quand l'entité, le chemin enfant, le maillage ou la pose manque. La liste est fournie par l'appelant (pas d'allocation par appel au-delà de son remplissage).
   3. `PreviewJoint.Label` : `name` ou `name (point)` (D5).
-- Validation : tests unitaires (entité nulle, sans maillage, maillage sans pose → vide, chemin enfant ambigu ou absent, ordre, classement os/point) ; tests existants des ancres `child_path` (`VisualEffectRuntime`, ADR-0360) inchangés et verts ; les deux builds.
+- Validation : tests unitaires (entité nulle, sans maillage, maillage sans pose → vide, chemin enfant ambigu ou absent, ordre, classement os/point) ; tests existants des ancres `child_path` (`VisualEffectRuntime`, ADR-0361) inchangés et verts ; les deux builds.
 - Commit : `feat(editor): list the joints of a preview entity`
 - Note de validation (2026-12-21) : `PreviewJointLookupTests` vert (entité nulle, sans maillage, sans pose, chemin enfant absent, ambigu ou invalide, ordre du squelette, os et points, maillage racine) ; suite complète `CasaEngine.Tests` verte, tests `VisualEffectRuntime` des ancres `child_path` compris (deux tests sensibles au temps, `OpenAlCallbackDeviceLossTests` et `CharacterControllerSolidTests`, ont échoué une fois sous la charge de la suite complète et passent seuls ; ils ne touchent pas ce chantier) ; `CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln` : 0 erreur. `EffectChildPath.TryResolve` ne contrôle pas le monde : `VisualEffectRuntime` garde son contrôle `IsChildInWorld` après l'appel.
 
@@ -279,7 +279,7 @@ Tous tranchés en (a) par le coordinateur le 2026-12-21, par délégation de l'a
 
 | Réf | Sujet | Tranché | Tâche concernée |
 |---|---|---|---|
-| O1 | Descente `child_path` | (a) l'extraire du runtime en helper interne `CasaEngine/Framework/Effects/EffectChildPath.cs`, près de son seul usage runtime, mêmes messages, couvert par les tests ADR-0360 ; seule exception runtime hors test du chantier. Écarté : (b) la recopier dans `CasaEngine.EditorServices`. | T1.1 |
+| O1 | Descente `child_path` | (a) l'extraire du runtime en helper interne `CasaEngine/Framework/Effects/EffectChildPath.cs`, près de son seul usage runtime, mêmes messages, couvert par les tests ADR-0361 ; seule exception runtime hors test du chantier. Écarté : (b) la recopier dans `CasaEngine.EditorServices`. | T1.1 |
 | O2 | Libellé d'un point | (a) `name (point)` dans la liste, valeur = nom (D5). Écarté : (b) groupes « Bones » et « Points ». | T1.1, T2.1, T2.2 |
 | O3 | Propriété de choix `.vfx` | (a) une classe voisine de `PreviewClipProperty`, sans toucher à celle-ci. Écarté : (b) généraliser `PreviewClipProperty`. | T2.2 |
 | O4 | Mise en évidence | (a) dessinée même bouton « Joints » éteint. Écarté : (b) seulement bouton allumé. | T3.2 |
@@ -287,7 +287,7 @@ Tous tranchés en (a) par le coordinateur le 2026-12-21, par délégation de l'a
 | O6 | Liaison de la cutscene du sample | (a) une entité `AttachPointRig` et un `CutsceneBindingComponent` de plus dans `DemoWorld.world`. Écarté : (b) un monde de démonstration dédié. | T4.1 |
 | O7 | Son du sample | (a) le script génère un court bip synthétique en WAV et son `.sound` (fait pour ce dépôt, MIT). Écarté : (b) pas de `PlaySound` dans le sample. | T4.1 |
 | O8 | Captures | (a) hors dépôt, jointes au rapport. Écarté : (b) dans `docs/`. | T4.3 |
-| O9 | Pose de l'overlay quand l'aperçu interpole le rendu (ADR-0349) | (a) pose logique (D8), écart d'au plus un pas noté en recette. Écarté : (b) exposer la pose dessinée de `SkinnedMeshComponent`. | T3.1 |
+| O9 | Pose de l'overlay quand l'aperçu interpole le rendu (ADR-0350) | (a) pose logique (D8), écart d'au plus un pas noté en recette. Écarté : (b) exposer la pose dessinée de `SkinnedMeshComponent`. | T3.1 |
 | O10 | Labels de nom en 3D | (a) pas de label dans ce chantier ; la liste et la mise en évidence suffisent. Écarté : (b) labels par une couche MGUI (chantier à part). | T3.1 |
 
 ## Hors périmètre

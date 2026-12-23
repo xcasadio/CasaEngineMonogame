@@ -9,7 +9,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Scene;
 
 /// <summary>
-/// ADR-0349 with the character motion system: the game validates the step of its clock in <c>AfterStep</c>, dated by
+/// ADR-0350 with the character motion system: the game validates the step of its clock in <c>AfterStep</c>, dated by
 /// <c>CurrentStepLateSeconds</c>; a teleport is drawn without interpolation; the logic does not change.
 /// </summary>
 public sealed class CharacterMotionRenderInterpolationTests

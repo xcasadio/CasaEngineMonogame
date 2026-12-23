@@ -210,7 +210,7 @@ internal sealed class CutsceneDetailsPanel
             return;
         }
 
-        // A change of the entity of a bone changes the joints its list offers (ADR-0380): the list is built anew.
+        // A change of the entity of a bone changes the joints its list offers (ADR-0381): the list is built anew.
         var selected = document.SelectedAction;
         if (selected != null
             && ReferenceEquals(selected, _builtFor)
@@ -247,7 +247,7 @@ internal sealed class CutsceneDetailsPanel
 
     /// <summary>
     /// Builds the action view anew when the preview world or its binding is no longer the one its bone lists were built from and
-    /// the joints they offer changed (ADR-0380); what was typed and not validated is written first. The world and the binding are
+    /// the joints they offer changed (ADR-0381); what was typed and not validated is written first. The world and the binding are
     /// compared by reference first, so that a runtime display that changes every frame costs nothing more.
     /// </summary>
     private void RebuildIfJointChoicesChanged(CutsceneAssetInspectorPanel document)
@@ -643,7 +643,7 @@ internal sealed class CutsceneDetailsPanel
         }
         else if (property.Semantic == CutsceneActionPropertySemantic.Joint && _document != null)
         {
-            // The joints of the bound model (ADR-0380); none, as for an entity only the Play() of the game binds, keeps the text.
+            // The joints of the bound model (ADR-0381); none, as for an entity only the Play() of the game binds, keeps the text.
             var joints = new List<PreviewJoint>();
             _document.CollectJointChoices(action, property, joints);
             return joints.Count == 0 ? null : CreateJointChoiceProperty(action, property, joints);
@@ -657,7 +657,7 @@ internal sealed class CutsceneDetailsPanel
     }
 
     /// <summary>
-    /// A joint chosen in a list (ADR-0380 D5, D6): "(none)", then each joint under its label ("name", or "name (point)" for a node
+    /// A joint chosen in a list (ADR-0381 D5, D6): "(none)", then each joint under its label ("name", or "name (point)" for a node
     /// without skin), whose value is its name alone. The stored name is read back under the same label; a name the model does not
     /// have is shown marked "(missing)", kept, never dropped.
     /// </summary>

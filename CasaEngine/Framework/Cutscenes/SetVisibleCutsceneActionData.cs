@@ -1,7 +1,7 @@
 namespace CasaEngine.Framework.Cutscenes;
 
 /// <summary>
-/// Shows or hides an entity at once (ADR-0345). The entity is resolved when the action starts, by name or by <c>$role</c>
+/// Shows or hides an entity at once (ADR-0346). The entity is resolved when the action starts, by name or by <c>$role</c>
 /// (ADR-0302), and its <see cref="CasaEngine.Framework.Scene.Entities.Entity.IsVisible"/> is set to <see cref="Visible"/>.
 /// Visibility only affects rendering (ADR-0256): a hidden entity, its children, its shadow and its lights are not drawn, but it
 /// still updates, animates and plays sounds. The action takes no time and ends at once.

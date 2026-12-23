@@ -1,6 +1,6 @@
 # Plan agent IA — Entrée dans un champ nombre de l'inspecteur
 
-Plan issu d'un constat de recette de l'aperçu `.vfx` (chantier `chantier/vfx-preview-clip`, ADR-0376), vérifié le 2026-12-20 en pilotant l'éditeur par des touches système injectées :
+Plan issu d'un constat de recette de l'aperçu `.vfx` (chantier `chantier/vfx-preview-clip`, ADR-0377), vérifié le 2026-12-20 en pilotant l'éditeur par des touches système injectées :
 
 1. Entrée n'a pas validé le champ `Clip speed` de l'aperçu `.vfx`, ni le champ existant `Seed`, alors que la perte du focus les valide. Le vérificateur ne savait pas si la cause était son injection ou le champ nombre de MGUI.
 2. Dans `Projects/SkinnedAnimationSample/README.md`, la phrase « degrades the preview without stopping it » est fausse avec `SoldierHierarchy` : l'aperçu passe en **Blocked**, et aucune entité du sample ne montre « (missing) » avec un aperçu jouable.
@@ -79,7 +79,7 @@ Ce que le plan ne livre pas est dans « Hors périmètre », en fin de plan.
 | Réf | Décision |
 |---|---|
 | D1 | Pas de changement de MGUI ni du code de l'éditeur dans ce plan : le diagnostic ne montre aucun défaut. |
-| D2 | Pas d'ADR : ni architecture, ni format, ni API ne changent. Le numéro ADR-0378 reste réservé au plan à part qui suivrait un échec de T1.3 (O1). |
+| D2 | Pas d'ADR : ni architecture, ni format, ni API ne changent. Le numéro ADR-0379 reste réservé au plan à part qui suivrait un échec de T1.3 (O1). |
 
 ## Équivalent moderne
 
@@ -182,7 +182,7 @@ Les moteurs courants valident un champ nombre de l'inspecteur de deux façons : 
   4. Si l'un des deux appuis ne valide pas : relancer l'éditeur avec `CASA_EDITOR_INPUT_PROBE=1` et `CASA_MGUI_INPUT_PROBE=<fichier>`, refaire l'étape 3 et joindre les deux journaux. Le premier s'écrit dans `editor-input-probe.txt` du dossier courant. Si l'un échoue et pas l'autre, le dire dans la note de recette.
 - Validation : réponse de l'auteur.
   - Si les deux appuis valident les deux champs : ✅, avec un commit de ce plan seul, et le plan est clos.
-  - Sinon : ⚠️ Blocked, avec dans la note quel appui échoue sur quel champ et les deux journaux. La suite est un plan à part (O1). ADR-0378 seulement si une décision d'architecture ou d'API en sort.
+  - Sinon : ⚠️ Blocked, avec dans la note quel appui échoue sur quel champ et les deux journaux. La suite est un plan à part (O1). ADR-0379 seulement si une décision d'architecture ou d'API en sort.
 - Commit : `docs(tasks): record the Enter commit recipe`
 - Statut du 2026-12-22 : ✅. Recette de l'auteur OK, faite sur les captures `D:/development/r7-runs/inspector-enter-20261222/` (rapport `inspector-enter-caps.md`). Citation de l'auteur : « Recette OK, fusionne — Je consigne la recette sur la branche et je fusionne dans le main local du moteur, sans push. Comme la branche part d'une base plus ancienne, j'intègre d'abord main 49f486154 et je relance les tests. » Le plan est clos.
 - Limites de la recette, relevées par le rapport de captures :

@@ -11,7 +11,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Editor;
 
 /// <summary>
-/// The "Joints" overlay of the world viewport (ADR-0380 D2, D8): the bones of the skin as segments from their parent, the points
+/// The "Joints" overlay of the world viewport (ADR-0381 D2, D8): the bones of the skin as segments from their parent, the points
 /// as three short axes, read in the logical pose of each skinned mesh of a drawn entity, without allocating once its lists have
 /// grown; and its <c>viewport.show_joints</c> preference, off by default. The rig is the attach point probe of
 /// <see cref="AttachPointJointTests"/>: the skin bones "root" and "arm", and the points "tip_socket", "body" and the root the

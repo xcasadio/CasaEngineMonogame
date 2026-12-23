@@ -98,7 +98,7 @@ public static class CutsceneRoles
     }
 
     /// <summary>
-    /// The <c>follow</c> value of the action, a third entity field that targets a role the same way (ADR-0346), or null when the
+    /// The <c>follow</c> value of the action, a third entity field that targets a role the same way (ADR-0347), or null when the
     /// action has no such field (or when the file left it out).
     /// </summary>
     public static string GetFollowReference(CutsceneActionData action)

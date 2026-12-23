@@ -74,7 +74,7 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
     /// one). Valid during <see cref="BeforeStep"/> and <see cref="AfterStep"/>; 0 outside a step and in the variable-step mode,
     /// where a step ends with its frame. When <see cref="MaxStepsPerFrame"/> is reached the remainder is dropped, so only the
     /// steps still to run count. A game that draws its characters interpolated validates the step of its clock in
-    /// <see cref="AfterStep"/> with <c>clock.Commit(CurrentStepLateSeconds)</c> (ADR-0349).
+    /// <see cref="AfterStep"/> with <c>clock.Commit(CurrentStepLateSeconds)</c> (ADR-0350).
     /// </summary>
     public float CurrentStepLateSeconds { get; private set; }
 

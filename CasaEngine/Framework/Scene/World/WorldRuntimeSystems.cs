@@ -87,7 +87,7 @@ public sealed class WorldRuntimeSystems
         }
     }
 
-    /// <summary>Creates a clock with deferred skinned pose capture (ADR-0349).</summary>
+    /// <summary>Creates a clock with deferred skinned pose capture (ADR-0350).</summary>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="nominalStepSeconds"/> is not a positive finite number.</exception>
     public RenderInterpolationClock CreateRenderInterpolationClock(double nominalStepSeconds)
     {
@@ -96,7 +96,7 @@ public sealed class WorldRuntimeSystems
 
     /// <summary>
     /// Creates a render interpolation clock for a logic that steps every <paramref name="nominalStepSeconds"/> seconds
-    /// (ADR-0349). The world advances it with the time of each of its updates unless its
+    /// (ADR-0350). The world advances it with the time of each of its updates unless its
     /// <see cref="RenderInterpolationClock.AdvancesWithWorld"/> is false; the game opens its render scope around drawing.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="nominalStepSeconds"/> is not a positive finite number.</exception>
@@ -133,7 +133,7 @@ public sealed class WorldRuntimeSystems
     /// <summary>The render interpolation clocks of the world, in creation order.</summary>
     public IReadOnlyList<RenderInterpolationClock> RenderInterpolationClocks => _renderInterpolationClocks;
 
-    /// <summary>Opens the render scope of every clock of the world (ADR-0349); <see cref="CloseRenderScopes"/> closes them.</summary>
+    /// <summary>Opens the render scope of every clock of the world (ADR-0350); <see cref="CloseRenderScopes"/> closes them.</summary>
     public void OpenRenderScopes()
     {
         for (int index = 0; index < _renderInterpolationClocks.Count; index++)
@@ -211,7 +211,7 @@ public sealed class WorldRuntimeSystems
     }
 
     /// <summary>
-    /// Poses the camera shots and advances the visual effects (ADR-0350 P8) of the directors the world advances (ADR-0354 P7). The world calls it at the end of its update,
+    /// Poses the camera shots and advances the visual effects (ADR-0351 P8) of the directors the world advances (ADR-0355 P7). The world calls it at the end of its update,
     /// after its entities, so that a camera that follows a bone reads the bone of this update. A director on a game-driven clock
     /// poses its shots in its own <see cref="Cutscenes.CutsceneDirector.Step"/>.
     /// </summary>

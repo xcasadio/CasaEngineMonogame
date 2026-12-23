@@ -3,7 +3,7 @@ using CasaEngine.Framework.Particles.Runtime;
 namespace CasaEngine.Framework.Particles.Rendering;
 
 /// <summary>
-/// The living particles of every emitter of an instance at one committed step, kept to be drawn later (ADR-0377): the
+/// The living particles of every emitter of an instance at one committed step, kept to be drawn later (ADR-0378): the
 /// particles and the order of their indices, so that the packets come out as the logic would extract them. The buffers are
 /// allocated once, at the capacity of each emitter; capturing copies the living particles only and allocates nothing.
 /// </summary>

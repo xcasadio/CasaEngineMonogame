@@ -16,7 +16,7 @@ using Xunit;
 namespace CasaEngine.Tests.Scene;
 
 /// <summary>
-/// ADR-0349 in a world: the world advances its clocks before anything of its update can commit, opens and closes their
+/// ADR-0350 in a world: the world advances its clocks before anything of its update can commit, opens and closes their
 /// render scopes in balance, closes the scope of a clock released while it is drawn, and an entity that leaves the world
 /// leaves its clock.
 /// </summary>

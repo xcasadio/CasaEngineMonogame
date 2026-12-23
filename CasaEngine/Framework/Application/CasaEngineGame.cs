@@ -262,7 +262,7 @@ public class CasaEngineGame : Game, IObservableUpdate
 
     /// <summary>
     /// Applies the settings; with a <see cref="DisplaySettings.Rate"/>, also the fixed or variable step, the rate of the fixed
-    /// step and the frame rate cap, at once and without a restart (ADR-0348). Returns true when something changed.
+    /// step and the frame rate cap, at once and without a restart (ADR-0349). Returns true when something changed.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">
     /// The fixed step of the rate, or the frame of its cap, is longer than <c>MaxElapsedTime</c>; nothing changes.
@@ -849,7 +849,7 @@ public class CasaEngineGame : Game, IObservableUpdate
 
         try
         {
-            // ADR-0349: the whole drawing, from the first component to the window UI, sees the drawn state of the entities
+            // ADR-0350: the whole drawing, from the first component to the window UI, sees the drawn state of the entities
             // attached to the render interpolation clocks of the drawn worlds. The scopes are open before the render frames
             // are built, so the cameras follow too.
             OpenRenderScopes();

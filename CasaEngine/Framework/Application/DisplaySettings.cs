@@ -11,7 +11,7 @@ public readonly struct DisplaySettings
     public bool IsVSyncEnabled { get; }
 
     /// <summary>
-    /// The update and draw rate (ADR-0348); null when the settings were built without one, and then applying them leaves the
+    /// The update and draw rate (ADR-0349); null when the settings were built without one, and then applying them leaves the
     /// rate of the game as it is. <c>CasaEngineGame.GetDisplaySettings</c> always gives it.
     /// </summary>
     public DisplayRateSettings? Rate { get; }

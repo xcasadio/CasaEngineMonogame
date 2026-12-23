@@ -77,7 +77,7 @@ internal readonly struct SkinnedMaterialCoverage
 
     /// <summary>
     /// The cached blend state of a blend mode: <see cref="BlendState.AlphaBlend"/>, or the additive or subtractive state of ADR-0292.
-    /// All three expect a premultiplied shader output. Shared with the effect draw of a static model (ADR-0350).
+    /// All three expect a premultiplied shader output. Shared with the effect draw of a static model (ADR-0351).
     /// </summary>
     internal static BlendState BlendStateOf(RiggedMaterialBlendMode blendMode) => blendMode switch
     {

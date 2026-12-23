@@ -849,7 +849,7 @@ public sealed class ParticleEmitterRuntime
 
     /// <summary>
     /// The cell of the sheet a particle shows at <paramref name="ageSeconds"/>: the frame of the sequence, after
-    /// <paramref name="row"/> whole rows in a single row animation (ADR-0383).
+    /// <paramref name="row"/> whole rows in a single row animation (ADR-0384).
     /// </summary>
     internal static int ResolveFlipbookFrame(ParticleFlipbookModule flipbook, int startFrame, float ageSeconds, float normalizedLifetime, int row = 0)
         => RowCell(flipbook, row, ResolveSequenceFrame(flipbook, startFrame, ageSeconds, normalizedLifetime));
@@ -884,7 +884,7 @@ public sealed class ParticleEmitterRuntime
     /// The flipbook frame of a particle that has lived <paramref name="ageSteps"/> whole steps of a clock of
     /// <paramref name="stepsPerSecond"/>: with frames per second, <c>floor(ageSteps * fps / stepsPerSecond)</c> frames after the
     /// first (to 1e-9), otherwise the frame curve at the normalized lifetime; after <paramref name="row"/> whole rows in a single
-    /// row animation (ADR-0383).
+    /// row animation (ADR-0384).
     /// </summary>
     internal static int ResolveFlipbookFrameStep(ParticleFlipbookModule flipbook, int startFrame, int ageSteps, int stepsPerSecond, float normalizedLifetime, int row = 0)
         => RowCell(flipbook, row, ResolveSequenceFrameStep(flipbook, startFrame, ageSteps, stepsPerSecond, normalizedLifetime));

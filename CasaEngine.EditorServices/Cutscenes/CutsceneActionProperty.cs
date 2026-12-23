@@ -68,14 +68,14 @@ public enum CutsceneActionPropertySemantic
     /// <summary>A comma-separated list of input names of a buttons mapping.</summary>
     InputList,
 
-    /// <summary>A camera track asset, written as its catalogue name (ADR-0352); the runtime also reads its GUID.</summary>
+    /// <summary>A camera track asset, written as its catalogue name (ADR-0353); the runtime also reads its GUID.</summary>
     CameraTrack,
 
-    /// <summary>A visual effect asset (<c>.vfx</c>, ADR-0350), written as its GUID.</summary>
+    /// <summary>A visual effect asset (<c>.vfx</c>, ADR-0351), written as its GUID.</summary>
     VisualEffect,
 
     /// <summary>
-    /// The name of a joint of the skeleton of an entity (ADR-0380): a bone of the skin or a point. The entity is the value of the
+    /// The name of a joint of the skeleton of an entity (ADR-0381): a bone of the skin or a point. The entity is the value of the
     /// property under <see cref="CutsceneActionProperty.EntityKey"/>.
     /// </summary>
     Joint,
@@ -135,7 +135,7 @@ public sealed class CutsceneActionProperty
     public bool IsMinimumExclusive { get; private set; }
 
     /// <summary>
-    /// True when a save leaves the key out while the value is its default (ADR-0354): a file that spells the default out is no
+    /// True when a save leaves the key out while the value is its default (ADR-0355): a file that spells the default out is no
     /// load loss.
     /// </summary>
     public bool OmitsDefault { get; private set; }
@@ -148,7 +148,7 @@ public sealed class CutsceneActionProperty
 
     /// <summary>
     /// For a <see cref="CutsceneActionPropertySemantic.Joint"/> property of a point that can also take a list of entities, the
-    /// key of that list (<c>eye.targets</c>); otherwise null. A joint is never valid under a list (ADR-0380 D9).
+    /// key of that list (<c>eye.targets</c>); otherwise null. A joint is never valid under a list (ADR-0381 D9).
     /// </summary>
     public string? TargetsKey { get; private set; }
 

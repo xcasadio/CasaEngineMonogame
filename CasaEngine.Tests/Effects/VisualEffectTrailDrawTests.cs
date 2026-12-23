@@ -11,7 +11,7 @@ using Xunit;
 namespace CasaEngine.Tests.Effects;
 
 /// <summary>
-/// The quads of a trail element (ADR-0379): corners, texture coordinates and colours of a segment, sorted with the particles, and
+/// The quads of a trail element (ADR-0380): corners, texture coordinates and colours of a segment, sorted with the particles, and
 /// drawn by the particle renderer next to its billboards on a real device.
 /// </summary>
 public sealed class VisualEffectTrailDrawTests

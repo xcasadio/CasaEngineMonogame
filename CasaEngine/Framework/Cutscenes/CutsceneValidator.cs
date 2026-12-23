@@ -245,7 +245,7 @@ public static class CutsceneValidator
                 ReportFormatError("follow", playCameraTrackAction.FormatErrors, path, "PlayCameraTrack", result);
                 ReportFormatError("bone", playCameraTrackAction.FormatErrors, path, "PlayCameraTrack", result);
 
-                // ADR-0346: a bone is a bone of the followed entity.
+                // ADR-0347: a bone is a bone of the followed entity.
                 if (string.IsNullOrEmpty(playCameraTrackAction.FollowName)
                     && !playCameraTrackAction.FormatErrors.ContainsKey("follow")
                     && !string.IsNullOrEmpty(playCameraTrackAction.Bone))
@@ -570,7 +570,7 @@ public static class CutsceneValidator
     }
 
     /// <summary>
-    /// One point of a CameraShot (ADR-0354): exactly one source, a bone only with a target, valid role references and parameter
+    /// One point of a CameraShot (ADR-0355): exactly one source, a bone only with a target, valid role references and parameter
     /// names, and a transition whose numbers fit its curve. The format errors of the point are the entries of
     /// <paramref name="actionErrors"/> under <c>name.</c>: the editor clears them there, one key at a time.
     /// </summary>
@@ -603,7 +603,7 @@ public static class CutsceneValidator
                 : $"{actionName}.{name} needs exactly one of position, target and targets.");
         }
 
-        // ADR-0386 O2: only the eye may be anchored on the other point, so the two points never read each other.
+        // ADR-0387 O2: only the eye may be anchored on the other point, so the two points never read each other.
         if (relative && name == "focus")
         {
             result.AddError(path, $"{actionName}.focus.relative_to is refused: only the eye may be relative to the focus.");

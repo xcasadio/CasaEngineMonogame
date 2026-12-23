@@ -26,7 +26,7 @@ The editor uses one history stack per authoring context (`EditorHistoryContext`,
 
 The shell resolves the active stack from the active dock panel (`EditorHistoryService.SetActiveContext`) and routes `Ctrl+Z`, `Ctrl+Y`, `Ctrl+Shift+Z` and the `Edit` menu to it (`GameEditor`).
 
-While typing in an inspector property field, those shortcuts undo and redo the local draft. After validation, they act on the active document even if the field still has focus. If undo or redo rebuilds the inspector, focus stays on the same property when that row and its editor still exist. Inspector search, other text boxes, context menus and modal overlays retain keyboard capture ([ADR-0371](../decisions/0371-route-inspector-history-by-text-draft.md)).
+While typing in an inspector property field, those shortcuts undo and redo the local draft. After validation, they act on the active document even if the field still has focus. If undo or redo rebuilds the inspector, focus stays on the same property when that row and its editor still exist. Inspector search, other text boxes, context menus and modal overlays retain keyboard capture ([ADR-0372](../decisions/0372-route-inspector-history-by-text-draft.md)).
 
 ## Core Types
 

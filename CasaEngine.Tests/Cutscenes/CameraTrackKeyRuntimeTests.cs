@@ -12,7 +12,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Cutscenes;
 
 /// <summary>
-/// The track key of PlayCameraTrack and StartCameraTrack (ADR-0352) over real camera tracks and a real world, without a
+/// The track key of PlayCameraTrack and StartCameraTrack (ADR-0353) over real camera tracks and a real world, without a
 /// graphics device: a camera plays the track an action names, one after the other on a single camera, a failure names the
 /// action and the value, and the component holds the track of a play and gives it back. Each track here has 3 keys at 10 keys
 /// per second, all at the same position, so a track lasts six frames of 0.05 seconds and the camera tells which track plays. A

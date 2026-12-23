@@ -14,7 +14,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Animation;
 
 /// <summary>
-/// ADR-0349: a skinned mesh whose entity is drawn interpolated keeps a render pose per committed step and draws a palette
+/// ADR-0350: a skinned mesh whose entity is drawn interpolated keeps a render pose per committed step and draws a palette
 /// blended between its two last steps; the animation runtime is never changed.
 /// </summary>
 public sealed class SkinnedMeshRenderPoseTests
@@ -756,7 +756,7 @@ public sealed class SkinnedMeshRenderPoseTests
         }
     }
 
-    // ADR-0378: a placement of the root compensated by the new pose cuts the skeleton with it. The compensated actor's root
+    // ADR-0379: a placement of the root compensated by the new pose cuts the skeleton with it. The compensated actor's root
     // is at 0 with its joint at 6 (body at 6) when the placement moves the root to 6.
 
     [Theory]
@@ -876,7 +876,7 @@ public sealed class SkinnedMeshRenderPoseTests
     [Fact]
     public void TheRuleWithAChangeOfAnimation_CutsAsSoonAsTheRootAloneMovesTheBody()
     {
-        // ADR-0381: the jump with the cut is not read when the animation changed; the minimum jump still holds.
+        // ADR-0382: the jump with the cut is not read when the animation changed; the minimum jump still holds.
         float minimum = SkinnedMeshRenderPose.PlacementMinimumJump;
         Assert.True(SkinnedMeshRenderPose.ShouldCut(1f, 0.55f, animationChanged: true));
         Assert.True(SkinnedMeshRenderPose.ShouldCut(1f, float.MaxValue, animationChanged: true));
@@ -884,7 +884,7 @@ public sealed class SkinnedMeshRenderPoseTests
         Assert.False(SkinnedMeshRenderPose.ShouldCut(minimum, 0f, animationChanged: true));
         Assert.False(SkinnedMeshRenderPose.ShouldCut(0f, 0f, animationChanged: true));
 
-        // Without a change, the rule of ADR-0378.
+        // Without a change, the rule of ADR-0379.
         Assert.False(SkinnedMeshRenderPose.ShouldCut(1f, 0.55f, animationChanged: false));
         Assert.True(SkinnedMeshRenderPose.ShouldCut(1f, 0.5f, animationChanged: false));
         Assert.False(SkinnedMeshRenderPose.ShouldCut(minimum, 0f, animationChanged: false));
@@ -1071,7 +1071,7 @@ public sealed class SkinnedMeshRenderPoseTests
         return (mesh, clock);
     }
 
-    // A gesture of no duration: the exact value is written, the placement noted, then the root reset (ADR-0378).
+    // A gesture of no duration: the exact value is written, the placement noted, then the root reset (ADR-0379).
     private static void Place(SkinnedMeshComponent mesh, RenderInterpolationClock clock, float rootX)
     {
         mesh.Position = new Vector3(rootX, 0f, 0f);

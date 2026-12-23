@@ -11,7 +11,7 @@ using Xunit;
 namespace CasaEngine.Tests.Rendering;
 
 /// <summary>
-/// The effect draw of a static model (ADR-0350 P10): the values it accepts, the effect material it builds from the material of
+/// The effect draw of a static model (ADR-0351 P10): the values it accepts, the effect material it builds from the material of
 /// the model, the render state of that material and the shader techniques it names. The pixels are in
 /// <see cref="StaticModelEffectGpuTests"/>.
 /// </summary>

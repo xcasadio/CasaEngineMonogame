@@ -7,7 +7,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Effects;
 
-/// <summary>The rotation track and the flipbook of a mesh element: version 6 format, defaults and validation (ADR-0383).</summary>
+/// <summary>The rotation track and the flipbook of a mesh element: version 6 format, defaults and validation (ADR-0384).</summary>
 public sealed class VisualEffectMeshMotionFormatTests
 {
     private const string ModelId = "11111111-1111-1111-1111-111111111111";
