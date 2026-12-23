@@ -97,3 +97,13 @@ Aucune migration : ni clé ni format. Retrait : revenir à la lecture de `Curren
 | Q3 | Faut-il un accesseur explicite de l'état logique de l'attache pour du code qui tourne dans la portée (par exemple `TryGetLogicWorldMatrix`), comme `global_transform` face à `get_global_transform_interpolated()` dans Godot ? | **Non** : garder la règle d'ADR-0350 (même accesseur, état exact hors de `Draw`), qui vaut déjà pour toute racine ; aucun lecteur du moteur n'en a besoin (décision 3). À proposer à part si un besoin apparaît. |
 | Q4 | Démo : (a) étendre `TextureFlipbookBoneAttachmentDemo` avec une horloge d'interpolation à pas lent et un bouton qui ouvre ou non la lecture dessinée pour comparer ; (b) ajouter une attache à `RenderInterpolationDemo`. | **(b)** sans bouton : la démo d'interpolation a déjà l'horloge et le pas lent ; l'objet tenu doit rester collé à la main à tout `Alpha`. Une comparaison avant/après se fait sur captures. |
 | Q5 | ADR-0413 amende-t-elle ADR-0399 et ADR-0400 (mention « amended by ADR-0413 » dans leur statut et dans l'index), ou reste-t-elle seule ? | **Amender ADR-0399** (lecture de l'os) et **ADR-0400** (placement de l'entité enfant) : un lecteur de ces ADR doit savoir que la pose lue dépend de la portée. |
+
+## Réponses de l'auteur
+
+Le 2026-12-23, l'auteur a approuvé et lancé le changement avec les recommandations (« recommandations OK, plan pose dessinée approuvé et lancé ») :
+
+- Q1 : (a), toujours actif dès que la portée de l'horloge du modèle est ouverte, sans réglage sérialisé.
+- Q2 : (a), repli sur la pose logique, sans erreur ni avertissement, `Status` = `FollowingBone`.
+- Q3 : non, pas d'accesseur logique explicite ; la règle d'ADR-0350 s'applique.
+- Q4 : (b), la démo est une attache ajoutée à `RenderInterpolationDemo`.
+- Q5 : ADR-0413 amende ADR-0399 et ADR-0400.

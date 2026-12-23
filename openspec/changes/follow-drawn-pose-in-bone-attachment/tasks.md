@@ -1,6 +1,6 @@
 # Tasks
 
-Changement proposé le 2026-12-23, en attente de l'approbation de l'auteur (questions Q1 à Q5 de `design.md`). Branche dédiée `chantier/attachment-drawn-pose` créée depuis `main` (`2bbc62e3d`). Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce fichier. L'icône donne le statut : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked (question écrite sous la tâche, arrêt). Chaque tâche de code commence par ses tests ; un test d'un comportement nouveau est vu en échec sur le code d'avant, avant le correctif. Builds : `dotnet build CasaEngine.MonoGame.sln` et, si `CasaEngine.EditorServices` ou l'éditeur est touché, `dotnet build CasaEngine.Editor.MonoGame.sln`. Tests ciblés : `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --filter "FullyQualifiedName~CasaEngine.Tests.Animation."` (règles d'AGENTS.md §6) ; suite complète par groupes sous le chien de garde en 4.1 seulement.
+Changement proposé le 2026-12-23, approuvé et lancé par l'auteur le 2026-12-23 avec les recommandations de Q1 à Q5 (`design.md`, « Réponses de l'auteur »). Branche dédiée `chantier/attachment-drawn-pose` créée depuis `main` (`2bbc62e3d`). Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce fichier. L'icône donne le statut : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked (question écrite sous la tâche, arrêt). Chaque tâche de code commence par ses tests ; un test d'un comportement nouveau est vu en échec sur le code d'avant, avant le correctif. Builds : `dotnet build CasaEngine.MonoGame.sln` et, si `CasaEngine.EditorServices` ou l'éditeur est touché, `dotnet build CasaEngine.Editor.MonoGame.sln`. Tests ciblés : `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --filter "FullyQualifiedName~CasaEngine.Tests.Animation."` (règles d'AGENTS.md §6) ; suite complète par groupes sous le chien de garde en 4.1 seulement.
 
 ## 1. Vérifications et ADR
 
@@ -14,7 +14,7 @@ Changement proposé le 2026-12-23, en attente de l'approbation de l'auteur (ques
 
 ## 3. Démo et documentation
 
-- [ ] ⏳ 3.1 Démo selon Q4 (recommandé : `RenderInterpolationDemo` avec un objet tenu par une attache sur un personnage animé à pas lent). Section de `docs/engine/demos-check-notes.md`. Validation : build de `CasaEngine.Demos`, démo lancée une fois, captures hors dépôt ; reste 🧪 jusqu'à la recette de l'auteur.
+- [ ] ⏳ 3.1 Démo selon Q4 (`RenderInterpolationDemo` avec un objet tenu par une attache sur un personnage animé à pas lent). Section de `docs/engine/demos-check-notes.md`. Validation : build de `CasaEngine.Demos`, démo lancée une fois, captures hors dépôt ; reste 🧪 jusqu'à la recette de l'auteur.
 - [ ] ⏳ 3.2 Documenter dans `docs/engine/skinned-mesh-animation.md` (« Bone attachments » : os dessiné dans la portée, logique hors d'elle, repli, paragraphe « Update order ») et `docs/engine/render-interpolation.md` (« Read a drawn joint » : l'attache comme lecteur ; « Limits ») ; `Verified against`, lignes de `docs/engine/README.md`, ligne du système dans `docs/documentation-coverage.md`. Validation : `bash Tools/check-docs.sh --strict --only` sur les fichiers touchés ; relecture par l'agent `doc-verifier`.
 
 ## 4. Intégration
@@ -23,5 +23,5 @@ Changement proposé le 2026-12-23, en attente de l'approbation de l'auteur (ques
 
 ## Points ouverts
 
-- Q1 à Q5 de `design.md`, en attente de l'auteur.
+- Q1 à Q5 : répondues le 2026-12-23 (`design.md`, « Réponses de l'auteur »).
 - Archivage après `add-mesh-texture-flipbook-and-bone-attachment` et `add-world-space-bone-attachment-rule` (la capacité `bone-attachment` n'est pas encore dans `openspec/specs/`).
