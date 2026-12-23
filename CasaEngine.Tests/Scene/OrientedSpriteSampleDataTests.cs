@@ -1,5 +1,7 @@
 using System.Drawing;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Assets.Animations;
+using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
@@ -31,6 +33,8 @@ public class OrientedSpriteSampleDataTests
             OrientedSpriteSampleImages.TurnedPixel);
         AssertPixels("box.png", OrientedSpriteSampleImages.BoxTextureSize, OrientedSpriteSampleImages.BoxTextureSize,
             OrientedSpriteSampleImages.BoxPixel);
+        AssertPixels("figure.png", OrientedSpriteSampleImages.FigureSheetWidth, OrientedSpriteSampleImages.FigureStepHeight,
+            OrientedSpriteSampleImages.FigurePixel);
     }
 
     [Fact]
@@ -423,6 +427,79 @@ public class OrientedSpriteSampleDataTests
     {
         var node = (JObject)DistantEntities()["camera"]["root_component"]!;
         return Assert.IsType<PerspectiveCameraComponent>(ElementFactory.LoadComponent<SceneComponent>(node));
+    }
+
+    // ---- FacingWorld: the orientation modes of the sprites around a cube, seen by a camera that turns (ADR-0391) ----
+
+    [Theory]
+    [InlineData("animated-Planar", SpriteOrientationMode.Planar)]
+    [InlineData("animated-World", SpriteOrientationMode.World)]
+    [InlineData("animated-FaceCamera", SpriteOrientationMode.FaceCamera)]
+    [InlineData("animated-FaceCameraUpright", SpriteOrientationMode.FaceCameraUpright)]
+    public void TheFacingWorld_HoldsOneAnimatedSpritePerMode_ThatPlaysTheFigure(string entityName, SpriteOrientationMode mode)
+    {
+        var sprite = Assert.IsType<AnimatedSpriteComponent>(LoadFacing(entityName).RootComponent);
+
+        Assert.Equal(mode, sprite.OrientationMode);
+        var clip = LoadCatalogued(Catalog(), info => (string?)info["id"] == Assert.Single(sprite.AnimationAssetIds).ToString(), "anim2d");
+        var animation = new Animation2dData();
+        animation.Load(clip);
+        Assert.Equal(AnimationType.Loop, animation.AnimationType);
+        Assert.Equal(2, animation.Parts.Count);
+        var spriteIds = animation.Parts.Select(part => part.DefaultSpriteId)
+            .Concat(animation.Tracks.SelectMany(track => track.SpriteKeyframes).Select(key => key.Value)).Distinct().ToList();
+        Assert.Equal(3, spriteIds.Count);
+        foreach (var id in spriteIds)
+        {
+            var data = LoadCatalogued(Catalog(), info => (string?)info["id"] == id.ToString(), "sprite");
+            var sheet = LoadCatalogued(Catalog(), info => (string?)info["id"] == (string?)data["sprite_sheet_asset_id"], "texture");
+            AssertCatalogued(Catalog(), (string?)sheet["texture_asset_id"], "png");
+        }
+    }
+
+    [Fact]
+    public void TheFacingWorld_HoldsAStaticSpriteThatFacesTheCamera_AndACubeInTheMiddle()
+    {
+        var sprite = Assert.IsType<StaticSpriteComponent>(LoadFacing("static-FaceCamera").RootComponent);
+        var cube = Assert.IsType<StaticModelComponent>(LoadFacing("box").RootComponent);
+
+        Assert.Equal(SpriteOrientationMode.FaceCamera, sprite.OrientationMode);
+        Assert.Contains(Catalog(), info => (string?)info["name"] == sprite.PendingSpriteDataName && (string?)info["asset_type"] == "sprite");
+        Assert.Equal(0f, cube.LocalPosition.X);
+        Assert.Equal(0f, cube.LocalPosition.Z);
+    }
+
+    [Fact]
+    public void TheCameraOfTheFacingWorld_TurnsAroundTheCube_AndTheProjectFileStartsOnThatWorld()
+    {
+        var camera = LoadFacing("camera");
+        var orbit = camera.GetComponent<OrbitCameraComponent>();
+        var project = JObject.Parse(File.ReadAllText(Path.Combine(ProjectPath(), "FacingWorldSample.json")));
+        var script = (string?)FacingEntities()["camera"]["script_class_name"];
+        var source = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "Projects", "CasaEngine.PerspectiveCameraSample", "TurningCamera.cs"));
+
+        Assert.IsType<PerspectiveCameraComponent>(camera.RootComponent);
+        Assert.NotNull(orbit);
+        Assert.Equal(new Vector2(0f, 0f), new Vector2(orbit.Target.X, orbit.Target.Z));
+        Assert.True(orbit.Pitch < -0.2f, "The camera must look down, or FaceCamera and FaceCameraUpright look the same.");
+        Assert.Equal("CasaEngine.PerspectiveCameraSample.TurningCamera", script);
+        Assert.Contains("public class TurningCamera : GameplayProxy", source);
+        Assert.Equal("FacingWorld.world", (string?)project["FirstWorldLoaded"]);
+        Assert.Equal((string?)Project()["GameplayDllName"], (string?)project["GameplayDllName"]);
+    }
+
+    private static Dictionary<string, JToken> FacingEntities()
+        => JObject.Parse(File.ReadAllText(Path.Combine(ProjectPath(), "FacingWorld.world")))["entity_references"]!
+            .ToDictionary(reference => (string)reference["entity"]!["name"]!, reference => reference["entity"]!);
+
+    private static Entity LoadFacing(string name)
+    {
+        // The script is a type of the gameplay DLL, which the tests do not load.
+        var node = (JObject)FacingEntities()[name].DeepClone();
+        node["script_class_name"] = null;
+        var entity = new Entity();
+        entity.Load(node);
+        return entity;
     }
 
     private static JObject LoadCatalogued(JToken catalog, Predicate<JToken> match, string assetType)

@@ -38,7 +38,8 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
 
 ## 4. Sample et documentation
 
-- [ ] ⏳ 4.1 Ajouter à `Projects/OrientedSpriteSample` un monde avec une caméra qui tourne, un sprite animé par mode, un sprite statique face à la caméra et un cube. Validation : test de chargement des données ; sample lancé. La tâche reste 🧪 tant que l'auteur ne l'a pas vu.
+- [ ] 🧪 4.1 Ajouter à `Projects/OrientedSpriteSample` un monde avec une caméra qui tourne, un sprite animé par mode, un sprite statique face à la caméra et un cube. Validation : test de chargement des données ; sample lancé. La tâche reste 🧪 tant que l'auteur ne l'a pas vu.
+  - Monde `FacingWorld.world`, projet `FacingWorldSample.json`, caméra tournée par `TurningCamera` (DLL de gameplay des samples). 29 tests de données passent. Sample lancé et capturé à plusieurs angles : pas de miroir, badge entier en `World`, `FaceCamera` et `FaceCameraUpright`, cube devant ce qu'il cache. En `Planar`, le badge scintille vu de biais : le chemin existant, inchangé, donne une seule profondeur aux parties ; c'est documenté. **Reste : la recette de l'auteur à l'écran.** Constaté hors tâche : le Launcher refuse un chemin de projet relatif quand le projet a une DLL de gameplay ; le README donne donc un chemin absolu.
 - [ ] ⏳ 4.2 Mettre à jour `docs/engine/oriented-sprites.md`, `docs/engine/static-sprite-component.md`, `docs/engine/animation2d-composed-format-v1.md` et leur index. Écrire l'ADR (skill `adr`, statut `Proposed`) et mettre à jour `docs/decisions/README.md`. Validation : liens et index vérifiés sur les fichiers touchés. `Tools/check-docs.sh` dépasse une heure sur cette machine : le lancer seulement avec l'accord de l'auteur.
 
 ## 5. Intégration

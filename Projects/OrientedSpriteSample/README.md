@@ -17,8 +17,10 @@ Build the solution first, so that the gameplay DLL is copied next to the project
 
 ```bash
 dotnet build CasaEngine.MonoGame.sln
-dotnet run --project CasaEngine.Launcher -- Projects/OrientedSpriteSample/OrientedSpriteSample.json
+dotnet run --project CasaEngine.Launcher -- "$PWD/Projects/OrientedSpriteSample/OrientedSpriteSample.json"
 ```
+
+Give the Launcher an absolute path: it refuses a relative one for a project that has a gameplay DLL.
 
 The project asks for a 640x480 window. The scale of the pictures is computed for that height (see below): resize the window and the pictures no longer cover one pixel per pixel.
 
@@ -27,6 +29,28 @@ The project asks for a 640x480 window. The scale of the pictures is computed for
 `DistantWorld.world` is the same scene fifty times farther from its camera and fifty times larger: the pictures stand 12 000 and 30 000 units in front of the camera, the box 20 000, the turned sprite 16 500. Its camera writes its own near and far planes in its data, 100 and 40 000 (`viewport.min_depth`, `viewport.max_depth`), and keeps them when it joins the world (ADR-0153). With the default planes, 1 and 1000, the frame would be empty: everything stands beyond the far plane.
 
 The project starts on `OrientedWorld.world`. To see the distant world, set `FirstWorldLoaded` to `DistantWorld.world` in a copy of `OrientedSpriteSample.json` kept in this folder, and give that copy to the Launcher. The frame must be the same as the one of `OrientedWorld.world`.
+
+## The sprites that face the camera
+
+`FacingWorld.world` shows the orientation modes of the sprites (ADR-0391), around a cube, under a camera that turns by itself. It has its own project file:
+
+```bash
+dotnet run --project CasaEngine.Launcher -- "$PWD/Projects/OrientedSpriteSample/FacingWorldSample.json"
+```
+
+The camera is driven by `CasaEngine.PerspectiveCameraSample.TurningCamera`, which turns the `OrbitCameraComponent` of its entity. Up and Down tilt the camera; the turn stops while Space is held.
+
+The four figures play the same animation, `Images/figure.anim2d`: two steps, and a badge that is a second part in front of the body. Their colour tells the mode.
+
+| Sprite | Mode | What to see |
+|---|---|---|
+| White figure | `Planar` | Always in the xy plane of the world: seen from the side it narrows, from behind it disappears. Its badge flickers when it is seen at an angle: the parts of this mode share one depth, it is meant for a 2D camera. |
+| Blue figure | `World` | Turned by its entity: seen from the side it narrows, from behind it disappears. |
+| Green figure | `FaceCamera` | Always parallel to the screen, straight up on the screen, and as tall whatever the tilt of the camera. |
+| Orange figure | `FaceCameraUpright` | Turns with the camera but stays vertical in the world: it leans on the screen near the edges, and gets shorter when the camera looks down. |
+| Teal tile | `FaceCamera`, static sprite | As the green figure. |
+
+What must hold at every moment of the turn: no image is mirrored (the eye is on the right of the head, the red half of the badge and the red square are on the left), the badge of the blue, green and orange figures is always whole, and the cube hides what stands behind it.
 
 ## Controls
 
@@ -53,7 +77,7 @@ With `fov` = 0.7853982 and a frame height of 480: d = 600 gives 1.035534 (far pi
 
 ## Limits
 
-- A sprite seen from behind is not drawn: the renderer culls the back faces. The turned sprite is oriented so that it is seen from the front.
+- A sprite seen from behind is not drawn, unless its mode faces the camera: the renderer culls the back faces. The turned sprite is oriented so that it is seen from the front.
 - The camera must be the root component of its entity. The pictures hang below it; a camera that is not the root component does not draw its children.
 - Blended sprites that are children of a turned camera can be sorted the wrong way round (the sort uses the z of the world). This sample uses opaque sprites and a cut-out, which do not depend on the sort.
 - The pictures cover the frame only for small offsets: at an offset of 0.5 the edge of the pictures comes into view.

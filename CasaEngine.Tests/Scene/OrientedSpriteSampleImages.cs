@@ -30,6 +30,12 @@ internal static class OrientedSpriteSampleImages
     public const int TurnedSize = 64;
     public const int BoxTextureSize = 8;
 
+    /// <summary>The sheet of the animated figure: two steps side by side, then the badge.</summary>
+    public const int FigureStepWidth = 64;
+    public const int FigureStepHeight = 96;
+    public const int FigureBadgeSize = 24;
+    public const int FigureSheetWidth = 2 * FigureStepWidth + FigureBadgeSize;
+
     private const int CornerMarkSize = 40;
     private const int CornerMarkInset = 20;
     private const int RimWidth = 4;
@@ -130,6 +136,45 @@ internal static class OrientedSpriteSampleImages
         return inArrow ? new Color(250, 220, 40) : new Color(30, 150, 170);
     }
 
+    /// <summary>
+    /// The sheet of the animated figure of FacingWorld: two steps of 64x96, then its 24x24 badge. An eye on the right side of the
+    /// head and the two halves of the badge tell a mirror image.
+    /// </summary>
+    public static Color FigurePixel(int x, int y)
+    {
+        var none = new Color(0, 0, 0, 0);
+        if (x >= 2 * FigureStepWidth)
+        {
+            int badgeX = x - 2 * FigureStepWidth;
+            if (y >= FigureBadgeSize)
+            {
+                return none;
+            }
+
+            bool rim = badgeX < 2 || y < 2 || badgeX >= FigureBadgeSize - 2 || y >= FigureBadgeSize - 2;
+            return rim ? new Color(40, 40, 40) : badgeX < FigureBadgeSize / 2 ? new Color(220, 60, 60) : new Color(250, 220, 40);
+        }
+
+        bool firstStep = x < FigureStepWidth;
+        x %= FigureStepWidth;
+        int headX = 2 * x - 63;
+        int headY = 2 * y - 35;
+        if (headX * headX + headY * headY <= 30 * 30)
+        {
+            return x >= 36 && x < 40 && y >= 14 && y < 19 ? new Color(60, 60, 70) : new Color(240, 240, 240);
+        }
+
+        if (y >= 34 && y < 68 && x >= 16 && x < 48)
+        {
+            return new Color(200, 200, 200);
+        }
+
+        // One leg is on the ground, the other is lifted.
+        bool leftLeg = x >= 18 && x < 28 && y >= 68 && y < (firstStep ? 96 : 88);
+        bool rightLeg = x >= 36 && x < 46 && y >= 68 && y < (firstStep ? 88 : 96);
+        return leftLeg || rightLeg ? new Color(150, 150, 150) : none;
+    }
+
     /// <summary>Orange with a darker edge, so that the faces of the box can be told apart.</summary>
     public static Color BoxPixel(int x, int y)
     {
@@ -142,6 +187,8 @@ internal static class OrientedSpriteSampleImages
     public static byte[] BuildNearPng() => SpriteCutsceneSampleImages.WritePng(PictureWidth, PictureHeight, NearPixel);
 
     public static byte[] BuildTurnedPng() => SpriteCutsceneSampleImages.WritePng(TurnedSize, TurnedSize, TurnedPixel);
+
+    public static byte[] BuildFigurePng() => SpriteCutsceneSampleImages.WritePng(FigureSheetWidth, FigureStepHeight, FigurePixel);
 
     public static byte[] BuildBoxPng() => SpriteCutsceneSampleImages.WritePng(BoxTextureSize, BoxTextureSize, BoxPixel);
 }

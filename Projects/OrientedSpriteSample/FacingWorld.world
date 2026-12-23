@@ -1,0 +1,381 @@
+{
+  "id": "d9cffe2f-a202-53c9-9b2e-7f8d6e27e02e",
+  "name": "FacingWorld",
+  "entity_references": [
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "ee78d7a7-cd36-5c53-a75a-3d5453aae779",
+        "name": "camera",
+        "root_component": {
+          "id": "f6a99581-7e71-5250-a4ff-f713189eff3a",
+          "name": "PerspectiveCameraComponent",
+          "type": "PerspectiveCameraComponent",
+          "coordinates": {
+            "position": {
+              "x": 0.0,
+              "y": 180.0,
+              "z": 440.0
+            },
+            "scale": {
+              "x": 1.0,
+              "y": 1.0,
+              "z": 1.0
+            },
+            "rotation": {
+              "x": 0,
+              "y": 0,
+              "z": 0,
+              "w": 1
+            }
+          },
+          "children_component": [],
+          "view_distance": 2000,
+          "viewport": {
+            "x": 0,
+            "y": 0,
+            "w": 640,
+            "h": 480,
+            "min_depth": 1,
+            "max_depth": 2000
+          },
+          "fieldOfView": 0.7853982,
+          "picture_offset": {
+            "x": 0,
+            "y": 0
+          }
+        },
+        "components": [
+          {
+            "id": "af08a420-8292-531a-b874-cfaa0e49da94",
+            "name": "OrbitCameraComponent",
+            "type": "OrbitCameraComponent",
+            "target": {
+              "x": 0.0,
+              "y": 45.0,
+              "z": 0.0
+            },
+            "distance": 460.0,
+            "yaw": 0.0,
+            "pitch": -0.3
+          }
+        ],
+        "script_class_name": "CasaEngine.PerspectiveCameraSample.TurningCamera",
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "5e7bec12-31f2-571f-8d02-5063564e5f21",
+        "name": "box",
+        "root_component": {
+          "id": "d892ac63-0679-5621-8696-1d0ec82c510b",
+          "name": "StaticModelComponent",
+          "type": "StaticModelComponent",
+          "coordinates": {
+            "position": {
+              "x": 0.0,
+              "y": 30.0,
+              "z": 0.0
+            },
+            "scale": {
+              "x": 60.0,
+              "y": 60.0,
+              "z": 60.0
+            },
+            "rotation": {
+              "x": 0,
+              "y": 0,
+              "z": 0,
+              "w": 1
+            }
+          },
+          "children_component": [],
+          "static_model_asset_id": "324a21d7-522e-4881-9580-2725cd1f8519",
+          "cast_shadows": false,
+          "receive_shadows": false,
+          "material_slot_overrides": [
+            {
+              "slot_name": "Mesh",
+              "slot_index": 0,
+              "material_asset_id": "5dc8b5d8-f725-483b-ae47-f7050a7969b5"
+            }
+          ]
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "a88888a7-7237-58da-a781-0d1dfff80a3e",
+        "name": "animated-Planar",
+        "root_component": {
+          "id": "22f7db06-2a3a-5934-a6d6-46b4eb36ac2f",
+          "name": "AnimatedSpriteComponent",
+          "type": "AnimatedSpriteComponent",
+          "coordinates": {
+            "position": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 140.0
+            },
+            "scale": {
+              "x": 1.0,
+              "y": 1.0,
+              "z": 1.0
+            },
+            "rotation": {
+              "x": 0,
+              "y": 0,
+              "z": 0,
+              "w": 1
+            }
+          },
+          "children_component": [],
+          "color": {
+            "r": 255,
+            "g": 255,
+            "b": 255,
+            "a": 255
+          },
+          "sprite_effect": "None",
+          "animations": [
+            "2f4c31b4-46d2-5d63-a958-2c8253483a41"
+          ]
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "3e14e945-dcb2-5101-bc79-792ac4a5baf1",
+        "name": "animated-World",
+        "root_component": {
+          "id": "b87c44cf-6234-5148-aa9a-86b15965a04d",
+          "name": "AnimatedSpriteComponent",
+          "type": "AnimatedSpriteComponent",
+          "coordinates": {
+            "position": {
+              "x": 133.1479,
+              "y": 0.0,
+              "z": 43.2624
+            },
+            "scale": {
+              "x": 1.0,
+              "y": 1.0,
+              "z": 1.0
+            },
+            "rotation": {
+              "x": 0.0,
+              "y": 0.5,
+              "z": 0.0,
+              "w": 0.8660254
+            }
+          },
+          "children_component": [],
+          "color": {
+            "r": 110,
+            "g": 160,
+            "b": 255,
+            "a": 255
+          },
+          "sprite_effect": "None",
+          "orientation_mode": "World",
+          "animations": [
+            "2f4c31b4-46d2-5d63-a958-2c8253483a41"
+          ]
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "44da80ae-b289-5f79-b10a-4c20647fb8ef",
+        "name": "animated-FaceCamera",
+        "root_component": {
+          "id": "36a7f6cc-5221-569e-bf61-7701734b1cf7",
+          "name": "AnimatedSpriteComponent",
+          "type": "AnimatedSpriteComponent",
+          "coordinates": {
+            "position": {
+              "x": 82.2899,
+              "y": 0.0,
+              "z": -113.2624
+            },
+            "scale": {
+              "x": 1.0,
+              "y": 1.0,
+              "z": 1.0
+            },
+            "rotation": {
+              "x": 0,
+              "y": 0,
+              "z": 0,
+              "w": 1
+            }
+          },
+          "children_component": [],
+          "color": {
+            "r": 120,
+            "g": 230,
+            "b": 120,
+            "a": 255
+          },
+          "sprite_effect": "None",
+          "orientation_mode": "FaceCamera",
+          "animations": [
+            "2f4c31b4-46d2-5d63-a958-2c8253483a41"
+          ]
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "057022f0-2dcf-5e53-a8d0-3edf804766df",
+        "name": "animated-FaceCameraUpright",
+        "root_component": {
+          "id": "b8bb2e61-9038-544a-8fe3-7570d1a0b83f",
+          "name": "AnimatedSpriteComponent",
+          "type": "AnimatedSpriteComponent",
+          "coordinates": {
+            "position": {
+              "x": -82.2899,
+              "y": 0.0,
+              "z": -113.2624
+            },
+            "scale": {
+              "x": 1.0,
+              "y": 1.0,
+              "z": 1.0
+            },
+            "rotation": {
+              "x": 0,
+              "y": 0,
+              "z": 0,
+              "w": 1
+            }
+          },
+          "children_component": [],
+          "color": {
+            "r": 255,
+            "g": 170,
+            "b": 70,
+            "a": 255
+          },
+          "sprite_effect": "None",
+          "orientation_mode": "FaceCameraUpright",
+          "animations": [
+            "2f4c31b4-46d2-5d63-a958-2c8253483a41"
+          ]
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "e2dde274-3747-5b51-9be7-ce3fb8afc17e",
+        "name": "static-FaceCamera",
+        "root_component": {
+          "id": "2742f172-3a2b-533d-8737-d419c1c7e36d",
+          "name": "StaticSpriteComponent",
+          "type": "StaticSpriteComponent",
+          "coordinates": {
+            "position": {
+              "x": -133.1479,
+              "y": 40.0,
+              "z": 43.2624
+            },
+            "scale": {
+              "x": 1.0,
+              "y": 1.0,
+              "z": 1.0
+            },
+            "rotation": {
+              "x": 0,
+              "y": 0,
+              "z": 0,
+              "w": 1
+            }
+          },
+          "children_component": [],
+          "spriteDataName": "turned-picture",
+          "orientation_mode": "FaceCamera"
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    }
+  ],
+  "script_class_name": null,
+  "game_mode_asset_id": "00000000-0000-0000-0000-000000000000",
+  "environment": {
+    "type": "None",
+    "background_mode": "SolidColor",
+    "background_color": {
+      "r": 20,
+      "g": 20,
+      "b": 28,
+      "a": 255
+    }
+  }
+}
