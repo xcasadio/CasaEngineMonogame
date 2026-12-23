@@ -1,0 +1,46 @@
+# Proposal
+
+## Why
+
+Trois défauts antérieurs de l'éditeur d'écrans, trouvés par les relectures de `fix-editor-data-loss` (2026-12-23), perdent du travail ou écrivent une valeur fausse.
+
+| Défaut | Ce qui se passe | Où |
+|---|---|---|
+| M1 | `UIScreenPropertyValue.SetValue` n'efface jamais `Binding`. Avec `{Binding …}` : annuler la pose la garde, l'effacer ne fait rien, rétablir un remplacement n'écrit pas la nouvelle valeur, `DeepClone` perd le binding. | `UIScreenPropertyValue.cs:56`, `UIScreenNode.cs:163` |
+| Réouverture | Rouvrir un écran non modifié recrée ses nœuds sans vider l'historique : annuler ou rétablir vise les anciens nœuds. | `GameEditor.cs:5950-5960` |
+| Enveloppe de racine | Envelopper la racine (duplication ou collage) puis enregistrer perd les commentaires XAML. | `UIScreenXamlSerializer.cs:41` |
+
+## What Changes
+
+Contenu approuvé par l'auteur le 2026-12-23 (« corrige aussi le défaut des propriétés Binding après ce plan », « d'accord pour les deux »).
+
+- Affecter une valeur à une propriété remplace aussi son binding. Annuler rend l'état exact d'avant ; la copie d'un nœud garde le binding.
+- Recharger un écran depuis ses fichiers, à la réouverture comme après un changement externe, vide son historique d'annulation.
+- Envelopper la racine puis enregistrer garde les commentaires XAML.
+
+### Hors périmètre
+
+- La syntaxe `{dataBinding:MGBinding …}` reste du texte, inchangée.
+- `UIScreenBindingValue` normalise le texte d'un binding affecté (`{Binding   A}` devient `{Binding A}`, `{Binding}` seul s'écrit vide) : défaut voisin, documenté, non corrigé.
+- Les commentaires d'un nœud déplacé sous un autre parent, hors enveloppe et désenveloppe de la racine.
+
+## Capabilities
+
+### Modified Capabilities
+
+- `screen-editor` : bindings, historique après rechargement, commentaires à l'enveloppe de la racine.
+
+## Impact
+
+`CasaEngine.EditorServices/ScreenEditor`, `CasaEngine.Editor` (panneaux d'écran). Aucun format d'asset, aucune API publique, rien dans le runtime.
+
+## Documentation Impact
+
+- Engine : aucun.
+- Editor : `docs/editor/ui-screen-editor/xaml-support-matrix.md` (ligne Bindings) ; `docs/editor/ui-screens-editor.md` (réouverture).
+- Architecture : aucun.
+- Tutorials : aucun.
+- ADR : aucune ; les correctifs appliquent l'ADR-0038 (aller-retour sans perte), sans nouvelle décision.
+- Screenshots : aucune.
+- Examples : aucun.
+- Documentation validation : `bash Tools/check-docs.sh --strict` à la fin du changement.
