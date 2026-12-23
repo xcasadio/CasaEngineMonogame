@@ -72,7 +72,7 @@ En parallèle : 1.2 et 2.1 ; puis 2.2, 2.3 et 3.1 ; puis 3.2 et 4.1. La tâche 5
 
 ## 2. Évaluation (lot B)
 
-- [ ] ⏳ 2.1 Ajouter `EvaluatePosition`, `EvaluateDerivative` et `TryEvaluateDirection` pour les trois modes. Le mode Catmull-Rom appelle `Vector3.CatmullRom` (design, décisions 2 et 3).
+- [x] ✅ 2.1 Ajouter `EvaluatePosition`, `EvaluateDerivative` et `TryEvaluateDirection` pour les trois modes. Le mode Catmull-Rom appelle `Vector3.CatmullRom` (design, décisions 2 et 3).
 
   Validation, `CasaEngine.Tests/Splines/SplineEvaluationTests.cs` :
   - courbe fermée de points irréguliers à grandes coordonnées, échantillonnée à `i / (float)n` : mêmes bits que l'appel direct à MonoGame ;
@@ -84,6 +84,8 @@ En parallèle : 1.2 et 2.1 ; puis 2.2, 2.3 et 3.1 ; puis 3.2 et 4.1. La tâche 5
 
   Build moteur et tests Splines verts.
   Commit : `feat(splines): evaluate linear, Catmull-Rom and Bezier segments`
+
+  > Validation (2026-12-23) : `dotnet build CasaEngine.MonoGame.sln` : 0 erreur. Tests Splines : 75 réussis sur 75, dont le contrôle négatif d'un bit et trois résultats figés. Précision : la direction est aussi refusée à un point de Bézier dont la tangente est nulle de ce côté.
 
 - [ ] ⏳ 2.2 Ajouter la longueur d'arc et les conversions entre distance et position (design, décision 6).
 
