@@ -15,6 +15,7 @@ public sealed class DuplicateNodeCommand : IUIScreenCommand
 
     private UIScreenNode? _clone;
     private UIScreenNode? _originalRoot; // non-null only in the root-wrap code path
+    private UIScreenNode? _wrapper;      // kept so a redo puts the same container back
 
     public DuplicateNodeCommand(UIScreenDocument document, DocumentNodeId sourceId)
     {
@@ -45,8 +46,13 @@ public sealed class DuplicateNodeCommand : IUIScreenCommand
         var source = _document.FindNode(_sourceId);
         if (source == null || IsWindowRoot(source)) return;
 
-        _clone = source.DeepClone();
-        var cloneNames = UIScreenNodeNames.AssignUniqueNames(_document, _clone);
+        // Created once: a redo puts back the same nodes, which the later commands of the history hold.
+        IReadOnlySet<string>? cloneNames = null;
+        if (_clone == null)
+        {
+            _clone = source.DeepClone();
+            cloneNames = UIScreenNodeNames.AssignUniqueNames(_document, _clone);
+        }
 
         if (source.Parent is { } parent)
         {
@@ -59,13 +65,13 @@ public sealed class DuplicateNodeCommand : IUIScreenCommand
             // Source is the document root — wrap in a new StackPanel
             _originalRoot = source;
             // Named before SetRoot: afterwards the document no longer holds the names of the original tree.
-            var wrapper = new UIScreenNode("StackPanel")
+            _wrapper ??= new UIScreenNode("StackPanel")
             {
                 Name = UIScreenNodeNames.CreateDefaultName(_document, "StackPanel", cloneNames),
             };
-            _document.SetRoot(wrapper);
-            wrapper.AddChild(source);
-            wrapper.AddChild(_clone);
+            _document.SetRoot(_wrapper);
+            _wrapper.AddChild(source);
+            _wrapper.AddChild(_clone);
         }
     }
 
@@ -76,14 +82,11 @@ public sealed class DuplicateNodeCommand : IUIScreenCommand
         if (_originalRoot != null)
         {
             _document.SetRoot(_originalRoot);
-            _originalRoot = null;
         }
         else
         {
             _clone.DetachFromParent();
         }
-
-        _clone = null;
     }
 
     // ─────────────────────────────────────────────────────────────────────

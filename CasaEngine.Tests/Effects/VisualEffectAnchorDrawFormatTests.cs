@@ -214,7 +214,7 @@ public sealed class VisualEffectAnchorDrawFormatTests
         { "\"law\": \"uniform\", \"step_max\": 4", "bone_walks.w.step_max", "is only used by the walk law" },
         { "\"law\": \"uniform\", \"step_min\": 2", "bone_walks.w.step_min", "is only used by the walk law" },
         { "\"law\": \"uniform\", \"initial\": 2", "bone_walks.w.initial", "is only used by the walk law" },
-        { "\"law\": \"uniform\", \"bones\": []", "bone_walks.w.bones", "must name at least one joint" },
+        { "\"law\": \"uniform\", \"bones\": []", "bone_walks.w.bones", "must name at least one joint, or be omitted for the skeleton bones of the skin" },
         { "\"law\": \"uniform\", \"bones\": [ \"Hand\", \"Hand\" ]", "bone_walks.w.bones[1]", "is listed twice" },
         { "\"law\": \"uniform\", \"bones\": [ \" \" ]", "bone_walks.w.bones[0]", "must name a joint" },
         { "\"law\": \"uniform\", \"bones\": \"all\"", "bone_walks.w.bones", "must be \"skin\" or an array of joint names" },

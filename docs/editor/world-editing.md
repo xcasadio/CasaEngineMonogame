@@ -96,7 +96,7 @@ The three mode buttons and the two space buttons behave as radio buttons: clicki
 - **Snap and precision.** The key I turns snapping on and off; the steps are 5 units, 30 degrees and 0.5 for the scale, and the editor has no setting for them (`Gizmo.TranslationSnapValue`, `RotationSnapValue`, `ScaleSnapValue`). Holding Shift divides each delta by 10.
 - **Pivot.** The key P cycles the pivot of the gizmo through `ObjectCenter` (the first selected entity), `SelectionCenter` (the middle of the selection) and `WorldOrigin`.
 - **Drop an asset.** Drag a `.staticModel`, `.entity` or `.particle` file from the Content Browser into the viewport. Each file creates an entity at the target of the view, the next ones 2.5 units to the right (in the 2D view the spacing runs along the right axis of the 3D camera: D25 of [the review](../audits/retrodoc-review-world-editing.md)). A `.staticModel` or `.particle` entity is named after the file; an entity from a `.entity` file keeps the name of the entity of the asset and takes the file name only when that name is empty. With several files, only the last created entity is selected. History entry: `Drop Asset Entity`, or `Drop <n> Asset Entities`. With one entity selected and exactly one `.particle` dragged, the particle goes on the selected entity instead (`Add Particle System Component` or `Update Particle System Component`). A `.entity` dropped here becomes an inline copy (D3). Nothing is accepted while the viewport shows a preview of another world.
-- **Delete.** The Delete key deletes the selected entities (D4).
+- **Delete.** With the keyboard focus on the viewport (click in it), one press of the Delete key deletes the selected entities; holding the key deletes nothing more. A press while a gizmo handle is dragged is ignored: release the mouse button and press again. While a text field has the focus, the key deletes no entity. A left click outside the viewport, in the Hierarchy for example, takes the focus from the view: after selecting an entity there, the Delete key does nothing until the view has the focus again. To delete the selected entity without changing the selection, use the trash button or `Delete` in the context menu of the Hierarchy, or give the focus back with a right click in the 3D view (a middle click in the 2D view), which selects nothing, then press Delete. A left click in the view changes the selection. The view of the entity asset editor shows a preview world, where the key deletes nothing.
 
 ### In the Inspector
 
@@ -147,10 +147,10 @@ The rows come from the editor of the component type (`ComponentEditorRegistry`),
 | Row | Meaning |
 |---|---|
 | `Position` | The local position, three numbers. The reset button goes to 0, 0, 0. |
-| `Rotation` | The local rotation as yaw, pitch and roll in radians. It has no reset button. Typing in a box writes another rotation than the one shown (D26). |
+| `Rotation` | The local rotation as yaw, pitch and roll in radians. The reset button goes to 0, 0, 0. |
 | `Scale` | The local scale. The reset button goes to 1, 1, 1. |
 
-On a component with an unrotated transform, the `Rotation` row of the capture below reads values that are not zero (the first and third boxes start with `1.`, cut by the narrow column). The code says that the angles read back from the identity are not zero (`TransformComponentEditor`, comment on the `Rotation` row). Each box writes the three displayed angles back as one rotation, so typing in a box of an unrotated component also applies a yaw and a roll of about 90 degrees, and typing any other value, even a rounded copy of the one shown, changes the orientation; a text left unchanged writes nothing (D26 of [the review](../audits/retrodoc-review-world-editing.md)). Use the gizmo or `Position` and `Scale` instead.
+An unrotated component reads 0, 0, 0 in the `Rotation` row. Each box writes the three displayed angles back as one rotation, so changing one box leaves the other two as they are while the pitch stays between -π/2 and π/2. A pitch typed beyond that range is shown, after the write, as other angles of the same rotation (the pitch 2 reads as π − 2, with the yaw and the roll turned by half a turn). At a pitch of ±π/2 the roll reads 0 and the yaw holds the whole rotation.
 
 The numeric rows follow the controls of [editor-inspector.md](editor-inspector.md). An edit of a component property is the history entry `Edit <display name> <property>`, for example `Edit Arrow Position` for the `Position` row of an `Arrow` component (the history entry takes the label of the row). The remote `property.set` names the property instead: its entry reads `Edit Arrow LocalPosition`. Each box of a vector row records its own entry, so typing in two boxes makes two entries. The `Near Plane` and `Far Plane` rows only have a lower bound, 0.001 and 0.01: nothing stops a near plane larger than the far plane (D19).
 
@@ -181,7 +181,7 @@ The gizmo keys work when the viewport has the keyboard focus; W, E and R are ign
 | P | Next pivot | `EditorViewportGizmoController.cs` |
 | Shift (held) | Precision, deltas divided by 10 | `EditorViewportGizmoController.cs`, `Gizmo.cs` |
 | Esc | Clear the gizmo selection | `EditorViewportGizmoController.cs` |
-| Delete | Delete the selected entities (held key: D4) | `Gizmo.cs`, `WorldViewportPanel.cs` |
+| Delete | Delete the selected entities, once per press, viewport focused | `EditorViewportGizmoInput.cs`, `WorldViewportPanel.cs` |
 | F | Frame the selected entity (right button up) | [viewport-camera-controls.md](viewport-camera-controls.md) |
 | Ctrl+Z | Undo | `GameEditor.cs` |
 | Ctrl+Y, Ctrl+Shift+Z | Redo | `GameEditor.cs` |
@@ -213,7 +213,6 @@ The editor-wide keys are ignored while a text box that can be edited, a context 
 - D1: an entity of the world that references a `.entity` asset only saves its pose; rename, added components and changed properties are lost on reload, without a message. See [the review](../audits/retrodoc-review-world-editing.md).
 - D2: Delete then Undo, and moving an entity under another one, turn such an entity into an inline entity and put it at the end of the list. See [the review](../audits/retrodoc-review-world-editing.md).
 - D3: a `.entity` file dropped in the viewport becomes an inline copy with no link to the asset. See [the review](../audits/retrodoc-review-world-editing.md).
-- D4: holding Delete deletes the selection at each frame, and after a child the parent, up to a root. Each deletion is one entry. Press the key once. See [the review](../audits/retrodoc-review-world-editing.md). Not tried in the editor.
 - D5: `Add Entity` with an entity selected, and `Duplicate` of a child, create a child that is shown but not saved. The remote `entity.create` with `parent_id` gave the same: the file was byte-identical after the save. See [the review](../audits/retrodoc-review-world-editing.md) and D18 of [the world and entities review](../audits/retrodoc-review-world-and-entities.md).
 - D6, D7: the gizmo leaves the rasterizer, blend and depth states changed after its draw, and allocates during a drag. Not visible in use. See [the review](../audits/retrodoc-review-world-editing.md).
 - D8: in the 2D views a drag of the gizmo is not captured; leaving the view loses the manipulation without an entry. See [the review](../audits/retrodoc-review-world-editing.md).
@@ -224,7 +223,6 @@ The editor-wide keys are ignored while a text box that can be edited, a context 
 - D13: `Local` space only changes translation; the scale handles are aligned to the world but write the local scale; a scale component brought to 0 stays at 0 in uniform scale. See [the review](../audits/retrodoc-review-world-editing.md).
 - D14: the viewport can select several entities; the Hierarchy and the Inspector only follow the first, and Delete takes all of them. See [the review](../audits/retrodoc-review-world-editing.md).
 - D15: there is no way with the pointer to remove a component or to move an entity under another one. See [the review](../audits/retrodoc-review-world-editing.md).
-- D26: the `Rotation` row of the `Transform` category shows angles that its write does not read back: typing in a box writes a rotation other than the one shown, even for an unrotated component, and typing any other value, even a rounded copy of the one shown, changes the orientation and adds a history entry. See [the review](../audits/retrodoc-review-world-editing.md).
 - D17: names with `[` in the Hierarchy and in component labels are read as markup. See [the review](../audits/retrodoc-review-world-editing.md).
 - D18: `SaveCurrentProject` does not catch a failed write and clears the modified mark without looking at the write of the world. See [the review](../audits/retrodoc-review-world-editing.md).
 - D19: nothing prevents `Near Plane` from exceeding `Far Plane`; the pilot then refuses the camera. See [the review](../audits/retrodoc-review-world-editing.md).
@@ -237,7 +235,7 @@ The editor-wide keys are ignored while a text box that can be edited, a context 
 | File | Shows |
 |---|---|
 | [world-editing-main-window.png](../images/editor/world-editing-main-window.png) | The editor window with `Crate` selected: Hierarchy, viewport with the move gizmo, Inspector with the entity properties. The name box label is cut to `Entit`. |
-| [world-editing-component-transform.png](../images/editor/world-editing-component-transform.png) | The `Arrow` component selected after its position was set to 3, 0, 1: the Transform and Model categories. The values of `Rotation` are cut. |
+| [world-editing-component-transform.png](../images/editor/world-editing-component-transform.png) | The `Arrow` component selected after its position was set to 3, 0, 1: the Transform and Model categories. `Rotation` reads 0, 0, 0. |
 | [world-editing-camera-preview.png](../images/editor/world-editing-camera-preview.png) | A selected perspective camera: its yellow frustum and the corner preview labelled `Cam`. See [world-viewport-cameras.md](world-viewport-cameras.md). |
 
 Taken on a temporary copy of `Projects/EmptyProject`; replaying the rows of [../images/README.md](../images/README.md) takes them again. Manual captures to take: the `Add Component` dialog, the context menu of the Hierarchy, the `Rename Entity` dialog, and the gizmo in rotate and scale modes.

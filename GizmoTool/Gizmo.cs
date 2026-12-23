@@ -397,6 +397,15 @@ public class Gizmo : IDisposable
         _intersectPosition = Vector3.Zero;
     }
 
+    /// <summary>
+    /// Raises <see cref="DeleteSelectionEvent"/> with the current selection. The gizmo does not read the Delete key:
+    /// the host decides when a deletion is asked.
+    /// </summary>
+    public void RequestDeleteSelection()
+    {
+        DeleteSelectionEvent?.Invoke(this, _selection);
+    }
+
     public void Update(GameTime gameTime, KeyboardState keyboardState, MouseState mouseState)
     {
         _currentMouseState = mouseState;
@@ -408,11 +417,7 @@ public class Gizmo : IDisposable
         {
             _lastIntersectionPosition = _intersectPosition;
 
-            if (IsDeleteKeyPressed())
-            {
-                DeleteSelectionEvent?.Invoke(this, _selection);
-            }
-            else if (WasButtonHeld(MouseButtons.Left) && ActiveAxis != GizmoAxis.None)
+            if (WasButtonHeld(MouseButtons.Left) && ActiveAxis != GizmoAxis.None)
             {
                 if (IsCopyKeyPressed())
                 {
@@ -765,11 +770,6 @@ public class Gizmo : IDisposable
     }
 
     #region Input Helpers
-
-    private bool IsDeleteKeyPressed()
-    {
-        return _currentKeys.IsKeyDown(Keys.Delete);
-    }
 
     private bool IsCopyKeyPressed()
     {

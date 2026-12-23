@@ -20,6 +20,7 @@ public static class AnimationAssetDataConverter
                 LocalBindTransform = joint.LocalBindTransform,
                 InverseBindMatrix = joint.InverseBindMatrix,
                 SkinPaletteIndex = joint.SkinPaletteIndex,
+                IsDeclaredAttachPoint = joint.IsDeclaredAttachPoint,
             });
         }
 
@@ -83,7 +84,10 @@ public static class AnimationAssetDataConverter
                 joint.ParentIndex,
                 joint.LocalBindTransform,
                 joint.InverseBindMatrix,
-                joint.SkinPaletteIndex);
+                joint.SkinPaletteIndex)
+            {
+                IsDeclaredAttachPoint = joint.IsDeclaredAttachPoint,
+            };
         }
 
         return new SkeletonDefinition(joints);
