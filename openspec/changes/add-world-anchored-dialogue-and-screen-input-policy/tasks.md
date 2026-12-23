@@ -62,7 +62,10 @@ Changement proposé le 2026-12-23, approuvé et lancé par l'auteur le 2026-12-2
 
 ## 8. Démo
 
-- [ ] ⏳ 8.1 Démo dans `CasaEngine.Demos/Demos/` (nouvelle, ou `UIOverlayDemo.cs` étendue) : personnage qui marche, bulle ancrée au-dessus de lui avec queue, police bitmap, frappe avec `[speed]` et `[pause]`, saut de la frappe, ouverture et fermeture animées, écran de code à navigation verticale suspendu pendant une animation. Validation : démo lancée une fois, observations notées ; reste 🧪 jusqu'à la recette de l'auteur.
+- [ ] 🧪 8.1 Démo dans `CasaEngine.Demos/Demos/` (nouvelle, ou `UIOverlayDemo.cs` étendue) : personnage qui marche, bulle ancrée au-dessus de lui avec queue, police bitmap, frappe avec `[speed]` et `[pause]`, saut de la frappe, ouverture et fermeture animées, écran de code à navigation verticale suspendu pendant une animation. Validation : démo lancée une fois, observations notées ; reste 🧪 jusqu'à la recette de l'auteur.
+  Fait : `WorldDialogueDemo` et `WorldDialogueMenuScreen` (`CasaEngine.Demos/Demos/`), menu `Content/Screens/world-dialogue-menu.xaml`, police `Content/Fonts/dialogue-block.*` (générée par `make-dialogue-block.ps1`), actions `WorldDialogue.Advance` (Espace) et `WorldDialogue.Menu` (Tab), démo inscrite en dernier dans `DemosGame`. Doc : §8 de `docs/engine/dialogue-choices-and-bitmap-fonts.md`, ligne UI de `docs/engine/demos-main-menu.md`. Build du projet des démos : 0 erreur ; `DemoInputConfigurationTests` et `KeyPositionBindingTests` : 27 réussis.
+  Observations (démo lancée, touches envoyées à sa seule fenêtre, captures `PrintWindow`) : la bulle suit la tête du personnage et reste à 8 px du bord droit ; la police bitmap s'affiche ; la ligne 2 ralentit puis marque sa pause ; Espace montre la ligne entière ; la fermeture réduit et efface la bulle ; à l'ouverture, le texte n'apparaît qu'après l'animation ; un Espace pendant le fondu du menu ne presse pas son bouton, après le fondu il le presse.
+  Constats : la bulle modale prend le clavier, la démo lit donc Espace sur les périphériques ; l'app des démos n'a pas de `UIInputMapping`, la restriction verticale n'y est pas visible au clavier ; la croix de la barre de titre ferme sans animation ; une ligne repliée peut commencer par une espace (repli MGUI). Reste 🧪 : verdict de l'auteur sur la page de recette.
 
 ## 9. Intégration
 

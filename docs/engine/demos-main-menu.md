@@ -55,7 +55,7 @@ The themes and their demos are a learning path, in this order (ADR-0090). The re
 | Scene and views | Scene management demo, Split-screen demo (2 views), Render-to-texture demo, Entity shift, World resume demo |
 | Cutscenes | Cutscene MoveTo demo, Cutscene NavigateTo demo, Cutscene roles demo, Cutscene gestures demo, Cutscene manual clock demo |
 | 2D and tile maps | Tile map demo, Tile map 3d demo, Tile map surface screen demo, 2D layers demo |
-| UI | MGUI UI Overlay Demo (HUD + Modal Screens), World-space UI demo |
+| UI | MGUI UI Overlay Demo (HUD + Modal Screens), World-space UI demo, World-Anchored Dialogue Demo |
 | Audio | Audio demo |
 | Engine validation | Static shadow validation demo, ViewManager v2 Sandbox, Frozen frame demo, Colour pipeline demo, PBR material demo, Screen feedback demo: scenes that check the engine rather than teach a feature. |
 
@@ -127,7 +127,8 @@ public override IReadOnlyList<DemoControl> Controls { get; } = new DemoControl[]
 - Nothing is read while the window is inactive.
 - While a demo shows a modal screen (the pause menu of the UI overlay demo), the engine routes the keyboard to that
   screen only, so the demo's actions do not answer. The three actions of the app (back to the menu, help, launch) take
-  their key and button from the same file but read the devices themselves, so that leaving a demo always works.
+  their key and button from the same file but read the devices themselves, so that leaving a demo always works. The
+  World-Anchored Dialogue Demo reads its advance action the same way, because its dialogue bubble is modal.
 - A key in the file is a key position on a US QWERTY keyboard, read on the active layout (ADR-0096): `W` is the key
   above `S` whatever it types, `Z` on AZERTY. The sheets, the help panel and the text overlays of the Audio, Animation
   blend and Animation IK demos name the key of the active layout.

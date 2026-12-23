@@ -326,3 +326,17 @@ screen.Close();
 Tests : `CasaEngine.Tests/Dialogue/DialogueScreenAnimationTests.cs` (sans animation, mi-chemin et fin selon la courbe,
 pivot fixe, frappe après l'ouverture, fermeture différée, navigation suspendue et réglage, appui ignoré pendant l'ouverture
 par `UIRoot.RunFrame`, courbe inconnue, aucune allocation).
+
+---
+
+## 8. Démo
+
+`CasaEngine.Demos`, thème UI, « World-Anchored Dialogue Demo » (`CasaEngine.Demos/Demos/WorldDialogueDemo.cs`) : un
+personnage marche ; la bulle est ancrée au-dessus de sa tête avec une queue à gauche, dans la police bitmap
+`dialogue-block` (`Content/Fonts/`, générée par `make-dialogue-block.ps1` depuis les glyphes du sample pixel, à l'échelle
+2), tapée à 24 caractères par seconde avec `[speed]` et `[pause]`, ouverte et fermée avec une animation. Espace montre
+toute la ligne, continue, ferme ou rouvre la bulle ; Tab ouvre un menu écrit en code (`WorldDialogueMenuScreen`) qui
+déclare une navigation verticale, suspendue pendant son fondu d'entrée. La bulle étant modale, le moteur réserve le
+clavier à l'UI pendant qu'elle est ouverte : la démo lit Espace sur les périphériques. L'app des démos n'a pas de
+configuration d'entrée de l'UI : la navigation par flèches, donc la restriction verticale, n'y est pas active ; le menu
+affiche ce qu'il déclare.

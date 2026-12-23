@@ -79,6 +79,12 @@
 #begin EditorWorld/Textures/checkboard.texture
 /copy:EditorWorld/Textures/checkboard.texture
 
+#begin Fonts/dialogue-block.fnt
+/copy:Fonts/dialogue-block.fnt
+
+#begin Fonts/dialogue-block.png
+/copy:Fonts/dialogue-block.png
+
 #begin Maps/map_1_1.tileMap
 /copy:Maps/map_1_1.tileMap
 
