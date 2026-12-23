@@ -1,5 +1,6 @@
 using System.Linq;
 using CasaEngine.EditorServices;
+using CasaEngine.Framework.Scene.Cameras;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
@@ -412,5 +413,27 @@ public sealed class OrbitCameraComponentTests
         long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
         Assert.Equal(0, allocated);
+    }
+
+    [Theory]
+    [InlineData(ViewportUpAxis.Y)]
+    [InlineData(ViewportUpAxis.Z)]
+    public void TheAnglesOfAView_AreFoundFromItsAxes_StraightUpAndDownIncluded(ViewportUpAxis upAxis)
+    {
+        var orbit = new OrbitCameraComponent { UpAxis = upAxis };
+        foreach (float yaw in new[] { -3f, -1f, 0f, 2f })
+        {
+            foreach (float pitch in new[] { -MathHelper.PiOver2, -0.7f, 0f, 1.2f, MathHelper.PiOver2 })
+            {
+                orbit.Yaw = yaw;
+                orbit.Pitch = pitch;
+                Vector3 up = Vector3.Transform(Vector3.Up, orbit.ComputeOrientation());
+
+                orbit.ComputeAngles(orbit.Direction, up, out float foundYaw, out float foundPitch);
+
+                Assert.Equal(yaw, foundYaw, 1e-2f);
+                Assert.Equal(pitch, foundPitch, 1e-2f);
+            }
+        }
     }
 }

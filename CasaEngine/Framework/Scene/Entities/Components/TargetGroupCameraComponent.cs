@@ -16,7 +16,9 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 /// <para/>
 /// The camera stands at the smallest distance at which the sphere of every target is inside a window of the picture
 /// (<see cref="FramingSize"/>, <see cref="ScreenPosition"/>), between <see cref="MinDistance"/> and <see cref="MaxDistance"/>. The
-/// field of view is never changed to frame. The target and the distance are damped, each with its half-life in seconds.
+/// field of view is never changed to frame. The target and the distance are damped, each with its half-life in seconds. An
+/// entity that joins or leaves the group starts a blend of <see cref="MemberBlendSeconds"/>; <see cref="BlendFrom"/> starts one
+/// from another camera.
 /// <para/>
 /// The world poses it after all its entities. It stands still while the time scale is zero, while the group is empty, and while
 /// a <see cref="CameraTrackComponent"/> of its entity plays. A destroyed or disabled target is ignored; a hidden one is framed.
@@ -30,6 +32,7 @@ public class TargetGroupCameraComponent : EntityComponent
 
     private readonly List<CameraGroupTarget> _targets = [];
     private readonly List<FramedSphere> _spheres = [];
+    private readonly List<Entity> _framed = [];
     private Vector3 _targetOffset;
     private Vector2 _framingSize = new(0.8f, 0.8f);
     private Vector2 _screenPosition;
@@ -37,6 +40,7 @@ public class TargetGroupCameraComponent : EntityComponent
     private float _maxDistance = CameraComponent.DefaultFarPlane;
     private float _targetHalfLifeSeconds = 0.1f;
     private float _distanceHalfLifeSeconds = 0.2f;
+    private float _memberBlendSeconds = 0.5f;
 
     private WorldRuntimeSystems _registeredSystems;
     private bool _setupReported;
@@ -47,6 +51,23 @@ public class TargetGroupCameraComponent : EntityComponent
     private float _distance;
     private Vector3 _goalTarget;
     private float _goalDistance;
+    private OrbitPose _shown;
+
+    //  The blend that plays, from a pose that no longer moves.
+    private bool _isBlending;
+    private OrbitPose _blendStart;
+    private double _blendElapsed;
+    private float _blendDuration;
+
+    //  The field of view of the camera, kept while a blend writes another one on it.
+    private bool _ownsFieldOfView;
+    private float _settledFieldOfView;
+
+    //  The blend asked for by BlendFrom: it starts at the next pose, which knows the depth of the group.
+    private bool _isBlendRequested;
+    private bool _isRequestedFromItself;
+    private Matrix _requestedView;
+    private float? _requestedFieldOfView;
 
     public TargetGroupCameraComponent()
     {
@@ -62,6 +83,7 @@ public class TargetGroupCameraComponent : EntityComponent
         _maxDistance = other._maxDistance;
         _targetHalfLifeSeconds = other._targetHalfLifeSeconds;
         _distanceHalfLifeSeconds = other._distanceHalfLifeSeconds;
+        _memberBlendSeconds = other._memberBlendSeconds;
         SetNamedTargets(other.GetNamedTargets());
     }
 
@@ -133,6 +155,16 @@ public class TargetGroupCameraComponent : EntityComponent
         set => _distanceHalfLifeSeconds = Check(value, IsDuration(value), DurationRule);
     }
 
+    /// <summary>
+    /// Duration of the blend to the new framing when an entity joins or leaves the group. 0: no blend, the damping alone acts.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is negative or not finite.</exception>
+    public float MemberBlendSeconds
+    {
+        get => _memberBlendSeconds;
+        set => _memberBlendSeconds = Check(value, IsDuration(value), DurationRule);
+    }
+
     /// <summary>Sets both limits of the distance.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The minimum is not above 0, or the maximum is below it or not finite.</exception>
     public void SetDistanceRange(float minDistance, float maxDistance)
@@ -151,6 +183,40 @@ public class TargetGroupCameraComponent : EntityComponent
     public override TargetGroupCameraComponent Clone()
     {
         return new TargetGroupCameraComponent(this);
+    }
+
+    /// <summary>
+    /// Goes smoothly from the present pose of <paramref name="source"/> to the framing of the group, in
+    /// <paramref name="seconds"/>. The pose of the source is read now and does not move any more; the framing follows the group.
+    /// The next pose of this camera is the one of the source, then its target, distance, angles and field of view are blended,
+    /// slowly at the start and at the end. The source can be the camera of this component. Does not change the camera of a view.
+    /// <para/>
+    /// A roll of the source is lost at once. Its picture offset, picture scale and depth range are not blended. A field of view
+    /// the game writes on this camera during the blend is overwritten.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The duration is negative or not finite.</exception>
+    public void BlendFrom(CameraComponent source, float seconds)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        Check(seconds, IsDuration(seconds), DurationRule);
+        if (seconds == 0f)
+        {
+            SnapToTargets();
+            return;
+        }
+
+        _isBlendRequested = true;
+        _isRequestedFromItself = ReferenceEquals(source.Owner, Owner);
+        _requestedView = source.WorldMatrixNoScale;
+        _requestedFieldOfView = (source as PerspectiveCameraComponent)?.FieldOfView;
+        _blendDuration = seconds;
+    }
+
+    /// <summary>Lands on the framing of the group at the next pose, without damping nor blend: a cut.</summary>
+    public void SnapToTargets()
+    {
+        _hasPose = false;
+        _isBlendRequested = false;
     }
 
     /// <summary>
@@ -259,6 +325,13 @@ public class TargetGroupCameraComponent : EntityComponent
     {
         _registeredSystems?.UnregisterTargetGroupCamera(this);
         _registeredSystems = null;
+        _isBlendRequested = false;
+        _framed.Clear();
+        if (Owner?.GetComponent<PerspectiveCameraComponent>() is { } camera)
+        {
+            EndBlend(camera);
+        }
+
         base.OnDisable();
     }
 
@@ -267,6 +340,9 @@ public class TargetGroupCameraComponent : EntityComponent
         base.OnEntityShifted(offset);
         _target += offset;
         _goalTarget += offset;
+        _shown = _shown with { Target = _shown.Target + offset };
+        _blendStart = _blendStart with { Target = _blendStart.Target + offset };
+        _requestedView.Translation += offset;
     }
 
     /// <summary>
@@ -275,27 +351,87 @@ public class TargetGroupCameraComponent : EntityComponent
     /// </summary>
     internal void PoseCamera(float elapsedTime)
     {
+        //  The edited world shows the framing itself: nothing plays there.
         bool isEdited = Owner.World.ExecutionPolicy?.IsEditorPreview == true;
         bool isPaused = !(elapsedTime > 0f);
-        if (isPaused && _hasPose && !isEdited)
+        if (isPaused && _hasPose && !_isBlendRequested && !isEdited)
         {
             return;
         }
 
-        if (!TryGetSetup(out PerspectiveCameraComponent camera, out OrbitCameraComponent orbit)
-            || Owner.GetComponent<CameraTrackComponent>() is { IsPlaying: true })
+        if (!TryGetSetup(out PerspectiveCameraComponent camera, out OrbitCameraComponent orbit))
         {
             return;
         }
 
-        UpdateTargets();
-        if (_spheres.Count == 0 || camera.Viewport.Width <= 0 || camera.Viewport.Height <= 0)
+        if (Owner.GetComponent<CameraTrackComponent>() is { IsPlaying: true })
+        {
+            //  The track owns the pose and the field of view. The framing comes back by a cut.
+            _hasPose = false;
+            _isBlending = false;
+            _ownsFieldOfView = false;
+            return;
+        }
+
+        if (camera.Viewport.Width <= 0 || camera.Viewport.Height <= 0)
         {
             return;
         }
 
+        bool isGroupChanged = UpdateTargets();
+        if (_spheres.Count == 0)
+        {
+            return;
+        }
+
+        float fieldOfView = _ownsFieldOfView ? _settledFieldOfView : camera.FieldOfView;
+        ComputeGoal(camera, orbit, fieldOfView, out Vector3 goalTarget, out float goalDistance);
+
+        bool isCut = false;
+        if (isEdited || (!_hasPose && !_isBlendRequested))
+        {
+            isCut = !_hasPose;
+            EndBlend(camera);
+            LandOn(goalTarget, goalDistance);
+        }
+        else if (_isBlendRequested)
+        {
+            isCut = !_isRequestedFromItself;
+            LandOn(goalTarget, goalDistance);
+            StartBlend(ConvertRequestedView(orbit, fieldOfView), 0d, _blendDuration, fieldOfView);
+        }
+        else if (isGroupChanged && _memberBlendSeconds > 0f)
+        {
+            //  The damping starts again from the new framing: the blend alone smooths the change.
+            LandOn(goalTarget, goalDistance);
+            OrbitPose start = _isBlending ? _shown : new OrbitPose(_shown.Target, _shown.Distance, orbit.Yaw, orbit.Pitch, fieldOfView);
+            StartBlend(start, elapsedTime, _memberBlendSeconds, fieldOfView);
+        }
+        else
+        {
+            //  A change of the group moves the framing at once, not in a straight line during the update.
+            Vector3 previousTarget = isGroupChanged ? goalTarget : _goalTarget;
+            float previousDistance = isGroupChanged ? goalDistance : _goalDistance;
+            _target = TargetGroupMotion.Damp(_target, previousTarget, goalTarget, elapsedTime, _targetHalfLifeSeconds);
+            _distance = TargetGroupMotion.Damp(_distance, previousDistance, goalDistance, elapsedTime, _distanceHalfLifeSeconds);
+            _blendElapsed += elapsedTime;
+        }
+
+        _goalTarget = goalTarget;
+        _goalDistance = goalDistance;
+        _hasPose = true;
+        _isBlendRequested = false;
+        ShowPose(camera, orbit, fieldOfView);
+        if (isCut)
+        {
+            camera.ResetInterpolation();
+        }
+    }
+
+    private void ComputeGoal(PerspectiveCameraComponent camera, OrbitCameraComponent orbit, float fieldOfView, out Vector3 target, out float distance)
+    {
         FramingWindow window = FramingWindow.Create(
-            camera.FieldOfView,
+            fieldOfView,
             (float)camera.Viewport.Width / camera.Viewport.Height,
             camera.PictureOffset,
             camera.PictureScale,
@@ -307,31 +443,80 @@ public class TargetGroupCameraComponent : EntityComponent
             window,
             _minDistance,
             _maxDistance,
-            out Vector3 goalTarget,
-            out float goalDistance);
+            out target,
+            out distance);
+    }
 
-        //  The edited world shows the framing itself: nothing plays there.
-        bool isCut = !_hasPose;
-        if (isCut || isEdited)
+    private void LandOn(Vector3 target, float distance)
+    {
+        _target = target;
+        _distance = distance;
+    }
+
+    private void StartBlend(in OrbitPose start, double elapsed, float duration, float fieldOfView)
+    {
+        _isBlending = true;
+        _blendStart = start;
+        _blendElapsed = elapsed;
+        _blendDuration = duration;
+        if (!_ownsFieldOfView && start.FieldOfView != fieldOfView)
         {
-            _target = goalTarget;
-            _distance = goalDistance;
+            _ownsFieldOfView = true;
+            _settledFieldOfView = fieldOfView;
+        }
+    }
+
+    private void EndBlend(PerspectiveCameraComponent camera)
+    {
+        _isBlending = false;
+        if (_ownsFieldOfView)
+        {
+            _ownsFieldOfView = false;
+            camera.FieldOfView = _settledFieldOfView;
+        }
+    }
+
+    /// <summary>
+    /// The requested view as a pose around a point: the one ahead of the source at the depth of the group, or at the distance of
+    /// the framing when the group is behind the source.
+    /// </summary>
+    private OrbitPose ConvertRequestedView(OrbitCameraComponent orbit, float fieldOfView)
+    {
+        Vector3 position = _requestedView.Translation;
+        Vector3 direction = Vector3.Normalize(_requestedView.Forward);
+        float depth = Vector3.Dot(_target - position, direction);
+        if (!(depth > 0f))
+        {
+            depth = _distance;
+        }
+
+        orbit.ComputeAngles(direction, Vector3.Normalize(_requestedView.Up), out float yaw, out float pitch);
+        return new OrbitPose(position + direction * depth, depth, yaw, pitch, _requestedFieldOfView ?? fieldOfView);
+    }
+
+    private void ShowPose(PerspectiveCameraComponent camera, OrbitCameraComponent orbit, float fieldOfView)
+    {
+        if (_isBlending && _blendElapsed >= _blendDuration)
+        {
+            EndBlend(camera);
+        }
+
+        _shown = new OrbitPose(_target, _distance, orbit.Yaw, orbit.Pitch, fieldOfView);
+        if (_isBlending)
+        {
+            _shown = TargetGroupMotion.Blend(_blendStart, _shown, _blendElapsed, _blendDuration);
+            orbit.SetTargetAndDistance(_shown.Target, _shown.Distance, _shown.Yaw, _shown.Pitch);
+            if (_ownsFieldOfView)
+            {
+                camera.FieldOfView = _shown.FieldOfView;
+            }
         }
         else
         {
-            _target = TargetGroupMotion.Damp(_target, _goalTarget, goalTarget, elapsedTime, _targetHalfLifeSeconds);
-            _distance = TargetGroupMotion.Damp(_distance, _goalDistance, goalDistance, elapsedTime, _distanceHalfLifeSeconds);
+            orbit.SetTargetAndDistance(_shown.Target, _shown.Distance);
         }
 
-        _goalTarget = goalTarget;
-        _goalDistance = goalDistance;
-        _hasPose = true;
-        orbit.SetTargetAndDistance(_target, _distance);
-        camera.SetKeptTarget(_target);
-        if (isCut)
-        {
-            camera.ResetInterpolation();
-        }
+        camera.SetKeptTarget(_shown.Target);
     }
 
     private bool TryGetSetup(out PerspectiveCameraComponent camera, out OrbitCameraComponent orbit)
@@ -353,8 +538,11 @@ public class TargetGroupCameraComponent : EntityComponent
         return false;
     }
 
-    /// <summary>Drops the destroyed targets, looks up the names still missing and lists the spheres to frame.</summary>
-    private void UpdateTargets()
+    /// <summary>
+    /// Drops the destroyed targets, looks up the names still missing and lists the spheres to frame. Returns true when the
+    /// framed entities are not those of the last pose, whatever their order.
+    /// </summary>
+    private bool UpdateTargets()
     {
         World.World world = Owner.World;
         for (int index = _targets.Count - 1; index >= 0; index--)
@@ -388,16 +576,36 @@ public class TargetGroupCameraComponent : EntityComponent
         }
 
         _spheres.Clear();
+        bool isChanged = false;
         for (int index = 0; index < _targets.Count; index++)
         {
             CameraGroupTarget target = _targets[index];
             Entity entity = target.Entity;
-            if (entity is { IsActiveInWorld: true, RootComponent: not null } && ReferenceEquals(entity.World, world))
+            if (IsFramed(entity, world))
             {
                 _spheres.Add(new FramedSphere(entity.RootComponent.WorldMatrixNoScale.Translation + _targetOffset, target.Radius));
+                isChanged |= !_framed.Contains(entity);
             }
         }
+
+        isChanged |= _framed.Count != _spheres.Count;
+        if (isChanged)
+        {
+            _framed.Clear();
+            for (int index = 0; index < _targets.Count; index++)
+            {
+                if (IsFramed(_targets[index].Entity, world))
+                {
+                    _framed.Add(_targets[index].Entity);
+                }
+            }
+        }
+
+        return isChanged;
     }
+
+    private static bool IsFramed(Entity entity, World.World world)
+        => entity is { IsActiveInWorld: true, RootComponent: not null } && ReferenceEquals(entity.World, world);
 
     /// <summary>
     /// Looks a named target up in the world. When code gave the same entity to the group, the named target takes its place with
@@ -518,6 +726,7 @@ public class TargetGroupCameraComponent : EntityComponent
         _maxDistance = maxDistance;
         _targetHalfLifeSeconds = ReadDuration(element, "target_half_life_seconds", _targetHalfLifeSeconds);
         _distanceHalfLifeSeconds = ReadDuration(element, "distance_half_life_seconds", _distanceHalfLifeSeconds);
+        _memberBlendSeconds = ReadDuration(element, "member_blend_seconds", _memberBlendSeconds);
         LoadTargets(element);
     }
 

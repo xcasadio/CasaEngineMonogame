@@ -117,7 +117,7 @@ Keys read by the camera components (all in the world file, in the entity data):
 | `PerspectiveCameraComponent` | `fieldOfView`, `picture_offset`, `picture_scale` | same |
 | `Camera2dComponent` | `zoom`, `pixel_snap` | [rendering-2d-3d-spaces.md](rendering-2d-3d-spaces.md) |
 | `OrbitCameraComponent` | `target`, `distance`, `yaw`, `pitch` | [camera-behaviour-components.md](camera-behaviour-components.md#orbitcameracomponent) |
-| `TargetGroupCameraComponent` | `targets`, `target_offset`, `framing_size`, `screen_position`, `min_distance`, `max_distance`, `target_half_life_seconds`, `distance_half_life_seconds` | [camera-behaviour-components.md](camera-behaviour-components.md#targetgroupcameracomponent) |
+| `TargetGroupCameraComponent` | `targets`, `target_offset`, `framing_size`, `screen_position`, `min_distance`, `max_distance`, `target_half_life_seconds`, `distance_half_life_seconds`, `member_blend_seconds` | [camera-behaviour-components.md](camera-behaviour-components.md#targetgroupcameracomponent) |
 | `Follow2dCameraComponent` | `target_entity_name`, `dead_zone`, `limits` | [camera-behaviour-components.md](camera-behaviour-components.md#follow2dcameracomponent) |
 | `CameraTrackComponent` | `track`, `clock` | [camera-behaviour-components.md](camera-behaviour-components.md#cameratrackcomponent) |
 

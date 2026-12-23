@@ -48,7 +48,7 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
   Fait : composant, passe du monde, ADR-0399 et guide. Le numéro 0399 était libre dans toutes les branches locales et distantes. `TargetGroupCameraComponentTests` : 38 réussis sur 38. Builds des deux solutions : 0 erreur. `check-docs.sh` n'a pas été lancé, car il est trop lent : un script a contrôlé les liens, les ancres et les index des documents modifiés (608 liens, aucun défaut).
 
   Constaté : des cibles de rayon nul alignées dans l'axe de la vue amènent la caméra sur la plus proche. C'est la conséquence du plus petit recul possible ; le guide demande de donner un rayon.
-- [ ] ⏳ 2.2 Ajouter `BlendFrom`, `SnapToTargets` et la transition au changement du groupe (design, décision 5). Compléter le guide. Commit : `feat(camera): blend into the group framing`.
+- [x] ✅ 2.2 Ajouter `BlendFrom`, `SnapToTargets` et la transition au changement du groupe (design, décision 5). Compléter le guide. Commit : `feat(camera): blend into the group framing`.
 
   Validation, mêmes tests complétés :
   - première image égale à la source, dernière égale au cadrage ;
@@ -57,6 +57,10 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
   - champ normal remis à la fin et à la désactivation ;
   - cible détruite, désactivée, réactivée, réapparue ; dernière cible retirée puis groupe rempli ;
   - même pose à 30, 60 et 144 images par seconde.
+
+  Fait : `BlendFrom`, `SnapToTargets`, `MemberBlendSeconds`. `TargetGroupCameraComponentTests` et `OrbitCameraComponentTests` : 85 réussis sur 85. Build du projet de tests, qui référence le moteur et l'éditeur : 0 erreur.
+
+  Précision non écrite dans le design : après une piste de caméra jouée sur la même entité, le cadrage revient par une coupe, comme après un plan de cinématique. Le jeu appelle `BlendFrom` avec la même caméra s'il veut un retour doux.
 
 ## 3. Éditeur
 

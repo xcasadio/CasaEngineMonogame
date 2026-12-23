@@ -87,7 +87,13 @@ public sealed class TargetGroupCameraComponentTests : IDisposable
         }
     }
 
-    private void Add(Entity entity) => World.AddEntityReferenceImmediate(new EntityReference { Entity = entity }, entity);
+    //  The world plays, but a camera that enters reads the size of the screen: only the editor policy has one here.
+    private void Add(Entity entity)
+    {
+        _rig.Harness.Game.ExecutionPolicy = GameplayExecutionPolicies.EditorPreview;
+        World.AddEntityReferenceImmediate(new EntityReference { Entity = entity }, entity);
+        _rig.Harness.Game.ExecutionPolicy = GameplayExecutionPolicies.Runtime;
+    }
 
     /// <summary>A camera of a playing world: no damping and no blend unless the test asks for them.</summary>
     private Rig AddCamera(Action<TargetGroupCameraComponent> setup = null, bool withOrbit = true, bool withTrack = false)
@@ -103,11 +109,10 @@ public sealed class TargetGroupCameraComponentTests : IDisposable
             entity.AddComponent(new CameraTrackComponent { Track = CameraTrackTestRig.TrackName });
         }
 
-        var group = new TargetGroupCameraComponent { TargetHalfLifeSeconds = 0f, DistanceHalfLifeSeconds = 0f };
+        var group = new TargetGroupCameraComponent { TargetHalfLifeSeconds = 0f, DistanceHalfLifeSeconds = 0f, MemberBlendSeconds = 0f };
         setup?.Invoke(group);
         entity.AddComponent(group);
         Add(entity);
-        _rig.Harness.Game.ExecutionPolicy = GameplayExecutionPolicies.Runtime;
         return new Rig(entity, (PerspectiveCameraComponent)entity.RootComponent, entity.GetComponent<OrbitCameraComponent>(), group);
     }
 
@@ -405,7 +410,6 @@ public sealed class TargetGroupCameraComponentTests : IDisposable
         group.AddTarget(AddActor("A", Vector3.Zero));
         entity.AddComponent(group);
         Add(entity);
-        _rig.Harness.Game.ExecutionPolicy = GameplayExecutionPolicies.Runtime;
 
         World.Update(Frame);
         World.Update(Frame);
@@ -457,6 +461,302 @@ public sealed class TargetGroupCameraComponentTests : IDisposable
         AssertNear(framed, rig.Position);
     }
 
+    // ---- blends
+
+    private PerspectiveCameraComponent AddSource(Vector3 position, Quaternion orientation, float fieldOfView)
+    {
+        var camera = new PerspectiveCameraComponent { LocalPosition = position, LocalOrientation = orientation, FieldOfView = fieldOfView };
+        Add(new Entity { Name = "Source", RootComponent = camera });
+        return camera;
+    }
+
+    private static void AssertSameView(PerspectiveCameraComponent expected, PerspectiveCameraComponent actual, float tolerance = 1e-3f)
+    {
+        AssertNear(expected.WorldMatrixNoScale.Translation, actual.WorldMatrixNoScale.Translation, tolerance);
+        AssertNear(expected.WorldMatrixNoScale.Forward, actual.WorldMatrixNoScale.Forward, tolerance);
+        AssertNear(expected.WorldMatrixNoScale.Up, actual.WorldMatrixNoScale.Up, tolerance);
+        Assert.Equal(expected.FieldOfView, actual.FieldOfView, tolerance);
+    }
+
+    [Theory]
+    [InlineData(0f, 5f, 80f, 0f, -0.1f)]
+    [InlineData(30f, 5f, -20f, 2.5f, 0.2f)]
+    [InlineData(0f, 5f, -30f, 0f, 0f)]
+    [InlineData(0f, 40f, 0f, 1f, -MathHelper.PiOver2)]
+    public void ABlend_StartsOnTheSource_AndEndsOnTheFraming(float x, float y, float z, float yaw, float pitch)
+    {
+        Entity actor = AddActor("A", new Vector3(0f, 0f, 0f), new Vector3(3f, 0f, 0f));
+        Rig rig = AddCamera();
+        rig.Group.AddTarget(actor);
+        float fieldOfView = rig.Camera.FieldOfView;
+        Quaternion orientation = Quaternion.CreateFromAxisAngle(Vector3.Up, -yaw) * Quaternion.CreateFromAxisAngle(Vector3.Right, pitch);
+        PerspectiveCameraComponent source = AddSource(new Vector3(x, y, z), orientation, 1.2f);
+
+        rig.Group.BlendFrom(source, 1f);
+        World.Update(Frame);
+        AssertSameView(source, rig.Camera);
+        Assert.Equal(0f, rig.Orbit.Yaw);
+
+        Vector3 previous = rig.Position;
+        for (int frame = 0; frame < 59; frame++)
+        {
+            World.Update(Frame);
+            Assert.InRange(Vector3.Distance(previous, rig.Position), 0f, 6f);
+            previous = rig.Position;
+        }
+
+        Assert.NotEqual(fieldOfView, rig.Camera.FieldOfView);
+        World.Update(Frame);
+        World.Update(Frame);
+
+        Assert.Equal(fieldOfView, rig.Camera.FieldOfView);
+        AssertNear(actor.RootComponent.LocalPosition, rig.Orbit.Target);
+        AssertNear(rig.Orbit.Target - rig.Orbit.Direction * rig.Orbit.Distance, rig.Position);
+        AssertNear(rig.Orbit.Direction, rig.Camera.WorldMatrixNoScale.Forward);
+    }
+
+    [Fact]
+    public void ABlendOfNoTime_AndASnap_LandOnTheFraming()
+    {
+        Entity actor = AddActor("A", Vector3.Zero);
+        Rig rig = AddCamera(group => group.TargetHalfLifeSeconds = 10f);
+        rig.Group.AddTarget(actor);
+        World.Update(Frame);
+
+        actor.RootComponent.LocalPosition = new Vector3(50f, 0f, 0f);
+        rig.Group.BlendFrom(AddSource(Vector3.One, Quaternion.Identity, 1.2f), 0f);
+        World.Update(Frame);
+        AssertNear(new Vector3(50f, 0f, 0f), rig.Orbit.Target);
+
+        actor.RootComponent.LocalPosition = new Vector3(90f, 0f, 0f);
+        rig.Group.SnapToTargets();
+        World.Update(0f);
+        AssertNear(new Vector3(90f, 0f, 0f), rig.Orbit.Target);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => rig.Group.BlendFrom(rig.Camera, -1f));
+    }
+
+    [Fact]
+    public void ABlendInterrupted_StartsFromThePoseShown_AndKeepsTheFieldOfViewOfTheCamera()
+    {
+        Entity actor = AddActor("A", Vector3.Zero);
+        Rig rig = AddCamera();
+        rig.Group.AddTarget(actor);
+        float fieldOfView = rig.Camera.FieldOfView;
+        rig.Group.BlendFrom(AddSource(new Vector3(30f, 10f, 5f), Quaternion.CreateFromAxisAngle(Vector3.Up, 1f), 1.2f), 1f);
+        for (int frame = 0; frame < 30; frame++)
+        {
+            World.Update(Frame);
+        }
+
+        Matrix shown = rig.Camera.WorldMatrixNoScale;
+        float shownFieldOfView = rig.Camera.FieldOfView;
+        rig.Group.BlendFrom(rig.Camera, 0.5f);
+        World.Update(Frame);
+
+        AssertNear(shown.Translation, rig.Position);
+        AssertNear(shown.Forward, rig.Camera.WorldMatrixNoScale.Forward);
+        Assert.Equal(shownFieldOfView, rig.Camera.FieldOfView, 1e-5f);
+
+        for (int frame = 0; frame < 31; frame++)
+        {
+            World.Update(Frame);
+        }
+
+        Assert.Equal(fieldOfView, rig.Camera.FieldOfView);
+        AssertNear(Vector3.Zero, rig.Orbit.Target);
+    }
+
+    [Fact]
+    public void APauseInABlend_StopsIt_AndItGoesOnFromThere()
+    {
+        Entity actor = AddActor("A", Vector3.Zero);
+        Rig paused = AddCamera();
+        Rig running = AddCamera();
+        paused.Group.AddTarget(actor);
+        running.Group.AddTarget(actor);
+        PerspectiveCameraComponent source = AddSource(new Vector3(30f, 10f, 5f), Quaternion.Identity, 1.2f);
+        paused.Group.BlendFrom(source, 1f);
+        running.Group.BlendFrom(source, 1f);
+        for (int frame = 0; frame < 30; frame++)
+        {
+            World.Update(Frame);
+        }
+
+        Matrix shown = paused.Camera.WorldMatrixNoScale;
+        for (int frame = 0; frame < 10; frame++)
+        {
+            World.Update(0f);
+        }
+
+        Assert.Equal(shown, paused.Camera.WorldMatrixNoScale);
+        World.Update(Frame);
+        Assert.InRange(Vector3.Distance(shown.Translation, paused.Position), 1e-3f, 3f);
+        AssertNear(running.Position, paused.Position);
+    }
+
+    [Fact]
+    public void ADisabledCamera_GetsItsFieldOfViewBack()
+    {
+        Entity actor = AddActor("A", Vector3.Zero);
+        Rig rig = AddCamera();
+        rig.Group.AddTarget(actor);
+        float fieldOfView = rig.Camera.FieldOfView;
+        rig.Group.BlendFrom(AddSource(new Vector3(30f, 10f, 5f), Quaternion.Identity, 1.2f), 1f);
+        for (int frame = 0; frame < 10; frame++)
+        {
+            World.Update(Frame);
+        }
+
+        Assert.NotEqual(fieldOfView, rig.Camera.FieldOfView);
+        rig.Entity.IsEnabled = false;
+        Assert.Equal(fieldOfView, rig.Camera.FieldOfView);
+
+        rig.Entity.IsEnabled = true;
+        World.Update(Frame);
+        AssertNear(Vector3.Zero, rig.Orbit.Target);
+        Assert.Equal(fieldOfView, rig.Camera.FieldOfView);
+    }
+
+    [Fact]
+    public void EachChangeOfTheGroup_StartsABlend_WithoutAJump()
+    {
+        Entity first = AddActor("A", new Vector3(-10f, 0f, 0f));
+        Entity second = AddActor("B", new Vector3(10f, 0f, 0f));
+        Rig rig = AddCamera(group =>
+        {
+            group.SetNamedTargets([new("A", 1f), new("B", 1f)]);
+            group.MemberBlendSeconds = 0.5f;
+        });
+        World.Update(Frame);
+        AssertNear(Vector3.Zero, rig.Orbit.Target);
+
+        void Settle(Vector3 expected)
+        {
+            float before = rig.Orbit.Target.X;
+            World.Update(Frame);
+            Assert.InRange(MathF.Abs(rig.Orbit.Target.X - before), 1e-4f, 0.5f);
+            for (int frame = 0; frame < 30; frame++)
+            {
+                World.Update(Frame);
+            }
+
+            AssertNear(expected, rig.Orbit.Target);
+        }
+
+        second.IsEnabled = false;
+        Settle(new Vector3(-10f, 0f, 0f));
+        second.IsEnabled = true;
+        Settle(Vector3.Zero);
+        second.Destroy();
+        Settle(new Vector3(-10f, 0f, 0f));
+        Entity next = AddActor("B", new Vector3(10f, 0f, 0f));
+        Settle(Vector3.Zero);
+
+        // The last ones leave: the camera waits, then joins the one that comes back.
+        first.IsEnabled = false;
+        next.IsEnabled = false;
+        World.Update(Frame);
+        World.Update(Frame);
+        AssertNear(Vector3.Zero, rig.Orbit.Target);
+        next.IsEnabled = true;
+        Settle(new Vector3(10f, 0f, 0f));
+    }
+
+    [Fact]
+    public void WithoutMemberBlend_TheDampingAloneActs()
+    {
+        Entity first = AddActor("A", new Vector3(-10f, 0f, 0f));
+        Entity second = AddActor("B", new Vector3(10f, 0f, 0f));
+        Rig rig = AddCamera(group =>
+        {
+            group.MemberBlendSeconds = 0f;
+            group.TargetHalfLifeSeconds = 0.1f;
+        });
+        rig.Group.AddTarget(first);
+        rig.Group.AddTarget(second);
+        World.Update(Frame);
+
+        rig.Group.RemoveTarget(second);
+        World.Update(0.1f);
+
+        Assert.Equal(-5f, rig.Orbit.Target.X, 1e-3f);
+    }
+
+    [Fact]
+    public void ACameraTrack_ThatEndsInABlend_GivesTheFramingBackByACut()
+    {
+        Entity actor = AddActor("A", new Vector3(0f, 500f, 0f));
+        Rig rig = AddCamera(withTrack: true);
+        rig.Group.AddTarget(actor);
+        World.Update(Frame);
+        rig.Group.BlendFrom(AddSource(Vector3.One, Quaternion.Identity, 1.2f), 1f);
+        World.Update(Frame);
+
+        CameraTrackComponent track = rig.Entity.GetComponent<CameraTrackComponent>();
+        track.Play();
+        World.Update(Frame);
+        Assert.Equal(new Vector3(10f, 0f, 0f), rig.Position);
+        Assert.Equal(0.5f, rig.Camera.FieldOfView);
+
+        track.Stop();
+        World.Update(Frame);
+        AssertNear(new Vector3(0f, 500f, 0f), rig.Orbit.Target);
+    }
+
+    [Fact]
+    public void TheWholeMotion_IsTheSame_At30_60And144FramesPerSecond()
+    {
+        var poses = new List<(Matrix View, float FieldOfView)[]>();
+        foreach (int framesPerSecond in new[] { 30, 60, 144 })
+        {
+            Entity first = AddActor("A", Vector3.Zero, new Vector3(4f, 0f, 0f));
+            Entity second = AddActor("B", new Vector3(10f, 0f, 0f), new Vector3(8f, 0f, 0f));
+            Entity third = AddActor("C", new Vector3(0f, 0f, 30f));
+            Rig rig = AddCamera(group =>
+            {
+                group.TargetHalfLifeSeconds = 0.1f;
+                group.DistanceHalfLifeSeconds = 0.2f;
+            });
+            rig.Group.AddTarget(first);
+            rig.Group.AddTarget(second);
+            rig.Group.BlendFrom(AddSource(new Vector3(30f, 10f, 5f), Quaternion.CreateFromAxisAngle(Vector3.Up, 2f), 1.2f), 0.75f);
+            World.Update(0f);
+
+            var shown = new List<(Matrix, float)>();
+            for (int sixth = 1; sixth <= 12; sixth++)
+            {
+                if (sixth == 7)
+                {
+                    rig.Group.AddTarget(third);
+                }
+
+                for (int frame = 0; frame < framesPerSecond / 6; frame++)
+                {
+                    World.Update(1f / framesPerSecond);
+                }
+
+                shown.Add((rig.Camera.WorldMatrixNoScale, rig.Camera.FieldOfView));
+            }
+
+            poses.Add(shown.ToArray());
+            foreach (Entity entity in new[] { first, second, third, rig.Entity })
+            {
+                entity.Destroy();
+            }
+        }
+
+        for (int rate = 1; rate < poses.Count; rate++)
+        {
+            for (int index = 0; index < poses[0].Length; index++)
+            {
+                AssertNear(poses[0][index].View.Translation, poses[rate][index].View.Translation, 2e-2f);
+                AssertNear(poses[0][index].View.Forward, poses[rate][index].View.Forward, 1e-3f);
+                Assert.Equal(poses[0][index].FieldOfView, poses[rate][index].FieldOfView, 1e-3f);
+            }
+        }
+    }
+
     // ---- data
 
     /// <summary>Loads a component node, with the id every saved component has.</summary>
@@ -483,6 +783,7 @@ public sealed class TargetGroupCameraComponentTests : IDisposable
         Assert.Equal(1000f, group.MaxDistance);
         Assert.Equal(0.1f, group.TargetHalfLifeSeconds);
         Assert.Equal(0.2f, group.DistanceHalfLifeSeconds);
+        Assert.Equal(0.5f, group.MemberBlendSeconds);
     }
 
     [Fact]
@@ -516,6 +817,7 @@ public sealed class TargetGroupCameraComponentTests : IDisposable
     [InlineData("\"max_distance\": \"far\"", "max_distance")]
     [InlineData("\"target_half_life_seconds\": -0.1", "target_half_life_seconds")]
     [InlineData("\"distance_half_life_seconds\": -0.1", "distance_half_life_seconds")]
+    [InlineData("\"member_blend_seconds\": -0.1", "member_blend_seconds")]
     public void AnInvalidField_IsRefused_WithTheComponentAndTheField(string fields, string field)
     {
         Exception error = Assert.ThrowsAny<Exception>(() => Load(Json(fields)));
@@ -591,6 +893,9 @@ public sealed class TargetGroupCameraComponentTests : IDisposable
             rig.Group.PoseCamera(Frame);
         }
 
+        rig.Group.MemberBlendSeconds = 0.5f;
+        rig.Group.BlendFrom(rig.Camera, 0.5f);
+        rig.Group.RemoveTarget(rig.Group.Targets[^1].Entity);
         long before = AllocationWindow.Start();
         for (int frame = 0; frame < 100; frame++)
         {

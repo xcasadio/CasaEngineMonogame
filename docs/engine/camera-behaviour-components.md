@@ -57,7 +57,8 @@ Keeps a group of entities at a chosen size and place in the picture (ADR-0399). 
   "min_distance": 5,
   "max_distance": 50,
   "target_half_life_seconds": 0.1,
-  "distance_half_life_seconds": 0.2
+  "distance_half_life_seconds": 0.2,
+  "member_blend_seconds": 0.5
 }
 ```
 
@@ -69,16 +70,26 @@ Keeps a group of entities at a chosen size and place in the picture (ADR-0399). 
 | `screen_position` | Centre of the window from the centre of the picture, in fractions of the picture, y down | -0.5 to 0.5 | 0, 0 |
 | `min_distance`, `max_distance` | Limits of the distance from the camera to the plane of the centre of the group | above 0, the maximum not below the minimum | 1, 1000 |
 | `target_half_life_seconds`, `distance_half_life_seconds` | Time after which half of the gap to the wanted framing remains; 0 removes the damping | 0 or more | 0.1, 0.2 |
+| `member_blend_seconds` | Duration of the blend to the new framing when an entity joins or leaves the group; 0 leaves the damping alone | 0 or more | 0.5 |
 
 Every key is optional. An invalid value fails the load with an `InvalidDataException` that names the component and the key; the same value given by code throws.
 
 - **Framing.** The camera stands at the smallest distance at which every sphere is inside the window, for the field of view, the shape of the view, the `PictureOffset` and the `PictureScale` of the camera. At a limit of the distance the group stays centred in the window, even when it overflows. The field of view is never changed to frame.
 - **Targets.** A name is looked up in the world until an entity bears it, and again when that entity is destroyed; a name never found is reported once. By code: `AddTarget(entity, radius)`, `RemoveTarget(entity)`, `SetTargetRadius(entity, radius)`, `ClearTargets()` (which forgets the names too), `SetNamedTargets(list)`. An entity given by code is not saved. An entity counts once.
 - A destroyed or disabled entity is ignored; a hidden one is still framed.
-- An empty group leaves the camera where it is.
+- An empty group leaves the camera where it is. When a target comes back, the camera joins it with the blend of `member_blend_seconds`.
 - Give a radius to every target of a group of several. When the targets line up behind each other, the camera comes as near as the closest sphere allows: with a radius of 0 it can stand on that target.
-- **Order.** The world poses the camera after all its entities, so it reads their place in the same update. A `CameraTrackComponent` that plays on the same entity, or a cutscene shot on the same camera, wins.
+- **Order.** The world poses the camera after all its entities, so it reads their place in the same update. A `CameraTrackComponent` that plays on the same entity, or a cutscene shot on the same camera, wins. The framing then comes back by a cut; call `BlendFrom` with the same camera for a soft return.
 - **Time.** The damping follows the time of the world: during a pause (time scale 0) the camera stands still. The first pose lands on the framing. When the wanted framing moves at a constant speed, the pose is the same at every frame rate.
+- **Entry.** `BlendFrom(source, seconds)` starts from the present pose of another camera and reaches the framing after that time, slowly at both ends. The game changes the camera of the view itself:
+
+```csharp
+group.BlendFrom(view.Camera, 1f);
+view.Camera = groupCamera;
+```
+
+  The target, the distance, the yaw (the shortest way), the pitch and the field of view are blended. The start does not move, the end follows the group. A new `BlendFrom` from the same camera starts from the pose shown. `SnapToTargets()` asks for a cut.
+- **Limits of a blend.** A roll of the source is lost at once. `PictureOffset`, `PictureScale` and the depth planes are not blended. A field of view written on the camera during a blend that changes it is overwritten; the field of view of before comes back at the end, or when the component is disabled.
 - With no orbit or no perspective camera on the entity, it does nothing and reports it once.
 - A target that moves in fixed steps moves in stairs for the camera too: use [render interpolation](render-interpolation.md).
 

@@ -135,12 +135,7 @@ public class OrbitCameraComponent : EntityComponent
 
         if (_distance > float.Epsilon)
         {
-            Vector3 zAxis = fromTarget / _distance;
-            if (_upAxis == ViewportUpAxis.Z)
-            {
-                //  The inverse of the quarter turn about X that takes the Y up basis to the Z up one: (x, y, z) to (x, z, -y).
-                zAxis = new Vector3(zAxis.X, zAxis.Z, -zAxis.Y);
-            }
+            Vector3 zAxis = ToYUp(fromTarget / _distance);
 
             //  Direction(Yaw, Pitch) must equal -zAxis (camera towards target). Atan2 keeps the whole turn.
             _yaw = MathF.Atan2(-zAxis.X, zAxis.Z);
@@ -148,6 +143,27 @@ public class OrbitCameraComponent : EntityComponent
         }
 
         ApplyToCamera();
+    }
+
+    //  The inverse of the quarter turn about X that takes the Y up basis to the Z up one: (x, y, z) to (x, z, -y).
+    private Vector3 ToYUp(Vector3 value) => _upAxis == ViewportUpAxis.Z ? new Vector3(value.X, value.Z, -value.Y) : value;
+
+    /// <summary>
+    /// The yaw and the pitch of a view that looks along <paramref name="direction"/>, both vectors of unit length. A view
+    /// straight up or down has no heading of its own: <paramref name="up"/> gives it.
+    /// </summary>
+    internal void ComputeAngles(Vector3 direction, Vector3 up, out float yaw, out float pitch)
+    {
+        direction = ToYUp(direction);
+        up = ToYUp(up);
+        pitch = MathF.Asin(MathHelper.Clamp(direction.Y, -1f, 1f));
+        Vector3 heading = direction;
+        if (direction.X * direction.X + direction.Z * direction.Z < 1e-6f)
+        {
+            heading = direction.Y > 0f ? -up : up;
+        }
+
+        yaw = MathF.Atan2(heading.X, -heading.Z);
     }
 
     public override void Load(JObject element)
@@ -170,9 +186,22 @@ public class OrbitCameraComponent : EntityComponent
         ApplyToCamera();
     }
 
-    internal Quaternion ComputeOrientation()
+    /// <summary>
+    /// As <see cref="SetTargetAndDistance"/>, but the camera is posed with the given angles. <see cref="Yaw"/> and
+    /// <see cref="Pitch"/> do not change: they stay the angles the next write returns to.
+    /// </summary>
+    internal void SetTargetAndDistance(Vector3 target, float distance, float shownYaw, float shownPitch)
     {
-        Quaternion orientation = Quaternion.CreateFromAxisAngle(Vector3.Up, -_yaw) * Quaternion.CreateFromAxisAngle(Vector3.Right, _pitch);
+        _target = target;
+        _distance = distance;
+        ApplyToCamera(ComputeOrientation(shownYaw, shownPitch));
+    }
+
+    internal Quaternion ComputeOrientation() => ComputeOrientation(_yaw, _pitch);
+
+    private Quaternion ComputeOrientation(float yaw, float pitch)
+    {
+        Quaternion orientation = Quaternion.CreateFromAxisAngle(Vector3.Up, -yaw) * Quaternion.CreateFromAxisAngle(Vector3.Right, pitch);
 
         //  The Z up basis is the Y up one turned a quarter of a turn about X: (x, y, z) to (x, -z, y).
         return _upAxis == ViewportUpAxis.Z
@@ -182,7 +211,9 @@ public class OrbitCameraComponent : EntityComponent
 
     //  The camera is looked up at each write: a clone must pose the camera of its own entity. A camera added to an
     //  initialised entity after the orbit is posed at the next write.
-    private void ApplyToCamera()
+    private void ApplyToCamera() => ApplyToCamera(ComputeOrientation());
+
+    private void ApplyToCamera(Quaternion orientation)
     {
         CameraComponent camera = Owner?.GetComponent<CameraComponent>();
         if (camera == null)
@@ -190,7 +221,6 @@ public class OrbitCameraComponent : EntityComponent
             return;
         }
 
-        Quaternion orientation = ComputeOrientation();
         Vector3 direction = Vector3.Transform(Vector3.Forward, orientation);
 
         //  The camera always looks at the target. With a negative distance it stands on the other side of the target,
