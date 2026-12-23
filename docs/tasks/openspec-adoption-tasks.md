@@ -1,6 +1,6 @@
 # Plan agent IA — Adoption d'OpenSpec 2 dans CasaEngineMonogame
 
-Plan d'amorçage d'OpenSpec dans ce dépôt, issu de l'analyse des écrans de menu de DBZ Legends (session du 2026-12-22 : inventaire des animations de TITLE.EXE et SELECT.EXE, et liste des manques de l'éditeur).
+Plan d'amorçage d'OpenSpec dans ce dépôt, issu de l'analyse des écrans de menu d'un projet consommateur (session du 2026-12-22 : inventaire des animations des écrans de titre et de sélection, et liste des manques de l'éditeur).
 Les décisions D1 → D7 ci-dessous ont été arbitrées avec l'auteur le 2026-12-22 : **ce plan les applique, il ne les rediscute pas**.
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
@@ -17,7 +17,7 @@ Rendre ce dépôt prêt à planifier ses évolutions du moteur et de l'éditeur 
 - `openspec/` initialisé, avec les skills liés pour Claude Code, Codex et Copilot ;
 - `openspec/config.yaml` qui reprend les règles d'`AGENTS.md` (statuts, un commit par tâche, build et tests, ADR) ;
 - règles des agents mises à jour ;
-- specs de base qui décrivent l'existant touché par les menus de DBZ Legends ;
+- specs de base qui décrivent l'existant touché par les menus d'un projet consommateur ;
 - un premier changement proposé, pour valider le circuit complet.
 
 Ce plan ne livre aucune évolution du moteur : le premier changement s'arrête à sa proposition.
@@ -42,8 +42,8 @@ Ce plan ne livre aucune évolution du moteur : le premier changement s'arrête �
 | Réf | Décision |
 |---|---|
 | D1 | OpenSpec version 2 (2.4.2), puisqu'aucune version 3 n'existe. |
-| D2 | Deux `openspec/` indépendants, sans store. Celui de ce dépôt couvre les évolutions du moteur et de l'éditeur. Les menus de DBZ Legends et le convertisseur vivent dans `dbz-legends-decomp`, qui a son propre `openspec/` (plan `docs/tasks/openspec-adoption-tasks.md` de ce dépôt-là). |
-| D3 | Coordination entre les deux dépôts. Un changement DBZ cite dans son `proposal.md` l'identifiant du changement CasaEngine dont il dépend, et la tâche DBZ concernée reste ⚠️ tant que ce changement n'est pas archivé. Le besoin est formulé de façon générique ici, sans rien de propre à DBZ dans le moteur. |
+| D2 | Deux `openspec/` indépendants, sans store. Celui de ce dépôt couvre les évolutions du moteur et de l'éditeur. Les menus et le convertisseur du projet consommateur vivent dans son dépôt, qui a son propre `openspec/` (plan `docs/tasks/openspec-adoption-tasks.md` de ce dépôt-là). |
+| D3 | Coordination entre les deux dépôts. Un changement du projet consommateur cite dans son `proposal.md` l'identifiant du changement CasaEngine dont il dépend, et la tâche concernée de ce projet reste ⚠️ tant que ce changement n'est pas archivé. Le besoin est formulé de façon générique ici, sans rien de propre à ce projet dans le moteur. |
 | D4 | Pour les nouveaux chantiers, un changement OpenSpec remplace le plan `docs/tasks/` et le skill `plan`. Les plans existants de `docs/tasks/` restent où ils sont. |
 | D5 | Les artefacts OpenSpec sont écrits en français. |
 | D6 | Skills liés, pas copiés : le mode développeur Windows et `core.symlinks` sont des prérequis. |
@@ -100,7 +100,7 @@ Ce plan ne livre aucune évolution du moteur : le premier changement s'arrête �
   - `git config --get core.symlinks` renvoie `true`.
   - `New-Item -ItemType SymbolicLink -Path $env:TEMP\oslink -Target $env:TEMP` réussit sans élévation (supprimer le lien ensuite).
 - Commit : `docs(openspec): record the symlink prerequisites as done`
-- Note (2026-12-22) : mode développeur activé par l'auteur (`AllowDevelopmentWithoutDevLicense` = 1) ; `core.symlinks=true` global posé par l'auteur. Les deux dépôts avaient `core.symlinks=false` dans leur `.git/config`, qui l'emportait : passé à `true` par l'agent (`git config core.symlinks true`) dans CasaEngineMonogame et dbz-legends-decomp. `New-Item -ItemType SymbolicLink` réussit sans élévation.
+- Note (2026-12-22) : mode développeur activé par l'auteur (`AllowDevelopmentWithoutDevLicense` = 1) ; `core.symlinks=true` global posé par l'auteur. Les deux dépôts avaient `core.symlinks=false` dans leur `.git/config`, qui l'emportait : passé à `true` par l'agent (`git config core.symlinks true`) dans CasaEngineMonogame et le dépôt du projet consommateur. `New-Item -ItemType SymbolicLink` réussit sans élévation.
 
 ### ✅ T0.2 — Installer le CLI OpenSpec 2.4.2
 

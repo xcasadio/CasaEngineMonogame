@@ -1,7 +1,7 @@
 # Plan agent IA — Découpe de l'interface MGUI dans l'espace de la vue
 
-Plan d'exécution de la partie moteur de la tranche E19.s2 du portage Alundra (plan parent `docs/plan-e19-opcodes.md`, §1.2q.1,
-dépôt `alundra-casaengine-project-converter`, ligne O-E19-60). **Approuvé : plan parent §1.2q.1 READY (relecture n°2) le 2026-10-05,
+Plan d'exécution de la partie moteur de la tranche E19.s2 du portage d'un projet consommateur (plan parent `docs/plan-e19-opcodes.md`, §1.2q.1,
+dépôt du projet consommateur, ligne O-E19-60). **Approuvé : plan parent §1.2q.1 READY (relecture n°2) le 2026-10-05,
 travail dans le moteur autorisé par l'auteur le 2026-10-03.** La décision ci-dessous vient du plan parent (D-E19-71, 2026-10-05) :
 **ce plan l'applique, il ne la rediscute pas**.
 

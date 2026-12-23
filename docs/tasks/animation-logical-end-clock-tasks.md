@@ -1,7 +1,7 @@
 # Plan agent IA — Horloge logique exacte des fins d'animation 2D
 
-Plan d'exécution de la partie moteur de la tranche E19.c2 du portage Alundra (plan parent
-`docs/plan-e19-opcodes.md`, §1.2f, dépôt `alundra-casaengine-project-converter`). Les décisions ci-dessous ont
+Plan d'exécution de la partie moteur de la tranche E19.c2 du portage d'un projet consommateur (plan parent
+`docs/plan-e19-opcodes.md`, §1.2f, dépôt du projet consommateur). Les décisions ci-dessous ont
 été arbitrées avec l'auteur le 2026-10-01 : **ce plan les applique, il ne les rediscute pas**.
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
@@ -39,8 +39,8 @@ du monde ; tout changement du format `.anim2d` ou du convertisseur ; l'éditeur.
   `InitializeWithWorld` (`:153-191`) reconstruit les échantillonneurs puis `SetCurrentAnimation(0, true)` ;
   `SeekCurrentAnimation` (`:228-240`) ; le constructeur de copie (`:94-102`) ne copie ni abonnements ni
   échantillonneurs ; `ShouldUpdateWhenConditional` (`:198-202`) garde à jour les entités en
-  `TickPolicy.Conditional`, dont les préfabs Alundra sans autre composant.
-- Utilisateurs : le jeu Alundra (DLL du dépôt parent, pont des fins d'animation), la démo RPG (abonnée à
+  `TickPolicy.Conditional`, dont les préfabs du projet consommateur sans autre composant.
+- Utilisateurs : le jeu consommateur (DLL du dépôt parent, pont des fins d'animation), la démo RPG (abonnée à
   `AnimationFinished`, reste en mode par défaut), l'éditeur (`SeekCurrentAnimation` en aperçu),
   `CasaUIAnimatedImage` (son propre échantillonneur : il profite de la correction de boucle).
 - Données : chaque instant de clé exporté est à au plus 1,03e-4 tick de la grille à 50 Hz ; la durée vient
@@ -79,7 +79,7 @@ du monde ; tout changement du format `.anim2d` ou du convertisseur ; l'éditeur.
   - une Once finit à la D-ième avance après une remise à zéro : `AnimationFinished` une seule fois, puis plus
     rien ; une Loop boucle à chaque D-ième avance : `AnimationLooped`, `CompletedLoopCount` + 1, tick à 0 ;
   - D = 0 : une Once finit à la première avance, une Loop ne boucle jamais. **Ce sont des règles du moteur**,
-    pas une copie du binaire d'Alundra (où une image de délai 0 fige l'animation) ;
+    pas une copie du binaire du jeu d'origine (où une image de délai 0 fige l'animation) ;
   - avec l'horloge active, le chemin en temps réel ne lève plus jamais `AnimationFinished` ni
     `AnimationLooped` ; il garde les images, la chronologie des collisions et les événements dessinés. Aucun
     recalage du rendu à la fin logique ;
@@ -137,7 +137,7 @@ du monde ; tout changement du format `.anim2d` ou du convertisseur ; l'éditeur.
 - `dotnet build CasaEngine.MonoGame.sln` : 0 erreur.
 - `CasaEngine.Tests` : base 2375 réussis, 0 échec ; après le chantier, la base plus les nouveaux tests, 0 échec,
   aucun test existant modifié.
-- La partie Alundra (pilotage, pont, arcs) est vérifiée dans le plan parent.
+- La partie propre au projet consommateur (pilotage, pont, arcs) est vérifiée dans le plan parent.
 
 ---
 

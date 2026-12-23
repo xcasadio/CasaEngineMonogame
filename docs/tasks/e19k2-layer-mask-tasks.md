@@ -1,7 +1,7 @@
 # Plan agent IA — Masque des couches de fond (défilement et cellulaire)
 
-Plan d'exécution de la partie moteur de la tranche E19.k2 du portage Alundra (plan parent `docs/plan-e19-opcodes.md`, §1.2k.2,
-dépôt `alundra-casaengine-project-converter`). **Approuvé : plan parent §1.2k.2 READY le 2026-10-03, travail dans le moteur
+Plan d'exécution de la partie moteur de la tranche E19.k2 du portage d'un projet consommateur (plan parent `docs/plan-e19-opcodes.md`, §1.2k.2,
+dépôt du projet consommateur). **Approuvé : plan parent §1.2k.2 READY le 2026-10-03, travail dans le moteur
 autorisé par l'auteur le 2026-10-03.** Les décisions ci-dessous viennent du plan parent : **ce plan les applique, il ne les
 rediscute pas**.
 
@@ -11,13 +11,13 @@ Ce fichier doit être mis à jour pendant le travail : l'icône au début de cha
 
 Les services `ScrollingLayerService` et `CellularLayerService` savent activer ou désactiver une couche par son identifiant
 (celui que porte déjà sa définition). Une couche inactive est **figée** (aucun état par tick n'avance : cadence d'animation,
-défilement automatique, vagues, tirage aléatoire) et **non dessinée**. Le jeu (la DLL Alundra) traduit l'opcode `0xA4` en
+défilement automatique, vagues, tirage aléatoire) et **non dessinée**. Le jeu (la DLL du projet consommateur) traduit l'opcode `0xA4` en
 appels à cette API.
 
 ## Hors périmètre
 
 - Le cycle de palettes (`0xA4` avec banque > 0) : consigné dans le plan parent (O-E19-43), non porté.
-- Toute règle propre à Alundra (elle vit dans le jeu).
+- Toute règle propre au jeu consommateur (elle vit dans le jeu).
 
 ## État vérifié du dépôt (2026-10-03)
 

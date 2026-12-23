@@ -216,7 +216,7 @@ CasaEngine.Editor.exe --project <projet.json> --play-smoke --capture-delay 2 \
   - recopie du DLL fraîchement compilé vers le DLL canonique (`GameplayDllName`).
 - Reste purement humain : le ressenti des contrôles clavier/manette en jeu.
 
-### Correctif suite au crash remonté sur le projet Alundra (2026-08-18)
+### Correctif suite au crash remonté sur le projet d'un consommateur (2026-08-18)
 
 `NullReferenceException` dans `PhysicsDebugDrawComponent.DrawDebugWorld` en utilisant le
 Play sur `Ship Klark (beginning)-389.world`. Cause : les `RenderView` de l'éditeur ne sont
@@ -233,7 +233,7 @@ détruit par `World.Clear()` au Stop (`PhysicsWorld == null`). Corrections :
 
 Le scénario `--play-smoke` déclenche désormais Play/Pause/Stop au même point de frame
 qu'un clic toolbar ou F5 (avant `UpdateHost`), pour coller au timing réel de l'input.
-Rejoué après correctif : Alundra, SampleProject et RPGDemo à 15/15 PASS.
+Rejoué après correctif : le projet consommateur, SampleProject et RPGDemo à 15/15 PASS.
 Le crash n'était pas reproductible via l'automation ; sa disparition a été **confirmée
 par l'utilisateur** le 2026-08-18 en rejouant le Play sur `Ship Klark (beginning)-389`
 avec un build à jour de la branche.

@@ -1,7 +1,7 @@
 # Plan agent IA — Service et composant des quads d'effets (E19.g G2e)
 
-Plan d'exécution de la partie moteur de la tranche E19.g G2e du portage Alundra (plan parent `docs/plan-e19-opcodes.md`, section « E19.g G2e —
-Service des quads d'effets (moteur) », dépôt `alundra-casaengine-project-converter`). **Approuvé : plan parent relu READY sur deux angles ;
+Plan d'exécution de la partie moteur de la tranche E19.g G2e du portage d'un projet consommateur (plan parent `docs/plan-e19-opcodes.md`, section « E19.g G2e —
+Service des quads d'effets (moteur) », dépôt du projet consommateur). **Approuvé : plan parent relu READY sur deux angles ;
 travail dans le moteur autorisé par l'auteur le 2026-10-03.** Les décisions viennent du plan parent (règles G2E-R1 à R5) : **ce plan les
 applique, il ne les rediscute pas.**
 
@@ -11,11 +11,11 @@ Ce fichier doit être mis à jour pendant le travail : l'icône au début de cha
 
 Le jeu pousse à chaque image dessinée une liste de quads libres PS1 (planche, fenêtre brute, quatre coins du monde, mode PSX, clé de tri) et le
 moteur les dessine par `SpriteRendererComponent.DrawPsxQuad` (ADR-0068) : `EffectQuad`, `EffectQuadService` (sans GPU), `EffectQuadComponent`
-(ADR-0071). Consommateur : l'étape G3c de la DLL Alundra.
+(ADR-0071). Consommateur : l'étape G3c de la DLL du jeu consommateur.
 
 ## Hors périmètre
 
-- La DLL Alundra qui construit et pousse les quads (G3c), l'export, le convertisseur.
+- La DLL du jeu consommateur qui construit et pousse les quads (G3c), l'export, le convertisseur.
 - `DrawPsxQuad` et `PsxQuad.fx` (ADR-0068) : inchangés.
 
 ## État vérifié du dépôt (2026-10-07)

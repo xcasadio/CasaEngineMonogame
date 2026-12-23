@@ -201,7 +201,7 @@ Mesures de référence (T0.1) :
 
 | Réf | Sujet | Tâche concernée |
 |---|---|---|
-| O1 | Des consommateurs hors de ce dépôt (portage Alundra, autres projets) peuvent utiliser `UseExactScale` ou le paramètre `Exact` : à vérifier par l'auteur avant le merge. | T1.3, T2.1 |
+| O1 | Des consommateurs hors de ce dépôt (projets consommateurs) peuvent utiliser `UseExactScale` ou le paramètre `Exact` : à vérifier par l'auteur avant le merge. | T1.3, T2.1 |
 | O2 | Un thème XAML externe qui écrit `UseExactScale` ne se chargera plus. | T1.3 |
 | O3 | Avis P3 du vérificateur : aucun test ne couvre le décalage d'origine dans le `DrawText` des deux moteurs (`SpriteFontTextEngine.cs:231`, `FontStashSharpTextEngine.cs:755`) ; seule une capture le prouve. Reporté : il faudrait un test qui enregistre l'origine passée à `SpriteBatch` ou à FontStashSharp, ou un test de pixels sur une cible de rendu. | T1.1, T1.2 |
 | O4 | Avis P4 : `MGDockAutoHideStrip`, les aides de `DrawTransaction` et `CasaDrawTransaction`, `SampleHUD` et la timeline ne sont vérifiés que par lecture du code, sans test d'échelle. Reporté. | T1.3, T2.1 |
