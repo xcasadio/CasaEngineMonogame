@@ -325,7 +325,7 @@ public sealed class CharacterFieldMoveModeTests
         controller.SetMoveIntent(new Vector2(0f, -1f));
         controller.Update(Tick);
 
-        var before = GC.GetAllocatedBytesForCurrentThread();
+        var before = AllocationWindow.Start();
         for (var i = 0; i < 20; i++)
         {
             controller.Update(Tick);

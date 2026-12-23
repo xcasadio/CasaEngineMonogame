@@ -168,7 +168,7 @@ public class TriangleMeshCollisionFieldSamplingTests
         var position = new Vector3(3.3f, 5f, 4.4f);
         field.TrySampleNearestGround(position, 10f, 10f, 1u, out _);
 
-        var before = GC.GetAllocatedBytesForCurrentThread();
+        var before = AllocationWindow.Start();
         for (var i = 0; i < 1000; i++)
         {
             field.TrySampleNearestGround(position, 10f, float.MaxValue, 1u, out _);
