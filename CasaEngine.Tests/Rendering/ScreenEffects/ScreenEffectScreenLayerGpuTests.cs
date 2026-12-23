@@ -87,4 +87,75 @@ public sealed class ScreenEffectScreenLayerGpuTests
             Assert.InRange(pixel.B, b - 1, b + 1);
         });
     }
+
+    /// <summary>
+    /// Under a 2D camera, a 2D layer under the veil makes it a screen-space layer; when the game moves the 2D layer back above
+    /// the veil after <see cref="ScreenEffectComponent.Update"/>, before the view is drawn, the frame keeps its veil: the path
+    /// chosen by the update holds for the frame (ADR-0391). The next update puts the overlay back on the world path.
+    /// </summary>
+    [GpuFact]
+    public void TheVeil_IsStillDrawn_WhenThe2dLayerMovesAboveItBeforeTheFrameIsDrawn()
+    {
+        var pixels = new Color[Width * Height];
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            var device = GpuDeviceHost.Instance.GraphicsDevice;
+            var harness = new WorldVideoHarness(null, device);
+            harness.PrepareRendering(GpuDeviceHost.Instance.Game);
+            Coverage.SetSpriteRendererComponent(harness.Game, harness.Renderer);
+
+            var camera = new Camera2dComponent();
+            camera.OnScreenResized(Width, Height);
+            var view = new RenderView(harness.World, camera, new Coverage.StubRenderSurface());
+            harness.Game.GameManager.ViewManager.Add(view);
+            var layer2d = new EmptyLayer();
+            view.RegisterScreenLayer(layer2d, 50);
+
+            using var pixel = new Texture2D(device, 1, 1, false, SurfaceFormat.Color);
+            pixel.SetData(new[] { Color.White });
+            var component = new ScreenEffectComponent(harness.Game);
+            Coverage.SetPixelTexture(component, pixel);
+            component.Service.SetOverlay(128, 64, 192, 255, SpriteBlendMode.AlphaBlend);
+            component.Update(new GameTime());
+            Assert.True(view.TryGetScreenLayerOrder(component, out _));
+
+            // Before the view is drawn, the 2D layer goes back above the veil, as Renderer2DComponent.RegisterOn does.
+            view.UnregisterScreenLayer(layer2d);
+            view.RegisterScreenLayer(layer2d, ScreenLayerOrder.Screen2D);
+
+            var viewport = new Rectangle(0, 0, Width, Height);
+            var frame = new RenderFrame(Matrix.Identity, Matrix.Identity, Vector3.Zero, viewport);
+            using var target = new RenderTarget2D(device, Width, Height, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8);
+            var previousTargets = device.GetRenderTargets();
+            device.SetRenderTarget(target);
+            device.Viewport = new Viewport(viewport.X, viewport.Y, viewport.Width, viewport.Height);
+            device.ScissorRectangle = viewport;
+            device.Clear(ClearOptions.Target | ClearOptions.DepthBuffer, new Color(Background, Background, Background, (byte)255), 1f, 0);
+
+            ((IScreenLayer)component).Draw(device, view, in frame);
+
+            device.SetRenderTargets(previousTargets);
+            target.GetData(pixels);
+
+            // The next update chooses the world path again: the overlay is queued with the scene and no longer registered.
+            component.Update(new GameTime());
+            Assert.False(view.TryGetScreenLayerOrder(component, out _));
+            component.Dispose();
+        });
+
+        Assert.All(new[] { 0, Width / 2, Width - 1 }, x =>
+        {
+            var pixel = pixels[(Height / 2 * Width) + x];
+            Assert.InRange(pixel.R, 127, 129);
+            Assert.InRange(pixel.G, 63, 65);
+            Assert.InRange(pixel.B, 191, 193);
+        });
+    }
+
+    private sealed class EmptyLayer : IScreenLayer
+    {
+        public void Draw(GraphicsDevice graphicsDevice, RenderView view, in RenderFrame frame)
+        {
+        }
+    }
 }

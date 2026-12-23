@@ -267,7 +267,7 @@ effects.StartFade(0, 0, 0, 0, 0, 0, 0, 255, 0.5f, SpriteBlendMode.AlphaBlend);
 game.Renderer2DComponent.ScreenLayerOrder = 50; // or: the 2D layer under the default veil (100)
 ```
 
-`SortOrder` is a rendering setting like `Layer`: `Clear` leaves it. A UI `fade_screen` always sets it (§5.1). The 2D layer is registered on every view before the view is drawn and drawn by the first view that composes it; a queue no view drew is drawn by the fallback after the render pipeline, with one warning when views were drawn but none composed the layer.
+`SortOrder` is a rendering setting like `Layer`: `Clear` leaves it. A UI `fade_screen` always sets it (§5.1). The 2D layer is registered on every view just before the view is drawn and drawn by the first view that composes it; a queue no view drew is drawn by the fallback after the render pipeline, with one warning when a view was drawn during the frame but none composed the layer. A view the pipeline skips (drawn on demand, throttled or disabled) does not count.
 
 ---
 
@@ -398,8 +398,9 @@ Limits:
   > **Unverified:** "no panel for UI screen actions" rests on ADR-0078; the only editor-side `fade_screen` code found is the asset serializer `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs`.
 - **Camera that is not 2d.** Fixed by ADR-0391: below or above the UI, the veil of a view without a `Camera2dComponent` covers the rectangle of the view in screen space (§3.1).
 - **Equal orders.** Two screen-space layers of the same order draw in an order that is not guaranteed; the engine writes one warning per view and order. Use distinct orders.
-- **The 2D layer's order is read when the view is drawn.** The veil chooses its path in `Update`, before the views are drawn: a change of `Renderer2DComponent.ScreenLayerOrder` to 100 or below moves the veil under a 2D camera to the screen-space path one frame later.
-- **Composition service provided by the host.** An `IUICompositionService` passed to `EngineRuntimeContext` draws the screen-space layers only if it calls `DefaultUICompositionService.ComposeScreen`; otherwise the veil as a screen-space layer is not drawn and the 2D layer is drawn after the render pipeline.
+- **The 2D layer's order is read when the view is drawn.** The veil chooses its path in `Update`, before the views are drawn, and keeps it for the frame: under a 2D camera, a change of `Renderer2DComponent.ScreenLayerOrder` across 100, in either direction, takes effect on the veil one frame later. The frame in between keeps the look of the previous order; it never loses the veil.
+- **Composition service provided by the host.** An `IUICompositionService` passed to `EngineRuntimeContext`, or a view pipeline of the host, draws the screen-space layers only if it calls `DefaultUICompositionService.ComposeScreen`; otherwise the veil as a screen-space layer is not drawn and the 2D layer is drawn after the render pipeline. Each case writes one warning (`[ScreenEffect]`, `[Renderer2D]`).
+- **`Renderer2DComponent` is no longer a renderer of the view** (breaking, ADR-0391). It implements neither `IViewFlushableRenderer` nor `IPostTonemapRenderer`, and `FlushPostTonemap` is removed. A host with its own `RenderPipeline` leaves it out of the renderer list, calls `Renderer2DComponent.RegisterOn(view)` for each view from `BeforeViewRender`, and lets `DefaultUICompositionService.ComposeScreen` draw it; `Flush` still draws the queue at once.
 - **Editor views.** `OverlayViewPipeline` composes after the world grid and the gizmos: the 2D layer and the screen-space veil pass above them, and in the linear HDR pipeline they are tonemapped with the scene.
 - **Une seule couche** : le service ne gère qu'un overlay, plein écran ou en bande ancrée à un bord (volet, §2.0), pas une pile d'effets.
 - **No picture in data.** A picture (§2.0.1) is set only by code: no cutscene or UI action sets one, and the editor's cutscene preview draws the plain colour.

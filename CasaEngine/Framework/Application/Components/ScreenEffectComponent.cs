@@ -1,3 +1,4 @@
+using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Rendering.ScreenEffects;
@@ -60,6 +61,15 @@ public class ScreenEffectComponent : GameComponent, IPostUIOverlay, IScreenLayer
 
     /// <summary>The path chosen by the last <see cref="Update"/>.</summary>
     private OverlayPath _path;
+
+    /// <summary>True once <see cref="BeginView"/> saw <see cref="_registeredScreenLayerView"/> about to be drawn since the last <see cref="Update"/>.</summary>
+    private bool _registeredViewDrawn;
+
+    /// <summary>True once the composition of <see cref="_registeredScreenLayerView"/> called the overlay as a screen-space layer since the last <see cref="Update"/>.</summary>
+    private bool _composedAsScreenLayer;
+
+    /// <summary>True once the overlay lost because its view was drawn without composing its screen-space layers was reported.</summary>
+    private bool _uncomposedOverlayReported;
 
     /// <summary>How the overlay reaches the screen (ADR-0391).</summary>
     internal enum OverlayPath
@@ -131,6 +141,7 @@ public class ScreenEffectComponent : GameComponent, IPostUIOverlay, IScreenLayer
     public override void Update(GameTime gameTime)
     {
         Service.Update((float)gameTime.ElapsedGameTime.TotalSeconds);
+        ReportUncomposedOverlay();
 
         var activeView = _game?.GameManager?.ViewManager?.ActiveView;
         _path = ResolvePath(activeView);
@@ -338,14 +349,21 @@ public class ScreenEffectComponent : GameComponent, IPostUIOverlay, IScreenLayer
     /// <summary>
     /// <see cref="IScreenLayer"/> entry point (ADR-0391): called by the composition of the view among its screen-space layers,
     /// while <see cref="Update"/> keeps this component registered on <paramref name="view"/>. Submits the overlay in screen
-    /// space over the rectangle of the view, then flushes it at once. Draws nothing when the path of the overlay on this view
-    /// is no longer a screen-space layer (its camera became 2D since <see cref="Update"/>, for instance), so the overlay is
-    /// never drawn twice.
+    /// space over the rectangle of the view, then flushes it at once. The path chosen by <see cref="Update"/> holds for the
+    /// whole frame: it is not chosen again here, so a screen-space layer that moves after <see cref="Update"/> (the 2D layer
+    /// going back above the veil, for instance) never leaves a frame without the overlay. The overlay is never drawn twice:
+    /// <see cref="Update"/> queues it with the scene only on the world path, where this component is not registered.
     /// </summary>
     void IScreenLayer.Draw(GraphicsDevice graphicsDevice, RenderView view, in RenderFrame frame)
     {
+        if (!ReferenceEquals(view, _registeredScreenLayerView))
+        {
+            return;
+        }
+
+        _composedAsScreenLayer = true;
         var renderer = _game?.SpriteRendererComponent;
-        if (renderer == null || !ReferenceEquals(view, _registeredScreenLayerView) || ResolvePath(view) != OverlayPath.ScreenLayer)
+        if (renderer == null)
         {
             return;
         }
@@ -355,6 +373,45 @@ public class ScreenEffectComponent : GameComponent, IPostUIOverlay, IScreenLayer
             renderer.Flush(in screenFrame, view.RenderStats);
         }
     }
+
+    /// <summary>
+    /// Called for each view just before it is drawn (the game's <c>BeforeViewRender</c>): records that the view this overlay
+    /// is a screen-space layer of is drawn this frame, so a composition that skips its screen-space layers is reported
+    /// (<see cref="ReportUncomposedOverlay"/>). A view that is not drawn this frame (on demand, throttled or disabled) is not
+    /// seen here and is never reported.
+    /// </summary>
+    internal void BeginView(RenderView view)
+    {
+        if (view != null && ReferenceEquals(view, _registeredScreenLayerView))
+        {
+            _registeredViewDrawn = true;
+        }
+    }
+
+    /// <summary>True once a view was drawn with this overlay as a screen-space layer and its composition did not draw it.</summary>
+    internal bool UncomposedOverlayReported => _uncomposedOverlayReported;
+
+    /// <summary>
+    /// At the start of <see cref="Update"/>, for the frame drawn since the previous one: when the view this overlay is a
+    /// screen-space layer of was drawn but its composition did not call the overlay (a composition service or a view pipeline
+    /// provided by the host that does not call <see cref="DefaultUICompositionService.ComposeScreen"/>), the overlay was not
+    /// drawn; a warning is written once (ADR-0391). Then the record of the frame is cleared.
+    /// </summary>
+    private void ReportUncomposedOverlay()
+    {
+        if (ShouldReportUncomposedOverlay(_registeredViewDrawn, _composedAsScreenLayer, _uncomposedOverlayReported))
+        {
+            _uncomposedOverlayReported = true;
+            Logs.WriteWarning("[ScreenEffect] A view was drawn without composing its screen-space layers: the screen effect overlay, a screen-space layer of that view, was not drawn. A composition service or a view pipeline provided by the host calls DefaultUICompositionService.ComposeScreen (ADR-0391).");
+        }
+
+        _registeredViewDrawn = false;
+        _composedAsScreenLayer = false;
+    }
+
+    /// <summary>True when the view of the overlay was drawn and its composition did not call the overlay, not reported yet.</summary>
+    internal static bool ShouldReportUncomposedOverlay(bool viewDrawn, bool composed, bool alreadyReported)
+        => viewDrawn && !composed && !alreadyReported;
 
     /// <summary>
     /// Submits the overlay in screen space: the quad, the wipe band, the picture or the mask covers the rectangle of the view

@@ -81,6 +81,7 @@ public class Renderer2DComponent : DrawableGameComponent, IScreenLayer
 
     private int _screenLayerOrder = Rendering.ScreenLayerOrder.Screen2D;
     private bool _composedThisFrame;
+    private bool _viewDrawnThisFrame;
     private bool _undrawnQueueReported;
 
     /// <summary>
@@ -99,11 +100,13 @@ public class Renderer2DComponent : DrawableGameComponent, IScreenLayer
 
     /// <summary>
     /// Registers this layer on <paramref name="view"/> at <see cref="ScreenLayerOrder"/>, or moves it there when its order
-    /// changed. Called for every view before it is drawn; a no-op, without allocation, when the view already has it at that order.
+    /// changed. Called for every view just before it is drawn; a no-op, without allocation, when the view already has it at
+    /// that order. It also records that a view is drawn this frame, for the warning of the fallback (<see cref="Draw"/>).
     /// </summary>
     public void RegisterOn(RenderView view)
     {
         ArgumentNullException.ThrowIfNull(view);
+        _viewDrawnThisFrame = true;
         if (view.TryGetScreenLayerOrder(this, out var order))
         {
             if (order == _screenLayerOrder)
@@ -308,28 +311,37 @@ public class Renderer2DComponent : DrawableGameComponent, IScreenLayer
 
     /// <summary>
     /// Fallback after the render pipeline: draws what no view drew, so the queue never grows from one frame to the next. With
-    /// no view, or for primitives queued after the pipeline, this is the expected path. When views were drawn but none composed
-    /// this layer (a composition service provided by the host that does not call
+    /// no view drawn this frame (none yet, or views drawn on demand or throttled that were skipped), or for primitives queued
+    /// after the pipeline, this is the expected path. When a view was drawn this frame (<see cref="RegisterOn"/>) but none
+    /// composed this layer (a composition service or a view pipeline provided by the host that does not call
     /// <see cref="DefaultUICompositionService.ComposeScreen"/>), the queue is drawn here, after the pipeline, and a warning is
     /// written once (ADR-0391).
     /// </summary>
     public override void Draw(GameTime gameTime)
     {
-        if (ShouldReportUndrawnQueue(_composedThisFrame, HasQueuedPrimitives, CountViews(), _undrawnQueueReported))
-        {
-            _undrawnQueueReported = true;
-            Logs.WriteWarning("[Renderer2D] Views were drawn but none composed the screen-space 2D layer: its queue is drawn after the render pipeline. A composition service provided by the host calls DefaultUICompositionService.ComposeScreen (ADR-0391).");
-        }
-
-        _composedThisFrame = false;
+        EndFrame();
         Flush(default);
     }
 
-    /// <summary>True when the fallback finds primitives that no view drew although views were drawn, not reported yet.</summary>
-    internal static bool ShouldReportUndrawnQueue(bool composedThisFrame, bool hasQueuedPrimitives, int viewCount, bool alreadyReported)
-        => !alreadyReported && !composedThisFrame && hasQueuedPrimitives && viewCount > 0;
+    /// <summary>True once a queue that no view composed although a view was drawn was reported.</summary>
+    internal bool UndrawnQueueReported => _undrawnQueueReported;
 
-    private int CountViews() => (Game as CasaEngineGame)?.GameManager?.ViewManager?.Views.Count ?? 0;
+    /// <summary>Writes the warning of the fallback when it applies (<see cref="Draw"/>), then clears the record of the frame.</summary>
+    internal void EndFrame()
+    {
+        if (ShouldReportUndrawnQueue(_composedThisFrame, HasQueuedPrimitives, _viewDrawnThisFrame, _undrawnQueueReported))
+        {
+            _undrawnQueueReported = true;
+            Logs.WriteWarning("[Renderer2D] Views were drawn but none composed the screen-space 2D layer: its queue is drawn after the render pipeline. A composition service or a view pipeline provided by the host calls DefaultUICompositionService.ComposeScreen (ADR-0391).");
+        }
+
+        _composedThisFrame = false;
+        _viewDrawnThisFrame = false;
+    }
+
+    /// <summary>True when the fallback finds primitives that no view drew although a view was drawn this frame, not reported yet.</summary>
+    internal static bool ShouldReportUndrawnQueue(bool composedThisFrame, bool hasQueuedPrimitives, bool viewDrawnThisFrame, bool alreadyReported)
+        => !alreadyReported && !composedThisFrame && hasQueuedPrimitives && viewDrawnThisFrame;
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void DrawSprite(Sprite sprite, SpriteData spriteData, Vector2 pos, float rot, Vector2 scale, Color color, float zOrder, SpriteEffects effects = SpriteEffects.None)

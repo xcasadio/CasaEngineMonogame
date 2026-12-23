@@ -206,6 +206,51 @@ public class ScreenEffectComponentScreenLayerTests
     }
 
     [Theory]
+    [InlineData(true, false, false, true)]
+    [InlineData(true, true, false, false)]
+    [InlineData(false, false, false, false)]
+    [InlineData(true, false, true, false)]
+    public void AnOverlayThatTheDrawnViewDidNotCompose_IsReportedOnce(bool viewDrawn, bool composed, bool reported, bool expected)
+    {
+        Assert.Equal(expected, ScreenEffectComponent.ShouldReportUncomposedOverlay(viewDrawn, composed, reported));
+    }
+
+    [Fact]
+    public void AViewDrawnWithoutComposingItsScreenLayers_IsReportedAtTheNextUpdate_Once()
+    {
+        var (game, _, view) = Renderer2DScreenLayerTests.CreateGameWithView();
+        var component = game.ScreenEffectComponent;
+        component.Service.SetOverlay(10, 20, 30, 255, SpriteBlendMode.AlphaBlend);
+        component.Update(new GameTime());
+        Assert.True(view.TryGetScreenLayerOrder(component, out _));
+
+        // The view is drawn, and a composition provided by the host does not call ComposeScreen.
+        game.PrepareViewForRendering(view);
+        component.Update(new GameTime());
+
+        Assert.True(component.UncomposedOverlayReported);
+    }
+
+    [Fact]
+    public void AViewThatComposesTheOverlay_OrIsNotDrawn_IsNotReported()
+    {
+        var (game, _, view) = Renderer2DScreenLayerTests.CreateGameWithView();
+        var component = game.ScreenEffectComponent;
+        component.Service.SetOverlay(10, 20, 30, 255, SpriteBlendMode.AlphaBlend);
+        component.Update(new GameTime());
+
+        // Drawn and composed (an empty view draws nothing, the call is what counts).
+        game.PrepareViewForRendering(view);
+        ((IScreenLayer)component).Draw(null!, view, in EmptyViewFrame);
+        component.Update(new GameTime());
+
+        // Not drawn this frame (an on-demand view that is not invalidated): the game does not prepare it.
+        component.Update(new GameTime());
+
+        Assert.False(component.UncomposedOverlayReported);
+    }
+
+    [Theory]
     [InlineData(0, 0, 960, 672)]
     [InlineData(480, 0, 480, 672)]
     public void InScreenSpace_TheQuadCoversTheRectangleOfTheView(int x, int y, int width, int height)
@@ -341,6 +386,8 @@ public class ScreenEffectComponentScreenLayerTests
         Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
         Assert.Empty(Coverage.GetSpriteDatas(renderer));
     }
+
+    private static readonly RenderFrame EmptyViewFrame = new(Matrix.Identity, Matrix.Identity, Vector3.Zero, Rectangle.Empty);
 
     private static RenderFrame Frame(Rectangle viewport, bool linear, bool composedAfterTonemap)
     {
