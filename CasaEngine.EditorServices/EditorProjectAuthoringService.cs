@@ -78,6 +78,36 @@ public static class EditorProjectAuthoringService
         GameSettings.PluginManager.Unload();
     }
 
+    /// <summary>
+    /// The first file of <paramref name="path"/> that creating the project <paramref name="projectName"/> there would
+    /// overwrite, or null when the folder holds no such project.
+    /// </summary>
+    public static string? FindExistingProjectFile(string projectName, string path)
+    {
+        // The three files the creation writes whatever they hold.
+        string[] fileNames =
+        {
+            "AssetInfos.json",
+            "DefaultWorld" + Constants.FileNameExtensions.World,
+            projectName + Constants.FileNameExtensions.Project,
+        };
+
+        foreach (string fileName in fileNames)
+        {
+            string filePath = Path.Combine(path, fileName);
+            if (File.Exists(filePath))
+            {
+                return filePath;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>The message of a creation refused because <paramref name="existingFile"/> is there.</summary>
+    public static string DescribeOccupiedProjectFolder(string existingFile)
+        => $"The folder already holds a project ('{Path.GetFileName(existingFile)}'). Choose another folder.";
+
     /// <param name="buildGameplayProject">
     /// When true (default), runs a first fail-soft build of the scaffolded gameplay project
     /// right after creation so the canonical gameplay dll exists on disk immediately (see
@@ -89,6 +119,12 @@ public static class EditorProjectAuthoringService
         var context = runtimeContext ?? GameSettings.CreateRuntimeContext();
         context.WorldContentLoaded = EditorEntityJsonSerializer.CaptureLoadedReferences;
         var projectSettings = context.ProjectSettings;
+
+        // Before anything is closed or written, and outside the catch below that swallows errors.
+        if (FindExistingProjectFile(projectName, path) is { } existingFile)
+        {
+            throw new InvalidOperationException(DescribeOccupiedProjectFolder(existingFile));
+        }
 
 #if !DEBUG
         try
