@@ -1,0 +1,23 @@
+# Tasks
+
+## Règle moteur moderne
+
+Toute décision suit cette règle : le jeu et les features s'implémentent comme dans un moteur de jeu moderne (Unity, Unreal, Godot). On ne recrée pas le fonctionnement de la PSX ; on n'ajoute au moteur aucune exception de feature qui ne soit pas « moderne » ; on ne contourne pas les features du moteur dans la DLL gameplay (décision de l'auteur du 2026-12-22).
+
+**Statuts :** ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠️ Blocked. Une tâche = un commit buildable, qui met à jour ce fichier.
+
+**Contrôles communs**, notés « contrôles » : `dotnet build CasaEngine.MonoGame.sln`, `dotnet build CasaEngine.Editor.MonoGame.sln` et `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj`.
+
+**Avant 1.1 :** accord de l'auteur sur ce plan et réponses aux questions de `proposal.md`.
+
+## 1. Mixeur
+
+- [ ] ⏳ 1.1 Ajouter le mode de sortie à `SoftwareMixer` : commande, moyenne, fondu de 10 ms, place avant le limiteur. Validation : contrôles ; tests hors ligne dans `CasaEngine.Tests/Audio/Software` : canaux identiques, son centré, son d'un côté, stéréo inchangée, même fondu à deux tailles de bloc, aucune allocation.
+
+## 2. API
+
+- [ ] ⏳ 2.1 Ajouter la capacité de backend et `AudioService.OutputMode`, avec le comportement sans mixeur (Q1) et la remise en stéréo à l'ouverture d'un projet. Écrire l'ADR et sa ligne d'index. Validation : contrôles ; tests avec le faux backend, avec et sans la capacité.
+
+## 3. Démo et documentation
+
+- [ ] ⏳ 3.1 Ajouter une touche « stéréo / mono » à la démo audio de `CasaEngine.Demos`, et une section à `docs/engine/audio-system.md` (usage, moyenne, limites). Mettre à jour l'index si le résumé change. Validation : contrôles ; écoute par l'auteur (🧪 jusque-là).
