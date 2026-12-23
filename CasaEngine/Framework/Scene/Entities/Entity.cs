@@ -1102,6 +1102,44 @@ public class Entity : ObjectBase
         return false;
     }
 
+    /// <summary>
+    /// Tells every component of this entity (the list, the root component and the scene components under them, each one
+    /// once) that the entity was translated by <paramref name="offset"/> as part of a group shift (ADR-0323), after the
+    /// transforms of the whole group were translated. The entities under this one are not visited: the world visits each of
+    /// them itself.
+    /// </summary>
+    internal void NotifyShifted(Vector3 offset)
+    {
+        var visited = new HashSet<EntityComponent>();
+        for (int i = 0; i < _components.Count; i++)
+        {
+            NotifyShifted(_components[i], offset, visited);
+        }
+
+        if (RootComponent != null)
+        {
+            NotifyShifted(RootComponent, offset, visited);
+        }
+    }
+
+    private static void NotifyShifted(EntityComponent component, Vector3 offset, HashSet<EntityComponent> visited)
+    {
+        if (!visited.Add(component))
+        {
+            return;
+        }
+
+        component.OnEntityShifted(offset);
+
+        if (component is SceneComponent sceneComponent)
+        {
+            for (int i = 0; i < sceneComponent.Children.Count; i++)
+            {
+                NotifyShifted(sceneComponent.Children[i], offset, visited);
+            }
+        }
+    }
+
     public void ClearBoundingBoxDirty()
     {
         RootComponent?.ClearBoundingBoxDirtyRecursive();

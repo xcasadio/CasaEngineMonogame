@@ -64,6 +64,7 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
 
     // The asset of the last launch: an action that leaves the marked start state launches it again.
     private CutsceneAsset? _launchedAsset;
+    private readonly List<string> _signalNames = [];
 
     // True while the world shows the first instant of the play (ADR-0139): a zero-duration update was done after the launch.
     // That state is display-only, a play continued from it would be one frame ahead of the play clock.
@@ -145,6 +146,30 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
 
     /// <summary>Changes only when the armed watch changes: a loop that arms the same action again keeps it.</summary>
     public int ArmedInputVersion => _host.ArmedVersion;
+
+    /// <summary>The names the <c>WaitSignal</c> actions of the launched cutscene wait for (ADR-0344), in tree order.</summary>
+    public IReadOnlyList<string> SignalNames => _signalNames;
+
+    /// <summary>Changes each time <see cref="SignalNames"/> is rebuilt, at each launch.</summary>
+    public int SignalNamesVersion { get; private set; }
+
+    /// <summary>
+    /// Sends a signal to the play, as the game would with <see cref="CutsceneDirector.Signal"/> (ADR-0344). False, and
+    /// nothing sent, when no play runs or a seek is in progress. A seek replays the play from its start and does not send
+    /// the signals again.
+    /// </summary>
+    public bool SendSignal(string name)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        if (string.IsNullOrWhiteSpace(name) || !IsPlaying || _transport.Mode == CutscenePreviewTransportMode.Seeking)
+        {
+            return false;
+        }
+
+        _director!.Signal(name);
+        return true;
+    }
 
     /// <summary>The cutscene the armed watch plays on a press, or an empty string.</summary>
     public string ArmedNextCutscene => _host.ArmedNextCutscene;
@@ -585,6 +610,8 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
         _timingsValid = true;
         _documentChanged = false;
         _launchedAsset = asset;
+        CutsceneSignalNames.Collect(asset.RootAction, _signalNames);
+        SignalNamesVersion++;
         _transport.Start();
 
         // ADR-0313: a demo world that binds the cutscene gives its roles and play parameters.

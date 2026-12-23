@@ -219,16 +219,18 @@ public sealed class CollisionTriangleMesh
     /// The ground under the horizontal point (<paramref name="a"/>, <paramref name="b"/>) for a position at
     /// <paramref name="height"/> along <see cref="Up"/> (ADR-0282): among the triangles that hold the point, the one whose plane
     /// is the nearest at or below the position within <see cref="Tolerance"/> and at most <paramref name="maxDropDistance"/>
-    /// below it; on a tie the lowest index. -1 when there is none. Allocation-free.
+    /// below it; on a tie the lowest index. A triangle whose group is set in <paramref name="disabledGroups"/> (ADR-0327) is
+    /// skipped; null skips none. -1 when there is none. Allocation-free.
     /// </summary>
-    internal int FindGround(float a, float b, float height, float maxDropDistance)
+    internal int FindGround(float a, float b, float height, float maxDropDistance, bool[] disabledGroups = null)
     {
         var best = -1;
         var bestDelta = 0f;
 
         foreach (var t in Grid.GetCell(a, b))
         {
-            if (a < MinA[t] - Tolerance || a > MaxA[t] + Tolerance
+            if (IsGroupDisabled(t, disabledGroups)
+                || a < MinA[t] - Tolerance || a > MaxA[t] + Tolerance
                 || b < MinB[t] - Tolerance || b > MaxB[t] + Tolerance
                 || !ContainsHorizontal(t, a, b, Tolerance))
             {
@@ -253,12 +255,124 @@ public sealed class CollisionTriangleMesh
         return best;
     }
 
-    internal int FindTriangle(float a, float b)
+    /// <summary>
+    /// The floor nearest to <paramref name="height"/>, above or below it, under the horizontal point (<paramref name="a"/>,
+    /// <paramref name="b"/>) (ADR-0326): among the triangles that hold the point (the test of <see cref="FindGround"/>), with
+    /// delta = height - plane, the ones where -<paramref name="maxAbove"/> &lt;= delta &lt;= <paramref name="maxBelow"/>; the
+    /// smallest |delta| wins, then on a tie the triangle below (delta &gt;= 0), then the lowest index. -1 when there is none or
+    /// when the height is not a number. A triangle whose group is set in <paramref name="disabledGroups"/> (ADR-0327) is
+    /// skipped; null skips none. A triangle set in <paramref name="fallbackTriangles"/> and touched on its edge (see
+    /// <see cref="IsTouchedOnEdge"/>, ADR-0328) is returned only when no other triangle qualifies; null marks none. The edges
+    /// that count are the ones of <paramref name="fallbackEdges"/> (bits of <see cref="CollisionTriangleEdges"/>, ADR-0332);
+    /// null counts all three. With <paramref name="tieBreak"/> set to <see cref="NearestGroundTieBreak.TriangleOrder"/>, a tie
+    /// of |delta| goes to the first ordinary triangle, or to the last fallback triangle when only those remain (ADR-0332).
+    /// Allocation-free.
+    /// </summary>
+    internal int FindNearestGround(
+        float a,
+        float b,
+        float height,
+        float maxAbove,
+        float maxBelow,
+        bool[] disabledGroups = null,
+        bool[] fallbackTriangles = null,
+        byte[] fallbackEdges = null,
+        NearestGroundTieBreak tieBreak = NearestGroundTieBreak.BelowThenLowestIndex)
+    {
+        var byOrder = tieBreak == NearestGroundTieBreak.TriangleOrder;
+        var best = -1;
+        var bestDelta = 0f;
+        var bestDistance = 0f;
+        var fallback = -1;
+        var fallbackDelta = 0f;
+        var fallbackDistance = 0f;
+
+        foreach (var t in Grid.GetCell(a, b))
+        {
+            if (IsGroupDisabled(t, disabledGroups)
+                || a < MinA[t] - Tolerance || a > MaxA[t] + Tolerance
+                || b < MinB[t] - Tolerance || b > MaxB[t] + Tolerance
+                || !ContainsHorizontal(t, a, b, Tolerance))
+            {
+                continue;
+            }
+
+            var delta = height - GetHeight(t, a, b);
+
+            // Written so that a delta that is not a number is refused.
+            if (!(delta >= -maxAbove && delta <= maxBelow))
+            {
+                continue;
+            }
+
+            var distance = MathF.Abs(delta);
+
+            if (fallbackTriangles != null && fallbackTriangles[t]
+                && IsTouchedOnEdge(t, a, b, fallbackEdges == null ? CollisionTriangleEdges.All : (CollisionTriangleEdges)fallbackEdges[t]))
+            {
+                // Cells list their triangles in increasing order: "<=" keeps the last one on a tie.
+                if (byOrder
+                    ? fallback < 0 || distance <= fallbackDistance
+                    : IsNearer(fallback, distance, delta, fallbackDistance, fallbackDelta))
+                {
+                    fallback = t;
+                    fallbackDelta = delta;
+                    fallbackDistance = distance;
+                }
+
+                continue;
+            }
+
+            if (byOrder
+                ? best < 0 || distance < bestDistance
+                : IsNearer(best, distance, delta, bestDistance, bestDelta))
+            {
+                best = t;
+                bestDelta = delta;
+                bestDistance = distance;
+            }
+        }
+
+        return best >= 0 ? best : fallback;
+    }
+
+    // Cells list their triangles in increasing order: strict comparisons keep the lowest index on a full tie.
+    private static bool IsNearer(int best, float distance, float delta, float bestDistance, float bestDelta)
+        => best < 0 || distance < bestDistance || (distance == bestDistance && delta >= 0f && bestDelta < 0f);
+
+    /// <summary>
+    /// Whether a triangle that holds the horizontal point (a, b) touches it on its edge (ADR-0328): the smallest of its three
+    /// signed edge distances is at most <see cref="Tolerance"/>. Above it, the point is inside the triangle.
+    /// </summary>
+    internal bool IsTouchedOnEdge(int triangle, float a, float b)
+        => IsTouchedOnEdge(triangle, a, b, CollisionTriangleEdges.All);
+
+    /// <summary>
+    /// Whether a triangle that holds the horizontal point (a, b) touches it on one of <paramref name="edges"/> (ADR-0332): the
+    /// signed distance to one of those edges is at most <see cref="Tolerance"/>. With all three edges, the rule of ADR-0328.
+    /// </summary>
+    internal bool IsTouchedOnEdge(int triangle, float a, float b, CollisionTriangleEdges edges)
+    {
+        var e = triangle * 3;
+        return ((edges & CollisionTriangleEdges.Edge0) != 0 && EdgeDistance(e, a, b) <= Tolerance)
+            || ((edges & CollisionTriangleEdges.Edge1) != 0 && EdgeDistance(e + 1, a, b) <= Tolerance)
+            || ((edges & CollisionTriangleEdges.Edge2) != 0 && EdgeDistance(e + 2, a, b) <= Tolerance);
+    }
+
+    /// <summary>
+    /// Whether the group of a triangle is set in <paramref name="disabledGroups"/>, the collision state of the groups of a
+    /// field (ADR-0327); false when it is null.
+    /// </summary>
+    internal bool IsGroupDisabled(int triangle, bool[] disabledGroups)
+        => disabledGroups != null && disabledGroups[_triangles[triangle].Group];
+
+    internal int FindTriangle(float a, float b, bool[] disabledGroups = null)
     {
         // Cells list their triangles in increasing order: the first match is the lowest index.
         foreach (var t in Grid.GetCell(a, b))
         {
-            if (a >= MinA[t] - Tolerance && a <= MaxA[t] + Tolerance
+            if (!IsGroupDisabled(t, disabledGroups)
+                && a >= MinA[t] - Tolerance && a <= MaxA[t] + Tolerance
                 && b >= MinB[t] - Tolerance && b <= MaxB[t] + Tolerance
                 && ContainsHorizontal(t, a, b, Tolerance))
             {

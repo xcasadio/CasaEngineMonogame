@@ -124,6 +124,7 @@ public sealed class CutsceneReadOnlyDocumentBuilderTests
             {
                 Actions =
                 {
+#pragma warning disable CS0618 // The deprecated frame actions (ADR-0341) stay editable.
                     new WaitFramesCutsceneActionData { Frames = 6 },
                     new FadeScreenFramesCutsceneActionData
                     {
@@ -134,6 +135,7 @@ public sealed class CutsceneReadOnlyDocumentBuilderTests
                         BlendMode = CasaEngine.Framework.Rendering.Depth.SpriteBlendMode.AlphaBlend,
                     },
                     new FadeScreenFramesCutsceneActionData(),
+#pragma warning restore CS0618
                 },
             },
         };

@@ -502,6 +502,35 @@ public sealed class ParticleEmitterRuntime
         WorldBounds = hasPivot ? billboardWorldBounds : localSimulation ? bounds.Transform(worldMatrix) : bounds;
     }
 
+    /// <summary>
+    /// Moves the live particles and the bounds of a world-space emitter by <paramref name="offset"/>, as part of an origin
+    /// change (ADR-0323): velocities, ages and every other state are kept. A local-space emitter is left alone, because its
+    /// particles follow <see cref="WorldMatrix"/>.
+    /// </summary>
+    internal void TranslateWorldSpaceParticles(Vector3 offset)
+    {
+        if (Definition.Simulation.SimulationSpace != ParticleSimulationSpace.World)
+        {
+            return;
+        }
+
+        for (int aliveIndex = 0; aliveIndex < _aliveCount; aliveIndex++)
+        {
+            Particles[_aliveParticleIndices[aliveIndex]].Position += offset;
+        }
+
+        if (HasBounds)
+        {
+            LocalBounds = Translate(LocalBounds, offset);
+            WorldBounds = Translate(WorldBounds, offset);
+        }
+    }
+
+    private static BoundingBox Translate(BoundingBox box, Vector3 offset)
+    {
+        return new BoundingBox(box.Min + offset, box.Max + offset);
+    }
+
     private void ResetFreeList()
     {
         _aliveCount = 0;

@@ -1,4 +1,5 @@
 using CasaEngine.Framework.Rendering.Shaders;
+using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
 namespace CasaEngine.Framework.Rendering.Environment;
@@ -20,11 +21,36 @@ public static class EnvironmentShaderBinder
         shader.SetParameter(ShaderParameterNames.LocalReflectionProbeWeight, environment.PrimaryReflectionProbeWeight);
         shader.SetParameter(ShaderParameterNames.SecondaryLocalReflectionProbeWeight, environment.SecondaryReflectionProbeWeight);
         shader.SetParameter(ShaderParameterNames.LocalReflectionProbeInfluence, environment.LocalReflectionProbeInfluence);
+        BindFog(shader, in environment);
         shader.SetTextureCubeParameter(ShaderParameterNames.EnvironmentCubeTexture, environment.SpecularEnvironmentCubemap, stats);
         shader.SetTextureCubeParameter(ShaderParameterNames.LocalReflectionProbeCubeTexture, environment.PrimaryReflectionProbeCubemap, stats);
         shader.SetTextureCubeParameter(ShaderParameterNames.SecondaryLocalReflectionProbeCubeTexture, environment.SecondaryReflectionProbeCubemap, stats);
 
         BindImageBasedLighting(shader, in environment, stats, ibl);
+    }
+
+    /// <summary>
+    /// Binds the fog constants of the environment (ADR-0321) on a shader that declares them (<c>Fog.fxh</c>); a shader that does
+    /// not ignores them. The mode is passed as a float (0 = off); the colour is the one of the output colour space.
+    /// </summary>
+    public static void BindFog(ShaderWrapper shader, in ResolvedEnvironmentSettings environment)
+    {
+        ArgumentNullException.ThrowIfNull(shader);
+
+        shader.SetParameter(ShaderParameterNames.FogMode, (float)(int)environment.FogMode);
+        if (environment.FogMode == FogMode.Off)
+        {
+            // Nothing else is read while the fog is off.
+            return;
+        }
+
+        shader.SetParameter(ShaderParameterNames.FogColor, environment.EffectiveFogColor);
+        shader.SetParameter(
+            ShaderParameterNames.FogDistanceParameters,
+            new Vector4(environment.FogStart, environment.FogEnd, environment.FogDensity, environment.FogMaxOpacity));
+        shader.SetParameter(
+            ShaderParameterNames.FogHeightParameters,
+            new Vector4(environment.FogHeightFalloffEnabled ? 1.0f : 0.0f, environment.FogHeight, environment.FogHeightFalloff, 0.0f));
     }
 
     /// <summary>

@@ -17,6 +17,29 @@ namespace CasaEngine.Tests.EditorServices;
 public class CharacterControllerComponentSerializationTests
 {
     [Fact]
+    public void The_field_ground_selection_is_omitted_at_its_default_and_round_trips_otherwise()
+    {
+        var entity = new Entity { RootComponent = new TransformComponent() };
+        var component = new CharacterControllerComponent();
+        entity.AddComponent(component);
+
+        var node = new JObject();
+        EditorEntityJsonSerializer.SaveEntity(entity, node);
+
+        Assert.DoesNotContain("field_ground_selection", node.ToString(), StringComparison.Ordinal);
+
+        component.Settings.FieldGroundSelection = CharacterFieldGroundSelection.NearestToFoot;
+        node = new JObject();
+        EditorEntityJsonSerializer.SaveEntity(entity, node);
+        var loaded = new Entity();
+        loaded.Load(node);
+
+        Assert.Contains("\"field_ground_selection\": \"NearestToFoot\"", node.ToString(), StringComparison.Ordinal);
+        var loadedComponent = Assert.Single(loaded.Components.OfType<CharacterControllerComponent>());
+        Assert.Equal(CharacterFieldGroundSelection.NearestToFoot, loadedComponent.Settings.FieldGroundSelection);
+    }
+
+    [Fact]
     public void SaveEntity_ThenLoad_RoundTripsEverySettingAndTheControlMode()
     {
         var entity = new Entity

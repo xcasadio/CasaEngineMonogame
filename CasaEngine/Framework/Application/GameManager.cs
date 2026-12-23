@@ -24,6 +24,7 @@ public class GameManager
     private const string FontAssetType = "fnt";
     private const string ButtonsMappingAssetType = "buttonsmapping";
     private const string CutsceneAssetType = "cutscene";
+    private const string TextureAssetType = "texture";
 
     private readonly CasaEngineGame _game;
     private readonly AssetContentManager _assetContentManager;
@@ -565,6 +566,17 @@ public class GameManager
         return IsCataloguedAs(assetInfo, CutsceneAssetType)
             ? assetInfo
             : throw new InvalidOperationException($"No cutscene asset '{assetIdOrName}' is registered in this project.");
+    }
+
+    /// <summary>The texture asset (<c>.texture</c>) the name or id designates, for the mask of a screen transition (ADR-0343).</summary>
+    /// <exception cref="InvalidOperationException">The project has no such texture.</exception>
+    internal static AssetInfo FindTextureAsset(string assetIdOrName)
+    {
+        var assetInfo = FindAsset(assetIdOrName);
+
+        return IsCataloguedAs(assetInfo, TextureAssetType)
+            ? assetInfo
+            : throw new InvalidOperationException($"No texture asset '{assetIdOrName}' is registered in this project.");
     }
 
     private static AssetInfo FindAsset(string assetIdOrName)

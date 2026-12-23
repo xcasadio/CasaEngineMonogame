@@ -1,0 +1,92 @@
+schema: spec-driven
+
+context: |
+  Language: French (fr-FR)
+  All artifacts must be written in French (fr-FR).
+  Keep OpenSpec structural headings and SHALL/MUST keywords in English.
+
+  Projet : CasaEngine, moteur de jeu C# / MonoGame avec un runtime et un éditeur (UI MGUI).
+  Domaines : éditeur, framework UI MGUI, rendu (3D, skinned mesh, shaders, passes),
+  physique (bepuphysics2), samples de gameplay.
+  MGUI/ et NvgSharp/ sont des sous-modules git : une modification s'y commite dans le
+  sous-module, avec ses propres règles, puis la référence est mise à jour ici.
+  Les règles complètes des agents sont dans AGENTS.md ; elles priment sur ce fichier
+  en cas de conflit.
+  Principe absolu : ne rien inventer, ne rien supposer, demander. Toute API, tout fichier,
+  tout comportement affirmé a été vu dans le code, vient d'une réponse de l'auteur ou
+  d'une documentation officielle citée.
+  Les besoins venus du dépôt dbz-legends-decomp (menus de DBZ Legends) sont formulés
+  ici de façon générique : rien de propre à DBZ dans le moteur ni dans l'éditeur.
+  Solutions : CasaEngine.MonoGame.sln (moteur, démos, launcher, jeux d'exemple) et
+  CasaEngine.Editor.MonoGame.sln (éditeur, services d'édition, compilateurs, shaders).
+  Tests : dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj.
+
+rules:
+  proposal:
+    - "Poser à l'auteur, en une seule fois, toutes les questions dont la réponse change le travail, avant d'écrire la proposition."
+    - "Séparer les faits vérifiés (avec fichier:ligne) des hypothèses ; une hypothèse non confirmée devient une question."
+    - "Écrire explicitement le périmètre et le hors-périmètre ; une amélioration hors périmètre se documente, elle ne s'implémente pas."
+    - "Citer l'origine du besoin quand il vient de dbz-legends-decomp (identifiant du changement DBZ)."
+  specs:
+    - "Ne décrire que des comportements vus dans le code ou décidés avec l'auteur ; citer le fichier source des comportements existants."
+    - "Garder la sérialisation additive : un nouveau champ a une valeur par défaut qui préserve les fichiers existants."
+  design:
+    - "Toute décision d'architecture, de format d'asset, d'API publique ou de backend donne un ADR dans docs/decisions/ (skill adr, modèle docs/decisions/template.md, index docs/decisions/README.md)."
+    - "Respecter la séparation runtime / éditeur : le runtime ne dépend jamais de l'éditeur."
+    - "Fonctionner comme un moteur moderne : tout composant et toute action avancent avec le temps écoulé (secondes, échelle de temps comprise), jamais avec un nombre de frames ; le résultat à un instant donné ne dépend pas de la cadence des mises à jour (décision de l'auteur du 2026-12-22)."
+    - "Pas d'allocation, de LINQ ni de closure dans les chemins chauds (Update, Draw, layout, input, rendu)."
+  tasks:
+    - "Préfixer chaque tâche d'une icône de statut : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done, ⚠️ Blocked."
+    - "Une tâche = un commit atomique et buildable, message en anglais au format type(area): summary, qui inclut la mise à jour de tasks.md."
+    - "Indiquer pour chaque tâche sa validation (build de la ou des solutions touchées, tests, sample à lancer)."
+    - "Prévoir un sample ou une démo minimal pour toute feature visible non triviale."
+    - "Prévoir la mise à jour de la documentation (docs/engine/, docs/editor/) et de son index quand une API, une feature ou un format change."
+
+operations:
+  apply:
+    guidance:
+      - "Travailler sur une branche dédiée créée depuis main ; ne jamais committer sur main, ne jamais pousser."
+      - "Une seule tâche à la fois ; passer la tâche en 🚧 avant de commencer, en ✅ ou 🧪 à la fin ; ne jamais laisser de 🚧 en fin de session."
+      - "Information manquante, contradiction ou décision à prendre — passer la tâche en ⚠️, écrire la question dans tasks.md et s'arrêter."
+      - "Indexer fichier par fichier (git add <chemin>), jamais git add -A ni git add . ; ne jamais indexer les modifications préexistantes de l'auteur."
+      - "Build obligatoire avant ✅ dès que du code est touché ; si le build est impossible, la tâche reste 🧪 avec la raison écrite."
+  archive:
+    guidance:
+      - "Terminer par le rapport de fin de tâche d'AGENTS.md §12 (Changed files, Validation, Assumptions, Risks, Next useful step)."
+
+lifecycle:
+  actions:
+    build-and-test:
+      title: Build et tests de fin d'implémentation
+      instructions: |
+        Lancer dotnet build CasaEngine.MonoGame.sln et dotnet build CasaEngine.Editor.MonoGame.sln,
+        puis dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj.
+        Rapporter le résultat exact. En cas d'échec, ne pas déclarer l'implémentation terminée :
+        repasser la tâche concernée en ⚠️ ou 🧪 avec la sortie d'erreur.
+    independent-review:
+      title: Revue indépendante
+      instructions: |
+        Pour un changement non trivial, faire vérifier l'implémentation par l'agent verifier
+        (AGENTS.md §8) avant de la déclarer faite. Rapporter son verdict tel quel.
+    adr-and-docs-check:
+      title: Vérification des ADR et de la documentation
+      instructions: |
+        Vérifier que chaque décision d'architecture, de format d'asset, d'API publique ou de
+        backend du changement a son ADR dans docs/decisions/, et que la documentation touchée
+        est à jour. Lancer bash Tools/check-docs.sh --strict. Signaler tout manque à l'auteur
+        avant d'archiver.
+
+  triggers:
+    - on: change.apply.completed
+      action: build-and-test
+      mode: auto
+    - on: change.apply.completed
+      action: independent-review
+      mode: suggest
+    - on: change.archive.before
+      action: adr-and-docs-check
+      mode: auto
+
+githubCopilot:
+  cloudAgent: false
+skillsScope: project

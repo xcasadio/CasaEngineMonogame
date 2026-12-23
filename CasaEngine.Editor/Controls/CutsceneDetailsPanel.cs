@@ -501,6 +501,8 @@ internal sealed class CutsceneDetailsPanel
                 return property.IsNullable ? CreateOptionalNumberProperty<byte>(action, property) : CreateValueProperty<byte>(action, property, 0);
             case CutsceneActionPropertyKind.Boolean:
                 return CreateValueProperty<bool>(action, property, false);
+            case CutsceneActionPropertyKind.Enum when property.IsNullable:
+                return CreateOptionalEnumProperty(action, property);
             case CutsceneActionPropertyKind.Enum:
                 return (IInspectorProperty)CreateEnumPropertyMethod.MakeGenericMethod(property.ValueType).Invoke(this, new object[] { action, property })!;
             case CutsceneActionPropertyKind.Color:
@@ -547,6 +549,37 @@ internal sealed class CutsceneDetailsPanel
             () => property.GetValue(action) is T value ? value : null,
             value => value.HasValue ? WriteChecked(action, property, value.Value) : WriteValue(action, property, null),
             isClearable: true);
+    }
+
+    /// <summary>
+    /// An enumeration that may have no value, such as <c>wipe_edge</c> or <c>layer</c>: a drop-down that starts with "(none)", shown
+    /// while the key is unset, then the names of the enumeration. Picking "(none)" clears the key. Showing a default name instead
+    /// would read as a value the file does not hold.
+    /// </summary>
+    internal ActionProperty<CutsceneChoice> CreateOptionalEnumProperty(CutsceneActionData action, CutsceneActionProperty property)
+    {
+        var choices = new List<CutsceneChoice> { new(NoneLabel, string.Empty) };
+        foreach (string name in Enum.GetNames(property.ValueType))
+        {
+            choices.Add(new CutsceneChoice(name, name));
+        }
+
+        CutsceneChoice Read()
+        {
+            string text = property.GetText(action);
+            return text.Length == 0 ? choices[0] : new CutsceneChoice(text, text);
+        }
+
+        return new ActionProperty<CutsceneChoice>(
+            this,
+            action,
+            property,
+            property.Key,
+            Read,
+            choice => WriteText(action, property, choice.Value),
+            isClearable: true,
+            editorKey: CutsceneChoiceValueEditor.EditorKey,
+            choices: choices);
     }
 
     private IInspectorProperty CreateEnumProperty<TEnum>(CutsceneActionData action, CutsceneActionProperty property)

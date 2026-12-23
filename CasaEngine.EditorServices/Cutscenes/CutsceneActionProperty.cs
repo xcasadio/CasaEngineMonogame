@@ -79,6 +79,8 @@ public enum CutsceneActionPropertySemantic
     /// property under <see cref="CutsceneActionProperty.EntityKey"/>.
     /// </summary>
     Joint,
+    /// <summary>A texture asset, written as its catalogue name or its GUID.</summary>
+    Texture,
 }
 
 /// <summary>

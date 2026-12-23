@@ -214,6 +214,30 @@ public sealed class GroundRegionSystem
         _pendingEvents.Clear();
     }
 
+    /// <summary>
+    /// Sets the memberships of <paramref name="controller"/> to the active regions that contain <paramref name="position"/>, with
+    /// no event: what a group shift does (ADR-0323), so that the next evaluation reports no entry and no exit for the move.
+    /// A controller without <see cref="CharacterControllerSettings.RaisesRegionEvents"/> has its memberships emptied.
+    /// </summary>
+    internal void RefreshMemberships(CharacterControllerComponent controller, Vector3 position)
+    {
+        var memberships = controller.GroundRegionMemberships;
+        memberships.Clear();
+        if (!controller.Settings.RaisesRegionEvents)
+        {
+            return;
+        }
+
+        for (var i = 0; i < _regions.Count; i++)
+        {
+            var region = _regions[i];
+            if (region.Active && Contains(region, position))
+            {
+                memberships.Add(region);
+            }
+        }
+    }
+
     private void EvaluateController(CharacterControllerComponent controller, Vector3 position)
     {
         var previous = controller.GroundRegionMemberships;

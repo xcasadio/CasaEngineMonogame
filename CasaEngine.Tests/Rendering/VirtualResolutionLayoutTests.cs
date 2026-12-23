@@ -26,6 +26,23 @@ public class VirtualResolutionLayoutTests
         Assert.Equal(new Rectangle(x, y, width, height), rect);
     }
 
+    // ADR-0333 D3: the layered mode shows its image where BufferedIntegerFit does (factors 1, 2, 4 and a window too small).
+    [Theory]
+    [InlineData(320, 224, 320, 224)]
+    [InlineData(700, 500, 320, 224)]
+    [InlineData(1280, 896, 320, 224)]
+    [InlineData(1919, 1080, 320, 224)]
+    [InlineData(200, 100, 320, 224)]
+    public void ComputePresentation_LayeredIntegerFit_IsTheImageOfBufferedIntegerFit(
+        int windowWidth, int windowHeight, int virtualWidth, int virtualHeight)
+    {
+        Assert.Equal(
+            VirtualResolutionLayout.ComputePresentation(
+                windowWidth, windowHeight, virtualWidth, virtualHeight, CasaEngine.Framework.Configuration.Project.VirtualResolutionMode.BufferedIntegerFit),
+            VirtualResolutionLayout.ComputePresentation(
+                windowWidth, windowHeight, virtualWidth, virtualHeight, CasaEngine.Framework.Configuration.Project.VirtualResolutionMode.LayeredIntegerFit));
+    }
+
     [Theory]
     [InlineData(1200, 720, 640, 480, 120, 0, 960, 720)]
     [InlineData(1200, 720, 320, 240, 120, 0, 960, 720)]

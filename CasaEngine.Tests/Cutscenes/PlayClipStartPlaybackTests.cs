@@ -18,6 +18,9 @@ namespace CasaEngine.Tests.Cutscenes;
 public sealed class PlayClipStartPlaybackTests
 {
     private const int Rate = 15;
+
+    /// <summary>A wait of <paramref name="steps"/> steps of the director: N / rate seconds last exactly N steps (StepsFor, ADR-0304).</summary>
+    private static WaitCutsceneActionData StepsWait(int steps) => new() { Seconds = (float)steps / Rate };
     private const float Quarter = 0.25f;
 
     private long _frame;
@@ -86,7 +89,7 @@ public sealed class PlayClipStartPlaybackTests
                 {
                     // 6 steps into a cycle of 4: the loop starts 2 steps in, so it first loops on step 2, then every 4 steps.
                     new PlayClipCutsceneActionData { EntityName = "Actor", Clip = "Loop", Loop = true, Wait = PlayClipWait.None, StartSeconds = 6f / Rate },
-                    new WaitFramesCutsceneActionData { Frames = 9 },
+                    StepsWait(9),
                 },
             },
         });
@@ -194,7 +197,7 @@ public sealed class PlayClipStartPlaybackTests
                     Actions =
                     {
                         new PlayClipCutsceneActionData { EntityName = "Actor", Clip = "Loop", Loop = true, Wait = PlayClipWait.None, StartSecondsAddParameter = "phase" },
-                        new WaitFramesCutsceneActionData { Frames = 100000 },
+                        StepsWait(100000),
                     },
                 },
             },

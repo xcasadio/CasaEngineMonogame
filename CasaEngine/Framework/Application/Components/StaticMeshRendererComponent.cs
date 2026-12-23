@@ -45,7 +45,8 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
     // Phase 9 — per-frame instancing containers, cached to avoid Draw-path allocations.
     // Groups are keyed by object identity (VertexBuffer + Material + receive-shadows); the
     // group lists are pooled and reused each frame instead of being reallocated.
-    private readonly Dictionary<(VertexBuffer, MaterialBase, bool), List<RenderItem>> _instanceGroups = new();
+    // ADR-0324: the texture coordinate transform is part of the key, so the items of a group share the one bound for the batch.
+    private readonly Dictionary<(VertexBuffer, MaterialBase, bool, MaterialUvTransform), List<RenderItem>> _instanceGroups = new();
     private readonly List<List<RenderItem>> _instanceListPool = new();
     private int _instanceListPoolUsed;
 
@@ -133,6 +134,26 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
         => AddMesh(staticModelMesh, world, worldInvertTranspose, materialOverridesBySlotIndex, propertyOverrides,
             propertyOverridesBySlotIndex, castShadows, receiveShadows, effectDraw, MeshRenderLayer.Default, 0);
 
+    /// <summary>Enqueue a <see cref="StaticModelMesh"/> sub-mesh for rendering, with the clock of its texture coordinate transform.</summary>
+    /// <param name="uvTime">
+    /// Time, in seconds, at which the texture coordinate scroll of the materials is evaluated (ADR-0324): the
+    /// <see cref="Scene.World.World.ScaledTime"/> of the world that submits the mesh. The other overloads pass 0.
+    /// </param>
+    /// <param name="uvOffsetOverrides">Optional offsets set by the game per material slot; they replace the animated offset.</param>
+    public void AddMesh(
+        StaticModelMesh staticModelMesh,
+        Matrix world,
+        Matrix worldInvertTranspose,
+        IReadOnlyDictionary<int, MaterialBase> materialOverridesBySlotIndex,
+        MaterialPropertyBlock propertyOverrides,
+        IReadOnlyDictionary<int, MaterialPropertyBlock> propertyOverridesBySlotIndex,
+        bool castShadows,
+        bool receiveShadows,
+        double uvTime,
+        MaterialUvOffsetOverrides uvOffsetOverrides)
+        => AddMesh(staticModelMesh, world, worldInvertTranspose, materialOverridesBySlotIndex, propertyOverrides,
+            propertyOverridesBySlotIndex, castShadows, receiveShadows, null, MeshRenderLayer.Default, 0, uvTime, uvOffsetOverrides);
+
     internal void AddMesh(
         StaticModelMesh staticModelMesh,
         Matrix world,
@@ -144,7 +165,9 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
         bool receiveShadows,
         StaticModelEffectDraw effectDraw,
         MeshRenderLayer renderLayer,
-        int backgroundPriority)
+        int backgroundPriority,
+        double uvTime = 0.0,
+        MaterialUvOffsetOverrides uvOffsetOverrides = null)
     {
         var submissions = renderLayer == MeshRenderLayer.Background ? _backgroundMeshes : _meshInfos;
         submissions.Add(new MeshInfo
@@ -161,6 +184,8 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
             EffectDraw = effectDraw,
             BackgroundPriority = backgroundPriority,
             SubmissionOrder = _submissionOrder.Next(),
+            UvTime = uvTime,
+            UvOffsetOverrides = uvOffsetOverrides,
         });
     }
 
@@ -498,7 +523,7 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
                     continue;
                 }
 
-                var groupKey = (item.Mesh.VertexBuffer, item.Material, item.EffectiveReceiveShadows);
+                var groupKey = (item.Mesh.VertexBuffer, item.Material, item.EffectiveReceiveShadows, item.UvTransform);
                 if (!_instanceGroups.TryGetValue(groupKey, out var list))
                 {
                     if (_instanceListPoolUsed < _instanceListPool.Count)
@@ -625,6 +650,7 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
             SubmissionIndex = _renderItems.Count,
             SubmissionOrder = info.SubmissionOrder,
             BackgroundPriority = info.BackgroundPriority,
+            UvTransform = ResolveUvTransform(material, info.UvTime, info.UvOffsetOverrides, slot),
         };
         item.SortKey = _order.GenerateKey(item.Queue, item.EffectiveShaderId, material.Id, mesh.VertexBuffer, distance);
         _renderItems.Add(item);
@@ -689,6 +715,21 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
             : null;
     }
 
+    // ADR-0324: the offset set by the game for the slot replaces the animated offset of the material.
+    internal static MaterialUvTransform ResolveUvTransform(
+        MaterialBase material,
+        double uvTime,
+        MaterialUvOffsetOverrides uvOffsetOverrides,
+        int slotIndex)
+    {
+        if (uvOffsetOverrides is not null && uvOffsetOverrides.TryGet(slotIndex, out var offset))
+        {
+            return material.GetUvTransform(offset);
+        }
+
+        return material.GetUvTransform(uvTime);
+    }
+
     private static ShaderFeature ResolveRenderFeatures(MaterialBase material, CompiledMaterial compiledMaterial, StaticModelMesh mesh)
         => RenderFeatureResolver.ResolveForMesh(material, compiledMaterial, mesh);
 
@@ -720,5 +761,7 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
         public int BackgroundPriority;
         /// <summary>When set, the material of every slot is replaced by the effect material of this draw (ADR-0350 P10).</summary>
         public StaticModelEffectDraw EffectDraw;
+        public double UvTime;
+        public MaterialUvOffsetOverrides UvOffsetOverrides;
     }
 }

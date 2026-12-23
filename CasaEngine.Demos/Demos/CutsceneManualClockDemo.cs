@@ -372,7 +372,8 @@ public sealed partial class CutsceneManualClockDemo : Demo
                         Wait = PlayClipWait.None,
                         StartSecondsAddParameter = PhaseParameter,
                     },
-                    new WaitFramesCutsceneActionData { Frames = int.MaxValue },
+                    // Holds the play while the clip loops: no one sends this signal (ADR-0341, ADR-0344).
+                    new WaitSignalCutsceneActionData { Name = "idle.never" },
                 },
             },
         };

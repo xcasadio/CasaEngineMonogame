@@ -35,11 +35,11 @@ public sealed class JumpMove : CharacterExternalMove
         Height = height;
     }
 
-    public Vector3 Start { get; }
+    public Vector3 Start { get; private set; }
 
-    public Vector3 Target { get; }
+    public Vector3 Target { get; private set; }
 
-    public int ArrivalTriangleId { get; }
+    public int ArrivalTriangleId { get; private set; }
 
     public int StepCount { get; }
 
@@ -51,6 +51,20 @@ public sealed class JumpMove : CharacterExternalMove
     private protected override void Begin(CharacterControllerComponent controller, TriangleMeshCollisionField walkMesh, Vector3 position)
     {
         RequireTriangle(walkMesh, ArrivalTriangleId, "arrival of the jump");
+    }
+
+    internal override bool Shift(Vector3 offset, CharacterControllerComponent controller, TriangleMeshCollisionField walkMesh)
+    {
+        var target = Target + offset;
+        if (!controller.TryFindWalkMeshTriangle(target, walkMesh, out var arrivalTriangleId))
+        {
+            return false;
+        }
+
+        Start += offset;
+        Target = target;
+        ArrivalTriangleId = arrivalTriangleId;
+        return true;
     }
 
     internal override void Step(CharacterControllerComponent controller, TriangleMeshCollisionField walkMesh, float elapsedTime)

@@ -112,6 +112,24 @@ public class CharacterControllerSettingsTests
     }
 
     [Fact]
+    public void FieldGroundSelection_DefaultsToAtOrBelowProbe_LoadsByName_Clones_AndRejectsUnknownValues()
+    {
+        Assert.Equal(CharacterFieldGroundSelection.AtOrBelowProbe, new CharacterControllerSettings().FieldGroundSelection);
+
+        var settings = new CharacterControllerSettings();
+        settings.Load(new JObject());
+        Assert.Equal(CharacterFieldGroundSelection.AtOrBelowProbe, settings.FieldGroundSelection);
+
+        settings.Load(new JObject { ["field_ground_selection"] = "NearestToFoot" });
+
+        Assert.Equal(CharacterFieldGroundSelection.NearestToFoot, settings.FieldGroundSelection);
+        Assert.Equal(CharacterFieldGroundSelection.NearestToFoot, settings.Clone().FieldGroundSelection);
+        Assert.Throws<InvalidOperationException>(() => new CharacterControllerSettings().Load(new JObject { ["field_ground_selection"] = "Highest" }));
+        Assert.Throws<InvalidOperationException>(() => new CharacterControllerSettings().Load(new JObject { ["field_ground_selection"] = "1" }));
+        Assert.Throws<InvalidOperationException>(() => new CharacterControllerSettings { FieldGroundSelection = (CharacterFieldGroundSelection)5 }.Validate());
+    }
+
+    [Fact]
     public void Validate_RejectsNegativeMaxFallSpeed()
     {
         var settings = new CharacterControllerSettings

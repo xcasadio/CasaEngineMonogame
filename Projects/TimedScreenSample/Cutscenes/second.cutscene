@@ -8,7 +8,9 @@
     "type": "Sequence",
     "actions": [
       {
-        "type": "FadeScreenFrames",
+        "type": "FadeScreen",
+        "duration_seconds": 0,
+        "blend_mode": "AlphaBlend",
         "from": [
           0,
           0,
@@ -21,16 +23,16 @@
           0,
           255
         ],
-        "frames": 0,
-        "layer": "AboveUI",
-        "blend_mode": "AlphaBlend"
+        "layer": "AboveUI"
       },
       {
         "type": "OpenScreen",
         "target": "SecondScreen"
       },
       {
-        "type": "FadeScreenFrames",
+        "type": "FadeScreen",
+        "duration_seconds": 0.5,
+        "blend_mode": "AlphaBlend",
         "from": [
           0,
           0,
@@ -43,21 +45,21 @@
           0,
           0
         ],
-        "frames": 30,
-        "layer": "AboveUI",
-        "blend_mode": "AlphaBlend"
+        "layer": "AboveUI"
       },
       {
-        "type": "WaitFrames",
-        "frames": 90
+        "type": "Wait",
+        "seconds": 1.5
       },
       {
-        "type": "FadeScreenFrames",
+        "type": "FadeScreen",
+        "duration_seconds": 0.75,
+        "blend_mode": "AlphaBlend",
         "from": [
           0,
           0,
           0,
-          0
+          255
         ],
         "to": [
           0,
@@ -65,13 +67,14 @@
           0,
           255
         ],
-        "frames": 30,
         "layer": "AboveUI",
-        "blend_mode": "AlphaBlend"
+        "wipe_edge": "Left",
+        "wipe_from": 0,
+        "wipe_to": 1
       },
       {
         "type": "ChangeWorld",
-        "target": "FirstWorld.world"
+        "target": "ThirdWorld.world"
       }
     ]
   }

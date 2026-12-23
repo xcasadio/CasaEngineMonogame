@@ -30,7 +30,8 @@ public static class CutsceneTimelineProjection
             or PlayCameraTrackCutsceneActionData
             or PlayVideoCutsceneActionData
             or MoveSpriteCutsceneActionData
-            or PlayClipCutsceneActionData;
+            or PlayClipCutsceneActionData
+            or WaitSignalCutsceneActionData;
     }
 
     /// <summary>True when an action of this type gets an item; false for Sequence, Parallel and At, which have none.</summary>
@@ -179,7 +180,9 @@ public static class CutsceneTimelineProjection
                     return seconds;
                 }
 
+#pragma warning disable CS0618 // ADR-0341: the engine still reads, writes and runs the deprecated frame actions.
                 case WaitFramesCutsceneActionData waitFrames:
+#pragma warning restore CS0618
                 {
                     double seconds = FramesToSeconds(waitFrames.Frames);
                     AddBar(action, CutsceneTimelineRowKind.Flow, null, start, seconds, true, false);
@@ -193,7 +196,9 @@ public static class CutsceneTimelineProjection
                     return seconds;
                 }
 
+#pragma warning disable CS0618 // ADR-0341: the engine still reads, writes and runs the deprecated frame actions.
                 case FadeScreenFramesCutsceneActionData fadeFrames:
+#pragma warning restore CS0618
                 {
                     double seconds = FramesToSeconds(fadeFrames.Frames);
                     AddBar(action, CutsceneTimelineRowKind.Screen, null, start, seconds, true, false);
@@ -257,6 +262,10 @@ public static class CutsceneTimelineProjection
                 case EventCutsceneActionData:
                     AddMarker(action, CutsceneTimelineRowKind.Flow, null, start);
                     return 0;
+
+                // How long the game holds it is only known once played (ADR-0344): a measured bar, like MoveTo.
+                case WaitSignalCutsceneActionData:
+                    return PlaceMeasured(action, CutsceneTimelineRowKind.Flow, null, start, true);
 
                 case ExitOnInputCutsceneActionData:
                     Add(action, CutsceneTimelineItemRole.Action, CutsceneTimelineItemShape.OpenBar, CutsceneTimelineRowKind.WorldAndInput, null, start, 0, CutsceneActionSummary.Describe(action), false, false);

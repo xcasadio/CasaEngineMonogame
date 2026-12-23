@@ -1,0 +1,14 @@
+{
+  "id": "dba0b624-4ac3-4fb6-90a2-5c29b2ee69e5",
+  "name": "entity_shift_speaker",
+  "audio_file_asset_id": "3f8c1b52-9a47-4c6e-a0d5-1e7b24c9f018",
+  "volume": 0.6,
+  "pitch": 0.0,
+  "is_looped": true,
+  "bus_name": "Sfx",
+  "is_streaming": false,
+  "spatial_mode": "Spatial3D",
+  "reference_distance": 2.0,
+  "max_distance": 60.0,
+  "doppler_factor": 1.0
+}

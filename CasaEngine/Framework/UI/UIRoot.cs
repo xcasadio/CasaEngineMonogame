@@ -86,6 +86,7 @@ public sealed class UIRoot : IUIViewRuntime
         Desktop     = new MGDesktop(Runtime);
         _textEngine = CreateFontStashSharpTextEngine(game);
         Desktop.TextEngine = _textEngine;
+        BlockPointerWhileSuspended(Desktop);
         ScreenStack = new ScreenStack(this);
 
         // ADR-0036: the bitmap fonts the game holds reach this text engine by reference, now and while it lives.
@@ -177,6 +178,7 @@ public sealed class UIRoot : IUIViewRuntime
         if (navigationInput != null)
         {
             navigationInput.IsSuspended = screenStack.IsNavigationSuspended;
+            navigationInput.NavigationDirections = screenStack.NavigationDirections;
             navigationInput.Update(gameTime.TotalGameTime);
         }
 
@@ -188,6 +190,32 @@ public sealed class UIRoot : IUIViewRuntime
         // After the screens and between two desktop updates, as MGUI asks: the next Desktop.Update acts on what they
         // left, a button held through the wait being forgotten before the tracker can repeat it (ADR-0081).
         desktop.IsNavigationInputSuspended = screenStack.IsNavigationSuspended;
+    }
+
+    /// <summary>
+    /// Makes the mouse reach nothing while the top screen waits, as the keyboard and the gamepad already do (ADR-0335): a press
+    /// or a wheel turn is marked as handled by the desktop before any window sees it, so it gives no focus, presses no button and
+    /// scrolls nothing. Hovering is left alone. It reads <see cref="MGDesktop.IsNavigationInputSuspended"/>, which
+    /// <see cref="RunFrame"/> sets between two desktop updates, so the mouse stops and starts again on the same frames as the keys.
+    /// Called once per desktop; apart from the constructor so that a test runs it on a headless desktop.
+    /// </summary>
+    /// <param name="desktop">The view's desktop.</param>
+    internal static void BlockPointerWhileSuspended(MGDesktop desktop)
+    {
+        desktop.HighPriorityMouseHandler.PressedInside += (_, e) =>
+        {
+            if (desktop.IsNavigationInputSuspended)
+            {
+                e.SetHandledBy(desktop, false);
+            }
+        };
+        desktop.HighPriorityMouseHandler.Scrolled += (_, e) =>
+        {
+            if (desktop.IsNavigationInputSuspended)
+            {
+                e.SetHandledBy(desktop, false);
+            }
+        };
     }
 
     /// <summary>

@@ -61,13 +61,13 @@ public sealed class LadderMove : CharacterExternalMove
         Speed = speed;
     }
 
-    public Vector3 From { get; }
+    public Vector3 From { get; private set; }
 
-    public int FromTriangleId { get; }
+    public int FromTriangleId { get; private set; }
 
-    public Vector3 To { get; }
+    public Vector3 To { get; private set; }
 
-    public int ToTriangleId { get; }
+    public int ToTriangleId { get; private set; }
 
     public LadderIntentAxis IntentAxis { get; }
 
@@ -88,6 +88,23 @@ public sealed class LadderMove : CharacterExternalMove
         RequireTriangle(walkMesh, ToTriangleId, "second end of the ladder");
         var axis = To - From;
         Parameter = MathHelper.Clamp(Vector3.Dot(position - From, axis) / (Length * Length), 0f, 1f);
+    }
+
+    internal override bool Shift(Vector3 offset, CharacterControllerComponent controller, TriangleMeshCollisionField walkMesh)
+    {
+        var from = From + offset;
+        var to = To + offset;
+        if (!controller.TryFindWalkMeshTriangle(from, walkMesh, out var fromTriangleId)
+            || !controller.TryFindWalkMeshTriangle(to, walkMesh, out var toTriangleId))
+        {
+            return false;
+        }
+
+        From = from;
+        To = to;
+        FromTriangleId = fromTriangleId;
+        ToTriangleId = toTriangleId;
+        return true;
     }
 
     internal override void Step(CharacterControllerComponent controller, TriangleMeshCollisionField walkMesh, float elapsedTime)

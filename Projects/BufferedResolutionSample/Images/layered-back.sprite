@@ -1,0 +1,17 @@
+{
+  "id": "caa53452-384c-4624-a718-da72b81bbb69",
+  "name": "layered-back",
+  "sprite_sheet_asset_id": "64ad075c-f35b-406e-8bff-b5289c3582ed",
+  "location": {
+    "x": 0,
+    "y": 0,
+    "w": 320,
+    "h": 240
+  },
+  "hotspot": {
+    "x": 160,
+    "y": 120
+  },
+  "collisions": [],
+  "sockets": []
+}

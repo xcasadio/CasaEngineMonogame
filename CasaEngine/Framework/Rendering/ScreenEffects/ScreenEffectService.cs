@@ -61,6 +61,15 @@ public sealed class ScreenEffectService
     public bool IsFading => _isFading;
 
     /// <summary>
+    /// A number that changes each time the overlay is set or a ramp is started or cancelled: every call of
+    /// <see cref="StartFade(byte,byte,byte,byte,byte,byte,byte,byte,float,SpriteBlendMode)"/>, <see cref="StartFadeFrames(byte,byte,byte,byte,byte,byte,byte,byte,int,SpriteBlendMode)"/>,
+    /// <see cref="SetOverlay(byte,byte,byte,byte,SpriteBlendMode)"/> and <see cref="Clear"/>, of any overload, increments it
+    /// (ADR-0340). A caller that noted it when it started a ramp knows the ramp is still its own while it has not changed:
+    /// the ramp is over when <see cref="IsFading"/> is false, or replaced when this number changed.
+    /// </summary>
+    public int RampSerial { get; private set; }
+
+    /// <summary>
     /// Where the overlay draws relative to the composed UI. Defaults to
     /// <see cref="ScreenEffectLayer.BelowUI"/>, the behaviour every existing consumer already gets,
     /// so setting this has no effect until something reads it (decision D1 of the above-UI screen
@@ -72,19 +81,37 @@ public sealed class ScreenEffectService
 
     /// <summary>
     /// Part of the view the overlay covers, from 0 (nothing) to 1 (the whole view, the default),
-    /// anchored to <see cref="WipeEdge"/>. Only the wipe overload of <see cref="StartFadeFrames(byte,byte,byte,byte,byte,byte,byte,byte,int,SpriteBlendMode,ScreenWipeEdge,float,float)"/>
-    /// sets it below 1; every other way of setting the overlay resets it to 1.
+    /// anchored to <see cref="WipeEdge"/>. Only the wipe overloads of <see cref="StartFadeFrames(byte,byte,byte,byte,byte,byte,byte,byte,int,SpriteBlendMode,ScreenWipeEdge,float,float)"/>
+    /// and <see cref="StartFade(byte,byte,byte,byte,byte,byte,byte,byte,float,SpriteBlendMode,ScreenWipeEdge,float,float)"/>
+    /// set it below 1; every other way of setting the overlay resets it to 1.
     /// </summary>
     public float Coverage { get; private set; } = 1f;
 
-    /// <summary>The edge of the view the covered part is anchored to. Meaningless while <see cref="Coverage"/> is 1.</summary>
+    /// <summary>The edge of the view the covered part is anchored to. Meaningless while <see cref="Coverage"/> is 1 or a <see cref="Mask"/> is set.</summary>
     public ScreenWipeEdge WipeEdge { get; private set; } = ScreenWipeEdge.Left;
+
+    /// <summary>
+    /// The mask the overlay covers the view through, or null (ADR-0343). Set only by the mask overload of
+    /// <see cref="StartFade(byte,byte,byte,byte,byte,byte,byte,byte,float,SpriteBlendMode,ScreenTransitionMask,float,float,float,bool)"/>;
+    /// every other way of setting the overlay, and <see cref="Clear"/>, removes it. While it is set, the overlay is stretched
+    /// over the whole view and <see cref="Coverage"/> is the advance of the mask: each pixel shows the overlay alpha times
+    /// <see cref="ScreenTransitionMask.Cover"/>. A mask ramp that arrives at a coverage of 1 removes the mask: the whole view is
+    /// covered, which the plain overlay draws without the texture. The service does not own the texture of the mask.
+    /// </summary>
+    public ScreenTransitionMask Mask { get; private set; }
+
+    /// <summary>The width of the soft edge of <see cref="Mask"/>, in grey levels from 0 to 1.</summary>
+    public float MaskSoftness { get; private set; }
+
+    /// <summary>True when <see cref="Mask"/> covers its lighter pixels first.</summary>
+    public bool MaskInvert { get; private set; }
 
     /// <summary>
     /// The rectangle of a <paramref name="width"/> by <paramref name="height"/> view the overlay
     /// covers, in pixels, with x to the right and y down from the top-left corner. Its extent along
     /// the swept axis is <see cref="Coverage"/> times the view size, rounded to the nearest pixel, and
-    /// it touches <see cref="WipeEdge"/>. Returns false, with an empty rectangle, when it covers nothing.
+    /// it touches <see cref="WipeEdge"/>. Returns false, with an empty rectangle, when it covers nothing. While a
+    /// <see cref="Mask"/> is set, the rectangle is the whole view: the mask decides which pixels show the overlay.
     /// </summary>
     public bool GetCoveredArea(int width, int height, out int x, out int y, out int coveredWidth, out int coveredHeight)
     {
@@ -93,7 +120,7 @@ public sealed class ScreenEffectService
         coveredWidth = Math.Max(width, 0);
         coveredHeight = Math.Max(height, 0);
 
-        if (Coverage < 1f)
+        if (Coverage < 1f && Mask == null)
         {
             switch (WipeEdge)
             {
@@ -144,6 +171,14 @@ public sealed class ScreenEffectService
         Coverage = 1f;
         _coverageFrom = 1f;
         _coverageTo = 1f;
+        ClearMask();
+    }
+
+    private void ClearMask()
+    {
+        Mask = null;
+        MaskSoftness = 0f;
+        MaskInvert = false;
     }
 
     /// <summary>
@@ -170,16 +205,19 @@ public sealed class ScreenEffectService
         Active = true;
         _isFading = false;
         ResetCoverage();
+        RampSerial++;
     }
 
     /// <summary>Deactivates the overlay: nothing is submitted until <see cref="SetOverlay"/> or
-    /// <see cref="StartFade"/> is called again. Like <see cref="Layer"/> and the colour channels,
+    /// <see cref="StartFade"/> is called again, and removes the <see cref="Mask"/>. Like <see cref="Layer"/> and the colour channels,
     /// <see cref="A"/> is a rendering setting the overlay carries between activations, not fade
     /// state, so it is deliberately left untouched here.</summary>
     public void Clear()
     {
+        ClearMask();
         Active = false;
         _isFading = false;
+        RampSerial++;
     }
 
     /// <summary>
@@ -210,9 +248,80 @@ public sealed class ScreenEffectService
     /// </summary>
     public void StartFade(byte fromR, byte fromG, byte fromB, byte fromA, byte toR, byte toG, byte toB, byte toA, float durationSeconds, SpriteBlendMode blend)
     {
+        ResetCoverage();
+        StartSecondsRamp(fromR, fromG, fromB, fromA, toR, toG, toB, toA, durationSeconds, blend);
+    }
+
+    /// <summary>
+    /// The seconds ramp of <see cref="StartFade(byte,byte,byte,byte,byte,byte,byte,byte,float,SpriteBlendMode)"/>, with the
+    /// covered part of the view (<see cref="Coverage"/>) ramped as well, from <paramref name="fromCoverage"/> to
+    /// <paramref name="toCoverage"/>, anchored to <paramref name="edge"/>: the wipe of ADR-0172 over seconds (ADR-0340). The
+    /// coverage follows the progress of the ramp, without rounding, and the arrival sets the exact target. A duration of zero
+    /// (or NaN) applies the target colour and coverage immediately.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">A coverage is outside 0..1 or NaN, or the edge is not a <see cref="ScreenWipeEdge"/>.</exception>
+    public void StartFade(byte fromR, byte fromG, byte fromB, byte fromA, byte toR, byte toG, byte toB, byte toA, float durationSeconds, SpriteBlendMode blend, ScreenWipeEdge edge, float fromCoverage, float toCoverage)
+    {
+        ValidateWipe(edge, fromCoverage, toCoverage);
+
+        ClearMask();
+        WipeEdge = edge;
+        _coverageFrom = fromCoverage;
+        _coverageTo = toCoverage;
+        Coverage = durationSeconds <= 0f || float.IsNaN(durationSeconds) ? toCoverage : fromCoverage;
+        StartSecondsRamp(fromR, fromG, fromB, fromA, toR, toG, toB, toA, durationSeconds, blend);
+    }
+
+    /// <summary>
+    /// The seconds ramp of <see cref="StartFade(byte,byte,byte,byte,byte,byte,byte,byte,float,SpriteBlendMode)"/>, drawn
+    /// through <paramref name="mask"/> stretched over the whole view (ADR-0343): <see cref="Coverage"/>, the advance of the
+    /// mask, ramps from <paramref name="fromCoverage"/> to <paramref name="toCoverage"/> with the colour, 0 covering nothing
+    /// and 1 the whole view. <paramref name="softness"/> is the width of the soft edge in grey levels; with
+    /// <paramref name="invert"/> the lighter pixels are covered first. <see cref="IsFading"/> is true during the ramp. The
+    /// arrival sets the exact target, and a duration of zero (or NaN) applies the target colour and coverage immediately. The
+    /// mask stays until another way of setting the overlay, or <see cref="Clear"/>, removes it, or until the ramp arrives at a
+    /// coverage of 1: the whole view is then covered and the mask is removed, so that the covered view no longer depends on
+    /// its texture.
+    /// </summary>
+    /// <exception cref="ArgumentNullException"><paramref name="mask"/> is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A coverage or the softness is outside 0..1 or NaN.</exception>
+    public void StartFade(byte fromR, byte fromG, byte fromB, byte fromA, byte toR, byte toG, byte toB, byte toA, float durationSeconds, SpriteBlendMode blend, ScreenTransitionMask mask, float fromCoverage, float toCoverage, float softness, bool invert)
+    {
+        ArgumentNullException.ThrowIfNull(mask);
+        ValidateCoverage(fromCoverage, nameof(fromCoverage));
+        ValidateCoverage(toCoverage, nameof(toCoverage));
+        if (!ScreenTransitionMask.IsValidSoftness(softness))
+        {
+            throw new ArgumentOutOfRangeException(nameof(softness), softness, "A mask softness is a number from 0 to 1.");
+        }
+
+        Mask = mask;
+        MaskSoftness = softness;
+        MaskInvert = invert;
+        _coverageFrom = fromCoverage;
+        _coverageTo = toCoverage;
+        Coverage = durationSeconds <= 0f || float.IsNaN(durationSeconds) ? toCoverage : fromCoverage;
+        StartSecondsRamp(fromR, fromG, fromB, fromA, toR, toG, toB, toA, durationSeconds, blend);
+        if (!_isFading)
+        {
+            DropMaskAtFullCoverage();
+        }
+    }
+
+    // A mask ramp that has arrived at a coverage of 1 covers the whole view: the plain overlay draws it.
+    private void DropMaskAtFullCoverage()
+    {
+        if (Mask != null && Coverage >= 1f)
+        {
+            ClearMask();
+        }
+    }
+
+    private void StartSecondsRamp(byte fromR, byte fromG, byte fromB, byte fromA, byte toR, byte toG, byte toB, byte toA, float durationSeconds, SpriteBlendMode blend)
+    {
         Blend = blend;
         Active = true;
-        ResetCoverage();
+        RampSerial++;
 
         if (durationSeconds <= 0f || float.IsNaN(durationSeconds))
         {
@@ -243,6 +352,25 @@ public sealed class ScreenEffectService
         _isFading = true;
     }
 
+    private static void ValidateWipe(ScreenWipeEdge edge, float fromCoverage, float toCoverage)
+    {
+        if (!Enum.IsDefined(edge))
+        {
+            throw new ArgumentOutOfRangeException(nameof(edge), edge, "The wipe edge is not a ScreenWipeEdge.");
+        }
+
+        ValidateCoverage(fromCoverage, nameof(fromCoverage));
+        ValidateCoverage(toCoverage, nameof(toCoverage));
+    }
+
+    private static void ValidateCoverage(float coverage, string name)
+    {
+        if (!IsValidCoverage(coverage))
+        {
+            throw new ArgumentOutOfRangeException(name, coverage, "A coverage is a number from 0 to 1.");
+        }
+    }
+
     /// <summary>
     /// Ramps the overlay colour and opacity from <paramref name="fromR"/>/<paramref name="fromG"/>/
     /// <paramref name="fromB"/>/<paramref name="fromA"/> to <paramref name="toR"/>/
@@ -255,6 +383,7 @@ public sealed class ScreenEffectService
     /// started. <see cref="StartFade(byte,byte,byte,byte,byte,byte,byte,byte,float,SpriteBlendMode)"/>,
     /// <see cref="SetOverlay(byte,byte,byte,byte,SpriteBlendMode)"/> and <see cref="Clear"/> cancel it.
     /// </summary>
+    [Obsolete("A frame has no fixed duration. Use StartFade with a duration in seconds (frames / rate). See docs/decisions/0341-frame-counted-cutscene-and-fade-apis-are-deprecated.md.")]
     public void StartFadeFrames(byte fromR, byte fromG, byte fromB, byte fromA, byte toR, byte toG, byte toB, byte toA, int frames, SpriteBlendMode blend)
     {
         StartFadeFrames(fromR, fromG, fromB, fromA, toR, toG, toB, toA, frames, blend, ScreenWipeEdge.Left, 1f, 1f);
@@ -269,25 +398,15 @@ public sealed class ScreenEffectService
     /// less applies the target coverage immediately.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">A coverage is outside 0..1 or NaN, or the edge is not a <see cref="ScreenWipeEdge"/>.</exception>
+    [Obsolete("A frame has no fixed duration. Use the wipe overload of StartFade with a duration in seconds (frames / rate). See docs/decisions/0341-frame-counted-cutscene-and-fade-apis-are-deprecated.md.")]
     public void StartFadeFrames(byte fromR, byte fromG, byte fromB, byte fromA, byte toR, byte toG, byte toB, byte toA, int frames, SpriteBlendMode blend, ScreenWipeEdge edge, float fromCoverage, float toCoverage)
     {
-        if (!Enum.IsDefined(edge))
-        {
-            throw new ArgumentOutOfRangeException(nameof(edge), edge, "The wipe edge is not a ScreenWipeEdge.");
-        }
+        ValidateWipe(edge, fromCoverage, toCoverage);
 
-        if (!IsValidCoverage(fromCoverage))
-        {
-            throw new ArgumentOutOfRangeException(nameof(fromCoverage), fromCoverage, "A coverage is a number from 0 to 1.");
-        }
-
-        if (!IsValidCoverage(toCoverage))
-        {
-            throw new ArgumentOutOfRangeException(nameof(toCoverage), toCoverage, "A coverage is a number from 0 to 1.");
-        }
-
+        ClearMask();
         Blend = blend;
         Active = true;
+        RampSerial++;
         WipeEdge = edge;
         _coverageFrom = fromCoverage;
         _coverageTo = toCoverage;
@@ -359,6 +478,7 @@ public sealed class ScreenEffectService
         if (progress >= 1f)
         {
             _isFading = false;
+            DropMaskAtFullCoverage();
         }
     }
 

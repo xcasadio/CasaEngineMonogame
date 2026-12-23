@@ -54,9 +54,9 @@ public class WorldStartupCutsceneTests
         return node;
     }
 
-    private static CutsceneAsset ValidAsset(int frames)
+    private static CutsceneAsset ValidAsset(float seconds)
     {
-        return new CutsceneAsset { RootAction = new WaitFramesCutsceneActionData { Frames = frames } };
+        return new CutsceneAsset { RootAction = new WaitCutsceneActionData { Seconds = seconds } };
     }
 
     private static World NewWorld(CutsceneAsset asset, GameplayExecutionPolicy policy)
@@ -187,7 +187,7 @@ public class WorldStartupCutsceneTests
     [Fact]
     public void BeginPlay_WithAnInvalidCutscene_DoesNotThrow_LogsOnce_AndTheDirectorIsInvalid()
     {
-        var invalid = new CutsceneAsset { RootAction = new WaitFramesCutsceneActionData { Frames = -1 } };
+        var invalid = new CutsceneAsset { RootAction = new WaitCutsceneActionData { Seconds = -1f } };
         var world = NewWorld(invalid, GameplayExecutionPolicies.Runtime);
         world.StartupCutsceneAssetId = CutsceneId;
 
@@ -205,7 +205,7 @@ public class WorldStartupCutsceneTests
         Assert.Equal(CutsceneRuntimeState.Invalid, world.CutsceneDirector.GetDebugSnapshot().State);
         var error = Assert.Single(logger.Errors);
         Assert.Contains("Startup", error);
-        Assert.Contains("Frames", error, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Wait.seconds", error, StringComparison.Ordinal);
     }
 
     [Fact]
