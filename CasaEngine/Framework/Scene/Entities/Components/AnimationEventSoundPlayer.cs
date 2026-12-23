@@ -13,6 +13,8 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 /// <para/>
 /// In one flush an event plays at most once and, within a group, only the last queued sound starts; starting a sound of a
 /// group stops the voice the previous sound of that group started on this player. Followed voices are moved at each flush.
+/// A sound with surfaces plays the entry of the surface tag under the entity, read once per flush, or its default sound
+/// (ADR-0418, ADR-0419).
 /// The buffers are sized from the clips of the runtime when the player is made, and only grow if a clip outside them plays.
 /// </summary>
 internal sealed class AnimationEventSoundPlayer
@@ -148,9 +150,19 @@ internal sealed class AnimationEventSoundPlayer
             return;
         }
 
+        // ADR-0419: the ground is read once per flush, and only when a queued sound depends on it.
+        var surfaceRead = false;
+        string surfaceTag = null;
         for (var index = 0; index < _pendingCount; index++)
         {
-            Play(component, world, audioService, _pending[index]);
+            var sound = _pending[index];
+            if (!surfaceRead && sound.Surfaces is { Count: > 0 })
+            {
+                surfaceTag = EntityGroundSurface.GetSurfaceTag(owner);
+                surfaceRead = true;
+            }
+
+            Play(component, world, audioService, sound, surfaceTag);
         }
 
         ClearPending();
@@ -168,10 +180,20 @@ internal sealed class AnimationEventSoundPlayer
         _preloadedService = audioService;
         for (var index = 0; index < _distinctSounds.Length; index++)
         {
-            var soundAsset = _distinctSounds[index].SoundAsset;
-            if (soundAsset != null)
+            var sound = _distinctSounds[index];
+            if (sound.SoundAsset != null)
             {
-                audioService.PreloadSound(soundAsset);
+                audioService.PreloadSound(sound.SoundAsset);
+            }
+
+            var surfaces = sound.Surfaces;
+            for (var surfaceIndex = 0; surfaceIndex < (surfaces?.Count ?? 0); surfaceIndex++)
+            {
+                var surfaceSound = surfaces[surfaceIndex]?.SoundAsset;
+                if (surfaceSound != null)
+                {
+                    audioService.PreloadSound(surfaceSound);
+                }
             }
         }
     }
@@ -208,9 +230,9 @@ internal sealed class AnimationEventSoundPlayer
         }
     }
 
-    private void Play(SkinnedMeshComponent component, GameWorld world, AudioService audioService, AnimationEventSound sound)
+    private void Play(SkinnedMeshComponent component, GameWorld world, AudioService audioService, AnimationEventSound sound, string surfaceTag)
     {
-        var soundAsset = sound.SoundAsset;
+        var soundAsset = SelectSoundAsset(sound, surfaceTag);
         if (soundAsset == null)
         {
             return;
@@ -250,6 +272,28 @@ internal sealed class AnimationEventSoundPlayer
         {
             AddFollowedVoice(voice, joint);
         }
+    }
+
+    /// <summary>
+    /// The <c>.sound</c> to play (ADR-0418): the one of the entry whose surface equals <paramref name="surfaceTag"/> without
+    /// case, which may be null when it was not loaded, otherwise the default sound.
+    /// </summary>
+    private static SoundAsset SelectSoundAsset(AnimationEventSound sound, string surfaceTag)
+    {
+        var surfaces = sound.Surfaces;
+        if (surfaceTag != null && surfaces != null)
+        {
+            for (var index = 0; index < surfaces.Count; index++)
+            {
+                var surface = surfaces[index];
+                if (surface != null && string.Equals(surface.Surface, surfaceTag, StringComparison.OrdinalIgnoreCase))
+                {
+                    return surface.SoundAsset;
+                }
+            }
+        }
+
+        return sound.SoundAsset;
     }
 
     /// <summary>
