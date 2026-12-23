@@ -5,7 +5,7 @@
 > **Summary:** How to declare an attach point (an empty named node of the glTF under a bone), how the editor viewports draw the bones and the points of skinned models, and how the `bone` fields of cutscene actions and visual effects list them.
 > **Code:** `CasaEngine.Editor/Runtime/Overlays/EditorJointOverlayCollector.cs`, `EditorJointWireOverlayRenderer.cs`, `WorldViewportPanel`, `CasaEngine.EditorServices/Cutscenes/PreviewJointLookup.cs`, `CutsceneJointChoices.cs`, `CasaEngine.Editor/Controls/CutsceneDetailsPanel.cs`, `VisualEffectAssetInspectorPanel.cs`, `VisualEffectPreviewViewport.cs`
 
-Decision: [ADR-0354](../decisions/0354-editor-shows-and-lists-model-joints.md).
+Decision: [ADR-0380](../decisions/0380-editor-shows-and-lists-model-joints.md).
 
 ## Attach points
 
@@ -32,7 +32,7 @@ The sample `Projects/SkinnedAnimationSample` has a rig with a point `tip_socket`
 | Point | Yellow | Three short axes (0.1 world units) along its own axes |
 | Joint the selection cites | Magenta | A cross of 0.4 world units, plus the segment to its parent for a bone |
 
-- The overlay reads the logical pose of each mesh (the pose the actions read) placed by its world matrix. When the drawing is interpolated (ADR-0323), the joints may lag the drawn skin by at most one step.
+- The overlay reads the logical pose of each mesh (the pose the actions read) placed by its world matrix. When the drawing is interpolated (ADR-0349), the joints may lag the drawn skin by at most one step.
 - **Highlight.** The joints that the selected cutscene action cites (its `bone` fields), or that the selected `.vfx` element cites (its anchor and its initial velocity frame), are drawn in magenta, **even with the button off**. A joint is highlighted only while its mesh is in the world the view shows.
 - During Play, only a view that shows the editor overlays draws the joints. A preview without the editor overlay pass (the cutscene preview) draws them after the interface pass.
 - No text label is drawn in 3D: the name of a joint is read in the `bone` list.

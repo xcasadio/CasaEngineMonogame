@@ -14,7 +14,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Particles;
 
-/// <summary>The additions of ADR-0324 P9 to the particles: a seed, random flips, a camera offset, playback driven by the owner.</summary>
+/// <summary>The additions of ADR-0350 P9 to the particles: a seed, random flips, a camera offset, playback driven by the owner.</summary>
 public class ParticleEffectAdditionsTests
 {
     [Fact]
@@ -327,7 +327,7 @@ public class ParticleEffectAdditionsTests
             Assert.Null(emitter["flip"]);
             Assert.Null(emitter["renderer"]!["camera_offset"]);
 
-            // Nor the keys of ADR-0329.
+            // Nor the keys of ADR-0355.
             Assert.Null(emitter["shape"]!["arc_degrees"]);
             Assert.Null(emitter["shape"]!["rotation_degrees"]);
             Assert.Null(emitter["shape"]!["direction_from_angle"]);

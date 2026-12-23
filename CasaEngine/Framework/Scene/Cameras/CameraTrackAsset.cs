@@ -15,7 +15,7 @@ public enum CameraTrackInterpolation
     Linear,
 
     /// <summary>
-    /// Cubic Hermite curves between the keys (ADR-0321): position, field of view and depth range follow the tangents of the
+    /// Cubic Hermite curves between the keys (ADR-0347): position, field of view and depth range follow the tangents of the
     /// keys, given or computed (Catmull-Rom); the rotation follows a spherical cubic (SQUAD) through control quaternions,
     /// given or computed.
     /// </summary>
@@ -76,7 +76,7 @@ public readonly struct CameraTrackKey
 /// must. Before the first key the track has no pose; after the last it keeps the last. Every invalid field is reported by an
 /// <see cref="InvalidDataException"/> that names the asset, the key index when there is one, and the field.
 /// <para/>
-/// With <c>interpolation</c> <c>hermite</c> (ADR-0321), each key may also give tangents, in units per frame:
+/// With <c>interpolation</c> <c>hermite</c> (ADR-0347), each key may also give tangents, in units per frame:
 /// <c>position_in_tangent</c> and <c>position_out_tangent</c> [x, y, z], <c>field_of_view_in_tangent</c> and
 /// <c>field_of_view_out_tangent</c>, and with a depth range <c>near_plane_in_tangent</c>, <c>near_plane_out_tangent</c>,
 /// <c>far_plane_in_tangent</c> and <c>far_plane_out_tangent</c>; and the control quaternions of its rotation,
@@ -461,7 +461,7 @@ public sealed class CameraTrackAsset
     }
 
     /// <summary>
-    /// Gives the pose at a fractional <paramref name="frame"/>, a time between two pictures (ADR-0323 D7): a
+    /// Gives the pose at a fractional <paramref name="frame"/>, a time between two pictures (ADR-0349 D7): a
     /// <see cref="CameraTrackInterpolation.Step"/> track gives the last key at or before it, as
     /// <see cref="TrySample(int, out CameraTrackPose)"/> does for its whole part; a linear track blends the two keys around it
     /// at the exact fraction. On a whole frame it gives what <see cref="TrySample(int, out CameraTrackPose)"/> gives. False,

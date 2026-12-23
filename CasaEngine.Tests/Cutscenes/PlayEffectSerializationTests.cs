@@ -6,7 +6,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Cutscenes;
 
-/// <summary>The <c>PlayEffect</c> action (ADR-0324 P7): its file format and its validation.</summary>
+/// <summary>The <c>PlayEffect</c> action (ADR-0350 P7): its file format and its validation.</summary>
 public sealed class PlayEffectSerializationTests
 {
     private static readonly Guid EffectId = Guid.Parse("aaaaaaaa-1111-2222-3333-444444444444");

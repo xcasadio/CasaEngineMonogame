@@ -20,7 +20,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Rendering;
 
 /// <summary>
-/// ADR-0323: the draw paths that read a transform without going through the world matrices of a scene component follow the
+/// ADR-0349: the draw paths that read a transform without going through the world matrices of a scene component follow the
 /// drawn state too, the cameras recompute their view inside and outside the render scope, and an entity that places itself
 /// from the logic position is refused.
 /// </summary>

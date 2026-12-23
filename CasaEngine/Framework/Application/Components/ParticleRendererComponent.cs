@@ -106,7 +106,7 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
     }
 
     /// <summary>
-    /// Submits a quad whose four corners, texture coordinates and colours are given (ADR-0353), sorted and batched with the other
+    /// Submits a quad whose four corners, texture coordinates and colours are given (ADR-0379), sorted and batched with the other
     /// packets by the values of <paramref name="packet"/>; its size, rotation, pivot, flipbook and colour are not read. Without a
     /// texture it is drawn white. Allocates nothing within the capacity reserved with <see cref="ReserveExplicitQuads"/>.
     /// </summary>
@@ -469,7 +469,7 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
             && left.TextureAssetId == right.TextureAssetId
             && UsesWhiteTexture(left) == UsesWhiteTexture(right);
 
-    // An explicit quad without a texture is drawn white (ADR-0353); a billboard without a texture keeps the fallback texture.
+    // An explicit quad without a texture is drawn white (ADR-0379); a billboard without a texture keeps the fallback texture.
     private static bool UsesWhiteTexture(in ParticleRenderPacket packet)
         => packet.ExplicitQuadIndex >= 0 && packet.TextureAssetId == Guid.Empty;
 

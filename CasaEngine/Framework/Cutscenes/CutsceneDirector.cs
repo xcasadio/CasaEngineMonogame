@@ -37,20 +37,20 @@ public sealed class CutsceneDirector
     private long _manualStepIndex;
     private bool _isStepping;
 
-    // The camera tracks this director poses at its steps (ADR-0325): one entry per driven play, kept and reused.
+    // The camera tracks this director poses at its steps (ADR-0351): one entry per driven play, kept and reused.
     private readonly List<DrivenCameraTrack> _drivenCameraTracks = [];
 
-    // The camera shots this director poses (ADR-0328): one per camera, kept and reused. A pass is one pose of all of them.
+    // The camera shots this director poses (ADR-0354): one per camera, kept and reused. A pass is one pose of all of them.
     private readonly List<CameraShotRuntime> _cameraShots = [];
     private long _shotTick;
     private float _lastShotDelta;
 
-    // The visual effects this director advances (ADR-0324 P8): the ones a PlayEffect action started, which belong to the play,
+    // The visual effects this director advances (ADR-0350 P8): the ones a PlayEffect action started, which belong to the play,
     // and the ones PlayEffect(...) started, which do not. Kept and reused; ended effects leave it at the end of the phase.
     private readonly List<VisualEffectRuntime> _effects = [];
 
     // The mesh and particles elements drawn on a render clock whose logic ended, kept until their last step was drawn
-    // (ADR-0351). Not seen by EffectCount nor IsEffectPlaying; its capacity is reserved when an effect starts.
+    // (ADR-0377). Not seen by EffectCount nor IsEffectPlaying; its capacity is reserved when an effect starts.
     private readonly List<EffectElementRenderState> _drawnEndedElements = [];
     private int _nextEffectId;
     private bool _effectPhaseDone = true;
@@ -99,7 +99,7 @@ public sealed class CutsceneDirector
     private bool _renderDetachPending;
 
     /// <summary>
-    /// The clock on which the entities this director poses are drawn interpolated (ADR-0323), or null (the default) to draw
+    /// The clock on which the entities this director poses are drawn interpolated (ADR-0349), or null (the default) to draw
     /// them at their steps. The root of an entity is attached to it before the director first writes its transform or poses
     /// its clip, unless it is already attached to a clock or cannot be drawn interpolated (a warning is logged once per
     /// play then). The roots the director attached are detached at the first <see cref="Step"/> after the end of a play
@@ -110,7 +110,7 @@ public sealed class CutsceneDirector
     /// is posed as without a clock. The director does not validate the steps: the game commits the clock once per frame of
     /// its logic in which steps ran, after all the <see cref="Step"/> calls of that frame. A gesture of no duration on an
     /// entity of this clock is a placement: its transform is drawn at the new place without interpolating the jump. So is the
-    /// first pose of a camera track this director drives (ADR-0325 P7), for a camera its owner attached to this clock: the
+    /// first pose of a camera track this director drives (ADR-0351 P7), for a camera its owner attached to this clock: the
     /// director never attaches a camera.
     /// </summary>
     /// <exception cref="InvalidOperationException">Set on a director the world advances.</exception>
@@ -133,7 +133,7 @@ public sealed class CutsceneDirector
         }
     }
 
-    // Detaches the roots this director attached and that are still on its clock (ADR-0323); also called by the world when
+    // Detaches the roots this director attached and that are still on its clock (ADR-0349); also called by the world when
     // it releases the director, whose play may have ended before.
     internal void DetachRenderAttachedRoots()
     {
@@ -188,7 +188,7 @@ public sealed class CutsceneDirector
 
     /// <summary>
     /// Advances a director on a game-driven clock by one step (ADR-0304): its coroutines run once with a delta of
-    /// 1 / <see cref="StepsPerSecond"/>, then the camera tracks it drives are posed (ADR-0325), then the play clock counts
+    /// 1 / <see cref="StepsPerSecond"/>, then the camera tracks it drives are posed (ADR-0351), then the play clock counts
     /// the step, if the same play is still running. The camera tracks are posed after every action of the step, whatever the
     /// order of the branches, so that a camera that follows a bone reads the bone of this step. The time of the play is the
     /// step count divided by the rate, so that it never drifts. Exceptions of the coroutines follow
@@ -623,7 +623,7 @@ public sealed class CutsceneDirector
     /// Why an action cannot run on a game-driven clock (ADR-0304 P4), or null when it can: its effect follows the world's
     /// time or the world's frames, which the director's steps do not drive. PlaySound, PlayMusic and StopMusic only start
     /// something at a step and are allowed; FadeMusic follows the steps of the director. PlayCameraTrack is allowed: the
-    /// director poses its track at each step (ADR-0325). StartCameraTrack is not: the track it starts outlives the cutscene.
+    /// director poses its track at each step (ADR-0351). StartCameraTrack is not: the track it starts outlives the cutscene.
     /// </summary>
     internal static string GetWorldTimeReason(CutsceneActionData action) => action switch
     {
@@ -788,7 +788,7 @@ public sealed class CutsceneDirector
     internal bool IsReleased { get; set; }
 
     /// <summary>
-    /// Starts a camera track this director poses at each of its steps (ADR-0325), for a PlayCameraTrack action of the play
+    /// Starts a camera track this director poses at each of its steps (ADR-0351), for a PlayCameraTrack action of the play
     /// identified by <paramref name="playToken"/>: the first picture is posed at the end of this very step, by
     /// <see cref="Step"/>. A track that cannot start (see <see cref="CameraTrackComponent"/>) is not kept: it is already ended.
     /// </summary>
@@ -807,7 +807,7 @@ public sealed class CutsceneDirector
     }
 
     /// <summary>
-    /// The phase of <see cref="Step"/> that poses the camera tracks this director drives (ADR-0325 P1): after the update of the
+    /// The phase of <see cref="Step"/> that poses the camera tracks this director drives (ADR-0351 P1): after the update of the
     /// coroutines, so after every PlayClip and MoveBy of the step, and before the play clock counts the step. A track whose
     /// play ended, was stopped or taken over by another play, whose entity left the world, or whose director play stopped or
     /// was replaced, is dropped without a pose. Allocates nothing.
@@ -844,7 +844,7 @@ public sealed class CutsceneDirector
     private float ShotDelta => IsManualClock ? 1f / StepsPerSecond : _lastShotDelta;
 
     /// <summary>
-    /// Starts the points of a camera shot (ADR-0328) for the action of the play identified by <paramref name="playToken"/>: they
+    /// Starts the points of a camera shot (ADR-0354) for the action of the play identified by <paramref name="playToken"/>: they
     /// replace the live points of the camera, starting from their values at this step, or join the shot of the camera. A track
     /// that plays on the camera is stopped (P8); a later play of a track on it ends the shot.
     /// </summary>
@@ -890,7 +890,7 @@ public sealed class CutsceneDirector
     }
 
     /// <summary>
-    /// True when the camera has a live shot of the play <paramref name="playToken"/> with a focus point (ADR-0360 P1): the
+    /// True when the camera has a live shot of the play <paramref name="playToken"/> with a focus point (ADR-0386 P1): the
     /// centre a new relative eye of that play turns around.
     /// </summary>
     internal bool HasLiveCameraShotFocus(PerspectiveCameraComponent camera, int playToken)
@@ -908,7 +908,7 @@ public sealed class CutsceneDirector
     }
 
     /// <summary>
-    /// The phase that poses the camera shots (ADR-0328 P7): at the end of <see cref="Step"/> after the camera tracks, and for a
+    /// The phase that poses the camera shots (ADR-0354 P7): at the end of <see cref="Step"/> after the camera tracks, and for a
     /// director the world advances at the end of the update of the world, by <c>WorldRuntimeSystems.PoseCameraShots</c>. A shot
     /// whose play ended, was stopped or replaced, whose camera left the world, or that a camera track took over, is dropped
     /// without a pose. Allocates nothing.
@@ -950,7 +950,7 @@ public sealed class CutsceneDirector
     }
 
     /// <summary>
-    /// The phase that advances the visual effects (ADR-0324 P8), after the camera shots: at the end of <see cref="Step"/> on a
+    /// The phase that advances the visual effects (ADR-0350 P8), after the camera shots: at the end of <see cref="Step"/> on a
     /// game-driven clock, one step for each effect, and for a director the world advances at the end of the update of the world,
     /// by <c>WorldRuntimeSystems.PoseCameraShots</c>, by the time of that update. An effect started during the coroutines of the
     /// step shows its first picture after that step and its second one after the next (P5). Effects that ended leave the list.
@@ -990,7 +990,7 @@ public sealed class CutsceneDirector
     }
 
     /// <summary>
-    /// Plays a visual effect (ADR-0324 P7) that no cutscene owns: it advances with this director even when the director plays
+    /// Plays a visual effect (ADR-0350 P7) that no cutscene owns: it advances with this director even when the director plays
     /// nothing, survives a new <see cref="Play(CutsceneAsset)"/> and the end of the play, and ends at its duration or by
     /// <see cref="StopEffect"/> or <see cref="StopEffects"/>. On a director with a game-driven clock it shows its first picture
     /// at once and its next one at each <see cref="Step"/>, except that an effect started during a <see cref="Step"/> (by a
@@ -1061,7 +1061,7 @@ public sealed class CutsceneDirector
 
     /// <summary>
     /// Stops the effect <paramref name="effectId"/> now (see <see cref="VisualEffectRuntime.Stop"/>); does nothing for an id that is
-    /// not playing. The elements of that effect still drawn after the end of their logic (ADR-0351) are removed at once too.
+    /// not playing. The elements of that effect still drawn after the end of their logic (ADR-0377) are removed at once too.
     /// </summary>
     public void StopEffect(int effectId)
     {
@@ -1080,7 +1080,7 @@ public sealed class CutsceneDirector
 
     /// <summary>
     /// Stops every effect of this director now, the ones of the play and the others, and removes at once the elements still
-    /// drawn after the end of their logic (ADR-0351).
+    /// drawn after the end of their logic (ADR-0377).
     /// </summary>
     public void StopEffects()
     {
@@ -1099,10 +1099,10 @@ public sealed class CutsceneDirector
         _drawnEndedElements.Clear();
     }
 
-    /// <summary>The number of mesh and particles elements kept after the end of their logic until their last step was drawn (ADR-0351).</summary>
+    /// <summary>The number of mesh and particles elements kept after the end of their logic until their last step was drawn (ADR-0377).</summary>
     internal int DrawnEndedElementCount => _drawnEndedElements.Count;
 
-    // ADR-0351: an element whose last step was drawn, or whose clock left the world, is released at the start of a step.
+    // ADR-0377: an element whose last step was drawn, or whose clock left the world, is released at the start of a step.
     private void ReleaseDrawnEndedElements()
     {
         int kept = 0;
@@ -1123,7 +1123,7 @@ public sealed class CutsceneDirector
     }
 
     // Releases at once the waiting elements of the effect effectId or, when playToken is not 0, of every effect the play
-    // playToken started. The elements an earlier completed play left waiting keep their deferred release (ADR-0351).
+    // playToken started. The elements an earlier completed play left waiting keep their deferred release (ADR-0377).
     private void ReleaseDrawnEndedElementsOf(int effectId, int playToken)
     {
         int kept = 0;
@@ -1175,7 +1175,7 @@ public sealed class CutsceneDirector
 
         if (effect.RenderClockElementCount > 0)
         {
-            // Every element that may wait for its last drawn step has its place, so ending one allocates nothing (ADR-0351).
+            // Every element that may wait for its last drawn step has its place, so ending one allocates nothing (ADR-0377).
             int capacity = _drawnEndedElements.Count + effect.RenderClockElementCount;
             for (int index = 0; index < _effects.Count; index++)
             {
@@ -1192,7 +1192,7 @@ public sealed class CutsceneDirector
     }
 
     // The effects of the play that ends: nothing of a play outlives it, except that the elements a completed play leaves
-    // drawn on a render clock are released once their last step was drawn (ADR-0351). A stopped or failed play removes its own at
+    // drawn on a render clock are released once their last step was drawn (ADR-0377). A stopped or failed play removes its own at
     // once; the ones an earlier completed play left waiting keep their release. Called while _playToken is still the ending play.
     private void StopPlayEffects(CutsceneRuntimeState state)
     {

@@ -8,7 +8,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Effects;
 
-/// <summary>The flipbook of a mesh element: its image, page and cell at each step of a game-driven clock (ADR-0357).</summary>
+/// <summary>The flipbook of a mesh element: its image, page and cell at each step of a game-driven clock (ADR-0383).</summary>
 public sealed partial class VisualEffectRuntimeTests
 {
     /// <summary>
@@ -148,7 +148,7 @@ public sealed partial class VisualEffectRuntimeTests
     private static readonly LitDiffuseMaterial Source = new();
 }
 
-/// <summary>The cell of a mesh flipbook drawn at the render time of a clock, by step with the pose (ADR-0351, ADR-0357).</summary>
+/// <summary>The cell of a mesh flipbook drawn at the render time of a clock, by step with the pose (ADR-0377, ADR-0383).</summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class VisualEffectMeshFlipbookRenderClockTests
 {

@@ -15,7 +15,7 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CasaEngine.Demos.Demos;
 
 /// <summary>
-/// A cutscene that makes two skinned entities appear, fade out and come back (ADR-0319). The asset is built in code and holds
+/// A cutscene that makes two skinned entities appear, fade out and come back (ADR-0345). The asset is built in code and holds
 /// the actions <c>SetVisible</c> (the entities start hidden and appear at once) and <c>FadeEntity</c> (an opacity reached over
 /// a duration). The left entity fades with the defaults, <c>Alpha</c> and <c>NearestLayer</c>: it keeps the same look where
 /// its limbs cover its body. The right one fades in <c>Additive</c> with <c>AllLayers</c>: it glows where it overlaps itself.

@@ -20,7 +20,7 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CasaEngine.Demos.Demos;
 
 /// <summary>
-/// Camera tracks played by a game-driven director, chained on one camera, and a move that turns (ADR-0325, ADR-0326, ADR-0327).
+/// Camera tracks played by a game-driven director, chained on one camera, and a move that turns (ADR-0351, ADR-0352, ADR-0353).
 /// One cutscene, built in code, is played by a director on a clock the demo advances at 15 steps per second. A skinned model
 /// runs along a line (a looping clip and a <c>MoveBy</c>), then an instant <c>MoveBy</c> jumps it sideways and turns it by
 /// -90 degrees (<c>turn_degrees</c>), and it runs on in its new direction. One camera plays three
@@ -29,11 +29,11 @@ namespace CasaEngine.Demos.Demos;
 /// from in front.
 /// <para/>
 /// The director poses the camera at each of its steps, after the model of that step, so the camera that follows the head never
-/// lags the model by one update of the world (ADR-0325 P1). The model and the camera are drawn interpolated between their steps
-/// (ADR-0323): the directors attach the model, the demo attaches the camera to the same <see cref="RenderInterpolationClock"/>,
-/// and the demo commits that clock right after its steps. The start of each piece is a cut, not a movement to draw (ADR-0325 P7).
+/// lags the model by one update of the world (ADR-0351 P1). The model and the camera are drawn interpolated between their steps
+/// (ADR-0349): the directors attach the model, the demo attaches the camera to the same <see cref="RenderInterpolationClock"/>,
+/// and the demo commits that clock right after its steps. The start of each piece is a cut, not a movement to draw (ADR-0351 P7).
 /// <para/>
-/// The standalone comparison advances the Hermite track once before committing a batch of steps (ADR-0343).
+/// The standalone comparison advances the Hermite track once before committing a batch of steps (ADR-0369).
 /// The reticle marks the drawn head joint and a child disk follows the drawn foot XZ when the demo's opt-ins are enabled.
 /// <para/>
 /// Types to look at: <see cref="CutsceneDirector"/> (<see cref="CutsceneDirector.Step"/>),

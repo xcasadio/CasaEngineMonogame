@@ -9,7 +9,7 @@ namespace CasaEngine.EditorServices.Cutscenes;
 
 /// <summary>
 /// The joints a <see cref="CutsceneActionPropertySemantic.Joint"/> property of a cutscene action can name in the preview
-/// (ADR-0354 D3, D7, D9): the joints of the entity its <see cref="CutsceneActionProperty.EntityKey"/> names, resolved as the
+/// (ADR-0380 D3, D7, D9): the joints of the entity its <see cref="CutsceneActionProperty.EntityKey"/> names, resolved as the
 /// runtime resolves it when the action starts.
 /// </summary>
 public static class CutsceneJointChoices
@@ -37,7 +37,7 @@ public static class CutsceneJointChoices
 
     /// <summary>
     /// Finds the joint <paramref name="property"/> of <paramref name="action"/> names in the preview, among the joints
-    /// <see cref="Collect"/> offers: the mesh that holds it and its index (ADR-0354, the joints the selection cites). False when
+    /// <see cref="Collect"/> offers: the mesh that holds it and its index (ADR-0380, the joints the selection cites). False when
     /// the property is empty, names no joint of that entity, or when <see cref="Collect"/> would offer nothing.
     /// </summary>
     public static bool TryFindCited(

@@ -7,7 +7,7 @@ using Xunit.Abstractions;
 
 namespace CasaEngine.Tests.Particles;
 
-/// <summary>Every <c>.particle</c> of <c>Projects/</c> is written back as the serializer of the base commit wrote it (ADR-0357).</summary>
+/// <summary>Every <c>.particle</c> of <c>Projects/</c> is written back as the serializer of the base commit wrote it (ADR-0383).</summary>
 public sealed class ParticleProjectFilesFormatTests(ITestOutputHelper output)
 {
     /// <summary>

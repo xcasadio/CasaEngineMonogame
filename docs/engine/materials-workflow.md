@@ -74,7 +74,7 @@ In `.world` and `.entity` files, an omitted `render_layer` means `Default`. If s
 
 Each background priority group keeps its own depth for opaque and cutout geometry. The renderer resets depth between groups and before normal geometry, preserving colour and stencil. A view must have a depth attachment and must not require preserving its previous depth. Background meshes do not contribute to scene depth or dynamic shadows. Depth-tested effects, including projected subtractive discs, still test foreground depth but no longer test against the background floor.
 
-The editor's 3D grid draws over background meshes, but nearer `Default` opaque meshes still hide it. The 2D grid is unchanged. Viewport picking still uses the nearest eligible bounding box on the CPU: a nearer backdrop can win a click even where an actor appears in front of it. Select the actor in the hierarchy when the backdrop overlaps it. See [ADR-0340](../decisions/0340-background-mesh-render-layer.md).
+The editor's 3D grid draws over background meshes, but nearer `Default` opaque meshes still hide it. The 2D grid is unchanged. Viewport picking still uses the nearest eligible bounding box on the CPU: a nearer backdrop can win a click even where an actor appears in front of it. Select the actor in the hierarchy when the backdrop overlaps it. See [ADR-0366](../decisions/0366-background-mesh-render-layer.md).
 
 ## Overrides par objet
 

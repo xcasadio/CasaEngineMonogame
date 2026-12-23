@@ -17,12 +17,12 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CasaEngine.Demos.Demos;
 
 /// <summary>
-/// A camera track that follows a bone (ADR-0320). A skinned model walks away along a line, posed by a director on a clock the demo
+/// A camera track that follows a bone (ADR-0346). A skinned model walks away along a line, posed by a director on a clock the demo
 /// advances at 15 steps per second; the camera plays a track whose keys are offsets, in world axes, from the head of the model
 /// (<c>PlayCameraTrack</c> with <c>follow</c> and <c>bone</c>), so the camera stays behind the head while the track
 /// slowly dollies in and out.
 /// <para/>
-/// The model and the camera are drawn interpolated between their two last steps (ADR-0323): both roots are attached to one
+/// The model and the camera are drawn interpolated between their two last steps (ADR-0349): both roots are attached to one
 /// <see cref="RenderInterpolationClock"/>. The rule that keeps them together is the order of the commit: the demo steps the model
 /// before <c>World.Update</c>, the world updates the camera entity (which poses the camera from the logic pose of the bone), and
 /// the demo commits the clock after that update, in <see cref="PostUpdate"/>, so the bone and the camera are captured in the same
@@ -187,7 +187,7 @@ public sealed class CutsceneCameraFollowDemo : Demo
 
     /// <summary>
     /// The commit of the step, after the update of the world: the camera has read the bone and posed itself, so one commit captures
-    /// the bone, the model and the camera in the same step (ADR-0323, ADR-0320). Dated by what the accumulator still holds.
+    /// the bone, the model and the camera in the same step (ADR-0349, ADR-0346). Dated by what the accumulator still holds.
     /// </summary>
     public override void PostUpdate(GameTime gameTime)
     {

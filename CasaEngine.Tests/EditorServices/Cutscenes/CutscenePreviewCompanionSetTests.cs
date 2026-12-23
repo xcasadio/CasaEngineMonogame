@@ -15,7 +15,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.EditorServices.Cutscenes;
 
 /// <summary>
-/// The companion cutscenes of the preview (ADR-0356), in a world built in memory and driven as the preview session drives it:
+/// The companion cutscenes of the preview (ADR-0382), in a world built in memory and driven as the preview session drives it:
 /// the companions are prepared and run up to the start of the edited cutscene, the edited cutscene plays on the director of the
 /// world, and before each step the companions whose start is reached start. Every step is a fixed step of
 /// <see cref="CutscenePreviewTransport.StepSeconds"/>: nothing here says how a play at the time of the frames behaves. A host that
@@ -140,7 +140,7 @@ public sealed class CutscenePreviewCompanionSetTests
     private static void AssertNear(Vector3 expected, Vector3 actual, string label, float tolerance = 1e-5f)
         => Assert.True(Vector3.Distance(expected, actual) < tolerance, $"{label}: expected {expected}, got {actual}");
 
-    // The need of ADR-0356: the camera of the edited cutscene follows a bone that a companion animates.
+    // The need of ADR-0382: the camera of the edited cutscene follows a bone that a companion animates.
     private static CutsceneAsset CameraCutscene()
     {
         var eye = new CameraShotPointData { Target = "Model", Bone = "Hand", Offset = BoneOffset, Follow = true };

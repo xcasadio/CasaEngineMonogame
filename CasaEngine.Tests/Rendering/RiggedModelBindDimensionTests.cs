@@ -5,7 +5,7 @@ using Xunit;
 namespace CasaEngine.Tests.Rendering;
 
 /// <summary>
-/// The largest dimension of the bind box of a whole skinned model, on which the dissolve noise is sized (ADR-0359): it spans every
+/// The largest dimension of the bind box of a whole skinned model, on which the dissolve noise is sized (ADR-0385): it spans every
 /// vertex of every mesh, is computed once for the current meshes, and is 0 for a model without vertices.
 /// </summary>
 public class RiggedModelBindDimensionTests

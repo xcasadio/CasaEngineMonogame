@@ -1,6 +1,6 @@
 # Plan agent IA — Éditeur d'effets visuels
 
-Plan approuvé par l'auteur le **2026-12-16** avec les recommandations O1 à O4. L'auteur a lancé **S1** le même jour, puis **S2** et **S3** le **2026-12-18**. S3 est lancé avant la recette de S2, qui reste à faire. Décision d'architecture : [ADR-0337](../decisions/0337-visual-effect-editor-workspace.md), `Proposed`.
+Plan approuvé par l'auteur le **2026-12-16** avec les recommandations O1 à O4. L'auteur a lancé **S1** le même jour, puis **S2** et **S3** le **2026-12-18**. S3 est lancé avant la recette de S2, qui reste à faire. Décision d'architecture : [ADR-0363](../decisions/0363-visual-effect-editor-workspace.md), `Proposed`.
 
 ## Objectif
 
@@ -16,7 +16,7 @@ Dans l'éditeur, ouvrir un `.vfx` ou un `.particle` donne un aperçu cadré et u
 - `CasaEngine.Editor/GameEditor.cs:1647-1710,1767-1775,2828-2844` : aucun contenu Hierarchy pour VisualEffect, texte d'aide pour Particle, panneaux Timeline seulement pour Animation2D et Cutscene. Les points de reprise sont `CasaEngine.Editor/Controls/CutsceneOutlinerPanel.cs`, `CasaEngine.Editor/Controls/CutsceneTimelinePanel.cs`, `CasaEngine.EditorServices/Cutscenes/CutsceneTimelineProjection.cs` et `CasaEngine.Editor/Controls/Timeline/TimelineControl.cs`.
 - `.vfx` : lecture au pas ou au temps du monde, `Start(asset, startStep)` ne rejoue le passé qu'en mode à pas ; `StepOnce()` existe (`VisualEffectPreviewPlayback.cs:97-145,218-241`). L'inspecteur utilise `DocumentInspectorHistory` (`VisualEffectAssetInspectorPanel.cs:113`) et les opérations de `VisualEffectAssetEditing`. `.particle` : `ParticlePreviewViewport` expose lecture, pause, arrêt, redémarrage, boucle et vitesse ; `ParticleAssetInspectorPanel` possède déjà l'édition des bursts et l'historique (`ParticleAssetInspectorPanel.cs:576-600,1044`). Le composant permet une avance pilotée par son propriétaire (`CasaEngine/Framework/Scene/Entities/Components/ParticleSystemComponent.cs:224-269`) et un redémarrage avec la graine de l'asset (`:317-329`).
 - `CasaEngine.EditorServices/Cutscenes/CutscenePreviewWorldResolver.cs:52-95,150-172` classe choix mémorisé → démo liée → startup liée → `FirstWorldLoaded` → autres mondes. `CasaEngine.Editor/Controls/CutsceneAssetInspectorPanel.cs:1743-1850` sélectionne et mémorise le monde. `CasaEngine.Editor/Runtime/CutscenePreviewSession.cs:267-299,679-720` traite `Guid.Empty` comme aucune preview et reconstruit actuellement l'aperçu à partir d'une copie cataloguée sous `EditorLivePreview` ; `CasaEngine.Editor/Runtime/PreviewWorldDriver.cs:48-74` sait aussi créer et peupler une instance non cataloguée.
-- Contrats à préserver : [ADR-0324](../decisions/0324-visual-effect-assets.md) (éléments, pistes et temps `.vfx`), [ADR-0228](../decisions/0228-backfill-particle-system-implementation.md) et [ADR-0329](../decisions/0329-particle-arc-axis-velocity-damping-uniform-size.md) (simulation et données particulaires), [ADR-0313](../decisions/0313-cutscenes-are-previewed-in-demo-worlds-that-bind-their-roles.md) (mondes de démonstration), [ADR-0334](../decisions/0334-visual-effects-target-child-entities.md) et [ADR-0336](../decisions/0336-entity-assets-persist-child-entities.md) (`child_path`, vraie hiérarchie persistée).
+- Contrats à préserver : [ADR-0350](../decisions/0350-visual-effect-assets.md) (éléments, pistes et temps `.vfx`), [ADR-0228](../decisions/0228-backfill-particle-system-implementation.md) et [ADR-0355](../decisions/0355-particle-arc-axis-velocity-damping-uniform-size.md) (simulation et données particulaires), [ADR-0313](../decisions/0313-cutscenes-are-previewed-in-demo-worlds-that-bind-their-roles.md) (mondes de démonstration), [ADR-0360](../decisions/0360-visual-effects-target-child-entities.md) et [ADR-0362](../decisions/0362-entity-assets-persist-child-entities.md) (`child_path`, vraie hiérarchie persistée).
 
 ## Décisions verrouillées
 
@@ -29,10 +29,10 @@ Dans l'éditeur, ouvrir un `.vfx` ou un `.particle` donne un aperçu cadré et u
 | O3a | Seek reproductible au pas d'aperçu, avec la cadence fixe affichée. En mode temps du monde, ne pas promettre l'identité avec un framerate réel variable. |
 | O3b | Timeline en secondes pour les cycles et bursts ; clés de vie sur un axe normalisé dans l'Inspector, sans conversion. |
 | O4 | Layout automatique stable, sans persistance ; pan, zoom et cadrage restent propres au document ouvert. |
-| D3 | « Mélange alpha par défaut » (2026-12-17) : une piste `opacity` de `bound_meshes` sans piste `blend` applique le mélange alpha sous 1 ; une piste `blend` explicite reste prioritaire. Voir [ADR-0338](../decisions/0338-bound-mesh-opacity-defaults-to-alpha-blending.md). |
+| D3 | « Mélange alpha par défaut » (2026-12-17) : une piste `opacity` de `bound_meshes` sans piste `blend` applique le mélange alpha sous 1 ; une piste `blend` explicite reste prioritaire. Voir [ADR-0364](../decisions/0364-bound-mesh-opacity-defaults-to-alpha-blending.md). |
 | D4 | « Corriger les deux » (2026-12-17) : la molette au-dessus des nombres des préférences et du détail d'un bus audio défile sans éditer la valeur. |
 
-Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'éditeur ; conserver le choix manuel `Preview world` ; ne changer aucun format. ADR-0337 pour le chantier d'éditeur, ADR-0338 pour D3.
+Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'éditeur ; conserver le choix manuel `Preview world` ; ne changer aucun format. ADR-0363 pour le chantier d'éditeur, ADR-0364 pour D3.
 
 ## Règles d'exécution pour l'agent
 
@@ -162,7 +162,7 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 
 - Source : D3, décision de l'auteur du 2026-12-17 ; équivalent moderne : la transparence par instance de Godot, comme le mélange alpha par défaut de `FadeEntity` dans CasaEngine.
 - Objectif : faire fonctionner une piste `opacity` seule, garder le chemin opaque à 1 sans mélange explicite et conserver la priorité d'une piste `blend`.
-- Fichiers : `VisualEffectRuntime.cs`, tests runtime et aperçu GPU, fixture `SoldierFade.vfx`, README du sample, documentation `.vfx` et ADR-0338.
+- Fichiers : `VisualEffectRuntime.cs`, tests runtime et aperçu GPU, fixture `SoldierFade.vfx`, README du sample, documentation `.vfx` et ADR-0364.
 - Validation : reproduire le défaut sur le runtime et le sample sans piste `blend` ; contrôler le retour à l'état initial, le chemin opaque et le mode explicite.
 - Résultat : quatre cas reproduisent le défaut sans correctif (trois runtime et un aperçu GPU) et la piste explicite passe déjà ; 92/92 tests ciblés passent après correction. `SoldierFade.vfx` garde la même rampe et n'a plus besoin de piste `blend`. Recette visuelle de l'auteur en attente.
 - Commit : `fix(effects): default bound mesh fades to alpha blending`
@@ -176,7 +176,7 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 
 ### ✅ T1.6b — Composer la grille 3D avec les maillages transparents
 
-- Source : recette de l'auteur du 2026-12-17 sur `SoldierFade.vfx`. Équivalent moderne : la grille 3D est une géométrie opaque testée en profondeur, pas un calque dessiné par-dessus la transparence. Voir [ADR-0339](../decisions/0339-composite-the-editor-ground-grid-before-mesh-transparency.md).
+- Source : recette de l'auteur du 2026-12-17 sur `SoldierFade.vfx`. Équivalent moderne : la grille 3D est une géométrie opaque testée en profondeur, pas un calque dessiné par-dessus la transparence. Voir [ADR-0365](../decisions/0365-composite-the-editor-ground-grid-before-mesh-transparency.md).
 - Fichiers : `DefaultViewPipeline.cs`, `OverlayViewPipeline.cs`, `WorldViewportPanel.cs`, `GridComponent.cs`, test GPU et documentation du viewport.
 - Étapes : injecter la grille 3D entre le dernier dessin opaque des maillages et la file de transparence partagée ; conserver la grille 2D à sa place.
 - Validation : lire les pixels de la grille réelle derrière et devant un maillage sur GPU ; garder l'aspect de la grille non recouverte et le chemin 2D.
@@ -195,7 +195,7 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 
 ## Phase 2 — S2 : Hierarchy et Timeline éditable
 
-**Lancement et base (2026-12-18) :** « oui lance la tranche 2 ». La branche `chantier/vfx-editor` a avancé en avance rapide sur le `main` local du moteur `8e2f0124a`, qui contient S1 et les plans ADR-0340, 0341 et 0342.
+**Lancement et base (2026-12-18) :** « oui lance la tranche 2 ». La branche `chantier/vfx-editor` a avancé en avance rapide sur le `main` local du moteur `8e2f0124a`, qui contient S1 et les plans ADR-0366, 0367 et 0368.
 
 **Livrable autonome :** inspecter, placer les clés et piloter l'aperçu depuis les panneaux existants de l'éditeur, sans attendre le graphe.
 
@@ -245,7 +245,7 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
   2. Donner au transport le contrôle de l'instance isolée avec la graine de l'asset et l'avance pilotée existante ; ne jamais avancer de nouveau cette même instance par le monde. Le seek en arrière reconstruit depuis le début ; une demande de seek longue est bornée par update, annulable et signale sa progression. Le compteur, l'état de lecture et le curseur restent cohérents. La vitesse d'aperçu affecte la lecture, pas l'instant visé par un seek.
   3. Recette auteur S2 : sélectionner des entrées homonymes dans des onglets différents, déplacer une clé d'effet et un burst, changer leur valeur, annuler/rétablir, puis Play → Pause → Step → seek arrière et avant. Observer la même image de référence au même pas, sans double émission. Ouvrir la courbe de vie depuis l'émetteur et vérifier que son unité est distincte.
 - Validation : `ParticleStepPlaybackTests`, `ParticleAssetInspectorPanelTests`, `ParticleEffectAssetJsonSerializerTests` et nouveaux tests couvrant bursts à zéro et au bord autorisé, cycle bouclé, pas/seek avec graine stable, durées et horloges distinctes, sélection partagée, undo/redo et isolation des onglets. Test de contrôle : passer de la timeline d'effet au panneau Cutscene/Animation2D sans altérer leur transport ou leur historique.
-- Blocage levé (2026-12-18, O5b, `1b4b41568`) : sur la base `a471c20fd`, graine 42 et 121 avances à 60 Hz, le burst à 1 s d'un cycle de 1 s partait avec `Update` aux indices 60 et 120, mais jamais avec `Step`. Avec un burst à 0 et un délai de 1/60 s, `Update` émettait aux indices 0, 1 et 61, `Step` seulement à 1 et 61. Le correctif distingue le dernier pas du cycle du premier pas suivant et conserve le cas avec délai ; 34/34 tests ciblés. Voir [Particle system features](../engine/particle-system-features.md#step-playback-adr-0324).
+- Blocage levé (2026-12-18, O5b, `1b4b41568`) : sur la base `a471c20fd`, graine 42 et 121 avances à 60 Hz, le burst à 1 s d'un cycle de 1 s partait avec `Update` aux indices 60 et 120, mais jamais avec `Step`. Avec un burst à 0 et un délai de 1/60 s, `Update` émettait aux indices 0, 1 et 61, `Step` seulement à 1 et 61. Le correctif distingue le dernier pas du cycle du premier pas suivant et conserve le cas avec délai ; 34/34 tests ciblés. Voir [Particle system features](../engine/particle-system-features.md#step-playback-adr-0350).
 - Résultat : dans l'éditeur, le déplacement d'un burst et son annulation/rétablissement sont visibles, les sélections des deux onglets restent distinctes et la courbe de vie garde les bornes 0 et 1. L'aperçu reproduit au pixel près l'image du pas 16 après un aller-retour ; le burst de fin émet 2 particules au pas 29 et celui du début de cycle 1 au pas 30. Le seek long est annulable. `Approach.cutscene` et l'animation 2D conservent leur transport ; aucun des deux fichiers de contrôle n'a changé. Les deux démos runtime se lancent et se ferment. Le déroulé S2 et les captures sont dans le rapport de recette hors dépôt ; vérification indépendante T2.4 et recette de l'auteur en attente.
 - Builds et tests : les deux solutions Debug compilent ; 3 139/3 139 tests ciblés passent. La suite complète a passé 13 096/13 096 avant le dernier ajustement du bouton Play. Après cet ajustement, 13 095/13 096 : seul le test audio `OpenAlCallbackDeviceLossTests` échoue, puis passe seul (1/1).
 - Commit : `feat(editor): edit particle emission in the shared timeline`

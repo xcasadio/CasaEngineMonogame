@@ -279,7 +279,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0263](0263-the-reverb-output-resampling-has-a-gain-of-two.md) | The reverb output resampling has a gain of two (numbered ADR-0160 until 2026-12-04) | Accepted | 2026-11-30 |
 | [ADR-0264](0264-a-video-plays-the-sound-of-its-container-and-follows-its-clock.md) | A video plays the sound of its container and follows its clock (numbered ADR-0161 until 2026-12-04) | Superseded by ADR-0281 | 2026-11-30 |
 | [ADR-0265](0265-a-video-can-be-drawn-as-the-background-of-the-3d-view.md) | A video can be drawn as the background of the 3D view (numbered ADR-0162 until 2026-12-04) | Proposed, amended by ADR-0257 | 2026-11-30 |
-| [ADR-0266](0266-a-camera-track-plays-a-keyed-pose-on-the-video-clock.md) | A camera track plays a keyed pose on the video clock (numbered ADR-0163 until 2026-12-04) | Proposed, amended by ADR-0257, ADR-0325 and ADR-0326 | 2026-11-30 |
+| [ADR-0266](0266-a-camera-track-plays-a-keyed-pose-on-the-video-clock.md) | A camera track plays a keyed pose on the video clock (numbered ADR-0163 until 2026-12-04) | Proposed, amended by ADR-0257, ADR-0351 and ADR-0352 | 2026-11-30 |
 | [ADR-0267](0267-a-walk-mesh-is-a-triangulated-collision-field-installed-by-a-component.md) | A walk mesh is a triangulated collision field installed by a component (numbered ADR-0164 until 2026-12-04) | Superseded by ADR-0282 | 2026-11-30 |
 | [ADR-0268](0268-a-character-controller-walks-a-walk-mesh-at-the-fixed-step-of-the-world.md) | A character controller walks a walk mesh at the fixed step of the world (numbered ADR-0165 until 2026-12-04) | Superseded in part by ADR-0283 | 2026-11-30 |
 | [ADR-0269](0269-solid-cylinders-block-characters-on-a-walk-mesh-and-tell-who-to-talk-to.md) | Solid cylinders block characters on a walk mesh and tell who to talk to (numbered ADR-0166 until 2026-12-04) | Proposed, amended by ADR-0282 and ADR-0257 | 2026-11-30 |
@@ -316,8 +316,8 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0300](0300-a-world-may-use-the-whole-window-or-render-at-the-presented-size.md) | A world may use the whole window, or render at the presented size | Proposed | 2026-12-10 |
 | [ADR-0301](0301-a-sprite-may-pick-its-texel-from-its-position-on-the-screen.md) | A sprite may pick its texel from its position on the screen | Proposed | 2026-12-11 |
 | [ADR-0302](0302-cutscenes-take-roles-run-concurrently-and-raise-events.md) | Cutscenes take roles, run concurrently and raise events | Proposed | 2026-12-11 |
-| [ADR-0303](0303-cutscenes-drive-entity-gestures.md) | Cutscenes drive entity gestures | Accepted (P6 no-follow superseded in part by ADR-0317, P5 amended by ADR-0327) | 2026-12-11 |
-| [ADR-0304](0304-cutscene-directors-may-run-on-a-clock-the-game-advances.md) | Cutscene directors may run on a clock the game advances | Proposed, amended by ADR-0325 | 2026-12-11 |
+| [ADR-0303](0303-cutscenes-drive-entity-gestures.md) | Cutscenes drive entity gestures | Accepted (P6 no-follow superseded in part by ADR-0317, P5 amended by ADR-0353) | 2026-12-11 |
+| [ADR-0304](0304-cutscene-directors-may-run-on-a-clock-the-game-advances.md) | Cutscene directors may run on a clock the game advances | Proposed, amended by ADR-0351 | 2026-12-11 |
 | [ADR-0305](0305-cutscene-clips-may-start-at-a-given-time.md) | Cutscene clips may start at a given time | Proposed | 2026-12-11 |
 | [ADR-0306](0306-parallel-branches-start-on-the-step-of-a-game-driven-clock.md) | Parallel branches start on the step of a game-driven clock | Proposed | 2026-12-11 |
 | [ADR-0307](0307-a-viewable-asset-opens-in-the-standard-viewport-with-its-details-in-the-inspector.md) | A viewable asset opens in the standard viewport, with its details in the Inspector | Accepted | 2026-12-11 |
@@ -332,44 +332,44 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0316](0316-skinned-meshes-can-blend-their-nearest-layer-only.md) | Skinned meshes can blend their nearest layer only | Proposed | 2026-12-13 |
 | [ADR-0317](0317-a-cutscene-sound-may-be-placed-on-a-bone-and-follow-it.md) | A cutscene sound may be placed on a bone of its entity, and may follow it | Proposed | 2026-12-13 |
 | [ADR-0318](0318-inspector-open-points-of-the-adoption.md) | The open points of the inspector adoption | Accepted | 2026-12-13 |
-| [ADR-0319](0319-a-cutscene-may-show-hide-and-fade-an-entity.md) | A cutscene may show, hide and fade an entity | Accepted | 2026-12-13 |
-| [ADR-0320](0320-a-camera-track-may-follow-an-entity-or-a-bone.md) | A camera track may follow an entity or a bone | Accepted, amended by ADR-0325 | 2026-12-14 |
-| [ADR-0321](0321-camera-tracks-can-use-hermite-keys.md) | Camera tracks can use Hermite keys | Accepted | 2026-12-13 |
-| [ADR-0322](0322-the-display-rate-changes-at-run-time.md) | The display rate changes at run time | Accepted | 2026-12-14 |
-| [ADR-0323](0323-logic-steps-are-drawn-interpolated.md) | Logic steps are drawn interpolated | Accepted, amended by ADR-0351 and ADR-0352 | 2026-12-13 |
-| [ADR-0324](0324-visual-effect-assets.md) | Visual effect assets | Proposed, amended by ADR-0338 | 2026-12-15 |
-| [ADR-0325](0325-a-game-driven-director-poses-camera-tracks-at-its-steps.md) | A game-driven director poses camera tracks at its steps | Proposed | 2026-12-14 |
-| [ADR-0326](0326-a-camera-action-chooses-the-track-it-plays.md) | A camera action chooses the track it plays | Proposed | 2026-12-14 |
-| [ADR-0327](0327-moveby-may-turn-the-entity.md) | MoveBy may turn the entity | Proposed | 2026-12-14 |
-| [ADR-0328](0328-cutscenes-drive-virtual-camera-shots.md) | Cutscenes drive virtual camera shots | Proposed | 2026-12-14 |
-| [ADR-0329](0329-particle-arc-axis-velocity-damping-uniform-size.md) | Particle shape arc and orientation, per-axis start velocity and damping, uniform start size | Proposed | 2026-12-15 |
-| [ADR-0333](0333-opt-in-clip-anchor-pose.md) | Opt-in clip anchor poses at logic steps | Proposed | 2026-12-16 |
-| [ADR-0334](0334-visual-effects-target-child-entities.md) | Visual effects can target child entities | Proposed | 2026-12-16 |
-| [ADR-0336](0336-entity-assets-persist-child-entities.md) | Entity assets persist child entities | Proposed | 2026-12-16 |
-| [ADR-0337](0337-visual-effect-editor-workspace.md) | Visual effect editor workspace | Proposed | 2026-12-16 |
-| [ADR-0338](0338-bound-mesh-opacity-defaults-to-alpha-blending.md) | Bound mesh opacity defaults to alpha blending | Proposed | 2026-12-17 |
-| [ADR-0339](0339-composite-the-editor-ground-grid-before-mesh-transparency.md) | Composite the editor ground grid before mesh transparency | Proposed | 2026-12-17 |
-| [ADR-0340](0340-background-mesh-render-layer.md) | Background mesh render layer | Proposed | 2026-12-17 |
-| [ADR-0341](0341-instrument-the-first-world-update.md) | Instrument the first world update | Proposed | 2026-12-17 |
-| [ADR-0342](0342-read-joints-and-camera-tracks-at-render-time.md) | Read joints and camera tracks at render time | Proposed | 2026-12-17 |
-| [ADR-0343](0343-read-autonomous-tracks-at-commits-and-place-drawn-children.md) | Read autonomous tracks at commits and place drawn children | Proposed | 2026-12-17 |
-| [ADR-0344](0344-particle-meshes-and-contact-events.md) | Particle meshes and contact events | Proposed | 2026-12-18 |
-| [ADR-0345](0345-route-inspector-history-by-text-draft.md) | Route inspector history shortcuts by text draft | Proposed | 2026-12-19 |
-| [ADR-0346](0346-independent-particle-spawn-velocity-frames.md) | Independent particle spawn velocity frames | Proposed | 2026-12-19 |
-| [ADR-0347](0347-configurable-particle-ground-rest-speed.md) | Configurable particle ground rest speed | Proposed | 2026-12-19 |
-| [ADR-0348](0348-particle-billboard-render-pivots.md) | Particle billboard render pivots | Proposed | 2026-12-19 |
-| [ADR-0349](0349-visual-effect-anchor-step-start-poses.md) | Visual effect anchor step-start poses | Proposed | 2026-12-20 |
-| [ADR-0350](0350-visual-effect-preview-drives-a-stand-in-clip.md) | Visual effect preview drives a stand-in clip | Proposed | 2026-12-20 |
-| [ADR-0351](0351-visual-effects-drawn-at-the-render-time-of-their-clock.md) | Visual effects drawn at the render time of their clock | Proposed, amended by ADR-0352 | 2026-12-20 |
-| [ADR-0352](0352-a-placement-compensated-by-its-skeleton-is-cut-with-it.md) | A placement compensated by its skeleton is cut with it | Proposed, amended by ADR-0355 | 2026-12-21 |
-| [ADR-0353](0353-visual-effect-trail-element.md) | Visual effect trail element | Proposed | 2026-12-21 |
-| [ADR-0354](0354-editor-shows-and-lists-model-joints.md) | Editor shows and lists the joints of a model | Proposed | 2026-12-21 |
-| [ADR-0355](0355-a-placement-that-changes-its-animation-is-cut-whole.md) | A placement that changes its animation is cut whole | Proposed | 2026-12-21 |
-| [ADR-0356](0356-cutscene-preview-plays-companion-cutscenes.md) | Cutscene preview plays companion cutscenes | Proposed | 2026-12-22 |
-| [ADR-0357](0357-effect-mesh-rotation-flipbook-and-particle-rows.md) | Effect mesh rotation tracks, mesh flipbooks and particle rows | Proposed | 2026-12-22 |
-| [ADR-0358](0358-effect-anchors-root-axes-and-bone-walks.md) | Effect anchors take the axes of the target root, and draw their bone from bone walks | Proposed | 2026-12-22 |
-| [ADR-0359](0359-skinned-meshes-dissolve-with-a-glowing-edge.md) | Skinned meshes dissolve with a glowing edge | Proposed | 2026-12-22 |
-| [ADR-0360](0360-a-camera-shot-point-may-orbit-the-other-point.md) | A camera shot point may orbit the other point | Proposed | 2026-12-22 |
+| [ADR-0345](0345-a-cutscene-may-show-hide-and-fade-an-entity.md) | A cutscene may show, hide and fade an entity | Accepted | 2026-12-13 |
+| [ADR-0346](0346-a-camera-track-may-follow-an-entity-or-a-bone.md) | A camera track may follow an entity or a bone | Accepted, amended by ADR-0351 | 2026-12-14 |
+| [ADR-0347](0347-camera-tracks-can-use-hermite-keys.md) | Camera tracks can use Hermite keys | Accepted | 2026-12-13 |
+| [ADR-0348](0348-the-display-rate-changes-at-run-time.md) | The display rate changes at run time | Accepted | 2026-12-14 |
+| [ADR-0349](0349-logic-steps-are-drawn-interpolated.md) | Logic steps are drawn interpolated | Accepted, amended by ADR-0377 and ADR-0378 | 2026-12-13 |
+| [ADR-0350](0350-visual-effect-assets.md) | Visual effect assets | Proposed, amended by ADR-0364 | 2026-12-15 |
+| [ADR-0351](0351-a-game-driven-director-poses-camera-tracks-at-its-steps.md) | A game-driven director poses camera tracks at its steps | Proposed | 2026-12-14 |
+| [ADR-0352](0352-a-camera-action-chooses-the-track-it-plays.md) | A camera action chooses the track it plays | Proposed | 2026-12-14 |
+| [ADR-0353](0353-moveby-may-turn-the-entity.md) | MoveBy may turn the entity | Proposed | 2026-12-14 |
+| [ADR-0354](0354-cutscenes-drive-virtual-camera-shots.md) | Cutscenes drive virtual camera shots | Proposed | 2026-12-14 |
+| [ADR-0355](0355-particle-arc-axis-velocity-damping-uniform-size.md) | Particle shape arc and orientation, per-axis start velocity and damping, uniform start size | Proposed | 2026-12-15 |
+| [ADR-0359](0359-opt-in-clip-anchor-pose.md) | Opt-in clip anchor poses at logic steps | Proposed | 2026-12-16 |
+| [ADR-0360](0360-visual-effects-target-child-entities.md) | Visual effects can target child entities | Proposed | 2026-12-16 |
+| [ADR-0362](0362-entity-assets-persist-child-entities.md) | Entity assets persist child entities | Proposed | 2026-12-16 |
+| [ADR-0363](0363-visual-effect-editor-workspace.md) | Visual effect editor workspace | Proposed | 2026-12-16 |
+| [ADR-0364](0364-bound-mesh-opacity-defaults-to-alpha-blending.md) | Bound mesh opacity defaults to alpha blending | Proposed | 2026-12-17 |
+| [ADR-0365](0365-composite-the-editor-ground-grid-before-mesh-transparency.md) | Composite the editor ground grid before mesh transparency | Proposed | 2026-12-17 |
+| [ADR-0366](0366-background-mesh-render-layer.md) | Background mesh render layer | Proposed | 2026-12-17 |
+| [ADR-0367](0367-instrument-the-first-world-update.md) | Instrument the first world update | Proposed | 2026-12-17 |
+| [ADR-0368](0368-read-joints-and-camera-tracks-at-render-time.md) | Read joints and camera tracks at render time | Proposed | 2026-12-17 |
+| [ADR-0369](0369-read-autonomous-tracks-at-commits-and-place-drawn-children.md) | Read autonomous tracks at commits and place drawn children | Proposed | 2026-12-17 |
+| [ADR-0370](0370-particle-meshes-and-contact-events.md) | Particle meshes and contact events | Proposed | 2026-12-18 |
+| [ADR-0371](0371-route-inspector-history-by-text-draft.md) | Route inspector history shortcuts by text draft | Proposed | 2026-12-19 |
+| [ADR-0372](0372-independent-particle-spawn-velocity-frames.md) | Independent particle spawn velocity frames | Proposed | 2026-12-19 |
+| [ADR-0373](0373-configurable-particle-ground-rest-speed.md) | Configurable particle ground rest speed | Proposed | 2026-12-19 |
+| [ADR-0374](0374-particle-billboard-render-pivots.md) | Particle billboard render pivots | Proposed | 2026-12-19 |
+| [ADR-0375](0375-visual-effect-anchor-step-start-poses.md) | Visual effect anchor step-start poses | Proposed | 2026-12-20 |
+| [ADR-0376](0376-visual-effect-preview-drives-a-stand-in-clip.md) | Visual effect preview drives a stand-in clip | Proposed | 2026-12-20 |
+| [ADR-0377](0377-visual-effects-drawn-at-the-render-time-of-their-clock.md) | Visual effects drawn at the render time of their clock | Proposed, amended by ADR-0378 | 2026-12-20 |
+| [ADR-0378](0378-a-placement-compensated-by-its-skeleton-is-cut-with-it.md) | A placement compensated by its skeleton is cut with it | Proposed, amended by ADR-0381 | 2026-12-21 |
+| [ADR-0379](0379-visual-effect-trail-element.md) | Visual effect trail element | Proposed | 2026-12-21 |
+| [ADR-0380](0380-editor-shows-and-lists-model-joints.md) | Editor shows and lists the joints of a model | Proposed | 2026-12-21 |
+| [ADR-0381](0381-a-placement-that-changes-its-animation-is-cut-whole.md) | A placement that changes its animation is cut whole | Proposed | 2026-12-21 |
+| [ADR-0382](0382-cutscene-preview-plays-companion-cutscenes.md) | Cutscene preview plays companion cutscenes | Proposed | 2026-12-22 |
+| [ADR-0383](0383-effect-mesh-rotation-flipbook-and-particle-rows.md) | Effect mesh rotation tracks, mesh flipbooks and particle rows | Proposed | 2026-12-22 |
+| [ADR-0384](0384-effect-anchors-root-axes-and-bone-walks.md) | Effect anchors take the axes of the target root, and draw their bone from bone walks | Proposed | 2026-12-22 |
+| [ADR-0385](0385-skinned-meshes-dissolve-with-a-glowing-edge.md) | Skinned meshes dissolve with a glowing edge | Proposed | 2026-12-22 |
+| [ADR-0386](0386-a-camera-shot-point-may-orbit-the-other-point.md) | A camera shot point may orbit the other point | Proposed | 2026-12-22 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 
@@ -392,3 +392,4 @@ Renumbering of 2026-12-14: the inspector open points record was numbered ADR-031
 
 Renumbering of 2026-12-14 (eighth origin/main integration): the record of the interpolated drawing of logic steps was numbered ADR-0318 on the local main, which origin/main had meanwhile given to the inspector open points; it is ADR-0323.
 
+Renumbering of 2026-12-23 (ninth origin/main integration): origin/main published other decisions under ADR-0319 to ADR-0344; the thirty-eight local records ADR-0319 to ADR-0360 (cutscene entity presence and camera follow, Hermite camera keys, run-time display rate, interpolated drawing, visual effect assets and their editor, game-driven camera tracks and shots, particle features, clip anchors, child entities, background mesh layer, render-time joints and tracks, inspector history, placement cuts, joints in the editor, companion cutscenes, effect anchors, dissolve, orbiting shot points) became ADR-0345 to ADR-0386, in the same order (each number plus 26), before origin/main was merged. The numbers 0330 to 0332 and 0335 were not used locally; every citation written on the local side follows, and the citations of the origin/main records are unchanged. A record still written on an unmerged branch under ADR-0361 or a later number follows the same shift of 26.

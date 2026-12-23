@@ -4,14 +4,14 @@ using CasaEngine.Framework.Scene.Entities.Components;
 namespace CasaEngine.Framework.Scene.Interpolation;
 
 /// <summary>
-/// The visibility of an entity whose root is drawn on a render clock (ADR-0351): its own <see cref="Entities.Entity.IsVisible"/>
+/// The visibility of an entity whose root is drawn on a render clock (ADR-0377): its own <see cref="Entities.Entity.IsVisible"/>
 /// kept at the two last committed steps, captured with the transform of the root, at each commit. Drawn by step: the step before
 /// until <see cref="RenderInterpolationClock.Alpha"/> reaches 1, then the last step. Allocates nothing once built.
 /// </summary>
 /// <remarks>
 /// It is the one target of the clock for the root: it captures the transform state of the root (<see cref="Transform"/>), then
 /// the visibility, so that a root still counts once in <see cref="RenderInterpolationClock.AttachedCount"/>.
-/// A skinned pose of the entity cut with its root (ADR-0352) cuts the visibility too, by the number of the commit of its step
+/// A skinned pose of the entity cut with its root (ADR-0378) cuts the visibility too, by the number of the commit of its step
 /// (<see cref="CutAt"/>): at once when this state has captured that commit, at the end of its capture of that commit
 /// otherwise, whatever the order of the targets of the clock; a cut of an older commit is ignored.
 /// </remarks>
@@ -58,7 +58,7 @@ internal sealed class EntityVisibilityRenderState : IRenderInterpolated
 
     /// <summary>
     /// Draws the visibility of the step committed as <paramref name="commit"/> from the start of its interval: the body of the
-    /// entity was cut with its root (ADR-0352). Ignored for a commit older than the last one this state captured.
+    /// entity was cut with its root (ADR-0378). Ignored for a commit older than the last one this state captured.
     /// </summary>
     public void CutAt(int commit)
     {

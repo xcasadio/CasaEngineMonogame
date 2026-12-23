@@ -19,7 +19,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Editor;
 
 /// <summary>
-/// The bone fields of the Inspector view of a cutscene document (ADR-0354 D3, D5, D6, D9): a list of the joints of the model the
+/// The bone fields of the Inspector view of a cutscene document (ADR-0380 D3, D5, D6, D9): a list of the joints of the model the
 /// preview world binds, "(none)" first, a point shown as "name (point)" and written as its name, a stored name the model lacks
 /// kept and marked "(missing)", and a text field when nothing can be listed. The preview world is given to the document
 /// directly (<see cref="CutsceneAssetInspectorPanel.SetPreviewWorldForTests"/>).

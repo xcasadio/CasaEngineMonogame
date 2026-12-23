@@ -3,7 +3,7 @@ using CasaEngine.Core.Math;
 namespace CasaEngine.Framework.Scene.Interpolation;
 
 /// <summary>
-/// The clock of a logic that poses its entities at steps (ADR-0323). Its owner validates a step with <see cref="Commit()"/>
+/// The clock of a logic that poses its entities at steps (ADR-0349). Its owner validates a step with <see cref="Commit()"/>
 /// when the state it poses really changed; the entities attached to the clock then keep their state before and after the
 /// step, and are drawn between the two at <see cref="Alpha"/>, one step late at most. A cycle of the logic that does not run
 /// commits nothing, so the measured interval covers it.
@@ -18,7 +18,7 @@ public sealed class RenderInterpolationClock : IRenderScope
     private const double StepRoundingTolerance = 1e-9;
 
     // The render scopes open on all the clocks of the process: while it is 0, no entity is drawn at a render time, so the draw
-    // paths can skip asking the clocks (ADR-0351). Counted across threads, so a scope open anywhere keeps the full check.
+    // paths can skip asking the clocks (ADR-0377). Counted across threads, so a scope open anywhere keeps the full check.
     private static int _openRenderScopeCount;
 
     private readonly List<IRenderInterpolated> _targets = [];

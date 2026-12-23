@@ -661,7 +661,7 @@ internal static class EditorEntityJsonSerializer
     /// fade only when they differ from their default. <see cref="LensFlareComponent.Load"/> reads them back.
     /// </summary>
     /// <summary>ADR-0313: the bound cutscene, its roles and its parameters, read back by CutsceneBindingComponent.Load. The
-    /// maps are written in ordinal order of their names, so a save gives the same file. ADR-0356: then the companions.</summary>
+    /// maps are written in ordinal order of their names, so a save gives the same file. ADR-0382: then the companions.</summary>
     private static void SaveCutsceneBindingComponent(CutsceneBindingComponent component, JObject node)
     {
         SaveEntityComponent(component, node);
@@ -683,7 +683,7 @@ internal static class EditorEntityJsonSerializer
 
         node.Add(CutsceneBindingComponent.ParametersKey, parameters);
 
-        // ADR-0356: the companions, in their order, only when there are some; a start of 0 is not written.
+        // ADR-0382: the companions, in their order, only when there are some; a start of 0 is not written.
         if (component.Companions.Count == 0)
         {
             return;

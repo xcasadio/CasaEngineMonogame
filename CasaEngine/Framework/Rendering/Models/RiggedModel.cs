@@ -488,7 +488,7 @@ public class RiggedModel : IAssetable
             }
         }
 
-        // The immediate draw has no component, so no tint and no dissolve (ADR-0295, ADR-0296, ADR-0359).
+        // The immediate draw has no component, so no tint and no dissolve (ADR-0295, ADR-0296, ADR-0385).
         Effect.Parameters[ShaderParameterNames.SkinnedTintAmount]?.SetValue(0.0f);
         Effect.Parameters[ShaderParameterNames.SkinnedBaseTintAmount]?.SetValue(0.0f);
         Effect.Parameters[ShaderParameterNames.SkinnedDissolveAmount]?.SetValue(0.0f);
@@ -1061,7 +1061,7 @@ public class RiggedModel : IAssetable
     /// <summary>
     /// The largest dimension of the box around the bind positions of every vertex of the model (the positions the skinning shader
     /// reads, without the morph targets), computed once for the current meshes; 0 when the model has no vertex. The dissolve noise is
-    /// sized on it (ADR-0359).
+    /// sized on it (ADR-0385).
     /// </summary>
     internal float GetBindLargestDimension()
     {

@@ -366,7 +366,7 @@ public sealed class SkinnedMeshAnimationRuntime : ISkinnedMeshPoseProvider, IDis
 
     /// <summary>
     /// Samples the clip of <paramref name="expectedState"/> at <paramref name="timeSeconds"/> (looped or clamped as the state
-    /// plays it) into <paramref name="destination"/>, for a render pose (ADR-0323). Nothing of the playback state changes. The
+    /// plays it) into <paramref name="destination"/>, for a render pose (ADR-0349). Nothing of the playback state changes. The
     /// root joint is set to its bind transform under <see cref="RootMotionMode.Apply"/>, as the logic pose is. False, and
     /// nothing written, when <paramref name="expectedState"/> is no longer the current state, during a cross-fade, with an
     /// animation graph or an enabled layer, or without a clip: the logic pose is then the one to draw. The pose

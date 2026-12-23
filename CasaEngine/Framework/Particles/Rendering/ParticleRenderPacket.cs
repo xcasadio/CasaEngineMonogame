@@ -8,10 +8,10 @@ public struct ParticleRenderPacket
     internal ParticleMeshResources MeshResources;
 
     // 0 for a billboard or a mesh; n > 0 for the explicit quad n - 1 of the renderer, whose corners, texture coordinates and
-    // colours are kept apart (ADR-0353): one int, so that the packet the sort copies stays small.
+    // colours are kept apart (ADR-0379): one int, so that the packet the sort copies stays small.
     internal int ExplicitQuad;
 
-    /// <summary>The index of the explicit quad of this packet in the renderer, or -1 for a billboard or a mesh (ADR-0353).</summary>
+    /// <summary>The index of the explicit quad of this packet in the renderer, or -1 for a billboard or a mesh (ADR-0379).</summary>
     internal readonly int ExplicitQuadIndex => ExplicitQuad - 1;
 
     public Quaternion MeshOrientation;

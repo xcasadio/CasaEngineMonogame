@@ -7,7 +7,7 @@ using Newtonsoft.Json.Linq;
 namespace CasaEngine.Framework.Effects.Serialization;
 
 /// <summary>
-/// Reads and writes a <see cref="VisualEffectAsset"/> as JSON (ADR-0324). Each key is written only when it differs from its
+/// Reads and writes a <see cref="VisualEffectAsset"/> as JSON (ADR-0350). Each key is written only when it differs from its
 /// default, so a file is written back as it was read. The reader never throws on malformed data: it keeps the valid part and
 /// records each problem in <see cref="VisualEffectAsset.LoadErrors"/> under the path of the key, and the validator reports
 /// them.
@@ -208,11 +208,11 @@ public static class VisualEffectAssetJsonSerializer
     public static bool CanMigrate(int version)
         => version > 0 && version <= VisualEffectAsset.CurrentVersion;
 
-    // ADR-0357: a rotation track (on any element, so that the validator reports it where it is not allowed) or a mesh flipbook.
+    // ADR-0383: a rotation track (on any element, so that the validator reports it where it is not allowed) or a mesh flipbook.
     private static bool UsesMeshMotion(VisualEffectElement element)
         => element.FindTrack(VisualEffectProperty.Rotation) != null || element is VisualEffectMeshElement { Flipbook: not null };
 
-    // ADR-0358: an anchor on the rigid axes of the target root, or one that draws its bone from a bone walk.
+    // ADR-0384: an anchor on the rigid axes of the target root, or one that draws its bone from a bone walk.
     private static bool UsesAnchorDraw(VisualEffectElement element)
         => GetAnchor(element) is { } anchor && (anchor.BoneWalk != null || anchor.UsesRootAxes);
 
@@ -1071,7 +1071,7 @@ public static class VisualEffectAssetJsonSerializer
     }
 
     // A trail anchor only reads its target, child path, bone and pose sample: every other key is reported, and is not read, so that
-    // the validator does not report it twice (ADR-0353).
+    // the validator does not report it twice (ADR-0379).
     private static EffectAnchorData? ReadTrailAnchor(JObject node, string path, List<VisualEffectValidationMessage> errors)
     {
         if (node["anchor"] is not { } token)

@@ -9,7 +9,7 @@ using Xunit;
 namespace CasaEngine.Tests.Animation;
 
 /// <summary>
-/// ADR-0359: the five runtime dissolve properties of <see cref="SkinnedMeshComponent"/> have neutral defaults, bound their values (the
+/// ADR-0385: the five runtime dissolve properties of <see cref="SkinnedMeshComponent"/> have neutral defaults, bound their values (the
 /// noise cells refuse an invalid value), are copied by the copy constructor, travel in the material values of the component and are not
 /// serialized. <see cref="SkinnedDissolve"/> applies the same bounds and gives the noise constant of the shader.
 /// </summary>

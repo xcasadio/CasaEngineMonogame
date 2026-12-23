@@ -39,7 +39,7 @@ internal enum VisualEffectAnchorSource
     Targets,
 }
 
-/// <summary>Where the bone of an anchor on a single target comes from (ADR-0358): a fixed bone (or the root), or a bone walk.</summary>
+/// <summary>Where the bone of an anchor on a single target comes from (ADR-0384): a fixed bone (or the root), or a bone walk.</summary>
 internal enum VisualEffectBoneSource
 {
     Bone,
@@ -47,7 +47,7 @@ internal enum VisualEffectBoneSource
 }
 
 /// <summary>
-/// Document for a <c>.vfx</c> visual effect asset (ADR-0324): the effect played in the standard viewport (ADR-0307) with
+/// Document for a <c>.vfx</c> visual effect asset (ADR-0350): the effect played in the standard viewport (ADR-0307) with
 /// play, pause, one step and restart, and in the Inspector its parameters, its elements, their anchors, tracks and keys, the
 /// problems the validator finds, and the settings of the preview. Every edit is an entry of the editor history (ADR-0315) made
 /// from a snapshot of the effect, so undo and redo put the whole effect back; after an edit the preview replays to its current time.
@@ -553,7 +553,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             UpdatePreviewProblemsText();
         }
 
-        // ADR-0358, O18: the Drawn bone rows read the preview, which draws as it steps: they are read again each frame.
+        // ADR-0384, O18: the Drawn bone rows read the preview, which draws as it steps: they are read again each frame.
         if (_asset?.BoneWalks.Count > 0)
         {
             _inspector?.RefreshValues();
@@ -1147,7 +1147,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         _highlightRefreshPending = true;
     }
 
-    // Each clip setting restarts the preview at step 0 with a new assessment, keeping pause (ADR-0350). Clip loop restarts too,
+    // Each clip setting restarts the preview at step 0 with a new assessment, keeping pause (ADR-0376). Clip loop restarts too,
     // unlike Loop: the loop of a clip changes the poses shown after its end, so the picture of a given step.
     private void ApplyPreviewClip()
     {
@@ -1334,7 +1334,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         BuildBoneWalkRows(effect);
     }
 
-    // ADR-0358: the bone walks the anchors cite, edited through VisualEffectAssetEditing so that a refused value leaves the walk as it was.
+    // ADR-0384: the bone walks the anchors cite, edited through VisualEffectAssetEditing so that a refused value leaves the walk as it was.
     private void BuildBoneWalkRows(InspectorNodeBuilder effect)
     {
         var walks = effect.Group("bone_walks", "Bone walks");
@@ -1542,7 +1542,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             "Rotation (degrees)");
     }
 
-    // ADR-0357: the cells of a texture atlas the mesh shows one after the other. Every row goes through
+    // ADR-0383: the cells of a texture atlas the mesh shows one after the other. Every row goes through
     // VisualEffectAssetEditing.TryEditMeshFlipbook, so a value the format refuses is refused here with its reason.
     private void BuildMeshFlipbookRows(InspectorNodeBuilder group, int index)
     {
@@ -1638,7 +1638,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             return;
         }
 
-        // The target and the child path change the joints the bone list offers (ADR-0354): they rebuild the inspector.
+        // The target and the child path change the joints the bone list offers (ADR-0380): they rebuild the inspector.
         group.Property("target",
             FrameProperty("Velocity frame target", frame => frame.Target, (frame, value) => frame.Target = value.Trim(), string.Empty, rebuild: true),
             "Target", "The name of an entity of the world, or a $role. Preview has only one stand-in for all roles.");
@@ -1702,7 +1702,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             "The grain of the dissolve: noise cells over the largest dimension of the model. More cells, smaller patches.");
     }
 
-    // ADR-0353: every row of a trail goes through VisualEffectAssetEditing.TryEditTrail, so a value the format refuses is refused here
+    // ADR-0379: every row of a trail goes through VisualEffectAssetEditing.TryEditTrail, so a value the format refuses is refused here
     // with its reason, and the effect stays as it was.
     private void BuildTrailBindingRows(InspectorNodeBuilder group, int index)
     {
@@ -1716,7 +1716,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             }, string.Empty, rebuild: true),
             "Target",
             "The name of an entity of the world, or a $role.");
-        // The child path changes the joints the bone list offers (ADR-0354): it rebuilds the inspector.
+        // The child path changes the joints the bone list offers (ADR-0380): it rebuilds the inspector.
         group.Property(
             "child_path",
             TrailProperty(index, "Trail child path", t => t.Anchor?.ChildPath ?? string.Empty, (t, value) =>
@@ -1883,7 +1883,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                 "The name of an entity of the world, or a $role.");
             if (!data.Position.HasValue && data.Targets.Count == 0)
             {
-                // The child path changes the joints the bone list offers (ADR-0354): it rebuilds the inspector.
+                // The child path changes the joints the bone list offers (ADR-0380): it rebuilds the inspector.
                 anchor.Property(
                     "child_path",
                     AnchorProperty(index, "Anchor child path", a => a.ChildPath ?? string.Empty, (a, value) => a.ChildPath = OptionalChildPath(value), string.Empty, rebuild: true),
@@ -1913,7 +1913,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             }
             else
             {
-                // Under targets a bone is never valid (ADR-0354 D9): no list, the text shows what is stored.
+                // Under targets a bone is never valid (ADR-0380 D9): no list, the text shows what is stored.
                 anchor.Property(
                     "bone",
                     JointOrText(
@@ -1997,7 +1997,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             "Three play parameter names (x, y, z) added to the offset. Empty: none.");
     }
 
-    // ADR-0358: the walk an anchor draws its bone from, and the bone it drew at the step the preview shows (O18).
+    // ADR-0384: the walk an anchor draws its bone from, and the bone it drew at the step the preview shows (O18).
     private void BuildBoneWalkSourceRows(InspectorNodeBuilder anchor, int index)
     {
         var walks = new List<PreviewJoint>(_asset!.BoneWalks.Count);
@@ -2224,7 +2224,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                     "Color");
                 if (property == VisualEffectProperty.DissolveEdgeColor)
                 {
-                    // ADR-0359 P7: the colour picker stops at 1; the edge of a dissolve may be brighter, so its three components
+                    // ADR-0385 P7: the colour picker stops at 1; the edge of a dissolve may be brighter, so its three components
                     // are also typed as numbers, for this track only.
                     group.Property(
                         "value_components",
@@ -2438,7 +2438,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     }
 
     /// <summary>
-    /// The preview clip as a drop-down (ADR-0350): "(none)", then the clips of the stand-in. A chosen clip the stand-in does not have
+    /// The preview clip as a drop-down (ADR-0376): "(none)", then the clips of the stand-in. A chosen clip the stand-in does not have
     /// is shown marked "(missing)" and kept, so that choosing another preview entity does not lose it.
     /// </summary>
     internal sealed class PreviewClipProperty : IInspectorProperty<CutsceneChoice>, ICutsceneChoiceSource
@@ -2532,7 +2532,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     private CasaEngine.Framework.Scene.Entities.Entity? CurrentStandIn => _hasStandInForTests ? _standInForTests : _viewport?.StandIn;
 
     /// <summary>
-    /// The joints the selected element cites on the stand-in, by the bone of its anchor and of its velocity frame (ADR-0354), as
+    /// The joints the selected element cites on the stand-in, by the bone of its anchor and of its velocity frame (ADR-0380), as
     /// given to the preview view to draw highlighted.
     /// </summary>
     internal IReadOnlyList<EditorJointHighlight> HighlightedJoints => _highlightedJoints;
@@ -2548,7 +2548,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         int element = FindSelectedElement();
         if (standIn != null && element >= 0)
         {
-            // Under targets a bone is never valid (ADR-0354 D9): nothing is cited there, as nothing is listed.
+            // Under targets a bone is never valid (ADR-0380 D9): nothing is cited there, as nothing is listed.
             if (AnchorAt(element) is { } anchor && anchor.Targets.Count == 0)
             {
                 if (anchor.BoneWalk != null)
@@ -2575,7 +2575,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         _viewportPanel?.SetHighlightedJoints(_highlightedJoints);
     }
 
-    // ADR-0358, O18: the candidates of the cited walk, as the joints a fixed bone cites: the named joints, or the skin bones.
+    // ADR-0384, O18: the candidates of the cited walk, as the joints a fixed bone cites: the named joints, or the skin bones.
     private void AddBoneWalkCandidates(CasaEngine.Framework.Scene.Entities.Entity standIn, EffectAnchorData anchor)
     {
         if (_asset!.BoneWalks.Find(walk => walk.Name == anchor.BoneWalk) is not { } walk)
@@ -2629,7 +2629,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     }
 
     /// <summary>
-    /// The bone row of an anchor or a velocity frame (ADR-0354 D3, D6): a list of the joints of the stand-in when
+    /// The bone row of an anchor or a velocity frame (ADR-0380 D3, D6): a list of the joints of the stand-in when
     /// <paramref name="target"/> is a role the stand-in takes, otherwise <paramref name="text"/>, the text row. The list writes
     /// through <paramref name="text"/>, so its edits are the same history entries.
     /// </summary>
@@ -2651,7 +2651,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     }
 
     /// <summary>
-    /// A bone chosen among the joints of the stand-in (ADR-0354 D5, D6): "(none)", then each joint under its label ("name", or
+    /// A bone chosen among the joints of the stand-in (ADR-0380 D5, D6): "(none)", then each joint under its label ("name", or
     /// "name (point)" for a node without skin), written as its name alone. A stored name the stand-in lacks is shown marked
     /// "(missing)" and kept.
     /// </summary>

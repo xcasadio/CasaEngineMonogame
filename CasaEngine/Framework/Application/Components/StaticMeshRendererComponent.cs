@@ -116,7 +116,7 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
     }
 
     /// <summary>
-    /// Enqueues a sub-mesh drawn by an effect draw (ADR-0324 P10): when <paramref name="effectDraw"/> is not null, the material of
+    /// Enqueues a sub-mesh drawn by an effect draw (ADR-0350 P10): when <paramref name="effectDraw"/> is not null, the material of
     /// every slot is replaced by the effect material it keeps for the original one, and <paramref name="propertyOverrides"/> and
     /// <paramref name="propertyOverridesBySlotIndex"/> are not applied.
     /// </summary>
@@ -718,7 +718,7 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
         public long SubmissionOrder;
         public bool ReceiveShadows = true;
         public int BackgroundPriority;
-        /// <summary>When set, the material of every slot is replaced by the effect material of this draw (ADR-0324 P10).</summary>
+        /// <summary>When set, the material of every slot is replaced by the effect material of this draw (ADR-0350 P10).</summary>
         public StaticModelEffectDraw EffectDraw;
     }
 }

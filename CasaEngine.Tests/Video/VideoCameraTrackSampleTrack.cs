@@ -32,7 +32,7 @@ internal static class VideoCameraTrackSampleTrack
     public const int KeyCount = VideoSampleClip.FrameCount;
 
     /// <summary>
-    /// The pictures that carry a key in the smooth track (ADR-0321): five keys on the same arc, a Hermite track whose tangents
+    /// The pictures that carry a key in the smooth track (ADR-0347): five keys on the same arc, a Hermite track whose tangents
     /// are computed (Catmull-Rom), sampled between its keys at the played time of the clip.
     /// </summary>
     public static readonly int[] SmoothKeyFrames = { 0, 15, 30, 45, 59 };

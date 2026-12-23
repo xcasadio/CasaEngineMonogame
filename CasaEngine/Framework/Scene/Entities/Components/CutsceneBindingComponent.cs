@@ -16,7 +16,7 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 /// an empty entity name or a value that is not a finite number is reported at load with its context and left out. Names
 /// are written in ordinal order.
 /// <para/>
-/// <c>companions</c> (ADR-0356), written only when not empty: an ordered array of
+/// <c>companions</c> (ADR-0382), written only when not empty: an ordered array of
 /// <c>{ "cutscene_asset_id": "&lt;guid&gt;", "start_seconds": &lt;number&gt; }</c>, the other cutscenes the preview of the bound
 /// cutscene plays with it, each with its own binding; <c>start_seconds</c> is written only when it is not 0. An entry with an
 /// empty id, the id of the bound cutscene, an id already listed or a start that is not a finite number is reported at load with
@@ -105,7 +105,7 @@ public class CutsceneBindingComponent : EntityComponent
     public bool RemoveParameter(string parameterName) => _parameters.Remove(parameterName);
 
     /// <summary>
-    /// The cutscenes the preview plays with the bound one (ADR-0356), in their order: each on its own director, with its own
+    /// The cutscenes the preview plays with the bound one (ADR-0382), in their order: each on its own director, with its own
     /// binding in the same world, from its start on the clock of the bound cutscene. Editor data: the game never reads it.
     /// </summary>
     public IReadOnlyList<CutscenePreviewCompanion> Companions => _companions;

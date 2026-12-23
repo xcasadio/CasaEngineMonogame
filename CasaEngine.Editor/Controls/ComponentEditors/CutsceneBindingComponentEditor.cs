@@ -22,7 +22,7 @@ namespace CasaEngine.Editor.Controls.ComponentEditors;
 /// catalog; one row per role the cutscene declares, with the entities of the world; one row per play parameter its actions
 /// read. Each change is one history entry. Entries the cutscene no longer declares are listed and kept, as in the file. The cutscene and
 /// the roles are properties shown by <see cref="CutsceneChoiceValueEditor"/> (ADR-0318, D8): "(none)", the choices, and a stored value
-/// that is none of them marked "(missing)" and kept. The companions (ADR-0356) are listed last: one group per companion, its
+/// that is none of them marked "(missing)" and kept. The companions (ADR-0382) are listed last: one group per companion, its
 /// cutscene, its start, and buttons to move it up, down or remove it, then "Add companion"; each gesture is one history entry.
 /// </summary>
 public sealed class CutsceneBindingComponentEditor : ComponentEditorBase
@@ -114,7 +114,7 @@ public sealed class CutsceneBindingComponentEditor : ComponentEditorBase
     }
 
     /// <summary>
-    /// The companion cutscenes the preview plays with the bound one (ADR-0356, P11). The buttons need a window; without one (the
+    /// The companion cutscenes the preview plays with the bound one (ADR-0382, P11). The buttons need a window; without one (the
     /// tests) only the properties are listed, and the gestures are driven by the internal methods.
     /// </summary>
     private void AddCompanionsCategory(InspectorBuilder builder)

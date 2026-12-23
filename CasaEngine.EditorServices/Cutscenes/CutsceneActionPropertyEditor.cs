@@ -322,10 +322,10 @@ public static class CutsceneActionPropertyEditor
     private static readonly CameraShotPointData AbsentCameraShotPoint = new();
 
     /// <summary>
-    /// The rows of a camera shot (ADR-0328): the entity, then one row per field of the eye and of the focus under the path of its
+    /// The rows of a camera shot (ADR-0354): the entity, then one row per field of the eye and of the focus under the path of its
     /// JSON key (<c>eye.target</c>, <c>eye.blend.curve</c>), then <c>wait</c>. A row writes into its point, which it creates when
     /// the point is absent; a point left with only default values is removed, which is how the eye or the focus is dropped.
-    /// <c>relative_to</c> (ADR-0360) is a row of the eye only: the focus may not be relative, so the row would always be refused.
+    /// <c>relative_to</c> (ADR-0386) is a row of the eye only: the focus may not be relative, so the row would always be refused.
     /// </summary>
     private static CutsceneActionProperty[] BuildCameraShotProperties()
     {

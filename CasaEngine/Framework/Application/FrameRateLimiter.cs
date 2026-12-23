@@ -3,7 +3,7 @@ using System.Diagnostics;
 namespace CasaEngine.Framework.Application;
 
 /// <summary>
-/// Caps the frame rate of a variable step (ADR-0322, open point P6 (a)): after each presented frame it waits until the
+/// Caps the frame rate of a variable step (ADR-0348, open point P6 (a)): after each presented frame it waits until the
 /// deadline of the next one, sleeping a millisecond at a time while at least two remain, then yielding, as the fixed step
 /// of the game waits for its next step. Deadlines follow one another by one frame, so the average rate is the cap even when
 /// a wait ends late; a frame later than its deadline by more than a whole frame starts the count again from now, without

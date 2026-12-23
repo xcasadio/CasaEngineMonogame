@@ -1,6 +1,6 @@
 # Plan agent IA — Mouvements et tirages des éléments d'effet `.vfx`
 
-Plan d'un chantier moteur qui ajoute cinq capacités aux effets visuels `.vfx` ([ADR-0324](../decisions/0324-visual-effect-assets.md) et suivantes) :
+Plan d'un chantier moteur qui ajoute cinq capacités aux effets visuels `.vfx` ([ADR-0350](../decisions/0350-visual-effect-assets.md) et suivantes) :
 
 1. une **piste de rotation** d'un élément `mesh`, évaluée à chaque pas (trois axes) ;
 2. une **texture animée par cases** (flipbook) sur un élément `mesh` : une case par image, une page toutes les N images ;
@@ -8,7 +8,7 @@ Plan d'un chantier moteur qui ajoute cinq capacités aux effets visuels `.vfx` (
 4. l'**orientation héritée de la racine** d'une entité cible, et pas seulement d'un os ;
 5. une **ancre dont l'os est tiré au hasard** sur le squelette de la cible, avec une loi réglable, au moins « os suivant = (précédent + entier tiré dans [1, K]) modulo nombre d'os ».
 
-Demande du coordinateur du 2026-12-22, d'après les réponses de l'auteur du même jour : un projet hôte a besoin de ces cinq capacités et s'arrête tant que le moteur ne les a pas. ADR réservée : **ADR-0357**. La phase 2 a sa propre ADR, **ADR-0358**, réservée par le coordinateur le 2026-12-22 (O16).
+Demande du coordinateur du 2026-12-22, d'après les réponses de l'auteur du même jour : un projet hôte a besoin de ces cinq capacités et s'arrête tant que le moteur ne les a pas. ADR réservée : **ADR-0383**. La phase 2 a sa propre ADR, **ADR-0384**, réservée par le coordinateur le 2026-12-22 (O16).
 
 Réponses de l'hôte du 2026-12-22, prouvées sur ses données et transmises par le coordinateur : O2, O8, O12 et O13 sont tranchés (voir « Points ouverts »).
 
@@ -27,7 +27,7 @@ Livrer, en deux phases livrables séparément :
 - **Phase 1 (points 1 à 3), le mouvement et l'image** : une piste `rotation` sur les éléments `mesh` ; un objet `flipbook` sur les éléments `mesh` (grille de cases d'un atlas, cadence, pages) ; un mode « une rangée » du flipbook des particules, avec une rangée fixe ou tirée à la naissance de chaque particule.
 - **Phase 2 (points 4 et 5), l'ancre** : `inherit_bone_rotation` et `offset_in_bone_space` admis sans `bone`, pour lire les axes rigides de la racine de la cible ; des marches d'os (`bone_walks`) déclarées dans l'effet, que l'ancre d'un `mesh` ou d'un `particles` cite pour tirer son os à l'activation de l'élément.
 
-Pour chaque capacité : format additif (les fichiers existants sont relus et réécrits à l'octet près), validation avec le chemin de la clé fautive, runtime exact au pas d'une horloge du jeu et sans allocation par pas, dessin au temps de rendu de l'horloge (ADR-0351), éditeur (inspecteur, timeline, aperçu, annulation), tests, échantillon catalogué, documentation et recette de l'auteur sur captures.
+Pour chaque capacité : format additif (les fichiers existants sont relus et réécrits à l'octet près), validation avec le chemin de la clé fautive, runtime exact au pas d'une horloge du jeu et sans allocation par pas, dessin au temps de rendu de l'horloge (ADR-0377), éditeur (inspecteur, timeline, aperçu, annulation), tests, échantillon catalogué, documentation et recette de l'auteur sur captures.
 
 Ce qui n'est pas livré est dans « Hors périmètre ».
 
@@ -41,15 +41,15 @@ Lu dans le worktree `chantier/effect-mesh-motion`, créé depuis `a065f1ec1`. Au
 - `VisualEffectMeshElement.RotationDegrees` (`VisualEffectElements.cs:351`) est une rotation fixe. `BuildMesh` la compose une fois par `Quaternion.CreateFromYawPitchRoll(Y, X, Z)` dans `model.LocalOrientation` et la garde dans `state.ElementOrientation` (`VisualEffectRuntime.cs:442-451`).
 - `Place` n'écrit l'orientation de la racine que si l'ancre hérite de l'os : `Concatenate(ElementOrientation, anchor.Last.Rotation)` (`VisualEffectRuntime.cs:1168-1172`). Sans héritage, l'orientation n'est jamais réécrite après la construction.
 - `EffectTrackKind.Vector3` existe (`EffectTrack.cs`) et sert déjà à `scale` vectoriel : une piste de trois nombres interpolée `step`, `linear` ou `ease` est disponible telle quelle.
-- Au temps de rendu, l'orientation de la racine est interpolée par `Quaternion.Slerp` entre deux pas (`CasaEngine/Core/Math/LocalTransform.cs:229`, `:260`, ADR-0351).
+- Au temps de rendu, l'orientation de la racine est interpolée par `Quaternion.Slerp` entre deux pas (`CasaEngine/Core/Math/LocalTransform.cs:229`, `:260`, ADR-0377).
 
 ### Point 2 — flipbook sur un `mesh` : absent
 
 - `StaticModelEffectDraw` (`CasaEngine/Framework/Rendering/Models/StaticModelEffectDraw.cs`) porte le mode de mélange, l'opacité, la couleur, la teinte de base et `DoubleSided`, pas de transformation d'UV.
 - `StaticEffectMaterial.Bind` (`CasaEngine/Framework/Materials/Runtime/StaticEffectMaterial.cs:84-96`) pose les matrices, la couleur, l'opacité, la teinte et la texture ; les techniques `UnlitEffect_*` de `CasaEngine/Content/Shaders/UnlitTexture.fx` (constantes à partir de la ligne 85, compilées par `CasaEngine/Content/Content.mgcb:163-167`) recopient l'UV du sommet sans le transformer (`output.TexCoord = input.TexCoord`, `UnlitTexture.fx:117`, `:126`).
 - Le renderer de particules garde **son propre clone** de `UnlitTexture.fx` pour les particules `Mesh` (`ParticleRendererComponent.cs:68-75`) : une constante ajoutée garde sa valeur par défaut tant qu'il ne la pose pas.
-- Précédent de format : ADR-0324 P10 a déjà ajouté quatre techniques et deux constantes à ce shader sans toucher aux techniques canoniques.
-- Le dessin par pas d'ADR-0351 garde un état avant (P) et après (L) des valeurs du `StaticModelEffectDraw` (`EffectElementRenderState.cs:219`, `StepState(bool Visible, StaticModelEffectDrawValues Values)`) : une valeur d'UV ajoutée doit entrer dans ces valeurs, sinon la case serait dessinée un pas avant la pose.
+- Précédent de format : ADR-0350 P10 a déjà ajouté quatre techniques et deux constantes à ce shader sans toucher aux techniques canoniques.
+- Le dessin par pas d'ADR-0377 garde un état avant (P) et après (L) des valeurs du `StaticModelEffectDraw` (`EffectElementRenderState.cs:219`, `StepState(bool Visible, StaticModelEffectDrawValues Values)`) : une valeur d'UV ajoutée doit entrer dans ces valeurs, sinon la case serait dessinée un pas avant la pose.
 - Contournement possible sans moteur : un modèle par case, montré tour à tour par des pistes `visible`. Lourd à éditer et contraire à la règle d'un format éditable (« Équivalent moderne »).
 
 ### Point 3 — rangée tirée par particule : absente, une case de départ tirée existe
@@ -71,7 +71,7 @@ Lu dans le worktree `chantier/effect-mesh-motion`, créé depuis `a065f1ec1`. Au
 - L'os d'une ancre est un nom fixe (`EffectAnchorData.Bone`), résolu une fois au démarrage par `CutsceneActionCoroutineFactory.TryGetJointSource` (`CutsceneActionCoroutineFactory.cs:1334-1362`) sur le `SkinnedMeshComponent` racine, sinon le premier trouvé, et sa `CurrentModelPose`.
 - Le squelette (`SkeletonDefinition`, `CasaEngine/Framework/Animations/SkeletonDefinition.cs`) compte **tous les nœuds** du glTF ; un joint est un os de la peau quand `SkinPaletteIndex >= 0`, un point d'attache sinon (`SkeletonJointDefinition.cs:5-10`, `docs/editor/world-viewport-joints-and-attach-points.md`). « Le nombre d'os » doit donc être défini (O12).
 - Le lecteur glTF réserve l'indice de palette 0 à un os factice (« Bone palette index 0 is a dummy, exactly like the Assimp loader », `CasaEngine/Framework/Assets/Animations/GltfRiggedModelReader.cs:153`, `CreateDummyFlatListNodeZero`, `:315-323`). Ce nœud entre dans `FlatListToBoneNodes`, pas dans `FlatListToAllNodes` (`:180`, `:385`), dont `RiggedModel` tire les joints du squelette (`CasaEngine/Framework/Rendering/Models/RiggedModel.cs:940-961`) : aucun joint n'a la palette 0, et les os de la peau ont les palettes 1 à n. L'hôte a mesuré sur trois modèles que son os i a la palette i + 1.
-- Aléa disponible : `ParticleRandom` (xorshift32, `NextInt(min, max)` inclusif, `Authoring/ParticleRandom.cs:53-63`) ; la graine d'un jeu d'effet est celle de l'asset ou le paramètre réservé `seed`, et la graine des particules d'un élément est « graine + indice de l'élément » (ADR-0324 P9, P11).
+- Aléa disponible : `ParticleRandom` (xorshift32, `NextInt(min, max)` inclusif, `Authoring/ParticleRandom.cs:53-63`) ; la graine d'un jeu d'effet est celle de l'asset ou le paramètre réservé `seed`, et la graine des particules d'un élément est « graine + indice de l'élément » (ADR-0350 P9, P11).
 - Contournement possible : l'hôte tire l'os et joue un effet par élément avec une ancre qu'il donne (`CutsceneDirector.PlayEffect`). L'auteur a choisi le module moteur le 2026-12-22.
 
 ### Format `.vfx`
@@ -137,7 +137,7 @@ Piste `rotation` (élément `mesh` seulement) et objet `flipbook` d'un `mesh` :
 | D1 | Un seul plan moteur pour les cinq capacités (réponse de l'auteur du 2026-12-22, transmise par le coordinateur). |
 | D2 | L'os d'une ancre tiré au hasard est un module du moteur, avec une loi réglable, au moins « os suivant = (précédent + entier tiré dans [1, K]) modulo nombre d'os », sur le modèle de l'échantillonnage d'un squelette de Niagara (réponse de l'auteur du 2026-12-22). |
 | D3 | L'auteur valide la recette sur captures. |
-| D4 | ADR réservées : ADR-0357 (phase 1) et ADR-0358 (phase 2), par le coordinateur le 2026-12-22. |
+| D4 | ADR réservées : ADR-0383 (phase 1) et ADR-0384 (phase 2), par le coordinateur le 2026-12-22. |
 | D5 | Branche `chantier/effect-mesh-motion` depuis `main` `a065f1ec1`. Si `main` a bougé au lancement, demander la base à l'auteur avant tout code. |
 
 ## Règles d'exécution pour l'agent
@@ -175,16 +175,16 @@ Piste `rotation` (élément `mesh` seulement) et objet `flipbook` d'un `mesh` :
 
 ## Phase 0 — Décisions
 
-### ✅ T0.1 — ADR-0357 (phase 1)
+### ✅ T0.1 — ADR-0383 (phase 1)
 
-- Objectif : enregistrer les choix approuvés des points ouverts de la phase 1 (O1 à O9, O15, O16) en anglais, avec l'équivalent moderne cité. ADR-0358 est écrite en tête de la phase 2 (T2.0), pour que la phase 1 se fusionne seule sans ADR sans code (détail non bloquant de la vérification du plan).
-- Fichiers : `docs/decisions/0357-effect-mesh-rotation-flipbook-and-particle-rows.md` (titre indicatif), `docs/decisions/README.md`.
+- Objectif : enregistrer les choix approuvés des points ouverts de la phase 1 (O1 à O9, O15, O16) en anglais, avec l'équivalent moderne cité. ADR-0384 est écrite en tête de la phase 2 (T2.0), pour que la phase 1 se fusionne seule sans ADR sans code (détail non bloquant de la vérification du plan).
+- Fichiers : `docs/decisions/0383-effect-mesh-rotation-flipbook-and-particle-rows.md` (titre indicatif), `docs/decisions/README.md`.
 - Étapes :
-  1. Écrire ADR-0357 (`Proposed`) : piste `rotation`, `flipbook` de `mesh`, `single_row` des particules, versions, limites.
+  1. Écrire ADR-0383 (`Proposed`) : piste `rotation`, `flipbook` de `mesh`, `single_row` des particules, versions, limites.
   2. L'indexer dans `docs/decisions/README.md`.
 - Validation : `bash Tools/check-docs.sh --strict` ; relecture du contrôle de nommage.
 - Commit : `docs(decisions): record effect mesh rotation, mesh flipbooks and particle rows`
-- Fait (2026-12-22) : ADR-0357 `Proposed`, indexée. Elle ajoute une précision issue de la validation du format : `row_mode` et `row` sont refusés hors `single_row`, `row` est refusé avec `random`. `check-docs.sh --strict --only` sur l'ADR, l'index et ce plan : 0 violation.
+- Fait (2026-12-22) : ADR-0383 `Proposed`, indexée. Elle ajoute une précision issue de la validation du format : `row_mode` et `row` sont refusés hors `single_row`, `row` est refusé avec `random`. `check-docs.sh --strict --only` sur l'ADR, l'index et ce plan : 0 violation.
 
 ---
 
@@ -199,7 +199,7 @@ Piste `rotation` (élément `mesh` seulement) et objet `flipbook` d'un `mesh` :
   2. Version écrite : 6 seulement si un ajout est employé ; refus sous une version plus ancienne avec le chemin de la clé.
   3. Validation : `frames_per_second` fini et > 0 ; `columns`, `rows`, `cells_per_page`, `frames_per_page` entiers > 0 ; `columns × rows` multiple de `cells_per_page` ; `start_frame` ≥ 0 ; `rotation` sur un autre type que `mesh` refusé ; `single_row` avec `frame_count > columns` refusé ; `row` dans `[0, rows − 1]`.
   4. Tests : aller-retour, refus sous v5, fichiers de `Projects/` réécrits à l'octet près, messages d'erreur.
-  5. **Empreinte des `.particle` (R4).** Aucun test d'empreinte des `.particle` de `Projects/` n'existe à `a065f1ec1` (celui des `.vfx` est `VisualEffectTrailFormatTests.ProjectEffects_AreWrittenBackWithTheBytesOfTheBaseCommit`) : T1.1 le crée, sur le même modèle (SHA-256 du texte que le sérialiseur de la base écrit pour chaque `.particle`, version relue égale, deux écritures identiques). Les échantillons créés par ce plan (`MeshMotion.vfx` et son `.particle` en T1.6, `AnchorDraws.vfx` en T2.5) n'ont pas d'empreinte de la base : ils entrent dans la liste des fichiers des deux tests comme le `HandTrail.vfx` d'ADR-0353, relus et réécrits à leur version (6 ou 7) avec les octets de leur fichier.
+  5. **Empreinte des `.particle` (R4).** Aucun test d'empreinte des `.particle` de `Projects/` n'existe à `a065f1ec1` (celui des `.vfx` est `VisualEffectTrailFormatTests.ProjectEffects_AreWrittenBackWithTheBytesOfTheBaseCommit`) : T1.1 le crée, sur le même modèle (SHA-256 du texte que le sérialiseur de la base écrit pour chaque `.particle`, version relue égale, deux écritures identiques). Les échantillons créés par ce plan (`MeshMotion.vfx` et son `.particle` en T1.6, `AnchorDraws.vfx` en T2.5) n'ont pas d'empreinte de la base : ils entrent dans la liste des fichiers des deux tests comme le `HandTrail.vfx` d'ADR-0379, relus et réécrits à leur version (6 ou 7) avec les octets de leur fichier.
 - Validation : build moteur ; tests du format et suite `Effects` et `Particles`.
 - Commit : `feat(effects): add mesh rotation tracks, mesh flipbooks and particle row modes to the formats`
 - Fait (2026-12-22) : formats, validation et tests (`VisualEffectMeshMotionFormatTests`, `ParticleFlipbookRowFormatTests`, `ParticleProjectFilesFormatTests` pour R4, 16 `.particle` de `Projects/` avec les empreintes du sérialiseur de la base). Corrections liées : les tests qui attendaient la version 5 comme version courante (`ParticleEffectAssetJsonSerializerTests`, `VisualEffectTrailFormatTests`) et `VisualEffectAssetEditing.GetDefaultValue`, qui doit connaître la nouvelle propriété (défaut zéro, 8 pistes au lieu de 7). Build des deux solutions : 0 erreur ; suite complète : 13 912 réussis, 0 échec.
@@ -211,15 +211,15 @@ Piste `rotation` (élément `mesh` seulement) et objet `flipbook` d'un `mesh` :
 - Étapes :
   1. Garder les degrés de base (`rotation_degrees`) dans l'état de l'élément ; à chaque avance, `ElementOrientation = Compose(base + piste(t))` par la même fonction que `BuildMesh`.
   2. Écrire `Root.LocalOrientation` à chaque avance quand une piste existe, avec ou sans héritage d'os (`Concatenate(ElementOrientation, rotation de l'ancre)` inchangé).
-  3. Test qui fixe l'ordre de composition existant (O2, tranché) : l'orientation de `rotation_degrees` (x, y, z) et de la piste est égale à M = Ry·Rx·Rz en vecteurs colonnes, Z appliqué d'abord à un sommet, à 1e-6 près, sur plusieurs triplets d'angles dont des angles au-delà de 180° ; le résultat va en mots dans ADR-0357 et `visual-effects.md`.
+  3. Test qui fixe l'ordre de composition existant (O2, tranché) : l'orientation de `rotation_degrees` (x, y, z) et de la piste est égale à M = Ry·Rx·Rz en vecteurs colonnes, Z appliqué d'abord à un sommet, à 1e-6 près, sur plusieurs triplets d'angles dont des angles au-delà de 180° ; le résultat va en mots dans ADR-0383 et `visual-effects.md`.
   4. Tests : valeur au pas k pour `step`, `linear`, `ease` ; `scale_by` ; héritage d'os ; **`follow: false` + `inherit_bone_rotation` + piste `rotation` (R2)** : l'ancre garde son `Last` et l'orientation de l'élément est quand même réécrite à chaque pas, composée avec la rotation gardée de l'ancre ; horloge de rendu (orientation interpolée par slerp entre deux pas) ; zéro allocation sur 200 pas.
 - Validation : build ; tests `Effects`.
 - Commit : `feat(effects): drive the orientation of effect meshes with a rotation track`
-- Fait (2026-12-22) : `ComposeRotation` partagée par `BuildMesh` et la piste, orientation réécrite à chaque pas dans `ApplyMesh` (avec la rotation gardée de l'ancre, `follow: false` compris). L'ordre Ry·Rx·Rz est écrit dans ADR-0357 ; `visual-effects.md` le reçoit en T1.6 avec la documentation de la phase. Tests `Effects` : 329 réussis, 0 échec. Le test d'horloge de rendu lit P et L après le commit du pas 2 (un commit au même instant garde l'état P, comme `AtAlphaOne_TheLastStepIsDrawn_AndACommitAtTheSameInstantKeepsTheStateBefore`).
+- Fait (2026-12-22) : `ComposeRotation` partagée par `BuildMesh` et la piste, orientation réécrite à chaque pas dans `ApplyMesh` (avec la rotation gardée de l'ancre, `follow: false` compris). L'ordre Ry·Rx·Rz est écrit dans ADR-0383 ; `visual-effects.md` le reçoit en T1.6 avec la documentation de la phase. Tests `Effects` : 329 réussis, 0 échec. Le test d'horloge de rendu lit P et L après le commit du pas 2 (un commit au même instant garde l'état P, comme `AtAlphaOne_TheLastStepIsDrawn_AndACommitAtTheSameInstantKeepsTheStateBefore`).
 
 ### ✅ T1.3 — Flipbook d'un `mesh` : shader, matériau et runtime
 
-- Objectif : la case de l'atlas d'un `mesh` change selon la loi du flipbook, dessinée par pas avec la pose (ADR-0351).
+- Objectif : la case de l'atlas d'un `mesh` change selon la loi du flipbook, dessinée par pas avec la pose (ADR-0377).
 - Fichiers : `CasaEngine/Content/Shaders/UnlitTexture.fx` (constante `EffectUvTransform`, `float4` échelle xy et décalage zw, défaut `(1, 1, 0, 0)`, lue par les seuls sommets des techniques `UnlitEffect_*`), `CasaEngine/Framework/Rendering/Shaders/ShaderParameterNames.cs`, `StaticEffectMaterial.cs` (`UvTransform` posé à **chaque** `Bind`, identité sans flipbook), `StaticModelEffectDraw.cs` et `StaticModelEffectDrawValues` (valeur ajoutée, donc P et L), `VisualEffectRuntime.cs` (loi de case) ; tests `CasaEngine.Tests/Effects/VisualEffectMeshFlipbookTests.cs`, `CasaEngine.Tests/Rendering/StaticModelEffectGpuTests.cs`.
 - Étapes :
   1. Ajouter la constante et la transformation `uv × échelle + décalage` aux deux sommets d'effet ; les techniques canoniques ne changent pas.
@@ -237,10 +237,10 @@ Piste `rotation` (élément `mesh` seulement) et objet `flipbook` d'un `mesh` :
 - Étapes :
   1. À la naissance, en `single_row` : rangée fixe, ou `random.NextInt(0, rows − 1)` tiré après tous les tirages existants.
   2. Case dessinée : `rangée × columns + (case de départ + avance) mod frame_count` ; le mode `whole_sheet` ne change pas.
-  3. Tests : séquence aléatoire d'un émetteur sans `single_row` inchangée (mêmes valeurs pour la même graine) ; rangées tirées identiques pour une graine ; couverture des rangées sur 1 000 naissances ; cadence et courbe ; copie P et L d'ADR-0351 ; zéro allocation.
+  3. Tests : séquence aléatoire d'un émetteur sans `single_row` inchangée (mêmes valeurs pour la même graine) ; rangées tirées identiques pour une graine ; couverture des rangées sur 1 000 naissances ; cadence et courbe ; copie P et L d'ADR-0377 ; zéro allocation.
 - Validation : build ; tests `Particles`.
 - Commit : `feat(particles): play one flipbook row per particle, fixed or drawn at birth`
-- Fait (2026-12-22) : `Particle.FlipbookRow` posé à chaque naissance, la rangée `random` tirée en dernier, après l'orientation du mesh ; `FlipbookFrame` porte la case de l'atlas (`rangée × columns + image`), donc l'instantané d'ADR-0351 la copie sans code de plus. La case de naissance est calculée à la fin de la naissance (elle ne tire rien). Les séquences existantes sont gardées par `ParticleLegacyBaselineTests`, inchangés. Tests `Particle` : 528 réussis, 0 échec.
+- Fait (2026-12-22) : `Particle.FlipbookRow` posé à chaque naissance, la rangée `random` tirée en dernier, après l'orientation du mesh ; `FlipbookFrame` porte la case de l'atlas (`rangée × columns + image`), donc l'instantané d'ADR-0377 la copie sans code de plus. La case de naissance est calculée à la fin de la naissance (elle ne tire rien). Les séquences existantes sont gardées par `ParticleLegacyBaselineTests`, inchangés. Tests `Particle` : 528 réussis, 0 échec.
 
 ### ✅ T1.5 — Éditeur de la phase 1
 
@@ -273,20 +273,20 @@ Piste `rotation` (élément `mesh` seulement) et objet `flipbook` d'un `mesh` :
 - Objectif : relecture par un vérificateur (rôle `verifier`) du diff de la phase 1 : lois au pas, format, zéro allocation, état GPU, compatibilité.
 - Validation : verdict CONFIRMED, ou constats corrigés dans une tâche ajoutée.
 - Commit : `docs(tasks): record effect mesh motion phase 1 verification`
-- Vérification (2026-12-22, vérificateur indépendant) : **CONFIRMED avec réserves.** build des deux solutions 0 erreur ; suite complète `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` (sans `--no-build`) 14 016 réussis, 0 échec ; check-docs par le port Python des contrôles de `check-docs.sh` (le script bash reste bloqué dans la section des tailles) : 780 fichiers, 0 violation ; D-23 : 0 résultat sur les 16 commits de `a065f1ec1..ca580e981`. 20 mutations sur le code nouveau, 17 tuées. Captures, README et journaux : `D:/development/r7-runs/effect-mesh-motion-20261222/verify/`. Phase 1 : formats v6 (`.vfx` et `.particle`), refus sous v5 avec le chemin de la clé, rotation Ry·Rx·Rz réécrite à chaque pas avec la rotation gardée de l'ancre (R2), flipbook de `mesh` porté par les valeurs P et L du dessin, rangée des particules tirée en dernier : conformes au plan et à ADR-0357 ; mutants tués sur la composition, l'ordre de concaténation, l'âge de l'élément, la page, le décalage d'UV, l'UV posée au matériau, la case et le tirage des rangées. Compatibilité : `RenderClockImpact.vfx` dans l'aperçu à 15 pas/s, éditeur de la base contre celui de la tête, pas 0, 3, 8 et 14 : 0 pixel différent. Réserve (nit) : la tolérance 1e-9 de `FloorNear` (`VisualEffectRuntime.cs:1497`) n'est couverte par aucun test (mutant remplacé par `Math.Floor` survivant). Nit : sur le temps du monde, l'image du flipbook compte depuis le temps de la frame d'activation, pas depuis `start` de l'élément (`VisualEffectRuntime.cs:1489`) : conforme à l'ADR (« from its activation »), mais décalé d'au plus une frame par rapport aux pistes.
+- Vérification (2026-12-22, vérificateur indépendant) : **CONFIRMED avec réserves.** build des deux solutions 0 erreur ; suite complète `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` (sans `--no-build`) 14 016 réussis, 0 échec ; check-docs par le port Python des contrôles de `check-docs.sh` (le script bash reste bloqué dans la section des tailles) : 780 fichiers, 0 violation ; D-23 : 0 résultat sur les 16 commits de `a065f1ec1..ca580e981`. 20 mutations sur le code nouveau, 17 tuées. Captures, README et journaux : `D:/development/r7-runs/effect-mesh-motion-20261222/verify/`. Phase 1 : formats v6 (`.vfx` et `.particle`), refus sous v5 avec le chemin de la clé, rotation Ry·Rx·Rz réécrite à chaque pas avec la rotation gardée de l'ancre (R2), flipbook de `mesh` porté par les valeurs P et L du dessin, rangée des particules tirée en dernier : conformes au plan et à ADR-0383 ; mutants tués sur la composition, l'ordre de concaténation, l'âge de l'élément, la page, le décalage d'UV, l'UV posée au matériau, la case et le tirage des rangées. Compatibilité : `RenderClockImpact.vfx` dans l'aperçu à 15 pas/s, éditeur de la base contre celui de la tête, pas 0, 3, 8 et 14 : 0 pixel différent. Réserve (nit) : la tolérance 1e-9 de `FloorNear` (`VisualEffectRuntime.cs:1497`) n'est couverte par aucun test (mutant remplacé par `Math.Floor` survivant). Nit : sur le temps du monde, l'image du flipbook compte depuis le temps de la frame d'activation, pas depuis `start` de l'élément (`VisualEffectRuntime.cs:1489`) : conforme à l'ADR (« from its activation »), mais décalé d'au plus une frame par rapport aux pistes.
 
 ---
 
 ## Phase 2 — Orientation de la racine et os tiré (points 4 et 5)
 
-### ✅ T2.0 — ADR-0358 (phase 2)
+### ✅ T2.0 — ADR-0384 (phase 2)
 
 - Objectif : enregistrer les choix approuvés de la phase 2 (O10 à O14, O17, O18) en anglais, avec l'équivalent moderne cité.
 - Fichiers : `docs/decisions/0358-effect-anchors-root-rotation-and-bone-walks.md` (titre indicatif), `docs/decisions/README.md`.
-- Étapes : écrire ADR-0358 (`Proposed`) : racine sans os, `bone_walks`, numérotation des rangs, ordre des tirages (R1), version, limites ; l'indexer.
+- Étapes : écrire ADR-0384 (`Proposed`) : racine sans os, `bone_walks`, numérotation des rangs, ordre des tirages (R1), version, limites ; l'indexer.
 - Validation : `bash Tools/check-docs.sh --strict` ; contrôle de nommage.
 - Commit : `docs(decisions): record root-axes anchors and bone walks`
-- Fait (2026-12-22) : ADR-0358 `Proposed` (`0358-effect-anchors-root-axes-and-bone-walks.md`), indexée : axes rigides de la racine sans os, `bone_walks` (lois `uniform` et `walk`, rang dans la liste des candidats, `skin` rangé par palette ou liste de noms), ordre des tirages avec le pas 0 tiré avant les placements initiaux (R1), flux par marche, version 7, éditeur et aperçu. liens relatifs et index de l'ADR, de l'index et de ce plan vérifiés par les règles de `check-docs.sh` : 0 violation (le `check-docs.sh --strict` complet, lent sur la machine partagée, est refait en fin de phase).
+- Fait (2026-12-22) : ADR-0384 `Proposed` (`0384-effect-anchors-root-axes-and-bone-walks.md`), indexée : axes rigides de la racine sans os, `bone_walks` (lois `uniform` et `walk`, rang dans la liste des candidats, `skin` rangé par palette ou liste de noms), ordre des tirages avec le pas 0 tiré avant les placements initiaux (R1), flux par marche, version 7, éditeur et aperçu. liens relatifs et index de l'ADR, de l'index et de ce plan vérifiés par les règles de `check-docs.sh` : 0 violation (le `check-docs.sh --strict` complet, lent sur la machine partagée, est refait en fin de phase).
 
 ### ✅ T2.1 — Format `.vfx` v7
 
@@ -332,7 +332,7 @@ Piste `rotation` (élément `mesh` seulement) et objet `flipbook` d'un `mesh` :
 - Étapes :
   1. Les cases « inherit rotation » et « offset in bone axes » ne demandent plus d'os ; libellé « bone or root ».
   2. Catégorie **Bone walks** de l'effet (ajouter, renommer, supprimer, lois et bornes) ; ligne **Bone source** de l'ancre : os fixe ou marche.
-  3. Aperçu : les os candidats de la marche citée surlignés comme les joints cités (ADR-0354), et l'os tiré au pas montré (O18).
+  3. Aperçu : les os candidats de la marche citée surlignés comme les joints cités (ADR-0380), et l'os tiré au pas montré (O18).
 - Validation : build éditeur ; tests `EditorServices` et `Editor`.
 - Commit : `feat(editor): edit root-axes anchors and bone walks`
 - Fait (2026-12-22) : édition (`VisualEffectAssetEditing`) : `AddBoneWalk` (nom libre `walk1`, `walk2`…, sur `$target`, loi `walk` de 1 à 1, rang initial 0, os de la peau), `TryRenameBoneWalk` (nom requis et unique, les ancres qui citent la marche sont renommées avec elle), `TryRemoveBoneWalk` (refusé tant qu'un élément la cite), `TryEditBoneWalk` (essai sur une copie contrôlée par le validateur ; les ancres qui la citent prennent sa cible et son `child_path`, remis en place en cas de refus ; le nom ne change que par le renommage). L'évaluation de l'aperçu remet aussi `bone_walk` à zéro dans son placement neutre. Inspecteur : groupe **Bone walks** de l'effet (nom, cible, `child_path`, loi, `step_min`, `step_max` et rang initial en loi `walk` seulement, liste d'os, Remove, Add bone walk ; passer en `uniform` remet les champs de `walk` à leurs défauts) ; ligne **Bone source** de l'ancre à cible unique (Bone ou Walk ; Walk est refusé sans marche) ; en Walk, liste des marches de l'effet et ligne en lecture seule **Drawn bone**, l'os tiré au pas montré par l'aperçu (`VisualEffectPreviewPlayback.TryGetDrawnBone`), « (not drawn yet) » avant le tirage ; choisir une marche donne à l'ancre sa cible et son `child_path` et efface l'os fixe. Les options d'axes sont libellées « bone or root ». Le surlignage des joints cités montre les candidats de la marche citée (joints nommés, sinon os de la peau). Tests : quatre d'édition (`VisualEffectAssetEditingTests`), trois d'inspecteur (`VisualEffectAssetInspectorPanelTests` : lignes de la marche et annulation, source d'os vers une marche et retour par l'annulation, refus de suppression et renommage d'une marche citée, surlignage des candidats). Build des deux solutions : 0 erreur ; tests `Effects` et `CasaEngine.Tests.Editor` : 4 349 réussis, 0 échec. La ligne « Drawn bone » sur un aperçu réel est vue à la recette de T2.5.
@@ -377,16 +377,16 @@ Approuvés le 2026-12-22 à leur recommandation (en gras), par le coordinateur s
 | O13 | Premier tirage et ordre | `initial` entier (défaut 0) ; aussi un paramètre de jeu ; ordre d'activation | **Tranché, réponse de l'hôte du 2026-12-22** : l'os de départ est une constante, 0, qu'aucun paramètre ne change. `initial` reste un entier (défaut 0), sans paramètre de jeu ; ordre des tirages : pas d'activation, puis indice d'élément. | T2.1, T2.3 |
 | O14 | Flux aléatoire des marches | graine dérivée de la graine du jeu et de l'indice de la marche, formule écrite et figée par un test ; flux des particules | **Graine dérivée**, sans toucher aux graines des particules (graine + indice de l'élément). | T2.3 |
 | O15 | Versions | (a) phase 1 en v6, phase 2 en v7 ; (b) tout en v6 | **(a)** : les phases se livrent séparément et la règle « la plus petite version qui représente l'asset » reste exacte ; (b) si les deux phases sont fusionnées ensemble. | T1.1, T2.1 |
-| O16 | Nombre d'ADR | une ADR pour les cinq points ; deux | **Tranché : deux.** ADR-0357 pour la phase 1 (pistes et rendu), ADR-0358 pour la phase 2 (ancres), réservées par le coordinateur le 2026-12-22. | T0.1 |
+| O16 | Nombre d'ADR | une ADR pour les cinq points ; deux | **Tranché : deux.** ADR-0383 pour la phase 1 (pistes et rendu), ADR-0384 pour la phase 2 (ancres), réservées par le coordinateur le 2026-12-22. | T0.1 |
 | O17 | Marche d'os sur un `trail` ou un `velocity_frame` | refusée ; admise | **Refusée** : le besoin porte sur `mesh` et `particles`. | T2.1 |
-| O18 | Aperçu des os tirés | candidats surlignés ; os tiré au pas montré ; rien | **Les deux**, par le surlignage existant des joints cités (ADR-0354). | T2.4 |
+| O18 | Aperçu des os tirés | candidats surlignés ; os tiré au pas montré ; rien | **Les deux**, par le surlignage existant des joints cités (ADR-0380). | T2.4 |
 
 ## Suites de la vérification (2026-12-22)
 
 - Fait : trois tests tuent les trois mutants survivants de T1.7 et T2.6, chacun prouvé en appliquant la mutation, en voyant le test échouer, puis en la retirant (tests seulement, aucun changement de comportement). `VisualEffectBoneWalkTests.ElementOfStep0_WithAnExtendedPlacement_IsPlacedOnTheBoneItDrew` (tirage du pas 0, R1 ; sans lui l'élément est posé sur l'os de rang 0, y = 1 au lieu de y = 2) ; `VisualEffectBoneWalkTests.SkinRanks_FollowThePaletteOrder_NotTheOrderOfTheJoints` (tri par palette, sur un squelette dont les palettes sont à l'envers de l'ordre des joints) ; `VisualEffectRuntimeTests.MeshFlipbook_CountsAValueWithin1e9OfAWholeNumber_AsThatNumber` (tolérance de `FloorNear` : 180 pas à 1,4 image par seconde sur 4 pas par seconde valent 62,99999999999999 images, la case est celle de l'image 63).
-- Note ouverte (nit, non corrigé) : sur le temps du monde, l'image du flipbook compte depuis le temps de la frame d'activation, pas depuis `start` de l'élément ; conforme à ADR-0357 (« from its activation »), décalé d'au plus une frame par rapport aux pistes.
+- Note ouverte (nit, non corrigé) : sur le temps du monde, l'image du flipbook compte depuis le temps de la frame d'activation, pas depuis `start` de l'élément ; conforme à ADR-0383 (« from its activation »), décalé d'au plus une frame par rapport aux pistes.
 - Note ouverte : pas de capture « dans l'échantillon en marche », car aucun monde ni aucune cinématique de `SkinnedAnimationSample` ne joue `AnchorDraws.vfx` ; l'aperçu en lecture continue la remplace, et la recette de l'auteur s'est faite sur ces captures.
-- ADR-0357 et ADR-0358 restent `Proposed` (le statut `Accepted` est une décision de l'auteur).
+- ADR-0383 et ADR-0384 restent `Proposed` (le statut `Accepted` est une décision de l'auteur).
 
 ## Limites connues (écrites dans les ADR et la documentation)
 

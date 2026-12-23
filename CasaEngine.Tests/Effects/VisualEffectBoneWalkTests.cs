@@ -12,7 +12,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Effects;
 
-/// <summary>Anchors that draw their bone from a bone walk when their element is activated (ADR-0358).</summary>
+/// <summary>Anchors that draw their bone from a bone walk when their element is activated (ADR-0384).</summary>
 public sealed partial class VisualEffectRuntimeTests
 {
     private const int ChainLength = 5;

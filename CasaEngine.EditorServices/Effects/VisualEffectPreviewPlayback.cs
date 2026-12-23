@@ -10,7 +10,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.EditorServices.Effects;
 
 /// <summary>
-/// Plays a <see cref="VisualEffectAsset"/> in a world for an editor preview (ADR-0324): lecture, pause, one step at a time,
+/// Plays a <see cref="VisualEffectAsset"/> in a world for an editor preview (ADR-0350): lecture, pause, one step at a time,
 /// restart and loop, on the clock a game would give it. With <see cref="StepsPerSecond"/> above zero the effect is played by a
 /// cutscene director on a game-driven clock, one whole step at a time (the way a game with a fixed logic rate plays it); with
 /// zero it follows the time of the world. The playback owns the director and the effect it started, not the world.
@@ -21,8 +21,8 @@ namespace CasaEngine.EditorServices.Effects;
 /// loaded) leaves its reason in <see cref="Failure"/> and shows nothing.
 /// <para>
 /// With <see cref="ClipName"/> set, the clip of that name is played on <see cref="Target"/> by a <c>PlayClip</c> action of an
-/// in-memory cutscene, on a clip director of the preview's own (ADR-0350). On a stepped clock that director samples the clip
-/// anchor poses (ADR-0333) and is stepped before the effect's at every step, the host order of ADR-0349, so that a
+/// in-memory cutscene, on a clip director of the preview's own (ADR-0376). On a stepped clock that director samples the clip
+/// anchor poses (ADR-0359) and is stepped before the effect's at every step, the host order of ADR-0375, so that a
 /// <c>step_start</c> anchor reads the pose at the start of the same step. On the clock of the world it is a continuous director
 /// the world advances. A clip that cannot play leaves its reason in <see cref="ClipFailure"/>; the effect plays on.
 /// </para>
@@ -83,7 +83,7 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
     public string Failure { get; private set; } = string.Empty;
 
     /// <summary>
-    /// The clip played on <see cref="Target"/> with the effect (ADR-0350), found the way PlayClip finds it; null or empty plays none.
+    /// The clip played on <see cref="Target"/> with the effect (ADR-0376), found the way PlayClip finds it; null or empty plays none.
     /// Takes effect at the next <see cref="Start"/>.
     /// </summary>
     public string? ClipName { get; set; }
@@ -127,7 +127,7 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
     public int EffectId => _effectId;
 
     /// <summary>
-    /// The joint the element at <paramref name="elementIndex"/> drew from its bone walk in the effect the preview plays (ADR-0358),
+    /// The joint the element at <paramref name="elementIndex"/> drew from its bone walk in the effect the preview plays (ADR-0384),
     /// or false when it names no walk, has not been activated yet or no effect plays.
     /// </summary>
     public bool TryGetDrawnBone(int elementIndex, out string jointName)
@@ -211,7 +211,7 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
             anchor = new EffectAnchorData { Position = Vector3.Zero };
         }
 
-        // The clip is posed for step 0 before the effect reads its anchors (ADR-0349).
+        // The clip is posed for step 0 before the effect reads its anchors (ADR-0375).
         StartClip(target != null && !target.ToBeRemoved ? target : null, asset);
         _effectId = _director!.PlayEffect(asset, anchor, roles);
         if (_effectId == 0)
@@ -377,7 +377,7 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
 
     /// <summary>
     /// The box of the living segments of a trail element whose entity is <paramref name="entity"/>, in world coordinates
-    /// (ADR-0353); false for another entity or a trail without a segment. The viewport frames an effect with it.
+    /// (ADR-0379); false for another entity or a trail without a segment. The viewport frames an effect with it.
     /// </summary>
     public static bool TryGetTrailBounds(Entity entity, out BoundingBox bounds)
     {
@@ -392,7 +392,7 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
 
     /// <summary>
     /// Says why <paramref name="clipName"/> cannot be played on <paramref name="target"/>, the way PlayClip finds it, or null when
-    /// it can. Null for no clip. The viewport asks it before the effect starts, to report a missing clip (ADR-0350).
+    /// it can. Null for no clip. The viewport asks it before the effect starts, to report a missing clip (ADR-0376).
     /// </summary>
     public static string? CheckClip(Entity? target, string? clipName)
     {
@@ -420,7 +420,7 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
     {
         if (_clipPlaying)
         {
-            // The clip of this step is posed before the effect reads it (ADR-0349).
+            // The clip of this step is posed before the effect reads it (ADR-0375).
             _clipDirector!.Step();
         }
 

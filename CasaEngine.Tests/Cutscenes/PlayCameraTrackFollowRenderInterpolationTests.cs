@@ -17,7 +17,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Cutscenes;
 
 /// <summary>
-/// A camera that follows a bone (ADR-0320) against the interpolated draw (ADR-0323), measured in a render scope. The
+/// A camera that follows a bone (ADR-0346) against the interpolated draw (ADR-0349), measured in a render scope. The
 /// configuration: a render interpolation clock the test advances; the model, a skinned mesh whose "Head" bone moves at a
 /// constant speed along X by a clip and whose root is moved by MoveBy at a constant speed, posed by a director on a game-driven
 /// clock that is on the render interpolation clock (it attaches the root of the model itself); a camera entity whose root the
@@ -146,7 +146,7 @@ public sealed class PlayCameraTrackFollowRenderInterpolationTests
 
         Assert.True(c1.StepsPerFrameMin == 0 && c1.StepsPerFrameMax == 2, "C1 mixes frames of zero, one and two steps.");
         Assert.True(notAttached.Saccade >= 1e-3, $"The witness must jitter: {notAttached.Saccade}.");
-        Assert.True(c1.Saccade >= 1e-3, $"The counter-example (commit before the entities are updated) was measured above 1e-3; now {c1.Saccade}: review the rule written in ADR-0320.");
+        Assert.True(c1.Saccade >= 1e-3, $"The counter-example (commit before the entities are updated) was measured above 1e-3; now {c1.Saccade}: review the rule written in ADR-0346.");
         Assert.True(regular.Saccade < 1e-3, $"C1 with one step per frame, saccade {regular.Saccade}.");
         Assert.True(v1.Saccade < 1e-3, $"V1 saccade {v1.Saccade} (bias {v1.Bias}).");
     }

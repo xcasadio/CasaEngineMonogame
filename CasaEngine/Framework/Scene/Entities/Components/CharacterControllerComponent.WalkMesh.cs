@@ -83,7 +83,7 @@ public partial class CharacterControllerComponent
     /// <see cref="Teleport(Vector3)"/>. With no triangle field in the world yet, or in another mode, the index is kept until the
     /// first update of the heading mode that finds a field; an index that mesh does not know is then ignored and the triangle is
     /// looked up under the character. An entity drawn interpolated is drawn at its new place, without interpolating the jump
-    /// (ADR-0323).
+    /// (ADR-0349).
     /// </summary>
     /// <exception cref="ArgumentException">A triangle field is installed and has no triangle with this index.</exception>
     public void Teleport(Vector3 position, int triangleId)
@@ -101,7 +101,7 @@ public partial class CharacterControllerComponent
         _fieldTriangle = -1;
         AcquireWalkMeshTriangleAfterPlacement(triangleId);
 
-        // A teleport is a jump, not a movement: the entity is drawn at its new place until the next step (ADR-0323).
+        // A teleport is a jump, not a movement: the entity is drawn at its new place until the next step (ADR-0349).
         rootComponent.ResetInterpolation();
     }
 

@@ -12,7 +12,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Cutscenes;
 
 /// <summary>
-/// The FadeEntity cutscene action (ADR-0319) without a graphics device. The actors have a skinned mesh component without a
+/// The FadeEntity cutscene action (ADR-0345) without a graphics device. The actors have a skinned mesh component without a
 /// model, which is all the action reads and writes. A step is a quarter of a second, which a float adds exactly: the action
 /// starts during the first update, and the play clock reads a quarter of a second more at each update after it. With a duration
 /// of one second, the fade is half way after three steps and has ended after five.

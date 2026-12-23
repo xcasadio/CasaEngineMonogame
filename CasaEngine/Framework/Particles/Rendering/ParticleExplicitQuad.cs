@@ -3,7 +3,7 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Framework.Particles.Rendering;
 
 /// <summary>
-/// The four corners of a quad the particle renderer draws as given (ADR-0353), in world coordinates, with their texture
+/// The four corners of a quad the particle renderer draws as given (ADR-0379), in world coordinates, with their texture
 /// coordinates and colours. The corners go around the quad: the renderer draws the triangles 0, 1, 2 and 0, 2, 3.
 /// </summary>
 internal struct ParticleExplicitQuad

@@ -6,7 +6,7 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Framework.Cutscenes;
 
 /// <summary>
-/// The live state of one point (eye or focus) of a camera shot (ADR-0328): where it comes from, its transition law, and its
+/// The live state of one point (eye or focus) of a camera shot (ADR-0354): where it comes from, its transition law, and its
 /// value now. Built when the action starts; <see cref="Advance"/> runs once per pose pass of the director and allocates nothing.
 /// </summary>
 internal sealed class CameraShotPointState
@@ -88,10 +88,10 @@ internal sealed class CameraShotPointState
 
     public float Tolerance { get; }
 
-    /// <summary>Seconds of the clock the orbit offset moves (ADR-0360 P5); zero when it does not.</summary>
+    /// <summary>Seconds of the clock the orbit offset moves (ADR-0386 P5); zero when it does not.</summary>
     public float OrbitSeconds { get; }
 
-    /// <summary>True when the anchor of this point is the other point of the shot (ADR-0360): its centre is passed to <see cref="Advance"/>.</summary>
+    /// <summary>True when the anchor of this point is the other point of the shot (ADR-0386): its centre is passed to <see cref="Advance"/>.</summary>
     public bool IsRelative => _relative;
 
     /// <summary>The pass at which this point starts: its first pose is at elapsed zero.</summary>
@@ -121,7 +121,7 @@ internal sealed class CameraShotPointState
 
     /// <summary>
     /// Poses the point for the pass <paramref name="tick"/>; a second call at the same pass does nothing.
-    /// <paramref name="centre"/> is the anchor of a relative point (ADR-0360): the focus of this pass, else the kept target of
+    /// <paramref name="centre"/> is the anchor of a relative point (ADR-0386): the focus of this pass, else the kept target of
     /// the camera; null when there is none, which reads as a lost source. Ignored by the other points.
     /// </summary>
     public void Advance(CutsceneDirector director, PerspectiveCameraComponent camera, long tick, float dt, Vector3? centre = null)
@@ -140,7 +140,7 @@ internal sealed class CameraShotPointState
             _elapsed = manual ? (double)(tick - StartTick) / director.StepsPerSecond : _elapsed + dt;
         }
 
-        // ADR-0360 P5: the orbit runs on the time of the shot, bounded by its duration rounded to whole steps like a transition.
+        // ADR-0386 P5: the orbit runs on the time of the shot, bounded by its duration rounded to whole steps like a transition.
         double elapsed = first ? 0d : _elapsed;
         double orbitDuration = manual && OrbitSeconds > 0f ? (double)director.StepsFor(OrbitSeconds) / director.StepsPerSecond : OrbitSeconds;
         Vector3 orbitOffset = _hasOrbit ? OrbitOffsetAt(Math.Min(elapsed, orbitDuration)) : Vector3.Zero;
@@ -154,7 +154,7 @@ internal sealed class CameraShotPointState
         {
             if (!_anchorHeight)
             {
-                // ADR-0360 P4: the anchor gives no height; the offset gives a height of the world.
+                // ADR-0386 P4: the anchor gives no height; the offset gives a height of the world.
                 anchor -= _up * Vector3.Dot(anchor, _up);
             }
 
@@ -171,7 +171,7 @@ internal sealed class CameraShotPointState
 
             if (!_hasAnchor)
             {
-                // The kept anchor is taken as already locked (ADR-0360 P4) and without the orbit of this pass, so that the point
+                // The kept anchor is taken as already locked (ADR-0386 P4) and without the orbit of this pass, so that the point
                 // keeps its live value without a step.
                 _lastAnchor = LiveValue(camera, null) - _offset - orbitOffset;
                 _hasAnchor = true;
@@ -180,7 +180,7 @@ internal sealed class CameraShotPointState
             anchor = _lastAnchor;
         }
 
-        // ADR-0360 P8: the anchor read at the pass where the orbit ends is the last one.
+        // ADR-0386 P8: the anchor read at the pass where the orbit ends is the last one.
         if (_holdAtEnd && elapsed >= orbitDuration)
         {
             _held = true;
@@ -228,7 +228,7 @@ internal sealed class CameraShotPointState
             _orbitHeight + _orbitHeightPerSecond * seconds);
 
     /// <summary>
-    /// The orbit offset of ADR-0360 P6: <paramref name="radius"/> along the world direction at <paramref name="degrees"/> about
+    /// The orbit offset of ADR-0386 P6: <paramref name="radius"/> along the world direction at <paramref name="degrees"/> about
     /// <paramref name="up"/>, plus <paramref name="height"/> along it. 0 degrees is the +Z side (the projection of +Z on the plane
     /// perpendicular to the up axis, +X when it is null), positive by the right-hand rule: with Y up, (r sin a, h, r cos a).
     /// </summary>
@@ -292,7 +292,7 @@ internal sealed class CameraShotPointState
     }
 
     /// <summary>
-    /// What the camera shows now for this point, when nothing of a shot did before (ADR-0328 P5): the position of the camera for
+    /// What the camera shows now for this point, when nothing of a shot did before (ADR-0354 P5): the position of the camera for
     /// the eye; for the focus the target kept on the camera, else a point in front of the camera at the distance of
     /// <paramref name="toward"/> (one unit when null).
     /// </summary>
@@ -319,7 +319,7 @@ internal sealed class CameraShotPointState
 }
 
 /// <summary>
-/// The camera shot that lives on one camera (ADR-0328 P4): its eye point and its focus point, each replaced by the next shot
+/// The camera shot that lives on one camera (ADR-0354 P4): its eye point and its focus point, each replaced by the next shot
 /// that gives one, from the value the point has at that step. The director poses it once per pass, after the actions.
 /// </summary>
 internal sealed class CameraShotRuntime
@@ -350,7 +350,7 @@ internal sealed class CameraShotRuntime
     /// <summary>
     /// Puts the points of a new shot in place of the live ones. A replaced point is first advanced to <paramref name="tick"/>,
     /// the pass of the step the new shot starts on, so that the new point continues from the value the old one has at that step.
-    /// The focus goes first (ADR-0360 P2): a replaced eye that is relative to the focus is advanced around the focus of that
+    /// The focus goes first (ADR-0386 P2): a replaced eye that is relative to the focus is advanced around the focus of that
     /// same pass, the old focus advanced to it (a replaced focus starts from that value and is not read before its first pose).
     /// </summary>
     public void Install(CameraShotPointState eye, CameraShotPointState focus, PerspectiveCameraComponent camera, CutsceneDirector director, long tick, float dt)
@@ -366,7 +366,7 @@ internal sealed class CameraShotRuntime
         Eye = Replace(Eye, eye, camera, director, tick, dt, centre);
     }
 
-    /// <summary>The centre of a relative eye (ADR-0360 P1): the focus once posed, else the target kept by the camera.</summary>
+    /// <summary>The centre of a relative eye (ADR-0386 P1): the focus once posed, else the target kept by the camera.</summary>
     private static Vector3? CentreOf(CameraShotPointState focus, PerspectiveCameraComponent camera)
         => focus != null && focus.Started ? focus.Current : camera.KeptTarget;
 
@@ -407,7 +407,7 @@ internal sealed class CameraShotRuntime
     {
         PerspectiveCameraComponent camera = Camera;
 
-        // ADR-0360 P2: the focus first, so that an eye relative to it turns around the focus of this same pass.
+        // ADR-0386 P2: the focus first, so that an eye relative to it turns around the focus of this same pass.
         Focus?.Advance(director, camera, tick, dt);
         Eye?.Advance(director, camera, tick, dt, CentreOf(Focus, camera));
 

@@ -7,7 +7,7 @@ using Xunit;
 namespace CasaEngine.Tests.Particles;
 
 /// <summary>
-/// The rows of a particle flipbook (ADR-0357): in <c>single_row</c> a particle plays one row of the atlas, fixed or drawn at
+/// The rows of a particle flipbook (ADR-0383): in <c>single_row</c> a particle plays one row of the atlas, fixed or drawn at
 /// its birth after every other draw, and the drawn cell is <c>row × columns + (start frame + advance) mod frame_count</c>.
 /// </summary>
 public class ParticleFlipbookRowTests

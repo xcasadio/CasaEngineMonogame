@@ -7,7 +7,7 @@ using Xunit;
 namespace CasaEngine.Tests.Application;
 
 /// <summary>
-/// The update and draw rate of the display settings (ADR-0322): its values, its file and project fields, and that settings
+/// The update and draw rate of the display settings (ADR-0348): its values, its file and project fields, and that settings
 /// built without a rate keep the old file and leave the rate of the game alone.
 /// </summary>
 [Collection(ProjectEnvironmentCollection.Name)]

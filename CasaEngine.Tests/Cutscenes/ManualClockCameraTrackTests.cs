@@ -12,7 +12,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Cutscenes;
 
 /// <summary>
-/// PlayCameraTrack under a director on a clock the game advances (ADR-0325), over real camera tracks and a real world, without
+/// PlayCameraTrack under a director on a clock the game advances (ADR-0351), over real camera tracks and a real world, without
 /// a graphics device. The director runs at 10 steps per second; unless a test says otherwise a track runs at 10 keys per
 /// second, so step k shows key k. Key f of <see cref="TrackJson"/> is at (base + f, f * f, 0), so the camera tells which key of
 /// which track it shows. Runs in <see cref="ProjectEnvironmentCollection"/>: the asset catalogue and the log seam are global

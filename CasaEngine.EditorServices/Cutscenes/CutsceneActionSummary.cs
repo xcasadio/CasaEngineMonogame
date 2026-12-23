@@ -67,18 +67,18 @@ public static class CutsceneActionSummary
            + (string.IsNullOrEmpty(playSound.EntityName) || string.IsNullOrEmpty(playSound.Bone) ? string.Empty : $":{playSound.Bone}")
            + (playSound.Follow ? "  (follow)" : string.Empty);
 
-    /// <summary>The track a camera action names (ADR-0326): "  plays name", nothing when <c>track</c> is not given.</summary>
+    /// <summary>The track a camera action names (ADR-0352): "  plays name", nothing when <c>track</c> is not given.</summary>
     private static string CameraTrackSuffix(string track) => string.IsNullOrEmpty(track) ? string.Empty : $"  plays {track}";
 
-    /// <summary>What a camera track follows (ADR-0320): "  follows entity", "  follows entity:bone", nothing when <c>follow</c> is not given.</summary>
+    /// <summary>What a camera track follows (ADR-0346): "  follows entity", "  follows entity:bone", nothing when <c>follow</c> is not given.</summary>
     private static string CameraFollowSuffix(PlayCameraTrackCutsceneActionData playCameraTrack)
         => string.IsNullOrEmpty(playCameraTrack.FollowName)
             ? string.Empty
             : $"  follows {playCameraTrack.FollowName}" + (string.IsNullOrEmpty(playCameraTrack.Bone) ? string.Empty : $":{playCameraTrack.Bone}");
 
     /// <summary>
-    /// A point of a camera shot (ADR-0328): "  eye A:head", "  focus (1, 2, 3)", "  eye centre of 2", "  eye around focus"
-    /// (ADR-0360), then its orbit when it has one ("  orbit 0° 90°/s 2 s"), then its transition ("  ease 2 s", "  damp 0.5 s")
+    /// A point of a camera shot (ADR-0354): "  eye A:head", "  focus (1, 2, 3)", "  eye centre of 2", "  eye around focus"
+    /// (ADR-0386), then its orbit when it has one ("  orbit 0° 90°/s 2 s"), then its transition ("  ease 2 s", "  damp 0.5 s")
     /// unless it cuts; nothing when the shot has no such point.
     /// </summary>
     private static string CameraShotPointSuffix(string name, CameraShotPointData? point)

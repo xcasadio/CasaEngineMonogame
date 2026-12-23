@@ -8,7 +8,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Particles;
 
-/// <summary>The start velocity added per axis (ADR-0329 P4) and the uniform start size (ADR-0329 P6).</summary>
+/// <summary>The start velocity added per axis (ADR-0355 P4) and the uniform start size (ADR-0355 P6).</summary>
 public class ParticleStartVelocityTests
 {
     [Fact]

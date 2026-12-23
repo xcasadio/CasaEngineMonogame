@@ -23,7 +23,7 @@ namespace CasaEngine.Demos.Demos;
 /// The events, the waits, the gestures and the clips end on whole steps, whatever the frame rate: the trace gives the step of
 /// each event, the same at each play. The clock can be paused and advanced one step at a time.
 /// <para/>
-/// The three directors draw their actors on a <see cref="RenderInterpolationClock"/> (ADR-0323,
+/// The three directors draw their actors on a <see cref="RenderInterpolationClock"/> (ADR-0349,
 /// <see cref="CutsceneDirector.RenderInterpolationClock"/>): the demo commits it once per frame after the steps of that
 /// frame, dated by the remainder of its accumulator, so the actors and their clips are drawn between their two last steps,
 /// the pose drawn at step k being key k. A key turns the interpolation off and on: the trace does not change.
@@ -225,7 +225,7 @@ public sealed partial class CutsceneManualClockDemo : Demo
             stepped = true;
         }
 
-        // One commit per frame, after all its steps, dated by what the accumulator still holds (ADR-0323).
+        // One commit per frame, after all its steps, dated by what the accumulator still holds (ADR-0349).
         if (stepped)
         {
             _clock?.Commit(_accumulatedSeconds);

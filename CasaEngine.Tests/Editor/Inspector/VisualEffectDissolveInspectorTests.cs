@@ -13,7 +13,7 @@ using Xunit;
 namespace CasaEngine.Tests.Editor.Inspector;
 
 /// <summary>
-/// The dissolve of a bound meshes element in the Inspector of a <c>.vfx</c> (ADR-0359): its noise size, its tracks added, edited,
+/// The dissolve of a bound meshes element in the Inspector of a <c>.vfx</c> (ADR-0385): its noise size, its tracks added, edited,
 /// undone and redone through the history, an edge colour typed above 1, and the effect saved and opened again.
 /// </summary>
 [Collection(ProjectEnvironmentCollection.Name)]

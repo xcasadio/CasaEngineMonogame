@@ -8,8 +8,8 @@ using Xunit;
 namespace CasaEngine.Tests.EditorServices.Cutscenes;
 
 /// <summary>
-/// The editor core of the <c>follow</c> and <c>bone</c> keys of <c>PlayCameraTrack</c> (ADR-0320) and of the <c>track</c> key of
-/// both camera actions (ADR-0326): property rows, summary, read-only document, roles, timeline, load fidelity.
+/// The editor core of the <c>follow</c> and <c>bone</c> keys of <c>PlayCameraTrack</c> (ADR-0346) and of the <c>track</c> key of
+/// both camera actions (ADR-0352): property rows, summary, read-only document, roles, timeline, load fidelity.
 /// </summary>
 public sealed class PlayCameraTrackFollowEditorTests
 {
@@ -59,7 +59,7 @@ public sealed class PlayCameraTrackFollowEditorTests
         Assert.Equal(CutsceneActionPropertySemantic.Entity, properties[2].Semantic);
         Assert.Equal(CutsceneActionPropertySemantic.Joint, properties[3].Semantic);
 
-        // StartCameraTrack does not follow (ADR-0320), and names a track as PlayCameraTrack does (ADR-0326).
+        // StartCameraTrack does not follow (ADR-0346), and names a track as PlayCameraTrack does (ADR-0352).
         var start = CutsceneActionPropertyEditor.GetProperties(CutsceneActionTypes.StartCameraTrack);
         Assert.Equal(["entity", "track"], start.Select(property => property.Key));
         Assert.Equal(CutsceneActionPropertySemantic.CameraTrack, start[1].Semantic);

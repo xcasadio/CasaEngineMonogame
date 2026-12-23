@@ -10,7 +10,7 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CasaEngine.Framework.Effects;
 
 /// <summary>
-/// The root of the entity of a trail element (ADR-0353): it draws the living segments of the trail as quads of the particle
+/// The root of the entity of a trail element (ADR-0379): it draws the living segments of the trail as quads of the particle
 /// renderer, sorted with the particles. The corners are in world coordinates: the transform of this component is not applied.
 /// A runtime component, built by the visual effect runtime: it is neither saved nor copied.
 /// </summary>
@@ -44,7 +44,7 @@ internal sealed class EffectTrailComponent : SceneComponent
     /// <summary>The blend mode, alpha or additive.</summary>
     public RiggedMaterialBlendMode Blend { get; set; }
 
-    /// <summary>The drawn state of the element on a render clock, or null (ADR-0351).</summary>
+    /// <summary>The drawn state of the element on a render clock, or null (ADR-0377).</summary>
     internal EffectElementRenderState EffectRenderState { get; set; }
 
     /// <summary>The number of segments submitted by the last draw.</summary>
@@ -116,7 +116,7 @@ internal sealed class EffectTrailComponent : SceneComponent
         base.Draw(elapsedTime);
         LastSubmittedSegmentCount = 0;
 
-        // A trail drawn on a clock is shown by the drawn state of its element, not by the visibility of its entity (ADR-0351).
+        // A trail drawn on a clock is shown by the drawn state of its element, not by the visibility of its entity (ADR-0377).
         if (EffectRenderState is { IsDrawnVisible: false } || Owner?.World?.CurrentRenderFrame is not { } frame)
         {
             return;

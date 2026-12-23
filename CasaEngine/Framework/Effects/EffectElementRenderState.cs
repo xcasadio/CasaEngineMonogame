@@ -12,12 +12,12 @@ using CasaEngine.Framework.Scene.Interpolation;
 namespace CasaEngine.Framework.Effects;
 
 /// <summary>
-/// The drawn state of a mesh, particles or trail element of a visual effect that is drawn at the render time of a clock (ADR-0351):
+/// The drawn state of a mesh, particles or trail element of a visual effect that is drawn at the render time of a clock (ADR-0377):
 /// its visibility and the values of its effect draw, kept at the two last committed steps of the clock. The transform of the
-/// root of the element is interpolated by the clock itself (ADR-0323); these values are drawn by step, without interpolation.
+/// root of the element is interpolated by the clock itself (ADR-0349); these values are drawn by step, without interpolation.
 /// A particles element also keeps its living particles at the two steps, so that the particles drawn are those of the drawn
 /// step, placed by the drawn root. A trail element keeps, at the two steps, the view of its ring of samples, the time of its
-/// effect and the values of its tracks; its ring is not copied (ADR-0353).
+/// effect and the values of its tracks; its ring is not copied (ADR-0379).
 /// </summary>
 /// <remarks>
 /// At every commit that is not at the same instant as the previous one, the state before takes the state after, whatever the
@@ -137,7 +137,7 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
 
     void IRenderInterpolated.CaptureStep(bool keepPrevious, float fromAlpha)
     {
-        // fromAlpha only shortens the interpolation of the transform: a state by step never goes back (ADR-0351).
+        // fromAlpha only shortens the interpolation of the transform: a state by step never goes back (ADR-0377).
         if (!keepPrevious)
         {
             _previous = _current;
@@ -194,7 +194,7 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
         ParticleHandle?.Dispose();
         ParticleHandle = null;
 
-        // The samples of a trail were kept for its last drawn step (ADR-0353).
+        // The samples of a trail were kept for its last drawn step (ADR-0379).
         _trail?.Samples.Clear();
     }
 

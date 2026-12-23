@@ -13,9 +13,9 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Cutscenes;
 
 /// <summary>
-/// A gesture of no duration on a director drawn on a render clock (ADR-0323): the root is placed, drawn at its new place over
+/// A gesture of no duration on a director drawn on a render clock (ADR-0349): the root is placed, drawn at its new place over
 /// the whole interval of its step. These tests characterize the placements that the skeleton does not compensate, which must
-/// be drawn the same with and without the cut of a compensated placement (ADR-0352). At 15 steps per second, the actor has a
+/// be drawn the same with and without the cut of a compensated placement (ADR-0378). At 15 steps per second, the actor has a
 /// root joint and a tip one unit in front of it on z; "Idle" keeps the root joint at 0, "Walk" moves it from x = 1 to x = 9
 /// over 10 steps.
 /// </summary>
@@ -75,7 +75,7 @@ public sealed class ManualClockPlacementCutTests
         Run run = Play(mode, "MoveBy");
         int placed = run.PlacementStep;
 
-        // Before: the root at 0 and Idle. The step of the placement plays Walk: since ADR-0355 the whole body is cut, the
+        // Before: the root at 0 and Idle. The step of the placement plays Walk: since ADR-0381 the whole body is cut, the
         // new root with the first key of Walk (1) over the whole interval (before it, the joint went from Idle, 0, to 1).
         // The step after: the joint from key 1 to key 2 (1.8).
         for (int quarter = 0; quarter <= 4; quarter++)
@@ -99,7 +99,7 @@ public sealed class ManualClockPlacementCutTests
         Run run = Play(mode, placement);
         if (placement != "SameClip")
         {
-            // Each placement but SameClip plays a clip on its step: since ADR-0355 the whole body is cut, at the pose of the
+            // Each placement but SameClip plays a clip on its step: since ADR-0381 the whole body is cut, at the pose of the
             // step under the new root. The cases without a change of animation are those of
             // AnUncompensatedPlacementWithoutAChangeOfAnimation_IsDrawnWithItsRootCutAndItsSkeletonBlended.
             AssertWholeCut(run, run.PlacementStep);
@@ -110,7 +110,7 @@ public sealed class ManualClockPlacementCutTests
         AssertRootCutAndSkeletonBlended(run, placement);
     }
 
-    // ADR-0352 without a change of animation on the step: the clip that played before goes on.
+    // ADR-0378 without a change of animation on the step: the clip that played before goes on.
     [Theory]
     [MemberData(nameof(UncompensatedGestures))]
     public void AnUncompensatedPlacementWithoutAChangeOfAnimation_IsDrawnWithItsRootCutAndItsSkeletonBlended(ClockMode mode, string placement)
@@ -156,7 +156,7 @@ public sealed class ManualClockPlacementCutTests
         }
     }
 
-    // ADR-0355: the whole body at the pose of the step under the new root, over the whole interval.
+    // ADR-0381: the whole body at the pose of the step under the new root, over the whole interval.
     private static void AssertWholeCut(Run run, int placed)
     {
         Assert.True(placed > 1, $"Placed at step {placed}.");
@@ -223,7 +223,7 @@ public sealed class ManualClockPlacementCutTests
     [InlineData(ClockMode.Synchronous, false)]
     public void VisibilityAndValuesChangedAtAnUncompensatedPlacement_AreDrawnByStep(ClockMode mode, bool beforeTheGesture)
     {
-        // MoveBy plays Walk on its step: since ADR-0355 the whole body is cut, its visibility and values with it, from the
+        // MoveBy plays Walk on its step: since ADR-0381 the whole body is cut, its visibility and values with it, from the
         // start of the interval. The case without a change of animation is the test below.
         Run run = Play(mode, "MoveBy", change: beforeTheGesture ? ChangeAt.BeforeTheGesture : ChangeAt.AfterTheGesture);
         int placed = run.PlacementStep;
@@ -286,7 +286,7 @@ public sealed class ManualClockPlacementCutTests
         }
     }
 
-    // ADR-0352: the clip played on the step of the placement compensates it, before or after the gesture in the step: the
+    // ADR-0378: the clip played on the step of the placement compensates it, before or after the gesture in the step: the
     // body is drawn at the pose of the step, under the new root, over the whole interval, where it was drawn before.
     [Theory]
     [MemberData(nameof(CompensatedPlacements))]
@@ -383,7 +383,7 @@ public sealed class ManualClockPlacementCutTests
                 float alpha = quarter * 0.25f;
                 AssertNear(0f, Draw(clock, first, firstMesh).Joint.X);
 
-                // Walk is a change of animation: since ADR-0355 the body is cut whole, at key 0 of Walk (1) under the new
+                // Walk is a change of animation: since ADR-0381 the body is cut whole, at key 0 of Walk (1) under the new
                 // root; before it, the joint went from Idle (0) to 1. The case without a change is the test below.
                 AssertNear(4f, Draw(clock, second, secondMesh).Joint.X);
                 clock.Advance(StepSeconds / 4d);
@@ -503,7 +503,7 @@ public sealed class ManualClockPlacementCutTests
         }
     }
 
-    // ADR-0352 with ADR-0351: the visibility and the material values of a body cut with its root are drawn with it.
+    // ADR-0378 with ADR-0377: the visibility and the material values of a body cut with its root are drawn with it.
     [Theory]
     [InlineData(ClockMode.Deferred, true)]
     [InlineData(ClockMode.Deferred, false)]
@@ -617,7 +617,7 @@ public sealed class ManualClockPlacementCutTests
             Sample cut1 = Draw(clock, actor, cut);
             Assert.False(kept1.Visible);
 
-            // Walk is a change of animation: since ADR-0355 this mesh is cut whole too, its values with it (before it, they
+            // Walk is a change of animation: since ADR-0381 this mesh is cut whole too, its values with it (before it, they
             // were drawn by step). A mesh without a change on the step is in ManualClockPlacementClipCutTests.
             Assert.Equal(0.5f, kept1.Opacity);
             Assert.Equal(0.5f, cut1.Opacity);
@@ -1003,7 +1003,7 @@ public sealed class ManualClockPlacementCutTests
             CreateTurnClip(skeleton, "FaceBack", MathHelper.PiOver2),
             CreateTurnClip(skeleton, "TurnBack", -MathHelper.ToRadians(120f)),
 
-            // A clip that compensates a move of 3 by less than half (cut, the body jumps by 1.65 of the 3): ADR-0355.
+            // A clip that compensates a move of 3 by less than half (cut, the body jumps by 1.65 of the 3): ADR-0381.
             CreateClip(skeleton, "HalfBack", 1f, new Vector3(-1.35f, 0f, 0f), new Vector3(-1.35f, 0f, 0f)),
         ]);
 

@@ -70,9 +70,9 @@ public sealed class CutsceneActionPropertyEditorTests
             var action = CreateAction(type);
             foreach (var property in CutsceneActionPropertyEditor.GetProperties(action))
             {
-                // The last enum name is never the default of an optional key, so Save writes it. A camera shot (ADR-0328) and a
-                // visual effect (ADR-0324) leave a key out at its default, so their flags take the value other than their default
-                // (most default to true; the hold at the end of an orbit, ADR-0360, defaults to false).
+                // The last enum name is never the default of an optional key, so Save writes it. A camera shot (ADR-0354) and a
+                // visual effect (ADR-0350) leave a key out at its default, so their flags take the value other than their default
+                // (most default to true; the hold at the end of an orbit, ADR-0386, defaults to false).
                 bool otherFlag = type is CutsceneActionTypes.CameraShot or CutsceneActionTypes.PlayEffect && property.Kind == CutsceneActionPropertyKind.Boolean;
                 object? value = otherFlag
                     ? !(bool)property.GetValue(action)!

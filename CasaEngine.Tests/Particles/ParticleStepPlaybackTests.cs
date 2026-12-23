@@ -6,7 +6,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Particles;
 
-/// <summary>The exact step laws of a particle emitter played by whole steps of a game-driven clock (ADR-0324, P9).</summary>
+/// <summary>The exact step laws of a particle emitter played by whole steps of a game-driven clock (ADR-0350, P9).</summary>
 public class ParticleStepPlaybackTests
 {
     private const int Cadence = 15;

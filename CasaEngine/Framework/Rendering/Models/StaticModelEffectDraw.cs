@@ -5,7 +5,7 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CasaEngine.Framework.Rendering.Models;
 
 /// <summary>
-/// How a static model is drawn while an effect plays it (ADR-0324 P10): without lighting, with the vertex colours of its
+/// How a static model is drawn while an effect plays it (ADR-0350 P10): without lighting, with the vertex colours of its
 /// meshes, in a blend mode, with an opacity, a colour multiplier and a base tint (ADR-0296). Set on
 /// <see cref="Scene.Entities.Components.StaticModelComponent.EffectDraw"/>, it replaces the material of every slot of the
 /// model by a <see cref="StaticEffectMaterial"/> that keeps the texture, the colour factor, the sampler and the rasterizer of
@@ -71,20 +71,20 @@ public sealed class StaticModelEffectDraw
 
     /// <summary>
     /// The transform of the UV of every textured slot, scale in xy and offset in zw: the cell of an atlas a flipbook shows
-    /// (ADR-0357). <see cref="IdentityUvTransform"/> by default.
+    /// (ADR-0383). <see cref="IdentityUvTransform"/> by default.
     /// </summary>
     public Vector4 UvTransform { get; set; } = IdentityUvTransform;
 
     /// <summary>
     /// The drawn state of the effect element this draw belongs to, when the element is drawn at the render time of a clock
-    /// (ADR-0351); null otherwise, and the values above are drawn as they are.
+    /// (ADR-0377); null otherwise, and the values above are drawn as they are.
     /// </summary>
     internal Effects.EffectElementRenderState RenderState { get; set; }
 
     /// <summary>The values set on this object, as the logic left them.</summary>
     internal StaticModelEffectDrawValues LogicValues => new(BlendMode, _opacity, _colorMultiplier, _baseTintColor, _baseTintAmount, UvTransform);
 
-    /// <summary>False when the element is drawn on a clock and its drawn state hides it (ADR-0351).</summary>
+    /// <summary>False when the element is drawn on a clock and its drawn state hides it (ADR-0377).</summary>
     internal bool IsDrawn => RenderState == null || RenderState.IsDrawnVisible;
 
     /// <summary>
@@ -146,7 +146,7 @@ public sealed class StaticModelEffectDraw
         => float.IsFinite(value) ? Math.Max(value, 0.0f) : 0.0f;
 }
 
-/// <summary>The values of a <see cref="StaticModelEffectDraw"/> that change while an effect plays, as one state of a step (ADR-0351).</summary>
+/// <summary>The values of a <see cref="StaticModelEffectDraw"/> that change while an effect plays, as one state of a step (ADR-0377).</summary>
 internal readonly record struct StaticModelEffectDrawValues(
     RiggedMaterialBlendMode BlendMode,
     float Opacity,

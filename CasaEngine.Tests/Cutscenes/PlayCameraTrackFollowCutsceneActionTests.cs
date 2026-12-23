@@ -5,7 +5,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Cutscenes;
 
-/// <summary>The follow and bone keys of the PlayCameraTrack cutscene action (ADR-0320) without a graphics device.</summary>
+/// <summary>The follow and bone keys of the PlayCameraTrack cutscene action (ADR-0346) without a graphics device.</summary>
 public sealed class PlayCameraTrackFollowCutsceneActionTests
 {
     [Fact]

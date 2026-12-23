@@ -894,7 +894,7 @@ public sealed class World : ObjectBase
 
         float elapsedTime = frameTime.DeltaTime;
 
-        // ADR-0323: the render interpolation clocks advance before anything of the update can commit a step.
+        // ADR-0349: the render interpolation clocks advance before anything of the update can commit a step.
         RuntimeSystems.AdvanceRenderInterpolationClocks(frameTime);
         GameplayModeRunner.Update(frameTime);
 
@@ -963,7 +963,7 @@ public sealed class World : ObjectBase
         SpatialServices.WorldIndex.ApplyPendingMoves();
         PolicyDiagnostics = diagnosticsBuilder.Build();
 
-        // ADR-0328 P7: the camera shots are posed after every entity of this update.
+        // ADR-0354 P7: the camera shots are posed after every entity of this update.
         RuntimeSystems.PoseCameraShots(frameTime);
 
         if (invalidateOnDemandViews)
@@ -1586,7 +1586,7 @@ public sealed class World : ObjectBase
 
     /// <summary>
     /// Enters a runtime entity at once, the way <see cref="AddEntityReferenceImmediate"/> does, without an entity reference: the
-    /// entity is not part of what the world saves (ADR-0324, the elements of a visual effect). It is active at the end of the call
+    /// entity is not part of what the world saves (ADR-0350, the elements of a visual effect). It is active at the end of the call
     /// when it is enabled, so that an owner that advances its components in the same step finds them active. It leaves the world
     /// through <see cref="Entity.Destroy"/> like any other entity.
     /// </summary>

@@ -22,7 +22,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Effects;
 
 /// <summary>
-/// ADR-0351: the effects that resolve no render clock are drawn as before, bit for bit. The references were taken by running
+/// ADR-0377: the effects that resolve no render clock are drawn as before, bit for bit. The references were taken by running
 /// these scenarios on the engine before the change, then frozen here: every float is compared by its bits.
 /// </summary>
 [Collection(ProjectEnvironmentCollection.Name)]
@@ -143,7 +143,7 @@ public sealed class VisualEffectRenderClockBaselineTests(ITestOutputHelper outpu
 
     internal static string Bits(Quaternion value) => $"{Bits(value.X)},{Bits(value.Y)},{Bits(value.Z)},{Bits(value.W)}";
 
-    // Taken on the engine before ADR-0351 (commit d5288dd3c).
+    // Taken on the engine before ADR-0377 (commit d5288dd3c).
     private static readonly string[] WithoutClockReference =
     [
         "s0 e0 en=1 vis=1 rm=0 p=3FA00000,40200000,40100000 q=00000000,00000000,00000000,3F800000 sc=3F000000,3F000000,3F000000 op=3DCCCCCD col=3F800000,3F000000,3E800000 tc=00000000,3F800000,00000000 ta=00000000 bl=0",
@@ -184,7 +184,7 @@ public sealed class VisualEffectRenderClockBaselineTests(ITestOutputHelper outpu
         "s11 e2 en=0 vis=0 rm=1 p=40900000,40000000,3FA00000 q=00000000,00000000,00000000,3F800000 sc=3F800000,3F800000,3F800000 emit=0 alive=0",
     ];
 
-    // Taken on the engine before ADR-0351 (commit d5288dd3c).
+    // Taken on the engine before ADR-0377 (commit d5288dd3c).
     private static readonly string[] WorldDirectorReference =
     [
         "s0 e0 en=1 vis=1 rm=0 p=3FA00000,40200000,40100000 q=00000000,00000000,00000000,3F800000 sc=3F000000,3F000000,3F000000 op=3DCCCCCD col=3F800000,3F000000,3E800000 tc=00000000,3F800000,00000000 ta=00000000 bl=0 drawn=3FA00000,40200000,40100000",

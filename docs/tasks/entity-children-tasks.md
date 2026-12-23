@@ -2,7 +2,7 @@
 
 Plan approuvé et lancé par l'auteur le 2026-12-16 (« Approuvé et lancé »), avec les recommandations P1 à P4. Le même jour, l'auteur autorise une petite API publique dans `EditorServices` et précise les refus de P4.
 
-Decisions: see ADR-0336.
+Decisions: see ADR-0362.
 
 ## Objectif
 
@@ -25,7 +25,7 @@ Enregistrer et recharger l'arbre d'un asset `.entity`, avec ses entités enfants
 | Réf | Décision |
 |---|---|
 | D1 | Choix de l'auteur du 2026-12-16 : plan moteur d'abord. L'asset `.entity` doit sauvegarder et recharger ses enfants ; l'aperçu `.vfx` doit utiliser un tel asset pour les chemins d'enfants. |
-| D2 | Les fichiers `.entity` existants sans enfants continuent à se charger sans migration. La cible et les diagnostics `child_path` restent ceux d'[ADR-0334](../decisions/0334-visual-effects-target-child-entities.md). |
+| D2 | Les fichiers `.entity` existants sans enfants continuent à se charger sans migration. La cible et les diagnostics `child_path` restent ceux d'[ADR-0360](../decisions/0360-visual-effects-target-child-entities.md). |
 | D3 | Choix de l'auteur du 2026-12-16 (« Comparer à l'état chargé ») après la vérification indépendante : comparer chaque instance référencée à son instantané au chargement ou à l'instanciation, jamais au fichier courant. Une sauvegarde de l'asset source ne bloque ni la sauvegarde du monde, ni Play, ni le rechargement des scripts ; le monde prend la nouvelle version au rechargement. Une modification non enregistrable dans la branche est refusée par un message visible qui nomme l'entité, sans exception non gérée. Dupliquer une racine référencée crée une autre référence. |
 
 ## Règles d'exécution pour l'agent
@@ -44,7 +44,7 @@ Enregistrer et recharger l'arbre d'un asset `.entity`, avec ses entités enfants
 
 - `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` : runtime et éditeur compilent.
 - `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : aller-retour, compatibilité, cycle de vie et aperçu depuis le disque passent, sans régression de la suite.
-- Dans une copie de `Projects/SkinnedAnimationSample`, ouvrir d'abord le `.entity` de recette dans l'éditeur d'entité. Vérifier l'arbre, sélectionner le petit-enfant, déplacer son transform avec le gizmo, sauvegarder, fermer et rouvrir ; vérifier l'arbre et le nouveau transform local. Ouvrir ensuite la `.vfx`, choisir ce `.entity` comme **Preview entity**, jouer et arrêter : le descendant à sa nouvelle position change seul et reprend son état à l'arrêt. Choisir un remplaçant incomplet pour vérifier le diagnostic, puis revenir au bon asset. Relancer la démo **Visual effect asset demo** existante selon [demos-check-notes.md](../engine/demos-check-notes.md#visual-effect-asset-demo) pour contrôler le chemin runtime d'ADR-0334.
+- Dans une copie de `Projects/SkinnedAnimationSample`, ouvrir d'abord le `.entity` de recette dans l'éditeur d'entité. Vérifier l'arbre, sélectionner le petit-enfant, déplacer son transform avec le gizmo, sauvegarder, fermer et rouvrir ; vérifier l'arbre et le nouveau transform local. Ouvrir ensuite la `.vfx`, choisir ce `.entity` comme **Preview entity**, jouer et arrêter : le descendant à sa nouvelle position change seul et reprend son état à l'arrêt. Choisir un remplaçant incomplet pour vérifier le diagnostic, puis revenir au bon asset. Relancer la démo **Visual effect asset demo** existante selon [demos-check-notes.md](../engine/demos-check-notes.md#visual-effect-asset-demo) pour contrôler le chemin runtime d'ADR-0360.
 
 ---
 
@@ -95,7 +95,7 @@ L'auteur a retenu les quatre recommandations le 2026-12-16.
 | Réf | Sujet et recommandation | Tâche |
 |---|---|---|
 | P1 | Même contrat d'entité pour `.entity` et `entity` inline dans `.world` ? **Oui** : réutiliser le lecteur et le sérialiseur communs. Les références par `asset_id` gardent leur enveloppe et héritent seulement des enfants de l'asset instancié. Alternative : isoler le champ aux fichiers `.entity`, au prix de deux comportements pour le même objet. | T1.1 |
-| P2 | Enfants inclus ou sous-assets et surcharges ? **Inclus uniquement**, avec tableau facultatif de nœuds d'entité existants. Pas de résolution de références ni de contrainte de noms imposée par la sérialisation ; les noms ambigus restent refusés là où ADR-0334 résout le chemin. | T1.1 |
+| P2 | Enfants inclus ou sous-assets et surcharges ? **Inclus uniquement**, avec tableau facultatif de nœuds d'entité existants. Pas de résolution de références ni de contrainte de noms imposée par la sérialisation ; les noms ambigus restent refusés là où ADR-0360 résout le chemin. | T1.1 |
 | P3 | Faut-il recadrer sur l'arbre ou recharger à chaud le même asset dans l'aperçu ? **Non pour cette tranche** : valider Play/Stop et le remplacement par le parcours existant. Si la recette échoue à montrer la cible avec les contrôles actuels, remonter la nécessité d'un changement d'aperçu. | T1.2 |
 | P4 | **Persister inline sous parent inline si le déplacement ne touche que du contenu inline ; refuser avant mutation les opérations d'ajout, duplication, suppression ou reparentage qui modifient une branche référencée, et les déplacements qui aplatiraient une référence.** La suppression de racine référencée est permise si l'Undo restaure simplement son `asset_id`, sinon refusée. Une seule requête publique d'`EditorServices` identifie ces branches ; la vue du monde et les rejeux sont protégés. Indiquer comment corriger (modifier le `.entity` source ou garder la référence à la racine selon le cas). Ne pas aplatir ni inventer de surcharges ; refuser la sauvegarde avant écriture en dernier recours. | T1.1 |
 

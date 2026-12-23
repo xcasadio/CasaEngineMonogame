@@ -7,7 +7,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.EditorServices.Effects;
 
-/// <summary>The edits an editor makes to a visual effect (ADR-0324): each is all or nothing, and the effect stays readable and writable.</summary>
+/// <summary>The edits an editor makes to a visual effect (ADR-0350): each is all or nothing, and the effect stays readable and writable.</summary>
 public sealed class VisualEffectAssetEditingTests
 {
     private static VisualEffectAsset NewEffect(double duration = 1.0)
@@ -319,7 +319,7 @@ public sealed class VisualEffectAssetEditingTests
         Assert.Equal(snapshot, VisualEffectAssetEditing.Capture(restored));
     }
 
-    // ---- Trail (ADR-0353) ---------------------------------------------------------------------------------------
+    // ---- Trail (ADR-0379) ---------------------------------------------------------------------------------------
 
     private static (VisualEffectAsset Effect, VisualEffectTrailElement Trail) NewTrail()
     {
@@ -518,7 +518,7 @@ public sealed class VisualEffectAssetEditingTests
         Assert.False(VisualEffectAssetEditing.TrySetMeshFlipbook(effect, 1, enabled: true));
     }
 
-    // ---- Bone walks (ADR-0358) ----
+    // ---- Bone walks (ADR-0384) ----
 
     private static (VisualEffectAsset Effect, VisualEffectParticlesElement Cited, VisualEffectParticlesElement Other) NewWalkEffect()
     {

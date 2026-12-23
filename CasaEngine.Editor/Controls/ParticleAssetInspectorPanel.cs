@@ -781,7 +781,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         AddGradientRow(curves, curvesPath, "colorlifetime", "Color Lifetime", emitter.Simulation.ColorOverLifetime, value => emitter.Simulation.ColorOverLifetime = value);
     }
 
-    // ADR-0357: one row of the sheet per particle, fixed or drawn at birth. Leaving single_row clears the row keys, which the format
+    // ADR-0383: one row of the sheet per particle, fixed or drawn at birth. Leaving single_row clears the row keys, which the format
     // refuses outside it; a single row longer than the columns is refused with its reason.
     private void BuildFlipbookRowRows(InspectorNodeBuilder rendering, ParticleEmitterDefinition emitter)
     {

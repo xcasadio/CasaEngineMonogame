@@ -136,7 +136,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
 
     /// <summary>
     /// Raised each time the preview world is put again in the view: another world was chosen, or the world was loaded again for a
-    /// play, so its entities, and the joints a bone can name (ADR-0354), may have changed.
+    /// play, so its entities, and the joints a bone can name (ADR-0380), may have changed.
     /// </summary>
     internal event Action<CutsceneAssetInspectorPanel>? PreviewWorldChanged;
 
@@ -152,7 +152,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
 
     /// <summary>
     /// The joints the selected action cites through its <see cref="CutsceneActionPropertySemantic.Joint"/> properties, in the
-    /// preview world (ADR-0354), as given to the preview view to draw highlighted.
+    /// preview world (ADR-0380), as given to the preview view to draw highlighted.
     /// </summary>
     internal IReadOnlyList<EditorJointHighlight> HighlightedJoints => _highlightedJoints;
 
@@ -180,7 +180,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
 
     /// <summary>
     /// Adds the joints <paramref name="property"/> of <paramref name="action"/> can name in the preview world
-    /// (<see cref="CutsceneJointChoices"/>, ADR-0354); nothing without a preview world.
+    /// (<see cref="CutsceneJointChoices"/>, ADR-0380); nothing without a preview world.
     /// </summary>
     internal void CollectJointChoices(CutsceneActionData action, CutsceneActionProperty property, List<PreviewJoint> joints)
         => CutsceneJointChoices.Collect(PreviewWorld, PreviewBinding, action, property, joints);
@@ -2430,7 +2430,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             text.Append(' ').Append(_preview.BindingNote);
         }
 
-        // ADR-0356: the companion cutscenes the binding lists, with their state; nothing without one.
+        // ADR-0382: the companion cutscenes the binding lists, with their state; nothing without one.
         if (_preview.CompanionNote.Length > 0)
         {
             text.Append(' ').Append(_preview.CompanionNote);

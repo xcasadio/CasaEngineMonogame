@@ -1,4 +1,4 @@
-# First world update probe (ADR-0341)
+# First world update probe (ADR-0367)
 
 > **Status:** Implemented
 > **Verified against:** `4452e8c8a`

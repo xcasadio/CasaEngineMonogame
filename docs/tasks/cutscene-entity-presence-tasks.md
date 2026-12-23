@@ -49,7 +49,7 @@ Tout ce qui suit a été lu dans le code de `80c28a241`, rien n'est supposé.
 
 ## Chevauchements (contraintes du coordinateur, 2026-12-13)
 
-- **E3 n'est pas dans ce plan.** Le suivi de caméra est un changement séparé, plus tard, après une autre branche, sous l'ADR-0320.
+- **E3 n'est pas dans ce plan.** Le suivi de caméra est un changement séparé, plus tard, après une autre branche, sous l'ADR-0346.
 - Dans `CutsceneActionCoroutineFactory.cs`, **seuls des `case` sont ajoutés** (`SetVisible` et `FadeEntity`, avec leurs aides privées). Aucun `case` existant, aucune façon de traiter les entités posées, aucun `ClipDrive` n'est changé : une autre branche réécrit ce chemin.
 - **`CutsceneDirector.cs` n'est pas touché.** Si E1 ou E2 en avait besoin, la tâche passerait en ⚠️ Blocked et le chantier s'arrêterait avec un rapport.
 - Ni push ni fusion ; le travail reste sur `chantier/cutscene-entity-presence`.
@@ -112,13 +112,13 @@ Tout ce qui suit a été lu dans le code de `80c28a241`, rien n'est supposé.
 
 ## Phase 3 — Démo et docs
 
-### 🧪 E4 — Démo, docs et ADR-0319
+### 🧪 E4 — Démo, docs et ADR-0345
 
-- Objectif : une démo `CasaEngine.Demos` où une entité apparaît (`SetVisible`), s'efface puis revient (`FadeEntity`) ; docs `docs/editor/cutscene-editor.md` et `docs/engine/cutscene_commandes_sequentielles_async_coroutine.md` ; l'ADR-0319 `Proposed` et sa ligne d'index.
-- Fichiers : `CasaEngine.Demos/…`, les deux docs, `docs/decisions/0319-….md`, `docs/decisions/README.md`, ce plan, `docs/tasks/README.md`.
+- Objectif : une démo `CasaEngine.Demos` où une entité apparaît (`SetVisible`), s'efface puis revient (`FadeEntity`) ; docs `docs/editor/cutscene-editor.md` et `docs/engine/cutscene_commandes_sequentielles_async_coroutine.md` ; l'ADR-0345 `Proposed` et sa ligne d'index.
+- Fichiers : `CasaEngine.Demos/…`, les deux docs, `docs/decisions/0345-….md`, `docs/decisions/README.md`, ce plan, `docs/tasks/README.md`.
 - Validation : build des démos ; `bash Tools/check-docs.sh --strict` ; la démo n'est pas lancée (fenêtre interactive) : recette de l'auteur, 🧪.
 - Commit : `feat(demos): show an entity appearing and fading in a cutscene`
-- Fait (2026-12-13) : `CutsceneEntityPresenceDemo` (thème Cutscenes, enregistrée en dernier) : deux entités à squelette, cachées au départ, qui apparaissent par `SetVisible`, s'effacent par `FadeEntity` sur 2 s (la gauche avec les défauts `Alpha` et `NearestLayer`, la droite en `Additive` et `AllLayers`) puis reviennent, par un `Parallel` ; événements `appeared`, `faded out`, `faded in` en trace ; elle repart seule 1,5 s après la fin ; Espace ou R redémarre, S arrête. ADR-0319 `Proposed` et sa ligne d'index ; docs `docs/engine/cutscene_commandes_sequentielles_async_coroutine.md` (tableau des actions, section « Presence of an entity », 34 actions) et `docs/editor/cutscene-editor.md` (catégorie `Entity`, champs, résumés, durée, timeline), notes de recette dans `docs/engine/demos-check-notes.md`. Build de `CasaEngine.MonoGame.sln` : 0 erreur. 🧪 : la démo n'a pas été lancée (fenêtre interactive) ; ce qu'il faut voir est écrit dans `demos-check-notes.md` : l'auteur la regarde.
+- Fait (2026-12-13) : `CutsceneEntityPresenceDemo` (thème Cutscenes, enregistrée en dernier) : deux entités à squelette, cachées au départ, qui apparaissent par `SetVisible`, s'effacent par `FadeEntity` sur 2 s (la gauche avec les défauts `Alpha` et `NearestLayer`, la droite en `Additive` et `AllLayers`) puis reviennent, par un `Parallel` ; événements `appeared`, `faded out`, `faded in` en trace ; elle repart seule 1,5 s après la fin ; Espace ou R redémarre, S arrête. ADR-0345 `Proposed` et sa ligne d'index ; docs `docs/engine/cutscene_commandes_sequentielles_async_coroutine.md` (tableau des actions, section « Presence of an entity », 34 actions) et `docs/editor/cutscene-editor.md` (catégorie `Entity`, champs, résumés, durée, timeline), notes de recette dans `docs/engine/demos-check-notes.md`. Build de `CasaEngine.MonoGame.sln` : 0 erreur. 🧪 : la démo n'a pas été lancée (fenêtre interactive) ; ce qu'il faut voir est écrit dans `demos-check-notes.md` : l'auteur la regarde.
 
 ---
 
@@ -126,7 +126,7 @@ Tout ce qui suit a été lu dans le code de `80c28a241`, rien n'est supposé.
 
 | Réf | Sujet | Tâche concernée |
 |---|---|---|
-| O1 | La suite « suivi de caméra » (E3) est un changement séparé, ADR-0320, après une autre branche. | hors de ce plan |
+| O1 | La suite « suivi de caméra » (E3) est un changement séparé, ADR-0346, après une autre branche. | hors de ce plan |
 
 ## Hors périmètre
 

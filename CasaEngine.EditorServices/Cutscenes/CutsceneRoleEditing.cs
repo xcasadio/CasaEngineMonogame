@@ -18,7 +18,7 @@ public static class CutsceneRoleEditing
     /// <summary>The key of the second property that holds an entity name or a <c>$role</c> reference (FaceEntity, MoveRelative).</summary>
     internal const string TowardKey = "toward";
 
-    /// <summary>The key of the third property that holds an entity name or a <c>$role</c> reference (PlayCameraTrack, ADR-0320).</summary>
+    /// <summary>The key of the third property that holds an entity name or a <c>$role</c> reference (PlayCameraTrack, ADR-0346).</summary>
     internal const string FollowKey = "follow";
 
     /// <summary>
@@ -240,7 +240,7 @@ public static class CutsceneRoleEditing
     }
 
     /// <summary>
-    /// The <c>target</c> and <c>targets</c> fields of a point of a camera shot that hold the role (ADR-0328). The action is listed
+    /// The <c>target</c> and <c>targets</c> fields of a point of a camera shot that hold the role (ADR-0354). The action is listed
     /// once as a user, however many fields hold the role.
     /// </summary>
     private static void CollectCameraShotPoint(

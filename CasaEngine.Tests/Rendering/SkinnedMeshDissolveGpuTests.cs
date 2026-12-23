@@ -16,7 +16,7 @@ using Xunit;
 namespace CasaEngine.Tests.Rendering;
 
 /// <summary>
-/// ADR-0359 through the skinned renderer on a real device: the dissolve a component gives <see cref="SkinnedMeshRendererComponent.AddMesh(RiggedModel, Matrix, ISkinnedMeshPoseProvider, SkinningModeSelection, bool, bool, LitDiffuseMaterial, LitPbrMaterial, Vector3, float, RiggedMaterialBlendMode?, float, Vector3, float, SkinnedBlendLayering, SkinnedDissolve)"/>
+/// ADR-0385 through the skinned renderer on a real device: the dissolve a component gives <see cref="SkinnedMeshRendererComponent.AddMesh(RiggedModel, Matrix, ISkinnedMeshPoseProvider, SkinningModeSelection, bool, bool, LitDiffuseMaterial, LitPbrMaterial, Vector3, float, RiggedMaterialBlendMode?, float, Vector3, float, SkinnedBlendLayering, SkinnedDissolve)"/>
 /// reaches the colour pass (renderer list and view queue, opaque and blended, nearest layer included), the shadow pass and the scene depth
 /// pre-pass, which reject the same pixels; the constants are neutral after a flush; the immediate draw is never dissolved. The square
 /// fills the 32 x 32 target of <see cref="SkinnedGpuScene"/>. Skipped where no device can be created.

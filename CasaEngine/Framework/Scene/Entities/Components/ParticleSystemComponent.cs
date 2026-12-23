@@ -101,7 +101,7 @@ public class ParticleSystemComponent : SceneComponent
 
     /// <summary>
     /// The drawn state of the effect element this component is the root of, when the element is drawn at the render time of a
-    /// clock (ADR-0351); null otherwise.
+    /// clock (ADR-0377); null otherwise.
     /// </summary>
     internal Effects.EffectElementRenderState EffectRenderState { get; set; }
 
@@ -286,7 +286,7 @@ public class ParticleSystemComponent : SceneComponent
         base.Draw(elapsedTime);
 
         // A particles element of an effect drawn at the render time of a clock is shown by the drawn state of its element, not by
-        // the visibility of its entity (ADR-0351).
+        // the visibility of its entity (ADR-0377).
         if (_runtimeInstance == null || Owner?.World?.CurrentRenderFrame is not { } frame || EffectRenderState is { IsDrawnVisible: false })
         {
             LastExtractedPacketCount = 0;
@@ -310,7 +310,7 @@ public class ParticleSystemComponent : SceneComponent
         if (EffectRenderState != null && EffectRenderState.TryGetDrawnParticles(out ParticleRenderSnapshot snapshot))
         {
             // Inside the render scope of its clock: the particles of the drawn step, placed by the drawn root; the matrix of the
-            // instance stays the logic one (ADR-0351).
+            // instance stays the logic one (ADR-0377).
             extractionStartTimestamp = Stopwatch.GetTimestamp();
             LastExtractedPacketCount = ParticleRenderPacketExtractor.Extract(_runtimeInstance, snapshot, WorldMatrixWithScale, frame.CameraPosition, ColorTint, _renderPackets);
         }
@@ -385,7 +385,7 @@ public class ParticleSystemComponent : SceneComponent
 
     /// <summary>
     /// Plays <paramref name="particleEffectAsset"/> with <paramref name="randomSeed"/> instead of the seed of the asset, so that
-    /// an effect that plays the same asset in several places (ADR-0324 P9) draws a different, reproducible sequence for each.
+    /// an effect that plays the same asset in several places (ADR-0350 P9) draws a different, reproducible sequence for each.
     /// The asset is not acquired here: the caller owns it.
     /// </summary>
     public void SetParticleEffectAsset(ParticleEffectAsset particleEffectAsset, uint randomSeed)

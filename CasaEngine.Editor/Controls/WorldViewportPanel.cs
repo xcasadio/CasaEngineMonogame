@@ -371,12 +371,12 @@ public class WorldViewportPanel : IDisposable
     }
 
     /// <summary>
-    /// True when this view draws the joints of the skinned models of its world (ADR-0354): the "Joints" button is on, and in Play
+    /// True when this view draws the joints of the skinned models of its world (ADR-0380): the "Joints" button is on, and in Play
     /// only while the view shows the editor overlays.
     /// </summary>
     internal bool DrawsJoints => _showJoints && (ShowEditorOverlays || !_isPlayModeActive);
 
-    /// <summary>The joints the selection cites, drawn highlighted even with the "Joints" button off (ADR-0354 O4).</summary>
+    /// <summary>The joints the selection cites, drawn highlighted even with the "Joints" button off (ADR-0380 O4).</summary>
     internal IReadOnlyList<EditorJointHighlight> HighlightedJoints => _highlightedJoints;
 
     /// <summary>
@@ -2196,7 +2196,7 @@ public class WorldViewportPanel : IDisposable
         }
         else
         {
-            // A view without the editor overlays keeps its pipeline: its joints are drawn after its interface (ADR-0354 D2).
+            // A view without the editor overlays keeps its pipeline: its joints are drawn after its interface (ADR-0380 D2).
             _jointWireOverlayRenderer ??= new EditorJointWireOverlayRenderer(_editorRuntime.Content);
             _jointPostUiOverlay ??= new JointPostUiOverlay(this);
             _renderView.RegisterPostUIOverlay(_jointPostUiOverlay);
@@ -3188,7 +3188,7 @@ public class WorldViewportPanel : IDisposable
         DrawJointOverlay(graphicsDevice, view, in frame);
     }
 
-    // The joints, when the "Joints" button is on, and the joints the selection cites, which are drawn even with it off (ADR-0354).
+    // The joints, when the "Joints" button is on, and the joints the selection cites, which are drawn even with it off (ADR-0380).
     private void DrawJointOverlay(GraphicsDevice graphicsDevice, RenderView view, in RenderFrame frame)
     {
         bool drawsJoints = DrawsJoints;

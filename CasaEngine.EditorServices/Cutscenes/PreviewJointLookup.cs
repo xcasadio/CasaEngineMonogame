@@ -8,7 +8,7 @@ using CasaEngine.Framework.Scene.Entities.Components;
 namespace CasaEngine.EditorServices.Cutscenes;
 
 /// <summary>
-/// A joint an editor list offers for a <c>bone</c> field (ADR-0354 D5): its name, its index in the skeleton, and whether it is a
+/// A joint an editor list offers for a <c>bone</c> field (ADR-0380 D5): its name, its index in the skeleton, and whether it is a
 /// bone of the skin or a point, a node without skin such as an empty attach node of the glTF.
 /// </summary>
 public readonly record struct PreviewJoint(string Name, int Index, bool IsSkinBone)
@@ -18,7 +18,7 @@ public readonly record struct PreviewJoint(string Name, int Index, bool IsSkinBo
 }
 
 /// <summary>
-/// Finds the joints a <c>bone</c> of an entity can name, the ones the runtime would resolve (ADR-0354 D7): the skeleton of the
+/// Finds the joints a <c>bone</c> of an entity can name, the ones the runtime would resolve (ADR-0380 D7): the skeleton of the
 /// logical pose of the mesh a PlayClip action would animate (<see cref="PreviewClipLookup.FindSkinnedMesh"/>), in skeleton order.
 /// Without a pose there is nothing, as the runtime fails without one.
 /// </summary>

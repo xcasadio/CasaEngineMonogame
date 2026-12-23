@@ -1,6 +1,6 @@
 # Plan agent IA — Pivot des billboards de particules
 
-Plan approuvé et lancé le 2026-12-19. Décision : [ADR-0348](../decisions/0348-particle-billboard-render-pivots.md). La recette de l'auteur précède toute fusion.
+Plan approuvé et lancé le 2026-12-19. Décision : [ADR-0374](../decisions/0374-particle-billboard-render-pivots.md). La recette de l'auteur précède toute fusion.
 
 ## Objectif
 
@@ -13,7 +13,7 @@ Le [Sprite Renderer de Niagara](https://dev.epicgames.com/documentation/en-us/un
 ## État vérifié du dépôt (2026-12-19)
 
 - `main` à `a4867b0a4`, pointeur MGUI à `eef1f783`, arbre propre à la création du chantier.
-- `ParticleRuntimeInstance.cs:319–348` transmet le point de l'événement à `EmitAtEvent` (`ParticleEmitterRuntime.cs:210–221`), qui fixe la position de chaque enfant à ce point. [ADR-0344](../decisions/0344-particle-meshes-and-contact-events.md) définit ces événements ; [ADR-0346](../decisions/0346-independent-particle-spawn-velocity-frames.md) ne change que le repère de la vitesse de naissance ordinaire. [ADR-0347](../decisions/0347-configurable-particle-ground-rest-speed.md) réserve la v4 au seuil d'appui explicite.
+- `ParticleRuntimeInstance.cs:319–348` transmet le point de l'événement à `EmitAtEvent` (`ParticleEmitterRuntime.cs:210–221`), qui fixe la position de chaque enfant à ce point. [ADR-0370](../decisions/0370-particle-meshes-and-contact-events.md) définit ces événements ; [ADR-0372](../decisions/0372-independent-particle-spawn-velocity-frames.md) ne change que le repère de la vitesse de naissance ordinaire. [ADR-0373](../decisions/0373-configurable-particle-ground-rest-speed.md) réserve la v4 au seuil d'appui explicite.
 - `ParticleRenderPacketExtractor.cs:33–77` transforme la position locale en monde, calcule la distance de tri et applique au dessin un biais le long du rayon (`camera_offset`). `ParticleRendererComponent.cs:175–226,394–429` centre sur cette position les quads `Billboard` et `Sprite`, tourne leurs axes et applique le miroir aux UV de la cellule du flipbook. Aucun pivot dans le modèle, le JSON ou l'inspecteur (`ParticleEmitterDefinition.cs:497–548`, `ParticleEffectAssetJsonSerializer.cs:685–731`, `ParticleAssetInspectorPanel.cs:720–749`).
 - `BuildBillboardBuffers` et `_vertices` sont privés ; les tests appellent déjà le calcul UV interne via `CasaEngine/InternalsVisibleTo.Tests.cs`, mais n'observent pas les quatre sommets.
 - `ParticlePreviewViewport.cs:227–240,264–285` utilise le runtime de particules et cadre ses bornes visibles ; `ParticleSystemComponent.cs:204–224,281–305,529–540` fournit les bornes et soumet les paquets au même rendu qu'en jeu.
@@ -60,7 +60,7 @@ Le [Sprite Renderer de Niagara](https://dev.epicgames.com/documentation/en-us/un
 ### ✅ T1.1 — Calculer et sérialiser le pivot
 
 - Objectif : déplacer seulement le dessin et conserver les anciens assets à l'identique.
-- Fichiers : `ParticleEmitterDefinition.cs`, `ParticleEffectAsset.cs`, `ParticleEffectAssetJsonSerializer.cs`, `ParticleRenderPacket.cs`, `ParticleRenderPacketExtractor.cs`, `ParticleRendererComponent.cs`, `ParticleEmitterRuntime.cs` (bornes seulement), tests particules existants, ADR-0348 et son index, [documentation moteur](../engine/particle-system-features.md#serialization).
+- Fichiers : `ParticleEmitterDefinition.cs`, `ParticleEffectAsset.cs`, `ParticleEffectAssetJsonSerializer.cs`, `ParticleRenderPacket.cs`, `ParticleRenderPacketExtractor.cs`, `ParticleRendererComponent.cs`, `ParticleEmitterRuntime.cs` (bornes seulement), tests particules existants, ADR-0374 et son index, [documentation moteur](../engine/particle-system-features.md#serialization).
 - Étapes :
   1. Avant le code de pivot, figer aussi les octets produits par `Load` puis `Save` sur des témoins v2/v3/v4, avec et sans IDs éditeur. Après modification, comparer ces octets et les sommets de T1.0 au champ absent et à `(0, 0)`, dont le cas `-0`.
   2. Implémenter P1–P3. Ajouter l'interdiction du pivot non nul en `Mesh` à `GetMeshConfigurationError()` : le chargement strict, la validation et la préparation de l'aperçu utilisent cette règle. Vérifier la finitude dans `ParticleRendererModule.Validate` à côté de `CameraOffset`, et au décodage JSON pour le diagnostic avec son chemin.

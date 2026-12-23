@@ -8,7 +8,7 @@ namespace CasaEngine.Tests.Scene;
 /// <summary>
 /// The demo world of <c>Projects/SkinnedAnimationSample</c> (ADR-0313): it is marked, the project does not start on it, and its
 /// bindings name entities of the world and the roles and parameters of their cutscenes: <c>Approach</c>, <c>AttachPoints</c>
-/// of the attach point rig (ADR-0354), and <c>ApproachCamera</c>, whose preview plays <c>Approach</c> as a companion (ADR-0356).
+/// of the attach point rig (ADR-0380), and <c>ApproachCamera</c>, whose preview plays <c>Approach</c> as a companion (ADR-0382).
 /// </summary>
 public sealed class DemoWorldSampleDataTests
 {
