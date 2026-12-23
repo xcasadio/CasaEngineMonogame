@@ -1,6 +1,7 @@
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.UI.MGUI;
+using CasaEngine.Framework.UserSettings;
 
 namespace CasaEngine.Framework.UI;
 
@@ -74,4 +75,10 @@ public sealed class UIScreenActionContext
     /// project has no UI input mapping.
     /// </summary>
     public Func<string, bool> WasInputPressed { get; init; }
+
+    /// <summary>
+    /// The active settings of the player (ADR-0396), or null when the project declares none: an envelope that uses one then
+    /// fails at load.
+    /// </summary>
+    public UserSettingsService UserSettings { get; init; }
 }

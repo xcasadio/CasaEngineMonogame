@@ -1,5 +1,6 @@
 using CasaEngine.Framework.Configuration.Project;
 using CasaEngine.Framework.Rendering.ScreenEffects;
+using CasaEngine.Framework.UserSettings;
 
 namespace CasaEngine.Framework.Application;
 
@@ -12,9 +13,11 @@ namespace CasaEngine.Framework.Application;
 /// <param name="HoldFont">Takes a hold on the bitmap font of that catalogue id.</param>
 /// <param name="HasUIInputMapping">True when the project names a UI input mapping.</param>
 /// <param name="Quit">Quits the game.</param>
+/// <param name="UserSettings">The settings of the player, null when the project declares none.</param>
 internal sealed record ScreenGameServices(
     Func<ScreenEffectService> ScreenEffects,
     VirtualResolutionSettings VirtualResolution,
     Func<Guid, IDisposable> HoldFont,
     bool HasUIInputMapping,
-    Action Quit);
+    Action Quit,
+    UserSettingsService UserSettings = null);

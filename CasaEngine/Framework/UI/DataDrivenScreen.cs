@@ -44,6 +44,9 @@ namespace CasaEngine.Framework.UI;
 /// <b>A named input can run a command</b> (<c>input_commands</c>, ADR-0345): an entry of the UI input mapping that is no
 /// navigation action runs its command on its press, under the same rule as a click. <see cref="Update"/> reads the
 /// inputs before the ends of animations, so a press wins over an animation that ends on the same frame.
+/// <para/>
+/// <b>An element can pick one option among several</b> (<c>selectors</c>, ADR-0397), a setting of the player or a state of
+/// this screen: see <see cref="ScreenSelectors"/>.
 /// </summary>
 public sealed class DataDrivenScreen : XamlUIScreenBase
 {
@@ -116,6 +119,9 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     // The pairs of input_commands, resolved at load: entry of the UI input mapping, then the command it runs.
     private string[] _inputNames = Array.Empty<string>();
     private UIScreenCommandData[] _inputCommands = Array.Empty<UIScreenCommandData>();
+
+    // Null when the envelope declares none.
+    private ScreenSelectors _selectors;
 
     /// <summary>Builds the screen from a catalogued asset, held for the screen's lifetime.</summary>
     /// <exception cref="InvalidOperationException">No screen asset of that id or name can be resolved.</exception>
@@ -207,6 +213,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
         CheckButtons(window);
         CheckVideos();
         ResolveFocusMarkers(window);
+        ReadSelectors(window);
         PrepareDesignScale(window);
         _isFocusWrapPending = Asset.FocusWrap != UIScreenFocusWrap.None;
         StartOnOpenCommand();
@@ -320,6 +327,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     public override void Hide()
     {
         _hasLeftTheStack = true;
+        _selectors?.Detach();
         StopAnimations();
         CloseWindow();
 
@@ -336,6 +344,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     public override void Dispose()
     {
         _runningCommand = null;
+        _selectors?.Detach();
         StopAnimations();
         _namedAnimations.Clear();
         _completingAnimations.Clear();
@@ -1068,6 +1077,18 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
         {
             CheckFocusMarker(i);
             _focusMarkers[i].Marker.Visibility = Visibility.Hidden;
+        }
+    }
+
+    private void ReadSelectors(MGWindow window)
+    {
+        try
+        {
+            _selectors = ScreenSelectors.Read(Asset, window, _context, DeclaredCommand);
+        }
+        catch (InvalidOperationException exception)
+        {
+            throw new InvalidOperationException($"UIScreen asset '{AssetFilePath}': {exception.Message}", exception);
         }
     }
 
