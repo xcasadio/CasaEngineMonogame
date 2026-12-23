@@ -21,8 +21,10 @@
 //   TexturedPrimitive           — textured + vertex colour
 //   TexturedPrimitive_HdrScale  — the same, with the HDR colour factor of a particle (ADR-0363): a second texture coordinate
 //                                 holds factor / k in xyz and k = max(1, max(factor)) in w, computed on the CPU, and the
-//                                 colour is DecodeColor(texel * colour * factor / k) * k. With the factor 1 the pixel is the
-//                                 one of TexturedPrimitive. Used by the particle renderer only; the UI keeps the first one.
+//                                 colour is DecodeColor(texel * colour * factor / k) * k. Used by the particle renderer
+//                                 only, for quads whose factor is not 1: on OpenGL the factor is interpolated, and an
+//                                 interpolated 1 can move a pixel by one level, so the quads of the factor 1 keep the first
+//                                 technique. The UI keeps the first one too.
 //-----------------------------------------------------------------------------
 
 #include "Macros.fxh"

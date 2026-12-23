@@ -150,4 +150,21 @@ public sealed class ParticleHdrColorTests
 
         Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
     }
+
+    /// <summary>
+    /// The factor of a quad as the shader reads it, (factor / k, k): a negative or non-finite component is drawn as 0, as the
+    /// factor of a <c>Mesh</c> particle is, and the factor 1 is exactly (1, 1, 1, 1).
+    /// </summary>
+    [Theory]
+    [InlineData(1f, 1f, 1f, 1f, 1f, 1f, 1f)]
+    [InlineData(2f, 1f, 0.5f, 1f, 0.5f, 0.25f, 2f)]
+    [InlineData(-2f, 0.5f, 0.25f, 0f, 0.5f, 0.25f, 1f)]
+    [InlineData(-1f, -1f, 4f, 0f, 0f, 1f, 4f)]
+    [InlineData(float.NaN, float.PositiveInfinity, 0.5f, 0f, 0f, 0.5f, 1f)]
+    public void TheFactorOfAQuad_DrawsANegativeComponentAsZero(float x, float y, float z, float ex, float ey, float ez, float ek)
+    {
+        Vector4 scale = ParticleVertex.HdrScale(new Vector3(x, y, z));
+
+        Assert.Equal(new Vector4(ex, ey, ez, ek), scale);
+    }
 }

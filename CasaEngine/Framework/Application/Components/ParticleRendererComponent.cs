@@ -28,11 +28,14 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
     private ParticleRenderPacketSorter.SortKey[] _sortKeys = new ParticleRenderPacketSorter.SortKey[InitialPacketCapacity];
     private readonly Dictionary<Guid, AssetHandle<TextureAsset>> _textureHandles = new();
     private readonly CasaEngineGame _casaEngineGame;
+    internal const string BaseTechniqueName = "TexturedPrimitive";
     internal const string HdrScaleTechniqueName = "TexturedPrimitive_HdrScale";
 
     private ParticleVertex[] _vertices = new ParticleVertex[InitialPacketCapacity * 4];
     private int[] _indices = new int[InitialPacketCapacity * 6];
     private Effect _effect;
+    private EffectTechnique _baseTechnique;
+    private EffectTechnique _hdrScaleTechnique;
     private ShaderWrapper _meshShader;
     private Texture2D _fallbackTexture;
     private Texture2D _whiteTexture;
@@ -69,8 +72,11 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
         //  Cloned: the shared Game.Content cache hands out one instance per content name, and this component disposes its own.
         _effect = Game.Content.Load<Effect>(BuiltInShaderCatalog.TexturedPrimitiveContentName).Clone();
 
-        // The clone draws with the HDR colour factor of each particle (ADR-0363); the UI keeps the first technique of its own instance.
-        _effect.CurrentTechnique = _effect.Techniques[HdrScaleTechniqueName];
+        // The clone draws the quads of the factor 1 with the base technique, so that they keep their pixels bit for bit, and the
+        // others with the HDR colour factor (ADR-0363). The UI keeps the first technique of its own instance.
+        _baseTechnique = _effect.Techniques[BaseTechniqueName];
+        _hdrScaleTechnique = _effect.Techniques[HdrScaleTechniqueName];
+        _effect.CurrentTechnique = _baseTechnique;
         _meshShader = new ShaderWrapper(Game.Content.Load<Effect>(BuiltInShaderCatalog.UnlitTextureContentName).Clone());
         foreach (string parameter in new[] { ShaderParameterNames.WorldViewProj, ShaderParameterNames.World,
             ShaderParameterNames.TintColor, ShaderParameterNames.Alpha, ShaderParameterNames.EffectBaseTintColor,
@@ -356,12 +362,17 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
                     continue;
                 }
 
+                // A segment keeps one technique: the base one when every quad has the factor 1, the HDR one otherwise.
+                bool unitFactor = HasUnitColorFactor(in segmentPacket);
                 int segmentEndPacketIndex = segmentStartPacketIndex + 1;
                 while (segmentEndPacketIndex < _packets.Count && _packets[segmentEndPacketIndex].RenderMode != ParticleRenderMode.Mesh
-                    && HasSameRenderState(segmentPacket, _packets[segmentEndPacketIndex]))
+                    && HasSameRenderState(segmentPacket, _packets[segmentEndPacketIndex])
+                    && HasUnitColorFactor(_packets[segmentEndPacketIndex]) == unitFactor)
                 {
                     segmentEndPacketIndex++;
                 }
+
+                _effect.CurrentTechnique = unitFactor ? _baseTechnique : _hdrScaleTechnique;
 
                 if (afterMesh)
                 {
@@ -412,6 +423,14 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
             graphicsDevice.SetVertexBuffer(null);
         }
     }
+
+    /// <summary>
+    /// True when the quad of the packet has the HDR factor 1: an explicit quad (a trail), or a billboard whose factor is exactly
+    /// (1, 1, 1). Such a quad is drawn with the base technique: on OpenGL the factor is interpolated across the triangle, and an
+    /// interpolated 1 can differ from 1 by a rounding step, which would move a pixel by one level (ADR-0363).
+    /// </summary>
+    internal static bool HasUnitColorFactor(in ParticleRenderPacket packet)
+        => packet.ExplicitQuadIndex >= 0 || packet.ColorScale == Vector3.One;
 
     private void DrawMesh(in ParticleRenderPacket packet, in RenderContext context, RenderStats stats)
     {

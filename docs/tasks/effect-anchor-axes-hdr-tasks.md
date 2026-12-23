@@ -362,6 +362,19 @@ Les pages citées sont relues en T0.1 ; une page qui ne dit pas ce que ce tablea
   5. `SplitHdr` replie l'intensité dans la couleur 8 bits quand couleur × intensité ≤ 1 (`ParticleAssetInspectorPanel.cs:2375`).
 - Dossier : `D:/development/r7-runs/effect-anchor-axes-hdr-20261222/verify/` (README, captures, mutations).
 
+### ✅ T4.4 — Réserves de la vérification indépendante
+
+- Objectif : corriger les cinq réserves de T4.3, à la demande du coordinateur (EFFECT-ANCHOR-AXES-HDR-V, verdict `a4667d599`), tests d'abord.
+- Commits : `test(effects): check that root axes keep the tilt of the root`, `fix(editor): round the colour of a split HDR key to the nearest level`, `fix(particles): draw quads of the HDR factor 1 with the base technique and clamp negative factors`.
+- Fait (2026-12-23) :
+  1. Test `RootAxes_KeepTheTiltOfTheRoot_NotOnlyItsHeading` : racine inclinée de 30° et tournée d'un quart de tour ; `axes: root` garde la rotation entière et y tourne son décalage, `root_yaw` n'en garde que le cap. La mutation « `root` traité comme `root_yaw` » (`TryReadRootAxes`) le fait échouer, et lui seul.
+  2. Cause du pixel de HandTrail prouvée : sur OpenGL (DesktopGL), `nointerpolation` n'existe pas (`FLAT_ATTRIBUTE` vide), le facteur de `TexturedPrimitive_HdrScale` est interpolé et un 1 interpolé peut décaler un pixel d'un niveau. Correctif : les quads de facteur 1 (traînées, particules sans HDR) sont dessinés avec la technique de base, dans des dessins à part (un segment est coupé là où le facteur passe de 1 à une autre valeur). Captures de la démo au pas 8 refaites avec le correctif et comparées à celles de la base du vérificateur : HandTrail, MeshMotion et AnchorDraws, hérité et linéaire, 0 pixel différent (deux fois pour HandTrail hérité) ; le pixel (549, 431) revient à (255, 233, 174). Tests GPU : technique de base au facteur 1 sur 4 cas, segments coupés seulement là où le facteur change (1, 1 et 3 dessins). Le test d'avant, qui comparait les deux techniques sur une cible de 32 × 32 en projection orthographique, ne voyait pas l'écart.
+  3. `ParticleVertex.HdrScale` ramène à 0 une composante négative ou non finie, comme `StaticModelEffectDraw` pour une particule `Mesh` ; test CPU (5 cas) et cas négatifs ajoutés au test GPU quad contre `Mesh`.
+  4. ADR-0363 alignée sur le code, pas l'inverse : le composant de particules d'un élément appartient à l'entité que l'effet crée et détruit à sa fin, rien n'est à remettre ; remettre `ColorScale` serait du code mort. L'ADR dit aussi la technique de base au facteur 1 et le bornage à 0.
+  5. `SplitHdr` gardé comme forme unique d'une valeur (l'intensité d'un sélecteur HDR se déduit de la valeur, comme celui d'Unity cité par l'ADR) : une clé dont couleur × intensité reste à 1 ou moins revient avec l'intensité 1 et la même lumière, et son fichier n'a pas besoin d'`intensity`. Défaut corrigé : la couleur était tronquée (`new Color(Vector3)`), (96, 64, 24) × 2 devenait (191, 128, 48) ; elle est maintenant arrondie, (192, 128, 48). Test : les 256 niveaux d'une clé d'intensité 1 reviennent identiques, (96, 64, 24) × 2 revient (192, 128, 48) × 1, (255, 128, 0) × 3 revient identique. ADR et doc d'usage le disent.
+- URL de `submodule.NvgSharp` dans la configuration partagée du dépôt du moteur : `https://github.com/xcasadio/NvgSharp.git`, celle de `.gitmodules` et celle de l'`origin` du module NvgSharp ; laissée telle quelle.
+- Build des deux solutions : 0 erreur ; suite complète (sans `--no-build`) : 14 327 réussis, 0 échec ; docs : port Python de `check-docs`, 0 violation. Captures : `D:/development/r7-runs/effect-anchor-axes-hdr-20261222/fixes/`.
+
 ---
 
 ## Points ouverts

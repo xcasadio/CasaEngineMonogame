@@ -32,18 +32,21 @@ public sealed class ParticleHdrColorGpuTests
     private static readonly Guid ModelId = Guid.Parse("3f0c8d0e-58a3-4d55-9a3b-6f3f1d4e0a63");
 
     /// <summary>
-    /// The before and after of the existing particles: with the factor 1 the HDR technique draws, pixel for pixel and bit for
-    /// bit, what the base technique draws, in both pipelines, on an 8-bit and on a half-float target, in every blend mode.
+    /// The before and after of the existing particles: quads of the factor 1 (every particle without HDR colour, and every trail)
+    /// are drawn with the base technique, the shader they had before the HDR factor, so their pixels do not change by a bit. On
+    /// OpenGL the factor of the HDR technique is interpolated across the triangle, and an interpolated 1 can move a pixel by one
+    /// level. The base technique is also the one the clone keeps between draws.
     /// </summary>
     [GpuTheory]
     [InlineData(false, SurfaceFormat.Color)]
     [InlineData(true, SurfaceFormat.Color)]
     [InlineData(false, SurfaceFormat.HalfVector4)]
     [InlineData(true, SurfaceFormat.HalfVector4)]
-    public void AtTheFactorOne_TheHdrTechnique_DrawsThePixelsOfTheBaseTechnique(bool linear, SurfaceFormat format)
+    public void AtTheFactorOne_TheQuadsAreDrawnWithTheBaseTechnique(bool linear, SurfaceFormat format)
     {
         Run(format, linear, (scene, renderer) =>
         {
+            Assert.Equal(ParticleRendererComponent.BaseTechniqueName, Effect(renderer).CurrentTechnique.Name);
             var packets = new[]
             {
                 Quad(new Color(200, 100, 50, 255), ParticleBlendMode.Alpha, new Vector3(-0.4f, 0f, 0.3f), 1.2f),
@@ -51,23 +54,65 @@ public sealed class ParticleHdrColorGpuTests
                 Quad(new Color(240, 80, 120, 200), ParticleBlendMode.Multiply, new Vector3(0.1f, 0f, 0.4f), 0.9f),
                 Quad(new Color(90, 250, 10, 64), ParticleBlendMode.Alpha, Vector3.Zero, 0.7f),
             };
+            packets[3].ColorScale = Vector3.One;
+            Assert.All(packets, packet => Assert.True(ParticleRendererComponent.HasUnitColorFactor(in packet)));
 
-            var hdr = scene.RenderAll(renderer, packets);
-            Assert.Equal(ParticleRendererComponent.HdrScaleTechniqueName, Effect(renderer).CurrentTechnique.Name);
+            var pixels = scene.RenderAll(renderer, packets);
 
-            Effect(renderer).CurrentTechnique = Effect(renderer).Techniques["TexturedPrimitive"];
-            var baseline = scene.RenderAll(renderer, packets);
-
-            Assert.Equal(baseline, hdr);
-            Assert.Contains(baseline, value => value != scene.ClearBits);
+            Assert.Equal(ParticleRendererComponent.BaseTechniqueName, Effect(renderer).CurrentTechnique.Name);
+            Assert.Contains(pixels, value => value != scene.ClearBits);
         });
     }
 
-    /// <summary>ADR-0363 R1: one HDR particle, drawn as a quad and as a mesh, has the same value: k from its factor alone.</summary>
+    /// <summary>
+    /// Quads of one render state are cut where the factor changes between 1 and another value, so that each run of quads keeps
+    /// one technique; quads with factors other than 1 share the HDR one.
+    /// </summary>
+    [GpuFact]
+    public void TheTechnique_ChangesOnlyWhereTheFactorChangesBetweenOneAndAnotherValue()
+    {
+        Run(SurfaceFormat.HalfVector4, linear: true, (scene, renderer) =>
+        {
+            ParticleRenderPacket At(float x, Vector3 factor)
+            {
+                ParticleRenderPacket packet = Quad(new Color(200, 100, 50, 255), ParticleBlendMode.Additive, new Vector3(x, 0f, 0f), 0.3f);
+                packet.ColorScale = factor;
+                return packet;
+            }
+
+            int DrawCalls(ParticleRenderPacket[] packets, out string technique)
+            {
+                var stats = new RenderStats();
+                var frame = scene.Frame;
+                scene.Device.SetRenderTarget(scene.Target);
+                renderer.Submit(packets);
+                renderer.Flush(in frame, stats);
+                scene.Device.SetRenderTarget(null);
+                technique = Effect(renderer).CurrentTechnique.Name;
+                return stats.DrawCalls;
+            }
+
+            Assert.Equal(1, DrawCalls([At(-0.5f, Vector3.One), At(0f, Vector3.One), At(0.5f, Vector3.One)], out string allOne));
+            Assert.Equal(ParticleRendererComponent.BaseTechniqueName, allOne);
+            Assert.Equal(1, DrawCalls([At(-0.5f, new Vector3(2f)), At(0f, new Vector3(0.5f, 3f, 1f))], out string allHdr));
+            Assert.Equal(ParticleRendererComponent.HdrScaleTechniqueName, allHdr);
+            Assert.Equal(3, DrawCalls([At(-0.5f, Vector3.One), At(0f, new Vector3(2f)), At(0.5f, Vector3.One)], out string mixed));
+            Assert.Equal(ParticleRendererComponent.BaseTechniqueName, mixed);
+        });
+    }
+
+    /// <summary>
+    /// ADR-0363 R1: one HDR particle, drawn as a quad and as a mesh, has the same value: k from its factor alone. A negative
+    /// component (a <c>color</c> track scaled by a negative <c>scale_by</c>) is drawn as 0 by both.
+    /// </summary>
     [GpuTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void AnHdrParticle_HasTheSameValue_AsAQuadAndAsAMesh(bool linear)
+    [InlineData(false, 2.0f, 1.0f, 0.5f)]
+    [InlineData(true, 2.0f, 1.0f, 0.5f)]
+    [InlineData(false, -1.0f, 1.0f, 0.5f)]
+    [InlineData(true, -1.0f, 1.0f, 0.5f)]
+    [InlineData(false, -2.0f, -0.5f, 3.0f)]
+    [InlineData(true, -2.0f, -0.5f, 3.0f)]
+    public void AnHdrParticle_HasTheSameValue_AsAQuadAndAsAMesh(bool linear, float red, float green, float blue)
     {
         Run(SurfaceFormat.HalfVector4, linear, (scene, renderer) =>
         {
@@ -76,7 +121,7 @@ public sealed class ParticleHdrColorGpuTests
             assets.Initialize(scene.Device);
             ConfigureCatalog(assets, model);
             using var resources = new ParticleMeshResources(CreateMeshAsset().Emitters[0], assets);
-            var factor = new Vector3(2.0f, 1.0f, 0.5f);
+            var factor = new Vector3(red, green, blue);
             var colour = new Color(255, 255, 128, 255);
             try
             {
@@ -91,7 +136,9 @@ public sealed class ParticleHdrColorGpuTests
                 var asQuad = scene.RenderCentre(renderer, quad);
                 var asMesh = scene.RenderCentre(renderer, mesh);
 
-                var expected = 2.0f * Decode(new Vector3(1.0f, 0.5f, 0.25f * 128.0f / 255.0f), linear);
+                var drawn = Vector3.Max(factor, Vector3.Zero);
+                float k = MathF.Max(1.0f, MathF.Max(drawn.X, MathF.Max(drawn.Y, drawn.Z)));
+                var expected = k * Decode(new Vector3(1.0f, 1.0f, 128.0f / 255.0f) * drawn / k, linear);
                 AssertColor(expected, asQuad, "quad");
                 AssertColor(expected, asMesh, "mesh");
             }
@@ -193,7 +240,7 @@ public sealed class ParticleHdrColorGpuTests
             Assert.NotSame(shared, Effect(renderer));
             Assert.Same(shared.Techniques[0], shared.CurrentTechnique);
             Assert.Equal("TexturedPrimitive", shared.CurrentTechnique.Name);
-            Assert.Equal(ParticleRendererComponent.HdrScaleTechniqueName, Effect(renderer).CurrentTechnique.Name);
+            Assert.NotNull(Effect(renderer).Techniques[ParticleRendererComponent.HdrScaleTechniqueName]);
         });
     }
 

@@ -35,11 +35,17 @@ internal readonly struct ParticleVertex : IVertexType
 
     /// <summary>
     /// The factor as the shader reads it: <c>(factor / k, k)</c> with <c>k = max(1, max(factor))</c>, so the colour stays a
-    /// colour up to 1 before it is decoded. Exactly <c>(1, 1, 1, 1)</c> for the factor 1.
+    /// colour up to 1 before it is decoded. Exactly <c>(1, 1, 1, 1)</c> for the factor 1. A negative or non-finite component
+    /// is drawn as 0, as the factor of a <c>Mesh</c> particle is (a <c>color</c> track scaled by a negative <c>scale_by</c>).
     /// </summary>
     public static Vector4 HdrScale(Vector3 factor)
     {
-        float k = MathF.Max(1.0f, MathF.Max(factor.X, MathF.Max(factor.Y, factor.Z)));
-        return new Vector4(factor.X / k, factor.Y / k, factor.Z / k, k);
+        float x = Normalize(factor.X);
+        float y = Normalize(factor.Y);
+        float z = Normalize(factor.Z);
+        float k = MathF.Max(1.0f, MathF.Max(x, MathF.Max(y, z)));
+        return new Vector4(x / k, y / k, z / k, k);
     }
+
+    private static float Normalize(float value) => float.IsFinite(value) ? MathF.Max(value, 0.0f) : 0.0f;
 }
