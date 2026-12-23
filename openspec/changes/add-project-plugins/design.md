@@ -381,14 +381,18 @@ L'ordre entre la création du jeu hébergé et l'ouverture du projet n'a donc pa
 
 **Retrait par l'hôte**, quand la portée est défaite (arrêt, rechargement, fermeture du projet, échec d'`Initialize`), sur chaque gestionnaire attaché :
 
-1. appeler `CollectUnreferenced`, qui libère les assets que personne ne tient ;
-2. retirer du cache les documents qui portent ce schéma, ou les assets du type de ce loader ;
+1. libérer, parmi les documents qui portent ce schéma ou les assets du type de ce loader, ceux que personne ne tient. Les autres assets du cache ne sont pas touchés. Un `Dispose` qui échoue est écrit au journal et n'arrête rien ;
+2. retirer les autres du cache ;
 3. pour ceux encore tenus, avertir avec le plugin et l'identifiant de l'asset, sans les libérer sous leur utilisateur ;
-4. retirer le schéma ou le loader. Une nouvelle inscription de la même clé réussit alors.
+4. retirer le schéma ou le loader, dans tous les cas. Une nouvelle inscription de la même clé réussit alors.
 
 Une prise rendue après le retrait n'a plus d'effet : chaque `AssetHandle` garde le bail reçu, et non le seul identifiant. Sinon elle diminuerait le compte du nouvel asset de même identifiant.
 
 **Cache JSON.** Chaque `TypedDataSchema<T>` possède ses `JsonSerializerOptions`, avec les réglages par défaut et son propre résolveur de types. La lecture et `TypedDataAssetSerializer` les utilisent. Le format ne change pas. Un test de déchargement vérifie l'effet.
+
+Mesuré par 1.6 : ces options sont nécessaires, mais ne suffisent pas. `System.Text.Json` garde encore les accesseurs du type environ une seconde, et ne les lâche qu'à un usage suivant. Au déchargement dans l'éditeur, si un schéma a été retiré et que le contexte vit encore, l'hôte attend donc (moins de 2 s en tout), utilise une fois `JsonSerializer` sur un type du moteur, puis vérifie de nouveau. Sinon, aucun coût. Si le contexte vit toujours : l'avertissement actuel, et le rechargement continue. Cela repose sur un comportement **mesuré sur .NET 9.0.23, non documenté**. Décision technique de l'orchestrateur du 2026-12-23, pas de l'auteur. *Écartés* : la réflexion sur les membres internes de `System.Text.Json`, et un résolveur écrit à la main.
+
+Pendant qu'un ancien contexte vit encore, le nouveau chargement n'est pas touché : `ElementFactory` ne lit que les assemblies inscrits. Deux recherches parcourent tous les assemblies du processus. Celle des commandes distantes est corrigée par 2.6. Celle de MGUI (`ThemeDefinitionBuilder.ResolveControlType`) n'est pas modifiée. **Limite** : un thème qui nomme une classe de contrôle définie par un plugin peut échouer avec « Multiple control types matched » tant que l'ancien contexte vit.
 
 Limites : un objet d'un type de plugin mis en cache par `Register` ou `Replace` sans loader déclaré n'est pas connu de l'hôte. Le plugin confie alors son retrait à `Registrations`. Une prise ou un objet lu par `ReadData` et gardé dans un champ statique retient toujours l'ancien contexte.
 
@@ -411,7 +415,7 @@ SampleAssets.Register(context.Assets); SampleAssets.Register(new HostAssetRegist
 - Un hôte choisit **un** des deux chemins. Si le projet qu'il ouvre charge aussi le plugin, il n'appelle pas la fonction. Faire les deux est une erreur qui nomme la clé ; aucun doublon n'est toléré en silence.
 - `IPluginAssetRegistry` et `HostAssetRegistry` arrivent dès la tâche 1.6, sans attendre le gestionnaire de plugins.
 
-**Zéro négatif.** `ReadNumber` garde le littéral en texte brut (`JRaw`, le mécanisme existant) quand il commence par `-` et que sa valeur est nulle, avant la branche des entiers. Le document, `ReadData`, `TypedDataAssetSerializer` et la sauvegarde gardent ainsi le signe. Les autres nombres ne changent pas.
+**Zéro négatif.** `ReadNumber` garde le littéral en texte brut (`JRaw`, le mécanisme existant) quand il commence par `-` et que sa valeur est nulle, avant la branche des entiers. Le document, `ReadData`, `TypedDataAssetSerializer` et la sauvegarde gardent ainsi le signe. Un réel dont la forme décimale se relit avec d'autres bits garde aussi son littéral (1.9 : `-27384270077297920000.0` se relit un bit à côté de `-2.738427007729792E+19`). Les autres nombres ne changent pas.
 
 `TypedDataSchemas.Register` et `AssetContentManager.RegisterAssetLoader` restent publics et inchangés pour le code de l'hôte. Un plugin qui les appelle directement n'est pas nettoyé.
 

@@ -50,5 +50,7 @@ public static class Constants
 
         //project
         public const string Project = ".json";
+        /// <summary>The manifest of a project plugin. See ADR-0393.</summary>
+        public const string Plugin = ".casaplugin";
     }
 }

@@ -1,6 +1,8 @@
 using CasaEngine.Core.Logging;
+using CasaEngine.EditorServices.Plugins;
 using CasaEngine.EditorServices.Scaffolding;
 using CasaEngine.EditorServices.Scripting;
+using CasaEngine.Engine.Plugins;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Configuration.Project;
 using CasaEngine.Framework.Scene.World;
@@ -24,6 +26,11 @@ public static class EditorProjectAuthoringService
 
         var loadedProjectSettings = runtimeContext?.ProjectSettings ?? GameSettings.ProjectSettings;
         EnsureGameplayEnginePathProps(loadedProjectSettings);
+        if (PluginManager.HasEnabledPlugin(loadedProjectSettings))
+        {
+            EditorPluginBuildService.EnsureEnginePathProps(
+                EditorPluginBuildService.FindModules(loadedProjectSettings, EngineEnvironment.ProjectPath), AppContext.BaseDirectory);
+        }
 
         ProjectLoaded?.Invoke(GameSettings.ProjectSettings, EventArgs.Empty);
     }
@@ -65,6 +72,10 @@ public static class EditorProjectAuthoringService
         EditorProjectSession.CurrentProjectFilePath = null;
         EditorAssetCatalogService.Clear();
         ProjectClosed?.Invoke(GameSettings.ProjectSettings, EventArgs.Empty);
+
+        // After the editor has let go of the project: what it still held would keep the code of the plugins alive.
+        GameSettings.AssemblyManager.ReleaseRegistrations();
+        GameSettings.PluginManager.Unload();
     }
 
     /// <param name="buildGameplayProject">
@@ -109,6 +120,10 @@ public static class EditorProjectAuthoringService
             var scaffoldResult = EditorGameplayProjectScaffolder.Scaffold(path, projectName, AppContext.BaseDirectory);
             projectSettings.GameplayCsprojName = scaffoldResult.GameplayCsprojRelativePath;
             projectSettings.GameplayDllName = scaffoldResult.GameplayDllName;
+
+            // The settings object is reused from one project to the next: a new project starts without plugins.
+            projectSettings.Plugins.Clear();
+            GameSettings.ProjectSettings.Plugins.Clear();
 
             // CreateProject may run against an explicit runtimeContext whose ProjectSettings
             // differs from the process-wide GameSettings.ProjectSettings; SaveProject() below

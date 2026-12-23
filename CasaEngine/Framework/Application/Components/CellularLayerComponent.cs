@@ -60,6 +60,9 @@ public class CellularLayerComponent : GameComponent
     /// </summary>
     public System.Func<uint> RandomSource { get; set; } = WarnOnceAndReturnZero;
 
+    /// <summary>Forgets the generator of the game, which may live in an assembly the editor reloads.</summary>
+    internal void ResetRandomSource() => RandomSource = WarnOnceAndReturnZero;
+
     private static bool _warnedAboutUnwiredRandomSource;
 
     private static uint WarnOnceAndReturnZero()

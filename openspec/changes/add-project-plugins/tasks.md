@@ -41,88 +41,131 @@ Fichiers partagés : `tasks.md` (chaque tâche ne modifie que ses lignes). Chaqu
 
 ## 1. Runtime
 
-- [ ] ⏳ 1.1 Ajouter `PluginRegistrationScope`, `IPluginWithShutdown` et les membres additifs de `PluginContext`. `AssemblyManager.ReleaseRegistrations()` défait la portée du plugin précédent, et `Load` l'appelle avant tout (design, décisions 2 et 3).
+- [x] ✅ 1.1 Ajouter `PluginRegistrationScope`, `IPluginWithShutdown` et les membres additifs de `PluginContext`. `AssemblyManager.ReleaseRegistrations()` défait la portée du plugin précédent, et `Load` l'appelle avant tout (design, décisions 2 et 3).
   - Dépend de : rien.
   - Fichiers : `CasaEngine/Engine/Plugins/{PluginRegistrationScope,IPluginWithShutdown,PluginContext,AssemblyManager}.cs`, `CasaEngine.Tests/Plugins/PluginRegistrationScopeTests.cs`.
   - Validation : ordre inverse, une seule fois, suite malgré une exception ; `AssemblyManagerRegistrationTests` et `LaunchArgumentsTests` verts sans modification ; builds jeu et éditeur.
   - Commit : `feat(plugins): add registration scopes and optional plugin shutdown`
-- [ ] ⏳ 1.2 Lire le manifeste `.casaplugin` et la clé `Plugins` du projet, l'enregistrer, et vider la liste à la création d'un projet (décision 1).
+  > Validation (2026-12-23) : builds jeu et éditeur sans erreur ; `PluginRegistrationScopeTests`, `AssemblyManagerRegistrationTests` et `LaunchArgumentsTests` : 20 réussis, les deux derniers sans modification. `Shutdown` est ajouté à la portée après `Initialize`, donc il passe avant les autres entrées. Un ajout à une portée déjà défaite est défait tout de suite, puis refusé.
+- [x] ✅ 1.2 Lire le manifeste `.casaplugin` et la clé `Plugins` du projet, l'enregistrer, et vider la liste à la création d'un projet (décision 1).
   - Dépend de : 1.1, et de E4 4.1 pour `ProjectSettings.cs` et `ProjectSettingsHelper.cs`. Si E4 4.1 n'est pas intégrée, commencer par les autres fichiers ; le commit attend.
   - Fichiers : `CasaEngine/Engine/Plugins/{ProjectPluginReference,PluginManifest,PluginModuleDescriptor,PluginManifestReader}.cs`, `ProjectSettings.cs`, `ProjectSettingsHelper.cs` (lecture et écriture), `Constants.cs`, `CasaEngine.EditorServices/EditorProjectAuthoringService.cs` (`CreateProject`), `CasaEngine.Tests/Plugins/PluginManifestReaderTests.cs`, `CasaEngine.Tests/Configuration/ProjectSettingsPluginsTests.cs`.
   - Validation : aller-retour, clé `GameInstanceClass` d'E4 conservée ; même texte écrit qu'avant pour un projet sans plugin ; liste vidée par un projet suivant et par un nouveau projet ; une erreur testée par règle de format ; builds jeu et éditeur.
   - Commit : `feat(plugins): read plugin manifests and the project plugin list`
-- [ ] ⏳ 1.3 Calculer le plan de chargement : tri stable, dépendances, cycles, doublons (décision 4). Logique pure.
+  > Validation (2026-12-23) : branche d'E4 fusionnée (4.1 terminée) ; builds jeu et éditeur sans erreur ; `PluginManifestReaderTests`, `ProjectSettingsPluginsTests`, tests `Configuration` et `EditorProjectAuthoringServiceTests` verts. Le lecteur runtime sait seulement que la section `Editor` existe ; la règle des dossiers distincts est donc contrôlée par le lecteur éditeur, en 3.1.
+- [x] ✅ 1.3 Calculer le plan de chargement : tri stable, dépendances, cycles, doublons (décision 4). Logique pure.
   - Dépend de : 1.2.
   - Fichiers : `CasaEngine/Engine/Plugins/PluginLoadPlan.cs`, `CasaEngine.Tests/Plugins/PluginLoadPlanTests.cs`.
   - Validation : ordre du projet à égalité, dépendance listée après, dépendance absente ou désactivée, échec en chaîne, cycle de deux et de trois, `Id` en double sans casse ; build jeu.
   - Commit : `feat(plugins): compute a deterministic plugin load plan`
-- [ ] ⏳ 1.4 Ajouter `PluginAssemblyHost`, contexte unique pour plusieurs modules (décision 5), et le compilateur de plugins de test. `ScriptAssemblyHost` ne change pas.
+  > Validation (2026-12-23) : `PluginLoadPlanTests` vert (ordre, chaîne, cycles d'un, deux et trois plugins, `Id` en double) ; build jeu sans erreur. Fichier ajouté : `PluginFailure.cs` (étape et cause, décision 6).
+- [x] ✅ 1.4 Ajouter `PluginAssemblyHost`, contexte unique pour plusieurs modules (décision 5), et le compilateur de plugins de test. `ScriptAssemblyHost` ne change pas.
   - Dépend de : 1.1.
   - Fichiers : `CasaEngine/Engine/Plugins/PluginAssemblyHost.cs`, `CasaEngine.Tests/Plugins/{PluginAssemblyHostTests,PluginTestCompiler}.cs`.
   - Validation : type partagé entre deux modules ; copie de `CasaEngine.dll` ignorée ; copie d'un assembly de l'hôte pas encore chargé ignorée ; dépendance privée trouvée ; versions incompatibles refusées avec les deux versions ; déchargement vérifié ; `ScriptAssemblyHostTests` vert ; build jeu.
   - Commit : `feat(plugins): host several plugin modules in one load context`
-- [ ] ⏳ 1.5 Ajouter `PluginManager`, `LoadedPlugin`, `PluginLoadException` et `GameSettings.PluginManager`, et y aiguiller `ProjectSettingsHelper.Load` quand un plugin est activé. `Load` commence par `AssemblyManager.ReleaseRegistrations()` (décisions 3, 4 et 6).
+  > Validation (2026-12-23) : `PluginAssemblyHostTests` et `ScriptAssemblyHostTests` : 12 réussis ; build jeu sans erreur. Les dépendances privées sont chargées avec leur module, car `AssemblyLoadContext.Load` ne dit pas qui demande. Le contexte oublie ses assemblies avant `Unload` : sinon il ne se décharge jamais (constaté par ces tests).
+- [x] ✅ 1.5 Ajouter `PluginManager`, `LoadedPlugin`, `PluginLoadException` et `GameSettings.PluginManager`, et y aiguiller `ProjectSettingsHelper.Load` quand un plugin est activé. `Load` commence par `AssemblyManager.ReleaseRegistrations()` (décisions 3, 4 et 6).
   - Dépend de : 1.3, 1.4.
   - Fichiers : `CasaEngine/Engine/Plugins/{PluginManager,LoadedPlugin,PluginLoadException}.cs`, `GameSettings.cs`, `ProjectSettingsHelper.cs` (appel), `CasaEngine.Tests/Plugins/PluginManagerTests.cs`.
   - Validation : chaque ligne du tableau d'erreurs qui concerne le runtime ; politiques `Throw` et `Continue` ; DLL de gameplay chargée en dernier avec les types d'un plugin ; arrêt en ordre inverse ; module sans DLL éditeur chargé sans message ; projet à `GameplayDllName` seul qui ne passe pas par le gestionnaire ; collision de noms signalée ; référence vers un plugin non déclaré refusée ; tests `Scripting` et `Configuration` verts ; builds jeu et éditeur ; lancement de `Projects/WalkMeshSample` par le launcher.
   - Commit : `feat(plugins): load project plugins at startup`
+  > Validation (2026-12-23) : builds jeu et éditeur sans erreur ; tests `Plugins`, `Scripting` et `Configuration` : 250 réussis ; `Projects/WalkMeshSample` lancé 12 s par le launcher, script démarré, fermeture propre, réglages du joueur inchangés (SHA-1). Fichiers en plus : `PluginAssemblyReferences.cs` (références lues sans charger l'assembly), `PluginTestProject.cs`, `ElementFactory.cs` (recherche par nom simple, pour l'avertissement de collision) et `AssemblyManager.cs`.
 
-- [ ] ⏳ 1.6 Rendre retirables un schéma typé, un loader et leurs assets en cache : retraits internes, bail gardé par chaque `AssetHandle`, `JsonSerializerOptions` propres à chaque schéma, liste interne des types de loaders du moteur. Garder le zéro négatif à la lecture et à l'écriture. Ajouter `IPluginAssetRegistry` et `HostAssetRegistry` (décision 12). Aucune signature publique existante ne change.
+- [x] ✅ 1.6 Rendre retirables un schéma typé, un loader et leurs assets en cache : retraits internes, bail gardé par chaque `AssetHandle`, `JsonSerializerOptions` propres à chaque schéma, liste interne des types de loaders du moteur. Garder le zéro négatif à la lecture et à l'écriture. Ajouter `IPluginAssetRegistry` et `HostAssetRegistry` (décision 12). Aucune signature publique existante ne change.
   - Dépend de : rien. Pas en même temps que E1 3.1 (`AssetLoaderRegistry.cs`).
   - Fichiers : `CasaEngine/Framework/Assets/{AssetContentManager,AssetHandle,AssetLoaderRegistry}.cs`, `CasaEngine/Framework/Assets/Data/TypedDataSchemaRegistry.cs`, `CasaEngine/Engine/Plugins/{IPluginAssetRegistry,HostAssetRegistry}.cs`, `CasaEngine.EditorServices/TypedDataAssetSerializer.cs`, `CasaEngine.Tests/Assets/{AssetRegistrationWithdrawalTests,TypedDataNegativeZeroTests,HostAssetRegistryTests}.cs`.
   - Validation : même clé réinscrite après retrait, pour un schéma et pour un loader ; asset libre libéré une fois ; asset tenu retiré du cache, non libéré, identifiant rendu à l'appelant ; ancienne prise rendue sans effet sur le nouvel asset ; autres assets intacts ; assembly déchargeable collecté après lecture, écriture par `TypedDataAssetSerializer` et retrait d'un schéma ; zéro négatif comparé bit à bit, `float` et `double`, pour `-0`, `-0.0` et `-0e0`, dans un champ et dans un tableau : lecture, `Create`, `WithData` (de `0.0` à `-0.0` et l'inverse), puis sauvegarde sur disque et relecture ; zéro positif et `-0` dans un champ entier inchangés ; même fonction d'inscription appelée par `HostAssetRegistry` avant et après l'inscription des loaders du moteur, clé en double et type du moteur refusés ; `TypedDataAssetTests` et `AssetContentManagerHandleTests` verts sans modification ; builds jeu et éditeur. Contexte retenu par `System.Text.Json` malgré cela : ⚠️, question, arrêt.
   - Commit : `feat(assets): withdraw typed data registrations and keep negative zero`
-- [ ] ⏳ 1.7 Ajouter `PluginAssetRegistrations`, `PluginContext.Assets` et `GameSettings.PluginAssets`. `CasaEngineGame` attache son gestionnaire juste après l'inscription des loaders, et le détache dans `Dispose` (décision 12).
+  > Bloquée (2026-12-23) sur un seul critère : l'assembly déchargeable n'est pas collecté tout de suite après le retrait d'un schéma. Le reste est livré et vérifié : builds jeu et éditeur sans erreur ; 66 tests réussis, 1 ignoré (`ACollectibleAssembly_IsCollected_AfterItsSchemaWasReadWrittenAndWithdrawn`, en échec sans cela) ; `TypedDataAssetTests` et `AssetContentManagerHandleTests` verts sans modification.
+  >
+  > Mesuré à part, .NET 9.0.23, programme de vingt lignes : avec l'instance d'options par défaut, le contexte n'est jamais collecté. Avec des options par schéma, il ne l'est pas non plus tout de suite, mais il l'est après une pause de 1,3 s suivie d'un autre usage de `JsonSerializer`. Cause probable, déduite de ces délais : un cache statique interne d'accesseurs de `System.Text.Json`, dont les entrées expirent mais ne sont retirées qu'à l'usage suivant.
+  >
+  > **Question** : que faire de ce cache ? (a) *Recommandé* : au déchargement, si le contexte vit encore, attendre l'expiration (environ 1 s), faire un petit usage de `JsonSerializer` sur un type du moteur, puis vérifier de nouveau ; cela dépend d'un comportement non documenté, mais un échec ne donne que l'avertissement actuel. (b) Accepter et documenter : l'ancien contexte est rendu plus tard, avec un avertissement possible. (c) Écrire un résolveur sans ce cache : plus de code, risque sur le contrat JSON des schémas.
+  >
+  > Correction du plan : `-0.0` et `-0e0` dans un champ entier étaient déjà refusés par `System.Text.Json` et le restent ; seul `-0` y est lu `0`. La liste des types de loaders du moteur est lue sur l'inscription elle-même, donc un loader ajouté par un autre changement y entre sans autre modification.
+  >
+  > Résolue (2026-12-23) : option (a), décision technique de l'orchestrateur, pas de l'auteur, dans les limites écrites dans `design.md` (décision 12, « Cache JSON »). `ScriptAssemblyHost.Unload` appelle `TypedDataTypeRelease` seulement si un schéma d'un assembly déchargeable a été retiré et que le contexte vit encore ; ce fichier change donc, contrairement à 1.4. Le test de collecte n'est plus ignoré et réussit. Builds jeu et éditeur sans erreur ; 63 tests ciblés réussis, 0 ignoré.
+- [x] ✅ 1.7 Ajouter `PluginAssetRegistrations`, `PluginContext.Assets` et `GameSettings.PluginAssets`. `CasaEngineGame` attache son gestionnaire juste après l'inscription des loaders, et le détache dans `Dispose` (décision 12).
   - Dépend de : 1.5, 1.6, et de E4 1.1, 1.4 et 1.5 (`CasaEngineGame.cs`).
   - Fichiers : `CasaEngine/Engine/Plugins/{PluginAssetRegistrations,PluginContext}.cs`, `GameSettings.cs`, `CasaEngineGame.cs`, `CasaEngine.Tests/Plugins/PluginAssetRegistrationTests.cs`.
   - Validation : déclaration avant l'attache puis appliquée ; déclaration après l'attache appliquée tout de suite ; doublon entre plugins, avec le moteur et avec une inscription directe de l'hôte refusé avec les noms ; même fonction d'inscription appelée par un plugin et par un hôte direct : même document lu ; retrait à l'arrêt et après un `Initialize` en échec ; avertissement qui nomme le plugin et l'asset tenu ; projet à `GameplayDllName` seul rechargé deux fois avec le même schéma, par `EditorScriptReloadCoordinator`, ancien contexte déchargé ; `LaunchArgumentsTests` vert sans modification ; builds jeu et éditeur ; lancement de `Projects/WalkMeshSample` par le launcher.
   - Commit : `feat(plugins): let plugins register typed data schemas and asset loaders`
+  > Validation (2026-12-23) : E4 fusionnée (1.1, 1.4 et 1.5 terminées) ; builds jeu et éditeur sans erreur ; `PluginAssetRegistrationTests`, `LaunchArgumentsTests` (sans modification), `HostAssetRegistryTests`, `AssetRegistrationWithdrawalTests`, `PluginManagerTests` et tests `Scripting` : 147 réussis, dont trois compilations réelles de la même DLL de gameplay avec le même schéma, ancien contexte déchargé à chaque fois ; `Projects/WalkMeshSample` lancé 12 s par le launcher, réglages du joueur inchangés. Le retrait dans `EditorScriptAssemblyService.Unload` passe dans sa propre méthode : en Debug, un temporaire retenait l'assembly pendant la vérification. Trouvé hors tâche : un test d'E4 (`GameInstanceLifecycleTests`) retire l'assembly de tests d'`ElementFactory` et fait échouer trois `ScriptTypeResolutionTests` exécutés après lui ; signalé, non corrigé ici.
+
+- [x] ✅ 1.8 Corriger le retrait d'un schéma ou d'un loader (relecture indépendante de 1.6) : ne libérer que les assets des types retirés, et retirer l'inscription même si un `Dispose` échoue.
+  - Dépend de : 1.6. À faire avant 4.3.
+  - Fichiers : `CasaEngine/Framework/Assets/AssetContentManager.cs`, `CasaEngine.Tests/Assets/AssetRegistrationWithdrawalTests.cs`, `design.md`.
+  - Validation : asset étranger en attente intact ; échec d'un `Dispose` écrit au journal avec l'identifiant, les autres assets libérés, la même clé réinscrite.
+  - Commit : `fix(assets): free only the withdrawn assets when a plugin stops`
+  > Validation (2026-12-23) : tests écrits d'abord et rouges ; après correction, 68 tests verts (`AssetRegistrationWithdrawal`, `TypedData*`, `PluginAsset*`) ; build des tests sans erreur.
+
+- [x] ✅ 1.9 Garder le littéral d'un réel quand sa forme décimale se relit avec d'autres bits (relecture indépendante de 1.6).
+  - Dépend de : 1.6.
+  - Fichiers : `CasaEngine/Framework/Assets/Data/TypedDataSchemaRegistry.cs`, `CasaEngine.Tests/Assets/TypedDataNegativeZeroTests.cs`, `design.md`, `specs/typed-data-numbers/spec.md`.
+  - Validation : `-2.738427007729792E+19` relu avec les mêmes bits, en mémoire et par le disque ; 20 000 `double` et 20 000 `float` tirés au hasard relus sans écart.
+  - Commit : `fix(assets): keep every bit of a real in typed data`
+  > Validation (2026-12-23) : test de la valeur citée écrit d'abord et rouge (un bit d'écart) ; vert après correction, avec les 68 tests de 1.8.
 
 ## 2. Contrat et registres d'éditeur
 
-- [ ] ⏳ 2.1 Créer `CasaEngine.Editor.Extensibility` avec les interfaces et les descriptions de la décision 7, l'ajouter à la solution éditeur, à `CasaEngine.Editor` et aux tests. Sans la façade des poignées, ajoutée en 2.5.
+- [x] ✅ 2.1 Créer `CasaEngine.Editor.Extensibility` avec les interfaces et les descriptions de la décision 7, l'ajouter à la solution éditeur, à `CasaEngine.Editor` et aux tests. Sans la façade des poignées, ajoutée en 2.5.
   - Dépend de : 1.1.
   - Fichiers : `CasaEngine.Editor.Extensibility/**`, `CasaEngine.Editor.MonoGame.sln`, `CasaEngine.Editor/CasaEngine.Editor.csproj`, `CasaEngine.Tests/CasaEngine.Tests.csproj`, `CasaEngine.Tests/Plugins/EditorExtensibilityContractTests.cs`.
   - Validation : test qui vérifie que l'assembly ne référence pas `CasaEngine.Editor` ; documentation XML sur chaque type public ; build éditeur.
   - Commit : `feat(editor): add the editor extensibility contract assembly`
-- [ ] ⏳ 2.2 Implémenter les registres d'éditeurs de composants, de panneaux, de menus et de types d'assets, et la façade par plugin : refus des doublons, recherche du type le plus proche, préfixe des panneaux, retrait par portée.
+  > Validation (2026-12-23) : build éditeur sans erreur ; `EditorExtensibilityContractTests` vert (pas de référence à `CasaEngine.Editor`, résumé XML sur chaque type public, plugin activé par un hôte factice sans fenêtre). `OpenEditor` reçoit un `IAssetEditorContext` (chemin et historique du document), pour donner au document son propre historique.
+- [x] ✅ 2.2 Implémenter les registres d'éditeurs de composants, de panneaux, de menus et de types d'assets, et la façade par plugin : refus des doublons, recherche du type le plus proche, préfixe des panneaux, retrait par portée.
   - Dépend de : 2.1.
   - Fichiers : `CasaEngine.Editor/Extensibility/Registries/**`, `CasaEngine.Tests/Plugins/EditorExtensionRegistriesTests.cs`.
   - Validation : une exigence de la spec `editor-extensions` par registre ; un plugin qui ne nettoie rien ne laisse aucun élément ; build éditeur.
   - Commit : `feat(editor): add the editor extension registries`
-- [ ] ⏳ 2.3 Brancher les éditeurs de composants : adaptateur sur `ComponentEditorBase`, choix par distance, repli générique.
+  > Validation (2026-12-23) : build éditeur sans erreur ; `EditorExtensionRegistriesTests` vert. Une extension est refusée si elle est dans `Constants.FileNameExtensions` ou dans la table de `ContentItem` (petit accès interne ajouté).
+- [x] ✅ 2.3 Brancher les éditeurs de composants : adaptateur sur `ComponentEditorBase`, choix par distance, repli générique.
   - Dépend de : 2.2.
   - Fichiers : `CasaEngine.Editor/Extensibility/PluginComponentEditor.cs`, `Controls/ComponentEditors/ComponentEditorRegistry.cs`, `CasaEngine.Tests/Editor/Inspector/PluginComponentEditorTests.cs`.
   - Validation : `ComponentEditorInspectorTests` vert sans modification ; priorité, annulation et repli testés ; build éditeur.
   - Commit : `feat(editor): let plugins register component editors`
-- [ ] ⏳ 2.4 Brancher les types d'assets dans le content browser : nom, icône générique, filtre, création dans un dossier.
+  > Validation (2026-12-23) : build éditeur sans erreur ; tests `Editor.Inspector` verts, dont `ComponentEditorInspectorTests` sans modification ; priorité, annulation et repli testés. `ComponentEditorBase.BuildTree` devient virtuelle : le repli repart d'un arbre neuf, sans les sections déjà ajoutées par le plugin en échec. Limite : l'éditeur d'un plugin remplace toutes les sections, donc aussi `Transform` pour un composant de scène.
+- [x] ✅ 2.4 Brancher les types d'assets dans le content browser : nom, icône générique, filtre, création dans un dossier.
   - Dépend de : 2.2.
   - Fichiers : `CasaEngine.Editor/ContentBrowser/Models/{ContentItemType,ContentItem}.cs`, `ContentBrowser/ContentItemDisplay.cs`, `Controls/ContentBrowserPanel.cs`, `CasaEngine.Tests/ContentBrowser/PluginAssetTypeTests.cs`.
   - Validation : type et nom d'une extension de plugin ; retour à `Unknown` après retrait ; extension intégrée refusée ; tests `ContentBrowser` verts ; build éditeur.
   - Commit : `feat(editor): show plugin asset types in the content browser`
+  > Validation (2026-12-23) : build éditeur sans erreur ; `PluginAssetTypeTests` et tests `ContentBrowser` verts. Fichier en plus : `ContentBrowser/PluginAssetCreation.cs`. Filtre : le content browser n'a pas de filtre par type ; la recherche et les extensions exclues s'appliquent aux assets de plugin (testé). La création par un plugin n'entre pas dans l'historique.
 - [ ] ⏳ 2.5 Ajouter la façade `IViewportHandleProviderRegistry` sur `ViewportHandleProviderRegistry.Current`, avec retrait par la portée du plugin.
   - Dépend de : 2.2, et de la tâche A.1 de `add-viewport-component-handles`. Aucune autre tâche ne l'attend, sauf 6.2 et 6.4.
   - Fichiers : `CasaEngine.Editor.Extensibility/{IViewportHandleProviderRegistry,IEditorPluginContext}.cs`, `CasaEngine.Editor/Extensibility/Registries/` (façade du plugin), `CasaEngine.Tests/Plugins/PluginViewportHandleRegistrationTests.cs`.
   - Validation : fournisseur trouvé après l'enregistrement, absent après la désactivation ; build éditeur.
   - Commit : `feat(editor): let plugins register viewport handle providers`
 
+- [x] ✅ 2.6 Lire les types de composants des commandes distantes à chaque appel, par `ElementFactory.GetDerivedTypesFrom<EntityComponent>()`, au lieu d'une table calculée une seule fois. Tâche ajoutée le 2026-12-23 : trouvée en vérifiant 1.6. La table actuelle retient l'ancien contexte et rend l'ancien type après un rechargement.
+  - Dépend de : rien. Avant 4.3.
+  - Fichiers : `CasaEngine.Editor/Runtime/EditorWorldOperations.cs`, `CasaEngine.Tests/Editor/EditorWorldOperationsComponentTypesTests.cs`.
+  - Validation : même ensemble qu'avant sans plugin ; nom résolu vers le nouveau type après un rechargement ; ancien contexte collecté ; build éditeur.
+  - Commit : `fix(editor): resolve remote component types after a script reload`
+  > Validation (2026-12-23) : builds jeu et éditeur sans erreur ; ensemble et ordre identiques à l'ancienne règle sans plugin, nom rendu avec le nouveau type après un rechargement, ancien contexte collecté ; tests `Editor.Remote` et `EditorWorldOperations` verts. Aucune modification de ce fichier par E3 à cette date.
+
 ## 3. Services d'édition
 
-- [ ] ⏳ 3.1 Lire la section `Editor`, valider les références interdites, et charger les modules par copie fantôme du dossier entier, y compris les modules éditeur dans le contexte du gestionnaire (décisions 5, 8 et 10). `ClearProject` arrête les plugins et appelle `AssemblyManager.ReleaseRegistrations()` ; entrer dans un projet à plugins décharge `EditorScriptAssemblyService`.
+- [x] ✅ 3.1 Lire la section `Editor`, valider les références interdites, et charger les modules par copie fantôme du dossier entier, y compris les modules éditeur dans le contexte du gestionnaire (décisions 5, 8 et 10). `ClearProject` arrête les plugins et appelle `AssemblyManager.ReleaseRegistrations()` ; entrer dans un projet à plugins décharge `EditorScriptAssemblyService`.
   - Dépend de : 1.5.
   - Fichiers : `CasaEngine.EditorServices/Plugins/{EditorPluginManifest,PluginReferenceValidator,EditorPluginModuleLoader}.cs`, `EditorProjectAuthoringService.cs`, `CasaEngine.Tests/Plugins/EditorPluginModuleLoaderTests.cs`.
   - Validation : DLL d'origine remplaçable pendant le chargement ; dépendance privée trouvée ; dépendance inversée refusée avec le nom ; avertissement pour une référence à `CasaEngine.Editor` ; passages entre projet à DLL unique et projet à plugins dans les deux sens ; build éditeur.
   - Commit : `feat(plugins): load editor modules from shadow copies`
-- [ ] ⏳ 3.2 Compiler tous les modules dans l'ordre, chacun dans son dossier, puis copier en une fois ; détecter les modules périmés ; écrire `CasaEngine.EnginePath.props` (décision 9).
+  > Validation (2026-12-23) : build éditeur sans erreur ; `EditorPluginModuleLoaderTests` vert, tests `Plugins`, `Scripting`, `ContentBrowser` et `EditorProjectAuthoringServiceTests` : 252 réussis. L'ancienne DLL de gameplay est déchargée par un appel interne du gestionnaire juste avant le chargement des plugins (`PluginManager.Loading`), pour qu'aucun de ses types ne masque ceux des plugins. La DLL de gameplay, posée à la racine du projet, est copiée seule avec son `.pdb` et son `.deps.json`, comme aujourd'hui.
+- [x] ✅ 3.2 Compiler tous les modules dans l'ordre, chacun dans son dossier, puis copier en une fois ; détecter les modules périmés ; écrire `CasaEngine.EnginePath.props` (décision 9).
   - Dépend de : 1.3.
   - Fichiers : `CasaEngine.EditorServices/Plugins/{EditorPluginBuildService,PluginBuildResult}.cs`, `CasaEngine.Tests/Plugins/EditorPluginBuildServiceTests.cs`.
   - Validation : étape de compilation injectée pour tester l'ordre, l'arrêt au premier échec et l'absence de copie ; un test avec un vrai `dotnet build` de deux modules liés, sur le modèle d'`EditorScriptBuildServiceTests` ; assemblies du moteur exclus de la copie ; build éditeur.
   - Commit : `feat(plugins): build every plugin module before installing any`
-- [ ] ⏳ 3.3 Ajouter le coordinateur de rechargement : liste de contrôles de refus fournie par l'appelant, compilation, préparation par l'éditeur, arrêt, déchargement vérifié, chargement (décision 8).
+  > Validation (2026-12-23) : build éditeur sans erreur ; `EditorPluginBuildServiceTests` vert, dont un vrai `dotnet build` de deux modules liés, puis chargés ; tests `Plugins` et `Scripting` : 217 réussis. Chaque compilation garde le sous-dossier daté d'`EditorScriptBuildService` sous `<Id>/<Runtime|Editor>/`. La copie exclut aussi les autres modules du projet. Pour un module runtime, « assemblies du moteur » veut dire ceux que `CasaEngine.dll` référence, et non tout ce que l'éditeur fournit : le launcher en a moins. Règle de date extraite dans `EditorScriptReloadCoordinator.HasSourceNewerThan`, sans changement.
+- [x] ✅ 3.3 Ajouter le coordinateur de rechargement : liste de contrôles de refus fournie par l'appelant, compilation, préparation par l'éditeur, arrêt, déchargement vérifié, chargement (décision 8).
   - Dépend de : 1.7, 3.1, 3.2.
   - Fichiers : `CasaEngine.EditorServices/Plugins/EditorPluginReloadCoordinator.cs`, `CasaEngine.Tests/Plugins/EditorPluginReloadCoordinatorTests.cs`.
   - Validation : ordre des étapes ; compilation en échec sans déchargement ; refus avant compilation, avec tous les noms, par des contrôles factices ; abonnement statique non doublé après rechargement ; deux rechargements d'un plugin qui déclare un schéma et un loader, document en cache relu avec le nouveau type et ancien contexte déchargé ; valeur d'un composant conservée ; `EditorScriptReloadCoordinatorTests` vert ; build éditeur.
   - Commit : `feat(plugins): reload all plugins together`
+  > Validation (2026-12-23) : build éditeur sans erreur ; 123 tests verts (`Plugins`, `EditorScript*`), dont ordre des étapes, échec de compilation sans déchargement, refus avant compilation avec tous les noms, abonnement statique non doublé, deux rechargements d'un plugin avec schéma, loader et composant (ancien code déchargé, document relu, valeur du composant gardée).
 
 ## 4. Intégration dans l'éditeur
 

@@ -50,6 +50,108 @@ public class AssetContentManager
         _assetLoaderByType.Add(type, loader);
     }
 
+    /// <summary>The types that have a loader.</summary>
+    internal IReadOnlyCollection<Type> LoaderTypes => _assetLoaderByType.Keys;
+
+    /// <summary>
+    /// Removes <paramref name="loader"/> and the cached assets of its type (ADR-0393): the ones nobody holds are freed, the
+    /// others leave the cache without being disposed under their holders. Does nothing for a loader that is not registered.
+    /// </summary>
+    /// <returns>The ids of the assets still held.</returns>
+    internal IReadOnlyList<Guid> WithdrawAssetLoader(Type type, IAssetLoader loader)
+    {
+        if (!_assetLoaderByType.TryGetValue(type, out var registered) || !ReferenceEquals(registered, loader))
+        {
+            return Array.Empty<Guid>();
+        }
+
+        try
+        {
+            return RemoveFromCache((asset, lease) => lease.AssetType == type || asset.GetType() == type);
+        }
+        finally
+        {
+            _assetLoaderByType.Remove(type);
+        }
+    }
+
+    /// <summary>
+    /// Removes <paramref name="schema"/> and the cached documents that use it, by the rules of
+    /// <see cref="WithdrawAssetLoader"/>. Does nothing for a schema that is not registered.
+    /// </summary>
+    /// <returns>The ids of the documents still held.</returns>
+    internal IReadOnlyList<Guid> WithdrawTypedDataSchema(TypedDataSchema schema)
+    {
+        if (!TypedDataSchemas.Contains(schema))
+        {
+            return Array.Empty<Guid>();
+        }
+
+        try
+        {
+            return RemoveFromCache((asset, _) => asset is TypedDataAsset document && ReferenceEquals(document.Schema, schema));
+        }
+        finally
+        {
+            TypedDataSchemas.Remove(schema);
+        }
+    }
+
+    // Frees the withdrawn assets nobody holds, takes the others out of the cache and returns their ids. An asset that fails to be
+    // freed is reported and stops nothing: the code that made it is about to go. The other assets of the cache are not touched.
+    private List<Guid> RemoveFromCache(Func<object, AssetLease, bool> isWithdrawn)
+    {
+        bool freedThisPass;
+        do
+        {
+            freedThisPass = false;
+            foreach (var id in FindInCache((asset, lease) => lease.HandleCount == 0 && isWithdrawn(asset, lease)))
+            {
+                // Freeing an earlier asset may have acquired this one again.
+                if (!_leases.TryGetValue(id, out var lease) || lease.HandleCount > 0 || !_assets.Remove(id, out var asset))
+                {
+                    continue;
+                }
+
+                _leases.Remove(id);
+                freedThisPass = true;
+                try
+                {
+                    // It may give back its hold on another withdrawn asset: the next pass frees that one.
+                    DisposeFreedAsset(asset);
+                }
+                catch (Exception exception)
+                {
+                    Logs.WriteError($"Asset '{id}' of type '{asset.GetType().FullName}' could not be freed: {exception}");
+                }
+            }
+        }
+        while (freedThisPass);
+
+        var heldIds = FindInCache(isWithdrawn);
+        foreach (var id in heldIds)
+        {
+            _assets.Remove(id);
+            _leases.Remove(id);
+        }
+
+        return heldIds;
+    }
+
+    private List<Guid> FindInCache(Func<object, AssetLease, bool> isMatch)
+    {
+        var ids = new List<Guid>();
+        foreach (var pair in _assets)
+        {
+            if (isMatch(pair.Value, _leases[pair.Key]))
+            {
+                ids.Add(pair.Key);
+            }
+        }
+
+        return ids;
+    }
+
     public bool IsFileSupported(string fileName)
     {
         return _assetLoaderByType.Values.Any(assetLoader => assetLoader.IsFileSupported(fileName));
@@ -89,11 +191,12 @@ public class AssetContentManager
         {
             asset = LoadNew<T>(id, out _);
             _assets[id] = asset;
-            _leases[id] = new AssetLease();
+            _leases[id] = new AssetLease { AssetType = typeof(T) };
         }
 
-        _leases[id].HandleCount++;
-        return new AssetHandle<T>(this, id, asset);
+        var lease = _leases[id];
+        lease.HandleCount++;
+        return new AssetHandle<T>(id, asset, this, lease);
     }
 
     /// <summary>
@@ -126,8 +229,9 @@ public class AssetContentManager
                 $"An asset is already present under '{id}'; use Replace to swap its instance.");
         }
 
-        _leases[id] = new AssetLease { HandleCount = 1 };
-        return new AssetHandle<T>(this, id, asset);
+        var lease = new AssetLease { AssetType = typeof(T), HandleCount = 1 };
+        _leases[id] = lease;
+        return new AssetHandle<T>(id, asset, this, lease);
     }
 
     /// <summary>
@@ -143,10 +247,13 @@ public class AssetContentManager
         ValidateTypedDataId(id, asset);
 
         _assets[id] = asset;
-        if (!_leases.ContainsKey(id))
+        if (!_leases.TryGetValue(id, out var lease))
         {
-            _leases[id] = new AssetLease();
+            lease = new AssetLease();
+            _leases[id] = lease;
         }
+
+        lease.AssetType = typeof(T);
     }
 
     /// <summary>
@@ -222,9 +329,9 @@ public class AssetContentManager
         }
     }
 
-    internal void Release(Guid id)
+    internal static void Release(AssetLease lease)
     {
-        if (_leases.TryGetValue(id, out var lease) && lease.HandleCount > 0)
+        if (lease.HandleCount > 0)
         {
             lease.HandleCount--;
         }
@@ -369,9 +476,13 @@ public class AssetContentManager
             }
         }
     }
+}
 
-    private sealed class AssetLease
-    {
-        public int HandleCount;
-    }
+/// <summary>Who holds one cached asset. The handles keep it, so that a hold on a withdrawn asset never counts for its successor.</summary>
+internal sealed class AssetLease
+{
+    public int HandleCount;
+
+    /// <summary>The type the asset was acquired or stored as, which selects its loader.</summary>
+    public Type AssetType;
 }

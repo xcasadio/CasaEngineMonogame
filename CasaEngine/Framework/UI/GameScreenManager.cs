@@ -23,6 +23,12 @@ public sealed class GameScreenManager
     /// <summary>Maps game-state names to factory functions that create the screen.</summary>
     private readonly Dictionary<string, Func<IUIScreen>> _factories = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// The views a transition without target views reaches; null for every view of the view manager. The game manager gives
+    /// the views of the game, so that a screen never opens in a view of the editor.
+    /// </summary>
+    internal Func<IReadOnlyList<RenderView>> DefaultViews { get; set; }
+
     /// <summary>The currently active state name, or null if none.</summary>
     public string CurrentState { get; private set; }
 
@@ -39,6 +45,24 @@ public sealed class GameScreenManager
     public void RegisterFactory(string stateName, Func<IUIScreen> factory)
     {
         _factories[stateName] = factory;
+    }
+
+    /// <summary>
+    /// Removes the factory of a named game state; its open screen stays. Returns false when the state has no factory.
+    /// </summary>
+    public bool UnregisterFactory(string stateName)
+    {
+        return _factories.Remove(stateName);
+    }
+
+    /// <summary>
+    /// Forgets the current state and every factory, at the end of a game session. Pops no screen: the screens go with their
+    /// views, or with a <see cref="ClearState()"/> made before.
+    /// </summary>
+    public void Reset()
+    {
+        CurrentState = null;
+        _factories.Clear();
     }
 
     public void PushScreen(IUIScreen screen, ViewId viewId)
@@ -83,6 +107,7 @@ public sealed class GameScreenManager
     /// Pops the current state's screen (if any) from all view stacks and pushes
     /// the screen for <paramref name="newState"/>.
     /// No-op if <paramref name="newState"/> equals the current state.
+    /// Reaches the views that show the game, not the other views of an editor.
     /// </summary>
     public void TransitionTo(string newState)
     {
@@ -143,7 +168,8 @@ public sealed class GameScreenManager
     {
         if (targetViews == null)
         {
-            return _viewManager.Views;
+            // A copy: a screen may create a view of its own while it opens.
+            return (DefaultViews?.Invoke() ?? _viewManager.Views).ToArray();
         }
 
         var resolvedViews = new List<RenderView>();
