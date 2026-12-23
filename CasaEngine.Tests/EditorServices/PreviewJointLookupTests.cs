@@ -3,6 +3,7 @@ using CasaEngine.Framework.Assets.Animations;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Tests.Animation;
 using CasaEngine.Tests.Cutscenes;
 using Xunit;
 
@@ -43,6 +44,30 @@ public sealed class PreviewJointLookupTests
             Assert.False(socket.IsSkinBone);
             Assert.Equal("tip_socket (point)", socket.Label);
             Assert.False(body.IsSkinBone);
+        }
+        finally
+        {
+            AttachPointJointTests.DeleteProbeDirectory(path);
+        }
+    }
+
+    /// <summary>The probe of <see cref="GltfAttachPointMarkTests"/> has a third joint in its skin, "prop" (ADR-0395).</summary>
+    [Theory]
+    [InlineData(false, "prop")]
+    [InlineData(true, "prop (point)")]
+    public void AJointOfTheSkin_IsListedAsAPoint_OnlyWhenItIsDeclaredOne(bool declared, string label)
+    {
+        string path = GltfAttachPointMarkTests.CreateProbe(declared ? [(GltfAttachPointMarkTests.Prop, true)] : []);
+        try
+        {
+            var joints = new List<PreviewJoint>();
+
+            PreviewJointLookup.Collect(new Entity { Name = "Rig", RootComponent = AttachPointJointTests.CreateRig(path) }, null, joints);
+
+            PreviewJoint prop = Assert.Single(joints, joint => joint.Name == GltfAttachPointMarkTests.Prop);
+            Assert.Equal(!declared, prop.IsSkinBone);
+            Assert.Equal(label, prop.Label);
+            Assert.Equal(declared ? ["arm", "root"] : ["arm", "prop", "root"], joints.Where(joint => joint.IsSkinBone).Select(joint => joint.Name).Order(StringComparer.Ordinal));
         }
         finally
         {

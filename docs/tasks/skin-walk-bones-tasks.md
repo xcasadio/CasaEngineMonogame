@@ -274,7 +274,7 @@ Toutes les décisions sont tranchées : D0 par la réponse de l'auteur du 2026-1
 
 ## Phase 3 — Éditeur
 
-### ⏳ T3.1 — Un seul prédicat dans l'éditeur
+### ✅ T3.1 — Un seul prédicat dans l'éditeur
 
 - Objectif : D8. Le joint marqué apparaît comme un point partout où l'éditeur classe les joints.
 - Fichiers :
@@ -293,6 +293,8 @@ Toutes les décisions sont tranchées : D0 par la réponse de l'auteur du 2026-1
      - un rig sans marque garde ses listes, ses comptes et sa clé.
 - Validation : build `CasaEngine.Editor.MonoGame.sln` ; `dotnet test`.
 - Commit : `feat(editor): list and draw declared attach points as points`
+- Validation (2026-12-23) : solutions principale et éditeur et projet de tests construits sans erreur ; 7 cas ajoutés. Suite complète : total 15198 executed 15198 failed 0 still red 0 -> OK.
+- `AddBoneWalkCandidates` et la clé de cache de `CutsceneDetailsPanel` suivent sans changement de code, un test pour chacun. Le test de la clé est dans `CutsceneJointRowsTests.cs`, qui a déjà les mondes d'aperçu, et non dans `CutsceneDetailsPanelTests.cs`.
 
 ---
 
