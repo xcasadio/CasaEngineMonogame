@@ -1,5 +1,6 @@
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Audio.Mixing;
+using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.CellularLayers;
 using CasaEngine.Framework.Rendering.ScreenEffects;
 using CasaEngine.Framework.Rendering.ScrollingLayers;
@@ -38,6 +39,14 @@ internal sealed class GameSession
         var manager = _game.GameManager;
 
         Try("clear the current world", () => manager.CurrentWorld?.Clear());
+
+        // Before the instance: a screen that closes may still read what the instance holds, and the window of the host.
+        for (int i = manager.GameViews.Count - 1; i >= 0; i--)
+        {
+            var view = manager.GameViews[i];
+            Try("close the screens of a view", () => CloseInterface(view));
+        }
+
         Try("shut the game instance down", _game.ShutdownGameInstance);
         Try("forget the current world", () => manager.DetachCurrentWorld());
         Try("remove the views of the game", manager.RemoveCreatedGameViews);
@@ -69,6 +78,14 @@ internal sealed class GameSession
             Logs.WriteError($"End of the game session, could not {step}:");
             Logs.WriteException(exception);
         }
+    }
+
+    /// <summary>The main view belongs to the host: it stays, without an interface until the host gives it one.</summary>
+    private static void CloseInterface(RenderView view)
+    {
+        var uiView = view.UIView;
+        view.UIView = null;
+        uiView?.Dispose();
     }
 
     private void ResetScreenEffect()

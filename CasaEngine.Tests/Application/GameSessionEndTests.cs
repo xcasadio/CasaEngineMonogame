@@ -238,4 +238,25 @@ public class GameSessionEndTests
         Assert.Same(Assert.Single(factory.Created), host.MainView.UIView);
         Assert.Equal(new Rectangle(0, 0, 640, 360), new Rectangle(Point.Zero, host.MainView.UIView!.Metrics.ViewportSize));
     }
+
+    [Fact]
+    public void TheScreensOfTheGame_CloseBeforeTheInstance_WhileTheHostIsThere()
+    {
+        var (rig, host) = NewHostedRig();
+        var log = new List<string>();
+        rig.Context.GameInstanceFactory = () => new StoppingGameInstance(() => log.Add("shutdown"));
+        rig.Game.BeginGameSession(host);
+        rig.Game.StartGameInstance(GameStartMode.FullGame, [], isInEditor: true);
+        rig.Manager.SetWorldToLoad(HeadlessGameRig.NewWorld("First", "Camera"));
+        rig.UpdateWorld();
+        var created = rig.Manager.CreateGameView(new ViewDefinition { World = rig.Manager.CurrentWorld, Camera = host.MainView.Camera, Surface = new BackBufferSurface(new Rectangle(0, 0, 64, 64)) });
+        host.MainView.UIView = new FirstScreenTests.StubUIViewRuntime { Disposed = () => log.Add($"main:{ReferenceEquals(host.Window, rig.Game.HostWindow)}") };
+        created.UIView = new FirstScreenTests.StubUIViewRuntime { Disposed = () => log.Add("created") };
+
+        var errors = ErrorsOf(rig.Game.EndGameSession);
+
+        Assert.Empty(errors);
+        Assert.Equal(["created", "main:True", "shutdown"], log);
+        Assert.Null(host.MainView.UIView);
+    }
 }

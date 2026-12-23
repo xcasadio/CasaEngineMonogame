@@ -134,7 +134,7 @@ protected override void OnShutdown()
 }
 ```
 
-Under a host the process goes on, so the end of the session (`GameSession`, internal) also gives the services back: the views of the game, the states of the screen manager, the window interface, the screen effect, the frozen frame, the scrolling and cellular layers, the effect quads, the screen feedback, the time scale, the volumes and the mouse cursor. Each step runs even when another one failed. The mute of a bus is not restored.
+Under a host the process goes on. The end of the session (`GameSession`, internal) clears the world, closes the screens of the views of the game, calls `OnShutdown`, then gives the services back: the views of the game, the states of the screen manager, the window interface, the screen effect, the frozen frame, the scrolling and cellular layers, the effect quads, the screen feedback, the time scale, the volumes and the mouse cursor. Each step runs even when another one failed. The mute of a bus is not restored.
 
 ## Static fields
 
