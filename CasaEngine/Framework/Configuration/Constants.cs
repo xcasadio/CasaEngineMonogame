@@ -47,6 +47,8 @@ public static class Constants
         public const string MdecVideo = ".mdecvideo";
         /// <summary>A track of camera poses, one per frame of a video. See ADR-0266.</summary>
         public const string CameraTrack = ".cameratrack";
+        /// <summary>Keys of position, rotation and scale, in seconds, that an entity follows in a cutscene. See ADR-0424.</summary>
+        public const string TransformTrack = ".transformtrack";
         /// <summary>A collision triangle mesh, binary: the walking surface of a field. See ADR-0166 and ADR-0282.</summary>
         public const string CollisionMesh = ".collisionMesh";
 

@@ -10,7 +10,7 @@ Builds : `dotnet build CasaEngine.MonoGame.sln -m:4` et `dotnet build CasaEngine
 
 ## 1. Asset
 
-- [ ] ⏳ 1.1 Créer l'asset `.transformtrack`, son chargeur et son échantillonnage (design, décisions 1 et 2). Validation : un test par erreur, valeurs avant, entre et après les clés, saut, arc le plus court, canaux inégaux, reprise après un saut en arrière, aucune allocation, mesure sur 5 000 clés ; build moteur.
+- [ ] 🧪 1.1 Créer l'asset `.transformtrack`, son chargeur et son échantillonnage (design, décisions 1 et 2). Validation : un test par erreur, valeurs avant, entre et après les clés, saut, arc le plus court, canaux inégaux, reprise après un saut en arrière, aucune allocation, mesure sur 5 000 clés ; build moteur.
 
 ## 2. Action
 
