@@ -11,7 +11,12 @@ public sealed class CutsceneActionPropertyMetadataTests
         .GetFields(BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy)
         .Where(field => field is { IsLiteral: true, IsInitOnly: false } && field.FieldType == typeof(string))
         .Select(field => (string)field.GetRawConstantValue()!)
+        .Where(type => !IsRemovedFrameAction(type))
         .ToArray();
+
+    // The frame actions are no longer edited (ADR-0392): only a version 1 file holds them, and its load upgrades them.
+    private static bool IsRemovedFrameAction(string type)
+        => type is CutsceneActionTypes.WaitFrames or CutsceneActionTypes.FadeScreenFrames;
 
     private sealed record Expected(
         CutsceneActionPropertySemantic Semantic = CutsceneActionPropertySemantic.Plain,
@@ -47,10 +52,6 @@ public sealed class CutsceneActionPropertyMetadataTests
         ["FadeScreen.mask_from"] = new(Minimum: 0, Maximum: 1),
         ["FadeScreen.mask_to"] = new(Minimum: 0, Maximum: 1),
         ["FadeScreen.mask_softness"] = new(Minimum: 0, Maximum: 1),
-        ["WaitFrames.frames"] = new(Minimum: 0),
-        ["FadeScreenFrames.frames"] = new(Minimum: 0),
-        ["FadeScreenFrames.wipe_from"] = new(Minimum: 0, Maximum: 1),
-        ["FadeScreenFrames.wipe_to"] = new(Minimum: 0, Maximum: 1),
         ["OpenScreen.target"] = new(CutsceneActionPropertySemantic.Screen),
         ["PlayVideo.target"] = new(CutsceneActionPropertySemantic.Screen),
         ["ChangeWorld.target"] = new(CutsceneActionPropertySemantic.World),

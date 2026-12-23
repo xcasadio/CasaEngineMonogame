@@ -1664,26 +1664,6 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
     }
 
     [Fact]
-    public void DraggingTheRightEdgeOfAWaitFrames_WritesANumberOfFrames()
-    {
-        var rig = OpenTree(SequenceOf(new JObject { ["type"] = "WaitFrames", ["frames"] = 30 }, WaitNode(1)));
-#pragma warning disable CS0618 // The deprecated frame actions (ADR-0341) stay editable.
-        var waitFrames = ChildOf<WaitFramesCutsceneActionData>(rig, 0);
-#pragma warning restore CS0618
-        var item = FindItem(rig.Panel, waitFrames);
-        Assert.True(item.CanResizeEnd);
-
-        Drag(rig, item, 0.5f, 1.0f);
-
-        Assert.NotNull(waitFrames.Frames);
-        Assert.InRange(waitFrames.Frames!.Value, 59, 61);
-        Assert.Null(rig.Panel.LastResizeRefusal);
-
-        Undo();
-        Assert.Equal(30, waitFrames.Frames);
-    }
-
-    [Fact]
     public void DraggingTheRightEdgeOfATintSprite_DoesNotMoveTheItemThatFollows()
     {
         var rig = OpenTree(SequenceOf(

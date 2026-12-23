@@ -13,7 +13,12 @@ public sealed class CutsceneActionCatalogTests
         .GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
         .Where(field => field.IsLiteral)
         .Select(field => (string)field.GetRawConstantValue()!)
+        .Where(type => !IsRemovedFrameAction(type))
         .ToArray();
+
+    // The frame actions are no longer edited (ADR-0392): only a version 1 file holds them, and its load upgrades them.
+    private static bool IsRemovedFrameAction(string type)
+        => type is CutsceneActionTypes.WaitFrames or CutsceneActionTypes.FadeScreenFrames;
 
     public static TheoryData<string> Types()
     {
@@ -27,13 +32,11 @@ public sealed class CutsceneActionCatalogTests
     }
 
     [Fact]
-    public void Kinds_ContainEveryActionTypeOnceWithACategory_ButTheDeprecatedFrameActions()
+    public void Kinds_ContainEveryActionTypeOnceWithACategory()
     {
         var kindTypes = CutsceneActionCatalog.Kinds.Select(kind => kind.Type).ToList();
 
-        // The add menu no longer offers WaitFrames and FadeScreenFrames (ADR-0341); Create still builds them, below.
-        var offered = AllTypes.Where(type => type is not (CutsceneActionTypes.WaitFrames or CutsceneActionTypes.FadeScreenFrames));
-        Assert.Equal(offered.OrderBy(type => type), kindTypes.OrderBy(type => type));
+        Assert.Equal(AllTypes.OrderBy(type => type), kindTypes.OrderBy(type => type));
         Assert.Equal(kindTypes.Count, kindTypes.Distinct().Count());
         Assert.All(CutsceneActionCatalog.Kinds, kind => Assert.False(string.IsNullOrWhiteSpace(kind.Category)));
         Assert.Equal("Sprites / MoveSprite", CutsceneActionCatalog.Kinds.Single(kind => kind.Type == "MoveSprite").DisplayName);
@@ -55,19 +58,19 @@ public sealed class CutsceneActionCatalogTests
     }
 
     [Fact]
-    public void Create_AppliesTheStartingValuesOfRepeatAndWaitFrames()
+    public void Create_AppliesTheStartingValuesOfRepeatAndPlaySound()
     {
         Assert.Equal(1, ((RepeatCutsceneActionData)CutsceneActionCatalog.Create("Repeat")).Count);
-#pragma warning disable CS0618 // The deprecated frame actions (ADR-0341) stay editable.
-        Assert.Equal(1, ((WaitFramesCutsceneActionData)CutsceneActionCatalog.Create("WaitFrames")).Frames);
-#pragma warning restore CS0618
         Assert.Equal(1f, ((PlaySoundCutsceneActionData)CutsceneActionCatalog.Create("PlaySound")).Volume);
     }
 
-    [Fact]
-    public void Create_RefusesAnUnknownType()
+    [Theory]
+    [InlineData("Dance")]
+    [InlineData("WaitFrames")]
+    [InlineData("FadeScreenFrames")]
+    public void Create_RefusesAnUnknownType_AndTheFrameActions(string type)
     {
-        Assert.Throws<ArgumentException>(() => CutsceneActionCatalog.Create("Dance"));
+        Assert.Throws<ArgumentException>(() => CutsceneActionCatalog.Create(type));
     }
 
     [Theory]
@@ -125,7 +128,6 @@ public sealed class CutsceneActionCatalogTests
         var expected = new Dictionary<string, string>
         {
             ["Wait"] = "Wait  1.5 s",
-            ["WaitFrames"] = "WaitFrames  1 frames",
             ["MoveTo"] = "MoveTo  (none) → (0, 0, 0)",
             ["NavigateTo"] = "NavigateTo  (none) → (0, 0, 0)",
             ["Sequence"] = "Sequence  0 actions",
@@ -137,7 +139,6 @@ public sealed class CutsceneActionCatalogTests
             ["StopMusic"] = "StopMusic  fade out 0 s",
             ["FadeMusic"] = "FadeMusic  → 0 over 0 s",
             ["FadeScreen"] = "FadeScreen  → #000000 over 0 s",
-            ["FadeScreenFrames"] = "FadeScreenFrames  ? → ?  ? frames",
             ["OpenScreen"] = "OpenScreen  (none)",
             ["PlayVideo"] = "PlayVideo  (none)",
             ["ChangeWorld"] = "ChangeWorld  (none)",
