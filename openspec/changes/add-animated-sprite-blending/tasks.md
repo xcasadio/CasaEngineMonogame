@@ -18,7 +18,8 @@ Tests : ciblés par classe ; tests graphiques en série, sous le verrou commun (
 
 ## 2. Format et éditeur
 
-- [ ] ⏳ 2.1 Lire et écrire les deux clés, en partageant la lecture avec le sprite statique, et vérifier l'inspecteur. Validation : aller-retour, défauts non écrits, valeurs refusées, annulation ; tests du sprite statique inchangés ; builds moteur et éditeur ; contrôle négatif.
+- [x] ✅ 2.1 Lire et écrire les deux clés, en partageant la lecture avec le sprite statique, et vérifier l'inspecteur. Validation : aller-retour, défauts non écrits, valeurs refusées, annulation ; tests du sprite statique inchangés ; builds moteur et éditeur ; contrôle négatif.
+  - Fait : aller-retour, défauts, refus et annulation testés ; tests du sprite statique inchangés et verts ; deux builds sans erreur. Contrôle négatif : sans l'écriture de `blend_mode` et la lecture de `translucent`, 6 tests échouent.
 
 ## 3. Sample et documentation
 

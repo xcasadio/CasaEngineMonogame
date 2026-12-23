@@ -1514,6 +1514,8 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
             ? SpriteOrientation.ReadMode(element["orientation_mode"], nameof(AnimatedSpriteComponent), Enum.GetValues<SpriteOrientationMode>())
             : SpriteOrientationMode.Planar;
         DepthOffset = SpriteOrientation.ReadDepthOffset(element, nameof(AnimatedSpriteComponent));
+        BlendMode = SpriteBlending.ReadBlendMode(element, nameof(AnimatedSpriteComponent));
+        Translucent = SpriteBlending.ReadTranslucent(element, nameof(AnimatedSpriteComponent));
 
         foreach (var animationNode in element["animations"])
         {

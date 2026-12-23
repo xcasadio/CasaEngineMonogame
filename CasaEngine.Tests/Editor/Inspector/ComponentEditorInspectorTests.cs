@@ -2,6 +2,7 @@ using CasaEngine.Editor.Controls.ComponentEditors;
 using CasaEngine.Editor.History;
 using CasaEngine.Editor.Inspector;
 using CasaEngine.EditorServices.History;
+using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Tests.UI;
@@ -235,6 +236,24 @@ public sealed class ComponentEditorInspectorTests : IDisposable
         Assert.Equal(0f, Value());
         Stack.Redo();
         Assert.Equal(12.5f, Value());
+    }
+
+    [Fact]
+    public void The_Blending_Of_An_Animated_Sprite_Is_Editable_And_Undoable()
+    {
+        var sprite = new AnimatedSpriteComponent();
+        var document = Build(sprite);
+
+        Assert.True(Find<SpriteBlendMode>(document, "Properties/BlendMode").TrySetValue(SpriteBlendMode.Additive));
+        Assert.True(Find<bool>(document, "Properties/Translucent").TrySetValue(true));
+        Assert.Equal((SpriteBlendMode.Additive, true), (sprite.BlendMode, sprite.Translucent));
+
+        Stack.Undo();
+        Stack.Undo();
+        Assert.Equal((SpriteBlendMode.Opaque, false), (sprite.BlendMode, sprite.Translucent));
+        Stack.Redo();
+        Stack.Redo();
+        Assert.Equal((SpriteBlendMode.Additive, true), (sprite.BlendMode, sprite.Translucent));
     }
 
     [Fact]

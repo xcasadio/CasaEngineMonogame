@@ -517,9 +517,9 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
             : spriteDataName;
 
         Color = element.ContainsKey("color") ? ReadColor(element["color"]) : Color.White;
-        BlendMode = element.ContainsKey("blend_mode") ? ReadBlendMode(element["blend_mode"]) : SpriteBlendMode.Opaque;
+        BlendMode = SpriteBlending.ReadBlendMode(element, nameof(StaticSpriteComponent));
         DrawOrder = element.ContainsKey("draw_order") ? ReadDrawOrder(element["draw_order"]) : 0;
-        Translucent = element.ContainsKey("translucent") && ReadTranslucent(element["translucent"]);
+        Translucent = SpriteBlending.ReadTranslucent(element, nameof(StaticSpriteComponent));
         ColorScale = element.ContainsKey("color_scale") ? ReadColorScale(element["color_scale"]) : 1f;
         ScreenTexelSnap = element.ContainsKey("screen_texel_snap") && ReadScreenTexelSnap(element["screen_texel_snap"]);
         OrientationMode = element.ContainsKey("orientation_mode")
@@ -552,17 +552,6 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
 
         throw new InvalidDataException(
             $"{nameof(StaticSpriteComponent)}: invalid 'color_scale' {token.ToString(Newtonsoft.Json.Formatting.None)}: expected a JSON number from 0 to 2.");
-    }
-
-    private static bool ReadTranslucent(JToken token)
-    {
-        if (token.Type == JTokenType.Boolean)
-        {
-            return token.Value<bool>();
-        }
-
-        throw new InvalidDataException(
-            $"{nameof(StaticSpriteComponent)}: invalid 'translucent' {token.ToString(Newtonsoft.Json.Formatting.None)}: expected a JSON boolean.");
     }
 
     private static int ReadDrawOrder(JToken token)
@@ -606,24 +595,6 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
 
         value = (byte)channel;
         return true;
-    }
-
-    private static SpriteBlendMode ReadBlendMode(JToken token)
-    {
-        if (token.Type == JTokenType.String)
-        {
-            var name = token.Value<string>();
-            foreach (var candidate in Enum.GetValues<SpriteBlendMode>())
-            {
-                if (string.Equals(candidate.ToString(), name, StringComparison.Ordinal))
-                {
-                    return candidate;
-                }
-            }
-        }
-
-        throw new InvalidDataException(
-            $"{nameof(StaticSpriteComponent)}: invalid 'blend_mode' {token.ToString(Newtonsoft.Json.Formatting.None)}: expected one of {string.Join(", ", Enum.GetNames<SpriteBlendMode>())}.");
     }
 
     /// <summary>Resolves a sprite data by its catalog name, then holds it through a handle (P6).</summary>

@@ -1,4 +1,5 @@
 using CasaEngine.EditorServices;
+using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using Newtonsoft.Json.Linq;
@@ -6,7 +7,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Scene;
 
-/// <summary>The 'orientation_mode' (ADR-0391) and 'depth_offset' (ADR-0394) keys of the sprite components, in both directions.</summary>
+/// <summary>The keys that the static and the animated sprite components share, in both directions: orientation, depth offset, blending.</summary>
 public sealed class SpriteOrientationSerializationTests
 {
     [Theory]
@@ -101,6 +102,49 @@ public sealed class SpriteOrientationSerializationTests
     {
         AssertRefused<AnimatedSpriteComponent>(Save(new AnimatedSpriteComponent()), json, "depth_offset");
         AssertRefused<StaticSpriteComponent>(Save(new StaticSpriteComponent()), json, "depth_offset");
+    }
+
+    [Theory]
+    [InlineData(SpriteBlendMode.AlphaBlend)]
+    [InlineData(SpriteBlendMode.Additive)]
+    [InlineData(SpriteBlendMode.Subtractive)]
+    public void The_Blending_Of_An_Animated_Sprite_Survives_A_Round_Trip_With_The_Keys_Of_A_Static_One(SpriteBlendMode mode)
+    {
+        var node = Save(new AnimatedSpriteComponent { BlendMode = mode, Translucent = true });
+        var fixedNode = Save(new StaticSpriteComponent { BlendMode = mode, Translucent = true });
+
+        Assert.Equal(mode.ToString(), (string)node["root_component"]!["blend_mode"]);
+        Assert.Equal(fixedNode["root_component"]!["blend_mode"], node["root_component"]!["blend_mode"]);
+        Assert.Equal(fixedNode["root_component"]!["translucent"], node["root_component"]!["translucent"]);
+        var loaded = Load<AnimatedSpriteComponent>(node);
+        Assert.Equal(mode, loaded.BlendMode);
+        Assert.True(loaded.Translucent);
+    }
+
+    [Fact]
+    public void An_Animated_Sprite_Without_Blending_Writes_Neither_Key_And_Loads_The_Defaults()
+    {
+        var node = Save(new AnimatedSpriteComponent());
+
+        Assert.Null(node["root_component"]!["blend_mode"]);
+        Assert.Null(node["root_component"]!["translucent"]);
+        var loaded = Load<AnimatedSpriteComponent>(node);
+        Assert.Equal(SpriteBlendMode.Opaque, loaded.BlendMode);
+        Assert.False(loaded.Translucent);
+    }
+
+    [Theory]
+    [InlineData("blend_mode", "\"additive\"")]
+    [InlineData("blend_mode", "\"1\"")]
+    [InlineData("blend_mode", "1")]
+    [InlineData("blend_mode", "null")]
+    [InlineData("translucent", "\"true\"")]
+    [InlineData("translucent", "1")]
+    [InlineData("translucent", "null")]
+    public void An_Invalid_Blending_Fails_The_Load_And_Names_The_Component_The_Key_And_The_Value(string key, string json)
+    {
+        AssertRefused<AnimatedSpriteComponent>(Save(new AnimatedSpriteComponent()), json, key);
+        AssertRefused<StaticSpriteComponent>(Save(new StaticSpriteComponent()), json, key);
     }
 
     private static void AssertRefused<T>(JObject node, string json, string key = "orientation_mode")

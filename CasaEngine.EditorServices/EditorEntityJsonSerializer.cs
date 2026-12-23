@@ -570,6 +570,16 @@ internal static class EditorEntityJsonSerializer
             node.Add("depth_offset", component.DepthOffset);
         }
 
+        if (component.BlendMode != SpriteBlendMode.Opaque)
+        {
+            node.Add("blend_mode", component.BlendMode.ToString());
+        }
+
+        if (component.Translucent)
+        {
+            node.Add("translucent", true);
+        }
+
         var animationsArray = new JArray();
         foreach (var animationAssetId in component.AnimationAssetIds)
         {
