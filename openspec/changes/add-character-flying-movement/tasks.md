@@ -28,7 +28,7 @@ Branche dédiée créée depuis `main`. Builds : `dotnet build CasaEngine.MonoGa
 
 ## 3. Éditeur
 
-- [ ] ⏳ 3.1 Enregistrer le mode et les réglages de vol, sans écrire les défauts (décision 4). Validation : `CharacterControllerComponentSerializationTests` étendu : aller-retour, et aucune clé de vol dans le contrôleur de `WalkMeshWorld.world` relu puis enregistré ; builds des deux solutions.
+- [x] ✅ 3.1 Enregistrer le mode et les réglages de vol, sans écrire les défauts (décision 4). Validation : `CharacterControllerComponentSerializationTests` étendu : aller-retour, et aucune clé de vol dans le contrôleur de `WalkMeshWorld.world` relu puis enregistré ; builds des deux solutions.
   - Commit : `feat(editor): save the flying settings of a character controller`
 - [ ] ⏳ 3.2 Ajouter la section d'Inspecteur (décision 10), avec sa page et sa capture. Validation : tests d'une modification, de son annulation et d'une valeur refusée ; build de l'éditeur ; ouverture d'une copie temporaire de `WalkMeshSample`. Reste 🧪 tant que l'auteur ne l'a pas vue.
   - Commit : `feat(editor): edit the character controller settings in the inspector`

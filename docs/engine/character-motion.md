@@ -211,7 +211,7 @@ The flying mode reads four more keys of `settings`, and `movement_mode`, a sibli
 | `flying_deceleration` | 35 | Braking without intent; 0 leaves the velocity as it is |
 | `flying_dash_exit_speed` | 0 | Highest speed kept when a dash ends in flight |
 
-A negative or non-finite value and an unknown mode are refused at load.
+A negative or non-finite value and an unknown mode are refused at load. The editor writes these five keys only when they differ from their defaults, so saving an older world does not add them.
 
 World keys: `character_motion_fixed_step` (seconds, written only when above 0), `space_policy`. `SolidCylinderComponent` keys: `radius` (0.5), `half_height` (1), `is_solid` (true), `is_interactive` (false).
 

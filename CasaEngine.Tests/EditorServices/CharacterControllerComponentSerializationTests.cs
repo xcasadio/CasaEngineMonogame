@@ -109,6 +109,63 @@ public class CharacterControllerComponentSerializationTests
     }
 
     [Fact]
+    public void The_flying_mode_and_settings_round_trip()
+    {
+        var entity = new Entity { RootComponent = new TransformComponent() };
+        var component = new CharacterControllerComponent();
+        component.Settings.MaxFlyingSpeed = 746.5f;
+        component.Settings.FlyingAcceleration = 0f;
+        component.Settings.FlyingDeceleration = 1600f;
+        component.Settings.FlyingDashExitSpeed = 12f;
+        component.SetMovementMode(CharacterMovementMode.Flying);
+        entity.AddComponent(component);
+
+        var node = new JObject();
+        EditorEntityJsonSerializer.SaveEntity(entity, node);
+        var loaded = new Entity();
+        loaded.Load(JObject.Parse(node.ToString()));
+
+        var loadedComponent = Assert.Single(loaded.Components.OfType<CharacterControllerComponent>());
+        Assert.Equal(CharacterMovementMode.Flying, loadedComponent.MovementMode);
+        Assert.Equal(746.5f, loadedComponent.Settings.MaxFlyingSpeed);
+        Assert.Equal(0f, loadedComponent.Settings.FlyingAcceleration);
+        Assert.Equal(1600f, loadedComponent.Settings.FlyingDeceleration);
+        Assert.Equal(12f, loadedComponent.Settings.FlyingDashExitSpeed);
+    }
+
+    [Fact]
+    public void An_existing_world_gains_no_flying_key()
+    {
+        var world = JObject.Parse(File.ReadAllText(Path.Combine(FindRepositoryRoot(), "Projects", "WalkMeshSample", "WalkMeshWorld.world")));
+        var controllers = world.Descendants().OfType<JObject>().Where(node => (string?)node["type"] == nameof(CharacterControllerComponent)).ToList();
+        Assert.Equal(3, controllers.Count);
+
+        foreach (var controller in controllers)
+        {
+            var component = new CharacterControllerComponent();
+            component.Load(controller);
+            var entity = new Entity { RootComponent = new TransformComponent() };
+            entity.AddComponent(component);
+            var node = new JObject();
+            EditorEntityJsonSerializer.SaveEntity(entity, node);
+
+            Assert.DoesNotContain("flying", node.ToString(), StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("movement_mode", node.ToString(), StringComparison.Ordinal);
+        }
+    }
+
+    private static string FindRepositoryRoot()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory != null && !File.Exists(Path.Combine(directory.FullName, "CasaEngine.MonoGame.sln")))
+        {
+            directory = directory.Parent;
+        }
+
+        return directory?.FullName ?? throw new DirectoryNotFoundException("Repository root not found.");
+    }
+
+    [Fact]
     public void SaveEntity_ThenLoad_RoundTripsTheRegionEventsSetting()
     {
         var entity = new Entity { RootComponent = new TransformComponent() };
