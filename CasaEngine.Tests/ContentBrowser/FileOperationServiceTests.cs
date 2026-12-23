@@ -756,6 +756,226 @@ public sealed class FileOperationServiceTests : IDisposable
     private string[] GetImageNames()
         => Directory.GetFiles(_rootPath, "*.png").Select(path => Path.GetFileName(path)).Order(StringComparer.Ordinal).ToArray();
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void UndoRename_AfterAnotherFileTookThePlace_ChangesNothing(bool catalogued)
+    {
+        WithProject(() =>
+        {
+            string before = CreateItem("x.txt", false, "old");
+            string path = Path.Combine(_rootPath, "a.txt");
+            Guid id = catalogued ? Register(before) : Guid.Empty;
+            var history = new EditorHistoryStack();
+            Push(history, Rename(before, "a.txt"));
+            Push(history, Delete(path));
+            CreateItem("a.txt", false, "new");
+            Guid newId = catalogued ? Register(path) : Guid.Empty;
+            history.Undo();
+            var errors = CollectErrors();
+
+            history.Undo();
+
+            Assert.Equal("new", File.ReadAllText(path));
+            Assert.Equal("old", File.ReadAllText(Path.Combine(_rootPath, "a_2.txt")));
+            Assert.False(File.Exists(before));
+            Assert.Contains(path, Assert.Single(errors));
+            if (catalogued)
+            {
+                Assert.Equal("a.txt", AssetCatalog.Get(newId)!.FileName);
+                Assert.Equal("a_2.txt", AssetCatalog.Get(id)!.FileName);
+            }
+        });
+    }
+
+    [Fact]
+    public void UndoCopy_AfterAnotherFileTookThePlaceOfTheCopy_LeavesIt()
+    {
+        WithProject(() =>
+        {
+            string source = CreateItem("a.txt", false, "source");
+            string copy = Path.Combine(_rootPath, "a (1).txt");
+            var history = new EditorHistoryStack();
+            Push(history, Copy(source));
+            Push(history, Delete(copy));
+            CreateItem("a (1).txt", false, "new");
+            history.Undo();
+            var errors = CollectErrors();
+
+            history.Undo();
+
+            Assert.Equal("new", File.ReadAllText(copy));
+            Assert.Contains(copy, Assert.Single(errors));
+        });
+    }
+
+    [Fact]
+    public void RedoRename_AfterAnotherFileTookThePlaceOfTheCopy_LeavesIt()
+    {
+        WithProject(() =>
+        {
+            string source = CreateItem("a.txt", false, "source");
+            string copy = Path.Combine(_rootPath, "a (1).txt");
+            var history = new EditorHistoryStack();
+            Push(history, Copy(source));
+            Push(history, Rename(copy, "c.txt"));
+            history.Undo();
+            history.Undo();
+            CreateItem("a (1).txt", false, "new");
+            history.Redo();
+            var errors = CollectErrors();
+
+            history.Redo();
+
+            Assert.Equal("new", File.ReadAllText(copy));
+            Assert.False(File.Exists(Path.Combine(_rootPath, "c.txt")));
+            Assert.Contains(copy, Assert.Single(errors));
+        });
+    }
+
+    [Fact]
+    public void UndoRename_OfAFolderWhosePlaceWasTaken_LeavesTheNewFolder()
+    {
+        WithProject(() =>
+        {
+            string before = CreateItem("x", true, "old");
+            string path = Path.Combine(_rootPath, "d");
+            var history = new EditorHistoryStack();
+            Push(history, Rename(before, "d"));
+            Push(history, Delete(path));
+            CreateItem("d", true, "new");
+            history.Undo();
+
+            history.Undo();
+
+            Assert.Equal("new", ReadItem(path, true));
+            Assert.False(Directory.Exists(before));
+        });
+    }
+
+    [Fact]
+    public void UndoRename_UnderAFolderWhosePlaceWasTaken_LeavesTheNewFolder()
+    {
+        WithProject(() =>
+        {
+            string folder = CreateItem("d", true, "content");
+            string before = CreateItem(Path.Combine("d", "x.txt"), false, "old");
+            string after = Path.Combine(folder, "y.txt");
+            var history = new EditorHistoryStack();
+            Push(history, Rename(before, "y.txt"));
+            Push(history, Delete(folder));
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(after, "new");
+            history.Undo();
+
+            history.Undo();
+
+            Assert.Equal("new", File.ReadAllText(after));
+            Assert.False(File.Exists(before));
+        });
+    }
+
+    [Fact]
+    public void ANewOperationOnTheNewFile_IsUndoneAndRedone()
+    {
+        WithProject(() =>
+        {
+            string path = CreateItem("a.txt", false, "old");
+            string renamed = Path.Combine(_rootPath, "b.txt");
+            var history = new EditorHistoryStack();
+            Push(history, Delete(path));
+            CreateItem("a.txt", false, "new");
+            history.Undo();
+            var errors = CollectErrors();
+
+            Push(history, Rename(path, "b.txt"));
+            history.Undo();
+            Assert.Equal("new", File.ReadAllText(path));
+            history.Redo();
+            Assert.Equal("new", File.ReadAllText(renamed));
+            history.Undo();
+            Push(history, Delete(path));
+            history.Undo();
+            history.Redo();
+
+            Assert.False(File.Exists(path));
+            Assert.Empty(errors);
+        });
+    }
+
+    [Fact]
+    public void UndoRename_OnceTheOriginalItemIsBack_Works()
+    {
+        WithProject(() =>
+        {
+            string before = CreateItem("x.txt", false, "old");
+            string path = Path.Combine(_rootPath, "a.txt");
+            var history = new EditorHistoryStack();
+            Push(history, Rename(before, "a.txt"));
+            Push(history, Delete(path));
+            CreateItem("a.txt", false, "new");
+            history.Undo();
+            history.Redo();
+            File.Delete(path);
+            history.Undo();
+
+            history.Undo();
+
+            Assert.Equal("old", File.ReadAllText(before));
+        });
+    }
+
+    // The operation that restored an item still works on it, whatever name it came back under.
+    [Fact]
+    public void AnOperationThatPutItsItemBack_IsNotRefusedByAnOlderTakenPath()
+    {
+        WithProject(() =>
+        {
+            string path = CreateItem("a.txt", false, "first");
+            var history = new EditorHistoryStack();
+            Push(history, Delete(path));
+            CreateItem("a.txt", false, "second");
+            history.Undo();
+            history.Redo();
+            history.Undo();
+            var errors = CollectErrors();
+
+            history.Redo();
+
+            Assert.False(File.Exists(Path.Combine(_rootPath, "a_2.txt")));
+            Assert.Equal("second", File.ReadAllText(path));
+            Assert.Empty(errors);
+        });
+    }
+
+    private ReversibleFileOperation Rename(string path, string newName)
+    {
+        Assert.True(_service.TryRenameOperation(path, newName, out var operation));
+        return operation;
+    }
+
+    private ReversibleFileOperation Delete(string path)
+    {
+        Assert.True(_service.TryDeleteOperation(new[] { path }, out var operation));
+        return operation;
+    }
+
+    private ReversibleFileOperation Copy(string path)
+    {
+        Assert.True(_service.TryCopyOperation(new[] { path }, _rootPath, out var operation));
+        return operation;
+    }
+
+    private void Push(EditorHistoryStack history, ReversibleFileOperation operation)
+        => history.Execute(new ContentBrowserPanel.ExecutedContentBrowserCommand("x", _service, operation, () => { }, () => { }));
+
+    private List<string> CollectErrors()
+    {
+        var errors = new List<string>();
+        _service.ErrorOccurred += errors.Add;
+        return errors;
+    }
+
     private Guid Register(string path)
     {
         Assert.True(EditorAssetImportService.EnsureFileAssetRegistered(path));

@@ -19,6 +19,9 @@ public sealed class FileOperationService : IDisposable
     private FileSystemWatcher _watcher;
     private int _suspendWatcherNotifications;
     private int _hasPendingExternalChanges;
+    private static long _clock;
+    // The original paths found taken when an item was restored under a free name, by the trash entry of that item.
+    private readonly Dictionary<ContentBrowserTrashEntry, TakenPath> _takenPaths = new();
 
     public event Action<string> ErrorOccurred;
     public event Action<string> WarningOccurred;
@@ -27,6 +30,11 @@ public sealed class FileOperationService : IDisposable
 
     public void SetRoot(ContentItem rootItem)
     {
+        if (!string.Equals(_rootItem?.FullPath, rootItem.FullPath, StringComparison.OrdinalIgnoreCase))
+        {
+            ForgetTakenPaths();
+        }
+
         _rootItem = rootItem;
         ResetWatcher(rootItem.FullPath);
     }
@@ -35,6 +43,7 @@ public sealed class FileOperationService : IDisposable
     {
         _rootItem = null;
         DisposeWatcher();
+        ForgetTakenPaths();
         Interlocked.Exchange(ref _hasPendingExternalChanges, 0);
     }
 
@@ -59,7 +68,8 @@ public sealed class FileOperationService : IDisposable
             service => service.TryCreateDirectoryExact(createdPath),
             service => service.TryDeleteEmptyDirectoryExact(createdPath),
             selectionAfterExecute: new[] { createdPath },
-            selectionAfterUndo: Array.Empty<string>());
+            selectionAfterUndo: Array.Empty<string>(),
+            undoSources: () => new[] { createdPath });
         return true;
     }
 
@@ -91,7 +101,8 @@ public sealed class FileOperationService : IDisposable
             service => service.TryRedoDeleteOperation(trashEntries, removedAssetEntries),
             service => service.TryUndoDeleteOperation(trashEntries, removedAssetEntries),
             selectionAfterExecute: Array.Empty<string>(),
-            selectionAfterUndo: normalizedPaths);
+            selectionAfterUndo: normalizedPaths,
+            redoSources: () => PathsOutOfTrash(trashEntries));
         return true;
     }
 
@@ -130,7 +141,9 @@ public sealed class FileOperationService : IDisposable
             service => service.TryRedoMoveOperation(pathMoves, previousAssetEntries, nextAssetEntries),
             service => service.TryUndoMoveOperation(pathMoves, previousAssetEntries, nextAssetEntries),
             selectionAfterExecute: new[] { targetPath },
-            selectionAfterUndo: new[] { sourcePath });
+            selectionAfterUndo: new[] { sourcePath },
+            redoSources: () => new[] { sourcePath },
+            undoSources: () => new[] { targetPath });
         return true;
     }
 
@@ -168,7 +181,9 @@ public sealed class FileOperationService : IDisposable
             service => service.TryRedoMoveOperation(pathMoves, previousAssetEntries, nextAssetEntries),
             service => service.TryUndoMoveOperation(pathMoves, previousAssetEntries, nextAssetEntries),
             selectionAfterExecute: GetDestinationPaths(pathMoves),
-            selectionAfterUndo: normalizedPaths);
+            selectionAfterUndo: normalizedPaths,
+            redoSources: () => normalizedPaths,
+            undoSources: () => GetDestinationPaths(pathMoves));
         return true;
     }
 
@@ -227,6 +242,57 @@ public sealed class FileOperationService : IDisposable
 
         operation = CreateCopyLikeOperation(createdPaths, addedAssetEntries, selectionAfterUndo: Array.Empty<string>());
         return true;
+    }
+
+    /// <summary>Forgets the paths found taken: the history entries they protect against are gone.</summary>
+    public void ForgetTakenPaths() => _takenPaths.Clear();
+
+    internal static long NextTick() => Interlocked.Increment(ref _clock);
+
+    // A history entry that last ran before a path was taken would act on the item that took it, not on its own. An item
+    // back at its original path lifts the refusal, and a path that is free holds nothing to protect.
+    internal bool RefusesTakenPaths(IEnumerable<string> paths, long appliedAt)
+    {
+        var refused = paths
+            .Where(path => PathExists(path) && _takenPaths.Any(taken =>
+                taken.Value.TakenAt > appliedAt
+                && !string.Equals(taken.Value.ItemPath, taken.Key.OriginalPath, StringComparison.OrdinalIgnoreCase)
+                && IsSamePathOrDescendant(path, taken.Key.OriginalPath)))
+            .ToList();
+        if (refused.Count == 0)
+        {
+            return false;
+        }
+
+        ReportError($"Nothing was changed, another item took the place of the one this history entry worked on:\n{string.Join("\n", refused)}", null);
+        return true;
+    }
+
+    private static List<string> PathsOutOfTrash(IReadOnlyList<ContentBrowserTrashEntry> trashEntries)
+        => trashEntries.Where(entry => !entry.IsInTrash).Select(entry => entry.CurrentPath).ToList();
+
+    private void RecordTakenPath(ContentBrowserTrashEntry entry)
+    {
+        if (entry.CurrentPath != entry.OriginalPath)
+        {
+            _takenPaths[entry] = new TakenPath(entry.CurrentPath, NextTick());
+        }
+        else
+        {
+            _takenPaths.Remove(entry);
+        }
+    }
+
+    // Follows the items that could not come back, so that their return to the original path is seen.
+    private void FollowTakenItems(string sourcePath, string destinationPath)
+    {
+        foreach (var taken in _takenPaths.Values)
+        {
+            if (IsSamePathOrDescendant(taken.ItemPath, sourcePath))
+            {
+                taken.ItemPath = destinationPath + taken.ItemPath[sourcePath.Length..];
+            }
+        }
     }
 
     public bool CreateDirectory(string path, string name)
@@ -464,7 +530,8 @@ public sealed class FileOperationService : IDisposable
                 ? service.TryFirstUndoCopyLikeOperation(createdPaths, addedAssetEntries, out trashEntries)
                 : service.TryRedoDeleteOperation(trashEntries, addedAssetEntries),
             selectionAfterExecute: createdPaths,
-            selectionAfterUndo: selectionAfterUndo);
+            selectionAfterUndo: selectionAfterUndo,
+            undoSources: () => trashEntries == null ? createdPaths : PathsOutOfTrash(trashEntries));
     }
 
     private bool TryFirstUndoCopyLikeOperation(
@@ -1026,6 +1093,7 @@ public sealed class FileOperationService : IDisposable
                         throw new IOException($"Failed to restore '{entry.OriginalPath}' from trash.");
                     }
 
+                    RecordTakenPath(entry);
                     if (destinationPath != entry.OriginalPath)
                     {
                         renamed.Add($"'{entry.OriginalPath}' -> '{destinationPath}'");
@@ -1274,6 +1342,7 @@ public sealed class FileOperationService : IDisposable
                 for (int i = 0; i < pathMoves.Count; i++)
                 {
                     MovePathExact(pathMoves[i].SourcePath, pathMoves[i].DestinationPath, pathMoves[i].IsDirectory);
+                    FollowTakenItems(pathMoves[i].SourcePath, pathMoves[i].DestinationPath);
                 }
             }
 
@@ -1295,6 +1364,7 @@ public sealed class FileOperationService : IDisposable
                 for (int i = pathMoves.Count - 1; i >= 0; i--)
                 {
                     MovePathExact(pathMoves[i].DestinationPath, pathMoves[i].SourcePath, pathMoves[i].IsDirectory);
+                    FollowTakenItems(pathMoves[i].DestinationPath, pathMoves[i].SourcePath);
                 }
             }
 
@@ -1541,6 +1611,13 @@ public sealed class FileOperationService : IDisposable
         public HashSet<string> Paths { get; } = new(StringComparer.OrdinalIgnoreCase);
 
         public Dictionary<Guid, AssetInfo> AssetEntriesById { get; } = new();
+    }
+
+    private sealed class TakenPath(string itemPath, long takenAt)
+    {
+        public string ItemPath { get; set; } = itemPath;
+
+        public long TakenAt { get; } = takenAt;
     }
 
     private sealed class PathMove

@@ -255,6 +255,9 @@ public class ContentBrowserPanel
     private static readonly MGSolidFillBrush DropHighlightBrush = new(EditorThemePalette.DropHighlight);
 
 
+    /// <summary>Drops what the file operations remember for the history entries; to call when the history is cleared.</summary>
+    public void ForgetHistoryState() => _fileOperationService.ForgetTakenPaths();
+
     public ContentBrowserPanel(MGWindow window)
         : this(window, null, null)
     {

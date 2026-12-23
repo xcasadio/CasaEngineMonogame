@@ -39,6 +39,20 @@ Quand une même annulation restaure un `.uiscreen` et un fichier qu'il désigne,
 - **WHEN** l'écran restauré ne peut pas être réécrit
 - **THEN** aucun élément n'est restauré
 
+### Requirement: Chemin pris par un autre élément
+
+Après une restauration sous un nom libre, l'éditeur SHALL refuser, avec un message et sans toucher aux fichiers ni au catalogue, une entrée d'historique plus ancienne qui déplacerait ou retirerait l'élément qui occupe le chemin d'origine ou un chemin situé dessous.
+
+#### Scenario: Renommage annulé après la prise de la place
+
+- **WHEN** l'utilisateur renomme un fichier en `a.txt`, le supprime, crée un autre `a.txt`, puis annule deux fois
+- **THEN** la seconde annulation est refusée et le nouveau `a.txt` reste en place
+
+#### Scenario: Opération nouvelle sur le nouveau fichier
+
+- **WHEN** après la restauration l'utilisateur renomme le nouveau `a.txt`, puis annule
+- **THEN** le renommage et son annulation s'exécutent
+
 ### Requirement: Suppression et restauration entières
 
 L'éditeur SHALL remettre en place les éléments déjà déplacés quand une suppression ou une restauration échoue en cours de route, catalogue compris, et SHALL nommer avec leurs chemins ceux qui ne peuvent pas être remis.
