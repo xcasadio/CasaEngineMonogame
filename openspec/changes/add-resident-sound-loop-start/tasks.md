@@ -1,0 +1,63 @@
+# Tasks
+
+Une tâche cochée correspond à un commit, qui inclut la mise à jour de ce fichier et des documents touchés. Statuts : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked (question écrite sous la tâche, arrêt).
+
+- **Aucun code avant l'approbation de l'auteur** et ses réponses aux quatre questions de la proposition.
+- Branche dédiée créée depuis `main`.
+- Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln`.
+- Tests : ciblés, avec `--filter`, selon `AGENTS.md` §6.
+
+Règle de l'auteur : « il faut implémenter le jeu et les features comme si on le faisait dans un moteur de jeu moderne (Unity, Unreal, Godot). On ne recrée pas le fonctionnement de la PSX, on ne rajoute pas au moteur d'exception de feature qui ne soit pas "moderne", et on ne contourne pas les features du moteur dans la DLL gameplay. »
+
+## 1. Runtime
+
+- [ ] ⏳ 1.1 Relier `loop_start_sample` à la voix d'un son court (design, décisions 1 à 5) :
+  - `AudioService.PlaySoundCore` pose la région, ou avertit en nommant le son si la valeur dépasse le fichier ;
+  - `MonoGameAudioBackend.Play` signale la région qu'il ignore, sans un message par lecture ;
+  - les commentaires de `SoundAsset.LoopStartSample` et d'`AudioVoiceParameters.WithLoopRegion` sont mis à jour ;
+  - l'ADR est écrit avec le skill `adr` (statut `Proposed`, numéro suivant de l'index), et le statut d'ADR-0074 y renvoie ;
+  - `docs/engine/audio-system.md`, `docs/engine/audio.md` et la ligne S20 de `docs/documentation-coverage.md` sont mis à jour.
+
+  Validation, avec le backend logiciel et `OfflineAudioOutput` dans `CasaEngine.Tests/Audio/` :
+  - échantillons exacts après l'attaque, en mono et en stéréo ;
+  - valeur 0 ou absente : même sortie que sans le changement ;
+  - valeur égale à la longueur, puis supérieure : un avertissement avec le nom du son, et boucle entière ;
+  - boucle demandée ou retirée par l'appel, et fichier de variation plus court ;
+  - hauteur +1, pause puis reprise, fondu : la bonne partie se répète ;
+  - sorties identiques sur 5 s de son avec des mises à jour à 1/30, 1/60 et 1/144 s ;
+  - aucune allocation ajoutée par `PlaySound` ;
+  - décision d'avertir du backend MonoGame, isolée dans une fonction pure pour ne pas demander de carte son ;
+  - la sérialisation est déjà couverte par `SoundAssetEditorSerializationTests`, qui doit rester vert.
+
+  Build des deux solutions, tests `CasaEngine.Tests.Audio.` verts, `bash Tools/check-docs.sh --strict` sans violation.
+
+## 2. Éditeur
+
+- [ ] ⏳ 2.1 Ajouter la ligne « Loop start » à `SoundAssetInspectorPanel`, et la clé à `sound.get` et `sound.set_property` (design, décision 6). Mettre à jour `docs/editor/audio-editor.md`.
+  Validation :
+  - tests du panneau : lecture, écriture, annulation, ligne inactive sans boucle, valeur au-delà de 2^24 gardée exacte ;
+  - tests des commandes à distance : valeur acceptée, valeur négative ou non entière refusée ; la ligne `loop_start_sample` de `Validate_RefusesValuesOutsideTheInspectorBounds` est remplacée ;
+  - build de `CasaEngine.Editor.MonoGame.sln` et `check-docs` sans violation ;
+  - essai dans l'éditeur lancé : régler, écouter, annuler, enregistrer, rouvrir.
+
+  La tâche reste 🧪 tant que l'auteur n'a pas vu la ligne et écouté l'aperçu.
+
+## 3. Démo
+
+- [ ] ⏳ 3.1 Ajouter à l'Audio demo une touche qui joue et arrête `loop_point_resident_demo.sound` (design, décision 7) : asset, `AssetInfos.json`, `Content.mgcb`, touche libre dans `demos-input.buttonsMapping`, ligne du texte à l'écran et aide. Mettre à jour la table des touches de `docs/engine/audio-system.md`, l'exemple de `docs/engine/audio.md` et `docs/tutorials/sound-and-mixer.md`.
+  Validation :
+  - build de `CasaEngine.MonoGame.sln`, tests des touches de la démo (`KeyPositionBindingTests`) verts ;
+  - démo lancée une fois ; un essai avec `CASAENGINE_AUDIO_BACKEND=MonoGame` montre un seul avertissement ;
+  - `check-docs` sans violation.
+
+  La tâche reste 🧪 tant que l'auteur n'a pas écouté : 440 Hz une seule fois, puis des bips sans trou ni claquement, comme avec la touche de la musique.
+
+## 4. Intégration
+
+- [ ] ⏳ 4.1 Valider l'ensemble : builds des deux solutions, suite complète par groupes sous le chien de garde (`Tools/test-resources/run-test-groups.sh`), `openspec validate --all`, puis revue indépendante du code et des documents. Les sorties et le verdict sont notés ici.
+
+## Workflow follow-up
+
+- Écoute de l'auteur (tâches 2.1 et 3.1).
+- Passage de l'ADR à `Accepted` après cette écoute.
+- Archivage du changement après la fusion. Le dépôt dbz-legends-decomp met alors à jour son sous-module pour `add-battle-sound-conversion`.
