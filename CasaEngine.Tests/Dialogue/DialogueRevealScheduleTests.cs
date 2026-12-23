@@ -1,6 +1,8 @@
 using CasaEngine.Framework.Dialogue.Presentation;
 using CasaEngine.Framework.Dialogue.Runtime;
 using CasaEngine.Framework.Dialogue.Yarn;
+using CasaEngine.Tests.UI;
+using MGUI.Core.UI.Text;
 using Xunit;
 
 namespace CasaEngine.Tests.Dialogue;
@@ -120,6 +122,59 @@ public sealed class DialogueRevealScheduleTests
 
         Assert.True(sum > 0);
         Assert.Equal(0, allocated);
+    }
+
+    [Theory]
+    [InlineData("a\tb")]
+    [InlineData("\t\t")]
+    [InlineData("a\\[b")]
+    [InlineData("a\\\\[b")]
+    [InlineData("a\\\\\\[b")]
+    [InlineData("a\\b\\")]
+    [InlineData("x\\\\y")]
+    [InlineData("ab\r\ncd\nef")]
+    public void TheCharactersCounted_AreThoseTheTextBlockCounts(string text)
+    {
+        var (desktop, _) = HeadlessUiTestHarness.NewDesktop();
+        var runs = new FormattedTextRuns();
+        Assert.True(new FormattedTextScanner().TryScan(text.AsSpan(), new MGTextRunConfig(false), desktop, runs));
+
+        Assert.Equal(runs.TextLength, DialogueRevealSchedule.CountCharacters(text));
+    }
+
+    [Fact]
+    public void ATab_IsTypedAsTheSpacesOfTheTextBlock()
+    {
+        var schedule = new DialogueRevealSchedule();
+        schedule.Reset("a\tb", Array.Empty<DialogueMarkupAttribute>(), 10f);
+
+        Assert.Equal(MGTextRun.TabSpacesCount, DialogueRevealSchedule.TabCharacters);
+        Assert.Equal(6, schedule.CharacterCount);
+        Assert.Equal(3, schedule.VisibleCharactersAt(0.3d));
+        Assert.Equal(0.6d, schedule.DurationSeconds, 9);
+    }
+
+    [Fact]
+    public void AnEscapedBracket_IsTypedAsTheOneCharacterTheTextBlockShows()
+    {
+        var schedule = new DialogueRevealSchedule();
+        schedule.Reset("a\\[b", Array.Empty<DialogueMarkupAttribute>(), 10f);
+
+        Assert.Equal(3, schedule.CharacterCount);
+        Assert.Equal(2, schedule.VisibleCharactersAt(0.2d));
+        Assert.Equal(0.3d, schedule.DurationSeconds, 9);
+    }
+
+    [Fact]
+    public void APauseAtTheEnd_LengthensTheReveal()
+    {
+        var schedule = Build("abc[pause=1/]", 10f);
+
+        Assert.Equal(3, schedule.VisibleCharactersAt(0.3d));
+        Assert.Equal(1.3d, schedule.DurationSeconds, 9);
+        Assert.False(schedule.IsCompleteAt(0.3d));
+        Assert.False(schedule.IsCompleteAt(1.29d));
+        Assert.True(schedule.IsCompleteAt(1.3d));
     }
 
     private static DialogueRevealSchedule Build(string raw, float charactersPerSecond)

@@ -61,6 +61,11 @@ Un attribut auto-fermant `pause` de valeur s, en secondes, positive ou nulle, SH
 - **WHEN** la ligne contient `ab[pause=0.5/]cd` tapée à 10 caractères par seconde
 - **THEN** `ab` est visible à 0,2 s, `c` n'apparaît qu'à 0,8 s
 
+#### Scenario: Pause en fin de ligne
+
+- **WHEN** la ligne `abc[pause=1/]` est tapée à 10 caractères par seconde
+- **THEN** `abc` est visible à 0,3 s et la fin de la frappe n'est signalée qu'à 1,3 s
+
 ### Requirement: Fin et saut de la frappe
 
 La boîte SHALL indiquer si une frappe est en cours, SHALL permettre au jeu de la terminer d'un coup (tous les caractères visibles), et SHALL signaler une seule fois par ligne la fin de la frappe, qu'elle soit atteinte ou sautée. Une nouvelle ligne SHALL recommencer la frappe au début.

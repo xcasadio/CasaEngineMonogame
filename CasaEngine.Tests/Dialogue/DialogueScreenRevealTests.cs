@@ -220,6 +220,34 @@ public sealed class DialogueScreenRevealTests
         Assert.Equal(0, allocated);
     }
 
+    [Fact]
+    public void APauseAtTheEnd_HoldsTheEndOfTheReveal()
+    {
+        var screen = Open(10f);
+        int completed = 0;
+        screen.RevealCompleted += (_, _) => completed++;
+        _service.ShowLine(YarnLineTextParser.Parse("abc[pause=1/]"));
+
+        Advance(screen, TimeSpan.FromSeconds(0.5));
+        Assert.True(screen.IsRevealing);
+        Assert.Equal(3, screen.VisibleCharacterLimitForTests);
+        Assert.Equal(0, completed);
+
+        Advance(screen, TimeSpan.FromSeconds(0.8));
+        Assert.False(screen.IsRevealing);
+        Assert.Equal(1, completed);
+    }
+
+    [Fact]
+    public void ASpeakerWithATab_IsCountedAsTheTextBlockCountsIt()
+    {
+        var screen = Open(60f);
+
+        _service.ShowLine(new DialogueLine(ThirtyCharacters, "A\tB"));
+
+        Assert.Equal(2 + DialogueRevealSchedule.TabCharacters, screen.VisibleCharacterLimitForTests);
+    }
+
     private DialogueScreen Open(float charactersPerSecond = 0f) => OpenOn(_service, charactersPerSecond, out _);
 
     private DialogueScreen OpenOn(DialogueService service, float charactersPerSecond, out DialogueService used)

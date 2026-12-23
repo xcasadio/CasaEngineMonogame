@@ -225,13 +225,16 @@ if (screen.IsRevealing) screen.CompleteReveal(); else runner.Continue();
 - **Mise en page du texte complet.** Le texte entier est posé et mis en page ; `MGTextBlock.MaxVisibleCharacters`
   (MGUI ADR-0047) n'en dessine que les premiers caractères. Un mot ne saute donc jamais à la ligne suivante pendant la
   frappe, et la boîte a dès le départ la taille de la ligne complète.
-- **Caractères comptés.** Ceux de `DialogueLine.Text` sauf `\r` et `\n`, comme le compte du bloc de texte. Un retour à la
-  ligne ne coûte pas de temps. Le caractère k (à partir de 0) apparaît à la fin de son intervalle : à 60 caractères par
+- **Caractères comptés.** Ceux que le texte formaté de MGUI compte pour `DialogueLine.Text` et pour l'orateur
+  (`DialogueRevealSchedule.CountCharacters`) : un retour à la ligne ne compte rien et ne coûte pas de temps, une
+  tabulation compte les quatre espaces que MGUI dessine (`TabCharacters`), une barre oblique inverse qui échappe un `[` ne
+  compte rien. Une balise MGUI écrite dans le texte de la ligne reste comptée (voir Limites). Le caractère k (à partir de 0) apparaît à la fin de son intervalle : à 60 caractères par
   seconde, 15 caractères sont visibles à 0,25 s.
 - **Balisage de la ligne** (syntaxe Yarn, déjà analysée en `DialogueLine.Attributes`) :
   - `[speed=c]…[/speed]` tape les caractères couverts à c caractères par seconde (c > 0) ; l'attribut le plus intérieur
     l'emporte ;
-  - `[pause=s/]` suspend la frappe s secondes (s >= 0) avant le caractère à sa position ;
+  - `[pause=s/]` suspend la frappe s secondes (s >= 0) avant le caractère à sa position ; en fin de ligne, elle retarde la
+    fin de la frappe (`IsRevealing` reste vrai, `RevealCompleted` vient s secondes après le dernier caractère) ;
   - une valeur invalide (pas un nombre, `speed` <= 0, `pause` < 0) refuse la ligne, quelle que soit la vitesse de la boîte :
     `DialogueService.ShowLine` et `TryOpen` lèvent une `FormatException` qui nomme l'attribut et sa valeur
     (`DialogueRevealSchedule.Validate`) avant de changer l'état, la ligne courante ou de lever un événement ; l'erreur
@@ -247,7 +250,8 @@ if (screen.IsRevealing) screen.CompleteReveal(); else runner.Continue();
   de la cadence. Ni `Update` ni la lecture du programme n'allouent.
 - **Limites.** La boîte n'a pas d'entrée propre : le jeu décide quand sauter la frappe. Les choix apparaissent avec la
   ligne, sans attendre la fin de la frappe. Le texte de la ligne passe par le texte formaté de MGUI : un `[` de la ligne
-  qui forme une balise MGUI est interprété, comme avant.
+  qui forme une balise MGUI est interprété, comme avant, mais la frappe compte ses caractères : elle finit alors plus tard
+  que le dernier caractère dessiné.
 
 Tests : `CasaEngine.Tests/Dialogue/DialogueRevealScheduleTests.cs` (vitesse, `speed`, `pause`, valeurs invalides, retours
 à la ligne, aucune allocation) et `CasaEngine.Tests/Dialogue/DialogueScreenRevealTests.cs` (défaut, orateur, cadences 1/60

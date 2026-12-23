@@ -7,13 +7,15 @@ namespace CasaEngine.Framework.Dialogue.Presentation;
 /// When each character of a dialogue line becomes visible while it is typed (ADR-0345): a pure schedule, with no UI, built
 /// once per line and asked for the number of visible characters at a time elapsed since the reveal started.
 /// <para/>
-/// The characters counted are those of <see cref="DialogueLine.Text"/> except <c>'\r'</c> and <c>'\n'</c>, which is how
-/// the text block of the dialogue box counts them; a line break costs no time. Character k (from 0) is visible from the
-/// end of its own interval: at a speed c, the first character shows at 1 / c seconds.
+/// The characters counted are those the formatted text block of the dialogue box counts for <see cref="DialogueLine.Text"/>
+/// (<see cref="CountCharacters"/>): a line break (<c>'\r'</c>, <c>'\n'</c>) counts none and costs no time, a tab counts
+/// <see cref="TabCharacters"/> (the spaces the text block draws for it), and a backslash that escapes a <c>'['</c> counts
+/// none. A <c>'['</c> that forms a tag of the text block is still counted: such tags are not read here. Character k (from 0)
+/// is visible from the end of its own interval: at a speed c, the first character shows at 1 / c seconds.
 /// <para/>
 /// Markup: <c>[speed=c]…[/speed]</c> types the characters it covers at c characters per second (c above 0), the innermost
 /// attribute winning when two overlap; <c>[pause=s/]</c> holds the reveal s seconds (0 or more) before the character at its
-/// position. Any other attribute is ignored. A value that is not a number, a speed of 0 or less, or a negative pause makes
+/// position, or at the end of the line after the last character. Any other attribute is ignored. A value that is not a number, a speed of 0 or less, or a negative pause makes
 /// the line invalid whatever the speed of the box: <see cref="Validate"/> and <see cref="Reset"/> throw a
 /// <see cref="FormatException"/> that names the attribute and its value, <see cref="TryValidate"/> gives the same message.
 /// <see cref="DialogueService"/> refuses such a line before it changes anything.
@@ -29,6 +31,9 @@ public sealed class DialogueRevealSchedule
 
     /// <summary>The name of the attribute that holds the reveal, and of its value.</summary>
     public const string PauseAttributeName = "pause";
+
+    /// <summary>The characters the text block counts for a tab: the spaces it draws in its place (MGUI <c>MGTextRun.TabSpacesCount</c>).</summary>
+    public const int TabCharacters = 4;
 
     // Absorbs the rounding of a time that lands exactly on the end of an interval (0.25 s at 60 characters per second).
     private const double BoundaryTolerance = 1e-9;
@@ -80,8 +85,8 @@ public sealed class DialogueRevealSchedule
                 segment = -1;
             }
 
-            char character = text[index];
-            if (character is '\r' or '\n')
+            int characters = CharactersAt(text, index);
+            if (characters == 0)
             {
                 continue;
             }
@@ -95,15 +100,20 @@ public sealed class DialogueRevealSchedule
             }
 
             Segment current = _segments[segment];
-            current.Count++;
+            current.Count += characters;
             _segments[segment] = current;
-            count++;
-            time += secondsPerCharacter;
+            count += characters;
+            time += characters * secondsPerCharacter;
         }
 
-        Segment last = _segments[^1];
-        DurationSeconds = last.StartSeconds + last.Count * last.SecondsPerCharacter;
+        // A pause after the last character holds the end of the reveal.
+        DurationSeconds = time + PauseAt(attributes, text.Length);
     }
+
+    /// <summary>True when the reveal is over <paramref name="seconds"/> after it started: every character is visible and a pause at
+    /// the end of the line has elapsed. Always true for a line shown at once.</summary>
+    public bool IsCompleteAt(double seconds)
+        => _segments.Count == 0 || seconds + BoundaryTolerance >= DurationSeconds;
 
     /// <summary>The number of characters visible <paramref name="seconds"/> after the reveal started.</summary>
     public int VisibleCharactersAt(double seconds)
@@ -131,7 +141,8 @@ public sealed class DialogueRevealSchedule
         return CharacterCount;
     }
 
-    /// <summary>The characters of <paramref name="text"/> the reveal counts: all but <c>'\r'</c> and <c>'\n'</c>.</summary>
+    /// <summary>The characters of <paramref name="text"/> the reveal counts, those the formatted text block counts: no line break,
+    /// <see cref="TabCharacters"/> for a tab, none for a backslash that escapes a <c>'['</c>.</summary>
     public static int CountCharacters(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
@@ -139,13 +150,51 @@ public sealed class DialogueRevealSchedule
         int count = 0;
         for (int i = 0; i < text.Length; i++)
         {
-            if (text[i] is not ('\r' or '\n'))
-            {
-                count++;
-            }
+            count += CharactersAt(text, i);
         }
 
         return count;
+    }
+
+    // The characters the text block draws for text[index], as its scanner reads it (MGUI FormattedTextScanner.ScanText): a run of n
+    // backslashes before a '[' draws n / 2 backslashes, the second of each pair standing for one, and an odd last one escapes the
+    // '[', which is then drawn as one character of its own.
+    private static int CharactersAt(string text, int index)
+    {
+        char character = text[index];
+        if (character is '\r' or '\n')
+        {
+            return 0;
+        }
+
+        if (character == '\t')
+        {
+            return TabCharacters;
+        }
+
+        if (character != '\\')
+        {
+            return 1;
+        }
+
+        int start = index;
+        while (start > 0 && text[start - 1] == '\\')
+        {
+            start--;
+        }
+
+        int end = index;
+        while (end < text.Length && text[end] == '\\')
+        {
+            end++;
+        }
+
+        if (end == text.Length || text[end] != '[')
+        {
+            return 1;
+        }
+
+        return ((index - start) & 1) == 1 ? 1 : 0;
     }
 
     /// <summary>

@@ -889,7 +889,7 @@ public sealed class DialogueScreen : XamlUIScreenBase
     {
         _revealLine = line;
         _revealTicks = 0;
-        _speakerCharacters = line.Speaker.Length;
+        _speakerCharacters = DialogueRevealSchedule.CountCharacters(line.Speaker);
 
         if (_reveal.DurationSeconds > 0d)
         {
@@ -918,14 +918,14 @@ public sealed class DialogueScreen : XamlUIScreenBase
         }
 
         _revealTicks += Math.Max(0L, elapsed.Ticks);
-        int visible = _reveal.VisibleCharactersAt(TimeSpan.FromTicks(_revealTicks).TotalSeconds);
-        if (visible >= _reveal.CharacterCount)
+        double seconds = TimeSpan.FromTicks(_revealTicks).TotalSeconds;
+        if (_reveal.IsCompleteAt(seconds))
         {
             FinishReveal();
             return;
         }
 
-        ApplyVisibleCharacters(visible);
+        ApplyVisibleCharacters(_reveal.VisibleCharactersAt(seconds));
     }
 
     private void FinishReveal()
@@ -939,7 +939,7 @@ public sealed class DialogueScreen : XamlUIScreenBase
         RevealCompleted?.Invoke(this, EventArgs.Empty);
     }
 
-    // The text block counts the speaker's characters first (its line break counts none), then those of the line.
+    // The text block counts the speaker's characters first (its tags and line break count none), then those of the line.
     private void ApplyVisibleCharacters(int lineCharacters)
     {
         if (_lineText != null)
