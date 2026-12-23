@@ -275,6 +275,28 @@ public sealed class FollowPathCutsceneActionRuntimeTests
     }
 
     [Fact]
+    public void OnAGameDrivenClockAt60StepsASecond_TheEventOfAPointAt0Point1_IsRaisedOnStep6()
+    {
+        World world = new();
+        AddWalker(world, "Walker", Vector3.Zero);
+        CutsceneDirector director = world.RuntimeSystems.CreateCutsceneDirector(60);
+        FollowPathCutsceneActionData action = Path("Walker", (0f, Vector3.Zero), (0.1f, Vector3.UnitX), (0.2f, Vector3.UnitZ));
+        action.Points[1].Event = new EventCutsceneActionData { Name = "step" };
+        var raisedOn = new List<long>();
+        director.EventRaised += (in CutsceneEventNotification notification) => raisedOn.Add(notification.ElapsedFrames);
+
+        director.Play(Asset(action));
+        for (int step = 0; step <= 6; step++)
+        {
+            Assert.Empty(raisedOn);
+            director.Step();
+        }
+
+        // 6 / 60 is a hair under 0.1f: the thousandth of a step of StepsFor (ADR-0304 P2) puts the event on step 6, not 7.
+        Assert.Single(raisedOn);
+    }
+
+    [Fact]
     public void AMissingEntity_FailsTheActionNamingIt()
     {
         World world = new();
@@ -442,7 +464,8 @@ public sealed class FollowPathCutsceneActionRuntimeTests
         World world = new();
         AddWalker(world, "Walker", Vector3.Zero);
         FollowPathCutsceneActionData action = Path("Walker", (0f, Vector3.Zero), (1f, new Vector3(1f, 0f, 0f)), (2f, new Vector3(1f, 0f, 1f)), (1000f, new Vector3(5f, 0f, 5f)));
-        action.Points[1].Event = new EventCutsceneActionData { Name = "step" };
+        // The event at 2 s is raised inside the measured updates, after the five of warm-up (1.25 s).
+        action.Points[2].Event = new EventCutsceneActionData { Name = "step" };
         action.Orient = FollowPathOrientation.Path;
         action.YawOffsetDegrees = 15f;
         int raised = 0;
@@ -453,11 +476,19 @@ public sealed class FollowPathCutsceneActionRuntimeTests
             Tick(world);
         }
 
-        FrameTime frameTime = NextFrameTime();
-        long before = AllocationWindow.Start();
-        for (int index = 0; index < 100; index++)
+        Assert.Equal(0, raised);
+
+        // Each measured update is a new frame, so that the clock of the play moves on and the event is raised in the window.
+        var frameTimes = new FrameTime[100];
+        for (int index = 0; index < frameTimes.Length; index++)
         {
-            world.RuntimeSystems.Update(frameTime);
+            frameTimes[index] = NextFrameTime();
+        }
+
+        long before = AllocationWindow.Start();
+        for (int index = 0; index < frameTimes.Length; index++)
+        {
+            world.RuntimeSystems.Update(frameTimes[index]);
         }
 
         Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);

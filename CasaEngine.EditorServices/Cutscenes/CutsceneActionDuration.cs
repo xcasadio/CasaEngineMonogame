@@ -139,11 +139,12 @@ public static class CutsceneActionDuration
             return "The duration must be a number of seconds.";
         }
 
-        // The points of a FollowPath keep their times: its bar only lengthens or shortens the hold on its last point.
+        // The points of a FollowPath keep their times: its bar only lengthens or shortens the hold on its last point. Compared as
+        // the float the file holds, like the validator does: 0.1 s aligned is a hair under 0.1f, and still reaches the last point.
         if (action is FollowPathCutsceneActionData followPath
             && followPath.Points.Count > 0
             && followPath.Points[followPath.Points.Count - 1]?.Time is { } lastTime
-            && AlignSeconds(seconds) < lastTime)
+            && (float)AlignSeconds(seconds) < lastTime)
         {
             return $"A FollowPath lasts at least the time of its last point ({lastTime.ToString("0.###", CultureInfo.InvariantCulture)} s): move the points in the file to shorten the path.";
         }

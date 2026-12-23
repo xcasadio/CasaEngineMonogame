@@ -93,6 +93,11 @@ Source : mesure de la tâche 2.2 (`CasaEngine.Tests/Cutscenes/FollowPathCharacte
 - **WHEN** un point du chemin est au-dessus du sol, dans l'un des modes `Footprint`, `TriangleMover` ou `HeadingDeflect`
 - **THEN** après la mise à jour complète du monde, l'entité est à la hauteur du chemin, sans gravité ni pose sur le sol
 
+#### Scenario: Chemins qui se chevauchent
+
+- **WHEN** une lecture en remplace une autre pendant le FollowPath de celle-ci sur la même entité, ou deux FollowPath d'un `Parallel` visent la même entité
+- **THEN** le contrôleur reste en mode `Disabled` jusqu'à la fin du dernier chemin, et seul ce dernier lui rend son mode
+
 ### Requirement: Orientation de FollowPath
 
 Le moteur SHALL, avec `orient` `Path`, tourner l'entité autour de l'axe vertical du monde pour que son axe avant, plus `yaw_offset_degrees`, suive la direction horizontale du segment en cours, selon la règle de `FaceEntity` ; un segment sans longueur horizontale SHALL laisser l'orientation telle quelle. Avec `orient` `None`, l'action SHALL ne pas toucher l'orientation.

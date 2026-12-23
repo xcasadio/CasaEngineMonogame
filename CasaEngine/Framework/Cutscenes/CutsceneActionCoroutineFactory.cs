@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Runtime.CompilerServices;
 using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.AI.Navigation;
 using CasaEngine.Framework.Animations;
@@ -1015,13 +1016,6 @@ internal static class CutsceneActionCoroutineFactory
     }
 
     /// <summary>
-    /// The pose of a clip at the steps of a game-driven clock (ADR-0304): step k shows start + (k + 0.5) / rate × speed (ADR-0305
-    /// D3), clamped to the duration of a clip that is not looped, and the end step, P2 applied to (duration − start) / speed,
-    /// shows the duration, which
-    /// raises the finished signal. Before the end step, the pose stays just under the duration, so that the clip ends on that
-    /// step and no sooner.
-    /// </summary>
-    /// <summary>
     /// What a FollowPath action follows, copied once when it starts so that an update allocates nothing: the times and the
     /// positions of the points, their events, the segment the last time fell in and the next event to raise. The position at a
     /// time is a function of the points and of that time only, so it does not depend on the rate of the updates.
@@ -1036,8 +1030,22 @@ internal static class CutsceneActionCoroutineFactory
         private readonly EventCutsceneActionData[] _events;
         private int _segment;
         private int _nextEvent;
-        private CharacterControlMode _controllerMode;
         private bool _controllerSuspended;
+
+        // The paths that hold a controller suspended, counted per controller: the first one keeps the mode to give back, the last
+        // one to end gives it back. A play that replaces another, or two paths of a Parallel on one entity, overlap: the old path
+        // releases its hold only when its coroutine is disposed, after the new path has started, and a hold of its own would give
+        // the controller its mode back in the middle of the new path. Weak keys: a controller that leaves keeps nothing alive.
+        private static readonly ConditionalWeakTable<CharacterControllerComponent, ControllerSuspension> Suspensions = new();
+
+        /// <summary>The thousandth of a step of <see cref="CutsceneDirector.StepsFor(double)"/>.</summary>
+        private const double StepTolerance = 0.001;
+
+        private sealed class ControllerSuspension
+        {
+            public int Count;
+            public CharacterControlMode Mode;
+        }
 
         // Orientation along the path: the start orientation, the vertical axis of the world, the forward axis of the start
         // projected on the horizontal plane, and the offset in radians. Each turn is worked out from the start orientation, as
@@ -1096,7 +1104,11 @@ internal static class CutsceneActionCoroutineFactory
             {
                 Orient();
             }
-            while (_nextEvent < _times.Length && _times[_nextEvent] <= time)
+
+            // On a game-driven clock, the event of a point is raised on the step StepsFor gives its time, by the same thousandth
+            // of a step (ADR-0304 P2): step 6 of 60 a second reaches a point at 0.1 s, though 6 / 60 is a hair under 0.1f.
+            double reached = owner.IsManualClock ? time + StepTolerance / owner.StepsPerSecond : time;
+            while (_nextEvent < _times.Length && _times[_nextEvent] <= reached)
             {
                 EventCutsceneActionData pointEvent = _events[_nextEvent];
                 _nextEvent++;
@@ -1118,7 +1130,9 @@ internal static class CutsceneActionCoroutineFactory
         /// <summary>
         /// Sets a character controller to <see cref="CharacterControlMode.Disabled"/> for the time of the path, so that its own
         /// update, which runs after the coroutines in the same update of the world, applies no gravity, ground snap or move to
-        /// the pose of the path (measured by the tests of the controller modes: each mode changed the height otherwise).
+        /// the pose of the path (measured by the tests of the controller modes: each mode changed the height otherwise). The
+        /// mode to give back is the one the controller had when the first of the paths that hold it started, or the one another
+        /// caller set since, when it is not Disabled.
         /// </summary>
         public void SuspendController()
         {
@@ -1127,14 +1141,25 @@ internal static class CutsceneActionCoroutineFactory
                 return;
             }
 
-            _controllerMode = _controller.ControlMode;
+            if (!Suspensions.TryGetValue(_controller, out ControllerSuspension suspension))
+            {
+                suspension = new ControllerSuspension();
+                Suspensions.Add(_controller, suspension);
+            }
+
+            if (suspension.Count == 0 || _controller.ControlMode != CharacterControlMode.Disabled)
+            {
+                suspension.Mode = _controller.ControlMode;
+            }
+
+            suspension.Count++;
             _controllerSuspended = true;
             _controller.SetControlMode(CharacterControlMode.Disabled);
         }
 
         /// <summary>
-        /// Gives the controller back the mode it had when the path started, unless another caller set a mode meanwhile. Runs
-        /// once, whether the action ends, fails or the play is stopped.
+        /// Releases the hold of this path. The last path to release it gives the controller back its mode, unless another caller
+        /// set a mode meanwhile. Runs once, whether the action ends, fails or the play is stopped.
         /// </summary>
         public void RestoreController()
         {
@@ -1144,9 +1169,14 @@ internal static class CutsceneActionCoroutineFactory
             }
 
             _controllerSuspended = false;
+            if (!Suspensions.TryGetValue(_controller, out ControllerSuspension suspension) || --suspension.Count > 0)
+            {
+                return;
+            }
+
             if (_controller.ControlMode == CharacterControlMode.Disabled)
             {
-                _controller.SetControlMode(_controllerMode);
+                _controller.SetControlMode(suspension.Mode);
             }
         }
 
@@ -1206,6 +1236,13 @@ internal static class CutsceneActionCoroutineFactory
         }
     }
 
+    /// <summary>
+    /// The pose of a clip at the steps of a game-driven clock (ADR-0304): step k shows start + (k + 0.5) / rate × speed (ADR-0305
+    /// D3), clamped to the duration of a clip that is not looped, and the end step, P2 applied to (duration − start) / speed,
+    /// shows the duration, which
+    /// raises the finished signal. Before the end step, the pose stays just under the duration, so that the clip ends on that
+    /// step and no sooner.
+    /// </summary>
     private sealed class ClipDrive
     {
         private static AnimationClip FindClip(SkinnedMeshComponent mesh, string name)

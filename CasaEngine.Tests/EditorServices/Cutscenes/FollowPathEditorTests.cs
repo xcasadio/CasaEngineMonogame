@@ -101,6 +101,17 @@ public sealed class FollowPathEditorTests
     }
 
     [Fact]
+    public void ResizingTheBar_ToALastTimeThatIsNotAWholeNumberOfFrames_IsAccepted()
+    {
+        FollowPathCutsceneActionData path = Path("Walker", 0f, 0.1f);
+        path.Seconds = 0.5f;
+        var session = new CutsceneEditSession(new CutsceneAsset { RootAction = new SequenceCutsceneActionData { Actions = { path } } });
+
+        // 0.1 s aligned on 1/60 s is a hair under 0.1f, yet it is the time of the last point, which the validator accepts.
+        Assert.Null(CutsceneActionDuration.GetResizeRefusal(session, path, 0.1));
+    }
+
+    [Fact]
     public void TheReadOnlyDocument_ListsEveryFieldAndEveryPoint()
     {
         FollowPathCutsceneActionData path = Path("$walker", 0f, 0.5f);

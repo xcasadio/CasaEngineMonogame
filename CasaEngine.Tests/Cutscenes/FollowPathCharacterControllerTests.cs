@@ -81,6 +81,64 @@ public sealed class FollowPathCharacterControllerTests
     }
 
     [Fact]
+    public void APlayThatReplacesAnotherOnItsPath_KeepsTheControllerDisabledForTheWholeNewPath()
+    {
+        (World world, Entity walker, CharacterControllerComponent controller) = CreateWalker(CharacterFieldMoveMode.Footprint, new Vector3(1f, 0f, 1f));
+        world.CutsceneDirector.Play(new CutsceneAsset { Name = "First", RootAction = Path((0f, new Vector3(2f, 0f, 5f)), (2f, new Vector3(10f, 0f, 5f))) });
+        Update(world, 0f);
+        Update(world, Step);
+
+        // The first path releases its hold when its coroutine is disposed, in the update where the new path starts: the
+        // controller must stay Disabled for the new path, whose points are above the ground where its gravity would pull.
+        FollowPathCutsceneActionData second = Path((0f, new Vector3(5f, 1.5f, 5f)), (1f, new Vector3(6f, 1.5f, 5f)));
+        world.CutsceneDirector.Play(new CutsceneAsset { Name = "Second", RootAction = second });
+        for (int index = 0; index < 4; index++)
+        {
+            Update(world, Step);
+            Assert.Equal(CutsceneRuntimeState.Playing, world.CutsceneDirector.GetDebugSnapshot().State);
+            Assert.Equal(CharacterControlMode.Disabled, controller.ControlMode);
+            Assert.Equal(1.5f, walker.RootComponent!.Position.Y);
+        }
+
+        Update(world, Step);
+
+        Assert.Equal(CutsceneRuntimeState.Completed, world.CutsceneDirector.GetDebugSnapshot().State);
+        Assert.Equal(CharacterControlMode.Player, controller.ControlMode);
+    }
+
+    [Fact]
+    public void TwoPathsOfAParallelOnOneEntity_KeepTheControllerDisabledUntilTheLastOneEnds()
+    {
+        (World world, Entity walker, CharacterControllerComponent controller) = CreateWalker(CharacterFieldMoveMode.Footprint, new Vector3(1f, 0f, 1f));
+        FollowPathCutsceneActionData shorter = Path((0f, new Vector3(2f, 1.5f, 5f)), (0.25f, new Vector3(3f, 1.5f, 5f)));
+        FollowPathCutsceneActionData longer = Path((0f, new Vector3(2f, 1.5f, 5f)), (1f, new Vector3(6f, 1.5f, 5f)));
+        bool longerEnded = false;
+        world.CutsceneDirector.ActionEnded += (in CutsceneActionNotification notification) => longerEnded |= ReferenceEquals(notification.Action, longer);
+        world.CutsceneDirector.Play(new CutsceneAsset { Name = "Both", RootAction = new ParallelCutsceneActionData { Actions = { shorter, longer } } });
+        Update(world, 0f);
+        int updates = 0;
+        while (world.CutsceneDirector.GetDebugSnapshot().State == CutsceneRuntimeState.Playing)
+        {
+            Update(world, Step);
+            _output.WriteLine($"update {updates}: t={world.CutsceneDirector.PlayElapsedSeconds} mode={controller.ControlMode} y={walker.RootComponent!.Position.Y}");
+            if (!longerEnded)
+            {
+                Assert.Equal(CharacterControlMode.Disabled, controller.ControlMode);
+                Assert.Equal(1.5f, walker.RootComponent!.Position.Y);
+            }
+
+            Assert.True(++updates < 20);
+        }
+
+        // The shorter path ended at 0.25 s: the longer one held the controller through the updates up to its own end at 1 s.
+        Assert.True(longerEnded);
+        Assert.True(updates > 2);
+
+        Assert.Equal(CutsceneRuntimeState.Completed, world.CutsceneDirector.GetDebugSnapshot().State);
+        Assert.Equal(CharacterControlMode.Player, controller.ControlMode);
+    }
+
+    [Fact]
     public void AGameThatSetsAModeDuringThePath_KeepsIt()
     {
         (World world, Entity _, CharacterControllerComponent controller) = CreateWalker(CharacterFieldMoveMode.HeadingDeflect, new Vector3(1f, 0f, 1f));

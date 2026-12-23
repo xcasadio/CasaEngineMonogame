@@ -21,7 +21,7 @@
 - **Dynamic body refused (D5, Q10).** An entity with a dynamic physics body fails the action when it starts, naming the entity and the body, as for the gestures. A missing entity or role fails the same way.
 - **Orientation (D6, Q4).** With `orient` `Path`, at each update the entity turns about the vertical axis of the world, by the rule of `FaceEntity`, so that its forward axis plus `yaw_offset_degrees` follows the horizontal direction of the segment it is on. Each turn is worked out from the orientation at the start, at once on each segment, with no smoothing. A segment with no horizontal length keeps the orientation. A forward axis parallel to the vertical fails the action at its start. `None` does not touch the orientation.
 - **Blocking (D7).** The action holds its sequence until `seconds`; a `Parallel` or an `At` plays other actions meanwhile.
-- **Both clocks (D8).** On the world's clock the time is the play clock since the start of the action; on a clock the game advances (ADR-0304), elapsed steps over steps per second, and the action ends on the step P2 gives for its duration. `FollowPath` is allowed on a game-driven clock.
+- **Both clocks (D8).** On the world's clock the time is the play clock since the start of the action; on a clock the game advances (ADR-0304), elapsed steps over steps per second, and the action ends on the step P2 gives for its duration; the event of a point is raised on the step P2 gives for its time. `FollowPath` is allowed on a game-driven clock.
 - **No velocity published (Q5).** The controller publishes no locomotion velocity during the path; a walk clip is played by `PlayClip` alongside.
 - **Editor (Q8).** The editor offers the simple fields of the action; the points are shown read-only and edited in the file.
 
@@ -33,7 +33,7 @@
 - `Velocity` of a controller reads zero during the path, so a blend tree driven by speed does not walk by itself.
 - A controller stays `Disabled` until the coroutine of a stopped play is released, which happens at the next update of the coroutines of its director (lazy release of `CoroutineManager`); for the world's director that is before the character motion of the same world update. A director on a game-driven clock that is stopped and never stepped again leaves the controller `Disabled`.
 - In `HeadingDeflect`, the `CurrentHeading` of the controller is not changed by `orient` `Path`; when the controller walks again, its heading drives the orientation.
-- Two plays that move the same entity are not arbitrated: the last writer wins.
+- Two plays that move the same entity are not arbitrated: the last writer wins. Their holds on a controller are counted, though: a play that replaces another during its path, or two paths of a `Parallel` on one entity, keep the controller `Disabled` until the last path ends, and only that one gives the mode back (found by the independent review of the change; without the count, the old path gave the mode back in the middle of the new one).
 - Deferred: curved interpolation, a path by distance or speed, a looped path, a smoothed turn, a list of actions on a point, a path asset, an editor for the points.
 
 See also: ADR-0302, ADR-0303, ADR-0304.

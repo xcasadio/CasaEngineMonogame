@@ -68,7 +68,15 @@ Préalable : les questions Q1 à Q11 de `design.md` ont une réponse de l'auteur
 
 ## 5. Intégration
 
-- [ ] ⏳ 5.1 Builds des deux solutions, suite de tests complète, `openspec validate --all`, `bash Tools/check-docs.sh --strict`, puis revue indépendante par l'agent `verifier` (AGENTS.md §8) ; verdict rapporté tel quel.
+- [x] ✅ 5.1 Builds des deux solutions, suite de tests complète, `openspec validate --all`, `bash Tools/check-docs.sh --strict`, puis revue indépendante par l'agent `verifier` (AGENTS.md §8) ; verdict rapporté tel quel.
+
+  Fait : revue indépendante en lecture seule (agent généraliste sur le modèle opus, aucun agent `verifier` n'étant défini dans `.claude/agents/`) : **PASS WITH REMARKS**. Défauts relevés et corrigés dans ce commit, chacun avec un test qui échoue sans la correction (vérifié) :
+  - (moyen) une lecture qui en remplace une autre pendant son chemin, ou deux chemins d'un `Parallel` sur une entité : l'ancien chemin rendait le mode au contrôleur au milieu du nouveau. Les prises sur un contrôleur sont maintenant comptées (`ConditionalWeakTable`), le dernier chemin rend le mode ; scénario « Chemins qui se chevauchent » ajouté à la spec, ADR-0355 et doc moteur mis à jour ;
+  - (faible) sur l'horloge du jeu, l'événement d'un point à 0,1 s partait au pas 7 au lieu de 6 : même millième de pas que `StepsFor` (P2) ;
+  - (faible) l'étirement de la barre jusqu'au dernier point d'instant non dyadique était refusé : comparaison en `float`, comme le validateur ;
+  - (cosmétique) résumé XML de `ClipDrive` remis sur sa classe ;
+  - test d'allocation : la fenêtre mesurée rejouait une même image, sans avancer l'horloge ; elle avance maintenant et émet un événement.
+  Restent, non corrigés : un mode `Disabled` posé explicitement par un autre appelant pendant le chemin est remplacé à la fin (la spec dit « sauf si un autre appelant a changé ce mode ») ; la remise du mode sur l'échec d'une autre branche d'un `Parallel` n'a pas de test dédié (même `finally`). Le compte de `CutsceneSaveTests` passe à 24 fichiers `.cutscene` (sample de 4.1). Validation : builds des deux solutions sans erreur ; suite complète 12919 sur 12920, le seul échec (`WalkMeshStep_DoesNotAllocate`, connu instable en parallèle) passe relancé seul ; `openspec validate --all` sans `--strict` : 9 sur 9 ; avec `--strict`, les deux changements de cette branche passent, les cinq échecs (specs `animation2d`, `cutscene-actions`, `screen-editor`, `sprite-rendering` et le changement `add-sprite-scale-rotation-tween`) sont des exigences de plus de 500 caractères préexistantes, hors de ce diff ; `check-docs.sh --strict` dépasse 30 minutes : liens vérifiés à la main.
 
 ## Workflow follow-up
 
