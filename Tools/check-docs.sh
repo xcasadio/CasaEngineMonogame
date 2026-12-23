@@ -3,10 +3,11 @@
 #
 # Usage: bash Tools/check-docs.sh [--strict] [--no-header] [--require-verification] [--root <dir>] [--only <file>...]
 #
-#   --strict     exit 1 when at least one violation is found
-#   --no-header  skip the header block check of the document folders
+#   --strict     exit 1 when at least one violation is found; implies --require-verification
+#   --no-header  skip the header block checks of the document folders (NO-HEADER and NO-VERIFICATION)
 #   --require-verification
 #                also report the documents whose header block has no "Verification" line
+#                (always on with --strict)
 #   --root       tree to check (default: the repository that holds this script)
 #   --only       must come last; limits the per-file checks to the listed files
 #
@@ -17,7 +18,7 @@
 #   MISSING-DOC docs/(engine|editor|architecture|tutorials)/*.md path cited outside docs/ that does not exist
 #   NO-HEADER   document without "Status:" and "Verified against:" in its first 12 lines
 #   NO-VERIFICATION
-#               document without "**Verification:**" in its first 12 lines (only with --require-verification)
+#               document without "**Verification:**" in its first 12 lines (with --strict or --require-verification)
 #
 # The document folders are docs/engine, docs/editor, docs/architecture and docs/tutorials
 # (ADR-0173, ADR-0321). Their README.md files carry no header block.
@@ -37,7 +38,7 @@ only=()
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    --strict) strict=1 ;;
+    --strict) strict=1; require_verification=1 ;;
     --no-header) header=0 ;;
     --require-verification) require_verification=1 ;;
     --root) shift; root="$1" ;;
@@ -168,7 +169,7 @@ if [ "$header" -eq 1 ]; then
 fi
 
 # --- verification line of the header block (ADR-0321) ---------------------------
-if [ "$require_verification" -eq 1 ]; then
+if [ "$require_verification" -eq 1 ] && [ "$header" -eq 1 ]; then
   while IFS= read -r f; do
     case "$f" in docs/engine/*|docs/editor/*|docs/architecture/*|docs/tutorials/*) ;; *) continue ;; esac
     [ "${f##*/}" = "README.md" ] && continue
