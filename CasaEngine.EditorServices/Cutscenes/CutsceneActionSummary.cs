@@ -28,8 +28,8 @@ public static class CutsceneActionSummary
             StopMusicCutsceneActionData stopMusic => $"{action.Type}  fade out {Number(stopMusic.FadeOutSeconds)} s",
             FadeMusicCutsceneActionData fadeMusic => $"{action.Type}  → {Number(fadeMusic.TargetVolume)} over {Number(fadeMusic.DurationSeconds)} s",
             // An explicit fade gives its duration first: the tree is narrow, and the colours, the longest part, are the part cut.
-            FadeScreenCutsceneActionData { IsExplicit: true, Mask: not null } maskScreen => $"{action.Type}  {Number(maskScreen.DurationSeconds)} s  mask {maskScreen.Mask}  {Hex(maskScreen.From)} → {Hex(maskScreen.To)}",
-            FadeScreenCutsceneActionData { IsExplicit: true } fadeScreen => $"{action.Type}  {Number(fadeScreen.DurationSeconds)} s  {Hex(fadeScreen.From)} → {Hex(fadeScreen.To)}",
+            FadeScreenCutsceneActionData { IsExplicit: true, Mask: not null } maskScreen => $"{action.Type}  {Number(maskScreen.DurationSeconds)} s{SortOrderSuffix(maskScreen.SortOrder)}  mask {maskScreen.Mask}  {Hex(maskScreen.From)} → {Hex(maskScreen.To)}",
+            FadeScreenCutsceneActionData { IsExplicit: true } fadeScreen => $"{action.Type}  {Number(fadeScreen.DurationSeconds)} s{SortOrderSuffix(fadeScreen.SortOrder)}  {Hex(fadeScreen.From)} → {Hex(fadeScreen.To)}",
             FadeScreenCutsceneActionData fadeScreen => $"{action.Type}  → #{fadeScreen.R:X2}{fadeScreen.G:X2}{fadeScreen.B:X2} over {Number(fadeScreen.DurationSeconds)} s",
             OpenScreenCutsceneActionData openScreen => $"{action.Type}  {Text(openScreen.Target)}",
             PlayVideoCutsceneActionData playVideo => $"{action.Type}  {Text(playVideo.Target)}",
@@ -72,6 +72,9 @@ public static class CutsceneActionSummary
            + (playSound.Follow ? "  (follow)" : string.Empty);
 
     /// <summary>The track a camera action names (ADR-0353): "  plays name", nothing when <c>track</c> is not given.</summary>
+    // The screen layer order (sort_order, ADR-0391) comes before the colours, so a narrow tree still shows it.
+    private static string SortOrderSuffix(int? sortOrder) => sortOrder is { } order ? $"  order {order.ToString(System.Globalization.CultureInfo.InvariantCulture)}" : string.Empty;
+
     private static string CameraTrackSuffix(string track) => string.IsNullOrEmpty(track) ? string.Empty : $"  plays {track}";
 
     /// <summary>What a camera track follows (ADR-0347): "  follows entity", "  follows entity:bone", nothing when <c>follow</c> is not given.</summary>

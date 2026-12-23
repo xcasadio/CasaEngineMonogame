@@ -169,7 +169,7 @@ Source : `CasaEngine/Framework/Cutscenes/Serialization/CutsceneAssetJsonSerializ
 
 ### Requirement: Actions d'écran et de monde
 
-Le moteur SHALL fournir FadeScreen (`r`, `g`, `b`, `duration_seconds`, `blend_mode`, bloquante, durée 0 = application immédiate ; forme explicite : `from`, `to`, `layer`, et pour un balayage `wipe_edge`, `wipe_from`, `wipe_to` de 0 à 1), OpenScreen (`target`), PlayVideo (`target`) et ChangeWorld (`target`) ; la validation SHALL refuser un `target` vide pour OpenScreen, PlayVideo et ChangeWorld, et SHALL exiger `from` et `to` pour la forme explicite de FadeScreen.
+Le moteur SHALL fournir FadeScreen (`r`, `g`, `b`, `duration_seconds`, `blend_mode`, bloquante, durée 0 = application immédiate ; forme explicite : `from`, `to`, `layer`, `sort_order` (entier signé de 32 bits, optionnel, ADR-0391), et pour un balayage `wipe_edge`, `wipe_from`, `wipe_to` de 0 à 1), OpenScreen (`target`), PlayVideo (`target`) et ChangeWorld (`target`) ; la validation SHALL refuser un `target` vide pour OpenScreen, PlayVideo et ChangeWorld, et SHALL exiger `from` et `to` pour la forme explicite de FadeScreen.
 
 Source : `CasaEngine/Framework/Cutscenes/FadeScreenCutsceneActionData.cs`, `CasaEngine/Framework/Cutscenes/OpenScreenCutsceneActionData.cs`, `CasaEngine/Framework/Cutscenes/PlayVideoCutsceneActionData.cs`, `CasaEngine/Framework/Cutscenes/ChangeWorldCutsceneActionData.cs`, `CasaEngine/Framework/Cutscenes/CutsceneValidator.cs`
 

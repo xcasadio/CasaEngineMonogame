@@ -164,6 +164,7 @@ public static class CutsceneActionPropertyEditor
                 NullableColor<FadeScreenCutsceneActionData>("from", a => a.From, (a, v) => { a.From = v; a.HasColourChannels = false; }),
                 NullableColor<FadeScreenCutsceneActionData>("to", a => a.To, (a, v) => { a.To = v; a.HasColourChannels = false; }),
                 NullableChoice<FadeScreenCutsceneActionData, ScreenEffectLayer>("layer", a => a.Layer, (a, v) => { a.Layer = v; a.HasColourChannels = false; }),
+                NullableInteger<FadeScreenCutsceneActionData>("sort_order", a => a.SortOrder, (a, v) => { a.SortOrder = v; a.HasColourChannels = false; }),
                 NullableChoice<FadeScreenCutsceneActionData, ScreenWipeEdge>("wipe_edge", a => a.WipeEdge, (a, v) => { a.WipeEdge = v; a.HasColourChannels = false; }),
                 NullableNumber<FadeScreenCutsceneActionData>("wipe_from", a => a.WipeFrom, (a, v) => { a.WipeFrom = v; a.HasColourChannels = false; }).Within(0, 1),
                 NullableNumber<FadeScreenCutsceneActionData>("wipe_to", a => a.WipeTo, (a, v) => { a.WipeTo = v; a.HasColourChannels = false; }).Within(0, 1),

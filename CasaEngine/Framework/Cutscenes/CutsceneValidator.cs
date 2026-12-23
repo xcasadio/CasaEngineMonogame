@@ -747,9 +747,10 @@ public static class CutsceneValidator
         ValidateRequired(action.From, "from", action.FormatErrors, path, actionName, result);
         ValidateRequired(action.To, "to", action.FormatErrors, path, actionName, result);
         ReportFormatError("layer", action.FormatErrors, path, actionName, result);
+        ReportFormatError("sort_order", action.FormatErrors, path, actionName, result);
         if (action.HasColourChannels)
         {
-            result.AddError(path, $"{actionName}.r, g and b belong to the colour-only form: with from, to, layer or a wipe, give the target colour in to.");
+            result.AddError(path, $"{actionName}.r, g and b belong to the colour-only form: with from, to, layer, sort_order or a wipe, give the target colour in to.");
         }
 
         ValidateWipe(action.WipeEdge, action.WipeFrom, action.WipeTo, action.FormatErrors, path, actionName, result);

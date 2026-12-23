@@ -1201,12 +1201,16 @@ internal static class CutsceneActionCoroutineFactory
         owner.MarkRuntimeFailure(reason, playToken);
     }
 
-    /// <summary>Sets the layer and starts the ramp of the explicit form of FadeScreen (ADR-0340).</summary>
+    /// <summary>
+    /// Sets the order, then the layer, and starts the ramp of the explicit form of FadeScreen (ADR-0340). The order is
+    /// always set, null when the action has no <c>sort_order</c>, so the order of an earlier fade never applies (ADR-0391).
+    /// </summary>
     private static void StartExplicitScreenFade(ScreenEffectService service, FadeScreenCutsceneActionData action)
     {
         Color from = action.From.GetValueOrDefault();
         Color to = action.To.GetValueOrDefault();
         float duration = Math.Max(0f, action.DurationSeconds);
+        service.SortOrder = action.SortOrder;
         service.Layer = action.Layer.GetValueOrDefault(ScreenEffectLayer.BelowUI);
         if (action.WipeEdge is { } wipeEdge)
         {
@@ -1229,11 +1233,12 @@ internal static class CutsceneActionCoroutineFactory
         }
     }
 
-    /// <summary>Sets the layer and starts the ramp of a FadeScreen through a mask texture (ADR-0343).</summary>
+    /// <summary>Sets the order, then the layer, and starts the ramp of a FadeScreen through a mask texture (ADR-0343).</summary>
     private static void StartMaskScreenFade(ScreenEffectService service, FadeScreenCutsceneActionData action, Microsoft.Xna.Framework.Graphics.Texture2D texture)
     {
         Color from = action.From.GetValueOrDefault();
         Color to = action.To.GetValueOrDefault();
+        service.SortOrder = action.SortOrder;
         service.Layer = action.Layer.GetValueOrDefault(ScreenEffectLayer.BelowUI);
         service.StartFade(
             from.R, from.G, from.B, from.A,

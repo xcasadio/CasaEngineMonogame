@@ -345,6 +345,30 @@ public sealed class CutsceneAssetUpgradeTests
         Assert.Equal(message, error.Message);
     }
 
+    [Fact]
+    public void AnUpgradedFadeScreenFrames_HasNoSortOrder()
+    {
+        CutsceneAsset asset = Load(Version1);
+
+        var fade = Assert.IsType<FadeScreenCutsceneActionData>(Assert.IsType<SequenceCutsceneActionData>(asset.RootAction).Actions[1]);
+        Assert.Null(fade.SortOrder);
+        Assert.Null(JObject.Parse(Save(asset))["root_action"]!["actions"]![1]!["sort_order"]);
+    }
+
+    [Theory]
+    [InlineData("""{ "type": "FadeScreenFrames", "from": [0, 0, 0, 255], "to": [0, 0, 0, 0], "frames": 30, "layer": "BelowUI", "blend_mode": "AlphaBlend", "sort_order": 150 }""")]
+    [InlineData("""{ "type": "FadeScreen", "from": [0, 0, 0, 255], "to": [0, 0, 0, 0], "duration_seconds": 0.5, "layer": "BelowUI", "blend_mode": "AlphaBlend", "sort_order": 150 }""")]
+    public void TheUpgrade_KeepsAnExistingSortOrder(string action)
+    {
+        CutsceneAsset asset = Load(Wrap(action));
+
+        var fade = Assert.IsType<FadeScreenCutsceneActionData>(asset.RootAction);
+        Assert.Equal(0.5f, fade.DurationSeconds);
+        Assert.Equal(150, fade.SortOrder);
+        Assert.True(asset.Validate().IsValid);
+        Assert.Equal(150, (int)JObject.Parse(Save(asset))["root_action"]!["sort_order"]!);
+    }
+
     private static string Wrap(string rootAction)
         => $$"""{ "id": "6f8a1f8e-1a2b-4c3d-9e0f-000000000002", "name": "Unit", "type": "CutsceneAsset", "version": 1, "root_action": {{rootAction}} }""";
 

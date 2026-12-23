@@ -12,9 +12,9 @@ namespace CasaEngine.Framework.Cutscenes;
 /// <remarks>
 /// Two forms (ADR-0340). The colour-only form (<see cref="R"/>, <see cref="G"/>, <see cref="B"/>) ramps, opaque, from
 /// the colour the overlay holds when the action is reached, one update later, and keeps the layer. The explicit form,
-/// chosen as soon as one of <see cref="From"/>, <see cref="To"/>, <see cref="Layer"/>, <see cref="WipeEdge"/>,
+/// chosen as soon as one of <see cref="From"/>, <see cref="To"/>, <see cref="Layer"/>, <see cref="SortOrder"/>, <see cref="WipeEdge"/>,
 /// <see cref="WipeFrom"/> or <see cref="WipeTo"/> is set (<see cref="IsExplicit"/>), ramps from <see cref="From"/> to
-/// <see cref="To"/>, alpha included, on <see cref="Layer"/>, optionally as a wipe or through a mask texture
+/// <see cref="To"/>, alpha included, on <see cref="Layer"/> at <see cref="SortOrder"/>, optionally as a wipe or through a mask texture
 /// (<see cref="Mask"/>, ADR-0343), starting in the update the action is reached, and ends when that ramp of the service is
 /// over or replaced.
 /// </remarks>
@@ -51,6 +51,13 @@ public sealed class FadeScreenCutsceneActionData : CutsceneActionData
 
     /// <summary>Explicit form: where the overlay is drawn. <see cref="ScreenEffectLayer.BelowUI"/> when not set.</summary>
     public ScreenEffectLayer? Layer { get; set; }
+
+    /// <summary>
+    /// Explicit form: the order of the overlay among the screen-space layers of the view (<c>sort_order</c>, ADR-0391).
+    /// Null when the file does not say: the action then sets <see cref="ScreenEffectService.SortOrder"/> to null, so the
+    /// order follows from <see cref="Layer"/> and the order of an earlier fade never applies.
+    /// </summary>
+    public int? SortOrder { get; set; }
 
     /// <summary>Explicit form: the edge a wipe is anchored to (ADR-0172). Null for an overlay over the whole view.</summary>
     public ScreenWipeEdge? WipeEdge { get; set; }
@@ -90,7 +97,7 @@ public sealed class FadeScreenCutsceneActionData : CutsceneActionData
 
     /// <summary>True for the explicit form: one of its keys is set, or was in the file but malformed.</summary>
     public bool IsExplicit
-        => From.HasValue || To.HasValue || Layer.HasValue || WipeEdge.HasValue || WipeFrom.HasValue || WipeTo.HasValue
+        => From.HasValue || To.HasValue || Layer.HasValue || SortOrder.HasValue || WipeEdge.HasValue || WipeFrom.HasValue || WipeTo.HasValue
            || Mask != null || MaskFrom.HasValue || MaskTo.HasValue || MaskSoftness.HasValue || MaskInvert.HasValue
            || HasExplicitFormatError();
 
@@ -101,7 +108,7 @@ public sealed class FadeScreenCutsceneActionData : CutsceneActionData
             return false;
         }
 
-        return FormatErrors.ContainsKey("from") || FormatErrors.ContainsKey("to") || FormatErrors.ContainsKey("layer")
+        return FormatErrors.ContainsKey("from") || FormatErrors.ContainsKey("to") || FormatErrors.ContainsKey("layer") || FormatErrors.ContainsKey("sort_order")
                || FormatErrors.ContainsKey("wipe_edge") || FormatErrors.ContainsKey("wipe_from") || FormatErrors.ContainsKey("wipe_to")
                || FormatErrors.ContainsKey("mask") || FormatErrors.ContainsKey("mask_from") || FormatErrors.ContainsKey("mask_to")
                || FormatErrors.ContainsKey("mask_softness") || FormatErrors.ContainsKey("mask_invert");

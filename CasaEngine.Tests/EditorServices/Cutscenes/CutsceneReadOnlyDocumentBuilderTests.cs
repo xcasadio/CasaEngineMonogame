@@ -1,5 +1,6 @@
 using CasaEngine.EditorServices.Cutscenes;
 using CasaEngine.Framework.Cutscenes;
+using CasaEngine.Framework.Rendering.ScreenEffects;
 using CasaEngine.Framework.Scripting.Coroutines;
 using Microsoft.Xna.Framework;
 using Xunit;
@@ -141,6 +142,28 @@ public sealed class CutsceneReadOnlyDocumentBuilderTests
         Assert.Equal("target=second.world", $"{changeWorld.Properties[0].Name}={changeWorld.Properties[0].Value}");
         Assert.Equal(string.Empty, document.RootAction.Children[2].Properties[0].Value);
         Assert.Single(document.ValidationMessages, message => message.Severity == CutsceneValidationSeverity.Error);
+    }
+
+    [Fact]
+    public void Build_ShowsTheSortOrderOfAnExplicitFadeScreen_OnlyWhenItHasOne()
+    {
+        var asset = new CutsceneAsset
+        {
+            Name = "Fades",
+            RootAction = new SequenceCutsceneActionData
+            {
+                Actions =
+                {
+                    new FadeScreenCutsceneActionData { From = Color.Black, To = Color.Black, Layer = ScreenEffectLayer.BelowUI, SortOrder = 150 },
+                    new FadeScreenCutsceneActionData { From = Color.Black, To = Color.Black, Layer = ScreenEffectLayer.BelowUI },
+                },
+            },
+        };
+
+        var document = CutsceneReadOnlyDocumentBuilder.Build(asset);
+
+        Assert.Contains(document.RootAction.Children[0].Properties, property => property.Name == "sort_order" && property.Value == "150");
+        Assert.DoesNotContain(document.RootAction.Children[1].Properties, property => property.Name == "sort_order");
     }
 
     [Fact]

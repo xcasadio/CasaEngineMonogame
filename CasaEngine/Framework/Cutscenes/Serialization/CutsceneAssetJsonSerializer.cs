@@ -730,6 +730,7 @@ public static class CutsceneAssetJsonSerializer
         action.From = ReadColor(node, "from", action.FormatErrors);
         action.To = ReadColor(node, "to", action.FormatErrors);
         action.Layer = ReadEnum<ScreenEffectLayer>(node, "layer", action.FormatErrors);
+        action.SortOrder = ReadInteger(node, "sort_order", action.FormatErrors);
         action.WipeEdge = ReadEnum<ScreenWipeEdge>(node, "wipe_edge", action.FormatErrors);
         action.WipeFrom = ReadNumber(node, "wipe_from", action.FormatErrors);
         action.WipeTo = ReadNumber(node, "wipe_to", action.FormatErrors);
@@ -767,6 +768,11 @@ public static class CutsceneAssetJsonSerializer
         if (action.Layer is { } layer)
         {
             node["layer"] = layer.ToString();
+        }
+
+        if (action.SortOrder is { } sortOrder)
+        {
+            node["sort_order"] = sortOrder;
         }
 
         if (action.WipeEdge is { } wipeEdge)

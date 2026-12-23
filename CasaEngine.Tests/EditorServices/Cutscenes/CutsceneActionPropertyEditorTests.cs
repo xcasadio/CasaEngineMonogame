@@ -423,7 +423,7 @@ public sealed class CutsceneActionPropertyEditorTests
         var fade = Assert.IsType<FadeScreenCutsceneActionData>(Load("{\"type\":\"FadeScreen\",\"r\":1,\"g\":2,\"b\":3,\"duration_seconds\":1}"));
         Assert.True(fade.HasColourChannels);
 
-        foreach (string key in new[] { "from", "to", "layer", "wipe_edge", "wipe_from", "wipe_to" })
+        foreach (string key in new[] { "from", "to", "layer", "sort_order", "wipe_edge", "wipe_from", "wipe_to" })
         {
             var property = CutsceneActionPropertyEditor.FindProperty(fade, key);
             Assert.NotNull(property);

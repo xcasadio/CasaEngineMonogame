@@ -76,6 +76,11 @@ public static class CutsceneReadOnlyDocumentBuilder
                 node.AddProperty("to", FormatColor(fadeScreenAction.To));
                 node.AddProperty("duration_seconds", FormatNumber(fadeScreenAction.DurationSeconds));
                 node.AddProperty("layer", fadeScreenAction.Layer?.ToString() ?? string.Empty);
+                if (fadeScreenAction.SortOrder is { } sortOrder)
+                {
+                    node.AddProperty("sort_order", sortOrder.ToString(CultureInfo.InvariantCulture));
+                }
+
                 node.AddProperty("blend_mode", fadeScreenAction.BlendMode.ToString());
                 if (fadeScreenAction.WipeEdge is { } wipeEdge)
                 {
