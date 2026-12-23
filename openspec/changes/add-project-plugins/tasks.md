@@ -100,6 +100,13 @@ Fichiers partagés : `tasks.md` (chaque tâche ne modifie que ses lignes). Chaqu
   - Commit : `fix(assets): free only the withdrawn assets when a plugin stops`
   > Validation (2026-12-23) : tests écrits d'abord et rouges ; après correction, 68 tests verts (`AssetRegistrationWithdrawal`, `TypedData*`, `PluginAsset*`) ; build des tests sans erreur.
 
+- [x] ✅ 1.9 Garder le littéral d'un réel quand sa forme décimale se relit avec d'autres bits (relecture indépendante de 1.6).
+  - Dépend de : 1.6.
+  - Fichiers : `CasaEngine/Framework/Assets/Data/TypedDataSchemaRegistry.cs`, `CasaEngine.Tests/Assets/TypedDataNegativeZeroTests.cs`, `design.md`, `specs/typed-data-numbers/spec.md`.
+  - Validation : `-2.738427007729792E+19` relu avec les mêmes bits, en mémoire et par le disque ; 20 000 `double` et 20 000 `float` tirés au hasard relus sans écart.
+  - Commit : `fix(assets): keep every bit of a real in typed data`
+  > Validation (2026-12-23) : test de la valeur citée écrit d'abord et rouge (un bit d'écart) ; vert après correction, avec les 68 tests de 1.8.
+
 ## 2. Contrat et registres d'éditeur
 
 - [x] ✅ 2.1 Créer `CasaEngine.Editor.Extensibility` avec les interfaces et les descriptions de la décision 7, l'ajouter à la solution éditeur, à `CasaEngine.Editor` et aux tests. Sans la façade des poignées, ajoutée en 2.5.

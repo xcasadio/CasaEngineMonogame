@@ -182,8 +182,23 @@ internal static class TypedDataJson
         }
 
         // A raw token preserves valid numbers that the editor's JSON DOM would otherwise round.
-        return element.TryGetDecimal(out var number) && JsonElement.DeepEquals(element, JsonSerializer.SerializeToElement(number))
-            ? new JValue(number)
-            : new JRaw(literal);
+        if (element.TryGetDecimal(out var number) && JsonElement.DeepEquals(element, JsonSerializer.SerializeToElement(number)))
+        {
+            var value = new JValue(number);
+            if (HasSameBits(element, value.ToString(Formatting.None)))
+            {
+                return value;
+            }
+        }
+
+        return new JRaw(literal);
+    }
+
+    // Two literals of the same number can be read one bit apart: long digits followed by ".0" are, on .NET 9.0.
+    private static bool HasSameBits(JsonElement element, string writtenLiteral)
+    {
+        using var written = JsonDocument.Parse(writtenLiteral);
+        return BitConverter.DoubleToInt64Bits(element.GetDouble()) == BitConverter.DoubleToInt64Bits(written.RootElement.GetDouble())
+            && BitConverter.SingleToInt32Bits(element.GetSingle()) == BitConverter.SingleToInt32Bits(written.RootElement.GetSingle());
     }
 }

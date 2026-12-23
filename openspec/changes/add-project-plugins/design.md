@@ -415,7 +415,7 @@ SampleAssets.Register(context.Assets); SampleAssets.Register(new HostAssetRegist
 - Un hôte choisit **un** des deux chemins. Si le projet qu'il ouvre charge aussi le plugin, il n'appelle pas la fonction. Faire les deux est une erreur qui nomme la clé ; aucun doublon n'est toléré en silence.
 - `IPluginAssetRegistry` et `HostAssetRegistry` arrivent dès la tâche 1.6, sans attendre le gestionnaire de plugins.
 
-**Zéro négatif.** `ReadNumber` garde le littéral en texte brut (`JRaw`, le mécanisme existant) quand il commence par `-` et que sa valeur est nulle, avant la branche des entiers. Le document, `ReadData`, `TypedDataAssetSerializer` et la sauvegarde gardent ainsi le signe. Les autres nombres ne changent pas.
+**Zéro négatif.** `ReadNumber` garde le littéral en texte brut (`JRaw`, le mécanisme existant) quand il commence par `-` et que sa valeur est nulle, avant la branche des entiers. Le document, `ReadData`, `TypedDataAssetSerializer` et la sauvegarde gardent ainsi le signe. Un réel dont la forme décimale se relit avec d'autres bits garde aussi son littéral (1.9 : `-27384270077297920000.0` se relit un bit à côté de `-2.738427007729792E+19`). Les autres nombres ne changent pas.
 
 `TypedDataSchemas.Register` et `AssetContentManager.RegisterAssetLoader` restent publics et inchangés pour le code de l'hôte. Un plugin qui les appelle directement n'est pas nettoyé.
 

@@ -80,6 +80,40 @@ public sealed class TypedDataNegativeZeroTests : IDisposable
         AssertPositiveZeros(manager.LoadCopy<TypedDataAsset>(AssetId).ReadData<Numbers>());
     }
 
+    [Fact]
+    public void ALargeReal_KeepsItsBits_InMemoryAndThroughTheDisk()
+    {
+        const double value = -2.738427007729792E+19;
+        var manager = Project();
+        var document = Create(manager, new Numbers { Double = value, Doubles = [value, 1.5, 1e20, 0.1] });
+
+        Assert.Equal(BitConverter.DoubleToUInt64Bits(value), BitConverter.DoubleToUInt64Bits(document.ReadData<Numbers>().Double));
+        Save(document);
+        var read = manager.LoadCopy<TypedDataAsset>(AssetId).ReadData<Numbers>();
+        Assert.Equal(BitConverter.DoubleToUInt64Bits(value), BitConverter.DoubleToUInt64Bits(read.Double));
+        Assert.Equal(new[] { value, 1.5, 1e20, 0.1 }.Select(BitConverter.DoubleToUInt64Bits), read.Doubles.Select(BitConverter.DoubleToUInt64Bits));
+    }
+
+    [Fact]
+    public void RandomReals_KeepTheirBits()
+    {
+        var manager = Project();
+        var random = new Random(16);
+        var doubles = new double[20000];
+        var singles = new float[doubles.Length];
+        for (var i = 0; i < doubles.Length; i++)
+        {
+            doubles[i] = (random.NextDouble() - 0.5) * Math.Pow(10, random.Next(-30, 30));
+            singles[i] = (float)((random.NextDouble() - 0.5) * Math.Pow(10, random.Next(-30, 30)));
+        }
+
+        Save(Create(manager, new Numbers { Doubles = doubles, Singles = singles }));
+
+        var read = manager.LoadCopy<TypedDataAsset>(AssetId).ReadData<Numbers>();
+        Assert.Equal(0, Enumerable.Range(0, doubles.Length).Count(i => BitConverter.DoubleToUInt64Bits(doubles[i]) != BitConverter.DoubleToUInt64Bits(read.Doubles[i])));
+        Assert.Equal(0, Enumerable.Range(0, singles.Length).Count(i => BitConverter.SingleToUInt32Bits(singles[i]) != BitConverter.SingleToUInt32Bits(read.Singles[i])));
+    }
+
     private static Numbers NegativeZeros() => new() { Single = -0f, Double = -0d, Singles = [1.5f, -0f], Doubles = [-0d, 2d] };
 
     private static void AssertNegativeZeros(Numbers numbers)
