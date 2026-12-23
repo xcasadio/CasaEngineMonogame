@@ -9,6 +9,7 @@ using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Input;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.UI;
 using CasaEngine.Tests.Application;
 using CasaEngine.Tests.Audio;
 using Xunit;
@@ -179,6 +180,19 @@ public class EditorPlaySessionControllerTests
         typeof(CasaEngineGame).GetField("<InputComponent>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!
             .SetValue(session.Game, input);
         return input;
+    }
+
+    [Fact]
+    public void StartingASession_ForgetsTheStateOfTheScreensOfTheOneBefore()
+    {
+        var session = new Session();
+        var context = session.Manager.CreateScreenActionContext(new CasaEngine.Tests.UI.FirstScreenTests.StubUIViewRuntime(), new ScreenGameServices(null!, null!, null!, false, null!));
+        var id = Guid.NewGuid();
+        context.Memory.Keep(id, new ScreenMemory.Entry("row", new Dictionary<string, string>()));
+
+        session.Controller.StartSession();
+
+        Assert.Null(context.Memory.Find(id));
     }
 
     // ---- the worlds to clear when the editor closes ----

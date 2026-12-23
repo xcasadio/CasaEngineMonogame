@@ -139,6 +139,10 @@ service.Reset("input.player1");                 // the buttons of the asset
 
 `GetValue` and `SetValue` refuse input bindings. They also work on a boolean, with the texts `true` and `false`. `Settings` and `GetDefinition` give the declaration, for a menu built by code.
 
+## Without code
+
+A data-driven screen binds a selector to a setting and has the actions `save_settings`, `reload_settings` and `reset_setting`: see [options menus](data-driven-screens.md#options-menus).
+
 ## Verified examples
 
 - `Projects/PixelUiSample` declares `audio.output`. It was started with the Launcher on 2026-12-23 three times: without a file (`stereo`), with a file written by hand (`mono`), and with a truncated file (refused in the log, `stereo`, the game runs).

@@ -26,6 +26,7 @@ public sealed partial class DataDrivenScreenSelectorTests : IDisposable
             <Button Name="rowSound" Content="Sound" />
             <Button Name="rowPlayer" Content="Player" />
             <Button Name="rowBusy" Content="Busy" CommandName="Ping" />
+            <Button Name="rowOff" Content="Off" IsEnabled="False" />
             <StackPanel Name="group" Orientation="Horizontal">
               <TextBlock Name="focusOn" Text="Focus" />
               <TextBlock Name="stereoOn" Visibility="Hidden" Text="Stereo" />
@@ -47,6 +48,8 @@ public sealed partial class DataDrivenScreenSelectorTests : IDisposable
     private readonly HeadlessUiTestHarness.HeadlessRuntime _runtime;
     private readonly ScreenStack _stack = new(null);
     private readonly UINavigationInput _navigation;
+    private readonly HashSet<int> _gamePads = new();
+    private readonly ScreenMemory _memory = new();
     private bool _isFadeRunning;
     private int _frame;
 
@@ -274,6 +277,74 @@ public sealed partial class DataDrivenScreenSelectorTests : IDisposable
         Assert.Equal("two", Shown(screen));
     }
 
+    // ---- Options with a command or a condition ----
+
+    [Fact]
+    public void AnUnavailableOption_IsSkipped_UntilItsGamepadIsConnected()
+    {
+        var screen = Open(Envelope(PlayerWithGamePads));
+
+        Tap(Keys.Right);
+        Assert.Equal("one", Shown(screen));
+        Click(screen, "pickTwo");
+        Assert.Equal("one", Shown(screen));
+
+        _gamePads.Add(2);
+        Tap(Keys.Right);
+        Assert.Equal("two", Shown(screen));
+    }
+
+    [Fact]
+    public void AnUnavailableOption_InTheMiddle_IsJumpedOver()
+    {
+        var screen = Open(Envelope("""
+            { "element": "rowSound", "state": "s", "wrap": false, "options": [
+              { "value": "a", "marker": "oneOn" },
+              { "value": "b", "marker": "twoOn", "available_when": { "gamepad_connected": 4 } },
+              { "value": "c", "marker": "monoOn" } ] }
+            """));
+
+        Tap(Keys.Right);
+        Assert.Equal("mono", Shown(screen));
+        Tap(Keys.Left);
+        Assert.Equal("one", Shown(screen));
+    }
+
+    [Fact]
+    public void Confirming_RunsTheCommandOfTheChosenOption_OnlyWhileItIsAvailable()
+    {
+        _gamePads.Add(2);
+        var screen = Open(Envelope(PlayerWithGamePads));
+
+        Tap(Keys.Z);
+        Assert.Equal(new[] { "open:Other" }, _calls);
+
+        Tap(Keys.Right);
+        Tap(Keys.Z);
+        Assert.Equal(new[] { "open:Other", "quit" }, _calls);
+
+        _gamePads.Clear();
+        Tap(Keys.Z);
+        Assert.Equal(2, _calls.Count);
+        Assert.Equal("two", Shown(screen));
+    }
+
+    [Fact]
+    public void ASelectorWithNoOptionCommand_LeavesTheCommandOfItsButton()
+    {
+        var envelope = Envelope("""{ "element": "rowBusy", "state": "s", "options": [ { "value": "a" }, { "value": "b" } ] }""");
+        envelope["default_focus"] = "rowBusy";
+        Open(envelope);
+
+        Tap(Keys.Z);
+
+        Assert.Equal(new[] { "open:Other" }, _calls);
+    }
+
+    [Fact]
+    public void AConditionOnAGamepad_NeedsAHostThatReadsThem()
+        => Assert.Contains("option 'two' asks for a gamepad, but this host reads none", LoadFails(Envelope(PlayerWithGamePads), Context(readsGamePads: false)));
+
     [Fact]
     public void ASelector_AllocatesNothingPerFrame()
     {
@@ -302,7 +373,116 @@ public sealed partial class DataDrivenScreenSelectorTests : IDisposable
         }
     }
 
+    // ---- Memory ----
+
+    [Fact]
+    public void AScreenThatRemembers_FindsItsFocusAndItsStatesAgain()
+    {
+        var envelope = Remembering(Sound, Player);
+        var screen = Open(envelope);
+        Tap(Keys.Down);
+        Tap(Keys.Right);
+        Assert.Equal("mono two", Shown(screen));
+        Close(screen);
+        _settings.SetValue("audio.output", "stereo");
+
+        screen = Open(envelope);
+
+        Assert.Same(Element(screen, "rowPlayer"), _desktop.FocusedKeyboardHandler);
+        Assert.Equal("stereo two", Shown(screen));
+
+        // A second round, closed from another row and without a move command for the focus that comes back.
+        Tap(Keys.Up);
+        Close(screen);
+        Assert.Same(Element(Open(envelope), "rowSound"), _desktop.FocusedKeyboardHandler);
+        Assert.Empty(_calls);
+    }
+
+    [Fact]
+    public void ARememberedFocus_IsNoMove()
+    {
+        var envelope = Remembering(Player);
+        envelope["move_command"] = "Quit";
+        var screen = Open(envelope);
+        Tap(Keys.Down);
+        Assert.Equal(new[] { "quit" }, _calls);
+        Close(screen);
+
+        Open(envelope);
+
+        Assert.Single(_calls);
+    }
+
+    [Fact]
+    public void AnotherSession_AndAScreenThatDoesNotRemember_OpenAsTheFirstTime()
+    {
+        var envelope = Remembering(Player);
+        var screen = Open(envelope);
+        LeaveChanged(screen);
+        _memory.Clear();
+        screen = Open(envelope);
+        Assert.Same(Element(screen, "rowSound"), _desktop.FocusedKeyboardHandler);
+        Assert.Equal("one", Shown(screen));
+        LeaveChanged(screen);
+
+        envelope.Remove("remember_state");
+        screen = Open(envelope);
+        Assert.Same(Element(screen, "rowSound"), _desktop.FocusedKeyboardHandler);
+        Assert.Equal("one", Shown(screen));
+
+        void LeaveChanged(DataDrivenScreen changed)
+        {
+            Tap(Keys.Down);
+            Tap(Keys.Right);
+            Assert.Equal("two", Shown(changed));
+            Close(changed);
+        }
+    }
+
+    [Fact]
+    public void ARememberedElementThatCannotTakeTheFocus_LeavesItToTheDefaultOne()
+    {
+        _memory.Keep(new Guid(ScreenId), new ScreenMemory.Entry("rowOff", new Dictionary<string, string> { ["player"] = "gone" }));
+
+        var screen = Open(Remembering(Player));
+
+        Assert.Same(Element(screen, "rowSound"), _desktop.FocusedKeyboardHandler);
+        Assert.Equal("one", Shown(screen));
+    }
+
+    [Fact]
+    public void AScreenWithNoDefaultFocus_FindsItsFocusAgain_EvenWhenAnotherWindowTookItBeforeTheEnd()
+    {
+        var envelope = Remembering(Player);
+        envelope.Remove("default_focus");
+        var screen = Open(envelope);
+        Element(screen, "rowPlayer").Focus(KeyboardFocusSource.Programmatic);
+        Frames(2);
+        var above = Open(Envelope());
+        Assert.Same(Element(above, "rowSound"), _desktop.FocusedKeyboardHandler);
+        Close(screen);
+        Close(above);
+        Frames(2);
+
+        screen = Open(envelope);
+
+        Assert.Same(Element(screen, "rowPlayer"), _desktop.FocusedKeyboardHandler);
+    }
+
+    [Fact]
+    public void AScreenThatRemembers_NeedsAHostThatKeepsIt()
+        => Assert.Contains("'remember_state' needs a host", LoadFails(Remembering(), Context(hasMemory: false)));
+
+    private static JObject Remembering(params string[] selectors)
+    {
+        var envelope = Envelope(selectors);
+        envelope["remember_state"] = true;
+        return envelope;
+    }
+
     // ---- Helpers ----
+
+    private const string ScreenId = "7a1c2f50-3a51-4a0e-9a53-0d6a0f0e7c11";
 
     /// <summary>What a mouse click ends as, once MGUI found the button under the pointer.</summary>
     private void Click(DataDrivenScreen screen, string name)
@@ -321,6 +501,12 @@ public sealed partial class DataDrivenScreenSelectorTests : IDisposable
           "options": [ { "value": "one", "marker": "oneOn", "button": "pickOne" }, { "value": "two", "marker": "twoOn", "button": "pickTwo" } ] }
         """;
 
+    private const string PlayerWithGamePads = """
+        { "element": "rowSound", "state": "player",
+          "options": [ { "value": "one", "marker": "oneOn", "command": "Ping" },
+                       { "value": "two", "marker": "twoOn", "button": "pickTwo", "command": "Quit", "available_when": { "gamepad_connected": 2 } } ] }
+        """;
+
     private MGElement Element(DataDrivenScreen screen, string name)
         => _windows[screen].TryGetElementByName(name, out MGElement element) ? element : throw new InvalidOperationException(name);
 
@@ -331,7 +517,7 @@ public sealed partial class DataDrivenScreenSelectorTests : IDisposable
 
     private static JObject Envelope(params string[] selectors) => new()
     {
-        ["id"] = "7a1c2f50-3a51-4a0e-9a53-0d6a0f0e7c11",
+        ["id"] = ScreenId,
         ["name"] = "menu",
         ["default_focus"] = "rowSound",
         ["ui_commands"] = JArray.Parse("""
@@ -342,7 +528,7 @@ public sealed partial class DataDrivenScreenSelectorTests : IDisposable
         ["selectors"] = new JArray(selectors.Select(JObject.Parse)),
     };
 
-    private UIScreenActionContext Context(bool hasMapping = true, bool hasSettings = true) => new()
+    private UIScreenActionContext Context(bool hasMapping = true, bool hasSettings = true, bool readsGamePads = true, bool hasMemory = true) => new()
     {
         ScreenExists = _ => true,
         WorldExists = _ => true,
@@ -357,6 +543,8 @@ public sealed partial class DataDrivenScreenSelectorTests : IDisposable
         IsFadeRunning = () => _isFadeRunning,
         HasUIInputMapping = hasMapping,
         UserSettings = hasSettings ? _settings : null,
+        Memory = hasMemory ? _memory : null,
+        IsGamePadConnected = readsGamePads ? _gamePads.Contains : null,
     };
 
     private DataDrivenScreen Build(JObject envelope, UIScreenActionContext context = null)

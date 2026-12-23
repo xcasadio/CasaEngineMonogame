@@ -39,13 +39,13 @@ Un `.uiscreen` décrit le comportement d'un écran sans code. Ses commandes sont
 
 5. **Valider lance la commande de l'option choisie.** C'est ce qui remplace une condition dans une liste d'actions. Sans `command` sur l'option, le `CommandName` du bouton garde son effet. Un bouton avec les deux est refusé au chargement.
 
-6. **`available_when` n'a qu'une condition : `gamepad_connected`, de 1 à 4.** Elle est relue à chaque image, sans allocation. D'autres conditions s'ajouteront quand un besoin existera.
+6. **`available_when` n'a qu'une condition : `gamepad_connected`, de 1 à 4.** Elle est lue quand le joueur agit (gauche, droite, clic, valider), sans allocation : rien ne la montre à l'écran, la relire à chaque image n'apporterait rien. D'autres conditions s'ajouteront quand un besoin existera.
 
 7. **Une action de réglages finit sa liste, puis donne la main à une commande.** `save_settings` porte `succeeded_command` et `failed_command` ; `reload_settings` porte aussi `not_found_command`. Toutes sont facultatives. L'action doit être la dernière de sa liste : la suite est la commande du résultat, lancée comme une commande de fin d'animation. Un résultat « invalide » ou « erreur disque » lance `failed_command`.
 
 8. **Un message « en cours » n'a pas besoin de nouveauté.** `animate`, `wait_animations`, puis `save_settings` : l'attente bloque déjà les entrées. Le moteur n'impose aucune durée.
 
-9. **`remember_state` garde le focus et les états en mémoire vive.** La clé est l'identifiant de l'asset. Rien n'est écrit sur le disque. La mémoire est vidée quand un projet est chargé. Un élément retrouvé qui ne peut plus prendre le focus laisse la place à `default_focus`.
+9. **`remember_state` garde le focus et les états en mémoire vive.** La clé est l'identifiant de l'asset. Rien n'est écrit sur le disque. La mémoire est vidée quand une session de Play commence dans l'éditeur ; un jeu n'a qu'une session et ne charge qu'un projet. Un élément retrouvé qui ne peut plus prendre le focus laisse la place à `default_focus`.
 
 10. **Un sélecteur suit la valeur active.** Il s'abonne à l'évènement de changement et se désabonne à la fermeture : un rechargement ou un changement venu du code se voit tout de suite.
 

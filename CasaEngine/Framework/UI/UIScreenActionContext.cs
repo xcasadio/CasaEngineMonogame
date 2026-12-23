@@ -81,4 +81,13 @@ public sealed class UIScreenActionContext
     /// fails at load.
     /// </summary>
     public UserSettingsService UserSettings { get; init; }
+
+    /// <summary>
+    /// True when the gamepad of that number, from 1 to 4, is connected. Null when the host reads none: an envelope that asks
+    /// for one then fails at load.
+    /// </summary>
+    public Func<int, bool> IsGamePadConnected { get; init; }
+
+    /// <summary>Where the screens with <c>remember_state</c> keep their state, one per game. Null refuses such a screen.</summary>
+    internal ScreenMemory Memory { get; init; }
 }
