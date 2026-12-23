@@ -58,6 +58,8 @@ Pour l'émetteur par défaut, Fire Loop, Smoke Puff et les deux émetteurs de la
 
 Dans l'inspecteur, la ligne « Start Gradient » perd les boutons Fire, Smoke et Magic (décision de l'auteur du 2026-12-23). Elle garde White, Spark, Ember et Reset, dont l'alpha est non nul à t = 0. « Color Lifetime », construite par le même code, garde tous ses boutons.
 
+Le chemin texte suit la même règle (décision de l'auteur du 2026-12-23). `particle.set_property` et `--set-particle-property` passent tous deux par l'inspecteur (`ParticleAssetInspectorPanel.cs:1848-1852`) : le refus s'y écrit une seule fois. Il vaut pour la clé `startgradient` et ses synonymes `startcolorgradient` et `startcolorpreset`, et pour `fire`, `smoke`, `magic` et `magicblue`. Le message nomme la valeur, dit qu'elle est transparente à la naissance et renvoie à `colorlifetime`. Rien n'est modifié ni ajouté à l'historique.
+
 ### 6. Un corps par cellule cassable
 
 Dans `RebuildCollisionChunkForType`, une cellule `IsBreakable` sans volume propre crée son corps d'une cellule au lieu de rejoindre la grille à fusionner. La surcharge existante `CreateCollisionObject(layerIndex, Rectangle, collisionType)` est appelée avec un rectangle d'une cellule : son gestionnaire connaît alors la bonne cellule. Les cellules non cassables fusionnent comme avant.
@@ -83,6 +85,4 @@ Aucune donnée à migrer. Chaque groupe s'annule seul. Un effet de particules d�
 
 ## Open Questions
 
-P1 (boutons de « Start Gradient ») a été tranchée par l'auteur le 2026-12-23 : décision 5.
-
-- **P2. La même valeur par le texte.** `particle.set_property` et `--set-particle-property` acceptent encore `startgradient=fire`, `smoke` ou `magic` (`ParticleAssetInspectorPanel.cs:1848-1852`, `EditorRemoteParticleCommands.cs:74`), et posent le même dégradé invisible. La réponse de l'auteur parle des boutons de « Start Gradient » et ne dit rien de ce chemin. Proposé : refuser ces trois valeurs avec un message qui renvoie à `colorlifetime`. Ne bloque aucune tâche ; sans réponse, ce chemin ne change pas.
+Aucune. P1 (boutons de « Start Gradient ») et P2 (mêmes valeurs par le texte) ont été tranchées par l'auteur le 2026-12-23 : décision 5.

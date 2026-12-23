@@ -20,17 +20,18 @@ L'ordre est imposé : 1.1, 1.2, 1.3, puis 2.1.
   - Fichiers : `SceneComponent.cs`.
   - Tests, même classe : enfant à 90° sous un parent non tourné ; parent et enfant tournés sur deux axes ; égalité avec la rotation de `WorldMatrixNoScale` ; écrire puis relire ; norme 1 ; `Forward` et `Up`. Un test de `LightComponent.Direction` pour un spot enfant. Un test du gizmo : capturer puis rétablir l'instantané d'un déplacement laisse la rotation locale.
   - Docs : `docs/engine/world-and-entities.md:276`, `docs/architecture/world-editing.md:256`, `docs/engine/oriented-sprites.md:14`, `cutscene_commandes_sequentielles_async_coroutine.md:336`.
-- [ ] ⏳ 1.3 S02-D2 : lire et écrire la position par la matrice (décisions 3 et 4). **Attend la réponse à P4.** Commit : `fix(scene): read and write the world position through the parent matrix`.
-  - Fichiers : `SceneComponent.cs`, commentaire de `World.ApplyEntityShift` (`World.cs:536`), et les lecteurs de physique selon P4.
-  - Tests, même classe : lumière à 10 en x sous un parent en (100, 0, 0) tourné de 90°, lue en (100, 10, 0) ; parent d'échelle 3, enfant à 10 lu à 30, comme la translation de `WorldMatrixWithScale` ; parent d'échelle nulle, écriture sans effet et sans valeur non finie ; la pose audio et un corps créé par `WorldMatrixNoScale` ne changent pas ; les lecteurs de physique selon P4 ; écrire puis relire ; même valeur avec et sans interpolation de rendu ; aucune allocation. Verts sans changement : `WorldEntityShiftTests`, `RenderInterpolationTransformTests`, `StaticSpriteWorldTransformTests`, `PerspectiveCameraComponentTests`, `Camera2dComponentTests`.
-  - Docs : `docs/engine/world-and-entities.md:254, 276` (dont la limite de `Scale`), `docs/engine/perspective-camera-component.md:15` ; chercher une entité enfant dans `docs/tutorials/`.
+- [ ] ⏳ 1.3 S02-D2 : lire et écrire la position par la matrice (décisions 3 et 4). Commit : `fix(scene): read and write the world position through the parent matrix`.
+  - Fichiers : `SceneComponent.cs`, commentaire de `World.ApplyEntityShift` (`World.cs:536`). Les collisions qui lisent `Position` suivent sans changement de code.
+  - Tests, même classe : lumière à 10 en x sous un parent en (100, 0, 0) tourné de 90°, lue en (100, 10, 0) ; parent d'échelle 3, enfant à 10 lu à 30, comme la translation de `WorldMatrixWithScale` ; parent d'échelle nulle, écriture sans effet et sans valeur non finie ; la pose audio et un corps créé par `WorldMatrixNoScale` ne changent pas ; écrire puis relire ; même valeur avec et sans interpolation de rendu ; aucune allocation. Verts sans changement : `WorldEntityShiftTests`, `RenderInterpolationTransformTests`, `StaticSpriteWorldTransformTests`, `PerspectiveCameraComponentTests`, `Camera2dComponentTests`.
+  - Test des collisions sous un parent mis à l'échelle, nouveau `CasaEngine.Tests/Physics/ScaledParentCollisionTests.cs` : enfant à 10 en x sous un parent à l'origine d'échelle 3 ; le corps d'un `StaticSpriteComponent`, le solide de `SolidRegistry`, la région de `GroundRegionSystem` et le personnage de `CharacterControllerComponent` sont à 30, comme le dessin ; le corps d'un `CollisionComponent` et celui d'un `AnimatedSpriteComponent` restent à 10 (limite connue) ; un personnage qui se déplace ne saute pas à la première mise à jour.
+  - Docs : `docs/engine/world-and-entities.md:254, 276` (dont la limite de `Scale` et celle du son et des corps sous un parent mis à l'échelle), `docs/engine/physics-and-collision.md` et `docs/engine/audio-system.md` pour la même limite, `docs/engine/perspective-camera-component.md:15` ; chercher une entité enfant dans `docs/tutorials/`.
 
 ## 2. Corps dynamique d'une entité enfant
 
 - [ ] ⏳ 2.1 S15-D34 : piloter le corps en coordonnées monde (décision 5). Commit : `fix(physics): drive a dynamic body of a child entity in world space`.
   - Fichiers : `PhysicsBaseComponent.cs`.
   - Tests, nouveau `CasaEngine.Tests/Physics/ChildEntityDynamicBodyTests.cs` : entité enfant sous un parent déplacé puis tourné, après plusieurs pas `WorldMatrixNoScale` du composant est la pose du corps ; le parent ne bouge pas ; parent déplacé en cours de simulation, l'enfant reste où la simulation le met ; entité de premier niveau sans décalage, mêmes valeurs qu'avant ; corps décalé d'une entité de premier niveau et d'une entité enfant, la racine ne saute pas et le décalage reste constant ; composant physique d'échelle 12, comme dans RPGDemo ; aucune allocation dans `Update`. Verts sans changement : `EntityShiftPhysicsTests`, `CollisionComponentLifecycleTests`, `PhysicsComponentReentryTests`, `BepuDynamicsTests`.
-  - ADR « A dynamic body of a child entity is driven in world coordinates » (`Proposed`), index.
+  - ADR « A dynamic body of a child entity is driven in world coordinates » (`Proposed`), index. Il cite la limite connue de la décision 3.
   - Docs : `docs/engine/physics-and-collision.md:258`, `docs/architecture/physics-and-collision.md:137`, `docs/engine/collision-2d-3d-architecture.md:61`.
 
 ## 3. Vérifications avant la fusion
@@ -70,7 +71,7 @@ Dans chaque tâche :
 |---|---|---|
 | 1.1 | Relevé des lecteurs ; tests de `SceneComponent` ; tests des deux copies ; texte de l'ADR et doc | Les trois fichiers de composition changent ensemble, par un seul worker |
 | 1.2 | Tests de composant ; tests de lumière et de gizmo ; doc | `SceneComponent.cs` : un seul worker |
-| 1.3 | Tests ; doc et recherche dans les tutoriels | `SceneComponent.cs`, puis les lecteurs de physique selon P4 |
+| 1.3 | Tests de composant ; tests de collision ; doc et recherche dans les tutoriels | `SceneComponent.cs` : un seul worker |
 | 2.1 | Tests ; code ; texte de l'ADR et doc | - |
 | 3.1 | Rien : un seul éditeur, des gestes qui se suivent | - |
 | 3.2 | Comparaison des captures déjà prises | Les lancements, un par un |
@@ -86,7 +87,7 @@ Peut avancer à part, sans toucher au code :
 
 ## Points ouverts
 
-- P3 (dossiers des jeux externes) bloque 3.3, donc la fusion. P4 (code de physique qui lit `Position`) bloque 1.3. Texte : `design.md`, Open Questions. P1 et P2 ont été tranchées le 2026-12-23.
+- P3 (dossiers des jeux externes) bloque 3.3, donc la fusion. Texte : `design.md`, Open Questions. P1, P2 et P4 ont été tranchées le 2026-12-23.
 
 ## Workflow follow-up
 

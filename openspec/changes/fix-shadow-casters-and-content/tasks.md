@@ -32,10 +32,11 @@ Les trois groupes sont indépendants.
   - Fichiers : `ParticleSystemDemo.cs` (289, 376).
   - Test : pas de test unitaire, la démo construit ses émetteurs dans une scène ; lancer `ParticleSystemDemo` et comparer une capture avant et après.
   - Docs : la page des démos, si elle signale le défaut.
-- [ ] ⏳ 2.3 S19-D17 : retirer Fire, Smoke et Magic de « Start Gradient » (décision 5). Commit : `fix(editor): remove the invisible presets from the start gradient row`.
-  - Fichiers : `ParticleAssetInspectorPanel.cs` (`AddGradientRow`, `CreateGradientEditor`).
+- [ ] ⏳ 2.3 S19-D17 : retirer Fire, Smoke et Magic de « Start Gradient », boutons et valeurs texte (décision 5). Commit : `fix(editor): refuse the invisible presets as a start gradient`.
+  - Fichiers : `ParticleAssetInspectorPanel.cs` (`AddGradientRow`, `CreateGradientEditor`, `TryApplyGradientPreset`).
   - Test, dans `ParticleAssetInspectorPanelTests` : la ligne « Start Gradient » n'a plus ces trois boutons et garde White, Spark, Ember et Reset ; « Color Lifetime » les a tous.
-  - Docs : `docs/editor/particles-editor.md`, `docs/tutorials/particles.md` si elle fait cliquer un de ces boutons.
+  - Test, dans `EditorRemoteParticleCommandsTests` : `particle.set_property` refuse `fire`, `smoke`, `magic` et `magicblue` pour `startgradient` et ses deux synonymes, avec un message qui cite `colorlifetime` ; l'asset et l'historique ne changent pas ; `spark`, `ember`, `white` et une couleur restent acceptés ; `colorlifetime=fire` aussi (test existant). `--set-particle-property` passe par la même commande.
+  - Docs : `docs/editor/particles-editor.md`, `docs/editor/editor-remote-control.md:128, 202, 218`, `docs/tutorials/particles.md` si elle fait cliquer un de ces boutons.
 
 ## 3. Tuiles cassables
 
@@ -68,7 +69,7 @@ Dans chaque tâche :
 | 1.3 | Scène de la démo ; doc | Les mesures avant et après, seules sur la machine |
 | 2.1 | Tests ; extraction puis correction ; doc | Extraire avant de corriger |
 | 2.2 | Rien d'utile : deux lignes et une capture | - |
-| 2.3 | Test ; code ; doc | - |
+| 2.3 | Tests des boutons ; tests de la commande ; doc | `ParticleAssetInspectorPanel.cs` : un seul worker |
 | 3.1 | Tests ; code ; doc | La vérification dans RPGDemo, à la fin |
 | 4.1 | Relecture du code et des documents | Builds, puis suite complète, seuls sur la machine |
 
@@ -87,7 +88,7 @@ Lots possibles dans des worktrees distincts, sans fichier de code ni de test en 
 
 ## Points ouverts
 
-- P2 (valeurs `fire`, `smoke` et `magic` de `startgradient` par le texte) ne bloque aucune tâche. Texte et proposition : `design.md`, Open Questions. P1 a été tranchée le 2026-12-23.
+Aucun. P1 et P2 ont été tranchées par l'auteur le 2026-12-23 (`design.md`, décision 5).
 
 ## Workflow follow-up
 

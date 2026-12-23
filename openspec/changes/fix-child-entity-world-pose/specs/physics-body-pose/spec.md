@@ -31,3 +31,25 @@ Source : `CasaEngine/Framework/Scene/Entities/Components/PhysicsBaseComponent.cs
 
 - **WHEN** l'entité n'a pas de parent et le composant physique n'a pas de décalage local
 - **THEN** la racine de l'entité prend exactement la pose du corps
+
+### Requirement: Collisions placées sur l'objet dessiné
+
+Le moteur SHALL placer à la position monde du composant, échelle du parent comprise, les corps d'un `StaticSpriteComponent`, les solides, les régions de sol et le contrôleur de personnage.
+
+Source : `CasaEngine/Framework/Scene/Entities/Components/StaticSpriteComponent.cs`, `CasaEngine/Framework/Scene/Solids/SolidRegistry.cs`, `CasaEngine/Framework/Scene/Regions/GroundRegionSystem.cs`, `CasaEngine/Framework/Scene/Entities/Components/CharacterControllerComponent.cs`
+
+#### Scenario: Sprite sous un parent mis à l'échelle
+
+- **WHEN** un `StaticSpriteComponent` avec collision est à 10 en x sous un parent à l'origine, d'échelle 3
+- **THEN** son corps est placé autour de (30, 0, 0), là où le sprite est dessiné
+
+### Requirement: Limite connue des autres corps sous un parent mis à l'échelle
+
+Le moteur SHALL placer les autres corps physiques, dont ceux d'un `CollisionComponent` et d'un `AnimatedSpriteComponent`, par la matrice monde sans échelle. Sous un parent mis à l'échelle, ils ne coïncident donc pas avec l'objet dessiné : cet écart est accepté.
+
+Source : `CasaEngine/Framework/Scene/Entities/Components/PhysicsBaseComponent.cs`, `CasaEngine/Framework/Scene/Entities/Components/AnimatedSpriteComponent.cs`
+
+#### Scenario: CollisionComponent sous un parent mis à l'échelle
+
+- **WHEN** un `CollisionComponent` est à 10 en x sous un parent à l'origine, d'échelle 3
+- **THEN** son corps est en (10, 0, 0), alors que l'objet est dessiné en (30, 0, 0)

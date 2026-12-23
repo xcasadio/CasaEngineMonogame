@@ -14,7 +14,7 @@ Décisions de l'auteur du 2026-12-23 :
 
 - **S10-D15** : une deuxième requête et une liste de casters séparée par vue quand les ombres sont actives, sans allocation par image.
 - **S19-D17** : `StartColor` reste lu à t = 0 ; ce sont les préréglages et la démo qui sont corrigés.
-- **Boutons de dégradé** (S19-D17) : retirer Fire, Smoke et Magic de « Start Gradient » seulement ; « Color Lifetime » les garde.
+- **Dégradé de naissance** (S19-D17) : retirer les boutons Fire, Smoke et Magic de « Start Gradient » seulement ; « Color Lifetime » les garde. `particle.set_property` et `--set-particle-property` refusent aussi ces trois valeurs pour `startgradient`, avec une erreur claire.
 - **S17-D1** : un corps par cellule cassable ; un coup large peut en couper plusieurs.
 
 ### Hors périmètre
@@ -38,7 +38,7 @@ Aucune.
 ## Impact
 
 - **Runtime** : `World.cs`, `Entity.cs`, `SceneComponent.cs`, `StaticModelSubMeshComponent.cs`, `SkinnedMeshComponent.cs`, `StaticMeshRendererComponent.cs`, `SkinnedMeshRendererComponent.cs`, `ForwardRenderPipeline.cs`, `ShadowPass.cs`, `TileMapComponent.cs`.
-- **Éditeur** : `GameEditor.cs` (préréglages, extraits dans une classe testable), `ParticleAssetInspectorPanel.cs` (boutons de « Start Gradient »).
+- **Éditeur** : `GameEditor.cs` (préréglages, extraits dans une classe testable), `ParticleAssetInspectorPanel.cs` (boutons et valeurs texte de « Start Gradient »). Une commande ou un script qui pose `startgradient=fire` reçoit désormais une erreur.
 - **Démo** : `ParticleSystemDemo.cs`.
 - **API et formats** : aucune signature publique ni aucun format ne change.
 - **Performance** : une requête de plus et davantage de casters dessinés par vue, seulement avec les ombres actives ; plus de corps statiques sur une carte à tuiles cassables.
@@ -48,7 +48,7 @@ Aucune.
 ## Documentation Impact
 
 - **Engine** : `render-pipeline.md:206`, `shadow-settings.md`, `particles.md:9, 208-209`, `tilemaps.md:38, 210`.
-- **Editor** : `particles-editor.md:191`.
+- **Editor** : `particles-editor.md:191`, `editor-remote-control.md:128, 202, 218`.
 - **Architecture** : `render-pipeline.md:158, 225, 280`, `models.md:82-83`, `tilemaps.md:139-141`, `particles.md` si elle décrit le défaut.
 - **Tutorials** : `particles.md:134-138` ; `tile-map.md` à relire.
 - **ADR** : un, pour la liste de casters séparée (architecture de rendu).

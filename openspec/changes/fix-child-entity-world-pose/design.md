@@ -38,7 +38,15 @@ Lecture : `parent.Orientation * LocalOrientation`, l'ordre de quaternions qui co
 
 Sans parent, lecture et écriture directes de `LocalPosition` : même coût et mêmes bits qu'aujourd'hui. Avec parent, la lecture est la translation de `WorldMatrixWithScale`, et l'écriture passe par l'inverse de la matrice avec échelle du parent (décision de l'auteur du 2026-12-23) : la position est là où l'objet est dessiné. La branche d'interpolation, qui lit aujourd'hui la matrice sans échelle, prend la même. Sous un parent d'échelle nulle, la matrice n'a pas d'inverse : l'écriture laisse la position locale inchangée.
 
-Le son (`AudioScenePose`) et les corps créés ou placés par `WorldMatrixNoScale` gardent cette matrice. Sous un parent mis à l'échelle, ils restent donc ailleurs que l'objet dessiné, comme aujourd'hui. Le code de physique qui lit `Position`, et non la matrice, est le point ouvert P4.
+Le son (`AudioScenePose`) et les corps créés ou placés par `WorldMatrixNoScale` gardent cette matrice. Sous un parent mis à l'échelle, ils restent donc ailleurs que l'objet dessiné, comme aujourd'hui. C'est une limite connue, acceptée par l'auteur le 2026-12-23, et écrite dans la documentation et dans l'ADR.
+
+Les collisions qui lisent `Position`, et non la matrice, suivent l'objet dessiné, donc l'échelle du parent (décision de l'auteur du même jour), sans changement dans leur code :
+
+- les corps d'un `StaticSpriteComponent` (`:352`, `:627`, par `SpriteCollisionHelper.UpdateBodyTransformation`) ;
+- `SolidRegistry` (`:95, 237, 256, 327`) et `GroundRegionSystem` (`:206`) ;
+- `CharacterControllerComponent` et `CharacterMotionSystem`.
+
+Conséquences sous un parent mis à l'échelle : les corps d'un `AnimatedSpriteComponent`, qui lisent `WorldMatrixNoScale`, ne sont pas au même endroit que ceux d'un `StaticSpriteComponent` ; et un personnage se déplace là où il est dessiné, alors que le corps de son `CollisionComponent` reste placé sans l'échelle.
 
 Aucune allocation : tout reste en types valeur.
 
@@ -134,6 +142,7 @@ Une scène d'éditeur couvre ce que les exemples ne montrent pas (tâche 3.1). `
 
 ## Risks / Trade-offs
 
+- [Sous un parent mis à l'échelle, son et corps placés par `WorldMatrixNoScale` décalés de l'objet dessiné] → limite acceptée par l'auteur, documentée ; ne pas mettre à l'échelle le parent d'une entité à corps physique ou à source sonore.
 - [Un jeu externe compense à la main] → tâche 3.3, en lecture seule, avant la fusion ; la correction se fait dans le jeu.
 - [Un lecteur oublié] → la liste ci-dessus vient des références sémantiques ; la tâche 1.1 la rejoue sur le `main` du jour et la complète.
 - [Coût : une matrice au lieu d'une addition] → seulement avec un parent ; test sans allocation, et le chemin sans parent est inchangé.
@@ -147,11 +156,6 @@ Fusion en une fois, après les tâches 3.1 à 3.3. Retour arrière : annuler les
 
 ## Open Questions
 
-P1 (échelle du parent) et P2 (corps décalé d'une entité sans parent) ont été tranchées par l'auteur le 2026-12-23 : décisions 3 et 5.
+P1 (échelle du parent), P2 (corps décalé d'une entité sans parent) et P4 (collisions qui lisent `Position`) ont été tranchées par l'auteur le 2026-12-23 : décisions 3 et 5.
 
 - **P3. Dossiers des jeux externes.** À demander à l'auteur au moment de la tâche 3.3. Bloque 3.3 et la fusion.
-- **P4. Le code de physique qui lit `Position`.** L'auteur a décidé que la position suit l'échelle du parent **et** que la physique garde sa matrice actuelle, sans l'échelle. Or une partie de la physique ne lit pas cette matrice, mais `Position` :
-  - les corps d'un `StaticSpriteComponent` (`:352`, `:627`, par `SpriteCollisionHelper.UpdateBodyTransformation`), alors que ceux d'un `AnimatedSpriteComponent` lisent `WorldMatrixNoScale` ;
-  - `SolidRegistry` (`:95, 237, 256, 327`), `GroundRegionSystem`, `CharacterControllerComponent` et `CharacterMotionSystem`.
-
-  Sous un parent mis à l'échelle, ces lecteurs suivraient l'échelle avec la correction, ce que la deuxième moitié de la réponse semble exclure. Deux lectures possibles : les laisser suivre `Position`, donc l'objet dessiné ; ou leur faire lire la translation de `WorldMatrixNoScale`, comme les autres corps. Sans parent mis à l'échelle, les deux donnent le même résultat. À trancher par l'auteur avant la tâche 1.3.

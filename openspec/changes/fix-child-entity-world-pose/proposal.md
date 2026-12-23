@@ -21,7 +21,7 @@ Décisions de l'auteur du 2026-12-23 :
 
 - **La pose monde suit les matrices.** Le test qui fige le double parent change. Un nouvel ADR remplace ce que l'ADR-0064 en dit.
 - **Un corps dynamique d'une entité enfant est piloté en coordonnées monde.**
-- **La position d'un enfant tient compte de l'échelle du parent.** Le son et la physique gardent leur matrice actuelle, sans l'échelle.
+- **La position d'un enfant tient compte de l'échelle du parent.** Les collisions qui lisent `Position` (`StaticSpriteComponent`, `SolidRegistry`, `GroundRegionSystem`, contrôleur de personnage) suivent donc l'objet dessiné. Le son et les autres corps physiques gardent leur matrice actuelle, sans l'échelle ; l'écart qui demeure pour eux sous un parent mis à l'échelle est accepté.
 - **Le corps dynamique décalé de sa racine est corrigé aussi pour une entité sans parent.**
 - **Aucun mode ni option de compatibilité.** Si un jeu compense à la main la mauvaise position des enfants, « ce n'est pas voulu ». Une compensation trouvée dans un jeu est une erreur à corriger dans ce jeu, dans son propre dépôt, et seulement avec l'accord de l'auteur. Rien n'établit qu'aucun jeu ne compense : une tâche en lecture seule le vérifie avant la fusion.
 
