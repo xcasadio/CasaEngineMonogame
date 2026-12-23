@@ -490,6 +490,9 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         Translucent = element.ContainsKey("translucent") && ReadTranslucent(element["translucent"]);
         ColorScale = element.ContainsKey("color_scale") ? ReadColorScale(element["color_scale"]) : 1f;
         ScreenTexelSnap = element.ContainsKey("screen_texel_snap") && ReadScreenTexelSnap(element["screen_texel_snap"]);
+        OrientationMode = element.ContainsKey("orientation_mode")
+            ? SpriteOrientation.ReadMode(element["orientation_mode"], nameof(StaticSpriteComponent), Array.FindAll(Enum.GetValues<SpriteOrientationMode>(), IsSupportedOrientationMode))
+            : SpriteOrientationMode.World;
     }
 
     private static bool ReadScreenTexelSnap(JToken token)

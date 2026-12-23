@@ -559,6 +559,12 @@ internal static class EditorEntityJsonSerializer
         node.Add("color", colorNode);
         node.Add("sprite_effect", component.SpriteEffect.ConvertToString());
 
+        // Written only when it differs from the default.
+        if (component.OrientationMode != SpriteOrientationMode.Planar)
+        {
+            node.Add("orientation_mode", component.OrientationMode.ToString());
+        }
+
         var animationsArray = new JArray();
         foreach (var animationAssetId in component.AnimationAssetIds)
         {
@@ -605,6 +611,11 @@ internal static class EditorEntityJsonSerializer
         if (component.ScreenTexelSnap)
         {
             node.Add("screen_texel_snap", true);
+        }
+
+        if (component.OrientationMode != SpriteOrientationMode.World)
+        {
+            node.Add("orientation_mode", component.OrientationMode.ToString());
         }
     }
 

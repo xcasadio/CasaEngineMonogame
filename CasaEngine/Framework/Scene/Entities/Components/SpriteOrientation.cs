@@ -1,5 +1,6 @@
 using CasaEngine.Framework.Rendering;
 using Microsoft.Xna.Framework;
+using Newtonsoft.Json.Linq;
 
 namespace CasaEngine.Framework.Scene.Entities.Components;
 
@@ -12,6 +13,26 @@ internal static class SpriteOrientation
     public static bool FacesCamera(SpriteOrientationMode mode)
     {
         return mode is SpriteOrientationMode.FaceCamera or SpriteOrientationMode.FaceCameraUpright;
+    }
+
+    /// <summary>Reads the 'orientation_mode' of a component: the exact name of one of <paramref name="supportedModes"/>.</summary>
+    /// <exception cref="InvalidDataException">The value is anything else.</exception>
+    public static SpriteOrientationMode ReadMode(JToken token, string componentName, SpriteOrientationMode[] supportedModes)
+    {
+        if (token.Type == JTokenType.String)
+        {
+            var name = token.Value<string>();
+            foreach (var mode in supportedModes)
+            {
+                if (string.Equals(mode.ToString(), name, StringComparison.Ordinal))
+                {
+                    return mode;
+                }
+            }
+        }
+
+        throw new InvalidDataException(
+            $"{componentName}: invalid 'orientation_mode' {token.ToString(Newtonsoft.Json.Formatting.None)}: expected one of {string.Join(", ", supportedModes)}.");
     }
 
     /// <summary>

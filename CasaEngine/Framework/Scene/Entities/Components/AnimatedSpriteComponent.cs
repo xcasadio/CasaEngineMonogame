@@ -1144,6 +1144,9 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
 
         Color = element["color"].GetColor();
         SpriteEffect = element["sprite_effect"].GetEnum<SpriteEffects>();
+        OrientationMode = element.ContainsKey("orientation_mode")
+            ? SpriteOrientation.ReadMode(element["orientation_mode"], nameof(AnimatedSpriteComponent), Enum.GetValues<SpriteOrientationMode>())
+            : SpriteOrientationMode.Planar;
 
         foreach (var animationNode in element["animations"])
         {

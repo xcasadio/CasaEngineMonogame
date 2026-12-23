@@ -33,7 +33,8 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
 
 ## 3. Format et éditeur
 
-- [ ] ⏳ 3.1 Lire et écrire `orientation_mode`, et le montrer dans l'inspecteur. Validation : tests d'aller-retour, de valeur par défaut non écrite, de valeur inconnue et de `Planar` refusé sur un sprite statique ; test d'annulation dans l'inspecteur ; builds moteur et éditeur.
+- [x] ✅ 3.1 Lire et écrire `orientation_mode`, et le montrer dans l'inspecteur. Validation : tests d'aller-retour, de valeur par défaut non écrite, de valeur inconnue et de `Planar` refusé sur un sprite statique ; test d'annulation dans l'inspecteur ; builds moteur et éditeur.
+  - Clé écrite seulement si elle diffère du défaut, lue par `SpriteOrientation.ReadMode`. L'inspecteur générique montre déjà la propriété ; pour un sprite statique, une liste propre (`StaticSpriteOrientationValueEditor`) ne propose pas `Planar`. La commande distante refuse `Planar` par le setter, mais son type décrit encore les quatre noms. 166 tests ciblés passent ; contrôles négatifs (défaut toujours écrit, `Planar` lu sur un sprite statique, liste générique) : 3 rouges. Les deux solutions se construisent sans erreur.
 
 ## 4. Sample et documentation
 
