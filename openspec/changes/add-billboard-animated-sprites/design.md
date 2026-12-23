@@ -57,6 +57,11 @@ Le rendu reçoit des surcharges ajoutées, pas de surcharge modifiée :
 
 Pour chaque partie, la matrice est : rotation et position de la partie, puis échelle, puis plan du sprite.
 
+Précisions trouvées en lisant le code (2026-12-23) :
+
+- Le dessin actuel tourne l'image autour de son centre, pas de son origine. Les nouvelles surcharges reçoivent donc la position et la rotation de la partie, et appliquent la même règle, pour qu'une partie garde la même place dans les quatre modes.
+- Le shader de `DrawPsxQuad` suppose une projection orthographique : il lit le nombre de pixels par unité dans la projection. Avec une caméra perspective, il lirait de mauvais texels. Le quadrilatère 3D passe donc par le shader normal des sprites. Il est dessiné des deux côtés, car des coins en miroir inversent le sens de la face.
+
 ### 4. Tri et profondeur des parties
 
 Dans un plan tourné, chaque partie a son propre Z : le tri actuel mélangerait les parties. Toutes les parties d'un sprite partagent donc le Z du composant comme valeur de tri ; `DrawOrder` et l'ordre d'envoi décident ensuite.

@@ -17,7 +17,8 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
 
 ## 2. Rendu
 
-- [ ] ⏳ 2.1 Ajouter à `SpriteRendererComponent` les surcharges de la décision 3 : sprite avec matrice, retournement et tri explicite, et quadrilatère à coins 3D. Validation : tests des coins envoyés, des retournements et du tri ; tests existants inchangés et verts.
+- [x] ✅ 2.1 Ajouter à `SpriteRendererComponent` les surcharges de la décision 3 : sprite avec matrice, retournement et tri explicite, et quadrilatère à coins 3D. Validation : tests des coins envoyés, des retournements et du tri ; tests existants inchangés et verts.
+  - Fait. Surcharges ajoutées : `DrawSprite(sprite, position, rotation, effets, matrice, …)` avec Z de tri ou clé, et `DrawQuad` (quatre coins 3D) avec Z de tri ou clé. Le Z de tri est un champ de l'entrée (`SortZ`), égal au Z de la matrice pour tous les appels existants. 303 tests ciblés verts, tests existants non modifiés ; contrôle négatif : tri par le Z de la matrice, test rouge. Écart au design : voir décision 3.
 - [ ] ⏳ 2.2 Dessiner `AnimatedSpriteComponent` dans les trois nouveaux modes, avec le tri et la profondeur de la décision 4. Validation :
   - tests des parties tournées, retournées et à coins, avec et sans `DepthSortable2DComponent` ;
   - test sur carte graphique, sur le modèle de `OrientedSpriteGpuTests` : l'ordre des parties est stable sur un tour complet, à courte et à longue distance ;
