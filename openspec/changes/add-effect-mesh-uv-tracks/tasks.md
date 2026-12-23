@@ -1,0 +1,44 @@
+# Tasks
+
+> Règle de l'auteur : « Toutes decission doit suivre cette regle : il faut implementer le jeu et les featurs comme si on le faisait dans un moteur de jeu moderne (unity, unreal, godot). On ne recréé pas le fonctionnement de la PSX et on ne rajoutes pas d'exception de feature qui ne sont pas dites 'moderne' dans le moteur et on ne contourne pas le features du moteur dans la DLL gameplay. »
+
+Une tâche = un commit qui met aussi ce fichier à jour. Statuts : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done, ⚠️ Blocked. Branche : `xcasadio/effect-uv-tracks`. Plan à approuver par le coordinateur, sous le mandat de l'auteur du 2026-12-23. Aucun code avant sa réponse.
+
+Builds : `dotnet build -m:4` de `CasaEngine.MonoGame.sln` et de `CasaEngine.Editor.MonoGame.sln`. Tests ciblés seulement, sans autre `testhost` de CasaEngine, MGUI ou Alundra en cours. La suite complète se lance une seule fois, sur la branche commune `ce-union`, par le coordinateur.
+
+## 1. Moteur
+
+- [ ] ⏳ 1.1 Ajouter la sorte `Vector2`, les propriétés `uv_offset` et `uv_scale`, la version 11 et leur lecture, écriture et refus (design, décisions 1, 2, 4 et 6). Validation :
+  - tests de `EffectTrack` : interpolation, saut, paramètre et bornes sur deux axes ;
+  - tests de format : aller-retour à l'octet près, version 11 seulement si une piste existe, clé mal formée, version 10 refusée, les quatre types d'élément ;
+  - les `.vfx` de `Projects/` gardent leurs octets (`VisualEffectTrailFormatTests`) ;
+  - build de `CasaEngine.MonoGame.sln`, tests `CasaEngine.Tests.Effects` verts.
+- [ ] ⏳ 1.2 Jouer les pistes et les combiner avec `flipbook` (design, décisions 3 et 5). Validation :
+  - tests par pas et sur le temps du monde : défilement, sauts à rythme variable, une seule piste, case et pistes ensemble, élément qui commence après le début de l'effet ;
+  - même résultat pour des avances différentes ; valeur dessinée par pas sur l'horloge de rendu ; aucune allocation sur 200 pas ;
+  - test GPU : une zone de planche choisie par les pistes a les pixels attendus, sans autre test graphique en cours ;
+  - contrôle négatif : l'ordre inverse, case puis pistes, fait échouer le test de combinaison ;
+  - build de `CasaEngine.MonoGame.sln` et tests ciblés verts.
+
+## 2. Éditeur et exemple
+
+- [ ] ⏳ 2.1 Éditer les deux pistes dans l'éditeur d'effets (design, décision 7). Validation : tests d'édition et d'inspecteur (pistes proposées, première clé, deux champs, six décimales, annuler, rétablir), aperçu testé ; build de `CasaEngine.Editor.MonoGame.sln`.
+- [ ] ⏳ 2.2 Ajouter `Effects/MeshUvTracks.vfx` à `Projects/SkinnedAnimationSample`, écrit par `Tools/generate-mesh-motion-sample.py`, avec la carte numérotée existante : une carte qui glisse sur sa planche, une carte qui saute à rythme variable, une carte avec `flipbook` et zoom dans la case. Validation : une seconde exécution du script ne change rien ; test d'octets étendu ; aperçu de l'éditeur capturé et regardé. La tâche reste 🧪 tant que l'auteur ne l'a pas vue.
+
+## 3. Documentation
+
+- [ ] ⏳ 3.1 Mettre à jour les documents de « Documentation Impact » et écrire l'ADR (skill `adr`, statut `Proposed`, premier numéro libre sur toutes les branches). Validation : liens, ancres et en-têtes des fichiers modifiés vérifiés par un contrôle ciblé, noté ici.
+
+## 4. Fin
+
+- [ ] ⏳ 4.1 Lancer les deux builds, les tests ciblés des effets et de leur éditeur, puis `openspec validate --all --strict`. Relire le diff complet. Validation : sorties notées ici.
+
+## Points ouverts
+
+- Questions 1 à 3 de `proposal.md`, chacune avec une recommandation.
+
+## Workflow follow-up
+
+- Suite complète et `Tools/check-docs.sh --strict` : sur la branche commune, par le coordinateur.
+- Relecture indépendante du changement : au coordinateur de la lancer ; ce travail se fait sans sous-agent.
+- `add-effect-mesh-vertex-tracks` n'est pas commencé : il attend une mesure du jeu.
