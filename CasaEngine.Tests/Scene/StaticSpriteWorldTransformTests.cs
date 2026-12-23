@@ -625,7 +625,7 @@ public sealed class StaticSpriteWorldTransformTests : IDisposable
         var quad = Matrix.CreateScale(64f, 48f, 1f);
         Matrix drawn = default;
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         for (int index = 0; index < 200; index++)
         {
             plate.Submit(Rectangle.Empty);
