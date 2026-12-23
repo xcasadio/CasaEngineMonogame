@@ -16,6 +16,9 @@ public class InputComponent : GameComponent
     private readonly AxisManager _axisManager = new();
     public InputMappingManager InputMappingManager { get; } = new();
 
+    /// <summary>The gameplay actions of each player (ADR-0398), read by <see cref="PlayerInput"/> before the shared list.</summary>
+    public PlayerInputMappings PlayerInputMappings { get; }
+
     public MouseManager MouseManager { get; } = new();
     public KeyboardManager KeyboardManager { get; } = new();
     public GamePadManager GamePadManager { get; } = new();
@@ -34,6 +37,8 @@ public class InputComponent : GameComponent
         {
             throw new ArgumentNullException(nameof(game));
         }
+
+        PlayerInputMappings = new PlayerInputMappings(InputMappingManager);
 
         Game.Components.Add(this);
 
@@ -102,6 +107,7 @@ public class InputComponent : GameComponent
 
         _axisManager.Update(KeyboardManager, MouseManager, GamePadManager, elapsedTime);
         InputMappingManager.Update(KeyboardManager, MouseManager, GamePadManager);
+        PlayerInputMappings.Update(KeyboardManager, MouseManager, GamePadManager);
 
         base.Update(gameTime);
     }

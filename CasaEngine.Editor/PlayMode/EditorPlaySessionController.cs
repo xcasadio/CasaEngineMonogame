@@ -46,6 +46,12 @@ internal sealed class EditorPlaySessionController : IEditorPlaySessionController
             return false;
         }
 
+        // Before anything changes: a project that names a mapping it does not have refuses the session.
+        if (game.InputComponent != null)
+        {
+            game.LoadPlayerInputMappings();
+        }
+
         var playWorld = EditorWorldPlaySnapshot.CreatePlayWorld(editWorld);
         _editWorld = editWorld;
         _playWorld = playWorld;
@@ -83,6 +89,7 @@ internal sealed class EditorPlaySessionController : IEditorPlaySessionController
                     game.AudioSystemComponent.Service.OutputMode = AudioOutputMode.Stereo;
                 }
 
+                game.InputComponent?.PlayerInputMappings.Clear();
                 game.GameManager.TimeScale = 1f;
                 game.ExecutionPolicy = GameplayExecutionPolicies.EditorPreview;
             }

@@ -68,6 +68,14 @@ public class ProjectSettings
     public string UIInputMapping { get; set; } = string.Empty;
 
     /// <summary>
+    /// Optional id or name of the <c>.buttonsMapping</c> asset that holds the gameplay actions (ADR-0398). The engine gives a
+    /// copy to each player, read on the gamepad of that player. Empty: the actions are the ones code adds to the shared list.
+    /// No user interface, edited directly in the project file.
+    /// </summary>
+    [Category("Gameplay")]
+    public string PlayerInputMapping { get; set; } = string.Empty;
+
+    /// <summary>
     /// Optional id or name of the <c>.userSettings</c> asset that declares the settings of the player (ADR-0396). Empty: the
     /// game has none, and no settings file is read. No user interface, edited directly in the project file.
     /// </summary>

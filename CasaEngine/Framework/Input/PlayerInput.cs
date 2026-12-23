@@ -24,6 +24,7 @@ public sealed class PlayerInput
     private readonly GamePadManager _gamePadManager;
     private readonly InputMappingManager _inputMappingManager;
     private readonly Func<InputRouter> _inputRouterAccessor;
+    private readonly PlayerInputMappings _playerInputMappings;
 
     public PlayerInput(PlayerController playerController, InputComponent inputComponent)
         : this(
@@ -32,7 +33,8 @@ public sealed class PlayerInput
             inputComponent.MouseManager,
             inputComponent.GamePadManager,
             inputComponent.InputMappingManager,
-            () => inputComponent.InputRouter)
+            () => inputComponent.InputRouter,
+            inputComponent.PlayerInputMappings)
     {
         ArgumentNullException.ThrowIfNull(playerController);
     }
@@ -43,7 +45,8 @@ public sealed class PlayerInput
         MouseManager mouseManager,
         GamePadManager gamePadManager,
         InputMappingManager inputMappingManager,
-        Func<InputRouter> inputRouterAccessor)
+        Func<InputRouter> inputRouterAccessor,
+        PlayerInputMappings playerInputMappings = null)
     {
         _playerController = playerController;
         _keyboardManager = keyboardManager;
@@ -51,6 +54,7 @@ public sealed class PlayerInput
         _gamePadManager = gamePadManager;
         _inputMappingManager = inputMappingManager;
         _inputRouterAccessor = inputRouterAccessor;
+        _playerInputMappings = playerInputMappings;
     }
 
     private static InputComponent RequireInputComponent(InputComponent inputComponent)
@@ -172,11 +176,26 @@ public sealed class PlayerInput
 
     public Vector2 ThumbStickLeft => IsGamePadAvailable ? GamePadState.ThumbSticks.Left : Vector2.Zero;
 
+    /// <summary>
+    /// The state of an action: the one of this player when the project names a player input mapping that declares it
+    /// (ADR-0398), else the one of the shared <see cref="InputMappingManager"/>.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">Neither declares the action.</exception>
     public Engine.Input.ButtonState GetButtonState(string name)
     {
         if (!IsInputEnabled || !IsKeyboardAvailable && !IsGamePadConnected)
         {
             return new Engine.Input.ButtonState();
+        }
+
+        if (_playerInputMappings != null && _playerInputMappings.TryGet(PlayerIndex, name, out var action))
+        {
+            return new Engine.Input.ButtonState
+            {
+                IsKeyPressed = action.Pressed,
+                IsKeyJustPressed = action.Pressed && !action.PressedPreviousFrame,
+                Value = action.Value
+            };
         }
 
         return _inputMappingManager.GetButtonState(name);

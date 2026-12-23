@@ -6,6 +6,7 @@ using CasaEngine.EditorServices.PlayMode;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Audio;
+using CasaEngine.Framework.Input;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Tests.Application;
@@ -20,6 +21,8 @@ namespace CasaEngine.Tests.Editor;
 /// starts and wakes it when it stops, and <c>GetWorldsToClose</c> chooses the worlds the editor clears when it closes. A game
 /// that never ran stands for the editor runtime: it holds the manager of the current world and nothing else (no GPU).
 /// </summary>
+// Some tests set the global project settings: serialized collection.
+[Collection(ProjectEnvironmentCollection.Name)]
 public class EditorPlaySessionControllerTests
 {
     private sealed class Session
@@ -112,6 +115,54 @@ public class EditorPlaySessionControllerTests
         session.Controller.StopSession();
 
         Assert.Equal(AudioOutputMode.Stereo, service.OutputMode);
+    }
+
+    /// <summary>ADR-0398: the player input mapping of the project is loaded for the session, before anything changes.</summary>
+    [Fact]
+    public void ASessionOfAProjectThatNamesAnUnknownPlayerMapping_IsRefused_AndChangesNothing()
+    {
+        var session = new Session();
+        GiveInput(session);
+        var settings = session.Game.RuntimeContext.ProjectSettings;
+        string previous = settings.PlayerInputMapping;
+        try
+        {
+            settings.PlayerInputMapping = "absent-" + Guid.NewGuid().ToString("N");
+            Assert.Throws<InvalidOperationException>(() => session.Controller.StartSession());
+        }
+        finally
+        {
+            settings.PlayerInputMapping = previous;
+        }
+
+        Assert.False(session.EditWorld.IsAsleep);
+        Assert.Same(session.EditWorld, session.Manager.CurrentWorld);
+        Assert.Null(session.Controller.PlayWorld);
+    }
+
+    [Fact]
+    public void StoppingASession_ForgetsThePlayerMapping()
+    {
+        var session = new Session();
+        var input = GiveInput(session);
+        session.Controller.StartSession();
+        input.PlayerInputMappings.Load(() => new ButtonsMapping());
+
+        session.Controller.StopSession();
+
+        Assert.True(input.PlayerInputMappings.IsEmpty);
+    }
+
+    private static InputComponent GiveInput(Session session)
+    {
+        typeof(Microsoft.Xna.Framework.Game).GetField("_components", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(session.Game, new Microsoft.Xna.Framework.GameComponentCollection());
+        typeof(CasaEngineGame).GetField("<RuntimeContext>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(session.Game, GameSettings.CreateRuntimeContext());
+        var input = new InputComponent(session.Game);
+        typeof(CasaEngineGame).GetField("<InputComponent>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(session.Game, input);
+        return input;
     }
 
     // ---- the worlds to clear when the editor closes ----

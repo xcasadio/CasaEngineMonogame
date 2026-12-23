@@ -35,6 +35,7 @@ public static class ProjectSettingsHelper
         projectSettings.GameplayCsprojName = rootElement["GameplayCsprojName"]?.GetString() ?? string.Empty;
         projectSettings.DialogueScreenAsset = rootElement["DialogueScreenAsset"]?.GetString() ?? string.Empty;
         projectSettings.UIInputMapping = rootElement["UIInputMapping"]?.GetString() ?? string.Empty;
+        projectSettings.PlayerInputMapping = rootElement["PlayerInputMapping"]?.GetString() ?? string.Empty;
         projectSettings.UserSettings = rootElement["UserSettings"]?.GetString() ?? string.Empty;
         projectSettings.ExternalToolsDirectory = rootElement["ExternalToolsDirectory"]?.GetString() ?? projectSettings.ExternalToolsDirectory;
 
@@ -187,6 +188,11 @@ public static class ProjectSettingsHelper
         if (!string.IsNullOrWhiteSpace(settings.UIInputMapping))
         {
             rootElement["UIInputMapping"] = settings.UIInputMapping;
+        }
+
+        if (!string.IsNullOrWhiteSpace(settings.PlayerInputMapping))
+        {
+            rootElement["PlayerInputMapping"] = settings.PlayerInputMapping;
         }
 
         if (!string.IsNullOrWhiteSpace(settings.UserSettings))

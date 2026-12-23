@@ -12,7 +12,8 @@ Toute décision suit cette règle : le jeu et les features s'implémentent comme
 
 ## 1. Touches par joueur
 
-- [ ] ⏳ 1.1 Ajouter la clé de projet `PlayerInputMapping`, la copie par joueur et la lecture par `PlayerInput`. Validation : contrôles ; tests des scénarios « Touches de jeu par joueur », et `PlayerInputTests` sans modification.
+- [x] ✅ 1.1 Ajouter la clé de projet `PlayerInputMapping`, la copie par joueur et la lecture par `PlayerInput`. Validation : contrôles ; tests des scénarios « Touches de jeu par joueur », et `PlayerInputTests` sans modification.
+  - **Fait le 2026-12-23.** `PlayerInputMappings` (dans `InputComponent`) tient une copie par joueur, de 1 à 4 ; `PlayerInput` la lit avant la liste partagée. Précisions apportées au plan : l'éditeur charge les copies au début d'une session Play et les oublie à la fin, sinon un jeu qui nomme cette clé ne marcherait pas en Play ; l'avertissement d'une action présente dans les deux listes sort aussi quand du code l'ajoute après le démarrage. Limite gardée : les touches de clavier d'une action valent pour tous les joueurs, comme avant (le clavier est hors périmètre). Validation : `CasaEngine.Tests` et l'éditeur construits sans erreur ; 278 tests ciblés réussis (dossier `Input`, réglages de projet, session Play), `PlayerInputTests` non modifié ; contrôle négatif : toutes les copies sur la manette 1 et sans avertissement, 8 tests échouent. Les deux solutions entières et la suite complète sont pour la fin du changement.
 
 ## 2. Échange et enregistrement
 
