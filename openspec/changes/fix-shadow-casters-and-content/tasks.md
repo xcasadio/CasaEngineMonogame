@@ -24,7 +24,23 @@ Les trois groupes sont indépendants.
   - Fait le 2026-12-23. Rouge avant le correctif : 5 échecs sur 18 (maillage derrière la caméra en orthographique et en perspective, maillage caché derrière la caméra, depth warp, comptage des casters dans le test sans allocation : 16 attendus, 0 obtenu). Vert après : dossiers `Rendering` et `Scene` plus `AllocationWindowGuard`, 3032/3032 ; `ShadowCasterGpuTests` 2/2 (tests écrits sur le chemin de 1.1, non vus rouges).
   - `ShadowPipelineCoverageTests` : l'assertion sur le texte de `ShadowPass.cs` suit le test `Enabled`, déplacé dans `TryCreateShadowLight`.
   - Décision : ADR-0429 (`Proposed`).
-- [ ] ⏳ 1.3 Montrer et mesurer. Ajouter un caster hors champ à `StaticShadowValidationDemo`, lancer les démos qui activent les ombres (dont `EnvironmentShowcaseDemo` et une démo à maillage skinné), et noter sous la tâche les draw calls et le temps CPU avant et après. Vérifier aussi la vue de l'éditeur, avec des entités cachées. Commit : `feat(demos): show the shadow of an off-screen caster`. Docs : la page des démos si la description change. La tâche reste 🧪 tant que l'auteur n'a pas vu la démo.
+- [ ] 🧪 1.3 Montrer et mesurer. Ajouter un caster hors champ à `StaticShadowValidationDemo`, lancer les démos qui activent les ombres (dont `EnvironmentShowcaseDemo` et une démo à maillage skinné), et noter sous la tâche les draw calls et le temps CPU avant et après. Vérifier aussi la vue de l'éditeur, avec des entités cachées. Commit : `feat(demos): show the shadow of an off-screen caster`. Docs : la page des démos si la description change. La tâche reste 🧪 tant que l'auteur n'a pas vu la démo.
+  - Fait le 2026-12-23 : la démo ajoute, hors de sa configuration de mesure, un sol devant la caméra et une boîte au-dessus du champ ; la capture montre son ombre sur ce sol après le correctif, rien avant.
+  - Mesures « avant → après » (appel de `SubmitOffScreenShadowCasters` désactivé pour « avant », même scène ; images 101 à 700). Machine non calme (autres workers) : **les temps CPU ne sont pas fiables**, ils varient dans les deux sens sur les démos dont le travail n'a pas changé.
+
+    | Démo | Draw calls | `drawCpuMs` |
+    | --- | --- | --- |
+    | Static shadow validation | 12 → 13 | 0,194 → 0,211 |
+    | Environment showcase | 4 → 4 | 0,226 → 0,269 |
+    | Skinned mesh | 49 → 49 | 0,585 → 0,557 |
+    | Skeletal animation blending | 7 → 7 | 0,574 → 0,514 |
+    | Depth warp | 195 → 195 | 0,835 → 0,915 |
+    | Depth offset | 5 → 5 | 0,369 → 0,243 |
+    | PBR material | 56 → 56 | 0,633 → 0,813 |
+    | UV scroll | 12 → 12 | 0,319 → 0,299 |
+
+  - Captures : identiques au pixel près pour Environment showcase et Depth offset ; les écarts des démos animées sont du même ordre qu'entre deux captures du même build, donc non comparables.
+  - **Reste à faire à la main** : la vue de l'éditeur avec des entités cachées. Sur une copie de `SampleProject`, l'éditeur lancé avec `--screenshot-out` est resté figé deux fois (un thread, 0 s de CPU), sans capture. Seuls les tests unitaires couvrent les entités cachées (`ShadowCasterSubmissionTests`).
 
 ## 2. Préréglages de particules
 
