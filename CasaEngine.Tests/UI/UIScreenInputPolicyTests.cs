@@ -138,7 +138,7 @@ public sealed class UIScreenInputPolicyTests
         _ = stack.IsNavigationSuspended;
         _ = stack.NavigationDirections;
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         bool suspended = false;
         for (int i = 0; i < 100; i++)
         {

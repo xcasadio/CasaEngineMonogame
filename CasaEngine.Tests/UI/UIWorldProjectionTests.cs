@@ -95,7 +95,7 @@ public class UIWorldProjectionTests
         PerspectiveCameraComponent camera = CreateCamera();
         _ = UIWorldProjection.TryProject(camera, Bounds, new Vector3(0f, 0f, -10f), out _);
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         float sum = 0f;
         for (int i = 0; i < 100; i++)
         {

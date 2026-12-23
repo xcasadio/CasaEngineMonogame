@@ -111,7 +111,7 @@ public sealed class DialogueRevealScheduleTests
         var schedule = Build("ab[speed=10]cde[/speed]fg[pause=0.2/]hij", 30f);
         _ = schedule.VisibleCharactersAt(0.1d);
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         int sum = 0;
         for (int i = 0; i < 200; i++)
         {

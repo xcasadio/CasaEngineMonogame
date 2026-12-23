@@ -207,7 +207,7 @@ public sealed class DialogueScreenAnimationTests
         var frame = new GameTime(TimeSpan.Zero, TimeSpan.FromMilliseconds(16));
         screen.Update(frame);
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         for (int i = 0; i < 100; i++)
         {
             screen.Update(frame);
