@@ -17,7 +17,7 @@ Living tracker of the documentation of CasaEngine: one row per system, updated i
 | S01 | Application and game loop | `application-and-game-loop` | in use | verified | n/a | verified | n/a | code, build, tests, manual check missing | — | none | [review](audits/retrodoc-review-application-and-game-loop.md) | — | A world requested by instance after a name is cleared and the name stays pending (D1); SetWorldToLoad(World) is not deferred (D2); an unknown world name clears the current world then throws every frame (D3); Update and Draw allocate every frame (D4); the FINAL configuration does not compile (D10). MonoGame behaviour was not read. |
 | S02 | World, scene, entities and components | `world-and-entities` | in use | incomplete | missing | incomplete | missing |  | — | suspected | [review](audits/retrodoc-review-world-and-entities.md) | — | incomplete-implementation markers (audit, section 6.2) |
 | S03 | Cameras and views | `cameras-and-views` | in use | incomplete | n/a | missing | n/a |  | — | established | [review](audits/retrodoc-review-cameras-and-views.md) | — | incomplete-implementation markers (audit, section 6.2) |
-| S04 | Input | `input` | in use | incomplete | n/a | missing | n/a |  | — | suspected | [review](audits/retrodoc-review-input.md) | — | — |
+| S04 | Input | `input` | in use | verified | n/a | verified | n/a | code, build, tests, manual check missing | — | suspected | [review](audits/retrodoc-review-input.md) | — | Per-view routing is wired only by the editor; the game has the fallback source alone. D1 (view wheel delta), D2 to D4 (PlayerInput.GetButtonState), D5 (no validation of .buttonsMapping), D10, D11, D14 are documented as limits; Axis, InputConfigurations and Win32WindowInputSource are unreachable code. Nothing was run in a demo or the editor. |
 | S05 | Physics and collision | `physics-and-collision` | partial | incomplete | n/a | incomplete | n/a |  | — | established | [review](audits/retrodoc-review-physics-and-collision.md) | — | part of the API throws `NotImplementedException` (audit, section 6.2) |
 | S06 | Character motion | `character-motion` | in use | incomplete | n/a | missing | missing |  | — | established | [review](audits/retrodoc-review-character-motion.md) | — | one failing test in the baseline (`CharacterControllerSolidTests.WalkMeshStep_WithSolidsAndPush_DoesNotAllocate`) |
 | S07 | Scripting and coroutines | `scripting-and-coroutines` | in use | incomplete | incomplete | incomplete | n/a |  | — | suspected | [review](audits/retrodoc-review-scripting-and-coroutines.md) | — | — |
@@ -104,6 +104,8 @@ The 114 documents that existed on 2026-12-22, with their `Status` header and the
 ### S04 — Input
 
 - [engine/player-input.md](engine/player-input.md) — Implemented, guide.
+- [engine/input.md](engine/input.md) — Implemented, guide (written by the retrodocumentation).
+- [architecture/input.md](architecture/input.md) — Implemented, architecture (written by the retrodocumentation).
 
 ### S05 — Physics and collision
 

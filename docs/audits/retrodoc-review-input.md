@@ -359,3 +359,17 @@ Aucune relevée à la lecture. Recherché : `rg -i "psx|playstation|ps1|alundra|
 - Hypothèses PSX (H) : 2
 - Doublons constatés (X) : 5
 - Doublons candidats (C) : 3
+- Défaut ajouté le 2026-12-23, partie 8 (D16) : 1 (1 mineur)
+
+## 8. Défauts ajoutés pendant la vérification des documents
+
+- Origine : défauts de code trouvés pendant la rédaction et la vérification des documents du système (tâche 4.8), absents des parties 1 à 3. Ils sont consignés ici sur décision de l'auteur (`design.md`, D26).
+- Méthode : chaque entrée vient du rapport d'un agent `doc-verifier` en opus, en lecture seule, qui en a relu la preuve dans le code à `fef8d7e74`. Le coordinateur l'a recopiée sans en changer le fond. Aucun build ni test n'a été lancé pour cet ajout.
+
+### D16 — Le commentaire d'`InputRoutingState` omet la capture de pointeur par l'UI dans l'ordre de priorité
+- Gravité : mineur (commentaire faux, sans effet sur l'exécution)
+- Fichier : `CasaEngine/Framework/Input/InputRoutingState.cs:5-9`
+- Symbole : `InputRoutingState`
+- Preuve : `Priority order is always: modal UI, captured view, pointer-hovered view, keyboard-focused view, then fallback input.` ; or `InputRouter.ResolveRoutingState` teste `uiPointerCaptureView` entre la capture et le pointeur (`InputRouter.cs:508-518`, `InputRoutingReason.UIPointerCapture`, `InputRoutingState.cs:34`).
+- Faits : le commentaire cite cinq niveaux, le code en applique six. Le niveau oublié est la capture du pointeur par l'UI d'une vue enregistrée.
+- Hypothèses : aucune.
