@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-11-17
-- **Source**: this chantier: `docs/tasks/draw-order-emissive-shadow-tasks.md`, decisions D1 to D3 (point O16 of `docs/tasks/rgce-pbr-handover-tasks.md` of the RacingGame plan, authorised by the author on 2026-11-17)
+- **Source**: this chantier: `docs/tasks/draw-order-emissive-shadow-tasks.md`, decisions D1 to D3 (point O16 of a plan of the consuming project's repository, authorised by the author on 2026-11-17)
 
 ## Context
 

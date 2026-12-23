@@ -40,12 +40,12 @@ Verified in the code at `d8379edf6`:
 - A contact with a body of a static sprite is now held in its `Collisions` set and dispatched to the gameplay proxies of
   both entities (`OnHit` once per contact, `OnHitEnded` when it ends, when the other body leaves, or when the sprite is
   detached), as for the other collideable components. It used to throw.
-- Games touched, by a search of `Projects/*`, `CasaEngine.Demos`, RacingGame and its gameplay library: none ships a
+- Games touched, by a search of `Projects/*`, `CasaEngine.Demos`, a consuming project and its gameplay library: none ships a
   static sprite whose sprite data has a collision shape. RPGDemo has no `StaticSpriteComponent` at all (its entities use
   animated sprites; the sprite assets that carry collision shapes are used by them). The sprite samples
   (`OrientedSpriteSample`, `PerspectiveCameraSample`, `SpriteCutsceneSample`, `SpriteDrawOrderSample`,
   `VideoSpriteSample`) and `TopDownElevationDemo` use static sprites whose sprite data has no collision shape, so no body
-  is built and nothing changes for them. RacingGame has no static sprite. The change is therefore reachable only from
+  is built and nothing changes for them. That consuming project has no static sprite. The change is therefore reachable only from
   content authored in the editor (or in code) that puts a static sprite with a collision shape in a world, which is the
   case that used to throw.
 - A static sprite's volumes keep the profile of their collision shape: whether two of them, or one of them and another

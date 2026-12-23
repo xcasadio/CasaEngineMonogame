@@ -34,7 +34,7 @@ entity, the order of the calls and the cached inherited state.
   `protected virtual void OnVisibilityChanged(bool isVisibleInHierarchy)` and `public bool IsActiveInWorld { get; }`
   (read-only for games, held by the engine). `Entity` gains `public bool IsEnabledInHierarchy { get; }`,
   `public bool IsVisibleInHierarchy { get; }` and `public bool IsActiveInWorld { get; }`. A search of the engine, the editor,
-  `Projects/`, the demos, RacingGame and a consuming project found none of these names; `IsActive` was rejected because
+  `Projects/`, the demos and the consuming projects found none of these names; `IsActive` was rejected because
   `AudioListenerComponent` already has a private method `IsActive()`. The members are additions only.
 - **Active (K2).** An entity is *active in the world* when it has finished entering a world (list, immediate entry of the
   editor, entry as a child), has not left it, that world is not asleep (ADR-0259) and `IsEnabledInHierarchy` is true. A
@@ -69,7 +69,7 @@ entity, the order of the calls and the cached inherited state.
   engine overrides `OnEnable` or `OnDisable`.
 - Behaviour changes once wired (B2): the disable cascade leaves children first; a component attached to an entity that has
   left its world is no longer initialized with the old world; non-scene components receive the activity callbacks.
-  Games touched: none (the plan's search of RacingGame, RPGDemo, the demos and `Projects/`; the consuming project compiles against its own
+  Games touched: none (the plan's search of one consuming project, RPGDemo, the demos and `Projects/`; another consuming project compiles against its own
   copy of the engine, flagged in tranche 3).
 - Entities and components keep working as before for a game that overrides nothing; `OnEnabledValueChange` stays and keeps
   its behaviour until B5 (ADR-0257).
@@ -104,7 +104,7 @@ Precisions the implementation made, none of which changes a rule above:
 - **A component attached while the entity is entering is entered once.** The cascade of `InitializeWithWorld` can reach a
   component that an earlier callback attached, which `EnterAttachedComponent` has already entered. Each component is marked
   with the entry (`Entity.EntryToken`) and the cascade skips the marked ones, only while the entity is entering: a game that
-  calls `InitializeWithWorld` again on a live component or entity (RacingGame) is not affected.
+  calls `InitializeWithWorld` again on a live component or entity (a consuming project) is not affected.
 - **`AddChild` and `RemoveChild`.** The inherited flags follow the new parent before `ChildAdded`; on `RemoveChild` they follow
   the loss of the parent after `ChildRemoved`, once the child's exit has begun, which is what prevents a stray pair under a
   disabled parent.

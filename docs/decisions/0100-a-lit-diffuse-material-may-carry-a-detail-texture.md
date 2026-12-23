@@ -2,12 +2,12 @@
 
 - **Status**: Accepted
 - **Date**: 2026-11-14
-- **Source**: this chantier: `docs/tasks/lighting-ambient-shadow-tasks.md` (task E7), approved with the RacingGame plan `docs/tasks/rgce-3d-materials-base-tasks.md` (decisions D1 and D3, amendments A3 and A8)
+- **Source**: this chantier: `docs/tasks/lighting-ambient-shadow-tasks.md` (task E7), approved with a plan of the consuming project's repository (decisions D1 and D3, amendments A3 and A8)
 - Renumbered from ADR-0091 on 2026-11-15 when origin/main was merged (its ADR-0091 is another decision)
 
 ## Context
 
-`LitDiffuseMaterial` had one colour texture and an optional normal map, and no way to repeat a second, finer texture over a large surface. The RacingGame conversion needs it for its terrain: the original game draws it with `texture * (ambient + diffuse * relief) * (2 * detail)`, the detail being sampled at the texture coordinates multiplied by 24. Without an engine feature the only workarounds were tiling the detail into the colour texture at conversion time (a texture of tens of thousands of pixels on a side, or a loss of fine detail). The feature is generic: a PBR material will want the same albedo detail.
+`LitDiffuseMaterial` had one colour texture and an optional normal map, and no way to repeat a second, finer texture over a large surface. The conversion of a consuming project needs it for its terrain: the original game draws it with `texture * (ambient + diffuse * relief) * (2 * detail)`, the detail being sampled at the texture coordinates multiplied by 24. Without an engine feature the only workarounds were tiling the detail into the colour texture at conversion time (a texture of tens of thousands of pixels on a side, or a loss of fine detail). The feature is generic: a PBR material will want the same albedo detail.
 
 All the textured pixel shaders of `LitForward.fx` read the base colour through one function, `SampleBaseTexture`. Texture slots 0 to 6 of that effect are taken (`Texture`, `NormalTexture`, the reflection and environment cubes, the two probes, `ShadowMapTexture`). `skinEffect.fx` has its own texture reads.
 

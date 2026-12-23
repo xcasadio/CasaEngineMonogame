@@ -14,7 +14,7 @@
 
 ## Decision
 
-- **D1, convention.** The screen element naming convention is CasaEngine's (`btn`, `lbl` for TextBlock, `img`, `pnl`, `inp`, `lst`). It also applies to the content of RacingGameCasaEngine.
+- **D1, convention.** The screen element naming convention is CasaEngine's (`btn`, `lbl` for TextBlock, `img`, `pnl`, `inp`, `lst`). It also applies to the content of a consuming project.
 - **D2, default names.** The editor gives a unique default name, at creation, to every screen element (for example `img1`) and every component (for example `StaticModelComponent`) it creates, instead of none or `Object <guid>`. Only the editor names what it creates: the engine default `Object <guid>` of `ObjectBase` is unchanged, and components created by a game's code are named by that code.
 - **D3, no validator warning.** The screen validator does not warn about an unnamed or duplicated element.
 - **P1, prefix table.** `btn` Button; `lbl` TextBlock; `img` Image; `inp` TextBox; `lst` ListBox; `cmb` ComboBox; `chk` CheckBox; `rdo` RadioButton; `sld` Slider; `prg` ProgressBar; `wnd` Window; `pnl` for the panels and containers (StackPanel, DockPanel, Grid, UniformGrid, ScrollViewer, Border, Expander, OverlayPanel). A type is read with or without the `MG` prefix. A type absent from the table takes its name without `MG`, first letter in lower case (`contextMenu`).
@@ -29,7 +29,7 @@
 
 - Elements and components created in the editor are named and unique, and the names survive the duplication of an entity. A duplicated screen loads without a `DuplicateElementName` diagnostic.
 - Undo then redo gives the same names back.
-- The names already saved in existing screens and worlds are not changed; the RacingGame plan handles the content of RacingGameCasaEngine.
+- The names already saved in existing screens and worlds are not changed; the plan of the consuming project handles its content.
 - A component created by a game's code keeps `Object <guid>` unless that code names it.
 - The validator stays silent about unnamed or duplicated elements (D3); a duplicate written by hand in a XAML file is still reported by the loader.
 - A duplicated or pasted subtree always ends with distinct names, at the cost of a numeric suffix on the copy.
