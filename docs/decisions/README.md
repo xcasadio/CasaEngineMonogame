@@ -415,6 +415,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0413](0413-a-target-group-camera-frames-entities-by-their-size-on-screen.md) | A target group camera frames entities by their size on screen | Proposed | 2026-12-23 |
 | [ADR-0414](0414-a-sprite-comes-nearer-to-the-camera-by-a-distance-of-the-world.md) | A sprite comes nearer to the camera, for the depth test, by a distance of the world | Proposed | 2026-12-23 |
 | [ADR-0416](0416-an-animated-sprite-blends-as-a-static-one.md) | An animated sprite blends as a static one | Proposed | 2026-12-23 |
+| [ADR-0417](0417-a-particle-emitter-chooses-its-texture-filter.md) | A particle emitter chooses its texture filter | Proposed | 2026-12-23 |
 | [ADR-0418](0418-a-character-flies-by-a-movement-mode.md) | A character flies by a movement mode of its controller | Proposed | 2026-12-23 |
 | [ADR-0419](0419-a-data-driven-screen-declares-the-parameters-it-is-opened-with.md) | A data-driven screen declares the parameters it is opened with | Proposed | 2026-12-23 |
 | [ADR-0420](0420-input-sequences-are-declared-in-the-mapping-of-the-players.md) | Input sequences are declared in the mapping of the players and read like actions | Accepted | 2026-12-23 |
