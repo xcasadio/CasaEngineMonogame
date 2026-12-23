@@ -1,7 +1,7 @@
 # Data-driven screens
 
 > **Status:** Implemented
-> **Verified against:** `d3493352c`
+> **Verified against:** `0334a15c7`
 > **Summary:** How a project with no gameplay DLL opens XAML screens, wires buttons to data-declared command actions, navigates with a UI input mapping, fades, animates its elements, plays named animation trees, starts commands on inputs, plays videos and chains timed screens from a startup cutscene.
 > **Code:** `CasaEngine/Framework/UI/DataDrivenScreen.cs`, `CasaEngine/Framework/UI/MGUI/UIScreenAsset.cs`, `CasaEngine/Framework/UI/UINavigationInput.cs`, `GameManager.OpenFirstScreen`
 
@@ -353,6 +353,25 @@ This sits next to [Element animations](#element-animations) (ADR-0334). An `anim
 A group may hold other groups, at any depth: a nested group counts on its parent's timeline for its whole length, delay and repeats included, so a `Sequence` ends, and runs its `completed_command`, only after the last of its nested children.
 
 Only the paths of `UIAnimationTargets` can be animated, for example `Opacity`, `RenderTransform.Translation`, `RenderTransform.Scale`, `RenderTransform.Rotation`, `Margin` or `TextBlock.TextProgress`. A fade or a blink uses `Opacity`, or `fade_screen` for the whole screen.
+
+### Writing an animation from a tool
+
+A tool that generates a screen, such as an importer, writes the `animation` document with the engine, without a window or a live element. It builds the tree with the MGUI animation types and names the XAML element each node targets (MGUI ADR-0048):
+
+```csharp
+UIPropertyAnimation<Vector2> slide = new(UIBuiltInAnimationTargets.Paths.RenderTransformTranslation)
+{
+    From = new Vector2(-320f, 0f),
+    To = Vector2.Zero,
+    Duration = TimeSpan.FromSeconds(0.2),
+};
+var root = new UISequenceAnimation().Append(slide);
+string json = UIAnimationSerializer.Serialize(root, new Dictionary<UIAnimation, string> { [slide] = "logo" });
+
+UIScreenAnimationData intro = new() { Name = "intro", Animation = JObject.Parse(json) };
+```
+
+The write refuses what the format refuses, a blank element name and a name given to a node outside the tree. It does not know the XAML: a name the screen does not declare fails when the screen loads.
 
 ### `input_commands`
 
