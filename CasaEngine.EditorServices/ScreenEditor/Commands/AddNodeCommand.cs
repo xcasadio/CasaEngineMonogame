@@ -36,6 +36,16 @@ public sealed class AddNodeCommand : IUIScreenCommand
         _requestedParent = requestedParent;
     }
 
+    /// <summary>
+    /// Whether a control can be added. Without a selected node it goes into the root, so a root that cannot
+    /// have children refuses it.
+    /// </summary>
+    public static bool CanAdd(UIScreenDocument document, UIScreenNode? requestedParent)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        return requestedParent != null || document.Root == null || UIScreenNodeFactory.CanHaveChildren(document.Root);
+    }
+
     public void Execute()
     {
         // Snapshot state before insertion for Undo

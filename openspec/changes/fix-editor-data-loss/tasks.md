@@ -25,10 +25,11 @@ Documents : « Docs » donne les pages à corriger dans le même commit, avec le
   - Docs : `docs/editor/ui-screens-editor.md`, `ui-screen-editor/screen-authoring-conventions.md`.
   - Échec avant correctif (2026-12-23) : `CanRemove_RefusesTheRoot_AndAllowsAChild` (`Assert.False`, avec un `CanRemove` qui acceptait tout). Après : `UIScreenDocumentModelTests` vert, build de la solution éditeur sans erreur.
   - 🧪 À la main : l'éditeur d'écrans n'a pas de touche Suppr ; vérifier sur la racine le bouton ✕ de la hiérarchie, « Delete » du menu contextuel et Ctrl+X (message, presse-papiers inchangé).
-- [ ] ⏳ 1.4 S24-D29 : refuser l'ajout sans sélection dans une racine feuille (décision 3). Commit : `fix(screen-editor): refuse to add a control to a leaf root without a selection`.
+- [x] ✅ 1.4 S24-D29 : refuser l'ajout sans sélection dans une racine feuille (décision 3). Commit : `fix(screen-editor): refuse to add a control to a leaf root without a selection`.
   - Fichiers : `AddNodeCommand.cs`, `UIScreenNodeFactory.cs`, `GameEditor.cs` (`OnToolboxControlRequested`).
   - Test, dans `UIScreenRootWrapperTests` : `CanAdd` est faux pour une racine feuille sans parent donné, vrai pour un document vide, une racine conteneur, ou une racine feuille sélectionnée (enveloppe actuelle conservée).
   - Docs : `ui-screens-editor.md`.
+  - Échec avant correctif (2026-12-23) : `Add_WithoutSelection_IsRefused_OnlyWhenTheRootCannotHaveChildren` (`Assert.False`, avec un `CanAdd` qui acceptait tout). Après : `UIScreenRootWrapperTests` vert, build sans erreur.
 - [ ] ⏳ 1.5 S24-D1 : rétablir remet les mêmes nœuds (décision 4). Commit : `fix(screen-editor): reinsert the same nodes on redo`.
   - Fichiers : `AddNodeCommand.cs`, `DuplicateNodeCommand.cs`, `PasteNodeCommand.cs`, `UIScreenNodeFactory.cs`.
   - Test, nouveau `CasaEngine.Tests/ScreenEditor/UIScreenRedoIdentityTests.cs` : pour l'ajout, la duplication et le collage, avec et sans enveloppe de racine, poser une propriété sur le nœud créé, tout annuler, tout rétablir ; l'identifiant est le même et la propriété est là.

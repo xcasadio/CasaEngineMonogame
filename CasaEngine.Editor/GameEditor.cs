@@ -2456,6 +2456,14 @@ public partial class GameEditor : Game, IObservableUpdate
             parentNode = document.FindNode(_screenSelection.SelectedNodeId.Value);
         }
 
+        // Checked before the command is built, so a refused add leaves no step in the history.
+        if (!AddNodeCommand.CanAdd(document, parentNode))
+        {
+            RefuseScreenEdit("Add",
+                $"The root of this screen ({document.Root.ControlType}) cannot hold a child. Select it to wrap it in a container.");
+            return;
+        }
+
         var cmd = new AddNodeCommand(document, entry, parentNode);
         if (!TryGetActiveScreenCommandStack(out var commandStack))
         {
