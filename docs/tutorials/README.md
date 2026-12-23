@@ -7,3 +7,4 @@ The guides are in [../engine/README.md](../engine/README.md) and [../editor/READ
 ## Tutorials
 
 - [sprites.md](sprites.md): show a sprite, set its draw order and its blend mode, on a copy of `Projects/SpriteDrawOrderSample`.
+- [save-game.md](save-game.md) — Save the cube position in the Save game demo, load it back, restart, and delete the slot.

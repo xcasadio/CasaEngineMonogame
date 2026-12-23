@@ -21,7 +21,7 @@ Living tracker of the documentation of CasaEngine: one row per system, updated i
 | S05 | Physics and collision | `physics-and-collision` | partial | incomplete | n/a | incomplete | n/a |  | — | established | [review](audits/retrodoc-review-physics-and-collision.md) | — | part of the API throws `NotImplementedException` (audit, section 6.2) |
 | S06 | Character motion | `character-motion` | in use | incomplete | n/a | missing | missing |  | — | established | [review](audits/retrodoc-review-character-motion.md) | — | one failing test in the baseline (`CharacterControllerSolidTests.WalkMeshStep_WithSolidsAndPush_DoesNotAllocate`) |
 | S07 | Scripting and coroutines | `scripting-and-coroutines` | in use | incomplete | incomplete | incomplete | n/a |  | — | suspected | [review](audits/retrodoc-review-scripting-and-coroutines.md) | — | — |
-| S08 | Save games | `save-games-guide` | in use | incomplete | n/a | n/a | missing |  | — | none | [review](audits/retrodoc-review-save-games-guide.md) | — | — |
+| S08 | Save games | `save-games-guide` | in use | verified | n/a | n/a | verified | code, build, tests, demo, manual check missing | — | none | [review](audits/retrodoc-review-save-games-guide.md) | — | ListSlots omits hand-renamed files with a different extension case (D1), logs twice for a locked slot (D2), Delete/Exists rely on File.Exists (D3), the demo lamp is grey for a refused existing file (D4); file-system behaviour of D1-D3 not exercised. |
 | S09 | Assets: catalogue, loading, serialization | `assets` | in use | incomplete | incomplete | missing | n/a |  | — | suspected | [review](audits/retrodoc-review-assets.md) | — | — |
 | S10 | 3D render pipeline | `render-pipeline` | in use | incomplete | n/a | incomplete | n/a |  | — | suspected | [review](audits/retrodoc-review-render-pipeline.md) | — | incomplete-implementation markers (audit, section 6.2) |
 | S11 | Environment, sky and lens flare | `environment-and-sky` | in use | incomplete | n/a | missing | n/a |  | — | none | — | — | — |
@@ -75,7 +75,7 @@ S27 and S34 are reviewed for PSX imitations and duplicates only; they receive no
 | UI screen | S24 | `Projects/SampleProject` | missing |
 | Sound and mixer | S20 | `AudioDemo` | missing |
 | Character on a walk mesh | S06 | `Projects/WalkMeshSample` | missing |
-| Save game | S08 | `SaveGameDemo` | missing |
+| Save game | S08 | `SaveGameDemo` | verified: [tutorials/save-game.md](tutorials/save-game.md) |
 
 ## Existing documents by system
 
