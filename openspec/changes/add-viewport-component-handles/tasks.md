@@ -102,11 +102,12 @@ E1 désigne le changement `add-spline-asset`. Ses tâches 1.2, 2.1 et 2.3 suffis
 
 ## D. Asset partagé à sauver
 
-- [ ] ⏳ D.1 Ajouter `PendingSharedAssetEdits` (décision 8), avec une instance `Current`, un constructeur interne pour les tests et la liste lisible `GetModifiedAssets()` (identifiant et nom). La tâche 4.4 de E2 lit cette liste.
+- [x] ✅ D.1 Ajouter `PendingSharedAssetEdits` (décision 8), avec une instance `Current`, un constructeur interne pour les tests et la liste lisible `GetModifiedAssets()` (identifiant et nom). La tâche 4.4 de E2 lit cette liste.
   - Dépend de : A.1.
   - Fichiers : `CasaEngine.Editor/ViewportHandles/PendingSharedAssetEdits.cs`, `CasaEngine.Tests/Editor/ViewportHandles/PendingSharedAssetEditsTests.cs`.
   - Validation : build ; tests sur le modèle de `PendingGameModeEditsTests` : écriture, contenu revenu à l'original non écrit, sauver puis annuler puis sauver, fichier en lecture seule, abandon, prise sur l'instance, fournisseur retiré avec un asset à sauver ; liste : deux assets donnent deux noms, un asset sauvé, revenu à l'original ou en cours de geste n'y est pas.
   - Commit : `feat(editor): track shared assets edited from the world viewport`
+  > Validation (2026-12-23) : builds sans erreur ; 13 tests de `PendingSharedAssetEditsTests` réussis. `ReleaseUnmodified()` retire les inscriptions sans différence, à appeler quand un rechargement est permis (décision 8). Le fichier est écrit avec la source `WorldInspector`, comme les modes de jeu.
 
 ## E. Branchement
 
