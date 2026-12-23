@@ -1,6 +1,7 @@
 using System.Drawing;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Assets.Animations;
+using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
@@ -541,6 +542,39 @@ public class OrientedSpriteSampleDataTests
         Assert.Contains(Catalog(), info => (string?)info["file_name"] == "GroundWorld.world" && (string?)info["asset_type"] == "world");
     }
 
+    // ---- BlendWorld: the same figure opaque, alpha blended and additive (ADR-0416) ----
+
+    [Theory]
+    [InlineData("opaque", SpriteBlendMode.Opaque, false)]
+    [InlineData("alpha", SpriteBlendMode.AlphaBlend, true)]
+    [InlineData("additive", SpriteBlendMode.Additive, true)]
+    public void TheBlendWorld_HoldsOneFigurePerBlending(string name, SpriteBlendMode blendMode, bool translucent)
+    {
+        var entities = BlendEntities();
+        var figure = Assert.IsType<AnimatedSpriteComponent>(LoadEntity(entities, name).RootComponent);
+        var opaque = Assert.IsType<AnimatedSpriteComponent>(LoadEntity(entities, "opaque").RootComponent);
+
+        Assert.Equal(blendMode, figure.BlendMode);
+        Assert.Equal(translucent, figure.Translucent);
+        Assert.Equal(blendMode == SpriteBlendMode.AlphaBlend, figure.Color.A == 128);
+        Assert.Equal(SpriteOrientationMode.FaceCameraUpright, figure.OrientationMode);
+        Assert.Equal(opaque.AnimationAssetIds, figure.AnimationAssetIds);
+        AssertCatalogued(Catalog(), Assert.Single(figure.AnimationAssetIds).ToString(), "anim2d");
+        Assert.IsType<StaticModelComponent>(LoadEntity(entities, "box").RootComponent);
+        Assert.IsType<StaticModelComponent>(LoadEntity(entities, "ground").RootComponent);
+    }
+
+    [Fact]
+    public void TheBlendProject_StartsOnItsWorld_WithTheTurningCamera()
+    {
+        var project = JObject.Parse(File.ReadAllText(Path.Combine(ProjectPath(), "BlendWorldSample.json")));
+
+        Assert.Equal("BlendWorld.world", (string?)project["FirstWorldLoaded"]);
+        Assert.Equal((string?)Project()["GameplayDllName"], (string?)project["GameplayDllName"]);
+        Assert.Equal("CasaEngine.PerspectiveCameraSample.TurningCamera", (string?)BlendEntities()["camera"]["script_class_name"]);
+        Assert.Contains(Catalog(), info => (string?)info["file_name"] == "BlendWorld.world" && (string?)info["asset_type"] == "world");
+    }
+
     // ---- DirectionalWorld: a walker drawn from eight angles, seen by a camera that turns ----
 
     [Fact]
@@ -660,6 +694,10 @@ public class OrientedSpriteSampleDataTests
 
     private static Dictionary<string, JToken> GroundEntities()
         => JObject.Parse(File.ReadAllText(Path.Combine(ProjectPath(), "GroundWorld.world")))["entity_references"]!
+            .ToDictionary(reference => (string)reference["entity"]!["name"]!, reference => reference["entity"]!);
+
+    private static Dictionary<string, JToken> BlendEntities()
+        => JObject.Parse(File.ReadAllText(Path.Combine(ProjectPath(), "BlendWorld.world")))["entity_references"]!
             .ToDictionary(reference => (string)reference["entity"]!["name"]!, reference => reference["entity"]!);
 
     private static Entity LoadFacing(string name) => LoadEntity(FacingEntities(), name);

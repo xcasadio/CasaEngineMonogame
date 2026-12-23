@@ -1942,6 +1942,25 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         }
     }
 
+    /// <summary>
+    /// Blends as a whole the entries queued since <paramref name="firstEntry"/>. <see cref="SpriteBlendMode.Opaque"/> leaves each
+    /// entry its own mode. An entry with a sort key stays ordered by it and never becomes translucent (ADR-0170).
+    /// </summary>
+    internal void SetBlending(int firstEntry, SpriteBlendMode blendMode, bool translucent)
+    {
+        for (var index = firstEntry; index < _spriteDatas.Count; index++)
+        {
+            var spriteDisplayData = _spriteDatas[index];
+            if (blendMode != SpriteBlendMode.Opaque)
+            {
+                spriteDisplayData.BlendMode = blendMode;
+            }
+
+            spriteDisplayData.Translucent = translucent && !spriteDisplayData.HasSortKey;
+            _spriteDatas[index] = spriteDisplayData;
+        }
+    }
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void GetSpriteDisplayData(out SpriteDisplayData spriteDisplayData)
     {
