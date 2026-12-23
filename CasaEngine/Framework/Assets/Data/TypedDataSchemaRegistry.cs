@@ -40,6 +40,7 @@ public sealed class TypedDataSchemaRegistry
             if (ReferenceEquals(pair.Value, schema))
             {
                 _schemas.Remove(pair.Key);
+                TypedDataTypeRelease.NotifyWithdrawn(schema.DataType);
                 return;
             }
         }

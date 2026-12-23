@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
 using CasaEngine.Core.Logging;
+using CasaEngine.Framework.Assets.Data;
 
 namespace CasaEngine.Engine.Plugins;
 
@@ -87,7 +88,7 @@ public sealed class ScriptAssemblyHost
             GC.WaitForPendingFinalizers();
         }
 
-        if (weakContext.IsAlive)
+        if (weakContext.IsAlive && !TypedDataTypeRelease.TryCollect(weakContext))
         {
             Logs.WriteWarning("Script assembly context is still alive after unload: a script type is still referenced somewhere.");
             return false;

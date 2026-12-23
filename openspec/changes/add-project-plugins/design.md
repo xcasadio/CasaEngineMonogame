@@ -390,6 +390,10 @@ Une prise rendue après le retrait n'a plus d'effet : chaque `AssetHandle` garde
 
 **Cache JSON.** Chaque `TypedDataSchema<T>` possède ses `JsonSerializerOptions`, avec les réglages par défaut et son propre résolveur de types. La lecture et `TypedDataAssetSerializer` les utilisent. Le format ne change pas. Un test de déchargement vérifie l'effet.
 
+Mesuré par 1.6 : ces options sont nécessaires, mais ne suffisent pas. `System.Text.Json` garde encore les accesseurs du type environ une seconde, et ne les lâche qu'à un usage suivant. Au déchargement dans l'éditeur, si un schéma a été retiré et que le contexte vit encore, l'hôte attend donc (moins de 2 s en tout), utilise une fois `JsonSerializer` sur un type du moteur, puis vérifie de nouveau. Sinon, aucun coût. Si le contexte vit toujours : l'avertissement actuel, et le rechargement continue. Cela repose sur un comportement **mesuré sur .NET 9.0.23, non documenté**. Décision technique de l'orchestrateur du 2026-12-23, pas de l'auteur. *Écartés* : la réflexion sur les membres internes de `System.Text.Json`, et un résolveur écrit à la main.
+
+Pendant qu'un ancien contexte vit encore, le nouveau chargement n'est pas touché : `ElementFactory` ne lit que les assemblies inscrits. Deux recherches parcourent tous les assemblies du processus. Celle des commandes distantes est corrigée par 2.6. Celle de MGUI (`ThemeDefinitionBuilder.ResolveControlType`) n'est pas modifiée. **Limite** : un thème qui nomme une classe de contrôle définie par un plugin peut échouer avec « Multiple control types matched » tant que l'ancien contexte vit.
+
 Limites : un objet d'un type de plugin mis en cache par `Register` ou `Replace` sans loader déclaré n'est pas connu de l'hôte. Le plugin confie alors son retrait à `Registrations`. Une prise ou un objet lu par `ReadData` et gardé dans un champ statique retient toujours l'ancien contexte.
 
 **Hôte qui ne charge pas le plugin.** Un exécutable, un cuiseur d'assets ou un banc d'essai peut référencer l'assembly du jeu à la compilation, sans passer par `PluginManager`. Il appelle alors la même fonction d'inscription que le plugin :

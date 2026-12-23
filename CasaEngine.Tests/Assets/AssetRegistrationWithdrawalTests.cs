@@ -99,10 +99,7 @@ public sealed class AssetRegistrationWithdrawalTests : IDisposable
         Assert.True(manager.TypedDataSchemas.Contains(otherSchema));
     }
 
-    // Fails today: with its own options per schema, System.Text.Json still keeps the property accessors of the type in a static
-    // cache (one second of sliding expiration, evicted only by a later use of the serializer). See task 1.6 of the
-    // add-project-plugins change.
-    [Fact(Skip = "Waits for the decision written under task 1.6 of add-project-plugins.")]
+    [Fact]
     public void ACollectibleAssembly_IsCollected_AfterItsSchemaWasReadWrittenAndWithdrawn()
     {
         const string source = """

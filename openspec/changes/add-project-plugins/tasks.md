@@ -68,7 +68,7 @@ Fichiers partagés : `tasks.md` (chaque tâche ne modifie que ses lignes). Chaqu
   - Validation : chaque ligne du tableau d'erreurs qui concerne le runtime ; politiques `Throw` et `Continue` ; DLL de gameplay chargée en dernier avec les types d'un plugin ; arrêt en ordre inverse ; module sans DLL éditeur chargé sans message ; projet à `GameplayDllName` seul qui ne passe pas par le gestionnaire ; collision de noms signalée ; référence vers un plugin non déclaré refusée ; tests `Scripting` et `Configuration` verts ; builds jeu et éditeur ; lancement de `Projects/WalkMeshSample` par le launcher.
   - Commit : `feat(plugins): load project plugins at startup`
 
-- [ ] ⚠️ 1.6 Rendre retirables un schéma typé, un loader et leurs assets en cache : retraits internes, bail gardé par chaque `AssetHandle`, `JsonSerializerOptions` propres à chaque schéma, liste interne des types de loaders du moteur. Garder le zéro négatif à la lecture et à l'écriture. Ajouter `IPluginAssetRegistry` et `HostAssetRegistry` (décision 12). Aucune signature publique existante ne change.
+- [x] ✅ 1.6 Rendre retirables un schéma typé, un loader et leurs assets en cache : retraits internes, bail gardé par chaque `AssetHandle`, `JsonSerializerOptions` propres à chaque schéma, liste interne des types de loaders du moteur. Garder le zéro négatif à la lecture et à l'écriture. Ajouter `IPluginAssetRegistry` et `HostAssetRegistry` (décision 12). Aucune signature publique existante ne change.
   - Dépend de : rien. Pas en même temps que E1 3.1 (`AssetLoaderRegistry.cs`).
   - Fichiers : `CasaEngine/Framework/Assets/{AssetContentManager,AssetHandle,AssetLoaderRegistry}.cs`, `CasaEngine/Framework/Assets/Data/TypedDataSchemaRegistry.cs`, `CasaEngine/Engine/Plugins/{IPluginAssetRegistry,HostAssetRegistry}.cs`, `CasaEngine.EditorServices/TypedDataAssetSerializer.cs`, `CasaEngine.Tests/Assets/{AssetRegistrationWithdrawalTests,TypedDataNegativeZeroTests,HostAssetRegistryTests}.cs`.
   - Validation : même clé réinscrite après retrait, pour un schéma et pour un loader ; asset libre libéré une fois ; asset tenu retiré du cache, non libéré, identifiant rendu à l'appelant ; ancienne prise rendue sans effet sur le nouvel asset ; autres assets intacts ; assembly déchargeable collecté après lecture, écriture par `TypedDataAssetSerializer` et retrait d'un schéma ; zéro négatif comparé bit à bit, `float` et `double`, pour `-0`, `-0.0` et `-0e0`, dans un champ et dans un tableau : lecture, `Create`, `WithData` (de `0.0` à `-0.0` et l'inverse), puis sauvegarde sur disque et relecture ; zéro positif et `-0` dans un champ entier inchangés ; même fonction d'inscription appelée par `HostAssetRegistry` avant et après l'inscription des loaders du moteur, clé en double et type du moteur refusés ; `TypedDataAssetTests` et `AssetContentManagerHandleTests` verts sans modification ; builds jeu et éditeur. Contexte retenu par `System.Text.Json` malgré cela : ⚠️, question, arrêt.
@@ -80,6 +80,8 @@ Fichiers partagés : `tasks.md` (chaque tâche ne modifie que ses lignes). Chaqu
   > **Question** : que faire de ce cache ? (a) *Recommandé* : au déchargement, si le contexte vit encore, attendre l'expiration (environ 1 s), faire un petit usage de `JsonSerializer` sur un type du moteur, puis vérifier de nouveau ; cela dépend d'un comportement non documenté, mais un échec ne donne que l'avertissement actuel. (b) Accepter et documenter : l'ancien contexte est rendu plus tard, avec un avertissement possible. (c) Écrire un résolveur sans ce cache : plus de code, risque sur le contrat JSON des schémas.
   >
   > Correction du plan : `-0.0` et `-0e0` dans un champ entier étaient déjà refusés par `System.Text.Json` et le restent ; seul `-0` y est lu `0`. La liste des types de loaders du moteur est lue sur l'inscription elle-même, donc un loader ajouté par un autre changement y entre sans autre modification.
+  >
+  > Résolue (2026-12-23) : option (a), décision technique de l'orchestrateur, pas de l'auteur, dans les limites écrites dans `design.md` (décision 12, « Cache JSON »). `ScriptAssemblyHost.Unload` appelle `TypedDataTypeRelease` seulement si un schéma d'un assembly déchargeable a été retiré et que le contexte vit encore ; ce fichier change donc, contrairement à 1.4. Le test de collecte n'est plus ignoré et réussit. Builds jeu et éditeur sans erreur ; 63 tests ciblés réussis, 0 ignoré.
 - [ ] ⏳ 1.7 Ajouter `PluginAssetRegistrations`, `PluginContext.Assets` et `GameSettings.PluginAssets`. `CasaEngineGame` attache son gestionnaire juste après l'inscription des loaders, et le détache dans `Dispose` (décision 12).
   - Dépend de : 1.5, 1.6, et de E4 1.1, 1.4 et 1.5 (`CasaEngineGame.cs`).
   - Fichiers : `CasaEngine/Engine/Plugins/{PluginAssetRegistrations,PluginContext}.cs`, `GameSettings.cs`, `CasaEngineGame.cs`, `CasaEngine.Tests/Plugins/PluginAssetRegistrationTests.cs`.
@@ -113,6 +115,12 @@ Fichiers partagés : `tasks.md` (chaque tâche ne modifie que ses lignes). Chaqu
   - Fichiers : `CasaEngine.Editor.Extensibility/{IViewportHandleProviderRegistry,IEditorPluginContext}.cs`, `CasaEngine.Editor/Extensibility/Registries/` (façade du plugin), `CasaEngine.Tests/Plugins/PluginViewportHandleRegistrationTests.cs`.
   - Validation : fournisseur trouvé après l'enregistrement, absent après la désactivation ; build éditeur.
   - Commit : `feat(editor): let plugins register viewport handle providers`
+
+- [ ] ⏳ 2.6 Lire les types de composants des commandes distantes à chaque appel, par `ElementFactory.GetDerivedTypesFrom<EntityComponent>()`, au lieu d'une table calculée une seule fois. Tâche ajoutée le 2026-12-23 : trouvée en vérifiant 1.6. La table actuelle retient l'ancien contexte et rend l'ancien type après un rechargement.
+  - Dépend de : rien. Avant 4.3.
+  - Fichiers : `CasaEngine.Editor/Runtime/EditorWorldOperations.cs`, `CasaEngine.Tests/Editor/EditorWorldOperationsComponentTypesTests.cs`.
+  - Validation : même ensemble qu'avant sans plugin ; nom résolu vers le nouveau type après un rechargement ; ancien contexte collecté ; build éditeur.
+  - Commit : `fix(editor): resolve remote component types after a script reload`
 
 ## 3. Services d'édition
 
@@ -199,4 +207,4 @@ Fichiers partagés : `tasks.md` (chaque tâche ne modifie que ses lignes). Chaqu
 
 ## Points ouverts
 
-- **1.6** : le cache interne de `System.Text.Json` retient un instant le type retiré ; question et recommandation sous la tâche. 1.7 et ce qui en dépend (3.3, 4.3, 4.4, 5.3, 6.2 à 6.4) attendent la réponse.
+Aucun.
