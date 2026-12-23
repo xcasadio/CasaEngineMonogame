@@ -2,8 +2,8 @@
   "id": "67500ab7-f864-4fd2-91b5-36048a36fc20",
   "name": "ApproachCamera",
   "type": "CutsceneAsset",
-  "version": 1,
-  "schema_version": 1,
+  "version": 2,
+  "schema_version": 2,
   "roles": [ "subject" ],
   "root_action": {
     "type": "Sequence",

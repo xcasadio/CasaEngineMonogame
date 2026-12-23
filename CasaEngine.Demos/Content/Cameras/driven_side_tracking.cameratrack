@@ -1,8 +1,10 @@
 {
-  "frame_rate": { "numerator": 15, "denominator": 1 },
+  "version": 2,
+  "frame_rate": {"numerator":15,"denominator":1},
   "interpolation": "linear",
+  "duration_seconds": 2.066666666666667,
   "keys": [
-    { "frame": 0, "position": [4.0, 1.4, 3.0], "rotation": [0, 0.70710678, 0, 0.70710678], "field_of_view": 0.9 },
-    { "frame": 30, "position": [4.0, 1.4, -1.1], "rotation": [0, 0.70710678, 0, 0.70710678], "field_of_view": 0.9 }
+    {"time_seconds":0.0,"position":[4.0,1.4,3.0],"rotation":[0,0.70710678,0,0.70710678],"field_of_view":0.9},
+    {"time_seconds":2.0,"position":[4.0,1.4,-1.1],"rotation":[0,0.70710678,0,0.70710678],"field_of_view":0.9}
   ]
 }

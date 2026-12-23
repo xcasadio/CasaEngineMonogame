@@ -2,8 +2,8 @@
   "id": "d3a05ca1-38ce-4a42-8104-5d74d0eb1793",
   "name": "Exit Film Exit",
   "type": "CutsceneAsset",
-  "version": 1,
-  "schema_version": 1,
+  "version": 2,
+  "schema_version": 2,
   "root_action": {
     "type": "Sequence",
     "actions": [

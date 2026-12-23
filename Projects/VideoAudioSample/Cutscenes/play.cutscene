@@ -2,8 +2,8 @@
   "id": "25cbb35e-44a2-42af-b28c-c22f302d7cb5",
   "name": "Play Beeps",
   "type": "CutsceneAsset",
-  "version": 1,
-  "schema_version": 1,
+  "version": 2,
+  "schema_version": 2,
   "root_action": {
     "type": "Sequence",
     "actions": [
