@@ -357,11 +357,12 @@ Vérification indépendante du plan (`5936bbed6`), verdict **APPROVE avec réser
 - Commit : `docs(engine): document the static mesh submission cost of camera occluders`
 - Note de validation (2026-12-23) : ne garder que la référence au marqueur n'est pas simple. L'occultation est un instantané de la vue pris à la soumission (`StaticModelSubMeshComponent` la lit pendant le dessin du monde) ; le marqueur rend son état de vue à la fin du dessin du monde (`EndView`), avant que le renderer construise ses éléments : relire le marqueur à ce moment donnerait 0. La doc est donc corrigée, comme le permet la décision du coordinateur : D12 d'ADR-0394 et la section « Cost » de `docs/engine/camera-occluders.md` disent les 16 octets de plus par soumission statique, marquée ou non, dans l'objet que le renderer alloue déjà (O10). Contrôle des docs ; aucun code touché.
 
-### ⏳ T4.7 — V5 et V6 : coût du test des triangles, texte de D7
+### ✅ T4.7 — V5 et V6 : coût du test des triangles, texte de D7
 
 - Objectif : documenter le coût du test des triangles (toute la liste relue quand la boîte est touchée et qu'aucun triangle ne l'est) et quand préférer `Bounds` ou un maillage léger ; corriger la phrase de D7 sur le rayon (divisé par la plus petite échelle de la matrice du monde).
 - Validation : contrôle des docs ; contrôle des noms.
 - Commit : `docs(engine): document camera occluder triangle test cost`
+- Note de validation (2026-12-23) : section « Cost » de `docs/engine/camera-occluders.md` et D12 d'ADR-0394 : le test des triangles n'est pas borné (toute la liste relue à chaque vue quand la boîte est touchée et aucun triangle, une fois de plus pour le test d'intérieur de T4.3), mesure du vérificateur (50 000 triangles, 5,5 ms par vue en Debug, Release non mesuré), conseil de `Bounds` ou d'une pièce légère marquée pour un décor dense. D7 : le rayon de la sphère est divisé par la plus petite échelle de la matrice du monde (texte du code, `CameraOcclusionGeometry.TestStaticMesh`). Contrôle des docs ; aucun code touché.
 
 ### ⏳ T4.8 — Fusion de `main` et suite complète
 

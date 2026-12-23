@@ -66,7 +66,7 @@ Camera Occlusion Target: `target_entity_name`, optional `bone`, `offset`.
 
 ## Cost
 
-Nothing new is allocated per frame in steady state, a fade included; the record the static renderer already allocates for each submitted mesh grows by 16 bytes (the occlusion and its marker), marked or not; triangles are tested only after a box hit. A fading static mesh leaves the instanced batches for the time of the fade. The shaders grow by one varying and one constant; the compiled OpenGL lit effects grow by about 1 to 2 %.
+The triangle test is not bounded: when the box of a mesh is touched and no triangle is, every triangle is read at each view, once more when the eye is inside the box (about 5.5 ms per view for 50,000 triangles in a Debug build, Release not measured). For dense scenery prefer `test: Bounds`, or put the marker on a light piece (a low-polygon entity that stands for the part in the way) rather than on the dense mesh. Nothing new is allocated per frame in steady state, a fade included; the record the static renderer already allocates for each submitted mesh grows by 16 bytes (the occlusion and its marker), marked or not; triangles are tested only after a box hit. A fading static mesh leaves the instanced batches for the time of the fade. The shaders grow by one varying and one constant; the compiled OpenGL lit effects grow by about 1 to 2 %.
 
 ## Limits
 
