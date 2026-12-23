@@ -909,6 +909,7 @@ public class WorldViewportPanel : IDisposable
                 ActivateThisView(false);
             }
 
+            _gizmoController.TrackKeyboard(inputContext.KeyboardState);
             return;
         }
 
@@ -977,6 +978,10 @@ public class WorldViewportPanel : IDisposable
         if (gizmoReceivesInput && !isPiloting)
         {
             UpdateGizmoInput(gameTime, inputContext, receivesInput, isKeyboardFocused && !pilotEndedByEscape, navigationResult);
+        }
+        else
+        {
+            _gizmoController.TrackKeyboard(inputContext.KeyboardState);
         }
     }
 

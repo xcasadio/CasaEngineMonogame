@@ -78,6 +78,23 @@ public sealed class EditorViewportGizmoInputTests
         Assert.Equal(2, CountDeleteRequests(isKeyboardFocused: true, held, held, NoKeys, held, held));
     }
 
+    [Fact]
+    public void DeleteKey_PressedWhileAHandleIsHeld_IsIgnored_AlsoAfterTheMouseRelease()
+    {
+        var held = new KeyboardState(Keys.Delete);
+
+        Assert.False(EditorViewportGizmoInput.ReadDeleteKey(held, NoKeys, true, ButtonState.Pressed, isOverHandle: true));
+        Assert.False(EditorViewportGizmoInput.ReadDeleteKey(held, held, true, ButtonState.Released, isOverHandle: true));
+    }
+
+    [Theory]
+    [InlineData(ButtonState.Released, true)]
+    [InlineData(ButtonState.Pressed, false)]
+    public void DeleteKey_WithoutAHeldHandle_Asks(ButtonState leftButton, bool isOverHandle)
+    {
+        Assert.True(EditorViewportGizmoInput.ReadDeleteKey(new KeyboardState(Keys.Delete), NoKeys, true, leftButton, isOverHandle));
+    }
+
     private static int CountDeleteRequests(bool isKeyboardFocused, params KeyboardState[] frames)
     {
         int count = 0;
@@ -85,7 +102,7 @@ public sealed class EditorViewportGizmoInputTests
 
         foreach (KeyboardState current in frames)
         {
-            if (EditorViewportGizmoInput.ReadDeleteKey(current, previous, isKeyboardFocused))
+            if (EditorViewportGizmoInput.ReadDeleteKey(current, previous, isKeyboardFocused, ButtonState.Released, isOverHandle: false))
             {
                 count++;
             }

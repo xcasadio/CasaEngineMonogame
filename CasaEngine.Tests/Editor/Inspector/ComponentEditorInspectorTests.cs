@@ -83,6 +83,25 @@ public sealed class ComponentEditorInspectorTests : IDisposable
     }
 
     [Fact]
+    public void Undoing_One_Angle_Puts_Back_A_Rotated_Orientation()
+    {
+        var light = new LightComponent();
+        Quaternion start = Quaternion.CreateFromYawPitchRoll(0.3f, 0.4f, 0.5f);
+        light.LocalTransform.Orientation = start;
+        InspectorTree tree = Build(light);
+        IInspectorProperty<Vector3> rotation = Find<Vector3>(tree, "Transform/Rotation");
+        Vector3 read = rotation.GetValue();
+
+        Assert.True(rotation.TrySetValue(new Vector3(1f, read.Y, read.Z)));
+
+        Quaternion expected = Quaternion.CreateFromYawPitchRoll(1f, 0.4f, 0.5f);
+        Assert.Equal(1f, MathF.Abs(Quaternion.Dot(expected, light.LocalTransform.Orientation)), 1e-5f);
+
+        Stack.Undo();
+        Assert.Equal(start, light.LocalTransform.Orientation);
+    }
+
+    [Fact]
     public void An_Unchanged_Transform_Value_Adds_No_Entry_And_A_Play_Session_Refuses_It()
     {
         var light = new LightComponent();

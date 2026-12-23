@@ -313,6 +313,15 @@ internal sealed class EditorViewportGizmoController : IDisposable
         }
     }
 
+    /// <summary>
+    /// For an input frame that skips <see cref="Update"/> (Play, camera pilot, preview without a gizmo): keeps the last
+    /// keyboard state, so that a key held across those frames is not read as a new press afterwards.
+    /// </summary>
+    public void TrackKeyboard(in KeyboardState keyboardState)
+    {
+        _previousKeyboardState = keyboardState;
+    }
+
     public void Update(
         GameTime gameTime,
         ViewInputContext inputContext,
@@ -385,7 +394,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
             _gizmo.Gizmo.Clear();
         }
 
-        if (EditorViewportGizmoInput.ReadDeleteKey(keyboardState, _previousKeyboardState, isKeyboardFocused))
+        if (EditorViewportGizmoInput.ReadDeleteKey(keyboardState, _previousKeyboardState, isKeyboardFocused, mouseState.LeftButton, IsHoveringHandle))
         {
             _gizmo.Gizmo.RequestDeleteSelection();
         }
