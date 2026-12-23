@@ -58,11 +58,13 @@ public sealed class ScreenEffectCoverageDemo : Demo
     private static readonly Color ParticleColor = new(0, 255, 0);
     private static readonly Color LineColor = new(255, 0, 0);
     private static readonly Color TintColor = new(128, 64, 192);
+    private const int MaskWidth = 64;
 
     private CasaEngineGame? _game;
     private string _cameraName = "front";
     private string _effectName = "fade";
     private Texture2D? _pixel;
+    private Texture2D? _maskTexture;
     private Vector3 _particlePoint;
     private Vector3 _linePoint;
     private float _lineHalfSize;
@@ -84,7 +86,7 @@ public sealed class ScreenEffectCoverageDemo : Demo
     public override IReadOnlyList<string> Highlights { get; } = new[]
     {
         "CASAENGINE_SCREEN_EFFECT_COVERAGE=<camera>:<effect> chooses the state; CASAENGINE_DEMO_PIXELS_PATH writes the report.",
-        "Cameras: front, turned, behind, far, ortho2d, split, buffered. Effects: none, fade, flash, wipe, tint, tintabove.",
+        "Cameras: front, turned, behind, far, ortho2d, split, buffered. Effects: none, fade, flash, wipe, mask, tint, tintabove.",
         "Landmarks: a particle, 3D lines, a Renderer2DComponent sprite, a sprite drawn after the pipeline and an interface window.",
     };
 
@@ -112,6 +114,17 @@ public sealed class ScreenEffectCoverageDemo : Demo
 
         _pixel = new Texture2D(game.GraphicsDevice, 1, 1, false, SurfaceFormat.Color);
         _pixel.SetData(new[] { Color.White });
+
+        // A horizontal grey ramp, dark on the left: a transition mask at half advance covers the left half of the view.
+        var ramp = new Color[MaskWidth];
+        for (int x = 0; x < MaskWidth; x++)
+        {
+            byte grey = (byte)(x * 255 / (MaskWidth - 1));
+            ramp[x] = new Color(grey, grey, grey, (byte)255);
+        }
+
+        _maskTexture = new Texture2D(game.GraphicsDevice, MaskWidth, 1, false, SurfaceFormat.Color);
+        _maskTexture.SetData(ramp);
 
         var world = game.GameManager.CurrentWorld;
         if (_cameraName == "ortho2d")
@@ -313,6 +326,8 @@ public sealed class ScreenEffectCoverageDemo : Demo
 
         _pixel?.Dispose();
         _pixel = null;
+        _maskTexture?.Dispose();
+        _maskTexture = null;
         _secondCamera = null;
         _secondView = null;
         _previousVirtualResolution = null;
@@ -351,7 +366,11 @@ public sealed class ScreenEffectCoverageDemo : Demo
                 service.SetOverlay(255, 255, 255, SpriteBlendMode.Additive);
                 break;
             case "wipe":
-                service.StartFadeFrames(0, 0, 0, 255, 0, 0, 0, 255, 0, SpriteBlendMode.Opaque, ScreenWipeEdge.Left, 0.5f, 0.5f);
+                service.StartFade(0, 0, 0, 255, 0, 0, 0, 255, 0f, SpriteBlendMode.Opaque, ScreenWipeEdge.Left, 0.5f, 0.5f);
+                break;
+            case "mask":
+                service.StartFade(TintColor.R, TintColor.G, TintColor.B, 255, TintColor.R, TintColor.G, TintColor.B, 255, 0f,
+                    SpriteBlendMode.AlphaBlend, new ScreenTransitionMask(_maskTexture!), 0.5f, 0.5f, 0f, false);
                 break;
             case "tint":
             case "tintabove":
@@ -457,6 +476,7 @@ public sealed class ScreenEffectCoverageDemo : Demo
         {
             case "tint":
             case "tintabove":
+            case "mask":
                 colour = TintColor;
                 return true;
             case "wipe":

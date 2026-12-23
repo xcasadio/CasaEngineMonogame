@@ -64,7 +64,7 @@ public class ScreenEffectComponentBelowUICoverageTests
 
         var component = new ScreenEffectComponent(game);
         SetPixelTexture(component, CreateTexture());
-        component.Service.StartFadeFrames(0, 0, 0, 255, 0, 0, 0, 255, 0, SpriteBlendMode.Opaque, edge, 0.5f, 0.5f);
+        component.Service.StartFade(0, 0, 0, 255, 0, 0, 0, 255, 0f, SpriteBlendMode.Opaque, edge, 0.5f, 0.5f);
 
         component.Update(new GameTime());
 
@@ -76,7 +76,7 @@ public class ScreenEffectComponentBelowUICoverageTests
         Assert.Equal(height, world.M22, 2);
     }
 
-    // Before the screen-space veil (T1.2 rewrites this test): without a 2D camera the quad is a world rectangle centred on
+    // Before the screen-space veil (T1.3 rewrites this test): without a 2D camera the quad is a world rectangle centred on
     // the origin, sized in screen pixels taken as world units, queued with the scene.
     [Fact]
     public void Update_UnderAPerspectiveCamera_QueuesAWorldQuadOnTheOrigin_SizedByTheScreen()
