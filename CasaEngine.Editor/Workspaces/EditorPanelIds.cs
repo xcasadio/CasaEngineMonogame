@@ -29,4 +29,5 @@ public static class EditorPanelIds
     public const string TextureAssetDocumentPrefix = "panel_texture_asset_";
     public const string StaticModelAssetDocumentPrefix = "panel_static_model_asset_";
     public const string VisualEffectAssetDocumentPrefix = "panel_visual_effect_asset_";
+    public const string ButtonsMappingAssetDocumentPrefix = "panel_buttons_mapping_asset_";
 }

@@ -150,6 +150,7 @@ A double-click, **Open**, or Enter on a file raises the panel's file-opened even
 | `.tileMap` | [tilemaps-editor.md](tilemaps-editor.md) |
 | `.material` | [materials-and-shaders-editor.md](materials-and-shaders-editor.md) |
 | `.texture` | [assets-editor.md](assets-editor.md) |
+| `.buttonsMapping` | [buttons-mapping-editor.md](buttons-mapping-editor.md) |
 | `.staticModel` | [models-editor.md](models-editor.md) |
 | `.skeletonAnim` | [skeletal-animation-editor.md](skeletal-animation-editor.md) |
 | `.entity` | [world-and-entities-editor.md](world-and-entities-editor.md) |
@@ -158,7 +159,7 @@ A double-click, **Open**, or Enter on a file raises the panel's file-opened even
 
 Any other file whose extension is not an engine asset format opens in a read-only **preview tab**, one per file, titled with the file name: images (including `.gif`), cube maps, collision meshes (`.collisionMesh`), `.wav` and `.ogg` sounds (with **Play** and **Stop** buttons; the status line reads "Playing" or "The sound could not be played."), bitmap fonts, glTF models, text and binary files. The preview is described in [asset-documents.md](asset-documents.md).
 
-An engine asset format with no editor (`.model`, `.skeleton`, `.shader`, `.tileset`, `.environment`, `.dialogue`, `.gameMode`, `.gameplayMode`, `.buttonsMapping`, `.userSettings`, `.retargetProfile`) is not previewed either: the panel opens nothing and shows no message (`AssetPreviewClassifier`). Reopening a file already open activates its tab; what happens to unsaved changes is described in the guide of each editor.
+An engine asset format with no editor (`.model`, `.skeleton`, `.shader`, `.tileset`, `.environment`, `.dialogue`, `.gameMode`, `.gameplayMode`, `.userSettings`, `.retargetProfile`) is not previewed either: the panel opens nothing and shows no message (`AssetPreviewClassifier`). Reopening a file already open activates its tab; what happens to unsaved changes is described in the guide of each editor.
 
 ### Thumbnails
 

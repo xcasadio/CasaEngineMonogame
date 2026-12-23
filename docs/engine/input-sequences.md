@@ -65,7 +65,7 @@ When the input comes back, an action already held counts only once released and 
 
 ## Configuration
 
-Two optional keys of a `.buttonsMapping`, next to `buttons`. All times are in seconds.
+Two optional keys of a `.buttonsMapping`, next to `buttons`, written by hand or in the [buttons mapping editor](../editor/buttons-mapping-editor.md). All times are in seconds.
 
 ```json
 "directions": { "up": "Up", "down": "Down", "left": "Left", "right": "Right" },

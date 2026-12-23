@@ -14,8 +14,8 @@ namespace CasaEngine.Editor;
 
 /// <summary>
 /// <c>--document-undo-smoke</c> (ADR-0315, T0.4): the proof, at the level of the editor, that an edit made from the Inspector of a
-/// sound, a texture, a static model or a sprite document is an entry of the editor history. It acts on the document opened by
-/// <c>--open-asset</c>: one fixed edit, then undo, redo, (save, for the sound only), a second edit, a reload from disk and the
+/// sound, a texture, a static model, a sprite or a buttons mapping document is an entry of the editor history. It acts on the document opened by
+/// <c>--open-asset</c>: one fixed edit, then undo, redo, (save, for the sound and the buttons mapping only), a second edit, a reload from disk and the
 /// close of the document, with one diagnostics line per step. <c>RemoteTestHost</c> cannot do this: it has no document, no history
 /// and no <see cref="GameEditor"/>.
 /// </summary>
@@ -184,6 +184,33 @@ public partial class GameEditor
                 Edit = editStep => panel.TryMoveOriginX(1),
                 State = () => panel.OriginForAutomation?.X.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty,
                 Reload = () => panel.ReloadFromDisk(discardChanges: true),
+            };
+            return true;
+        }
+
+        foreach (var pair in _buttonsMappingPanels)
+        {
+            if (!IsAutomationPanelOf(pair.Value.LoadedRelativePath, fullPath))
+            {
+                continue;
+            }
+
+            string panelId = pair.Key;
+            ButtonsMappingDocumentPanel panel = pair.Value;
+            target = new DocumentUndoTarget
+            {
+                Kind = "ButtonsMapping",
+                PanelId = panelId,
+                Context = GetButtonsMappingHistoryContext(panelId),
+                IsModified = () => IsButtonsMappingDocumentModified(panelId, panel),
+                Edit = editStep =>
+                {
+                    panel.AddSequence();
+                    return true;
+                },
+                State = () => panel.Document.Sequences.Count.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                Save = () => TrySaveButtonsMappingDocument(panelId, panel),
+                Reload = panel.ReloadFromDisk,
             };
             return true;
         }

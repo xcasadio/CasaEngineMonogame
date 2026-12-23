@@ -20,7 +20,7 @@ This document describes the global undo/redo system used by the editor shell.
 The editor uses one history stack per authoring context (`EditorHistoryContext`, kind `EditorHistoryContextKind`):
 
 - `World`;
-- one stack per open document of each document kind: `UIScreen`, `Material`, `Entity`, `Animation2d`, `Sprite`, `AnimationClip`, `Particle`, `TileMap`, `AudioMixer` (`.audioMixer`, see [audio-mixer-panel.md](audio-mixer-panel.md)), `Texture`, `StaticModel`, `Cutscene`, `Sound`; the asset preview has no context;
+- one stack per open document of each document kind: `UIScreen`, `Material`, `Entity`, `Animation2d`, `Sprite`, `AnimationClip`, `Particle`, `TileMap`, `AudioMixer` (`.audioMixer`, see [audio-mixer-panel.md](audio-mixer-panel.md)), `Texture`, `StaticModel`, `Cutscene`, `Sound`, `ButtonsMapping` (`.buttonsMapping`, see [buttons-mapping-editor.md](buttons-mapping-editor.md)); the asset preview has no context;
 - one shared `ContentBrowser` tooling context.
 
 `EditorHistoryService.IsSuspended` turns `Execute`, `Undo` and `Redo` off; the editor sets it during a Play session ([play-in-editor.md](play-in-editor.md)).
