@@ -27,6 +27,9 @@ internal sealed class PluginPanelViews
         _createUnavailable = createUnavailable ?? throw new ArgumentNullException(nameof(createUnavailable));
     }
 
+    /// <summary>The ids of the panels that have a view, in a list of its own.</summary>
+    public IReadOnlyList<string> PanelIds => _views.Keys.ToList();
+
     /// <summary>The element to dock for a panel, created on the first call.</summary>
     public MGElement GetOrCreate(string panelId)
     {

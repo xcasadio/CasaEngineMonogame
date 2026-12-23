@@ -69,7 +69,9 @@ public sealed class PluginAssemblyHost
 
         if (weakContext.IsAlive && !TypedDataTypeRelease.TryCollect(weakContext))
         {
-            Logs.WriteWarning("The plugin context is still alive after unload: a type of a plugin is still referenced somewhere.");
+            Logs.WriteWarning(
+                "The code of the previous plugins stays in memory, because something still refers to it. The code in use is not affected. "
+                + "After many reloads, restart the editor to give the memory back.");
             return false;
         }
 

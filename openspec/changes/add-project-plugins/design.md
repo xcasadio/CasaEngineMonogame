@@ -277,7 +277,7 @@ Tous les plugins se rechargent ensemble, car ils partagent un contexte. `File > 
 4. Désactiver les modules éditeur en ordre inverse : `Deactivate`, puis portée défaite. Panneaux, documents, menus et éditeurs disparaissent. Les identifiants des panneaux ouverts sont retenus.
 5. Arrêter la DLL de gameplay et les plugins en ordre inverse : `Shutdown`, portée défaite, retrait d'`ElementFactory`. Défaire la portée retire aussi les schémas, les loaders et leurs assets en cache (décision 12). Le monde a été vidé à l'étape 3, donc ses prises sont déjà rendues.
 6. Décharger le contexte et vérifier. S'il reste vivant : avertissement, et on continue, comme aujourd'hui.
-7. Copier les nouveaux binaires, charger, initialiser, recréer le monde, activer les modules éditeur, rouvrir les panneaux.
+7. Copier les nouveaux binaires, charger, initialiser, activer les modules éditeur, recréer le monde, rouvrir les panneaux. Les modules éditeur passent avant le monde, comme à l'ouverture d'un projet (décision 4).
 
 Une exception dans `Deactivate` ou `Shutdown` est journalisée et n'arrête pas la suite.
 
@@ -305,7 +305,16 @@ Si le nouveau code compile mais échoue au chargement, il n'y a pas de retour à
 
 La même séquence d'arrêt sert à la fermeture d'un projet (`EditorProjectAuthoringService.ClearProject`) et de l'éditeur. En entrant dans un projet à plugins, l'éditeur décharge aussi l'ancienne DLL d'`EditorScriptAssemblyService`.
 
-Limite connue, déjà présente : un document `.entity` ouvert garde des composants de l'ancien assembly. Le déchargement est alors incomplet. La tâche 4.3 le mesure et le documente.
+Limite connue, déjà présente : un document `.entity` ouvert garde des composants de l'ancien assembly. Le déchargement est alors incomplet. Mesuré par 4.3 : l'inspecteur du document tient le composant affiché.
+
+**Limite : MGUI garde l'ancien code après chaque rechargement.** Le constructeur de `MGElement` (`MGUI.Core/UI/MGElement.cs:3528` et `:3560`) s'abonne à deux événements de sa fenêtre, `WindowDataContextChanged` et `OnWindowPositionChanged`, sans jamais se désabonner. Un élément créé dans la fenêtre principale vit donc jusqu'à la fermeture de l'éditeur, avec tout ce qu'il référence : le panneau d'un plugin, une ligne de la hiérarchie, son entité, ses composants.
+
+- **Preuve** : deux images mémoire de l'éditeur après un rechargement. Sans ces deux événements, rien d'autre ne tient l'ancien code, sauf un `.entity` ouvert.
+- **Effet** : l'ancien code et ses objets restent en mémoire, et cela s'ajoute à chaque rechargement. Le nouveau code est actif. L'ancien ne reçoit plus rien et n'est plus trouvé par les recherches de types (`EditorPluginUnloadTests`). L'éditeur écrit un avertissement à chaque fois.
+- **Remède** : redémarrer l'éditeur après de nombreux rechargements. La correction appartient à MGUI, qui n'est pas modifié ici.
+- Un projet à `GameplayDllName` seul écrit déjà un avertissement du même genre au rechargement. Sa cause n'a pas été analysée.
+
+Autre cache, hors du moteur : `System.Xaml` garde les assemblies chargés au moment où il résout un nom d'assembly pour la première fois. L'éditeur crée sa fenêtre avant d'ouvrir un projet, donc il n'est pas touché. Un test doit suivre le même ordre.
 
 ### 9. Compilation
 
@@ -424,7 +433,7 @@ SampleAssets.Register(context.Assets); SampleAssets.Register(new HostAssetRegist
 ## Risks / Trade-offs
 
 - **Un type de plugin reste référencé après le rechargement** → l'hôte défait toutes les portées ; tests de déchargement par registre ; avertissement et limite documentée.
-- **Caches par type dans MGUI ou dans l'inspecteur** → non vérifié. Le test de la tâche 4.3 le mesure avec un vrai panneau. Un cache trouvé dans MGUI passe la tâche en ⚠️, car MGUI est un sous-module.
+- **Caches par type dans MGUI ou dans l'inspecteur** → trouvé par 4.3 : voir « Limite : MGUI garde l'ancien code » (décision 8). Accepté pour cette livraison par l'orchestrateur, le 2026-12-23.
 - **Compiler plusieurs projets gèle l'éditeur plus longtemps** → même comportement synchrone qu'aujourd'hui, seulement si les sources ont changé. La compilation asynchrone est une suite possible.
 - **Une dépendance native ne se décharge pas toujours** → la copie fantôme évite de bloquer `Binaries/`.
 - **Contrat d'éditeur trop étroit** → ajouts de membres par nouvelles interfaces, pour ne pas casser un plugin existant.

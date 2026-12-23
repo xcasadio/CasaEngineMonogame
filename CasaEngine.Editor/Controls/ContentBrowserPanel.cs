@@ -2263,12 +2263,19 @@ public class ContentBrowserPanel
                 isFirst = false;
             }
 
-            menu.AddButton(PluginAssetCreation.GetLabel(entry.Contribution), _ => CreatePluginAsset(entry, folder));
+            // The menu outlives the plugin until it opens again: it keeps the extension, not the entry.
+            var extension = entry.Contribution.Extension;
+            menu.AddButton(PluginAssetCreation.GetLabel(entry.Contribution), _ => CreatePluginAsset(EditorExtensionRegistries.Current.AssetTypes.Find(extension), folder));
         }
     }
 
     private void CreatePluginAsset(PluginAssetTypeEntry entry, ContentItem folder)
     {
+        if (entry == null)
+        {
+            return;
+        }
+
         if (!PluginAssetCreation.TryCreate(entry, folder.FullPath, out var createdPath, out var error))
         {
             _messageBoxes.ShowMessage("Content Browser", error);

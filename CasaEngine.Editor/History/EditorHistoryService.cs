@@ -233,6 +233,19 @@ public sealed class EditorHistoryService
         }
     }
 
+    /// <summary>
+    /// Empties every history, whose commands may hold objects that are about to go. The documents stay open, and modified when they
+    /// were: unlike <see cref="ClearAll"/>, their contexts are kept.
+    /// </summary>
+    public void ClearCommands()
+    {
+        EndGesture();
+        foreach (var stack in new List<EditorHistoryStack>(_stacks.Values))
+        {
+            stack.Clear();
+        }
+    }
+
     public void Remove(EditorHistoryContext context)
     {
         if (context.IsEmpty)

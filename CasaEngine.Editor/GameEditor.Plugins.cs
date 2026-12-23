@@ -8,6 +8,7 @@ using CasaEngine.Editor.Extensibility.Registries;
 using CasaEngine.Editor.History;
 using CasaEngine.Editor.PlayMode;
 using CasaEngine.Editor.Workspaces;
+using CasaEngine.EditorServices.PlayMode;
 using CasaEngine.EditorServices.Plugins;
 using CasaEngine.Engine.Plugins;
 using CasaEngine.Framework.Application;
@@ -16,6 +17,7 @@ using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.Docking.DockLayout;
 using Microsoft.Xna.Framework;
+using Newtonsoft.Json.Linq;
 
 namespace CasaEngine.Editor;
 
@@ -25,6 +27,7 @@ public partial class GameEditor
     private readonly EditorExtensionRegistries _pluginRegistries = EditorExtensionRegistries.Current;
     private EditorPluginModuleLoader _pluginLoader;
     private EditorPluginHost _pluginHost;
+    private EditorPluginReloadCoordinator _pluginReload;
     private PluginPanelViews _pluginPanelViews;
 
     // The assets opened by a plugin, by id of their panel.
@@ -40,6 +43,8 @@ public partial class GameEditor
         // A plugin that fails is reported and the project still opens, so that its author can repair it.
         GameSettings.PluginManager.FailurePolicy = PluginFailurePolicy.Continue;
         _pluginLoader = new EditorPluginModuleLoader(GameSettings.PluginManager);
+        _pluginReload = new EditorPluginReloadCoordinator(GameSettings.PluginManager, _pluginLoader);
+        _pluginReload.AddUnsavedCheck(FindUnsavedPluginDocuments);
         _pluginHost = new EditorPluginHost(
             _pluginRegistries,
             () => new EditorSession(
@@ -163,10 +168,20 @@ public partial class GameEditor
             var submenu = new MGContextMenu(menu);
             foreach (var entry in commands)
             {
-                submenu.AddButton(entry.Command.Label, _ => EditorPluginHost.Execute(entry)).IsEnabled = EditorPluginHost.IsEnabled(entry);
+                // The menu outlives the plugin until it opens again: it keeps the names, not the entry.
+                var (pluginId, label) = (entry.PluginId, entry.Command.Label);
+                submenu.AddButton(label, _ => ExecutePluginCommand(pluginId, label)).IsEnabled = EditorPluginHost.IsEnabled(entry);
             }
 
             menu.AddButton(commands.First().PluginDisplayName, null).Submenu = submenu;
+        }
+    }
+
+    private void ExecutePluginCommand(string pluginId, string label)
+    {
+        if (_pluginRegistries.Menus.Entries.FirstOrDefault(entry => entry.PluginId == pluginId && entry.Command.Label == label) is { } entry)
+        {
+            EditorPluginHost.Execute(entry);
         }
     }
 
@@ -384,6 +399,79 @@ public partial class GameEditor
     private bool TryRebuildPlugins(bool onlyWhenOutOfDate, out bool ready)
     {
         ready = false;
-        return false;
+        var settings = GameSettings.ProjectSettings;
+        if (!PluginManager.HasEnabledPlugin(settings))
+        {
+            return false;
+        }
+
+        var projectPath = GetCurrentProjectDirectory();
+        if (onlyWhenOutOfDate && !_pluginReload.IsOutOfDate(settings, projectPath))
+        {
+            ready = true;
+            return true;
+        }
+
+        ReloadedWorld world = null;
+        ready = TryPersistWorld(
+            () => _pluginReload.TryReload(
+                settings,
+                projectPath,
+                () => world = ReleasePluginObjects(),
+                () => RestorePluginObjects(world),
+                message => _messageBoxes.ShowMessage("Build Scripts", message)),
+            error => ShowWorldPersistenceError("Reload Plugins", error));
+        return true;
     }
+
+    private IReadOnlyList<string> FindUnsavedPluginDocuments()
+    {
+        var documents = new List<EditorSavableDocument>();
+        CollectPluginSavableDocuments(documents);
+        return ModifiedDocuments.GetModifiedTitles(documents);
+    }
+
+    /// <summary>Lets go of every object that may be of a plugin, and returns what is needed to show the same world again.</summary>
+    private ReloadedWorld ReleasePluginObjects()
+    {
+        var world = _editorRuntime?.GameManager.CurrentWorld;
+        var snapshot = world == null ? null : new ReloadedWorld(EditorWorldPlaySnapshot.Capture(world), world.FileName);
+        _editorHistory.ClearCommands();
+        CloseEditWorld();
+        StopEditorPlugins();
+        return snapshot;
+    }
+
+    /// <param name="world">Null when nothing was released, because the world could not be captured.</param>
+    private void RestorePluginObjects(ReloadedWorld world)
+    {
+        StartEditorPlugins();
+        if (world != null)
+        {
+            // Loaded at once, so that a play session started by the same action copies a complete world.
+            var gameManager = _editorRuntime.GameManager;
+            gameManager.SetWorldToLoad(EditorWorldPlaySnapshot.CreatePlayWorld(world.Content, world.FileName));
+            gameManager.UpdateWorld(new GameTime());
+        }
+
+        CloseMissingPluginPanels();
+        ShowPluginPanels();
+        _entityDetailsPanel?.RefreshScriptRow();
+        _entityAssetInspectorPanel?.RefreshScriptRow();
+    }
+
+    /// <summary>Closes the panels an active plugin no longer has. Those of a plugin that failed wait for it to be repaired.</summary>
+    private void CloseMissingPluginPanels()
+    {
+        foreach (var panelId in PluginPanelViews.PanelIds)
+        {
+            if (_pluginRegistries.Panels.Find(panelId) == null
+                && _pluginHost.ActivePluginIds.Any(pluginId => panelId.StartsWith(PluginPanels.GetPanelId(pluginId, string.Empty), StringComparison.Ordinal)))
+            {
+                CloseDocumentPanel(panelId);
+            }
+        }
+    }
+
+    private sealed record ReloadedWorld(JObject Content, string FileName);
 }
