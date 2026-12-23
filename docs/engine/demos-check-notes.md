@@ -560,7 +560,7 @@ vertex reads a white texel. Its asset is `flipbook_character.model`; both are li
   hand, upright, of the same size, and faces the camera; a stopped flipbook keeps its frame on screen.
 - Observed on 2026-12-23 (captures at 3 and 6.5 seconds, not kept): the sprite is drawn above the head, upright and facing
   the camera, with the character seen from the side then from behind; the same size in both; the yellow bar still hangs
-  down. Pending: the author's check.
+  down. Accepted by the author from captures on 2026-12-23.
 - Capture: `CASAENGINE_START_DEMO="Texture flipbook and bone attachments"`, `CASAENGINE_CAPTURE_SCREENSHOT_PATH`,
   `CASAENGINE_CAPTURE_SCREENSHOT_DELAY_MS`; `CASAENGINE_TEXTURE_FLIPBOOK_HOLD_FRAME=<0 to 3>` stops each flipbook the first
   time it shows that frame (1: eyes closed).

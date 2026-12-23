@@ -1,6 +1,6 @@
 # ADR-0402: A bone attachment can take its rotation and scale in world space
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-23
 - **Source**: this chantier: OpenSpec change `openspec/changes/add-world-space-bone-attachment-rule/` (`design.md` decisions 1 and 2, questions Q1, Q2 and Q3 answered (a) by the author on 2026-12-23), branch `chantier/world-space-bone-attachment`.
 

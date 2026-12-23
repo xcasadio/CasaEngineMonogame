@@ -1,6 +1,6 @@
 # ADR-0403: A static sprite can face the camera of each view
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-23
 - **Source**: this chantier: OpenSpec change `openspec/changes/add-world-space-bone-attachment-rule/` (`design.md` decision 3, questions Q4 answered (a), Q5 answered no and Q6 answered "include it" by the author on 2026-12-23), branch `chantier/world-space-bone-attachment`.
 
