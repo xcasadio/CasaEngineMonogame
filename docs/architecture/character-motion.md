@@ -19,7 +19,7 @@ This page explains the inside. The usage is in [the engine guide](../engine/char
 
 ## Runtime and editor boundary
 
-Everything that moves a character is runtime code in `CasaEngine`. The only editor-side code is the write of the component into a world file (`EditorEntityJsonSerializer.SaveCharacterControllerComponent`, which writes the keys `CharacterControllerSettings.Load` reads, plus `control_mode`). A search of `CasaEngine.Editor` and `CasaEngine.EditorServices` found no tool, panel or gizmo for the system. The debug draw of the mesh, solids, segments and regions is a runtime component of the physics debug view (`PhysicsDebugViewRendererComponent`), not editor code.
+Everything that moves a character is runtime code in `CasaEngine`. The editor side has two pieces: the write of the component into a world file (`EditorEntityJsonSerializer.SaveCharacterControllerComponent`, which writes the keys `CharacterControllerSettings.Load` reads, plus `control_mode` and `movement_mode`), and its Inspector section (`CharacterControllerComponentEditor`, which validates a copy of the settings before it replaces them). There is no panel or gizmo for the system. The debug draw of the mesh, solids, segments and regions is a runtime component of the physics debug view (`PhysicsDebugViewRendererComponent`), not editor code.
 
 ## Dependencies
 

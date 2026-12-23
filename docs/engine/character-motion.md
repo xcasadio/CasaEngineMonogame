@@ -308,7 +308,7 @@ controller.Teleport(position, triangleId);
 
 ## Editor integration
 
-No dedicated editor tool exists for the system: a search of `CasaEngine.Editor` and `CasaEngine.EditorServices` finds only the save of the component, `EditorEntityJsonSerializer.SaveCharacterControllerComponent`, which writes the same keys as `CharacterControllerSettings.Load` plus `control_mode`. How the component shows in the editor's Inspector was not checked (the editor was not opened for this page). There is no editor guide for this system.
+The Inspector shows the movement mode, the control mode and every setting of the component; a value that could not be loaded again is refused ([the Inspector section](../editor/world-and-entities-editor.md#character-controller)). `EditorEntityJsonSerializer.SaveCharacterControllerComponent` writes the same keys as `CharacterControllerSettings.Load`, plus `control_mode` and `movement_mode`. The system has no other editor tool.
 
 ## Constraints
 
