@@ -160,11 +160,12 @@ E1 désigne le changement `add-spline-asset`. Ses tâches 1.2, 2.1 et 2.3 suffis
   - Validation : build ; tests : composant déplacé, tourné et mis à l'échelle ; bits gardés sur les axes non touchés ; échelle nulle ; composant sans courbe ; une seule fin d'édition vue par un consommateur ; `RuntimeSpline` posée, rien n'est modifiable ; deux composants sur la même courbe.
   - Commit : `feat(editor): edit spline points through viewport handles`
   > Validation (2026-12-23) : builds sans erreur ; 123 tests réussis dans le dossier `ViewportHandles`, dont 11 nouveaux sans carte graphique. `chantier/add-spline-asset` est fusionnée jusqu'à la longueur d'arc. Fichier de test en plus : `SplineHandleScene.cs`, partagé par G.2 à G.4. Une plage plus courte qu'une ligne colore la ligne qui contient son début.
-- [ ] ⏳ G.2 Ajouter insérer, supprimer, ouvrir et fermer.
+- [x] ✅ G.2 Ajouter insérer, supprimer, ouvrir et fermer.
   - Dépend de : G.1.
   - Fichiers : `SplineHandleTarget.Actions.cs`, `CasaEngine.Tests/Editor/ViewportHandles/SplineHandleActionsTests.cs`.
   - Validation : build ; tests : chaque scénario de la spec, courbe ouverte et fermée, dernier point, canaux et plages rendus au bit près par l'annulation.
   - Commit : `feat(editor): insert, delete and close spline points`
+  > Validation (2026-12-23) : builds sans erreur ; 156 tests réussis dans le dossier `ViewportHandles`. Après un point supprimé, le point d'avant est choisi : Inser puis Suppr revient au départ. Au bout d'une courbe ouverte en Bézier, le nouveau point reçoit des tangentes d'un tiers du pas.
 - [x] ✅ G.3 Ajouter les tangentes et l'action `align_tangents` (décision 9).
   - Dépend de : G.1.
   - Fichiers : `SplineHandleTarget.Tangents.cs`, `CasaEngine.Tests/Editor/ViewportHandles/SplineTangentHandlesTests.cs`.
