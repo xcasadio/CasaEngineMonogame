@@ -30,10 +30,12 @@ Les trois groupes sont indépendants.
   - Docs : `docs/engine/particles.md:9, 208-209`, `docs/editor/particles-editor.md:191`, `docs/tutorials/particles.md:134-138`, avec la façon de corriger un ancien fichier ; captures si elles montrent un effet vide.
   - Fait : préréglages extraits dans `ParticleEmitterPresets` puis corrigés. Rouge avant le correctif : 6 des 8 cas de `ParticleEmitterPresetsTests` (Default, Fire Loop, Smoke Puff ; alpha à la naissance et à mi-vie), Spark Burst vert ; 77/77 verts après, avec `ParticleAssetInspectorPanelTests` et `EditorRemoteParticleCommandsTests`. Capture du tutoriel reprise.
   - À la main, par l'auteur : l'aspect (🧪). Les préréglages n'ont pas de texture : leurs particules sont des carrés magenta et blancs (voir Points ouverts).
-- [ ] ⏳ 2.2 S19-D17 : corriger la démo (décision 5). Commit : `fix(demos): make the fire and smoke particles visible`.
+- [ ] 🧪 2.2 S19-D17 : corriger la démo (décision 5). Commit : `fix(demos): make the fire and smoke particles visible`.
   - Fichiers : `ParticleSystemDemo.cs` (289, 376).
   - Test : pas de test unitaire, la démo construit ses émetteurs dans une scène ; lancer `ParticleSystemDemo` et comparer une capture avant et après.
   - Docs : la page des démos, si elle signale le défaut.
+  - Fait : Spark Burst et Smoke Puff ont un `StartColor` blanc et leur dégradé dans `ColorOverLifetime`, sans `AlphaOverLifetime`. Build des démos propre ; captures avant et après à 1,5 s et 3,3 s : les étincelles, absentes avant, se voient. Images de la doc reprises.
+  - À la main, par l'auteur : l'aspect (🧪) ; la fumée reste un nuage blanc (voir Points ouverts).
 - [ ] ⏳ 2.3 S19-D17 : retirer Fire, Smoke et Magic de « Start Gradient », boutons et valeurs texte (décision 5). Commit : `fix(editor): refuse the invisible presets as a start gradient`.
   - Fichiers : `ParticleAssetInspectorPanel.cs` (`AddGradientRow`, `CreateGradientEditor`, `TryApplyGradientPreset`).
   - Test, dans `ParticleAssetInspectorPanelTests` : la ligne « Start Gradient » n'a plus ces trois boutons et garde White, Spark, Ember et Reset ; « Color Lifetime » les a tous.
@@ -93,6 +95,7 @@ Lots possibles dans des worktrees distincts, sans fichier de code ni de test en 
 P1 et P2 ont été tranchées par l'auteur le 2026-12-23 (`design.md`, décision 5).
 
 - P3 (non bloquant, à l'auteur) : les quatre préréglages de l'éditeur, Spark Burst compris, n'ont pas de texture ; le moteur dessine alors la texture de repli magenta et blanche (`ParticleRendererComponent.ResolveTexture`, ADR-0380). Ils sont visibles mais laids, et la couleur du dégradé s'y lit mal. Faut-il un autre chantier pour leur donner une texture ou un billboard blanc ?
+- P4 (non bloquant, à l'auteur) : la fumée de la démo, en `BlendMode.Alpha`, se dessine comme un nuage blanc alors que son dégradé va du gris foncé au gris clair ; c'était déjà le cas avant ce lot. Hypothèse non vérifiée : couleur non prémultipliée sous `BlendState.AlphaBlend`. Hors de ce changement.
 
 ## Workflow follow-up
 

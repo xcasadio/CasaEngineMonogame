@@ -6,13 +6,13 @@
 > **Summary:** Run `ParticleSystemDemo` (a looping fire, spark bursts and smoke puffs) from a temporary copy of its output folder and read how it builds an effect in code; then, in the editor on a temporary copy of `SpriteCutsceneSample`, create a fire effect from a preset, change it, undo, save it and put it on an entity.
 > **Code:** `CasaEngine.Demos/Demos/ParticleSystemDemo.cs`, `CasaEngine.Demos/DemosGame.cs` (`CASAENGINE_START_DEMO`, `CASAENGINE_CAPTURE_SCREENSHOT_PATH`), `CasaEngine/Framework/Scene/Entities/Components/ParticleSystemComponent.cs`, `CasaEngine/Framework/Particles/Authoring/ParticleEffectAsset.cs`, `CasaEngine.Editor/Controls/ParticleAssetInspectorPanel.cs`, `CasaEngine.Editor/Remote/EditorRemoteParticleCommands.cs`, `Projects/SpriteCutsceneSample`
 
-> **Limitation first.** The spark burst of the demo draws no visible particle: its start gradient has an alpha of 0 (D17, [the review](../audits/retrodoc-review-particles.md)). The presets of part B have no texture: their particles are drawn with the magenta and white fallback texture.
+> **Limitation first.** The presets of part B have no texture: their particles are drawn with the magenta and white fallback texture.
 
 The steps were replayed before the merge of `main`. After the merge they were only checked against the code, and the screenshots were not taken again.
 
 ## Final objective
 
-You have seen the demo play (the fire and the smoke are drawn; the spark burst is not, see D17 in [Expected result](#expected-result)), with the code that builds the fire. You have also made your own fire effect as a `.particle` asset: created from a preset, changed, undone and redone, saved, and placed on an entity of a world.
+You have seen the demo play (fire, spark bursts, smoke puffs and dust trail), with the code that builds the fire. You have also made your own fire effect as a `.particle` asset: created from a preset, changed, undone and redone, saved, and placed on an entity of a world.
 
 ## Difficulty
 
@@ -131,9 +131,9 @@ The `SimulationSpace` line makes the sparks stay where they are born; without it
 
 ## Expected result
 
-Part A, the capture of the replay, made before the merge of `main`, when the demo had no dust trail and no particle texture (1024x768, 3.3 s after the start): the fire is the yellow and orange flame at the centre, and the smoke puff is the white and pale blue cloud at the right edge. The spark burst, which should appear at the left, is not visible: in the captures at delays from 1.2 s to 4 s, no spark was seen. The code explains it (D17, [the review](../audits/retrodoc-review-particles.md)): the sparks use `ColorGradient.Fire()` as start gradient (`ParticleSystemDemo.CreateSparkBurst`), whose alpha is 0 at time 0, the only time read (D13); each spark is born with alpha 0 and keeps it, and the blend mode is `Additive`, with which nothing visible is drawn. The fire is visible because its own start gradient has an alpha of 0.9 at time 0. The smoke uses `ColorGradient.Smoke()`, also alpha 0 at time 0, with `Alpha` blending: it is drawn, but as a white cloud that occults nothing behind it. The blend formulas of MonoGame were not checked in the repository; the text gives what was observed. The demo was not looked at in any other way. The background is blue above a horizontal line and dark grey below it.
+Part A, a capture 1.5 s after the start (1024x768): the fire is the yellow and orange flame at the centre, the sparks are the small dots at the left, the smoke puff is the white cloud at the right edge, and the tan discs are the dust trail. The fire, the sparks and the smoke keep their gradient in `ColorOverLifetime`, because `StartColor` is read at time 0 only (D13). The background is blue above a horizontal line and dark grey below it.
 
-![The Particle system demo 3.3 seconds after the start: the fire flame at the centre and the smoke puff at the right edge; no spark visible](../images/tutorials/particles-demo.png)
+![The Particle system demo 1.5 seconds after the start: sparks and dust trail at the left, the fire flame at the centre, the smoke puff at the right edge](../images/tutorials/particles-demo.png)
 
 Part B, the capture after step 8 (the preset just opened, before any edit), taken with `--create-particle-preset fire` and `--screenshot-out` on a temporary copy of the sample. It shows the tab `FireLoop`, the System Overview, the preview paused on the first visible particle (a magenta and white square: the preset has no texture), and the Inspector with its metrics and the group `1. Fire Loop`.
 
@@ -151,10 +151,10 @@ At the end of part B: the file `Particles/TutFire.particle` of the copy holds th
 
 ## Screenshots
 
-- `particles-demo.png`: the demo window after 3.3 s. Replaying the command of step 1 takes it again (the capture is made by the demo itself; the flame and the smoke differ slightly from one run to the next).
+- `particles-demo.png`: the demo window after 1.5 s. Replaying the command of step 1 takes it again (the capture is made by the demo itself; the flame and the smoke differ slightly from one run to the next).
 - `particles-fire-preset-document.png`: the editor window after step 8. Replaying the row of [docs/images/README.md](../images/README.md) takes it again.
 
-Not taken, to do by hand: new captures of the demo and of the editor after the merge of `main`; the effect running in the world viewport on an entity; the **Size Curve** and **Color Lifetime** editors in the Inspector; a spark burst visible in the demo (not drawn, D17; see Expected result).
+Not taken, to do by hand: the effect running in the world viewport on an entity; the **Size Curve** and **Color Lifetime** editors in the Inspector.
 
 ## Links
 
@@ -162,4 +162,4 @@ Not taken, to do by hand: new captures of the demo and of the editor after the m
 - Editor guide: [particles-editor.md](../editor/particles-editor.md); remote control: [editor-remote-control.md](../editor/editor-remote-control.md)
 - Architecture: [particles.md](../architecture/particles.md)
 - Demo: `CasaEngine.Demos/Demos/ParticleSystemDemo.cs`; sample: `Projects/SpriteCutsceneSample`
-- Defects of [the review](../audits/retrodoc-review-particles.md) that touch a step: D7 (the component's `Looping` overwrites each emitter's; the C# excerpt), D17 (the Fire, Smoke and Magic gradients make particles transparent as start gradients; Expected result, part A).
+- Defects of [the review](../audits/retrodoc-review-particles.md) that touch a step: D7 (the component's `Looping` overwrites each emitter's; the C# excerpt), D17 (the Fire, Smoke and Magic gradients make particles transparent as start gradients).
