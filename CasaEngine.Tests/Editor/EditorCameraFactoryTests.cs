@@ -15,12 +15,12 @@ public sealed class EditorCameraFactoryTests
         camera.FarPlane = 1000f;
         camera.NearPlane = 1f;
 
-        EditorCameraFactory.ApplySettings(camera);
+        EditorCameraFactory.ApplySettings(camera, 0.25f);
 
         Assert.Equal(float.PositiveInfinity, camera.FarPlane);
-        Assert.Equal(EditorCameraFactory.NearPlane, camera.NearPlane);
+        Assert.Equal(0.25f, camera.NearPlane);
         Assert.Equal(-1f, camera.ProjectionMatrix.M33);
-        Assert.Equal(-EditorCameraFactory.NearPlane, camera.ProjectionMatrix.M43);
+        Assert.Equal(-0.25f, camera.ProjectionMatrix.M43);
     }
 
     [Fact]
@@ -30,15 +30,15 @@ public sealed class EditorCameraFactoryTests
         camera.OnScreenResized(640, 360);
         camera.FarPlane = 1000f;
         camera.NearPlane = 1f;
-        EditorCameraFactory.ApplySettings(camera);
+        EditorCameraFactory.ApplySettings(camera, 0.25f);
 
         // CameraComponent.InitializeWithWorld puts the depth range back to 1..1000.
         camera.FarPlane = 1000f;
         camera.NearPlane = 1f;
-        EditorCameraFactory.ApplySettings(camera);
+        EditorCameraFactory.ApplySettings(camera, 0.25f);
 
         Assert.Equal(EditorCameraFactory.FarPlane, camera.FarPlane);
-        Assert.Equal(EditorCameraFactory.NearPlane, camera.NearPlane);
+        Assert.Equal(0.25f, camera.NearPlane);
         Assert.Equal(-1f, camera.ProjectionMatrix.M33);
     }
 }

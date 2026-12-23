@@ -99,7 +99,7 @@ public sealed class EditorViewportCameraPoseTests
             if (index == 2)
             {
                 // The viewport panel re-initializes the camera entity when the rendered world changes.
-                EditorCameraFactory.InitializeWithWorld(entity, camera, CreateWorld(800, 600));
+                EditorCameraFactory.InitializeWithWorld(entity, camera, CreateWorld(800, 600), controller.NearPlane);
             }
 
             AssertView(Views[index], camera.ViewMatrix, $"state {index}");
@@ -135,8 +135,20 @@ public sealed class EditorViewportCameraPoseTests
             out PerspectiveCameraComponent camera, out _);
 
         Assert.Equal(float.PositiveInfinity, camera.FarPlane);
-        Assert.Equal(EditorCameraFactory.NearPlane, camera.NearPlane);
+        Assert.Equal(EditorCameraFactory.DefaultNearPlane, camera.NearPlane);
         Assert.Equal(-1f, camera.ProjectionMatrix.M33);
-        Assert.Equal(-EditorCameraFactory.NearPlane, camera.ProjectionMatrix.M43);
+        Assert.Equal(-EditorCameraFactory.DefaultNearPlane, camera.ProjectionMatrix.M43);
+    }
+
+    [Fact]
+    public void TheViewCamera_TakesTheNearPlaneOfThePreferences()
+    {
+        var controller = new EditorViewportCameraController();
+        controller.ApplyPreferences(new Camera3dPreferences { NearPlane = 0.5f });
+
+        controller.CreateCameraEntity("EditorViewportCamera", CreateWorld(1280, 720),
+            out PerspectiveCameraComponent camera, out _);
+
+        Assert.Equal(0.5f, camera.NearPlane);
     }
 }

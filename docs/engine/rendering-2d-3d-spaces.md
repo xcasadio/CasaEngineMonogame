@@ -373,8 +373,9 @@ The X/Y framing is equivalent to `Zoom = 1`; only the depth window changes (see 
 
 The 3D cameras of the editor (edit camera of the world view, previews of model, material, sprite,
 particles and animation clip) have no far plane: `EditorCameraFactory` gives them
-`FarPlane = float.PositiveInfinity` (ADR-0121). It also gives them `NearPlane = 0.1` instead of the default 1 of
-`CameraComponent`, so that an object is not cut when the camera comes near it.
+`FarPlane = float.PositiveInfinity` (ADR-0121). It also gives them the near plane of the
+`camera_3d.near_plane` preference (0.1 by default, see [editor-preferences.md](../editor/editor-preferences.md)) instead of
+the default 1 of `CameraComponent`, so that an object is not cut when the camera comes near it.
 
 - **Projection**: `Matrix.CreatePerspectiveFieldOfView(…, near, +∞)` gives the exact infinite-far perspective
   (`M33 = M34 = -1`, `M43 = -near`). The depth precision depends on the near plane; within the first 1,000

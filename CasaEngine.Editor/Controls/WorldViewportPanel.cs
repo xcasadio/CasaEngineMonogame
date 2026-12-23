@@ -317,6 +317,11 @@ public class WorldViewportPanel : IDisposable
     private void ApplyPreferences(EditorPreferences preferences)
     {
         _cameraController.ApplyPreferences(preferences.Camera3d);
+        if (_camera != null)
+        {
+            _camera.NearPlane = _cameraController.NearPlane;
+        }
+
         _camera2dController.ApplyPreferences(preferences.Camera2d);
         _showHiddenEntities = preferences.Viewport.ShowHiddenEntities;
         _showGrid = preferences.Viewport.ShowGrid;
@@ -2623,7 +2628,7 @@ public class WorldViewportPanel : IDisposable
         _renderView.World = desiredWorld;
         if (_cameraEntity != null)
         {
-            EditorCameraFactory.InitializeWithWorld(_cameraEntity, _camera, desiredWorld);
+            EditorCameraFactory.InitializeWithWorld(_cameraEntity, _camera, desiredWorld, _cameraController.NearPlane);
         }
 
         _camera?.OnScreenResized(_rtWidth, _rtHeight);
