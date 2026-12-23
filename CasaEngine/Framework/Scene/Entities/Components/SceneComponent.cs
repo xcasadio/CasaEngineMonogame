@@ -130,41 +130,39 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
         }
     }
 
+    /// <summary>
+    /// The world orientation (ADR-0358). Without a parent and without a parent entity space it is <see cref="LocalOrientation"/>,
+    /// read and written exactly. Otherwise it is the rotation of <see cref="WorldMatrixNoScale"/>, normalized, the bone of a
+    /// <see cref="BoneAttachmentComponent"/> included; writing it sets the local orientation so that it reads back to single
+    /// precision rounding (Q or -Q), and keeps the local position and scale. Allocation free.
+    /// </summary>
     public Quaternion Orientation
     {
         get
         {
-            var orientation = LocalOrientation;
-
-            if (Parent != null)
+            if (!HasParentFrame)
             {
-                orientation += Parent.Orientation;
+                return LocalOrientation;
             }
 
-            if (Owner?.ParentSpaceComponent != null)
-            {
-                orientation += Owner.ParentSpaceComponent.Orientation;
-            }
-
-            return orientation;
+            return Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(WorldMatrixNoScale));
         }
         set
         {
-            var orientation = Quaternion.Identity;
-
-            if (Parent != null)
+            if (!HasParentFrame)
             {
-                orientation *= Quaternion.Inverse(Parent.Orientation);
+                LocalOrientation = value;
+                return;
             }
 
-            if (Owner?.ParentSpaceComponent != null)
-            {
-                orientation *= Quaternion.Inverse(Owner.ParentSpaceComponent.Orientation);
-            }
-
-            LocalOrientation = value * orientation;
+            // The frame the local matrix is multiplied by: the parents, the parent entity space, and the bone of an attachment.
+            var frame = Matrix.Invert(LocalTransform.LocalMatrixNoScale) * WorldMatrixNoScale;
+            var local = Matrix.CreateFromQuaternion(value) * Matrix.Invert(frame);
+            LocalOrientation = Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(local));
         }
     }
+
+    private bool HasParentFrame => Parent != null || Owner?.ParentSpaceComponent != null;
 
     public Vector3 Scale
     {
