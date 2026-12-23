@@ -543,8 +543,8 @@ public class Gizmo : IDisposable
                                     {
                                         _tDelta = _intersectPosition - _lastIntersectionPosition;
                                     }
+                                    delta = new Vector3(_tDelta.X, 0, _tDelta.Z);
                                 }
-                                delta = new Vector3(_tDelta.X, 0, _tDelta.Z);
                             }
                                 break;
                         }
