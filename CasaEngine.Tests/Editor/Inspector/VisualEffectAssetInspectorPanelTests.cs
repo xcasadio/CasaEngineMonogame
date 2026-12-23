@@ -1528,6 +1528,46 @@ public sealed class VisualEffectAssetInspectorPanelTests : IDisposable
     }
 
     [Fact]
+    public void A_Mesh_Animates_Its_Texture_Offset_And_Scale_In_The_Inspector_And_On_The_Timeline()
+    {
+        var (panel, _) = Open();
+        using var document = panel;
+        string file = Path.Combine(_projectDirectory, "impact.vfx");
+        Assert.True(panel.AddTrack(0, VisualEffectProperty.UvScale));
+        panel.FlushPendingRefresh();
+        Assert.Equal(Vector2.One, MeshRow<Vector2>(panel, "tracks/track_uv_scale/key0/value").GetValue());
+        Assert.True(MeshRow<Vector2>(panel, "tracks/track_uv_scale/key0/value").TrySetValue(new Vector2(1f / 12f, 0.5f)));
+        Assert.Equal(new Vector4(0.083333f, 0.5f, 0f, 0f), MeshOf(panel).FindTrack(VisualEffectProperty.UvScale)!.Keys[0].Value);
+
+        Assert.True(panel.AddTrack(0, VisualEffectProperty.UvOffset));
+        panel.FlushPendingRefresh();
+        Assert.Equal(Vector2.Zero, MeshRow<Vector2>(panel, "tracks/track_uv_offset/key0/value").GetValue());
+        Assert.True(MeshRow<EffectTrackInterpolation>(panel, "tracks/track_uv_offset/interpolation").TrySetValue(EffectTrackInterpolation.Step));
+        Assert.Equal(EffectTrackInterpolation.Step, MeshOf(panel).FindTrack(VisualEffectProperty.UvOffset)!.Interpolation);
+        Assert.True(panel.AddTimelineKey(0, VisualEffectProperty.UvOffset, 0.25));
+        Assert.Equal(new[] { 0d, 0.25d }, MeshOf(panel).FindTrack(VisualEffectProperty.UvOffset)!.Keys.Select(key => key.Time));
+        Assert.NotEqual(Guid.Empty, panel.GetTimelineTrackId(0, VisualEffectProperty.UvOffset));
+
+        Assert.True(panel.TrySaveLoadedAsset(out string? error), error);
+        Assert.Equal(11, JObject.Parse(File.ReadAllText(file)).Value<int>("version"));
+
+        var history = EditorHistoryService.Current;
+        history.SetActiveContext(Context);
+        for (int undo = 0; undo < 3; undo++)
+        {
+            Assert.True(history.Undo());
+        }
+
+        Assert.Null(MeshOf(panel).FindTrack(VisualEffectProperty.UvOffset));
+        Assert.True(history.Undo());
+        Assert.Equal(new Vector4(1f, 1f, 0f, 0f), MeshOf(panel).FindTrack(VisualEffectProperty.UvScale)!.Keys[0].Value);
+        Assert.True(history.Undo());
+        Assert.Null(MeshOf(panel).FindTrack(VisualEffectProperty.UvScale));
+        Assert.True(history.Redo());
+        Assert.NotNull(MeshOf(panel).FindTrack(VisualEffectProperty.UvScale));
+    }
+
+    [Fact]
     public void A_Mesh_Flipbook_Is_Turned_On_Edited_And_Undone_Through_The_History()
     {
         var (panel, _) = Open();

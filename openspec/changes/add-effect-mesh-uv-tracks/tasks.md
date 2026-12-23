@@ -24,7 +24,8 @@ Builds : `dotnet build -m:4` de `CasaEngine.MonoGame.sln` et de `CasaEngine.Edit
 
 ## 2. Éditeur et exemple
 
-- [ ] ⏳ 2.1 Éditer les deux pistes dans l'éditeur d'effets (design, décision 7). Validation : tests d'édition et d'inspecteur (pistes proposées, première clé, deux champs, six décimales, annuler, rétablir), aperçu testé ; build de `CasaEngine.Editor.MonoGame.sln`.
+- [x] ✅ 2.1 Éditer les deux pistes dans l'éditeur d'effets (design, décision 7). Validation : tests d'édition et d'inspecteur (pistes proposées, première clé, deux champs, six décimales, annuler, rétablir), aperçu testé ; build de `CasaEngine.Editor.MonoGame.sln`.
+  - **Fait le 2026-12-24.** Vérifié par la session : `CasaEngine.Editor.MonoGame.sln` construite, 0 erreur ; tests d'édition, d'inspecteur et d'aperçu réussis.
 - [ ] ⏳ 2.2 Ajouter `Effects/MeshUvTracks.vfx` à `Projects/SkinnedAnimationSample`, écrit par `Tools/generate-mesh-motion-sample.py`, avec la carte numérotée existante : une carte qui glisse sur sa planche, une carte qui saute à rythme variable, une carte avec `flipbook` et zoom dans la case. Validation : une seconde exécution du script ne change rien ; test d'octets étendu ; aperçu de l'éditeur capturé et regardé. La tâche reste 🧪 tant que l'auteur ne l'a pas vue.
 
 ## 3. Documentation

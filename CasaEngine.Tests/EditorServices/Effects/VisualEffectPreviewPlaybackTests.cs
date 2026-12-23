@@ -1236,6 +1236,25 @@ public sealed class VisualEffectPreviewPlaybackTests
     }
 
     [Fact]
+    public void AUvOffsetTrack_PlaysInThePreview_WithoutPreviewCode()
+    {
+        using var fixture = new Fixture();
+        using var playback = new VisualEffectPreviewPlayback(fixture.World) { StepsPerSecond = Rate };
+        VisualEffectAsset effect = fixture.Effect(4.0);
+        var mesh = Assert.IsType<VisualEffectMeshElement>(effect.Elements[0]);
+        var offset = new EffectTrack(EffectTrackKind.Vector2, EffectTrackInterpolation.Step);
+        offset.AddVector2Key(0.0, Vector2.Zero);
+        offset.AddVector2Key(0.75, new Vector2(0.5f, 0.25f));
+        mesh.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.UvOffset, offset));
+
+        Assert.True(playback.Start(effect, startStep: 2));
+        var model = Assert.IsType<StaticModelComponent>(Assert.Single(fixture.Elements()).RootComponent);
+        Assert.Equal(new Vector4(1f, 1f, 0f, 0f), model.EffectDraw!.UvTransform);
+        playback.StepOnce();
+        Assert.Equal(new Vector4(1f, 1f, 0.5f, 0.25f), model.EffectDraw!.UvTransform);
+    }
+
+    [Fact]
     public void APositionTrack_PlaysInThePreview_WithoutPreviewCode()
     {
         using var fixture = new Fixture();

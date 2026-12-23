@@ -2259,6 +2259,21 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                     KeyValueProperty(elementIndex, property, keyIndex, key => key.Value.X, value => new Vector4(MathF.Round(value, 4), 0f, 0f, 0f), 0f),
                     "Value");
                 break;
+            case EffectTrackKind.Vector2:
+                // ADR-0421: six decimals, so that a third or a twelfth of a large atlas stays on its cell.
+                group.Property(
+                    "value",
+                    KeyValueProperty(
+                        elementIndex,
+                        property,
+                        keyIndex,
+                        key => new Vector2(key.Value.X, key.Value.Y),
+                        value => new Vector4(MathF.Round(value.X, 6), MathF.Round(value.Y, 6), 0f, 0f),
+                        property == VisualEffectProperty.UvScale ? Vector2.One : Vector2.Zero),
+                    property == VisualEffectProperty.UvScale ? "Scale (u, v)" : "Offset (u, v)",
+                    "The texture is drawn at uv × scale + offset, from its top left. With a flipbook this moves the image inside the cell. "
+                        + "Step interpolation jumps from key to key; an endless scroll needs a material that wraps.");
+                break;
             case EffectTrackKind.Vector3 when property == VisualEffectProperty.Position:
                 // ADR-0396: the pivot of the model, in metres from the anchor, in the axes of the offset of the anchor.
                 group.Property(
