@@ -87,6 +87,7 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
         // the latch to 0, consistent with Stop()/RestoreStateSnapshot also clearing it.
         IsVerticalOwnedExternally = other.IsVerticalOwnedExternally;
         ControlMode = other.ControlMode;
+        MovementMode = other.MovementMode;
         MovementState = other.MovementState;
         Velocity = other.Velocity;
         CurrentHeading = other.CurrentHeading;
@@ -701,6 +702,8 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
         {
             Settings.Load(settingsElement);
         }
+
+        SetMovementMode(CharacterControllerSettings.ReadMovementMode(element, "movement_mode", MovementMode));
 
         if (element.ContainsKey("control_mode"))
         {

@@ -8,7 +8,7 @@ Branche dédiée créée depuis `main`. Builds : `dotnet build CasaEngine.MonoGa
 
 ## 1. Mode, réglages et mouvement libre
 
-- [ ] ⏳ 1.1 Ajouter le mode, les réglages de vol et leur chargement (design, décisions 1 et 4), et écrire l'ADR avec son index. Validation : nouveaux tests des défauts, des valeurs refusées, du mode inconnu et d'un fichier sans clé de vol ; tests ciblés et build du moteur verts ; `check-docs` sans violation sur l'ADR.
+- [x] ✅ 1.1 Ajouter le mode, les réglages de vol et leur chargement (design, décisions 1 et 4), et écrire l'ADR avec son index. Validation : nouveaux tests des défauts, des valeurs refusées, du mode inconnu et d'un fichier sans clé de vol ; tests ciblés et build du moteur verts ; `check-docs` sans violation sur l'ADR.
   - Commit : `feat(character): add the movement mode and the flying settings`
 - [ ] ⏳ 1.2 Ajouter l'intention 3D, l'accélération exacte, les deux arrêts, l'état `Flying` et les transitions (décisions 2, 3, 5 et 9). Mettre à jour `character-motion.md` et `character-controller-features.md`. Validation : nouveau `CharacterControllerFlyingTests.cs`, qui couvre les scénarios de mode, d'intention, d'accélération et d'arrêt, l'égalité à 30, 60 et 144 mises à jour par seconde, et l'absence d'allocation ; tests ciblés et build verts.
   - Commit : `feat(character): fly with a three-dimensional intent`
