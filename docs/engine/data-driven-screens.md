@@ -1,11 +1,11 @@
 # Data-driven screens
 
 > **Status:** Implemented
-> **Verified against:** `d3493352c`
+> **Verified against:** `8a4877614`
 > **Summary:** How a project with no gameplay DLL opens XAML screens, wires buttons to data-declared command actions, navigates with a UI input mapping, fades, animates its elements, plays videos and chains timed screens from a startup cutscene.
-> **Code:** `CasaEngine/Framework/UI/DataDrivenScreen.cs`, `CasaEngine/Framework/UI/MGUI/UIScreenAsset.cs`, `CasaEngine/Framework/UI/UINavigationInput.cs`, `GameManager.OpenFirstScreen`
+> **Code:** `CasaEngine/Framework/UI/DataDrivenScreen.cs`, `CasaEngine/Framework/UI/MGUI/UIScreenAsset.cs`, `CasaEngine/Framework/UI/UINavigationInput.cs`, `CasaEngine/Framework/UI/IUIScreenInputPolicy.cs`, `GameManager.OpenFirstScreen`
 
-A project with no gameplay DLL can open a XAML screen, wire its buttons to actions and change world from its data alone. The decisions are ADR-0078, ADR-0079, ADR-0080, ADR-0081, ADR-0082, ADR-0334, ADR-0335, ADR-0336, ADR-0337 and ADR-0338. `Projects/SampleProject` is the working example, and `Projects/PixelUiSample` adds a design resolution, a bitmap font, its own keys, a screen fade, a subtractive image, a fade when a screen opens, choices that fade and slide in after it, a marker on the focused button hidden during waits, several inputs per action and a title that navigates up and down only.
+A project with no gameplay DLL can open a XAML screen, wire its buttons to actions and change world from its data alone. The decisions are ADR-0078, ADR-0079, ADR-0080, ADR-0081, ADR-0082, ADR-0334, ADR-0335, ADR-0336, ADR-0337, ADR-0338 and ADR-0349. `Projects/SampleProject` is the working example, and `Projects/PixelUiSample` adds a design resolution, a bitmap font, its own keys, a screen fade, a subtractive image, a fade when a screen opens, choices that fade and slide in after it, a marker on the focused button hidden during waits, several inputs per action and a title that navigates up and down only.
 
 A project with a DLL keeps every existing path: a `XamlUIScreenBase` subclass reads none of the fields below. `FirstScreenName` applies to every project, though: a value left in a project with a DLL opens that screen, and one that names no screen stops the game when the first world loads.
 
@@ -328,6 +328,26 @@ Repeat follows the game time, checked once a frame, so a real interval is rounde
 - `navigation_directions`, `all`, `vertical` or `horizontal`: the directions that move the focus while this screen is at the top of the stack (ADR-0337). With `vertical`, left and right do nothing on that screen, and the reverse with `horizontal`. A direction held when it stops counting is ignored until it is released. Tab and the other actions that are not directions keep working. `all` by default, written back only when it is not. It needs a project with a `UIInputMapping`: only its reader leaves a direction out.
 
 A command keeps its usual rules: the top of the stack only, run in `Update`, one at a time. A click, a Submit or a Cancel already waiting on that frame takes precedence over a move, which is then dropped.
+
+### Screens written in code
+
+A screen written in code says the same two things through `IUIScreenInputPolicy` (ADR-0349), read every frame on the screen at the top of the stack. `UIScreenBase` implements it with virtual properties, so a `XamlUIScreenBase` subclass overrides what it needs:
+
+```csharp
+public sealed class ShopScreen : XamlUIScreenBase
+{
+    private bool _isBuying;
+
+    public override bool IsNavigationSuspended => _isBuying;
+
+    public override UIScreenNavigationDirections NavigationDirections => UIScreenNavigationDirections.Vertical;
+    // ...
+}
+```
+
+- `IsNavigationSuspended` (false by default): while it is true the keyboard, the gamepad and the mouse reach nothing, as during the wait of a data-driven screen (ADR-0081, ADR-0335). A press held through it acts only once released.
+- `NavigationDirections` (`All` by default): as `navigation_directions`, through a `UIInputMapping` only. A screen written in code has no load to refuse it at: without a mapping the value is simply not read.
+- A data-driven screen answers both from its waits and its `navigation_directions`, unchanged. A screen that implements `IUIScreen` without the interface never suspends the navigation nor limits the directions.
 
 ## Timed screens from a cutscene
 
