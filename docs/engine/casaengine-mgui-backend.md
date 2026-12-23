@@ -3,7 +3,7 @@
 > **Status:** Implemented
 > **Verified against:** `20aedb99`
 > **Summary:** How the engine and the editor boot MGUI through the CasaEngine-owned MonoGame backend (`CasaDesktopRuntime`, `CasaDrawTransaction`, clip and surface adapters) and what the text and desktop frame allocate.
-> **Code:** `CasaEngine/Framework/UI/Backend/MonoGame/`, `CasaEngine/Framework/UI/UIRoot.cs`, `CasaEngine/Framework/UI/ViewRenderHost.cs`
+> **Code:** `CasaEngine/Framework/UI/Backend/MonoGame/`, `CasaEngine/Framework/UI/UIRoot.cs`, `CasaEngine/Framework/UI/ViewRenderHost.cs`, `CasaEngine/Framework/UI/UIWorldProjection.cs`
 
 ## Final bootstrap
 
@@ -55,6 +55,23 @@ Drawing a desktop through `CasaDrawTransaction` allocates nothing for rectangle 
 - Still allocating in the backend: a stencil clip (rounded or non-rectangular clip), 1112 bytes per push and dispose; `SetDrawSettingsTemporary`, 112 bytes; `SetTransformTemporary`, 304 bytes.
 - What MGUI itself guarantees, and the controls that still allocate, is listed in `MGUI/Docs/layout-architecture.md`, section "Image du bureau sans allocation".
 - Proof on the engine side: `CasaEngine.Tests/UI/Backend/DesktopFrameGpuAllocationTests.cs` (real GPU; zero bytes per frame on a kept transaction and on the real path, frozen pixel hashes, which are specific to the GPU and driver they were taken on; the failures of the transaction of the runtime are covered there too).
+
+## World points on the desktop
+
+The desktop of a view is the rectangle the view is drawn into, local to it (`ViewRenderHost.GetBounds`), and the 3D of the view is drawn there with its camera's view and projection matrices. `UIWorldProjection.TryProject` turns a world point into a desktop position from those matrices (ADR-0346), so a screen can place an element over a world object:
+
+```csharp
+CameraComponent camera = Root.View?.Camera; // the camera of the view that shows this screen
+if (camera != null && UIWorldProjection.TryProject(camera, Window.Desktop.ValidScreenBounds, head, out Vector2 position))
+{
+    // position: desktop pixels, y down
+}
+```
+
+- A perspective camera's `PictureOffset` and `PictureScale` are in its projection: the position follows the picture.
+- It holds in every virtual resolution mode: the desktop has the size of the target the view is drawn into.
+- It answers false for a point behind the camera or outside its near and far planes, and allocates nothing.
+- `UIRoot.View` is the render view of a root the game created for a view, null otherwise. A view may change camera: read `View.Camera` when projecting.
 
 ## Build and test commands
 

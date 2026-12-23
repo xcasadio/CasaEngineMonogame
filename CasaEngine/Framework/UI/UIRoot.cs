@@ -42,6 +42,13 @@ public sealed class UIRoot : IUIViewRuntime
     public ScreenStack ScreenStack { get; }
 
     /// <summary>
+    /// The render view this root is the UI of, set by the game when it creates the root of a view; null for a root built
+    /// elsewhere. Its <see cref="RenderView.Camera"/> is the camera a screen projects world points with by default
+    /// (<see cref="UIWorldProjection"/>, ADR-0346); read it when needed, the view may change camera.
+    /// </summary>
+    public RenderView View { get; internal set; }
+
+    /// <summary>
     /// Uniform UI scale factor for this view.
     /// 1.0 = no scaling; updated from per-view UI metrics.
     /// </summary>

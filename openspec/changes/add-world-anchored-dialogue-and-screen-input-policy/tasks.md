@@ -30,7 +30,8 @@ Changement proposé le 2026-12-23, approuvé et lancé par l'auteur le 2026-12-2
 
 ## 3. Projection d'un point du monde
 
-- [ ] ⏳ 3.1 Ajouter l'aide de projection de `CasaEngine/Framework/UI/` selon la mesure de 1.1. Validation : tests sur des matrices connues couvrant les scénarios de `ui-world-anchor` (centre, décalage d'image, point derrière la caméra, aucune allocation) ; build et tests verts ; usage décrit dans la doc de l'UI touchée.
+- [x] ✅ 3.1 Ajouter l'aide de projection de `CasaEngine/Framework/UI/` selon la mesure de 1.1. Validation : tests sur des matrices connues couvrant les scénarios de `ui-world-anchor` (centre, décalage d'image, point derrière la caméra, aucune allocation) ; build et tests verts ; usage décrit dans la doc de l'UI touchée.
+  Fait : `UIWorldProjection.TryProject` (matrices, ou caméra) et `UIRoot.View` (posée par `CasaEngineGame.OnViewAddedCreateUIRuntime`) ; usage dans `docs/engine/casaengine-mgui-backend.md`. Tests `CasaEngine.Tests/UI/UIWorldProjectionTests.cs` (8 : centre, origine du bureau, décalage d'image, point décentré, égalité avec `Viewport.Project`, derrière, hors plans, aucune allocation). Build `CasaEngine.MonoGame.sln` : 0 erreur ; suite complète : 12846 réussis, 0 échec.
 
 ## 4. Caractères visibles (MGUI)
 
