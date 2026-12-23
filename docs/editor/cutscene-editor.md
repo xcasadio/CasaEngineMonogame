@@ -537,7 +537,7 @@ The fields of each action type, in the order of the Inspector:
 | `ChangeWorld` | `target` (a world) |
 | `ExitOnInput` | `mapping`, `inputs`, `next_cutscene` |
 
-The `parameters` of `OpenScreen` (ADR-0419) are one list per parameter the chosen screen declares: `(default: x)`, which writes nothing, then its values. A value the screen does not take is shown as `(missing)`. A text field of `name=value` entries separated by commas shows as well when the screen cannot be read or does not declare one of the names given: nothing is dropped. The outliner shows the values after the name of the screen, as in `OpenScreen  Buttons (player=two)`.
+The `parameters` of `OpenScreen` (ADR-0419) are one list per parameter the chosen screen declares: `(default: x)`, which writes nothing, then its values. A value the screen does not take is shown as `(missing)`. A text field of `name=value` entries separated by commas shows as well when the screen cannot be read or does not declare one of the names given: nothing is dropped. In that text a backslash precedes an equals sign of a name (`a\=b=two`), and a comma or a backslash of a name or a value (`title=one\, two`); the file holds the plain text. The outliner shows the values after the name of the screen, as in `OpenScreen  Buttons (player=two)`.
 
 #### Written form of references
 
@@ -571,7 +571,7 @@ Text boxes, and the text of a numeric field, use the invariant culture.
 | String | any text, kept as typed (not trimmed); the empty string is accepted by the field | `orb-right` |
 | List | entries separated by commas, each trimmed and none empty; an empty text is an empty list | `Submit, Cancel` |
 
-`NaN`, `Infinity` and an overflow such as `1e40` are refused. A number is not accepted for an enumeration. A list entry cannot contain a comma.
+`NaN`, `Infinity` and an overflow such as `1e40` are refused. A number is not accepted for an enumeration. A list entry cannot contain a comma, except in the `parameters` of `OpenScreen`, where a backslash precedes it.
 
 Except for a string and a list, the text is trimmed first. An empty text sets a nullable property that is not a string back to "no value", and is refused with `<key> cannot be empty.` for a property that is not nullable. The other refusals read `<key> must be a finite number, but is '<text>'.`, `... must be an integer, but is ...`, `... must be an integer from 0 to 255, ...`, `... must be true or false, ...`, `... must be a GUID, ...`, `... must be r, g, b, a, each an integer from 0 to 255, ...`, `... must be x, y, z, each a finite number, ...`, `... must be one of <names>, ...`, `... must not hold an empty entry (entry <n>).`
 

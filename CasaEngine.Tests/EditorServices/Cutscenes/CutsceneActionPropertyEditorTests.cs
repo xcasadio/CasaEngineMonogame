@@ -266,6 +266,46 @@ public sealed class CutsceneActionPropertyEditorTests
         Assert.Empty(action.Parameters);
     }
 
+    [Theory]
+    [InlineData("player", "a, b", @"player=a\, b")]
+    [InlineData("player", "x=1", "player=x=1")]
+    [InlineData("a=b", "two", @"a\=b=two")]
+    [InlineData("a,b", "two", @"a\,b=two")]
+    [InlineData(@"path\", @"c:\", @"path\\=c:\\")]
+    [InlineData(@"a\=b", @"\,", @"a\\\=b=\\\,")]
+    public void TheParametersOfAScreen_KeepTheSeparatorsOfTheirNamesAndValues(string name, string value, string expected)
+    {
+        var action = new OpenScreenCutsceneActionData();
+        action.Parameters.Add(name, value);
+        action.Parameters.Add("last", "one");
+        var property = CutsceneActionPropertyEditor.FindProperty(action, "parameters")!;
+
+        string text = property.GetText(action);
+        Assert.Equal(expected + ", last=one", text);
+        Assert.True(property.TryParse(text, out object? parsed, out string error), error);
+        var copy = new OpenScreenCutsceneActionData();
+        property.SetValue(copy, parsed);
+        Assert.Equal(action.Parameters, copy.Parameters);
+
+        // The lists of the Inspector write through the same entries.
+        property.SetValue(copy, CutsceneScreenParameters.With(copy, name, "p,q=r"));
+        Assert.Equal([KeyValuePair.Create(name, "p,q=r"), KeyValuePair.Create("last", "one")], copy.Parameters);
+        property.SetValue(copy, CutsceneScreenParameters.With(copy, name, string.Empty));
+        Assert.Equal([KeyValuePair.Create("last", "one")], copy.Parameters);
+    }
+
+    [Fact]
+    public void ABackslashThatPrecedesNoSeparator_IsPlain()
+    {
+        var action = new OpenScreenCutsceneActionData();
+        var property = CutsceneActionPropertyEditor.FindProperty(action, "parameters")!;
+
+        Assert.True(property.TryParse(@"path=a\b\", out object? value, out _));
+        property.SetValue(action, value);
+
+        Assert.Equal(@"a\b\", action.Parameters["path"]);
+    }
+
     [Fact]
     public void AList_ReadsItsEntries_AndABlankTextIsTheEmptyList()
     {

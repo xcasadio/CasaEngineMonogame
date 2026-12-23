@@ -475,7 +475,7 @@ public sealed class CutsceneActionProperty
         var entries = new List<string>();
         if (trimmed.Length > 0)
         {
-            string[] parts = trimmed.Split(',');
+            string[] parts = Semantic == CutsceneActionPropertySemantic.ScreenParameters ? CutsceneScreenParameters.Split(trimmed) : trimmed.Split(',');
             for (int index = 0; index < parts.Length; index++)
             {
                 string entry = parts[index].Trim();

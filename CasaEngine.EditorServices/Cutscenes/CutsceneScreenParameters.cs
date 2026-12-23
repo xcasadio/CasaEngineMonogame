@@ -1,16 +1,18 @@
+using System.Text;
 using CasaEngine.Core.Logging;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.UI.MGUI;
-using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
 namespace CasaEngine.EditorServices.Cutscenes;
 
 /// <summary>
 /// The values an <c>OpenScreen</c> action gives to the parameters of its screen (ADR-0419), in the form the <c>parameters</c>
-/// property of the action holds them: one <c>name=value</c> entry per parameter, in the order of the file.
+/// property of the action holds them: one <c>name=value</c> entry per parameter, in the order of the file. A backslash
+/// precedes an equals sign of a name, and a comma or a backslash of a name or a value: the entries, and their text separated by
+/// commas, read back to the same names and values.
 /// </summary>
 public static class CutsceneScreenParameters
 {
@@ -40,8 +42,9 @@ public static class CutsceneScreenParameters
             asset.Load(JObject.Parse(File.ReadAllText(Path.Combine(EngineEnvironment.ProjectPath, info.FileName))));
             return asset.Parameters;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
+        catch (Exception exception)
         {
+            // The file is the author's work in progress: whatever is wrong in it, the parameters are then edited as a text.
             Logs.WriteWarning($"The parameters of the screen '{info.Name}' cannot be read: {exception.Message}");
             return null;
         }
@@ -56,7 +59,8 @@ public static class CutsceneScreenParameters
         ArgumentNullException.ThrowIfNull(action);
 
         var entries = Format(action);
-        int index = entries.FindIndex(entry => entry.StartsWith(name + "=", StringComparison.Ordinal));
+        string escapedName = Escape(name, isName: true);
+        int index = entries.FindIndex(entry => entry.StartsWith(escapedName + "=", StringComparison.Ordinal));
         if (value.Length == 0)
         {
             if (index >= 0)
@@ -66,11 +70,11 @@ public static class CutsceneScreenParameters
         }
         else if (index >= 0)
         {
-            entries[index] = $"{name}={value}";
+            entries[index] = $"{escapedName}={Escape(value, isName: false)}";
         }
         else
         {
-            entries.Add($"{name}={value}");
+            entries.Add($"{escapedName}={Escape(value, isName: false)}");
         }
 
         return entries;
@@ -81,7 +85,7 @@ public static class CutsceneScreenParameters
         var entries = new List<string>(action.Parameters.Count);
         foreach (var (name, value) in action.Parameters)
         {
-            entries.Add($"{name}={value}");
+            entries.Add($"{Escape(name, isName: true)}={Escape(value, isName: false)}");
         }
 
         return entries;
@@ -93,8 +97,8 @@ public static class CutsceneScreenParameters
         action.Parameters.Clear();
         foreach (string entry in copy)
         {
-            int separator = entry.IndexOf('=');
-            action.Parameters[entry[..separator].Trim()] = entry[(separator + 1)..].Trim();
+            int separator = IndexOfUnescaped(entry, '=', 0);
+            action.Parameters[Unescape(entry[..separator].Trim())] = Unescape(entry[(separator + 1)..].Trim());
         }
     }
 
@@ -104,18 +108,77 @@ public static class CutsceneScreenParameters
         var names = new HashSet<string>(StringComparer.Ordinal);
         foreach (string entry in entries)
         {
-            int separator = entry.IndexOf('=');
+            int separator = IndexOfUnescaped(entry, '=', 0);
             if (separator < 0 || entry[..separator].Trim().Length == 0 || entry[(separator + 1)..].Trim().Length == 0)
             {
                 return $"{PropertyKey} must hold name=value entries, but has '{entry}'.";
             }
 
-            if (!names.Add(entry[..separator].Trim()))
+            string name = Unescape(entry[..separator].Trim());
+            if (!names.Add(name))
             {
-                return $"{PropertyKey} gives '{entry[..separator].Trim()}' twice.";
+                return $"{PropertyKey} gives '{name}' twice.";
             }
         }
 
         return null;
+    }
+
+    /// <summary>The entries of a text, cut at the commas that no backslash precedes. They keep their backslashes.</summary>
+    internal static string[] Split(string text)
+    {
+        var entries = new List<string>();
+        int start = 0;
+        for (int comma = IndexOfUnescaped(text, ',', 0); comma >= 0; comma = IndexOfUnescaped(text, ',', start))
+        {
+            entries.Add(text[start..comma]);
+            start = comma + 1;
+        }
+
+        entries.Add(text[start..]);
+        return entries.ToArray();
+    }
+
+    private static int IndexOfUnescaped(string text, char searched, int start)
+    {
+        for (int index = start; index < text.Length; index++)
+        {
+            if (IsEscape(text, index))
+            {
+                index++;
+            }
+            else if (text[index] == searched)
+            {
+                return index;
+            }
+        }
+
+        return -1;
+    }
+
+    // A backslash before any other character is a plain one, as an author types it.
+    private static bool IsEscape(string text, int index)
+        => text[index] == '\\' && index + 1 < text.Length && (text[index + 1] is '\\' or ',' or '=');
+
+    private static string Escape(string text, bool isName)
+    {
+        text = text.Replace("\\", "\\\\").Replace(",", "\\,");
+        return isName ? text.Replace("=", "\\=") : text;
+    }
+
+    private static string Unescape(string text)
+    {
+        var plain = new StringBuilder(text.Length);
+        for (int index = 0; index < text.Length; index++)
+        {
+            if (IsEscape(text, index))
+            {
+                index++;
+            }
+
+            plain.Append(text[index]);
+        }
+
+        return plain.ToString();
     }
 }

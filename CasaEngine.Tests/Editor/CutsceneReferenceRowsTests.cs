@@ -255,6 +255,27 @@ public sealed class CutsceneReferenceRowsTests : IDisposable
         Assert.False(HasRow(rig, "parameters.arrival"));
     }
 
+    [Theory]
+    [InlineData("""{ "name": "Title", "parameters": [] }""")]
+    [InlineData("""{ "id": "not a guid", "name": "Title" }""")]
+    [InlineData("""{ "id": "0b6d7c3e-54c5-4c52-9d0e-6a3f4f9a1b20" }""")]
+    [InlineData("""{ "id": "0b6d7c3e-54c5-4c52-9d0e-6a3f4f9a1b20", "name": {} }""")]
+    [InlineData("{")]
+    public void AMalformedScreenFile_LeavesATextField(string content)
+    {
+        WriteTitleScreen();
+        File.WriteAllText(Path.Combine(_projectDirectory, "Screens", "title.uiscreen"), content);
+        var rig = Open();
+        var action = rig.Add<OpenScreenCutsceneActionData>(CutsceneActionTypes.OpenScreen);
+        action.Target = "Title";
+        rig.Document.SelectAction(null);
+        rig.Document.SelectAction(action);
+
+        Assert.Null(CutsceneScreenParameters.ReadDeclared("Title"));
+        Assert.True(HasRow(rig, "parameters"));
+        Assert.False(HasRow(rig, "parameters.arrival"));
+    }
+
     private void WriteTitleScreen()
     {
         Directory.CreateDirectory(Path.Combine(_projectDirectory, "Screens"));

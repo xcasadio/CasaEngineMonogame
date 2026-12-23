@@ -309,6 +309,33 @@ public sealed partial class DataDrivenScreenInputBindingRowsTests : IDisposable
         Assert.Equal("jump guard attack", Shown(screen));
     }
 
+    /// <summary>The setting of the reset comes from a parameter of the screen (ADR-0419): only the one of the rows releases.</summary>
+    [Theory]
+    [InlineData("rows", "", "false", "attack guard jump")]
+    [InlineData("hints", "heldA", "true", "jump guard attack")]
+    [InlineData(null, "heldA", "true", "jump guard attack")]
+    public void AResetOfTheSettingAParameterChooses_ReleasesOnlyTheRowsOfThatSetting(string what, string held, string hints, string shown)
+    {
+        _player.Service.SwapButtons(InputBindingSettingTests.Player1, "Attack", "Jump");
+        _player.Service.SetValue("game.hints", "false");
+        var envelope = Resetting("");
+        envelope["parameters"] = JArray.Parse("""[ { "name": "what", "default": "hints", "options": [ { "value": "rows" }, { "value": "hints" } ] } ]""");
+        envelope["ui_commands"]![0]!["actions"]![0]!["target"] = JObject.Parse($$"""
+            { "parameter": "what", "values": { "rows": "{{InputBindingSettingTests.Player1}}", "hints": "game.hints" } }
+            """);
+        var screen = Open(envelope, what == null ? null : new Dictionary<string, string> { ["what"] = what });
+        Assert.Equal("jump guard attack", Shown(screen));
+        Tap(Keys.Z);
+        Assert.Equal("heldA", Held(screen));
+        Focus("back");
+
+        Tap(Keys.Z);
+
+        Assert.Equal(held, Held(screen));
+        Assert.Equal(shown, Shown(screen));
+        Assert.Equal(hints, _player.Service.GetBoolean("game.hints") ? "true" : "false");
+    }
+
     [Fact]
     public void AResetAfterTheActionThatClosedTheScreen_StillResets()
     {
@@ -491,19 +518,19 @@ public sealed partial class DataDrivenScreenInputBindingRowsTests : IDisposable
         UserSettings = hasSettings ? _player.Service : null,
     };
 
-    private DataDrivenScreen Build(JObject envelope, UIScreenActionContext context = null)
+    private DataDrivenScreen Build(JObject envelope, UIScreenActionContext context = null, IReadOnlyDictionary<string, string> parameters = null)
     {
         var asset = new UIScreenAsset();
         asset.Load(envelope);
         asset.SourceXamlFile = "screen.xaml";
-        var screen = new DataDrivenScreen(asset, Path.Combine(_root, "menu.uiscreen"), context ?? Context());
+        var screen = new DataDrivenScreen(asset, Path.Combine(_root, "menu.uiscreen"), context ?? Context(), parameters);
         _windows[screen] = screen.BuildWindow(_desktop);
         return screen;
     }
 
-    private DataDrivenScreen Open(JObject envelope)
+    private DataDrivenScreen Open(JObject envelope, IReadOnlyDictionary<string, string> parameters = null)
     {
-        var screen = Build(envelope);
+        var screen = Build(envelope, parameters: parameters);
         _desktop.Windows.Add(_windows[screen]);
         _stack.PushBuilt(screen);
         Frames(4);
