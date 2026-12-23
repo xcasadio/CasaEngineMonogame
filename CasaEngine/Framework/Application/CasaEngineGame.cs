@@ -33,6 +33,15 @@ public class CasaEngineGame : Game, IObservableUpdate
     private readonly DisplayRateController _displayRate;
     public GameManager GameManager { get; }
 
+    /// <summary>
+    /// The object of the running game that lives across worlds, or null: the project declares none, or no session runs (the
+    /// editor outside its play mode).
+    /// </summary>
+    public GameInstance GameInstance => GameManager?.GameInstance;
+
+    /// <summary>What owns the window when the game does not (the editor during a play session). Null with the launcher.</summary>
+    public IGameHost Host => GameManager?.Host;
+
     // ---- IObservableUpdate (required by MGUI's GameRenderHost/ViewRenderHost) ----
 
     /// <summary>Fired at the very start of Update. MGUI desktops subscribe to refresh input state.</summary>

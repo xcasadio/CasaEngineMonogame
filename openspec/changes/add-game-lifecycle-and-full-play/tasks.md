@@ -55,11 +55,12 @@ Les tâches 1.1 à 1.5 et 4.1 n'attendent donc aucun autre changement, et E2 les
 
 ## 1. Cycle de vie, runtime
 
-- [ ] ⏳ 1.1 Ajouter `GameInstance`, `GameInstanceContext`, `GameStartMode`, `IGameHost` et `EngineRuntimeContext.GameInstanceFactory` (copiée par `Clone`). Ajouter sur `CasaEngineGame` les propriétés `GameInstance` et `Host`, encore nulles.
+- [x] ✅ 1.1 Ajouter `GameInstance`, `GameInstanceContext`, `GameStartMode`, `IGameHost` et `EngineRuntimeContext.GameInstanceFactory` (copiée par `Clone`). Ajouter sur `CasaEngineGame` les propriétés `GameInstance` et `Host`, encore nulles.
   - Dépend de : rien.
   - Fichiers : quatre nouveaux dans `CasaEngine/Framework/Application/`, `EngineRuntimeContext.cs`, `CasaEngineGame.cs`.
   - Validation : builds ; `CasaEngine.Tests/Application/GameInstanceContextTests.cs` (arguments jamais nuls, copie par `Clone`).
   - Commit : `feat(application): add the game instance contract`
+  > Validation (2026-12-23) : les deux solutions se construisent sans erreur ; `GameInstanceContextTests` : 4 tests réussis. `GameInstance` et `Host` sont rangés dans le `GameManager` (membres internes), que `CasaEngineGame` relit : les tests du `GameManager` n'ont pas besoin d'un jeu.
 
 - [ ] ⏳ 1.2 Ajouter `GameplayExecutionPolicy.HostsGameUI` et `GameplayExecutionPolicies.EditorFullGame` (design, décision 5).
   - Dépend de : rien. Se fait dans le worktree du lot 1.
