@@ -1,0 +1,44 @@
+# Tasks
+
+## Règle moteur moderne
+
+Toute décision suit cette règle : le jeu et les features s'implémentent comme dans un moteur de jeu moderne (Unity, Unreal, Godot). On ne recrée pas le fonctionnement de la PSX ; on n'ajoute au moteur aucune exception de feature qui ne soit pas « moderne » ; on ne contourne pas les features du moteur dans la DLL gameplay (décision de l'auteur du 2026-12-22).
+
+Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce fichier. L'icône donne le statut : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked (question écrite sous la tâche, arrêt). Branche dédiée créée depuis `main`. Aucun code avant l'accord de l'auteur.
+
+**Dépendance :** ce changement commence après l'archivage de `add-billboard-animated-sprites`.
+
+Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln`. Tests : `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj`.
+
+## 1. Asset
+
+- [ ] ⚠️ 1.1 Créer `DirectionalAnimation2dData`, son extension, son chargement et son écriture dans `EditorAssetJsonSerializer` (design, décision 1). Bloquée jusqu'à l'archivage de `add-billboard-animated-sprites`. Validation : tests d'aller-retour et un test par cas refusé ; builds moteur et éditeur.
+
+## 2. Choix de la direction
+
+- [ ] ⏳ 2.1 Écrire la mesure de l'angle et le choix de la direction (design, décision 4). Validation : tests pour 1, 4, 5 et 8 directions, passage par 0°, égalité, entité tournée, caméra au-dessus, caméra orthographique et axe vertical +Z ; aucune allocation.
+
+## 3. Composant
+
+- [ ] ⏳ 3.1 Déclarer et lancer les jeux de directions dans `AnimatedSpriteComponent` (design, décisions 2 et 7), avec lecture et écriture de `directional_animations`. Validation : tests du lancement par nom, des noms en double, du clonage, du changement de monde et du fichier existant inchangé.
+- [ ] ⏳ 3.2 Afficher la direction choisie pour chaque vue (design, décision 3). Validation : tests d'un tour de caméra sans relance ni événement répété, de deux vues dans la même image, de durées différentes, des collisions stables, de l'horloge logique et de l'absence d'allocation.
+- [ ] ⏳ 3.3 Dessiner le miroir de la composition et calculer les limites (design, décisions 5 et 6). Validation : tests des positions, rotations, images et coins en miroir ; test qui compare les limites à toutes les images de toutes les directions.
+
+## 4. Éditeur
+
+- [ ] ⏳ 4.1 Créer le document d'édition : création depuis le navigateur d'assets, liste des directions, erreurs, annulation. Validation : tests des commandes d'édition et de l'enregistrement ; build éditeur.
+- [ ] ⏳ 4.2 Ajouter l'aperçu animé avec curseur d'angle, et le choix des jeux dans l'inspecteur du composant. Validation : tests du changement d'angle sans retour au début ; contrôle visuel noté. La tâche reste 🧪 tant que l'auteur ne l'a pas vu.
+
+## 5. Sample et documentation
+
+- [ ] ⏳ 5.1 Ajouter à `Projects/OrientedSpriteSample` un personnage à plusieurs directions, dont un miroir, avec une caméra qui tourne et une entité qui tourne. Les images sont créées pour le sample, sans ressource d'un jeu existant. Validation : test de chargement des données ; sample lancé ; présence ou absence de clignotement notée (question 3). La tâche reste 🧪 tant que l'auteur ne l'a pas vu.
+- [ ] ⏳ 5.2 Écrire la page du format et de la lecture dans `docs/engine/`, celle de l'éditeur dans `docs/editor/`, et mettre à jour les index. Écrire l'ADR (skill `adr`, statut `Proposed`). Validation : liens et index vérifiés sur les fichiers touchés. `Tools/check-docs.sh` dépasse une heure sur cette machine : le lancer seulement avec l'accord de l'auteur.
+
+## 6. Intégration
+
+- [ ] ⏳ 6.1 Lancer les deux builds, toute la suite de tests et `openspec validate --all`, puis faire vérifier le changement par l'agent `verifier`. Validation : sorties et verdict notés ici.
+
+## Workflow follow-up
+
+- Recette de l'auteur sur le sample et l'éditeur.
+- Passage de l'ADR de `Proposed` à `Accepted` après la recette.
