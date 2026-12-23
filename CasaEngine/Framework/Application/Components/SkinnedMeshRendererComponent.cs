@@ -756,6 +756,18 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
                         continue;
                     }
 
+                    // A fading mesh whose colour shader has no dither is shown hidden: its depth goes with it (ADR-0394 D11).
+                    if (meshInfo.CameraOcclusion > 0f)
+                    {
+                        LitDiffuseMaterial diffuseMaterial = meshInfo.PbrMaterial is null ? meshInfo.Material ?? _defaultMaterial : null;
+                        ShaderFeature colourFeatures = ResolveColourFeatures(material, diffuseMaterial, mesh);
+                        var colourShader = EffectiveShaderResolver.Resolve(material, colourFeatures, effectiveSkinningMode);
+                        if (!CameraOcclusionShaderBinder.CanDraw(_shaderSelector!.Resolve(colourShader.ShaderId, colourFeatures).Shader, meshInfo.CameraOcclusion))
+                        {
+                            continue;
+                        }
+                    }
+
                     // Same cutoff the colour pass ends up with: the per-mesh glTF cutoff wins, else the material's when it is alpha tested.
                     float alphaCutoff = mesh.AlphaCutoff >= 0f
                         ? mesh.AlphaCutoff
@@ -783,6 +795,19 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         {
             prepass.EndDraw(context.Device);
         }
+    }
+
+    // The shader features of the colour draw of a skinned mesh (DrawRiggedMesh); the scene depth pre-pass reads them too, to
+    // learn whether a fading mesh is drawn or shown hidden.
+    private static ShaderFeature ResolveColourFeatures(MaterialBase material, LitDiffuseMaterial diffuseMaterial, RiggedModel.RiggedModelMesh mesh)
+    {
+        var features = RenderFeatureResolver.ResolveSkinned(material, mesh);
+        if (diffuseMaterial is not null && diffuseMaterial.BasColor is null)
+        {
+            features |= ShaderFeature.BasColorTexture;
+        }
+
+        return features;
     }
 
     /// <summary>
@@ -1060,11 +1085,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         RasterizerState rasterizerOverride = mesh.IsDoubleSided ? RasterizerState.CullNone : null;
         SamplerState samplerOverride = mesh.UseNearestFiltering ? SamplerState.PointClamp : null;
 
-        var features = RenderFeatureResolver.ResolveSkinned(material, mesh);
-        if (diffuseMaterial is not null && diffuseMaterial.BasColor is null)
-        {
-            features |= ShaderFeature.BasColorTexture;
-        }
+        var features = ResolveColourFeatures(material, diffuseMaterial, mesh);
         var effectiveShader = EffectiveShaderResolver.Resolve(material, features, skinningMode);
         var resolvedShader = _shaderSelector!.Resolve(effectiveShader.ShaderId, features);
         if (!CameraOcclusionShaderBinder.CanDraw(resolvedShader.Shader, cameraOcclusion))

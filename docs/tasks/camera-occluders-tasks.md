@@ -338,12 +338,16 @@ Vérification indépendante du plan (`5936bbed6`), verdict **APPROVE avec réser
   - ADR-0394 D11, `docs/engine/camera-occluders.md` (règle et limites) et `docs/engine/render-interpolation.md` (effet documenté de `ResetInterpolation()`) à jour.
   - Tests : première image et marqueur réactivé (fondu entrant et sortant), coupe vers une vue bloquée et vers une vue libre (avec délai de réapparition) sur une caméra sans horloge, mouvement continu qui s'estompe encore, coupe entre deux vues d'une image, deux caméras dont une seule est coupée, vue passée à une autre caméra et retour, coupe d'un `CameraShot` sans horloge, seuls les chemins de saut comptent. Cinq tests d'estompage existants partent désormais d'une première image libre (la paire nouvelle ne s'estompe plus). Contre-épreuve : sans la prise immédiate, 6 échecs. 3 689 tests ciblés (occulteurs, cutscenes, interpolation, pistes de caméra, squelettes) verts.
 
-### ⏳ T4.5 — V3 : profondeur sautée avec la couleur
+### ✅ T4.5 — V3 : profondeur sautée avec la couleur
 
 - Constat : un matériau dont le shader de couleur n'a pas le tramage n'est pas dessiné pendant l'estompage, mais sa pré-passe de profondeur l'est, tramée (lue par le SSAO), contre D11.
 - Objectif : la passe de profondeur saute aussi un élément estompé dont le shader de couleur n'a pas le tramage.
 - Validation : test (occultation 0,5, shader de couleur sans la constante : 0 dessin de couleur, 0 dessin de profondeur) ; build ; tests ciblés.
 - Commit : `fix(rendering): skip scene depth of a fading occluder without colour dither`
+- Note de validation (2026-12-23) :
+  - `SceneDepthPass` : un élément statique en estompage (0 < occultation < 1) dont le shader de couleur, résolu par le sélecteur de la passe, n'a pas le tramage est sauté, comme dans la passe de couleur. `SkinnedMeshRendererComponent.DrawSceneDepth` fait de même avec le shader de couleur résolu comme `DrawRiggedMesh` (caractéristiques partagées par `ResolveColourFeatures`).
+  - ADR-0394 D11 et la limite de `docs/engine/camera-occluders.md` disent que la profondeur suit la couleur.
+  - Test GPU : profondeur écrite entière à 0 quel que soit le shader de couleur ; à 0,5, rien sans le tramage dans le shader de couleur, le motif de Bayer avec. 16 tests GPU des occulteurs verts, lancés seuls (aucun autre hôte de test). Le chemin à squelette n'a pas de test GPU propre : aucun matériau de squelette sans tramage n'est construit par les tests existants ; il est couvert par la lecture du code et le partage de la résolution avec la passe de couleur.
 
 ### ⏳ T4.6 — V4 : taille de `MeshInfo`
 

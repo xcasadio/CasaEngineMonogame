@@ -285,6 +285,86 @@ public sealed class CameraOccluderDitherGpuTests
         });
     }
 
+    // V3 of the verification: the colour pass shows hidden a fading mesh whose shader has no dither, so the scene depth pre-pass,
+    // read by the SSAO, must not keep its (dithered) depth either.
+    [GpuFact]
+    public void TheSceneDepthOfAFadingMesh_WhoseColourShaderHasNoDither_IsSkipped()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            GraphicsDevice device = GpuDeviceHost.Instance.GraphicsDevice;
+            using var hdr = new RenderTarget2D(device, Size, Size, false, SurfaceFormat.HalfVector4, DepthFormat.Depth24Stencil8, 0, RenderTargetUsage.PreserveContents);
+            using var depth = new RenderTarget2D(device, Size, Size, false, SurfaceFormat.Single, DepthFormat.Depth24, 0, RenderTargetUsage.PreserveContents);
+            var prepass = new SceneDepthPrepass();
+            var pass = new SceneDepthPass
+            {
+                SceneDepthShader = new ShaderWrapper(GpuDeviceHost.Instance.Game.Content.Load<Effect>(BuiltInShaderCatalog.SceneDepthContentName)),
+            };
+            var withoutDither = new RenderShaderSelector(new ShaderWrapper(GpuDeviceHost.Instance.Game.Content.Load<Effect>(BuiltInShaderCatalog.DebugPrimitiveColorContentName)));
+            var withDither = new RenderShaderSelector(new ShaderWrapper(GpuDeviceHost.Instance.Game.Content.Load<Effect>(BuiltInShaderCatalog.UnlitTextureContentName)));
+            var material = new UnlitTextureMaterial { Tint = Color.Lime, RasterizerState = RasterizerState.CullNone };
+            StaticModelMesh quad = Quad(device, material);
+            try
+            {
+                float[] empty = Run(null, 0f, withoutDither);
+
+                // Whole, the mesh writes its depth whatever its colour shader.
+                Assert.All(Written(Run(quad, 0f, withoutDither)), Assert.True);
+
+                // Fading: nothing without the dither in the colour shader, the Bayer pixels with it.
+                Assert.All(Written(Run(quad, 0.5f, withoutDither)), Assert.False);
+                AssertPattern(Written(Run(quad, 0.5f, withDither)), 0.5f, new Rectangle(0, 0, Size, Size));
+
+                bool[] Written(float[] values) => values.Select((value, index) => value != empty[index]).ToArray();
+            }
+            finally
+            {
+                prepass.Deactivate();
+                device.SetRenderTarget(null);
+                quad.VertexBuffer.Dispose();
+                quad.IndexBuffer.Dispose();
+            }
+
+            float[] Run(StaticModelMesh mesh, float occlusion, RenderShaderSelector selector)
+            {
+                prepass.Deactivate();
+                device.SetRenderTarget(hdr);
+                device.Viewport = new Viewport(0, 0, Size, Size);
+                device.DepthStencilState = DepthStencilState.Default;
+                device.ScissorRectangle = new Rectangle(0, 0, Size, Size);
+                device.Clear(ClearOptions.Target | ClearOptions.DepthBuffer | ClearOptions.Stencil, Vector4.Zero, 1f, 0);
+                Assert.True(prepass.Activate(device, depth));
+                var items = new List<RenderItem>();
+                if (mesh is not null)
+                {
+                    items.Add(new RenderItem
+                    {
+                        Mesh = mesh,
+                        Material = material,
+                        ComponentCastShadows = true,
+                        ComponentReceiveShadows = true,
+                        World = Matrix.CreateTranslation(0f, 0f, -6f),
+                        WorldInverseTranspose = Matrix.Identity,
+                        CameraOcclusion = occlusion,
+                    });
+                }
+
+                var context = new RenderContext
+                {
+                    Device = device,
+                    Frame = SkinnedGpuScene.Frame(),
+                    SceneDepth = prepass,
+                    Stats = new RenderStats(),
+                };
+                pass.Execute(context, items, new RenderStateCache(), new ShaderBindCache(), selector);
+                device.SetRenderTarget(null);
+                var values = new float[Size * Size];
+                depth.GetData(values);
+                return values;
+            }
+        });
+    }
+
     private static void AssertPattern(bool[] drawn, float occlusion, Rectangle viewport)
     {
         for (int y = 0; y < Size; y++)

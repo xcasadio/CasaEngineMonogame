@@ -72,6 +72,13 @@ public sealed class SceneDepthPass : RenderPass
                     continue;
                 }
 
+                // A fading mesh whose colour shader has no dither is shown hidden: its depth goes with it (ADR-0394 D11).
+                if (item.CameraOcclusion > 0f && shaderSelector is not null
+                    && !CameraOcclusionShaderBinder.CanDraw(shaderSelector.Resolve(in item).Shader, item.CameraOcclusion))
+                {
+                    continue;
+                }
+
                 DrawItemDepth(in item, in context);
             }
         }

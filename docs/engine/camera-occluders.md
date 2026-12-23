@@ -72,6 +72,6 @@ Nothing is allocated per frame in steady state, a fade included; triangles are t
 
 - The kept target and the box of a skinned mesh are logic values: at most one step behind an interpolated camera.
 - No camera collision, no physics or GPU-query test; sprites, particles, tiles and interface elements never give way.
-- A material whose shader has no dither (a project effect, ADR-0297) is hidden for the whole fade, with one note naming the entity and the material.
+- A material whose shader has no dither (a project effect, ADR-0297) is hidden for the whole fade, scene depth included, with one note naming the entity and the material.
 - Without temporal anti-aliasing the dither stays a fixed pattern of the screen pixels during the fade.
 - A camera track that starts or loops with a jump, a cutscene gesture of no duration that places the camera entity, and a camera moved by a script without `ResetInterpolation()` are not cuts: the scenery fades. A view switched back to a camera it drew less than 2 s before goes on from that camera's fade, advanced by the time away.
