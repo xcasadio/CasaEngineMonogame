@@ -60,6 +60,8 @@ Aucun format touché. Retour arrière : rétablir les deux corps de l'accesseur.
 
 ## Open Questions
 
+Réponses de l'auteur du 2026-12-23 (approbation et lancement) : les recommandations sont retenues. Q1 : `Position` et `Scale` hors de ce changement, changement séparé. Q2 : l'espace de l'entité parente appliqué deux fois hors de ce changement, changement séparé. Q3 : tolérance 1e-5 par composante, en comparant `Q` ou `-Q`.
+
 | Réf | Question | Recommandation |
 |---|---|---|
 | Q1 | Corriger aussi `Position` et `Scale` (mêmes additions sans composition) dans ce changement ? | **Non, changement séparé** : `Position` a beaucoup plus d'appelants (placement, physique, audio, collisions) ; l'évaluer à part, par la même méthode (chemin exact sans parent, matrice du monde sinon). Le noter dans l'ADR et la doc. |
