@@ -77,6 +77,22 @@ Le moteur SHALL accepter FollowPath sur une entité qui a un `CharacterControlle
 - **WHEN** un FollowPath vise une entité qui a un corps physique dynamique
 - **THEN** la lecture échoue au démarrage de l'action, avec une erreur qui nomme l'entité et le corps dynamique
 
+### Requirement: Contrôleur suspendu pendant FollowPath
+
+Le moteur SHALL passer le `CharacterControllerComponent` de l'entité en mode `Disabled` pendant un FollowPath, puis lui rendre le mode qu'il avait au départ quand l'action se termine, échoue ou que sa lecture est arrêtée, sauf si un autre appelant a changé ce mode entre-temps. Dans le mode `HeadingDeflect`, la position complète du chemin SHALL être écrite après la pose par le contrôleur.
+
+Source : mesure de la tâche 2.2 (`CasaEngine.Tests/Cutscenes/FollowPathCharacterControllerTests.cs`)
+
+#### Scenario: Mode rendu à la fin
+
+- **WHEN** un FollowPath se termine sur une entité dont le contrôleur était en mode `Script`
+- **THEN** le contrôleur est en mode `Disabled` pendant le chemin et de nouveau en `Script` après la fin
+
+#### Scenario: Point au-dessus du sol
+
+- **WHEN** un point du chemin est au-dessus du sol, dans l'un des modes `Footprint`, `TriangleMover` ou `HeadingDeflect`
+- **THEN** après la mise à jour complète du monde, l'entité est à la hauteur du chemin, sans gravité ni pose sur le sol
+
 ### Requirement: Orientation de FollowPath
 
 Le moteur SHALL, avec `orient` `Path`, tourner l'entité autour de l'axe vertical du monde pour que son axe avant, plus `yaw_offset_degrees`, suive la direction horizontale du segment en cours, selon la règle de `FaceEntity` ; un segment sans longueur horizontale SHALL laisser l'orientation telle quelle. Avec `orient` `None`, l'action SHALL ne pas toucher l'orientation.

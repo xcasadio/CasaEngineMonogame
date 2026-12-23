@@ -307,19 +307,16 @@ public sealed class FollowPathCutsceneActionRuntimeTests
     }
 
     [Fact]
-    public void ACharacterController_FailsTheActionNamingTheEntity_AndLeavesThePose()
+    public void ACharacterController_IsAccepted_AndTheEntityIsPosedOnThePath()
     {
         World world = new();
         Entity walker = AddWalker(world, "Walker", new Vector3(10f, 0f, 0f));
         walker.AddComponent(new CharacterControllerComponent());
 
-        Play(world, Path("Walker", (0f, Vector3.Zero), (1f, Vector3.One)));
+        Play(world, Path("Walker", (0f, new Vector3(1f, 2f, 3f))));
 
-        CutsceneDebugSnapshot snapshot = world.CutsceneDirector.GetDebugSnapshot();
-        Assert.Equal(CutsceneRuntimeState.Failed, snapshot.State);
-        Assert.Contains("'Walker'", snapshot.ActiveActionStopReason);
-        Assert.Contains("CharacterControllerComponent", snapshot.ActiveActionStopReason);
-        Assert.Equal(new Vector3(10f, 0f, 0f), walker.RootComponent!.Position);
+        Assert.Equal(CutsceneRuntimeState.Completed, State(world));
+        Assert.Equal(new Vector3(1f, 2f, 3f), walker.RootComponent!.Position);
     }
 
     [Fact]
