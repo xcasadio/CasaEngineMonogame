@@ -68,6 +68,15 @@ internal static class EditorViewportGizmoInput
     }
 
     /// <summary>
+    /// True when the keyboard asks to delete the selection this frame: a new press of Delete, with the keyboard focus
+    /// on the view. A held key asks once.
+    /// </summary>
+    public static bool ReadDeleteKey(in KeyboardState current, in KeyboardState previous, bool isKeyboardFocused)
+    {
+        return isKeyboardFocused && IsNewKeyPress(current, previous, Keys.Delete);
+    }
+
+    /// <summary>
     /// Selection pick of this frame. Without a navigation result (2D views) the left press picks, Ctrl adds and Alt
     /// removes; with one (perspective) a released click picks, Ctrl or Shift adds and nothing removes.
     /// </summary>

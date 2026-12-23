@@ -385,6 +385,11 @@ internal sealed class EditorViewportGizmoController : IDisposable
             _gizmo.Gizmo.Clear();
         }
 
+        if (EditorViewportGizmoInput.ReadDeleteKey(keyboardState, _previousKeyboardState, isKeyboardFocused))
+        {
+            _gizmo.Gizmo.RequestDeleteSelection();
+        }
+
         if (!receivesInput)
         {
             _gizmo.Gizmo.RefreshPresentation();

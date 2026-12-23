@@ -96,7 +96,7 @@ The three mode buttons and the two space buttons behave as radio buttons: clicki
 - **Snap and precision.** The key I turns snapping on and off; the steps are 5 units, 30 degrees and 0.5 for the scale, and the editor has no setting for them (`Gizmo.TranslationSnapValue`, `RotationSnapValue`, `ScaleSnapValue`). Holding Shift divides each delta by 10.
 - **Pivot.** The key P cycles the pivot of the gizmo through `ObjectCenter` (the first selected entity), `SelectionCenter` (the middle of the selection) and `WorldOrigin`.
 - **Drop an asset.** Drag a `.staticModel`, `.entity` or `.particle` file from the Content Browser into the viewport. Each file creates an entity at the target of the view, the next ones 2.5 units to the right (in the 2D view the spacing runs along the right axis of the 3D camera: D25 of [the review](../audits/retrodoc-review-world-editing.md)). A `.staticModel` or `.particle` entity is named after the file; an entity from a `.entity` file keeps the name of the entity of the asset and takes the file name only when that name is empty. With several files, only the last created entity is selected. History entry: `Drop Asset Entity`, or `Drop <n> Asset Entities`. With one entity selected and exactly one `.particle` dragged, the particle goes on the selected entity instead (`Add Particle System Component` or `Update Particle System Component`). A `.entity` dropped here becomes an inline copy (D3). Nothing is accepted while the viewport shows a preview of another world.
-- **Delete.** The Delete key deletes the selected entities (D4).
+- **Delete.** With the keyboard focus on the viewport (click in it), one press of the Delete key deletes the selected entities; holding the key deletes nothing more. While a text field has the focus, the key deletes no entity. The view of the entity asset editor shows a preview world, where the key deletes nothing.
 
 ### In the Inspector
 
@@ -181,7 +181,7 @@ The gizmo keys work when the viewport has the keyboard focus; W, E and R are ign
 | P | Next pivot | `EditorViewportGizmoController.cs` |
 | Shift (held) | Precision, deltas divided by 10 | `EditorViewportGizmoController.cs`, `Gizmo.cs` |
 | Esc | Clear the gizmo selection | `EditorViewportGizmoController.cs` |
-| Delete | Delete the selected entities (held key: D4) | `Gizmo.cs`, `WorldViewportPanel.cs` |
+| Delete | Delete the selected entities, once per press, viewport focused | `EditorViewportGizmoInput.cs`, `WorldViewportPanel.cs` |
 | F | Frame the selected entity (right button up) | [viewport-camera-controls.md](viewport-camera-controls.md) |
 | Ctrl+Z | Undo | `GameEditor.cs` |
 | Ctrl+Y, Ctrl+Shift+Z | Redo | `GameEditor.cs` |
@@ -213,7 +213,6 @@ The editor-wide keys are ignored while a text box that can be edited, a context 
 - D1: an entity of the world that references a `.entity` asset only saves its pose; rename, added components and changed properties are lost on reload, without a message. See [the review](../audits/retrodoc-review-world-editing.md).
 - D2: Delete then Undo, and moving an entity under another one, turn such an entity into an inline entity and put it at the end of the list. See [the review](../audits/retrodoc-review-world-editing.md).
 - D3: a `.entity` file dropped in the viewport becomes an inline copy with no link to the asset. See [the review](../audits/retrodoc-review-world-editing.md).
-- D4: holding Delete deletes the selection at each frame, and after a child the parent, up to a root. Each deletion is one entry. Press the key once. See [the review](../audits/retrodoc-review-world-editing.md). Not tried in the editor.
 - D5: `Add Entity` with an entity selected, and `Duplicate` of a child, create a child that is shown but not saved. The remote `entity.create` with `parent_id` gave the same: the file was byte-identical after the save. See [the review](../audits/retrodoc-review-world-editing.md) and D18 of [the world and entities review](../audits/retrodoc-review-world-and-entities.md).
 - D6, D7: the gizmo leaves the rasterizer, blend and depth states changed after its draw, and allocates during a drag. Not visible in use. See [the review](../audits/retrodoc-review-world-editing.md).
 - D8: in the 2D views a drag of the gizmo is not captured; leaving the view loses the manipulation without an entry. See [the review](../audits/retrodoc-review-world-editing.md).
