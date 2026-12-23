@@ -1,12 +1,12 @@
 # Skinned mesh: vertex colours, meshes without texture, declared attach points, step animation, playback control, texture flipbooks and bone attachments
 
 > **Status:** Implemented
-> **Verified against:** `097131b4e`; texture flipbooks and bone attachments against `c1facfcb9`; world-space rotation and scale of bone attachments against `9b0266fb2`
+> **Verified against:** `097131b4e`; texture flipbooks and bone attachments against `c1facfcb9`; world-space rotation and scale of bone attachments against `9b0266fb2`; sounds per surface against `05448a848`
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** How `SkinnedMeshComponent` draws rigid-part characters (vertex colour, meshes without texture), which joints are declared attach points, how its animation is played (step interpolation, playback control and the sounds of its events), how a texture region plays a flipbook, how a component or an entity follows a bone, and how its bounds follow the pose.
-> **Code:** `SkinnedMeshComponent`, `SkinnedMeshRendererComponent`, `SkinnedMeshBounds`, `GltfRiggedModelReader`, `skinEffect.fx`, `AnimationClipAsset`, `AnimationInterpolationMode`, `SkeletonJointDefinition`, `AnimationEventSound`, `AnimationEventSoundPlayer`, `SkinnedMeshTextureFlipbook`, `SkinnedMeshTextureFlipbookJsonSerializer`, `SkinnedTextureFlipbookShaderBinder`, `BoneAttachmentComponent`, `Entity.ParentAttachmentName`
+> **Code:** `SkinnedMeshComponent`, `SkinnedMeshRendererComponent`, `SkinnedMeshBounds`, `GltfRiggedModelReader`, `skinEffect.fx`, `AnimationClipAsset`, `AnimationInterpolationMode`, `SkeletonJointDefinition`, `AnimationEventSound`, `AnimationEventSoundPlayer`, `EntityGroundSurface`, `SkinnedMeshTextureFlipbook`, `SkinnedMeshTextureFlipbookJsonSerializer`, `SkinnedTextureFlipbookShaderBinder`, `BoneAttachmentComponent`, `Entity.ParentAttachmentName`
 
-How a `SkinnedMeshComponent` draws a character made of rigid parts (every vertex follows one bone, most meshes without a texture, the colour coming from the vertices) and how its animation is played. Decisions: ADR-0157 (colour and texture), ADR-0158 (step tracks and `.skeletonAnim`), ADR-0159 (playback control and signals), ADR-0415, ADR-0416 and ADR-0398 (texture flipbooks), ADR-0399, ADR-0400 and ADR-0402 (bone attachments), ADR-0408 (animation event sounds), ADR-0409 (events added by a `.model`).
+How a `SkinnedMeshComponent` draws a character made of rigid parts (every vertex follows one bone, most meshes without a texture, the colour coming from the vertices) and how its animation is played. Decisions: ADR-0157 (colour and texture), ADR-0158 (step tracks and `.skeletonAnim`), ADR-0159 (playback control and signals), ADR-0415, ADR-0416 and ADR-0398 (texture flipbooks), ADR-0399, ADR-0400 and ADR-0402 (bone attachments), ADR-0408 (animation event sounds), ADR-0409 (events added by a `.model`), ADR-0418 and ADR-0419 (sounds per surface).
 
 ## Vertex colour and meshes without texture
 
@@ -82,6 +82,24 @@ An event of a `.skeletonAnim` can carry a `sound` the engine plays itself, with 
 - One update plays an event at most once, even over several loop turns, and within a group only the last crossed sound. `AnimationEventTriggered` is still raised at every crossing, with the `Sound` of the keyframe.
 - Silent: no audio service, a world whose policy is `IsEditorPreview`, a disabled entity, a `.sound` that was not loaded. No exception and no message per update; the event is still signalled.
 - Limits: the crossing rules of the signal apply (interval `(start, end]`, so an event at time 0 never plays: put a start event just after 0; during a cross-fade only the clip that fades out plays its events; a graph or a `Seek` plays none). The position is the one of the update, not of the exact time of the event. A group voice is stopped without fade. The `sound` of a `.anim2d` event is kept by the reader, the writer and the editor, but not played.
+
+### Sounds per surface
+
+An event sound can play another `.sound` on another ground, as the footsteps of a modern engine do with a surface type (ADR-0418, ADR-0419):
+
+```json
+"sound": { "sound_asset_id": "<default .sound>", "bone": "LeftFoot", "group": "feet",
+  "surfaces": [ { "surface": "wood", "sound_asset_id": "<.sound on wood>" },
+                { "surface": "grass", "sound_asset_id": "<.sound on grass>" } ] }
+```
+
+- `surfaces`: optional array, not written when empty, its order kept. An entry has `surface` (a surface tag) and `sound_asset_id`, both required; any other key of an entry is ignored and not written back. The `sound_asset_id` of the `sound` stays required: it is the default. `volume`, `bone`, `follow` and `group` apply to whichever sound plays. Runtime side: `AnimationEventSound.Surfaces`, a list of `AnimationEventSurfaceSound` (empty, never null); file side: `AnimationEventSoundAsset.Surfaces`. The same key is read in `animation_events` of a `.model` and kept, not played, in a `.anim2d`.
+- Validation: a `surfaces` that is not an array, an entry that is not an object or a key of the wrong type fails the read of the file; a blank `surface`, an empty `sound_asset_id` of an entry, or two surfaces equal without case fails the clip, with a message that names the clip, the event and the key (`sound.surfaces[i].surface`, for example). In `animation_events` of a `.model`, the same error does not fail the clip: the events added to that clip are dropped and a message is logged.
+- Ownership: the clip loader, or the `SkinnedMesh` for `animation_events`, acquires the `.sound` of each entry with the default, once per distinct id, and gives it back with itself; the player preloads their audio files too. An entry whose `.sound` cannot be loaded is logged once at load and plays nothing: the default does not play in its place.
+- Choice: when a queued sound has surfaces, the component reads the surface tag of the ground under its entity once each time it plays its queued sounds, that is once per update, or per driven or advanced step (`EntityGroundSurface`, internal): the ground of the entity's `CharacterControllerComponent` (`LastContact.GroundSurfaceTag`) when it has one, no tag when that controller is not grounded; otherwise the tag of `World.CollisionField` sampled under the root of the entity (from 1e-3 above it, down to 0.5 below). The entry whose `surface` equals the tag without case plays; with no tag, or no entry for it, the default plays. No ray is cast. Nothing is read when no queued sound has surfaces, or when nothing plays (no audio service, `IsEditorPreview`, disabled entity). Choosing allocates nothing.
+- The queue, the one-sound-per-update rule, the position, `follow` and `group` are those of the default sound: two steps of the group `feet` on two surfaces still stop each other.
+- Where the tags come from: the `SurfaceTag` of the triangles of a `.collisionMesh` (`usemtl` of the OBJ importer, or written by a converter) or of the cells of a height grid; see [walk-mesh.md](walk-mesh.md). The `Flags` of a triangle are never read as a surface.
+- Limits: the ground is the one under the root, not under the bone of the sound. A controller on physics bodies (sweep path) reports no tag, so its steps play the default. The `.skeletonAnim` document of the editor lists the entries after the default sound, read only (`on wood <sound>`); there is no editing.
 
 ### Events added by a `.model`
 

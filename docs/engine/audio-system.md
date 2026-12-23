@@ -1,7 +1,7 @@
 # CasaEngine audio system — V1
 
 > **Status:** Partial
-> **Verified against:** `4696b8f74`
+> **Verified against:** `4696b8f74`; link to the sounds per surface of animation events against `05448a848`
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** The engine audio runtime: sound assets, voices, streamed music, mixing buses with effects, spatial sound, the software mixer backend and the audio demo. What is not built (Ogg streaming, persisted player volumes, a PSX sequencer) is in the design notes.
 > **Code:** `CasaEngine/Framework/Audio/` (`AudioService`, `SoundAsset`, `MusicPlayer`, `SoftwareAudioBackend`, `AudioMixer`), `AudioSystemComponent`, `SoundEmitterComponent`, `AudioListenerComponent`
@@ -698,7 +698,9 @@ bone or at the root of the entity, with follow and a group per component: see
 [skinned-mesh-animation.md](skinned-mesh-animation.md). The volume of the event multiplies the one
 of the asset, then the draw applies; the voice belongs to the world. The service is the one of the
 effect host of the world's cutscene director when a host is set (as for the sound actions of a
-play), otherwise the one of the world's game.
+play), otherwise the one of the world's game. An event sound can name another `.sound` per surface
+tag of the ground under the entity (ADR-0418, ADR-0419): see
+[skinned-mesh-animation.md](skinned-mesh-animation.md#sounds-per-surface).
 
 **Preloading.** `AudioService.PreloadSound(asset)` loads at once, through the clip provider, the
 main file and the variations of the asset, so that the first play reads no file. It returns the
