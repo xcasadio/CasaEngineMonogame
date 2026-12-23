@@ -307,6 +307,28 @@ public sealed class GpuTheoryDiscoverer : TheoryDiscoverer
     }
 }
 
+/// <summary>The categories every graphics test carries, so that <c>dotnet test --filter "Category!=Graphics"</c> leaves them
+/// out and <c>--filter "Category=Graphics"</c> runs them alone. Both name the same tests today: the only native window of the
+/// tests is the one of <see cref="GpuDeviceHost"/>.</summary>
+internal static class GpuTestTraits
+{
+    public const string Category = "Category";
+    public const string Graphics = "Graphics";
+    public const string NativeWindow = "NativeWindow";
+
+    public static void AddTo(Dictionary<string, List<string>> traits)
+    {
+        if (!traits.TryGetValue(Category, out List<string> values))
+        {
+            values = new List<string>();
+            traits[Category] = values;
+        }
+
+        values.Add(Graphics);
+        values.Add(NativeWindow);
+    }
+}
+
 /// <summary>A test case that creates the device when it runs and reports itself skipped when there is none.</summary>
 public sealed class GpuTestCase : XunitTestCase
 {
@@ -318,6 +340,12 @@ public sealed class GpuTestCase : XunitTestCase
     public GpuTestCase(IMessageSink diagnosticMessageSink, TestMethodDisplay defaultMethodDisplay, TestMethodDisplayOptions defaultMethodDisplayOptions, ITestMethod testMethod, object[] testMethodArguments = null)
         : base(diagnosticMessageSink, defaultMethodDisplay, defaultMethodDisplayOptions, testMethod, testMethodArguments)
     {
+    }
+
+    protected override void Initialize()
+    {
+        base.Initialize();
+        GpuTestTraits.AddTo(Traits);
     }
 
     public override Task<RunSummary> RunAsync(IMessageSink diagnosticMessageSink, IMessageBus messageBus, object[] constructorArguments, ExceptionAggregator aggregator, CancellationTokenSource cancellationTokenSource)
@@ -342,6 +370,12 @@ public sealed class GpuTheoryTestCase : XunitTheoryTestCase
     public GpuTheoryTestCase(IMessageSink diagnosticMessageSink, TestMethodDisplay defaultMethodDisplay, TestMethodDisplayOptions defaultMethodDisplayOptions, ITestMethod testMethod)
         : base(diagnosticMessageSink, defaultMethodDisplay, defaultMethodDisplayOptions, testMethod)
     {
+    }
+
+    protected override void Initialize()
+    {
+        base.Initialize();
+        GpuTestTraits.AddTo(Traits);
     }
 
     public override Task<RunSummary> RunAsync(IMessageSink diagnosticMessageSink, IMessageBus messageBus, object[] constructorArguments, ExceptionAggregator aggregator, CancellationTokenSource cancellationTokenSource)

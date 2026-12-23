@@ -4,12 +4,13 @@
 #
 # usage: Tools/test-resources/run-test-groups.sh <test project .csproj> <root namespace> <out dir> <group>...
 #   <group> is the namespace segment under the root namespace: "Rendering" runs FullyQualifiedName~<root>.Rendering.
-# environment: TEST_USER_LIMIT (default 2000), TEST_SAMPLE_MS (default 200), TEST_NO_BUILD=0 to let dotnet test build.
+# environment: TEST_USER_LIMIT (default 2000), TEST_SAMPLE_MS (default 200), TEST_NO_BUILD=0 to let dotnet test build,
+#   TEST_EXTRA_FILTER, a filter term added to every group, e.g. "Category!=Graphics".
 # output in <out dir>: samples.csv (watchdog), groups.log (one START and one END line per group), test-<group>.log.
 # exit code: 0 when every group ran and passed, 1 when a group failed, 2 when the watchdog killed a testhost.
 set -u
 if [ "$#" -lt 4 ]; then
-  sed -n '2,9p' "$0"
+  sed -n '2,10p' "$0"
   exit 64
 fi
 PROJECT="$1"; ROOT_NS="$2"; OUT="$3"; shift 3
@@ -17,6 +18,8 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 LIMIT="${TEST_USER_LIMIT:-2000}"
 INTERVAL="${TEST_SAMPLE_MS:-200}"
+EXTRA_FILTER=""
+if [ -n "${TEST_EXTRA_FILTER:-}" ]; then EXTRA_FILTER="&$TEST_EXTRA_FILTER"; fi
 NO_BUILD="--no-build"
 if [ "${TEST_NO_BUILD:-1}" = "0" ]; then NO_BUILD=""; fi
 
@@ -35,7 +38,7 @@ status=0
 for group in "$@"; do
   start=$(date +%s)
   echo "$(date -Iseconds) START $group" >> "$OUT/groups.log"
-  dotnet test "$PROJECT" $NO_BUILD --filter "FullyQualifiedName~$ROOT_NS.$group." \
+  dotnet test "$PROJECT" $NO_BUILD --filter "FullyQualifiedName~$ROOT_NS.$group.$EXTRA_FILTER" \
     -- xUnit.ParallelizeTestCollections=false xUnit.MaxParallelThreads=1 > "$OUT/test-$group.log" 2>&1
   code=$?
   summary=$(grep -E "^(Réussi|Échec|Ignoré|Passed|Failed|Skipped)!|Aucun test|No test" "$OUT/test-$group.log" | tail -1)
