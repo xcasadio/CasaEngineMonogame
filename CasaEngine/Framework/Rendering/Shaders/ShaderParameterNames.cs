@@ -116,6 +116,8 @@ public static class ShaderParameterNames
     public const string FogDistanceParameters = "FogDistanceParameters";
     /// <summary>x = 1 when the height attenuation is on, y = height, z = falloff rate.</summary>
     public const string FogHeightParameters = "FogHeightParameters";
+    /// <summary>1 when the material of the draw ignores the fog, 0 otherwise. Written by the materials at every draw, not by EnvironmentShaderBinder.</summary>
+    public const string FogDisabled = "FogDisabled";
 
     // --- Depth warp (ADR-0322): declared by the effects that draw geometry (DepthWarp.fxh), written at every draw by DepthWarpShaderBinder ---
     /// <summary>xyz = eye of the camera of the view, w = warp strength (0 disables the warp).</summary>

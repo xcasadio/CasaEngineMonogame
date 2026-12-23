@@ -148,6 +148,7 @@ public class LitPbrMaterial : MaterialBase
         DepthWarpShaderBinder.Bind(shader, in context);
         // ADR-0324: the identity; the draw of a RenderItem writes the transform of the item after Bind.
         UvTransformShaderBinder.BindIdentity(shader);
+        shader.SetParameter(ShaderParameterNames.FogDisabled, DisableFog ? 1.0f : 0.0f);
 
         shader.SetParameter(ShaderParameterNames.BaseColor, BaseColor.ToVector4());
         shader.SetParameter(ShaderParameterNames.Metallic, Metallic);

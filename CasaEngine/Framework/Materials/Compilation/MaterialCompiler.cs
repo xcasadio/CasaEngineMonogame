@@ -403,6 +403,12 @@ public sealed class MaterialCompiler
         material.SlopeScaleDepthBias = materialAsset.SlopeScaleDepthBias;
         material.SetSamplerStateByName(materialAsset.SamplerStateName);
         ApplyUvTransform(material, effectiveValues);
+
+        // A definition registered without this property keeps the fog.
+        if (effectiveValues.TryGetValue("disable_fog", out var disableFog))
+        {
+            material.DisableFog = GetBoolean(disableFog, "disable_fog");
+        }
     }
 
     // ADR-0324: the texture coordinate transform of a built-in definition. A definition registered without these properties

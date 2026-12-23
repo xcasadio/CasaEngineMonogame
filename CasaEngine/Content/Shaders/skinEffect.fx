@@ -160,6 +160,7 @@ BEGIN_CONSTANTS
     float3 FogColor;
     float4 FogDistanceParameters;
     float4 FogHeightParameters;
+    float FogDisabled;
     // Depth warp (ADR-0322), written by DepthWarpShaderBinder at every draw: see DepthWarp.fxh.
     float4 WarpEyeStrength;
     float4 WarpForwardPivot;

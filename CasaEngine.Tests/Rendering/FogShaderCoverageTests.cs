@@ -25,6 +25,7 @@ public class FogShaderCoverageTests
         Assert.Equal("FogColor", ShaderParameterNames.FogColor);
         Assert.Equal("FogDistanceParameters", ShaderParameterNames.FogDistanceParameters);
         Assert.Equal("FogHeightParameters", ShaderParameterNames.FogHeightParameters);
+        Assert.Equal("FogDisabled", ShaderParameterNames.FogDisabled);
     }
 
     [Theory]
@@ -42,6 +43,7 @@ public class FogShaderCoverageTests
             "float3 FogColor;",
             "float4 FogDistanceParameters;",
             "float4 FogHeightParameters;",
+            "float FogDisabled;",
         })
         {
             Assert.Equal(1, CountOccurrences(constants, declaration));
@@ -68,6 +70,7 @@ public class FogShaderCoverageTests
             @"^float3\s+FogColor;",
             @"^float4\s+FogDistanceParameters;",
             @"^float4\s+FogHeightParameters;",
+            @"^float\s+FogDisabled;",
         })
         {
             Assert.Equal(1, Regex.Matches(source, declaration, RegexOptions.Multiline).Count);
@@ -101,7 +104,7 @@ public class FogShaderCoverageTests
         Assert.Contains("float3 ApplyFog(float3 color, float3 positionWS, float fogColorScale)", source);
 
         string body = ExtractFunctionBody(source, "float3 ApplyFog(");
-        Assert.Contains("if (FogMode < 0.5f)", body);
+        Assert.Contains("if (FogMode < 0.5f || FogDisabled > 0.5f)", body);
         Assert.Contains("return color;", body);
         Assert.Contains("lerp(color, FogColor * fogColorScale, ComputeFogFactor(positionWS))", body);
 
@@ -265,6 +268,7 @@ public class FogShaderBindingGpuTests
             Assert.NotNull(effect.Parameters[ShaderParameterNames.FogColor]);
             Assert.NotNull(effect.Parameters[ShaderParameterNames.FogDistanceParameters]);
             Assert.NotNull(effect.Parameters[ShaderParameterNames.FogHeightParameters]);
+            Assert.NotNull(effect.Parameters[ShaderParameterNames.FogDisabled]);
 
             var environment = new ResolvedEnvironmentSettings
             {
