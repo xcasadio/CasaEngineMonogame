@@ -248,6 +248,24 @@ public sealed class DialogueScreenRevealTests
         Assert.Equal(2 + DialogueRevealSchedule.TabCharacters, screen.VisibleCharacterLimitForTests);
     }
 
+    [Fact]
+    public void ShowingTheBoxAgainOnTheSameLine_StartsTheRevealAgain_AtTheSpeedSetMeanwhile()
+    {
+        var screen = Open(60f);
+        _service.ShowLine(new DialogueLine(ThirtyCharacters));
+        Advance(screen, TimeSpan.FromSeconds(1));
+        Assert.False(screen.IsRevealing);
+
+        screen.Hide();
+        screen.CharactersPerSecond = 10f;
+        screen.Show();
+
+        Assert.True(screen.IsRevealing);
+        Assert.Equal(0, screen.VisibleCharacterLimitForTests);
+        Advance(screen, TimeSpan.FromSeconds(0.25));
+        Assert.Equal(2, screen.VisibleCharacterLimitForTests);
+    }
+
     private DialogueScreen Open(float charactersPerSecond = 0f) => OpenOn(_service, charactersPerSecond, out _);
 
     private DialogueScreen OpenOn(DialogueService service, float charactersPerSecond, out DialogueService used)

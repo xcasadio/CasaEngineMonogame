@@ -184,7 +184,8 @@ public sealed class DialogueScreen : XamlUIScreenBase
     /// <summary>
     /// The speed at which a line is typed, in characters per second of elapsed time (ADR-0345). 0, the default, shows the
     /// whole line at once, as before. The <c>[speed=c]…[/speed]</c> and <c>[pause=s/]</c> attributes of a line change it
-    /// locally (<see cref="DialogueRevealSchedule"/>); the speaker is visible from the start. Read when a line is shown.
+    /// locally (<see cref="DialogueRevealSchedule"/>); the speaker is visible from the start. Read when a line is shown, and when
+    /// the box is shown again (<see cref="Show"/>), which starts the reveal of its line over.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The value is negative, infinite or not a number.</exception>
     public float CharactersPerSecond
@@ -574,6 +575,8 @@ public sealed class DialogueScreen : XamlUIScreenBase
             _subscribed = true;
         }
 
+        // A box shown again starts its line over, at the speed set meanwhile, even when the presenter still holds the same line.
+        _revealLine = null;
         RefreshPresentation();
 
         if (_openAnimation != null && Window != null)

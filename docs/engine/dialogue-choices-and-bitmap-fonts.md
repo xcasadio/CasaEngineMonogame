@@ -245,6 +245,8 @@ if (screen.IsRevealing) screen.CompleteReveal(); else runner.Continue();
 - **Fin et saut.** `IsRevealing` dit si des caractères restent cachés ; `CompleteReveal()` les montre tous d'un coup ;
   `RevealCompleted` est levé une fois par ligne, fin atteinte, sautée, ou ligne montrée d'un coup (pas pour une ligne
   vide). Une nouvelle ligne recommence au premier caractère ; un changement des choix sur la même ligne ne la relance pas.
+  Une boîte montrée de nouveau (`Show()`, par exemple poussée de nouveau sur la pile) recommence sa ligne, même si le
+  présentateur garde le même objet ligne, à la vitesse `CharactersPerSecond` du moment.
 - **Temps.** `Update` ajoute le temps écoulé de l'image (en ticks, somme exacte) ; le nombre visible se calcule depuis les
   bornes des segments de vitesse constante (`DialogueRevealSchedule`), sans cumul : il ne dépend que du temps écoulé, pas
   de la cadence. Ni `Update` ni la lecture du programme n'allouent.
