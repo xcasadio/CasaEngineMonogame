@@ -10,7 +10,7 @@
 
 A world and its scripts end when the world is replaced. A `GameInstance` does not: the engine creates one object per session, and the game keeps there what must outlive a world (the session, the options, the name of the player, a shared pipeline). It replaces two habits: static fields, and a subclass of `CasaEngineGame` with its own executable.
 
-The decision is in [ADR-0396](../decisions/0396-a-game-instance-lives-across-worlds.md). The game loop around it is in [application-and-game-loop.md](application-and-game-loop.md).
+The decision is in [ADR-0399](../decisions/0399-a-game-instance-lives-across-worlds.md). The game loop around it is in [application-and-game-loop.md](application-and-game-loop.md).
 
 > **The editor does not create it yet.** Today only a game that owns its window (the launcher, a game executable) starts a game instance. The Play mode of the editor still runs the edited world alone. The engine side of the host described below exists and is tested; the editor does not use it.
 

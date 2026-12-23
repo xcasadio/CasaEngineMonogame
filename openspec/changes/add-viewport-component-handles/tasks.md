@@ -60,9 +60,9 @@ E1 désigne le changement `add-spline-asset`. Ses tâches 1.2, 2.1 et 2.3 suffis
   - Fichiers : `CasaEngine.EditorServices/ViewportHandles/*.cs` (nouveaux), `CasaEngine.Editor/ViewportHandles/BuiltInViewportHandleProviders.cs` (nouveau), `CasaEngine.Tests/Editor/ViewportHandles/ViewportHandleProviderRegistryTests.cs`, `CasaEngine.Tests/Editor/ViewportHandles/FakeHandleProvider.cs`.
   - Validation : build ; tests du registre : type exact, type de base le plus proche, double enregistrement refusé, retrait, événement `Changed`.
   - Commit : `feat(editor): add the viewport handle provider contract and registry`
-- [ ] ⏳ A.2 Écrire l'ADR-0395 : contrat dans les services d'édition, une entrée par geste, seul le relâchement valide, asset partagé écrit avec le projet.
+- [ ] ⏳ A.2 Écrire l'ADR-0398 : contrat dans les services d'édition, une entrée par geste, seul le relâchement valide, asset partagé écrit avec le projet.
   - Dépend de : A.1.
-  - Fichiers : `docs/decisions/0395-viewport-component-handles.md`, `docs/decisions/README.md`.
+  - Fichiers : `docs/decisions/0398-viewport-component-handles.md`, `docs/decisions/README.md`.
   - Validation : `bash Tools/check-docs.sh --strict`.
   - Commit : `docs(decisions): record the viewport component handles contract`
 

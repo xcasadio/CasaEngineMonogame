@@ -1,4 +1,4 @@
-# ADR-0396: A game instance lives across worlds, and a host may own the window
+# ADR-0399: A game instance lives across worlds, and a host may own the window
 
 - **Status**: Proposed
 - **Date**: 2026-12-23

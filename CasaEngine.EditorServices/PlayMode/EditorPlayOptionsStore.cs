@@ -7,7 +7,7 @@ using Newtonsoft.Json.Linq;
 namespace CasaEngine.EditorServices.PlayMode;
 
 /// <summary>
-/// The play options chosen in the editor, kept per project in <c>.casaeditor/play.editor.json</c> (ADR-0397). They are not
+/// The play options chosen in the editor, kept per project in <c>.casaeditor/play.editor.json</c> (ADR-0400). They are not
 /// preferences of the editor: the arguments of a game would go to another one.
 /// </summary>
 public static class EditorPlayOptionsStore

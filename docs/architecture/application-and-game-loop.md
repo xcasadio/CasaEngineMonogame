@@ -340,6 +340,6 @@ The catalog (`AssetInfos.json`) is loaded by `ProjectSettingsHelper.Load`. World
 - [ADR-0253](../decisions/0253-the-engine-clears-the-current-world-when-the-game-closes.md): the current world is cleared at close.
 - [ADR-0259](../decisions/0259-the-edit-world-sleeps-during-play.md), [ADR-0293](../decisions/0293-a-world-can-sleep-while-another-plays-and-resume.md): sleep and resume.
 - [ADR-0260](../decisions/0260-a-view-keeps-an-active-camera.md): views follow an active camera.
-- [ADR-0396](../decisions/0396-a-game-instance-lives-across-worlds.md): the game instance and the host.
-- [ADR-0397](../decisions/0397-play-the-open-world-or-the-full-game.md): the two play modes; the editor does not implement them yet.
+- [ADR-0399](../decisions/0399-a-game-instance-lives-across-worlds.md): the game instance and the host.
+- [ADR-0400](../decisions/0400-play-the-open-world-or-the-full-game.md): the two play modes; the editor does not implement them yet.
 - [ADR-0313](../decisions/0313-cutscenes-are-previewed-in-demo-worlds-that-bind-their-roles.md): the game refuses demo worlds.

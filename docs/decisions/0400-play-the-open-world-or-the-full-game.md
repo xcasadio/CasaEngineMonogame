@@ -1,4 +1,4 @@
-# ADR-0397: Play runs the open world or the full game, in the viewport
+# ADR-0400: Play runs the open world or the full game, in the viewport
 
 - **Status**: Proposed
 - **Date**: 2026-12-23
@@ -13,7 +13,7 @@
 
 ## Decision
 
-- **Two modes.** `Open world` keeps today's behaviour: the policy `EditorSimulation`, a copy of the edited world, no interface of the game. `Full game` uses the policy `EditorFullGame`: the game chooses its first world, or takes the one of the project, and its first screen, its cutscene screens and videos and its interface mapping run. It refuses demo worlds (ADR-0313) like the launcher. Both create the game instance (ADR-0396), which reads the mode in its context.
+- **Two modes.** `Open world` keeps today's behaviour: the policy `EditorSimulation`, a copy of the edited world, no interface of the game. `Full game` uses the policy `EditorFullGame`: the game chooses its first world, or takes the one of the project, and its first screen, its cutscene screens and videos and its interface mapping run. It refuses demo worlds (ADR-0313) like the launcher. Both create the game instance (ADR-0399), which reads the mode in its context.
 - **The edited world is set aside before the game starts.** The session puts it to sleep (ADR-0259) and detaches it without clearing it. A load by name of that world gives a new world made from the copy taken at the start, so unsaved changes are played and never altered. The other worlds come from the disk.
 - **Order of a start.** Abandon the gesture in progress, reload the scripts or plugins that changed, take the copy, start the session.
 - **An end in independent steps.** Silence the sound, clear the current world, shut the game instance down, remove the views of the game, reset the services of the engine, bring the policy and the edited world back, then the view of the editor. A step that fails is logged and the next one runs.
