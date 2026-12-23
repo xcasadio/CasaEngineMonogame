@@ -121,6 +121,24 @@ public sealed class DirectionalAnimation2dPreviewTests
     }
 
     [Fact]
+    public void APausedPreview_KeepsItsImage_WhenItsWorldLoadsTheComponent()
+    {
+        var preview = new DirectionalAnimation2dPreview();
+        var component = Bind(preview, FourWays(AnimationType.Loop), out var world);
+        preview.Advance(1.2f);
+        preview.Pause();
+
+        // What the first update of a preview world does to an entity that was just added.
+        component.InitializeWithWorld(world);
+        Assert.Equal(0f, component.CurrentAnimationTimeSeconds);
+        preview.Advance(0.1f);
+
+        Assert.Equal(1.2f, preview.TimeSeconds);
+        Assert.Equal(1.2f, component.CurrentAnimationTimeSeconds);
+        Assert.Equal(SpriteOf(0, 1), Shown(component, world).Sprite);
+    }
+
+    [Fact]
     public void AnAnimationThatDoesNotLoop_StopsAtItsEnd_AndPlayStartsItAgain()
     {
         var preview = new DirectionalAnimation2dPreview();

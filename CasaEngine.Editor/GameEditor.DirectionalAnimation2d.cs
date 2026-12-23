@@ -122,12 +122,16 @@ public partial class GameEditor
                 && AssetCatalog.GetByFileName(relativePath.Replace(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)) == null)
             {
                 EditorAssetCatalogService.Add(data);
-                EditorAssetCatalogService.Save();
                 addedToCatalog = true;
             }
 
             try
             {
+                if (addedToCatalog)
+                {
+                    EditorAssetCatalogService.Save();
+                }
+
                 EditorAssetWriterService.SaveAsset(relativePath, data, EditorAssetSaveSource.DirectionalAnimation2dEditorPanel);
             }
             catch

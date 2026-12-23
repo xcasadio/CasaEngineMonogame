@@ -107,6 +107,12 @@ internal sealed class DirectionalAnimation2dPreview
 
     public void Advance(float elapsedSeconds)
     {
+        // The component goes back to its start when its world loads it, after Attach.
+        if (_component != null && _component.CurrentAnimationTimeSeconds != TimeSeconds)
+        {
+            Seek(TimeSeconds);
+        }
+
         if (!IsPlaying || !CanPlay)
         {
             return;

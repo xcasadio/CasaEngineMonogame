@@ -275,6 +275,7 @@ public sealed class DirectionalAnimation2dAssetInspectorPanel : IDisposable
         _loadedRelativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
         SetDirty(false);
         _history.MarkSaved();
+        SetStatus($"Loaded {_loadedRelativePath}");
         OnDocumentChanged(rebuildInspector: true);
     }
 
@@ -292,7 +293,8 @@ public sealed class DirectionalAnimation2dAssetInspectorPanel : IDisposable
             return false;
         }
 
-        // The file replaces the document: what the history holds no longer applies to it.
+        // The file replaces the document: what the history holds no longer applies to it, a text being typed included.
+        _inspector?.CommitPendingEdit();
         _history.Clear();
         LoadAsset(data, fullPath);
         SetStatus($"Reloaded {_loadedRelativePath}");
