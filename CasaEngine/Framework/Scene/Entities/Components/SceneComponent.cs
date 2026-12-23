@@ -573,8 +573,8 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     /// Draws this component at its current logic state until the next step, without interpolating from the state before:
     /// for a teleport or an entry in the world (ADR-0350). On the root of an entity, the skeletons of its components are reset
     /// too, since their render pose follows the root's clock; without a clock nothing is reset. The call is also a cut of the
-    /// cameras it moves, this component when it is a camera and, on the root of an entity, the cameras of the entity, with or
-    /// without a clock: the scenery that gives way to them takes its final visibility at once (ADR-0394 D11).
+    /// cameras it moves, this component when it is a camera and, on the root of an entity, the cameras of the entity (its
+    /// component list and the scene children of its components; not those of its child entities), with or without a clock: the scenery that gives way to them takes its final visibility at once (ADR-0394 D11).
     /// </summary>
     public void ResetInterpolation()
     {
@@ -598,6 +598,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
             return;
         }
 
+        NoteSceneChildCameraCuts(this);
         var components = owner.ComponentList;
         for (int index = 0; index < components.Count; index++)
         {
@@ -605,6 +606,23 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
             {
                 camera.NoteCut();
             }
+
+            if (components[index] is SceneComponent sceneComponent && !ReferenceEquals(sceneComponent, this))
+            {
+                NoteSceneChildCameraCuts(sceneComponent);
+            }
+        }
+    }
+
+    // The cameras under a component of the entity, its scene children and theirs, as for the skinned meshes below. A camera of
+    // a child entity is not one of them: it is cut by a reset of its own root.
+    private static void NoteSceneChildCameraCuts(SceneComponent component)
+    {
+        var children = component.Children;
+        for (int index = 0; index < children.Count; index++)
+        {
+            (children[index] as CameraComponent)?.NoteCut();
+            NoteSceneChildCameraCuts(children[index]);
         }
     }
 

@@ -392,11 +392,14 @@ Vérification indépendante du plan (`5936bbed6`), verdict **APPROVE avec réser
 - Mesure (S3), Debug, 20 vues après 20 vues de chauffe, trois passes, test temporaire non commité repris du V10 du vérificateur : 50 000 triangles séparés dont la boîte contient l'œil (maillage ouvert) 5,1 à 6,6 ms par vue (21 à 29 ms avant) ; anneau fermé de 50 562 triangles, œil dans le tube, 13,1 à 14,5 ms par vue ; établissement de la fermeture, une fois par maillage, 6 à 45 ms. Écrit dans D12 et la page.
 - Validation : build des deux solutions et du projet de test, 0 erreur ; tests du système et de la géométrie 79 sur 79 ; `Scene`, `Rendering` et `Geometry` 3 222 sur 3 222. Les trois builds ont été lancés pendant un REPLAY du verrou machine, par erreur ; les tests ont attendu sa fin.
 
-### ⏳ T4.10 — S2 : caméras enfants de scène de la racine
+### ✅ T4.10 — S2 : caméras enfants de scène de la racine
 
 - Objectif : `ResetInterpolation()` sur la racine coupe aussi les caméras enfants de scène de la racine, comme `RefreshSkinnedRenderPoses` parcourt les enfants ; limite écrite pour les entités enfants.
 - Validation : tests ; build ; tests ciblés.
 - Commit : `fix(scene): cut the scene child cameras of a reset root`
+- Fait : `ResetInterpolation()` sur la racine coupe aussi les caméras enfants de scène de la racine et des composants de la liste, à toute profondeur, comme `RefreshSkinnedRenderPoses` parcourt les enfants. Les caméras des entités enfants restent hors du parcours (le rafraîchissement des poses ne les parcourt pas non plus) : limite écrite dans D11, la page des occulteurs et `render-interpolation.md` (remettre à zéro la racine de l'entité enfant).
+- Test : `AResetOfTheRoot_CutsTheCamerasUnderItsComponents_NotThoseOfChildEntities` (enfant de la racine, petit-enfant, caméra de la liste et son enfant coupés ; caméra racine d'une entité enfant non coupée ; la remise à zéro d'un composant qui n'est pas la racine ne coupe pas ses enfants). Contre-épreuve : trois mutants (sans les enfants de la racine, sans ceux de la liste, sans la récursion), chacun 1 échec.
+- Validation : build des deux solutions et du projet de test, 0 erreur ; `CameraOccluderSystemTests` 52 sur 52 ; `Scene` et `Rendering` ciblés.
 
 ### ⏳ T4.11 — S4 : tests des mutants n3 et n6
 

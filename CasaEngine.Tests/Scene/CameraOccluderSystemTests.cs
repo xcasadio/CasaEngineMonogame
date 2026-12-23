@@ -748,6 +748,45 @@ public sealed class CameraOccluderSystemTests : IDisposable
     }
 
     [Fact]
+    public void AResetOfTheRoot_CutsTheCamerasUnderItsComponents_NotThoseOfChildEntities()
+    {
+        // S2 of the second verification: a camera that is a scene child of the root, or of a scene child of it, moves with the
+        // root and is cut with it; the camera of a child entity is cut by a reset of its own root.
+        var root = new TransformComponent();
+        var rig = new Entity { Name = "Rig", RootComponent = root };
+        var child = new PerspectiveCameraComponent();
+        root.AddChildComponent(child);
+        var arm = new TransformComponent();
+        root.AddChildComponent(arm);
+        var grandchild = new PerspectiveCameraComponent();
+        arm.AddChildComponent(grandchild);
+        var listed = new PerspectiveCameraComponent();
+        rig.AddComponent(listed);
+        var underListed = new PerspectiveCameraComponent();
+        listed.AddChildComponent(underListed);
+        var childEntity = new Entity { Name = "Drone", RootComponent = new PerspectiveCameraComponent() };
+        rig.AddChild(childEntity);
+        var other = (PerspectiveCameraComponent)childEntity.RootComponent;
+        CameraComponent[] cut = [child, grandchild, listed, underListed];
+        int[] before = cut.Select(camera => camera.CutCount).ToArray();
+        int otherBefore = other.CutCount;
+
+        root.ResetInterpolation();
+
+        for (int index = 0; index < cut.Length; index++)
+        {
+            Assert.True(cut[index].CutCount > before[index], $"camera {index}");
+        }
+
+        Assert.Equal(otherBefore, other.CutCount);
+
+        // A reset of a component that is not the root cuts only itself when it is a camera.
+        before = cut.Select(camera => camera.CutCount).ToArray();
+        arm.ResetInterpolation();
+        Assert.Equal(before, cut.Select(camera => camera.CutCount).ToArray());
+    }
+
+    [Fact]
     public void TheFade_AdvancesOncePerGameFrame_WhateverTheNumberOfViews()
     {
         CameraOccluderComponent marker = AddOccluder("Beam", Plate);
