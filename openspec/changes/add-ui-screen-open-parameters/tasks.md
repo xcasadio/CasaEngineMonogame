@@ -1,0 +1,43 @@
+# Tasks
+
+## Règle moteur moderne
+
+Toute décision suit cette règle : le jeu et les features s'implémentent comme dans un moteur de jeu moderne (Unity, Unreal, Godot). On ne recrée pas le fonctionnement de la PSX ; on n'ajoute au moteur aucune exception de feature qui ne soit pas « moderne » ; on ne contourne pas les features du moteur dans la DLL gameplay (décision de l'auteur du 2026-12-22).
+
+**Statuts :** ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠️ Blocked. Une tâche = un commit buildable, message en anglais, qui met à jour ce fichier.
+
+**Contrôles communs**, notés « contrôles » : `dotnet build CasaEngine.MonoGame.sln`, `dotnet build CasaEngine.Editor.MonoGame.sln`, puis les tests ciblés de `CasaEngine.Tests` par `--filter` (`AGENTS.md` §6). Pas de suite complète après chaque tâche.
+
+**Aucune tâche ne commence avant l'approbation du plan et les réponses à Q1 et Q2 (`proposal.md`).**
+
+## 1. Format
+
+- [ ] ⏳ 1.1 Lire et écrire `parameters`, la forme `{ "parameter", "values" }` dans les cinq champs de la décision 3, et `parameters` sur `open_screen`. Validation : contrôles ; tests d'aller-retour, d'un fichier sans ces champs réécrit à l'identique, et d'une erreur de format par règle. Commit : `feat(ui): read and write the parameters of a data-driven screen`.
+
+## 2. Runtime
+
+- [ ] ⏳ 2.1 Résoudre les valeurs au chargement, contrôler toutes les valeurs, montrer les marqueurs, choisir les champs. Garder les constructeurs existants. Validation : contrôles ; un test par scénario de `ui-screen-parameters` hors ouverture et mémoire ; deux écrans du même asset ; aucune allocation ajoutée par image. Commit : `feat(ui): resolve the parameters of a data-driven screen at load`.
+- [ ] ⏳ 2.2 Ouvrir avec des valeurs depuis `open_screen`, avec le contrôle au chargement de l'appelant et le contexte additif. Validation : contrôles ; tests des valeurs donnée, omise et inconnue, de deux écrans qui s'ouvrent l'un l'autre, et d'un contexte sans les nouveaux membres. Commit : `feat(ui): open a screen with parameters`.
+- [ ] ⏳ 2.3 Séparer la mémoire de `remember_state` par jeu de valeurs. Écrire l'ADR et sa ligne d'index, sans numéro réservé d'avance. Validation : contrôles ; scénario « Deux joueurs » ; tests de mémoire existants inchangés et verts. Commit : `feat(ui): remember the state of a screen per parameter values`.
+- [ ] ⏳ 2.4 Donner des valeurs à l'action de cinématique OpenScreen. Validation : contrôles ; tests d'aller-retour, d'erreur, et d'une cinématique existante réécrite à l'identique. Commit : `feat(cutscenes): give parameters to the OpenScreen action`.
+
+## 3. Sample
+
+- [ ] ⏳ 3.1 Dans `Projects/PixelUiSample`, déclarer `input.player2` et servir les deux joueurs avec le seul écran `Buttons`, ouvert par deux boutons des options. Donner à un écran deux commandes d'ouverture, choisies par un paramètre, dont l'une pose son état initial avant la première image. Validation : contrôles ; test qui joue les fichiers du sample et prouve que le joueur 1 n'est pas modifié ; test de la première image ; essai de l'auteur au clavier et avec deux manettes (🧪 jusque-là). Commit : `feat(samples): one buttons screen for two players`.
+
+## 4. Éditeur
+
+- [ ] ⏳ 4.1 Ajouter le choix des valeurs à l'aperçu d'écran. Validation : contrôles ; tests de l'aperçu (autre valeur, document non modifié, écran sans paramètre) ; vue dans l'éditeur, 🧪 si elle ne peut pas être faite. Commit : `feat(editor): preview a screen with its parameter values`.
+- [ ] ⏳ 4.2 Proposer les paramètres de l'écran visé dans les propriétés de l'action OpenScreen, avec annulation, et les montrer dans le résumé de l'action. Validation : contrôles ; tests d'édition et d'annulation. Commit : `feat(editor): edit the parameters of the OpenScreen action`.
+
+## 5. Documentation et revue
+
+- [ ] ⏳ 5.1 Mettre à jour les documents de « Documentation Impact », leurs index et la ligne S24 de `docs/documentation-coverage.md`, d'après le diff réel. Validation : relecture contre le code ; `bash Tools/check-docs.sh --strict`. Commit : `docs(ui): document the parameters of a screen`.
+- [ ] ⏳ 5.2 Relecture indépendante, puis validation finale par groupes de tests sous le chien de garde (`Tools/test-resources/run-test-groups.sh`), quand aucun autre `testhost` ne tourne. Validation : `openspec validate add-ui-screen-open-parameters --strict`. Commit : `docs(openspec): record the final validation of the screen parameters`.
+
+## Points ouverts
+
+- Q1 et Q2 de `proposal.md`.
+- Non mesuré : le coût de lecture de l'enveloppe visée au chargement de l'appelant (tâche 2.2).
+- Non essayé : l'état initial du menu de retour posé par la seule commande d'ouverture (tâche 3.1).
+- Suite hors de ce dépôt : réunir les écrans doublés dans dbz-legends-decomp.
