@@ -292,13 +292,19 @@ screen.Anchor = null;
   nouvelle ligne, pas pendant la frappe.
 - **Queue.** `TailSide` (`None` par défaut, `Left`, `Right`) montre l'élément `imgTailLeft` ou `imgTailRight` du balisage
   et masque l'autre. Le balisage embarqué déclare deux triangles sous le contenu ; un balisage de remplacement peut les
-  omettre, sans avertissement : la queue n'est alors pas montrée. La place de la queue dans la boîte est celle du
-  balisage : le jeu règle `Pivot` pour que la pointe tombe sur le point.
-- **Limites.** La queue n'est pas déplacée vers le point projeté (elle suit le balisage). La boîte reste modale.
+  omettre, sans avertissement : la queue n'est alors pas montrée. Tant que la boîte est ancrée et que son point se
+  projette, la queue montrée glisse le long de sa rangée (sa marge gauche, alignée à gauche) pour que sa pointe tombe
+  sous le point projeté, y compris quand la boîte est retenue au bord de l'écran ; au-delà de la boîte, elle s'arrête au
+  bout de sa rangée. La pointe est le point le plus bas d'un `Polygon` ou d'une `Polyline`, le milieu de tout autre
+  élément. Sans ancrage, ou pour la queue cachée, la marge et l'alignement du balisage sont rendus. `Pivot` ne choisit
+  plus que la place de la boîte autour du point.
+- **Limites.** Seule la position horizontale de la queue suit le point ; sa hauteur est celle du balisage. La boîte reste
+  modale.
 
 Tests : `CasaEngine.Tests/UI/UIWorldProjectionTests.cs` (centre, bords, derrière la caméra, hors plans, rectangle de
 vue) et `CasaEngine.Tests/Dialogue/DialogueScreenAnchorTests.cs` (sans ancrage inchangé, pivot, suivi d'une entité, bord
-de l'écran, point derrière la caméra, largeur bornée, retrait de l'ancrage, queue de chaque côté, aucune allocation) ;
+de l'écran, point derrière la caméra, largeur bornée, retrait de l'ancrage, queue de chaque côté, pointe sous le point,
+bulle retenue au bord, queue au bout de sa rangée, queue rendue au balisage, aucune allocation) ;
 `DialogueScreenReplacementTests` vérifie qu'un remplacement sans queues est utilisé sans avertissement.
 
 ---

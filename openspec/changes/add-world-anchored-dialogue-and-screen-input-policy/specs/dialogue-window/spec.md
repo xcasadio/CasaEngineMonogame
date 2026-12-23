@@ -128,6 +128,16 @@ La boîte SHALL montrer l'élément de queue du côté choisi par le jeu (`Left`
 - **WHEN** le jeu choisit `Right` sur une boîte ancrée dont le balisage déclare les deux éléments de queue
 - **THEN** seule la queue de droite est visible
 
+#### Scenario: Pointe sous le point ancré
+
+- **WHEN** une boîte ancrée montre une queue et que son point se projette dans la largeur de la boîte, y compris quand la boîte est retenue au bord de l'écran
+- **THEN** la pointe de la queue est sous le point projeté, à un pixel près
+
+#### Scenario: Point au-delà de la boîte
+
+- **WHEN** le point projeté est au-delà de la largeur de la boîte retenue au bord de l'écran
+- **THEN** la queue s'arrête au bout de sa rangée, dans la boîte
+
 ### Requirement: Ouverture et fermeture animées
 
 Avec une animation réglée (durée en secondes, échelle et opacité de départ, courbe nommée), la boîte SHALL s'ouvrir de ces valeurs vers l'échelle et l'opacité pleines autour de son pivot, puis commencer la frappe ; à la fermeture, elle SHALL jouer l'animation inverse et ne se cacher qu'à sa fin. Sans animation réglée (défaut), ouverture et fermeture restent immédiates.

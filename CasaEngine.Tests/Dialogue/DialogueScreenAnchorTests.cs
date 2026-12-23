@@ -192,6 +192,142 @@ public sealed class DialogueScreenAnchorTests
         Assert.InRange(window.Top + window.WindowHeight, y - 1, y + 1);
     }
 
+    // The tips of the built-in tails, from the left edge of their element: the lowest point of each triangle plus half a pixel of stroke.
+    private const float LeftTailTip = 6.5f;
+    private const float RightTailTip = 14.5f;
+
+    [Theory]
+    [InlineData(DialogueTailSide.Left, LeftTailTip)]
+    [InlineData(DialogueTailSide.Right, RightTailTip)]
+    public void TheTip_StandsUnderTheAnchoredPoint(DialogueTailSide side, float tip)
+    {
+        var screen = Open();
+        screen.Anchor = DialogueAnchor.AtPoint(new Vector3(0f, 0f, -10f), _camera);
+        screen.TailSide = side;
+        _service.ShowLine(new DialogueLine(ShortLine));
+        Frames(screen, 3);
+
+        Assert.InRange(TipX(screen, side, tip), Width / 2 - 1, Width / 2 + 1);
+    }
+
+    [Fact]
+    public void ABoxHeldAtTheEdge_StillPointsItsTailAtThePoint()
+    {
+        var screen = Open();
+        // 10 units right at a depth of 10: 240 pixels right of the middle, where a centred box of 320 would cross the edge.
+        screen.Anchor = DialogueAnchor.AtPoint(new Vector3(10f, 0f, -10f), _camera);
+        screen.TailSide = DialogueTailSide.Right;
+        _service.ShowLine(new DialogueLine(ShortLine));
+        Frames(screen, 3);
+
+        MGWindow window = screen.WindowForTests;
+        Assert.Equal(Width - 8 - window.WindowWidth, window.Left);
+        Assert.InRange(TipX(screen, DialogueTailSide.Right, RightTailTip), Width / 2 + 240 - 1, Width / 2 + 240 + 1);
+    }
+
+    [Fact]
+    public void APointPastTheBox_PutsTheTailAtTheEndOfItsRow()
+    {
+        var screen = Open();
+        screen.Anchor = DialogueAnchor.AtPoint(new Vector3(20f, 0f, -10f), _camera);
+        screen.TailSide = DialogueTailSide.Right;
+        _service.ShowLine(new DialogueLine(ShortLine));
+        Frames(screen, 3);
+
+        MGElement tail = Tail(screen, DialogueTailSide.Right);
+        Assert.Equal(tail.AllocatedBounds.Right, tail.LayoutBounds.Right);
+    }
+
+    [Fact]
+    public void TheTail_FollowsTheEntity()
+    {
+        var root = new PerspectiveCameraComponent();
+        var entity = new Entity { Name = "Speaker", RootComponent = root };
+        var screen = Open();
+        screen.Anchor = DialogueAnchor.OnEntity(entity, Vector3.Zero, _camera);
+        screen.TailSide = DialogueTailSide.Left;
+        root.LocalPosition = new Vector3(8f, 0f, -10f);
+        _service.ShowLine(new DialogueLine(ShortLine));
+        Frames(screen, 3);
+        float before = TipX(screen, DialogueTailSide.Left, LeftTailTip);
+
+        root.LocalPosition = new Vector3(9f, 0f, -10f);
+        Frames(screen, 2);
+
+        // Held at the right edge, the box does not move: only the tail does, by the 24 pixels of a world unit.
+        Assert.InRange(before, Width / 2 + 192 - 1, Width / 2 + 192 + 1);
+        Assert.InRange(TipX(screen, DialogueTailSide.Left, LeftTailTip), before + 23, before + 25);
+    }
+
+    [Fact]
+    public void RemovingTheAnchor_PutsTheTailBackWhereTheMarkupPutsIt()
+    {
+        var screen = Open();
+        screen.TailSide = DialogueTailSide.Right;
+        _service.ShowLine(new DialogueLine(ShortLine));
+        Frames(screen, 2);
+        MGElement tail = Tail(screen, DialogueTailSide.Right);
+        (var margin, var alignment) = (tail.Margin, tail.HorizontalAlignment);
+
+        screen.Anchor = DialogueAnchor.AtPoint(new Vector3(0f, 0f, -10f), _camera);
+        Frames(screen, 3);
+        Assert.NotEqual(margin, tail.Margin);
+
+        screen.Anchor = null;
+        Frames(screen, 1);
+        Assert.Equal(margin, tail.Margin);
+        Assert.Equal(alignment, tail.HorizontalAlignment);
+    }
+
+    [Fact]
+    public void FollowingTheAnchorWithATailAtTheEdge_AllocatesNothing()
+    {
+        var root = new PerspectiveCameraComponent();
+        var entity = new Entity { Name = "Speaker", RootComponent = root };
+        var screen = Open();
+        screen.Anchor = DialogueAnchor.OnEntity(entity, Vector3.Zero, _camera);
+        screen.TailSide = DialogueTailSide.Left;
+        root.LocalPosition = new Vector3(8f, 0f, -10f);
+        _service.ShowLine(new DialogueLine(ShortLine));
+        Frames(screen, 3);
+        var frame = new GameTime(TimeSpan.Zero, TimeSpan.FromMilliseconds(16));
+        for (int i = 0; i < 10; i++)
+        {
+            root.LocalPosition = new Vector3(8f + (i & 1), 0f, -10f);
+            screen.Update(frame);
+        }
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 100; i++)
+        {
+            root.LocalPosition = new Vector3(8f + (i & 1), 0f, -10f);
+            screen.Update(frame);
+        }
+
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+
+    private static MGElement Tail(DialogueScreen screen, DialogueTailSide side)
+    {
+        Assert.True(screen.WindowForTests.TryGetElementByName(side == DialogueTailSide.Left ? "imgTailLeft" : "imgTailRight", out MGElement tail));
+        return tail;
+    }
+
+    // Where the tip is drawn on the screen: the window's place plus the tail's place in the window, from the last layout.
+    private static float TipX(DialogueScreen screen, DialogueTailSide side, float tip)
+    {
+        MGWindow window = screen.WindowForTests;
+        return window.Left + (Tail(screen, side).LayoutBounds.Left - window.LayoutBounds.Left) + tip;
+    }
+
+    private void Frames(DialogueScreen screen, int count)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            Frame(screen);
+        }
+    }
+
     [Fact]
     public void FollowingTheAnchor_AllocatesNothing()
     {

@@ -77,6 +77,12 @@ public sealed class DialogueScreen : XamlUIScreenBase
     private DialogueTailSide _tailSide;
     private MGElement _tailLeft;
     private MGElement _tailRight;
+
+    // Where the markup puts each tail, given back when the box is no longer anchored or the tail no longer shown.
+    private MonoGame.Extended.Thickness _tailLeftMargin;
+    private MonoGame.Extended.Thickness _tailRightMargin;
+    private HorizontalAlignment _tailLeftAlignment;
+    private HorizontalAlignment _tailRightAlignment;
     private int _unanchoredWidth;
     private bool _isLaidOutAnchored;
     private Vector2 _pivot = new(0.5f, 1f);
@@ -300,8 +306,11 @@ public sealed class DialogueScreen : XamlUIScreenBase
     /// <summary>
     /// The side whose tail is shown (ADR-0347), chosen by the game: <c>imgTailLeft</c> for <see cref="DialogueTailSide.Left"/>,
     /// <c>imgTailRight</c> for <see cref="DialogueTailSide.Right"/>, none for <see cref="DialogueTailSide.None"/>, the
-    /// default. Either element may be left out of a replacement markup: it is then simply not shown. Where the markup puts
-    /// them is the look of the box; a game sets <see cref="Pivot"/> so that the tail stands over the anchored point.
+    /// default. Either element may be left out of a replacement markup: it is then simply not shown. While the box is anchored
+    /// and its point projects, the tail shown is moved along its row so that its tip stands under the anchored point, as far as
+    /// the width of the box allows (a box held at the edge of the screen included); its tip is the lowest point of a
+    /// <c>Polygon</c> or <c>Polyline</c>, the middle of any other element. Without an anchor, the tail stays where the markup
+    /// puts it.
     /// </summary>
     public DialogueTailSide TailSide
     {
@@ -437,6 +446,18 @@ public sealed class DialogueScreen : XamlUIScreenBase
         _choicesPanel = TryFindElement<MGStackPanel>(window, ChoicesPanelName);
         _tailLeft = TryFindElement<MGElement>(window, TailLeftName);
         _tailRight = TryFindElement<MGElement>(window, TailRightName);
+        if (_tailLeft != null)
+        {
+            _tailLeftMargin = _tailLeft.Margin;
+            _tailLeftAlignment = _tailLeft.HorizontalAlignment;
+        }
+
+        if (_tailRight != null)
+        {
+            _tailRightMargin = _tailRight.Margin;
+            _tailRightAlignment = _tailRight.HorizontalAlignment;
+        }
+
         ApplyTail();
 
         if (ShowCloseButton)
@@ -641,6 +662,8 @@ public sealed class DialogueScreen : XamlUIScreenBase
         if (_isLaidOutAnchored)
         {
             _isLaidOutAnchored = false;
+            RestoreTail(_tailLeft, _tailLeftMargin, _tailLeftAlignment);
+            RestoreTail(_tailRight, _tailRightMargin, _tailRightAlignment);
             Window.WindowWidth = _unanchoredWidth;
             Window.Left = bounds.X + (bounds.Width - _unanchoredWidth) / 2;
             if (_contentPanel != null)
@@ -723,7 +746,94 @@ public sealed class DialogueScreen : XamlUIScreenBase
         }
 
         PutPivotAt(position, bounds);
+        AimTail(position.X);
         return true;
+    }
+
+    /// <summary>Moves the tail shown along its row so that its tip stands under <paramref name="pointX"/>, within the row. Its row
+    /// (the slot its parent gives it) is read from the last layout, relative to the window, so it does not depend on where the
+    /// window is now. Allocation-free; the margin is written only when it changes.</summary>
+    private void AimTail(float pointX)
+    {
+        MGElement tail = _tailSide switch
+        {
+            DialogueTailSide.Left => _tailLeft,
+            DialogueTailSide.Right => _tailRight,
+            _ => null,
+        };
+        if (tail == null)
+        {
+            return;
+        }
+
+        Rectangle slot = tail.AllocatedBounds;
+        int tailWidth = tail.LayoutBounds.Width;
+        if (slot.Width <= 0 || tailWidth <= 0)
+        {
+            return; // not laid out yet: the next update aims it
+        }
+
+        if (tail.HorizontalAlignment != HorizontalAlignment.Left)
+        {
+            tail.HorizontalAlignment = HorizontalAlignment.Left;
+        }
+
+        float tipInWindow = (pointX - Window.Left) / _baseScale;
+        float slotInWindow = slot.Left - Window.LayoutBounds.Left;
+        int margin = (int)MathF.Round(tipInWindow - slotInWindow - TipOffset(tail, tailWidth));
+        margin = Math.Clamp(margin, 0, Math.Max(0, slot.Width - tailWidth));
+
+        MonoGame.Extended.Thickness current = tail.Margin;
+        if (current.Left != margin || current.Right != 0)
+        {
+            tail.Margin = new MonoGame.Extended.Thickness(margin, current.Top, 0, current.Bottom);
+        }
+    }
+
+    // The tip of a tail from its left edge: the lowest point of a shape made of points, the middle of any other element.
+    private static float TipOffset(MGElement tail, int tailWidth)
+    {
+        if (tail is MGPolyline shape && shape.Points.Count > 0)
+        {
+            IReadOnlyList<Vector2> points = shape.Points;
+            float minX = points[0].X;
+            float maxX = points[0].X;
+            Vector2 lowest = points[0];
+            for (int i = 1; i < points.Count; i++)
+            {
+                Vector2 point = points[i];
+                minX = Math.Min(minX, point.X);
+                maxX = Math.Max(maxX, point.X);
+                if (point.Y > lowest.Y)
+                {
+                    lowest = point;
+                }
+            }
+
+            // The element is wider than its points by the padding of its stroke, on each side.
+            float padding = (tailWidth - MathF.Ceiling(maxX - minX)) / 2f;
+            return lowest.X - minX + padding;
+        }
+
+        return tailWidth / 2f;
+    }
+
+    private static void RestoreTail(MGElement tail, MonoGame.Extended.Thickness margin, HorizontalAlignment alignment)
+    {
+        if (tail == null)
+        {
+            return;
+        }
+
+        if (!tail.Margin.Equals(margin))
+        {
+            tail.Margin = margin;
+        }
+
+        if (tail.HorizontalAlignment != alignment)
+        {
+            tail.HorizontalAlignment = alignment;
+        }
     }
 
     /// <summary>Puts the pivot of the box on <paramref name="position"/>, kept <see cref="ScreenMargin"/> pixels inside the screen with
@@ -859,6 +969,17 @@ public sealed class DialogueScreen : XamlUIScreenBase
 
     private void ApplyTail()
     {
+        // The tail no longer shown goes back where the markup puts it; the one shown is aimed by the next placement.
+        if (_tailSide != DialogueTailSide.Left)
+        {
+            RestoreTail(_tailLeft, _tailLeftMargin, _tailLeftAlignment);
+        }
+
+        if (_tailSide != DialogueTailSide.Right)
+        {
+            RestoreTail(_tailRight, _tailRightMargin, _tailRightAlignment);
+        }
+
         if (_tailLeft != null)
         {
             _tailLeft.Visibility = _tailSide == DialogueTailSide.Left ? Visibility.Visible : Visibility.Collapsed;
