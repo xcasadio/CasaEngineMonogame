@@ -1,5 +1,7 @@
 using CasaEngine.Framework.Physics;
+using CasaEngine.Core.Logging;
 using CasaEngine.Engine.Physics;
+using CasaEngine.Framework.Application.Components.Physics;
 using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.Scene.Entities.Components;
@@ -15,9 +17,25 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 /// <para>An update integrates that motion exactly, so the position does not depend on the update rate while the intent is
 /// constant. An intent that changes all the time (a curve around a target) needs the fixed step of the character motion system
 /// and its <c>BeforeStep</c> event.</para>
+/// <para>The volumes the collision profile blocks stop the character, which slides along them, and so does the obstacle probe of the
+/// game. The collision field of the world is ignored. The tested volume does not turn with the entity.</para>
 /// </remarks>
 public partial class CharacterControllerComponent
 {
+    // Smallest distance kept from a volume: a volume that touches another cannot be swept. It grows with the coordinates, whose
+    // rounding could otherwise close the gap.
+    private const float MinFlyingContactMargin = 0.001f;
+    private const float FlyingContactMarginSteps = 32f;
+
+    // Below this share of its length, what a contact leaves of a vector is a rounding error.
+    private const float ClipRoundingShare = 1e-5f;
+
+    // Tolerance of the test that a direction does not enter a plane.
+    private const float ClipPlaneTolerance = 1e-6f;
+
+    // Whether the log already said that the collision field of the world is ignored.
+    private bool _flyingFieldNoticeLogged;
+
     // Up component of the move intent, whose horizontal part is _moveIntent. Only the flying mode reads it.
     private float _moveIntentUp;
 
@@ -254,15 +272,252 @@ public partial class CharacterControllerComponent
             displacement += IntegrateFlight(ref velocity, intent, flightTime);
         }
 
-        var actualDisplacement = MoveWithCollisions(rootComponent, displacement, up, h1, h2, out var h1Curtailed, out var h2Curtailed, out var sweepHit, out var h1Obstacle, out var h2Obstacle);
+        MoveFlying(rootComponent, displacement, ref velocity, up, h1, h2);
+        Velocity = velocity;
+    }
 
+    /// <summary>
+    /// Moves the root by <paramref name="displacement"/>, stopped by the volumes and the obstacle probe and sliding along them, and
+    /// publishes the contact report. <paramref name="velocity"/> loses its parts directed into what was touched.
+    /// </summary>
+    /// <remarks>
+    /// Unlike <see cref="MoveWithCollisions"/>, each sweep looks one contact margin beyond the displacement, so a contact is seen at
+    /// every step that pushes, and no displacement is too small to be moved.
+    /// </remarks>
+    private Vector3 MoveFlying(SceneComponent rootComponent, Vector3 displacement, ref Vector3 velocity, Vector3 up, Vector3 h1, Vector3 h2)
+    {
+        _lastCollisionHit = default;
+        _hasStepSupportHit = false;
+        _stepSupportHit = default;
+        ReportIgnoredCollisionField();
+
+        var start = rootComponent.Position;
+        var position = start;
+        var h1Curtailed = false;
+        var h2Curtailed = false;
+        Entity h1Obstacle = null;
+        Entity h2Obstacle = null;
+        var contactNormal = Vector3.Zero;
+        var hit = false;
+
+        if (displacement != Vector3.Zero)
+        {
+            if (TryResolveCollisionDependencies(out var physicsWorld, out var collisionComponent, out var fixture, out var isCapsule))
+            {
+                var allowed = ResolveHorizontalDisplacementAgainstField(
+                    null, rootComponent, collisionComponent, fixture, isCapsule, displacement, up, h1, h2, out h1Curtailed, out h2Curtailed, out h1Obstacle, out h2Obstacle);
+                if (h1Curtailed)
+                {
+                    RemoveVelocityTowards(ref velocity, h1 * Vector3.Dot(displacement, h1));
+                }
+
+                if (h2Curtailed)
+                {
+                    RemoveVelocityTowards(ref velocity, h2 * Vector3.Dot(displacement, h2));
+                }
+
+                var sweepShape = GetSweepShape(physicsWorld, fixture, isCapsule);
+                hit = SweepAndSlide(physicsWorld, collisionComponent, sweepShape, displacement, allowed, ref position, ref velocity, out contactNormal);
+            }
+            else
+            {
+                position += displacement;
+            }
+
+            rootComponent.Position = position;
+        }
+
+        var actual = position - start;
         _lastRequestedDisplacement = displacement;
-        _lastActualDisplacement = actualDisplacement;
+        _lastActualDisplacement = actual;
         _lastContact = _lastContact.WithDisplacement(
             Vector3.Dot(displacement, up), Vector3.Dot(displacement, h1), Vector3.Dot(displacement, h2),
-            Vector3.Dot(actualDisplacement, up), Vector3.Dot(actualDisplacement, h1), Vector3.Dot(actualDisplacement, h2),
-            h1Curtailed, h2Curtailed, sweepHit, h1Obstacle, h2Obstacle);
-        Velocity = velocity;
+            Vector3.Dot(actual, up), Vector3.Dot(actual, h1), Vector3.Dot(actual, h2),
+            h1Curtailed, h2Curtailed, hit, h1Obstacle, h2Obstacle, contactNormal: contactNormal);
+        return actual;
+    }
+
+    private bool SweepAndSlide(
+        IPhysicsWorld physicsWorld,
+        CollisionComponent collisionComponent,
+        PhysicsQueryShape sweepShape,
+        Vector3 requested,
+        Vector3 remaining,
+        ref Vector3 position,
+        ref Vector3 velocity,
+        out Vector3 contactNormal)
+    {
+        contactNormal = Vector3.Zero;
+        var margin = Math.Max(_settings.SkinWidth, GetSmallestContactMargin(position));
+        Span<Vector3> normals = stackalloc Vector3[MaxSweepIterations];
+        var mostOpposed = float.MaxValue;
+
+        for (var count = 0; count < MaxSweepIterations; count++)
+        {
+            var length = remaining.Length();
+            if (length <= 0f)
+            {
+                return count > 0;
+            }
+
+            var direction = remaining / length;
+            var reach = length + margin;
+            var touched = Sweep(physicsWorld, sweepShape, position, position + direction * reach, collisionComponent, out var hitResult);
+            if (touched && hitResult.Normal == Vector3.Zero)
+            {
+                touched = SweepFromBesideContact(physicsWorld, sweepShape, direction * reach, collisionComponent, ref position, ref hitResult);
+            }
+
+            if (!touched)
+            {
+                position += remaining;
+                return count > 0;
+            }
+
+            var normal = hitResult.Normal;
+            if (normal == Vector3.Zero)
+            {
+                // The volume is well inside another one: there is no way out to compute, as in the walking modes.
+                _lastCollisionHit = hitResult;
+                velocity = Vector3.Zero;
+                return true;
+            }
+
+            normal.Normalize();
+            var opposition = Vector3.Dot(requested, normal);
+            if (opposition < mostOpposed)
+            {
+                mostOpposed = opposition;
+                contactNormal = normal;
+                _lastCollisionHit = hitResult;
+            }
+
+            var allowed = Math.Clamp(hitResult.HitFraction * reach - margin, 0f, length);
+            position += direction * allowed;
+            normals[count] = normal;
+            var contacts = normals[..(count + 1)];
+            remaining = ClipToContacts(direction * (length - allowed), contacts);
+            velocity = ClipToContacts(velocity, contacts);
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// A flight along a volume can end touching it, because positions are rounded, and a volume that touches another cannot be swept.
+    /// Looks for a free place at the smallest contact margin along the axes and sweeps from there; keeps the position when there is none.
+    /// </summary>
+    private bool SweepFromBesideContact(
+        IPhysicsWorld physicsWorld,
+        PhysicsQueryShape sweepShape,
+        Vector3 reach,
+        CollisionComponent collisionComponent,
+        ref Vector3 position,
+        ref HitResult hitResult)
+    {
+        var distance = GetSmallestContactMargin(position);
+        for (var i = 0; i < 6; i++)
+        {
+            var candidate = position + AxisVector(i / 2) * (i % 2 == 0 ? distance : -distance);
+            var touched = Sweep(physicsWorld, sweepShape, candidate, candidate + reach, collisionComponent, out var candidateHit);
+            if (!touched || candidateHit.Normal != Vector3.Zero)
+            {
+                position = candidate;
+                hitResult = candidateHit;
+                return touched;
+            }
+        }
+
+        return true;
+    }
+
+    private static float GetSmallestContactMargin(Vector3 position)
+    {
+        var largest = Math.Max(MathF.Abs(position.X), Math.Max(MathF.Abs(position.Y), MathF.Abs(position.Z)));
+        return Math.Max(MinFlyingContactMargin, (MathF.BitIncrement(largest) - largest) * FlyingContactMarginSteps);
+    }
+
+    /// <summary>
+    /// What <paramref name="vector"/> becomes along the touched planes: itself when it enters none, else its slide on one plane, else
+    /// along the edge of two, else zero.
+    /// </summary>
+    private static Vector3 ClipToContacts(Vector3 vector, ReadOnlySpan<Vector3> normals)
+    {
+        var tolerance = ClipPlaneTolerance * vector.Length();
+        if (EntersNoPlane(vector, normals, tolerance))
+        {
+            return vector;
+        }
+
+        for (var i = 0; i < normals.Length; i++)
+        {
+            var into = Vector3.Dot(vector, normals[i]);
+            if (into < 0f)
+            {
+                var slide = vector - normals[i] * into;
+                if (EntersNoPlane(slide, normals, tolerance))
+                {
+                    return WithoutRoundingError(slide, vector);
+                }
+            }
+        }
+
+        for (var i = 0; i < normals.Length; i++)
+        {
+            for (var j = i + 1; j < normals.Length; j++)
+            {
+                var edge = Vector3.Cross(normals[i], normals[j]);
+                var edgeLengthSquared = edge.LengthSquared();
+                if (edgeLengthSquared <= ClipPlaneTolerance)
+                {
+                    continue;
+                }
+
+                var slide = edge * (Vector3.Dot(vector, edge) / edgeLengthSquared);
+                if (EntersNoPlane(slide, normals, tolerance))
+                {
+                    return WithoutRoundingError(slide, vector);
+                }
+            }
+        }
+
+        return Vector3.Zero;
+    }
+
+    private static bool EntersNoPlane(Vector3 vector, ReadOnlySpan<Vector3> normals, float tolerance)
+    {
+        for (var i = 0; i < normals.Length; i++)
+        {
+            if (Vector3.Dot(vector, normals[i]) < -tolerance)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static Vector3 WithoutRoundingError(Vector3 clipped, Vector3 original)
+        => clipped.LengthSquared() <= ClipRoundingShare * ClipRoundingShare * original.LengthSquared() ? Vector3.Zero : clipped;
+
+    private static void RemoveVelocityTowards(ref Vector3 velocity, Vector3 blocked)
+    {
+        var into = Vector3.Dot(velocity, blocked);
+        if (into > 0f)
+        {
+            velocity -= blocked * (into / blocked.LengthSquared());
+        }
+    }
+
+    private void ReportIgnoredCollisionField()
+    {
+        if (_flyingFieldNoticeLogged || Owner?.World?.CollisionField == null)
+        {
+            return;
+        }
+
+        _flyingFieldNoticeLogged = true;
+        Logs.WriteInfo($"CharacterControllerComponent '{Owner.Name}': the collision field of the world is ignored while the character flies; only volumes stop it.");
     }
 
     /// <summary>

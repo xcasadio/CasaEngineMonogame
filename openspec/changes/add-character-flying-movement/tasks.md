@@ -17,7 +17,7 @@ Branche dédiée créée depuis `main`. Builds : `dotnet build CasaEngine.MonoGa
 
 ## 2. Collisions et état
 
-- [ ] ⏳ 2.1 Écrire la boucle de collision du vol, `ContactNormal` et le message sur le champ de collision (décisions 6 à 8). Documenter dans les guides et dans `docs/architecture/character-motion.md`. Validation, avec le vrai moteur physique :
+- [x] ✅ 2.1 Écrire la boucle de collision du vol, `ContactNormal` et le message sur le champ de collision (décisions 6 à 8). Documenter dans les guides et dans `docs/architecture/character-motion.md`. Validation, avec le vrai moteur physique :
   - mur, sol, plafond, pente, arête et coin aigu ; mur mince à grande vitesse ;
   - contact signalé à chaque mise à jour à 144 par seconde, et arrêt à la marge près aux trois cadences ;
   - corps incliné, sonde d'obstacles, vol au-dessus du vide avec un champ de collision ;

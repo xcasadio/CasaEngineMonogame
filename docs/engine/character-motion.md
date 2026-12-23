@@ -89,6 +89,17 @@ A flying character moves in three dimensions, without gravity nor ground ([ADR-0
 - **Dash.** `RequestDash(Vector3)` moves the character at `DashSpeed` for `DashDurationSeconds` in any direction, then waits for `DashCooldownSeconds`: the dash settings of the walk. Only the direction of the vector counts; a zero vector means the intent, then the velocity. The direction is fixed until the end, whatever the intent does. At the end, the speed is limited to `FlyingDashExitSpeed`: 0 stops the character, a high value keeps the momentum. `CancelDash()` ends the dash early in the same way, for example against a wall. In `Walking`, `RequestDash(Vector3)` uses the horizontal part and `CancelDash()` returns false.
 - **What does not apply:** gravity, the fall speed limit, jumps (`RequestJump` is ignored), the ground snap, the step height, moving platforms, and `IsVerticalOwnedExternally`. `IsGrounded` is false and `MovementState` is `Flying`.
 
+**Collisions.** The volumes that the collision profile blocks stop the character in every direction, floors and ceilings included, and it slides along them. It never crosses a thin wall, even during a dash. The velocity loses its part directed into each surface, so a character that pushes against a wall has a zero velocity.
+
+- `World.MovementObstacleProbe` is asked as in the footprint mode, on the two horizontal axes.
+- `World.CollisionField` is ignored: it only knows the height of a ground. The log says it once per controller. A world whose ground is only a field needs volumes for its flying characters.
+- The tested volume keeps the orientation it has when walking, whatever the rotation of the entity. To lean a body, turn its model.
+- The character stops within `SkinWidth` of the surface.
+
+**Knowing that a movement is blocked.** After each update, `LastContact.SweepHit` says whether a volume was touched and `LastContact.ContactNormal` gives its normal, the one most opposed to the requested displacement when there are several. A character that pushes gets its contact at every update. The engine does not decide what "blocked" means: a usual rule is a contact, and little velocity left in the wanted direction. A knockback may stop at the first contact, a dash may accept to slide. The obstacles of the game probe are in `H1Obstacle` and `H2Obstacle`, without a normal.
+
+**Landing** is a decision of the game: read a contact whose normal points up, then call `SetMovementMode(CharacterMovementMode.Walking)`.
+
 **Update rate.** An update integrates the motion exactly: with constant orders and nothing in the way, the character is at the same place at 30, 60 or 144 updates per second. Orders that change all the time, such as a curve around a target, are different: they change once per update, so the path depends on the rate. Set `World.CharacterMotion.FixedTimeStep` (or `character_motion_fixed_step` in the world file) and give the orders in `BeforeStep`; the path is then identical at every frame rate. This setting changes the step of every character of the world. To draw the movement smoothly between two steps, use the render interpolation ([ADR-0350](../decisions/0350-logic-steps-are-drawn-interpolated.md)). The walking modes do not have the exact integration.
 
 A fast curve is an intent that turns at each step, with a high `MaxFlyingSpeed` and a high `FlyingAcceleration`.
@@ -303,7 +314,8 @@ No dedicated editor tool exists for the system: a search of `CasaEngine.Editor` 
 - **Up axis.** In heading mode the controller uses the axes of the mesh. In the other modes it uses the up axis of the simulation space policy of the world (`Vector3.Up` without a world or a physics world; `Z` for the `TopDownElevation` and `identity_3d_z_up` policies), and the two other axes in X, Y, Z order as horizontal axes.
 - **Settings are validated.** A radius at or below 0, a height under twice the radius, a skin width outside `[0, Radius)`, negative speeds or timings, a slope angle outside `[0, 90)`, `max_passes` below 1 and an undefined `field_move_mode` throw an `InvalidOperationException` (at load and when `Settings` is assigned).
 - **`Move` bypasses the heading mode** (see D1 below).
-- **Minimum move.** A requested displacement of length `MinMoveDistance` (0.001) or less is dropped. In heading mode a step shorter than that is not walked. Set `min_move_distance` to 0 to apply every non-zero displacement.
+- **Flying volume.** A capsule is always long on the world Y axis, even in a world whose up axis is Z, and the sweep starts from the root without the local offset of the fixture (as in the footprint mode). A box suits a long body or a Z-up world better.
+- **Minimum move.** (Walking modes; the flying mode moves every displacement.) A requested displacement of length `MinMoveDistance` (0.001) or less is dropped. In heading mode a step shorter than that is not walked. Set `min_move_distance` to 0 to apply every non-zero displacement.
 - **`LastContact.WalkMeshObstacles` is the list the controller reuses.** It is cleared at the start of the next heading step. Copy it if you keep it past the step.
 - **One field per world** (`World.CollisionField`): a world has either one walk mesh or none.
 - **Solids and segments in the other modes.** Segment events and solid blocking apply only in heading mode; ground regions apply in every mode ([ground-regions.md](ground-regions.md#limits)).
@@ -311,7 +323,7 @@ No dedicated editor tool exists for the system: a search of `CasaEngine.Editor` 
 
 ## Limitations
 
-- Crouch, prone, full moving platforms (only the linear speed of the ground is inherited), network prediction and replay are not built; initial depenetration and a debug draw dedicated to the controller are not built either ([design notes](character-controller-features-design-notes.md)). In heading mode, jumps and ladders exist only as a `JumpMove` and a `LadderMove`; no other traversal move is built.
+- Crouch, prone, full moving platforms (only the linear speed of the ground is inherited), network prediction and replay are not built; initial depenetration (a character placed inside a volume stays there, flying or not) and a debug draw dedicated to the controller are not built either ([design notes](character-controller-features-design-notes.md)). In heading mode, jumps and ladders exist only as a `JumpMove` and a `LadderMove`; no other traversal move is built.
 - The `Player` and `Script` authority values have no producer in the repository.
 - `ICharacterMotionService` has no method to follow an entity: the overload `MoveTo(Entity, Entity, ...)` is on the concrete `CharacterMotionSystem` only (D8). See [the review](../audits/retrodoc-review-character-motion.md).
 - Defects of [the review](../audits/retrodoc-review-character-motion.md) that touch a behaviour described here:

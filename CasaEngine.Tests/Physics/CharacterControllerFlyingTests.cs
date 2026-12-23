@@ -98,6 +98,8 @@ public sealed partial class CharacterControllerFlyingTests
         var position = rig.Position;
 
         rig.Controller.SetMovementMode(CharacterMovementMode.Flying);
+        Assert.Equal(position, rig.Position);
+        rig.Controller.Stop();
         rig.Run(60, 1f);
 
         Assert.Null(rig.Controller.ExternalMove);

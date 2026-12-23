@@ -115,10 +115,11 @@ Une courbe rapide n'est pas une esquive : le jeu monte `MaxFlyingSpeed` et `Flyi
 
 ### 6. Une boucle de collision propre au vol
 
-Elle réutilise `Sweep`, `Slide` et le volume de `GetSweepShape`, avec deux différences :
+Elle réutilise `Sweep` et le volume de `GetSweepShape`, avec trois différences :
 
 - **La marge est anticipée** : le balayage dépasse la cible de `SkinWidth`. Le personnage s'arrête donc toujours avant la marge, et le contact est vu à chaque mise à jour tant qu'il pousse.
 - **Aucun déplacement n'est trop petit** : `MinMoveDistance` ne s'applique pas.
+- **Un contact par arrondi ne coince pas** : un long vol rasant peut finir en touchant le volume, car les positions sont arrondies. Un balayage parti d'un contact ne donne pas de normale. Le contrôleur cherche alors une place libre à la plus petite marge, dans les six directions des axes. Ce cas a été trouvé par les tests.
 
 Après un contact, la vitesse perd sa partie dirigée vers chaque surface touchée. Dans une arête, elle suit l'arête ; dans un coin, elle est nulle. Elle n'est pas recalculée en divisant par le temps.
 

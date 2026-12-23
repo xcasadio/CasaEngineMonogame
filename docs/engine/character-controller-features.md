@@ -28,7 +28,7 @@ Dependencies checked by `ValidateDependencies()`: an `Owner`, its `RootComponent
 | `CharacterMovementState` | `Disabled`, `Grounded`, `Falling`, `Jumping`, `Sliding`, `Flying`. |
 | `CharacterControllerGroundInfo` | Resolved ground state: `IsGrounded`, normal, collider, slope angle. |
 | `CharacterControllerDebugSnapshot` | Debug data that can be read (`DebugSnapshot`). |
-| `CharacterControllerContactReport` | Contact report (`LastContact`): displacement requested and applied along up, h1, h2, `H1Curtailed`, `H2Curtailed`, `SweepHit`, `H1Obstacle`, `H2Obstacle`, `WalkMeshObstacles` (heading mode), and the ground half (state, normal, surface tag, collider). |
+| `CharacterControllerContactReport` | Contact report (`LastContact`): displacement requested and applied along up, h1, h2, `H1Curtailed`, `H2Curtailed`, `SweepHit`, `H1Obstacle`, `H2Obstacle`, `WalkMeshObstacles` (heading mode), `ContactNormal` (flying mode), and the ground half (state, normal, surface tag, collider). |
 | `CharacterControllerInputSnapshot`, `CharacterControllerStateSnapshot` | Capture and restore of the intent and of the state (`CaptureInputSnapshot`, `ApplyInputSnapshot`, `CaptureStateSnapshot`, `RestoreStateSnapshot`). |
 
 ### Settings (`CharacterControllerSettings`)

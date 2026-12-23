@@ -50,8 +50,9 @@ flowchart LR
 | Type | Owns |
 |---|---|
 | `CharacterMotionSystem` (`IWorldSystem`, `ICharacterMotionService`) | the step: the fixed-step clock, the registered components, the `MoveTo` requests, the per-step commands, the order of the sequence, the call of the segment and region evaluation |
-| `CharacterControllerComponent` | one character: intent, control mode, velocity, ground state, timers; resolves a step in one of three modes; the contact report |
+| `CharacterControllerComponent` | one character: intent, control mode, velocity, ground state, timers; resolves a step in one of three field move modes, or flies; the contact report |
 | `CharacterControllerComponent.WalkMesh.cs` | the heading mode: triangle acquisition, `TryWalkStep` with its probes, the external move hook, the segment-step data |
+| `CharacterControllerComponent.Flying.cs` | the flying mode (`MovementMode`, ADR-0402): mode changes, three-dimensional intent and dash, exact integration, its own sweep loop |
 | `CharacterControllerComponent.Regions.cs` | the region membership lists the region system keeps on the controller |
 | `CharacterControllerSettings` | the serializable settings, their load and `Validate` |
 | `CharacterMotionCommand`, `CharacterMotionAuthority` | one intent a driver proposes for one controller, with its priority |
@@ -144,6 +145,21 @@ flowchart LR
 > **PSX imitation:** this feature reproduces behaviours of the original game (Alundra): the far edge of a collision box exclusive by one 16.16 fixed-point unit, and a blocked step that advances to the contact, testing an entity before the terrain cell. See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S06.
 
 In the footprint and triangle mover modes, `MoveWithCollisions` first calls `ResolveHorizontalDisplacementAgainstField`: per axis (h1, then h2), `IsCandidateBlocked` asks the obstacle probe with the candidate root, then the field at the four corners of the footprint (`CharacterFootprint.GetCorners`, whose far corners are decremented by one ULP). A blocked axis goes to `AdvanceBlockedAxisToContact`: a one-ULP pre-probe, 24 bisection iterations on the position of the root, then a final check that steps back up to four ULPs. The sweep stage follows (up to 3 iterations, step offset, slide). In triangle mover mode the field moves the circle once instead of the corner test.
+
+### The flying step
+
+`Update` calls `UpdateFlying` before it picks a field move mode, so a flying character reads neither the field nor the triangle, and `ResolveHeadingField` returns null while it flies. The step is:
+
+1. Start a requested dash. A running dash covers `direction * DashSpeed * min(step, time left)`; when it ends inside the step, the velocity is limited to `FlyingDashExitSpeed` and the cooldown loses the rest of the step.
+2. `IntegrateFlight` moves the rest of the step: constant acceleration in a straight line to the velocity of the intent, then that velocity. The result does not depend on how the time is split.
+3. `MoveFlying` resolves the displacement: the obstacle probe through `ResolveHorizontalDisplacementAgainstField` with a null field, then `SweepAndSlide`.
+
+`SweepAndSlide` runs up to 3 sweeps, like `MoveWithCollisions`, but is a separate loop because games rely on the exact results of the other one. It differs in four ways:
+
+- each sweep looks one contact margin (`SkinWidth`, or a small minimum) beyond the displacement, so a contact is seen at every step that pushes;
+- no displacement is dropped (`MinMoveDistance` is not read);
+- the rest of the displacement and the velocity are clipped against all the surfaces touched in the step: along one plane, else along the edge of two, else zero. The velocity is not recomputed from the displacement;
+- positions are rounded, so a long flight along a volume can end touching it, and a sweep that starts touching gives no normal. `SweepFromBesideContact` then looks for a free place at the smallest margin along the six axis directions. That margin grows with the coordinates.
 
 ## Memory and ownership
 

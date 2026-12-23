@@ -516,7 +516,8 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
         // Move) unchanged.
         _lastContact = _lastContact.WithDisplacementReset();
 
-        if (ControlMode == CharacterControlMode.Disabled || requestedDisplacement.LengthSquared() <= MinMoveDistanceSquared)
+        var flying = MovementMode == CharacterMovementMode.Flying;
+        if (ControlMode == CharacterControlMode.Disabled || (!flying && requestedDisplacement.LengthSquared() <= MinMoveDistanceSquared))
         {
             _lastRequestedDisplacement = requestedDisplacement;
             _lastActualDisplacement = Vector3.Zero;
@@ -534,6 +535,12 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
         _settings.Validate();
         var up = ResolveUp();
         var (h1, h2) = ResolveHorizontalAxes(up);
+        if (flying)
+        {
+            var unusedVelocity = Vector3.Zero;
+            return MoveFlying(rootComponent, requestedDisplacement, ref unusedVelocity, up, h1, h2);
+        }
+
         var actualDisplacement = MoveWithCollisions(rootComponent, requestedDisplacement, up, h1, h2, out var h1Curtailed, out var h2Curtailed, out var sweepHit, out var h1Obstacle, out var h2Obstacle);
         _lastRequestedDisplacement = requestedDisplacement;
         _lastActualDisplacement = actualDisplacement;
@@ -1157,7 +1164,7 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
 
         var startPosition = rootComponent.Position;
         var fieldAdjustedDisplacement = ResolveHorizontalDisplacementAgainstField(
-            rootComponent, collisionComponent, fixture, isCapsule, requestedDisplacement, up, h1, h2, out h1Curtailed, out h2Curtailed, out h1Obstacle, out h2Obstacle);
+            Owner?.World?.CollisionField, rootComponent, collisionComponent, fixture, isCapsule, requestedDisplacement, up, h1, h2, out h1Curtailed, out h2Curtailed, out h1Obstacle, out h2Obstacle);
 
         var currentPosition = startPosition;
         var remainingDisplacement = fieldAdjustedDisplacement;
@@ -1210,7 +1217,7 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
 
     /// <summary>
     /// C5: resolves the horizontal (h1, h2) part of a requested displacement against
-    /// <see cref="World.MovementObstacleProbe"/> then <see cref="World.CollisionField"/>, axis by axis
+    /// <see cref="World.MovementObstacleProbe"/> then <paramref name="field"/> (the field of the world, null while flying), axis by axis
     /// (h1 then h2). An axis is blocked when the probe reports an obstacle at the candidate root
     /// (asked first: the entity before the cell, ADR-0047), or when any corner of the footprint at
     /// the candidate position has no ground, non-walkable ground, or ground higher than foot + step
@@ -1227,6 +1234,7 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
     /// test of that axis (<c>null</c> when the axis was not shortened or the field blocked last).
     /// </summary>
     private Vector3 ResolveHorizontalDisplacementAgainstField(
+        ICollisionField field,
         SceneComponent rootComponent,
         CollisionComponent collisionComponent,
         ColliderFixture fixture,
@@ -1245,7 +1253,6 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
         h1Obstacle = null;
         h2Obstacle = null;
 
-        var field = Owner?.World?.CollisionField;
         var probe = Owner?.World?.MovementObstacleProbe;
         if (field == null && probe == null)
         {
