@@ -1,7 +1,7 @@
 # Test host USER object exhaustion — root cause analysis
 
 Date: 2026-12-23. Code analysed: `origin/main` `eb07889f0`, MGUI submodule `15a00ef0`.
-OpenSpec change: `openspec/changes/fix-testhost-user-object-leak/`.
+OpenSpec change: `openspec/changes/archive/2026-12-23-fix-testhost-user-object-leak/`.
 
 ## 1. Incident
 

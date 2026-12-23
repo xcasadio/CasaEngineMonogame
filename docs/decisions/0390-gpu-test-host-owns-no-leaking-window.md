@@ -2,7 +2,7 @@
 
 - **Status**: Proposed
 - **Date**: 2026-12-23
-- **Source**: this chantier: `openspec/changes/fix-testhost-user-object-leak/design.md` (decisions D1, D1 bis, D2, D3, D4, D7), measurements in `docs/audits/testhost-user-object-exhaustion.md`
+- **Source**: this chantier: `openspec/changes/archive/2026-12-23-fix-testhost-user-object-leak/design.md` (decisions D1, D1 bis, D2, D3, D4, D7), measurements in `docs/audits/testhost-user-object-exhaustion.md`
 
 ## Context
 
