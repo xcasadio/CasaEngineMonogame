@@ -12,7 +12,8 @@ Toute décision suit cette règle : le jeu et les features s'implémentent comme
 
 ## 1. Format
 
-- [ ] ⏳ 1.1 Lire et écrire `parameters`, la forme `{ "parameter", "values" }` dans les cinq champs de la décision 3, et `parameters` sur `open_screen`. Validation : contrôles ; tests d'aller-retour, d'un fichier sans ces champs réécrit à l'identique, et d'une erreur de format par règle. Commit : `feat(ui): read and write the parameters of a data-driven screen`.
+- [x] ✅ 1.1 Lire et écrire `parameters`, la forme `{ "parameter", "values" }` dans les cinq champs de la décision 3, et `parameters` sur `open_screen`. Validation : contrôles ; tests d'aller-retour, d'un fichier sans ces champs réécrit à l'identique, et d'une erreur de format par règle. Commit : `feat(ui): read and write the parameters of a data-driven screen`.
+  - **Fait le 2026-12-23.** `UIScreenAsset.Parameters.cs`, `UIScreenParameterData.cs` ; les textes simples gardent le contenu de la valeur par défaut. Le chargement de l'asset ne signale que la forme ; l'existence du paramètre et la liste des valeurs se contrôlent au chargement de l'écran (tâche 2.1). Validation : les deux solutions construites sans erreur ; 174 tests ciblés réussis (aller-retour, fichier sans les champs, 20 erreurs de format).
 
 ## 2. Runtime
 

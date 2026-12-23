@@ -691,10 +691,12 @@ internal static class EditorAssetJsonSerializer
             node.Add("fill_view", true);
         }
 
-        if (!string.IsNullOrWhiteSpace(uiScreenAsset.DefaultFocus))
+        if (uiScreenAsset.Parameters.Count > 0)
         {
-            node.Add("default_focus", uiScreenAsset.DefaultFocus);
+            node.Add("parameters", SaveUIScreenParameters(uiScreenAsset.Parameters));
         }
+
+        AddTextOrChoiceWhenSet(node, "default_focus", uiScreenAsset.DefaultFocus, uiScreenAsset.DefaultFocusByParameter);
 
         if (uiScreenAsset.FocusWrap != UIScreenFocusWrap.None)
         {
@@ -716,10 +718,7 @@ internal static class EditorAssetJsonSerializer
             node.Add("move_command", uiScreenAsset.MoveCommand);
         }
 
-        if (!string.IsNullOrWhiteSpace(uiScreenAsset.OnOpenCommand))
-        {
-            node.Add("on_open_command", uiScreenAsset.OnOpenCommand);
-        }
+        AddTextOrChoiceWhenSet(node, "on_open_command", uiScreenAsset.OnOpenCommand, uiScreenAsset.OnOpenCommandByParameter);
 
         if (uiScreenAsset.FocusMarkers.Count > 0)
         {
@@ -826,13 +825,14 @@ internal static class EditorAssetJsonSerializer
             rowsNode.Add(rowNode);
         }
 
-        return new JObject { ["setting"] = bindingRows.Setting, ["action_images"] = imagesNode, ["rows"] = rowsNode };
+        JToken setting = bindingRows.SettingByParameter is { } choice ? SaveUIScreenParameterChoice(choice) : bindingRows.Setting;
+        return new JObject { ["setting"] = setting, ["action_images"] = imagesNode, ["rows"] = rowsNode };
     }
 
     private static JObject SaveUIScreenSelector(UIScreenSelectorData selector)
     {
         var node = new JObject { ["element"] = selector.Element };
-        AddWhenSet(node, "setting", selector.Setting);
+        AddTextOrChoiceWhenSet(node, "setting", selector.Setting, selector.SettingByParameter);
         AddWhenSet(node, "state", selector.State);
 
         if (!selector.Wrap)
@@ -858,6 +858,55 @@ internal static class EditorAssetJsonSerializer
 
         node.Add("options", optionsNode);
         return node;
+    }
+
+    private static JArray SaveUIScreenParameters(List<UIScreenParameterData> parameters)
+    {
+        var parametersNode = new JArray();
+        foreach (var parameter in parameters)
+        {
+            var optionsNode = new JArray();
+            foreach (var option in parameter.Options)
+            {
+                var optionNode = new JObject { ["value"] = option.Value };
+                if (option.Markers.Count > 0)
+                {
+                    optionNode.Add("markers", new JArray(option.Markers));
+                }
+
+                optionsNode.Add(optionNode);
+            }
+
+            parametersNode.Add(new JObject { ["name"] = parameter.Name, ["default"] = parameter.Default, ["options"] = optionsNode });
+        }
+
+        return parametersNode;
+    }
+
+    private static JObject SaveUIScreenParameterChoice(UIScreenParameterChoiceData choice)
+        => new() { ["parameter"] = choice.Parameter, ["values"] = SaveTexts(choice.Values) };
+
+    private static JObject SaveTexts(OrderedDictionary<string, string> texts)
+    {
+        var node = new JObject();
+        foreach (var (name, text) in texts)
+        {
+            node.Add(name, text);
+        }
+
+        return node;
+    }
+
+    private static void AddTextOrChoiceWhenSet(JObject node, string key, string text, UIScreenParameterChoiceData choice)
+    {
+        if (choice != null)
+        {
+            node.Add(key, SaveUIScreenParameterChoice(choice));
+        }
+        else
+        {
+            AddWhenSet(node, key, text);
+        }
     }
 
     private static void AddWhenSet(JObject node, string key, string value)
@@ -892,9 +941,11 @@ internal static class EditorAssetJsonSerializer
 
         var node = new JObject { ["type"] = UIScreenActionTypeNames.ToName(action.Type) };
 
-        if (!string.IsNullOrWhiteSpace(action.Target))
+        AddTextOrChoiceWhenSet(node, "target", action.Target, action.TargetByParameter);
+
+        if (action.Parameters.Count > 0)
         {
-            node.Add("target", action.Target);
+            node.Add("parameters", SaveTexts(action.Parameters));
         }
 
         if (!string.IsNullOrWhiteSpace(action.Property))

@@ -169,10 +169,14 @@ public sealed partial class UIScreenAsset : ObjectBase
             }
         }
 
-        DefaultFocus = ReadOptionalString(element, "default_focus", "'default_focus'");
+        // First: the fields below may depend on a parameter.
+        LoadParameters(element);
+        DefaultFocus = ReadTextOrChoice(element, "default_focus", "'default_focus'", out var defaultFocus);
+        DefaultFocusByParameter = defaultFocus;
         CancelCommand = ReadOptionalString(element, "cancel_command", "'cancel_command'");
         MoveCommand = ReadOptionalString(element, "move_command", "'move_command'");
-        OnOpenCommand = ReadOptionalString(element, "on_open_command", "'on_open_command'");
+        OnOpenCommand = ReadTextOrChoice(element, "on_open_command", "'on_open_command'", out var onOpenCommand);
+        OnOpenCommandByParameter = onOpenCommand;
         LoadFocusWrap(element);
         LoadNavigationDirections(element);
         LoadFocusMarkers(element);
@@ -420,9 +424,23 @@ public sealed partial class UIScreenAsset : ObjectBase
         var action = new UIScreenActionData
         {
             Type = type,
-            Target = ReadOptionalString(element, "target", $"{location}.target"),
             UnknownData = type == UIScreenActionType.Unknown ? (JObject)element.DeepClone() : null,
         };
+
+        if (type == UIScreenActionType.ResetSetting)
+        {
+            action.Target = ReadTextOrChoice(element, "target", $"{location}.target", out var target);
+            action.TargetByParameter = target;
+        }
+        else
+        {
+            action.Target = ReadOptionalString(element, "target", $"{location}.target");
+        }
+
+        if (type != UIScreenActionType.Unknown)
+        {
+            ReadTexts(element, "parameters", $"{location}.parameters", action.Parameters);
+        }
 
         if (type == UIScreenActionType.FadeScreen)
         {

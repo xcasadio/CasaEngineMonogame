@@ -12,6 +12,12 @@ public sealed class UIScreenSelectorData
     /// <summary>Name of a declared setting of the player (<c>UserSettingsService</c>). Empty for a state of the screen.</summary>
     public string Setting { get; set; } = string.Empty;
 
+    /// <summary>
+    /// The <see cref="Setting"/> of each value of a parameter of the screen (ADR-0405), which then only holds the one of the
+    /// default value. Null when the file writes a plain name.
+    /// </summary>
+    public UIScreenParameterChoiceData SettingByParameter { get; set; }
+
     /// <summary>Name of a state only this screen knows. Its first option is the one it starts with. Empty for a setting.</summary>
     public string State { get; set; } = string.Empty;
 

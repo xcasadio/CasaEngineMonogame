@@ -243,6 +243,18 @@ public sealed class UIScreenActionData
     /// <summary>What the action applies to, empty for the types that take nothing.</summary>
     public string Target { get; set; } = string.Empty;
 
+    /// <summary>
+    /// The <see cref="Target"/> of a <see cref="UIScreenActionType.ResetSetting"/> for each value of a parameter of the screen
+    /// (ADR-0405); <see cref="Target"/> then only holds the one of the default value. Null when the file writes a plain name.
+    /// </summary>
+    public UIScreenParameterChoiceData TargetByParameter { get; set; }
+
+    /// <summary>
+    /// The values an <see cref="UIScreenActionType.OpenScreen"/> gives to the parameters of the screen it opens, by the name
+    /// of the parameter (ADR-0405). A parameter left out takes its default.
+    /// </summary>
+    public OrderedDictionary<string, string> Parameters { get; } = new(StringComparer.Ordinal);
+
     /// <summary>Where a <see cref="UIScreenActionType.FadeScreen"/> draws. Null when the file does not say.</summary>
     public ScreenEffectLayer? Layer { get; set; }
 
