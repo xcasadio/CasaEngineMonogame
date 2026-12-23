@@ -304,11 +304,54 @@ Vérification indépendante du plan (`5936bbed6`), verdict **APPROVE avec réser
   - Part de l'image couverte par la poutre (pixels magenta) : sans marqueur 99,4 % de 2,6 à 3,0 s et 74,5 % à 3,3 s ; `Hide` 0 % tant que la poutre gêne ; `Dither` 0 % jusqu'à 3,6 s, puis retour en fondu tramé : 16,0 % à 3,8 s (visibilité 0,42), 20,8 % à 4,0 s, entière vers 4,1 s ; 6,5 % à 4,5 s dans tous les modes.
   - Réponse de l'auteur (2026-12-23), transmise par le coordinateur, mot pour mot : « OK pour le fondu tramé, fusionne après vérification ».
 
-### ⏳ T4.2 — Vérification indépendante
+### 🧪 T4.2 — Vérification indépendante
 
 - Objectif : un vérificateur qui n'a pas écrit le code relit le diff contre P1 à P15, relance build, tests et démo, refait les captures, cherche les défauts (fuite de l'état d'une vue à l'autre, ombre perdue, allocation, vue d'édition, cible perdue, constante de tramage qui fuit) ; verdict écrit ici avec ses réserves.
 - Validation : verdict CONFIRMED, ou réserves corrigées une par une, chacune avec son commit.
 - Commit : `docs(tasks): record camera occluder verification`
+- Verdict (2026-12-23) : **CONFIRMED WITH RESERVES**, par CAMERA-OCCLUDER-V, sur une copie détachée de `871aab4e3` ; rapport `C:/Users/casad/AppData/Local/Temp/orca-wave1/reports/camera-occluder-v.md`, source de ses tests et captures dans `D:/development/r7-runs/camera-occluder-verify-20261223/`.
+  - Tenus : R1 à R6 ; estompage de sortie prouvé (0,9 à 0 au pas de 0,1, 0 exactement à 0,50 s) ; cadence indépendante du nombre d'images ; composant retiré en plein estompage sans état restant ; autre vue identique au pixel ; constante de tramage remise à 0 après chaque dessin ; ombre entière ; sérialisation et inspecteur ; coût de la vue ; D-23 ; liens. Builds à 0 erreur, 134 tests ciblés sur 134 ; cinq mutations détectées.
+  - Réserves, à corriger avant la fusion (décision du coordinateur du 2026-12-23) : T4.3 à T4.7. Le vérificateur revérifie V1 à V3 après les corrections ; la tâche passe à ✅ sur son second verdict.
+
+### ⏳ T4.3 — V1 : œil à l'intérieur d'un maillage fermé
+
+- Constat : avec `Triangles`, un œil au centre d'une boîte fermée dont les faces sont plus loin que le volume de la caméra ne la fait pas céder sans point visé, et seulement par le segment (donc en fondu) avec un point visé ; la description du réglage et D7 se contredisent.
+- Objectif : avec `Triangles`, un œil à l'intérieur d'un maillage fermé le fait céder à l'image même (raison : volume de la caméra), avec ou sans point visé. Le test ne se fait que si l'œil est dans la boîte du maillage, pour que le décor lointain ne coûte rien de plus. Un maillage ouvert (un mur, l'anneau vu par son trou) n'est pas pris comme contenant l'œil. Description du réglage et D7 d'ADR-0394 alignées.
+- Validation : tests (boîte fermée œil au centre, avec et sans point visé, `Hide` et `Dither` ; mur ouvert ; anneau ; œil hors de la boîte) ; build ; tests ciblés.
+- Commit : `fix(scene): give way when the eye is inside a closed occluder mesh`
+
+### ⏳ T4.4 — V2 : paire nouvelle et coupe de caméra en `Dither`
+
+- Constat : une paire nouvelle part de la visibilité 1 et une coupe de la même caméra garde l'ancienne valeur ; un marqueur réactivé en plein estompage repart de 1.
+- Objectif : une paire nouvelle (première image d'une vue ou d'un monde, marqueur réactivé) et une coupe de caméra prennent leur visibilité finale à l'image même, dans les deux sens ; seul un mouvement continu s'estompe. Le signal de coupe est celui que le moteur a déjà ; s'il n'y en a pas, arrêt et question au coordinateur, sans heuristique inventée.
+- Validation : tests (première image, coupe vers un segment libre et retour, réactivation, mouvement continu inchangé) ; build ; tests ciblés.
+- Commit : `fix(scene): snap camera occluder visibility on new pairs and camera cuts`
+
+### ⏳ T4.5 — V3 : profondeur sautée avec la couleur
+
+- Constat : un matériau dont le shader de couleur n'a pas le tramage n'est pas dessiné pendant l'estompage, mais sa pré-passe de profondeur l'est, tramée (lue par le SSAO), contre D11.
+- Objectif : la passe de profondeur saute aussi un élément estompé dont le shader de couleur n'a pas le tramage.
+- Validation : test (occultation 0,5, shader de couleur sans la constante : 0 dessin de couleur, 0 dessin de profondeur) ; build ; tests ciblés.
+- Commit : `fix(rendering): skip scene depth of a fading occluder without colour dither`
+
+### ⏳ T4.6 — V4 : taille de `MeshInfo`
+
+- Constat : `MeshInfo` passe de 224 à 240 octets par soumission statique, marquée ou non.
+- Objectif : ne garder que la référence au marqueur dans `MeshInfo` si c'est simple, sinon corriger la doc.
+- Validation : build ; tests ciblés ; taille relevée.
+- Commit : `perf(rendering): keep only the occluder reference in static mesh info`
+
+### ⏳ T4.7 — V5 et V6 : coût du test des triangles, texte de D7
+
+- Objectif : documenter le coût du test des triangles (toute la liste relue quand la boîte est touchée et qu'aucun triangle ne l'est) et quand préférer `Bounds` ou un maillage léger ; corriger la phrase de D7 sur le rayon (divisé par la plus petite échelle de la matrice du monde).
+- Validation : contrôle des docs ; contrôle des noms.
+- Commit : `docs(engine): document camera occluder triangle test cost`
+
+### ⏳ T4.8 — Fusion de `main` et suite complète
+
+- Objectif : fusionner `main` `e1f4dbe54` (correctif de fuite d'origin, MGUI `c4a66eaa`), build et tests ciblés ; puis fusionner le commit de `main` qui portera BelowUI, et lancer une seule fois la suite complète par groupes de namespaces (`Tools/test-resources/run-test-groups.sh`).
+- Validation : builds ; tests ciblés ; suite complète par groupes.
+- Commit : commits de fusion.
 
 ---
 
