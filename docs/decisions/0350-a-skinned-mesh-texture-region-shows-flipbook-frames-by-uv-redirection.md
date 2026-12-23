@@ -1,6 +1,6 @@
 # ADR-0350: A skinned mesh texture region shows flipbook frames by UV redirection
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-23
 - **Source**: this chantier: OpenSpec change `openspec/changes/add-mesh-texture-flipbook-and-bone-attachment/` (`design.md` decision 1, question Q1 answered (a) and Q2 answered (a) by the author on 2026-12-23), branch `chantier/mesh-flipbook-and-bone-attachment`.
 
