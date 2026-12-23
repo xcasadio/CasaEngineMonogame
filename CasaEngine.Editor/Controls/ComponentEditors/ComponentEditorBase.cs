@@ -33,6 +33,12 @@ public abstract class ComponentEditorBase
     protected Action RefreshRequested { get; }
     public EditorHistoryContext HistoryContext { get; set; } = DefaultHistoryContext;
 
+    /// <summary>
+    /// True when the rows no longer match what they show, for instance after a point was added: the details panel then builds them
+    /// again. Read at every update, so it must be cheap.
+    /// </summary>
+    public virtual bool NeedsRebuild => false;
+
     protected ComponentEditorBase(MGWindow window, EntityComponent component, Action refreshRequested = null)
     {
         Window = window;

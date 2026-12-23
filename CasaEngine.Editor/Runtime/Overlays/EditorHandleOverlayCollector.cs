@@ -324,7 +324,7 @@ internal sealed class EditorHandleOverlayCollector : IDisposable
         return true;
     }
 
-    private static void AddComponents(Entity entity, List<EntityComponent> components)
+    internal static void AddComponents(Entity entity, List<EntityComponent> components)
     {
         if (entity.RootComponent != null)
         {

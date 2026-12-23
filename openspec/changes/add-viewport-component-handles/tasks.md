@@ -181,12 +181,13 @@ E1 désigne le changement `add-spline-asset`. Ses tâches 1.2, 2.1 et 2.3 suffis
 
 ## H. Inspecteur de courbe (attend E1)
 
-- [ ] ⏳ H.1 Ajouter `SplineComponentEditor` : courbe, nombre d'utilisations, point sélectionné, boutons d'action, lecture seule hors du monde, `NeedsRebuild`. Le changement de mode vers Bézier suit la décision 9. Créer les fichiers partiels de H.2, H.3 et H.4 avec des sections vides.
+- [x] ✅ H.1 Ajouter `SplineComponentEditor` : courbe, nombre d'utilisations, point sélectionné, boutons d'action, lecture seule hors du monde, `NeedsRebuild`. Le changement de mode vers Bézier suit la décision 9. Créer les fichiers partiels de H.2, H.3 et H.4 avec des sections vides.
   - Dépend de : B.2, D.1, G.1.
   - Fichiers : `CasaEngine.Editor/Controls/ComponentEditors/SplineComponentEditor.cs`, `SplineComponentEditor.Channels.cs`, `SplineComponentEditor.Ranges.cs`, `SplineComponentEditor.Markers.cs`, `ComponentEditorBase.cs`, `ComponentEditorRegistry.cs`, `CasaEngine.Editor/Controls/EntityDetailsPanel.cs`, `CasaEngine.Tests/Editor/Inspector/SplineComponentEditorTests.cs`.
   - Attention : E2 modifie aussi `ComponentEditorRegistry.cs`. Ici, une seule ligne.
   - Validation : build ; tests : une entrée par champ validé, lignes refaites après une insertion ou un changement de poignée, lecture seule dans l'éditeur d'entité, compte des utilisations, passage en Bézier sans changer la forme ; `FullyQualifiedName~CasaEngine.Tests.Editor.Inspector.`.
   - Commit : `feat(editor): add the spline section to the inspector`
+  > Validation (2026-12-23) : builds sans erreur ; 407 tests réussis (dossiers `ViewportHandles` et `Inspector`, 11 tests de `SplineComponentEditorTests`), lancés avec H.2 à H.4. Écarts : `EditorHandleOverlayCollector.AddComponents` devient interne, pour compter aussi les composants racines ; `SplineHandleScene` sait utiliser l'état global de l'éditeur. Précision de la décision 9 : `ComputeSmoothTangents` n'est appelée qu'en venant de Catmull-Rom ; une courbe linéaire garde sa forme avec des tangentes nulles. Une action refusée affiche sa raison sous la ligne « Points ». Panneau non essayé dans l'éditeur lancé (I.4).
 - [ ] ⏳ H.2 Éditer les canaux : valeur à chaque point, nom, ajout et suppression d'un canal.
   - Dépend de : H.1.
   - Fichiers : `SplineComponentEditor.Channels.cs`, `CasaEngine.Tests/Editor/Inspector/SplineChannelRowsTests.cs`.

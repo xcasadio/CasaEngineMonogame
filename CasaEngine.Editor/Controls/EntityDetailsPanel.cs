@@ -248,6 +248,11 @@ public sealed class EntityDetailsPanel
         {
             // The inspector reads the values of its visible rows: a gizmo, an undo or a redo shows at once (no allocation when nothing changed).
             _selectedComponentRefreshPending = false;
+            if (_activeComponentEditor is { NeedsRebuild: true })
+            {
+                RebuildPropertyEditors();
+            }
+
             _componentInspector.RefreshValues();
             return;
         }
