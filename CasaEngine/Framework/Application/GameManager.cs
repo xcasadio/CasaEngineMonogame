@@ -487,6 +487,14 @@ public class GameManager
         PushNewScreen(view, createScreen(firstScreenName, view));
     }
 
+    /// <summary>Counts the time and the frames of the worlds from zero, for a new session.</summary>
+    internal void ResetTime()
+    {
+        _scaledTotalTime = 0f;
+        _frameIndex = 0;
+        LastFrameTime = default;
+    }
+
     /// <summary>Lets the first screen of the project open again, for the next session.</summary>
     internal void RearmFirstScreen() => _firstScreenOpened = false;
 

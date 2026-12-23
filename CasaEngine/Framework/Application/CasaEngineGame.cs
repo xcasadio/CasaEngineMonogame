@@ -105,7 +105,8 @@ public class CasaEngineGame : Game, IObservableUpdate
 
     /// <summary>
     /// The mapping a <see cref="UIRoot"/> reads its navigation from (ADR-0080), or null when the project names none
-    /// or the editor owns the input. Read once in <see cref="Initialize"/>, before any view exists.
+    /// or the editor owns the input. Read in <see cref="Initialize"/>, before any view exists, and again at the start of each
+    /// session under a host (<see cref="BeginGameSession"/>), whose end forgets it.
     /// </summary>
     public ButtonsMapping UIInputMapping { get; private set; }
     internal byte[] DefaultFontSystemTtfData { get; private set; } = Array.Empty<byte>();
@@ -848,6 +849,7 @@ public class CasaEngineGame : Game, IObservableUpdate
         _session = new GameSession(this);
         _hostedDisplaySettings = null;
         GameManager.Host = host;
+        GameManager.ResetTime();
         UIInputMapping = LoadUIInputMapping();
     }
 

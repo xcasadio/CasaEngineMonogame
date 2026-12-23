@@ -1,6 +1,9 @@
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Application;
+using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Assets.Loaders;
 using CasaEngine.Framework.Audio.Mixing;
+using CasaEngine.Framework.Input;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Rendering.ScreenEffects;
@@ -85,6 +88,7 @@ public class GameSessionEndTests
         float musicVolume = MediaPlayer.Volume;
 
         game.BeginGameSession(host);
+        rig.Set(typeof(CasaEngineGame), "<UIInputMapping>k__BackingField", new ButtonsMapping());
         rig.Manager.SetWorldToLoad(HeadlessGameRig.NewWorld("First", "Camera"));
         rig.UpdateWorld();
         rig.Manager.CreateGameView(new ViewDefinition { World = rig.Manager.CurrentWorld, Camera = host.MainView.Camera, Surface = new BackBufferSurface(new Rectangle(0, 0, 64, 64)) });
@@ -258,5 +262,95 @@ public class GameSessionEndTests
         Assert.Empty(errors);
         Assert.Equal(["created", "main:True", "shutdown"], log);
         Assert.Null(host.MainView.UIView);
+    }
+
+    [Fact]
+    public void ASession_ReadsTheMappingOfTheProject_AndItsEndForgetsIt()
+    {
+        string folder = Directory.CreateTempSubdirectory("casa-session-mapping").FullName;
+        var info = new AssetInfo(Guid.NewGuid()) { Name = "SessionKeys", FileName = Path.Combine(folder, "keys.buttonsMapping"), AssetType = "buttonsmapping" };
+        File.WriteAllText(info.FileName, $$"""{ "id": "{{Guid.NewGuid()}}", "name": "SessionKeys", "buttons": [], "repeat_interval_ms": 90 }""");
+        AssetCatalog.AddInternal(info);
+        try
+        {
+            var (rig, host) = NewHostedRig();
+            AssetLoaderRegistry.RegisterLoaders(rig.Assets);
+            rig.Context.ProjectSettings.UIInputMapping = "SessionKeys";
+
+            rig.Game.BeginGameSession(host);
+            var first = rig.Game.UIInputMapping;
+            Assert.Equal(90, first?.RepeatIntervalMs);
+            rig.Game.EndGameSession();
+            Assert.Null(rig.Game.UIInputMapping);
+
+            rig.Game.BeginGameSession(host);
+            Assert.NotNull(rig.Game.UIInputMapping);
+            Assert.NotSame(first, rig.Game.UIInputMapping);
+        }
+        finally
+        {
+            AssetCatalog.RemoveInternal(info.Id, out _);
+            Directory.Delete(folder, true);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheMouseCursor_IsAsTheHostHadIt(bool isVisible)
+    {
+        var (rig, host) = NewHostedRig();
+        SetCursor(rig, isVisible);
+        rig.Game.BeginGameSession(host);
+        SetCursor(rig, !isVisible);
+
+        rig.Game.EndGameSession();
+
+        Assert.Equal(isVisible, rig.Game.IsMouseVisible);
+    }
+
+    // Not the property: it reaches the system window, which this game has not got.
+    private static void SetCursor(HeadlessGameRig rig, bool isVisible)
+    {
+        const System.Reflection.BindingFlags fields = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var platform = typeof(Game).GetField("Platform", fields)!;
+        platform.FieldType.GetField("_isMouseVisible", fields)!.SetValue(platform.GetValue(rig.Game), isVisible);
+    }
+
+    [Fact]
+    public void ANewSession_CountsItsTimeFromZero()
+    {
+        var (rig, host) = NewHostedRig();
+        rig.UpdateWorld();
+        rig.UpdateWorld();
+
+        rig.Game.BeginGameSession(host);
+        Assert.Equal(default, rig.Manager.LastFrameTime);
+        rig.UpdateWorld();
+
+        Assert.Equal(1, rig.Manager.LastFrameTime.FrameIndex);
+        Assert.Equal(0.02f, rig.Manager.LastFrameTime.TotalTime, 5);
+    }
+
+    [Fact]
+    public void AResumedWorld_LosesTheViewsTheGameCreated()
+    {
+        var (rig, host) = NewHostedRig();
+        rig.Game.BeginGameSession(host);
+        var first = HeadlessGameRig.NewWorld("A", "Camera");
+        rig.Manager.SetWorldToLoad(first);
+        rig.UpdateWorld();
+        first.Sleep();
+        var second = HeadlessGameRig.NewWorld("B", "Camera");
+        rig.Manager.SetWorldToLoad(second);
+        rig.UpdateWorld();
+        rig.Manager.CreateGameView(new ViewDefinition { World = second, Camera = host.MainView.Camera, Surface = new BackBufferSurface(new Rectangle(0, 0, 64, 64)) });
+        Assert.Equal(2, rig.Manager.GameViews.Count);
+
+        rig.Manager.ResumeWorld(first);
+        rig.UpdateWorld();
+
+        Assert.Same(host.MainView, Assert.Single(rig.Manager.GameViews));
+        Assert.Same(host.MainView, Assert.Single(rig.Manager.ViewManager.Views));
     }
 }
