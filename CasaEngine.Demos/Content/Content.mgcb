@@ -73,6 +73,9 @@
 #begin demos-input.buttonsMapping
 /copy:demos-input.buttonsMapping
 
+#begin input-sequences.buttonsMapping
+/copy:input-sequences.buttonsMapping
+
 #begin EditorWorld/EditorWorld.world
 /copy:EditorWorld/EditorWorld.world
 

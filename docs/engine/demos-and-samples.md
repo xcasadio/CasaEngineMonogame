@@ -69,6 +69,7 @@ The table of each theme lists the demos in the order of the main screen. "Guide"
 | Title | Class | What it shows | Guide |
 | --- | --- | --- | --- |
 | Player input and possession demo | `PlayerInputDemo` | One player, three pawns: the controller possesses one at a time; the player's input can be cut. | [gameplay-possession.md](gameplay-possession.md), [player-input.md](player-input.md) |
+| Input sequence demo | `InputSequenceDemo` | Double tap, directions then a button, a rotation and repeated presses move and colour a cube; two sequences end on the same press and the game chooses; the input can be cut. | [input-sequences.md](input-sequences.md) |
 | Coroutine demo | `CoroutineDemo` | A cube patrols four corners from one coroutine method; its colour shows the running line. | [coroutines_specifications.md](coroutines_specifications.md) |
 | Save game demo | `SaveGameDemo` | Move a cube, save, move, load: the cube returns to the saved place, kept in a file on disk. | [save-games.md](save-games.md) |
 

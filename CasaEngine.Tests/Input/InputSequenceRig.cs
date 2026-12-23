@@ -25,7 +25,13 @@ internal sealed class InputSequenceRig
         public Buttons[] Held { get; } = new Buttons[4];
 
         public GamePadState GetState(PlayerIndex playerIndex, GamePadDeadZone gamePadDeadZone)
-            => new(Vector2.Zero, Vector2.Zero, 0f, 0f, Held[(int)playerIndex]);
+        {
+            Buttons held = Held[(int)playerIndex];
+            var leftStick = new Vector2(
+                ((held & Buttons.LeftThumbstickRight) != 0 ? 1f : 0f) - ((held & Buttons.LeftThumbstickLeft) != 0 ? 1f : 0f),
+                ((held & Buttons.LeftThumbstickUp) != 0 ? 1f : 0f) - ((held & Buttons.LeftThumbstickDown) != 0 ? 1f : 0f));
+            return new GamePadState(leftStick, Vector2.Zero, 0f, 0f, held);
+        }
     }
 
     private readonly KeyboardManager _keyboard = new();

@@ -59,6 +59,10 @@ When the input comes back, an action already held counts only once released and 
 
 **Set `IsInputEnable` to `false` in a pause menu.** A time scale of 0 is not enough: it also serves hit stops, so it stops nothing here. When a gamepad is connected, an interface that holds the keyboard does not close the input either ([player-input.md](player-input.md#limitations)).
 
+## Demo
+
+`Input sequence demo` (`CasaEngine.Demos/Demos/InputSequenceDemo.cs`, theme Gameplay) has one move for each kind of sequence, one sequence for each side, and a key that cuts the input. Its sequences are in `CasaEngine.Demos/Content/input-sequences.buttonsMapping`, which it loads itself because the project of the demos names no `PlayerInputMapping`.
+
 ## Configuration
 
 Two optional keys of a `.buttonsMapping`, next to `buttons`. All times are in seconds.

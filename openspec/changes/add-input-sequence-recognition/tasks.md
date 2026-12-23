@@ -33,7 +33,8 @@
 
 ## 3. Démo
 
-- [ ] ⏳ 3.1 Ajouter à `CasaEngine.Demos` une démo qui montre un double appui, une suite, une rotation, un appui répété, deux suites proches et l'entrée coupée. Elle charge ses propres touches de joueur et les retire en sortant. Mettre à jour `docs/engine/demos-and-samples.md`. Validation : contrôles ; démo lancée une fois ; essai de l'auteur au clavier et à la manette (🧪 jusque-là). Commit : `feat(demos): show input sequences`.
+- [ ] 🧪 3.1 Ajouter à `CasaEngine.Demos` une démo qui montre un double appui, une suite, une rotation, un appui répété, deux suites proches et l'entrée coupée. Elle charge ses propres touches de joueur et les retire en sortant. Mettre à jour `docs/engine/demos-and-samples.md`. Validation : contrôles ; démo lancée une fois ; essai de l'auteur au clavier et à la manette (🧪 jusque-là). Commit : `feat(demos): show input sequences`.
+  - **Écrit le 2026-12-23, essai de l'auteur à faire.** `InputSequenceDemo`, thème Gameplay. Validation : deux solutions construites, 0 erreur ; tests `Input` et démos 352/352, dont chaque coup de la démo joué sur une fausse manette avec son vrai fichier ; démo lancée deux fois (affichage, puis passage à une autre démo), code 0, aucune erreur au journal. **Pas essayé** : les coups au vrai clavier et à la vraie manette.
 
 ## 4. Éditeur
 
