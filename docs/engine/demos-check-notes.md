@@ -259,6 +259,13 @@ Set `CASAENGINE_VFX_TRAIL_SAMPLE` to the absolute folder of `Projects/SkinnedAni
 - Each particle keeps its row, discs or squares, for its whole life; the two rows appear among the particles of one play.
 - Captures of the editor preview at the eight steps were made on 2026-12-22 for the author's acceptance, which is pending.
 
+### Mesh texture tracks sample
+
+`Effects/MeshUvTracks.vfx` of `Projects/SkinnedAnimationSample` ([ADR-0421](../decisions/0421-effect-meshes-animate-their-texture-offset-and-scale.md)) is checked in the editor preview, at 15 steps per second: three numbered cards moved by `uv_offset` and `uv_scale`, one that slides then jumps, one that jumps at free times, one that zooms inside the cell of a `flipbook`. The [sample README](../../Projects/SkinnedAnimationSample/README.md#texture-offset-and-scale-of-a-mesh-adr-0421) gives the cells expected at each step.
+
+- `VisualEffectPreviewOpeningGpuTests` plays the catalogued effect in the preview and compares the texture transform of the first two cards at the 30 steps.
+- The author's visual acceptance is pending.
+
 ### Anchor draws sample
 
 `Effects/AnchorDraws.vfx` of `Projects/SkinnedAnimationSample` ([ADR-0385](../decisions/0385-effect-anchors-root-axes-and-bone-walks.md)) is checked in the editor preview with **AnchorPoseRig** as **Preview entity**, at 15 steps per second: an orange bar one metre up and half a metre in front of the root of the soldier, turned with it, and three sparks that draw their bone from the walk `sparks` (law `walk`, steps 1 to 16, over the 49 skin bones). The [sample README](../../Projects/SkinnedAnimationSample/README.md#root-axes-and-bone-walks-adr-0385) gives the bones expected for seeds 1 and 7.
