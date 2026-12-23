@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 using CasaEngine.Editor.Controls;
+using CasaEngine.EditorServices;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
 using Newtonsoft.Json;
@@ -233,6 +234,13 @@ public class ProjectLauncherWindow
                     _messageBoxes.ShowMessage("Error", $"Cannot create directory:\n{ex.Message}");
                     return;
                 }
+            }
+
+            // Refused with the launcher still open, and before the project is listed as recent.
+            if (EditorProjectAuthoringService.FindExistingProjectFile(name, path) is { } existingFile)
+            {
+                _messageBoxes.ShowMessage("New Project", EditorProjectAuthoringService.DescribeOccupiedProjectFolder(existingFile));
+                return;
             }
 
             var projectFile = Path.Combine(path, name + Constants.FileNameExtensions.Project);

@@ -1,0 +1,185 @@
+{
+  "id": "c64d6bc0-81ec-5ff2-9c0f-e4b9c3354332",
+  "name": "AnchorAxesHdrSparks",
+  "type": "ParticleEffectAsset",
+  "version": 7,
+  "schema_version": 7,
+  "seed": 363,
+  "emitters": [
+    {
+      "name": "Slow warm spray",
+      "enabled": true,
+      "duration": 2.0,
+      "looping": true,
+      "start_delay": 0.0,
+      "max_particles": 32,
+      "emission": {
+        "rate_over_time": 12.0,
+        "bursts": []
+      },
+      "shape": {
+        "shape_type": "Sphere",
+        "size": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "radius": 0.08,
+        "angle_degrees": 25.0,
+        "emit_from_shell": false
+      },
+      "initial": {
+        "lifetime": {
+          "min": 1.2,
+          "max": 1.2
+        },
+        "speed": {
+          "min": 0.15,
+          "max": 0.15
+        },
+        "rotation": {
+          "min": 0.0,
+          "max": 0.0
+        },
+        "angular_velocity": {
+          "min": 0.0,
+          "max": 0.0
+        },
+        "size": {
+          "min": {
+            "x": 0.18,
+            "y": 0.18
+          },
+          "max": {
+            "x": 0.18,
+            "y": 0.18
+          }
+        },
+        "start_color": {
+          "color_keys": [
+            {
+              "time": 0.0,
+              "color": {
+                "r": 255,
+                "g": 255,
+                "b": 255,
+                "a": 255
+              }
+            },
+            {
+              "time": 1.0,
+              "color": {
+                "r": 255,
+                "g": 255,
+                "b": 255,
+                "a": 255
+              }
+            }
+          ],
+          "alpha_keys": []
+        }
+      },
+      "simulation": {
+        "simulation_space": "World",
+        "gravity": {
+          "x": 0.0,
+          "y": -9.81,
+          "z": 0.0
+        },
+        "gravity_scale": 0.0,
+        "drag": 0.0,
+        "size_over_lifetime": {
+          "keys": [
+            {
+              "time": 0.0,
+              "value": 1.0
+            },
+            {
+              "time": 1.0,
+              "value": 1.0
+            }
+          ]
+        },
+        "alpha_over_lifetime": {
+          "keys": [
+            {
+              "time": 0.0,
+              "value": 1.0
+            },
+            {
+              "time": 1.0,
+              "value": 1.0
+            }
+          ]
+        },
+        "velocity_over_lifetime": {
+          "keys": [
+            {
+              "time": 0.0,
+              "value": 1.0
+            },
+            {
+              "time": 1.0,
+              "value": 1.0
+            }
+          ]
+        },
+        "color_over_lifetime": {
+          "color_keys": [
+            {
+              "time": 0.0,
+              "color": {
+                "r": 96,
+                "g": 64,
+                "b": 24,
+                "a": 255
+              },
+              "intensity": 2.0
+            },
+            {
+              "time": 1.0,
+              "color": {
+                "r": 96,
+                "g": 64,
+                "b": 24,
+                "a": 255
+              },
+              "intensity": 2.0
+            }
+          ],
+          "alpha_keys": []
+        }
+      },
+      "renderer": {
+        "render_mode": "Billboard",
+        "texture_asset_id": "2af8c1e7-8d4e-4a87-b146-8b84d888fff2",
+        "flipbook": {
+          "columns": 1,
+          "rows": 1,
+          "frame_count": 1,
+          "random_start_frame": false,
+          "frames_per_second": 0.0,
+          "frame_over_lifetime": {
+            "keys": [
+              {
+                "time": 0.0,
+                "value": 0.0
+              },
+              {
+                "time": 1.0,
+                "value": 0.0
+              }
+            ]
+          }
+        },
+        "blend_mode": "Additive",
+        "sort_mode": "None",
+        "depth_test": true,
+        "depth_write": false,
+        "render_queue": 3000,
+        "layer": 0,
+        "always_visible": false
+      }
+    }
+  ]
+}
