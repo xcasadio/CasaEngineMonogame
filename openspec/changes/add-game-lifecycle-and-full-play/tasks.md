@@ -115,11 +115,12 @@ Les tâches 1.1 à 1.5 et 4.1 n'attendent donc aucun autre changement, et E2 les
 
 ## 4. Clé de projet
 
-- [ ] ⏳ 4.1 Ajouter `GameInstanceClass` à `ProjectSettings`, à la lecture (absente = vide, jamais la valeur du projet précédent) et à l'écriture (seulement si non vide).
+- [x] ✅ 4.1 Ajouter `GameInstanceClass` à `ProjectSettings`, à la lecture (absente = vide, jamais la valeur du projet précédent) et à l'écriture (seulement si non vide).
   - Dépend de : rien.
   - Fichiers : `ProjectSettings.cs`, `ProjectSettingsHelper.cs`.
   - Validation : builds ; `CasaEngine.Tests/Configuration/ProjectSettingsGameInstanceTests.cs` (aller-retour, clé absente, projet suivant sans la clé).
   - Commit : `feat(project): add the game instance class setting`
+  > Validation (2026-12-23) : les deux solutions se construisent sans erreur ; `ProjectSettings*` : 69 tests réussis, dont les 4 nouveaux.
 
 ## 5. Éditeur
 

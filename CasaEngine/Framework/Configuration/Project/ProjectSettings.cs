@@ -50,6 +50,13 @@ public class ProjectSettings
     public string GameplayCsprojName { get; set; } = string.Empty;
 
     /// <summary>
+    /// Optional full name of the game instance class of the project, in one of its gameplay assemblies: the object that
+    /// lives from the start of the game to its end, across worlds. Empty: no such object. Written only when set.
+    /// </summary>
+    [Category("Gameplay")]
+    public string GameInstanceClass { get; set; } = string.Empty;
+
+    /// <summary>
     /// Optional id or name of a <c>.uiscreen</c> asset whose markup replaces the engine's built-in dialogue box
     /// (<see cref="CasaEngine.Framework.Dialogue.UI.DialogueScreen"/>). Empty: the built-in markup. When the asset
     /// cannot be loaded, or does not declare the elements the dialogue screen drives, the screen logs a warning and
