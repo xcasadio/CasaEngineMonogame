@@ -30,9 +30,33 @@ public class AssetContentManager
 
     public string RootDirectory { get; set; }
 
-    public EngineRuntimeContext RuntimeContext { get; set; }
+    private EngineRuntimeContext _runtimeContext;
 
-    public TypedDataSchemaRegistry TypedDataSchemas { get; } = new();
+    // Only for a manager without a runtime context; created on first use.
+    private TypedDataSchemaRegistry _ownTypedDataSchemas;
+
+    /// <exception cref="InvalidOperationException">Typed data schemas were registered before the context was given: they
+    /// would be lost, since the manager then reads the schemas of the context.</exception>
+    public EngineRuntimeContext RuntimeContext
+    {
+        get => _runtimeContext;
+        set
+        {
+            if (value != null && _ownTypedDataSchemas is { IsEmpty: false })
+            {
+                throw new InvalidOperationException(
+                    "Set the runtime context of a content manager before registering typed data schemas on it.");
+            }
+
+            _runtimeContext = value;
+        }
+    }
+
+    /// <summary>
+    /// The typed data schemas of the project: those of <see cref="RuntimeContext"/>, or a registry of its own for a manager
+    /// that has no context.
+    /// </summary>
+    public TypedDataSchemaRegistry TypedDataSchemas => _runtimeContext?.TypedDataSchemas ?? (_ownTypedDataSchemas ??= new());
 
     public AssetContentManager()
     {

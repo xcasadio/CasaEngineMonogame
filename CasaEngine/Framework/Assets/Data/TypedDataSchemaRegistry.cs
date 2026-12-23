@@ -8,10 +8,12 @@ using JsonSerializer = System.Text.Json.JsonSerializer;
 
 namespace CasaEngine.Framework.Assets.Data;
 
-/// <summary>Explicit schema registrations local to one content manager.</summary>
+/// <summary>Explicit schema registrations of one project, owned by its runtime context.</summary>
 public sealed class TypedDataSchemaRegistry
 {
     private readonly Dictionary<(string Id, int Version), TypedDataSchema> _schemas = new();
+
+    internal bool IsEmpty => _schemas.Count == 0;
 
     /// <summary>Registers a trusted JSON object DTO for exactly one schema version.</summary>
     public void Register<T>(string schemaId, int version) where T : class

@@ -1,6 +1,6 @@
 # Proposal
 
-**Statut : plan à approuver par l'auteur. Principe accepté le 2026-12-23 (« OK audit »). Aucun code avant approbation.**
+**Statut : plan approuvé par l'auteur le 2026-12-23 (« OK plugin »), avec les trois options recommandées.**
 
 ## Règle moteur moderne
 
@@ -93,6 +93,8 @@ Aucune. Aucune spec existante ne couvre les données typées ni les plugins.
 - **Documentation validation:** `bash Tools/check-docs.sh --strict`, relecture bornée, lignes S01, S07, S09 et S33 de `docs/documentation-coverage.md`.
 
 ## Questions pour l'auteur
+
+**Réponses de l'auteur du 2026-12-23 : les trois recommandations sont acceptées.** Les schémas se déclarent par un appel explicite. Un doublon fait refuser l'ouverture du projet, avec une erreur qui nomme le schéma. RPGDemo sert d'exemple, avec des valeurs inchangées.
 
 1. **Déclaration par un appel explicite, ou par un attribut sur la classe de données ?** Recommandation : l'appel explicite. C'est la voie d'Unreal par le code et des extensions Godot, elle suit ADR-0388 et n'ajoute qu'une propriété. L'attribut, comme `[GlobalClass]` de Godot, pourra venir plus tard sans rien casser.
 2. **Si le plugin déclare deux fois le même schéma, faut-il refuser d'ouvrir le projet ?** Recommandation : oui. L'erreur nomme le schéma, le launcher s'arrête et l'éditeur affiche le message. Continuer donnerait des documents illisibles plus tard, loin de la cause.

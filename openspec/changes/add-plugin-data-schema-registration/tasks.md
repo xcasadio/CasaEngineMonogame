@@ -1,12 +1,12 @@
 # Tasks
 
-Statuts : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked (question écrite sous la tâche, arrêt). Une tâche = un commit qui inclut ce fichier. Branche dédiée créée depuis `main`, après l'approbation de l'auteur.
+Statuts : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked (question écrite sous la tâche, arrêt). Une tâche = un commit qui inclut ce fichier. Branche `xcasadio/plugin-data-schemas-plan`, plan approuvé le 2026-12-23.
 
 Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln`. Tests ciblés avec `--filter`, selon `AGENTS.md` §6.
 
 ## 1. Déclaration par le plugin
 
-- [ ] ⏳ 1.1 Placer le registre dans `EngineRuntimeContext`, le montrer par `AssetContentManager`, et refuser un contexte donné après un enregistrement (D1). Validation : `TypedDataAssetTests` reste vert sans modification ; nouveaux tests pour deux contextes, une copie de contexte, un gestionnaire sans contexte et le refus. Les deux builds passent. Commit : `feat(assets): own typed data schemas in the runtime context`.
+- [x] ✅ 1.1 Placer le registre dans `EngineRuntimeContext`, le montrer par `AssetContentManager`, et refuser un contexte donné après un enregistrement (D1). Validation : `TypedDataAssetTests` reste vert sans modification ; nouveaux tests pour deux contextes, une copie de contexte, un gestionnaire sans contexte et le refus. Les deux builds passent. Commit : `feat(assets): own typed data schemas in the runtime context`.
 - [ ] ⏳ 1.2 Ajouter `PluginContext.TypedDataSchemas`, le suivi des schémas du plugin, leur retrait et l'annulation en cas d'échec (D2, D3), y compris pour un projet sans DLL et un projet créé.
   - Tests avec de vraies DLL compilées par `ScriptAssemblyCompiler` : déclaration puis chargement d'un document, plugin chargé deux fois, doublon, exception puis correction, schéma abandonné, schéma d'un hôte conservé, projet suivant sans DLL, avertissement de `Load(string)`.
   - `LaunchArgumentsTests` reste vert sans modification.
