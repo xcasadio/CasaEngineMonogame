@@ -371,3 +371,41 @@ déclare une navigation verticale, suspendue pendant son fondu d'entrée. La bul
 clavier à l'UI pendant qu'elle est ouverte : la démo lit Espace sur les périphériques. L'app des démos n'a pas de
 configuration d'entrée de l'UI : la navigation par flèches, donc la restriction verticale, n'y est pas active ; le menu
 affiche ce qu'il déclare.
+
+---
+
+## 9. Avancer la boîte par l'action d'UI « continuer »
+
+Décision : [ADR-0364](../decisions/0364-the-dialogue-box-continues-on-the-ui-submit-action.md). La boîte est modale : tant
+qu'elle est ouverte, le jeu ne reçoit aucune touche (la vue modale devient la cible de l'entrée, sans entrée propre). Elle
+lit donc elle-même l'action `Submit` du mapping d'entrée de l'UI du projet (`ProjectSettings.UIInputMapping`, ADR-0080).
+
+```csharp
+screen.ContinueRequested += (_, _) => ShowNextLineOrClose(); // ligne suivante, ou screen.Close()
+screen.Closed += (_, _) => uiView.RemoveScreen(screen);
+// ou, pour un dialogue Yarn :
+IDisposable binding = DialogueScreenYarnBinding.ContinueWith(screen, runner);
+```
+
+- **Règle.** Quand la boîte est l'écran du dessus, n'affiche pas de choix et ne s'ouvre ni ne se ferme, un appui sur
+  `Submit` (jamais une répétition) est consommé par elle : pendant la frappe, il montre toute la ligne ; sur une ligne
+  entière, il lève `ContinueRequested`, ou ferme la boîte (`Close()`, avec son animation) si personne n'y est abonné. Un
+  appui fait une seule chose. Avec des choix, l'appui va au choix qui a le focus, comme avant ; pendant l'ouverture et la
+  fermeture, la navigation suspendue ne l'envoie pas (§7).
+- **Réglage.** `ContinueOnSubmit` (vrai par défaut) ; faux, la boîte laisse passer l'appui comme avant.
+- **Fermeture.** `Closed` est levé chaque fois que la boîte demande à se fermer, juste après l'action donnée au
+  constructeur : à la fin de l'animation de fermeture, pendant `Close()` sans animation, ou à la fermeture de sa fenêtre.
+- **Yarn.** `DialogueScreenYarnBinding.ContinueWith(screen, runner)` continue le runner à chaque demande et ferme la boîte
+  quand le dialogue est fini ; libérer le résultat retire l'abonnement. `DialogueScreen` ne dépend pas de Yarn.
+- **Chemin.** `UINavigationInput.SubmitOrCancelActionPressed` (variante du crochet qui reçoit l'action, l'ancien
+  `SubmitOrCancelPressed` reste) est réglé par `UIRoot` : vidéos de l'écran du dessus d'abord, puis l'écran du dessus
+  s'il implémente `IUIScreenSubmitHandler`. Tout écran écrit en code peut l'implémenter.
+- **Limites.** Sans mapping d'entrée de l'UI, MGUI lit ses propres tables (Entrée, Espace, bouton A) pour sa navigation,
+  sans crochet pour le moteur : la boîte n'avance pas d'elle-même et le jeu la pilote comme avant (`CompleteReveal`,
+  `Close`). Le jeu doit lier dans le mapping d'UI les touches qui continuent. La boîte reste modale ; une boîte non modale
+  est hors périmètre.
+
+Tests : `CasaEngine.Tests/Dialogue/DialogueScreenContinueTests.cs` (par `UIRoot.RunFrame` : frappe, ligne entière avec et
+sans abonné, un appui une action, appui tenu, choix, ouverture, écran qui n'est pas au-dessus, réglage, sans mapping,
+fermeture animée et immédiate, aucune allocation) et `DialogueScreenYarnBindingTests.cs` ;
+`CasaEngine.Tests/Input/InputRouterTests.cs` montre qu'une vue modale ne donne aucune touche au jeu.

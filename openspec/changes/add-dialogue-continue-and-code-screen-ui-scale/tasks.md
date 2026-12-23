@@ -27,7 +27,7 @@ Changement proposé le 2026-12-23, approuvé et lancé le 2026-12-23 avec les re
 - [x] ✅ 3.2 Retirée : O2, boîte non modale hors périmètre (réponse de l'auteur) ; l'exigence « Boîte non modale en option » est retirée de la spec.
 - [ ] 🧪 3.3 Selon O5 : aide de liaison avec `YarnDialogueRunner` (suite sur `ContinueRequested`, fermeture à l'arrêt). Validation : tests dans `CasaEngine.Tests/Dialogue/` ; build et tests verts ; commit `feat(dialogue): bind the dialogue box to the Yarn runner`.
   - Fait (O5 (a)) : `DialogueScreenYarnBinding.ContinueWith(screen, runner)` (`CasaEngine/Framework/Dialogue/Yarn/`), qui rend un `IDisposable`. Tests écrits : `CasaEngine.Tests/Dialogue/DialogueScreenYarnBindingTests.cs` (ligne suivante puis fermeture, runner arrêté, binding libéré). Build vert. **Reste** : lancer les tests.
-- [ ] ⏳ 3.4 Documenter l'action « continuer », le signal de fermeture et la limite sans mapping d'UI (O3) dans `docs/engine/dialogue-choices-and-bitmap-fonts.md` (§8 corrigé : la démo ne lit plus les périphériques). Validation : `bash Tools/check-docs.sh --strict` ; commit `docs(engine): describe the dialogue continue action`.
+- [x] ✅ 3.4 Documenter l'action « continuer », le signal de fermeture et la limite sans mapping d'UI (O3) dans `docs/engine/dialogue-choices-and-bitmap-fonts.md` (§8 corrigé : la démo ne lit plus les périphériques). Validation : `bash Tools/check-docs.sh --strict` ; commit `docs(engine): describe the dialogue continue action`. Fait : nouveau §9 (règle, réglage, `Closed`, liaison Yarn, chemin, limites sans mapping) ajouté après le §8 pour ne pas renuméroter ; le §8 (démo) est corrigé avec la tâche 4.1 ; `check-docs.sh --strict` : 0 violation.
 
 ## 4. Démo
 
