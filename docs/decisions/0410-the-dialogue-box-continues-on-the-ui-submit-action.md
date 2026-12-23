@@ -9,7 +9,7 @@
 - `DialogueScreen` is modal (`IsModal`, layer `Modal`). A modal view becomes the input target, and a target with no input of its own dispatches nothing, even with a fallback input (`InputRouter.TryDispatchContext`, tested in `InputRouterTests`): while the box is shown, the game reads no key.
 - The box had no input of its own: `CompleteReveal`, `Close` and `RevealCompleted` were driven by the game, which therefore had to read the devices (the engine demo did).
 - With a project UI input mapping (ADR-0080), `UINavigationInput` already reads a `Submit` action and calls a hook, `SubmitOrCancelPressed`, before the desktop; `UIRoot` uses it to skip the videos of the top screen. Without a mapping, MGUI reads its own tables and keeps `Submit` for its navigation.
-- A suspended navigation fires no edge, so the hook is not called while the box animates (ADR-0395).
+- A suspended navigation fires no edge, so the hook is not called while the box animates (ADR-0414).
 
 How modern engines do it:
 
@@ -32,4 +32,4 @@ How modern engines do it:
 - A game must bind in the UI mapping the keys it wants to continue with; a game that already drove the box from the same keys of a UI mapping would act twice per press, which no existing screen does (checks of task 1.1), and can turn `ContinueOnSubmit` off.
 - Choices keep the existing navigation: `Submit` presses the focused choice.
 
-See also: ADR-0080, ADR-0391, ADR-0394, ADR-0395, ADR-0411.
+See also: ADR-0080, ADR-0391, ADR-0394, ADR-0414, ADR-0411.

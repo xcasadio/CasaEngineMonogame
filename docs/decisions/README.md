@@ -389,29 +389,29 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0378](0378-visual-effects-drawn-at-the-render-time-of-their-clock.md) | Visual effects drawn at the render time of their clock | Proposed, amended by ADR-0379 | 2026-12-20 |
 | [ADR-0379](0379-a-placement-compensated-by-its-skeleton-is-cut-with-it.md) | A placement compensated by its skeleton is cut with it | Proposed, amended by ADR-0382 | 2026-12-21 |
 | [ADR-0380](0380-visual-effect-trail-element.md) | Visual effect trail element | Proposed | 2026-12-21 |
-| [ADR-0381](0381-editor-shows-and-lists-model-joints.md) | Editor shows and lists the joints of a model | Proposed | 2026-12-21 |
+| [ADR-0381](0381-editor-shows-and-lists-model-joints.md) | Editor shows and lists the joints of a model | Proposed, amended by ADR-0395 | 2026-12-21 |
 | [ADR-0382](0382-a-placement-that-changes-its-animation-is-cut-whole.md) | A placement that changes its animation is cut whole | Proposed | 2026-12-21 |
 | [ADR-0383](0383-cutscene-preview-plays-companion-cutscenes.md) | Cutscene preview plays companion cutscenes | Proposed | 2026-12-22 |
 | [ADR-0384](0384-effect-mesh-rotation-flipbook-and-particle-rows.md) | Effect mesh rotation tracks, mesh flipbooks and particle rows | Proposed | 2026-12-22 |
-| [ADR-0385](0385-effect-anchors-root-axes-and-bone-walks.md) | Effect anchors take the axes of the target root, and draw their bone from bone walks | Proposed | 2026-12-22 |
+| [ADR-0385](0385-effect-anchors-root-axes-and-bone-walks.md) | Effect anchors take the axes of the target root, and draw their bone from bone walks | Proposed, amended by ADR-0395 | 2026-12-22 |
 | [ADR-0386](0386-skinned-meshes-dissolve-with-a-glowing-edge.md) | Skinned meshes dissolve with a glowing edge | Proposed | 2026-12-22 |
 | [ADR-0387](0387-a-camera-shot-point-may-orbit-the-other-point.md) | A camera shot point may orbit the other point | Proposed | 2026-12-22 |
 | [ADR-0388](0388-catalogue-typed-game-data-with-explicit-schemas.md) | Catalogue typed game data with explicit schemas | Accepted | 2026-12-23 |
 | [ADR-0389](0389-documentation-categories-verification-line-and-coverage-tracker.md) | Documentation categories, verification line and coverage tracker (amends ADR-0173) | Proposed | 2026-12-22 |
-| [ADR-0390](0390-gpu-test-host-owns-no-leaking-window.md) | The GPU test host leaks no USER object and creates no window at discovery | Proposed | 2026-12-23 |
+| [ADR-0390](0390-gpu-test-host-owns-no-leaking-window.md) | The GPU test host leaks no USER object and creates no window at discovery | Accepted | 2026-12-23 |
 | [ADR-0391](0391-the-dialogue-box-reveals-its-line-in-characters-per-second.md) | The dialogue box reveals its line in characters per second | Accepted | 2026-12-23 |
 | [ADR-0392](0392-a-world-point-is-projected-onto-the-desktop-of-its-view.md) | A world point is projected onto the desktop of its view | Accepted | 2026-12-23 |
 | [ADR-0393](0393-the-dialogue-box-can-follow-a-world-point-with-a-tail.md) | The dialogue box can follow a world point, with a tail | Accepted | 2026-12-23 |
 | [ADR-0394](0394-the-dialogue-box-opens-and-closes-with-an-animation-in-seconds.md) | The dialogue box opens and closes with an animation in seconds | Accepted | 2026-12-23 |
-| [ADR-0395](0395-any-screen-can-suspend-the-navigation-and-choose-its-directions.md) | Any screen can suspend the navigation and choose its directions | Accepted | 2026-12-23 |
-| [ADR-0396](0396-a-skinned-mesh-texture-region-shows-flipbook-frames-by-uv-redirection.md) | A skinned mesh texture region shows flipbook frames by UV redirection | Accepted | 2026-12-23 |
-| [ADR-0397](0397-texture-flipbooks-advance-in-seconds-with-a-per-component-random-hold.md) | Texture flipbooks advance in seconds with a per-component random hold | Accepted | 2026-12-23 |
+| [ADR-0395](0395-declared-attach-points-are-not-skeleton-bones.md) | Declared attach points are not skeleton bones | Proposed | 2026-12-23 |
+| [ADR-0396](0396-effect-anchor-axes-and-mesh-position-tracks.md) | Effect anchors choose the source of their axes, and effect meshes take a position track | Proposed | 2026-12-22 |
+| [ADR-0397](0397-hdr-colours-for-effect-meshes-and-particles.md) | HDR colours for effect meshes and particles | Proposed | 2026-12-22 |
 | [ADR-0398](0398-skinned-mesh-texture-flipbook-data-format.md) | Skinned mesh texture flipbook data format | Accepted | 2026-12-23 |
 | [ADR-0399](0399-a-bone-attachment-component-follows-a-bone-of-its-skinned-mesh.md) | A bone attachment component follows a bone of its skinned mesh | Accepted | 2026-12-23 |
 | [ADR-0400](0400-a-child-entity-can-follow-a-bone-attachment-of-its-parent.md) | A child entity can follow a bone attachment of its parent | Accepted | 2026-12-23 |
 | [ADR-0401](0401-a-cutscene-can-move-an-entity-along-a-timed-path.md) | A cutscene can move an entity along a timed path | Accepted | 2026-12-23 |
 | [ADR-0402](0402-a-bone-attachment-can-take-its-rotation-and-scale-in-world-space.md) | A bone attachment can take its rotation and scale in world space | Accepted | 2026-12-23 |
-| [ADR-0403](0403-a-static-sprite-can-face-the-camera-of-each-view.md) | A static sprite can face the camera of each view | Accepted | 2026-12-23 |
+| [ADR-0403](0403-get-yaw-pitch-roll-is-the-inverse-of-create-from-yaw-pitch-roll.md) | GetYawPitchRoll is the inverse of Quaternion.CreateFromYawPitchRoll | Accepted | 2026-12-23 |
 | [ADR-0404](0404-the-world-orientation-of-a-scene-component-is-the-rotation-of-its-world-matrix.md) | The world orientation of a scene component is the rotation of its world matrix | Accepted | 2026-12-23 |
 | [ADR-0405](0405-a-screen-leaving-the-stack-during-its-update-skips-no-other-screen.md) | A screen leaving the stack during its update skips no other screen | Accepted | 2026-12-23 |
 | [ADR-0408](0408-an-animation-event-can-play-a-sound.md) | An animation event can play a sound | Accepted | 2026-12-23 |
@@ -419,6 +419,10 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0410](0410-the-dialogue-box-continues-on-the-ui-submit-action.md) | The dialogue box continues on the UI submit action | Accepted | 2026-12-23 |
 | [ADR-0411](0411-every-screen-can-follow-the-design-scale-of-its-view.md) | Every screen can follow the design scale of its view | Accepted | 2026-12-23 |
 | [ADR-0412](0412-engine-specs-never-name-a-consuming-project.md) | Engine specs never name a consuming project or its game | Accepted | 2026-12-23 |
+| [ADR-0414](0414-any-screen-can-suspend-the-navigation-and-choose-its-directions.md) | Any screen can suspend the navigation and choose its directions | Accepted | 2026-12-23 |
+| [ADR-0415](0415-a-skinned-mesh-texture-region-shows-flipbook-frames-by-uv-redirection.md) | A skinned mesh texture region shows flipbook frames by UV redirection | Accepted | 2026-12-23 |
+| [ADR-0416](0416-texture-flipbooks-advance-in-seconds-with-a-per-component-random-hold.md) | Texture flipbooks advance in seconds with a per-component random hold | Accepted | 2026-12-23 |
+| [ADR-0417](0417-a-static-sprite-can-face-the-camera-of-each-view.md) | A static sprite can face the camera of each view | Accepted | 2026-12-23 |
 | [ADR-0418](0418-an-animation-event-sound-can-depend-on-the-surface-under-the-entity.md) | An animation event sound can depend on the surface under the entity | Accepted | 2026-12-23 |
 | [ADR-0419](0419-the-surface-under-an-entity-is-the-surface-tag-of-its-ground.md) | The surface under an entity is the surface tag of its ground | Accepted | 2026-12-23 |
 
@@ -454,3 +458,7 @@ Renumbering of 2026-12-23 (second): origin/main then published the screen animat
 Renumbering of 2026-12-23 (third): the record of the documentation categories, the verification line and the coverage tracker was numbered ADR-0321 on its branch until origin/main, which had published the fog settings record under that number, was merged; it is ADR-0389.
 
 Renumbering of 2026-12-23 (fourth): origin/main published other decisions under ADR-0345 to ADR-0390; the eleven local records ADR-0345 to ADR-0355 (typed reveal of the dialogue box, projection of a world point onto its view, dialogue box anchored on a world point, dialogue box animations, screen input policy, skinned mesh texture flipbooks and their data format, bone attachments, child entities on a bone attachment, timed cutscene path) became ADR-0391 to ADR-0401, in the same order (each number plus 46), when origin/main was merged. Every citation written on the local side follows, and the citations of the origin/main records are unchanged. A record still written on an unmerged branch under ADR-0345 or a later number follows the same shift of 46. In the same merge, the MGUI record of the text block that draws a whole number of characters and a fixed space, cited as MGUI ADR-0047 on the local side, is MGUI ADR-0050.
+
+Renumbering of 2026-12-23 (fourth, tenth origin/main integration): origin/main published other decisions under ADR-0388 to ADR-0390 (typed game data, documentation categories, GPU test host); the two local records ADR-0389 (effect anchor axes and mesh position tracks) and ADR-0390 (HDR colours for effect meshes and particles) became ADR-0396 and ADR-0397 before origin/main was merged. Every citation written on the local side follows, and the citations of the origin/main records are unchanged. ADR-0395 keeps its number. The record reserved under ADR-0388 on an unmerged branch (screen fades on the game clock) takes ADR-0398; ADR-0391 to ADR-0394 stay reserved for unmerged branches.
+
+Renumbering of 2026-12-23 (fifth): origin/main published other decisions under ADR-0395, ADR-0396, ADR-0397 and ADR-0403 (declared attach points, effect anchor axes and mesh position tracks, HDR colours for effect meshes and particles, GetYawPitchRoll as the inverse of CreateFromYawPitchRoll); the four local records ADR-0395 (any screen can suspend the navigation), ADR-0396 (texture region flipbook frames by UV redirection), ADR-0397 (texture flipbooks advance in seconds) and ADR-0403 (a static sprite can face the camera) became ADR-0414, ADR-0415, ADR-0416 and ADR-0417 when origin/main was merged. Every citation written on the local side follows, and the citations of the origin/main records are unchanged. The other local records keep their numbers; ADR-0406, ADR-0407 and ADR-0413 stay reserved for unmerged branches.

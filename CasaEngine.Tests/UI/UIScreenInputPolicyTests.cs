@@ -14,7 +14,7 @@ namespace CasaEngine.Tests.UI;
 
 /// <summary>
 /// A screen written in code declares, through <see cref="IUIScreenInputPolicy"/>, that the navigation is suspended and which
-/// directions navigate (ADR-0395), on a headless desktop through the very frame <see cref="UIRoot.RunFrame"/> runs.
+/// directions navigate (ADR-0414), on a headless desktop through the very frame <see cref="UIRoot.RunFrame"/> runs.
 /// </summary>
 public sealed class UIScreenInputPolicyTests
 {

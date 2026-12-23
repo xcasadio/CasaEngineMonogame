@@ -75,7 +75,7 @@ public enum CutsceneActionPropertySemantic
     VisualEffect,
 
     /// <summary>
-    /// The name of a joint of the skeleton of an entity (ADR-0381): a bone of the skin or a point. The entity is the value of the
+    /// The name of a joint of the skeleton of an entity (ADR-0381): a skeleton bone or a point. The entity is the value of the
     /// property under <see cref="CutsceneActionProperty.EntityKey"/>.
     /// </summary>
     Joint,

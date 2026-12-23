@@ -1,0 +1,97 @@
+# Tasks
+
+Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce fichier. L'icône donne le statut : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked (question écrite sous la tâche, arrêt). Branche dédiée créée depuis `main`.
+
+Plan approuvé par l'auteur le 2026-12-23. Ordre des chantiers : en dernier, après `fix-editor-data-loss` et `fix-shadow-casters-and-content`.
+
+Validation commune, non répétée : les deux builds (`dotnet build CasaEngine.MonoGame.sln`, `dotnet build CasaEngine.Editor.MonoGame.sln`), les tests ciblés cités, et `bash Tools/check-docs.sh --strict`. Chaque test nouveau est lancé une fois **avant** le correctif, et son échec est noté sous la tâche. Un test existant qui change de valeur attendue est cité avec sa raison ; tout autre échec arrête la tâche.
+
+L'ordre est imposé : 1.1, 1.2, 1.3, puis 2.1.
+
+## 1. Pose monde des composants
+
+- [ ] ⏳ 1.1 S02-D3 : n'appliquer le parent qu'une fois (design, décision 1). Commit : `fix(scene): apply the parent entity once to the world pose`.
+  - Rejouer d'abord le relevé des lecteurs sur le `main` du jour, et compléter `design.md` si un lecteur est apparu.
+  - Fichiers : `SceneComponent.cs` (les six membres), `RenderProjectionComponent.cs`, `ScreenTexelGrid.cs`, commentaire d'`AudioScenePose.cs`.
+  - Tests : nouveau `CasaEngine.Tests/Scene/SceneComponentWorldPoseTests.cs` : composant à un puis deux niveaux dans une entité enfant ; les trois matrices, `Position` et `Scale` n'appliquent le parent qu'une fois ; sans parent, valeurs strictement égales. `AudioListenerComponentTests.cs:90` renommé, 21 devient 11. Un cas d'entité enfant dans `ScreenTexelGridTests` et un pour `RenderProjectionComponent`.
+  - ADR « World pose follows the matrices » (skill `adr`, `Proposed`), index, et mention dans l'ADR-0064.
+  - Docs : `docs/engine/world-and-entities.md:276, 289`, `docs/engine/audio-system.md:666`, `docs/architecture/world-and-entities.md:187, 301`, `docs/engine/rendering-2d-3d-spaces.md:458`, `docs/documentation-coverage.md`.
+- [ ] ⏳ 1.2 S02-D1 : composer les orientations (décision 2). Commit : `fix(scene): compose the parent orientation instead of adding it`.
+  - Fichiers : `SceneComponent.cs`.
+  - Tests, même classe : enfant à 90° sous un parent non tourné ; parent et enfant tournés sur deux axes ; égalité avec la rotation de `WorldMatrixNoScale` ; écrire puis relire ; norme 1 ; `Forward` et `Up`. Un test de `LightComponent.Direction` pour un spot enfant. Un test du gizmo : capturer puis rétablir l'instantané d'un déplacement laisse la rotation locale.
+  - Docs : `docs/engine/world-and-entities.md:276`, `docs/architecture/world-editing.md:256`, `docs/engine/oriented-sprites.md:14`, `cutscene_commandes_sequentielles_async_coroutine.md:336`.
+- [ ] ⏳ 1.3 S02-D2 : lire et écrire la position par la matrice (décisions 3 et 4). Commit : `fix(scene): read and write the world position through the parent matrix`.
+  - Fichiers : `SceneComponent.cs`, commentaire de `World.ApplyEntityShift` (`World.cs:536`). Les collisions qui lisent `Position` suivent sans changement de code.
+  - Tests, même classe : lumière à 10 en x sous un parent en (100, 0, 0) tourné de 90°, lue en (100, 10, 0) ; parent d'échelle 3, enfant à 10 lu à 30, comme la translation de `WorldMatrixWithScale` ; parent d'échelle nulle, écriture sans effet et sans valeur non finie ; la pose audio et un corps créé par `WorldMatrixNoScale` ne changent pas ; écrire puis relire ; même valeur avec et sans interpolation de rendu ; aucune allocation. Verts sans changement : `WorldEntityShiftTests`, `RenderInterpolationTransformTests`, `StaticSpriteWorldTransformTests`, `PerspectiveCameraComponentTests`, `Camera2dComponentTests`.
+  - Test des collisions sous un parent mis à l'échelle, nouveau `CasaEngine.Tests/Physics/ScaledParentCollisionTests.cs` : enfant à 10 en x sous un parent à l'origine d'échelle 3 ; le corps d'un `StaticSpriteComponent`, le solide de `SolidRegistry`, la région de `GroundRegionSystem` et le personnage de `CharacterControllerComponent` sont à 30, comme le dessin ; le corps d'un `CollisionComponent` et celui d'un `AnimatedSpriteComponent` restent à 10 (limite connue) ; un personnage qui se déplace ne saute pas à la première mise à jour.
+  - Docs : `docs/engine/world-and-entities.md:254, 276` (dont la limite de `Scale` et celle du son et des corps sous un parent mis à l'échelle), `docs/engine/physics-and-collision.md` et `docs/engine/audio-system.md` pour la même limite, `docs/engine/perspective-camera-component.md:15` ; chercher une entité enfant dans `docs/tutorials/`.
+
+## 2. Corps dynamique d'une entité enfant
+
+- [ ] ⏳ 2.1 S15-D34 : piloter le corps en coordonnées monde (décision 5). Commit : `fix(physics): drive a dynamic body of a child entity in world space`.
+  - Fichiers : `PhysicsBaseComponent.cs`.
+  - Tests, nouveau `CasaEngine.Tests/Physics/ChildEntityDynamicBodyTests.cs` : entité enfant sous un parent déplacé puis tourné, après plusieurs pas `WorldMatrixNoScale` du composant est la pose du corps ; le parent ne bouge pas ; parent déplacé en cours de simulation, l'enfant reste où la simulation le met ; entité de premier niveau sans décalage, mêmes valeurs qu'avant ; corps décalé d'une entité de premier niveau et d'une entité enfant, la racine ne saute pas et le décalage reste constant ; composant physique d'échelle 12, comme dans RPGDemo ; aucune allocation dans `Update`. Verts sans changement : `EntityShiftPhysicsTests`, `CollisionComponentLifecycleTests`, `PhysicsComponentReentryTests`, `BepuDynamicsTests`.
+  - ADR « A dynamic body of a child entity is driven in world coordinates » (`Proposed`), index. Il cite la limite connue de la décision 3.
+  - Docs : `docs/engine/physics-and-collision.md:258`, `docs/architecture/physics-and-collision.md:137`, `docs/engine/collision-2d-3d-architecture.md:61`.
+
+## 3. Vérifications avant la fusion
+
+- [ ] ⏳ 3.1 Vérifier une scène d'éditeur, sur une copie d'`EmptyProject`, et noter chaque résultat sous la tâche. Commit : `docs(openspec): record the editor check of the child entity poses`.
+  - Cube à la position locale 0 sous un parent en (10, 0, 0) : dessin et gizmo au même endroit.
+  - Parent tourné de 90° : déplacer et tourner l'enfant au gizmo, annuler, rétablir, enregistrer, rouvrir ; mêmes valeurs.
+  - Lumière ponctuelle et spot enfants : repère et éclairage au même endroit.
+  - Modèle importé à plusieurs niveaux de nœuds dans une entité enfant : modèle entier.
+  - Corps dynamique dans une entité enfant : Play, chute normale, Stop.
+  - Reprendre toute capture de `docs/images/` devenue fausse.
+- [ ] ⏳ 3.2 Lancer les projets et démos de la table « À vérifier à l'écran » de `design.md`, un par un, avant et après le changement, et noter tout écart. Commit : `docs(openspec): record the sample check of the world pose fix`. Un écart non expliqué passe la tâche en ⚠️. Elle reste 🧪 tant que l'auteur n'a pas vu RPGDemo et la scène de 3.1.
+- [ ] ⏳ 3.3 Contrôler les jeux externes, en lecture seule. Commit : `docs(openspec): record the read-only check of the external games`.
+  - Demander d'abord à l'auteur les dossiers des jeux (P3) ; sans réponse, ⚠️ et arrêt.
+  - Dans leurs `.world` et `.entity` : lister les entités enfants dont la position, la rotation ou l'échelle locale n'est pas neutre, et celles dont le parent est déplacé, tourné ou mis à l'échelle.
+  - Dans leurs scripts : chercher ceux qui soustraient, inversent ou divisent la pose d'un parent, et ceux qui écrivent une pose monde dans un transform local.
+  - Livrer la liste des compensations à l'auteur. Aucune modification : chaque correction se fait dans le dépôt du jeu, avec l'accord de l'auteur.
+  - Le changement n'est pas fusionné avant la fin de cette tâche.
+
+## 4. Intégration
+
+- [ ] ⏳ 4.1 Valider l'ensemble : les deux builds, la suite par groupes sous le chien de garde (`bash Tools/test-resources/run-test-groups.sh`, aucun autre `testhost` en cours), les tests graphiques en série, `openspec validate --all`, `bash Tools/check-docs.sh --strict`. Faire relire le code par un agent `general-purpose` sur opus, avec la liste des lecteurs, et les documents par `doc-verifier`. Noter les sorties et les verdicts sous la tâche. Commit : `docs(openspec): record the validation of the world pose fix`.
+
+## Exécution en parallèle
+
+Demande de l'auteur du 2026-12-23. Règles communes :
+
+- Au plus 4 workers à la fois, relecteurs compris, et un commit par tâche, fait par un seul worker après réunion des parties.
+- Dans une tâche : fixer d'abord les signatures nouvelles, puis code et tests s'écrivent en même temps dans des fichiers différents. Le test tourne une fois sur le code d'avant, le correctif vient ensuite. Un seul build à la fois par worktree.
+- La documentation se prépare pendant le code et se corrige sur le diff final. Build, tests verts, relecture du diff, puis commit restent dans cet ordre.
+- `docs/decisions/README.md`, `docs/documentation-coverage.md` et ce `tasks.md` : un seul worker les écrit à la fois, juste avant son commit.
+- Les tests graphiques passent en série sur la machine. La suite complète tourne une seule fois, dans la tâche d'intégration, jamais dans deux worktrees à la fois.
+
+Dans chaque tâche :
+
+| Tâche | En même temps | Pas en même temps |
+|---|---|---|
+| 1.1 | Relevé des lecteurs ; tests de `SceneComponent` ; tests des deux copies ; texte de l'ADR et doc | Les trois fichiers de composition changent ensemble, par un seul worker |
+| 1.2 | Tests de composant ; tests de lumière et de gizmo ; doc | `SceneComponent.cs` : un seul worker |
+| 1.3 | Tests de composant ; tests de collision ; doc et recherche dans les tutoriels | `SceneComponent.cs` : un seul worker |
+| 2.1 | Tests ; code ; texte de l'ADR et doc | - |
+| 3.1 | Rien : un seul éditeur, des gestes qui se suivent | - |
+| 3.2 | Comparaison des captures déjà prises | Les lancements, un par un |
+| 3.3 | Un worker en lecture seule par jeu, et données séparées des scripts | La liste finale, par un seul worker |
+| 4.1 | Relecture du code et des documents | Builds, puis suite complète, seuls sur la machine |
+
+Lots dans des worktrees distincts : aucun pour les groupes 1 et 2. 1.1, 1.2 et 1.3 modifient `SceneComponent.cs` et les mêmes tests ; 2.1 a son propre code (`PhysicsBaseComponent.cs`), mais ses tests supposent la composition corrigée. L'ordre reste imposé.
+
+Peut avancer à part, sans toucher au code :
+
+- les captures « avant » de 3.2, sur le `main` de départ ;
+- 3.3, dès que l'auteur donne les dossiers des jeux (P3), même avant la fin du groupe 1.
+
+## Points ouverts
+
+- P3 (dossiers des jeux externes) bloque 3.3, donc la fusion. Texte : `design.md`, Open Questions. P1, P2 et P4 ont été tranchées le 2026-12-23.
+
+## Workflow follow-up
+
+- Recette de l'auteur sur 3.1 et 3.2.
+- Corrections dans les jeux, si 3.3 en trouve, avec l'accord de l'auteur.
+- Passage des deux ADR de `Proposed` à `Accepted`.
+- `openspec archive fix-child-entity-world-pose` après la fusion.

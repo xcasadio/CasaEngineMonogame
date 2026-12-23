@@ -21,6 +21,7 @@ public sealed class StaticModelEffectDraw
     private float _opacity = 1.0f;
     private float _baseTintAmount;
     private Vector3 _colorMultiplier = Vector3.One;
+    private Vector3 _colorIntensity = Vector3.One;
     private Vector3 _baseTintColor = Vector3.One;
 
     /// <summary>The UV transform that draws the whole texture: scale 1, offset 0.</summary>
@@ -47,6 +48,18 @@ public sealed class StaticModelEffectDraw
     {
         get => _colorMultiplier;
         set => _colorMultiplier = Normalize(value);
+    }
+
+    /// <summary>
+    /// The HDR factor of the colour of a particle drawn as a mesh, kept apart from its 8-bit colour in
+    /// <see cref="ColorMultiplier"/> (ADR-0397 R1): the intensity k of the draw is that of this factor, so the particle has the
+    /// value it has as a quad. Default (1, 1, 1); same bounds as <see cref="ColorMultiplier"/>. Not a state of a step: the
+    /// particle renderer sets it before each draw.
+    /// </summary>
+    public Vector3 ColorIntensity
+    {
+        get => _colorIntensity;
+        set => _colorIntensity = Normalize(value);
     }
 
     /// <summary>
@@ -131,13 +144,24 @@ public sealed class StaticModelEffectDraw
         material.BaseTintColor = values.BaseTintColor;
         material.BaseTintAmount = values.BaseTintAmount;
         material.UvTransform = values.UvTransform;
+
+        // ADR-0397: an HDR colour c reaches the shader as c / k with k = max(1, max(c)), and the decoded colour is multiplied by
+        // lerp(k, 1, base tint amount). The colour multiplier and the intensity each have their own k, so a particle drawn as a
+        // mesh takes its k from its factor alone (R1). For colours up to 1 both k are 1 and every number below is the one it was.
+        float colorK = HdrIntensity(values.ColorMultiplier);
+        float intensityK = HdrIntensity(_colorIntensity);
+        float k = colorK * intensityK;
         material.Modulation = new Vector4(
-            values.ColorMultiplier.X * factor.R / 255.0f,
-            values.ColorMultiplier.Y * factor.G / 255.0f,
-            values.ColorMultiplier.Z * factor.B / 255.0f,
+            values.ColorMultiplier.X / colorK * (_colorIntensity.X / intensityK) * factor.R / 255.0f,
+            values.ColorMultiplier.Y / colorK * (_colorIntensity.Y / intensityK) * factor.G / 255.0f,
+            values.ColorMultiplier.Z / colorK * (_colorIntensity.Z / intensityK) * factor.B / 255.0f,
             factor.A / 255.0f);
+        material.ColorIntensity = k + (1.0f - k) * values.BaseTintAmount;
         return material;
     }
+
+    /// <summary>The intensity of an HDR colour: its largest component, at least 1 (ADR-0397).</summary>
+    internal static float HdrIntensity(Vector3 color) => MathF.Max(1.0f, MathF.Max(color.X, MathF.Max(color.Y, color.Z)));
 
     private static Vector3 Normalize(Vector3 value)
         => new(NormalizeComponent(value.X), NormalizeComponent(value.Y), NormalizeComponent(value.Z));

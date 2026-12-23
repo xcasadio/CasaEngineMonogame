@@ -173,7 +173,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
             tintColor, tintAmount, blendModeOverride, opacity, baseTintColor, baseTintAmount, blendLayering, false,
             MeshRenderLayer.Default, 0, dissolve);
 
-    /// <param name="textureRegions">The texture flipbook regions of the meshes (ADR-0396); null draws every region off.</param>
+    /// <param name="textureRegions">The texture flipbook regions of the meshes (ADR-0415); null draws every region off.</param>
     internal void AddMesh(
         RiggedModel mesh,
         Matrix world,
@@ -216,7 +216,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
             tintColor, tintAmount, blendModeOverride, opacity, baseTintColor, baseTintAmount, blendLayering,
             useNearestFadedSurface, MeshRenderLayer.Default, 0, SkinnedDissolve.None);
 
-    /// <param name="textureRegions">The texture flipbook regions of the meshes (ADR-0396); null draws every region off.</param>
+    /// <param name="textureRegions">The texture flipbook regions of the meshes (ADR-0415); null draws every region off.</param>
     internal void AddMesh(
         RiggedModel mesh,
         Matrix world,
@@ -1186,7 +1186,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         resolvedShader.Shader.SetParameter(ShaderParameterNames.SkinnedTintAmount, tintAmount);
         resolvedShader.Shader.SetParameter(ShaderParameterNames.SkinnedBaseTintColor, baseTintColor);
         resolvedShader.Shader.SetParameter(ShaderParameterNames.SkinnedBaseTintAmount, baseTintAmount);
-        // Texture flipbook region of the mesh (ADR-0396), off when the component has none for it.
+        // Texture flipbook region of the mesh (ADR-0415), off when the component has none for it.
         SkinnedTextureFlipbookShaderBinder.Bind(resolvedShader.Shader, textureRegions, mesh);
         BindDissolve(resolvedShader.Shader, in dissolve, riggedModel.GetBindLargestDimension());
 
@@ -1389,7 +1389,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         /// <summary>Per-component layering of the blended primitives (ADR-0316).</summary>
         public SkinnedBlendLayering BlendLayering { get; set; }
 
-        /// <summary>The texture flipbook regions of the meshes (ADR-0396); null draws every region off.</summary>
+        /// <summary>The texture flipbook regions of the meshes (ADR-0415); null draws every region off.</summary>
         public ISkinnedMeshTextureRegionSource TextureRegions { get; set; }
 
         /// <summary>Per-component dissolve (ADR-0386).</summary>

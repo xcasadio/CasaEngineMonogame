@@ -1,4 +1,4 @@
-# ADR-0403: A static sprite can face the camera of each view
+# ADR-0417: A static sprite can face the camera of each view
 
 - **Status**: Accepted
 - **Date**: 2026-12-23

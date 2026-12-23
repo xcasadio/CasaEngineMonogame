@@ -45,7 +45,7 @@ There is no dedicated component: make the sprite a child component of the camera
 
 ## Facing the camera of each view
 
-A sprite that is not a child of a camera can still face it: `"billboard": "FaceCamera"` (`StaticSpriteComponent.Billboard`, `SpriteBillboardMode.FaceCamera`, ADR-0403), like Godot's `SpriteBase3D.billboard`.
+A sprite that is not a child of a camera can still face it: `"billboard": "FaceCamera"` (`StaticSpriteComponent.Billboard`, `SpriteBillboardMode.FaceCamera`, ADR-0417), like Godot's `SpriteBase3D.billboard`.
 
 ```json
 {

@@ -94,7 +94,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         public float MaskSoftness;
         public bool MaskInvert;
 
-        // ADR-0403: an entry drawn facing the camera of the view. At the flush its drawn matrix is QuadMatrix times the scale
+        // ADR-0417: an entry drawn facing the camera of the view. At the flush its drawn matrix is QuadMatrix times the scale
         // (the lengths of the axes of its world transform), the world rotation of the camera of the view and the translation of
         // its world transform; WorldMatrix keeps the plain product for the sort key and the debug drawing. Assigned on every
         // entry, like DrawOrder.
@@ -423,7 +423,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         // ADR-0343: the same for the screen transition mask effect.
         var transitionMaskFramePosed = false;
 
-        // ADR-0403: the world rotation of the camera of this view, for the entries drawn facing it.
+        // ADR-0417: the world rotation of the camera of this view, for the entries drawn facing it.
         var cameraRotation = GetCameraRotation(in view);
 
         for (var i = 0; i < _spriteDatas.Count; i++)
@@ -1138,7 +1138,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
     /// <summary>
     /// The screen grid of a snapped entry (ADR-0301). An entry owned by a scene component is computed along its whole chain,
     /// and the camera's, in double precision, so that layers far from the origin of the world agree; any other owner from the
-    /// world matrix of the entry. An entry drawn facing the camera (ADR-0403) is computed from its drawn matrix
+    /// world matrix of the entry. An entry drawn facing the camera (ADR-0417) is computed from its drawn matrix
     /// <paramref name="drawWorld"/>: the chain of its component does not carry the rotation it is drawn with.
     /// </summary>
     private static bool TryComputeScreenGrid(in SpriteDisplayData entry, in Matrix drawWorld, CameraComponent camera, in Matrix view,
@@ -1154,7 +1154,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
             entry.SourceInTexture.Width, entry.SourceInTexture.Height, out gridOrigin, out gridTexelSize);
     }
 
-    /// <summary>The world rotation of the camera of <paramref name="view"/> (ADR-0403): the inverse of the view, without translation.</summary>
+    /// <summary>The world rotation of the camera of <paramref name="view"/> (ADR-0417): the inverse of the view, without translation.</summary>
     internal static Matrix GetCameraRotation(in Matrix view)
     {
         var rotation = Matrix.Invert(view);
@@ -1163,7 +1163,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
     }
 
     /// <summary>
-    /// The drawn matrix of an entry that faces the camera (ADR-0403): its quad, scaled by <paramref name="scale"/>, turned by
+    /// The drawn matrix of an entry that faces the camera (ADR-0417): its quad, scaled by <paramref name="scale"/>, turned by
     /// the world rotation of the camera, placed at <paramref name="position"/>. Godot's billboard keeps the scale the same way.
     /// </summary>
     internal static Matrix GetFaceCameraWorld(in Matrix quad, Vector3 scale, in Matrix cameraRotation, Vector3 position)
@@ -1570,7 +1570,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
     }
 
     /// <summary>
-    /// The overload above, drawn facing the camera of each view (ADR-0403) when <paramref name="faceCamera"/> is true: at the
+    /// The overload above, drawn facing the camera of each view (ADR-0417) when <paramref name="faceCamera"/> is true: at the
     /// flush the rotation of <paramref name="worldTransform"/> is replaced by the world rotation of the camera of the view; its
     /// translation and the lengths of its axes are kept.
     /// </summary>
@@ -1619,7 +1619,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
             faceCamera: false);
     }
 
-    /// <summary>The overload above, drawn facing the camera of each view (ADR-0403) when <paramref name="faceCamera"/> is true.</summary>
+    /// <summary>The overload above, drawn facing the camera of each view (ADR-0417) when <paramref name="faceCamera"/> is true.</summary>
     internal void DrawSprite(Sprite sprite, in Matrix worldTransform, Color color, float colorScale, in RenderSortKey2D sortKey,
         SpriteBlendMode blendMode, Rectangle scissorRectangle, bool drawDebug, object screenTexelOwner, bool faceCamera)
     {
@@ -1673,7 +1673,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         }
     }
 
-    //  The lengths of the x, y and z axes of a transform: its scale, without its sign (ADR-0403).
+    //  The lengths of the x, y and z axes of a transform: its scale, without its sign (ADR-0417).
     private static Vector3 GetAxisScale3(in Matrix transform)
     {
         return new Vector3(

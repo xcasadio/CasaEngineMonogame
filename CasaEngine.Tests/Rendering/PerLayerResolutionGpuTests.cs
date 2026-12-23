@@ -127,7 +127,7 @@ public sealed class PerLayerResolutionGpuTests
         });
     }
 
-    // ADR-0403: an opaque layer turned edge-on but drawn facing the camera hides the mesh behind it in the depth draw of the
+    // ADR-0417: an opaque layer turned edge-on but drawn facing the camera hides the mesh behind it in the depth draw of the
     // view, as it does in its colour draw: the depth path poses the matrix that faces the camera.
     [GpuFact]
     public void AFacingLayerTurnedEdgeOn_HidesTheMeshBehindIt_InTheDepthDraw()
@@ -330,7 +330,7 @@ public sealed class PerLayerResolutionGpuTests
         }
 
         // An opaque sprite centred on `centre`, turned a quarter turn about y (edge-on to the camera), drawn facing the camera
-        // when `faceCamera` (ADR-0403).
+        // when `faceCamera` (ADR-0417).
         public void LayerFacingCamera(Func<GraphicsDevice, Texture2D> texture, Vector3 centre, float scale, bool faceCamera)
         {
             Texture2D created = texture(_device);

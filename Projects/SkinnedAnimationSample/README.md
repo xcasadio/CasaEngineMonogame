@@ -27,6 +27,9 @@ An editor sample with a rigged character and its animation clips, to see a `.ske
 - `Effects/AttachPointSpark.vfx`: a box marker and the `PreviewSparks` particles, both anchored on `$target` at `tip_socket` with the rotation of the node.
 - `Effects/MeshMotion.vfx`, `Models/MeshMotion/numbered-card.*`, `Textures/MeshMotion/row-strip.*` and `Particles/MeshMotionRows.particle`: a square card of 1 m whose UV cover one cell of an atlas of 4 × 2 numbered cells (1 to 4 warm, 5 to 8 cold), turned on three axes by a `rotation` track and animated by a mesh `flipbook` of two pages of 4 cells (ADR-0384), and particles that play one row each of a 4 × 2 sheet, orange discs or cyan squares, drawn at birth.
 - `Effects/AnchorDraws.vfx`: on `$actor` without a bone, an orange bar one metre up and half a metre in front of the root, turned with it (`inherit_bone_rotation` and `offset_in_bone_space` on the root, ADR-0385), and three `PreviewSparks` elements, at 0, 0.4 and 0.8 s, whose bones are drawn by the bone walk `sparks` (law `walk`, steps 1 to 16, over the skin bones).
+- `Models/SkinWalk/skin-walk-rig.gltf` and `SkinWalkRig.model`: a column of three bones, `lower`, `middle` and `upper`, and beside it an orange prop skinned rigidly to the joint `prop`. That joint is in the skin, and its node declares `extras.attach_point: true`: it is an attach point, not a skeleton bone (ADR-0395). `Entities/SkinWalkRig.entity` is the stand-in for the effect preview.
+- `Effects/SkinWalkSparks.vfx`: on `$actor`, three `PreviewSparks` elements, at 0, 0.4 and 0.8 s, whose bones are drawn by a bone walk of law `uniform` over the skin: the column, never the prop.
+- `Effects/AnchorAxesHdr.vfx` and `Particles/AnchorAxesHdrSparks.particle`: on `$actor`, two bars centred half a metre from the left hand along −Z, one in the axes of the root (`axes: root`, orange) and one in the axes of the hand (cyan); a box that grows from 0 to 2 about a pivot raised from 0 to 1 m by a `position` track; three additive sprays whose intensity is 1, 2 and 4 (colour keys of intensity 2 in the `.particle`, `color` tracks 0.5, 1 and 2 on the elements); two additive boxes of colour (1, 0.6, 0.25) and twice it. The boxes use `Models/AnchorAxesHdr/white-box.staticModel`, the geometry of `Entities/Box.staticModel` with a white image of the sample (`Textures/AnchorAxesHdr/white-box.png`); `Entities/Box.staticModel` has no texture and draws with the magenta missing material in an effect. The sprays use `Textures/soft_particle.texture`.
 - `Cutscenes/AttachPoints.cutscene` and `Audio/AttachPointBip.sound`: with its role `target` bound to the `AttachPointRig` entity of `DemoWorld.world` by the entity `AttachPointBindings`, the camera looks at `tip_socket`, the arm swings, the effect plays on the socket and a short spatial beep starts there and follows it. The beep is a synthesized tone.
 - `Cutscenes/ApproachCamera.cutscene`: a camera shot whose eye follows the role `subject` with an offset and whose focus follows its bone `mixamorig:Head`, then a four-second wait. It does not move `subject` itself. The entity `CameraBindings` of `DemoWorld.world` binds `subject` to `Hero` and plays `Approach` as a companion from 0 s (ADR-0383), so the preview shows the camera following the hero that `Approach` moves.
 
@@ -207,3 +210,29 @@ The card, its atlas and the particle sheet were made for this repository and are
 3. Set **Seed** to 7 under **Effect**: the preview replays and the sparks draw the second row of the table. Undo restores seed 1.
 4. In a copy of the project, turn `Entities/AnchorPoseRig.entity` by 90 degrees about Y (`"rotation": { "x": 0, "y": 0.70710677, "z": 0, "w": 0.70710677 }`) and open the effect again: the bar turns with the soldier and stays in front of him; the drawn bones are the same.
 5. Under **Bone walks**, try a `step_max` below `step_min`, or **Remove** while the sparks cite the walk: both are refused with their reason, and the effect does not change.
+
+### A bone walk that leaves out a declared attach point (ADR-0395)
+
+1. Open `Effects/SkinWalkSparks.vfx`. Under **Preview**, choose **SkinWalkRig** as **Preview entity** and keep **Steps per second** at **15**.
+2. Select a spark: `lower`, `middle` and `upper`, the candidates of the walk, are highlighted; the orange prop is not. In the **Bone** list of an anchor whose **Bone source** is **Bone**, the prop reads `prop (point)`.
+3. Use **Restart**, then **Step**: the sparks burst on the column.
+
+   | Seed | Spark 1 (step 0) | Spark 2 (step 6) | Spark 3 (step 12) |
+   |---|---|---|---|
+   | 1 (saved) | `middle` | `middle` | `upper` |
+   | 5 | `middle` | `lower` | `upper` |
+
+   Without the declaration both seeds would draw `lower`, `prop`, `prop`. `VisualEffectRuntimeTests.SkinWalkSample_NeverDrawsTheDeclaredAttachPoint` pins both cases.
+
+The rig and the effect were made for this repository and are distributed under its MIT license. To regenerate them, from the repository root with Python 3: `python Tools/generate-skin-walk-sample.py Projects/SkinnedAnimationSample`. Identifiers are derived from the file paths; running the script again rewrites the same files and catalog entries.
+
+### Anchor axes, mesh position tracks and HDR colours (ADR-0396, ADR-0397)
+
+1. Open `Effects/AnchorAxesHdr.vfx`. Under **Preview**, choose **AnchorPoseRig** as **Preview entity**, keep **Steps per second** at **15**, then choose **Soldier_Run** as **Preview clip** with **Clip loop** on. Use **Restart**, then **Step**.
+2. The two bars, half a metre long, are centred half a metre from the left hand along −Z. The orange one (**Axes** `Root`) keeps the direction of the soldier's root while the hand swings; the cyan one (**Axes** `Bone`) turns with the hand. Select **Bar in root axes**: its **Anchor** shows **Axes** `Root` next to **Inherit rotation (bone or root)** and **Offset in bone or root axes**.
+3. Left of the soldier, the box grows from nothing to 2 m in 2 s while its centre, the pivot of the `position` track, rises from the ground to 1 m: its bottom face stays on the ground. At step k (15 steps per second) its size is k / 15 m and its centre k / 30 m high. Its **Tracks** show **position** with keys labelled **Pivot (m)**.
+4. Right of the soldier, at 1.2 m, the three sprays have the same particles with intensities 1, 2 and 4: each gives twice the light of the one before, until a channel reaches 1 on an 8-bit target. Below them, the second additive box is twice as bright as the first. In the legacy colour pipeline the view draws into an 8-bit target, so a channel above 1 is clamped there; with the linear pipeline the values above 1 reach the HDR target.
+5. Select a `color` key of a spray or of an additive box: the HDR picker shows the value with its intensity, and a value above 1 is kept. Open `Particles/AnchorAxesHdrSparks.particle`: under **Curves**, the colour keys of **Color Lifetime** show their colour (96, 64, 24) times their intensity 2, about (0.75, 0.5, 0.19).
+6. Save, close and reopen both files: the effect stays at version 10, the particle effect at version 7.
+
+The files are written by `Tools/generate-anchor-axes-hdr-sample.py`: from the repository root, `python Tools/generate-anchor-axes-hdr-sample.py Projects/SkinnedAnimationSample`. Identifiers are derived from the file paths; running the script again rewrites the same files and catalog entries.

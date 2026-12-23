@@ -184,7 +184,7 @@ BEGIN_CONSTANTS
     // Both are display colours, mixed before DecodeColor. No slot is pinned. Only the lit techniques read them.
     float3 SkinnedBaseTintColor;
     float SkinnedBaseTintAmount;
-    // Texture flipbook region (ADR-0396), written for every mesh by the skinned renderer: xy = minimum, zw = size of the source
+    // Texture flipbook region (ADR-0415), written for every mesh by the skinned renderer: xy = minimum, zw = size of the source
     // rectangle in texture coordinates (size 0 = off); xy = offset to the current frame rectangle, zw = half a texel. No slot is pinned.
     float4 SkinnedFlipbookSource;
     float4 SkinnedFlipbookFrame;
@@ -234,7 +234,7 @@ float3 ComputeSkinnedAmbientContribution(float3 worldNormal)
 }
 
 
-// ADR-0396: a coordinate inside the source rectangle (minimum included, maximum excluded) reads the current frame rectangle, kept
+// ADR-0415: a coordinate inside the source rectangle (minimum included, maximum excluded) reads the current frame rectangle, kept
 // half a texel inside it so a bilinear sample never reads the texels around the frame. With the region off it is returned bit for bit.
 // Only the base colour texture (Texture) reads the redirected coordinate.
 float2 ApplySkinnedFlipbook(float2 uv)
