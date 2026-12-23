@@ -171,11 +171,12 @@ E1 désigne le changement `add-spline-asset`. Ses tâches 1.2, 2.1 et 2.3 suffis
   - Validation : build ; tests : aucune hors Bézier, déplacement d'une tangente sans bouger le point, tangentes opposées ou brisées, `align_tangents`, annulation.
   - Commit : `feat(editor): edit spline tangents through viewport handles`
   > Validation (2026-12-23) : builds sans erreur ; 141 tests réussis dans le dossier `ViewportHandles`, lancés avec G.4. `align_tangents` : la tangente choisie garde sa place, la sortante si le point est choisi ; une tangente nulle prend l'opposé de l'autre ; deux tangentes nulles sont refusées avec la raison. Les tangentes sans effet, aux bouts d'une courbe ouverte, sont affichées aussi.
-- [ ] ⏳ G.4 Ajouter les poignées de marqueurs : déplacer, insérer après, supprimer.
+- [x] ✅ G.4 Ajouter les poignées de marqueurs : déplacer, insérer après, supprimer.
   - Dépend de : G.1.
   - Fichiers : `SplineHandleTarget.Markers.cs`, `CasaEngine.Tests/Editor/ViewportHandles/SplineMarkerHandlesTests.cs`.
   - Validation : build ; tests : points inchangés au bit près, ordre conservé après insertion et suppression, annulation.
   - Commit : `feat(editor): edit spline markers through viewport handles`
+  > Validation (2026-12-23) : builds sans erreur ; 141 tests réussis dans le dossier `ViewportHandles`, lancés avec G.3. Le nouveau marqueur est une copie du marqueur choisi, à mi-chemin du suivant ; après le dernier, il continue du même pas. Une suppression choisit le marqueur d'avant.
 
 ## H. Inspecteur de courbe (attend E1)
 
