@@ -8,7 +8,7 @@ Voir `proposal.md`. L'hôte suit ADR-0390 : la découverte des tests ne crée ni
 
 **Goals :** rendre visible la cause d'un test graphique ignoré ; détecter un hôte qui ne lit plus sa file de messages.
 
-**Non-Goals :** changer la conception de l'hôte ; modifier `MGUI.Tests` ; tester l'abonnement « raw input ».
+**Non-Goals :** changer la conception de l'hôte ; tester l'abonnement « raw input ».
 
 ## Decisions
 
@@ -29,6 +29,10 @@ Le test laisse l'hôte au repos, poste 100 messages d'un identifiant enregistré
 
 1. envoie un message `WM_NULL` par `SendMessageTimeout`. Windows ne le délivre que si le thread destinataire lit sa file : une réponse prouve que l'hôte au repos la lit ;
 2. vérifie que les messages postés quittent la file. Une passe de la pompe de SDL peut s'arrêter avant la fin quand des messages arrivent pendant qu'elle tourne : le test relit donc la file jusqu'à ce qu'elle soit vide, dans un délai borné.
+
+### D4. `MGUI.Tests` garde sa propre copie
+
+Les fichiers sont copiés dans `MGUI.Tests`, comme l'hôte lui-même depuis ADR-0390, et non liés d'un projet à l'autre : MGUI est un dépôt séparé.
 
 ## Risks / Trade-offs
 

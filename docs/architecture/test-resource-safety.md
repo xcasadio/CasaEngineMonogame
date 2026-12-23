@@ -99,6 +99,6 @@ The counters are those of the whole process: a per-test difference only means so
 
 - The fix depends on two internal members of MonoGame 3.8.5.1.
 - MonoGame records the first thread that touches its `Threading` helper as its UI thread. Discovery no longer creates the game, so a test that touched `Threading` on another thread before the first graphics test of the process would make device creation fail, and the graphics tests of that process would be skipped. No test does it today: no group reports a skipped test. A skipped graphics test on a machine with a GPU is a defect to report.
-- `MGUI.Tests` has its own copy of the host, in the MGUI submodule. It has neither the cause in the displayed name nor the test of the pump.
+- `MGUI.Tests` has its own copy of the host, in the MGUI submodule. Both hosts behave the same; a change to one is made in the other by hand.
 - A working tree that does not have this fix still leaks; run its tests under the watchdog only.
 - Windows only: the regression tests and the resource log do nothing on another system, and the watchdog is a PowerShell script.

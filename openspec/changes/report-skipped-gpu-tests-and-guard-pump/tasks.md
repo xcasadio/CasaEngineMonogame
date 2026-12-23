@@ -15,10 +15,14 @@ Périmètre demandé par l'auteur le 2026-12-23 et transmis par le coordinateur.
   - Fait à `5b979dbe4` : groupe `UI.Backend` sous le chien de garde, 70 réussis, 0 échec, 0 ignoré, 15 objets USER au maximum. `CasaEngine.Editor.MonoGame.sln` et `CasaEngine.MonoGame.sln` : 0 erreur. `openspec validate --all` : 11 réussis. Port Python de `Tools/check-docs.sh --strict` : 0 violation.
   - La ligne citée dans le document vient d'une exécution en français : seul le mot « Ignoré » y est traduit.
   - Suite complète non lancée : le coordinateur décide de la validation finale.
+- [x] ✅ 1.4 Les deux ajouts dans `MGUI.Tests` (design D4), approuvés par l'auteur le 2026-12-23 : commits dans MGUI, puis pointeur, spec et document. Validation : build de `MGUI.Tests` ; périphérique indisponible : cause dans le nom ; test de garde et son contrôle négatif sous le chien de garde ; groupe `Integration`.
+  - Fait : MGUI `4cfda996` et `3bf12549`, branche `chantier/test-host-extras` depuis `c4a66eaa`. `MGUI.Core` n'est pas touché.
+  - `MissingDeviceTests` : 4 réussis, 1 objet USER et 0 objet GDI au maximum. Périphérique indisponible : 64 tests graphiques ignorés sur 64, la cause dans chaque nom, 0 échec.
+  - Test de garde : réussi en 247 ms. Contrôle négatif, appel à `PumpSdlEvents` retiré : il échoue après 10 s, les deux tests de `GpuDeviceHostResourceTests` passent encore. Modification retirée.
+  - Groupe `Integration` : 108 réussis, 0 échec, 0 ignoré, 15 objets USER au maximum. Une première exécution a eu 61 échecs, tous « The content file was not found » : le build `--no-dependencies` du contrôle négatif retire les `.xnb` du dossier de sortie (75 fichiers après un build normal, 0 après `--no-dependencies`, reproduit). Aucun lien avec le changement.
 
 ## Workflow follow-up
 
-- `MGUI.Tests` a sa propre copie de l'hôte, avec les deux mêmes manques : raison brute dans le seul message d'ignorance, et aucun test de la pompe. À porter dans le sous-module si l'auteur le demande.
 - `openspec archive report-skipped-gpu-tests-and-guard-pump` après la fusion.
 
 ## Points ouverts
