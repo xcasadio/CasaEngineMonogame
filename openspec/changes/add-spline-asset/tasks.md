@@ -193,7 +193,7 @@ En parallèle : 1.2 et 2.1 ; puis 2.2, 2.3 et 3.1 ; puis 3.2 et 4.1. La tâche 5
 
 ## 6. Intégration
 
-- [ ] ⏳ 6.1 Validation finale sur l'arbre réuni :
+- [ ] 🧪 6.1 Validation finale sur l'arbre réuni :
   - les deux builds complets ;
   - la suite complète, par groupes sous le chien de garde (`Tools/test-resources/run-test-groups.sh`), après avoir vérifié qu'aucun autre `testhost` ne tourne ;
   - `openspec validate --all` ;
@@ -201,6 +201,8 @@ En parallèle : 1.2 et 2.1 ; puis 2.2, 2.3 et 3.1 ; puis 3.2 et 4.1. La tâche 5
 
   Validation : sorties et verdict notés ici.
   Commit : `docs(openspec): record the final validation of add-spline-asset`
+
+  > Validation (2026-12-23) : deux builds complets : 0 erreur. Tests ciblés (Splines, `AssetPreviewTests`, tests des démos, `AddComponentListTests`, propriétés sérialisées, `AllocationWindowGuardTests`) : 298 réussis sur 298. `openspec validate --all` : 14 réussis, 0 échec, puis `add-spline-asset --strict` valide après les corrections. `check-docs.sh --strict --only` sur les 13 documents touchés : 0 violation, avant les corrections de la revue ; ensuite, les mêmes contrôles refaits en Python : aucune violation sur ces fichiers. Revue indépendante menée par l'orchestrateur : 7 constats. Les six constats de code ont d'abord eu un test en échec (14 cas), puis ont été corrigés dans `4852a179e` : règle de scrutation (la dernière construction était un aperçu), signe d'un entier `-0`, entier très grand, abonné qui lève une exception, asset sans nom refusé à l'enregistrement, clé en double refusée. Les documents, ADR-0392 et la décision 7 du design sont corrigés dans le commit suivant. Démo relancée quatre fois après les corrections : code 0, aucune erreur. Limite : `SplineAsset.Load(JObject)` ne peut pas retrouver le signe d'un entier `-0`, déjà perdu par Newtonsoft. Reste à faire, par l'orchestrateur : la suite complète par groupes, prête à être lancée, et la relecture des corrections.
 
 ## Workflow follow-up
 
