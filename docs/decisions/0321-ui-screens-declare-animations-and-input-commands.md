@@ -1,6 +1,6 @@
 # ADR-0321: Data-driven UI screens declare animations and input commands
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-22
 - **Source**: OpenSpec change `openspec/changes/add-ui-screen-animations` (design decision 8), and the author's answers of 2026-12-22 recorded in its `proposal.md`
 
@@ -14,7 +14,7 @@
 ## Decision
 
 - **`ui_animations`**: an optional array of `{ "name", "animation", "completed_command"? }` in the `.uiscreen` envelope. `name` is non-empty and unique in the screen. `animation` is the MGUI animation document (`version`, `root`) kept as written, as raw JSON: it is read after the XAML is loaded, because the elements it names exist only then, and the editor writes it back unchanged. The nodes name XAML elements by their name; the root targets the window when it names none. Durations are times (`TimeSpan` strings such as `00:00:00.5`), never frames.
-- **`input_commands`**: an optional array of `{ "input", "command" }`. `input` is the name of an entry of the project's UI `ButtonsMapping`, `command` a declared command. The command starts on the press, never while the input stays down or repeats, under the rules of a button click.
+- **`input_commands`**: an optional array of `{ "input", "command" }`. `input` is the name of an entry of the project's UI `ButtonsMapping`, `command` a declared command. The command starts on the press, never while the input stays down or repeats, under the rules of a button click. Two entries may name the same input; a press runs the first one declared (author's ruling of 2026-12-23).
 - **`play_animation`**: a new action, `target` = the name of a declared animation. It starts the animation and the action list goes on at once, like `fade_screen`. It is allowed in `on_open_command` and before a `wait_fade`. There is no `wait_animation`: a sequence is declared inside the animation tree.
 - **Animation completion is the only delay mechanism.** An animation may name a `completed_command`, started when it ends; an idle delay is the duration of an animation, and there is no timer. Nothing starts when the animation is cancelled (screen closed). Restarting a running animation starts it again from its beginning, and its completed command starts once, at the end of the last play.
 - **Same rules as a button click**: a completed or input command goes through the pending command, so nothing starts while another command runs or when the screen is not at the top of its stack. The first command retained wins. A screen reads no input command on its first update, which a screen opened by a command gets on the frame of the press that ran it: one press does not run a command on both screens.

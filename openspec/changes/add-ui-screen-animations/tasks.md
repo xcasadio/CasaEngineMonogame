@@ -208,6 +208,9 @@ Règle de toutes les décisions (décision de l'auteur du 2026-12-22) : « Toute
   - Corrigé dans MGUI (`14681d28`) : une `MeasureDuration` pure par groupe, qui ne touche pas au calendrier, et `LengthOf` passe par elle.
   - Test `RestartingASequence_WhileItsNestedGroupRuns_DoesNotReplayTheNestedChildrenAtOnce` : il échoue avant la correction. Suite MGUI : 5383/5383.
   - N2, pas de changement : une erreur `RepeatForever` dans un groupe imbriqué part maintenant au départ du parent. Un débordement sur des durées énormes était déjà possible avant.
+- [x] ✅ 6.3 Décisions de l'auteur du 2026-12-23 : ADR-0321 passe en Accepted ; deux entrées de `input_commands` sur la même entrée restent acceptées, et la première déclarée l'emporte.
+  - Scénario « Deux entrées sur la même entrée » dans la spec `ui-screen-commands`, phrase dans `docs/engine/data-driven-screens.md` et dans l'ADR.
+  - Test `TwoEntriesOnTheSameInput_RunTheFirstDeclaredCommandOnly`.
 
 ## Workflow follow-up
 

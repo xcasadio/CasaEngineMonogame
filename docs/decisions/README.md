@@ -334,7 +334,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0318](0318-inspector-open-points-of-the-adoption.md) | The open points of the inspector adoption | Accepted | 2026-12-13 |
 | [ADR-0319](0319-the-engine-enables-seamless-cube-map-filtering-under-opengl.md) | The engine enables seamless cube map filtering under OpenGL (numbered ADR-0157 until 2026-12-14) | Proposed | 2026-11-23 |
 | [ADR-0320](0320-tooling-reads-a-static-model-through-the-import-read.md) | Tooling reads a static model through the import read | Proposed | 2026-12-14 |
-| [ADR-0321](0321-ui-screens-declare-animations-and-input-commands.md) | Data-driven UI screens declare animations and input commands | Proposed | 2026-12-22 |
+| [ADR-0321](0321-ui-screens-declare-animations-and-input-commands.md) | Data-driven UI screens declare animations and input commands | Accepted | 2026-12-22 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 

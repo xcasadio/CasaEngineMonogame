@@ -113,6 +113,11 @@ Le moteur SHALL lancer la commande d'une entrée de `input_commands` à l'appui 
 - **WHEN** un autre écran est ouvert au-dessus et le joueur appuie sur l'entrée
 - **THEN** la commande n'est pas lancée
 
+#### Scenario: Deux entrées sur la même entrée
+
+- **WHEN** deux entrées de `input_commands` nomment l'entrée `start`, la première avec la commande `exit`, la seconde avec `ping`, et le joueur appuie sur le bouton
+- **THEN** seule la commande `exit`, déclarée la première, est lancée
+
 #### Scenario: Bouton enfoncé à l'ouverture
 
 - **WHEN** le bouton de l'entrée est déjà enfoncé au chargement de l'écran

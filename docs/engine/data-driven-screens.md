@@ -300,7 +300,7 @@ Only the paths of `UIAnimationTargets` can be animated, for example `Opacity`, `
 "input_commands": [ { "input": "start", "command": "Exit" } ]
 ```
 
-`input` is the name of an entry of the project's UI `ButtonsMapping` (ADR-0080), `command` an entry of `ui_commands`. The command starts when the input is pressed, never while it stays down or repeats. Navigation inputs (the entries named after a UI `InputAction`, such as `Submit`) are refused: the navigation already reads them.
+`input` is the name of an entry of the project's UI `ButtonsMapping` (ADR-0080), `command` an entry of `ui_commands`. The command starts when the input is pressed, never while it stays down or repeats. Navigation inputs (the entries named after a UI `InputAction`, such as `Submit`) are refused: the navigation already reads them. Two entries may name the same input: a press runs the first one declared, by the rule of the pending command.
 
 ### `play_animation`
 

@@ -193,6 +193,20 @@ public sealed class DataDrivenScreenInputCommandTests : IDisposable
     }
 
     [Fact]
+    public void TwoEntriesOnTheSameInput_RunTheFirstDeclaredCommandOnly()
+    {
+        var screen = Build(Envelope(Input("start", "Exit"), Input("start", "Ping")));
+
+        // The frame that opened the screen, which reads no input command.
+        screen.Update(Frame);
+
+        _pressedInputs.Add("start");
+        screen.Update(Frame);
+
+        Assert.Equal(new[] { "quit" }, _calls);
+    }
+
+    [Fact]
     public void APress_RunsNothing_WhenAnotherScreenIsOnTop()
     {
         var screen = Build(Envelope(Input("start", "Exit")));
