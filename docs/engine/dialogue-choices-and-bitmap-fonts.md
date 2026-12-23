@@ -1,9 +1,9 @@
 # Dialogue : choix et police bitmap (moteur)
 
 > **Status:** Implemented
-> **Verified against:** `7bb760f7`
-> **Summary:** Generic choice state of the dialogue pipeline (`DialogueService`, `IDialoguePresenter`, `DialogueScreen`), registration of fixed-size bitmap fonts in the MGUI text engine, and replacement of the dialogue box markup by a project asset.
-> **Code:** `CasaEngine/Framework/Dialogue/` (`DialogueService`, `IDialoguePresenter`, `DialogueScreen`), `MGUI/MGUI.FontStashSharp/FontStashSharpTextEngine.cs`, `ProjectSettings.DialogueScreenAsset`
+> **Verified against:** `088fd33f0`
+> **Summary:** Generic choice state of the dialogue pipeline (`DialogueService`, `IDialoguePresenter`, `DialogueScreen`), registration of fixed-size bitmap fonts in the MGUI text engine, replacement of the dialogue box markup by a project asset, and the typed reveal of a line (`CharactersPerSecond`, `[speed]`, `[pause]`).
+> **Code:** `CasaEngine/Framework/Dialogue/` (`DialogueService`, `IDialoguePresenter`, `DialogueScreen`, `DialogueRevealSchedule`), `MGUI/MGUI.FontStashSharp/FontStashSharpTextEngine.cs`, `ProjectSettings.DialogueScreenAsset`
 
 Mécanisme générique du pipeline de dialogue (`DialogueService` / `IDialoguePresenter` /
 `DialogueScreen`, cf. [yarn_spinner_integration.md](yarn_spinner_integration.md) pour le contexte
@@ -162,10 +162,10 @@ sur le balisage embarqué, avec un avertissement qui nomme le réglage et la rai
 ## 3. Ce qui reste hors moteur
 
 Toute sémantique Alundra — masques de fermeture (`g_etcAnimationMode`), `Result` du choix,
-résolution des libellés OUI/NON via `etc-index.json`, découpage en pages, codes de contrôle `\`,
-machine à écrire — est portée par la DLL (`AlundraDialogueDirector`, tranches E12.a-DLL et
+résolution des libellés OUI/NON via `etc-index.json`, découpage en pages, codes de contrôle `\`
+— est portée par la DLL (`AlundraDialogueDirector`, tranches E12.a-DLL et
 E12.c). Le moteur ne fournit que : un état de choix générique, et un chemin d'enregistrement de
-police bitmap générique.
+police bitmap générique, et une frappe progressive générique (§5) qu'une DLL peut utiliser ou non.
 
 ---
 
@@ -205,3 +205,45 @@ police bitmap générique.
   façon générique par `CasaEngine.Tests/UI/XamlUIScreenBaseBindingReleaseTests.cs`.
 - `CasaEngine.Tests/Configuration/ProjectSettingsDialogueScreenTests.cs` : `DialogueScreenAsset` n'est écrit que
   s'il est renseigné et se relit tel quel ; un fichier sans le champ le laisse vide.
+
+---
+
+## 5. Frappe progressive
+
+Décision : [ADR-0345](../decisions/0345-the-dialogue-box-reveals-its-line-in-characters-per-second.md).
+`DialogueScreen` tape la ligne à `CharactersPerSecond` caractères par seconde de temps écoulé. La valeur par défaut, 0,
+montre la ligne entière d'un coup, comme avant. Le nom de l'orateur est visible dès le départ.
+
+```csharp
+var screen = new DialogueScreen(dialogueService, closeRequestAction) { CharactersPerSecond = 40f };
+screen.RevealCompleted += (_, _) => ShowNextPrompt();
+// une touche du jeu pendant la frappe :
+if (screen.IsRevealing) screen.CompleteReveal(); else runner.Continue();
+```
+
+- **Mise en page du texte complet.** Le texte entier est posé et mis en page ; `MGTextBlock.MaxVisibleCharacters`
+  (MGUI ADR-0047) n'en dessine que les premiers caractères. Un mot ne saute donc jamais à la ligne suivante pendant la
+  frappe, et la boîte a dès le départ la taille de la ligne complète.
+- **Caractères comptés.** Ceux de `DialogueLine.Text` sauf `\r` et `\n`, comme le compte du bloc de texte. Un retour à la
+  ligne ne coûte pas de temps. Le caractère k (à partir de 0) apparaît à la fin de son intervalle : à 60 caractères par
+  seconde, 15 caractères sont visibles à 0,25 s.
+- **Balisage de la ligne** (syntaxe Yarn, déjà analysée en `DialogueLine.Attributes`) :
+  - `[speed=c]…[/speed]` tape les caractères couverts à c caractères par seconde (c > 0) ; l'attribut le plus intérieur
+    l'emporte ;
+  - `[pause=s/]` suspend la frappe s secondes (s >= 0) avant le caractère à sa position ;
+  - une valeur invalide (pas un nombre, `speed` <= 0, `pause` < 0) refuse la ligne : `DialogueService.ShowLine` lève une
+    `FormatException` qui nomme l'attribut et sa valeur. À vitesse 0, ces attributs ne sont pas lus ;
+  - tout autre attribut est ignoré par la frappe.
+- **Fin et saut.** `IsRevealing` dit si des caractères restent cachés ; `CompleteReveal()` les montre tous d'un coup ;
+  `RevealCompleted` est levé une fois par ligne, fin atteinte, sautée, ou ligne montrée d'un coup (pas pour une ligne
+  vide). Une nouvelle ligne recommence au premier caractère ; un changement des choix sur la même ligne ne la relance pas.
+- **Temps.** `Update` ajoute le temps écoulé de l'image (en ticks, somme exacte) ; le nombre visible se calcule depuis les
+  bornes des segments de vitesse constante (`DialogueRevealSchedule`), sans cumul : il ne dépend que du temps écoulé, pas
+  de la cadence. Ni `Update` ni la lecture du programme n'allouent.
+- **Limites.** La boîte n'a pas d'entrée propre : le jeu décide quand sauter la frappe. Les choix apparaissent avec la
+  ligne, sans attendre la fin de la frappe. Le texte de la ligne passe par le texte formaté de MGUI : un `[` de la ligne
+  qui forme une balise MGUI est interprété, comme avant.
+
+Tests : `CasaEngine.Tests/Dialogue/DialogueRevealScheduleTests.cs` (vitesse, `speed`, `pause`, valeurs invalides, retours
+à la ligne, aucune allocation) et `CasaEngine.Tests/Dialogue/DialogueScreenRevealTests.cs` (défaut, orateur, cadences 1/60
+et 1/144, taille de la boîte, saut, fin unique, nouvelle ligne, ligne refusée, aucune allocation).
