@@ -4,6 +4,7 @@ public sealed class AnimationClip : IDisposable
 {
     private readonly JointAnimationTrack[] _tracksByJointIndex;
     private IDisposable _skeletonHold;
+    private IReadOnlyList<IDisposable> _eventSoundHolds;
 
     /// <summary>
     /// ADR-0037: a clip loaded as an asset holds its <see cref="Skeleton"/> through an asset handle, given back
@@ -14,11 +15,30 @@ public sealed class AnimationClip : IDisposable
         _skeletonHold = skeletonHold;
     }
 
-    /// <summary>Gives back the hold on the skeleton, if the clip was loaded as an asset. Idempotent.</summary>
+    /// <summary>
+    /// ADR-0408: a clip loaded as an asset holds the <c>.sound</c> assets its events play, given back by
+    /// <see cref="Dispose"/> with the skeleton.
+    /// </summary>
+    internal void HoldEventSounds(IReadOnlyList<IDisposable> eventSoundHolds)
+    {
+        _eventSoundHolds = eventSoundHolds;
+    }
+
+    /// <summary>Gives back the holds on the skeleton and the event sounds, if the clip was loaded as an asset. Idempotent.</summary>
     public void Dispose()
     {
         _skeletonHold?.Dispose();
         _skeletonHold = null;
+
+        var eventSoundHolds = _eventSoundHolds;
+        _eventSoundHolds = null;
+        if (eventSoundHolds != null)
+        {
+            for (var index = 0; index < eventSoundHolds.Count; index++)
+            {
+                eventSoundHolds[index].Dispose();
+            }
+        }
     }
 
     public AnimationClip(
@@ -118,6 +138,33 @@ public sealed class AnimationClip : IDisposable
         }
 
         return new AnimationClip(Name, Skeleton, tracks, DurationSeconds, EventTrack, loopPeriodSeconds);
+    }
+
+    /// <summary>
+    /// The clip a <c>.model</c> added events to (ADR-0409), or null for a clip read as is. Adding the events of a model
+    /// again starts from it, so that a clip never carries the events of two models.
+    /// </summary>
+    internal AnimationClip ModelEventsSource { get; private set; }
+
+    /// <summary>
+    /// Returns a copy of this clip (same name, skeleton, tracks, duration and loop period) with <paramref name="eventTrack"/>
+    /// as its events, made for the events a <c>.model</c> adds (ADR-0409). The copy holds no asset.
+    /// </summary>
+    internal AnimationClip WithModelEvents(AnimationEventTrack eventTrack, AnimationClip source)
+    {
+        var tracks = new List<JointAnimationTrack>(_tracksByJointIndex.Length);
+        for (var jointIndex = 0; jointIndex < _tracksByJointIndex.Length; jointIndex++)
+        {
+            if (_tracksByJointIndex[jointIndex] != null)
+            {
+                tracks.Add(_tracksByJointIndex[jointIndex]);
+            }
+        }
+
+        return new AnimationClip(Name, Skeleton, tracks, DurationSeconds, eventTrack, LoopPeriodSeconds)
+        {
+            ModelEventsSource = source,
+        };
     }
 
     public bool TryGetJointTrack(int jointIndex, out JointAnimationTrack track)

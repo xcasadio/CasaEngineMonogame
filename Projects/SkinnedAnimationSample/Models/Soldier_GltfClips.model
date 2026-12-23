@@ -1,0 +1,29 @@
+{
+  "id": "c3f1a7e2-5b14-4d6a-9e21-7f0a4b8c1d04",
+  "name": "Soldier_GltfClips",
+  "skeleton_asset_id": "00000000-0000-0000-0000-000000000000",
+  "geometry_asset_id": "eb9e781c-76b4-434c-9ee2-b0d46900e7e1",
+  "animation_clip_asset_ids": [],
+  "animation_events": {
+    "Walk": [
+      {
+        "time_seconds": 0.3,
+        "event_name": "FootstepLeft",
+        "sound": {
+          "sound_asset_id": "c3f1a7e2-5b14-4d6a-9e21-7f0a4b8c1d03",
+          "bone": "mixamorig:LeftFoot",
+          "group": "feet"
+        }
+      },
+      {
+        "time_seconds": 0.8333333,
+        "event_name": "FootstepRight",
+        "sound": {
+          "sound_asset_id": "c3f1a7e2-5b14-4d6a-9e21-7f0a4b8c1d03",
+          "bone": "mixamorig:RightFoot",
+          "group": "feet"
+        }
+      }
+    ]
+  }
+}

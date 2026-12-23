@@ -21,6 +21,9 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
     private SkinnedMeshAnimationRuntime _indexedPoseRuntime;
     private int _indexedPoseVersion;
     private RiggedModelPoseProvider _legacyPoseProvider;
+
+    // ADR-0408: plays the sounds of the animation events this component crosses; null while its clips carry none.
+    private AnimationEventSoundPlayer _eventSoundPlayer;
     private SkinnedMeshRenderPose _renderPose;
     private SkeletonPoseModel _anchorPose;
     private AnimationState _anchorState;
@@ -610,8 +613,16 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
         }
 
         EnsureAnimationRuntime();
+        _eventSoundPlayer?.Preload(world?.Game?.AudioSystemComponent?.Service);
         RegisterSynchronousRenderPose();
         BindTextureFlipbooks();
+    }
+
+    /// <summary>The voices of event sounds that follow a bone stop following it, and keep playing where they are (ADR-0408).</summary>
+    protected override void OnDisable()
+    {
+        _eventSoundPlayer?.StopFollowing();
+        base.OnDisable();
     }
 
     /// <summary>
@@ -701,6 +712,9 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
         {
             SyncRenderPose();
         }
+
+        // After the pose of this update is refreshed: a sound on a bone starts where this update put the bone (ADR-0408).
+        _eventSoundPlayer?.Flush(this);
         MarkBoundingBoxDirtyWhenPoseChanged();
         BindTextureFlipbooks();
         AdvanceTextureFlipbooks(elapsedTime);
@@ -1190,6 +1204,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
     {
         EnsureAnimationRuntime();
         _animationRuntime?.DriveAnimation(timeSeconds, elapsedSeconds);
+        _eventSoundPlayer?.Flush(this);
     }
 
     internal AnimationState CurrentAnimationState => _animationRuntime?.AnimationController.CurrentState;
@@ -1282,6 +1297,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
         InvalidateCameraAnchorPose();
         EnsureAnimationRuntime();
         _animationRuntime?.AdvanceAnimation(deltaSeconds);
+        _eventSoundPlayer?.Flush(this);
     }
 
     public void SetAnimationLayer(
@@ -1573,6 +1589,14 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
         _animationRuntime.AnimationFinished += OnAnimationRuntimeAnimationFinished;
         _animationRuntime.AnimationLooped += OnAnimationRuntimeAnimationLooped;
         _animationRuntime.PosePostProcessing += OnAnimationRuntimePosePostProcessing;
+
+        var eventSoundPlayer = new AnimationEventSoundPlayer(_animationRuntime.AnimationClips);
+        if (eventSoundPlayer.HasSounds)
+        {
+            _eventSoundPlayer = eventSoundPlayer;
+            _eventSoundPlayer.Preload(Owner?.World?.Game?.AudioSystemComponent?.Service);
+        }
+
         if (registerSynchronousPose)
         {
             RegisterSynchronousRenderPose();
@@ -1618,6 +1642,9 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
         _animationRuntime.PosePostProcessing -= OnAnimationRuntimePosePostProcessing;
         _animationRuntime.Dispose();
         _animationRuntime = null;
+
+        _eventSoundPlayer?.StopFollowing();
+        _eventSoundPlayer = null;
     }
 
     private ISkinnedMeshPoseProvider GetPoseProvider(RiggedModel riggedModel)
@@ -1637,6 +1664,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
 
     private void OnAnimationRuntimeAnimationEventTriggered(AnimationEventKeyframe eventKeyframe)
     {
+        _eventSoundPlayer?.Enqueue(eventKeyframe.Sound);
         AnimationEventTriggered?.Invoke(eventKeyframe);
     }
 

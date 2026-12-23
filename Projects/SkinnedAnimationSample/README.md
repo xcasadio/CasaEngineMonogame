@@ -6,6 +6,9 @@ An editor sample with a rigged character and its animation clips, to see a `.ske
 
 - `Models/Soldier.glb`: a rigged soldier with four clips (`Idle`, `Run`, `TPose`, `Walk`), a copy of `CasaEngine.Demos/Content/SkinnedMesh/Soldier.glb`.
 - `Models/Soldier.skeleton`, `Models/Soldier.model` and `Models/Soldier_<clip>.skeletonAnim`: the assets the editor import writes for that file (`EditorAssetImportService.ImportFile`, ADR-0298), one clip asset per animation.
+- `Models/Soldier_Walk.skeletonAnim` carries two footsteps (ADR-0408): `FootstepLeft` at 0.3 s on `mixamorig:LeftFoot` and `FootstepRight` at 0.833 s on `mixamorig:RightFoot`, both in the group `feet`, each playing `Audio/Footstep.sound`. The times are the heel strikes read from the clip: the frames where each foot comes down to its lowest height.
+- `Audio/Footstep.sound`: a spatial sound with two audio files, `footstep_a.wav` and `footstep_b.wav`, a pitch range of ±0.12 octave and a volume range of 0.75 to 1. The two files were synthesized for the repository (a short low thump with a scuff of filtered noise, mono, 44.1 kHz).
+- `Models/Soldier_GltfClips.model`: a model that only references `Soldier.glb`, so it shows the clips of the glTF (`Idle`, `Run`, `TPose`, `Walk`), and adds the same two footsteps to its clip `Walk` with the key `animation_events` (ADR-0409). It shares the geometry with `Soldier.model`, and the clips of a geometry are shared by its models: it is not used in the worlds of the sample, where `Soldier.model` would replace its clips.
 - `DefaultWorld.world`: one entity, `Soldier`, whose `SkinnedMeshComponent` shows `Soldier.model` in its bind pose. The editor automation needs a world with an entity.
 - `DemoWorld.world`: a demo world (`"demo_world": true`, typed in the file: the editor has no field for it). It holds a camera, two soldiers, `Hero` and `Enemy`, a directional light, and the entity `Bindings`, whose `CutsceneBindingComponent` binds the roles of `Approach` (`self` to `Hero`, `target` to `Enemy`) and its play parameter `reach` (0.5). Behind them stand the attach point rig `AttachPointRig` and the entity `AttachPointBindings`, which binds the role of `AttachPoints`. The game refuses to load it; the editor opens and plays it.
 - `Cutscenes/Approach.cutscene`: a cutscene with two roles, `self` and `target`: `self` turns to `target`, walks to it (`MoveRelative` with `stop_distance_add: "reach"`), an `Event` named `contact` marks the arrival, `target` plays `Soldier_Run`, then `self` walks back to where it started (`RestoreTransform`) and idles. A clip is named after its clip asset (`Soldier_Walk`), not after the animation of the source file.
@@ -48,6 +51,11 @@ CasaEngine.Editor/bin/Debug/net9.0-windows/CasaEngine.Editor.exe --project Proje
 - The soldier plays the clip in the standard viewport, framed when the tab opens; the editor camera orbits, pans and zooms during playback.
 - The toolbar above the view has Pause, `Mode: Clip` / `Mode: Blend` and Reset. Blend mixes the clip with the default clip of the model, `Soldier_Idle`; for `Soldier_Idle` itself, with the first other clip of the model.
 - The Inspector shows the source, Loop, Apply Root Motion, Speed, Blend Weight, the status and the duration and time of the clip.
+
+### The footsteps (ADR-0408)
+
+- The `.skeletonAnim` document of `Soldier_Walk` lists its two events in the Events category of the Inspector, with their sound, bone and group. The document plays no event sound: its world runs under the editor preview policy.
+- To hear them, open `Cutscenes/Approach.cutscene`, turn on the `Sound: off` button of the transport bar (or add `--cutscene-preview-sound --keep-open` to the command above), keep the speed at x1 and press Play: `Hero` walks to `Enemy` and back on `Soldier_Walk`. With the button off, during a seek or at another speed, the steps are silent, like the sounds of the cutscene. Listen for one soft, low step at each heel strike, left then right, about two steps a second, and none while `Hero` stands or idles. Two steps in a row do not sound exactly alike (two files, a pitch and a volume range). A step never overlaps the previous one of the same soldier (group `feet`).
 
 ### The cutscene preview (ADR-0313)
 

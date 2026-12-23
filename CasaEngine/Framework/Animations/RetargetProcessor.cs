@@ -43,7 +43,7 @@ public static class RetargetProcessor
             retargetProfile.TargetSkeleton,
             jointTracks,
             sourceClip.DurationSeconds,
-            CopyEventTrack(sourceClip.EventTrack),
+            CopyEventTrack(sourceClip.EventTrack, retargetProfile, clipName),
             sourceClip.LoopPeriodSeconds);
     }
 
@@ -139,7 +139,7 @@ public static class RetargetProcessor
         return new Vector3AnimationTrack(keyframes, sourceTrack.InterpolationMode);
     }
 
-    private static AnimationEventTrack CopyEventTrack(AnimationEventTrack eventTrack)
+    private static AnimationEventTrack CopyEventTrack(AnimationEventTrack eventTrack, RetargetProfile retargetProfile, string clipName)
     {
         if (eventTrack == null || eventTrack.Count == 0)
         {
@@ -149,10 +149,34 @@ public static class RetargetProcessor
         var keyframes = new AnimationEventKeyframe[eventTrack.Count];
         for (var eventIndex = 0; eventIndex < eventTrack.Count; eventIndex++)
         {
-            keyframes[eventIndex] = eventTrack.GetKeyframe(eventIndex);
+            var keyframe = eventTrack.GetKeyframe(eventIndex);
+            if (keyframe.Sound != null && keyframe.Sound.JointIndex >= 0)
+            {
+                keyframe = keyframe with { Sound = RetargetEventSound(keyframe, retargetProfile, clipName) };
+            }
+
+            keyframes[eventIndex] = keyframe;
         }
 
         return new AnimationEventTrack(keyframes);
+    }
+
+    /// <summary>
+    /// ADR-0408: the bone of an event sound is the target joint the profile maps it to, or else the target joint of
+    /// the same name. A bone the target skeleton lacks fails the retarget, as an unknown bone fails a clip load.
+    /// </summary>
+    private static AnimationEventSound RetargetEventSound(AnimationEventKeyframe keyframe, RetargetProfile retargetProfile, string clipName)
+    {
+        var sound = keyframe.Sound;
+        if (!retargetProfile.TryGetTargetJointIndex(sound.JointIndex, out var targetJointIndex)
+            && !retargetProfile.TargetSkeleton.TryGetJointIndex(sound.BoneName, out targetJointIndex))
+        {
+            throw new InvalidOperationException(
+                $"Animation clip '{clipName}', event '{keyframe.EventName}': key 'sound.bone' references joint '{sound.BoneName}', which the target skeleton does not have.");
+        }
+
+        var targetBoneName = retargetProfile.TargetSkeleton.GetJoint(targetJointIndex).Name;
+        return sound with { BoneName = targetBoneName, JointIndex = targetJointIndex };
     }
 
     private static Vector3 ConvertVectorBetweenBases(Vector3 value, RetargetProfile retargetProfile)

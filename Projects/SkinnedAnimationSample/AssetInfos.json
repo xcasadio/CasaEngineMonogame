@@ -380,6 +380,30 @@
       "name": "AnchorDraws",
       "file_name": "Effects\\AnchorDraws.vfx",
       "asset_type": "vfx"
+    },
+    {
+      "id": "c3f1a7e2-5b14-4d6a-9e21-7f0a4b8c1d01",
+      "name": "footstep_a",
+      "file_name": "Audio\\footstep_a.wav",
+      "asset_type": "wav"
+    },
+    {
+      "id": "c3f1a7e2-5b14-4d6a-9e21-7f0a4b8c1d02",
+      "name": "footstep_b",
+      "file_name": "Audio\\footstep_b.wav",
+      "asset_type": "wav"
+    },
+    {
+      "id": "c3f1a7e2-5b14-4d6a-9e21-7f0a4b8c1d03",
+      "name": "Footstep",
+      "file_name": "Audio\\Footstep.sound",
+      "asset_type": "sound"
+    },
+    {
+      "id": "c3f1a7e2-5b14-4d6a-9e21-7f0a4b8c1d04",
+      "name": "Soldier_GltfClips",
+      "file_name": "Models\\Soldier_GltfClips.model",
+      "asset_type": "model"
     }
   ]
 }

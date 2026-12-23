@@ -113,7 +113,8 @@ public class EntityComponentLifecycleApiTests
     // (ADR-0261) joins it. G4 (motion and steering): the nine components
     // driven by the character motion system and the steering obstacle and wall. The components that came with the local line
     // follow the same rule (the collision mesh and the solid cylinder, which register in OnEnable; the camera track, which stops in
-    // OnDisable only). OnVisibilityChanged is overridden by no engine component.
+    // OnDisable only). The skinned mesh stops moving the voices of its event sounds in OnDisable only (ADR-0408).
+    // OnVisibilityChanged is overridden by no engine component.
 
     private static readonly string[] AudioGroup =
     [
@@ -160,7 +161,7 @@ public class EntityComponentLifecycleApiTests
     public static TheoryData<string, Type[], string[]> OverridesOfTheEngine => new()
     {
         { "OnEnable", [], MigratedGroups.Where(n => !n.EndsWith(".CameraComponent") && !n.EndsWith(".CameraTrackComponent")).ToArray() },
-        { "OnDisable", [], MigratedGroups },
+        { "OnDisable", [], [.. MigratedGroups, "CasaEngine.Framework.Scene.Entities.Components.SkinnedMeshComponent"] },
         { "OnVisibilityChanged", [typeof(bool)], [] },
     };
 

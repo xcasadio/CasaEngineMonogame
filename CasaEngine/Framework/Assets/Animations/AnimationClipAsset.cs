@@ -50,7 +50,22 @@ public readonly record struct Vector3AnimationKeyframeAsset(float TimeSeconds, V
 
 public readonly record struct QuaternionAnimationKeyframeAsset(float TimeSeconds, Quaternion Value);
 
-public readonly record struct AnimationEventAsset(float TimeSeconds, string EventName, Guid SpriteAssetId = default, string TargetPartId = "");
+public readonly record struct AnimationEventAsset(float TimeSeconds, string EventName, Guid SpriteAssetId = default, string TargetPartId = "")
+{
+    /// <summary>Optional <c>sound</c> object of the event (ADR-0408); null for an event without sound.</summary>
+    public AnimationEventSoundAsset Sound { get; init; }
+}
+
+/// <summary>
+/// <c>sound</c> object of an animation event, as written in the file (ADR-0408): keys <c>sound_asset_id</c>,
+/// <c>volume</c>, <c>bone</c>, <c>follow</c> and <c>group</c>. Validated when a skeletal clip is built from it.
+/// </summary>
+public sealed record AnimationEventSoundAsset(
+    Guid SoundAssetId,
+    float Volume = 1f,
+    string BoneName = "",
+    bool Follow = false,
+    string Group = "");
 
 public static class AnimationClipAssetJsonSerializer
 {
@@ -119,7 +134,7 @@ public static class AnimationClipAssetJsonSerializer
             {
                 if (eventsNode[index] is JObject eventNode)
                 {
-                    animationClipAsset.Events.Add(LoadEvent(eventNode));
+                    animationClipAsset.Events.Add(LoadEvent(eventNode, animationClipAsset.Name));
                 }
             }
         }
@@ -275,8 +290,15 @@ public static class AnimationClipAssetJsonSerializer
         return AnimationEventAssetJsonSerializer.Save(animationEvent);
     }
 
-    private static AnimationEventAsset LoadEvent(JObject node)
+    private static AnimationEventAsset LoadEvent(JObject node, string clipName)
     {
-        return AnimationEventAssetJsonSerializer.Load(node);
+        try
+        {
+            return AnimationEventAssetJsonSerializer.Load(node);
+        }
+        catch (FormatException exception)
+        {
+            throw new FormatException($"Animation clip '{clipName}': {exception.Message}", exception);
+        }
     }
 }

@@ -683,6 +683,42 @@ public sealed class AudioService : IDisposable
         return PlaySoundCore(asset, overrides, owner, true, position);
     }
 
+    /// <summary>
+    /// Loads now, through <see cref="ClipProvider"/>, the audio files <paramref name="asset"/> can play: its main file
+    /// and its variations (ADR-0408). A later <see cref="PlaySound(SoundAsset, in SoundPlaybackOverrides, object)"/>
+    /// then reads no file. The provider keeps the files, as it does for a played sound. Without a provider, for a
+    /// streamed sound or after <see cref="Dispose"/>, nothing is loaded; a file that cannot be loaded is logged by the
+    /// provider.
+    /// </summary>
+    /// <returns>The number of audio files of the asset that are loaded.</returns>
+    public int PreloadSound(SoundAsset asset)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+
+        if (_isDisposed || ClipProvider == null || asset.IsStreaming)
+        {
+            return 0;
+        }
+
+        var loadedCount = PreloadClip(asset.AudioFileAssetId);
+        for (var index = 0; index < asset.VariationAudioFileAssetIds.Count; index++)
+        {
+            loadedCount += PreloadClip(asset.VariationAudioFileAssetIds[index]);
+        }
+
+        return loadedCount;
+    }
+
+    private int PreloadClip(Guid audioFileAssetId)
+    {
+        if (audioFileAssetId == Guid.Empty)
+        {
+            return 0;
+        }
+
+        return ClipProvider.GetClip(audioFileAssetId) is { IsDisposed: false } ? 1 : 0;
+    }
+
     private AudioVoiceHandle PlaySoundCore(SoundAsset asset, in SoundPlaybackOverrides overrides, object owner, bool hasPosition, Vector3 position)
     {
         ArgumentNullException.ThrowIfNull(asset);

@@ -1,6 +1,8 @@
-﻿using CasaEngine.Framework.Animations;
+﻿using CasaEngine.Core.Logging;
+using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Assets.Animations;
+using CasaEngine.Framework.Audio;
 using Newtonsoft.Json.Linq;
 
 namespace CasaEngine.Framework.Rendering.Models;
@@ -17,11 +19,18 @@ public class SkinnedMesh : ObjectBase, IDisposable
     private AssetHandle<SkeletonDefinition> _skeletonHandle;
     private readonly List<AssetHandle<AnimationClip>> _animationClipHandles = new();
 
+    // ADR-0409: the events the .model adds to its clips, and the .sound assets they play, held like the clips.
+    private readonly List<SkinnedMeshClipEventsAsset> _animationEvents = new();
+    private readonly List<AssetHandle<SoundAsset>> _eventSoundHandles = new();
+
     public RiggedModel RiggedModel { get; private set; }
     public Guid RiggedModelAssetId { get; set; } = Guid.Empty;
     public Guid SkeletonAssetId { get; private set; } = Guid.Empty;
     public Guid DefaultAnimationClipAssetId { get; private set; } = Guid.Empty;
     public IReadOnlyList<Guid> AnimationClipAssetIds => _animationClipAssetIds;
+
+    /// <summary>The <c>animation_events</c> of the <c>.model</c>: events added to its clips by name (ADR-0409).</summary>
+    public IReadOnlyList<SkinnedMeshClipEventsAsset> AnimationEvents => _animationEvents;
 
     public void Initialize(AssetContentManager assetContentManager)
     {
@@ -37,6 +46,7 @@ public class SkinnedMesh : ObjectBase, IDisposable
         }
 
         ApplySeparatedAnimationAssets(assetContentManager);
+        ApplyModelAnimationEvents(assetContentManager);
 
         _isInitialized = true;
     }
@@ -59,6 +69,13 @@ public class SkinnedMesh : ObjectBase, IDisposable
         }
 
         _animationClipHandles.Clear();
+
+        for (var index = 0; index < _eventSoundHandles.Count; index++)
+        {
+            _eventSoundHandles[index].Dispose();
+        }
+
+        _eventSoundHandles.Clear();
     }
 
     public override void Load(JObject element)
@@ -77,6 +94,9 @@ public class SkinnedMesh : ObjectBase, IDisposable
         {
             _animationClipAssetIds.Add(skinnedMeshAsset.AnimationClipAssetIds[clipIndex]);
         }
+
+        _animationEvents.Clear();
+        _animationEvents.AddRange(skinnedMeshAsset.AnimationEvents);
     }
 
     private bool _isInitialized;
@@ -114,6 +134,126 @@ public class SkinnedMesh : ObjectBase, IDisposable
         {
             RiggedModel.OverrideRuntimeAnimationAssets(skeletonDefinition, animationClips);
         }
+    }
+
+    /// <summary>
+    /// ADR-0409: adds the <c>animation_events</c> of the model to its clips, glTF or separated, by name. The added events
+    /// follow the own events of the clip at the same time. A clip name the model lacks, or an invalid event sound, is
+    /// logged with the model and the clip, and the other clips still get their events. The clips are shared by every
+    /// model of the same geometry (<see cref="RiggedModel"/>): a clip keeps the events of the last model only.
+    /// </summary>
+    private void ApplyModelAnimationEvents(AssetContentManager assetContentManager)
+    {
+        if (_animationEvents.Count == 0 || RiggedModel?.SkeletonDefinition == null)
+        {
+            return;
+        }
+
+        var clips = new List<AnimationClip>(RiggedModel.AnimationClips.Count);
+        for (var clipIndex = 0; clipIndex < RiggedModel.AnimationClips.Count; clipIndex++)
+        {
+            var clip = RiggedModel.AnimationClips[clipIndex];
+            clips.Add(clip.ModelEventsSource ?? clip);
+        }
+
+        var soundAssets = new Dictionary<Guid, SoundAsset>();
+        var changed = false;
+        for (var entryIndex = 0; entryIndex < _animationEvents.Count; entryIndex++)
+        {
+            var clipEvents = _animationEvents[entryIndex];
+            var clipIndex = FindClip(clips, clipEvents.ClipName);
+            if (clipIndex < 0)
+            {
+                Logs.WriteError($"[SkinnedMesh] Model '{Name}': key 'animation_events' names clip '{clipEvents.ClipName}', which the model does not have.");
+                continue;
+            }
+
+            try
+            {
+                var source = clips[clipIndex];
+                var eventTrack = MergeEvents(source, clipEvents, id => ResolveEventSound(assetContentManager, soundAssets, id, clipEvents.ClipName));
+                clips[clipIndex] = source.WithModelEvents(eventTrack, source);
+                changed = true;
+            }
+            catch (Exception exception) when (exception is InvalidOperationException or ArgumentException)
+            {
+                // ArgumentException: an empty event name or a negative time, refused by the event track.
+                Logs.WriteError($"[SkinnedMesh] Model '{Name}', clip '{clipEvents.ClipName}': the events of key 'animation_events' are not added. {exception.Message}");
+            }
+        }
+
+        if (changed)
+        {
+            RiggedModel.OverrideRuntimeAnimationAssets(RiggedModel.SkeletonDefinition, clips);
+        }
+    }
+
+    private static int FindClip(List<AnimationClip> clips, string clipName)
+    {
+        for (var clipIndex = 0; clipIndex < clips.Count; clipIndex++)
+        {
+            if (string.Equals(clips[clipIndex].Name, clipName, StringComparison.Ordinal))
+            {
+                return clipIndex;
+            }
+        }
+
+        return -1;
+    }
+
+    private static AnimationEventTrack MergeEvents(AnimationClip clip, SkinnedMeshClipEventsAsset clipEvents, Func<Guid, SoundAsset> soundAssetResolver)
+    {
+        var added = new List<AnimationEventKeyframe>(clipEvents.Events.Count);
+        for (var eventIndex = 0; eventIndex < clipEvents.Events.Count; eventIndex++)
+        {
+            added.Add(AnimationAssetDataConverter.CreateEventKeyframe(clipEvents.Events[eventIndex], clip.Skeleton, clip.Name, soundAssetResolver));
+        }
+
+        // Stable: the added events keep their order among themselves, after the own events of the clip at the same time.
+        var addedInOrder = added.OrderBy(keyframe => keyframe.TimeSeconds).ToList();
+        var ownCount = clip.EventTrack?.Count ?? 0;
+        var merged = new List<AnimationEventKeyframe>(ownCount + addedInOrder.Count);
+        var addedIndex = 0;
+        for (var ownIndex = 0; ownIndex < ownCount; ownIndex++)
+        {
+            var own = clip.EventTrack!.GetKeyframe(ownIndex);
+            while (addedIndex < addedInOrder.Count && addedInOrder[addedIndex].TimeSeconds < own.TimeSeconds)
+            {
+                merged.Add(addedInOrder[addedIndex++]);
+            }
+
+            merged.Add(own);
+        }
+
+        while (addedIndex < addedInOrder.Count)
+        {
+            merged.Add(addedInOrder[addedIndex++]);
+        }
+
+        return new AnimationEventTrack(merged);
+    }
+
+    private SoundAsset ResolveEventSound(AssetContentManager assetContentManager, Dictionary<Guid, SoundAsset> soundAssets, Guid soundAssetId, string clipName)
+    {
+        if (soundAssets.TryGetValue(soundAssetId, out var soundAsset))
+        {
+            return soundAsset;
+        }
+
+        try
+        {
+            var soundHandle = assetContentManager.Acquire<SoundAsset>(soundAssetId);
+            _eventSoundHandles.Add(soundHandle);
+            soundAsset = soundHandle.Asset;
+        }
+        catch (Exception exception)
+        {
+            Logs.WriteError($"[SkinnedMesh] Model '{Name}', clip '{clipName}': cannot load sound asset '{soundAssetId}', its events play no sound. {exception.Message}");
+            soundAsset = null;
+        }
+
+        soundAssets[soundAssetId] = soundAsset;
+        return soundAsset;
     }
 
     private void AddAnimationClipAsset(

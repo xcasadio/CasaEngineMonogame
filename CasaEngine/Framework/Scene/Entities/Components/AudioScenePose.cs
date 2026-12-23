@@ -1,3 +1,4 @@
+using CasaEngine.Framework.Animations;
 using Microsoft.Xna.Framework;
 using NumericsVector3 = System.Numerics.Vector3;
 
@@ -40,6 +41,17 @@ internal static class AudioScenePose
     {
         var matrix = component.WorldMatrixNoScale;
         return new NumericsVector3(matrix.M41, matrix.M42, matrix.M43);
+    }
+
+    /// <summary>
+    /// World position of the origin of <paramref name="joint"/> in <paramref name="pose"/>, placed by
+    /// <paramref name="meshWorld"/> as the skinned renderer places the mesh: where a sound on a bone plays (ADR-0317,
+    /// ADR-0408). Allocation free.
+    /// </summary>
+    public static NumericsVector3 GetJointWorldPosition(SkeletonPoseModel pose, int joint, Matrix meshWorld)
+    {
+        var world = Vector3.Transform(pose.GetTransform(joint).Translation, meshWorld);
+        return new NumericsVector3(world.X, world.Y, world.Z);
     }
 
     /// <summary>A small box around the pose of the component, so it does not stretch the box of its entity.</summary>

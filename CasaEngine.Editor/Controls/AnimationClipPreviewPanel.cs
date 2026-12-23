@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 
 using CasaEngine.Core.Logging;
@@ -92,6 +94,9 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
     private float _blendWeight = 0.5f;
     private float _lastRootMotionMagnitude;
     private string _lastEventName = string.Empty;
+
+    // ADR-0408: the events of the clip, listed read-only in the Inspector (the file is the place to edit them).
+    private IReadOnlyList<AnimationEventAsset> _clipEvents = Array.Empty<AnimationEventAsset>();
     private int _shownDurationCentiseconds = int.MinValue;
     private int _shownTimeCentiseconds;
     private int _shownRootMotionThousandths;
@@ -313,8 +318,70 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
                 .WithIsEnabled(() => _previewMode == PreviewMode.Blend && _blendReferenceClip != null),
             "Blend Weight");
 
+        AddEventsCategory(builder);
+
         DocumentInspectorSettings.Attach(_inspector, InspectorSettingsKey);
         _inspector.Tree = builder.Build();
+    }
+
+    /// <summary>
+    /// Shows <paramref name="events"/> in the Events category of the Inspector, read-only: one row per event, its time and
+    /// name as the label, its sound (asset, bone, follow, group) as the value. Called by <see cref="LoadAsset"/>.
+    /// </summary>
+    internal void ShowClipEvents(IReadOnlyList<AnimationEventAsset> events)
+    {
+        _clipEvents = events ?? Array.Empty<AnimationEventAsset>();
+        if (_inspector != null)
+        {
+            BuildInspectorTree();
+        }
+    }
+
+    /// <summary>The Events category, present when the clip has events (ADR-0408, D12).</summary>
+    private void AddEventsCategory(InspectorBuilder builder)
+    {
+        if (_clipEvents.Count == 0)
+        {
+            return;
+        }
+
+        var events = builder.Category("events", "Events");
+        for (int index = 0; index < _clipEvents.Count; index++)
+        {
+            AnimationEventAsset animationEvent = _clipEvents[index];
+            string label = string.Create(CultureInfo.InvariantCulture, $"{animationEvent.TimeSeconds:F2} s  {animationEvent.EventName}");
+            string value = DescribeEventSound(animationEvent.Sound);
+            events.Property($"event{index}", new InspectorProperty<string>(() => value), label);
+        }
+    }
+
+    /// <summary>The sound of an event as the Inspector shows it: "No sound", or its asset, then bone, follow and group when set.</summary>
+    internal static string DescribeEventSound(AnimationEventSoundAsset sound)
+    {
+        if (sound == null)
+        {
+            return "No sound";
+        }
+
+        string assetName = AssetCatalog.Get(sound.SoundAssetId)?.Name;
+        string text = string.IsNullOrWhiteSpace(assetName) ? sound.SoundAssetId.ToString("D") : assetName;
+        if (sound.Volume != 1f)
+        {
+            text += string.Create(CultureInfo.InvariantCulture, $", volume {sound.Volume:0.##}");
+        }
+
+        text += string.IsNullOrEmpty(sound.BoneName) ? ", at the root" : $", bone {sound.BoneName}";
+        if (sound.Follow)
+        {
+            text += ", follow";
+        }
+
+        if (!string.IsNullOrEmpty(sound.Group))
+        {
+            text += $", group {sound.Group}";
+        }
+
+        return text;
     }
 
     /// <summary>Writes a playback setting as one entry of the editor history; the same value adds nothing.</summary>
@@ -432,6 +499,7 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         // A value typed but not validated belongs to the clip being replaced.
         _inspector?.CommitPendingEdit();
         _animationClipAsset = animationClipAsset;
+        ShowClipEvents(animationClipAsset.Events);
         _loadedRelativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
         _resolvedPreviewMeshAssetInfo = null;
         ReleaseClipHandles();
