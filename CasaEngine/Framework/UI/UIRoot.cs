@@ -29,6 +29,9 @@ public sealed class UIRoot : IUIViewRuntime
     private readonly UIFontRegistry _fonts;
     private readonly FontStashSharpTextEngine _textEngine;
 
+    // Read every frame for the design resolution of the screens (ADR-0365): the virtual resolution in force may change.
+    private readonly CasaEngineGame _game;
+
     // Null when the project names no UI input mapping: MGUI then reads the keyboard and the gamepad itself.
     private readonly UINavigationInput _navigationInput;
 
@@ -95,6 +98,8 @@ public sealed class UIRoot : IUIViewRuntime
         Desktop.TextEngine = _textEngine;
         BlockPointerWhileSuspended(Desktop);
         ScreenStack = new ScreenStack(this);
+        _game = game;
+        ScreenStack.DesignResolution = GameManager.DesignResolutionOf(game.ActiveVirtualResolution);
 
         // ADR-0036: the bitmap fonts the game holds reach this text engine by reference, now and while it lives.
         _fonts = game.UIFonts;
@@ -163,6 +168,7 @@ public sealed class UIRoot : IUIViewRuntime
             return;
         }
 
+        ScreenStack.DesignResolution = GameManager.DesignResolutionOf(_game.ActiveVirtualResolution);
         RunFrame(Desktop, _navigationInput, ScreenStack, gameTime);
     }
 

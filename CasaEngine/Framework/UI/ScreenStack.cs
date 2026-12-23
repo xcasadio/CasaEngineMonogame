@@ -19,6 +19,13 @@ public sealed class ScreenStack
 
     public ScreenStack(UIRoot root) => _root = root;
 
+    /// <summary>
+    /// The resolution the screens of this view are written at (ADR-0079, ADR-0365), null when the project does not set
+    /// <c>ScaleUI</c>. <see cref="UIRoot"/> sets it from the game; every <see cref="XamlUIScreenBase"/> gets it before its
+    /// window is built and with <see cref="NotifyScreenBounds"/>, and computes its <see cref="XamlUIScreenBase.DesignScale"/> from it.
+    /// </summary>
+    public Point? DesignResolution { get; set; }
+
     /// <summary>Read-only ordered view of the stack (bottom = first, top = last).</summary>
     public IReadOnlyList<IUIScreen> Screens => _screens;
 
@@ -79,6 +86,11 @@ public sealed class ScreenStack
         // Initialize once.
         if (!_screens.Contains(screen))
         {
+            if (screen is XamlUIScreenBase xamlScreen)
+            {
+                xamlScreen.DesignResolution = DesignResolution;
+            }
+
             screen.Initialize(_root);
             foreach (var w in screen.GetWindows())
                 _root.Desktop.Windows.Add(w);
@@ -149,7 +161,7 @@ public sealed class ScreenStack
         {
             if (_screens[i] is XamlUIScreenBase xamlScreen)
             {
-                xamlScreen.NotifyScreenBounds(bounds);
+                xamlScreen.NotifyScreenBounds(bounds, DesignResolution);
             }
         }
     }
