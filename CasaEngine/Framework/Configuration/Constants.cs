@@ -45,6 +45,8 @@ public static class Constants
         public const string CameraTrack = ".cameratrack";
         /// <summary>A collision triangle mesh, binary: the walking surface of a field. See ADR-0166 and ADR-0282.</summary>
         public const string CollisionMesh = ".collisionMesh";
+        /// <summary>A 3D curve through control points, with its free data. See ADR-0391.</summary>
+        public const string Spline = ".spline";
 
         //project
         public const string Project = ".json";

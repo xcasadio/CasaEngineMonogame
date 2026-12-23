@@ -112,7 +112,7 @@ En parallèle : 1.2 et 2.1 ; puis 2.2, 2.3 et 3.1 ; puis 3.2 et 4.1. La tâche 5
 
 ## 3. Asset (lot C)
 
-- [ ] ⏳ 3.1 Ajouter `SplineAsset`, `SplineAssetLoader`, l'extension `.spline` et son enregistrement dans `AssetLoaderRegistry` (design, « Format `.spline` »).
+- [x] ✅ 3.1 Ajouter `SplineAsset`, `SplineAssetLoader`, l'extension `.spline` et son enregistrement dans `AssetLoaderRegistry` (design, « Format `.spline` »).
 
   Validation, `CasaEngine.Tests/Splines/SplineAssetLoadTests.cs` :
   - l'exemple du design se charge avec toutes ses valeurs ; le fichier minimal prend les valeurs par défaut ;
@@ -122,6 +122,8 @@ En parallèle : 1.2 et 2.1 ; puis 2.2, 2.3 et 3.1 ; puis 3.2 et 4.1. La tâche 5
 
   Build moteur et tests Splines verts.
   Commit : `feat(assets): load .spline assets`
+
+  > Validation (2026-12-23) : `dotnet build CasaEngine.MonoGame.sln` : 0 erreur. Tests Splines : 119 réussis sur 119, dont 34 cas de champ invalide.
 
 - [ ] ⏳ 3.2 Écrire l'asset dans `CasaEngine.EditorServices/Splines/EditorSplineAssetJsonWriter.cs`, avec l'écriture exacte des `float` (design, décision 9). Ajouter le cas dans `EditorAssetJsonSerializer` et l'extension dans `AssetPreviewClassifier`.
 
