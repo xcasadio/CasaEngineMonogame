@@ -59,6 +59,15 @@ public sealed class UIScreenPreviewPanel
     private FileSystemWatcher _assetWatcher;
     private FileSystemWatcher _sourceXamlWatcher;
 
+    // ── screen animations (ui_animations) ────────────────────────────────
+    // Read again on every preview window: rebuilding the preview, for any reason, drops the animation playing.
+    private UIScreenPreviewAnimations _animations = UIScreenPreviewAnimations.None;
+    private int _selectedAnimationIndex;
+    private MGStackPanel _animationRow;
+    private MGTextBlock _animationPickText;
+    private MGButton _animationPickButton;
+    private MGButton _animationPlayButton;
+
     // ── drag-to-move / drag-to-resize state ──────────────────────────────
     private DocumentNodeId? _draggingNodeId;
     private ResizeAnchor? _resizeAnchor;   // null = move drag
@@ -250,6 +259,35 @@ public sealed class UIScreenPreviewPanel
         resolutionRow.TryAddChild(exportBtn);
 
         toolbar.TryAddChild(resolutionRow);
+
+        // ── Screen animations: pick one, play it, reset the preview ──────
+        _animationRow = new MGStackPanel(_window, Orientation.Horizontal) { Spacing = 4, Visibility = Visibility.Collapsed };
+        _animationRow.TryAddChild(new MGTextBlock(_window, "Animation:") { VerticalAlignment = VerticalAlignment.Center });
+
+        _animationPickText = new MGTextBlock(_window, string.Empty);
+        _animationPickButton = new MGButton(_window, _ => SelectNextAnimation())
+        {
+            Padding = new Thickness(4, 2, 4, 2),
+        };
+        _animationPickButton.SetContent(_animationPickText);
+        _animationRow.TryAddChild(_animationPickButton);
+
+        _animationPlayButton = new MGButton(_window, _ => PlaySelectedAnimation())
+        {
+            Padding = new Thickness(4, 2, 4, 2),
+            Margin = new Thickness(4, 0, 0, 0),
+        };
+        _animationPlayButton.SetContent(new MGTextBlock(_window, "Play"));
+        _animationRow.TryAddChild(_animationPlayButton);
+
+        var animationResetButton = new MGButton(_window, _ => ResetAnimation())
+        {
+            Padding = new Thickness(4, 2, 4, 2),
+        };
+        animationResetButton.SetContent(new MGTextBlock(_window, "Reset"));
+        _animationRow.TryAddChild(animationResetButton);
+
+        toolbar.TryAddChild(_animationRow);
 
         // ── Coordinate display (Q-03) ─────────────────────────────────────
         _coordinateText = new MGTextBlock(_window, string.Empty)
@@ -507,12 +545,12 @@ public sealed class UIScreenPreviewPanel
     {
         if (string.IsNullOrWhiteSpace(designTimeDataError))
         {
-            _statusText!.Text = baseStatusMessage;
+            _statusText!.Text = baseStatusMessage + AnimationErrorsStatus();
             return;
         }
 
         Logs.WriteWarning($"UIScreen preview design-time data: {designTimeDataError}");
-        _statusText!.Text = $"{baseStatusMessage} Design-time data: {EscapeMarkup(designTimeDataError)}";
+        _statusText!.Text = $"{baseStatusMessage} Design-time data: {EscapeMarkup(designTimeDataError)}{AnimationErrorsStatus()}";
     }
 
     // ─────────────────────────────────────────────────────────────────────
@@ -561,6 +599,7 @@ public sealed class UIScreenPreviewPanel
     /// </summary>
     private void ShowPreviewWindow(MGWindow previewWindow)
     {
+        ReadAnimations(previewWindow);
         previewWindow.IsHitTestVisible = false;
         _shownPreviewWindow = previewWindow;
         _screenCanvas!.TryRemoveAll();
@@ -639,7 +678,7 @@ public sealed class UIScreenPreviewPanel
     {
         if (_statusText != null)
         {
-            _statusText.Text = PreviewLayoutText();
+            _statusText.Text = PreviewLayoutText() + AnimationErrorsStatus();
         }
     }
 
@@ -737,6 +776,11 @@ public sealed class UIScreenPreviewPanel
             {
                 _previewWidth = asset.PreviewResolution.X;
                 _previewHeight = asset.PreviewResolution.Y;
+            }
+
+            if (isNewAsset)
+            {
+                _selectedAnimationIndex = 0;
             }
 
             ConfigureWatchers(assetFilePath, sourceXamlPath);
@@ -839,6 +883,8 @@ public sealed class UIScreenPreviewPanel
 
     private void ShowPreviewError(string title, string message, string sourcePath)
     {
+        DropAnimations();
+
         var errorPanel = new MGStackPanel(_window, Orientation.Vertical)
         {
             Spacing = 8,
@@ -1012,6 +1058,112 @@ public sealed class UIScreenPreviewPanel
         => value
             .Replace("[", "\\[")
             .Replace("]", "\\]");
+
+    // ─────────────────────────────────────────────────────────────────────
+    //  Screen animations (ui_animations)
+    // ─────────────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Stops the animation of the former preview window and reads the shown screen's animations on
+    /// <paramref name="previewWindow"/>. The selection is kept by its position when the screen still has it.
+    /// </summary>
+    private void ReadAnimations(MGWindow previewWindow)
+    {
+        _animations.Stop();
+        _animations = _currentAsset != null && _currentDocument != null
+            ? UIScreenPreviewAnimations.Read(_currentAsset, _currentDocument, previewWindow, _nodeMap)
+            : UIScreenPreviewAnimations.None;
+
+        foreach (string error in _animations.Errors)
+        {
+            Logs.WriteWarning($"UIScreen preview: {error}");
+        }
+
+        if (_selectedAnimationIndex >= _animations.Entries.Count)
+        {
+            _selectedAnimationIndex = 0;
+        }
+
+        RefreshAnimationControls();
+    }
+
+    private void DropAnimations()
+    {
+        _animations.Stop();
+        _animations = UIScreenPreviewAnimations.None;
+        RefreshAnimationControls();
+    }
+
+    /// <summary>The row shows only for a screen that declares animations; Play is offered only for one that was read.</summary>
+    private void RefreshAnimationControls()
+    {
+        if (_animationRow == null)
+        {
+            return;
+        }
+
+        var entries = _animations.Entries;
+        _animationRow.Visibility = entries.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (entries.Count == 0)
+        {
+            _animationPickText.Text = string.Empty;
+            _animationPlayButton.IsEnabled = false;
+            return;
+        }
+
+        var entry = entries[_selectedAnimationIndex];
+        string label = EscapeMarkup(entry.Name ?? string.Empty);
+        _animationPickText.Text = entry.CanPlay ? label : $"[c=Orange]{label} (invalid)[/c]";
+        _animationPickButton.IsEnabled = entries.Count > 1;
+        _animationPlayButton.IsEnabled = entry.CanPlay;
+    }
+
+    /// <summary>The refused animations, each named, as a suffix of the status line; empty when every one was read.</summary>
+    private string AnimationErrorsStatus()
+    {
+        string errors = string.Join(" ", _animations.Errors);
+        return errors.Length == 0 ? string.Empty : $" {EscapeMarkup(errors)}";
+    }
+
+    private void SelectNextAnimation()
+    {
+        int count = _animations.Entries.Count;
+        if (count == 0)
+        {
+            return;
+        }
+
+        _selectedAnimationIndex = (_selectedAnimationIndex + 1) % count;
+        RefreshAnimationControls();
+    }
+
+    /// <summary>Plays the selected animation on the editor desktop, whose clock advances with the elapsed time. Its
+    /// completed command is never run.</summary>
+    private void PlaySelectedAnimation()
+    {
+        var entries = _animations.Entries;
+        if (_selectedAnimationIndex < entries.Count && entries[_selectedAnimationIndex].CanPlay)
+        {
+            _animations.Play(_selectedAnimationIndex);
+        }
+    }
+
+    /// <summary>Rebuilds the preview from the document, as after an edit: the elements show the document's values.</summary>
+    private void ResetAnimation() => RefreshPreviewOnly();
+
+    /// <summary>The animations read on the shown preview window, for the tests.</summary>
+    internal UIScreenPreviewAnimations AnimationsForTests => _animations;
+
+    /// <summary>Whether the animation row shows, and whether Play is offered, for the tests.</summary>
+    internal (bool RowVisible, bool CanPlay) AnimationControlsForTests
+        => (_animationRow?.Visibility == Visibility.Visible, _animationPlayButton?.IsEnabled == true);
+
+    /// <summary>Test hooks for the animation buttons.</summary>
+    internal void SelectNextAnimationForTests() => SelectNextAnimation();
+
+    internal void PlaySelectedAnimationForTests() => PlaySelectedAnimation();
+
+    internal void ResetAnimationForTests() => ResetAnimation();
 
     // ─────────────────────────────────────────────────────────────────────
     //  Resolution preset

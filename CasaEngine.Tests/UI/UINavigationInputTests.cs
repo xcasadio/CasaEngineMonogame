@@ -819,6 +819,137 @@ public sealed class UINavigationInputTests
     }
 
     [Fact]
+    public void AnEntryOfTheMapping_IsFound_NavigationOrNot()
+    {
+        var mapping = Mapping();
+        mapping.Buttons.Add(Entry("start", new KeyButton(Keys.Enter)));
+        var navigation = new UINavigationInput(_desktop, mapping);
+
+        Assert.True(navigation.HasEntry("Submit"));
+        Assert.True(navigation.HasEntry("start"));
+        Assert.False(navigation.HasEntry("Start"));
+        Assert.False(navigation.HasEntry("missing"));
+        Assert.False(navigation.HasEntry(""));
+        Assert.False(navigation.WasEntryPressed("missing"));
+    }
+
+    [Fact]
+    public void IsNavigationEntryName_IsTrueForAUIAction_AndFalseForAnythingElse()
+    {
+        Assert.True(UINavigationInput.IsNavigationEntryName("Submit"));
+        Assert.True(UINavigationInput.IsNavigationEntryName("NavigateDown"));
+        Assert.False(UINavigationInput.IsNavigationEntryName("start"));
+        Assert.False(UINavigationInput.IsNavigationEntryName("submit"));
+        Assert.False(UINavigationInput.IsNavigationEntryName("Pause"));
+        Assert.False(UINavigationInput.IsNavigationEntryName("0"));
+        Assert.False(UINavigationInput.IsNavigationEntryName(""));
+        Assert.False(UINavigationInput.IsNavigationEntryName(null!));
+    }
+
+    [Fact]
+    public void ANamedEntry_IsPressedOnItsEdgeOnly_NotWhileHeld_NorOnRepeat()
+    {
+        var mapping = Mapping(initialDelayMs: 10, intervalMs: 10);
+        mapping.Buttons.Add(Entry("start", new KeyButton(Keys.Enter), new KeyButton(Buttons.Start)));
+        var navigation = Ready(mapping);
+        Assert.False(navigation.WasEntryPressed("start"));
+
+        _keys.Add(Keys.Enter);
+        Step(navigation);
+        Assert.True(navigation.WasEntryPressed("start"));
+
+        for (int i = 0; i < 5; i++)
+        {
+            Step(navigation, 50);
+            Assert.False(navigation.WasEntryPressed("start"));
+        }
+
+        _keys.Clear();
+        Step(navigation);
+        Assert.False(navigation.WasEntryPressed("start"));
+
+        _pad.Add(Buttons.Start);
+        Step(navigation);
+        Assert.True(navigation.WasEntryPressed("start"));
+        Step(navigation);
+        Assert.False(navigation.WasEntryPressed("start"));
+    }
+
+    [Fact]
+    public void ANavigationEntry_IsPressedOnItsEdgeToo()
+    {
+        var navigation = Ready(Mapping());
+
+        _keys.Add(Keys.Z);
+        Step(navigation);
+        Assert.True(navigation.WasEntryPressed("Submit"));
+        Step(navigation);
+        Assert.False(navigation.WasEntryPressed("Submit"));
+    }
+
+    [Fact]
+    public void ANamedEntryHeldWhenTheInputIsBuilt_GivesNothing_UntilItIsReleasedAndPressedAgain()
+    {
+        var mapping = Mapping();
+        mapping.Buttons.Add(Entry("start", new KeyButton(Keys.Enter)));
+        _keys.Add(Keys.Enter);
+        var navigation = new UINavigationInput(_desktop, mapping);
+
+        for (int i = 0; i < 3; i++)
+        {
+            Step(navigation);
+            Assert.False(navigation.WasEntryPressed("start"));
+        }
+
+        _keys.Clear();
+        Step(navigation);
+        Assert.False(navigation.WasEntryPressed("start"));
+
+        _keys.Add(Keys.Enter);
+        Step(navigation);
+        Assert.True(navigation.WasEntryPressed("start"));
+    }
+
+    [Fact]
+    public void AGameplayEntry_IsReadAsAnEntry_ButNeverNavigates()
+    {
+        var mapping = Mapping();
+        mapping.Buttons.Add(Entry("MoveDown", new KeyButton(Keys.S)));
+        var navigation = Ready(mapping);
+
+        _keys.Add(Keys.S);
+        Step(navigation);
+
+        Assert.True(navigation.WasEntryPressed("MoveDown"));
+        Assert.Equal("btnA", Focused());
+        Assert.Equal(0, _commandCount);
+    }
+
+    [Fact]
+    public void UpdateAndWasEntryPressed_AllocateNothing_OverManyFrames()
+    {
+        var mapping = Mapping();
+        mapping.Buttons.Add(Entry("start", new KeyButton(Keys.Enter), new KeyButton(Buttons.Start)));
+        var navigation = Ready(mapping);
+        Step(navigation, 16, throughDevices: true);
+        Step(navigation);
+
+        long before = AllocationWindow.Start();
+        bool any = false;
+        for (int i = 0; i < 1000; i++)
+        {
+            var now = TimeSpan.FromMilliseconds(_nowMs + i * 16);
+            navigation.Update(now, _isHeld);
+            navigation.Update(now);
+            any |= navigation.WasEntryPressed("start");
+            any |= navigation.HasEntry("start");
+        }
+
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.True(any);
+    }
+
+    [Fact]
     public void AFrameWithNothingNew_AllocatesNothing()
     {
         var navigation = Ready(Mapping());

@@ -127,6 +127,27 @@
         "mouse_button": "LeftButton",
         "input_device": "GamePad"
       }
+    },
+    {
+      "id": "d3321110-2361-4d84-8e6e-9b5c2be0f41c",
+      "name": "start",
+      "game_pad_number": "One",
+      "button_behavior": "DigitalInput",
+      "analog_axis": "MouseX",
+      "invert": false,
+      "dead_zone": 0.75,
+      "key_button": {
+        "key": "S",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "Keyboard"
+      },
+      "alternative_key_button": {
+        "key": "None",
+        "game_pad_button": "Start",
+        "mouse_button": "LeftButton",
+        "input_device": "GamePad"
+      }
     }
   ],
   "repeat_initial_delay_ms": 300,
