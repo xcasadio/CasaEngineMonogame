@@ -127,6 +127,15 @@ Documents : « Docs » donne les pages à corriger dans le même commit, avec le
 
 - [ ] ⏳ 5.1 Valider l'ensemble : les deux builds, la suite par groupes sous le chien de garde (`bash Tools/test-resources/run-test-groups.sh`, aucun autre `testhost` en cours), `openspec validate --all`, `bash Tools/check-docs.sh --strict`. Faire relire le code par un agent `general-purpose` sur opus et les documents par `doc-verifier`. Noter les sorties et les verdicts sous la tâche. Commit : `docs(openspec): record the validation of the editor data loss fixes`.
 
+  Sorties du 2026-12-23 sur `d18aec37e` (lots A à D réunis et les deux corrections de la troisième relecture), avant la relecture finale :
+
+  - Builds de `CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln` : 0 erreur.
+  - Tests ciblés hors `Graphics` (`Editor`, `EditorServices`, `ScreenEditor`, `Core`, `ContentBrowser`, `Controls`) : 4348/4348.
+  - `openspec validate --all` : 13 passés, 0 échec. `check-docs.sh --strict` : 0 violation.
+  - Suite complète par groupes sous le chien de garde, un seul passage, aucun autre `testhost` au départ, tests graphiques compris : 15370 réussis, 0 échec, 0 ignoré, 37 groupes en `exit=0`. Pics : 18 objets USER, 17 GDI, aucune action du chien de garde. Le script rend 1 parce que le groupe `Diagnostics` est vide : ce dossier ne contient que le framework de test, sans aucun test.
+  - Essais dans l'éditeur, sur une copie de `TimedScreenSample`, par la CLI `casa-editor` : `project.save` avec un écran en conflit refusé en nommant l'écran, fichier externe intact ; même refus avec un `.xaml` verrouillé ; monde en lecture seule, enregistrement en échec, fichier intact, éditeur vivant ; changement externe sur un écran modifié à distance, modification gardée et avertissement. Constat : « Project saved » est journalisé même quand un écran ou un monde a échoué (défaut D1 de l'audit du shell, hors chantier).
+  - Non faits ici : les gestes à l'écran (recette de l'auteur, voir « Workflow follow-up ») et la relecture finale du code et des documents.
+
 ## Exécution en parallèle
 
 Demande de l'auteur du 2026-12-23. Règles communes :
