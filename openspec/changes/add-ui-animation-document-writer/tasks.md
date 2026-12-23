@@ -19,7 +19,8 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 
 ## 2. CasaEngine
 
-- [ ] ⏳ 2.1 Test de bout en bout dans `CasaEngine.Tests` : un écran de test dont l'entrée de `ui_animations` est écrite par la nouvelle surcharge (puis `JObject.Parse`) se charge par `DataDrivenScreen`, et `play_animation` déplace l'élément nommé à la position attendue après la durée donnée. Contrôle négatif : un nom d'élément que le XAML ne déclare pas fait échouer le chargement. Validation : le test passe, la suite complète de `CasaEngine.Tests` aussi.
+- [x] ✅ 2.1 Test de bout en bout dans `CasaEngine.Tests` : un écran de test dont l'entrée de `ui_animations` est écrite par la nouvelle surcharge (puis `JObject.Parse`) se charge par `DataDrivenScreen`, et `play_animation` déplace l'élément nommé à la position attendue après la durée donnée. Contrôle négatif : un nom d'élément que le XAML ne déclare pas fait échouer le chargement. Validation : le test passe, la suite complète de `CasaEngine.Tests` aussi.
+  - Fait : les deux tests passent, dont le nom non déclaré refusé au chargement. Suite complète de `CasaEngine.Tests` en trois lots complémentaires par espace de noms, sans échec ( tests, ignorés compris).
 - [ ] ⏳ 2.2 Documenter dans `docs/engine/data-driven-screens.md` l'écriture d'une entrée de `ui_animations` depuis un outil (extrait de quelques lignes, renvoi à l'ADR MGUI), et synchroniser l'index de la doc s'il le faut. Validation : `Tools/check-docs.sh --strict` sur les fichiers changés, ou à défaut le contrôle ciblé des mêmes règles, noté sous la tâche.
 
 ## Workflow follow-up
