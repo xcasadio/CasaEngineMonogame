@@ -21,5 +21,6 @@
 
 - Audits under `docs/audits/` are read-only and keep their wording.
 - Identifiers of the engine code and tests (test names, fixture files), comments of the engine code, and file names of this repository are not renamed by this rule; a document may still cite them as they are. Renaming them is separate work.
+- The rule covers every project that uses the engine from its own repository, whatever its genre. Branch names recorded in this repository's history are kept like file names.
 - A citation of a public third-party source of knowledge, such as a public decompilation from which a format was understood, is not a consuming project and stays.
 - A consuming project that depends on an engine change links to the engine change from its own repository; the engine side does not link back.
