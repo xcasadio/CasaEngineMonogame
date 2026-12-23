@@ -4,7 +4,10 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 
 Périmètre demandé par l'auteur le 2026-12-23 et transmis par le coordinateur. Tests ciblés seulement, sous le chien de garde ; la validation finale par suite complète est décidée par le coordinateur.
 
-- [ ] ⏳ 1.1 Cause dans le nom affiché d'un test graphique ignoré (design D1, D2), avec ses tests et `docs/architecture/test-resource-safety.md`. Validation : build de `CasaEngine.Tests` ; tests de `MissingDevice` ; périphérique indisponible (`SDL_VIDEODRIVER=dummy`) : la sortie par défaut de `dotnet test` montre la cause, pour un `GpuFact` et un `GpuTheory`, sans échec ; un filtre sans test graphique ne crée toujours aucune fenêtre (objets USER relevés).
+- [x] ✅ 1.1 Cause dans le nom affiché d'un test graphique ignoré (design D1, D2), avec ses tests et `docs/architecture/test-resource-safety.md`. Validation : build de `CasaEngine.Tests` ; tests de `MissingDevice` ; périphérique indisponible (`SDL_VIDEODRIVER=dummy`) : la sortie par défaut de `dotnet test` montre la cause, pour un `GpuFact` et un `GpuTheory`, sans échec ; un filtre sans test graphique ne crée toujours aucune fenêtre (objets USER relevés).
+  - Fait : `MissingDevice` et `GpuTestSkip`, communs aux deux cas de test. `MissingDeviceTests` : 4 réussis, 1 objet USER et 0 objet GDI au maximum pour ce processus, découverte de l'assembly comprise.
+  - Périphérique indisponible (`SDL_VIDEODRIVER=dummy`), sortie par défaut : `UI.Backend` 66 ignorés sur 66, `Particles` 26 sur 26 (théories comprises, une ligne par jeu de données), la cause dans chaque nom, 0 échec. `--list-tests` montre les noms simples. La raison complète est dans le `.trx` et avec `verbosity=detailed`, pas avec `normal`.
+  - Limite : la cause « Windows is out of window objects » n'est vérifiée que par test unitaire, pour ne pas remplir la session de la machine.
 - [ ] ⏳ 1.2 Test de garde de la file de messages (design D3), avec le document. Validation : le test passe ; contrôle négatif : pompe retirée (modification locale non commitée), il échoue, sous le chien de garde.
 - [ ] ⏳ 1.3 Validation d'ensemble : groupe `UI.Backend` sous le chien de garde, build des deux solutions, `openspec validate --all`, contrôle des documents, commit de référence du document.
 
