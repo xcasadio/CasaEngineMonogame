@@ -34,7 +34,7 @@ Living tracker of the documentation of CasaEngine: one row per system, updated i
 | S18 | 2D backdrop layers and screen effects | `backdrop-layers-and-screen-effects` | in use | incomplete | n/a | incomplete | n/a |  | `sprite-rendering` (une exigence) | established | [review](audits/retrodoc-review-backdrop-layers-and-screen-effects.md) | — | — |
 | S19 | Particles | `particles` | in use | incomplete | missing | incomplete | missing |  | — | none | [review](audits/retrodoc-review-particles.md) | — | — |
 | S20 | Audio | `audio` | in use | incomplete | incomplete | missing | missing |  | — | established | [review](audits/retrodoc-review-audio.md) | — | — |
-| S21 | MDEC video | `video-guide` | in use | incomplete | n/a | missing | n/a |  | — | established | — | — | — |
+| S21 | MDEC video | `video-guide` | in use | incomplete | n/a | missing | n/a |  | — | established | [review](audits/retrodoc-review-video-guide.md) | — | — |
 | S22 | Cutscenes | `cutscenes` | in use | incomplete | incomplete | missing | missing |  | `cutscene-actions` | established | — | — | — |
 | S23 | Dialogue and bitmap fonts | `dialogue-and-fonts` | in use | incomplete | n/a | incomplete | n/a |  | — | established | — | — | — |
 | S24 | UI screens | `ui-screens` | partial | incomplete | incomplete | incomplete | missing |  | `screen-editor`, `ui-screen-commands` | none | — | — | part of the API throws `NotImplementedException` (audit, section 6.2) |

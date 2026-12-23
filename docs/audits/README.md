@@ -91,6 +91,7 @@ Les audits sont en lecture seule. Ceux marqués « historique » décrivent un �
 - [retrodoc-review-particles.md](retrodoc-review-particles.md) — revue du système S19, Particules, à `d0599ae28` : 14 défauts de code (1 bloquants, 5 majeurs), 0 imitations PSX établies et 0 hypothèses à confirmer par l'auteur, 5 doublons constatés et 1 candidats.
 - [retrodoc-review-backdrop-layers-and-screen-effects.md](retrodoc-review-backdrop-layers-and-screen-effects.md) — revue du système S18, Couches de fond 2D et effets d'écran, à `9f08ec813` : 11 défauts de code (0 bloquants, 2 majeurs), 6 imitations PSX établies et 3 hypothèses à confirmer par l'auteur, 6 doublons constatés et 2 candidats.
 - [retrodoc-review-audio.md](retrodoc-review-audio.md) — revue du système S20, Audio, à `f422e1ab8` : 12 défauts de code (0 bloquants, 0 majeurs), 8 imitations PSX établies et 0 hypothèses à confirmer par l'auteur, 6 doublons constatés et 1 candidats.
+- [retrodoc-review-video-guide.md](retrodoc-review-video-guide.md) — revue du système S21, Vidéo MDEC, à `6017cfc14` : 4 défauts de code (0 bloquants, 0 majeurs), 5 imitations PSX établies et 0 hypothèses à confirmer par l'auteur, 1 doublons constatés et 1 candidats.
 
 ## Sous-dossiers
 
