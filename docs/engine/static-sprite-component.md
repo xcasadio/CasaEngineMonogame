@@ -83,6 +83,8 @@ A `color` without one of the four keys, with a non-integer or a value outside 0.
 * **Limits.** The flag has no effect on a sprite sorted by a sort key. The order assumes that a smaller Z is farther, as for the cameras that look towards smaller Z; the Z is the one of the world transform, not a depth in the view.
 * **Two resolutions.** In a world of the virtual resolution mode `LayeredIntegerFit` ([ADR-0333](../decisions/0333-a-world-may-draw-its-2d-layers-at-the-virtual-size-and-its-3d-passes-at-native-size.md)) the other sprites are drawn at the virtual size and hide the 3D by depth, while a translucent sprite is drawn after the meshes, at native resolution, so it blends over them (see [rendering-2d-3d-spaces.md](rendering-2d-3d-spaces.md)).
 
+`AnimatedSpriteComponent` has the same `blend_mode` and `translucent`, with the same rules ([animation2d.md](animation2d.md#blending)).
+
 ## Colour scale
 
 [ADR-0171](../decisions/0171-a-static-sprite-scales-its-colour-up-to-twice.md). The renderer multiplies the texture by the sprite colour, and a byte colour stops at 1 per channel, so without the scale a sprite can only darken its texture. `color_scale` lets it brighten up to twice.

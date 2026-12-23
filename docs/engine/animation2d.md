@@ -84,7 +84,7 @@ By default the end of an animation is raised by the real-time update. A game tha
 
 ## Configuration
 
-`AnimatedSpriteComponent` is serialized with six keys of its own, next to the scene component keys (`Load`): `color`, `sprite_effect`, `animations`, a list of animation asset ids, the optional `directional_animations`, a list of sets with one animation per angle around the entity (see [directional-animations.md](directional-animations.md)), the optional `orientation_mode`, which places the sprite in a 3D world or makes it face the camera (absent for `Planar`; see [oriented-sprites.md](oriented-sprites.md#orientation-modes)), and the optional `depth_offset`, which brings it nearer to the camera for the depth test in every mode but `Planar` (absent for 0; see [oriented-sprites.md](oriented-sprites.md#depth-offset)). `CreatePhysicsForEachFrame`, the logical tick rate and the pause flag are not serialized.
+`AnimatedSpriteComponent` is serialized with eight keys of its own, next to the scene component keys (`Load`): `color`, `sprite_effect`, `animations`, a list of animation asset ids, the optional `directional_animations`, a list of sets with one animation per angle around the entity (see [directional-animations.md](directional-animations.md)), the optional `orientation_mode`, which places the sprite in a 3D world or makes it face the camera (absent for `Planar`; see [oriented-sprites.md](oriented-sprites.md#orientation-modes)), and the optional `depth_offset`, which brings it nearer to the camera for the depth test in every mode but `Planar` (absent for 0; see [oriented-sprites.md](oriented-sprites.md#depth-offset)). The optional `blend_mode` and `translucent` choose [how the sprite blends](#blending). `CreatePhysicsForEachFrame`, the logical tick rate and the pause flag are not serialized.
 
 Excerpt of the root component of `Projects/RPGDemo/Entities/animation2d_composed_sample.entity`:
 
@@ -113,6 +113,36 @@ The example entity above adds a `DepthSortable2DComponent` (`render_pass` `YSort
 5. `OnDisable` destroys the collision bodies; `OnEnable` samples them again. `Detach` destroys the bodies and gives back the sprite and animation handles.
 
 `SetCurrentAnimation` (by `Animation2d`, index or name) resets the clip, unless the new animation has the same `Name` as the current one: then it does nothing, or resets only when `forceReset` is true. `SeekCurrentAnimation(time)` moves the time without any event.
+
+## Blending
+
+`AnimatedSpriteComponent` blends with what is behind it as a [static sprite](static-sprite-component.md#translucent-sprites) does ([ADR-0416](../decisions/0416-an-animated-sprite-blends-as-a-static-one.md)). The settings hold for all the parts of the animation, in every orientation mode, and for the directional animations.
+
+| Property | Key | Default | Meaning |
+|---|---|---|---|
+| `BlendMode` | `blend_mode` | `Opaque` | Exact name of `SpriteBlendMode`: `Opaque`, `AlphaBlend`, `Additive`, `Subtractive`. |
+| `Translucent` | `translucent` | `false` | The sprite is drawn after the opaque ones, the farthest first, and tests depth without writing it. |
+
+A flame, a glow or an afterimage needs both:
+
+```csharp
+flame.BlendMode = SpriteBlendMode.Additive;
+flame.Translucent = true;
+```
+
+```json
+"blend_mode": "Additive",
+"translucent": true
+```
+
+- The two settings are independent. `Additive` alone still writes depth, so the sprite can hide an effect drawn later behind it.
+- `AlphaBlend` uses the alpha of the texture and of `Color`. `Additive` and `Subtractive` ignore it: darken `Color` to fade such a sprite out.
+- A mode other than `Opaque` replaces the per-texel semi-transparency of the sprites of the animation ([sprite-psx-semi-transparency.md](sprite-psx-semi-transparency.md)).
+- `Translucent` has no effect on a sprite sorted by a `DepthSortable2DComponent`.
+- The parts blend one after the other: where two additive parts overlap, both are added.
+- A key is written only when it differs from its default. Another value fails the load with an `InvalidDataException` that names the component, the key and the value. In the editor, the Inspector shows both, with undo.
+
+`Projects/OrientedSpriteSample` shows an opaque, an alpha blended and an additive figure in `BlendWorld.world`.
 
 ## C# usage
 
