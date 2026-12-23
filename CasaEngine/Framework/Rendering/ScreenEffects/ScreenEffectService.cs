@@ -27,10 +27,11 @@ public sealed class ScreenEffectService
     private byte _fadeToG;
     private byte _fadeToB;
     private byte _fadeToA;
+    // The ramp in seconds: the elapsed time is kept in double precision and the ramp ends within a microsecond of its
+    // duration (ADR-0392), as a WaitForSeconds of the same duration does.
+    private const double FadeCompletionEpsilon = 0.000001d;
     private float _fadeDuration;
-    private float _fadeElapsed;
-    private int _fadeFrameCount;
-    private int _fadeFrameStep;
+    private double _fadeElapsed;
     private float _coverageFrom = 1f;
     private float _coverageTo = 1f;
 
@@ -62,7 +63,7 @@ public sealed class ScreenEffectService
 
     /// <summary>
     /// A number that changes each time the overlay is set or a ramp is started or cancelled: every call of
-    /// <see cref="StartFade(byte,byte,byte,byte,byte,byte,byte,byte,float,SpriteBlendMode)"/>, <see cref="StartFadeFrames(byte,byte,byte,byte,byte,byte,byte,byte,int,SpriteBlendMode)"/>,
+    /// <see cref="StartFade(byte,byte,byte,byte,byte,byte,byte,byte,float,SpriteBlendMode)"/>,
     /// <see cref="SetOverlay(byte,byte,byte,byte,SpriteBlendMode)"/> and <see cref="Clear"/>, of any overload, increments it
     /// (ADR-0340). A caller that noted it when it started a ramp knows the ramp is still its own while it has not changed:
     /// the ramp is over when <see cref="IsFading"/> is false, or replaced when this number changed.
@@ -91,9 +92,9 @@ public sealed class ScreenEffectService
 
     /// <summary>
     /// Part of the view the overlay covers, from 0 (nothing) to 1 (the whole view, the default),
-    /// anchored to <see cref="WipeEdge"/>. Only the wipe overloads of <see cref="StartFadeFrames(byte,byte,byte,byte,byte,byte,byte,byte,int,SpriteBlendMode,ScreenWipeEdge,float,float)"/>
-    /// and <see cref="StartFade(byte,byte,byte,byte,byte,byte,byte,byte,float,SpriteBlendMode,ScreenWipeEdge,float,float)"/>
-    /// set it below 1; every other way of setting the overlay resets it to 1.
+    /// anchored to <see cref="WipeEdge"/>. Only the wipe overload of
+    /// <see cref="StartFade(byte,byte,byte,byte,byte,byte,byte,byte,float,SpriteBlendMode,ScreenWipeEdge,float,float)"/>
+    /// sets it below 1; every other way of setting the overlay resets it to 1.
     /// </summary>
     public float Coverage { get; private set; } = 1f;
 
@@ -348,7 +349,6 @@ public sealed class ScreenEffectService
         B = fromB;
         A = fromA;
 
-        _fadeFrameCount = 0;
         _fadeFromR = fromR;
         _fadeFromG = fromG;
         _fadeFromB = fromB;
@@ -358,7 +358,7 @@ public sealed class ScreenEffectService
         _fadeToB = toB;
         _fadeToA = toA;
         _fadeDuration = durationSeconds;
-        _fadeElapsed = 0f;
+        _fadeElapsed = 0d;
         _isFading = true;
     }
 
@@ -381,78 +381,7 @@ public sealed class ScreenEffectService
         }
     }
 
-    /// <summary>
-    /// Ramps the overlay colour and opacity from <paramref name="fromR"/>/<paramref name="fromG"/>/
-    /// <paramref name="fromB"/>/<paramref name="fromA"/> to <paramref name="toR"/>/
-    /// <paramref name="toG"/>/<paramref name="toB"/>/<paramref name="toA"/> over
-    /// <paramref name="frames"/> calls of <see cref="Update"/>, whatever the elapsed time they are given.
-    /// The starting colour is the ramp's frame 0 and is only held until the first <see cref="Update"/>;
-    /// the k-th <see cref="Update"/> sets the colour to the starting colour interpolated by k / frames
-    /// (rounded exactly like the seconds ramp), and the <paramref name="frames"/>-th sets the exact
-    /// target and ends the ramp. A count of zero or less applies the target immediately - no ramp is
-    /// started. <see cref="StartFade(byte,byte,byte,byte,byte,byte,byte,byte,float,SpriteBlendMode)"/>,
-    /// <see cref="SetOverlay(byte,byte,byte,byte,SpriteBlendMode)"/> and <see cref="Clear"/> cancel it.
-    /// </summary>
-    [Obsolete("A frame has no fixed duration. Use StartFade with a duration in seconds (frames / rate). See docs/decisions/0341-frame-counted-cutscene-and-fade-apis-are-deprecated.md.")]
-    public void StartFadeFrames(byte fromR, byte fromG, byte fromB, byte fromA, byte toR, byte toG, byte toB, byte toA, int frames, SpriteBlendMode blend)
-    {
-        StartFadeFrames(fromR, fromG, fromB, fromA, toR, toG, toB, toA, frames, blend, ScreenWipeEdge.Left, 1f, 1f);
-    }
-
-    /// <summary>
-    /// The frame ramp of <see cref="StartFadeFrames(byte,byte,byte,byte,byte,byte,byte,byte,int,SpriteBlendMode)"/>,
-    /// with the covered part of the view (<see cref="Coverage"/>) ramped as well, from
-    /// <paramref name="fromCoverage"/> to <paramref name="toCoverage"/>, anchored to <paramref name="edge"/>:
-    /// a wipe. The coverage is interpolated by k / frames like the colour, without rounding, and the
-    /// <paramref name="frames"/>-th <see cref="Update"/> sets the exact target. A count of zero or
-    /// less applies the target coverage immediately.
-    /// </summary>
-    /// <exception cref="ArgumentOutOfRangeException">A coverage is outside 0..1 or NaN, or the edge is not a <see cref="ScreenWipeEdge"/>.</exception>
-    [Obsolete("A frame has no fixed duration. Use the wipe overload of StartFade with a duration in seconds (frames / rate). See docs/decisions/0341-frame-counted-cutscene-and-fade-apis-are-deprecated.md.")]
-    public void StartFadeFrames(byte fromR, byte fromG, byte fromB, byte fromA, byte toR, byte toG, byte toB, byte toA, int frames, SpriteBlendMode blend, ScreenWipeEdge edge, float fromCoverage, float toCoverage)
-    {
-        ValidateWipe(edge, fromCoverage, toCoverage);
-
-        ClearMask();
-        Blend = blend;
-        Active = true;
-        RampSerial++;
-        WipeEdge = edge;
-        _coverageFrom = fromCoverage;
-        _coverageTo = toCoverage;
-
-        if (frames <= 0)
-        {
-            R = toR;
-            G = toG;
-            B = toB;
-            A = toA;
-            Coverage = toCoverage;
-            _isFading = false;
-            return;
-        }
-
-        Coverage = fromCoverage;
-
-        R = fromR;
-        G = fromG;
-        B = fromB;
-        A = fromA;
-
-        _fadeFromR = fromR;
-        _fadeFromG = fromG;
-        _fadeFromB = fromB;
-        _fadeFromA = fromA;
-        _fadeToR = toR;
-        _fadeToG = toG;
-        _fadeToB = toB;
-        _fadeToA = toA;
-        _fadeFrameCount = frames;
-        _fadeFrameStep = 0;
-        _isFading = true;
-    }
-
-    /// <summary>Advances the ramp started by <see cref="StartFade"/> or <see cref="StartFadeFrames"/>, if any. Allocation free.</summary>
+    /// <summary>Advances the ramp started by <see cref="StartFade"/>, if any. Allocation free.</summary>
     public void Update(float elapsedSeconds)
     {
         if (!_isFading)
@@ -460,22 +389,11 @@ public sealed class ScreenEffectService
             return;
         }
 
-        float progress;
-        if (_fadeFrameCount > 0)
-        {
-            _fadeFrameStep++;
-            progress = _fadeFrameStep >= _fadeFrameCount
-                ? 1f
-                : _fadeFrameStep / (float)_fadeFrameCount;
-        }
-        else
-        {
-            _fadeElapsed += elapsedSeconds;
+        _fadeElapsed += elapsedSeconds;
 
-            progress = _fadeElapsed >= _fadeDuration
-                ? 1f
-                : _fadeElapsed / _fadeDuration;
-        }
+        float progress = _fadeElapsed >= _fadeDuration - FadeCompletionEpsilon
+            ? 1f
+            : (float)(_fadeElapsed / _fadeDuration);
 
         R = Lerp(_fadeFromR, _fadeToR, progress);
         G = Lerp(_fadeFromG, _fadeToG, progress);

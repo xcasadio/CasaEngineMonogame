@@ -42,10 +42,28 @@ public static class CutsceneAssetJsonSerializer
         ArgumentNullException.ThrowIfNull(asset);
         ArgumentNullException.ThrowIfNull(node);
 
-        int version = node["version"]?.GetInt32() ?? CutsceneAsset.CurrentVersion;
+        // A file without a version is a version 1 file; a version 1 file is upgraded to seconds before it is read (ADR-0392).
+        int version = CutsceneAssetUpgrader.ReadVersion(node);
         if (!CanMigrate(version))
         {
-            throw new InvalidOperationException($"Cutscene asset version {version} is newer than supported version {CutsceneAsset.CurrentVersion}.");
+            throw new InvalidOperationException(version > CutsceneAsset.CurrentVersion
+                ? $"Cutscene asset version {version} is newer than supported version {CutsceneAsset.CurrentVersion}."
+                : $"Cutscene asset version {version} is invalid (the first version is 1).");
+        }
+
+        asset.UpgradedFrom = null;
+        asset.UpgradeReport = null;
+        asset.FramesPerSecondError = null;
+        if (version < CutsceneAsset.CurrentVersion)
+        {
+            node = CutsceneAssetUpgrader.Upgrade(node, out CutsceneUpgradeReport report);
+            asset.UpgradedFrom = version;
+            asset.UpgradeReport = report;
+            asset.FramesPerSecondError = report.RateError;
+        }
+        else if (node[CutsceneAssetUpgrader.FramesPerSecondKey] != null)
+        {
+            asset.FramesPerSecondError = $"{CutsceneAssetUpgrader.FramesPerSecondKey} is read only in a version 1 file, to declare the rate of its frames; a version {CutsceneAsset.CurrentVersion} file is in seconds.";
         }
 
         asset.Version = CutsceneAsset.CurrentVersion;
@@ -216,59 +234,6 @@ public static class CutsceneAssetJsonSerializer
 
             case FadeScreenCutsceneActionData fadeScreenAction:
                 SaveFadeScreen(fadeScreenAction, node);
-                break;
-
-#pragma warning disable CS0618 // ADR-0341: the engine still reads, writes and runs the deprecated frame actions.
-            case WaitFramesCutsceneActionData waitFramesAction:
-                if (waitFramesAction.Frames is { } waitFrames)
-                {
-                    node["frames"] = waitFrames;
-                }
-
-                break;
-
-            case FadeScreenFramesCutsceneActionData fadeFramesAction:
-#pragma warning restore CS0618
-                if (fadeFramesAction.From is { } from)
-                {
-                    node["from"] = SaveColor(from);
-                }
-
-                if (fadeFramesAction.To is { } to)
-                {
-                    node["to"] = SaveColor(to);
-                }
-
-                if (fadeFramesAction.Frames is { } fadeFrames)
-                {
-                    node["frames"] = fadeFrames;
-                }
-
-                if (fadeFramesAction.Layer is { } layer)
-                {
-                    node["layer"] = layer.ToString();
-                }
-
-                if (fadeFramesAction.BlendMode is { } blendMode)
-                {
-                    node["blend_mode"] = blendMode.ToString();
-                }
-
-                if (fadeFramesAction.WipeEdge is { } wipeEdge)
-                {
-                    node["wipe_edge"] = wipeEdge.ToString();
-                }
-
-                if (fadeFramesAction.WipeFrom is { } wipeFrom)
-                {
-                    node["wipe_from"] = wipeFrom;
-                }
-
-                if (fadeFramesAction.WipeTo is { } wipeTo)
-                {
-                    node["wipe_to"] = wipeTo;
-                }
-
                 break;
 
             case OpenScreenCutsceneActionData openScreenAction:
@@ -678,8 +643,6 @@ public static class CutsceneAssetJsonSerializer
                 DurationSeconds = node["duration_seconds"]?.GetSingle() ?? 0f,
             },
             CutsceneActionTypes.FadeScreen => LoadFadeScreen(node),
-            CutsceneActionTypes.WaitFrames => LoadWaitFrames(node),
-            CutsceneActionTypes.FadeScreenFrames => LoadFadeScreenFrames(node),
             CutsceneActionTypes.OpenScreen => new OpenScreenCutsceneActionData { Target = ReadTarget(node) },
             CutsceneActionTypes.PlayVideo => new PlayVideoCutsceneActionData { Target = ReadTarget(node) },
             CutsceneActionTypes.ChangeWorld => new ChangeWorldCutsceneActionData { Target = ReadTarget(node) },
@@ -752,8 +715,8 @@ public static class CutsceneAssetJsonSerializer
     }
 
     /// <summary>
-    /// The colour-only keys are read as before; the keys of the explicit form (ADR-0340) are read like those of
-    /// FadeScreenFrames, absent ones staying null.
+    /// The colour-only keys are read as before; the keys of the explicit form (ADR-0340) are read with absent ones staying
+    /// null.
     /// </summary>
     private static FadeScreenCutsceneActionData LoadFadeScreen(JObject node)
     {
@@ -769,6 +732,7 @@ public static class CutsceneAssetJsonSerializer
         action.From = ReadColor(node, "from", action.FormatErrors);
         action.To = ReadColor(node, "to", action.FormatErrors);
         action.Layer = ReadEnum<ScreenEffectLayer>(node, "layer", action.FormatErrors);
+        action.SortOrder = ReadInteger(node, "sort_order", action.FormatErrors);
         action.WipeEdge = ReadEnum<ScreenWipeEdge>(node, "wipe_edge", action.FormatErrors);
         action.WipeFrom = ReadNumber(node, "wipe_from", action.FormatErrors);
         action.WipeTo = ReadNumber(node, "wipe_to", action.FormatErrors);
@@ -806,6 +770,11 @@ public static class CutsceneAssetJsonSerializer
         if (action.Layer is { } layer)
         {
             node["layer"] = layer.ToString();
+        }
+
+        if (action.SortOrder is { } sortOrder)
+        {
+            node["sort_order"] = sortOrder;
         }
 
         if (action.WipeEdge is { } wipeEdge)
@@ -847,29 +816,6 @@ public static class CutsceneAssetJsonSerializer
         {
             node["mask_invert"] = maskInvert;
         }
-    }
-
-#pragma warning disable CS0618 // ADR-0341: the engine still reads, writes and runs the deprecated frame actions.
-    private static WaitFramesCutsceneActionData LoadWaitFrames(JObject node)
-    {
-        var action = new WaitFramesCutsceneActionData();
-        action.Frames = ReadFrames(node, action.FormatErrors);
-        return action;
-    }
-
-    private static FadeScreenFramesCutsceneActionData LoadFadeScreenFrames(JObject node)
-    {
-        var action = new FadeScreenFramesCutsceneActionData();
-#pragma warning restore CS0618
-        action.From = ReadColor(node, "from", action.FormatErrors);
-        action.To = ReadColor(node, "to", action.FormatErrors);
-        action.Frames = ReadFrames(node, action.FormatErrors);
-        action.Layer = ReadEnum<ScreenEffectLayer>(node, "layer", action.FormatErrors);
-        action.BlendMode = ReadEnum<SpriteBlendMode>(node, "blend_mode", action.FormatErrors);
-        action.WipeEdge = ReadEnum<ScreenWipeEdge>(node, "wipe_edge", action.FormatErrors);
-        action.WipeFrom = ReadNumber(node, "wipe_from", action.FormatErrors);
-        action.WipeTo = ReadNumber(node, "wipe_to", action.FormatErrors);
-        return action;
     }
 
     private static ShowSpriteCutsceneActionData LoadShowSprite(JObject node)
@@ -1406,7 +1352,7 @@ public static class CutsceneAssetJsonSerializer
     }
 
     /// <summary>A number, integer or decimal.</summary>
-    private static float? ReadNumber(JObject node, string key, Dictionary<string, string> errors)
+    internal static float? ReadNumber(JObject node, string key, Dictionary<string, string> errors)
     {
         if (node[key] is not { } value)
         {
@@ -1433,12 +1379,8 @@ public static class CutsceneAssetJsonSerializer
     private static string ReadTarget(JObject node)
         => node["target"] is { Type: JTokenType.String } value ? value.GetString() : null;
 
-    /// <summary>An integer. A negative one is kept, the validator refuses it.</summary>
-    private static int? ReadFrames(JObject node, Dictionary<string, string> errors)
-        => ReadInteger(node, "frames", errors);
-
     /// <summary>An integer, not a decimal number. A negative one is kept, the validator refuses it.</summary>
-    private static int? ReadInteger(JObject node, string key, Dictionary<string, string> errors)
+    internal static int? ReadInteger(JObject node, string key, Dictionary<string, string> errors)
     {
         if (node[key] is not { } value)
         {
@@ -1455,7 +1397,7 @@ public static class CutsceneAssetJsonSerializer
     }
 
     /// <summary>An exact name of the enum: a number parses as an enum too.</summary>
-    private static TEnum? ReadEnum<TEnum>(JObject node, string key, Dictionary<string, string> errors)
+    internal static TEnum? ReadEnum<TEnum>(JObject node, string key, Dictionary<string, string> errors)
         where TEnum : struct, Enum
     {
         if (node[key] is not { } value)
@@ -1473,7 +1415,7 @@ public static class CutsceneAssetJsonSerializer
     }
 
     /// <summary><c>[r, g, b]</c>, opaque, or <c>[r, g, b, a]</c>, each an integer from 0 to 255.</summary>
-    private static Color? ReadColor(JObject node, string key, Dictionary<string, string> errors)
+    internal static Color? ReadColor(JObject node, string key, Dictionary<string, string> errors)
     {
         if (node[key] is not { } value)
         {

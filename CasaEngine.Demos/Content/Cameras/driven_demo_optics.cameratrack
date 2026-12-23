@@ -1,10 +1,12 @@
 {
-  "frame_rate": { "numerator": 15, "denominator": 1 },
+  "version": 2,
+  "frame_rate": {"numerator":15,"denominator":1},
   "interpolation": "hermite",
+  "duration_seconds": 4.866666666666666,
   "keys": [
-    { "frame": 0, "position": [0.0, 1.15, 7.2], "rotation": [0, 0, 0, 1], "field_of_view": 0.9, "near_plane": 0.3, "far_plane": 18.0 },
-    { "frame": 24, "position": [0.3, 1.15, 7.2], "rotation": [0, 0, 0, 1], "field_of_view": 0.55, "near_plane": 1.1, "far_plane": 7.5 },
-    { "frame": 48, "position": [-0.3, 1.15, 7.2], "rotation": [0, 0, 0, 1], "field_of_view": 1.1, "near_plane": 0.5, "far_plane": 15.0 },
-    { "frame": 72, "position": [0.0, 1.15, 7.2], "rotation": [0, 0, 0, 1], "field_of_view": 0.9, "near_plane": 0.3, "far_plane": 18.0 }
+    {"time_seconds":0.0,"position":[0.0,1.15,7.2],"rotation":[0,0,0,1],"field_of_view":0.9,"near_plane":0.3,"far_plane":18.0},
+    {"time_seconds":1.6,"position":[0.3,1.15,7.2],"rotation":[0,0,0,1],"field_of_view":0.55,"near_plane":1.1,"far_plane":7.5},
+    {"time_seconds":3.2,"position":[-0.3,1.15,7.2],"rotation":[0,0,0,1],"field_of_view":1.1,"near_plane":0.5,"far_plane":15.0},
+    {"time_seconds":4.8,"position":[0.0,1.15,7.2],"rotation":[0,0,0,1],"field_of_view":0.9,"near_plane":0.3,"far_plane":18.0}
   ]
 }

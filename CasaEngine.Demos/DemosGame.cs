@@ -248,6 +248,8 @@ public class DemosGame : CasaEngineGame
         AddDemo(new EffectAssetDemo(), ThemeRendering);
         AddDemo(new BackgroundLayerDemo(), ThemeRendering);
         AddDemo(new ScreenEffectCoverageDemo(), ThemeEngineValidation);
+        // Registered last for the same reason; the main screen shows it in its theme.
+        AddDemo(new CameraOccluderDemo(), ThemeRendering);
 
         _mainMenuEntries = new MainMenuScreen.Entry[_demos.Count];
         for (int i = 0; i < _demos.Count; i++)

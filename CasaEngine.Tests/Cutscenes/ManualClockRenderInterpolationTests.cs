@@ -193,7 +193,7 @@ public sealed class ManualClockRenderInterpolationTests
                 Actions =
                 {
                     new PlayClipCutsceneActionData { EntityName = "Actor", Clip = "Period", Loop = true, Speed = 0.5f, Wait = PlayClipWait.None },
-                    new WaitFramesCutsceneActionData { Frames = 20 },
+                    new WaitCutsceneActionData { Seconds = 20f / Rate },
                 },
             },
         });
@@ -575,7 +575,7 @@ public sealed class ManualClockRenderInterpolationTests
         director.ActionEnded += (in CutsceneActionNotification n) => trace.Add($"ended@{step}");
         var play = new PlayClipCutsceneActionData { EntityName = "Actor", Clip = clip, Loop = loop, StartSeconds = start, Speed = speed, Wait = loop ? PlayClipWait.None : PlayClipWait.End };
         CutsceneActionData root = loop
-            ? new SequenceCutsceneActionData { Actions = { play, new WaitFramesCutsceneActionData { Frames = 12 } } }
+            ? new SequenceCutsceneActionData { Actions = { play, new WaitCutsceneActionData { Seconds = 12f / Rate } } }
             : play;
         director.Play(new CutsceneAsset { Name = clip, RootAction = root });
 

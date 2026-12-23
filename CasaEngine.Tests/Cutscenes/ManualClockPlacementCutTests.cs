@@ -357,12 +357,12 @@ public sealed class ManualClockPlacementCutTests
                 {
                     new PlayClipCutsceneActionData { EntityName = "$first", Clip = "Idle", Loop = true, Wait = PlayClipWait.None },
                     new PlayClipCutsceneActionData { EntityName = "$second", Clip = "Idle", Loop = true, Wait = PlayClipWait.None },
-                    new WaitFramesCutsceneActionData { Frames = 2 },
+                    new WaitCutsceneActionData { Seconds = 2f / Rate },
                     new MoveByCutsceneActionData { EntityName = "$first", Offset = new Vector3(3f, 0f, 0f) },
                     new MoveByCutsceneActionData { EntityName = "$second", Offset = new Vector3(3f, 0f, 0f) },
                     new PlayClipCutsceneActionData { EntityName = "$first", Clip = "Back", Loop = true, Wait = PlayClipWait.None },
                     new PlayClipCutsceneActionData { EntityName = "$second", Clip = "Walk", Wait = PlayClipWait.None },
-                    new WaitFramesCutsceneActionData { Frames = 2 },
+                    new WaitCutsceneActionData { Seconds = 2f / Rate },
                 },
             },
         };
@@ -422,11 +422,11 @@ public sealed class ManualClockPlacementCutTests
                 {
                     new PlayClipCutsceneActionData { EntityName = "$first", Clip = "Idle", Loop = true, Wait = PlayClipWait.None },
                     new PlayClipCutsceneActionData { EntityName = "$second", Clip = "Walk", Wait = PlayClipWait.None },
-                    new WaitFramesCutsceneActionData { Frames = 2 },
+                    new WaitCutsceneActionData { Seconds = 2f / Rate },
                     new MoveByCutsceneActionData { EntityName = "$first", Offset = new Vector3(3f, 0f, 0f) },
                     new MoveByCutsceneActionData { EntityName = "$second", Offset = new Vector3(3f, 0f, 0f) },
                     new PlayClipCutsceneActionData { EntityName = "$first", Clip = "Back", Loop = true, Wait = PlayClipWait.None },
-                    new WaitFramesCutsceneActionData { Frames = 2 },
+                    new WaitCutsceneActionData { Seconds = 2f / Rate },
                 },
             },
         };
@@ -820,7 +820,7 @@ public sealed class ManualClockPlacementCutTests
         if (restorePosition)
         {
             // The move ends with its exact value on a step of its own, before the step of the placement.
-            sequence.Actions.Add(new WaitFramesCutsceneActionData { Frames = 1 });
+            sequence.Actions.Add(new WaitCutsceneActionData { Seconds = 1f / Rate });
         }
 
         if (resetFirst)
@@ -868,7 +868,7 @@ public sealed class ManualClockPlacementCutTests
             sequence.Actions.Add(new PlayClipCutsceneActionData { EntityName = "$actor", Clip = placement == "MoveBy" ? "Walk" : "Idle", Loop = placement != "MoveBy", Wait = PlayClipWait.None });
         }
 
-        sequence.Actions.Add(new WaitFramesCutsceneActionData { Frames = 3 });
+        sequence.Actions.Add(new WaitCutsceneActionData { Seconds = 3f / Rate });
         return sequence;
     }
 

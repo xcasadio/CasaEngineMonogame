@@ -2,8 +2,6 @@ using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Rendering.ScreenEffects;
 using Xunit;
 
-#pragma warning disable CS0618 // The tests of StartFadeFrames prove the deprecated frame ramps (ADR-0341), which keep their behaviour until they are removed.
-
 namespace CasaEngine.Tests.Rendering.ScreenEffects;
 
 /// <summary>
@@ -311,211 +309,22 @@ public class ScreenEffectServiceTests
         Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
     }
 
-    private static byte Expected(byte from, byte to, int k, int n)
-    {
-        return (byte)Math.Clamp(MathF.Round(from + ((to - from) * (k / (float)n))), 0f, 255f);
-    }
-
-    [Theory]
-    [InlineData(0f)]
-    [InlineData(10f)]
-    public void StartFadeFrames_ReachesEachValueAndTheExactTarget_WhateverTheElapsedTime(float elapsed)
-    {
-        const int n = 4;
-        var service = new ScreenEffectService();
-
-        service.StartFadeFrames(0, 0, 0, 255, 0, 0, 0, 0, n, SpriteBlendMode.AlphaBlend);
-
-        Assert.True(service.Active);
-        Assert.True(service.IsFading);
-        Assert.Equal(255, service.A);
-        for (var k = 1; k <= n; k++)
-        {
-            service.Update(elapsed);
-            Assert.Equal(Expected(255, 0, k, n), service.A);
-            Assert.Equal(k < n, service.IsFading);
-        }
-
-        Assert.Equal(0, service.A);
-        Assert.Equal(SpriteBlendMode.AlphaBlend, service.Blend);
-    }
-
-    [Fact]
-    public void StartFadeFrames_InterpolatesEveryChannelLikeTheSecondsRamp()
-    {
-        const int n = 7;
-        var service = new ScreenEffectService();
-
-        service.StartFadeFrames(10, 200, 30, 5, 250, 20, 31, 255, n, SpriteBlendMode.Additive);
-
-        for (var k = 1; k <= n; k++)
-        {
-            service.Update(0.016f);
-            Assert.Equal(Expected(10, 250, k, n), service.R);
-            Assert.Equal(Expected(200, 20, k, n), service.G);
-            Assert.Equal(Expected(30, 31, k, n), service.B);
-            Assert.Equal(Expected(5, 255, k, n), service.A);
-        }
-    }
-
-    [Fact]
-    public void StartFadeFrames_OfOneFrame_ReachesTheTargetOnTheFirstUpdate()
-    {
-        var service = new ScreenEffectService();
-
-        service.StartFadeFrames(0, 0, 0, 255, 9, 8, 7, 6, 1, SpriteBlendMode.AlphaBlend);
-
-        Assert.True(service.IsFading);
-        Assert.Equal(255, service.A);
-        service.Update(0f);
-
-        Assert.False(service.IsFading);
-        Assert.Equal((9, 8, 7, 6), (service.R, service.G, service.B, service.A));
-    }
-
-    [Theory]
-    [InlineData(0)]
-    [InlineData(-3)]
-    public void StartFadeFrames_OfZeroOrLess_AppliesTheTargetImmediately(int frames)
-    {
-        var service = new ScreenEffectService();
-
-        service.StartFadeFrames(0, 0, 0, 255, 9, 8, 7, 6, frames, SpriteBlendMode.Additive);
-
-        Assert.True(service.Active);
-        Assert.False(service.IsFading);
-        Assert.Equal((9, 8, 7, 6), (service.R, service.G, service.B, service.A));
-    }
-
-    [Fact]
-    public void AFadeInSeconds_CancelsAFrameRamp_AndRunsOnTime()
-    {
-        var service = new ScreenEffectService();
-        service.StartFadeFrames(0, 0, 0, 255, 255, 255, 255, 255, 4, SpriteBlendMode.AlphaBlend);
-        service.Update(0f);
-
-        service.StartFade(0, 0, 0, 100, 100, 100, 1f, SpriteBlendMode.Additive);
-        service.Update(0f);
-        Assert.Equal(0, service.R);
-
-        service.Update(0.5f);
-        Assert.Equal(50, service.R);
-        service.Update(0.5f);
-        Assert.Equal(100, service.R);
-        Assert.False(service.IsFading);
-    }
-
-    [Fact]
-    public void SetOverlay_CancelsAFrameRamp()
-    {
-        var service = new ScreenEffectService();
-        service.StartFadeFrames(0, 0, 0, 255, 255, 255, 255, 255, 4, SpriteBlendMode.AlphaBlend);
-        service.Update(0f);
-
-        service.SetOverlay(1, 2, 3, SpriteBlendMode.Additive);
-        service.Update(0f);
-
-        Assert.False(service.IsFading);
-        Assert.Equal((1, 2, 3, 255), (service.R, service.G, service.B, service.A));
-    }
-
-    [Fact]
-    public void Clear_CancelsAFrameRamp()
-    {
-        var service = new ScreenEffectService();
-        service.StartFadeFrames(0, 0, 0, 255, 255, 255, 255, 255, 4, SpriteBlendMode.AlphaBlend);
-        service.Update(0f);
-
-        service.Clear();
-        var r = service.R;
-        service.Update(0f);
-
-        Assert.False(service.Active);
-        Assert.False(service.IsFading);
-        Assert.Equal(r, service.R);
-    }
-
-    [Fact]
-    public void FrameRampUpdate_DoesNotAllocate()
-    {
-        var service = new ScreenEffectService();
-        service.StartFadeFrames(0, 0, 0, 255, 255, 255, 255, 0, 100000, SpriteBlendMode.AlphaBlend);
-        service.Update(0f);
-
-        var before = AllocationWindow.Start();
-        for (var i = 0; i < 1000; i++)
-        {
-            service.Update(0.016f);
-        }
-
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
-    }
-
-    [Fact]
-    public void WipeFrames_RampsTheCoverageByKOverN_AndEndsOnTheExactTarget()
-    {
-        var service = new ScreenEffectService();
-        service.StartFadeFrames(0, 0, 0, 255, 0, 0, 0, 255, 4, SpriteBlendMode.AlphaBlend, ScreenWipeEdge.Right, 0f, 1f);
-
-        Assert.Equal(ScreenWipeEdge.Right, service.WipeEdge);
-        Assert.Equal(0f, service.Coverage);
-        var expected = new[] { 0.25f, 0.5f, 0.75f, 1f };
-        foreach (var value in expected)
-        {
-            service.Update(10f);
-            Assert.Equal(value, service.Coverage, 5);
-        }
-
-        Assert.False(service.IsFading);
-    }
-
-    [Fact]
-    public void WipeFrames_OfZeroFrames_AppliesTheTargetCoverage()
-    {
-        var service = new ScreenEffectService();
-        service.StartFadeFrames(0, 0, 0, 255, 0, 0, 0, 255, 0, SpriteBlendMode.AlphaBlend, ScreenWipeEdge.Top, 1f, 0.3f);
-
-        Assert.Equal(0.3f, service.Coverage);
-        Assert.False(service.IsFading);
-    }
-
-    [Theory]
-    [InlineData(-0.01f, 1f)]
-    [InlineData(0f, 1.01f)]
-    [InlineData(float.NaN, 1f)]
-    public void WipeFrames_WithACoverageOutsideZeroToOne_Throws(float from, float to)
-    {
-        var service = new ScreenEffectService();
-
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            service.StartFadeFrames(0, 0, 0, 255, 0, 0, 0, 255, 4, SpriteBlendMode.AlphaBlend, ScreenWipeEdge.Left, from, to));
-    }
-
-    [Fact]
-    public void WipeFrames_WithAnUndefinedEdge_Throws()
-    {
-        var service = new ScreenEffectService();
-
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            service.StartFadeFrames(0, 0, 0, 255, 0, 0, 0, 255, 4, SpriteBlendMode.AlphaBlend, (ScreenWipeEdge)42, 0f, 1f));
-    }
-
     [Fact]
     public void EveryOtherOverlay_ResetsTheCoverageToTheWholeView()
     {
         var service = new ScreenEffectService();
 
-        service.StartFadeFrames(0, 0, 0, 255, 0, 0, 0, 255, 0, SpriteBlendMode.AlphaBlend, ScreenWipeEdge.Left, 0f, 0.5f);
+        service.StartFade(0, 0, 0, 255, 0, 0, 0, 255, 0f, SpriteBlendMode.AlphaBlend, ScreenWipeEdge.Left, 0f, 0.5f);
         service.SetOverlay(1, 2, 3, SpriteBlendMode.Additive);
         Assert.Equal(1f, service.Coverage);
 
-        service.StartFadeFrames(0, 0, 0, 255, 0, 0, 0, 255, 0, SpriteBlendMode.AlphaBlend, ScreenWipeEdge.Left, 0f, 0.5f);
+        service.StartFade(0, 0, 0, 255, 0, 0, 0, 255, 0f, SpriteBlendMode.AlphaBlend, ScreenWipeEdge.Left, 0f, 0.5f);
         service.StartFade(0, 0, 0, 255, 255, 255, 1f, SpriteBlendMode.AlphaBlend);
         service.Update(0.5f);
         Assert.Equal(1f, service.Coverage);
 
-        service.StartFadeFrames(0, 0, 0, 255, 0, 0, 0, 255, 0, SpriteBlendMode.AlphaBlend, ScreenWipeEdge.Left, 0f, 0.5f);
-        service.StartFadeFrames(0, 0, 0, 255, 0, 0, 0, 255, 2, SpriteBlendMode.AlphaBlend);
+        service.StartFade(0, 0, 0, 255, 0, 0, 0, 255, 0f, SpriteBlendMode.AlphaBlend, ScreenWipeEdge.Left, 0f, 0.5f);
+        service.StartFade(0, 0, 0, 255, 0, 0, 0, 255, 1f, SpriteBlendMode.AlphaBlend);
         service.Update(0f);
         Assert.Equal(1f, service.Coverage);
     }
@@ -530,7 +339,7 @@ public class ScreenEffectServiceTests
     public void GetCoveredArea_IsAnchoredToTheEdgeAndRoundedToThePixel(ScreenWipeEdge edge, float coverage, int x, int y, int width, int height)
     {
         var service = new ScreenEffectService();
-        service.StartFadeFrames(0, 0, 0, 255, 0, 0, 0, 255, 0, SpriteBlendMode.AlphaBlend, edge, coverage, coverage);
+        service.StartFade(0, 0, 0, 255, 0, 0, 0, 255, 0f, SpriteBlendMode.AlphaBlend, edge, coverage, coverage);
 
         Assert.True(service.GetCoveredArea(320, 240, out var ax, out var ay, out var aw, out var ah));
         Assert.Equal((x, y, width, height), (ax, ay, aw, ah));
@@ -544,7 +353,7 @@ public class ScreenEffectServiceTests
         Assert.True(service.GetCoveredArea(320, 240, out var x, out var y, out var w, out var h));
         Assert.Equal((0, 0, 320, 240), (x, y, w, h));
 
-        service.StartFadeFrames(0, 0, 0, 255, 0, 0, 0, 255, 0, SpriteBlendMode.AlphaBlend, ScreenWipeEdge.Right, 0f, 0.001f);
+        service.StartFade(0, 0, 0, 255, 0, 0, 0, 255, 0f, SpriteBlendMode.AlphaBlend, ScreenWipeEdge.Right, 0f, 0.001f);
         Assert.False(service.GetCoveredArea(320, 240, out x, out y, out w, out h));
         Assert.Equal((0, 0, 0, 0), (x, y, w, h));
     }
@@ -630,10 +439,6 @@ public class ScreenEffectServiceTests
         serials.Add(service.RampSerial);
         service.StartFade(0, 0, 0, 0, 0, 0, 0, 255, 1f, SpriteBlendMode.AlphaBlend, ScreenWipeEdge.Left, 0f, 1f);
         serials.Add(service.RampSerial);
-        service.StartFadeFrames(0, 0, 0, 0, 0, 0, 0, 255, 3, SpriteBlendMode.AlphaBlend);
-        serials.Add(service.RampSerial);
-        service.StartFadeFrames(0, 0, 0, 0, 0, 0, 0, 255, 3, SpriteBlendMode.AlphaBlend, ScreenWipeEdge.Top, 0f, 1f);
-        serials.Add(service.RampSerial);
         service.SetOverlay(1, 2, 3, SpriteBlendMode.Opaque);
         serials.Add(service.RampSerial);
         service.SetOverlay(1, 2, 3, 4, SpriteBlendMode.Opaque);
@@ -659,5 +464,37 @@ public class ScreenEffectServiceTests
 
         Assert.False(service.IsFading);
         Assert.Equal(serial, service.RampSerial);
+    }
+
+    /// <summary>
+    /// A fade of N updates at 144 updates per second ends on its Nth update, not one later: the float delta summed N times
+    /// can fall short of the float duration by less than a microsecond, which the completion tolerance absorbs (ADR-0392).
+    /// At 60 updates per second the final rounding hides it; at 144, without it, durations from N = 5 on (5, 10, 20, 40, 49…)
+    /// end one update late.
+    /// </summary>
+    [Fact]
+    public void AFadeOfNUpdates_At144UpdatesPerSecond_EndsOnItsNthUpdate()
+    {
+        const float step = 1f / 144f;
+        var service = new ScreenEffectService();
+        var late = new List<int>();
+
+        for (int updates = 1; updates <= 3600; updates++)
+        {
+            service.StartFade(0, 0, 0, 255, 255, 255, updates / 144f, SpriteBlendMode.AlphaBlend);
+            for (int update = 1; update < updates; update++)
+            {
+                service.Update(step);
+            }
+
+            Assert.True(service.IsFading, $"{updates} updates: ended early");
+            service.Update(step);
+            if (service.IsFading)
+            {
+                late.Add(updates);
+            }
+        }
+
+        Assert.Empty(late);
     }
 }

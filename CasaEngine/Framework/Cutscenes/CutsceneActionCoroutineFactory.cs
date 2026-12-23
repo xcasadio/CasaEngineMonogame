@@ -188,60 +188,12 @@ internal static class CutsceneActionCoroutineFactory
                     break;
                 }
 
-                // The explicit form (ADR-0340): like FadeScreenFrames, the layer is set and the ramp started during this
-                // very update, and the action ends with the service's ramp, on the clock that draws it.
+                // The explicit form (ADR-0340): the layer is set and the ramp started during this very update, so the first
+                // value drawn already belongs to the ramp, and the action ends with the service's ramp, on the clock that draws it.
                 StartExplicitScreenFade(fadeScreenService, fadeScreenAction);
                 if (fadeScreenService.IsFading)
                 {
                     yield return new WaitForScreenRampInstruction(fadeScreenService);
-                }
-
-                break;
-
-#pragma warning disable CS0618 // ADR-0341: the engine still reads, writes and runs the deprecated frame actions.
-            case WaitFramesCutsceneActionData waitFramesAction:
-                if (waitFramesAction.Frames is > 0)
-                {
-                    yield return new WaitForFrames(waitFramesAction.Frames.Value);
-                }
-
-                break;
-
-            case FadeScreenFramesCutsceneActionData fadeFramesAction:
-                ScreenEffectService fadeFramesService = GetScreenEffectService(world, owner);
-                if (fadeFramesService != null)
-                {
-                    // Unlike FadeScreen, the layer is set and the ramp started during this very update, so the
-                    // first value drawn already belongs to the ramp.
-                    Color fadeFrom = fadeFramesAction.From.GetValueOrDefault();
-                    Color fadeTo = fadeFramesAction.To.GetValueOrDefault();
-                    int fadeFrames = fadeFramesAction.Frames.GetValueOrDefault();
-                    fadeFramesService.Layer = fadeFramesAction.Layer.GetValueOrDefault();
-                    if (fadeFramesAction.WipeEdge is { } wipeEdge)
-                    {
-                        fadeFramesService.StartFadeFrames(
-                            fadeFrom.R, fadeFrom.G, fadeFrom.B, fadeFrom.A,
-                            fadeTo.R, fadeTo.G, fadeTo.B, fadeTo.A,
-                            fadeFrames,
-                            fadeFramesAction.BlendMode.GetValueOrDefault(),
-                            wipeEdge,
-                            fadeFramesAction.WipeFrom.GetValueOrDefault(1f),
-                            fadeFramesAction.WipeTo.GetValueOrDefault(1f));
-                    }
-                    else
-                    {
-                        fadeFramesService.StartFadeFrames(
-                            fadeFrom.R, fadeFrom.G, fadeFrom.B, fadeFrom.A,
-                            fadeTo.R, fadeTo.G, fadeTo.B, fadeTo.A,
-                            fadeFrames,
-                            fadeFramesAction.BlendMode.GetValueOrDefault());
-#pragma warning restore CS0618
-                    }
-
-                    if (fadeFrames > 0)
-                    {
-                        yield return new WaitForFrames(fadeFrames);
-                    }
                 }
 
                 break;
@@ -1249,12 +1201,16 @@ internal static class CutsceneActionCoroutineFactory
         owner.MarkRuntimeFailure(reason, playToken);
     }
 
-    /// <summary>Sets the layer and starts the ramp of the explicit form of FadeScreen (ADR-0340).</summary>
+    /// <summary>
+    /// Sets the order, then the layer, and starts the ramp of the explicit form of FadeScreen (ADR-0340). The order is
+    /// always set, null when the action has no <c>sort_order</c>, so the order of an earlier fade never applies (ADR-0391).
+    /// </summary>
     private static void StartExplicitScreenFade(ScreenEffectService service, FadeScreenCutsceneActionData action)
     {
         Color from = action.From.GetValueOrDefault();
         Color to = action.To.GetValueOrDefault();
         float duration = Math.Max(0f, action.DurationSeconds);
+        service.SortOrder = action.SortOrder;
         service.Layer = action.Layer.GetValueOrDefault(ScreenEffectLayer.BelowUI);
         if (action.WipeEdge is { } wipeEdge)
         {
@@ -1277,11 +1233,12 @@ internal static class CutsceneActionCoroutineFactory
         }
     }
 
-    /// <summary>Sets the layer and starts the ramp of a FadeScreen through a mask texture (ADR-0343).</summary>
+    /// <summary>Sets the order, then the layer, and starts the ramp of a FadeScreen through a mask texture (ADR-0343).</summary>
     private static void StartMaskScreenFade(ScreenEffectService service, FadeScreenCutsceneActionData action, Microsoft.Xna.Framework.Graphics.Texture2D texture)
     {
         Color from = action.From.GetValueOrDefault();
         Color to = action.To.GetValueOrDefault();
+        service.SortOrder = action.SortOrder;
         service.Layer = action.Layer.GetValueOrDefault(ScreenEffectLayer.BelowUI);
         service.StartFade(
             from.R, from.G, from.B, from.A,

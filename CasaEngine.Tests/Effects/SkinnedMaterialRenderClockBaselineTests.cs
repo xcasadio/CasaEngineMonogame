@@ -213,7 +213,7 @@ public sealed class SkinnedMaterialRenderClockBaselineTests(ITestOutputHelper ou
             var sequence = new SequenceCutsceneActionData();
             sequence.Actions.Add(new FadeEntityCutsceneActionData { EntityName = "Body", Opacity = 0.25f, Seconds = 3f / Rate, Blend = RiggedMaterialBlendMode.Additive });
             sequence.Actions.Add(new SetVisibleCutsceneActionData { EntityName = "Body", Visible = false });
-            sequence.Actions.Add(new WaitFramesCutsceneActionData { Frames = 2 });
+            sequence.Actions.Add(new WaitCutsceneActionData { Seconds = 2f / Rate });
             sequence.Actions.Add(new SetVisibleCutsceneActionData { EntityName = "Body", Visible = true });
             sequence.Actions.Add(new FadeEntityCutsceneActionData { EntityName = "Body", Opacity = 1f, Seconds = 3f / Rate });
             return new CutsceneAsset { Name = "fade-baseline", RootAction = sequence };

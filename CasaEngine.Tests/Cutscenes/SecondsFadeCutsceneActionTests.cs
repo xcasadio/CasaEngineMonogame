@@ -118,6 +118,10 @@ public sealed class SecondsFadeCutsceneActionTests
     [InlineData("\"wipe_from\":0", "FadeScreen.wipe_edge is required with wipe_from and wipe_to.")]
     [InlineData("\"wipe_edge\":\"Left\",\"wipe_from\":0,\"wipe_to\":1.5", "FadeScreen.wipe_to must be a number from 0 to 1, but is 1.5.")]
     [InlineData("\"wipe_edge\":\"left\",\"wipe_from\":0,\"wipe_to\":1", "FadeScreen.wipe_edge must be")]
+    [InlineData("\"sort_order\":1.5", "FadeScreen.sort_order must be an integer, but is 1.5.")]
+    [InlineData("\"sort_order\":\"Veil\"", "FadeScreen.sort_order must be an integer, but is \"Veil\".")]
+    [InlineData("\"sort_order\":2147483648", "FadeScreen.sort_order must be an integer, but is 2147483648.")]
+    [InlineData("\"sort_order\":-2147483649", "FadeScreen.sort_order must be an integer, but is -2147483649.")]
     public void Validate_OfAMalformedExplicitFade_IsRefused(string keys, string message)
     {
         var node = JObject.Parse("{\"type\":\"FadeScreen\",\"from\":[0,0,0,255],\"to\":[0,0,0,0],\"duration_seconds\":1}");
@@ -282,6 +286,109 @@ public sealed class SecondsFadeCutsceneActionTests
         Assert.True(harness.Service.IsFading);
         Assert.Equal(100, harness.Service.R);
         Assert.Equal(255, harness.Service.A);
+        Assert.Equal(ScreenEffectLayer.AboveUI, harness.Service.Layer);
+    }
+
+    // ---- sort_order (ADR-0391) ----
+
+    [Fact]
+    public void SortOrder_RoundTrips_AndIsWrittenOnlyWhenGiven()
+    {
+        var ordered = Explicit(new Color(0, 0, 0, 0), new Color(0, 0, 0, 255), 1f, ScreenEffectLayer.BelowUI);
+        ordered.SortOrder = 150;
+        JObject node = SaveAction(ordered);
+        Assert.Equal(150, (int)node["sort_order"]!);
+        var loaded = Assert.IsType<FadeScreenCutsceneActionData>(LoadAction(node.ToString()));
+        Assert.Equal(150, loaded.SortOrder);
+        Assert.Empty(loaded.FormatErrors);
+
+        JObject unordered = SaveAction(Explicit(new Color(0, 0, 0, 0), new Color(0, 0, 0, 255), 1f, ScreenEffectLayer.BelowUI));
+        Assert.Null(unordered["sort_order"]);
+        Assert.Null(Assert.IsType<FadeScreenCutsceneActionData>(LoadAction(unordered.ToString())).SortOrder);
+    }
+
+    [Theory]
+    [InlineData(int.MinValue)]
+    [InlineData(-1)]
+    [InlineData(0)]
+    [InlineData(100)]
+    [InlineData(200)]
+    [InlineData(int.MaxValue)]
+    public void SortOrder_AcceptsEveryInt_EqualOrdersIncluded(int order)
+    {
+        // 100 and 200 are the orders of a BelowUI veil and of the 2D layer: an equal order is not refused, the engine warns
+        // when it registers (ADR-0391).
+        var node = JObject.Parse("{\"type\":\"FadeScreen\",\"from\":[0,0,0,0],\"to\":[0,0,0,255],\"duration_seconds\":1}");
+        node["sort_order"] = order;
+
+        Assert.Empty(ValidateAction(node));
+        Assert.Equal(order, Assert.IsType<FadeScreenCutsceneActionData>(LoadAction(node.ToString())).SortOrder);
+    }
+
+    [Fact]
+    public void SortOrder_PutsTheActionInTheExplicitForm()
+    {
+        var fade = Assert.IsType<FadeScreenCutsceneActionData>(LoadAction("{\"type\":\"FadeScreen\",\"sort_order\":150,\"duration_seconds\":1}"));
+        Assert.True(fade.IsExplicit);
+
+        var malformed = Assert.IsType<FadeScreenCutsceneActionData>(LoadAction("{\"type\":\"FadeScreen\",\"r\":0,\"g\":0,\"b\":0,\"sort_order\":\"x\",\"duration_seconds\":1}"));
+        Assert.True(malformed.IsExplicit);
+
+        var messages = ValidateAction(JObject.Parse("{\"type\":\"FadeScreen\",\"r\":0,\"g\":0,\"b\":0,\"sort_order\":150,\"duration_seconds\":1}"));
+        Assert.Contains(messages, message => message.Message == "FadeScreen.r, g and b belong to the colour-only form: with from, to, layer, sort_order or a wipe, give the target colour in to.");
+    }
+
+    [Fact]
+    public void ExplicitForm_SetsItsSortOrder_InTheUpdateItIsReached()
+    {
+        var harness = new Harness();
+        var fade = Explicit(new Color(0, 0, 0, 0), new Color(0, 0, 0, 255), 1f, ScreenEffectLayer.AboveUI);
+        fade.SortOrder = 150;
+        harness.Play(fade);
+        Assert.Null(harness.Service.SortOrder);
+
+        harness.CoroutineStep(1);
+
+        Assert.Equal(150, harness.Service.SortOrder);
+        Assert.Equal(ScreenEffectLayer.AboveUI, harness.Service.Layer);
+        Assert.True(harness.Service.IsFading);
+    }
+
+    [Fact]
+    public void ExplicitForm_WithoutSortOrder_ClearsTheOrderOfAnEarlierFade()
+    {
+        var harness = new Harness();
+        harness.Service.SortOrder = 150;
+        harness.Play(Explicit(new Color(0, 0, 0, 0), new Color(0, 0, 0, 255), 0f, ScreenEffectLayer.BelowUI));
+
+        harness.CoroutineStep(1);
+
+        Assert.Null(harness.Service.SortOrder);
+        Assert.Equal(ScreenEffectLayer.BelowUI, harness.Service.Layer);
+    }
+
+    [Fact]
+    public void ColourOnlyForm_AfterAnOrderedExplicitFade_KeepsItsOrderAndLayer()
+    {
+        // D29: the colour-only form sets neither the layer nor the order; it inherits those an explicit fade left.
+        var harness = new Harness();
+        var ordered = Explicit(new Color(0, 0, 0, 0), new Color(0, 0, 0, 255), 0f, ScreenEffectLayer.AboveUI);
+        ordered.SortOrder = 150;
+        harness.Play(new SequenceCutsceneActionData
+        {
+            Actions =
+            {
+                ordered,
+                new FadeScreenCutsceneActionData { R = 0, G = 0, B = 0, DurationSeconds = 1f, BlendMode = SpriteBlendMode.AlphaBlend },
+            },
+        });
+
+        harness.CoroutineStep(1);
+        harness.CoroutineStep(2);
+        harness.CoroutineStep(3);
+
+        Assert.True(harness.Service.IsFading);
+        Assert.Equal(150, harness.Service.SortOrder);
         Assert.Equal(ScreenEffectLayer.AboveUI, harness.Service.Layer);
     }
 

@@ -81,8 +81,8 @@ public sealed class CutsceneJointRowsTests : IDisposable
           "id": "3f0e9b8c-5a1d-4e7f-8b2c-6d9a0e1f2b3c",
           "name": "Joints",
           "type": "CutsceneAsset",
-          "version": 1,
-          "schema_version": 1,
+          "version": 2,
+          "schema_version": 2,
           "roles": [ "hero" ],
           "root_action": {
             "type": "Sequence",

@@ -8,7 +8,8 @@ namespace CasaEngine.EditorServices.Cutscenes;
 /// Finds what the loader dropped or rewrote without a format error (ADR-0134): the JSON of the file is compared with the
 /// JSON a save would write at once. For each known key of an action present in the file, the save must write the same
 /// key, of the same kind and of the same value, and each <c>actions</c> array must keep its number of entries. Unknown
-/// keys and the default values a save adds are accepted, as they are part of the canonical form.
+/// keys and the default values a save adds are accepted, as they are part of the canonical form. A file of an older version
+/// is compared after its upgrade (<see cref="CutsceneAssetUpgrader"/>, ADR-0392): what the upgrade converts is no loss.
 /// </summary>
 public static class CutsceneLoadFidelity
 {
@@ -20,6 +21,11 @@ public static class CutsceneLoadFidelity
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(asset);
+
+        if (asset.UpgradedFrom != null)
+        {
+            source = CutsceneAssetUpgrader.Upgrade(source, out _);
+        }
 
         var losses = new List<CutsceneLoadLoss>();
         var saved = new JObject();

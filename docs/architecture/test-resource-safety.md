@@ -1,10 +1,10 @@
 # Test resource safety
 
 > **Status:** Implemented
-> **Verified against:** `5588b05ef`
+> **Verified against:** `5b979dbe4`
 > **Verification:** code, build, tests
 > **Summary:** How the test projects keep their native resources bounded: the GPU test host and its window, when the graphics device is created, the categories of the graphics tests, and the watchdog tools that run test groups safely.
-> **Code:** `CasaEngine.Tests/UI/Backend/GpuDeviceHost.cs`, `CasaEngine.Tests/UI/Backend/GpuDeviceHostResourceTests.cs`, `CasaEngine.Tests/Video/WorldVideoHarness.cs`, `CasaEngine.Tests/Diagnostics/ResourceLogTestFramework.cs`, `Tools/test-resources/watchdog.ps1`, `Tools/test-resources/run-test-groups.sh`, `Tools/test-resources/summarize-samples.py`
+> **Code:** `CasaEngine.Tests/UI/Backend/GpuDeviceHost.cs`, `CasaEngine.Tests/UI/Backend/MissingDevice.cs`, `CasaEngine.Tests/UI/Backend/GpuDeviceHostResourceTests.cs`, `CasaEngine.Tests/UI/Backend/GpuDeviceHostWindowTests.cs`, `CasaEngine.Tests/Video/WorldVideoHarness.cs`, `CasaEngine.Tests/Diagnostics/ResourceLogTestFramework.cs`, `Tools/test-resources/watchdog.ps1`, `Tools/test-resources/run-test-groups.sh`, `Tools/test-resources/summarize-samples.py`
 
 This page is for contributors and AI agents who run or write tests. The decision is [ADR-0390](../decisions/0390-gpu-test-host-owns-no-leaking-window.md); the incident that led to it and its measurements are in the [root cause analysis](../audits/testhost-user-object-exhaustion.md).
 
@@ -17,16 +17,31 @@ A Windows process may own 10 000 USER objects. A test process that reaches the q
 `GpuDeviceHost` is a singleton of the test assembly. It owns one background thread, and every use of MonoGame by a test goes through `GpuDeviceHost.Instance.Invoke(...)`, which runs the work on that thread.
 
 - **Device creation.** The first `Invoke`, or the first graphics test case that runs, creates a hidden `HeadlessGame`, its SDL window and its device, once per process. Test discovery creates nothing: a process that runs no graphics test never builds the host.
-- **No device.** When the device cannot be created, a graphics test is reported skipped with the reason. `GpuFact` and `GpuTheory` are bound to `GpuFactDiscoverer` and `GpuTheoryDiscoverer`; their test cases (`GpuTestCase`, `GpuTheoryTestCase`) probe the device in `RunAsync`. A plain `[Fact]` that calls `Invoke` without a device fails with the same reason.
+- **No device.** When the device cannot be created, a graphics test is reported skipped, with the cause in its displayed name and the full reason in its skip message (see [A skipped graphics test](#a-skipped-graphics-test)). `GpuFact` and `GpuTheory` are bound to `GpuFactDiscoverer` and `GpuTheoryDiscoverer`; their test cases (`GpuTestCase`, `GpuTheoryTestCase`) probe the device in `RunAsync`. A plain `[Fact]` that calls `Invoke` without a device fails with the same reason.
 - **Raw-input joystick driver off.** The host sets `SDL_JOYSTICK_RAWINPUT=0` before SDL starts. With the driver on, Windows queues one input handle per report of each HID game device for the thread that owns the window.
 - **Event pump.** After each work item, and every 20 ms while idle, the thread runs MonoGame's queued actions (`Threading.Run`) and `Sdl.PumpEvents`. Both are internal members of MonoGame 3.8.5.1, resolved once by reflection, with an explicit error when one is missing.
 - **Exit.** On `ProcessExit` the work queue is closed, the thread disposes the game, and the exit waits for it for two seconds at most.
 
 `GpuDeviceCollection` disables parallelisation: graphics tests share one device and run one at a time.
 
+## A skipped graphics test
+
+By default `dotnet test` prints the name of a skipped test and not its reason, so the test case adds the cause to the displayed name when it runs:
+
+```text
+  Skipped CasaEngine.Tests.Application.LoadTimeDiscardGameLoopTests.WithTheDiscard_NoFrameCatchesUp - GPU TEST NOT RUN: no graphics device (no GPU or no display?) [1 ms]
+```
+
+| Cause in the name | Meaning |
+|---|---|
+| `GPU TEST NOT RUN: no graphics device (no GPU or no display?)` | The device could not be created. |
+| `GPU TEST NOT RUN: Windows is out of window objects` | The device could not be created while the process owned 90 % of its 10 000 USER objects, or the session 90 % of about 52 428. The session figure was measured on Windows 11; Windows does not document it. |
+
+The skip message, visible with `--logger "console;verbosity=detailed"` or in a `.trx` file, gives the USER objects in use when the creation failed, then the exception. The name is composed by `GpuTestSkip` from `MissingDevice`, both after the failure: discovery reads nothing and lists the plain name. The full name of the test does not change, so filters are not affected.
+
 ## Writing a graphics test
 
-Mark the test `[GpuFact]` or `[GpuTheory]`, put its class in `[Collection(GpuDeviceCollection.Name)]`, and touch MonoGame only inside `GpuDeviceHost.Instance.Invoke`. Do not read `GpuDeviceHost.Instance.IsAvailable` from an attribute constructor, a static initialiser or anything else that runs during discovery. Keep one work item short when you can: the window is only pumped between work items.
+Mark the test `[GpuFact]` or `[GpuTheory]`, put its class in `[Collection(GpuDeviceCollection.Name)]`, and touch MonoGame only inside `GpuDeviceHost.Instance.Invoke`. Do not read `GpuDeviceHost.Instance.IsAvailable` or `MissingDevice` from an attribute constructor, a static initialiser or anything else that runs during discovery. Keep one work item short when you can: the window is only pumped between work items.
 
 ## Selecting tests
 
@@ -76,12 +91,14 @@ The counters are those of the whole process: a per-test difference only means so
 
 ## Regression tests
 
-`GpuDeviceHostResourceTests` reads the USER objects of the process around one second with the GPU thread idle, then around one second with a work item keeping it busy, and fails above a growth of 200. The second test fails when the raw-input driver is on, even with the pump. Two limits: on a machine without any HID game device nothing leaks, so the tests pass whatever the host does; and with the driver off they do not show whether the pump still runs.
+`GpuDeviceHostResourceTests` reads the USER objects of the process around one second with the GPU thread idle, then around one second with a work item keeping it busy, and fails above a growth of 200. The second test fails when the raw-input driver is on, even with the pump. Two limits: on a machine without any HID game device nothing leaks, so these two tests pass whatever the host does; and with the driver off they do not show whether the pump still runs.
+
+`GpuDeviceHostWindowTests` covers the pump and needs no game device. It leaves the host idle, posts 100 messages of its own to the SDL window, then sends one: Windows delivers a sent message only when the receiving thread reads its queue. It fails when the idle host does not answer in ten seconds, or when posted messages stay in the queue.
 
 ## Limits
 
 - The fix depends on two internal members of MonoGame 3.8.5.1.
 - MonoGame records the first thread that touches its `Threading` helper as its UI thread. Discovery no longer creates the game, so a test that touched `Threading` on another thread before the first graphics test of the process would make device creation fail, and the graphics tests of that process would be skipped. No test does it today: no group reports a skipped test. A skipped graphics test on a machine with a GPU is a defect to report.
-- `MGUI.Tests` has its own copy of the host, in the MGUI submodule.
+- `MGUI.Tests` has its own copy of the host, in the MGUI submodule. Both hosts behave the same; a change to one is made in the other by hand.
 - A working tree that does not have this fix still leaks; run its tests under the watchdog only.
 - Windows only: the regression tests and the resource log do nothing on another system, and the watchdog is a PowerShell script.

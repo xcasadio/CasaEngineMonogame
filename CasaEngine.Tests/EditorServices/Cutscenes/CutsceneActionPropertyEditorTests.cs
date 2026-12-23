@@ -321,13 +321,11 @@ public sealed class CutsceneActionPropertyEditorTests
         Assert.False(channel.TryParse("256", out _, out _));
         Assert.False(channel.TryParse("-1", out _, out _));
 
-#pragma warning disable CS0618 // The deprecated frame actions (ADR-0341) stay editable.
-        var frames = CutsceneActionPropertyEditor.FindProperty(new WaitFramesCutsceneActionData(), "frames")!;
-#pragma warning restore CS0618
-        Assert.True(frames.TryParse("-3", out object? negative, out _));
+        var count = CutsceneActionPropertyEditor.FindProperty(new RepeatCutsceneActionData(), "count")!;
+        Assert.True(count.TryParse("-3", out object? negative, out _));
         Assert.Equal(-3, negative);
-        Assert.False(frames.TryParse("2.5", out _, out _));
-        Assert.False(frames.TryParse("99999999999", out _, out _));
+        Assert.False(count.TryParse("2.5", out _, out _));
+        Assert.False(count.TryParse("99999999999", out _, out _));
 
         var crossfade = CutsceneActionPropertyEditor.FindProperty(new PlayMusicCutsceneActionData(), "crossfade")!;
         Assert.True(crossfade.TryParse("false", out object? off, out _));
@@ -393,11 +391,11 @@ public sealed class CutsceneActionPropertyEditorTests
     }
 
     [Fact]
-    public void GetFormatErrors_ExistsForTheTwentySevenActionClassesThatCarryOne()
+    public void GetFormatErrors_ExistsForTheTwentyFiveActionClassesThatCarryOne()
     {
         string[] withErrors =
         [
-            CutsceneActionTypes.FadeScreen, CutsceneActionTypes.WaitFrames, CutsceneActionTypes.FadeScreenFrames, CutsceneActionTypes.ShowSprite,
+            CutsceneActionTypes.FadeScreen, CutsceneActionTypes.ShowSprite,
             CutsceneActionTypes.HideSprite, CutsceneActionTypes.PlayVideoSprite, CutsceneActionTypes.StartVideoSprite,
             CutsceneActionTypes.MoveSprite, CutsceneActionTypes.TintSprite, CutsceneActionTypes.Repeat,
             CutsceneActionTypes.At, CutsceneActionTypes.ExitOnInput, CutsceneActionTypes.PlayCameraTrack,
@@ -425,7 +423,7 @@ public sealed class CutsceneActionPropertyEditorTests
         var fade = Assert.IsType<FadeScreenCutsceneActionData>(Load("{\"type\":\"FadeScreen\",\"r\":1,\"g\":2,\"b\":3,\"duration_seconds\":1}"));
         Assert.True(fade.HasColourChannels);
 
-        foreach (string key in new[] { "from", "to", "layer", "wipe_edge", "wipe_from", "wipe_to" })
+        foreach (string key in new[] { "from", "to", "layer", "sort_order", "wipe_edge", "wipe_from", "wipe_to" })
         {
             var property = CutsceneActionPropertyEditor.FindProperty(fade, key);
             Assert.NotNull(property);

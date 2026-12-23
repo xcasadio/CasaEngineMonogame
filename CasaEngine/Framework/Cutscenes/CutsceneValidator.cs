@@ -9,6 +9,11 @@ public static class CutsceneValidator
         ArgumentNullException.ThrowIfNull(asset);
 
         var result = new CutsceneValidationResult();
+        if (asset.FramesPerSecondError != null)
+        {
+            result.AddError(Serialization.CutsceneAssetUpgrader.FramesPerSecondKey, asset.FramesPerSecondError);
+        }
+
         ValidateRoles(asset, result);
         if (asset.RootAction == null)
         {
@@ -17,6 +22,17 @@ public static class CutsceneValidator
         }
 
         ValidateAction(asset.RootAction, "root_action", asset.Roles, result);
+
+        // A frame action of a version 1 file that its upgrade could not convert reads as an unknown type (ADR-0392, D6):
+        // its own error gives the cause and the conversion the upgrade would have made.
+        if (asset.UpgradeReport != null)
+        {
+            foreach (var issue in asset.UpgradeReport.NotConverted)
+            {
+                result.AddError(issue.Path, issue.Message);
+            }
+        }
+
         return result;
     }
 
@@ -177,26 +193,6 @@ public static class CutsceneValidator
                     ValidateExplicitFadeScreen(fadeScreenAction, path, result);
                 }
 
-                break;
-
-#pragma warning disable CS0618 // ADR-0341: the engine still reads, writes and runs the deprecated frame actions.
-            case WaitFramesCutsceneActionData waitFramesAction:
-                ValidateFrames(waitFramesAction.Frames, waitFramesAction.FormatErrors, path, "WaitFrames", result);
-                result.AddWarning(path, DeprecatedFramesMessage("WaitFrames", waitFramesAction.Frames, "Wait with seconds"));
-                break;
-
-            case FadeScreenFramesCutsceneActionData fadeFramesAction:
-#pragma warning restore CS0618
-                ValidateRequired(fadeFramesAction.From, "from", fadeFramesAction.FormatErrors, path, "FadeScreenFrames", result);
-                ValidateRequired(fadeFramesAction.To, "to", fadeFramesAction.FormatErrors, path, "FadeScreenFrames", result);
-                ValidateFrames(fadeFramesAction.Frames, fadeFramesAction.FormatErrors, path, "FadeScreenFrames", result);
-                ValidateRequired(fadeFramesAction.Layer, "layer", fadeFramesAction.FormatErrors, path, "FadeScreenFrames", result);
-                ValidateRequired(fadeFramesAction.BlendMode, "blend_mode", fadeFramesAction.FormatErrors, path, "FadeScreenFrames", result);
-                ValidateWipe(fadeFramesAction, path, result);
-                result.AddWarning(path, DeprecatedFramesMessage(
-                    "FadeScreenFrames",
-                    fadeFramesAction.Frames,
-                    "the explicit FadeScreen with the same from, to, layer, blend_mode and wipe keys, and duration_seconds"));
                 break;
 
             case OpenScreenCutsceneActionData openScreenAction:
@@ -502,7 +498,7 @@ public static class CutsceneValidator
                 break;
 
             case UnknownCutsceneActionData unknownAction:
-                result.AddError(path, $"Unknown cutscene action type: {unknownAction.UnknownType}.");
+                result.AddError(path, RemovedFrameActionMessage(unknownAction.UnknownType) ?? $"Unknown cutscene action type: {unknownAction.UnknownType}.");
                 break;
 
             default:
@@ -698,29 +694,15 @@ public static class CutsceneValidator
     }
 
     /// <summary>
-    /// The warning of a deprecated frame action (ADR-0341): its replacement in seconds, and the equivalent of its count at
-    /// MonoGame's default rate of 60 updates a second, given as an example only, since the rate is the one the content was
-    /// written for.
+    /// The error of a frame action, removed with the durations in frames (ADR-0392): its replacement in seconds, which the
+    /// load of a version 1 file writes; null for any other type.
     /// </summary>
-    private static string DeprecatedFramesMessage(string actionName, int? frames, string replacement)
+    private static string RemovedFrameActionMessage(string type) => type switch
     {
-        string example = frames is int count and > 0
-            ? $" For example, {count.ToString(System.Globalization.CultureInfo.InvariantCulture)} frames at 60 updates a second last {(count / 60.0).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)} s."
-            : string.Empty;
-        return $"{actionName} is deprecated (ADR-0341): a frame has no fixed duration. Use {replacement} = frames / rate, the rate the content was written for.{example}";
-    }
-
-    private static void ValidateFrames(int? frames, Dictionary<string, string> formatErrors, string path, string actionName, CutsceneValidationResult result)
-    {
-        if (frames == null)
-        {
-            ReportMissing("frames", formatErrors, path, actionName, result);
-        }
-        else if (frames < 0)
-        {
-            result.AddError(path, $"{actionName}.frames must be greater than or equal to zero.");
-        }
-    }
+        "WaitFrames" => "WaitFrames was removed (ADR-0392): durations are in seconds. Use a Wait with seconds = frames / rate; a version 1 file is upgraded to it on load.",
+        "FadeScreenFrames" => "FadeScreenFrames was removed (ADR-0392): durations are in seconds. Use the explicit FadeScreen with the same keys and duration_seconds = frames / rate; a version 1 file is upgraded to it on load.",
+        _ => null,
+    };
 
     private static void ValidateTarget(string target, string path, string actionName, CutsceneValidationResult result)
     {
@@ -757,7 +739,7 @@ public static class CutsceneValidator
 
     /// <summary>
     /// The explicit form of FadeScreen (ADR-0340): <c>from</c> and <c>to</c> required, no <c>r</c>, <c>g</c> or <c>b</c>,
-    /// a well-formed layer, and the wipe rules of FadeScreenFrames.
+    /// a well-formed layer, and the wipe rules.
     /// </summary>
     private static void ValidateExplicitFadeScreen(FadeScreenCutsceneActionData action, string path, CutsceneValidationResult result)
     {
@@ -765,9 +747,10 @@ public static class CutsceneValidator
         ValidateRequired(action.From, "from", action.FormatErrors, path, actionName, result);
         ValidateRequired(action.To, "to", action.FormatErrors, path, actionName, result);
         ReportFormatError("layer", action.FormatErrors, path, actionName, result);
+        ReportFormatError("sort_order", action.FormatErrors, path, actionName, result);
         if (action.HasColourChannels)
         {
-            result.AddError(path, $"{actionName}.r, g and b belong to the colour-only form: with from, to, layer or a wipe, give the target colour in to.");
+            result.AddError(path, $"{actionName}.r, g and b belong to the colour-only form: with from, to, layer, sort_order or a wipe, give the target colour in to.");
         }
 
         ValidateWipe(action.WipeEdge, action.WipeFrom, action.WipeTo, action.FormatErrors, path, actionName, result);
@@ -824,12 +807,6 @@ public static class CutsceneValidator
             result.AddError(path, $"FadeScreen.{key} must be a number from 0 to 1, but is {value.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)}.");
         }
     }
-
-    /// <summary>Reports what the loader found malformed in an optional field.</summary>
-#pragma warning disable CS0618 // ADR-0341: the engine still reads, writes and runs the deprecated frame actions.
-    private static void ValidateWipe(FadeScreenFramesCutsceneActionData action, string path, CutsceneValidationResult result)
-#pragma warning restore CS0618
-        => ValidateWipe(action.WipeEdge, action.WipeFrom, action.WipeTo, action.FormatErrors, path, "FadeScreenFrames", result);
 
     private static void ValidateWipe(ScreenWipeEdge? wipeEdge, float? wipeFrom, float? wipeTo, Dictionary<string, string> formatErrors, string path, string actionName, CutsceneValidationResult result)
     {
@@ -894,6 +871,7 @@ public static class CutsceneValidator
         }
     }
 
+    /// <summary>Reports what the loader found malformed in an optional field.</summary>
     private static void ReportFormatError(string key, Dictionary<string, string> formatErrors, string path, string actionName, CutsceneValidationResult result)
     {
         if (formatErrors.TryGetValue(key, out string message))

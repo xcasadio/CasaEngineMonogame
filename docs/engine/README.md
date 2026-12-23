@@ -28,6 +28,7 @@ One line per document, grouped by theme. Each document starts with a header bloc
 
 <!-- docs-restructure: T4.2 -->
 
+- [camera-occluders.md](camera-occluders.md) — Implemented. `CameraOccluderComponent`: marked scenery gives way, per view, when it crosses the segment from the eye to the aimed point or touches the camera volume; hidden with its shadow kept, or faded by a screen-door dither in seconds (ADR-0394).
 - [lens-flare-component.md](lens-flare-component.md) — Implemented. `LensFlareComponent` and `LensFlareRendererComponent`: a flare of sprites on the line from a source to the centre of the view, drawn additively after the tone curve, optionally occluded by GPU occlusion queries with a fade; serialization keys and the lens flare demo (ADR-0261, ADR-0262).
 - [materials-workflow.md](materials-workflow.md) — Implemented. How a `.material` asset becomes a drawn material: authoring types, compilation, render-state and shader resolution, per-object overrides, hot reload, and the `MaterialDemo` check.
 - [materials-sources-of-truth.md](materials-sources-of-truth.md) — Implemented. Map of which type is the authoritative source for each piece of material and shader information (schema, values, render state, features, shader id, textures, hot reload scope), with the overlaps that remain.

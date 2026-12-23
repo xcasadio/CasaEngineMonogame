@@ -131,8 +131,8 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
             ["id"] = Guid.NewGuid().ToString(),
             ["name"] = "Details",
             ["type"] = "CutsceneAsset",
-            ["version"] = 1,
-            ["schema_version"] = 1,
+            ["version"] = 2,
+            ["schema_version"] = 2,
             ["root_action"] = new JObject
             {
                 ["type"] = "Sequence",
@@ -221,8 +221,8 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
         rig.Property<float>("fade_in_seconds");
         rig.Property<bool>("crossfade");
 
-        // The three channels of the fade are one colour property; the duration and the blend mode follow, then the six
-        // keys of the explicit form (ADR-0340) and the five keys of a transition through a mask (ADR-0343).
+        // The three channels of the fade are one colour property; the duration and the blend mode follow, then the seven
+        // keys of the explicit form (ADR-0340, sort_order from ADR-0391) and the five keys of a transition through a mask (ADR-0343).
         rig.Add<FadeScreenCutsceneActionData>(CutsceneActionTypes.FadeScreen);
         rig.Property<Color>("r,g,b");
         Assert.False(rig.Has("r"));
@@ -230,13 +230,13 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
         Assert.False(rig.Has("b"));
         rig.Property<float>("duration_seconds");
         rig.Property<SpriteBlendMode>("blend_mode");
-        foreach (string key in new[] { "from", "to", "layer", "wipe_edge", "wipe_from", "wipe_to", "mask", "mask_from", "mask_to", "mask_softness" })
+        foreach (string key in new[] { "from", "to", "layer", "sort_order", "wipe_edge", "wipe_from", "wipe_to", "mask", "mask_from", "mask_to", "mask_softness" })
         {
             Assert.True(rig.Has(key), key);
         }
 
         rig.Property<bool>("mask_invert");
-        Assert.Equal(14, rig.PropertyCount());
+        Assert.Equal(15, rig.PropertyCount());
 
         // A nullable value shows its default and is not overridden until the action holds a value; a nullable number shows no value.
         rig.Add<ShowSpriteCutsceneActionData>(CutsceneActionTypes.ShowSprite);

@@ -1,7 +1,7 @@
 # 2D backdrop layers and screen effects
 
 > **Status:** Implemented
-> **Verified against:** `4696b8f74`
+> **Verified against:** `4696b8f74`; the removal of the frame fade (ADR-0392) against `5a4351c74`
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** Entry point of the system that draws what lies behind, between and over a 2D scene without being an entity: scrolling layers, cellular layers, effect quads, the screen veil (fade and wipe), the screen feedback pass and the frozen frame. For each feature it says what it is for, which service the game drives and when, and links the page that details it.
 > **Code:** `CasaEngine/Framework/Rendering/ScrollingLayers/`, `CasaEngine/Framework/Rendering/CellularLayers/`, `CasaEngine/Framework/Rendering/EffectQuads/`, `CasaEngine/Framework/Rendering/ScreenEffects/`, `CasaEngine/Framework/Rendering/ScreenFeedback/`, `CasaEngine/Framework/Rendering/FrozenFrames/`, `CasaEngine/Framework/Application/Components/` (`ScrollingLayerComponent`, `CellularLayerComponent`, `EffectQuadComponent`, `ScreenEffectComponent`, `FrozenFrameComponent`, `ScreenFeedbackComponent`), `CasaEngine/Framework/Application/ComponentOrder.cs`
@@ -135,11 +135,11 @@ The snippets of the veil, the feedback pass and the frozen frame are in their pa
 
 ## Editor integration
 
-Not applicable: no editor tool or panel exposes these six features. The editor reaches the veil only through the cutscene actions `FadeScreen` and `FadeScreenFrames` (`CasaEngine.EditorServices/Cutscenes/CutsceneActionCatalog.cs`) and through the overlay of its cutscene preview (`CasaEngine.Editor/Runtime/Overlays/CutsceneScreenFadeOverlay.cs`), documented in [screen-effects.md](screen-effects.md).
+Not applicable: no editor tool or panel exposes these six features. The editor reaches the veil only through the cutscene action `FadeScreen` (`CasaEngine.EditorServices/Cutscenes/CutsceneActionCatalog.cs`) and through the overlay of its cutscene preview (`CasaEngine.Editor/Runtime/Overlays/CutsceneScreenFadeOverlay.cs`), documented in [screen-effects.md](screen-effects.md).
 
 ## Constraints
 
-- **Time is counted by the game.** The two tick-driven features (scrolling and cellular layers) advance by the ticks the game gives to `SetFrame`, not by elapsed time; effect quads have no clock and follow the pushes and the updates. Converting time to ticks is the game's job; the engine never does it. The veil ramp in seconds uses elapsed time; the ramp in updates (`StartFadeFrames`) and the feedback `Step` advance by calls, whatever the elapsed time.
+- **Time is counted by the game.** The two tick-driven features (scrolling and cellular layers) advance by the ticks the game gives to `SetFrame`, not by elapsed time; effect quads have no clock and follow the pushes and the updates. Converting time to ticks is the game's job; the engine never does it. The veil ramp is in seconds and uses elapsed time (the ramp in updates, `StartFadeFrames`, is removed by [ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md)); the feedback `Step` advances by calls, whatever the elapsed time.
 - **Submission is per `Update`, not per drawn frame.** The layers, the quads and the veil below the interface queue their quads in their `Update`; the queue is emptied when the view is flushed. See the limitations.
 - **Push before the components run.** The game pushes from `GameManager.UpdateWorld`, which `CasaEngineGame.Update` runs before the update of every game component, so the components read the state of the current frame.
 - **A configuration is needed for scrolling layers.** `SetConfiguration` must be called before layers advance.

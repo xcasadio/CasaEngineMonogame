@@ -8,7 +8,10 @@ namespace CasaEngine.EditorServices.Cutscenes;
 /// </summary>
 public static class CutsceneTimelineProjection
 {
-    /// <summary>Frames are converted to seconds at this rate; such items are marked as estimated.</summary>
+    /// <summary>
+    /// The rate the timeline snaps dragged times and durations to and shows its ruler in; every duration is in seconds
+    /// (ADR-0392).
+    /// </summary>
     public const double FramesPerSecond = 60.0;
 
     /// <summary>The duration shown for an action whose duration only a play can measure.</summary>
@@ -180,28 +183,10 @@ public static class CutsceneTimelineProjection
                     return seconds;
                 }
 
-#pragma warning disable CS0618 // ADR-0341: the engine still reads, writes and runs the deprecated frame actions.
-                case WaitFramesCutsceneActionData waitFrames:
-#pragma warning restore CS0618
-                {
-                    double seconds = FramesToSeconds(waitFrames.Frames);
-                    AddBar(action, CutsceneTimelineRowKind.Flow, null, start, seconds, true, false);
-                    return seconds;
-                }
-
                 case FadeScreenCutsceneActionData fadeScreen:
                 {
                     double seconds = Clamp(fadeScreen.DurationSeconds);
                     AddBar(action, CutsceneTimelineRowKind.Screen, null, start, seconds, false, false);
-                    return seconds;
-                }
-
-#pragma warning disable CS0618 // ADR-0341: the engine still reads, writes and runs the deprecated frame actions.
-                case FadeScreenFramesCutsceneActionData fadeFrames:
-#pragma warning restore CS0618
-                {
-                    double seconds = FramesToSeconds(fadeFrames.Frames);
-                    AddBar(action, CutsceneTimelineRowKind.Screen, null, start, seconds, true, false);
                     return seconds;
                 }
 
@@ -1081,8 +1066,6 @@ public static class CutsceneTimelineProjection
                 }
             }
         }
-
-        private static double FramesToSeconds(int? frames) => frames is { } count && count > 0 ? count / FramesPerSecond : 0;
 
         private static double Clamp(float value) => float.IsFinite(value) && value > 0 ? value : 0;
 

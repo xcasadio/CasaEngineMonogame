@@ -415,8 +415,8 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
               "id": "5d0c3c8e-7e64-4e43-9a51-2a3f2f7f6b10",
               "name": "Roles",
               "type": "CutsceneAsset",
-              "version": 1,
-              "schema_version": 1,
+              "version": 2,
+              "schema_version": 2,
               "roles": [ "self", "target", "idle" ],
               "root_action": {
                 "type": "Sequence",
@@ -457,14 +457,37 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
               "id": "8f1d6f0e-0c1b-4a8e-9d55-0b5d0c6a2e31",
               "name": "Retarget",
               "type": "CutsceneAsset",
-              "version": 1,
-              "schema_version": 1,
+              "version": 2,
+              "schema_version": 2,
               "roles": [ "self", "target" ],
               "root_action": {
                 "type": "Parallel",
                 "actions": [
                   { "type": "At", "seconds": 0.5, "actions": [ { "type": "PlayClip", "entity": "$self", "clip": "Swing", "wait": "end" } ] },
                   { "type": "Wait", "seconds": 2 }
+                ]
+              }
+            }
+            """);
+        return path;
+    }
+
+    private string WriteDurationsCutscene()
+    {
+        string path = Path.Combine(_projectDirectory, "durations.cutscene");
+        File.WriteAllText(path, """
+            {
+              "id": "3c5e2d71-6b0a-4f4e-8a8c-2f1b7d9e4a10",
+              "name": "Durations",
+              "type": "CutsceneAsset",
+              "version": 2,
+              "schema_version": 2,
+              "root_action": {
+                "type": "Sequence",
+                "actions": [
+                  { "type": "Wait", "seconds": 1 },
+                  { "type": "FadeScreen", "r": 0, "g": 0, "b": 0, "duration_seconds": 0.5 },
+                  { "type": "FadeScreen", "from": [0, 0, 0, 0], "to": [0, 0, 0, 255], "layer": "BelowUI", "blend_mode": "AlphaBlend", "duration_seconds": 0.25 }
                 ]
               }
             }
@@ -505,8 +528,8 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
               "id": "5b7c0d2e-4f1a-4c3b-8e6d-2a9f1b0c7d44",
               "name": "AddHere",
               "type": "CutsceneAsset",
-              "version": 1,
-              "schema_version": 1,
+              "version": 2,
+              "schema_version": 2,
               "roles": [ "self", "target" ],
               "root_action": {
                 "type": "Parallel",
@@ -560,8 +583,8 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
               "id": "c3e8a1f4-6b2d-4d7e-9a10-5f2e8b3c1d77",
               "name": "SameInstant",
               "type": "CutsceneAsset",
-              "version": 1,
-              "schema_version": 1,
+              "version": 2,
+              "schema_version": 2,
               "roles": [ "self", "target" ],
               "root_action": {
                 "type": "Parallel",
@@ -625,6 +648,63 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
 
         Assert.Null(panel.LastResizeRefusal);
         Assert.Equal(2f, clip.Speed, 4);
+    }
+
+    [Fact]
+    public void TheBarsOfAWaitAndOfAFadeScreen_AreInSeconds_AndNotEstimated()
+    {
+        var (_, panel, _, session) = Open(WriteDurationsCutscene());
+        var actions = ((SequenceCutsceneActionData)session.Asset.RootAction!).Actions;
+
+        float[] expectedStarts = [0f, 1f, 1.5f];
+        float[] expectedDurations = [1f, 0.5f, 0.25f];
+        for (int index = 0; index < actions.Count; index++)
+        {
+            var item = FindItem(panel, actions[index]);
+            Assert.Equal(expectedStarts[index], item.StartTime, 5);
+            Assert.Equal(expectedDurations[index], item.Duration, 5);
+            Assert.False(((CutsceneTimelineItemInfo)item.Source!).Item.IsEstimated);
+            Assert.True(item.CanResizeEnd);
+        }
+    }
+
+    [Theory]
+    [InlineData(0, 0.26f, 16f / 60f)]
+    [InlineData(1, 0.71f, 43f / 60f)]
+    [InlineData(2, 1.004f, 1f)]
+    public void ResizingTheRightEdgeOfAWaitOrOfAFadeScreen_WritesSecondsAlignedOnTheSnappingRate_InOneEntry_AndUndoes(int index, float dragged, float written)
+    {
+        var (_, panel, document, session) = Open(WriteDurationsCutscene());
+        var action = ((SequenceCutsceneActionData)session.Asset.RootAction!).Actions[index];
+        float before = Seconds(action);
+        var item = FindItem(panel, action);
+
+        panel.Timeline!.CommitDraggedItemResize(item.Id, item.StartTime, dragged);
+
+        Assert.Null(panel.LastResizeRefusal);
+        Assert.Equal(written, Seconds(action), 6);
+        Assert.True(document.IsDirty);
+        var stack = EditorHistoryService.Current.GetOrCreate(Context);
+        stack.Undo();
+        Assert.Equal(before, Seconds(action));
+        Assert.False(stack.CanUndo);
+
+        static float Seconds(CutsceneActionData action) => action switch
+        {
+            WaitCutsceneActionData wait => wait.Seconds,
+            FadeScreenCutsceneActionData fade => fade.DurationSeconds,
+            _ => throw new InvalidOperationException(),
+        };
+    }
+
+    [Fact]
+    public void TheTimeline_SnapsOnTheFramesOfTheSnappingRate_OnlyAsADisplayAndAlignmentUnit()
+    {
+        var (_, panel, _, _) = Open(WriteDurationsCutscene());
+
+        Assert.Equal(TimelineSnapMode.Frame, panel.Timeline!.SnapSettings.Mode);
+        Assert.Equal((float)CutsceneTimelineProjection.FramesPerSecond, panel.Timeline.SnapSettings.FrameRate);
+        Assert.Equal(60d, CutsceneTimelineProjection.FramesPerSecond);
     }
 
     [Fact]
@@ -855,8 +935,8 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
             ["id"] = Guid.NewGuid().ToString(),
             ["name"] = "Drag",
             ["type"] = "CutsceneAsset",
-            ["version"] = 1,
-            ["schema_version"] = 1,
+            ["version"] = 2,
+            ["schema_version"] = 2,
             ["root_action"] = root,
         };
         if (roles != null)
@@ -1588,8 +1668,8 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
             ["id"] = Guid.NewGuid().ToString(),
             ["name"] = "Resize",
             ["type"] = "CutsceneAsset",
-            ["version"] = 1,
-            ["schema_version"] = 1,
+            ["version"] = 2,
+            ["schema_version"] = 2,
             ["root_action"] = root,
         };
         string path = Path.Combine(_projectDirectory, "Resize-" + Guid.NewGuid().ToString("N") + ".cutscene");
@@ -1661,26 +1741,6 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
         Assert.Equal(1.5f, first.Seconds, 1f / 60f);
         Assert.Equal(1f, second.Seconds);
         Assert.True(EditorHistoryService.Current.CanUndo);
-    }
-
-    [Fact]
-    public void DraggingTheRightEdgeOfAWaitFrames_WritesANumberOfFrames()
-    {
-        var rig = OpenTree(SequenceOf(new JObject { ["type"] = "WaitFrames", ["frames"] = 30 }, WaitNode(1)));
-#pragma warning disable CS0618 // The deprecated frame actions (ADR-0341) stay editable.
-        var waitFrames = ChildOf<WaitFramesCutsceneActionData>(rig, 0);
-#pragma warning restore CS0618
-        var item = FindItem(rig.Panel, waitFrames);
-        Assert.True(item.CanResizeEnd);
-
-        Drag(rig, item, 0.5f, 1.0f);
-
-        Assert.NotNull(waitFrames.Frames);
-        Assert.InRange(waitFrames.Frames!.Value, 59, 61);
-        Assert.Null(rig.Panel.LastResizeRefusal);
-
-        Undo();
-        Assert.Equal(30, waitFrames.Frames);
     }
 
     [Fact]

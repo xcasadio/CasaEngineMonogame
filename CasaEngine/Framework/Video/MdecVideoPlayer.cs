@@ -158,6 +158,13 @@ public sealed class MdecVideoPlayer : IUIVideo
     internal int FrameCount => _asset.FrameCount;
 
     /// <summary>
+    /// The time of frame <paramref name="frame"/> from the start of the video, in seconds: frame × denominator / numerator, the
+    /// exact integer product divided once in <c>double</c>, as the time of a camera track key of the same rate (ADR-0393).
+    /// </summary>
+    internal double FrameTimeSeconds(int frame)
+        => (double)(frame * (long)_asset.FrameRateDenominator) / _asset.FrameRateNumerator;
+
+    /// <summary>
     /// Played time of the video, in seconds: the clock that chooses the frame (paced by the sound when it plays). At the end,
     /// the end of the last frame.
     /// </summary>

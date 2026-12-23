@@ -215,16 +215,6 @@ public class ScreenTransitionMaskTests
         StartMask(service, 1f);
         service.StartFade(0, 0, 0, 0, 0, 0, 0, 255, 1f, SpriteBlendMode.AlphaBlend, ScreenWipeEdge.Left, 0f, 1f);
         Assert.Null(service.Mask);
-
-#pragma warning disable CS0618 // The frame ramps are deprecated (ADR-0341) and still remove the mask.
-        StartMask(service, 1f);
-        service.StartFadeFrames(0, 0, 0, 0, 0, 0, 0, 255, 10, SpriteBlendMode.AlphaBlend);
-        Assert.Null(service.Mask);
-
-        StartMask(service, 1f);
-        service.StartFadeFrames(0, 0, 0, 0, 0, 0, 0, 255, 10, SpriteBlendMode.AlphaBlend, ScreenWipeEdge.Top, 0f, 1f);
-        Assert.Null(service.Mask);
-#pragma warning restore CS0618
     }
 
     [Fact]

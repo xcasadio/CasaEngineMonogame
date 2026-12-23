@@ -1,9 +1,9 @@
 # Cutscenes
 
 > **Status:** Implemented
-> **Verified against:** `0d8e0c04b`
+> **Verified against:** `0d8e0c04b`; durations in seconds, the version 2 format and the upgrade of version 1 files (ADR-0392) against `5a4351c74`
 > **Verification:** code, build, tests, demo, manual check missing
-> **Summary:** How to make a game play a cutscene: the `.cutscene` asset, the 32 actions, roles and play parameters, starting, stopping and ending a play, how time is counted, what is checked at load and at play, and what the code does not do.
+> **Summary:** How to make a game play a cutscene: the `.cutscene` asset, the 35 actions, roles and play parameters, starting, stopping and ending a play, how time is counted, what is checked at load and at play, and what the code does not do.
 > **Code:** `CasaEngine/Framework/Cutscenes/` (`CutsceneDirector`, `CutsceneAsset`, `CutsceneActionData`, `CutsceneActionTypes`, `CutsceneValidator`, `CutsceneRoles`, `CutscenePlayParameters`, `ICutsceneEffectHost`, `CutsceneRuntimeState`, `CutsceneDebugSnapshot`, `Serialization/CutsceneAssetJsonSerializer`), `CasaEngine/Framework/Assets/Loaders/CutsceneAssetLoader.cs`, `CasaEngine/Framework/Scene/World/WorldRuntimeSystems.cs`, `CasaEngine/Framework/Scene/World/World.cs`, `CasaEngine/Framework/Scene/Entities/Components/CutsceneBindingComponent.cs`
 
 ## Objective
@@ -14,7 +14,7 @@ The requirements of the action set and of the file format are in the spec [cutsc
 
 ## Concepts
 
-- **Asset.** `CutsceneAsset` (extension `.cutscene`, `Constants.FileNameExtensions.Cutscene`) holds a `Version` (1), an ordered list of `Roles` and one `RootAction`.
+- **Asset.** `CutsceneAsset` (extension `.cutscene`, `Constants.FileNameExtensions.Cutscene`) holds a `Version` (2; a version 1 file is upgraded on load, [ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md)), an ordered list of `Roles` and one `RootAction`.
 - **Action.** A `CutsceneActionData` with a `Type` string. Containers (`Sequence`, `Parallel`, `Repeat`, `At`) hold child actions; the others do one thing.
 - **Director.** `CutsceneDirector` plays one asset at a time. Every world has one (`World.RuntimeSystems.CutsceneDirector`); more can be created.
 - **Role.** A name the asset declares (`"roles": ["attacker", "target"]`). An action targets it with `$name` in its `entity` field, and each play binds every role to an entity. One asset can then serve any pair of actors.
@@ -23,15 +23,15 @@ The requirements of the action set and of the file format are in the spec [cutsc
 
 ## Features
 
-The 32 action types are the constants of `CutsceneActionTypes`.
+The 35 action types are the constants of `CutsceneActionTypes`. Every duration is in seconds: the frame-counted `WaitFrames` and `FadeScreenFrames` are removed ([ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md)).
 
 | Family | Actions |
 |---|---|
-| Flow | `Sequence`, `Parallel`, `Repeat`, `At`, `Wait`, `WaitFrames`, `Event`, `ExitOnInput` |
-| Entity movement and animation | `MoveTo`, `NavigateTo`, `FaceEntity`, `MoveRelative`, `MoveBy`, `RestoreTransform`, `PlayClip` |
+| Flow | `Sequence`, `Parallel`, `Repeat`, `At`, `Wait`, `WaitSignal`, `Event`, `ExitOnInput` |
+| Entity movement and animation | `MoveTo`, `NavigateTo`, `FaceEntity`, `MoveRelative`, `MoveBy`, `RestoreTransform`, `PlayClip`, `SetVisible`, `FadeEntity`, `PlayEffect` |
 | Audio | `PlaySound`, `PlayMusic`, `StopMusic`, `FadeMusic` |
-| Screen and world | `FadeScreen`, `FadeScreenFrames`, `OpenScreen`, `PlayVideo`, `ChangeWorld` |
-| Sprites, video and camera | `ShowSprite`, `HideSprite`, `MoveSprite`, `TintSprite`, `PlayVideoSprite`, `StartVideoSprite`, `PlayCameraTrack`, `StartCameraTrack` |
+| Screen and world | `FadeScreen`, `OpenScreen`, `PlayVideo`, `ChangeWorld` |
+| Sprites, video and camera | `ShowSprite`, `HideSprite`, `MoveSprite`, `TintSprite`, `PlayVideoSprite`, `StartVideoSprite`, `PlayCameraTrack`, `StartCameraTrack`, `CameraShot` |
 
 Other features:
 
@@ -61,8 +61,8 @@ A cutscene file is JSON. Every action is an object with a `type` and snake_case 
     "id": "00000000-0000-0000-0000-000000000000",
     "name": "IntroWait",
     "type": "CutsceneAsset",
-    "version": 1,
-    "schema_version": 1,
+    "version": 2,
+    "schema_version": 2,
     "root_action": {
         "type": "Sequence",
         "actions": [
@@ -75,7 +75,7 @@ A cutscene file is JSON. Every action is an object with a `type` and snake_case 
 }
 ```
 
-- `version` must be 1. `roles` is written only when the asset declares a role. Role and parameter names are made of ASCII letters, digits, `-` and `_`.
+- `version` is 2. A file of version 1, or without `version` and `schema_version`, is upgraded on load: `WaitFrames` and `FadeScreenFrames` become `Wait` and the explicit `FadeScreen` in seconds, at 60 frames per second or the rate of its root key `frames_per_second`, and the file itself is not changed ([ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md), conversion table in [screen-effects.md](screen-effects.md) §5.0.2). `roles` is written only when the asset declares a role. Role and parameter names are made of ASCII letters, digits, `-` and `_`.
 - A world plays a cutscene when its play begins if its `.world` has `startup_cutscene_asset_id`; absent means none (`World.StartupCutsceneAssetId`). `World.Load` only reads the key. `World.BeginPlay` starts the cutscene through `StartStartupCutscene`, after the entities have begun play. `GameManager` calls `BeginPlay` once it has loaded the content of a new current world. It starts nothing under an execution policy that does not run `BeginPlay` (`GameplayExecutionPolicies.Runtime` and `EditorSimulation` run it; `EditorPreview` and `EditorLivePreview` do not), and nothing if a callback of `BeginPlay` throws: the other entities still begin, then the first exception goes up before the cutscene is looked at.
 - A project that previews a cutscene with roles in the editor uses a demo world (`"demo_world": true`) whose entities carry a `CutsceneBindingComponent`. The game never reads that component and refuses to load a demo world: see the reference page and [ADR-0313](../decisions/0313-cutscenes-are-previewed-in-demo-worlds-that-bind-their-roles.md).
 
@@ -94,7 +94,7 @@ None for the cutscene itself: the director is a member of the world, not a compo
    - `Stopped`: `Stop()` was called, a new `Play` replaced the play, or `World.Clear` ran.
 5. Role bindings, parameters and the recorded start poses end with their play, before the `Ended` handlers run.
 
-**Stop and suspend.** `Stop()` ends the play, cancels the character motions and the navigation agents the director asked for, and raises `Ended` with `Stopped` (a play that had already failed stays `Failed`). `CutsceneDirector` has no pause or resume member. A play on the world's clock advances with the scaled world delta, so `GameManager.TimeScale` at 0 holds `Wait`, `At` and the gestures that read the delta (`WaitForSeconds` reads `CoroutineUpdateContext.DeltaTime`). Two things escape it: `WaitFrames` and `FadeScreenFrames` count frames (`WaitForFrames`) and keep going, and a game-driven director ignores the time scale because each `Step` uses a fixed delta of `1 / StepsPerSecond`. The effect of a zero scale was read in the code, not run. A stop applies no final state: what an action has already done stays (a sprite move, a clip started by `PlayClip`).
+**Stop and suspend.** `Stop()` ends the play, cancels the character motions and the navigation agents the director asked for, and raises `Ended` with `Stopped` (a play that had already failed stays `Failed`). `CutsceneDirector` has no pause or resume member. A play on the world's clock advances with the scaled world delta, so `GameManager.TimeScale` at 0 holds `Wait`, `At` and the gestures that read the delta (`WaitForSeconds` reads `CoroutineUpdateContext.DeltaTime`). One thing escapes it: a game-driven director ignores the time scale because each `Step` uses a fixed delta of `1 / StepsPerSecond`. The effect of a zero scale was read in the code, not run. A stop applies no final state: what an action has already done stays (a sprite move, a clip started by `PlayClip`).
 
 ## C# usage
 
@@ -143,8 +143,8 @@ Cutscenes are opened, edited and previewed in the editor; the guide is [../edito
 
 ## Constraints
 
-- **Time.** `Wait`, `At`, `FadeMusic`, `FadeScreen`, the delay of `NavigateTo` and the gestures (`FaceEntity`, `MoveRelative`, `MoveBy`, `RestoreTransform`) advance with the elapsed time. `WaitFrames` and `FadeScreenFrames` count game updates: a frame is one update, and elapsed time and time scale are ignored ([ADR-0088](../decisions/0088-a-world-starts-a-cutscene-and-cutscenes-count-frames.md)). Sprite moves and tints, clips and videos advance in the update of their component.
-- **Game-driven clock.** On a director created with a step rate ([ADR-0304](../decisions/0304-cutscene-directors-may-run-on-a-clock-the-game-advances.md)) only `Step()` advances the play. `Wait`, `At`, the gestures and `PlayClip` are counted in whole steps (`ceil(seconds * rate - 0.001)`, at least one). The actions that follow the world's time are refused: `MoveTo`, `NavigateTo`, `FadeScreen`, `FadeScreenFrames`, `PlayVideo`, `PlayVideoSprite`, `StartVideoSprite`, `PlayCameraTrack`, `StartCameraTrack`, `MoveSprite`, `TintSprite`, `ExitOnInput`, and `PlayClip` with `fade_seconds` above 0; the play is `Invalid` with one message per action. `Step()` on a director the world advances, or from one of its own handlers, throws `InvalidOperationException`.
+- **Time.** `Wait`, `At`, `FadeMusic`, `FadeScreen`, the delay of `NavigateTo` and the gestures (`FaceEntity`, `MoveRelative`, `MoveBy`, `RestoreTransform`) advance with the elapsed time. `Wait` keeps its remainder in `double` and ends within 10⁻⁶ s of its duration, and so does the ramp of `FadeScreen` ([ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md)). Sprite moves and tints, clips and videos advance in the update of their component.
+- **Game-driven clock.** On a director created with a step rate ([ADR-0304](../decisions/0304-cutscene-directors-may-run-on-a-clock-the-game-advances.md)) only `Step()` advances the play. `Wait`, `At`, the gestures and `PlayClip` are counted in whole steps (`max(1, ceil(seconds × rate − ε))`, ε = 0.001 + seconds × rate × 2⁻²², `CutsceneDirector.StepsFor`, [ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md)). The actions that follow the world's time are refused: `MoveTo`, `NavigateTo`, `FadeScreen`, `PlayVideo`, `PlayVideoSprite`, `StartVideoSprite`, `PlayCameraTrack`, `StartCameraTrack`, `MoveSprite`, `TintSprite`, `ExitOnInput`, and `PlayClip` with `fade_seconds` above 0; the play is `Invalid` with one message per action. `Step()` on a director the world advances, or from one of its own handlers, throws `InvalidOperationException`.
 - **Units.** Seconds, world metres, degrees for the angle written in an asset.
 - **Entity names.** A name without `$` is an entity name; a name that starts with `$` is a role reference, so an entity named `$x` cannot be targeted by name.
 - **Handlers.** A handler of `Ended`, `EventRaised` or the action notifications may call `Stop` or `Play`. An exception thrown by a handler is logged and does not interrupt the director (it is rethrown when `CoroutineManager.ThrowCoroutineExceptionsInDebug` is set).
@@ -161,7 +161,8 @@ Defects found by [the review of the cutscenes system](../audits/retrodoc-review-
 - **A rewritten file loses the fields of an unknown action (D10).** An action with an unknown `type` loads as `UnknownCutsceneActionData`, which the validator refuses, so the play is `Invalid`. `CutsceneAssetJsonSerializer.Save` writes only its `type` (an empty string if `type` was missing). The editor refuses to save such an asset.
 - **`FadeMusic` stops under a time scale of 0 (D7).** It advances with the scaled delta, while its comment says the real delta.
 - **`NavigateTo` failures are not logged (D6).** The play is `Failed` with the reason in the debug snapshot, but the log has no line, unlike the other actions.
-- **Version messages (D3).** A `version` of 0 or less is refused with a message that says "newer than supported". `schema_version` is written and never read.
+- **Version messages (D3, fixed).** A `version` above 2 is refused as "newer than supported"; a `version` of 0 or less is refused as invalid ("the first version is 1"). `schema_version` is written, and read only when `version` is absent.
+- **Durations round per action.** On a game-driven director each duration is rounded up to a whole step, and on the world's director each `Wait` ends on a whole update: a long chain of waits drifts. Place the actions of a long sequence with `At` in a `Parallel`, and see the migration list of version 1 files, in [cutscene_commandes_sequentielles_async_coroutine.md](cutscene_commandes_sequentielles_async_coroutine.md#game-driven-clock-adr-0304-adr-0306).
 - **Non-object elements are dropped without a message (D4).** An element of `actions` that is not an object disappears at load; a `root_action` that is not an object reads as absent, and the validator reports `RootAction is required.`
 - **Sound errors do not fail the play (D8).** A sound asset that cannot be loaded is logged and the play goes on; without a game or an audio service, `PlaySound` and `PlayMusic` log nothing.
 - **Exceptions in `ExitOnInput` (D9).** It converts only `InvalidOperationException` when it reads its mapping and its next cutscene.
@@ -169,7 +170,6 @@ Defects found by [the review of the cutscenes system](../audits/retrodoc-review-
 
 Other limits:
 
-- `FadeScreenFrames` is refused on a game-driven clock; `WaitFrames` is allowed and counts steps there.
 - The next cutscene of `ExitOnInput` is played without role bindings: one that declares a role is `Invalid`.
 - No `CompleteImmediately`: a stop applies no final state.
 - Not verified: `CutsceneMoveToDemo`, `CutsceneNavigateToDemo`, `CutsceneRolesDemo` and `CutsceneManualClockDemo` were not run for this page; the sound of `CutsceneGesturesDemo` was not heard; the editor was not opened for this page (manual check missing).

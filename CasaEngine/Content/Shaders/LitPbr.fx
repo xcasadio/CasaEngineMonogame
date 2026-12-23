@@ -243,6 +243,8 @@ BEGIN_CONSTANTS
     float4 WarpEyeStrength;
     float4 WarpForwardPivot;
     float4 WarpViewProjRowY;
+    // Camera occlusion dither (ADR-0394), written by CameraOcclusionShaderBinder at every draw: see CameraOcclusionDither.fxh.
+    float4 CameraOcclusionDither;
 
     // The texture coordinate transform (ADR-0324), written at every draw: see UvTransform.fxh.
     float4 UvTransform = float4(1, 1, 0, 0);
@@ -264,6 +266,7 @@ END_CONSTANTS
 #include "ColorPipeline.fxh"
 #include "Fog.fxh"
 #include "DepthWarp.fxh"
+#include "CameraOcclusionDither.fxh"
 #include "UvTransform.fxh"
 
 #define HAS_ENVIRONMENT_BINDINGS 1
@@ -674,6 +677,7 @@ VSOutputPixelLightingTxTan VSLitPbrTangent(VSInputNmTxTan vin)
     CommonVSOutputPixelLighting cout = ComputeCommonVSOutputPixelLighting(vin.Position, vin.Normal);
 
     vout.PositionPS = cout.Pos_ps;
+    vout.OcclusionClip = cout.Pos_ps;
     vout.PositionWS = float4(cout.Pos_ws, 1);
     vout.NormalWS = cout.Normal_ws;
     vout.Diffuse = float4(1, 1, 1, 1);
@@ -693,6 +697,7 @@ VSOutputPixelLightingTxTan VSLitPbrTangentVc(VSInputNmTxTanVc vin)
     CommonVSOutputPixelLighting cout = ComputeCommonVSOutputPixelLighting(vin.Position, vin.Normal);
 
     vout.PositionPS = cout.Pos_ps;
+    vout.OcclusionClip = cout.Pos_ps;
     vout.PositionWS = float4(cout.Pos_ws, 1);
     vout.NormalWS = cout.Normal_ws;
     vout.Diffuse = vin.Color;
@@ -706,6 +711,7 @@ VSOutputPixelLightingTxTan VSLitPbrTangentVc(VSInputNmTxTanVc vin)
 
 float4 PSLitPbr(VSOutputPixelLightingTx pin) : SV_Target0
 {
+    ClipCameraOcclusion(pin.OcclusionClip);
     pin.TexCoord = ApplyUvWrap(pin.TexCoord);
     float4 baseColor = SamplePbrBaseColor(pin.TexCoord) * pin.Diffuse;
     return ShadePbr(pin.TexCoord, pin.PositionWS.xyz, normalize(pin.NormalWS), normalize(pin.NormalWS), baseColor, 1.0f);
@@ -714,6 +720,7 @@ float4 PSLitPbr(VSOutputPixelLightingTx pin) : SV_Target0
 
 float4 PSLitPbrAlphaTest(VSOutputPixelLightingTx pin) : SV_Target0
 {
+    ClipCameraOcclusion(pin.OcclusionClip);
     pin.TexCoord = ApplyUvWrap(pin.TexCoord);
     float4 baseColor = SamplePbrBaseColor(pin.TexCoord) * pin.Diffuse;
     ApplyAlphaTest(baseColor.a);
@@ -723,6 +730,7 @@ float4 PSLitPbrAlphaTest(VSOutputPixelLightingTx pin) : SV_Target0
 
 float4 PSLitPbrNormalMap(VSOutputPixelLightingTxTan pin) : SV_Target0
 {
+    ClipCameraOcclusion(pin.OcclusionClip);
     pin.TexCoord = ApplyUvWrap(pin.TexCoord);
     float4 baseColor = SamplePbrBaseColor(pin.TexCoord) * pin.Diffuse;
     float3 worldNormal = ComputePerturbedNormal(pin.TexCoord, pin.NormalWS, pin.TangentWS, pin.BitangentWS);
@@ -732,6 +740,7 @@ float4 PSLitPbrNormalMap(VSOutputPixelLightingTxTan pin) : SV_Target0
 
 float4 PSLitPbrNormalMapAlphaTest(VSOutputPixelLightingTxTan pin) : SV_Target0
 {
+    ClipCameraOcclusion(pin.OcclusionClip);
     pin.TexCoord = ApplyUvWrap(pin.TexCoord);
     float4 baseColor = SamplePbrBaseColor(pin.TexCoord) * pin.Diffuse;
     ApplyAlphaTest(baseColor.a);
@@ -742,6 +751,7 @@ float4 PSLitPbrNormalMapAlphaTest(VSOutputPixelLightingTxTan pin) : SV_Target0
 
 float4 PSLitPbrTransparent(VSOutputPixelLightingTx pin) : SV_Target0
 {
+    ClipCameraOcclusion(pin.OcclusionClip);
     pin.TexCoord = ApplyUvWrap(pin.TexCoord);
     float4 baseColor = SamplePbrBaseColor(pin.TexCoord) * pin.Diffuse;
     return ShadePbr(pin.TexCoord, pin.PositionWS.xyz, normalize(pin.NormalWS), normalize(pin.NormalWS), baseColor, baseColor.a);
@@ -750,6 +760,7 @@ float4 PSLitPbrTransparent(VSOutputPixelLightingTx pin) : SV_Target0
 
 float4 PSLitPbrNormalMapTransparent(VSOutputPixelLightingTxTan pin) : SV_Target0
 {
+    ClipCameraOcclusion(pin.OcclusionClip);
     pin.TexCoord = ApplyUvWrap(pin.TexCoord);
     float4 baseColor = SamplePbrBaseColor(pin.TexCoord) * pin.Diffuse;
     float3 worldNormal = ComputePerturbedNormal(pin.TexCoord, pin.NormalWS, pin.TangentWS, pin.BitangentWS);

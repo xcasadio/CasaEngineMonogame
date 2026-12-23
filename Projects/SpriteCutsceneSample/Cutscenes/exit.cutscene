@@ -2,8 +2,8 @@
   "id": "5edf5fa1-7daf-51f0-8644-74ce71dcf5dd",
   "name": "Sprite Exit",
   "type": "CutsceneAsset",
-  "version": 1,
-  "schema_version": 1,
+  "version": 2,
+  "schema_version": 2,
   "root_action": {
     "type": "Sequence",
     "actions": [

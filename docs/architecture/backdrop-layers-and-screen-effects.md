@@ -1,7 +1,7 @@
 # 2D backdrop layers and screen effects architecture
 
 > **Status:** Implemented
-> **Verified against:** `4696b8f74`
+> **Verified against:** `4696b8f74`; the removal of the frame fade (ADR-0392) against `5a4351c74`
 > **Verification:** code, build, tests, demo
 > **Summary:** How the six features (scrolling layers, cellular layers, effect quads, screen veil, screen feedback pass, frozen frame) are split into services without a GPU type and game components, in which order they update and draw inside a frame, which GPU states and render targets they touch, and where they meet the render pipeline and the views.
 > **Code:** `CasaEngine/Framework/Rendering/ScrollingLayers/`, `CellularLayers/`, `EffectQuads/`, `ScreenEffects/`, `ScreenFeedback/`, `FrozenFrames/`; `CasaEngine/Framework/Application/Components/` (`ScrollingLayerComponent`, `CellularLayerComponent`, `EffectQuadComponent`, `ScreenEffectComponent`, `FrozenFrameComponent`, `ScreenFeedbackComponent`); `CasaEngine/Framework/Rendering/RenderPipeline.cs` (`Render`, `PresentWithWindowFeedback`), `DefaultUICompositionService.cs`, `IPostUIOverlay.cs`, `PostUIOverlayOrder.cs`; `CasaEngine/Framework/Application/ComponentOrder.cs`, `CasaEngineGame.cs`
@@ -15,7 +15,7 @@ The usage of each feature is in [the engine guide](../engine/backdrop-layers-and
 
 ## Runtime and editor boundary
 
-Runtime only. The components run inside the `CasaEngineGame` that the editor hosts (`HostedEditorGameAdapter`; `CasaEngineGame` creates them and updates them), but no project of the editor (`CasaEngine.Editor`, `CasaEngine.EditorServices`) references the six components, nor the services other than `ScreenEffectService`. The editor reaches the veil in two ways: the cutscene actions `FadeScreen` and `FadeScreenFrames` listed in `CasaEngine.EditorServices/Cutscenes/CutsceneActionCatalog.cs` write data that the runtime executes; and the cutscene preview owns its own `ScreenEffectService` (`CutscenePreviewEffectHost.ScreenEffects`) that `CasaEngine.Editor/Runtime/Overlays/CutsceneScreenFadeOverlay.cs` draws without any `ScreenEffectComponent`. Nothing here saves an asset.
+Runtime only. The components run inside the `CasaEngineGame` that the editor hosts (`HostedEditorGameAdapter`; `CasaEngineGame` creates them and updates them), but no project of the editor (`CasaEngine.Editor`, `CasaEngine.EditorServices`) references the six components, nor the services other than `ScreenEffectService`. The editor reaches the veil in two ways: the cutscene action `FadeScreen` listed in `CasaEngine.EditorServices/Cutscenes/CutsceneActionCatalog.cs` writes data that the runtime executes; and the cutscene preview owns its own `ScreenEffectService` (`CutscenePreviewEffectHost.ScreenEffects`) that `CasaEngine.Editor/Runtime/Overlays/CutsceneScreenFadeOverlay.cs` draws without any `ScreenEffectComponent`. Nothing here saves an asset.
 
 ## Dependencies
 
