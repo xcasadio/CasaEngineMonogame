@@ -3,8 +3,10 @@ using System.Collections.Generic;
 using System.Linq;
 using CasaEngine.Editor.History;
 using CasaEngine.Editor.Runtime.Overlays;
+using CasaEngine.Editor.ViewportHandles;
 using CasaEngine.Editor.Workspaces;
 using CasaEngine.EditorServices.History;
+using CasaEngine.EditorServices.ViewportHandles;
 using CasaEngine.Framework.Scene.Cameras;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -48,6 +50,16 @@ internal sealed class EditorViewportGizmoController : IDisposable
     private TransformSpace _activeSpace = TransformSpace.World;
     private IReadOnlyList<EditorCameraOverlayItem> _pickableCameraIcons;
     private IReadOnlyList<EditorLightOverlayItem> _pickableLightIcons;
+
+    // The handles of the components (ADR-0395). While one is selected it replaces the selected object in the gizmo, without
+    // entering the picking pool; _selectedTransformable is the object to give back.
+    private readonly ViewportHandleTransformable _handleTransformable = new();
+    private IViewportHandleSource _handles;
+    private ITransformableObject _selectedTransformable;
+    private ViewportLeftButtonGate _leftButtonGate;
+    private bool _isHandleInGizmo;
+    private bool _isDraggingHandle;
+    private bool _deleteKeyBelongsToHandles;
 
     public EditorViewportGizmoController(HostedEditorGameAdapter editorRuntime)
     {
@@ -108,7 +120,9 @@ internal sealed class EditorViewportGizmoController : IDisposable
 
         // The pool is the only thing that changes: the selection stays as it is (an explicit selection joins the pool).
         var selection = _gizmo.CurrentSelection;
-        ITransformableObject explicitSelection = selection.Count > 0 ? selection[0] : null;
+        ITransformableObject explicitSelection = _isHandleInGizmo
+            ? _selectedTransformable
+            : selection.Count > 0 ? selection[0] : null;
         _gizmo.SetSelectionPool(GetViewportSelectableObjects(_gizmo.SelectionWorld, _picksHiddenEntities, explicitSelection));
     }
 
@@ -160,10 +174,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
             }
 
             _activeMode = value;
-            if (_gizmo?.Gizmo != null && _gizmo.Gizmo.ActiveMode != value)
-            {
-                _gizmo.Gizmo.ActiveMode = value;
-            }
+            ApplyModeToGizmo();
 
             ActiveModeChanged?.Invoke(value);
         }
@@ -188,6 +199,41 @@ internal sealed class EditorViewportGizmoController : IDisposable
             ActiveSpaceChanged?.Invoke(value);
         }
     }
+
+    /// <summary>
+    /// The handles this view edits, or null (the default) for a view without handles. The source belongs to the caller.
+    /// </summary>
+    public IViewportHandleSource Handles
+    {
+        get => _handles;
+        set
+        {
+            if (ReferenceEquals(_handles, value))
+            {
+                return;
+            }
+
+            CancelHandleDrag();
+            if (_handles != null)
+            {
+                _handles.Selection.Changed -= SynchronizeHandle;
+            }
+
+            _handles = value;
+            if (_handles != null)
+            {
+                _handles.Selection.Changed += SynchronizeHandle;
+            }
+
+            SynchronizeHandle();
+        }
+    }
+
+    /// <summary>True while the mouse drags a handle, from the press on an axis to the release or the cancellation.</summary>
+    public bool IsDraggingHandle => _isDraggingHandle;
+
+    // A handle only moves: the mode of the user comes back when no handle is selected.
+    private GizmoMode EffectiveMode => _isHandleInGizmo ? GizmoMode.Translate : _activeMode;
 
     public event Action<Entity> SelectedEntityChanged;
     public event Action<IReadOnlyList<Entity>> DeleteEntitiesRequested;
@@ -215,7 +261,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
         _gizmo.ActiveSurface = surface;
         _gizmo.SelectionWorld = world;
         _gizmo.IsActiveViewport = true;
-        _gizmo.Gizmo.ActiveMode = _activeMode;
+        _gizmo.Gizmo.ActiveMode = EffectiveMode;
         _gizmo.Gizmo.ActiveSpace = _activeSpace;
         _gizmo.Gizmo.ConstrainToXYPlane = _constrainToXYPlane;
         _gizmo.SetSelectionPool(GetViewportSelectableObjects(world, _picksHiddenEntities));
@@ -241,6 +287,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
         _gizmo.ActiveCamera = camera;
         _gizmo.ActiveSurface = surface;
         _gizmo.SelectionWorld = world;
+        SynchronizeHandle();
         RefreshPresentation();
     }
 
@@ -252,6 +299,8 @@ internal sealed class EditorViewportGizmoController : IDisposable
         }
 
         CancelManipulation();
+        _handles?.Selection.Clear();
+        _selectedTransformable = null;
         _gizmo.SelectionWorld = world;
         ApplySelectionUpdate(() =>
         {
@@ -278,6 +327,22 @@ internal sealed class EditorViewportGizmoController : IDisposable
             return;
         }
 
+        _selectedTransformable = transformable;
+        if (_isHandleInGizmo && IsOwnerOfSelectedHandle(transformable))
+        {
+            // A refresh of the same entity, as after an undo or when an entity joins the world: the handle stays in the gizmo and
+            // its drag goes on. Only the pool follows.
+            if (world != null)
+            {
+                _gizmo.SelectionWorld = world;
+            }
+
+            RefreshSelectionPool();
+            RefreshPresentation();
+            return;
+        }
+
+        _isHandleInGizmo = false;
         CancelManipulation();
         if (world != null)
         {
@@ -299,6 +364,8 @@ internal sealed class EditorViewportGizmoController : IDisposable
             }
         });
 
+        ApplyModeToGizmo();
+        SynchronizeHandle();
         RefreshPresentation();
     }
 
@@ -345,7 +412,36 @@ internal sealed class EditorViewportGizmoController : IDisposable
         }
 
         var keyboardState = inputContext.KeyboardState;
-        var mouseState = inputContext.MouseState;
+        if (_isDraggingHandle && (!receivesInput || !_handles.Session.IsActive))
+        {
+            // The view lost the pointer, or something else cancelled the edit (undo, another command, a failing provider).
+            CancelHandleDrag();
+        }
+
+        SynchronizeHandle();
+        bool isHandleSelected = _isHandleInGizmo;
+        ViewportEscapeStep escape = EditorViewportGizmoInput.ReadEscape(
+            keyboardState, _previousKeyboardState, isKeyboardFocused, _isDraggingHandle, isHandleSelected, AllowSelectionPicking);
+        if (escape == ViewportEscapeStep.CancelHandleGesture)
+        {
+            CancelHandleDrag();
+        }
+        else if (escape == ViewportEscapeStep.DeselectHandle)
+        {
+            _handles.Selection.Clear();
+        }
+
+        // After a cancelled drag the button counts as released until it really is.
+        var mouseState = _leftButtonGate.Filter(inputContext.MouseState, out bool isLeftButtonBlocked);
+
+        _deleteKeyBelongsToHandles = EditorViewportGizmoInput.KeepsDeleteForHandles(
+            keyboardState, _deleteKeyBelongsToHandles, isHandleSelected);
+        string handleAction = EditorViewportGizmoInput.ReadHandleAction(
+            keyboardState, _previousKeyboardState, isKeyboardFocused, _isHandleInGizmo, _isDraggingHandle);
+        if (handleAction != null)
+        {
+            _handles.ExecuteAction(handleAction);
+        }
 
         _gizmo.IsActiveViewport = receivesInput;
 
@@ -355,6 +451,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
             _previousKeyboardState,
             isKeyboardFocused,
             mouseState.RightButton == ButtonState.Pressed);
+        requestedMode = EditorViewportGizmoInput.KeepHandleMode(requestedMode, _isHandleInGizmo);
         if (requestedMode.HasValue)
         {
             ActiveMode = requestedMode.Value;
@@ -377,7 +474,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
             _gizmo.Gizmo.NextPivotType();
         }
 
-        if (AllowSelectionPicking && isKeyboardFocused && IsNewKeyPress(keyboardState, Keys.Escape))
+        if (escape == ViewportEscapeStep.ClearSelection)
         {
             _gizmo.Gizmo.Clear();
         }
@@ -400,27 +497,29 @@ internal sealed class EditorViewportGizmoController : IDisposable
             keyboardState,
             leftJustPressed,
             navigationResult,
-            AllowSelectionPicking);
+            AllowSelectionPicking && !isLeftButtonBlocked);
 
-        if (leftJustPressed)
+        if (leftJustPressed && !BeginHandleDragIfNeeded(ref mouseState))
         {
             BeginManipulationIfNeeded();
         }
 
         if (selection.Pick == ViewportSelectionPick.OnPress)
         {
-            PickSelection(mouseState, selection, camera, surface);
+            PickSelection(keyboardState, mouseState, selection, camera, surface);
         }
 
         _gizmo.Gizmo.Update(gameTime, keyboardState, mouseState);
+        MoveDraggedHandle();
 
         if (selection.Pick == ViewportSelectionPick.OnClickRelease)
         {
-            PickSelection(mouseState, selection, camera, surface);
+            PickSelection(keyboardState, mouseState, selection, camera, surface);
         }
 
         if (leftJustReleased)
         {
+            CommitHandleDragIfNeeded();
             CommitManipulationIfNeeded();
         }
 
@@ -442,19 +541,57 @@ internal sealed class EditorViewportGizmoController : IDisposable
     }
 
     /// <summary>
-    /// A click on an icon wins over the bounds test; otherwise the gizmo picks by ray against the bounds of the entities.
-    /// A handle of the gizmo under the pointer keeps the click, as it does for the bounds test.
+    /// The first of these under the pointer takes the click: an axis of the gizmo, a handle of the selected component, an icon,
+    /// the bounds of an entity, which the gizmo tests by ray.
     /// </summary>
-    private void PickSelection(MouseState mouseState, ViewportSelectionRequest selection, CameraComponent camera, RenderTargetSurface surface)
+    private void PickSelection(
+        in KeyboardState keyboardState,
+        MouseState mouseState,
+        ViewportSelectionRequest selection,
+        CameraComponent camera,
+        RenderTargetSurface surface)
     {
         var pointer = new Vector2(mouseState.X, mouseState.Y);
 
-        if (_gizmo.Gizmo.ActiveAxis == GizmoAxis.None && TrySelectIcon(pointer, selection, camera, surface))
+        if (_gizmo.Gizmo.ActiveAxis == GizmoAxis.None)
         {
-            return;
+            if (TrySelectHandle(keyboardState, pointer, camera, surface))
+            {
+                return;
+            }
+
+            // The click is for the entities: the selected object takes the place of the handle in the gizmo first, so that the
+            // click changes the selection it always changed.
+            _handles?.Selection.Clear();
+
+            if (TrySelectIcon(pointer, selection, camera, surface))
+            {
+                return;
+            }
         }
 
         _gizmo.Gizmo.SelectEntities(pointer, selection.AddToSelection, selection.RemoveFromSelection);
+    }
+
+    private bool TrySelectHandle(in KeyboardState keyboardState, Vector2 pointer, CameraComponent camera, RenderTargetSurface surface)
+    {
+        if (_handles == null || _handles.Items.Count == 0 || !ViewportHandleRules.CanClickPickHandle(keyboardState))
+        {
+            return false;
+        }
+
+        var viewport = new Viewport(0, 0, surface.ViewportRect.Width, surface.ViewportRect.Height);
+        Matrix view = camera.ViewMatrix;
+        Matrix projection = camera.ProjectionMatrix;
+        int index = ViewportHandlePicker.Pick(pointer, viewport, in view, in projection, _handles.Items);
+        if (index < 0)
+        {
+            return false;
+        }
+
+        ViewportHandleItem item = _handles.Items[index];
+        _handles.Selection.Select(item.Target.Component, item.Handle.Id);
+        return true;
     }
 
     private bool TrySelectIcon(Vector2 pointer, ViewportSelectionRequest selection, CameraComponent camera, RenderTargetSurface surface)
@@ -512,6 +649,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
         if (_gizmo != null)
         {
             CancelManipulation();
+            Handles = null;
             _gizmo.Gizmo.TransformSpaceChangedEvent -= OnGizmoTransformSpaceChanged;
             _gizmo.Gizmo.GizmoModeChangedEvent -= OnGizmoModeChanged;
             _gizmo.DeleteSelectionEvent -= OnGizmoDeleteSelectionChanged;
@@ -540,7 +678,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
 
     private void OnGizmoDeleteSelectionChanged(object sender, List<ITransformableObject> selection)
     {
-        if (!AllowDeleteSelection)
+        if (!AllowDeleteSelection || _deleteKeyBelongsToHandles)
         {
             return;
         }
@@ -563,7 +701,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
         }
 
         GizmoMode mode = _gizmo.Gizmo.ActiveMode;
-        if (_activeMode == mode)
+        if (_isHandleInGizmo || _activeMode == mode)
         {
             return;
         }
@@ -664,7 +802,143 @@ internal sealed class EditorViewportGizmoController : IDisposable
 
     private void CancelManipulation()
     {
+        CancelHandleDrag();
         _activeManipulation = null;
+    }
+
+    private bool IsOwnerOfSelectedHandle(ITransformableObject transformable)
+        => transformable is EntityComponent { Owner: { } owner }
+            && ReferenceEquals(_handles?.Selection.Component?.Owner, owner);
+
+    private void ApplyModeToGizmo()
+    {
+        if (_gizmo?.Gizmo != null && _gizmo.Gizmo.ActiveMode != EffectiveMode)
+        {
+            _gizmo.Gizmo.ActiveMode = EffectiveMode;
+        }
+    }
+
+    /// <summary>
+    /// Puts the selected handle in the gizmo, or gives the gizmo back to the selected object when no handle is selected. The handle
+    /// never enters the picking pool. Called every frame, it only reads the position of the handle when nothing changed.
+    /// </summary>
+    private void SynchronizeHandle()
+    {
+        if (_gizmo?.SelectionWorld == null)
+        {
+            return;
+        }
+
+        IViewportHandleTarget target = null;
+        ViewportHandle handle = default;
+        bool hasHandle = _handles != null && _handles.TryGetSelectedHandle(out target, out handle);
+        if (_isDraggingHandle
+            && (!hasHandle || !ReferenceEquals(_handles.Session.Target, target) || _handles.Session.Handle != handle.Id))
+        {
+            // Another handle, or none: the drag of the previous one cannot go on.
+            CancelHandleDrag();
+        }
+
+        if (hasHandle && !_isDraggingHandle)
+        {
+            _handleTransformable.Follow(target, in handle);
+        }
+
+        if (hasHandle == _isHandleInGizmo)
+        {
+            return;
+        }
+
+        _isHandleInGizmo = hasHandle;
+        ReplaceGizmoSelection(hasHandle ? _handleTransformable : _selectedTransformable);
+        ApplyModeToGizmo();
+        RefreshPresentation();
+    }
+
+    private void ReplaceGizmoSelection(ITransformableObject transformable)
+    {
+        ApplySelectionUpdate(() =>
+        {
+            _gizmo.ClearSelection();
+            if (transformable != null)
+            {
+                _gizmo.AddToSelection(transformable);
+            }
+        });
+    }
+
+    /// <summary>
+    /// A press on an axis while a handle is selected starts its drag. Returns true when a handle is selected: the press is then
+    /// never a manipulation of the entity.
+    /// </summary>
+    private bool BeginHandleDragIfNeeded(ref MouseState mouseState)
+    {
+        if (!_isHandleInGizmo)
+        {
+            return false;
+        }
+
+        if (_gizmo.Gizmo.ActiveAxis == GizmoAxis.None)
+        {
+            return true;
+        }
+
+        _gizmo.Gizmo.ResetDrag();
+        if (_handles.TryGetSelectedHandle(out IViewportHandleTarget target, out ViewportHandle handle)
+            && _handles.Session.Arm(target, handle.Id))
+        {
+            _handleTransformable.Follow(target, in handle);
+            _isDraggingHandle = true;
+            return true;
+        }
+
+        // The handle cannot move: the gizmo must not drag its stand-in either.
+        _leftButtonGate.Close();
+        mouseState = _leftButtonGate.Filter(mouseState, out _);
+        return true;
+    }
+
+    private void MoveDraggedHandle()
+    {
+        if (!_isDraggingHandle)
+        {
+            return;
+        }
+
+        _handles.Session.Move(_handleTransformable.Position - _handles.Session.StartPosition);
+        if (!_handles.Session.IsActive)
+        {
+            CancelHandleDrag();
+        }
+    }
+
+    private void CommitHandleDragIfNeeded()
+    {
+        if (!_isDraggingHandle)
+        {
+            return;
+        }
+
+        // Cleared first: the entry recorded by the commit refreshes the views, which must not take this for a drag to cancel.
+        _isDraggingHandle = false;
+        _handles.Session.Commit();
+        SynchronizeHandle();
+    }
+
+    /// <summary>
+    /// Ends the drag of a handle without keeping it. The button is ignored until its release: the pointer still moves.
+    /// </summary>
+    private void CancelHandleDrag()
+    {
+        if (!_isDraggingHandle)
+        {
+            return;
+        }
+
+        _isDraggingHandle = false;
+        _leftButtonGate.Close();
+        _handles.Session.Cancel();
+        SynchronizeHandle();
     }
 
     private void ApplySnapshots(IReadOnlyList<TransformSnapshot> snapshots)

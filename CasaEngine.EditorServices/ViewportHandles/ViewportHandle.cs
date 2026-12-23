@@ -33,7 +33,14 @@ public enum ViewportHandleLineStyle
 public readonly record struct ViewportHandleLine(Vector3 Start, Vector3 End, ViewportHandleLineStyle Style);
 
 /// <summary>An operation a target offers on its handles, such as inserting or deleting one.</summary>
-public sealed record ViewportHandleAction(string Id, string Label);
+public sealed record ViewportHandleAction(string Id, string Label)
+{
+    /// <summary>The action the Insert key runs on the selected handle, when the target offers it.</summary>
+    public const string InsertAfterId = "insert_after";
+
+    /// <summary>The action the Delete key runs on the selected handle, when the target offers it.</summary>
+    public const string DeleteId = "delete";
+}
 
 public enum ViewportHandleEditOutcome
 {

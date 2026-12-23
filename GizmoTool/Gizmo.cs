@@ -390,6 +390,16 @@ public class Gizmo : IDisposable
         SelectionChanged?.Invoke(this, _selection?.ToList());
     }
 
+    /// <summary>
+    /// Forgets what the previous drag left: its last intersection and the rest of its snap. Called when a drag starts, it makes the
+    /// drag depend on its own pointer positions only.
+    /// </summary>
+    public void ResetDrag()
+    {
+        ResetDeltas();
+        _translationScaleSnapDelta = Vector3.Zero;
+    }
+
     protected void ResetDeltas()
     {
         _tDelta = Vector3.Zero;

@@ -115,11 +115,12 @@ E1 désigne le changement `add-spline-asset`. Ses tâches 1.2, 2.1 et 2.3 suffis
 
 ## E. Branchement
 
-- [ ] ⏳ E.1 Brancher la poignée sélectionnée sur le gizmo : objet déplaçable hors de la liste cliquable, mode déplacement imposé, ordre du choix, Échap par étapes, attente du relâchement après un abandon, Suppr et Inser une fois par appui (décisions 3, 4, 6 et 9).
+- [x] ✅ E.1 Brancher la poignée sélectionnée sur le gizmo : objet déplaçable hors de la liste cliquable, mode déplacement imposé, ordre du choix, Échap par étapes, attente du relâchement après un abandon, Suppr et Inser une fois par appui (décisions 3, 4, 6 et 9).
   - Dépend de : B.2, C.1.
   - Fichiers : `CasaEngine.Editor/Runtime/EditorViewportGizmoController.cs`, `CasaEngine.Editor/Runtime/EditorViewportGizmoInput.cs`, `CasaEngine.Editor/ViewportHandles/ViewportHandleTransformable.cs`, `CasaEngine.Tests/Editor/ViewportHandles/ViewportHandleInputTests.cs`.
   - Validation : build ; tests des règles de clavier et d'abandon ; tests existants `FullyQualifiedName~EditorViewportGizmoInputTests|FullyQualifiedName~HiddenEntitiesViewTests|FullyQualifiedName~GizmoRayTests`.
   - Commit : `feat(editor): move the selected handle with the viewport gizmo`
+  > Validation (2026-12-23) : builds sans erreur ; 161 tests réussis (dossier `ViewportHandles` et les trois classes existantes). Le geste avec une souris simulée est testé en E.4, pas ici. Écarts : interface `IViewportHandleSource` en plus, que le contrôleur de E.2 implémente ; constantes `InsertAfterId` et `DeleteId` dans `ViewportHandle.cs` ; méthode publique `Gizmo.ResetDrag()` dans `GizmoTool`, car le gizmo garde le dernier point et le reste d'accrochage du geste précédent. Ce défaut existe aussi pour les entités ; il n'est pas corrigé ici.
 - [ ] ⏳ E.2 Brancher la vue principale : disponibilité, cible de la sélection, affichage, sous-sélection gardée aux rafraîchissements et à l'ajout d'entités, délai d'un geste distant, lignes « Handles » et « Selected handle » dans `GetAutomationStateSnapshot`.
   - Dépend de : E.1, C.2, E2 4.4.
   - Fichiers : `CasaEngine.Editor/Controls/WorldViewportPanel.cs`, `CasaEngine.Editor/ViewportHandles/ViewportHandleController.cs`, `CasaEngine.Tests/Editor/ViewportHandles/ViewportHandleControllerTests.cs`.
