@@ -141,7 +141,6 @@ Every screen document has its own history (a `UICommandStack` over an `EditorHis
 Text typed in the Inspector is grouped into one transaction, so one undo reverts the whole typing.
 
 Defects that touch this behavior:
-- Redo of an add or a duplicate creates a **new** node with a new id, and later property entries that referred to the first node keep pointing at the detached one (D1). After undo and redo of an add, treat the later property edits as lost.
 - Undoing the first edit of a property that was not set serializes an empty attribute and breaks the preview (D27), see [Limitations](#limitations).
 - Observation: in a replay, the first `history.undo` after a text edit in the Inspector reported the previous entry and changed nothing visible; the second undo then reverted the text edit. The cause is in the code: while an Inspector text transaction is open, `EditorHistoryStack.Undo` returns without doing anything, yet the remote command reports the description of the last entry (`Add Text Block`); the refresh that follows rebuilds the Inspector, which closes the transaction and records the text edit, so the second undo reverts it. This is D13 of [the editor shell review](../audits/retrodoc-review-editor-shell.md). Why the transaction was still open after the click on another row is not established.
 
@@ -159,7 +158,6 @@ No remote command adds, deletes or selects a node. The launch option `--set-scre
 
 ## Limitations
 
-- Redo of an add or a duplicate creates a new node (D1).
 - On a selected leaf control, the toolbox adds the new node as the last child of the parent, not right after the selected node (D30 in [the review](../audits/retrodoc-review-ui-screens.md)). Whether "after" in the specification means "just after" is an open question; this guide says what the code does.
 - A reload from disk (the file watcher) replaces the document without asking, and drops the unsaved edits (D2).
 - Export PNG: it draws the whole desktop to a render target without restoring the targets in a `finally`, opens the file with `File.OpenWrite` (it does not truncate an existing longer file) and reports an error only to the debug output (D3). ADR-0277 lists it as not done: "Export PNG does not export the preview frame". The button needs a modal Win32 dialog, so no automation can drive it. Not replayed.

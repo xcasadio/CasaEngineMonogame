@@ -30,10 +30,11 @@ Documents : « Docs » donne les pages à corriger dans le même commit, avec le
   - Test, dans `UIScreenRootWrapperTests` : `CanAdd` est faux pour une racine feuille sans parent donné, vrai pour un document vide, une racine conteneur, ou une racine feuille sélectionnée (enveloppe actuelle conservée).
   - Docs : `ui-screens-editor.md`.
   - Échec avant correctif (2026-12-23) : `Add_WithoutSelection_IsRefused_OnlyWhenTheRootCannotHaveChildren` (`Assert.False`, avec un `CanAdd` qui acceptait tout). Après : `UIScreenRootWrapperTests` vert, build sans erreur.
-- [ ] ⏳ 1.5 S24-D1 : rétablir remet les mêmes nœuds (décision 4). Commit : `fix(screen-editor): reinsert the same nodes on redo`.
+- [x] ✅ 1.5 S24-D1 : rétablir remet les mêmes nœuds (décision 4). Commit : `fix(screen-editor): reinsert the same nodes on redo`.
   - Fichiers : `AddNodeCommand.cs`, `DuplicateNodeCommand.cs`, `PasteNodeCommand.cs`, `UIScreenNodeFactory.cs`.
   - Test, nouveau `CasaEngine.Tests/ScreenEditor/UIScreenRedoIdentityTests.cs` : pour l'ajout, la duplication et le collage, avec et sans enveloppe de racine, poser une propriété sur le nœud créé, tout annuler, tout rétablir ; l'identifiant est le même et la propriété est là.
   - Docs : `docs/architecture/ui-screens.md`, si elle décrit le défaut.
+  - Échec avant correctif (2026-12-23) : 5 cas de `UIScreenRedoIdentityTests` sur 6 échouent sur le code de `HEAD` (le collage sans enveloppe réutilisait déjà son nœud). Après : `ScreenEditor.` 145/145. La fabrique n'a pas été découpée : la commande ne l'appelle qu'à la première exécution et replace ensuite ses propres nœuds. `docs/architecture/ui-screens.md` ne décrit pas le défaut.
 - [ ] ⏳ 1.6 S24-D2 : garder les modifications non enregistrées devant un changement externe, et avertir (décision 5). Commit : `fix(screen-editor): keep unsaved edits when the file changes on disk`.
   - Fichiers : `UIScreenPreviewPanel.cs`, `GameEditor.cs`.
   - Test, dans `UIScreenPreviewPanelTests` : la règle pure rend « garder et avertir » pour un écran modifié, « recharger » sinon, et n'avertit qu'une fois par version ; une lecture en échec garde le document. À la main : modifier le `.xaml` dans un autre éditeur, avec puis sans modification en cours.
