@@ -11,7 +11,7 @@ namespace CasaEngine.Tests.UI.Backend;
 /// off the objects grow by about 1 300 per second on a machine with a HID game device; with the driver on, they still
 /// grow while a work item keeps the thread busy.<para/>
 /// Limits: on a machine without any HID game device nothing leaks, so these tests pass whatever the host does; and with
-/// the driver off they do not show whether the event pump still runs.
+/// the driver off they do not show whether the event pump still runs: <see cref="GpuDeviceHostWindowTests"/> does.
 /// </summary>
 [Collection(GpuDeviceCollection.Name)]
 public class GpuDeviceHostResourceTests

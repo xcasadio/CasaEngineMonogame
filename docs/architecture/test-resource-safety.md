@@ -4,7 +4,7 @@
 > **Verified against:** `5588b05ef`
 > **Verification:** code, build, tests
 > **Summary:** How the test projects keep their native resources bounded: the GPU test host and its window, when the graphics device is created, the categories of the graphics tests, and the watchdog tools that run test groups safely.
-> **Code:** `CasaEngine.Tests/UI/Backend/GpuDeviceHost.cs`, `CasaEngine.Tests/UI/Backend/MissingDevice.cs`, `CasaEngine.Tests/UI/Backend/GpuDeviceHostResourceTests.cs`, `CasaEngine.Tests/Video/WorldVideoHarness.cs`, `CasaEngine.Tests/Diagnostics/ResourceLogTestFramework.cs`, `Tools/test-resources/watchdog.ps1`, `Tools/test-resources/run-test-groups.sh`, `Tools/test-resources/summarize-samples.py`
+> **Code:** `CasaEngine.Tests/UI/Backend/GpuDeviceHost.cs`, `CasaEngine.Tests/UI/Backend/MissingDevice.cs`, `CasaEngine.Tests/UI/Backend/GpuDeviceHostResourceTests.cs`, `CasaEngine.Tests/UI/Backend/GpuDeviceHostWindowTests.cs`, `CasaEngine.Tests/Video/WorldVideoHarness.cs`, `CasaEngine.Tests/Diagnostics/ResourceLogTestFramework.cs`, `Tools/test-resources/watchdog.ps1`, `Tools/test-resources/run-test-groups.sh`, `Tools/test-resources/summarize-samples.py`
 
 This page is for contributors and AI agents who run or write tests. The decision is [ADR-0390](../decisions/0390-gpu-test-host-owns-no-leaking-window.md); the incident that led to it and its measurements are in the [root cause analysis](../audits/testhost-user-object-exhaustion.md).
 
@@ -91,12 +91,14 @@ The counters are those of the whole process: a per-test difference only means so
 
 ## Regression tests
 
-`GpuDeviceHostResourceTests` reads the USER objects of the process around one second with the GPU thread idle, then around one second with a work item keeping it busy, and fails above a growth of 200. The second test fails when the raw-input driver is on, even with the pump. Two limits: on a machine without any HID game device nothing leaks, so the tests pass whatever the host does; and with the driver off they do not show whether the pump still runs.
+`GpuDeviceHostResourceTests` reads the USER objects of the process around one second with the GPU thread idle, then around one second with a work item keeping it busy, and fails above a growth of 200. The second test fails when the raw-input driver is on, even with the pump. Two limits: on a machine without any HID game device nothing leaks, so these two tests pass whatever the host does; and with the driver off they do not show whether the pump still runs.
+
+`GpuDeviceHostWindowTests` covers the pump and needs no game device. It leaves the host idle, posts 100 messages of its own to the SDL window, then sends one: Windows delivers a sent message only when the receiving thread reads its queue. It fails when the idle host does not answer in ten seconds, or when posted messages stay in the queue.
 
 ## Limits
 
 - The fix depends on two internal members of MonoGame 3.8.5.1.
 - MonoGame records the first thread that touches its `Threading` helper as its UI thread. Discovery no longer creates the game, so a test that touched `Threading` on another thread before the first graphics test of the process would make device creation fail, and the graphics tests of that process would be skipped. No test does it today: no group reports a skipped test. A skipped graphics test on a machine with a GPU is a defect to report.
-- `MGUI.Tests` has its own copy of the host, in the MGUI submodule.
+- `MGUI.Tests` has its own copy of the host, in the MGUI submodule. It has neither the cause in the displayed name nor the test of the pump.
 - A working tree that does not have this fix still leaks; run its tests under the watchdog only.
 - Windows only: the regression tests and the resource log do nothing on another system, and the watchdog is a PowerShell script.

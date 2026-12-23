@@ -8,7 +8,9 @@ Périmètre demandé par l'auteur le 2026-12-23 et transmis par le coordinateur.
   - Fait : `MissingDevice` et `GpuTestSkip`, communs aux deux cas de test. `MissingDeviceTests` : 4 réussis, 1 objet USER et 0 objet GDI au maximum pour ce processus, découverte de l'assembly comprise.
   - Périphérique indisponible (`SDL_VIDEODRIVER=dummy`), sortie par défaut : `UI.Backend` 66 ignorés sur 66, `Particles` 26 sur 26 (théories comprises, une ligne par jeu de données), la cause dans chaque nom, 0 échec. `--list-tests` montre les noms simples. La raison complète est dans le `.trx` et avec `verbosity=detailed`, pas avec `normal`.
   - Limite : la cause « Windows is out of window objects » n'est vérifiée que par test unitaire, pour ne pas remplir la session de la machine.
-- [ ] ⏳ 1.2 Test de garde de la file de messages (design D3), avec le document. Validation : le test passe ; contrôle négatif : pompe retirée (modification locale non commitée), il échoue, sous le chien de garde.
+- [x] ✅ 1.2 Test de garde de la file de messages (design D3), avec le document. Validation : le test passe ; contrôle négatif : pompe retirée (modification locale non commitée), il échoue, sous le chien de garde.
+  - Fait : `GpuDeviceHostWindowTests`, 1 réussi en 232 ms, 14 objets USER au maximum.
+  - Contrôle négatif, appel à `PumpSdlEvents` retiré : le test échoue (« The idle GPU test thread did not read its message queue in 10000 ms »), alors que les deux tests de `GpuDeviceHostResourceTests` passent encore. 15 objets USER au maximum, aucun arrêt du chien de garde. Modification retirée.
 - [ ] ⏳ 1.3 Validation d'ensemble : groupe `UI.Backend` sous le chien de garde, build des deux solutions, `openspec validate --all`, contrôle des documents, commit de référence du document.
 
 ## Points ouverts
