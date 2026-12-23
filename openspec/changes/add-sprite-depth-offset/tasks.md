@@ -10,11 +10,12 @@ Tests : ciblés par classe pendant les tâches ; tests graphiques en série, sou
 
 ## 1. Rendu
 
-- [ ] ⏳ 1.1 Extraire de `SpriteDepthStep` le calcul qui avance un plan vers la caméra, et ajouter l'avance d'une distance limitée par le plan proche (design, décisions 1 à 3). Validation :
+- [x] ✅ 1.1 Extraire de `SpriteDepthStep` le calcul qui avance un plan vers la caméra, et ajouter l'avance d'une distance limitée par le plan proche (design, décisions 1 à 3). Validation :
   - tests en perspective et en orthographique : l'image d'un point ne bouge pas, sa profondeur avance de la distance demandée ;
   - test de la distance du plan proche lue dans la projection, pour les caméras du moteur ;
   - tests près du plan proche, avec un sprite face à la caméra, debout et tourné ;
   - `SpriteOrientationTests` et les tests des parties passent sans modification.
+  - Fait : `SpriteDepthStep.BringNearer`, qui partage sa réduction et sa translation avec le pas entre les parties. Le plan proche se lit bien dans la projection par `M43 / M33` (perspective, perspective décentrée, orthographique). La réserve laissée devant le plan proche dépend du nombre de parties ; contrôle négatif avec une réserve trop petite : test rouge. Tests existants de l'orientation et des parties sans modification.
 - [ ] ⏳ 1.2 Ajouter `DepthOffset` aux deux composants et l'appliquer au dessin (design, décisions 2, 5, 6 et 7). Lire dans le code ce qui utilise la profondeur écrite par les sprites, et le noter dans le design. Validation :
   - tests des entrées envoyées : identiques avec la valeur 0, tri et limites inchangés avec une autre valeur, copie du composant, mode `Planar` sans effet, deux vues ;
   - test d'absence d'allocation ;
