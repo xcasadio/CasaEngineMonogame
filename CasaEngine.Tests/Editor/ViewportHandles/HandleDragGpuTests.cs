@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 using CasaEngine.Editor.History;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.Editor.ViewportHandles;
+using CasaEngine.EditorServices.History;
 using CasaEngine.EditorServices.ViewportHandles;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Input;
@@ -120,6 +121,8 @@ public sealed class HandleDragGpuTests
 
         public Entity? SelectedEntity => _selectedEntity;
 
+        public EditorHistoryContext HistoryContext => _context;
+
         public SceneComponent EntityRoot => _component;
 
         public Vector3 CameraPosition => Camera.Position;
@@ -132,6 +135,14 @@ public sealed class HandleDragGpuTests
         {
             var projected = new Viewport(0, 0, Width, Height).Project(world, Camera.ProjectionMatrix, Camera.ViewMatrix, Matrix.Identity);
             return new Vector2(projected.X, projected.Y);
+        }
+
+        /// <summary>The position under the pointer, at a whole pixel as the mouse gives it, on the plane the X axis is dragged on.</summary>
+        public Vector3 OnPlaneOfAxisX(Vector2 pointer, Vector3 center)
+        {
+            var pixel = new Vector2(MathF.Round(pointer.X), MathF.Round(pointer.Y));
+            Ray ray = GizmoRay.FromScreen(pixel, new Viewport(0, 0, Width, Height), Camera.ViewMatrix, Camera.ProjectionMatrix);
+            return ray.Position + ray.Direction * ((center.Z - ray.Position.Z) / ray.Direction.Z);
         }
 
         /// <summary>A position on the X axis of the gizmo when it is at <paramref name="center"/>: 2.5 units of its own size along it.</summary>
@@ -358,6 +369,192 @@ public sealed class HandleDragGpuTests
             };
         });
         return result;
+    }
+
+    private readonly record struct Pose(Vector3 Position, Quaternion Orientation, Vector3 Scale)
+    {
+        public static Pose Of(SceneComponent component) => new(component.Position, component.Orientation, component.Scale);
+
+        // 0 and -0 are equal for ==: the bits are compared.
+        public int[] Bits => new[]
+        {
+            Position.X, Position.Y, Position.Z, Orientation.X, Orientation.Y, Orientation.Z, Orientation.W, Scale.X, Scale.Y, Scale.Z,
+        }.Select(BitConverter.SingleToInt32Bits).ToArray();
+    }
+
+    private static void PoseEntity(DragScene scene)
+    {
+        // Values that a sum or a normalisation would not give back.
+        scene.EntityRoot.Position = new Vector3(0.1f, -0f, 0.3f);
+        scene.EntityRoot.Orientation = Quaternion.CreateFromYawPitchRoll(0.7f, 0.2f, -0.4f);
+        scene.EntityRoot.Scale = new Vector3(1.1f, 0.7f, 1.3f);
+    }
+
+    [GpuTheory]
+    [InlineData(GizmoMode.Translate, false)]
+    [InlineData(GizmoMode.NonUniformScale, false)]
+    [InlineData(GizmoMode.UniformScale, false)]
+    [InlineData(GizmoMode.Rotate, false)]
+    [InlineData(GizmoMode.Translate, true)]
+    [InlineData(GizmoMode.NonUniformScale, true)]
+    [InlineData(GizmoMode.UniformScale, true)]
+    [InlineData(GizmoMode.Rotate, true)]
+    public void AClickOnAnAxisOfAnEntity_ChangesNothing(GizmoMode mode, bool is2d)
+        => Run(60, is2d, scene =>
+        {
+            PoseEntity(scene);
+            scene.Gizmo.ActiveMode = mode;
+            scene.Frame();
+            var stack = EditorHistoryService.Current.GetOrCreate(scene.HistoryContext);
+            stack.Execute(new EditorDelegateCommand("Undone before", () => { }, () => { }));
+            stack.Undo();
+            var dirtyState = EditorDirtyStateService.Current;
+            dirtyState.MarkSaved(scene.HistoryContext);
+            long revision = stack.CurrentRevision;
+            Pose start = Pose.Of(scene.EntityRoot);
+
+            scene.PressAxisX(scene.EntityRoot.Position);
+            scene.Frame();
+            scene.IsLeftDown = false;
+            scene.Frame();
+            scene.Frame();
+
+            Assert.Equal(start.Bits, Pose.Of(scene.EntityRoot).Bits);
+            Assert.Equal(revision, stack.CurrentRevision);
+            Assert.False(stack.CanUndo);
+            Assert.True(stack.CanRedo);
+            Assert.False(dirtyState.IsDirty(scene.HistoryContext));
+        });
+
+    [GpuTheory]
+    [InlineData(DragSubject.Handle, false, 30)]
+    [InlineData(DragSubject.Handle, false, 60)]
+    [InlineData(DragSubject.EntityMove, false, 30)]
+    [InlineData(DragSubject.EntityMove, false, 60)]
+    [InlineData(DragSubject.EntityScale, false, 30)]
+    [InlineData(DragSubject.EntityScale, false, 60)]
+    [InlineData(DragSubject.Handle, true, 30)]
+    [InlineData(DragSubject.Handle, true, 60)]
+    [InlineData(DragSubject.EntityMove, true, 30)]
+    [InlineData(DragSubject.EntityMove, true, 60)]
+    [InlineData(DragSubject.EntityScale, true, 30)]
+    [InlineData(DragSubject.EntityScale, true, 60)]
+    public void ReleasingWhileMovingWithSnapping_ReachesTheStepOfTheReleasePosition(DragSubject subject, bool is2d, int framesPerSecond)
+        => Run(framesPerSecond, is2d, scene =>
+        {
+            bool isHandle = subject == DragSubject.Handle;
+            if (isHandle)
+            {
+                scene.Handles.Selection.Select(scene.EntityRoot, FakeHandleTarget.Point(1));
+            }
+
+            scene.Gizmo.ActiveMode = subject == DragSubject.EntityScale ? GizmoMode.NonUniformScale : GizmoMode.Translate;
+            scene.Frame(Keys.I);
+            scene.Frame();
+            float snap = subject == DragSubject.EntityScale ? 0.5f : 5f;
+            Pose startPose = Pose.Of(scene.EntityRoot);
+            Vector3[] startPoints = scene.Asset.Points.ToArray();
+            float start = Read();
+            Vector3 center = isHandle ? startPoints[1] : scene.EntityRoot.Position;
+
+            // The pointer passes a step during the last frame only: without the move of the release, the step before would stay.
+            float distance = is2d ? 51f : subject == DragSubject.EntityScale ? 1.025f : 5.1f;
+            Vector2 pressed = scene.OnAxisX(center);
+            Vector3 pressedOnPlane = scene.OnPlaneOfAxisX(pressed, center);
+            Vector2 released = scene.Project(pressedOnPlane + Vector3.UnitX * distance);
+            float expected = Snap(scene.OnPlaneOfAxisX(released, center).X - pressedOnPlane.X);
+            Vector2 before = Vector2.Lerp(pressed, released, 1f - 30f / (10f * framesPerSecond));
+            Assert.True(Snap(scene.OnPlaneOfAxisX(before, center).X - pressedOnPlane.X) < expected);
+
+            scene.PressAxisX(center);
+            scene.MoveTo(released, isReleased: true);
+            scene.Frame();
+
+            Assert.Equal(expected, Read() - start, 3);
+
+            // One undo puts the start back.
+            var stack = isHandle ? scene.History.GetOrCreate(scene.HistoryContext) : EditorHistoryService.Current.GetOrCreate(scene.HistoryContext);
+            Assert.True(stack.CanUndo);
+            stack.Undo();
+            Assert.False(stack.CanUndo);
+            Assert.Equal(startPoints, scene.Asset.Points);
+            Assert.Equal(startPose.Bits, Pose.Of(scene.EntityRoot).Bits);
+
+            float Snap(float value) => (int)(value / snap) * snap;
+
+            float Read() => subject switch
+            {
+                DragSubject.Handle => scene.Asset.Points[1].X,
+                DragSubject.EntityMove => scene.EntityRoot.Position.X,
+                _ => scene.EntityRoot.Scale.X,
+            };
+        });
+
+    // The angle depends on the frame rate (D12 of the review of the world editing): the releases are compared at the same rate, and
+    // the pointer distance is chosen for each rate.
+    [GpuTheory]
+    [InlineData(false, 30, false)]
+    [InlineData(false, 60, false)]
+    [InlineData(true, 30, false)]
+    [InlineData(true, 60, false)]
+    [InlineData(false, 30, true)]
+    [InlineData(false, 60, true)]
+    [InlineData(true, 30, true)]
+    [InlineData(true, 60, true)]
+    public void ReleasingARotationWhileMoving_KeepsTheLastMove(bool is2d, int framesPerSecond, bool isSnapped)
+    {
+        // A little more than thirty degrees, the snapping step, which is passed during the last frame only.
+        int pixels = framesPerSecond == 30 ? 17 : 33;
+        float atRest = Rotate(isReleasedWhileMoving: false);
+        float moving = Rotate(isReleasedWhileMoving: true);
+
+        Assert.Equal(atRest, moving, 2);
+        if (isSnapped)
+        {
+            Assert.Equal(30f, moving, 2);
+        }
+        else
+        {
+            Assert.InRange(moving, 30f, 35f);
+        }
+
+        float Rotate(bool isReleasedWhileMoving)
+        {
+            float angle = 0f;
+            Run(framesPerSecond, is2d, scene =>
+            {
+                PoseEntity(scene);
+                scene.Gizmo.ActiveMode = GizmoMode.Rotate;
+                scene.Frame();
+                if (isSnapped)
+                {
+                    scene.Frame(Keys.I);
+                    scene.Frame();
+                }
+
+                Pose start = Pose.Of(scene.EntityRoot);
+                Vector3 center = scene.EntityRoot.Position;
+                scene.PressAxisX(center);
+
+                // From a whole pixel, so that the rounding of the pointer does not depend on the view.
+                Vector2 pressed = scene.OnAxisX(center);
+                pressed = new Vector2(MathF.Round(pressed.X), MathF.Round(pressed.Y));
+                scene.MoveTo(pressed);
+                scene.MoveTo(pressed + new Vector2(pixels, 0f), isReleasedWhileMoving);
+                scene.IsLeftDown = false;
+                scene.Frame();
+
+                Quaternion turn = scene.EntityRoot.Orientation * Quaternion.Inverse(start.Orientation);
+                angle = MathHelper.ToDegrees(2f * MathF.Atan2(new Vector3(turn.X, turn.Y, turn.Z).Length(), MathF.Abs(turn.W)));
+
+                var stack = EditorHistoryService.Current.GetOrCreate(scene.HistoryContext);
+                Assert.True(stack.CanUndo);
+                stack.Undo();
+                Assert.False(stack.CanUndo);
+                Assert.Equal(start.Bits, Pose.Of(scene.EntityRoot).Bits);
+            });
+            return angle;
+        }
     }
 
     [GpuFact]
