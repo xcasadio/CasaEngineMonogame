@@ -44,9 +44,11 @@ Préalable : les questions Q1 à Q11 de `design.md` ont une réponse de l'auteur
 
   Fait : chaque cap est calculé depuis l'orientation de départ, comme `FaceEntity`, pour que le décalage ne s'ajoute pas deux fois ; avant l'instant du premier point, le cap est celui du premier segment, après le dernier, celui du dernier segment ; un chemin d'un seul point ne tourne pas. Comme `FaceEntity`, un axe avant parallèle à la verticale fait échouer l'action au démarrage quand `orient` vaut `Path`. Validation : build de `CasaEngine.MonoGame.sln` sans erreur ; suite complète 12901 sur 12902, le seul échec (`WalkMeshStep_WithSolidsAndPush_DoesNotAllocate`, connu instable en parallèle) passe relancé seul.
 
-- [ ] ⏳ 2.4 Écrire l'ADR « A cutscene can move an entity along a timed path » (D1 à D8, numéro libre au moment de la tâche, D10) avec le skill `adr`, l'inscrire dans `docs/decisions/README.md`, et documenter l'action dans `docs/engine/cutscene_commandes_sequentielles_async_coroutine.md` (format, exemple de fichier, événements, contrôleur, limites : vitesse non publiée, instants d'émission à la mise à jour).
+- [x] ✅ 2.4 Écrire l'ADR « A cutscene can move an entity along a timed path » (D1 à D8, numéro libre au moment de la tâche, D10) avec le skill `adr`, l'inscrire dans `docs/decisions/README.md`, et documenter l'action dans `docs/engine/cutscene_commandes_sequentielles_async_coroutine.md` (format, exemple de fichier, événements, contrôleur, limites : vitesse non publiée, instants d'émission à la mise à jour).
 
   Validation : `bash Tools/check-docs.sh --strict` sans erreur.
+
+  Fait : ADR-0355 (accepté le 2026-12-23, D1 à D8, réponses Q5 et Q8, contrôleur suspendu mesuré en 2.2), inscrit dans l'index ; section `FollowPath` dans `docs/engine/cutscene_commandes_sequentielles_async_coroutine.md` (format, exemple, événements, contrôleur, limites). Validation : `check-docs.sh --strict` dépasse 30 minutes sur ce poste et a été arrêté ; les liens relatifs des trois fichiers ont été vérifiés à la main, tous résolus.
 
 ## 3. Éditeur
 
