@@ -13,10 +13,10 @@
   `ICollisionField` in `ResolveHorizontalDisplacementAgainstField` (axis 1, then axis 2), then sweeps the rigid
   obstacles on what is left. Since ADR-0045 a blocked axis advances to the contact. Nothing in that stage knows about
   other entities: a mover cannot be stopped by a character, a door or a crate that a game moves by itself.
-- The rigid sweep ignores the bodies that have no contact response (`BepuPhysicsEngine`): the entities of the Alundra
-  port are ghost kinematic bodies, invisible to the sweep and to `TryStepMove`. Blocking them in the sweep would change
+- The rigid sweep ignores the bodies that have no contact response (`BepuPhysicsEngine`): the entities of a consuming
+  project are ghost kinematic bodies, invisible to the sweep and to `TryStepMove`. Blocking them in the sweep would change
   the physics layer for every game.
-- The original Alundra tests an entity obstacle before the terrain cell at each candidate position of its dichotomic
+- The original game tests an entity obstacle before the terrain cell at each candidate position of its dichotomic
   search (parent, D-E19-27). The port needs the same order, with the exact contact of ADR-0045, and the dialogue contact
   of the port is read from the controller (D-E19-29), so the controller must say which obstacle stopped a step.
 - A step of 1e-3 px or less is dropped before the field stage (`MinMoveDistanceSquared`): it can neither bypass the
@@ -81,12 +81,12 @@
   calls at every pushing tick (rare). No pre-filter.
 - Several movers see the obstacles in their state at the time of their own call: the result follows the deterministic
   order in which the movers move (registration order of the system, or the caller's order for `Move`). Under a fixed
-  time step each sub-step sees the state of its own moment (O2 of the plan); no effect for Alundra (fixed step 0).
+  time step each sub-step sees the state of its own moment (O2 of the plan); no effect for the consuming project (fixed step 0).
 - Written limits of the contract:
   - the probe filters the **field stage only**; the rigid sweep and the step-up that follow do not consult it;
   - only the **arrival point** of each trial is tested, so an obstacle thinner than the step can be crossed, in a free
-    step as in a step already blocked by a farther obstacle (the predicate is not monotone); no effect for Alundra
+    step as in a step already blocked by a farther obstacle (the predicate is not monotone); no effect for the consuming project
     (steps of at most 3 px, boxes of at least 14 px, ghost bodies);
   - the debug coordinates are in the simulation space of the world.
-- No engine demo (O1, decided by the author on 2026-10-02): the debug draw and the Alundra recipe of the parent stand in
+- No engine demo (O1, decided by the author on 2026-10-02): the debug draw and the consuming project's recipe in the parent stand in
   for a sample.

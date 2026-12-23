@@ -9,9 +9,9 @@
 - `EditorAssetImportService.ImportTiledMap(sourceFilePath, destinationFilePath)` reads the `.tmj` with `File.ReadAllText`,
   each external `.tsj` with `File.ReadAllText` (`TiledMapImporter.ReadTilesetReferenceJson`), and copies each tileset image
   with `File.Copy` (`EditorAssetImportService.ImportTexture`). Every input is a file on disc.
-- The Alundra project generator (parent repository) reads a disc image and must import the Tiled maps it builds without
+- A consuming project's generator (parent repository) reads a disc image and must import the Tiled maps it builds without
   writing intermediate files (parent plan D1, D5). Its map is a `.tmj` text, its tilesets and images exist only in memory.
-- The existing caller (the Alundra converter, `TileMapWriter`) works from files and must keep working unchanged.
+- The existing caller (the consuming project's converter) works from files and must keep working unchanged.
 
 ## Decision
 

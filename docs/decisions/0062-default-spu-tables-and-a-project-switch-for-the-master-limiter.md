@@ -11,7 +11,7 @@
 - The software SPU (ADR-0058) received all its hardware tables from the caller, so no game could decode real
   PlayStation ADPCM or use the SPU reverb without supplying measured values itself.
 - The Master limiter (ADR-0059) is on by default under the software backend; the author wants it to stay on, with a
-  way for a project such as Alundra to switch it off without code.
+  way for a consuming project to switch it off without code.
 
 ## Decision
 

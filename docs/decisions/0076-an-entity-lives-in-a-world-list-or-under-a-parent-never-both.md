@@ -39,7 +39,7 @@
 - A child entity is updated and drawn once per frame, through its parent, and a world change no longer destroys it twice. RPGDemo plays
   through repeated deaths and world reloads without an exception.
 - Behavior change: code that spawned an entity into a world and then made it a child now throws at `AddChild`, with a message saying to
-  create the child without adding it to a world. In this repository only RPGDemo did it; the Alundra port has no `Entity.AddChild` call
+  create the child without adding it to a world. In this repository only RPGDemo did it; the consuming project has no `Entity.AddChild` call
   (checked on 2026-10-17). Every editor path already respected the rule.
 - The refusal holds in both orders and whatever the state of the parent, since an entity is recorded as soon as it is queued.
 - Out of scope, unchanged: adding the same entity twice to a world's list, or making an entity the child of two parents. The copy

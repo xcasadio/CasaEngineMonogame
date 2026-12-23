@@ -11,7 +11,7 @@
 
 - `AnimatedSpriteComponent.Update` advances an `Animation2dCompositionSampler` by a real `float` elapsed time and
   raises `AnimationFinished` on the transition to the finished state (`CurrentTime > DurationSeconds`, strict). A game
-  that simulates on a fixed integer tick (the Alundra port, 50 Hz) sees the end of an animation one tick late or early
+  that simulates on a fixed integer tick (a consuming project, 50 Hz) sees the end of an animation one tick late or early
   with respect to its own logic: the float32 sum of 0.02 s steps lands on, or just under, the key times.
 - Defect of the real-time path: `UpdateLooping` accepts `previousTime + remainingTime` as inside the cycle even when it
   equals the duration exactly, then replaces a non-positive `timeUntilRestart` by a whole duration without resetting
@@ -42,7 +42,7 @@
 - **Rules**: the duration in ticks D is 0 if `DurationSeconds` <= 0, else max(1, round-half-away-from-zero of
   `DurationSeconds * rate`). A Once finishes on its D-th advance after a reset (one `AnimationFinished`, then nothing); a
   Loop turns on every D-th advance (`AnimationLooped`, count + 1, tick back to 0). With D = 0 a Once finishes on the first
-  advance and a Loop never turns. **These are rules of the engine**, not a copy of the Alundra binary, where an image with
+  advance and a Loop never turns. **These are rules of the engine**, not a copy of the original game's binary, where an image with
   a zero delay freezes the animation.
 - **No animation**: with no current animation or sampler, `SetLogicalTickRate` keeps the rate and sets D to 0 with no
   pending end; `AdvanceLogicalTicks` does nothing, raises nothing, returns 0 and never throws. The "a Once of D = 0

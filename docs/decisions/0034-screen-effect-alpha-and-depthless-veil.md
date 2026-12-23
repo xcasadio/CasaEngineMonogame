@@ -12,7 +12,7 @@
 The screen effect exposed a colour and a blend mode only: `R`, `G`, `B` and `SpriteBlendMode`
 (`CasaEngine/Framework/Rendering/ScreenEffects/ScreenEffectService.cs`). The overlay quad was built
 opaque (`new Color(R, G, B)`), so a fade's intensity could only be carried by the colour itself.
-That works for the additive and subtractive modes, which the Alundra port depends on because the
+That works for the additive and subtractive modes, which a consuming project depends on because the
 PlayStation blends its own fades that way, but it cannot express the fade every other engine
 performs: a screen-space quad of the target colour whose opacity ramps, blending to
 `lerp(scene, colour, alpha)`. Subtractive darkening and alpha darkening are not the same image:
@@ -55,7 +55,7 @@ one. A per-submission depth toggle is the same shape, so it needs no new mechani
 ## Consequences
 
 - A modern fade is now expressible: target colour, alpha from zero to one, alpha blending. The
-  additive and subtractive modes remain, so the Alundra port's reproduction of the PlayStation is
+  additive and subtractive modes remain, so a consuming project's reproduction of the PlayStation is
   untouched.
 - **A visible rendering change for existing consumers**, which the additive framing does not cover:
   because the veil ignores depth unconditionally, a subtractive fade now darkens sprites it

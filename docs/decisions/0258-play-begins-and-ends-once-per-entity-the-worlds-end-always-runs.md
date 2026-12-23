@@ -15,7 +15,7 @@
 - So an entity added after the start of the game, a child entity or an entity of an editor preview (`RunBeginPlay` false)
   gets `OnEndPlay` without `OnBeginPlay` or neither; a removed or destroyed entity gets no `OnEndPlay`. A second `Clear` of
   a world sends the world proxy's `OnEndPlay` again (noted in ADR-0253).
-- Alundra's world proxy releases in `OnEndPlay` what it took outside `OnBeginPlay`, so the end of a world that never began
+- A consuming project's world proxy releases in `OnEndPlay` what it took outside `OnBeginPlay`, so the end of a world that never began
   must still run (decision D7).
 
 ## Decision
@@ -46,7 +46,7 @@
   editor preview, an entry after a `Clear`) no longer receives `OnEndPlay`; the world's proxy gets its end once per proxy.
   Games touched: RPGDemo (`ScriptEnemySpawner` spawns enemies whose `OnBeginPlay` is empty; the sword's proxy, a child, now
   gets both calls, empty, the begin at its first exit from storage; `ScriptWorld` and `ScriptTitleScreenWorld`: end once,
-  unchanged), Alundra (`WorldProxy.OnEndPlay` still called at the clear; its `EntityScriptProxy` are empty; flagged),
+  unchanged), the consuming project (`WorldProxy.OnEndPlay` still called at the clear; its `EntityScriptProxy` are empty; flagged),
   RacingGame (no proxy).
 - Expected logs: `RemoveEntity` then `World.Update`: `OnEndPlay`, `OnDisable`, then at the removal `Detach`; `Destroy` of a
   child then `World.Update`: the same; `Clear`: the world proxy's `OnEndPlay`, then by entity `OnEndPlay`, `OnDisable`,
@@ -90,7 +90,7 @@ Precisions the implementation made, none of which changes a rule above:
 - **Games.** RPGDemo: `ScriptPlayer.OnBeginPlay` still runs once (the player is active at the begin); the sword it adds as a
   child is active when `AddChild` returns, so its proxy gets `OnBeginPlay` there, before the script disables the sword, not at
   a later first exit from storage as the consequences above guessed; `ScriptEnemySpawner` enemies get their empty
-  `OnBeginPlay`. Alundra, RacingGame, the demos, `ScriptArcBallCamera` and `PictureOffsetKeys`: unchanged (empty bodies, or no
+  `OnBeginPlay`. The consuming project, RacingGame, the demos, `ScriptArcBallCamera` and `PictureOffsetKeys`: unchanged (empty bodies, or no
   proxy). `ScriptEnemySpawner.Clone` returns a `ScriptWorld` (existing, not touched).
 - **Tests.** `CasaEngine.Tests/Application/PlayBeginEndPairingTests.cs` (35 tests): the journals of every path listed in the
   task, the exception rules. Counter-checks by mutation, each turning tests red: no end in `Destroy`, no end in
