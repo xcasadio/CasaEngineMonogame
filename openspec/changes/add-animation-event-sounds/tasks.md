@@ -65,7 +65,7 @@ Préalable rempli le 2026-12-23 : les questions Q1 à Q12 de `design.md` ont une
 
   Validation : test de données du sample (les assets se chargent sans erreur) ; sample lancé une fois, pas entendus, capture jointe au rapport ; build `CasaEngine.MonoGame.sln`.
 
-  Résultat : `Soldier_Walk` porte `FootstepLeft` (0,3 s, `mixamorig:LeftFoot`) et `FootstepRight` (0,833 s, `mixamorig:RightFoot`), groupe `feet` ; instants mesurés sur le clip (images où chaque pied atteint sa hauteur la plus basse). `Audio/Footstep.sound`, `Models/Soldier_GltfClips.model`, `AssetInfos.json` et `README.md` (écoute par l'aperçu de `Approach`, bouton Sound à activer) ; `SkinnedAnimationSampleSoundDataTests` vert. Aperçu de `Approach` lancé avec `--cutscene-preview-sound --cutscene-preview-play` : service audio de l'éditeur prêté, capture prise. L'écoute des pas reste à faire par l'auteur.
+  Résultat : `Soldier_Walk` porte `FootstepLeft` (0,3 s, `mixamorig:LeftFoot`) et `FootstepRight` (0,833 s, `mixamorig:RightFoot`), groupe `feet` ; instants mesurés sur le clip (images où chaque pied atteint sa hauteur la plus basse). `Audio/Footstep.sound`, `Models/Soldier_GltfClips.model`, `AssetInfos.json` et `README.md` (écoute par l'aperçu de `Approach`, bouton Sound à activer) ; `SkinnedAnimationSampleSoundDataTests` vert. Aperçu de `Approach` lancé avec `--cutscene-preview-sound --cutscene-preview-play` : service audio de l'éditeur prêté, capture prise. Écoute dans l'éditeur acceptée par l'auteur le 2026-12-23 : « recette ok son pas ».
 
 ## 6. Intégration
 
