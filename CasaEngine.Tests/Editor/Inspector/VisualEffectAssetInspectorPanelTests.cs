@@ -1680,4 +1680,48 @@ public sealed class VisualEffectAssetInspectorPanelTests : IDisposable
         panel.FlushPendingRefresh();
         Assert.Equal([Highlight(standIn, "Hand")], panel.HighlightedJoints);
     }
+
+    // ---- HDR colours (ADR-0363) ---------------------------------------------------------------------------------
+
+    private static IInspectorProperty<Vector3> KeyValueRow(VisualEffectAssetInspectorPanel panel, int element, VisualEffectProperty property)
+        => InspectorAdoptionAssert.Property<Vector3>(panel.Inspector!, $"elements/element{element}/tracks/track_{VisualEffectProperties.GetName(property)}/key0/value");
+
+    [Fact]
+    public void The_Colour_Keys_Of_A_Mesh_And_Of_Particles_Use_The_Hdr_Picker_And_Keep_Components_Above_One()
+    {
+        var (panel, _) = Open();
+        using var document = panel;
+        Assert.True(panel.AddTrack(0, VisualEffectProperty.Color));
+        Assert.True(panel.AddTrack(0, VisualEffectProperty.TintColor));
+        Assert.True(panel.AddElement(VisualEffectElementType.Particles));
+        Assert.True(panel.AddTrack(1, VisualEffectProperty.Color));
+        Assert.True(panel.AddElement(VisualEffectElementType.Trail));
+        Assert.True(panel.AddTrack(2, VisualEffectProperty.Color));
+        panel.FlushPendingRefresh();
+
+        IInspectorProperty<Vector3> mesh = KeyValueRow(panel, 0, VisualEffectProperty.Color);
+        IInspectorProperty<Vector3> particles = KeyValueRow(panel, 1, VisualEffectProperty.Color);
+        Assert.Equal(EditorInspectorOptions.HdrColorEditorKey, mesh.EditorKey);
+        Assert.Equal(EditorInspectorOptions.HdrColorEditorKey, particles.EditorKey);
+
+        // No HDR for the base tint nor for a trail: they keep the colour picker that stops at 1.
+        Assert.Equal(InspectorEditorRegistry.ColorEditorKey, KeyValueRow(panel, 0, VisualEffectProperty.TintColor).EditorKey);
+        Assert.Equal(InspectorEditorRegistry.ColorEditorKey, KeyValueRow(panel, 2, VisualEffectProperty.Color).EditorKey);
+
+        var (desktop, _) = HeadlessUiTestHarness.NewDesktop();
+        var window = new MGWindow(desktop, 0, 0, 320, 200);
+        Assert.IsType<EditorHdrColorValueEditor>(EditorInspectorOptions.CreateEditorRegistry().Resolve(mesh)(window));
+
+        Vector4 particlesBefore = panel.Asset!.Elements[1].FindTrack(VisualEffectProperty.Color)!.Keys[0].Value;
+        Assert.True(mesh.TrySetValue(new Vector3(4f, 2f, 0.5f)));
+        Assert.True(particles.TrySetValue(new Vector3(2f, 1f, 0f)));
+        Assert.Equal(new Vector4(4f, 2f, 0.5f, 0f), MeshOf(panel).FindTrack(VisualEffectProperty.Color)!.Keys[0].Value);
+        Assert.Equal(new Vector4(2f, 1f, 0f, 0f), panel.Asset!.Elements[1].FindTrack(VisualEffectProperty.Color)!.Keys[0].Value);
+
+        var history = EditorHistoryService.Current;
+        history.SetActiveContext(Context);
+        Assert.True(history.Undo());
+        Assert.Equal(particlesBefore, panel.Asset!.Elements[1].FindTrack(VisualEffectProperty.Color)!.Keys[0].Value);
+        Assert.Equal(new Vector4(4f, 2f, 0.5f, 0f), panel.Asset!.Elements[0].FindTrack(VisualEffectProperty.Color)!.Keys[0].Value);
+    }
 }

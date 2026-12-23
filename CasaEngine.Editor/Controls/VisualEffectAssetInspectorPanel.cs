@@ -2273,6 +2273,16 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                     KeyValueProperty(elementIndex, property, keyIndex, key => new Vector3(key.Value.X, key.Value.Y, key.Value.Z), value => new Vector4(RoundVector(value), 0f), Vector3.Zero),
                     "Value");
                 break;
+            case EffectTrackKind.Color when property == VisualEffectProperty.Color
+                && (ElementAt<VisualEffectMeshElement>(elementIndex) != null || ElementAt<VisualEffectParticlesElement>(elementIndex) != null):
+                // ADR-0363: the colour of a mesh or of the particles of an element may go above 1, for more light (not a trail).
+                group.Property(
+                    "value",
+                    KeyValueProperty(elementIndex, property, keyIndex, key => new Vector3(key.Value.X, key.Value.Y, key.Value.Z), value => new Vector4(RoundVector(value), 0f), Vector3.One)
+                        .WithEditorKey(EditorInspectorOptions.HdrColorEditorKey),
+                    "Color",
+                    "An HDR colour: a component above 1 gives more light, 2 gives twice the light of 1.");
+                break;
             case EffectTrackKind.Color:
                 group.Property(
                     "value",

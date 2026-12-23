@@ -1408,15 +1408,17 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             {
                 ColorGradientKey currentKey = GetColorKeyOrFallback(currentGradient, capturedIndex, key);
                 int target = MovedKeyIndex(currentGradient.ColorKeys, capturedIndex, value, static entry => entry.Time);
-                Change(ReplaceGradientColorKey(currentGradient, capturedIndex, value, currentKey.Color), true,
+                Change(ReplaceGradientColorKey(currentGradient, capturedIndex, value, currentKey.Color, currentKey.Intensity), true,
                     () => Selection.Move(colorPrefix, capturedIndex, target));
             }));
-            ColorEditor colorEditor = new(_window, key.Color);
+            // ADR-0363: the HDR picker shows the colour times the intensity of the key, and splits an edited value back by its
+            // largest channel.
+            Vector3ColorEditor colorEditor = new(_window, HdrValue(key));
             colorEditor.ValueChanged += (_, updatedValue) =>
             {
                 ColorGradientKey currentKey = GetColorKeyOrFallback(currentGradient, capturedIndex, key);
-                Color color = new(updatedValue.R, updatedValue.G, updatedValue.B, currentKey.Color.A);
-                Change(ReplaceGradientColorKey(currentGradient, capturedIndex, currentKey.Time, color), false);
+                SplitHdr(updatedValue, currentKey.Color.A, out Color color, out float intensity);
+                Change(ReplaceGradientColorKey(currentGradient, capturedIndex, currentKey.Time, color, intensity), false);
             };
             row.TryAddChild(colorEditor);
             row.TryAddChild(CreateCompactButton("Remove", () =>
@@ -2277,8 +2279,9 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
     private static ColorGradient AddGradientColorKey(ColorGradient gradient)
     {
         var result = CloneGradient(gradient);
-        Color color = gradient.ColorKeys.Count == 0 ? Color.White : gradient.ColorKeys[gradient.ColorKeys.Count - 1].Color;
-        result.AddColorKey(1.0f, color);
+        // The added key copies the last one, its intensity included (ADR-0363).
+        ColorGradientKey last = gradient.ColorKeys.Count == 0 ? new ColorGradientKey(1.0f, Color.White) : gradient.ColorKeys[gradient.ColorKeys.Count - 1];
+        result.AddColorKey(1.0f, last.Color, last.Intensity);
         return result;
     }
 
@@ -2290,13 +2293,13 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         return result;
     }
 
-    private static ColorGradient ReplaceGradientColorKey(ColorGradient gradient, int keyIndex, float time, Color color)
+    private static ColorGradient ReplaceGradientColorKey(ColorGradient gradient, int keyIndex, float time, Color color, float intensity)
     {
         var result = new ColorGradient();
         for (int index = 0; index < gradient.ColorKeys.Count; index++)
         {
             ColorGradientKey key = gradient.ColorKeys[index];
-            result.AddColorKey(index == keyIndex ? new ColorGradientKey(time, color) : key);
+            result.AddColorKey(index == keyIndex ? new ColorGradientKey(time, color, intensity) : key);
         }
 
         for (int index = 0; index < gradient.AlphaKeys.Count; index++)
@@ -2360,6 +2363,21 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         }
 
         return result;
+    }
+
+    /// <summary>The value the HDR picker shows for a colour key: its colour times its intensity (ADR-0363).</summary>
+    internal static Vector3 HdrValue(ColorGradientKey key) => key.Color.ToVector3() * key.Intensity;
+
+    /// <summary>
+    /// Splits an HDR value of the picker into the 8-bit colour and the intensity of a colour key (ADR-0363): the intensity is the
+    /// largest channel, at least 1, and the colour is the value divided by it. The alpha of the key is kept.
+    /// </summary>
+    internal static void SplitHdr(Vector3 value, byte alpha, out Color color, out float intensity)
+    {
+        value = Vector3.Max(value, Vector3.Zero);
+        intensity = MathF.Max(1.0f, MathF.Max(value.X, MathF.Max(value.Y, value.Z)));
+        Vector3 baseColor = Vector3.Clamp(value / intensity, Vector3.Zero, Vector3.One);
+        color = new Color(baseColor) { A = alpha };
     }
 
     private static ColorGradientKey GetColorKeyOrFallback(ColorGradient gradient, int keyIndex, ColorGradientKey fallback)
