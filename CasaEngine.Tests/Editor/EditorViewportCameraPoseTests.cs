@@ -135,8 +135,8 @@ public sealed class EditorViewportCameraPoseTests
             out PerspectiveCameraComponent camera, out _);
 
         Assert.Equal(float.PositiveInfinity, camera.FarPlane);
-        Assert.Equal(1f, camera.NearPlane);
+        Assert.Equal(EditorCameraFactory.NearPlane, camera.NearPlane);
         Assert.Equal(-1f, camera.ProjectionMatrix.M33);
-        Assert.Equal(-1f, camera.ProjectionMatrix.M43);
+        Assert.Equal(-EditorCameraFactory.NearPlane, camera.ProjectionMatrix.M43);
     }
 }

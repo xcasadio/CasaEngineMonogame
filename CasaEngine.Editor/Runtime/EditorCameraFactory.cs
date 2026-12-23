@@ -20,11 +20,19 @@ internal static class EditorCameraFactory
     /// <summary>The far plane of every editor camera. With it, the projection is the exact infinite perspective.</summary>
     public const float FarPlane = float.PositiveInfinity;
 
-    /// <summary>Applies the editor settings to <paramref name="camera"/>: the infinite far plane.</summary>
+    /// <summary>
+    /// The near plane of every editor camera, closer than <see cref="CameraComponent.DefaultNearPlane"/> so that an object
+    /// is not cut when the camera comes near it. A smaller value costs depth precision far from the camera.
+    /// </summary>
+    public const float NearPlane = 0.1f;
+
+    /// <summary>Applies the editor settings to <paramref name="camera"/>: the near plane and the infinite far plane.</summary>
     public static void ApplySettings(PerspectiveCameraComponent camera)
     {
         ArgumentNullException.ThrowIfNull(camera);
+        // The far plane first: the near plane is clamped against it.
         camera.FarPlane = FarPlane;
+        camera.NearPlane = NearPlane;
     }
 
     /// <summary>
@@ -50,7 +58,7 @@ internal static class EditorCameraFactory
 
     /// <summary>
     /// Initializes the editor camera entity in <paramref name="world"/>, then applies the editor settings: the first
-    /// initialization of a camera created by code gives it the default far plane.
+    /// initialization of a camera created by code gives it the default depth range.
     /// </summary>
     public static void InitializeWithWorld(Entity cameraEntity, PerspectiveCameraComponent camera, World world)
     {
