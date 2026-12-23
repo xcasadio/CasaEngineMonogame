@@ -24,7 +24,7 @@ public static class EditorUserSettingsSession
                 game.InputComponent?.PlayerInputMappings);
             return true;
         }
-        catch (Exception exception) when (exception is InvalidDataException or InvalidOperationException or IOException)
+        catch (Exception exception) when (exception is InvalidDataException or InvalidOperationException or IOException or UnauthorizedAccessException)
         {
             Logs.WriteError($"Play mode: the player settings of the project are refused. {exception.Message}");
             return false;

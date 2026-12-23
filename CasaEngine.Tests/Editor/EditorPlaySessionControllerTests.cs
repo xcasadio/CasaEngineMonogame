@@ -153,6 +153,22 @@ public class EditorPlaySessionControllerTests
         Assert.True(input.PlayerInputMappings.IsEmpty);
     }
 
+    [Fact]
+    public void ASessionThatCannotCopyItsWorld_ForgetsThePlayerMapping()
+    {
+        var session = new Session();
+        var input = GiveInput(session);
+        input.PlayerInputMappings.Load(() => new ButtonsMapping());
+        var reference = new EntityReference { Entity = new Entity { Name = "Referenced" } };
+        EditorWorldEditingService.AddEntityReference(session.EditWorld, reference);
+
+        // The editor refuses to copy a world that references an entity asset it did not see loaded.
+        reference.AssetId = Guid.NewGuid();
+
+        Assert.Throws<InvalidOperationException>(() => session.Controller.StartSession());
+        Assert.True(input.PlayerInputMappings.IsEmpty);
+    }
+
     private static InputComponent GiveInput(Session session)
     {
         typeof(Microsoft.Xna.Framework.Game).GetField("_components", BindingFlags.Instance | BindingFlags.NonPublic)!

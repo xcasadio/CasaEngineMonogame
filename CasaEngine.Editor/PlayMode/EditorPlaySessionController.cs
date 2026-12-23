@@ -59,7 +59,18 @@ internal sealed class EditorPlaySessionController : IEditorPlaySessionController
             return false;
         }
 
-        var playWorld = EditorWorldPlaySnapshot.CreatePlayWorld(editWorld);
+        World playWorld;
+        try
+        {
+            playWorld = EditorWorldPlaySnapshot.CreatePlayWorld(editWorld);
+        }
+        catch
+        {
+            // No session begins, so no Stop would end its settings.
+            EndUserSettings(game);
+            throw;
+        }
+
         _editWorld = editWorld;
         _playWorld = playWorld;
 
@@ -110,16 +121,9 @@ internal sealed class EditorPlaySessionController : IEditorPlaySessionController
         {
             if (game != null)
             {
-                // The output mode is a choice of the player: the previews of the editor stay in stereo (ADR-0395).
-                if (game.AudioSystemComponent != null)
-                {
-                    game.AudioSystemComponent.Service.OutputMode = AudioOutputMode.Stereo;
-                }
-
-                game.InputComponent?.PlayerInputMappings.Clear();
                 game.GameManager.TimeScale = 1f;
                 game.ExecutionPolicy = GameplayExecutionPolicies.EditorPreview;
-                EditorUserSettingsSession.Stop();
+                EndUserSettings(game);
             }
 
             // The edit world wakes after the play world was cleared (its listener is gone), then it is current again.
@@ -145,6 +149,19 @@ internal sealed class EditorPlaySessionController : IEditorPlaySessionController
             Logs.WriteInfo("Play mode stopped, edit world restored.");
             SessionStopped?.Invoke();
         }
+    }
+
+    // The output mode is a choice of the player: the previews of the editor stay in stereo (ADR-0395). The copies of the input
+    // mapping belong to the session too, and are forgotten after the settings that change them (ADR-0398).
+    private static void EndUserSettings(CasaEngineGame game)
+    {
+        if (game.AudioSystemComponent != null)
+        {
+            game.AudioSystemComponent.Service.OutputMode = AudioOutputMode.Stereo;
+        }
+
+        EditorUserSettingsSession.Stop();
+        game.InputComponent?.PlayerInputMappings.Clear();
     }
 
     /// <summary>

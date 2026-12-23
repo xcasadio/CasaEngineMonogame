@@ -185,6 +185,8 @@ public sealed class UIRoot : IUIViewRuntime
         {
             navigationInput.IsSuspended = screenStack.IsNavigationSuspended;
             navigationInput.NavigationDirections = screenStack.NavigationDirections;
+            navigationInput.IsHorizontalCaptured = screenStack.IsHorizontalCaptured;
+            navigationInput.HorizontalStep ??= screenStack.StepFocusedSelector;
             navigationInput.Update(gameTime.TotalGameTime);
         }
 

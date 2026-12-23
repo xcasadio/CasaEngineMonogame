@@ -138,6 +138,8 @@ public sealed class UserSettingsFileTests : IDisposable
         """{ "settings": { "audio.output": "mono", "game.hints": 0 } }""",
         """{ "settings": { "audio.output": "mono", "audio.output": "mono" } }""",
         """{ "settings": { "audio.output": "mono" } } { }""",
+        """{ "settings": { "audio.output": "mono", "x": new () } }""",
+        """{ "settings": { "audio.output": "mono", "x": new Date(1) } } new ()""",
         """{ "settings": { "audio.output": "mono", "game.speed": "fa""",
         """{ "settings": { "audio.output": "mono", "deep": [[[[[[[[[[[[1]]]]]]]]]]]] } }""",
     };

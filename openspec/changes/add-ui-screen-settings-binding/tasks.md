@@ -19,13 +19,16 @@ Tout ce changement attend l'archivage de `add-user-settings`.
 
 ## 2. Sélecteurs
 
-- [ ] ⚠️ 2.1 Vérifier les sélecteurs au chargement et montrer la valeur par les marqueurs. Validation : contrôles ; un test par règle de la décision 11 ; scénarios « Sélecteur » et « Valeur changée ailleurs ». **Bloquée** : 1.1.
-- [ ] ⚠️ 2.2 Donner gauche et droite au sélecteur qui a le focus, avec boucle, répétition et souris (Q1). Validation : contrôles ; tests avec entrées injectées, dont un écran `vertical` et une attente ; aucune allocation par image. **Bloquée** : 2.1.
+- [x] ✅ 2.1 Vérifier les sélecteurs au chargement et montrer la valeur par les marqueurs. Validation : contrôles ; un test par règle de la décision 11 ; scénarios « Sélecteur » et « Valeur changée ailleurs ».
+  - **Fait le 2026-12-23.** `ScreenSelectors` porte les sélecteurs, `DataDrivenScreen` ne fait que l'appeler. Règles ajoutées aux contrôles : un élément ou un état par sélecteur, un bouton d'option ne lance pas déjà une commande et ne choisit qu'une option, un marqueur ne contient ni sélecteur ni bouton d'option. Validation : build des tests (moteur et éditeur) sans erreur ; 323 tests ciblés réussis (écrans décrits en données) ; contrôle négatif (abonnement gardé, valeur sans option acceptée, marqueur qui perd sa place) : les tests visés échouent.
+- [x] ✅ 2.2 Donner gauche et droite au sélecteur qui a le focus, avec boucle, répétition et souris (Q1). Validation : contrôles ; tests avec entrées injectées, dont un écran `vertical` et une attente ; aucune allocation par image.
+  - **Fait le 2026-12-23.** `UINavigationInput` reçoit `IsHorizontalCaptured` et `HorizontalStep`, réglés par `UIRoot.RunFrame` d'après l'écran du dessus. Un clic sur le `button` d'une option la choisit à la mise à jour suivante de l'écran, selon les règles d'un clic. Validation : build des tests (moteur et éditeur) sans erreur ; 408 tests ciblés réussis, dont un écran `vertical`, une attente, la répétition et zéro allocation par image ; contrôle négatif (filtre de direction gardé, boucle forcée, clic accepté sous un autre écran) : les tests visés échouent.
 - [ ] ⚠️ 2.3 Ajouter `available_when` et la commande par option. Validation : contrôles ; tests avec une manette branchée puis retirée. **Bloquée** : 2.2.
 
 ## 3. Actions et mémoire
 
-- [ ] ⚠️ 3.1 Exécuter `save_settings`, `reload_settings` et `reset_setting`, avec la commande du résultat. Écrire l'ADR et sa ligne d'index. Validation : contrôles ; un test par résultat, avec un service de réglages de test. **Bloquée** : 1.1.
+- [x] ✅ 3.1 Exécuter `save_settings`, `reload_settings` et `reset_setting`, avec la commande du résultat. Écrire l'ADR et sa ligne d'index. Validation : contrôles ; un test par résultat, avec un service de réglages de test.
+  - **Fait le 2026-12-23.** ADR-0397. La commande du résultat part dans la même image que l'enregistrement ; si elle enregistre à son tour, la suivante attend l'image d'après, pour qu'un écran qui réessaie sans fin ne fige pas le jeu. Contrôles ajoutés : pas de `not_found_command` sur `save_settings` ; pas de commande de résultat après une action qui quitte ou couvre l'écran. `reset_setting` peut précéder une attente. Validation : les deux solutions et les tests construits sans erreur ; 352 tests ciblés réussis (enregistré, fichier tenu par un autre programme, absent, abîmé, valeur refusée) ; contrôle négatif : les tests visés échouent.
 - [ ] ⚠️ 3.2 Garder le focus et les états pendant la session. Validation : contrôles ; scénarios « Mémoire d'un écran ». **Bloquée** : 2.1.
 
 ## 4. Sample et documentation
