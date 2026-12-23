@@ -432,6 +432,12 @@
       "name": "SkinWalkSparks",
       "file_name": "Effects\\SkinWalkSparks.vfx",
       "asset_type": "vfx"
+    },
+    {
+      "id": "15cde689-68f8-5cb4-9602-8083a6f8b85a",
+      "name": "MeshUvTracks",
+      "file_name": "Effects\\MeshUvTracks.vfx",
+      "asset_type": "vfx"
     }
   ]
 }

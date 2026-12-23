@@ -26,7 +26,8 @@ Builds : `dotnet build -m:4` de `CasaEngine.MonoGame.sln` et de `CasaEngine.Edit
 
 - [x] ✅ 2.1 Éditer les deux pistes dans l'éditeur d'effets (design, décision 7). Validation : tests d'édition et d'inspecteur (pistes proposées, première clé, deux champs, six décimales, annuler, rétablir), aperçu testé ; build de `CasaEngine.Editor.MonoGame.sln`.
   - **Fait le 2026-12-24.** Vérifié par la session : `CasaEngine.Editor.MonoGame.sln` construite, 0 erreur ; tests d'édition, d'inspecteur et d'aperçu réussis.
-- [ ] ⏳ 2.2 Ajouter `Effects/MeshUvTracks.vfx` à `Projects/SkinnedAnimationSample`, écrit par `Tools/generate-mesh-motion-sample.py`, avec la carte numérotée existante : une carte qui glisse sur sa planche, une carte qui saute à rythme variable, une carte avec `flipbook` et zoom dans la case. Validation : une seconde exécution du script ne change rien ; test d'octets étendu ; aperçu de l'éditeur capturé et regardé. La tâche reste 🧪 tant que l'auteur ne l'a pas vue.
+- [ ] 🧪 2.2 Ajouter `Effects/MeshUvTracks.vfx` à `Projects/SkinnedAnimationSample`, écrit par `Tools/generate-mesh-motion-sample.py`, avec la carte numérotée existante : une carte qui glisse sur sa planche, une carte qui saute à rythme variable, une carte avec `flipbook` et zoom dans la case. Validation : une seconde exécution du script ne change rien ; test d'octets étendu ; aperçu de l'éditeur capturé et regardé. La tâche reste 🧪 tant que l'auteur ne l'a pas vue.
+  - **Fait le 2026-12-24, à voir par l'auteur.** Vérifié par la session : seconde exécution du script sans changement ; test d'octets réussi ; les 30 pas des deux premières cartes comparés dans l'aperçu par un test GPU ; aperçu de l'éditeur capturé et regardé au pas 0 (trois cases 1) et avec les valeurs de 1 s posées sur une copie (cases 5 et 8, centre agrandi de la case 3). Le script garde maintenant la place des entrées déjà au catalogue. Pas de lecture continue regardée.
 
 ## 3. Documentation
 
