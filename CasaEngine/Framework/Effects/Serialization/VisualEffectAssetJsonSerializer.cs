@@ -244,12 +244,12 @@ public static class VisualEffectAssetJsonSerializer
     private static bool UsesAnchorDraw(VisualEffectElement element)
         => GetAnchor(element) is { } anchor && (anchor.BoneWalk != null || anchor.UsesRootAxes);
 
-    // ADR-0389: an anchor that takes its axes from another source than its bone, or a position track (on any element, so that the
+    // ADR-0396: an anchor that takes its axes from another source than its bone, or a position track (on any element, so that the
     // validator reports them where they are not allowed).
     private static bool UsesPlacement(VisualEffectElement element)
         => GetAnyAnchor(element) is { Axes: not EffectAnchorAxes.Bone } || element.FindTrack(VisualEffectProperty.Position) != null;
 
-    // ADR-0390: the colour track of a particles element (a mesh and a trail have had theirs since version 1 and 5).
+    // ADR-0397: the colour track of a particles element (a mesh and a trail have had theirs since version 1 and 5).
     private static bool UsesParticleColor(VisualEffectElement element)
         => element is VisualEffectParticlesElement && element.FindTrack(VisualEffectProperty.Color) != null;
 

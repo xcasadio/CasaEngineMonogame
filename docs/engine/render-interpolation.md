@@ -2,6 +2,7 @@
 
 > **Status:** Partial
 > **Verified against:** `1a7eb76cf`
+> **Verification:** manual check missing
 > **Summary:** `RenderInterpolationClock` draws entities between their two last steps. The render scope exposes drawn joints, supports draw-only skinned child placement and can sample a camera track at the presented time.
 > **Code:** `CasaEngine/Framework/Scene/Interpolation/RenderInterpolationClock.cs`, `CasaEngine/Core/Math/LocalTransform.cs` (`LocalTransformRenderState`), `CasaEngine/Core/Math/IRenderScope.cs`, `CasaEngine/Core/Math/TransformWriteGuard.cs`, `SceneComponent.AttachRenderInterpolation`, `WorldRuntimeSystems` (clocks of a world), `CasaEngineGame.Draw` (scope)
 

@@ -19,7 +19,7 @@ using Xunit;
 namespace CasaEngine.Tests.Particles;
 
 /// <summary>
-/// The HDR colour factor of a particle drawn by the particle renderer (ADR-0390): the base technique and the HDR one draw the same
+/// The HDR colour factor of a particle drawn by the particle renderer (ADR-0397): the base technique and the HDR one draw the same
 /// pixels with the factor 1, a quad and a mesh particle read the same value, the factor scales the light before the blending,
 /// an 8-bit target clamps, the UI keeps its technique, the device states come back and a draw allocates nothing. The camera
 /// looks down on the origin through a 2 × 2 orthographic projection; the cases read the centre pixel of a 32 × 32 target.
@@ -102,7 +102,7 @@ public sealed class ParticleHdrColorGpuTests
     }
 
     /// <summary>
-    /// ADR-0390 R1: one HDR particle, drawn as a quad and as a mesh, has the same value: k from its factor alone. A negative
+    /// ADR-0397 R1: one HDR particle, drawn as a quad and as a mesh, has the same value: k from its factor alone. A negative
     /// component (a <c>color</c> track scaled by a negative <c>scale_by</c>) is drawn as 0 by both.
     /// </summary>
     [GpuTheory]
@@ -150,7 +150,7 @@ public sealed class ParticleHdrColorGpuTests
         });
     }
 
-    /// <summary>ADR-0390: in additive on the HDR target, the factor 2 adds twice the light of the factor 1, in both pipelines.</summary>
+    /// <summary>ADR-0397: in additive on the HDR target, the factor 2 adds twice the light of the factor 1, in both pipelines.</summary>
     [GpuTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -170,7 +170,7 @@ public sealed class ParticleHdrColorGpuTests
     }
 
     /// <summary>
-    /// ADR-0390: on an 8-bit target a channel above 1 is clamped to 1. Without decoding, a channel of factor 1 keeps its byte; in
+    /// ADR-0397: on an 8-bit target a channel above 1 is clamped to 1. Without decoding, a channel of factor 1 keeps its byte; in
     /// the linear pipeline the intensity k is the same for the three channels, so the others are k × decode(c / k).
     /// </summary>
     [GpuTheory]
@@ -202,7 +202,7 @@ public sealed class ParticleHdrColorGpuTests
         });
     }
 
-    /// <summary>ADR-0390: the factor scales the colour before the blending, the same for the three blend modes of particles.</summary>
+    /// <summary>ADR-0397: the factor scales the colour before the blending, the same for the three blend modes of particles.</summary>
     [GpuFact]
     public void TheBlendModes_CombineAnHdrParticleWithTheTarget()
     {

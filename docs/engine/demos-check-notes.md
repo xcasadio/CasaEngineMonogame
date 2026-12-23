@@ -2,6 +2,7 @@
 
 > **Status:** Implemented
 > **Verified against:** `225eafe42`; driven camera demo in [T3.1](../tasks/render-commit-reads-tasks.md#phase-3--démo-documentation-et-vérification)
+> **Verification:** manual check missing
 > **Summary:** What to look at, which keys to press and which harness environment variables to set when judging a `CasaEngine.Demos` demo by eye (cutscenes, environment, skinned mesh, rigid character, PBR, shadows, colour settings).
 > **Code:** `CasaEngine.Demos/Demos/*Demo.cs`, `CasaEngine.Demos/Content/demos-input.buttonsMapping`
 
@@ -9,7 +10,8 @@ Notes for the demos whose result is judged by looking at them. Each demo's contr
 on its sheet, on the main screen of `CasaEngine.Demos` and in the in-demo help panel (F1): see
 [demos-main-menu.md](demos-main-menu.md).
 
-Start a demo directly with `CASAENGINE_START_DEMO=<title>`, from `CasaEngine.Demos/`.
+Start a demo directly with `CASAENGINE_START_DEMO=<title>`, from the output folder of `CasaEngine.Demos` (the current folder
+must hold `Content/DemosGame.json`; the catalogue of demos and samples is [demos-and-samples.md](demos-and-samples.md)).
 
 ## Cutscene MoveTo demo
 
@@ -39,7 +41,7 @@ Each cube is bound to the role by its own play, and each play runs on its own ex
 - Check: both cubes walk towards the yellow marker, the red one arrives first (its clock is its own); each cube flashes gold
   when its `Event` action raises `arrived`, then returns to its colour 1.2 s later (`done`); a stop halts both; a restart
   leaves nothing behind.
-- The log (`log.txt` next to the executable) holds one line per event: `[CutsceneRolesDemo] Red: event 'arrived' payload 'gold' at 2,25 s`.
+- The log (`log.txt` in the current folder of the launch, the output folder when started from it) holds one line per event: `[CutsceneRolesDemo] Red: event 'arrived' payload 'gold' at 2,25 s`.
 
 ## Cutscene gestures demo
 
@@ -62,7 +64,7 @@ pair is played by the world's own director with a reach of 0; the back pair, who
   of the picture, where the targets stand. The PCM `cutscene_hit.wav` is trimmed from `menu_screenclick.wav` and has a 1.5 ms
   fade-in. The model has no attack or hit clip, so `Run` stands for the attack and `TPose` for the reaction. The cue at 0.1 s
   is the most forward (-Z) joint position of either hand or foot over the interpolated clip: the right hand at -0.491 m.
-- The on-screen text and the log (`log.txt` next to the executable) hold one line per event with the clock of its play:
+- The on-screen text and the log (`log.txt` in the current folder of the launch) hold one line per event with the clock of its play:
   `[CutsceneGesturesDemo] Front (world director): 'hit' at about 1,0 s, reach 0,0 m`; the events are `arrived`, `hit` and `done`.
   The log also records when `Run` starts and ends and when the recoil starts.
 
@@ -267,7 +269,7 @@ Set `CASAENGINE_VFX_TRAIL_SAMPLE` to the absolute folder of `Projects/SkinnedAni
 
 ### Anchor axes and HDR colours sample
 
-`Effects/AnchorAxesHdr.vfx` of `Projects/SkinnedAnimationSample` ([ADR-0389](../decisions/0389-effect-anchor-axes-and-mesh-position-tracks.md), [ADR-0390](../decisions/0390-hdr-colours-for-effect-meshes-and-particles.md)) is checked in the editor preview with **AnchorPoseRig** as **Preview entity** and **Soldier_Run** as **Preview clip**, at 15 steps per second. The [sample README](../../Projects/SkinnedAnimationSample/README.md#anchor-axes-mesh-position-tracks-and-hdr-colours-adr-0362-adr-0363) describes what to look at.
+`Effects/AnchorAxesHdr.vfx` of `Projects/SkinnedAnimationSample` ([ADR-0396](../decisions/0396-effect-anchor-axes-and-mesh-position-tracks.md), [ADR-0397](../decisions/0397-hdr-colours-for-effect-meshes-and-particles.md)) is checked in the editor preview with **AnchorPoseRig** as **Preview entity** and **Soldier_Run** as **Preview clip**, at 15 steps per second. The [sample README](../../Projects/SkinnedAnimationSample/README.md#anchor-axes-mesh-position-tracks-and-hdr-colours-adr-0362-adr-0363) describes what to look at.
 
 - Two bars centred half a metre from the left hand along −Z: the orange one keeps the axes of the root, the cyan one turns with the hand.
 - A box that grows from 0 to 2 m about a pivot raised from 0 to 1 m: at step k its size is k / 15 m and its centre k / 30 m high, its bottom face on the ground.
@@ -288,7 +290,7 @@ Set `CASAENGINE_VFX_DISSOLVE_SAMPLE` to the absolute folder of `Projects/Skinned
 
 ## Cutscene manual clock demo
 
-The attack of the gestures demo, built in code, played on one pair of skinned actors by a director on a game-driven clock
+The attack of the gestures demo, written again in code with three differences (the turn lasts 0.2 s instead of 0.3 s, the `hit` event and its sound come after the `Run` clip has ended instead of 0.1 s into it, and the hit sound is played on the target with no bone and no follow), played on one pair of skinned actors by a director on a game-driven clock
 (ADR-0304): `WorldRuntimeSystems.CreateCutsceneDirector(15)`, advanced by the demo with `CutsceneDirector.Step()` once for each
 1/15 s of game time it accumulates. The world never advances that director.
 
@@ -296,7 +298,7 @@ The attack of the gestures demo, built in code, played on one pair of skinned ac
   itself 20 steps after it has completed.
 - Check: the attacker turns, walks up to the target, attacks, steps back and returns, as in the gestures demo; paused, the
   actors hold their pose, and each R moves them by one step.
-- The on-screen text and the log (`log.txt` in `CasaEngine.Demos/`, the working folder of the launch) hold one line per event
+- The on-screen text and the log (`log.txt` in the current folder of the launch) hold one line per event
   with its step: `[CutsceneManualClockDemo] 'hit' at step 23 (1,533 s)`. The steps are the same at every play and every launch:
   checked on 2026-12-11, after the parallel branches start on their step (ADR-0306), by two launches of 30 s (seven and
   eight plays), all with `arrived` at step 12, `hit` at 23 and `done` at 35, and no error in the log. Before ADR-0306 they were
@@ -364,7 +366,6 @@ the root to that of the root alone, computed by the demo on the logic pose of th
   recipe of ADR-0379, which the uncompensated and turned actors no longer show. Captures and sheet in
   `D:/development/r7-runs/placement-clip-cut-20261221/` (outside the repository).
 
-
 ## Render interpolation demo
 
 A cube and its camera moved by a logic at 15 steps per second, drawn at the rate of the screen between their two last steps
@@ -411,6 +412,8 @@ $env:CASAENGINE_CAPTURE_SCREENSHOT_PATH = 'artifacts/validation/environment-show
 $env:CASAENGINE_CAPTURE_SCREENSHOT_DELAY_MS = '1500'
 dotnet run --project CasaEngine.Demos/CasaEngine.Demos.csproj -c Debug --no-build
 ```
+
+Run from the repository root, this command stops with a `DirectoryNotFoundException` on `Content\DemosGame.json` (tried on 2026-12-23 at `ccaa3ad81`; D2 of [the review](../audits/retrodoc-review-demos-and-samples.md)): the demos read their project file from the current folder. Set the same variables and start `CasaEngine.Demos.exe` from its output folder instead, as [demos-main-menu.md](demos-main-menu.md) does.
 
 ## Skinned mesh demo
 
@@ -622,3 +625,7 @@ Numbers use the invariant culture (a dot). Check, on `Colour pipeline demo` in `
 values, then one with the values of the RacingGame original (`CASAENGINE_DEMO_BRIGHTNESS=0.95`,
 `CASAENGINE_DEMO_CONTRAST=1.05`, `CASAENGINE_DEMO_COLOR_OFFSET=0.027,-0.0105,-0.0175`): the second should be a little darker, more
 contrasted and pulled towards red. The settings have no effect in `Legacy`.
+
+## Verification note (2026-12-23)
+
+Corrected against the code on this date, at `f041715a5`: the place of `log.txt` (the current folder of the launch: `DemosGame.Initialize` adds `new FileLogger("log.txt")`; seen by running the demos from a copy of their output folder), the folder to start from, and the difference between the gestures demo and the manual clock demo (`CutsceneGesturesDemo.CreateAsset`, `CutsceneManualClockDemo.CreateAsset`). The dated measurements of this page (pixel values, step counts, capture dates) were not measured again, and the keys of the other demos were not read again here.

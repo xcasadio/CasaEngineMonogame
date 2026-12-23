@@ -1,7 +1,8 @@
 # Sprite PSX semi-transparency
 
 > **Status:** Implemented
-> **Verified against:** `bf5aa3c2`
+> **Verified against:** `be615027a`
+> **Verification:** code, build, tests, manual check missing
 > **Summary:** Sprites, background layers and free quads can carry a PSX semi-transparency mode drawn as two entries on disjoint alpha windows; the document covers the data field, the drawing rule, `DrawPsxQuad` and limits.
 > **Code:** `SpritePsxSemiTransparency`, `SpriteData.PsxSemiTransparency`, `SpriteRendererComponent.DrawSprite`, `SpriteRendererComponent.DrawPsxQuad`, `CasaEngine/Content/Shaders/PsxQuad.fx`
 
@@ -9,6 +10,8 @@ Decisions: see ADR-0051 and, for the background layers, ADR-0053; for the quads 
 
 A sprite can carry a PSX semi-transparency mode, so that the semi-transparent texels of its sheet (the PSX "STP" texels, stored at
 alpha 128) blend with the scene the way the PSX GPU blends them, while the opaque texels of the same sprite stay opaque.
+
+> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the four semi-transparency rates, ABR 0 to 3, applied to the STP texels of a sheet; mode 3 draws a quarter of the front colour with the colour (64, 64, 64) and no per-entity tint). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S15.
 
 ## Data
 
@@ -35,9 +38,11 @@ same sort key**, on two disjoint windows of the texel's raw alpha (shader parame
 A part without a mode stays one entry on the neutral window `(-1 ; 2]`, which rejects nothing. The doubling
 depends only on the PSX mode, never on `SpriteBlendMode`. The window tests the raw alpha with point sampling (the renderer's
 sampler); every draw path that uses the sprite effect sets its window, so none leaks into the next draw. The path by `zOrder` (an
-entity without `DepthSortable2DComponent`) stays opaque.
+entity without `DepthSortable2DComponent`) stays opaque. `StaticSpriteComponent` never passes the mode, so a `.sprite` that carries the field is not semi-transparent under it (D11 of [the review](../audits/retrodoc-review-sprites.md)).
 
 ## Background layers
+
+> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the same per-texel semi-transparency rates, applied to the covering quads and the cells of the background layers). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S15.
 
 `ScrollingLayerDefinition` and `CellularLayerDefinition` also carry a `PsxSemiTransparency` (default `None`, ADR-0053). When it is not
 `None`, `ScrollingLayerComponent.Submit` (each covering quad) and `CellularLayerComponent.Submit` (each cell) call an internal overload
@@ -52,6 +57,8 @@ flat primitive has no per-texel STP, so the tint stays **one** entry on the neut
 channel times 64/255 (rounded to nearest). The two-argument constructor and `None` keep the colour as given, `AlphaBlend`.
 
 ## Free quads
+
+> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the free textured quad of the PS1, `POLY_FT4`, with the PS1 texel rule `floor(u + 1/2)`). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S15.
 
 `SpriteRendererComponent.DrawPsxQuad` (ADR-0068) draws a PS1 textured quad: four vertices in the order of the PS1 data (top-left,
 top-right, bottom-left, bottom-right of the texture rectangle) placed anywhere in the world (units = PS1 pixels, y up), so a scaled,
@@ -77,8 +84,10 @@ renderer.DrawPsxQuad(texture, new Rectangle(sx, sy, w, h), topLeft, topRight, bo
 - The formulas are the PSX ones on 8-bit colours, not the 5-bit arithmetic of the hardware (differences up to a few levels).
 - The back-buffer alpha is rewritten by `Mode0` (191 instead of 255): an in-process capture saved as PNG shows those pixels
   translucent.
+- D16: the reader (`Enum.TryParse`) also accepts a number written as a string: `"2"` is read as `Mode1`, without a log ([the review](../audits/retrodoc-review-sprites.md)).
+- Not verified: the pixels drawn were not looked at (no demo was launched; the tests check what is submitted to the renderer), and neither was how MonoGame shares the static blend states between devices (D14).
 - A shader of a project that predates the `AlphaWindow` parameter draws every texel (the parameter is skipped when absent).
-- Quads with four free vertices are drawn by `DrawPsxQuad` (next section), not by the sprite overloads.
+- Quads with four free vertices are drawn by `DrawPsxQuad` ([Free quads](#free-quads)), not by the sprite overloads.
 
 ## Capacity
 
@@ -91,4 +100,4 @@ No demo shows this feature. `CasaEngine.Demos/Content/PsxBackdropLayers/` holds 
 
 What checks the feature, without a device: `SpriteRendererComponentPsxSemiTransparencyTests`,
 `SpriteDataPsxSemiTransparencyTests`, `ScrollingLayerPsxSemiTransparencyTests` and `CellularLayerPsxSemiTransparencyTests`
-(`CasaEngine.Tests`). They check what is submitted to the renderer, not the pixels drawn.
+(`CasaEngine.Tests`). They check what is submitted to the renderer, not the pixels drawn. `SpriteRendererComponentPsxQuadTests` covers `DrawPsxQuad`.

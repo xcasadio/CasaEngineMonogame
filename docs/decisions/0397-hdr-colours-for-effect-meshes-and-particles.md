@@ -1,4 +1,4 @@
-# ADR-0390: HDR colours for effect meshes and particles
+# ADR-0397: HDR colours for effect meshes and particles
 
 - **Status**: Proposed
 - **Date**: 2026-12-22

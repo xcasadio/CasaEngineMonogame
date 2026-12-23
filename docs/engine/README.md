@@ -2,19 +2,27 @@
 
 One line per document, grouped by theme. Each document starts with a header block (`Status`, `Verified against`, `Summary`, `Code`) and describes what the code contains; design that is not implemented lives in a sibling `<name>-design-notes.md` (ADR-0173). Decisions are in [../decisions/README.md](../decisions/README.md).
 
+## Start here
+
+- [overview.md](overview.md) — Implemented. First page for a game maker: what the repository holds, prerequisites, build and test commands, how to start the demos, a sample project and the editor, and a map from each system to its engine guide, editor guide and tutorial.
+- [core-concepts.md](core-concepts.md) — Implemented. Entry point to the engine guides: project, world, entity, component, asset and the update and draw loop, each with its type, birth, death, registration and the guide that details it.
+- [demos-and-samples.md](demos-and-samples.md) — Implemented. Catalogue of the 46 demos of CasaEngine.Demos and the 23 projects of Projects/, how to start each, and the guide that explains what it shows.
+
 ## Animation
 
 <!-- docs-restructure: T4.1 -->
 
 - [animation-blend-demo.md](animation-blend-demo.md) — Implemented. The `Animation blend demo` of `CasaEngine.Demos`: seven pages that show the animation runtime (blend tree, blend spaces, cross-fades, layers, additive, root motion) on the `kid_idle`, `kid_walk` and `kid_run` clips.
 - [animation-ik-demo.md](animation-ik-demo.md) — Implemented. `AnimationIkDemo`, the showcase of the two-bone IK solver on the `kid_idle` skinned character, with a debug view of the chain, target and pole.
-- [skinned-mesh-animation.md](skinned-mesh-animation.md) — Implemented. How `SkinnedMeshComponent` draws rigid-part characters (vertex colour, meshes without texture) and how its animation is played: step interpolation and playback control.
+- [skinned-mesh-animation.md](skinned-mesh-animation.md) — Implemented. How `SkinnedMeshComponent` draws rigid-part characters (vertex colour, meshes without texture) and how its animation is played (step interpolation and playback control), and how its bounds follow the pose.
 - [animation-clip-loop-period.md](animation-clip-loop-period.md) — Implemented. `AnimationClip.LoopPeriodSeconds`, the length of one looped cycle when it differs from the clip duration, and what honours it.
 - [animation-foot-lock.md](animation-foot-lock.md) — Implemented. `FootLockController` pins a stance foot's ankle to the world through two-bone IK, and `SkinnedMeshComponent.AttachFootLock` drives it. Covers usage, settings, controller API and limits.
 - [animation-motion-matching.md](animation-motion-matching.md) — Design only. Scope, prerequisites and phase-1 architecture proposed for a motion matching research layer. No motion matching code exists; the document lists the existing animation foundations it would reuse.
 - [animation-deformer-support-policy.md](animation-deformer-support-policy.md) — Partial. Which deformation paths the runtime supports (bone skinning, morph targets) and the limits of morph application. Morph data import is not in the code; see the design notes.
 - [animation-deformer-support-policy-design-notes.md](animation-deformer-support-policy-design-notes.md) — Design only. Import-side policy and future extension points of the deformer support policy, moved from the main document because the code does not contain them.
 - [animation2d-composed-format-v1.md](animation2d-composed-format-v1.md) — Implemented. The `.anim2d` JSON format of composed (multi-part) 2D sprite animations, its load rules, the runtime sampler, the logical tick clock of `AnimatedSpriteComponent`, and the limits of the format.
+- [skeletal-animation.md](skeletal-animation.md) — Implemented. The skeletal animation runtime: AnimationController (state, graph, idle), clips and sampling, blend nodes and spaces, layers and masks, cross-fade and inertialization, root motion, events, IK, foot lock, retargeting, the pose palette and the .skeleton and .skeletonAnim assets.
+- [animation2d.md](animation2d.md) — Implemented. Playing composed 2D animations: `.anim2d` clips, `AnimatedSpriteComponent`, Once and Loop, events, collision keyframes, corner track and the logical clock of animation ends.
 
 ## Rendering, materials, shaders, lighting
 
@@ -42,6 +50,10 @@ One line per document, grouped by theme. Each document starts with a header bloc
 - [entity-shift.md](entity-shift.md) — Implemented. `World.ShiftEntities`, the operation that moves a group of entities by a vector in one frame as a change of origin: when it applies (at once, queued to the end of the update, refused during a physics step), what it translates (transforms and spatial index, character controller and moves in progress, physics bodies, audio listener and voices, live particles of world-space emitters, foot-lock pins), the limits and the Entity shift demo (ADR-0323).
 - [pbr-rendering.md](pbr-rendering.md) — Implemented. The `lit-pbr` material and its keys, image-based lighting, local reflection probes, skinned PBR, transparency, glTF import and the limits of the PBR path next to the Blinn-Phong `lit-diffuse` path.
 - [render-stats-demo-workflow.md](render-stats-demo-workflow.md) — Implemented. Manual checklist that validates the per-view `RenderStats` shown by `DebugOverlay` with `SplitScreenDemo` and `ViewManagerSandbox`, including build and launch commands.
+- [environment-and-sky.md](environment-and-sky.md) — Implemented. The environment block of a world: background, sky cubes (cubemap, panorama, procedural, physical atmosphere), ambient and specular light, IBL, reflection probes, the gradient sky pipeline and the lens flare placed in the system.
+- [render-pipeline.md](render-pipeline.md) — Implemented. What the 3D render pipeline draws for a view and in which order: passes, draw order, lights, shadow and colour settings, statistics, limits from the review.
+- [models.md](models.md) — Implemented. Entry point of the 3D model system: the `.staticModel` asset and `StaticModelComponent` (generated sub-mesh hierarchy, material slots and overrides), the `.model` asset and `SkinnedMeshComponent`, glTF reading, skinning modes, the two mesh renderers, JSON keys, limits.
+- [materials-and-shaders.md](materials-and-shaders.md) — Implemented. Entry point of the material and shader system: definitions, the `.material` asset, queues and states, shader and technique selection, overrides, project effects, hot reload, limits.
 
 ## 2D rendering, cameras, sprites, screen effects, layers
 
@@ -54,11 +66,14 @@ One line per document, grouped by theme. Each document starts with a header bloc
 - [perspective-camera-component.md](perspective-camera-component.md) — Implemented. `PerspectiveCameraComponent` is the engine's 3D camera, posed by its component transform, with a vertical field of view and an optional picture offset; the document covers view, projection, data keys, limits and …
 - [oriented-sprites.md](oriented-sprites.md) — Implemented. A `StaticSpriteComponent` is drawn with its full world transform (position, orientation, scale, parents included), so a sprite can be turned or attached to a camera; the document covers usage, visibility and limits.
 - [camera-behaviour-components.md](camera-behaviour-components.md) — Implemented. `OrbitCameraComponent` and `Follow2dCameraComponent` move a camera by writing its transform; the document covers their values, data keys, navigation helpers and limits.
+- [sprites.md](sprites.md) — Implemented. Entry point of the sprite system: the `.sprite` asset, `StaticSpriteComponent`, the shared `SpriteRendererComponent` queue, draw ordering, blend modes, colour scale, screen texel snap, collision volumes and PSX modes; it links the detailed pages.
 - [static-sprite-component.md](static-sprite-component.md) — Implemented. `StaticSpriteComponent` draws one `.sprite` asset in the world; the document covers its JSON keys (colour, blend mode, draw order), loading rules, draw ordering, motion and tint driven by cutscenes.
 - [sprite-psx-semi-transparency.md](sprite-psx-semi-transparency.md) — Implemented. Sprites, background layers and free quads can carry a PSX semi-transparency mode drawn as two entries on disjoint alpha windows; the document covers the data field, the drawing rule, `DrawPsxQuad` and limits.
 - [effect-quads.md](effect-quads.md) — Implemented. `EffectQuadService` and `EffectQuadComponent` draw, every frame, a list of free PS1 quads pushed by the game through `SpriteRendererComponent.DrawPsxQuad`; the document covers the quad value, the service, the component …
 - [frozen-frame.md](frozen-frame.md) — Implemented. `FrozenFrameService` and `FrozenFrameComponent` keep the last composed frame of the active view and show it frozen below the screen effect veil; the document covers the interface, the capture contract, release duty, …
 - [screen-feedback-pass.md](screen-feedback-pass.md) — Implemented. `ScreenFeedbackService` and `ScreenFeedbackComponent` run a full-screen effect supplied by the game, after the interface and the veil, reading the image of the view and its own previous output (ping-pong history); the game decides when the effect advances (ADR-0288); a `Window` scope covers the whole window, bands included (ADR-0294).
+- [cameras-and-views.md](cameras-and-views.md) — Implemented. Entry point of the camera and view system: camera components and behaviours, `RenderView` and `ViewManager`, update modes, split screen, render to a texture, virtual resolution and presenters, debug overlay and post-UI overlays; limits from the review.
+- [backdrop-layers-and-screen-effects.md](backdrop-layers-and-screen-effects.md) — Implemented. Guide of the six features that draw behind, between and over a 2D scene: scrolling and cellular layers, effect quads, the screen veil, the feedback pass and the frozen frame.
 
 ## Tilemaps, particles, video
 
@@ -72,6 +87,9 @@ One line per document, grouped by theme. Each document starts with a header bloc
 - [particle-system-v1-v2-migration-design-notes.md](particle-system-v1-v2-migration-design-notes.md) — Design only. The proposed V2 modular particle pipeline, its V1-to-V2 module mapping, the migration rules and the transition plan; none of the public V2 module types or the `modules` JSON field exist yet.
 - [visual-effects.md](visual-effects.md) — Implemented. The `.vfx` visual effect asset: timed `mesh`, `particles` and `bound_meshes` elements with keyed property tracks, anchors shared with camera shots, exact laws on a game-driven step clock, the `PlayEffect` cutscene action and the director methods that play and stop effects, the particle and static model additions it relies on, the editor inspector with preview, the demo and the limits (ADR-0351).
 - [video.md](video.md) — Implemented. MDEC video playback from the `.mdecvideo` container: the decoder specification, container format, `MdecVideoPlayer`, the MGUI `Video` element, skipping, the `PlayVideo` cut-scene action and the world …
+- [tilemaps.md](tilemaps.md) — Implemented. Entry point of the tile map system: `.tileMap` and `.tileset` assets, layers, static, animated and auto tiles, tile collisions and `TileCollisionManager`, `TileMapComponent`, the offscreen surface, the Tiled import output and the review's limits.
+- [video-guide.md](video-guide.md) — Implemented. Guide to playing a `.mdecvideo` film: the asset, `VideoSpriteComponent` keys, `MdecVideoPlayer`, the UI `Video` element and the sound.
+- [particles.md](particles.md) — Partial. Guide to CPU particle effects: emitters, modules, simulation space, bursts, flipbook, `ParticleSystemComponent` and the `.particle` format.
 
 ## Physics and collision
 
@@ -80,6 +98,7 @@ One line per document, grouped by theme. Each document starts with a header bloc
 - [collision-2d-3d-architecture.md](collision-2d-3d-architecture.md) — Partial. One 3D physics simulation (bepuphysics2 behind `IPhysicsWorld`) serves 2D, 2.5D and 3D games; dimensionality is a world policy (`SimulationSpacePolicy`). Covers fixtures, collision profiles, animated fixtures, collision …
 - [collision-2d-3d-architecture-design-notes.md](collision-2d-3d-architecture-design-notes.md) — Design only. Proposals of the collision architecture that the code does not contain: world presets, an `ISimulationSpacePolicy` interface with a matrix render transform, disc and hull lowering of 2D shapes, a Convex2D optimisation …
 - [ground-regions.md](ground-regions.md) — Implemented. `World.GroundRegions`: polygons of the ground added at run time (border inside, first-containing query), enter, inside and exit events for characters whatever the collision field, debug draw, and the `TryFindInteractionTarget` overload that takes its facing and up axis from the caller (ADR-0285 to ADR-0287).
+- [physics-and-collision.md](physics-and-collision.md) — Implemented. How a game gives an entity a physics body, shapes it with collider fixtures, filters it with channels and profiles, reads contacts and sweeps, picks the simulation space of a world and shows the physics debug view.
 
 ## Gameplay and scripting
 
@@ -95,7 +114,7 @@ One line per document, grouped by theme. Each document starts with a header bloc
 - [world-execution-policy.md](world-execution-policy.md) — Implemented. `GameplayExecutionPolicy` is a set of booleans that decides what a game runs; a world can carry its own policy instead of the game's, which the cutscene editor preview uses (ADR-0146).
 - [triangle-collision-field.md](triangle-collision-field.md) — Implemented. `TriangleMeshCollisionField`, a `World.CollisionField` of edge-linked triangles: `.collisionMesh` asset (version 2: flags, segments, points), stacked floors, ground sampling, stateful move query `ITriangleFieldMover`, activation and actor masks, nearest floor query, disabled collision groups, fallback triangles, `TriangleMover` mode of the character controller (the three modes, `HeadingDeflect` included, are chosen by `field_move_mode`, ADR-0283), debug drawing, demo.
 - [character-controller-features.md](character-controller-features.md) — Partial. `CharacterControllerComponent` is the kinematic character mover (intent commands, sweep and slide, ground, slope, step, dash, coyote time, jump buffer, optional collision field and obstacle probe) with its companion …
-- [character-controller-features-design-notes.md](character-controller-features-design-notes.md) — Design only. Character controller features that the code does not contain: crouch and prone, full moving platforms, controller-integrated foot IK, ladders and other traversal moves, network prediction, deterministic replay, a …
+- [character-controller-features-design-notes.md](character-controller-features-design-notes.md) — Design only. Character controller features that the code does not contain: crouch and prone, full moving platforms, controller-integrated foot IK, traversal moves other than the jump and ladder moves of the heading mode, network prediction, deterministic replay, a …
 - [navigation-engine-features.md](navigation-engine-features.md) — Partial. Describes the built V1 navigation core (TileMap navigation grid, grid A* pathfinder, navigation agent, controller driver, debug draw); NavMesh 3D, off-mesh links, V2 and V3 features are design only.
 - [navigation-engine-features-design-notes.md](navigation-engine-features-design-notes.md) — Design only. Panorama of how engines navigate characters in 3D, 2D TileMap, top-down and platformer worlds, with the V1, V2 and V3 proposals for CasaEngine; only the V1 grid core is built (see navigation-engine-features.md).
 - [walk-mesh.md](walk-mesh.md) — Implemented. What is built on the `.collisionMesh` triangle field for walking: the segments and points of the asset (version 2), the triangle locator, `CollisionMeshComponent`, world segments and their events, solids and the interaction target, the heading mode (`HeadingDeflect`) of the character controller with its fixed step, `MoveTo`, jump and ladder moves, the debug drawing.
@@ -106,9 +125,17 @@ One line per document, grouped by theme. Each document starts with a header bloc
 - [yarn_spinner_integration.md](yarn_spinner_integration.md) — Partial. Yarn Spinner dialogue in CasaEngine: a compiler library, a `.dialogue` asset holding the compiled program, a runner with injectable variables, commands, functions and markup, and a presenter-based UI. Options, saving, …
 - [yarn_spinner_integration-design-notes.md](yarn_spinner_integration-design-notes.md) — Design only. Yarn Spinner roadmap items that are not built: modal input and Continue/Close flow, Yarn options, variable save, a command dispatcher interface, a StartDialogue cutscene action, localisation, editor tools.
 - [dialogue-choices-and-bitmap-fonts.md](dialogue-choices-and-bitmap-fonts.md) — Implemented. Generic choice state of the dialogue pipeline (`DialogueService`, `IDialoguePresenter`, `DialogueScreen`), registration of fixed-size bitmap fonts in the MGUI text engine, and replacement of the dialogue box markup by a …
-- [world-message-bus-migration-notes.md](world-message-bus-migration-notes.md) — Implemented. Describes the world-scoped message bus (`World.MessageBus`, `IWorldMessageBus`) used for AI messaging between entities, its simulation-time dispatch, and the endpoint resolution rules.
+- [world-message-bus-migration-notes.md](world-message-bus-migration-notes.md) — Partial. Describes the world-scoped message bus (`World.MessageBus`, `IWorldMessageBus`) used for AI messaging between entities, its simulation-time dispatch, and the endpoint resolution rules.
 - [player-input.md](player-input.md) — Implemented. `PlayerInput` is the per-player input facade that gates gameplay reads of keyboard, mouse, gamepad and input mappings behind input enabling, per-view routing and UI capture; an analog action or half axis can rescale the raw stick through an axial or radial `axis_dead_zone`.
 - [gameplay-possession.md](gameplay-possession.md) — Implemented. Explicit `Controller` to `Entity` possession that drives movement authority (`CharacterControlMode`), and the local multi-player spawn loop of `World` built on it.
+- [input.md](input.md) — Implemented. How a game reads keyboard, mouse and gamepads: the per-frame window snapshot, `InputComponent` and the device managers, named actions (`InputMapping`, the `.buttonsMapping` asset), key positions, `InputRouter` per-view routing, and the `PlayerInput` facade; limits from the review.
+- [world-and-entities.md](world-and-entities.md) — Implemented. Worlds, entities, components, transforms, entity policies, gameplay mode and player start: how to build and use them.
+- [character-motion.md](character-motion.md) — Implemented. How a character moves: the controller, the footprint, triangle mover and heading modes, the fixed step, jump and ladder moves, MoveTo, solids and push, trigger segments and ground regions, settings and common errors.
+- [scripting-and-coroutines.md](scripting-and-coroutines.md): writing gameplay scripts (GameplayProxy) and coroutines, their lifecycle, the update order and the limits.
+- [dialogue-and-fonts.md](dialogue-and-fonts.md) — Partial. Entry point of dialogue and bitmap fonts: the `.dialogue` asset, `DialogueService` and the dialogue box, the Yarn runner (options not connected), and `.fnt` bitmap fonts for UI text.
+- [cutscenes.md](cutscenes.md) — Implemented. How a game plays a cutscene: the `.cutscene` asset, the 32 actions by family, roles and play parameters, play, stop and end states, time counting, errors and limits.
+- [ai-navigation.md](ai-navigation.md) — Partial. How to send a character along a path found on a navigation grid (grid, grid pathfinder, navigation agent and driver, cutscene `NavigateTo`); no engine, demo or sample code creates the steering components, the older graph code has no caller, and neither is taught.
+- [ai-decision.md](ai-decision.md) — Partial. The world message bus (immediate delivery only), the finite state machine used by RPGDemo, the message types, and the AI code that has no caller.
 
 ## Audio
 
@@ -117,6 +144,7 @@ One line per document, grouped by theme. Each document starts with a header bloc
 - [audio-system.md](audio-system.md) — Partial. The engine audio runtime: sound assets, voices, streamed music, mixing buses with effects, spatial sound, the software mixer backend and the audio demo. What is not built (Ogg streaming, persisted player volumes, a PSX …
 - [audio-system-design-notes.md](audio-system-design-notes.md) — Design only. Audio features described as planned and not built: Ogg Vorbis streaming, persistence of the player's bus volumes, and a PSX sequencer (SEQ/VAB) with XA audio. The built system is in audio-system.md.
 - [psx-spu.md](psx-spu.md) — Implemented. A software PlayStation sound processing unit (24 voices, ADPCM, ADSR, reverb) driven by register writes from the game thread and mixed by the software audio backend. The document covers what it emulates, its tables, …
+- [audio.md](audio.md) — Implemented. The guide to playing sounds and music: `.sound` assets, voices, streamed music, buses with effects, spatial sound, listeners, project settings and the code to call.
 
 ## Resources, save games, persistence, demos, runtime UI
 
@@ -132,3 +160,6 @@ One line per document, grouped by theme. Each document starts with a header bloc
 - [data-driven-screens.md](data-driven-screens.md) — Implemented. How a project with no gameplay DLL opens XAML screens, wires buttons to data-declared command actions, navigates with a UI input mapping, fades, animates its elements, plays named animation trees, starts commands on inputs, plays videos and chains timed screens from a startup cutscene.
 - [casaengine-mgui-backend-extensibility.md](casaengine-mgui-backend-extensibility.md) — Partial. The layering of the CasaEngine-owned MonoGame UI backend: runtime, draw transaction, swappable shape renderer (optional Apos.Shapes), clip executors, explicit surface targets, asset adapters and the editor vector …
 - [casaengine-mgui-backend-extensibility-design-notes.md](casaengine-mgui-backend-extensibility-design-notes.md) — Design only. Validation and acceptance items of the extensible UI backend that no code supports: an editor vector overlay sample on the viewport focus overlay, and vector overlays without `IUIDrawContext`.
+- [application-and-game-loop.md](application-and-game-loop.md) — Implemented. How a game starts, the project file and its keys, one frame of `CasaEngineGame`, loading, replacing, sleeping and resuming a world with `GameManager`, the execution policies, the gameplay DLL and its plugin, and the journal.
+- [assets.md](assets.md) — Implemented. Entry point of the asset system: the catalog file `AssetInfos.json` and `AssetCatalog`, the id and the name of an asset, loading by type through counted handles, the asset types and their file extensions, the JSON conventions and readers, the `.texture` asset, and the errors a game meets when an asset does not load.
+- [ui-screens.md](ui-screens.md) — Implemented. Per-view UI screens: the screen stack, the screen bases, the MGUI backend frame order and world-space UI.

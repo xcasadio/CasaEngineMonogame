@@ -5,7 +5,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Effects;
 
-/// <summary>The colour track of a particles element: version 10 format and validation (ADR-0390).</summary>
+/// <summary>The colour track of a particles element: version 10 format and validation (ADR-0397).</summary>
 public sealed class VisualEffectParticleColorFormatTests
 {
     private const string ParticleId = "22222222-2222-2222-2222-222222222222";

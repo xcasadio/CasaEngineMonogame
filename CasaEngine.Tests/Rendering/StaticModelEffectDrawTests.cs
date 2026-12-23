@@ -83,7 +83,7 @@ public sealed class StaticModelEffectDrawTests
         var pbr = draw.Resolve(new LitPbrMaterial { BaseColor = new Color(51, 255, 255, 255) });
         var unlit = draw.Resolve(new UnlitTextureMaterial { Tint = new Color(255, 255, 255, 51) });
 
-        // ADR-0390: the multiplier (2 at most) reaches the shader divided by its intensity k = 2, and k multiplies the decoded colour.
+        // ADR-0397: the multiplier (2 at most) reaches the shader divided by its intensity k = 2, and k multiplies the decoded colour.
         AssertVector(new Vector4(0.25f, 0.2f, 0.2f, 0.8f), diffuse.Modulation);
         AssertVector(new Vector4(0.05f, 0.5f, 1.0f, 1.0f), pbr.Modulation);
         AssertVector(new Vector4(0.25f, 0.5f, 1.0f, 0.2f), unlit.Modulation);
@@ -92,7 +92,7 @@ public sealed class StaticModelEffectDrawTests
     }
 
     /// <summary>
-    /// ADR-0390: for a colour up to 1 the modulation is the number the draw gave before the HDR law, bit for bit, and the
+    /// ADR-0397: for a colour up to 1 the modulation is the number the draw gave before the HDR law, bit for bit, and the
     /// intensity is exactly 1, whatever the base tint amount: with the shader multiplying by exactly 1.0, no existing pixel changes.
     /// </summary>
     [Fact]
@@ -126,7 +126,7 @@ public sealed class StaticModelEffectDrawTests
                     _ => throw new InvalidOperationException(),
                 };
 
-                // The formula of the draw before ADR-0390.
+                // The formula of the draw before ADR-0397.
                 var before = new Vector4(
                     color.X * factor.R / 255.0f,
                     color.Y * factor.G / 255.0f,
@@ -139,7 +139,7 @@ public sealed class StaticModelEffectDrawTests
     }
 
     /// <summary>
-    /// ADR-0390 R1 and R2: the intensity of the colour multiplier and the one of the HDR factor of a mesh particle multiply,
+    /// ADR-0397 R1 and R2: the intensity of the colour multiplier and the one of the HDR factor of a mesh particle multiply,
     /// each colour is divided by its own, and the base tint brings the intensity back to 1 as it brings the colour to its tint.
     /// </summary>
     [Theory]

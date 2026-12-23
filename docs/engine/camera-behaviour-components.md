@@ -2,8 +2,9 @@
 
 > **Status:** Implemented
 > **Verified against:** `c8089e264`; render-time camera tracks against `f84f76c1d`
-> **Summary:** Orbit, follow and keyed camera behaviours, including opt-in camera track sampling for drawing.
-> **Code:** `CasaEngine/Framework/Scene/Entities/Components/OrbitCameraComponent.cs`, `Follow2dCameraComponent.cs`, `CasaEngine/Framework/Scene/Cameras/ViewportCameraNavigation.cs`, `CasaEngine/Framework/Scripting/ScriptArcBallCamera.cs`
+> **Verification:** manual check missing
+> **Summary:** Orbit, follow and keyed camera behaviours, including opt-in camera track sampling for drawing; the document covers their values, data keys, navigation helpers and limits.
+> **Code:** `CasaEngine/Framework/Scene/Entities/Components/OrbitCameraComponent.cs`, `Follow2dCameraComponent.cs`, `CameraTrackComponent.cs`, `CasaEngine/Framework/Scene/Cameras/ViewportCameraNavigation.cs`, `CameraTrackAsset.cs`, `CasaEngine/Framework/Scripting/ScriptArcBallCamera.cs`
 
 What moves a camera is a component placed on the entity of the camera (ADR-0148). The camera itself stays simple: a [`PerspectiveCameraComponent`](perspective-camera-component.md), posed by its transform. A behaviour component writes that transform.
 
@@ -61,7 +62,7 @@ Makes the camera follow an entity in the XY plane.
 ## CameraTrackComponent
 
 Poses the camera from a keyed track on its own time, a game-driven director's steps, or a video clock. For a cut-scene
-that shows a video behind a 3D scene ([video.md](video.md#96-the-film-as-the-background-of-the-3d-view)), the camera moves
+that shows a video behind a 3D scene ([video.md](video.md#97-the-film-as-the-background-of-the-3d-view)), the camera moves
 with the pictures of the video (ADR-0266).
 
 - `track` (optional, ADR-0353): the name or id of a `cameratrack` asset in the catalogue, the own track of the component. Resolved when the entity joins a world; a missing or wrong asset fails the initialisation with an `InvalidDataException` naming the component, the field and the value. A blank `track` is accepted: the component then plays only a track it is given for a play (below), and a `Play()` with no track at all fails with an `InvalidOperationException` that says whether `track` is blank or not loaded.
@@ -192,7 +193,13 @@ There is no aim component. `PerspectiveCameraComponent.SetPositionAndTarget(posi
 - The follow component reads the world position of its target. It drives a `Camera2dComponent` as well as a perspective camera: both are posed by their transform (ADR-0150).
 - No repository world uses the follow component: it is proven by its tests only.
 - `ArcBallCameraComponent`, `CameraLookAtComponent` and `CameraTargeted2dComponent` no longer exist (ADR-0149); [perspective-camera-component.md](perspective-camera-component.md) shows how to migrate a file that names one.
+- **Loading, D5.** `OrbitCameraComponent.Load` reads `target`, `distance`, `yaw` and `pitch` with no presence test: a missing key fails the load with an exception that names no component, entity or key. See [the review](../audits/retrodoc-review-cameras-and-views.md).
+- **Navigation, D11.** `ViewportCameraState.ApplyTo(orbit)` sets five orbit properties, and each setter poses the camera: during a `ScriptArcBallCamera` gesture each moving frame poses it five times. See [the review](../audits/retrodoc-review-cameras-and-views.md).
+- **Clone, D16 (open question).** The copy constructor of `Follow2dCameraComponent` copies `Target`, so a clone made after the target was resolved keeps following the entity of the original. `CameraTrackComponent` copies only `Track` and `Clock`. See [the review](../audits/retrodoc-review-cameras-and-views.md).
+- Not checked in the 2026-12-23 pass: the cut-scene action keys, the "Editor preview" paragraph (ADR-0138, ADR-0264) and the `ScriptArcBallCamera` key bindings.
 
 ## Tests
 
 `OrbitCameraComponentTests`, `OrbitCameraPlacementTests`, `LegacyCameraEntityDataTests`, `ScriptArcBallCameraOrbitTests`, `Follow2dCameraComponentTests`, `CameraTrackAssetTests`, `CameraTrackComponentTests`, `CameraTrackComponentGpuTests`, `EditorViewportCameraPoseTests`, `DemoCameraFramingTests`.
+
+`EditorViewportCameraPoseTests` was run on its own with `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --no-build --filter "FullyQualifiedName~EditorViewportCameraPoseTests"`: 3 passed, 0 failed.

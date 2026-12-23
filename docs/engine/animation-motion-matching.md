@@ -1,7 +1,8 @@
 # Motion Matching Scope In CasaEngine
 
 > **Status:** Design only
-> **Verified against:** `c164e603`
+> **Verified against:** `de39d5746`
+> **Verification:** code
 > **Summary:** Scope, prerequisites and phase-1 architecture proposed for a motion matching research layer. No motion matching code exists; the document lists the existing animation foundations it would reuse.
 > **Code:** none (foundations: `AnimationController`, `AnimationClipSampler`, `AnimationPoseBlender`, `RootMotionDelta`)
 

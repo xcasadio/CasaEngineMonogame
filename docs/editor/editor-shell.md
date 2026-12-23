@@ -1,0 +1,294 @@
+# Editor shell
+
+> **Status:** Implemented
+> **Verified against:** `354bcf49c`
+> **Verification:** code, build, tests, editor, manual check missing
+> **Summary:** The main window of the editor: the project launcher, the default panel layout, the File, Edit, Windows, Tools and Help menus, the global shortcuts, undo and redo, saving, saved layouts, the Logs panel, the Editor Preferences panel and the start-up options a user needs.
+> **Code:** `CasaEngine.Editor/GameEditor.cs` (`GameEditor`), `CasaEngine.Editor/Program.cs`, `CasaEngine.Editor/EditorAutomationOptions.cs`, `CasaEngine.Editor/ProjectLauncher/ProjectLauncherWindow.cs`, `CasaEngine.Editor/Docking/EditorShellLayoutBuilder.cs`, `CasaEngine.Editor/Workspaces/`, `CasaEngine.Editor/History/EditorHistoryService.cs`, `CasaEngine.EditorServices/History/EditorHistoryStack.cs`, `CasaEngine.Editor/Controls/LogsPanel.cs`, `CasaEngine.Editor/Log/LoggerEditor.cs`, `CasaEngine.Editor/Controls/EditorPreferencesPanel.cs`, `CasaEngine.Editor/Runtime/EditorPreferencesStore.cs`
+
+The shell is the frame around every other tool of the editor. It opens a project, lays out the panels, hosts the menus and the global shortcuts, keeps the undo history, writes the project, and asks before a modified document is lost. The tools themselves (the world viewport, the screen editor, the cutscene editor...) have their own guides; this document covers what the shell does for all of them.
+
+## Objective
+
+Open a project, work in a docked window with a menu bar, undo and redo what was done, save, and leave without losing work by mistake.
+
+## Prerequisites
+
+- A project file (`<name>.json`) to open, or a folder where the launcher can create one.
+- The menu bar exists only after a project has been opened (`GameEditor.EnsureShellChromeInitialized`, called once a project is loaded). Until then the window holds only the project launcher.
+
+## Access
+
+### Starting the editor
+
+`CasaEngine.Editor.exe` without options shows the project launcher. With `--project <file>` the editor opens that project at once and skips the launcher.
+
+| Option | What it does |
+|---|---|
+| `--project <project file>` | Opens the project. No launcher. |
+| `--open-asset <path>` | After the project is loaded, opens the asset in its panel. A relative path is resolved against the project folder; a path outside the project is refused. A path that cannot be resolved, or an asset that cannot be opened, writes a warning in the Logs panel ("Unable to open startup asset ..."). Used alone, it is not an automated run. |
+| `--remote` | Starts the remote-control server when the editor runtime is initialised (the same switch as Tools > Remote Control). That initialisation runs when a project opens (`GameEditor.EnsureEditorRuntimeInitialized`) or under automation, so without `--project` the server starts only once a project is opened from the launcher. The window title then ends with " [Remote Control]". See [editor-remote-control.md](editor-remote-control.md). |
+
+The editor has many other options (`--screenshot-out`, `--save-project`, the `--cutscene-...` family...). They are the automation options of the remote-control document, not a user feature. An unknown option or a value that cannot be read is ignored without any message (D15 of [the review](../audits/retrodoc-review-editor-shell.md)): a misspelt `--projet` starts the editor on the launcher, and an option that takes a value takes the next argument whatever it is (`--project --remote` reads `--remote` as the project path).
+
+Observed in the editor: started with `--remote --project <copy of a sample>`, the editor opened the project directly, without the launcher and without writing `mostRecentProjects.json` in its working folder.
+
+### The project launcher
+
+The launcher is a modal window titled "Open a project", 700 by 480 pixels, centred on the editor.
+
+| Label | Effect |
+|---|---|
+| "Recent Projects" (list) | The projects opened before, most recent first. Each row shows the file name and, in italics, the full path. A double-click opens the project. |
+| "Open Selected" | Opens the selected project of the list. Does nothing without a selection. |
+| "Browse" | A native Windows file dialog titled "Open a CasaEngine Project", filtered on `*.json`. The chosen file is added to the list and opened. |
+| "New Project" | Shows a form under the buttons: "Name:" (default `MyProject`), "Path:" (default the Documents folder; the "…" button opens a native folder dialog), "Cancel" (closes the form) and "Create". |
+
+- A project file that no longer exists opens a box "File Not Found" ("Project file not found: ... It will be removed from the recent list.") and is removed from the list.
+- "Create" with an empty name or path shows the box "Validation" ("Please enter a project name and path."). A folder that cannot be created shows the box "Error" ("Cannot create directory: ..."). Otherwise the folder is created if it does not exist, the launcher closes, and the project `<Path>/<Name>.json` is created and opened.
+- A project that fails to open or to create shows the box "Error" with "Failed to open project:" or "Failed to create project:" and the reason. The launcher comes back once the box is dismissed.
+- When documents or the world are modified, the choice is first confirmed by the question "Open Project" ([editor-message-boxes.md](editor-message-boxes.md)); every open document of the old project is then closed before the new one loads.
+- The recent list is the file `mostRecentProjects.json`, read and written in the working folder of the editor, not in a user folder (D10). The list therefore depends on the folder the editor was started from, an unreadable file gives an empty list, and a write that fails is lost, without any message.
+- "New Project" under the File menu does not open this form: it opens the launcher on the recent list, like "Open Project" (D12). Each click on the "New Project" button adds another copy of the form under the first one, and the project is added to the recent list before it is created (D10).
+- Closing the launcher with its close button when no project is open leaves an editor without menu bar and without any way to open a project; the editor has to be restarted (D9).
+- The launcher is refused during a Play session: the Logs panel gets the warning "Play mode is active: stop the play session before switching project."
+
+Not observed in the editor: the launcher and its boxes were not reachable by remote control. Everything above comes from the code.
+
+## Interface
+
+![The editor with the default layout, on a copy of SpriteDrawOrderSample](../images/editor/editor-shell-main-window.png)
+
+The window title is "CasaEngine Editor - <project name>", or "CasaEngine Editor" while the project has no name (`GameEditor.UpdateWindowTitle`).
+
+From top to bottom: the menu bar (File, Edit, Windows, Tools, Help), then the dock area. The code has no status bar, although [editor-workspace-layouts.md](editor-workspace-layouts.md) lists one: that sentence of the neighbouring document does not match the code.
+
+### Default layout
+
+Built by `EditorShellLayoutBuilder.CreateDefaultLayout`, and used when a project opens without a saved layout, and by Reset Layout.
+
+| Zone | Panels (tabs) | Notes |
+|---|---|---|
+| Left, 22% of the width | "Hierarchy" (active), "Toolbox" | Cannot be closed. |
+| Centre, document area | "World Viewport" | Cannot be closed or floated. Other documents open as tabs in this area. |
+| Right | "Inspector" | Cannot be closed. |
+| Bottom, 28% of the height | "Content Browser" (active), "Logs" | Can be closed and floated. |
+
+The contents of Hierarchy, Inspector and Toolbox change with the active document: see [editor-workspace-layouts.md](editor-workspace-layouts.md). Other panels are added on demand: "Audio" and "Editor Preferences" from the Windows menu, and the "Animation2D Timeline" and "Cutscene Timeline" panels when a document of that kind is active.
+
+## Panels
+
+| Panel | Opens from | What it shows |
+|---|---|---|
+| World Viewport | Default layout | The edited world. See [editor-2d-viewport.md](editor-2d-viewport.md) and [viewport-camera-controls.md](viewport-camera-controls.md). |
+| Hierarchy, Inspector, Toolbox | Default layout | The panels of the active document. |
+| Content Browser | Default layout | The assets of the project. |
+| Logs | Default layout | The editor log, see below. |
+| Audio | Windows > Audio | The audio profiler. |
+| Editor Preferences | Windows > Editor Preferences | The mouse and camera preferences, see below. |
+
+No menu entry reopens a closed Content Browser or Logs panel. Reset Layout, or Load Layout of a layout that holds them, brings them back.
+
+### Logs panel
+
+![The Logs panel, with the "All" filter, "Copy all" and the trash button](../images/editor/editor-shell-logs.png)
+
+The Logs panel shows the messages the editor and the engine write through `Logs`, newest at the bottom. Each line reads `HH:mm:ss [Verbosity] message`, coloured by level (Trace grey, Debug light green, Info white, Warning yellow, Error red).
+
+| Control | Effect |
+|---|---|
+| Filter box, default "All" | "All", "Trace", "Debug", "Info", "Warning" or "Error". One exact level is shown: "Warning" does not show the errors (D21). |
+| "Copy all" | Copies the visible lines to the clipboard, one per line. Disabled while no line is visible. |
+| Trash button | Empties the log. The button shows the text "Clear" instead if the trash icon is missing. |
+| Right-click a line, "Copy line" | Copies that line. |
+
+- The log keeps the last 10 000 messages. Past that limit the oldest 1 000 are dropped at once (`LoggerEditor`). The filtered view is rebuilt on every such cut.
+- The list jumps to the bottom each time a line is added, even while the user reads higher up (D21).
+- A clipboard failure is ignored without any message: "Copy all" and "Copy line" fail silently (D20).
+- Observed in the editor: after `panel.activate` on `panel_output`, the capture shows the panel with "All", "Copy all" and the trash icon, and the lines of the start-up (asset loading, "Entity added", audio output).
+
+### Editor Preferences panel
+
+Windows > Editor Preferences docks the panel as a tab of the Content Browser and Logs group, or brings it to the front if it is already open. The panel edits the per-user mouse and camera preferences of the viewports, applied at once to every viewport. The labels, the bounds, the file and its rules are in [editor-preferences.md](editor-preferences.md). Its "Reset to defaults" button restores every preference, including the three toolbar toggles of the world viewport.
+
+Not observed in the editor: no remote command opens this panel, and the preferences of the user were not touched. This section comes from the code.
+
+## Actions
+
+### File menu
+
+| Entry | What it does |
+|---|---|
+| New Project | Opens the project launcher on the recent list (same as Open Project, D12). |
+| Open Project | Opens the project launcher. |
+| Save | Saves the project (see Saving). |
+| Build Scripts | Rebuilds the gameplay scripts of the project and reloads them. Refused during Play: the log gets "Stop the play session before rebuilding the gameplay scripts." |
+| Exit | Closes the editor, after the question "Quit" if documents or the world are modified. The window close button does the same. |
+
+### Edit menu
+
+The menu is built each time it opens.
+
+| Entry | What it does |
+|---|---|
+| Undo, or "Undo <description>" | Undoes the last entry of the active history. Greyed when there is nothing to undo. |
+| Redo, or "Redo <description>" | Redoes the last undone entry. Greyed when there is nothing to redo. |
+| Duplicate | In a cutscene document: duplicates the selected action. Otherwise: duplicates the selected node of the last screen opened. |
+| Cut, Copy, Paste | In a cutscene document: act on the selected action. Otherwise: act on the selected node of the last screen opened, through a text clipboard private to the editor. |
+
+Duplicate, Cut, Copy and Paste are never greyed, and they do nothing when no screen has been opened (D12). The entries act on "the last screen opened", not on the document in front: with the world active, Ctrl+C and Ctrl+X (and Edit > Cut) replace the editor's node clipboard with a node of that last screen, without cutting anything (D23), and Duplicate and Paste do nothing. The entities of the world have their own duplicate command (`EntitiesPanel`), which neither this menu nor Ctrl+D reaches (D12).
+
+### Windows menu
+
+| Entry | What it does |
+|---|---|
+| Audio | Docks the Audio panel, or brings it to the front. |
+| Editor Preferences | Docks the Editor Preferences panel, or brings it to the front. |
+| Save Layout | Writes the current layout (see Saved layouts). |
+| Load Layout | Reads the saved layout back. |
+| Reset Layout | Puts back the default layout. |
+
+### Tools menu
+
+| Entry | What it does |
+|---|---|
+| Remote Control (check box) | Checked while the remote-control server runs. Checking it starts the server, unchecking it stops it. Off by default. See [editor-remote-control.md](editor-remote-control.md). |
+
+### Help menu
+
+| Entry | What it does |
+|---|---|
+| About CasaEngine | Nothing: its handler is empty (D12). |
+
+## Editable properties
+
+Not applicable: the shell has no property sheet. Its only editable values are the preferences, in [editor-preferences.md](editor-preferences.md).
+
+## Workflow
+
+1. Start the editor, choose a project in the launcher (or start it with `--project`).
+2. Work in the documents. A tab title ending with " *" marks a document with unsaved changes.
+3. Undo and redo with Ctrl+Z and Ctrl+Y, or the Edit menu.
+4. Save with Ctrl+S or File > Save.
+5. Arrange the panels, then Windows > Save Layout to keep the arrangement for the project.
+6. Quit with File > Exit. Answer the "Quit" question if it appears.
+
+## Shortcuts
+
+The global shortcuts are read in `GameEditor.Update`.
+
+| Shortcut | Action |
+|---|---|
+| Ctrl+Z | Undo |
+| Ctrl+Y, Ctrl+Shift+Z | Redo |
+| Ctrl+D | Duplicate (same behaviour as the Edit menu entry) |
+| Ctrl+C, Ctrl+X, Ctrl+V | Copy, Cut, Paste (same behaviour as the Edit menu entries) |
+| Ctrl+S | Save the project |
+| F5, Shift+F5 | Start and stop Play. See [play-in-editor.md](play-in-editor.md). |
+
+- The shortcuts are off while a menu is open, while a message box is open, and while a text field that can be edited holds the keyboard focus (`GameEditor.IsEditorShellCapturingKeyboard`). Ctrl+Z in a text field therefore does not undo the world.
+- The keyboard is read directly, also when the editor window is not the active window, and without asking whether a focused control handled the same keys (D14, a question of the review). The review found no double effect today.
+
+## Saving
+
+Ctrl+S and File > Save run the same code (`GameEditor.SaveCurrentProject`).
+
+- Refused during Play: the Logs panel gets "Play mode is active: stop the play session before saving the project." and nothing is written.
+- Without a loaded project: "No project is currently loaded."
+- Otherwise, in this order: the active Animation2D and cutscene documents, then every document that has unsaved changes (screens, materials, textures, static models, sprites, sounds, particles, audio mixers, Animation2D, cutscenes, entity assets), then the game modes edited from the world inspector, then the world and the project file, then the asset catalog. The log ends with "Project saved: <project file>".
+- If a game mode cannot be saved, the world stays modified and the log says "A game mode could not be saved: the world stays modified."
+- Observed in the editor, through the remote command `project.save`, which calls the same method: on the copy of the sample, after one entity was added, `AssetInfos.json`, `DrawOrderWorld.world` and the project file `SpriteDrawOrderSample.json` were rewritten, `editor.status` went from `unsaved_changes: true` to `false`, and the log got "Project saved: <project file>". The layout file was not written by the save.
+
+What the user must know about failures:
+
+- A write error during Save is not caught: the review reports that the exception leaves the editor and the changes of the world that were not written are lost (D1, not tried here). Saving a world that has no file name raises the same way.
+- The line "Project saved" is written even when one document failed to save (D1).
+
+### Unsaved changes and the questions
+
+A document with unsaved changes shows " *" at the end of its tab title. Closing it, quitting, opening another project and opening another world ask "Save / Don't Save / Cancel". The questions, their texts and the documents that ask are in [editor-message-boxes.md](editor-message-boxes.md).
+
+- Past 100 entries of history, undoing all the way back can mark a document as unmodified while it still holds its first change: no question is then asked on close, quit or project switch (D2).
+- Closing an Animation2D document keeps its history. The document reopened takes the old entries: Undo then acts on the closed panel, and the document can show as modified without a change (D3).
+- A document shown in a floating window or an auto-hide drawer does not get its " *" updated, and reopening it docks a second tab (D6).
+
+## Undo and redo
+
+The shell keeps one history per authoring context: the world, and one per open document. Undo and Redo act on the history of the active document (World Viewport active: the world). The structure, the contexts and the plug-in of a new panel are in [editor-history.md](editor-history.md); the values written by the Inspector are in [editor-inspector.md](editor-inspector.md).
+
+- The menu label is "Undo <description>" or "Redo <description>" with the description of the entry (`BuildHistoryMenuLabel`). Observed in the editor: adding an entity with `entity.create`, then `history.undo`, answered the description "Add Entity" (so the menu reads "Undo Add Entity"); the status went from `unsaved_changes: true` to `false` and back to `true` after `history.redo`.
+- Each history keeps 100 entries (`EditorHistoryStack`); the oldest is dropped beyond that.
+- During Play the history is suspended: edits are refused, and Undo and Redo do nothing and say nothing (D13). A refused edit writes "Edit command '<description>' ignored: the editor history is suspended during a play session." in the Logs panel.
+- While a gesture or a text transaction is open (the text of the screen Inspector), Undo is enabled and reports success without undoing anything (D13). Clearing a history while a transaction is open undoes its pending changes.
+- Switching project clears every history.
+
+## Saved layouts
+
+Three entries of the Windows menu manage the layout of the panels. The file is `.casaeditor/layout.editor.json` in the folder of the project file (the viewport state is in `.casaeditor/viewport.editor.json` beside it).
+
+| Entry | Effect |
+|---|---|
+| Save Layout | Writes `layout.editor.json` and the viewport state, then logs "Editor layout saved: <path>". This is the only moment the layout is written: closing the editor does not save it. |
+| Load Layout | Reads the file. Without a file the Logs panel gets the warning "No persisted editor layout was found." and the default layout is put back. A file that cannot be read gives "Failed to load persisted editor layout '<path>': <reason>" and the default layout. |
+| Reset Layout | Puts back the default layout. |
+
+- When a project opens, its saved layout is read without an "Editor layout loaded" line; without a file the default layout is used. A file that cannot be read is not silent: the Logs panel gets the warning "Failed to load persisted editor layout '<path>': <reason>".
+- Reset Layout replaces only the docked tree: the review found no code that resets floating windows or hidden panels. The documents that were open lose their tab but stay open in the editor: they are still saved by Save and listed when quitting, and opening the asset again from the Content Browser docks its tab again (D8).
+- A reloaded layout shows "Panel unavailable: <id>" with the text "The saved layout references a panel that is not registered in this editor build." in place of the tab of a sprite, particle, Animation2D, sound, texture, static model or asset preview document, even when that document is open. This also happens when a project opens: the tabs of the documents of the previous session come back as that text (D7).
+- After Load Layout or Reset Layout, the shell may take the world as the active document when a sprite tab is in front (D4).
+- Without a project the layout and the viewport state would be written in the working folder of the editor (D11). The menu is only reachable once a project is open, so this concerns the closing of the editor only: on every close the editor writes the viewport state when one exists (`GameEditor.Dispose` calls `SavePersistedViewportViewState`, which returns without writing when no world viewport was shown and no saved state was read) and never the layout, so `viewport.editor.json` is rewritten at each such close.
+- A write error during Save Layout is not caught (D1).
+- The window layout and the Hierarchy, Inspector and Toolbox panels are described in [editor-workspace-layouts.md](editor-workspace-layouts.md).
+
+## Preferences file
+
+The per-user preferences are written by the shell, not by the project: `%APPDATA%/CasaEngine/editor.preferences.json`, one second after the last change and when the editor closes. An unreadable file or a file of another version is reported in the Logs panel with its path. See [editor-preferences.md](editor-preferences.md), which also states that the first change rewrites a file that could not be read (D18).
+
+## Limitations
+
+Defects of [the review](../audits/retrodoc-review-editor-shell.md) that touch the gestures above:
+
+- **D1** A write error during Save or Save Layout is not caught, and "Project saved" is written even when a document failed. Not tried here.
+- **D2** Beyond 100 history entries, undoing to the start marks a modified document as unmodified.
+- **D3** An Animation2D document keeps its history after it is closed.
+- **D4** After Load Layout or Reset Layout, the active document can wrongly be the world when a sprite tab is in front.
+- **D6** The shell finds its panels only in the docked tree: the titles of floating and hidden documents are not updated and a second tab can be docked.
+- **D7** A reloaded layout shows "Panel unavailable" for seven kinds of documents.
+- **D8** Reset Layout replaces the docked tree only and removes the tabs of the open documents without closing them.
+- **D9** Closing the launcher at start-up leaves the editor unusable until restarted.
+- **D10** The recent projects file lives in the working folder, and its errors are swallowed. A new project is listed before it is created; the name is not validated; the path is inserted without escaping in the formatted text of the list.
+- **D11** Without a project, layout and viewport state are written in the working folder.
+- **D12** About CasaEngine does nothing; New Project opens the same window as Open Project; Duplicate, Cut, Copy and Paste are always enabled and act on the last screen opened.
+- **D23** Edit > Cut and Ctrl+X outside a screen or cutscene document call the copy first (`GameEditor.ExecuteCut` calls `ExecuteCopy` before the check of the active screen), so they replace the node clipboard with the selected node of the last screen opened and cut nothing. D12 states that Duplicate, Cut and Paste do nothing outside a screen; for Cut, D23 shows the clipboard is overwritten.
+- **D13** Undo reports success during a text transaction without undoing; Ctrl+Z during Play does nothing and says nothing; Clear on a history undoes an open transaction.
+- **D14** The global shortcuts read the raw keyboard, also when the window is inactive (a question of the review, not a confirmed defect).
+- **D15** An unknown or malformed command-line option is ignored without a message.
+- **D18** A preferences file that cannot be read, or that has the keys of a newer version, is overwritten by the first change, without a copy.
+- **D20** Clipboard failures of the Logs panel and an invalid clipboard on screen paste are ignored without a message.
+- **D21** The Logs filter shows one exact level, the list scrolls to the bottom on every line, and the view is rebuilt on every cut of the log.
+
+Other limits:
+
+- A crash writes `editor-automation-error.txt` in the working folder, or in the folder of `--diagnostics-out`, even outside an automated run (D16).
+- The shell has no status bar.
+- Not seen in the editor: the menus, the launcher, the message boxes, the Editor Preferences panel, Save Layout, Load Layout and Reset Layout, and the keyboard shortcuts (the automation cannot click or press keys). They are described from the code. The unit tests cover the logic of the preferences, the questions and the history, not the clicks.
+
+## Screenshots
+
+- `docs/images/editor/editor-shell-main-window.png`: the whole editor window, default layout, on a temporary copy of `SpriteDrawOrderSample`. The menu bar reads File, Edit, Windows, Tools, Help. The Hierarchy panel lists the four entities of the sample world, the Inspector shows "Select an entity or the world to ..." (its text is cut at the panel edge), and the Content Browser shows the folder of the project.
+- `docs/images/editor/editor-shell-logs.png`: the same window with the Logs tab in front, "All" filter, "Copy all" and the trash button.
+
+Screenshots still to be taken by hand (the automation cannot open them): a menu open (File, Edit, Windows), the project launcher, the "Quit" question, the Editor Preferences panel.
+
+## Links
+
+- Internals of the shell: [docs/architecture/editor-shell.md](../architecture/editor-shell.md).
+- [editor-history.md](editor-history.md): the history stacks and the dirty state.
+- [editor-message-boxes.md](editor-message-boxes.md): the questions.
+- [editor-preferences.md](editor-preferences.md): the preferences file and panel.
+- [editor-workspace-layouts.md](editor-workspace-layouts.md): contextual panels and the layout file.
+- [editor-inspector.md](editor-inspector.md): the Inspector control.
+- [editor-input-routing-architecture.md](editor-input-routing-architecture.md): how the input reaches the shell and the viewports.
+- [editor-remote-control.md](editor-remote-control.md): `--remote`, the Tools menu and `casa-editor`.
+- [play-in-editor.md](play-in-editor.md): Play, F5 and the suspended history.
+- ADR: [0041](../decisions/0041-editor-message-boxes-are-mgui.md), [0091](../decisions/0091-editor-user-preferences-file.md), [0143](../decisions/0143-every-modified-document-asks-before-its-changes-are-lost.md).
