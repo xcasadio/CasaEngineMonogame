@@ -67,6 +67,14 @@ public class WorldViewportPanel : IDisposable
 
     public bool ShowEditorOverlays { get; set; } = true;
 
+    /// <summary>
+    /// Gives the entity a preview shows, read when it is needed since a preview may replace it. In a view of a preview world,
+    /// only this entity has light, camera and particle helpers, and a click selects it: the rest of that world (the lights of
+    /// the preview) is not marked. Null (the default): no helper at all, and a click selects the first entity of the world.
+    /// Not read by a view of the edited world.
+    /// </summary>
+    public Func<Entity> PreviewSubject { get; set; }
+
     public bool UseFront2dCamera { get; set; }
 
     public bool ShowGizmoToolbar { get; set; }
@@ -298,6 +306,7 @@ public class WorldViewportPanel : IDisposable
         _editorRuntime = editorRuntime;
         _windowInputSource = windowInputSource;
         _gizmoController = new EditorViewportGizmoController(editorRuntime);
+        _gizmoController.CanDraw = ShouldSynchronizeGizmo;
         _releaseViewInputAction = () => _editorRuntime.GameManager.ViewManager.ReleaseInput();
         _gizmoController.SelectedEntityChanged += OnGizmoSelectedEntityChanged;
         _gizmoController.DeleteEntitiesRequested += OnGizmoDeleteEntitiesRequested;
@@ -317,6 +326,11 @@ public class WorldViewportPanel : IDisposable
     private void ApplyPreferences(EditorPreferences preferences)
     {
         _cameraController.ApplyPreferences(preferences.Camera3d);
+        if (_camera != null)
+        {
+            EditorCameraFactory.ApplySettings(_camera, _cameraController.NearPlane);
+        }
+
         _camera2dController.ApplyPreferences(preferences.Camera2d);
         _showHiddenEntities = preferences.Viewport.ShowHiddenEntities;
         _showGrid = preferences.Viewport.ShowGrid;
@@ -570,7 +584,7 @@ public class WorldViewportPanel : IDisposable
         {
             ActivateThisView(captureInput: false);
 
-            if (EnablePreviewSelection && !EnablePreviewGizmo)
+            if (EditorPreviewViewRules.ShouldClickSelectPreview(EnablePreviewSelection, EnablePreviewGizmo))
             {
                 SelectPreviewEntityRoot();
             }
@@ -895,6 +909,7 @@ public class WorldViewportPanel : IDisposable
                 ActivateThisView(false);
             }
 
+            _gizmoController.TrackKeyboard(inputContext.KeyboardState);
             return;
         }
 
@@ -902,7 +917,7 @@ public class WorldViewportPanel : IDisposable
         // update) is read first, the camera runs with it, then the camera result reaches the gizmo, which selects on a
         // click release. The 2D views pass no result and keep their press-time selection (D9).
         ViewportNavigationResult? navigationResult = null;
-        bool gizmoReceivesInput = !HasWorldOverride || EnablePreviewGizmo;
+        bool gizmoReceivesInput = ShouldSynchronizeGizmo();
         bool isPiloting = UpdateCameraPilot(inputContext, isKeyboardFocused, out bool pilotEndedByEscape);
 
         if (UsesCamera2d)
@@ -963,6 +978,10 @@ public class WorldViewportPanel : IDisposable
         if (gizmoReceivesInput && !isPiloting)
         {
             UpdateGizmoInput(gameTime, inputContext, receivesInput, isKeyboardFocused && !pilotEndedByEscape, navigationResult);
+        }
+        else
+        {
+            _gizmoController.TrackKeyboard(inputContext.KeyboardState);
         }
     }
 
@@ -1299,13 +1318,13 @@ public class WorldViewportPanel : IDisposable
 
     private void SelectPreviewEntityRoot()
     {
-        if (_renderWorldOverride == null || _renderWorldOverride.Entities.Count == 0)
+        if (_renderWorldOverride == null)
         {
             return;
         }
 
-        var entity = _renderWorldOverride.Entities[0];
-        if (ReferenceEquals(_selectedEntity, entity))
+        var entity = EditorPreviewViewRules.ResolveClickTarget(_renderWorldOverride.Entities, PreviewSubject);
+        if (entity == null || ReferenceEquals(_selectedEntity, entity))
         {
             return;
         }
@@ -2623,7 +2642,7 @@ public class WorldViewportPanel : IDisposable
         _renderView.World = desiredWorld;
         if (_cameraEntity != null)
         {
-            EditorCameraFactory.InitializeWithWorld(_cameraEntity, _camera, desiredWorld);
+            EditorCameraFactory.InitializeWithWorld(_cameraEntity, _camera, desiredWorld, _cameraController.NearPlane);
         }
 
         _camera?.OnScreenResized(_rtWidth, _rtHeight);
@@ -3117,7 +3136,7 @@ public class WorldViewportPanel : IDisposable
         var overlayPipeline = _renderView.Pipeline as OverlayViewPipeline ?? new OverlayViewPipeline();
         overlayPipeline.RenderGridAction = RenderEditorGrid2d;
         overlayPipeline.RenderGroundGridAction = RenderEditorGroundGrid;
-        overlayPipeline.RenderAxisAction = (graphicsDevice, _, frame) => _axis?.DrawForView(graphicsDevice, in frame);
+        overlayPipeline.RenderAxisAction = RenderEditorAxis;
         if (overlayPipeline.RenderVectorOverlayAction != RenderEditorVectorOverlay)
         {
             _externalVectorOverlayAction = overlayPipeline.RenderVectorOverlayAction;
@@ -3135,15 +3154,23 @@ public class WorldViewportPanel : IDisposable
 
     private void RenderEditorGrid2d(GraphicsDevice graphicsDevice, RenderView view, RenderFrame frame)
     {
-        if (UsesCamera2d && GridViewRules.ShouldDrawGrid(ShowGizmoToolbar, _showGrid))
+        if (UsesCamera2d && GridViewRules.ShouldDrawGrid(ShowGizmoToolbar, _showGrid, _isPlayModeActive))
         {
             _grid?.DrawForView2d(graphicsDevice, in frame);
         }
     }
 
+    private void RenderEditorAxis(GraphicsDevice graphicsDevice, RenderView view, RenderFrame frame)
+    {
+        if (GridViewRules.ShouldDrawAxis(_isPlayModeActive))
+        {
+            _axis?.DrawForView(graphicsDevice, in frame);
+        }
+    }
+
     private void RenderEditorGroundGrid(GraphicsDevice graphicsDevice, RenderView view, RenderFrame frame)
     {
-        if (_grid == null || UsesCamera2d || !GridViewRules.ShouldDrawGrid(ShowGizmoToolbar, _showGrid))
+        if (_grid == null || UsesCamera2d || !GridViewRules.ShouldDrawGrid(ShowGizmoToolbar, _showGrid, _isPlayModeActive))
         {
             return;
         }
@@ -3158,17 +3185,32 @@ public class WorldViewportPanel : IDisposable
         _grid.DrawForView(graphicsDevice, in frame, _cameraController.UpAxis, in placement);
     }
 
+    private IReadOnlyList<EditorLightOverlayItem> CollectLightItems(World world)
+        => HasWorldOverride
+            ? _lightOverlayCollector.CollectFrom(PreviewSubject?.Invoke(), _selectedEntity, _selectedComponent)
+            : _lightOverlayCollector.Collect(world, _selectedEntity, _selectedComponent);
+
+    private IReadOnlyList<EditorCameraOverlayItem> CollectCameraItems(World world)
+        => HasWorldOverride
+            ? _cameraOverlayCollector.CollectFrom(PreviewSubject?.Invoke(), _selectedEntity, _selectedComponent)
+            : _cameraOverlayCollector.Collect(world, _selectedEntity, _selectedComponent);
+
+    private IReadOnlyList<EditorParticleOverlayItem> CollectParticleItems(World world)
+        => HasWorldOverride
+            ? _particleOverlayCollector.CollectFrom(PreviewSubject?.Invoke(), _selectedEntity, _selectedComponent)
+            : _particleOverlayCollector.Collect(world, _selectedEntity, _selectedComponent);
+
     private void RenderEditorVectorOverlay(GraphicsDevice graphicsDevice, RenderView view, RenderFrame frame)
     {
         _externalVectorOverlayAction?.Invoke(graphicsDevice, view, frame);
         CaptureLightingDiagnostics(in frame);
 
-        var lightItems = _lightOverlayCollector.Collect(view.World, _selectedEntity, _selectedComponent);
+        var lightItems = CollectLightItems(view.World);
         _lightWireOverlayRenderer?.Draw(graphicsDevice, in frame, lightItems);
 
         if (EditorCameraOverlayRules.ShouldDrawSelectedCameraFrustum(ShowEditorOverlays, _isPlayModeActive))
         {
-            var cameraItems = _cameraOverlayCollector.Collect(view.World, _selectedEntity, _selectedComponent);
+            var cameraItems = CollectCameraItems(view.World);
             _cameraFrustumOverlayRenderer?.Draw(graphicsDevice, in frame, cameraItems);
         }
         else if (_cameraFrustumOverlayRenderer != null)
@@ -3176,7 +3218,7 @@ public class WorldViewportPanel : IDisposable
             _cameraFrustumOverlayRenderer.LastDrawnItemCount = 0;
         }
 
-        var particleItems = _particleOverlayCollector.Collect(view.World, _selectedEntity, _selectedComponent);
+        var particleItems = CollectParticleItems(view.World);
         _particleWireOverlayRenderer?.Draw(graphicsDevice, in frame, particleItems);
 
         if (DrawsHiddenEntities)
@@ -3211,12 +3253,12 @@ public class WorldViewportPanel : IDisposable
         _externalUiOverlayAction?.Invoke(graphicsDevice, view, frame);
         CaptureLightingDiagnostics(in frame);
 
-        var lightItems = _lightOverlayCollector.Collect(view.World, _selectedEntity, _selectedComponent);
+        var lightItems = CollectLightItems(view.World);
         _lightBillboardOverlayRenderer?.Draw(graphicsDevice, in frame, lightItems);
 
         if (EditorCameraOverlayRules.ShouldDrawCameraIcons(ShowEditorOverlays, _isPlayModeActive))
         {
-            var cameraItems = _cameraOverlayCollector.Collect(view.World, _selectedEntity, _selectedComponent);
+            var cameraItems = CollectCameraItems(view.World);
             _cameraBillboardOverlayRenderer?.Draw(graphicsDevice, in frame, cameraItems);
         }
         else if (_cameraBillboardOverlayRenderer != null)
@@ -3274,7 +3316,7 @@ public class WorldViewportPanel : IDisposable
 
     private bool ShouldSynchronizeGizmo()
     {
-        return !HasWorldOverride || EnablePreviewGizmo;
+        return EditorPreviewViewRules.ShouldShowGizmo(HasWorldOverride, EnablePreviewGizmo);
     }
 
     private World TryGetSelectionWorld()
