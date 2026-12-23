@@ -16,7 +16,7 @@ The settings live in `WorldEnvironmentSettings.Fog` (`FogSettings`). They are sa
 |---|---|---|---|
 | `Mode` | `mode` | `Off` | `Off`, `Linear`, `Exponential` or `ExponentialSquared`. |
 | `Color` | `color` | (0.5, 0.5, 0.5) | Display colour written as an object `{x, y, z}`, components in [0, 1]. Decoded to linear light where the view needs it (`LinearHdr`), like the ambient colour. |
-| `ColorIntensity` | `color_intensity` | 1 | Factor applied to the fog colour after its decoding. Above 1 the fog brightens what it covers, beyond the display white; below 1 it darkens it. At least 0, no maximum. Written only when it is not 1. |
+| `ColorIntensity` | `color_intensity` | 1 | Factor applied to the fog colour after its decoding. Above 1 the fog adds more light, in `LinearHdr` even beyond the display white; below 1 it is darker. A surface gets brighter when the multiplied colour is brighter than its own. At least 0, no maximum. Written only when it is not 1. |
 | `Start` | `start` | 10 | Distance where `Linear` starts. |
 | `End` | `end` | 100 | Distance where `Linear` reaches its maximum. |
 | `Density` | `density` | 0.01 | Density of the two exponential modes. |
@@ -65,7 +65,7 @@ The cubemap sky is not covered, by decision (ADR-0321): it stays untouched, with
 
 The property `disable_fog` of the three built-in definitions (`MaterialBase.DisableFog`, false by default) removes the fog from everything drawn with that material, static or skinned, whatever the settings of the world. Use it for a backdrop whose picture already holds its haze. There is no per-slot override: an exempted object uses its own material.
 
-A game shader that includes `Fog.fxh` must declare `float FogDisabled` before the include. Without a value it reads 0, so it keeps its fog.
+A game shader that includes `Fog.fxh` must declare `float FogDisabled` before the include. A custom `MaterialBase` drawn with one of the built-in shaders must write it in its `Bind` (`ShaderParameterNames.FogDisabled`, 0 or 1), as the built-in materials do: the constant keeps the value of the previous draw.
 
 ## Per view
 
