@@ -62,14 +62,15 @@ internal sealed class ScreenSelectors
     /// <param name="asset">The envelope.</param>
     /// <param name="window">The loaded window.</param>
     /// <param name="context">What the screen asks of the game.</param>
+    /// <param name="parameters">The values the screen was opened with.</param>
     /// <param name="findCommand">The entry of <c>ui_commands</c> of a name, or null.</param>
     /// <param name="acceptsInput">False while the screen drops the clicks it gets.</param>
     /// <param name="run">Runs a command under the rule of a click.</param>
     /// <param name="rememberedStates">The value of each state the last time this screen closed, or null.</param>
     /// <exception cref="InvalidOperationException">A selector is refused. The message names it, not the envelope.</exception>
     public static ScreenSelectors Read(
-        UIScreenAsset asset, MGWindow window, UIScreenActionContext context, Func<string, UIScreenCommandData> findCommand, Func<bool> acceptsInput,
-        Action<UIScreenCommandData> run, IReadOnlyDictionary<string, string> rememberedStates)
+        UIScreenAsset asset, MGWindow window, UIScreenActionContext context, ScreenParameters parameters, Func<string, UIScreenCommandData> findCommand,
+        Func<bool> acceptsInput, Action<UIScreenCommandData> run, IReadOnlyDictionary<string, string> rememberedStates)
     {
         if (asset.Selectors.Count == 0)
         {
@@ -84,7 +85,7 @@ internal sealed class ScreenSelectors
         var selectors = new Selector[asset.Selectors.Count];
         for (int i = 0; i < selectors.Length; i++)
         {
-            selectors[i] = ReadSelector(asset.Selectors[i], i, window, context, findCommand);
+            selectors[i] = ReadSelector(asset.Selectors[i], i, window, context, parameters, findCommand);
         }
 
         CheckTogether(asset, window, selectors);
@@ -257,7 +258,8 @@ internal sealed class ScreenSelectors
     }
 
     private static Selector ReadSelector(
-        UIScreenSelectorData data, int index, MGWindow window, UIScreenActionContext context, Func<string, UIScreenCommandData> findCommand)
+        UIScreenSelectorData data, int index, MGWindow window, UIScreenActionContext context, ScreenParameters parameters,
+        Func<string, UIScreenCommandData> findCommand)
     {
         if (string.IsNullOrWhiteSpace(data.Element))
         {
@@ -272,7 +274,7 @@ internal sealed class ScreenSelectors
             throw new InvalidOperationException($"{where} is on a {element.GetType().Name}, which cannot take the focus.");
         }
 
-        bool hasSetting = !string.IsNullOrWhiteSpace(data.Setting);
+        bool hasSetting = data.SettingByParameter != null || !string.IsNullOrWhiteSpace(data.Setting);
         if (hasSetting == !string.IsNullOrWhiteSpace(data.State))
         {
             throw new InvalidOperationException($"{where} needs either a 'setting' or a 'state', and not both.");
@@ -283,7 +285,9 @@ internal sealed class ScreenSelectors
             throw new InvalidOperationException($"{where} needs at least two options, but has {data.Options.Count}.");
         }
 
-        var selector = new Selector(data.Element, element, hasSetting ? data.Setting : null, hasSetting ? null : data.State, data.Wrap, data.Options.Count);
+        var settings = parameters.TextsOf($"{where}: 'setting'", data.Setting, data.SettingByParameter);
+        string setting = hasSetting ? parameters.TextOf(data.Setting, data.SettingByParameter) : null;
+        var selector = new Selector(data.Element, element, setting, hasSetting ? null : data.State, data.Wrap, data.Options.Count);
 
         for (int i = 0; i < selector.Options.Length; i++)
         {
@@ -309,7 +313,10 @@ internal sealed class ScreenSelectors
 
         if (hasSetting)
         {
-            CheckValues(selector, where, context.UserSettings);
+            foreach (var (_, name, _) in settings)
+            {
+                CheckValues(selector, name, where, context.UserSettings);
+            }
         }
 
         return selector;
@@ -353,25 +360,26 @@ internal sealed class ScreenSelectors
         return new Option(data.Value, marker, button, command, data.RequiredGamePad);
     }
 
-    private static void CheckValues(Selector selector, string where, UserSettingsService settings)
+    /// <param name="setting">One of the settings the selector can be on, whatever this screen was opened with.</param>
+    private static void CheckValues(Selector selector, string setting, string where, UserSettingsService settings)
     {
         if (settings == null)
         {
-            throw new InvalidOperationException($"{where} is on the setting '{selector.Setting}', but the project declares no player settings.");
+            throw new InvalidOperationException($"{where} is on the setting '{setting}', but the project declares no player settings.");
         }
 
-        if (!settings.IsDeclared(selector.Setting))
+        if (!settings.IsDeclared(setting))
         {
-            throw new InvalidOperationException($"{where} is on the setting '{selector.Setting}', which the project does not declare.");
+            throw new InvalidOperationException($"{where} is on the setting '{setting}', which the project does not declare.");
         }
 
-        var definition = settings.GetDefinition(selector.Setting);
+        var definition = settings.GetDefinition(setting);
         foreach (var option in selector.Options)
         {
             if (definition.IndexOf(option.Value) < 0)
             {
                 throw new InvalidOperationException(
-                    $"{where} has the option '{option.Value}', which the setting '{selector.Setting}' does not permit (permitted: {string.Join(", ", definition.Values)}).");
+                    $"{where} has the option '{option.Value}', which the setting '{setting}' does not permit (permitted: {string.Join(", ", definition.Values)}).");
             }
         }
 
@@ -379,7 +387,7 @@ internal sealed class ScreenSelectors
         {
             if (selector.IndexOf(value) < 0)
             {
-                throw new InvalidOperationException($"{where} has no option for the value '{value}' of the setting '{selector.Setting}'.");
+                throw new InvalidOperationException($"{where} has no option for the value '{value}' of the setting '{setting}'.");
             }
         }
     }

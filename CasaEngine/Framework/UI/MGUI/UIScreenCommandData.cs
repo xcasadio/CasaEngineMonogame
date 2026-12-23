@@ -245,13 +245,13 @@ public sealed class UIScreenActionData
 
     /// <summary>
     /// The <see cref="Target"/> of a <see cref="UIScreenActionType.ResetSetting"/> for each value of a parameter of the screen
-    /// (ADR-0405); <see cref="Target"/> then only holds the one of the default value. Null when the file writes a plain name.
+    /// (ADR-0413); <see cref="Target"/> then only holds the one of the default value. Null when the file writes a plain name.
     /// </summary>
     public UIScreenParameterChoiceData TargetByParameter { get; set; }
 
     /// <summary>
     /// The values an <see cref="UIScreenActionType.OpenScreen"/> gives to the parameters of the screen it opens, by the name
-    /// of the parameter (ADR-0405). A parameter left out takes its default.
+    /// of the parameter (ADR-0413). A parameter left out takes its default.
     /// </summary>
     public OrderedDictionary<string, string> Parameters { get; } = new(StringComparer.Ordinal);
 

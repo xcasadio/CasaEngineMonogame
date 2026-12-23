@@ -73,6 +73,7 @@ internal sealed class ScreenInputBindingRows
     /// <param name="asset">The envelope.</param>
     /// <param name="window">The loaded window.</param>
     /// <param name="context">What the screen asks of the game.</param>
+    /// <param name="parameters">The values the screen was opened with.</param>
     /// <param name="animations">The animations of <c>ui_animations</c> by name.</param>
     /// <param name="acceptsInput">False while the screen drops the clicks it gets.</param>
     /// <exception cref="InvalidOperationException">The rows are refused. The message does not name the envelope.</exception>
@@ -80,6 +81,7 @@ internal sealed class ScreenInputBindingRows
         UIScreenAsset asset,
         MGWindow window,
         UIScreenActionContext context,
+        ScreenParameters parameters,
         IReadOnlyDictionary<string, DataDrivenScreen.ScreenAnimation> animations,
         Func<bool> acceptsInput)
     {
@@ -93,10 +95,25 @@ internal sealed class ScreenInputBindingRows
             throw Refused("needs a project with a UIInputMapping: nothing else reports the Cancel that releases a row.");
         }
 
-        var setting = ReadSetting(data, context.UserSettings);
-        var rows = ReadRows(data, window, context.UserSettings, setting, animations);
-        CheckTogether(asset, window, rows);
-        return new ScreenInputBindingRows(context.UserSettings, setting, ReadImages(data, setting, rows[0].Image), rows, window, acceptsInput);
+        // Every setting the rows can be on is checked, whatever this screen was opened with.
+        UserSettingDefinition currentSetting = null;
+        Row[] currentRows = null;
+        string[] currentImages = null;
+
+        foreach (var (_, name, isCurrent) in parameters.TextsOf($"{Field}: 'setting'", data.Setting, data.SettingByParameter))
+        {
+            var setting = ReadSetting(name, context.UserSettings);
+            var rows = ReadRows(data, window, context.UserSettings, setting, animations);
+            CheckTogether(asset, window, rows);
+            string[] images = ReadImages(data, setting, rows[0].Image);
+
+            if (isCurrent)
+            {
+                (currentSetting, currentRows, currentImages) = (setting, rows, images);
+            }
+        }
+
+        return new ScreenInputBindingRows(context.UserSettings, currentSetting, currentImages, currentRows, window, acceptsInput);
     }
 
     /// <summary>Stops following the settings. To call when the screen goes away: the service outlives it.</summary>
@@ -285,27 +302,27 @@ internal sealed class ScreenInputBindingRows
         throw new InvalidOperationException($"No action of the setting '{_setting}' is on the button {row.Button}.");
     }
 
-    private static UserSettingDefinition ReadSetting(UIScreenInputBindingRowsData data, UserSettingsService settings)
+    private static UserSettingDefinition ReadSetting(string name, UserSettingsService settings)
     {
-        if (string.IsNullOrWhiteSpace(data.Setting))
+        if (string.IsNullOrWhiteSpace(name))
         {
             throw Refused("names no setting.");
         }
 
         if (settings == null)
         {
-            throw Refused($"is on the setting '{data.Setting}', but the project declares no player settings.");
+            throw Refused($"is on the setting '{name}', but the project declares no player settings.");
         }
 
-        if (!settings.IsDeclared(data.Setting))
+        if (!settings.IsDeclared(name))
         {
-            throw Refused($"is on the setting '{data.Setting}', which the project does not declare.");
+            throw Refused($"is on the setting '{name}', which the project does not declare.");
         }
 
-        var setting = settings.GetDefinition(data.Setting);
+        var setting = settings.GetDefinition(name);
         return setting.Type == UserSettingType.InputBindings
             ? setting
-            : throw Refused($"is on the setting '{data.Setting}', which is not of the type 'input_bindings'.");
+            : throw Refused($"is on the setting '{name}', which is not of the type 'input_bindings'.");
     }
 
     /// <summary>
@@ -484,6 +501,14 @@ internal sealed class ScreenInputBindingRows
             }
         }
 
+        foreach (var parameter in asset.Parameters)
+        {
+            foreach (string marker in parameter.Options.SelectMany(option => option.Markers))
+            {
+                CheckMarkerHidesNoRow(window, rows, marker, $"the parameter '{parameter.Name}'");
+            }
+        }
+
         foreach (var row in rows)
         {
             if (!elements.Add(row.Element.Name))
@@ -523,7 +548,7 @@ internal sealed class ScreenInputBindingRows
         }
     }
 
-    /// <summary>The markers of the focus and of the selectors: they are resolved before the rows, and an option may have none.</summary>
+    /// <summary>The markers of the focus, of the selectors and of the parameters: they are resolved before the rows, and an option may have none.</summary>
     private static void CheckMarkerHidesNoRow(MGWindow window, Row[] rows, string name, string owner)
     {
         if (string.IsNullOrWhiteSpace(name) || !window.TryGetElementByName(name, out MGElement marker))

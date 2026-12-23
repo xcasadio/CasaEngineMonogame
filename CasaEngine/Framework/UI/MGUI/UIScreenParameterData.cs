@@ -1,7 +1,7 @@
 namespace CasaEngine.Framework.UI.MGUI;
 
 /// <summary>
-/// A value a screen receives when it opens, chosen from a list it declares (ADR-0405). The caller names the value; a
+/// A value a screen receives when it opens, chosen from a list it declares (ADR-0413). The caller names the value; a
 /// caller that names none gets <see cref="Default"/>.
 /// </summary>
 public sealed class UIScreenParameterData
@@ -26,7 +26,7 @@ public sealed class UIScreenParameterOptionData
 
 /// <summary>
 /// The text of a field that depends on a parameter of its screen: <c>{ "parameter": "player", "values": { "one": "a", "two": "b" } }</c>
-/// in the file, in place of the text (ADR-0405).
+/// in the file, in place of the text (ADR-0413).
 /// </summary>
 public sealed class UIScreenParameterChoiceData
 {

@@ -13,7 +13,7 @@ public sealed class UIScreenSelectorData
     public string Setting { get; set; } = string.Empty;
 
     /// <summary>
-    /// The <see cref="Setting"/> of each value of a parameter of the screen (ADR-0405), which then only holds the one of the
+    /// The <see cref="Setting"/> of each value of a parameter of the screen (ADR-0413), which then only holds the one of the
     /// default value. Null when the file writes a plain name.
     /// </summary>
     public UIScreenParameterChoiceData SettingByParameter { get; set; }
