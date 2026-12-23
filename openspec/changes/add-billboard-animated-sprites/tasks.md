@@ -26,6 +26,7 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
   - la valeur retenue pour le pas de profondeur est notée dans le design ;
   - `AnimatedSpriteComposedSortTests` passe sans modification.
   - Code et tests sans carte graphique faits. **En attente** : `SpriteOrientationGpuTests` après la correction de l'espace de la vue ; d'autres sessions avaient des `testhost` en cours.
+  - `SpriteOrientationGpuTests` est vert dans la suite complète notée en 5.1. Reste le contrôle négatif du pas de profondeur (pas nul), fait avec les tests graphiques de `add-sprite-depth-offset` 1.2.
 - [x] ✅ 2.3 Ajouter les deux modes face à la caméra à `StaticSpriteComponent`. Validation : tests avec les modes de fusion, `translucent`, `color_scale` et `screen_texel_snap` ; `StaticSpriteWorldTransformTests` passe sans modification.
   - Fait. `StaticSpriteComponent.OrientationMode`, `World` par défaut, `Planar` refusé. En mode face à la caméra, la grille de `screen_texel_snap` vient de la matrice de l'entrée, pas de la chaîne du composant. Tests ciblés verts (248, dont `StaticSpriteWorldTransformTests` sans modification).
 - [x] ✅ 2.4 Adapter les limites des deux composants (design, décision 5). Validation : test qui compare les limites aux coins dessinés pour de nombreuses caméras ; limites inchangées en modes `Planar` et `World`.
@@ -45,8 +46,9 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
 
 ## 5. Intégration
 
-- [ ] 🚧 5.1 Lancer les deux builds, toute la suite de tests et `openspec validate --all`, puis faire vérifier le changement par l'agent `verifier`. Validation : sorties et verdict notés ici.
+- [x] ✅ 5.1 Lancer les deux builds, toute la suite de tests et `openspec validate --all`, puis faire vérifier le changement par l'agent `verifier`. Validation : sorties et verdict notés ici.
   - Relecture indépendante (`general-purpose`, opus) : **REFUTED** sur un point, corrigé. Le pas de profondeur devenait invalide (NaN) quand l'origine d'un sprite `World` était dans le plan de la caméra ; `SpriteDepthStepTests` échoue sur l'ancien code (4 cas sur 6) et passe sur le nouveau. Second point, documenté : avec un plan proche très petit, le pas atteint plusieurs unités au loin. Trous de test signalés et non comblés : dessin `Planar` et bascule de `ViewProj` testés seulement sur carte graphique, aucun test propre aux collisions ni à la vue du monde de l'éditeur.
+  - Fait le 2026-12-23. Builds des deux solutions : 0 erreur. `openspec validate --all` : 13 sur 13. Suite complète : lancée une fois par la session `ce-directional` sur `85c1b6c5c`, qui contient tout ce changement (`cf270fed5`) ; 36 groupes, 15 303 tests verts, 0 échec, 0 ignoré, tests graphiques compris. Le commit de fusion `d635c6473` a exactement le même code : la suite n'a pas été relancée.
 
 ## Workflow follow-up
 
