@@ -469,7 +469,11 @@ public class GameManager
 
     /// <summary>What a data-driven screen asks of the game. <paramref name="game"/> is a parameter because <c>_game</c> is null in tests.</summary>
     internal UIScreenActionContext CreateScreenActionContext(IUIViewRuntime view, ScreenGameServices game)
-        => new()
+    {
+        // Only a view that reads its UI through a mapping has entries to ask about.
+        var root = game.HasUIInputMapping ? view as UIRoot : null;
+
+        return new()
         {
             ScreenExists = IsScreenAsset,
             WorldExists = IsWorldAsset,
@@ -485,7 +489,10 @@ public class GameManager
             DesignResolution = DesignResolutionOf(game.VirtualResolution),
             AcquireFont = assetIdOrName => game.HoldFont(FindFontAsset(assetIdOrName).Id),
             HasUIInputMapping = game.HasUIInputMapping,
+            InputExists = root != null ? root.InputExists : null,
+            WasInputPressed = root != null ? root.WasInputPressed : null,
         };
+    }
 
     /// <summary>
     /// Starts the fade a checked <c>fade_screen</c> action describes (ADR-0081). The layer goes first: it stays on the
