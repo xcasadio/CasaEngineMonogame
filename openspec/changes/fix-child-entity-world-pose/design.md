@@ -12,7 +12,7 @@ Il existe deux matrices monde, `WorldMatrixWithScale` (dessin) et `WorldMatrixNo
 
 - Une seule règle de composition, la même pour les matrices et les propriétés.
 - Écrire une pose monde puis la relire rend la même valeur.
-- Aucun changement, au bit près, pour un composant sans parent.
+- Aucun changement, au bit près, de la pose d'un composant sans parent. Les corps de collision d'un sprite statique racine tourné font exception : ils suivent le dessin (décision de l'auteur du 2026-12-24).
 - Chaque lecteur touché est nommé et vérifié.
 
 **Non-Goals**

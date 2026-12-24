@@ -117,6 +117,11 @@ Relecture indépendante du 2026-12-24 sur `17e67f4a8..d0ae9ae9d`, à corriger av
   - Contour de débogage non corrigé, voir « Points ouverts ».
   - Vert : `StaticSpriteCollisionLifecycleTests` et `SimulationSpaceLoweringTests`, 51/51 ; dossiers `Physics` et `Scene` et `AllocationWindowGuardTests`, hors Graphics, 1744/1744 ; tests graphiques des sprites, de l'accrochage aux texels et de la piste caméra, 78/78, seul `testhost`. Les deux solutions et `CasaEngine.Tests.csproj` à 0 erreur ; `openspec validate --all` 19/19 ; contrôle rapide de documentation en `--strict` sans violation. Suite complète non lancée, à la demande du coordinateur.
 
+- [x] ✅ 5.10 Relecture de 5.9 : quatre points mineurs. Commits : `test(physics): cover a turned sprite with an origin, a circle and a non-uniform scale`, puis `docs(physics): state the sprite volume exception and the effect of D5`.
+  - Fait le 2026-12-24, sans changer le code de production. Test ajouté : sprite racine tourné autour d'un axe oblique, échelle différente sur chaque axe, origine non nulle, un cercle avec les rectangles ; il passe sur le code de 5.9. Commentaire de `SimulationSpaceLoweringTests` corrigé ; exception des volumes écrite dans `proposal.md` et `design.md`.
+  - D5 mesuré par un test temporaire, non gardé, sur la surcharge publique : à 45° autour de Z et à l'échelle 3, le corps relu a l'axe X en (-0,09 ; 2,12), soit environ 92° et une longueur de 2,12. L'effet sur les contacts n'est pas mesuré.
+  - Dossiers `Physics` et `Scene` et `AllocationWindowGuardTests`, hors Graphics, 1745/1745 ; `openspec validate --all` 19/19 ; contrôle rapide de documentation en `--strict` sans violation. Suite complète non lancée.
+
 Demande de l'auteur du 2026-12-23. Règles communes :
 
 - Au plus 4 workers à la fois, relecteurs compris, et un commit par tâche, fait par un seul worker après réunion des parties.

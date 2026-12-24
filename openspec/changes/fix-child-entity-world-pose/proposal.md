@@ -37,7 +37,11 @@ Concrètement :
 
 ### Ce qui ne change pas
 
-La pose monde d'un composant sans aucun parent, donc la racine d'une entité de premier niveau. Seule exception voulue : la racine déplacée par un corps dynamique qui a un décalage local. Les volumes de collision d'un sprite statique racine tourné changent aussi de place, pour suivre le dessin (décision de l'auteur du 2026-12-24). C'est le cas de presque tous les lecteurs dans les démos et les exemples. Les deux cas d'entité enfant du dépôt sont l'épée de RPGDemo (`MeleeWeapon.cs:17`, composant racine) et `SoldierHierarchy.entity` (transforms identité).
+La pose monde d'un composant sans aucun parent, donc la racine d'une entité de premier niveau. C'est le cas de presque tous les lecteurs dans les démos et les exemples. Deux exceptions voulues :
+
+- la racine déplacée par un corps dynamique qui a un décalage local ;
+- les volumes de collision d'un sprite statique racine tourné, qui changent de place et d'orientation pour suivre le dessin (décision de l'auteur du 2026-12-24).
+ Les deux cas d'entité enfant du dépôt sont l'épée de RPGDemo (`MeleeWeapon.cs:17`, composant racine) et `SoldierHierarchy.entity` (transforms identité).
 
 ### Hors périmètre
 
