@@ -257,6 +257,11 @@ public static class VisualEffectValidator
                     result.AddError($"{path}.background_priority", "is only used with render_layer background.");
                 }
 
+                if (mesh.Morph != null)
+                {
+                    ValidateMeshMorph(mesh.Morph, $"{path}.morph", result);
+                }
+
                 break;
             case VisualEffectParticlesElement particles:
                 if (particles.ParticleAssetId == Guid.Empty)
@@ -342,6 +347,25 @@ public static class VisualEffectValidator
         if (flipbook.StartFrame < 0)
         {
             result.AddError($"{path}.start_frame", "must be zero or more.");
+        }
+    }
+
+    // ADR-0410: whether the model has the clip is only known when the effect starts, as for a bone.
+    private static void ValidateMeshMorph(VisualEffectMeshMorph morph, string path, VisualEffectValidationResult result)
+    {
+        if (string.IsNullOrWhiteSpace(morph.Clip))
+        {
+            result.AddError($"{path}.clip", "must name a morph clip of the model.");
+        }
+
+        if (!double.IsFinite(morph.Speed) || morph.Speed <= 0.0)
+        {
+            result.AddError($"{path}.speed", "must be a finite number greater than zero.");
+        }
+
+        if (!double.IsFinite(morph.StartSeconds) || morph.StartSeconds < 0.0)
+        {
+            result.AddError($"{path}.start_seconds", "must be a finite number, zero or more.");
         }
     }
 

@@ -14,7 +14,7 @@
 
 ## 3. Effet
 
-- [ ] ⏳ 3.1 Ajouter `morph` au `.vfx` : données, lecture, écriture, validation. Validation : aller-retour, refus, octets inchangés. Build runtime.
+- [x] ✅ 3.1 Ajouter `morph` au `.vfx` : données, lecture, écriture, validation. Validation : aller-retour, refus, octets inchangés. Build runtime. **Fait :** Validé : `~CasaEngine.Tests.Effects` 537/537. Le refus d'un clip absent du modèle vient avec la tâche 3.2, au départ de l'effet.
 - [ ] ⏳ 3.2 Jouer le clip au pas : instance de maillage, envoi, libération. Validation : scénarios de la spec, deux éléments, deux vues, passe de profondeur sur un `RenderItem` opaque, fin et arrêt sans fuite de tampon ; temps de mélange et d'envoi du cas de référence mesurés et notés ici. Si l'ensemble dépasse 0,5 ms par image : ⚠️ et question. Build runtime.
 - [ ] ⏳ 3.3 Interpoler le temps du clip sur l'horloge de rendu et poser la boîte du clip. Validation : boucle, clé `STEP` sur un pas et entre deux pas, `speed: 2`, naissance, pause, retour arrière ; éclatement qui sort de la boîte de base. Build runtime.
 

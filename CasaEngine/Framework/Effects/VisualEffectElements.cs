@@ -500,6 +500,28 @@ public sealed class VisualEffectMeshElement : VisualEffectElement
 
     /// <summary>The group of a background mesh: higher priorities are drawn later, in front. 0 outside the background layer.</summary>
     public int BackgroundPriority { get; set; }
+
+    /// <summary>The clip of morph weights the mesh plays, or null to keep the shape of the model (ADR-0410).</summary>
+    public VisualEffectMeshMorph? Morph { get; set; }
+}
+
+/// <summary>
+/// A morph clip of the model, played by a mesh element (ADR-0410): the clip is shown at <see cref="StartSeconds"/> + the age of the
+/// element × <see cref="Speed"/>.
+/// </summary>
+public sealed class VisualEffectMeshMorph
+{
+    /// <summary>The name of a morph clip of the model. Required.</summary>
+    public string Clip { get; set; } = string.Empty;
+
+    /// <summary>The seconds of the clip played in one second of the effect, finite and above zero (default 1).</summary>
+    public double Speed { get; set; } = 1.0;
+
+    /// <summary>True plays the clip again when it ends; false (the default) holds its last shape.</summary>
+    public bool Loop { get; set; }
+
+    /// <summary>The time of the clip shown at the activation of the element, in seconds, 0 or more (default 0).</summary>
+    public double StartSeconds { get; set; }
 }
 
 /// <summary>

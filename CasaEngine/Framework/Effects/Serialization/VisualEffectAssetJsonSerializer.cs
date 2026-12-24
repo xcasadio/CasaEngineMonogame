@@ -19,6 +19,7 @@ public static class VisualEffectAssetJsonSerializer
     private const string TrailTypeName = "trail";
     private const string RenderLayerKey = "render_layer";
     private const string BackgroundPriorityKey = "background_priority";
+    private const string MorphKey = "morph";
 
     public static void Save(VisualEffectAsset asset, JObject node)
     {
@@ -261,10 +262,10 @@ public static class VisualEffectAssetJsonSerializer
     private static bool UsesParticleColor(VisualEffectElement element)
         => element is VisualEffectParticlesElement && element.FindTrack(VisualEffectProperty.Color) != null;
 
-    // ADR-0415: a mesh in the background layer. ADR-0414: a texture offset track (on any element, so that the validator reports it
-    // where it is not allowed).
+    // ADR-0415: a mesh in the background layer. ADR-0410: a mesh that plays a morph clip. ADR-0414: a texture offset track (on any
+    // element, so that the validator reports it where it is not allowed).
     private static bool UsesElementView(VisualEffectElement element)
-        => element is VisualEffectMeshElement mesh && (mesh.RenderLayer != MeshRenderLayer.Default || mesh.BackgroundPriority != 0)
+        => element is VisualEffectMeshElement mesh && (mesh.RenderLayer != MeshRenderLayer.Default || mesh.BackgroundPriority != 0 || mesh.Morph != null)
             || element.FindTrack(VisualEffectProperty.UvOffset) != null;
 
     // The keys of version 12, read from the file: a key at its default value is refused in an older version too, and a key on an
@@ -273,6 +274,7 @@ public static class VisualEffectAssetJsonSerializer
     {
         ValidateElementViewKey(elementNode, RenderLayerKey, path, version, errors, element is VisualEffectMeshElement, "mesh");
         ValidateElementViewKey(elementNode, BackgroundPriorityKey, path, version, errors, element is VisualEffectMeshElement, "mesh");
+        ValidateElementViewKey(elementNode, MorphKey, path, version, errors, element is VisualEffectMeshElement, "mesh");
         if (version < VisualEffectAsset.ElementViewVersion && element.FindTrack(VisualEffectProperty.UvOffset) != null)
         {
             AddError(errors, Join(path, "tracks.uv_offset"), "requires visual effect version 12.");
@@ -432,6 +434,11 @@ public static class VisualEffectAssetJsonSerializer
                 if (mesh.BackgroundPriority != 0)
                 {
                     node[BackgroundPriorityKey] = mesh.BackgroundPriority;
+                }
+
+                if (mesh.Morph != null)
+                {
+                    node[MorphKey] = SaveMeshMorph(mesh.Morph);
                 }
 
                 break;
@@ -617,6 +624,27 @@ public static class VisualEffectAssetJsonSerializer
         if (flipbook.StartFrame != 0)
         {
             node["start_frame"] = flipbook.StartFrame;
+        }
+
+        return node;
+    }
+
+    private static JObject SaveMeshMorph(VisualEffectMeshMorph morph)
+    {
+        var node = new JObject { ["clip"] = morph.Clip };
+        if (morph.Speed != 1.0)
+        {
+            node["speed"] = morph.Speed;
+        }
+
+        if (morph.Loop)
+        {
+            node["loop"] = true;
+        }
+
+        if (morph.StartSeconds != 0.0)
+        {
+            node["start_seconds"] = morph.StartSeconds;
         }
 
         return node;
@@ -1006,6 +1034,7 @@ public static class VisualEffectAssetJsonSerializer
             Anchor = ReadAnchor(node, "anchor", path, errors),
             Flipbook = ReadMeshFlipbook(node, path, errors),
             BackgroundPriority = ReadInteger(node, BackgroundPriorityKey, path, errors) ?? 0,
+            Morph = ReadMeshMorph(node, path, errors),
         };
 
         switch (ReadString(node, RenderLayerKey, path, errors))
@@ -1075,6 +1104,36 @@ public static class VisualEffectAssetJsonSerializer
         }
 
         return flipbook;
+    }
+
+    private static VisualEffectMeshMorph? ReadMeshMorph(JObject node, string path, List<VisualEffectValidationMessage> errors)
+    {
+        if (node[MorphKey] is not { } token)
+        {
+            return null;
+        }
+
+        string morphPath = Join(path, MorphKey);
+        var morph = new VisualEffectMeshMorph();
+        if (token is not JObject morphNode)
+        {
+            AddError(errors, morphPath, $"must be an object, but is {Describe(token)}.");
+            return morph;
+        }
+
+        foreach (JProperty property in morphNode.Properties())
+        {
+            if (property.Name is not ("clip" or "speed" or "loop" or "start_seconds"))
+            {
+                AddError(errors, Join(morphPath, property.Name), "is not supported in a morph: use clip, speed, loop and start_seconds.");
+            }
+        }
+
+        morph.Clip = ReadString(morphNode, "clip", morphPath, errors) ?? string.Empty;
+        morph.Speed = ReadNumber(morphNode, "speed", morphPath, errors) ?? 1.0;
+        morph.Loop = ReadBoolean(morphNode, "loop", morphPath, errors) ?? false;
+        morph.StartSeconds = ReadNumber(morphNode, "start_seconds", morphPath, errors) ?? 0.0;
+        return morph;
     }
 
     private static VisualEffectParticlesElement LoadParticles(JObject node, string path, List<VisualEffectValidationMessage> errors)
