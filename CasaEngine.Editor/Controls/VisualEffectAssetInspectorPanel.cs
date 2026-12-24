@@ -1598,7 +1598,11 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                     () => ElementAt<VisualEffectMeshElement>(index)?.Flipbook != null,
                     value => TryEdit(
                         "Mesh flipbook",
-                        () => VisualEffectAssetEditing.TrySetMeshFlipbook(_asset!, index, value) ? null : "The flipbook is already in this state.",
+                        () => VisualEffectAssetEditing.TrySetMeshFlipbook(_asset!, index, value)
+                            ? null
+                            : value && ElementAt<VisualEffectMeshElement>(index)?.FindTrack(VisualEffectProperty.UvOffset) != null
+                                ? "A flipbook does not go with a uv_offset track: remove the track first."
+                                : "The flipbook is already in this state.",
                         rebuildInspector: true))
                 .WithDefaultValue(false),
             "Animate cells",
@@ -2280,6 +2284,14 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                     "value",
                     KeyValueProperty(elementIndex, property, keyIndex, key => key.Value.X, value => new Vector4(MathF.Round(value, 4), 0f, 0f, 0f), 0f),
                     "Value");
+                break;
+            case EffectTrackKind.Vector2:
+                // ADR-0414: the only track of two numbers.
+                group.Property(
+                    "value",
+                    KeyValueProperty(elementIndex, property, keyIndex, key => new Vector2(key.Value.X, key.Value.Y), value => new Vector4(MathF.Round(value.X, 4), MathF.Round(value.Y, 4), 0f, 0f), Vector2.Zero),
+                    "Offset (texture sizes)",
+                    "Added to the texture coordinates: 1 is one full turn, and a value may go past it. The texture repeats or stretches as its material says.");
                 break;
             case EffectTrackKind.Vector3 when property == VisualEffectProperty.Position:
                 // ADR-0396: the pivot of the model, in metres from the anchor, in the axes of the offset of the anchor.

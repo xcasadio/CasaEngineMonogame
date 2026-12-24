@@ -1,4 +1,5 @@
 using CasaEngine.Editor.Controls;
+using CasaEngine.Editor.Controls.Timeline;
 using CasaEngine.Editor.History;
 using CasaEngine.EditorServices.History;
 using CasaEngine.Engine.Environment;
@@ -14,7 +15,7 @@ namespace CasaEngine.Tests.Editor.Inspector;
 
 /// <summary>
 /// The version 12 settings of a mesh element in the Inspector of a <c>.vfx</c>: each one edited, undone and redone as one entry of
-/// the history, saved and opened again (ADR-0415).
+/// the history, saved and opened again (ADR-0415, ADR-0414).
 /// </summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class VisualEffectMeshViewInspectorTests : IDisposable
@@ -120,5 +121,46 @@ public sealed class VisualEffectMeshViewInspectorTests : IDisposable
         Assert.True(VisualEffectAssetInspectorPanel.TryLoadAsset(FilePath, out VisualEffectAsset reopened, out string loadError), loadError);
         using VisualEffectAssetInspectorPanel again = Open(reopened);
         Assert.Equal(-2, Row<int>(again, Resources + "/background_priority").GetValue());
+    }
+
+    [Fact]
+    public void ATextureOffset_IsAnimatedInTheInspectorAndOnTheTimeline_UndoneSavedAndOpenedAgain()
+    {
+        const string track = "elements/element0/tracks/track_uv_offset";
+        using (VisualEffectAssetInspectorPanel panel = Open())
+        {
+            Assert.True(panel.AddTrack(0, VisualEffectProperty.UvOffset));
+            panel.FlushPendingRefresh();
+            Assert.True(panel.AddTimelineKey(0, VisualEffectProperty.UvOffset, 0.5));
+            panel.FlushPendingRefresh();
+            Assert.True(Row<Vector2>(panel, track + "/key1/value").TrySetValue(new Vector2(1.5f, -2f)));
+            Assert.True(Row<double>(panel, track + "/key1/time").TrySetValue(1.0));
+            panel.FlushPendingRefresh();
+            Assert.Equal(new EffectTrackKey(1.0, new Vector4(1.5f, -2f, 0f, 0f)), Mesh(panel).FindTrack(VisualEffectProperty.UvOffset)!.Keys[1]);
+
+            // The timeline shows the track and its two keys.
+            TimelineModel timeline = VisualEffectTimelineProjection.Build(panel);
+            Guid trackId = panel.GetTimelineTrackId(0, VisualEffectProperty.UvOffset);
+            Assert.Contains(timeline.Tracks, candidate => candidate.Id == trackId && candidate.Label.Contains("uv_offset", StringComparison.Ordinal));
+            Assert.Equal(2, timeline.Items.Count(item => item.TrackId == trackId));
+
+            // A flipbook owns the coordinates of the texture: refused while the track is there.
+            Assert.False(Row<bool>(panel, "elements/element0/flipbook/enabled").TrySetValue(true) && Mesh(panel).Flipbook != null);
+            Assert.Null(Mesh(panel).Flipbook);
+
+            EditorHistoryService.Current.SetActiveContext(Context);
+            Assert.True(EditorHistoryService.Current.Undo());
+            Assert.Equal(0.5, Mesh(panel).FindTrack(VisualEffectProperty.UvOffset)!.Keys[1].Time);
+            Assert.True(EditorHistoryService.Current.Undo());
+            Assert.Equal(Vector4.Zero, Mesh(panel).FindTrack(VisualEffectProperty.UvOffset)!.Keys[1].Value);
+            Assert.True(EditorHistoryService.Current.Redo());
+            Assert.True(EditorHistoryService.Current.Redo());
+            Assert.True(panel.TrySaveLoadedAsset(out string error), error);
+        }
+
+        Assert.Contains("\"version\": 12", File.ReadAllText(FilePath), StringComparison.Ordinal);
+        Assert.True(VisualEffectAssetInspectorPanel.TryLoadAsset(FilePath, out VisualEffectAsset reopened, out string loadError), loadError);
+        using VisualEffectAssetInspectorPanel again = Open(reopened);
+        Assert.Equal(new Vector2(1.5f, -2f), Row<Vector2>(again, track + "/key1/value").GetValue());
     }
 }

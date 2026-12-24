@@ -95,14 +95,16 @@ public static class VisualEffectAssetEditing
 
     /// <summary>
     /// Gives the mesh element at <paramref name="index"/> a flipbook of one cell at <see cref="DefaultMeshFlipbookFramesPerSecond"/>,
-    /// or removes its flipbook (ADR-0384). False when there is no mesh element at this place or nothing changes.
+    /// or removes its flipbook (ADR-0384). False when there is no mesh element at this place, when nothing changes, or when the
+    /// mesh has a texture offset track, which a flipbook does not go with (ADR-0414).
     /// </summary>
     public static bool TrySetMeshFlipbook(VisualEffectAsset asset, int index, bool enabled)
     {
         ArgumentNullException.ThrowIfNull(asset);
 
         if (index < 0 || index >= asset.Elements.Count || asset.Elements[index] is not VisualEffectMeshElement mesh
-            || (mesh.Flipbook != null) == enabled)
+            || (mesh.Flipbook != null) == enabled
+            || (enabled && mesh.FindTrack(VisualEffectProperty.UvOffset) != null))
         {
             return false;
         }
@@ -499,7 +501,7 @@ public static class VisualEffectAssetEditing
         var properties = new List<VisualEffectProperty>();
         foreach (VisualEffectProperty property in Enum.GetValues<VisualEffectProperty>())
         {
-            if (VisualEffectProperties.IsAllowed(element.Type, property) && element.FindTrack(property) == null)
+            if (CanAnimate(element, property) && element.FindTrack(property) == null)
             {
                 properties.Add(property);
             }
@@ -508,10 +510,15 @@ public static class VisualEffectAssetEditing
         return properties;
     }
 
+    // A flipbook owns the texture coordinates of its mesh: a texture offset would show the neighbouring cells (ADR-0414).
+    private static bool CanAnimate(VisualEffectElement element, VisualEffectProperty property)
+        => VisualEffectProperties.IsAllowed(element.Type, property)
+            && !(property == VisualEffectProperty.UvOffset && element is VisualEffectMeshElement { Flipbook: not null });
+
     /// <summary>
     /// Gives <paramref name="element"/> a track for <paramref name="property"/> with one key at time 0 that holds the value the
     /// property has without a track (a scale of 1, a white colour, an opacity of 1, no tint, alpha blending, all layers, visible,
-    /// no rotation added to <c>rotation_degrees</c>, no dissolve, the pivot on the anchor), or, for the edge of the dissolve, a suggested orange edge
+    /// no rotation added to <c>rotation_degrees</c>, no dissolve, the pivot on the anchor, no texture offset), or, for the edge of the dissolve, a suggested orange edge
     /// 0.09 wide (ADR-0386).
     /// False when the element cannot animate the property or already has a track for it.
     /// </summary>
@@ -519,7 +526,7 @@ public static class VisualEffectAssetEditing
     {
         ArgumentNullException.ThrowIfNull(element);
 
-        if (!VisualEffectProperties.IsAllowed(element.Type, property) || element.FindTrack(property) != null)
+        if (!CanAnimate(element, property) || element.FindTrack(property) != null)
         {
             return false;
         }
@@ -827,6 +834,7 @@ public static class VisualEffectAssetEditing
             VisualEffectProperty.DissolveEdgeColor => new Vector4(1f, 0.43f, 0.2f, 0f),
             VisualEffectProperty.DissolveEdgeWidth => new Vector4(0.09f, 0f, 0f, 0f),
             VisualEffectProperty.Position => Vector4.Zero,
+            VisualEffectProperty.UvOffset => Vector4.Zero,
             _ => throw new ArgumentOutOfRangeException(nameof(property), property, "Unknown effect property."),
         };
     }

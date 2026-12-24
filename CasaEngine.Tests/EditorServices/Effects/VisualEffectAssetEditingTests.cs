@@ -114,7 +114,9 @@ public sealed class VisualEffectAssetEditingTests
             Assert.True(VisualEffectAssetEditing.TryAddTrack(mesh, property));
         }
 
-        Assert.Equal(9, mesh.Tracks.Count);
+        Assert.Equal(10, mesh.Tracks.Count);
+        Assert.Equal(Vector4.Zero, mesh.FindTrack(VisualEffectProperty.UvOffset)!.Evaluate(0));
+        Assert.Equal(EffectTrackKind.Vector2, mesh.FindTrack(VisualEffectProperty.UvOffset)!.Kind);
         Assert.Equal(Vector3.Zero, mesh.FindTrack(VisualEffectProperty.Position)!.EvaluateVector3(0));
         Assert.Equal(EffectTrackKind.Vector3, mesh.FindTrack(VisualEffectProperty.Position)!.Kind);
         Assert.Equal(Vector3.Zero, mesh.FindTrack(VisualEffectProperty.Rotation)!.EvaluateVector3(0));
@@ -145,6 +147,21 @@ public sealed class VisualEffectAssetEditingTests
         Assert.Contains(VisualEffectProperty.Position, VisualEffectAssetEditing.GetAddableProperties(new VisualEffectMeshElement()));
         Assert.DoesNotContain(VisualEffectProperty.Position, VisualEffectAssetEditing.GetAddableProperties(new VisualEffectBoundMeshesElement()));
         Assert.DoesNotContain(VisualEffectProperty.Position, VisualEffectAssetEditing.GetAddableProperties(new VisualEffectTrailElement()));
+    }
+
+    [Fact]
+    public void ATextureOffsetAndAFlipbook_DoNotGoTogether()
+    {
+        VisualEffectAsset effect = NewEffect(1.0);
+        var mesh = new VisualEffectMeshElement();
+        effect.Elements.Add(mesh);
+        Assert.True(VisualEffectAssetEditing.TryAddTrack(mesh, VisualEffectProperty.UvOffset));
+        Assert.False(VisualEffectAssetEditing.TrySetMeshFlipbook(effect, 0, true));
+
+        Assert.True(VisualEffectAssetEditing.TryRemoveTrack(mesh, VisualEffectProperty.UvOffset));
+        Assert.True(VisualEffectAssetEditing.TrySetMeshFlipbook(effect, 0, true));
+        Assert.DoesNotContain(VisualEffectProperty.UvOffset, VisualEffectAssetEditing.GetAddableProperties(mesh));
+        Assert.False(VisualEffectAssetEditing.TryAddTrack(mesh, VisualEffectProperty.UvOffset));
     }
 
     [Fact]

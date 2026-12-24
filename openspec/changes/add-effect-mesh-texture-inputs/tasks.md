@@ -13,7 +13,7 @@
 
 ## 3. Éditeur
 
-- [ ] ⏳ 3.1 Montrer la piste dans l'inspecteur et la timeline. Validation : ajout, déplacement et suppression de clés, annulation, sauvegarde, aperçu. Build éditeur et tests ciblés.
+- [x] ✅ 3.1 Montrer la piste dans l'inspecteur et la timeline. Validation : ajout, déplacement et suppression de clés, annulation, sauvegarde, aperçu. Build éditeur et tests ciblés. **Fait :** Validé : `~Editor.Inspector.VisualEffect` 64/64, `~EditorServices.Effects` 91/91.
 
 ## 4. Sample et documentation
 
