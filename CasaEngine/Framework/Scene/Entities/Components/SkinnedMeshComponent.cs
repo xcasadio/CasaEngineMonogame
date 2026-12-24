@@ -722,11 +722,18 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
         base.Update(elapsedTime);
     }
 
-    public override void Draw(float elapsedTime) => Submit(shadowCasterOnly: false);
+    public override void Draw(float elapsedTime)
+    {
+        // The child components (a model under a bone attachment, ADR-0426) are drawn like those of any scene component.
+        base.Draw(elapsedTime);
+        Submit(shadowCasterOnly: false);
+    }
 
-    // Like Draw, this does not visit the children.
+    // Like Draw, this visits the children first (ADR-0426).
     internal override void SubmitShadowCasters()
     {
+        base.SubmitShadowCasters();
+
         if (CastShadows && RenderLayer != MeshRenderLayer.Background)
         {
             Submit(shadowCasterOnly: true);
@@ -736,9 +743,6 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
     // The colour submission and the shadow-only one share the pose and the values they read.
     private void Submit(bool shadowCasterOnly)
     {
-        // The child components (a model under a bone attachment, ADR-0426) are drawn like those of any scene component.
-        base.Draw(elapsedTime);
-
         if (SkinnedMesh?.RiggedModel == null || _skinnedMeshRendererComponent == null)
         {
             return;
