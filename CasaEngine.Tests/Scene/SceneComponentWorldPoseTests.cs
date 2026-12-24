@@ -94,7 +94,8 @@ public class SceneComponentWorldPoseTests
         }
 
         AssertClose(Compose(rig.Chain, c => c.LocalTransform.LocalMatrixWithScale).Translation, rig.Leaf.Position);
-        Assert.Equal(scale, rig.Leaf.Scale);
+        // Without a turned child under an uneven parent, the stretch of each axis is the product of the scales.
+        AssertClose(scale, rig.Leaf.Scale);
     }
 
     private static readonly Quaternion AroundZ = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathHelper.PiOver2);

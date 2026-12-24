@@ -104,6 +104,30 @@ public sealed class ScaledParentCollisionTests
     }
 
     [Fact]
+    public void TheBodyOfATurnedChildOfAStretchedParent_KeepsItsOwnSize()
+    {
+        using var rig = new Rig();
+        var (parent, child) = CreatePair();
+        parent.RootComponent.LocalScale = new Vector3(3f, 1f, 1f);
+        child.RootComponent.LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathHelper.PiOver2);
+        var body = CreateBody(PhysicsType.Static);
+        child.RootComponent.AddChildComponent(body);
+
+        rig.Enter(parent);
+
+        // The body is drawn three times longer along its own y axis, and stays one unit wide.
+        AssertNear(new Vector3(1f, 3f, 1f), body.Scale);
+        body.Bodies[0].RefreshAabb();
+        using var ball = rig.Physics.CreateQueryShape(new Sphere { Radius = 0.1f }, Vector3.One);
+        Assert.True(rig.Physics.ShapeSweep(ball, Matrix.CreateTranslation(Drawn - new Vector3(10f, 0f, 0f)),
+            Matrix.CreateTranslation(Drawn + new Vector3(10f, 0f, 0f)), out var alongX, hitTriggers: true));
+        Assert.InRange(alongX.HitFraction, 0.46f, 0.48f);
+        Assert.True(rig.Physics.ShapeSweep(ball, Matrix.CreateTranslation(Drawn - new Vector3(0f, 10f, 0f)),
+            Matrix.CreateTranslation(Drawn + new Vector3(0f, 10f, 0f)), out var alongY, hitTriggers: true));
+        Assert.InRange(alongY.HitFraction, 0.46f, 0.48f);
+    }
+
+    [Fact]
     public void ACharacterOfAChildEntity_MovesWithItsBody_FromWhereItIsDrawn()
     {
         using var rig = new Rig();
