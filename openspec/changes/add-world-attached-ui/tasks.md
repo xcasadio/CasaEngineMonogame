@@ -48,8 +48,9 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 - [x] ✅ 6.3 R3 : tests pour les mutations survivantes de la vérification.
   - Résultat (2026-12-24) : tests pour les mutations 1 (mise en page avant le placement), 11 (`keep` relâche l'entité perdue), 28 (seul `preview_point` changé), 34 (mesh passé à une autre entité) et 37 (une nouvelle attache oublie le dernier point). Chaque mutation, réappliquée, fait échouer son test. Sans test : 15 et 16 (`UIRoot.Draw`), car un `UIRoot` demande un `CasaEngineGame` et `Desktop.Draw` une carte graphique ; la démo montre la mutation 16.
 
-- [ ] 🧪 6.4 R4 : couper puis coller garde l'attache.
-  - Résultat (2026-12-24) : la coupe garde les attaches retirées à côté du presse-papiers XAML, `PasteNodeCommand` les redonne sous les nouveaux noms. Commandes testées ; le câblage dans `GameEditor` (Ctrl+X, Ctrl+V) n'a pas de test automatisé et n'a pas été essayé dans l'éditeur : d'où 🧪.
+- [x] ✅ 6.4 R4 : couper puis coller garde l'attache.
+  - Résultat (2026-12-24) : la coupe garde les attaches retirées à côté du presse-papiers XAML, `PasteNodeCommand` les redonne sous les nouveaux noms. Commandes testées ; le câblage dans `GameEditor` (Ctrl+X, Ctrl+V) n'a pas de test automatisé.
+  - Essai du vérificateur (2026-12-24), accepté par le coordinateur : dans un vrai `GameEditor`, les méthodes du menu Edit coupent et collent avec l'attache. Le raccourci clavier et le clic de menu eux-mêmes n'ont pas été essayés ; ils appellent ces méthodes.
 
 - [x] ✅ 6.5 N1 (vérification des corrections) : jamais deux entrées du même élément, et l'éditeur répare un tel fichier.
   - Résultat (2026-12-24) : le renommage, annulé ou rétabli, écarte l'entrée qui porte déjà le nom et la rend au pas inverse ; à l'ouverture et à la prise d'une version externe, la première entrée d'un élément est gardée, et l'enregistrement suivant la réécrit seule. 4 tests échouaient avant la correction.
