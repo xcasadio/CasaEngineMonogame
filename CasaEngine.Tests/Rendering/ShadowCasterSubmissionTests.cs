@@ -10,6 +10,7 @@ using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Rendering.Shadows;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Scene.Interpolation;
 using CasaEngine.Tests.Animation;
 using CasaEngine.Tests.Video;
 using Microsoft.Xna.Framework;
@@ -408,9 +409,109 @@ public sealed class ShadowCasterSubmissionTests
         Assert.Equal(1, harness.Static.PendingShadowCasterCount);
     }
 
-    // The query of the camera already allocates its frustum at each draw, so the same scene without shadows is the reference.
+    private static List<SkinnedMeshRendererComponent.SkinnedMeshInfo> SkinnedSubmissions(
+        SkinnedMeshRendererComponent renderer,
+        string list)
+        => (List<SkinnedMeshRendererComponent.SkinnedMeshInfo>)typeof(SkinnedMeshRendererComponent)
+            .GetField(list, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(renderer)!;
+
+    // The caster carries the placement and the pose that the colour submission of the same image would carry: the drawn
+    // ones on a render clock, between two steps, and not the logic ones.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ASkinnedCaster_HasThePlacementAndThePoseOfTheDrawnMesh(bool interpolated)
+    {
+        var (renderer, _) = CreateSkinned();
+        SkinnedMeshComponent mesh = RenderInterpolationDrawPathTests.CreatePlacementSource();
+        RenderInterpolationDrawPathTests.SetSubmissionRenderer(mesh, renderer);
+        RenderInterpolationClock clock = null;
+        if (interpolated)
+        {
+            clock = RenderInterpolationDrawPathTests.StartPlacementSource(mesh);
+            clock.Advance(0.25d);
+        }
+        else
+        {
+            mesh.PlayAnimation(0, false);
+        }
+
+        mesh.LocalPosition = new Vector3(4f, 0f, 0f);
+        mesh.SeekAnimation(1f);
+        clock?.Commit();
+        clock?.Advance(0.125d);
+        clock?.OpenRenderScope();
+        try
+        {
+            mesh.Draw(0f);
+            var drawn = Assert.Single(SkinnedSubmissions(renderer, "_meshInfos"));
+            Matrix[] drawnPalette = (Matrix[])drawn.PoseProvider.SkinningPalette.Clone();
+
+            mesh.SubmitShadowCasters();
+            var caster = Assert.Single(SkinnedSubmissions(renderer, "_shadowOnlyCasters"));
+
+            Assert.Equal(drawn.World, caster.World);
+            Assert.Same(drawn.PoseProvider, caster.PoseProvider);
+            Assert.Equal(drawnPalette, caster.PoseProvider.SkinningPalette);
+            Assert.Equal(interpolated ? 2f : 4f, caster.World.Translation.X, 4);
+
+            if (interpolated)
+            {
+                Assert.Same(SkinnedMeshRenderPoseTests.GetRenderPose(mesh), caster.PoseProvider);
+                Assert.NotEqual(PaletteAtTheLatestStep(), caster.PoseProvider.SkinningPalette);
+            }
+        }
+        finally
+        {
+            clock?.CloseRenderScope();
+        }
+    }
+
+    // The pose that the same actor has at the end of the animation, where the logic of the interpolated one stands.
+    private static Matrix[] PaletteAtTheLatestStep()
+    {
+        var (renderer, _) = CreateSkinned();
+        SkinnedMeshComponent mesh = RenderInterpolationDrawPathTests.CreatePlacementSource();
+        RenderInterpolationDrawPathTests.SetSubmissionRenderer(mesh, renderer);
+        mesh.PlayAnimation(0, false);
+        mesh.SeekAnimation(1f);
+        mesh.SubmitShadowCasters();
+        return (Matrix[])Assert.Single(SkinnedSubmissions(renderer, "_shadowOnlyCasters")).PoseProvider.SkinningPalette.Clone();
+    }
+
+    private static (SkinnedMeshRendererComponent Renderer, SkinnedMeshComponent Mesh) AddSkinned(Harness harness, Vector3 position)
+    {
+        var renderer = new SkinnedMeshRendererComponent((Game)harness.Video.Game);
+        SkinnedMeshComponent mesh = SkinnedMeshRenderPoseTests.CreateRotatingJointActor();
+        mesh.LocalPosition = position;
+        EditorWorldEditingService.AddEntity(harness.Video.World, mesh.Owner);
+        RenderInterpolationDrawPathTests.SetSubmissionRenderer(mesh, renderer);
+        return (renderer, mesh);
+    }
+
     [Fact]
-    public void TheCasterSearch_AllocatesNothingPerFrame_OnceTheListsHaveTheirSize()
+    public void AStaticAndASkinnedMeshBehindTheCamera_ReachTheShadowOnlyLists_FromWorldDraw()
+    {
+        var harness = new Harness();
+        AddBox(harness, Behind);
+        var (skinned, _) = AddSkinned(harness, Behind);
+        var frame = CreateFrame(Shadows(), Sun());
+
+        harness.Video.World.Draw(in frame);
+
+        Assert.Equal(1, harness.Static.PendingShadowCasterCount);
+        Assert.Equal(1, skinned.PendingShadowCasterCount);
+        Assert.Empty(harness.DrawnMeshes);
+        Assert.Empty(SkinnedSubmissions(skinned, "_meshInfos"));
+    }
+
+    // The query of the camera already allocates its frustum at each draw, so the same scene without shadows is the reference.
+    // The flush of the static renderer needs an effect: its step that builds the caster items is called alone here, and
+    // ShadowCasterGpuTests measures the draws.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheCasterSearch_AllocatesNothingPerFrame_OnceTheListsHaveTheirSize(bool depthWarp)
     {
         var harness = new Harness();
         for (int i = 0; i < 16; i++)
@@ -418,29 +519,42 @@ public sealed class ShadowCasterSubmissionTests
             AddBox(harness, Behind + new Vector3(i - 8, 0f, 0f));
         }
 
+        var (skinned, _) = AddSkinned(harness, Behind);
+        Action buildCasterItems = typeof(StaticMeshRendererComponent)
+            .GetMethod("BuildShadowCasterItems", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .CreateDelegate<Action>(harness.Static);
+        var environment = new ResolvedEnvironmentSettings { DepthWarpEnabled = depthWarp, DepthWarpStrength = 0.01f };
+
         var disabled = Shadows();
         disabled.Enabled = false;
         LightingContext sun = Sun();
-        RenderFrame without = CreateFrame(disabled, sun);
-        RenderFrame with = CreateFrame(Shadows(), sun);
+        RenderFrame without = CreateFrame(disabled, sun, in environment);
+        RenderFrame with = CreateFrame(Shadows(), sun, in environment);
 
-        Measure(harness, in without);
-        Measure(harness, in with);
-        long reference = Measure(harness, in without);
-        long measured = Measure(harness, in with);
+        Measure(harness, skinned, buildCasterItems, in without);
+        Measure(harness, skinned, buildCasterItems, in with);
+        long reference = Measure(harness, skinned, buildCasterItems, in without);
+        long measured = Measure(harness, skinned, buildCasterItems, in with);
 
         Assert.Equal(reference, measured);
         harness.Video.World.Draw(in with);
         Assert.Equal(16, harness.Static.PendingShadowCasterCount);
+        Assert.Equal(1, skinned.PendingShadowCasterCount);
     }
 
-    private static long Measure(Harness harness, in RenderFrame frame)
+    private static long Measure(
+        Harness harness,
+        SkinnedMeshRendererComponent skinned,
+        Action buildCasterItems,
+        in RenderFrame frame)
     {
         World world = harness.Video.World;
         long before = AllocationWindow.Start();
         for (int i = 0; i < 100; i++)
         {
             world.Draw(in frame);
+            buildCasterItems();
+            skinned.Flush(in frame);
             harness.Static.ClearSubmissions();
         }
 

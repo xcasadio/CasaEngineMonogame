@@ -28,6 +28,26 @@ public sealed class ShadowCasterGpuTests
     public void ASkinnedCasterBehindTheCamera_ShadowsTheWall_WithTheSkinnedFlushedBeforeOrAfterTheStatic()
         => AssertTheShadowOfAnOffScreenCaster(skinned: true);
 
+    // Once warm, the casters add no allocation to a flush: the same view without them is the reference.
+    [GpuFact]
+    public void TheOffScreenCasters_AllocateNothing_InTheFlushOfTheView()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var scene = new Scene();
+            foreach (bool skinnedFirst in new[] { false, true })
+            {
+                scene.MeasureFlushes(skinnedFirst, casters: false);
+                scene.MeasureFlushes(skinnedFirst, casters: true);
+                long reference = scene.MeasureFlushes(skinnedFirst, casters: false);
+                long measured = scene.MeasureFlushes(skinnedFirst, casters: true);
+
+                Assert.Equal(reference, measured);
+                Assert.True(scene.ShadowAtlasMinimum() < 0.99f, "The measured flushes did not draw a caster.");
+            }
+        });
+    }
+
     private static void AssertTheShadowOfAnOffScreenCaster(bool skinned)
     {
         GpuDeviceHost.Instance.Invoke(() =>
@@ -130,6 +150,40 @@ public sealed class ShadowCasterGpuTests
             Assert.Equal(0, _staticRenderer.PendingShadowCasterCount);
             Assert.Equal(0, _skinnedRenderer.PendingShadowCasterCount);
             return SkinnedGpuScene.ReadPixel(device, _surface.RenderTarget, 16, 16);
+        }
+
+        // The bytes allocated by 50 flushes of the view, with the static and the skinned caster or without any.
+        public long MeasureFlushes(bool skinnedFirst, bool casters)
+        {
+            GraphicsDevice device = _game.GraphicsDevice;
+            var frame = SkinnedGpuScene.Frame() with
+            {
+                Lighting = _lighting,
+                Shadows = new ShadowSettings { Enabled = true, Resolution = 256, MaxDistance = 20f },
+            };
+            IViewFlushableRenderer[] renderers = skinnedFirst
+                ? [_skinnedRenderer, _staticRenderer]
+                : [_staticRenderer, _skinnedRenderer];
+            var wall = Matrix.CreateTranslation(0f, 0f, -SkinnedGpuScene.Distance);
+            var behind = Matrix.CreateTranslation(0f, 0f, CasterZ);
+            SkinnedGpuScene.Begin(device, _surface.RenderTarget);
+            device.ScissorRectangle = device.Viewport.Bounds;
+
+            long before = AllocationWindow.Start();
+            for (int i = 0; i < 50; i++)
+            {
+                _staticRenderer.AddMesh(_wall, wall, Matrix.Identity, castShadows: false);
+                if (casters)
+                {
+                    _staticRenderer.AddShadowCaster(_casterQuad, behind, null, null, 0d, null);
+                    _skinnedRenderer.AddShadowCaster(_rig, behind, _pose, SkinningModeSelection.LinearBlend, null, null, null,
+                        1f, SkinnedDissolve.None);
+                }
+
+                DefaultViewPipeline.FlushRenderers(device, _view, in frame, renderers, skipPostTonemapRenderers: false);
+            }
+
+            return GC.GetAllocatedBytesForCurrentThread() - before;
         }
 
         public Color[] Pixels()
