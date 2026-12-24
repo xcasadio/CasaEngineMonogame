@@ -124,7 +124,7 @@ Read by `World.Load`; written by `EditorEntityJsonSerializer.SaveWorld` (`CasaEn
 | `startup_cutscene_asset_id` | Guid | Optional. Written only when set. Absent means none, also on a reload ([ADR-0088](../decisions/0088-a-world-starts-a-cutscene-and-cutscenes-count-frames.md)). |
 | `demo_world` | bool | Optional. Written only when true. Any other value fails at load, naming the world ([ADR-0313](../decisions/0313-cutscenes-are-previewed-in-demo-worlds-that-bind-their-roles.md)). |
 | `environment` | object | Optional. Environment settings (named only). |
-| `virtual_resolution` | object | Optional. `width`, `height`, `mode`; or `{ "mode": "Window" }` ([ADR-0087](../decisions/0087-a-world-declares-its-design-resolution-and-may-render-into-a-buffer.md), [ADR-0300](../decisions/0300-a-world-may-use-the-whole-window-or-render-at-the-presented-size.md)). |
+| `virtual_resolution` | object | Optional. `width`, `height`, `mode`; or `{ "mode": "Window" }`, with an optional boolean `scale_ui` ([ADR-0429](../decisions/0429-a-world-that-uses-the-window-may-scale-its-screens.md), [ADR-0087](../decisions/0087-a-world-declares-its-design-resolution-and-may-render-into-a-buffer.md), [ADR-0300](../decisions/0300-a-world-may-use-the-whole-window-or-render-at-the-presented-size.md)). |
 
 Smallest world, as shipped in `Projects/EmptyProject/DefaultWorld.world`:
 

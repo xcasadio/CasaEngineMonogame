@@ -198,6 +198,12 @@ public sealed class World : ObjectBase
     /// </summary>
     public bool UsesWindowResolution { get; set; }
 
+    /// <summary>
+    /// True when a world that uses the whole window declares <c>"scale_ui": true</c> (ADR-0429): its data-driven screens
+    /// keep the design resolution of the project and its whole factor. Read only with <see cref="UsesWindowResolution"/>.
+    /// </summary>
+    public bool ScalesUIInWindow { get; set; }
+
     public GameplayModeRunner GameplayModeRunner { get; } = new();
     public GameplayEventBus GameplayEvents => GameplayModeRunner.Events;
     public int UpdateSequence { get; private set; }
@@ -1707,8 +1713,9 @@ public sealed class World : ObjectBase
         }
 
         // Absent means absent: a reload never keeps the block of the previous document.
-        VirtualResolution = WorldVirtualResolutionReader.Read(element["virtual_resolution"], Name, out bool usesWindow);
+        VirtualResolution = WorldVirtualResolutionReader.Read(element["virtual_resolution"], Name, out bool usesWindow, out bool scalesUI);
         UsesWindowResolution = usesWindow;
+        ScalesUIInWindow = scalesUI;
         WorldVirtualResolutionReader.ThrowIfUnsupportedEnvironment(VirtualResolution, EnvironmentSettings.ColorPipeline, Name);
     }
 

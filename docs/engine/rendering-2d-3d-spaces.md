@@ -318,7 +318,10 @@ when its views are rebuilt (`WorldVirtualResolutionState`); the window never cha
 | `LayeredIntegerFit` | 2D layers into a target of the virtual size, 3D passes into a target of the size of the presented image that follows the window; perspective camera at that size | Image of `BufferedIntegerFit`, copied 1:1, black bands (ADR-0333, see "2D layers at the virtual size, 3D at the native size" below); `.world` only |
 
 A world can also override the resolution of the project: `"virtual_resolution": { "mode": "Window" }`, with no size. It then has
-no active resolution, its view takes the whole window and follows its resizes (ADR-0300).
+no active resolution, its view takes the whole window and follows its resizes (ADR-0300). Its data-driven screens
+have no design resolution either, so they are drawn at scale 1. With `"scale_ui": true` beside the mode, they take the design
+resolution of the project at its largest whole factor in the window, while the view keeps the whole window (ADR-0429). The key is a
+boolean, false when absent, refused with the other modes, and the load fails if the project has no `VirtualResolution` with `ScaleUI`.
 
 For the buffer modes (`DefaultRuntimeViewBootstrapper.CreateDefaultView`, `VirtualResolutionPresenter`):
 

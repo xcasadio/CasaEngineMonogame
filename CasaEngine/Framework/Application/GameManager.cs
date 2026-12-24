@@ -505,7 +505,7 @@ public class GameManager
     private ScreenGameServices ReadScreenGameServices()
         => new(
             () => _game.ScreenEffectComponent.Service,
-            _game.ActiveVirtualResolution,
+            _game.ScreenVirtualResolution,
             fontId => _game.UIFonts.Acquire(fontId),
             _game.UIInputMapping != null,
             _game.Exit,
@@ -560,7 +560,7 @@ public class GameManager
 
     /// <summary>
     /// The resolution screens are written at (ADR-0079). Only a project that sets <c>ScaleUI</c> has one, and the
-    /// editor never does: it manages its own views, so it has no active virtual resolution.
+    /// editor never does: it manages its own views, so it gives its screens no virtual resolution.
     /// </summary>
     internal static Point? DesignResolutionOf(VirtualResolutionSettings virtualResolution)
         => virtualResolution is { ScaleUI: true } ? new Point(virtualResolution.Width, virtualResolution.Height) : null;

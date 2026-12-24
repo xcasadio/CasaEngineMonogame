@@ -107,12 +107,27 @@ public class CasaEngineGame : Game, IObservableUpdate
     public VirtualResolutionSettings ActiveVirtualResolution
         => _worldVirtualResolution.Active(RuntimeContext.ProjectSettings.VirtualResolution, ExecutionPolicy.UseExternalViewManagement);
 
+    /// <summary>
+    /// The virtual resolution the data-driven screens are written at: <see cref="ActiveVirtualResolution"/>, or the
+    /// project's in a world that uses the whole window with <c>scale_ui</c>, whose view has none (ADR-0429).
+    /// </summary>
+    internal VirtualResolutionSettings ScreenVirtualResolution
+        => _worldVirtualResolution.ForScreens(RuntimeContext.ProjectSettings.VirtualResolution, ExecutionPolicy.UseExternalViewManagement);
+
     private readonly WorldVirtualResolutionState _worldVirtualResolution = new();
 
     /// <summary>Takes the virtual resolution a newly loaded world declares, before its views are built (ADR-0087).</summary>
     internal void UseWorldVirtualResolution(Scene.World.World world)
-        => _worldVirtualResolution.UseWorld(
-            RuntimeContext.ProjectSettings.VirtualResolution, world?.VirtualResolution, world?.UsesWindowResolution ?? false);
+    {
+        var project = RuntimeContext.ProjectSettings.VirtualResolution;
+        if (!ExecutionPolicy.UseExternalViewManagement)
+        {
+            Scene.World.WorldVirtualResolutionReader.ThrowIfNoDesignResolution(world, project);
+        }
+
+        _worldVirtualResolution.UseWorld(
+            project, world?.VirtualResolution, world?.UsesWindowResolution ?? false, world?.ScalesUIInWindow ?? false);
+    }
 
     /// <summary>
     /// True when this game manages its own window and the loaded world uses the whole of it (ADR-0300): the view follows
