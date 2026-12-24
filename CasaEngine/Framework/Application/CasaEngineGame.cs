@@ -79,6 +79,7 @@ public class CasaEngineGame : Game, IObservableUpdate
     public CellularLayerComponent CellularLayerComponent { get; private set; }
     public EffectQuadComponent EffectQuadComponent { get; private set; }
     public FrozenFrameComponent FrozenFrameComponent { get; private set; }
+    public ScreenTransitionComponent ScreenTransitionComponent { get; private set; }
     public ScreenFeedbackComponent ScreenFeedbackComponent { get; private set; }
     public IUIViewRuntimeFactory UIViewRuntimeFactory { get; }
     public IUICompositionService DefaultUICompositionService { get; }
@@ -567,6 +568,7 @@ public class CasaEngineGame : Game, IObservableUpdate
         CellularLayerComponent = new CellularLayerComponent(this);
         EffectQuadComponent = new EffectQuadComponent(this);
         FrozenFrameComponent = new FrozenFrameComponent(this);
+        ScreenTransitionComponent = new ScreenTransitionComponent(this);
         ScreenFeedbackComponent = new ScreenFeedbackComponent(this);
         FontSystem = new FontSystem();
         UIFonts = new UIFontRegistry(AssetContentManager);

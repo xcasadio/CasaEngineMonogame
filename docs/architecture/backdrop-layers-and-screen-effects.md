@@ -46,6 +46,7 @@ flowchart LR
 | `ScrollingLayerComponent`, `CellularLayerComponent`, `EffectQuadComponent` | Resolve textures, advance the service, build the sort keys and submit to `SpriteRendererComponent`. |
 | `ScreenEffectComponent` | Owns the 1 x 1 pixel texture, submits the veil (below the interface) or registers as `IPostUIOverlay` (above it). |
 | `FrozenFrameComponent` | Registers as overlay (order `PostUIOverlayOrder.FrozenFrame`, -100), draws the captured image, keeps `FrameRetention` in step with the active view. |
+| `ScreenTransitionComponent` | Registers as overlay (order `PostUIOverlayOrder.ScreenTransition`, -50) while a transition is shown, draws it from the captured image ([screen-transitions.md](../engine/screen-transitions.md), ADR-0405). |
 | `ScreenFeedbackComponent` | Points `ScreenFeedbackPass` at the active view and releases its targets when the pass is inactive. It draws nothing. |
 | `FrameCapturePlanner` | Pure decision (internal): scene target or not, retain, copy or fail, feedback eligibility. It decides the render path of every view, with or without a frozen frame. |
 | `FrameRetention` | GPU side of the frozen frame: the retained and captured `RenderTarget2D`. |

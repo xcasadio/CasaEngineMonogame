@@ -241,6 +241,7 @@ The documents of each system, with their `Status` header: the 114 documents that
 - [engine/frozen-frame.md](engine/frozen-frame.md) — Implemented, linked page.
 - [engine/screen-effects.md](engine/screen-effects.md) — Implemented, linked page.
 - [engine/screen-feedback-pass.md](engine/screen-feedback-pass.md) — Implemented, linked page.
+- [engine/screen-transitions.md](engine/screen-transitions.md) — Implemented, linked page.
 - [engine/scrolling-layers.md](engine/scrolling-layers.md) — Implemented, architecture reference.
 - [engine/backdrop-layers-and-screen-effects.md](engine/backdrop-layers-and-screen-effects.md) — Implemented, guide (written by the retrodocumentation).
 - [architecture/backdrop-layers-and-screen-effects.md](architecture/backdrop-layers-and-screen-effects.md) — Implemented, architecture (written by the retrodocumentation).
