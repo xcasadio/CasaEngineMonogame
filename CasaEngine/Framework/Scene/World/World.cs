@@ -459,7 +459,27 @@ public sealed class World : ObjectBase
     }
 
     /// <summary>True for an entity posed in the frame of the camera of each view (ADR-0412).</summary>
-    private bool IsViewEntity(Entity entity) => _viewEntities.Count != 0 && _viewEntities.Contains(entity);
+    internal bool IsViewEntity(Entity entity) => _viewEntities.Count != 0 && _viewEntities.Contains(entity);
+
+    /// <summary>
+    /// Moves an entity in the spatial index now, when its bounds changed, for an owner that moves it after the entity loop of the
+    /// update (the elements of a visual effect, ADR-0351 P8): the next picture finds it where it is, not where it was one update
+    /// before. Does nothing for an entity posed in the frame of a view. Allocates nothing.
+    /// </summary>
+    internal void RefreshSpatialBounds(Entity entity)
+    {
+        if (!IsViewEntity(entity) && IsBoundingBoxDirty(entity))
+        {
+            SetSpatialBounds(entity, entity.GetBoundingBox());
+        }
+    }
+
+    /// <summary>As <see cref="RefreshSpatialBounds"/>, with the bounds of everywhere the entity is drawn until its owner moves it again.</summary>
+    internal void SetSpatialBounds(Entity entity, BoundingBox bounds)
+    {
+        SpatialServices.WorldIndex.Move(entity, bounds);
+        entity.ClearBoundingBoxDirty();
+    }
 
     public void RemoveEntity(Entity entity)
     {

@@ -152,8 +152,9 @@ public class StaticModelSubMeshComponent : PrimitiveComponent
             return base.GetBoundingBox();
         }
 
-        BoundingBox bounds = GetOwnBoundingBox();
-        if (IsGeneratedFromModel && FindOwningModel() is { EffectDraw.ViewPlacement: not null } owningModel)
+        StaticModelComponent owningModel = IsGeneratedFromModel ? FindOwningModel() : null;
+        BoundingBox bounds = GetOwnBoundingBox(owningModel);
+        if (owningModel?.EffectDraw?.ViewPlacement != null)
         {
             // Every orientation a view can give the mesh about the origin of its model.
             Vector3 origin = owningModel.WorldMatrixWithScale.Translation;
@@ -182,12 +183,18 @@ public class StaticModelSubMeshComponent : PrimitiveComponent
         return MorphInstance.Mesh;
     }
 
-    private BoundingBox GetOwnBoundingBox()
+    private BoundingBox GetOwnBoundingBox(StaticModelComponent owningModel)
     {
         // Every shape of the clip, so that the element stays drawn when its base shape is out of the view.
         if (MorphInstance != null)
         {
             return MorphInstance.Bounds.Transform(WorldMatrixWithScale);
+        }
+
+        // An effect moves its model at every step: the box of the mesh is turned with it, a little larger than the vertices, not read again.
+        if (owningModel?.EffectDraw != null)
+        {
+            return new BoundingBox(ModelMesh.Min, ModelMesh.Max).Transform(WorldMatrixWithScale);
         }
 
         var min = new Vector3(float.MaxValue);

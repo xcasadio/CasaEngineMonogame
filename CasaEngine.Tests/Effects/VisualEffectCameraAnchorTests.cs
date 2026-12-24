@@ -246,6 +246,14 @@ public sealed partial class VisualEffectRuntimeTests
             base.Draw(elapsedTime);
         }
 
+        public int CasterCount { get; private set; }
+
+        internal override void SubmitShadowCasters()
+        {
+            CasterCount++;
+            base.SubmitShadowCasters();
+        }
+
         public override DrawProbe Clone() => new(this);
     }
 }

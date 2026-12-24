@@ -860,6 +860,9 @@ public sealed class VisualEffectRuntime
         var entity = new Entity { Name = $"Effect '{_label}' element {state.Index}", RootComponent = root };
         entity.IsEnabled = false;
         entity.IsVisible = false;
+
+        // An element moves: its place in the spatial index follows it, even for a mesh, which is a static decoration by default.
+        entity.ApplyExplicitPolicies(EntityPolicySet.DynamicDefault);
         state.Entity = entity;
         try
         {
@@ -1359,7 +1362,15 @@ public sealed class VisualEffectRuntime
 
         for (int index = 0; index < _elements.Count; index++)
         {
-            UpdateElement(_elements[index], time);
+            ElementState state = _elements[index];
+            UpdateElement(state, time);
+
+            // The effects advance after the entity loop of the world, which is when it moves its entities in the spatial index. An element
+            // drawn on a render clock takes its bounds at the commit instead (EffectElementRenderState).
+            if (state.Phase == ElementPhase.Active && state.Entity != null && state.Render == null)
+            {
+                _world.RefreshSpatialBounds(state.Entity);
+            }
         }
     }
 
@@ -1514,6 +1525,9 @@ public sealed class VisualEffectRuntime
         ApplyVisible(state);
         EffectTrailComponent component = state.TrailComponent;
         component.LogicTime = time;
+
+        // The ribbon moves without its root.
+        component.MarkBoundingBoxDirty();
         if (state.ColorTrack != null)
         {
             Vector4 color = Evaluate(state.ColorTrack, state.ColorMultiplier);

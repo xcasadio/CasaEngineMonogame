@@ -45,6 +45,8 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
     private EffectTrailDrawnState _currentTrail;
     private StepState _previous;
     private StepState _current;
+    private BoundingBox _previousBounds;
+    private BoundingBox _currentBounds;
     private bool _released;
 
     public EffectElementRenderState(Scene.World.World world, RenderInterpolationClock clock, VisualEffectRuntime effect, Entity entity, StaticModelEffectDraw draw, ParticleSystemComponent particles,
@@ -200,6 +202,8 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
                 }
             }
 
+            // Drawn on from between the two steps before, the place it starts from is in the box of both.
+            _previousBounds = _previous.Visible && fromAlpha < 1f ? BoundingBox.CreateMerged(_previousBounds, _currentBounds) : _currentBounds;
             _previous = _current with { Values = drawn };
             if (_particleInstance != null)
             {
@@ -221,6 +225,21 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
         {
             _currentParticles.Capture(_particleInstance);
         }
+
+        CaptureBounds();
+    }
+
+    // The element is drawn on its way from the state before to the state after until the next commit, so its place in the spatial
+    // index is the box of both. A state before that was not shown is drawn nowhere.
+    private void CaptureBounds()
+    {
+        if (Entity == null || Entity.ToBeRemoved || (!_previous.Visible && !_current.Visible) || _world.IsViewEntity(Entity))
+        {
+            return;
+        }
+
+        _currentBounds = Entity.GetBoundingBox();
+        _world.SetSpatialBounds(Entity, _previous.Visible ? BoundingBox.CreateMerged(_previousBounds, _currentBounds) : _currentBounds);
     }
 
     /// <summary>The logic of the element ended: it is hidden in its logic state and waits for the commits that draw its last step.</summary>
