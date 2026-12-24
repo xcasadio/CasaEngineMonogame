@@ -148,6 +148,12 @@ internal static class CutsceneActionCoroutineFactory
 
             case FadeScreenCutsceneActionData fadeScreenAction:
                 ScreenEffectService fadeScreenService = GetScreenEffectService(world, owner);
+                if (owner is { IsManualClock: true })
+                {
+                    yield return RunSteppedScreenFade(fadeScreenAction, fadeScreenService, world, owner, playToken);
+                    break;
+                }
+
                 if (fadeScreenService == null)
                 {
                     break;
@@ -1235,6 +1241,55 @@ internal static class CutsceneActionCoroutineFactory
     {
         Logs.WriteError($"Cutscene action failed: {reason}");
         owner.MarkRuntimeFailure(reason, playToken);
+    }
+
+    /// <summary>
+    /// A FadeScreen on a game-driven clock (ADR-0398 D1): over F steps, step k of the action poses k / F of the way and step F
+    /// the exact target; the next action runs on step F + 1, as on the world's director. No duration poses the target and the
+    /// next action runs on the same step. Without a <paramref name="service"/> the steps still pass. A fade the end of its play
+    /// interrupts is finished by the director (ADR-0398 D5): a stopped coroutine is disposed only at the next step. Nothing is
+    /// allocated per step.
+    /// </summary>
+    private static IEnumerator RunSteppedScreenFade(FadeScreenCutsceneActionData action, ScreenEffectService service, World world, CutsceneDirector owner, int playToken)
+    {
+        int steps = action.DurationSeconds > 0f ? owner.StepsFor(action.DurationSeconds) : 0;
+        AssetHandle<Assets.Textures.Texture> maskHold = null;
+        if (action.Mask != null && service != null)
+        {
+            (maskHold, string maskFailure) = AcquireMaskTexture(action, world);
+            if (maskFailure != null)
+            {
+                FailPlay(owner, maskFailure, playToken);
+                yield break;
+            }
+        }
+
+        CutsceneSteppedScreenFade fade = null;
+        try
+        {
+            if (service != null)
+            {
+                fade = new CutsceneSteppedScreenFade(service, action, steps, maskHold == null ? null : new ScreenTransitionMask(maskHold.Asset.Resource));
+                if (steps == 0)
+                {
+                    fade.Finish();
+                    yield break;
+                }
+
+                owner.AddSteppedScreenFade(fade);
+            }
+
+            for (int step = 1; step <= steps; step++)
+            {
+                fade?.PoseStep(step);
+                yield return null;
+            }
+        }
+        finally
+        {
+            owner.RemoveSteppedScreenFade(fade);
+            maskHold?.Dispose();
+        }
     }
 
     /// <summary>

@@ -62,6 +62,9 @@ public sealed class CutsceneDirector
 
     // The tints of render groups the play holds (ADR-0404 D7), one per group its TintGroup actions named.
     private readonly List<CutsceneGroupTint> _groupTints = [];
+
+    // The screen fades this director poses at its steps and that are not over (ADR-0398 D5).
+    private readonly List<CutsceneSteppedScreenFade> _steppedScreenFades = new(4);
     private bool _effectPhaseDone = true;
 
     public CutsceneDirector(World world)
@@ -731,13 +734,12 @@ public sealed class CutsceneDirector
     /// Why an action cannot run on a game-driven clock (ADR-0304 P4), or null when it can: its effect follows the world's
     /// time or the world's frames, which the director's steps do not drive. PlaySound, PlayMusic and StopMusic only start
     /// something at a step and are allowed; FadeMusic follows the steps of the director. PlayCameraTrack is allowed: the
-    /// director poses its track at each step (ADR-0352). StartCameraTrack is not: the track it starts outlives the cutscene.
+    /// director poses its track at each step (ADR-0352), and so is FadeScreen (ADR-0398). StartCameraTrack is not: the track it starts outlives the cutscene.
     /// </summary>
     internal static string GetWorldTimeReason(CutsceneActionData action) => action switch
     {
         MoveToCutsceneActionData => "the character motion system moves the entity on the world's updates",
         NavigateToCutsceneActionData => "the navigation agent moves the entity on the world's updates",
-        FadeScreenCutsceneActionData => "the screen effect service ramps the fade on the world's updates",
         PlayVideoCutsceneActionData => "a video plays on its own time",
         PlayVideoSpriteCutsceneActionData => "a video plays on its own time",
         StartVideoSpriteCutsceneActionData => "a video plays on its own time",
@@ -856,6 +858,7 @@ public sealed class CutsceneDirector
         EndCameraShots();
         StopPlayEffects(state);
         ReleaseGroupTints(state);
+        FinishSteppedScreenFades();
         _roleBindings.Clear();
         _playParameters.Clear();
         _rolePoses.Clear();
@@ -1369,6 +1372,24 @@ public sealed class CutsceneDirector
         tint = new CutsceneGroupTint(groups, group, groups.AddTint(group, color, 0f, _renderInterpolationClock), color);
         _groupTints.Add(tint);
         return true;
+    }
+
+    /// <summary>Keeps a screen fade until it is over, so that the end of the play can finish it (ADR-0398 D5).</summary>
+    internal void AddSteppedScreenFade(CutsceneSteppedScreenFade fade) => _steppedScreenFades.Add(fade);
+
+    /// <summary>Forgets a screen fade that is over, or that the end of its play already finished.</summary>
+    internal void RemoveSteppedScreenFade(CutsceneSteppedScreenFade fade) => _steppedScreenFades.Remove(fade);
+
+    // A screen fade the play did not finish shows its target at once, before a replacing play poses anything: the ramp of the
+    // world's director goes on to it in the same way.
+    private void FinishSteppedScreenFades()
+    {
+        for (int index = 0; index < _steppedScreenFades.Count; index++)
+        {
+            _steppedScreenFades[index].Finish();
+        }
+
+        _steppedScreenFades.Clear();
     }
 
     // The tints of the play that ends. The last step of a completed play on a render clock is still to be drawn: its tints wait

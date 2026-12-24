@@ -5,7 +5,7 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 ## 1. Fondu au pas
 
 - [x] ✅ 1.1 Reporter `PoseFade` avec ses trois surcharges : pleine vue, balayage, dégradé (design, décision 1). Validation : `ScreenEffectServicePoseTests` réécrits ; mêmes octets que `Update` à la même avancée ; bornes ; zéro allocation. Build runtime. Commit : `feat(rendering): pose a screen fade at a given progress`
-- [ ] ⏳ 1.2 Accepter `FadeScreen` sur l'horloge du jeu, avec la pose de la cible par `RaiseEnded` (design, décisions 1 et 2). Validation : `ManualClockScreenFadeTests` réécrits en secondes ; les trois formes ; durée nulle ; pas retenu ; plusieurs pas par image ; arrêt, échec, remplacement, `World.Clear`, libération du directeur ; image du dégradé rendue ; sans service ; zéro allocation. Build runtime et tests ciblés. Commit : `feat(cutscenes): step screen fades on a game-driven clock`
+- [x] ✅ 1.2 Accepter `FadeScreen` sur l'horloge du jeu, avec la pose de la cible par `RaiseEnded` (design, décisions 1 et 2). Validation : `ManualClockScreenFadeTests` réécrits en secondes ; les trois formes ; durée nulle ; pas retenu ; plusieurs pas par image ; arrêt, échec, remplacement, `World.Clear`, libération du directeur ; image du dégradé rendue ; sans service ; zéro allocation. Build runtime et tests ciblés. Commit : `feat(cutscenes): step screen fades on a game-driven clock`
 
 ## 2. Voiles
 
