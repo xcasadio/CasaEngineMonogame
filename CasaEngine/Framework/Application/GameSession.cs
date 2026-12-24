@@ -113,6 +113,7 @@ internal sealed class GameSession
             effect.ClearOverlayPicture();
             effect.Service.Clear();
             effect.Service.Layer = ScreenEffectLayer.BelowUI;
+            effect.Service.SortOrder = null;
         }
     }
 

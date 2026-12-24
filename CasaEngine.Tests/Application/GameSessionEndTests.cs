@@ -128,6 +128,7 @@ public class GameSessionEndTests
         game.SetWindowUI(new FirstScreenTests.StubUIViewRuntime(), new BackBufferSurface(new Rectangle(0, 0, 64, 64)));
         game.ScreenEffectComponent.Service.SetOverlay(1, 2, 3, SpriteBlendMode.Opaque);
         game.ScreenEffectComponent.Service.Layer = ScreenEffectLayer.AboveUI;
+        game.ScreenEffectComponent.Service.SortOrder = 500;
         game.FrozenFrameComponent.Service.RetainLastFrame = true;
         game.FrozenFrameComponent.Service.ShowBase();
         game.ScrollingLayerComponent.Service.SetTint(default(ScrollingTintDefinition));
@@ -151,6 +152,7 @@ public class GameSessionEndTests
         Assert.Null(game.WindowUI);
         Assert.False(game.ScreenEffectComponent.Service.Active);
         Assert.Equal(ScreenEffectLayer.BelowUI, game.ScreenEffectComponent.Service.Layer);
+        Assert.Null(game.ScreenEffectComponent.Service.SortOrder);
         Assert.False(game.FrozenFrameComponent.Service.RetainLastFrame);
         Assert.False(game.FrozenFrameComponent.Service.BaseVisible);
         Assert.Null(game.ScrollingLayerComponent.Service.Tint);
