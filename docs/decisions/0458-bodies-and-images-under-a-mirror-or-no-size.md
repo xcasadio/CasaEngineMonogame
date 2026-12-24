@@ -22,7 +22,7 @@ This replaces what [ADR-0432](0432-world-pose-follows-the-matrices.md) says of t
 
 - Under a mirroring parent, or with a mirrored animated sprite, volumes away from the sprite origin move to the side of the image.
 - An animated sprite whose mirror alternates keeps up to four sets of bodies per keyframe.
-- Limits. The bodies of animated sprites, collision components and tile maps keep the size they were built at, late or not. A paused animation takes a new mirror when it plays again. A parent mirror does not mirror the fixtures of a collision component, and the body of a turned collision component still turns without the mirror of its parents. The image of an animated sprite does not turn with its component, mirrored or not.
+- Limits. The bodies of animated sprites, collision components and tile maps keep the size they were built at, late or not. A paused animation takes a new mirror when it plays again. The collision component under a mirroring parent is taken by [ADR-0460](0460-a-mirroring-parent-mirrors-collision-fixtures.md). The image of an animated sprite does not turn with its component, mirrored or not.
 - Limit: a mirror set while a volume of an animated sprite is in contact replaces its body, so the contact ends and starts again (a second `OnHit` is possible; read in the code, the events were not measured).
 - Limit: the character controller sweeps with the fixture offset as authored. For a mirrored component with an offset fixture, the body is on one side and the sweep on the other.
 - A static sprite mirrored on X or Y and also on Z has a drawn matrix of positive determinant, which is that of a half turn: it is culled, as a tile map is.

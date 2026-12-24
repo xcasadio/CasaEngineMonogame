@@ -117,11 +117,16 @@ public static class SpriteCollisionHelper
         float signY, out Matrix orientation)
     {
         orientation = Matrix.Identity;
-        if (!HasMirroringParent(component))
-        {
-            return false;
-        }
+        return HasMirroringParent(component) && TryGetDrawnOrientation(in drawnWorld, signX, signY, out orientation);
+    }
 
+    /// <summary>
+    /// The proper rotation made of the axes of a drawn matrix, its mirrors taken back by <paramref name="signX"/> and
+    /// <paramref name="signY"/>. False when the matrix gives no plane: a flat axis.
+    /// </summary>
+    internal static bool TryGetDrawnOrientation(in Matrix drawnWorld, float signX, float signY, out Matrix orientation)
+    {
+        orientation = Matrix.Identity;
         var right = drawnWorld.Right * signX;
         var up = drawnWorld.Up * signY;
         if (right.LengthSquared() <= 0f || up.LengthSquared() <= 0f)
@@ -145,7 +150,23 @@ public static class SpriteCollisionHelper
         return true;
     }
 
-    private static bool HasMirroringParent(SceneComponent component)
+    /// <summary>For each axis, -1 when the scales of the spatial parents hold an odd number of negative values on it.</summary>
+    internal static Vector3 GetParentMirrorSigns(SceneComponent component)
+    {
+        var signs = Vector3.One;
+        for (var parent = component.SpatialParent; parent != null; parent = parent.SpatialParent)
+        {
+            signs *= GetMirrorSigns(parent.LocalScale);
+        }
+
+        return signs;
+    }
+
+    /// <summary>-1 on the axes of a negative scale, 1 on the others.</summary>
+    internal static Vector3 GetMirrorSigns(Vector3 scale)
+        => new(scale.X < 0f ? -1f : 1f, scale.Y < 0f ? -1f : 1f, scale.Z < 0f ? -1f : 1f);
+
+    internal static bool HasMirroringParent(SceneComponent component)
     {
         for (var parent = component.SpatialParent; parent != null; parent = parent.SpatialParent)
         {

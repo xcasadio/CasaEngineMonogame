@@ -201,7 +201,12 @@ public sealed class ChildEntityDynamicBodyTests
         rig.Run(20);
 
         Assert.True(Vector3.Distance(start, body.Pose.Translation) > 0.5f, "The body moved.");
-        AssertSamePose(body.Pose, body.Component);
+        // The body turns as the drawn matrix does (ADR-0460): its lines are those of the drawn box.
+        var drawn = body.Component.WorldMatrixWithScale;
+        var scene = body.Component.PhysicsWorldMatrix;
+        Assert.True(Vector3.Distance(body.Pose.Translation, scene.Translation) < 1e-3f);
+        Assert.Equal(1f, MathF.Abs(Vector3.Dot(body.Pose.Right, Vector3.Normalize(drawn.Right))), 3);
+        Assert.Equal(1f, MathF.Abs(Vector3.Dot(body.Pose.Up, Vector3.Normalize(drawn.Up))), 3);
     }
 
     // A parent of zero scale has no inverse: the position of the child is left as it is, without a value that is not finite.

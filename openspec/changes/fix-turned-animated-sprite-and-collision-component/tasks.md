@@ -1,0 +1,12 @@
+Branche `fix/turned-animated-sprite-and-collision-component` depuis `335a17128`. Accord de l'auteur du 2026-12-25.
+
+Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠️ Blocked
+
+## 1. Corrections
+
+- [ ] ⚠️ 1.1 Image d'un sprite animé tournée avec son composant. Bloqué, voir « Points ouverts » ; aucun code.
+- [x] ✅ 1.2 Corps d'un composant de collision sous un parent en miroir, ADR-0460, documents. Validation : 17 tests rouges avant.
+
+## Points ouverts
+
+- O1 (bloque 1.1). La branche non fusionnée `xcasadio/dbz-engine-union-main` (moteur utilisé par DBZ Legends) porte ADR-0467 (statut Proposed, 2026-12-23) : `SpriteOrientationMode` sur les deux composants de sprite, avec `Planar` par défaut pour le sprite animé (orientation du composant ignorée, rendu inchangé pour les projets existants) et `World` pour suivre la transformation. La correction demandée ferait tourner l'image par défaut, ce qui contredit ce défaut. Faut-il (a) intégrer ADR-0467 et ne rien corriger ici, `World` répondant au besoin ; (b) faire de `World` le défaut du sprite animé à l'intégration ; (c) faire tourner l'image dans main maintenant, et adapter ADR-0467 à la fusion ?
