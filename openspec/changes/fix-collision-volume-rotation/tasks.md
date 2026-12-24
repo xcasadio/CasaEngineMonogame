@@ -12,5 +12,6 @@ Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠�
 - [x] ✅ 1.6 Relecture indépendante : contour de débogage sous miroir (test rouge avant), tests de dessin à 30 degrés aux coins ordonnés, angle changé en jeu sous une échelle non uniforme, documents.
 - [x] ✅ 1.7 Contre-relecture : contacts conservés quand un angle change la taille d'un corps, taille sans dérive (tests rouges avant), portée du relevé.
 - [x] ✅ 1.8 Échelle nulle pendant qu'un angle change : le corps d'un sprite statique garde sa forme tant qu'un axe de la taille est nul, puis prend la bonne taille. Validation : 4 cas rouges avant (`ArgumentException` à chaque `Update`). La création d'un corps à échelle nulle levait déjà `ArgumentException` (`BepuShapeCache.ValidateScale`) : inchangée.
+  - Suite complète le 2026-12-24 sur `c723ddb4b` (`integration/collision-volume-rotation`), par groupes sous le chien de garde, graphiques compris : les deux solutions et `CasaEngine.Tests.csproj` à 0 erreur ; 18654 tests, 18654 réussis, 0 échec, 0 ignoré ; pic de 18 objets USER et 17 GDI, aucun arrêt, aucune relance. Le script sort en 1 pour le seul groupe `Diagnostics`, qui ne contient aucun test.
 
 ## Points ouverts
