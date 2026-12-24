@@ -339,6 +339,11 @@ Relecture de `ac43ebc09` par le coordinateur : neuf constats, vérifiés dans le
   - Validation : build.
   - Commit : `fix(editor): name both causes when a world cannot be opened`
   > Validation (2026-12-24) : textes seulement, aucun test ne les lit ; nouveaux textes non revus à l'écran. Builds jeu, éditeur et tests : 0 erreur avec MGUI 83f8ea3d. Tests ciblés (Plugins, Scripting, EditorRemote, ReflectedPropertyDescriptor) : 817/817.
+- [ ] ⏳ 7.19 Rouvrir le monde en attente quand le projet n'a rien à compiler, ou écrire le message pour ce cas : `File > Build Scripts` n'y mène à rien (dernière revue).
+  - Dépendances : fin de la suite complète, puis l'envoi de la branche ; signal du coordinateur.
+  - Fichiers : `CasaEngine.Editor/GameEditor.Plugins.cs` (`ShowOpenedWorldError`, `CanPlay`), tests.
+  - Validation : test neuf ; tests ciblés.
+  - Commit : `fix(editor): retry the waiting world when there is nothing to build`
 
 ## Points ouverts
 
