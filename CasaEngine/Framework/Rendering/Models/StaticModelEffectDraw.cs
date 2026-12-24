@@ -1,3 +1,4 @@
+using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Materials.Runtime;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -23,6 +24,8 @@ public sealed class StaticModelEffectDraw
     private Vector3 _colorMultiplier = Vector3.One;
     private Vector3 _colorIntensity = Vector3.One;
     private Vector3 _baseTintColor = Vector3.One;
+    private bool _disposedOverrideReported;
+    private Texture2D _textureOverride;
 
     /// <summary>The UV transform that draws the whole texture: scale 1, offset 0.</summary>
     public static readonly Vector4 IdentityUvTransform = new(1f, 1f, 0f, 0f);
@@ -84,9 +87,29 @@ public sealed class StaticModelEffectDraw
 
     /// <summary>
     /// The transform of the UV of every textured slot, scale in xy and offset in zw: the cell of an atlas a flipbook shows
-    /// (ADR-0384). <see cref="IdentityUvTransform"/> by default.
+    /// (ADR-0384) or the offset of a scrolling texture (ADR-0414). <see cref="IdentityUvTransform"/> by default.
     /// </summary>
     public Vector4 UvTransform { get; set; } = IdentityUvTransform;
+
+    /// <summary>
+    /// A texture produced by the running game that replaces the base texture of every slot of the model, an untextured slot
+    /// included, from the next draw on (ADR-0414); null, the default, draws the model with its own textures. The colour factor,
+    /// the sampler and the coordinates of the model are kept, and the texture is read in display colours as any base texture.
+    /// Whoever sets it owns it: it is neither copied nor disposed here, it must live as long as it is drawn, and it cannot be the
+    /// target being drawn. Once disposed, the model takes its own textures back and one warning is written.
+    /// </summary>
+    public Texture2D TextureOverride
+    {
+        get => _textureOverride;
+        set
+        {
+            if (!ReferenceEquals(_textureOverride, value))
+            {
+                _textureOverride = value;
+                _disposedOverrideReported = false;
+            }
+        }
+    }
 
     /// <summary>
     /// The drawn state of the effect element this draw belongs to, when the element is drawn at the render time of a clock
@@ -133,6 +156,19 @@ public sealed class StaticModelEffectDraw
                 texture = null;
                 factor = Color.White;
                 break;
+        }
+
+        if (_textureOverride != null)
+        {
+            if (!_textureOverride.IsDisposed)
+            {
+                texture = _textureOverride;
+            }
+            else if (!_disposedOverrideReported)
+            {
+                _disposedOverrideReported = true;
+                Logs.WriteWarning("The texture override of an effect draw was disposed while the model is still drawn: the model takes its own textures back.");
+            }
         }
 
         StaticModelEffectDrawValues values = RenderState != null && RenderState.TryGetDrawnValues(out var drawn) ? drawn : LogicValues;

@@ -9,7 +9,7 @@
 
 ## 2. Texture d'exécution
 
-- [ ] ⏳ 2.1 Ajouter `StaticModelEffectDraw.TextureOverride`. Validation : tous les emplacements, emplacement sans texture, changement pendant la vie, retour à nul, texture libérée, fin de l'effet sans libération ; aucune allocation par dessin. Build runtime et tests ciblés.
+- [x] ✅ 2.1 Ajouter `StaticModelEffectDraw.TextureOverride`. Validation : tous les emplacements, emplacement sans texture, changement pendant la vie, retour à nul, texture libérée, fin de l'effet sans libération ; aucune allocation par dessin. Build runtime et tests ciblés. **Fait :** Validé : `~StaticModelEffect` 58/58 (dessin réel compris).
 
 ## 3. Éditeur
 
