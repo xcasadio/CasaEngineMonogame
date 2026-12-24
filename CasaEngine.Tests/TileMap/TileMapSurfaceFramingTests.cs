@@ -74,6 +74,23 @@ public class TileMapSurfaceFramingTests
         Assert.Equal(92, height);
     }
 
+    [Theory]
+    // A quarter turn about Z shows the Y axis of the map across the surface: each side keeps one texel per map pixel.
+    [InlineData(4f, 1f, 32, 32)]
+    [InlineData(1f, 4f, 32, 32)]
+    [InlineData(0.25f, 3f, 32, 32)]
+    public void TheTargetOfAQuarterTurnedMap_KeepsTheResolutionOfItsPixels(float scaleX, float scaleY, int expectedWidth,
+        int expectedHeight)
+    {
+        var (component, _) = TileMapMirroredHalfTurnTests.CreateMap();
+        component.LocalScale = new Vector3(scaleX, scaleY, 1f);
+        component.LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathHelper.PiOver2);
+
+        Assert.True(TileMapSurfaceComponent.TryGetSurfaceSize(component, 1, out var width, out var height));
+
+        Assert.Equal((expectedWidth, expectedHeight), (width, height));
+    }
+
     [Fact]
     public void AMapWithoutRotation_KeepsTheTargetOfItsPixels()
     {

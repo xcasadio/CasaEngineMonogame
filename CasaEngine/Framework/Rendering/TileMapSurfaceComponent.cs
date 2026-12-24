@@ -287,8 +287,14 @@ public sealed class TileMapSurfaceComponent : IDisposable
         var world = tileMap.WorldMatrixWithScale;
         if (TryGetTurnedMapBounds(in world, mapPixelWidth, mapPixelHeight, out var min, out var max))
         {
-            mapPixelWidth = Math.Max(1, (int)MathF.Ceiling((max.X - min.X) / world.Right.Length() - SizeRounding));
-            mapPixelHeight = Math.Max(1, (int)MathF.Ceiling((max.Y - min.Y) / world.Up.Length() - SizeRounding));
+            var right = world.Right;
+            var up = world.Up;
+            var rightScale = right.Length();
+            var upScale = up.Length();
+            var scaleAcross = ScaleSeenAlong(right.X, rightScale, up.X, upScale);
+            var scaleDown = ScaleSeenAlong(right.Y, rightScale, up.Y, upScale);
+            mapPixelWidth = Math.Max(1, (int)MathF.Ceiling((max.X - min.X) / scaleAcross - SizeRounding));
+            mapPixelHeight = Math.Max(1, (int)MathF.Ceiling((max.Y - min.Y) / scaleDown - SizeRounding));
         }
 
         var zoomedWidth = (long)mapPixelWidth * Math.Max(1, zoom);
@@ -306,6 +312,18 @@ public sealed class TileMapSurfaceComponent : IDisposable
         width = (int)Math.Clamp(zoomedWidth, 1, MaximumSurfaceSize);
         height = (int)Math.Clamp(zoomedHeight, 1, MaximumSurfaceSize);
         return true;
+    }
+
+    /// <summary>
+    /// The scale of the map as seen along one world axis: that of the local axis lying along it, or a mix of both, weighted
+    /// by how much each does. <paramref name="x"/> and <paramref name="y"/> are the components on that world axis of the
+    /// local axes, whose lengths are their scales.
+    /// </summary>
+    private static float ScaleSeenAlong(float x, float xScale, float y, float yScale)
+    {
+        var xShare = x / xScale;
+        var yShare = y / yScale;
+        return MathF.Sqrt((x * x + y * y) / (xShare * xShare + yShare * yShare));
     }
 
     /// <summary>
