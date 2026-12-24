@@ -293,6 +293,29 @@ public sealed class UIScreenSaveWorldAttachmentTests : IDisposable
     }
 
     [Theory]
+    // Two entries without an element are not one element named twice.
+    [InlineData("[ {}, {} ]", false)]
+    // The entry that would be kept is malformed: removing the other would not make the file readable.
+    [InlineData("[ { \"element\": \"Badge\", \"pivot\": 7 }, { \"element\": \"Badge\" } ]", true)]
+    public void EntriesThatCannotBeRepaired_DoNotKeepTheXamlFromBeingSaved_AndStayInTheFile(string entries, bool isRepeated)
+    {
+        Load();
+        var broken = Parse(File.ReadAllText(_assetPath));
+        broken["world_attachments"] = JArray.Parse(entries);
+        File.WriteAllText(_assetPath, broken.ToString());
+        byte[] before = File.ReadAllBytes(_assetPath);
+        var logger = Record();
+        LoadFromDisk();
+
+        _panel.CurrentDocument!.Root!.SetProperty("Width", "210");
+        Assert.True(_panel.TrySaveDocument(out string error), error);
+
+        Assert.Contains("210", File.ReadAllText(_xamlPath));
+        Assert.Equal(before, File.ReadAllBytes(_assetPath));
+        Assert.Equal(isRepeated, logger.Warnings.Any(warning => warning.Contains(_assetPath) && warning.Contains("twice")));
+    }
+
+    [Theory]
     [InlineData("\"theme_name\": \"\"", "\"theme_name\": [ 1 ]", "'theme_name'")]
     [InlineData("\"name\": \"Hud\",", "", "'name'")]
     [InlineData("\"pivot\": [", "\"pivot\": [ 7, ", "world_attachments[0].pivot")]

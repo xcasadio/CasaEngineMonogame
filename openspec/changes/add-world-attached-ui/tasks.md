@@ -66,6 +66,9 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 - [x] ✅ 7.1 V1 : une entrée répétée retirée par un enregistrement est annoncée, aussi quand elle vient d'une version externe acceptée.
   - Résultat (2026-12-24) : avertissement au journal et ligne d'état à l'écriture du `.uiscreen`. 1 test échouait avant la correction.
 
+- [x] ✅ 7.2 V2 : des entrées répétées qu'on ne peut pas réparer n'empêchent plus d'enregistrer le XAML, et restent dans le fichier.
+  - Résultat (2026-12-24) : le `.uiscreen` n'est réécrit pour les doublons que si cela le rend lisible ; deux entrées sans `element` ne comptent plus pour un doublon. 2 tests échouaient avant la correction.
+
 ## Workflow follow-up
 
 - Recette de l'auteur : démo, aperçu et inspecteur. Recette du 2026-12-24 acceptée par le coordinateur sur captures, à revoir par l'auteur.
