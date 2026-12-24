@@ -36,9 +36,12 @@ internal static class EntityGroundSurface
             return null;
         }
 
-        var up = field is TriangleMeshCollisionField triangleField
-            ? triangleField.Up
-            : world.PhysicsWorld?.SpacePolicy?.Up ?? Vector3.Up;
+        var up = field switch
+        {
+            TriangleMeshCollisionField triangleField => triangleField.Up,
+            HeightGridCollisionField heightGrid => heightGrid.Up,
+            _ => world.PhysicsWorld?.SpacePolicy?.Up ?? Vector3.Up,
+        };
         var origin = root.WorldMatrixNoScale.Translation + (up * ProbeMargin);
         return field.TrySampleGround(origin, MaxDropDistance + ProbeMargin, out var sample) ? sample.SurfaceTag : null;
     }

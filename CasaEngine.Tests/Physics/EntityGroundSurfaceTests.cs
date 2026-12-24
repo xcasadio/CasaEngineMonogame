@@ -122,6 +122,21 @@ public sealed class EntityGroundSurfaceTests
     }
 
     [Fact]
+    public void AnEntityWithoutController_OnAZUpHeightGrid_IsSampledAlongTheUpAxisOfTheGrid()
+    {
+        // A Z-up grid of two cells, "wood" then "grass" along X, in a world whose up axis is the default one, not Z. The root
+        // is just under the surface of the grid (by less than the probe margin): only a probe raised along Z finds the ground.
+        var grid = new HeightGridCollisionField(Vector3.Zero, 4f, 2, 1, new[] { 0f, 0f }, surfaceTags: new[] { Wood, Grass }, up: Vector3.UnitZ);
+        var world = new World { CollisionField = grid };
+        var entity = CreateEntity(world, new Vector3(1f, 2f, -EntityGroundSurface.ProbeMargin / 2f));
+
+        Assert.Equal(Wood, EntityGroundSurface.GetSurfaceTag(entity));
+
+        entity.RootComponent!.Position = new Vector3(5f, 2f, -EntityGroundSurface.ProbeMargin / 2f);
+        Assert.Equal(Grass, EntityGroundSurface.GetSurfaceTag(entity));
+    }
+
+    [Fact]
     public void AnEntityWithoutController_FarAboveTheField_GivesNoTag()
     {
         var world = new World { CollisionField = TaggedField() };
