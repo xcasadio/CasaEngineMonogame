@@ -1569,6 +1569,13 @@ public partial class GameEditor : Game, IObservableUpdate
 
         try
         {
+            if (_firstWorldToOpen != null && _editorRuntime != null)
+            {
+                // The project was opened in this frame. The session would load its world outside OpenFirstWorld, which would then
+                // take an exception of the game for a world that does not open.
+                OpenFirstWorld(() => _editorRuntime.GameManager.UpdateWorld(new GameTime()));
+            }
+
             if (!_handleEditing.TryStartPlay(
                     EnsureScriptsUpToDateForPlay,
                     () => TryPersistWorld(() => PlayModeService.TryStartPlay(options), error => ShowWorldPersistenceError("Play Mode", error))))
@@ -1670,12 +1677,14 @@ public partial class GameEditor : Game, IObservableUpdate
     }
 
     /// <summary>The frame that loads the first world of the project: code that cannot open it must not close the editor.</summary>
-    private void UpdateHostWithFirstWorld(GameTime gameTime)
+    private void UpdateHostWithFirstWorld(GameTime gameTime) => OpenFirstWorld(() => _editorRuntime.UpdateHost(gameTime));
+
+    private void OpenFirstWorld(Action open)
     {
         var fileName = _firstWorldToOpen;
         _firstWorldToOpen = null;
         var worldError = _reloadedWorld.TryOpen(
-            fileName, _editorRuntime.GameManager.CurrentWorld, () => _editorRuntime.UpdateHost(gameTime), ShowEmptyWorld);
+            fileName, _editorRuntime.GameManager.CurrentWorld, open, ShowEmptyWorld);
         if (worldError != null)
         {
             ShowOpenedWorldError(fileName, worldError);
