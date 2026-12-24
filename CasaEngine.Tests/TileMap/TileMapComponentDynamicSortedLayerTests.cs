@@ -215,6 +215,23 @@ public class TileMapComponentDynamicSortedLayerTests
         Assert.Equal(0f + 0f, tiles[0].LastZ);
     }
 
+    [Theory]
+    [InlineData(-1f, 1f)]
+    [InlineData(1f, -1f)]
+    public void AMirroredMap_SubmitsItsDynamicSortLayerWithKeys(float scaleX, float scaleY)
+    {
+        var customProperties = new JObject { ["depth.role"] = "Ground", ["depth.ySort"] = "true" };
+        var (component, _, tiles, spriteRendererComponent) = CreateComponent(translationZ: 5f, customProperties);
+        component.LocalScale = new Vector3(scaleX, scaleY, 1f);
+
+        component.Draw(0f);
+
+        Assert.True(float.IsNaN(tiles[0].LastZ));
+        var spriteDatas = GetSpriteDatas(spriteRendererComponent);
+        Assert.Equal(MapSize * MapSize, spriteDatas.Count);
+        Assert.All(spriteDatas, entry => Assert.True((bool)GetField(entry, "HasSortKey")));
+    }
+
     [Fact]
     public void DynamicSortLayer_TileOrdersAgainstADirectlyKeyedSprite_ByTheSameContract()
     {

@@ -107,7 +107,7 @@ The sprites queued here are drawn when the sprite renderer is flushed for the vi
 
 Paths that draw or flush outside that order:
 
-- Rotated map (`IsAxisAlignedWorldMatrix` false): `DrawWithWorldMatrix` culls chunk by chunk against the frustum, draws every layer through its world matrix, does not draw the overlay, and draws a dynamically sorted layer flat (warning once per layer, `_warnedDynamicSortRotatedLayers`).
+- Rotated map (`IsAxisAlignedWorldMatrix` false): `DrawWithWorldMatrix` culls chunk by chunk against the frustum, draws every layer through its world matrix, draws the overlay and the dynamically sorted layers from position and signed scale when the matrix has no rotation; with a rotation it does not draw the overlay, and draws a dynamically sorted layer flat (warning once per layer, `_warnedDynamicSortRotatedLayers`).
 - Offscreen surface: `RenderPipeline.Render` calls `world.DrawTileMapSurfacesToTextures()` for each distinct world before the views. `TileMapSurfaceComponent.DrawToTexture` installs an orthographic `RenderFrame` with `World.SetCurrentRenderFrame`, binds its target (inside a `GraphicsStateGuard`), clears it, calls `TileMapComponent.DrawTileMap()` directly, then `SpriteRendererComponent.Flush` so the queues are empty again, and restores the previous frame.
 - `SkipMainPassDraw` makes `Draw` return at once, so a routed map is drawn only by its surface; the counters then describe the surface pass.
 

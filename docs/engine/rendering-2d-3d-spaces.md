@@ -199,7 +199,7 @@ and the like, autotile refresh in `Update`, `InitializeWithWorld`).
 > turn), the orthographic frame is built from its translation and diagonal and the texture has the size of the map. For a
 > turned map the frame is the box of its four corners and the texture takes the size of that box, in map pixels.
 > A map seen edge on (laid on the ground, for example) has a flat box and leaves the texture empty. A map with a rotation
-> or an axis against the world takes the rotation path in the pass, which does not draw sorted overlay tiles.
+> or an axis against the world takes the world matrix path in the pass, which draws sorted overlay tiles only for a map without rotation.
 
 The consumer must set `SamplerState.PointClamp` on its material: the surface exposes only the
 texture, the sampling policy belongs to the material.

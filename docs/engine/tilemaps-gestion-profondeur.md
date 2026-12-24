@@ -197,7 +197,7 @@ A layer whose role does not keep chunking (`YSortedSource`) without dynamic sort
 
 An auto tile in such a layer makes `DrawDynamicSortedLayerTiles` call `AutoTile.GetCurrentSourceRectangle`, which throws `NotSupportedException` at every draw (D3, see [Limitations in tilemaps.md](tilemaps.md#limitations) and [the review](../audits/retrodoc-review-tilemaps.md)).
 
-On the rotated path `DrawWithWorldMatrix` (rotation applied), such a layer draws flat through the chunked path, with a single warning per layer: the `Texture2D`-keyed `DrawSprite` overload that the component uses does not accept a world transform.
+On a map with a rotation (`DrawWithWorldMatrix`; a mirrored map without rotation is sorted as usual), such a layer draws flat through the chunked path, with a single warning per layer: the `Texture2D`-keyed `DrawSprite` overload that the component uses does not accept a world transform.
 
 ---
 
@@ -210,7 +210,7 @@ Key points:
 - **Runtime only**: never written by `TileMapComponent.Load` nor by `EditorEntityJsonSerializer`; emptied at each `InitializeWithWorld`. `AddSortedOverlayTile` throws `ArgumentException` for an empty tile reference.
 - **Z policy**: each tile is submitted at the world Z of the component (`translation.Z`), never at the `zOffset` of a layer. All sorted participants (overlay, dynamically sorted layers, Y-sorted sprites) share this coplanar Z, so that the `LessEqual` depth test can never win against the order of the key.
 - **Render path**: each tile goes through `SpriteRendererComponent.DrawSprite(..., in RenderSortKey2D, ...)`, reusing the tileset/texture resolution; animated tiles are cached by reference.
-- **Culling**: reuses the visible tile range of the axis-aligned path. The path with rotation (`DrawWithWorldMatrix`) does not draw the overlay.
+- **Culling**: reuses the visible tile range of the axis-aligned path. The world matrix path (`DrawWithWorldMatrix`) draws the overlay of a map without rotation (mirrored, half turned), over its whole range, and not the overlay of a rotated map.
 
 ---
 

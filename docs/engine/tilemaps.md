@@ -202,7 +202,7 @@ The editor opens a `.tileMap` asset in a document and reads it only: its inspect
 - `ChunkTileSize` is read when the chunks are built, at initialisation. Set it before the component is initialised (see Limitations, D19).
 - Collision bodies exist only while the component is enabled in a world with a physics world.
 - `TileMapSurfaceComponent` frames a map whose world matrix has no rotation (axis-aligned, mirrored or half turned) from its axes, and a turned map on the box of its corners; a map seen edge on leaves its texture empty.
-- A map with a rotation takes the slower path through the world matrix: sorted overlay tiles are not drawn there, and dynamically sorted layers are drawn flat with a warning logged once per layer.
+- A map with a rotation, or with an axis against the world, takes the slower path through the world matrix. With a rotation, sorted overlay tiles are not drawn there, and dynamically sorted layers are drawn flat with a warning logged once per layer.
 
 ## Limitations
 

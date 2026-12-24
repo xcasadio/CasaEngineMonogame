@@ -550,9 +550,9 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
 
     /// <summary>
     /// Draws every tile queued in the runtime sorted overlay (see <see cref="AddSortedOverlayTile"/>)
-    /// through the keyed sprite path. Only reachable from the axis-aligned draw path: overlay tiles are
-    /// meant for standard 2D top-down tile maps, the case the sorted-tile-vs-entity interleaving problem
-    /// targets, so the rotated <see cref="DrawWithWorldMatrix"/> path does not draw them.
+    /// through the keyed sprite path: overlay tiles are meant for standard 2D top-down tile maps, the case the
+    /// sorted-tile-vs-entity interleaving problem targets. <see cref="DrawWithWorldMatrix"/> draws them for a map
+    /// without rotation, such as a mirrored one; a rotated map does not show them.
     /// </summary>
     private void DrawSortedOverlayTiles(
         float mapPosX,
@@ -629,8 +629,8 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
     /// <c>LessEqual</c> depth test never overrides the <see cref="RenderSortKey2D"/> ordering (see
     /// <see cref="DrawSortedOverlayTiles"/>'s own Z policy note).
     ///
-    /// Axis-aligned path only: <see cref="DrawWithWorldMatrix"/> draws such a layer flat instead and
-    /// warns once, since no keyed <c>DrawSprite</c> overload accepts a world transform.
+    /// For a map without rotation only: <see cref="DrawWithWorldMatrix"/> draws such a layer of a rotated map flat
+    /// and warns once, since no keyed <c>DrawSprite</c> overload accepts a world transform.
     /// </summary>
     private void DrawDynamicSortedLayerTiles(
         TileMapLayer layer,
@@ -784,11 +784,24 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
             cullingFrustum = _cullingFrustum;
         }
 
+        // A map without rotation whose axes go against the world has a position and a signed scale, which the keyed
+        // sprite draws of the sorted layers and of the overlay take.
+        var isDiagonal = IsDiagonalWorldMatrix(in worldMatrix);
+        var translation = worldMatrix.Translation;
+        var scale = new Vector2(worldMatrix.M11, worldMatrix.M22);
+
         for (var layerIndex = 0; layerIndex < Layers.Count; layerIndex++)
         {
             var layer = Layers[layerIndex];
             if (!layer.TileMapLayerData.Depth.ShouldRenderTiles)
             {
+                continue;
+            }
+
+            if (isDiagonal && layer.TileMapLayerData.Depth.UsesDynamicSort)
+            {
+                DrawDynamicSortedLayerTiles(layer, translation.X, translation.Y, tileWidth * scale.X, tileHeight * scale.Y,
+                    translation.Z, scale, 0, mapWidth - 1, 0, mapHeight - 1);
                 continue;
             }
 
@@ -855,6 +868,12 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
 
                 chunk.MarkVisualClean();
             }
+        }
+
+        if (isDiagonal)
+        {
+            DrawSortedOverlayTiles(translation.X, translation.Y, tileWidth * scale.X, tileHeight * scale.Y, translation.Z, scale,
+                0, mapWidth - 1, 0, mapHeight - 1);
         }
     }
 
