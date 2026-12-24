@@ -116,7 +116,9 @@ public class ColorPipelineShaderCoverageTests
         Assert.DoesNotContain("vout.Diffuse.rgb = vin.Color.rgb;", source);
         Assert.Equal(6, CountOccurrences(source, "vout.Diffuse *= DecodeColor4(vin.Color);"));
         // Pixel lighting, textured pixel lighting and the normal map vertex shader with vertex colours (ADR-0299).
-        Assert.Equal(3, CountOccurrences(source, "vout.Diffuse.rgb = DecodeColor(vin.Color.rgb);"));
+        // The tint of the render group comes first, on the display colour (ADR-0404).
+        Assert.Equal(3, CountOccurrences(source, "vout.Diffuse.rgb = TintedVertexDiffuse(vin.Color.rgb);"));
+        Assert.Contains("return DecodeColor(ApplyGroupTint(vertexColor));", source);
     }
 
     [Fact]
@@ -181,8 +183,9 @@ public class ColorPipelineShaderCoverageTests
     {
         string source = LoadShaderSource("UnlitTexture.fx");
 
-        Assert.Contains("DecodeColor4(SAMPLE_TEXTURE(Texture, input.TexCoord) * TintColor)", source);
-        Assert.Contains("DecodeColor(TintColor.rgb)", source);
+        // The tint of the render group comes first, on the display colour (ADR-0404).
+        Assert.Contains("DecodeColor4(SAMPLE_TEXTURE(Texture, input.TexCoord) * float4(ApplyGroupTint(TintColor.rgb), TintColor.a))", source);
+        Assert.Contains("DecodeColor(ApplyGroupTint(TintColor.rgb))", source);
     }
 
     [Theory]

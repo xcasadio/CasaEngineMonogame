@@ -107,6 +107,57 @@ public sealed class RenderGroupTintGpuTests
         });
     }
 
+    public static IEnumerable<object[]> PbrVariants() =>
+        from queue in new[] { RenderQueue.Opaque, RenderQueue.AlphaTest, RenderQueue.Transparent }
+        from normalMap in new[] { false, true }
+        from textured in new[] { false, true }
+        select new object[] { queue, normalMap, textured };
+
+    [GpuTheory]
+    [MemberData(nameof(PbrVariants))]
+    public void APbrMesh_GoesTowardsTheTint_AndKeepsItsAddedLight(RenderQueue queue, bool normalMap, bool textured)
+    {
+        Run(scene =>
+        {
+            // A dielectric under a flat ambient and a lamp: the diffuse light multiplies the base colour, the specular one is added.
+            var material = new LitPbrMaterial
+            {
+                BaseColor = new Color(230, 180, 128), BaseColorTexture = textured ? scene.Texture : null, NormalTexture = normalMap ? scene.FlatNormal : null,
+                Metallic = 0f, Roughness = 0.6f, EmissiveColor = new Vector3(0.1f, 0.2f, 0.05f), Queue = queue, RasterizerState = RasterizerState.CullNone,
+            };
+            if (queue == RenderQueue.Transparent)
+            {
+                material.BlendState = BlendState.AlphaBlend;
+                material.DepthStencilState = DepthStencilState.DepthRead;
+            }
+
+            Vector3 texel = textured ? Texel.ToVector3() : Vector3.One;
+            foreach (Color? vertex in new Color?[] { null, Tint })
+            {
+                foreach (object[] row in Tints())
+                {
+                    var tint = new RenderGroupTint((Vector3)row[0], (float)row[1]);
+                    foreach (bool linear in new[] { false, true })
+                    {
+                        Vector4 Draw(RenderGroupTint drawn)
+                        {
+                            var lighting = new LightingContext { AmbientColor = new Vector3(0.5f) };
+                            lighting.AddDirectionalLight(new CasaEngine.Framework.Rendering.DirectionalLight(-Vector3.UnitZ, new Vector3(0.4f), new Vector3(0.4f), castShadows: false));
+                            return scene.Draw(material, drawn, linear, tangents: normalMap, vertexColor: vertex, lighting: lighting);
+                        }
+
+                        Vector3 added = Rgb(Draw(Black));
+                        Vector3 light = (Rgb(Draw(new RenderGroupTint(Vector3.One, 1f))) - added) / Decode(texel, linear);
+                        Vector3 modulation = Vector3.Lerp(material.BaseColor.ToVector3() * (vertex?.ToVector3() ?? Vector3.One), tint.Color, tint.Amount);
+                        Assert.True(added.Y > Decode(material.EmissiveColor, linear).Y, $"the emission and the specular light stay ({added})");
+                        Assert.True(light.X > 0.1f, $"the light is measured ({light})");
+                        AssertColor(Decode(texel * modulation, linear) * light + added, Draw(tint), $"{tint}, linear {linear}, vertex {vertex}");
+                    }
+                }
+            }
+        });
+    }
+
     [GpuFact]
     public void ATintOfNoAmount_AndTheDrawAfterATintedOne_AreTheUntintedPicture_BitForBit()
     {
