@@ -36,7 +36,8 @@ Builds : `dotnet build -m:4` de `CasaEngine.MonoGame.sln` et de `CasaEngine.Edit
 
 ## 4. Fin
 
-- [ ] ⏳ 4.1 Lancer les deux builds, les tests ciblés des effets et de leur éditeur, puis `openspec validate --all --strict`. Relire le diff complet. Validation : sorties notées ici.
+- [x] ✅ 4.1 Lancer les deux builds, les tests ciblés des effets et de leur éditeur, puis `openspec validate --all --strict`. Relire le diff complet. Validation : sorties notées ici.
+  - **Fait le 2026-12-24.** Les deux solutions et `CasaEngine.Tests` construites, 0 erreur. Tests des effets, de leur éditeur et du dessin : 742 réussis sur 743 ; l'échec venait du test (`base` manquait à son élément `trail`), corrigé, puis relancé avec les classes de format : 60 réussis sur 60. `openspec validate add-effect-mesh-uv-tracks --strict` : valide. `openspec validate --all --strict` signale 6 éléments, aucun de ce changement. Diff relu en entier. Suite complète : sur la branche commune.
 
 ## Points ouverts
 
