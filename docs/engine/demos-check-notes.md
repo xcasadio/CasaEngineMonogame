@@ -283,6 +283,7 @@ The effects below, of `Projects/SkinnedAnimationSample`, are written by one scri
 
 - **BackgroundSky** ([ADR-0415](../decisions/0415-effect-meshes-draw-in-the-background-layer.md)), camera `0,1.2,-4,0,1.1,4`: a dusk sky fades in over the background of the view in 9 steps, then a tunnel of light opens in front of it from step 15 and turns; both stay behind the soldier and the ground, although the wall of the tunnel is nearer than they are. The tunnel fades out by step 54, the sky by step 57.
 - **TextureFlow** ([ADR-0414](../decisions/0414-effect-meshes-animate-their-texture-coordinates-and-take-a-run-time-texture.md)), camera `0,1.5,-3.6,0,1.1,0`: two panels beside the soldier whose arrows go up. On the panel at +X they move by the same distance at every step, 4/30 of a tile; on the panel at −X they start still and end twice as fast. Both have gone up by four tiles at the end.
+- **MorphShapes** ([ADR-0410](../decisions/0410-effect-meshes-play-morph-targets-read-from-gltf.md)), camera `0,2.2,-4.2,0,0.8,0`: at +X a disc is a star at step 6, held to step 12, a square at step 18, held to step 24, a clover at step 30, held to the end. Around the soldier a grid waves and loops every second without a jump. At −X a crystal stays whole for 12 steps, then its faces fly apart while they turn to a clear orange; the smaller one below, the same model, starts at step 9 and plays twice as fast.
 
 ### Catalogued dissolve
 

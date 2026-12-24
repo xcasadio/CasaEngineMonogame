@@ -34,6 +34,7 @@ This page describes what the code contains. The usage is in [the engine guide](.
 | Type | Duty |
 | --- | --- |
 | `StaticModel`, `StaticModelNode`, `StaticModelMesh`, `SubMesh` (`Rendering/Models/`) | The data of a `.staticModel`, its load from JSON, the creation of GPU buffers (`StaticModelMesh.Initialize`), the once-only initialisation (`StaticModel.Initialize`). |
+| `StaticMorphTarget`, `StaticMorphClip`, `StaticMorphJsonSerializer`, `StaticMorphSampler`, `StaticMorphBlender`, `StaticMorphMeshInstance` | The morph targets and clips of a `.staticModel`, their JSON, the weights at a time, the blend on the CPU, and the vertex buffer of one mesh for one effect element ([ADR-0410](../decisions/0410-effect-meshes-play-morph-targets-read-from-gltf.md)). |
 | `StaticModelMaterialSlots`, `StaticModelMaterialSlot` | Naming and indexing of the material slots, the match between an override and a slot (`FindMatchingOverride`), the orphan overrides (`FindOrphanOverrides`). |
 | `StaticModelMaterialResolver` | The material of a mesh or sub-mesh: material asset, then fallback texture, then magenta "[Missing Material]". |
 | `StaticModelMaterialOverrideResolver` (internal) | The materials and property blocks of the overrides of a component, per slot index. |
@@ -132,7 +133,7 @@ No threading found in the model types, the readers, the components or the two re
 
 ## Serialization
 
-- `.staticModel`: written by `EditorAssetJsonSerializer.SaveStaticModel`, `SaveStaticModelNode`, `SaveStaticModelMesh` and `SaveSubMesh`; read by `StaticModel.Load`, `StaticModelNode.Load`, `StaticModelMesh.Load` and `SubMesh.Load`. The keys are in [the engine guide](../engine/models.md). Optional blocks (`material_asset_id`, `sub_meshes`, `tangents`, `colors`) are written only when not empty.
+- `.staticModel`: written by `EditorAssetJsonSerializer.SaveStaticModel`, `SaveStaticModelNode`, `SaveStaticModelMesh` and `SaveSubMesh`; read by `StaticModel.Load`, `StaticModelNode.Load`, `StaticModelMesh.Load` and `SubMesh.Load`. The keys are in [the engine guide](../engine/models.md). Optional blocks (`material_asset_id`, `sub_meshes`, `tangents`, `colors`, `morph`, `morph_weights`, `morph_clips`) are written only when not empty.
 - `.model`: `SkinnedMeshAssetJsonSerializer.Save` and `Load`; the older key `rigged_model_asset_id` is still read when `geometry_asset_id` is missing.
 - Components: `EditorEntityJsonSerializer` writes `static_model_asset_id`, `cast_shadows`, `receive_shadows` and `material_slot_overrides` for a `StaticModelComponent` (the generated children are skipped), and `skinned_mesh_id`, `cast_shadows`, `receive_shadows` for a `SkinnedMeshComponent`. `SkinnedMeshComponent.Load` also reads `skinning_mode_selection`, which nothing writes (D16 of [the review](../audits/retrodoc-review-models.md)). The root motion mode of the component is neither read nor written, so a reloaded component starts in `Observe` (D17, an open question of [the review](../audits/retrodoc-review-models.md)).
 - A malformed value in a model file raises a bare `FormatException`, or, for a missing key, an `ArgumentNullException` or a `NullReferenceException`, that does not name the mesh or the key: see [the review](../audits/retrodoc-review-models.md) (D7) and [the assets review](../audits/retrodoc-review-assets.md) (D1, D15).
