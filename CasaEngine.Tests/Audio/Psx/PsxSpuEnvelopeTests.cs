@@ -456,6 +456,49 @@ public partial class PsxSpuTests
         Assert.All(moves.Zip(moves.Skip(1), (a, b) => b - a), gap => Assert.InRange(gap, 1, longest));
     }
 
+    // A driver may write the clock at each of its ticks: the same clock written again changes nothing.
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(3, 1)]
+    [InlineData(12, 2)]
+    public void Noise_WritingTheSameClockAgainChangesNothing(int shift, int step)
+    {
+        const int blockFrames = 441;
+        var once = new PsxSpu(Tables());
+        var again = new PsxSpu(Tables());
+        once.SetNoiseClock(shift, step);
+        var buffer = new short[blockFrames * 2];
+        var levels = new HashSet<int>();
+        for (var block = 0; block < 200; block++)
+        {
+            again.SetNoiseClock(shift, step);
+            once.Render(buffer, blockFrames);
+            again.Render(buffer, blockFrames);
+            Assert.Equal(once.GetNoiseLevel(), again.GetNoiseLevel());
+            levels.Add(once.GetNoiseLevel());
+        }
+
+        Assert.True(levels.Count > 2);
+    }
+
+    // The place in the period counts the frames since the start, whatever clocks ran: after a fast clock, a slow one moves
+    // the level at the frames where it would have moved it had it always run. The levels themselves differ.
+    [Fact]
+    public void Noise_TheSlowClockAfterAFastOneKeepsThePlaceOfTheFramesSinceTheStart()
+    {
+        const int framesBefore = 1001; // 489 in the slow period of 512, 9 in the fast one of 16
+        var buffer = new short[framesBefore * 2];
+        var changed = new PsxSpu(Tables());
+        changed.SetNoiseClock(13, 3);
+        changed.Render(buffer, framesBefore);
+        changed.SetNoiseClock(8, 1);
+        var always = new PsxSpu(Tables());
+        always.SetNoiseClock(8, 1);
+        always.Render(buffer, framesBefore);
+
+        Assert.Equal(NoiseMoves(always, 4 * 512), NoiseMoves(changed, 4 * 512));
+    }
+
     [Fact]
     public void Noise_AFixedClockKeepsTheTimerOfThePseudoCode()
     {
