@@ -23,5 +23,5 @@ Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠�
 
 ## Points ouverts
 
-- 1.3 : rotation propre d'un volume rectangle (`Collision2d.Rotation`) : aucun code ne l'applique ; pivot (centre ou coin haut gauche) et sens ? Non faite tant que l'auteur n'a pas répondu.
-- 1.1 : une carte vue par la tranche (au sol) a une boîte plate ; que doit montrer la surface ?
+- Clos, réponse de l'auteur du 2026-12-24, 1.3 : la rotation propre d'un volume rectangle (`Collision2d.Rotation`) pivote au centre ; elle fera l'objet d'un chantier séparé et n'est pas faite ici. Le sens de la rotation n'est pas précisé par cette réponse.
+- Clos, réponse de l'auteur du 2026-12-24, 1.1 : une carte vue par la tranche reste comme aujourd'hui (surface vide).

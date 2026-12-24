@@ -19,5 +19,5 @@ After the world pose of tile maps was made to follow their matrices (ADR-0432), 
 
 - A map with no mirror, rotation, flip or Z scale draws and collides as before.
 - A map scaled on Z separates its layers by the scaled offset.
-- A map seen edge on still leaves its surface empty.
-- The own rotation of a tile's rectangle volume is still applied nowhere; its pivot and sign are not decided.
+- A map seen edge on still leaves its surface empty; the author chose on 2026-12-24 to keep it so.
+- The own rotation of a tile's rectangle volume is still applied nowhere. The author chose on 2026-12-24 that it turns about the centre of the volume, in a separate change; the direction of the angle is not decided.
