@@ -1,6 +1,7 @@
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Scene.Interpolation;
 using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.Scene.RenderGroups;
@@ -36,8 +37,12 @@ public sealed class RenderGroupSystem
     /// <param name="group">The name of the group, compared exactly.</param>
     /// <param name="color">The target of the modulation colour, a display colour; a component below 0 or not finite becomes 0.</param>
     /// <param name="amount">From 0 (no effect) to 1, clamped.</param>
+    /// <param name="renderClock">
+    /// The clock of the logic that sets the tint, when its entities are drawn interpolated (ADR-0350): the tint of a step is then
+    /// drawn with the poses of that step. Null to draw the tint as soon as it is set.
+    /// </param>
     /// <exception cref="ArgumentException"><paramref name="group"/> is null or empty.</exception>
-    public RenderGroupTintHandle AddTint(string group, Vector3 color, float amount)
+    public RenderGroupTintHandle AddTint(string group, Vector3 color, float amount, RenderInterpolationClock renderClock = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(group);
         if (!_pool.TryPop(out RenderGroupContribution contribution))
@@ -45,9 +50,7 @@ public sealed class RenderGroupSystem
             contribution = new RenderGroupContribution { System = this };
         }
 
-        contribution.Group = group;
-        contribution.Tint = RenderGroupTint.Sanitize(color, amount);
-        contribution.IsHeld = true;
+        contribution.Take(group, RenderGroupTint.Sanitize(color, amount), renderClock);
         _tints.Add(contribution);
         return new RenderGroupTintHandle(contribution, contribution.Generation);
     }
@@ -64,7 +67,7 @@ public sealed class RenderGroupSystem
         return true;
     }
 
-    /// <summary>Removes a tint. False, without effect, for a stale handle.</summary>
+    /// <summary>Removes a tint at once, the steps of its render clock included. False, without effect, for a stale handle.</summary>
     public bool RemoveTint(RenderGroupTintHandle handle)
     {
         if (!Holds(handle))
@@ -77,8 +80,12 @@ public sealed class RenderGroupSystem
         return true;
     }
 
-    /// <summary>The tint of <paramref name="group"/>, all its sources together; <see cref="RenderGroupTint.None"/> without one.</summary>
-    public RenderGroupTint GetTint(string group)
+    /// <summary>
+    /// The tint the logic gives to <paramref name="group"/>, all its sources together; <see cref="RenderGroupTint.None"/> without one.
+    /// </summary>
+    public RenderGroupTint GetTint(string group) => ComposeTint(group, drawn: false);
+
+    private RenderGroupTint ComposeTint(string group, bool drawn)
     {
         RenderGroupTint tint = RenderGroupTint.None;
         if (string.IsNullOrEmpty(group))
@@ -91,7 +98,7 @@ public sealed class RenderGroupSystem
             RenderGroupContribution contribution = _tints[index];
             if (string.Equals(contribution.Group, group, StringComparison.Ordinal))
             {
-                tint = tint.Then(contribution.Tint);
+                tint = tint.Then(drawn ? contribution.Drawn : contribution.Tint);
             }
         }
 
@@ -141,8 +148,11 @@ public sealed class RenderGroupSystem
         return false;
     }
 
-    /// <summary>The tint to draw the models of <paramref name="entity"/> with.</summary>
-    internal RenderGroupTint GetDrawnTint(Entity entity) => HasTints ? GetTint(GetGroup(entity)) : RenderGroupTint.None;
+    /// <summary>
+    /// The tint to draw the models of <paramref name="entity"/> with: inside the render scope of a clock, a tint on this clock is
+    /// the one of the drawn step (ADR-0404 D5).
+    /// </summary>
+    internal RenderGroupTint GetDrawnTint(Entity entity) => HasTints ? ComposeTint(GetGroup(entity), drawn: true) : RenderGroupTint.None;
 
     internal void Register(RenderGroupComponent marker)
     {
@@ -198,9 +208,7 @@ public sealed class RenderGroupSystem
 
     private void GiveBack(RenderGroupContribution contribution)
     {
-        contribution.IsHeld = false;
-        contribution.Generation++;
-        contribution.Group = null;
+        contribution.GiveBack();
         _pool.Push(contribution);
     }
 }

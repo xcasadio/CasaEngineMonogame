@@ -1,8 +1,10 @@
 using System.Linq;
 using CasaEngine.Core.Logging;
 using CasaEngine.EditorServices;
+using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Scene.Interpolation;
 using CasaEngine.Framework.Scene.RenderGroups;
 using CasaEngine.Tests.Video;
 using Microsoft.Xna.Framework;
@@ -317,6 +319,114 @@ public sealed class RenderGroupSystemTests : IDisposable
         Assert.False(groups.HasTints);
         Assert.Empty(groups.Markers);
         Assert.False(groups.HasMembers(Scenery));
+    }
+
+    // ---- render time (ADR-0404 D5) ----
+
+    private RenderGroupTint DrawnOn(RenderInterpolationClock clock, Entity entity)
+    {
+        clock.OpenRenderScope();
+        try
+        {
+            return Groups.GetDrawnTint(entity);
+        }
+        finally
+        {
+            clock.CloseRenderScope();
+        }
+    }
+
+    [Fact]
+    public void ATintOnARenderClock_IsDrawnByStep_AndTheOthersAtOnce()
+    {
+        Entity house = Enter(NewEntity("House", Scenery));
+        var clock = new RenderInterpolationClock(0.1);
+        clock.Advance(0.1);
+        clock.Commit();
+        RenderGroupTintHandle handle = Groups.AddTint(Scenery, Red, 0.25f, clock);
+
+        // Not committed yet: the drawn step had no tint, the logic has one.
+        Assert.True(DrawnOn(clock, house).IsNone);
+        Assert.Equal(new RenderGroupTint(Red, 0.25f), Groups.GetTint(Scenery));
+        Assert.Equal(new RenderGroupTint(Red, 0.25f), Groups.GetDrawnTint(house));
+
+        clock.Advance(0.1);
+        clock.Commit();
+        Assert.True(DrawnOn(clock, house).IsNone);
+        clock.Advance(0.05);
+        Assert.True(DrawnOn(clock, house).IsNone);
+        clock.Advance(0.05);
+        Assert.Equal(new RenderGroupTint(Red, 0.25f), DrawnOn(clock, house));
+
+        // A change of the logic waits for its commit; a pause (no time, no commit) moves nothing.
+        Groups.SetTint(handle, Blue, 0.75f);
+        Assert.Equal(new RenderGroupTint(Red, 0.25f), DrawnOn(clock, house));
+        clock.Commit();
+        Assert.Equal(new RenderGroupTint(Red, 0.25f), DrawnOn(clock, house));
+        clock.Advance(0d);
+        Assert.Equal(new RenderGroupTint(Red, 0.25f), DrawnOn(clock, house));
+        clock.Advance(0.1);
+        Assert.Equal(new RenderGroupTint(Blue, 0.75f), DrawnOn(clock, house));
+
+        // A tint without clock beside it is drawn as soon as it is set.
+        Groups.AddTint(Scenery, Red, 1f);
+        Assert.Equal(new RenderGroupTint(Red, 1f), DrawnOn(clock, house));
+    }
+
+    [Fact]
+    public void SeveralCommitsInAFrame_KeepTheStepBeforeTheFirst()
+    {
+        Entity house = Enter(NewEntity("House", Scenery));
+        var clock = new RenderInterpolationClock(0.1);
+        RenderGroupTintHandle handle = Groups.AddTint(Scenery, Red, 0.1f, clock);
+        clock.Advance(0.1);
+        clock.Commit();
+        clock.Advance(0.1);
+        Groups.SetTint(handle, Red, 0.2f);
+        clock.Commit();
+        Groups.SetTint(handle, Red, 0.3f);
+        clock.Commit();
+
+        Assert.Equal(0.1f, DrawnOn(clock, house).Amount);
+        clock.Advance(0.1);
+        Assert.Equal(0.3f, DrawnOn(clock, house).Amount);
+    }
+
+    [Fact]
+    public void ATintThatEnds_IsDrawnUntilItsLastStep_AndARemovedOneGoesAtOnce()
+    {
+        Entity house = Enter(NewEntity("House", Scenery));
+        RenderInterpolationClock clock = World.RuntimeSystems.CreateRenderInterpolationClock(0.1);
+        var ending = new EffectElementRenderState(World, clock, null, null, null, null) { GroupTint = Groups.AddTint(Scenery, Red, 1f, clock) };
+        clock.Advance(0.1);
+        clock.Commit();
+
+        ending.MarkEnded();
+        Assert.True(Groups.GetTint(Scenery).IsNone);
+        clock.Advance(0.1);
+        clock.Commit();
+        Assert.Equal(1f, DrawnOn(clock, house).Amount);
+        Assert.False(ending.IsDrawnToItsEnd);
+        clock.Advance(0.1);
+        Assert.True(DrawnOn(clock, house).IsNone);
+        clock.Commit();
+        Assert.True(ending.IsDrawnToItsEnd);
+        ending.Release();
+        Assert.False(Groups.HasTints);
+        Assert.Equal(0, clock.AttachedCount);
+
+        RenderGroupTintHandle stopped = Groups.AddTint(Scenery, Red, 1f, clock);
+        clock.Advance(0.1);
+        clock.Commit();
+        clock.Advance(0.1);
+        Assert.Equal(1f, DrawnOn(clock, house).Amount);
+        Groups.RemoveTint(stopped);
+        Assert.True(DrawnOn(clock, house).IsNone);
+        Assert.Equal(0, clock.AttachedCount);
+
+        // The pooled contribution comes back without the steps of its last hold.
+        Groups.AddTint(Scenery, Blue, 1f, clock);
+        Assert.True(DrawnOn(clock, house).IsNone);
     }
 
     [Fact]
