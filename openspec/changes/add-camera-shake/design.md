@@ -70,7 +70,9 @@ L'action rejoint le catalogue, les propriétés, le résumé, la durée et la ti
 ## Risks / Trade-offs
 
 - **Un lecteur de `Position`** pendant le dessin ne voit pas la secousse. La tâche 1.1 relit les lecteurs de l'œil dans le rendu et corrige ceux qui dessinent.
-- **Le décor qui s'efface devant la caméra** (ADR-0394) teste la caméra sans secousse : il ne clignote pas.
+- **Le décor qui s'efface devant la caméra** (ADR-0394) lit aujourd'hui l'œil et la vue du `RenderFrame`, donc l'image secouée : un décor à la limite clignoterait. Le `RenderFrame` porte aussi l'œil et la vue sans secousse, à la pose présentée, et `CameraOccluderSystem` lit ceux-là.
+- **Une capture de la vue** fige l'image secouée de cet instant ; une capture d'entités a sa propre caméra et ne tremble pas. La documentation le dit.
+- **La grille de texels d'écran** (ADR-0301) retombe sur la vue en simple précision pendant la secousse. Limite mineure, documentée.
 - **Un élément d'interface attaché au monde** suit la vue secouée, comme le point qu'il désigne.
 
 ## Migration Plan

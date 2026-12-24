@@ -35,12 +35,27 @@ Le moteur SHALL poser aussitôt la cible d'un fondu inachevé quand sa lecture s
 
 ### Requirement: Voiles indépendants
 
-Le moteur SHALL permettre plusieurs voiles simultanés, chacun avec sa couleur, son opacité, son mélange, sa couche, son ordre et son dégradé, en plus du voile principal. Deux voiles de même ordre SHALL se dessiner dans l'ordre de leur création. L'opacité SHALL pondérer l'effet du voile dans les trois mélanges. Un voile SHALL couvrir exactement le rectangle de sa vue, sous toute caméra.
+Le moteur SHALL permettre plusieurs voiles simultanés, chacun avec son monde, sa couleur, son opacité, son mélange, sa couche et son ordre, en plus du voile principal. Deux voiles de même ordre SHALL se dessiner dans l'ordre de leur création. L'opacité SHALL pondérer l'effet du voile dans les trois mélanges. Un voile SHALL couvrir chaque vue de son monde, sous toute caméra, et aucune autre.
 
 #### Scenario: Éclair sur un voile tenu
 
 - **WHEN** un voile coloré est tenu et qu'un second, additif, s'allume puis s'éteint
 - **THEN** l'éclair s'ajoute au voile tenu, qui reste inchangé après lui
+
+#### Scenario: Deux vues, deux mondes
+
+- **WHEN** un monde a deux vues et qu'un autre monde en a une
+- **THEN** un voile du premier monde couvre ses deux vues, et la vue de l'autre monde ne change pas
+
+#### Scenario: Monde endormi
+
+- **WHEN** un monde qui tient un voile s'endort, qu'un autre joue, puis que le premier reprend
+- **THEN** le voile n'est jamais dessiné sur l'autre monde, et il reparaît à la reprise
+
+#### Scenario: Voile principal sous une caméra 2D
+
+- **WHEN** un voile à l'ordre par défaut existe pendant qu'un FadeScreen est tenu sous une caméra 2D
+- **THEN** le FadeScreen se dessine comme sans ce voile
 
 #### Scenario: Sous l'interface
 
@@ -49,16 +64,16 @@ Le moteur SHALL permettre plusieurs voiles simultanés, chacun avec sa couleur, 
 
 ### Requirement: Élément screen_veil
 
-Le format `.vfx` SHALL accepter un élément `screen_veil` avec `blend`, `layer`, `sort_order`, un dégradé optionnel et les pistes `color` (obligatoire), `opacity`, `coverage` et `visible`. Le voile SHALL exister du début à la fin de l'élément et disparaître à un arrêt. Un fichier sans cet élément SHALL être réécrit à l'identique.
+Le format `.vfx` SHALL accepter un élément `screen_veil` avec `blend`, `layer`, `sort_order` et les pistes `color` (obligatoire), `opacity` et `visible`. Le voile SHALL exister du début à la fin de l'élément et disparaître à un arrêt. Un fichier sans cet élément SHALL être réécrit à l'identique.
 
 #### Scenario: Trois éclairs
 
 - **WHEN** la piste `opacity` alterne 1 et 0 trois fois, en paliers
 - **THEN** l'écran s'éclaire trois fois, aux instants des clés
 
-#### Scenario: Avancée sans dégradé
+#### Scenario: Couleur absente
 
-- **WHEN** un `screen_veil` porte une piste `coverage` sans `mask`
+- **WHEN** un `screen_veil` n'a pas de piste `color`
 - **THEN** la validation produit une erreur qui nomme l'élément
 
 #### Scenario: Temps de rendu

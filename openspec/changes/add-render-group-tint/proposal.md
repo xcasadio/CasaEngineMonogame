@@ -19,11 +19,11 @@ CasaEngine ne l'offre pas. La teinte existe seulement par composant de modèle �
 
 ### Hypothèse à lever par un test
 
-- La couleur de sommet interpolée (`COLOR0`) garde une valeur au-dessus de 1 sous OpenGL et DirectX. Sinon `LitForward.fx` transporte la teinte par un `TEXCOORD` (tâche 1.3).
+- La couleur de sommet interpolée (`COLOR0`) garde une valeur au-dessus de 1 sous OpenGL et DirectX. Sinon `LitForward.fx` transporte la teinte par un `TEXCOORD` (tâche 1.4).
 
 ## What Changes
 
-- **Composant « Render Group »** : il donne un nom de groupe aux modèles d'une entité et, par défaut, de ses enfants.
+- **Composant « Render Group »** : il donne un nom de groupe aux modèles d'une entité et de ses enfants.
 - **Teinte par groupe** : `WorldRuntimeSystems.RenderGroups` garde les contributions de chaque groupe. Retirer une contribution rend l'état d'origine, même après un arrêt.
 - **Modèles statiques** : `UnlitTexture.fx`, `LitForward.fx` et `LitPbr.fx` appliquent la teinte avec la loi d'ADR-0296. Les modèles à squelette la composent avec la leur, sans changement de shader.
 - **Élément `group_tint` du `.vfx`** : deux pistes séparées, `tint_color` et `tint_amount`. Le format passe à la version 11.
@@ -39,6 +39,7 @@ Aucun changement incompatible : sans marqueur ni contribution, l'image est ident
 - Teinter les sprites, les tuiles, les particules, les rubans, les modèles d'effet, le ciel, les lumières, l'interface et la vidéo.
 - Éteindre la lumière ajoutée (spéculaire, émission, réflexion) : comme dans ADR-0296, la teinte ne touche que la modulation.
 - Une entité dans plusieurs groupes à la fois.
+- Un aplat de couleur : à la quantité 1, la texture module encore la couleur cible (loi d'ADR-0296).
 
 ## Capabilities
 

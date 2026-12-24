@@ -46,6 +46,11 @@ Une clé de piste continue SHALL pouvoir fixer la loi du segment qu'elle ouvre :
 
 Avec `at_end` à `restore`, le moteur SHALL rendre la pose de départ des propriétés animées à la fin de l'action et à tout arrêt de la lecture, avant une lecture de remplacement. Avec `keep`, la valeur par défaut, l'entité SHALL garder sa dernière pose.
 
+#### Scenario: Dernière clé vue
+
+- **WHEN** une action `restore` atteint sa dernière clé sur une horloge de rendu
+- **THEN** cette clé est posée à son pas, et la pose de départ revient d'un coup au pas suivant
+
 #### Scenario: Lecture arrêtée
 
 - **WHEN** une action `restore` est interrompue à mi-chemin

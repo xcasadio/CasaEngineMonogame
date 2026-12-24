@@ -64,7 +64,7 @@ Une action dont la dernière clé est à 0 est un placement : la pose est prise 
 
 ### 5. La fin et l'arrêt (ADR-0405 D5)
 
-`at_end` vaut `keep` (défaut) ou `restore`. `keep` suit ADR-0303 : l'entité garde sa dernière pose, même après un arrêt. `restore` rend la pose de départ des propriétés animées, à la fin de l'action comme à tout arrêt de la lecture. C'est `RaiseEnded` qui rend une pose interrompue, avant une lecture de remplacement. Une entité sortie du monde n'est pas touchée.
+`at_end` vaut `keep` (défaut) ou `restore`. `keep` suit ADR-0303 : l'entité garde sa dernière pose, même après un arrêt. `restore` rend la pose de départ des propriétés animées, à la fin de l'action comme à tout arrêt de la lecture. À la fin normale, la dernière clé est posée à son pas, et le retour s'écrit au pas suivant, en coupe (`ResetIfPlacement`) : la dernière clé est vue et le retour ne glisse pas. L'action se termine à ce pas, donc un pas après une action `keep`. C'est `RaiseEnded` qui rend une pose interrompue, avant une lecture de remplacement. Une entité sortie du monde n'est pas touchée.
 
 `RestoreTransform` ne change pas : il rend la position et l'orientation du début de la lecture.
 

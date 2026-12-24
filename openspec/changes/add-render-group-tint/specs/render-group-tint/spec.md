@@ -2,7 +2,7 @@
 
 ### Requirement: Marqueur de groupe
 
-Le moteur SHALL fournir un composant « Render Group » avec `group` et `include_children` (vrai par défaut). Le groupe d'un modèle SHALL être celui du premier marqueur trouvé en remontant de son entité vers ses parents, un marqueur parent ne comptant que si `include_children` est vrai. Un `group` vide SHALL exclure les modèles qui en dépendent.
+Le moteur SHALL fournir un composant « Render Group » avec un nom `group`. Le groupe d'un modèle SHALL être celui du premier marqueur trouvé en remontant de son entité vers ses parents. Un `group` vide SHALL exclure les modèles qui en dépendent.
 
 #### Scenario: Enfant du décor
 
@@ -36,6 +36,11 @@ Le moteur SHALL dessiner chaque surface d'un groupe par `texel × lerp(modulatio
 
 - **WHEN** un groupe mat reçoit du noir à la quantité 1
 - **THEN** ses surfaces sont noires, et les modèles hors du groupe sont inchangés
+
+#### Scenario: Cible grise à pleine quantité
+
+- **WHEN** un groupe texturé reçoit un gris à la quantité 1
+- **THEN** chaque surface vaut sa texture multipliée par ce gris, et la texture reste visible
 
 #### Scenario: Modèle d'effet
 
@@ -73,12 +78,17 @@ Le format `.vfx` SHALL accepter un élément `group_tint` avec `group`, une pist
 
 ### Requirement: Action TintGroup
 
-Le moteur SHALL fournir l'action de cutscene TintGroup (`group`, `color`, `amount`, `seconds`, `interpolation`), bloquante pendant `seconds` sur l'horloge de la lecture. Elle SHALL partir de la valeur courante de la lecture pour ce groupe et atteindre la cible exacte. La teinte SHALL être retirée à la fin de la lecture, quelle qu'en soit la cause.
+Le moteur SHALL fournir l'action de cutscene TintGroup (`group`, `color`, `amount`, `seconds`, `interpolation`), bloquante pendant `seconds` sur l'horloge de la lecture. Elle SHALL partir de la valeur courante de la lecture pour ce groupe et atteindre la cible exacte. Une action plus récente SHALL remplacer seulement les propriétés qu'elle donne. La teinte SHALL être retirée à toute fin de la lecture.
 
 #### Scenario: Nouvelle cible en cours de rampe
 
 - **WHEN** un TintGroup commence pendant qu'un autre amène le même groupe vers le noir
 - **THEN** la teinte repart de la valeur atteinte, sans saut, et l'ancienne action n'écrit plus
+
+#### Scenario: Couleur changée pendant une rampe de quantité
+
+- **WHEN** un TintGroup sans `amount` change la couleur pendant qu'un autre amène la quantité de 0 à 1
+- **THEN** la quantité continue sa rampe jusqu'à 1, et la couleur va vers sa nouvelle cible
 
 #### Scenario: Pas de l'horloge du jeu
 

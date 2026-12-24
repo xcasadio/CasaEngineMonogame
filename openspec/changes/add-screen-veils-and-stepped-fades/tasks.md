@@ -1,6 +1,6 @@
 # Tasks
 
-Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce fichier. Statuts : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked. Branche `chantier/scene-tint-and-cutscene-tracks`, après `add-render-group-tint`. Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln`. Tests ciblés par tâche ; la suite entière une seule fois, à la fin de `add-camera-shake`. Aucune tâche ne commence avant le feu vert du coordinateur.
+Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce fichier. Statuts : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked. Branche `chantier/scene-tint-and-cutscene-tracks`, après `add-render-group-tint`. Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln`. Tests ciblés par tâche ; la suite entière une seule fois, à la fin de `add-camera-shake`. Feu vert du coordinateur reçu le 2026-12-24, avec les corrections de la vérification.
 
 ## 1. Fondu au pas
 
@@ -9,8 +9,8 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 
 ## 2. Voiles
 
-- [ ] ⏳ 2.1 Ajouter les voiles indépendants au service et leur dessin (design, décision 3). Validation : tests d'image des trois mélanges, de l'ordre à rang égal et différent, avec le voile principal, sous caméra 2D et perspective, à deux vues, après l'interface ; voile principal inchangé ; zéro allocation. Build runtime et tests ciblés. Commit : `feat(rendering): draw several screen veils`
-- [ ] ⏳ 2.2 Ajouter l'élément `screen_veil` : données, lecture, écriture, validation, exécution, temps de rendu (design, décisions 4 et 5). Validation : aller-retour, une erreur par règle, fichier ancien réécrit à l'octet, trois éclairs, voile tenu, dégradé, arrêt, effet sans ancre, sans service. Build runtime et tests ciblés. Commit : `feat(effects): add the screen veil element`
+- [ ] ⏳ 2.1 Ajouter les voiles indépendants au service et leur dessin (design, décision 3). Validation : tests d'image des trois mélanges, de l'ordre à rang égal et différent, avec le voile principal, sous caméra 2D et perspective, après l'interface ; opacité en additif et en soustractif ; deux vues d'un même monde, deux mondes, monde endormi puis repris, `World.Clear` ; voile principal inchangé, son quad sous caméra 2D compris quand un voile est à l'ordre par défaut ; zéro allocation. Build runtime et tests ciblés. Commit : `feat(rendering): draw several screen veils`
+- [ ] ⏳ 2.2 Ajouter l'élément `screen_veil` : données, lecture, écriture, validation, exécution, temps de rendu (design, décisions 4 et 5). Validation : aller-retour, une erreur par règle, fichier ancien réécrit à l'octet, trois éclairs, voile tenu, arrêt, effet sans ancre dessiné au pas de l'horloge du directeur, sans service. Build runtime et tests ciblés. Commit : `feat(effects): add the screen veil element`
 
 ## 3. Éditeur
 
@@ -18,7 +18,7 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 
 ## 4. Démo et documentation
 
-- [ ] ⏳ 4.1 Ajouter un éclair à `CutsceneManualClockDemo` et la démo « Screen veils », compléter la documentation de `proposal.md`, et noter T5.1 faite dans `docs/tasks/cutscene-seconds-tasks.md`. Validation : démos lancées, captures par le jeu lui-même, contrôle de la documentation vert ; 🧪 jusqu'à la recette de l'auteur. Commit : `docs(rendering): document and demonstrate screen veils`
+- [ ] ⏳ 4.1 Ajouter un éclair à `CutsceneManualClockDemo` et la démo « Screen veils », compléter la documentation de `proposal.md` (règle de choix, pas d'avance et `from` de `FadeScreen`, éclair en deux fondus, voile qui reste sur sa cible), et noter T5.1 faite dans `docs/tasks/cutscene-seconds-tasks.md`. Validation : démos lancées, captures par le jeu lui-même, contrôle de la documentation vert ; 🧪 jusqu'à la recette de l'auteur. Commit : `docs(rendering): document and demonstrate screen veils`
 
 ## Workflow follow-up
 

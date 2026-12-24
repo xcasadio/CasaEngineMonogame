@@ -13,6 +13,7 @@ CasaEngine ne l'offre pas. Une séquence ne peut secouer la caméra qu'en rééc
 - Le seul tremblement du moteur est celui des couches de fond (`ScrollingLayerService.cs`). Aucune caméra n'en a.
 - `CameraComponent.ViewMatrix` donne la vue, à la pose présentée quand une horloge de rendu existe (`CasaEngine/Framework/Scene/Entities/Components/CameraComponent.cs`).
 - `RenderFrameFactory.From` prend `camera.ViewMatrix` pour la vue et `camera.Position` pour l'œil (`CasaEngine/Framework/Rendering/RenderFrameFactory.cs`). `ViewManager.ViewToWorldRay` prend aussi `ViewMatrix`.
+- `CameraOccluderSystem.BeginView` lit `frame.CameraPosition` et passe `frame.View` à la recherche du point visé (`CasaEngine/Framework/Scene/CameraOcclusion/CameraOccluderSystem.cs:200-215`, `:452`). Sans correction, le décor qui s'efface verrait la caméra secouée.
 - Une piste, un plan ou un comportement de caméra écrit la transformation de la caméra. Un plan repart de sa position et de sa dernière cible (ADR-0355 P5).
 - `CameraShot` désigne sa caméra par la clé `entity`, et porte `wait`.
 
@@ -45,7 +46,7 @@ Aucun changement incompatible : sans secousse, la vue est identique au bit près
 
 ## Impact
 
-- **Runtime** : `CameraComponent.cs`, `PerspectiveCameraComponent.cs`, `RenderFrameFactory.cs`, `WorldRuntimeSystems.cs`, nouveau dossier `CasaEngine/Framework/Scene/CameraShakes/`.
+- **Runtime** : `CameraComponent.cs`, `PerspectiveCameraComponent.cs`, `RenderFrame.cs`, `RenderFrameFactory.cs`, `CasaEngine/Framework/Scene/CameraOcclusion/CameraOccluderSystem.cs`, `WorldRuntimeSystems.cs`, nouveau dossier `CasaEngine/Framework/Scene/CameraShakes/`.
 - **Cutscenes** : nouvelle classe de données, sérialiseur, validateur, fabrique de coroutines, `CutsceneDirector.cs`.
 - **Éditeur** : catalogue, propriétés, durée, résumé, timeline et document des cutscenes.
 - **Tests** : `CasaEngine.Tests/Cutscenes/`, tests des caméras et de l'éditeur.

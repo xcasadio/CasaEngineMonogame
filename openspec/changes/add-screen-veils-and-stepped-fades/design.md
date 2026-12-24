@@ -28,15 +28,19 @@ Sur une horloge avancée par le jeu, `FadeScreen` ne lance pas la rampe du servi
 
 Un arrêt, un échec, une lecture de remplacement ou `World.Clear` pose aussitôt la cible du fondu inachevé. Le directeur du monde montre le même résultat, car sa rampe continue jusqu'au bout. C'est `RaiseEnded` qui pose, car le `finally` d'une coroutine arrêtée ne s'exécute qu'à la mise à jour suivante du gestionnaire. Le directeur tient les fondus en cours dans une liste réservée au démarrage.
 
+Ce contrat est celui de l'horloge du monde, et il est gardé. `FadeScreen` atteint donc sa cible un pas plus tôt qu'un geste, un `TintGroup` ou une clé d'effet de même durée, et sa valeur `from` n'est jamais dessinée. La documentation le dit ; un éclair dont le pic compte s'écrit en `screen_veil`.
+
 Sans service d'écran, l'action dure quand même ses F pas : le nombre de pas d'une lecture ne dépend pas d'un voile.
 
 ### 3. Des voiles indépendants (ADR-0398 D6)
 
-`ScreenEffectService.AddVeil()` rend un `ScreenVeil` : couleur, opacité, mélange, couche, ordre, dégradé, avancée. `RemoveVeil` le retire. Le voile principal garde son API et reste celui de `FadeScreen` et du code existant.
+`ScreenEffectService.AddVeil(world)` rend un `ScreenVeil` : monde, couleur, opacité, mélange, couche, ordre. `RemoveVeil` le retire. Le voile principal garde son API et reste celui de `FadeScreen` et du code existant.
 
-`ScreenEffectComponent` dessine les voiles en espace écran, sous toute caméra. Un voile `below_ui` prend l'ordre donné, ou `ScreenLayerOrder.Veil` par défaut. Un voile `above_ui` se dessine après l'interface. Les voiles d'un même ordre partagent une seule couche enregistrée, et s'y dessinent dans l'ordre de leur création, après le voile principal s'il a cet ordre. L'ordre reste ainsi défini là où la vue ne le garantit pas. Les objets de couche sont réutilisés.
+Un voile se dessine dans chaque vue de son monde, jamais dans une autre. Un monde endormi (ADR-0293) n'a plus de vue : son voile n'est pas dessiné, et il reparaît à la reprise. Le voile principal garde sa règle : la vue active. `World.Clear` retire les voiles de son monde.
 
-L'opacité pondère toujours l'effet du voile : `lerp(fond, couleur, opacité)` en alpha, `fond + couleur × opacité` en additif, `fond − couleur × opacité` en soustractif. Une opacité nulle ne dessine rien.
+`ScreenEffectComponent` dessine les voiles en espace écran, sous toute caméra. Un voile `below_ui` prend l'ordre donné, ou `ScreenLayerOrder.Veil` par défaut. Un voile `above_ui` se dessine après l'interface. Les voiles d'un même ordre partagent une seule couche enregistrée, et s'y dessinent dans l'ordre de leur création, après le voile principal s'il a cet ordre. L'ordre reste ainsi défini là où la vue ne le garantit pas. Sous une caméra 2D, le voile principal passe du quad du monde à une couche d'écran dès qu'une autre couche est à son ordre ou dessous (`LowestOtherScreenLayerOrder`) : les voiles à l'ordre par défaut ne comptent pas dans ce calcul, donc il garde son comportement. Les objets de couche sont réutilisés.
+
+L'opacité pondère toujours l'effet du voile : `lerp(fond, couleur, opacité)` en alpha, `fond + couleur × opacité` en additif, `fond − couleur × opacité` en soustractif. Ces deux derniers mélanges ignorent l'alpha : le voile y multiplie donc sa couleur par l'opacité avant le dessin. Une opacité nulle ne dessine rien.
 
 *Rejeté :* un nom de canal sur `FadeScreen`. Il ajouterait une action par éclair, là où des clés suffisent.
 
@@ -58,7 +62,6 @@ L'opacité pondère toujours l'effet du voile : `lerp(fond, couleur, opacité)` 
 
 - `blend` : `alpha` (défaut), `additive`, `subtractive`. `layer` : `below_ui` (défaut), `above_ui`. `sort_order` : entier optionnel, avec le sens d'ADR-0391.
 - `color` est obligatoire, `opacity` vaut 1 sans piste, `visible` est accepté.
-- Dégradé, optionnel : `mask` (identifiant de texture), `mask_softness`, `mask_invert` et la piste `coverage` de 0 à 1, avec les sens d'ADR-0343. `coverage` sans `mask`, ou l'inverse, est une erreur.
 - L'élément n'a pas d'ancre et ne demande pas celle de l'action.
 - Le voile disparaît avec l'élément, y compris à un arrêt.
 
@@ -66,7 +69,9 @@ Une clé n'est écrite que si elle diffère de son défaut. La version du format
 
 ### 5. Le temps de rendu (ADR-0398 D8)
 
-Un `screen_veil` suit la règle d'ADR-0378 : sur un directeur muni d'une horloge de rendu, il est dessiné au pas dessiné. `FadeScreen` pose un état global du jeu, que d'autres écrivains partagent : il est dessiné tel qu'il est posé, sans interpolation. Un éclair calé sur un personnage interpolé s'écrit donc en `screen_veil`.
+Un `screen_veil` suit la règle d'ADR-0378 : sur un directeur muni d'une horloge de rendu, il est dessiné au pas dessiné. L'élément n'a pas d'ancre, donc il prend l'horloge du directeur. `FadeScreen` pose un état global du jeu, que d'autres écrivains partagent : il est dessiné tel qu'il est posé, sans interpolation. Un éclair calé sur un personnage interpolé s'écrit donc en `screen_veil`.
+
+Règle de choix, écrite dans `screen-effects.md` : `FadeScreen` pour une transition dont l'état survit à la cutscene, `screen_veil` pour un voile qui appartient à un effet et disparaît avec lui.
 
 ### 6. Éditeur et aperçu
 
@@ -75,7 +80,7 @@ L'inspecteur, la timeline et les commandes annulables existants accueillent l'é
 ## Risks / Trade-offs
 
 - **Un pas fait après la mise à jour de `ScreenEffectComponent`** est dessiné une image plus tard sous l'interface. Le jeu avance ses directeurs pendant la mise à jour du monde ; la documentation le dit.
-- **Un voile reste actif sur sa cible** après `FadeScreen`, comme aujourd'hui.
+- **Un voile reste actif sur sa cible** après `FadeScreen`, comme aujourd'hui. La documentation le note, avec la recette de l'éclair en deux fondus.
 - **Plusieurs directeurs sur le voile principal** : la dernière pose gagne. Les voiles indépendants n'ont pas ce problème.
 - **Beaucoup de voiles plein écran** coûtent du remplissage : un voile d'opacité nulle n'est pas dessiné.
 

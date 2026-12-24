@@ -13,6 +13,8 @@ CasaEngine a un seul voile d'écran à la fois. De plus, une cutscene dont le je
 - `CutsceneDirector.GetWorldTimeReason` refuse `FadeScreen` sur une horloge avancée par le jeu : le service avance la rampe aux mises à jour du monde.
 - `FadeScreen` porte déjà les couleurs, la durée en secondes, le mélange, la couche, l'ordre, le balayage et l'image de dégradé (ADR-0340, ADR-0343, ADR-0391). Il ne manque donc que l'horloge du jeu.
 - `ScreenEffectService` garde un seul état de voile (`CasaEngine/Framework/Rendering/ScreenEffects/ScreenEffectService.cs`). `ScreenEffectComponent` le dessine comme quad du monde, couche d'écran ou couche après l'interface.
+- Le service et son composant sont uniques pour le jeu et dessinent sur `ViewManager.ActiveView`. Un voile d'effet a donc besoin de son monde.
+- `SpriteBlendMode` additif et soustractif sont Un/Un : ils ignorent l'alpha (`SpriteBlendMode.cs:25-39`).
 - `RenderView.RegisterScreenLayer` ne garantit pas l'ordre de deux couches de même rang et le signale (`RenderView.cs:295-325`).
 - `ICutsceneEffectHost.ScreenEffects` donne déjà un service séparé à un aperçu.
 - La branche `chantier/screen-fade-game-clock` (`9c5385f0b`) contient neuf commits sur `0dbbce38d`, 473 commits en arrière. Elle traite aussi `FadeScreenFrames`, supprimée depuis (ADR-0392). Son ADR y porte le numéro 0361, pris ici par une autre décision.
@@ -31,8 +33,8 @@ La branche reste en place, intacte. Ce changement réalise la tâche T5.1 de `do
 ## What Changes
 
 - **`FadeScreen` sur une horloge avancée par le jeu** : accepté sous toutes ses formes, posé aux pas du directeur.
-- **Plusieurs voiles** : `ScreenEffectService` tient, en plus de son voile principal, des voiles indépendants.
-- **Élément `screen_veil` du `.vfx`** : pistes de couleur, d'opacité et d'avancée du dégradé, avec mélange, couche et ordre. Une suite d'éclairs ou un voile tenu sont des clés.
+- **Plusieurs voiles** : `ScreenEffectService` tient, en plus de son voile principal, des voiles indépendants, chacun dessiné dans toutes les vues de son monde et dans aucune autre.
+- **Élément `screen_veil` du `.vfx`** : pistes de couleur et d'opacité, avec mélange, couche et ordre. Une suite d'éclairs ou un voile tenu sont des clés.
 - **Éditeur** : édition, timeline, annulation, enregistrement et aperçu de l'élément.
 - **Démo, documentation et ADR-0398** (`Proposed`).
 
@@ -42,6 +44,7 @@ Aucun changement incompatible : le voile principal, son API et `FadeScreen` gard
 
 - Une image de l'écran redessinée avec un décalage, ou capturée.
 - Un voile limité à une partie du monde.
+- Une image de dégradé sur un `screen_veil` : aucun besoin ne la demande, et `FadeScreen` l'a déjà.
 - Une nouvelle action de cutscene : `PlayEffect` joue un effet qui porte des voiles.
 - Les autres actions refusées sur une horloge avancée par le jeu.
 

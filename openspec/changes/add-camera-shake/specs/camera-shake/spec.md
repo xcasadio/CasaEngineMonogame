@@ -9,6 +9,11 @@ Le moteur SHALL appliquer les secousses d'une caméra à sa vue, en repère cam�
 - **WHEN** une secousse joue pendant qu'un CameraShot suit une entité
 - **THEN** l'image tremble autour du cadrage du plan, et la position de la caméra est celle du plan seul
 
+#### Scenario: Décor qui s'efface
+
+- **WHEN** un décor est à la limite du masquage par la caméra pendant une secousse
+- **THEN** il garde la visibilité qu'il aurait sans secousse
+
 #### Scenario: Retour exact
 
 - **WHEN** la secousse se termine
