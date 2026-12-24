@@ -523,9 +523,23 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
 
     private void DrawComposedAnimation()
     {
+        // One negative scale of the two the parts are placed with winds their quads the other way (ADR-0447).
+        var scale = new Vector2(Scale.X, Scale.Y);
+        _spriteRenderer.SubmissionTwoSided = scale.X * scale.Y < 0f;
+        try
+        {
+            QueueParts(scale);
+        }
+        finally
+        {
+            _spriteRenderer.SubmissionTwoSided = false;
+        }
+    }
+
+    private void QueueParts(Vector2 scale)
+    {
         var runtimeState = _currentCompositionSampler.RuntimeState;
         var position = new Vector2(Position.X, Position.Y);
-        var scale = new Vector2(Scale.X, Scale.Y);
 
         // All parts of a composed animation share the entity's own sort coordinate (built once
         // here, from the component's world position, not from any per-part position); DrawOrder

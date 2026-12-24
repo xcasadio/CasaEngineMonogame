@@ -391,11 +391,26 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     /// <summary>
     /// Queues the sprite on the renderer, placed by the world transform of this component: position, orientation and
     /// scale, parents included (ADR-0151). A sprite sorted by a <see cref="DepthSortable2DComponent"/> goes through its
-    /// sort key; any other goes through the z of its transform, then its draw order.
+    /// sort key; any other goes through the z of its transform, then its draw order. A mirrored sprite is drawn two sided
+    /// (ADR-0447).
     /// </summary>
     internal void Submit(Rectangle scissorRectangle)
     {
         Matrix worldTransform = WorldMatrixWithScale;
+        // As for a tile map (ADR-0440): a negative determinant winds the quad the other way.
+        _spriteRendererComponent.SubmissionTwoSided = worldTransform.Determinant() < 0f;
+        try
+        {
+            Queue(in worldTransform, scissorRectangle);
+        }
+        finally
+        {
+            _spriteRendererComponent.SubmissionTwoSided = false;
+        }
+    }
+
+    private void Queue(in Matrix worldTransform, Rectangle scissorRectangle)
+    {
         if (_depthSortable2DComponent != null)
         {
             var sortKey = _depthSortable2DComponent.BuildSortKey(Position, Owner.World.CurrentRenderFrame);

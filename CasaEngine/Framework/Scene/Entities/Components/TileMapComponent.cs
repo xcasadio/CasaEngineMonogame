@@ -419,14 +419,14 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
             return;
         }
 
-        _spriteRendererComponent.TileSubmissionTwoSided = true;
+        _spriteRendererComponent.SubmissionTwoSided = true;
         try
         {
             DrawTileMapLayers();
         }
         finally
         {
-            _spriteRendererComponent.TileSubmissionTwoSided = false;
+            _spriteRendererComponent.SubmissionTwoSided = false;
         }
     }
 
