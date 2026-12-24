@@ -243,6 +243,7 @@ Fichiers partagés : `tasks.md` (chaque tâche ne modifie que ses lignes). Chaqu
   - Validation : résultats écrits ici.
   - Commit : `chore(openspec): record the final validation of project plugins`
   > Validation (2026-12-24), sur 0eb00e215 (origin/main b15bc3589 fusionné, MGUI 83f8ea3d) : builds jeu, éditeur et tests, 0 erreur ; tests ciblés 1575/1575, `AllocationWindowGuardTests` compris ; `openspec validate --all` 18/18. Documents cités hors de `docs/` : aucun ne manque, vérifié avec la règle `MISSING-DOC` du script. `Tools/check-docs.sh --strict` : premier passage coupé par la limite de temps de l'agent, sans résultat ; second passage en cours au moment de ce commit. Restent au coordinateur : la suite complète et la relecture indépendante de l'état final.
+  > Suite complète (coordinateur, 0eb00e215) : un échec signalé, `GizmoDeleteOnReleaseTests`, venu de la fusion : le test appelait `BeginManipulationIfNeeded` sans la position du pointeur. Test seul adapté ; il échoue encore quand `CommitManipulationIfNeeded` est retiré avant la suppression, et passe une fois le fichier remis. Groupe `CasaEngine.Tests.Editor` : 4427/4427.
 
 ## 7. Corrections de la relecture
 
