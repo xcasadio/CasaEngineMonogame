@@ -10,7 +10,7 @@
 
 ## 2. Mélange
 
-- [ ] ⏳ 2.1 Écrire l'évaluation du clip et le mélange, en fonctions pures. Validation : scénarios de la spec, boucle, vitesse, départ, tenue, clés creuses, clé `STEP`, limites par clip ; aucune allocation. Build runtime.
+- [x] ✅ 2.1 Écrire l'évaluation du clip et le mélange, en fonctions pures. Validation : scénarios de la spec, boucle, vitesse, départ, tenue, clés creuses, clé `STEP`, limites par clip ; aucune allocation. Build runtime. **Fait :** Validé : `~StaticMorphBlend` et `~StaticModelMorph` 40/40, aucune allocation sur 200 évaluations.
 
 ## 3. Effet
 
