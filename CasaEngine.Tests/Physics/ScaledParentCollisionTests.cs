@@ -1,15 +1,19 @@
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using CasaEngine.Engine.Geometry;
 using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Application.Components.Physics;
 using CasaEngine.Framework.Physics;
 using CasaEngine.Framework.Rendering;
+using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Scene.Regions;
 using CasaEngine.Framework.Scene.Solids;
 using CasaEngine.Tests.Application;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using Xunit;
 using World = CasaEngine.Framework.Scene.World.World;
 
@@ -89,7 +93,67 @@ public sealed class ScaledParentCollisionTests
 
         AssertNear(Drawn, body.WorldMatrixWithScale.Translation);
         AssertNear(Drawn, body.Bodies[0].WorldTransform.Translation);
+
+        // The box is one unit wide: a ball of radius 0.1 swept along x from 10 before its centre stops 0.6 short of it.
+        // Scaled by the parent, the box would stop it 1.6 short.
+        body.Bodies[0].RefreshAabb();
+        using var ball = rig.Physics.CreateQueryShape(new Sphere { Radius = 0.1f }, Vector3.One);
+        Assert.True(rig.Physics.ShapeSweep(ball, Matrix.CreateTranslation(Drawn - new Vector3(10f, 0f, 0f)),
+            Matrix.CreateTranslation(Drawn + new Vector3(10f, 0f, 0f)), out var hit, hitTriggers: true));
+        Assert.InRange(hit.HitFraction, 0.46f, 0.48f);
     }
+
+    [Fact]
+    public void ACharacterOfAChildEntity_MovesWithItsBody_FromWhereItIsDrawn()
+    {
+        using var rig = new Rig();
+        var (parent, child) = CreatePair();
+        var body = CreateBody(PhysicsType.Kinetic);
+        child.RootComponent.AddChildComponent(body);
+        var controller = new CharacterControllerComponent();
+        controller.Settings.Gravity = 0f;
+        child.AddComponent(controller);
+        rig.Enter(parent);
+        var step = new Vector3(6f, 0f, 0f);
+
+        controller.Move(step);
+        rig.World.Update(1f / 60f);
+
+        AssertNear(Drawn + step, child.RootComponent.Position);
+        AssertNear(Drawn + step, body.Bodies[0].WorldTransform.Translation);
+        AssertNear(Local + step / 3f, child.RootComponent.LocalPosition);
+    }
+
+    [Fact]
+    public void AGroundRegion_IsEnteredWhereTheCharacterOfAChildEntityIsDrawn()
+    {
+        using var rig = new Rig();
+        var (parent, child) = CreatePair();
+        var controller = new CharacterControllerComponent();
+        controller.Settings.RaisesRegionEvents = true;
+        child.AddComponent(controller);
+        rig.Enter(parent);
+        rig.World.GroundRegions.Add(1, SquareAround(Drawn), Vector3.UnitZ);
+        rig.World.GroundRegions.Add(2, SquareAround(Local), Vector3.UnitZ);
+        var entered = new List<int>();
+        rig.World.GroundRegions.EventRaised += e =>
+        {
+            if (e.Kind == GroundRegionEventKind.Entered)
+            {
+                entered.Add(e.Region.Id);
+            }
+        };
+
+        rig.World.GroundRegions.Evaluate([controller]);
+
+        Assert.Equal([1], entered);
+    }
+
+    private static Vector3[] SquareAround(Vector3 centre) =>
+    [
+        centre + new Vector3(-1f, -1f, 0f), centre + new Vector3(1f, -1f, 0f),
+        centre + new Vector3(1f, 1f, 0f), centre + new Vector3(-1f, 1f, 0f),
+    ];
 
     [Fact]
     public void TheBodyOfAComponentUnderAScaledRoot_IsWhereItIsDrawn()
@@ -155,6 +219,32 @@ public sealed class ScaledParentCollisionTests
         AssertNear(before + offset, child.RootComponent.WorldMatrixWithScale.Translation);
         AssertNear(before + offset, body.Bodies[0].WorldTransform.Translation);
     }
+
+    [Fact]
+    public void TheReflectionProbeOfAView_IsChosenAtTheEyeOfItsCamera()
+    {
+        using var rig = new Rig();
+        var camera = new PerspectiveCameraComponent { LocalPosition = Local };
+        var parent = new TransformComponent { LocalScale = new Vector3(3f) };
+        _ = new Entity { RootComponent = parent };
+        parent.AddChildComponent(camera);
+        var atTheEye = CreateProbe(Local);
+        rig.World.ReflectionProbes.Add(CreateProbe(Drawn));
+        rig.World.ReflectionProbes.Add(atTheEye);
+
+        var blend = ReflectionProbeResolver.Resolve(new RenderView(rig.World, camera, null!));
+
+        Assert.Equal(atTheEye.Id, blend.PrimaryProbeId);
+        Assert.Equal(Guid.Empty, blend.SecondaryProbeId);
+    }
+
+    // The resolver only hands the cube on: one that was never created is enough, and needs no graphics device.
+    private static ReflectionProbe CreateProbe(Vector3 position) => new()
+    {
+        Position = position,
+        InfluenceRadius = 5f,
+        SpecularCubemap = (TextureCube)RuntimeHelpers.GetUninitializedObject(typeof(TextureCube)),
+    };
 
     [Fact]
     public void TheCameraPositionOfAFrame_IsTheEyeOfItsViewMatrix()

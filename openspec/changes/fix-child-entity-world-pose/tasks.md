@@ -82,6 +82,11 @@ Relecture indépendante du 2026-12-24 sur `17e67f4a8..d0ae9ae9d`, à corriger av
   - Fait le 2026-12-24. `SpriteCollisionHelper` reçoit un placement `internal` par la matrice de dessin, utilisé par le sprite sous un parent spatial. Seuls appelants du placement : `StaticSpriteComponent` (deux endroits) et deux tests de `SimulationSpaceLoweringTests`, dont le résultat ne change pas ; `GetDebugColor` n'est pas touché.
   - Rouge avant le correctif : 2 échecs (parent tourné de 90°, tourné de 45° à l'échelle 3). Vert après : dossier `Physics`, 757/757.
 
+- [x] ✅ 5.3 Tests annoncés en 1.3 et absents. Commit : `test(scene): cover the cases announced for the world position`.
+  - Ajoutés : taille du corps d'une entité enfant (balayage d'une balle), personnage d'une entité enfant qui se déplace avec son corps (par `Move`, sans gravité), région de sol entrée à la place dessinée, sonde de réflexion choisie à l'oeil de la caméra, corps dynamique sous un parent en miroir puis d'échelle nulle.
+  - Rouge en remettant à titre provisoire l'ancienne lecture de `Position` (translation sans échelle) : région, personnage en mouvement, solide, décalage ; la sonde en lui donnant la translation avec échelle au lieu de l'oeil. La taille et les deux cas d'échelle du corps dynamique passent sur le code en place : ils le couvrent sans correctif. Vert : dossier `Physics`, 762/762.
+  - Sans test : le tri des lumières. `RenderPipeline` passe `view.Camera.EyePosition` à `WorldLightCollector.Collect` à l'intérieur du dessin d'une vue, qui demande un device graphique et ne rend pas la position reçue.
+
 ## Exécution en parallèle
 
 Demande de l'auteur du 2026-12-23. Règles communes :

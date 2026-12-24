@@ -191,6 +191,36 @@ public sealed class ChildEntityDynamicBodyTests
     }
 
     [Fact]
+    public void ABodyUnderAMirroredParent_IsWrittenBackWhereItIs()
+    {
+        using var rig = new Rig();
+        var body = AddBody(rig, child: true, new Vector3(-2f, 2f, 2f), new Vector3(0f, 1f, 0f));
+        var start = body.Pose.Translation;
+        body.Component.Velocity = new Vector3(3f, 0f, 1f);
+
+        rig.Run(20);
+
+        Assert.True(Vector3.Distance(start, body.Pose.Translation) > 0.5f, "The body moved.");
+        AssertSamePose(body.Pose, body.Component);
+    }
+
+    // A parent of zero scale has no inverse: the position of the child is left as it is, without a value that is not finite.
+    [Fact]
+    public void ABodyUnderAParentOfZeroScale_LeavesTheLocalPositionAsItIs()
+    {
+        using var rig = new Rig();
+        var body = AddBody(rig, child: true, Vector3.Zero);
+        var position = body.Root.LocalPosition;
+        body.Component.Velocity = new Vector3(3f, 0f, 1f);
+
+        rig.Run(20);
+
+        Assert.Equal(position, body.Root.LocalPosition);
+        Assert.True(float.IsFinite(body.Root.LocalOrientation.LengthSquared()));
+        Assert.True(float.IsFinite(body.Pose.Translation.LengthSquared()));
+    }
+
+    [Fact]
     public void TheWriteBackOfAChildBody_AllocatesNothing()
     {
         using var rig = new Rig();
