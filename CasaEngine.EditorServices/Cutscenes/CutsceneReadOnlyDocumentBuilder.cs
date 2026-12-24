@@ -260,6 +260,14 @@ public static class CutsceneReadOnlyDocumentBuilder
                 node.AddProperty("interpolation", tintGroupAction.Interpolation.ToString());
                 break;
 
+            case CameraShakeCutsceneActionData cameraShakeAction:
+                foreach (CutsceneActionProperty row in CutsceneActionPropertyEditor.GetProperties(cameraShakeAction))
+                {
+                    node.AddProperty(row.Key, row.GetText(cameraShakeAction));
+                }
+
+                break;
+
             case AnimateTransformCutsceneActionData animateTransformAction:
                 node.AddProperty("entity", animateTransformAction.EntityName ?? string.Empty);
                 node.AddProperty("axes", animateTransformAction.Axes.ToString());

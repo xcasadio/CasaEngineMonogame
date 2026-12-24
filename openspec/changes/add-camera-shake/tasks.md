@@ -10,7 +10,7 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 
 ## 2. Éditeur
 
-- [ ] ⏳ 2.1 Éditer et prévisualiser `CameraShake` (design, décision 6). Validation : catalogue, propriétés, résumé, durée, timeline, annulation, enregistrement, aperçu. Build éditeur et tests ciblés ; 🧪 jusqu'à la recette de l'auteur. Commit : `feat(editor): edit CameraShake cutscene actions`
+- [ ] 🧪 2.1 Éditer et prévisualiser `CameraShake` (design, décision 6). Validation : catalogue, propriétés, résumé, durée, timeline, annulation, enregistrement, aperçu. Build éditeur et tests ciblés ; 🧪 jusqu'à la recette de l'auteur. Commit : `feat(editor): edit CameraShake cutscene actions`
 
 ## 3. Démo et documentation
 
