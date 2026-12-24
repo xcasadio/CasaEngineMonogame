@@ -15,8 +15,8 @@ Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠�
 
 - [x] ✅ 2.1 Surcouche Collisions de l'éditeur : suit les retournements. Validation : test du rectangle rouge avant.
 - [x] ✅ 2.2 Taille de la texture d'une carte tournée à échelle inégale. Validation : test rouge avant.
-- [ ] 🚧 2.3 Calques décalés en Z non rognés sur une carte inclinée. Validation : test de cadrage rouge avant.
-- [ ] ⏳ 2.4 Parent en miroir sur Z et carte en demi-tour autour de Y visible. Validation : test rouge avant.
+- [x] ✅ 2.3 Calques décalés en Z non rognés sur une carte inclinée. Validation : test de cadrage rouge avant.
+- [ ] 🚧 2.4 Parent en miroir sur Z et carte en demi-tour autour de Y visible. Validation : test rouge avant.
 - [ ] ⏳ 2.5 Calque à tri dynamique d'une carte en miroir limité à la zone visible, sans allocation. Validation : test rouge avant.
 - [ ] ⏳ 2.6 Test graphique : image d'une carte ordinaire exacte, culling des autres sprites inchangé. Validation : vert aussi sur le code de base.
 - [ ] ⏳ 2.7 Relevé : TileMap3dDemo (échelle 0,05).

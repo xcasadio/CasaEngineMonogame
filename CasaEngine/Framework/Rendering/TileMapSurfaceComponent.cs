@@ -285,7 +285,7 @@ public sealed class TileMapSurfaceComponent : IDisposable
 
         // A turned map is framed on the box of its corners: the target takes the size of that box, in map pixels.
         var world = tileMap.WorldMatrixWithScale;
-        if (TryGetTurnedMapBounds(in world, mapPixelWidth, mapPixelHeight, out var min, out var max))
+        if (TryGetTurnedMapBounds(tileMap, in world, mapPixelWidth, mapPixelHeight, out var min, out var max))
         {
             var right = world.Right;
             var up = world.Up;
@@ -327,10 +327,10 @@ public sealed class TileMapSurfaceComponent : IDisposable
     }
 
     /// <summary>
-    /// The world box of the four corners of a turned map. False for a map without rotation, framed from its axes, and for
+    /// The world box of the four corners of a turned map, stretched to the depth offsets of its layers. False for a map without rotation, framed from its axes, and for
     /// a map seen edge on, whose box is flat.
     /// </summary>
-    private static bool TryGetTurnedMapBounds(in Matrix world, int mapPixelWidth, int mapPixelHeight, out Vector3 min, out Vector3 max)
+    private static bool TryGetTurnedMapBounds(TileMapComponent tileMap, in Matrix world, int mapPixelWidth, int mapPixelHeight, out Vector3 min, out Vector3 max)
     {
         min = default;
         max = default;
@@ -347,7 +347,18 @@ public sealed class TileMapSurfaceComponent : IDisposable
         max = Vector3.Max(Vector3.Max(topLeft, topRight), Vector3.Max(bottomLeft, bottomRight));
 
         var largest = Math.Max(max.X - min.X, Math.Max(max.Y - min.Y, max.Z - min.Z));
-        return max.X - min.X > largest * FlatBoxRatio && max.Y - min.Y > largest * FlatBoxRatio;
+        if (max.X - min.X <= largest * FlatBoxRatio || max.Y - min.Y <= largest * FlatBoxRatio)
+        {
+            return false;
+        }
+
+        // Off the plane of a tilted map, a layer offset moves the layer across the picture.
+        tileMap.GetRenderedLayerLocalZRange(out var lowest, out var highest);
+        var below = world.Backward * lowest;
+        var above = world.Backward * highest;
+        min += Vector3.Min(below, above);
+        max += Vector3.Max(below, above);
+        return true;
     }
 
     private void EnsureSurfaceSize(int width, int height)
@@ -389,7 +400,7 @@ public sealed class TileMapSurfaceComponent : IDisposable
         var cameraPosition = new Vector3(target.X, target.Y, target.Z + CameraDistance);
 
         var farPlane = FarPlane;
-        if (TryGetTurnedMapBounds(in world, mapPixelWidth, mapPixelHeight, out var min, out var max))
+        if (TryGetTurnedMapBounds(tileMap, in world, mapPixelWidth, mapPixelHeight, out var min, out var max))
         {
             // The depth of a tilted map stays between the planes: the camera backs away by half of it.
             var halfDepth = (max.Z - min.Z) * 0.5f;

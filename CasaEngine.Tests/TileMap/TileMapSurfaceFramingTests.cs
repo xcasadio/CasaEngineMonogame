@@ -75,6 +75,30 @@ public class TileMapSurfaceFramingTests
     }
 
     [Theory]
+    // Degrees about X and the depth offset of the layer.
+    [InlineData(60f, 1.8f)]
+    [InlineData(60f, -2f)]
+    [InlineData(-45f, 5f)]
+    public void AnOffsetLayerOfATiltedMap_StaysInTheFrame(float aboutX, float zOffset)
+    {
+        var (component, _) = TileMapMirroredHalfTurnTests.CreateMap();
+        component.TileMapData.Layers[0].zOffset = zOffset;
+        component.LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathHelper.ToRadians(aboutX));
+        Assert.True(TileMapSurfaceComponent.TryGetSurfaceSize(component, 1, out var width, out var height));
+        var frame = Frame(component, width, height);
+        var world = component.WorldMatrixWithScale;
+
+        for (var corner = 0; corner < 4; corner++)
+        {
+            var local = new Vector3(Side * (corner % 2), -Side * (corner / 2), zOffset);
+            var point = Vector3.Transform(Vector3.Transform(local, world), frame.ViewProjection);
+            Assert.InRange(point.X, -1.001f, 1.001f);
+            Assert.InRange(point.Y, -1.001f, 1.001f);
+            Assert.InRange(point.Z, 0f, 1f);
+        }
+    }
+
+    [Theory]
     // A quarter turn about Z shows the Y axis of the map across the surface: each side keeps one texel per map pixel.
     [InlineData(4f, 1f, 32, 32)]
     [InlineData(1f, 4f, 32, 32)]

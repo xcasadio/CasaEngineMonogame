@@ -2046,6 +2046,26 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
         return layerData.zOffset;
     }
 
+    /// <summary>The range of the depth offsets of the drawn layers, in the local space of the map; zero is always in it.</summary>
+    internal void GetRenderedLayerLocalZRange(out float lowest, out float highest)
+    {
+        lowest = 0f;
+        highest = 0f;
+
+        for (var layerIndex = 0; layerIndex < Layers.Count; layerIndex++)
+        {
+            var layerData = Layers[layerIndex].TileMapLayerData;
+            if (!layerData.Depth.ShouldRenderTiles)
+            {
+                continue;
+            }
+
+            var offset = GetLayerRenderZOffset(layerData);
+            lowest = MathF.Min(lowest, offset);
+            highest = MathF.Max(highest, offset);
+        }
+    }
+
     /// <summary>
     /// World space Z range covered by the rendered layers, used as the plane slab the visible tile
     /// range is computed on. The component position is always part of the range so the slab stays
