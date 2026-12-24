@@ -502,7 +502,9 @@ public sealed class VisualEffectRuntime
         {
             BlendMode = mesh.Blend,
             DoubleSided = mesh.DoubleSided,
-            ViewPlacement = mesh.Facing == CameraFacingMode.None ? null : new ViewPlacement { Facing = mesh.Facing, Up = state.Anchor.Up },
+            ViewPlacement = mesh.Facing == CameraFacingMode.None && state.Anchor.Camera == null
+                ? null
+                : new ViewPlacement { Facing = mesh.Facing, Up = state.Anchor.Up, Camera = state.Anchor.Camera },
         };
         var model = new StaticModelComponent
         {
@@ -738,7 +740,7 @@ public sealed class VisualEffectRuntime
         state.Entity = entity;
         try
         {
-            _world.AddRuntimeEntityImmediate(entity);
+            _world.AddRuntimeEntityImmediate(entity, posedInView: state.Anchor?.Camera != null);
         }
         catch (Exception exception)
         {
@@ -894,6 +896,18 @@ public sealed class VisualEffectRuntime
             return false;
         }
 
+        foreach ((string key, string problem) in VisualEffectValidator.GetCameraAnchorErrors(anchor))
+        {
+            failure = $"anchor {key} {problem}";
+            return false;
+        }
+
+        if (anchor.Camera != null && (anchor.Position.HasValue || anchor.Target != null || anchor.Targets.Count > 0))
+        {
+            failure = "an anchor needs exactly one of position, target, targets and camera.";
+            return false;
+        }
+
         if (anchor.ChildPath != null
             && (anchor.Target == null || anchor.Position.HasValue || anchor.Targets.Count > 0
                 || !VisualEffectValidator.IsValidChildPath(anchor.ChildPath)))
@@ -932,7 +946,7 @@ public sealed class VisualEffectRuntime
                 anchor.OffsetScaleParameters,
                 anchor.OffsetTurnParameter,
                 anchor.OffsetAddParameters,
-                anchor.OffsetInBoneSpace ? Vector3.Up : up,
+                anchor.OffsetInBoneSpace || anchor.Camera != null ? Vector3.Up : up,
                 _parameters.TryGetValue,
                 out Vector3 offset,
                 out string missingParameter))
@@ -952,8 +966,15 @@ public sealed class VisualEffectRuntime
             Axes = anchor.Axes,
             Up = up.LengthSquared() > 0f ? Vector3.Normalize(up) : Vector3.Up,
             GroundHeight = anchor.GroundHeight,
+            Camera = anchor.Camera,
         };
-        if (anchor.Position.HasValue)
+        if (anchor.Camera != null)
+        {
+            // The logic only knows the pose in the frame of the camera, the same at every step and for every view (ADR-0412).
+            anchorState.HasFixed = true;
+            anchorState.Description = "the frame of the camera";
+        }
+        else if (anchor.Position.HasValue)
         {
             anchorState.Fixed = anchor.Position.Value;
             anchorState.HasFixed = true;
@@ -1911,6 +1932,7 @@ public sealed class VisualEffectRuntime
         public EffectAnchorAxes Axes;
         public Vector3 Up;
         public float? GroundHeight;
+        public EffectCameraAnchorData Camera;
         public bool RequireValidPlacement;
 
         public bool RequiresBonePose => InheritBoneRotation || OffsetInBoneSpace;

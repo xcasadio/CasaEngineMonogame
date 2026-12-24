@@ -44,6 +44,10 @@ public sealed class World : ObjectBase
     private readonly HashSet<Guid> _warnedPolicyEntities = [];
 
     private readonly List<Entity> _entitiesVisible = new(1000);
+
+    // ADR-0412: the entities whose pose is in the frame of the camera of each view. They have no place in the world, so they are
+    // never in the spatial index and every view draws them.
+    private readonly List<Entity> _viewEntities = new();
     private Vector3[] _warpCullingCorners;
     private readonly List<VideoSpriteComponent> _viewBackgrounds = new();
 
@@ -437,7 +441,12 @@ public sealed class World : ObjectBase
         {
             entity.ListingWorld = null;
         }
+
+        _viewEntities.Remove(entity);
     }
+
+    /// <summary>True for an entity posed in the frame of the camera of each view (ADR-0412).</summary>
+    private bool IsViewEntity(Entity entity) => _viewEntities.Count != 0 && _viewEntities.Contains(entity);
 
     public void RemoveEntity(Entity entity)
     {
@@ -530,8 +539,9 @@ public sealed class World : ObjectBase
 
         foreach (var entity in group)
         {
-            // An entity that left the world since the request has nothing to move; one under a member moves with it.
-            if (!ReferenceEquals(entity.World, this) || entity.ToBeRemoved || entity.RootComponent == null || HasAncestorIn(entity, group))
+            // An entity that left the world since the request has nothing to move; one under a member moves with it; the pose
+            // of a view entity does not depend on the origin of the world.
+            if (!ReferenceEquals(entity.World, this) || entity.ToBeRemoved || entity.RootComponent == null || HasAncestorIn(entity, group) || IsViewEntity(entity))
             {
                 continue;
             }
@@ -1107,7 +1117,7 @@ public sealed class World : ObjectBase
             if (entity.ToBeRemoved)
             {
                 _entitiesToRemove.Add(entity);
-                SpatialServices.WorldIndex.Remove(entity);
+                RemoveFromSpacePartitioning(entity);
             }
             else
             {
@@ -1124,7 +1134,7 @@ public sealed class World : ObjectBase
                     diagnosticsBuilder.MarkUpdated();
                 }
 
-                if (runtimePolicies.UsesDynamicSpatialMaintenance && IsBoundingBoxDirty(entity))
+                if (runtimePolicies.UsesDynamicSpatialMaintenance && IsBoundingBoxDirty(entity) && !IsViewEntity(entity))
                 {
                     SpatialServices.WorldIndex.Move(entity, entity.GetBoundingBox());
                     entity.ClearBoundingBoxDirty();
@@ -1452,7 +1462,7 @@ public sealed class World : ObjectBase
 
         MessageBus.UnregisterEntity(entity);
         UnsubscribeEntityTree(entity);
-        SpatialServices.WorldIndex.Remove(entity);
+        RemoveFromSpacePartitioning(entity);
         _entities.Remove(entity);
         ReleaseListing(entity);
         entity.StopAllOwnedCoroutines();
@@ -1474,8 +1484,21 @@ public sealed class World : ObjectBase
 
     private void AddInSpacePartitioning(Entity actor)
     {
+        if (IsViewEntity(actor))
+        {
+            return;
+        }
+
         SpatialServices.WorldIndex.Add(actor, actor.GetBoundingBox());
         actor.ClearBoundingBoxDirty();
+    }
+
+    private void RemoveFromSpacePartitioning(Entity entity)
+    {
+        if (!IsViewEntity(entity))
+        {
+            SpatialServices.WorldIndex.Remove(entity);
+        }
     }
 
     /// <summary>Registers a film placed as the background of the view; <see cref="Draw"/> submits it to the view background renderer.</summary>
@@ -1550,6 +1573,11 @@ public sealed class World : ObjectBase
                 {
                     entityBase.Draw(0f, drawHiddenEntities);
                 }
+            }
+
+            for (var index = 0; index < _viewEntities.Count; index++)
+            {
+                _viewEntities[index].Draw(0f, drawHiddenEntities);
             }
 
             if (DisplaySpacePartitioning)
@@ -1800,11 +1828,20 @@ public sealed class World : ObjectBase
     /// when it is enabled, so that an owner that advances its components in the same step finds them active. It leaves the world
     /// through <see cref="Entity.Destroy"/> like any other entity.
     /// </summary>
-    internal void AddRuntimeEntityImmediate(Entity entity)
+    /// <param name="entity">The entity to enter.</param>
+    /// <param name="posedInView">
+    /// True when the pose of the entity is in the frame of the camera of each view (ADR-0412): it has no place in the world, so it is
+    /// not in the spatial index, no change of origin moves it, and every view draws it once.
+    /// </param>
+    internal void AddRuntimeEntityImmediate(Entity entity, bool posedInView = false)
     {
         System.Diagnostics.Debug.Assert(entity != null, "AddRuntimeEntityImmediate() : entity can't be null");
         ThrowIfChildEntity(entity);
         var addNotificationStarted = false;
+        if (posedInView)
+        {
+            _viewEntities.Add(entity);
+        }
 
         try
         {
@@ -1853,8 +1890,8 @@ public sealed class World : ObjectBase
         MessageBus.UnregisterEntity(entity);
         UnsubscribeEntityTree(entity);
         _entities.Remove(entity);
+        RemoveFromSpacePartitioning(entity);
         ReleaseListing(entity);
-        SpatialServices.WorldIndex.Remove(entity);
         NotifyEntityRemovedRecursive(entity);
 
         // ADR-0248: the editor's delete gives back what the components hold, as the removal in Update does.
