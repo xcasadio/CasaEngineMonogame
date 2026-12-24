@@ -149,6 +149,34 @@ public sealed class VisualEffectMeshUvOffsetRenderClockTests
         AssertDrawn(scene, draw, 0.4f);
     }
 
+    // The curve of a key decides for its own segment, whatever the curve of the track is (ADR-0405).
+    [Theory]
+    [InlineData(EffectTrackInterpolation.Linear)]
+    [InlineData(EffectTrackInterpolation.Step)]
+    public void AKeyWithACurveOfItsOwn_IsDrawnByThisCurve(EffectTrackInterpolation interpolation)
+    {
+        var scene = new VisualEffectRenderClockTests.TrackedScene();
+        VisualEffectMeshElement mesh = scene.Mesh(0, end: null, new EffectAnchorData { Target = "Body" });
+        var track = new EffectTrack(EffectTrackKind.Vector2, interpolation);
+        track.AddKey(0d, Vector4.Zero, EffectTrackInterpolation.Linear);
+        track.AddKey(2 * StepSeconds, new Vector4(0.4f, 0f, 0f, 0f), EffectTrackInterpolation.Step);
+        track.AddKey(4 * StepSeconds, new Vector4(5f, 0f, 0f, 0f));
+        mesh.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.UvOffset, track));
+        StaticModelEffectDraw draw = ((StaticModelComponent)scene.PlayOne(mesh).RootComponent!).EffectDraw!;
+
+        // The middle of the interval after each step: the slide, the slide, the hold, then the jump, which is not a slide.
+        // The clock is at the end of its interval when the next step comes.
+        scene.Clock.Advance(StepSeconds);
+        foreach ((float half, float whole) in new[] { (0.1f, 0.2f), (0.3f, 0.4f), (0.4f, 0.4f), (0.4f, 5f) })
+        {
+            scene.Frame(advance: 0d);
+            scene.Clock.Advance(StepSeconds / 2d);
+            AssertDrawn(scene, draw, half);
+            scene.Clock.Advance(StepSeconds / 2d);
+            AssertDrawn(scene, draw, whole);
+        }
+    }
+
     [Fact]
     public void AStepCommittedEarly_DrawsOnFromTheDrawnOffset()
     {

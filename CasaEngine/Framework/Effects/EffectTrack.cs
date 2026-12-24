@@ -280,6 +280,31 @@ public sealed class EffectTrack
         return 0.5 - 0.5 * Math.Cos(Math.PI * t);
     }
 
+    /// <summary>
+    /// True when the value jumps on the way from the step before to <paramref name="step"/>: a key whose segment before it is read as
+    /// a step lies between them. A value that is drawn between two steps does not slide across a jump.
+    /// </summary>
+    internal bool JumpsAtStep(int step, int stepsPerSecond)
+    {
+        double before = (double)(step - 1) / stepsPerSecond;
+        double now = (double)step / stepsPerSecond;
+        for (int index = 1; index < _keys.Count; index++)
+        {
+            double time = KeyTime(index, stepsPerSecond);
+            if (time > now)
+            {
+                break;
+            }
+
+            if (time > before && CurveOf(index - 1) == EffectTrackInterpolation.Step)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private Vector4 EvaluateCore(double time, int stepsPerSecond, float multiplier)
     {
         int count = _keys.Count;

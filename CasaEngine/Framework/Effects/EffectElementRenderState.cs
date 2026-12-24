@@ -87,8 +87,14 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
     /// <summary>The particle effect the element holds, given back when the element is released. Null for a mesh element.</summary>
     public AssetHandle<ParticleEffectAsset> ParticleHandle { get; set; }
 
-    /// <summary>True when the texture offset of the draw is interpolated between the two steps (ADR-0414); false draws it by step.</summary>
+    /// <summary>
+    /// True when the texture offset of the draw is interpolated between the two steps (ADR-0414), but across a jump
+    /// (<see cref="UvOffsetJumps"/>); false draws it by step.
+    /// </summary>
     public bool InterpolatesUvOffset { get; init; }
+
+    /// <summary>True when the texture offset of the logic jumped to its value at this step, by a curve that is a step (ADR-0405, ADR-0414).</summary>
+    public bool UvOffsetJumps { get; set; }
 
     /// <summary>
     /// True when the element plays a morph clip: its time, not its weights, is interpolated between the two steps, so the shapes the
@@ -128,7 +134,7 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
 
         values = Selected().Values;
         float alpha = Math.Min(Clock.Alpha, 1f);
-        if (InterpolatesUvOffset)
+        if (InterpolatesUvOffset && !_current.UvOffsetJumps)
         {
             values = values with { UvTransform = Vector4.Lerp(_previous.Values.UvTransform, _current.Values.UvTransform, alpha) };
         }
@@ -183,7 +189,7 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
             StaticModelEffectDrawValues drawn = _current.Values;
             if (_previous.Visible && fromAlpha < 1f)
             {
-                if (InterpolatesUvOffset)
+                if (InterpolatesUvOffset && !_current.UvOffsetJumps)
                 {
                     drawn = drawn with { UvTransform = Vector4.Lerp(_previous.Values.UvTransform, drawn.UvTransform, fromAlpha) };
                 }
@@ -203,7 +209,9 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
             _previousTrail = _currentTrail;
         }
 
+        bool jumped = keepPrevious && _current.UvOffsetJumps;
         _current = ReadLogic();
+        _current = _current with { UvOffsetJumps = _current.UvOffsetJumps || jumped };
         if (_trail != null)
         {
             _currentTrail = _trail.ReadLogic();
@@ -265,7 +273,7 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
 
     private StepState Selected() => Clock.Alpha >= 1f ? _current : _previous;
 
-    private StepState ReadLogic() => new(LogicVisible, _draw != null ? _draw.LogicValues : default, _particles?.ColorScale ?? Vector3.One);
+    private StepState ReadLogic() => new(LogicVisible, _draw != null ? _draw.LogicValues : default, _particles?.ColorScale ?? Vector3.One, UvOffsetJumps);
 
     private bool IsClockInWorld()
     {
@@ -281,5 +289,5 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
         return false;
     }
 
-    private readonly record struct StepState(bool Visible, StaticModelEffectDrawValues Values, Vector3 ColorScale);
+    private readonly record struct StepState(bool Visible, StaticModelEffectDrawValues Values, Vector3 ColorScale, bool UvOffsetJumps);
 }

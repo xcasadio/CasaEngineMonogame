@@ -777,7 +777,7 @@ public sealed class VisualEffectRuntime
         var render = new EffectElementRenderState(_world, clock, this, state.Entity, state.Draw, state.Particles, state.TrailComponent)
         {
             ParticleHandle = state.ParticleHandle,
-            InterpolatesUvOffset = state.UvOffsetTrack != null && state.UvOffsetTrack.Interpolation != EffectTrackInterpolation.Step,
+            InterpolatesUvOffset = state.UvOffsetTrack != null,
             InterpolatesMorphTime = state.Morph != null,
         };
         state.ParticleHandle = null;
@@ -1943,6 +1943,10 @@ public sealed class VisualEffectRuntime
             // ADR-0414: in texture sizes, not brought back to 0..1; the addressing of the material repeats or clamps.
             Vector4 offset = Evaluate(state.UvOffsetTrack, state.UvOffsetMultiplier);
             draw.UvTransform = new Vector4(1f, 1f, offset.X, offset.Y);
+            if (state.Render != null)
+            {
+                state.Render.UvOffsetJumps = state.UvOffsetTrack.JumpsAtStep(_step, _stepsPerSecond);
+            }
         }
 
         if (state.OpacityTrack != null)

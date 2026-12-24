@@ -13,7 +13,7 @@
 ## Decision
 
 - **`uv_offset` track** of a `mesh`, keys `{ "x", "y" }` in texture sizes, added to the coordinates of every vertex and not reduced to [0, 1]. A new track kind `Vector2`. Refused with a `flipbook`.
-- **Interpolated drawing.** On a render clock a `linear` or `ease` `uv_offset` is interpolated between the two last steps, since a scroll is a motion; a `step` track is drawn by step. This amends [ADR-0378](0378-visual-effects-drawn-at-the-render-time-of-their-clock.md) for this value only.
+- **Interpolated drawing.** On a render clock a `linear` or `ease` `uv_offset` is interpolated between the two last steps, since a scroll is a motion; where the curve is `step`, of the track or of a key ([ADR-0405](0405-cutscenes-animate-entity-transforms-from-keyed-tracks.md)), the offset jumps and is drawn by step. This amends [ADR-0378](0378-visual-effects-drawn-at-the-render-time-of-their-clock.md) for this value only.
 - **`StaticModelEffectDraw.TextureOverride`**, a `Texture2D`, null by default, read at draw time: it replaces the base texture of every slot of the model. The colour factor, the sampler and the tracks stay. No `.vfx` key names it here: the captures of ADR-0413, planned separately, own their keys and set it.
 - **Colour space.** The texture is read as display colours, as every base texture. ADR-0413 will add a "linear image" flag set together with `TextureOverride`; a captured image is always opaque, without premultiplied alpha.
 - **Ownership.** Who sets the texture owns it and keeps it alive. The effect draw neither copies nor disposes it. A disposed texture gives way to that of the model, with one warning.
