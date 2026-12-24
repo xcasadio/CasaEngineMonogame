@@ -78,7 +78,7 @@ Known limit: a saved entity loses its child entities and its enabled flag (revie
 
 Guides: [world-and-entities.md](world-and-entities.md) (component kinds and transforms), [entity-component-lifecycle.md](entity-component-lifecycle.md) (callbacks and their order), [component-persistence.md](component-persistence.md) (how a component is read from a file).
 
-Known limit: `Scale` of a scene component is not exact under a turned parent with a non-uniform scale ([ADR-0430](../decisions/0430-world-pose-follows-the-matrices.md)).
+Known limit: `Scale` of a scene component is not exact under a turned parent with a non-uniform scale ([ADR-0432](../decisions/0432-world-pose-follows-the-matrices.md)).
 
 ## Asset
 

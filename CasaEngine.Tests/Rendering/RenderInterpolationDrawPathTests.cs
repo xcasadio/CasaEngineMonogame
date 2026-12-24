@@ -406,7 +406,7 @@ public sealed class RenderInterpolationDrawPathTests
                     AssertClose(ReferenceProjection(pose, wide), camera.ProjectionMatrix);
                 }
 
-                // The view ignores the scale of the parent, Position is where the camera is drawn (ADR-0430).
+                // The view ignores the scale of the parent, Position is where the camera is drawn (ADR-0432).
                 AssertClose(expectedWorld.Translation, camera.EyePosition);
                 AssertClose(Vector3.Transform(pose.Position, parent.WorldMatrixWithScale), camera.Position);
                 AssertClose(expectedWorld.Forward, camera.Forward);

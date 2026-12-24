@@ -1,4 +1,4 @@
-# ADR-0430: World pose follows the matrices
+# ADR-0432: World pose follows the matrices
 
 - **Status**: Proposed
 - **Date**: 2026-12-24

@@ -40,7 +40,7 @@ public static class SpriteCollisionHelper
 
     /// <summary>
     /// Places the body of a sprite drawn under a spatial parent: the centre of the volume goes through the matrix the
-    /// sprite is drawn with, the body takes <paramref name="rotation"/> and no scale (ADR-0430).
+    /// sprite is drawn with, the body takes <paramref name="rotation"/> and no scale (ADR-0432).
     /// </summary>
     internal static void UpdateBodyTransformation(in Matrix drawnWorld, Quaternion rotation,
         PhysicsBody collisionObject, Collision2d collision2d, Point origin)

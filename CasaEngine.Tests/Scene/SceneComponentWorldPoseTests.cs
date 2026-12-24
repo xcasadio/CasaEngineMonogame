@@ -9,7 +9,7 @@ namespace CasaEngine.Tests.Scene;
 
 /// <summary>
 /// The world pose of a scene component goes through one spatial parent: its parent component, else the root of the parent
-/// entity (ADR-0430).
+/// entity (ADR-0432).
 /// </summary>
 public class SceneComponentWorldPoseTests
 {

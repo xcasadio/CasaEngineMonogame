@@ -636,7 +636,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     }
 
     // Under a spatial parent the volume follows the matrix the sprite is drawn with, so a turned parent turns it too
-    // (ADR-0430). A sprite without one keeps the placement along the world axes.
+    // (ADR-0432). A sprite without one keeps the placement along the world axes.
     private void PlaceBody(PhysicsBody collisionObject, Collision2d collision2d)
     {
         if (SpatialParent != null)

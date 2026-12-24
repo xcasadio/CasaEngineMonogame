@@ -37,7 +37,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
 
     /// <summary>
     /// The one component this one is placed under: its parent component, else the root of the parent entity. Every world
-    /// value composes through it and nothing else, so the parent entity is applied once (ADR-0430).
+    /// value composes through it and nothing else, so the parent entity is applied once (ADR-0432).
     /// </summary>
     internal SceneComponent SpatialParent => Parent ?? Owner?.Parent?.RootComponent;
 
@@ -45,7 +45,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
 
     /// <summary>
     /// The matrix the physics bodies of this component are placed with: the rotation of <see cref="WorldMatrixNoScale"/> at
-    /// <see cref="Position"/>, so a body is where its object is drawn and keeps its own size (ADR-0430).
+    /// <see cref="Position"/>, so a body is where its object is drawn and keeps its own size (ADR-0432).
     /// </summary>
     internal Matrix PhysicsWorldMatrix
     {
@@ -133,7 +133,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
 
     /// <summary>
     /// Where the component is drawn: with a spatial parent, the translation of <see cref="WorldMatrixWithScale"/>, the scale of
-    /// the parents included (ADR-0430). A write under a parent of zero scale changes nothing.
+    /// the parents included (ADR-0432). A write under a parent of zero scale changes nothing.
     /// </summary>
     public Vector3 Position
     {

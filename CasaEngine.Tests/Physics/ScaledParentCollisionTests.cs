@@ -20,7 +20,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Physics;
 
 /// <summary>
-/// Under a scaled or turned parent, everything physical is where the object is drawn, at the size set on it (ADR-0430).
+/// Under a scaled or turned parent, everything physical is where the object is drawn, at the size set on it (ADR-0432).
 /// </summary>
 public sealed class ScaledParentCollisionTests
 {

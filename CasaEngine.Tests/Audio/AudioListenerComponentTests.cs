@@ -52,7 +52,7 @@ public class AudioListenerComponentTests
         Assert.Equal(1f, up.Y, 4);
         Assert.Equal(0f, up.Z, 4);
 
-        // Without a scale above, Position is the same point (ADR-0430).
+        // Without a scale above, Position is the same point (ADR-0432).
         Assert.Equal(10f, child.Position.X, 4);
         Assert.Equal(-1f, child.Position.Z, 4);
     }
@@ -99,7 +99,7 @@ public class AudioListenerComponentTests
         // The root of the child entity itself: the parent root once.
         Assert.Equal(new NumericsVector3(10f, 0f, 0f), AudioScenePose.GetWorldPosition(childEntity.RootComponent));
 
-        // A component with a parent in the child entity: 1 + 10, through its parent only (ADR-0430).
+        // A component with a parent in the child entity: 1 + 10, through its parent only (ADR-0432).
         Assert.Equal(new NumericsVector3(11f, 0f, 0f), AudioScenePose.GetWorldPosition(withParent));
     }
 

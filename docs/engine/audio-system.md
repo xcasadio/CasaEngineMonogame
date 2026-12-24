@@ -665,7 +665,7 @@ bounded to ±1 octave. Only changes beyond small thresholds are sent. `SetVoiceP
 component (`WorldMatrixNoScale`), which composes the rotations of the parents. A component placed at the entity level
 (no parent) keeps its own matrix, like the editor gizmo; in a child entity, the root of the parent entity is applied
 once. The scale of the parents is ignored, so under a scaled parent a sound is heard elsewhere than the object is drawn
-([ADR-0430](../decisions/0430-world-pose-follows-the-matrices.md)). An emitter follows its entity only if the entity is updated (tick policy).
+([ADR-0432](../decisions/0432-world-pose-follows-the-matrices.md)). An emitter follows its entity only if the entity is updated (tick policy).
 
 ---
 

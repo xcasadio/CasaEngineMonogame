@@ -30,7 +30,7 @@ Give entities solid, trigger and moving collision volumes, make them push each o
 
 ## Features
 
-- Three body types, built from a list of fixtures, with the pose read from the component (the rotation of `WorldMatrixNoScale`, at `Position`: where the component is drawn, the scale of its parents included, [ADR-0430](../decisions/0430-world-pose-follows-the-matrices.md)) and the scale taken from the component's own `LocalScale`, which the parents do not change.
+- Three body types, built from a list of fixtures, with the pose read from the component (the rotation of `WorldMatrixNoScale`, at `Position`: where the component is drawn, the scale of its parents included, [ADR-0432](../decisions/0432-world-pose-follows-the-matrices.md)) and the scale taken from the component's own `LocalScale`, which the parents do not change.
 - Collision profiles: the six reserved profiles, and any profile a project adds in code. The default profile of a component comes from its `PhysicsType`.
 - Contact events: `OnHit` and `OnHitEnded` on the gameplay proxy of both entities, the list `PhysicsBaseComponent.Collisions`, and the contact points of a pair with the fixture tags (`IPhysicsWorld.GetContactPoints`).
 - Shape sweeps (`IPhysicsWorld.ShapeSweep`, `ShapeSweepPenetrating`) with a channel mask, an option to hit triggers and an entity to ignore.

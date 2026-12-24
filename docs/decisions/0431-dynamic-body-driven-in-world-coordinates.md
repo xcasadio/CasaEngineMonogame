@@ -10,7 +10,7 @@
 
 ## Decision
 
-- The body gives the component its rotation and the place where it is drawn (ADR-0430). The parent component is turned, then moved by the difference between the body and the component, through its world `Orientation` and `Position`.
+- The body gives the component its rotation and the place where it is drawn (ADR-0432). The parent component is turned, then moved by the difference between the body and the component, through its world `Orientation` and `Position`.
 - The target is the absolute pose of the body, so a body at rest does not drift.
 - A component without an offset whose parent has nothing above it keeps the direct write of the body pose.
 - The offset of the component is honoured for an entity without a parent too (author's decision of 2026-12-23).
