@@ -15,14 +15,14 @@
 
 ## 3. Sample et documentation
 
-- [ ] 🧪 3.1 Ajouter `AnchorPath.vfx` : projectile en cloche orienté, orbe ondulante, charge entre deux mains, arrivée sur un groupe. Validation : captures ; 🧪 jusqu'à la recette. **Fait :** Fichiers écrits par `Tools/generate-effect-element-samples.py`. Données relues à l'identique (50 tests), aperçu prêt et chaque élément montré (5 tests graphiques) le 2026-12-24, captures par la démo elle-même. Reste la recette de l'auteur
+- [x] ✅ 3.1 Ajouter `AnchorPath.vfx` : projectile en cloche orienté, orbe ondulante, charge entre deux mains, arrivée sur un groupe. Validation : captures ; 🧪 jusqu'à la recette. **Fait :** Fichiers écrits par `Tools/generate-effect-element-samples.py`. Données relues à l'identique (50 tests), aperçu prêt et chaque élément montré (5 tests graphiques) le 2026-12-24, captures par la démo elle-même. Recette acceptée par l'auteur le 2026-12-24.
 - [x] ✅ 3.2 Mettre à jour la documentation et le suivi. Validation : contrôles de `Tools/check-docs.sh`, `openspec validate --strict`. **Fait :** Contrôles de documentation sans violation de ce chantier, `openspec validate --strict` réussi le 2026-12-24
 
 ## 4. Intégration du chantier
 
-- [ ] ⚠️ 4.1 Lancer les deux builds complets, la suite de tests entière une seule fois (avec l'accord du coordinateur) et `openspec validate <id> --strict` pour les cinq changements, puis faire relire le chantier par un agent indépendant. Validation : sorties et verdict notés ici. **État au 2026-12-24 :** builds runtime et éditeur sans erreur, `~Tests.Effects` 700/700, `~VisualEffectPreview` 67/67, les cinq changements valides en `--strict`. En attente de l'accord de l'auteur : relecture indépendante, intégration de `main`, puis la suite entière une fois sur l'arbre intégré.
+- [ ] ⚠️ 4.1 Lancer les deux builds complets, la suite de tests entière une seule fois (avec l'accord du coordinateur) et `openspec validate <id> --strict` pour les cinq changements, puis faire relire le chantier par un agent indépendant. Validation : sorties et verdict notés ici. **État au 2026-12-24 :** builds runtime et éditeur sans erreur, `~Tests.Effects` 700/700, `~VisualEffectPreview` 67/67, les cinq changements valides en `--strict`. `main` intégré le même jour (format 12, versions 10 et 11 lues) : trois builds sans erreur, `~Tests.Effects` 768/768, groupes Particles, Scene, Cutscenes, EditorServices, Rendering, Application, Audio et Editor réussis, chaque sample d'effet lancé et capturé, sauf trois effets d'aperçu de l'éditeur couverts par les tests. Restent la suite entière, une fois, sur l'arbre qui intègre aussi `origin/main`, et la relecture indépendante.
 
 ## Workflow follow-up
 
-- Recette de l'auteur, puis passage de l'ADR-0411 à `Accepted`.
+- Passage de l'ADR-0411 à `Accepted`.
 - `openspec archive add-effect-element-path` après la fusion.

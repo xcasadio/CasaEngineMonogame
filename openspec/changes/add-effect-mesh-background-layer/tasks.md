@@ -15,10 +15,10 @@ Builds : runtime = `dotnet build CasaEngine.MonoGame.sln` ; éditeur = `dotnet b
 
 ## 3. Sample et documentation
 
-- [ ] 🧪 3.1 Ajouter `BackgroundSky.vfx` au sample : ciel et tunnel, avec fondu, derrière un personnage. Validation : chargement par un test de données, capture par le contrôle à distance. La recette de l'auteur laisse la tâche en 🧪. **Fait :** Fichiers écrits par `Tools/generate-effect-element-samples.py`. Données relues à l'identique (47 tests), aperçu prêt et chaque élément montré (1 tests graphiques) le 2026-12-24, captures par la démo elle-même. Reste la recette de l'auteur
+- [x] ✅ 3.1 Ajouter `BackgroundSky.vfx` au sample : ciel et tunnel, avec fondu, derrière un personnage. Validation : chargement par un test de données, capture par le contrôle à distance. La recette de l'auteur laisse la tâche en 🧪. **Fait :** Fichiers écrits par `Tools/generate-effect-element-samples.py`. Données relues à l'identique (47 tests), aperçu prêt et chaque élément montré (1 tests graphiques) le 2026-12-24, captures par la démo elle-même. Recette acceptée par l'auteur le 2026-12-24.
 - [x] ✅ 3.2 Mettre à jour `docs/engine/visual-effects.md`, les notes des démos et `docs/documentation-coverage.md`. Validation : contrôles de `Tools/check-docs.sh` sans violation, `openspec validate --strict`. **Fait :** Contrôles de documentation sans violation de ce chantier, `openspec validate --strict` réussi le 2026-12-24
 
 ## Workflow follow-up
 
-- Recette de l'auteur, puis passage de l'ADR-0415 à `Accepted`.
+- Passage de l'ADR-0415 à `Accepted`.
 - `openspec archive add-effect-mesh-background-layer` après la fusion.
