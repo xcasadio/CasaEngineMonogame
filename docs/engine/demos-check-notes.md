@@ -595,6 +595,22 @@ the high beam has a `camera_radius` of 0.1.
   crossed) and keeps its shadow. The low beam, beside the path, is never hidden. The key light casts shadows (they are on in
   this demo).
 
+## Render group tint
+
+Launch it with `CASAENGINE_START_DEMO="Render group tint"`, from `CasaEngine.Demos/`. The root entity of a scenery carries one
+`RenderGroupComponent` that names the group `scenery` ([render-groups.md](render-groups.md), ADR-0404). Under it: a textured
+ground, a lit pillar, a PBR sphere, an unlit box, a character of the background, and a lamp whose marker has no name. The
+character in front is not under the root. Space restarts the cutscene.
+
+- The cutscene, on a game clock of 60 steps per second: 1 s without tint, `TintGroup` to a night colour at 0.85 in 1 s, a hold
+  of 1 s, the colour alone to an ember in 1 s, a hold of 0.5 s, then a ramp of the amount to 1 that a ramp to 0 takes over after
+  0.5 s. The play starts again 1 s after its end.
+- `CASAENGINE_RENDER_GROUP_TINT_DEMO_TIME` (seconds, invariant culture) steps the cutscene to that time once and stays there, for
+  a capture with `CASAENGINE_CAPTURE_SCREENSHOT_PATH` and `CASAENGINE_CAPTURE_SCREENSHOT_DELAY_MS`.
+- Check: the ground, the three shapes and the character behind darken together while the checkerboard stays visible; the lamp and
+  the character in front never change; the PBR sphere keeps a highlight, coloured by the tint as far as the sphere is metallic; at 5 s the amount turns back without a jump; the
+  picture at the end is the one of the start.
+
 ## World-attached UI demo
 
 Launch it with `CASAENGINE_START_DEMO="World-attached UI demo"`, from `CasaEngine.Demos/`. Two views side by side show the same

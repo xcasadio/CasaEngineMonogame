@@ -3,7 +3,7 @@
 > **Status:** Partial
 > **Verified against:** `6ddade01d` (runtime); durations in seconds, the version 2 format, the upgrade of version 1 files and driven camera tracks in seconds (ADR-0392, ADR-0393) against `5a4351c74`; render-time camera tracks against `310f333eb`; the eye relative to the focus and the orbit of `CameraShot` (ADR-0387) against `a5ca1ae53`; the `WaitSignal` action against `e7625543e`
 > **Verification:** manual check missing
-> **Summary:** Data-driven cutscenes: a typed action tree in a `.cutscene` asset (version 2, durations in seconds; a version 1 file is upgraded on load), validated, then played by `CutsceneDirector` on the world coroutine manager. Lists the 35 actions (the camera shot and the visual effect included), their JSON, roles that bind one asset to different entities, demo worlds that bind them for the editor preview, play parameters, the `Event` action, the `WaitSignal` action that the game releases, the entity gestures (clip, turn, approach, step, return to the start pose, sound at an entity, show or hide an entity, fade it), extra directors, directors on a game-driven clock, failures, events and limits.
+> **Summary:** Data-driven cutscenes: a typed action tree in a `.cutscene` asset (version 2, durations in seconds; a version 1 file is upgraded on load), validated, then played by `CutsceneDirector` on the world coroutine manager. Lists the 36 actions (the camera shot and the visual effect included), their JSON, roles that bind one asset to different entities, demo worlds that bind them for the editor preview, play parameters, the `Event` action, the `WaitSignal` action that the game releases, the entity gestures (clip, turn, approach, step, return to the start pose, sound at an entity, show or hide an entity, fade it), extra directors, directors on a game-driven clock, failures, events and limits.
 > **Code:** `CasaEngine/Framework/Scene/World/DemoWorldFlag.cs`, `CasaEngine/Framework/Scene/Entities/Components/CutsceneBindingComponent.cs`, `CasaEngine/Framework/Cutscenes/` (`CutsceneDirector`, `CutsceneAsset`, `CutsceneActionData`, `CutsceneValidator`, `CutsceneRoles`, `CutscenePlayParameters`, `EventCutsceneActionData`, `WaitSignalCutsceneActionData`, `PlayClipCutsceneActionData`, `FaceEntityCutsceneActionData`, `MoveRelativeCutsceneActionData`, `MoveByCutsceneActionData`, `RestoreTransformCutsceneActionData`, `SetVisibleCutsceneActionData`, `FadeEntityCutsceneActionData`, `PlayEffectCutsceneActionData`), `CasaEngine/Framework/Effects/VisualEffectRuntime.cs`, `CutsceneAssetJsonSerializer`, `WorldRuntimeSystems`, `World`
 
 Not built, kept as design: a command-object model, gameplay commands (dialogue, camera, input lock, animation, quests), async/await runner, skip with `CompleteImmediately`, state restoration, a stable entity binding, a C# script builder. They are in [cutscene_commandes_sequentielles_async_coroutine-design-notes.md](cutscene_commandes_sequentielles_async_coroutine-design-notes.md). Decisions: [ADR-0020](../decisions/0020-cutscenes-v1-on-the-world-coroutine-manager.md) and the later cutscene ADRs quoted below, the entity gestures in [ADR-0303](../decisions/0303-cutscenes-drive-entity-gestures.md), the game-driven clock in [ADR-0304](../decisions/0304-cutscene-directors-may-run-on-a-clock-the-game-advances.md), its parallel branches in [ADR-0306](../decisions/0306-parallel-branches-start-on-the-step-of-a-game-driven-clock.md), the start time of a clip in [ADR-0305](../decisions/0305-cutscene-clips-may-start-at-a-given-time.md), the presence of an entity in [ADR-0346](../decisions/0346-a-cutscene-may-show-hide-and-fade-an-entity.md), the visual effects the `PlayEffect` action plays in [ADR-0351](../decisions/0351-visual-effect-assets.md) (format and live effects in [visual-effects.md](visual-effects.md)). The editor is described in [../editor/cutscene-editor.md](../editor/cutscene-editor.md). This page is the detailed reference of the actions and of the director; the entry point for a game is [cutscenes.md](cutscenes.md), and the internals are in [../architecture/cutscenes.md](../architecture/cutscenes.md).
@@ -96,6 +96,7 @@ Names are in `CutsceneActionTypes`; each has a `<Name>CutsceneActionData` class.
 | `RestoreTransform` | `entity` (a `$role`), `position` (true), `rotation` (true), `seconds` (0) | yes, `seconds` | returns an entity to the pose it had when the play started |
 | `SetVisible` | `entity`, `visible` (both required) | no | shows or hides an entity at once; see "Presence of an entity" |
 | `FadeEntity` | `entity`, `opacity` (both required), `seconds` (0), `blend` (`Alpha`), `layering` (`NearestLayer`) | yes, `seconds` | fades the skinned mesh of an entity to an opacity; see "Presence of an entity" |
+| `TintGroup` | `group` (required), `color`, `amount`, `seconds` (0), `interpolation` (`linear`) | yes, `seconds` | tints a render group of the world; see "TintGroup" |
 | `ChangeWorld` | `target` (world file name) | no | asks the game to load another world at the next update |
 | `ShowSprite`, `HideSprite`, `MoveSprite`, `TintSprite`, `Repeat`, `ExitOnInput` | see "Sprite, repeat and exit-on-input actions" | | |
 | `PlayVideoSprite`, `StartVideoSprite` | `entity` | see their sections | |
@@ -347,6 +348,31 @@ Two actions show, hide and fade an entity. Like the gestures, they name an entit
 - **A fade that ends at 1 gives back the blending.** The blend mode override and the layering that the component had before its first fade are kept, and a fade whose `opacity` is exactly 1 puts them back and forgets them, so no blend remains, the shadow is back and the entity draws as before. A fade that ends below 1 leaves the blend in place; a later fade, even a separate play, still finds what to give back. A play that is stopped mid-fade leaves the component blended at the opacity it reached.
 - **Not arbitrated.** Two fades on the same entity are not arbitrated: the last writer wins, like the gestures. A fade does not hide the entity: at an opacity of 0 it is still drawn, invisibly; add a `SetVisible` to stop drawing it. The editor draws hidden entities in its world view; the preview of the game view hides them.
 - **Demo.** `CutsceneEntityPresenceDemo` ([demos-check-notes.md](demos-check-notes.md)).
+
+### TintGroup (ADR-0404)
+
+`TintGroup` brings the tint of a [render group](render-groups.md) of the world, for example its scenery, to a colour, an amount, or both ([ADR-0404](../decisions/0404-render-groups-carry-a-tint.md)).
+
+| Field | Meaning | Default |
+|---|---|---|
+| `group` | the name of the render group, compared exactly | required |
+| `color` | `[ red, green, blue ]`, a display colour, each component 0 or more; without it the colour stays | none |
+| `amount` | 0 (no effect) to 1 (`texel x colour`); without it the amount stays | none |
+| `seconds` | length of the ramp on the play clock; 0 applies the target at once | 0 |
+| `interpolation` | `linear`, or `ease` (slow at both ends) | `linear` |
+
+```json
+{ "type": "Sequence", "actions": [
+    { "type": "TintGroup", "group": "scenery", "color": [ 0, 0, 0 ], "amount": 0.8, "seconds": 0.5 },
+    { "type": "Wait", "seconds": 2 },
+    { "type": "TintGroup", "group": "scenery", "amount": 0, "seconds": 0.5 } ] }
+```
+
+- **One tint per group and per play.** An action starts from the value the play reached, so a new target in the middle of a ramp does not jump. It takes over only the properties it gives: a new colour does not stop a ramp of the amount.
+- **First action.** At the first action of a play on a group the amount starts at 0 and the colour takes its target at once; that action needs a `color`.
+- **End.** The tint leaves the group when the play ends, however it ends: nothing has to be undone.
+- **Refused at validation:** an empty `group`, neither `color` nor `amount`, a component below 0, an amount outside 0..1, a negative `seconds`. A group that no entity names gives one warning, and the play goes on.
+- **Demo.** `RenderGroupTintDemo` ([demos-check-notes.md](demos-check-notes.md#render-group-tint)).
 
 ### Limits of the entity gestures
 

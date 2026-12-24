@@ -23,7 +23,7 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 
 ## 4. Démo et documentation
 
-- [ ] ⏳ 4.1 Ajouter la démo « Render group tint » et la documentation de `proposal.md`, avec les deux limites de la règle d'ADR-0296 : la lumière ajoutée (spéculaire, émission, réflexion) reste, et la quantité 1 donne `texel × couleur`. Validation : démo lancée, captures par le jeu lui-même, contrôle de la documentation vert ; 🧪 jusqu'à la recette de l'auteur. Commit : `docs(rendering): document and demonstrate render group tints`
+- [ ] 🧪 4.1 Ajouter la démo « Render group tint » et la documentation de `proposal.md`, avec les deux limites de la règle d'ADR-0296 : la lumière ajoutée (spéculaire, émission, réflexion) reste, et la quantité 1 donne `texel × couleur`. Validation : démo lancée, captures par le jeu lui-même, contrôle de la documentation vert ; 🧪 jusqu'à la recette de l'auteur. Commit : `docs(rendering): document and demonstrate render group tints`
 
 ## Workflow follow-up
 

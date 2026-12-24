@@ -26,6 +26,7 @@ This page is the entry point. The detailed pages are listed in [Links](#links): 
 ## Features
 
 - Three built-in material types with the keys listed in [Configuration](#configuration).
+- A tint common to all the models of a render group, on top of any built-in material ([render-groups.md](render-groups.md)).
 - Property inheritance from a parent `.material` (values only, not queue or states).
 - Automatic transparent queue, blend and depth defaults from the material values.
 - Built-in effects chosen from the material type, or a project effect chosen by `shader_asset_id`.
