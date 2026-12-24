@@ -4,9 +4,13 @@ using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.Extensibility;
 using CasaEngine.Editor.Extensibility.Registries;
 using CasaEngine.Editor.History;
+using CasaEngine.Editor.Remote;
 using CasaEngine.Editor.Runtime;
+using CasaEngine.Editor.ViewportHandles;
 using CasaEngine.EditorServices.History;
 using CasaEngine.EditorServices.Plugins;
+using CasaEngine.EditorServices.ViewportHandles;
+using CasaEngine.Engine.Environment;
 using CasaEngine.Engine.Plugins;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Scene.Entities;
@@ -20,10 +24,9 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Plugins;
 
 /// <summary>
-/// The code of a plugin after real use of what it adds to the editor (ADR-0406, ADR-0407). A window of MGUI keeps every element
-/// created in it for its whole life, so the editor, which has one main window, does keep the old code of a plugin that showed
-/// something. These tests prove the two parts that do not depend on MGUI: nothing else holds the old code, and old code that stays
-/// in memory is never called nor found again.
+/// The code of a plugin after real use of what it adds to the editor (ADR-0406, ADR-0407). The window that showed it stays open, as
+/// the main window of the editor does: nothing holds the old code once the editor let go of it. Old code that something else keeps in
+/// memory is never called nor found again.
 /// </summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class EditorPluginUnloadTests : IDisposable
@@ -37,12 +40,27 @@ public sealed class EditorPluginUnloadTests : IDisposable
     private readonly EditorSelection _selection = new();
     private readonly EditorHistoryService _history = new();
     private readonly EditorPluginHost _host;
+    private readonly HeadlessUiTestHarness.HeadlessRuntime _runtime;
+    private readonly MGDesktop _desktop;
+    private readonly MGWindow _window;
+    private readonly PluginPanelViews _views;
+    private readonly EntityDetailsPanel _details;
+    private int _time;
 
     public EditorPluginUnloadTests()
     {
         // The editor creates its window before it opens a project. The order matters: the first time System.Xaml resolves an assembly
         // name, for the default resources of the desktop, it keeps every assembly loaded at that moment in a static cache.
-        _ = HeadlessUiTestHarness.NewDesktop();
+        (_desktop, _runtime) = HeadlessUiTestHarness.NewDesktop();
+        _window = new MGWindow(_desktop, 0, 0, 640, 480);
+        _desktop.Windows.Add(_window);
+        _views = new PluginPanelViews(_window, _registries.Panels, _ => new MGTextBlock(_window, "unavailable"));
+        _details = new EntityDetailsPanel(_window, includeComponentTree: false) { HistoryContext = WorldHistory };
+        var docks = new MGDockPanel(_window);
+        docks.TryAddChild(_details.CreateContent(), Dock.Top);
+        docks.TryAddChild(_views.GetOrCreate(PluginPanels.GetPanelId("Used", "container")), Dock.Top);
+        docks.TryAddChild(_views.GetOrCreate(PluginPanels.GetPanelId("Used", "tools")), Dock.Top);
+        _window.SetContent(docks);
 
         _loader = new EditorPluginModuleLoader(_manager);
         _host = new EditorPluginHost(
@@ -63,16 +81,88 @@ public sealed class EditorPluginUnloadTests : IDisposable
     }
 
     [Fact]
-    public void OnceItsWindowIsGone_NothingElseHoldsAPluginThatWasUsed()
+    public void APluginThatWasUsed_IsNotHeld_WhileTheWindowStaysOpen()
     {
         UseTheEditorParts();
         Assert.Contains("panel", _project.Events);
         Assert.Contains("component editor", _project.Events);
         Assert.Contains("command", _project.Events);
 
-        _history.ClearCommands();
-        _host.Deactivate();
+        LetGoOfThePlugin();
 
+        Assert.True(_manager.Unload());
+        GC.KeepAlive(_window);
+    }
+
+    [Fact]
+    public void APanelDerivedFromAContainerOfMgui_AndTheWindowItOpenedAndClosed_AreNotHeld()
+    {
+        _views.Refresh();
+        Advance();
+        Assert.Contains("container updated", _project.Events);
+        Assert.Contains("window opened", _project.Events);
+        Assert.Contains("window closed", _project.Events);
+        Assert.Empty(_window.NestedWindows);
+
+        LetGoOfThePlugin();
+
+        Assert.True(_manager.Unload());
+        GC.KeepAlive(_window);
+    }
+
+    [Fact]
+    public void AnEnumerationShownInTheDetails_IsNotHeld()
+    {
+        ShowModeInTheDetails();
+
+        LetGoOfThePlugin();
+
+        Assert.True(_manager.Unload());
+        GC.KeepAlive(_window);
+    }
+
+    [Fact]
+    public void ThePropertiesListedForTheRemoteCommands_AreNotHeld()
+    {
+        ListThePropertiesOfTheComponents();
+
+        LetGoOfThePlugin();
+
+        Assert.True(_manager.Unload());
+    }
+
+    /// <summary>GameEditor reloads within one frame: the desktop still has what it drew last, so the code is freed after its next update.</summary>
+    [Fact]
+    public void CodeUnloadedInTheFrameThatShowedIt_IsFreedSomeFramesLater()
+    {
+        UseTheEditorParts();
+        LetGoOfThePlugin(advance: false);
+        Assert.False(_manager.Unload(), "the desktop still has its last frame");
+
+        Assert.Null(_manager.UpdateReleaseCheck());
+        Advance();
+        Assert.Null(_manager.UpdateReleaseCheck());
+        Assert.True(_manager.UpdateReleaseCheck());
+        Assert.Null(_manager.UpdateReleaseCheck());
+        GC.KeepAlive(_window);
+    }
+
+    /// <summary>The entry of the history holds the state, the asset and the counted hold of the plugin until the reload forgets it.</summary>
+    [Fact]
+    public void ASharedAssetEditedAndSaved_StillInTheHistory_IsNotHeldAfterAReload()
+    {
+        var edits = new PendingSharedAssetEdits();
+        var guard = new SharedAssetReloadGuard(edits, new EditorPluginReloadCoordinator(_manager, _loader));
+        _project.Events.Clear();
+        EditAndSaveTheAsset(edits);
+        Assert.Equal(0, edits.Count);
+        Assert.True(_history.GetOrCreate(WorldHistory).CanUndo);
+        Assert.Equal(new[] { "acquired", "acquired", "freed" }, _project.Events);
+
+        guard.Release();
+        LetGoOfThePlugin();
+
+        Assert.Equal(new[] { "acquired", "acquired", "freed", "freed" }, _project.Events);
         Assert.True(_manager.Unload());
     }
 
@@ -127,18 +217,100 @@ public sealed class EditorPluginUnloadTests : IDisposable
     [MethodImpl(MethodImplOptions.NoInlining)]
     private void UseTheEditorParts()
     {
-        var window = new MGWindow(HeadlessUiTestHarness.NewDesktop().Desktop, 0, 0, 640, 480);
-        var views = new PluginPanelViews(window, _registries.Panels, _ => new MGTextBlock(window, "unavailable"));
-        var view = Assert.IsAssignableFrom<MGContentPresenter>(views.GetOrCreate(PluginPanels.GetPanelId("Used", "tools")));
+        _views.Refresh();
+        var view = Assert.IsAssignableFrom<MGContentPresenter>(_views.GetOrCreate(PluginPanels.GetPanelId("Used", "tools")));
         Assert.Equal("from the plugin", Assert.IsType<MGTextBlock>(view.Content).Text);
 
-        var entity = new Entity { Name = "Hero", RootComponent = CreateComponent() };
-        var details = new EntityDetailsPanel(window, includeComponentTree: false) { HistoryContext = WorldHistory };
-        details.CreateContent();
-        details.SyncSelection(entity, entity.RootComponent);
-        Assert.True(details.ComponentInspector.Tree.TryFind("Used/Speed", out _));
+        ShowInTheDetails(CreateComponent());
+        Assert.True(_details.ComponentInspector.Tree.TryFind("Used/Speed", out _));
 
         EditorPluginHost.Execute(Assert.Single(_registries.Menus.Entries));
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void ShowModeInTheDetails()
+    {
+        ShowInTheDetails((SceneComponent)ElementFactory.Create<EntityComponent>("UsedModeComponent"));
+        var found = new List<MGUI.Core.UI.Inspector.InspectorNode>();
+        _details.ComponentInspector.Tree.CollectMatching(found, "Mode");
+        Assert.Contains(found, node => node.Property?.ValueType.IsEnum == true);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void ListThePropertiesOfTheComponents()
+    {
+        foreach (var (type, name) in new[] { ("UsedComponent", "Speed"), ("UsedModeComponent", "Mode") })
+        {
+            var component = (SceneComponent)ElementFactory.Create<EntityComponent>(type);
+            var summary = EditorRemoteWorldModel.DescribeComponent(new Entity { RootComponent = component }, component, includeProperties: true);
+            Assert.Contains(summary.Properties, property => property.Name == name);
+
+            var listed = Assert.Single(EditorPropertyRules.GetEditableProperties(component), property => property.Name == name);
+            var value = listed.PropertyType.IsEnum ? Enum.GetValues(listed.PropertyType).GetValue(1) : 7f;
+            Assert.True(EditorWorldOperations.SetProperty(WorldHistory, "Set", component, listed, value));
+            Assert.Equal(value, listed.GetValue(component));
+        }
+
+        EditorHistoryService.Current.Remove(WorldHistory);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void ShowInTheDetails(SceneComponent component)
+    {
+        _details.SyncSelection(new Entity { Name = "Hero", RootComponent = component }, component);
+        Advance();
+    }
+
+    /// <summary>What GameEditor does before the modules are unloaded, in the same order.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void LetGoOfThePlugin(bool advance = true)
+    {
+        _history.ClearCommands();
+        _details.SyncSelection(null, null);
+        _host.Deactivate();
+        _views.Refresh();
+        if (advance)
+        {
+            Advance();
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void Advance()
+    {
+        for (var frame = 0; frame < 3; frame++)
+        {
+            _details.Update();
+            HeadlessUiTestHarness.AdvanceFrame(_runtime, _desktop, _time += 16);
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void EditAndSaveTheAsset(PendingSharedAssetEdits edits)
+    {
+        var component = CreateComponent();
+        Assert.True(ViewportHandleProviderRegistry.Current.TryGetProvider(component.GetType(), out var provider));
+        using var target = provider.CreateTarget(component);
+        var assetId = target.SharedAsset.AssetId;
+        var projectPath = EngineEnvironment.ProjectPath;
+        EngineEnvironment.ProjectPath = _project.Path;
+        AssetCatalog.AddInternal(new AssetInfo(assetId) { Name = "Used", FileName = "Used.gameMode" });
+        try
+        {
+            var session = new ViewportHandleEditSession(_history, WorldHistory, edits, new ViewportHandleSelection(() => null, _ => { }));
+            var handle = new ViewportHandleId("used", 0);
+            Assert.True(session.Arm(target, handle));
+            Assert.True(session.Move(Microsoft.Xna.Framework.Vector3.UnitX));
+            Assert.True(session.Commit());
+            Assert.Single(edits.GetModifiedAssets());
+            Assert.True(edits.TrySaveAll(out var error), error);
+            Assert.True(File.Exists(Path.Combine(_project.Path, "Used.gameMode")));
+        }
+        finally
+        {
+            AssetCatalog.ClearInternal();
+            EngineEnvironment.ProjectPath = projectPath;
+        }
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -165,12 +337,28 @@ public sealed class EditorPluginUnloadTests : IDisposable
             public override void Update(float elapsedTime) => Events.Add("update {{version}}");
             public override CasaEngine.Framework.Scene.Entities.Components.EntityComponent Clone() => new UsedComponent { Speed = Speed };
         }
+
+        public enum UsedMode { Slow, Fast }
+
+        public class UsedModeComponent : CasaEngine.Framework.Scene.Entities.Components.SceneComponent
+        {
+            [CasaEngine.Core.Serialization.SerializedProperty("mode")]
+            public UsedMode Mode { get; set; }
+            public override CasaEngine.Framework.Scene.Entities.Components.EntityComponent Clone() => new UsedModeComponent { Mode = Mode };
+        }
         """;
 
     private const string EditorSource = """
+        using System;
+        using System.Collections.Generic;
         using CasaEngine.Editor.Extensibility;
+        using CasaEngine.EditorServices.ViewportHandles;
+        using CasaEngine.Framework.Gameplay;
+        using CasaEngine.Framework.Scene.Entities.Components;
         using MGUI.Core.UI;
+        using MGUI.Core.UI.Containers;
         using MGUI.Core.UI.Inspector;
+        using Microsoft.Xna.Framework;
 
         public class UsedEditor : IEditorPlugin
         {
@@ -181,6 +369,8 @@ public sealed class EditorPluginUnloadTests : IDisposable
                 {
                     Id = "tools", Title = "Tools", CreateContent = window => { Events.Add("panel"); return new MGTextBlock(window, "from the plugin"); },
                 });
+                context.Panels.Register(new EditorPanelContribution { Id = "container", Title = "Container", CreateContent = window => new UsedPanel(window) });
+                context.ViewportHandles.Register(typeof(UsedComponent), new UsedHandles());
                 context.ComponentEditors.Register(typeof(UsedComponent), () => new UsedComponentEditor());
                 context.Menus.Register(new EditorMenuCommand
                 {
@@ -203,6 +393,74 @@ public sealed class EditorPluginUnloadTests : IDisposable
                 Events.Add("component editor");
                 context.AddProperties(builder, context.Component, "Used");
             }
+        }
+
+        public class UsedPanel : MGStackPanel
+        {
+            private UsedWindow _opened;
+
+            public UsedPanel(MGWindow window) : base(window, Orientation.Vertical)
+            {
+                TryAddChild(new MGTextBlock(window, "in a container"));
+                _opened = new UsedWindow(window);
+                window.AddNestedWindow(_opened);
+                Events.Add("window opened");
+            }
+
+            public override void UpdateSelf(ElementUpdateArgs UA)
+            {
+                Events.Add("container updated");
+                base.UpdateSelf(UA);
+                if (_opened?.TryCloseWindow() == true)
+                {
+                    Events.Add("window closed");
+                    _opened = null;
+                }
+            }
+        }
+
+        public class UsedWindow : MGWindow
+        {
+            public UsedWindow(MGWindow parent) : base(parent, 10, 10, 100, 80) => SetContent(new MGTextBlock(this, "in a window"));
+        }
+
+        // The writer of the editor knows the type of the asset; its holds and its states are of the plugin.
+        public class UsedHandles : IViewportHandleProvider
+        {
+            public IViewportHandleTarget CreateTarget(EntityComponent component) => new UsedTarget(component, new PlayerStartupSettings { HUDClass = "0" });
+        }
+
+        public class UsedHold : IDisposable
+        {
+            public UsedHold() => Events.Add("acquired");
+            public void Dispose() => Events.Add("freed");
+        }
+
+        public class UsedState(PlayerStartupSettings asset, string value) : IViewportHandleState
+        {
+            public string Value => value;
+            public bool ContentEquals(IViewportHandleState other) => other is UsedState state && state.Value == value;
+            public void Restore() => asset.HUDClass = value;
+        }
+
+        public class UsedTarget(EntityComponent component, PlayerStartupSettings asset) : IViewportHandleTarget
+        {
+            public EntityComponent Component => component;
+            public long Version { get; private set; }
+            public ViewportSharedAsset SharedAsset { get; } = new(Guid.NewGuid(), "Used", asset, () => new UsedHold());
+            public IReadOnlyList<ViewportHandleAction> Actions => [];
+            public void CollectHandles(ViewportHandleId? selected, List<ViewportHandle> handles) => handles.Add(Handle);
+            public void CollectLines(ViewportHandleId? selected, List<ViewportHandleLine> lines) { }
+            public bool TryGetHandle(ViewportHandleId id, out ViewportHandle handle) { handle = Handle; return true; }
+            public string Describe(ViewportHandleId id) => "Used";
+            public IViewportHandleState CaptureState() => new UsedState(asset, asset.HUDClass);
+            public void BeginEdit() { }
+            public bool MoveHandle(ViewportHandleId id, Vector3 totalWorldDelta) { asset.HUDClass = totalWorldDelta.X.ToString(); Version++; return true; }
+            public void EndEdit(ViewportHandleEditOutcome outcome) { }
+            public bool CanExecute(string actionId, ViewportHandleId? selected, out string reason) { reason = ""; return false; }
+            public bool Execute(string actionId, ViewportHandleId? selected, out ViewportHandleId? newSelection) { newSelection = null; return false; }
+            public void Dispose() { }
+            private static ViewportHandle Handle => new(new ViewportHandleId("used", 0), Vector3.Zero, ViewportHandleStyle.Primary, true);
         }
         """ + PluginTestProject.EventsSource;
 

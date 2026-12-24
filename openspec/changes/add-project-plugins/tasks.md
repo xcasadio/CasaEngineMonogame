@@ -282,10 +282,11 @@ Relecture de `ac43ebc09` par le coordinateur : neuf constats, vérifiés dans le
   - Validation : tests ciblés.
   - Commit : `fix(editor): create the plugin panels once the world is open`
   > Validation (2026-12-24) : le contenu des panneaux est créé quand le monde est ouvert, ou tout de suite si aucun monde ne doit s'ouvrir. Le test neuf porte sur `PluginPanelViews` (attente puis création unique) ; il utilise des méthodes nouvelles, son échec avant la correction n'a donc pas pu être observé. Tests `CasaEngine.Tests.Plugins` et cycle de vie 193/193 ; jeu, éditeur et tests compilent sans erreur.
-- [ ] ⏳ 7.8 Étendre `EditorPluginUnloadTests` : panneau dérivé d'un conteneur MGUI, propriété enum, asset de plugin modifié, enregistré et encore dans l'historique ; corriger la phrase de l'ADR sur ce qui tient l'ancien code (constat 4).
+- [ ] 🧪 7.8 Étendre `EditorPluginUnloadTests` : panneau dérivé d'un conteneur MGUI, propriété enum, asset de plugin modifié, enregistré et encore dans l'historique ; corriger la phrase de l'ADR sur ce qui tient l'ancien code (constat 4).
   - Fichiers : tests, ADR des plugins.
   - Validation : tests ciblés.
   - Commit : `test(plugins): unload a plugin with a panel, an enum and an edited asset`
+  > Validation (2026-12-24) : panneau dérivé d'un conteneur, fenêtre ouverte puis fermée, énumération, asset modifié, propriétés lues par `GetEditableProperties`, code déchargé dans l'image qui le montrait ; ancien code libéré dans tous ces cas. Builds jeu, éditeur et tests : 0 erreur avec MGUI 83f8ea3d. Tests ciblés (Plugins, Scripting, EditorRemote, ReflectedPropertyDescriptor) : 817/817. MGUI pointé sur 83f8ea3d. Reste la phrase de l'ADR, corrigée avec 7.11.
 - [x] ✅ 7.9 Ne pas fermer l'éditeur quand le code du projet ne peut pas ouvrir un monde, depuis le Content Browser ou à l'ouverture du projet (seconde revue, point B).
   - Fichiers : `CasaEngine.Editor/Extensibility/ReloadedWorldKeeper.cs`, `CasaEngine.Editor/GameEditor*.cs`, tests.
   - Validation : tests ciblés ; parcours dans l'éditeur.
