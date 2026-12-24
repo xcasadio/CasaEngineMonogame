@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using CasaEngine.Framework.Application;
 
 namespace CasaEngine.Editor;
 
@@ -45,6 +46,16 @@ public sealed class EditorAutomationOptions
     public string ComponentName { get; private set; }
     public string DiagnosticsOutputPath { get; private set; }
     public bool PlaySmoke { get; private set; }
+
+    /// <summary>
+    /// The mode the play smoke starts (<c>--play-smoke-mode open-world|full-game</c>, which asks for the smoke too): the open world
+    /// unless the full game is asked for.
+    /// </summary>
+    public GameStartMode PlaySmokeMode { get; private set; } = GameStartMode.OpenWorld;
+
+    /// <summary>The text given to <c>--play-smoke-mode</c> when it is not a mode: the smoke fails without playing. Null otherwise.</summary>
+    public string UnknownPlaySmokeMode { get; private set; }
+
     public bool CutscenePreviewPlay { get; private set; }
     public string CutsceneSelectActionPath { get; private set; }
     public string CutsceneAddActionType { get; private set; }
@@ -312,6 +323,13 @@ public sealed class EditorAutomationOptions
 
                 case "--play-smoke":
                     options.PlaySmoke = true;
+                    break;
+
+                case "--play-smoke-mode":
+                    options.PlaySmoke = true;
+                    options.PlaySmokeMode = next == "full-game" ? GameStartMode.FullGame : GameStartMode.OpenWorld;
+                    options.UnknownPlaySmokeMode = next is "open-world" or "full-game" ? null : next;
+                    index++;
                     break;
 
                 case "--cutscene-preview-play":

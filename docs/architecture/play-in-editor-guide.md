@@ -1,10 +1,10 @@
 # Play in the editor architecture
 
 > **Status:** Implemented
-> **Verified against:** `93c158860`
+> **Verified against:** `ec1996176`
 > **Verification:** code, build, tests, editor, manual check missing
-> **Summary:** How a play session is built: the state machine, the controller that copies the edit world, puts it to sleep and reinstalls it, the engine calls it relies on, the viewport camera relay, the suspended history, the lifecycle and the failure cases.
-> **Code:** `CasaEngine.Editor/PlayMode/EditorPlaySessionController.cs`, `CasaEngine.EditorServices/PlayMode/` (`EditorPlayModeService`, `IEditorPlaySessionController`, `EditorPlayModeState`, `EditorPlayModeStateChangedEventArgs`, `EditorWorldPlaySnapshot`, `EditorWorldSleepService`), `CasaEngine.Editor/GameEditor.cs`, `CasaEngine.Editor/Controls/WorldViewportPanel.cs`, `CasaEngine/Framework/Application/GameManager.cs` (`RestoreWorld`, `SetWorldToLoad`, `TimeScale`), `CasaEngine/Framework/Scene/World/World.cs` (`Sleep`, `Wake`)
+> **Summary:** How a play session is built: the state machine, the two modes and their options, the controller that copies the edit world, puts it to sleep and reinstalls it, the host that shows the game in the viewport, the engine calls it relies on, the suspended history, the lifecycle and the failure cases.
+> **Code:** `CasaEngine.Editor/PlayMode/` (`EditorPlaySessionController`, `EditorGameHost`), `CasaEngine.EditorServices/PlayMode/` (`EditorPlayModeService`, `IEditorPlaySessionController`, `EditorPlayModeState`, `EditorPlayModeStateChangedEventArgs`, `EditorPlayOptions`, `EditorPlayOptionsStore`, `EditorGameSessionService`, `EditorWorldPlaySnapshot`, `EditorWorldSleepService`), `CasaEngine/Framework/Application/GameSession.cs`, `CasaEngine.Editor/GameEditor.cs`, `CasaEngine.Editor/Controls/WorldViewportPanel.cs`, `CasaEngine/Framework/Application/GameManager.cs` (`RestoreWorld`, `SetWorldToLoad`, `TimeScale`), `CasaEngine/Framework/Scene/World/World.cs` (`Sleep`, `Wake`)
 
 The usage is in [the editor guide](../editor/play-in-editor.md). The review of this system is [retrodoc-review-play-in-editor-guide.md](../audits/retrodoc-review-play-in-editor-guide.md); its defects are written in the rubric that describes the behaviour.
 
@@ -14,14 +14,14 @@ Both solutions are involved. `CasaEngine.Editor.MonoGame.sln` holds the editor s
 
 | Project | What it holds for Play |
 | --- | --- |
-| `CasaEngine.EditorServices` | `PlayMode/`: the state machine (`EditorPlayModeService`), the controller interface (`IEditorPlaySessionController`), the world copy (`EditorWorldPlaySnapshot`) and the sleep and close helpers (`EditorWorldSleepService`). No UI type. |
-| `CasaEngine.Editor` | `PlayMode/EditorPlaySessionController.cs` (the implementation of the interface, `internal`), the orchestration in `GameEditor`, the viewport in `Controls/WorldViewportPanel.cs`, the history in `History/EditorHistoryService.cs`, the remote commands in `Remote/`. |
-| `CasaEngine` | `GameManager` (`SetWorldToLoad`, `RestoreWorld`, `TimeScale`), `World.Sleep` and `World.Wake`, `GameplayExecutionPolicies.EditorPreview` and `EditorSimulation`. |
-| `CasaEngine.Tests` | `Editor/EditorPlaySessionControllerTests.cs`, `EditorServices/EditorPlayModeServiceTests.cs`, `EditorWorldPlaySnapshotTests.cs`, `EditorWorldSleepServiceTests.cs`. |
+| `CasaEngine.EditorServices` | `PlayMode/`: the state machine (`EditorPlayModeService`), the controller interface (`IEditorPlaySessionController`), the play options and their file (`EditorPlayOptions`, `EditorPlayOptionsStore`), the world copy (`EditorWorldPlaySnapshot`), the sleep and close helpers (`EditorWorldSleepService`) and the way to the internal session of the engine (`EditorGameSessionService`). No UI type. |
+| `CasaEngine.Editor` | `PlayMode/EditorPlaySessionController.cs` (the implementation of the interface, `internal`) and `EditorGameHost.cs` (the `IGameHost` of the viewport), the orchestration in `GameEditor`, the viewport in `Controls/WorldViewportPanel.cs`, the history in `History/EditorHistoryService.cs`, the remote commands in `Remote/`. |
+| `CasaEngine` | `GameManager` (`SetWorldToLoad`, `RestoreWorld`, `TimeScale`), `World.Sleep` and `World.Wake`, `GameplayExecutionPolicies.EditorPreview`, `EditorSimulation` and `EditorFullGame`, and the session of a hosted game (`IGameHost`, `GameSession`, [application-and-game-loop.md](application-and-game-loop.md)). |
+| `CasaEngine.Tests` | `Editor/EditorPlaySessionControllerTests.cs`, `EditorHostedPlaySessionTests.cs` (both modes, stop, failed start), `EditorGameHostTests.cs`, `GameInstanceSamplePlayTests.cs`, `EditorServices/EditorPlayModeServiceTests.cs`, `EditorWorldPlaySnapshotTests.cs`, `EditorWorldSleepServiceTests.cs`. |
 
 ## Runtime and editor boundary
 
-The engine knows nothing of Play as a session. It offers a world that can be installed fully loaded (`GameManager.RestoreWorld`), a sleeping state of a world, a time scale and two execution policies. The session is an editor object: `EditorPlaySessionController` is `internal` to `CasaEngine.Editor`, and the state machine in `CasaEngine.EditorServices` reaches it only through `IEditorPlaySessionController`.
+The engine knows a session of a game in a host (`BeginGameSession`, `StartGameInstance`, `EndGameSession`, internal), nothing of the edited world. It offers a world that can be installed fully loaded (`GameManager.RestoreWorld`), a sleeping state of a world, a time scale and the execution policies. The session is an editor object: `EditorPlaySessionController` is `internal` to `CasaEngine.Editor`, and the state machine in `CasaEngine.EditorServices` reaches it only through `IEditorPlaySessionController`.
 
 `World.Sleep`, `World.Wake`, `World.IsAsleep` and `World.Clear` are public (the first three since [ADR-0293](../decisions/0293-a-world-can-sleep-while-another-plays-and-resume.md) (D2, "Sleeping is public"; first introduced by [ADR-0259](../decisions/0259-the-edit-world-sleeps-during-play.md))), so `CasaEngine.Editor` can call them without a service. `EditorWorldSleepService` stays the call point of the editor and groups `CloseWorlds`. D12: the class summary of `EditorWorldSleepService` still says that the engine keeps the sleeping state and the clearing sequence internal and that the service reaches it through `InternalsVisibleTo`, which no longer matches `World` ([review](../audits/retrodoc-review-play-in-editor-guide.md)). `GameManager.RestoreWorld` is public and lives in the runtime although its documentation says it serves the editor ([ADR-0018](../decisions/0018-play-in-editor-session-model.md), additive API).
 
@@ -34,6 +34,11 @@ flowchart LR
   IC -. implemented by .-> C[EditorPlaySessionController]
   C --> SNAP[EditorWorldPlaySnapshot]
   C --> SLEEP[EditorWorldSleepService]
+  C --> HOST[EditorGameHost]
+  C --> GS[EditorGameSessionService]
+  GS --> ENG[GameSession of the engine]
+  ENG --> HOST
+  HOST --> VP
   C --> GM[GameManager]
   SNAP --> SER[EditorEntityJsonSerializer.SaveWorld]
   GE --> VP[WorldViewportPanel]
@@ -49,16 +54,20 @@ flowchart LR
 | `EditorPlayModeState` | `Editing`, `Starting`, `Playing`, `Paused`, `Stopping`. |
 | `EditorPlayModeService` | Decides which transition is allowed. A refused transition returns `false` and throws nothing. Raises `StateChanged`. |
 | `IEditorPlaySessionController` | `StartSession`, `StopSession`, `SetPaused`. |
-| `EditorPlaySessionController` | The work: copy, sleep, policy, install, stop, wake, restore, pause. Holds the edit world and the play world. |
+| `EditorPlayOptions`, `EditorPlayOptionsStore` | The mode and the launch arguments; their file `.casaeditor/play.editor.json`, one per project; the names `open_world` and `full_game`. |
+| `EditorPlaySessionController` | The work: copy, sleep, policy, host, game instance, first world, stop, wake, restore, pause. Holds the edit world and the host; the played world is the current world of the game. |
+| `EditorGameHost` | The `IGameHost` of a session: window, rectangle and view of the game, the camera of each world, the look of the view and its return, and the exit the game asks for. |
+| `EditorGameSessionService` | The internal calls of the engine session: begin, start the instance, detach the world, replace the file of the edited world, end. |
 | `EditorWorldPlaySnapshot` | `Capture` (world to `JObject` through `EditorEntityJsonSerializer.SaveWorld`) and `CreatePlayWorld` (a new `World` built with `Load`). |
 | `EditorWorldSleepService` | `Sleep`, `Wake`, and `CloseWorlds` for the close of the editor. |
 | `GameEditor` | Subscribes to the controller events, suspends the history, enters and leaves the viewport Play mode, rebuilds scripts, fail-stops. |
-| `WorldViewportPanel` | `EnterPlayMode`, `BindPlayWorldCamera`, `ExitPlayMode`, the orange border, the toolbar toggles. |
+| `WorldViewportPanel` | `EnterPlayMode`, `ShowPlayWorld`, `ExitPlayMode`, the orange border, the toolbar toggles, the mode list and the arguments box (`PlayOptionsChanged`). |
 | `EditorHistoryService` | `IsSuspended`, `RefuseWhileSuspended`, `Undo` and `Redo`. |
 
 ## Entry points
 
 - `GameEditor.StartPlayMode`, `StopPlayMode` and `TogglePlayModePause`, called by the viewport toolbar events (`PlayRequested`, `StopRequested`, `PauseToggleRequested`), by `F5` and `Shift+F5` in `GameEditor.Update`, by the remote host (`GameEditor.Remote.cs`, `StartPlay` and `StopPlay`), and by the `--play-smoke` phases.
+- `StartPlayMode` returns at once during a session. The toolbar and `F5` use the options of the project, the remote command its parameters, the smoke its mode; each one runs before `UpdateHost`.
 - `EditorPlayModeService.TryStartPlay`, `TryStopPlay`, `TryPause`, `TryResume`, `TogglePlayStop`, `TogglePause`.
 - The service and the controller are created on first use, in the `PlayModeService` property of `GameEditor`.
 
@@ -70,52 +79,63 @@ flowchart LR
 
 ### Start
 
-`StartSession`:
+`GameEditor.StartPlayMode` first ends the gesture in progress, then builds and reloads the scripts or plugins that changed (`HandleEditingLifecycle.TryStartPlay`): a refusal there leaves everything as it was. Then `StartSession`:
 
-1. Reads the current world of `GameManager`; with none, logs a warning and returns `false`.
-2. Keeps it as the edit world and builds the play world with `EditorWorldPlaySnapshot.CreatePlayWorld(editWorld)` (same `FileName`). The entities of the play world are created later, when the runtime loads it.
-3. `EditorWorldSleepService.Sleep(editWorld)`: before the play world takes its place, so only one world has an active listener.
-4. Sets `ExecutionPolicy` to `EditorSimulation`, `TimeScale` to 1, and `SetWorldToLoad(playWorld)`.
-5. Logs `Play mode started on world '<name>'.` and raises `SessionStarted`.
+1. Reads the current world of `GameManager`; with none, logs a warning and returns `false`. A world opened in the same frame is loaded first.
+2. Captures the edit world once (`EditorWorldPlaySnapshot.Capture`) and creates the host (`CreateGameHost`), which notes the look of the view. An error up to here goes up and nothing has changed.
+3. `EditorWorldSleepService.Sleep(editWorld)`, then the engine detaches it: `CurrentWorld` is null, as for a game that starts.
+4. Sets `ExecutionPolicy` (`EditorFullGame` or `EditorSimulation`), begins the engine session with the host, makes the file of the edit world come from the copy (`GameManager.WorldSourceOverride`), and sets `TimeScale` to 1.
+5. Raises `SessionStarted`. `GameEditor.OnPlaySessionStarted` stops a camera look-through, sets `IsSuspended` on the history and calls `WorldViewportPanel.EnterPlayMode` (saves the editor camera state, assigns player 1 and the keyboard focus to the view, sets the view active, orange border).
+6. Starts the game instance of the project, with the launch arguments, the mode and `IsInEditor`.
+7. Asks for the first world: a world built from the copy for the open world (a world asked for in `OnStart` is set aside, with a line in the log); for the full game the world asked for in `OnStart`, else `FirstWorldLoaded`.
+8. Logs the start. The world loads in the next `GameManager.UpdateWorld`, which binds the view through the host, as for every world that follows.
 
-`GameEditor.OnPlaySessionStarted` handles the event: stops a camera look-through, sets `IsSuspended` on the history, calls `WorldViewportPanel.EnterPlayMode` (saves the editor camera state, assigns player 1 and the keyboard focus to the view, sets the view active, orange border), and subscribes `OnPlayWorldLoaded` to `GameManager.WorldLoaded`. The play world loads in the next `GameManager.UpdateWorld`; `WorldLoaded` fires, the handler unsubscribes itself and calls `BindPlayWorldCamera`.
+An error in steps 3 to 7 is logged, `StopSession` runs, and `StartSession` returns `false`: the editor is back to the edited world.
 
 ### Stop
 
-`StopSession` stops every sound except the `Editor` bus and clears the play world (`try`). In a `finally` it sets `TimeScale` to 1 and the policy to `EditorPreview`; then, in a nested `try/finally`, wakes the edit world and calls `GameManager.RestoreWorld(editWorld)`. It forgets both worlds, logs `Play mode stopped, edit world restored.` and raises `SessionStopped`. `OnPlaySessionStopped` removes the history suspension and the `WorldLoaded` subscription, and calls `ExitPlayMode`, which releases player 1, gives the view its editor camera, restores the saved camera controller state and resets the camera input.
+`StopSession` runs each step in its own `try`, logs a failure and goes on:
+
+1. Stops every sound except the `Editor` bus.
+2. Ends the engine session (`EndGameSession`): the current world of the game is cleared, whatever its name, the screens of the views close, `OnShutdown` runs, the worlds that were current during the session and that nobody cleared are cleared (`GameManager.TakeHostedWorlds`), and the views, screen states, layers, effects, volumes, cursor and time scale are given back. The vibration of the pads and `MediaPlayer` stop (`GameOutputDevices`).
+3. Every world comes from its file again, and the policy is `EditorPreview`.
+4. The edit world wakes, and `GameManager.RestoreWorld(editWorld)` installs it. A full game started without an open world has none: `CurrentWorld` stays null.
+5. The host gives the view its look back, a new interface, since the end of the session closed the one of the game, and only the post-interface overlays it had at the start. The same is done for each world of the game, as the launcher gives a new view to each.
+6. `OnPlaySessionStopped` removes the history suspension and calls `ExitPlayMode`, which shows the edit world, releases player 1, gives the view its editor camera, restores the saved camera controller state and resets the camera input.
+
+A game that calls `RequestExit` only sets `EditorGameHost.IsExitRequested`; `GameEditor.Update` reads it after `UpdateHost` and stops the session, so the game is never ended in the middle of its own update. A project chosen in the launcher window stops the session before it opens (`GameEditor.RunProjectAction`), and is refused when the session does not stop.
 
 `RestoreWorld` clears the pending load, installs the world and raises the world change; it does not run `LoadContent` or `BeginPlay` and does not clear the world it replaces (the caller owns it, [ADR-0253](../decisions/0253-the-engine-clears-the-current-world-when-the-game-closes.md)). It does not restore the virtual resolution nor rebuild the views (D11): the resolution stays the one of the last world loaded, and a window size changed during Play reaches the cameras of the edit world only for the view camera, which `ExitPlayMode` resizes. [ADR-0293](../decisions/0293-a-world-can-sleep-while-another-plays-and-resume.md) states that Editor Play and Stop are unchanged by `ResumeWorld`.
 
 ### Pause
 
-`SetPaused(true)` sets `TimeScale` to 0 and calls `PauseAllExceptBus(Editor)`; `SetPaused(false)` sets 1 and `ResumeAllExceptBus(Editor)`. `UpdateWorld` still increments the frame index and calls `CurrentWorld.Update` with a zero scaled step, so what advances during Pause is decided by what reads scaled or unscaled time: physics stops, coroutines that yield `null` advance by frame index, and the view UI, the world UI, the screen effects and the audio service are fed the unscaled game time (D6, question).
+`SetPaused(true)` notes `TimeScale`, sets it to 0 and calls `PauseAllExceptBus(Editor)`; `SetPaused(false)` gives the noted value back, unless the game wrote the time scale meanwhile (`GameManager.TimeScaleWrites`), and calls `ResumeAllExceptBus(Editor)`. `UpdateWorld` still increments the frame index and calls `CurrentWorld.Update` with a zero scaled step, so what advances during Pause is decided by what reads scaled or unscaled time: physics stops, coroutines that yield `null` advance by frame index, and the view UI, the world UI, the screen effects and the audio service are fed the unscaled game time (D6, question).
 
 ### Close of the editor
 
-`GameEditor.Dispose` calls `CloseEditorWorlds`: `EditorPlaySessionController.GetWorldsToClose` returns the edit world and the play world during a session, otherwise the current world and no play world; `EditorWorldSleepService.CloseWorlds` clears the play world first, then the edit world (a sleeping world gives no second `OnDisable`), logs `CloseWorlds: cleared the <role> world '<name>'.` for each, and the controller forgets its worlds (`ReleaseWorlds`).
+`GameEditor.Dispose` calls `EditorPlaySessionController.CloseWorlds`. During a session it stops the sounds, clears the world of the game, ends the engine session (so `OnShutdown` runs), then clears the edit world, which sleeps and gives no second `OnDisable`. Otherwise it clears the current world. Each world cleared is logged as `CloseWorlds: cleared the <role> world '<name>'.`, and the controller forgets the session.
 
 ## Update and render order
 
-The hosted runtime updates in `GameEditor.Update`: remote commands pump, then `_editorRuntime.UpdateHost`. In `Draw`, `WorldViewportPanel.PrepareForHostDraw` rebinds the views to the current world before `DrawHost`, because the runtime renders its views during `DrawHost`, before `DrawViewport` runs; without the rebind a view would render for one frame the previous world, which can be already cleared after a Stop. As a second guard, `PhysicsDebugViewRendererComponent.RenderForView` returns when the view's world has no physics world (a world cleared by a swap or a Stop, or not loaded yet), so the debug render does not fault on that transient state. `DrawViewport` during Play re-imposes the play camera on the render view each frame and keeps the gizmo off.
+The hosted runtime updates in `GameEditor.Update`: remote commands pump, then `_editorRuntime.UpdateHost`. In `Draw`, `WorldViewportPanel.PrepareForHostDraw` rebinds the views to the current world before `DrawHost`, because the runtime renders its views during `DrawHost`, before `DrawViewport` runs; without the rebind a view would render for one frame the previous world, which can be already cleared after a Stop. As a second guard, `PhysicsDebugViewRendererComponent.RenderForView` returns when the view's world has no physics world (a world cleared by a swap or a Stop, or not loaded yet), so the debug render does not fault on that transient state. `DrawViewport` during Play keeps the camera the host gave to the view, and the gizmo off.
+
+While a session runs and the view of the game has the keyboard, `GameEditor.LeaveNavigationToGame` suspends the navigation of the editor desktop before its update: otherwise Tab gives the keyboard to a text box of the editor and Enter presses its focused button.
 
 The play-smoke actions run in `Update` before the hosted update, at the point a toolbar click or `F5` would.
 
 ## Data flows
 
-`edit World -> EditorEntityJsonSerializer.SaveWorld -> JObject -> new World().Load(JObject) -> GameManager.SetWorldToLoad -> LoadContent and BeginPlay on the next UpdateWorld`. The reverse path does not exist: nothing flows from the play world back to the edit world. The camera flow is `GameManager.WorldLoaded -> GameEditor.OnPlayWorldLoaded -> WorldViewportPanel.BindPlayWorldCamera -> RenderView.Camera`.
+`edit World -> EditorEntityJsonSerializer.SaveWorld -> JObject`, once per session, then, each time the game loads the edited world, `JObject -> new World().Load(copy of the JObject) -> LoadContent and BeginPlay`. The reverse path does not exist: nothing flows from the play world back to the edit world. The camera flow is `GameManager.UpdateWorld -> IGameHost.BindWorld -> EditorGameHost -> WorldViewportPanel.ShowPlayWorld and RenderView.Camera`, for every world of the session.
 
-`BindPlayWorldCamera` takes the first `CameraComponent` of the root entities of the world, else `CreateDefaultCamera()`, without testing whether it is active; `DefaultRuntimeViewBootstrapper.BootstrapViews` does the same search with LINQ. Two copies of one rule: X1 in the review.
-
-D2 (major): the binding runs once per session, because the handler unsubscribes on its first call. After a script changes world by name, `_playModeCamera` is still the camera of the first play world, already cleared, and `DrawViewport` keeps imposing it.
+`EditorGameHost.BindWorld` takes the first `CameraComponent` of the root entities of the world, else `CreateDefaultCamera()`, without testing whether it is active; `DefaultRuntimeViewBootstrapper.BootstrapViews` applies the same rule (X1 in the review). It also gives the view a new interface and the look of its mode: the one of the editor for the open world, the default one of a game for the full game.
 
 D8: `Capture` calls `SaveWorld`, which writes `InitialLocalTransform` into each world reference of the edit world, so the capture is not read-only, contrary to the comment of `EditorWorldPlaySnapshot`. The same capture runs for a script reload (`PrepareWorldsForScriptReload`).
 
 ## Memory and ownership
 
-- The edit world is held by the controller from Start to Stop and is never cleared by the session. A script rebuild that precedes the session (`GameEditor.PrepareWorldsForScriptReload`) clears the open world and the world history, and installs a reloaded copy: the world cleared there is not the edit world of the session, which is the reloaded one. The play world is created by the controller and cleared by it at Stop.
-- D1 (major): a world loaded by name during the session (`GameManager.ChangeWorld`, which `UpdateWorld` handles by clearing the current world and loading a copy) is neither the play world nor the edit world. At Stop, `RestoreWorld` replaces it without clearing, and at the close of the editor `GetWorldsToClose` does not return it. The case is named in ADR-0259 (L17) and in the archived plan `component-lifecycle-tasks.md`.
+- The edit world is held by the controller from Start to Stop and is never cleared by the session. A script rebuild that precedes the session (`GameEditor.PrepareWorldsForScriptReload`) clears the open world and the world history, and installs a reloaded copy: the world cleared there is not the edit world of the session, which is the reloaded one. A world of the game replaced by a load by name is cleared at once; one replaced by a `World` object stays with the game, which may resume it (ADR-0293), and is cleared at the end of the session if the game did not. D1 of the review, a world loaded by name and never cleared, is fixed this way.
 - The sounds of a cleared world are cut by `StopAllExceptBus`. Assets only the play world held are freed at the next real world change (`RestoreWorld` does not collect), deduced from the code and not measured.
-- D5: `EditorSelection` is not cleared at Stop, so an entity of the cleared play world can stay selected.
+- D5 of the review is fixed: `WorldViewportPanel.ShowWorld` clears the selection when the view changes world, so no entity of the cleared play world stays selected after Stop.
 
 ## Threading
 
@@ -127,14 +147,12 @@ No threading found in `PlayMode/`. Everything runs on the editor game thread; th
 | --- | --- | --- |
 | `SessionStarted`, `SessionStopped` | `EditorPlaySessionController` | `GameEditor.OnPlaySessionStarted`, `OnPlaySessionStopped` |
 | `StateChanged` | `EditorPlayModeService` | `GameEditor`, which synchronises the toolbar toggles |
-| `GameManager.WorldLoaded` | `GameManager` | `OnPlayWorldLoaded`, subscribed at Start, removed at its first call or at Stop |
+| `PlayOptionsChanged` | `WorldViewportPanel` | `GameEditor.OnPlayOptionsChanged`, which saves the options of the project |
 | `PlayRequested`, `StopRequested`, `PauseToggleRequested` | `WorldViewportPanel` | `GameEditor` (`StartPlayMode`, `StopPlayMode`, `TogglePlayModePause`) |
-
-D3: an exception thrown by a `SessionStarted` handler leaves the controller half started: `TryStartPlay` sets the state back to `Editing`, but the edit world sleeps, the play world is installed and the policy is `EditorSimulation`. A later `TryStopPlay` is refused, and a later Start would take the play world as the edit world. The trigger is not established.
 
 ## Serialization
 
-The play copy uses the `.world` writer and reader, without a file. The format is that of [the world editor](../editor/world-and-entities-editor.md); what the writer loses is lost in the copy (entities that come from `.entity` files, child entities, `IsEnabled`; reviews [world editing](../audits/retrodoc-review-world-editing.md) D1 and [world and entities](../audits/retrodoc-review-world-and-entities.md) D18). Nothing of the session is saved: no file, no project setting. Neither Start nor Stop changes the modified state of the world.
+The play copy uses the `.world` writer and reader, without a file. The format is that of [the world editor](../editor/world-and-entities-editor.md); what the writer loses is lost in the copy (entities that come from `.entity` files, child entities, `IsEnabled`; reviews [world editing](../audits/retrodoc-review-world-editing.md) D1 and [world and entities](../audits/retrodoc-review-world-and-entities.md) D18). Nothing of the session is saved: no file, no project setting. The options of the toolbar are, in `.casaeditor/play.editor.json`, which holds a mode and a list of arguments. Neither Start nor Stop changes the modified state of the world.
 
 ## Asset pipeline
 
@@ -144,9 +162,9 @@ Not applicable: Play adds no asset path. The play world loads through the normal
 
 - A start that finds no world returns `false` with a warning; the service returns to `Editing`.
 - A failed script build cancels Play before the service is called (`GameEditor.StartPlayMode`); `StartPlayMode`, `StopPlayMode` and `TogglePlayModePause` catch every exception, log it as an error and resynchronise the toolbar.
+- A start that fails after the copy ends the session: see [Start](#start).
 - Fail-stop: `GameEditor.Update` and `Draw` catch any exception of `UpdateHost` and `DrawHost` while a session is active, log it and call `StopPlayMode`. The catch applies to engine exceptions too.
-- D4: `StartPlayMode` does not look at the state, so `F5` during a session with modified scripts logs a warning and then an error that says Play is canceled while it continues.
-- D3 and D10: see Events and the next point. D10 (question): `OpenProjectLauncher` is refused during a session, but `QueueProjectOpen` and `QueueProjectCreate` do not look at it; the gate `_projectSwitchGate` stops Play only when documents are modified and the user chooses to save. What becomes of the held worlds after `OnProjectLoaded` was not read.
+- D10 (question): `OpenProjectLauncher` is refused during a session, but `QueueProjectOpen` and `QueueProjectCreate` do not look at it; the gate `_projectSwitchGate` stops Play only when documents are modified and the user chooses to save. What becomes of the held worlds after `OnProjectLoaded` was not read.
 - D7 (question): `IsSuspended` makes `Execute` and `RefuseWhileSuspended` refuse with a warning, and `Undo` and `Redo` return `false` silently. `DocumentInspectorHistory.CanRecord` is false while suspended, so the Sound, Sprite, StaticModel and Texture writes are applied untracked.
 - D9: three of the checks of `--play-smoke` are written only when the three conditions they test are true, so they cannot fail.
 
@@ -162,11 +180,13 @@ Start and Stop run once per user action and may allocate (serialisation, a new w
 
 - State machine with refused transitions (`EditorPlayModeService`), and a host interface for the work (`IEditorPlaySessionController`).
 - Snapshot and replay: the world is serialised and rebuilt, not cloned.
-- Guards by `try/finally`: `StopSession` restores policy, wake and install even when an earlier step throws.
-- Duplicates: the search for the first camera of a world exists twice here, in `BindPlayWorldCamera` and in `DefaultRuntimeViewBootstrapper.BootstrapViews`, and a third time in `ActiveCameraSearch.FindFirstActiveCamera` (X1 of the review, which extends X2 of the [application review](../audits/retrodoc-review-application-and-game-loop.md)). `RestoreWorld` after `Wake` and `ResumeWorld` both reinstall a loaded sleeping world (C1, a candidate: [ADR-0293](../decisions/0293-a-world-can-sleep-while-another-plays-and-resume.md) keeps `RestoreWorld` on purpose, and the author has not confirmed a merge).
+- Each step of Stop in its own `try`: policy, wake and install run even when an earlier step fails.
+- Duplicates: the search for the first camera of a world exists twice here, in `EditorGameHost.BindWorld` and in `DefaultRuntimeViewBootstrapper.BootstrapViews`, and a third time in `ActiveCameraSearch.FindFirstActiveCamera` (X1 of the review, which extends X2 of the [application review](../audits/retrodoc-review-application-and-game-loop.md)). `RestoreWorld` after `Wake` and `ResumeWorld` both reinstall a loaded sleeping world (C1, a candidate: [ADR-0293](../decisions/0293-a-world-can-sleep-while-another-plays-and-resume.md) keeps `RestoreWorld` on purpose, and the author has not confirmed a merge).
 
 ## Related ADRs
 
+- [ADR-0400](../decisions/0400-play-the-open-world-or-the-full-game.md): the two modes, the host in the viewport, what a game may not change.
+- [ADR-0399](../decisions/0399-a-game-instance-lives-across-worlds.md): the game instance and its session.
 - [ADR-0018](../decisions/0018-play-in-editor-session-model.md): the play-a-copy model, the policy, the camera rule.
 - [ADR-0259](../decisions/0259-the-edit-world-sleeps-during-play.md): the edit world sleeps, and the close of the editor.
 - [ADR-0293](../decisions/0293-a-world-can-sleep-while-another-plays-and-resume.md): sleeping and resuming worlds; Editor Play and Stop unchanged.

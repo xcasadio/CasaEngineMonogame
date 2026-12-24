@@ -35,6 +35,7 @@ The handles are shown and can be clicked only in the main World Viewport, on the
 | Green diamond | A marker, or a tangent of the selected point. |
 | Grey line | Joins the selected point and its tangents. |
 | Yellow mark | The selected handle. The gizmo is on it. |
+| Grey mark | A handle that cannot move, for example on a curve that is read only. |
 
 The marks keep the same size on screen and are drawn over the world, even behind an object.
 

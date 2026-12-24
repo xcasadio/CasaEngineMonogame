@@ -49,6 +49,7 @@ internal sealed class GameSession
 
         Try("shut the game instance down", _game.ShutdownGameInstance);
         Try("forget the current world", () => manager.DetachCurrentWorld());
+        ClearWorldsLeft(manager);
         Try("remove the views of the game", manager.RemoveCreatedGameViews);
 
         Try("reset the screens", manager.ScreenManager.Reset);
@@ -61,10 +62,27 @@ internal sealed class GameSession
         Try("reset the effect quads", () => _game.EffectQuadComponent?.Service.Clear());
         Try("reset the screen feedback", () => _game.ScreenFeedbackComponent?.Service.Stop());
         Try("reset the time scale", () => manager.TimeScale = 1f);
+        Try("stop the vibration", () => _game.OutputDevices?.StopVibration());
+        Try("stop the music", () => _game.OutputDevices?.StopMusic());
         Try("restore the bus volumes", RestoreMixer);
         Try("restore the sound volume", () => SoundEffect.MasterVolume = _soundVolume);
         Try("restore the music volume", () => MediaPlayer.Volume = _musicVolume);
         Try("restore the mouse cursor", () => _game.IsMouseVisible = _isMouseVisible);
+    }
+
+    /// <summary>
+    /// The worlds the game replaced by a world of its own, which nobody cleared: after the shutdown of the instance, which may
+    /// clear them itself (ADR-0293).
+    /// </summary>
+    private static void ClearWorldsLeft(GameManager manager)
+    {
+        foreach (var world in manager.TakeHostedWorlds())
+        {
+            if (!world.IsCleared)
+            {
+                Try($"clear the world '{world.Name}'", world.Clear);
+            }
+        }
     }
 
     private static void Try(string step, Action action)

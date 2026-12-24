@@ -110,6 +110,28 @@ public sealed class ReloadedWorldKeeperTests
     }
 
     [Fact]
+    public void AMissingWorldFile_IsReadAgainByARetry_OnceItIsBack()
+    {
+        InAProject(folder =>
+        {
+            Assert.NotNull(_keeper.TryOpen("missing.world", _current, () => OpenAndThrow(new World()), ShowPlaceholder));
+
+            Assert.True(_keeper.TryRetry(_current, Open, ShowPlaceholder, out string error));
+            Assert.NotNull(error);
+            Assert.True(_keeper.IsWaiting(_current));
+
+            WriteWorld(folder, "missing.world", "Back");
+            Assert.True(_keeper.TryRetry(_current, Open, ShowPlaceholder, out error));
+            Assert.Null(error);
+            Assert.Equal("missing.world", _current.FileName);
+            Assert.False(_keeper.IsWaiting(_current));
+
+            Assert.False(_keeper.TryRetry(_current, OpenAndThrow, ShowPlaceholder, out error));
+            Assert.Null(error);
+        });
+    }
+
+    [Fact]
     public void TheUnsavedContent_SurvivesAnotherWorldThatDoesNotOpen()
     {
         _keeper.Capture(_current);
