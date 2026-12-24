@@ -654,6 +654,12 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         }
     }
 
+    /// <summary>
+    /// Set by a tile map around its own draw when its tiles wind the other way (mirrored on one axis, or painted into its
+    /// offscreen surface from behind): what it submits meanwhile, queued or in static batches, is not culled.
+    /// </summary>
+    internal bool TileSubmissionTwoSided { get; set; }
+
     public bool DrawStaticBatch(
         Texture2D texture,
         VertexBuffer vertexBuffer,
@@ -685,7 +691,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         try
         {
             graphicsDevice.DepthStencilState = _depthStencilState;
-            graphicsDevice.RasterizerState = RasterizerState.CullCounterClockwise;
+            graphicsDevice.RasterizerState = TileSubmissionTwoSided ? RasterizerState.CullNone : RasterizerState.CullCounterClockwise;
             graphicsDevice.BlendState = _blendState;
             graphicsDevice.SamplerStates[0] = SamplerState.PointClamp;
             graphicsDevice.SetVertexBuffer(vertexBuffer);
@@ -1679,7 +1685,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
             spriteDisplayData.IgnoresDepth = ignoresDepth;
         spriteDisplayData.AlphaMin = alphaMin;
         spriteDisplayData.AlphaMax = alphaMax;
-        spriteDisplayData.NoCull = false;
+        spriteDisplayData.NoCull = TileSubmissionTwoSided;
         spriteDisplayData.PsxQuad = false;
         spriteDisplayData.DrawOrder = drawOrder;
         spriteDisplayData.Translucent = translucent;

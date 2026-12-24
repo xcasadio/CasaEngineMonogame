@@ -205,7 +205,7 @@ public sealed class TileMapSurfaceComponent : IDisposable
         {
             _surface.Apply(_graphicsDevice);
             _graphicsDevice.Clear(ClearOptions.Target | ClearOptions.DepthBuffer | ClearOptions.Stencil, ClearColor, 1.0f, 0);
-            tileMap.DrawTileMap();
+            tileMap.DrawTileMap(isSurfacePass: true);
 
             // Flushing here both paints the dynamic tiles into the surface and empties the sprite
             // queues, so the main world pass never sees sprites queued with the orthographic frame.

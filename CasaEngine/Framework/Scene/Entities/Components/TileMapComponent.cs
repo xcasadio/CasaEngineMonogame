@@ -409,7 +409,41 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
     /// Draws the tile map with the render frame currently set on the world, ignoring
     /// <see cref="SkipMainPassDraw"/>. Used by the offscreen tile map surface pass.
     /// </summary>
-    internal void DrawTileMap()
+    /// <param name="isSurfacePass">True when painting the offscreen surface, whose camera may look at the back of the
+    /// tiles; nothing else is behind them there.</param>
+    internal void DrawTileMap(bool isSurfacePass = false)
+    {
+        if (_spriteRendererComponent == null || (!isSurfacePass && !IsMirroredOnOneAxis()))
+        {
+            DrawTileMapLayers();
+            return;
+        }
+
+        _spriteRendererComponent.TileSubmissionTwoSided = true;
+        try
+        {
+            DrawTileMapLayers();
+        }
+        finally
+        {
+            _spriteRendererComponent.TileSubmissionTwoSided = false;
+        }
+    }
+
+    /// <summary>An odd number of negative X and Y scales along the parents reverses the winding of the tiles.</summary>
+    private bool IsMirroredOnOneAxis()
+    {
+        var mirrored = false;
+        for (SceneComponent component = this; component != null; component = component.SpatialParent)
+        {
+            var scale = component.LocalScale;
+            mirrored ^= (scale.X < 0f) ^ (scale.Y < 0f);
+        }
+
+        return mirrored;
+    }
+
+    private void DrawTileMapLayers()
     {
         LastVisitedTileCount = 0;
         LastDrawnTileCount = 0;
