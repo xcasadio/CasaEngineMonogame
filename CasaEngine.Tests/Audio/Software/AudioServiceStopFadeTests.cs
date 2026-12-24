@@ -115,6 +115,51 @@ public sealed class AudioServiceStopFadeTests
         Assert.Equal(Level, rig.LastSample, 0.01f);
     }
 
+    [Theory]
+    [InlineData(16, 0)]
+    [InlineData(2, 0)]
+    [InlineData(2, 1)]
+    [InlineData(4, 3)]
+    public void AnotherStart_DoesNotTakeThePlaceOfAFade_WhileOneIsFree(int voiceCapacity, int endedBefore)
+    {
+        // The places of the voices whose fade is over are the free ones, so they must come back first: whichever voice stops last.
+        const short Quiet = 128;
+        const float QuietLevel = Quiet / 32768f;
+        int fadeFrames = (int)(ShortFade * SampleRate);
+
+        for (int last = 0; last <= endedBefore; last++)
+        {
+            using var rig = new Rig(voiceCapacity);
+            var voices = new List<AudioVoiceHandle>();
+            for (int index = 0; index <= endedBefore; index++)
+            {
+                voices.Add(rig.PlayConstant(Quiet));
+            }
+
+            rig.Frames(60, 1);
+            for (int index = 0; index <= endedBefore; index++)
+            {
+                if (index != last)
+                {
+                    rig.Service.StopWithFade(voices[index], ShortFade);
+                }
+            }
+
+            rig.Frames(60, 3);
+            Assert.Equal(QuietLevel, rig.LastSample, QuietLevel / 100f);
+
+            // The service gives the voice up before the mixer rendered its fade, and a silent sound starts right then.
+            rig.Service.StopWithFade(voices[last], ShortFade);
+            rig.Service.Update(1f / 60f);
+            Assert.True(rig.PlayConstant(0).IsValid);
+            rig.Rendered.Clear();
+            rig.Frames(60, 2);
+
+            Assert.InRange(rig.LargestStep(QuietLevel), 0f, 1.5f * QuietLevel / fadeFrames);
+            Assert.InRange(rig.AudibleFrames(), fadeFrames - 2, fadeFrames + 2);
+        }
+    }
+
     [Fact]
     public void StopAll_CutsAVoiceThatEndsItsFade_AndFreesItsPlace()
     {
@@ -170,10 +215,10 @@ public sealed class AudioServiceStopFadeTests
 
         public float LastSample => Rendered[^1];
 
-        public AudioVoiceHandle PlayConstant()
+        public AudioVoiceHandle PlayConstant(short value = 16384)
         {
             var samples = new short[2 * 10 * SampleRate];
-            Array.Fill(samples, (short)16384);
+            Array.Fill(samples, value);
             return Service.PlayClip(new PcmAudioClip(samples, SampleRate, 2), AudioBusNames.Sfx, AudioVoiceParameters.Default);
         }
 
