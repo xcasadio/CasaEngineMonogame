@@ -23,6 +23,10 @@ public static class CutsceneValidator
 
         ValidateAction(asset.RootAction, "root_action", asset.Roles, result);
 
+        var soundNames = new HashSet<string>(StringComparer.Ordinal);
+        CollectSoundNames(asset.RootAction, soundNames);
+        ValidateSoundNames(asset.RootAction, "root_action", soundNames, null, result);
+
         // A frame action of a version 1 file that its upgrade could not convert reads as an unknown type (ADR-0392, D6):
         // its own error gives the cause and the conversion the upgrade would have made.
         if (asset.UpgradeReport != null)
@@ -144,6 +148,21 @@ public static class CutsceneValidator
                     }
                 }
 
+                // ADR-0419: a named sound ends with its play, so it cannot outlive its world.
+                ReportFormatError("name", playSoundAction.FormatErrors, path, "PlaySound", result);
+                if (!string.IsNullOrEmpty(playSoundAction.Name))
+                {
+                    if (string.IsNullOrWhiteSpace(playSoundAction.Name))
+                    {
+                        result.AddError(path, "PlaySound.name must not be blank.");
+                    }
+
+                    if (playSoundAction.Lifetime == CutsceneAudioLifetime.Game)
+                    {
+                        result.AddError(path, $"PlaySound.name '{playSoundAction.Name}' makes the sound end with its play, so its lifetime cannot be {nameof(CutsceneAudioLifetime.Game)}.");
+                    }
+                }
+
                 break;
 
             case PlayMusicCutsceneActionData playMusicAction:
@@ -165,6 +184,22 @@ public static class CutsceneValidator
                 if (stopMusicAction.FadeOutSeconds < 0f)
                 {
                     result.AddError(path, "StopMusic.fade_out_seconds must be greater than or equal to zero.");
+                }
+
+                break;
+
+            case StopSoundCutsceneActionData stopSoundAction:
+                if (string.IsNullOrWhiteSpace(stopSoundAction.Name))
+                {
+                    ReportMissing("name", stopSoundAction.FormatErrors, path, "StopSound", result);
+                }
+
+                ReportFormatError("fade_out_seconds", stopSoundAction.FormatErrors, path, "StopSound", result);
+
+                // An endless fade would never give the voice back.
+                if (!float.IsFinite(stopSoundAction.FadeOutSeconds) || stopSoundAction.FadeOutSeconds < 0f)
+                {
+                    result.AddError(path, "StopSound.fade_out_seconds must be a finite number greater than or equal to zero.");
                 }
 
                 break;
@@ -886,6 +921,78 @@ public static class CutsceneValidator
             ? $"{actionName}.{message}"
             : $"{actionName}.{key} is required.");
     }
+
+    /// <summary>The names the PlaySound actions of the tree give to their sounds (ADR-0419).</summary>
+    private static void CollectSoundNames(CutsceneActionData action, HashSet<string> names)
+    {
+        if (action is PlaySoundCutsceneActionData { Name.Length: > 0 } playSound)
+        {
+            names.Add(playSound.Name);
+        }
+
+        List<CutsceneActionData> children = GetChildren(action);
+        for (int index = 0; index < children?.Count; index++)
+        {
+            CollectSoundNames(children[index], names);
+        }
+    }
+
+    /// <summary>
+    /// The rules that need the whole tree (ADR-0419): a StopSound names a sound of the cutscene, or a typing mistake would let
+    /// the sound go on; and a named sound that a <c>Repeat</c> starts again is stopped in that same Repeat, or its voices add up.
+    /// </summary>
+    /// <param name="repeat">The nearest Repeat of more than one lap around the action, or null.</param>
+    private static void ValidateSoundNames(CutsceneActionData action, string path, HashSet<string> soundNames, RepeatCutsceneActionData repeat, CutsceneValidationResult result)
+    {
+        if (action is StopSoundCutsceneActionData { Name.Length: > 0 } stopSound && !soundNames.Contains(stopSound.Name))
+        {
+            result.AddError(path, $"StopSound.name '{stopSound.Name}' is not the name of a PlaySound of the cutscene.");
+        }
+        else if (repeat != null && action is PlaySoundCutsceneActionData { Name.Length: > 0 } playSound && !StopsSound(repeat, playSound.Name))
+        {
+            result.AddWarning(path, $"PlaySound.name '{playSound.Name}' is started again by a Repeat that has no StopSound of that name: a sound that loops adds a voice at each lap.");
+        }
+
+        if (action is RepeatCutsceneActionData { Count: not 1 } innerRepeat)
+        {
+            repeat = innerRepeat;
+        }
+
+        List<CutsceneActionData> children = GetChildren(action);
+        for (int index = 0; index < children?.Count; index++)
+        {
+            ValidateSoundNames(children[index], $"{path}.actions[{index}]", soundNames, repeat, result);
+        }
+    }
+
+    private static bool StopsSound(CutsceneActionData action, string name)
+    {
+        if (action is StopSoundCutsceneActionData stopSound)
+        {
+            return string.Equals(stopSound.Name, name, StringComparison.Ordinal);
+        }
+
+        List<CutsceneActionData> children = GetChildren(action);
+        for (int index = 0; index < children?.Count; index++)
+        {
+            if (StopsSound(children[index], name))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>The children of a container, null for any other action.</summary>
+    private static List<CutsceneActionData> GetChildren(CutsceneActionData action) => action switch
+    {
+        SequenceCutsceneActionData sequence => sequence.Actions,
+        ParallelCutsceneActionData parallel => parallel.Actions,
+        RepeatCutsceneActionData repeat => repeat.Actions,
+        AtCutsceneActionData at => at.Actions,
+        _ => null,
+    };
 
     private static void ValidateActionList(List<CutsceneActionData> actions, string path, string actionName, List<string> roles, CutsceneValidationResult result)
     {

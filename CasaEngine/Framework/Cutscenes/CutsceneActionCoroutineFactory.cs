@@ -102,7 +102,8 @@ internal static class CutsceneActionCoroutineFactory
                 {
                     if (string.IsNullOrEmpty(playSoundAction.EntityName))
                     {
-                        PlaySound(playSoundAction, world, GetAudioService(world, owner));
+                        AudioService plainSoundService = GetAudioService(world, owner);
+                        HoldNamedSound(owner, playSoundAction, plainSoundService, PlaySound(playSoundAction, world, plainSoundService), null, playToken);
                         break;
                     }
 
@@ -116,6 +117,7 @@ internal static class CutsceneActionCoroutineFactory
 
                     AudioService soundService = GetAudioService(world, owner);
                     AudioVoiceHandle voice = PlaySoundAt(playSoundAction, world, soundService, soundPosition);
+                    HoldNamedSound(owner, playSoundAction, soundService, voice, soundSource.Entity, playToken);
                     if (playSoundAction.Follow && voice != AudioVoiceHandle.None)
                     {
                         // ADR-0317 P4: detached, so the action ends now, like a PlaySound; started now, the coroutine first runs on
@@ -132,6 +134,10 @@ internal static class CutsceneActionCoroutineFactory
 
             case StopMusicCutsceneActionData stopMusicAction:
                 GetAudioService(world, owner)?.Music.StopAll(stopMusicAction.FadeOutSeconds);
+                break;
+
+            case StopSoundCutsceneActionData stopSoundAction:
+                owner.StopHeldSounds(stopSoundAction.Name, stopSoundAction.FadeOutSeconds, playToken);
                 break;
 
             case FadeMusicCutsceneActionData fadeMusicAction:
@@ -1315,21 +1321,34 @@ internal static class CutsceneActionCoroutineFactory
     private static void PlaySound(PlaySoundCutsceneActionData action, World world)
         => PlaySound(action, world, GetAudioService(world, null));
 
-    private static void PlaySound(PlaySoundCutsceneActionData action, World world, AudioService audioService)
+    /// <summary>Plays the sound without a position. Returns the voice, or <see cref="AudioVoiceHandle.None"/> when nothing started.</summary>
+    private static AudioVoiceHandle PlaySound(PlaySoundCutsceneActionData action, World world, AudioService audioService)
     {
         if (audioService == null)
         {
-            return;
+            return AudioVoiceHandle.None;
         }
 
+        AudioVoiceHandle voice = AudioVoiceHandle.None;
         WithSoundAsset(world, action.SoundAssetId, asset =>
         {
             var overrides = new SoundPlaybackOverrides(
                 volume: asset.Volume * action.Volume,
                 busName: action.BusName);
 
-            audioService.PlaySound(asset, overrides, GetVoiceOwner(action.Lifetime, world));
+            voice = audioService.PlaySound(asset, overrides, GetVoiceOwner(action.Lifetime, world));
         });
+
+        return voice;
+    }
+
+    /// <summary>A sound with a name belongs to its play (ADR-0419); one without a name plays on, as before.</summary>
+    private static void HoldNamedSound(CutsceneDirector owner, PlaySoundCutsceneActionData action, AudioService audioService, AudioVoiceHandle voice, Entity entity, int playToken)
+    {
+        if (!string.IsNullOrEmpty(action.Name) && voice != AudioVoiceHandle.None)
+        {
+            owner.HoldSound(audioService, voice, action.Name, entity, playToken);
+        }
     }
 
     /// <summary>
@@ -1800,13 +1819,7 @@ internal static class CutsceneActionCoroutineFactory
                 return true;
             }
 
-            if (!mesh.TryGetDrawnJoint(_source.Joint, out var joint))
-            {
-                return false;
-            }
-
-            position = Vector3.Transform(joint.Translation, mesh.WorldMatrixWithScale);
-            return true;
+            return mesh.TryGetDrawnJointPosition(_source.Joint, out position);
         }
 
         private static bool SharesRenderClock(SceneComponent component, RenderInterpolationClock clock)

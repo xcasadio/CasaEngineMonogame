@@ -210,6 +210,11 @@ public static class CutsceneAssetJsonSerializer
                     node["lifetime"] = playSoundAction.Lifetime.ToString();
                 }
 
+                if (!string.IsNullOrEmpty(playSoundAction.Name))
+                {
+                    node["name"] = playSoundAction.Name;
+                }
+
                 break;
 
             case PlayMusicCutsceneActionData playMusicAction:
@@ -225,6 +230,15 @@ public static class CutsceneAssetJsonSerializer
 
             case StopMusicCutsceneActionData stopMusicAction:
                 node["fade_out_seconds"] = stopMusicAction.FadeOutSeconds;
+                break;
+
+            case StopSoundCutsceneActionData stopSoundAction:
+                if (stopSoundAction.Name != null)
+                {
+                    node["name"] = stopSoundAction.Name;
+                }
+
+                node["fade_out_seconds"] = stopSoundAction.FadeOutSeconds;
                 break;
 
             case FadeMusicCutsceneActionData fadeMusicAction:
@@ -637,6 +651,7 @@ public static class CutsceneAssetJsonSerializer
             {
                 FadeOutSeconds = node["fade_out_seconds"]?.GetSingle() ?? 0f,
             },
+            CutsceneActionTypes.StopSound => LoadStopSound(node),
             CutsceneActionTypes.FadeMusic => new FadeMusicCutsceneActionData
             {
                 TargetVolume = node["target_volume"]?.GetSingle() ?? 0f,
@@ -699,6 +714,15 @@ public static class CutsceneAssetJsonSerializer
         action.Bone = ReadString(node, "bone", action.FormatErrors);
         action.Follow = ReadBoolean(node, "follow", action.FormatErrors) ?? false;
         action.Lifetime = ReadEnum<CutsceneAudioLifetime>(node, "lifetime", action.FormatErrors) ?? CutsceneAudioLifetime.World;
+        action.Name = ReadString(node, "name", action.FormatErrors);
+        return action;
+    }
+
+    private static StopSoundCutsceneActionData LoadStopSound(JObject node)
+    {
+        var action = new StopSoundCutsceneActionData();
+        action.Name = ReadString(node, "name", action.FormatErrors);
+        action.FadeOutSeconds = ReadNumber(node, "fade_out_seconds", action.FormatErrors) ?? 0f;
         return action;
     }
 

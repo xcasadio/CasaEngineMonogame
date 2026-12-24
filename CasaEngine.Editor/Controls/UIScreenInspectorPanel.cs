@@ -1,8 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using CasaEngine.Editor.Inspector;
 using CasaEngine.Editor.Styling;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.UI;
+using CasaEngine.Framework.UI.MGUI;
 using CasaEngine.EditorServices.ScreenEditor.Commands;
 using CasaEngine.EditorServices.ScreenEditor.DocumentModel;
 using CasaEngine.EditorServices.ScreenEditor.Inspector;
@@ -11,6 +14,7 @@ using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.Inspector;
 using MonoGame.Extended;
+using Vector2 = Microsoft.Xna.Framework.Vector2;
 using HorizontalAlignment = MGUI.Core.UI.HorizontalAlignment;
 using VerticalAlignment = MGUI.Core.UI.VerticalAlignment;
 
@@ -23,7 +27,8 @@ namespace CasaEngine.Editor.Controls;
 /// descriptor of the control type, by category. Every value is written through the <see cref="UICommandStack"/>, which is the
 /// editor history of the document; a text typed in a field is validated by Enter or when the field loses the focus, and the
 /// edits of a field that keeps the focus are one undo step (the text transaction). The reason a text is refused is the error
-/// message of its property.
+/// message of its property. The last category sets the attachment of the element to the world (<c>world_attachments</c>, ADR-0399),
+/// which is in the envelope of the screen and not in its XAML.
 /// </summary>
 public sealed class UIScreenInspectorPanel
 {
@@ -32,6 +37,8 @@ public sealed class UIScreenInspectorPanel
 
     private const string GeneralCategoryId = "general";
     private const string NameKey = "name";
+    private const string WorldAttachmentCategoryId = "world_attachment";
+    private const string AttachedKey = "world_attachment.attached";
 
     private readonly MGWindow _window;
     private readonly UIScreenSelectionService _selection;
@@ -59,6 +66,7 @@ public sealed class UIScreenInspectorPanel
     // R-05: track last node to skip full rebuild on same-node re-selection
     private DocumentNodeId? _lastRenderedNodeId;
     private string _lastRenderedControlType;
+    private bool _lastRenderedAttached;
 
     /// <summary>The inspector control, created by <see cref="CreateContent"/>. For tests.</summary>
     internal MGInspector Inspector => _inspector;
@@ -76,6 +84,9 @@ public sealed class UIScreenInspectorPanel
     /// Use this for the incremental preview update path (R-01).
     /// </summary>
     public event Action<UIScreenDocument, DocumentNodeId, string, string> PropertyModified;
+
+    /// <summary>Fired when the attachment to the world of an element was added, changed or removed.</summary>
+    public event Action WorldAttachmentModified;
 
     // ─────────────────────────────────────────────────────────────────────
     //  Constructor
@@ -216,8 +227,8 @@ public sealed class UIScreenInspectorPanel
 
         var nodeId = _selection.SelectedNodeId.Value;
 
-        // R-05: If the same node is re-selected, just read the values again in place.
-        if (nodeId == _lastRenderedNodeId && _document.FindNode(nodeId) != null)
+        // R-05: If the same node is re-selected, just read the values again in place. An attachment added or removed changes the rows.
+        if (nodeId == _lastRenderedNodeId && _document.FindNode(nodeId) is { } shownNode && IsAttached(shownNode) == _lastRenderedAttached)
         {
             _inspector.RefreshValues();
             return;
@@ -252,6 +263,7 @@ public sealed class UIScreenInspectorPanel
 
         _lastRenderedNodeId = nodeId;
         _lastRenderedControlType = node.ControlType;
+        _lastRenderedAttached = IsAttached(node);
 
         var builder = new InspectorBuilder();
         var categories = new Dictionary<string, InspectorNodeBuilder>(StringComparer.Ordinal);
@@ -278,6 +290,8 @@ public sealed class UIScreenInspectorPanel
 
             AddPropertyRows(category, node, desc);
         }
+
+        AddWorldAttachmentRows(builder.Category(WorldAttachmentCategoryId, "World attachment"), node);
 
         DocumentInspectorSettings.Attach(_inspector, InspectorSettingsKey);
         _inspector.Tree = builder.Build();
@@ -320,12 +334,196 @@ public sealed class UIScreenInspectorPanel
                 var newName = text?.Trim();
                 if (!string.Equals(node.Name, newName, StringComparison.Ordinal))
                 {
+                    if (FindReasonToKeepName(node, newName) is { } reason)
+                    {
+                        return Report(NameKey, reason);
+                    }
+
                     ApplyNodeNameChange(node, string.IsNullOrEmpty(newName) ? null : newName);
                 }
 
                 return Report(NameKey, null);
             })
             .WithErrorMessage(() => ErrorOf(NameKey));
+    }
+
+    // ─────────────────────────────────────────────────────────────────────
+    //  World attachment (world_attachments, ADR-0399)
+    // ─────────────────────────────────────────────────────────────────────
+
+    private bool IsAttached(UIScreenNode node) => _document?.FindWorldAttachment(node) != null;
+
+    /// <summary>
+    /// Why the node cannot take <paramref name="newName"/>, or null. An attachment knows its node by its name: an attached node
+    /// needs one of its own, and another node cannot take the name of an attached one, which could give it the attachment. An
+    /// entry no node has is free to take: that is how it is given an element again.
+    /// </summary>
+    private string FindReasonToKeepName(UIScreenNode node, string newName)
+    {
+        if (!IsAttached(node))
+        {
+            return !string.IsNullOrEmpty(newName) && _document?.FindFirstNamed(newName) != null && _document.WorldAttachments.Any(attachment => attachment.Element == newName)
+                ? $"'{newName}' is already an element of world_attachments: choose another name, or this element would take that attachment."
+                : null;
+        }
+
+        if (string.IsNullOrEmpty(newName))
+        {
+            return "An element attached to the world needs a name.";
+        }
+
+        return FindReasonNotToName(node, newName);
+    }
+
+    /// <summary>Why an attachment to <paramref name="name"/> would not be the one of <paramref name="node"/>, or null.</summary>
+    private string FindReasonNotToName(UIScreenNode node, string name)
+    {
+        var other = _document.FindFirstNamed(name);
+        bool isTaken = other != null && !ReferenceEquals(other, node);
+        for (int i = 0; !isTaken && i < _document.WorldAttachments.Count; i++)
+        {
+            isTaken = _document.WorldAttachments[i].Element == name;
+        }
+
+        return isTaken ? $"'{name}' already names another element or attachment: an attached element needs a name of its own." : null;
+    }
+
+    private void AddWorldAttachmentRows(InspectorNodeBuilder category, UIScreenNode node)
+    {
+        category.Property(
+            AttachedKey,
+            new InspectorProperty<bool>(() => IsAttached(node), isAttached => Report(AttachedKey, SetAttached(node, isAttached)))
+                .WithErrorMessage(() => ErrorOf(AttachedKey)),
+            "Can be attached");
+
+        if (!IsAttached(node))
+        {
+            return;
+        }
+
+        var unit = new InspectorPropertyMetadata { Minimum = 0d, Maximum = 1d, Step = 0.05 };
+        var pixels = new InspectorPropertyMetadata { Step = 1d };
+        AddAttachmentRow(category, node, "pivot", "Pivot", static data => data.Settings.Pivot,
+            static (data, value) => data.Settings = data.Settings with { Pivot = value }, FindUnitError, unit);
+        AddAttachmentRow(category, node, "offset", "Offset", static data => data.Settings.Offset,
+            static (data, value) => data.Settings = data.Settings with { Offset = value }, FindPairError, pixels);
+        AddAttachmentRow(category, node, "bounds", "Bounds", static data => data.Settings.BoundsMode,
+            static (data, value) => data.Settings = data.Settings with { BoundsMode = value });
+        AddMarginRow(category, node, "left", "Margin left", static margins => margins.Left, static (margins, value) => margins with { Left = value });
+        AddMarginRow(category, node, "top", "Margin top", static margins => margins.Top, static (margins, value) => margins with { Top = value });
+        AddMarginRow(category, node, "right", "Margin right", static margins => margins.Right, static (margins, value) => margins with { Right = value });
+        AddMarginRow(category, node, "bottom", "Margin bottom", static margins => margins.Bottom, static (margins, value) => margins with { Bottom = value });
+        AddAttachmentRow(category, node, "when_target_lost", "When target lost", static data => data.Settings.WhenTargetLost,
+            static (data, value) => data.Settings = data.Settings with { WhenTargetLost = value });
+        AddAttachmentRow(category, node, "preview_point", "Preview point", static data => data.PreviewPoint,
+            static (data, value) => data.PreviewPoint = value, FindUnitError, unit);
+    }
+
+    private void AddMarginRow(InspectorNodeBuilder category, UIScreenNode node, string id, string label,
+        Func<UIWorldAttachmentMargins, float> get, Func<UIWorldAttachmentMargins, float, UIWorldAttachmentMargins> with)
+        => AddAttachmentRow(category, node, "margin_" + id, label, data => get(data.Settings.Margins),
+            (data, value) => data.Settings = data.Settings with { Margins = with(data.Settings.Margins, value) },
+            FindMarginError, new InspectorPropertyMetadata { Minimum = 0d, Step = 1d },
+            // The margins are taken off the window by the bounds, which None does not have.
+            data => data.Settings.BoundsMode != UIWorldAttachmentBoundsMode.None);
+
+    /// <summary>One value of the attachment of <paramref name="node"/>: each change is a command of its own.</summary>
+    private void AddAttachmentRow<T>(InspectorNodeBuilder category, UIScreenNode node, string id, string label,
+        Func<UIScreenWorldAttachmentData, T> get, Action<UIScreenWorldAttachmentData, T> set, Func<T, string> findError = null,
+        InspectorPropertyMetadata metadata = null, Func<UIScreenWorldAttachmentData, bool> isEnabled = null)
+    {
+        string key = $"{WorldAttachmentCategoryId}.{id}";
+        // Between an undo that removes the attachment and the rebuild of the rows, a row shows the default values.
+        var property = new InspectorProperty<T>(
+                () => get(_document?.FindWorldAttachment(node) ?? DefaultAttachment),
+                value =>
+                {
+                    if (_document?.FindWorldAttachment(node) is not { } current)
+                    {
+                        return false;
+                    }
+
+                    string error = findError?.Invoke(value);
+                    if (error == null && !EqualityComparer<T>.Default.Equals(get(current), value))
+                    {
+                        var changed = current.Clone();
+                        set(changed, value);
+                        ApplyWorldAttachment(node, changed, $"Edit world attachment: {label}");
+                    }
+
+                    return Report(key, error);
+                })
+            .WithDefaultValue(get(DefaultAttachment))
+            .WithErrorMessage(() => ErrorOf(key));
+        if (metadata != null)
+        {
+            property = property.WithMetadata(metadata);
+        }
+
+        if (isEnabled != null)
+        {
+            property = property.WithIsEnabled(() => isEnabled(_document?.FindWorldAttachment(node) ?? DefaultAttachment));
+        }
+
+        category.Property(key, property, label);
+    }
+
+    private static UIScreenWorldAttachmentData DefaultAttachment { get; } = new();
+
+    private static string FindUnitError(Vector2 value) => value is { X: >= 0f and <= 1f, Y: >= 0f and <= 1f } ? null : "Must be from 0 to 1.";
+
+    private static string FindPairError(Vector2 value) => float.IsFinite(value.X) && float.IsFinite(value.Y) ? null : "Must be a number.";
+
+    private static string FindMarginError(float value) => float.IsFinite(value) && value >= 0f ? null : "Must be zero or more.";
+
+    /// <summary>Adds or removes the attachment of <paramref name="node"/>. Returns the reason of a refusal, or null.</summary>
+    private string SetAttached(UIScreenNode node, bool isAttached)
+    {
+        if (isAttached == IsAttached(node) || _document == null)
+        {
+            return null;
+        }
+
+        if (!isAttached)
+        {
+            ApplyWorldAttachment(node, null, "Remove world attachment");
+            return null;
+        }
+
+        if (string.IsNullOrEmpty(node.Name))
+        {
+            return "Give the element a name first.";
+        }
+
+        if (ReferenceEquals(node, _document.Root))
+        {
+            return "The root of the screen cannot be attached: attach an element inside it.";
+        }
+
+        if (FindReasonNotToName(node, node.Name) is { } reason)
+        {
+            return reason;
+        }
+
+        ApplyWorldAttachment(node, new UIScreenWorldAttachmentData(), "Add world attachment");
+        return null;
+    }
+
+    private void ApplyWorldAttachment(UIScreenNode node, UIScreenWorldAttachmentData attachment, string description)
+    {
+        FinalizeActiveTextTransaction();
+        var command = new SetWorldAttachmentCommand(_document, node.Name, attachment, description);
+        if (_commandStack != null)
+        {
+            _commandStack.Execute(command);
+        }
+        else
+        {
+            command.Execute();
+        }
+
+        ScheduleRefreshInspector();
+        WorldAttachmentModified?.Invoke();
     }
 
     private void AddPropertyRows(InspectorNodeBuilder category, UIScreenNode node, UIPropertyDescriptor desc)
@@ -481,11 +679,11 @@ public sealed class UIScreenInspectorPanel
         if (_commandStack != null)
         {
             EnsureTextTransaction(NameKey, node, propertyName: null, node.Name, "Rename UI node");
-            _commandStack.Execute(new RenameNodeCommand(node, newName));
+            _commandStack.Execute(new RenameNodeCommand(node, newName, _document));
             return;
         }
 
-        node.Name = newName;
+        new RenameNodeCommand(node, newName, _document).Execute();
         if (_document != null)
         {
             DocumentModified?.Invoke(_document);

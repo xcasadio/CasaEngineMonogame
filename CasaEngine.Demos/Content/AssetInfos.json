@@ -1347,6 +1347,12 @@
       "name": "PbrSample",
       "file_name": "Materials\\pbr-sample.material",
       "asset_type": "material"
+    },
+    {
+      "id": "5b0c1c6e-6f0a-4d5b-9b53-0d2f3a9e7c41",
+      "name": "world-attached-ui",
+      "file_name": "Screens\\world-attached-ui.uiscreen",
+      "asset_type": "uiscreen"
     }
   ]
 }

@@ -251,6 +251,8 @@ public class DemosGame : CasaEngineGame
         // Registered last for the same reason; the main screen shows it in its theme.
         AddDemo(new CameraOccluderDemo(), ThemeRendering);
         // Registered last for the same reason; the main screen shows it in its theme.
+        AddDemo(new WorldAttachedUIDemo(), ThemeUI);
+        // Registered last for the same reason; the main screen shows it in its theme.
         AddDemo(new ParticleModulesDemo(), ThemeRendering);
 
         _mainMenuEntries = new MainMenuScreen.Entry[_demos.Count];
