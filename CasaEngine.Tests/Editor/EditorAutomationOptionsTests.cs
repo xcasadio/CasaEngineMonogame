@@ -345,7 +345,7 @@ public class EditorAutomationOptionsTests
         {
             "--cutscene-preview-seek", "0.5",
             "--cutscene-select-action", "root_action.actions[1].actions[3]",
-            "--cutscene-add-action", "WaitFrames",
+            "--cutscene-add-action", "Wait",
             "--cutscene-edit-after-transport",
             "--cutscene-preview-step", "-2",
             "--cutscene-preview-resume",
@@ -354,7 +354,7 @@ public class EditorAutomationOptionsTests
         Assert.True(options.CutsceneEditAfterTransport);
         Assert.Equal(new[] { 0.5 }, options.CutscenePreviewSeekSeconds);
         Assert.Equal("root_action.actions[1].actions[3]", options.CutsceneSelectActionPath);
-        Assert.Equal("WaitFrames", options.CutsceneAddActionType);
+        Assert.Equal("Wait", options.CutsceneAddActionType);
         Assert.Equal(-2, options.CutscenePreviewStepFrames);
         Assert.True(options.CutscenePreviewResume);
         Assert.False(options.CutscenePreviewStop);

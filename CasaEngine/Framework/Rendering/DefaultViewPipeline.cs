@@ -78,6 +78,8 @@ public sealed class DefaultViewPipeline : IViewRenderPipeline, IScenePhaseViewPi
             throw;
         }
 
+        view.World.RuntimeSystems.CameraOccluders.AddLastViewStats(view.RenderStats);
+
         view.RenderStats.WorldDrawCpuMilliseconds += GetElapsedMilliseconds(worldDrawStartTimestamp);
 
         // 2. Flush each renderer for this view's camera frame.

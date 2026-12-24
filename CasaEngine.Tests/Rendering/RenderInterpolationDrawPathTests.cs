@@ -283,7 +283,7 @@ public sealed class RenderInterpolationDrawPathTests
         Assert.Equal(5, clock.CommitCount);
         Assert.Equal(step, clock.IntervalSeconds);
         Assert.Equal(3d * step, track.StandaloneTimeSeconds);
-        Assert.Equal(3d, track.StandaloneTrackPosition);
+        Assert.Equal(3d, track.StandaloneTimeSeconds * 8d);
         Assert.True(track.IsPlaying);
         Assert.Equal(40f, camera.LocalPosition.X);
 
@@ -292,7 +292,7 @@ public sealed class RenderInterpolationDrawPathTests
         for (int i = 0; i < expectedX.Length; i++)
         {
             Assert.Equal(i * 0.25f, clock.Alpha);
-            Assert.True(curve.TrySample(2d + i * 0.25d, out var sample));
+            Assert.True(curve.TrySampleFrame(2d + i * 0.25d, out var sample));
             Drawn(clock, () =>
             {
                 var frame = RenderFrameFactory.From(camera);
@@ -310,9 +310,9 @@ public sealed class RenderInterpolationDrawPathTests
                     sample.NearPlane, sample.FarPlane), frame.Projection);
             });
 
-            Assert.Equal((controlTrack.StandaloneTimeSeconds, controlTrack.StandaloneTrackPosition,
+            Assert.Equal((controlTrack.StandaloneTimeSeconds,
                     controlTrack.IsPlaying, controlTrack.IsEnded, controlTrack.HasPose, controlTrack.PlayGeneration),
-                (track.StandaloneTimeSeconds, track.StandaloneTrackPosition, track.IsPlaying, track.IsEnded,
+                (track.StandaloneTimeSeconds, track.IsPlaying, track.IsEnded,
                     track.HasPose, track.PlayGeneration));
             Assert.Equal((controlCamera.LocalPosition, controlCamera.LocalOrientation, controlCamera.ViewMatrix,
                     controlCamera.ProjectionMatrix, controlCamera.FieldOfView, controlCamera.NearPlane, controlCamera.FarPlane),
@@ -381,11 +381,11 @@ public sealed class RenderInterpolationDrawPathTests
         var logicView = camera.ViewMatrix;
         var referenceCamera = new PerspectiveCameraComponent { PictureOffset = camera.PictureOffset, PictureScale = camera.PictureScale };
         var pixelOutside = new Vector2(80f, 60f);
-        Assert.True(curve.TrySample(2, out var end));
+        Assert.True(curve.TrySampleFrame(2, out var end));
         var logicProjection = ReferenceProjection(end, wide);
         for (int i = 0; i <= 4; i++)
         {
-            Assert.True(curve.TrySample(i * 0.5, out var pose));
+            Assert.True(curve.TrySampleFrame(i * 0.5, out var pose));
             if (i == 2)
             {
                 Assert.NotEqual(1f, pose.Position.X);
@@ -448,7 +448,7 @@ public sealed class RenderInterpolationDrawPathTests
             }
         }
 
-        Assert.Equal(2d, track.StandaloneTrackPosition);
+        Assert.Equal(2d, track.StandaloneTimeSeconds * 8d);
         Assert.True(track.IsPlaying);
 
         Matrix ReferenceProjection(in CameraTrackPose pose, Rectangle rect)

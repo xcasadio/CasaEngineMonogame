@@ -194,6 +194,7 @@ internal sealed class EditorRemoteControl : IDisposable
         EditorRemoteScreenCommands.Register(Registry, host);
         EditorRemoteSoundCommands.Register(Registry, host);
         EditorRemoteEntityAssetCommands.Register(Registry, host);
+        EditorRemoteCameraTrackCommands.Register(Registry, host);
     }
 
     /// <summary><c>%TEMP%/CasaEngine/editor-remote</c>: captures, under names the client cannot choose (plan P8).</summary>

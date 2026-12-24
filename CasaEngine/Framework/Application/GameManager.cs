@@ -495,14 +495,16 @@ public class GameManager
     }
 
     /// <summary>
-    /// Starts the fade a checked <c>fade_screen</c> action describes (ADR-0081). The layer goes first: it stays on the
-    /// service, and the fade must not draw a frame on the previous one.
+    /// Starts the fade a checked <c>fade_screen</c> action describes (ADR-0081). The order and the layer go first: they
+    /// stay on the service, and the fade must not draw a frame on the previous ones. The order is always set, null when the
+    /// action has no <c>sort_order</c>, so the order of an earlier fade never applies silently (ADR-0391).
     /// </summary>
     internal static void StartScreenFade(ScreenEffectService effects, UIScreenActionData action)
     {
         var from = action.From.Value;
         var to = action.To.Value;
 
+        effects.SortOrder = action.SortOrder;
         effects.Layer = action.Layer.Value;
         effects.StartFade(from.R, from.G, from.B, from.A, to.R, to.G, to.B, to.A, action.DurationSeconds.Value, action.BlendMode.Value);
     }

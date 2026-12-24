@@ -8,7 +8,7 @@ Décrire les actions d'une cutscène (`.cutscene`) : leur nom de type, leurs cha
 
 ### Requirement: Jeu d'actions reconnues
 
-Le moteur SHALL reconnaître exactement 32 types d'action, identifiés par la chaîne du champ JSON `type` : Wait, MoveTo, NavigateTo, Sequence, Parallel, PlaySound, PlayMusic, StopMusic, FadeMusic, FadeScreen, WaitFrames, FadeScreenFrames, OpenScreen, PlayVideo, ChangeWorld, ShowSprite, HideSprite, PlayVideoSprite, StartVideoSprite, PlayCameraTrack, StartCameraTrack, MoveSprite, TintSprite, Repeat, At, ExitOnInput, Event, PlayClip, FaceEntity, MoveRelative, MoveBy, RestoreTransform.
+Le moteur SHALL reconnaître exactement 35 types d'action, identifiés par la chaîne du champ JSON `type` : Wait, MoveTo, NavigateTo, Sequence, Parallel, PlaySound, PlayMusic, StopMusic, FadeMusic, FadeScreen, OpenScreen, PlayVideo, ChangeWorld, ShowSprite, HideSprite, PlayVideoSprite, StartVideoSprite, PlayCameraTrack, StartCameraTrack, MoveSprite, TintSprite, Repeat, At, ExitOnInput, Event, PlayClip, FaceEntity, MoveRelative, MoveBy, RestoreTransform, SetVisible, FadeEntity, CameraShot, PlayEffect, WaitSignal. WaitFrames et FadeScreenFrames, comptés en images, sont retirés (ADR-0392).
 
 Source : `CasaEngine/Framework/Cutscenes/CutsceneActionTypes.cs`
 
@@ -30,19 +30,45 @@ Source : `CasaEngine/Framework/Cutscenes/CutsceneActionTypes.cs`
 
 ### Requirement: Format du fichier cutscene
 
-Le moteur SHALL écrire un asset cutscene avec les champs `id`, `name`, `type` (valeur `CutsceneAsset`), `version`, `schema_version`, `roles` (seulement si la liste n'est pas vide) et `root_action` (seulement si l'action racine existe), et SHALL refuser au chargement une `version` supérieure à la version courante (1) ou inférieure ou égale à 0.
+Le moteur SHALL écrire un asset cutscene avec les champs `id`, `name`, `type` (valeur `CutsceneAsset`), `version`, `schema_version`, `roles` (seulement si la liste n'est pas vide) et `root_action` (seulement si l'action racine existe), et SHALL refuser au chargement une `version` supérieure à la version courante (2) ou inférieure ou égale à 0. La version lue est `version`, sinon `schema_version`, sinon 1 ; `schema_version` est écrit égal à `version`.
 
-Source : `CasaEngine/Framework/Cutscenes/Serialization/CutsceneAssetJsonSerializer.cs`, `CasaEngine/Framework/Cutscenes/CutsceneAsset.cs`
+Source : `CasaEngine/Framework/Cutscenes/Serialization/CutsceneAssetJsonSerializer.cs`, `CasaEngine/Framework/Cutscenes/Serialization/CutsceneAssetUpgrader.cs`, `CasaEngine/Framework/Cutscenes/CutsceneAsset.cs`
 
 #### Scenario: Version trop récente
 
-- **WHEN** un fichier porte `"version": 2` alors que la version courante est 1
+- **WHEN** un fichier porte `"version": 3` alors que la version courante est 2
 - **THEN** le chargement lève une `InvalidOperationException` indiquant que la version est plus récente que celle supportée
 
 #### Scenario: Version absente
 
-- **WHEN** le champ `version` est absent
-- **THEN** la version courante est utilisée
+- **WHEN** les champs `version` et `schema_version` sont absents
+- **THEN** le fichier est lu comme un fichier de version 1 et mis à niveau en version 2 au chargement
+
+### Requirement: Mise à niveau d'un fichier de version 1
+
+Le moteur SHALL transformer le JSON d'un fichier de version 1 en JSON de version 2 avant de le lire, sans modifier la source : dans `root_action` et dans chaque tableau `actions`, à toute profondeur, WaitFrames de N images SHALL devenir un Wait de N / R secondes, et FadeScreenFrames SHALL devenir le FadeScreen explicite avec les mêmes clés et `duration_seconds` = N / R. R SHALL valoir `CutsceneAsset.Version1FramesPerSecond` (60), ou la clé racine `frames_per_second` d'un fichier de version 1 (nombre fini supérieur à 0). Une action en images que le validateur de la version 1 refusait SHALL rester non convertie, lue comme type inconnu, et la validation SHALL en donner la cause. L'asset SHALL garder `UpgradedFrom`, non sauvé ; une sauvegarde écrit la version 2.
+
+Source : `CasaEngine/Framework/Cutscenes/Serialization/CutsceneAssetUpgrader.cs`, `CasaEngine/Framework/Cutscenes/Serialization/CutsceneAssetJsonSerializer.cs`, `CasaEngine/Framework/Cutscenes/CutsceneAsset.cs`, `CasaEngine/Framework/Cutscenes/CutsceneValidator.cs`
+
+#### Scenario: Attente en images d'un fichier de version 1
+
+- **WHEN** un fichier sans `version` contient `{ "type": "WaitFrames", "frames": 90 }`
+- **THEN** l'asset chargé contient un Wait de 1,5 seconde et `UpgradedFrom` vaut 1
+
+#### Scenario: Cadence déclarée
+
+- **WHEN** un fichier de version 1 porte `"frames_per_second": 30` et un FadeScreenFrames de `"frames": 15`
+- **THEN** l'asset chargé contient un FadeScreen explicite de `duration_seconds` 0,5 avec les mêmes `from`, `to`, `layer` et `blend_mode`
+
+#### Scenario: Action non convertible
+
+- **WHEN** un fichier de version 1 contient un WaitFrames sans `frames`
+- **THEN** l'action est lue comme type inconnu et la validation produit une erreur qui en donne la cause
+
+#### Scenario: Cadence dans un fichier de version 2
+
+- **WHEN** un fichier de version 2 porte `frames_per_second`
+- **THEN** la validation produit une erreur sur `frames_per_second`
 
 ### Requirement: Composition Sequence et Parallel
 
@@ -98,21 +124,21 @@ Source : `CasaEngine/Framework/Cutscenes/AtCutsceneActionData.cs`, `CasaEngine/F
 - **WHEN** un Parallel contient At 1 s et At 3 s
 - **THEN** les deux délais courent à partir du même instant de départ du Parallel
 
-### Requirement: Attentes en secondes et en images
+### Requirement: Attente en secondes
 
-Le moteur SHALL fournir Wait (champ `seconds`, secondes, doit être supérieur ou égal à zéro) et WaitFrames (champ `frames`, entier, nombre de mises à jour du jeu, obligatoire et supérieur ou égal à zéro) ; WaitFrames SHALL ignorer le temps écoulé et l'échelle de temps, et un compte de 0 le termine aussitôt.
+Le moteur SHALL fournir Wait (champ `seconds`, secondes du temps de jeu à l'échelle de temps, doit être supérieur ou égal à zéro) ; un `seconds` de 0 SHALL laisser l'action suivante s'exécuter dans la même mise à jour. Aucune action ne compte de durée en images ; dans un fichier de version 2, WaitFrames et FadeScreenFrames SHALL être lus comme types inconnus, avec une erreur qui nomme leur remplaçant en secondes.
 
-Source : `CasaEngine/Framework/Cutscenes/WaitCutsceneActionData.cs`, `CasaEngine/Framework/Cutscenes/WaitFramesCutsceneActionData.cs`, `CasaEngine/Framework/Cutscenes/CutsceneValidator.cs`
+Source : `CasaEngine/Framework/Cutscenes/WaitCutsceneActionData.cs`, `CasaEngine/Framework/Cutscenes/CutsceneActionCoroutineFactory.cs`, `CasaEngine/Framework/Cutscenes/CutsceneValidator.cs`
 
-#### Scenario: Attente à zéro image
+#### Scenario: Attente nulle
 
-- **WHEN** WaitFrames porte `"frames": 0`
+- **WHEN** Wait porte `"seconds": 0`
 - **THEN** l'action suivante s'exécute dans la même mise à jour
 
-#### Scenario: Nombre d'images décimal
+#### Scenario: Action en images dans un fichier de version 2
 
-- **WHEN** WaitFrames porte `"frames": 1.5`
-- **THEN** le chargeur signale une erreur de format `frames must be an integer`, reprise par la validation
+- **WHEN** un fichier de version 2 contient `{ "type": "WaitFrames", "frames": 1 }`
+- **THEN** la validation produit l'erreur que WaitFrames est retiré et qu'il faut un Wait de `seconds` = frames / cadence
 
 ### Requirement: Actions de sprite
 
@@ -143,13 +169,13 @@ Source : `CasaEngine/Framework/Cutscenes/Serialization/CutsceneAssetJsonSerializ
 
 ### Requirement: Actions d'écran et de monde
 
-Le moteur SHALL fournir FadeScreen (`r`, `g`, `b`, `duration_seconds`, `blend_mode`, bloquante, durée 0 = application immédiate), FadeScreenFrames (`from`, `to`, `frames`, `layer`, `blend_mode`, et pour un balayage `wipe_edge`, `wipe_from`, `wipe_to` de 0 à 1, durée en mises à jour du jeu, bloquante), OpenScreen (`target`), PlayVideo (`target`) et ChangeWorld (`target`) ; la validation SHALL refuser un `target` vide pour OpenScreen, PlayVideo et ChangeWorld, et SHALL exiger `from`, `to`, `frames`, `layer` et `blend_mode` pour FadeScreenFrames.
+Le moteur SHALL fournir FadeScreen (`r`, `g`, `b`, `duration_seconds`, `blend_mode`, bloquante, durée 0 = application immédiate ; forme explicite : `from`, `to`, `layer`, `sort_order` (entier signé de 32 bits, optionnel, ADR-0391), et pour un balayage `wipe_edge`, `wipe_from`, `wipe_to` de 0 à 1), OpenScreen (`target`), PlayVideo (`target`) et ChangeWorld (`target`) ; la validation SHALL refuser un `target` vide pour OpenScreen, PlayVideo et ChangeWorld, et SHALL exiger `from` et `to` pour la forme explicite de FadeScreen.
 
-Source : `CasaEngine/Framework/Cutscenes/FadeScreenCutsceneActionData.cs`, `CasaEngine/Framework/Cutscenes/FadeScreenFramesCutsceneActionData.cs`, `CasaEngine/Framework/Cutscenes/OpenScreenCutsceneActionData.cs`, `CasaEngine/Framework/Cutscenes/PlayVideoCutsceneActionData.cs`, `CasaEngine/Framework/Cutscenes/ChangeWorldCutsceneActionData.cs`, `CasaEngine/Framework/Cutscenes/CutsceneValidator.cs`
+Source : `CasaEngine/Framework/Cutscenes/FadeScreenCutsceneActionData.cs`, `CasaEngine/Framework/Cutscenes/OpenScreenCutsceneActionData.cs`, `CasaEngine/Framework/Cutscenes/PlayVideoCutsceneActionData.cs`, `CasaEngine/Framework/Cutscenes/ChangeWorldCutsceneActionData.cs`, `CasaEngine/Framework/Cutscenes/CutsceneValidator.cs`
 
 #### Scenario: Fondu sans couleur de départ
 
-- **WHEN** FadeScreenFrames n'a pas de champ `from`
+- **WHEN** FadeScreen porte `to` et `layer` sans `from`
 - **THEN** la validation signale que `from` est requis
 
 #### Scenario: ChangeWorld sans cible
