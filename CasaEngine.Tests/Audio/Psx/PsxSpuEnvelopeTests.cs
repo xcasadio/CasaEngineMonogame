@@ -414,6 +414,99 @@ public partial class PsxSpuTests
         Assert.Throws<ArgumentOutOfRangeException>(() => fast.SetNoiseClock(0, 4));
     }
 
+    // The frames, counted from 1, at which the noise level moves.
+    private static List<int> NoiseMoves(PsxSpu spu, int frames)
+    {
+        var buffer = new short[2];
+        var moves = new List<int>();
+        var level = spu.GetNoiseLevel();
+        for (var n = 1; n <= frames; n++)
+        {
+            spu.Render(buffer, 1);
+            if (spu.GetNoiseLevel() != level)
+            {
+                level = spu.GetNoiseLevel();
+                moves.Add(n);
+            }
+        }
+
+        return moves;
+    }
+
+    // From any position, a clock moves the level step times per period, never later than one even share of the period
+    // after the move before, whatever clock ran before it.
+    [Theory]
+    [InlineData(0, 0, 12, 0)] // the slowest clock, then a fast one
+    [InlineData(4, 1, 13, 3)] // slow, then fast
+    [InlineData(13, 3, 8, 1)] // fast, then slow
+    public void Noise_ANewClockActsAtOnce(int shiftBefore, int stepBefore, int shift, int step)
+    {
+        const int periods = 4;
+        var spu = new PsxSpu(Tables());
+        spu.SetNoiseClock(shiftBefore, stepBefore);
+        spu.Render(new short[1001 * 2], 1001);
+
+        spu.SetNoiseClock(shift, step);
+        var period = 0x20000 >> shift;
+        var moves = NoiseMoves(spu, period * periods);
+
+        Assert.Equal((4 + step) * periods, moves.Count);
+        var longest = (period + 4 + step - 1) / (4 + step);
+        Assert.InRange(moves[0], 1, longest);
+        Assert.All(moves.Zip(moves.Skip(1), (a, b) => b - a), gap => Assert.InRange(gap, 1, longest));
+    }
+
+    [Fact]
+    public void Noise_AFixedClockKeepsTheTimerOfThePseudoCode()
+    {
+        var buffer = new short[2];
+        for (var shift = 0; shift <= 15; shift++)
+        {
+            for (var step = 0; step <= 3; step++)
+            {
+                var spu = new PsxSpu(Tables());
+                spu.SetNoiseClock(shift, step);
+                var model = new NoiseModel(shift, step);
+                var frames = (0x20000 >> shift) + 200;
+                for (var n = 0; n < frames; n++)
+                {
+                    model.Tick();
+                    spu.Render(buffer, 1);
+                    if ((short)model.Level != spu.GetNoiseLevel())
+                    {
+                        Assert.Fail($"Clock {shift}, {step}: frame {n} gives {spu.GetNoiseLevel()}, not {(short)model.Level}.");
+                    }
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void Noise_ANewChipRepeatsTheSameLevels()
+    {
+        static List<int> Levels()
+        {
+            var spu = new PsxSpu(Tables());
+            var buffer = new short[2];
+            var levels = new List<int>();
+            foreach (var (shift, step) in new[] { (0, 0), (12, 2), (3, 1), (14, 3) })
+            {
+                spu.SetNoiseClock(shift, step);
+                for (var n = 0; n < 500; n++)
+                {
+                    spu.Render(buffer, 1);
+                    levels.Add(spu.GetNoiseLevel());
+                }
+            }
+
+            return levels;
+        }
+
+        var first = Levels();
+        Assert.True(first.Distinct().Count() > 100);
+        Assert.Equal(first, Levels());
+    }
+
     [Fact]
     public void Pmon_ModulatesTheStepWithThePreviousVoiceOutputAndIgnoresVoiceZero()
     {
@@ -562,6 +655,7 @@ public partial class PsxSpuTests
         var before = AllocationWindow.Start();
         for (var i = 0; i < 1000; i++)
         {
+            spu.SetNoiseClock(i & 15, i >> 4 & 3);
             spu.Render(buffer, 441);
         }
 

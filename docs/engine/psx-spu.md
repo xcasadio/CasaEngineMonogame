@@ -117,6 +117,21 @@ The captures fix these limits:
 The hardware origin of the captures rests on their comments. The default cubic interpolation is not what they show,
 and the voice volume sweeps and the reverb have no capture.
 
+**Noise clock.** A period is `20000h >> shift` frames, and the level moves `4 + step` times in it, spread evenly, once
+per frame at most. The position in the period runs freely: `SetNoiseClock` acts at the next frame, whatever clock ran
+before.
+
+- Source of the rate: psx-spx, "SPU Noise Generator". At a fixed clock the level is the one of its timer, frame for
+  frame; a test checks the 64 clocks.
+- Source of the immediate change: psx-spx says nothing about it. The emulator `pcsx-redux` (`src/spu/noise.cc`, commit
+  `3ab302228`; read, nothing copied) reads a free position with the current clock, in a rule it announces as measured
+  on SCPH-1000 and SCPH-1001. Before, the timer kept the period of the old clock, and the level could stay still for
+  8000h frames (0.74 s) after the slowest clock.
+- Limits: this project has measured no console, and the tests of that emulator cover fixed clocks, not a change while the
+  generator runs. The place in the period just after a change is a choice (frames since the start, modulo the
+  period). That emulator also places the moves on eighths of the period when `step` is not 0; the engine keeps the even
+  spread of psx-spx, with the same number of moves per period.
+
 The other points psx-spx leaves open (noise generator start, reverb resampling layout, and others) stay marked
 `AMBIGUOUS (psx-spx)` in the code and listed in open question O19 of `docs/tasks/audio-modern-tasks.md`. For them, the
 tests recompute the psx-spx formulas with synthetic tables, so a misreading would be reproduced by them. Known
