@@ -39,6 +39,24 @@ public static class SpriteCollisionHelper
     }
 
     /// <summary>
+    /// Places the body of a sprite drawn under a spatial parent: the centre of the volume goes through the matrix the
+    /// sprite is drawn with, the body takes <paramref name="rotation"/> and no scale (ADR-0430).
+    /// </summary>
+    internal static void UpdateBodyTransformation(in Matrix drawnWorld, Quaternion rotation,
+        PhysicsBody collisionObject, Collision2d collision2d, Point origin)
+    {
+        GetShapeHalfExtents(collision2d.Shape, out float halfWidth, out float halfHeight);
+
+        var localCenter = new Vector3(
+            collision2d.LocalPosition.X - origin.X + halfWidth,
+            -(collision2d.LocalPosition.Y - origin.Y + halfHeight),
+            0f);
+        var world = Matrix.CreateFromQuaternion(rotation);
+        world.Translation = Vector3.Transform(localCenter, drawnWorld);
+        collisionObject.WorldTransform = world;
+    }
+
+    /// <summary>
     /// Half extents used to center a lowered volume on the authored top-left corner of the shape.
     /// A circle is placed by its radius, exactly like a rectangle is placed by its half size.
     /// </summary>

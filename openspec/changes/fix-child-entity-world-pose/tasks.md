@@ -74,6 +74,14 @@ L'ordre est imposé : 1.1, 1.2, 1.3, puis 2.1.
 
 - [ ] ⏳ 4.1 Valider l'ensemble : les deux builds, la suite par groupes sous le chien de garde (`bash Tools/test-resources/run-test-groups.sh`, aucun autre `testhost` en cours), les tests graphiques en série, `openspec validate --all`, `bash Tools/check-docs.sh --strict`. Faire relire le code par un agent `general-purpose` sur opus, avec la liste des lecteurs, et les documents par `doc-verifier`. Noter les sorties et les verdicts sous la tâche. Commit : `docs(openspec): record the validation of the world pose fix`.
 
+## 5. Relecture de 1.3 et 2.1
+
+Relecture indépendante du 2026-12-24 sur `17e67f4a8..d0ae9ae9d`, à corriger avant la fusion. Un commit par sujet, test rouge puis vert.
+
+- [x] ✅ 5.1 B1 : corps d'un `StaticSpriteComponent` sous un parent tourné. Commit : `fix(physics): place static sprite bodies where a turned parent draws them`.
+  - Fait le 2026-12-24. `SpriteCollisionHelper` reçoit un placement `internal` par la matrice de dessin, utilisé par le sprite sous un parent spatial. Seuls appelants du placement : `StaticSpriteComponent` (deux endroits) et deux tests de `SimulationSpaceLoweringTests`, dont le résultat ne change pas ; `GetDebugColor` n'est pas touché.
+  - Rouge avant le correctif : 2 échecs (parent tourné de 90°, tourné de 45° à l'échelle 3). Vert après : dossier `Physics`, 757/757.
+
 ## Exécution en parallèle
 
 Demande de l'auteur du 2026-12-23. Règles communes :
@@ -109,6 +117,8 @@ Peut avancer à part, sans toucher au code :
 - P3 (dossiers des jeux externes) bloque 3.3, donc la fusion. Texte : `design.md`, Open Questions. P1, P2 et P4 ont été tranchées le 2026-12-23.
 - P5 (place de tous les corps sous un parent mis à l'échelle), tranchée par l'auteur le 2026-12-24 : oui, tous les corps des enfants sont placés là où l'enfant est dessiné ; la taille reste celle réglée sur chacun ; le son garde sa place. Les deux points de l'analyse (position de caméra, décalage du monde) se traitent dans 1.3.
 - Test instable, hors de ce chantier : `ScreenEffectComponentScreenLayerTests.AViewDrawnWithoutComposingItsScreenLayers_IsReportedAtTheNextUpdate_Once`. Cause probable, non prouvée (message de l'échec non gardé) : `Logs` parcourt une liste statique sans verrou (`Logs.cs:5`), que d'autres classes de test modifient en parallèle. `Logs` n'est pas corrigé ici.
+
+- Sprite statique sans parent spatial, lui-même tourné ou mis à l'échelle (antérieur au chantier, inchangé) : ses volumes restent placés le long des axes du monde sans suivre sa rotation, et la matrice passée au backend porte l'échelle (D5 de `docs/audits/retrodoc-review-physics-and-collision.md`).
 
 ## Workflow follow-up
 

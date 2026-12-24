@@ -270,7 +270,7 @@ The editor serializes the component through `EditorEntityJsonSerializer`. The ed
 - **`ContactPoint` hashing (D15)** is not consistent with its equality.
 - **Gravity (D8).** The default is -9.87, while the character settings and the particle emitter use 9.81 and [collision-2d-3d-architecture-design-notes.md](collision-2d-3d-architecture-design-notes.md) writes -9.81 in a proposed preset.
 - The dead code (D17) has no effect: `EventCollisionArgs`, `PhysicsBaseComponent.ReCreatePhysicsObject`, `PhysicsEngineFlags.CollisionsOnly`.
-- **Sprite volume matrix (D5).** `SpriteCollisionHelper` passes the backend a matrix that carries the scale, where `BepuConversions` expects one without; the effect is not established ([D5 of the review](../audits/retrodoc-review-physics-and-collision.md)).
+- **Sprite volume matrix (D5).** For a static sprite without a parent, `SpriteCollisionHelper` passes the backend a matrix that carries the scale, where `BepuConversions` expects one without; the effect is not established ([D5 of the review](../audits/retrodoc-review-physics-and-collision.md)).
 - Not verified: `TopDownElevationDemo`, `TriangleCollisionFieldDemo`.
 
 ## Performance

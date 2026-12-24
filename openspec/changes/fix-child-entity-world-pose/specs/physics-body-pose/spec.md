@@ -43,6 +43,11 @@ Source : `CasaEngine/Framework/Scene/Entities/Components/PhysicsBaseComponent.cs
 - **WHEN** un `CollisionComponent` est à 10 en x sous un parent à l'origine, d'échelle 3
 - **THEN** son corps est en (30, 0, 0), là où l'objet est dessiné, à la taille réglée sur lui
 
+#### Scenario: Sprite statique sous un parent tourné
+
+- **WHEN** un `StaticSpriteComponent` à volumes de collision est sous un parent tourné, ou tourné et mis à l'échelle
+- **THEN** le centre de chaque corps est là où le volume est dessiné, et le corps a la rotation du sprite, sans échelle
+
 #### Scenario: Personnage sous un parent mis à l'échelle
 
 - **WHEN** une entité enfant sous un parent mis à l'échelle porte un contrôleur de personnage et un `CollisionComponent`

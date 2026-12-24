@@ -236,6 +236,70 @@ public class StaticSpriteCollisionLifecycleTests
         Assert.Equal(BodyPlaces(expected), BodyPlaces(sprite));
     }
 
+    [Theory]
+    [InlineData(90f, 1f)]
+    [InlineData(45f, 3f)]
+    public void UnderARotatedParent_TheBodiesAreWhereTheSpriteIsDrawn_WithItsOrientation(float degrees, float parentScale)
+    {
+        var assets = new SpriteAssets();
+        using var rig = new Rig(assets);
+        var sprite = new StaticSpriteComponent
+        {
+            SpriteAssetId = assets.SpriteId,
+            LocalPosition = new Microsoft.Xna.Framework.Vector3(10f, 0f, 0f),
+        };
+        var parentRoot = new TestSceneComponent
+        {
+            LocalOrientation = Microsoft.Xna.Framework.Quaternion.CreateFromAxisAngle(
+                Microsoft.Xna.Framework.Vector3.UnitZ, Microsoft.Xna.Framework.MathHelper.ToRadians(degrees)),
+            LocalScale = new Microsoft.Xna.Framework.Vector3(parentScale),
+        };
+        var parent = new Entity { RootComponent = parentRoot };
+        parent.AddChild(new Entity { RootComponent = sprite });
+
+        EditorWorldEditingService.AddEntityReference(rig.World, new EntityReference { AssetId = Guid.Empty, Entity = parent });
+        AssertBodiesAreWhereTheSpriteIsDrawn(sprite);
+
+        parentRoot.LocalPosition = new Microsoft.Xna.Framework.Vector3(5f, -7f, 0f);
+        sprite.Update(0f);
+        AssertBodiesAreWhereTheSpriteIsDrawn(sprite);
+    }
+
+    // The volumes of the test sprite are squares of side 1 and 2 at the top-left corner of a sprite of origin zero.
+    private static void AssertBodiesAreWhereTheSpriteIsDrawn(StaticSpriteComponent sprite)
+    {
+        var bodies = BodyTransforms(sprite);
+        Assert.Equal(2, bodies.Count);
+        var turn = Microsoft.Xna.Framework.Matrix.CreateFromQuaternion(sprite.Orientation);
+
+        for (int i = 0; i < bodies.Count; i++)
+        {
+            float half = (i + 1) * 0.5f;
+            var drawn = Microsoft.Xna.Framework.Vector3.Transform(
+                new Microsoft.Xna.Framework.Vector3(half, -half, 0f), sprite.WorldMatrixWithScale);
+            AssertClose(drawn, bodies[i].Translation);
+            AssertClose(turn.Right, bodies[i].Right);
+            AssertClose(turn.Up, bodies[i].Up);
+        }
+    }
+
+    private static void AssertClose(Microsoft.Xna.Framework.Vector3 expected, Microsoft.Xna.Framework.Vector3 actual)
+    {
+        Assert.True(Microsoft.Xna.Framework.Vector3.Distance(expected, actual) < 1e-3f, $"Expected {expected}, got {actual}.");
+    }
+
+    private static List<Microsoft.Xna.Framework.Matrix> BodyTransforms(StaticSpriteComponent sprite)
+    {
+        var transforms = new List<Microsoft.Xna.Framework.Matrix>();
+        foreach (var item in (IEnumerable)GetField(sprite, "_collisionObjects"))
+        {
+            var body = (CasaEngine.Engine.Physics.PhysicsBody)item.GetType().GetField("Item2")!.GetValue(item)!;
+            transforms.Add(body.WorldTransform);
+        }
+
+        return transforms;
+    }
+
     private static List<Microsoft.Xna.Framework.Vector3> BodyPlaces(StaticSpriteComponent sprite)
     {
         var places = new List<Microsoft.Xna.Framework.Vector3>();

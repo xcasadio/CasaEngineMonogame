@@ -40,9 +40,10 @@ Sans parent, lecture et écriture directes de `LocalPosition` : même coût et m
 
 **Corps physiques** (réponse de l'auteur du 2026-12-24) : tous les corps d'un composant qui a un parent spatial sont placés à sa `Position`, là où il est dessiné, avec la rotation de `WorldMatrixNoScale`. La taille des corps reste celle réglée sur chacun : l'échelle du parent n'y entre pas. Cela concerne les corps de `PhysicsBaseComponent` (création et resynchronisation) et ceux d'un `AnimatedSpriteComponent`, qui lisaient la matrice sans échelle. Sans parent spatial, la matrice est inchangée au bit près.
 
+Les corps d'un `StaticSpriteComponent` qui a un parent spatial suivent la matrice avec laquelle le sprite est dessiné : le centre de chaque volume passe par `WorldMatrixWithScale`, et le corps prend `Orientation`, sans échelle. Sans parent spatial, le placement le long des axes du monde est inchangé (relecture du 2026-12-24, B1).
+
 Les collisions qui lisent `Position` suivent sans changement dans leur code :
 
-- les corps d'un `StaticSpriteComponent`, par `SpriteCollisionHelper.UpdateBodyTransformation` ;
 - `SolidRegistry` et `GroundRegionSystem` ;
 - `CharacterControllerComponent` et `CharacterMotionSystem`, qui coïncident ainsi avec le corps de leur `CollisionComponent`.
 

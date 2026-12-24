@@ -349,8 +349,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
 
         foreach (var (collision2d, collisionObject) in _collisionObjects)
         {
-            SpriteCollisionHelper.UpdateBodyTransformation(Position, Orientation, Scale,
-                collisionObject, collision2d, _spriteData.Origin, _spriteData.PositionInTexture);
+            PlaceBody(collisionObject, collision2d);
         }
 
         base.Update(elapsedTime);
@@ -629,12 +628,27 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
             var collisionObject = SpriteCollisionHelper.CreateCollisionBody(collisionShape, LocalScale, WorldMatrixNoScale, _physicsWorldContext, this);
             if (collisionObject != null)
             {
-                SpriteCollisionHelper.UpdateBodyTransformation(Position, Orientation, Scale,
-                    collisionObject, collisionShape, _spriteData.Origin, _spriteData.PositionInTexture);
+                PlaceBody(collisionObject, collisionShape);
                 _physicsWorldContext.AddCollisionObject(collisionObject);
                 _collisionObjects.Add(new(collisionShape, collisionObject));
             }
         }
+    }
+
+    // Under a spatial parent the volume follows the matrix the sprite is drawn with, so a turned parent turns it too
+    // (ADR-0430). A sprite without one keeps the placement along the world axes.
+    private void PlaceBody(PhysicsBody collisionObject, Collision2d collision2d)
+    {
+        if (SpatialParent != null)
+        {
+            var drawnWorld = WorldMatrixWithScale;
+            SpriteCollisionHelper.UpdateBodyTransformation(in drawnWorld, Orientation,
+                collisionObject, collision2d, _spriteData.Origin);
+            return;
+        }
+
+        SpriteCollisionHelper.UpdateBodyTransformation(Position, Orientation, Scale,
+            collisionObject, collision2d, _spriteData.Origin, _spriteData.PositionInTexture);
     }
 
     /// <summary>
