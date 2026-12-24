@@ -179,28 +179,145 @@ public class InputReturnTests
         }
     }
 
-    /// <summary>The gamepads are not routed: nothing is taken from them while a modal screen is open, so nothing returns.</summary>
+    /// <summary>The gamepads are not routed, so the gameplay reads them under a modal screen too. The return still holds what is down.</summary>
     [Fact]
-    public void TheGamePad_IsUnchanged()
+    public void TheButtonThatClosesTheModal_IsHeld_UntilItIsReleased()
+    {
+        var rig = new Rig();
+        rig.Frame();
+        rig.Pad = PadButtons.Start;
+        rig.Frame();
+        Assert.True(rig.Input.IsActionJustPressed("Pause"));
+        rig.IsModalOpen = true;
+        rig.Frame();
+        rig.Pad = 0;
+        rig.Frame();
+
+        rig.Pad = PadButtons.Start;
+        rig.IsModalOpen = false;
+        for (int frame = 0; frame < 3; frame++)
+        {
+            rig.Frame();
+            Assert.True(rig.Input.IsActionPressed("Pause"));
+            Assert.False(rig.Input.IsActionJustPressed("Pause"));
+            Assert.False(rig.Input.IsButtonJustPressed(PadButtons.Start));
+            Assert.False(rig.Component.GamePadManager.GetGamePad(PlayerIndex.One).StartJustPressed);
+            Assert.False(rig.Shared.GetButtonState("SharedPause").IsKeyJustPressed);
+            Assert.False(rig.Input.TryConsumeAction("Pause", 1f));
+        }
+
+        rig.Pad = 0;
+        rig.Frame();
+        Assert.False(rig.Input.IsActionPressed("Pause"));
+        rig.Pad = PadButtons.Start;
+        rig.Frame();
+        Assert.True(rig.Input.IsActionJustPressed("Pause"));
+        Assert.True(rig.Input.IsButtonJustPressed(PadButtons.Start));
+        Assert.True(rig.Shared.GetButtonState("SharedPause").IsKeyJustPressed);
+        Assert.True(rig.Input.TryConsumeAction("Pause", 0f));
+    }
+
+    /// <summary>A screen may close a few frames after the press, once its fade ended: that press is not one to take afterwards.</summary>
+    [Fact]
+    public void AButtonPressedUnderTheModalAndStillHeld_LeavesNoPressToTake()
     {
         var rig = new Rig();
         rig.IsModalOpen = true;
         rig.Frame();
         rig.Pad = PadButtons.A;
         rig.Frame();
-        Assert.True(rig.Input.IsActionJustPressed("Attack"));
+        rig.Frame();
         rig.IsModalOpen = false;
         rig.Frame();
+
         Assert.True(rig.Input.IsActionPressed("Attack"));
         Assert.False(rig.Input.IsActionJustPressed("Attack"));
+        Assert.False(rig.Input.TryConsumeAction("Attack", 1f));
+    }
 
-        // A press of the gamepad on the very frame of the return is new.
-        rig.Pad = 0;
+    [Theory]
+    [InlineData("Up")]
+    [InlineData("Trigger")]
+    public void AnAxisReadAsAButton_IsHeldAtTheReturn_AndActsAtOnce(string action)
+    {
+        var rig = new Rig();
+        rig.IsModalOpen = true;
+        rig.Frame();
+        rig.LeftStick = new Vector2(0f, 1f);
+        rig.RightTrigger = 1f;
+        rig.IsModalOpen = false;
+        rig.Frame();
+        Assert.True(rig.Input.IsActionPressed(action));
+        Assert.False(rig.Input.IsActionJustPressed(action));
+        Assert.Equal(1f, rig.Input.GetActionValue("Trigger"));
+        Assert.Equal(1f, rig.Input.ThumbStickLeft.Y);
+
+        rig.LeftStick = Vector2.Zero;
+        rig.RightTrigger = 0f;
+        rig.Frame();
+        Assert.False(rig.Input.IsActionPressed(action));
+        rig.LeftStick = new Vector2(0f, 1f);
+        rig.RightTrigger = 1f;
+        rig.Frame();
+        Assert.True(rig.Input.IsActionJustPressed(action));
+    }
+
+    [Fact]
+    public void APlayerWhoDidNotTouchTheScreen_KeepsAPressMadeOnTheNextFrame()
+    {
+        var rig = new Rig();
+        rig.IsModalOpen = true;
+        rig.Frame();
+        rig.Pad = PadButtons.Start;
+        rig.IsModalOpen = false;
+        rig.Frame();
+
+        rig.SecondPad = PadButtons.Start;
+        rig.Frame();
+
+        Assert.False(rig.Input.IsActionJustPressed("Pause"));
+        Assert.True(rig.SecondInput.IsActionJustPressed("Pause"));
+        Assert.True(rig.SecondInput.IsButtonJustPressed(PadButtons.Start));
+        Assert.True(rig.SecondInput.TryConsumeAction("Pause", 0f));
+    }
+
+    /// <summary>A sequence stays pressed while the button of its last press is held: a pause does not stop a run.</summary>
+    [Fact]
+    public void ASequenceHeldOnTheGamePad_StaysPressedThroughTheModal()
+    {
+        var rig = new Rig();
+        rig.Frame();
+        foreach (var buttons in new[] { PadButtons.DPadRight, (PadButtons)0, PadButtons.DPadRight })
+        {
+            rig.Pad = buttons;
+            rig.Frame();
+        }
+
+        Assert.True(rig.Input.IsActionJustPressed("Dash"));
         rig.IsModalOpen = true;
         rig.Frame();
         rig.IsModalOpen = false;
-        rig.Pad = PadButtons.A;
         rig.Frame();
+
+        Assert.True(rig.Input.IsActionPressed("Right"));
+        Assert.True(rig.Input.IsActionPressed("Dash"));
+        Assert.False(rig.Input.IsActionJustPressed("Dash"));
+    }
+
+    /// <summary>Nothing was taken from the gamepad when only the keyboard had no source: its press on that frame is new.</summary>
+    [Fact]
+    public void WithoutAModal_TheReturnOfTheKeyboard_KeepsAPressOfTheGamePad()
+    {
+        var rig = new Rig(viewHasItsOwnSource: true, hasSecondView: true) { MousePosition = new Point(10, 10) };
+        rig.Component.InputRouter.ClearFallbackInput();
+        rig.Frame();
+        Assert.True(rig.Component.CurrentViewInputContext.ViewId.IsEmpty);
+
+        rig.Component.InputRouter.RegisterFallbackInput(rig);
+        rig.Pad = PadButtons.A;
+        rig.Frame(Keys.Right);
+
+        Assert.False(rig.Input.IsActionJustPressed("Right"));
         Assert.True(rig.Input.IsActionJustPressed("Attack"));
     }
 
@@ -291,6 +408,7 @@ public class InputReturnTests
         void Cycle(int index)
         {
             rig.IsModalOpen = index % 2 == 0;
+            rig.Pad = index / 2 % 2 == 0 ? PadButtons.A | PadButtons.Start : 0;
             rig.Frame(cycle[index / 2 % 2]);
         }
     }
@@ -326,21 +444,32 @@ public class InputReturnTests
             }
 
             Shared.AddInputMapping(Action("SharedAttack", new KeyButton(Keys.D)));
+            Shared.AddInputMapping(Action("SharedPause", new KeyButton(PadButtons.Start)));
             Component.PlayerInputMappings.Load(() =>
             {
                 var mapping = new ButtonsMapping { Name = "game" };
                 mapping.Buttons.Add(Action("Attack", new KeyButton(Keys.D), new KeyButton(PadButtons.A)));
-                mapping.Buttons.Add(Action("Right", new KeyButton(Keys.Right)));
+                mapping.Buttons.Add(Action("Right", new KeyButton(Keys.Right), new KeyButton(PadButtons.DPadRight)));
+                mapping.Buttons.Add(Action("Pause", new KeyButton(Keys.Escape), new KeyButton(PadButtons.Start)));
+                var up = Action("Up", new KeyButton(Keys.Up));
+                up.AddBinding(InputBinding.ForHalfAxis(AnalogAxis.LeftStickY, invert: false));
+                mapping.Buttons.Add(up);
+                var trigger = Action("Trigger", new KeyButton());
+                trigger.ButtonBehavior = ButtonBehaviors.AnalogInput;
+                trigger.AnalogAxis = AnalogAxis.Triggers;
+                mapping.Buttons.Add(trigger);
                 mapping.Buttons.Add(Action("Click", new KeyButton(MouseButtons.LeftButton)));
                 mapping.Buttons.Add(Action("Any", new KeyButton { InputDevice = InputDevices.AnyKey }));
                 mapping.Sequences.Add(new InputSequence("Dash", new[] { InputSequenceStep.Press("Right"), InputSequenceStep.Press("Right", 0.5f) }));
                 return mapping;
             });
             Input = new PlayerInput(new PlayerController(), Component);
+            SecondInput = new PlayerInput(new PlayerController { Player = new LocalPlayer { ControllerId = PlayerIndex.Two } }, Component);
         }
 
         public InputComponent Component { get; }
         public PlayerInput Input { get; }
+        public PlayerInput SecondInput { get; }
         public RenderView View { get; }
         public RenderView? SecondView { get; }
         public KeyboardManager Keyboard => Component.KeyboardManager;
@@ -352,6 +481,9 @@ public class InputReturnTests
         public int Wheel { get; set; }
         public XnaButtonState LeftButton { get; set; }
         public PadButtons Pad { get; set; }
+        public PadButtons SecondPad { get; set; }
+        public Vector2 LeftStick { get; set; }
+        public float RightTrigger { get; set; }
 
         public void Frame(params Keys[] keys) => Frame(new KeyboardState(keys));
 
@@ -365,7 +497,12 @@ public class InputReturnTests
             MousePosition.X, MousePosition.Y, Wheel, LeftButton, XnaButtonState.Released, XnaButtonState.Released, XnaButtonState.Released, XnaButtonState.Released));
 
         public GamePadState GetState(PlayerIndex playerIndex, GamePadDeadZone gamePadDeadZone)
-            => new(Vector2.Zero, Vector2.Zero, 0f, 0f, playerIndex == PlayerIndex.One ? Pad : 0);
+            => playerIndex switch
+            {
+                PlayerIndex.One => new(LeftStick, Vector2.Zero, 0f, RightTrigger, Pad),
+                PlayerIndex.Two => new(Vector2.Zero, Vector2.Zero, 0f, 0f, SecondPad),
+                _ => default
+            };
 
         private static InputMapping Action(string name, KeyButton button, KeyButton? alternative = null)
             => new() { Name = name, KeyButton = button, AlternativeKeyButton = alternative ?? new KeyButton() };

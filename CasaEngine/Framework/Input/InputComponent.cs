@@ -113,8 +113,13 @@ public class InputComponent : GameComponent
             mouseState = _mouseStateProvider.GetState();
         }
 
-        GamePadManager.Update(_gamePadStateProvider, elapsedTime);
-        UpdateKeyboardAndMouse(keyboardState, mouseState, hasNoInputs);
+        // The gamepads are not routed: only the end of a modal view gives them back.
+        bool hasModalView = InputRouter != null && !InputRouter.ModalViewId.IsEmpty;
+        bool isModalClosing = _hadModalView && !hasModalView;
+        _hadModalView = hasModalView;
+
+        GamePadManager.Update(_gamePadStateProvider, isModalClosing);
+        UpdateKeyboardAndMouse(keyboardState, mouseState, hasNoInputs, isModalClosing);
 
         _axisManager.Update(KeyboardManager, MouseManager, GamePadManager, elapsedTime);
         InputMappingManager.Update(KeyboardManager, MouseManager, GamePadManager);
@@ -125,12 +130,10 @@ public class InputComponent : GameComponent
 
     // The interface updates first, so the press that closes a modal view is still in the state of the update of the return: what
     // is down there belongs to the interface, as what was already held before it (ADR-0430).
-    private void UpdateKeyboardAndMouse(KeyboardState keyboardState, MouseState mouseState, bool hasNoInputs)
+    private void UpdateKeyboardAndMouse(KeyboardState keyboardState, MouseState mouseState, bool hasNoInputs, bool isModalClosing)
     {
-        bool hasModalView = InputRouter != null && !InputRouter.ModalViewId.IsEmpty;
-        bool isReturning = !hasNoInputs && (_hadNoInputs || (_hadModalView && !hasModalView));
+        bool isReturning = !hasNoInputs && (_hadNoInputs || isModalClosing);
         _hadNoInputs = hasNoInputs;
-        _hadModalView = hasModalView;
 
         KeyboardManager.Update(keyboardState, isReturning);
         if (hasNoInputs)

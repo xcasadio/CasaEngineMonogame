@@ -72,6 +72,12 @@ internal sealed class InputSequenceRecognizer
             bool isHeld = isPressed && !_isIgnored[i];
             _wentDown[i] = isHeld && !_isHeld[i];
             _isHeld[i] = isHeld;
+            if (_actions[i].IsHeldOnGamePadAtReturn)
+            {
+                // The gamepad is read under a modal view too: the press still held was one for the interface (ADR-0430).
+                TakePress(i, _pressCount[i]);
+            }
+
             if (_wentDown[i])
             {
                 isAnyDown = true;

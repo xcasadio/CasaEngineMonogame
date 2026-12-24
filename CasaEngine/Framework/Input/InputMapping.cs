@@ -12,6 +12,9 @@ public class InputMapping : ObjectBase
     public bool PressedPreviousFrame { get; private set; }
     public bool Pressed { get; private set; }
 
+    /// <summary>True on the update where a modal view gives the inputs back while the gamepad holds this entry (ADR-0430).</summary>
+    internal bool IsHeldOnGamePadAtReturn { get; private set; }
+
     public PlayerIndex GamePadNumber { get; set; }
     public ButtonBehaviors ButtonBehavior { get; set; }
     public AnalogAxis AnalogAxis { get; set; }
@@ -128,11 +131,44 @@ public class InputMapping : ObjectBase
         }
 
         // ADR-0430: held when the inputs return is held, not a new press.
-        if (Pressed && !PressedPreviousFrame && (keyboardManager.IsReturning || mouseManager.IsReturning))
+        var returningPad = gamePadManager.GetGamePad(GamePadNumber);
+        IsHeldOnGamePadAtReturn = Pressed && returningPad.IsReturning && IsHeldOnGamePad(returningPad);
+        if (Pressed && !PressedPreviousFrame)
         {
-            PressedPreviousFrame = IsHeldAtReturn(keyboardManager, mouseManager);
+            PressedPreviousFrame = IsHeldOnGamePadAtReturn
+                                   || ((keyboardManager.IsReturning || mouseManager.IsReturning) && IsHeldAtReturn(keyboardManager, mouseManager));
         }
     }
+
+    // Read at the end of an update: the value and the state of the half axes are those of this update.
+    private bool IsHeldOnGamePad(GamePad gamePad)
+    {
+        if (ButtonBehavior == ButtonBehaviors.AnalogInput)
+        {
+            if (InputBinding.IsGamePadAxis(AnalogAxis) && Value >= DeadZone)
+            {
+                return true;
+            }
+        }
+        else if (!_waitsForButtonRelease && (IsButtonDown(KeyButton, gamePad) || IsButtonDown(AlternativeKeyButton, gamePad)))
+        {
+            return true;
+        }
+
+        for (int i = 0; i < _additionalBindings.Count; i++)
+        {
+            if (_isAdditionalBindingHeld[i]
+                && (_additionalBindings[i].IsHalfAxis || _additionalBindings[i].KeyButton.InputDevice == InputDevices.GamePad))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsButtonDown(KeyButton input, GamePad gamePad)
+        => input.InputDevice == InputDevices.GamePad && gamePad.ButtonPressed(input.GamePadButton);
 
     private bool IsHeldAtReturn(KeyboardManager keyboardManager, MouseManager mouseManager)
     {

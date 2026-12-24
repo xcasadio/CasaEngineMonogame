@@ -20,6 +20,9 @@ public class GamePad
 
     public bool IsConnected => _currentState.IsConnected;
 
+    /// <summary>True on the update where a modal view gives the inputs back: every button down is held, none is newly pressed (ADR-0430).</summary>
+    internal bool IsReturning { get; private set; }
+
     public GamePadCapabilities Capabilities => Microsoft.Xna.Framework.Input.GamePad.GetCapabilities(_playerIndex);
 
     public bool Idle => _currentState.PacketNumber == _previousState.PacketNumber;
@@ -145,10 +148,13 @@ public class GamePad
         Microsoft.Xna.Framework.Input.GamePad.SetVibration(_playerIndex, leftMotor, rightMotor);
     }
 
-    internal void Update(IGamePadStateProvider gamePadStateProvider)
+    /// <param name="isReturning">True on the first update after a modal view closed (ADR-0430).</param>
+    internal void Update(IGamePadStateProvider gamePadStateProvider, bool isReturning = false)
     {
-        _previousState = _currentState;
-        _currentState = gamePadStateProvider.GetState(_playerIndex, DeadZoneMode);
+        IsReturning = isReturning;
+        var state = gamePadStateProvider.GetState(_playerIndex, DeadZoneMode);
+        _previousState = isReturning ? state : _currentState;
+        _currentState = state;
         _stateProvider = gamePadStateProvider;
         // A pad already read with no dead zone gives its raw state at once.
         _isRawStateRead = DeadZoneMode == GamePadDeadZone.None;
