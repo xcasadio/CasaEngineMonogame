@@ -234,9 +234,11 @@ public sealed partial class VisualEffectRuntimeTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void AMeshAnchoredToAChildEntity_IsFoundWhereItIs_WhenOnlyTheParentMovesTurnsAndScales(bool inheritRotation)
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public void AMeshAnchoredToAChildEntity_IsWhereTheChildIsDrawn_WhenOnlyTheParentMovesTurnsAndScales(bool gameDriven, bool inheritRotation)
     {
         var fixture = new Fixture();
         var parentRoot = new TransformComponent { LocalPosition = Far };
@@ -244,7 +246,7 @@ public sealed partial class VisualEffectRuntimeTests
         var childRoot = new TransformComponent { LocalPosition = new Vector3(10f, 0f, 0f) };
         parent.AddChild(new Entity { Name = "Child", RootComponent = childRoot });
         fixture.World.AddRuntimeEntityImmediate(parent);
-        CutsceneDirector director = fixture.Director();
+        CutsceneDirector director = gameDriven ? fixture.Director() : fixture.World.RuntimeSystems.CutsceneDirector;
         VisualEffectMeshElement mesh = QuadAt(fixture, Vector3.Zero);
         mesh.Anchor = new EffectAnchorData { Target = "Parent", ChildPath = "Child", InheritBoneRotation = inheritRotation, Follow = true };
         Assert.True(director.PlayEffect(Effect(10.0, mesh)) > 0, director.LastEffectFailure);
@@ -258,27 +260,83 @@ public sealed partial class VisualEffectRuntimeTests
         Step(Far + new Vector3(10f, 0f, 300f));
         parentRoot.LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.Up, MathHelper.PiOver2);
         Step(Far + new Vector3(0f, 0f, 290f));
-
-        // An anchor without the rotation reads the root as a sound does, without the scale of the parents (ADR-0432).
         parentRoot.LocalScale = new Vector3(4f);
-        AssertNear(Far + new Vector3(0f, 0f, 260f), childRoot.Position, 1e-3f);
-        Step(Far + new Vector3(0f, 0f, inheritRotation ? 260f : 290f));
+        Step(Far + new Vector3(0f, 0f, 260f));
+
+        // The three at once, with a scale of its own for each axis.
+        parentRoot.LocalPosition = Far;
+        parentRoot.LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.Up, MathHelper.Pi);
+        parentRoot.LocalScale = new Vector3(2f, 3f, 5f);
+        childRoot.LocalPosition = new Vector3(10f, 1f, 2f);
+        Step(Far + new Vector3(-20f, 3f, -10f));
 
         void Step(Vector3 expected)
         {
             fixture.World.Update(1f / Rate);
-            director.Step();
+            if (gameDriven)
+            {
+                director.Step();
+            }
+
             Check(expected);
         }
 
         void Check(Vector3 expected)
         {
+            AssertNear(expected, childRoot.WorldMatrixWithScale.Translation, 1e-3f);
             AssertNear(expected, entity.RootComponent!.WorldMatrixWithScale.Translation, 1e-3f);
             Assert.True(IsFoundAt(fixture.World, entity, expected));
             Assert.True(IsDrawn(fixture, probe, ViewOf(expected)));
             Assert.False(IsFoundAt(fixture.World, entity, Vector3.Zero));
             Assert.False(IsDrawn(fixture, probe, ViewFrom(new Vector3(0f, 0f, 10f), Vector3.Zero, Vector3.Up)));
         }
+    }
+
+    // Turned and moved parents without a scale: the element has the place a sound has, to the bit.
+    [Fact]
+    public void WithoutAScaledParent_TheElementHasThePlaceOfTheSound_ToTheBit()
+    {
+        var random = new Random(11);
+        for (int draw = 0; draw < 200; draw++)
+        {
+            var fixture = new Fixture();
+            var parent = new Entity { Name = "Parent", RootComponent = Root() };
+            var child = new Entity { Name = "Child", RootComponent = Root() };
+            child.RootComponent!.LocalScale = new Vector3(1f + random.NextSingle());
+            parent.AddChild(child);
+            fixture.World.AddRuntimeEntityImmediate(parent);
+            VisualEffectMeshElement mesh = QuadAt(fixture, Vector3.Zero);
+            mesh.Anchor = draw % 2 == 0
+                ? new EffectAnchorData { Target = "Parent", ChildPath = "Child", Follow = true }
+                : new EffectAnchorData { Target = "Parent", Follow = true };
+            CutsceneDirector director = fixture.Director();
+            Assert.True(director.PlayEffect(Effect(10.0, mesh)) > 0, director.LastEffectFailure);
+
+            Assert.True(CutsceneActionCoroutineFactory.TryGetSoundSourcePosition(
+                new CutsceneActionCoroutineFactory.SoundSource(draw % 2 == 0 ? child : parent, null, null, -1), out var heard));
+            Vector3 element = Assert.Single(fixture.Elements()).RootComponent!.LocalPosition;
+            Assert.Equal(
+                (BitConverter.SingleToInt32Bits(heard.X), BitConverter.SingleToInt32Bits(heard.Y), BitConverter.SingleToInt32Bits(heard.Z)),
+                (BitConverter.SingleToInt32Bits(element.X), BitConverter.SingleToInt32Bits(element.Y), BitConverter.SingleToInt32Bits(element.Z)));
+        }
+
+        TransformComponent Root() => new()
+        {
+            LocalPosition = new Vector3(random.NextSingle() * 1000f, random.NextSingle() * 1000f, random.NextSingle() * 1000f),
+            LocalOrientation = Quaternion.CreateFromYawPitchRoll(random.NextSingle() * 6f, random.NextSingle() * 6f, random.NextSingle() * 6f),
+        };
+    }
+
+    // The sound of the same child keeps its place, without the scale of the parents (ADR-0432).
+    [Fact]
+    public void ASoundOnAChildEntity_KeepsThePlaceWithoutTheScaleOfTheParent()
+    {
+        var parent = new Entity { Name = "Parent", RootComponent = new TransformComponent { LocalPosition = Far, LocalScale = new Vector3(4f) } };
+        var child = new Entity { Name = "Child", RootComponent = new TransformComponent { LocalPosition = new Vector3(10f, 0f, 0f) } };
+        parent.AddChild(child);
+
+        Assert.True(CutsceneActionCoroutineFactory.TryGetSoundSourcePosition(new CutsceneActionCoroutineFactory.SoundSource(child, null, null, -1), out var heard));
+        Assert.Equal(new System.Numerics.Vector3(510f, 0f, 500f), heard);
     }
 
     [Fact]
@@ -393,6 +451,55 @@ public sealed class VisualEffectCullingRenderClockTests
             var found = new List<Entity>();
             scene.Fixture.World.QueryEntities(new BoundingBox(point - new Vector3(0.6f), point + new Vector3(0.6f)), found);
             return found.Contains(entity);
+        }
+    }
+
+    [Theory]
+    [InlineData("mesh")]
+    [InlineData("particles")]
+    public void AnElementOnAChildEntity_IsDrawnWithTheChild_UnderAScaledAndTurnedParent(string kind)
+    {
+        var scene = new VisualEffectRenderClockTests.TrackedScene();
+        var parentRoot = new TransformComponent
+        {
+            LocalPosition = new Vector3(500f, 0f, 0f),
+            LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.Up, MathHelper.PiOver2),
+            LocalScale = new Vector3(4f),
+        };
+        var childRoot = new TransformComponent { LocalPosition = new Vector3(10f, 0f, 0f) };
+        var parent = new Entity { Name = "Parent", RootComponent = parentRoot };
+        parent.AddChild(new Entity { Name = "Child", RootComponent = childRoot });
+        scene.Fixture.World.AddRuntimeEntityImmediate(parent);
+        parentRoot.AttachRenderInterpolation(scene.Clock);
+        var anchor = new EffectAnchorData { Target = "Parent", ChildPath = "Child", Follow = true };
+        Entity entity = scene.PlayOne(kind == "mesh" ? scene.Mesh(0, null, anchor) : scene.Particles(anchor, ParticleSimulationSpace.Local));
+
+        for (int step = 1; step <= 5; step++)
+        {
+            parentRoot.LocalPosition = new Vector3(500f, 0f, 30f * step);
+            scene.Frame(advance: step == 1 ? StepSeconds : 0d);
+            for (int part = 0; part < 4; part++)
+            {
+                scene.Clock.Advance(StepSeconds / 4d);
+
+                // The element is not shown before the end of the interval of its first step.
+                if (step == 1)
+                {
+                    continue;
+                }
+
+                Vector3 child = default;
+                Vector3 element = default;
+                scene.Drawn(() =>
+                {
+                    child = childRoot.WorldMatrixWithScale.Translation;
+                    element = entity.RootComponent!.WorldMatrixWithScale.Translation;
+                });
+                Assert.True(Vector3.Distance(child, element) < 1e-3f, $"child at {child}, element at {element}, step {step}, part {part}");
+                var found = new List<Entity>();
+                scene.Fixture.World.QueryEntities(new BoundingBox(child - new Vector3(0.6f), child + new Vector3(0.6f)), found);
+                Assert.Contains(entity, found);
+            }
         }
     }
 }

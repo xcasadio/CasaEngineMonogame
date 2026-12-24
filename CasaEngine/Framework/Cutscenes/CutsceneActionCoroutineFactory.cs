@@ -2387,6 +2387,24 @@ internal static class CutsceneActionCoroutineFactory
         return true;
     }
 
+    /// <summary>
+    /// Where a source is drawn (ADR-0454): the origin of the joint, as <see cref="TryGetSoundSourcePosition"/>, or the root of the
+    /// entity with the scale of its parent entities, which a sound leaves out (ADR-0432). Without a scaled parent the two are
+    /// the same, to the bit. Outside a render scope it is the logic state of the step. Allocation free.
+    /// </summary>
+    internal static bool TryGetDrawnSourcePosition(in SoundSource source, out Vector3 position)
+    {
+        if (source.Mesh == null && source.Entity.RootComponent is { } root)
+        {
+            position = root.WorldMatrixWithScale.Translation;
+            return true;
+        }
+
+        bool found = TryGetSoundSourcePosition(source, out System.Numerics.Vector3 joint);
+        position = new Vector3(joint.X, joint.Y, joint.Z);
+        return found;
+    }
+
     private static void PlayMusic(PlayMusicCutsceneActionData action, World world, CutsceneDirector owner)
         => PlayMusic(action, world, GetAudioService(world, owner));
 

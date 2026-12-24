@@ -2374,13 +2374,13 @@ public sealed class VisualEffectRuntime
                 }
                 else
                 {
-                    if (!CutsceneActionCoroutineFactory.TryGetSoundSourcePosition(source, out System.Numerics.Vector3 sourcePosition))
+                    if (!CutsceneActionCoroutineFactory.TryGetDrawnSourcePosition(source, out Vector3 sourcePosition))
                     {
                         position = default;
                         return false;
                     }
 
-                    sum += new Vector3(sourcePosition.X, sourcePosition.Y, sourcePosition.Z);
+                    sum += sourcePosition;
                 }
             }
 
