@@ -25,6 +25,9 @@ public sealed class ParticleEmitterRuntime
     private ParticleRandom _random;
     private readonly FixedParticleEmitterRuntimeModules _modules;
 
+    /// <summary>The ribbons of the particles (ADR-0409), or null for an emitter without them.</summary>
+    internal ParticleTrails Trails { get; }
+
     public ParticleEmitterDefinition Definition { get; }
 
     /// <summary>The state of the random generator of the emitter, read by the tests that prove a draw sequence is unchanged.</summary>
@@ -97,7 +100,13 @@ public sealed class ParticleEmitterRuntime
 
     public bool HasStarted => PlaybackTime >= Definition.StartDelay;
 
-    public bool IsAlive => _aliveCount > 0 || (!IsEventTarget && PlaybackState != ParticlePlaybackState.Stopped);
+    /// <summary>True while a particle lives or a ribbon that outlives its particle is still seen (ADR-0409).</summary>
+    public bool HasContent => _aliveCount > 0 || Trails is { FadingCount: > 0 };
+
+    /// <summary>True once a ribbon was shortened by the number of its points, since the last clear (ADR-0409).</summary>
+    public bool IsTrailCutByMaxPoints => Trails is { IsCutByMaxPoints: true };
+
+    public bool IsAlive => HasContent || (!IsEventTarget && PlaybackState != ParticlePlaybackState.Stopped);
 
     public bool AlwaysVisible => Definition.Renderer.AlwaysVisible;
 
@@ -149,6 +158,7 @@ public sealed class ParticleEmitterRuntime
         _modules = new FixedParticleEmitterRuntimeModules(definition);
         _randomSeed = randomSeed == 0u ? 1u : randomSeed;
         _random = new ParticleRandom(_randomSeed);
+        Trails = definition.Trail is { } trail ? new ParticleTrails(trail, definition.MaxParticles, _randomSeed) : null;
         Looping = definition.Looping;
         Particles = new Particle[definition.MaxParticles];
         _aliveParticleIndices = new int[definition.MaxParticles];
@@ -231,6 +241,7 @@ public sealed class ParticleEmitterRuntime
             InitializeParticle(particleIndex);
             Particles[particleIndex].Position = position;
             _modules.UpdateHeading(particleIndex, in Particles[particleIndex], 0f);
+            Trails?.Begin(particleIndex, in Particles[particleIndex]);
         }
         LastEmittedCount += born;
         return born;
@@ -241,12 +252,13 @@ public sealed class ParticleEmitterRuntime
         int emittedCount = 0;
         for (int particleIndex = 0; particleIndex < particleCount; particleIndex++)
         {
-            if (!TrySpawn(out _))
+            if (!TrySpawn(out int bornIndex))
             {
                 break;
             }
 
-            InitializeParticle(_aliveParticleIndices[_aliveCount - 1]);
+            InitializeParticle(bornIndex);
+            Trails?.Begin(bornIndex, in Particles[bornIndex]);
             emittedCount++;
         }
 
@@ -263,7 +275,7 @@ public sealed class ParticleEmitterRuntime
         }
 
         int emittedCount = UpdateEmission(elapsedSeconds);
-        if (PlaybackState != ParticlePlaybackState.Paused && _aliveCount > 0)
+        if (PlaybackState != ParticlePlaybackState.Paused && (_aliveCount > 0 || Trails != null))
         {
             SimulateParticles(elapsedSeconds * _simulationSpeed);
         }
@@ -291,13 +303,13 @@ public sealed class ParticleEmitterRuntime
 
         LastEmittedCount = 0;
         LastKilledCount = 0;
-        if (PlaybackState == ParticlePlaybackState.Paused || (PlaybackState == ParticlePlaybackState.Stopped && _aliveCount == 0))
+        if (PlaybackState == ParticlePlaybackState.Paused || (PlaybackState == ParticlePlaybackState.Stopped && !HasContent))
         {
             return 0;
         }
 
         _stepsPerSecond = stepsPerSecond;
-        if (_aliveCount > 0)
+        if (_aliveCount > 0 || Trails != null)
         {
             SimulateStep(stepsPerSecond);
         }
@@ -413,7 +425,7 @@ public sealed class ParticleEmitterRuntime
         _aliveSlotsByParticleIndex[particleIndex] = -1;
         _aliveCount--;
         LastKilledCount++;
-
+        Trails?.Release(particleIndex, Particles[particleIndex].Position);
         Particles[particleIndex] = default;
         _freeParticleIndices[_freeCount] = particleIndex;
         _freeCount++;
@@ -428,6 +440,7 @@ public sealed class ParticleEmitterRuntime
             Particles[particleIndex] = default;
         }
 
+        Trails?.Clear();
         ResetFreeList();
         ResetBounds();
         LastEmittedCount = 0;
@@ -446,6 +459,26 @@ public sealed class ParticleEmitterRuntime
     public void UpdateBounds(Matrix worldMatrix) => UpdateBounds(worldMatrix, null);
 
     internal void UpdateBounds(Matrix worldMatrix, float? cameraOffsetOverride)
+    {
+        UpdateParticleBounds(worldMatrix, cameraOffsetOverride);
+        if (Trails == null || Trails.GetLineBounds(AliveParticleIndices) is var line && !line.Valid())
+        {
+            return;
+        }
+
+        float extent = Trails.GetExtent();
+        BoundingBox localBounds = Inflate(line, extent);
+        BoundingBox worldLine = Definition.Simulation.SimulationSpace == ParticleSimulationSpace.Local ? line.Transform(worldMatrix) : line;
+        BoundingBox worldBounds = Inflate(worldLine, extent + MathF.Abs(cameraOffsetOverride ?? Definition.Renderer.CameraOffset));
+        LocalBounds = HasBounds ? BoundingBox.CreateMerged(LocalBounds, localBounds) : localBounds;
+        WorldBounds = HasBounds ? BoundingBox.CreateMerged(WorldBounds, worldBounds) : worldBounds;
+        HasBounds = true;
+    }
+
+    private static BoundingBox Inflate(BoundingBox box, float extent)
+        => new(box.Min - new Vector3(extent), box.Max + new Vector3(extent));
+
+    private void UpdateParticleBounds(Matrix worldMatrix, float? cameraOffsetOverride)
     {
         WorldMatrix = worldMatrix;
         if (_aliveCount == 0)
@@ -560,6 +593,7 @@ public sealed class ParticleEmitterRuntime
         {
             Particles[_aliveParticleIndices[aliveIndex]].Position += offset;
         }
+        Trails?.Translate(offset);
 
         if (HasBounds)
         {
@@ -781,6 +815,7 @@ public sealed class ParticleEmitterRuntime
 
     private void SimulateStep(int stepsPerSecond)
     {
+        Trails?.AdvanceTime(1.0 / stepsPerSecond);
         _modules.BeginStep(WorldMatrix, WorldEmissionRotation);
         int aliveIndex = 0;
         while (aliveIndex < _aliveCount)
@@ -794,12 +829,14 @@ public sealed class ParticleEmitterRuntime
             }
             if (alive)
             {
+                Trails?.Follow(particleIndex, in particle);
                 aliveIndex++;
                 continue;
             }
 
             Kill(particleIndex);
         }
+        Trails?.DropFaded();
     }
 
     /// <summary>A duration in seconds as a number of steps, moved to the whole step it lies within 1e-6 s of.</summary>
@@ -853,6 +890,7 @@ public sealed class ParticleEmitterRuntime
 
     private void SimulateParticles(float elapsedSeconds)
     {
+        Trails?.AdvanceTime(elapsedSeconds);
         _modules.BeginStep(WorldMatrix, WorldEmissionRotation);
         int aliveIndex = 0;
         while (aliveIndex < _aliveCount)
@@ -863,6 +901,7 @@ public sealed class ParticleEmitterRuntime
                 aliveIndex++;
             }
         }
+        Trails?.DropFaded();
     }
 
     private bool SimulateParticle(int particleIndex, float elapsedSeconds)
@@ -878,6 +917,7 @@ public sealed class ParticleEmitterRuntime
             Kill(particleIndex);
             return false;
         }
+        Trails?.Follow(particleIndex, in particle);
         return true;
     }
 

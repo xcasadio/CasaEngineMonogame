@@ -47,7 +47,7 @@ Voir `proposal.md` et les trois specs. Décision enregistrée dans l'ADR-0409, q
    - Un sous-émetteur place sa particule après l'avoir initialisée : le premier point du ruban est posé après ce placement.
 9. **Budget.** `rubans × max_points` est limité à 65 536 par émetteur, à la validation, avec le calcul dans le message. Tout est alloué à la construction.
 10. **Repère.** Les points suivent l'espace de simulation : `Local`, le ruban suit l'émetteur ; `World`, il reste sur place, et un décalage d'origine le déplace avec les particules.
-11. **Horloge.** Les points figés vivent dans un anneau par ruban, avec une place de plus que `max_points`, comme `EffectTrailSamples` : l'instantané de dessin garde une vue et la tête, pas une copie des points. Une place libérée n'est réemployée qu'au pas suivant, pour que l'état d'avant reste lisible. Le ruban est dessiné au pas de ses particules (ADR-0378) ; pause et retour arrière suivent.
+11. **Horloge.** Les points figés vivent dans un anneau par place de ruban, comme `EffectTrailSamples` : l'instantané de dessin garde la tête et les numéros du premier et du dernier point, pas une copie des points. Un ruban qui naît dans une place libérée continue l'anneau de l'ancien au lieu de le vider : l'état d'avant reste lisible, et une place sert dès le pas où elle se libère. L'anneau a deux points de réserve, le plus qu'un pas puisse ajouter. Le ruban est dessiné au pas de ses particules (ADR-0378) ; pause et retour arrière suivent.
     - Un émetteur ancré à la caméra (chantier des éléments d'effet) est corrigé pour chaque vue ; le panneau étiré et le ruban `Local` reçoivent la même correction, avec un test.
 
 ### Dessin commun
