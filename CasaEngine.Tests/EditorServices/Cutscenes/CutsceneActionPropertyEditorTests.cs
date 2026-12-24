@@ -405,6 +405,7 @@ public sealed class CutsceneActionPropertyEditorTests
             CutsceneActionTypes.PlaySound, CutsceneActionTypes.PlayMusic, CutsceneActionTypes.Event, CutsceneActionTypes.PlayClip, CutsceneActionTypes.FaceEntity, CutsceneActionTypes.MoveRelative,
             CutsceneActionTypes.MoveBy, CutsceneActionTypes.RestoreTransform, CutsceneActionTypes.SetVisible, CutsceneActionTypes.FadeEntity, CutsceneActionTypes.CameraShot,
             CutsceneActionTypes.PlayEffect, CutsceneActionTypes.WaitSignal, CutsceneActionTypes.PlaySpriteAnimation, CutsceneActionTypes.PlayTransformTrack,
+            CutsceneActionTypes.FadeSound, CutsceneActionTypes.StopSound,
         ];
 
         foreach (string type in ActionTypes)

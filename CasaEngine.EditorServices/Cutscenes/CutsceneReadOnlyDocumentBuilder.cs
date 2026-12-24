@@ -339,6 +339,23 @@ public static class CutsceneReadOnlyDocumentBuilder
                     node.AddProperty("follow", FormatBool(true));
                 }
 
+                // ADR-0425: the name only when given, as it is saved.
+                if (!string.IsNullOrEmpty(playSoundAction.Name))
+                {
+                    node.AddProperty("name", playSoundAction.Name);
+                }
+
+                break;
+
+            case FadeSoundCutsceneActionData fadeSoundAction:
+                node.AddProperty("name", fadeSoundAction.Name ?? string.Empty);
+                node.AddProperty("target_volume", fadeSoundAction.TargetVolume is { } fadeSoundVolume ? FormatNumber(fadeSoundVolume) : string.Empty);
+                node.AddProperty("duration_seconds", FormatNumber(fadeSoundAction.DurationSeconds));
+                break;
+
+            case StopSoundCutsceneActionData stopSoundAction:
+                node.AddProperty("name", stopSoundAction.Name ?? string.Empty);
+                node.AddProperty("fade_out_seconds", FormatNumber(stopSoundAction.FadeOutSeconds));
                 break;
 
             case UnknownCutsceneActionData unknownAction:

@@ -16,8 +16,8 @@ public enum CutsceneDurationUnit
 
 /// <summary>
 /// The declared duration of a cutscene action (ADR-0280): which property of which action type holds it and in which unit,
-/// and the undoable command that resizes it from the timeline. Only the thirteen types that declare a duration have one:
-/// Wait, WaitFrames, FadeScreen, FadeScreenFrames, FadeMusic, TintSprite, PlayMusic, StopMusic and, in seconds, the entity
+/// and the undoable command that resizes it from the timeline. Only the fifteen types that declare a duration have one:
+/// Wait, WaitFrames, FadeScreen, FadeScreenFrames, FadeMusic, TintSprite, PlayMusic, StopMusic, FadeSound, StopSound (ADR-0425) and, in seconds, the entity
 /// gestures FaceEntity, MoveRelative, MoveBy and RestoreTransform (ADR-0303) and FadeEntity (ADR-0346). PlayClip has none: its bar is the length of
 /// the clip, or the measured duration of the play; resizing the bar of a PlayClip that does not loop changes its speed (ADR-0314).
 /// </summary>
@@ -49,6 +49,7 @@ public static class CutsceneActionDuration
 
             case CutsceneActionTypes.FadeScreen:
             case CutsceneActionTypes.FadeMusic:
+            case CutsceneActionTypes.FadeSound:
                 key = "duration_seconds";
                 unit = CutsceneDurationUnit.Seconds;
                 break;
@@ -64,6 +65,7 @@ public static class CutsceneActionDuration
                 break;
 
             case CutsceneActionTypes.StopMusic:
+            case CutsceneActionTypes.StopSound:
                 key = "fade_out_seconds";
                 unit = CutsceneDurationUnit.Seconds;
                 break;

@@ -68,6 +68,8 @@ public static class CutsceneActionPropertyEditor
         return action switch
         {
             PlaySoundCutsceneActionData playSound => playSound.FormatErrors,
+            FadeSoundCutsceneActionData fadeSound => fadeSound.FormatErrors,
+            StopSoundCutsceneActionData stopSound => stopSound.FormatErrors,
             PlayMusicCutsceneActionData playMusic => playMusic.FormatErrors,
             FadeScreenCutsceneActionData fadeScreen => fadeScreen.FormatErrors,
 #pragma warning disable CS0618 // ADR-0341: the engine still reads, writes and runs the deprecated frame actions.
@@ -140,7 +142,19 @@ public static class CutsceneActionPropertyEditor
                 Text<PlaySoundCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
                 Text<PlaySoundCutsceneActionData>("bone", a => a.Bone, (a, v) => a.Bone = v).JointOf("entity"),
                 Flag<PlaySoundCutsceneActionData>("follow", a => a.Follow, (a, v) => a.Follow = v),
+                Text<PlaySoundCutsceneActionData>("name", a => a.Name, (a, v) => a.Name = v),
                 Choice<PlaySoundCutsceneActionData, CutsceneAudioLifetime>("lifetime", a => a.Lifetime, (a, v) => a.Lifetime = v),
+            ],
+            [CutsceneActionTypes.FadeSound] =
+            [
+                Text<FadeSoundCutsceneActionData>("name", a => a.Name, (a, v) => a.Name = v),
+                NullableNumber<FadeSoundCutsceneActionData>("target_volume", a => a.TargetVolume, (a, v) => a.TargetVolume = v).Within(0, 1),
+                Number<FadeSoundCutsceneActionData>("duration_seconds", a => a.DurationSeconds, (a, v) => a.DurationSeconds = v).Within(0),
+            ],
+            [CutsceneActionTypes.StopSound] =
+            [
+                Text<StopSoundCutsceneActionData>("name", a => a.Name, (a, v) => a.Name = v),
+                Number<StopSoundCutsceneActionData>("fade_out_seconds", a => a.FadeOutSeconds, (a, v) => a.FadeOutSeconds = v).Within(0),
             ],
             [CutsceneActionTypes.PlayMusic] =
             [

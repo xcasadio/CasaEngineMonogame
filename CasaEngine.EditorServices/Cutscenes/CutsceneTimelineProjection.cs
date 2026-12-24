@@ -214,6 +214,13 @@ public static class CutsceneTimelineProjection
                     return seconds;
                 }
 
+                case FadeSoundCutsceneActionData fadeSound:
+                {
+                    double seconds = Clamp(fadeSound.DurationSeconds);
+                    AddBar(action, CutsceneTimelineRowKind.Audio, null, start, seconds, false, false);
+                    return seconds;
+                }
+
                 case MoveToCutsceneActionData moveTo:
                     return PlaceMeasured(action, CutsceneTimelineRowKind.Entity, moveTo.EntityName, start, true);
 
@@ -266,6 +273,10 @@ public static class CutsceneTimelineProjection
 
                 case StopMusicCutsceneActionData stopMusic:
                     AddBar(action, CutsceneTimelineRowKind.Audio, null, start, Clamp(stopMusic.FadeOutSeconds), false, false);
+                    return 0;
+
+                case StopSoundCutsceneActionData stopSound:
+                    AddBar(action, CutsceneTimelineRowKind.Audio, null, start, Clamp(stopSound.FadeOutSeconds), false, false);
                     return 0;
 
                 case EventCutsceneActionData:

@@ -133,6 +133,8 @@ public sealed class CutsceneActionCatalogTests
             ["Repeat"] = "Repeat  ×1",
             ["At"] = "At  0 s",
             ["PlaySound"] = "PlaySound  (none)  vol 1",
+            ["FadeSound"] = "FadeSound  (none) → ? over 0 s",
+            ["StopSound"] = "StopSound  (none)  fade out 0 s",
             ["PlayMusic"] = "PlayMusic  (none)  fade in 0 s",
             ["StopMusic"] = "StopMusic  fade out 0 s",
             ["FadeMusic"] = "FadeMusic  → 0 over 0 s",

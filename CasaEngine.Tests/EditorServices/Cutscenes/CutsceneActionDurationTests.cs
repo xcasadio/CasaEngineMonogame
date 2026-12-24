@@ -27,6 +27,8 @@ public sealed class CutsceneActionDurationTests
         { CutsceneActionTypes.FadeScreen, "duration_seconds", CutsceneDurationUnit.Seconds },
         { CutsceneActionTypes.FadeScreenFrames, "frames", CutsceneDurationUnit.Frames },
         { CutsceneActionTypes.FadeMusic, "duration_seconds", CutsceneDurationUnit.Seconds },
+        { CutsceneActionTypes.FadeSound, "duration_seconds", CutsceneDurationUnit.Seconds },
+        { CutsceneActionTypes.StopSound, "fade_out_seconds", CutsceneDurationUnit.Seconds },
         { CutsceneActionTypes.TintSprite, "duration", CutsceneDurationUnit.Seconds },
         { CutsceneActionTypes.PlayMusic, "fade_in_seconds", CutsceneDurationUnit.Seconds },
         { CutsceneActionTypes.StopMusic, "fade_out_seconds", CutsceneDurationUnit.Seconds },
@@ -39,7 +41,7 @@ public sealed class CutsceneActionDurationTests
 
     [Theory]
     [MemberData(nameof(DeclaredDurations))]
-    public void EachOfTheThirteenTypesWithADeclaredDuration_GivesItsPropertyAndItsUnit(string type, string key, CutsceneDurationUnit unit)
+    public void EachOfTheFifteenTypesWithADeclaredDuration_GivesItsPropertyAndItsUnit(string type, string key, CutsceneDurationUnit unit)
     {
         var action = CutsceneActionCatalog.Create(type);
 
