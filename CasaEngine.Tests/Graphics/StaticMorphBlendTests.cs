@@ -143,7 +143,7 @@ public sealed class StaticMorphBlendTests
         var colors = new Color[vertices.Length];
         Run(0.1);
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         for (int step = 0; step < 200; step++)
         {
             Run(step * 0.05);

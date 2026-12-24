@@ -171,7 +171,7 @@ public sealed partial class VisualEffectRuntimeTests
         fixture.World.SetCurrentRenderFrame(frame);
         subMesh.GetDrawnWorld(model);
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         for (int draw = 0; draw < 200; draw++)
         {
             subMesh.GetDrawnWorld(model);

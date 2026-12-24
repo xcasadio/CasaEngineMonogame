@@ -219,7 +219,7 @@ public sealed partial class VisualEffectRuntimeTests
         fixture.World.SetCurrentRenderFrame(ViewFrom(new Vector3(3f, 6f, 20f), Vector3.Zero, Vector3.Up));
         subMesh.GetDrawnWorld(model);
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         for (int draw = 0; draw < 200; draw++)
         {
             subMesh.GetDrawnWorld(model);

@@ -154,7 +154,7 @@ public class CameraFacingTests
         Matrix projection = Matrix.CreatePerspectiveFieldOfView(1f, 1.5f, 0.1f, 100f);
         Measure(view, projection);
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         Measure(view, projection);
 
         Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
