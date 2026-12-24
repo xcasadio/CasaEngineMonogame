@@ -61,8 +61,8 @@ Remplacée le 2026-12-24 par décision de l'auteur, mot pour mot : « oui, la re
 
 `Scale` monde = échelle locale x étirement réel du repère parent le long des axes de l'enfant, soit la taille dessinée. L'écriture divise par le même étirement, donc relit la valeur demandée. La règle de longueur est celle de l'ADR-0407 du moteur FF9 (`25232b517`) ; rien d'autre de cette branche n'est repris. Limites traitées ici :
 
-- **Signe.** Négatif quand l'axe est dessiné à l'opposé de la direction que lui donne l'orientation monde. Un axe dessiné à angle droit de cette direction (enfant à 45° sous un miroir) n'a pas de signe défini : il se lit positif. L'ADR-0407 perd le signe d'un parent en miroir.
-- **Coût.** Sans parent, `LocalScale`. Parents d'échelle uniforme positive, ou rien de tourné sous le composant du haut : produit des échelles. Sinon les trois axes suivent les matrices locales en cache ; la direction de référence n'est calculée que sous un parent d'échelle négative.
+- **Signe.** Produit, axe par axe, des signes d'échelle de la chaîne, comme avant ce plan : il ne bascule pas quand un composant tourne et la parité des miroirs est juste. Choix de l'agent orchestrateur du 2026-12-24, prudent et réversible, signalé à l'auteur ; ce n'est pas une décision de l'auteur. Limite : à 90° sous un miroir d'un seul axe, l'axe marqué négatif n'est pas celui qui paraît retourné. Un signe tiré du sens de l'axe dessiné a été essayé puis retiré : il basculait quand l'enfant tournait. L'ADR-0407 perd le signe d'un parent en miroir.
+- **Coût.** Sans parent, `LocalScale`. Parents d'échelle uniforme positive, ou rien de tourné sous le composant du haut : produit des échelles. Sinon les trois axes suivent les matrices locales en cache.
 - **Axe écrasé.** Étirement nul, ou sous 1e-6 fois le plus grand des trois : l'écriture le laisse tel quel. Jamais de NaN ni d'infini.
 
 Le refus d'écriture de `Position` (déterminant sous 1e-12) n'est pas changé : voir les points ouverts de `tasks.md`.
@@ -112,9 +112,14 @@ Relevé par références sémantiques (Serena) dans ce dépôt. « Entité enfan
 
 ### `Scale` (S02-D3)
 
-Depuis la nouvelle décision 4, ces lecteurs reçoivent la taille dessinée. La taille des corps physiques (`LocalScale`) et le son (matrice sans échelle) ne la lisent pas.
+Depuis la nouvelle décision 4, les lecteurs de `Scale` monde reçoivent la taille dessinée :
 
-`AnimatedSpriteComponent` 522, `StaticSpriteComponent` 352 et 627, `TileMapComponent` 428, `VideoSpriteComponent` 451, `TileMapSurfaceComponent` 318, aperçus de sprite et de texture de l'éditeur, gizmo.
+- `AnimatedSpriteComponent` et `VideoSpriteComponent`, au dessin ;
+- `TileMapComponent`, chemin aligné sur les axes, et `TileMapSurfaceComponent`, cadrage de la surface ;
+- le gizmo (`TransformGizmoComponent`) et ses instantanés d'annulation (`EditorViewportGizmoController`) ;
+- l'aperçu de sprite de l'éditeur (`SpritePreviewViewport`), sur un composant sans parent.
+
+`StaticSpriteComponent` ne lit plus `Scale` monde : il dessine et place ses volumes par la matrice. La taille des corps physiques (`LocalScale`) et le son (matrice sans échelle) ne la lisent pas.
 
 ### Matrices monde (S02-D3 seulement)
 

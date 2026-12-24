@@ -68,7 +68,7 @@ Source : `CasaEngine/Framework/Scene/Entities/Components/AudioScenePose.cs`
 
 ### Requirement: Échelle monde égale à la taille dessinée
 
-`Scale` SHALL rendre, axe par axe, l'échelle locale multipliée par l'étirement de cet axe du composant par ses parents, soit la longueur avec laquelle il est dessiné. La valeur SHALL être négative sur un axe dessiné à l'opposé de la direction que lui donne `Orientation`, et positive sur un axe dessiné à angle droit de cette direction. Une écriture SHALL relire la valeur demandée ; un axe que les parents écrasent SHALL rester inchangé, et aucune valeur SHALL être NaN ou infinie sous un parent d'échelle nulle. La lecture et l'écriture SHALL ne rien allouer.
+`Scale` SHALL rendre, axe par axe, l'échelle locale multipliée par l'étirement de cet axe du composant par ses parents, soit la longueur avec laquelle il est dessiné. Son signe sur chaque axe SHALL être celui du produit des échelles des parents sur l'axe de même nom, multiplié par celui de l'échelle locale : il SHALL rester constant quand un composant tourne, et la parité des miroirs SHALL être juste. Une écriture SHALL relire la valeur demandée ; un axe que les parents écrasent SHALL rester inchangé, et aucune valeur SHALL être NaN ou infinie sous un parent d'échelle nulle. La lecture et l'écriture SHALL ne rien allouer.
 
 Source : `CasaEngine/Framework/Scene/Entities/Components/SceneComponent.cs`
 
@@ -91,6 +91,11 @@ Source : `CasaEngine/Framework/Scene/Entities/Components/SceneComponent.cs`
 
 - **WHEN** un enfant d'échelle 1 est sous un parent d'échelle (-1, 1, 1)
 - **THEN** son échelle monde est (-1, 1, 1)
+
+#### Scenario: Enfant qui tourne sous un miroir
+
+- **WHEN** un enfant fait un tour complet sous un parent d'échelle (-2, 1, 1)
+- **THEN** son échelle monde reste négative sur x et positive sur y et z à tous les angles
 
 #### Scenario: Parent d'échelle nulle sur un axe
 

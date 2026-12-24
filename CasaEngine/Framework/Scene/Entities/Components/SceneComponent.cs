@@ -19,9 +19,6 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
 {
     private const float MinimumInvertibleDeterminant = 1e-12f;
 
-    // The cosine under which a drawn axis counts as at right angles to its orientation, against the noise of the floats.
-    private const float RightAngleTolerance = 1e-4f;
-
     // A stretch this small next to the largest one of the component is a crushed axis, left over by rounding.
     private const float CrushedStretchRatio = 1e-6f;
 
@@ -192,9 +189,10 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     /// <summary>
     /// The world scale: the size the component is drawn with (ADR-0432). Without a spatial parent it is
     /// <see cref="LocalScale"/>. Otherwise each axis is the local scale times the stretch of that axis of the component by
-    /// its parents, negative when they mirror it: the axis is then drawn against the direction <see cref="Orientation"/>
-    /// gives it. An axis drawn at right angles to that direction reads positive. Writing it divides by the same stretch, so
-    /// it reads back the written value; an axis the parents crush to nothing is left unchanged. Allocation free.
+    /// its parents, with the sign of the product of the parent scales on the axis of the same name. The sign does not change
+    /// when a component turns, and the parity of the mirrors is right; under a turned child of a mirror, the axis that carries
+    /// the minus is not always the one that looks flipped. Writing it divides by the same stretch, so it reads back the
+    /// written value; an axis the parents crush to nothing is left unchanged. Allocation free.
     /// </summary>
     public Vector3 Scale
     {
@@ -218,27 +216,27 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
         }
     }
 
-    // Parents that all scale the three axes alike, by a positive number, stretch every axis by the product of those numbers,
-    // whatever the rotations. So do parents of any scale when nothing under the top one is turned. Any other chain is measured.
+    // The size of the stretch comes from how the axes of this component are drawn; its sign, on each axis, from the product
+    // of the parent scales on that axis, so that it stays the same while a component turns.
+    // Parents that all scale the three axes alike stretch every axis by the product of those numbers, whatever the rotations.
+    // So do parents of any scale when nothing under the top one is turned. Any other chain is measured.
     private Vector3 GetParentStretch(SceneComponent parent)
     {
         var product = 1f;
         var alike = true;
-        var mirrored = false;
         for (var ancestor = parent; ancestor != null; ancestor = ancestor.SpatialParent)
         {
             var scale = ancestor.LocalScale;
             alike &= scale.X == scale.Y && scale.Y == scale.Z;
-            mirrored |= scale.X < 0f || scale.Y < 0f || scale.Z < 0f;
             product *= scale.X;
         }
 
-        if (alike && !mirrored)
+        if (alike)
         {
             return new Vector3(product);
         }
 
-        return TryMultiplyUnturnedScales(parent, out var scales) ? scales : MeasureParentStretch(parent, mirrored);
+        return TryMultiplyUnturnedScales(parent, out var scales) ? scales : MeasureParentStretch(parent);
     }
 
     // The rotation of the top component turns what the scales have already made, so it is not looked at. A presented pose may
@@ -259,40 +257,28 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
         return true;
     }
 
-    // Follows the three axes of this component up the chain with the scales of the parents, which gives how they are drawn.
-    // Under a mirror it also follows them without the scales, which gives the direction of the world orientation and so the
-    // sign. The local matrices are the cached ones.
-    private Vector3 MeasureParentStretch(SceneComponent parent, bool mirrored)
+    // Follows the three axes of this component up the chain with the scales of the parents, which gives how long they are
+    // drawn. The local matrices are the cached ones.
+    private Vector3 MeasureParentStretch(SceneComponent parent)
     {
         var local = TryGetPresentedLocalMatrix(out var presented) ? presented : LocalTransform.LocalMatrixNoScale;
         Vector3 x = local.Right, y = local.Up, z = local.Backward;
-        Vector3 axisX = x, axisY = y, axisZ = z;
+        var signs = Vector3.One;
 
         for (var ancestor = parent; ancestor != null; ancestor = ancestor.SpatialParent)
         {
+            var scale = ancestor.LocalScale;
+            signs.X = scale.X < 0f ? -signs.X : signs.X;
+            signs.Y = scale.Y < 0f ? -signs.Y : signs.Y;
+            signs.Z = scale.Z < 0f ? -signs.Z : signs.Z;
+
             var scaled = ancestor.GetLocalMatrixWithScale();
             Vector3.TransformNormal(ref x, ref scaled, out x);
             Vector3.TransformNormal(ref y, ref scaled, out y);
             Vector3.TransformNormal(ref z, ref scaled, out z);
-
-            if (mirrored)
-            {
-                var turned = ancestor.TryGetPresentedLocalMatrix(out var shown) ? shown : ancestor.LocalTransform.LocalMatrixNoScale;
-                Vector3.TransformNormal(ref axisX, ref turned, out axisX);
-                Vector3.TransformNormal(ref axisY, ref turned, out axisY);
-                Vector3.TransformNormal(ref axisZ, ref turned, out axisZ);
-            }
         }
 
-        return mirrored
-            ? new Vector3(SignedLength(x, axisX), SignedLength(y, axisY), SignedLength(z, axisZ))
-            : new Vector3(x.Length(), y.Length(), z.Length());
-    }
-
-    private static float SignedLength(Vector3 drawn, Vector3 axis)
-    {
-        var length = drawn.Length();
-        return Vector3.Dot(drawn, axis) < -RightAngleTolerance * length ? -length : length;
+        return signs * new Vector3(x.Length(), y.Length(), z.Length());
     }
 
     private static float DivideAxis(float value, float stretch, float smallest, float unchanged)

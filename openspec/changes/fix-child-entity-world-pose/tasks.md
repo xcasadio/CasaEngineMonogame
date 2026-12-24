@@ -133,6 +133,13 @@ Relecture indépendante du 2026-12-24 sur `17e67f4a8..d0ae9ae9d`, à corriger av
   - Lecteurs revus à la lecture : sprites animés, vidéos, tuiles et surface de tuiles, gizmo ; aucun code changé chez eux. Taille des corps et son inchangés, par test.
   - Les deux solutions à 0 erreur ; dossiers `Physics`, `Scene`, `Rendering`, `Editor*`, `Audio`, `Cutscenes`, `Effects` et `AllocationWindowGuardTests`, hors Graphics, 11464/11464 ; tests graphiques des sprites, tuiles, vidéos, gizmo, poignées, cinématiques et effets, 318/318 ; `openspec validate --all` 19/19 ; contrôle rapide de documentation en `--strict` sans violation. Suite complète non lancée, à la demande du coordinateur.
 
+- [x] ✅ 5.12 Relecture de 5.11 : signe constant. Commits : `fix(scene): keep the sign of the world scale when a component turns`, puis `docs(openspec): state the constant sign of the world scale`.
+  - Choix de l'agent orchestrateur du 2026-12-24, prudent et réversible, signalé à l'auteur (ce n'est pas une décision de l'auteur) : signe égal au produit, axe par axe, des signes d'échelle de la chaîne ; grandeur inchangée (étirement réel). Limite : à 90° sous un miroir d'un seul axe, l'axe marqué négatif n'est pas forcément celui qui paraît retourné, comme avant.
+  - Rouge avant : 7 cas (tour complet, parité, reparentage, trois niveaux, carte à deux miroirs). La régression des tuiles signalée disparaît avec ce signe ; `TileMapComponent` n'est pas changé.
+  - Banc, chaîne tournée en miroir à 2 / 3 / 5 niveaux : avant 48 à 65 / 75 à 101 / 138 à 177 ns, après 34 à 46 / 50 / 86 à 92 ns ; 0 octet.
+  - Échelles au-delà d'environ 1,8e19 : limite écrite dans l'ADR-0432, chemin chaud inchangé. Gizmo : point ouvert.
+  - Les deux solutions à 0 erreur ; mêmes dossiers qu'en 5.11 hors Graphics, 11469/11469 ; mêmes tests graphiques, 318/318 ; `openspec validate --all` 19/19 ; contrôle rapide de documentation en `--strict` sans violation. Suite complète non lancée.
+
 Demande de l'auteur du 2026-12-23. Règles communes :
 
 - Au plus 4 workers à la fois, relecteurs compris, et un commit par tâche, fait par un seul worker après réunion des parties.
@@ -169,6 +176,8 @@ Peut avancer à part, sans toucher au code :
 - Test instable, cause non établie : `MotionAndSteeringRegistrationTests.EveryExitPath_TakesTheSteeringComponentOutOfTheQueries` (cas `wall`, `world.ClearEntities`), un échec le 2026-12-24 dans un passage de 3755 tests (message non gardé), vert seul (71/71) et au passage suivant (3755/3755). L'entité du test n'a pas de parent : le changement de 5.5 n'y modifie aucune valeur.
 
 - L'écriture de `Position` est refusée sous un parent dont le déterminant est sous 1e-12 (échelle uniforme d'environ 0,0001). Non changé : la décision du 2026-12-24 ne porte que sur `Scale`.
+- Antérieur au chantier, non corrigé : `TransformGizmoComponent.GizmoScaleEvent` borne l'échelle à zéro, donc tirer un axe sous un miroir aplatit les axes lus négatifs ; l'annulation les rétablit.
+- Antérieur au chantier, non corrigé : le dessin d'une carte de tuiles alignée sur les axes prend le signe de `Scale` alors que sa matrice est positive (un miroir d'un seul axe et la carte tournée de 180°, ou (-1, -1, 1) et 180°) : la carte est alors retournée, comme avec l'ancien produit.
 - Antérieur au chantier, non corrigé : `PhysicsBaseComponent.AdvanceKinematic` ajoute la vitesse à la position locale du parent. Sous un parent tourné ou mis à l'échelle, le déplacement monde n'a ni la direction ni la longueur de la vitesse.
 
 - Contour de débogage des volumes d'un sprite, non corrigé : `SpriteRendererComponent.DrawCollisions` le trace le long des axes du monde. Pour un sprite tourné, par lui-même ou par un parent, il ne coïncide plus avec le corps. Ce code est à part de celui qui place les corps et sert aussi aux sprites animés ; le tourner demande de changer le tracé des contours, pas un changement local. Affichage seul, option désactivée par défaut.
