@@ -20,7 +20,11 @@ Validation commune : `dotnet build CasaEngine.Editor.MonoGame.sln`, tests ciblé
 
 Ajoutées avec l'accord de l'auteur le 2026-12-23, après la fusion de `fix/editor-data-loss` (documents corrigés).
 
-- [ ] ⏳ 4. Sprite restauré sous un nom libre. Commit : `fix(editor): save an open sprite to its current path after a restore`.
+- [ ] 🧪 4. Sprite restauré sous un nom libre. Commit : `fix(editor): save an open sprite to its current path after a restore`.
+  - Fichiers : `OpenAssetFile.cs` (nouveau) ; les inspecteurs sprite, animation 2D, cutscene, entité, matériau, particule, son, texture, modèle statique et effet visuel (défaut partagé, quelques lignes chacun).
+  - Non corrigés (chemin gardé) : mixeur audio (`AudioMixerDocument.RelativePath` figé), écran d'UI (écrit le XAML chargé après sa question). Les éditeurs de tilemap et d'animation clip n'ont pas cette écriture.
+  - Échec avant correctif (2026-12-24) : 3 tests de `SpriteAssetInspectorPanelTests` rouges. Après : 2193/2193 sur `CasaEngine.Tests.Editor.`, `*AssetInspectorPanel*` et `*DocumentPanel*`, hors `Graphics`. Les neuf autres panneaux n'ont pas de test propre à ce défaut.
+  - 🧪 À la main : modifier un sprite, le supprimer, en créer un du même nom, annuler, Ctrl+S.
 - [ ] ⏳ 5. Message « Project saved ». Commit : `fix(editor): log project saved only when everything was saved`.
 
 ## Points ouverts

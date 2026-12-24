@@ -58,6 +58,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
 
     private ParticleEffectAsset _particleAsset;
     private string _loadedRelativePath;
+    private Guid _loadedCatalogId;
     private string _historyContextId;
     private string _savedSnapshot;
     private bool _isDirty;
@@ -278,6 +279,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         BuildSelectionProjection();
         Selection.Publish();
         _loadedRelativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
+        _loadedCatalogId = OpenAssetFile.CatalogIdOf(_loadedRelativePath);
         _savedSnapshot = SerializeParticleAsset(particleAsset);
         _particlePreview?.LoadAsset(particleAsset, fullPath);
         // A reloaded effect may have other emitters, so the view frames it again, as when the tab opens.
@@ -345,6 +347,12 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         {
             SetStatus($"Already saved {_loadedRelativePath}");
             return true;
+        }
+
+        if (!OpenAssetFile.TryFollow(_loadedCatalogId, ref _loadedRelativePath, out errorMessage))
+        {
+            SetStatus(errorMessage);
+            return false;
         }
 
         try
