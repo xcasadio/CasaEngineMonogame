@@ -17,7 +17,7 @@ Mêmes règles, builds et tests ciblés que `add-subtractive-particle-blend`. **
 ## 3. Démo et documentation
 
 - [ ] 🧪 3.1 Ajouter à `ParticleModulesDemo` une aspiration, un tourbillon, un anneau en orbite, une convergence depuis une coquille et une spirale montante à rayon variable, avec leurs `.particle` dans `Projects/SampleProject/Particles`. Validation : démo lancée et capturée. Reste 🧪 jusqu'à la recette de l'auteur. Lancée et capturée le 2026-12-24 (états 2 et 3) ; attend la recette de l'auteur.
-- [ ] ⏳ 3.2 Mettre à jour les documents de « Documentation Impact », dont les limites : orbite inclinée avec un sol, vitesse radiale avec orbite, échelle en `Local`. Validation : contrôles de `Tools/check-docs.sh` et `openspec validate add-particle-forces --strict`.
+- [x] ✅ 3.2 Mettre à jour les documents de « Documentation Impact », dont les limites : orbite inclinée avec un sol, vitesse radiale avec orbite, échelle en `Local`. Validation : contrôles de `Tools/check-docs.sh` et `openspec validate add-particle-forces --strict`.
 
 ## Workflow follow-up
 

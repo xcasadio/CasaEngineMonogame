@@ -22,7 +22,7 @@ This guide is for people who make a game. The internals (runtime pools, packet e
   - `ParticleEmissionModule`: `RateOverTime` and `Bursts`.
   - `ParticleShapeModule`: where particles are born and in which direction (`Point`, `Circle`, `Box`, `Sphere`, `Cone`).
   - `ParticleInitialModule`: starting lifetime, speed, rotation, angular velocity, size (each a min/max range) and start colour.
-  - `ParticleSimulationModule`: simulation space, gravity, drag and the four over-lifetime curves and gradient.
+  - `ParticleSimulationModule`: simulation space, gravity, drag, the forces and the four over-lifetime curves and gradient.
   - `ParticleRendererModule`: texture, blend mode, sort mode, depth state, render queue, layer, and the `ParticleFlipbookModule` for sprite sheets.
 - **Curve** (`FloatCurve`) and **gradient** (`ColorGradient`): values over a particle's normalized life (0 at birth, 1 at death). Linear between keys; the first and last key are held outside them. A curve with no key evaluates to 0.
 - **Simulation space** (`ParticleSimulationSpace`): `Local` or `World`. See [Simulation space](#simulation-space).
@@ -43,7 +43,7 @@ This guide is for people who make a game. The internals (runtime pools, packet e
 
 All time values are in seconds of elapsed time, never in frames, except for the step playback below.
 
-The code also has features that this guide does not cover: mesh particles, ground collision and sub-emitters, a seed per asset, extra shape, start velocity, damping, flip, pivot, camera offset and flipbook row settings, and playback driven by an owner or by whole steps. They are described in [particle-system-features.md](particle-system-features.md), and the effects that compose particle assets in [visual-effects.md](visual-effects.md).
+The code also has features that this guide does not cover: mesh particles, forces ([attraction, vortex, orbit, radial](particle-system-features.md#forces)), ground collision and sub-emitters, a seed per asset, extra shape, start velocity, damping, flip, pivot, camera offset and flipbook row settings, and playback driven by an owner or by whole steps. They are described in [particle-system-features.md](particle-system-features.md), and the effects that compose particle assets in [visual-effects.md](visual-effects.md).
 
 ## Prerequisites
 

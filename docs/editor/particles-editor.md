@@ -128,7 +128,11 @@ Numbers typed or stepped are brought back into their range. The column "History 
 
 A burst fires at its **Time** in seconds from the start of the emitter's cycle, as the runtime reads it; the class comment of `ParticleBurst` says "normalized" (see "Limitations", D11).
 
-The tables above do not list every row. The Inspector also has rows for the start delay, shape arc, rotation and direction, added start velocity, uniform size, discrete grids, damping, gravity and its factor, **Simulation Space**, collision, sub-emitters, **Render Mode** and static model, flipbook rows, flip probabilities, camera offset and billboard pivot; see [particle-system-features.md](../engine/particle-system-features.md#editor).
+The tables above do not list every row. The Inspector also has rows for the start delay, shape arc, rotation and direction, added start velocity, uniform size, discrete grids, damping, gravity and its factor, **Simulation Space**, **Forces**, collision, sub-emitters, **Render Mode** and static model, flipbook rows, flip probabilities, camera offset and billboard pivot; see [particle-system-features.md](../engine/particle-system-features.md#editor).
+
+### Forces
+
+The **Forces** group of an emitter lists its [forces](../engine/particle-system-features.md#forces). **Add Force** adds an attraction; **Type** changes what it does, and the rows below show only what the type reads, with the unit of the strength. **Move up**, **Move down** and **Remove** change the list. While a force or one of its rows is selected, the preview draws its centre, its axis with an arrow at the tip and, for a vortex or an orbit, a circle with arrows in the direction of the turn. The marks keep their size on the screen and never appear in a thumbnail.
 
 **Not editable in this tool.** The drag, the shape radius, angle, size and shell option, the initial rotation and angular velocity, the sort mode, depth options, render queue, layer and the "always visible" flag have no row. They are kept as they are when the asset is saved, and a preset sets some of them. `particle.set_property` accepts only the keys `particle.get` lists, and that list has no key for the simulation space or for most of the newer rows (D16, see [the review](../audits/retrodoc-review-particles.md)).
 

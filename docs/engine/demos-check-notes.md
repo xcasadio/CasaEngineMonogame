@@ -638,3 +638,7 @@ in one state, for a capture.
 
 - **State 1, subtractive blend (ADR-0406).** Check: on the light background, the round quads on the left and the boxes on the
   right darken what is behind them with a bluish tint, more where several overlap, and fade to nothing at the end of their life.
+- **State 2, forces that accelerate (ADR-0407).** Check: on the left the orange sparks appear at rest on a sphere and rush faster
+  and faster into its centre; on the right the blue sparks rise and whirl faster and faster around a vertical axis.
+- **State 3, forces that move (ADR-0407).** Check: on the left the tilted yellow ring turns without changing its size; in the middle
+  the violet shell closes on its centre, slowly then fast, and stays there; on the right the green spiral rises, opens, then closes.

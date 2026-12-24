@@ -39,7 +39,7 @@ The table of each theme lists the demos in the order of the main screen. "Guide"
 | Static model demo | `StaticModelDemo` | A `StaticModel` built in code from box and sphere primitives, drawn by a `StaticModelComponent`. | [models.md](models.md) |
 | Material system demo | `MaterialDemo` | Unlit and lit materials, per-instance colours, alpha-test, normal map, transparency, environment reflection and a light rig. | [materials-workflow.md](materials-workflow.md) |
 | Particle system demo | `ParticleSystemDemo` | The CPU particle system: looping fire, spark bursts, smoke puffs. | [particle-system-features.md](particle-system-features.md) |
-| Particle modules | `ParticleModulesDemo` | One state per module of a particle emitter: the subtractive blend. | [demos-check-notes.md](demos-check-notes.md#particle-modules-demo) |
+| Particle modules | `ParticleModulesDemo` | One state per module of a particle emitter: the subtractive blend, the forces. | [demos-check-notes.md](demos-check-notes.md#particle-modules-demo) |
 | Lens flare demo | `LensFlareDemo` | A sun drawn as additive lens-flare sprites, hidden by an occlusion query. | [lens-flare-component.md](lens-flare-component.md) |
 | Environment showcase | `EnvironmentShowcaseDemo` | One cubemap lights the scene while the visible background is chosen separately. | [environment-and-sky.md](environment-and-sky.md), [environment-system-v1.md](environment-system-v1.md) |
 | Mesh blend modes | `MeshBlendModesDemo` | A grey plane and two discs, one subtractive and one additive, set by the model asset. | [demos-check-notes.md](demos-check-notes.md#mesh-blend-modes-demo) |
