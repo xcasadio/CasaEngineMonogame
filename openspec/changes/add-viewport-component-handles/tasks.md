@@ -256,8 +256,12 @@ E1 désigne le changement `add-spline-asset`. Ses tâches 1.2, 2.1 et 2.3 suffis
     - En partie : 2 (entité et composant sélectionnés, mais les lignes du point sont plus bas dans l'inspecteur, hors de la capture) ; 12 (tangente tirée, l'autre suit, marqueur tiré, deux annulations : conforme, sur une copie déjà écrite en Bézier).
     - Non joué dans l'éditeur lancé : 5, 8, l'étape 11 en vue 2D, le passage en Bézier de l'étape 12 ; et partout la vraie souris, les touches (Échap, Inser, Suppr, Ctrl+Z, Ctrl+S) et les boutons et champs de l'inspecteur. Seuls des tests couvrent ces gestes. En vue 2D, sortir de la vue abandonne le geste (limite D8 du guide).
     - Aucun avertissement ni erreur au journal ; réglages du joueur inchangés (mêmes SHA-1).
-- [ ] ⏳ I.5 Validation finale : build des deux solutions, tests par groupes sous le chien de garde (AGENTS.md §6), revue indépendante du code, `openspec validate --all`.
+- [ ] 🧪 I.5 Validation finale : build des deux solutions, tests par groupes sous le chien de garde (AGENTS.md §6), revue indépendante du code, `openspec validate --all`.
   - Dépend de : toutes les autres tâches.
   - Fichiers : ce fichier seulement.
   - Validation : résultats exacts écrits sous cette tâche. Une correction trouvée ici est un commit à part.
   - Commit : `docs(openspec): record the final validation of viewport handles`
+  > Validation (2026-12-24) : les deux solutions se construisent, sortie 0 et aucune erreur ; `openspec validate --all` : 17 réussis, 0 échec.
+    - Revue indépendante : six constats, corrigés avec un test en échec d'abord (d9a6f027c, 34b5ad5f2, ac30c7b8f, d2a8d14d6, b7a0111cb), puis 1489 tests ciblés réussis. Une seconde lecture les a jugés bons à fusionner.
+    - Tests ajoutés ensuite (d8b51d46b, c21508090). Le pas d'accrochage est vérifié à chaque image : les 16 cas accrochés échouent sans accrochage et avec un pas multiplié par 2, 0,5 ou 0,7. Avant ce renfort, un pas divisé par deux passait. Code rétabli : 284 tests réussis (`ViewportHandles` et gizmo).
+    - Reste à faire par l'orchestrateur : la suite complète par groupes, une seule fois sur l'état fusionné. Elle n'a pas été lancée ici.
