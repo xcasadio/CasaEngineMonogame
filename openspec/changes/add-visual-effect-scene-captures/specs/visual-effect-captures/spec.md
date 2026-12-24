@@ -67,6 +67,16 @@ Source : ADR-0413 ; `CasaEngine/Framework/Rendering/Captures/SceneCaptureCamera.
 - **WHEN** le centre du cadre est derrière l'œil
 - **THEN** aucune image n'est prise, les panneaux ne sont pas dessinés et un seul avertissement est écrit
 
+#### Scenario: Secousse de caméra
+
+- **WHEN** l'image est prise pendant une secousse qui déplace l'image dessinée de la vue
+- **THEN** les panneaux couvrent l'entité telle que cette image la montre
+
+#### Scenario: Vue ralentie
+
+- **WHEN** la vue source n'est pas redessinée à ce rendu
+- **THEN** l'image attend le prochain rendu de cette vue, dont la cadence ne change pas
+
 ### Requirement: Fond transparent
 
 Une capture avec `transparent: true` SHALL avoir une couverture de 1 là où une surface opaque est visible, de 0 là où aucune entité n'est vue, et la part du fond cachée là où un mélange est visible. Cette couverture MUST ne pas dépendre de l'alpha écrit par les shaders. Sans la clé, l'image MUST rester celle d'une capture opaque.
@@ -87,6 +97,11 @@ Source : ADR-0413 ; `CasaEngine/Framework/Rendering/Captures/SceneCapturePass.cs
 
 - **WHEN** une entité claire est montrée sur un décor clair, par un panneau réduit de moitié
 - **THEN** aucun pixel du bord n'est plus sombre que le plus sombre des deux
+
+#### Scenario: Lueur hors de la silhouette
+
+- **WHEN** l'entité a une partie additive hors de sa silhouette, et que l'image et la vue sont en lumière linéaire
+- **THEN** le panneau ajoute la même lumière au décor
 
 ### Requirement: Maillage qui montre une image
 
@@ -155,6 +170,11 @@ Source : ADR-0413 ; ADR-0378 ; `CasaEngine/Framework/Rendering/RenderTargetPool.
 
 - **WHEN** le périphérique perd le contenu de l'image, puis le perd de nouveau
 - **THEN** l'image est reprise la première fois, n'est plus montrée la seconde, et un seul avertissement est écrit
+
+#### Scenario: Prise en échec
+
+- **WHEN** le dessin d'une entité désignée lève une exception pendant la prise
+- **THEN** une seule erreur nomme l'image, le maillage n'est pas dessiné, et les autres images et toutes les vues le sont
 
 ### Requirement: Format et édition des captures
 

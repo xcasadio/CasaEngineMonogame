@@ -57,7 +57,9 @@ Les six fichiers `.vfx` : `VisualEffectAsset.cs`, `VisualEffectElements.cs`, `Vi
 
 **Ordre de fusion recommandé** : ce chantier passe en dernier, après l'ordre déjà fixé pour les autres (`world-attached-ui`, scène et cutscenes, éléments d'effet, particules). Versions du `.vfx`, réservées par le coordinateur : scène 11, éléments d'effet 12, particules 13, ce chantier 14, pour ses deux changements. La passe de capture (partie 1 des tâches) ne touche aucun fichier `.vfx` et s'écrit avant ces fusions.
 
-**Contrat avec le chantier des éléments d'effet** (son ADR-0414) : il expose `StaticModelEffectDraw.TextureOverride`, lue au dessin et substituée à la texture de tous les emplacements ; celui qui la pose garde la texture vivante. Ce chantier possède les clés `captures`, `texture_capture` et `surface`, et ajoute à côté les indicateurs internes `TextureOverrideIsLinear` et `TextureOverrideIsPremultiplied`. L'ADR-0414 dit encore qu'une image capturée est toujours opaque : l'ADR-0413 l'amende sur ce point. L'ancre `capture` réutilise le dessin hors index et la matrice au dessin de l'ancre `camera` (ADR-0412) : elle s'écrit après la fusion de ce chantier.
+**Contrat avec le chantier des éléments d'effet** (son ADR-0414) : il expose `StaticModelEffectDraw.TextureOverride`, lue au dessin et substituée à la texture de tous les emplacements ; celui qui la pose garde la texture vivante. Ce chantier possède les clés `captures`, `texture_capture` et `surface`, et ajoute à côté les indicateurs internes `TextureOverrideIsLinear` et `TextureOverrideIsPremultiplied`. L'ADR-0414 dit encore qu'une image capturée est toujours opaque : l'ADR-0413 l'amende sur ce point. L'ancre `capture` réutilise le dessin hors index et la matrice au dessin de l'ancre `camera` (ADR-0412) : elle s'écrit après la fusion de ce chantier. La phrase de l'ADR-0414 est à aligner à cette fusion.
+
+**Secousses de caméra** (ADR-0417, autre branche) : son plan dit qu'une capture d'entités ne tremble pas. C'est vrai avec une caméra déclarée, faux avec la caméra de la vue ; ce texte est à aligner par le coordinateur.
 
 ## Capabilities
 
@@ -71,7 +73,7 @@ Aucune.
 
 ## Impact
 
-- **Runtime** : nouveau dossier `CasaEngine/Framework/Rendering/Captures/`, `RenderPipeline.cs`, `CasaEngineGame.cs`, les quatre moteurs de rendu de composants (soumissions isolées), un shader `CaptureCoverage.fx`, les fichiers de « Coordination ».
+- **Runtime** : nouveau dossier `CasaEngine/Framework/Rendering/Captures/`, `RenderPipeline.cs`, `CasaEngineGame.cs`, les quatre moteurs de rendu de composants et celui des lignes de débogage (soumissions isolées), un shader `CaptureCoverage.fx`, les fichiers de « Coordination ».
 - **Éditeur** : `VisualEffectAssetInspectorPanel.cs`, `VisualEffectPreviewViewport.cs`, `CasaEngine.EditorServices/Effects/`.
 - **Tests** : `CasaEngine.Tests/Effects/`, `CasaEngine.Tests/Rendering/Captures/`, `CasaEngine.Tests/EditorServices/Effects/`.
 - `Entity.cs` et `CasaEngine/Framework/UI` ne sont pas modifiés. Aucune nouvelle dépendance.

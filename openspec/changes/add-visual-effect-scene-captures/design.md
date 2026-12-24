@@ -66,7 +66,7 @@ L'effet dépose une demande. `RenderPipeline.Render` la sert avant toute vue, un
 
 *Rejeté :* rendre pendant la mise à jour. L'image serait prise au milieu d'un pas, avant la fin des autres actions, et hors de la portée de rendu.
 
-La passe pose `World.CurrentRenderFrame`, que les composants lisent, et le remet ensuite. Elle dessine par les moteurs de maillages statiques et à squelette, de sprites et de particules. Chacun met ses soumissions en cours de côté puis les reprend : une soumission du jeu n'est ni capturée ni perdue, même si la prise échoue. Les lignes de débogage n'y sont pas. L'état du `GraphicsDevice` est restauré.
+La passe pose `World.CurrentRenderFrame`, que les composants lisent, et le remet ensuite. Elle dessine par les moteurs de maillages statiques et à squelette, de sprites et de particules. Chacun met ses soumissions en cours de côté puis les reprend : une soumission du jeu n'est ni capturée ni perdue, même si la prise échoue. Le moteur des lignes de débogage est isolé aussi, mais pas dessiné : les lignes qu'une entité soumet pendant la prise sont abandonnées, ni dans l'image ni en double dans les vues. L'état du `GraphicsDevice` est restauré.
 
 ### 5. Ce que l'image contient (D5)
 
@@ -105,6 +105,8 @@ Un sol en file transparente serait trié par son centre : une flamme plus lointa
 
 La cible vient de `RenderTargetPool` à la prise et y retourne quand l'effet est fini **et** que ses derniers éléments ont été dessinés (ADR-0378 les garde deux commits de plus). Un arrêt avant la prise annule la demande. Tant que l'image manque, le maillage n'est pas dessiné. Pause et monde endormi : l'image reste.
 
+- **Échec.** Une prise qui lève une exception est abandonnée : sa cible retourne à la réserve, une seule erreur la nomme, elle n'est pas réessayée. Les autres images et toutes les vues sont dessinées.
+
 - **Mémoire.** Une cible rendue et restée libre est libérée par la règle d'`HdrTargetEviction` : plus de quatre rendus sans usage. Le service des captures suit ses propres clés, avec ses propres compteurs, car `RenderPipeline` compte toute clé `Depth24` comme une profondeur de scène.
 - **Contenu perdu.** Si le périphérique perd le contenu, une image `entities` est reprise une fois, à l'état du moment. À la seconde perte elle n'est plus dessinée. Un seul avertissement par image.
 - **Redimensionnement.** La taille est écrite dans l'effet : la fenêtre ne la change pas.
@@ -141,11 +143,13 @@ Besoin : une entité est coupée en deux. Son image, vue par le joueur, est mont
 
 `camera.type` vaut `declared` (défaut, non écrit, D3) ou `view`. Avec `view`, `anchor`, `width` et `height` décrivent un **cadre** : un rectangle en mètres, centré sur le point de l'ancre, parallèle au plan de l'image de la vue. `rotation_degrees`, `near` et `far` y sont refusés : l'orientation et les plans sont ceux de la vue.
 
-**Projection.** L'œil et l'orientation sont ceux de la vue. La projection est décentrée pour que le cadre remplisse exactement l'image. Avec `c` le centre du cadre dans le repère de la vue, `d = −c.z` et `n` le plan proche, ses bords au plan proche sont `(c.x ± width / 2) × n / d` et `(c.y ± height / 2) × n / d`. Si la vue est orthographique, le facteur `n / d` disparaît. Le champ de vision, le format et la taille de la fenêtre n'interviennent pas.
+**Projection.** L'œil et l'orientation sont lus dans le `RenderFrame` de la vue source, construit par la même fabrique (`RenderFrameFactory`) que celui qui la dessine, jamais dans `camera.Position` : une secousse de caméra (ADR-0417) déplace l'image dessinée sans déplacer la caméra. L'image et l'ancre `capture` partagent cet œil secoué, et le panneau reste sur l'entité. La projection est celle de la vue, recadrée : le cadre est parallèle au plan de l'image, donc il y est aussi un rectangle, et un recadrage (échelle et décalage) l'étend à toute l'image. Les profondeurs restent celles de la vue. Rien ne distingue la perspective de l'orthographique. Le champ de vision, le format et la taille de la fenêtre n'interviennent pas.
 
-**Quelle vue.** Celle de D6 : la vue active si elle montre le monde de l'effet, sinon la première dessinée. Une seule vue donne la caméra, l'environnement et le mode de couleur. Pour `view`, elle doit être redessinée à ce rendu même : une vue ralentie ou à la demande fait attendre l'image, et les panneaux ne sont pas dessinés d'ici là. Dans les autres vues, les panneaux sont les mêmes objets plats, vus de biais.
+**Quelle vue.** Celle de D6 : la vue active si elle montre le monde de l'effet, sinon la première dessinée. Une seule vue donne la caméra, l'environnement et le mode de couleur. Pour `view`, elle doit être redessinée à ce rendu même : une vue ralentie ou à la demande fait attendre l'image, et les panneaux ne sont pas dessinés d'ici là. Si l'entité est déjà cachée, une autre vue, redessinée entre-temps, ne montre alors ni l'entité ni les panneaux : c'est une limite, sans effet pour une vue de jeu dessinée à chaque image.
 
-**Contenu.** L'image remplace ce que cette vue montre. Le brouillard, la déformation de profondeur et la teinte de groupe sont donc **gardés**, à l'inverse de D5 : les techniques transparentes d'effet ne les appliquent pas, il n'y a pas de double effet. Le centre du cadre est le point de l'ancre tel qu'il est dessiné (`DepthWarp.Apply`). Restent exclus : ombres dynamiques, ciel, occlusion ambiante, bloom et retrait devant la caméra.
+**Une seule décision de cadence.** `RenderPipeline.ShouldRenderThisFrame` avance et remet à zéro le compteur d'une vue ralentie : l'appeler deux fois fausserait sa cadence. `Render` fixe donc une fois la liste des vues redessinées, dans leur ordre, après les textures du monde et avant les captures ; les captures et la boucle des vues la lisent. Dans les autres vues, les panneaux sont les mêmes objets plats, vus de biais.
+
+**Contenu.** L'image remplace ce que cette vue montre. Le brouillard, la déformation de profondeur et la teinte de groupe sont donc **gardés**, à l'inverse de D5 : les techniques transparentes d'effet ne les appliquent pas, il n'y a pas de double effet. Le centre du cadre est le point de l'ancre, lu à `start_seconds`, puis déformé comme le décor (`DepthWarp.Apply`). Il ne décide que du cadrage : l'exactitude de D13 vaut pour tout centre. Restent exclus : ombres dynamiques, ciel, occlusion ambiante, bloom et retrait devant la caméra.
 
 **Cas refusé.** Un centre qui n'est pas entre les plans proche et lointain : l'image n'est pas prise, le maillage n'est pas dessiné, un seul avertissement.
 
@@ -160,13 +164,27 @@ Besoin : une entité est coupée en deux. Son image, vue par le joueur, est mont
 - `couverture = 1 − moyenne(blanc − noir)`, bornée à [0, 1] ;
 - `couleur prémultipliée = noir`.
 
-Un pixel opaque a la même couleur sur les deux fonds : couverture de 1, quel que soit l'alpha de sa texture. Un pixel mélangé laisse passer une part du fond : la couverture est l'autre part. Aucun matériau ni aucun moteur de rendu ne change. Un petit shader (`CaptureCoverage.fx`) combine les deux images ; les deux cibles de travail retournent aussitôt à la réserve.
+Un pixel opaque a la même couleur sur les deux fonds : couverture de 1, quel que soit l'alpha de sa texture. Un pixel mélangé laisse passer une part du fond : la couverture est l'autre part. Aucun matériau ni aucun moteur de rendu ne change. Un petit shader (`CaptureCoverage.fx`) combine les deux images. Chaque rendu vide sa profondeur. Les deux cibles de travail retournent aussitôt à la réserve et entrent dans le suivi d'éviction de D8 ; l'image finale n'a pas de profondeur.
 
-**Bords.** L'image est gardée prémultipliée : le filtrage mélange alors la couleur et la couverture dans les mêmes proportions. Un second indicateur interne, `TextureOverrideIsPremultiplied`, dit au shader d'effet de diviser le texel **filtré** par sa couverture, avant l'encodage de D6 et la loi habituelle, qui le remultiplie. Couverture nulle : couleur nulle. Un bord n'est ainsi ni assombri ni éclairci, et la teinte et l'opacité gardent leur loi. Une image opaque ne porte pas l'indicateur : aucune division, aucun changement.
+**Bords.** L'image est gardée prémultipliée : le filtrage mélange alors la couleur et la couverture dans les mêmes proportions. Un second indicateur interne, `TextureOverrideIsPremultiplied`, le dit au shader d'effet, qui lit le texel **filtré** :
 
-**Limite.** Un rendu additif ou soustractif **hors** de la silhouette (lueur, particules) n'a pas de couverture. En lumière linéaire il n'est pas montré ; en couleurs d'affichage, le fond blanc sature et il paraît comme un mélange ordinaire. Sur la silhouette, il est juste.
+| Image et vue | Lecture |
+|---|---|
+| Même mode de couleur | aucune division : `texel × modulation × autres alphas`, la modulation décodée en lumière linéaire. `DecodeColor` est une puissance : elle se distribue sur le produit, et c'est la loi habituelle |
+| Modes différents | divisé par la couverture (couverture nulle : couleur nulle), converti comme en D6, puis la loi habituelle |
 
-*Rejetés :* forcer l'alpha à 1 dans les shaders opaques : cela changerait tous les matériaux et ne donnerait pas la couverture d'un décalque posé dessus. Lire la profondeur : les parties transparentes n'y sont pas.
+Un bord n'est ni assombri ni éclairci, et la teinte et l'opacité gardent leur loi. Une image opaque ne porte pas l'indicateur : aucun changement.
+
+**Limites.** Un rendu additif ou soustractif est juste **sur** la silhouette. **Hors** d'elle (lueur, particules) :
+
+| | Image et vue en lumière linéaire | Image en couleurs d'affichage (8 bits) | Image linéaire, vue `Legacy` |
+|---|---|---|---|
+| Additif, lueur `e` | exact | le blanc sature : couverture `e`, mélange ordinaire, un peu moins lumineux | perdu |
+| Soustractif, part `s` | exact | le noir sature : couverture `s`, couleur noire, assombrit en proportion du décor | perdu |
+
+Un mélange multiplicatif garde son assombrissement moyen et perd sa couleur : une couverture est un seul nombre.
+
+*Rejetés :* forcer l'alpha à 1 dans les shaders opaques : cela changerait tous les matériaux et ne donnerait pas la couverture d'un décalque posé dessus. Lire la profondeur : les parties transparentes n'y sont pas. Toujours diviser : la lueur hors silhouette serait perdue en lumière linéaire aussi.
 
 ### 13. Poser un panneau sur le cadre (D13)
 
@@ -176,6 +194,7 @@ Une nouvelle source d'ancre d'un `mesh` : `"anchor": { "capture": "cut" }`. Le r
 - **UV.** `u = 0,5 + x / width`, `v = 0,5 − y / height`, sur la pose de repos. Les deux moitiés sont deux modèles qui partagent les mêmes sommets sur la coupe : ni trou ni recouvrement avant la séparation.
 - **Glissement.** Les pistes `position` (mètres), `rotation` et `scale`, et `offset`, sont dans les axes du cadre. Avec `facing: camera_plane`, l'orientation serait juste, mais une piste `position` suit les axes du monde (ADR-0396) : le panneau sortirait de son plan.
 - **Ensuite.** Si la caméra bouge, les panneaux restent à leur place dans le monde.
+- **Secousse.** Le cadre vient de l'œil du `RenderFrame` (D11). Le test de prise pendant une secousse attend la fusion de l'ADR-0417, dont le code n'est pas dans cette branche.
 - **Refusés :** `facing`, `follow`, `end_anchor`, les autres clés d'ancre, une capture autre qu'une source `entities` à caméra `view`, et cette source sur un autre type d'élément.
 
 La pose est connue au rendu, pas au pas. Le mécanisme est celui de l'ancre `camera` de l'ADR-0412 : la pose de l'élément reste dans le repère, une matrice s'applique au dessin, et `World` dessine l'élément hors de l'index spatial. La matrice est celle du cadre au lieu de celle de la vue.
