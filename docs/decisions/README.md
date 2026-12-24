@@ -95,13 +95,13 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0079](0079-data-driven-screens-follow-the-design-resolution-and-hold-their-fonts.md) | Data-driven screens follow the design resolution and hold their fonts | Accepted (amended by ADR-0087) | 2026-10-31 |
 | [ADR-0080](0080-data-driven-navigation-through-a-ui-input-mapping.md) | Data-driven navigation through a UI input mapping | Accepted | 2026-10-31 |
 | [ADR-0081](0081-screen-fades-and-waits-in-data-driven-commands.md) | Screen fades and waits in data-driven commands | Accepted (amended by ADR-0082) | 2026-10-31 |
-| [ADR-0082](0082-screens-run-a-command-on-open-and-mark-the-focus.md) | Screens run a command on open and mark the focus | Accepted (amended by ADR-0405) | 2026-11-01 |
+| [ADR-0082](0082-screens-run-a-command-on-open-and-mark-the-focus.md) | Screens run a command on open and mark the focus | Accepted (amended by ADR-0429) | 2026-11-01 |
 | [ADR-0083](0083-sounds-declare-an-exclusion-group.md) | Sounds declare an exclusion group | Accepted | 2026-11-01 |
 | [ADR-0084](0084-the-software-spu-follows-published-captures.md) | The software SPU follows published captures | Accepted | 2026-11-01 |
 | [ADR-0085](0085-the-tiled-json-map-import-has-a-content-entry.md) | The Tiled JSON map import has a content entry beside the path entry (numbered ADR-0078 until 2026-11-07) | Accepted | 2026-11-07 |
 | [ADR-0086](0086-the-engine-keeps-the-last-frame-and-shows-it-frozen.md) | The engine keeps the last frame of the active view and shows it frozen (numbered ADR-0085 until 2026-11-08) | Accepted | 2026-11-08 |
 | [ADR-0087](0087-a-world-declares-its-design-resolution-and-may-render-into-a-buffer.md) | A world declares its design resolution and may render into a buffer (numbered ADR-0086 until 2026-11-08) | Accepted | 2026-11-08 |
-| [ADR-0088](0088-a-world-starts-a-cutscene-and-cutscenes-count-frames.md) | A world starts a cutscene, and cutscenes count frames, open screens and change worlds (numbered ADR-0087 until 2026-11-08) | Accepted | 2026-11-08 |
+| [ADR-0088](0088-a-world-starts-a-cutscene-and-cutscenes-count-frames.md) | A world starts a cutscene, and cutscenes count frames, open screens and change worlds (numbered ADR-0087 until 2026-11-08) | Accepted, amended by ADR-0392 | 2026-11-08 |
 | [ADR-0089](0089-viewport-camera-navigation-follows-unreal.md) | Viewport camera navigation follows Unreal's perspective viewport, through one shared runtime class | Accepted | 2026-11-14 |
 | [ADR-0090](0090-demos-carry-a-sheet-and-follow-a-learning-path.md) | Demos carry a sheet (controls, things to observe, documentation) and follow a learning path | Accepted | 2026-11-14 |
 | [ADR-0091](0091-editor-user-preferences-file.md) | The editor keeps per-user mouse and camera preferences in one JSON file | Accepted | 2026-11-14 |
@@ -185,7 +185,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0169](0169-the-perspective-camera-scales-its-picture-for-non-square-pixels.md) | The perspective camera scales its picture about the camera axis for pixels that are not square | Accepted | 2026-11-27 |
 | [ADR-0170](0170-translucent-sprites-are-drawn-after-the-others-farthest-first.md) | Translucent sprites are drawn after the others, farthest first, without writing depth | Accepted | 2026-11-28 |
 | [ADR-0171](0171-a-static-sprite-scales-its-colour-up-to-twice.md) | A static sprite scales its colour up to twice | Accepted | 2026-11-27 |
-| [ADR-0172](0172-a-frame-fade-can-sweep-the-screen-from-an-edge.md) | A frame fade can sweep the screen from an edge | Accepted | 2026-11-27 |
+| [ADR-0172](0172-a-frame-fade-can-sweep-the-screen-from-an-edge.md) | A frame fade can sweep the screen from an edge | Accepted, amended by ADR-0392 | 2026-11-27 |
 | [ADR-0173](0173-documentation-layout.md) | Documentation layout, one index per folder, finished plans kept as summaries | Proposed, amended by ADR-0389 | 2026-11-30 |
 | [ADR-0174](0174-backfill-casaengine-architecture-audit.md) | CasaEngine architecture audit for hosting a UI framework, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0175](0175-backfill-casaengine-architecture-refactor.md) | CasaEngine UI architecture refactor tasks, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
@@ -279,7 +279,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0263](0263-the-reverb-output-resampling-has-a-gain-of-two.md) | The reverb output resampling has a gain of two (numbered ADR-0160 until 2026-12-04) | Accepted | 2026-11-30 |
 | [ADR-0264](0264-a-video-plays-the-sound-of-its-container-and-follows-its-clock.md) | A video plays the sound of its container and follows its clock (numbered ADR-0161 until 2026-12-04) | Superseded by ADR-0281 | 2026-11-30 |
 | [ADR-0265](0265-a-video-can-be-drawn-as-the-background-of-the-3d-view.md) | A video can be drawn as the background of the 3D view (numbered ADR-0162 until 2026-12-04) | Proposed, amended by ADR-0257 | 2026-11-30 |
-| [ADR-0266](0266-a-camera-track-plays-a-keyed-pose-on-the-video-clock.md) | A camera track plays a keyed pose on the video clock (numbered ADR-0163 until 2026-12-04) | Proposed, amended by ADR-0257, ADR-0352 and ADR-0353 | 2026-11-30 |
+| [ADR-0266](0266-a-camera-track-plays-a-keyed-pose-on-the-video-clock.md) | A camera track plays a keyed pose on the video clock (numbered ADR-0163 until 2026-12-04) | Proposed, amended by ADR-0257, ADR-0352, ADR-0353 and ADR-0393 | 2026-11-30 |
 | [ADR-0267](0267-a-walk-mesh-is-a-triangulated-collision-field-installed-by-a-component.md) | A walk mesh is a triangulated collision field installed by a component (numbered ADR-0164 until 2026-12-04) | Superseded by ADR-0282 | 2026-11-30 |
 | [ADR-0268](0268-a-character-controller-walks-a-walk-mesh-at-the-fixed-step-of-the-world.md) | A character controller walks a walk mesh at the fixed step of the world (numbered ADR-0165 until 2026-12-04) | Superseded in part by ADR-0283 | 2026-11-30 |
 | [ADR-0269](0269-solid-cylinders-block-characters-on-a-walk-mesh-and-tell-who-to-talk-to.md) | Solid cylinders block characters on a walk mesh and tell who to talk to (numbered ADR-0166 until 2026-12-04) | Proposed, amended by ADR-0282 and ADR-0257 | 2026-11-30 |
@@ -317,7 +317,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0301](0301-a-sprite-may-pick-its-texel-from-its-position-on-the-screen.md) | A sprite may pick its texel from its position on the screen | Accepted | 2026-12-11 |
 | [ADR-0302](0302-cutscenes-take-roles-run-concurrently-and-raise-events.md) | Cutscenes take roles, run concurrently and raise events | Proposed | 2026-12-11 |
 | [ADR-0303](0303-cutscenes-drive-entity-gestures.md) | Cutscenes drive entity gestures | Accepted (P6 no-follow superseded in part by ADR-0317, P5 amended by ADR-0354) | 2026-12-11 |
-| [ADR-0304](0304-cutscene-directors-may-run-on-a-clock-the-game-advances.md) | Cutscene directors may run on a clock the game advances | Proposed, amended by ADR-0352 | 2026-12-11 |
+| [ADR-0304](0304-cutscene-directors-may-run-on-a-clock-the-game-advances.md) | Cutscene directors may run on a clock the game advances | Proposed, amended by ADR-0352 and ADR-0392 | 2026-12-11 |
 | [ADR-0305](0305-cutscene-clips-may-start-at-a-given-time.md) | Cutscene clips may start at a given time | Proposed | 2026-12-11 |
 | [ADR-0306](0306-parallel-branches-start-on-the-step-of-a-game-driven-clock.md) | Parallel branches start on the step of a game-driven clock | Proposed | 2026-12-11 |
 | [ADR-0307](0307-a-viewable-asset-opens-in-the-standard-viewport-with-its-details-in-the-inspector.md) | A viewable asset opens in the standard viewport, with its details in the Inspector | Accepted | 2026-12-11 |
@@ -352,19 +352,19 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0336](0336-input-mappings-bind-any-number-of-inputs.md) | An input mapping entry binds any number of inputs, stick directions included | Accepted | 2026-12-22 |
 | [ADR-0337](0337-per-screen-navigation-directions.md) | A data-driven screen chooses the directions that navigate | Accepted | 2026-12-22 |
 | [ADR-0338](0338-half-axis-release-threshold.md) | A half axis is released below a lower threshold than the one it is pressed at | Accepted | 2026-12-22 |
-| [ADR-0340](0340-cutscene-screen-fades-in-seconds-match-frame-fades.md) | Cutscene screen fades in seconds match frame fades | Accepted | 2026-12-22 |
-| [ADR-0341](0341-frame-counted-cutscene-and-fade-apis-are-deprecated.md) | Frame-counted cutscene and fade APIs are deprecated | Accepted | 2026-12-22 |
+| [ADR-0340](0340-cutscene-screen-fades-in-seconds-match-frame-fades.md) | Cutscene screen fades in seconds match frame fades | Accepted, amended by ADR-0392 | 2026-12-22 |
+| [ADR-0341](0341-frame-counted-cutscene-and-fade-apis-are-deprecated.md) | Frame-counted cutscene and fade APIs are deprecated | Accepted, amended by ADR-0392 | 2026-12-22 |
 | [ADR-0342](0342-analog-mappings-rescale-through-an-axis-dead-zone.md) | Analog mappings rescale through an axis dead zone | Accepted | 2026-12-22 |
 | [ADR-0343](0343-screen-fades-can-reveal-through-a-mask-texture.md) | Screen fades can reveal through a mask texture | Accepted | 2026-12-22 |
 | [ADR-0344](0344-a-cutscene-can-wait-for-a-signal-from-the-game.md) | A cutscene can wait for a signal from the game | Accepted | 2026-12-22 |
 | [ADR-0345](0345-ui-screens-declare-animations-and-input-commands.md) | Data-driven UI screens declare animation trees and input commands | Accepted | 2026-12-22 |
 | [ADR-0346](0346-a-cutscene-may-show-hide-and-fade-an-entity.md) | A cutscene may show, hide and fade an entity | Accepted | 2026-12-13 |
 | [ADR-0347](0347-a-camera-track-may-follow-an-entity-or-a-bone.md) | A camera track may follow an entity or a bone | Accepted, amended by ADR-0352 | 2026-12-14 |
-| [ADR-0348](0348-camera-tracks-can-use-hermite-keys.md) | Camera tracks can use Hermite keys | Accepted | 2026-12-13 |
+| [ADR-0348](0348-camera-tracks-can-use-hermite-keys.md) | Camera tracks can use Hermite keys | Accepted, amended by ADR-0393 | 2026-12-13 |
 | [ADR-0349](0349-the-display-rate-changes-at-run-time.md) | The display rate changes at run time | Accepted | 2026-12-14 |
-| [ADR-0350](0350-logic-steps-are-drawn-interpolated.md) | Logic steps are drawn interpolated | Accepted, amended by ADR-0378 and ADR-0379 | 2026-12-13 |
+| [ADR-0350](0350-logic-steps-are-drawn-interpolated.md) | Logic steps are drawn interpolated | Accepted, amended by ADR-0378, ADR-0379 and ADR-0393 | 2026-12-13 |
 | [ADR-0351](0351-visual-effect-assets.md) | Visual effect assets | Proposed, amended by ADR-0365 | 2026-12-15 |
-| [ADR-0352](0352-a-game-driven-director-poses-camera-tracks-at-its-steps.md) | A game-driven director poses camera tracks at its steps | Proposed | 2026-12-14 |
+| [ADR-0352](0352-a-game-driven-director-poses-camera-tracks-at-its-steps.md) | A game-driven director poses camera tracks at its steps | Proposed, amended by ADR-0393 | 2026-12-14 |
 | [ADR-0353](0353-a-camera-action-chooses-the-track-it-plays.md) | A camera action chooses the track it plays | Proposed | 2026-12-14 |
 | [ADR-0354](0354-moveby-may-turn-the-entity.md) | MoveBy may turn the entity | Proposed | 2026-12-14 |
 | [ADR-0355](0355-cutscenes-drive-virtual-camera-shots.md) | Cutscenes drive virtual camera shots | Proposed | 2026-12-14 |
@@ -377,8 +377,8 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0366](0366-composite-the-editor-ground-grid-before-mesh-transparency.md) | Composite the editor ground grid before mesh transparency | Proposed | 2026-12-17 |
 | [ADR-0367](0367-background-mesh-render-layer.md) | Background mesh render layer | Proposed | 2026-12-17 |
 | [ADR-0368](0368-instrument-the-first-world-update.md) | Instrument the first world update | Proposed | 2026-12-17 |
-| [ADR-0369](0369-read-joints-and-camera-tracks-at-render-time.md) | Read joints and camera tracks at render time | Proposed | 2026-12-17 |
-| [ADR-0370](0370-read-autonomous-tracks-at-commits-and-place-drawn-children.md) | Read autonomous tracks at commits and place drawn children | Proposed | 2026-12-17 |
+| [ADR-0369](0369-read-joints-and-camera-tracks-at-render-time.md) | Read joints and camera tracks at render time | Proposed, amended by ADR-0393 | 2026-12-17 |
+| [ADR-0370](0370-read-autonomous-tracks-at-commits-and-place-drawn-children.md) | Read autonomous tracks at commits and place drawn children | Proposed, amended by ADR-0393 | 2026-12-17 |
 | [ADR-0371](0371-particle-meshes-and-contact-events.md) | Particle meshes and contact events | Proposed | 2026-12-18 |
 | [ADR-0372](0372-route-inspector-history-by-text-draft.md) | Route inspector history shortcuts by text draft | Proposed | 2026-12-19 |
 | [ADR-0373](0373-independent-particle-spawn-velocity-frames.md) | Independent particle spawn velocity frames | Proposed | 2026-12-19 |
@@ -399,21 +399,23 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0388](0388-catalogue-typed-game-data-with-explicit-schemas.md) | Catalogue typed game data with explicit schemas | Accepted | 2026-12-23 |
 | [ADR-0389](0389-documentation-categories-verification-line-and-coverage-tracker.md) | Documentation categories, verification line and coverage tracker (amends ADR-0173) | Proposed | 2026-12-22 |
 | [ADR-0390](0390-gpu-test-host-owns-no-leaking-window.md) | The GPU test host leaks no USER object and creates no window at discovery | Accepted | 2026-12-23 |
-| [ADR-0391](0391-the-dialogue-box-reveals-its-line-in-characters-per-second.md) | The dialogue box reveals its line in characters per second | Accepted | 2026-12-23 |
-| [ADR-0392](0392-a-world-point-is-projected-onto-the-desktop-of-its-view.md) | A world point is projected onto the desktop of its view | Accepted | 2026-12-23 |
-| [ADR-0393](0393-the-dialogue-box-can-follow-a-world-point-with-a-tail.md) | The dialogue box can follow a world point, with a tail | Accepted | 2026-12-23 |
-| [ADR-0394](0394-the-dialogue-box-opens-and-closes-with-an-animation-in-seconds.md) | The dialogue box opens and closes with an animation in seconds | Accepted | 2026-12-23 |
+| [ADR-0391](0391-a-views-screen-space-layers-are-drawn-in-an-explicit-order.md) | A view's screen-space layers are drawn in an explicit order | Proposed | 2026-12-23 |
+| [ADR-0392](0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md) | Cutscene durations are seconds, and version 1 cutscene files are upgraded on load | Proposed | 2026-12-23 |
+| [ADR-0393](0393-camera-track-keys-are-seconds.md) | Camera track keys are seconds | Proposed | 2026-12-23 |
+| [ADR-0394](0394-scenery-may-give-way-to-the-camera.md) | Scenery may give way to the camera | Proposed | 2026-12-23 |
 | [ADR-0395](0395-declared-attach-points-are-not-skeleton-bones.md) | Declared attach points are not skeleton bones | Proposed | 2026-12-23 |
 | [ADR-0396](0396-effect-anchor-axes-and-mesh-position-tracks.md) | Effect anchors choose the source of their axes, and effect meshes take a position track | Proposed | 2026-12-22 |
 | [ADR-0397](0397-hdr-colours-for-effect-meshes-and-particles.md) | HDR colours for effect meshes and particles | Proposed | 2026-12-22 |
-| [ADR-0398](0398-skinned-mesh-texture-flipbook-data-format.md) | Skinned mesh texture flipbook data format | Accepted | 2026-12-23 |
-| [ADR-0399](0399-a-bone-attachment-component-follows-a-bone-of-its-skinned-mesh.md) | A bone attachment component follows a bone of its skinned mesh | Accepted | 2026-12-23 |
-| [ADR-0400](0400-a-child-entity-can-follow-a-bone-attachment-of-its-parent.md) | A child entity can follow a bone attachment of its parent | Accepted | 2026-12-23 |
+| [ADR-0398](0398-viewport-component-handles.md) | Component handles in the world viewport: contract in the editor services, one history entry per gesture, only the release commits, shared asset written with the project | Accepted | 2026-12-23 |
+| [ADR-0399](0399-a-game-instance-lives-across-worlds.md) | A game instance lives across worlds, and a host may own the window | Proposed | 2026-12-23 |
+| [ADR-0400](0400-play-the-open-world-or-the-full-game.md) | Play runs the open world or the full game, in the viewport | Proposed | 2026-12-23 |
 | [ADR-0401](0401-a-cutscene-can-move-an-entity-along-a-timed-path.md) | A cutscene can move an entity along a timed path | Accepted | 2026-12-23 |
 | [ADR-0402](0402-a-bone-attachment-can-take-its-rotation-and-scale-in-world-space.md) | A bone attachment can take its rotation and scale in world space | Accepted | 2026-12-23 |
 | [ADR-0403](0403-get-yaw-pitch-roll-is-the-inverse-of-create-from-yaw-pitch-roll.md) | GetYawPitchRoll is the inverse of Quaternion.CreateFromYawPitchRoll | Accepted | 2026-12-23 |
-| [ADR-0404](0404-the-world-orientation-of-a-scene-component-is-the-rotation-of-its-world-matrix.md) | The world orientation of a scene component is the rotation of its world matrix | Accepted | 2026-12-23 |
-| [ADR-0405](0405-a-screen-leaving-the-stack-during-its-update-skips-no-other-screen.md) | A screen leaving the stack during its update skips no other screen | Accepted | 2026-12-23 |
+| [ADR-0404](0404-a-spline-is-control-points-with-free-data-in-an-exact-file.md) | A spline is raw control points with free data, saved in a file that keeps every bit | Proposed | 2026-12-23 |
+| [ADR-0405](0405-spline-changes-have-a-revision-and-an-edit-session.md) | Spline changes are read through a revision and an edit session, and components share the asset | Proposed | 2026-12-23 |
+| [ADR-0406](0406-project-plugins-share-one-load-context.md) | A project lists its plugins, and they share one load context | Proposed | 2026-12-23 |
+| [ADR-0407](0407-editor-plugins-use-a-separate-contract.md) | Editor plugins use a separate contract, and the host removes what they add | Proposed | 2026-12-23 |
 | [ADR-0408](0408-an-animation-event-can-play-a-sound.md) | An animation event can play a sound | Accepted | 2026-12-23 |
 | [ADR-0409](0409-a-model-asset-adds-events-to-the-clips-it-shows.md) | A model asset adds events to the clips it shows | Accepted | 2026-12-23 |
 | [ADR-0410](0410-the-dialogue-box-continues-on-the-ui-submit-action.md) | The dialogue box continues on the UI submit action | Accepted | 2026-12-23 |
@@ -423,6 +425,15 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0415](0415-a-skinned-mesh-texture-region-shows-flipbook-frames-by-uv-redirection.md) | A skinned mesh texture region shows flipbook frames by UV redirection | Accepted | 2026-12-23 |
 | [ADR-0416](0416-texture-flipbooks-advance-in-seconds-with-a-per-component-random-hold.md) | Texture flipbooks advance in seconds with a per-component random hold | Accepted | 2026-12-23 |
 | [ADR-0417](0417-a-static-sprite-can-face-the-camera-of-each-view.md) | A static sprite can face the camera of each view | Accepted | 2026-12-23 |
+| [ADR-0421](0421-the-dialogue-box-reveals-its-line-in-characters-per-second.md) | The dialogue box reveals its line in characters per second | Accepted | 2026-12-23 |
+| [ADR-0422](0422-a-world-point-is-projected-onto-the-desktop-of-its-view.md) | A world point is projected onto the desktop of its view | Accepted | 2026-12-23 |
+| [ADR-0423](0423-the-dialogue-box-can-follow-a-world-point-with-a-tail.md) | The dialogue box can follow a world point, with a tail | Accepted | 2026-12-23 |
+| [ADR-0424](0424-the-dialogue-box-opens-and-closes-with-an-animation-in-seconds.md) | The dialogue box opens and closes with an animation in seconds | Accepted | 2026-12-23 |
+| [ADR-0425](0425-skinned-mesh-texture-flipbook-data-format.md) | Skinned mesh texture flipbook data format | Accepted | 2026-12-23 |
+| [ADR-0426](0426-a-bone-attachment-component-follows-a-bone-of-its-skinned-mesh.md) | A bone attachment component follows a bone of its skinned mesh | Accepted | 2026-12-23 |
+| [ADR-0427](0427-a-child-entity-can-follow-a-bone-attachment-of-its-parent.md) | A child entity can follow a bone attachment of its parent | Accepted | 2026-12-23 |
+| [ADR-0428](0428-the-world-orientation-of-a-scene-component-is-the-rotation-of-its-world-matrix.md) | The world orientation of a scene component is the rotation of its world matrix | Accepted | 2026-12-23 |
+| [ADR-0429](0429-a-screen-leaving-the-stack-during-its-update-skips-no-other-screen.md) | A screen leaving the stack during its update skips no other screen | Accepted | 2026-12-23 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 
@@ -455,8 +466,12 @@ Renumbering of 2026-12-23 (second): origin/main then published the screen animat
 
 Renumbering of 2026-12-23 (third): the record of the documentation categories, the verification line and the coverage tracker was numbered ADR-0321 on its branch until origin/main, which had published the fog settings record under that number, was merged; it is ADR-0389.
 
-Renumbering of 2026-12-23 (fourth): origin/main published other decisions under ADR-0345 to ADR-0390; the eleven local records ADR-0345 to ADR-0355 (typed reveal of the dialogue box, projection of a world point onto its view, dialogue box anchored on a world point, dialogue box animations, screen input policy, skinned mesh texture flipbooks and their data format, bone attachments, child entities on a bone attachment, timed cutscene path) became ADR-0391 to ADR-0401, in the same order (each number plus 46), when origin/main was merged. Every citation written on the local side follows, and the citations of the origin/main records are unchanged. A record still written on an unmerged branch under ADR-0345 or a later number follows the same shift of 46. In the same merge, the MGUI record of the text block that draws a whole number of characters and a fixed space, cited as MGUI ADR-0047 on the local side, is MGUI ADR-0050.
-
 Renumbering of 2026-12-23 (fourth, tenth origin/main integration): origin/main published other decisions under ADR-0388 to ADR-0390 (typed game data, documentation categories, GPU test host); the two local records ADR-0389 (effect anchor axes and mesh position tracks) and ADR-0390 (HDR colours for effect meshes and particles) became ADR-0396 and ADR-0397 before origin/main was merged. Every citation written on the local side follows, and the citations of the origin/main records are unchanged. ADR-0395 keeps its number. The record reserved under ADR-0388 on an unmerged branch (screen fades on the game clock) takes ADR-0398; ADR-0391 to ADR-0394 stay reserved for unmerged branches.
 
+Renumbering of 2026-12-23 (fifth): origin/main published other decisions under ADR-0391 to ADR-0394 (screen-space layers, cutscene seconds, camera track seconds, scenery that gives way to the camera). The four local records of the splines (ADR-0391, ADR-0392) and of the project plugins (ADR-0393, ADR-0394) became ADR-0404 to ADR-0407, in the same order, before origin/main was merged. Every citation written on the local side follows, and the citations of the origin/main records are unchanged. ADR-0401 and ADR-0402 are not used.
+
+Renumbering of 2026-12-23 (fourth): origin/main published other decisions under ADR-0345 to ADR-0390; the eleven local records ADR-0345 to ADR-0355 (typed reveal of the dialogue box, projection of a world point onto its view, dialogue box anchored on a world point, dialogue box animations, screen input policy, skinned mesh texture flipbooks and their data format, bone attachments, child entities on a bone attachment, timed cutscene path) became ADR-0391 to ADR-0401, in the same order (each number plus 46), when origin/main was merged. Every citation written on the local side follows, and the citations of the origin/main records are unchanged. A record still written on an unmerged branch under ADR-0345 or a later number follows the same shift of 46. In the same merge, the MGUI record of the text block that draws a whole number of characters and a fixed space, cited as MGUI ADR-0047 on the local side, is MGUI ADR-0050.
+
 Renumbering of 2026-12-23 (fifth): origin/main published other decisions under ADR-0395, ADR-0396, ADR-0397 and ADR-0403 (declared attach points, effect anchor axes and mesh position tracks, HDR colours for effect meshes and particles, GetYawPitchRoll as the inverse of CreateFromYawPitchRoll); the four local records ADR-0395 (any screen can suspend the navigation), ADR-0396 (texture region flipbook frames by UV redirection), ADR-0397 (texture flipbooks advance in seconds) and ADR-0403 (a static sprite can face the camera) became ADR-0414, ADR-0415, ADR-0416 and ADR-0417 when origin/main was merged. Every citation written on the local side follows, and the citations of the origin/main records are unchanged. The other local records keep their numbers; ADR-0406, ADR-0407 and ADR-0413 stay reserved for unmerged branches.
+
+Renumbering of 2026-12-24: origin/main published other decisions under ADR-0391 to ADR-0394, ADR-0398 to ADR-0400 and ADR-0404 to ADR-0407. The two local notes of 2026-12-23 just above, labelled fourth and fifth like two notes of origin/main, are those of the local side. The nine local records ADR-0391 to ADR-0394 (typed reveal of the dialogue box, projection of a world point onto its view, dialogue box anchored on a world point, dialogue box animations), ADR-0398 to ADR-0400 (skinned mesh texture flipbook data format, bone attachments, child entities on a bone attachment), ADR-0404 (world orientation of a scene component) and ADR-0405 (a screen leaving the stack during its update) became ADR-0421 to ADR-0429, in the same order, when origin/main was merged. Every citation written on the local side follows, and the citations of the origin/main records are unchanged. ADR-0413 and ADR-0418 to ADR-0420 stay reserved for unmerged branches; the two records written on an unmerged branch as ADR-0406 and ADR-0407 take ADR-0430 and ADR-0431. In the same merge, the MGUI record of the text block that draws a whole number of characters and a fixed space, MGUI ADR-0050 on the local side, is MGUI ADR-0052.

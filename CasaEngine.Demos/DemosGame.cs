@@ -248,6 +248,11 @@ public class DemosGame : CasaEngineGame
         AddDemo(new EffectAssetDemo(), ThemeRendering);
         AddDemo(new BackgroundLayerDemo(), ThemeRendering);
         // Registered last for the same reason; the main screen shows it in its theme.
+        AddDemo(new SplineDemo(), ThemeSceneAndViews);
+        AddDemo(new ScreenEffectCoverageDemo(), ThemeEngineValidation);
+        // Registered last for the same reason; the main screen shows it in its theme.
+        AddDemo(new CameraOccluderDemo(), ThemeRendering);
+        // Registered last for the same reason; the main screen shows it in its theme.
         AddDemo(new TextureFlipbookBoneAttachmentDemo(), ThemeAnimation);
         // Registered last for the same reason; the main screen shows it in its theme.
         AddDemo(new WorldDialogueDemo(), ThemeUI);

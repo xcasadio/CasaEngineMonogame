@@ -1,12 +1,12 @@
 # Data-driven screens
 
 > **Status:** Implemented
-> **Verified against:** `1b3c049a7`; screens written in code against `8a4877614`
+> **Verified against:** `1b3c049a7`; screens written in code against `8a4877614`; the timed screens of a cutscene in seconds (ADR-0392) against `5a4351c74`
 > **Verification:** manual check missing
 > **Summary:** How a project with no gameplay DLL opens XAML screens, wires buttons to data-declared command actions, navigates with a UI input mapping, fades, animates its elements, plays named animation trees, starts commands on inputs, plays videos and chains timed screens from a startup cutscene.
 > **Code:** `CasaEngine/Framework/UI/DataDrivenScreen.cs`, `CasaEngine/Framework/UI/MGUI/UIScreenAsset.cs`, `CasaEngine/Framework/UI/UINavigationInput.cs`, `CasaEngine/Framework/UI/IUIScreenInputPolicy.cs`, `GameManager.OpenFirstScreen`
 
-The system as a whole (stack, bases, world UI, scaling) is in [UI screens](ui-screens.md); this page is the data-driven part. A project with no gameplay DLL can open a XAML screen, wire its buttons to actions and change world from its data alone. The decisions are ADR-0078, ADR-0079, ADR-0080, ADR-0081, ADR-0082, ADR-0334, ADR-0335, ADR-0336, ADR-0337, ADR-0338, ADR-0414 and ADR-0405. `Projects/SampleProject` is the working example, and `Projects/PixelUiSample` adds a design resolution, a bitmap font, its own keys, a screen fade, a subtractive image, a fade when a screen opens, choices that fade and slide in after it, a marker on the focused button hidden during waits, several inputs per action and a title that navigates up and down only.
+The system as a whole (stack, bases, world UI, scaling) is in [UI screens](ui-screens.md); this page is the data-driven part. A project with no gameplay DLL can open a XAML screen, wire its buttons to actions and change world from its data alone. The decisions are ADR-0078, ADR-0079, ADR-0080, ADR-0081, ADR-0082, ADR-0334, ADR-0335, ADR-0336, ADR-0337, ADR-0338, ADR-0414 and ADR-0429. `Projects/SampleProject` is the working example, and `Projects/PixelUiSample` adds a design resolution, a bitmap font, its own keys, a screen fade, a subtractive image, a fade when a screen opens, choices that fade and slide in after it, a marker on the focused button hidden during waits, several inputs per action and a title that navigates up and down only.
 
 A project with a DLL keeps every existing path: a `XamlUIScreenBase` subclass reads none of the fields below. `FirstScreenName` applies to every project, though: a value left in a project with a DLL opens that screen, and one that names no screen stops the game when the first world loads.
 
@@ -93,12 +93,16 @@ A command runs its actions in order, on the `Update` that follows the click or t
 }
 ```
 
-`fade_screen` drives the service described in [screen-effects.md](screen-effects.md). All its fields are required, and none has a default:
+`fade_screen` drives the service described in [screen-effects.md](screen-effects.md). All its fields but `sort_order` are required, and none has a default:
 
 - `layer`: `AboveUI` darkens the UI with the world, `BelowUI` leaves the UI on top.
 - `blend_mode`: `Opaque`, `AlphaBlend`, `Additive` or `Subtractive`.
 - `from`, `to`: `[r, g, b]` or `[r, g, b, a]`, whole numbers from 0 to 255. Without the fourth value the alpha is 255. A subtractive fade to black goes from `[0, 0, 0]`, which changes nothing on screen, to `[255, 255, 255]`. An alpha fade goes from `[0, 0, 0, 0]` to `[0, 0, 0, 255]` with `AlphaBlend`.
 - `duration_seconds`: zero or more. Zero applies `to` at once, and a `wait_fade` after it does not wait.
+
+One field is optional:
+
+- `sort_order`: a whole number, the order of the fade among the screen-space layers of the view (ADR-0391): a higher order draws later, above. The scene's 2D layer is at 200 and the interface at 1000 by default, so `300` puts the fade above the 2D layer and under the interface, and `1500` above the interface. With `sort_order` the fade is a screen-space layer under any camera, whatever `layer`. Without it the order follows from `layer`, as before, and a fade without the key clears the order an earlier fade gave. See [screen-effects.md](screen-effects.md).
 
 `wait_fade` waits for any fade of the service, not only the one of its own list. With no fade running it goes straight on.
 
@@ -488,7 +492,7 @@ Animations advance with the MGUI animation clock, fed with the elapsed time of e
 
 ## Timed screens from a cutscene
 
-A world can start a cutscene when it loads, and a cutscene can open a screen, wait a number of frames, fade the screen over a number of frames and change world, so a project with no gameplay DLL can chain timed screens from data. The decision is ADR-0088. `Projects/TimedScreenSample` is the working example: three worlds in a loop, each starting a cutscene that opens its screen, fades in, waits, fades out and loads the next world. Its cutscenes are written in seconds, with `Wait` and the explicit form of `FadeScreen` ([ADR-0340](../decisions/0340-cutscene-screen-fades-in-seconds-match-frame-fades.md), [screen-effects.md](screen-effects.md) §5.0); the frame-counted actions below remain available.
+A world can start a cutscene when it loads, and a cutscene can open a screen, wait, fade the screen and change world, so a project with no gameplay DLL can chain timed screens from data. The decision is ADR-0088. `Projects/TimedScreenSample` is the working example: three worlds in a loop, each starting a cutscene that opens its screen, fades in, waits, fades out and loads the next world. Its cutscenes are version 2 files written in seconds, with `Wait` and the explicit form of `FadeScreen` ([ADR-0340](../decisions/0340-cutscene-screen-fades-in-seconds-match-frame-fades.md), [screen-effects.md](screen-effects.md) §5.0). The frame-counted actions that ADR-0088 added are removed ([ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md)).
 
 ### The startup cutscene of a world
 
@@ -507,44 +511,40 @@ The optional `.world` key `startup_cutscene_asset_id` holds the id of a `.cutsce
 
 ### Actions
 
-Four actions join `Wait`, `FadeScreen` and the others in a `.cutscene`. Every field below is required. A field that is missing or malformed is a validation error that names the action and the field, and a cutscene with a validation error does not play.
+Two actions, `OpenScreen` and `ChangeWorld`, join `Wait`, the explicit `FadeScreen` and the others in a `.cutscene`. Every field of those two is required. A field that is missing or malformed is a validation error that names the action and the field, and a cutscene with a validation error does not play.
 
-> **Deprecated** ([ADR-0341](../decisions/0341-frame-counted-cutscene-and-fade-apis-are-deprecated.md)): `WaitFrames` and `FadeScreenFrames` still load and play, with a validation warning, but a frame has no fixed duration. New content uses `Wait` in seconds and the explicit form of `FadeScreen` (ADR-0340); the migration note is in [screen-effects.md](screen-effects.md) §5.0.2. `Projects/TimedScreenSample` uses the actions in seconds.
+> **Removed** ([ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md)): `WaitFrames` and `FadeScreenFrames` counted frames, which have no fixed duration. A version 1 file that uses them is upgraded on load to a `Wait` and an explicit `FadeScreen` of N / 60 seconds, or N / `frames_per_second` when the file declares that rate ([screen-effects.md](screen-effects.md) §5.0.2); in a version 2 file they are unknown types. At 60 frames per second, the `WaitFrames` of 90 frames and the `FadeScreenFrames` of 30 frames that this section showed are:
 
 ```json
-{ "type": "WaitFrames", "frames": 90 }
-{ "type": "FadeScreenFrames", "from": [0, 0, 0, 255], "to": [0, 0, 0, 0], "frames": 30, "layer": "AboveUI", "blend_mode": "AlphaBlend" }
+{ "type": "Wait", "seconds": 1.5 }
+{ "type": "FadeScreen", "from": [0, 0, 0, 255], "to": [0, 0, 0, 0], "duration_seconds": 0.5, "layer": "AboveUI", "blend_mode": "AlphaBlend" }
 { "type": "OpenScreen", "target": "FirstScreen" }
 { "type": "ChangeWorld", "target": "SecondWorld.world" }
 ```
 
 | `type` | Fields | Fails validation when |
 |---|---|---|
-| `WaitFrames` | `frames` | `frames` is missing, not an integer or negative |
-| `FadeScreenFrames` | `from`, `to`, `frames`, `layer`, `blend_mode`; optional wipe: `wipe_edge`, `wipe_from`, `wipe_to` | `wipe_edge` is not an exact name of `ScreenWipeEdge` (`Left`, `Right`, `Top`, `Bottom`), `wipe_from` or `wipe_to` is not a number from 0 to 1, one of them is missing while `wipe_edge` is given, or one is given without `wipe_edge`; a colour is not `[r, g, b]` or `[r, g, b, a]` of integers from 0 to 255, `layer` or `blend_mode` is not an exact name of `ScreenEffectLayer` (`BelowUI`, `AboveUI`) or `SpriteBlendMode` (`Opaque`, `AlphaBlend`, `Additive`, `Subtractive`), or `frames` is missing, not an integer or negative |
 | `OpenScreen` | `target`: a screen asset name or id | `target` is missing, empty, blank or not text |
 | `ChangeWorld` | `target`: a world file name, as written in the catalogue | `target` is missing, empty, blank or not text |
 
-Without the fourth value a colour has an alpha of 255, like the `fade_screen` of a screen.
+The fields and rules of `Wait` and of the explicit `FadeScreen` are in [cutscene_commandes_sequentielles_async_coroutine.md](cutscene_commandes_sequentielles_async_coroutine.md#actions) and [screen-effects.md](screen-effects.md) §5.0. Without the fourth value a colour of `FadeScreen` has an alpha of 255, like the `fade_screen` of a screen.
 
 At run time:
 
 - `OpenScreen` pushes the data-driven screen on the active UI view, like `FirstScreenName`, and leaves the open-once rule of `FirstScreenName` alone. Under external view management, in the editor, it opens nothing, logs it and completes.
 - `OpenScreen` fails the play when the project has no such screen, when no active view hosts a UI, or when the world has no game. `ChangeWorld` fails the play when the project has no such world, or when the world has no game. The reason is logged once as an error, the director's state becomes `Failed`, and `Ended` is raised.
 - `ChangeWorld` requests the world with `GameManager.SetWorldToLoad` and completes at once. The world changes at the next `UpdateWorld`. If the cutscene still plays then, clearing the old world stops it and `Ended` is raised with `Stopped`. It has no guard for the editor's simulation.
-- `FadeScreenFrames` completes at once when the game has no screen effect service.
-- With `wipe_edge`, `FadeScreenFrames` is a wipe ([ADR-0172](../decisions/0172-a-frame-fade-can-sweep-the-screen-from-an-edge.md)): the overlay covers only a band of the view that touches that edge, `wipe_from` of the view at frame 0 and `wipe_to` on the last frame, interpolated by k/N like the colour. A band of 0 draws nothing. For instance `"wipe_edge": "Left", "wipe_from": 0, "wipe_to": 1` with an opaque black covers the view from the left over N frames, and `"wipe_from": 1, "wipe_to": 0` uncovers it towards the left. Without `wipe_edge` the overlay covers the whole view. The next `FadeScreen`, `FadeScreenFrames` without a wipe or `fade_screen` covers the whole view again.
+- `FadeScreen` completes at once when the game has no screen effect service.
+- With `wipe_edge`, the explicit `FadeScreen` is a wipe ([ADR-0172](../decisions/0172-a-frame-fade-can-sweep-the-screen-from-an-edge.md), in seconds since [ADR-0340](../decisions/0340-cutscene-screen-fades-in-seconds-match-frame-fades.md)): the overlay covers only a band of the view that touches that edge, `wipe_from` of the view at the start and `wipe_to` at the end, ramped with the colour. A band of 0 draws nothing. For instance `"wipe_edge": "Left", "wipe_from": 0, "wipe_to": 1` with an opaque black covers the view from the left over `duration_seconds`, and `"wipe_from": 1, "wipe_to": 0` uncovers it towards the left. Without `wipe_edge` the overlay covers the whole view. The next `FadeScreen` without a wipe or `fade_screen` covers the whole view again.
 
 ### Timing
 
-A frame is one game update (`Game.Update`): the world update, then the components. The frame-counted actions ignore the elapsed time and `TimeScale`. On a display that runs more updates per second, they last less in seconds: that is the intent, and the count is what stays exact.
+A game update (`Game.Update`) is the world update, then the components. Durations are in seconds of the scaled game time: `Wait` adds the deltas in `double` and ends within 10⁻⁶ s, and so does the ramp of the screen effect service ([ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md)). For an action reached at update U, at a fixed step of 1/60 s (166 667 ticks, or a delta of the `float` 1/60), with a duration of N / 60 seconds (`CutsceneSecondsEquivalenceTests`):
 
-For an action reached at update U, with N frames:
+- `Wait`: the next action runs at U+N. With 0 seconds it runs at U.
+- The explicit `FadeScreen`: the action sets `layer` and starts the ramp during update U, unlike the colour-only form, which starts one update later and does not set the layer. The ramp is over after update U+N-1, and the next action runs at U+N, as the removed `FadeScreenFrames` N did; its alpha is within one 8-bit step of the old frame ramp at every update. With 0 seconds the target is set at once and the next action runs at U.
 
-- `WaitFrames`: the next action runs at U+N. With N = 0 it runs at U.
-- `FadeScreenFrames`: the action sets `layer` and starts the ramp during update U, unlike `FadeScreen`, which starts one update later and does not set the layer. For k from 1 to N, the value drawn at U+k-1 is `Lerp(from, to, k/N)`, rounded like the ramp in seconds. `from` is frame 0 and is never drawn. The target is drawn exactly from U+N-1, and the next action runs at U+N. With N = 0 the target is set at once and the next action runs at U.
-
-The service behind it is `ScreenEffectService.StartFadeFrames`, which advances one step per `Update` call whatever the elapsed time. `StartFade`, `SetOverlay` and `Clear` cancel it. The service belongs to the game, not to the world, so an overlay left by a fade outlives `ChangeWorld`, as for the `fade_screen` of a screen: a fade to black before a world change stays black in the next world until something changes it. Each cutscene of the sample starts with a `FadeScreen` of 0 seconds, in the explicit form, that sets the overlay.
+The service behind it is `ScreenEffectService.StartFade`, advanced by its `Update` with the elapsed time. `SetOverlay`, `Clear` and another `StartFade` cancel the ramp. The service belongs to the game, not to the world, so an overlay left by a fade outlives `ChangeWorld`, as for the `fade_screen` of a screen: a fade to black before a world change stays black in the next world until something changes it. Each cutscene of the sample starts with a `FadeScreen` of 0 seconds, in the explicit form, that sets the overlay.
 
 A screen opened by `OpenScreen` is pushed during `UpdateWorld`, after the UI views have updated. The UI views have already updated on that frame, so from the code its first `Update` comes on the next frame. When its window is first drawn is not stated: ADR-0082 measured `open_screen` as drawn from the next frame, before ADR-0312 moved the layout to `UIRoot.Draw`, and nothing was measured for `OpenScreen` (see [Limits](#limits)). Question: is the window of a screen opened by `OpenScreen` drawn on the frame of the push or on the next one?
 
@@ -708,8 +708,8 @@ A project's mapping stops the game at one of two moments. While the game initial
 - A window's exit effect does not show: the window is removed at once.
 - Measured before ADR-0312 (see the reserve below), a window opened by `open_screen` was first drawn on the next frame: the action runs after that frame's `Desktop.Update`, a window with no layout draws nothing, and the next `Desktop.Update` lays it out. A fade of its `on_open_command` already draws on the frame of the action. Measured in the Launcher on both kinds of step, on frames with one `Update`. A second `Update` before that frame's `Draw` would lay the window out first, which comes from reading the code and has not been run.
   > **Unverified:** Launcher measurements on both kinds of step (ADR-0082, 2026-11-01) were not repeated; the second-`Update` case comes from reading the code and was never run. These measurements predate ADR-0312 (2026-12-12): `UIRoot.Draw` now calls `MGDesktop.ValidateLayout()` before `Desktop.Draw()`, and its summary says it lays out every window whose layout is invalid. From the code, a window opened by an action in the `Update` of a frame could therefore be laid out and drawn on that frame. No measurement after ADR-0312 exists. Question: is a window opened by `open_screen` first drawn on the frame of the action or on the next one?
-- `open_screen` and `close_screen` in one list, in either order, leave one frame with neither window, as measured before ADR-0312 (see the reserve below): the closing window is gone and the new one is not drawn yet. With no other screen on the stack, that frame holds the world and any overlay. Windows of screens below it still draw, read in the code and not run. The new screen gets its first `Update` on that frame, in either order: a screen leaving the stack during the loop of `ScreenStack.Update` skips no other screen (ADR-0405, `ScreenStackUpdateTests`). Its `on_open_command` has started at load, so a fade that starts opaque covers that frame: with a `Subtractive` fade from 255, no pixel of it was above 8 on any channel. Measured in the Launcher: the windows and the fade values on both kinds of step, the pixels under a fixed step (ADR-0082).
-  > **Unverified:** the windows, fade values and pixels (no channel above 8) are Launcher measurements not repeated, made before ADR-0405 and, as above, before ADR-0312; the cases with windows of screens below come from reading the code and were never run. Question: after ADR-0312, which windows are drawn on the frame where `open_screen` and `close_screen` run in one list?
+- `open_screen` and `close_screen` in one list, in either order, leave one frame with neither window, as measured before ADR-0312 (see the reserve below): the closing window is gone and the new one is not drawn yet. With no other screen on the stack, that frame holds the world and any overlay. Windows of screens below it still draw, read in the code and not run. The new screen gets its first `Update` on that frame, in either order: a screen leaving the stack during the loop of `ScreenStack.Update` skips no other screen (ADR-0429, `ScreenStackUpdateTests`). Its `on_open_command` has started at load, so a fade that starts opaque covers that frame: with a `Subtractive` fade from 255, no pixel of it was above 8 on any channel. Measured in the Launcher: the windows and the fade values on both kinds of step, the pixels under a fixed step (ADR-0082).
+  > **Unverified:** the windows, fade values and pixels (no channel above 8) are Launcher measurements not repeated, made before ADR-0429 and, as above, before ADR-0312; the cases with windows of screens below come from reading the code and were never run. Question: after ADR-0312, which windows are drawn on the frame where `open_screen` and `close_screen` run in one list?
 - A screen with a button takes the keyboard from the game. Unless a control is hovered, MGUI's auto-focus gives the focus to its first navigable control at the first key press, or at once if the last input was a key, and `PlayerInput` then stops reading the keyboard. These screens are menus: do not use one with a button as a HUD over a playable world.
 - A keyboard press is ignored while the game window is inactive.
 - Gamepad input has not been tested on a real gamepad. Repeat was proved on injected states, and on a held key in the Launcher.

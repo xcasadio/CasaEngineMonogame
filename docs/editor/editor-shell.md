@@ -122,7 +122,7 @@ Not observed in the editor: no remote command opens this panel, and the preferen
 | New Project | Opens the project launcher on the recent list (same as Open Project, D12). |
 | Open Project | Opens the project launcher. |
 | Save | Saves the project (see Saving). |
-| Build Scripts | Rebuilds the gameplay scripts of the project and reloads them. Refused during Play: the log gets "Stop the play session before rebuilding the gameplay scripts." |
+| Build Scripts | Rebuilds the gameplay scripts and the plugins of the project and reloads them. Refused during Play: the log gets "Stop the play session before rebuilding the gameplay scripts." |
 | Exit | Closes the editor, after the question "Quit" if documents or the world are modified. The window close button does the same. |
 
 ### Edit menu
@@ -144,6 +144,7 @@ Duplicate, Cut, Copy and Paste are never greyed, and they do nothing when no scr
 |---|---|
 | Audio | Docks the Audio panel, or brings it to the front. |
 | Editor Preferences | Docks the Editor Preferences panel, or brings it to the front. |
+| One entry per plugin panel | Docks the panel, or brings it to the front. Present when the plugins of the project add panels ([editor-plugins.md](editor-plugins.md)). |
 | Save Layout | Writes the current layout (see Saved layouts). |
 | Load Layout | Reads the saved layout back. |
 | Reset Layout | Puts back the default layout. |
@@ -153,6 +154,7 @@ Duplicate, Cut, Copy and Paste are never greyed, and they do nothing when no scr
 | Entry | What it does |
 |---|---|
 | Remote Control (check box) | Checked while the remote-control server runs. Checking it starts the server, unchecking it stops it. Off by default. See [editor-remote-control.md](editor-remote-control.md). |
+| One submenu per plugin | The commands that the plugin adds ([editor-plugins.md](editor-plugins.md)). |
 
 ### Help menu
 
@@ -191,7 +193,7 @@ The global shortcuts are read in `GameEditor.Update`.
 
 ## Saving
 
-Ctrl+S and File > Save run the same code (`GameEditor.SaveCurrentProject`).
+Ctrl+S and File > Save run the same code (`GameEditor.RequestSaveProject`, which asks before overwriting a UI screen that another program changed, then calls `SaveCurrentProject`).
 
 - Refused during Play: the Logs panel gets "Play mode is active: stop the play session before saving the project." and nothing is written.
 - Without a loaded project: "No project is currently loaded."
@@ -208,7 +210,6 @@ What the user must know about failures:
 
 A document with unsaved changes shows " *" at the end of its tab title. Closing it, quitting, opening another project and opening another world ask "Save / Don't Save / Cancel". The questions, their texts and the documents that ask are in [editor-message-boxes.md](editor-message-boxes.md).
 
-- Past 100 entries of history, undoing all the way back can mark a document as unmodified while it still holds its first change: no question is then asked on close, quit or project switch (D2).
 - Closing an Animation2D document keeps its history. The document reopened takes the old entries: Undo then acts on the closed panel, and the document can show as modified without a change (D3).
 - A document shown in a floating window or an auto-hide drawer does not get its " *" updated, and reopening it docks a second tab (D6).
 
@@ -247,7 +248,6 @@ The per-user preferences are written by the shell, not by the project: `%APPDATA
 Defects of [the review](../audits/retrodoc-review-editor-shell.md) that touch the gestures above:
 
 - **D1** "Project saved" is written even when a document failed. A write error during Save or Save Layout shows a message naming the file and leaves the editor open (the world stays modified after Save). Not tried here.
-- **D2** Beyond 100 history entries, undoing to the start marks a modified document as unmodified.
 - **D3** An Animation2D document keeps its history after it is closed.
 - **D6** The shell finds its panels only in the docked tree: the titles of floating and hidden documents are not updated and a second tab can be docked.
 - **D7** A reloaded layout shows "Panel unavailable" for seven kinds of documents.

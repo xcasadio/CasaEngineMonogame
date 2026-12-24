@@ -1,0 +1,13 @@
+{
+  "FormatVersion": 1,
+  "Id": "Sample.Spinner",
+  "DisplayName": "Spinner",
+  "Runtime": {
+    "Assembly": "Binaries/Runtime/Spinner.Runtime.dll",
+    "Csproj": "Source/Spinner.Runtime/Spinner.Runtime.csproj"
+  },
+  "Editor": {
+    "Assembly": "Binaries/Editor/Spinner.Editor.dll",
+    "Csproj": "Source/Spinner.Editor/Spinner.Editor.csproj"
+  }
+}

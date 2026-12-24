@@ -30,12 +30,13 @@ This page is the entry point. The detailed pages are [perspective-camera-compone
 - `PerspectiveCameraComponent`: vertical field of view (default 45 degrees, clamped 0.1 to pi - 0.1), picture offset and picture scale. See [perspective-camera-component.md](perspective-camera-component.md).
 - `Camera2dComponent`: `Zoom` and `PixelSnap`, orthographic. See [rendering-2d-3d-spaces.md](rendering-2d-3d-spaces.md).
 - Both: `NearPlane` and `FarPlane` (the depth range of the viewport), `SetPositionAndTarget(position, target)`, `OnScreenResized(width, height)`.
-- A camera that stops being active (`OnDisable`) tells its world. The game manager then moves the views that looked through it to the first active camera of the world (ADR-0260, [decision](../decisions/0260-a-view-keeps-an-active-camera.md)). It does this once, after the whole update, and logs one warning when the world has no active camera (the view keeps its camera).
+- A camera that stops being active (`OnDisable`) tells its world. The game manager then moves the views of the game (`GameManager.GameViews`) that looked through it to the first active camera of the world (ADR-0260, [decision](../decisions/0260-a-view-keeps-an-active-camera.md)). It does this once, after the whole update, and logs one warning when the world has no active camera (the view keeps its camera).
 - Behaviours: orbit, 2D follow, camera track. See [camera-behaviour-components.md](camera-behaviour-components.md). The viewport navigation of the editor (`ViewportCameraNavigation`) is shared with `ScriptArcBallCamera` (ADR-0089).
 
 ### Views and the view manager
 
 - Create a view with `new RenderView(world, camera, surface)` and `ViewManager.Add(view)`, or with `ViewManager.CreateView(ViewDefinition)`, which returns the `ViewId`. `TryGetView(id, out view)` finds it again.
+- `GameManager.GameViews` lists the views that show the game, in the order they were added: every view when the game owns its window, and never a view of the editor under a host. `GameManager.CreateGameView(ViewDefinition)` creates one more; the engine removes it at the next world, loaded or resumed. A game sets the look of its views each time a world is ready ([game-instance.md](game-instance.md)).
 - `Remove(view)` and `Clear()` unregister views. The first view added is the active view; `SetActive(view)` changes it. `InputCaptureView` (`CaptureInput`, `ReleaseInput`) sends all input to one view during a drag.
 - `ScreenToView(Point)` returns the topmost view under a screen point (the last added is tried first) and the point in view-local pixels. `ViewToWorldRay(view, localPoint)` returns a world ray through that point.
 - Events: `ViewAdded`, `ViewRemoved`, `ViewResized` (raised by a host), `ViewInvalidated`.

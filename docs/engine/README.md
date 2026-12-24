@@ -6,7 +6,7 @@ One line per document, grouped by theme. Each document starts with a header bloc
 
 - [overview.md](overview.md) — Implemented. First page for a game maker: what the repository holds, prerequisites, build and test commands, how to start the demos, a sample project and the editor, and a map from each system to its engine guide, editor guide and tutorial.
 - [core-concepts.md](core-concepts.md) — Implemented. Entry point to the engine guides: project, world, entity, component, asset and the update and draw loop, each with its type, birth, death, registration and the guide that details it.
-- [demos-and-samples.md](demos-and-samples.md) — Implemented. Catalogue of the 46 demos of CasaEngine.Demos and the 23 projects of Projects/, how to start each, and the guide that explains what it shows.
+- [demos-and-samples.md](demos-and-samples.md) — Implemented. Catalogue of the 60 demos of CasaEngine.Demos and the 23 projects of Projects/, how to start each, and the guide that explains what it shows.
 
 ## Animation
 
@@ -28,6 +28,7 @@ One line per document, grouped by theme. Each document starts with a header bloc
 
 <!-- docs-restructure: T4.2 -->
 
+- [camera-occluders.md](camera-occluders.md) — Implemented. `CameraOccluderComponent`: marked scenery gives way, per view, when it crosses the segment from the eye to the aimed point or touches the camera volume; hidden with its shadow kept, or faded by a screen-door dither in seconds (ADR-0394).
 - [lens-flare-component.md](lens-flare-component.md) — Implemented. `LensFlareComponent` and `LensFlareRendererComponent`: a flare of sprites on the line from a source to the centre of the view, drawn additively after the tone curve, optionally occluded by GPU occlusion queries with a fade; serialization keys and the lens flare demo (ADR-0261, ADR-0262).
 - [materials-workflow.md](materials-workflow.md) — Implemented. How a `.material` asset becomes a drawn material: authoring types, compilation, render-state and shader resolution, per-object overrides, hot reload, and the `MaterialDemo` check.
 - [materials-sources-of-truth.md](materials-sources-of-truth.md) — Implemented. Map of which type is the authoritative source for each piece of material and shader information (schema, values, render state, features, shader id, textures, hot reload scope), with the overlaps that remain.
@@ -160,5 +161,8 @@ One line per document, grouped by theme. Each document starts with a header bloc
 - [casaengine-mgui-backend-extensibility.md](casaengine-mgui-backend-extensibility.md) — Partial. The layering of the CasaEngine-owned MonoGame UI backend: runtime, draw transaction, swappable shape renderer (optional Apos.Shapes), clip executors, explicit surface targets, asset adapters and the editor vector …
 - [casaengine-mgui-backend-extensibility-design-notes.md](casaengine-mgui-backend-extensibility-design-notes.md) — Design only. Validation and acceptance items of the extensible UI backend that no code supports: an editor vector overlay sample on the viewport focus overlay, and vector overlays without `IUIDrawContext`.
 - [application-and-game-loop.md](application-and-game-loop.md) — Implemented. How a game starts, the project file and its keys, one frame of `CasaEngineGame`, loading, replacing, sleeping and resuming a world with `GameManager`, the execution policies, the gameplay DLL and its plugin, and the journal.
+- [game-instance.md](game-instance.md) — Implemented. The object of a game that lives across worlds: `GameInstanceClass`, the order of its calls, the views, controllers and screens it uses, display settings and exit under a host, the rule on static fields (ADR-0399). The editor does not start it yet.
+- [project-plugins.md](project-plugins.md) — Implemented. The code of a project in plugins: the `.casaplugin` manifest, the `Plugins` key, the loading order, typed data and asset loaders, the errors, and what a shipped game leaves out (ADR-0406).
 - [assets.md](assets.md) — Implemented. Entry point of the asset system: the catalog file `AssetInfos.json` and `AssetCatalog`, the id and the name of an asset, loading by type through counted handles, the asset types and their file extensions, the JSON conventions and readers, the `.texture` asset, and the errors a game meets when an asset does not load.
+- [splines.md](splines.md) — Implemented. 3D curves: control points, three interpolations, constant speed, named channels, ranges and markers, the `.spline` asset, `SplineComponent`, and edits with a revision and a session.
 - [ui-screens.md](ui-screens.md) — Implemented. Per-view UI screens: the screen stack, the screen bases, the MGUI backend frame order and world-space UI.

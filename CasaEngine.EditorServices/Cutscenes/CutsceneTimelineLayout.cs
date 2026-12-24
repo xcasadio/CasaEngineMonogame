@@ -130,7 +130,7 @@ public sealed class CutsceneTimelineItem
     /// <summary>The full summary of the action (<see cref="CutsceneActionSummary"/>), shown in the tooltip.</summary>
     public string Summary { get; internal init; }
 
-    /// <summary>True when the duration is a guess (frames converted at 60 per second, or an unmeasured duration).</summary>
+    /// <summary>True when the duration is a guess: an unmeasured duration.</summary>
     public bool IsEstimated { get; internal set; }
 
     /// <summary>True when the duration comes from a play.</summary>

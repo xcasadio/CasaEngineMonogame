@@ -1,0 +1,114 @@
+{
+  "id": "c2a4b0de-6a0f-4a55-8a0b-5f1f0e2c7d31",
+  "name": "demo",
+  "interpolation": "catmull_rom",
+  "closed": true,
+  "points": [
+    {
+      "position": {
+        "x": -9.0,
+        "y": 1.0,
+        "z": 5.0
+      }
+    },
+    {
+      "position": {
+        "x": -9.0,
+        "y": 2.0,
+        "z": -5.0
+      }
+    },
+    {
+      "position": {
+        "x": 0.0,
+        "y": 4.5,
+        "z": -7.0
+      }
+    },
+    {
+      "position": {
+        "x": 3.0,
+        "y": 1.5,
+        "z": -2.5
+      }
+    },
+    {
+      "position": {
+        "x": 5.0,
+        "y": 1.0,
+        "z": -4.5
+      }
+    },
+    {
+      "position": {
+        "x": 10.0,
+        "y": 2.0,
+        "z": -1.0
+      }
+    },
+    {
+      "position": {
+        "x": 8.0,
+        "y": 1.0,
+        "z": 6.0
+      }
+    },
+    {
+      "position": {
+        "x": -1.0,
+        "y": 0.5,
+        "z": 4.0
+      }
+    }
+  ],
+  "channels": [
+    {
+      "name": "size",
+      "default": 0.8,
+      "interpolation": "linear",
+      "values": [
+        0.8,
+        0.8,
+        1.4,
+        0.6,
+        0.4,
+        0.6,
+        1.1,
+        0.8
+      ]
+    }
+  ],
+  "ranges": [
+    {
+      "name": "covered",
+      "start": {
+        "segment": 1,
+        "t": 0.25
+      },
+      "end": {
+        "segment": 2,
+        "t": 0.75
+      }
+    }
+  ],
+  "markers": [
+    {
+      "name": "sign",
+      "position": {
+        "x": -4.0,
+        "y": 1.0,
+        "z": -1.0
+      },
+      "value": 0.8
+    },
+    {
+      "name": "sign",
+      "position": {
+        "x": 5.5,
+        "y": 2.5,
+        "z": 1.5
+      },
+      "value": 0.5
+    }
+  ]
+}

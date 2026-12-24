@@ -13,6 +13,12 @@ public interface IEditorPlaySessionController
     /// </summary>
     bool StartSession();
 
+    /// <summary>
+    /// Starts the play session with the options chosen for it. A controller that knows only the open world keeps this
+    /// implementation, which starts it whatever the options.
+    /// </summary>
+    bool StartSession(EditorPlayOptions options) => StartSession();
+
     void StopSession();
 
     void SetPaused(bool paused);

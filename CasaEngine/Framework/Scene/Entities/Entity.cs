@@ -69,7 +69,7 @@ public class Entity : ObjectBase
 
     /// <summary>
     /// The name of a <see cref="BoneAttachmentComponent"/> of the parent entity that places this entity instead of the root of
-    /// the parent (ADR-0400); null or empty (the default) keeps the root of the parent. Resolved when the entity is initialized
+    /// the parent (ADR-0427); null or empty (the default) keeps the root of the parent. Resolved when the entity is initialized
     /// with its world, which fails when the parent has no bone attachment of that name. Read from <c>parent_attachment</c>.
     /// </summary>
     public string ParentAttachmentName
@@ -99,6 +99,12 @@ public class Entity : ObjectBase
     internal IReadOnlyList<Entity> ChildList => _children;
 
     internal IReadOnlyList<EntityComponent> ComponentList => _components;
+
+    /// <summary>
+    /// The active camera occluder of this entity (ADR-0394), held by the camera occluder system while the marker is active;
+    /// the meshes of the entity read it when they draw. Null when the entity has none.
+    /// </summary>
+    internal CameraOccluderComponent CameraOccluder { get; set; }
 
     public EntityPolicyState Policies { get; private set; } = new();
 
@@ -471,7 +477,7 @@ public class Entity : ObjectBase
 
     /// <summary>
     /// Finds the bone attachment named <see cref="ParentAttachmentName"/> in the parent entity (its root component tree, then its
-    /// other components and their trees), ADR-0400. Throws when the name is set and nothing matches.
+    /// other components and their trees), ADR-0427. Throws when the name is set and nothing matches.
     /// </summary>
     private void ResolveParentAttachment()
     {

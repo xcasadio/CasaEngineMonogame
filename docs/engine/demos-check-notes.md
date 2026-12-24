@@ -551,12 +551,12 @@ left of the texture; three faces are stored side by side in the first row (eyes 
 vertex reads a white texel. Its asset is `flipbook_character.model`; both are listed in `AssetInfos.json` and
 `Content.mgcb`.
 
-- Each character plays a blink flipbook on the face region (ADR-0415, ADR-0416 and ADR-0398): half closed, closed, half closed, then
+- Each character plays a blink flipbook on the face region (ADR-0415, ADR-0416 and ADR-0425): half closed, closed, half closed, then
   open, held for a wait drawn between 0.8 and 2.5 seconds by the component (seeds 1 and 2). The right character starts
   its flipbook 0.8 seconds later.
 - The left character loops `Poses`. Its right hand is a `BoneAttachmentComponent` that follows the position of `HandR`
   only, with a yellow bar under it. Its left hand is an attachment that follows the whole of `HandL`, and a child entity,
-  a small copy of the character playing `Sway`, names it with `parent_attachment` (ADR-0399, ADR-0400).
+  a small copy of the character playing `Sway`, names it with `parent_attachment` (ADR-0426, ADR-0427).
 - The left character turns on itself (0.6 radian per second). A third attachment on `HandR` takes its rotation and scale in
   world space (`AbsoluteRotation`, `AbsoluteScale`, ADR-0402), and a child entity names it: its root is a
   `StaticSpriteComponent` (`TileSets\player_100.sprite`, scale 0.025) drawn facing the camera (`FaceCamera`, ADR-0417),
@@ -601,6 +601,33 @@ remove the glass sphere and the skinned character; `CASAENGINE_PBR_DEMO_CLEARCOA
 when the demo logs the generation counter of the IBL cache. `CASAENGINE_THEN_DEMO=<title>` (and
 `CASAENGINE_THEN_DEMO_FRAME`, default 120) makes the game switch to another demo after that many updates of the first
 one, to check that leaving a demo leaves nothing behind.
+
+## Camera occluder demo
+
+Launch it with `CASAENGINE_START_DEMO="Camera occluder demo"`, from `CasaEngine.Demos/`. A cutscene camera (near plane 0.1)
+rises at x = 0 from under a high beam to above it, 0.15 behind the face of the beam that looks at it, while a `CameraShot`
+focus holds the chest of an idle character: a cut to the start eye, a 1 s hold, a linear rise of 4 s, a 1 s hold, then the
+play starts again after 1 s. The high beam (magenta, a colour no other surface uses), a low beam beside the path and a ring
+between the eye and the character carry a `CameraOccluderComponent` ([camera-occluders.md](camera-occluders.md), ADR-0394);
+the high beam has a `camera_radius` of 0.1.
+
+- M (`CameraOccluder.Mode`) cycles the modes: no marker, hidden by boxes, hidden by triangles, dithered by triangles (response
+  `Dither`, fade times of 0.5 s set by the demo, longer than the defaults to be seen). B (`CameraOccluder.Debug`) turns
+  the debug drawing on and off (`World.DisplayCameraOccluders`). Space restarts the rise.
+- Harness variables: `CASAENGINE_CAMERA_OCCLUDER_DEMO_MODE` (`None`, `HideBounds`, `HideTriangles`, `Dither`; `HideTriangles` by default),
+  `CASAENGINE_CAMERA_OCCLUDER_DEMO_TIME` (seconds, invariant culture: the cutscene is stepped to that time once and stays
+  there, for a capture), `CASAENGINE_CAMERA_OCCLUDER_DEMO_DEBUG=1` (debug drawing on). Captures with
+  `CASAENGINE_CAPTURE_SCREENSHOT_PATH` and `CASAENGINE_CAPTURE_SCREENSHOT_DELAY_MS`, without synthetic input.
+- The overlay gives the mode, the cutscene time, the eye, its distance to the high beam, the near plane, and the counters of
+  the last view (markers tested, triangles tested, markers hidden, markers fading) and the visibility of the high beam for the
+  demo camera (`CameraOccluderSystem.GetVisibility`).
+- Check (frozen times, measured on 2026-12-23): without marker, at 2.7 s the magenta face covers about 99 % of the picture
+  and at 3.3 s the beam stands between the eye and the character (about 75 %). Hidden by triangles, the high beam is not seen
+  at 2.4, 2.7 and 3.3 s; with the debug drawing its box is red at 2.4 s (camera volume, with its `camera_radius`) and orange
+  at 3.3 s (segment); its shadow, a band on the ground behind the character, stays; the ring stays drawn, since the segment
+  passes through its hole; at 4.5 s the beam is back below the eye. Hidden by boxes, the ring gives way too (its box is
+  crossed) and keeps its shadow. The low beam, beside the path, is never hidden. The key light casts shadows (they are on in
+  this demo).
 
 ## Static shadow validation demo
 

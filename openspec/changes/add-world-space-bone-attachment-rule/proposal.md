@@ -2,7 +2,7 @@
 
 ## Why
 
-Un projet qui se sert du moteur doit tenir un objet à un os d'un personnage animé (un sprite dans une main) qui suit la **position** de l'os mais garde une rotation et une échelle définies dans le repère du monde : un sprite qui reste face à l'écran pendant que le personnage tourne, avec un décalage exprimé dans les axes du monde. L'attache d'os du moteur (ADR-0399, ADR-0400) ne le permet pas : même sans suivre la rotation ni l'échelle de l'os, elle garde toujours celles du modèle et de ses parents. Le seul recours est que le code de jeu annule à chaque image la rotation du personnage, ce qu'un moteur moderne ne demande pas.
+Un projet qui se sert du moteur doit tenir un objet à un os d'un personnage animé (un sprite dans une main) qui suit la **position** de l'os mais garde une rotation et une échelle définies dans le repère du monde : un sprite qui reste face à l'écran pendant que le personnage tourne, avec un décalage exprimé dans les axes du monde. L'attache d'os du moteur (ADR-0426, ADR-0427) ne le permet pas : même sans suivre la rotation ni l'échelle de l'os, elle garde toujours celles du modèle et de ses parents. Le seul recours est que le code de jeu annule à chaque image la rotation du personnage, ce qu'un moteur moderne ne demande pas.
 
 Faits vérifiés à `main` = `e4fa920bb` :
 

@@ -1,4 +1,5 @@
 using System.Text;
+using CasaEngine.EditorServices.ScreenEditor.Commands;
 using CasaEngine.EditorServices.ScreenEditor.DocumentModel;
 using CasaEngine.EditorServices.ScreenEditor.Session;
 using CasaEngine.EditorServices.ScreenEditor.Xaml;
@@ -415,6 +416,59 @@ public class UIScreenXamlLosslessRoundTripTests
         // declaration even though one is set on the XDocument, so a document with no source XAML text
         // never had one in its serialized output either. This documents that, rather than changing it.
         Assert.DoesNotContain("<?xml", xaml);
+    }
+
+    // ─────────────────────────────────────────────────────────────────────
+    //  A property with no value is absent, not an empty attribute
+    // ─────────────────────────────────────────────────────────────────────
+
+    [Fact]
+    public void UndoneFirstAssignment_SerializesByteIdenticalToTheOriginal()
+    {
+        const string xaml = "<Window xmlns=\"clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core\">\r\n  <TextBlock Text=\"Hello\" />\r\n</Window>\r\n";
+        var originalBytes = new UTF8Encoding(false).GetBytes(xaml);
+        using var fixture = ScreenFixture.Create(originalBytes);
+        var session = new UIScreenEditorSession();
+        session.Open(fixture.Asset, fixture.AssetPath);
+        var serializer = new UIScreenXamlSerializer();
+        var command = new SetPropertyCommand(session.Document!.Root!.Children[0], "Width", "120");
+
+        command.Execute();
+        Assert.Contains("Width=\"120\"", serializer.Serialize(session.Document));
+        command.Undo();
+
+        Assert.Equal(xaml, serializer.Serialize(session.Document));
+        session.MarkDirty();
+        session.Save();
+        Assert.Equal(originalBytes, File.ReadAllBytes(fixture.XamlPath));
+    }
+
+    [Fact]
+    public void UndoneFirstAssignment_OnANodeAddedInTheEditor_WritesNoAttribute()
+    {
+        var document = new UIScreenDocument();
+        var root = new UIScreenNode("Window");
+        document.SetRoot(root);
+        var added = new UIScreenNode("TextBlock");
+        root.AddChild(added);
+        var command = new SetPropertyCommand(added, "Width", "120");
+
+        command.Execute();
+        command.Undo();
+
+        Assert.DoesNotContain("Width", new UIScreenXamlSerializer().Serialize(document));
+    }
+
+    [Fact]
+    public void TypedEmptyString_IsStillWritten()
+    {
+        var document = new UIScreenDocument();
+        var root = new UIScreenNode("Window");
+        document.SetRoot(root);
+
+        new SetPropertyCommand(root, "TitleText", string.Empty).Execute();
+
+        Assert.Contains("TitleText=\"\"", new UIScreenXamlSerializer().Serialize(document));
     }
 
     // ─────────────────────────────────────────────────────────────────────

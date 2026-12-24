@@ -56,12 +56,27 @@ Examples:
 - Multi-property UI resize and drag interactions are grouped.
 - Content browser operations batch all impacted filesystem and asset-catalog changes into one command.
 
+### Interactive edits
+
+A handle dragged in the world viewport changes its document at every frame and has no entry until the button is released ([ADR-0398](../decisions/0398-viewport-component-handles.md)). Its owner declares it with `EditorHistoryService.BeginInteractiveEdit(IEditorInteractiveEdit)` and closes it with `EndInteractiveEdit` before it executes its command. At most one edit is open.
+
+While an edit is open:
+
+| What happens | Effect |
+|---|---|
+| `Undo`, `Redo`, remote `history.undo` and `history.redo` | the edit is cancelled, no entry is undone or redone |
+| `Execute`, `Clear`, `Remove`, `ClearAll` | the edit is cancelled, then the call goes on |
+| `IsSuspended` set to true (Play starts) | the edit is cancelled, then the history is suspended |
+
+`CancelInteractiveEdit` cancels it on purpose. Cancelling puts the starting content back and adds no entry. The remote commands then answer `done: false` with `cancelled_edit: true`. A command executed directly on an `EditorHistoryStack`, as the audio mixer panel does, does not go through this rule.
+
 ## Dirty State and Save
 
 Dirty tracking is revision-based at the history layer.
 
 - Saving a context marks the current revision as saved.
 - Saving does not clear the undo stack.
+- A stack keeps 100 entries (`EditorHistoryStack.DefaultCapacity`). Once the oldest ones are dropped, undoing all that remain gives the revision of the newest dropped entry, not the initial one: the document stays modified unless it was saved in that exact state (`EditorDirtyStateServiceTests`).
 - Closing a document or unloading a project may clear its stack.
 - Clearing a stack does not change whether its document is modified: a modified document stays modified until its next save (for example the World document across a script reload, which clears the World history and keeps the world's edits), an unmodified one stays unmodified. A flow that reloads a document from disk clears its stack and then marks it saved.
 
@@ -78,8 +93,8 @@ The content browser uses reversible file operations backed by:
 Key rules:
 
 - Delete is staged through editor trash instead of immediate irreversible removal.
-- Move and rename update the asset catalog together with filesystem paths, when the whole operation succeeds (see the second Content Browser limitation below).
-- Copy and import restore created files and catalog entries on redo, but only for the first undo and redo cycle (see the first Content Browser limitation below).
+- Move and rename update the asset catalog together with filesystem paths, when the whole operation succeeds (see the Content Browser limitation below).
+- Undoing a copy, a duplicate or an import moves the created files to the Content Browser trash, and redo restores them with their catalog entries, over as many cycles as wanted.
 - Undo/redo restores current folder and selection through panel view-state snapshots.
 
 ## Integrating a New Editable Panel
@@ -102,14 +117,12 @@ Use the bounded smoke checklist in `docs/audits/editor-history-smoke.md` togethe
 
 These are defects of the code as read, described in the review [retrodoc-review-editor-shell.md](../audits/retrodoc-review-editor-shell.md):
 
-- The stack keeps 100 entries (`EditorHistoryStack.DefaultCapacity`). After more than 100 edits the oldest entry is dropped, and undoing all that remain brings the revision back to 0, equal to a saved revision of 0: the document is then reported as unmodified although it still carries the first edit, and no question is asked at close or exit ([D2](../audits/retrodoc-review-editor-shell.md)).
 - Closing an Animation2D document removes its modified state but not its history stack. The reopened document gets the old stack, whose commands target the disposed panel ([D3](../audits/retrodoc-review-editor-shell.md)).
 - `EditorHistoryService.Undo` returns `true` even when the stack did nothing because a transaction is open. While a Play session suspends the history, `Undo` and `Redo` return `false` without a message (`Execute` logs a warning). `Clear` undoes the pending commands of an open transaction ([D13](../audits/retrodoc-review-editor-shell.md)).
-- Content Browser, copy, duplicate and import: after undo, redo, then undo again, the second undo skips the move to the trash (the captured `trashEntries` is no longer null in `FileOperationService.TryCopyOperation`). The created files stay on disk and only their catalog entries are removed, and the next redo fails ([D1](../audits/retrodoc-review-content-browser.md)).
 - Content Browser, move of several items: `TryMoveOperation` returns `false` when `TryApplyPathMoves` fails, with the items moved so far left in place, outside the catalog and with no history entry ([D5](../audits/retrodoc-review-content-browser.md)).
 
 ## Verification notes
 
-`EditorDirtyStateServiceTests`, `ModifiedDocumentsTests`, `AssetDocumentHistoryContextTests` and `MaterialEditorWorkspaceTests` pass in `CasaEngine.Tests`. No test targets `EditorHistoryStack` alone.
+`InteractiveEditTests`, `EditorDirtyStateServiceTests`, `ModifiedDocumentsTests`, `AssetDocumentHistoryContextTests` and `MaterialEditorWorkspaceTests` pass in `CasaEngine.Tests`. No test targets `EditorHistoryStack` alone.
 
 Not verified by hand: the editor was not launched for this document, so the undo and redo behaviour, the Edit menu and the Content Browser operations described above come from the code and the tests only.

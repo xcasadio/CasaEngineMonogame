@@ -167,7 +167,7 @@ internal static class EditorEntityJsonSerializer
             node.Add("is_visible", false);
         }
 
-        // Written only when set (ADR-0400), so an entity without it is saved as before.
+        // Written only when set (ADR-0427), so an entity without it is saved as before.
         if (!string.IsNullOrEmpty(entity.ParentAttachmentName))
         {
             node.Add("parent_attachment", entity.ParentAttachmentName);
@@ -1032,7 +1032,7 @@ internal static class EditorEntityJsonSerializer
         SaveMeshRenderLayer(component.RenderLayer, component.BackgroundPriority, node);
         // The id of the SkinnedMesh asset (.model), read back by SkinnedMeshComponent.Load; not the id of its rigged model.
         node.Add("skinned_mesh_id", component.SkinnedMeshAssetId);
-        // Written only when set (ADR-0398), so a component without flipbooks is saved as before.
+        // Written only when set (ADR-0425), so a component without flipbooks is saved as before.
         SkinnedMeshTextureFlipbookJsonSerializer.Save(component, node);
     }
 

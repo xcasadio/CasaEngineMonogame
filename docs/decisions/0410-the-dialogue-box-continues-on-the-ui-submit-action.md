@@ -32,4 +32,4 @@ How modern engines do it:
 - A game must bind in the UI mapping the keys it wants to continue with; a game that already drove the box from the same keys of a UI mapping would act twice per press, which no existing screen does (checks of task 1.1), and can turn `ContinueOnSubmit` off.
 - Choices keep the existing navigation: `Submit` presses the focused choice.
 
-See also: ADR-0080, ADR-0391, ADR-0394, ADR-0414, ADR-0411.
+See also: ADR-0080, ADR-0421, ADR-0424, ADR-0414, ADR-0411.

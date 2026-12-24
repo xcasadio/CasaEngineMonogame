@@ -59,7 +59,7 @@ ADR-0417.
 
 ### 4. Ordre de mise à jour
 
-Inchangé : les matrices sont calculées à la lecture ; une lecture faite avant la mise à jour du modèle lit la pose de l'image précédente (ADR-0399). La rotation de la caméra est lue au vidage, après les mises à jour.
+Inchangé : les matrices sont calculées à la lecture ; une lecture faite avant la mise à jour du modèle lit la pose de l'image précédente (ADR-0426). La rotation de la caméra est lue au vidage, après les mises à jour.
 
 ## Risks / Trade-offs
 

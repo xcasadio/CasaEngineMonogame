@@ -160,6 +160,8 @@ BEGIN_CONSTANTS
     float4 WarpEyeStrength;
     float4 WarpForwardPivot;
     float4 WarpViewProjRowY;
+    // Camera occlusion dither (ADR-0394), written by CameraOcclusionShaderBinder at every draw: see CameraOcclusionDither.fxh.
+    float4 CameraOcclusionDither;
 
     // The texture coordinate transform (ADR-0324), written at every draw: see UvTransform.fxh.
     float4 UvTransform = float4(1, 1, 0, 0);
@@ -181,6 +183,7 @@ END_CONSTANTS
 #include "ColorPipeline.fxh"
 #include "Fog.fxh"
 #include "DepthWarp.fxh"
+#include "CameraOcclusionDither.fxh"
 #include "UvTransform.fxh"
 
 #define HAS_ENVIRONMENT_BINDINGS 1
@@ -496,6 +499,7 @@ VSOutputPixelLightingTx VSBasicPixelLightingTxVc(VSInputNmTxVc vin)
 // Pixel shader: basic.
 float4 PSBasic(VSOutput pin) : SV_Target0
 {
+    ClipCameraOcclusion(pin.OcclusionClip);
     ApplyAlphaTest(pin.Diffuse.a);
     return pin.Diffuse;
 }
@@ -504,6 +508,7 @@ float4 PSBasic(VSOutput pin) : SV_Target0
 // Pixel shader: texture.
 float4 PSBasicTx(VSOutputTx pin) : SV_Target0
 {
+    ClipCameraOcclusion(pin.OcclusionClip);
     pin.TexCoord = ApplyUvWrap(pin.TexCoord);
     float4 color = SampleBaseTexture(pin.TexCoord) * pin.Diffuse;
     ApplyAlphaTest(color.a);
@@ -514,6 +519,7 @@ float4 PSBasicTx(VSOutputTx pin) : SV_Target0
 // Pixel shader: vertex lighting.
 float4 PSBasicVertexLighting(VSOutput pin) : SV_Target0
 {
+    ClipCameraOcclusion(pin.OcclusionClip);
     float4 color = pin.Diffuse;
 
     ApplyAlphaTest(color.a);
@@ -527,6 +533,7 @@ float4 PSBasicVertexLighting(VSOutput pin) : SV_Target0
 // Pixel shader: vertex lighting + texture.
 float4 PSBasicVertexLightingTx(VSOutputTx pin) : SV_Target0
 {
+    ClipCameraOcclusion(pin.OcclusionClip);
     pin.TexCoord = ApplyUvWrap(pin.TexCoord);
     float4 color = SampleBaseTexture(pin.TexCoord) * pin.Diffuse;
 
@@ -566,6 +573,7 @@ float4 ShadePixelLighting(VSOutputPixelLighting pin, out float shadowFactor)
 // Pixel shader: pixel lighting.
 float4 PSBasicPixelLighting(VSOutputPixelLighting pin) : SV_Target0
 {
+    ClipCameraOcclusion(pin.OcclusionClip);
     float shadowFactor;
     float4 color = ShadePixelLighting(pin, shadowFactor);
     color.rgb = ApplyShadowTint(color.rgb, MaterialEmissiveColor(), shadowFactor);
@@ -605,6 +613,7 @@ float4 ShadePixelLightingTx(VSOutputPixelLightingTx pin, out float shadowFactor)
 // Pixel shader: pixel lighting + texture.
 float4 PSBasicPixelLightingTx(VSOutputPixelLightingTx pin) : SV_Target0
 {
+    ClipCameraOcclusion(pin.OcclusionClip);
     float shadowFactor;
     float4 color = ShadePixelLightingTx(pin, shadowFactor);
     color.rgb = ApplyShadowTint(color.rgb, MaterialEmissiveColor(), shadowFactor);
@@ -618,6 +627,7 @@ float4 PSBasicPixelLightingTx(VSOutputPixelLightingTx pin) : SV_Target0
 // Pixel shader: pixel lighting (one light only).
 float4 PSBasicPixelLightingOneLight(VSOutputPixelLighting pin) : SV_Target0
 {
+    ClipCameraOcclusion(pin.OcclusionClip);
     float4 color = pin.Diffuse;
 
     float3 eyeVector = normalize(EyePosition - pin.PositionWS.xyz);
@@ -645,6 +655,7 @@ float4 PSBasicPixelLightingOneLight(VSOutputPixelLighting pin) : SV_Target0
 // Pixel shader: pixel lighting + texture (one light only).
 float4 PSBasicPixelLightingTxOneLight(VSOutputPixelLightingTx pin) : SV_Target0
 {
+    ClipCameraOcclusion(pin.OcclusionClip);
     pin.TexCoord = ApplyUvWrap(pin.TexCoord);
     float4 color = SampleBaseTexture(pin.TexCoord) * pin.Diffuse;
 
@@ -678,6 +689,7 @@ VSOutputPixelLightingTxTan VSBasicPixelLightingTxTan(VSInputNmTxTan vin)
     CommonVSOutputPixelLighting cout = ComputeCommonVSOutputPixelLighting(vin.Position, vin.Normal);
 
     vout.PositionPS = cout.Pos_ps;
+    vout.OcclusionClip = cout.Pos_ps;
     vout.PositionWS = float4(cout.Pos_ws, 1);
     vout.NormalWS = cout.Normal_ws;
     vout.Diffuse = float4(1, 1, 1, DiffuseColor.a);
@@ -697,6 +709,7 @@ VSOutputPixelLightingTxTan VSBasicPixelLightingTxTanVc(VSInputNmTxTanVc vin)
     CommonVSOutputPixelLighting cout = ComputeCommonVSOutputPixelLighting(vin.Position, vin.Normal);
 
     vout.PositionPS = cout.Pos_ps;
+    vout.OcclusionClip = cout.Pos_ps;
     vout.PositionWS = float4(cout.Pos_ws, 1);
     vout.NormalWS = cout.Normal_ws;
     vout.Diffuse.rgb = DecodeColor(vin.Color.rgb);
@@ -712,6 +725,7 @@ VSOutputPixelLightingTxTan VSBasicPixelLightingTxTanVc(VSInputNmTxTanVc vin)
 // Pixel shader: pixel lighting + texture + normal map.
 float4 PSBasicPixelLightingTxNorm(VSOutputPixelLightingTxTan pin) : SV_Target0
 {
+    ClipCameraOcclusion(pin.OcclusionClip);
     pin.TexCoord = ApplyUvWrap(pin.TexCoord);
     float4 color = SampleBaseTexture(pin.TexCoord) * pin.Diffuse;
 
@@ -746,6 +760,7 @@ float4 PSBasicPixelLightingTxNorm(VSOutputPixelLightingTxTan pin) : SV_Target0
 
 float4 PSBasicPixelLightingReflection(VSOutputPixelLighting pin) : SV_Target0
 {
+    ClipCameraOcclusion(pin.OcclusionClip);
     float shadowFactor;
     float4 color = ShadePixelLighting(pin, shadowFactor);
 
@@ -761,6 +776,7 @@ float4 PSBasicPixelLightingReflection(VSOutputPixelLighting pin) : SV_Target0
 
 float4 PSBasicPixelLightingTxReflection(VSOutputPixelLightingTx pin) : SV_Target0
 {
+    ClipCameraOcclusion(pin.OcclusionClip);
     float shadowFactor;
     float4 color = ShadePixelLightingTx(pin, shadowFactor);
 
@@ -776,6 +792,7 @@ float4 PSBasicPixelLightingTxReflection(VSOutputPixelLightingTx pin) : SV_Target
 
 float4 PSBasicPixelLightingTxNormReflection(VSOutputPixelLightingTxTan pin) : SV_Target0
 {
+    ClipCameraOcclusion(pin.OcclusionClip);
     pin.TexCoord = ApplyUvWrap(pin.TexCoord);
     float4 color = SampleBaseTexture(pin.TexCoord) * pin.Diffuse;
 

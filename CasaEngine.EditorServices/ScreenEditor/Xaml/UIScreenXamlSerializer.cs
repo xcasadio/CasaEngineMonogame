@@ -72,7 +72,14 @@ public sealed class UIScreenXamlSerializer
                 continue;
             }
 
-            SetOrCreateAttribute(element, property.Name, property.EffectiveSerializedValue ?? string.Empty);
+            // No value means the property is absent: MGUI refuses an empty attribute such as Width="".
+            var value = property.EffectiveSerializedValue;
+            if (value == null)
+            {
+                continue;
+            }
+
+            SetOrCreateAttribute(element, property.Name, value);
             keptLocalNames.Add(property.Name);
         }
 
@@ -475,7 +482,13 @@ public sealed class UIScreenXamlSerializer
                 continue;
             }
 
-            element.Add(new XAttribute(property.Name, property.EffectiveSerializedValue ?? string.Empty));
+            var value = property.EffectiveSerializedValue;
+            if (value == null)
+            {
+                continue;
+            }
+
+            element.Add(new XAttribute(property.Name, value));
         }
 
         foreach (var property in node.Properties.Values.OrderBy(static value => value.Name, StringComparer.Ordinal))

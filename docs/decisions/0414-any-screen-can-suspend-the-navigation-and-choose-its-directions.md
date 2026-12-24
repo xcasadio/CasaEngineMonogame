@@ -23,4 +23,4 @@ How modern engines do it: Unity `CanvasGroup.interactable` and `blocksRaycasts`;
 - A screen written in code suspends the keyboard, the gamepad and the mouse, and a press held through the suspension acts only once released, exactly as a waiting data-driven screen does.
 - `IUIScreen` is unchanged: no implementation outside the engine breaks (Q5 (b) rejected).
 
-See also: ADR-0081, ADR-0335, ADR-0337, ADR-0394.
+See also: ADR-0081, ADR-0335, ADR-0337, ADR-0424.

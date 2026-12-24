@@ -30,4 +30,4 @@ How modern engines do it:
 - The unanchored dialogue box now accounts for the scale it is drawn at, markup scale included, and follows a resize of the view; at scale 1 its place is the one it had.
 - A whole-desktop transform (O4 (b)) is not done: each screen scales its window. A screen that opts in and places children in screen pixels must convert them itself.
 
-See also: ADR-0048, ADR-0079, ADR-0300, ADR-0333, ADR-0393, ADR-0410.
+See also: ADR-0048, ADR-0079, ADR-0300, ADR-0333, ADR-0423, ADR-0410.

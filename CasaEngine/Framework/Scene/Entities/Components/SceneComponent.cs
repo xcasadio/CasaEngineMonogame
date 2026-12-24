@@ -33,7 +33,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     public SceneComponent Parent { get; set; }
     public List<SceneComponent> Children { get; } = new();
 
-    // The three world matrices and the Position getter are virtual for BoneAttachmentComponent only (ADR-0399), which puts the
+    // The three world matrices and the Position getter are virtual for BoneAttachmentComponent only (ADR-0426), which puts the
     // transform of a bone between its local matrix and its parent; every other component uses these bodies.
     public virtual Matrix WorldMatrixWithScale => ComposeWorldMatrixWithScale(GetLocalMatrixWithScale());
 
@@ -44,7 +44,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     /// <summary>
     /// <paramref name="local"/>, a matrix in the space of this component's parent, times the world matrix with scale of the
     /// parent, then of what places this entity in its parent entity: the root of the parent entity, or the bone attachment the
-    /// entity names (ADR-0400).
+    /// entity names (ADR-0427).
     /// </summary>
     internal Matrix ComposeWorldMatrixWithScale(Matrix local)
     {
@@ -150,7 +150,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     }
 
     /// <summary>
-    /// The world orientation (ADR-0404). Without a parent and without a parent entity space it is <see cref="LocalOrientation"/>,
+    /// The world orientation (ADR-0428). Without a parent and without a parent entity space it is <see cref="LocalOrientation"/>,
     /// read and written exactly. Otherwise it is the rotation of <see cref="WorldMatrixNoScale"/>, normalized, the bone of a
     /// <see cref="BoneAttachmentComponent"/> included; writing it sets the local orientation so that it reads back the written
     /// value, normalized, to single precision rounding (Q or -Q), and keeps the local position and scale. While a render-time pose
@@ -403,7 +403,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
         ArgumentNullException.ThrowIfNull(clock);
         if (ReferenceEquals(RenderInterpolationClock, clock))
         {
-            ResetInterpolation();
+            ResetInterpolationState();
             return;
         }
 
@@ -563,12 +563,58 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     /// <summary>
     /// Draws this component at its current logic state until the next step, without interpolating from the state before:
     /// for a teleport or an entry in the world (ADR-0350). On the root of an entity, the skeletons of its components are reset
-    /// too, since their render pose follows the root's clock. Does nothing for a component without a clock.
+    /// too, since their render pose follows the root's clock; without a clock nothing is reset. The call is also a cut of the
+    /// cameras it moves, this component when it is a camera and, on the root of an entity, the cameras of the entity (its
+    /// component list and the scene children of its components; not those of its child entities), with or without a clock: the scenery that gives way to them takes its final visibility at once (ADR-0394 D11).
     /// </summary>
     public void ResetInterpolation()
     {
+        NoteCameraCuts();
+        ResetInterpolationState();
+    }
+
+    /// <summary><see cref="ResetInterpolation"/> without the cut of the cameras: for a reset that is not a jump.</summary>
+    internal void ResetInterpolationState()
+    {
         ResetTransformInterpolation();
         RefreshSkinnedRenderPoses(detach: false);
+    }
+
+    private void NoteCameraCuts()
+    {
+        (this as CameraComponent)?.NoteCut();
+        var owner = Owner;
+        if (owner == null || !ReferenceEquals(owner.RootComponent, this))
+        {
+            return;
+        }
+
+        NoteSceneChildCameraCuts(this);
+        var components = owner.ComponentList;
+        for (int index = 0; index < components.Count; index++)
+        {
+            if (components[index] is CameraComponent camera && !ReferenceEquals(camera, this))
+            {
+                camera.NoteCut();
+            }
+
+            if (components[index] is SceneComponent sceneComponent && !ReferenceEquals(sceneComponent, this))
+            {
+                NoteSceneChildCameraCuts(sceneComponent);
+            }
+        }
+    }
+
+    // The cameras under a component of the entity, its scene children and theirs, as for the skinned meshes below. A camera of
+    // a child entity is not one of them: it is cut by a reset of its own root.
+    private static void NoteSceneChildCameraCuts(SceneComponent component)
+    {
+        var children = component.Children;
+        for (int index = 0; index < children.Count; index++)
+        {
+            (children[index] as CameraComponent)?.NoteCut();
+            NoteSceneChildCameraCuts(children[index]);
+        }
     }
 
     private void RefreshSkinnedRenderPoses(bool detach)

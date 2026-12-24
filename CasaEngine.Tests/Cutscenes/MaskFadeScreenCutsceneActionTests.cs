@@ -262,6 +262,24 @@ public sealed class MaskFadeScreenCutsceneActionTests : IDisposable
         Assert.StartsWith($"FadeScreen: mask '{MaskName}' needs a running game", snapshot.ActiveActionStopReason);
     }
 
+    [Theory]
+    [InlineData(150)]
+    [InlineData(null)]
+    public void ThePlay_SetsTheSortOrderOfTheAction_NullWhenItHasNone(int? order)
+    {
+        var rig = new Rig();
+        rig.Service.SortOrder = 42;
+        var action = Masked(0f, 1f);
+        action.SortOrder = order;
+        rig.Play(action);
+
+        rig.CoroutineStep(1);
+
+        Assert.Equal(order, rig.Service.SortOrder);
+        Assert.Equal(ScreenEffectLayer.AboveUI, rig.Service.Layer);
+        Assert.True(rig.Service.IsFading);
+    }
+
     // ---- Helpers ----
 
     private static FadeScreenCutsceneActionData Masked(float from, float to)

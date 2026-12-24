@@ -126,7 +126,7 @@ public class FxaaShaderCoverageTests
         int tonemap = body.IndexOf("DrawTonemap(hdrTarget, viewRectangle.Width", StringComparison.Ordinal);
         int fxaa = body.IndexOf("_fxaaRenderer.Draw(", StringComparison.Ordinal);
         int flush = body.IndexOf("FlushPostTonemapRenderers(view, in frame);", StringComparison.Ordinal);
-        int compose = body.IndexOf(".Compose(_graphicsDevice, view, in frame)", StringComparison.Ordinal);
+        int compose = body.IndexOf(".Compose(_graphicsDevice, view, in composeFrame)", StringComparison.Ordinal);
 
         Assert.True(tonemap >= 0);
         Assert.True(tonemap < fxaa, "tonemapping, then FXAA");

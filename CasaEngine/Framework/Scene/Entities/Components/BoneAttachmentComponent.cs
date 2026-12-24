@@ -27,7 +27,7 @@ public enum BoneAttachmentStatus
 
 /// <summary>
 /// A scene component that follows a bone of its parent <see cref="SkinnedMeshComponent"/> in the current pose, like Godot's
-/// <c>BoneAttachment3D</c> (ADR-0399): its world matrix is its local matrix, times the bone transform reduced to the followed
+/// <c>BoneAttachment3D</c> (ADR-0426): its world matrix is its local matrix, times the bone transform reduced to the followed
 /// channels, times the world matrix of the mesh. What is under it follows it. The position of the bone is always followed;
 /// rotation and scale when <see cref="FollowRotation"/> and <see cref="FollowScale"/> are true (the default), otherwise the
 /// mesh's are kept. With <see cref="AbsoluteRotation"/> or <see cref="AbsoluteScale"/> (ADR-0402), like Unreal's

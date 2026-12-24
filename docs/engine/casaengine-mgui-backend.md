@@ -62,7 +62,7 @@ Drawing a desktop through `CasaDrawTransaction` allocates nothing in the frame t
 
 ## World points on the desktop
 
-The desktop of a view is the rectangle the view is drawn into, local to it (`ViewRenderHost.GetBounds`), and the 3D of the view is drawn there with its camera's view and projection matrices. `UIWorldProjection.TryProject` turns a world point into a desktop position from those matrices (ADR-0392), so a screen can place an element over a world object:
+The desktop of a view is the rectangle the view is drawn into, local to it (`ViewRenderHost.GetBounds`), and the 3D of the view is drawn there with its camera's view and projection matrices. `UIWorldProjection.TryProject` turns a world point into a desktop position from those matrices (ADR-0422), so a screen can place an element over a world object:
 
 ```csharp
 CameraComponent camera = Root.View?.Camera; // the camera of the view that shows this screen

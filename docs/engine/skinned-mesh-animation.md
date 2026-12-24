@@ -6,7 +6,7 @@
 > **Summary:** How `SkinnedMeshComponent` draws rigid-part characters (vertex colour, meshes without texture), which joints are declared attach points, how its animation is played (step interpolation, playback control and the sounds of its events), how a texture region plays a flipbook, how a component or an entity follows a bone, and how its bounds follow the pose.
 > **Code:** `SkinnedMeshComponent`, `SkinnedMeshRendererComponent`, `SkinnedMeshBounds`, `GltfRiggedModelReader`, `skinEffect.fx`, `AnimationClipAsset`, `AnimationInterpolationMode`, `SkeletonJointDefinition`, `AnimationEventSound`, `AnimationEventSoundPlayer`, `SkinnedMeshTextureFlipbook`, `SkinnedMeshTextureFlipbookJsonSerializer`, `SkinnedTextureFlipbookShaderBinder`, `BoneAttachmentComponent`, `Entity.ParentAttachmentName`
 
-How a `SkinnedMeshComponent` draws a character made of rigid parts (every vertex follows one bone, most meshes without a texture, the colour coming from the vertices) and how its animation is played. Decisions: ADR-0157 (colour and texture), ADR-0158 (step tracks and `.skeletonAnim`), ADR-0159 (playback control and signals), ADR-0415, ADR-0416 and ADR-0398 (texture flipbooks), ADR-0399, ADR-0400 and ADR-0402 (bone attachments), ADR-0408 (animation event sounds), ADR-0409 (events added by a `.model`).
+How a `SkinnedMeshComponent` draws a character made of rigid parts (every vertex follows one bone, most meshes without a texture, the colour coming from the vertices) and how its animation is played. Decisions: ADR-0157 (colour and texture), ADR-0158 (step tracks and `.skeletonAnim`), ADR-0159 (playback control and signals), ADR-0415, ADR-0416 and ADR-0425 (texture flipbooks), ADR-0426, ADR-0427 and ADR-0402 (bone attachments), ADR-0408 (animation event sounds), ADR-0409 (events added by a `.model`).
 
 ## Vertex colour and meshes without texture
 
@@ -119,7 +119,7 @@ mesh.BlendLayering = SkinnedBlendLayering.NearestLayer;   // AllLayers (default)
 
 ## Texture flipbooks
 
-A region of the texture of a mesh can show, in turn, images stored elsewhere in the same texture: eyes that blink, a mouth, a screen. The texture is never written; the draw redirects the texture coordinates that fall in the region (ADR-0415). Each component has its own state, so two characters sharing a model play independently (ADR-0416). Format: ADR-0398.
+A region of the texture of a mesh can show, in turn, images stored elsewhere in the same texture: eyes that blink, a mouth, a screen. The texture is never written; the draw redirects the texture coordinates that fall in the region (ADR-0415). Each component has its own state, so two characters sharing a model play independently (ADR-0416). Format: ADR-0425.
 
 ```json
 "texture_flipbooks": [
@@ -159,7 +159,7 @@ mesh.AddTextureFlipbook(new SkinnedMeshTextureFlipbook("Face", new Rectangle(64,
 
 ## Bone attachments
 
-A `BoneAttachmentComponent` ("Bone Attachment" in the editor) placed under a `SkinnedMeshComponent` follows a bone of that mesh in the current pose, like Godot's `BoneAttachment3D` (ADR-0399). Whatever is under it follows it: a sword in a hand, a sprite above a head. An entity can follow an attachment of its parent entity (ADR-0400).
+A `BoneAttachmentComponent` ("Bone Attachment" in the editor) placed under a `SkinnedMeshComponent` follows a bone of that mesh in the current pose, like Godot's `BoneAttachment3D` (ADR-0426). Whatever is under it follows it: a sword in a hand, a sprite above a head. An entity can follow an attachment of its parent entity (ADR-0427).
 
 ```json
 {
@@ -178,7 +178,7 @@ A `BoneAttachmentComponent` ("Bone Attachment" in the editor) placed under a `Sk
 - A bone that is not in the skeleton writes one error per skeleton and the attachment follows the mesh alone. A mesh without an animated pose (no clip) writes one warning and the attachment follows the mesh alone. `Status` tells what the last matrix read followed (`FollowingBone`, `NoPose`, `UnknownBone`, `NotUnderSkinnedMesh`).
 - The bone is found again when the skeleton of the pose changes (another model set on the mesh).
 - `SkinnedMeshComponent.Draw` draws its child components, so a model under an attachment is drawn.
-- `Position` and the three world matrices include the bone. `Orientation` is the rotation of `WorldMatrixNoScale` ([ADR-0404](../decisions/0404-the-world-orientation-of-a-scene-component-is-the-rotation-of-its-world-matrix.md)), so it includes the bone rotation when `follow_rotation` is true. `Scale` keeps the generic `SceneComponent` getter, which does not include the bone: read the world matrices for the bone scale.
+- `Position` and the three world matrices include the bone. `Orientation` is the rotation of `WorldMatrixNoScale` ([ADR-0428](../decisions/0428-the-world-orientation-of-a-scene-component-is-the-rotation-of-its-world-matrix.md)), so it includes the bone rotation when `follow_rotation` is true. `Scale` keeps the generic `SceneComponent` getter, which does not include the bone: read the world matrices for the bone scale.
 
 ### Rotation and scale in world space
 

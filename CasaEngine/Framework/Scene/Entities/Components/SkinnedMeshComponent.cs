@@ -287,7 +287,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
     public SkinnedBlendLayering BlendLayering { get; set; }
 
     /// <summary>
-    /// The texture flipbooks of this component (ADR-0415, ADR-0398), in declaration order: the index of a flipbook is its
+    /// The texture flipbooks of this component (ADR-0415, ADR-0425), in declaration order: the index of a flipbook is its
     /// position here. Read from <c>texture_flipbooks</c>; set by code with <see cref="AddTextureFlipbook"/>.
     /// </summary>
     [Browsable(false)]
@@ -666,7 +666,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
             && (!ReferenceEquals(clock, _renderPoseClock) || !ReferenceEquals(_renderPose?.Runtime, _animationRuntime)))
         {
             // The new skeleton has no past pose: start at a matching placement for the entire entity.
-            root.ResetInterpolation();
+            root.ResetInterpolationState();
         }
     }
 
@@ -724,7 +724,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
 
     public override void Draw(float elapsedTime)
     {
-        // The child components (a model under a bone attachment, ADR-0399) are drawn like those of any scene component.
+        // The child components (a model under a bone attachment, ADR-0426) are drawn like those of any scene component.
         base.Draw(elapsedTime);
 
         if (SkinnedMesh?.RiggedModel == null || _skinnedMeshRendererComponent == null)
@@ -772,6 +772,8 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
             RenderLayer,
             BackgroundPriority,
             values.Dissolve,
+            GetCameraOcclusion(),
+            Owner?.CameraOccluder,
             _textureFlipbookPlayers.Count > 0 ? this : null);
     }
 

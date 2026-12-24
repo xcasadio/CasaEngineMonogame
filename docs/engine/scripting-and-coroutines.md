@@ -17,6 +17,7 @@ The project has no OpenSpec spec for this system. The architecture is in [../arc
 ## Concepts
 
 - **Gameplay assembly.** The DLL named by the project setting `GameplayDllName`. The engine loads it when the project opens and creates the first class that implements `IPlugin` (`CasaEngine/Engine/Plugins/IPlugin.cs`), calling its `Initialize()` once. How the DLL is found, loaded and kept is described in [application-and-game-loop.md](application-and-game-loop.md) and [the architecture page of the loop](../architecture/application-and-game-loop.md); this page does not repeat it.
+- **Project plugin.** The scripts and the components of a game can also be in the runtime module of one or several plugins, listed by the project ([project-plugins.md](project-plugins.md)). They are found by name in the same way.
 - **`GameplayProxy`** (`CasaEngine/Framework/Scripting/GameplayProxy.cs`). The abstract base class of a script. A script derives from it and implements `InitializeWithWorld`, `Update`, `Draw`, `OnHit`, `OnHitEnded`, `OnBeginPlay`, `OnEndPlay` and `Clone`. It derives from `ObjectBase`, so it has an `Id` and a `Name`, and implements `IGameplayProxy`.
 - **Script name.** The text written in the data under `script_class_name`: the full name of the class, namespace included, with the exact case. The engine looks it up in the registered gameplay assemblies only (never in the engine, never by short name; [ADR-0075](../decisions/0075-script-objects-by-full-name-from-the-gameplay-assembly.md)). A class is a script candidate when it is public, top-level, concrete, not generic, has a public parameterless constructor and derives from `GameplayProxy` (`ElementFactory.IsInstantiableScriptType` and `ElementFactory.GetScriptTypeNames`). An entity script can also be attached from code, without a name lookup, with `Entity.SetGameplayProxy` (see [Attach a script from code](#attach-a-script-from-code)); a world has no such method.
 - **Owner.** A script on an entity gets that entity as `Owner` (a protected property of `GameplayProxy`). A script on a world has no owner (`Owner` is null): it receives the world in its callbacks.
@@ -188,7 +189,7 @@ An instruction counts world updates, not elapsed time, for `WaitForFrames`: the 
 
 ## Editor integration
 
-The Script row of the Inspector assigns a script to the selected entity or world; File > Build Scripts and Play build and reload the gameplay assembly. All of it, with the real labels, is in [../editor/scripting-and-coroutines-editor.md](../editor/scripting-and-coroutines-editor.md).
+The Script row of the Inspector assigns a script to the selected entity or world; File > Build Scripts and Play build and reload the gameplay assembly and the plugins of the project. All of it, with the real labels, is in [../editor/scripting-and-coroutines-editor.md](../editor/scripting-and-coroutines-editor.md).
 
 ## Constraints
 

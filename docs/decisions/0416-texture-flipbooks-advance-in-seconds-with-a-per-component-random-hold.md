@@ -26,4 +26,4 @@ How modern engines do it: the `Flipbook` nodes of Unreal and Unity Shader Graph 
 - `Update` allocates nothing: the states and the generator are created when the flipbooks are set.
 - A pause of the world (time scale 0) stops the flipbooks, like the animations.
 
-See also: ADR-0415, ADR-0398.
+See also: ADR-0415, ADR-0425.

@@ -30,7 +30,7 @@ public readonly struct TextureFlipbookFrame
 }
 
 /// <summary>
-/// A flipbook of a texture region of a skinned model (ADR-0415, ADR-0398): on the meshes whose
+/// A flipbook of a texture region of a skinned model (ADR-0415, ADR-0425): on the meshes whose
 /// <see cref="RiggedModel.RiggedModelMesh.TextureName"/> is <see cref="TextureName"/>, the texture coordinates inside
 /// <see cref="Source"/> show, in turn, the frame rectangles of <see cref="Frames"/>, found elsewhere in the same texture.
 /// Coordinates are in texels, origin top left. Immutable: several components may share one definition.
