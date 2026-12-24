@@ -495,6 +495,8 @@ public sealed class VisualEffectRuntime
         {
             StaticModelAssetId = mesh.ModelAssetId,
             EffectDraw = draw,
+            RenderLayer = mesh.RenderLayer,
+            BackgroundPriority = mesh.BackgroundPriority,
         };
         Vector3 rotation = mesh.RotationDegrees;
         if (rotation != Vector3.Zero)
