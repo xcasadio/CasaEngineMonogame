@@ -648,15 +648,17 @@ public static class VisualEffectAssetEditing
         return properties;
     }
 
-    // A flipbook owns the texture coordinates of its mesh: a texture offset would show the neighbouring cells (ADR-0414).
+    // A flipbook owns the texture coordinates of its mesh: a texture offset would show the neighbouring cells (ADR-0414). A progress
+    // needs a path, whose speed is not already one (ADR-0411).
     private static bool CanAnimate(VisualEffectElement element, VisualEffectProperty property)
         => VisualEffectProperties.IsAllowed(element.Type, property)
-            && !(property == VisualEffectProperty.UvOffset && element is VisualEffectMeshElement { Flipbook: not null });
+            && !(property == VisualEffectProperty.UvOffset && element is VisualEffectMeshElement { Flipbook: not null })
+            && !(property == VisualEffectProperty.PathProgress && element is IVisualEffectPathElement { EndAnchor: null } or IVisualEffectPathElement { Path.Speed: not null });
 
     /// <summary>
     /// Gives <paramref name="element"/> a track for <paramref name="property"/> with one key at time 0 that holds the value the
     /// property has without a track (a scale of 1, a white colour, an opacity of 1, no tint, alpha blending, all layers, visible,
-    /// no rotation added to <c>rotation_degrees</c>, no dissolve, the pivot on the anchor, no texture offset), or, for the edge of the dissolve, a suggested orange edge
+    /// no rotation added to <c>rotation_degrees</c>, no dissolve, the pivot on the anchor, no texture offset, the start of the path), or, for the edge of the dissolve, a suggested orange edge
     /// 0.09 wide (ADR-0386).
     /// False when the element cannot animate the property or already has a track for it.
     /// </summary>
@@ -973,6 +975,7 @@ public static class VisualEffectAssetEditing
             VisualEffectProperty.DissolveEdgeWidth => new Vector4(0.09f, 0f, 0f, 0f),
             VisualEffectProperty.Position => Vector4.Zero,
             VisualEffectProperty.UvOffset => Vector4.Zero,
+            VisualEffectProperty.PathProgress => Vector4.Zero,
             _ => throw new ArgumentOutOfRangeException(nameof(property), property, "Unknown effect property."),
         };
     }

@@ -681,6 +681,7 @@ public static class VisualEffectValidator
     // ADR-0411: the second anchor of an element.
     private static void ValidateEndAnchor(VisualEffectAsset asset, IVisualEffectPathElement element, string path, VisualEffectValidationResult result)
     {
+        ValidatePath(asset, element, path, result);
         if (element.EndAnchor is not { } end)
         {
             return;
@@ -709,6 +710,82 @@ public static class VisualEffectValidator
         }
     }
 
+    // ADR-0411: how the element goes from one anchor to the other.
+    private static void ValidatePath(VisualEffectAsset asset, IVisualEffectPathElement element, string path, VisualEffectValidationResult result)
+    {
+        if (element.Path is not { } way)
+        {
+            return;
+        }
+
+        string wayPath = $"{path}.path";
+        if (element.EndAnchor == null)
+        {
+            result.AddError(wayPath, "needs end_anchor.");
+        }
+
+        if (way.Speed is { } speed)
+        {
+            if (!float.IsFinite(speed) || speed <= 0f)
+            {
+                result.AddError($"{wayPath}.speed", "must be a finite number of metres per second greater than zero.");
+            }
+
+            if (((VisualEffectElement)element).FindTrack(VisualEffectProperty.PathProgress) != null)
+            {
+                result.AddError($"{wayPath}.speed", "is exclusive with a path_progress track: both give the progress.");
+            }
+        }
+
+        if (!Enum.IsDefined(way.AtArrival))
+        {
+            result.AddError($"{wayPath}.at_arrival", $"{(int)way.AtArrival} is not an arrival.");
+        }
+
+        if (!Enum.IsDefined(way.Orient))
+        {
+            result.AddError($"{wayPath}.orient", $"{(int)way.Orient} is not an orientation.");
+        }
+        else if (way.Orient == EffectPathOrientation.Along && element is VisualEffectMeshElement { Facing: not CameraFacingMode.None })
+        {
+            result.AddError($"{wayPath}.orient", "along is exclusive with facing: both give the orientation of the mesh.");
+        }
+
+        if (way.Arc is { } arc)
+        {
+            ValidateFinite(arc.Side, $"{wayPath}.arc.side", result);
+            ValidateFinite(arc.Up, $"{wayPath}.arc.up", result);
+            if (arc.ScaleByParameter != null)
+            {
+                ValidateParameterReference(asset, arc.ScaleByParameter, $"{wayPath}.arc.scale_by", result);
+            }
+        }
+
+        if (way.Wave is { } wave)
+        {
+            ValidateFinite(wave.Side, $"{wayPath}.wave.side", result);
+            ValidateFinite(wave.Up, $"{wayPath}.wave.up", result);
+            ValidateFinite(wave.PhaseDegrees, $"{wayPath}.wave.phase_degrees", result);
+            if (!float.IsFinite(wave.FrequencyHz) || wave.FrequencyHz <= 0f)
+            {
+                result.AddError($"{wayPath}.wave.frequency_hz", "must be a finite number greater than zero.");
+            }
+
+            if (wave.ScaleByParameter != null)
+            {
+                ValidateParameterReference(asset, wave.ScaleByParameter, $"{wayPath}.wave.scale_by", result);
+            }
+        }
+    }
+
+    private static void ValidateFinite(float value, string path, VisualEffectValidationResult result)
+    {
+        if (!float.IsFinite(value))
+        {
+            result.AddError(path, "must be a finite number.");
+        }
+    }
+
     private const string NoPlaceInTheWorld = "is not supported at an end of a path: the frame of a camera has no place in the world.";
 
     /// <summary>
@@ -716,7 +793,11 @@ public static class VisualEffectValidator
     /// (ADR-0411), with the key of the element it is about; null when it takes it all or has no path.
     /// </summary>
     internal static (string Key, string Problem)? GetPathStartError(IVisualEffectPathElement element, EffectAnchorData? anchor)
-        => element.EndAnchor != null && anchor?.Camera != null ? ("anchor.camera", NoPlaceInTheWorld) : null;
+        => element.EndAnchor == null ? null
+            : anchor?.Camera != null ? ("anchor.camera", NoPlaceInTheWorld)
+            : element.Path?.Orient == EffectPathOrientation.Along && anchor is { InheritBoneRotation: true }
+                ? ("path.orient", "along is exclusive with inherit_bone_rotation: both give the orientation of the element.")
+            : null;
 
     private static void ValidateAnchor(VisualEffectAsset asset, EffectAnchorData? anchor, string path, VisualEffectValidationResult result)
     {
@@ -916,6 +997,11 @@ public static class VisualEffectValidator
             if (entry.Property == VisualEffectProperty.UvOffset && element is VisualEffectMeshElement { Flipbook: not null })
             {
                 result.AddError(trackPath, "a texture offset cannot be used with a flipbook: it would show the neighbouring cells.");
+            }
+
+            if (entry.Property == VisualEffectProperty.PathProgress && element is IVisualEffectPathElement { EndAnchor: null })
+            {
+                result.AddError(trackPath, "needs end_anchor.");
             }
 
             ValidateTrack(asset, element.Type, entry.Property, entry.Track, trackPath, result);

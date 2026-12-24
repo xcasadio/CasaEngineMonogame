@@ -100,8 +100,11 @@ public static class CameraFacing
     private static bool IsUsable(Vector3 direction)
         => direction.LengthSquared() > DegenerateLengthSquared && float.IsFinite(direction.LengthSquared());
 
-    // The rotation whose +Z is backward and whose +Y is as close as possible to up; fallbackRight when the two are parallel.
-    private static Quaternion FromAxes(Vector3 up, Vector3 backward, Vector3 fallbackRight)
+    /// <summary>
+    /// The rotation whose +Z is <paramref name="backward"/> and whose +Y is as close as possible to <paramref name="up"/>;
+    /// <paramref name="fallbackRight"/> gives the +X when the two are parallel. The identity when no direction is usable.
+    /// </summary>
+    internal static Quaternion FromAxes(Vector3 up, Vector3 backward, Vector3 fallbackRight)
     {
         if (!IsUsable(backward))
         {

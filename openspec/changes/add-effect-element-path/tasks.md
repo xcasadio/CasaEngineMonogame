@@ -5,7 +5,7 @@
 ## 1. Runtime
 
 - [x] ✅ 1.1 Ajouter `end_anchor` au format : données, lecteur et validation communs à tout élément à deux ancres. Validation : aller-retour, refus avec leur chemin, octets inchangés pour chaque `.vfx` de `Projects/`. Build runtime. **Fait :** Effects 727/727 on 2026-12-24
-- [ ] ⏳ 1.2 Ajouter `path`, `path_progress` et la loi du chemin en fonctions pures (`EffectPath.cs`). Validation : scénarios d'avance, d'arc, d'onde et d'orientation, distance nulle, verticale, monde Z en haut. Build runtime.
+- [x] ✅ 1.2 Ajouter `path`, `path_progress` et la loi du chemin en fonctions pures (`EffectPath.cs`). Validation : scénarios d'avance, d'arc, d'onde et d'orientation, distance nulle, verticale, monde Z en haut. Build runtime. **Fait :** Effects 762 on 2026-12-24, no failure
 - [ ] ⏳ 1.3 Jouer le trajet pour `mesh` et `particles`. Validation : ancres mobiles, figées et perdues, centre d'un groupe, deux os d'une entité, `step_start`, vitesse ; dernière image avant la fin sur une horloge de rendu, pour la fin de vie, la fin de l'effet et `at_arrival: end` ; ancre illisible au départ ; refus au lancement d'une ancre reçue de l'appelant ; horloges communes ou non, plusieurs cadences, aucune allocation ; naissances en `World` pendant le trajet relevées ici ; un effet sans trajet donne les mêmes positions au bit près. Build runtime.
 
 ## 2. Éditeur

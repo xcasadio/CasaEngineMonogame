@@ -71,6 +71,12 @@ public enum VisualEffectProperty
     /// flipbook only, ADR-0414).
     /// </summary>
     UvOffset,
+
+    /// <summary>
+    /// How far an element is between its two anchors, 0 on the first and 1 on the second, outside allowed (elements with an end anchor
+    /// only, ADR-0411).
+    /// </summary>
+    PathProgress,
 }
 
 /// <summary>A property and the track that animates it.</summary>
@@ -113,6 +119,7 @@ public static class VisualEffectProperties
             VisualEffectProperty.DissolveEdgeWidth => "dissolve_edge_width",
             VisualEffectProperty.Position => "position",
             VisualEffectProperty.UvOffset => "uv_offset",
+            VisualEffectProperty.PathProgress => "path_progress",
             _ => throw new ArgumentOutOfRangeException(nameof(property), property, "Unknown effect property."),
         };
     }
@@ -158,6 +165,7 @@ public static class VisualEffectProperties
             VisualEffectProperty.DissolveEdgeWidth => EffectTrackKind.Number,
             VisualEffectProperty.Position => EffectTrackKind.Vector3,
             VisualEffectProperty.UvOffset => EffectTrackKind.Vector2,
+            VisualEffectProperty.PathProgress => EffectTrackKind.Number,
             _ => throw new ArgumentOutOfRangeException(nameof(property), property, "Unknown effect property."),
         };
     }
@@ -169,16 +177,19 @@ public static class VisualEffectProperties
     /// <c>tint_color</c> and <c>tint_amount</c>),
     /// and they alone take the dissolve (ADR-0386); a particle element takes the scale, the visibility and the colour, a factor
     /// of the colour of its particles above 1 allowed (ADR-0397); a trail takes the
-    /// colour, the opacity, the blend mode and the visibility (ADR-0380).
+    /// colour, the opacity, the blend mode and the visibility (ADR-0380). The progress of a path is for the elements that can have one,
+    /// a mesh and particles (ADR-0411).
     /// </summary>
     public static bool IsAllowed(VisualEffectElementType elementType, VisualEffectProperty property)
     {
         return elementType switch
         {
             VisualEffectElementType.Mesh => property != VisualEffectProperty.Layering && !IsDissolve(property),
-            VisualEffectElementType.Particles => property is VisualEffectProperty.Scale or VisualEffectProperty.Visible or VisualEffectProperty.Color,
+            VisualEffectElementType.Particles => property is VisualEffectProperty.Scale or VisualEffectProperty.Visible or VisualEffectProperty.Color
+                or VisualEffectProperty.PathProgress,
             VisualEffectElementType.BoundMeshes => property is not (VisualEffectProperty.Scale or VisualEffectProperty.Color
-                or VisualEffectProperty.Rotation or VisualEffectProperty.Position or VisualEffectProperty.UvOffset),
+                or VisualEffectProperty.Rotation or VisualEffectProperty.Position or VisualEffectProperty.UvOffset
+                or VisualEffectProperty.PathProgress),
             VisualEffectElementType.Trail => property is VisualEffectProperty.Color or VisualEffectProperty.Opacity
                 or VisualEffectProperty.Blend or VisualEffectProperty.Visible,
             _ => false,
@@ -510,6 +521,11 @@ public interface IVisualEffectPathElement
     /// camera.
     /// </summary>
     EffectAnchorData? EndAnchor { get; set; }
+
+    /// <summary>
+    /// How the element goes from one anchor to the other, or null for a straight line over its life. Needs <see cref="EndAnchor"/>.
+    /// </summary>
+    EffectPathData? Path { get; set; }
 }
 
 /// <summary>
@@ -540,6 +556,9 @@ public sealed class VisualEffectMeshElement : VisualEffectElement, IVisualEffect
 
     /// <inheritdoc />
     public EffectAnchorData? EndAnchor { get; set; }
+
+    /// <inheritdoc />
+    public EffectPathData? Path { get; set; }
 
     /// <summary>The cells of an atlas the mesh shows one after the other, or null to show its texture as it is (ADR-0384).</summary>
     public VisualEffectMeshFlipbook? Flipbook { get; set; }
@@ -671,6 +690,9 @@ public sealed class VisualEffectParticlesElement : VisualEffectElement, IVisualE
 
     /// <inheritdoc />
     public EffectAnchorData? EndAnchor { get; set; }
+
+    /// <inheritdoc />
+    public EffectPathData? Path { get; set; }
 
     /// <summary>Overrides only the axes of initial velocity for ordinary world-space emitters, or null to keep the anchor axes.</summary>
     public EffectVelocityFrameData? VelocityFrame { get; set; }

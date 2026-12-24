@@ -79,4 +79,61 @@ public sealed class VisualEffectPathFormatTests
     [Fact]
     public void ACameraAnchor_CannotStartAPath()
         => AssertError(Effect($"{Particles}, \"anchor\": {{ \"camera\": {{ \"distance\": 1.0 }} }}, \"end_anchor\": {{ \"target\": \"Foe\" }}"), "elements[0].anchor.camera", "no place in the world");
+
+    private const string Ends = "\"end_anchor\": { \"target\": \"Foe\" }";
+
+    [Theory]
+    [InlineData("{ }")]
+    [InlineData("{ \"speed\": 12.0, \"at_arrival\": \"end\", \"orient\": \"along\" }")]
+    [InlineData("{ \"arc\": { \"side\": -1.0, \"up\": 2.0, \"scale_by\": \"curve\" }, \"wave\": { \"side\": 0.5, \"up\": 0.25, \"frequency_hz\": 2.0, \"phase_degrees\": 90.0, \"taper\": true, \"scale_by\": \"curve\" } }")]
+    [InlineData("{ \"arc\": { \"up\": 2.0 }, \"wave\": { \"frequency_hz\": 2.0 } }")]
+    public void APath_IsReadAndWrittenBackAtVersion12(string path)
+        => AssertRoundTrip(Effect($"{Mesh}, {Ends}, \"path\": {path}")
+            .Replace("\"elements\"", "\"parameters\": { \"curve\": 1.0 }, \"elements\"", StringComparison.Ordinal));
+
+    [Theory]
+    [InlineData(Mesh)]
+    [InlineData(Particles)]
+    public void AProgressTrack_IsTakenByEveryElementWithAPath(string element)
+        => AssertRoundTrip(Effect($"{element}, {Ends}, \"tracks\": {{ \"path_progress\": {{ \"keys\": [ {{ \"t\": 0.0, \"v\": 0.5 }} ] }} }}"));
+
+    [Theory]
+    [InlineData("3", "", "must be an object")]
+    [InlineData("{ \"curve\": 1.0 }", ".curve", "use speed, at_arrival, orient, arc, wave")]
+    [InlineData("{ \"speed\": 0.0 }", ".speed", "greater than zero")]
+    [InlineData("{ \"speed\": -2.0 }", ".speed", "greater than zero")]
+    [InlineData("{ \"at_arrival\": \"stop\" }", ".at_arrival", "must be one of hold, end")]
+    [InlineData("{ \"orient\": \"up\" }", ".orient", "must be one of none, along")]
+    [InlineData("{ \"arc\": { \"height\": 1.0 } }", ".arc.height", "use side, up, scale_by")]
+    [InlineData("{ \"arc\": { \"up\": 1.0, \"scale_by\": \"curve\" } }", ".arc.scale_by", "not declared by the effect")]
+    [InlineData("{ \"wave\": { \"up\": 1.0 } }", ".wave.frequency_hz", "greater than zero")]
+    [InlineData("{ \"wave\": { \"frequency_hz\": 1.0, \"scale_by\": \"curve\" } }", ".wave.scale_by", "not declared by the effect")]
+    public void AWrongPath_IsRefusedWithItsPath(string way, string path, string reason)
+        => AssertError(Effect($"{Mesh}, {Ends}, \"path\": {way}"), $"elements[0].path{path}", reason);
+
+    [Fact]
+    public void APathOrAProgress_NeedsAnEndAnchor()
+    {
+        AssertError(Effect($"{Mesh}, \"path\": {{ \"speed\": 1.0 }}"), "elements[0].path", "needs end_anchor");
+        AssertError(Effect($"{Mesh}, {Progress}"), "elements[0].tracks.path_progress", "needs end_anchor");
+        AssertError(Effect($"\"type\": \"trail\", {Progress}"), "elements[0].tracks.path_progress", "cannot animate path_progress");
+    }
+
+    [Fact]
+    public void TwoSourcesOfProgressOrOfOrientation_AreRefused()
+    {
+        AssertError(Effect($"{Mesh}, {Ends}, \"path\": {{ \"speed\": 1.0 }}, {Progress}"), "elements[0].path.speed", "exclusive with a path_progress track");
+        AssertError(Effect($"{Mesh}, {Ends}, \"facing\": \"camera_plane\", \"path\": {{ \"orient\": \"along\" }}"), "elements[0].path.orient", "exclusive with facing");
+        AssertError(Effect($"{Mesh}, {Ends}, \"anchor\": {{ \"target\": \"Hero\", \"inherit_bone_rotation\": true }}, \"path\": {{ \"orient\": \"along\" }}"),
+            "elements[0].path.orient", "exclusive with inherit_bone_rotation");
+    }
+
+    [Fact]
+    public void ThePathKeys_AreRefusedUnderVersion12()
+    {
+        AssertError(Effect($"{Mesh}, {Ends}, \"path\": {{ }}", version: 10), "elements[0].path", "requires visual effect version 12");
+        AssertError(Effect($"{Mesh}, {Ends}, {Progress}", version: 10), "elements[0].tracks.path_progress", "requires visual effect version 12");
+    }
+
+    private const string Progress = "\"tracks\": { \"path_progress\": { \"keys\": [ { \"t\": 0.0, \"v\": 0.5 } ] } }";
 }
