@@ -23,7 +23,7 @@ using Xunit;
 namespace CasaEngine.Tests.Editor;
 
 /// <summary>
-/// A gizmo drag with an entity and its ancestors selected together, through the gizmo, the controller of the world viewport and
+/// A gizmo drag of several selected components, some placed under others, through the gizmo, the controller of the world viewport and
 /// the history of the editor, with a simulated mouse. A real device is needed: the gizmo creates its meshes on it.
 /// </summary>
 [Collection(GpuDeviceCollection.Name)]
@@ -31,6 +31,19 @@ public sealed class GizmoParentChildGpuTests
 {
     private const int Width = 800;
     private const int Height = 600;
+
+    /// <summary>How the three components 0, 1 and 2 are placed under each other. 0 is always the top one.</summary>
+    public enum Layout
+    {
+        /// <summary>An entity, its child entity and its grandchild entity.</summary>
+        Chain,
+
+        /// <summary>An entity and two child entities of it.</summary>
+        Siblings,
+
+        /// <summary>The root component of one entity, its child component and its grandchild component.</summary>
+        Components,
+    }
 
     /// <summary>The entities selected, in the order of their selection: 0 is the top one, 1 its child, 2 its grandchild.</summary>
     public static TheoryData<GizmoMode, string> Cases()
@@ -45,6 +58,70 @@ public sealed class GizmoParentChildGpuTests
         }
 
         return data;
+    }
+
+    public static TheoryData<GizmoMode, Layout, string, PivotType, bool> OtherCases()
+    {
+        var data = new TheoryData<GizmoMode, Layout, string, PivotType, bool>();
+        foreach (var mode in new[] { GizmoMode.Translate, GizmoMode.Rotate, GizmoMode.NonUniformScale, GizmoMode.UniformScale })
+        {
+            data.Add(mode, Layout.Siblings, "12", PivotType.SelectionCenter, false);
+            data.Add(mode, Layout.Siblings, "210", PivotType.SelectionCenter, false);
+            data.Add(mode, Layout.Components, "01", PivotType.SelectionCenter, false);
+            data.Add(mode, Layout.Components, "10", PivotType.SelectionCenter, false);
+            data.Add(mode, Layout.Components, "20", PivotType.SelectionCenter, false);
+            data.Add(mode, Layout.Chain, "01", PivotType.ObjectCenter, false);
+            data.Add(mode, Layout.Chain, "10", PivotType.ObjectCenter, false);
+            data.Add(mode, Layout.Chain, "10", PivotType.WorldOrigin, false);
+            data.Add(mode, Layout.Chain, "10", PivotType.SelectionCenter, true);
+        }
+
+        return data;
+    }
+
+    [GpuTheory]
+    [MemberData(nameof(OtherCases))]
+    public void ADrag_TransformsOnlyTheTopOfTheSelection_AndIsUndone(
+        GizmoMode mode, Layout layout, string order, PivotType pivot, bool snap)
+        => GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var scene = new Scene(mode, order, layout, pivot, snap);
+            var initialLocals = scene.ReadLocals();
+            var initial = scene.ReadWorlds();
+
+            scene.Drag();
+
+            var movedLocals = scene.ReadLocals();
+            var moved = scene.ReadWorlds();
+            for (int index = 0; index < movedLocals.Length; index++)
+            {
+                bool transformed = order.Contains((char)('0' + index)) && !HasSelectedAncestor(layout, order, index);
+                Assert.True(
+                    transformed != Near(initialLocals[index], movedLocals[index]),
+                    $"Component {index}, transformed expected {transformed}: {initialLocals[index]} became {movedLocals[index]}.");
+            }
+
+            scene.Release();
+            AssertWorlds(moved, scene.ReadWorlds(), "release");
+            Assert.True(scene.History.Undo());
+            AssertWorlds(initial, scene.ReadWorlds(), "undo");
+            Assert.True(scene.History.Redo());
+            AssertWorlds(moved, scene.ReadWorlds(), "redo");
+        });
+
+    private static int ParentOf(Layout layout, int index) => layout == Layout.Siblings && index > 0 ? 0 : index - 1;
+
+    private static bool HasSelectedAncestor(Layout layout, string order, int index)
+    {
+        for (int ancestor = ParentOf(layout, index); ancestor >= 0; ancestor = ParentOf(layout, ancestor))
+        {
+            if (order.Contains((char)('0' + ancestor)))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     [GpuTheory]
@@ -121,7 +198,8 @@ public sealed class GizmoParentChildGpuTests
         private Vector2 _pointer = new(20f, 20f);
         private bool _isLeftDown;
 
-        public Scene(GizmoMode mode, string order)
+        public Scene(
+            GizmoMode mode, string order, Layout layout = Layout.Chain, PivotType pivot = PivotType.SelectionCenter, bool snap = false)
         {
             _mode = mode;
             var host = GpuDeviceHost.Instance;
@@ -137,10 +215,16 @@ public sealed class GizmoParentChildGpuTests
             var entities = new Entity[_roots.Length];
             for (int index = 0; index < _roots.Length; index++)
             {
+                if (layout == Layout.Components && index > 0)
+                {
+                    _roots[ParentOf(layout, index)].AddChildComponent(_roots[index]);
+                    continue;
+                }
+
                 entities[index] = new Entity { Name = $"Level{index}", RootComponent = _roots[index] };
                 if (index > 0)
                 {
-                    entities[index - 1].AddChild(entities[index]);
+                    entities[ParentOf(layout, index)].AddChild(entities[index]);
                 }
             }
 
@@ -176,6 +260,11 @@ public sealed class GizmoParentChildGpuTests
                 component.AddToSelection(_roots[level - '0']);
             }
 
+            component.Gizmo.ActivePivot = pivot;
+            component.Gizmo.SnapEnabled = snap;
+            // Smaller than the drag, so that it moves by snapped steps.
+            component.Gizmo.TranslationSnapValue = 0.5f;
+
             Frame();
         }
 
@@ -194,12 +283,20 @@ public sealed class GizmoParentChildGpuTests
             var component = (TransformGizmoComponent)typeof(EditorViewportGizmoController)
                 .GetField("_gizmo", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(_controller)!;
             var center = Vector3.Zero;
-            foreach (var selected in component.CurrentSelection)
+            var selection = component.CurrentSelection;
+            if (component.Gizmo.ActivePivot == PivotType.SelectionCenter)
             {
-                center += selected.Position;
-            }
+                foreach (var selected in selection)
+                {
+                    center += selected.Position;
+                }
 
-            center /= component.CurrentSelection.Count;
+                center /= selection.Count;
+            }
+            else if (component.Gizmo.ActivePivot == PivotType.ObjectCenter)
+            {
+                center = selection[0].Position;
+            }
             float scale = Vector3.Distance(_camera.Position, center) / 25f;
             var handle = _mode == GizmoMode.Translate ? new Vector3(2.5f, 0.1f, 0.1f) : new Vector3(3f, 0f, 0f);
 
