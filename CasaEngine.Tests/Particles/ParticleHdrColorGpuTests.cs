@@ -229,6 +229,71 @@ public sealed class ParticleHdrColorGpuTests
         });
     }
 
+    /// <summary>
+    /// ADR-0406: the subtractive blend takes the colour times the alpha away from the target, the same for a quad and for a mesh,
+    /// with the HDR intensity, and leaves the alpha of the target.
+    /// </summary>
+    [GpuTheory]
+    [InlineData(false, 255, 1.0f)]
+    [InlineData(true, 255, 1.0f)]
+    [InlineData(false, 128, 1.0f)]
+    [InlineData(true, 128, 1.0f)]
+    [InlineData(false, 0, 1.0f)]
+    [InlineData(true, 128, 2.0f)]
+    public void TheSubtractiveBlend_TakesTheLightAwayFromTheTarget_AsAQuadAndAsAMesh(bool linear, int alpha, float factor)
+    {
+        Run(SurfaceFormat.HalfVector4, linear, (scene, renderer) =>
+        {
+            scene.Clear = new Vector4(2.0f, 2.0f, 2.0f, 0.75f);
+            var model = CreateModel();
+            var assets = new AssetContentManager();
+            assets.Initialize(scene.Device);
+            ConfigureCatalog(assets, model);
+            ParticleEffectAsset asset = CreateMeshAsset();
+            asset.Emitters[0].Renderer.BlendMode = ParticleBlendMode.Subtractive;
+            using var resources = new ParticleMeshResources(asset.Emitters[0], assets);
+            var colour = new Color(64, 128, 0, alpha);
+            try
+            {
+                var quad = Quad(colour, ParticleBlendMode.Subtractive, Vector3.Zero, 1.5f);
+                quad.ColorScale = new Vector3(factor);
+                var mesh = new ParticleRenderPacket
+                {
+                    RenderMode = ParticleRenderMode.Mesh, MeshResources = resources, MeshOrientation = Quaternion.Identity,
+                    Color = colour, Alpha = alpha / 255f, Size = Vector2.One, ColorScale = new Vector3(factor),
+                    BlendMode = ParticleBlendMode.Subtractive,
+                };
+
+                Vector3 light = factor * Decode(new Vector3(64f, 128f, 0f) / 255f, linear);
+                Vector3 expected = new Vector3(2.0f) - light * (alpha / 255f);
+                foreach (var (packet, label) in new[] { (quad, "quad"), (mesh, "mesh") })
+                {
+                    var actual = scene.RenderCentre(renderer, packet);
+                    AssertColor(expected, actual, $"{label}, linear {linear}, alpha {alpha}, factor {factor}");
+                    Assert.Equal(0.75f, actual.W);
+                }
+            }
+            finally
+            {
+                model.Meshes[0].VertexBuffer?.Dispose();
+                model.Meshes[0].IndexBuffer?.Dispose();
+            }
+        });
+    }
+
+    /// <summary>ADR-0406: an 8-bit target clamps the subtraction at 0; a floating-point one goes below, as for the models.</summary>
+    [GpuTheory]
+    [InlineData(SurfaceFormat.Color, 0.0f)]
+    [InlineData(SurfaceFormat.HalfVector4, -0.5f)]
+    public void TheSubtractiveBlend_IsClampedAtZeroOnAnEightBitTargetOnly(SurfaceFormat format, float expected)
+    {
+        Run(format, linear: false, (scene, renderer) =>
+        {
+            var actual = scene.RenderCentre(renderer, Quad(Color.White, ParticleBlendMode.Subtractive, Vector3.Zero, 1.5f));
+            Assert.InRange(actual.X, expected - Tolerance, expected + Tolerance);
+        });
+    }
+
     /// <summary>The UI draws with the shared instance of the effect and its first technique; only the clone of the particles changes.</summary>
     [GpuFact]
     public void TheUiKeepsTheBaseTechnique_OfTheSharedEffect()

@@ -24,6 +24,19 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
         AlphaBlendFunction = BlendFunction.Add,
     };
 
+    // ReverseSubtract computes target - source. The quads are not premultiplied by their alpha, unlike the models
+    // (SkinnedMaterialCoverage), so the source is scaled by it here, as BlendState.Additive does (ADR-0406).
+    private static readonly BlendState SubtractiveBlendState = new()
+    {
+        Name = "Particle.Subtractive",
+        ColorBlendFunction = BlendFunction.ReverseSubtract,
+        ColorSourceBlend = Blend.SourceAlpha,
+        ColorDestinationBlend = Blend.One,
+        AlphaBlendFunction = BlendFunction.Add,
+        AlphaSourceBlend = Blend.Zero,
+        AlphaDestinationBlend = Blend.One,
+    };
+
     private readonly List<ParticleRenderPacket> _packets = new(InitialPacketCapacity);
     private ParticleRenderPacketSorter.SortKey[] _sortKeys = new ParticleRenderPacketSorter.SortKey[InitialPacketCapacity];
     private readonly Dictionary<Guid, AssetHandle<TextureAsset>> _textureHandles = new();
@@ -608,6 +621,7 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
         {
             ParticleBlendMode.Additive => BlendState.Additive,
             ParticleBlendMode.Multiply => MultiplyBlendState,
+            ParticleBlendMode.Subtractive => SubtractiveBlendState,
             _ => BlendState.AlphaBlend,
         };
 

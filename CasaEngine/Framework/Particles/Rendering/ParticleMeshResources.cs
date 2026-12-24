@@ -37,9 +37,12 @@ internal sealed class ParticleMeshResources : IDisposable
             BoundingBox bounds = BoundingBoxHelper.Create();
             EffectDraw = new StaticModelEffectDraw
             {
-                BlendMode = emitter.Renderer.BlendMode == ParticleBlendMode.Additive
-                    ? RiggedMaterialBlendMode.Additive
-                    : RiggedMaterialBlendMode.Alpha,
+                BlendMode = emitter.Renderer.BlendMode switch
+                {
+                    ParticleBlendMode.Additive => RiggedMaterialBlendMode.Additive,
+                    ParticleBlendMode.Subtractive => RiggedMaterialBlendMode.Subtractive,
+                    _ => RiggedMaterialBlendMode.Alpha,
+                },
             };
             if (model.RootNode != null)
             {
