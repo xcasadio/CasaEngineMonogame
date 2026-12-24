@@ -102,12 +102,79 @@ public class TileMapMirroredCollisionTests
         }
     }
 
+    [Theory]
+    // Rotation of the volume in degrees, flips of the cell, scales of the map.
+    [InlineData(90f, TileCellFlags.None, 1f, 1f)]
+    [InlineData(30f, TileCellFlags.None, 1f, 1f)]
+    [InlineData(-45f, TileCellFlags.None, 2f, 2f)]
+    [InlineData(30f, TileCellFlags.FlipHorizontal, 1f, 1f)]
+    [InlineData(30f, TileCellFlags.FlipVertical, 1f, 1f)]
+    [InlineData(30f, TileCellFlags.FlipHorizontal | TileCellFlags.FlipVertical, 1f, 1f)]
+    [InlineData(30f, TileCellFlags.None, -1f, 1f)]
+    [InlineData(30f, TileCellFlags.None, 1f, -1f)]
+    [InlineData(30f, TileCellFlags.FlipHorizontal, -1f, 1f)]
+    [InlineData(90f, TileCellFlags.None, 2f, 1f)]
+    public void TheBodyOfATurnedVolume_TurnsAroundItsCentre(float degrees, TileCellFlags flags, float scaleX, float scaleY)
+    {
+        // Flags of the loaded map, then flags changed while the map is running.
+        foreach (var changedAtRunTime in new[] { false, true })
+        {
+            var fixture = Build(component =>
+            {
+                component.LocalPosition = new Vector3(3f, -2f, 5f);
+                component.LocalScale = new Vector3(scaleX, scaleY, 1f);
+            }, changedAtRunTime ? TileCellFlags.None : flags, degrees);
+            if (changedAtRunTime)
+            {
+                fixture.Component.SetTileFlags(TileMapBreakableTileTests.GrassLayerIndex, 5, 1, flags);
+            }
+
+            // The centre of the 10 by 5 rectangle 2 and 3 pixels from the corner of the fifth cell, flipped inside it.
+            var flipH = (flags & TileCellFlags.FlipHorizontal) != 0;
+            var flipV = (flags & TileCellFlags.FlipVertical) != 0;
+            var centre = new Vector2(5 * 32 + (flipH ? 32 - 7 : 7), 32 + (flipV ? 32 - 5.5f : 5.5f));
+            var clockwise = MathHelper.ToRadians(flipH ^ flipV ? -degrees : degrees);
+
+            AssertBodyCovers(fixture, Bodies(fixture), fixture.Component.WorldMatrixWithScale, centre, 10f, 5f, clockwise);
+        }
+    }
+
+    // The body with the expected bounds covers the turned rectangle, given in map pixels with Y down, on the map's plane.
+    private static void AssertBodyCovers(TileMapBreakableTileTests.TileMapFixture fixture, List<PhysicsBody> bodies, Matrix world,
+        Vector2 centre, float width, float height, float clockwise)
+    {
+        var across = new Vector2(MathF.Cos(clockwise), MathF.Sin(clockwise)) * (width / 2f);
+        var down = new Vector2(-MathF.Sin(clockwise), MathF.Cos(clockwise)) * (height / 2f);
+        var drawnMin = new Vector3(float.MaxValue);
+        var drawnMax = new Vector3(float.MinValue);
+        foreach (var corner in new[] { -across - down, across - down, across + down, -across + down })
+        {
+            var point = centre + corner;
+            var inWorld = Vector3.Transform(new Vector3(point.X, -point.Y, 0f), world);
+            drawnMin = Vector3.Min(drawnMin, inWorld);
+            drawnMax = Vector3.Max(drawnMax, inWorld);
+        }
+
+        var engine = (BepuPhysicsEngine)typeof(PhysicsWorld)
+            .GetField("_physicsEngine", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(fixture.PhysicsWorld)!;
+        var drawnCentre = (drawnMin + drawnMax) / 2f;
+        var body = bodies.MinBy(b => Vector3.Distance(drawnCentre, b.WorldTransform.Translation))!;
+        var bounds = engine.Simulation.Statics[((BepuBodyBackend)body.Backend).StaticHandleOrNull!.Value].BoundingBox;
+
+        // The depth of the box is that of an unturned one: half a unit of the map's own depth scale on either side.
+        Assert.Equal(drawnMin.X, bounds.Min.X, 2);
+        Assert.Equal(drawnMin.Y, bounds.Min.Y, 2);
+        Assert.Equal(drawnMax.X, bounds.Max.X, 2);
+        Assert.Equal(drawnMax.Y, bounds.Max.Y, 2);
+        AssertParallel(Vector3.TransformNormal(new Vector3(across.X, -across.Y, 0f), world), body.WorldTransform.Right);
+    }
+
     private static List<PhysicsBody> Bodies(TileMapBreakableTileTests.TileMapFixture fixture)
         => (List<PhysicsBody>)typeof(TileMapComponent)
             .GetField("_collisionObjects", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(fixture.Component)!;
 
     private static TileMapBreakableTileTests.TileMapFixture Build(Action<TileMapComponent> place,
-        TileCellFlags shapedTileFlags = TileCellFlags.None)
+        TileCellFlags shapedTileFlags = TileCellFlags.None, float shapedTileRotation = 0f)
         => TileMapBreakableTileTests.BuildTileMapFixture(place: place, arrange: (map, tileSet) =>
         {
             foreach (var layer in map.Layers)
@@ -129,7 +196,10 @@ public class TileMapMirroredCollisionTests
             merged.CollisionShape = null;
             var shaped = tileSet.GetTileData(ShapedTileId);
             shaped.CollisionType = TileCollisionType.Blocked;
-            shaped.CollisionShape = new Collision2d { LocalPosition = new Vector2(2f, 3f), Shape = new ShapeRectangle(10f, 5f) };
+            shaped.CollisionShape = new Collision2d
+            {
+                LocalPosition = new Vector2(2f, 3f), Rotation = shapedTileRotation, Shape = new ShapeRectangle(10f, 5f),
+            };
         });
 
     // Alone, the map carries the mirrors and its size; under a parent, the parent carries the mirrors.

@@ -1507,6 +1507,18 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
         var layer = Layers[layerIndex];
         var tileIndex = TileMapData.GetTileIndex(tileX, tileY);
         var drawnFlags = layer.Tiles[tileIndex] is AutoTile ? TileCellFlags.None : layer.TileMapLayerData.GetTileFlags(tileIndex);
+        var bodyScale = GetTileBodyScale();
+        if (collision2d.Rotation != 0f)
+        {
+            var degrees = collision2d.GetDrawnRotation((drawnFlags & TileCellFlags.FlipHorizontal) != 0,
+                (drawnFlags & TileCellFlags.FlipVertical) != 0);
+            if (SpriteCollisionHelper.TryGetTurnedBox(in worldMatrixWithScale, LocalScale, degrees, out var turned, out var turnedScale))
+            {
+                worldMatrix = turned;
+                bodyScale = turnedScale;
+            }
+        }
+
         worldMatrix.Translation = ComputeTileCollisionWorldPosition(ref worldMatrixWithScale, collision2d, tileX, tileY, tileSize, drawnFlags);
         var box = new Box { Size = new Vector3(width, height, 1f) };
 
@@ -1518,13 +1530,13 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
             //A trigger tile is a static sensor: the Trigger profile blocks nothing (IsSensor), so the
             //narrow phase still records contacts without adding constraints, same as the former ghost.
             var physicsDefinition = new PhysicsDefinition { Friction = 0f, PhysicsType = PhysicsType.Static, ProfileName = CollisionProfileNames.Trigger };
-            collisionObject = _physicsWorldContext.AddStaticObject(box, GetTileBodyScale(), ref worldMatrix, tileCollisionManager,
+            collisionObject = _physicsWorldContext.AddStaticObject(box, bodyScale, ref worldMatrix, tileCollisionManager,
                 physicsDefinition, GameSettings.PhysicsEngineSettings.CollisionProfiles.ResolveProfileId(physicsDefinition));
         }
         else
         {
             var physicsDefinition = new PhysicsDefinition { Friction = 0f };
-            collisionObject = _physicsWorldContext.AddStaticObject(box, GetTileBodyScale(), ref worldMatrix, tileCollisionManager,
+            collisionObject = _physicsWorldContext.AddStaticObject(box, bodyScale, ref worldMatrix, tileCollisionManager,
                 physicsDefinition, GameSettings.PhysicsEngineSettings.CollisionProfiles.ResolveProfileId(physicsDefinition));
         }
 

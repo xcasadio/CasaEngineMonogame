@@ -61,6 +61,49 @@ public static class SpriteCollisionHelper
     }
 
     /// <summary>
+    /// The pose and the size scale of the box of a volume turned by <paramref name="degrees"/>, clockwise on the image. Its
+    /// axes go through the matrix the image is drawn with, mirrors and parents included; its size takes the scale of the
+    /// component, as an unturned volume does, measured along the turned axes. Under an uneven scale a turned image is a
+    /// parallelogram: the box follows its width edge. False when the matrix gives no plane, on a flat axis.
+    /// </summary>
+    internal static bool TryGetTurnedBox(in Matrix drawnWorld, Vector3 localScale, float degrees, out Matrix orientation,
+        out Vector3 scale)
+    {
+        var (sin, cos) = MathF.SinCos(MathHelper.ToRadians(degrees));
+        var across = new Vector3(cos, -sin, 0f);
+        var upward = new Vector3(sin, cos, 0f);
+        scale = new Vector3(
+            new Vector2(localScale.X * across.X, localScale.Y * across.Y).Length(),
+            new Vector2(localScale.X * upward.X, localScale.Y * upward.Y).Length(),
+            MathF.Abs(localScale.Z));
+        orientation = Matrix.Identity;
+
+        var right = Vector3.TransformNormal(across, drawnWorld);
+        var up = Vector3.TransformNormal(upward, drawnWorld);
+        var upLengthSquared = up.LengthSquared();
+        if (right.LengthSquared() <= 0f || upLengthSquared <= 0f)
+        {
+            return false;
+        }
+
+        right.Normalize();
+        up -= right * Vector3.Dot(right, up);
+        if (up.LengthSquared() <= upLengthSquared * FlatAxisRatioSquared)
+        {
+            return false;
+        }
+
+        up.Normalize();
+        orientation.Right = right;
+        orientation.Up = up;
+        orientation.Backward = Vector3.Cross(right, up);
+        return true;
+    }
+
+    // Under this squared ratio the second axis of a turned box is flat against the first one.
+    private const float FlatAxisRatioSquared = 1e-6f;
+
+    /// <summary>
     /// Half extents used to center a lowered volume on the authored top-left corner of the shape.
     /// A circle is placed by its radius, exactly like a rectangle is placed by its half size.
     /// </summary>
