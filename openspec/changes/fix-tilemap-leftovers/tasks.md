@@ -21,6 +21,12 @@ Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠�
 - [x] ✅ 2.6 Test graphique : image d'une carte ordinaire exacte, culling des autres sprites inchangé. Validation : vert aussi sur le code de base.
 - [x] ✅ 2.7 Relevé : TileMap3dDemo (échelle 0,05).
 
+## Validation de l'intégration
+
+Le 2026-12-24, sur `e791015af` (`integration/editor-tiles-2` : `origin/main` `456d9d4e2`, `fix/gizmo-cancel-and-child-bodies` et `fix/tilemap-leftovers`) : les deux solutions et `CasaEngine.Tests.csproj` à 0 erreur ; suite complète par groupes sous le chien de garde, graphiques compris : 18605 tests, 18605 réussis, 0 échec, 0 ignoré ; pic de 18 objets USER et 17 GDI, aucun arrêt. Le script sort en 1 pour le seul groupe `Diagnostics`, qui ne contient aucun test. `openspec validate --all` 38/38, contrôle rapide de documentation sans violation.
+
+Un premier passage sur `fb712de37` avait un échec, `AllocationWindowGuardTests` : une fenêtre zéro allocation de `EditorPreviewDescendantBodyTests` s'ouvrait par une lecture directe du compteur ; corrigé par `67a86f9a0`.
+
 ## Points ouverts
 
 - Clos, réponse de l'auteur du 2026-12-24, 1.3 : la rotation propre d'un volume rectangle (`Collision2d.Rotation`) pivote au centre ; elle fera l'objet d'un chantier séparé et n'est pas faite ici. Le sens de la rotation n'est pas précisé par cette réponse.
