@@ -157,6 +157,10 @@ Relecture indépendante du 2026-12-24 sur `17e67f4a8..d0ae9ae9d`, à corriger av
 - [x] ✅ 5.15 Second défaut : cadrage hors écran. Commit : `fix(rendering): frame the surface of a mirrored or half turned tile map`.
   - La surface hors écran cadre toute matrice sans rotation avec `M11` et `M22`, quel que soit leur signe.
   - Rouge avant : 3 cas de surface sur 6 (demi-tours, miroir et demi-tour) ; le miroir seul passait déjà avec `Scale`.
+- [x] ✅ 5.16 Relecture de 5.14 et 5.15, mineurs. Commits : `fix(tilemap): keep a valid body pose under a flat mirroring parent axis`, puis `docs(tilemap): state the limits of mirrored and flipped tile maps`.
+  - Sous un parent en miroir dont un autre axe est nul, avec une carte tournée, la rotation du corps n'était pas une rotation (lignes de longueur 0,5) : repli sur `WorldMatrixNoScale`.
+  - Tests ajoutés : tailles 2 et 0,5, rotations autour de X et de Y.
+  - Établi par un test graphique temporaire sur carte AMD de cette machine, caméra 2D, carte 2x2 : 1024 pixels à (1, 1) et (-1, -1), 0 à (-1, 1) et (1, -1), en lots statiques comme par la file de sprites. Non corrigé ; le test n'est pas gardé.
 
 Demande de l'auteur du 2026-12-23. Règles communes :
 
@@ -203,6 +207,10 @@ Peut avancer à part, sans toucher au code :
   - Depuis 5.14 : une cellule dont le volume rectangle porte une rotation, ou une tuile retournée (`TileCellFlags`), garde un corps non tourné et non retourné. Non changé.
   - Sous un parent mis à l'échelle, le corps d'une tuile garde la taille de `LocalScale` (voulu, ADR-0432), alors que `rendering-2d-3d-spaces.md`, « Collisions », dit que le débogage physique suit le dessin, échelle comprise.
   - Sur le chemin aligné, le `zOffset` d'un calque n'est pas multiplié par l'échelle en Z (comportement documenté ; le changer demande une décision de l'auteur).
+- Relecture de 5.14 et 5.15, non corrigé :
+  - Une carte en miroir sur un seul axe (la sienne ou un parent) n'est pas affichée à l'écran : l'enroulement des quads est inversé et `SpriteRendererComponent` dessine en `CullCounterClockwise` (lignes 372 et 688). Les corps restent.
+  - Une tuile retournée garde un corps non retourné.
+  - Hors écran, après un demi-tour autour de Y, l'ordre des calques est inversé : le sol cache les autres là où il est opaque.
 
 ## Workflow follow-up
 

@@ -20,10 +20,11 @@ namespace CasaEngine.Framework.Rendering;
 /// <see cref="SamplerState.PointClamp"/> on the material displaying <see cref="Texture"/> to keep the
 /// tiles crisp.
 ///
-/// Limitation: the internal orthographic frame is built from the map position and scale only, so the
-/// routed <see cref="TileMapComponent"/> must be axis-aligned (identity rotation). A rotated map would
-/// be framed incorrectly and render skewed or empty in the surface — rotate the 3d quad displaying the
-/// texture instead of the map itself.
+/// Limitation: the internal orthographic frame is built from the translation and the diagonal of the world
+/// matrix, so the matrix of the routed <see cref="TileMapComponent"/> must have no rotation (mirrors and half
+/// turns are framed; a half turn about Y reverses the depth of the layers). A rotated map would be framed
+/// incorrectly and render skewed or empty in the surface — rotate the 3d quad displaying the texture instead
+/// of the map itself.
 /// </summary>
 public sealed class TileMapSurfaceComponent : IDisposable
 {

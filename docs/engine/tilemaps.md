@@ -115,7 +115,7 @@ A `TileMapComponent` is a `SceneComponent` (`[DisplayName("Tile Map")]`). It is 
 - Serialized key of the component: `tile_map_data_asset_id` (`TileMapComponent.Load`, `EditorEntityJsonSerializer.SaveTileMapComponent`).
 - `ChunkTileSize` and `SkipMainPassDraw` are not serialized.
 - The tile bodies are static bodies of the physics world of the component's world; no `CollisionComponent` is needed on the map entity.
-- A map mirrored by its own scale or by a parent keeps its bodies where the tiles are drawn: a body takes the size of the map's `LocalScale` without its sign, and under a mirroring parent the axes of the drawn matrix. A body is a box, so a mirror changes nothing else; a `collision` shape other than a rectangle fills its cell (see Limitations, D7). The scale of a parent does not size the bodies ([ADR-0432](../decisions/0432-world-pose-follows-the-matrices.md)), and a parent scaled unevenly over a turned map (shear) has no exact box.
+- A map mirrored by its own scale or by a parent keeps its bodies where its matrix places the tiles (whether they appear on screen is in Limitations): a body takes the size of the map's `LocalScale` without its sign, and under a mirroring parent the axes of the drawn matrix. A body is a box, so a mirror changes nothing else; a `collision` shape other than a rectangle fills its cell (see Limitations, D7). The scale of a parent does not size the bodies ([ADR-0432](../decisions/0432-world-pose-follows-the-matrices.md)), and a parent scaled unevenly over a turned map (shear) has no exact box.
 - The component implements `ICollideableComponent` and `IConditionalEntityUpdateSource`: the entity update runs for a map only while it has animated tiles or auto tiles to refresh.
 
 ## Visible lifecycle
@@ -201,7 +201,7 @@ The editor opens a `.tileMap` asset in a document and reads it only: its inspect
 - Units: one tile is `TileSize` world units at scale 1; the map origin is its top-left corner, Y goes up in the world.
 - `ChunkTileSize` is read when the chunks are built, at initialisation. Set it before the component is initialised (see Limitations, D19).
 - Collision bodies exist only while the component is enabled in a world with a physics world.
-- `TileMapSurfaceComponent` supports an axis-aligned map only.
+- `TileMapSurfaceComponent` frames a map whose world matrix has no rotation: axis-aligned, mirrored or half turned.
 - A map with a rotation takes the slower path through the world matrix: sorted overlay tiles are not drawn there, and dynamically sorted layers are drawn flat with a warning logged once per layer.
 
 ## Limitations
@@ -215,6 +215,9 @@ Defects of [the review](../audits/retrodoc-review-tilemaps.md) that touch the be
 - **D4**: the Tiled importer writes `z_offset = layer index * 0.1`, so the eleventh layer has 1.0, the step between two render passes (`RenderPassDepthOffset`). [ADR-0241](../decisions/0241-backfill-tilemap-depth-settings.md) (status Proposed) expects content `zOffset` below 1.
 - **D5**: the children of a `TileMapComponent` are updated but not drawn. Question left open by the review: no spec says whether a map should draw them.
 - **D6**: `FlipDiagonal` (rotation) and `HexagonalRotation` are imported and saved but never drawn; the importer warns once per layer.
+- **A map mirrored on one axis is not visible on screen**: a negative X or Y scale alone, on the map or on a parent, reverses the winding of the tiles, which the sprite renderer culls, under a 2D camera as well; the collision bodies stay. A mirror on both X and Y is visible, and so is a mirrored map in its offscreen surface.
+- **A flipped tile keeps its body**: the flip flags of a cell do not move or mirror the collision volume of its tile, so a volume that is not centred in the cell (a half wall) is drawn on one side and blocks on the other. Changing only the flags does not rebuild the bodies either.
+- **Offscreen surface after a half turn about Y**: the depth of the layers is reversed, so the lowest layer is drawn in front and hides the others where it is opaque.
 - **D7**: a tile whose collision volume is not a rectangle is treated as a full cell and merged with its neighbours, without a message, unless the tile is breakable (it then keeps a body of its own cell).
 - **D8**: the collision profile and the orientation of a tile's `Collision2d` are not used; tile bodies pick the default profile, or the Trigger profile for `NoContactResponse`.
 - **D9**: the bodies are positioned when created and do not follow a later move of the map component (question; not observed in play).
