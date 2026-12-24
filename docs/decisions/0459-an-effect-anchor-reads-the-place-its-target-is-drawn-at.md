@@ -1,4 +1,4 @@
-# ADR-0454: An effect anchor reads the place its target is drawn at
+# ADR-0459: An effect anchor reads the place its target is drawn at
 
 - **Status**: Proposed
 - **Date**: 2026-12-24
