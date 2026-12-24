@@ -2,6 +2,7 @@ using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Scene.CameraOcclusion;
 using CasaEngine.Framework.Scene.CharacterMotion;
 using CasaEngine.Framework.Scene.Interpolation;
+using CasaEngine.Framework.Scene.RenderGroups;
 using CasaEngine.Framework.Scripting.Coroutines;
 
 namespace CasaEngine.Framework.Scene.World;
@@ -26,6 +27,9 @@ public sealed class WorldRuntimeSystems
 
     /// <summary>The camera occluders of the world, tested in each view it is drawn in (ADR-0394).</summary>
     public CameraOccluderSystem CameraOccluders { get; } = new();
+
+    /// <summary>The render groups of the world and their tints (ADR-0404).</summary>
+    public RenderGroupSystem RenderGroups { get; } = new();
 
     /// <summary>
     /// Creates a cutscene director in addition to <see cref="CutsceneDirector"/>, so that the world plays several cutscenes
@@ -260,6 +264,7 @@ public sealed class WorldRuntimeSystems
         }
 
         CoroutineManager.StopAllCoroutines();
+        RenderGroups.Clear();
     }
 
     /// <summary>Ends a pass over the extra directors; the outermost one removes those released during it.</summary>
