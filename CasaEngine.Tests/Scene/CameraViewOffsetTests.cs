@@ -1,4 +1,5 @@
 using CasaEngine.Core.Math;
+using CasaEngine.Framework.Particles.Rendering;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Scene.CameraShakes;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -72,6 +73,24 @@ public sealed class CameraViewOffsetTests : IDisposable
         AssertClose(eye, Matrix.Invert(frame.View).Translation);
         Assert.Equal(before, frame.UnshakenView);
         Assert.Equal(_camera.Position, frame.UnshakenCameraPosition);
+    }
+
+    // The particles that face the camera, stretch or trail turn to the picture that is drawn, so their view is the shaken one,
+    // the eye and the axes alike.
+    [Fact]
+    public void TheViewOfTheParticles_IsTheShakenOne()
+    {
+        Offset(new Vector3(0.5f, -0.25f, 0.1f), new Vector3(8f, -12f, 25f));
+
+        RenderFrame frame = RenderFrameFactory.From(_camera, Viewport);
+        var particles = new ParticleView(in frame);
+
+        Matrix shaken = Matrix.Invert(frame.View);
+        AssertClose(shaken.Translation, particles.CameraPosition);
+        AssertClose(shaken.Right, Vector3.Transform(Vector3.UnitX, particles.CameraRotation));
+        AssertClose(shaken.Up, Vector3.Transform(Vector3.UnitY, particles.CameraRotation));
+        AssertClose(shaken.Backward, Vector3.Transform(Vector3.UnitZ, particles.CameraRotation));
+        Assert.True(Vector3.Distance(Matrix.Invert(frame.UnshakenView).Right, shaken.Right) > 0.1f);
     }
 
     [Fact]
