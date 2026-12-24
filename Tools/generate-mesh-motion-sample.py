@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Generate the mesh motion sample of SkinnedAnimationSample (ADR-0384). Requires only Python's standard library.
+"""Generate the mesh motion samples of SkinnedAnimationSample (ADR-0384, ADR-0421). Requires only Python's standard library.
 
 Writes a square card whose UV cover one cell, an atlas of 4 x 2 numbered cells, a particle atlas of two rows of 4 cells,
 the imported model, material and textures of the card, a particle effect that draws one row per particle, and the effect
 MeshMotion.vfx: the card turns on three axes with a rotation track and shows its cells with a flipbook of 2 pages of 4 cells.
+The effect MeshUvTracks.vfx shows three of these cards moved by the texture offset and scale tracks.
 Every identifier is derived from the path of its file, so running the script again rewrites the same files and catalog
 entries. The documents are written in the layout of the engine serializer, so they are read and written back unchanged.
 """
@@ -155,6 +156,16 @@ def vec(*values):
     return dict(zip("xyz", (float(value) for value in values)))
 
 
+def uv(u, v):
+    return dict(x=float(u), y=float(v))
+
+
+def uv_track(*keys, step=False):
+    track = dict(interpolation="step") if step else {}
+    track["keys"] = [dict(t=float(time), v=uv(*value)) for time, value in keys]
+    return track
+
+
 def sampler():
     return dict(texture_filter="Point", address_u="Clamp", address_v="Clamp", address_w="Clamp",
                 border_color=dict(r=255, g=255, b=255, a=255), max_anisotropy=4, max_mip_level=0,
@@ -170,10 +181,15 @@ def generate(root):
     def register(path, name, asset_type=None):
         path = Path(path)
         asset_id = stable_id(path)
-        entries[:] = [entry for entry in entries if entry["file_name"].replace("\\", "/") != path.as_posix()]
         entry = dict(id=asset_id, name=name, file_name=str(path).replace("/", "\\"))
         if asset_type:
             entry["asset_type"] = asset_type
+        # An entry the catalog already has keeps its place.
+        for index, known in enumerate(entries):
+            if known["file_name"].replace("\\", "/") == path.as_posix():
+                entries[index] = entry
+                return asset_id
+
         entries.append(entry)
         return asset_id
 
@@ -250,6 +266,27 @@ def generate(root):
                  flipbook=dict(columns=4, rows=2, cells_per_page=4, frames_per_page=8, frames_per_second=15.0),
                  tracks=dict(rotation=dict(keys=[dict(t=0.0, v=vec(0, 0, 0)), dict(t=2.0, v=vec(180, 720, 90))]))),
             dict(type="particles", name="Rows of particles", particle=particle_id, anchor=dict(position=vec(0, 0.4, 0))),
+        ]))
+
+    # Three cards on the same atlas: one slides over the four cells of a row, jumps to the other row with two close keys and
+    # slides again; one jumps from cell to cell at free times (1, 2, 5, 8, 3); one zooms into the cell its flipbook shows.
+    cells_path = Path("Effects/MeshUvTracks.vfx")
+    cells_id = register(cells_path, "MeshUvTracks", "vfx")
+    one_cell = uv_track((0, (0.25, 0.5)))
+
+    def card(name, x, **keys):
+        return dict(type="mesh", name=name, model=model_id, double_sided=True, anchor=dict(position=vec(x, 1.2, 0)), **keys)
+
+    write_document(root / cells_path, dict(
+        id=cells_id, name="MeshUvTracks", type="VisualEffectAsset", version=11, schema_version=11, duration_seconds=2.0,
+        elements=[
+            card("Slide then jump", -1.2, tracks=dict(uv_scale=one_cell, uv_offset=uv_track(
+                (0, (0, 0)), (0.9999, (0.75, 0)), (1, (0, 0.5)), (2, (0.75, 0.5))))),
+            card("Jumps", 0, tracks=dict(uv_scale=one_cell, uv_offset=uv_track(
+                (0, (0, 0)), (0.2, (0.25, 0)), (0.8, (0, 0.5)), (1, (0.75, 0.5)), (1.6, (0.5, 0)), step=True))),
+            card("Zoom in a flipbook cell", 1.2, flipbook=dict(columns=4, rows=2, frames_per_second=2.0), tracks=dict(
+                uv_scale=uv_track((0, (1, 1)), (1, (0.5, 0.5)), (2, (1, 1))),
+                uv_offset=uv_track((0, (0, 0)), (1, (0.25, 0.25)), (2, (0, 0))))),
         ]))
 
     crlf = b"\r\n" in catalog_bytes

@@ -648,7 +648,7 @@ public sealed class VisualEffectPreviewOpeningGpuTests
             string effectPath = Path.Combine(sample, ((string)effectEntry["file_name"]).Replace('\\', Path.DirectorySeparatorChar));
             var effect = new VisualEffectAsset();
             effect.Load(JObject.Parse(File.ReadAllText(effectPath)));
-            Assert.Equal(VisualEffectAsset.ParticleColorVersion, effect.Version);
+            Assert.Equal(VisualEffectAsset.CurrentVersion, effect.Version);
             viewport.SetStandIn((Guid)standInEntry["id"]);
             viewport.Playback.StepsPerSecond = 15;
             viewport.SetPreviewClip("Soldier_Run", 1f, true);
@@ -683,6 +683,40 @@ public sealed class VisualEffectPreviewOpeningGpuTests
                 => Assert.Single(viewport.GetOrCreatePreviewWorld().Entities,
                     entity => entity.Name != null && entity.Name.StartsWith("Effect '", StringComparison.Ordinal)
                               && entity.Name.EndsWith($" element {index}", StringComparison.Ordinal)).RootComponent!;
+        });
+    }
+
+    [GpuFact]
+    public void TheCataloguedMeshUvTracksSample_ShowsTheCellsItsReadmeGives()
+    {
+        WithSample((viewport, sample, _) =>
+        {
+            var catalog = JObject.Parse(File.ReadAllText(Path.Combine(sample, "AssetInfos.json")));
+            var entry = Assert.Single(catalog["asset_infos"]!, info => (string)info["name"] == "MeshUvTracks");
+            var effect = new VisualEffectAsset();
+            effect.Load(JObject.Parse(File.ReadAllText(Path.Combine(sample, ((string)entry["file_name"]).Replace('\\', Path.DirectorySeparatorChar)))));
+            viewport.Playback.StepsPerSecond = 15;
+            Assert.True(viewport.Start(effect), string.Join("\n", viewport.Assessment.Problems));
+            Assert.Equal(VisualEffectPreviewState.Ready, viewport.Assessment.State);
+
+            for (int step = 0; step < 30; step++)
+            {
+                double time = step / 15.0;
+                Near(step < 15 ? new Vector4(0.25f, 0.5f, (float)(0.75 * time / 0.9999), 0f) : new Vector4(0.25f, 0.5f, (float)(0.75 * (time - 1.0)), 0.5f), Uv(0), step);
+                Vector2 cell = step < 3 ? Vector2.Zero : step < 12 ? new Vector2(0.25f, 0f) : step < 15 ? new Vector2(0f, 0.5f)
+                    : step < 24 ? new Vector2(0.75f, 0.5f) : new Vector2(0.5f, 0f);
+                Near(new Vector4(0.25f, 0.5f, cell.X, cell.Y), Uv(1), step);
+                viewport.Playback.StepOnce();
+            }
+
+            Vector4 Uv(int index)
+                => Assert.IsType<CasaEngine.Framework.Scene.Entities.Components.StaticModelComponent>(
+                    Assert.Single(viewport.GetOrCreatePreviewWorld().Entities,
+                        entity => entity.Name != null && entity.Name.StartsWith("Effect '", StringComparison.Ordinal)
+                                  && entity.Name.EndsWith($" element {index}", StringComparison.Ordinal)).RootComponent).EffectDraw!.UvTransform;
+
+            static void Near(Vector4 expected, Vector4 actual, int step)
+                => Assert.True(Vector4.Distance(expected, actual) < 1e-4f, $"step {step}: expected {expected}, got {actual}");
         });
     }
 

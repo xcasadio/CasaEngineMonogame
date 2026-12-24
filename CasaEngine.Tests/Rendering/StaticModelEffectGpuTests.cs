@@ -1,5 +1,6 @@
 using System.Reflection;
 using CasaEngine.Framework.Application.Components;
+using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Materials.Runtime;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Draw;
@@ -316,6 +317,48 @@ public class StaticModelEffectGpuTests
                 Vector4 pixel = scene.Draw(source, effect);
                 AssertColor(colors[cell].ToVector3(), pixel, $"cell {cell}");
             }
+        });
+    }
+
+    /// <summary>
+    /// ADR-0421: an effect plays a flipbook of 2 × 2 cells with texture tracks that show one quarter of the cell. The draw values it
+    /// reaches select one texel of an atlas of 4 × 4, so a wrong order (cell first, tracks after) shows another texel.
+    /// </summary>
+    [GpuFact]
+    public void TheUvTracksOfAnEffect_ShowTheirPartOfTheCell()
+    {
+        Run(scene =>
+        {
+            const int size = 4;
+            var colors = new Color[size * size];
+            for (int texel = 0; texel < colors.Length; texel++)
+            {
+                colors[texel] = new Color(texel * 16, 255 - texel * 16, texel % 2 == 0 ? 255 : 0);
+            }
+
+            using var atlas = new Texture2D(scene.Device, size, size);
+            atlas.SetData(colors);
+            var source = new LitDiffuseMaterial
+            {
+                RasterizerState = RasterizerState.CullNone,
+                BasColor = atlas,
+                SamplerState = SamplerState.PointClamp,
+                DiffuseColor = Color.White,
+            };
+
+            var played = new CasaEngine.Tests.Effects.VisualEffectRenderClockTests.TrackedScene(attachBody: false);
+            VisualEffectMeshElement mesh = played.Mesh(start: 0, end: null, new EffectAnchorData { Position = Vector3.Zero });
+            mesh.Flipbook = new VisualEffectMeshFlipbook { Columns = 2, Rows = 2, FramesPerSecond = 1.0, StartFrame = 3 };
+            var scale = new EffectTrack(EffectTrackKind.Vector2, EffectTrackInterpolation.Linear);
+            scale.AddVector2Key(0.0, new Vector2(0.5f, 0.5f));
+            var offset = new EffectTrack(EffectTrackKind.Vector2, EffectTrackInterpolation.Linear);
+            offset.AddVector2Key(0.0, new Vector2(0.5f, 0f));
+            mesh.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.UvScale, scale));
+            mesh.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.UvOffset, offset));
+            StaticModelEffectDraw effect = ((StaticModelComponent)played.PlayOne(mesh).RootComponent!).EffectDraw!;
+
+            // The last cell holds the columns 2 and 3 of the rows 2 and 3; its top right quarter is the texel (3, 2).
+            AssertColor(colors[2 * size + 3].ToVector3(), scene.Draw(source, effect), "texel (3, 2)");
         });
     }
 

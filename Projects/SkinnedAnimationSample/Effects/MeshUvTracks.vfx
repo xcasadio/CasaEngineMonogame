@@ -1,0 +1,204 @@
+{
+  "id": "15cde689-68f8-5cb4-9602-8083a6f8b85a",
+  "name": "MeshUvTracks",
+  "type": "VisualEffectAsset",
+  "version": 11,
+  "schema_version": 11,
+  "duration_seconds": 2.0,
+  "elements": [
+    {
+      "type": "mesh",
+      "name": "Slide then jump",
+      "model": "ba3cf659-0d9c-5fb4-8e15-3e51b5c488bc",
+      "double_sided": true,
+      "anchor": {
+        "position": {
+          "x": -1.2,
+          "y": 1.2,
+          "z": 0.0
+        }
+      },
+      "tracks": {
+        "uv_scale": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": {
+                "x": 0.25,
+                "y": 0.5
+              }
+            }
+          ]
+        },
+        "uv_offset": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": {
+                "x": 0.0,
+                "y": 0.0
+              }
+            },
+            {
+              "t": 0.9999,
+              "v": {
+                "x": 0.75,
+                "y": 0.0
+              }
+            },
+            {
+              "t": 1.0,
+              "v": {
+                "x": 0.0,
+                "y": 0.5
+              }
+            },
+            {
+              "t": 2.0,
+              "v": {
+                "x": 0.75,
+                "y": 0.5
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "mesh",
+      "name": "Jumps",
+      "model": "ba3cf659-0d9c-5fb4-8e15-3e51b5c488bc",
+      "double_sided": true,
+      "anchor": {
+        "position": {
+          "x": 0.0,
+          "y": 1.2,
+          "z": 0.0
+        }
+      },
+      "tracks": {
+        "uv_scale": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": {
+                "x": 0.25,
+                "y": 0.5
+              }
+            }
+          ]
+        },
+        "uv_offset": {
+          "interpolation": "step",
+          "keys": [
+            {
+              "t": 0.0,
+              "v": {
+                "x": 0.0,
+                "y": 0.0
+              }
+            },
+            {
+              "t": 0.2,
+              "v": {
+                "x": 0.25,
+                "y": 0.0
+              }
+            },
+            {
+              "t": 0.8,
+              "v": {
+                "x": 0.0,
+                "y": 0.5
+              }
+            },
+            {
+              "t": 1.0,
+              "v": {
+                "x": 0.75,
+                "y": 0.5
+              }
+            },
+            {
+              "t": 1.6,
+              "v": {
+                "x": 0.5,
+                "y": 0.0
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "mesh",
+      "name": "Zoom in a flipbook cell",
+      "model": "ba3cf659-0d9c-5fb4-8e15-3e51b5c488bc",
+      "double_sided": true,
+      "anchor": {
+        "position": {
+          "x": 1.2,
+          "y": 1.2,
+          "z": 0.0
+        }
+      },
+      "flipbook": {
+        "columns": 4,
+        "rows": 2,
+        "frames_per_second": 2.0
+      },
+      "tracks": {
+        "uv_scale": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": {
+                "x": 1.0,
+                "y": 1.0
+              }
+            },
+            {
+              "t": 1.0,
+              "v": {
+                "x": 0.5,
+                "y": 0.5
+              }
+            },
+            {
+              "t": 2.0,
+              "v": {
+                "x": 1.0,
+                "y": 1.0
+              }
+            }
+          ]
+        },
+        "uv_offset": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": {
+                "x": 0.0,
+                "y": 0.0
+              }
+            },
+            {
+              "t": 1.0,
+              "v": {
+                "x": 0.25,
+                "y": 0.25
+              }
+            },
+            {
+              "t": 2.0,
+              "v": {
+                "x": 0.0,
+                "y": 0.0
+              }
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -172,12 +172,12 @@ public sealed class VisualEffectMeshMotionFormatTests
     }
 
     [Fact]
-    public void Version11_IsNewerThanTheReader()
+    public void Version12_IsNewerThanTheReader()
     {
         Assert.True(VisualEffectAssetJsonSerializer.CanMigrate(9));
-        Assert.True(VisualEffectAssetJsonSerializer.CanMigrate(10));
-        Assert.False(VisualEffectAssetJsonSerializer.CanMigrate(11));
-        Assert.Contains("supported version 10", Assert.Throws<InvalidOperationException>(() => Load(FullMesh(version: 11))).Message);
+        Assert.True(VisualEffectAssetJsonSerializer.CanMigrate(11));
+        Assert.False(VisualEffectAssetJsonSerializer.CanMigrate(12));
+        Assert.Contains("supported version 11", Assert.Throws<InvalidOperationException>(() => Load(FullMesh(version: 12))).Message);
     }
 
     [Fact]

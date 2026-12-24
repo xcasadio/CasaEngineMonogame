@@ -827,6 +827,8 @@ public static class VisualEffectAssetEditing
             VisualEffectProperty.DissolveEdgeColor => new Vector4(1f, 0.43f, 0.2f, 0f),
             VisualEffectProperty.DissolveEdgeWidth => new Vector4(0.09f, 0f, 0f, 0f),
             VisualEffectProperty.Position => Vector4.Zero,
+            VisualEffectProperty.UvOffset => Vector4.Zero,
+            VisualEffectProperty.UvScale => new Vector4(1f, 1f, 0f, 0f),
             _ => throw new ArgumentOutOfRangeException(nameof(property), property, "Unknown effect property."),
         };
     }

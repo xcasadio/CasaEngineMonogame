@@ -23,6 +23,7 @@ An editor sample with a rigged character and its animation clips, to see a `.ske
 - `Models/AttachPoints/attach-point-rig.gltf` and `AttachPointRig.model`: a two-bone column, `root` and `arm`, whose glTF holds an empty node, `tip_socket`, under `arm`, offset to the side and turned by 45 degrees: an attach point (ADR-0381). Its clip `Swing` turns the arm. The model has no separate skeleton: its clips are those of the glTF. `Entities/AttachPointRig.entity` is the stand-in for the effect preview.
 - `Effects/AttachPointSpark.vfx`: a box marker and the `PreviewSparks` particles, both anchored on `$target` at `tip_socket` with the rotation of the node.
 - `Effects/MeshMotion.vfx`, `Models/MeshMotion/numbered-card.*`, `Textures/MeshMotion/row-strip.*` and `Particles/MeshMotionRows.particle`: a square card of 1 m whose UV cover one cell of an atlas of 4 × 2 numbered cells (1 to 4 warm, 5 to 8 cold), turned on three axes by a `rotation` track and animated by a mesh `flipbook` of two pages of 4 cells (ADR-0384), and particles that play one row each of a 4 × 2 sheet, orange discs or cyan squares, drawn at birth.
+- `Effects/MeshUvTracks.vfx`: three of these cards moved by the texture tracks `uv_offset` and `uv_scale` (ADR-0421): one slides over the atlas then jumps, one jumps from cell to cell at free times, one zooms inside the cell of its `flipbook`.
 - `Effects/AnchorDraws.vfx`: on `$actor` without a bone, an orange bar one metre up and half a metre in front of the root, turned with it (`inherit_bone_rotation` and `offset_in_bone_space` on the root, ADR-0385), and three `PreviewSparks` elements, at 0, 0.4 and 0.8 s, whose bones are drawn by the bone walk `sparks` (law `walk`, steps 1 to 16, over the skin bones).
 - `Models/SkinWalk/skin-walk-rig.gltf` and `SkinWalkRig.model`: a column of three bones, `lower`, `middle` and `upper`, and beside it an orange prop skinned rigidly to the joint `prop`. That joint is in the skin, and its node declares `extras.attach_point: true`: it is an attach point, not a skeleton bone (ADR-0395). `Entities/SkinWalkRig.entity` is the stand-in for the effect preview.
 - `Effects/SkinWalkSparks.vfx`: on `$actor`, three `PreviewSparks` elements, at 0, 0.4 and 0.8 s, whose bones are drawn by a bone walk of law `uniform` over the skin: the column, never the prop.
@@ -187,6 +188,21 @@ The rig, its clip and the beep were made for this repository and are distributed
 3. Open `Particles/MeshMotionRows.particle`: **Rendering** shows **Flipbook Animation** Single Row and **Flipbook Row Mode** Random. Save, close and reopen either file: both stay at version 6.
 
 The card, its atlas and the particle sheet were made for this repository and are distributed under its MIT license. To regenerate them, from the repository root with Python 3: `python Tools/generate-mesh-motion-sample.py Projects/SkinnedAnimationSample`. Identifiers are derived from the file paths; running the script again rewrites the same files and catalog entries.
+
+### Texture offset and scale of a mesh (ADR-0421)
+
+1. Open `Effects/MeshUvTracks.vfx`. Under **Preview**, keep **Steps per second** at **15** and use **Restart**, then **Step**. Three numbered cards stand 1.2 m above the origin:
+
+   | Card | What moves | What to see |
+   |---|---|---|
+   | `Slide then jump`, x = −1.2 | a `linear` `uv_offset` with two close keys at 0.9999 s and 1 s | the window slides over cells 1 to 4 (steps 0 to 14), jumps to cell 5 at step 15, then slides over cells 5 to 8 |
+   | `Jumps`, x = 0 | a `step` `uv_offset` with keys at free times | cell 1 (steps 0 to 2), 2 (3 to 11), 5 (12 to 14), 8 (15 to 23), 3 (24 to 29), never a cell in between |
+   | `Zoom in a flipbook cell`, x = 1.2 | a `flipbook` at 2 images per second, `uv_scale` from 1 to 0.5 and back | cells 1 to 4, 0.5 s each; the image grows to the centre half of its cell at 1 s, then shrinks back, without showing a neighbour |
+
+2. Select a card. **Tracks** holds `uv_scale` and `uv_offset`, two fields per key. Change **Interpolation** of `Jumps` to **Linear**: the image slides between the cells; undo.
+3. Save, close and reopen the file: it stays at version 11.
+
+The effect uses the card of `Effects/MeshMotion.vfx` and is written by the same script.
 
 ### Root axes and bone walks (ADR-0385)
 
