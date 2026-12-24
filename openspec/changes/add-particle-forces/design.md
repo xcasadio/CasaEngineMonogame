@@ -30,6 +30,7 @@ Deux lectures existent : `Update(elapsed)`, au temps variable, et `Step(stepsPer
    - `attraction` et `vortex` s'ajoutent à l'accélération donnée au calcul du rebond.
    - `orbit` et `radial` s'appliquent après le vol. Une particule posée n'en garde que la part horizontale ; sinon, sa hauteur est ramenée au sol si elle passe dessous, et le contact a lieu au pas suivant.
    - Les deux branches de petit rebond n'ajoutent aujourd'hui que l'accélération verticale à la vitesse : l'horizontale y est perdue pendant un pas, déjà avec une gravité oblique. Elles l'ajouteront. Avec une gravité verticale, le résultat reste identique au bit près.
+   - Un retour au sol dans le même pas tient toujours la particule à son point d'impact jusqu'au pas suivant (ADR-0374) : elle perd alors la fin du pas, accélération latérale comprise.
    - *Limite :* une orbite **inclinée** qui traverse le sol reste sûre, mais sa position finale dépend nettement de la cadence.
 7. **Centre dans l'émetteur seulement.** Une convergence vers une ancre s'écrit avec un émetteur posé sur cette ancre, une forme en coquille (`emit_from_shell`) et une `radial` négative. Une clé désignant une autre entité pourra s'ajouter plus tard sans changer les autres.
 8. **Tirage.** Une intensité par particule et par force, tirée après tous les tirages existants, seulement si `min ≠ max`. Les valeurs vivent dans un tableau de l'émetteur `[capacité × forces]`, alloué à sa construction : la structure `Particle` ne grossit pas.

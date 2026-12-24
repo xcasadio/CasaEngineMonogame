@@ -235,7 +235,16 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
 
         if (_forces is { HasMotions: true })
         {
-            particle.Position = _forces.Move(particleIndex, particle.Position, elapsedSeconds, previousNormalizedLifetime, normalizedLifetime);
+            Vector3 moved = _forces.Move(particleIndex, particle.Position, elapsedSeconds, previousNormalizedLifetime, normalizedLifetime);
+            if (_definition.Collision is { } ground)
+            {
+                // A particle on the ground slides on it; another one stops at the ground and touches it at the next step.
+                moved.Y = particle.Grounded || particle.PendingGroundImpactVelocity != null
+                    ? particle.Position.Y
+                    : MathF.Max(moved.Y, ground.GroundHeight);
+            }
+
+            particle.Position = moved;
         }
 
         // After the move, so a particle born with a velocity v moves by v on its first step and by v * exp(-k * dt) on the next.
@@ -309,15 +318,15 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
             double returnTime = GroundReturnTime(velocityBeforeForces.Y, acceleration.Y);
             if (returnTime <= elapsedSeconds)
             {
-                Vector3 point = GroundLandingPoint(start, velocityBeforeForces, velocityScale, returnTime);
-                Vector3 impactVelocity = velocityBeforeForces;
+                Vector3 point = GroundLandingPoint(start, velocityBeforeForces, velocityScale, returnTime, acceleration);
+                Vector3 impactVelocity = AccelerateHorizontally(velocityBeforeForces, acceleration, (float)returnTime);
                 impactVelocity.Y = -impactVelocity.Y;
                 return ResolveExplicitImpact(ref particle, collision, takeoffRestSpeed, point, impactVelocity,
                     elapsedSeconds - (float)returnTime, velocityScale, acceleration, drag, ref random, out contact);
             }
 
-            particle.Position = AdvanceGroundFlight(start, velocityBeforeForces, velocityScale, elapsedSeconds, acceleration.Y);
-            particle.Velocity = velocityBeforeForces;
+            particle.Position = AdvanceGroundFlight(start, velocityBeforeForces, velocityScale, elapsedSeconds, acceleration);
+            particle.Velocity = AccelerateHorizontally(velocityBeforeForces, acceleration, elapsedSeconds);
             particle.Velocity.Y += acceleration.Y * elapsedSeconds;
             return true;
         }
@@ -346,8 +355,10 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
             {
                 Vector3 remainingVelocity = velocity;
                 remainingVelocity.Y += remainingGravity;
+                // The horizontal velocity already holds the acceleration of the whole step: the flight starts without the rest of it.
+                velocity = AccelerateHorizontally(velocity, acceleration, -remainingSeconds);
                 MoveAfterExplicitBounce(ref particle, point, restSpeed, velocity, remainingVelocity,
-                    remainingSeconds, velocityScale, acceleration.Y);
+                    remainingSeconds, velocityScale, acceleration);
                 return true;
             }
 
@@ -409,12 +420,12 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
             remainingVelocity *= MathF.Max(0f, 1f - drag * remainingSeconds);
         }
         MoveAfterExplicitBounce(ref particle, point, restSpeed, outgoing, remainingVelocity,
-            remainingSeconds, velocityScale, acceleration.Y);
+            remainingSeconds, velocityScale, acceleration);
         return true;
     }
 
     private static void MoveAfterExplicitBounce(ref Particle particle, Vector3 point, float restSpeed, Vector3 outgoing,
-        Vector3 remainingVelocity, float remainingSeconds, float velocityScale, float verticalAcceleration)
+        Vector3 remainingVelocity, float remainingSeconds, float velocityScale, Vector3 acceleration)
     {
         particle.Grounded = outgoing.Y <= restSpeed;
         if (particle.Grounded)
@@ -433,10 +444,11 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
             return;
         }
 
-        double returnTime = GroundReturnTime(outgoing.Y, verticalAcceleration);
+        double returnTime = GroundReturnTime(outgoing.Y, acceleration.Y);
         if (returnTime <= remainingSeconds)
         {
-            particle.Position = GroundLandingPoint(point, outgoing, velocityScale, returnTime);
+            particle.Position = GroundLandingPoint(point, outgoing, velocityScale, returnTime, acceleration);
+            outgoing = AccelerateHorizontally(outgoing, acceleration, (float)returnTime);
             // Keep the impact velocity separately so damping cannot modify the deferred contact.
             outgoing.Y = -outgoing.Y;
             particle.Velocity = outgoing;
@@ -444,27 +456,41 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
         }
         else
         {
-            particle.Position = AdvanceGroundFlight(point, outgoing, velocityScale, remainingSeconds, verticalAcceleration);
-            particle.Velocity = outgoing;
-            particle.Velocity.Y += verticalAcceleration * remainingSeconds;
+            particle.Position = AdvanceGroundFlight(point, outgoing, velocityScale, remainingSeconds, acceleration);
+            particle.Velocity = AccelerateHorizontally(outgoing, acceleration, remainingSeconds);
+            particle.Velocity.Y += acceleration.Y * remainingSeconds;
         }
     }
 
     private static double GroundReturnTime(float outgoingSpeed, float verticalAcceleration)
         => verticalAcceleration < 0f ? -2d * outgoingSpeed / verticalAcceleration : double.PositiveInfinity;
 
-    private static Vector3 GroundLandingPoint(Vector3 takeoff, Vector3 outgoing, float velocityScale, double seconds)
+    /// <summary>
+    /// Adds the horizontal part of an acceleration that lasts <paramref name="seconds"/>. Nothing is added without one, so a
+    /// vertical gravity keeps every bit of the velocity.
+    /// </summary>
+    private static Vector3 AccelerateHorizontally(Vector3 velocity, Vector3 acceleration, float seconds)
+    {
+        if (acceleration.X != 0f || acceleration.Z != 0f)
+        {
+            velocity.X += acceleration.X * seconds;
+            velocity.Z += acceleration.Z * seconds;
+        }
+        return velocity;
+    }
+
+    private static Vector3 GroundLandingPoint(Vector3 takeoff, Vector3 outgoing, float velocityScale, double seconds, Vector3 acceleration)
     {
         Vector3 point = takeoff + outgoing * velocityScale * (float)seconds;
         point.Y = takeoff.Y;
-        return point;
+        return AccelerateHorizontally(point, acceleration, (float)(0.5d * velocityScale * seconds * seconds));
     }
 
     private static Vector3 AdvanceGroundFlight(Vector3 takeoff, Vector3 outgoing, float velocityScale,
-        double seconds, float verticalAcceleration)
+        double seconds, Vector3 acceleration)
     {
-        Vector3 position = GroundLandingPoint(takeoff, outgoing, velocityScale, seconds);
-        position.Y += (float)Math.Max(0d, velocityScale * seconds * (outgoing.Y + 0.5d * verticalAcceleration * seconds));
+        Vector3 position = GroundLandingPoint(takeoff, outgoing, velocityScale, seconds, acceleration);
+        position.Y += (float)Math.Max(0d, velocityScale * seconds * (outgoing.Y + 0.5d * acceleration.Y * seconds));
         return position;
     }
 
