@@ -97,6 +97,16 @@ public class StaticModelComponent : PrimitiveComponent
         base.Draw(elapsedTime);
     }
 
+    internal override void SubmitShadowCasters()
+    {
+        if (EffectDraw is { IsDrawn: false })
+        {
+            return;
+        }
+
+        base.SubmitShadowCasters();
+    }
+
     public StaticModelComponent(StaticModelComponent other) : base(other)
     {
         StaticModelAssetId = other.StaticModelAssetId;

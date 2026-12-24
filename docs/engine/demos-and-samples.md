@@ -125,7 +125,7 @@ These scenes check the engine rather than teach a feature. Two of them (`FrozenF
 
 | Title | Class | What it shows | Guide |
 | --- | --- | --- | --- |
-| Static shadow validation demo | `StaticShadowValidationDemo` | Directional shadows on static meshes in three columns (normal, receiving off, casting off). | [shadow-settings.md](shadow-settings.md), [light-component.md](light-component.md) |
+| Static shadow validation demo | `StaticShadowValidationDemo` | Directional shadows on static meshes in three columns (normal, receiving off, casting off), and a ground in front shadowed by a box above the view (not in the measurement configuration). | [shadow-settings.md](shadow-settings.md), [light-component.md](light-component.md) |
 | ViewManager v2 Sandbox | `ViewManagerSandbox` | Views added and removed at run time, each redrawn every frame, throttled or on demand, with the debug overlay. | [cameras-and-views.md](cameras-and-views.md), [render-stats-demo-workflow.md](render-stats-demo-workflow.md) |
 | Frozen frame demo | `FrozenFrameDemo` | A scripted sequence that freezes the previous image, UI included, and checks the back buffer by itself; nothing to press. | [frozen-frame.md](frozen-frame.md) |
 | Colour pipeline demo | `ColorPipelineDemo` | A measurement scene of the colour pipeline: grey ramp, lit spheres, emissive plane, panel and text; mode, tone mapper and exposure by keys M, T and +/-. | [color-pipeline.md](color-pipeline.md) |

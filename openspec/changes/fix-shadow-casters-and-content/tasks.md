@@ -10,16 +10,38 @@ Les trois groupes sont indépendants.
 
 ## 1. Ombres des objets hors champ
 
-- [ ] ⏳ 1.1 Ajouter le chemin de soumission des casters seuls, sans l'appeler encore (design, décisions 2 et 3). Commit : `feat(rendering): add a caster-only submission path for the shadow map`.
+- [x] ✅ 1.1 Ajouter le chemin de soumission des casters seuls, sans l'appeler encore (design, décisions 2 et 3). Commit : `feat(rendering): add a caster-only submission path for the shadow map`.
   - Fichiers : `Entity.cs`, `SceneComponent.cs`, `StaticModelSubMeshComponent.cs`, `SkinnedMeshComponent.cs`, `StaticMeshRendererComponent.cs`, `SkinnedMeshRendererComponent.cs`, `RenderContext`, `ShadowPass.cs`.
   - Tests, nouveau `CasaEngine.Tests/Rendering/ShadowCasterSubmissionTests.cs` : une entité avec maillage, sprite et particules ne soumet que le maillage, dans la liste des casters ; `CastShadows` faux, entité inactive ou cachée, couche d'arrière-plan : rien ; la liste est vide après la vue et après une exception ; le numéro de soumission des objets visibles ne change pas.
   - Builds : les deux solutions.
   - Documentation impact: None, le chemin n'est pas encore appelé.
-- [ ] ⏳ 1.2 S10-D15 : interroger l'index avec le volume de la lumière (décisions 1 et 2), avec l'ADR (`Proposed`) et son index. Commit : `fix(rendering): cast shadows from objects outside the camera frustum`.
+  - Fait le 2026-12-23. Aucun test rouge possible : le chemin est nouveau, les tests ne compilaient pas avant. Les deux solutions buildent (0 erreur) ; 69 tests ciblés verts (nouveaux, `RenderInterpolationDrawPath`, `DrawHiddenEntities`, `DepthWarpCulling`, `SkinnedMaterialRenderClock`, `AllocationWindowGuard`).
+  - Écart noté dans `design.md` (décision 2) : les composants dont `Draw` ne dessine pas les enfants redéfinissent aussi `SubmitShadowCasters`.
+- [x] ✅ 1.2 S10-D15 : interroger l'index avec le volume de la lumière (décisions 1 et 2), avec l'ADR (`Proposed`) et son index. Commit : `fix(rendering): cast shadows from objects outside the camera frustum`.
   - Fichiers : `World.cs`, `ShadowPass.cs` (recherche de la lumière partagée).
   - Tests : dans la même classe, un caster derrière la caméra est dans la liste des casters et pas dans celle de la couleur ; un objet visible n'y est pas en double ; ombres inactives ou aucune lumière à ombres : aucune deuxième requête ; projection perspective ; depth warp actif ; zéro allocation par image après la première, avec `AllocationWindow`. `[GpuFact]` : la carte d'ombre contient le caster statique, puis le skinné, hors champ, avec le skinné vidé avant puis après le statique ; l'image couleur ne montre pas l'objet, mais son ombre. Verts sans changement : `DepthWarpCullingTests`, `DrawHiddenEntitiesTests`.
   - Docs : `docs/engine/render-pipeline.md:206`, `docs/engine/shadow-settings.md`, `docs/architecture/render-pipeline.md:158, 225, 280`, `docs/architecture/models.md:82-83`, `docs/documentation-coverage.md`.
-- [ ] ⏳ 1.3 Montrer et mesurer. Ajouter un caster hors champ à `StaticShadowValidationDemo`, lancer les démos qui activent les ombres (dont `EnvironmentShowcaseDemo` et une démo à maillage skinné), et noter sous la tâche les draw calls et le temps CPU avant et après. Vérifier aussi la vue de l'éditeur, avec des entités cachées. Commit : `feat(demos): show the shadow of an off-screen caster`. Docs : la page des démos si la description change. La tâche reste 🧪 tant que l'auteur n'a pas vu la démo.
+  - Fait le 2026-12-23. Rouge avant le correctif : 5 échecs sur 18 (maillage derrière la caméra en orthographique et en perspective, maillage caché derrière la caméra, depth warp, comptage des casters dans le test sans allocation : 16 attendus, 0 obtenu). Vert après : dossiers `Rendering` et `Scene` plus `AllocationWindowGuard`, 3032/3032 ; `ShadowCasterGpuTests` 2/2 (tests écrits sur le chemin de 1.1, non vus rouges).
+  - `ShadowPipelineCoverageTests` : l'assertion sur le texte de `ShadowPass.cs` suit le test `Enabled`, déplacé dans `TryCreateShadowLight`.
+  - Décision : ADR-0429 (`Proposed`).
+  - Après relecture (2026-12-24) : tests ajoutés (placement et pose du caster skinné avec et sans interpolation ; `World.Draw` jusqu'aux listes de casters, statique et skinné, rouge avec l'appel de `World.cs` neutralisé, 7 échecs sur 22 ; zéro allocation avec le skinné, son vidage et le depth warp ; `[GpuFact]` sans allocation au vidage de la vue). Verts : 85/85 ciblés, 10/10 GPU. La limite de la méthode `internal` est écrite dans l'ADR (voir « Points ouverts »).
+- [ ] 🧪 1.3 Montrer et mesurer. Ajouter un caster hors champ à `StaticShadowValidationDemo`, lancer les démos qui activent les ombres (dont `EnvironmentShowcaseDemo` et une démo à maillage skinné), et noter sous la tâche les draw calls et le temps CPU avant et après. Vérifier aussi la vue de l'éditeur, avec des entités cachées. Commit : `feat(demos): show the shadow of an off-screen caster`. Docs : la page des démos si la description change. La tâche reste 🧪 tant que l'auteur n'a pas vu la démo.
+  - Fait le 2026-12-23 : la démo ajoute, hors de sa configuration de mesure, un sol devant la caméra et une boîte au-dessus du champ ; la capture montre son ombre sur ce sol après le correctif, rien avant.
+  - Mesures « avant → après » (appel de `SubmitOffScreenShadowCasters` désactivé pour « avant », même scène ; images 101 à 700). Machine non calme (autres workers) : **les temps CPU ne sont pas fiables**, ils varient dans les deux sens sur les démos dont le travail n'a pas changé.
+
+    | Démo | Draw calls | `drawCpuMs` |
+    | --- | --- | --- |
+    | Static shadow validation | 12 → 13 | 0,194 → 0,211 |
+    | Environment showcase | 4 → 4 | 0,226 → 0,269 |
+    | Skinned mesh | 49 → 49 | 0,585 → 0,557 |
+    | Skeletal animation blending | 7 → 7 | 0,574 → 0,514 |
+    | Depth warp | 195 → 195 | 0,835 → 0,915 |
+    | Depth offset | 5 → 5 | 0,369 → 0,243 |
+    | PBR material | 56 → 56 | 0,633 → 0,813 |
+    | UV scroll | 12 → 12 | 0,319 → 0,299 |
+
+  - Captures : identiques au pixel près pour Environment showcase et Depth offset ; les écarts des démos animées sont du même ordre qu'entre deux captures du même build, donc non comparables.
+  - **Reste à faire à la main** : la vue de l'éditeur avec des entités cachées. Sur une copie de `SampleProject`, l'éditeur lancé avec `--screenshot-out` est resté figé deux fois (un thread, 0 s de CPU), sans capture. Seuls les tests unitaires couvrent les entités cachées (`ShadowCasterSubmissionTests`).
 
 ## 2. Préréglages de particules
 
@@ -88,7 +110,9 @@ Lots possibles dans des worktrees distincts, sans fichier de code ni de test en 
 
 ## Points ouverts
 
-Aucun. P1 et P2 ont été tranchées par l'auteur le 2026-12-23 (`design.md`, décision 5).
+P1 et P2 ont été tranchées par l'auteur le 2026-12-23 (`design.md`, décision 5).
+
+- **P3 (non bloquante, pour l'auteur)** : faut-il ouvrir `SceneComponent.SubmitShadowCasters` aux jeux (`protected internal virtual`, ajout d'API publique) ? Elle reste `internal` : un composant de jeu qui saute `base.Draw` sous condition ne montre rien à l'écran, mais ses maillages projettent encore leur ombre quand l'entité sort du champ (ADR-0429).
 
 ## Workflow follow-up
 
