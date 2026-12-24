@@ -150,7 +150,7 @@ Interaction rules:
 2. `UIScreenDocumentFileWriter` prepares then writes the XAML (see 2.3); in the panel, `UIScreenWorldAttachmentFileWriter` first prepares the `.uiscreen` when `UIScreenDocument.WorldAttachments` changed, and it is written before the XAML
 3. the session or the panel goes back to not dirty if the write succeeds
 
-In the editor, Ctrl+S and File > Save call `GameEditor.SaveCurrentProject`, which writes the modified screen documents first (`SaveDirtyScreenDocuments`, with the other modified asset documents), then the current world and the asset catalog. The `.uiscreen` is written only when its attachments to the world changed, and only its `world_attachments` key (ADR-0435); no other field is (see D24 in the [review](../../audits/retrodoc-review-ui-screens.md)).
+In the editor, Ctrl+S and File > Save call `GameEditor.RequestSaveProject`, which asks before overwriting a screen that another program changed; `SaveCurrentProject` then writes the modified screen documents first (`SaveDirtyScreenDocuments`, with the other modified asset documents), then the current world and the asset catalog. The `.uiscreen` is written only when its attachments to the world changed, and only its `world_attachments` key (ADR-0435); no other field is (see D24 in the [review](../../audits/retrodoc-review-ui-screens.md)).
 
 ## 5. Separation rules
 

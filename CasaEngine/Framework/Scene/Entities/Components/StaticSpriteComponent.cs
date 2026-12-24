@@ -349,8 +349,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
 
         foreach (var (collision2d, collisionObject) in _collisionObjects)
         {
-            SpriteCollisionHelper.UpdateBodyTransformation(Position, Orientation, Scale,
-                collisionObject, collision2d, _spriteData.Origin, _spriteData.PositionInTexture);
+            PlaceBody(collisionObject, collision2d);
         }
 
         base.Update(elapsedTime);
@@ -365,6 +364,11 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
 
         const float length = 0.5f;
         return new BoundingBox(Vector3.One * -length, Vector3.One * length).Transform(WorldMatrixWithScale);
+    }
+
+    // Draw does not draw the children, so the shadow walk does not visit them either.
+    internal override void SubmitShadowCasters()
+    {
     }
 
     public override void Draw(float elapsedTime)
@@ -624,12 +628,20 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
             var collisionObject = SpriteCollisionHelper.CreateCollisionBody(collisionShape, LocalScale, WorldMatrixNoScale, _physicsWorldContext, this);
             if (collisionObject != null)
             {
-                SpriteCollisionHelper.UpdateBodyTransformation(Position, Orientation, Scale,
-                    collisionObject, collisionShape, _spriteData.Origin, _spriteData.PositionInTexture);
+                PlaceBody(collisionObject, collisionShape);
                 _physicsWorldContext.AddCollisionObject(collisionObject);
                 _collisionObjects.Add(new(collisionShape, collisionObject));
             }
         }
+    }
+
+    // The volume follows the matrix the sprite is drawn with, so a turned sprite or a turned parent turns it too
+    // (ADR-0432).
+    private void PlaceBody(PhysicsBody collisionObject, Collision2d collision2d)
+    {
+        var drawnWorld = WorldMatrixWithScale;
+        SpriteCollisionHelper.UpdateBodyTransformation(in drawnWorld, Orientation,
+            collisionObject, collision2d, _spriteData.Origin);
     }
 
     /// <summary>

@@ -1,12 +1,12 @@
 # Particles
 
 > **Status:** Partial
-> **Verified against:** `bbb01da66`; format version 7 and the HDR colour keys against `ee5e82177`
+> **Verified against:** `bbb01da66`; format version 7 and the HDR colour keys against `ee5e82177`; the presets and the start gradients against `6f76fd28f`
 > **Verification:** code, manual check missing
 > **Summary:** How to make a game play CPU billboard particle effects: the `.particle` asset (emitters, modules, curves, gradients, bursts, flipbook), the simulation space, `ParticleSystemComponent`, and the `.particle` file format with its versions. Several authored fields are stored but have no effect at runtime; they are listed under Limitations.
 > **Code:** `CasaEngine/Framework/Particles/` (`Authoring/`, `Runtime/`, `Rendering/`, `Serialization/`), `CasaEngine/Framework/Scene/Entities/Components/ParticleSystemComponent.cs`, `CasaEngine/Framework/Application/Components/ParticleRendererComponent.cs`, `CasaEngine/Framework/Assets/Loaders/ParticleEffectAssetLoader.cs`
 
-**Limitation first.** The `Fire`, `Smoke` and `MagicBlue` gradients, used as `StartColor`, make every particle transparent for its whole life: with `Additive` blending nothing visible is drawn (D17, see [Limitations](#limitations)).
+**Limitation first.** The `Fire`, `Smoke` and `MagicBlue` gradients, used as `StartColor`, make every particle transparent for its whole life. Put them in `ColorOverLifetime` and leave `StartColor` white, as the editor presets do (see [Limitations](#limitations)).
 
 ## Objective
 
@@ -178,11 +178,11 @@ Set `Looping` on the component before `SetParticleEffectAsset`: the component wr
 
 ## Verified examples
 
-- `ParticleSystemDemo` (`CasaEngine.Demos/Demos/ParticleSystemDemo.cs`, title "Particle system demo"): a looping additive fire, a spark burst and a smoke puff restarted every 1.35 s, and a dust trail behind a moving entity. Before the merge of `main`, when it had no dust trail and no particle texture, it was launched from a temporary copy of the built `CasaEngine.Demos` output, with `CASAENGINE_START_DEMO="Particle system demo"` and a capture path (see [../images/README.md](../images/README.md)). The snippets above come from this file as it is now; the demo was not built or launched again.
+- `ParticleSystemDemo` (`CasaEngine.Demos/Demos/ParticleSystemDemo.cs`, title "Particle system demo"): a looping additive fire, a spark burst and a smoke puff restarted every 1.35 s, and a dust trail behind a moving entity. Before the merge of `main`, when it had no dust trail and no particle texture, it was launched from a temporary copy of the built `CasaEngine.Demos` output, with `CASAENGINE_START_DEMO="Particle system demo"` and a capture path (see [../images/README.md](../images/README.md)). The snippets above come from this file as it is now. The demo was built and launched again after the particle gradients were corrected, for the capture below.
 
-  ![Particle system demo: the fire at the centre and a smoke puff at the right edge](../images/engine/particles-demo.png)
+  ![Particle system demo: sparks and dust trail at the left, the fire at the centre, a smoke puff at the right edge](../images/engine/particles-demo.png)
 
-  The capture predates the merge (no dust trail, no particle texture). It shows the additive fire at the centre of a dark ground under a blue background, and a white smoke puff at the right edge. The spark burst is not visible in this frame: its start gradient is transparent at time 0 and it is blended additively (D17, see Limitations).
+  The capture was taken 1.5 s after the start: the sparks and the dust trail at the left, the additive fire at the centre of a dark ground under a blue background, and the white smoke puff at the right edge.
 - Tests: before the merge of `main`, `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --no-build --filter "FullyQualifiedName~CasaEngine.Tests.Particles"` gave 105 passed, 0 failed. The tests of `CasaEngine.Tests/Particles/` have changed since and were not run again.
 
 ## Editor integration
@@ -206,11 +206,11 @@ Set `Looping` on the component before `SetParticleEffectAsset`: the component wr
 - Component `Looping` overrides the emitter's `Looping` (D7).
 - Stored but without effect at runtime: `ParticleEmitterDefinition.Enabled` (a disabled emitter still emits and is drawn; only the editor gizmo skips it), `ParticleRendererModule.AlwaysVisible` (no culling reads it), `ParticleSortMode.Layer` (no behaviour of its own: queue and layer always apply) (D8).
 - The `StartColor` gradient is read at time 0 only: keys after 0 change nothing (D13, an open question of the review).
-- **The Fire, Smoke and Magic gradients make a particle transparent when used as `StartColor` (D17, blocking).** `ColorGradient.Fire`, `Smoke` and `MagicBlue` start with an alpha key of 0 at time 0; with D13 the particle is born with alpha 0 and keeps it. With `Additive` blending nothing visible is drawn (the sparks of the demo and the Fire Loop preset of the editor); with `Alpha` blending the particle is drawn but occults nothing behind it (the smoke of the demo). This is what the demo shows; MonoGame's blend formulas were not checked in the repository. See [the review](../audits/retrodoc-review-particles.md) and the [editor guide](../editor/particles-editor.md).
+- **The Fire, Smoke and Magic gradients make a particle transparent when used as `StartColor`.** `ColorGradient.Fire`, `Smoke` and `MagicBlue` start with an alpha key of 0 at time 0; with D13 the particle is born with alpha 0 and keeps it. With `Additive` blending nothing visible is drawn (an older Fire Loop preset); with `Alpha` blending the particle is drawn but occults nothing behind it (an older Smoke Puff preset). The demo and the editor presets put these gradients in `ColorOverLifetime` with a white `StartColor`, and no `AlphaOverLifetime` fade on top. A `.particle` made from an older preset is not repaired: set `StartColor` to white, move the gradient to `ColorOverLifetime` and reset `AlphaOverLifetime` to a constant 1. See [the review](../audits/retrodoc-review-particles.md) and the [editor guide](../editor/particles-editor.md).
 - When emitters with `SortMode.Distance` and `None` share a queue and a layer, the order depends on arrival order (D10).
 - Collision is against a horizontal ground plane only and sub-emission is one level. No public event callbacks, lighting, soft particles, GPU simulation, prewarm, stop action or effect parameters. The unbuilt specification is in [particle-system-features-design-notes.md](particle-system-features-design-notes.md).
 - **A `.particle` that cannot be read, or an id missing from the catalog, makes the entity fail to enter the world (D15).** The loader logs the real cause with the file name and returns `null`; `AssetContentManager` then throws `InvalidOperationException` "IAssetLoader can't load <path>" (or "Asset not found with id" for an unknown id), and `ParticleSystemComponent.InitializeWithWorld` does not catch it. This covers a malformed JSON, a refused version, an unknown enum name and a non-finite number. `SetParticleEffectAsset` is not affected. See [the review](../audits/retrodoc-review-particles.md).
-- Not verified: nothing in this document was built, tested or run again after the merge of `main`; it was checked by reading the code.
+- Not verified: apart from the particle demo above, nothing in this document was built, tested or run again after the merge of `main`; it was checked by reading the code.
 
 ## Performance
 

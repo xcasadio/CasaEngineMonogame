@@ -101,15 +101,8 @@ public class StaticModelSubMeshComponent : PrimitiveComponent
         var world = GetDrawnWorld(owningModel);
         var invTranspose = Matrix.Transpose(Matrix.Invert(world));
         var shadowFlagSource = owningModel ?? (PrimitiveComponent)this;
-        var drawnMesh = ModelMesh;
-        if (MorphInstance != null)
-        {
-            MorphInstance.Show(owningModel?.EffectDraw?.DrawnMorphTime ?? 0.0);
-            drawnMesh = MorphInstance.Mesh;
-        }
-
         _meshRendererComponent.AddMesh(
-            drawnMesh,
+            GetDrawnMesh(owningModel),
             world,
             invTranspose,
             materialOverridesBySlotIndex: MaterialOverridesBySlotIndex,
@@ -125,6 +118,31 @@ public class StaticModelSubMeshComponent : PrimitiveComponent
             cameraOcclusion: GetCameraOcclusion(),
             cameraOccluder: Owner?.CameraOccluder,
             groupTint: Owner?.World?.RuntimeSystems.RenderGroups.GetDrawnTint(Owner) ?? default);
+    }
+
+    internal override void SubmitShadowCasters()
+    {
+        base.SubmitShadowCasters();
+
+        if (ModelMesh?.VertexBuffer == null || _meshRendererComponent == null)
+        {
+            return;
+        }
+
+        var owningModel = IsGeneratedFromModel ? FindOwningModel() : null;
+        var shadowFlagSource = owningModel ?? (PrimitiveComponent)this;
+        if (!shadowFlagSource.CastShadows || owningModel?.RenderLayer == MeshRenderLayer.Background)
+        {
+            return;
+        }
+
+        _meshRendererComponent.AddShadowCaster(
+            GetDrawnMesh(owningModel),
+            GetDrawnWorld(owningModel),
+            MaterialOverridesBySlotIndex,
+            owningModel?.EffectDraw,
+            Owner?.World?.ScaledTime ?? 0.0,
+            UvOffsetOverrides);
     }
 
     public override BoundingBox GetBoundingBox()
@@ -151,6 +169,18 @@ public class StaticModelSubMeshComponent : PrimitiveComponent
         => owningModel?.EffectDraw?.ViewPlacement is { } placement && Owner?.World?.CurrentRenderFrame is { } frame
             ? placement.Apply(WorldMatrixWithScale, owningModel.WorldMatrixWithScale.Translation, in frame)
             : WorldMatrixWithScale;
+
+    // The mesh drawn now: the shape of the morph clip at its time, or the mesh of the model.
+    private StaticModelMesh GetDrawnMesh(StaticModelComponent owningModel)
+    {
+        if (MorphInstance == null)
+        {
+            return ModelMesh;
+        }
+
+        MorphInstance.Show(owningModel?.EffectDraw?.DrawnMorphTime ?? 0.0);
+        return MorphInstance.Mesh;
+    }
 
     private BoundingBox GetOwnBoundingBox()
     {

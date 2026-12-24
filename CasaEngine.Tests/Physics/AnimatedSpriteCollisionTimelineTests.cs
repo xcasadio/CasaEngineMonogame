@@ -314,6 +314,19 @@ public class AnimatedSpriteCollisionTimelineTests
         Assert.Equal(1, rig.Physics.CollisionObjectCount);
     }
 
+    [Fact]
+    public void UnderAScaledParent_TheTimelineBodiesAreWhereTheEntityIsDrawn()
+    {
+        using var rig = new ActivityRig();
+        rig.Parent.RootComponent!.LocalScale = new Microsoft.Xna.Framework.Vector3(3f);
+        rig.Sprite.LocalPosition = new Microsoft.Xna.Framework.Vector3(10f, 0f, 0f);
+
+        rig.Enter();
+
+        var place = GetActiveCollisionBodies(rig.Sprite)[0].WorldTransform.Translation;
+        Assert.Equal(30f, place.X, 3);
+    }
+
     [Theory]
     [InlineData("self")]
     [InlineData("parent")]

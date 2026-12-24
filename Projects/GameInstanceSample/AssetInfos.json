@@ -1,0 +1,76 @@
+{
+  "asset_infos": [
+    {
+      "id": "9c3e0001-6b1d-4f0a-8e51-0000000f7f00",
+      "name": "RedWorld",
+      "file_name": "RedWorld.world",
+      "asset_type": "world"
+    },
+    {
+      "id": "9c3e0002-6b1d-4f0a-8e51-0000000f7f00",
+      "name": "BlueWorld",
+      "file_name": "BlueWorld.world",
+      "asset_type": "world"
+    },
+    {
+      "id": "d44ad788-099a-44bd-ac40-12a5078b838c",
+      "name": "box-model",
+      "file_name": "Models\\box.staticModel",
+      "asset_type": "staticmodel"
+    },
+    {
+      "id": "9c3e0010-6b1d-4f0a-8e51-0000000f7f00",
+      "name": "red-image",
+      "file_name": "Images\\red.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "9c3e0011-6b1d-4f0a-8e51-0000000f7f00",
+      "name": "red-texture",
+      "file_name": "Images\\red.texture",
+      "asset_type": "texture"
+    },
+    {
+      "id": "9c3e0012-6b1d-4f0a-8e51-0000000f7f00",
+      "name": "red-material",
+      "file_name": "Models\\red.material",
+      "asset_type": "material"
+    },
+    {
+      "id": "9c3e0013-6b1d-4f0a-8e51-0000000f7f00",
+      "name": "blue-image",
+      "file_name": "Images\\blue.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "9c3e0014-6b1d-4f0a-8e51-0000000f7f00",
+      "name": "blue-texture",
+      "file_name": "Images\\blue.texture",
+      "asset_type": "texture"
+    },
+    {
+      "id": "9c3e0015-6b1d-4f0a-8e51-0000000f7f00",
+      "name": "blue-material",
+      "file_name": "Models\\blue.material",
+      "asset_type": "material"
+    },
+    {
+      "id": "9c3e0016-6b1d-4f0a-8e51-0000000f7f00",
+      "name": "grey-image",
+      "file_name": "Images\\grey.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "9c3e0017-6b1d-4f0a-8e51-0000000f7f00",
+      "name": "grey-texture",
+      "file_name": "Images\\grey.texture",
+      "asset_type": "texture"
+    },
+    {
+      "id": "9c3e0018-6b1d-4f0a-8e51-0000000f7f00",
+      "name": "grey-material",
+      "file_name": "Models\\grey.material",
+      "asset_type": "material"
+    }
+  ]
+}

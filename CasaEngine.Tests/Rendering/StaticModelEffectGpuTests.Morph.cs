@@ -1,5 +1,6 @@
 using System.Reflection;
 using CasaEngine.Framework.Effects;
+using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -18,11 +19,13 @@ public partial class StaticModelEffectGpuTests
     private static readonly Vector3 Lime = new(0f, 1f, 0f);
 
     // An element of the slider model in front of the camera: at X = 0 its quad covers the centre pixel, further along it does not.
-    private static Entity PlaySlider(VisualEffectRenderClockTests.TrackedScene tracked, Scene scene, Guid modelId, string clip, double startSeconds)
+    private static Entity PlaySlider(VisualEffectRenderClockTests.TrackedScene tracked, Scene scene, Guid modelId, string clip, double startSeconds,
+        CameraFacingMode facing = CameraFacingMode.None)
     {
         Entity element = tracked.PlayOne(new VisualEffectMeshElement
         {
             ModelAssetId = modelId,
+            Facing = facing,
             Anchor = new EffectAnchorData { Position = new Vector3(0f, 0f, -10f) },
             Morph = new VisualEffectMeshMorph { Clip = clip, StartSeconds = startSeconds },
         });
@@ -75,6 +78,43 @@ public partial class StaticModelEffectGpuTests
             {
                 model.Meshes[0].VertexBuffer.GetData(positions);
                 Assert.Equal(model.Meshes[0].GetVertices(), positions);
+            }
+
+            DisposeBuffers(model);
+        });
+    }
+
+    // A caster the camera does not see is submitted by another path than the drawing (ADR-0429): it is the same mesh at the same place.
+    [GpuFact]
+    public void TheShadowCasterOfAnElement_HasTheShapeAndThePlacementOfItsDrawing()
+    {
+        Run(scene =>
+        {
+            var tracked = new VisualEffectRenderClockTests.TrackedScene();
+            StaticModel model = MorphModels.Create(scene.Device);
+            Entity element = PlaySlider(tracked, scene, tracked.Fixture.Add(model, "slider"), MorphModels.Jump, 1.0, CameraFacingMode.CameraPosition);
+            StaticModelSubMeshComponent sub = Assert.Single(SubMeshes(element));
+            var eye = new Vector3(20f, 5f, -10f);
+            var frame = new RenderFrame(Matrix.CreateLookAt(eye, Vector3.Zero, Vector3.Up),
+                Matrix.CreatePerspectiveFieldOfView(1f, 1f, 0.1f, 100f), eye, new Rectangle(0, 0, 32, 32));
+            RenderFrame? previous = tracked.Fixture.World.SetCurrentRenderFrame(frame);
+            try
+            {
+                element.SubmitShadowCasters(false);
+
+                var casters = (System.Collections.IList)scene.Renderer.GetType()
+                    .GetField("_shadowCasters", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(scene.Renderer)!;
+                object caster = Assert.Single(casters.Cast<object>());
+                Matrix drawn = sub.GetDrawnWorld((StaticModelComponent)element.RootComponent!);
+                Assert.NotEqual(sub.WorldMatrixWithScale, drawn);
+                Assert.Equal(drawn, caster.GetType().GetProperty("World")!.GetValue(caster));
+                Assert.Same(sub.MorphInstance!.Mesh, caster.GetType().GetProperty("Mesh")!.GetValue(caster));
+                Assert.Equal(1, sub.MorphInstance.BlendCount);
+            }
+            finally
+            {
+                tracked.Fixture.World.SetCurrentRenderFrame(previous);
+                scene.Renderer.ClearSubmissions();
             }
 
             DisposeBuffers(model);

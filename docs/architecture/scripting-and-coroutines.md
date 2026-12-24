@@ -77,6 +77,7 @@ The graph of this section comes from the project files and from `rg` on the call
 - Script creation: `World.CreateGameplayProxy` (the world), and `Entity.InitializePrivate` (an entity), both call `ElementFactory.CreateScriptObject<GameplayProxy>(name, "script_class_name", owner)`. By code, an entity takes a ready instance through `Entity.SetGameplayProxy(IGameplayProxy)`, which does not go through `ElementFactory` (see Lifecycles); `World` has no equivalent.
 - Coroutines: `Entity.StartCoroutine`, the protected `EntityComponent.StartCoroutine`, and `World.CoroutineManager.StartCoroutine`; the update is `WorldRuntimeSystems.Update`.
 - Editor: `File > Build Scripts` calls `GameEditor.RebuildScriptsNow`; Play calls `GameEditor.StartPlayMode`, which calls `EnsureScriptsUpToDateForPlay`; New Project ends in `EditorProjectAuthoringService.CreateProject`, which calls `EditorGameplayProjectScaffolder.Scaffold` and then `EditorScriptReloadCoordinator.TryBuildCanonicalDll`.
+- Editor, project with plugins: both paths go first to `GameEditor.TryRebuildPlugins`, which calls `EditorPluginReloadCoordinator.TryReload`; the sequence below is then not used.
 
 ## Lifecycles
 
@@ -162,6 +163,13 @@ Details that the diagram cannot carry:
 - The out-of-date test (`AreScriptsOutOfDate`) compares the date of the `.csproj` and of every `*.cs` under its folder (outside `bin` and `obj`) with the date of the source DLL of the loaded copy. It sees neither a deleted file nor a file outside that folder (D11).
 - The canonical DLL is copied twice for the RPGDemo sample: by `RefreshCanonicalGameplayDll` and by its own `PostBuild` target (X3). `RefreshCanonicalGameplayDll` copies the DLL and the `.pdb` only (C2 for the duplicate of copy code with `EditorScriptAssemblyService.CopySiblingIfExists`, which also copies `.deps.json`).
 
+With plugins, `EditorPluginReloadCoordinator.TryReload` does the work ([ADR-0406](../decisions/0406-project-plugins-share-one-load-context.md)):
+
+1. Every unsaved check is read; any name refuses the reload before the build.
+2. `EditorPluginBuildService.Build` builds all the modules; one failure stops here and changes nothing.
+3. The editor captures the world, closes it and stops the editor modules, then `PluginManager.Unload` stops the runtime modules and unloads their context.
+4. The built modules are installed in `Binaries`, `PluginManager.Load` loads them, and the editor starts the editor modules and opens the captured world again, also when a plugin failed.
+
 ## Update and render order
 
 World update, from `World.Update(FrameTime)`: `GameplayModeRunner.Update`; add pending entities; `RuntimeSystems.Update`, which runs `CoroutineManager.Update`, then the cutscene play clock, then the extra cutscene directors on their clock, then `CharacterMotion.Update`; then the entities, each `Entity.Update` running its root component, its components, its child entities and last its proxy (when `ExecutionPolicy.UpdateGameplayScripts`); the removal of destroyed entities; and the world proxy's `Update` (same policy flag). The order is fixed by the code of those methods, and the comment of `WorldRuntimeSystems.Update` states the reason for the first position: a coroutine that issues a character motion request is taken into account in the same frame.
@@ -228,7 +236,8 @@ The gameplay assembly is not catalogued: it is named by project settings, not by
 ## Extension points
 
 - A script: derive from `GameplayProxy` in the gameplay assembly; implement `IMessageable` to receive world messages, or `IConditionalEntityUpdateSource` to take part in conditional updates (both resolved with `as` on the proxy).
-- A plugin: the first `IPlugin` of the assembly runs `Initialize()` once at load, the only global registration hook.
+- A plugin: the first `IPlugin` of the assembly runs `Initialize()` once at load, the only global registration hook of a gameplay assembly.
+- A project plugin: a runtime module and an editor module ([project-plugins.md](../engine/project-plugins.md), [editor-plugins.md](../editor/editor-plugins.md)).
 - A wait instruction: implement `ICoroutineInstruction.IsCompleted(CoroutineUpdateContext)`; the manager accepts any implementation (the five built-in types are `sealed`, but the interface is public).
 - A loader: replace `AssemblyManager.AssemblyLoader` (the editor does).
 - A script source of the editor: anything that registers an assembly with `ElementFactory.RegisterScriptAssembly`.

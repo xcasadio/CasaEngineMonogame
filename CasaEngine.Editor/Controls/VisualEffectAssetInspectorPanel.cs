@@ -129,6 +129,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
 
     private VisualEffectAsset? _asset;
     private string? _loadedRelativePath;
+    private Guid _loadedCatalogId;
     private bool _isDirty;
     private bool _disposed;
     private bool _inspectorRebuildPending;
@@ -656,6 +657,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         // Reset empties the selection without raising SelectionChanged: the highlighted joints of the last document go.
         _highlightRefreshPending = true;
         _loadedRelativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
+        _loadedCatalogId = OpenAssetFile.CatalogIdOf(_loadedRelativePath);
         SetDirty(false);
         _history.MarkSaved();
         _viewport?.InvalidateAssessment();
@@ -691,6 +693,12 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         if (_asset == null || string.IsNullOrWhiteSpace(_loadedRelativePath))
         {
             errorMessage = "No visual effect asset is loaded.";
+            return false;
+        }
+
+        if (!OpenAssetFile.TryFollow(_loadedCatalogId, ref _loadedRelativePath, out errorMessage))
+        {
+            SetStatus(errorMessage);
             return false;
         }
 

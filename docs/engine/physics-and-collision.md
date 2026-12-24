@@ -30,7 +30,7 @@ Give entities solid, trigger and moving collision volumes, make them push each o
 
 ## Features
 
-- Three body types, built from a list of fixtures, with the pose read from the component (`WorldMatrixNoScale`) and the scale taken from the component's own `LocalScale`.
+- Three body types, built from a list of fixtures, with the pose read from the component (the rotation of `WorldMatrixNoScale`, at `Position`: where the component is drawn, the scale of its parents included, [ADR-0432](../decisions/0432-world-pose-follows-the-matrices.md)) and the scale taken from the component's own `LocalScale`, which the parents do not change.
 - Collision profiles: the six reserved profiles, and any profile a project adds in code. The default profile of a component comes from its `PhysicsType`.
 - Contact events: `OnHit` and `OnHitEnded` on the gameplay proxy of both entities, the list `PhysicsBaseComponent.Collisions`, and the contact points of a pair with the fixture tags (`IPhysicsWorld.GetContactPoints`).
 - Shape sweeps (`IPhysicsWorld.ShapeSweep`, `ShapeSweepPenetrating`) with a channel mask, an option to hit triggers and an entity to ignore.
@@ -255,7 +255,7 @@ The editor serializes the component through `EditorEntityJsonSerializer`. The ed
 - **Dynamic without mass is static (D2).** `BepuPhysicsEngine.CreateRigidBody` makes the body dynamic only when `Mass` is not 0. A `Dynamic` component with a zero mass gets a static body; its `Velocity` write and `ApplyImpulse` are lost without a message. A negative mass is not rejected.
 - **Data errors lack the entity (D3).** `PhysicsBaseComponent` throws `InvalidOperationException` for a dynamic component with several profiles and for a fixture without shape, without naming the entity or the component. A `physics_definition` node that is missing makes `PhysicsDefinition.Load` throw a `NullReferenceException`.
 - **Unknown profile name throws (D27 of [the sprite review](../audits/retrodoc-review-sprites.md); [the physics review](../audits/retrodoc-review-physics-and-collision.md) adds the component and fixture callers).** A profile name that is not in the table throws `InvalidOperationException` ("Unknown collision profile") from `CollisionProfileTable.GetProfileId`, for a component (`PhysicsDefinition.ProfileName`, `ColliderFixture.ProfileName`), for a sprite volume and for a reload after a save. Only the debug colour of a sprite volume falls back to `Trigger`.
-- **`Update` writes the world pose into the parent's local transform (D34 of [the sprite review](../audits/retrodoc-review-sprites.md)).** The code carries a `TODO bug` there. With a root `Dynamic` component (no parent) nothing moves the entity; with a parent, the component's own local pose is ignored and the component ends up offset by its local pose. Both demos put the dynamic component under the mesh with its default local pose.
+- **A dynamic body drives the parent of its component.** `Update` turns and moves the parent so that the component is where the body is drawn, with its local offset kept, under any parent entity ([ADR-0431](../decisions/0431-dynamic-body-driven-in-world-coordinates.md)). The scales are not written. A dynamic component with no parent component moves nothing, and moving the parent entity does not move a child whose body is dynamic.
 - **Dynamic definition rewritten at run time (D4).** `PhysicsWorld.AddStaticObject` sets `Mass = 0` on the component's own `PhysicsDefinition`, and `Planar2d` rewrites its factors; the editor serializer writes `PhysicsDefinition` back.
 - **`SimulatePhysics` (D11).** It is read only when bodies are created, is not serialized, and is not copied by the copy constructor. Changing it creates or destroys nothing. `DisablePhysics()` destroys the bodies and the next `OnEnable` rebuilds them.
 - **`Restitution` is stored but not used (D12).** The Bepu backend does not read it.
@@ -270,7 +270,7 @@ The editor serializes the component through `EditorEntityJsonSerializer`. The ed
 - **`ContactPoint` hashing (D15)** is not consistent with its equality.
 - **Gravity (D8).** The default is -9.87, while the character settings and the particle emitter use 9.81 and [collision-2d-3d-architecture-design-notes.md](collision-2d-3d-architecture-design-notes.md) writes -9.81 in a proposed preset.
 - The dead code (D17) has no effect: `EventCollisionArgs`, `PhysicsBaseComponent.ReCreatePhysicsObject`, `PhysicsEngineFlags.CollisionsOnly`.
-- **Sprite volume matrix (D5).** `SpriteCollisionHelper` passes the backend a matrix that carries the scale, where `BepuConversions` expects one without; the effect is not established ([D5 of the review](../audits/retrodoc-review-physics-and-collision.md)).
+- **Sprite volume matrix (D5).** The public world-axis overload of `SpriteCollisionHelper.UpdateBodyTransformation` passes the backend a matrix that carries the scale, where `BepuConversions` expects one without. No engine component calls it since ADR-0432. Turned and scaled together, the body gets a wrong orientation: at 45° and a scale of 3 it reads back turned by about 92° and stretched. The effect on contacts was not measured ([D5 of the review](../audits/retrodoc-review-physics-and-collision.md)).
 - Not verified: `TopDownElevationDemo`, `TriangleCollisionFieldDemo`.
 
 ## Performance

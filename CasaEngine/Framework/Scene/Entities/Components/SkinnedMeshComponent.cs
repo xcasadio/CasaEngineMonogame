@@ -682,7 +682,19 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         base.Update(elapsedTime);
     }
 
-    public override void Draw(float elapsedTime)
+    public override void Draw(float elapsedTime) => Submit(shadowCasterOnly: false);
+
+    // Like Draw, this does not visit the children.
+    internal override void SubmitShadowCasters()
+    {
+        if (CastShadows && RenderLayer != MeshRenderLayer.Background)
+        {
+            Submit(shadowCasterOnly: true);
+        }
+    }
+
+    // The colour submission and the shadow-only one share the pose and the values they read.
+    private void Submit(bool shadowCasterOnly)
     {
         if (SkinnedMesh?.RiggedModel == null || _skinnedMeshRendererComponent == null)
         {
@@ -709,6 +721,21 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
             ? drawn
             : LogicMaterialValues;
         poseProvider ??= GetPoseProvider(SkinnedMesh.RiggedModel);
+        if (shadowCasterOnly)
+        {
+            _skinnedMeshRendererComponent.AddShadowCaster(
+                SkinnedMesh.RiggedModel,
+                GetSubmissionWorldMatrix(),
+                poseProvider,
+                SkinningModeSelection,
+                Material,
+                PbrMaterial,
+                values.BlendModeOverride,
+                values.Opacity,
+                values.Dissolve);
+            return;
+        }
+
         // The tint of the render group comes after the base tint of the component (ADR-0436 D3).
         RenderGroupTint groupTint = Owner?.World?.RuntimeSystems.RenderGroups.GetDrawnTint(Owner) ?? RenderGroupTint.None;
         if (!groupTint.IsNone)

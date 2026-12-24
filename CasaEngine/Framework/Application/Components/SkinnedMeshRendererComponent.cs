@@ -20,6 +20,8 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
     private readonly Stack<SkinnedMeshInfo> _freeMeshInfos = new();
     private BackgroundMeshPass _backgroundPass;
     private readonly List<SkinnedMeshInfo> _retainedShadowCasters = new();
+    // Meshes the camera does not see, drawn in the shadow map only: they never enter the colour, depth or transparent lists.
+    private readonly List<SkinnedMeshInfo> _shadowOnlyCasters = new();
     private readonly List<TransparentMesh> _transparentMeshes = new();
     private readonly RenderSubmissionOrder _submissionOrder;
     internal ViewTransparentQueue ViewTransparentQueue { get; set; }
@@ -251,6 +253,44 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         submissions.Add(info);
     }
 
+    /// <summary>
+    /// Enqueue a mesh for the shadow map only (the camera does not see it). It takes no submission order, so the order of the
+    /// drawn meshes does not change.
+    /// </summary>
+    internal void AddShadowCaster(
+        RiggedModel mesh,
+        Matrix world,
+        ISkinnedMeshPoseProvider poseProvider,
+        SkinningModeSelection skinningModeSelection,
+        LitDiffuseMaterial material,
+        LitPbrMaterial pbrMaterial,
+        RiggedMaterialBlendMode? blendModeOverride,
+        float opacity,
+        SkinnedDissolve dissolve)
+    {
+        ArgumentNullException.ThrowIfNull(mesh);
+        ArgumentNullException.ThrowIfNull(poseProvider);
+
+        if (!_freeMeshInfos.TryPop(out var info))
+        {
+            info = new SkinnedMeshInfo();
+        }
+
+        info.SkinnedMesh = mesh;
+        info.PoseProvider = poseProvider;
+        info.SkinningModeSelection = skinningModeSelection;
+        info.World = world;
+        info.CastShadows = true;
+        info.Material = material;
+        info.PbrMaterial = pbrMaterial;
+        info.BlendModeOverride = blendModeOverride;
+        info.Opacity = opacity;
+        info.Dissolve = dissolve;
+        _shadowOnlyCasters.Add(info);
+    }
+
+    internal int PendingShadowCasterCount => _shadowOnlyCasters.Count;
+
     protected override void LoadContent()
     {
         _effect = Game.Content.Load<Effect>(BuiltInShaderCatalog.SkinEffectContentName);
@@ -376,7 +416,25 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         {
             _backgroundPass?.Clear();
             RecyclePendingSubmissions();
+            ReleaseShadowOnlyCasters(transparentQueue);
         }
+    }
+
+    // A static renderer flushed after this one still has to draw them: the queue gives them back at the end of the view.
+    private void ReleaseShadowOnlyCasters(ViewTransparentQueue transparentQueue)
+    {
+        if (_shadowOnlyCasters.Count == 0)
+        {
+            return;
+        }
+
+        if (transparentQueue is { RetainSkinnedShadowCasters: true })
+        {
+            transparentQueue.RegisterSkinnedSource(this);
+            return;
+        }
+
+        RecycleSubmissions(_shadowOnlyCasters);
     }
 
     internal bool HasBackgroundMeshes => _backgroundMeshes.Count > 0;
@@ -387,6 +445,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
     internal void ClearSubmissions()
     {
         RecyclePendingSubmissions();
+        RecycleSubmissions(_shadowOnlyCasters);
         _retainedShadowCasters.Clear();
     }
 
@@ -612,11 +671,18 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
     {
         _transparentMeshes.Clear();
         _retainedShadowCasters.Clear();
+        RecycleSubmissions(_shadowOnlyCasters);
         ResetCoverageAndTint();
     }
 
     internal void ResetCoverageAndTint()
     {
+        // Nothing was bound when the content is not loaded (a renderer that has only queued).
+        if (_shader is null)
+        {
+            return;
+        }
+
         _shader.SetParameter(ShaderParameterNames.SkinnedSourceCoverage, Vector4.Zero);
         _shader.SetParameter(ShaderParameterNames.SkinnedDoubleSided, 0.0f);
         _shader.SetParameter(ShaderParameterNames.SkinnedPremultiplyOutput, 0.0f);
@@ -680,9 +746,12 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         }
 
         int retainedCount = _retainedShadowCasters.Count;
-        for (int i = 0; i < retainedCount + _meshInfos.Count; i++)
+        int drawnCount = retainedCount + _meshInfos.Count;
+        for (int i = 0; i < drawnCount + _shadowOnlyCasters.Count; i++)
         {
-            var meshInfo = i < retainedCount ? _retainedShadowCasters[i] : _meshInfos[i - retainedCount];
+            var meshInfo = i < retainedCount ? _retainedShadowCasters[i]
+                : i < drawnCount ? _meshInfos[i - retainedCount]
+                : _shadowOnlyCasters[i - drawnCount];
             if (!meshInfo.CastShadows || meshInfo.SkinnedMesh == null || meshInfo.PoseProvider == null)
             {
                 continue;

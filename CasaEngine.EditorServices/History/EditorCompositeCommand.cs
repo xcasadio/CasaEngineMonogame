@@ -3,7 +3,7 @@ namespace CasaEngine.EditorServices.History;
 /// <summary>
 /// Groups multiple <see cref="IEditorCommand"/> instances into a single undoable operation.
 /// </summary>
-public sealed class EditorCompositeCommand : IEditorCommand
+public sealed class EditorCompositeCommand : IEditorCommand, IDisposable
 {
     private readonly IEditorCommand[] _commands;
 
@@ -36,6 +36,14 @@ public sealed class EditorCompositeCommand : IEditorCommand
         for (int index = _commands.Length - 1; index >= 0; index--)
         {
             _commands[index].Undo();
+        }
+    }
+
+    public void Dispose()
+    {
+        for (int index = 0; index < _commands.Length; index++)
+        {
+            (_commands[index] as IDisposable)?.Dispose();
         }
     }
 }

@@ -139,6 +139,7 @@ public sealed class CameraViewOffsetTests : IDisposable
         Assert.Equal(new CameraShakeOffset(new Vector3(1f, 0f, 0f), new Vector3(0f, 0f, 2f)), _camera.ShakeOffset);
     }
 
+    // The view ignores the scale of a parent, so the eye of the frame is that of the view and not Position (ADR-0432).
     [Fact]
     public void AChildCamera_ShakesInItsOwnAxes()
     {
@@ -149,15 +150,15 @@ public sealed class CameraViewOffsetTests : IDisposable
             LocalScale = new Vector3(3f),
         };
         Matrix world = _camera.WorldMatrixNoScale;
-        Vector3 position = _camera.Position;
         Vector3 viewEye = Matrix.Invert(_camera.ViewMatrix).Translation;
         Offset(new Vector3(0.5f, 0f, 0f), Vector3.Zero);
 
         RenderFrame frame = RenderFrameFactory.From(_camera, Viewport);
 
         Vector3 shake = Vector3.Normalize(world.Right) * 0.5f;
-        AssertClose(position + shake, frame.CameraPosition);
+        AssertClose(viewEye + shake, frame.CameraPosition);
         AssertClose(viewEye + shake, Matrix.Invert(frame.View).Translation);
+        AssertClose(viewEye, frame.UnshakenCameraPosition);
     }
 
     [Fact]

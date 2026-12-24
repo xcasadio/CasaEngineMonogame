@@ -47,7 +47,7 @@ public static class RenderFrameFactory
         ShadowSettings shadows)
     {
         Matrix unshakenView = camera.UnshakenViewMatrix;
-        Vector3 position = camera.Position;
+        Vector3 position = camera.EyePosition;
         CameraShakeOffset shake = camera.ShakeOffset;
         if (shake.IsZero)
         {

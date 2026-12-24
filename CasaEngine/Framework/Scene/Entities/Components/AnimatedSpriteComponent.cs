@@ -435,6 +435,11 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         }
     }
 
+    // Draw does not draw the children, so the shadow walk does not visit them either.
+    internal override void SubmitShadowCasters()
+    {
+    }
+
     public override void Draw(float elapsedTime)
     {
         if (CurrentAnimation != null)
@@ -916,7 +921,7 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
     private Matrix GetLogicalWorldMatrix()
     {
         var root = Owner?.RootComponent;
-        return root != null ? root.WorldMatrixNoScale : WorldMatrixNoScale;
+        return root != null ? root.PhysicsWorldMatrix : PhysicsWorldMatrix;
     }
 
     private Vector3 GetLogicalLocalScale()

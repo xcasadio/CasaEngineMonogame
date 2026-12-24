@@ -460,7 +460,7 @@ A backdrop made of `StaticSpriteComponent` layers at different depths, each scal
 { "type": "StaticSpriteComponent", "spriteDataName": "backdrop-layer-1", "screen_texel_snap": true }
 ```
 
-- The grid is recomputed at each frame from the world matrix of the entry, the view, the projection and the viewport: it follows the size of the window. For a component, the chain of local matrices (quad, component, parents, root of the parent entity) is multiplied in double precision, and the view is redone in double precision from the camera of the frame (`RenderFrame.Camera`): far from the origin of the world, the view inverted in single precision shifted the grid of a layer close to the camera by a quarter of a pixel.
+- The grid is recomputed at each frame from the world matrix of the entry, the view, the projection and the viewport: it follows the size of the window. For a component, the chain of local matrices (quad, component, then each spatial parent: the parent component, else the root of the parent entity) is multiplied in double precision, and the view is redone in double precision from the camera of the frame (`RenderFrame.Camera`): far from the origin of the world, the view inverted in single precision shifted the grid of a layer close to the camera by a quarter of a pixel.
 - Origin rounded to a quarter of a pixel, texel size to 1/1024: the image can move by an eighth of a pixel.
 - A sprite turned around the view axis, tilted or behind the camera has no grid: it is drawn without the snap, with a single warning.
 

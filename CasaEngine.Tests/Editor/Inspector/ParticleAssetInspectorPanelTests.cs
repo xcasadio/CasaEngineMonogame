@@ -4,6 +4,7 @@ using CasaEngine.Editor.ContentBrowser.Services;
 using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.Controls.Timeline;
 using CasaEngine.Editor.History;
+using CasaEngine.Editor.Remote;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.Editor.Styling;
 using CasaEngine.EditorServices.History;
@@ -175,6 +176,62 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Assert.True(EditorHistoryService.Current.Undo());
         Assert.Equal(previousKey, panel.Selection.GetId(firstColor));
         Assert.Equal(panel.Selection.GetId(gradient), panel.Selection.SelectedId);
+    }
+
+    [Fact]
+    public void Start_Gradient_Offers_Only_Presets_Visible_At_Birth()
+    {
+        var rig = Open();
+        using var panel = rig.Panel;
+
+        Assert.Equal(["White", "Spark", "Ember", "Reset"], PresetLabels(rig, "startgradient"));
+        Assert.Equal(["White", "Fire", "Smoke", "Magic", "Spark", "Ember", "Reset"], PresetLabels(rig, "colorlifetime"));
+    }
+
+    private static string[] PresetLabels(Rig rig, string gradient)
+    {
+        Assert.True(rig.Panel.Selection.Select(rig.Panel.Selection.GetId("emitters/emitter0/curves/" + gradient)));
+        Layout(rig);
+        return Buttons(CustomRow(rig, $"emitters/emitter0/curves/{gradient}/editor"))
+            .Select(button => button.Content is MGTextBlock text ? text.Text : null)
+            .Where(label => label is "White" or "Fire" or "Smoke" or "Magic" or "Spark" or "Ember" or "Reset")
+            .ToArray()!;
+    }
+
+    [Theory]
+    [InlineData("startgradient", "fire")]
+    [InlineData("startgradient", "smoke")]
+    [InlineData("startgradient", "magic")]
+    [InlineData("startgradient", "magicblue")]
+    [InlineData("startcolorgradient", "Fire")]
+    [InlineData("startcolorpreset", "Magic Blue")]
+    public void SetProperty_Refuses_A_Start_Gradient_That_Is_Transparent_At_Birth(string key, string value)
+    {
+        var rig = Open();
+        using var panel = rig.Panel;
+        ColorGradient before = rig.Emitter(0).Initial.StartColor;
+
+        Assert.False(panel.TryApplyPropertyValue("emitter0." + key, value, EditorRemoteParticleCommands.Validate, out string error));
+
+        Assert.Contains("colorlifetime", error);
+        Assert.Contains(value, error);
+        Assert.Same(before, rig.Emitter(0).Initial.StartColor);
+        Assert.False(panel.IsDirty);
+        Assert.False(EditorHistoryService.Current.TryGet(Context, out _));
+    }
+
+    [Theory]
+    [InlineData("startgradient", "spark")]
+    [InlineData("startgradient", "ember")]
+    [InlineData("startgradient", "white")]
+    [InlineData("color", "255,0,0")]
+    [InlineData("colorlifetime", "fire")]
+    public void SetProperty_Keeps_The_Other_Gradient_Values(string key, string value)
+    {
+        var rig = Open();
+        using var panel = rig.Panel;
+
+        Assert.True(panel.TryApplyPropertyValue("emitter0." + key, value, EditorRemoteParticleCommands.Validate, out string error), error);
     }
 
     private static IInspectorProperty<T> Prop<T>(Rig rig, string id) => InspectorAdoptionAssert.Property<T>(rig.Panel.Inspector!, id);

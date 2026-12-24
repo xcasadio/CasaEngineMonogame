@@ -1,4 +1,6 @@
 using System;
+using CasaEngine.Editor.Extensibility;
+using CasaEngine.Editor.Extensibility.Registries;
 using CasaEngine.Editor.History;
 using CasaEngine.Framework.Scene.Entities.Components;
 using MGUI.Core.UI;
@@ -15,6 +17,7 @@ public static class ComponentEditorRegistry
         (typeof(CutsceneBindingComponent), (window, component, refreshRequested) => new CutsceneBindingComponentEditor(window, (CutsceneBindingComponent)component, refreshRequested)),
         (typeof(CameraComponent), (window, component, _) => new CameraComponentEditor(window, (CameraComponent)component)),
         (typeof(PhysicsBaseComponent), (window, component, _) => new PhysicsComponentEditor(window, (PhysicsBaseComponent)component)),
+        (typeof(SplineComponent), (window, component, _) => new SplineComponentEditor(window, (SplineComponent)component)),
         (typeof(SceneComponent), (window, component, _) => new TransformComponentEditor(window, (SceneComponent)component)),
         (typeof(EntityComponent), (window, component, _) => new GenericComponentEditor(window, component)),
     ];
@@ -25,11 +28,15 @@ public static class ComponentEditorRegistry
         Action refreshRequested = null,
         EditorHistoryContext? historyContext = null)
     {
+        var pluginEntry = component == null ? null : EditorExtensionRegistries.Current.ComponentEditors.Find(component.GetType());
         foreach (var registration in Registrations)
         {
             if (registration.ComponentType.IsInstanceOfType(component))
             {
-                var editor = registration.Factory(window, component, refreshRequested);
+                // Both types are bases of the component: the plugin's is as close, or closer, when it derives from the other.
+                var editor = pluginEntry != null && registration.ComponentType.IsAssignableFrom(pluginEntry.ComponentType)
+                    ? new PluginComponentEditor(window, component, refreshRequested, pluginEntry)
+                    : registration.Factory(window, component, refreshRequested);
                 if (historyContext.HasValue)
                 {
                     editor.HistoryContext = historyContext.Value;

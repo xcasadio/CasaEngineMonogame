@@ -38,6 +38,7 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
 
     private MaterialAsset _materialAsset;
     private string _loadedRelativePath;
+    private Guid _loadedCatalogId;
     private string _historyContextId;
     private string _savedSnapshot;
     private bool _isDirty;
@@ -138,6 +139,7 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
         _inspector?.CommitPendingEdit();
         _materialAsset = materialAsset;
         _loadedRelativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
+        _loadedCatalogId = OpenAssetFile.CatalogIdOf(_loadedRelativePath);
         _savedSnapshot = SerializeMaterialAsset(materialAsset);
         _resolvedParentMaterials.Clear();
         _materialPreview?.SetMaterialAsset(materialAsset);
@@ -710,6 +712,11 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
             }
 
             return true;
+        }
+
+        if (!OpenAssetFile.TryFollow(_loadedCatalogId, ref _loadedRelativePath, out errorMessage))
+        {
+            return false;
         }
 
         try

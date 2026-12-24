@@ -3,12 +3,12 @@
 > **Status:** Implemented
 > **Verified against:** `f041715a5`
 > **Verification:** code, build, tests, demo, manual check missing
-> **Summary:** Catalogue of what `CasaEngine.Demos` (46 demos, in 11 themes) and the 23 folders of `Projects/` show, how to start each, and which guide explains the system it shows.
+> **Summary:** Catalogue of what `CasaEngine.Demos` (60 demos, in 11 themes) and the 27 folders of `Projects/` show, how to start each, and which guide explains the system it shows.
 > **Code:** `CasaEngine.Demos/Program.cs`, `CasaEngine.Demos/DemosGame.cs` (`LoadContentPrivate`, `AddDemo`, `ResolveStartupDemoIndex`), `CasaEngine.Demos/Demo.cs`, `CasaEngine.Demos/DemoCycleAutomation.cs`, `CasaEngine.Demos/DemoFrameStats.cs`, `CasaEngine.Demos/Demos/DemoUI/MainMenuScreen.cs`, `CasaEngine.Launcher/Program.cs`, `Projects/`
 
 ## Objective
 
-This page is the entry point for the examples that ship with the engine: the demos of `CasaEngine.Demos`, which are built in code and teach one engine feature each, and the projects of `Projects/`, which are data folders (and, for three of them, a small game DLL) that the Launcher or the editor opens. For each one it says what it shows, how to start it, and which guide of `docs/engine/` explains the system.
+This page is the entry point for the examples that ship with the engine: the demos of `CasaEngine.Demos`, which are built in code and teach one engine feature each, and the projects of `Projects/`, which are data folders (and, for four of them, a small game DLL) that the Launcher or the editor opens. For each one it says what it shows, how to start it, and which guide of `docs/engine/` explains the system.
 
 The menu itself (controls, one world per demo, adding a demo, the input mapping file) is in [demos-main-menu.md](demos-main-menu.md). What to look at in some demos, with measured pixel values, is in [demos-check-notes.md](demos-check-notes.md). Neither is repeated here.
 
@@ -16,7 +16,7 @@ The menu itself (controls, one world per demo, adding a demo, the input mapping 
 
 - **Demo**: a class that derives from `Demo` (`CasaEngine.Demos/Demo.cs`) and is registered by `DemosGame.AddDemo(demo, theme)` in `DemosGame.LoadContentPrivate`. It builds its world in code. Its *sheet* (`Title`, `Description`, `Highlights`, `Controls`, `DocumentationPath`) is what the main screen shows.
 - **Theme**: the group a demo has in the main screen tree. There are 11, in the order of `DemosGame.ThemeOrder`: Getting started, Rendering, Animation, Physics, Gameplay, Scene and views, Cutscenes, 2D and tile maps, UI, Audio, Engine validation.
-- **Project of `Projects/`**: a folder with a project file (`<Name>.json`; `empty.json` for `EmptyProject`), an `AssetInfos.json` catalogue, worlds, screens and assets. Most have no code; the folders `CasaEngine.PerspectiveCameraSample`, `CasaEngine.RPGDemo` and `CasaEngine.WalkMeshSample` are the C# projects of a game DLL whose post-build step copies the DLL next to the data project of the same name. `SandBoxGame` is a stand-alone executable.
+- **Project of `Projects/`**: a folder with a project file (`<Name>.json`; `empty.json` for `EmptyProject`), an `AssetInfos.json` catalogue, worlds, screens and assets. Most have no code; the folders `CasaEngine.GameInstanceSample`, `CasaEngine.PerspectiveCameraSample`, `CasaEngine.RPGDemo` and `CasaEngine.WalkMeshSample` are the C# projects of a game DLL whose post-build step copies the DLL next to the data project of the same name. `SandBoxGame` is a stand-alone executable.
 - **Launcher**: `CasaEngine.Launcher`, an executable (`OutputType` `WinExe`) that opens a project file and runs it as a game.
 
 ## Features
@@ -83,6 +83,7 @@ The table of each theme lists the demos in the order of the main screen. "Guide"
 | Split-screen demo (2 views) | `SplitScreenDemo` | Two views of one world, each with its camera and its render statistics. | [render-stats-demo-workflow.md](render-stats-demo-workflow.md), [cameras-and-views.md](cameras-and-views.md) |
 | Render-to-texture demo | `RenderToTextureDemo` | A second camera renders into a texture shown as a thumbnail (see D18 in the limitations). | [cameras-and-views.md](cameras-and-views.md) |
 | World resume demo | `WorldResumeDemo` | A game leaves world A for world B and resumes A as it was, with its resolution and camera back. | [entity-component-lifecycle.md](entity-component-lifecycle.md) |
+| Spline demo | `SplineDemo` | A cube follows a closed `.spline` curve at constant speed; an action moves a point in an edit session that can be committed or cancelled. | [splines.md](splines.md) |
 
 ### Cutscenes
 
@@ -131,7 +132,7 @@ These scenes check the engine rather than teach a feature. Two of them (`FrozenF
 
 | Title | Class | What it shows | Guide |
 | --- | --- | --- | --- |
-| Static shadow validation demo | `StaticShadowValidationDemo` | Directional shadows on static meshes in three columns (normal, receiving off, casting off). | [shadow-settings.md](shadow-settings.md), [light-component.md](light-component.md) |
+| Static shadow validation demo | `StaticShadowValidationDemo` | Directional shadows on static meshes in three columns (normal, receiving off, casting off), and a ground in front shadowed by a box above the view (not in the measurement configuration). | [shadow-settings.md](shadow-settings.md), [light-component.md](light-component.md) |
 | ViewManager v2 Sandbox | `ViewManagerSandbox` | Views added and removed at run time, each redrawn every frame, throttled or on demand, with the debug overlay. | [cameras-and-views.md](cameras-and-views.md), [render-stats-demo-workflow.md](render-stats-demo-workflow.md) |
 | Frozen frame demo | `FrozenFrameDemo` | A scripted sequence that freezes the previous image, UI included, and checks the back buffer by itself; nothing to press. | [frozen-frame.md](frozen-frame.md) |
 | Colour pipeline demo | `ColorPipelineDemo` | A measurement scene of the colour pipeline: grey ramp, lit spheres, emissive plane, panel and text; mode, tone mapper and exposure by keys M, T and +/-. | [color-pipeline.md](color-pipeline.md) |
@@ -155,6 +156,7 @@ Only `RPGDemo` is a game project, with its code project `CasaEngine.RPGDemo`. Al
 | `RPGDemo` | The data of the RPG game: maps, tile sets, entities, screens, shaders, a game mode. First world `TitleScreenWorld.world`, gameplay DLL `CasaEngine.RPGDemo.dll`. The DLL is not versioned; the post-build step of `CasaEngine.RPGDemo` copies it here. | No README. The project file is `RPGDemo.json`; `CasaEngine.Launcher/Properties/launchSettings.json` declares a launch profile whose arguments name it. Not launched while writing this page. | none | [application-and-game-loop.md](application-and-game-loop.md), [gameplay-mode.md](gameplay-mode.md) |
 | `CasaEngine.RPGDemo` | The C# library of the RPG game (47 `.cs` files: components, controllers, game modes, scripts, weapons, `Plugin`). | Library, built by `CasaEngine.MonoGame.sln`. | none | [application-and-game-loop.md](application-and-game-loop.md) |
 | `SandBoxGame` | A stand-alone MonoGame executable (`OutputType` `WinExe`) used as a sandbox: one box drawn in code; the three other boxes it prepares are never drawn (D3, D4). | Its own executable, built by `CasaEngine.MonoGame.sln`. Not launched. | none | [application-and-game-loop.md](application-and-game-loop.md) |
+| `CasaEngine.GameInstanceSample` | The gameplay DLL with `SampleGameInstance` and its screens; its post-build step copies the DLL to `GameInstanceSample`. | Library, built by `CasaEngine.MonoGame.sln`. | none | [game-instance.md](game-instance.md) |
 | `CasaEngine.PerspectiveCameraSample` | The gameplay DLL with the script `PictureOffsetKeys`; its post-build step copies the DLL to `PerspectiveCameraSample` and `OrientedSpriteSample`. | Library, built by `CasaEngine.MonoGame.sln`. | none | [perspective-camera-component.md](perspective-camera-component.md) |
 | `CasaEngine.WalkMeshSample` | The gameplay DLL with `WalkMeshSampleScript`; its post-build step copies the DLL to `WalkMeshSample`. | Library, built by `CasaEngine.MonoGame.sln`. | none | [scripting-and-coroutines.md](scripting-and-coroutines.md) |
 
@@ -164,8 +166,11 @@ Only `RPGDemo` is a game project, with its code project `CasaEngine.RPGDemo`. Al
 | --- | --- | --- | --- | --- |
 | `EmptyProject` | An empty project: `empty.json` and `DefaultWorld.world`. | Not stated. | none | [world-and-entities.md](world-and-entities.md) |
 | `SampleProject` | A menu that opens, wires its buttons and changes world from data alone (ADR-0078). | Launcher. | yes | [data-driven-screens.md](data-driven-screens.md) |
+| `GameInstanceSample` | Two worlds under one game instance: a menu, options, a sky set on the views, a controller made by code, and a count that survives the world changes (ADR-0399). | Launcher, after building the solution for the DLL; `--world BlueWorld` starts in the second world. | none | [game-instance.md](game-instance.md) |
+| `PluginSample` | Two boxes turned by the component of a plugin, `Spinner`, whose editor module adds the details of the component, a panel and a command (ADR-0406, ADR-0407). | Launcher or editor, after building `CasaEngine.Editor.MonoGame.sln` for both modules. | yes | [project-plugins.md](project-plugins.md) |
 | `SkinnedAnimationSample` | A rigged soldier with four clips, a `.skeletonAnim` document, and a cutscene with roles previewed in a demo world; meant for the editor. | Editor, `--open-asset` (see README). | yes | [skeletal-animation.md](skeletal-animation.md) |
 | `SourceEffectSample` | An effect kept as text source in the catalogue (`Effects/Ripple.fx`, asset type `fx`), compiled by the tooling into a cache file. | Editor. | yes | [project-effect-cache.md](project-effect-cache.md) |
+| `SplineEditingSample` | A closed `.spline` of eight points with a `width` channel, a `tunnel` range and two markers, placed by two entities of `SplineWorld.world`; the second one is moved, turned and scaled. A spline draws nothing in the game: the sample is meant for the editor. | Editor. | yes | [splines.md](splines.md), [viewport-component-handles.md](../editor/viewport-component-handles.md) |
 
 #### Video samples
 
@@ -202,8 +207,9 @@ Only `RPGDemo` is a game project, with its code project `CasaEngine.RPGDemo`. Al
 
 ## Prerequisites
 
-- Build `CasaEngine.MonoGame.sln`: it contains `CasaEngine.Demos`, `CasaEngine.Launcher`, `SandBoxGame` and the three game-DLL projects. `CasaEngine.Editor.MonoGame.sln` contains none of them.
-- A sample that has a gameplay DLL (`RPGDemo`, `PerspectiveCameraSample`, `OrientedSpriteSample`, `WalkMeshSample`) needs the solution built first: the DLLs are not versioned and come from the post-build step of their code project.
+- Build `CasaEngine.MonoGame.sln`: it contains `CasaEngine.Demos`, `CasaEngine.Launcher`, `SandBoxGame` and the four game-DLL projects. `CasaEngine.Editor.MonoGame.sln` contains none of them.
+- A sample that has a gameplay DLL (`RPGDemo`, `GameInstanceSample`, `PerspectiveCameraSample`, `OrientedSpriteSample`, `WalkMeshSample`) needs the solution built first: the DLLs are not versioned and come from the post-build step of their code project.
+- `PluginSample` needs a build too: the binaries of its plugin are not versioned. `CasaEngine.MonoGame.sln` builds the game module, `CasaEngine.Editor.MonoGame.sln` both.
 - The demos need nothing else: their content is copied next to the executable (`CasaEngine.Demos.csproj`).
 
 ## Configuration
@@ -266,6 +272,7 @@ Read by one demo only (the exact effect is in the class summary of the demo; the
 | Static shadow validation demo | `CASAENGINE_SHADOW_DEMO_VALIDATION` and the `CASAENGINE_SHADOW_DEMO_*` variables of [shadow-settings.md](shadow-settings.md) |
 | Tile map demo | `CASAENGINE_TILEMAP_FADE_SMOKE_LAYER` (`BelowUI` or `AboveUI` starts a fade at once), `CASAENGINE_TILEMAP_GRADIENT_OVERLAY` (`1` shows the gradient picture at once) |
 | World resume demo | `CASAENGINE_DEMO_WORLD_RESUME` (`<frames>`, 30 when the value is not a number; needs `CASAENGINE_START_DEMO="World resume demo"`): plays the two worlds by itself, writes `result=PASS` or `FAIL`, sets the exit code and closes |
+| Spline demo | `CASAENGINE_SPLINE_DEMO_SAMPLE` (`hold` keeps the point moving; `commit` and `cancel` end the gesture that way after one second) |
 | Triangle collision field demo | `CASAENGINE_TRIANGLE_FIELD_DEMO_AUTOWALK` (`1` walks the pawn by itself; [triangle-collision-field.md](triangle-collision-field.md)) |
 
 ## Required components
@@ -321,11 +328,12 @@ The defects below come from [the review of this system](../audits/retrodoc-revie
 - **D6.** `TileMapDemo.LoadSprites` loads a copy of every sprite of the catalogue and drops it.
 - **D7.** The sheet of five demos names a page of another subject as its documentation: Loading a model (`asset-handles-and-bitmap-fonts.md`), Skeletal animation blending (`animation-blend-demo.md`, which says it describes the Animation blend demo only), World made in the editor (`docs/editor/play-in-editor.md`), Skinned mesh demo (`light-component.md`) and Tile map demo (`screen-effects.md`, a choice commented in `DemosGame.cs`). The Guide column of this page gives the page of the subject. `DocumentationPath` is not corrected by this chantier.
 - **D8.** Five demos have no documentation page, so their sheet shows no Documentation line: Static model demo, Scene management demo, Colour pipeline demo, Screen feedback demo and ViewManager v2 Sandbox. The Guide column names the nearest page.
-- **D9.** The description of the Skinned tint and blend demo names three states; it has six (`StateLabels`): the alpha state with a blue copy behind is only in its `Highlights`. Related description defects of other systems: D17 of [the particles review](../audits/retrodoc-review-particles.md) (the sparks of the Particle system demo do not draw), D18 of [the cameras review](../audits/retrodoc-review-cameras-and-views.md) (the Render-to-texture demo shows a thumbnail, not a quad), D24 and D25 of [the materials review](../audits/retrodoc-review-materials-and-shaders.md) (Material system demo texts), D26 of [the skeletal animation review](../audits/retrodoc-review-skeletal-animation.md) (the event of the Animation blend demo never fires), D4 of [the save games review](../audits/retrodoc-review-save-games-guide.md) (the lamp of the Save game demo).
+- **D9.** The description of the Skinned tint and blend demo names three states; it has six (`StateLabels`): the alpha state with a blue copy behind is only in its `Highlights`. Related description defects of other systems: D18 of [the cameras review](../audits/retrodoc-review-cameras-and-views.md) (the Render-to-texture demo shows a thumbnail, not a quad), D24 and D25 of [the materials review](../audits/retrodoc-review-materials-and-shaders.md) (Material system demo texts), D26 of [the skeletal animation review](../audits/retrodoc-review-skeletal-animation.md) (the event of the Animation blend demo never fires), D4 of [the save games review](../audits/retrodoc-review-save-games-guide.md) (the lamp of the Save game demo).
 - **D11.** The demos that used `CasaEngine.Demos/Content/PsxBackdropLayers/` were removed and the files and their copy rule stayed.
 - **D12.** If the map `Maps\map_1_1.tileMap` is missing from the catalogue, the Tile map, Tile map 3d and Tile map surface screen demos throw a `NullReferenceException` with no message that names the file (the host's `DemoInput.Load` names its file).
 - X2. The Cutscene gestures demo and the Cutscene manual clock demo each build their own attack asset, with two differences: the turn lasts 0.3 s in the first and 0.2 s in the second, and the first plays its sound on the head bone of the target while the second plays it on the target without a bone.
 - Not verified: the README claims of the samples were not checked by running them, except `VideoSample` (started, picture not looked at); `RPGDemo` and `SandBoxGame` were not started; the buttons of the gamepad were not checked.
+- The tables above lack 13 demos registered after they were written: `FogDemo`, `DepthWarpDemo`, `UvScrollDemo`, `DepthOffsetDemo`, `StackedFloorsDemo`, `EntityShiftDemo`, `RenderInterpolationDemo`, `CutsceneEntityPresenceDemo`, `CutsceneCameraFollowDemo`, `CutsceneDrivenCameraDemo`, `CutsceneCameraShotDemo`, `EffectAssetDemo` and `BackgroundLayerDemo`. The dated measurements with 46 demos were not taken again.
 
 ## Performance
 

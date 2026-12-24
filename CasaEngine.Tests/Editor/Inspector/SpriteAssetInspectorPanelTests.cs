@@ -4,6 +4,7 @@ using CasaEngine.Editor.History;
 using CasaEngine.Engine.Environment;
 using CasaEngine.EditorServices.History;
 using CasaEngine.Engine.Geometry;
+using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Assets.Sprites;
 using CasaEngine.Tests.ContentBrowser;
 using MGUI.Core.UI;
@@ -107,6 +108,64 @@ public sealed class SpriteAssetInspectorPanelTests : IDisposable
     {
         Assert.True(EditorHistoryService.Current.TryGet(Context, out var stack));
         return stack;
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_Sprite_Restored_Under_A_Free_Name_Is_Saved_There_And_The_New_File_Is_Left_Alone(bool reload)
+    {
+        var id = Guid.NewGuid();
+        AssetCatalog.ClearInternal();
+        try
+        {
+            AssetCatalog.AddInternal(id, "hero", "hero.sprite");
+            var rig = Open();
+
+            // Delete, a new sprite takes the name, undo: the old one comes back as hero_2 with its id.
+            AssetCatalog.RemoveInternal(id, out _);
+            AssetCatalog.AddInternal(Guid.NewGuid(), "hero new", "hero.sprite");
+            AssetCatalog.AddInternal(id, "hero", "hero_2.sprite");
+            string newFile = Path.Combine(_projectDirectory, "hero.sprite");
+            File.WriteAllText(newFile, "the new sprite");
+            if (reload)
+            {
+                File.WriteAllText(Path.Combine(_projectDirectory, "hero_2.sprite"), "not a sprite: nothing to reload");
+                rig.Panel.ReloadFromDisk(discardChanges: true);
+            }
+
+            Assert.True(rig.Panel.TrySaveLoadedAsset(out string? error, force: true), error);
+
+            Assert.Equal("the new sprite", File.ReadAllText(newFile));
+            Assert.Contains("location", File.ReadAllText(Path.Combine(_projectDirectory, "hero_2.sprite")));
+            Assert.Equal("hero_2.sprite", rig.Panel.LoadedRelativePath);
+        }
+        finally
+        {
+            AssetCatalog.ClearInternal();
+        }
+    }
+
+    [Fact]
+    public void A_Deleted_Sprite_Is_Not_Written_Back_To_Its_Old_Path()
+    {
+        var id = Guid.NewGuid();
+        AssetCatalog.ClearInternal();
+        try
+        {
+            AssetCatalog.AddInternal(id, "hero", "hero.sprite");
+            var rig = Open();
+            AssetCatalog.RemoveInternal(id, out _);
+
+            Assert.False(rig.Panel.TrySaveLoadedAsset(out string? error, force: true));
+
+            Assert.Contains("hero.sprite", error);
+            Assert.False(File.Exists(Path.Combine(_projectDirectory, "hero.sprite")));
+        }
+        finally
+        {
+            AssetCatalog.ClearInternal();
+        }
     }
 
     [Fact]

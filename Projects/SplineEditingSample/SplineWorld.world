@@ -1,0 +1,140 @@
+{
+  "id": "3fbb6fc8-f56d-5588-8942-4749a3417216",
+  "name": "SplineWorld",
+  "entity_references": [
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "5a68c6de-5e00-5e8a-b4c0-bb01cf02c72a",
+        "name": "camera",
+        "root_component": {
+          "id": "1195583c-d62e-53b6-bf2e-4f01210cfe99",
+          "name": "PerspectiveCameraComponent",
+          "type": "PerspectiveCameraComponent",
+          "coordinates": {
+            "position": {
+              "x": 20.0,
+              "y": 55.0,
+              "z": 85.0
+            },
+            "scale": {
+              "x": 1.0,
+              "y": 1.0,
+              "z": 1.0
+            },
+            "rotation": {
+              "x": -0.3007057995042731,
+              "y": 0.0,
+              "z": 0.0,
+              "w": 0.9537169507482269
+            }
+          },
+          "children_component": [],
+          "view_distance": 999,
+          "viewport": {
+            "x": 0,
+            "y": 0,
+            "w": 960,
+            "h": 540,
+            "min_depth": 1,
+            "max_depth": 1000
+          },
+          "fieldOfView": 0.7853982
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "53407cee-2773-501d-86f1-53782f41d0c7",
+        "name": "circuit",
+        "root_component": {
+          "id": "83337edb-3317-51ac-aa4b-4cd9d8684664",
+          "name": "SplineComponent",
+          "type": "SplineComponent",
+          "coordinates": {
+            "position": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0
+            },
+            "scale": {
+              "x": 1.0,
+              "y": 1.0,
+              "z": 1.0
+            },
+            "rotation": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0,
+              "w": 1.0
+            }
+          },
+          "children_component": [],
+          "spline_asset_id": "934c2a18-c880-5a86-8a25-a9ce9332a910"
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "5d0186ae-f11a-5750-b7dd-27c2182a23b8",
+        "name": "circuit-turned",
+        "root_component": {
+          "id": "79758882-0a3c-573c-8c36-f17286b19e73",
+          "name": "SplineComponent",
+          "type": "SplineComponent",
+          "coordinates": {
+            "position": {
+              "x": 50.0,
+              "y": 2.0,
+              "z": -10.0
+            },
+            "scale": {
+              "x": 0.75,
+              "y": 0.75,
+              "z": 0.75
+            },
+            "rotation": {
+              "x": 0.0,
+              "y": 0.49999999999999994,
+              "z": 0.0,
+              "w": 0.8660254037844387
+            }
+          },
+          "children_component": [],
+          "spline_asset_id": "934c2a18-c880-5a86-8a25-a9ce9332a910"
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    }
+  ],
+  "script_class_name": null,
+  "game_mode_asset_id": "00000000-0000-0000-0000-000000000000"
+}

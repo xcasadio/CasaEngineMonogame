@@ -41,6 +41,12 @@ public abstract class CameraComponent : SceneComponent
     private List<CameraOffsetLayer> _offsets;
 
     /// <summary>
+    /// The eye of <see cref="UnshakenViewMatrix"/>: what the light sort and the probe choice are given, and the shaders with the
+    /// shakes added (ADR-0417). It leaves <see cref="SceneComponent.Position"/> under a scaled parent, which the view ignores (ADR-0432).
+    /// </summary>
+    internal Vector3 EyePosition => WorldMatrixNoScale.Translation;
+
+    /// <summary>
     /// The view to draw with: that of the pose of the camera, offset by its shakes (ADR-0417). Without a shake it is exactly
     /// <see cref="UnshakenViewMatrix"/>. The transform of the camera never holds a shake.
     /// </summary>

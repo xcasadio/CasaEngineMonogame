@@ -59,6 +59,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
 
     private ParticleEffectAsset _particleAsset;
     private string _loadedRelativePath;
+    private Guid _loadedCatalogId;
     private string _historyContextId;
     private string _savedSnapshot;
     private bool _isDirty;
@@ -283,6 +284,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         BuildSelectionProjection();
         Selection.Publish();
         _loadedRelativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
+        _loadedCatalogId = OpenAssetFile.CatalogIdOf(_loadedRelativePath);
         _savedSnapshot = SerializeParticleAsset(particleAsset);
         _particlePreview?.LoadAsset(particleAsset, fullPath);
         // A reloaded effect may have other emitters, so the view frames it again, as when the tab opens.
@@ -350,6 +352,12 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         {
             SetStatus($"Already saved {_loadedRelativePath}");
             return true;
+        }
+
+        if (!OpenAssetFile.TryFollow(_loadedCatalogId, ref _loadedRelativePath, out errorMessage))
+        {
+            SetStatus(errorMessage);
+            return false;
         }
 
         try
@@ -844,7 +852,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
 
         var curves = group.Group(CurvesGroup.Id, CurvesGroup.Label);
         AddCurveRow(curves, curvesPath, "flipbookcurve", "Flipbook Curve", emitter.Renderer.Flipbook.FrameOverLifetime, value => emitter.Renderer.Flipbook.FrameOverLifetime = value);
-        AddGradientRow(curves, curvesPath, "startgradient", "Start Gradient", emitter.Initial.StartColor, value => emitter.Initial.StartColor = value);
+        AddGradientRow(curves, curvesPath, "startgradient", "Start Gradient", emitter.Initial.StartColor, value => emitter.Initial.StartColor = value, atBirth: true);
         AddCurveRow(curves, curvesPath, "sizecurve", "Size Curve", emitter.Simulation.SizeOverLifetime, value => emitter.Simulation.SizeOverLifetime = value);
         AddCurveRow(curves, curvesPath, "alphacurve", "Alpha Curve", emitter.Simulation.AlphaOverLifetime, value => emitter.Simulation.AlphaOverLifetime = value);
         AddCurveRow(curves, curvesPath, "velocitycurve", "Velocity Curve", emitter.Simulation.VelocityOverLifetime, value => emitter.Simulation.VelocityOverLifetime = value);
@@ -1262,9 +1270,9 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         emitterGroup.Group(name, label).CustomRow("editor", CreateCurveEditor($"{path}/{name}", label, curve, set), spansRow: true);
     }
 
-    private void AddGradientRow(InspectorNodeBuilder emitterGroup, string path, string name, string label, ColorGradient gradient, Action<ColorGradient> set)
+    private void AddGradientRow(InspectorNodeBuilder emitterGroup, string path, string name, string label, ColorGradient gradient, Action<ColorGradient> set, bool atBirth = false)
     {
-        emitterGroup.Group(name, label).CustomRow("editor", CreateGradientEditor($"{path}/{name}", label, gradient, set), spansRow: true);
+        emitterGroup.Group(name, label).CustomRow("editor", CreateGradientEditor($"{path}/{name}", label, gradient, set, atBirth), spansRow: true);
     }
 
     /// <summary>The bursts of an emitter: Add Burst, then one group per burst (time, counts, Remove).</summary>
@@ -1608,7 +1616,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         return stack;
     }
 
-    private MGElement CreateGradientEditor(string path, string label, ColorGradient gradient, Action<ColorGradient> set)
+    private MGElement CreateGradientEditor(string path, string label, ColorGradient gradient, Action<ColorGradient> set, bool atBirth)
     {
         ColorGradient currentGradient = CloneGradient(gradient);
         string colorPrefix = path + "/color";
@@ -1640,9 +1648,14 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             Spacing = 4,
         };
         presetRow.TryAddChild(CreateCompactButton("White", () => Preset(ColorGradient.White)));
-        presetRow.TryAddChild(CreateCompactButton("Fire", () => Preset(ColorGradient.Fire())));
-        presetRow.TryAddChild(CreateCompactButton("Smoke", () => Preset(ColorGradient.Smoke())));
-        presetRow.TryAddChild(CreateCompactButton("Magic", () => Preset(ColorGradient.MagicBlue())));
+        // A start gradient is read at time 0 only: these three are transparent there and would hide every particle.
+        if (!atBirth)
+        {
+            presetRow.TryAddChild(CreateCompactButton("Fire", () => Preset(ColorGradient.Fire())));
+            presetRow.TryAddChild(CreateCompactButton("Smoke", () => Preset(ColorGradient.Smoke())));
+            presetRow.TryAddChild(CreateCompactButton("Magic", () => Preset(ColorGradient.MagicBlue())));
+        }
+
         presetRow.TryAddChild(CreateCompactButton("Spark", () => Preset(ColorGradient.Spark())));
         presetRow.TryAddChild(CreateCompactButton("Ember", () => Preset(ColorGradient.Ember())));
         presetRow.TryAddChild(CreateCompactButton("Reset", () => Preset(ColorGradient.White)));
@@ -2123,6 +2136,12 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             case "startgradient":
             case "startcolorgradient":
             case "startcolorpreset":
+                if (NormalizePropertyKey(rawValue.Trim()) is "fire" or "smoke" or "magic" or "magicblue")
+                {
+                    statusMessage = $"Gradient preset '{rawValue}' is transparent at birth and cannot be a start gradient. Use 'colorlifetime' instead.";
+                    return false;
+                }
+
                 return TryApplyGradientPreset(rawValue, path + "/startgradient", emitter.Initial.StartColor,
                     value => emitter.Initial.StartColor = value, "Start Gradient", out statusMessage);
             case "sizecurve":

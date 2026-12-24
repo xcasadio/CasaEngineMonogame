@@ -14,6 +14,8 @@ using CasaEngine.Framework.Physics;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.UI;
 using CasaEngine.Framework.Rendering;
+using CasaEngine.Framework.Rendering.Shadows;
+using CasaEngine.Framework.Rendering.Draw;
 using CasaEngine.Framework.Scripting;
 using CasaEngine.Framework.Scripting.Coroutines;
 using CasaEngine.Framework.Scene.CharacterMotion;
@@ -49,6 +51,12 @@ public sealed class World : ObjectBase
     // never in the spatial index and every view draws them.
     private readonly List<Entity> _viewEntities = new();
     private Vector3[] _warpCullingCorners;
+    // The entities found in the volume of the shadow map, and those already drawn; kept and cleared, so no draw allocates.
+    private readonly List<Entity> _shadowCandidates = new();
+    private readonly HashSet<Entity> _drawnEntities = [];
+    private BoundingFrustum _shadowFrustum;
+    // How many times a draw searched the index for shadow casters: none while the shadows of the view are inactive.
+    internal int ShadowCasterQueryCount { get; private set; }
     private readonly List<VideoSpriteComponent> _viewBackgrounds = new();
 
     private readonly List<PlayerController> _playerControllers = [];
@@ -551,9 +559,9 @@ public sealed class World : ObjectBase
                 continue;
             }
 
-            // The position of a component is its local position plus those of its parents (SceneComponent.Position): a
-            // translation of the root moves the whole entity, its child components and its child entities.
-            entity.RootComponent.LocalPosition += offset;
+            // A translation of the root moves the whole entity, its child components and its child entities. Position, not
+            // LocalPosition: the root of a child entity shifted without its parent moves by the same world vector as its bodies.
+            entity.RootComponent.Position += offset;
             shifted = true;
             translated ??= new HashSet<Entity>();
             CollectWithDescendants(entity, translated);
@@ -786,6 +794,8 @@ public sealed class World : ObjectBase
         //after everything initialized entities are added
         InternalAddEntities();
 
+        ConnectPlayerControllerInputs();
+
         if (ExecutionPolicy.InitializePlayerControllers)
         {
             InitializePlayerControllers();
@@ -921,6 +931,96 @@ public sealed class World : ObjectBase
         return null;
     }
 
+    /// <summary>
+    /// Adds a player controller made by game code: it gets the input of its player and, when this world is the current world,
+    /// a view of the game, like a controller the engine creates. Set <see cref="PlayerController.Player"/> before: it gives the
+    /// player. A controller added before the world loads is connected when it loads; the controllers of the default pawn are
+    /// created all the same, whatever was added. The pawn is up to the caller (<see cref="Controller.Possess"/>).
+    /// </summary>
+    /// <exception cref="ArgumentNullException"><paramref name="playerController"/> is null.</exception>
+    /// <exception cref="InvalidOperationException">The controller is already in this world.</exception>
+    public void AddPlayerController(PlayerController playerController)
+    {
+        ArgumentNullException.ThrowIfNull(playerController);
+
+        if (_playerControllers.Contains(playerController))
+        {
+            throw new InvalidOperationException($"The player controller is already in the world '{Name}'.");
+        }
+
+        _playerControllers.Add(playerController);
+        ConnectPlayerControllerInput(playerController);
+        AssignViewsToPlayers();
+    }
+
+    /// <summary>
+    /// Removes a player controller: it leaves its pawn, its input and its view. The pawn stays in the world. Returns false when
+    /// the controller is not in this world.
+    /// </summary>
+    public bool RemovePlayerController(PlayerController playerController)
+    {
+        if (playerController == null || !_playerControllers.Remove(playerController))
+        {
+            return false;
+        }
+
+        ReleasePlayerController(playerController);
+        AssignViewsToPlayers();
+        return true;
+    }
+
+    /// <summary>Removes every player controller of this world, as <see cref="RemovePlayerController"/> does for one.</summary>
+    public void ClearPlayerControllers()
+    {
+        while (_playerControllers.Count > 0)
+        {
+            var playerController = _playerControllers[^1];
+            _playerControllers.RemoveAt(_playerControllers.Count - 1);
+            ReleasePlayerController(playerController);
+        }
+    }
+
+    private void ReleasePlayerController(PlayerController playerController)
+    {
+        playerController.UnPossess();
+        playerController.Input = null;
+        playerController.AssignedViewId = ViewId.Empty;
+        playerController.UIView = null;
+
+        // The other worlds of the game do not own the assignment of the players.
+        if (IsCurrentWorld)
+        {
+            Game.InputComponent?.InputRouter?.UnassignPlayer(playerController.PlayerIndex);
+        }
+    }
+
+    /// <summary>Gives their input to the controllers added while the world had no game. Internal so that a test can run it.</summary>
+    internal void ConnectPlayerControllerInputs()
+    {
+        foreach (var playerController in _playerControllers)
+        {
+            ConnectPlayerControllerInput(playerController);
+        }
+    }
+
+    private void ConnectPlayerControllerInput(PlayerController playerController)
+    {
+        if (playerController.Input == null && Game?.InputComponent != null)
+        {
+            playerController.Input = new PlayerInput(playerController, Game.InputComponent);
+        }
+    }
+
+    private bool IsCurrentWorld => Game?.GameManager != null && ReferenceEquals(Game.GameManager.CurrentWorld, this);
+
+    private void AssignViewsToPlayers()
+    {
+        if (IsCurrentWorld)
+        {
+            Game.GameManager.SyncPlayerViewAssignments();
+        }
+    }
+
     internal PlayerController CreateLocalPlayerController(PlayerIndex playerIndex, Entity pawn, PlayerStartComponent playerStart)
     {
         // Empty = the engine's PlayerController, created by code; otherwise the full name of a class of the
@@ -930,11 +1030,7 @@ public sealed class World : ObjectBase
             : ElementFactory.CreateScriptObject<PlayerController>(PlayerStartupSettings.PlayerControllerClass, "player_controller_class", PlayerStartupSettings);
         playerController.Player = new LocalPlayer { ControllerId = playerIndex };
         playerController.Possess(pawn);
-        if (Game?.InputComponent != null)
-        {
-            playerController.Input = new PlayerInput(playerController, Game.InputComponent);
-        }
-        _playerControllers.Add(playerController);
+        AddPlayerController(playerController);
 
         if (playerStart != null)
         {
@@ -1585,6 +1681,8 @@ public sealed class World : ObjectBase
                 _viewEntities[index].Draw(0f, drawHiddenEntities);
             }
 
+            SubmitOffScreenShadowCasters(in frame, drawHiddenEntities);
+
             if (DisplaySpacePartitioning)
             {
                 SpatialServices.WorldIndex.DebugDraw(Game.Line3dRendererComponent);
@@ -1599,7 +1697,48 @@ public sealed class World : ObjectBase
         {
             RuntimeSystems.CameraOccluders.EndView();
             _entitiesVisible.Clear();
+            _shadowCandidates.Clear();
+            _drawnEntities.Clear();
             CurrentRenderFrame = null;
+        }
+    }
+
+    // The camera does not see what stands behind it, but its shadow can fall in view: the index is queried a second time
+    // with the volume of the shadow map, and what the first query missed submits its casters and nothing else.
+    private void SubmitOffScreenShadowCasters(in RenderFrame frame, bool drawHiddenEntities)
+    {
+        if (!ShadowPass.TryCreateShadowLight(frame.Shadows, frame.Lighting, frame.CameraPosition, out ShadowLight shadowLight))
+        {
+            return;
+        }
+
+        _shadowFrustum ??= new BoundingFrustum(shadowLight.LightViewProjection);
+        _shadowFrustum.Matrix = shadowLight.LightViewProjection;
+        ShadowCasterQueryCount++;
+
+        // Same widening as the camera volume: the depth warp draws a caster elsewhere than where it is stored.
+        if (DepthWarpView.Create(in frame).IsActive)
+        {
+            _warpCullingCorners ??= new Vector3[BoundingFrustum.CornerCount];
+            SpatialServices.WorldIndex.Query(DepthWarp.GetCullingBounds(_shadowFrustum, _warpCullingCorners), _shadowCandidates);
+        }
+        else
+        {
+            SpatialServices.WorldIndex.Query(_shadowFrustum, _shadowCandidates);
+        }
+
+        for (int i = 0; i < _entitiesVisible.Count; i++)
+        {
+            _drawnEntities.Add(_entitiesVisible[i]);
+        }
+
+        for (int i = 0; i < _shadowCandidates.Count; i++)
+        {
+            Entity entity = _shadowCandidates[i];
+            if (entity.RootComponent != null && !_drawnEntities.Contains(entity))
+            {
+                entity.SubmitShadowCasters(drawHiddenEntities);
+            }
         }
     }
 

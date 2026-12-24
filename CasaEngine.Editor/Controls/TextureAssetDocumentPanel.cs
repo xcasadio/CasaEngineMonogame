@@ -57,6 +57,7 @@ internal sealed class TextureAssetDocumentPanel : IDisposable
 
     private TextureAssetDocument _document;
     private string _loadedRelativePath;
+    private Guid _loadedCatalogId;
     private bool _isDirty;
     private bool _disposed;
     private readonly DocumentInspectorHistory _history;
@@ -245,6 +246,7 @@ internal sealed class TextureAssetDocumentPanel : IDisposable
         _inspector?.CommitPendingEdit();
         _document = document;
         _loadedRelativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
+        _loadedCatalogId = OpenAssetFile.CatalogIdOf(_loadedRelativePath);
         SetDirty(false);
         _history.MarkSaved();
         RefreshInspector();
@@ -310,6 +312,12 @@ internal sealed class TextureAssetDocumentPanel : IDisposable
         if (_document == null || string.IsNullOrWhiteSpace(_loadedRelativePath))
         {
             errorMessage = "No texture asset is loaded.";
+            return false;
+        }
+
+        if (!OpenAssetFile.TryFollow(_loadedCatalogId, ref _loadedRelativePath, out errorMessage))
+        {
+            SetStatus(errorMessage);
             return false;
         }
 
