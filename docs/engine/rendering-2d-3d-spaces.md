@@ -91,8 +91,9 @@ Under a perspective camera, the tilemap is a full 3D object: it can lie on the g
 `TileMapComponent.Draw` chooses its path **once per draw** according to `IsAxisAlignedWorldMatrix(WorldMatrixWithScale)` (6
 comparisons on the off-diagonal terms).
 
-- **Axis-aligned fast path** — identity rotation: the historical path, unchanged (position/scale arithmetic, culling by tile
-  range with `TryGetVisibleTileRange`). No added cost.
+- **Axis-aligned fast path** — identity rotation: position/scale arithmetic and culling by tile
+  range with `TryGetVisibleTileRange`. The position and the scale are the translation and the diagonal of the world matrix, not
+  `Position` and `Scale`: `Scale` keeps the sign of the mirrors of the parent chain, which a half turn cancels in the picture.
 - **Rotation path** — the local geometry of the chunks is transformed by the full world matrix; culling is done chunk by chunk,
   world `BoundingBox` against a reused `BoundingFrustum` (a single instance, reassigned on each draw).
 

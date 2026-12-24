@@ -430,8 +430,10 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
             return;
         }
 
-        var translation = Position;
-        var scale = Scale.ToVector2();
+        // Taken from the matrix, not from Scale: Scale keeps the sign of the mirrors of the chain, which a half turn
+        // cancels in the picture, leaving positive axes here.
+        var translation = worldMatrix.Translation;
+        var scale = new Vector2(worldMatrix.M11, worldMatrix.M22);
 
         var mapWidth = TileMapData.MapSize.Width;
         var mapHeight = TileMapData.MapSize.Height;
