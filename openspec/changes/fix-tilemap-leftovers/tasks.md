@@ -19,7 +19,7 @@ Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠�
 - [x] ✅ 2.4 Parent en miroir sur Z et carte en demi-tour autour de Y visible. Validation : test rouge avant.
 - [x] ✅ 2.5 Calque à tri dynamique d'une carte en miroir limité à la zone visible, sans allocation. Validation : test rouge avant.
 - [x] ✅ 2.6 Test graphique : image d'une carte ordinaire exacte, culling des autres sprites inchangé. Validation : vert aussi sur le code de base.
-- [ ] 🚧 2.7 Relevé : TileMap3dDemo (échelle 0,05).
+- [x] ✅ 2.7 Relevé : TileMap3dDemo (échelle 0,05).
 
 ## Points ouverts
 

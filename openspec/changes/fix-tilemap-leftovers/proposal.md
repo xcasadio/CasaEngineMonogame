@@ -13,7 +13,7 @@ Les relectures des correctifs de cartes en miroir (`c27f6f582` à `6d4092c0d`) l
 
 Hors périmètre : profil et profil de collision des volumes (D8), rotation diagonale et hexagonale non dessinées (D6).
 
-Relevé du 2026-12-24 (dépôt, convertisseur Alundra, ff7, ff9, RacingGame, dbz-legends-decomp) : aucune carte d'échelle Z différente de 1, aucune tuile retournée, aucun volume de collision de tuile.
+Relevé du 2026-12-24 (dépôt, convertisseur Alundra, ff7, ff9, RacingGame, dbz-legends-decomp) : aucune carte de données d'échelle Z différente de 1, aucune tuile retournée, aucun volume de collision de tuile. En code, `CasaEngine.Demos/Demos/TileMap3dDemo.cs` met ses deux cartes à l'échelle 0,05 ; elles sont tournées, donc sur le chemin qui mettait déjà le `zOffset` à l'échelle : leur image ne change pas.
 
 ## Capabilities
 
