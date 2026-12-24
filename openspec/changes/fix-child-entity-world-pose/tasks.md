@@ -99,6 +99,10 @@ Relecture indépendante du 2026-12-24 sur `17e67f4a8..d0ae9ae9d`, à corriger av
 
 - [x] ✅ 5.6 Défauts antérieurs relevés par la relecture, notés sans correctif. Commit : `docs(openspec): record the earlier defects found by the review`.
 
+- [x] ✅ 5.7 Fusion de `main` local (`bbc6a81a9`) dans la branche. Commits : la fusion, puis `docs(openspec): record the checks after merging main`.
+  - Un conflit, `docs/documentation-coverage.md` : la ligne S01 vient de `main`, la ligne S02 de la branche. MGUI mis à `83f8ea3d` (objets pris dans le module du worktree `screen-editor-bindings`, le dépôt principal ne les a pas) ; NvgSharp inchangé.
+  - Les deux solutions et `CasaEngine.Tests.csproj` à 0 erreur. Dossiers ciblés hors Graphics : 12565/12566 ; l'échec est `OpenAlCallbackDeviceLossTests.After_the_device_is_lost_..._stays_available`, un délai mesuré à 10,36 ms au-dessus de sa limite, vert seul. Tests graphiques : 768/768, aucun autre `testhost` en cours. `openspec validate --all` : 19/19. Contrôle rapide de documentation en `--strict` : 0 violation. Suite complète non lancée, à la demande du coordinateur.
+
 ## Exécution en parallèle
 
 Demande de l'auteur du 2026-12-23. Règles communes :
