@@ -1,7 +1,7 @@
 # Plan agent IA — Piste de coins de `.anim2d` (une partie dessinée comme un quad libre)
 
-Plan d'exécution de la partie moteur de la tranche E19.g G2b-2 du portage Alundra (plan parent `docs/plan-e19-opcodes.md`, §1.2o.5,
-dépôt `alundra-casaengine-project-converter`). **Approuvé : plan parent §1.2o.5 G2b-2 READY (relecture de clôture) et approuvé par l'auteur le
+Plan d'exécution de la partie moteur de la tranche E19.g G2b-2 du portage d'un projet consommateur (plan parent `docs/plan-e19-opcodes.md`, §1.2o.5,
+dépôt du projet consommateur). **Approuvé : plan parent §1.2o.5 G2b-2 READY (relecture de clôture) et approuvé par l'auteur le
 2026-10-06 ; travail dans le moteur autorisé par l'auteur le 2026-10-03.** Les décisions ci-dessous viennent du plan parent (règles
 G2b2-R1 à R4, tâches G2b2-1 à G2b2-3) : **ce plan les applique, il ne les rediscute pas**.
 

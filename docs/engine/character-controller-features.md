@@ -10,7 +10,7 @@ Original decisions: [ADR-0025](../decisions/0025-kinematic-character-controller-
 
 ## Principle
 
-> **PSX imitation:** this feature reproduces the logic clock of the original game (Alundra): ticks accumulated from real time, with a cap per frame (`FixedTimeStep`, `MaxStepsPerFrame`). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S06.
+> **PSX imitation:** this feature reproduces the logic clock of the original game: ticks accumulated from real time, with a cap per frame (`FixedTimeStep`, `MaxStepsPerFrame`). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S06.
 
 The controller is a kinematic gameplay controller: it is not driven by physical forces. It computes a desired displacement, queries the physics with shape sweeps, resolves the collisions and writes the final position on the `RootComponent` of the entity. It reads no keyboard, mouse, gamepad, AI or cutscene: those systems produce intents (the public commands below) and the controller resolves them.
 
@@ -32,7 +32,7 @@ Dependencies checked by `ValidateDependencies()`: an `Owner`, its `RootComponent
 
 ### Settings (`CharacterControllerSettings`)
 
-> **PSX imitation:** this feature reproduces the polarity of the walkability mask of the field of the original game (Alundra): a class bit set in `WalkabilityMask` makes a cell non-walkable. See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S06.
+> **PSX imitation:** this feature reproduces the polarity of the walkability mask of the field of the original game: a class bit set in `WalkabilityMask` makes a cell non-walkable. See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S06.
 
 | Setting (JSON key) | Default | Role |
 | --- | --- | --- |
@@ -66,7 +66,7 @@ There is no `LayerMask`: filtering goes through the channels of the collision pr
 
 ## Public commands
 
-> **PSX imitation:** this feature reproduces a behaviour of the original game (Alundra): a vertical displacement declared by the script once per logic tick and latched between frames (`SetExternalVerticalDisplacement`). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S06.
+> **PSX imitation:** this feature reproduces a behaviour of the original game: a vertical displacement declared by the script once per logic tick and latched between frames (`SetExternalVerticalDisplacement`). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S06.
 
 | Command | Role |
 |---|---|
@@ -100,7 +100,7 @@ The sweep shape of a capsule is the capsule shrunk by `SkinWidth` (radius `Radiu
 
 ## Collision field (`World.CollisionField`)
 
-> **PSX imitation:** this feature reproduces behaviours of the original game (Alundra): a blocked step that advances to the contact, testing an entity before the terrain cell. See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S06.
+> **PSX imitation:** this feature reproduces behaviours of the original game: a blocked step that advances to the contact, testing an entity before the terrain cell. See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S06.
 
 When `World.CollisionField` (`ICollisionField`, not serialized) is installed, it replaces the snap sweep in `UpdateGround` and filters the horizontal displacement: the basis `(up, h1, h2)` comes from the simulation space policy, and the foot and the horizontal half-extent are resolved from the fixture (`ResolveFootprint`, Box or Capsule). Consumer contract: [collision-2d-3d-architecture.md](collision-2d-3d-architecture.md).
 

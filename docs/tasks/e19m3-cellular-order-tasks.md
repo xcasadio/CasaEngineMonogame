@@ -1,9 +1,9 @@
 # Plan agent IA — Couches cellulaires : compteur des vagues, parallaxe du type 0, ordre des cellules
 
-Plan d'exécution de la partie moteur de la tranche E19.m3 du portage Alundra (plan parent `docs/plan-e19-opcodes.md`, §1.2s.4,
-dépôt `alundra-casaengine-project-converter`). **Approuvé : plan parent §1.2s.4 READY (relecture n°2) le 2026-10-03, travail dans
+Plan d'exécution de la partie moteur de la tranche E19.m3 du portage d'un projet consommateur (plan parent `docs/plan-e19-opcodes.md`, §1.2s.4,
+dépôt du projet consommateur). **Approuvé : plan parent §1.2s.4 READY (relecture n°2) le 2026-10-03, travail dans
 le moteur autorisé par l'auteur le 2026-10-03.** Les règles ci-dessous viennent du plan parent : **ce plan les applique, il ne les
-rediscute pas**. Règle de l'auteur : le binaire (`ALUN_CD.EXE`, France) tranche.
+rediscute pas**. Règle de l'auteur : le binaire (l'exécutable du jeu d'origine, version française) tranche.
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
@@ -15,7 +15,7 @@ fois), l'ordre de dessin des cellules d'une couche (la cellule 0 dessus).
 
 ## Hors périmètre
 
-- Le code de la DLL Alundra (le parent ne change que le pointeur du sous-module et son plan).
+- Le code de la DLL du jeu consommateur (le parent ne change que le pointeur du sous-module et son plan).
 - La pluie opaque de la 391 (O-E19-54), les fondus de passage (O-E19-55), le décalage de palette du type 2 (O-E19-56).
 - Un tri stable de la file de sprites.
 

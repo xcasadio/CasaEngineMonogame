@@ -1,6 +1,6 @@
 # Plan agent IA — Mipmaps réglés par l'asset `.texture`
 
-Plan d'exécution de la tranche S1m du chantier du jeu RacingGame (`docs/tasks/rgce-pbr-handover-tasks.md` dans le dépôt du jeu).
+Plan d'exécution de la tranche S1m du chantier d'un projet consommateur (plan de reprise PBR dans le dépôt du jeu).
 Les décisions D1 → D4 ci-dessous ont été arbitrées le 2026-11-17 dans le cadre du programme approuvé par l'auteur (mode AUTO) : **ce plan les applique, il ne les rediscute pas**.
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.

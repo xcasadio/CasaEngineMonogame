@@ -140,7 +140,7 @@ not be negative. An element always writes `texture_asset_id`, `position`, `scale
 `fades_at_screen_edge` only when they differ from their default. A missing required key or a malformed value fails the load
 with `InvalidDataException`.
 
-## Porting the flare of the original RacingGame
+## Porting the flare of the original game
 
 The formulas follow the original's `LensFlare.Render`, with four differences (ADR-0261): the fade distance is the larger of
 the two absolute offsets from the centre; the elements that do not fade stay beyond twice the fade start; the source is in

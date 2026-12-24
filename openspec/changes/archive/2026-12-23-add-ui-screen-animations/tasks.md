@@ -220,4 +220,4 @@ Règle de toutes les décisions (décision de l'auteur du 2026-12-22) : « Toute
 ## Workflow follow-up
 
 - Revue indépendante par l'agent verifier, puis archivage du changement.
-- Côté dbz-legends-decomp : le changement `add-casaengine-project-converter` cite ce changement par son identifiant. Sa tâche de l'écran titre en interface reste ⚠️ tant que ce changement n'est pas archivé.
+- Côté projet consommateur : un changement cite ce changement par son identifiant. Sa tâche de l'écran titre en interface reste ⚠️ tant que ce changement n'est pas archivé.

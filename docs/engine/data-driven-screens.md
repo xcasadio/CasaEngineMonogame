@@ -1,12 +1,12 @@
 # Data-driven screens
 
 > **Status:** Implemented
-> **Verified against:** `1b3c049a7`; the timed screens of a cutscene in seconds (ADR-0392) against `5a4351c74`
+> **Verified against:** `1b3c049a7`; screens written in code against `8a4877614`; the timed screens of a cutscene in seconds (ADR-0392) against `5a4351c74`
 > **Verification:** manual check missing
 > **Summary:** How a project with no gameplay DLL opens XAML screens, wires buttons to data-declared command actions, navigates with a UI input mapping, fades, animates its elements, plays named animation trees, starts commands on inputs, plays videos and chains timed screens from a startup cutscene.
-> **Code:** `CasaEngine/Framework/UI/DataDrivenScreen.cs`, `CasaEngine/Framework/UI/MGUI/UIScreenAsset.cs`, `CasaEngine/Framework/UI/UINavigationInput.cs`, `GameManager.OpenFirstScreen`
+> **Code:** `CasaEngine/Framework/UI/DataDrivenScreen.cs`, `CasaEngine/Framework/UI/MGUI/UIScreenAsset.cs`, `CasaEngine/Framework/UI/UINavigationInput.cs`, `CasaEngine/Framework/UI/IUIScreenInputPolicy.cs`, `GameManager.OpenFirstScreen`
 
-The system as a whole (stack, bases, world UI, scaling) is in [UI screens](ui-screens.md); this page is the data-driven part. A project with no gameplay DLL can open a XAML screen, wire its buttons to actions and change world from its data alone. The decisions are ADR-0078, ADR-0079, ADR-0080, ADR-0081, ADR-0082, ADR-0334, ADR-0335, ADR-0336, ADR-0337 and ADR-0338. `Projects/SampleProject` is the working example, and `Projects/PixelUiSample` adds a design resolution, a bitmap font, its own keys, a screen fade, a subtractive image, a fade when a screen opens, choices that fade and slide in after it, a marker on the focused button hidden during waits, several inputs per action and a title that navigates up and down only.
+The system as a whole (stack, bases, world UI, scaling) is in [UI screens](ui-screens.md); this page is the data-driven part. A project with no gameplay DLL can open a XAML screen, wire its buttons to actions and change world from its data alone. The decisions are ADR-0078, ADR-0079, ADR-0080, ADR-0081, ADR-0082, ADR-0334, ADR-0335, ADR-0336, ADR-0337, ADR-0338, ADR-0449 and ADR-0453. `Projects/SampleProject` is the working example, and `Projects/PixelUiSample` adds a design resolution, a bitmap font, its own keys, a screen fade, a subtractive image, a fade when a screen opens, choices that fade and slide in after it, a marker on the focused button hidden during waits, several inputs per action and a title that navigates up and down only.
 
 A project with a DLL keeps every existing path: a `XamlUIScreenBase` subclass reads none of the fields below. `FirstScreenName` applies to every project, though: a value left in a project with a DLL opens that screen, and one that names no screen stops the game when the first world loads.
 
@@ -212,6 +212,20 @@ Everything else in the XAML is in design pixels too, and the mouse follows. A wi
 
 A window placed by alignment, with `ScreenHorizontalAlignment` or `ScreenVerticalAlignment`, is refused under this scale: declare its `Left` and `Top`.
 
+### Screens written in code
+
+A `XamlUIScreenBase` subclass gets the same factor (ADR-0447): the view's `ScreenStack.DesignResolution`, set by `UIRoot` from the virtual resolution in force, gives every screen its `DesignScale` before its window is built, and again whenever the view changes size or the resolution changes, frozen screens included. Nothing changes for a screen that does not ask: it reads `DesignScale` if it wants, and draws at its own scale. A screen that overrides `FollowsDesignScale` to return true is drawn like a data-driven screen, with one difference: a `Scale` in its XAML is multiplied by `k`, not overwritten (`MarkupScale` holds it):
+
+```csharp
+public sealed class StatusScreen : XamlUIScreenBase
+{
+    protected override bool FollowsDesignScale => true; // Left and Top of the XAML are design pixels
+    // ...
+}
+```
+
+A screen that places its window itself overrides `PlaceAtDesignScale(bounds)`, called at build before `OnWindowLoaded` and whenever `DesignScale` changes; the default implementation refuses a window placed by alignment. The engine's dialogue box follows the scale this way (see `dialogue-choices-and-bitmap-fonts.md`). Tests: `CasaEngine.Tests/UI/XamlUIScreenBaseDesignScaleTests.cs`.
+
 ### Bitmap fonts
 
 A screen names its fonts in `fonts`, by catalogue name or id, and a text element names the `face` of the `.fnt` in its `FontFamily`:
@@ -339,6 +353,26 @@ Repeat follows the game time, checked once a frame, so a real interval is rounde
 - `navigation_directions`, `all`, `vertical` or `horizontal`: the directions that move the focus while this screen is at the top of the stack (ADR-0337). With `vertical`, left and right do nothing on that screen, and the reverse with `horizontal`. A direction held when it stops counting is ignored until it is released. Tab and the other actions that are not directions keep working. `all` by default, written back only when it is not. It needs a project with a `UIInputMapping`: only its reader leaves a direction out.
 
 A command keeps its usual rules: the top of the stack only, run in `Update`, one at a time. A click, a Submit or a Cancel already waiting on that frame takes precedence over a move, which is then dropped.
+
+### Screens written in code
+
+A screen written in code says the same two things through `IUIScreenInputPolicy` (ADR-0449), read every frame on the screen at the top of the stack. `UIScreenBase` implements it with virtual properties, so a `XamlUIScreenBase` subclass overrides what it needs:
+
+```csharp
+public sealed class ShopScreen : XamlUIScreenBase
+{
+    private bool _isBuying;
+
+    public override bool IsNavigationSuspended => _isBuying;
+
+    public override UIScreenNavigationDirections NavigationDirections => UIScreenNavigationDirections.Vertical;
+    // ...
+}
+```
+
+- `IsNavigationSuspended` (false by default): while it is true the keyboard, the gamepad and the mouse reach nothing, as during the wait of a data-driven screen (ADR-0081, ADR-0335). A press held through it acts only once released.
+- `NavigationDirections` (`All` by default): as `navigation_directions`, through a `UIInputMapping` only. A screen written in code has no load to refuse it at: without a mapping the value is simply not read.
+- A data-driven screen answers both from its waits and its `navigation_directions`, unchanged. A screen that implements `IUIScreen` without the interface never suspends the navigation nor limits the directions.
 
 ## Screen animations and input commands
 
@@ -675,9 +709,8 @@ A project's mapping stops the game at one of two moments. While the game initial
 - A window's exit effect does not show: the window is removed at once.
 - Measured before ADR-0312 (see the reserve below), a window opened by `open_screen` was first drawn on the next frame: the action runs after that frame's `Desktop.Update`, a window with no layout draws nothing, and the next `Desktop.Update` lays it out. A fade of its `on_open_command` already draws on the frame of the action. Measured in the Launcher on both kinds of step, on frames with one `Update`. A second `Update` before that frame's `Draw` would lay the window out first, which comes from reading the code and has not been run.
   > **Unverified:** Launcher measurements on both kinds of step (ADR-0082, 2026-11-01) were not repeated; the second-`Update` case comes from reading the code and was never run. These measurements predate ADR-0312 (2026-12-12): `UIRoot.Draw` now calls `MGDesktop.ValidateLayout()` before `Desktop.Draw()`, and its summary says it lays out every window whose layout is invalid. From the code, a window opened by an action in the `Update` of a frame could therefore be laid out and drawn on that frame. No measurement after ADR-0312 exists. Question: is a window opened by `open_screen` first drawn on the frame of the action or on the next one?
-- `open_screen` and `close_screen` in one list, in either order, leave one frame with neither window, as measured before ADR-0312 (see the reserve below): the closing window is gone and the new one is not drawn yet. With no other screen on the stack, that frame holds the world and any overlay. Windows of screens below it still draw, read in the code and not run. The new screen also gets no `Update` on it: the closing screen leaves the stack, the new one falls to an index the loop of `ScreenStack.Update` has passed, and its first `Update` comes on the next frame. Its `on_open_command` has started at load all the same, so a fade that starts opaque covers that frame: with a `Subtractive` fade from 255, no pixel of it was above 8 on any channel. Measured in the Launcher: the windows and the fade values on both kinds of step, the pixels under a fixed step (ADR-0082). A `close_screen` from a screen that is not at the top shifts the stack the same way: the screen just above it skips one frame, the skipped Update of the screen above was a measurement on a real `ScreenStack` with screens that count their Updates (see the reserve below).
-  Read in `ScreenStack.Update` and `ScreenStack.Remove`: the loop walks `_screens` by index while a `close_screen` removes the running screen from it, so the screen above it moves to the index just passed and is not updated on that frame, and a screen opened by the same list lands at an index the loop has passed too ([review D10](../audits/retrodoc-review-ui-screens.md)). No test counts the updates of the screen above a closing one.
-  > **Unverified:** the windows, fade values and pixels (no channel above 8) are Launcher measurements not repeated, and, as above, they predate ADR-0312; the cases with windows of screens below come from reading the code and were never run. The count of Updates on a real `ScreenStack` was not repeated either, and no test counts them. Question: after ADR-0312, which windows are drawn on the frame where `open_screen` and `close_screen` run in one list, and does the screen above a closing one skip one `Update`?
+- `open_screen` and `close_screen` in one list, in either order, leave one frame with neither window, as measured before ADR-0312 (see the reserve below): the closing window is gone and the new one is not drawn yet. With no other screen on the stack, that frame holds the world and any overlay. Windows of screens below it still draw, read in the code and not run. The new screen gets its first `Update` on that frame, in either order: a screen leaving the stack during the loop of `ScreenStack.Update` skips no other screen (ADR-0453, `ScreenStackUpdateTests`). Its `on_open_command` has started at load, so a fade that starts opaque covers that frame: with a `Subtractive` fade from 255, no pixel of it was above 8 on any channel. Measured in the Launcher: the windows and the fade values on both kinds of step, the pixels under a fixed step (ADR-0082).
+  > **Unverified:** the windows, fade values and pixels (no channel above 8) are Launcher measurements not repeated, made before ADR-0453 and, as above, before ADR-0312; the cases with windows of screens below come from reading the code and were never run. Question: after ADR-0312, which windows are drawn on the frame where `open_screen` and `close_screen` run in one list?
 - A screen with a button takes the keyboard from the game. Unless a control is hovered, MGUI's auto-focus gives the focus to its first navigable control at the first key press, or at once if the last input was a key, and `PlayerInput` then stops reading the keyboard. These screens are menus: do not use one with a button as a HUD over a playable world.
 - A keyboard press is ignored while the game window is inactive.
 - Gamepad input has not been tested on a real gamepad. Repeat was proved on injected states, and on a held key in the Launcher.
@@ -698,7 +731,7 @@ A project's mapping stops the game at one of two moments. While the game initial
 - Nothing edits a `.buttonsMapping` for now: it is written by hand.
 - A mistyped `FontFamily` falls back to the default font without a message: MGUI does not report it, and the layout moves with the wider font. Telling it apart needs a change in MGUI.
 - A screen follows the design resolution of the loaded world: a world may declare its own (ADR-0087), otherwise the project's applies. In a buffered mode the screen draws at scale 1 into the world's target, which is then shown in the window; `Projects/BufferedResolutionSample` shows it.
-- `ScaleUI` scales the window of a data-driven screen only. A screen with its own class, and the view's `UIScale`, do not change.
+- `ScaleUI` scales the window of a data-driven screen, and of a screen with its own class only when it follows the design scale (`FollowsDesignScale`, ADR-0447). The view's `UIScale` does not change.
 - In a window smaller than the design resolution, `k` is 1 and the view shows the center of the image, while a screen draws from the view's top-left corner, so the right and the bottom of the screen are cut.
 - A window moved by a drag goes back to `Left * k`, `Top * k` at the next change of size.
 - Tooltips, context menus and windows nested in a XAML window have not been tried under this scale.

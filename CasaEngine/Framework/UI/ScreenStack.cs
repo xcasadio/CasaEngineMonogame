@@ -28,6 +28,10 @@ public sealed class ScreenStack
     // Never shown: see TakeOffDesktop. Created at the first removal.
     private MGWindow _closingOwner;
 
+    // Index of the screen Update is updating, -1 outside its loop. A removal at or below it steps it back one, so that
+    // the loop reaches the screen that followed the removed one instead of skipping it (ADR-0453).
+    private int _updateIndex = -1;
+
     public ScreenStack(UIRoot root)
         : this(root, root?.Desktop)
     {
@@ -40,6 +44,13 @@ public sealed class ScreenStack
         _desktop = desktop;
     }
 
+    /// <summary>
+    /// The resolution the screens of this view are written at (ADR-0079, ADR-0447), null when the project does not set
+    /// <c>ScaleUI</c>. <see cref="UIRoot"/> sets it from the game; every <see cref="XamlUIScreenBase"/> gets it before its
+    /// window is built and with <see cref="NotifyScreenBounds"/>, and computes its <see cref="XamlUIScreenBase.DesignScale"/> from it.
+    /// </summary>
+    public Point? DesignResolution { get; set; }
+
     /// <summary>Read-only ordered view of the stack (bottom = first, top = last).</summary>
     public IReadOnlyList<IUIScreen> Screens => _screens;
 
@@ -50,18 +61,20 @@ public sealed class ScreenStack
     public bool HasModalInput => _screens.Exists(static s => s.BlocksViewsBelow);
 
     /// <summary>
-    /// True while the screen at the top waits for a fade, which stops the keyboard and the gamepad (ADR-0081). Only the
-    /// top counts: a waiting screen with another one above it has no say over that one's navigation. Read every frame
-    /// rather than told, so nothing has to give the navigation back when a waiting screen is frozen or goes away.
+    /// True while the screen at the top declares a suspension through <see cref="IUIScreenInputPolicy"/> -- a data-driven
+    /// screen that waits for a fade or its animations (ADR-0081), or a screen written in code (ADR-0449) -- which stops the
+    /// keyboard, the gamepad and the mouse. Only the top counts: a suspended screen with another one above it has no say
+    /// over that one's navigation. Read every frame rather than told, so nothing has to give the navigation back when a
+    /// suspended screen is frozen or goes away.
     /// </summary>
-    public bool IsNavigationSuspended => Top is DataDrivenScreen { IsCommandSuspended: true };
+    public bool IsNavigationSuspended => Top is IUIScreenInputPolicy { IsNavigationSuspended: true };
 
     /// <summary>
-    /// The directions that move the focus, those of the screen at the top when it is a <see cref="DataDrivenScreen"/>,
-    /// all of them otherwise (ADR-0337). Read every frame, as <see cref="IsNavigationSuspended"/> is.
+    /// The directions that move the focus, those the screen at the top declares through <see cref="IUIScreenInputPolicy"/>,
+    /// all of them when it declares nothing (ADR-0337, ADR-0449). Read every frame, as <see cref="IsNavigationSuspended"/> is.
     /// </summary>
     public UIScreenNavigationDirections NavigationDirections
-        => Top is DataDrivenScreen screen ? screen.NavigationDirections : UIScreenNavigationDirections.All;
+        => Top is IUIScreenInputPolicy policy ? policy.NavigationDirections : UIScreenNavigationDirections.All;
 
     /// <summary>
     /// The highest-priority screen that blocks lower-priority consumers, or null when the stack is non-modal.
@@ -103,6 +116,11 @@ public sealed class ScreenStack
         // Initialize once.
         if (!_screens.Contains(screen))
         {
+            if (screen is XamlUIScreenBase xamlScreen)
+            {
+                xamlScreen.DesignResolution = DesignResolution;
+            }
+
             screen.Initialize(_root);
             foreach (var w in screen.GetWindows())
                 _desktop.Windows.Add(w);
@@ -119,7 +137,7 @@ public sealed class ScreenStack
     internal void PushBuilt(IUIScreen screen) => _screens.Add(screen);
 
     /// <summary>Takes a screen off the stack and nothing else. The other half of <see cref="PushBuilt"/>.</summary>
-    internal void RemoveBuilt(IUIScreen screen) => _screens.Remove(screen);
+    internal void RemoveBuilt(IUIScreen screen) => RemoveFromList(screen);
 
     /// <summary>
     /// Pops the topmost screen, calls <see cref="IUIScreen.Hide"/>, and removes
@@ -134,7 +152,7 @@ public sealed class ScreenStack
         }
 
         var screen = _screens[^1];
-        _screens.RemoveAt(_screens.Count - 1);
+        RemoveAt(_screens.Count - 1);
         TakeOffDesktop(screen);
         return screen;
     }
@@ -142,7 +160,7 @@ public sealed class ScreenStack
     /// <summary>Removes a specific screen regardless of its stack position.</summary>
     public void Remove(IUIScreen screen)
     {
-        if (!_screens.Remove(screen))
+        if (!RemoveFromList(screen))
         {
             return;
         }
@@ -217,6 +235,31 @@ public sealed class ScreenStack
         return false;
     }
 
+    /// <summary>Takes the first occurrence of <paramref name="screen"/> off the list, as <see cref="List{T}.Remove"/> does.</summary>
+    /// <returns>False when the screen was not on the stack.</returns>
+    private bool RemoveFromList(IUIScreen screen)
+    {
+        int index = _screens.IndexOf(screen);
+        if (index < 0)
+        {
+            return false;
+        }
+
+        RemoveAt(index);
+        return true;
+    }
+
+    /// <summary>The one place a screen leaves the list, so that a removal during <see cref="Update"/> skips no screen.</summary>
+    private void RemoveAt(int index)
+    {
+        _screens.RemoveAt(index);
+
+        if (index <= _updateIndex)
+        {
+            _updateIndex--;
+        }
+    }
+
     /// <summary>Pops every screen from the stack.</summary>
     public void Clear()
     {
@@ -266,7 +309,7 @@ public sealed class ScreenStack
         {
             if (_screens[i] is XamlUIScreenBase xamlScreen)
             {
-                xamlScreen.NotifyScreenBounds(bounds);
+                xamlScreen.NotifyScreenBounds(bounds, DesignResolution);
             }
         }
     }
@@ -276,6 +319,8 @@ public sealed class ScreenStack
     /// <summary>
     /// Updates the stack according to the modal-blocking rule.
     /// If a modal screen exists, only screens at or above its index are updated.
+    /// A screen may change the stack during its update (ADR-0453): a screen pushed is updated on this frame, a screen
+    /// removed before the loop reaches it is not, and a removal skips none of the screens that stay.
     /// </summary>
     public void Update(GameTime gameTime)
     {
@@ -298,7 +343,16 @@ public sealed class ScreenStack
             }
         }
 
-        for (int i = startIndex; i < _screens.Count; i++)
-            _screens[i].Update(gameTime);
+        try
+        {
+            for (_updateIndex = startIndex; _updateIndex < _screens.Count; _updateIndex++)
+            {
+                _screens[_updateIndex].Update(gameTime);
+            }
+        }
+        finally
+        {
+            _updateIndex = -1;
+        }
     }
 }

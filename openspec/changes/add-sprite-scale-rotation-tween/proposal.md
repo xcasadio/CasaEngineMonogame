@@ -6,7 +6,7 @@ Aucune action de cinématique ne sait aujourd'hui animer l'échelle ni la rotati
 
 Pourtant, le rendu applique déjà l'échelle et l'orientation de l'entité, autour de l'`Origin` de l'asset sprite (`StaticSpriteComponent.Submit` avec `WorldMatrixWithScale`, `SpriteRendererComponent.DrawSprite` avec `SpriteData.Origin`). Il ne manque que le moyen de les faire varier dans le temps, depuis les données.
 
-Le besoin vient de l'analyse des écrans de menu de DRAGON BALL Z LEGENDS (dépôt dbz-legends-decomp, session du 2026-12-22). Ces écrans enchaînent des zooms anisotropes (échelle X de 2,0 à 1,0 pendant que l'échelle Y passe de 0 à 1,0), des dépassements (×1 → ×3 → ×1) et des rotations, toujours avec un pas constant par frame ; ces pas par frame seront convertis en durées par le convertisseur DBZ. Le besoin est formulé ici de façon générique : rien de propre à DBZ n'entre dans le moteur.
+Le besoin vient de l'analyse d'écrans de menu d'un projet consommateur (session du 2026-12-22). Ces écrans enchaînent des zooms anisotropes (échelle X de 2,0 à 1,0 pendant que l'échelle Y passe de 0 à 1,0), des dépassements (×1 → ×3 → ×1) et des rotations, toujours avec un pas constant par frame ; ces pas par frame seront convertis en durées par un convertisseur de projet. Rien de propre à un jeu n'entre dans le moteur.
 
 ## What Changes
 

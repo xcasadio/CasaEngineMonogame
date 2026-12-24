@@ -11,11 +11,11 @@ The plan is an exploratory refactor of the material architecture (capability con
 ## Decision
 
 - **E2**: Architecture objective: replace type checks by a contract of material capabilities and semantics, make the material definition registry extensible, introduce a stable runtime descriptor between authoring and the draw path, keeping compatibility with the current pipeline during the migration.
-- **E4**: No brutal API break: adapters, fallbacks or compatibility paths; the new abstractions are neutral with respect to RacingGame and encode no content-specific index or heuristic.
+- **E4**: No brutal API break: adapters, fallbacks or compatibility paths; the new abstractions are neutral with respect to any consuming project and encode no content-specific index or heuristic.
 - **E6**: Order in four phases: 1 capability and semantics contract, 2 progressive replacement of the type checks in the renderer (`RenderFeatureResolver`, `EffectiveShaderResolver`, technique policy on the shader side), 3 extensible registry (`MaterialCompiler` pluggable per definition, editor consuming the registry), 4 stable runtime descriptor (produced by `MaterialCompiler`, consumed by the resolvers and the static draw path).
 
 ## Consequences
 
 - Material capabilities and semantics, not type checks, are the intended basis of renderer decisions, with compatibility paths kept during the migration.
-- The new abstractions must not carry RacingGame-specific content hints.
+- The new abstractions must not carry content hints specific to a consuming project.
 - Remaining work and open points of the plan are kept in its summary, `docs/tasks/archive/casaengine-material-architecture-refactor-tasks.md`.

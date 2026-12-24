@@ -2,13 +2,13 @@
 
 - **Status**: Proposed
 - **Date**: 2026-11-22
-- **Source**: this chantier: `docs/tasks/render-fidelity-tasks.md`, decision D4 and points P5, P7 and P8, task T5 (requested by the RacingGame plan `docs/tasks/rgce-render-fidelity-tasks.md` of the game repository, on the author's answers of 2026-11-21)
+- **Source**: this chantier: `docs/tasks/render-fidelity-tasks.md`, decision D4 and points P5, P7 and P8, task T5 (requested by a plan of the consuming project's repository, on the author's answers of 2026-11-21)
 - Renumbered from ADR-0148 on 2026-11-22 when origin/main was merged (its ADR-0148 is another decision)
 
 ## Context
 
 - The colour pipeline (`ColorPipelineSettings`, ADR-0104, ADR-0105) tonemaps the HDR scene target of a `LinearHdr` view with `Tonemap.fx` (exposure, operator, then `pow(c, 1 / 2.2)`), optionally filters the result with `Fxaa.fx` (ADR-0114), then flushes the post-tonemap renderers and composes the interface. It has no setting that acts on the display image after the tonemapping. In `Legacy` no tonemap pass runs.
-- The RacingGame original ends its post-processing (`RacingGameOriginal/Core/Content/Shaders/PostScreenGlow.fx:206-234`) with three operations on the display image, in this order and without any clamp in the shader: a per-channel offset (`+0.054 / 2`, `-0.021 / 2`, `-0.035 / 2`, that is +0.027, -0.0105, -0.0175), a brightness (`* 0.95`), then a contrast around 0.5 (`(c - 0.5) * 1.05 + 0.5`). Decision D4 asks the engine for these settings (brightness, contrast, colour offset), not for a radial blur nor a post-processing extension point.
+- The original game of the consuming project ends its post-processing (its screen glow shader) with three operations on the display image, in this order and without any clamp in the shader: a per-channel offset (`+0.054 / 2`, `-0.021 / 2`, `-0.035 / 2`, that is +0.027, -0.0105, -0.0175), a brightness (`* 0.95`), then a contrast around 0.5 (`(c - 0.5) * 1.05 + 0.5`). Decision D4 asks the engine for these settings (brightness, contrast, colour offset), not for a radial blur nor a post-processing extension point.
 - The three operations do not commute: with an offset `o`, a brightness `b` and a contrast `k`, the order offset, brightness, contrast gives `k * b * (x + o) + 0.5 * (1 - k)`, while the order brightness, contrast, offset gives `k * b * x + 0.5 * (1 - k) + o`.
 - `Tonemap.fx` is the only place common to the two paths after the tonemapping: with FXAA the output of the tonemapping goes into a pooled target that `Fxaa.fx` then filters, and `RenderPipeline.RenderHdrView` calls `DrawTonemap` twice (to the intermediate target when FXAA follows, to the destination otherwise), both only in `LinearHdr`. No shader sees the final pixel in both paths other than `Tonemap.fx`.
 - `ColorPipelineSettings.Save` writes its twelve keys unconditionally, and `WorldEnvironmentSettings` writes the `color_pipeline` object only when `ColorPipeline.IsDefault` is false. A world already in `LinearHdr` would therefore gain any new key written unconditionally.

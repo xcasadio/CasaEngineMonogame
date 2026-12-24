@@ -3,6 +3,7 @@ using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.History;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.EditorServices.History;
+using CasaEngine.Framework.Assets.Animations;
 using CasaEngine.Tests.UI;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Inspector;
@@ -116,5 +117,29 @@ public sealed class AnimationClipPreviewPanelTests : IDisposable
 
         EditorHistoryService.Current.SetActiveContext(Context);
         Assert.False(EditorHistoryService.Current.Undo());
+    }
+
+    [Fact]
+    public void The_Events_Of_The_Clip_Are_Listed_Read_Only_With_Their_Sound()
+    {
+        var (panel, _) = OpenPanel();
+        Guid soundId = Guid.NewGuid();
+
+        panel.ShowClipEvents(new[]
+        {
+            new AnimationEventAsset(0.25f, "Mark"),
+            new AnimationEventAsset(0.42f, "Footstep") { Sound = new AnimationEventSoundAsset(soundId, BoneName: "LeftFoot", Follow: true, Group: "feet") },
+        });
+
+        Assert.Equal(new[] { "playback", "events" }, InspectorAdoptionAssert.CategoryIds(panel.Inspector));
+        var mark = InspectorAdoptionAssert.Property<string>(panel.Inspector, "events/event0");
+        var footstep = InspectorAdoptionAssert.Property<string>(panel.Inspector, "events/event1");
+        Assert.True(mark.IsReadOnly);
+        Assert.True(footstep.IsReadOnly);
+        Assert.Equal("No sound", mark.GetValue());
+        Assert.Equal($"{soundId:D}, bone LeftFoot, follow, group feet", footstep.GetValue());
+
+        panel.ShowClipEvents(Array.Empty<AnimationEventAsset>());
+        Assert.Equal(new[] { "playback" }, InspectorAdoptionAssert.CategoryIds(panel.Inspector));
     }
 }

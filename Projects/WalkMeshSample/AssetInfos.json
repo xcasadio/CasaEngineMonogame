@@ -19,6 +19,24 @@
       "asset_type": "staticmodel"
     },
     {
+      "id": "7a1f0028-5c3e-4b6d-9a20-0000000f7f00",
+      "name": "walk-cutscene",
+      "file_name": "Cutscenes\\walk.cutscene",
+      "asset_type": "cutscene"
+    },
+    {
+      "id": "7a1f0029-5c3e-4b6d-9a20-0000000f7f00",
+      "name": "step-wav",
+      "file_name": "Audio\\step.wav",
+      "asset_type": "wav"
+    },
+    {
+      "id": "7a1f002a-5c3e-4b6d-9a20-0000000f7f00",
+      "name": "step-sound",
+      "file_name": "Audio\\step.sound",
+      "asset_type": "sound"
+    },
+    {
       "id": "7a1f000a-5c3e-4b6d-9a20-0000000f7f00",
       "name": "player-image",
       "file_name": "Images\\player.png",

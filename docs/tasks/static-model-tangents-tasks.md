@@ -1,6 +1,6 @@
 # Plan agent IA — Tangentes dans le format `.staticModel`
 
-Plan d'exécution de la tranche S1d du chantier du jeu RacingGame (`docs/tasks/rgce-pbr-handover-tasks.md` dans le dépôt du jeu).
+Plan d'exécution de la tranche S1d du chantier d'un projet consommateur (plan de reprise PBR dans le dépôt du jeu).
 Les décisions D1 → D3 ci-dessous ont été arbitrées avec l'auteur le 2026-11-16 : **ce plan les applique, il ne les rediscute pas**.
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
@@ -101,4 +101,4 @@ Retour arrière : `git switch main` puis `git branch -D chantier/static-model-ta
 
 - Calculer des tangentes absentes (c'est l'import ou la conversion qui les fournit).
 - Les modèles skinnés et leur format.
-- Recuire les modèles du jeu RacingGame (tranche S1e du plan du jeu).
+- Recuire les modèles du projet consommateur (tranche S1e du plan du jeu).

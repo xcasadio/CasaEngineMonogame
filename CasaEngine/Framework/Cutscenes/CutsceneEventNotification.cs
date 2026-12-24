@@ -1,6 +1,9 @@
 namespace CasaEngine.Framework.Cutscenes;
 
-/// <summary>What a <see cref="CutsceneDirector"/> reports when an Event action runs: the event and the play clock.</summary>
+/// <summary>
+/// What a <see cref="CutsceneDirector"/> reports when an Event action runs, or when a FollowPath action reaches a point that
+/// has an event: the event and the play clock.
+/// </summary>
 public readonly struct CutsceneEventNotification
 {
     public CutsceneEventNotification(string name, string payload, EventCutsceneActionData action, double elapsedSeconds, long elapsedFrames)
@@ -18,7 +21,10 @@ public readonly struct CutsceneEventNotification
     /// <summary>The payload of the event, or null when the asset gives none.</summary>
     public string Payload { get; }
 
-    /// <summary>The Event action that raised it, as it is in the asset being played.</summary>
+    /// <summary>
+    /// The Event action that raised it, or the event of the point of a FollowPath action that raised it, as it is in the asset
+    /// being played.
+    /// </summary>
     public EventCutsceneActionData Action { get; }
 
     /// <summary>The value of <see cref="CutsceneDirector.PlayElapsedSeconds"/> at that moment.</summary>

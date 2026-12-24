@@ -8,7 +8,7 @@
 
 ## Context
 
-- The sprite sheets of the Alundra port carry the PSX semi-transparency of each texel as alpha: 0 transparent, 128 for the "STP"
+- The sprite sheets of a consuming project carry the PSX semi-transparency of each texel as alpha: 0 transparent, 128 for the "STP"
   texels, 255 opaque (no other value in the exported sheets). The mode of the blend (average, additive, subtractive, quarter) is a
   property of the sprite (the primitive's ABR bits in the original binary), not of a texel.
 - The sorted sprite path drew every sprite with one blend state per entry (`SpriteBlendMode`), and `SpriteData` had no blend field:

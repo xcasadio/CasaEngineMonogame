@@ -1,7 +1,7 @@
 # Plan agent IA — Semi-transparence PSX par texel des sprites (champ de `SpriteData`, deux dessins disjoints, capacité de la file)
 
-Plan d'exécution de la partie moteur de la tranche E19.g G2a du portage Alundra (plan parent `docs/plan-e19-opcodes.md`, §1.2o.2,
-dépôt `alundra-casaengine-project-converter`). **Approuvé : plan parent §1.2o.2 READY (relecture de clôture) le 2026-10-03, travail
+Plan d'exécution de la partie moteur de la tranche E19.g G2a du portage d'un projet consommateur (plan parent `docs/plan-e19-opcodes.md`, §1.2o.2,
+dépôt du projet consommateur). **Approuvé : plan parent §1.2o.2 READY (relecture de clôture) le 2026-10-03, travail
 dans le moteur autorisé par l'auteur le 2026-10-03.** Les décisions ci-dessous viennent du plan parent (D-E19-52, règles G2a-R1 à
 G2a-R3, tâche G2a-1) : **ce plan les applique, il ne les rediscute pas**.
 
@@ -21,7 +21,7 @@ La file de `SpriteRendererComponent` peut dépasser 10 000 entrées (tampon de s
 ## Hors périmètre
 
 - Les quads à quatre sommets libres (G2b), les effets (G1/G3), le chemin par `zOrder` (reste opaque, documenté).
-- La conversion des données Alundra (convertisseur du dépôt parent, G2a-2).
+- La conversion des données du projet consommateur (convertisseur du dépôt parent, G2a-2).
 - Aucune surcharge existante de `DrawSprite` ne change de signature ni de valeur par défaut.
 
 ## État vérifié du dépôt (2026-10-03)

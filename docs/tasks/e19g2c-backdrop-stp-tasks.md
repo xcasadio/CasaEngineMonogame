@@ -1,7 +1,7 @@
 # Plan agent IA — Semi-transparence PSX par texel des couches de fond (couches de défilement et cellulaires)
 
-Plan d'exécution de la partie moteur de la tranche E19.g G2c du portage Alundra (plan parent `docs/plan-e19-opcodes.md`, §1.2o.3,
-dépôt `alundra-casaengine-project-converter`). **Approuvé : plan parent §1.2o.3 READY le 2026-10-05, travail dans le moteur autorisé
+Plan d'exécution de la partie moteur de la tranche E19.g G2c du portage d'un projet consommateur (plan parent `docs/plan-e19-opcodes.md`, §1.2o.3,
+dépôt du projet consommateur). **Approuvé : plan parent §1.2o.3 READY le 2026-10-05, travail dans le moteur autorisé
 par l'auteur le 2026-10-03.** Les décisions ci-dessous viennent du plan parent (D-E19-68, règle G2c-R2, tâche G2c-1) : **ce plan les
 applique, il ne les rediscute pas**.
 

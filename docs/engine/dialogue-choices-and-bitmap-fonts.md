@@ -1,15 +1,15 @@
 # Dialogue choices and bitmap fonts (engine)
 
 > **Status:** Implemented
-> **Verified against:** `724ba94b7`
+> **Verified against:** `724ba94b7`; the typed reveal, the anchored box and its animations against `088fd33f0`
 > **Verification:** code, build, tests, manual check missing
-> **Summary:** Generic choice state of the dialogue pipeline (`DialogueService`, `IDialoguePresenter`, `DialogueScreen`), registration of fixed-size bitmap fonts in the MGUI text engine, and replacement of the dialogue box markup by a project asset.
-> **Code:** `CasaEngine/Framework/Dialogue/` (`DialogueService`, `IDialoguePresenter`, `DialogueScreen`), `MGUI/MGUI.FontStashSharp/FontStashSharpTextEngine.cs`, `ProjectSettings.DialogueScreenAsset`
+> **Summary:** Generic choice state of the dialogue pipeline (`DialogueService`, `IDialoguePresenter`, `DialogueScreen`), registration of fixed-size bitmap fonts in the MGUI text engine, replacement of the dialogue box markup by a project asset, the typed reveal of a line (`CharactersPerSecond`, `[speed]`, `[pause]`, `[space]`), a box anchored on a world point with a tail (`Anchor`, `TailSide`), and its opening and closing animations (`OpenAnimation`, `CloseAnimation`).
+> **Code:** `CasaEngine/Framework/Dialogue/` (`DialogueService`, `IDialoguePresenter`, `DialogueScreen`, `DialogueRevealSchedule`, `DialogueAnchor`, `DialogueWindowAnimation`), `CasaEngine/Framework/UI/UIWorldProjection.cs`, `MGUI/MGUI.FontStashSharp/FontStashSharpTextEngine.cs`, `ProjectSettings.DialogueScreenAsset`
 
 Generic mechanism of the dialogue pipeline (`DialogueService` / `IDialoguePresenter` /
 `DialogueScreen`; see [yarn_spinner_integration.md](yarn_spinner_integration.md) for the
 architectural context, and [dialogue-and-fonts.md](dialogue-and-fonts.md) for the entry point of the whole system). Design decision: **the engine carries no
-Alundra semantics** (no closing mask, no `Result`, no `\` control codes: all of that stays on the DLL
+game-specific semantics** (no closing mask, no `Result`, no `\` control codes: all of that stays on the DLL
 side). The engine exposes only the **mechanism**: a generic choice state and a path to register a
 bitmap font.
 
@@ -94,7 +94,7 @@ public void AddStaticFont(string family, CustomFontStyles style, SpriteFontBase 
 `font` is any `FontStashSharp.SpriteFontBase` that is already built, typically a
 `StaticSpriteFont` obtained with `StaticSpriteFont.FromBMFont(...)` from a `.fnt` and its
 texture. The method knows nothing about the content of the font (no `font3` name, no
-Alundra assumption): it only wires the object into the `(family, style)` table already
+game-specific assumption): it only wires the object into the `(family, style)` table already
 used by `AddFontSystem`.
 
 `ResolveFont` consults this table **before** the TTF `FontSystem` objects: a static font
@@ -145,6 +145,7 @@ The replacement markup declares the elements that the screen drives:
 | `lblLine` | `TextBlock` | the line (speaker in bold, then the text); receives `fontFamily` |
 | `pnlChoices` | `StackPanel` | receives one `Button` per choice; hidden when there is no choice |
 | `btnClose` | `Button` | required only if `ShowCloseButton` is true; a direct child of `pnlContent` in the embedded markup, but its place is not imposed |
+| `imgTailLeft`, `imgTailRight` | any element | optional, without a warning: the tail shown according to `TailSide` (§7) |
 
 The rest of the markup is free (background, margins, decorative elements). The position and size of the window are
 computed by the screen: the declared `Left`, `Top`, width and height are only starting values. The
@@ -163,12 +164,12 @@ to the embedded markup, with a warning that names the setting and the reason.
 
 ## 3. What stays outside the engine
 
-All Alundra semantics (closing masks (`g_etcAnimationMode`), the `Result` of the choice,
-resolution of the YES/NO labels through `etc-index.json`, splitting into pages, `\` control codes,
-typewriter effect) is carried by the DLL (`AlundraDialogueDirector`, slices E12.a-DLL and
-E12.c). The engine provides only a generic choice state and a generic bitmap font registration path.
+All game-specific semantics (closing masks (`g_etcAnimationMode`), the `Result` of the choice,
+resolution of the YES/NO labels through `etc-index.json`, splitting into pages, `\` control codes)
+is carried by the DLL (the consuming project's dialogue director, slices E12.a-DLL and
+E12.c). The engine provides only a generic choice state, a generic bitmap font registration path, and a generic typed reveal (§6) that a DLL may use or not.
 
-The DLL is not part of this repository: no file outside `docs/` and `openspec/` names `AlundraDialogueDirector`, `etc-index.json` or `g_etcAnimationMode`, so this paragraph describes the intended split and was not checked against that code. [ADR-0042](../decisions/0042-yarn-runner-extension-points.md) names the Alundra port as the consumer of the Yarn extension points. In the code of this system, the mentions are in two test files: `CasaEngine.Tests/Assets/BitmapFontLoaderTests.cs`, where a comment says the sample lines are the first lines of the Alundra export's `UI\font3.fnt`, and `CasaEngine.Tests/UI/FontStashSharpBitmapFontRegistrationTests.cs`, whose comment says that no Alundra-specific knowledge is exercised there; `CasaEngine/Framework/Dialogue`, `CasaEngine/Framework/UI` and `CasaEngine.Tests/Dialogue` have none. None of these names PlayStation hardware, so this page states no PSX imitation.
+The DLL is not part of this repository: no file outside `docs/` and `openspec/` names that dialogue director, `etc-index.json` or `g_etcAnimationMode`, so this paragraph describes the intended split and was not checked against that code. [ADR-0042](../decisions/0042-yarn-runner-extension-points.md) names a consuming project as the consumer of the Yarn extension points. In the code of this system, the mentions are in two test files: `CasaEngine.Tests/Assets/BitmapFontLoaderTests.cs`, where a comment says the sample lines are the first lines of a consuming project's exported `UI\font3.fnt`, and `CasaEngine.Tests/UI/FontStashSharpBitmapFontRegistrationTests.cs`, whose comment says that no game-specific knowledge is exercised there; `CasaEngine/Framework/Dialogue`, `CasaEngine/Framework/UI` and `CasaEngine.Tests/Dialogue` have none. None of these names PlayStation hardware, so this page states no PSX imitation.
 
 ---
 
@@ -221,3 +222,211 @@ These come from [the review](../audits/retrodoc-review-dialogue-and-fonts.md) an
   generically by `CasaEngine.Tests/UI/XamlUIScreenBaseBindingReleaseTests.cs`.
 - `CasaEngine.Tests/Configuration/ProjectSettingsDialogueScreenTests.cs`: `DialogueScreenAsset` is written only
   if it is set and reads back unchanged; a file without the field leaves it empty.
+
+---
+
+## 6. Typed reveal
+
+Decision: [ADR-0421](../decisions/0421-the-dialogue-box-reveals-its-line-in-characters-per-second.md).
+`DialogueScreen` types the line at `CharactersPerSecond` characters per second of elapsed time. The default value, 0,
+shows the whole line at once, as before. The speaker name is visible from the start.
+
+```csharp
+var screen = new DialogueScreen(dialogueService, closeRequestAction) { CharactersPerSecond = 40f };
+screen.RevealCompleted += (_, _) => ShowNextPrompt();
+// a key of the game during the reveal:
+if (screen.IsRevealing) screen.CompleteReveal(); else runner.Continue();
+```
+
+- **Layout of the full text.** The whole text is set and laid out; `MGTextBlock.MaxVisibleCharacters`
+  (MGUI ADR-0052) draws only its first characters. A word therefore never jumps to the next line during the
+  reveal, and the box has the size of the full line from the start.
+- **Counted characters.** Those that the MGUI formatted text counts for `DialogueLine.Text` and for the speaker
+  (`DialogueRevealSchedule.CountCharacters`): a line break counts nothing and costs no time, a
+  tab counts the four spaces that MGUI draws (`TabCharacters`), a backslash that escapes a `[` counts
+  nothing. An MGUI tag written in the text of the line stays counted (see Limits). Character k (from 0) appears at the end of its interval: at 60 characters per
+  second, 15 characters are visible at 0.25 s.
+- **Markup of the line** (Yarn syntax, already parsed into `DialogueLine.Attributes`):
+  - `[speed=c]…[/speed]` types the covered characters at c characters per second (c > 0); the innermost attribute
+    wins;
+  - `[pause=s/]` suspends the reveal for s seconds (s >= 0) before the character at its position; at the end of the line, it delays the
+    end of the reveal (`IsRevealing` stays true, `RevealCompleted` comes s seconds after the last character);
+  - an invalid value (not a number, `speed` <= 0, `pause` < 0, `space` outside the integers 1 to 9999) refuses the line, whatever the speed of the box:
+    `DialogueService.ShowLine` and `TryOpen` throw a `FormatException` that names the attribute and its value
+    (`DialogueRevealSchedule.Validate`) before changing the state or the current line, or raising an event; the error
+    therefore reaches the caller, never a subscriber. `YarnDialogueRunner` then stops the dialogue, as for a command
+    handler that throws. A box served by another presenter that does not check warns once and shows the whole
+    line;
+  - `[space=n/]` (n an integer from 1 to 9999) becomes, at its position, the `[space=n]` tag of the MGUI formatted text (MGUI
+    ADR-0052): a horizontal space of n layout pixels, which counts no character and therefore does not change the
+    reveal (`DialogueTextBlockMarkup.WithSpaceTags`). A tag that would follow a backslash is set before
+    the run of backslashes, which would escape it otherwise. Another value refuses the line like an invalid speed;
+  - any other attribute is ignored by the reveal.
+- **End and skip.** `IsRevealing` tells whether characters remain hidden; `CompleteReveal()` shows them all at once;
+  `RevealCompleted` is raised once per line, whether the end is reached, skipped, or the line is shown at once (not for an empty
+  line). A new line starts again at the first character; a change of the choices on the same line does not restart it.
+  A box shown again (`Show()`, for example pushed again on the stack) starts its line again, even if the
+  presenter keeps the same line object, at the `CharactersPerSecond` speed of the moment.
+- **Time.** `Update` adds the elapsed time of the frame (in ticks, exact sum); the visible count is computed from the
+  bounds of the constant-speed segments (`DialogueRevealSchedule`), with no accumulation: it depends only on the elapsed time, not
+  on the frame rate. Neither `Update` nor the read of the schedule allocates.
+- **Limits.** The box has no input of its own: the game decides when to skip the reveal. The choices appear with the
+  line, without waiting for the end of the reveal. The text of the line goes through the MGUI formatted text: a `[` of the line
+  that forms an MGUI tag is interpreted, as before, but the reveal counts its characters: it then ends later
+  than the last drawn character.
+
+Tests: `CasaEngine.Tests/Dialogue/DialogueRevealScheduleTests.cs` (speed, `speed`, `pause`, invalid values, line
+breaks, no allocation) and `CasaEngine.Tests/Dialogue/DialogueScreenRevealTests.cs` (default, speaker, frame rates 1/60
+and 1/144, size of the box, skip, single end, new line, refused line, no allocation).
+
+---
+
+## 7. Box anchored on a world point
+
+Decisions: [ADR-0422](../decisions/0422-a-world-point-is-projected-onto-the-desktop-of-its-view.md) (projection) and
+[ADR-0423](../decisions/0423-the-dialogue-box-can-follow-a-world-point-with-a-tail.md) (anchoring, width, tail).
+Without an anchor, nothing changes: the box stays centred at the bottom of the screen.
+
+```csharp
+screen.Anchor = DialogueAnchor.OnEntity(speaker, new Vector3(0f, 2f, 0f)); // 2 units above the origin of the entity
+screen.TailSide = DialogueTailSide.Left;
+screen.Pivot = new Vector2(0.1f, 1f);   // the point of the box set on the projected point
+// back to the usual place:
+screen.Anchor = null;
+```
+
+- **Followed point.** `DialogueAnchor.OnEntity(entity, offset, camera)` follows the world position of the root component of
+  the entity plus an offset in world units; `DialogueAnchor.AtPoint(point, camera)` stays on a fixed point. Without a
+  camera, the box takes the one of the view that shows it (`UIRoot.View`). The point is projected by `UIWorldProjection`
+  onto the desktop of the view (local rectangle of the view, in pixels) at each `Update`, without allocation.
+- **Pivot.** `Pivot` (fraction of the width and of the height of the box, (0.5, 1) by default: middle of the bottom edge)
+  is set on the projected point.
+- **Inside the screen.** The box stays `ScreenMargin` pixels (8 by default) from the edges; a box larger than the room
+  keeps its left or top edge inside the screen. A point behind the camera or outside the near and far planes leaves the
+  pivot of the box at its last place, even when the box changes size (new line, anchor set while
+  the point is behind the camera). The placement and the edges use the drawn size of the box: its layout size
+  multiplied by the `Scale` of its markup (a replacement `.uiscreen` can declare one).
+- **Width.** Anchored, the box takes the width of its whole line (and of its choices), between `MinWidth` (320) and
+  `MaxWidth` (720, never more than the screen minus two margins, divided by the `Scale` of the markup), and the height of its
+  content; these bounds are in pixels of the box before that `Scale`. It is computed again at each
+  new line, not during the reveal.
+- **Tail.** `TailSide` (`None` by default, `Left`, `Right`) shows the `imgTailLeft` or `imgTailRight` element of the markup
+  and hides the other. The embedded markup declares two triangles under the content; a replacement markup can
+  omit them, without a warning: the tail is then not shown. While the box is anchored and its point
+  projects, the shown tail slides along its row (its left margin, left-aligned) so that its tip falls
+  under the projected point, including when the box is held at the edge of the screen; beyond the box, it stops at the
+  end of its row. The tip is the lowest point of a `Polygon` or of a `Polyline`, the middle of any other
+  element. Without an anchor, or for the hidden tail, the margin and the alignment of the markup are restored. `Pivot` only
+  chooses the place of the box around the point.
+- **Limits.** Only the horizontal position of the tail follows the point; its height is the one of the markup. The box stays
+  modal.
+- **Design scale** ([ADR-0447](../decisions/0447-every-screen-can-follow-the-design-scale-of-its-view.md)).
+  In a `ScaleUI` project, the box follows the whole factor `k` of the view (`DesignScale`): it is drawn at `k` times
+  the `Scale` of its markup, and its widths (`MinWidth`, `MaxWidth`, 320 to 720 without an anchor) and placement margins
+  are in pixels of the box, hence in design pixels for a markup without a `Scale`; `ScreenMargin` is in design pixels
+  (`ScreenMargin * k`). The tip of the tail stays under the projected point whatever `k`. Without an anchor, the box is
+  never wider than the room of the screen; it is placed again when the view changes size or factor. At `k` = 1 and
+  without a markup `Scale`, it is where it was. Tests: `DialogueScreenDesignScaleTests` and
+  `DialogueScreenReplacementTests.AScaledReplacement_AtTheDesignScale_IsDrawnAtBothScales`.
+
+Tests: `CasaEngine.Tests/UI/UIWorldProjectionTests.cs` (centre, edges, behind the camera, outside the planes, view
+rectangle) and `CasaEngine.Tests/Dialogue/DialogueScreenAnchorTests.cs` (unchanged without an anchor, pivot, following an entity, edge
+of the screen, point behind the camera, bounded width, anchor removed, tail on each side, tip under the point,
+bubble held at the edge, tail at the end of its row, tail restored to the markup, no allocation);
+`DialogueScreenReplacementTests` checks that a replacement without tails is used without a warning.
+
+---
+
+## 8. Animated opening and closing
+
+Decisions: [ADR-0424](../decisions/0424-the-dialogue-box-opens-and-closes-with-an-animation-in-seconds.md) (animations) and
+[ADR-0449](../decisions/0449-any-screen-can-suspend-the-navigation-and-choose-its-directions.md) (suspended navigation).
+Without a set animation (default), the box opens and closes at once, as before.
+
+```csharp
+screen.OpenAnimation = new DialogueWindowAnimation { DurationSeconds = 0.25, Scale = 0.6f, Opacity = 0f, Easing = "BackOut" };
+screen.CloseAnimation = new DialogueWindowAnimation { DurationSeconds = 0.15, Scale = 0.8f, Opacity = 0f, Easing = "CubicIn" };
+// close the box by playing the animation, then request the closing:
+screen.Close();
+```
+
+- **Values.** `DialogueWindowAnimation`: `DurationSeconds` (seconds of elapsed time, >= 0), `Scale` (>= 0), `Opacity`
+  (0 to 1), `Easing` (a name known to `UIEasing.TryGet`: `Linear`, `QuadOut`, `CubicOut`, a Bézier literal…). By default:
+  0.2 s, scale 0.9, opacity 0, `CubicOut`, like the MGUI enter effect (`UIEnterExitSettings`). An unknown curve
+  name is refused at assignment (`ArgumentException`); so are a duration, a scale or an opacity out of bounds
+  (`ArgumentOutOfRangeException`). The screen reads the values when the animation starts.
+- **Opening.** `Show()` starts `OpenAnimation`: the box goes from the scale and the opacity of the animation to full ones, around
+  its pivot (`Pivot` if it is anchored, otherwise the middle of the bottom edge). The reveal starts at the end of the opening, with
+  only the elapsed time beyond it; a line shown at once (speed 0) is visible during the opening.
+- **Closing.** `Close()` plays `CloseAnimation` from the scale and the opacity of the moment, then calls the closing
+  action given to the constructor; without a closing animation, it calls it at once. A `Close()` during the
+  closing does nothing. The "Close" button of the box goes through `Close()`. `IsOpening` and `IsClosing` tell the phase.
+- **Navigation.** During the opening and the closing, the screen declares the navigation suspended (`IsNavigationSuspended`,
+  ADR-0449): a press does not move the focus and validates no choice, the mouse reaches nothing.
+  `SuspendNavigationWhileAnimating = false` lifts this suspension.
+- **Time.** The animation advances in `Update`, in ticks of elapsed time, without allocation, whatever the frame rate.
+- **Limits.** MGUI scales a window from its top left corner (`MGWindow.Scale`): the screen shifts `Left` and
+  `Top` so that the pivot stays fixed, to within half a pixel (integer positions). The scale is bounded at 0.001 below, so
+  that the inverse matrix of the window stays defined. The keys of the `.uiscreen` envelope for these animations are
+  deferred (Q4 (b)).
+
+Tests: `CasaEngine.Tests/Dialogue/DialogueScreenAnimationTests.cs` (without animation, halfway and end along the curve,
+fixed pivot, reveal after the opening, deferred closing, suspended navigation and setting, press ignored during the opening
+through `UIRoot.RunFrame`, unknown curve, no allocation).
+
+---
+
+## 9. Demo
+
+`CasaEngine.Demos`, UI theme, "World-Anchored Dialogue Demo" (`CasaEngine.Demos/Demos/WorldDialogueDemo.cs`): a
+character walks in a 320 x 224 world in `LayeredIntegerFit` (ADR-0333), with `ScaleUI`; the window opens at
+960 x 672 (k = 3). The bubble is anchored above its head with a tail on the left, drawn at k (§7, ADR-0447), in the
+bitmap font `dialogue-pixel` (`Content/Fonts/`, generated by `make-dialogue-block.ps1 -Scale 1 -FontName dialogue-pixel`
+from the glyphs of the pixel sample, one cell per design pixel), typed at 24 characters per second with `[speed]`
+and `[pause]`, opened and closed with an animation. Enter, Space or A (`Submit` of the UI input mapping of the demos,
+`Content/demos-ui-input.buttonsMapping`) shows the whole line, continues or closes the bubble (§10): the demo reads no
+device for it, it answers `ContinueRequested`. Bubble closed, the game action `WorldDialogue.Advance` (Space)
+opens it again. Enlarging the window changes k, scene and bubble together (1280 x 896: k = 4). Tab opens a menu written
+in code (`WorldDialogueMenuScreen`, which does not follow the scale); it declares a vertical navigation, suspended during
+its enter fade, active now that the demos app has a UI input mapping.
+
+---
+
+## 10. Moving the box on with the UI "continue" action
+
+Decision: [ADR-0446](../decisions/0446-the-dialogue-box-continues-on-the-ui-submit-action.md). The box is modal: while
+it is open, the game gets no key (the modal view becomes the target of the input, with no input of its own). So it
+reads the `Submit` action of the project's UI input mapping itself (`ProjectSettings.UIInputMapping`, ADR-0080).
+
+```csharp
+screen.ContinueRequested += (_, _) => ShowNextLineOrClose(); // next line, or screen.Close()
+screen.Closed += (_, _) => uiView.RemoveScreen(screen);
+// or, for a Yarn dialogue:
+IDisposable binding = DialogueScreenYarnBinding.ContinueWith(screen, runner);
+```
+
+- **Rule.** When the box is the top screen (the last pushed of the highest layer: a HUD pushed after it does not hide
+  it), shows no choice and neither opens nor closes, a press of `Submit` (never a repeat) is consumed by it: during the
+  reveal, it shows the whole line; on a whole line, it raises `ContinueRequested`, or closes the box (`Close()`, with its
+  animation) when nobody subscribes to it. One press does one thing. With choices, the press goes to the focused choice,
+  as before; during the opening and the closing, the suspended navigation does not send it (§8).
+- **Setting.** `ContinueOnSubmit` (true by default); false, the box lets the press go on as before.
+- **Closing.** `Closed` is raised each time the box asks to close, right after the action given to the constructor: at
+  the end of the closing animation, during `Close()` without an animation, or when its window is closed. `Close()` does
+  nothing on a box already hidden (removed from its stack).
+- **Yarn.** `DialogueScreenYarnBinding.ContinueWith(screen, runner)` continues the runner at each request and closes the
+  box when the dialogue is over; disposing the result removes the subscription. `DialogueScreen` does not depend on Yarn.
+  While `ContinueRequested` runs, the end of the dialogue (the presenter closing) does not empty the box, so the closing
+  animation plays on the last line.
+- **Path.** `UINavigationInput.SubmitOrCancelActionPressed` (variant of the hook that receives the action; the former
+  `SubmitOrCancelPressed` stays) is set by `UIRoot`: videos of the top screen first, then the top screen if it
+  implements `IUIScreenSubmitHandler`. Any screen written in code can implement it.
+- **Limits.** Without a UI input mapping, MGUI reads its own tables (Enter, Space, button A) for its navigation, with no
+  hook for the engine: the box does not move on by itself and the game drives it as before (`CompleteReveal`,
+  `Close`). The game must bind the keys that continue in the UI mapping. The box stays modal; a non-modal box is out of
+  scope.
+
+Tests: `CasaEngine.Tests/Dialogue/DialogueScreenContinueTests.cs` (through `UIRoot.RunFrame`: reveal, whole line with and
+without a subscriber, one press one action, held press, choices, opening, screen not on top, setting, without a mapping,
+animated and immediate closing, no allocation) and `DialogueScreenYarnBindingTests.cs`;
+`CasaEngine.Tests/Input/InputRouterTests.cs` shows that a modal view gives the game no key.

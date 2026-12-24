@@ -31,4 +31,4 @@ Treize tâches ✅ ou 🧪, vérificateur de clôture CONFIRMED (aucun constat P
 - Trois manques de MGUI (G1, G2, G3) du rapport dédié, avec deux contournements dans le code (formats des curseurs, `MinHeight` du dialogue).
 - A1 : mesure manquante ; A2 : `Command` devenu `AddCommandHandler`, sémantique différente pour un bouton à répétition.
 - `ScreenEffectSmokeHudScreen.ReferenceColor` non lu et `see cref` pendant sur cette branche ; flake de suite non nommé.
-- Hors périmètre : convertisseur du portage et `AlundraHudScreen` (dépôt parent), conversion des `.screen`, ancienne boîte à outils de widgets, binding en ligne.
+- Hors périmètre : convertisseur du portage et son écran HUD (dépôt parent), conversion des `.screen`, ancienne boîte à outils de widgets, binding en ligne.

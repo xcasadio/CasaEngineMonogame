@@ -1,6 +1,6 @@
 # Plan agent IA — GGX sur une normale qui tourne le dos au demi-vecteur
 
-Plan d'une correction du moteur trouvée par la vérification indépendante de la tranche S1f du chantier RacingGame (`docs/tasks/rgce-pbr-handover-tasks.md` dans le dépôt du jeu, Phase 10). Mode AUTO accordé par l'auteur le 2026-11-17 pour le programme.
+Plan d'une correction du moteur trouvée par la vérification indépendante de la tranche S1f du chantier d'un projet consommateur (plan de reprise PBR dans le dépôt du jeu, Phase 10). Mode AUTO accordé par l'auteur le 2026-11-17 pour le programme.
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 

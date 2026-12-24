@@ -1,4 +1,4 @@
-# ADR-0232: RacingGame project loading and editing in the editor, decisions of the plan (backfill)
+# ADR-0232: Loading and editing a consuming project in the editor, decisions of the plan (backfill)
 
 - **Status**: Proposed
 - **Date**: 2026-11-30 (backfill; plan dated 2026-10-08)
@@ -6,7 +6,7 @@
 
 ## Context
 
-The plan is slice S2 of the RacingGame program `rgce-editor-project-tasks.md`: fix in CasaEngine the gaps that block loading and editing the `RacingGameCasaEngine/Content` project in the editor (saving game components, unknown types, asset documents, `lit-diffuse` reflection, automation). All nine tasks T1 to T9 are done; the summary does not state a merge (the triage report says not merged). These decisions were taken in the plan and had no record. This record copies them as the plan states them; whether each one still holds in the code was not checked.
+The plan is slice S2 of a program of the consuming project: fix in CasaEngine the gaps that block loading and editing the content project of that consuming project in the editor (saving game components, unknown types, asset documents, `lit-diffuse` reflection, automation). All nine tasks T1 to T9 are done; the summary does not state a merge (the triage report says not merged). These decisions were taken in the plan and had no record. This record copies them as the plan states them; whether each one still holds in the code was not checked.
 
 ## Decision
 

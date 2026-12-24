@@ -1,7 +1,7 @@
 # Plan agent IA — Résolution virtuelle à facteur entier et bandes noires
 
-Plan d'exécution de la partie moteur de la tranche E19.s du portage Alundra (plan parent `docs/plan-e19-opcodes.md`, §1.2q,
-dépôt `alundra-casaengine-project-converter`). **Approuvé : plan parent §1.2q READY le 2026-10-03, travail dans le moteur
+Plan d'exécution de la partie moteur de la tranche E19.s du portage d'un projet consommateur (plan parent `docs/plan-e19-opcodes.md`, §1.2q,
+dépôt du projet consommateur). **Approuvé : plan parent §1.2q READY le 2026-10-03, travail dans le moteur
 autorisé par l'auteur le 2026-10-03.** Les décisions ci-dessous ont été arbitrées avec l'auteur le 2026-10-03 (D-E19-47,
 D-E19-60 du plan parent) : **ce plan les applique, il ne les rediscute pas**.
 
@@ -19,7 +19,7 @@ quand la fenêtre change de taille, en temps réel. Les écrans XAML sont préve
 - Le mode d'échelle exact (non entier) et un mode `Fill`/`Stretch` : seul `IntegerFit` est livré.
 - `BackBufferPresenter` / `PresentMode` : non branchés, non touchés.
 - L'éditeur, les démos et les projets sans le réglage : comportement inchangé.
-- Toute règle propre à Alundra (elle vit dans le jeu et le convertisseur).
+- Toute règle propre au projet consommateur (elle vit dans le jeu et le convertisseur).
 
 ## État vérifié du dépôt (2026-10-03)
 

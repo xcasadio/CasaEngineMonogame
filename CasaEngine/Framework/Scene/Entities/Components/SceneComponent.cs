@@ -39,12 +39,15 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     public List<SceneComponent> Children { get; } = new();
 
     /// <summary>
-    /// The one component this one is placed under: its parent component, else the root of the parent entity. Every world
-    /// value composes through it and nothing else, so the parent entity is applied once (ADR-0432).
+    /// The one component this one is placed under: its parent component, else what places its entity in the parent entity,
+    /// the bone attachment the entity names (ADR-0427) or the root of the parent entity. Every world value composes through it
+    /// and nothing else, so the parent entity is applied once (ADR-0432).
     /// </summary>
-    internal SceneComponent SpatialParent => Parent ?? Owner?.Parent?.RootComponent;
+    internal SceneComponent SpatialParent => Parent ?? Owner?.ParentSpaceComponent;
 
-    public Matrix WorldMatrixWithScale => ComposeWorldMatrixWithScale(GetLocalMatrixWithScale());
+    // The three world matrices and the Position getter are virtual for BoneAttachmentComponent only (ADR-0426), which puts the
+    // transform of a bone between its local matrix and its parent; every other component uses these bodies.
+    public virtual Matrix WorldMatrixWithScale => ComposeWorldMatrixWithScale(GetLocalMatrixWithScale());
 
     /// <summary>
     /// The matrix the physics bodies of this component are placed with: the rotation of <see cref="WorldMatrixNoScale"/> at
@@ -78,7 +81,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
         return local;
     }
 
-    public Matrix WorldMatrixNoParentScale
+    public virtual Matrix WorldMatrixNoParentScale
     {
         get
         {
@@ -95,7 +98,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
         }
     }
 
-    public Matrix WorldMatrixNoScale => ComposeWorldMatrixNoScale(
+    public virtual Matrix WorldMatrixNoScale => ComposeWorldMatrixNoScale(
         TryGetPresentedLocalMatrix(out var presented) ? presented : LocalTransform.LocalMatrixNoScale);
 
     internal virtual bool TryGetPresentedLocalMatrix(out Matrix matrix)
@@ -139,7 +142,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     /// the parents included (ADR-0432). A write under a parent of zero scale, or almost zero (matrix determinant below the
     /// threshold of 1e-12), changes nothing.
     /// </summary>
-    public Vector3 Position
+    public virtual Vector3 Position
     {
         get
         {
@@ -169,6 +172,15 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
         }
     }
 
+    /// <summary>
+    /// The world orientation (ADR-0428, ADR-0432). Without a spatial parent it is <see cref="LocalOrientation"/>, read and
+    /// written exactly. Otherwise it is the rotation of <see cref="WorldMatrixNoScale"/>, normalized, the bone of a
+    /// <see cref="BoneAttachmentComponent"/> included; writing it sets the local orientation so that it reads back the written
+    /// value, normalized, to single precision rounding (Q or -Q), and keeps the local position and scale. While a render-time pose
+    /// is presented (<see cref="TryGetPresentedLocalMatrix"/>), the getter reads the rotation of that pose composed with the parents,
+    /// and the setter, a write made while the world is drawn (a developer error, ADR-0350), still writes the local
+    /// orientation relative to the same parent frame. Allocation free.
+    /// </summary>
     public Quaternion Orientation
     {
         get
@@ -178,12 +190,27 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
                 return Quaternion.CreateFromRotationMatrix(ComposeWorldMatrixNoScale(presented));
             }
 
-            // Same order as the matrices: a product of quaternions applies its right operand first.
-            return SpatialParent is { } parent ? parent.Orientation * LocalOrientation : LocalOrientation;
+            if (SpatialParent == null)
+            {
+                return LocalOrientation;
+            }
+
+            return Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(WorldMatrixNoScale));
         }
         set
         {
-            LocalOrientation = SpatialParent is { } parent ? Quaternion.Inverse(parent.Orientation) * value : value;
+            if (SpatialParent == null)
+            {
+                LocalOrientation = value;
+                return;
+            }
+
+            // The frame the local matrix is multiplied by: the spatial parent, and the bone of an attachment.
+            // The local matrix is the presented one while a render-time pose is shown, as in WorldMatrixNoScale.
+            var local = TryGetPresentedLocalMatrix(out var presented) ? presented : LocalTransform.LocalMatrixNoScale;
+            var frame = Matrix.Invert(local) * WorldMatrixNoScale;
+            var written = Matrix.CreateFromQuaternion(Quaternion.Normalize(value)) * Matrix.Invert(frame);
+            LocalOrientation = Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(written));
         }
     }
 

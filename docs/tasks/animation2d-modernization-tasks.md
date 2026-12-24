@@ -7,7 +7,7 @@ Moderniser le systeme d'animation 2D de CasaEngine autour de deux besoins verifi
 - composer une animation avec plusieurs images visibles en meme temps ;
 - associer des events a une animation 2D.
 
-Ce plan ne traite pas l'import Alundra comme sujet principal. Les donnees Alundra peuvent rester une source de test ou d'import ulterieure, mais la cible de ce plan est le runtime et les assets generiques CasaEngine.
+Ce plan ne traite pas l'import des donnees d'un projet consommateur comme sujet principal. Ces donnees peuvent rester une source de test ou d'import ulterieure, mais la cible de ce plan est le runtime et les assets generiques CasaEngine.
 
 ## Regles obligatoires pour l'agent IA
 
@@ -51,7 +51,7 @@ La note de [docs/editor/animation2d_editor_casaengine.md](../editor/animation2d_
 
 Le probleme principal est que la note decrit surtout une architecture cible conceptuelle. Plusieurs classes citees n'existent pas dans le depot. Elles ne doivent donc pas etre considerees comme une API deja disponible. Toute implementation doit commencer par une phase d'inventaire et de compatibilite avec `Animation2dData`, `Animation2d`, `FrameData` et `AnimatedSpriteComponent`.
 
-La partie Alundra prend beaucoup de place par rapport au besoin moteur. Elle est utile pour expliquer pourquoi la composition et la preservation de donnees sources peuvent etre importantes, mais elle peut biaiser l'architecture si les metadonnees d'import deviennent centrales dans le runtime. La modernisation CasaEngine doit definir d'abord un format compose generique ; les metadonnees d'import doivent rester optionnelles et separees.
+La partie propre au projet consommateur prend beaucoup de place par rapport au besoin moteur. Elle est utile pour expliquer pourquoi la composition et la preservation de donnees sources peuvent etre importantes, mais elle peut biaiser l'architecture si les metadonnees d'import deviennent centrales dans le runtime. La modernisation CasaEngine doit definir d'abord un format compose generique ; les metadonnees d'import doivent rester optionnelles et separees.
 
 Le modele propose melange parfois asset, runtime et editeur dans un meme flux. Pour eviter un couplage durable, il faut separer : donnees authoring serialisables, etat runtime mutable, sampling/update, rendu, et outils editeur. Cette separation existe deja dans la pile 3D moderne et doit servir de precedent, sans copier aveuglement les types 3D.
 
@@ -81,7 +81,7 @@ Elements a introduire ou confirmer par tache :
 
 Hors V1 :
 
-- importer Alundra complet ;
+- importer completement les donnees d'un projet consommateur ;
 - timeline editor complete ;
 - animation graph 2D ;
 - interpolation avancee ;

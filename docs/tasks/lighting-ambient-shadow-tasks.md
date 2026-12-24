@@ -1,6 +1,6 @@
-# Plan agent IA — Lumière ambiante et ombres (chantier RacingGame S2)
+# Plan agent IA — Lumière ambiante et ombres (chantier S2 d'un projet consommateur)
 
-Plan d'exécution des tâches moteur de la tranche S2 « lumière et ombres » du chantier de fidélité 3D de RacingGame, décrite dans `RacingGame/docs/tasks/rgce-3d-lighting-shadows-tasks.md` (révision 5, amendements A1 à A8). Ce plan en recopie les tâches moteur E0 → E6 et E5b ; pour les ombres (E3 → E6) il en donne la synthèse du contrat effectif (amendements du plan de RacingGame), voir la phase 2.
+Plan d'exécution des tâches moteur de la tranche S2 « lumière et ombres » du chantier de fidélité 3D d'un projet consommateur, décrite dans le plan de lumière et d'ombres du dépôt de ce projet (révision 5, amendements A1 à A8). Ce plan en recopie les tâches moteur E0 → E6 et E5b ; pour les ombres (E3 → E6) il en donne la synthèse du contrat effectif (amendements du plan du projet consommateur), voir la phase 2.
 Les décisions D1 → D3, D5 → D8 ci-dessous ont été arbitrées avec l'auteur : **ce plan les applique, il ne les rediscute pas**.
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
@@ -9,13 +9,13 @@ Ce fichier doit être mis à jour pendant le travail : l'icône au début de cha
 
 ## Objectif
 
-Le moteur calcule l'ambiant comme `texture × DiffuseColor × (N·L × lumière + ambiant du monde × ambiant du matériau) + émissif` (E1), peut garder un ambiant plat quand un cube de réflexion est lié au monde (E2) et sait appliquer l'ombre comme l'original de RacingGame : couleur éclairée multipliée par une teinte, bord doux, fondu à distance, profondeur de carte indépendante de son étendue (E3 → E5b, documentation E6).
+Le moteur calcule l'ambiant comme `texture × DiffuseColor × (N·L × lumière + ambiant du monde × ambiant du matériau) + émissif` (E1), peut garder un ambiant plat quand un cube de réflexion est lié au monde (E2) et sait appliquer l'ombre comme le jeu d'origine : couleur éclairée multipliée par une teinte, bord doux, fondu à distance, profondeur de carte indépendante de son étendue (E3 → E5b, documentation E6).
 
 Hors périmètre : réajustement des scènes existantes du moteur après E1, spéculaire, réflexions, ciel, post-traitement, push, merge.
 
 ## État vérifié du dépôt (2026-11-14)
 
-- Branche `chantier/racinggame-lighting`, créée depuis `chantier/gltf-static-tangents` (un commit d'avance sur `main` : lecture de `TANGENT` des glTF statiques, dont la conversion de RacingGame dépend). Exception approuvée à `AGENTS.md` §4 (« branche créée depuis `main` »), amendement A6 du plan de RacingGame.
+- Branche `chantier/racinggame-lighting`, créée depuis `chantier/gltf-static-tangents` (un commit d'avance sur `main` : lecture de `TANGENT` des glTF statiques, dont la conversion du projet consommateur dépend). Exception approuvée à `AGENTS.md` §4 (« branche créée depuis `main` »), amendement A6 du plan du projet consommateur.
 - Modification préexistante de l'auteur dans l'arbre de travail : le pointeur du sous-module `MGUI` (` M MGUI`). Elle n'est jamais indexée ni committée.
 - **Ambiant multiplié deux fois par la couleur de surface.** `ComputeBaseAmbientTerm` (`CasaEngine/Content/Shaders/LitForward.fx`) rend `couleur × DiffuseColor × ambiant`, puis `ComposeLitSurfaceColor` (`Lighting.fxh`) multiplie `(direct + ambiant)` par la couleur : l'ambiant à l'écran vaut `texture² × DiffuseColor × ambiant`. Même chose dans `skinEffect.fx` (`ComputeSkinnedAmbientContribution`). Six appels dans `LitForward.fx` (`PSBasicPixelLighting`, `…Tx`, `…OneLight`, `…TxOneLight`, `…TxNorm`, `…TxNormReflection`), un dans `skinEffect.fx` (`PixelShaderRiggedModelDraw`).
 - Quand un cube de réflexion est lié au monde, `HasEnvironmentCubeTexture = 1` (`EnvironmentShaderBinder`) et l'ambiant suit la voie « environnement » : `cube(normale) × EnvironmentAmbientColor × ambiant du matériau`, non `AmbientColor × ambiant du matériau`.
@@ -30,7 +30,7 @@ Hors périmètre : réajustement des scènes existantes du moteur après E1, sp�
 | D1 | Ombre : `ShadowSettings.Mode`, `OccludeDirectLight` (défaut, comportement actuel) ou `MultiplyLitColor` (la couleur éclairée entière est multipliée par `lerp(1, ShadowColor, ombre)`), plus `ShadowColor` (défaut noir). |
 | D2 | Douceur : `ShadowSettings.FilterRadius` en texels (0 = les 4 échantillons actuels ; au-delà, disque de Poisson fixe). |
 | D3 | Fondu : `ShadowSettings.FadeDistance` (0 = coupure nette actuelle). |
-| D5 | Branche dédiée `chantier/racinggame-lighting` depuis `chantier/gltf-static-tangents`, un commit par tâche, aucun push, aucun merge. Le pointeur du sous-module dans RacingGame reste à l'auteur. |
+| D5 | Branche dédiée `chantier/racinggame-lighting` depuis `chantier/gltf-static-tangents`, un commit par tâche, aucun push, aucun merge. Le pointeur du sous-module dans le projet consommateur reste à l'auteur. |
 | D6 | Ces tâches sont recopiées ici (règle du moteur : plan dans son dépôt), sans changer leur contenu. |
 | D7 | Ambiant : correction pour tous les appelants. `ComputeBaseAmbientTerm` et `ComputeSkinnedAmbientContribution` ne multiplient plus par la texture ; `DiffuseColor` reste dans l'ambiant (teinte de base du matériau) ; `ComposeLitSurfaceColor` applique seule la couleur de surface. Toute scène existante voit son ambiant s'éclaircir (facteur 1 / texture) : traité comme un bug, avec ADR et note de migration. |
 | D8 | `WorldEnvironmentSettings.AmbientSource` : `Auto` (défaut, comportement actuel) ou `Flat` (toujours `AmbientColor × ambiant du matériau`, même avec un cube de réflexion lié). Champ sérialisé optionnel. |
@@ -145,7 +145,7 @@ Les trois pixels sont stables d'une exécution à l'autre (deux captures de la d
     | `reflet` | 168, 166, 155 | 168, 166, 155 | identique dans les deux (ambiant du matériau nul) ; les réflexions suivent toujours le cube (165, 157, 139 sans cube) |
 - Commit : `feat(rendering): let a world use a flat ambient term while keeping a reflection cube`
 
-## Phase 1b — Matériaux et chargeur de textures (tranche S3 de RacingGame, `docs/tasks/rgce-3d-materials-base-tasks.md`, décisions D1, D3, D5, amendements A1, A2, A3, A8)
+## Phase 1b — Matériaux et chargeur de textures (tranche S3 du projet consommateur, plan des matériaux de base de son dépôt, décisions D1, D3, D5, amendements A1, A2, A3, A8)
 
 > E7 et E8 sont approuvées par l'auteur avec le plan de la tranche S3 ; elles ne dépendent pas de E3 → E6.
 
@@ -190,9 +190,9 @@ Les trois pixels sont stables d'une exécution à l'autre (deux captures de la d
 
 ## Phase 2 — Ombres (S2b)
 
-Exécutée sur la demande de l'auteur du 2026-11-14 (exécuter les tâches qui suivent le plan des matériaux pendant son absence), sans nouvelle revue de plan : la revue de clôture de S2b du plan de RacingGame (`docs/tasks/rgce-3d-lighting-shadows-tasks.md`, révision 4) n'a pas rendu READY (un point de priorité 2 sur l'étendue de la carte, resserré par l'amendement F1, côté jeu). La vérification indépendante de fin de tranche (T4, côté jeu) reste obligatoire.
+Exécutée sur la demande de l'auteur du 2026-11-14 (exécuter les tâches qui suivent le plan des matériaux pendant son absence), sans nouvelle revue de plan : la revue de clôture de S2b du plan du projet consommateur (plan de lumière et d'ombres, révision 4) n'a pas rendu READY (un point de priorité 2 sur l'étendue de la carte, resserré par l'amendement F1, côté jeu). La vérification indépendante de fin de tranche (T4, côté jeu) reste obligatoire.
 
-**Contrat effectif.** Précédence dans le plan de RacingGame : amendements F (révision 4) > D (révision 3) > C (révision 2) > B > notes de la phase 4 > textes d'origine E3 → E6 > décisions D1 → D3. Les tâches ci-dessous en sont la synthèse (amendements C10 et F9) ; elles remplacent les textes d'origine. Écarts entre couches, tranchés selon cette précédence :
+**Contrat effectif.** Précédence dans le plan du projet consommateur : amendements F (révision 4) > D (révision 3) > C (révision 2) > B > notes de la phase 4 > textes d'origine E3 → E6 > décisions D1 → D3. Les tâches ci-dessous en sont la synthèse (amendements C10 et F9) ; elles remplacent les textes d'origine. Écarts entre couches, tranchés selon cette précédence :
 
 - La couleur multipliée comprend le spéculaire et la contribution de réflexion (B2, C6, F7), pas seulement « direct + ambiant » (texte d'origine de E3).
 - Largeur de transition de E4 : au moins 2 fois (D4), pas 3 fois (B4). Disque de 12 points d'origine, réductible à 8 puis 5 par la limite de shader (C7).
@@ -269,7 +269,7 @@ Champs sérialisés (tous optionnels, écrits seulement s'ils diffèrent du déf
 - Résultats (2026-11-14) : builds des deux solutions 0 erreur ; `dotnet test` : 5207 réussis (5190 + 17 : 9 cas de `ShadowPassDepthRangeTests`, 8 de `ShadowSettingsTests`), 0 échec.
   - Tests de la matrice (D3, F8) : (1) avec `DepthRange` 0 la matrice est identique au bit près à une copie du code d'avant dans le test, pour quatre distances maximales, par l'ancienne signature comme par la nouvelle ; (2) avec `MaxDistance` 50 et `DepthRange` 150, des points en amont de la caméra à 60, 99 et 140 m ont une profondeur négative (coupés) sans `DepthRange` et dans ]0, 1[ avec, égale à `(150 − d − 0,1) / (300 − 0,1)` à 1e-4 près ; (3) coordonnées latérales en texels à 0,01 texel près de celles sans `DepthRange`, décalage de la carte par nombre entier de texels (à 0,01 près) quand la caméra bouge, caméra à moins d'un demi-texel du centre.
   - Démo : sans la variable, démo sans variable, configuration de mesure, avec cube lié, `MultiplyLitColor` et fondu 2 : captures identiques octet pour octet à celles de E5 (`cmp`). Avec la variable (configuration de mesure, `MaxDistance` 48 de la démo), l'ombre de la colonne de gauche est présente : `ombre` (310, 420) = 64, 64, 64 pour `DepthRange` 96 et 150 comme sans (64, 64, 64) ; `eclaire` (240, 435) = 223, 215, 198 et `reflet` (520, 490) = 165, 157, 139 inchangés ; 20 pixels (96) et 26 pixels (150) diffèrent de la capture sans variable, tous sur le contour de l'ombre (x de 275 à 350, y de 388 à 433) : l'écart ne vient que du biais de profondeur, qui passe de 0,19 m à 0,38 m (96) et 0,60 m (150) sous DesktopGL. Contrôle : avec `MAX_DISTANCE` 20 l'ombre disparaît avec ou sans `DepthRange` (elle est à environ 26 m de l'axe dans le plan de la carte, hors de l'étendue latérale) : `DepthRange` ne change pas l'étendue latérale.
-  - Biais (F6), vérifié contre les shaders : `2 × DepthBias × (2 × DepthRange − 0,1)` mètres sous DesktopGL ; la formule de D2 du plan de RacingGame (sans le facteur 2) est incomplète, la formule de F6 est correcte (justification dans le contrat effectif plus haut et dans l'ADR-0102).
+  - Biais (F6), vérifié contre les shaders : `2 × DepthBias × (2 × DepthRange − 0,1)` mètres sous DesktopGL ; la formule de D2 du plan du projet consommateur (sans le facteur 2) est incomplète, la formule de F6 est correcte (justification dans le contrat effectif plus haut et dans l'ADR-0102).
 - Commit : `feat(rendering): separate the shadow depth range from its lateral extent`
 
 ### ✅ E6 — Documentation
@@ -291,5 +291,5 @@ Champs sérialisés (tous optionnels, écrits seulement s'ils diffèrent du déf
 ## Hors périmètre
 
 - Réajustement des scènes existantes du moteur après E1.
-- Post-traitement (flou d'ombre en espace écran, glow), ciel, matériaux de RacingGame.
-- Push, merge, pointeur du sous-module dans RacingGame.
+- Post-traitement (flou d'ombre en espace écran, glow), ciel, matériaux du projet consommateur.
+- Push, merge, pointeur du sous-module dans le projet consommateur.

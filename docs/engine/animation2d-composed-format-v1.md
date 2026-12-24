@@ -241,7 +241,7 @@ precomputed `DurationSeconds` and `AnimationType`.
 
 ## Two clocks: rendering and logical ends (`AnimatedSpriteComponent`, ADR-0046)
 
-> **PSX imitation:** this feature reproduces a behaviour of the original game (the fixed 50 Hz integer tick of the Alundra port). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S16.
+> **PSX imitation:** this feature reproduces a behaviour of the original game (the fixed 50 Hz integer tick of its port). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S16.
 
 An animation played by `AnimatedSpriteComponent` has two clocks.
 

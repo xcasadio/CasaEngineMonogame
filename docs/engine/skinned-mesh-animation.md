@@ -1,12 +1,12 @@
-# Skinned mesh: vertex colours, meshes without texture, step animation and playback control
+# Skinned mesh: vertex colours, meshes without texture, declared attach points, step animation, playback control, texture flipbooks and bone attachments
 
 > **Status:** Implemented
-> **Verified against:** `097131b4e`
+> **Verified against:** `097131b4e`; texture flipbooks and bone attachments against `c1facfcb9`; world-space rotation and scale of bone attachments against `9b0266fb2`
 > **Verification:** code, build, tests, manual check missing
-> **Summary:** How `SkinnedMeshComponent` draws rigid-part characters (vertex colour, meshes without texture), how its animation is played (step interpolation and playback control), and how its bounds follow the pose.
-> **Code:** `SkinnedMeshComponent`, `SkinnedMeshRendererComponent`, `SkinnedMeshBounds`, `GltfRiggedModelReader`, `skinEffect.fx`, `AnimationClipAsset`, `AnimationInterpolationMode`
+> **Summary:** How `SkinnedMeshComponent` draws rigid-part characters (vertex colour, meshes without texture), which joints are declared attach points, how its animation is played (step interpolation, playback control and the sounds of its events), how a texture region plays a flipbook, how a component or an entity follows a bone, and how its bounds follow the pose.
+> **Code:** `SkinnedMeshComponent`, `SkinnedMeshRendererComponent`, `SkinnedMeshBounds`, `GltfRiggedModelReader`, `skinEffect.fx`, `AnimationClipAsset`, `AnimationInterpolationMode`, `SkeletonJointDefinition`, `AnimationEventSound`, `AnimationEventSoundPlayer`, `SkinnedMeshTextureFlipbook`, `SkinnedMeshTextureFlipbookJsonSerializer`, `SkinnedTextureFlipbookShaderBinder`, `BoneAttachmentComponent`, `Entity.ParentAttachmentName`
 
-How a `SkinnedMeshComponent` draws a character made of rigid parts (every vertex follows one bone, most meshes without a texture, the colour coming from the vertices) and how its animation is played. Decisions: ADR-0157 (colour and texture), ADR-0158 (step tracks and `.skeletonAnim`), ADR-0159 (playback control and signals).
+How a `SkinnedMeshComponent` draws a character made of rigid parts (every vertex follows one bone, most meshes without a texture, the colour coming from the vertices) and how its animation is played. Decisions: ADR-0157 (colour and texture), ADR-0158 (step tracks and `.skeletonAnim`), ADR-0159 (playback control and signals), ADR-0450, ADR-0451 and ADR-0425 (texture flipbooks), ADR-0426, ADR-0427 and ADR-0402 (bone attachments), ADR-0444 (animation event sounds), ADR-0445 (events added by a `.model`).
 
 ## Vertex colour and meshes without texture
 
@@ -63,6 +63,42 @@ int current = mesh.CurrentAnimationIndex; // -1 when no clip is current
 - On the component, both events follow the world execution policy (`RaiseGameplayNotifications`), so they stay silent in the editor live preview. The controller and the runtime raise them without that filter.
 - `CurrentAnimationIndex` is the index in `AnimationClips` of the clip of the current state; during a cross-fade it is the clip being faded out until the target is promoted. The time within the cycle is `AnimationTimeSeconds`.
 
+## Animation event sounds
+
+An event of a `.skeletonAnim` can carry a `sound` the engine plays itself, with no game code (ADR-0444):
+
+```json
+{ "time_seconds": 0.42, "event_name": "Footstep",
+  "sound": { "sound_asset_id": "<guid of a .sound>", "bone": "LeftFoot", "group": "feet" } }
+```
+
+- Keys: `sound_asset_id` (required), `volume` (multiplier of the `.sound` volume, default 1), `bone` (default empty: the root component of the entity), `follow` (default false), `group` (default empty). A key at its default value is not written back; an event without `sound` is written as before. Variations, volume and pitch ranges come from the `.sound` (one draw per play, `AudioService.VariationRandom`).
+- Validation: a malformed `sound` fails the read of the file; an empty id, a negative or non-finite volume, or a bone the skeleton of the clip lacks fails the clip. The message names the clip, the event and the key. Retargeting maps the bone through the profile, else by name, and fails for a bone the target lacks.
+- Ownership: the clip loader acquires the `.sound` assets of the events and gives them back with the clip. A `.sound` that cannot be loaded is logged once at load; its events play nothing. When the component finds the audio service of its world's game, and again when its events are played on another service, it preloads the audio files of every event sound (`AudioService.PreloadSound`).
+- Playback: `SkinnedMeshComponent` queues the sounds of the events crossed by `Update`, `DriveAnimation` and `AdvanceAnimation`, and plays them once the pose of that call is refreshed, so a sound on a bone starts where this update put the bone. A spatial `.sound` plays at the origin of the bone placed by `WorldMatrixWithScale`, or at the root of the entity; a non-spatial one plays without position. The voice owner is the world (`World.Clear` stops it).
+- Audio service: the one of the effect host of the world's cutscene director when a host is set, as for the sound actions of a play (a host that gives no service plays nothing), otherwise the one of the world's game. So the cutscene preview of the editor plays them only when its sound is on, and not during a seek. When the service changes, the voices started on the previous one are neither stopped by a group nor followed any more.
+- `follow` moves the voice at each update of the component, until the voice ends, the entity is disabled or leaves the world, or the bone can no longer be read; the voice then keeps playing where it is.
+- `group`: a sound of a group stops at once the voice the previous sound of the same group started on the same component (names compared without case); other components are left alone, and the exclusion group of the `.sound` (ADR-0083) still applies.
+- One update plays an event at most once, even over several loop turns, and within a group only the last crossed sound. `AnimationEventTriggered` is still raised at every crossing, with the `Sound` of the keyframe.
+- Silent: no audio service, a world whose policy is `IsEditorPreview`, a disabled entity, a `.sound` that was not loaded. No exception and no message per update; the event is still signalled.
+- Limits: the crossing rules of the signal apply (interval `(start, end]`, so an event at time 0 never plays: put a start event just after 0; during a cross-fade only the clip that fades out plays its events; a graph or a `Seek` plays none). The position is the one of the update, not of the exact time of the event. A group voice is stopped without fade. The `sound` of a `.anim2d` event is kept by the reader, the writer and the editor, but not played.
+
+### Events added by a `.model`
+
+The clips of a glTF have no events. A `.model` adds events to its clips, glTF or separated, with the key `animation_events` (ADR-0445), without touching the glTF:
+
+```json
+"animation_events": {
+  "Walk": [ { "time_seconds": 0.4, "event_name": "Footstep",
+              "sound": { "sound_asset_id": "<guid>", "bone": "LeftFoot", "group": "feet" } } ]
+}
+```
+
+- Each key is a clip name, each value an array of events in the `.skeletonAnim` format. The key is not written when empty.
+- `SkinnedMesh.Initialize` adds them in a copy of the clip, sorted by time, after the own events of the clip at the same time. The `SkinnedMesh` holds the `.sound` assets they cite and gives them back in `Dispose`.
+- A clip name the model lacks, an invalid sound, or an event the track refuses (empty name, negative time) is logged with the model and the clip; the other clips still get their events. A malformed key fails the read of the `.model`.
+- Limit: the clips of a geometry are shared by every `.model` that references it (`RiggedModel.OverrideRuntimeAnimationAssets`, as for the separated clips): the last model initialized gives its events to everyone.
+
 ## Tint and blend mode per component
 
 ```csharp
@@ -80,6 +116,105 @@ mesh.BlendLayering = SkinnedBlendLayering.NearestLayer;   // AllLayers (default)
 - `BaseTintColor` and `BaseTintAmount` (ADR-0296) are two more runtime-only properties, with the same status. They steer the colour the texture is multiplied by, before the product: `texel * lerp(m, BaseTintColor, BaseTintAmount)`, where `m` is the vertex colour (diffuse shader) or `BaseColor * vertex colour` (PBR shader). The texture stays visible at an amount of 1, and a target above 1 brightens it. A NaN or infinite component of the target, and a NaN amount, become 0.
 - The target is a display colour, mixed before the decoding: pass the same value in the `Legacy` and the `LinearHdr` colour pipelines (in `LinearHdr` the tone mapping and the exposure of the view then apply). It can be used with `TintColor` and `TintAmount`: the base tint is applied first, the tint of the final colour last. At a `BaseTintAmount` of 0 the image is the one of a component without the property. Not covered: static models, serialization, a tint per primitive or per bone.
 - `BlendLayering` (ADR-0316), runtime-only with the same status, decides what happens where the blended primitives of the component cover each other: `AllLayers` blends them all (they add up), `NearestLayer` blends only the nearest one, so the component has one opacity or one intensity everywhere. Limits: a transparent primitive of another component behind it, sorted after it, and the particles and 3D lines behind it are hidden where it covers it; texels of alpha 0 of a blended primitive write depth too. Details: [pbr-rendering.md](pbr-rendering.md), section Transparency.
+
+## Texture flipbooks
+
+A region of the texture of a mesh can show, in turn, images stored elsewhere in the same texture: eyes that blink, a mouth, a screen. The texture is never written; the draw redirects the texture coordinates that fall in the region (ADR-0450). Each component has its own state, so two characters sharing a model play independently (ADR-0451). Format: ADR-0425.
+
+```json
+"texture_flipbooks": [
+  {
+    "texture": "Face",
+    "source": [64, 32, 16, 8],
+    "frames": [ { "rect": [64, 32], "seconds": 2.0 }, { "rect": [80, 32], "seconds": 0.08 }, { "rect": [96, 32], "seconds": 0.08 } ],
+    "mode": "Loop",
+    "hold_min_seconds": 1.0,
+    "hold_max_seconds": 3.0,
+    "auto_start": true
+  }
+],
+"texture_flipbook_seed": 1234
+```
+
+- `texture` is the `TextureName` of the meshes: the glTF material name, or the mesh name when the material has none. Every mesh of that name gets the flipbook. A name that matches no mesh throws an `InvalidDataException` when the model is bound to the component (`InitializeWithWorld`, or the next `Update` after `SkinnedMesh` is set by code), once.
+- `source` and `rect` are in texels of the mesh texture, origin top left. A frame `rect` is `[x, y]`, or `[x, y, width, height]` of the size of `source`. `seconds` is greater than 0. Invalid data throws an `InvalidDataException` naming the component, the texture and the key.
+- `Loop` (default): after the duration of the last frame, the last frame stays for a hold drawn uniformly between `hold_min_seconds` and `hold_max_seconds` (0 and 0 by default), then the first frame comes back. `Once`: the last frame stays and the flipbook stops.
+- Time: the elapsed seconds given to `SkinnedMeshComponent.Update`, time scale included, after the animation. The frame at a given time does not depend on the update rate; a paused world stops the flipbooks.
+- The holds come from one `System.Random` per component, seeded by `texture_flipbook_seed` (or `TextureFlipbookSeed` in code), otherwise by a seed drawn at the creation of the component. The same seed gives the same holds.
+- The editor writes the two keys only when they are set; the Inspector does not show them.
+
+```csharp
+int blink = mesh.FindTextureFlipbook("Face");     // -1 when none
+mesh.StopTextureFlipbook(blink);                   // stays on its current frame
+mesh.PlayTextureFlipbook(blink);                   // resumes; a finished Once flipbook starts again
+mesh.RestartTextureFlipbook(blink);                // first frame, time 0, new hold
+int frame = mesh.GetTextureFlipbookFrame(blink);
+mesh.AddTextureFlipbook(new SkinnedMeshTextureFlipbook("Face", new Rectangle(64, 32, 16, 8),
+    new[] { new TextureFlipbookFrame(new Point(64, 32), 2f), new TextureFlipbookFrame(new Point(80, 32), 0.08f) },
+    TextureFlipbookMode.Loop, holdMinSeconds: 1f, holdMaxSeconds: 3f));
+```
+
+- Draw: `SkinnedMeshRendererComponent` writes `SkinnedFlipbookSource` and `SkinnedFlipbookFrame` for every mesh it draws (colour, `NearestLayer` depth, scene depth pre-pass, shadow), converted to texture coordinates with the size of `RiggedModelMesh.Texture`, and turns them off at the end of its flush. In `skinEffect.fx`, `ApplySkinnedFlipbook` moves a coordinate inside the source rectangle (minimum included, maximum excluded) to the frame rectangle, clamped half a texel inside it, in the six pixel shaders that sample `Texture`; the alpha cut of the depth and shadow passes therefore follows the frame. `OpacityTexture` keeps the original coordinates.
+- Limits: one rectangular region per mesh; frames in the same texture as the region; the test is on the raw coordinates (a mesh that wraps outside [0, 1] must place the region in the coordinates it uses); a frame outside the texture is not detected (the clamp keeps the sample inside the frame rectangle, the sampler clamps or wraps outside the texture); a mesh without a texture, or the immediate `RiggedModel.Draw`, draws the region off; static models use the material UV transform instead ([material-uv-transform.md](material-uv-transform.md)); the conversion uses the size of `RiggedModelMesh.Texture`, so a material override that binds a texture of another size moves the region; with a mipmapped texture and a mip filter, a thin seam may appear along the border of the region and smaller levels mix the texels around the frame (ADR-0450, not measured). Cost: two constants per mesh draw and one test per pixel.
+
+## Bone attachments
+
+A `BoneAttachmentComponent` ("Bone Attachment" in the editor) placed under a `SkinnedMeshComponent` follows a bone of that mesh in the current pose, like Godot's `BoneAttachment3D` (ADR-0426). Whatever is under it follows it: a sword in a hand, a sprite above a head. An entity can follow an attachment of its parent entity (ADR-0427).
+
+```json
+{
+  "type": "BoneAttachmentComponent",
+  "name": "RightHand",
+  "bone_name": "ArmR",
+  "follow_rotation": false,
+  "follow_scale": false,
+  "children_component": [ ]
+}
+```
+
+- `bone_name` is the joint name in the skeleton of the parent mesh (ordinal). `follow_rotation` and `follow_scale` are `true` by default; with both `false` the attachment takes the position of the bone and keeps the rotation and scale of the mesh. The position of the bone is always followed.
+- World matrix: the local matrix of the attachment, times the bone transform of the current pose reduced to the followed channels, times the world matrix of the mesh. `Position` is its world translation, so a sprite under it is drawn at the bone. The matrices are computed when read and allocate nothing.
+- The parent must be a `SkinnedMeshComponent`: otherwise `InitializeWithWorld` throws an `InvalidOperationException` naming the component and the entity.
+- A bone that is not in the skeleton writes one error per skeleton and the attachment follows the mesh alone. A mesh without an animated pose (no clip) writes one warning and the attachment follows the mesh alone. `Status` tells what the last matrix read followed (`FollowingBone`, `NoPose`, `UnknownBone`, `NotUnderSkinnedMesh`).
+- The bone is found again when the skeleton of the pose changes (another model set on the mesh).
+- `SkinnedMeshComponent.Draw` draws its child components, so a model under an attachment is drawn.
+- `Position` and the three world matrices include the bone. `Orientation` is the rotation of `WorldMatrixNoScale` ([ADR-0428](../decisions/0428-the-world-orientation-of-a-scene-component-is-the-rotation-of-its-world-matrix.md)), so it includes the bone rotation when `follow_rotation` is true. `Scale` keeps the generic `SceneComponent` getter, which does not include the bone: read the world matrices for the bone scale.
+
+### Rotation and scale in world space
+
+`absolute_rotation` and `absolute_scale` (`AbsoluteRotation`, `AbsoluteScale`), `false` by default, like Unreal's `bAbsoluteRotation` and `bAbsoluteScale` (ADR-0402), let the attachment follow the position of the bone while its rotation or its scale is taken in world space: a sprite held in a hand that keeps facing the same way while the character turns, an offset written in world axes.
+
+```json
+{
+  "type": "BoneAttachmentComponent",
+  "name": "HeldItem",
+  "bone_name": "HandR",
+  "absolute_rotation": true,
+  "absolute_scale": true
+}
+```
+
+- With `absolute_rotation`, the world rotation of the attachment is its `LocalOrientation`: neither the bone, the mesh nor any parent of the mesh or of its entity turns it. With `absolute_scale`, its world scale is its `LocalScale`: a mesh scaled to 0.01 does not shrink what is under the attachment.
+- The position does not change: it is the one the attachment has without the rule, the bone in the current pose placed by the mesh, in all three world matrices (also `WorldMatrixNoScale`, which without the rule takes the translation of the chain without scale).
+- Priority over `follow_*`: a channel in world space ignores its `follow_rotation` or `follow_scale` for the rotation or the scale of the attachment; that setting still chooses the frame of the local offset (`LocalPosition`), which is applied in the frame of the bone or of the mesh before the rule.
+- A channel that is not in world space keeps the value of the chain: the rotation comes from the chain without scale, the scale from the decomposition of the chain with scale.
+- What is under the attachment follows it as usual: a child component, or the root of a child entity that names it with `parent_attachment`, is placed in its frame, so its offset is in world axes and its rotation is a world rotation.
+- Without either key the matrices are computed as before. The editor writes both keys with the other serialized properties; a file without them loads without the rule. Reading the matrices allocates nothing.
+- Limits: the additive `Position` getter of `SceneComponent` does not compose rotations, so a component under an attachment whose world rotation is not the identity reads a wrong `Position` (its world matrices, used to draw, are right). The decomposed scale of a chain that mixes rotation and non-uniform scale is not exact (shear); it is used only for a scale that is not in world space.
+
+An entity follows an attachment of its parent entity with the optional key `parent_attachment` (`Entity.ParentAttachmentName` in code):
+
+```json
+{ "name": "Lantern", "parent_attachment": "RightHand", "root_component": { } }
+```
+
+- The name is resolved when the entity enters the world, before its components: the first `BoneAttachmentComponent` of that name in the root component tree of the parent, then in its other components. No parent, or no attachment of that name, fails the entry with an `InvalidOperationException` naming the entity and the attachment (the world logs it and rolls the entry back, ADR-0251). A value that is not a string throws an `InvalidDataException` at load.
+- The components of the entity are then placed by the attachment instead of the root of the parent; every other rule of the parent space is unchanged. Without the key, nothing changes. Changing the parent drops the resolved attachment.
+- The editor writes the key only when it is set; the Inspector does not show it.
+- The attachment is resolved at entry only. Setting `ParentAttachmentName` after the entity entered, or removing the attachment from the parent, is not checked: the entity falls back to the root of its parent, or keeps the removed component, until its next entry.
+- Known limit, not changed here: a component nested under the root component of any child entity is placed by the parent space twice (`SceneComponent.ComposeWorldMatrixWithScale` multiplies by the world matrix of its parent component, which already includes the parent space, then by the parent space again). Put what the child entity draws on its root component.
+
+Update order: the matrices are read from the pose of the mesh at the time of the read. A draw therefore always sees the pose of the frame. A component that reads an attachment matrix in its own `Update` before the `Update` of the mesh reads the pose of the previous frame; the update order is not changed for attachments.
 
 ## Dissolve per component
 
