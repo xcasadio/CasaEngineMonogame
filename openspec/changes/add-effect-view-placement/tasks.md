@@ -4,7 +4,7 @@
 
 ## 1. Orientation
 
-- [ ] ⏳ 1.1 Écrire `CameraFacing`, fonctions pures : trois orientations, taille de la vue. Si le chantier des particules est déjà fusionné, reprendre sa fonction. Livrée avant les autres tâches du chantier : les particules en dépendent. Validation : comparaison avec les axes d'un panneau de particule, cas dégénérés, monde Z en haut, perspective et orthographique. Build runtime.
+- [x] ✅ 1.1 Écrire `CameraFacing`, fonctions pures : trois orientations, taille de la vue. Si le chantier des particules est déjà fusionné, reprendre sa fonction. Livrée avant les autres tâches du chantier : les particules en dépendent. Validation : comparaison avec les axes d'un panneau de particule, cas dégénérés, monde Z en haut, perspective et orthographique. Build runtime. **Fait :** `CameraFacing.PlaneOrientation(view)`, `PositionOrientation`, `YawOrientation` et `ViewSize` ; 19 tests verts.
 - [ ] ⏳ 1.2 Ajouter `facing` au `.vfx` et la correction par vue du maillage, avec ses limites. Validation : aller-retour, refus, octets inchangés ; deux vues ; matrices identiques au bit près sans `facing` ; refus au lancement avec une ancre reçue de l'action ; aucune allocation. Build runtime.
 
 ## 2. Ancre `camera`
