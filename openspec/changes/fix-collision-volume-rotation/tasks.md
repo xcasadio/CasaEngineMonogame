@@ -10,5 +10,6 @@ Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠�
 - [x] ✅ 1.4 Import Tiled. Validation : valeurs calculées à la main, rouges avant.
 - [x] ✅ 1.5 ADR-0443 et docs.
 - [x] ✅ 1.6 Relecture indépendante : contour de débogage sous miroir (test rouge avant), tests de dessin à 30 degrés aux coins ordonnés, angle changé en jeu sous une échelle non uniforme, documents.
+- [x] ✅ 1.7 Contre-relecture : contacts conservés quand un angle change la taille d'un corps, taille sans dérive (tests rouges avant), portée du relevé.
 
 ## Points ouverts

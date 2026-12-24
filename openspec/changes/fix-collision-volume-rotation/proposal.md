@@ -9,7 +9,7 @@ La rotation propre d'un volume rectangle (`Collision2d.Rotation`) est lue, sauv�
 - L'import Tiled lit `rotation` (degrés, horaire, autour du coin haut gauche) et convertit la position pour que le volume tombe au même endroit que dans Tiled.
 - Rotation nulle : rien ne change.
 
-Relevé du 2026-12-24, en lecture seule (dépôt `Projects/` et `CasaEngine.Demos/`, ff7, ff9, RacingGame, dbz-legends-decomp, convertisseur Alundra) : 10 595 volumes 2D lus (`orientation`), aucun non nul ; aucun objet de collision Tiled tourné ; les 9 307 volumes 3D des keyframes d'animation n'ont aucune rotation. Aucune donnée existante ne change de collision.
+Relevé du 2026-12-24, en lecture seule (dépôt `Projects/` et `CasaEngine.Demos/`, ff7, ff9, RacingGame, dbz-legends-decomp, convertisseur Alundra ; les volumes trouvés hors de ce dépôt sont des copies des exemples du moteur, pas des données propres à ces jeux, qui n'ont aucun `.sprite` à eux) : 10 595 volumes 2D lus (`orientation`), aucun non nul ; aucun objet de collision Tiled tourné ; les 9 307 volumes 3D des keyframes d'animation n'ont aucune rotation. Aucune donnée existante ne change de collision.
 
 Les volumes des keyframes d'animation (`.anim2d`) sont des `ColliderFixture` avec leur propre rotation 3D (`local_rotation`), hors de ce changement.
 
