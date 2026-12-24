@@ -17,7 +17,7 @@ namespace CasaEngine.Tests.TileMap;
 
 /// <summary>
 /// A tile map mirrored on one axis reverses the winding of its tiles: they are drawn two sided, by the static batches and
-/// by the sprite queue, and the other sprites keep their culling.
+/// by the sprite queue. The image of an ordinary map and the culling of the other sprites do not change.
 /// </summary>
 [Collection(GpuDeviceCollection.Name)]
 public sealed class TileMapMirroredDrawGraphicsTests
@@ -74,6 +74,103 @@ public sealed class TileMapMirroredDrawGraphicsTests
                 Assert.Equal((batched, 1024), (batched, CountLime(target)));
             }
         });
+    }
+
+    [GpuFact]
+    public void AnOrdinaryMap_KeepsEveryPixelOfItsImage()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            var device = GpuDeviceHost.Instance.Game.GraphicsDevice;
+            // One colour per texel, so a flipped, shifted or missing tile cannot pass.
+            using var texture = new Texture2D(device, TilePixelSize, TilePixelSize);
+            var texels = new Color[TilePixelSize * TilePixelSize];
+            for (var i = 0; i < texels.Length; i++)
+            {
+                texels[i] = new Color(i % TilePixelSize * 16, i / TilePixelSize * 16, 128);
+            }
+
+            texture.SetData(texels);
+            using var target = new RenderTarget2D(device, TargetSize, TargetSize, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8);
+
+            // The 32 pixel map in the middle of the 64 pixel target, one world unit per pixel.
+            var expected = new Color[TargetSize * TargetSize];
+            Array.Fill(expected, Color.Black);
+            for (var y = 0; y < MapSize * TilePixelSize; y++)
+            {
+                for (var x = 0; x < MapSize * TilePixelSize; x++)
+                {
+                    expected[(y + 16) * TargetSize + x + 16] = texels[y % TilePixelSize * TilePixelSize + x % TilePixelSize];
+                }
+            }
+
+            foreach (var batched in new[] { true, false })
+            {
+                var (harness, map) = CreateMap(device, texture);
+                var frame = DrawUnderACamera(device, target, harness, map, batched);
+                harness.Renderer.Flush(frame);
+                device.SetRenderTarget(null);
+
+                var pixels = new Color[TargetSize * TargetSize];
+                target.GetData(pixels);
+                Assert.Equal(expected, pixels);
+            }
+        });
+    }
+
+    [GpuFact]
+    public void TheOtherSprites_KeepTheirCulling_AfterAnOrdinaryOrAMirroredMap()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            var device = GpuDeviceHost.Instance.Game.GraphicsDevice;
+            using var texture = Lime(device);
+            using var target = new RenderTarget2D(device, TargetSize, TargetSize, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8);
+            var source = new Rectangle(0, 0, TilePixelSize, TilePixelSize);
+
+            foreach (var batched in new[] { true, false })
+            foreach (var mirrored in new[] { false, true })
+            {
+                var (harness, map) = CreateMap(device, texture);
+                if (mirrored)
+                {
+                    // Covers the same square as the ordinary map.
+                    map.LocalScale = new Vector3(-1f, 1f, 1f);
+                    map.LocalPosition = new Vector3(MapSize * TilePixelSize, 0f, 0f);
+                }
+
+                var frame = DrawUnderACamera(device, target, harness, map, batched);
+                // Left of the map: a sprite facing the camera above, a mirrored one below, which stays culled.
+                harness.Renderer.DrawSprite(texture, source, Point.Zero, new Vector2(-16f, 0f), 0f, Vector2.One,
+                    Color.White, 0f, SpriteEffects.None, Rectangle.Empty);
+                harness.Renderer.DrawSprite(texture, source, Point.Zero, new Vector2(0f, -16f), 0f, new Vector2(-1f, 1f),
+                    Color.White, 0f, SpriteEffects.None, Rectangle.Empty);
+                harness.Renderer.Flush(frame);
+                device.SetRenderTarget(null);
+
+                var pixels = new Color[TargetSize * TargetSize];
+                target.GetData(pixels);
+                Assert.Equal((batched, mirrored, 256, 0),
+                    (batched, mirrored, CountLimeIn(pixels, 0, 16), CountLimeIn(pixels, 0, 32)));
+            }
+        });
+    }
+
+    private static int CountLimeIn(Color[] pixels, int left, int top)
+    {
+        var count = 0;
+        for (var y = top; y < top + TilePixelSize; y++)
+        {
+            for (var x = left; x < left + TilePixelSize; x++)
+            {
+                if (pixels[y * TargetSize + x].G > 200)
+                {
+                    count++;
+                }
+            }
+        }
+
+        return count;
     }
 
     [GpuFact]
