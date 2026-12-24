@@ -21,7 +21,10 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 
 - [ ] 🧪 4.1 Étendre `Projects/CutsceneAudioLifetimeSample` d'un son synthétique avec attaque et boucle, tenu puis arrêté avec un fondu, et écrire la documentation de `proposal.md`. Validation : données contrôlées par `CutsceneAudioLifetimeSampleDataTests`, exemple lancé, contrôle de la documentation vert ; 🧪 jusqu'à l'écoute de l'auteur. Commit : `docs(cutscenes): document and demonstrate held sounds`
 - [x] ✅ 4.2 Intégrer `main` quand le coordinateur le dit, avant `chantier/scene-tint-and-cutscene-tracks` qui recomptera après, puis recompter les types d'action du code et corriger le nombre, la liste et les scénarios de la spec. Validation : les deux builds, tests ciblés des cutscenes et de l'audio, nombre de la spec égal à celui du code. Commit : la fusion, puis `docs(openspec): recount the cutscene actions after the merge`
-- [ ] ⏳ 4.3 Faire le contrôle final : les deux builds ; après l'accord du coordinateur, la suite entière par groupes, sans autre `testhost` sur la machine ; `openspec validate add-held-cutscene-sounds --strict` ; le contrôle de la documentation ; puis la vérification indépendante. Validation : sorties et verdict notés ici. Commit : `docs(openspec): record the final checks of held sounds`
+- [ ] 🧪 4.3 Faire le contrôle final : les deux builds ; après l'accord du coordinateur, la suite entière par groupes, sans autre `testhost` sur la machine ; `openspec validate add-held-cutscene-sounds --strict` ; le contrôle de la documentation ; puis la vérification indépendante. Validation : sorties et verdict notés ici. Commit : `docs(openspec): record the final checks of held sounds`
+  - Résultats du 2026-12-24, sur l'arbre de 4.2 : les deux solutions et le projet de tests à 0 erreur ; suite entière par 37 groupes d'espaces de noms, l'un après l'autre, 16 025 tests, 0 échec, 0 ignoré, 20 objets USER au plus, aucun groupe relancé. Le groupe `Diagnostics` ne contient aucun test. D'autres sessions lançaient des builds et des tests ciblés pendant la suite, avec l'accord du coordinateur.
+  - `openspec validate --strict` valide ; contrôle de la documentation à 0 violation.
+  - Reste, d'où le 🧪 : le verdict de la vérification indépendante de `285859ccd`, à noter ici.
 
 ## Workflow follow-up
 
