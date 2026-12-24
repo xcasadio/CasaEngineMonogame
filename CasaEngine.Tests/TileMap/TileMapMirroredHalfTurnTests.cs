@@ -142,7 +142,7 @@ public class TileMapMirroredHalfTurnTests
         }
     }
 
-    private static (TileMapComponent Component, List<CornerTile> Tiles) CreateMap()
+    internal static (TileMapComponent Component, List<CornerTile> Tiles) CreateMap()
     {
         var data = new TileMapData();
         data.Load(new JObject
@@ -192,7 +192,7 @@ public class TileMapMirroredHalfTurnTests
         => Assert.True(Vector3.Distance(expected, actual) < 1e-3f, $"Expected {expected}, got {actual}.");
 
     /// <summary>Keeps the last draw, by either path, as the two opposite corners of the tile in the world.</summary>
-    private sealed class CornerTile : Tile
+    internal sealed class CornerTile : Tile
     {
         private Matrix? _world;
 

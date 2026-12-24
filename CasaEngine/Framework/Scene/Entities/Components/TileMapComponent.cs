@@ -409,7 +409,34 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
     /// Draws the tile map with the render frame currently set on the world, ignoring
     /// <see cref="SkipMainPassDraw"/>. Used by the offscreen tile map surface pass.
     /// </summary>
-    internal void DrawTileMap()
+    /// <param name="isSurfacePass">True when painting the offscreen surface, whose camera may look at the back of the
+    /// tiles; nothing else is behind them there.</param>
+    internal void DrawTileMap(bool isSurfacePass = false)
+    {
+        if (_spriteRendererComponent == null || (!isSurfacePass && !IsMirrored()))
+        {
+            DrawTileMapLayers();
+            return;
+        }
+
+        _spriteRendererComponent.TileSubmissionTwoSided = true;
+        try
+        {
+            DrawTileMapLayers();
+        }
+        finally
+        {
+            _spriteRendererComponent.TileSubmissionTwoSided = false;
+        }
+    }
+
+    /// <summary>
+    /// An odd number of negative scales along the parents, on any axis: with a half turn, a mirror of the depth axis
+    /// mirrors the picture as much as one of the other two.
+    /// </summary>
+    private bool IsMirrored() => WorldMatrixWithScale.Determinant() < 0f;
+
+    private void DrawTileMapLayers()
     {
         LastVisitedTileCount = 0;
         LastDrawnTileCount = 0;
@@ -488,8 +515,9 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
                 continue;
             }
 
+            // A layer offset is a local depth: scaled on Z, as the world matrix path does.
             var layerZ = GetLayerRenderZOffset(layer.TileMapLayerData);
-            var worldZ = translation.Z + layerZ;
+            var worldZ = translation.Z + layerZ * worldMatrix.M33;
             var staticBatchWorld = Matrix.CreateScale(scale.X, scale.Y, 1f) * Matrix.CreateTranslation(translation.X, translation.Y, worldZ);
 
             for (var chunkIndex = 0; chunkIndex < layer.Chunks.Count; chunkIndex++)
@@ -549,9 +577,9 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
 
     /// <summary>
     /// Draws every tile queued in the runtime sorted overlay (see <see cref="AddSortedOverlayTile"/>)
-    /// through the keyed sprite path. Only reachable from the axis-aligned draw path: overlay tiles are
-    /// meant for standard 2D top-down tile maps, the case the sorted-tile-vs-entity interleaving problem
-    /// targets, so the rotated <see cref="DrawWithWorldMatrix"/> path does not draw them.
+    /// through the keyed sprite path: overlay tiles are meant for standard 2D top-down tile maps, the case the
+    /// sorted-tile-vs-entity interleaving problem targets. <see cref="DrawWithWorldMatrix"/> draws them for a map
+    /// without rotation, such as a mirrored one; a rotated map does not show them.
     /// </summary>
     private void DrawSortedOverlayTiles(
         float mapPosX,
@@ -628,8 +656,8 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
     /// <c>LessEqual</c> depth test never overrides the <see cref="RenderSortKey2D"/> ordering (see
     /// <see cref="DrawSortedOverlayTiles"/>'s own Z policy note).
     ///
-    /// Axis-aligned path only: <see cref="DrawWithWorldMatrix"/> draws such a layer flat instead and
-    /// warns once, since no keyed <c>DrawSprite</c> overload accepts a world transform.
+    /// For a map without rotation only: <see cref="DrawWithWorldMatrix"/> draws such a layer of a rotated map flat
+    /// and warns once, since no keyed <c>DrawSprite</c> overload accepts a world transform.
     /// </summary>
     private void DrawDynamicSortedLayerTiles(
         TileMapLayer layer,
@@ -783,11 +811,38 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
             cullingFrustum = _cullingFrustum;
         }
 
+        // A map without rotation whose axes go against the world has a position and a signed scale, which the keyed
+        // sprite draws of the sorted layers and of the overlay take.
+        var isDiagonal = IsDiagonalWorldMatrix(in worldMatrix);
+        var translation = worldMatrix.Translation;
+        var scale = new Vector2(worldMatrix.M11, worldMatrix.M22);
+
         for (var layerIndex = 0; layerIndex < Layers.Count; layerIndex++)
         {
             var layer = Layers[layerIndex];
             if (!layer.TileMapLayerData.Depth.ShouldRenderTiles)
             {
+                continue;
+            }
+
+            if (isDiagonal && layer.TileMapLayerData.Depth.UsesDynamicSort)
+            {
+                // Sorted tiles lie on the plane of the map: its chunks are culled there, as the chunked layers are below.
+                for (var chunkIndex = 0; chunkIndex < layer.Chunks.Count; chunkIndex++)
+                {
+                    var chunk = layer.Chunks[chunkIndex];
+                    chunk.UpdateWorldBounds(0f, 0f, tileWidth, tileHeight, 0f, 0f, in worldMatrix);
+                    if (cullingFrustum != null && !cullingFrustum.Intersects(chunk.WorldBounds))
+                    {
+                        continue;
+                    }
+
+                    LastVisitedChunkCount++;
+                    DrawDynamicSortedLayerTiles(layer, translation.X, translation.Y, tileWidth * scale.X, tileHeight * scale.Y,
+                        translation.Z, scale, chunk.TileBounds.Left, chunk.TileBounds.Right - 1,
+                        chunk.TileBounds.Top, chunk.TileBounds.Bottom - 1);
+                }
+
                 continue;
             }
 
@@ -854,6 +909,12 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
 
                 chunk.MarkVisualClean();
             }
+        }
+
+        if (isDiagonal)
+        {
+            DrawSortedOverlayTiles(translation.X, translation.Y, tileWidth * scale.X, tileHeight * scale.Y, translation.Z, scale,
+                0, mapWidth - 1, 0, mapHeight - 1);
         }
     }
 
@@ -966,6 +1027,11 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
             ReplaceRuntimeTile(layerRuntime, layerData, layerIndex, x, y, tileIndex);
             RebuildCollisionChunkForTile(layerIndex, x, y);
             MarkAffectedAutoTilesDirty(layerIndex, x, y);
+        }
+        else if (TryGetTileData(layerData, tileIndex, out var tileData) && tileData?.CollisionShape?.Shape is ShapeRectangle)
+        {
+            // Only the flags changed: the volume of the tile moves with its image.
+            RebuildCollisionChunkForTile(layerIndex, x, y);
         }
 
         MarkAffectedChunksDirty(layerIndex, x, y);
@@ -1398,15 +1464,23 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
 
     /// <summary>
     /// World position of the collision body of a tile carrying its own collision volume: the tile origin
-    /// offset by the local pose of the volume, both expressed in map local pixels.
+    /// offset by the local pose of the volume, both expressed in map local pixels. The flips the image of the tile is
+    /// drawn with mirror the volume inside its cell.
     /// </summary>
-    internal static Vector3 ComputeTileCollisionWorldPosition(ref Matrix worldMatrixWithScale, Collision2d collision2d, int tileX, int tileY, CasaEngine.Core.Math.Size tileSize)
+    internal static Vector3 ComputeTileCollisionWorldPosition(ref Matrix worldMatrixWithScale, Collision2d collision2d, int tileX, int tileY, CasaEngine.Core.Math.Size tileSize,
+        TileCellFlags drawnFlags = TileCellFlags.None)
     {
         var rectangle = (ShapeRectangle)collision2d.Shape;
+        var left = (drawnFlags & TileCellFlags.FlipHorizontal) != 0
+            ? tileSize.Width - collision2d.LocalPosition.X - rectangle.Width
+            : collision2d.LocalPosition.X;
+        var top = (drawnFlags & TileCellFlags.FlipVertical) != 0
+            ? tileSize.Height - collision2d.LocalPosition.Y - rectangle.Height
+            : collision2d.LocalPosition.Y;
         return ComputeCollisionWorldPosition(
             ref worldMatrixWithScale,
-            tileX * tileSize.Width + collision2d.LocalPosition.X,
-            tileY * tileSize.Height + collision2d.LocalPosition.Y,
+            tileX * tileSize.Width + left,
+            tileY * tileSize.Height + top,
             rectangle.Width,
             rectangle.Height);
     }
@@ -1429,7 +1503,11 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
 
         var worldMatrixWithScale = WorldMatrixWithScale;
         var worldMatrix = GetTileBodyOrientation(in worldMatrixWithScale);
-        worldMatrix.Translation = ComputeTileCollisionWorldPosition(ref worldMatrixWithScale, collision2d, tileX, tileY, tileSize);
+        // An auto tile is drawn without the flags of its cell.
+        var layer = Layers[layerIndex];
+        var tileIndex = TileMapData.GetTileIndex(tileX, tileY);
+        var drawnFlags = layer.Tiles[tileIndex] is AutoTile ? TileCellFlags.None : layer.TileMapLayerData.GetTileFlags(tileIndex);
+        worldMatrix.Translation = ComputeTileCollisionWorldPosition(ref worldMatrixWithScale, collision2d, tileX, tileY, tileSize, drawnFlags);
         var box = new Box { Size = new Vector3(width, height, 1f) };
 
         var tileCollisionManager = new TileCollisionManager(this, layerIndex, tileX, tileY);
@@ -1975,6 +2053,26 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
         return layerData.zOffset;
     }
 
+    /// <summary>The range of the depth offsets of the drawn layers, in the local space of the map; zero is always in it.</summary>
+    internal void GetRenderedLayerLocalZRange(out float lowest, out float highest)
+    {
+        lowest = 0f;
+        highest = 0f;
+
+        for (var layerIndex = 0; layerIndex < Layers.Count; layerIndex++)
+        {
+            var layerData = Layers[layerIndex].TileMapLayerData;
+            if (!layerData.Depth.ShouldRenderTiles)
+            {
+                continue;
+            }
+
+            var offset = GetLayerRenderZOffset(layerData);
+            lowest = MathF.Min(lowest, offset);
+            highest = MathF.Max(highest, offset);
+        }
+    }
+
     /// <summary>
     /// World space Z range covered by the rendered layers, used as the plane slab the visible tile
     /// range is computed on. The component position is always part of the range so the slab stays
@@ -1984,6 +2082,7 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
     {
         minZ = translationZ;
         maxZ = translationZ;
+        var scaleZ = WorldMatrixWithScale.M33;
 
         for (var layerIndex = 0; layerIndex < Layers.Count; layerIndex++)
         {
@@ -1993,7 +2092,7 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
                 continue;
             }
 
-            var worldZ = translationZ + GetLayerRenderZOffset(layer.TileMapLayerData);
+            var worldZ = translationZ + GetLayerRenderZOffset(layer.TileMapLayerData) * scaleZ;
 
             if (worldZ < minZ)
             {

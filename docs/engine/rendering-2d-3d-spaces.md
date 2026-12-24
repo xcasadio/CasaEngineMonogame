@@ -99,18 +99,18 @@ comparisons on the off-diagonal terms).
 
 ### Semantics of the layer `zOffset`
 
-The two paths do not apply it in the same space:
+The layer Z is a local depth, scaled by the Z scale of the map on both paths:
 
 | Path | Application of the layer Z |
 | --- | --- |
-| axis-aligned | `worldZ = position.Z + layerZ` — **world Z, not scaled** |
+| axis-aligned | `worldZ = position.Z + layerZ * world Z scale` — **local depth, therefore scaled** |
 | rotation | `Matrix.CreateTranslation(0, 0, layerZ) * worldMatrix` — **local space, therefore scaled** |
 
 `layerZ` is `zOffset`, to which the depth offset of the render pass (`RenderPassDepthOffset.DeriveDepthOffset`) is added for
 a layer that carries depth metadata, stays in static chunks and is not sorted dynamically
 (`TileMapComponent.GetLayerRenderZOffset`).
 
-Same asset, different layer separation depending on the path. At `LocalScale = 0.05` (the case of
+With a scale of 0.05 on Z (`LocalScale = 0.05`, the case of
 `TileMap3dDemo`), a `zOffset` of 1 separates the layers by only 0.05 world unit: risk of
 z-fighting. Work around it by increasing the `zOffset` values of the asset or the scale of the component.
 
@@ -195,11 +195,12 @@ and the like, autotile refresh in `Update`, `InitializeWithWorld`).
 > the chunks are not invalidated and the surface stays on its last rendering. Call
 > `TileMapSurfaceComponent.Invalidate()` explicitly in that case.
 
-> **Limitation** — the map routed to a surface must have a world matrix **without rotation**, its axes following the
-> world ones or going against them (mirror, half turn): the orthographic frame is built from its translation and diagonal.
-> For another matrix the frame is built from `Scale` and can miss the map, leaving the texture empty or cut. For an
-> oriented display, rotate the quad that consumes the texture, not the map. A map with an axis against the world takes the
-> rotation path in the pass, which does not draw sorted overlay tiles.
+> **Framing** — for a world matrix without rotation, its axes following the world ones or going against them (mirror, half
+> turn), the orthographic frame is built from its translation and diagonal and the texture has the size of the map; the layers
+> keep their order, the camera taking the other side when the depth axis of the map is turned away. For a
+> turned map the frame is the box of its four corners and the texture takes the size of that box, in map pixels.
+> A map seen edge on (laid on the ground, for example) has a flat box and leaves the texture empty. A map with a rotation
+> or an axis against the world takes the world matrix path in the pass, which draws sorted overlay tiles only for a map without rotation.
 
 The consumer must set `SamplerState.PointClamp` on its material: the surface exposes only the
 texture, the sampling policy belongs to the material.
@@ -474,7 +475,7 @@ A backdrop made of `StaticSpriteComponent` layers at different depths, each scal
 ```text
 - Do not add space or projection logic in TileMapComponent or the TileMap assets.
 - Do not route a tilemap to Renderer2DComponent / MGUI (screen-space).
-- Do not route a rotated tilemap to TileMapSurfaceComponent.
+- Do not route a tilemap seen edge on (laid on the ground) to TileMapSurfaceComponent.
 - Do not rely on the draw counters of a map in SkipMainPassDraw to measure the world pass.
 - Do not expect a pixel-perfect rendering from a perspective camera.
 ```
