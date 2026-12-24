@@ -107,6 +107,61 @@ public static class SpriteCollisionHelper
         return true;
     }
 
+    /// <summary>
+    /// The orientation of a body under a mirroring parent. <see cref="SceneComponent.WorldMatrixNoScale"/> leaves out the
+    /// scale of the parents, so it then turns the other way from what is drawn: the axes are taken from the drawn matrix,
+    /// <paramref name="signX"/> and <paramref name="signY"/> taking back the mirrors that the shapes of the body carry
+    /// themselves. False without a mirroring parent, or when the matrix gives no plane: the body keeps its own orientation.
+    /// </summary>
+    internal static bool TryGetMirroredParentOrientation(SceneComponent component, in Matrix drawnWorld, float signX,
+        float signY, out Matrix orientation)
+    {
+        orientation = Matrix.Identity;
+        if (!HasMirroringParent(component))
+        {
+            return false;
+        }
+
+        var right = drawnWorld.Right * signX;
+        var up = drawnWorld.Up * signY;
+        if (right.LengthSquared() <= 0f || up.LengthSquared() <= 0f)
+        {
+            return false;
+        }
+
+        right.Normalize();
+        var upLengthSquared = up.LengthSquared();
+        up -= right * Vector3.Dot(right, up);
+        // A flat parent axis folds a turned image onto a line: the drawn matrix then gives no second axis.
+        if (up.LengthSquared() <= upLengthSquared * FoldedAxisRatioSquared)
+        {
+            return false;
+        }
+
+        up.Normalize();
+        orientation.Right = right;
+        orientation.Up = up;
+        orientation.Backward = Vector3.Cross(right, up);
+        return true;
+    }
+
+    private static bool HasMirroringParent(SceneComponent component)
+    {
+        for (var parent = component.SpatialParent; parent != null; parent = parent.SpatialParent)
+        {
+            var scale = parent.LocalScale;
+            if (scale.X < 0f || scale.Y < 0f || scale.Z < 0f)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // Under this squared ratio a mirroring parent has folded the drawn image onto a line.
+    private const float FoldedAxisRatioSquared = 1e-10f;
+
     // Under this squared ratio the second axis of a turned box is flat against the first one.
     private const float FlatAxisRatioSquared = 1e-6f;
 

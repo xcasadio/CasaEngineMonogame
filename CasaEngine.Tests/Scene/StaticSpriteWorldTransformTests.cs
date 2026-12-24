@@ -470,6 +470,22 @@ public sealed class StaticSpriteWorldTransformTests : IDisposable
         Assert.Equal(SpriteBlendMode.AlphaBlend, Harness.Read<SpriteBlendMode>(entry, "BlendMode"));
     }
 
+    [Theory]
+    [InlineData(1f, false)]
+    [InlineData(-1f, true)]
+    public void Submit_DrawsAMirroredSpriteTwoSided_ThenRestoresTheRenderer(float scaleX, bool twoSided)
+    {
+        _source = new Rectangle(0, 0, 16, 16);
+        _origin = Point.Zero;
+        var harness = new Harness();
+        var sprite = harness.Place(Placement.Root, Mode.Opaque, Vector3.Zero, new Vector3(scaleX, 1f, 1f), Vector3.Zero);
+
+        sprite.Submit(Rectangle.Empty);
+
+        Assert.Equal(twoSided, Harness.Read<bool>(harness.SingleEntry(), "NoCull"));
+        Assert.False(harness.Renderer.SubmissionTwoSided);
+    }
+
     private static void AssertMatrix(Matrix expected, Matrix actual)
     {
         float[] expectedTerms = Matrix.ToFloatArray(expected);

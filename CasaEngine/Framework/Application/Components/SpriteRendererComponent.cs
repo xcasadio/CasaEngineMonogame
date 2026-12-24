@@ -672,10 +672,11 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
     }
 
     /// <summary>
-    /// Set by a tile map around its own draw when its tiles wind the other way (mirrored on one axis, or painted into its
-    /// offscreen surface from behind): what it submits meanwhile, queued or in static batches, is not culled.
+    /// Set by a component around its own draw when its quads wind the other way (a mirrored tile map or sprite, or a tile
+    /// map painted into its offscreen surface from behind): what it submits meanwhile, queued or in static batches, is not
+    /// culled.
     /// </summary>
-    internal bool TileSubmissionTwoSided { get; set; }
+    internal bool SubmissionTwoSided { get; set; }
 
     public bool DrawStaticBatch(
         Texture2D texture,
@@ -708,7 +709,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         try
         {
             graphicsDevice.DepthStencilState = _depthStencilState;
-            graphicsDevice.RasterizerState = TileSubmissionTwoSided ? RasterizerState.CullNone : RasterizerState.CullCounterClockwise;
+            graphicsDevice.RasterizerState = SubmissionTwoSided ? RasterizerState.CullNone : RasterizerState.CullCounterClockwise;
             graphicsDevice.BlendState = _blendState;
             graphicsDevice.SamplerStates[0] = SamplerState.PointClamp;
             graphicsDevice.SetVertexBuffer(vertexBuffer);
@@ -1852,7 +1853,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
             spriteDisplayData.IgnoresDepth = ignoresDepth;
         spriteDisplayData.AlphaMin = alphaMin;
         spriteDisplayData.AlphaMax = alphaMax;
-        spriteDisplayData.NoCull = TileSubmissionTwoSided;
+        spriteDisplayData.NoCull = SubmissionTwoSided;
         spriteDisplayData.PsxQuad = false;
         spriteDisplayData.DrawOrder = drawOrder;
         spriteDisplayData.Translucent = translucent;

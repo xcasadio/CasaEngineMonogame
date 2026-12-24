@@ -62,7 +62,6 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
     }
 
     private const float AxisAlignedWorldMatrixEpsilon = 1e-4f;
-    private const float FlatAxisRatioSquared = 1e-10f;
     private const float SlabClipEpsilon = 1e-6f;
 
     /// <summary>
@@ -212,6 +211,18 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
         SkipMainPassDraw = other.SkipMainPassDraw;
     }
 
+    // True while collision objects are wanted but the map has no size on an axis: Update builds them once it has one.
+    private bool _collisionsAwaitSize;
+
+    // A size under this is zero.
+    private const float NullBodyScale = 1e-6f;
+
+    private bool HasBodySize()
+    {
+        var scale = GetTileBodyScale();
+        return scale.X > NullBodyScale && scale.Y > NullBodyScale && scale.Z > NullBodyScale;
+    }
+
     public override void InitializeWithWorld(CasaEngine.Framework.Scene.World.World world)
     {
         base.InitializeWithWorld(world);
@@ -232,6 +243,7 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
         _warnedDynamicSortRotatedLayers.Clear();
         _hasAnimatedTiles = false;
         _needsAutoTileRefresh = false;
+        _collisionsAwaitSize = false;
         _physicsWorldContext = Owner.World.PhysicsWorld;
         _spriteRendererComponent = Owner.World.Game.GetGameComponent<SpriteRendererComponent>();
         _tileSetTexture = null;
@@ -317,7 +329,7 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
     public bool ShouldUpdateWhenConditional(Entity owner)
     {
         ArgumentNullException.ThrowIfNull(owner);
-        return _hasAnimatedTiles || _dirtyAutoTiles.Count > 0;
+        return _hasAnimatedTiles || _dirtyAutoTiles.Count > 0 || _collisionsAwaitSize;
     }
 
     public override void Update(float elapsedTime)
@@ -343,6 +355,15 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
         }
 
         _needsAutoTileRefresh = false;
+
+        if (_collisionsAwaitSize && HasBodySize())
+        {
+            _collisionsAwaitSize = false;
+            for (var layerIndex = 0; layerIndex < Layers.Count; layerIndex++)
+            {
+                RebuildLayerCollisionChunks(layerIndex);
+            }
+        }
 
         base.Update(elapsedTime);
     }
@@ -419,14 +440,14 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
             return;
         }
 
-        _spriteRendererComponent.TileSubmissionTwoSided = true;
+        _spriteRendererComponent.SubmissionTwoSided = true;
         try
         {
             DrawTileMapLayers();
         }
         finally
         {
-            _spriteRendererComponent.TileSubmissionTwoSided = false;
+            _spriteRendererComponent.SubmissionTwoSided = false;
         }
     }
 
@@ -1358,54 +1379,12 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
         return new Vector3(MathF.Abs(scale.X), MathF.Abs(scale.Y), MathF.Abs(scale.Z));
     }
 
-    /// <summary>
-    /// The orientation of the tile bodies. <see cref="SceneComponent.WorldMatrixNoScale"/> leaves out the scale of the
-    /// parents, so under a mirroring parent it turns the other way from the drawn map: the axes are then taken from the
-    /// drawn matrix. The sign of an axis does not matter to a box.
-    /// </summary>
+    // The orientation of the tile bodies. The sign of an axis does not matter to a box.
     private Matrix GetTileBodyOrientation(in Matrix drawnWorld)
     {
-        if (!HasMirroringParent())
-        {
-            return WorldMatrixNoScale;
-        }
-
-        var right = drawnWorld.Right;
-        var up = drawnWorld.Up;
-        if (right.LengthSquared() <= 0f || up.LengthSquared() <= 0f)
-        {
-            return WorldMatrixNoScale;
-        }
-
-        right.Normalize();
-        var upLengthSquared = up.LengthSquared();
-        up -= right * Vector3.Dot(right, up);
-        // A flat parent axis folds a turned map onto a line: the drawn matrix then gives no second axis.
-        if (up.LengthSquared() <= upLengthSquared * FlatAxisRatioSquared)
-        {
-            return WorldMatrixNoScale;
-        }
-
-        up.Normalize();
-        var orientation = Matrix.Identity;
-        orientation.Right = right;
-        orientation.Up = up;
-        orientation.Backward = Vector3.Cross(right, up);
-        return orientation;
-    }
-
-    private bool HasMirroringParent()
-    {
-        for (var parent = SpatialParent; parent != null; parent = parent.SpatialParent)
-        {
-            var scale = parent.LocalScale;
-            if (scale.X < 0f || scale.Y < 0f || scale.Z < 0f)
-            {
-                return true;
-            }
-        }
-
-        return false;
+        return SpriteCollisionHelper.TryGetMirroredParentOrientation(this, in drawnWorld, 1f, 1f, out var orientation)
+            ? orientation
+            : WorldMatrixNoScale;
     }
 
     /// <summary>
@@ -1705,6 +1684,15 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
         //chunks from the data as it is then, so a map edited before it is active costs no body.
         if (_physicsWorldContext == null || !IsActiveInWorld)
         {
+            collisionChunk.MarkClean();
+            return;
+        }
+
+        //A shape cannot take a zero scale (ADR-0448).
+        if (!HasBodySize())
+        {
+            _collisionsAwaitSize = true;
+            Owner?.Policies.RequestConditionalUpdate();
             collisionChunk.MarkClean();
             return;
         }
@@ -2275,6 +2263,7 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
     /// <summary>Removes every collision object from the simulation and forgets them in the chunks that listed them.</summary>
     private void ReleaseCollisionObjects()
     {
+        _collisionsAwaitSize = false;
         RemoveAllCollisionObjects();
 
         for (var layerIndex = 0; layerIndex < Layers.Count; layerIndex++)

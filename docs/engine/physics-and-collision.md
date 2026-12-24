@@ -243,7 +243,8 @@ The editor serializes the component through `EditorEntityJsonSerializer`. The ed
 - A `Dynamic` component must have a single collision profile among its fixtures (`InvalidOperationException` otherwise). A `Static` or `Kinetic` component creates one body per profile.
 - A `Dynamic` body needs a non-zero `Mass`: the mobility of the body comes from the mass, not from `PhysicsType` (see Limitations).
 - The shape scale is read from the component's `LocalScale` when the bodies are built and cannot change afterwards without rebuilding the bodies (`DisablePhysics()` then a new activation).
-- Scale must be strictly positive on every axis (`ArgumentException`).
+- A component takes the size of its `LocalScale` without its sign; a negative axis mirrors the offset and turn of its fixtures when the bodies are built. While the scale is zero on an axis no body is built, and `Update` builds them once the three axes are not zero ([ADR-0448](../decisions/0448-bodies-and-images-under-a-mirror-or-no-size.md)). The shapes of `IPhysicsWorld` itself still require a strictly positive scale (`ArgumentException`).
+- A mirror set on an animated sprite while one of its volumes is in contact replaces the body: the contact ends and starts again. The character controller sweeps with the fixture offset as authored, so under a mirrored component with an offset fixture the body and the sweep are on opposite sides ([ADR-0448](../decisions/0448-bodies-and-images-under-a-mirror-or-no-size.md)).
 - Units are the world units of the scene; gravity is (0, -9.87, 0) by default.
 - One update runs at most `MaxSubSteps` steps (1 by default); the time of the steps beyond that is dropped (`BepuPhysicsEngine.Update`). The simulation steps in the game update, and no thread dispatcher is given to the backend.
 - A world's `SpacePolicyName` is read once, when its physics world is created.
