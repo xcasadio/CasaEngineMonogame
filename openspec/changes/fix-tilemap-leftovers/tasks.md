@@ -11,6 +11,16 @@ Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠�
 - [x] ✅ 1.5 Ordre des calques hors écran après un demi-tour autour de Y. Validation : test de profondeur rouge avant.
 - [x] ✅ 1.6 Carte en miroir sur un seul axe visible. Validation : test graphique gardé, en série ; état GPU restauré ; carte ordinaire identique pixel pour pixel.
 
+## 2. Mineurs de la relecture
+
+- [x] ✅ 2.1 Surcouche Collisions de l'éditeur : suit les retournements. Validation : test du rectangle rouge avant.
+- [ ] 🚧 2.2 Taille de la texture d'une carte tournée à échelle inégale. Validation : test rouge avant.
+- [ ] ⏳ 2.3 Calques décalés en Z non rognés sur une carte inclinée. Validation : test de cadrage rouge avant.
+- [ ] ⏳ 2.4 Parent en miroir sur Z et carte en demi-tour autour de Y visible. Validation : test rouge avant.
+- [ ] ⏳ 2.5 Calque à tri dynamique d'une carte en miroir limité à la zone visible, sans allocation. Validation : test rouge avant.
+- [ ] ⏳ 2.6 Test graphique : image d'une carte ordinaire exacte, culling des autres sprites inchangé. Validation : vert aussi sur le code de base.
+- [ ] ⏳ 2.7 Relevé : TileMap3dDemo (échelle 0,05).
+
 ## Points ouverts
 
 - 1.3 : rotation propre d'un volume rectangle (`Collision2d.Rotation`) : aucun code ne l'applique ; pivot (centre ou coin haut gauche) et sens ? Non faite tant que l'auteur n'a pas répondu.

@@ -56,7 +56,7 @@ The preview is a 2D view of the map drawn by the panel itself with a sprite batc
 | Open a map | Content Browser, `--open-asset` | Opens or refreshes the document tab (see "Access"). |
 | Layer check box | Hierarchy, one per layer | Shows or hides that layer in the preview. All layers start visible. |
 | Layer button | Hierarchy, one per layer | Selects the layer; the Inspector shows it. |
-| **Collisions** check box | Toolbar of the tab | Shows or hides the collision overlay. It starts unticked. |
+| **Collisions** check box | Toolbar of the tab | Shows or hides the collision overlay. It starts unticked. A tile's rectangle follows the flips of its cell, as its body does in the game (an auto tile ignores them). |
 | **100%** button | Toolbar of the tab | Sets the zoom to 1 around the centre of the view. |
 | Drag with the left or the middle mouse button | Preview | Pans the view. |
 | Mouse wheel | Preview | Zooms by a factor 1.1 per wheel step around the pointer, between 0.125 and 8. |
