@@ -7,6 +7,7 @@ using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.CameraOcclusion;
+using CasaEngine.Framework.Scene.CameraShakes;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.Interpolation;
@@ -174,6 +175,50 @@ public sealed class CameraOccluderSystemTests : IDisposable
         // The same eye aiming beside the plate: the segment misses it, and the eye is far from it.
         camera.SetPositionAndTarget(EyeBelow, new Vector3(5f, 12f, 8f));
         Assert.Equal(1f, DrawOneView(marker, camera));
+    }
+
+    [Theory]
+    [InlineData(-0.02f, 0f)]
+    [InlineData(-0.02f, 1f)]
+    [InlineData(1.02f, 0f)]
+    [InlineData(1.02f, 1f)]
+    public void AtTheLimit_AShakeOfTheCamera_ChangesNothing(float x, float offset)
+    {
+        // Straight segments just beside the plate, then just inside it: the shaken eye would cross the edge.
+        CameraOccluderComponent marker = AddOccluder("Beam", Plate);
+        PerspectiveCameraComponent camera = AddCamera();
+        float inside = x < 0f ? x + 0.04f : x - 0.04f;
+        camera.SetPositionAndTarget(new Vector3(x, 7f, -3f), new Vector3(x, 12f, 8f));
+        var shake = new CameraOffsetLayer();
+        camera.AddOffset(shake);
+        for (int index = 0; index < 4; index++)
+        {
+            // The axes of the camera: its right is -X or +X of the world, so both signs are tried.
+            float side = index % 2 == 0 ? 0.3f : -0.3f;
+            shake.Offset = new CameraShakeOffset(new Vector3(side * offset, 0f, 0f), new Vector3(0f, 0f, 5f * offset));
+            Assert.Equal(1f, DrawShaken());
+        }
+
+        camera.SetPositionAndTarget(new Vector3(inside, 7f, -3f), new Vector3(inside, 12f, 8f));
+        System.BeginFrame(1000f);
+        DrawShaken();
+        for (int index = 0; index < 4; index++)
+        {
+            float side = index % 2 == 0 ? 0.3f : -0.3f;
+            shake.Offset = new CameraShakeOffset(new Vector3(side * offset, 0f, 0f), new Vector3(0f, 0f, 5f * offset));
+            System.BeginFrame(1000f);
+            Assert.Equal(0f, DrawShaken());
+        }
+
+        float DrawShaken()
+        {
+            System.BeginFrame(FrameSeconds);
+            RenderFrame frame = RenderFrameFactory.From(camera, new Rectangle(0, 0, 64, 64)) with { Projection = Projection };
+            System.BeginView(in frame, false);
+            float visibility = marker.CurrentViewVisibility;
+            System.EndView();
+            return visibility;
+        }
     }
 
     [Fact]

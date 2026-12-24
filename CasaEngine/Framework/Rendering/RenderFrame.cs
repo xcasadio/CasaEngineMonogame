@@ -17,6 +17,15 @@ public readonly struct RenderFrame
     public Matrix ViewProjection { get; init; }
     public Vector3 CameraPosition { get; init; }
 
+    /// <summary>
+    /// The view without the shakes of the camera (ADR-0417), at the drawn pose; <see cref="View"/> without a shake. For a decision
+    /// that must not flicker while the picture shakes.
+    /// </summary>
+    internal Matrix UnshakenView { get; init; }
+
+    /// <summary>The eye of <see cref="UnshakenView"/>; <see cref="CameraPosition"/> without a shake.</summary>
+    internal Vector3 UnshakenCameraPosition { get; init; }
+
     /// <summary>Screen-space viewport rectangle (in pixels).</summary>
     public Rectangle ViewportRect { get; init; }
 
@@ -84,6 +93,8 @@ public readonly struct RenderFrame
         Projection = projection;
         ViewProjection = view * projection;
         CameraPosition = cameraPosition;
+        UnshakenView = view;
+        UnshakenCameraPosition = cameraPosition;
         ViewportRect = viewportRect;
         Environment = environment;
         Lighting = lighting;
