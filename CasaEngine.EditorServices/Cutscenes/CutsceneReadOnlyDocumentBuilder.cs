@@ -251,6 +251,14 @@ public static class CutsceneReadOnlyDocumentBuilder
                 node.AddProperty("layering", fadeEntityAction.Layering?.ToString() ?? string.Empty);
                 break;
 
+            case TintGroupCutsceneActionData tintGroupAction:
+                node.AddProperty("group", tintGroupAction.Group ?? string.Empty);
+                node.AddProperty("color", tintGroupAction.Color is { } groupColor ? FormatVector3(groupColor) : string.Empty);
+                node.AddProperty("amount", tintGroupAction.Amount is { } groupAmount ? FormatNumber(groupAmount) : string.Empty);
+                node.AddProperty("seconds", FormatNumber(tintGroupAction.Seconds));
+                node.AddProperty("interpolation", tintGroupAction.Interpolation.ToString());
+                break;
+
             case CameraShotCutsceneActionData cameraShotAction:
                 node.AddProperty("entity", cameraShotAction.EntityName ?? string.Empty);
                 node.AddProperty("wait", FormatBool(cameraShotAction.Wait));

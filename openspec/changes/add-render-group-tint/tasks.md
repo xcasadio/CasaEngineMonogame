@@ -19,7 +19,7 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 ## 3. Éditeur
 
 - [ ] 🧪 3.1 Éditer et prévisualiser `group_tint`, avec le sol témoin (design, décision 8). Validation : ajout, réglage, annulation, enregistrement, timeline, aperçu. Build éditeur et tests ciblés ; 🧪 jusqu'à la recette de l'auteur. Commit : `feat(editor): edit and preview group tint elements`
-- [ ] ⏳ 3.2 Éditer et prévisualiser `TintGroup`, et vérifier le composant dans l'inspecteur générique. Validation : catalogue, propriétés, résumé, durée, barre de timeline, document en lecture seule, annulation. Build éditeur et tests ciblés ; 🧪 jusqu'à la recette de l'auteur. Commit : `feat(editor): edit TintGroup cutscene actions`
+- [ ] 🧪 3.2 Éditer et prévisualiser `TintGroup`, et vérifier le composant dans l'inspecteur générique. Validation : catalogue, propriétés, résumé, durée, barre de timeline, document en lecture seule, annulation. Build éditeur et tests ciblés ; 🧪 jusqu'à la recette de l'auteur. Commit : `feat(editor): edit TintGroup cutscene actions`
 
 ## 4. Démo et documentation
 

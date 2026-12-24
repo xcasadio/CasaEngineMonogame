@@ -151,6 +151,7 @@ internal sealed class CutsceneTimelineItemRenderer : ITimelineItemRenderer
             CutsceneTimelineRowKind.Loops => new Color(150, 112, 214),
             CutsceneTimelineRowKind.Flow => new Color(124, 134, 150),
             CutsceneTimelineRowKind.Entity => new Color(66, 140, 224),
+            CutsceneTimelineRowKind.RenderGroups => new Color(64, 178, 178),
             CutsceneTimelineRowKind.Screen => new Color(226, 146, 62),
             CutsceneTimelineRowKind.Audio => new Color(84, 184, 118),
             CutsceneTimelineRowKind.WorldAndInput => new Color(206, 92, 120),
