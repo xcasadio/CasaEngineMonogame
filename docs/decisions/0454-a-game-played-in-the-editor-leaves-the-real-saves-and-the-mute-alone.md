@@ -41,3 +41,5 @@
   next edit of the document.
 - Other settings a game writes directly in `GameSettings.ProjectSettings`, the Master limiter, and audio buses or effects added
   by the game are not restored.
+- A sound the game starts in `OnShutdown` on a bus the author muted may play without the mute until the next audio update,
+  with a backend without buses: the mute is folded into the volume of the voice when it starts and on each update.
