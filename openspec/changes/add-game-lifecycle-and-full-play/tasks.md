@@ -162,12 +162,13 @@ Les tâches 1.1 à 1.5 et 4.1 n'attendent donc aucun autre changement, et E2 les
   > Validation (2026-12-23) : la solution de l'éditeur se compile avec 0 erreur ; 158 tests ciblés réussis. Écart au texte de `design.md`, décision 11 : la liste et le champ sont directement dans la barre du viewport, pas dans un menu, car un menu contextuel de MGUI ne porte pas de champ de saisie ; même écriture que dans `ContentBrowserPanel`. Une session demandée par `play.start` ou par la fumée n'utilise pas ce choix. Passage dans l'éditeur (choix gardé, propre au projet, `F5`) : avec ceux de 5.3 à 5.6.
   > Validation (2026-12-24) : joué par un agent dans le vrai éditeur, souris et clavier scriptés envoyés à la fenêtre, captures regardées ; ce n'est pas une validation de l'auteur. Liste et case Arguments utilisées à la souris ; `F5` depuis la case joue avec le texte tapé ; choix retrouvé après redémarrage et suivi par `F5` ; un autre projet garde le choix par défaut.
 
-- [ ] 🧪 5.5 Ajouter `--play-smoke-mode` et les contrôles du mode complet : objet de jeu démarré, premier monde, monde de la vue, monde vidé, monde édité réveillé. Ajouter un scénario au script de fumée.
+- [x] ✅ 5.5 Ajouter `--play-smoke-mode` et les contrôles du mode complet : objet de jeu démarré, premier monde, monde de la vue, monde vidé, monde édité réveillé. Ajouter un scénario au script de fumée.
   - Dépend de : 5.4.
   - Fichiers : `EditorAutomationOptions.cs`, `GameEditor.cs`, `Tools/automation-smokes.sh`.
   - Validation : builds ; `EditorAutomationOptionsTests` ; `--play-smoke` sur une copie de `SampleProject` : mêmes lignes `PASS` qu'avant.
   - Commit : `test(editor): smoke test the full game play mode`
   > Validation (2026-12-23) : le projet de tests et l'éditeur se compilent avec 0 erreur ; `EditorAutomationOptionsTests` et sessions : 149 tests réussis. `--play-smoke-mode` demande aussi la fumée ; un mot inconnu donne un `FAIL` sans jouer. Scénario `s9` ajouté au script. Fumées dans l'éditeur : avec les passages de 5.3 à 5.6.
+  > Validation (2026-12-24) : passée par un agent. `Tools/automation-smokes.sh` sur la branche et sur le commit de départ 220510faa (clone séparé), une fumée à la fois sous le verrou, éditeur lancé par `dotnet CasaEngine.Editor.dll` : S1 à S9 finissent avec le code 0 ; codes, lignes `[Automation]` et `[PlaySmoke]` et empreintes des fichiers de S1 à S8 identiques ; S8 et S9 (`--play-smoke-mode full-game`) avec toutes leurs lignes PASS. Le projet `SampleProject` n'a pas d'objet de jeu : S9 vérifie son absence, et le démarrage d'un objet de jeu dans l'éditeur est couvert par la partie jouée de 7.2.
 
 - [x] ✅ 5.6 Étendre `play.start` (`mode`, `arguments`) et `play.status` (mode, monde courant).
   - Dépend de : 5.3, E3 F.2. Peut se faire en même temps que 5.4 et 5.5.
