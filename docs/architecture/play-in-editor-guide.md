@@ -135,7 +135,7 @@ D8: `Capture` calls `SaveWorld`, which writes `InitialLocalTransform` into each 
 
 - The edit world is held by the controller from Start to Stop and is never cleared by the session. A script rebuild that precedes the session (`GameEditor.PrepareWorldsForScriptReload`) clears the open world and the world history, and installs a reloaded copy: the world cleared there is not the edit world of the session, which is the reloaded one. A world of the game replaced by a load by name is cleared at once; one replaced by a `World` object stays with the game, which may resume it (ADR-0293), and is cleared at the end of the session if the game did not. D1 of the review, a world loaded by name and never cleared, is fixed this way.
 - The sounds of a cleared world are cut by `StopAllExceptBus`. Assets only the play world held are freed at the next real world change (`RestoreWorld` does not collect), deduced from the code and not measured.
-- D5: `EditorSelection` is not cleared at Stop, so an entity of the cleared play world can stay selected.
+- D5 of the review is fixed: `WorldViewportPanel.ShowWorld` clears the selection when the view changes world, so no entity of the cleared play world stays selected after Stop.
 
 ## Threading
 

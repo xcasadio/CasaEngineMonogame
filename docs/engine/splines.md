@@ -171,9 +171,8 @@ _session.Commit(); // or _session.Cancel(), which gives back the content of befo
 
 - `SplineComponent` is offered by Add Component under the name `Spline` (`SplineComponentTests.AddComponent_OffersTheSpline`).
 - `EditorAssetWriterService.SaveAsset` writes a `SplineAsset`.
-- `CasaEngine.Editor` has no code for splines: no document type and no handle in the viewport. The points are changed by code or in the file.
-
-The editor itself was not run for this page.
+- The points, tangents and markers are edited in the World Viewport, the channels, ranges and markers in the Inspector: see [the guide of the component handles](../editor/viewport-component-handles.md).
+- There is no document type for a `.spline` file and no command that creates one: write it by hand or copy one.
 
 ## Constraints
 
@@ -192,6 +191,7 @@ The editor itself was not run for this page.
 - A direction does not exist where the derivative is zero: between points at the same place, or at a Bezier point whose tangent on that side is zero. `TryEvaluateDirection` returns false there.
 - On an open curve, a range whose end comes before its start holds nothing. On a closed curve it passes through the junction.
 - A marker does not move with the points.
+- A handler of `Spline.Changed` that is never removed keeps its owner in memory, the code of a plugin included. Reading `Revision` avoids it ([ADR-0405](../decisions/0405-spline-changes-have-a-revision-and-an-edit-session.md)).
 - Unknown keys of a `.spline` file are ignored when it is read, so they are lost when the editor services write it again.
 
 ## Performance

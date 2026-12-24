@@ -112,7 +112,8 @@ The editor stays usable, and the log names the plugin.
 
 | What fails | What the editor does |
 |---|---|
-| A module does not load, or its runtime `Initialize` throws | Opens the project; the unknown components of the world are kept as they are; Play is refused with the reason |
+| The manifest is refused, or a runtime module or the gameplay assembly does not load, or its `Initialize` throws | Opens the project; the unknown components of the world are kept as they are; Play is refused with the reason |
+| An editor module does not load | Logs the reason and goes on without what this module adds. Its runtime module stays active and Play is allowed |
 | The code cannot open a world at the start of the project or from the Content Browser | Shows an empty world and the error, and does not change the file. The next successful reload opens the world, unless unsaved changes of an earlier one are kept: that one opens then. Play is refused |
 | The new code cannot open the world after a reload | Shows an empty world and the error, and keeps the content of the world with its unsaved changes: `Save` writes it, and the next successful reload opens it. What is added to the empty world is lost. Play is refused |
 | The world cannot be kept before a reload, or the build cannot run (disk full, `dotnet` not found) | Refuses the reload with the reason; the current plugins go on |
@@ -136,6 +137,9 @@ Repair the source and use `File` > `Build Scripts` again.
   - Old code that stays in memory is not used: it receives no update and no event, and lookups of types return the new types only. `EditorPluginUnloadTests` checks it. Restart the editor to give the memory back.
   - A project with only `GameplayDllName` logs the same kind of warning when it reloads. Its cause was not analyzed.
 - An open `.entity` document also kept a component of the old code on 2026-12-23. This was not tried again since.
+- An object of a plugin kept in a static field of the engine or of the editor, or in a cache the editor does not know, also keeps the old code in memory: the editor removes only what goes through the context.
+- After a typed data schema of a plugin is withdrawn, a reload can wait up to 2 seconds for .NET to let go of its type ([ADR-0406](../decisions/0406-project-plugins-share-one-load-context.md)). The editor does not answer during that time.
+- The contract exposes the elements of MGUI: a breaking change of MGUI also breaks the editor modules ([ADR-0407](../decisions/0407-editor-plugins-use-a-separate-contract.md)).
 - Creating an asset from a plugin is not in the undo history.
 - The code of a component itself, such as `Update`, is not guarded in the edited world: an exception there closes the editor, as for a gameplay script. Neither is the code of a window or a menu that a plugin opens by itself.
 - `Load Layout` drops the document tabs.

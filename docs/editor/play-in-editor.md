@@ -43,7 +43,7 @@ Play is on the toolbar of the **World Viewport** panel, in the row that also hol
 
 | Action | How | What the code does |
 | --- | --- | --- |
-| Start | Check the Play toggle, press `F5` (both follow the mode and the arguments of the toolbar), or the remote command `play.start` (its own `mode` and `arguments`) | `GameEditor.StartPlayMode`: gives up a gesture in progress, rebuilds the gameplay scripts if their sources are newer, then `EditorPlayModeService.TryStartPlay`. |
+| Start | Check the Play toggle, press `F5` (both follow the mode and the arguments of the toolbar), or the remote command `play.start` (its own `mode` and `arguments`) | `GameEditor.StartPlayMode`: gives up a gesture in progress, rebuilds the gameplay scripts, or all the plugins, if a source is newer ([Scripts and Play](#scripts-and-play)), then `EditorPlayModeService.TryStartPlay`. |
 | Pause or resume | Press the Pause toggle (no shortcut, no remote command) | `TogglePlayModePause`: `Playing` to `Paused` and back. Refused outside a session. |
 | Stop | Uncheck the Play toggle, press `Shift+F5`, the remote command `play.stop`, or the game calls `RequestExit` | `StopPlayMode`: `EditorPlayModeService.TryStopPlay`, from `Playing` or `Paused`. An exit the game asks for is done after its update. |
 | Read the state | Remote command `play.status` | Returns `editing`, `starting`, `playing`, `paused` or `stopping`, and during a session the mode and the name of the current world. |
@@ -64,7 +64,8 @@ Play is on the toolbar of the **World Viewport** panel, in the row that also hol
 | `Play mode stops: another project is opened.` | A project was chosen in a launcher window that was already open; Stop follows, then the project changes. |
 | `The play session could not be stopped: the project is not changed.` | The Stop above failed (error). |
 | `Play mode: no world is loaded in the editor runtime.` | Start of the open world with no current world (warning). |
-| `Gameplay scripts changed: rebuilding before play...` | Start, with script sources newer than the loaded assembly. |
+| `Gameplay scripts changed: rebuilding before play...` | Start, with script sources newer than the loaded assembly, in a project without an enabled plugin. |
+| `Plugins reloaded.` | Start, after the rebuild of a project that has an enabled plugin. |
 | `Play mode canceled: the gameplay code or the world is not ready.` | The build of the scripts or plugins failed, a plugin does not run, or the open world could not be opened and an empty one is shown (error). In the last two cases a line `Play refused:` before it gives the reason, and so does a message box. |
 | `Play mode failed to start: <exception>` | An exception before the session: the edited world could not be copied, for instance (error). |
 | `Play mode stop reported an error: <exception>` | An exception during stop (error). |
@@ -87,7 +88,8 @@ The start and stop messages of the two modes, the exit asked by the game, the ch
 | --- | --- | --- |
 | First world | the edited world | the one the game asks for, else `FirstWorldLoaded` |
 | Policy | `EditorSimulation` | `EditorFullGame`: the interface mapping and the `FirstScreenName` of the project are used too |
-| Look of the viewport (pipeline, clear colour, resolution scale) | the one of the editor | the default one of a game |
+| Look of the viewport (pipeline, clear colour) | the one of the editor | the default one of a game |
+| Resolution scale of the viewport | the one of the editor | the one of the editor |
 | Demo worlds of a project | played | refused, as in a game that ships |
 
 Whatever the mode, each time the game loads the file of the edited world, it gets the copy, with the unsaved changes; other worlds come from their files.
@@ -115,7 +117,11 @@ A game that calls `CasaEngineGame.ApplyDisplaySettings` during Play reads back t
 
 ### Scripts and Play
 
-Play first compares the gameplay C# sources with the loaded assembly. If a source is newer, the scripts are rebuilt and reloaded before the session; a failed build cancels Play and the old assembly stays loaded. The build, the reload of the edited world and the Script row are described in [scripting-and-coroutines-editor.md](scripting-and-coroutines-editor.md) and [the scripting architecture](../architecture/scripting-and-coroutines.md); they are not repeated here. During a session the rebuild is refused: `Stop the play session before rebuilding the gameplay scripts.`
+Play first compares the gameplay C# sources with the loaded assembly. If a source is newer, the scripts are rebuilt and reloaded before the session; a failed build cancels Play and the old assembly stays loaded. The build, the reload of the edited world and the Script row are described in [scripting-and-coroutines-editor.md](scripting-and-coroutines-editor.md) and [the scripting architecture](../architecture/scripting-and-coroutines.md); they are not repeated here.
+
+In a project with an enabled plugin, one module that is out of date is enough: Play builds and reloads all the plugins and the gameplay project together, and empties every undo history, the ones of the open documents included ([editor-plugins.md](editor-plugins.md#build-and-reload)). An unsaved document of a plugin, or an unsaved shared asset edited in the viewport, then refuses the reload and Play.
+
+During a session the rebuild is refused: `Stop the play session before rebuilding the gameplay scripts.`
 
 ### Automation: `--play-smoke`
 
@@ -163,7 +169,7 @@ Neither Start nor Stop changes the modified state of the world: the editor does 
 
 ## Undo and redo
 
-The editor history is suspended for the whole session (`EditorHistoryService.IsSuspended`), and the session itself (`StartSession`, `StopSession`) does not clear the undo stacks. A Start that first rebuilds the gameplay scripts does clear the world history and replaces the open world before the session begins (`GameEditor.PrepareWorldsForScriptReload`); see [scripting-and-coroutines-editor.md](scripting-and-coroutines-editor.md).
+The editor history is suspended for the whole session (`EditorHistoryService.IsSuspended`), and the session itself (`StartSession`, `StopSession`) does not clear the undo stacks. A Start that first rebuilds the gameplay scripts does clear the world history and replaces the open world before the session begins (`GameEditor.PrepareWorldsForScriptReload`). With plugins, the reload empties the histories of all the documents too (`GameEditor.ReleasePluginObjects`); see [scripting-and-coroutines-editor.md](scripting-and-coroutines-editor.md).
 
 - `Ctrl+Z`, `Ctrl+Shift+Z` and `Ctrl+Y` do nothing and write nothing: `Undo` and `Redo` return without acting while suspended.
 - A command executed through the history is refused with the warning `Edit command '<description>' ignored: the editor history is suspended during a play session.` An Inspector write on an entity, a component or the world goes through that check.
@@ -182,8 +188,11 @@ The review is [retrodoc-review-play-in-editor-guide.md](../audits/retrodoc-revie
 - **No simulated size.** The picture keeps the size of the viewport whatever size the game asks for.
 - **One session.** One game and one edit world at a time.
 - **Static fields.** The engine resets no static field of a gameplay assembly between two sessions ([game-instance.md](../engine/game-instance.md)).
+- **Mute.** Stop does not restore the mute of an audio bus that the game changed (ADR-0400).
+- **Same process.** The game runs inside the editor: a native crash or an endless loop of the game takes the editor with it, unsaved changes included.
+- **Shared assets.** The edited world and the played one use the same asset instances: a game that modifies an asset must modify a copy, or the edited world shows the change after Stop.
 - **D3** fixed. A start that fails after the copy, in the game or in a handler of the start event, ends the session: the edit world is current and awake again.
-- **D5.** The selection is not cleared at Stop: an entity of the destroyed play world can stay selected.
+- **D5** fixed. The selection is cleared each time the viewport shows another world, so at the start and at Stop: no entity of the game stays selected, and the entity selected before Play must be selected again. Seen in the running editor in both modes on 2026-12-24, by an agent with remote commands.
 - **D6** (question). Pause is the time scale at 0 plus paused voices, so coroutines that wait a frame, the UI, the screen fades and the audio fades continue; see [Pause](#pause).
 - **D7** (question). During Play, the four document types listed under Undo and redo are modified without an entry, while the history comment says commands are refused while suspended. See also [editor-inspector.md](editor-inspector.md).
 - **D8.** Capturing the world for Play writes the initial local transform of the world references of the edit world (`EditorEntityJsonSerializer.SaveWorld`), so the edit world is not "untouched", and it sleeps during the session. A script rebuild captures the world the same way.
