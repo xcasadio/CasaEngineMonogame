@@ -319,13 +319,13 @@ public class ParticleSystemComponent : SceneComponent
             // Inside the render scope of its clock: the particles of the drawn step, placed by the drawn root; the matrix of the
             // instance stays the logic one (ADR-0378).
             extractionStartTimestamp = Stopwatch.GetTimestamp();
-            LastExtractedPacketCount = ParticleRenderPacketExtractor.Extract(_runtimeInstance, snapshot, WorldMatrixWithScale, frame.CameraPosition, ColorTint, drawnColorScale, _renderPackets);
+            LastExtractedPacketCount = ParticleRenderPacketExtractor.Extract(_runtimeInstance, snapshot, WorldMatrixWithScale, frame.CameraPosition, ColorTint, drawnColorScale, _renderPackets, frame.CameraRotation);
         }
         else
         {
             _runtimeInstance.WorldMatrix = WorldMatrixWithScale;
             extractionStartTimestamp = Stopwatch.GetTimestamp();
-            LastExtractedPacketCount = ParticleRenderPacketExtractor.Extract(_runtimeInstance, frame.CameraPosition, ColorTint, ColorScale, _renderPackets);
+            LastExtractedPacketCount = ParticleRenderPacketExtractor.Extract(_runtimeInstance, frame.CameraPosition, ColorTint, ColorScale, _renderPackets, frame.CameraRotation);
         }
 
         LastExtractionCpuMilliseconds = GetElapsedMilliseconds(extractionStartTimestamp);

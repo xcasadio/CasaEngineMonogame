@@ -23,6 +23,12 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
     /// <summary>The rotation of the mesh particles, or null for an emitter that does not use it.</summary>
     internal ParticleMeshMotion MeshMotion { get; }
 
+    /// <summary>The motion of each particle, by slot, or null for an emitter that does not draw its particles along it.</summary>
+    internal ParticleHeading[] Headings { get; }
+
+    // The direction of the emission of the last particle initialized, in the space of the simulation.
+    private Vector3 _emissionDirection;
+
     public FixedParticleEmitterRuntimeModules(ParticleEmitterDefinition definition)
     {
         ArgumentNullException.ThrowIfNull(definition);
@@ -32,6 +38,10 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
             _forces = new ParticleForceField(definition.Simulation.Forces, definition.MaxParticles);
         }
         MeshMotion = ParticleMeshMotion.Create(definition);
+        if (definition.Renderer is { RenderMode: ParticleRenderMode.Mesh, MeshAlignment: ParticleMeshAlignment.Velocity })
+        {
+            Headings = new ParticleHeading[definition.MaxParticles];
+        }
     }
 
     /// <summary>Places what a step reads from the matrix of the emitter; called once before the particles of the step.</summary>
@@ -48,6 +58,34 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
     {
         _forces?.Draw(particleIndex, ref random);
         MeshMotion?.Initialize(particleIndex, in particle, ref random);
+        if (Headings != null)
+        {
+            Headings[particleIndex] = new ParticleHeading { Direction = _emissionDirection };
+            UpdateHeading(particleIndex, in particle, 0f);
+        }
+    }
+
+    /// <summary>Reads how the particle moves from its place, its velocity and its forces at the relative age <paramref name="life"/>.</summary>
+    internal void UpdateHeading(int particleIndex, in Particle particle, float life)
+    {
+        if (Headings == null)
+        {
+            return;
+        }
+
+        Vector3 velocity = particle.Velocity * _definition.Simulation.VelocityOverLifetime.Evaluate(life);
+        if (_forces is { HasMotions: true })
+        {
+            Vector3 motion = _forces.GetMotionVelocity(particleIndex, particle.Position, life);
+            if (particle.Grounded)
+            {
+                motion.Y = 0f;
+            }
+
+            velocity += motion;
+        }
+
+        Headings[particleIndex].Set(velocity);
     }
 
     public void Initialize(Matrix worldMatrix, ref ParticleRandom random, ref Particle particle)
@@ -84,6 +122,7 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
                 ? Vector3.Transform(direction, rotation)
                 : NormalizeOrFallback(Vector3.TransformNormal(direction, worldMatrix), direction);
         }
+        _emissionDirection = direction;
 
         particle.Age = 0.0f;
         particle.Lifetime = MathF.Max(0.0001f, lifetime);
@@ -280,6 +319,7 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
             particle.Velocity = velocity;
         }
 
+        UpdateHeading(particleIndex, in particle, normalizedLifetime);
         if (MeshMotion != null)
         {
             MeshMotion.Turn(particleIndex, elapsedSeconds, previousNormalizedLifetime, normalizedLifetime);

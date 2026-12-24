@@ -101,6 +101,32 @@ internal sealed class ParticleForceField
         return acceleration;
     }
 
+    /// <summary>The velocity the orbits and the radials give a particle at a position and an age: what <see cref="Move"/> adds, per second.</summary>
+    public Vector3 GetMotionVelocity(int particleIndex, Vector3 position, float life)
+    {
+        Vector3 velocity = Vector3.Zero;
+        for (int index = 0; index < _forces.Length; index++)
+        {
+            ref readonly Placed force = ref _forces[index];
+            if (force.Type is not (ParticleForceType.Orbit or ParticleForceType.Radial))
+            {
+                continue;
+            }
+
+            Vector3 offset = GetOffset(index, position);
+            float distance = offset.Length();
+            if (distance > MinimumDistance)
+            {
+                float strength = GetStrength(particleIndex, index, life, life);
+                velocity += force.Type == ParticleForceType.Orbit
+                    ? Vector3.Cross(_axes[index], offset) * MathHelper.ToRadians(strength)
+                    : offset * (strength / distance);
+            }
+        }
+
+        return velocity;
+    }
+
     /// <summary>
     /// The position after the orbits and the radials of a step. The angle and the distance are the strength times the length of the
     /// step times the exact mean of the curve, so they do not depend on the number of steps.

@@ -6,11 +6,13 @@ namespace CasaEngine.Framework.Particles.Rendering;
 
 public static class ParticleRenderPacketExtractor
 {
+    /// <summary>The packets of an instance for a camera at <paramref name="cameraPosition"/> that is not turned.</summary>
     public static int Extract(ParticleRuntimeInstance runtimeInstance, Vector3 cameraPosition, Color colorTint, List<ParticleRenderPacket> destination)
         => Extract(runtimeInstance, cameraPosition, colorTint, Vector3.One, destination);
 
     /// <summary>As <see cref="Extract(ParticleRuntimeInstance, Vector3, Color, List{ParticleRenderPacket})"/>, each packet carrying <paramref name="colorScale"/> times the intensity of its particle (ADR-0397).</summary>
-    internal static int Extract(ParticleRuntimeInstance runtimeInstance, Vector3 cameraPosition, Color colorTint, Vector3 colorScale, List<ParticleRenderPacket> destination)
+    /// <param name="cameraRotation">The orientation of the camera of the view, for the models that face it (ADR-0408); null when it is not turned.</param>
+    internal static int Extract(ParticleRuntimeInstance runtimeInstance, Vector3 cameraPosition, Color colorTint, Vector3 colorScale, List<ParticleRenderPacket> destination, Quaternion? cameraRotation = null)
     {
         ArgumentNullException.ThrowIfNull(runtimeInstance);
         ArgumentNullException.ThrowIfNull(destination);
@@ -19,7 +21,7 @@ public static class ParticleRenderPacketExtractor
         for (int emitterIndex = 0; emitterIndex < runtimeInstance.Emitters.Length; emitterIndex++)
         {
             ParticleEmitterRuntime emitter = runtimeInstance.Emitters[emitterIndex];
-            ExtractEmitter(emitter, emitterIndex, emitter.AliveParticleIndices, emitter.Particles, emitter.MeshStates, runtimeInstance.WorldMatrix, cameraPosition, colorTint, colorScale, runtimeInstance.CameraOffsetOverride, destination);
+            ExtractEmitter(emitter, emitterIndex, emitter.AliveParticleIndices, emitter.Particles, emitter.MeshStates, emitter.Headings, runtimeInstance.WorldMatrix, cameraPosition, cameraRotation ?? Quaternion.Identity, colorTint, colorScale, runtimeInstance.CameraOffsetOverride, destination);
         }
 
         return destination.Count;
@@ -30,7 +32,7 @@ public static class ParticleRenderPacketExtractor
     /// <paramref name="worldMatrix"/> instead of the matrix of the instance, which is not written (ADR-0378). The emitters, their
     /// definitions and the camera offset are the instance's; the packets come out in the same order as <see cref="Extract(ParticleRuntimeInstance, Vector3, Color, List{ParticleRenderPacket})"/>.
     /// </summary>
-    internal static int Extract(ParticleRuntimeInstance runtimeInstance, ParticleRenderSnapshot snapshot, Matrix worldMatrix, Vector3 cameraPosition, Color colorTint, Vector3 colorScale, List<ParticleRenderPacket> destination)
+    internal static int Extract(ParticleRuntimeInstance runtimeInstance, ParticleRenderSnapshot snapshot, Matrix worldMatrix, Vector3 cameraPosition, Color colorTint, Vector3 colorScale, List<ParticleRenderPacket> destination, Quaternion? cameraRotation = null)
     {
         ArgumentNullException.ThrowIfNull(runtimeInstance);
         ArgumentNullException.ThrowIfNull(snapshot);
@@ -40,13 +42,13 @@ public static class ParticleRenderPacketExtractor
         for (int emitterIndex = 0; emitterIndex < runtimeInstance.Emitters.Length; emitterIndex++)
         {
             ParticleEmitterRuntime emitter = runtimeInstance.Emitters[emitterIndex];
-            ExtractEmitter(emitter, emitterIndex, snapshot.AliveParticleIndices(emitterIndex), snapshot.Particles(emitterIndex), snapshot.MeshStates(emitterIndex), worldMatrix, cameraPosition, colorTint, colorScale, runtimeInstance.CameraOffsetOverride, destination);
+            ExtractEmitter(emitter, emitterIndex, snapshot.AliveParticleIndices(emitterIndex), snapshot.Particles(emitterIndex), snapshot.MeshStates(emitterIndex), snapshot.Headings(emitterIndex), worldMatrix, cameraPosition, cameraRotation ?? Quaternion.Identity, colorTint, colorScale, runtimeInstance.CameraOffsetOverride, destination);
         }
 
         return destination.Count;
     }
 
-    private static void ExtractEmitter(ParticleEmitterRuntime emitter, int emitterIndex, ReadOnlySpan<int> aliveParticleIndices, Particle[] particles, ParticleMeshState[] meshStates, Matrix worldMatrix, Vector3 cameraPosition, Color colorTint, Vector3 colorScale, float? cameraOffsetOverride, List<ParticleRenderPacket> destination)
+    private static void ExtractEmitter(ParticleEmitterRuntime emitter, int emitterIndex, ReadOnlySpan<int> aliveParticleIndices, Particle[] particles, ParticleMeshState[] meshStates, ParticleHeading[] headings, Matrix worldMatrix, Vector3 cameraPosition, Quaternion cameraRotation, Color colorTint, Vector3 colorScale, float? cameraOffsetOverride, List<ParticleRenderPacket> destination)
     {
         bool localSpace = emitter.Definition.Simulation.SimulationSpace == ParticleSimulationSpace.Local;
         ParticleRendererModule renderer = emitter.Definition.Renderer;
@@ -75,7 +77,8 @@ public static class ParticleRenderPacketExtractor
             {
                 MeshResources = emitter.MeshResources,
                 MeshOrientation = mesh
-                    ? meshStates != null ? ParticleMeshMotion.GetOrientation(in meshStates[particleIndex], in particle, localSpace, emitterRotation)
+                    ? meshStates != null ? ParticleMeshMotion.GetOrientation(in meshStates[particleIndex], in particle, renderer.MeshAlignment, localSpace, emitterRotation,
+                        headings?[particleIndex].GetWorldDirection(localSpace, worldMatrix) ?? default, cameraRotation)
                     : (localSpace ? Quaternion.Concatenate(ParticleMeshResources.Yaw(particle.MeshYawDegrees), emitterRotation) : particle.WorldMeshOrientation)
                     : default,
                 Position = cameraOffset == 0.0f ? position : MoveTowardCamera(position, cameraDelta, cameraOffset),

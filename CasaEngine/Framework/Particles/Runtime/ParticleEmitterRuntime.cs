@@ -225,6 +225,7 @@ public sealed class ParticleEmitterRuntime
             TrySpawn(out int particleIndex);
             InitializeParticle(particleIndex);
             Particles[particleIndex].Position = position;
+            _modules.UpdateHeading(particleIndex, in Particles[particleIndex], 0f);
         }
         LastEmittedCount += born;
         return born;
@@ -433,6 +434,9 @@ public sealed class ParticleEmitterRuntime
 
     /// <summary>The own rotation of each mesh particle, by slot (ADR-0408), or null for an emitter that does not use it.</summary>
     internal ParticleMeshState[] MeshStates => _modules.MeshMotion?.States;
+
+    /// <summary>How each particle moves, by slot, or null for an emitter that does not draw its particles along their motion.</summary>
+    internal ParticleHeading[] Headings => _modules.Headings;
 
     public void UpdateBounds(Matrix worldMatrix) => UpdateBounds(worldMatrix, null);
 
@@ -818,6 +822,11 @@ public sealed class ParticleEmitterRuntime
     {
         ref Particle particle = ref Particles[particleIndex];
         _modules.Initialize(WorldMatrix, WorldEmissionRotation, WorldInitialVelocityRotation, ref _random, ref particle);
+        if (Headings != null)
+        {
+            // Its orbits and radial forces give the motion of a particle from its birth: their centres must be in place.
+            _modules.BeginStep(WorldMatrix, WorldEmissionRotation);
+        }
         _modules.DrawParallelState(particleIndex, in particle, ref _random);
         if (_stepsPerSecond > 0)
         {

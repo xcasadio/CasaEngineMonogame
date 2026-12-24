@@ -2,6 +2,7 @@ using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Particles.Rendering;
 using CasaEngine.Framework.Particles.Runtime;
+using CasaEngine.Framework.Rendering;
 using Microsoft.Xna.Framework;
 using Xunit;
 
@@ -45,10 +46,12 @@ public sealed class ParticleMeshRotationTests
     }
 
     /// <summary>The orientation the particle is drawn with, as the extraction composes it.</summary>
-    internal static Quaternion Drawn(ParticleEmitterRuntime runtime, int index = 0)
+    internal static Quaternion Drawn(ParticleEmitterRuntime runtime, int index = 0, Quaternion? camera = null)
     {
         bool local = runtime.Definition.Simulation.SimulationSpace == ParticleSimulationSpace.Local;
-        return ParticleMeshMotion.GetOrientation(in runtime.MeshStates[index], in runtime.GetParticle(index), local, ParticleMeshResources.EmitterOrientation(runtime.WorldMatrix));
+        return ParticleMeshMotion.GetOrientation(in runtime.MeshStates[index], in runtime.GetParticle(index), runtime.Definition.Renderer.MeshAlignment, local,
+            ParticleMeshResources.EmitterOrientation(runtime.WorldMatrix), runtime.Headings?[index].GetWorldDirection(local, runtime.WorldMatrix) ?? default,
+            camera ?? Quaternion.Identity);
     }
 
     internal static void Same(Quaternion expected, Quaternion actual, float tolerance = 1e-4f)
@@ -243,12 +246,126 @@ public sealed class ParticleMeshRotationTests
         Assert.Equal(2, contacts);
     }
 
+    private static Vector3 Front(ParticleEmitterRuntime runtime) => Vector3.Transform(Vector3.Forward, Drawn(runtime));
+
+    private static void Near(Vector3 expected, Vector3 actual, float tolerance = 1e-3f)
+        => Assert.True(Vector3.Distance(expected, actual) < tolerance, $"expected {expected}, got {actual}");
+
+    [Theory]
+    [CombinatorialCadences]
+    public void AlongTheVelocity_TheFrontIsTangentToAnOrbit_FromTheBirth(int cadence, bool stepped, ParticleSimulationSpace space)
+    {
+        ParticleEmitterDefinition definition = Definition(space);
+        definition.Renderer.MeshAlignment = ParticleMeshAlignment.Velocity;
+        definition.Shape.ShapeType = ParticleShapeType.Circle;
+        definition.Shape.EmitFromShell = true;
+        definition.Shape.RotationDegrees = new Vector3(90, 0, 0);
+        definition.Simulation.Forces.Add(new ParticleForce { Type = ParticleForceType.Orbit, Strength = FloatRange.Constant(200f) });
+        var center = new Vector3(5, 1, -2);
+        ParticleEmitterRuntime runtime = Born(definition, Matrix.CreateRotationY(1f) * Matrix.CreateTranslation(center));
+        for (int step = 0; step <= cadence; step++)
+        {
+            Vector3 place = runtime.GetParticle(0).Position;
+            Vector3 offset = space == ParticleSimulationSpace.Local ? Vector3.TransformNormal(place, runtime.WorldMatrix) : place - center;
+            Near(Vector3.Normalize(Vector3.Cross(Vector3.Up, offset)), Front(runtime));
+            Near(Vector3.Up, Vector3.Transform(Vector3.Up, Drawn(runtime)));
+            Advance(runtime, cadence, stepped);
+        }
+    }
+
+    [Fact]
+    public void AlongTheVelocity_TheRadialForceCounts_AndAStoppedParticleKeepsItsLastDirection()
+    {
+        ParticleEmitterDefinition definition = Definition();
+        definition.Renderer.MeshAlignment = ParticleMeshAlignment.Velocity;
+        definition.Initial.VelocityAdd = Constant(0, 0, 3);
+        definition.Simulation.VelocityOverLifetime = FloatCurve.FadeOut();
+        ParticleEmitterRuntime runtime = Born(definition);
+        Near(Vector3.UnitZ, Front(runtime));
+        // The curve is at 0 from the half of the life: the particle stops there.
+        definition.Simulation.VelocityOverLifetime = new FloatCurve();
+        definition.Simulation.VelocityOverLifetime.AddKey(0.5f, 0f);
+        runtime.Step(10);
+        Assert.Equal(Vector3.Zero, runtime.Headings[0].Velocity);
+        Near(Vector3.UnitZ, Front(runtime));
+
+        definition = Definition();
+        definition.Renderer.MeshAlignment = ParticleMeshAlignment.Velocity;
+        definition.Simulation.Forces.Add(new ParticleForce { Type = ParticleForceType.Radial, Center = new Vector3(-1, 0, 0) });
+        runtime = Born(definition);
+        Near(Vector3.UnitX, Front(runtime));
+        Near(Vector3.UnitX, runtime.Headings[0].Velocity);
+    }
+
+    [Theory]
+    [InlineData(1f)]
+    [InlineData(-1f)]
+    public void AlongTheVelocity_StraightUpOrDown_TheOrientationIsDefined(float side)
+    {
+        ParticleEmitterDefinition definition = Definition();
+        definition.Renderer.MeshAlignment = ParticleMeshAlignment.Velocity;
+        definition.Initial.VelocityAdd = Constant(0, side, 0);
+        ParticleEmitterRuntime runtime = Born(definition);
+        runtime.Step(30);
+        Quaternion drawn = Drawn(runtime);
+        Assert.Equal(1f, drawn.Length(), 1e-4f);
+        Near(new Vector3(0, side, 0), Front(runtime));
+        Near(Vector3.UnitX, Vector3.Transform(Vector3.UnitX, drawn));
+    }
+
+    [Fact]
+    public void WithoutAnySpeed_TheDirectionOfTheEmission_IsUsed()
+    {
+        ParticleEmitterDefinition definition = Definition();
+        definition.Renderer.MeshAlignment = ParticleMeshAlignment.Velocity;
+        definition.Shape.RotationDegrees = new Vector3(90, 0, 0);
+        Near(Vector3.UnitZ, Front(Born(definition)));
+        Near(Vector3.UnitX, Front(Born(definition, Matrix.CreateRotationY(MathHelper.PiOver2))));
+    }
+
+    [Fact]
+    public void AChildOfAnEvent_MovesFromThePlaceOfTheEvent()
+    {
+        ParticleEmitterDefinition definition = Definition();
+        definition.Renderer.MeshAlignment = ParticleMeshAlignment.Velocity;
+        definition.Simulation.Forces.Add(new ParticleForce { Type = ParticleForceType.Orbit, Strength = FloatRange.Constant(90f) });
+        var runtime = new ParticleEmitterRuntime(definition);
+        Assert.Equal(1, runtime.EmitAtEvent(new Vector3(2, 0, 0), 1));
+        Near(new Vector3(0, 0, -1), Front(runtime));
+    }
+
+    [Fact]
+    public void TheOwnRotation_IsInTheAxesOfTheAlignment_AndEachViewHasItsCamera()
+    {
+        ParticleEmitterDefinition definition = Definition();
+        definition.Renderer.MeshAlignment = ParticleMeshAlignment.CameraPlane;
+        definition.Initial.MeshAngularVelocity = Constant(0, 0, 90);
+        ParticleEmitterRuntime runtime = Born(definition, Matrix.CreateRotationX(1f));
+        for (int step = 0; step < 30; step++)
+        {
+            runtime.Step(30);
+        }
+
+        foreach (Vector3 eye in new[] { new Vector3(0, 0, 5), new Vector3(5, 3, 1) })
+        {
+            Matrix view = Matrix.CreateLookAt(eye, Vector3.Zero, Vector3.Up);
+            Quaternion camera = new RenderFrame(view, Matrix.Identity, eye, default).CameraRotation;
+            Quaternion drawn = Drawn(runtime, camera: camera);
+            // The back of the model faces the camera; a quarter of a turn about that line puts its top on the left of the view.
+            Near(Vector3.UnitZ, Vector3.TransformNormal(Vector3.Transform(Vector3.UnitZ, drawn), view));
+            Near(-Vector3.UnitX, Vector3.TransformNormal(Vector3.Transform(Vector3.UnitY, drawn), view));
+        }
+    }
+
     [Fact]
     public void ASnapshot_KeepsTheRotationOfItsStep()
     {
         ParticleEffectAsset asset = new();
         asset.Emitters.Add(Definition());
         asset.Emitters[0].Initial.MeshAngularVelocity = Constant(90, 0, 0);
+        asset.Emitters[0].Renderer.MeshAlignment = ParticleMeshAlignment.Velocity;
+        asset.Emitters[0].Simulation.Gravity = Vector3.One;
+        asset.Emitters[0].Simulation.GravityScale = 1f;
         asset.Emitters.Add(new ParticleEmitterDefinition());
         var instance = new ParticleRuntimeInstance(asset);
         instance.Emitters[0].Emit(1);
@@ -256,10 +373,14 @@ public sealed class ParticleMeshRotationTests
         var snapshot = new ParticleRenderSnapshot(instance);
         snapshot.Capture(instance);
         Quaternion kept = instance.Emitters[0].MeshStates[0].Spin;
+        Vector3 velocity = instance.Emitters[0].Headings[0].Velocity;
         instance.Emitters[0].Step(30);
         Assert.Equal(kept, snapshot.MeshStates(0)[0].Spin);
         Assert.NotEqual(kept, instance.Emitters[0].MeshStates[0].Spin);
+        Assert.Equal(velocity, snapshot.Headings(0)[0].Velocity);
+        Assert.NotEqual(velocity, instance.Emitters[0].Headings[0].Velocity);
         Assert.Null(snapshot.MeshStates(1));
+        Assert.Null(snapshot.Headings(1));
     }
 
     [Fact]
@@ -270,6 +391,8 @@ public sealed class ParticleMeshRotationTests
         definition.Initial.MeshAngularVelocity = new Vector3Range(new Vector3(-90), new Vector3(90));
         definition.Simulation.MeshAngularDamping = 0.1f;
         definition.Simulation.MeshAngularVelocityOverLifetime = FloatCurve.EaseOut();
+        definition.Renderer.MeshAlignment = ParticleMeshAlignment.Velocity;
+        definition.Simulation.Forces.Add(new ParticleForce { Type = ParticleForceType.Orbit, Strength = new FloatRange(10f, 90f) });
         var runtime = new ParticleEmitterRuntime(definition);
         runtime.Emit(256);
         runtime.Step(60);

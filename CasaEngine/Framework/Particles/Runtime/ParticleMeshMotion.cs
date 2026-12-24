@@ -86,6 +86,30 @@ internal sealed class ParticleMeshMotion
 
     /// <summary>The orientation a model is drawn with: its own rotation, then the orientation it is based on.</summary>
     /// <param name="emitterRotation">The current orientation of the emitter, read in Local space only.</param>
-    public static Quaternion GetOrientation(in ParticleMeshState state, in Particle particle, bool localSpace, Quaternion emitterRotation)
-        => Quaternion.Concatenate(state.Spin, localSpace ? emitterRotation : particle.WorldMeshOrientation);
+    /// <param name="direction">The direction of the motion in world space, read for <see cref="ParticleMeshAlignment.Velocity"/> only.</param>
+    /// <param name="cameraRotation">The orientation of the camera of the view, read for <see cref="ParticleMeshAlignment.CameraPlane"/> only.</param>
+    public static Quaternion GetOrientation(in ParticleMeshState state, in Particle particle, ParticleMeshAlignment alignment, bool localSpace,
+        Quaternion emitterRotation, Vector3 direction, Quaternion cameraRotation)
+        => Quaternion.Concatenate(state.Spin, alignment switch
+        {
+            ParticleMeshAlignment.Velocity => LookAlong(direction),
+            ParticleMeshAlignment.CameraPlane => cameraRotation,
+            _ => localSpace ? emitterRotation : particle.WorldMeshOrientation,
+        });
+
+    /// <summary>
+    /// The orientation whose front (-Z) is <paramref name="direction"/>, a vector of length 1, and whose top is as close to world Y
+    /// as it can be. Straight up or down, its right side is world X.
+    /// </summary>
+    internal static Quaternion LookAlong(Vector3 direction)
+    {
+        var right = new Vector3(-direction.Z, 0f, direction.X);
+        float length = right.Length();
+        right = length > 1e-5f ? right / length : Vector3.UnitX;
+        Matrix basis = Matrix.Identity;
+        basis.Right = right;
+        basis.Up = Vector3.Normalize(Vector3.Cross(right, direction));
+        basis.Backward = Vector3.Cross(right, basis.Up);
+        return Quaternion.CreateFromRotationMatrix(basis);
+    }
 }
