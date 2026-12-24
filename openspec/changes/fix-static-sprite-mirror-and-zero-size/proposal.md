@@ -34,4 +34,4 @@ Hors périmètre (relevé, non corrigé) : corps des sprites animés, des tuiles
 - ADR: ADR-0447.
 - Screenshots: aucune.
 - Examples: aucun.
-- Documentation validation: `check_docs_fast.py --strict`, `openspec validate --all`.
+- Documentation validation: `openspec validate --all`, contrôle des liens et des index.

@@ -28,6 +28,20 @@ Un sprite vidéo dont `Scale.X * Scale.Y` est négatif SHALL être dessiné.
 - **WHEN** un sprite vidéo porte une échelle X négative
 - **THEN** son image est visible, en miroir
 
+### Requirement: Corps d'un sprite sous un parent en miroir
+Sous un parent en miroir, le corps d'un sprite statique, ou des volumes à la racine d'un sprite animé, SHALL tourner comme la matrice de dessin.
+
+#### Scenario: Sprite tourné sous un parent en miroir
+- **WHEN** un sprite tourné est l'enfant d'un parent à échelle X négative
+- **THEN** son corps est le long de son image, volume avec ou sans rotation propre
+
+### Requirement: Corps statique créé en retard
+Un corps de sprite statique créé après une taille nulle SHALL suivre ensuite l'échelle locale, sans allocation quand rien ne change.
+
+#### Scenario: Croissance depuis zéro
+- **WHEN** l'échelle passe de 0 à 0,1 puis à 1
+- **THEN** le corps a la taille du volume à l'échelle 1
+
 ### Requirement: Partie tournée en miroir
 L'image d'une animation composée sous un seul miroir SHALL être l'image en miroir de l'image ordinaire, parties tournées comprises.
 

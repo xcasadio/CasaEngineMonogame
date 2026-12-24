@@ -8,6 +8,8 @@ Défauts voisins de `fix-static-sprite-mirror-and-zero-size`, relevés à la lec
 4. Un `VideoSpriteComponent` en miroir ne serait pas dessiné (à prouver).
 5. La rotation d'une partie d'animation composée en miroir ne serait pas inversée (à prouver ; données existantes à examiner avant de corriger).
 
+La relecture de la première branche ajoute : le corps d'un sprite tourné sous un parent en miroir tourne à l'envers de l'image ; un corps statique créé en retard reste à la taille d'alors ; une boîte tournée créée sous un parent à échelle nulle reste mal dimensionnée ; des tests manquent.
+
 ## What Changes
 
 - Sprite animé et composant de collision : la taille d'un corps est la valeur absolue de l'échelle, les fixtures sont mises en miroir comme l'image, et il n'y a pas de corps tant que la taille est nulle.
@@ -25,7 +27,7 @@ Défauts voisins de `fix-static-sprite-mirror-and-zero-size`, relevés à la lec
 
 ## Impact
 
-`ColliderFixture` (méthode interne ajoutée), `AnimatedSpriteComponent`, `PhysicsBaseComponent`, `TileMapComponent`, `VideoSpriteComponent`. Aucune API publique ni aucun format changé. Effet sur les jeux : sous un parent en miroir, les volumes d'un sprite animé décalés par rapport à la racine passent du côté de l'image.
+`ColliderFixture` (méthode interne ajoutée), `AnimatedSpriteComponent`, `StaticSpriteComponent`, `SpriteCollisionHelper`, `PhysicsBaseComponent`, `TileMapComponent`, `VideoSpriteComponent`. Aucune API publique ni aucun format changé. Effet sur les jeux : sous un parent en miroir, les volumes d'un sprite animé décalés par rapport à la racine passent du côté de l'image.
 
 ## Documentation Impact
 
@@ -36,4 +38,4 @@ Défauts voisins de `fix-static-sprite-mirror-and-zero-size`, relevés à la lec
 - ADR: ADR-0448.
 - Screenshots: aucune.
 - Examples: aucun.
-- Documentation validation: `check_docs_fast.py --strict`, `openspec validate --all`.
+- Documentation validation: `openspec validate --all`, contrôle des liens et des index.

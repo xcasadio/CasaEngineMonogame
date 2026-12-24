@@ -129,6 +129,7 @@ The editor saves `VideoSpriteComponent` (`EditorEntityJsonSerializer.SaveVideoSp
 
 ## Limitations
 
+- A film with a negative X or Y scale is drawn mirrored, visible from both sides ([ADR-0448](../decisions/0448-bodies-and-images-under-a-mirror-or-no-size.md)).
 - The component does not call `base.Draw`: its child scene components are not drawn. See [the review of the world and entities](../audits/retrodoc-review-world-and-entities.md) (D10).
 - The container reader has bounds gaps (D1 and D2): `MdecVideoAsset.Read` reads the 32-byte header with one `Stream.Read`, so a stream that returns it in two parts is refused with a "file too short" message; and frame counts, frame lengths and durations above the `int` or `long` range are converted without a check. These need multi-gigabyte files or an absurd duration. See [the review](../audits/retrodoc-review-video-guide.md) (D1, D2).
 - `InitializeWithWorld` sets `IsVisible` to false, and the editor save writes `is_visible: false` for an invisible entity. Whether the editor initialises its edited entities this way, so that a saved `.world` gains that key, was not observed. See [the review](../audits/retrodoc-review-video-guide.md) (D4, open question).
