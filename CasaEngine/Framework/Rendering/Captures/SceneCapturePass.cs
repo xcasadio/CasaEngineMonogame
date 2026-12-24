@@ -51,8 +51,11 @@ internal sealed class SceneCapturePass
         {
             if (renderers[i] is IIsolatedSubmissions isolation)
             {
-                _renderers.Add(renderers[i]);
                 _isolations.Add(isolation);
+                if (isolation.DrawsIsolatedSubmissions)
+                {
+                    _renderers.Add(renderers[i]);
+                }
             }
         }
     }

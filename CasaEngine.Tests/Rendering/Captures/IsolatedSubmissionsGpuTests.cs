@@ -13,7 +13,7 @@ using Xunit;
 namespace CasaEngine.Tests.Rendering.Captures;
 
 /// <summary>
-/// The four renderers a capture draws with keep the submissions pending for the views out of an isolated pass and give them back
+/// The four renderers a capture draws with, and the one of the debug lines, keep the submissions pending for the views out of an isolated pass and give them back
 /// (ADR-0413). The pending batch of each family overlaps itself, so that its image also tells its order.
 /// </summary>
 [Collection(GpuDeviceCollection.Name)]
@@ -28,6 +28,7 @@ public sealed class IsolatedSubmissionsGpuTests
         Skinned,
         Sprite,
         Particle,
+        Line,
     }
 
     [GpuTheory]
@@ -35,6 +36,7 @@ public sealed class IsolatedSubmissionsGpuTests
     [InlineData(Family.Skinned)]
     [InlineData(Family.Sprite)]
     [InlineData(Family.Particle)]
+    [InlineData(Family.Line)]
     public void AnIsolatedPass_DrawsItsOwnSubmissionsOnly_AndThePendingOnesComeBackUntouched(Family family)
     {
         GpuDeviceHost.Instance.Invoke(() =>
@@ -71,6 +73,7 @@ public sealed class IsolatedSubmissionsGpuTests
     [InlineData(Family.Skinned)]
     [InlineData(Family.Sprite)]
     [InlineData(Family.Particle)]
+    [InlineData(Family.Line)]
     public void AnIsolatedPassThatNeverFlushes_LeavesNothingBehind(Family family)
     {
         GpuDeviceHost.Instance.Invoke(() =>
@@ -107,6 +110,7 @@ public sealed class IsolatedSubmissionsGpuTests
     [InlineData(Family.Skinned)]
     [InlineData(Family.Sprite)]
     [InlineData(Family.Particle)]
+    [InlineData(Family.Line)]
     public void Isolating_AllocatesNothing_AndCannotBeNested(Family family)
     {
         GpuDeviceHost.Instance.Invoke(() =>
@@ -155,6 +159,7 @@ public sealed class IsolatedSubmissionsGpuTests
                 Family.Static => scene.Static,
                 Family.Skinned => scene.Skinned,
                 Family.Sprite => scene.Sprites,
+                Family.Line => scene.Lines,
                 _ => scene.Particles,
             };
         }
@@ -200,6 +205,11 @@ public sealed class IsolatedSubmissionsGpuTests
                 case Family.Sprite:
                     _scene.Sprites.DrawSprite(_sprite, new Vector2(x - 3f, y + 3f), 0f, Vector2.One, first ? Color.Red : Color.Lime, 0f,
                         SpriteEffects.None);
+                    break;
+                case Family.Line:
+                    // A horizontal line, crossed by a vertical one submitted after it.
+                    _scene.Lines.AddLine(new Vector3(x - 3f, 0.5f, 0f), new Vector3(x + 3f, 0.5f, 0f), first ? Color.Red : Color.Lime);
+                    _scene.Lines.AddLine(new Vector3(x + 0.5f, -3f, 0f), new Vector3(x + 0.5f, 3f, 0f), first ? Color.Red : Color.Lime);
                     break;
                 default:
                     if (first)

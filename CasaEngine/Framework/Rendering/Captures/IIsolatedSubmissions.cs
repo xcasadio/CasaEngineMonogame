@@ -7,6 +7,9 @@ namespace CasaEngine.Framework.Rendering.Captures;
 /// </summary>
 internal interface IIsolatedSubmissions
 {
+    /// <summary>False for a renderer whose isolated submissions are dropped instead of drawn into the image.</summary>
+    bool DrawsIsolatedSubmissions => true;
+
     /// <summary>Sets the pending submissions aside and starts with empty queues. Cannot be nested.</summary>
     void BeginIsolatedSubmissions();
 

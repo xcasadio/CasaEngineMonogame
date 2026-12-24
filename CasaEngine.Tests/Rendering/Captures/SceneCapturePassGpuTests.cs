@@ -263,6 +263,27 @@ public sealed class SceneCapturePassGpuTests
     }
 
     [GpuFact]
+    public void TheDebugLinesOfACapturedEntity_AreNeitherInTheImageNorInTheViews()
+    {
+        Run(rig =>
+        {
+            Entity ground = rig.Add("Ground", Color.Lime, Vector3.Zero, side: 8f);
+            var debug = new SubmittingComponent
+            {
+                OnDraw = () => rig.Scene.Lines.AddLine(new Vector3(-16f, 1f, 0.5f), new Vector3(16f, 1f, 0.5f), Color.Red),
+            };
+            var entity = new Entity { Name = "Debug", RootComponent = debug };
+            rig.Scene.Harness.AddToWorld(entity);
+            rig.Scene.Lines.AddLine(new Vector3(-16f, 4.5f, 0f), new Vector3(16f, 4.5f, 0f), Color.Yellow);
+
+            Color[] pixels = rig.CaptureColor(rig.TopDown(ground, entity));
+
+            Assert.All(pixels, pixel => Assert.True(pixel == Color.Lime || pixel == Color.Black, $"unexpected {pixel}"));
+            Assert.Equal(1, rig.Scene.Lines.PendingLineCount);
+        });
+    }
+
+    [GpuFact]
     public void ALinearCapture_HoldsLinearLight_AboveOneToo()
     {
         Run(rig =>
@@ -387,7 +408,7 @@ public sealed class SceneCapturePassGpuTests
         {
             Scene = new CaptureTestScene();
             _spriteBatch = new SpriteBatch(Scene.Device);
-            Pass = new SceneCapturePass(Scene.Device, [Scene.Static, Scene.Skinned, Scene.Sprites, Scene.Particles], _spriteBatch, Scene.Texture(Color.White));
+            Pass = new SceneCapturePass(Scene.Device, [Scene.Static, Scene.Skinned, Scene.Sprites, Scene.Particles, Scene.Lines], _spriteBatch, Scene.Texture(Color.White));
             View = new RenderView(World, null, null);
         }
 
