@@ -7,7 +7,7 @@ Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠�
 - [x] ✅ 1.1 Volumes des sprites animés à échelle négative ou nulle. Validation : tests rouges avant (6 cas, puis l'animation en pause).
 - [x] ✅ 1.2 Composants de collision à échelle négative ou nulle. Validation : 7 tests rouges avant.
 - [x] ✅ 1.3 Corps des tuiles à échelle nulle. Validation : 3 tests rouges avant.
-- [ ] ⏳ 1.4 Sprite vidéo en miroir.
+- [x] ✅ 1.4 Sprite vidéo en miroir. Validation : 2 tests graphiques rouges avant.
 - [ ] ⏳ 1.5 Rotation des parties d'une animation composée en miroir.
 - [ ] ⏳ 1.6 ADR-0448 et documentation.
 - [ ] ⏳ 1.7 Compilations et tests ciblés.
