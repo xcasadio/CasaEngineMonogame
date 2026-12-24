@@ -762,6 +762,91 @@ internal static class CutsceneActionCoroutineFactory
                     break;
                 }
 
+            case AnimateTransformCutsceneActionData animateTransformAction:
+                {
+                    if (!TryStartAnimateTransform(animateTransformAction, world, owner, out CutsceneTransformAnimation animation, out string animateFailure))
+                    {
+                        FailPlay(owner, animateFailure, playToken);
+                        yield break;
+                    }
+
+                    // Followed on the play clock, like MoveBy, from the value of the instant 0 to the last key (ADR-0405 D4). A
+                    // stopped play leaves the entity where it is, unless the action gives its pose back: the director then does it
+                    // at the end of the play, as the coroutine of a stopped play is disposed only at the next step (D5).
+                    bool animateRestores = animateTransformAction.AtEnd == AnimateTransformEnd.Restore;
+                    owner.AttachForRendering(animation.Root);
+                    if (animateRestores)
+                    {
+                        owner.AddRestoredAnimation(animation);
+                    }
+
+                    try
+                    {
+                        double animateSeconds = animateTransformAction.DurationSeconds;
+                        double animateStart = owner.PlayElapsedSeconds;
+                        long animateStartStep = owner.PlayElapsedFrames;
+                        int animateSteps = owner.IsManualClock && animateSeconds > 0d ? owner.StepsFor(animateSeconds) : 0;
+                        if (animateSteps > 0)
+                        {
+                            animation.PoseAtStep(0, owner.StepsPerSecond);
+                        }
+                        else if (animateSeconds > 0d)
+                        {
+                            animation.PoseAt(0d);
+                        }
+
+                        while (animateSeconds > 0d)
+                        {
+                            yield return null;
+                            if (owner.IsPlayAborted(playToken))
+                            {
+                                // The clock of a failed play no longer moves: the action would never end, nor the play with it.
+                                yield break;
+                            }
+
+                            if (owner.IsManualClock)
+                            {
+                                int animateStep = (int)(owner.PlayElapsedFrames - animateStartStep);
+                                if (animateStep >= animateSteps)
+                                {
+                                    break;
+                                }
+
+                                animation.PoseAtStep(animateStep, owner.StepsPerSecond);
+                            }
+                            else
+                            {
+                                double animateElapsed = owner.PlayElapsedSeconds - animateStart;
+                                if (animateElapsed >= animateSeconds)
+                                {
+                                    break;
+                                }
+
+                                animation.PoseAt(animateElapsed);
+                            }
+                        }
+
+                        // The exact last keys, never what an interpolation lands on.
+                        animation.PoseLastKeys();
+                        ResetIfPlacement(owner, animation.Root, (float)animateSeconds);
+                        if (animateRestores)
+                        {
+                            // The last keys are drawn on their step; the start pose comes back on the next one, as a cut.
+                            yield return null;
+                        }
+                    }
+                    finally
+                    {
+                        // Also when another branch failed. False when the end of the play already gave the pose back.
+                        if (animateRestores && owner.RemoveRestoredAnimation(animation))
+                        {
+                            RestoreAnimatedTransform(owner, animation);
+                        }
+                    }
+
+                    break;
+                }
+
             case RestoreTransformCutsceneActionData restoreAction:
                 {
                     if (!TryStartRestoreTransform(restoreAction, world, owner, out SceneComponent restoreRoot, out Vector3 restoreFromPosition, out Quaternion restoreFromOrientation, out Vector3 restoreToPosition, out Quaternion restoreToOrientation, out string restoreFailure))
@@ -2691,6 +2776,42 @@ internal static class CutsceneActionCoroutineFactory
         turnRadians = MathHelper.ToRadians(action.TurnDegrees);
         failure = null;
         return true;
+    }
+
+    /// <summary>Checks the entity of an AnimateTransform like that of a MoveBy, then reads its start pose. A failure leaves the pose as it is.</summary>
+    private static bool TryStartAnimateTransform(AnimateTransformCutsceneActionData action, World world, CutsceneDirector owner, out CutsceneTransformAnimation animation, out string failure)
+    {
+        animation = null;
+        Entity entity = ResolveEntity(world, owner, action.EntityName);
+        if (entity == null)
+        {
+            failure = $"AnimateTransform: entity '{action.EntityName}' was not found in the world.";
+            return false;
+        }
+
+        if (entity.RootComponent == null)
+        {
+            failure = $"AnimateTransform: entity '{action.EntityName}' has no root component to move.";
+            return false;
+        }
+
+        string driver = GetTransformDriverReason(entity);
+        if (driver != null)
+        {
+            failure = $"AnimateTransform: entity '{action.EntityName}' cannot be moved, {driver}.";
+            return false;
+        }
+
+        return CutsceneTransformAnimation.TryCreate(action, world, entity, owner, out animation, out failure);
+    }
+
+    /// <summary>Gives the start pose of an AnimateTransform back, drawn as a cut (ADR-0405 D5).</summary>
+    internal static void RestoreAnimatedTransform(CutsceneDirector owner, CutsceneTransformAnimation animation)
+    {
+        if (animation.Restore())
+        {
+            ResetIfPlacement(owner, animation.Root, 0f);
+        }
     }
 
     /// <summary>

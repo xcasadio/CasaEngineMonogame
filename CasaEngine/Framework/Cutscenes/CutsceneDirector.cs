@@ -68,6 +68,9 @@ public sealed class CutsceneDirector
     private readonly List<CutsceneSteppedScreenFade> _steppedScreenFades = new(4);
     private bool _effectPhaseDone = true;
 
+    // The AnimateTransform actions in progress that give their start pose back, however the play ends (ADR-0405 D5).
+    private readonly List<CutsceneTransformAnimation> _restoredAnimations = new(4);
+
     // The named sounds of the play in progress, which end with it (ADR-0419).
     private readonly CutsceneHeldSounds _heldSounds;
 
@@ -873,6 +876,7 @@ public sealed class CutsceneDirector
         StopPlayEffects(state);
         ReleaseGroupTints(state);
         FinishSteppedScreenFades();
+        RestoreAnimatedTransforms();
         _heldSounds.StopAll(letFadesFinish: state == CutsceneRuntimeState.Completed);
         _roleBindings.Clear();
         _playParameters.Clear();
@@ -1406,6 +1410,24 @@ public sealed class CutsceneDirector
         }
 
         _steppedScreenFades.Clear();
+    }
+
+    /// <summary>Remembers an AnimateTransform that gives its start pose back: the end of its play does it if the action did not.</summary>
+    internal void AddRestoredAnimation(CutsceneTransformAnimation animation) => _restoredAnimations.Add(animation);
+
+    /// <summary>Forgets an AnimateTransform that is over. False when the end of its play already restored it.</summary>
+    internal bool RemoveRestoredAnimation(CutsceneTransformAnimation animation) => _restoredAnimations.Remove(animation);
+
+    // Before a replacing play reads or poses anything. The last one started goes first, so that of two actions on the same
+    // property the pose the first one found is the one that stays.
+    private void RestoreAnimatedTransforms()
+    {
+        for (int index = _restoredAnimations.Count - 1; index >= 0; index--)
+        {
+            CutsceneActionCoroutineFactory.RestoreAnimatedTransform(this, _restoredAnimations[index]);
+        }
+
+        _restoredAnimations.Clear();
     }
 
     // The tints of the play that ends. The last step of a completed play on a render clock is still to be drawn: its tints wait
