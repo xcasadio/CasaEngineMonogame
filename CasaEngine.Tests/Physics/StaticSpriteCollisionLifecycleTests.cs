@@ -1342,4 +1342,44 @@ public class StaticSpriteCollisionLifecycleTests
 
         Assert.Equal(2, rig.Physics.CollisionObjectCount);
     }
+
+    [Theory]
+    [InlineData(-1f, 1f, 0f)]
+    [InlineData(1f, -1f, 0f)]
+    [InlineData(-1f, 1f, 30f)]
+    [InlineData(1f, -1f, 30f)]
+    public void ATurnedSpriteUnderAMirroringParent_HasItsBodyAlongThePicture(float x, float y, float volumeDegrees)
+    {
+        var assets = OneVolume(volumeDegrees);
+        using var rig = new Rig(assets);
+        var sprite = new StaticSpriteComponent { SpriteAssetId = assets.SpriteId };
+        sprite.LocalOrientation = Microsoft.Xna.Framework.Quaternion.CreateFromAxisAngle(Microsoft.Xna.Framework.Vector3.UnitZ, 0.5f);
+        var parent = new Entity
+        {
+            RootComponent = new TestSceneComponent { LocalScale = new Microsoft.Xna.Framework.Vector3(x, y, 1f) },
+        };
+        parent.AddChild(new Entity { RootComponent = sprite });
+        EditorWorldEditingService.AddEntityReference(rig.World, new EntityReference { AssetId = Guid.Empty, Entity = parent });
+        sprite.Update(0f);
+
+        var body = GetBody(rig, sprite).Item1;
+
+        // The volume turns clockwise on the image.
+        var (sin, cos) = MathF.SinCos(Microsoft.Xna.Framework.MathHelper.ToRadians(volumeDegrees));
+        var drawn = sprite.WorldMatrixWithScale;
+        AssertParallel(body.WorldTransform.Right,
+            Microsoft.Xna.Framework.Vector3.TransformNormal(new Microsoft.Xna.Framework.Vector3(cos, -sin, 0f), drawn));
+        AssertParallel(body.WorldTransform.Up,
+            Microsoft.Xna.Framework.Vector3.TransformNormal(new Microsoft.Xna.Framework.Vector3(sin, cos, 0f), drawn));
+    }
+
+    // One volume of 10 by 4.
+    private static SpriteAssets OneVolume(float degrees)
+    {
+        var assets = new SpriteAssets();
+        assets.Data.CollisionShapes.RemoveAt(1);
+        assets.Data.CollisionShapes[0].Shape = new ShapeRectangle(10f, 4f);
+        assets.Data.CollisionShapes[0].Rotation = degrees;
+        return assets;
+    }
 }

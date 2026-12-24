@@ -740,7 +740,10 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     private void PlaceBody(PhysicsBody collisionObject, Collision2d collision2d)
     {
         var drawnWorld = WorldMatrixWithScale;
-        SpriteCollisionHelper.UpdateBodyTransformation(in drawnWorld, Orientation,
+        var orientation = SpriteCollisionHelper.TryGetMirroredParentOrientation(this, in drawnWorld, 1f, 1f, out var mirrored)
+            ? Quaternion.CreateFromRotationMatrix(mirrored)
+            : Orientation;
+        SpriteCollisionHelper.UpdateBodyTransformation(in drawnWorld, orientation,
             collisionObject, collision2d, _spriteData.Origin);
     }
 

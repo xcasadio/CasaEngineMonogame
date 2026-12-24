@@ -876,4 +876,75 @@ public class AnimatedSpriteCollisionTimelineTests
 
         public override TestSceneComponent Clone() => new(this);
     }
+
+
+    [Theory]
+    [InlineData("root")]
+    [InlineData("child")]
+    [InlineData("parentEntity")]
+    public void AMirroredAnimatedSprite_HasItsVolumeOnTheSideOfItsImage(string where)
+    {
+        using var rig = new ActivityRig();
+        using var physics = new PhysicsWorld(useExternalViewManagement: true);
+        var animation = new Animation2dData();
+        animation.CollisionKeyframes.Add(BuildKeyframe(0f,
+            new ColliderFixture(new Box()) { LocalPosition = new Vector3(20f, 0f, 0f) }));
+        var mirror = new Vector3(-1f, 1f, 1f);
+        AnimatedSpriteComponent sprite;
+        if (where == "child")
+        {
+            sprite = CreateAnimatedSprite(physics, animation, out _, configure: s => s.LocalScale = mirror);
+        }
+        else
+        {
+            sprite = EnterAsChildEntity(rig, animation, out var parent);
+            (where == "root" ? (SceneComponent)sprite : parent).LocalScale = mirror;
+            sprite.Update(0f);
+        }
+
+        AssertFixtureCentre(new Vector3(-20f, 0f, 0f), Assert.Single(GetActiveCollisionBodies(sprite)));
+    }
+
+    [Theory]
+    [InlineData(-1f, 1f, 0f)]
+    [InlineData(1f, -1f, 0f)]
+    [InlineData(-1f, 1f, 30f)]
+    [InlineData(1f, -1f, 30f)]
+    public void ATurnedAnimatedSpriteUnderAMirroringParent_HasItsVolumeInTheDrawnMatrix(float x, float y, float volumeDegrees)
+    {
+        using var rig = new ActivityRig();
+        var animation = new Animation2dData();
+        animation.CollisionKeyframes.Add(BuildKeyframe(0f, new ColliderFixture(new Box { Size = new Vector3(8f, 2f, 1f) })
+        {
+            LocalPosition = new Vector3(20f, 5f, 0f),
+            LocalRotation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathHelper.ToRadians(volumeDegrees)),
+        }));
+        var sprite = EnterAsChildEntity(rig, animation, out var parent);
+        sprite.LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, 0.5f);
+        parent.LocalScale = new Vector3(x, y, 1f);
+        sprite.Update(0f);
+
+        var body = Assert.Single(GetActiveCollisionBodies(sprite));
+
+        var drawn = sprite.WorldMatrixWithScale;
+        AssertFixtureCentre(Vector3.Transform(new Vector3(20f, 5f, 0f), drawn), body);
+        var (sin, cos) = MathF.SinCos(MathHelper.ToRadians(volumeDegrees));
+        var expected = Vector3.Normalize(Vector3.TransformNormal(new Vector3(cos, sin, 0f), drawn));
+        var actual = Vector3.TransformNormal(body.GetFixtureLocalTransform(0).Right, body.WorldTransform);
+        Assert.Equal(1f, MathF.Abs(Vector3.Dot(expected, actual)), 4);
+    }
+
+    // A sprite at the root of its entity, child of another entity.
+    private static AnimatedSpriteComponent EnterAsChildEntity(ActivityRig rig, Animation2dData animation, out SceneComponent root)
+    {
+        var sprite = new AnimatedSpriteComponent { CreatePhysicsForEachFrame = true };
+        sprite.AddAnimation(new Animation2d(animation));
+        sprite.SetCurrentAnimation(0, true);
+        var parent = new Entity { RootComponent = new TestSceneComponent() };
+        parent.AddChild(new Entity { RootComponent = sprite });
+        CasaEngine.EditorServices.EditorWorldEditingService.AddEntityReference(rig.World,
+            new CasaEngine.Framework.Scene.Entities.EntityReference { AssetId = Guid.Empty, Entity = parent });
+        root = parent.RootComponent;
+        return sprite;
+    }
 }

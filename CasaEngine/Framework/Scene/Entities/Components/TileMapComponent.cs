@@ -62,7 +62,6 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
     }
 
     private const float AxisAlignedWorldMatrixEpsilon = 1e-4f;
-    private const float FlatAxisRatioSquared = 1e-10f;
     private const float SlabClipEpsilon = 1e-6f;
 
     /// <summary>
@@ -1380,54 +1379,12 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
         return new Vector3(MathF.Abs(scale.X), MathF.Abs(scale.Y), MathF.Abs(scale.Z));
     }
 
-    /// <summary>
-    /// The orientation of the tile bodies. <see cref="SceneComponent.WorldMatrixNoScale"/> leaves out the scale of the
-    /// parents, so under a mirroring parent it turns the other way from the drawn map: the axes are then taken from the
-    /// drawn matrix. The sign of an axis does not matter to a box.
-    /// </summary>
+    // The orientation of the tile bodies. The sign of an axis does not matter to a box.
     private Matrix GetTileBodyOrientation(in Matrix drawnWorld)
     {
-        if (!HasMirroringParent())
-        {
-            return WorldMatrixNoScale;
-        }
-
-        var right = drawnWorld.Right;
-        var up = drawnWorld.Up;
-        if (right.LengthSquared() <= 0f || up.LengthSquared() <= 0f)
-        {
-            return WorldMatrixNoScale;
-        }
-
-        right.Normalize();
-        var upLengthSquared = up.LengthSquared();
-        up -= right * Vector3.Dot(right, up);
-        // A flat parent axis folds a turned map onto a line: the drawn matrix then gives no second axis.
-        if (up.LengthSquared() <= upLengthSquared * FlatAxisRatioSquared)
-        {
-            return WorldMatrixNoScale;
-        }
-
-        up.Normalize();
-        var orientation = Matrix.Identity;
-        orientation.Right = right;
-        orientation.Up = up;
-        orientation.Backward = Vector3.Cross(right, up);
-        return orientation;
-    }
-
-    private bool HasMirroringParent()
-    {
-        for (var parent = SpatialParent; parent != null; parent = parent.SpatialParent)
-        {
-            var scale = parent.LocalScale;
-            if (scale.X < 0f || scale.Y < 0f || scale.Z < 0f)
-            {
-                return true;
-            }
-        }
-
-        return false;
+        return SpriteCollisionHelper.TryGetMirroredParentOrientation(this, in drawnWorld, 1f, 1f, out var orientation)
+            ? orientation
+            : WorldMatrixNoScale;
     }
 
     /// <summary>

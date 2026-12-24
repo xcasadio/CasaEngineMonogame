@@ -1005,7 +1005,7 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         var root = Owner?.RootComponent;
         if (root == null || ReferenceEquals(root, this))
         {
-            return PhysicsWorldMatrix;
+            return GetBodyWorld(this);
         }
 
         // The nearest projection places itself absolutely: what is above it does not move this component.
@@ -1019,7 +1019,7 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
 
         if (ancestor == null)
         {
-            return root.PhysicsWorldMatrix;
+            return GetBodyWorld(root);
         }
 
         var position = Position;
@@ -1028,7 +1028,7 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
             // Under another space, an offset below the projection is in render axes, which are not the logical ones.
             if (RenderProjectionComponent.ChangesSpace(_physicsWorldContext.SpacePolicy))
             {
-                return root.PhysicsWorldMatrix;
+                return GetBodyWorld(root);
             }
 
             // Takes back the move of the projection: the pixel snap, or a place not updated yet.
@@ -1036,6 +1036,27 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         }
 
         return Matrix.CreateTranslation(position);
+    }
+
+    // The fixtures carry the mirror of the component; under a mirroring parent the body turns as the drawn matrix does.
+    private static Matrix GetBodyWorld(SceneComponent component)
+    {
+        var world = component.PhysicsWorldMatrix;
+        if (component.SpatialParent == null)
+        {
+            return world;
+        }
+
+        var scale = component.Scale;
+        var drawnWorld = component.WorldMatrixWithScale;
+        if (!SpriteCollisionHelper.TryGetMirroredParentOrientation(component, in drawnWorld, scale.X < 0f ? -1f : 1f,
+                scale.Y < 0f ? -1f : 1f, out var orientation))
+        {
+            return world;
+        }
+
+        orientation.Translation = world.Translation;
+        return orientation;
     }
 
     private Vector3 GetLogicalLocalScale()
