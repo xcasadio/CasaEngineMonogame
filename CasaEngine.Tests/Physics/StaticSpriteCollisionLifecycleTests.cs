@@ -16,6 +16,7 @@ using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scripting;
 using Microsoft.Xna.Framework.Graphics;
+using CasaEngine.Tests.Animation;
 using Xunit;
 using World = CasaEngine.Framework.Scene.World.World;
 
@@ -607,6 +608,73 @@ public class StaticSpriteCollisionLifecycleTests
         var (_, bounds) = GetBody(rig, sprite);
         Assert.Equal(4f * x, (bounds.Min.X + bounds.Max.X) / 2f, 2);
         Assert.Equal(-4f * y, (bounds.Min.Y + bounds.Max.Y) / 2f, 2);
+    }
+
+    // ADR-0426 to ADR-0428: a sprite of a child entity placed by a bone attachment. Its body follows the mirrors of the chain,
+    // the mesh included unless the attachment takes its scale in world space, and a zero scale builds nothing and throws nothing.
+    [Theory]
+    // Scales X of the sprite and of the mesh, absolute scale of the attachment.
+    [InlineData(-1f, 1f, false)]
+    [InlineData(1f, -1f, false)]
+    [InlineData(-1f, -1f, false)]
+    [InlineData(1f, -1f, true)]
+    [InlineData(-1f, -1f, true)]
+    public void AMirroredSpriteUnderABoneAttachment_HasItsBodyWhereItsPictureIs(float spriteX, float meshX, bool absoluteScale)
+    {
+        using var rig = NewWholeVolumeRig(out var assets);
+        var sprite = AddUnderTheHand(rig, assets, new Microsoft.Xna.Framework.Vector3(spriteX, 1f, 1f),
+            new Microsoft.Xna.Framework.Vector3(meshX, 1f, 1f), absoluteScale);
+
+        var side = spriteX * (absoluteScale ? 1f : meshX);
+        var (_, bounds) = GetBody(rig, sprite);
+        Assert.Equal(4f * side, (bounds.Min.X + bounds.Max.X) / 2f - sprite.Position.X, 2);
+        Assert.Equal(-4f, (bounds.Min.Y + bounds.Max.Y) / 2f - sprite.Position.Y, 2);
+        Assert.Equal(16f, bounds.Max.X - bounds.Min.X, 2);
+        Assert.Equal(16f, bounds.Max.Y - bounds.Min.Y, 2);
+    }
+
+    [Theory]
+    [InlineData(0f, 1f)]
+    [InlineData(1f, 0f)]
+    public void ASpriteOfZeroSizeUnderABoneAttachment_ThrowsNothing(float spriteX, float meshX)
+    {
+        using var rig = NewWholeVolumeRig(out var assets);
+        var sprite = AddUnderTheHand(rig, assets, new Microsoft.Xna.Framework.Vector3(spriteX, 1f, 1f),
+            new Microsoft.Xna.Framework.Vector3(meshX, 1f, 1f), absoluteScale: false);
+
+        // Its own zero scale builds no body; that of the mesh leaves the body its own size (ADR-0432).
+        Assert.Equal(spriteX == 0f ? 0 : 1, rig.Physics.CollisionObjectCount);
+
+        sprite.LocalScale = Microsoft.Xna.Framework.Vector3.One;
+        rig.World.Update(0f);
+
+        Assert.Equal(1, rig.Physics.CollisionObjectCount);
+    }
+
+    private static Rig NewWholeVolumeRig(out SpriteAssets assets)
+    {
+        assets = new SpriteAssets();
+        assets.Data.CollisionShapes.RemoveAt(1);
+        assets.Data.PositionInTexture = new Microsoft.Xna.Framework.Rectangle(0, 0, 16, 16);
+        assets.Data.Origin = new Microsoft.Xna.Framework.Point(4, 4);
+        assets.Data.CollisionShapes[0].Shape = new ShapeRectangle(16f, 16f);
+        return new Rig(assets);
+    }
+
+    // A sprite on a child entity that follows the hand of a skinned actor, still at its bind pose.
+    private static StaticSpriteComponent AddUnderTheHand(Rig rig, SpriteAssets assets, Microsoft.Xna.Framework.Vector3 spriteScale,
+        Microsoft.Xna.Framework.Vector3 meshScale, bool absoluteScale)
+    {
+        var mesh = new SkinnedMeshComponent { SkinnedMesh = BoneAttachmentTestRig.CreateSkinnedMesh(), LocalScale = meshScale };
+        mesh.AddChildComponent(new BoneAttachmentComponent { Name = "Grip", BoneName = BoneAttachmentTestRig.HandBone, AbsoluteScale = absoluteScale });
+        var sprite = new StaticSpriteComponent { SpriteAssetId = assets.SpriteId, LocalScale = spriteScale };
+        var actor = new Entity { Name = "Actor", RootComponent = mesh };
+        actor.AddChild(new Entity { Name = "Held", RootComponent = sprite, ParentAttachmentName = "Grip" });
+        rig.World.AddEntity(actor);
+        rig.World.Update(0f);
+        rig.World.Update(0f);
+        rig.Physics.Update(1f / 30f);
+        return sprite;
     }
 
     [Fact]
@@ -1433,7 +1501,7 @@ public class StaticSpriteCollisionLifecycleTests
             sprite.Update(0f);
         }
 
-        var before = GC.GetAllocatedBytesForCurrentThread();
+        var before = AllocationWindow.Start();
         for (var i = 0; i < 1000; i++)
         {
             sprite.Update(0f);
