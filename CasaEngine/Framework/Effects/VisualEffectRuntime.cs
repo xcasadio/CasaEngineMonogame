@@ -287,6 +287,13 @@ public sealed class VisualEffectRuntime
             return;
         }
 
+        if (EndsOnNextStep)
+        {
+            // The play completed on the step that ends the effect, as with an action that waits for it: its paths end all the same.
+            _step++;
+            FinishPaths(ElapsedSeconds);
+        }
+
         End(deferDrawnElements: true);
     }
 
@@ -387,29 +394,43 @@ public sealed class VisualEffectRuntime
 
         foreach (ElementState state in _elements)
         {
-            if (state.Anchor is not { HasExtendedPlacement: true } anchor || !AtOrAfter(0.0, state.Start))
+            if (!AtOrAfter(0.0, state.Start))
             {
                 continue;
             }
 
-            if (state.VelocityFrame != null)
+            if (!TrySampleInitialPlacement(state, state.Anchor, out string readFailure)
+                || !TrySampleInitialPlacement(state, state.Path?.End, out readFailure))
             {
-                if (!ReadIndependentPlacement(state, starting: true, warn: false, out string readFailure))
-                {
-                    failure = $"effect '{_label}', element {state.Index} ({DescribeElement(state.Element)}): {readFailure}.";
-                    return false;
-                }
-            }
-            else if (!TryReadAnchor(state, out anchor.Last))
-            {
-                failure = $"effect '{_label}', element {state.Index} ({DescribeElement(state.Element)}): {anchor.ReadFailure}.";
+                failure = $"effect '{_label}', element {state.Index} ({DescribeElement(state.Element)}): {readFailure}.";
                 return false;
             }
-
-            anchor.HasLast = true;
         }
 
         failure = null;
+        return true;
+    }
+
+    private bool TrySampleInitialPlacement(ElementState state, AnchorState anchor, out string failure)
+    {
+        failure = null;
+        if (anchor is not { HasExtendedPlacement: true })
+        {
+            return true;
+        }
+
+        if (state.VelocityFrame != null && ReferenceEquals(anchor, state.Anchor))
+        {
+            return ReadIndependentPlacement(state, starting: true, warn: false, out failure);
+        }
+
+        if (!TryReadAnchor(state, anchor, out anchor.Last))
+        {
+            failure = anchor.ReadFailure;
+            return false;
+        }
+
+        anchor.HasLast = true;
         return true;
     }
 
@@ -480,6 +501,10 @@ public sealed class VisualEffectRuntime
                     state.UvOffsetTrack = track;
                     state.UvOffsetMultiplier = multiplier;
                     break;
+                case VisualEffectProperty.PathProgress:
+                    state.PathProgressTrack = track;
+                    state.PathProgressMultiplier = multiplier;
+                    break;
             }
         }
     }
@@ -493,7 +518,7 @@ public sealed class VisualEffectRuntime
             return false;
         }
 
-        if (!BuildAnchor(state, anchor, up, path, out failure))
+        if (!BuildAnchor(state, anchor, up, out failure) || !BuildPath(state, mesh, anchor, up, out failure))
         {
             return false;
         }
@@ -554,7 +579,7 @@ public sealed class VisualEffectRuntime
             return false;
         }
 
-        if (!BuildAnchor(state, anchor, up, path, out failure))
+        if (!BuildAnchor(state, anchor, up, out failure) || !BuildPath(state, particles, anchor, up, out failure))
         {
             return false;
         }
@@ -645,7 +670,7 @@ public sealed class VisualEffectRuntime
             return false;
         }
 
-        if (!BuildAnchor(state, trail.Anchor, up, path, out failure))
+        if (!BuildAnchor(state, trail.Anchor, up, out failure))
         {
             return false;
         }
@@ -707,8 +732,9 @@ public sealed class VisualEffectRuntime
     /// <summary>
     /// The render clock an element is drawn on (ADR-0378), resolved once: only on a game-driven clock; for an entity anchor, the
     /// clock of its root or the first one found up its parent entities, else the clock of the director; for a fixed position,
-    /// the clock of the director; for several targets, their common clock, else the clock of the director with a warning. Null
-    /// when none is found. A velocity frame does not count.
+    /// the clock of the director; for several targets, or for the two anchors of a path (ADR-0411, a fixed position having no clock of
+    /// its own), their common clock, else the clock of the director with a warning. Null when none is found. A velocity frame does
+    /// not count.
     /// </summary>
     private RenderInterpolationClock ResolveRenderClock(ElementState state)
     {
@@ -718,15 +744,16 @@ public sealed class VisualEffectRuntime
             return null;
         }
 
-        if (anchor.HasFixed)
+        List<CutsceneActionCoroutineFactory.SoundSource> sources = [.. anchor.Sources ?? [], .. state.Path?.End.Sources ?? []];
+        if (sources.Count == 0)
         {
             return _directorClock;
         }
 
-        RenderInterpolationClock common = FindRenderClock(anchor.Sources[0]);
-        for (int index = 1; index < anchor.Sources.Length; index++)
+        RenderInterpolationClock common = FindRenderClock(sources[0]);
+        for (int index = 1; index < sources.Count; index++)
         {
-            if (!ReferenceEquals(FindRenderClock(anchor.Sources[index]), common))
+            if (!ReferenceEquals(FindRenderClock(sources[index]), common))
             {
                 string outcome = _directorClock != null ? "on the render clock of its director" : "at its logic state";
                 Logs.WriteWarning($"Visual effect '{_label}', element {state.Index} ({DescribeElement(state.Element)}): "
@@ -911,8 +938,50 @@ public sealed class VisualEffectRuntime
         return false;
     }
 
-    private bool BuildAnchor(ElementState state, EffectAnchorData anchor, Vector3 up, string path, out string failure)
+    private bool BuildAnchor(ElementState state, EffectAnchorData anchor, Vector3 up, out string failure)
+        => TryCreateAnchor(anchor, up, out state.Anchor, out failure);
+
+    // ADR-0411: the second anchor of the element and what bends its path, the parameters read once.
+    private bool BuildPath(ElementState state, IVisualEffectPathElement element, EffectAnchorData start, Vector3 up, out string failure)
     {
+        failure = null;
+        if (element.EndAnchor == null)
+        {
+            return true;
+        }
+
+        if (VisualEffectValidator.GetPathStartError(element, start) is { } startError)
+        {
+            failure = $"{startError.Key} {startError.Problem}";
+            return false;
+        }
+
+        if (!TryCreateAnchor(element.EndAnchor, up, out AnchorState end, out failure))
+        {
+            failure = $"end_anchor: {failure}";
+            return false;
+        }
+
+        end.Description = $"end_anchor, {end.Description}";
+        EffectPathData way = element.Path ?? new EffectPathData();
+        EffectPathFrame frame = EffectPath.WorldFrame(end.Up);
+        EffectPath.TryGetOrientation(frame.Forward, end.Up, frame, out Quaternion along);
+        state.Path = new PathState(way, end)
+        {
+            Arc = way.Arc is { } arc ? new Vector2(arc.Side, arc.Up) * GetMultiplier(arc.ScaleByParameter) : Vector2.Zero,
+            Wave = way.Wave is { } wave ? new Vector2(wave.Side, wave.Up) * GetMultiplier(wave.ScaleByParameter) : Vector2.Zero,
+            Frame = frame,
+            Along = along,
+        };
+        return true;
+    }
+
+    private float GetMultiplier(string parameter)
+        => parameter != null && _parameters.TryGetValue(parameter, out float value) ? value : 1f;
+
+    private bool TryCreateAnchor(EffectAnchorData anchor, Vector3 up, out AnchorState anchorState, out string failure)
+    {
+        anchorState = null;
         if (anchor == null)
         {
             failure = "the element has no anchor and the play gives none.";
@@ -978,7 +1047,7 @@ public sealed class VisualEffectRuntime
             return false;
         }
 
-        var anchorState = new AnchorState
+        anchorState = new AnchorState
         {
             Follow = anchor.Follow,
             Offset = offset,
@@ -1062,7 +1131,6 @@ public sealed class VisualEffectRuntime
             }
         }
 
-        state.Anchor = anchorState;
         failure = null;
         return true;
     }
@@ -1211,6 +1279,7 @@ public sealed class VisualEffectRuntime
         double time = ElapsedSeconds;
         if (AtOrAfter(time, _asset.DurationSeconds))
         {
+            FinishPaths(time);
             End(deferDrawnElements: true);
             return;
         }
@@ -1252,6 +1321,7 @@ public sealed class VisualEffectRuntime
 
         if (AtOrAfter(time, state.End))
         {
+            FinishPath(state, time);
             EndElement(state, restore: true, deferDrawnElement: true);
             return;
         }
@@ -1272,13 +1342,20 @@ public sealed class VisualEffectRuntime
         bool shown = false;
         if (state.Anchor != null)
         {
-            bool hadPlacement = state.Anchor.HasLast;
-            if (!Place(state, starting))
+            bool hadPlacement = state.Path?.Placed ?? state.Anchor.HasLast;
+            if (state.Path != null ? !PlaceOnPath(state, starting, time) : !Place(state, starting))
             {
                 return;
             }
 
-            if (starting || (!hadPlacement && state.Anchor.HasExtendedPlacement))
+            if (state.Path is { HasArrived: true, Data.AtArrival: EffectPathArrival.End })
+            {
+                // Its place at the arrival is written: on a render clock the element is drawn up to it before it goes (ADR-0411).
+                EndElement(state, restore: true, deferDrawnElement: true);
+                return;
+            }
+
+            if (starting || (!hadPlacement && (state.Path != null || state.Anchor.HasExtendedPlacement)))
             {
                 state.Entity.IsVisible = true;
                 state.Entity.IsEnabled = true;
@@ -1414,7 +1491,7 @@ public sealed class VisualEffectRuntime
         }
         else if (starting ? !anchor.HasLast : anchor.Follow || (!anchor.HasExtendedPlacement && !anchor.HasLast))
         {
-            if (TryReadAnchor(state, out var placement))
+            if (TryReadAnchor(state, anchor, out var placement))
             {
                 anchor.Last = placement;
                 anchor.HasLast = true;
@@ -1432,37 +1509,159 @@ public sealed class VisualEffectRuntime
         if (anchor.HasLast)
         {
             state.Root.LocalPosition = anchor.Last.Position;
-            if (anchor.InheritBoneRotation)
-            {
-                state.Root.LocalOrientation = Quaternion.Concatenate(state.ElementOrientation, anchor.Last.Rotation);
-                if (state.Particles?.RuntimeInstance is { } instance)
-                {
-                    foreach (var emitter in instance.Emitters)
-                    {
-                        emitter.WorldEmissionRotation = anchor.Last.Rotation;
-                    }
-                }
-            }
-
-            if (state.VelocityFrame is { } frame)
-            {
-                var emitters = state.Particles.RuntimeInstance.Emitters;
-                for (int index = 0; index < emitters.Length; index++)
-                {
-                    if (!emitters[index].IsEventTarget)
-                    {
-                        emitters[index].WorldInitialVelocityRotation = frame.Last;
-                    }
-                }
-            }
+            WriteOrientation(state);
         }
 
         return anchor.HasLast || !anchor.HasExtendedPlacement;
     }
 
-    private bool TryReadAnchor(ElementState state, out AnchorPlacement placement)
+    // The orientation the element takes from outside: the one of its anchor, or the direction of its path (ADR-0411). Never both.
+    private static Quaternion? GetGivenOrientation(ElementState state)
+        => state.Path is { Data.Orient: EffectPathOrientation.Along } way ? way.Along
+            : state.Anchor is { InheritBoneRotation: true, HasLast: true } anchor ? anchor.Last.Rotation
+            : null;
+
+    // The orientation of the root and of what an emitter gives birth to; an element that takes none from outside keeps its own.
+    private static void WriteOrientation(ElementState state)
     {
-        AnchorState anchor = state.Anchor;
+        if (GetGivenOrientation(state) is { } given)
+        {
+            state.Root.LocalOrientation = Quaternion.Concatenate(state.ElementOrientation, given);
+            if (state.Particles?.RuntimeInstance is { } instance)
+            {
+                foreach (var emitter in instance.Emitters)
+                {
+                    emitter.WorldEmissionRotation = given;
+                }
+            }
+        }
+
+        if (state.VelocityFrame is { } frame)
+        {
+            var emitters = state.Particles.RuntimeInstance.Emitters;
+            for (int index = 0; index < emitters.Length; index++)
+            {
+                if (!emitters[index].IsEventTarget)
+                {
+                    emitters[index].WorldInitialVelocityRotation = frame.Last;
+                }
+            }
+        }
+    }
+
+    // ---- Path (ADR-0411) ----------------------------------------------------------------------------------------
+
+    // Writes the root between the two anchors as they are now. False while one of them was never read: the element waits, neither
+    // shown nor advanced, and its path starts on the first step that reads both.
+    private bool PlaceOnPath(ElementState state, bool starting, double time)
+    {
+        PathState way = state.Path;
+        AnchorState from = state.Anchor;
+        AnchorState to = way.End;
+        bool fromKnown = state.VelocityFrame != null
+            ? ReadIndependentPlacement(state, starting, warn: true, out _)
+            : ReadPathAnchor(state, from, starting);
+        if (!ReadPathAnchor(state, to, starting) || !fromKnown)
+        {
+            return false;
+        }
+
+        Vector3 start = from.Last.Position;
+        Vector3 end = to.Last.Position;
+        if (!way.Placed)
+        {
+            way.Placed = true;
+            way.PlacedTime = time;
+            way.SpeedDuration = way.Data.Speed is { } speed ? EffectPath.Duration(start, end, speed) : 0.0;
+        }
+
+        float progress = GetPathProgress(state, time);
+        way.HasArrived = progress >= 1f;
+        if (EffectPath.TryGetFrame(start, end, from.Up, out EffectPathFrame frame))
+        {
+            way.Frame = frame;
+        }
+
+        Vector2 wave = Vector2.Zero;
+        if (way.Data.Wave is { } data)
+        {
+            wave = way.Wave * EffectPath.Oscillation(time - state.ActivationTime, data.FrequencyHz, data.PhaseDegrees);
+            if (data.Taper)
+            {
+                wave *= EffectPath.Bell(progress);
+            }
+        }
+
+        Vector3 position = EffectPath.Position(start, end, progress, way.Frame, way.Arc, wave);
+        state.Root.LocalPosition = state.PositionTrack == null ? position : position + EvaluatePivot(state);
+        if (way.Data.Orient == EffectPathOrientation.Along
+            && EffectPath.TryGetOrientation(EffectPath.Tangent(start, end, progress, way.Frame, way.Arc), from.Up, way.Frame, out Quaternion along))
+        {
+            way.Along = along;
+        }
+
+        WriteOrientation(state);
+        return true;
+    }
+
+    // An anchor that does not follow is read once; one that was never read is tried again at every step, following or not.
+    private bool ReadPathAnchor(ElementState state, AnchorState anchor, bool starting)
+    {
+        if (anchor.HasLast && (starting || !anchor.Follow))
+        {
+            return true;
+        }
+
+        if (TryReadAnchor(state, anchor, out AnchorPlacement placement))
+        {
+            anchor.Last = placement;
+            anchor.HasLast = true;
+        }
+        else if (!anchor.LostWarned)
+        {
+            anchor.LostWarned = true;
+            string outcome = anchor.HasLast ? "keeps its last placement" : "is not shown or advanced until both ends of its path are read";
+            Logs.WriteWarning($"Visual effect '{_label}', element {state.Index}: {anchor.ReadFailure}; the element {outcome}.");
+        }
+
+        return anchor.HasLast;
+    }
+
+    // One source: the track, the speed from the first step the path could be read, or the life of the element. Exactly 1 from the
+    // instant of the arrival on, an instant being reached as everywhere else.
+    private float GetPathProgress(ElementState state, double time)
+    {
+        if (state.PathProgressTrack != null)
+        {
+            return Evaluate(state.PathProgressTrack, state.PathProgressMultiplier).X;
+        }
+
+        bool atSpeed = state.Path.Data.Speed.HasValue;
+        double start = atSpeed ? state.Path.PlacedTime : state.ActivationTime;
+        double duration = atSpeed ? state.Path.SpeedDuration : state.End - state.ActivationTime;
+        return AtOrAfter(time, start + duration) ? 1f : (float)((time - start) / duration);
+    }
+
+    // The end of an element is exclusive, so its path would stop one step before the arrival: the place of the end is written before
+    // the element ends, and a render clock draws it up to there during the last interval. Without such a clock it is gone at once.
+    private void FinishPath(ElementState state, double time)
+    {
+        if (state.Phase == ElementPhase.Active && state.Render != null && state.Path is { Placed: true })
+        {
+            PlaceOnPath(state, starting: false, time);
+        }
+    }
+
+    private void FinishPaths(double time)
+    {
+        for (int index = 0; index < _elements.Count; index++)
+        {
+            FinishPath(_elements[index], time);
+        }
+    }
+
+    private bool TryReadAnchor(ElementState state, AnchorState anchor, out AnchorPlacement placement)
+    {
         bool read = anchor.TryRead(_world, out placement, out bool usedLogicalFallback);
         if (usedLogicalFallback && !anchor.PoseFallbackWarned)
         {
@@ -1481,7 +1680,7 @@ public sealed class VisualEffectRuntime
         bool hasPlacement = anchor.HasLast;
         AnchorPlacement placement = anchor.Last;
         Quaternion rotation = frame.Last;
-        bool anchorOk = (hasPlacement && (starting || !anchor.Follow)) || TryReadAnchor(state, out placement);
+        bool anchorOk = (hasPlacement && (starting || !anchor.Follow)) || TryReadAnchor(state, anchor, out placement);
         bool frameOk = (hasPlacement && (starting || !frame.Follow)) || frame.TryRead(_world, out rotation);
         failure = null;
 
@@ -1575,9 +1774,8 @@ public sealed class VisualEffectRuntime
 
         Vector4 value = Evaluate(state.RotationTrack, state.RotationMultiplier);
         state.ElementOrientation = ComposeRotation(state.BaseRotationDegrees + new Vector3(value.X, value.Y, value.Z));
-        AnchorState anchor = state.Anchor;
-        state.Root.LocalOrientation = anchor is { InheritBoneRotation: true, HasLast: true }
-            ? Quaternion.Concatenate(state.ElementOrientation, anchor.Last.Rotation)
+        state.Root.LocalOrientation = GetGivenOrientation(state) is { } given
+            ? Quaternion.Concatenate(state.ElementOrientation, given)
             : state.ElementOrientation;
     }
 
@@ -1625,15 +1823,20 @@ public sealed class VisualEffectRuntime
     // the orientation of the element moves it. Without a placement the element keeps its place, as without the track.
     private void ApplyPosition(ElementState state)
     {
-        AnchorState anchor = state.Anchor;
-        if (state.PositionTrack == null || anchor is not { HasLast: true })
+        // An element on a path had its track added when it was placed (ADR-0411).
+        if (state.PositionTrack == null || state.Path != null || state.Anchor is not { HasLast: true } anchor)
         {
             return;
         }
 
+        state.Root.LocalPosition = anchor.Last.Position + EvaluatePivot(state);
+    }
+
+    private Vector3 EvaluatePivot(ElementState state)
+    {
         Vector4 value = Evaluate(state.PositionTrack, state.PositionMultiplier);
         var pivot = new Vector3(value.X, value.Y, value.Z);
-        state.Root.LocalPosition = anchor.Last.Position + (anchor.OffsetInBoneSpace ? Vector3.Transform(pivot, anchor.Last.Rotation) : pivot);
+        return state.Anchor.OffsetInBoneSpace ? Vector3.Transform(pivot, state.Anchor.Last.Rotation) : pivot;
     }
 
     private void ApplyMesh(ElementState state, double time)
@@ -2107,6 +2310,21 @@ public sealed class VisualEffectRuntime
             => IsChild ? IsChildInWorld(world, entity) : CutsceneActionCoroutineFactory.IsEntityInWorld(world, entity);
     }
 
+    // The path of an element between its two anchors (ADR-0411).
+    private sealed class PathState(EffectPathData data, AnchorState end)
+    {
+        public EffectPathData Data { get; } = data;
+        public AnchorState End { get; } = end;
+        public Vector2 Arc;
+        public Vector2 Wave;
+        public EffectPathFrame Frame;
+        public Quaternion Along;
+        public bool Placed;
+        public double PlacedTime;
+        public double SpeedDuration;
+        public bool HasArrived;
+    }
+
     private sealed class VelocityFrameState(
         CutsceneActionCoroutineFactory.SoundSource source, bool isChild, bool follow, string readFailure)
     {
@@ -2231,9 +2449,11 @@ public sealed class VisualEffectRuntime
         public EffectTrack RotationTrack;
         public EffectTrack PositionTrack;
         public EffectTrack UvOffsetTrack;
+        public EffectTrack PathProgressTrack;
         public float RotationMultiplier = 1f;
         public float PositionMultiplier = 1f;
         public float UvOffsetMultiplier = 1f;
+        public float PathProgressMultiplier = 1f;
         public EffectTrack DissolveAmountTrack;
         public EffectTrack DissolveEdgeColorTrack;
         public EffectTrack DissolveEdgeWidthTrack;
@@ -2250,6 +2470,7 @@ public sealed class VisualEffectRuntime
 
         // Mesh and particles elements.
         public AnchorState Anchor;
+        public PathState Path;
         public VelocityFrameState VelocityFrame;
         public Quaternion ElementOrientation = Quaternion.Identity;
         public Vector3 BaseRotationDegrees;
