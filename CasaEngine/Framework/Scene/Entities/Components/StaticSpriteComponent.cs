@@ -37,6 +37,9 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     // with.
     private readonly List<(float Rotation, Vector3 Scale)> _collisionSizes = new();
 
+    // True while bodies are wanted but the sprite has no size on an axis: Update builds them once it has one.
+    private bool _collisionsAwaitSize;
+
     // Motion in progress (C2): straight line to the target at a constant speed, advanced in Update by the received time.
     private bool _isMoving;
     private Vector3 _moveStart;
@@ -356,6 +359,11 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
             PlaceBody(collisionObject, collision2d);
         }
 
+        if (_collisionsAwaitSize && HasSize())
+        {
+            AddCollisions();
+        }
+
         // After the pose: a new shape takes its bounds from it.
         ResizeTurnedBodies();
 
@@ -636,11 +644,19 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     /// Builds the collision bodies of the sprite data and inserts them in the physics world. Does nothing without sprite
     /// data or physics world (before the entry, after a <see cref="Detach"/>), while the component is not active in its world
     /// (ADR-0257: <see cref="OnEnable"/> builds them, <see cref="OnDisable"/> removes them), or when the bodies already exist
-    /// (ADR-0250: never a second set).
+    /// (ADR-0250: never a second set). A sprite whose local scale is zero on an axis gets them at the first
+    /// <see cref="Update"/> where it is not (ADR-0447).
     /// </summary>
     private void AddCollisions()
     {
         if (_spriteData == null || _physicsWorldContext == null || _collisionObjects.Count > 0 || !IsActiveInWorld)
+        {
+            return;
+        }
+
+        // A shape cannot take a zero scale.
+        _collisionsAwaitSize = !HasSize();
+        if (_collisionsAwaitSize)
         {
             return;
         }
@@ -679,6 +695,12 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
 
     // A size under this is zero: a quarter turn leaves a rounding residue where the scale of an axis is zero.
     private const float NullBodyScale = 1e-6f;
+
+    private bool HasSize()
+    {
+        var scale = LocalScale;
+        return MathF.Abs(scale.X) > NullBodyScale && MathF.Abs(scale.Y) > NullBodyScale && MathF.Abs(scale.Z) > NullBodyScale;
+    }
 
     // The place of a body follows its volume at every update, its size is fixed by its shape. Under an uneven scale a new
     // angle changes the size: the body takes another shape and stays in the simulation, so its contacts go on.
@@ -728,6 +750,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     /// </summary>
     public void RemoveCollisions()
     {
+        _collisionsAwaitSize = false;
         if (_collisionObjects.Count == 0)
         {
             return;
