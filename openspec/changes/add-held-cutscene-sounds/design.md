@@ -117,7 +117,7 @@ Rien ne change : `PlaySound` refuse un asset en flux, `PlayMusic` le joue et app
 - **Les autres arrêts nets du moteur** peuvent toujours claquer (groupe d'exclusion, ADR-0083, et `World.Clear`). Un fondu dans le mixeur pour toutes les voix serait mieux ; il touche tous les sons, c'est un autre chantier.
 - **Un raccord de boucle** n'est propre que si le fichier l'est : le moteur ne fait pas de fondu au raccord.
 - **Une entité retirée pendant que le jeu ne fait plus de pas** : son son s'arrête au pas suivant, ou avec le monde.
-- **Le nombre d'actions reconnues** dépend de l'ordre des fusions. La spec compte 39 types, après les trois de `chantier/scene-tint-and-cutscene-tracks`. Le changement ouvert `add-sprite-scale-rotation-tween` en ajoute deux, qui ne sont pas comptés ici.
+- **Le nombre d'actions reconnues** dépend de l'ordre des fusions. La spec compte 36 types : les 35 de `main` et `StopSound`. La branche `chantier/scene-tint-and-cutscene-tracks`, qui en ajoute trois, fusionne après celle-ci et recomptera. Le changement ouvert `add-sprite-scale-rotation-tween` en ajoute deux, qui ne sont pas comptés ici.
 
 ## Migration Plan
 
