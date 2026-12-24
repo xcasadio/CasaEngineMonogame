@@ -1,5 +1,7 @@
+using System.Collections.Concurrent;
 using System.Text;
 using System.Threading;
+using CasaEngine.Core.Logging;
 using CasaEngine.Editor.Controls;
 using CasaEngine.EditorServices.ScreenEditor.Commands;
 using CasaEngine.EditorServices.ScreenEditor.Session;
@@ -266,6 +268,34 @@ public sealed class UIScreenSaveWorldAttachmentTests : IDisposable
     }
 
     [Fact]
+    public void TheWarningOfARepeatedEntry_SaysThatTheScreenHasToChangeFirst()
+    {
+        Load();
+        AddOutsideAttachment("Badge");
+        var logger = Record();
+
+        LoadFromDisk();
+
+        Assert.Single(logger.Warnings, warning => warning.Contains(_assetPath) && warning.Contains("Change the screen and save it"));
+    }
+
+    /// <summary>The loaded asset is the instance Play in the editor shows: it must not keep refusing a repaired screen.</summary>
+    [Fact]
+    public void ARepairedEnvelope_LeavesNoFormatErrorOnTheLoadedAsset()
+    {
+        Load();
+        AddOutsideAttachment("Badge");
+        var asset = LoadFromDisk();
+        Assert.NotEmpty(asset.WorldAttachmentFormatErrors);
+
+        _panel.CurrentDocument!.Root!.SetProperty("Width", "210");
+        Assert.True(_panel.TrySaveDocument(out string error), error);
+
+        Assert.Empty(asset.WorldAttachmentFormatErrors);
+        Assert.Single(asset.WorldAttachments);
+    }
+
+    [Fact]
     public void AVersionThatNamesAnElementTwice_OnceAccepted_IsTakenAndWrittenBackOnce()
     {
         Load();
@@ -274,6 +304,43 @@ public sealed class UIScreenSaveWorldAttachmentTests : IDisposable
         AcceptOutside("Late");
 
         AssertWritten(("Badge", new Vector2(0, -4)), ("Late", Vector2.Zero));
+    }
+
+    [Fact]
+    public void ARepeatedEntryOfAnAcceptedVersion_IsAnnouncedWhenItIsRemoved()
+    {
+        Load();
+        _panel.CurrentDocument!.Root!.SetProperty("Width", "210");
+        AddOutsideAttachment("Badge");
+        var logger = Record();
+
+        _panel.AcceptExternalVersion(_panel.ReadExternalVersion());
+        Assert.True(_panel.TrySaveDocument(out string error), error);
+
+        Assert.Single(logger.Warnings, warning => warning.Contains(_assetPath) && warning.Contains("repeated entries"));
+    }
+
+    [Theory]
+    // Two entries without an element are not one element named twice.
+    [InlineData("[ {}, {} ]", false)]
+    // The entry that would be kept is malformed: removing the other would not make the file readable.
+    [InlineData("[ { \"element\": \"Badge\", \"pivot\": 7 }, { \"element\": \"Badge\" } ]", true)]
+    public void EntriesThatCannotBeRepaired_DoNotKeepTheXamlFromBeingSaved_AndStayInTheFile(string entries, bool isRepeated)
+    {
+        Load();
+        var broken = Parse(File.ReadAllText(_assetPath));
+        broken["world_attachments"] = JArray.Parse(entries);
+        File.WriteAllText(_assetPath, broken.ToString());
+        byte[] before = File.ReadAllBytes(_assetPath);
+        var logger = Record();
+        LoadFromDisk();
+
+        _panel.CurrentDocument!.Root!.SetProperty("Width", "210");
+        Assert.True(_panel.TrySaveDocument(out string error), error);
+
+        Assert.Contains("210", File.ReadAllText(_xamlPath));
+        Assert.Equal(before, File.ReadAllBytes(_assetPath));
+        Assert.Equal(isRepeated, logger.Warnings.Any(warning => warning.Contains(_assetPath) && warning.Contains("twice")));
     }
 
     [Theory]
@@ -389,11 +456,32 @@ public sealed class UIScreenSaveWorldAttachmentTests : IDisposable
         Assert.Equal(expected, asset.WorldAttachments.Select(attachment => (attachment.Element, attachment.Settings.Offset)));
     }
 
-    private void LoadFromDisk()
+    private UIScreenAsset LoadFromDisk()
     {
         var asset = ReadBack();
         asset.FileName = "Hud.uiscreen";
         _panel.LoadAsset(asset, _assetPath);
+        return asset;
+    }
+
+    // The logger list is global and has no removal: a test only reads the messages that name its own folder.
+    private RecordingLogger Record()
+    {
+        var logger = new RecordingLogger();
+        Logs.AddLogger(logger);
+        return logger;
+    }
+
+    private sealed class RecordingLogger : ILogger
+    {
+        public ConcurrentQueue<string> Warnings { get; } = new();
+
+        public void Close() { }
+        public void WriteTrace(string msg) { }
+        public void WriteDebug(string msg) { }
+        public void WriteInfo(string msg) { }
+        public void WriteWarning(string msg) => Warnings.Enqueue(msg);
+        public void WriteError(string msg) { }
     }
 
     private void AddOutsideAttachment(string element = "Late")
