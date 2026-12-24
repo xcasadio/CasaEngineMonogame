@@ -381,8 +381,7 @@ internal static class RiggedModelToStaticModelConverter
             var colors = new Color[sourceVertices.Length];
             for (int k = 0; k < colors.Length; k++)
             {
-                var color = sourceVertices[k].Color;
-                colors[k] = new Color(RoundByte(color.X), RoundByte(color.Y), RoundByte(color.Z), RoundByte(color.W));
+                colors[k] = VertexColorBytes.Round(sourceVertices[k].Color);
             }
 
             modelMesh.SetColors(colors);
@@ -395,9 +394,6 @@ internal static class RiggedModelToStaticModelConverter
 
         return modelMesh;
     }
-
-    // Color(Vector4) truncates: a component stored as byte / 255 could come back one lower.
-    private static byte RoundByte(float value) => (byte)Math.Clamp(MathF.Round(value * 255.0f), 0.0f, 255.0f);
 
     private static RiggedModel.RiggedModelNode? FindNodeWithoutSourceTransform(RiggedModel.RiggedModelNode? node)
     {
