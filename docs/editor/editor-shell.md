@@ -191,7 +191,7 @@ The global shortcuts are read in `GameEditor.Update`.
 
 ## Saving
 
-Ctrl+S and File > Save run the same code (`GameEditor.SaveCurrentProject`).
+Ctrl+S and File > Save run the same code (`GameEditor.RequestSaveProject`, which asks before overwriting a UI screen that another program changed, then calls `SaveCurrentProject`).
 
 - Refused during Play: the Logs panel gets "Play mode is active: stop the play session before saving the project." and nothing is written.
 - Without a loaded project: "No project is currently loaded."

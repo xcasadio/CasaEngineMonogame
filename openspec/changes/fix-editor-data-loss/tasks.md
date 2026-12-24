@@ -27,11 +27,12 @@ Documents : « Docs » donne les pages à corriger dans le même commit, avec le
   - Docs : `docs/editor/ui-screens-editor.md`, `ui-screen-editor/screen-authoring-conventions.md`.
   - Échec avant correctif (2026-12-23) : `CanRemove_RefusesTheRoot_AndAllowsAChild` (`Assert.False`, avec un `CanRemove` qui acceptait tout). Après : `UIScreenDocumentModelTests` vert, build de la solution éditeur sans erreur.
   - 🧪 À la main : l'éditeur d'écrans n'a pas de touche Suppr ; vérifier sur la racine le bouton ✕ de la hiérarchie, « Delete » du menu contextuel et Ctrl+X (message, presse-papiers inchangé).
-- [x] ✅ 1.4 S24-D29 : refuser l'ajout sans sélection dans une racine feuille (décision 3). Commit : `fix(screen-editor): refuse to add a control to a leaf root without a selection`.
+- [ ] 🧪 1.4 S24-D29 : refuser l'ajout sans sélection dans une racine feuille (décision 3). Commit : `fix(screen-editor): refuse to add a control to a leaf root without a selection`.
   - Fichiers : `AddNodeCommand.cs`, `UIScreenNodeFactory.cs`, `GameEditor.cs` (`OnToolboxControlRequested`).
   - Test, dans `UIScreenRootWrapperTests` : `CanAdd` est faux pour une racine feuille sans parent donné, vrai pour un document vide, une racine conteneur, ou une racine feuille sélectionnée (enveloppe actuelle conservée).
   - Docs : `ui-screens-editor.md`.
   - Échec avant correctif (2026-12-23) : `Add_WithoutSelection_IsRefused_OnlyWhenTheRootCannotHaveChildren` (`Assert.False`, avec un `CanAdd` qui acceptait tout). Après : `UIScreenRootWrapperTests` vert, build sans erreur.
+  - 🧪 À la main : ajouter un contrôle sans sélection dans un écran à racine feuille affiche le message et n'ajoute rien.
 - [x] ✅ 1.5 S24-D1 : rétablir remet les mêmes nœuds (décision 4). Commit : `fix(screen-editor): reinsert the same nodes on redo`.
   - Fichiers : `AddNodeCommand.cs`, `DuplicateNodeCommand.cs`, `PasteNodeCommand.cs`, `UIScreenNodeFactory.cs`.
   - Test, nouveau `CasaEngine.Tests/ScreenEditor/UIScreenRedoIdentityTests.cs` : pour l'ajout, la duplication et le collage, avec et sans enveloppe de racine, poser une propriété sur le nœud créé, tout annuler, tout rétablir ; l'identifiant est le même et la propriété est là.
@@ -99,7 +100,7 @@ Documents : « Docs » donne les pages à corriger dans le même commit, avec le
 
 ## 4. Fichiers et projets
 
-- [x] ✅ 4.1 S31-D2 : ne rien écraser à la restauration depuis la corbeille (décision 10). Commits : `fix(content-browser): refuse to restore over an existing file`, puis `fix(content-browser): restore under a free name when the destination is taken` (décision de l'auteur du 2026-12-23), puis `fix(content-browser): keep a restored screen on its own xaml`.
+- [ ] 🧪 4.1 S31-D2 : ne rien écraser à la restauration depuis la corbeille (décision 10). Commits : `fix(content-browser): refuse to restore over an existing file`, puis `fix(content-browser): restore under a free name when the destination is taken` (décision de l'auteur du 2026-12-23), puis `fix(content-browser): keep a restored screen on its own xaml`.
   - Fichiers : `ContentBrowserTrashService.cs`, `FileOperationService.cs`, `ContentBrowserPanel.cs` (`ExecutedContentBrowserCommand`).
   - Test, dans `FileOperationServiceTests`, avec un vrai `EditorHistoryStack` : fichier puis dossier recréé, restauré sous un nom libre ; nouveau fichier renommé dans l'éditeur entre-temps ; plusieurs éléments dont un occupé ; annuler, rétablir, annuler.
   - Docs : `docs/editor/content-browser.md:122` et `:226`.
@@ -108,6 +109,7 @@ Documents : « Docs » donne les pages à corriger dans le même commit, avec le
   - Restauration sous un nom libre : 5 tests rouges avant, 12/12 après.
   - Écran restauré avec son XAML : 4 tests rouges avant, 16/16 après.
   - Seconde relecture : `fix(content-browser): never move or erase a file the trash entry does not own` (7 tests rouges avant, 24/24 après), puis `fix(content-browser): undo a redone copy or import completely` (6 rouges, 30/30). D2 (les autres entrées de l'historique) : `fix(content-browser): refuse to undo onto a file that took the place` (6 tests rouges avant, 43/43 après).
+  - 🧪 À la main : dans le navigateur de contenu, supprimer, recréer le même nom, annuler (message avec les deux noms, rien d'écrasé), rétablir, annuler.
 - [ ] 🧪 4.2 S07-D14 : New Project refuse un dossier occupé (décision 11). Commit : `fix(editor): refuse to create a project over an existing one`.
   - Fichiers : `EditorProjectAuthoringService.cs`, `ProjectLauncherWindow.cs`, `GameEditor.cs` (`QueueProjectCreate`).
   - Test, dans `EditorProjectAuthoringServiceTests` : un cas par fichier témoin, et un projet d'un autre nom seul est accepté ; aucun octet du dossier ne change et le projet ouvert reste ouvert ; un dossier vide est accepté. À la main : le lanceur affiche le refus et reste ouvert.
@@ -125,7 +127,23 @@ Documents : « Docs » donne les pages à corriger dans le même commit, avec le
 
 ## 5. Intégration
 
-- [ ] ⏳ 5.1 Valider l'ensemble : les deux builds, la suite par groupes sous le chien de garde (`bash Tools/test-resources/run-test-groups.sh`, aucun autre `testhost` en cours), `openspec validate --all`, `bash Tools/check-docs.sh --strict`. Faire relire le code par un agent `general-purpose` sur opus et les documents par `doc-verifier`. Noter les sorties et les verdicts sous la tâche. Commit : `docs(openspec): record the validation of the editor data loss fixes`.
+- [x] ✅ 5.1 Valider l'ensemble : les deux builds, la suite par groupes sous le chien de garde (`bash Tools/test-resources/run-test-groups.sh`, aucun autre `testhost` en cours), `openspec validate --all`, `bash Tools/check-docs.sh --strict`. Faire relire le code par un agent `general-purpose` sur opus et les documents par `doc-verifier`. Noter les sorties et les verdicts sous la tâche. Commit : `docs(openspec): record the validation of the editor data loss fixes`.
+
+  Sorties du 2026-12-23 sur `d18aec37e` (lots A à D réunis et les deux corrections de la troisième relecture), avant la relecture finale :
+
+  - Builds de `CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln` : 0 erreur.
+  - Tests ciblés hors `Graphics` (`Editor`, `EditorServices`, `ScreenEditor`, `Core`, `ContentBrowser`, `Controls`) : 4348/4348.
+  - `openspec validate --all` : 13 passés, 0 échec. `check-docs.sh --strict` : 0 violation.
+  - Suite complète par groupes sous le chien de garde, un seul passage, aucun autre `testhost` au départ, tests graphiques compris : 15370 réussis, 0 échec, 0 ignoré, 37 groupes en `exit=0`. Pics : 18 objets USER, 17 GDI, aucune action du chien de garde. Le script rend 1 parce que le groupe `Diagnostics` est vide : ce dossier ne contient que le framework de test, sans aucun test.
+  - Essais dans l'éditeur, sur une copie de `TimedScreenSample`, par la CLI `casa-editor` : `project.save` avec un écran en conflit refusé en nommant l'écran, fichier externe intact ; même refus avec un `.xaml` verrouillé ; monde en lecture seule, enregistrement en échec, fichier intact, éditeur vivant ; changement externe sur un écran modifié à distance, modification gardée et avertissement. Constat : « Project saved » est journalisé même quand un écran a échoué (défaut D1 de l'audit du shell, hors chantier). Pas quand le monde échoue : l'exception saute cette ligne, et le journal de l'essai s'arrête à l'erreur « Save Project ».
+  - Non faits ici : les gestes à l'écran (recette de l'auteur, voir « Workflow follow-up »).
+
+  Relecture finale du 2026-12-23 (`4b9e16de5..d18aec37e`, lecture seule) :
+
+  - Code (opus) : fusionnable dans `main`, aucun défaut bloquant.
+  - `doc-verifier` : REFUTED pour `architecture/world-editing.md`, `editor/assets-editor.md`, `editor/editor-history.md`, `editor/editor-message-boxes.md`, `editor/world-editing.md` et `tutorials/ui-screen.md` ; CONFIRMED pour les 20 autres documents du diff, sur les sujets du chantier.
+  - Les points relevés et les mineurs de documentation sont corrigés ensuite ; ces corrections n'ont pas été repassées par `doc-verifier`.
+  - Trois limites de croisement entre lots sont écrites dans les guides (sprite modifié restauré sous un autre nom, écran modifié dont le XAML est restauré sous un autre nom, échec d'enregistrement d'un écran sans boîte) ; la première est à traiter dans un chantier suivant.
 
 ## Exécution en parallèle
 
@@ -178,5 +196,6 @@ P1 et P2 ont été tranchées par l'auteur le 2026-12-23 (`design.md`, décision
 
 ## Workflow follow-up
 
-- Recette de l'auteur sur les vérifications manuelles de 1.3, 1.6, 1.7, 2.1, 3.2, 3.3 et 4.2 (🧪 jusque-là).
+- Recette de l'auteur sur les vérifications manuelles de 1.3, 1.4, 1.6, 1.7, 2.1, 3.2, 3.3, 4.1 et 4.2 (🧪 jusque-là).
+- Chantier suivant : un sprite modifié qui garde l'ancien chemin après une restauration sous un nom libre écrit sur le nouveau fichier (`content-browser.md`, D3).
 - `openspec archive fix-editor-data-loss` après la fusion.
