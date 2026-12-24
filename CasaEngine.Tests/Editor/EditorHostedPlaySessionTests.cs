@@ -1,3 +1,5 @@
+using CasaEngine.Framework.SaveGames;
+using CasaEngine.Engine.Environment;
 using CasaEngine.Core.Logging;
 using CasaEngine.Editor;
 using CasaEngine.Editor.History;
@@ -405,6 +407,81 @@ public sealed class EditorHostedPlaySessionTests : IDisposable
         Assert.True(_service.TryStopPlay());
         Assert.Equal("Other", _rig.Manager.CurrentWorld.Name);
         Assert.NotEmpty(_rig.Manager.CurrentWorld.Entities);
+    }
+
+    [Fact]
+    public void TheGamePlayedInTheEditor_SavesNextToItsFolder_PerProject_WithoutTouchingIt()
+    {
+        string root = Path.Combine(_folder, "local");
+        string nameBefore = GameSettings.ProjectSettings.ProjectName;
+        string projectBefore = EngineEnvironment.ProjectPath;
+        GameSettings.ProjectSettings.ProjectName = "CasaEngineEditorPlayTest";
+        _rig.Game.SessionSaveGames = new SaveGameService(new SaveGameFileStorage(() => root, () => GameSettings.ProjectSettings.ProjectName));
+        try
+        {
+            string FolderPlayedFrom(string projectDirectory)
+            {
+                EngineEnvironment.ProjectPath = projectDirectory;
+                Play(GameStartMode.OpenWorld);
+                // A path only: the tests never write in the LocalApplicationData of the machine.
+                string folder = _rig.Game.SessionSaveGames.ResolveFolderPath();
+                Assert.True(_service.TryStopPlay());
+                _rig.UpdateWorld();
+                return folder;
+            }
+
+            string first = FolderPlayedFrom(Path.Combine(_folder, "A"));
+            string second = FolderPlayedFrom(Path.Combine(_folder, "B"));
+
+            Assert.Contains("CasaEngineEditorPlayTest.editor-play-", first);
+            Assert.Contains("CasaEngineEditorPlayTest.editor-play-", second);
+            Assert.NotEqual(first, second);
+            Assert.Equal(Path.Combine(root, "CasaEngineEditorPlayTest", "SaveGames"), _rig.Game.SessionSaveGames.ResolveFolderPath());
+            Assert.False(Directory.Exists(root));
+        }
+        finally
+        {
+            GameSettings.ProjectSettings.ProjectName = nameBefore;
+            EngineEnvironment.ProjectPath = projectBefore;
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheMuteOfTheGame_IsGone_AfterStopAndAfterClosingTheEditor(bool closesTheEditor)
+    {
+        bool mutedBefore = GameSettings.ProjectSettings.IsAudioMuted;
+        _onStart = game => game.AudioSystemComponent.IsMuted = true;
+        try
+        {
+            Play(GameStartMode.FullGame);
+            Assert.True(_rig.Game.AudioSystemComponent.IsMuted);
+
+            EndTheSession(closesTheEditor);
+
+            Assert.False(_rig.Game.AudioSystemComponent.IsMuted);
+            Assert.Equal(mutedBefore, GameSettings.ProjectSettings.IsAudioMuted);
+        }
+        finally
+        {
+            GameSettings.ProjectSettings.IsAudioMuted = mutedBefore;
+        }
+    }
+
+    [Fact]
+    public void AGameThatMutesThenFailsToStart_LeavesNoMute()
+    {
+        _onStart = game =>
+        {
+            game.AudioSystemComponent.IsMuted = true;
+            throw new InvalidOperationException("start failed");
+        };
+
+        Assert.False(_service.TryStartPlay(new EditorPlayOptions { Mode = GameStartMode.FullGame }));
+
+        Assert.False(_rig.Game.AudioSystemComponent.IsMuted);
+        Assert.False(GameSettings.ProjectSettings.IsAudioMuted);
     }
 
     [Fact]

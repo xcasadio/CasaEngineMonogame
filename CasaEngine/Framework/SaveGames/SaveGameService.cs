@@ -54,6 +54,12 @@ public sealed class SaveGameService
     {
     }
 
+    internal void BeginSessionFolder(Func<string> folderProvider) => _storage.BeginSessionFolder(folderProvider);
+
+    internal void EndSessionFolder() => _storage.EndSessionFolder();
+
+    internal string ResolveFolderPath() => _storage.ResolveFolderPath();
+
     internal SaveGameService(SaveGameFileStorage storage)
     {
         ArgumentNullException.ThrowIfNull(storage);

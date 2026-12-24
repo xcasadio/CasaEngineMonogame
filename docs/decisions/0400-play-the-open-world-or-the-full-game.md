@@ -28,4 +28,5 @@ Rejected: a separate launcher process for `Full game`. It would read the disk an
 - The game shares the process of the editor: a native crash or an endless loop takes the editor with it.
 - Full screen and the real resolution are checked with the launcher, which stays the reference.
 - Assets are shared between the edited world and the played one: a game modifies a copy.
-- The end does not restore the mute of a bus, nor the static fields of the game.
+- The end does not restore the mute of a bus, nor the static fields of the game. The mute, and the save folder of the game in
+  the editor, are settled by ADR-0454.

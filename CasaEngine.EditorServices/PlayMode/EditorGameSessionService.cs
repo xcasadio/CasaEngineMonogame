@@ -1,3 +1,4 @@
+using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Rendering;
@@ -11,8 +12,12 @@ namespace CasaEngine.EditorServices.PlayMode;
 /// </summary>
 internal static class EditorGameSessionService
 {
-    /// <summary>Begins a session in <paramref name="host"/>, once the policy of the game is set.</summary>
-    public static void Begin(CasaEngineGame game, IGameHost host) => game.BeginGameSession(host);
+    /// <summary>
+    /// Begins a session in <paramref name="host"/>, once the policy of the game is set. The game saves apart from the real one, in
+    /// a folder of the open project (ADR-0454).
+    /// </summary>
+    public static void Begin(CasaEngineGame game, IGameHost host)
+        => game.BeginGameSession(host, EditorPlaySaveGameFolder.ForProject(EngineEnvironment.ProjectPath));
 
     /// <summary>Creates and starts the game instance of the project, if it has one. A start that fails goes up.</summary>
     public static void StartInstance(CasaEngineGame game, EditorPlayOptions options)

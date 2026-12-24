@@ -4,7 +4,7 @@
 > **Verified against:** `ec1996176`
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** How a play session is built: the state machine, the two modes and their options, the controller that copies the edit world, puts it to sleep and reinstalls it, the host that shows the game in the viewport, the engine calls it relies on, the suspended history, the lifecycle and the failure cases.
-> **Code:** `CasaEngine.Editor/PlayMode/` (`EditorPlaySessionController`, `EditorGameHost`), `CasaEngine.EditorServices/PlayMode/` (`EditorPlayModeService`, `IEditorPlaySessionController`, `EditorPlayModeState`, `EditorPlayModeStateChangedEventArgs`, `EditorPlayOptions`, `EditorPlayOptionsStore`, `EditorGameSessionService`, `EditorWorldPlaySnapshot`, `EditorWorldSleepService`), `CasaEngine/Framework/Application/GameSession.cs`, `CasaEngine.Editor/GameEditor.cs`, `CasaEngine.Editor/Controls/WorldViewportPanel.cs`, `CasaEngine/Framework/Application/GameManager.cs` (`RestoreWorld`, `SetWorldToLoad`, `TimeScale`), `CasaEngine/Framework/Scene/World/World.cs` (`Sleep`, `Wake`)
+> **Code:** `CasaEngine.Editor/PlayMode/` (`EditorPlaySessionController`, `EditorGameHost`), `CasaEngine.EditorServices/PlayMode/` (`EditorPlayModeService`, `IEditorPlaySessionController`, `EditorPlayModeState`, `EditorPlayModeStateChangedEventArgs`, `EditorPlayOptions`, `EditorPlayOptionsStore`, `EditorGameSessionService`, `EditorPlaySaveGameFolder`, `EditorWorldPlaySnapshot`, `EditorWorldSleepService`), `CasaEngine/Framework/Application/GameSession.cs`, `CasaEngine.Editor/GameEditor.cs`, `CasaEngine.Editor/Controls/WorldViewportPanel.cs`, `CasaEngine/Framework/Application/GameManager.cs` (`RestoreWorld`, `SetWorldToLoad`, `TimeScale`), `CasaEngine/Framework/Scene/World/World.cs` (`Sleep`, `Wake`)
 
 The usage is in [the editor guide](../editor/play-in-editor.md). The review of this system is [retrodoc-review-play-in-editor-guide.md](../audits/retrodoc-review-play-in-editor-guide.md); its defects are written in the rubric that describes the behaviour.
 
@@ -84,7 +84,7 @@ flowchart LR
 1. Reads the current world of `GameManager`; a world opened in the same frame is loaded first. With none, the open world is refused: a warning, and `false`. The full game needs none.
 2. Captures the edit world once (`EditorWorldPlaySnapshot.Capture`), when there is one, and creates the host (`CreateGameHost`), which notes the look of the view. An error up to here goes up and nothing has changed.
 3. `EditorWorldSleepService.Sleep(editWorld)`, then the engine detaches it: `CurrentWorld` is null, as for a game that starts.
-4. Sets `ExecutionPolicy` (`EditorFullGame` or `EditorSimulation`), begins the engine session with the host, makes the file of the edit world come from the copy (`GameManager.WorldSourceOverride`), and sets `TimeScale` to 1.
+4. Sets `ExecutionPolicy` (`EditorFullGame` or `EditorSimulation`), begins the engine session with the host and the save folder of the editor (`EditorPlaySaveGameFolder`, [ADR-0454](../decisions/0454-a-game-played-in-the-editor-leaves-the-real-saves-and-the-mute-alone.md)), makes the file of the edit world come from the copy (`GameManager.WorldSourceOverride`), and sets `TimeScale` to 1.
 5. Raises `SessionStarted`. `GameEditor.OnPlaySessionStarted` stops a camera look-through, sets `IsSuspended` on the history and calls `WorldViewportPanel.EnterPlayMode` (saves the editor camera state, assigns player 1 and the keyboard focus to the view, sets the view active, orange border).
 6. Starts the game instance of the project, with the launch arguments, the mode and `IsInEditor`.
 7. Asks for the first world: a world built from the copy for the open world (a world asked for in `OnStart` is set aside, with a line in the log); for the full game the world asked for in `OnStart`, else `FirstWorldLoaded`.
@@ -97,7 +97,7 @@ An error in steps 3 to 7 is logged, `StopSession` runs, and `StartSession` retur
 `StopSession` runs each step in its own `try`, logs a failure and goes on:
 
 1. Stops every sound except the `Editor` bus.
-2. Ends the engine session (`EndGameSession`): the current world of the game is cleared, whatever its name, the screens of the views close, `OnShutdown` runs, the worlds that were current during the session and that nobody cleared are cleared (`GameManager.TakeHostedWorlds`), and the views, screen states, layers, effects, volumes, cursor and time scale are given back. The vibration of the pads and `MediaPlayer` stop (`GameOutputDevices`).
+2. Ends the engine session (`EndGameSession`): the current world of the game is cleared, whatever its name, the screens of the views close, `OnShutdown` runs, the worlds that were current during the session and that nobody cleared are cleared (`GameManager.TakeHostedWorlds`), and the views, screen states, layers, effects, volumes, mutes (buses, music player, `IsAudioMuted` of the project settings), cursor and time scale are given back, and last `GameSettings.SaveGames` takes its own folder again. The vibration of the pads and `MediaPlayer` stop (`GameOutputDevices`).
 3. Every world comes from its file again, and the policy is `EditorPreview`.
 4. The edit world wakes, and `GameManager.RestoreWorld(editWorld)` installs it. A full game started without an open world has none: `CurrentWorld` stays null.
 5. The host gives the view its look back, a new interface, since the end of the session closed the one of the game, and only the post-interface overlays it had at the start. The same is done for each world of the game, as the launcher gives a new view to each.
@@ -152,7 +152,7 @@ No threading found in `PlayMode/`. Everything runs on the editor game thread; th
 
 ## Serialization
 
-The play copy uses the `.world` writer and reader, without a file. The format is that of [the world editor](../editor/world-and-entities-editor.md); what the writer loses is lost in the copy (entities that come from `.entity` files, child entities, `IsEnabled`; reviews [world editing](../audits/retrodoc-review-world-editing.md) D1 and [world and entities](../audits/retrodoc-review-world-and-entities.md) D18). Nothing of the session is saved: no file, no project setting. The options of the toolbar are, in `.casaeditor/play.editor.json`, which holds a mode and a list of arguments. Neither Start nor Stop changes the modified state of the world.
+The play copy uses the `.world` writer and reader, without a file. The format is that of [the world editor](../editor/world-and-entities-editor.md); what the writer loses is lost in the copy (entities that come from `.entity` files, child entities, `IsEnabled`; reviews [world editing](../audits/retrodoc-review-world-editing.md) D1 and [world and entities](../audits/retrodoc-review-world-and-entities.md) D18). The session saves nothing of the editor: no file, no project setting. The save games of the game go to a folder of their own (ADR-0454). The options of the toolbar are, in `.casaeditor/play.editor.json`, which holds a mode and a list of arguments. Neither Start nor Stop changes the modified state of the world.
 
 ## Asset pipeline
 
@@ -187,6 +187,7 @@ Start and Stop run once per user action and may allocate (serialisation, a new w
 
 - [ADR-0400](../decisions/0400-play-the-open-world-or-the-full-game.md): the two modes, the host in the viewport, what a game may not change.
 - [ADR-0399](../decisions/0399-a-game-instance-lives-across-worlds.md): the game instance and its session.
+- [ADR-0454](../decisions/0454-a-game-played-in-the-editor-leaves-the-real-saves-and-the-mute-alone.md): the save folder and the sound of a session.
 - [ADR-0018](../decisions/0018-play-in-editor-session-model.md): the play-a-copy model, the policy, the camera rule.
 - [ADR-0259](../decisions/0259-the-edit-world-sleeps-during-play.md): the edit world sleeps, and the close of the editor.
 - [ADR-0293](../decisions/0293-a-world-can-sleep-while-another-plays-and-resume.md): sleeping and resuming worlds; Editor Play and Stop unchanged.

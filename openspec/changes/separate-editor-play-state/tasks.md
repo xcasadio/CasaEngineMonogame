@@ -1,0 +1,9 @@
+# Tâches
+
+## 1. Sauvegardes et sourdine
+
+- [x] 1.1 ✅ Dossier de sauvegarde propre à la session et au projet ; sourdines rétablies ; tests d'abord rouges ; documentation, ADR-0454. Validation : build des deux solutions et des tests, tests ciblés `Application`, `Editor`, `EditorServices`, `SaveGames`, `Audio`.
+
+## Points ouverts
+
+- ADR-0454 à approuver par l'auteur.
