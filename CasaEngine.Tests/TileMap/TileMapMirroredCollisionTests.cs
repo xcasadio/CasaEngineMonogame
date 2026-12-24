@@ -74,11 +74,40 @@ public class TileMapMirroredCollisionTests
         }
     }
 
+    [Theory]
+    // The rectangle sits 2 and 3 pixels from the top left corner of a 32 pixel cell, and is 10 by 5.
+    [InlineData(TileCellFlags.FlipHorizontal, 20f, 3f)]
+    [InlineData(TileCellFlags.FlipVertical, 2f, 24f)]
+    [InlineData(TileCellFlags.FlipHorizontal | TileCellFlags.FlipVertical, 20f, 24f)]
+    // Imported but never drawn: the image stays in place, and so does the body.
+    [InlineData(TileCellFlags.FlipDiagonal, 2f, 3f)]
+    public void TheBodyOfAFlippedTile_IsWhereItsImageIsDrawn(TileCellFlags flags, float left, float top)
+    {
+        // Flags of the loaded map, then flags changed while the map is running.
+        foreach (var changedAtRunTime in new[] { false, true })
+        {
+            var fixture = Build(component => component.LocalPosition = new Vector3(3f, -2f, 5f),
+                changedAtRunTime ? TileCellFlags.None : flags);
+            var layer = TileMapBreakableTileTests.GrassLayerIndex;
+            if (changedAtRunTime)
+            {
+                fixture.Component.SetTileFlags(layer, 5, 1, flags);
+            }
+
+            float tile = fixture.TileSet.TileSize.Width;
+            Assert.Equal(32f, tile);
+            var bodies = Bodies(fixture);
+            Assert.Equal(2, bodies.Count);
+            AssertCovers(fixture, bodies, fixture.Component.WorldMatrixWithScale, 1f, 5f * tile + left, tile + top, 10f, 5f);
+        }
+    }
+
     private static List<PhysicsBody> Bodies(TileMapBreakableTileTests.TileMapFixture fixture)
         => (List<PhysicsBody>)typeof(TileMapComponent)
             .GetField("_collisionObjects", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(fixture.Component)!;
 
-    private static TileMapBreakableTileTests.TileMapFixture Build(Action<TileMapComponent> place)
+    private static TileMapBreakableTileTests.TileMapFixture Build(Action<TileMapComponent> place,
+        TileCellFlags shapedTileFlags = TileCellFlags.None)
         => TileMapBreakableTileTests.BuildTileMapFixture(place: place, arrange: (map, tileSet) =>
         {
             foreach (var layer in map.Layers)
@@ -93,6 +122,7 @@ public class TileMapMirroredCollisionTests
             var first = map.MapSize.Width + 1;
             row[first] = row[first + 1] = row[first + 2] = MergedTileId;
             row[first + 4] = ShapedTileId;
+            map.Layers[TileMapBreakableTileTests.GrassLayerIndex].SetTileFlags(first + 4, shapedTileFlags);
 
             var merged = tileSet.GetTileData(MergedTileId);
             merged.CollisionType = TileCollisionType.Blocked;

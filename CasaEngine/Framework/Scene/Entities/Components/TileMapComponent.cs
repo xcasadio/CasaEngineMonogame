@@ -968,6 +968,11 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
             RebuildCollisionChunkForTile(layerIndex, x, y);
             MarkAffectedAutoTilesDirty(layerIndex, x, y);
         }
+        else if (TryGetTileData(layerData, tileIndex, out var tileData) && tileData?.CollisionShape?.Shape is ShapeRectangle)
+        {
+            // Only the flags changed: the volume of the tile moves with its image.
+            RebuildCollisionChunkForTile(layerIndex, x, y);
+        }
 
         MarkAffectedChunksDirty(layerIndex, x, y);
 
@@ -1399,15 +1404,23 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
 
     /// <summary>
     /// World position of the collision body of a tile carrying its own collision volume: the tile origin
-    /// offset by the local pose of the volume, both expressed in map local pixels.
+    /// offset by the local pose of the volume, both expressed in map local pixels. The flips the image of the tile is
+    /// drawn with mirror the volume inside its cell.
     /// </summary>
-    internal static Vector3 ComputeTileCollisionWorldPosition(ref Matrix worldMatrixWithScale, Collision2d collision2d, int tileX, int tileY, CasaEngine.Core.Math.Size tileSize)
+    internal static Vector3 ComputeTileCollisionWorldPosition(ref Matrix worldMatrixWithScale, Collision2d collision2d, int tileX, int tileY, CasaEngine.Core.Math.Size tileSize,
+        TileCellFlags drawnFlags = TileCellFlags.None)
     {
         var rectangle = (ShapeRectangle)collision2d.Shape;
+        var left = (drawnFlags & TileCellFlags.FlipHorizontal) != 0
+            ? tileSize.Width - collision2d.LocalPosition.X - rectangle.Width
+            : collision2d.LocalPosition.X;
+        var top = (drawnFlags & TileCellFlags.FlipVertical) != 0
+            ? tileSize.Height - collision2d.LocalPosition.Y - rectangle.Height
+            : collision2d.LocalPosition.Y;
         return ComputeCollisionWorldPosition(
             ref worldMatrixWithScale,
-            tileX * tileSize.Width + collision2d.LocalPosition.X,
-            tileY * tileSize.Height + collision2d.LocalPosition.Y,
+            tileX * tileSize.Width + left,
+            tileY * tileSize.Height + top,
             rectangle.Width,
             rectangle.Height);
     }
@@ -1430,7 +1443,11 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
 
         var worldMatrixWithScale = WorldMatrixWithScale;
         var worldMatrix = GetTileBodyOrientation(in worldMatrixWithScale);
-        worldMatrix.Translation = ComputeTileCollisionWorldPosition(ref worldMatrixWithScale, collision2d, tileX, tileY, tileSize);
+        // An auto tile is drawn without the flags of its cell.
+        var layer = Layers[layerIndex];
+        var tileIndex = TileMapData.GetTileIndex(tileX, tileY);
+        var drawnFlags = layer.Tiles[tileIndex] is AutoTile ? TileCellFlags.None : layer.TileMapLayerData.GetTileFlags(tileIndex);
+        worldMatrix.Translation = ComputeTileCollisionWorldPosition(ref worldMatrixWithScale, collision2d, tileX, tileY, tileSize, drawnFlags);
         var box = new Box { Size = new Vector3(width, height, 1f) };
 
         var tileCollisionManager = new TileCollisionManager(this, layerIndex, tileX, tileY);
