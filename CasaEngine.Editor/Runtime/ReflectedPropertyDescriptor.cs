@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Linq;
 using System.Reflection;
 
 namespace CasaEngine.Editor.Runtime;
@@ -15,7 +16,7 @@ internal sealed class ReflectedPropertyDescriptor : PropertyDescriptor
     private readonly MethodInfo _setter;
 
     private ReflectedPropertyDescriptor(PropertyInfo property)
-        : base(property.Name, Attribute.GetCustomAttributes(property, inherit: true))
+        : base(property.Name, GetAttributes(property))
     {
         _property = property;
         _setter = FindSetter(property);
@@ -59,6 +60,41 @@ internal sealed class ReflectedPropertyDescriptor : PropertyDescriptor
     }
 
     public override bool ShouldSerializeValue(object component) => true;
+
+    // As TypeDescriptor does: the property, those of the same name and type it overrides or hides, then the type of the property. The
+    // first attribute of a kind wins.
+    private static Attribute[] GetAttributes(PropertyInfo property)
+    {
+        const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly;
+        var attributes = new Dictionary<object, Attribute>();
+        for (var type = property.DeclaringType; type != null; type = type.BaseType)
+        {
+            Add(type.GetProperty(property.Name, flags, null, property.PropertyType, Type.EmptyTypes, null));
+        }
+
+        for (var type = property.PropertyType; type != null; type = type.BaseType)
+        {
+            Add(type);
+        }
+
+        foreach (var type in property.PropertyType.GetInterfaces())
+        {
+            Add(type);
+        }
+
+        return attributes.Values.ToArray();
+
+        void Add(MemberInfo member)
+        {
+            if (member != null)
+            {
+                foreach (Attribute attribute in member.GetCustomAttributes(typeof(Attribute), inherit: false))
+                {
+                    attributes.TryAdd(attribute.TypeId, attribute);
+                }
+            }
+        }
+    }
 
     // An override may give the getter only: the setter is then the one of a base type.
     private static MethodInfo FindSetter(PropertyInfo property)
