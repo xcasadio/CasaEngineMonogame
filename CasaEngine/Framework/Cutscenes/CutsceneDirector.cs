@@ -1284,6 +1284,7 @@ public sealed class CutsceneDirector
             string.IsNullOrEmpty(asset.Name) ? asset.Id.ToString() : asset.Name,
             _renderInterpolationClock,
             IsManualClock ? _drawnEndedElements : null,
+            CutsceneActionCoroutineFactory.GetScreenEffectService(_world, this),
             out failure);
         if (effect == null)
         {

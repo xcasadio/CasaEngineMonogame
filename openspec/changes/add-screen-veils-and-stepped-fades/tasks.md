@@ -10,7 +10,7 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 ## 2. Voiles
 
 - [x] ✅ 2.1 Ajouter les voiles indépendants au service et leur dessin (design, décision 3). Validation : tests d'image des trois mélanges, de l'ordre à rang égal et différent, avec le voile principal, sous caméra 2D et perspective, après l'interface ; opacité en additif et en soustractif ; deux vues d'un même monde, deux mondes, monde endormi puis repris, `World.Clear` ; voile principal inchangé, son quad sous caméra 2D compris quand un voile est à l'ordre par défaut ; zéro allocation. Build runtime et tests ciblés. Commit : `feat(rendering): draw several screen veils`
-- [ ] ⏳ 2.2 Ajouter l'élément `screen_veil` : données, lecture, écriture, validation, exécution, temps de rendu (design, décisions 4 et 5). Validation : aller-retour, une erreur par règle, fichier ancien réécrit à l'octet, trois éclairs, voile tenu, arrêt, effet sans ancre dessiné au pas de l'horloge du directeur, sans service. Build runtime et tests ciblés. Commit : `feat(effects): add the screen veil element`
+- [x] ✅ 2.2 Ajouter l'élément `screen_veil` : données, lecture, écriture, validation, exécution, temps de rendu (design, décisions 4 et 5). Validation : aller-retour, une erreur par règle, fichier ancien réécrit à l'octet, trois éclairs, voile tenu, arrêt, effet sans ancre dessiné au pas de l'horloge du directeur, sans service. Build runtime et tests ciblés. Commit : `feat(effects): add the screen veil element`
 
 ## 3. Éditeur
 

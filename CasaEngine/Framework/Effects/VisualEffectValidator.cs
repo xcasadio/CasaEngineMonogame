@@ -293,6 +293,19 @@ public static class VisualEffectValidator
                 ValidateRequiredTrack(groupTint, VisualEffectProperty.TintColor, path, result);
                 ValidateRequiredTrack(groupTint, VisualEffectProperty.TintAmount, path, result);
                 break;
+            case VisualEffectScreenVeilElement veil:
+                if (VisualEffectScreenVeilElement.GetBlendName(veil.Blend) == null)
+                {
+                    result.AddError($"{path}.blend", $"{(int)veil.Blend} is not a blend of a screen veil: use alpha, additive or subtractive.");
+                }
+
+                if (VisualEffectScreenVeilElement.GetLayerName(veil.Layer) == null)
+                {
+                    result.AddError($"{path}.layer", $"{(int)veil.Layer} is not a layer: use below_ui or above_ui.");
+                }
+
+                ValidateRequiredTrack(veil, VisualEffectProperty.Color, path, result);
+                break;
         }
 
         ValidateTracks(asset, element, path, result);
@@ -817,6 +830,16 @@ public static class VisualEffectValidator
             {
                 result.AddError($"{path}.keys[{index}].v", "the components of the colour of a group tint must be finite numbers, 0 or more (above 1 is allowed).");
             }
+            else if (elementType == VisualEffectElementType.ScreenVeil && property == VisualEffectProperty.Opacity && !IsRatio(key.Value.X))
+            {
+                // ADR-0398: a veil is drawn in display colours after the tonemapping; nothing above 1 would show.
+                result.AddError($"{path}.keys[{index}].v", $"{key.Value.X} is outside the range of the opacity of a screen veil (0 to 1).");
+            }
+            else if (elementType == VisualEffectElementType.ScreenVeil && property == VisualEffectProperty.Color
+                && !(IsRatio(key.Value.X) && IsRatio(key.Value.Y) && IsRatio(key.Value.Z)))
+            {
+                result.AddError($"{path}.keys[{index}].v", "the components of the colour of a screen veil are display colours, from 0 to 1.");
+            }
         }
 
         bool steppedKind = track.Kind is EffectTrackKind.Boolean or EffectTrackKind.Enum;
@@ -870,9 +893,12 @@ public static class VisualEffectValidator
             VisualEffectElementType.Particles => "particles",
             VisualEffectElementType.Trail => "trail",
             VisualEffectElementType.GroupTint => "group_tint",
+            VisualEffectElementType.ScreenVeil => "screen_veil",
             _ => "bound_meshes",
         };
     }
+
+    private static bool IsRatio(float value) => value >= 0f && value <= 1f;
 
     private static bool IsFinite(Vector3 value)
     {

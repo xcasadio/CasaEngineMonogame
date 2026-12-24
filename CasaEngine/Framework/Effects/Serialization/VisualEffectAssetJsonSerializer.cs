@@ -1,5 +1,7 @@
 using CasaEngine.Core.Serialization;
+using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Framework.Rendering.ScreenEffects;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -18,6 +20,7 @@ public static class VisualEffectAssetJsonSerializer
     private const string DissolveNoiseCellsKey = "dissolve_noise_cells";
     private const string TrailTypeName = "trail";
     private const string GroupTintTypeName = "group_tint";
+    private const string ScreenVeilTypeName = "screen_veil";
 
     public static void Save(VisualEffectAsset asset, JObject node)
     {
@@ -72,6 +75,11 @@ public static class VisualEffectAssetJsonSerializer
         if (asset.Elements.Exists(static element => element is VisualEffectGroupTintElement))
         {
             version = VisualEffectAsset.GroupTintVersion;
+        }
+
+        if (asset.Elements.Exists(static element => element is VisualEffectScreenVeilElement))
+        {
+            version = VisualEffectAsset.ScreenVeilVersion;
         }
 
         node["version"] = version;
@@ -230,6 +238,11 @@ public static class VisualEffectAssetJsonSerializer
             if (element is VisualEffectGroupTintElement && version < VisualEffectAsset.GroupTintVersion)
             {
                 AddError(errors, Join(path, "type"), "group_tint requires visual effect version 11.");
+            }
+
+            if (element is VisualEffectScreenVeilElement && version < VisualEffectAsset.ScreenVeilVersion)
+            {
+                AddError(errors, Join(path, "type"), "screen_veil requires visual effect version 11.");
             }
 
             if (element != null)
@@ -467,6 +480,24 @@ public static class VisualEffectAssetJsonSerializer
                 }
 
                 break;
+            case VisualEffectScreenVeilElement veil:
+                // An undefined value is written as the number the reader refuses, so the file shows what is wrong.
+                if (veil.Blend != SpriteBlendMode.AlphaBlend)
+                {
+                    node["blend"] = VisualEffectScreenVeilElement.GetBlendName(veil.Blend) is { } blend ? new JValue(blend) : new JValue((int)veil.Blend);
+                }
+
+                if (veil.Layer != ScreenEffectLayer.BelowUI)
+                {
+                    node["layer"] = VisualEffectScreenVeilElement.GetLayerName(veil.Layer) is { } layer ? new JValue(layer) : new JValue((int)veil.Layer);
+                }
+
+                if (veil.SortOrder is { } sortOrder)
+                {
+                    node["sort_order"] = sortOrder;
+                }
+
+                break;
         }
 
         if (element.Tracks.Count > 0)
@@ -493,6 +524,7 @@ public static class VisualEffectAssetJsonSerializer
             VisualEffectElementType.BoundMeshes => "bound_meshes",
             VisualEffectElementType.Trail => TrailTypeName,
             VisualEffectElementType.GroupTint => GroupTintTypeName,
+            VisualEffectElementType.ScreenVeil => ScreenVeilTypeName,
             _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Unknown element type."),
         };
     }
@@ -931,14 +963,17 @@ public static class VisualEffectAssetJsonSerializer
             case GroupTintTypeName:
                 element = new VisualEffectGroupTintElement { Group = ReadString(node, "group", path, errors) ?? string.Empty };
                 break;
+            case ScreenVeilTypeName:
+                element = LoadScreenVeil(node, path, errors);
+                break;
             default:
                 if (typeName != null)
                 {
-                    AddError(errors, Join(path, "type"), $"must be one of mesh, particles, bound_meshes, trail, group_tint, but is \"{typeName}\".");
+                    AddError(errors, Join(path, "type"), $"must be one of mesh, particles, bound_meshes, trail, group_tint, screen_veil, but is \"{typeName}\".");
                 }
                 else if (node["type"] == null)
                 {
-                    AddError(errors, Join(path, "type"), "is missing: use mesh, particles, bound_meshes, trail or group_tint.");
+                    AddError(errors, Join(path, "type"), "is missing: use mesh, particles, bound_meshes, trail, group_tint or screen_veil.");
                 }
 
                 return null;
@@ -949,6 +984,42 @@ public static class VisualEffectAssetJsonSerializer
         element.EndSeconds = ReadNumber(node, "end_seconds", path, errors);
         LoadTracks(element, node, path, errors);
         return element;
+    }
+
+    private static VisualEffectScreenVeilElement LoadScreenVeil(JObject node, string path, List<VisualEffectValidationMessage> errors)
+    {
+        var veil = new VisualEffectScreenVeilElement { SortOrder = ReadInteger(node, "sort_order", path, errors) };
+        if (ReadString(node, "blend", path, errors) is { } blendName)
+        {
+            bool found = false;
+            foreach (SpriteBlendMode blend in VisualEffectScreenVeilElement.Blends)
+            {
+                if (string.Equals(VisualEffectScreenVeilElement.GetBlendName(blend), blendName, StringComparison.Ordinal))
+                {
+                    veil.Blend = blend;
+                    found = true;
+                }
+            }
+
+            if (!found)
+            {
+                AddError(errors, Join(path, "blend"), $"must be one of alpha, additive, subtractive, but is \"{blendName}\".");
+            }
+        }
+
+        switch (ReadString(node, "layer", path, errors))
+        {
+            case null or "below_ui":
+                break;
+            case "above_ui":
+                veil.Layer = ScreenEffectLayer.AboveUI;
+                break;
+            case var layerName:
+                AddError(errors, Join(path, "layer"), $"must be below_ui or above_ui, but is \"{layerName}\".");
+                break;
+        }
+
+        return veil;
     }
 
     private static VisualEffectMeshElement LoadMesh(JObject node, string path, List<VisualEffectValidationMessage> errors)

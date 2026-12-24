@@ -1375,7 +1375,8 @@ internal static class CutsceneActionCoroutineFactory
         }
     }
 
-    private static ScreenEffectService GetScreenEffectService(World world, CutsceneDirector owner)
+    /// <summary>The service the fades and the veils of <paramref name="owner"/> use: the one of its host when it has one, else the game's; null without any.</summary>
+    internal static ScreenEffectService GetScreenEffectService(World world, CutsceneDirector owner)
         => owner?.EffectHost != null ? owner.EffectHost.ScreenEffects : world.Game?.ScreenEffectComponent?.Service;
 
     /// <summary>

@@ -7,6 +7,7 @@ using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Framework.Rendering.ScreenEffects;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.Interpolation;
@@ -48,6 +49,7 @@ public sealed class VisualEffectRuntime
     private readonly Dictionary<string, Entity> _roles = new(StringComparer.Ordinal);
     private readonly List<ElementState> _elements = new();
     private readonly RenderInterpolationClock _directorClock;
+    private readonly ScreenEffectService _screenEffects;
     private readonly List<EffectElementRenderState> _pendingReleases;
     private readonly int _totalSteps;
     private readonly BoneWalkState[] _walks;
@@ -64,9 +66,11 @@ public sealed class VisualEffectRuntime
         string label,
         uint seed,
         RenderInterpolationClock directorClock,
-        List<EffectElementRenderState> pendingReleases)
+        List<EffectElementRenderState> pendingReleases,
+        ScreenEffectService screenEffects)
     {
         _world = world;
+        _screenEffects = screenEffects;
         _directorClock = directorClock;
         _pendingReleases = pendingReleases;
         _asset = asset;
@@ -178,6 +182,7 @@ public sealed class VisualEffectRuntime
         string label,
         RenderInterpolationClock directorClock,
         List<EffectElementRenderState> pendingReleases,
+        ScreenEffectService screenEffects,
         out string failure)
     {
         ArgumentNullException.ThrowIfNull(world);
@@ -200,7 +205,7 @@ public sealed class VisualEffectRuntime
             seed = (uint)MathF.Round(seedValue);
         }
 
-        var effect = new VisualEffectRuntime(world, asset, stepsPerSecond, playToken, label, seed, directorClock, pendingReleases);
+        var effect = new VisualEffectRuntime(world, asset, stepsPerSecond, playToken, label, seed, directorClock, pendingReleases, screenEffects);
         if (roles != null)
         {
             foreach (KeyValuePair<string, Entity> binding in roles)
@@ -350,6 +355,11 @@ public sealed class VisualEffectRuntime
                     failure = null;
                     built = true;
                     break;
+                case VisualEffectScreenVeilElement veil:
+                    BuildScreenVeil(state, veil);
+                    failure = null;
+                    built = true;
+                    break;
                 default:
                     failure = $"{path}: unknown element type.";
                     built = false;
@@ -375,6 +385,7 @@ public sealed class VisualEffectRuntime
             VisualEffectElementType.Particles => "particles",
             VisualEffectElementType.Trail => "trail",
             VisualEffectElementType.GroupTint => "group_tint",
+            VisualEffectElementType.ScreenVeil => "screen_veil",
             _ => "bound_meshes",
         };
         return string.IsNullOrEmpty(element.Name) ? type : $"{type} '{element.Name}'";
@@ -633,6 +644,29 @@ public sealed class VisualEffectRuntime
         {
             // The tint keeps its own steps; this state only holds it until its last step was drawn.
             state.Render = new EffectElementRenderState(_world, clock, this, null, null, null) { GroupTint = state.GroupTint };
+            RenderClockElementCount++;
+        }
+    }
+
+    // The veil exists from the build, without opacity, so that the veils of an effect draw in the order of its elements. Without a
+    // screen effect service (a world without a game), the element only lasts.
+    private void BuildScreenVeil(ElementState state, VisualEffectScreenVeilElement element)
+    {
+        if (_screenEffects == null)
+        {
+            return;
+        }
+
+        RenderInterpolationClock clock = _stepsPerSecond > 0 && _pendingReleases != null ? _directorClock : null;
+        ScreenVeil veil = _screenEffects.AddVeil(_world, clock);
+        veil.Blend = element.Blend;
+        veil.Layer = element.Layer;
+        veil.SortOrder = element.SortOrder;
+        state.Veil = veil;
+        if (clock != null)
+        {
+            // As the tint of a group: the veil keeps its own steps, this state only holds it until its last step was drawn.
+            state.Render = new EffectElementRenderState(_world, clock, this, null, null, null) { Veil = veil, VeilService = _screenEffects };
             RenderClockElementCount++;
         }
     }
@@ -1198,6 +1232,11 @@ public sealed class VisualEffectRuntime
                 Logs.WriteWarning($"Visual effect '{_label}', element {state.Index} ({DescribeElement(state.Element)}): "
                     + $"no entity of the world is in the render group '{groupTint.Group}'.");
             }
+            else if (state.Element.Type == VisualEffectElementType.ScreenVeil && state.Veil == null)
+            {
+                Logs.WriteWarning($"Visual effect '{_label}', element {state.Index} ({DescribeElement(state.Element)}): "
+                    + "there is no screen effect service to draw it.");
+            }
         }
 
         if (state.Phase != ElementPhase.Active)
@@ -1255,6 +1294,9 @@ public sealed class VisualEffectRuntime
                 break;
             case VisualEffectElementType.GroupTint:
                 ApplyGroupTint(state);
+                break;
+            case VisualEffectElementType.ScreenVeil:
+                ApplyScreenVeil(state);
                 break;
             default:
                 ApplyBound(state);
@@ -1644,6 +1686,19 @@ public sealed class VisualEffectRuntime
         _world.RuntimeSystems.RenderGroups.SetTint(state.GroupTint, new Vector3(color.X, color.Y, color.Z), amount);
     }
 
+    private void ApplyScreenVeil(ElementState state)
+    {
+        if (state.Veil == null)
+        {
+            return;
+        }
+
+        Vector4 color = Evaluate(state.ColorTrack, state.ColorMultiplier);
+        bool visible = state.VisibleTrack == null || Evaluate(state.VisibleTrack, 1f).X >= 0.5f;
+        state.Veil.Color = new Vector3(color.X, color.Y, color.Z);
+        state.Veil.Opacity = !visible ? 0f : state.OpacityTrack == null ? 1f : Evaluate(state.OpacityTrack, state.OpacityMultiplier).X;
+    }
+
     private void ApplyBound(ElementState state)
     {
         if (state.TargetLost)
@@ -1778,7 +1833,7 @@ public sealed class VisualEffectRuntime
         {
             // An element drawn on a clock stays until its last step was drawn (ADR-0378), unless it never showed.
             if (deferDrawnElement && phase == ElementPhase.Active
-                && (state.Element.Type == VisualEffectElementType.GroupTint || IsInWorld(state.Entity)))
+                && (state.Element.Type is VisualEffectElementType.GroupTint or VisualEffectElementType.ScreenVeil || IsInWorld(state.Entity)))
             {
                 render.MarkEnded();
                 _pendingReleases.Add(render);
@@ -1794,6 +1849,12 @@ public sealed class VisualEffectRuntime
         if (state.Element.Type == VisualEffectElementType.GroupTint)
         {
             _world.RuntimeSystems.RenderGroups.RemoveTint(state.GroupTint);
+            return;
+        }
+
+        if (state.Element.Type == VisualEffectElementType.ScreenVeil)
+        {
+            _screenEffects?.RemoveVeil(state.Veil);
             return;
         }
 
@@ -2232,5 +2293,8 @@ public sealed class VisualEffectRuntime
 
         // The tint of a render group (ADR-0404).
         public RenderGroupTintHandle GroupTint;
+
+        /// <summary>The veil of a screen_veil element; null for the others, and without a screen effect service.</summary>
+        public ScreenVeil Veil;
     }
 }
