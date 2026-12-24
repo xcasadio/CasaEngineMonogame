@@ -21,4 +21,8 @@ Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠�
 - [x] ✅ 1.15 Compilations et tests ciblés.
   - 2026-12-24 : les deux solutions et le projet de test à 0 erreur ; tests ciblés Rendering, Physics, Scene, TileMap, Animation, Video et Sprite : 5705 réussis sur 5705, graphiques compris, sans autre hôte de test ; `openspec validate --all` 41/41. Pas de suite complète.
 
+## Intégration
+
+2026-12-24, branche `integration/play-modes-alundra-sprites`, sur `1718af9ce` (origin/main `e931aea1d` compris). Les ADR de ce chantier sont devenues 0457 et 0458 ; en mode face caméra, le miroir est gardé (ADR-0452 amendée, décision de l'auteur). Les deux solutions et le projet de test à 0 erreur ; suite complète par `run-test-groups.sh` : 19 299 réussis sur 19 299, 0 ignoré, tests graphiques compris (groupe Diagnostics vide), pics de 18 objets USER et 17 objets GDI ; `openspec validate --all` 51/51 ; contrôle des documents sans écart.
+
 ## Points ouverts
