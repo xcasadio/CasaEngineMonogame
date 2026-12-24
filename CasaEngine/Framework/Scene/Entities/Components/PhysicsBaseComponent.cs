@@ -460,6 +460,12 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
         }
     }
 
+    internal override void OnAncestorMoved()
+    {
+        base.OnAncestorMoved();
+        ApplyPhysicsWorldTransform();
+    }
+
     private void ApplyPhysicsWorldTransform()
     {
         if (_bodies.Count == 0)

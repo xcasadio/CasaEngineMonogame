@@ -26,7 +26,7 @@ internal readonly record struct ViewportSelectionRequest(ViewportSelectionPick P
 internal enum ViewportEscapeStep
 {
     None,
-    CancelHandleGesture,
+    CancelGesture,
     DeselectHandle,
     ClearSelection,
 }
@@ -177,12 +177,12 @@ internal static class EditorViewportGizmoInput
     public static GizmoMode? KeepHandleMode(GizmoMode? requestedMode, bool isHandleSelected)
         => isHandleSelected && requestedMode != GizmoMode.Translate ? null : requestedMode;
 
-    /// <summary>What a new press of Escape does: cancel the drag of a handle, else deselect the handle, else clear the selection.</summary>
+    /// <summary>What a new press of Escape does: cancel the drag in progress, else deselect the handle, else clear the selection.</summary>
     public static ViewportEscapeStep ReadEscape(
         in KeyboardState current,
         in KeyboardState previous,
         bool isKeyboardFocused,
-        bool isHandleGestureOpen,
+        bool isGestureOpen,
         bool isHandleSelected,
         bool allowSelectionPicking)
     {
@@ -191,9 +191,9 @@ internal static class EditorViewportGizmoInput
             return ViewportEscapeStep.None;
         }
 
-        if (isHandleGestureOpen)
+        if (isGestureOpen)
         {
-            return ViewportEscapeStep.CancelHandleGesture;
+            return ViewportEscapeStep.CancelGesture;
         }
 
         if (isHandleSelected)
