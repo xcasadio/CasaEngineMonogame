@@ -34,7 +34,7 @@ Source : `CasaEngine/Framework/Scene/Entities/Components/PhysicsBaseComponent.cs
 
 ### Requirement: Corps placés sur l'objet dessiné
 
-Le moteur SHALL placer tous les corps physiques, les solides et le contrôleur de personnage à la position monde du composant, échelle des parents comprise. La taille de chaque corps SHALL rester celle réglée sur lui.
+Le moteur SHALL placer les corps d'un `CollisionComponent`, les solides et le contrôleur de personnage à la position monde du composant, échelle des parents comprise, et les corps d'un `AnimatedSpriteComponent` à celle de la racine de son entité. Les corps d'un `StaticSpriteComponent` qui a un parent spatial SHALL être placés là où le sprite est dessiné. La taille de chaque corps SHALL rester celle réglée sur lui. Cette exigence ne couvre pas un `StaticSpriteComponent` sans parent spatial, dont les volumes restent placés le long des axes du monde.
 
 Source : `CasaEngine/Framework/Scene/Entities/Components/PhysicsBaseComponent.cs`, `CasaEngine/Framework/Scene/Entities/Components/AnimatedSpriteComponent.cs`, `CasaEngine/Framework/Scene/Entities/Components/StaticSpriteComponent.cs`
 

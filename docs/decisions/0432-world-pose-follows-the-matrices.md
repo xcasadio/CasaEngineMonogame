@@ -16,6 +16,7 @@ A component under another component of a child entity received the transform of 
 - **Scale** stays the product of the scales.
 - A component without a parent keeps its values to the bit. There is no compatibility mode (author's decision of 2026-12-23).
 - **Physics bodies** (author's answer of 2026-12-24): every body of a component under a spatial parent is placed at its `Position`, where it is drawn, with the rotation of `WorldMatrixNoScale`. A body keeps the size set on its own component; the scale of the parents does not enter it. **Sound** keeps the matrix without scale.
+- **Static sprites.** A volume of a `StaticSpriteComponent` is offset from the position of the sprite. Under a spatial parent, the centre of each volume goes through `WorldMatrixWithScale`, the matrix the sprite is drawn with, and the body takes the `Orientation` of the sprite without scale. A static sprite without a spatial parent keeps its earlier placement, unchanged by this decision: the offsets follow the world axes, so a turned sprite does not turn the centres of its volumes, and the matrix handed to the backend carries the scale.
 
 The camera view stays the inverse of `WorldMatrixNoScale`, so the camera position handed to the shaders is the eye of that matrix. A world shift adds the offset to `Position`, not to `LocalPosition`.
 
