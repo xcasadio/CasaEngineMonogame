@@ -253,6 +253,8 @@ public class DemosGame : CasaEngineGame
         // Registered last for the same reason; the main screen shows it in its theme.
         AddDemo(new WorldAttachedUIDemo(), ThemeUI);
         // Registered last for the same reason; the main screen shows it in its theme.
+        AddDemo(new ParticleModulesDemo(), ThemeRendering);
+        // Registered last for the same reason; the main screen shows it in its theme.
         AddDemo(new RenderGroupTintDemo(), ThemeRendering);
         // Registered last for the same reason; the main screen shows it in its theme.
         AddDemo(new ScreenVeilsDemo(), ThemeRendering);

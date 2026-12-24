@@ -229,6 +229,171 @@ public sealed class ParticleHdrColorGpuTests
         });
     }
 
+    /// <summary>
+    /// ADR-0406: the subtractive blend takes the colour times the alpha away from the target, the same for a quad and for a mesh,
+    /// with the HDR intensity, and leaves the alpha of the target.
+    /// </summary>
+    [GpuTheory]
+    [InlineData(false, 255, 1.0f)]
+    [InlineData(true, 255, 1.0f)]
+    [InlineData(false, 128, 1.0f)]
+    [InlineData(true, 128, 1.0f)]
+    [InlineData(false, 0, 1.0f)]
+    [InlineData(true, 128, 2.0f)]
+    public void TheSubtractiveBlend_TakesTheLightAwayFromTheTarget_AsAQuadAndAsAMesh(bool linear, int alpha, float factor)
+    {
+        Run(SurfaceFormat.HalfVector4, linear, (scene, renderer) =>
+        {
+            scene.Clear = new Vector4(2.0f, 2.0f, 2.0f, 0.75f);
+            var model = CreateModel();
+            var assets = new AssetContentManager();
+            assets.Initialize(scene.Device);
+            ConfigureCatalog(assets, model);
+            ParticleEffectAsset asset = CreateMeshAsset();
+            asset.Emitters[0].Renderer.BlendMode = ParticleBlendMode.Subtractive;
+            using var resources = new ParticleMeshResources(asset.Emitters[0], assets);
+            var colour = new Color(64, 128, 0, alpha);
+            try
+            {
+                var quad = Quad(colour, ParticleBlendMode.Subtractive, Vector3.Zero, 1.5f);
+                quad.ColorScale = new Vector3(factor);
+                var mesh = new ParticleRenderPacket
+                {
+                    RenderMode = ParticleRenderMode.Mesh, MeshResources = resources, MeshOrientation = Quaternion.Identity,
+                    Color = colour, Alpha = alpha / 255f, Size = Vector2.One, ColorScale = new Vector3(factor),
+                    BlendMode = ParticleBlendMode.Subtractive,
+                };
+
+                Vector3 light = factor * Decode(new Vector3(64f, 128f, 0f) / 255f, linear);
+                Vector3 expected = new Vector3(2.0f) - light * (alpha / 255f);
+                foreach (var (packet, label) in new[] { (quad, "quad"), (mesh, "mesh") })
+                {
+                    var actual = scene.RenderCentre(renderer, packet);
+                    AssertColor(expected, actual, $"{label}, linear {linear}, alpha {alpha}, factor {factor}");
+                    Assert.Equal(0.75f, actual.W);
+                }
+            }
+            finally
+            {
+                model.Meshes[0].VertexBuffer?.Dispose();
+                model.Meshes[0].IndexBuffer?.Dispose();
+            }
+        });
+    }
+
+    /// <summary>ADR-0406: an 8-bit target clamps the subtraction at 0; a floating-point one goes below, as for the models.</summary>
+    [GpuTheory]
+    [InlineData(SurfaceFormat.Color, 0.0f)]
+    [InlineData(SurfaceFormat.HalfVector4, -0.5f)]
+    public void TheSubtractiveBlend_IsClampedAtZeroOnAnEightBitTargetOnly(SurfaceFormat format, float expected)
+    {
+        Run(format, linear: false, (scene, renderer) =>
+        {
+            var actual = scene.RenderCentre(renderer, Quad(Color.White, ParticleBlendMode.Subtractive, Vector3.Zero, 1.5f));
+            Assert.InRange(actual.X, expected - Tolerance, expected + Tolerance);
+        });
+    }
+
+    /// <summary>ADR-0409: an explicit quad follows the HDR factor of its packet and gives the pixels of a billboard of the same corners.</summary>
+    [GpuTheory]
+    [InlineData(false, 1.0f)]
+    [InlineData(true, 1.0f)]
+    [InlineData(false, 2.0f)]
+    [InlineData(true, 2.0f)]
+    public void AnExplicitQuad_WithAnHdrFactor_GivesThePixelsOfABillboard(bool linear, float factor)
+    {
+        Run(SurfaceFormat.HalfVector4, linear, (scene, renderer) =>
+        {
+            ParticleRenderPacket billboard = Quad(new Color(200, 100, 50, 200), ParticleBlendMode.Additive, new Vector3(0.1f, 0f, 0.2f), 1.1f);
+            billboard.ColorScale = new Vector3(factor, factor * 0.5f, 1f);
+            ulong[] expected = scene.RenderAll(renderer, [billboard]);
+
+            ulong[] actual = scene.RenderAll(renderer, [Explicit(renderer, scene, billboard)]);
+
+            Assert.Equal(expected, actual);
+            Assert.Contains(actual, value => value != scene.ClearBits);
+        });
+    }
+
+    /// <summary>
+    /// ADR-0409: one packet draws several consecutive quads, in its place among the billboards; the quads it does not own stay
+    /// apart, and the buffers grow for a packet that was not reserved.
+    /// </summary>
+    [GpuFact]
+    public void APacketOfSeveralExplicitQuads_DrawsThemAllInItsPlace()
+    {
+        Run(SurfaceFormat.Color, linear: false, (scene, renderer) =>
+        {
+            const int Quads = 3000;
+            ParticleRenderPacket Behind(Color color) => Quad(color, ParticleBlendMode.Alpha, Vector3.Zero, 2f) with { SortMode = ParticleSortMode.Distance, DistanceToCameraSquared = 9f };
+            ParticleRenderPacket front = Quad(Color.Blue, ParticleBlendMode.Alpha, new Vector3(0.75f, 0f, 0f), 0.5f) with { SortMode = ParticleSortMode.Distance, DistanceToCameraSquared = 1f };
+
+            // The ribbon covers the left half: every quad is the same but the last one, at the top.
+            Span<VertexPositionColorTexture> vertices = renderer.ExplicitQuads.Add(Quads, out int first);
+            for (int quad = 0; quad < Quads; quad++)
+            {
+                WriteQuad(vertices.Slice(quad * 4, 4), quad == Quads - 1 ? new Vector3(-0.5f, 0f, -0.5f) : new Vector3(-0.5f, 0f, 0.5f), 0.5f, Color.Lime);
+            }
+
+            ParticleRenderPacket ribbon = Quad(Color.White, ParticleBlendMode.Alpha, Vector3.Zero, 1f) with { SortMode = ParticleSortMode.Distance, DistanceToCameraSquared = 4f };
+            ribbon.SetExplicitQuads(first, Quads);
+            Assert.Equal(Quads, ribbon.QuadCount);
+            ParticleRenderPacket other = ribbon;
+            WriteQuad(renderer.ExplicitQuads.Add(1, out int otherFirst), new Vector3(0.75f, 0f, 0.75f), 0.25f, Color.Yellow);
+            other.SetExplicitQuads(otherFirst, 1);
+
+            renderer.Update(new GameTime());
+            Color[] pixels = scene.RenderAll(renderer, [front, other, ribbon, Behind(Color.Red)]).Select(value => new Color((uint)value)).ToArray();
+
+            Color At(float x, float z) => pixels[(int)((z + 1f) * Size / 2) * Size + (int)((x + 1f) * Size / 2)];
+            Assert.Equal(Color.Lime, At(-0.5f, 0.5f));
+            Assert.Equal(Color.Lime, At(-0.5f, -0.5f));
+            Assert.Equal(Color.Blue, At(0.75f, 0f));
+            Assert.Equal(Color.Yellow, At(0.75f, 0.75f));
+            Assert.Equal(Color.Red, At(0.4f, 0f));
+            Assert.Equal(4, renderer.FrameFlushedParticleCount);
+            Assert.Equal(0, renderer.ExplicitQuads.Count);
+
+            // The billboards use the fallback texture and the explicit quads white: three runs, red, both ribbons, blue.
+            Assert.Equal(3, renderer.FrameDrawCallCount);
+        });
+    }
+
+    /// <summary>ADR-0409: without a texture, a stretched billboard looks like a billboard and shares its draw; a ribbon is white.</summary>
+    [GpuTheory]
+    [InlineData(true, 1)]
+    [InlineData(false, 2)]
+    public void AStretchedBillboardWithoutTexture_SharesTheDrawOfTheBillboards(bool stretched, int drawCalls)
+    {
+        Run(SurfaceFormat.Color, linear: false, (scene, renderer) =>
+        {
+            ParticleRenderPacket billboard = Quad(Color.White, ParticleBlendMode.Alpha, new Vector3(-0.5f, 0f, 0f), 0.5f);
+            ParticleRenderPacket other = Explicit(renderer, scene, Quad(Color.White, ParticleBlendMode.Alpha, new Vector3(0.5f, 0f, 0f), 0.5f)) with { KeepsFallbackTexture = stretched };
+            renderer.Update(new GameTime());
+
+            scene.RenderAll(renderer, [billboard, other]);
+
+            Assert.Equal(drawCalls, renderer.FrameDrawCallCount);
+        });
+    }
+
+    private static ParticleRenderPacket Explicit(ParticleRendererComponent renderer, Scene scene, ParticleRenderPacket packet)
+    {
+        Matrix view = scene.Frame.View;
+        ParticleRendererComponent.WriteBillboardVertices(in packet, new Vector3(view.M11, view.M21, view.M31), new Vector3(view.M12, view.M22, view.M32),
+            renderer.ExplicitQuads.Add(1, out int first));
+        packet.SetExplicitQuads(first, 1);
+        return packet;
+    }
+
+    private static void WriteQuad(Span<VertexPositionColorTexture> vertices, Vector3 center, float halfSize, Color color)
+    {
+        vertices[0] = new VertexPositionColorTexture(center + new Vector3(-halfSize, 0f, -halfSize), color, Vector2.Zero);
+        vertices[1] = new VertexPositionColorTexture(center + new Vector3(halfSize, 0f, -halfSize), color, Vector2.UnitX);
+        vertices[2] = new VertexPositionColorTexture(center + new Vector3(halfSize, 0f, halfSize), color, Vector2.One);
+        vertices[3] = new VertexPositionColorTexture(center + new Vector3(-halfSize, 0f, halfSize), color, Vector2.UnitY);
+    }
+
     /// <summary>The UI draws with the shared instance of the effect and its first technique; only the clone of the particles changes.</summary>
     [GpuFact]
     public void TheUiKeepsTheBaseTechnique_OfTheSharedEffect()

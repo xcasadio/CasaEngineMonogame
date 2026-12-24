@@ -1,0 +1,110 @@
+using CasaEngine.Framework.Particles.Authoring;
+using CasaEngine.Framework.Particles.Runtime;
+using Microsoft.Xna.Framework;
+
+namespace CasaEngine.Framework.Particles.Rendering;
+
+/// <summary>Turns the ribbons of the particles of an emitter into packets (ADR-0409): one for each, that draws all its quads.</summary>
+internal static class ParticleRibbonExtractor
+{
+    public static void Extract(ParticleEmitterRuntime emitter, int emitterIndex, in ParticleRibbons ribbons, Matrix worldMatrix, in ParticleView view,
+        Color colorTint, Vector3 colorScale, float cameraOffset, List<ParticleRenderPacket> destination, ParticleExplicitQuadBuffer quads)
+    {
+        if (ribbons.Items.Length == 0)
+        {
+            return;
+        }
+        if (quads == null)
+        {
+            throw new InvalidOperationException($"Emitter '{emitter.Definition.Name}': its ribbons need the quads of a renderer.");
+        }
+
+        ParticleTrailModule trail = emitter.Definition.Trail;
+        ParticleRendererModule renderer = emitter.Definition.Renderer;
+        bool localSpace = emitter.Definition.Simulation.SimulationSpace == ParticleSimulationSpace.Local;
+        Vector3? widthAxis = trail.Alignment == RibbonAlignment.Axis
+            ? Vector3.Normalize(Vector3.Transform(trail.WidthAxis, ParticleMeshResources.EmitterOrientation(worldMatrix)))
+            : null;
+
+        // The colours of the corners have 8 bits: the strongest intensity of the gradient goes to the packet, its part to the corners.
+        float peak = GetPeakIntensity(trail.ColorOverTrail);
+        Span<RibbonPoint> buffer = stackalloc RibbonPoint[emitter.Trails.MaxPoints];
+        foreach (ref readonly ParticleRibbon ribbon in ribbons.Items)
+        {
+            int count = emitter.Trails.Read(in ribbon, ribbons.Time, ribbons.Shift, buffer, out float lastSegmentPart);
+            if (count < 2)
+            {
+                continue;
+            }
+
+            Vector4 tint = colorTint.ToVector4();
+            float intensity = peak;
+            if (trail.InheritParticleColor)
+            {
+                Vector4 particle = ribbon.Color.ToVector4();
+                particle.W = ribbon.Alpha;
+                tint *= particle;
+                intensity *= ribbon.Intensity;
+            }
+
+            Span<RibbonPoint> points = buffer[..count];
+            float distanceSquared = 0f;
+            for (int index = 0; index < count; index++)
+            {
+                ref RibbonPoint point = ref points[index];
+                Vector3 position = localSpace ? Vector3.Transform(point.Position, worldMatrix) : point.Position;
+                Vector3 cameraDelta = position - view.CameraPosition;
+                if (index == count / 2)
+                {
+                    distanceSquared = cameraDelta.LengthSquared();
+                }
+
+                point.Position = ParticleRenderPacketExtractor.MoveTowardCamera(position, cameraDelta, cameraOffset);
+                point.Width = trail.Width * trail.WidthOverTrail.Evaluate(point.Age);
+                Vector4 color = trail.ColorOverTrail.Evaluate(point.Age).ToVector4() * tint;
+                float part = peak > 0f ? trail.ColorOverTrail.EvaluateIntensity(point.Age) / peak : 1f;
+                point.Color = new Color(new Vector4(color.X * part, color.Y * part, color.Z * part, color.W));
+            }
+
+            RibbonGeometry.Orient(points, in view, widthAxis);
+            RibbonGeometry.WriteQuads(points, trail.TextureMode == RibbonTextureMode.RepeatPerSegment, lastSegmentPart, quads.Add(count - 1, out int first));
+            var packet = new ParticleRenderPacket
+            {
+                Position = points[count / 2].Position,
+                Color = Color.White,
+                Alpha = 1f,
+                ColorScale = intensity * colorScale,
+                TextureAssetId = trail.TextureAssetId,
+                FlipbookColumns = 1,
+                FlipbookRows = 1,
+                BlendMode = renderer.BlendMode,
+                SortMode = renderer.SortMode,
+                DepthTest = renderer.DepthTest,
+                DepthWrite = renderer.DepthWrite,
+                RenderQueue = renderer.RenderQueue,
+                Layer = renderer.Layer,
+                EmitterIndex = emitterIndex,
+                ParticleIndex = -1,
+                DistanceToCameraSquared = distanceSquared,
+            };
+            packet.SetExplicitQuads(first, count - 1);
+            destination.Add(packet);
+        }
+    }
+
+    private static float GetPeakIntensity(ColorGradient gradient)
+    {
+        if (gradient.ColorKeys.Count == 0)
+        {
+            return 1f;
+        }
+
+        float peak = 0f;
+        for (int index = 0; index < gradient.ColorKeys.Count; index++)
+        {
+            peak = MathF.Max(peak, gradient.ColorKeys[index].Intensity);
+        }
+
+        return peak;
+    }
+}

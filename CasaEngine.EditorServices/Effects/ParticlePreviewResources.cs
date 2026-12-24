@@ -21,10 +21,17 @@ public static class ParticlePreviewResources
         var errors = new List<string>();
         foreach (var emitter in effect.Emitters)
         {
-            Guid id = emitter.Renderer.TextureAssetId;
+            CheckTexture(emitter.Renderer.TextureAssetId, "texture", emitter);
+            CheckTexture(emitter.Trail?.TextureAssetId ?? Guid.Empty, "trail texture", emitter);
+        }
+
+        return errors;
+
+        void CheckTexture(Guid id, string label, ParticleEmitterDefinition emitter)
+        {
             if (id == Guid.Empty)
             {
-                continue;
+                return;
             }
 
             try
@@ -33,16 +40,14 @@ public static class ParticlePreviewResources
                 texture.Asset.Load(assets);
                 if (texture.Asset.Resource is not { IsDisposed: false })
                 {
-                    errors.Add($"Emitter '{emitter.Name}': texture {id} has no usable image.");
+                    errors.Add($"Emitter '{emitter.Name}': {label} {id} has no usable image.");
                 }
             }
             catch (Exception exception)
             {
-                errors.Add($"Emitter '{emitter.Name}': texture {id} cannot be loaded: {exception.Message}");
+                errors.Add($"Emitter '{emitter.Name}': {label} {id} cannot be loaded: {exception.Message}");
             }
         }
-
-        return errors;
     }
 
     public static List<string> Check(ParticleEffectAsset effect, AssetContentManager assets)

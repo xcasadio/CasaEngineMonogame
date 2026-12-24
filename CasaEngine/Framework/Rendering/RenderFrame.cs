@@ -26,6 +26,17 @@ public readonly struct RenderFrame
     /// <summary>The eye of <see cref="UnshakenView"/>; <see cref="CameraPosition"/> without a shake.</summary>
     internal Vector3 UnshakenCameraPosition { get; init; }
 
+    /// <summary>The orientation of the camera in the world, read from <see cref="View"/>: its axes X, Y and Z are the right, the top and the back of the view.</summary>
+    internal Quaternion CameraRotation
+    {
+        get
+        {
+            Matrix rotation = View;
+            rotation.Translation = Vector3.Zero;
+            return Quaternion.CreateFromRotationMatrix(Matrix.Transpose(rotation));
+        }
+    }
+
     /// <summary>Screen-space viewport rectangle (in pixels).</summary>
     public Rectangle ViewportRect { get; init; }
 

@@ -1,0 +1,452 @@
+using System;
+using System.Collections.Generic;
+using CasaEngine.Framework.Application;
+using CasaEngine.Framework.Particles;
+using CasaEngine.Framework.Particles.Authoring;
+using CasaEngine.Framework.Rendering.Environment;
+using CasaEngine.Framework.Scene.Entities;
+using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Scene.World;
+using Microsoft.Xna.Framework;
+
+namespace CasaEngine.Demos.Demos;
+
+/// <summary>
+/// The motion and drawing modules of a particle emitter, one state per module, each effect built in code. State 1 is the
+/// subtractive blend (<see cref="ParticleBlendMode.Subtractive"/>, ADR-0406): a smoke of quads and a column of boxes that
+/// take light away from a light background, with a colour that differs per channel. States 2 and 3 are the forces
+/// (<see cref="ParticleForce"/>, ADR-0407): the ones that accelerate, then the ones that move. State 4 is the rotation of mesh
+/// particles (ADR-0408): a tumble that the ground slows down, a model along its velocity, a model facing the camera. State 5 is
+/// the stretched billboard and state 6 the ribbon behind each particle (<see cref="ParticleTrailModule"/>, ADR-0409).
+/// </summary>
+/// <remarks>
+/// <c>CASAENGINE_PARTICLE_MODULES_STATE=&lt;state number&gt;</c> starts the demo in that state, for a capture
+/// (<c>CASAENGINE_START_DEMO="Particle modules"</c>, <c>CASAENGINE_CAPTURE_SCREENSHOT_PATH</c>).
+/// </remarks>
+public sealed class ParticleModulesDemo : Demo
+{
+    private const string NextAction = "ParticleModules.Next";
+    private const string StateVariable = "CASAENGINE_PARTICLE_MODULES_STATE";
+
+    // Ids of the soft round sprite and of the models in the demos' asset catalogue.
+    private static readonly Guid SoftParticle = new("2af8c1e7-8d4e-4a87-b146-8b84d888fff2");
+    private static readonly Guid Box = new("6a220bb5-1903-4943-a7ff-297fc87f4201");
+    private static readonly Guid Debris = new("6f0a3f52-1f0e-4a57-9c7d-2d0c6c1b7b01");
+    private static readonly Guid Dart = new("6f0a3f52-1f0e-4a57-9c7d-2d0c6c1b7b02");
+    private static readonly Guid Halo = new("6f0a3f52-1f0e-4a57-9c7d-2d0c6c1b7b03");
+
+    private static readonly Color LightBackground = new(214, 217, 223);
+    private static readonly Color DarkBackground = new(18, 20, 26);
+
+    private sealed record State(string Label, Color Background, Action<ParticleModulesDemo> Build);
+
+    private static readonly State[] States =
+    {
+        new("subtractive blend: quads on the left, boxes on the right", LightBackground, demo => demo.BuildSubtractive()),
+        new("forces that accelerate: an attraction on the left, a vortex on the right", DarkBackground, demo =>
+        {
+            demo.Play(new Vector3(-1.7f, 1.3f, 0f), CreateInhale());
+            demo.Play(new Vector3(1.7f, 0.2f, 0f), CreateWhirl());
+        }),
+        new("forces that move: a ring in orbit, a shell that converges, a rising spiral", DarkBackground, demo =>
+        {
+            demo.Play(new Vector3(-1.9f, 1.2f, 0f), CreateRing());
+            demo.Play(new Vector3(0f, 1.2f, 0f), CreateConverge());
+            demo.Play(new Vector3(1.9f, 0.1f, 0f), CreateSpiral());
+        }),
+        new("mesh rotation: debris that tumble and bounce, darts along their path, halos facing the camera", DarkBackground, demo =>
+        {
+            demo.Play(new Vector3(-1.9f, 0.4f, 0f), CreateDebris());
+            demo.Play(new Vector3(-0.5f, 0.2f, 0f), CreateDarts());
+            demo.Play(new Vector3(2.1f, 1.2f, 0f), CreateHalos());
+        }),
+        new("stretched billboards: rain on the left, lines that converge on the right", DarkBackground, demo =>
+        {
+            demo.Play(new Vector3(-1.6f, 2.9f, 0f), CreateRain());
+            demo.Play(new Vector3(1.6f, 1.2f, 0f), CreateLines());
+        }),
+        new("ribbons: comets on the left, a vertical ribbon in orbit on the right", DarkBackground, demo =>
+        {
+            demo.Play(new Vector3(-1.7f, 0f, 0f), CreateComets());
+            demo.Play(new Vector3(1.6f, 1.1f, 0f), CreateOrbitRibbon());
+        }),
+    };
+
+    private readonly List<Entity> _entities = new();
+    private CasaEngineGame? _game;
+    private int _state;
+
+    public override string Title => "Particle modules";
+
+    public override string Description =>
+        "The modules of a particle emitter, one state each. The subtractive blend takes light away from what is behind the " +
+        "particles, for a dark smoke or a shadow that a normal blend cannot give. The forces pull, turn, spread or gather the " +
+        "particles around a centre or an axis. Mesh particles tumble, follow their path or face the camera. Stretched billboards " +
+        "draw rain and speed lines, and a ribbon shows where each particle passed.";
+
+    public override IReadOnlyList<DemoControl> Controls { get; } = new[]
+    {
+        DemoControl.ForActions("next state", NextAction),
+    };
+
+    public override IReadOnlyList<string> Highlights { get; } = new[]
+    {
+        "Subtractive blend: the quads and the boxes darken the light background; where they overlap, it gets darker again.",
+        "Attraction and vortex: the speed grows, so the sparks rush into the centre and whirl faster as they rise.",
+        "Orbit and radial: the ring keeps its size, the shell closes on its centre, and the spiral opens then closes.",
+        "Mesh rotation: the debris tumble slower after each bounce and rest without turning; each dart points where it goes.",
+        "Stretched billboards: each drop is as long as its speed; the lines are bright at the front and fade at the back.",
+        "Ribbons: the tail of a comet ends after half a second and outlives it; the orbiting one stays vertical and tapers.",
+    };
+
+    public override string DocumentationPath => "docs/engine/particle-system-features.md";
+
+    public override void InitializeCamera(CameraComponent camera)
+    {
+        DemoCameraFraming.Frame(camera, new Vector3(0f, 1.6f, 6f), new Vector3(0f, 1.2f, 0f));
+    }
+
+    public override void Initialize(CasaEngineGame game)
+    {
+        _game = game;
+        int first = int.TryParse(Environment.GetEnvironmentVariable(StateVariable), out int requested) ? requested - 1 : 0;
+        SelectState(Math.Clamp(first, 0, States.Length - 1));
+    }
+
+    public override void Update(GameTime gameTime)
+    {
+        if (DemoInput.WasPressed(_game!, NextAction))
+        {
+            SelectState((_state + 1) % States.Length);
+        }
+    }
+
+    public override void Clean()
+    {
+        _entities.Clear();
+        _game = null;
+    }
+
+    private void SelectState(int state)
+    {
+        _state = state;
+        World world = _game!.GameManager.CurrentWorld;
+        foreach (Entity entity in _entities)
+        {
+            world.RemoveEntity(entity);
+        }
+
+        _entities.Clear();
+
+        // A plain background and a white ambient light: the colours on screen are the ones of the particles.
+        WorldEnvironmentSettings environment = world.EnvironmentSettings;
+        environment.Type = EnvironmentType.None;
+        environment.BackgroundMode = EnvironmentBackgroundMode.SolidColor;
+        environment.BackgroundColor = States[state].Background;
+        environment.AmbientColor = Vector3.One;
+        environment.AmbientIntensity = 1f;
+        environment.MarkDirty();
+
+        States[state].Build(this);
+    }
+
+    /// <summary>Plays an effect of one emitter at a position.</summary>
+    private Entity Play(Vector3 position, ParticleEmitterDefinition emitter)
+    {
+        var asset = new ParticleEffectAsset { Name = emitter.Name, Seed = 7u };
+        asset.Emitters.Add(emitter);
+        var component = new ParticleSystemComponent { PlayOnStart = true, Looping = true };
+        var entity = new Entity { Name = emitter.Name, RootComponent = component };
+        component.LocalPosition = position;
+        component.SetParticleEffectAsset(asset);
+        _game!.GameManager.CurrentWorld.AddEntity(entity);
+        _entities.Add(entity);
+        return entity;
+    }
+
+    private void BuildSubtractive()
+    {
+        // The colour is the light taken away: this one takes more red than blue, so the smoke turns bluish.
+        ParticleEmitterDefinition smoke = CreateDarkSmoke("Dark smoke quads");
+        smoke.Renderer.TextureAssetId = SoftParticle;
+        Play(new Vector3(-1.4f, 0.1f, 0f), smoke);
+
+        ParticleEmitterDefinition boxes = CreateDarkSmoke("Dark boxes");
+        boxes.Initial.Size = new Vector2Range(new Vector2(0.25f), new Vector2(0.5f));
+        boxes.Renderer.RenderMode = ParticleRenderMode.Mesh;
+        boxes.Renderer.ModelAssetId = Box;
+        Play(new Vector3(1.4f, 0.1f, 0f), boxes);
+    }
+
+    /// <summary>Soft light sprites without gravity or a start speed, so that only the forces move them.</summary>
+    private static ParticleEmitterDefinition CreateSpark(string name, Color color, float rate, float lifetime, float size)
+    {
+        var emitter = new ParticleEmitterDefinition { Name = name, Looping = true, Duration = 2f, MaxParticles = 256 };
+        emitter.Emission.RateOverTime = rate;
+        emitter.Shape.EmitFromShell = true;
+        emitter.Initial.Lifetime = FloatRange.Constant(lifetime);
+        emitter.Initial.Speed = FloatRange.Constant(0f);
+        emitter.Initial.UniformSize = true;
+        emitter.Initial.Size = Vector2Range.Constant(new Vector2(size));
+        emitter.Initial.StartColor = ColorGradient.Constant(color);
+        emitter.Simulation.Gravity = Vector3.Zero;
+        emitter.Simulation.AlphaOverLifetime = FloatCurve.Pulse();
+        emitter.Renderer.TextureAssetId = SoftParticle;
+        emitter.Renderer.BlendMode = ParticleBlendMode.Additive;
+        return emitter;
+    }
+
+    /// <summary>Born at rest on a sphere, the sparks fall faster and faster into its centre.</summary>
+    private static ParticleEmitterDefinition CreateInhale()
+    {
+        ParticleEmitterDefinition emitter = CreateSpark("Inhale", new Color(255, 170, 70), 90f, 0.85f, 0.16f);
+        emitter.Shape.ShapeType = ParticleShapeType.Sphere;
+        emitter.Shape.Radius = 1.3f;
+        emitter.Simulation.Forces.Add(new ParticleForce { Type = ParticleForceType.Attraction, Strength = new FloatRange(3f, 3.5f) });
+        return emitter;
+    }
+
+    /// <summary>A vortex speeds the sparks up around the axis while an attraction from the axis keeps them near it.</summary>
+    private static ParticleEmitterDefinition CreateWhirl()
+    {
+        ParticleEmitterDefinition emitter = CreateSpark("Whirl", new Color(110, 190, 255), 70f, 1.8f, 0.16f);
+        emitter.Shape.ShapeType = ParticleShapeType.Circle;
+        emitter.Shape.Radius = 0.7f;
+        emitter.Shape.RotationDegrees = new Vector3(90f, 0f, 0f);
+        emitter.Initial.VelocityAdd = Vector3Range.Constant(new Vector3(0f, 0.9f, 0f));
+        emitter.Simulation.Forces.Add(new ParticleForce { Type = ParticleForceType.Vortex, Strength = FloatRange.Constant(1.8f) });
+        emitter.Simulation.Forces.Add(new ParticleForce
+        {
+            Type = ParticleForceType.Attraction,
+            From = ParticleForceOrigin.Axis,
+            Strength = FloatRange.Constant(9f),
+        });
+        return emitter;
+    }
+
+    /// <summary>A tilted ring whose sparks all turn at the same rate, on a circle that never changes.</summary>
+    private static ParticleEmitterDefinition CreateRing()
+    {
+        ParticleEmitterDefinition emitter = CreateSpark("Ring", new Color(255, 220, 120), 40f, 1.8f, 0.18f);
+        emitter.Shape.ShapeType = ParticleShapeType.Circle;
+        emitter.Shape.Radius = 0.9f;
+        emitter.Shape.ArcDegrees = 40f;
+        emitter.Shape.RotationDegrees = new Vector3(-45f, 0f, 0f);
+        emitter.Simulation.Forces.Add(new ParticleForce
+        {
+            Type = ParticleForceType.Orbit,
+            Axis = new Vector3(0f, 1f, 1f),
+            Strength = FloatRange.Constant(200f),
+        });
+        return emitter;
+    }
+
+    /// <summary>A shell that closes on its centre: the curve makes it start slowly, and it stops at the centre.</summary>
+    private static ParticleEmitterDefinition CreateConverge()
+    {
+        ParticleEmitterDefinition emitter = CreateSpark("Converge", new Color(190, 130, 255), 0f, 1.6f, 0.14f);
+        emitter.Emission.Bursts.Add(new ParticleBurst { Time = 0f, CountMin = 120, CountMax = 120 });
+        emitter.Shape.ShapeType = ParticleShapeType.Sphere;
+        emitter.Shape.Radius = 1f;
+        emitter.Simulation.Forces.Add(new ParticleForce
+        {
+            Type = ParticleForceType.Radial,
+            Strength = FloatRange.Constant(-1.4f),
+            OverLifetime = FloatCurve.FadeIn(),
+        });
+        return emitter;
+    }
+
+    /// <summary>A rising spiral: an orbit turns the sparks while a radial force opens the spiral, then closes it.</summary>
+    private static ParticleEmitterDefinition CreateSpiral()
+    {
+        ParticleEmitterDefinition emitter = CreateSpark("Spiral", new Color(120, 255, 170), 45f, 2.2f, 0.16f);
+        emitter.Shape.ShapeType = ParticleShapeType.Circle;
+        emitter.Shape.Radius = 0.15f;
+        emitter.Shape.ArcDegrees = 1f;
+        emitter.Shape.RotationDegrees = new Vector3(90f, 0f, 0f);
+        emitter.Initial.VelocityAdd = Vector3Range.Constant(new Vector3(0f, 1.1f, 0f));
+        emitter.Simulation.Forces.Add(new ParticleForce { Type = ParticleForceType.Orbit, Strength = FloatRange.Constant(420f) });
+        var openThenClose = new FloatCurve();
+        openThenClose.AddKey(0f, 1f);
+        openThenClose.AddKey(1f, -1f);
+        emitter.Simulation.Forces.Add(new ParticleForce
+        {
+            Type = ParticleForceType.Radial,
+            From = ParticleForceOrigin.Axis,
+            Strength = FloatRange.Constant(1.2f),
+            OverLifetime = openThenClose,
+        });
+        return emitter;
+    }
+
+    /// <summary>Slabs thrown up that tumble around a random axis; each contact with the ground takes half of their rotation.</summary>
+    private static ParticleEmitterDefinition CreateDebris()
+    {
+        var emitter = new ParticleEmitterDefinition { Name = "Debris", Looping = true, Duration = 3f, MaxParticles = 64 };
+        emitter.Emission.RateOverTime = 0f;
+        emitter.Emission.Bursts.Add(new ParticleBurst { Time = 0f, CountMin = 16, CountMax = 16 });
+        emitter.Shape.ShapeType = ParticleShapeType.Cone;
+        emitter.Shape.AngleDegrees = 16f;
+        emitter.Initial.Lifetime = FloatRange.Constant(2.9f);
+        emitter.Initial.Speed = new FloatRange(3f, 5f);
+        emitter.Initial.UniformSize = true;
+        emitter.Initial.Size = new Vector2Range(new Vector2(0.16f), new Vector2(0.34f));
+        emitter.Initial.MeshRotationDegrees = new Vector3Range(new Vector3(-180f), new Vector3(180f));
+        emitter.Initial.MeshAngularVelocity = new Vector3Range(new Vector3(-540f), new Vector3(540f));
+        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
+        emitter.Simulation.Gravity = new Vector3(0f, -9.81f, 0f);
+        emitter.Simulation.GravityScale = 1f;
+        emitter.Collision = new ParticleGroundCollisionModule { GroundHeight = 0f, Restitution = 0.45f, TangentialRetention = 0.7f, AngularRetention = 0.5f };
+        emitter.Renderer.RenderMode = ParticleRenderMode.Mesh;
+        emitter.Renderer.ModelAssetId = Debris;
+        return emitter;
+    }
+
+    /// <summary>A fountain of darts: the point follows the velocity along the arc, while the dart spins around its own length.</summary>
+    private static ParticleEmitterDefinition CreateDarts()
+    {
+        var emitter = new ParticleEmitterDefinition { Name = "Darts", Looping = true, Duration = 2f, MaxParticles = 64 };
+        emitter.Emission.RateOverTime = 7f;
+        emitter.Initial.Lifetime = FloatRange.Constant(1.5f);
+        emitter.Initial.Speed = FloatRange.Constant(0f);
+        emitter.Initial.VelocityAdd = new Vector3Range(new Vector3(0.7f, 6f, -0.3f), new Vector3(1.5f, 7f, 0.3f));
+        emitter.Initial.UniformSize = true;
+        emitter.Initial.Size = Vector2Range.Constant(new Vector2(0.5f));
+        emitter.Initial.MeshAngularVelocity = Vector3Range.Constant(new Vector3(0f, 0f, 360f));
+        emitter.Simulation.Gravity = new Vector3(0f, -9.81f, 0f);
+        emitter.Simulation.GravityScale = 1f;
+        emitter.Renderer.RenderMode = ParticleRenderMode.Mesh;
+        emitter.Renderer.ModelAssetId = Dart;
+        emitter.Renderer.MeshAlignment = ParticleMeshAlignment.Velocity;
+        return emitter;
+    }
+
+    /// <summary>Flat rings that stay parallel to the screen wherever the camera is, turn on themselves, slow down and fade.</summary>
+    private static ParticleEmitterDefinition CreateHalos()
+    {
+        var emitter = new ParticleEmitterDefinition { Name = "Halos", Looping = true, Duration = 2f, MaxParticles = 16 };
+        emitter.Emission.RateOverTime = 2f;
+        emitter.Initial.Lifetime = FloatRange.Constant(1.8f);
+        emitter.Initial.Speed = FloatRange.Constant(0f);
+        emitter.Initial.UniformSize = true;
+        emitter.Initial.Size = Vector2Range.Constant(new Vector2(1.6f));
+        emitter.Initial.StartColor = ColorGradient.Constant(new Color(110, 200, 255));
+        emitter.Initial.MeshAngularVelocity = Vector3Range.Constant(new Vector3(0f, 0f, 220f));
+        emitter.Simulation.Gravity = Vector3.Zero;
+        emitter.Simulation.SizeOverLifetime = FloatCurve.FadeIn();
+        emitter.Simulation.AlphaOverLifetime = FloatCurve.FadeOut();
+        emitter.Simulation.MeshAngularVelocityOverLifetime = FloatCurve.FadeOut();
+        emitter.Renderer.RenderMode = ParticleRenderMode.Mesh;
+        emitter.Renderer.ModelAssetId = Halo;
+        emitter.Renderer.BlendMode = ParticleBlendMode.Additive;
+        emitter.Renderer.MeshAlignment = ParticleMeshAlignment.CameraPlane;
+        return emitter;
+    }
+
+    /// <summary>Rain: thin quads that point where they fall and get longer with their speed.</summary>
+    private static ParticleEmitterDefinition CreateRain()
+    {
+        var emitter = new ParticleEmitterDefinition { Name = "Rain", Looping = true, Duration = 2f, MaxParticles = 256 };
+        emitter.Emission.RateOverTime = 170f;
+        emitter.Shape.ShapeType = ParticleShapeType.Box;
+        emitter.Shape.Size = new Vector3(2.4f, 0f, 1.6f);
+        emitter.Initial.Lifetime = FloatRange.Constant(0.5f);
+        emitter.Initial.Speed = FloatRange.Constant(0f);
+        emitter.Initial.VelocityAdd = new Vector3Range(new Vector3(-0.9f, -6.5f, 0f), new Vector3(-0.7f, -5f, 0f));
+        emitter.Initial.Size = Vector2Range.Constant(new Vector2(0.03f, 0.05f));
+        emitter.Initial.StartColor = ColorGradient.Constant(new Color(170, 200, 235));
+        emitter.Simulation.Gravity = Vector3.Zero;
+        emitter.Simulation.AlphaOverLifetime = FloatCurve.Constant(0.8f);
+        emitter.Renderer.RenderMode = ParticleRenderMode.StretchedBillboard;
+        emitter.Renderer.TextureAssetId = SoftParticle;
+        emitter.Renderer.SpeedScale = 0.05f;
+        return emitter;
+    }
+
+    /// <summary>Lines born on a sphere that rush to its centre, bright at the front and transparent at the back.</summary>
+    private static ParticleEmitterDefinition CreateLines()
+    {
+        ParticleEmitterDefinition emitter = CreateSpark("Converging lines", new Color(150, 215, 255), 110f, 0.55f, 0.05f);
+        emitter.Shape.ShapeType = ParticleShapeType.Sphere;
+        emitter.Shape.Radius = 1.3f;
+        emitter.Simulation.Forces.Add(new ParticleForce { Type = ParticleForceType.Radial, Strength = new FloatRange(-2.6f, -2.2f) });
+        emitter.Renderer.RenderMode = ParticleRenderMode.StretchedBillboard;
+        emitter.Renderer.SpeedScale = 0.2f;
+        emitter.Renderer.StretchBackColor = new Color(40, 80, 255, 0);
+        return emitter;
+    }
+
+    /// <summary>Bright heads thrown up that fall back, each one with a tail that tapers, cools down and outlives it.</summary>
+    private static ParticleEmitterDefinition CreateComets()
+    {
+        ParticleEmitterDefinition emitter = CreateSpark("Comets", new Color(255, 225, 170), 5f, 1.1f, 0.2f);
+        emitter.Shape.ShapeType = ParticleShapeType.Cone;
+        emitter.Shape.EmitFromShell = false;
+        emitter.Shape.AngleDegrees = 16f;
+        emitter.Initial.Speed = new FloatRange(5f, 6.5f);
+        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
+        emitter.Simulation.Gravity = new Vector3(0f, -9.81f, 0f);
+        emitter.Simulation.GravityScale = 1f;
+        emitter.Simulation.AlphaOverLifetime = FloatCurve.Constant(1f);
+
+        var color = new ColorGradient();
+        color.AddColorKey(0f, new Color(255, 200, 110), 3f);
+        color.AddColorKey(1f, new Color(255, 60, 20));
+        color.AddAlphaKey(0f, 1f);
+        color.AddAlphaKey(1f, 0f);
+        emitter.Trail = new ParticleTrailModule
+        {
+            LifetimeSeconds = 0.5f,
+            MaxPoints = 40,
+            Width = 0.12f,
+            WidthOverTrail = FloatCurve.FadeOut(),
+            ColorOverTrail = color,
+            InheritParticleColor = false,
+            DieWithParticle = false,
+        };
+        return emitter;
+    }
+
+    /// <summary>One point in orbit, not drawn, that leaves a vertical ribbon whose height goes down to nothing.</summary>
+    private static ParticleEmitterDefinition CreateOrbitRibbon()
+    {
+        ParticleEmitterDefinition emitter = CreateSpark("Orbit ribbon", new Color(110, 200, 255), 0f, 4f, 0.1f);
+        emitter.Duration = 4f;
+        emitter.MaxParticles = 2;
+        emitter.Emission.Bursts.Add(new ParticleBurst { Time = 0f, CountMin = 1, CountMax = 1 });
+        emitter.Shape.ShapeType = ParticleShapeType.Circle;
+        emitter.Shape.Radius = 1f;
+        emitter.Shape.RotationDegrees = new Vector3(90f, 0f, 0f);
+        emitter.Simulation.AlphaOverLifetime = FloatCurve.Constant(1f);
+        emitter.Simulation.Forces.Add(new ParticleForce { Type = ParticleForceType.Orbit, Strength = FloatRange.Constant(260f) });
+        emitter.Trail = new ParticleTrailModule
+        {
+            LifetimeSeconds = 1f,
+            MaxPoints = 64,
+            Width = 0.7f,
+            WidthOverTrail = FloatCurve.FadeOut(),
+            Alignment = RibbonAlignment.Axis,
+            DieWithParticle = false,
+            DrawParticle = false,
+        };
+        return emitter;
+    }
+
+    private static ParticleEmitterDefinition CreateDarkSmoke(string name)
+    {
+        var emitter = new ParticleEmitterDefinition { Name = name, Looping = true, Duration = 2f, MaxParticles = 64 };
+        emitter.Emission.RateOverTime = 14f;
+        emitter.Shape.ShapeType = ParticleShapeType.Cone;
+        emitter.Shape.AngleDegrees = 16f;
+        emitter.Initial.Lifetime = new FloatRange(1.4f, 2f);
+        emitter.Initial.Speed = new FloatRange(0.8f, 1.3f);
+        emitter.Initial.UniformSize = true;
+        emitter.Initial.Size = new Vector2Range(new Vector2(0.6f), new Vector2(1f));
+        emitter.Initial.StartColor = ColorGradient.Constant(new Color(70, 56, 38, 255));
+        emitter.Simulation.Gravity = Vector3.Zero;
+        emitter.Simulation.AlphaOverLifetime = FloatCurve.FadeOut();
+        emitter.Renderer.BlendMode = ParticleBlendMode.Subtractive;
+        return emitter;
+    }
+}

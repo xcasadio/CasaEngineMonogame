@@ -704,3 +704,25 @@ contrasted and pulled towards red. The settings have no effect in `Legacy`.
 ## Verification note (2026-12-23)
 
 Corrected against the code on this date, at `f041715a5`: the place of `log.txt` (the current folder of the launch: `DemosGame.Initialize` adds `new FileLogger("log.txt")`; seen by running the demos from a copy of their output folder), the folder to start from, and the difference between the gestures demo and the manual clock demo (`CutsceneGesturesDemo.CreateAsset`, `CutsceneManualClockDemo.CreateAsset`). The dated measurements of this page (pixel values, step counts, capture dates) were not measured again, and the keys of the other demos were not read again here.
+
+## Particle modules demo
+
+Launch it with `CASAENGINE_START_DEMO="Particle modules"`, from `CasaEngine.Demos/`. Each state shows one module of the particle
+emitters, with effects built in code; Space or A goes to the next state. `CASAENGINE_PARTICLE_MODULES_STATE=<number>` starts it
+in one state, for a capture.
+
+- **State 1, subtractive blend (ADR-0406).** Check: on the light background, the round quads on the left and the boxes on the
+  right darken what is behind them with a bluish tint, more where several overlap, and fade to nothing at the end of their life.
+- **State 2, forces that accelerate (ADR-0407).** Check: on the left the orange sparks appear at rest on a sphere and rush faster
+  and faster into its centre; on the right the blue sparks rise and whirl faster and faster around a vertical axis.
+- **State 3, forces that move (ADR-0407).** Check: on the left the tilted yellow ring turns without changing its size; in the middle
+  the violet shell closes on its centre, slowly then fast, and stays there; on the right the green spiral rises, opens, then closes.
+- **State 4, mesh rotation (ADR-0408).** Check: on the left the slabs tumble in the air, turn slower after each bounce and lie
+  still at the end; in the middle each dart points where it goes, up then down along the arc, while it spins around its length; on
+  the right the blue rings stay parallel to the screen, turn on themselves, slow down and fade as they grow. The three models
+  (`Debris`, `Dart`, `Halo`) were written for this repository by a script, with their shading in the vertex colours.
+- **State 5, stretched billboards (ADR-0409).** Check: on the left the drops of rain are thin lines along their fall, slightly
+  slanted; on the right the lines rush to one point, each along its way, bright at the front and fading at the back.
+- **State 6, ribbons (ADR-0409).** Check: on the left each comet has a ribbon that starts on it, narrows and goes from white to a
+  dark red, bends at a bounce, and runs out where a comet disappears; on the right a blue band stays vertical as it turns around
+  a circle, and gets lower towards its tail.
