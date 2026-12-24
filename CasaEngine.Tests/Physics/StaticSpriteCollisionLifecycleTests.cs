@@ -6,6 +6,7 @@ using CasaEngine.EditorServices;
 using CasaEngine.Engine.Geometry;
 using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Application;
+using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Application.Components.Physics;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Assets.Sprites;
@@ -226,6 +227,85 @@ public class StaticSpriteCollisionLifecycleTests
         AssertTurnedBody(rig, sprite, degrees);
     }
 
+    [Theory]
+    // Rotation of the volume and of the sprite in degrees, scales of the sprite.
+    [InlineData(30f, 0f, 1f, 1f)]
+    [InlineData(30f, 20f, 1f, 1f)]
+    [InlineData(30f, 0f, -1f, 1f)]
+    [InlineData(30f, 0f, 1f, -1f)]
+    [InlineData(30f, 0f, -1f, -1f)]
+    [InlineData(30f, 0f, 2f, 1f)]
+    [InlineData(30f, 0f, -2f, 1f)]
+    [InlineData(0f, 0f, -1f, 1f)]
+    [InlineData(0f, 0f, 1f, -1f)]
+    public void TheDebugOutline_IsTheOutlineOfTheBody(float degrees, float spriteDegrees, float scaleX, float scaleY)
+    {
+        var assets = new SpriteAssets();
+        assets.Data.CollisionShapes.RemoveAt(1);
+        var volume = assets.Data.CollisionShapes[0];
+        volume.Shape = new ShapeRectangle(10f, 4f);
+        volume.LocalPosition = new Microsoft.Xna.Framework.Vector2(2f, 3f);
+        volume.Rotation = degrees;
+        using var rig = new Rig(assets);
+        var sprite = EnterTurnedSprite(rig, assets, spriteDegrees, scaleX, scaleY);
+        var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
+        typeof(Microsoft.Xna.Framework.Game).GetField("_components", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(game, new Microsoft.Xna.Framework.GameComponentCollection());
+        var renderer = new SpriteRendererComponent(game);
+        var lines = new Line3dRendererComponent(game);
+        typeof(SpriteRendererComponent).GetField("_line3dRendererComponent", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(renderer, lines);
+        var world = sprite.WorldMatrixWithScale;
+
+        typeof(SpriteRendererComponent).GetMethod("DrawCollisions", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(renderer, new object[] { assets.Data, world });
+
+        var queued = (System.Collections.IList)typeof(Line3dRendererComponent)
+            .GetField("_lines", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(lines)!;
+        var corners = queued.Cast<object>()
+            .Select(line => (Microsoft.Xna.Framework.Vector3)line.GetType().GetProperty("Start")!.GetValue(line)!)
+            .ToArray();
+        Assert.Equal(4, corners.Length);
+        var (body, bounds) = GetBody(rig, sprite);
+        Assert.Equal(bounds.Min.X, corners.Min(c => c.X), 2);
+        Assert.Equal(bounds.Min.Y, corners.Min(c => c.Y), 2);
+        Assert.Equal(bounds.Max.X, corners.Max(c => c.X), 2);
+        Assert.Equal(bounds.Max.Y, corners.Max(c => c.Y), 2);
+        // The bounds alone do not tell a box from its mirror image: its edges follow the axes of the body too.
+        AssertParallel(body.WorldTransform.Right, corners[1] - corners[0]);
+        AssertParallel(body.WorldTransform.Up, corners[1] - corners[2]);
+    }
+
+    private static StaticSpriteComponent EnterTurnedSprite(Rig rig, SpriteAssets assets, float spriteDegrees, float scaleX,
+        float scaleY)
+    {
+        var sprite = new StaticSpriteComponent { SpriteAssetId = assets.SpriteId };
+        sprite.LocalPosition = new Microsoft.Xna.Framework.Vector3(3f, -2f, 5f);
+        sprite.LocalScale = new Microsoft.Xna.Framework.Vector3(scaleX, scaleY, 1f);
+        sprite.LocalOrientation = Microsoft.Xna.Framework.Quaternion.CreateFromAxisAngle(
+            Microsoft.Xna.Framework.Vector3.UnitZ, Microsoft.Xna.Framework.MathHelper.ToRadians(spriteDegrees));
+        var entity = new Entity { Name = "SpriteEntity", RootComponent = sprite };
+        EditorWorldEditingService.AddEntityReference(rig.World, new EntityReference { AssetId = Guid.Empty, Entity = entity });
+        return sprite;
+    }
+
+    private static void AssertParallel(Microsoft.Xna.Framework.Vector3 axis, Microsoft.Xna.Framework.Vector3 edge)
+    {
+        Assert.Equal(1f, MathF.Abs(Microsoft.Xna.Framework.Vector3.Dot(axis, Microsoft.Xna.Framework.Vector3.Normalize(edge))), 4);
+    }
+
+    private static (PhysicsBody, BepuUtilities.BoundingBox) GetBody(Rig rig, StaticSpriteComponent sprite)
+    {
+        var body = ((System.Collections.Generic.IEnumerable<(Collision2d, PhysicsBody)>)GetField(sprite, "_collisionObjects"))
+            .Single().Item2;
+        var engine = (BepuPhysicsEngine)GetField(rig.Physics, "_physicsEngine");
+        var backend = (BepuBodyBackend)body.Backend;
+        var bounds = backend.StaticHandleOrNull is { } still
+            ? engine.Simulation.Statics[still].BoundingBox
+            : engine.Simulation.Bodies[backend.BodyHandleOrNull!.Value].BoundingBox;
+        return (body, bounds);
+    }
+
     // The corners of the 10 by 4 volume at (2, 3), turned clockwise on the image around (7, 5), where the sprite is drawn.
     private static void AssertTurnedBody(Rig rig, StaticSpriteComponent sprite, float degrees)
     {
@@ -241,13 +321,7 @@ public class StaticSpriteCollisionLifecycleTests
             max = Microsoft.Xna.Framework.Vector3.Max(max, point);
         }
 
-        var body = ((System.Collections.Generic.IEnumerable<(Collision2d, PhysicsBody)>)GetField(sprite, "_collisionObjects"))
-            .Single().Item2;
-        var engine = (BepuPhysicsEngine)GetField(rig.Physics, "_physicsEngine");
-        var backend = (BepuBodyBackend)body.Backend;
-        var bounds = backend.StaticHandleOrNull is { } still
-            ? engine.Simulation.Statics[still].BoundingBox
-            : engine.Simulation.Bodies[backend.BodyHandleOrNull!.Value].BoundingBox;
+        var (body, bounds) = GetBody(rig, sprite);
 
         Assert.Equal(min.X, bounds.Min.X, 2);
         Assert.Equal(min.Y, bounds.Min.Y, 2);

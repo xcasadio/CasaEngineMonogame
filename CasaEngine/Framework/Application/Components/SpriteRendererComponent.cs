@@ -1267,7 +1267,6 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         };
     }
 
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void DrawTurnedCollision(Collision2d collision2d, ShapeRectangle rectangle, Vector2 position, float z,
         Point origin, Vector2 scale, Color color)
     {
@@ -1284,6 +1283,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         }
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void DrawCollision(Collision2d collision2d, Vector2 position, float z, Point origin, Vector2 scale)
     {
         var color = SpriteCollisionHelper.GetDebugColor(collision2d);
@@ -1562,7 +1562,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
 
         if (drawDebug && IsDrawCollisionsEnabled)
         {
-            DrawCollisions(sprite, in worldTransform);
+            DrawCollisions(sprite.SpriteData, in worldTransform);
         }
     }
 
@@ -1599,7 +1599,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
 
         if (drawDebug && IsDrawCollisionsEnabled)
         {
-            DrawCollisions(sprite, in worldTransform);
+            DrawCollisions(sprite.SpriteData, in worldTransform);
         }
     }
 
@@ -1630,14 +1630,41 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         return new Vector4(value.X * colorScale, value.Y * colorScale, value.Z * colorScale, value.W);
     }
 
-    //  The debug shapes are flat: they take the place and the size the transform gives, not its rotation.
-    private void DrawCollisions(Sprite sprite, in Matrix worldTransform)
+    //  A rectangle is drawn as the box of its body: its place, its axes and its mirrors come from the matrix the sprite is
+    //  drawn with.
+    private void DrawCollisions(SpriteData spriteData, in Matrix worldTransform)
     {
-        var position = new Vector2(worldTransform.M41, worldTransform.M42);
         Vector2 scale = GetAxisScale(in worldTransform);
-        foreach (var collision2d in sprite.SpriteData.CollisionShapes)
+        var origin = spriteData.Origin;
+        Span<Vector3> corners = stackalloc Vector3[4];
+        foreach (var collision2d in spriteData.CollisionShapes)
         {
-            DrawCollision(collision2d, position, worldTransform.M43, sprite.SpriteData.Origin, scale);
+            if (collision2d.Shape is not ShapeRectangle rectangle
+                || !SpriteCollisionHelper.TryGetTurnedBox(in worldTransform, new Vector3(scale, 1f), collision2d.Rotation,
+                    out var axes, out var boxScale))
+            {
+                //  A flat transform gives no axes.
+                DrawCollision(collision2d, new Vector2(worldTransform.M41, worldTransform.M42), worldTransform.M43, origin, scale);
+                continue;
+            }
+
+            var center = Vector3.Transform(new Vector3(
+                collision2d.LocalPosition.X - origin.X + rectangle.Width / 2f,
+                -(collision2d.LocalPosition.Y - origin.Y + rectangle.Height / 2f),
+                0f), worldTransform);
+            center.Z -= 0.001f;
+            var right = axes.Right * (rectangle.Width / 2f * boxScale.X);
+            var up = axes.Up * (rectangle.Height / 2f * boxScale.Y);
+            corners[0] = center - right + up;
+            corners[1] = center + right + up;
+            corners[2] = center + right - up;
+            corners[3] = center - right - up;
+
+            var color = SpriteCollisionHelper.GetDebugColor(collision2d);
+            for (var i = 0; i < corners.Length; i++)
+            {
+                _line3dRendererComponent.AddLine(corners[i], corners[(i + 1) % corners.Length], color);
+            }
         }
     }
 
