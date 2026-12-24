@@ -52,6 +52,10 @@ public sealed class ParticleProjectFilesFormatTests(ITestOutputHelper output)
         "SampleProject/Particles/Debris_Tumble.particle",
         "SampleProject/Particles/Darts_Velocity.particle",
         "SampleProject/Particles/Halos_CameraPlane.particle",
+        "SampleProject/Particles/Rain_Stretched.particle",
+        "SampleProject/Particles/Lines_StretchedGradient.particle",
+        "SampleProject/Particles/Comets_Trail.particle",
+        "SampleProject/Particles/OrbitRibbon_AxisTrail.particle",
     ];
 
     [Fact]

@@ -5587,6 +5587,30 @@
       "asset_type": "particle"
     },
     {
+      "id": "6f0a3f52-1f0e-4a57-9c7d-2d0c6c1b7a09",
+      "name": "Rain_Stretched",
+      "file_name": "Particles\\Rain_Stretched.particle",
+      "asset_type": "particle"
+    },
+    {
+      "id": "6f0a3f52-1f0e-4a57-9c7d-2d0c6c1b7a0a",
+      "name": "Lines_StretchedGradient",
+      "file_name": "Particles\\Lines_StretchedGradient.particle",
+      "asset_type": "particle"
+    },
+    {
+      "id": "6f0a3f52-1f0e-4a57-9c7d-2d0c6c1b7a0b",
+      "name": "Comets_Trail",
+      "file_name": "Particles\\Comets_Trail.particle",
+      "asset_type": "particle"
+    },
+    {
+      "id": "6f0a3f52-1f0e-4a57-9c7d-2d0c6c1b7a0c",
+      "name": "OrbitRibbon_AxisTrail",
+      "file_name": "Particles\\OrbitRibbon_AxisTrail.particle",
+      "asset_type": "particle"
+    },
+    {
       "id": "31f79cad-7d18-46a4-ba4c-af2d43d87f99",
       "name": "ryu",
       "file_name": "Spritesheets\\ryu.png",

@@ -16,7 +16,8 @@ namespace CasaEngine.Demos.Demos;
 /// subtractive blend (<see cref="ParticleBlendMode.Subtractive"/>, ADR-0406): a smoke of quads and a column of boxes that
 /// take light away from a light background, with a colour that differs per channel. States 2 and 3 are the forces
 /// (<see cref="ParticleForce"/>, ADR-0407): the ones that accelerate, then the ones that move. State 4 is the rotation of mesh
-/// particles (ADR-0408): a tumble that the ground slows down, a model along its velocity, a model facing the camera.
+/// particles (ADR-0408): a tumble that the ground slows down, a model along its velocity, a model facing the camera. State 5 is
+/// the stretched billboard and state 6 the ribbon behind each particle (<see cref="ParticleTrailModule"/>, ADR-0409).
 /// </summary>
 /// <remarks>
 /// <c>CASAENGINE_PARTICLE_MODULES_STATE=&lt;state number&gt;</c> starts the demo in that state, for a capture
@@ -59,6 +60,16 @@ public sealed class ParticleModulesDemo : Demo
             demo.Play(new Vector3(-0.5f, 0.2f, 0f), CreateDarts());
             demo.Play(new Vector3(2.1f, 1.2f, 0f), CreateHalos());
         }),
+        new("stretched billboards: rain on the left, lines that converge on the right", DarkBackground, demo =>
+        {
+            demo.Play(new Vector3(-1.6f, 2.9f, 0f), CreateRain());
+            demo.Play(new Vector3(1.6f, 1.2f, 0f), CreateLines());
+        }),
+        new("ribbons: comets on the left, a vertical ribbon in orbit on the right", DarkBackground, demo =>
+        {
+            demo.Play(new Vector3(-1.7f, 0f, 0f), CreateComets());
+            demo.Play(new Vector3(1.6f, 1.1f, 0f), CreateOrbitRibbon());
+        }),
     };
 
     private readonly List<Entity> _entities = new();
@@ -70,7 +81,8 @@ public sealed class ParticleModulesDemo : Demo
     public override string Description =>
         "The modules of a particle emitter, one state each. The subtractive blend takes light away from what is behind the " +
         "particles, for a dark smoke or a shadow that a normal blend cannot give. The forces pull, turn, spread or gather the " +
-        "particles around a centre or an axis. Mesh particles tumble, follow their path or face the camera.";
+        "particles around a centre or an axis. Mesh particles tumble, follow their path or face the camera. Stretched billboards " +
+        "draw rain and speed lines, and a ribbon shows where each particle passed.";
 
     public override IReadOnlyList<DemoControl> Controls { get; } = new[]
     {
@@ -83,6 +95,8 @@ public sealed class ParticleModulesDemo : Demo
         "Attraction and vortex: the speed grows, so the sparks rush into the centre and whirl faster as they rise.",
         "Orbit and radial: the ring keeps its size, the shell closes on its centre, and the spiral opens then closes.",
         "Mesh rotation: the debris tumble slower after each bounce and rest without turning; each dart points where it goes.",
+        "Stretched billboards: each drop is as long as its speed; the lines are bright at the front and fade at the back.",
+        "Ribbons: the tail of a comet ends after half a second and outlives it; the orbiting one stays vertical and tapers.",
     };
 
     public override string DocumentationPath => "docs/engine/particle-system-features.md";
@@ -327,6 +341,95 @@ public sealed class ParticleModulesDemo : Demo
         emitter.Renderer.ModelAssetId = Halo;
         emitter.Renderer.BlendMode = ParticleBlendMode.Additive;
         emitter.Renderer.MeshAlignment = ParticleMeshAlignment.CameraPlane;
+        return emitter;
+    }
+
+    /// <summary>Rain: thin quads that point where they fall and get longer with their speed.</summary>
+    private static ParticleEmitterDefinition CreateRain()
+    {
+        var emitter = new ParticleEmitterDefinition { Name = "Rain", Looping = true, Duration = 2f, MaxParticles = 256 };
+        emitter.Emission.RateOverTime = 170f;
+        emitter.Shape.ShapeType = ParticleShapeType.Box;
+        emitter.Shape.Size = new Vector3(2.4f, 0f, 1.6f);
+        emitter.Initial.Lifetime = FloatRange.Constant(0.5f);
+        emitter.Initial.Speed = FloatRange.Constant(0f);
+        emitter.Initial.VelocityAdd = new Vector3Range(new Vector3(-0.9f, -6.5f, 0f), new Vector3(-0.7f, -5f, 0f));
+        emitter.Initial.Size = Vector2Range.Constant(new Vector2(0.03f, 0.05f));
+        emitter.Initial.StartColor = ColorGradient.Constant(new Color(170, 200, 235));
+        emitter.Simulation.Gravity = Vector3.Zero;
+        emitter.Simulation.AlphaOverLifetime = FloatCurve.Constant(0.8f);
+        emitter.Renderer.RenderMode = ParticleRenderMode.StretchedBillboard;
+        emitter.Renderer.TextureAssetId = SoftParticle;
+        emitter.Renderer.SpeedScale = 0.05f;
+        return emitter;
+    }
+
+    /// <summary>Lines born on a sphere that rush to its centre, bright at the front and transparent at the back.</summary>
+    private static ParticleEmitterDefinition CreateLines()
+    {
+        ParticleEmitterDefinition emitter = CreateSpark("Converging lines", new Color(150, 215, 255), 110f, 0.55f, 0.05f);
+        emitter.Shape.ShapeType = ParticleShapeType.Sphere;
+        emitter.Shape.Radius = 1.3f;
+        emitter.Simulation.Forces.Add(new ParticleForce { Type = ParticleForceType.Radial, Strength = new FloatRange(-2.6f, -2.2f) });
+        emitter.Renderer.RenderMode = ParticleRenderMode.StretchedBillboard;
+        emitter.Renderer.SpeedScale = 0.2f;
+        emitter.Renderer.StretchBackColor = new Color(40, 80, 255, 0);
+        return emitter;
+    }
+
+    /// <summary>Bright heads thrown up that fall back, each one with a tail that tapers, cools down and outlives it.</summary>
+    private static ParticleEmitterDefinition CreateComets()
+    {
+        ParticleEmitterDefinition emitter = CreateSpark("Comets", new Color(255, 225, 170), 5f, 1.1f, 0.2f);
+        emitter.Shape.ShapeType = ParticleShapeType.Cone;
+        emitter.Shape.EmitFromShell = false;
+        emitter.Shape.AngleDegrees = 16f;
+        emitter.Initial.Speed = new FloatRange(5f, 6.5f);
+        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
+        emitter.Simulation.Gravity = new Vector3(0f, -9.81f, 0f);
+        emitter.Simulation.GravityScale = 1f;
+        emitter.Simulation.AlphaOverLifetime = FloatCurve.Constant(1f);
+
+        var color = new ColorGradient();
+        color.AddColorKey(0f, new Color(255, 200, 110), 3f);
+        color.AddColorKey(1f, new Color(255, 60, 20));
+        color.AddAlphaKey(0f, 1f);
+        color.AddAlphaKey(1f, 0f);
+        emitter.Trail = new ParticleTrailModule
+        {
+            LifetimeSeconds = 0.5f,
+            MaxPoints = 40,
+            Width = 0.12f,
+            WidthOverTrail = FloatCurve.FadeOut(),
+            ColorOverTrail = color,
+            InheritParticleColor = false,
+            DieWithParticle = false,
+        };
+        return emitter;
+    }
+
+    /// <summary>One point in orbit, not drawn, that leaves a vertical ribbon whose height goes down to nothing.</summary>
+    private static ParticleEmitterDefinition CreateOrbitRibbon()
+    {
+        ParticleEmitterDefinition emitter = CreateSpark("Orbit ribbon", new Color(110, 200, 255), 0f, 4f, 0.1f);
+        emitter.Duration = 4f;
+        emitter.MaxParticles = 2;
+        emitter.Emission.Bursts.Add(new ParticleBurst { Time = 0f, CountMin = 1, CountMax = 1 });
+        emitter.Shape.ShapeType = ParticleShapeType.Circle;
+        emitter.Shape.Radius = 1f;
+        emitter.Shape.RotationDegrees = new Vector3(90f, 0f, 0f);
+        emitter.Simulation.AlphaOverLifetime = FloatCurve.Constant(1f);
+        emitter.Simulation.Forces.Add(new ParticleForce { Type = ParticleForceType.Orbit, Strength = FloatRange.Constant(260f) });
+        emitter.Trail = new ParticleTrailModule
+        {
+            LifetimeSeconds = 1f,
+            MaxPoints = 64,
+            Width = 0.7f,
+            WidthOverTrail = FloatCurve.FadeOut(),
+            Alignment = RibbonAlignment.Axis,
+            DieWithParticle = false,
+            DrawParticle = false,
+        };
         return emitter;
     }
 
