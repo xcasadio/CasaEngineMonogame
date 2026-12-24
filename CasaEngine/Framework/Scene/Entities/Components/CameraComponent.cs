@@ -36,6 +36,12 @@ public abstract class CameraComponent : SceneComponent
     /// <summary>Notes a cut of this camera: see <see cref="CutCount"/>.</summary>
     internal void NoteCut() => CutCount = unchecked(CutCount + 1);
 
+    /// <summary>
+    /// The eye of <see cref="ViewMatrix"/>: what the shaders, the light sort and the probe choice are given. It leaves
+    /// <see cref="SceneComponent.Position"/> under a scaled parent, which the view ignores (ADR-0430).
+    /// </summary>
+    internal Vector3 EyePosition => WorldMatrixNoScale.Translation;
+
     public Matrix ViewMatrix
     {
         get

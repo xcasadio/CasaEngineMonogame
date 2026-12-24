@@ -17,6 +17,8 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 //This includes spring arms, cameras, physical forces and constraints (but not physical objects), and even audio.
 public abstract class SceneComponent : EntityComponent, IBoundingBoxable, IComponentDrawable, ITransformableObject
 {
+    private const float MinimumInvertibleDeterminant = 1e-12f;
+
     private Matrix _lastWorldMatrix;
     private Matrix _lastWorldInvertTransposeMatrix;
     private LocalTransform _localTransform = null!;
@@ -40,6 +42,24 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     internal SceneComponent SpatialParent => Parent ?? Owner?.Parent?.RootComponent;
 
     public Matrix WorldMatrixWithScale => ComposeWorldMatrixWithScale(GetLocalMatrixWithScale());
+
+    /// <summary>
+    /// The matrix the physics bodies of this component are placed with: the rotation of <see cref="WorldMatrixNoScale"/> at
+    /// <see cref="Position"/>, so a body is where its object is drawn and keeps its own size (ADR-0430).
+    /// </summary>
+    internal Matrix PhysicsWorldMatrix
+    {
+        get
+        {
+            var world = WorldMatrixNoScale;
+            if (SpatialParent != null)
+            {
+                world.Translation = WorldMatrixWithScale.Translation;
+            }
+
+            return world;
+        }
+    }
 
     internal Matrix GetLocalMatrixWithScale() => TryGetPresentedLocalMatrix(out var presented)
         ? Matrix.CreateScale(LocalScale) * presented
@@ -111,27 +131,37 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
         set => LocalTransform.Scale = value;
     }
 
+    /// <summary>
+    /// Where the component is drawn: with a spatial parent, the translation of <see cref="WorldMatrixWithScale"/>, the scale of
+    /// the parents included (ADR-0430). A write under a parent of zero scale changes nothing.
+    /// </summary>
     public Vector3 Position
     {
         get
         {
-            if (TryGetPresentedLocalMatrix(out var presented))
+            if (SpatialParent != null)
             {
-                return ComposeWorldMatrixNoScale(presented).Translation;
+                return WorldMatrixWithScale.Translation;
             }
 
-            var position = LocalPosition;
-
-            if (SpatialParent is { } parent)
-            {
-                position += parent.Position;
-            }
-
-            return position;
+            return TryGetPresentedLocalMatrix(out var presented) ? presented.Translation : LocalPosition;
         }
         set
         {
-            LocalPosition = SpatialParent is { } parent ? value - parent.Position : value;
+            if (SpatialParent is not { } parent)
+            {
+                LocalPosition = value;
+                return;
+            }
+
+            var parentWorld = parent.WorldMatrixWithScale;
+            if (MathF.Abs(parentWorld.Determinant()) < MinimumInvertibleDeterminant)
+            {
+                return;
+            }
+
+            Matrix.Invert(ref parentWorld, out var toLocal);
+            LocalPosition = Vector3.Transform(value, toLocal);
         }
     }
 

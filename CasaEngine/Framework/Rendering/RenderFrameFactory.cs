@@ -17,7 +17,7 @@ public static class RenderFrameFactory
         return new RenderFrame(
             camera.ViewMatrix,
             camera.ProjectionMatrix,
-            camera.Position,
+            camera.EyePosition,
             viewportRect) { Camera = camera };
     }
 
@@ -30,7 +30,7 @@ public static class RenderFrameFactory
         return new RenderFrame(
             camera.ViewMatrix,
             camera.ProjectionMatrix,
-            camera.Position,
+            camera.EyePosition,
             viewportRect,
             in environment,
             null) { Camera = camera };
@@ -57,7 +57,7 @@ public static class RenderFrameFactory
         return new RenderFrame(
             camera.ViewMatrix,
             camera.ProjectionMatrix,
-            camera.Position,
+            camera.EyePosition,
             viewportRect,
             in environment,
             lighting,

@@ -52,8 +52,9 @@ public class AudioListenerComponentTests
         Assert.Equal(1f, up.Y, 4);
         Assert.Equal(0f, up.Z, 4);
 
-        // SceneComponent.Position adds the local positions without composing the rotation: (11, 0, 0), a different point.
-        Assert.Equal(new Vector3(11f, 0f, 0f), child.Position);
+        // Without a scale above, Position is the same point (ADR-0430).
+        Assert.Equal(10f, child.Position.X, 4);
+        Assert.Equal(-1f, child.Position.Z, 4);
     }
 
     [Fact]

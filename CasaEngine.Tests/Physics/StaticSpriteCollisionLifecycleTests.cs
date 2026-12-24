@@ -207,6 +207,49 @@ public class StaticSpriteCollisionLifecycleTests
     }
 
     [Fact]
+    public void UnderAScaledParent_TheBodiesAreWhereTheSpriteIsDrawn()
+    {
+        var assets = new SpriteAssets();
+        using var reference = new Rig(assets);
+        using var rig = new Rig(assets);
+        var expected = new StaticSpriteComponent
+        {
+            SpriteAssetId = assets.SpriteId,
+            LocalPosition = new Microsoft.Xna.Framework.Vector3(30f, 0f, 0f),
+            LocalScale = new Microsoft.Xna.Framework.Vector3(3f),
+        };
+        EditorWorldEditingService.AddEntityReference(reference.World,
+            new EntityReference { AssetId = Guid.Empty, Entity = new Entity { RootComponent = expected } });
+        var sprite = new StaticSpriteComponent
+        {
+            SpriteAssetId = assets.SpriteId,
+            LocalPosition = new Microsoft.Xna.Framework.Vector3(10f, 0f, 0f),
+        };
+        var parent = new Entity
+        {
+            RootComponent = new TestSceneComponent { LocalScale = new Microsoft.Xna.Framework.Vector3(3f) },
+        };
+        parent.AddChild(new Entity { RootComponent = sprite });
+
+        EditorWorldEditingService.AddEntityReference(rig.World, new EntityReference { AssetId = Guid.Empty, Entity = parent });
+
+        Assert.Equal(BodyPlaces(expected), BodyPlaces(sprite));
+    }
+
+    private static List<Microsoft.Xna.Framework.Vector3> BodyPlaces(StaticSpriteComponent sprite)
+    {
+        var places = new List<Microsoft.Xna.Framework.Vector3>();
+        foreach (var item in (IEnumerable)GetField(sprite, "_collisionObjects"))
+        {
+            var body = (CasaEngine.Engine.Physics.PhysicsBody)item.GetType().GetField("Item2")!.GetValue(item)!;
+            places.Add(body.WorldTransform.Translation);
+        }
+
+        Assert.NotEmpty(places);
+        return places;
+    }
+
+    [Fact]
     public void Detach_RemovesEveryBodyFromTheSimulation_AndGivesTheShapesBack()
     {
         var assets = new SpriteAssets();

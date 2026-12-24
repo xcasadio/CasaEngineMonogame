@@ -1,0 +1,174 @@
+using System.Reflection;
+using CasaEngine.Engine.Geometry;
+using CasaEngine.Engine.Physics;
+using CasaEngine.Framework.Application;
+using CasaEngine.Framework.Application.Components.Physics;
+using CasaEngine.Framework.Physics;
+using CasaEngine.Framework.Rendering;
+using CasaEngine.Framework.Scene.Entities;
+using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Scene.Solids;
+using CasaEngine.Tests.Application;
+using Microsoft.Xna.Framework;
+using Xunit;
+using World = CasaEngine.Framework.Scene.World.World;
+
+namespace CasaEngine.Tests.Physics;
+
+/// <summary>
+/// Under a scaled or turned parent, everything physical is where the object is drawn, at the size set on it (ADR-0430).
+/// </summary>
+public sealed class ScaledParentCollisionTests
+{
+    private static readonly Vector3 Local = new(10f, 0f, 0f);
+    private static readonly Vector3 Drawn = new(30f, 0f, 0f);
+
+    private sealed class Rig : IDisposable
+    {
+        public Rig()
+        {
+            Physics = new PhysicsWorld(useExternalViewManagement: false);
+            World = EntityLeavesWorldDetachTests.CreateWorld();
+            World.Game.ExecutionPolicy = GameplayExecutionPolicies.Runtime;
+            typeof(World).GetProperty(nameof(World.PhysicsWorld), BindingFlags.Instance | BindingFlags.Public)!
+                .SetValue(World, Physics);
+        }
+
+        public PhysicsWorld Physics { get; }
+        public World World { get; }
+
+        public void Dispose() => Physics.Dispose();
+
+        public void Enter(Entity entity)
+        {
+            World.AddEntity(entity);
+            World.Update(1f / 60f);
+        }
+    }
+
+    private static (Entity Parent, Entity Child) CreatePair(Quaternion? parentRotation = null)
+    {
+        var parent = new Entity
+        {
+            Name = "parent",
+            RootComponent = new TransformComponent
+            {
+                LocalScale = new Vector3(3f),
+                LocalOrientation = parentRotation ?? Quaternion.Identity,
+            },
+        };
+        var child = new Entity { Name = "child", RootComponent = new TransformComponent { LocalPosition = Local } };
+        parent.AddChild(child);
+        return (parent, child);
+    }
+
+    private static CollisionComponent CreateBody(PhysicsType type)
+    {
+        var body = new CollisionComponent();
+        body.Fixtures.Add(new ColliderFixture(new Box { Size = Vector3.One }));
+        body.PhysicsDefinition.PhysicsType = type;
+        body.PhysicsDefinition.Mass = type == PhysicsType.Dynamic ? 1f : 0f;
+        body.PhysicsDefinition.ApplyGravity = false;
+        return body;
+    }
+
+    private static void AssertNear(Vector3 expected, Vector3 actual)
+        => Assert.True(Vector3.Distance(expected, actual) < 1e-3f, $"Expected {expected}, got {actual}.");
+
+    [Theory]
+    [InlineData(PhysicsType.Static)]
+    [InlineData(PhysicsType.Kinetic)]
+    public void TheBodyOfAChildEntity_IsWhereItIsDrawn_AtItsOwnSize(PhysicsType type)
+    {
+        using var rig = new Rig();
+        var (parent, child) = CreatePair();
+        var body = CreateBody(type);
+        child.RootComponent.AddChildComponent(body);
+
+        rig.Enter(parent);
+
+        AssertNear(Drawn, body.WorldMatrixWithScale.Translation);
+        AssertNear(Drawn, body.Bodies[0].WorldTransform.Translation);
+    }
+
+    [Fact]
+    public void TheBodyOfAComponentUnderAScaledRoot_IsWhereItIsDrawn()
+    {
+        using var rig = new Rig();
+        var root = new TransformComponent { LocalScale = new Vector3(3f) };
+        var body = CreateBody(PhysicsType.Kinetic);
+        body.LocalPosition = Local;
+        root.AddChildComponent(body);
+
+        rig.Enter(new Entity { RootComponent = root });
+        rig.World.Update(1f / 60f);
+
+        AssertNear(Drawn, body.Bodies[0].WorldTransform.Translation);
+    }
+
+    [Fact]
+    public void TheCharacterAndTheBodyOfItsCollisionComponent_Coincide_AndTheCharacterDoesNotJump()
+    {
+        using var rig = new Rig();
+        var (parent, child) = CreatePair();
+        var body = CreateBody(PhysicsType.Kinetic);
+        child.RootComponent.AddChildComponent(body);
+        var controller = new CharacterControllerComponent();
+        controller.Settings.Gravity = 0f;
+        child.AddComponent(controller);
+
+        rig.Enter(parent);
+        rig.World.Update(1f / 60f);
+
+        AssertNear(Drawn, child.RootComponent.Position);
+        AssertNear(child.RootComponent.Position, body.Bodies[0].WorldTransform.Translation);
+        AssertNear(Local, child.RootComponent.LocalPosition);
+    }
+
+    [Fact]
+    public void ASolidOfAChildEntity_IsWhereItIsDrawn()
+    {
+        using var rig = new Rig();
+        var (parent, child) = CreatePair();
+        var solid = new SolidCylinderComponent { Radius = 1f, HalfHeight = 1f };
+        child.AddComponent(solid);
+        rig.Enter(parent);
+        var mover = new Entity();
+
+        Assert.True(rig.World.Solids.Touches(mover, Drawn, 0.5f, 1, null));
+        Assert.False(rig.World.Solids.Touches(mover, Local, 0.5f, 1, null));
+    }
+
+    [Fact]
+    public void AShiftOfAChildEntityAlone_MovesItAndItsBodyByTheSameWorldVector()
+    {
+        using var rig = new Rig();
+        var (parent, child) = CreatePair(Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathHelper.PiOver2));
+        var body = CreateBody(PhysicsType.Static);
+        child.RootComponent.AddChildComponent(body);
+        rig.Enter(parent);
+        var before = child.RootComponent.WorldMatrixWithScale.Translation;
+        var offset = new Vector3(5f, 0f, -2f);
+
+        rig.World.ShiftEntities([child], offset);
+
+        AssertNear(before + offset, child.RootComponent.WorldMatrixWithScale.Translation);
+        AssertNear(before + offset, body.Bodies[0].WorldTransform.Translation);
+    }
+
+    [Fact]
+    public void TheCameraPositionOfAFrame_IsTheEyeOfItsViewMatrix()
+    {
+        var camera = new PerspectiveCameraComponent { LocalPosition = Local };
+        var parent = new TransformComponent { LocalScale = new Vector3(3f) };
+        _ = new Entity { RootComponent = parent };
+        parent.AddChildComponent(camera);
+        camera.NearPlane = 1f;
+        camera.FarPlane = 100f;
+        camera.OnScreenResized(64, 64);
+
+        var frame = RenderFrameFactory.From(camera, new Rectangle(0, 0, 64, 64));
+
+        AssertNear(Matrix.Invert(frame.View).Translation, frame.CameraPosition);
+    }
+}

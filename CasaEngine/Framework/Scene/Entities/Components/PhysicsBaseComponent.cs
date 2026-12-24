@@ -236,7 +236,7 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
                 $"A dynamic collision component must use a single collision profile, this one uses {profileCount} of them.");
         }
 
-        var worldMatrix = WorldMatrixNoScale;
+        var worldMatrix = PhysicsWorldMatrix;
 
         for (int i = 0; i < _fixtureGroups.Count; i++)
         {
@@ -451,7 +451,7 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
             return;
         }
 
-        Matrix worldTransform = WorldMatrixNoScale;
+        Matrix worldTransform = PhysicsWorldMatrix;
 
         for (int i = 0; i < _bodies.Count; i++)
         {

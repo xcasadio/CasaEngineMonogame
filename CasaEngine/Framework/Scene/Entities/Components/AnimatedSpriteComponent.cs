@@ -921,7 +921,7 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
     private Matrix GetLogicalWorldMatrix()
     {
         var root = Owner?.RootComponent;
-        return root != null ? root.WorldMatrixNoScale : WorldMatrixNoScale;
+        return root != null ? root.PhysicsWorldMatrix : PhysicsWorldMatrix;
     }
 
     private Vector3 GetLogicalLocalScale()

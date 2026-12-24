@@ -1,6 +1,7 @@
 using CasaEngine.Framework.Application.Components.DebugTools;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Scene.Interpolation;
 using Microsoft.Xna.Framework;
 using Xunit;
 
@@ -86,16 +87,101 @@ public class SceneComponentWorldPoseTests
     public void PositionAndScale_ApplyTheParentEntityOnce(int levels)
     {
         var rig = CreateRig(levels);
-        var position = Vector3.Zero;
         var scale = Vector3.One;
         foreach (var component in rig.Chain)
         {
-            position += component.LocalPosition;
             scale *= component.LocalScale;
         }
 
-        Assert.Equal(position, rig.Leaf.Position);
+        AssertClose(Compose(rig.Chain, c => c.LocalTransform.LocalMatrixWithScale).Translation, rig.Leaf.Position);
         Assert.Equal(scale, rig.Leaf.Scale);
+    }
+
+    private static readonly Quaternion AroundZ = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathHelper.PiOver2);
+
+    private static (TransformComponent Parent, TransformComponent Child) CreatePlaced(Vector3 position, Quaternion rotation, Vector3 scale)
+    {
+        var parent = new TransformComponent { LocalPosition = position, LocalOrientation = rotation, LocalScale = scale };
+        var child = new TransformComponent { LocalPosition = new Vector3(10f, 0f, 0f) };
+        _ = new Entity { RootComponent = parent };
+        parent.AddChildComponent(child);
+        return (parent, child);
+    }
+
+    [Fact]
+    public void APositionUnderATurnedParent_IsTurned()
+    {
+        var (_, child) = CreatePlaced(new Vector3(100f, 0f, 0f), AroundZ, Vector3.One);
+
+        AssertClose(new Vector3(100f, 10f, 0f), child.Position);
+    }
+
+    [Fact]
+    public void APositionUnderAScaledParent_IsWhereTheChildIsDrawn()
+    {
+        var (_, child) = CreatePlaced(Vector3.Zero, Quaternion.Identity, new Vector3(3f));
+
+        AssertClose(new Vector3(30f, 0f, 0f), child.Position);
+        AssertClose(child.WorldMatrixWithScale.Translation, child.Position);
+    }
+
+    [Fact]
+    public void APositionWrittenUnderATurnedAndScaledParent_IsReadBack()
+    {
+        var (_, child) = CreatePlaced(new Vector3(1f, 2f, 3f), AroundX * AroundZ, new Vector3(3f, 1f, 0.5f));
+        var written = new Vector3(-4f, 7f, 2f);
+
+        child.Position = written;
+
+        AssertClose(written, child.Position);
+    }
+
+    [Fact]
+    public void APositionWrittenUnderAParentOfZeroScale_ChangesNothing()
+    {
+        var (_, child) = CreatePlaced(new Vector3(1f, 2f, 3f), AroundZ, Vector3.Zero);
+
+        child.Position = new Vector3(5f, 5f, 5f);
+
+        Assert.Equal(new Vector3(10f, 0f, 0f), child.LocalPosition);
+    }
+
+    [Fact]
+    public void ThePosition_IsTheSameInAndOutOfTheRenderInterpolationScope()
+    {
+        var (parent, child) = CreatePlaced(new Vector3(1f, 2f, 3f), AroundZ, new Vector3(3f));
+        var clock = new RenderInterpolationClock(1f / 60f);
+        parent.AttachRenderInterpolation(clock);
+        var logical = child.Position;
+        var drawn = Vector3.Zero;
+
+        clock.Commit();
+        clock.OpenRenderScope();
+        try
+        {
+            drawn = child.Position;
+        }
+        finally
+        {
+            clock.CloseRenderScope();
+        }
+
+        AssertClose(logical, drawn);
+    }
+
+    [Fact]
+    public void ReadingAndWritingAPositionUnderAParent_AllocatesNothing()
+    {
+        var (_, child) = CreatePlaced(new Vector3(1f, 2f, 3f), AroundZ, new Vector3(3f));
+        child.Position += Vector3.Zero;
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 100; i++)
+        {
+            child.Position = child.Position;
+        }
+
+        Assert.Equal(0L, GC.GetAllocatedBytesForCurrentThread() - before);
     }
 
     [Theory]

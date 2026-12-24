@@ -544,9 +544,9 @@ public sealed class World : ObjectBase
                 continue;
             }
 
-            // The position of a component is its local position plus those of its parents (SceneComponent.Position): a
-            // translation of the root moves the whole entity, its child components and its child entities.
-            entity.RootComponent.LocalPosition += offset;
+            // A translation of the root moves the whole entity, its child components and its child entities. Position, not
+            // LocalPosition: the root of a child entity shifted without its parent moves by the same world vector as its bodies.
+            entity.RootComponent.Position += offset;
             shifted = true;
             translated ??= new HashSet<Entity>();
             CollectWithDescendants(entity, translated);
