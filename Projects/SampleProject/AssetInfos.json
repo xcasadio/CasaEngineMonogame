@@ -5569,6 +5569,24 @@
       "asset_type": "particle"
     },
     {
+      "id": "6f0a3f52-1f0e-4a57-9c7d-2d0c6c1b7a06",
+      "name": "Debris_Tumble",
+      "file_name": "Particles\\Debris_Tumble.particle",
+      "asset_type": "particle"
+    },
+    {
+      "id": "6f0a3f52-1f0e-4a57-9c7d-2d0c6c1b7a07",
+      "name": "Darts_Velocity",
+      "file_name": "Particles\\Darts_Velocity.particle",
+      "asset_type": "particle"
+    },
+    {
+      "id": "6f0a3f52-1f0e-4a57-9c7d-2d0c6c1b7a08",
+      "name": "Halos_CameraPlane",
+      "file_name": "Particles\\Halos_CameraPlane.particle",
+      "asset_type": "particle"
+    },
+    {
       "id": "31f79cad-7d18-46a4-ba4c-af2d43d87f99",
       "name": "ryu",
       "file_name": "Spritesheets\\ryu.png",
@@ -5651,6 +5669,24 @@
       "name": "map_386",
       "file_name": "map_386.tileMap",
       "asset_type": "tilemap"
+    },
+    {
+      "id": "6f0a3f52-1f0e-4a57-9c7d-2d0c6c1b7b01",
+      "name": "Debris",
+      "file_name": "Models\\Debris.staticModel",
+      "asset_type": "staticmodel"
+    },
+    {
+      "id": "6f0a3f52-1f0e-4a57-9c7d-2d0c6c1b7b02",
+      "name": "Dart",
+      "file_name": "Models\\Dart.staticModel",
+      "asset_type": "staticmodel"
+    },
+    {
+      "id": "6f0a3f52-1f0e-4a57-9c7d-2d0c6c1b7b03",
+      "name": "Halo",
+      "file_name": "Models\\Halo.staticModel",
+      "asset_type": "staticmodel"
     },
     {
       "id": "7a7025d0-c59a-47ab-96c4-b90b7ac511da",

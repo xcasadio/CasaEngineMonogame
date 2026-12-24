@@ -49,6 +49,9 @@ public sealed class ParticleProjectFilesFormatTests(ITestOutputHelper output)
         "SampleProject/Particles/Ring_Orbit.particle",
         "SampleProject/Particles/Converge_Radial.particle",
         "SampleProject/Particles/Spiral_OrbitRadial.particle",
+        "SampleProject/Particles/Debris_Tumble.particle",
+        "SampleProject/Particles/Darts_Velocity.particle",
+        "SampleProject/Particles/Halos_CameraPlane.particle",
     ];
 
     [Fact]

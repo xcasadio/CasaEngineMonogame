@@ -15,7 +15,8 @@ namespace CasaEngine.Demos.Demos;
 /// The motion and drawing modules of a particle emitter, one state per module, each effect built in code. State 1 is the
 /// subtractive blend (<see cref="ParticleBlendMode.Subtractive"/>, ADR-0406): a smoke of quads and a column of boxes that
 /// take light away from a light background, with a colour that differs per channel. States 2 and 3 are the forces
-/// (<see cref="ParticleForce"/>, ADR-0407): the ones that accelerate, then the ones that move.
+/// (<see cref="ParticleForce"/>, ADR-0407): the ones that accelerate, then the ones that move. State 4 is the rotation of mesh
+/// particles (ADR-0408): a tumble that the ground slows down, a model along its velocity, a model facing the camera.
 /// </summary>
 /// <remarks>
 /// <c>CASAENGINE_PARTICLE_MODULES_STATE=&lt;state number&gt;</c> starts the demo in that state, for a capture
@@ -26,9 +27,12 @@ public sealed class ParticleModulesDemo : Demo
     private const string NextAction = "ParticleModules.Next";
     private const string StateVariable = "CASAENGINE_PARTICLE_MODULES_STATE";
 
-    // Ids of the soft round sprite and of the untextured box in the demos' asset catalogue.
+    // Ids of the soft round sprite and of the models in the demos' asset catalogue.
     private static readonly Guid SoftParticle = new("2af8c1e7-8d4e-4a87-b146-8b84d888fff2");
     private static readonly Guid Box = new("6a220bb5-1903-4943-a7ff-297fc87f4201");
+    private static readonly Guid Debris = new("6f0a3f52-1f0e-4a57-9c7d-2d0c6c1b7b01");
+    private static readonly Guid Dart = new("6f0a3f52-1f0e-4a57-9c7d-2d0c6c1b7b02");
+    private static readonly Guid Halo = new("6f0a3f52-1f0e-4a57-9c7d-2d0c6c1b7b03");
 
     private static readonly Color LightBackground = new(214, 217, 223);
     private static readonly Color DarkBackground = new(18, 20, 26);
@@ -49,6 +53,12 @@ public sealed class ParticleModulesDemo : Demo
             demo.Play(new Vector3(0f, 1.2f, 0f), CreateConverge());
             demo.Play(new Vector3(1.9f, 0.1f, 0f), CreateSpiral());
         }),
+        new("mesh rotation: debris that tumble and bounce, darts along their path, halos facing the camera", DarkBackground, demo =>
+        {
+            demo.Play(new Vector3(-1.9f, 0.4f, 0f), CreateDebris());
+            demo.Play(new Vector3(-0.5f, 0.2f, 0f), CreateDarts());
+            demo.Play(new Vector3(2.1f, 1.2f, 0f), CreateHalos());
+        }),
     };
 
     private readonly List<Entity> _entities = new();
@@ -60,7 +70,7 @@ public sealed class ParticleModulesDemo : Demo
     public override string Description =>
         "The modules of a particle emitter, one state each. The subtractive blend takes light away from what is behind the " +
         "particles, for a dark smoke or a shadow that a normal blend cannot give. The forces pull, turn, spread or gather the " +
-        "particles around a centre or an axis.";
+        "particles around a centre or an axis. Mesh particles tumble, follow their path or face the camera.";
 
     public override IReadOnlyList<DemoControl> Controls { get; } = new[]
     {
@@ -72,6 +82,7 @@ public sealed class ParticleModulesDemo : Demo
         "Subtractive blend: the quads and the boxes darken the light background; where they overlap, it gets darker again.",
         "Attraction and vortex: the speed grows, so the sparks rush into the centre and whirl faster as they rise.",
         "Orbit and radial: the ring keeps its size, the shell closes on its centre, and the spiral opens then closes.",
+        "Mesh rotation: the debris tumble slower after each bounce and rest without turning; each dart points where it goes.",
     };
 
     public override string DocumentationPath => "docs/engine/particle-system-features.md";
@@ -252,6 +263,70 @@ public sealed class ParticleModulesDemo : Demo
             Strength = FloatRange.Constant(1.2f),
             OverLifetime = openThenClose,
         });
+        return emitter;
+    }
+
+    /// <summary>Slabs thrown up that tumble around a random axis; each contact with the ground takes half of their rotation.</summary>
+    private static ParticleEmitterDefinition CreateDebris()
+    {
+        var emitter = new ParticleEmitterDefinition { Name = "Debris", Looping = true, Duration = 3f, MaxParticles = 64 };
+        emitter.Emission.RateOverTime = 0f;
+        emitter.Emission.Bursts.Add(new ParticleBurst { Time = 0f, CountMin = 16, CountMax = 16 });
+        emitter.Shape.ShapeType = ParticleShapeType.Cone;
+        emitter.Shape.AngleDegrees = 16f;
+        emitter.Initial.Lifetime = FloatRange.Constant(2.9f);
+        emitter.Initial.Speed = new FloatRange(3f, 5f);
+        emitter.Initial.UniformSize = true;
+        emitter.Initial.Size = new Vector2Range(new Vector2(0.16f), new Vector2(0.34f));
+        emitter.Initial.MeshRotationDegrees = new Vector3Range(new Vector3(-180f), new Vector3(180f));
+        emitter.Initial.MeshAngularVelocity = new Vector3Range(new Vector3(-540f), new Vector3(540f));
+        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
+        emitter.Simulation.Gravity = new Vector3(0f, -9.81f, 0f);
+        emitter.Simulation.GravityScale = 1f;
+        emitter.Collision = new ParticleGroundCollisionModule { GroundHeight = 0f, Restitution = 0.45f, TangentialRetention = 0.7f, AngularRetention = 0.5f };
+        emitter.Renderer.RenderMode = ParticleRenderMode.Mesh;
+        emitter.Renderer.ModelAssetId = Debris;
+        return emitter;
+    }
+
+    /// <summary>A fountain of darts: the point follows the velocity along the arc, while the dart spins around its own length.</summary>
+    private static ParticleEmitterDefinition CreateDarts()
+    {
+        var emitter = new ParticleEmitterDefinition { Name = "Darts", Looping = true, Duration = 2f, MaxParticles = 64 };
+        emitter.Emission.RateOverTime = 7f;
+        emitter.Initial.Lifetime = FloatRange.Constant(1.5f);
+        emitter.Initial.Speed = FloatRange.Constant(0f);
+        emitter.Initial.VelocityAdd = new Vector3Range(new Vector3(0.7f, 6f, -0.3f), new Vector3(1.5f, 7f, 0.3f));
+        emitter.Initial.UniformSize = true;
+        emitter.Initial.Size = Vector2Range.Constant(new Vector2(0.5f));
+        emitter.Initial.MeshAngularVelocity = Vector3Range.Constant(new Vector3(0f, 0f, 360f));
+        emitter.Simulation.Gravity = new Vector3(0f, -9.81f, 0f);
+        emitter.Simulation.GravityScale = 1f;
+        emitter.Renderer.RenderMode = ParticleRenderMode.Mesh;
+        emitter.Renderer.ModelAssetId = Dart;
+        emitter.Renderer.MeshAlignment = ParticleMeshAlignment.Velocity;
+        return emitter;
+    }
+
+    /// <summary>Flat rings that stay parallel to the screen wherever the camera is, turn on themselves, slow down and fade.</summary>
+    private static ParticleEmitterDefinition CreateHalos()
+    {
+        var emitter = new ParticleEmitterDefinition { Name = "Halos", Looping = true, Duration = 2f, MaxParticles = 16 };
+        emitter.Emission.RateOverTime = 2f;
+        emitter.Initial.Lifetime = FloatRange.Constant(1.8f);
+        emitter.Initial.Speed = FloatRange.Constant(0f);
+        emitter.Initial.UniformSize = true;
+        emitter.Initial.Size = Vector2Range.Constant(new Vector2(1.6f));
+        emitter.Initial.StartColor = ColorGradient.Constant(new Color(110, 200, 255));
+        emitter.Initial.MeshAngularVelocity = Vector3Range.Constant(new Vector3(0f, 0f, 220f));
+        emitter.Simulation.Gravity = Vector3.Zero;
+        emitter.Simulation.SizeOverLifetime = FloatCurve.FadeIn();
+        emitter.Simulation.AlphaOverLifetime = FloatCurve.FadeOut();
+        emitter.Simulation.MeshAngularVelocityOverLifetime = FloatCurve.FadeOut();
+        emitter.Renderer.RenderMode = ParticleRenderMode.Mesh;
+        emitter.Renderer.ModelAssetId = Halo;
+        emitter.Renderer.BlendMode = ParticleBlendMode.Additive;
+        emitter.Renderer.MeshAlignment = ParticleMeshAlignment.CameraPlane;
         return emitter;
     }
 

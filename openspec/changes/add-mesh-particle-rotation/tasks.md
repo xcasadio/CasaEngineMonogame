@@ -16,7 +16,7 @@ Mêmes règles, builds et tests ciblés que `add-subtractive-particle-blend`. **
 
 ## 3. Démo et documentation
 
-- [ ] ⏳ 3.1 Ajouter des débris qui culbutent et rebondissent, des projectiles orientés et des halos face à la caméra à `ParticleModulesDemo`, avec leur `.particle`. Validation : démo lancée et capturée. Reste 🧪 jusqu'à la recette de l'auteur.
+- [ ] 🧪 3.1 Ajouter des débris qui culbutent et rebondissent, des projectiles orientés et des halos face à la caméra à `ParticleModulesDemo`, avec leur `.particle`. Validation : démo lancée et capturée. Reste 🧪 jusqu'à la recette de l'auteur. 
 - [ ] ⏳ 3.2 Mettre à jour les documents de « Documentation Impact ». Validation : contrôles de `Tools/check-docs.sh` et `openspec validate add-mesh-particle-rotation --strict`.
 
 ## Workflow follow-up
