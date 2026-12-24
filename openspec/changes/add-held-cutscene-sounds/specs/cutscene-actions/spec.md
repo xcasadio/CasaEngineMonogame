@@ -61,7 +61,7 @@ Source : `CasaEngine/Framework/Cutscenes/PlaySoundCutsceneActionData.cs`, `CasaE
 
 ### Requirement: Action StopSound
 
-StopSound (`name` obligatoire, `fade_out_seconds` positif ou nul, défaut 0) SHALL arrêter tous les sons tenus de ce nom dans la même lecture, avec un fondu de cette durée. Elle SHALL ne pas bloquer, et ne rien faire s'il ne reste aucun son de ce nom.
+StopSound (`name` obligatoire, `fade_out_seconds` fini, positif ou nul, défaut 0) SHALL arrêter tous les sons tenus de ce nom dans la même lecture, avec un fondu de cette durée, d'au moins 10 ms environ. Elle SHALL ne pas bloquer, et ne rien faire s'il ne reste aucun son de ce nom.
 
 Source : `CasaEngine/Framework/Cutscenes/CutsceneActionCoroutineFactory.cs`, `CasaEngine/Framework/Cutscenes/CutsceneValidator.cs`
 
@@ -75,6 +75,16 @@ Source : `CasaEngine/Framework/Cutscenes/CutsceneActionCoroutineFactory.cs`, `Ca
 - **WHEN** StopSound porte un nom qu'aucun PlaySound du fichier ne porte
 - **THEN** la validation produit une erreur qui cite ce nom
 
+#### Scenario: Durée non finie
+
+- **WHEN** StopSound porte un `fade_out_seconds` négatif, infini ou qui n'est pas un nombre
+- **THEN** la validation produit une erreur
+
+#### Scenario: Son répété sans arrêt
+
+- **WHEN** un Repeat contient un PlaySound nommé et aucun StopSound de ce nom
+- **THEN** la validation produit un avertissement, et la cutscene reste valide
+
 #### Scenario: Son déjà fini
 
 - **WHEN** StopSound est atteint alors que la voix de ce nom a déjà fini
@@ -82,19 +92,24 @@ Source : `CasaEngine/Framework/Cutscenes/CutsceneActionCoroutineFactory.cs`, `Ca
 
 ### Requirement: Fin d'un son tenu
 
-Un son tenu SHALL s'arrêter quand sa lecture finit, est arrêtée, échoue ou est remplacée, quand l'entité à laquelle il est joué sort du monde, et quand le monde est vidé.
+Un son tenu SHALL s'arrêter quand sa lecture finit, est arrêtée, échoue ou est remplacée, quand l'entité à laquelle il est joué sort du monde, et quand le monde est vidé. Sauf quand le monde est vidé ou que la voix est en pause, l'arrêt SHALL passer par un fondu d'environ 10 ms, qui évite un claquement.
 
 Source : `CasaEngine/Framework/Cutscenes/CutsceneDirector.cs`
 
 #### Scenario: Lecture interrompue
 
 - **WHEN** la lecture est arrêtée pendant que le son tenu boucle, ou pendant le fondu d'un StopSound
-- **THEN** la voix s'arrête aussitôt
+- **THEN** la voix s'arrête sans fondu audible, en 10 ms environ
 
 #### Scenario: Fondu en cours à la fin normale
 
 - **WHEN** la lecture finit normalement pendant le fondu d'un StopSound
 - **THEN** le fondu va à son terme
+
+#### Scenario: Sons brefs répétés
+
+- **WHEN** un Repeat sans fin relance un son bref nommé
+- **THEN** le directeur ne garde que les voix encore vivantes
 
 #### Scenario: Entité disparue
 
@@ -116,6 +131,16 @@ Source : `CasaEngine/Framework/Cutscenes/CutsceneDirector.cs`, `CasaEngine/Frame
 
 - **WHEN** le service audio met les voix en pause pendant que l'échelle de temps vaut 0, puis que l'échelle revient à 1
 - **THEN** le son tenu reste en pause jusqu'à la reprise demandée au service audio
+
+#### Scenario: Réveil pendant la pause
+
+- **WHEN** un monde endormi est réveillé alors que l'échelle de temps vaut 0
+- **THEN** le son tenu d'une lecture sur l'horloge du monde reste muet
+
+#### Scenario: Son lancé pendant une pause
+
+- **WHEN** un son tenu est lancé alors que l'échelle de temps vaut 0
+- **THEN** il est muet, et commence à son début quand l'échelle revient à 1
 
 #### Scenario: Horloge pilotée par le jeu
 

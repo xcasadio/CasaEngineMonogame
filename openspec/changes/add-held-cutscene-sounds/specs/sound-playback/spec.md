@@ -4,7 +4,7 @@
 
 Le moteur SHALL jouer un son bouclé gardé en mémoire une fois depuis son début, puis en boucle de `loop_start_sample` à la fin des données du fichier joué. `loop_start_sample` compte des échantillons par canal à la cadence du fichier ; 0, la valeur par défaut, SHALL boucler sur tout le fichier. Un son non bouclé SHALL ignorer la clé.
 
-Source : `CasaEngine/Framework/Audio/AudioService.cs`, `CasaEngine/Framework/Audio/SoundAsset.cs`
+Source : `CasaEngine/Framework/Audio/AudioService.cs`, `CasaEngine/Framework/Audio/SoundAsset.cs`, `CasaEngine/Framework/Audio/PcmAudioClip.cs`
 
 #### Scenario: Attaque puis boucle
 

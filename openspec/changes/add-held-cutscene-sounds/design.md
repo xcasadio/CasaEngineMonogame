@@ -16,9 +16,10 @@ Une séquence doit pouvoir tenir un effet sonore : une attaque, une boucle, un a
 
 ### 1. La région de boucle d'un effet sonore (ADR-0419 D1)
 
-`AudioService` pose la région quand il lance un `SoundAsset`, une fois le fichier choisi et les réglages d'appel appliqués : si la voix boucle et si `LoopStartSample` est non nul, la région est `[LoopStartSample, nombre d'images du fichier[`. Tous les lanceurs en profitent : cutscene, `SoundEmitterComponent`, écran, code du jeu et écoute de l'éditeur.
+`AudioService` pose la région quand il lance un `SoundAsset`, une fois le fichier choisi et les réglages d'appel appliqués : si la voix boucle et si `LoopStartSample` est non nul, la région est `[LoopStartSample, PcmAudioClip.FrameCount[`. Tous les lanceurs en profitent : cutscene, `SoundEmitterComponent`, écran, code du jeu et écoute de l'éditeur.
 
 - Le début compte des images du fichier décodé, à sa propre cadence. La hauteur et la vitesse de lecture ne le changent pas.
+- Le nombre d'images vient de `PcmAudioClip.FrameCount`. Un autre clip boucle en entier : `IAudioClip` n'expose que sa durée, qui est arrondie, et l'interface publique ne change pas. La comparaison se fait en `long`, avant la conversion en `int`.
 - Un début au-delà des données donne un avertissement qui nomme le son, et la boucle porte sur tout le fichier, comme pour une musique.
 - Les fichiers de variation partagent le début de boucle, contrôlé contre le fichier tiré.
 - Le backend de repli ignore la région. La limite existe déjà, elle est documentée.
@@ -44,7 +45,7 @@ Ce qui existe ne suffit pas :
 ```
 
 - Le nom vaut dans la lecture en cours seulement, comparé à la casse près, comme un signal. Deux directeurs qui jouent le même fichier ne se touchent pas.
-- Plusieurs voix peuvent porter le même nom, par exemple dans un `Repeat` : `StopSound` les arrête toutes.
+- Plusieurs voix peuvent porter le même nom : `StopSound` les arrête toutes. Un son relancé sous le même nom s'ajoute au premier, il ne le remplace pas. Un son nommé dans un `Repeat` qui ne contient pas de `StopSound` de ce nom donne donc un avertissement du validateur : s'il boucle, ses voix s'empilent.
 - `name` avec `"lifetime": "Game"` est refusé par le validateur : un son tenu ne survit pas à sa lecture.
 - Sans `name`, `PlaySound` se comporte et s'écrit comme avant.
 
@@ -52,7 +53,7 @@ Ce qui existe ne suffit pas :
 
 ### 3. L'action `StopSound` (ADR-0419 D3)
 
-Elle ne bloque pas, comme `StopMusic`. `fade_out_seconds` vaut 0 par défaut, l'arrêt est alors immédiat.
+Elle ne bloque pas, comme `StopMusic`. `fade_out_seconds` vaut 0 par défaut : l'arrêt se fait alors par le fondu court de la décision 4. La valeur doit être finie, positive ou nulle : avec un fondu infini, la voix ne serait jamais rendue.
 
 - Sans voix vivante de ce nom, elle ne fait rien : le son a pu finir, ou avoir été refusé faute de voix.
 - Un nom qu'aucun `PlaySound` du fichier ne porte est une erreur du validateur : une faute de frappe laisserait le son tourner.
@@ -62,15 +63,17 @@ Elle ne bloque pas, comme `StopMusic`. `fade_out_seconds` vaut 0 par défaut, l'
 
 ### 4. La vie d'un son tenu (ADR-0419 D4)
 
-Le directeur garde, pour chaque son tenu, la voix, le service audio qui l'a lancée, l'entité et le nom, dans une liste réutilisée. Le propriétaire de la voix reste le monde.
+Le directeur garde, pour chaque son tenu, la voix, le service audio qui l'a lancée, l'entité et le nom, dans une liste réutilisée. Le propriétaire de la voix reste le monde. À chaque mise à jour ou pas, le directeur retire de la liste les voix qui n'existent plus : un son bref nommé dans un `Repeat` sans fin ne la fait pas grossir.
 
 | Cause | Effet |
 |---|---|
-| `StopSound` | fondu demandé, ou arrêt immédiat |
-| Fin normale de la lecture | arrêt immédiat ; un fondu de `StopSound` déjà lancé va à son terme |
-| Arrêt, échec ou remplacement de la lecture | arrêt immédiat, fondu en cours compris |
-| Entité du son sortie du monde | arrêt immédiat, à la mise à jour ou au pas suivant du directeur |
-| `World.Clear` | arrêt immédiat, par la voie qui existe |
+| `StopSound` | fondu demandé, au moins le fondu court |
+| Fin normale de la lecture | fondu court ; un fondu de `StopSound` déjà lancé va à son terme |
+| Arrêt, échec ou remplacement de la lecture | fondu court, qui remplace un fondu en cours |
+| Entité du son sortie du monde | fondu court, à la mise à jour ou au pas suivant du directeur |
+| `World.Clear` | arrêt net, par la voie qui existe |
+
+**Le fondu court.** Couper une voix hors d'un passage à zéro claque, et une boucle est presque toujours coupée ainsi. Tous les arrêts d'un son tenu passent par une seule méthode du directeur, qui fait un fondu constant de 10 ms avec `StopWithFade`. Godot fait de même pour une voix arrêtée. Il n'y a pas de clé pour le régler. Une voix en pause, déjà muette, s'arrête net.
 
 - Un son non bouclé peut aussi être nommé ; il est alors coupé à la fin de la lecture. Un son bref qui doit finir seul ne se nomme pas.
 - Un son sans `entity` n'est lié à aucune entité. Une entité désactivée reste dans le monde : son son continue.
@@ -82,7 +85,11 @@ Le directeur garde, pour chaque son tenu, la voix, le service audio qui l'a lanc
 - **Lecture sur l'horloge du jeu** : le moteur ne distingue pas une horloge tenue d'une horloge lente, et une telle lecture ignore l'échelle de temps. Le jeu qui se met en pause appelle `AudioService.PauseAllExceptBus`, puis `ResumeAllExceptBus`, qui existent et prennent aussi les sons tenus.
 - **Monde endormi** : `World.Sleep` met en pause les sons tenus de tous ses directeurs, `World.Wake` les reprend. Les autres voix gardent la règle de l'ADR-0293.
 
-Les deux raisons de pause, celle du directeur et celle du service, se cumulent : une voix ne reprend que quand aucune ne la retient, quel que soit l'ordre.
+**Le cumul.** L'entrée de voix du service porte une marque « tenue par son propriétaire », distincte de la pause du service (`IsPausedBySystem`) et de celle demandée par un appel à `Pause`. La voix ne joue que si aucune ne la retient, quel que soit l'ordre. `PauseAllExceptBus` note aussi une voix que son propriétaire tient déjà.
+
+Le directeur ne réagit pas à un changement, il recalcule un état : `monde endormi || (horloge du monde && échelle == 0)`. Il l'applique à la fin de chaque mise à jour du monde, au lancement d'un son et à l'endormissement. Un monde réveillé garde ses sons muets jusqu'à la fin de sa mise à jour suivante, qui lit l'échelle du moment : réveillé à l'échelle 0, il reste muet. Un son lancé pendant une pause du directeur commence muet.
+
+`PauseAllExceptBus` ne retient pas un son lancé après l'appel : le jeu qui se met en pause cesse aussi de faire avancer son directeur.
 
 *Rejeté :* mettre en pause tout l'audio à l'échelle 0. Un jeu qui joue une musique dans son menu de pause changerait de comportement.
 
@@ -98,7 +105,7 @@ Rien ne change : `PlaySound` refuse un asset en flux, `PlayMusic` le joue et app
 - **Écoute** : le bouton Play lance l'asset par `AudioService.PlaySound`, donc avec sa région. Le chemin en flux copie déjà le début de boucle.
 - **Commandes distantes** : `sound.get` rend `loop_start_sample`, `sound.set_property` l'accepte, entier et positif ou nul.
 - **Cutscene** : `name` et `StopSound` rejoignent le catalogue, les propriétés, le résumé et le document. Sur la timeline, `StopSound` est une barre de la ligne audio dont la longueur est son fondu, comme `StopMusic`.
-- **Aperçu** : une pause, un arrêt ou un déplacement coupe les sons, comme aujourd'hui (ADR-0142) ; un son tenu commencé avant la reprise n'est pas relancé.
+- **Aperçu** : une pause, un arrêt ou un déplacement coupe les sons, comme aujourd'hui (ADR-0142) ; un son tenu commencé avant la reprise, ou avant l'instant visé par un déplacement, n'est pas relancé. Le guide le dit.
 
 ### 8. La compatibilité
 
@@ -107,7 +114,7 @@ Rien ne change : `PlaySound` refuse un asset en flux, `PlayMusic` le joue et app
 ## Risks / Trade-offs
 
 - **Un `.sound` d'un projet** qui portait la clé sans effet change de son. C'est l'effet que la clé annonce ; la documentation le signale.
-- **Un arrêt immédiat peut claquer**, comme pour un groupe d'exclusion (ADR-0083). `StopSound` a un fondu pour l'éviter ; une interruption coupe net.
+- **Les autres arrêts nets du moteur** peuvent toujours claquer (groupe d'exclusion, ADR-0083, et `World.Clear`). Un fondu dans le mixeur pour toutes les voix serait mieux ; il touche tous les sons, c'est un autre chantier.
 - **Un raccord de boucle** n'est propre que si le fichier l'est : le moteur ne fait pas de fondu au raccord.
 - **Une entité retirée pendant que le jeu ne fait plus de pas** : son son s'arrête au pas suivant, ou avec le monde.
 - **Le nombre d'actions reconnues** dépend de l'ordre des fusions. La spec compte 39 types, après les trois de `chantier/scene-tint-and-cutscene-tracks`. Le changement ouvert `add-sprite-scale-rotation-tween` en ajoute deux, qui ne sont pas comptés ici.
@@ -118,9 +125,9 @@ Additif. Un lecteur plus ancien voit `StopSound` comme une action inconnue, donc
 
 ## Open Questions
 
-Quatre choix sont soumis à l'auteur avant tout code ; le plan est écrit avec la recommandation.
+Aucune. Les recommandations des quatre questions du plan ont été acceptées par le coordinateur le 2026-12-24.
 
-- **Q1.** Un son nommé appartient à sa lecture (décisions 2 et 4). Recommandé : oui, sans autre clé.
-- **Q2.** La boucle finit avec les données, sans clé de fin (décision 1). Recommandé : oui.
-- **Q3.** Pause automatique pour l'horloge du monde et le monde endormi, appel existant pour l'horloge du jeu (décision 5). Recommandé : oui.
-- **Q4.** Un son en flux reste refusé par `PlaySound` (décision 6). Recommandé : oui.
+- **Q1.** Un son nommé appartient à sa lecture (décisions 2 et 4) : oui, sans autre clé.
+- **Q2.** La boucle finit avec les données, sans clé de fin (décision 1) : oui.
+- **Q3.** Pause automatique pour l'horloge du monde et le monde endormi, appel existant pour l'horloge du jeu (décision 5) : oui.
+- **Q4.** Un son en flux reste refusé par `PlaySound` (décision 6) : oui.

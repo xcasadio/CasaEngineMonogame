@@ -1,6 +1,6 @@
 # ADR-0317: A cutscene sound may be placed on a bone of its entity, and may follow it
 
-- **Status**: Proposed
+- **Status**: Proposed. Amended by ADR-0419 (a held sound stops with its entity)
 - **Date**: 2026-12-13
 - **Source**: this chantier: `docs/tasks/cutscene-sound-bone-tasks.md` (choices P1 to P5, option (a) each, approved by the author on 2026-12-13)
 

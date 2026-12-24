@@ -22,13 +22,14 @@ CasaEngine a les deux moitiés du mécanisme, mais ne les relie pas : la région
 **Arrêt**
 
 - `PlaySound` oublie la voix qu'il lance, sauf le temps du suivi d'une entité (`CasaEngine/Framework/Cutscenes/CutsceneActionCoroutineFactory.cs`). L'ADR-0161 note « Not done: an action `StopSound`, a named voice id ».
-- Une cutscene arrêtée, échouée ou remplacée laisse donc jouer ses sons. Seul `World.Clear` arrête ceux du monde (`AudioService.StopVoicesOwnedBy`). Le suivi d'une entité disparue s'arrête, mais la voix continue à sa dernière position (ADR-0317).
-- `AudioService.StopWithFade` arrête déjà une voix avec un fondu en secondes, et une voix périmée est ignorée.
+- Une cutscene arrêtée, échouée ou remplacée laisse donc jouer ses sons : l'interruption n'en coupe aucun. `World.Clear` arrête ceux du monde (`AudioService.StopVoicesOwnedBy`) ; un groupe d'exclusion, le vol de voix et la fin du mode Play les coupent aussi. Le suivi d'une entité disparue s'arrête, mais la voix continue à sa dernière position (ADR-0317).
+- `AudioService.StopWithFade` arrête déjà une voix avec un fondu en secondes, et une voix périmée est ignorée. `AudioService.Stop` coupe net : le mixeur libère la voix sans rampe.
 - `PlayEffect` a le précédent voulu : l'effet appartient à la lecture et s'arrête avec elle (`CutsceneDirector.StopPlayEffects`).
 
 **Pause**
 
 - `GameManager.TimeScale` à 0 fige le monde, pas l'audio. `AudioService.PauseAllExceptBus` et `ResumeAllExceptBus` mettent les voix en pause ; seul le mode Play de l'éditeur les appelle (`EditorPlaySessionController.SetPaused`).
+- `PauseAllExceptBus` saute une voix qui n'est pas en lecture, et `Resume` reprend sans regarder la pause du service. Deux raisons de pause ne se cumulent donc pas aujourd'hui.
 - Un monde endormi garde ses voix (ADR-0293, point O2).
 - Un directeur piloté par le jeu ignore l'échelle de temps et ne sait pas si son horloge est tenue ou seulement lente.
 
@@ -79,7 +80,7 @@ CasaEngine a les deux moitiés du mécanisme, mais ne les relie pas : la région
 - **Editor** : `docs/editor/audio-editor.md`, qui dit aujourd'hui que le début de boucle n'a pas de ligne, et `cutscene-editor.md`.
 - **Architecture** : `docs/architecture/audio.md`, `cutscenes.md`.
 - **Tutorials** : aucun ; les guides portent l'exemple.
-- **ADR** : ADR-0419, `Proposed`, et l'index.
+- **ADR** : ADR-0419, `Proposed`, qui amende les ADR 0074, 0161, 0293 et 0317 ; leur ligne de statut le dit, et l'index.
 - **Screenshots** : aucune nouvelle ; une capture existante de l'inspecteur du son se refait si la ligne ajoutée la rend fausse.
 - **Examples** : `Projects/CutsceneAudioLifetimeSample`.
 - **Documentation validation** : `bash Tools/check-docs.sh --strict` ; lignes « S20 — Audio » et « S22 — Cutscenes » de `docs/documentation-coverage.md`.
