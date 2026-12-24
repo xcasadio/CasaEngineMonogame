@@ -105,6 +105,45 @@ public class WorldVirtualResolutionStateTests
     }
 
     [Fact]
+    public void AWorldThatUsesTheWindow_GivesItsScreensNoResolution_ByDefault()
+    {
+        var state = new WorldVirtualResolutionState();
+
+        state.UseWorld(ScaledProject, null, usesWindow: true);
+
+        Assert.Null(state.ForScreens(ScaledProject, externalViewManagement: false));
+    }
+
+    // ADR-0429: the view keeps the whole window, only the screens take the design resolution of the project.
+    [Fact]
+    public void AWorldThatUsesTheWindowAndScalesItsUI_GivesItsScreensTheProjectResolution()
+    {
+        var state = new WorldVirtualResolutionState();
+
+        state.UseWorld(ScaledProject, null, usesWindow: true, windowScalesUI: true);
+
+        Assert.True(state.UsesWindow);
+        Assert.Null(state.Active(ScaledProject, externalViewManagement: false));
+        Assert.Same(ScaledProject, state.ForScreens(ScaledProject, externalViewManagement: false));
+        Assert.Null(state.ForScreens(ScaledProject, externalViewManagement: true));
+
+        state.UseWorld(ScaledProject, null, usesWindow: true);
+        Assert.Null(state.ForScreens(ScaledProject, externalViewManagement: false));
+    }
+
+    [Fact]
+    public void TheScreensOfAnyOtherWorld_UseItsActiveResolution()
+    {
+        var state = new WorldVirtualResolutionState();
+
+        state.UseWorld(ScaledProject, null);
+        Assert.Same(ScaledProject, state.ForScreens(ScaledProject, externalViewManagement: false));
+
+        state.UseWorld(ScaledProject, new VirtualResolutionSettings { Width = 640, Height = 480 });
+        Assert.Same(state.Active(ScaledProject, false), state.ForScreens(ScaledProject, externalViewManagement: false));
+    }
+
+    [Fact]
     public void AWorldChange_AfterAWorldThatUsedTheWindow_GivesTheProjectBack()
     {
         var state = new WorldVirtualResolutionState();

@@ -1,6 +1,7 @@
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.PlayMode;
 using CasaEngine.Framework.Configuration.Project;
+using CasaEngine.Framework.Scene.World;
 using Newtonsoft.Json.Linq;
 using Xunit;
 using World = CasaEngine.Framework.Scene.World.World;
@@ -250,13 +251,82 @@ public class WorldVirtualResolutionTests
     }
 
     [Fact]
+    public void TheWindowMode_WithoutScaleUI_KeepsItOff_AndDoesNotWriteIt()
+    {
+        var node = SavedWorld(new World { Name = "W", UsesWindowResolution = true });
+        var world = new World();
+        world.Load(node);
+
+        Assert.False(world.ScalesUIInWindow);
+        Assert.Equal("""{"mode":"Window"}""", node["virtual_resolution"]!.ToString(Newtonsoft.Json.Formatting.None));
+    }
+
+    [Fact]
+    public void SaveThenLoad_RoundTripsScaleUI_AndAReloadDropsIt()
+    {
+        var node = SavedWorld(new World { Name = "W", UsesWindowResolution = true, ScalesUIInWindow = true });
+        Assert.Equal("""{"mode":"Window","scale_ui":true}""", node["virtual_resolution"]!.ToString(Newtonsoft.Json.Formatting.None));
+
+        var world = new World();
+        world.Load(node);
+        Assert.True(world.UsesWindowResolution);
+        Assert.True(world.ScalesUIInWindow);
+        Assert.Null(world.VirtualResolution);
+
+        world.Load(SavedWorld(new World { Name = "W", UsesWindowResolution = true }));
+        Assert.False(world.ScalesUIInWindow);
+    }
+
+    [Theory]
+    [InlineData("{ \"width\": 320, \"height\": 240, \"scale_ui\": true }")]
+    [InlineData("{ \"width\": 320, \"height\": 240, \"mode\": \"NativeFit\", \"scale_ui\": false }")]
+    [InlineData("{ \"mode\": \"Window\", \"scale_ui\": \"yes\" }")]
+    [InlineData("{ \"mode\": \"Window\", \"scale_ui\": 1 }")]
+    public void ScaleUI_InAnotherModeOrNotABoolean_FailsNamingTheWorldAndTheKey(string json)
+    {
+        var node = SavedWorld(new World { Name = "Broken" });
+        node["virtual_resolution"] = JToken.Parse(json);
+
+        var error = Assert.Throws<InvalidDataException>(() => new World().Load(node));
+
+        Assert.Contains("Broken", error.Message);
+        Assert.Contains("virtual_resolution.scale_ui", error.Message);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ScaleUI_InAProjectWithoutADesignResolution_FailsNamingTheWorldAndTheKey(bool hasUnscaledResolution)
+    {
+        var world = new World { Name = "Broken", UsesWindowResolution = true, ScalesUIInWindow = true };
+        var project = hasUnscaledResolution ? new VirtualResolutionSettings { Width = 320, Height = 240 } : null;
+
+        var error = Assert.Throws<InvalidDataException>(() => WorldVirtualResolutionReader.ThrowIfNoDesignResolution(world, project));
+
+        Assert.Contains("Broken", error.Message);
+        Assert.Contains("virtual_resolution.scale_ui", error.Message);
+    }
+
+    [Fact]
+    public void TheDesignResolutionIsRequired_OnlyByAWorldThatScalesItsUI()
+    {
+        var scaled = new VirtualResolutionSettings { Width = 320, Height = 240, ScaleUI = true };
+
+        WorldVirtualResolutionReader.ThrowIfNoDesignResolution(new World { UsesWindowResolution = true, ScalesUIInWindow = true }, scaled);
+        WorldVirtualResolutionReader.ThrowIfNoDesignResolution(new World { UsesWindowResolution = true }, null);
+        WorldVirtualResolutionReader.ThrowIfNoDesignResolution(new World(), null);
+        WorldVirtualResolutionReader.ThrowIfNoDesignResolution(null, null);
+    }
+
+    [Fact]
     public void ThePlayModeSnapshot_KeepsTheWindowMode()
     {
-        var editWorld = new World { Name = "W", FileName = "W.world", UsesWindowResolution = true };
+        var editWorld = new World { Name = "W", FileName = "W.world", UsesWindowResolution = true, ScalesUIInWindow = true };
 
         var playWorld = EditorWorldPlaySnapshot.CreatePlayWorld(editWorld);
 
         Assert.True(playWorld.UsesWindowResolution);
+        Assert.True(playWorld.ScalesUIInWindow);
         Assert.Null(playWorld.VirtualResolution);
     }
 }

@@ -1,7 +1,9 @@
 using System.Globalization;
 using CasaEngine.Engine.Input;
+using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Audio;
+using CasaEngine.Framework.Configuration.Project;
 using CasaEngine.Framework.Input;
 using CasaEngine.Framework.UI;
 using CasaEngine.Framework.UI.MGUI;
@@ -2582,6 +2584,30 @@ public sealed class DataDrivenScreenTests : IDisposable
         Assert.Equal(top, window.Top);
         Assert.Equal(designWidth, window.WindowWidth);
         Assert.Equal(designHeight, window.WindowHeight);
+    }
+
+    // ADR-0429: a world that uses the whole window and declares scale_ui gives its screens the project's resolution.
+    [Fact]
+    public void FillView_InAWorldThatUsesTheWindowAndScalesItsUI_CoversTheWindowAtTheProjectFactor()
+    {
+        var project = new VirtualResolutionSettings { Width = 320, Height = 240, ScaleUI = true };
+        var state = new WorldVirtualResolutionState();
+        state.UseWorld(project, null, usesWindow: true, windowScalesUI: true);
+        var design = GameManager.DesignResolutionOf(state.ForScreens(project, externalViewManagement: false));
+        UseWindowAttributes("""Left="0" Top="0" Width="320" Height="240" """);
+        var (desktop, runtime) = HeadlessUiTestHarness.NewDesktop(960, 720);
+
+        var screen = BuildOn(
+            desktop, runtime, new UIScreenAsset { FillView = true }, ContextWith(design, null), PlayCommand(("quit", null)));
+
+        var window = Assert.Single(screen.GetWindows());
+        Assert.Equal(3f, window.Scale);
+        Assert.Equal(new Point(320, 240), new Point(window.WindowWidth, window.WindowHeight));
+
+        screen.NotifyScreenBounds(new Rectangle(0, 0, 1280, 720));
+
+        Assert.Equal(3f, window.Scale);
+        Assert.Equal(new Point(426, 240), new Point(window.WindowWidth, window.WindowHeight));
     }
 
     [Fact]

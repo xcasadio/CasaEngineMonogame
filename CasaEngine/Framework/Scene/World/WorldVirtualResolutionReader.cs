@@ -7,7 +7,7 @@ namespace CasaEngine.Framework.Scene.World;
 /// <summary>
 /// Reads the optional <c>virtual_resolution</c> object of a <c>.world</c> (ADR-0087): <c>width</c>, <c>height</c> and an
 /// optional <c>mode</c>, or <c>{ "mode": "Window" }</c> alone: the world uses the whole window whatever the project
-/// declares (ADR-0300). The mode <c>LayeredIntegerFit</c> (ADR-0333) is read here only, never in the project setting. An
+/// declares (ADR-0300). That mode accepts one more key, <c>scale_ui</c> (ADR-0429). The mode <c>LayeredIntegerFit</c> (ADR-0333) is read here only, never in the project setting. An
 /// invalid declaration fails at load, naming the world and the key.
 /// </summary>
 internal static class WorldVirtualResolutionReader
@@ -18,12 +18,19 @@ internal static class WorldVirtualResolutionReader
     public const string WindowMode = "Window";
 
     /// <summary>
-    /// The world's declared resolution, or null. <paramref name="usesWindow"/> is true for <c>{ "mode": "Window" }</c>,
-    /// which returns null too.
+    /// The key of a world that uses the whole window and whose data-driven screens keep the design resolution of the
+    /// project (ADR-0429). A JSON boolean, false when absent.
     /// </summary>
-    public static VirtualResolutionSettings Read(JToken token, string worldName, out bool usesWindow)
+    public const string ScaleUIKey = "scale_ui";
+
+    /// <summary>
+    /// The world's declared resolution, or null. <paramref name="usesWindow"/> is true for <c>{ "mode": "Window" }</c>,
+    /// which returns null too, and <paramref name="scalesUI"/> when it also declares <c>"scale_ui": true</c>.
+    /// </summary>
+    public static VirtualResolutionSettings Read(JToken token, string worldName, out bool usesWindow, out bool scalesUI)
     {
         usesWindow = false;
+        scalesUI = false;
         if (token == null || token.Type == JTokenType.Null)
         {
             return null;
@@ -43,8 +50,25 @@ internal static class WorldVirtualResolutionReader
                     $"World '{worldName}': '{Key}' with the mode '{WindowMode}' takes no width and no height.");
             }
 
+            if (declaration[ScaleUIKey] is { } scaleToken)
+            {
+                if (scaleToken.Type != JTokenType.Boolean)
+                {
+                    throw new InvalidDataException($"World '{worldName}': '{Key}.{ScaleUIKey}' must be true or false.");
+                }
+
+                scalesUI = scaleToken.Value<bool>();
+            }
+
             usesWindow = true;
             return null;
+        }
+
+        if (declaration.ContainsKey(ScaleUIKey))
+        {
+            throw new InvalidDataException(
+                $"World '{worldName}': '{Key}.{ScaleUIKey}' is accepted with the mode '{WindowMode}' only; "
+                + "in the other modes the project's 'VirtualResolution.ScaleUI' applies.");
         }
 
         int width = ReadPositiveDimension(declaration, "width", worldName);
@@ -88,6 +112,20 @@ internal static class WorldVirtualResolutionReader
                 $"World '{worldName}': 'environment.color_pipeline.{key}' is not supported with the '{Key}' mode "
                 + $"'{nameof(VirtualResolutionMode.LayeredIntegerFit)}', which draws with the '{nameof(ColorPipelineMode.Legacy)}' colour "
                 + "pipeline only (no HDR, SSAO or FXAA).");
+        }
+    }
+
+    /// <summary>
+    /// A world that declares <c>scale_ui</c> takes the design resolution of the project, so the project must have one: a
+    /// <c>VirtualResolution</c> with <c>ScaleUI</c> (ADR-0079). Without it the load fails, naming the world and the key.
+    /// </summary>
+    public static void ThrowIfNoDesignResolution(World world, VirtualResolutionSettings project)
+    {
+        if (world is { UsesWindowResolution: true, ScalesUIInWindow: true } && project is not { ScaleUI: true })
+        {
+            throw new InvalidDataException(
+                $"World '{world.Name}': '{Key}.{ScaleUIKey}' needs the design resolution of the project, "
+                + "which declares no 'VirtualResolution' with 'ScaleUI'.");
         }
     }
 

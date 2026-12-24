@@ -9,7 +9,7 @@ namespace CasaEngine.Framework.Application;
 /// passes these to <see cref="GameManager.CreateScreenActionContext"/>, so only the reads of the game stay out of reach.
 /// </summary>
 /// <param name="ScreenEffects">The fade service. A function because the context outlives the moment it is built.</param>
-/// <param name="VirtualResolution">The active virtual resolution, null when there is none.</param>
+/// <param name="VirtualResolution">The virtual resolution the screens are written at, null when there is none.</param>
 /// <param name="HoldFont">Takes a hold on the bitmap font of that catalogue id.</param>
 /// <param name="HasUIInputMapping">True when the project names a UI input mapping.</param>
 /// <param name="Quit">Quits the game.</param>

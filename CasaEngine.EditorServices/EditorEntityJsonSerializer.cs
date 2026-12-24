@@ -136,11 +136,17 @@ internal static class EditorEntityJsonSerializer
         }
 
         // ADR-0087: written only when the world declares it, so a world without it keeps its file unchanged. A world that
-        // uses the whole window (ADR-0300) writes the mode alone. Every other mode, LayeredIntegerFit (ADR-0333) included, is
+        // uses the whole window (ADR-0300) writes the mode, and scale_ui when it is true (ADR-0429). Every other mode, LayeredIntegerFit (ADR-0333) included, is
         // written by its name with the size.
         if (world.UsesWindowResolution)
         {
-            node.Add("virtual_resolution", new JObject { ["mode"] = "Window" });
+            var block = new JObject { ["mode"] = "Window" };
+            if (world.ScalesUIInWindow)
+            {
+                block.Add("scale_ui", true);
+            }
+
+            node.Add("virtual_resolution", block);
         }
         else if (world.VirtualResolution is { } virtualResolution)
         {
