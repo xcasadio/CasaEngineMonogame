@@ -842,3 +842,5 @@ in one state, for a capture.
 - **State 7, directional force (ADR-0548).** Both emitters turn, one turn in four seconds. Check: on the left the orange jet sweeps
   around, counterclockwise, and its sparks bend behind it; on the right the blue sparks start from an arc that turns, and
   always leave to the right and slightly up, faster and faster.
+- **State 8, smoothed ribbon (ADR-0418).** Check: both sides show the same fast circle with a point every sixth of a turn or so;
+  on the left the ribbon has visible corners, on the right it is round, and both end at the same place.
