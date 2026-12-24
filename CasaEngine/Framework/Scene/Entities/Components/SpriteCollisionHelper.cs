@@ -44,7 +44,8 @@ public static class SpriteCollisionHelper
 
     /// <summary>
     /// Places the body of a drawn sprite: the centre of the volume goes through the matrix the
-    /// sprite is drawn with, the body takes <paramref name="rotation"/> and no scale (ADR-0432).
+    /// sprite is drawn with, the body takes <paramref name="rotation"/> and no scale (ADR-0432). A volume with a rotation of
+    /// its own takes its axes from that matrix instead (ADR-0443).
     /// </summary>
     internal static void UpdateBodyTransformation(in Matrix drawnWorld, Quaternion rotation,
         PhysicsBody collisionObject, Collision2d collision2d, Point origin)
@@ -56,6 +57,12 @@ public static class SpriteCollisionHelper
             -(collision2d.LocalPosition.Y - origin.Y + halfHeight),
             0f);
         var world = Matrix.CreateFromQuaternion(rotation);
+        if (collision2d.Rotation != 0f && collision2d.Shape is ShapeRectangle
+            && TryGetTurnedBox(in drawnWorld, Vector3.One, collision2d.Rotation, out var turned, out _))
+        {
+            world = turned;
+        }
+
         world.Translation = Vector3.Transform(localCenter, drawnWorld);
         collisionObject.WorldTransform = world;
     }

@@ -625,7 +625,8 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
 
         foreach (var collisionShape in _spriteData.CollisionShapes)
         {
-            var collisionObject = SpriteCollisionHelper.CreateCollisionBody(collisionShape, LocalScale, WorldMatrixNoScale, _physicsWorldContext, this);
+            var collisionObject = SpriteCollisionHelper.CreateCollisionBody(collisionShape, GetBodyScale(collisionShape),
+                WorldMatrixNoScale, _physicsWorldContext, this);
             if (collisionObject != null)
             {
                 PlaceBody(collisionObject, collisionShape);
@@ -633,6 +634,23 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
                 _collisionObjects.Add(new(collisionShape, collisionObject));
             }
         }
+    }
+
+    // A box is symmetric: a mirrored sprite needs the size of its scale, not its sign. A volume with a rotation of its own
+    // takes that size along its turned axes.
+    private Vector3 GetBodyScale(Collision2d collision2d)
+    {
+        var scale = LocalScale;
+        if (collision2d.Rotation != 0f && collision2d.Shape is ShapeRectangle)
+        {
+            var drawnWorld = WorldMatrixWithScale;
+            if (SpriteCollisionHelper.TryGetTurnedBox(in drawnWorld, scale, collision2d.Rotation, out _, out var turnedScale))
+            {
+                return turnedScale;
+            }
+        }
+
+        return new Vector3(MathF.Abs(scale.X), MathF.Abs(scale.Y), MathF.Abs(scale.Z));
     }
 
     // The volume follows the matrix the sprite is drawn with, so a turned sprite or a turned parent turns it too

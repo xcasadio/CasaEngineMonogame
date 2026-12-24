@@ -10,6 +10,7 @@ using CasaEngine.Framework.Application.Components.Physics;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Assets.Sprites;
 using CasaEngine.Framework.Physics;
+using CasaEngine.Framework.Physics.Bepu;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scripting;
@@ -190,6 +191,71 @@ public class StaticSpriteCollisionLifecycleTests
         root.AddChildComponent(target);
         EditorWorldEditingService.AddEntityReference(rig.World, new EntityReference { AssetId = Guid.Empty, Entity = entity });
         return target;
+    }
+
+    [Theory]
+    // Rotation of the volume and of the sprite in degrees, scales of the sprite.
+    [InlineData(90f, 0f, 1f, 1f)]
+    [InlineData(30f, 0f, 1f, 1f)]
+    [InlineData(30f, 20f, 1f, 1f)]
+    [InlineData(30f, 0f, -1f, 1f)]
+    [InlineData(30f, 0f, 1f, -1f)]
+    [InlineData(30f, 0f, -1f, -1f)]
+    [InlineData(-45f, 0f, 2f, 2f)]
+    [InlineData(90f, 0f, 2f, 1f)]
+    [InlineData(0f, 0f, -1f, 1f)]
+    public void ATurnedVolume_GivesABodyTurnedAroundItsCentre(float degrees, float spriteDegrees, float scaleX, float scaleY)
+    {
+        var assets = new SpriteAssets();
+        assets.Data.CollisionShapes.RemoveAt(1);
+        var volume = assets.Data.CollisionShapes[0];
+        volume.Shape = new ShapeRectangle(10f, 4f);
+        volume.LocalPosition = new Microsoft.Xna.Framework.Vector2(2f, 3f);
+        volume.Rotation = degrees;
+        using var rig = new Rig(assets);
+        var sprite = new StaticSpriteComponent { SpriteAssetId = assets.SpriteId };
+        sprite.LocalPosition = new Microsoft.Xna.Framework.Vector3(3f, -2f, 5f);
+        sprite.LocalScale = new Microsoft.Xna.Framework.Vector3(scaleX, scaleY, 1f);
+        sprite.LocalOrientation = Microsoft.Xna.Framework.Quaternion.CreateFromAxisAngle(
+            Microsoft.Xna.Framework.Vector3.UnitZ, Microsoft.Xna.Framework.MathHelper.ToRadians(spriteDegrees));
+        var entity = new Entity { Name = "SpriteEntity", RootComponent = sprite };
+        EditorWorldEditingService.AddEntityReference(rig.World, new EntityReference { AssetId = Guid.Empty, Entity = entity });
+
+        AssertTurnedBody(rig, sprite, degrees);
+        sprite.Update(0f);
+        AssertTurnedBody(rig, sprite, degrees);
+    }
+
+    // The corners of the 10 by 4 volume at (2, 3), turned clockwise on the image around (7, 5), where the sprite is drawn.
+    private static void AssertTurnedBody(Rig rig, StaticSpriteComponent sprite, float degrees)
+    {
+        var (sin, cos) = MathF.SinCos(Microsoft.Xna.Framework.MathHelper.ToRadians(degrees));
+        var world = sprite.WorldMatrixWithScale;
+        var min = new Microsoft.Xna.Framework.Vector3(float.MaxValue);
+        var max = new Microsoft.Xna.Framework.Vector3(float.MinValue);
+        foreach (var (x, y) in new[] { (-5f, -2f), (5f, -2f), (5f, 2f), (-5f, 2f) })
+        {
+            var corner = new Microsoft.Xna.Framework.Vector3(7f + x * cos - y * sin, -(5f + x * sin + y * cos), 0f);
+            var point = Microsoft.Xna.Framework.Vector3.Transform(corner, world);
+            min = Microsoft.Xna.Framework.Vector3.Min(min, point);
+            max = Microsoft.Xna.Framework.Vector3.Max(max, point);
+        }
+
+        var body = ((System.Collections.Generic.IEnumerable<(Collision2d, PhysicsBody)>)GetField(sprite, "_collisionObjects"))
+            .Single().Item2;
+        var engine = (BepuPhysicsEngine)GetField(rig.Physics, "_physicsEngine");
+        var backend = (BepuBodyBackend)body.Backend;
+        var bounds = backend.StaticHandleOrNull is { } still
+            ? engine.Simulation.Statics[still].BoundingBox
+            : engine.Simulation.Bodies[backend.BodyHandleOrNull!.Value].BoundingBox;
+
+        Assert.Equal(min.X, bounds.Min.X, 2);
+        Assert.Equal(min.Y, bounds.Min.Y, 2);
+        Assert.Equal(max.X, bounds.Max.X, 2);
+        Assert.Equal(max.Y, bounds.Max.Y, 2);
+        var widthEdge = Microsoft.Xna.Framework.Vector3.Normalize(
+            Microsoft.Xna.Framework.Vector3.TransformNormal(new Microsoft.Xna.Framework.Vector3(cos, -sin, 0f), world));
+        Assert.Equal(1f, MathF.Abs(Microsoft.Xna.Framework.Vector3.Dot(widthEdge, body.WorldTransform.Right)), 4);
     }
 
     [Fact]
