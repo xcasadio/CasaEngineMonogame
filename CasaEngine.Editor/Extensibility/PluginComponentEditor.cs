@@ -65,7 +65,9 @@ internal sealed class PluginComponentEditor : ComponentEditorBase, IComponentEdi
         ArgumentNullException.ThrowIfNull(getter);
         T lastValue = default;
         var isFailing = false;
-        var property = CreateProperty(name, ReadValue, setter, afterApply);
+
+        // Writes compare with the real value and keep it for undo: when it cannot be read, the edit is refused.
+        var property = CreateProperty(name, getter, setter, afterApply);
         return new InspectorProperty<T>(ReadValue, WriteValue);
 
         // Read at every refresh of the panel: a getter that keeps failing is logged once, and the last value stays shown.

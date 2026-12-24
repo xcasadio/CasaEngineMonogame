@@ -97,6 +97,33 @@ public sealed class PluginCallGuardTests : IDisposable
     }
 
     [Fact]
+    public void AValueThatCannotBeRead_IsNotWritten_AndNoOldValueIsMadeUp()
+    {
+        var property = CreateIntensity(() => false);
+        _light.Intensity = 2f;
+        _fails = true;
+
+        // Never read: what is shown is not a value the component had.
+        Assert.False(property.TrySetValue(4f));
+        Assert.Equal(2f, _light.Intensity);
+
+        _fails = false;
+        Assert.Equal(2f, property.GetValue());
+        _light.Intensity = 3f;
+        _fails = true;
+        Assert.Equal(2f, property.GetValue());
+        Assert.False(property.TrySetValue(4f));
+
+        Assert.Equal(3f, _light.Intensity);
+        Assert.False(EditorHistoryService.Current.GetOrCreate(Context).CanUndo);
+
+        _fails = false;
+        Assert.True(property.TrySetValue(4f));
+        EditorHistoryService.Current.GetOrCreate(Context).Undo();
+        Assert.Equal(3f, _light.Intensity);
+    }
+
+    [Fact]
     public void DetailsThatFailWhileTheyAreShown_GiveWayToTheGenericOnes()
     {
         ((IEditorPluginContext)_plugin).ComponentEditors.Register(typeof(LightComponent), () => new IntensityEditor(() => true, enabled: () => _fails
@@ -153,24 +180,24 @@ public sealed class PluginCallGuardTests : IDisposable
 
     private int _time;
 
-    private IInspectorProperty<float> CreateIntensity()
+    private IInspectorProperty<float> CreateIntensity(Func<bool> writeFails = null)
     {
-        ((IEditorPluginContext)_plugin).ComponentEditors.Register(typeof(LightComponent), () => new IntensityEditor(() => _fails, null));
+        ((IEditorPluginContext)_plugin).ComponentEditors.Register(typeof(LightComponent), () => new IntensityEditor(() => _fails, null, writeFails));
         InspectorTree tree = ComponentEditorRegistry.Create(null, _light, historyContext: Context).BuildTree();
         Assert.True(tree.TryFind("Sample/Power", out InspectorNode node));
         return Assert.IsAssignableFrom<IInspectorProperty<float>>(node.Property);
     }
 
-    private sealed class IntensityEditor(Func<bool> fails, Func<bool> enabled) : IComponentEditor
+    private sealed class IntensityEditor(Func<bool> fails, Func<bool> enabled, Func<bool> writeFails = null) : IComponentEditor
     {
         public void Build(InspectorBuilder builder, IComponentEditorContext context)
         {
             var light = (LightComponent)context.Component;
-            var property = context.CreateProperty("Power", () => enabled == null ? Check(light.Intensity) : light.Intensity, value => light.Intensity = Check(value));
+            var property = context.CreateProperty("Power", () => enabled == null ? Check(light.Intensity, fails) : light.Intensity, value => light.Intensity = Check(value, writeFails ?? fails));
             builder.Category("Sample").Property("Power", enabled == null ? property : property.WithIsEnabled(enabled));
         }
 
-        private float Check(float value) => fails() ? throw new InvalidOperationException("on purpose") : value;
+        private static float Check(float value, Func<bool> fails) => fails() ? throw new InvalidOperationException("on purpose") : value;
     }
 
     private sealed class FailingContent(MGWindow window, Func<bool> fails) : MGTextBlock(window, "content"), IDisposable
