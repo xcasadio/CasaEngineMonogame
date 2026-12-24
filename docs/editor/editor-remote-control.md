@@ -125,7 +125,7 @@ The editor serves 56 commands: the handshake `editor.hello` and `commands.list` 
 | `component.material_override` | `entity_id`, `component_id`, `slot`, `[material]` | Sets the material of a static model slot; `material` omitted or null clears it. | Yes |
 | `particle.create` | `name`, `folder`, [`preset`] | New particle asset from a preset. | No |
 | `particle.get` | `asset` | Opens the particle and returns its emitters. | — |
-| `particle.set_property` | `asset`, `property`, `value` | Sets a particle property through the panel history. | Yes |
+| `particle.set_property` | `asset`, `property`, `value` | Sets a particle property through the panel history. A start gradient (`startgradient`) refuses the values `fire`, `smoke`, `magic` and `magicblue`, which are transparent at birth; use `colorlifetime`. | Yes |
 | `particle.save` | `asset` | Writes the particle asset. | — |
 | `particle.drop` | `entity_id`, `asset` | Puts a particle asset on an entity (its particle system takes it, or one is added). | Yes |
 | `screen.get` | `asset` | Opens the UI screen and returns its node tree. | — |
@@ -216,7 +216,7 @@ Run order and timing are fixed by the editor, not by the order of the options. O
 
 - `--open-asset`, `--content-folder`, `--create-particle-asset` and `--drop-particle-asset` refuse a path outside the project (an absolute path inside it still works). `--project`, `--diagnostics-out` and `--screenshot-out` are not concerned.
 - `--set-screen-property` refuses a property the UI screen inspector does not list for the node.
-- `--set-material-property` and `--set-particle-property` apply the value bounds above: NaN, infinity, out-of-range values, numeric enums and unknown or wrongly typed texture ids are refused.
+- `--set-material-property` and `--set-particle-property` apply the value bounds above: NaN, infinity, out-of-range values, numeric enums and unknown or wrongly typed texture ids are refused. `--set-particle-property` also refuses the transparent start gradients, like `particle.set_property`.
 - The commands used by the flags run in process on the game thread, never through the pipe, and check their arguments exactly as for a client.
 - **Exit code.** The process exits with 0, 1 or 2 when the run ends by itself. 2: the run timed out. 1: the diagnostics hold a line that starts with `[Automation] Unable to open asset`, `[Automation] Failed to `, `[Automation] Refused to ` or `[Automation] Timed out`, or a play smoke step failed. Else 0. Other failure lines do not count (D1): see Limitations.
 - **Restore at the end of a run.** `--set-material-property`, `--set-particle-property`, `--set-texture-sampler` and `--set-static-model-material` snapshot the file before the first edit and write it back at the end (the asset is reloaded). A text file (material, particle) is restored only if it still holds what the automation wrote: with `--remote`, a change an agent made meanwhile is kept and a `Kept '…'` line is logged. `--create-particle-asset` creates an asset that the end of the run deletes, under the same rule, unless `--keep-open` is set. `--save-project` restores nothing. `--document-undo-smoke` on a sound leaves the edited `.sound` file (D2).
