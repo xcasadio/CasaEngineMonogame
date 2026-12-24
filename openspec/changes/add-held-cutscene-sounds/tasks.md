@@ -4,7 +4,7 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 
 ## 1. Boucle d'un effet sonore
 
-- [ ] ⏳ 1.1 Poser la région de boucle au lancement d'un `SoundAsset` gardé en mémoire (design, décision 1). Validation : début joué une fois puis boucle exacte à l'échantillon ; sans la clé, paramètres envoyés identiques ; son non bouclé ; boucle demandée par l'appel ; mono et stéréo ; hauteur changée en cours de lecture ; variation plus courte que le début ; début au-delà des données, avec un avertissement ; flux inchangé. Build runtime et tests `Audio`. Commit : `feat(audio): loop resident sounds from their loop start sample`
+- [x] ✅ 1.1 Poser la région de boucle au lancement d'un `SoundAsset` gardé en mémoire (design, décision 1). Validation : début joué une fois puis boucle exacte à l'échantillon ; sans la clé, paramètres envoyés identiques ; son non bouclé ; boucle demandée par l'appel ; mono et stéréo ; hauteur changée en cours de lecture ; variation plus courte que le début ; début au-delà des données, avec un avertissement ; flux inchangé. Build runtime et tests `Audio`. Commit : `feat(audio): loop resident sounds from their loop start sample`
 
 ## 2. Sons tenus d'une cutscene
 

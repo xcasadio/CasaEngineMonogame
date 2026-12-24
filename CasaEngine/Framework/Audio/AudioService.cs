@@ -51,6 +51,7 @@ public sealed class AudioService : IDisposable
     private readonly List<BusFade> _busFades = new();
     private readonly AudioLogThrottle _refusedVoiceLog = new();
     private readonly AudioLogThrottle _missingClipLog = new();
+    private readonly AudioLogThrottle _loopStartLog = new();
     private readonly AudioLogThrottle _spuLog = new();
     private readonly StereoVoiceMixer _stereoVoiceMixer;
 
@@ -710,12 +711,39 @@ public sealed class AudioService : IDisposable
             return AudioVoiceHandle.None;
         }
 
-        var parameters = draw.ApplyTo(overrides.ApplyTo(asset.CreateVoiceParameters()));
+        var parameters = ApplyLoopStart(asset, clip, draw.ApplyTo(overrides.ApplyTo(asset.CreateVoiceParameters())));
         var busName = overrides.ResolveBus(asset.BusName);
 
         StopExclusionGroup(asset, busName);
 
         return PlayClipCore(clip, busName, parameters, owner, overrides.ResolvePriority(asset.Priority), new VoiceModulationStart(asset, hasPosition, position));
+    }
+
+    /// <summary>
+    /// The region a looped sound repeats after its attack: from <see cref="SoundAsset.LoopStartSample"/> to the end of the
+    /// data (ADR-0419). A sound that does not loop, a start of 0 and a clip of another type than <see cref="PcmAudioClip"/>
+    /// keep their parameters. A start past the data, which a short variation can cause, loops the whole clip with a warning.
+    /// </summary>
+    private AudioVoiceParameters ApplyLoopStart(SoundAsset asset, IAudioClip clip, in AudioVoiceParameters parameters)
+    {
+        if (!parameters.IsLooped || asset.LoopStartSample == 0 || clip is not PcmAudioClip pcm)
+        {
+            return parameters;
+        }
+
+        // Compared as long: the asset holds any long, and the cast is safe only below the frame count.
+        if (asset.LoopStartSample < pcm.FrameCount)
+        {
+            return parameters.WithLoopRegion((int)asset.LoopStartSample, pcm.FrameCount);
+        }
+
+        if (_loopStartLog.ShouldWrite())
+        {
+            _loopStartLog.WriteNow(
+                $"Audio: sound '{asset.Name}' has loop start {asset.LoopStartSample}, at or past its {pcm.FrameCount} frames; it loops from the start.");
+        }
+
+        return parameters;
     }
 
     /// <summary>
