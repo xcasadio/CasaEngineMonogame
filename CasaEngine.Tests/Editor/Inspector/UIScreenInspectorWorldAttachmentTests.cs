@@ -267,5 +267,36 @@ public sealed class UIScreenInspectorWorldAttachmentTests
         Assert.Equal("lbl2", UIScreenNodeNames.CreateDefaultName(_document, "TextBlock"));
     }
 
+    /// <summary>What the editor does for Ctrl+X then Ctrl+V: the clipboard is XAML text, the attachments go beside it.</summary>
+    [Fact]
+    public void ACutNode_PastedBack_KeepsItsAttachment_UnderTheNameItGets()
+    {
+        _document.SetWorldAttachments([new() { Element = "badge", PreviewPoint = new Vector2(0.25f) }]);
+        var copy = new UIScreenDocument();
+        copy.SetRoot(Child(0).DeepClone());
+        string clipboard = new UIScreenXamlSerializer().Serialize(copy);
+        var cut = new RemoveNodeCommand(_document, Child(0));
+        _stack.Execute(cut);
+
+        foreach (string expected in new[] { "badge", "badge2" })
+        {
+            var node = new UIScreenXamlParser().Parse(clipboard).Root!.DeepClone();
+            _stack.Execute(new PasteNodeCommand(_document, node, Child(0).Id, cut.RemovedAttachments));
+            Assert.Equal(expected, node.Name);
+            Assert.Equal(new Vector2(0.25f), _document.FindWorldAttachment(node)!.PreviewPoint);
+        }
+
+        _stack.Undo();
+        Assert.Equal("badge", Only.Element);
+        _stack.Undo();
+        Assert.Empty(_document.WorldAttachments);
+        _stack.Redo();
+        Assert.Equal("badge", Only.Element);
+        _stack.Undo();
+        _stack.Undo();
+        Assert.Equal("badge", Only.Element);
+        Assert.Equal("badge", Child(0).Name);
+    }
+
     private static string Id(string row) => $"world_attachment/world_attachment.{row}";
 }

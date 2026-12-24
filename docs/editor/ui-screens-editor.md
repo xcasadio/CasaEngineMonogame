@@ -91,7 +91,7 @@ Status texts: `No node selected.`, `No screen loaded.`, `Node not found.`.
 | Rename | Inspector, `Name` row | A command of its own (`RenameNodeCommand`). The attachment to the world of the node follows the new name; an attached node cannot lose its name or take one already used, and another node cannot take a name of `world_attachments`, even one no node has. A pasted, duplicated or added node does not get such a name either. |
 | Duplicate | Hierarchy menu, Edit > Duplicate | A copy of the node next to it, with a new unique name (`btnPlay` gives `btnPlay2`). |
 | Delete | Hierarchy delete button and menu | Removes the node and its leading comments from the XAML on save, and the attachments to the world of the node and of what it holds. The root cannot be deleted: a message says so, and nothing changes. |
-| Cut, Copy, Paste | Edit menu, Ctrl+X, Ctrl+C, Ctrl+V | The node is copied as XAML text; a paste parses that text. The root cannot be cut: a message says so, and neither the document nor the clipboard changes. |
+| Cut, Copy, Paste | Edit menu, Ctrl+X, Ctrl+C, Ctrl+V | The node is copied as XAML text; a paste parses that text. A cut also keeps the attachments to the world it removes, and each paste of it gives them to the pasted elements, under their new names; a copy takes none, like a duplicate. The root cannot be cut: a message says so, and neither the document nor the clipboard changes. |
 | Move, resize | Preview | See [Preview](#preview-tab-titled-with-the-asset-name). |
 | Refresh | Hierarchy refresh button | Redraws the tree. |
 | Export PNG | Preview toolbar | Opens a file dialog titled "Export screen as PNG". See [Limitations](#limitations). |

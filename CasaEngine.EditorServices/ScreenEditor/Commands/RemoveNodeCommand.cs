@@ -20,6 +20,10 @@ public sealed class RemoveNodeCommand : IUIScreenCommand
 
     public string Description => $"Delete {_node.ControlType}";
 
+    /// <summary>The attachments to the world that <see cref="Execute"/> removed: what a cut keeps for its paste.</summary>
+    public IReadOnlyList<UIScreenWorldAttachmentData> RemovedAttachments
+        => _removedAttachments.Select(entry => entry.Attachment.Clone()).ToArray();
+
     public RemoveNodeCommand(UIScreenDocument document, UIScreenNode node)
     {
         _document = document;
