@@ -67,7 +67,7 @@ Voir `proposal.md` et `specs/effect-mesh-morph/spec.md`. Décision enregistrée 
 
 ### Éditeur
 
-19. Le document d'un modèle liste ses clips (nom, durée, cibles, clés) en lecture seule : la source reste le glTF. L'inspecteur d'effet a un groupe « Morph » : case d'activation, liste des clips du modèle (« (missing) » si absent), vitesse, boucle, départ. Changer de modèle garde la valeur et la signale.
+19. Le document d'un modèle liste ses clips (nom, durée, cibles, clés) en lecture seule : la source reste le glTF. L'inspecteur d'effet a un groupe « Morph » : liste des clips du modèle (« (none) » n'en joue aucun, « (missing) » marque un clip absent), puis vitesse, boucle et départ quand un clip est choisi. Changer de modèle garde la valeur et la signale.
 
 ## Risks / Trade-offs
 

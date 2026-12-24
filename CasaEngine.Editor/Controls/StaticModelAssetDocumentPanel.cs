@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using CasaEngine.Core.Logging;
 using CasaEngine.Editor.History;
@@ -453,6 +454,11 @@ internal sealed class StaticModelAssetDocumentPanel : IDisposable
             int indexCount = mesh.GetIndices().Count;
             meshGroup.Property("vertices", new InspectorProperty<int>(() => vertexCount), "Vertices");
             meshGroup.Property("indices", new InspectorProperty<int>(() => indexCount), "Indices");
+            if (mesh.MorphTargets.Count is > 0 and var shapeCount)
+            {
+                meshGroup.Property("shapes", new InspectorProperty<int>(() => shapeCount), "Morph shapes");
+            }
+
             AddMaterialProperty(meshGroup, meshIndex, StaticModelAssetDocument.WholeMesh);
 
             for (int subMeshIndex = 0; subMeshIndex < mesh.SubMeshes.Count; subMeshIndex++)
@@ -467,8 +473,43 @@ internal sealed class StaticModelAssetDocumentPanel : IDisposable
             }
         }
 
+        if (model.MorphClips.Count > 0)
+        {
+            BuildMorphClipRows(builder.Category("morph_clips", "Morph clips"), model);
+        }
+
         DocumentInspectorSettings.Attach(_inspector, InspectorSettingsKey);
         _inspector.Tree = builder.Build();
+    }
+
+    // ADR-0410: what a visual effect can play. Read-only: the clips are made in the glTF file the model was imported from.
+    private static void BuildMorphClipRows(InspectorNodeBuilder clips, StaticModel model)
+    {
+        for (int clipIndex = 0; clipIndex < model.MorphClips.Count; clipIndex++)
+        {
+            StaticMorphClip clip = model.MorphClips[clipIndex];
+            double duration = clip.DurationSeconds;
+            int keyCount = 0;
+            var shapes = new HashSet<int>();
+            var nodes = new List<string>();
+            foreach (StaticMorphChannel channel in clip.Channels)
+            {
+                keyCount += channel.Keys.Length;
+                nodes.AddRange(channel.Nodes);
+                foreach (StaticMorphKey key in channel.Keys)
+                {
+                    shapes.UnionWith(key.Weights.Targets);
+                }
+            }
+
+            int shapeCount = shapes.Count;
+            string nodeNames = string.Join(", ", nodes);
+            var group = clips.Group($"clip{clipIndex}", clip.Name);
+            group.Property("duration", new InspectorProperty<double>(() => duration), "Duration (s)");
+            group.Property("shapes", new InspectorProperty<int>(() => shapeCount), "Shapes");
+            group.Property("keys", new InspectorProperty<int>(() => keyCount), "Keys");
+            group.Property("nodes", new InspectorProperty<string>(() => nodeNames), "Nodes");
+        }
     }
 
     /// <summary>The material of a mesh or sub-mesh: an asset selector narrowed to the materials, written by

@@ -20,7 +20,7 @@
 
 ## 4. Éditeur
 
-- [ ] ⏳ 4.1 Lister les clips dans le document du modèle et ajouter le groupe « Morph » à l'inspecteur d'effet, avec aperçu et cadrage. Validation : tests d'édition, annulation, sauvegarde, clip manquant, changement de modèle. Build éditeur.
+- [x] ✅ 4.1 Lister les clips dans le document du modèle et ajouter le groupe « Morph » à l'inspecteur d'effet, avec aperçu et cadrage. Validation : tests d'édition, annulation, sauvegarde, clip manquant, changement de modèle. Build éditeur. **Fait :** Inspector and model document 100/100, EditorServices.Effects 92/92, builds of the tests and of the editor exit 0. The clip is chosen in a list whose first entry is (none); a clip the model lacks is marked (missing).
 
 ## 5. Sample et documentation
 

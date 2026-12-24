@@ -1,21 +1,28 @@
 using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.Controls.Timeline;
 using CasaEngine.Editor.History;
+using CasaEngine.Editor.Inspector;
+using CasaEngine.EditorServices;
+using CasaEngine.EditorServices.Effects;
 using CasaEngine.EditorServices.History;
 using CasaEngine.Engine.Environment;
+using CasaEngine.Engine.Primitives.ThreeD;
+using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Tests.Effects;
 using CasaEngine.Tests.UI;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Inspector;
 using Microsoft.Xna.Framework;
+using Newtonsoft.Json.Linq;
 using Xunit;
 
 namespace CasaEngine.Tests.Editor.Inspector;
 
 /// <summary>
 /// The version 12 settings of a mesh element in the Inspector of a <c>.vfx</c>: each one edited, undone and redone as one entry of
-/// the history, saved and opened again (ADR-0415, ADR-0414).
+/// the history, saved and opened again (ADR-0415, ADR-0414, ADR-0410).
 /// </summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class VisualEffectMeshViewInspectorTests : IDisposable
@@ -163,4 +170,108 @@ public sealed class VisualEffectMeshViewInspectorTests : IDisposable
         using VisualEffectAssetInspectorPanel again = Open(reopened);
         Assert.Equal(new Vector2(1.5f, -2f), Row<Vector2>(again, track + "/key1/value").GetValue());
     }
+
+    [Fact]
+    public void AMorph_IsChosenAmongTheClipsOfTheModel_EditedUndoneSavedAndOpenedAgain()
+    {
+        const string morph = "elements/element0/morph";
+        AssetCatalog.ClearInternal();
+        try
+        {
+            Guid modelId = SaveModel("Slider", MorphModels.Create());
+            Guid plainId = SaveModel("Plain", StaticModel.CreateFromPrimitive(new BoxPrimitive(1f, 1f, 1f), "Plain"));
+            using (VisualEffectAssetInspectorPanel panel = Open())
+            {
+                // A model that is not chosen yet has nothing to offer.
+                Assert.Equal(new[] { "(none)" }, ClipLabels(panel, morph));
+                Assert.True(Row<Guid>(panel, Resources + "/model").TrySetValue(modelId));
+                panel.FlushPendingRefresh();
+                Assert.Equal(new[] { "(none)", MorphModels.Slide, MorphModels.Jump }, ClipLabels(panel, morph));
+                Assert.False(InspectorAdoptionAssert.HasNode(panel.Inspector!, morph + "/speed"));
+
+                Assert.True(Row<CutsceneChoice>(panel, morph + "/clip").TrySetValue(new CutsceneChoice(MorphModels.Slide, MorphModels.Slide)));
+                panel.FlushPendingRefresh();
+                Assert.True(Row<double>(panel, morph + "/speed").TrySetValue(2.5));
+                Assert.False(Row<double>(panel, morph + "/speed").TrySetValue(0.0));
+                Assert.True(Row<bool>(panel, morph + "/loop").TrySetValue(true));
+                Assert.True(Row<double>(panel, morph + "/start_seconds").TrySetValue(0.25));
+                Assert.Equal((MorphModels.Slide, 2.5, true, 0.25), Morph(panel));
+
+                EditorHistoryService.Current.SetActiveContext(Context);
+                Assert.True(EditorHistoryService.Current.Undo());
+                Assert.True(EditorHistoryService.Current.Undo());
+                Assert.Equal((MorphModels.Slide, 2.5, false, 0.0), Morph(panel));
+                Assert.True(EditorHistoryService.Current.Undo());
+                Assert.True(EditorHistoryService.Current.Undo());
+                Assert.Null(Mesh(panel).Morph);
+                for (int redo = 0; redo < 4; redo++)
+                {
+                    Assert.True(EditorHistoryService.Current.Redo());
+                }
+
+                Assert.Equal((MorphModels.Slide, 2.5, true, 0.25), Morph(panel));
+                panel.FlushPendingRefresh();
+
+                // Another model keeps the clip and marks it; picking the marked entry again changes nothing.
+                Assert.True(Row<Guid>(panel, Resources + "/model").TrySetValue(plainId));
+                panel.FlushPendingRefresh();
+                Assert.Equal(new[] { "(none)" }, ClipLabels(panel, morph));
+                Assert.Equal(MorphModels.Slide + " (missing)", Row<CutsceneChoice>(panel, morph + "/clip").GetValue().Label);
+                Assert.Equal((MorphModels.Slide, 2.5, true, 0.25), Morph(panel));
+                Assert.True(EditorHistoryService.Current.Undo());
+                Assert.True(panel.TrySaveLoadedAsset(out string error), error);
+            }
+
+            Assert.Contains("\"version\": 12", File.ReadAllText(FilePath), StringComparison.Ordinal);
+            Assert.True(VisualEffectAssetInspectorPanel.TryLoadAsset(FilePath, out VisualEffectAsset reopened, out string loadError), loadError);
+            using VisualEffectAssetInspectorPanel again = Open(reopened);
+            Assert.Equal((MorphModels.Slide, 2.5, true, 0.25), Morph(again));
+            Row<CutsceneChoice>(again, morph + "/clip").ResetToDefault();
+            Assert.Null(Mesh(again).Morph);
+        }
+        finally
+        {
+            AssetCatalog.ClearInternal();
+        }
+    }
+
+    [Fact]
+    public void TheClipsOfAModel_AreReadAgainWhenItsFileChanges()
+    {
+        AssetCatalog.ClearInternal();
+        try
+        {
+            Guid modelId = SaveModel("Slider", MorphModels.Create());
+            Assert.Equal(new[] { MorphModels.Slide, MorphModels.Jump }, VisualEffectMorphClips.Read(modelId));
+
+            string path = Path.Combine(_projectDirectory, "Slider.staticModel");
+            File.WriteAllText(path, File.ReadAllText(path).Replace("\"" + MorphModels.Jump + "\"", "\"burst out\"", StringComparison.Ordinal));
+            Assert.Equal(new[] { MorphModels.Slide, "burst out" }, VisualEffectMorphClips.Read(modelId));
+
+            File.WriteAllText(path, "{ \"morph_clips\": [");
+            Assert.Empty(VisualEffectMorphClips.Read(modelId));
+            File.Delete(path);
+            Assert.Empty(VisualEffectMorphClips.Read(modelId));
+            Assert.Empty(VisualEffectMorphClips.Read(Guid.NewGuid()));
+        }
+        finally
+        {
+            AssetCatalog.ClearInternal();
+        }
+    }
+
+    private Guid SaveModel(string name, StaticModel model)
+    {
+        Assert.True(EditorAssetJsonSerializer.TrySerialize(model, out JObject content));
+        File.WriteAllText(Path.Combine(_projectDirectory, name + ".staticModel"), content.ToString());
+        var id = Guid.NewGuid();
+        AssetCatalog.AddInternal(new AssetInfo(id) { Name = name, FileName = name + ".staticModel", AssetType = "staticmodel" });
+        return id;
+    }
+
+    private static (string Clip, double Speed, bool Loop, double Start) Morph(VisualEffectAssetInspectorPanel panel)
+        => Mesh(panel).Morph is { } morph ? (morph.Clip, morph.Speed, morph.Loop, morph.StartSeconds) : default;
+
+    private static string[] ClipLabels(VisualEffectAssetInspectorPanel panel, string group)
+        => ((ICutsceneChoiceSource)Row<CutsceneChoice>(panel, group + "/clip")).Choices.Select(choice => choice.Label).ToArray();
 }

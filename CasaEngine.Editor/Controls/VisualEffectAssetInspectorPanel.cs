@@ -933,6 +933,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     private const string AppearanceGroup = "appearance";
     private const string TracksGroup = "tracks";
     private const string FlipbookGroup = "flipbook";
+    private const string MorphGroup = "morph";
 
     private static string TrackPath(int elementIndex, VisualEffectProperty property)
         => $"{ElementPrefix}{elementIndex}/{TracksGroup}/track_{VisualEffectProperties.GetName(property)}";
@@ -1516,6 +1517,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                 BuildAnchorRows(group, index);
                 BuildMeshRows(group.Group(ResourcesGroup, "Resources"), index);
                 BuildMeshFlipbookRows(group.Group(FlipbookGroup, "Flipbook"), index);
+                BuildMeshMorphRows(group.Group(MorphGroup, "Morph"), index);
                 break;
             case VisualEffectParticlesElement:
                 BuildAnchorRows(group, index);
@@ -1549,7 +1551,8 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     {
         group.Property(
             "model",
-            ElementProperty<VisualEffectMeshElement, Guid>(index, "Mesh model", e => e.ModelAssetId, (e, value) => e.ModelAssetId = value, Guid.Empty)
+            // The rows are built again: the morph clips offered are those of the model.
+            ElementProperty<VisualEffectMeshElement, Guid>(index, "Mesh model", e => e.ModelAssetId, (e, value) => e.ModelAssetId = value, Guid.Empty, rebuild: true)
                 .WithEditorKey(ModelEditorKey),
             "Model");
         group.Property(
@@ -1647,6 +1650,66 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                 value => TryEdit(
                     label,
                     () => VisualEffectAssetEditing.TryEditMeshFlipbook(_asset!, index, flipbook => write(flipbook, value), out string error) ? null : error))
+            .WithDefaultValue(defaultValue);
+    }
+
+    // ADR-0410: the clip is chosen among those of the model; the one of another model stays, marked missing. "(none)" plays none.
+    private void BuildMeshMorphRows(InspectorNodeBuilder group, int index)
+    {
+        if (ElementAt<VisualEffectMeshElement>(index) is not { } mesh)
+        {
+            return;
+        }
+
+        var clips = new List<string>(VisualEffectMorphClips.Read(mesh.ModelAssetId));
+        group.Property(
+            "clip",
+            new PreviewClipProperty(
+                clips,
+                () => ElementAt<VisualEffectMeshElement>(index)?.Morph?.Clip,
+                value =>
+                {
+                    // The value already stored makes no history entry.
+                    if (!string.Equals(value ?? string.Empty, ElementAt<VisualEffectMeshElement>(index)?.Morph?.Clip ?? string.Empty, StringComparison.Ordinal))
+                    {
+                        TryEdit("Morph clip", () => VisualEffectAssetEditing.TrySetMeshMorphClip(_asset!, index, value) ? null : "The morph clip did not change.", rebuildInspector: true);
+                    }
+                }),
+            "Clip",
+            clips.Count > 0
+                ? "The morph clip of the model the mesh plays from the start of the element; (none) keeps the shape of the model."
+                : "This model has no morph clip: a glTF file whose animations change morph weights gives it some.");
+        if (mesh.Morph == null)
+        {
+            return;
+        }
+
+        group.Property(
+            "speed",
+            MorphProperty(index, "Morph speed", m => m.Speed, (m, value) => m.Speed = Math.Round(value, 6), 1.0)
+                .WithMetadata(new InspectorPropertyMetadata { Step = 0.1 }),
+            "Speed",
+            "The seconds of the clip played in one second.");
+        group.Property(
+            "loop",
+            MorphProperty(index, "Morph loop", m => m.Loop, (m, value) => m.Loop = value, false),
+            "Loop",
+            "On: the clip plays again when it ends. Off: its last shape is held.");
+        group.Property(
+            "start_seconds",
+            MorphProperty(index, "Morph start", m => m.StartSeconds, (m, value) => m.StartSeconds = Math.Round(value, 6), 0.0)
+                .WithMetadata(new InspectorPropertyMetadata { Minimum = 0.0, Maximum = 3600.0, Step = 0.05 }),
+            "Clip start (s)",
+            "The time of the clip shown when the element starts.");
+    }
+
+    private InspectorProperty<T> MorphProperty<T>(int index, string label, Func<VisualEffectMeshMorph, T> read, Action<VisualEffectMeshMorph, T> write, T defaultValue)
+    {
+        return new InspectorProperty<T>(
+                () => ElementAt<VisualEffectMeshElement>(index)?.Morph is { } morph ? read(morph) : defaultValue,
+                value => TryEdit(
+                    label,
+                    () => VisualEffectAssetEditing.TryEditMeshMorph(_asset!, index, morph => write(morph, value), out string error) ? null : error))
             .WithDefaultValue(defaultValue);
     }
 
@@ -2539,8 +2602,8 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     }
 
     /// <summary>
-    /// The preview clip as a drop-down (ADR-0377): "(none)", then the clips of the stand-in. A chosen clip the stand-in does not have
-    /// is shown marked "(missing)" and kept, so that choosing another preview entity does not lose it.
+    /// A clip as a drop-down: "(none)", then the clips of the stand-in (ADR-0377) or the morph clips of a model (ADR-0410). A chosen
+    /// clip it does not have is shown marked "(missing)" and kept, so that choosing another entity or model does not lose it.
     /// </summary>
     internal sealed class PreviewClipProperty : IInspectorProperty<CutsceneChoice>, ICutsceneChoiceSource
     {

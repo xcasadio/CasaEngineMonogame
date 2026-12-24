@@ -14,6 +14,7 @@ using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Tests.Cutscenes;
+using CasaEngine.Tests.Effects;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
 using Xunit;
@@ -1256,6 +1257,45 @@ public sealed class VisualEffectPreviewPlaybackTests
         Assert.Equal(new Vector3(0f, 1.5f, 0f), model.LocalPosition);
     }
 
+    /// <summary>ADR-0410: the preview plays the morph of an effect, and going back replays it from its start.</summary>
+    [Fact]
+    public void AMorph_IsPlayed_AndGoingBackGivesTheShapeItHadThen()
+    {
+        using var fixture = new Fixture();
+        VisualEffectAsset effect = fixture.Effect(3.0);
+        var mesh = Assert.IsType<VisualEffectMeshElement>(effect.Elements[0]);
+        mesh.ModelAssetId = fixture.AddModel(MorphModels.Create());
+        mesh.Morph = new VisualEffectMeshMorph { Clip = MorphModels.Slide, Speed = 2.0, Loop = true };
+        using var playback = new VisualEffectPreviewPlayback(fixture.World) { StepsPerSecond = Rate, Loop = false };
+        Assert.True(playback.Start(effect), playback.Failure);
+        Assert.Equal(0f, ShownX());
+
+        playback.ReplayTo(1.25);
+        while (playback.ReplayTargetSeconds.HasValue)
+        {
+            playback.Update(0f);
+        }
+
+        Assert.Equal(25f, ShownX(), 3);
+
+        Assert.True(playback.Start(effect), playback.Failure);
+        playback.ReplayTo(0.5);
+        while (playback.ReplayTargetSeconds.HasValue)
+        {
+            playback.Update(0f);
+        }
+
+        Assert.Equal(10f, ShownX(), 3);
+
+        float ShownX()
+        {
+            var model = Assert.IsType<StaticModelComponent>(fixture.Elements().Single(entity => !entity.ToBeRemoved).RootComponent);
+            StaticMorphMeshInstance instance = Assert.Single(model.MorphInstances);
+            instance.Show(model.EffectDraw.DrawnMorphTime);
+            return (instance.Positions[0].X + instance.Positions[2].X) / 2f;
+        }
+    }
+
     private sealed class Fixture : IDisposable
     {
         private readonly Dictionary<Guid, AssetInfo> _infos = new();
@@ -1316,6 +1356,15 @@ public sealed class VisualEffectPreviewPlaybackTests
             string fileName = $"mesh-{id:N}.model";
             _infos[id] = new AssetInfo(id) { Name = "mesh", FileName = fileName };
             _models[fileName] = PlaySoundAtEntityCutsceneActionTests.CreateSkinnedMesh();
+            return id;
+        }
+
+        public Guid AddModel(StaticModel model)
+        {
+            var id = Guid.NewGuid();
+            string fileName = $"model-{id:N}.asset";
+            _infos[id] = new AssetInfo(id) { Name = "model", FileName = fileName };
+            _models[fileName] = model;
             return id;
         }
 

@@ -169,6 +169,73 @@ public static class VisualEffectAssetEditing
         target.StartFrame = source.StartFrame;
     }
 
+    /// <summary>
+    /// Makes the mesh element at <paramref name="index"/> play the morph clip <paramref name="clip"/> (ADR-0410), its speed, its
+    /// loop and its start being kept when it already plays one; null or empty makes it play none. False when there is no mesh
+    /// element at this place or when nothing changes.
+    /// </summary>
+    public static bool TrySetMeshMorphClip(VisualEffectAsset asset, int index, string? clip)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+
+        if (index < 0 || index >= asset.Elements.Count || asset.Elements[index] is not VisualEffectMeshElement mesh
+            || string.Equals(mesh.Morph?.Clip ?? string.Empty, clip ?? string.Empty, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        if (string.IsNullOrEmpty(clip))
+        {
+            mesh.Morph = null;
+        }
+        else
+        {
+            (mesh.Morph ??= new VisualEffectMeshMorph()).Clip = clip;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Edits the morph of the mesh element at <paramref name="index"/> (ADR-0410), as <see cref="TryEditMeshFlipbook"/> edits a
+    /// flipbook: a refused edit leaves the effect as it was and gives the first problem in <paramref name="error"/>.
+    /// </summary>
+    public static bool TryEditMeshMorph(VisualEffectAsset asset, int index, Action<VisualEffectMeshMorph> change, out string error)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+        ArgumentNullException.ThrowIfNull(change);
+
+        if (index < 0 || index >= asset.Elements.Count || asset.Elements[index] is not VisualEffectMeshElement { Morph: { } morph } mesh)
+        {
+            error = "There is no morph at this place.";
+            return false;
+        }
+
+        var trial = new VisualEffectMeshMorph { Clip = morph.Clip, Speed = morph.Speed, Loop = morph.Loop, StartSeconds = morph.StartSeconds };
+        change(trial);
+        return TryReplace(asset, index, () => mesh.Morph = trial, () => mesh.Morph = morph, out error);
+    }
+
+    // Makes a change that is kept only when it adds no problem to the element; otherwise it is put back.
+    private static bool TryReplace(VisualEffectAsset asset, int index, Action replace, Action putBack, out string error)
+    {
+        string path = $"elements[{index}]";
+        var before = new HashSet<VisualEffectValidationMessage>(ElementProblems(asset.Validate(), path));
+        replace();
+        foreach (VisualEffectValidationMessage problem in ElementProblems(asset.Validate(), path))
+        {
+            if (!before.Contains(problem))
+            {
+                putBack();
+                error = $"{problem.Path}: {problem.Message}";
+                return false;
+            }
+        }
+
+        error = string.Empty;
+        return true;
+    }
+
     /// <summary>Moves the element at <paramref name="index"/> by <paramref name="delta"/> places. False when the target place does not exist.</summary>
     public static bool TryMoveElement(VisualEffectAsset asset, int index, int delta)
     {
