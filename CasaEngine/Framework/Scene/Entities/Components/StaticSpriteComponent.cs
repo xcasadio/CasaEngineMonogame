@@ -662,6 +662,9 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         return new Vector3(MathF.Abs(scale.X), MathF.Abs(scale.Y), MathF.Abs(scale.Z));
     }
 
+    // A size under this is zero: a quarter turn leaves a rounding residue where the scale of an axis is zero.
+    private const float NullBodyScale = 1e-6f;
+
     // The place of a body follows its volume at every update, its size is fixed by its shape. Under an uneven scale a new
     // angle changes the size: the body takes another shape and stays in the simulation, so its contacts go on.
     private void ResizeTurnedBodies()
@@ -677,6 +680,14 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
 
             // Compared with the shape, not with the last angle: small steps do not add up.
             var scale = GetBodyScale(collision2d);
+
+            // No size on an axis, under a zero scale: a shape cannot take it. The angle stays unrecorded, so the body is
+            // resized once the scale is back, even if the angle no longer changes.
+            if (scale.X <= NullBodyScale || scale.Y <= NullBodyScale || scale.Z <= NullBodyScale)
+            {
+                continue;
+            }
+
             if (Vector3.DistanceSquared(builtScale, scale) > 1e-8f)
             {
                 collisionObject.Reshape(_physicsWorldContext.SpacePolicy.Lower(collision2d.Shape), scale);

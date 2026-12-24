@@ -306,6 +306,46 @@ public class StaticSpriteCollisionLifecycleTests
         Assert.Equal(expected.Max.Y, bounds.Max.Y, 3);
     }
 
+    [Theory]
+    // Scale set while the angle changes: no size on one axis, so the body keeps its shape until the scale comes back.
+    [InlineData(0f, 1f, 1f, 30f, 0f)]
+    [InlineData(2f, 0f, 1f, 30f, 90f)]
+    [InlineData(2f, 1f, 0f, 0f, 60f)]
+    [InlineData(0f, 0f, 1f, 0f, 45f)]
+    public void AnAngleChangedUnderAZeroScale_ResizesTheBodyWhenTheScaleComesBack(float zeroX, float zeroY, float zeroZ,
+        float degrees, float newDegrees)
+    {
+        var assets = new SpriteAssets();
+        assets.Data.CollisionShapes.RemoveAt(1);
+        var volume = assets.Data.CollisionShapes[0];
+        volume.Shape = new ShapeRectangle(10f, 4f);
+        volume.LocalPosition = new Microsoft.Xna.Framework.Vector2(2f, 3f);
+        volume.Rotation = degrees;
+        using var rig = new Rig(assets);
+        var sprite = EnterTurnedSprite(rig, assets, 0f, 2f, 1f);
+        var (body, built) = GetBody(rig, sprite);
+
+        sprite.LocalScale = new Microsoft.Xna.Framework.Vector3(zeroX, zeroY, zeroZ);
+        volume.Rotation = newDegrees;
+        sprite.Update(0f);
+        sprite.Update(0f);
+
+        var (_, kept) = GetBody(rig, sprite);
+        Assert.Equal(built.Max.Z - built.Min.Z, kept.Max.Z - kept.Min.Z, 3);
+
+        sprite.LocalScale = new Microsoft.Xna.Framework.Vector3(2f, 1f, 1f);
+        sprite.Update(0f);
+
+        var (sameBody, bounds) = GetBody(rig, sprite);
+        Assert.Same(body, sameBody);
+        using var freshRig = new Rig(assets);
+        var (_, expected) = GetBody(freshRig, EnterTurnedSprite(freshRig, assets, 0f, 2f, 1f));
+        Assert.Equal(expected.Min.X, bounds.Min.X, 3);
+        Assert.Equal(expected.Min.Y, bounds.Min.Y, 3);
+        Assert.Equal(expected.Max.X, bounds.Max.X, 3);
+        Assert.Equal(expected.Max.Y, bounds.Max.Y, 3);
+    }
+
     [Fact]
     public void AnAngleChangingInPlay_KeepsTheContactsOfTheSprite()
     {
