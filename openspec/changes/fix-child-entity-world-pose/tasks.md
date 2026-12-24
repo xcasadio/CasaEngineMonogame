@@ -191,6 +191,11 @@ Peut avancer à part, sans toucher au code :
 - Antérieur au chantier, non corrigé : `PhysicsBaseComponent.AdvanceKinematic` ajoute la vitesse à la position locale du parent. Sous un parent tourné ou mis à l'échelle, le déplacement monde n'a ni la direction ni la longueur de la vitesse.
 
 - Contour de débogage des volumes d'un sprite, non corrigé : `SpriteRendererComponent.DrawCollisions` le trace le long des axes du monde. Pour un sprite tourné, par lui-même ou par un parent, il ne coïncide plus avec le corps. Ce code est à part de celui qui place les corps et sert aussi aux sprites animés ; le tourner demande de changer le tracé des contours, pas un changement local. Affichage seul, option désactivée par défaut.
+- Relecture de 5.13, défauts antérieurs non corrigés :
+  - Hors écran, une matrice sans rotation à axe négatif (miroir X sur le parent et demi-tour autour de Y) est cadrée avec `Scale` : les tuiles sont d'un côté de l'origine, le cadre de l'autre, la texture est vide (`TileMapSurfaceComponent.BuildRenderFrame`). Une carte tournée est cadrée de même : vide ou coupée.
+  - Un miroir porté par la carte elle-même, avec des tuiles à collision : `BepuShapeCache` refuse l'échelle locale négative (`ArgumentException` à la création des corps). Le miroir n'est utilisable avec des collisions que sur un parent.
+  - Sous un parent mis à l'échelle, le corps d'une tuile garde la taille de `LocalScale` (voulu, ADR-0432), alors que `rendering-2d-3d-spaces.md`, « Collisions », dit que le débogage physique suit le dessin, échelle comprise.
+  - Sur le chemin aligné, le `zOffset` d'un calque n'est pas multiplié par l'échelle en Z (comportement documenté ; le changer demande une décision de l'auteur).
 
 ## Workflow follow-up
 
