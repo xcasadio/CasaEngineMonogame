@@ -474,6 +474,30 @@
       "name": "BackgroundSky",
       "file_name": "Effects\\BackgroundSky.vfx",
       "asset_type": "vfx"
+    },
+    {
+      "id": "19447e88-5f92-5ca4-82fa-42074014bd91",
+      "name": "effect-elements-flow-image",
+      "file_name": "Textures\\EffectElements\\flow.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "37576c1d-cd09-5cfa-b281-216519b3ed99",
+      "name": "effect-elements-flow",
+      "file_name": "Textures\\EffectElements\\flow.texture",
+      "asset_type": "texture"
+    },
+    {
+      "id": "c8c92f39-006d-5fef-af14-59a4309bfe4f",
+      "name": "effect-elements-flow-panel",
+      "file_name": "Models\\EffectElements\\flow-panel.staticModel",
+      "asset_type": "staticmodel"
+    },
+    {
+      "id": "4b77fa67-7b0c-5b67-bfd7-2f3a816323d5",
+      "name": "TextureFlow",
+      "file_name": "Effects\\TextureFlow.vfx",
+      "asset_type": "vfx"
     }
   ]
 }

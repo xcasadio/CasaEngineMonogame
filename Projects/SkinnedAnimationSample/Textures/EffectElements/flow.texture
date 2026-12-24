@@ -1,0 +1,22 @@
+{
+  "id": "37576c1d-cd09-5cfa-b281-216519b3ed99",
+  "name": "effect-elements-flow",
+  "texture_asset_id": "19447e88-5f92-5ca4-82fa-42074014bd91",
+  "sampler_state": {
+    "texture_filter": "Linear",
+    "address_u": "Wrap",
+    "address_v": "Wrap",
+    "address_w": "Wrap",
+    "border_color": {
+      "r": 255,
+      "g": 255,
+      "b": 255,
+      "a": 255
+    },
+    "max_anisotropy": 4,
+    "max_mip_level": 0,
+    "mip_map_level_of_detail_bias": 0.0,
+    "comparison_function": "Never",
+    "filter_mode": "Default"
+  }
+}

@@ -4,7 +4,8 @@
 Requires only Python's standard library. Every identifier is derived from the path of its file, so running the script again
 rewrites the same files and catalog entries. The effects are written in the layout of the engine serializer, so they are read
 and written back unchanged. The effects are:
-- BackgroundSky.vfx: a sky and a turning tunnel in the background layer, that fade in and out behind the actor.
+- BackgroundSky.vfx: a sky and a turning tunnel in the background layer, that fade in and out behind the actor;
+- TextureFlow.vfx: two panels whose texture flows by an uv_offset track, at a constant speed then faster and faster.
 """
 
 import argparse
@@ -219,11 +220,42 @@ def background_sky(project):
     ])
 
 
+def flow_image():
+    """A tile that repeats: an arrow that points to the top, on a ground that goes from blue to violet."""
+    def pixel(x, y):
+        offset = abs(x - 15.5)
+        if (6 <= y < 18 and offset <= y - 5) or (18 <= y < 28 and offset <= 4):
+            return (255, 240, 190, 255)
+        return (40 + 3 * y, 70, 200 - 2 * y, 255)
+
+    return png(32, 32, pixel)
+
+
+def texture_flow(project):
+    vertices, triangles = card()
+    # Two tiles across and four along the height, on a panel of 1 x 2 m.
+    vertices = [((x, 2 * y, z), normal, (2 * u, 4 * v)) for (x, y, z), normal, (u, v) in vertices]
+    panel = project.model("flow-panel", project.texture("flow", flow_image(), "Wrap"), vertices, triangles)
+
+    def element(name, x, offset):
+        return dict(type="mesh", name=name, model=panel, double_sided=True, rotation_degrees=vec(0, 180, 0),
+                    anchor=dict(target="$actor", offset=vec(x, 1.2, 0.8)), tracks=dict(uv_offset=offset))
+
+    # A growing V moves the image up, so the arrows go where they point. Both panels move by four tiles in two seconds: at a
+    # constant speed, then with the square of the time, sampled at each fifth of a second.
+    project.effect("TextureFlow", 2.0, [
+        element("Constant flow", 1.1, track((0, dict(x=0.0, y=0.0)), (2, dict(x=0.0, y=4.0)))),
+        element("Accelerated flow", -1.1, track(*[(round(step / 5, 1), dict(x=0.0, y=round(step * step / 25, 4)))
+                                                  for step in range(11)])),
+    ])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("project", type=Path)
     project = Project(parser.parse_args().project)
     background_sky(project)
+    texture_flow(project)
     project.save()
 
 

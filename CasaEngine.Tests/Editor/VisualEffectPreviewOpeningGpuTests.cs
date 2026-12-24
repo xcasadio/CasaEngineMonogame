@@ -764,6 +764,7 @@ public sealed class VisualEffectPreviewOpeningGpuTests
     /// </summary>
     [GpuTheory]
     [InlineData("BackgroundSky")]
+    [InlineData("TextureFlow")]
     public void ACataloguedElementSample_IsReadyAndShowsEveryElement(string name)
     {
         WithSample((viewport, sample, _) =>
