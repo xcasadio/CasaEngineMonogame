@@ -4,7 +4,7 @@ Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠�
 
 ## 1. Défauts
 
-- [ ] ⏳ 1.1 Cadrage hors écran d'une carte tournée. Validation : tests de cadrage à 30 et 90 degrés dans le plan ; `TileMap.` vert.
+- [x] ✅ 1.1 Cadrage hors écran d'une carte tournée. Validation : tests de cadrage à 30 et 90 degrés dans le plan ; `TileMap.` vert.
 - [ ] ⏳ 1.2 `zOffset` mis à l'échelle Z sur le chemin aligné. Validation : test à 0,05 rouge avant ; carte ordinaire inchangée.
 - [ ] ⏳ 1.3 Corps d'une tuile retournée, refaits quand les drapeaux changent. Validation : tests de corps rouges avant.
 - [ ] ⏳ 1.4 Calque trié et tri dynamique d'une carte en miroir. Validation : test de soumission rouge avant.

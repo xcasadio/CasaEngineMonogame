@@ -195,11 +195,11 @@ and the like, autotile refresh in `Update`, `InitializeWithWorld`).
 > the chunks are not invalidated and the surface stays on its last rendering. Call
 > `TileMapSurfaceComponent.Invalidate()` explicitly in that case.
 
-> **Limitation** — the map routed to a surface must have a world matrix **without rotation**, its axes following the
-> world ones or going against them (mirror, half turn): the orthographic frame is built from its translation and diagonal.
-> For another matrix the frame is built from `Scale` and can miss the map, leaving the texture empty or cut. For an
-> oriented display, rotate the quad that consumes the texture, not the map. A map with an axis against the world takes the
-> rotation path in the pass, which does not draw sorted overlay tiles.
+> **Framing** — for a world matrix without rotation, its axes following the world ones or going against them (mirror, half
+> turn), the orthographic frame is built from its translation and diagonal and the texture has the size of the map. For a
+> turned map the frame is the box of its four corners and the texture takes the size of that box, in map pixels.
+> A map seen edge on (laid on the ground, for example) has a flat box and leaves the texture empty. A map with a rotation
+> or an axis against the world takes the rotation path in the pass, which does not draw sorted overlay tiles.
 
 The consumer must set `SamplerState.PointClamp` on its material: the surface exposes only the
 texture, the sampling policy belongs to the material.
@@ -474,7 +474,7 @@ A backdrop made of `StaticSpriteComponent` layers at different depths, each scal
 ```text
 - Do not add space or projection logic in TileMapComponent or the TileMap assets.
 - Do not route a tilemap to Renderer2DComponent / MGUI (screen-space).
-- Do not route a rotated tilemap to TileMapSurfaceComponent.
+- Do not route a tilemap seen edge on (laid on the ground) to TileMapSurfaceComponent.
 - Do not rely on the draw counters of a map in SkipMainPassDraw to measure the world pass.
 - Do not expect a pixel-perfect rendering from a perspective camera.
 ```

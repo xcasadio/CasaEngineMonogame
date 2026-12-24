@@ -20,16 +20,21 @@ namespace CasaEngine.Framework.Rendering;
 /// <see cref="SamplerState.PointClamp"/> on the material displaying <see cref="Texture"/> to keep the
 /// tiles crisp.
 ///
-/// Limitation: the internal orthographic frame is built from the translation and the diagonal of the world
-/// matrix, so the matrix of the routed <see cref="TileMapComponent"/> must have no rotation (mirrors and half
-/// turns are framed; a half turn about Y reverses the depth of the layers). A rotated map would be framed
-/// incorrectly and render skewed or empty in the surface — rotate the 3d quad displaying the texture instead
-/// of the map itself.
+/// The frame is built from the translation and the diagonal of the world matrix when it has no rotation
+/// (mirrors and half turns are framed; a half turn about Y reverses the depth of the layers), and from the box
+/// of the four corners of the map otherwise, the target taking the size of that box. A map seen edge on, such
+/// as one laid on the ground, is not framed and leaves the texture empty.
 /// </summary>
 public sealed class TileMapSurfaceComponent : IDisposable
 {
     /// <summary>Largest render target dimension the surface will allocate.</summary>
     public const int MaximumSurfaceSize = 4096;
+
+    // A box side under this fraction of the largest one is flat: the map is seen edge on.
+    private const float FlatBoxRatio = 1e-4f;
+
+    // Keeps the single precision noise of a turn from adding a pixel to the target.
+    private const float SizeRounding = 1e-3f;
 
     // The orthographic camera sits in front of the map plane; near/far keep the layer z offsets of a
     // map authored in pixels well inside the depth range.
@@ -278,6 +283,14 @@ public sealed class TileMapSurfaceComponent : IDisposable
             return false;
         }
 
+        // A turned map is framed on the box of its corners: the target takes the size of that box, in map pixels.
+        var world = tileMap.WorldMatrixWithScale;
+        if (TryGetTurnedMapBounds(in world, mapPixelWidth, mapPixelHeight, out var min, out var max))
+        {
+            mapPixelWidth = Math.Max(1, (int)MathF.Ceiling((max.X - min.X) / world.Right.Length() - SizeRounding));
+            mapPixelHeight = Math.Max(1, (int)MathF.Ceiling((max.Y - min.Y) / world.Up.Length() - SizeRounding));
+        }
+
         var zoomedWidth = (long)mapPixelWidth * Math.Max(1, zoom);
         var zoomedHeight = (long)mapPixelHeight * Math.Max(1, zoom);
 
@@ -293,6 +306,30 @@ public sealed class TileMapSurfaceComponent : IDisposable
         width = (int)Math.Clamp(zoomedWidth, 1, MaximumSurfaceSize);
         height = (int)Math.Clamp(zoomedHeight, 1, MaximumSurfaceSize);
         return true;
+    }
+
+    /// <summary>
+    /// The world box of the four corners of a turned map. False for a map without rotation, framed from its axes, and for
+    /// a map seen edge on, whose box is flat.
+    /// </summary>
+    private static bool TryGetTurnedMapBounds(in Matrix world, int mapPixelWidth, int mapPixelHeight, out Vector3 min, out Vector3 max)
+    {
+        min = default;
+        max = default;
+        if (TileMapComponent.IsDiagonalWorldMatrix(in world))
+        {
+            return false;
+        }
+
+        var topLeft = world.Translation;
+        var topRight = Vector3.Transform(new Vector3(mapPixelWidth, 0f, 0f), world);
+        var bottomLeft = Vector3.Transform(new Vector3(0f, -mapPixelHeight, 0f), world);
+        var bottomRight = Vector3.Transform(new Vector3(mapPixelWidth, -mapPixelHeight, 0f), world);
+        min = Vector3.Min(Vector3.Min(topLeft, topRight), Vector3.Min(bottomLeft, bottomRight));
+        max = Vector3.Max(Vector3.Max(topLeft, topRight), Vector3.Max(bottomLeft, bottomRight));
+
+        var largest = Math.Max(max.X - min.X, Math.Max(max.Y - min.Y, max.Z - min.Z));
+        return max.X - min.X > largest * FlatBoxRatio && max.Y - min.Y > largest * FlatBoxRatio;
     }
 
     private void EnsureSurfaceSize(int width, int height)
@@ -333,8 +370,20 @@ public sealed class TileMapSurfaceComponent : IDisposable
             position.Z);
         var cameraPosition = new Vector3(target.X, target.Y, target.Z + CameraDistance);
 
+        var farPlane = FarPlane;
+        if (TryGetTurnedMapBounds(in world, mapPixelWidth, mapPixelHeight, out var min, out var max))
+        {
+            // The depth of a tilted map stays between the planes: the camera backs away by half of it.
+            var halfDepth = (max.Z - min.Z) * 0.5f;
+            target = (min + max) * 0.5f;
+            worldWidth = max.X - min.X;
+            worldHeight = max.Y - min.Y;
+            cameraPosition = new Vector3(target.X, target.Y, target.Z + CameraDistance + halfDepth);
+            farPlane += halfDepth * 2f;
+        }
+
         var view = Matrix.CreateLookAt(cameraPosition, target, Vector3.Up);
-        var projection = Matrix.CreateOrthographic(worldWidth, worldHeight, NearPlane, FarPlane);
+        var projection = Matrix.CreateOrthographic(worldWidth, worldHeight, NearPlane, farPlane);
 
         return new RenderFrame(view, projection, cameraPosition, new Rectangle(0, 0, width, height));
     }

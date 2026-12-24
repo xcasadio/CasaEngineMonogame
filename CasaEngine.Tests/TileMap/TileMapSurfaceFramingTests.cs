@@ -1,0 +1,87 @@
+using System.Reflection;
+using CasaEngine.Framework.Rendering;
+using CasaEngine.Framework.Scene.Entities.Components;
+using Microsoft.Xna.Framework;
+using Xunit;
+
+namespace CasaEngine.Tests.TileMap;
+
+/// <summary>The offscreen surface of a turned tile map frames the box of its corners.</summary>
+public class TileMapSurfaceFramingTests
+{
+    private const float Side = 32f;
+
+    [Theory]
+    // Degrees about Z, X and Y.
+    [InlineData(30f, 0f, 0f)]
+    [InlineData(90f, 0f, 0f)]
+    [InlineData(-135f, 0f, 0f)]
+    [InlineData(0f, -60f, 0f)]
+    [InlineData(0f, 0f, 150f)]
+    [InlineData(20f, 30f, 40f)]
+    public void ATurnedMap_FillsTheFrameWithoutLeavingIt(float aboutZ, float aboutX, float aboutY)
+    {
+        var (component, _) = TileMapMirroredHalfTurnTests.CreateMap();
+        component.LocalPosition = new Vector3(3f, -2f, 5f);
+        component.LocalScale = new Vector3(2f, 2f, 1f);
+        component.LocalOrientation = Quaternion.CreateFromYawPitchRoll(
+            MathHelper.ToRadians(aboutY), MathHelper.ToRadians(aboutX), MathHelper.ToRadians(aboutZ));
+
+        Assert.True(TileMapSurfaceComponent.TryGetSurfaceSize(component, 1, out var width, out var height));
+        var frame = Frame(component, width, height);
+
+        var (min, max) = Project(component.WorldMatrixWithScale, frame);
+        Assert.Equal(-1f, min.X, 3);
+        Assert.Equal(-1f, min.Y, 3);
+        Assert.Equal(1f, max.X, 3);
+        Assert.Equal(1f, max.Y, 3);
+        Assert.InRange(min.Z, 0f, 1f);
+        Assert.InRange(max.Z, 0f, 1f);
+    }
+
+    [Fact]
+    public void TheTargetOfATurnedMap_HasTheSizeOfItsBoxInMapPixels()
+    {
+        var (component, _) = TileMapMirroredHalfTurnTests.CreateMap();
+        component.LocalScale = new Vector3(0.05f, 0.05f, 1f);
+        component.LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathHelper.PiOver4);
+
+        Assert.True(TileMapSurfaceComponent.TryGetSurfaceSize(component, 2, out var width, out var height));
+
+        // 32 * (cos 45 + sin 45) = 45.25 map pixels on each side.
+        Assert.Equal(92, width);
+        Assert.Equal(92, height);
+    }
+
+    [Fact]
+    public void AMapWithoutRotation_KeepsTheTargetOfItsPixels()
+    {
+        var (component, _) = TileMapMirroredHalfTurnTests.CreateMap();
+        component.LocalScale = new Vector3(3f, 0.5f, 1f);
+
+        Assert.True(TileMapSurfaceComponent.TryGetSurfaceSize(component, 1, out var width, out var height));
+
+        Assert.Equal((int)Side, width);
+        Assert.Equal((int)Side, height);
+    }
+
+    private static RenderFrame Frame(TileMapComponent component, int width, int height)
+        => (RenderFrame)typeof(TileMapSurfaceComponent)
+            .GetMethod("BuildRenderFrame", BindingFlags.Static | BindingFlags.NonPublic)!
+            .Invoke(null, new object[] { component, width, height })!;
+
+    private static (Vector3 Min, Vector3 Max) Project(Matrix world, RenderFrame frame)
+    {
+        var min = new Vector3(float.MaxValue);
+        var max = new Vector3(float.MinValue);
+        for (var corner = 0; corner < 4; corner++)
+        {
+            var local = new Vector3(Side * (corner % 2), -Side * (corner / 2), 0f);
+            var point = Vector3.Transform(Vector3.Transform(local, world), frame.ViewProjection);
+            min = Vector3.Min(min, point);
+            max = Vector3.Max(max, point);
+        }
+
+        return (min, max);
+    }
+}

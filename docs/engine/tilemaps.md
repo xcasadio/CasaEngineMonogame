@@ -179,7 +179,7 @@ _tileMapSurface.BindToMaterial(screenMaterial);
 world.RegisterTileMapSurface(_tileMapSurface);
 ```
 
-The surface is the size of the map in pixels times `Zoom` (at most `MaximumSurfaceSize`, 4096 per side), repaints only when the map changed (revision number, animated tiles, dirty auto tiles), and must be disposed by its owner. The map must not be rotated; a mirrored or half turned map, whose world matrix has no rotation, is framed.
+The surface is the size of the map in pixels times `Zoom` (at most `MaximumSurfaceSize`, 4096 per side), repaints only when the map changed (revision number, animated tiles, dirty auto tiles), and must be disposed by its owner. A mirrored or half turned map, whose world matrix has no rotation, is framed; a turned map is framed on the box of its corners and the texture takes the size of that box; a map seen edge on is not framed.
 
 ## Verified examples
 
@@ -201,7 +201,7 @@ The editor opens a `.tileMap` asset in a document and reads it only: its inspect
 - Units: one tile is `TileSize` world units at scale 1; the map origin is its top-left corner, Y goes up in the world.
 - `ChunkTileSize` is read when the chunks are built, at initialisation. Set it before the component is initialised (see Limitations, D19).
 - Collision bodies exist only while the component is enabled in a world with a physics world.
-- `TileMapSurfaceComponent` frames a map whose world matrix has no rotation: axis-aligned, mirrored or half turned.
+- `TileMapSurfaceComponent` frames a map whose world matrix has no rotation (axis-aligned, mirrored or half turned) from its axes, and a turned map on the box of its corners; a map seen edge on leaves its texture empty.
 - A map with a rotation takes the slower path through the world matrix: sorted overlay tiles are not drawn there, and dynamically sorted layers are drawn flat with a warning logged once per layer.
 
 ## Limitations
