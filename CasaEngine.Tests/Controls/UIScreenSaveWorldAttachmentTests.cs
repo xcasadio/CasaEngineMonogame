@@ -268,6 +268,18 @@ public sealed class UIScreenSaveWorldAttachmentTests : IDisposable
     }
 
     [Fact]
+    public void TheWarningOfARepeatedEntry_SaysThatTheScreenHasToChangeFirst()
+    {
+        Load();
+        AddOutsideAttachment("Badge");
+        var logger = Record();
+
+        LoadFromDisk();
+
+        Assert.Single(logger.Warnings, warning => warning.Contains(_assetPath) && warning.Contains("Change the screen and save it"));
+    }
+
+    [Fact]
     public void AVersionThatNamesAnElementTwice_OnceAccepted_IsTakenAndWrittenBackOnce()
     {
         Load();

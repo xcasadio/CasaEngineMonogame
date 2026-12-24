@@ -1082,7 +1082,7 @@ public sealed class UIScreenPreviewPanel
             if (hasRepeated)
             {
                 string repeated = isRepairable
-                    ? "world_attachments names an element twice: the first entry is used, and the next save writes only it."
+                    ? "world_attachments names an element twice: the first entry is used. Change the screen and save it to write only that one."
                     : "world_attachments names an element twice and has other errors: the file is not rewritten, correct it by hand.";
                 Logs.WriteWarning($"'{assetFilePath}': {repeated}");
                 loaded += $" {repeated}";
