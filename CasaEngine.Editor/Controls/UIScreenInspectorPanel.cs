@@ -355,13 +355,14 @@ public sealed class UIScreenInspectorPanel
 
     /// <summary>
     /// Why the node cannot take <paramref name="newName"/>, or null. An attachment knows its node by its name: an attached node
-    /// needs one of its own, and another node cannot take a name of <c>world_attachments</c>, which would give it the attachment.
+    /// needs one of its own, and another node cannot take the name of an attached one, which could give it the attachment. An
+    /// entry no node has is free to take: that is how it is given an element again.
     /// </summary>
     private string FindReasonToKeepName(UIScreenNode node, string newName)
     {
         if (!IsAttached(node))
         {
-            return _document?.WorldAttachments.Any(attachment => attachment.Element == newName) == true
+            return !string.IsNullOrEmpty(newName) && _document?.FindFirstNamed(newName) != null && _document.WorldAttachments.Any(attachment => attachment.Element == newName)
                 ? $"'{newName}' is already an element of world_attachments: choose another name, or this element would take that attachment."
                 : null;
         }

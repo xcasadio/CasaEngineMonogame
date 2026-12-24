@@ -234,22 +234,35 @@ public sealed class UIScreenInspectorWorldAttachmentTests
     }
 
     [Fact]
-    public void AnotherNode_CannotTakeANameOfWorldAttachments()
+    public void AnotherNode_CannotTakeTheNameOfAnAttachedElement()
     {
-        // The other program's entry names no node yet; "badge" is attached.
-        _document.SetWorldAttachments([new() { Element = "badge" }, new() { Element = "late" }]);
+        _document.SetWorldAttachments([new() { Element = "badge" }]);
         Select(Child(1));
         var name = Property<string>("general/name");
 
-        foreach (var taken in new[] { "badge", "late" })
-        {
-            Assert.False(name.TrySetValue(taken));
-            Assert.Contains($"'{taken}' is already an element of world_attachments", name.ErrorMessage);
-        }
+        Assert.False(name.TrySetValue("badge"));
 
+        Assert.Contains("'badge' is already an element of world_attachments", name.ErrorMessage);
         Assert.Equal("other", Child(1).Name);
         Assert.False(_stack.CanUndo);
         Assert.True(name.TrySetValue("free"));
+    }
+
+    [Fact]
+    public void AnEntryNoNodeHas_IsGivenToTheNodeThatTakesItsName()
+    {
+        _document.SetWorldAttachments([new() { Element = "late" }]);
+        Select(Child(1));
+
+        Assert.True(Property<string>("general/name").TrySetValue("late"));
+        Settle();
+
+        Assert.True(Property<bool>(Attached).GetValue());
+        // Leaving the node closes the text transaction of the name field.
+        Select(Child(2));
+        _stack.Undo();
+        Assert.Equal("other", Child(1).Name);
+        Assert.Equal("late", Only.Element);
     }
 
     [Fact]

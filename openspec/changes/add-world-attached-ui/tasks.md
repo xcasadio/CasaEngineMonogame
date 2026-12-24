@@ -54,6 +54,9 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 - [x] ✅ 6.5 N1 (vérification des corrections) : jamais deux entrées du même élément, et l'éditeur répare un tel fichier.
   - Résultat (2026-12-24) : le renommage, annulé ou rétabli, écarte l'entrée qui porte déjà le nom et la rend au pas inverse ; à l'ouverture et à la prise d'une version externe, la première entrée d'un élément est gardée, et l'enregistrement suivant la réécrit seule. 4 tests échouaient avant la correction.
 
+- [x] ✅ 6.6 N2 : une entrée sans nœud peut être rattachée depuis l'éditeur.
+  - Résultat (2026-12-24) : l'inspecteur ne refuse un nom de `world_attachments` que si un nœud le porte. Le champ valide à Entrée ou à la perte du focus, pas à chaque touche. 1 test échouait avant la correction.
+
 ## Workflow follow-up
 
 - Recette de l'auteur : démo, aperçu et inspecteur. Recette du 2026-12-24 acceptée par le coordinateur sur captures, à revoir par l'auteur.
