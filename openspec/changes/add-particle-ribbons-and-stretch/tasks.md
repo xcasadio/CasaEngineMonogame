@@ -11,7 +11,7 @@ Mêmes règles et builds que `add-subtractive-particle-blend`. **Quatrième** ch
 
 ## 2. Ruban de particule
 
-- [ ] ⏳ 2.1 Écrire la géométrie commune du ruban, sans état. Elle couvre les deux côtés (`camera`, `axis`) et la gigue. Validation : tests des coins partagés, de la largeur, d'un virage, d'un ruban vertical, d'une gigue rejouée, de points confondus et d'une vue dans l'axe, sans valeur non finie.
+- [x] ✅ 2.1 Écrire la géométrie commune du ruban, sans état. Elle couvre les deux côtés (`camera`, `axis`) et la gigue. Validation : tests des coins partagés, de la largeur, d'un virage, d'un ruban vertical, d'une gigue rejouée, de points confondus et d'une vue dans l'axe, sans valeur non finie.
 - [ ] ⏳ 2.3 Ajouter le module `trail`, sa validation et son format. Validation : aller-retour, valeurs par défaut non écrites, refus de chaque erreur de la spec avec son chemin.
 - [ ] ⏳ 2.4 Échantillonner les rubans : tête, distance minimale, queue, fin de la particule, places réservées. Validation : scénarios de la spec en `Update` et en `Step` ; mort et réemploi d'une place ; particule d'un sous-émetteur ; émetteur arrêté sans particule vivante, dans `Step`, `Update` et `UpdateBounds` ; identité sans module ; aucune allocation par pas.
 - [ ] ⏳ 2.5 Dessiner les rubans : extraction, instantané, limites, décalage d'origine. Validation : pause, retour arrière, dessin à l'heure de l'horloge, `ShiftEntities`, tri parmi d'autres particules ; mesure de coût pour 500 rubans de 32 points, dans un seul état puis alternés avec leurs particules sous deux textures, et mémoire réservée, notées ici. Si l'envoi des sommets doit changer, il devient une tâche à part. Build runtime.
