@@ -135,7 +135,8 @@ public static class ParticleEffectAssetJsonSerializer
     /// <summary>True when the emitter uses a value that only version 8 reads.</summary>
     private static bool UsesMotionModules(ParticleEmitterDefinition emitter)
         => emitter.Renderer.BlendMode == ParticleBlendMode.Subtractive || emitter.Simulation.Forces.Count > 0
-            || emitter.FirstMeshRotationKey != null;
+            || emitter.FirstMeshRotationKey != null
+            || emitter.Renderer.RenderMode == ParticleRenderMode.StretchedBillboard || emitter.Renderer.FirstStretchKey != null;
 
     /// <summary>Refuses a key of version 8 in an older file, with its path.</summary>
     private static void RequireMotionModules(int version, string path)
@@ -204,7 +205,7 @@ public static class ParticleEffectAssetJsonSerializer
         {
             throw new JsonSerializationException($"emitters[{emitterIndex}].renderer: Mesh rendering requires particle version {MeshRenderingVersion}.");
         }
-        if (!allowIncompleteConfiguration && emitter.GetMeshConfigurationError() is { } error)
+        if (!allowIncompleteConfiguration && emitter.GetRenderConfigurationError() is { } error)
         {
             throw new JsonSerializationException($"emitters[{emitterIndex}].renderer: {error}");
         }
@@ -789,6 +790,20 @@ public static class ParticleEffectAssetJsonSerializer
         return curve;
     }
 
+    private static Color ReadColor(JToken token, string path)
+    {
+        if (token is not JObject node)
+        {
+            throw new JsonSerializationException($"{path}: expected an object with r, g, b and a.");
+        }
+        return new Color(ReadChannel("r"), ReadChannel("g"), ReadChannel("b"), ReadChannel("a"));
+
+        byte ReadChannel(string channel)
+            => node[channel] is { Type: JTokenType.Integer } value && byte.TryParse(value.ToString(Formatting.None), NumberStyles.None, CultureInfo.InvariantCulture, out byte result)
+                ? result
+                : throw new JsonSerializationException($"{path}.{channel}: expected an integer from 0 to 255.");
+    }
+
     private static ParticleSimulationModule LoadSimulation(JObject node, int version, int emitterIndex)
     {
         var simulation = new ParticleSimulationModule();
@@ -960,6 +975,22 @@ public static class ParticleEffectAssetJsonSerializer
         {
             node["mesh_alignment"] = Array.Find(MeshAlignmentNames, entry => entry.Value == renderer.MeshAlignment).Name;
         }
+        if (renderer.LengthScale != 1f)
+        {
+            node["length_scale"] = renderer.LengthScale;
+        }
+        if (renderer.SpeedScale != 0f)
+        {
+            node["speed_scale"] = renderer.SpeedScale;
+        }
+        if (renderer.StretchFrontColor != Color.White)
+        {
+            node["stretch_front_color"] = SaveColor(renderer.StretchFrontColor);
+        }
+        if (renderer.StretchBackColor != Color.White)
+        {
+            node["stretch_back_color"] = SaveColor(renderer.StretchBackColor);
+        }
 
         return node;
     }
@@ -973,6 +1004,10 @@ public static class ParticleEffectAssetJsonSerializer
         }
 
         renderer.RenderMode = node["render_mode"] is { } renderModeToken ? renderModeToken.GetEnum<ParticleRenderMode>() : renderer.RenderMode;
+        if (renderer.RenderMode == ParticleRenderMode.StretchedBillboard)
+        {
+            RequireMotionModules(version, $"emitters[{emitterIndex}].renderer.render_mode StretchedBillboard");
+        }
         renderer.TextureAssetId = node["texture_asset_id"]?.GetGuid() ?? renderer.TextureAssetId;
         renderer.ModelAssetId = node["model_asset_id"]?.GetGuid() ?? renderer.ModelAssetId;
         renderer.Flipbook = LoadFlipbook(node["flipbook"] as JObject, renderer.Flipbook, version, $"emitters[{emitterIndex}].renderer.flipbook");
@@ -994,6 +1029,22 @@ public static class ParticleEffectAssetJsonSerializer
             RequireMotionModules(version, path);
             renderer.MeshAlignment = ReadName(alignment, path, MeshAlignmentNames);
         }
+        if (ReadStretchKey("length_scale", out string lengthPath) is { } lengthScale)
+        {
+            renderer.LengthScale = ReadFiniteFloat(lengthScale, lengthPath);
+        }
+        if (ReadStretchKey("speed_scale", out string speedPath) is { } speedScale)
+        {
+            renderer.SpeedScale = ReadFiniteFloat(speedScale, speedPath);
+        }
+        if (ReadStretchKey("stretch_front_color", out string frontPath) is { } frontColor)
+        {
+            renderer.StretchFrontColor = ReadColor(frontColor, frontPath);
+        }
+        if (ReadStretchKey("stretch_back_color", out string backPath) is { } backColor)
+        {
+            renderer.StretchBackColor = ReadColor(backColor, backPath);
+        }
         if (node["billboard_pivot"] is { } pivotToken)
         {
             string path = $"emitters[{emitterIndex}].renderer.billboard_pivot";
@@ -1010,6 +1061,18 @@ public static class ParticleEffectAssetJsonSerializer
             renderer.BillboardPivot = new Vector2(x, y);
         }
         return renderer;
+
+        JToken ReadStretchKey(string key, out string path)
+        {
+            path = $"emitters[{emitterIndex}].renderer.{key}";
+            if (node[key] is not { } token)
+            {
+                return null;
+            }
+
+            RequireMotionModules(version, path);
+            return token;
+        }
     }
 
     private static bool TryReadFiniteComponent(JToken token, out float value)

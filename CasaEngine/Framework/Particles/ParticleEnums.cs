@@ -52,6 +52,9 @@ public enum ParticleRenderMode
     Billboard,
     Sprite,
     Mesh,
+
+    /// <summary>A quad that faces the camera around the motion of its particle and gets longer with its speed (ADR-0409).</summary>
+    StretchedBillboard,
 }
 
 /// <summary>The orientation the own rotation of a mesh particle is added to (ADR-0408).</summary>

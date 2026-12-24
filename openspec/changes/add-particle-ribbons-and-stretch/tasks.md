@@ -5,7 +5,7 @@ Mêmes règles et builds que `add-subtractive-particle-blend`. **Quatrième** ch
 ## 1. Panneau étiré
 
 - [x] ✅ 2.2 (faite avant 1.2) Permettre à un paquet de désigner plusieurs quads explicites et de porter une intensité HDR. Validation : les tests du `trail` existant restent verts sans modification (`VisualEffectTrailDrawTests`), test GPU d'un quad explicite HDR, capacité réservée et rendue.
-- [ ] ⏳ 1.1 Ajouter le mode, ses réglages et leur format en version 8. Validation : aller-retour, refus sous la version 8 avec le chemin, octets inchangés pour chaque `.particle` de `Projects/`.
+- [x] ✅ 1.1 Ajouter le mode, ses réglages et leur format en version 8. Validation : aller-retour, refus sous la version 8 avec le chemin, octets inchangés pour chaque `.particle` de `Projects/`.
 - [ ] ⏳ 1.2 Dessiner le panneau étiré (après la tâche 2.2). Validation : scénarios de la spec, caméra perspective et orthographique, pivot, `Local` et `World`, orbite et radiale, convergence et anneau dès la naissance, trait sans vitesse, dégradé, intensité 2,0, flipbook et miroir, rendu sans texture, réserve de quads, rebond, dessin à l'heure de l'horloge, limites, aucune allocation ; les autres modes restent identiques. Build runtime.
 - [ ] ⏳ 1.3 Ajouter les lignes de l'inspecteur. Validation : tests de visibilité, de modification, d'annulation et de sauvegarde. Build éditeur.
 

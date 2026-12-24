@@ -115,9 +115,9 @@ public sealed class ParticleEmitterDefinition
         else
         {
             Renderer.Validate(errors, label);
-            if (GetMeshConfigurationError() is { } meshError)
+            if (GetRenderConfigurationError() is { } renderError)
             {
-                errors.Add($"{label}: {meshError}");
+                errors.Add($"{label}: {renderError}");
             }
         }
     }
@@ -172,6 +172,10 @@ public sealed class ParticleEmitterDefinition
 
         return null;
     }
+
+    /// <summary>What the render mode of the emitter does not accept, or null.</summary>
+    internal string GetRenderConfigurationError()
+        => GetMeshConfigurationError() ?? Renderer.GetStretchConfigurationError();
 
     internal string GetMeshConfigurationError()
     {
@@ -616,6 +620,51 @@ public sealed class ParticleRendererModule
 
     /// <summary>The anchored point in the unflipped billboard, in signed fractions of its current size from the center.</summary>
     public Vector2 BillboardPivot { get; set; }
+
+    /// <summary>In <see cref="ParticleRenderMode.StretchedBillboard"/>, the length of the quad in multiples of the size Y of its particle (default 1, not negative).</summary>
+    public float LengthScale { get; set; } = 1f;
+
+    /// <summary>In <see cref="ParticleRenderMode.StretchedBillboard"/>, the seconds of motion added to the length of the quad: 0.05 adds 0.5 at a speed of 10 (default 0, not negative).</summary>
+    public float SpeedScale { get; set; }
+
+    /// <summary>In <see cref="ParticleRenderMode.StretchedBillboard"/>, multiplies the color of the particle at the front of the quad (default white).</summary>
+    public Color StretchFrontColor { get; set; } = Color.White;
+
+    /// <summary>In <see cref="ParticleRenderMode.StretchedBillboard"/>, multiplies the color of the particle at the back of the quad (default white).</summary>
+    public Color StretchBackColor { get; set; } = Color.White;
+
+    /// <summary>The key of the first setting of a stretched quad (ADR-0409) that is not at its default, or null.</summary>
+    internal string FirstStretchKey
+        => LengthScale != 1f ? "length_scale"
+            : SpeedScale != 0f ? "speed_scale"
+            : StretchFrontColor != Color.White ? "stretch_front_color"
+            : StretchBackColor != Color.White ? "stretch_back_color"
+            : null;
+
+    internal string GetStretchConfigurationError()
+    {
+        if (FirstStretchKey is not { } key)
+        {
+            return null;
+        }
+        if (RenderMode != ParticleRenderMode.StretchedBillboard)
+        {
+            return $"{key} requires StretchedBillboard render mode.";
+        }
+
+        return !(LengthScale >= 0f && float.IsFinite(LengthScale)) ? "length_scale must be finite and non-negative."
+            : !(SpeedScale >= 0f && float.IsFinite(SpeedScale)) ? "speed_scale must be finite and non-negative."
+            : null;
+    }
+
+    /// <summary>Puts every setting of a stretched quad (ADR-0409) back to its default, for an emitter that leaves this mode.</summary>
+    public void ClearStretch()
+    {
+        LengthScale = 1f;
+        SpeedScale = 0f;
+        StretchFrontColor = Color.White;
+        StretchBackColor = Color.White;
+    }
 
     internal void Validate(List<string> errors, string label)
     {

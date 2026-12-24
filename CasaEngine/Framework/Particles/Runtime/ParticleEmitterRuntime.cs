@@ -135,9 +135,9 @@ public sealed class ParticleEmitterRuntime
             throw new ArgumentException($"Emitter '{definition.Name}' {forceError}", nameof(definition));
         }
 
-        if (definition.GetMeshRotationConfigurationError() is { } rotationError)
+        if ((definition.GetMeshRotationConfigurationError() ?? definition.Renderer.GetStretchConfigurationError()) is { } renderError)
         {
-            throw new ArgumentException($"Emitter '{definition.Name}': {rotationError}", nameof(definition));
+            throw new ArgumentException($"Emitter '{definition.Name}': {renderError}", nameof(definition));
         }
 
         Definition = definition;
