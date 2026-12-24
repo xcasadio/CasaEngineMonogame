@@ -103,6 +103,48 @@ public sealed class ScreenTransitionGpuTests
         AssertAll(Draw(Gather, 1f, withImage: false), (_, _) => Backdrop);
     }
 
+    [GpuFact]
+    public void DrawingATransition_AllocatesNothing_OnceWarm()
+    {
+        var trail = Gather with { TrailSeconds = 0.6f };
+        var shake = new LineShakeTransition { Seconds = 1f, Lines = Height, MaxShift = 0.25f, ShakesPerSecond = 10f };
+        var window = new WindowTransition { Seconds = 1f, FromSize = 0f, ToSize = 1f, BackdropFrom = Backdrop, BackdropTo = Backdrop };
+        long allocated = -1;
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            var device = GpuDeviceHost.Instance.GraphicsDevice;
+            using var spriteBatch = new SpriteBatch(device);
+            using var pixel = new Texture2D(device, 1, 1);
+            pixel.SetData(new[] { Color.White });
+            using var image = new Texture2D(device, Width, Height);
+            using var target = new RenderTarget2D(device, Width, Height, false, SurfaceFormat.Color, DepthFormat.None);
+            var previousTargets = device.GetRenderTargets();
+            device.SetRenderTarget(target);
+            void Frame()
+            {
+                ScreenTransitionRenderer.Draw(spriteBatch, image, pixel, trail, 0.3f, 3, Width, Height);
+                ScreenTransitionRenderer.Draw(spriteBatch, image, pixel, shake, 0.5f, 3, Width, Height);
+                ScreenTransitionRenderer.Draw(spriteBatch, image, pixel, window, 0.5f, 3, Width, Height);
+            }
+
+            for (var i = 0; i < 100; i++)
+            {
+                Frame();
+            }
+
+            var before = AllocationWindow.Start();
+            for (var i = 0; i < 100; i++)
+            {
+                Frame();
+            }
+
+            allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            device.SetRenderTargets(previousTargets);
+        });
+
+        Assert.Equal(0, allocated);
+    }
+
     private static Color ImageColor(int x, int y) => new((byte)(x * 2), (byte)(y * 2), (byte)200, (byte)255);
 
     private static Color At(Color[] pixels, int x, int y) => pixels[(y * Width) + x];

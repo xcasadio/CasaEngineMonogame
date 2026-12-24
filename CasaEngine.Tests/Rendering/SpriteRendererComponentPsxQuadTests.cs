@@ -42,6 +42,39 @@ public class SpriteRendererComponentPsxQuadTests
     }
 
     [Fact]
+    public void QueuingQuadsAndReadingTheirTexelRules_AllocatesNothing_OnceThePoolIsFilled()
+    {
+        var component = CreateComponent();
+        var texture = CreateTexture();
+        var key = Key(1);
+        var clear = (Action)Delegate.CreateDelegate(typeof(Action), component,
+            typeof(SpriteRendererComponent).GetMethod("Clear", BindingFlags.Instance | BindingFlags.NonPublic)!);
+        void Frame()
+        {
+            component.DrawPsxQuad(texture, Window, Tl, Tr, Bl, Br, QuadColor, 5f, in key, SpritePsxSemiTransparency.Mode1, Rectangle.Empty);
+            var topLeft = new Vector3(0f, 6f, 0f);
+            var topRight = new Vector3(8f, 6f, 0f);
+            var bottomLeft = new Vector3(0f, 0f, 0f);
+            SpriteRendererComponent.ComputePsxQuadTexelBounds(Window, topLeft, topRight, bottomLeft);
+            SpriteRendererComponent.TryComputeUprightPsxQuad(Window, topLeft, topRight, bottomLeft, new Vector3(8f, 0f, 0f), out _, out _, out _);
+            clear();
+        }
+
+        for (var i = 0; i < 100; i++)
+        {
+            Frame();
+        }
+
+        var before = AllocationWindow.Start();
+        for (var i = 0; i < 100; i++)
+        {
+            Frame();
+        }
+
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+
+    [Fact]
     public void Corners_AreWrittenInTheSlotsTrBrBlTl_AsOffsetsFromTheirCentre()
     {
         var component = CreateComponent();

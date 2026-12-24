@@ -128,6 +128,67 @@ public sealed class PsxQuadGpuTests
         }
     }
 
+    /// <summary>
+    /// At a factor that is not a whole number, an upright quad follows the rule of the PS1, computed here: the screen pixel s is in
+    /// the PS1 pixel p = floor(s / 3.2), which shows the texel floor(u(p) + 1/2), u the affine map of the corners.
+    /// </summary>
+    [GpuFact]
+    public void AnUprightQuad_ShowsTheTexelsOfThePsxRule_AtAFactorThatIsNotWhole()
+    {
+        const int quadWidth = 75;
+        const int quadHeight = 40;
+        Color[] pixels = Render(3.2f, draw => draw(Image, Vector2.Zero, new Vector2(quadWidth, 0f), new Vector2(0f, -quadHeight),
+            new Vector2(quadWidth, -quadHeight)));
+
+        for (int y = 0; y < quadHeight * 16 / 5; y++)
+        {
+            for (int x = 0; x < quadWidth * 16 / 5; x++)
+            {
+                int column = (int)Math.Floor((double)(x * 5 / 16) * Image.Width / quadWidth + 0.5);
+                int row = (int)Math.Floor((double)(y * 5 / 16) * Image.Height / quadHeight + 0.5);
+                Color expected = TexelColor(Image.X + Math.Min(column, Image.Width - 1), Image.Y + Math.Min(row, Image.Height - 1));
+                Color pixel = pixels[(Height / 2 + y) * Width + Width / 2 + x];
+                Assert.True(expected == pixel, $"pixel ({x}, {y}): {pixel} instead of {expected}");
+            }
+        }
+    }
+
+    /// <summary>A quad turned by any angle keeps the other rule of ADR-0068, and still shows no texel outside its window.</summary>
+    [GpuTheory]
+    [InlineData(1f)]
+    [InlineData(3.2f)]
+    [InlineData(4f)]
+    public void ATurnedQuad_ShowsNoTexelOutsideItsWindow(float scale)
+    {
+        var across = new Vector2(61f, 23f);
+        var down = new Vector2(19f, -52f);
+        Color[] pixels = Render(scale, draw => draw(Image, Vector2.Zero, across, down, across + down));
+
+        Assert.DoesNotContain(Outside, pixels);
+    }
+
+    /// <summary>
+    /// A quarter turn whose columns run up the screen, its window given unstepped as the producer of ADR-0068 gives it: the PS1
+    /// reads the texels 1 to the width, the last one past the window. The quad stays in its window and shows its last column there.
+    /// </summary>
+    [GpuFact]
+    public void AQuarterTurnRunningUp_FollowsThePsxRule_ButRepeatsTheLastColumnOfItsWindowInsteadOfReadingPastIt()
+    {
+        Color[] pixels = Render(1f, draw => draw(Image, Vector2.Zero, new Vector2(0f, Image.Width), new Vector2(Image.Height, 0f),
+            new Vector2(Image.Height, Image.Width)));
+
+        for (int y = -Image.Width; y < 0; y++)
+        {
+            for (int x = 0; x < Image.Height; x++)
+            {
+                int psxColumn = -y;
+                Color expected = TexelColor(Image.X + Math.Min(psxColumn, Image.Width - 1), Image.Y + x);
+                Color pixel = pixels[(Height / 2 + y) * Width + Width / 2 + x];
+                Assert.True(expected == pixel, $"pixel ({x}, {y}): {pixel} instead of {expected}");
+            }
+        }
+    }
+
     private delegate void DrawQuad(Rectangle window, Vector2 topLeft, Vector2 topRight, Vector2 bottomLeft, Vector2 bottomRight);
 
     /// <summary>The picture of the quads, the world origin at the centre, <paramref name="scale"/> screen pixels per world unit.</summary>
