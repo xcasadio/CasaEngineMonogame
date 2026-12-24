@@ -20,7 +20,7 @@
 
 ## 4. Intégration du chantier
 
-- [ ] ⏳ 4.1 Lancer les deux builds complets, la suite de tests entière une seule fois (avec l'accord du coordinateur) et `openspec validate <id> --strict` pour les cinq changements, puis faire relire le chantier par un agent indépendant. Validation : sorties et verdict notés ici.
+- [ ] ⚠️ 4.1 Lancer les deux builds complets, la suite de tests entière une seule fois (avec l'accord du coordinateur) et `openspec validate <id> --strict` pour les cinq changements, puis faire relire le chantier par un agent indépendant. Validation : sorties et verdict notés ici. **État au 2026-12-24 :** builds runtime et éditeur sans erreur, `~Tests.Effects` 700/700, `~VisualEffectPreview` 67/67, les cinq changements valides en `--strict`. En attente de l'accord de l'auteur : relecture indépendante, intégration de `main`, puis la suite entière une fois sur l'arbre intégré.
 
 ## Workflow follow-up
 
