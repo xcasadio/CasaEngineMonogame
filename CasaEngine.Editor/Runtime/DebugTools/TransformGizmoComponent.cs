@@ -92,7 +92,7 @@ public class TransformGizmoComponent : DrawableGameComponent
             Gizmo.UpdateCameraProperties(
                 camera.ViewMatrix,
                 camera.ProjectionMatrix,
-                camera.Position);
+                camera.WorldMatrixNoScale.Translation);
         }
 
         if (ActiveSurface != null)

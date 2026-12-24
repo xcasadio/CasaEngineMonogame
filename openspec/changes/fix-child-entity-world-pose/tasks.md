@@ -90,6 +90,10 @@ Relecture indépendante du 2026-12-24 sur `17e67f4a8..d0ae9ae9d`, à corriger av
   - Rouge en remettant à titre provisoire l'ancienne lecture de `Position` (translation sans échelle) : région, personnage en mouvement, solide, décalage ; la sonde en lui donnant la translation avec échelle au lieu de l'oeil. La taille et les deux cas d'échelle du corps dynamique passent sur le code en place : ils le couvrent sans correctif. Vert : dossier `Physics`, 762/762.
   - Sans test : le tri des lumières. `RenderPipeline` passe `view.Camera.EyePosition` à `WorldLightCollector.Collect` à l'intérieur du dessin d'une vue, qui demande un device graphique et ne rend pas la position reçue.
 
+- [x] ✅ 5.5 Lecteurs restés sur une autre pose que `Position`. Commit : `fix(scene): align the wall, follow camera and gizmo camera on the drawn position`.
+  - `SteeringWallComponent` prend `PhysicsWorldMatrix` (place dessinée, longueurs réglées) ; `Follow2dCameraComponent` suit `Position` ; les trois appels qui donnent au gizmo la position de la caméra avec sa matrice de vue (`EditorViewportGizmoController`, deux, et `TransformGizmoComponent`) donnent l'oeil, `WorldMatrixNoScale.Translation`, `EyePosition` étant `internal` à `CasaEngine`.
+  - Rouge avant le correctif : 5 échecs (mur, suivi, les trois appels du gizmo). Vert après : dossiers `AI`, `Editor`, `Scene`, `Application`, 3755/3755. Un premier passage a eu un échec unique, voir « Points ouverts ».
+
 ## Exécution en parallèle
 
 Demande de l'auteur du 2026-12-23. Règles communes :
@@ -127,6 +131,8 @@ Peut avancer à part, sans toucher au code :
 - Test instable, hors de ce chantier : `ScreenEffectComponentScreenLayerTests.AViewDrawnWithoutComposingItsScreenLayers_IsReportedAtTheNextUpdate_Once`. Cause probable, non prouvée (message de l'échec non gardé) : `Logs` parcourt une liste statique sans verrou (`Logs.cs:5`), que d'autres classes de test modifient en parallèle. `Logs` n'est pas corrigé ici.
 
 - Sprite statique sans parent spatial, lui-même tourné ou mis à l'échelle (antérieur au chantier, inchangé) : ses volumes restent placés le long des axes du monde sans suivre sa rotation, et la matrice passée au backend porte l'échelle (D5 de `docs/audits/retrodoc-review-physics-and-collision.md`).
+
+- Test instable, cause non établie : `MotionAndSteeringRegistrationTests.EveryExitPath_TakesTheSteeringComponentOutOfTheQueries` (cas `wall`, `world.ClearEntities`), un échec le 2026-12-24 dans un passage de 3755 tests (message non gardé), vert seul (71/71) et au passage suivant (3755/3755). L'entité du test n'a pas de parent : le changement de 5.5 n'y modifie aucune valeur.
 
 ## Workflow follow-up
 

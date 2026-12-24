@@ -344,7 +344,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
         _gizmo.ActiveSurface = surface;
         _gizmo.SelectionWorld = world;
         _gizmo.Gizmo.ActiveViewport = new Viewport(0, 0, surface.ViewportRect.Width, surface.ViewportRect.Height);
-        _gizmo.Gizmo.UpdateCameraProperties(camera.ViewMatrix, camera.ProjectionMatrix, camera.Position);
+        _gizmo.Gizmo.UpdateCameraProperties(camera.ViewMatrix, camera.ProjectionMatrix, camera.WorldMatrixNoScale.Translation);
 
         if (!receivesInput && !isKeyboardFocused)
         {
@@ -632,7 +632,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
             _gizmo.Gizmo.UpdateCameraProperties(
                 _gizmo.ActiveCamera.ViewMatrix,
                 _gizmo.ActiveCamera.ProjectionMatrix,
-                _gizmo.ActiveCamera.Position);
+                _gizmo.ActiveCamera.WorldMatrixNoScale.Translation);
         }
 
         if (_gizmo?.ActiveSurface != null)
