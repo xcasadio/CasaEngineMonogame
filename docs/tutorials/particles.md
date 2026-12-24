@@ -8,7 +8,7 @@
 
 > **Limitation first.** The presets of part B have no texture: their particles are drawn with the magenta and white fallback texture.
 
-The steps were replayed before the merge of `main`. After the merge they were only checked against the code, and the screenshots were not taken again.
+The steps were replayed before the merge of `main`. After the merge they were only checked against the code, except the two screenshots of [Expected result](#expected-result) (the demo, and the editor after step 8), which were taken again.
 
 ## Final objective
 
@@ -135,7 +135,7 @@ Part A, a capture 1.5 s after the start (1024x768): the fire is the yellow and o
 
 ![The Particle system demo 1.5 seconds after the start: sparks and dust trail at the left, the fire flame at the centre, the smoke puff at the right edge](../images/tutorials/particles-demo.png)
 
-Part B, the capture after step 8 (the preset just opened, before any edit), taken with `--create-particle-preset fire` and `--screenshot-out` on a temporary copy of the sample. It shows the tab `FireLoop`, the System Overview, the preview paused on the first visible particle (a magenta and white square: the preset has no texture), and the Inspector with its metrics and the group `1. Fire Loop`.
+Part B, the capture after step 8 (the preset just opened, before any edit), taken with `--create-particle-preset fire` and `--screenshot-out` on a temporary copy of the sample. It shows the tab `FireLoop`, the System Overview, the preview paused on the first visible particle (a magenta and white square: the preset has no texture, and the particle is at its birth step, where it still has the white start colour and not yet the gradient), and the Inspector with its metrics and the group `1. Fire Loop`.
 
 ![The FireLoop effect just created from the Fire Loop preset: playback buttons, preview paused on the first particle drawn with the fallback texture, Particle Inspector with metrics and the group 1. Fire Loop](../images/tutorials/particles-fire-preset-document.png)
 

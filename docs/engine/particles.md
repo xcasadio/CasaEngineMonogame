@@ -178,7 +178,7 @@ Set `Looping` on the component before `SetParticleEffectAsset`: the component wr
 
 ## Verified examples
 
-- `ParticleSystemDemo` (`CasaEngine.Demos/Demos/ParticleSystemDemo.cs`, title "Particle system demo"): a looping additive fire, a spark burst and a smoke puff restarted every 1.35 s, and a dust trail behind a moving entity. Before the merge of `main`, when it had no dust trail and no particle texture, it was launched from a temporary copy of the built `CasaEngine.Demos` output, with `CASAENGINE_START_DEMO="Particle system demo"` and a capture path (see [../images/README.md](../images/README.md)). The snippets above come from this file as it is now; the demo was not built or launched again.
+- `ParticleSystemDemo` (`CasaEngine.Demos/Demos/ParticleSystemDemo.cs`, title "Particle system demo"): a looping additive fire, a spark burst and a smoke puff restarted every 1.35 s, and a dust trail behind a moving entity. Before the merge of `main`, when it had no dust trail and no particle texture, it was launched from a temporary copy of the built `CasaEngine.Demos` output, with `CASAENGINE_START_DEMO="Particle system demo"` and a capture path (see [../images/README.md](../images/README.md)). The snippets above come from this file as it is now. The demo was built and launched again after the particle gradients were corrected, for the capture below.
 
   ![Particle system demo: sparks and dust trail at the left, the fire at the centre, a smoke puff at the right edge](../images/engine/particles-demo.png)
 
@@ -210,7 +210,7 @@ Set `Looping` on the component before `SetParticleEffectAsset`: the component wr
 - When emitters with `SortMode.Distance` and `None` share a queue and a layer, the order depends on arrival order (D10).
 - Collision is against a horizontal ground plane only and sub-emission is one level. No public event callbacks, ribbons, lighting, soft particles, GPU simulation, prewarm, stop action or effect parameters. The unbuilt specification is in [particle-system-features-design-notes.md](particle-system-features-design-notes.md).
 - **A `.particle` that cannot be read, or an id missing from the catalog, makes the entity fail to enter the world (D15).** The loader logs the real cause with the file name and returns `null`; `AssetContentManager` then throws `InvalidOperationException` "IAssetLoader can't load <path>" (or "Asset not found with id" for an unknown id), and `ParticleSystemComponent.InitializeWithWorld` does not catch it. This covers a malformed JSON, a refused version, an unknown enum name and a non-finite number. `SetParticleEffectAsset` is not affected. See [the review](../audits/retrodoc-review-particles.md).
-- Not verified: nothing in this document was built, tested or run again after the merge of `main`; it was checked by reading the code.
+- Not verified: apart from the particle demo above, nothing in this document was built, tested or run again after the merge of `main`; it was checked by reading the code.
 
 ## Performance
 
