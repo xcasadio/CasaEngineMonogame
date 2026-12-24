@@ -60,7 +60,23 @@ Préalable rempli le 2026-12-23 : l'auteur a retenu les onze recommandations de 
 
   Résultat partiel (`f7591c49d`) : builds `CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln` en Release, 0 erreur ; build Debug de l'éditeur, 0 erreur. Sample lancé : quatre lectures de l'aperçu de `Approach` dans l'éditeur avec capture (`--screenshot-out`, son coupé), sans erreur ; le journal montre que le premier pas demandé est `FootstepWood` (« no clip provider is wired », son coupé), les captures montrent `Soldier_Walk` qui boucle pendant l'arrêt de `Hero`. Revue indépendante du code (agent `general-purpose`, modèle opus) : APPROVE WITH COMMENTS, aucun défaut bloquant ni majeur ; six constats mineurs ou nits, non corrigés, laissés à l'auteur (points ouverts ci-dessous). Reste 🧪 : la suite complète est planifiée par le coordinateur ; les tests ciblés de cette session n'ont pas tourné, le verrou de tests partagé étant tenu par une suite complète en cours (plus de 110 minutes, fichier ouvert par son propriétaire) ; l'écoute revient à l'auteur.
 
+## 5. Corrections de la revue
+
+Décidé le 2026-12-24 par le coordinateur (l'auteur absent l'a laissé autonome) : appliquer les six recommandations des points ouverts de la 4.1, une tâche et un commit chacune, test écrit d'abord. Le coordinateur a ensuite interdit tout lancement de test pour la nuit (testhosts suspendus sur la machine) : les tests sont écrits, pas lancés, et les tâches restent 🧪.
+
+- [ ] 🧪 5.1 Sample : `Hero` marche vraiment sur l'herbe pendant `Approach` ; test des données et `README.md` du sample adaptés, tableau d'écoute refait.
+
+  Résultat : la limite bois/herbe de `Meshes/DemoGround.collisionMesh` passe de x = 0 à x = -0,8 (abscisse des deux sommets du milieu, seul changement du fichier). D'après la cinématique et le code (déplacement linéaire de x = -2 à x = 0,5 en 1,2 s, `Soldier_Walk` repris à 0 à chaque trajet, pas à 0,3 s et 0,833 s du clip), chaque trajet a un pas sur le bois et un pas sur l'herbe : aller x ≈ -1,375 (bois) puis -0,264 (herbe), retour x ≈ -0,125 (herbe) puis -1,236 (bois). Test `TheDemoWorld_PutsOneStepOfEachWalkOfTheHeroOnWood_AndOneOnGrass` (remplace `TheDemoWorld_StandsOnAGroundOfWoodUnderTheHero_AndOfGrassUnderTheEnemy`) qui lit le sol à ces quatre abscisses et sous `Enemy` ; `README.md` du sample mis à jour (limite, tableau d'écoute). Builds des deux solutions sans erreur. Tests non lancés : depuis environ 01:00 les testhosts de la machine démarrent suspendus (un thread en Suspended, 0 s de CPU) ; consigne du coordinateur : aucun test cette nuit. L'échec avant le code n'a donc pas été constaté ; la tâche reste 🧪 jusqu'au passage de ces tests.
+
+- [ ] ⏳ 5.2 `EntityGroundSurface` : l'axe haut d'un `HeightGridCollisionField` est celui de la grille ; test sur une grille taguée dont l'axe diffère de celui du monde.
+- [ ] ⏳ 5.3 `AnimationEventSound` : égalité qui compare `Surfaces` entrée par entrée, comme `AnimationEventSoundAsset` ; test.
+- [ ] ⏳ 5.4 Test d'aller-retour à l'octet d'un `.model` dont les `animation_events` n'ont pas de `surfaces` (D9).
+- [ ] ⏳ 5.5 Textes : `design.md` D6 (« une fois par id distinct ») et message de `SkinnedMesh` quand le `.sound` d'une entrée manque.
+- [ ] ⏳ 5.6 Lecteur : une clé inconnue dans une entrée de `surfaces` fait échouer la lecture (ADR-0418, « no other key ») ; test, documentation alignée.
+
 ## Points ouverts
+
+Les sept points ci-dessous ont reçu leur réponse le 2026-12-24 : tâches 5.1 à 5.6 (point « Sample » → 5.1 ; constat 1 → 5.2 ; constat 2 → 5.3 ; constat 3 → 5.4 ; constats 4 et 5 → 5.5 ; constat 6 → 5.6).
 
 - Revue 4.1, constat 1 : `EntityGroundSurface` n'utilise l'axe haut du champ que pour un champ de triangles ; une grille de hauteurs prend l'axe du monde (marge de 1e-3 sur le mauvais axe si les deux diffèrent). Ajouter le cas de la grille et un test ?
 - Constat 2 : `AnimationEventSound` (runtime) compare `Surfaces` par référence, alors que `AnimationEventSoundAsset` compare entrée par entrée. Aligner ou documenter ?

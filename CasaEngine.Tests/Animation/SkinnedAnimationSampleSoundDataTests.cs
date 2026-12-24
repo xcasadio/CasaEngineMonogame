@@ -100,7 +100,7 @@ public sealed class SkinnedAnimationSampleSoundDataTests
     }
 
     [Fact]
-    public void TheDemoWorld_StandsOnAGroundOfWoodUnderTheHero_AndOfGrassUnderTheEnemy()
+    public void TheDemoWorld_PutsOneStepOfEachWalkOfTheHeroOnWood_AndOneOnGrass()
     {
         var world = JObject.Parse(File.ReadAllText(Path.Combine(ProjectPath(), "DemoWorld.world")));
         var groundComponent = world["entity_references"]!
@@ -112,11 +112,20 @@ public sealed class SkinnedAnimationSampleSoundDataTests
         var mesh = CollisionTriangleMeshFormat.Load(Path.Combine(ProjectPath(), ((string)groundInfo["file_name"]!).Replace('\\', Path.DirectorySeparatorChar)));
         var field = new TriangleMeshCollisionField(mesh);
 
-        // Hero starts at x = -2 and Enemy stands at x = 2 (DemoWorld.world); the root is on the ground, y = 0.
-        Assert.True(field.TrySampleGround(new Vector3(-2f, 0.001f, 0f), 0.5f, out var underHero));
-        Assert.Equal("wood", underHero.SurfaceTag);
-        Assert.True(field.TrySampleGround(new Vector3(2f, 0.001f, 0f), 0.5f, out var underEnemy));
-        Assert.Equal("grass", underEnemy.SurfaceTag);
+        // Approach: Hero walks linearly from x = -2 to x = 0.5 (stop at 1.5 from Enemy, at x = 2) in 1.2 s, then back in
+        // 1.2 s, playing Soldier_Walk from 0 each way; its steps at 0.3 s and 0.833 s of the clip fall at x = -2 + 2.5 * t / 1.2
+        // on the way out and x = 0.5 - 2.5 * t / 1.2 on the way back. The root is on the ground, y = 0.
+        AssertGround(field, -1.375f, "wood");
+        AssertGround(field, -0.264f, "grass");
+        AssertGround(field, -0.125f, "grass");
+        AssertGround(field, -1.236f, "wood");
+        AssertGround(field, 2f, "grass");
+    }
+
+    private static void AssertGround(TriangleMeshCollisionField field, float x, string expectedTag)
+    {
+        Assert.True(field.TrySampleGround(new Vector3(x, 0.001f, 0f), 0.5f, out var sample), $"no ground at x = {x}");
+        Assert.Equal(expectedTag, sample.SurfaceTag);
     }
 
     private static void AssertWoodStep(AnimationEventKeyframe keyframe)
