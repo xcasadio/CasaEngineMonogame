@@ -1,7 +1,7 @@
 # World, entities and components architecture
 
 > **Status:** Implemented
-> **Verified against:** `81ab6c5be`
+> **Verified against:** `81ab6c5be`; the shadow caster query of the draw against `6f76fd28f`
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** How a `World` holds, enters, updates, draws and releases its entities: the types and their duties, the entry and exit paths, the update and draw order, the spatial index and octree, the transform computation, the state machine of an entity and its components, ownership, the serialization of `.world` and `.entity`, and the defects and duplicates the review found.
 > **Code:** `CasaEngine/Framework/Scene/World/` (`World.cs`, `WorldSpatialServices.cs`, `IWorldSpatialIndex3D.cs`, `OctreeWorldSpatialIndex.cs`, `WorldRuntimeSystems.cs`, `IWorldSystem.cs`, `DemoWorldFlag.cs`, `WorldVirtualResolutionReader.cs`), `CasaEngine/Framework/Scene/Spatial/Octree/`, `CasaEngine/Framework/Scene/Entities/` (`Entity.cs`, `EntityPolicies.cs`, `EntityPolicyResolver.cs`, `EntityPolicyState.cs`, `EntityReference.cs`), `CasaEngine/Framework/Scene/Entities/Components/` (`EntityComponent.cs`, `SceneComponent.cs`, `TransformComponent.cs`, `UnresolvedComponent.cs`, `PlayerStartComponent.cs`, `ChildActorComponent.cs`, `IComponentDrawable.cs`, `IEntityExtentSource.cs`), `CasaEngine/Framework/Scene/Transform/ITransformableObject.cs`, `CasaEngine/Core/Math/LocalTransform.cs`, `CasaEngine/Framework/Gameplay/`, `CasaEngine/Framework/Assets/ElementFactory.cs`, `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs`
@@ -160,6 +160,7 @@ Draw. `RenderPipeline.Render` first runs `World.DrawWorldUIToTextures` and `Worl
 2. `BoundingFrustum` from `frame.ViewProjection`, then `WorldIndex.Query(frustum, _entitiesVisible)`.
 3. For each returned entity that has a root component: `Entity.Draw(0f, drawHiddenEntities)`. The elapsed time passed to components is always 0 (D10).
 4. `Entity.Draw`: skipped when not active, or not visible in the hierarchy unless `drawHiddenEntities`; root tree (`SceneComponent.Draw`, which only goes down into the children when a derived class calls `base.Draw`), components of the list that are `PrimitiveComponent`, child entities, then the entity script `Draw()`.
+   Then `SubmitOffScreenShadowCasters`: if the view has a shadow light, a second index query with the volume of its shadow map (widened with `DepthWarp.GetCullingBounds` while the depth warp is active), and `Entity.SubmitShadowCasters` on the entities that the first query did not return ([ADR-0429](../decisions/0429-shadow-casters-are-queried-with-the-light-volume-and-kept-out-of-the-colour-passes.md), [render-pipeline.md](render-pipeline.md)).
 5. Optionally `WorldIndex.DebugDraw` when `DisplaySpacePartitioning` is set.
 6. The renderers are flushed afterwards by the view pipeline (outside this system).
 

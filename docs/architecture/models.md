@@ -1,7 +1,7 @@
 # Models architecture
 
 > **Status:** Implemented
-> **Verified against:** `b254d97dd`
+> **Verified against:** `b254d97dd`; the off-screen shadow casters against `6f76fd28f`
 > **Verification:** code, build, tests, demo, editor, manual check missing
 > **Summary:** How static and skinned 3D models work inside: the types that own the model data, the glTF reader and the import that feed them, the components that submit meshes, the two mesh renderers, the ownership of GPU and asset handles, the formats, and the places where the code duplicates itself or leaves state behind.
 > **Code:** `CasaEngine/Framework/Rendering/Models/`, `CasaEngine/Framework/Assets/Animations/` (`GltfRiggedModelReader.cs`, `GltfRiggedMaterialReader.cs`, `SkinnedMeshAsset.cs`), `CasaEngine/Framework/Assets/Loaders/ModelLoader.cs`, `CasaEngine/Framework/Assets/AssetLoaderRegistry.cs`, `CasaEngine/Framework/Scene/Entities/Components/` (`StaticModelComponent.cs`, `StaticModelSubMeshComponent.cs`, `SkinnedMeshComponent.cs`, `ArrowComponent.cs`, `PrimitiveComponent.cs`), `CasaEngine/Framework/Materials/Runtime/MaterialSlotOverride.cs`, `CasaEngine/Framework/Application/Components/` (`StaticMeshRendererComponent.cs`, `SkinnedMeshRendererComponent.cs`), `CasaEngine/Framework/Rendering/` (`SkinningMode.cs`, `SkinningModeSelection.cs`, `SkinningModeSelectionResolver.cs`, `Shaders/SkinningModeShaderResolver.cs`), `CasaEngine/Content/Shaders/skinEffect.fx`, `CasaEngine.EditorServices/` (`EditorAssetImportService.cs`, `Import/AssimpToGltfConverter.cs`, `Import/RiggedModelToStaticModelConverter.cs`, `StaticModels/StaticModelAssetDocument.cs`), `CasaEngine.Editor/Controls/` (`StaticModelAssetDocumentPanel.cs`, `ModelPreviewViewport.cs`, `GltfModelPreview.cs`)

@@ -536,7 +536,8 @@ public sealed class UIScreenPreviewPanel
     /// <summary>Whether the open screen holds unsaved edits. Without it a screen counts as not modified.</summary>
     internal Func<bool> IsModifiedSource { get; set; }
 
-    /// <summary>Fired after the screen took files changed by another program: its nodes are new ones.</summary>
+    /// <summary>Fired after a shown screen was read from its files again, reopened or changed by another program: its nodes
+    /// are new ones.</summary>
     internal event Action ReloadedFromDisk;
 
     /// <summary>Fired once per external version of a modified screen, whose edits are kept.</summary>
@@ -896,6 +897,8 @@ public sealed class UIScreenPreviewPanel
         _titleText!.Text = $"[b]{EscapeMarkup(asset.Name)}[/b]";
         _sourceText!.Text = EscapeMarkup($"{asset.FileName} -> {asset.SourceXamlFile}");
 
+        // Whatever called it (a reopening or a change on disk), a document already shown is replaced by new nodes.
+        bool replacesDocument = _currentDocument != null;
         bool documentParsed = false;
         try
         {
@@ -954,6 +957,11 @@ public sealed class UIScreenPreviewPanel
 
             ShowPreviewError("Preview unavailable", ex.Message, asset.SourceXamlFile);
             _statusText!.Text = "Preview build failed.";
+        }
+
+        if (replacesDocument)
+        {
+            ReloadedFromDisk?.Invoke();
         }
     }
 
@@ -1025,7 +1033,6 @@ public sealed class UIScreenPreviewPanel
             LoadAsset(asset, _loadedAssetFilePath);
             Logs.WriteInfo($"Reloaded UI screen preview '{asset.Name}' ({reloadReason}).");
             _statusText!.Text = $"Reloaded ({EscapeMarkup(reloadReason)})";
-            ReloadedFromDisk?.Invoke();
         }
         catch (Exception ex)
         {

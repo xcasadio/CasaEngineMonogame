@@ -1,7 +1,7 @@
 # Tile maps architecture
 
 > **Status:** Implemented
-> **Verified against:** `3488c77ec`
+> **Verified against:** `3488c77ec`; the collision bodies of breakable tiles against `6f76fd28f`
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How a `.tileMap` asset becomes pixels and bodies: the data classes, the runtime tile objects, the chunked draw paths, the order of the layers, the collision chunks and their merged rectangles, the offscreen surface, the Tiled import and the asset JSON, with the defects the review found.
 > **Code:** `CasaEngine/Framework/Assets/TileMap/`, `CasaEngine/Framework/Scene/Entities/Components/TileMapComponent.cs`, `CasaEngine/Framework/Rendering/TileMapSurfaceComponent.cs`, `CasaEngine/Framework/Rendering/Depth/RenderPassDepthOffset.cs`, `CasaEngine/Framework/Assets/AssetLoaderRegistry.cs`, `CasaEngine.EditorServices/Tiled/TiledMapImporter.cs`, `CasaEngine.EditorServices/EditorAssetImportService.cs`, `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs`, `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs`, `CasaEngine.Editor/Controls/TileMapEditorPanel.cs`, `TileMapHierarchyPanel.cs`, `TileMapInspectorPanel.cs`

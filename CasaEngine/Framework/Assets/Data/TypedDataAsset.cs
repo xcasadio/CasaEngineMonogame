@@ -30,6 +30,8 @@ public sealed class TypedDataAsset
     /// <summary>Reads an independent typed snapshot. Keep the snapshot if it is needed repeatedly.</summary>
     public T ReadData<T>() where T : class => RequireSchema<T>().Read(Payload);
 
+    internal TypedDataSchema Schema => _schema;
+
     internal JObject Payload => (JObject)_document["data"]!;
 
     internal JObject CopyDocument() => (JObject)_document.DeepClone();

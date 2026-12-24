@@ -5,6 +5,7 @@ using CasaEngine.Editor.Controls.ContextualPanels;
 using CasaEngine.Editor.ContentBrowser.Models;
 using CasaEngine.Editor.Docking;
 using CasaEngine.Editor.Diagnostics;
+using CasaEngine.Editor.Extensibility.Registries;
 using CasaEngine.Editor.History;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.EditorServices;
@@ -22,6 +23,7 @@ using CasaEngine.EditorServices.PlayMode;
 using CasaEngine.EditorServices.Scripting;
 using CasaEngine.EditorServices.StaticModels;
 using CasaEngine.EditorServices.Textures;
+using CasaEngine.EditorServices.ViewportHandles;
 using CasaEngine.Editor.ProjectLauncher;
 using CasaEngine.Editor.Workspaces;
 using CasaEngine.Framework.Assets;
@@ -61,6 +63,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using CasaEngine.Editor.Runtime.Rendering.Environment;
+using CasaEngine.Editor.ViewportHandles;
 using Newtonsoft.Json.Linq;
 using Thickness = MonoGame.Extended.Thickness;
 
@@ -188,6 +191,7 @@ public partial class GameEditor : Game, IObservableUpdate
     private EntityDetailsPanel _entityAssetInspectorPanel;
     // Game modes whose default pawn was edited from the world inspector since the last save (ADR-0077).
     private readonly PendingGameModeEdits _pendingGameModeEdits = new();
+    private readonly HandleEditingLifecycle _handleEditing = new(EditorHistoryService.Current, PendingSharedAssetEdits.Current);
     private MGElement _entityAssetInspectorContent;
     private MaterialInspectorView _materialInspectorView;
     private MGElement _materialInspectorContent;
@@ -400,6 +404,8 @@ public partial class GameEditor : Game, IObservableUpdate
         // The editor must never lock the gameplay dll on disk: load it through a
         // shadow copy in a collectible context so it can be rebuilt and reloaded.
         GameSettings.AssemblyManager.AssemblyLoader = EditorScriptAssemblyService.LoadShadowCopy;
+        InitializePluginSupport();
+        BuiltInViewportHandleProviders.RegisterAll(ViewportHandleProviderRegistry.Current);
 
         _editorHistory.HistoryChanged += OnEditorHistoryChanged;
         _graphics = new GraphicsDeviceManager(this);
@@ -533,6 +539,7 @@ public partial class GameEditor : Game, IObservableUpdate
         EditorProjectAuthoringService.ProjectLoaded += OnProjectLoaded;
         EditorProjectAuthoringService.ProjectClosed += OnProjectClosedDetachAudioMixers;
         EditorProjectAuthoringService.ProjectClosed += OnProjectClosedShutdownProjectEffects;
+        EditorProjectAuthoringService.ProjectClosed += OnProjectClosedStopPlugins;
         EditorAssetWriterService.AssetSaved += OnEditorAssetSaved;
 
         if (_automationOptions.HasProjectPath)
@@ -558,7 +565,9 @@ public partial class GameEditor : Game, IObservableUpdate
             EditorAssetWriterService.AssetSaved -= OnEditorAssetSaved;
             EditorProjectAuthoringService.ProjectClosed -= OnProjectClosedDetachAudioMixers;
             EditorProjectAuthoringService.ProjectClosed -= OnProjectClosedShutdownProjectEffects;
+            EditorProjectAuthoringService.ProjectClosed -= OnProjectClosedStopPlugins;
             CloseEditorWorlds();
+            StopPluginsForExit();
             _shaderSourceHotReloadService?.Dispose();
             _projectEffectService?.Dispose();
             _projectAudioMuteSync?.Dispose();
@@ -650,14 +659,10 @@ public partial class GameEditor : Game, IObservableUpdate
         // Windows menu
         _menuBar.AddItem("Windows", item =>
         {
-            item.Submenu = new MGContextMenu(_mainWindow, null);
-            item.Submenu.AddButton("Audio", _ => OpenAudioProfilerPanel());
-            item.Submenu.AddButton("Editor Preferences", _ => OpenEditorPreferencesPanel());
-            item.Submenu.AddSeparator();
-            item.Submenu.AddButton("Save Layout", _ => SaveDockLayout());
-            item.Submenu.AddButton("Load Layout", _ => LoadDockLayout());
-            item.Submenu.AddSeparator();
-            item.Submenu.AddButton("Reset Layout", _ => ResetDockLayout());
+            item.Submenu = new MGContextMenu(_mainWindow, null)
+            {
+                ItemsFactory = BuildWindowsMenu,
+            };
         });
 
         // Tools menu: remote control for the casa-editor CLI and the MCP server (ADR-0092), off by default.
@@ -693,6 +698,18 @@ public partial class GameEditor : Game, IObservableUpdate
         menu.AddButton("Paste", _ => ExecutePaste());
     }
 
+    private void BuildWindowsMenu(MGContextMenu menu)
+    {
+        menu.AddButton("Audio", _ => OpenAudioProfilerPanel());
+        menu.AddButton("Editor Preferences", _ => OpenEditorPreferencesPanel());
+        AddPluginPanelItems(menu);
+        menu.AddSeparator();
+        menu.AddButton("Save Layout", _ => SaveDockLayout());
+        menu.AddButton("Load Layout", _ => LoadDockLayout());
+        menu.AddSeparator();
+        menu.AddButton("Reset Layout", _ => ResetDockLayout());
+    }
+
     private void BuildToolsMenu(MGContextMenu menu)
     {
         MGContextMenuToggle remoteToggle = menu.AddCheckBox("Remote Control", _remoteControl?.IsRunning == true);
@@ -712,6 +729,8 @@ public partial class GameEditor : Game, IObservableUpdate
                 _remoteControl.Stop();
             }
         };
+
+        AddPluginCommandItems(menu);
     }
 
     private static string BuildHistoryMenuLabel(string prefix, string description)
@@ -1213,6 +1232,7 @@ public partial class GameEditor : Game, IObservableUpdate
         _projectEffectService.Reconfigure();
         EnsureShellChromeInitialized();
         EnsureDockHostInitialized();
+        StartEditorPlugins();
 
         if (!TryLoadPersistedDockLayout(logOutcome: false))
         {
@@ -1232,7 +1252,14 @@ public partial class GameEditor : Game, IObservableUpdate
         _contentBrowserPanel?.Refresh();
         ActivateWorldDocument();
         ActivateDockPanel(EditorPanelIds.ContentBrowser);
+        ShowPluginPanels();
         LoadInitialWorldIntoEditorRuntime();
+        if (_editorRuntime == null || string.IsNullOrWhiteSpace(GameSettings.ProjectSettings.FirstWorldLoaded))
+        {
+            // No world will load, so the plugin panels do not wait for one.
+            PluginPanelViews.Resume();
+        }
+
         UpdateWindowTitle();
         _remoteControl?.RefreshDiscovery();
     }
@@ -1304,7 +1331,7 @@ public partial class GameEditor : Game, IObservableUpdate
         _editorRuntime.Preferences.Load();
 
         // ADR-0092: remote control for the casa-editor CLI and the MCP server, off unless --remote or the Tools menu.
-        _remoteControl = new EditorRemoteControl(new GameEditorRemoteHost(this));
+        _remoteControl = new EditorRemoteControl(new GameEditorRemoteHost(this), handles: new GameEditorRemoteHandleHost(this));
         _remoteControl.RunningChanged += UpdateWindowTitle;
         if (_automationOptions.StartRemoteControl)
         {
@@ -1416,14 +1443,21 @@ public partial class GameEditor : Game, IObservableUpdate
 
     private bool EnsureScriptsUpToDateForPlay()
     {
+        if (TryRebuildPlugins(onlyWhenOutOfDate: true, out bool ready))
+        {
+            return ready;
+        }
+
         if (!EditorScriptReloadCoordinator.IsRebuildConfigured
             || !EditorScriptReloadCoordinator.AreScriptsOutOfDate())
         {
-            return true;
+            return CanPlayWorld();
         }
 
         Logs.WriteInfo("Gameplay scripts changed: rebuilding before play...");
-        return RebuildScriptsNow();
+        return RebuildScriptsNow() && CanPlayWorld();
+
+        bool CanPlayWorld() => CanPlay(IsWorldWaiting ? ["The world could not be opened with the current code."] : []);
     }
 
     private bool RebuildScriptsNow()
@@ -1434,6 +1468,13 @@ public partial class GameEditor : Game, IObservableUpdate
             return false;
         }
 
+        // The world is about to be copied: it must not hold the provisional content of a gesture.
+        _editorHistory.CancelInteractiveEdit();
+        if (TryRebuildPlugins(onlyWhenOutOfDate: false, out bool ready))
+        {
+            return ready;
+        }
+
         bool reloaded = TryPersistWorld(
             () => EditorScriptReloadCoordinator.TryRebuildAndReload(PrepareWorldsForScriptReload),
             error => ShowWorldPersistenceError("Reload Scripts", error));
@@ -1441,11 +1482,19 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             // Materialize the reloaded edit world right away so a play session that
             // starts in the same action snapshots a fully loaded world.
-            _editorRuntime?.GameManager.UpdateWorld(new GameTime());
+            if (_reloadedWorld.TryRestore(OpenWorldNow, ShowEmptyWorld) is { } worldError)
+            {
+                ShowReloadedWorldError(worldError);
+            }
 
             // The Script list and its warning depend on the registered script assemblies.
             _entityDetailsPanel?.RefreshScriptRow();
             _entityAssetInspectorPanel?.RefreshScriptRow();
+        }
+        else if (!IsWorldWaiting)
+        {
+            // The world was not replaced, or is about to load by itself.
+            _reloadedWorld.Forget();
         }
 
         return reloaded;
@@ -1454,7 +1503,14 @@ public partial class GameEditor : Game, IObservableUpdate
     private void PrepareWorldsForScriptReload()
     {
         var gameManager = _editorRuntime?.GameManager;
-        if (gameManager != null)
+        if (gameManager == null)
+        {
+            return;
+        }
+
+        // The empty world shown for one that did not open has nothing to keep.
+        _reloadedWorld.Capture(gameManager.CurrentWorld);
+        if (!IsWorldWaiting)
         {
             PrepareWorldsForScriptReload(gameManager, () => _editorHistory.Clear(
                 new EditorHistoryContext(EditorHistoryContextKind.World, EditorPanelIds.WorldViewport)));
@@ -1483,13 +1539,12 @@ public partial class GameEditor : Game, IObservableUpdate
     {
         try
         {
-            if (!EnsureScriptsUpToDateForPlay())
+            if (!_handleEditing.TryStartPlay(
+                    EnsureScriptsUpToDateForPlay,
+                    () => TryPersistWorld(PlayModeService.TryStartPlay, error => ShowWorldPersistenceError("Play Mode", error))))
             {
                 Logs.WriteError("Play mode canceled: gameplay scripts are not buildable.");
-                return;
             }
-
-            TryPersistWorld(PlayModeService.TryStartPlay, error => ShowWorldPersistenceError("Play Mode", error));
         }
         catch (Exception ex)
         {
@@ -1577,9 +1632,24 @@ public partial class GameEditor : Game, IObservableUpdate
             return;
         }
 
-        // Leaving the current world drops the unsaved game mode edits.
+        // Leaving the current world drops the unsaved edits of game modes and shared assets.
         _pendingGameModeEdits.DiscardAll();
+        _handleEditing.DiscardAssets();
         _editorRuntime.GameManager.SetWorldToLoad(firstWorld);
+        _firstWorldToOpen = firstWorld;
+    }
+
+    /// <summary>The frame that loads the first world of the project: code that cannot open it must not close the editor.</summary>
+    private void UpdateHostWithFirstWorld(GameTime gameTime)
+    {
+        var fileName = _firstWorldToOpen;
+        _firstWorldToOpen = null;
+        var worldError = _reloadedWorld.TryOpen(
+            fileName, _editorRuntime.GameManager.CurrentWorld, () => _editorRuntime.UpdateHost(gameTime), ShowEmptyWorld);
+        if (worldError != null)
+        {
+            ShowOpenedWorldError(fileName, worldError);
+        }
     }
 
     private void EnsureDockHostInitialized()
@@ -1626,6 +1696,7 @@ public partial class GameEditor : Game, IObservableUpdate
             _worldViewportPanel = new WorldViewportPanel(_mainWindow, GraphicsDevice, _editorRuntime, _windowInputSource);
             _worldViewportPanel.ShowGizmoToolbar = true;
             _worldViewportPanel.AllowsHiddenEntities = true;
+            _worldViewportPanel.ShowsComponentHandles = true;
             _worldViewportPanel.SelectedEntityChanged += OnViewportSelectedEntityChanged;
             _worldViewportPanel.PlayRequested += StartPlayMode;
             _worldViewportPanel.StopRequested += StopPlayMode;
@@ -1987,6 +2058,8 @@ public partial class GameEditor : Game, IObservableUpdate
                 ContentFactory = GetOrCreateSoundInspectorContent,
                 Refresh = _ => RefreshSoundViews(),
             });
+
+            RegisterPluginInspector(_inspectorPanelHost);
         }
 
         _inspectorContent ??= _inspectorPanelHost.CreateContent();
@@ -2909,7 +2982,7 @@ public partial class GameEditor : Game, IObservableUpdate
                 Kind = EditorPanelKind.Tool,
                 ContentFactory = GetOrCreateParticleTimelineContent,
             },
-        });
+        }, FindPluginPanelDescriptor);
     }
 
     private void OnDockHostActivePanelChanged(object sender, DockPanelNode panel)
@@ -2982,6 +3055,10 @@ public partial class GameEditor : Game, IObservableUpdate
         else if (TryGetSoundAssetInspectorPanel(panel.Id, out var soundDocumentPanel))
         {
             ActivateSoundDocument(panel.Id, soundDocumentPanel);
+        }
+        else
+        {
+            TryActivatePluginDocument(panel.Id);
         }
 
         RefreshActiveHistoryContext(panel.Id);
@@ -3235,22 +3312,45 @@ public partial class GameEditor : Game, IObservableUpdate
         SaveDirtyAnimation2dInspectors();
         SaveDirtyCutsceneInspectors();
         SaveDirtyEntityAssetEditors();
+        SaveDirtyPluginDocuments();
 
         // The game modes edited from the world inspector are written first: a failed write keeps the world modified.
         bool gameModesSaved = _pendingGameModeEdits.TrySaveAll(out _);
 
-        EditorProjectAuthoringService.SaveProject(_editorRuntime?.GameManager.CurrentWorld);
+        // So are the shared assets edited through viewport handles.
+        bool sharedAssetsSaved = _handleEditing.TrySaveAssets();
+
+        var currentWorld = _editorRuntime?.GameManager.CurrentWorld;
+        if (IsWorldWaiting)
+        {
+            // The world shown is an empty one: the content of the real one, if it was ever opened, is what must reach its file.
+            _reloadedWorld.Save(GameSettings.ProjectSettings.FirstWorldLoaded);
+            currentWorld = null;
+        }
+
+        EditorProjectAuthoringService.SaveProject(currentWorld);
         EditorAssetCatalogService.Save();
-        if (gameModesSaved)
+        if (gameModesSaved && sharedAssetsSaved)
         {
             _editorDirtyState.MarkSaved(new EditorHistoryContext(EditorHistoryContextKind.World, EditorPanelIds.WorldViewport));
         }
         else
         {
-            Logs.WriteWarning("A game mode could not be saved: the world stays modified.");
+            Logs.WriteWarning(gameModesSaved
+                ? "An asset edited in the viewport could not be saved: the world stays modified."
+                : "A game mode could not be saved: the world stays modified.");
         }
-        Logs.WriteInfo($"Project saved: {EditorProjectSession.CurrentProjectFilePath}");
-        return gameModesSaved;
+        var report = ModifiedDocuments.DescribeProjectSave(EditorProjectSession.CurrentProjectFilePath, GetModifiedDocumentTitles());
+        if (report.Complete)
+        {
+            Logs.WriteInfo(report.Message);
+        }
+        else
+        {
+            Logs.WriteWarning(report.Message);
+        }
+
+        return gameModesSaved && sharedAssetsSaved;
     }
 
     private void SaveSelectedAnimation2dInspector()
@@ -3305,6 +3405,12 @@ public partial class GameEditor : Game, IObservableUpdate
 
     private Func<MGElement> GetPanelContentFactory(string panelId)
     {
+        if (PluginPanels.IsPluginPanelId(panelId))
+        {
+            // Also without its plugin: the panel then says it is unavailable, and keeps its place for when the plugin is back.
+            return () => PluginPanelViews.GetOrCreate(panelId);
+        }
+
         if (_panelRegistry != null && _panelRegistry.TryGetDescriptor(panelId, out var descriptor))
         {
             return descriptor.ContentFactory;
@@ -3348,7 +3454,7 @@ public partial class GameEditor : Game, IObservableUpdate
         return () => CreateUnavailablePanelContent(panelId);
     }
 
-    private MGElement CreateUnavailablePanelContent(string panelId)
+    private MGElement CreateUnavailablePanelContent(string panelId, string reason = "The saved layout references a panel that is not registered in this editor build.")
     {
         var panel = new MGStackPanel(_mainWindow, Orientation.Vertical)
         {
@@ -3361,7 +3467,7 @@ public partial class GameEditor : Game, IObservableUpdate
             WrapText = true,
         });
 
-        panel.TryAddChild(new MGTextBlock(_mainWindow, "The saved layout references a panel that is not registered in this editor build.")
+        panel.TryAddChild(new MGTextBlock(_mainWindow, reason)
         {
             WrapText = true,
         });
@@ -3500,6 +3606,7 @@ public partial class GameEditor : Game, IObservableUpdate
             var json = File.ReadAllText(layoutPath);
             _dockHost.LoadLayoutFromJson(json, GetPanelContentFactory);
             RefreshAudioProfilerPresence();
+            ReleaseAbsentPluginPanels();
             _ = GetOrCreateLogsContent();
             LoadPersistedViewportViewState();
 
@@ -3526,6 +3633,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
         _dockHost.LayoutModel.RootNode = CreateDefaultDockLayout();
         RefreshAudioProfilerPresence();
+        ReleaseAbsentPluginPanels();
     }
 
     private DockNode CreateDefaultDockLayout()
@@ -3748,6 +3856,7 @@ public partial class GameEditor : Game, IObservableUpdate
         panelIds.AddRange(_animationClipPreviewPanels.Keys);
         panelIds.AddRange(_tileMapEditorPanels.Keys);
         panelIds.AddRange(_assetPreviewPanels.Keys);
+        CollectPluginDocumentPanelIds(panelIds);
     }
 
     /// <summary>The node of the panel <paramref name="panelId"/> wherever <see cref="MGDockHost.ClosePanel"/> looks for it, in
@@ -3795,6 +3904,11 @@ public partial class GameEditor : Game, IObservableUpdate
     /// that has no tab left (<see cref="CloseAllDocumentsOfCurrentProject"/>).</summary>
     private void ReleaseDocumentPanel(string panelId)
     {
+        if (TryReleasePluginPanel(panelId))
+        {
+            return;
+        }
+
         if (string.Equals(panelId, EditorPanelIds.ParticleTimeline, StringComparison.Ordinal))
         {
             _particleTimelinePanel?.SetDocument(null);
@@ -5018,6 +5132,11 @@ public partial class GameEditor : Game, IObservableUpdate
             return;
         }
 
+        if (TryActivatePluginDocument(activeDocumentPanelId))
+        {
+            return;
+        }
+
         ActivateWorldDocument();
     }
 
@@ -5567,6 +5686,11 @@ public partial class GameEditor : Game, IObservableUpdate
             }
         }
 
+        if (TryOpenPluginAsset(fullPath))
+        {
+            return true;
+        }
+
         // Fallback for a file without an editing document (plan P6). The classifier refuses every engine asset format, so a
         // format that is still waiting for its own document stays unopened.
         return TryOpenAssetPreview(fullPath);
@@ -5632,21 +5756,39 @@ public partial class GameEditor : Game, IObservableUpdate
         }
 
         // Undo entries and the selection reference entities of the outgoing world.
+        bool wasDirty = _editorDirtyState.IsDirty(worldHistoryContext);
         _editorHistory.Clear(worldHistoryContext);
         _editorDirtyState.MarkSaved(worldHistoryContext);
         // Unsaved game mode edits are dropped with the world (a script reload keeps them: it does not come here).
         _pendingGameModeEdits.DiscardAll();
+        _handleEditing.DiscardAssets();
         _editorSelection.Clear();
 
-        currentWorld?.Clear();
-        gameManager.SetWorldToLoad(world);
-
         // Materialize the world right away so the World document binds to it rather than to the cleared one.
-        gameManager.UpdateWorld(new GameTime());
+        string worldError = _reloadedWorld.TryOpen(
+            assetInfo.FileName,
+            currentWorld,
+            () =>
+            {
+                currentWorld?.Clear();
+                OpenWorldNow(world);
+            },
+            ShowEmptyWorld);
 
         ActivateDockPanel(EditorPanelIds.WorldViewport);
         ActivateWorldDocument();
         RefreshWorldSelectionViews();
+        if (worldError != null)
+        {
+            if (wasDirty && _reloadedWorld.KeepsContent(gameManager.CurrentWorld))
+            {
+                _editorDirtyState.MarkUnsaved(worldHistoryContext);
+            }
+
+            ShowOpenedWorldError(assetInfo.FileName, worldError);
+            return false;
+        }
+
         Logs.WriteInfo($"World opened: {assetInfo.FileName}");
         return true;
     }
@@ -7326,6 +7468,10 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             document = CreateVisualEffectSavableDocument(panelId, visualEffectPanel);
         }
+        else
+        {
+            document = FindPluginSavableDocument(panelId);
+        }
 
         return document != null;
     }
@@ -7396,6 +7542,8 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             documents.Add(CreateVisualEffectSavableDocument(pair.Key, pair.Value));
         }
+
+        CollectPluginSavableDocuments(documents);
 
         if (includeWorld)
         {
@@ -7523,6 +7671,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
     private void RefreshHistoryContextTitle(EditorHistoryContext context)
     {
+        RefreshPluginDocumentTitle(context);
         switch (context.Kind)
         {
             case EditorHistoryContextKind.World:
@@ -8215,6 +8364,8 @@ public partial class GameEditor : Game, IObservableUpdate
         _editorRuntime?.Preferences?.FlushIfDue();
         // ADR-0318: the same for the inspector settings, whether an entity panel is open or not.
         EntityDetailsPanel.SaveSharedInspectorSettingsWhenDue(System.Environment.TickCount64);
+        // ADR-0406: old plugin code can be collected only some frames after a reload; a count test when idle.
+        _pluginReload?.UpdateReleaseCheck();
 
         using (EditorPerformanceProbe.BeginPhase("Input.CaptureAndPreview"))
         {
@@ -8365,7 +8516,14 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             try
             {
-                _editorRuntime?.UpdateHost(gameTime);
+                if (_firstWorldToOpen != null && _editorRuntime != null)
+                {
+                    UpdateHostWithFirstWorld(gameTime);
+                }
+                else
+                {
+                    _editorRuntime?.UpdateHost(gameTime);
+                }
             }
             catch (Exception ex) when (_playModeService?.IsPlaySessionActive == true)
             {

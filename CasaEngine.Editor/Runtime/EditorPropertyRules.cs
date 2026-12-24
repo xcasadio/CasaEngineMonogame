@@ -69,7 +69,7 @@ internal static class EditorPropertyRules
     {
         ArgumentNullException.ThrowIfNull(target);
         var properties = new List<PropertyDescriptor>();
-        foreach (PropertyDescriptor property in TypeDescriptor.GetProperties(target))
+        foreach (PropertyDescriptor property in GetProperties(target))
         {
             if (CanEditProperty(property) && IsSupportedType(property.PropertyType))
             {
@@ -79,6 +79,13 @@ internal static class EditorPropertyRules
 
         return properties;
     }
+
+    // TypeDescriptor keeps every type it is asked about for the life of the process: it would hold the code of a plugin after its
+    // reload (ADR-0406).
+    private static IEnumerable<PropertyDescriptor> GetProperties(object target)
+        => target.GetType().IsCollectible
+            ? ReflectedPropertyDescriptor.GetProperties(target.GetType())
+            : TypeDescriptor.GetProperties(target).Cast<PropertyDescriptor>();
 
     public static PropertyDescriptor FindEditableProperty(object target, string name)
     {

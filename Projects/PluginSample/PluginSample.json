@@ -1,0 +1,20 @@
+{
+  "WindowTitle": "Plugin Sample",
+  "ProjectName": "PluginSample",
+  "FirstScreenName": "",
+  "AllowUserResizing": true,
+  "IsFixedTimeStep": false,
+  "IsMouseVisible": true,
+  "FirstWorldLoaded": "SpinnerWorld.world",
+  "GameplayDllName": "",
+  "ExternalToolsDirectory": "ExternalTools",
+  "DebugIsFullScreen": false,
+  "DebugHeight": 540,
+  "DebugWidth": 960,
+  "VSyncEnabled": true,
+  "Plugins": [
+    {
+      "Path": "Plugins/Spinner/Spinner.casaplugin"
+    }
+  ]
+}

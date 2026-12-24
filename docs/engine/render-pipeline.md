@@ -1,7 +1,7 @@
 # Render pipeline
 
 > **Status:** Implemented
-> **Verified against:** `19ac21338`
+> **Verified against:** `19ac21338`; the off-screen shadow casters and their demo capture against `6f76fd28f`
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** What the 3D render pipeline draws for a view and in which order: the passes (shadow, scene depth, sky, opaque, transparent), the draw order inside them, the lights, the shadow and colour settings a game controls, the per-view statistics, and the limits.
 > **Code:** `CasaEngine/Framework/Rendering/RenderPipeline.cs`, `ForwardRenderPipeline.cs`, `Draw/` (`RenderPass.cs`, `OpaqueAndTransparentPasses.cs`, `ShadowPass.cs`, `SceneDepthPass.cs`, `SkyPass.cs`, `SortKeyGenerator.cs`, `RenderItemOrder.cs`, `ViewTransparentQueue.cs`), `LightingContext.cs`, `WorldLightCollector.cs`, `RenderStats.cs`, `Shadows/ShadowSettings.cs`, `Environment/ColorPipelineSettings.cs`, `CasaEngine/Framework/Scene/Entities/Components/LightComponent.cs`, `CasaEngine/Framework/Application/Components/StaticMeshRendererComponent.cs`
@@ -167,9 +167,9 @@ Run on 2026-12-23 from a copy of the built demo output (no rebuild), on the mach
 
 The snippets above were read from the demos that ran; they were not compiled separately.
 
-![The static shadow validation demo: three columns, shadow on the receiver in the left column only.](../images/engine/render-pipeline-static-shadow.png)
+![The static shadow validation demo: three columns with a shadow on the receiver in the left one only, and in front a ground shadowed by a box out of view.](../images/engine/render-pipeline-static-shadow.png)
 
-Left: the caster shadows the plate and the cube. Centre: `ReceiveShadows` off on the receivers, no shadow. Right: `CastShadows` off on the caster, no shadow.
+Left: the caster shadows the plate and the cube. Centre: `ReceiveShadows` off on the receivers, no shadow. Right: `CastShadows` off on the caster, no shadow. Front: the shadow on the ground is cast by a box above the view, which the camera does not see (ADR-0429).
 
 ![The colour pipeline demo in LinearHdr with bloom: a grey ramp, three lit spheres and an emissive plane with a glow.](../images/engine/render-pipeline-linear-hdr-bloom.png)
 

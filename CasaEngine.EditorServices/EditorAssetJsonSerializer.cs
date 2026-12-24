@@ -1,6 +1,7 @@
 using System.Reflection;
 using CasaEngine.Engine.Input;
 using CasaEngine.EditorServices.Audio;
+using CasaEngine.EditorServices.Splines;
 using CasaEngine.Framework.Assets.Animations;
 using CasaEngine.Framework.Assets.Data;
 using CasaEngine.Framework.Assets.Sprites;
@@ -18,6 +19,7 @@ using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Particles.Serialization;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Framework.Splines;
 using CasaEngine.Framework.UI.MGUI;
 using CasaEngine.Framework.Input;
 
@@ -123,6 +125,10 @@ internal static class EditorAssetJsonSerializer
 
             case VisualEffectAsset visualEffectAsset:
                 VisualEffectAssetJsonSerializer.Save(visualEffectAsset, rootObject);
+                return true;
+
+            case SplineAsset splineAsset:
+                EditorSplineAssetJsonWriter.Save(splineAsset, rootObject);
                 return true;
 
             case TypedDataAsset typedDataAsset:

@@ -89,6 +89,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     private CutsceneActionData? _selectedAction;
     private CutsceneDebugSnapshot? _runtimeSnapshot;
     private string? _loadedRelativePath;
+    private Guid _loadedCatalogId;
     private string? _historyContextId;
     private string _message = string.Empty;
     private bool _lastDirty;
@@ -1255,6 +1256,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
 
         _session = session;
         _loadedRelativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
+        _loadedCatalogId = OpenAssetFile.CatalogIdOf(_loadedRelativePath);
         _message = string.Empty;
         _document = CutsceneReadOnlyDocumentBuilder.Build(session.Asset, _runtimeSnapshot);
 
@@ -1321,6 +1323,12 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         if (CutsceneSaveGuard.TryGetBlockingReason(_session, out string reason))
         {
             errorMessage = $"Cannot save {_loadedRelativePath}: {reason}";
+            SetMessage(errorMessage);
+            return false;
+        }
+
+        if (!OpenAssetFile.TryFollow(_loadedCatalogId, ref _loadedRelativePath, out errorMessage))
+        {
             SetMessage(errorMessage);
             return false;
         }

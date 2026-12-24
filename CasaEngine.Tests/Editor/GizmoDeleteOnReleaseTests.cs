@@ -31,6 +31,11 @@ public sealed class GizmoDeleteOnReleaseTests
         // Recording the move refreshes the presentation of the gizmo, which colours these.
         SetField(gizmo, "_axisColors", new Color[3]);
         SetField(gizmo, "_translationLineVertices", new VertexPositionColor[18]);
+        // The start of the drag casts a ray from the pointer into the space of the axes.
+        SetField(gizmo, "_rotationMatrix", Matrix.Identity);
+        SetField(gizmo, "_view", Matrix.Identity);
+        SetField(gizmo, "_projection", Matrix.Identity);
+        gizmo.ActiveViewport = new Viewport(0, 0, 640, 480);
         SetField(component, "_selectionAdapters", new Dictionary<ITransformableObject, GizmoTransformableAdapter>());
         SetField(component, "<Gizmo>k__BackingField", gizmo);
         SetField(controller, "_gizmo", component);
@@ -58,7 +63,7 @@ public sealed class GizmoDeleteOnReleaseTests
         };
 
         // The press that starts the drag, then the move of the drag.
-        Invoke(controller, "BeginManipulationIfNeeded");
+        Invoke(controller, "BeginManipulationIfNeeded", Vector2.Zero);
         root.Position = new Vector3(3.0f, 0.0f, 0.0f);
 
         // The release frame, with a new press of Delete. Keyboard focus without the pointer keeps Gizmo.Update out.

@@ -1,0 +1,16 @@
+{
+  "asset_infos": [
+    {
+      "id": "3fbb6fc8-f56d-5588-8942-4749a3417216",
+      "name": "SplineWorld",
+      "file_name": "SplineWorld.world",
+      "asset_type": "world"
+    },
+    {
+      "id": "934c2a18-c880-5a86-8a25-a9ce9332a910",
+      "name": "circuit",
+      "file_name": "circuit.spline",
+      "asset_type": "spline"
+    }
+  ]
+}

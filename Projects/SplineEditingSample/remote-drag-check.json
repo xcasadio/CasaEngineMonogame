@@ -1,0 +1,21 @@
+[
+  {"command": "selection.set", "params": {"entity_id": "53407cee-2773-501d-86f1-53782f41d0c7"}},
+  {"command": "viewport.handles", "params": {"entity_id": "53407cee-2773-501d-86f1-53782f41d0c7", "component_id": "83337edb-3317-51ac-aa4b-4cd9d8684664"}},
+  {"command": "viewport.handle_drag_begin", "params": {"entity_id": "53407cee-2773-501d-86f1-53782f41d0c7", "component_id": "83337edb-3317-51ac-aa4b-4cd9d8684664", "kind": "point", "index": 2}},
+  {"command": "viewport.handle_drag_move", "params": {"delta": [1, 0, 0]}},
+  {"command": "viewport.handle_drag_move", "params": {"delta": [2, 0.5, 0]}},
+  {"command": "capture.viewport"},
+  {"command": "viewport.handle_drag_move", "params": {"delta": [3, 1, 0]}},
+  {"command": "viewport.handle_drag_end", "params": {"commit": true}},
+  {"command": "history.undo"},
+  {"command": "viewport.handle_drag_begin", "params": {"entity_id": "53407cee-2773-501d-86f1-53782f41d0c7", "component_id": "83337edb-3317-51ac-aa4b-4cd9d8684664", "kind": "point", "index": 2}},
+  {"command": "viewport.handle_drag_move", "params": {"delta": [5, 0, 0]}},
+  {"command": "viewport.handle_drag_end", "params": {"commit": false}},
+  {"command": "viewport.handle_action", "params": {"entity_id": "53407cee-2773-501d-86f1-53782f41d0c7", "component_id": "83337edb-3317-51ac-aa4b-4cd9d8684664", "action": "insert_after", "kind": "point", "index": 2}},
+  {"command": "viewport.handle_action", "params": {"entity_id": "53407cee-2773-501d-86f1-53782f41d0c7", "component_id": "83337edb-3317-51ac-aa4b-4cd9d8684664", "action": "delete", "kind": "point", "index": 6}},
+  {"command": "project.save"},
+  {"command": "history.undo"},
+  {"command": "history.undo"},
+  {"command": "project.save"},
+  {"command": "viewport.handles", "params": {"entity_id": "53407cee-2773-501d-86f1-53782f41d0c7", "component_id": "83337edb-3317-51ac-aa4b-4cd9d8684664"}}
+]

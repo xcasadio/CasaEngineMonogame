@@ -1,4 +1,5 @@
 using CasaEngine.Framework.UI.MGUI;
+using MGUI.Core.UI;
 using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.UI;
@@ -15,9 +16,29 @@ namespace CasaEngine.Framework.UI;
 public sealed class ScreenStack
 {
     private readonly UIRoot         _root;
+    private readonly MGDesktop       _desktop;
     private readonly List<IUIScreen> _screens = new();
 
-    public ScreenStack(UIRoot root) => _root = root;
+    // What had the keyboard focus when a screen was pushed: it gets it back when that screen goes away with the focus.
+    private readonly Dictionary<IUIScreen, MGElement> _focusBefore = new();
+
+    // The focus asked for by the last removal. MGUI gives it at its next update; a screen pushed before that has to know it.
+    private MGElement _focusBeingRestored;
+
+    // Never shown: see TakeOffDesktop. Created at the first removal.
+    private MGWindow _closingOwner;
+
+    public ScreenStack(UIRoot root)
+        : this(root, root?.Desktop)
+    {
+    }
+
+    /// <summary>For tests: a <see cref="UIRoot"/> needs a graphics device, a desktop does not.</summary>
+    internal ScreenStack(UIRoot root, MGDesktop desktop)
+    {
+        _root = root;
+        _desktop = desktop;
+    }
 
     /// <summary>Read-only ordered view of the stack (bottom = first, top = last).</summary>
     public IReadOnlyList<IUIScreen> Screens => _screens;
@@ -74,12 +95,17 @@ public sealed class ScreenStack
     {
         ArgumentNullException.ThrowIfNull(screen);
 
+        if ((_desktop?.FocusedKeyboardHandler ?? _focusBeingRestored) is { } focused)
+        {
+            _focusBefore[screen] = focused;
+        }
+
         // Initialize once.
         if (!_screens.Contains(screen))
         {
             screen.Initialize(_root);
             foreach (var w in screen.GetWindows())
-                _root.Desktop.Windows.Add(w);
+                _desktop.Windows.Add(w);
         }
 
         _screens.Add(screen);
@@ -109,11 +135,7 @@ public sealed class ScreenStack
 
         var screen = _screens[^1];
         _screens.RemoveAt(_screens.Count - 1);
-        screen.Hide();
-
-        foreach (var w in screen.GetWindows())
-            _root.Desktop.Windows.Remove(w);
-
+        TakeOffDesktop(screen);
         return screen;
     }
 
@@ -125,9 +147,73 @@ public sealed class ScreenStack
             return;
         }
 
+        TakeOffDesktop(screen);
+    }
+
+    /// <summary>
+    /// Hides a screen that left the stack and removes its windows from the desktop, and from MGUI's keyboard focus: an element of
+    /// a window that is only taken off <see cref="MGDesktop.Windows"/> keeps the focus for ever, which captures the keyboard of
+    /// the view. The focus goes back to what had it when the screen was pushed.
+    /// <para/>
+    /// <see cref="MGWindow.TryCloseWindow"/> would release the focus too, but it raises <see cref="MGWindow.WindowClosed"/>,
+    /// which tells a screen that the player closed it, and a handler commonly answers by popping the screen. Leaving the modal
+    /// windows of another window is the public way to make MGUI forget a window without that event.
+    /// </summary>
+    private void TakeOffDesktop(IUIScreen screen)
+    {
+        // Before Hide: a screen may close its window there, which already releases the focus.
+        bool hadFocus = IsInWindowsOf(screen, _desktop?.FocusedKeyboardHandler);
+        _focusBefore.Remove(screen, out var focusBefore);
+
         screen.Hide();
-        foreach (var w in screen.GetWindows())
-            _root.Desktop.Windows.Remove(w);
+
+        foreach (var window in screen.GetWindows())
+        {
+            // First: MGUI may look for another element to focus, and must not find this window.
+            _desktop.Windows.Remove(window);
+
+            _closingOwner ??= new MGWindow(_desktop, 0, 0, 1, 1);
+            _closingOwner.PushModalWindow(window);
+            _closingOwner.RemoveModalWindow(window);
+        }
+
+        // The screens pushed above this one must not give the focus back to it.
+        for (int i = 0; i < _screens.Count; i++)
+        {
+            if (_focusBefore.TryGetValue(_screens[i], out var element) && IsInWindowsOf(screen, element))
+            {
+                if (focusBefore != null)
+                {
+                    _focusBefore[_screens[i]] = focusBefore;
+                }
+                else
+                {
+                    _focusBefore.Remove(_screens[i]);
+                }
+            }
+        }
+
+        if (hadFocus && focusBefore != null)
+        {
+            focusBefore.Focus();
+            _focusBeingRestored = focusBefore;
+        }
+    }
+
+    private static bool IsInWindowsOf(IUIScreen screen, MGElement element)
+    {
+        for (var window = element?.SelfOrParentWindow; window != null; window = window.ParentWindow)
+        {
+            foreach (var screenWindow in screen.GetWindows())
+            {
+                if (ReferenceEquals(screenWindow, window))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Pops every screen from the stack.</summary>
@@ -160,6 +246,9 @@ public sealed class ScreenStack
     /// </summary>
     public void Update(GameTime gameTime)
     {
+        // The desktop was updated just before.
+        _focusBeingRestored = null;
+
         if (_screens.Count == 0)
         {
             return;
