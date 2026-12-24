@@ -214,23 +214,26 @@ E1 désigne le changement `add-spline-asset`. Ses tâches 1.2, 2.1 et 2.3 suffis
 
 ## I. Exemple, documents et essais
 
-- [ ] 🧪 I.1 Créer `Projects/SplineEditingSample` : un monde avec une courbe fermée de huit points, un canal `width`, une plage `tunnel`, deux marqueurs, et deux entités qui partagent cette courbe. La seconde est tournée et mise à l'échelle. Aucun code de jeu.
+- [x] ✅ I.1 Créer `Projects/SplineEditingSample` : un monde avec une courbe fermée de huit points, un canal `width`, une plage `tunnel`, deux marqueurs, et deux entités qui partagent cette courbe. La seconde est tournée et mise à l'échelle. Aucun code de jeu.
   - Dépend de : E1, G.1.
   - Fichiers : `Projects/SplineEditingSample/`, `docs/engine/demos-and-samples.md`.
   - Validation : le projet s'ouvre dans l'éditeur sans avertissement ; les deux courbes sont visibles une fois sélectionnées, donc après E.3.
   - Commit : `feat(samples): add a spline editing sample project`
   > Validation (2026-12-23) : le projet s'ouvre dans l'éditeur sur une copie, sans avertissement ni erreur dans `logs.read` ; les deux entités ont leur composant de courbe ; Play puis Stop passent. Il reste à voir les deux courbes sélectionnées dans la vue, possible après E.3. Une troisième entité porte une caméra, pour Play. Le lien vers `docs/engine/splines.md` sera mis quand E1 aura écrit ce document.
-- [ ] ⏳ I.2 Écrire le guide de l'éditeur et le document d'architecture, avec un exemple complet de fournisseur, le scénario I.4 et les limites. Prendre les deux captures.
+  > Validation (2026-12-24) : dans l'éditeur lancé sur une copie, chaque entité sélectionnée montre sa courbe, le tunnel orange, les huit points et les deux marqueurs (captures regardées par un agent). Les entités étaient réduites ou déplacées sur la copie, pour tenir dans la vue de départ.
+- [x] ✅ I.2 Écrire le guide de l'éditeur et le document d'architecture, avec un exemple complet de fournisseur, le scénario I.4 et les limites. Prendre les deux captures.
   - Dépend de : E.4, F.2, G.2, G.3, G.4, H.2, H.3, H.4, I.1.
   - Fichiers : `docs/editor/viewport-component-handles.md`, `docs/architecture/viewport-component-handles.md`, `docs/editor/world-editing.md`, `docs/editor/README.md`, `docs/architecture/README.md`, `docs/images/README.md`, `docs/images/editor/`, `docs/documentation-coverage.md` (ligne S29), `Projects/SplineEditingSample/README.md`.
   - Validation : l'exemple de fournisseur compile dans un test ; `bash Tools/check-docs.sh --strict` ; verdict de `doc-verifier`.
   - Commit : `docs(editor): document component handles and spline editing`
-- [ ] ⏳ I.3 Essai par un agent, sans souris, sur une copie de l'exemple et avec `--remote`. Enregistrer les étapes dans un script pour `casa-editor run`.
+  > Validation (2026-12-24) : l'exemple de fournisseur du document est comparé au fichier compilé par un test, 109 tests réussis avec le registre. `check-docs.sh --strict` sort en 1 avec six lignes `MISSING-DOC`, et rien d'autre : trois documents de `add-project-plugins` pas encore écrits ici. Aucune ligne ne vient de ces documents ni de ceux de F.2. Verdict de `doc-verifier` non demandé : il revient à l'orchestrateur.
+- [x] ✅ I.3 Essai par un agent, sans souris, sur une copie de l'exemple et avec `--remote`. Enregistrer les étapes dans un script pour `casa-editor run`.
   - Dépend de : I.2.
   - Fichiers : `Projects/SplineEditingSample/remote-drag-check.json`.
   - Validation : lister ; tirer le point 2 en trois pas ; capturer au milieu ; valider ; annuler ; tirer puis abandonner ; insérer ; supprimer ; sauver ; annuler ; sauver ; comparer les fichiers ; vérifier le refus pendant Play. Joindre le compte rendu sous cette tâche.
   - Commit : `test(samples): add a remote check of spline handle drags`
-- [ ] ⏳ I.4 Scénario à essayer par l'auteur. La tâche reste 🧪 jusqu'à sa réponse.
+  > Validation (2026-12-24) : essai fait dans l'éditeur lancé, sur une copie. `casa-editor run` sort en 0 pour les 19 commandes : liste, point 2 tiré en trois pas avec une capture au milieu, validation, annulation, geste abandonné, insertion, suppression, sauvegarde, deux annulations, sauvegarde, liste. Après la première sauvegarde, le fichier de la courbe diffère ; après la seconde, il a les mêmes valeurs qu'au départ (seule la mise en forme du texte change). Pendant Play, `handle_select`, `handle_drag_begin` et `handle_action` sont refusées avec `play_mode_active`. Aucun avertissement ni erreur au journal. Écart : deux annulations au lieu d'une avant la seconde sauvegarde, une par action, pour pouvoir comparer les fichiers. La capture du milieu ne montre qu'un bout de la courbe dans la vue de départ.
+- [ ] 🧪 I.4 Scénario à essayer par l'auteur. La tâche reste 🧪 jusqu'à sa réponse.
   - Dépend de : I.3.
   - Fichiers : ce fichier seulement.
   - Étapes :
@@ -248,8 +251,17 @@ E1 désigne le changement `add-spline-asset`. Ses tâches 1.2, 2.1 et 2.3 suffis
     12. Passer la courbe en Bézier : sa forme ne change pas. Tirer une tangente, puis un marqueur. Annuler deux fois.
   - Validation : réponse de l'auteur, étape par étape.
   - Commit : `docs(openspec): record the manual check of spline editing`
-- [ ] ⏳ I.5 Validation finale : build des deux solutions, tests par groupes sous le chien de garde (AGENTS.md §6), revue indépendante du code, `openspec validate --all`.
+  > Validation (2026-12-24) : scénario joué par un agent, par commandes à distance, dans l'éditeur lancé sur des copies, captures regardées. Ce n'est pas la réponse de l'auteur, toujours attendue. Les deux entités étaient réduites (et la seconde déplacée) pour tenir dans la vue.
+    - Vu et conforme : 1 (courbe, huit points, tunnel orange) ; 3 (le point bouge sur les deux courbes, une annulation le remet) ; 4 (geste abandonné : le point revient, un mouvement de plus est refusé) ; 6 (neuf points puis les huit d'avant, l'entité reste) ; 7 (ouverte, puis fermée) ; 9 (l'étoile, sur l'onglet du monde, part à la sauvegarde et revient à l'annulation) ; 10 (rien pendant Play ni après Stop, tout revient à la sélection) ; 11 pour la seconde entité en vue 3D.
+    - En partie : 2 (entité et composant sélectionnés, mais les lignes du point sont plus bas dans l'inspecteur, hors de la capture) ; 12 (tangente tirée, l'autre suit, marqueur tiré, deux annulations : conforme, sur une copie déjà écrite en Bézier).
+    - Non joué dans l'éditeur lancé : 5, 8, l'étape 11 en vue 2D, le passage en Bézier de l'étape 12 ; et partout la vraie souris, les touches (Échap, Inser, Suppr, Ctrl+Z, Ctrl+S) et les boutons et champs de l'inspecteur. Seuls des tests couvrent ces gestes. En vue 2D, sortir de la vue abandonne le geste (limite D8 du guide).
+    - Aucun avertissement ni erreur au journal ; réglages du joueur inchangés (mêmes SHA-1).
+- [ ] 🧪 I.5 Validation finale : build des deux solutions, tests par groupes sous le chien de garde (AGENTS.md §6), revue indépendante du code, `openspec validate --all`.
   - Dépend de : toutes les autres tâches.
   - Fichiers : ce fichier seulement.
   - Validation : résultats exacts écrits sous cette tâche. Une correction trouvée ici est un commit à part.
   - Commit : `docs(openspec): record the final validation of viewport handles`
+  > Validation (2026-12-24) : les deux solutions se construisent, sortie 0 et aucune erreur ; `openspec validate --all` : 17 réussis, 0 échec.
+    - Revue indépendante : six constats, corrigés avec un test en échec d'abord (d9a6f027c, 34b5ad5f2, ac30c7b8f, d2a8d14d6, b7a0111cb), puis 1489 tests ciblés réussis. Une seconde lecture les a jugés bons à fusionner.
+    - Tests ajoutés ensuite (d8b51d46b, c21508090). Le pas d'accrochage est vérifié à chaque image : les 16 cas accrochés échouent sans accrochage et avec un pas multiplié par 2, 0,5 ou 0,7. Avant ce renfort, un pas divisé par deux passait. Code rétabli : 284 tests réussis (`ViewportHandles` et gizmo).
+    - Reste à faire par l'orchestrateur : la suite complète par groupes, une seule fois sur l'état fusionné. Elle n'a pas été lancée ici.

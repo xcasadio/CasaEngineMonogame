@@ -131,6 +131,15 @@ public sealed class HandleDragGpuTests
 
         public bool IsLeftDown { get; set; }
 
+        /// <summary>Called after each frame of <see cref="MoveTo(Vector2, bool, Keys[])"/>, with the pointer of this frame.</summary>
+        public Action<Vector2>? Moved { get; set; }
+
+        public void Zoom2d(int zoomStep)
+        {
+            _navigation2d.SetState(_navigation2d.Target, zoomStep);
+            _navigation2d.ApplyTo(_camera2d!);
+        }
+
         public Vector2 Project(Vector3 world)
         {
             var projected = new Viewport(0, 0, Width, Height).Project(world, Camera.ProjectionMatrix, Camera.ViewMatrix, Matrix.Identity);
@@ -190,6 +199,7 @@ public sealed class HandleDragGpuTests
                 _pointer = Vector2.Lerp(start, pointer, frame / (float)frames);
                 IsLeftDown &= !isReleased || frame < frames;
                 Frame(keys);
+                Moved?.Invoke(_pointer);
             }
         }
 
@@ -448,6 +458,13 @@ public sealed class HandleDragGpuTests
                 scene.Handles.Selection.Select(scene.EntityRoot, FakeHandleTarget.Point(1));
             }
 
+            bool isScale2d = is2d && subject == DragSubject.EntityScale;
+            if (isScale2d)
+            {
+                // At zoom 1 a pixel is a whole unit, so each pixel is on a step of 0.5 with or without snapping.
+                scene.Zoom2d(7);
+            }
+
             scene.Gizmo.ActiveMode = subject == DragSubject.EntityScale ? GizmoMode.NonUniformScale : GizmoMode.Translate;
             scene.Frame(Keys.I);
             scene.Frame();
@@ -458,7 +475,7 @@ public sealed class HandleDragGpuTests
             Vector3 center = isHandle ? startPoints[1] : scene.EntityRoot.Position;
 
             // The pointer passes a step during the last frame only: without the move of the release, the step before would stay.
-            float distance = is2d ? 51f : subject == DragSubject.EntityScale ? 1.025f : 5.1f;
+            float distance = isScale2d ? 10.2f : is2d ? 51f : subject == DragSubject.EntityScale ? 1.025f : 5.1f;
             Vector2 pressed = scene.OnAxisX(center);
             Vector3 pressedOnPlane = scene.OnPlaneOfAxisX(pressed, center);
             Vector2 released = scene.Project(pressedOnPlane + Vector3.UnitX * distance);
@@ -466,10 +483,20 @@ public sealed class HandleDragGpuTests
             Vector2 before = Vector2.Lerp(pressed, released, 1f - 30f / (10f * framesPerSecond));
             Assert.True(Snap(scene.OnPlaneOfAxisX(before, center).X - pressedOnPlane.X) < expected);
 
+            // Each frame is on the step of its pointer: the last one alone could be on a step of another size too.
+            var expectedSteps = new List<float>();
+            var steps = new List<float>();
             scene.PressAxisX(center);
+            scene.Moved = pointer =>
+            {
+                expectedSteps.Add(Snap(scene.OnPlaneOfAxisX(pointer, center).X - pressedOnPlane.X));
+                steps.Add(MathF.Round(Read() - start, 3));
+            };
             scene.MoveTo(released, isReleased: true);
+            scene.Moved = null;
             scene.Frame();
 
+            Assert.Equal(expectedSteps, steps);
             Assert.Equal(expected, Read() - start, 3);
 
             // One undo puts the start back.
@@ -540,18 +567,32 @@ public sealed class HandleDragGpuTests
                 Vector2 pressed = scene.OnAxisX(center);
                 pressed = new Vector2(MathF.Round(pressed.X), MathF.Round(pressed.Y));
                 scene.MoveTo(pressed);
+                var angles = new List<float>();
+                scene.Moved = _ => angles.Add(Angle());
                 scene.MoveTo(pressed + new Vector2(pixels, 0f), isReleasedWhileMoving);
+                scene.Moved = null;
+                if (isSnapped)
+                {
+                    // A smaller step would turn the entity before the last frame.
+                    Assert.All(angles.SkipLast(1), value => Assert.Equal(0f, value, 2));
+                }
+
                 scene.IsLeftDown = false;
                 scene.Frame();
 
-                Quaternion turn = scene.EntityRoot.Orientation * Quaternion.Inverse(start.Orientation);
-                angle = MathHelper.ToDegrees(2f * MathF.Atan2(new Vector3(turn.X, turn.Y, turn.Z).Length(), MathF.Abs(turn.W)));
+                angle = Angle();
 
                 var stack = EditorHistoryService.Current.GetOrCreate(scene.HistoryContext);
                 Assert.True(stack.CanUndo);
                 stack.Undo();
                 Assert.False(stack.CanUndo);
                 Assert.Equal(start.Bits, Pose.Of(scene.EntityRoot).Bits);
+
+                float Angle()
+                {
+                    Quaternion turn = scene.EntityRoot.Orientation * Quaternion.Inverse(start.Orientation);
+                    return MathHelper.ToDegrees(2f * MathF.Atan2(new Vector3(turn.X, turn.Y, turn.Z).Length(), MathF.Abs(turn.W)));
+                }
             });
             return angle;
         }
