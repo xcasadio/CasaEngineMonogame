@@ -1,6 +1,7 @@
 using CasaEngine.Core.Logging;
 using CasaEngine.Editor;
 using CasaEngine.Editor.History;
+using CasaEngine.Editor.History;
 using CasaEngine.Editor.PlayMode;
 using CasaEngine.Editor.ViewportHandles;
 using CasaEngine.EditorServices;
@@ -606,6 +607,50 @@ public sealed class EditorHostedPlaySessionTests : IDisposable
 
         Assert.Empty(_instances);
         Assert.Null(_rig.Manager.CurrentWorld);
+    }
+
+    [Fact]
+    public void AnExitAskedByTheGame_StopsTheSession_AtTheEndOfTheUpdateOfTheEditor()
+    {
+        using var editor = NewEditorOfTheSession();
+        var played = Play(GameStartMode.FullGame);
+        _rig.Game.RequestExit();
+
+        editor.Update();
+
+        Assert.Empty(played.Entities);
+        AssertEditing();
+        Assert.Contains(_logger.Infos, info => info.Contains("asked to exit"));
+    }
+
+    [Fact]
+    public void TheHistory_IsSuspendedWhileTheSessionRuns()
+    {
+        using var editor = NewEditorOfTheSession();
+        _controller.SessionStarted += () => editor.Call("OnPlaySessionStarted");
+        _controller.SessionStopped += () => editor.Call("OnPlaySessionStopped");
+        try
+        {
+            Play(GameStartMode.OpenWorld);
+            Assert.True(EditorHistoryService.Current.IsSuspended);
+
+            Assert.True(_service.TryStopPlay());
+            Assert.False(EditorHistoryService.Current.IsSuspended);
+        }
+        finally
+        {
+            EditorHistoryService.Current.IsSuspended = false;
+        }
+    }
+
+    /// <summary>The editor of this session, without window, panel nor hosted runtime of its own.</summary>
+    private UninitializedGameEditor NewEditorOfTheSession()
+    {
+        var editor = new UninitializedGameEditor();
+        editor.Set("_playSessionController", _controller);
+        editor.Set("_playModeService", _service);
+        editor.PrepareUpdate();
+        return editor;
     }
 
     private void EndTheSession(bool closesTheEditor)

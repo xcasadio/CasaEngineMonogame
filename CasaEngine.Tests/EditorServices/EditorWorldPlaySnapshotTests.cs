@@ -68,6 +68,20 @@ public class EditorWorldPlaySnapshotTests
     }
 
     [Fact]
+    public void TwoPlayWorldsOfOneSnapshot_DoNotShareTheStateOfTheirScript()
+    {
+        var snapshot = EditorWorldPlaySnapshot.Capture(CreateEditWorld());
+        snapshot["script"] = new JObject { ["gold"] = 5 };
+
+        var first = EditorWorldPlaySnapshot.CreatePlayWorld(snapshot);
+        first.GameplayProxyState["gold"] = 9;
+        var second = EditorWorldPlaySnapshot.CreatePlayWorld(snapshot);
+
+        Assert.Equal(5, (int)second.GameplayProxyState["gold"]!);
+        Assert.Equal(5, (int)snapshot["script"]!["gold"]!);
+    }
+
+    [Fact]
     public void CreatePlayWorld_DoesNotTouchTheEditWorld()
     {
         var editWorld = CreateEditWorld();

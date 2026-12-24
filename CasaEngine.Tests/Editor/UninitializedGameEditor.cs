@@ -1,5 +1,6 @@
 #nullable enable
 
+using System.Collections;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using CasaEngine.Editor;
@@ -10,6 +11,8 @@ using CasaEngine.Editor.Runtime;
 using CasaEngine.Editor.ViewportHandles;
 using CasaEngine.Engine.Plugins;
 using CasaEngine.Framework.Application;
+using CasaEngine.Framework.Input;
+using Microsoft.Xna.Framework;
 using CasaEngine.Tests.Application;
 using CasaEngine.Tests.UI;
 using Xunit;
@@ -53,6 +56,45 @@ internal sealed class UninitializedGameEditor : IDisposable
     public ReloadedWorldKeeper Keeper { get; } = new();
 
     public EditorMessageBoxes MessageBoxes { get; } = new(HeadlessUiTestHarness.NewDesktop().Desktop);
+
+    /// <summary>
+    /// What <c>GameEditor.Update</c> needs to run without window: a desktop, a silent keyboard and the empty lists of panels. It has
+    /// no hosted runtime then, so no game is updated.
+    /// </summary>
+    public void PrepareUpdate()
+    {
+        foreach (var field in typeof(GameEditor).GetFields(Members))
+        {
+            if (typeof(IDictionary).IsAssignableFrom(field.FieldType) && field.GetValue(_editor) == null)
+            {
+                field.SetValue(_editor, Activator.CreateInstance(field.FieldType));
+            }
+        }
+
+        Set("_desktop", HeadlessUiTestHarness.NewDesktop().Desktop);
+        Set("_automationOptions", EditorAutomationOptions.Parse([]));
+        Set("_windowInputSource", new FrameCachedWindowInputSource(new SilentInput()));
+        Field("_editorRuntime").SetValue(_editor, null);
+    }
+
+    /// <summary>
+    /// Runs one update of the editor, after <see cref="PrepareUpdate"/>. Its last step, the update of the MonoGame base class,
+    /// needs the window: it fails here, once everything of the editor has run.
+    /// </summary>
+    public void Update()
+    {
+        var failure = Record.Exception(() => Call("Update", new GameTime()));
+        if (failure != null)
+        {
+            Assert.IsType<NullReferenceException>(failure);
+            Assert.Contains("Microsoft.Xna.Framework.Game.", failure.StackTrace);
+        }
+    }
+
+    private sealed class SilentInput : IWindowInputSource
+    {
+        public WindowInputSnapshot GetSnapshot() => WindowInputSnapshot.Empty;
+    }
 
     public object? Get(string field) => Field(field).GetValue(_editor);
 
