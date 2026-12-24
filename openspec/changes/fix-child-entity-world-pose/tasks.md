@@ -150,6 +150,9 @@ Relecture indépendante du 2026-12-24 sur `17e67f4a8..d0ae9ae9d`, à corriger av
   - Rouge avant : 4 cas sur 9, (-1, -1, 1) avec demi-tour autour de Z et (-1, 1, -1) avec demi-tour autour de Y, au dessin et en hors écran.
   - Le point ouvert se trompait sur un cas : un seul miroir et un demi-tour laissent un axe négatif dans la matrice, donc le chemin général, déjà juste.
   - Antérieur, non corrigé : sur le chemin aligné, le `zOffset` d'un calque n'est pas multiplié par l'échelle en Z, et une carte tournée en hors écran est cadrée avec `Scale` (la limite « axis-aligned only » reste).
+- [x] ✅ 5.14 Demande de l'auteur du 2026-12-24 : placer les collisions d'un `AnimatedSpriteComponent` non racine là où il est dessiné, sans casser la projection de rendu. Commit : `fix(physics): place the bodies of an offset animated sprite where it is drawn`.
+  - Sous une projection qui change d'espace, les corps restent sur la racine : choix d'agent. Taille inchangée.
+  - Tests dans `AnimatedSpriteCollisionTimelineTests.cs` : cinq cas rouges avant (décalé, tourné, entité enfant sous un parent étiré, projection de même espace avec et sans arrondi) ; racine, projection qui change d'espace et absence d'allocation verts avant comme après.
 
 Demande de l'auteur du 2026-12-23. Règles communes :
 

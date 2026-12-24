@@ -409,6 +409,148 @@ public class AnimatedSpriteCollisionTimelineTests
         Assert.Equal(1, rig.Physics.CollisionObjectCount);
     }
 
+    // ---- ADR-0432 amendment: the bodies of a sprite that is not the root are where it is drawn ----
+
+    [Fact]
+    public void OffsetSprite_TheBodiesFollowTheSpriteAndTheRoot()
+    {
+        using var physicsWorldContext = new PhysicsWorld(useExternalViewManagement: true);
+        var component = CreateAnimatedSprite(physicsWorldContext, BuildOneFixtureAnimation(), out var root,
+            logicalPosition: new Vector3(10f, 4f, 0f),
+            configure: sprite =>
+            {
+                sprite.LocalPosition = new Vector3(3f, 2f, 0f);
+                sprite.LocalScale = new Vector3(2f);
+            });
+
+        var body = Assert.Single(GetActiveCollisionBodies(component));
+        AssertPlace(new Vector3(13f, 6f, 0f), body);
+        // The scale of the sprite changes neither the place nor the size of the volumes.
+        Assert.Equal(new Vector3(0f, 0f, 1.5f), body.GetFixtureLocalTransform(0).Translation);
+
+        component.LocalPosition = new Vector3(-1f, 0f, 0f);
+        root.LocalPosition = new Vector3(20f, 0f, 0f);
+        component.Update(0f);
+
+        AssertPlace(new Vector3(19f, 0f, 0f), body);
+        component.Detach();
+    }
+
+    [Fact]
+    public void TurnedSprite_TheBodiesAreTurnedAtTheDrawnPlace()
+    {
+        using var physicsWorldContext = new PhysicsWorld(useExternalViewManagement: true);
+        var component = CreateAnimatedSprite(physicsWorldContext, BuildOneFixtureAnimation(), out var root,
+            logicalPosition: new Vector3(10f, 0f, 0f),
+            configure: sprite =>
+            {
+                sprite.LocalPosition = new Vector3(1f, 0f, 0f);
+                sprite.LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathHelper.PiOver2);
+            });
+        root.LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathHelper.PiOver2);
+        root.LocalScale = new Vector3(2f);
+        component.Update(0f);
+
+        var body = Assert.Single(GetActiveCollisionBodies(component));
+        AssertPlace(new Vector3(10f, 2f, 0f), body);
+        Assert.Equal(-1f, body.WorldTransform.Right.X, 3);
+        Assert.Equal(0f, body.WorldTransform.Right.Y, 3);
+        component.Detach();
+    }
+
+    [Fact]
+    public void OffsetSprite_OfAChildEntity_UnderAStretchedParent_TheBodiesAreWhereItIsDrawn()
+    {
+        using var physicsWorldContext = new PhysicsWorld(useExternalViewManagement: true);
+        var parentRoot = new TestSceneComponent { LocalPosition = new Vector3(100f, 0f, 0f), LocalScale = new Vector3(3f, 2f, 1f) };
+        var parent = new Entity { RootComponent = parentRoot };
+        var component = CreateAnimatedSprite(physicsWorldContext, BuildOneFixtureAnimation(), out _,
+            logicalPosition: new Vector3(10f, 0f, 0f),
+            configure: sprite => sprite.LocalPosition = new Vector3(1f, 1f, 0f));
+
+        parent.AddChild(component.Owner);
+        component.Update(0f);
+
+        AssertPlace(new Vector3(133f, 2f, 0f), Assert.Single(GetActiveCollisionBodies(component)));
+        component.Detach();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OffsetSprite_UnderAProjectionOfTheSameSpace_TheBodiesAreAtTheDrawnPlaceWithoutTheSnap(bool snapToPixel)
+    {
+        using var physicsWorldContext = new PhysicsWorld(useExternalViewManagement: true);
+        var component = CreateAnimatedSprite(physicsWorldContext, BuildOneFixtureAnimation(), out _,
+            logicalPosition: new Vector3(10.5f, 4.25f, 0f), underRenderProjection: true, snapToPixel: snapToPixel,
+            configure: sprite => sprite.LocalPosition = new Vector3(3f, 2f, 0f));
+
+        AssertPlace(new Vector3(13.5f, 6.25f, 0f), Assert.Single(GetActiveCollisionBodies(component)));
+        component.Detach();
+    }
+
+    [Fact]
+    public void OffsetSprite_UnderAProjectionOfAnotherSpace_TheBodiesStayOnTheRoot()
+    {
+        using var physicsWorldContext = new PhysicsWorld(useExternalViewManagement: true, new TopDownElevationSimulationSpacePolicy());
+        var logicalPosition = new Vector3(10f, 4f, 2f);
+        var component = CreateAnimatedSprite(physicsWorldContext, BuildOneFixtureAnimation(), out _,
+            logicalPosition: logicalPosition, underRenderProjection: true,
+            configure: sprite => sprite.LocalPosition = new Vector3(3f, 5f, 0f));
+
+        AssertPlace(logicalPosition, Assert.Single(GetActiveCollisionBodies(component)));
+        component.Detach();
+    }
+
+    [Fact]
+    public void RootSprite_TheBodiesHaveThePhysicsMatrixOfTheRoot()
+    {
+        using var rig = new ActivityRig();
+        rig.Parent.RootComponent!.LocalScale = new Vector3(3f, 2f, 1f);
+        rig.Sprite.LocalPosition = new Vector3(10f, 1f, 0f);
+        rig.Enter();
+
+        AssertPlace(new Vector3(30f, 2f, 0f), Assert.Single(GetActiveCollisionBodies(rig.Sprite)));
+    }
+
+    [Fact]
+    public void OffsetSprite_InSteadyState_AllocatesNothing()
+    {
+        using var physicsWorldContext = new PhysicsWorld(useExternalViewManagement: true);
+        var component = CreateAnimatedSprite(physicsWorldContext, BuildOneFixtureAnimation(), out _,
+            underRenderProjection: true, snapToPixel: true,
+            configure: sprite => sprite.LocalPosition = new Vector3(3f, 2f, 0f));
+        for (var i = 0; i < 100; i++)
+        {
+            component.Update(1f / 60f);
+        }
+
+        var before = AllocationWindow.Start();
+        for (var i = 0; i < 1000; i++)
+        {
+            component.Update(1f / 60f);
+        }
+
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        component.Detach();
+    }
+
+    private static Animation2dData BuildOneFixtureAnimation()
+    {
+        var animation = new Animation2dData();
+        animation.CollisionKeyframes.Add(BuildKeyframe(0f,
+            new ColliderFixture(new Box()) { LocalPosition = new Vector3(0f, 0f, 1.5f) }));
+        return animation;
+    }
+
+    private static void AssertPlace(Vector3 expected, PhysicsBody body)
+    {
+        var actual = body.WorldTransform.Translation;
+        Assert.Equal(expected.X, actual.X, 3);
+        Assert.Equal(expected.Y, actual.Y, 3);
+        Assert.Equal(expected.Z, actual.Z, 3);
+    }
+
     private static AssetContentManager CreateAssetContentManagerWithOneTexture(out Guid spriteSheetAssetId)
     {
         var assetContentManager = new AssetContentManager();
@@ -438,7 +580,9 @@ public class AnimatedSpriteCollisionTimelineTests
         out SceneComponent root,
         Vector3 logicalPosition = default,
         bool underRenderProjection = false,
-        bool createPhysicsForEachFrame = true)
+        bool createPhysicsForEachFrame = true,
+        bool snapToPixel = false,
+        Action<AnimatedSpriteComponent> configure = null)
     {
         var world = new CasaEngine.Framework.Scene.World.World();
         var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
@@ -457,7 +601,7 @@ public class AnimatedSpriteCollisionTimelineTests
 
         if (underRenderProjection)
         {
-            var projection = new RenderProjectionComponent();
+            var projection = new RenderProjectionComponent { SnapToPixel = snapToPixel };
             entityRoot.AddChildComponent(projection);
             projection.AddChildComponent(component);
             projection.UpdateProjection();
@@ -467,6 +611,7 @@ public class AnimatedSpriteCollisionTimelineTests
             entityRoot.AddChildComponent(component);
         }
 
+        configure?.Invoke(component);
         SetPrivateField(component, "_physicsWorldContext", physicsWorldContext);
         // The component is active in its world: the timeline bodies exist only then (ADR-0257).
         entity.CompleteEntry();
