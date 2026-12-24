@@ -1,4 +1,5 @@
 using CasaEngine.Core.Serialization;
+using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Models;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json;
@@ -20,6 +21,7 @@ public static class VisualEffectAssetJsonSerializer
     private const string RenderLayerKey = "render_layer";
     private const string BackgroundPriorityKey = "background_priority";
     private const string MorphKey = "morph";
+    private const string FacingKey = "facing";
 
     public static void Save(VisualEffectAsset asset, JObject node)
     {
@@ -262,10 +264,11 @@ public static class VisualEffectAssetJsonSerializer
     private static bool UsesParticleColor(VisualEffectElement element)
         => element is VisualEffectParticlesElement && element.FindTrack(VisualEffectProperty.Color) != null;
 
-    // ADR-0415: a mesh in the background layer. ADR-0410: a mesh that plays a morph clip. ADR-0414: a texture offset track (on any
-    // element, so that the validator reports it where it is not allowed).
+    // ADR-0415: a mesh in the background layer. ADR-0410: a mesh that plays a morph clip. ADR-0412: a mesh that faces the camera. ADR-0414: a
+    // texture offset track (on any element, so that the validator reports it where it is not allowed).
     private static bool UsesElementView(VisualEffectElement element)
-        => element is VisualEffectMeshElement mesh && (mesh.RenderLayer != MeshRenderLayer.Default || mesh.BackgroundPriority != 0 || mesh.Morph != null)
+        => element is VisualEffectMeshElement mesh && (mesh.RenderLayer != MeshRenderLayer.Default || mesh.BackgroundPriority != 0 || mesh.Morph != null
+                || mesh.Facing != CameraFacingMode.None)
             || element.FindTrack(VisualEffectProperty.UvOffset) != null;
 
     // The keys of version 12, read from the file: a key at its default value is refused in an older version too, and a key on an
@@ -275,6 +278,7 @@ public static class VisualEffectAssetJsonSerializer
         ValidateElementViewKey(elementNode, RenderLayerKey, path, version, errors, element is VisualEffectMeshElement, "mesh");
         ValidateElementViewKey(elementNode, BackgroundPriorityKey, path, version, errors, element is VisualEffectMeshElement, "mesh");
         ValidateElementViewKey(elementNode, MorphKey, path, version, errors, element is VisualEffectMeshElement, "mesh");
+        ValidateElementViewKey(elementNode, FacingKey, path, version, errors, element is VisualEffectMeshElement, "mesh");
         if (version < VisualEffectAsset.ElementViewVersion && element.FindTrack(VisualEffectProperty.UvOffset) != null)
         {
             AddError(errors, Join(path, "tracks.uv_offset"), "requires visual effect version 12.");
@@ -439,6 +443,11 @@ public static class VisualEffectAssetJsonSerializer
                 if (mesh.Morph != null)
                 {
                     node[MorphKey] = SaveMeshMorph(mesh.Morph);
+                }
+
+                if (mesh.Facing != CameraFacingMode.None)
+                {
+                    node[FacingKey] = GetFacingName(mesh.Facing);
                 }
 
                 break;
@@ -651,6 +660,18 @@ public static class VisualEffectAssetJsonSerializer
     }
 
     /// <summary>The name of a render layer in a <c>.vfx</c> file, the one of the model components.</summary>
+    public static string GetFacingName(CameraFacingMode facing)
+    {
+        return facing switch
+        {
+            CameraFacingMode.None => "none",
+            CameraFacingMode.CameraPlane => "camera_plane",
+            CameraFacingMode.CameraPosition => "camera_position",
+            CameraFacingMode.CameraYaw => "camera_yaw",
+            _ => throw new ArgumentOutOfRangeException(nameof(facing), facing, "Unknown facing."),
+        };
+    }
+
     public static string GetRenderLayerName(MeshRenderLayer layer)
     {
         return layer switch
@@ -1036,6 +1057,25 @@ public static class VisualEffectAssetJsonSerializer
             BackgroundPriority = ReadInteger(node, BackgroundPriorityKey, path, errors) ?? 0,
             Morph = ReadMeshMorph(node, path, errors),
         };
+
+        switch (ReadString(node, FacingKey, path, errors))
+        {
+            case null:
+            case "none":
+                break;
+            case "camera_plane":
+                mesh.Facing = CameraFacingMode.CameraPlane;
+                break;
+            case "camera_position":
+                mesh.Facing = CameraFacingMode.CameraPosition;
+                break;
+            case "camera_yaw":
+                mesh.Facing = CameraFacingMode.CameraYaw;
+                break;
+            case { } facingName:
+                AddError(errors, Join(path, FacingKey), $"must be one of none, camera_plane, camera_position, camera_yaw, but is \"{facingName}\".");
+                break;
+        }
 
         switch (ReadString(node, RenderLayerKey, path, errors))
         {

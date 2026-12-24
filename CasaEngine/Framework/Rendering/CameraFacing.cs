@@ -2,6 +2,22 @@ using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.Rendering;
 
+/// <summary>How a mesh element of an effect faces the camera of each view that draws it (ADR-0412).</summary>
+public enum CameraFacingMode
+{
+    /// <summary>The element keeps its own orientation: the default.</summary>
+    None,
+
+    /// <summary>The orientation of the camera, the same for every element of the view (<see cref="CameraFacing.PlaneOrientation"/>).</summary>
+    CameraPlane,
+
+    /// <summary>Turned towards the eye, its top as close as possible to that of the camera (<see cref="CameraFacing.PositionOrientation"/>).</summary>
+    CameraPosition,
+
+    /// <summary>Turned towards the eye about the up of the world only (<see cref="CameraFacing.YawOrientation"/>).</summary>
+    CameraYaw,
+}
+
 /// <summary>
 /// The orientation of a model that faces the camera of a view, and the size of a view at a distance (ADR-0412): one law, shared
 /// by the mesh elements of an effect and by the particles drawn as meshes. The model takes the orientation of the camera: its

@@ -97,9 +97,9 @@ public class StaticModelSubMeshComponent : PrimitiveComponent
             return;
         }
 
-        var world = WorldMatrixWithScale;
-        var invTranspose = Matrix.Transpose(Matrix.Invert(world));
         var owningModel = IsGeneratedFromModel ? FindOwningModel() : null;
+        var world = GetDrawnWorld(owningModel);
+        var invTranspose = Matrix.Transpose(Matrix.Invert(world));
         var shadowFlagSource = owningModel ?? (PrimitiveComponent)this;
         var drawnMesh = ModelMesh;
         if (MorphInstance != null)
@@ -133,6 +133,26 @@ public class StaticModelSubMeshComponent : PrimitiveComponent
             return base.GetBoundingBox();
         }
 
+        BoundingBox bounds = GetOwnBoundingBox();
+        if (IsGeneratedFromModel && FindOwningModel() is { EffectDraw.ViewPlacement: not null } owningModel)
+        {
+            // Every orientation a view can give the mesh about the origin of its model.
+            Vector3 origin = owningModel.WorldMatrixWithScale.Translation;
+            var radius = new Vector3(Vector3.Max(bounds.Max - origin, origin - bounds.Min).Length());
+            return new BoundingBox(origin - radius, origin + radius);
+        }
+
+        return bounds;
+    }
+
+    /// <summary>The matrix the mesh is drawn with in the current view: its own, unless an effect places its model per view (ADR-0412).</summary>
+    internal Matrix GetDrawnWorld(StaticModelComponent owningModel)
+        => owningModel?.EffectDraw?.ViewPlacement is { } placement && Owner?.World?.CurrentRenderFrame is { } frame
+            ? placement.Apply(WorldMatrixWithScale, owningModel.WorldMatrixWithScale.Translation, in frame)
+            : WorldMatrixWithScale;
+
+    private BoundingBox GetOwnBoundingBox()
+    {
         // Every shape of the clip, so that the element stays drawn when its base shape is out of the view.
         if (MorphInstance != null)
         {

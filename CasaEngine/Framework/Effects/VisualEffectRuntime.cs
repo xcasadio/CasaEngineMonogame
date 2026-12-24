@@ -6,6 +6,7 @@ using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Authoring;
+using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -485,7 +486,14 @@ public sealed class VisualEffectRuntime
 
     private bool BuildMesh(ElementState state, VisualEffectMeshElement mesh, EffectAnchorData actionAnchor, Vector3 up, string path, out string failure)
     {
-        if (!BuildAnchor(state, mesh.Anchor ?? actionAnchor, up, path, out failure))
+        EffectAnchorData anchor = mesh.Anchor ?? actionAnchor;
+        if (VisualEffectValidator.GetFacingError(mesh, anchor) is { } facingError)
+        {
+            failure = $"facing {facingError}";
+            return false;
+        }
+
+        if (!BuildAnchor(state, anchor, up, path, out failure))
         {
             return false;
         }
@@ -494,6 +502,7 @@ public sealed class VisualEffectRuntime
         {
             BlendMode = mesh.Blend,
             DoubleSided = mesh.DoubleSided,
+            ViewPlacement = mesh.Facing == CameraFacingMode.None ? null : new ViewPlacement { Facing = mesh.Facing, Up = state.Anchor.Up },
         };
         var model = new StaticModelComponent
         {

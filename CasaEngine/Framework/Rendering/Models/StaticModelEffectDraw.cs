@@ -91,6 +91,9 @@ public sealed class StaticModelEffectDraw
     /// </summary>
     public Vector4 UvTransform { get; set; } = IdentityUvTransform;
 
+    /// <summary>How each view changes the place of the model (ADR-0412); null, the default, draws it where it is.</summary>
+    internal ViewPlacement ViewPlacement { get; set; }
+
     /// <summary>
     /// The time of the morph clip the model plays (ADR-0410), in seconds that go on past the end of the clip; 0 when it plays none.
     /// </summary>

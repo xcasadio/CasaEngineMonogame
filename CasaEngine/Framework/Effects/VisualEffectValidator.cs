@@ -1,4 +1,5 @@
 using CasaEngine.Framework.Cutscenes;
+using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Models;
 using Microsoft.Xna.Framework;
 
@@ -260,6 +261,15 @@ public static class VisualEffectValidator
                 if (mesh.Morph != null)
                 {
                     ValidateMeshMorph(mesh.Morph, $"{path}.morph", result);
+                }
+
+                if (!Enum.IsDefined(mesh.Facing))
+                {
+                    result.AddError($"{path}.facing", $"{(int)mesh.Facing} is not a facing.");
+                }
+                else if (GetFacingError(mesh, mesh.Anchor) is { } facingError)
+                {
+                    result.AddError($"{path}.facing", facingError);
                 }
 
                 break;
@@ -555,6 +565,14 @@ public static class VisualEffectValidator
             result.AddError(path, $"'{reference}' is not a role reference: after '$' use ASCII letters, digits, '-' and '_'.");
         }
     }
+
+    /// <summary>
+    /// The reason a mesh cannot face the camera with <paramref name="anchor"/>, its own or the one of the action (ADR-0412), or null.
+    /// </summary>
+    internal static string? GetFacingError(VisualEffectMeshElement mesh, EffectAnchorData? anchor)
+        => mesh.Facing != CameraFacingMode.None && anchor is { InheritBoneRotation: true }
+            ? "is exclusive with inherit_bone_rotation: both give the orientation of the mesh."
+            : null;
 
     /// <summary>The reason the axes source of an anchor of a mesh or particles element is refused (ADR-0396), or null.</summary>
     internal static string? GetAxesError(EffectAnchorData anchor)

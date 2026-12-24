@@ -1,3 +1,4 @@
+using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Models;
 using Microsoft.Xna.Framework;
 
@@ -503,6 +504,13 @@ public sealed class VisualEffectMeshElement : VisualEffectElement
 
     /// <summary>The clip of morph weights the mesh plays, or null to keep the shape of the model (ADR-0410).</summary>
     public VisualEffectMeshMorph? Morph { get; set; }
+
+    /// <summary>
+    /// How the mesh faces the camera of each view that draws it (ADR-0412), its +Z side towards the camera. Its scale,
+    /// <see cref="RotationDegrees"/> and its <c>rotation</c> track apply in the axes of the camera, so an angle about Z turns the
+    /// mesh in the plane of the screen. Exclusive with an anchor that inherits a rotation.
+    /// </summary>
+    public CameraFacingMode Facing { get; set; }
 }
 
 /// <summary>
