@@ -38,6 +38,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
     /// <summary>What a new emitter and a new burst hold: the value a row goes back to when it is reset.</summary>
     private static readonly ParticleEmitterDefinition Defaults = new();
     private static readonly ParticleBurst DefaultBurst = new();
+    private static readonly ParticleForce DefaultForce = new();
 
     private readonly MGWindow _window;
     private readonly ParticlePreviewViewport _particlePreview;
@@ -599,12 +600,13 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
     private static readonly (string Id, string Label) ShapeGroup = ("shape", "Shape");
     private static readonly (string Id, string Label) InitializationGroup = ("initialization", "Initialization");
     private static readonly (string Id, string Label) SimulationGroup = ("simulation", "Simulation");
+    private static readonly (string Id, string Label) ForcesGroup = ("forces", "Forces");
     private static readonly (string Id, string Label) CollisionGroup = ("collision", "Collision");
     private static readonly (string Id, string Label) SubEmittersGroup = ("subemitters", "Sub Emitters");
     private static readonly (string Id, string Label) RenderingGroup = ("rendering", "Rendering");
     private static readonly (string Id, string Label) CurvesGroup = (CurvesId, "Curves");
     private static readonly (string Id, string Label)[] EmitterGroups =
-        [EmissionGroup, ShapeGroup, InitializationGroup, SimulationGroup, CollisionGroup, SubEmittersGroup, RenderingGroup, CurvesGroup];
+        [EmissionGroup, ShapeGroup, InitializationGroup, SimulationGroup, ForcesGroup, CollisionGroup, SubEmittersGroup, RenderingGroup, CurvesGroup];
 
     private static string EmitterTitle(ParticleEmitterDefinition emitter, int index) =>
         string.IsNullOrWhiteSpace(emitter.Name) ? $"{index + 1}. Emitter {index + 1}" : $"{index + 1}. {emitter.Name}";
@@ -624,6 +626,13 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             }
 
             AddKeyPaths(path + BurstPath, "burst", emitter.Emission.Bursts.Count);
+            for (int force = 0; force < emitter.Simulation.Forces.Count; force++)
+            {
+                string forcePath = GetForcePath(index, force);
+                Selection.Add(forcePath);
+                AddKeyPaths(forcePath + "/" + ForceCurveId, "key", emitter.Simulation.Forces[force].OverLifetime?.Keys.Count ?? 0);
+            }
+
             string curvesPath = path + "/" + CurvesId;
             AddKeyPaths(curvesPath + "/flipbookcurve", "key", emitter.Renderer.Flipbook.FrameOverLifetime?.Keys.Count ?? 0);
             AddKeyPaths(curvesPath + "/sizecurve", "key", emitter.Simulation.SizeOverLifetime?.Keys.Count ?? 0);
@@ -718,6 +727,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             value => emitter.Simulation.SimulationSpace = value, Defaults.Simulation.SimulationSpace, refreshInspector: true),
             "Simulation Space", "World is required for ground collision and for sub-emitter targets.");
 
+        BuildForces(group.Group(ForcesGroup.Id, ForcesGroup.Label), emitter, emitterIndex);
         BuildCollision(group.Group(CollisionGroup.Id, CollisionGroup.Label), emitter);
         BuildSubEmitters(group.Group(SubEmittersGroup.Id, SubEmittersGroup.Label), emitter);
 
@@ -879,6 +889,98 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
                 .WithIsEnabled(() => read() != null)
                 .WithErrorMessage(() => error);
         }
+    }
+
+    private const string ForceCurveId = "overlifetime";
+
+    private static string GetForcePath(int emitterIndex, int forceIndex) => $"{EmitterPrefix}{emitterIndex}/{ForcesGroup.Id}/force{forceIndex}";
+
+    /// <summary>The forces of an emitter (ADR-0407), in the order the simulation applies them.</summary>
+    private void BuildForces(InspectorNodeBuilder group, ParticleEmitterDefinition emitter, int emitterIndex)
+    {
+        var forces = emitter.Simulation.Forces;
+        group.CustomRow("add", CreateButton("Add Force", () => ApplyChange(() => forces.Add(new ParticleForce()), "Add Force", refreshInspector: true)), spansRow: true);
+        for (int index = 0; index < forces.Count; index++)
+        {
+            int forceIndex = index;
+            ParticleForce force = forces[index];
+            var (unit, meaning) = DescribeStrength(force.Type);
+            var forceGroup = group.Group($"force{index}", $"{index + 1}. {force.Type}");
+            forceGroup.Property("type", CreateProperty("Force Type", () => force.Type, value => force.Type = value, DefaultForce.Type, refreshInspector: true), "Type",
+                "Attraction and Vortex accelerate; Orbit and Radial move the particle and leave its velocity alone.");
+            forceGroup.Property("center", CreateVector3("Force Center", () => force.Center, value => force.Center = value,
+                DefaultForce.Center, -float.MaxValue, float.MaxValue, 0.1d), "Center (m)", "In the axes of the emitter, which it follows in World space too.");
+            if (force.ReadsFrom)
+            {
+                forceGroup.Property("from", CreateProperty("Force From", () => force.From, value => force.From = value, DefaultForce.From, refreshInspector: true), "From",
+                    "Point: measured from the center. Axis: measured from the line through the center.");
+            }
+
+            if (!force.ReadsFrom || force.From == ParticleForceOrigin.Axis)
+            {
+                string error = null;
+                forceGroup.Property("axis", new InspectorProperty<Vector3>(() => force.Axis, value =>
+                        {
+                            if (value == Vector3.Zero)
+                            {
+                                error = "Axis cannot be zero.";
+                                SetStatus(error);
+                                return false;
+                            }
+
+                            error = null;
+                            ApplyChange(() => force.Axis = value, "Force Axis");
+                            return true;
+                        })
+                        .WithDefaultValue(DefaultForce.Axis)
+                        .WithMetadata(new InspectorPropertyMetadata { Step = 0.1 })
+                        .WithErrorMessage(() => error),
+                    "Axis", "The direction of the axis through the center, in the axes of the emitter. Its length is not used.");
+            }
+
+            forceGroup.Property("strengthmin", CreateFloat("Force Strength Min", () => force.Strength.Min, -float.MaxValue, float.MaxValue, 0.1f,
+                value => force.Strength = new FloatRange(value, MathF.Max(value, force.Strength.Max)), DefaultForce.Strength.Min), $"Strength Min ({unit})", meaning);
+            forceGroup.Property("strengthmax", CreateFloat("Force Strength Max", () => force.Strength.Max, -float.MaxValue, float.MaxValue, 0.1f,
+                value => force.Strength = new FloatRange(MathF.Min(value, force.Strength.Min), value), DefaultForce.Strength.Max), $"Strength Max ({unit})",
+                "Each particle draws its own strength at birth, between Min and Max.");
+            AddCurveRow(forceGroup, GetForcePath(emitterIndex, index), ForceCurveId, "Strength Over Lifetime", force.OverLifetime, value => force.OverLifetime = value);
+
+            var move = new MGStackPanel(_window, Orientation.Horizontal) { Spacing = 4 };
+            move.TryAddChild(CreateCompactButton("Move up", () => MoveForce(emitterIndex, forceIndex, -1)));
+            move.TryAddChild(CreateCompactButton("Move down", () => MoveForce(emitterIndex, forceIndex, 1)));
+            forceGroup.CustomRow("move", move, spansRow: true);
+            forceGroup.CustomRow("remove", CreateCompactButton("Remove", () => ApplyChange(() =>
+            {
+                Selection.Remove(GetForcePath(emitterIndex, 0)[..^1], forces.Count, forceIndex);
+                forces.RemoveAt(forceIndex);
+            }, "Remove Force", refreshInspector: true)), spansRow: true);
+        }
+    }
+
+    private static (string Unit, string Meaning) DescribeStrength(ParticleForceType type) => type switch
+    {
+        ParticleForceType.Vortex => ("m/s²", "Around the axis. Positive: counterclockwise seen from the tip of the axis."),
+        ParticleForceType.Orbit => ("°/s", "Around the axis. Positive: counterclockwise seen from the tip of the axis."),
+        ParticleForceType.Radial => ("m/s", "Positive: away. Negative: closer, and it stops at the center."),
+        _ => ("m/s²", "Positive: closer. Negative: away."),
+    };
+
+    internal void MoveForce(int emitterIndex, int forceIndex, int delta)
+    {
+        var forces = _particleAsset.Emitters[emitterIndex].Simulation.Forces;
+        int nextIndex = forceIndex + delta;
+        if (nextIndex < 0 || nextIndex >= forces.Count)
+        {
+            return;
+        }
+
+        ApplyChange(() =>
+        {
+            ParticleForce force = forces[forceIndex];
+            forces.RemoveAt(forceIndex);
+            forces.Insert(nextIndex, force);
+            Selection.Move(GetForcePath(emitterIndex, 0)[..^1], forceIndex, nextIndex);
+        }, "Move Force", refreshInspector: true);
     }
 
     private void BuildCollision(InspectorNodeBuilder group, ParticleEmitterDefinition emitter)

@@ -295,7 +295,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         var second = graph.Nodes[1];
         Assert.NotEqual(graph.Nodes[0].Id, second.Id);
         Assert.Equal(panel.Selection.Entries[1].Id, second.Id);
-        Assert.Equal(new[] { "Emission", "Shape", "Initialization", "Simulation", "Collision", "Sub Emitters", "Rendering", "Curves" },
+        Assert.Equal(new[] { "Emission", "Shape", "Initialization", "Simulation", "Forces", "Collision", "Sub Emitters", "Rendering", "Curves" },
             second.Rows.Select(row => row.Label));
         foreach (var row in second.Rows)
         {
@@ -935,6 +935,94 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Assert.Contains("Alpha, Additive or Subtractive", problems.Text);
         Assert.True(blend.TrySetValue(ParticleBlendMode.Additive));
         Assert.Equal("Preview not checked", problems.Text);
+    }
+
+    [Fact]
+    public void Forces_Are_Added_Edited_Ordered_And_Removed_Through_The_History()
+    {
+        var rig = Open();
+        using var panel = rig.Panel;
+        const string group = "emitters/emitter0/forces";
+        Assert.True(panel.Selection.Select(panel.Selection.GetId(group)));
+        Click(rig, CustomRow(rig, group + "/add"));
+        Assert.Equal(ParticleForceType.Attraction, Assert.Single(Forces()).Type);
+        AssertVersion(8);
+        Stack().Undo();
+        Assert.Empty(Forces());
+        AssertVersion(2);
+        Stack().Redo();
+
+        // An attraction from a point has no axis to edit; a vortex has nothing but its axis.
+        const string first = group + "/force0";
+        Assert.False(panel.Inspector!.Tree.TryFind(first + "/axis", out _));
+        Edit(first + "/from", ParticleForceOrigin.Axis);
+        Assert.True(panel.Inspector.Tree.TryFind(first + "/axis", out _));
+        Edit(first + "/type", ParticleForceType.Orbit);
+        Assert.False(panel.Inspector.Tree.TryFind(first + "/from", out _));
+        Edit(first + "/center", new Vector3(1, 2, 3));
+        Edit(first + "/axis", new Vector3(0, 0, -2));
+        Assert.False(Prop<Vector3>(rig, first + "/axis").TrySetValue(Vector3.Zero));
+        Assert.Equal(new Vector3(0, 0, -2), Forces()[0].Axis);
+        Edit(first + "/strengthmax", 90f);
+        Edit(first + "/strengthmin", -30f);
+        Assert.Equal(new FloatRange(-30f, 90f), Forces()[0].Strength);
+        // A bound that crosses the other one brings it along.
+        Edit(first + "/strengthmin", 120f);
+        Assert.Equal(FloatRange.Constant(120f), Forces()[0].Strength);
+
+        ClickCurve(first, "Fade Out");
+        Assert.Equal(0f, Forces()[0].OverLifetime.Evaluate(1f));
+        Stack().Undo();
+        Assert.Equal(1f, Forces()[0].OverLifetime.Evaluate(1f));
+        Stack().Redo();
+
+        panel.Selection.Select(panel.Selection.GetId(group));
+        Click(rig, CustomRow(rig, group + "/add"));
+        Guid orbit = panel.Selection.GetId(first);
+        Assert.True(panel.Selection.Select(orbit));
+        panel.MoveForce(0, 0, 1);
+        Assert.Equal(new[] { ParticleForceType.Attraction, ParticleForceType.Orbit }, Forces().Select(force => force.Type));
+        Assert.Equal(orbit, panel.Selection.GetId(group + "/force1"));
+        Assert.Equal(orbit, panel.Selection.SelectedId);
+        panel.MoveForce(0, 1, 1);
+        Stack().Undo();
+        Assert.Equal(new[] { ParticleForceType.Orbit, ParticleForceType.Attraction }, Forces().Select(force => force.Type));
+        Stack().Redo();
+
+        panel.Selection.Select(panel.Selection.GetId(first));
+        Click(rig, CustomRow(rig, first + "/remove"));
+        Assert.Equal(ParticleForceType.Orbit, Assert.Single(Forces()).Type);
+        Assert.Equal(orbit, panel.Selection.GetId(first));
+        AssertVersion(8);
+        Assert.True(panel.ReloadFromDisk());
+        ParticleForce saved = Assert.Single(Forces());
+        Assert.Equal((ParticleForceType.Orbit, new Vector3(1, 2, 3), new Vector3(0, 0, -2)), (saved.Type, saved.Center, saved.Axis));
+        Assert.Equal(0f, saved.OverLifetime.Evaluate(1f));
+
+        List<ParticleForce> Forces() => rig.Emitter(0).Simulation.Forces;
+
+        void Edit<T>(string row, T value)
+        {
+            T before = Prop<T>(rig, row).GetValue();
+            Assert.True(Prop<T>(rig, row).TrySetValue(value));
+            Stack().Undo();
+            Assert.Equal(before, Prop<T>(rig, row).GetValue());
+            Stack().Redo();
+            Assert.Equal(value, Prop<T>(rig, row).GetValue());
+        }
+
+        void ClickCurve(string force, string preset)
+        {
+            Assert.True(panel.Selection.Select(panel.Selection.GetId(force + "/overlifetime")));
+            Layout(rig);
+            Click(rig, Buttons(CustomRow(rig, force + "/overlifetime/editor")).Single(button => button.Content is MGTextBlock { Text: var text } && text == preset));
+        }
+
+        void AssertVersion(int version)
+        {
+            Assert.True(panel.TrySaveLoadedAsset(out string? error), error);
+            Assert.Equal(version, JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle"))).Value<int>("version"));
+        }
     }
 
     [Fact]

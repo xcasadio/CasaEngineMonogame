@@ -48,7 +48,8 @@ public sealed class ParticleForce
     /// <summary>Multiplies the strength over the life of the particle.</summary>
     public FloatCurve OverLifetime { get; set; } = FloatCurve.Constant(1f);
 
-    internal bool ReadsFrom => Type is ParticleForceType.Attraction or ParticleForceType.Radial;
+    /// <summary>Whether the type reads <see cref="From"/>; the others always act around the axis.</summary>
+    public bool ReadsFrom => Type is ParticleForceType.Attraction or ParticleForceType.Radial;
 
     /// <summary>The first configuration error of a list of forces, with the index and the type of the force, or null.</summary>
     internal static string GetConfigurationError(List<ParticleForce> forces)
