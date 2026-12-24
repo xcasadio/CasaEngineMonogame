@@ -1,4 +1,4 @@
-# ADR-0435: The editor preview tells descendants that a parent moved
+# ADR-0442: The editor preview tells descendants that a parent moved
 
 - **Status**: Proposed
 - **Date**: 2026-12-24
@@ -17,3 +17,4 @@ When the policy of the world is `UseExternalViewManagement` without `UpdatePhysi
 - Event driven: nothing per frame for what does not move, and no allocation during a drag.
 - The behaviour of a game and of a Play is unchanged.
 - A reparent and the own scale of a body are not covered.
+- Only `PhysicsBaseComponent` places bodies again. The bodies of `TileMapComponent` and `AnimatedSpriteComponent` stay where they were, as when their own entity is moved.

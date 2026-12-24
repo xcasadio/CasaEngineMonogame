@@ -3298,7 +3298,7 @@ public partial class GameEditor : Game, IObservableUpdate
             return false;
         }
 
-        // Before any document is written: none may hold the provisional content of a gesture (ADR-0434).
+        // Before any document is written: none may hold the provisional content of a gesture (ADR-0441).
         _editorHistory.CancelInteractiveEdit();
 
         SaveSelectedAnimation2dInspector();

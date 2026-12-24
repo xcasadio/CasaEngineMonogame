@@ -14,7 +14,7 @@ namespace CasaEngine.Tests.Physics;
 
 /// <summary>
 /// In the editor preview, where nothing updates the physics components, the bodies and the boxes of the descendants of a
-/// component follow every change of its transform (ADR-0435).
+/// component follow every change of its transform (ADR-0442).
 /// </summary>
 public sealed class EditorPreviewDescendantBodyTests
 {

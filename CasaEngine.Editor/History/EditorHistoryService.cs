@@ -175,10 +175,32 @@ public sealed class EditorHistoryService
         return true;
     }
 
-    /// <summary>Cancels the open edit when the pointer holds it, and leaves any other one open.</summary>
-    internal void CancelPointerGesture()
+    /// <summary>
+    /// Takes the provisional content of the open edit out of the way when the pointer holds it, before something reads the
+    /// document. Returns that edit, to be given to <see cref="SettlePointerGesture"/>, or null.
+    /// </summary>
+    internal IEditorPointerGesture SuspendPointerGesture()
     {
-        if (_interactiveEdit is IEditorPointerGesture)
+        var gesture = _interactiveEdit as IEditorPointerGesture;
+        gesture?.Suspend();
+        return gesture;
+    }
+
+    /// <summary>
+    /// Resumes a suspended gesture when nothing was done, else cancels it. Does nothing when it was cancelled meanwhile.
+    /// </summary>
+    internal void SettlePointerGesture(IEditorPointerGesture gesture, bool resume)
+    {
+        if (gesture == null || !ReferenceEquals(_interactiveEdit, gesture))
+        {
+            return;
+        }
+
+        if (resume)
+        {
+            gesture.Resume();
+        }
+        else
         {
             CancelInteractiveEdit();
         }

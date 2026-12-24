@@ -28,7 +28,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
     private readonly record struct TransformSnapshot(ITransformableObject Transformable, Vector3 Position, Quaternion Orientation, Vector3 Scale);
     private static readonly EditorHistoryContext DefaultHistoryContext = new(EditorHistoryContextKind.World, EditorPanelIds.WorldViewport);
 
-    // Open in the history from the press to the release (ADR-0434): whatever the history cancels, it gives the poses back.
+    // Open in the history from the press to the release (ADR-0441): whatever the history cancels, it gives the poses back.
     private sealed class ManipulationSession : IEditorPointerGesture
     {
         private readonly EditorViewportGizmoController _controller;
@@ -43,6 +43,13 @@ internal sealed class EditorViewportGizmoController : IDisposable
         public string Description { get; }
 
         public void Cancel() => _controller.RestoreManipulation(this);
+
+        public void Suspend() => _controller.SuspendManipulation(this);
+
+        public void Resume() => _controller.ResumeManipulation(this);
+
+        /// <summary>The poses of the drag while it is suspended.</summary>
+        public List<TransformSnapshot> SuspendedSnapshots { get; set; }
 
         public List<TransformSnapshot> InitialSnapshots { get; }
     }
@@ -512,8 +519,13 @@ internal sealed class EditorViewportGizmoController : IDisposable
 
         if (!receivesInput)
         {
-            // The view lost the pointer: it will not see the release.
-            CancelManipulation();
+            // A pointer that leaves a 2D view with the button down may come back, and the drag goes on. A release out there
+            // is not committed, so the drag is given up then.
+            if (mouseState.LeftButton == ButtonState.Released)
+            {
+                CancelManipulation();
+            }
+
             _gizmo.Gizmo.RefreshPresentation();
             _previousKeyboardState = keyboardState;
             _previousMouseState = mouseState;
@@ -1014,6 +1026,23 @@ internal sealed class EditorViewportGizmoController : IDisposable
         _leftButtonGate.Close();
         _handles.Session.Cancel();
         SynchronizeHandle();
+    }
+
+    private void SuspendManipulation(ManipulationSession session)
+    {
+        if (ReferenceEquals(_activeManipulation, session))
+        {
+            session.SuspendedSnapshots = CaptureSnapshots(session.InitialSnapshots);
+            ApplySnapshots(session.InitialSnapshots);
+        }
+    }
+
+    private void ResumeManipulation(ManipulationSession session)
+    {
+        if (ReferenceEquals(_activeManipulation, session))
+        {
+            ApplySnapshots(session.SuspendedSnapshots);
+        }
     }
 
     private void ApplySnapshots(IReadOnlyList<TransformSnapshot> snapshots)

@@ -22,12 +22,22 @@ L'éditeur SHALL remettre chaque composant à sa pose initiale, sans entrée d'h
 
 #### Scenario: Commande à distance
 
-- **WHEN** une commande à distance qui modifie arrive pendant un glisser
-- **THEN** la pose initiale revient avant que la commande lise le monde
+- **WHEN** une commande à distance non en lecture seule est acceptée pendant un glisser
+- **THEN** elle lit la pose initiale et le glisser est annulé
+
+#### Scenario: Commande à distance refusée
+
+- **WHEN** elle est refusée
+- **THEN** le glisser continue
+
+#### Scenario: Pointeur sorti d'une vue 2D
+
+- **WHEN** le pointeur sort bouton enfoncé puis revient
+- **THEN** le glisser continue ; un relâchement dehors l'annule
 
 ### Requirement: Descendants d'un objet déplacé
 
-En aperçu d'édition, les corps physiques et les boîtes des descendants SHALL suivre tout changement de transform d'un parent, sans attendre une autre écriture sur eux.
+En aperçu d'édition, les corps des composants dérivés de `PhysicsBaseComponent` et les boîtes marquées périmées des descendants SHALL suivre tout changement de transform d'un parent, sans attendre une autre écriture sur eux. Les corps de `TileMapComponent` et d'`AnimatedSpriteComponent` ne sont pas concernés.
 
 #### Scenario: Parent déplacé
 

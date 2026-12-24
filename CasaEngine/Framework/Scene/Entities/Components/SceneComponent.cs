@@ -866,7 +866,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     {
         IsBoundingBoxDirty = true;
 
-        // The editor preview updates no physics component, so what this component places is told here (ADR-0435). Nowhere
+        // The editor preview updates no physics component, so what this component places is told here (ADR-0442). Nowhere
         // else: a running world keeps its bodies up to date itself.
         if (Owner?.World?.ExecutionPolicy is { UseExternalViewManagement: true, UpdatePhysicsComponents: false })
         {

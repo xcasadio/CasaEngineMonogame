@@ -30,7 +30,7 @@ public sealed class GizmoGestureCancelGpuTests
         Suspension,
         Play,
         Save,
-        PointerLost,
+        ReleasedOutsideTheView,
         ModalWindow,
         SelectionCleared,
         CameraPilot,
@@ -92,9 +92,9 @@ public sealed class GizmoGestureCancelGpuTests
                 case Interruption.Save:
                     Assert.True(Lifecycle(scene).TrySaveAssets());
                     break;
-                case Interruption.PointerLost:
+                case Interruption.ReleasedOutsideTheView:
                     scene.ReceivesInput = false;
-                    scene.Frame();
+                    scene.Release();
                     scene.ReceivesInput = true;
                     break;
                 case Interruption.ModalWindow:
@@ -138,6 +138,78 @@ public sealed class GizmoGestureCancelGpuTests
             }
 
             Assert.False(scene.History.CanUndo);
+        });
+
+    [GpuFact]
+    public void APointerThatLeavesTheViewAndComesBack_KeepsTheDrag()
+        => Run(GizmoMode.Translate, scene =>
+        {
+            var initial = scene.ReadWorlds();
+            scene.Drag();
+            var dragged = scene.ReadWorlds();
+
+            scene.ReceivesInput = false;
+            scene.Frame();
+            scene.Frame();
+            Assert.Equal(dragged, scene.ReadWorlds());
+            Assert.True(scene.History.HasInteractiveEdit);
+
+            scene.ReceivesInput = true;
+            scene.MoveBy(20f, 0f);
+            Assert.NotEqual(dragged[0], scene.ReadWorlds()[0]);
+            scene.Release();
+
+            Assert.Equal("Move Entity", scene.History.UndoDescription);
+            Assert.True(scene.History.Undo());
+            Assert.Equal(initial, scene.ReadWorlds());
+        });
+
+    [GpuTheory]
+    [InlineData("10", GizmoParentChildGpuTests.Layout.Chain)]
+    [InlineData("012", GizmoParentChildGpuTests.Layout.Chain)]
+    [InlineData("12", GizmoParentChildGpuTests.Layout.Siblings)]
+    [InlineData("10", GizmoParentChildGpuTests.Layout.Components)]
+    public void ACancelledDragOfSeveralComponents_GivesBackEveryPose(string order, GizmoParentChildGpuTests.Layout layout)
+        => GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var scene = new DragScene(GizmoMode.Rotate, order, layout);
+            var initial = scene.ReadWorlds();
+            scene.Drag();
+            Assert.NotEqual(initial, scene.ReadWorlds());
+
+            scene.Keys = [Keys.Escape];
+            scene.Frame();
+            scene.Release();
+
+            Assert.Equal(initial, scene.ReadWorlds());
+            Assert.False(scene.History.CanUndo);
+        });
+
+    [GpuFact]
+    public void ARefusedRemoteCommand_LeavesTheDragGoing()
+        => Run(GizmoMode.Translate, scene =>
+        {
+            var initial = scene.ReadWorlds();
+            scene.Drag();
+            var dragged = scene.ReadWorlds();
+            var read = default(Matrix);
+            var registry = new EditorRemoteCommandRegistry();
+            registry.Register(new EditorRemoteCommand("test.refused", "test", null, readOnly: false, destructive: false, _ =>
+            {
+                read = scene.Top.WorldMatrixWithScale;
+                throw new EditorRemoteArgumentException("refused");
+            }));
+            var call = new EditorRemoteCall(new RemoteRequest { Id = 1, Method = "test.refused" });
+
+            new EditorRemoteDispatcher(registry).ExecuteNow(call);
+
+            Assert.NotNull(call.Completion.Result.Error);
+            Assert.Equal(initial[0], read);
+            Assert.Equal(dragged, scene.ReadWorlds());
+            scene.Release();
+            Assert.Equal("Move Entity", scene.History.UndoDescription);
+            Assert.True(scene.History.Undo());
+            Assert.Equal(initial, scene.ReadWorlds());
         });
 
     [GpuFact]
