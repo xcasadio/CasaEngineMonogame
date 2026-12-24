@@ -60,7 +60,7 @@ public static class CutsceneActionPropertyEditor
     }
 
     /// <summary>
-    /// The <c>FormatErrors</c> dictionary of the thirteen action classes that carry one, keyed by JSON key; null for the others.
+    /// The <c>FormatErrors</c> dictionary of the action classes that carry one, keyed by JSON key; null for the others.
     /// </summary>
     public static Dictionary<string, string>? GetFormatErrors(CutsceneActionData action)
     {
@@ -68,6 +68,7 @@ public static class CutsceneActionPropertyEditor
         return action switch
         {
             PlaySoundCutsceneActionData playSound => playSound.FormatErrors,
+            StopSoundCutsceneActionData stopSound => stopSound.FormatErrors,
             PlayMusicCutsceneActionData playMusic => playMusic.FormatErrors,
             FadeScreenCutsceneActionData fadeScreen => fadeScreen.FormatErrors,
             ShowSpriteCutsceneActionData showSprite => showSprite.FormatErrors,
@@ -136,6 +137,11 @@ public static class CutsceneActionPropertyEditor
                 Flag<PlaySoundCutsceneActionData>("follow", a => a.Follow, (a, v) => a.Follow = v),
                 Choice<PlaySoundCutsceneActionData, CutsceneAudioLifetime>("lifetime", a => a.Lifetime, (a, v) => a.Lifetime = v),
                 Text<PlaySoundCutsceneActionData>("name", a => a.Name, (a, v) => a.Name = v),
+            ],
+            [CutsceneActionTypes.StopSound] =
+            [
+                Text<StopSoundCutsceneActionData>("name", a => a.Name, (a, v) => a.Name = v),
+                Number<StopSoundCutsceneActionData>("fade_out_seconds", a => a.FadeOutSeconds, (a, v) => a.FadeOutSeconds = v).Within(0),
             ],
             [CutsceneActionTypes.PlayMusic] =
             [

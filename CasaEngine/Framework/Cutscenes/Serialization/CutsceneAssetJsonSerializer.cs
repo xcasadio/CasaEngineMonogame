@@ -232,6 +232,15 @@ public static class CutsceneAssetJsonSerializer
                 node["fade_out_seconds"] = stopMusicAction.FadeOutSeconds;
                 break;
 
+            case StopSoundCutsceneActionData stopSoundAction:
+                if (stopSoundAction.Name != null)
+                {
+                    node["name"] = stopSoundAction.Name;
+                }
+
+                node["fade_out_seconds"] = stopSoundAction.FadeOutSeconds;
+                break;
+
             case FadeMusicCutsceneActionData fadeMusicAction:
                 node["target_volume"] = fadeMusicAction.TargetVolume;
                 node["duration_seconds"] = fadeMusicAction.DurationSeconds;
@@ -642,6 +651,7 @@ public static class CutsceneAssetJsonSerializer
             {
                 FadeOutSeconds = node["fade_out_seconds"]?.GetSingle() ?? 0f,
             },
+            CutsceneActionTypes.StopSound => LoadStopSound(node),
             CutsceneActionTypes.FadeMusic => new FadeMusicCutsceneActionData
             {
                 TargetVolume = node["target_volume"]?.GetSingle() ?? 0f,
@@ -705,6 +715,14 @@ public static class CutsceneAssetJsonSerializer
         action.Follow = ReadBoolean(node, "follow", action.FormatErrors) ?? false;
         action.Lifetime = ReadEnum<CutsceneAudioLifetime>(node, "lifetime", action.FormatErrors) ?? CutsceneAudioLifetime.World;
         action.Name = ReadString(node, "name", action.FormatErrors);
+        return action;
+    }
+
+    private static StopSoundCutsceneActionData LoadStopSound(JObject node)
+    {
+        var action = new StopSoundCutsceneActionData();
+        action.Name = ReadString(node, "name", action.FormatErrors);
+        action.FadeOutSeconds = ReadNumber(node, "fade_out_seconds", action.FormatErrors) ?? 0f;
         return action;
     }
 

@@ -24,6 +24,7 @@ public static class CutsceneActionSummary
             AtCutsceneActionData at => $"{action.Type}  {Number(at.Seconds)} s",
             RepeatCutsceneActionData repeat => repeat.Count is 0 ? $"{action.Type}  forever" : $"{action.Type}  ×{Number(repeat.Count)}",
             PlaySoundCutsceneActionData playSound => $"{action.Type}  {ShortId(playSound.SoundAssetId)}  vol {Number(playSound.Volume)}{SoundSourceSuffix(playSound)}{LifetimeSuffix(playSound.Lifetime)}",
+            StopSoundCutsceneActionData stopSound => $"{action.Type}  {Text(stopSound.Name)}  fade out {Number(stopSound.FadeOutSeconds)} s",
                       PlayMusicCutsceneActionData playMusic => $"{action.Type}  {ShortId(playMusic.SoundAssetId)}  fade in {Number(playMusic.FadeInSeconds)} s{LifetimeSuffix(playMusic.Lifetime)}",
             StopMusicCutsceneActionData stopMusic => $"{action.Type}  fade out {Number(stopMusic.FadeOutSeconds)} s",
             FadeMusicCutsceneActionData fadeMusic => $"{action.Type}  → {Number(fadeMusic.TargetVolume)} over {Number(fadeMusic.DurationSeconds)} s",

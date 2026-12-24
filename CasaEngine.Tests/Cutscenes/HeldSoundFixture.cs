@@ -79,6 +79,8 @@ internal sealed class HeldSoundFixture
     public static PlaySoundCutsceneActionData Sound(string name = null, string entity = null)
         => new() { SoundAssetId = SoundAssetId, Name = name, EntityName = entity };
 
+    public static StopSoundCutsceneActionData Stop(string name, float seconds = 0f) => new() { Name = name, FadeOutSeconds = seconds };
+
     public static WaitCutsceneActionData Wait(float seconds) => new() { Seconds = seconds };
 
     public static CutsceneAsset Asset(params CutsceneActionData[] actions)

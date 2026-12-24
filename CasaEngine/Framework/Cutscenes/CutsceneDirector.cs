@@ -731,8 +731,8 @@ public sealed class CutsceneDirector
 
     /// <summary>
     /// Why an action cannot run on a game-driven clock (ADR-0304 P4), or null when it can: its effect follows the world's
-    /// time or the world's frames, which the director's steps do not drive. PlaySound, PlayMusic and StopMusic only start
-    /// something at a step and are allowed; FadeMusic follows the steps of the director. PlayCameraTrack is allowed: the
+    /// time or the world's frames, which the director's steps do not drive. PlaySound, StopSound, PlayMusic and StopMusic only
+    /// start something at a step and are allowed; FadeMusic follows the steps of the director. PlayCameraTrack is allowed: the
     /// director poses its track at each step (ADR-0352). StartCameraTrack is not: the track it starts outlives the cutscene.
     /// </summary>
     internal static string GetWorldTimeReason(CutsceneActionData action) => action switch
@@ -1348,6 +1348,15 @@ public sealed class CutsceneDirector
         }
 
         _heldSounds.Add(audioService, voice, name, entity);
+    }
+
+    /// <summary>Stops the held sounds of that name for a StopSound action of the play identified by <paramref name="playToken"/>.</summary>
+    internal void StopHeldSounds(string name, float fadeOutSeconds, int playToken)
+    {
+        if (playToken == _playToken && !_endRaised)
+        {
+            _heldSounds.Stop(name, fadeOutSeconds);
+        }
     }
 
     /// <summary>The number of voices the play in progress holds, the ones that fade out included.</summary>

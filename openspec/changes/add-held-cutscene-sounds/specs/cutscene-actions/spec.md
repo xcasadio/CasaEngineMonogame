@@ -82,7 +82,7 @@ Source : `CasaEngine/Framework/Cutscenes/CutsceneActionCoroutineFactory.cs`, `Ca
 
 #### Scenario: Son répété sans arrêt
 
-- **WHEN** un Repeat contient un PlaySound nommé et aucun StopSound de ce nom
+- **WHEN** un Repeat de plus d'un tour contient un PlaySound nommé et aucun StopSound de ce nom
 - **THEN** la validation produit un avertissement, et la cutscene reste valide
 
 #### Scenario: Son déjà fini

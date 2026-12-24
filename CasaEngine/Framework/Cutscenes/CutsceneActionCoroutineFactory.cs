@@ -136,6 +136,10 @@ internal static class CutsceneActionCoroutineFactory
                 GetAudioService(world, owner)?.Music.StopAll(stopMusicAction.FadeOutSeconds);
                 break;
 
+            case StopSoundCutsceneActionData stopSoundAction:
+                owner.StopHeldSounds(stopSoundAction.Name, stopSoundAction.FadeOutSeconds, playToken);
+                break;
+
             case FadeMusicCutsceneActionData fadeMusicAction:
                 AudioService fadeMusicService = GetAudioService(world, owner);
                 if (fadeMusicService != null)

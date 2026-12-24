@@ -45,7 +45,7 @@ Ce qui existe ne suffit pas :
 ```
 
 - Le nom vaut dans la lecture en cours seulement, comparé à la casse près, comme un signal. Deux directeurs qui jouent le même fichier ne se touchent pas.
-- Plusieurs voix peuvent porter le même nom : `StopSound` les arrête toutes. Un son relancé sous le même nom s'ajoute au premier, il ne le remplace pas. Un son nommé dans un `Repeat` qui ne contient pas de `StopSound` de ce nom donne donc un avertissement du validateur : s'il boucle, ses voix s'empilent.
+- Plusieurs voix peuvent porter le même nom : `StopSound` les arrête toutes. Un son relancé sous le même nom s'ajoute au premier, il ne le remplace pas. Un son nommé dans un `Repeat` de plus d'un tour qui ne contient pas de `StopSound` de ce nom donne donc un avertissement du validateur : s'il boucle, ses voix s'empilent.
 - `name` avec `"lifetime": "Game"` est refusé par le validateur : un son tenu ne survit pas à sa lecture.
 - Sans `name`, `PlaySound` se comporte et s'écrit comme avant.
 

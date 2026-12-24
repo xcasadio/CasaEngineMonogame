@@ -62,6 +62,22 @@ internal sealed class CutsceneHeldSounds
     }
 
     /// <summary>
+    /// Stops the voices of that name, with a fade. A voice that already fades out takes the new fade, from the volume reached.
+    /// </summary>
+    public void Stop(string name, float fadeOutSeconds)
+    {
+        for (int index = 0; index < _sounds.Count; index++)
+        {
+            HeldSound sound = _sounds[index];
+            if (string.Equals(sound.Name, name, StringComparison.Ordinal))
+            {
+                StopVoice(sound, fadeOutSeconds);
+                _sounds[index] = sound with { IsStopping = true };
+            }
+        }
+    }
+
+    /// <summary>
     /// Stops every voice at the end of the play. A play that completed lets the fades already asked finish; an interrupted one
     /// cuts them short.
     /// </summary>
