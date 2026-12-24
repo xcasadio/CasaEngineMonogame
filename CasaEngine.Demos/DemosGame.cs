@@ -264,6 +264,8 @@ public class DemosGame : CasaEngineGame
         AddDemo(new EntityTransformTrackDemo(), ThemeCutscenes);
         // Registered last for the same reason; the main screen shows it in its theme.
         AddDemo(new CameraShakeDemo(), ThemeCutscenes);
+        // Registered last for the same reason; the main screen shows it in its theme.
+        AddDemo(new ScreenTransitionDemo(), ThemeRendering);
 
         _mainMenuEntries = new MainMenuScreen.Entry[_demos.Count];
         for (int i = 0; i < _demos.Count; i++)

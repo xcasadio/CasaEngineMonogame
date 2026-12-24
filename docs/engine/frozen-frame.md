@@ -79,7 +79,7 @@ the `AboveUI` layer) and the release. None of this is in the engine.
 - One view: the active view. Nothing is kept for the editor, a view with a target, or a view without colour clear (`Unavailable`).
 - Two targets of the size of the view while the option is on (4.7 MiB each at 1 280 x 960); the second exists only while an image or a request does.
 - An image captured at another size than the view (a resize in the middle) is stretched to the view, point-sampled.
-- The service offers no fill colour, slices or iris: the image is drawn over the whole rectangle of the view.
+- The service draws the image over the whole rectangle of the view. Moving pieces of it is the work of [the screen transitions](screen-transitions.md).
 - Tests: the service, the planner, the registration and the overlay order run without a GPU (`CasaEngine.Tests/Rendering/FrozenFrames`); the
   pixels are checked by the demo "Frozen frame demo", which reads the back buffer in process and compares it with predictions computed from
   the colours it poses (`CASAENGINE_START_DEMO="Frozen frame demo"`, run from `CasaEngine.Demos/`).
