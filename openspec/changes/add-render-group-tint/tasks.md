@@ -14,7 +14,7 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 ## 2. Effets et cutscenes
 
 - [x] ✅ 2.1 Ajouter l'élément `group_tint` : données, lecture, écriture, version, validation, exécution (design, décision 6). Validation : aller-retour, une erreur par règle, fichier de version 10 réécrit à l'octet, arrêt, fin, boucle, effet sans ancre dessiné au pas de l'horloge du directeur, groupe absent. Build runtime et tests ciblés. Commit : `feat(effects): add the group tint element`
-- [ ] ⏳ 2.2 Ajouter l'action `TintGroup` (design, décision 7). Validation : aller-retour, validation, horloge du monde et horloge du jeu, nouvelle cible en cours de rampe, couleur seule, quantité seule, couleur changée au milieu d'une rampe de quantité qui continue, durée nulle, arrêt, échec d'une branche, lecture de remplacement. Build runtime et tests ciblés. Commit : `feat(cutscenes): add the TintGroup action`
+- [x] ✅ 2.2 Ajouter l'action `TintGroup` (design, décision 7). Validation : aller-retour, validation, horloge du monde et horloge du jeu, nouvelle cible en cours de rampe, couleur seule, quantité seule, couleur changée au milieu d'une rampe de quantité qui continue, durée nulle, arrêt, échec d'une branche, lecture de remplacement. Build runtime et tests ciblés. Commit : `feat(cutscenes): add the TintGroup action`
 
 ## 3. Éditeur
 

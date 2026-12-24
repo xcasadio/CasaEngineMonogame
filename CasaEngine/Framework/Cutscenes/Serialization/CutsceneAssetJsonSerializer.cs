@@ -540,6 +540,30 @@ public static class CutsceneAssetJsonSerializer
 
                 break;
 
+            case TintGroupCutsceneActionData tintGroupAction:
+                if (tintGroupAction.Group != null)
+                {
+                    node["group"] = tintGroupAction.Group;
+                }
+
+                if (tintGroupAction.Color is { } groupColor)
+                {
+                    node["color"] = new JArray(groupColor.X, groupColor.Y, groupColor.Z);
+                }
+
+                if (tintGroupAction.Amount is { } groupAmount)
+                {
+                    node["amount"] = groupAmount;
+                }
+
+                node["seconds"] = tintGroupAction.Seconds;
+                if (tintGroupAction.Interpolation != CutsceneRampInterpolation.Linear)
+                {
+                    node["interpolation"] = "ease";
+                }
+
+                break;
+
             case CameraShotCutsceneActionData cameraShotAction:
                 if (cameraShotAction.EntityName != null)
                 {
@@ -669,6 +693,7 @@ public static class CutsceneAssetJsonSerializer
             CutsceneActionTypes.SetVisible => LoadSetVisible(node),
             CutsceneActionTypes.FadeEntity => LoadFadeEntity(node),
             CutsceneActionTypes.CameraShot => LoadCameraShot(node),
+            CutsceneActionTypes.TintGroup => LoadTintGroup(node),
             _ => new UnknownCutsceneActionData(actionType)
         };
     }
@@ -1260,6 +1285,55 @@ public static class CutsceneAssetJsonSerializer
         action.Blend = ReadEnum<RiggedMaterialBlendMode>(node, "blend", action.FormatErrors);
         action.Layering = ReadEnum<SkinnedBlendLayering>(node, "layering", action.FormatErrors);
         return action;
+    }
+
+    private static TintGroupCutsceneActionData LoadTintGroup(JObject node)
+    {
+        var action = new TintGroupCutsceneActionData();
+        action.Group = ReadString(node, "group", action.FormatErrors);
+        action.Color = ReadColorComponents(node, "color", action.FormatErrors);
+        action.Amount = ReadNumber(node, "amount", action.FormatErrors);
+        action.Seconds = ReadNumber(node, "seconds", action.FormatErrors) ?? 0f;
+        action.Interpolation = ReadRampInterpolation(node, action.FormatErrors);
+        return action;
+    }
+
+    /// <summary>Three finite numbers, red, green and blue; anything else is a format error, a missing key reads as absent.</summary>
+    private static Vector3? ReadColorComponents(JObject node, string key, Dictionary<string, string> errors)
+    {
+        if (node[key] is not { } value)
+        {
+            return null;
+        }
+
+        if (value is JArray { Count: 3 } components
+            && TryGetFiniteNumber(components[0], out float red)
+            && TryGetFiniteNumber(components[1], out float green)
+            && TryGetFiniteNumber(components[2], out float blue))
+        {
+            return new Vector3(red, green, blue);
+        }
+
+        errors[key] = $"{key} must be [ red, green, blue ], three finite numbers, but is {value.ToString(Newtonsoft.Json.Formatting.None)}.";
+        return null;
+    }
+
+    /// <summary><c>"linear"</c> (also when the key is missing) or <c>"ease"</c>; anything else is a format error.</summary>
+    private static CutsceneRampInterpolation ReadRampInterpolation(JObject node, Dictionary<string, string> errors)
+    {
+        const string key = "interpolation";
+        if (node[key] is not { } value)
+        {
+            return CutsceneRampInterpolation.Linear;
+        }
+
+        string name = value.Type == JTokenType.String ? value.GetString() : null;
+        if (name is not ("linear" or "ease"))
+        {
+            errors[key] = $"{key} must be \"linear\" or \"ease\", but is {value.ToString(Newtonsoft.Json.Formatting.None)}.";
+        }
+
+        return name == "ease" ? CutsceneRampInterpolation.Ease : CutsceneRampInterpolation.Linear;
     }
 
     private static PlayClipCutsceneActionData LoadPlayClip(JObject node)

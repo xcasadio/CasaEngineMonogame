@@ -7,6 +7,7 @@ using CasaEngine.Framework.Scene.Cameras;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.Interpolation;
+using CasaEngine.Framework.Scene.RenderGroups;
 using CasaEngine.Framework.Scene.World;
 using CasaEngine.Framework.Scripting.Coroutines;
 using Microsoft.Xna.Framework;
@@ -54,10 +55,13 @@ public sealed class CutsceneDirector
     // and the ones PlayEffect(...) started, which do not. Kept and reused; ended effects leave it at the end of the phase.
     private readonly List<VisualEffectRuntime> _effects = [];
 
-    // The mesh and particles elements drawn on a render clock whose logic ended, kept until their last step was drawn
+    // The elements of effects, and the tints of completed plays, drawn on a render clock whose logic ended, kept until their last step was drawn
     // (ADR-0378). Not seen by EffectCount nor IsEffectPlaying; its capacity is reserved when an effect starts.
     private readonly List<EffectElementRenderState> _drawnEndedElements = [];
     private int _nextEffectId;
+
+    // The tints of render groups the play holds (ADR-0404 D7), one per group its TintGroup actions named.
+    private readonly List<CutsceneGroupTint> _groupTints = [];
     private bool _effectPhaseDone = true;
 
     public CutsceneDirector(World world)
@@ -851,6 +855,7 @@ public sealed class CutsceneDirector
 
         EndCameraShots();
         StopPlayEffects(state);
+        ReleaseGroupTints(state);
         _roleBindings.Clear();
         _playParameters.Clear();
         _rolePoses.Clear();
@@ -1238,7 +1243,8 @@ public sealed class CutsceneDirector
         for (int index = 0; index < _drawnEndedElements.Count; index++)
         {
             EffectElementRenderState element = _drawnEndedElements[index];
-            bool matches = playToken != 0 ? element.Effect.PlayToken == playToken : element.Effect.Id == effectId;
+            // The tint of a TintGroup action has no effect: only a completed play leaves one here.
+            bool matches = element.Effect != null && (playToken != 0 ? element.Effect.PlayToken == playToken : element.Effect.Id == effectId);
             if (matches)
             {
                 element.Release();
@@ -1326,6 +1332,65 @@ public sealed class CutsceneDirector
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// The tint the play <paramref name="playToken"/> gives to <paramref name="group"/>, added at its first action with
+    /// <paramref name="firstColor"/> and an amount of 0. False when that first action has no colour, or when the play is over.
+    /// </summary>
+    internal bool TryGetGroupTint(string group, Vector3? firstColor, int playToken, out CutsceneGroupTint tint)
+    {
+        tint = null;
+        if (IsPlayAborted(playToken))
+        {
+            return false;
+        }
+
+        for (int index = 0; index < _groupTints.Count; index++)
+        {
+            if (string.Equals(_groupTints[index].Group, group, StringComparison.Ordinal))
+            {
+                tint = _groupTints[index];
+                return true;
+            }
+        }
+
+        if (firstColor is not { } color)
+        {
+            return false;
+        }
+
+        RenderGroupSystem groups = _world.RuntimeSystems.RenderGroups;
+        if (!groups.HasMembers(group))
+        {
+            Logs.WriteWarning($"Cutscene '{_currentAsset?.Name}', TintGroup: no entity of the world is in the render group '{group}'.");
+        }
+
+        tint = new CutsceneGroupTint(groups, group, groups.AddTint(group, color, 0f, _renderInterpolationClock), color);
+        _groupTints.Add(tint);
+        return true;
+    }
+
+    // The tints of the play that ends. The last step of a completed play on a render clock is still to be drawn: its tints wait
+    // like the elements of its effects (ADR-0378). Those of a stopped or failed play leave at once.
+    private void ReleaseGroupTints(CutsceneRuntimeState state)
+    {
+        for (int index = 0; index < _groupTints.Count; index++)
+        {
+            RenderGroupTintHandle handle = _groupTints[index].Handle;
+            if (state == CutsceneRuntimeState.Completed && handle.Contribution.Clock is { } clock)
+            {
+                var waiting = new EffectElementRenderState(_world, clock, null, null, null, null) { GroupTint = handle };
+                waiting.MarkEnded();
+                _drawnEndedElements.Add(waiting);
+            }
+            else
+            {
+                _world.RuntimeSystems.RenderGroups.RemoveTint(handle);
+            }
+        }
+
+        _groupTints.Clear();
     }
 
     private void EndCameraShots()

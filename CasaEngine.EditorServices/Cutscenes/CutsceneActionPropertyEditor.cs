@@ -92,6 +92,7 @@ public static class CutsceneActionPropertyEditor
             FadeEntityCutsceneActionData fadeEntity => fadeEntity.FormatErrors,
             CameraShotCutsceneActionData cameraShot => cameraShot.FormatErrors,
             PlayEffectCutsceneActionData playEffect => playEffect.FormatErrors,
+            TintGroupCutsceneActionData tintGroup => tintGroup.FormatErrors,
             _ => null,
         };
     }
@@ -309,6 +310,14 @@ public static class CutsceneActionPropertyEditor
                 NullableChoice<FadeEntityCutsceneActionData, RiggedMaterialBlendMode>("blend", a => a.Blend, (a, v) => a.Blend = v),
                 NullableChoice<FadeEntityCutsceneActionData, SkinnedBlendLayering>("layering", a => a.Layering, (a, v) => a.Layering = v),
             ],
+            [CutsceneActionTypes.TintGroup] =
+            [
+                Text<TintGroupCutsceneActionData>("group", a => a.Group, (a, v) => a.Group = v),
+                NullableVector<TintGroupCutsceneActionData>("color", a => a.Color, (a, v) => a.Color = v),
+                NullableNumber<TintGroupCutsceneActionData>("amount", a => a.Amount, (a, v) => a.Amount = v).Within(0, 1),
+                Number<TintGroupCutsceneActionData>("seconds", a => a.Seconds, (a, v) => a.Seconds = v).Within(0),
+                Choice<TintGroupCutsceneActionData, CutsceneRampInterpolation>("interpolation", a => a.Interpolation, (a, v) => a.Interpolation = v).OmittedAtDefault(),
+            ],
             [CutsceneActionTypes.ExitOnInput] =
             [
                 Text<ExitOnInputCutsceneActionData>("mapping", a => a.Mapping, (a, v) => a.Mapping = v).Means(CutsceneActionPropertySemantic.ButtonsMapping),
@@ -475,6 +484,10 @@ public static class CutsceneActionPropertyEditor
     private static CutsceneActionProperty Vector<TAction>(string key, Func<TAction, Vector3> get, Action<TAction, Vector3> set)
         where TAction : CutsceneActionData
         => new(key, CutsceneActionPropertyKind.Vector3, false, typeof(Vector3), a => get((TAction)a), (a, v) => set((TAction)a, (Vector3)v!));
+
+    private static CutsceneActionProperty NullableVector<TAction>(string key, Func<TAction, Vector3?> get, Action<TAction, Vector3?> set)
+        where TAction : CutsceneActionData
+        => new(key, CutsceneActionPropertyKind.Vector3, true, typeof(Vector3), a => get((TAction)a), (a, v) => set((TAction)a, (Vector3?)v));
 
     private static CutsceneActionProperty Choice<TAction, TEnum>(string key, Func<TAction, TEnum> get, Action<TAction, TEnum> set)
         where TAction : CutsceneActionData

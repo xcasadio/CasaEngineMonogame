@@ -831,6 +831,42 @@ internal static class CutsceneActionCoroutineFactory
                     break;
                 }
 
+            case TintGroupCutsceneActionData tintGroupAction:
+                {
+                    if (!owner.TryGetGroupTint(tintGroupAction.Group, tintGroupAction.Color, playToken, out CutsceneGroupTint groupTint))
+                    {
+                        FailPlay(owner, $"TintGroup: the first action of the play on the render group '{tintGroupAction.Group}' needs a color.", playToken);
+                        yield break;
+                    }
+
+                    // From the value the play reached to the target, on the play clock, like MoveBy (ADR-0404 D7). A property a
+                    // later action takes is no longer written here; the tint itself leaves with the play.
+                    int groupOwner = groupTint.Take(tintGroupAction.Color.HasValue, tintGroupAction.Amount.HasValue);
+                    Vector3 groupFromColor = groupTint.Color;
+                    float groupFromAmount = groupTint.Amount;
+                    Vector3 groupToColor = tintGroupAction.Color ?? groupFromColor;
+                    float groupToAmount = tintGroupAction.Amount ?? groupFromAmount;
+                    double groupStart = owner.PlayElapsedSeconds;
+                    long groupStartStep = owner.PlayElapsedFrames;
+                    int groupSteps = owner.IsManualClock ? owner.StepsFor(tintGroupAction.Seconds) : 0;
+                    while (tintGroupAction.Seconds > 0f)
+                    {
+                        yield return null;
+                        float groupProgress = GestureProgress(owner, groupStart, groupStartStep, tintGroupAction.Seconds, groupSteps);
+                        if (groupProgress >= 1f)
+                        {
+                            break;
+                        }
+
+                        float weight = tintGroupAction.Interpolation == CutsceneRampInterpolation.Ease ? CameraShotBlend.EaseWeight(groupProgress) : groupProgress;
+                        groupTint.Write(groupOwner, Vector3.Lerp(groupFromColor, groupToColor, weight), groupFromAmount + ((groupToAmount - groupFromAmount) * weight));
+                    }
+
+                    // The exact target, never what an interpolation lands on.
+                    groupTint.Write(groupOwner, groupToColor, groupToAmount);
+                    break;
+                }
+
             case SetVisibleCutsceneActionData setVisibleAction:
                 {
                     // ADR-0346: instantaneous. Visibility only affects rendering (ADR-0256), so the entity goes on updating.

@@ -157,6 +157,7 @@ public sealed class CutsceneActionCatalogTests
             ["SetVisible"] = "SetVisible  (none) → ?",
             ["FadeEntity"] = "FadeEntity  (none) → ? over 0 s",
             ["PlayEffect"] = "PlayEffect  (none)",
+            ["TintGroup"] = "TintGroup  (none) over 0 s",
         };
 
         foreach (string type in AllTypes)
@@ -188,6 +189,9 @@ public sealed class CutsceneActionCatalogTests
         Assert.Equal(
             "TintSprite  orb → #FF0000 over 1 s",
             CutsceneActionSummary.Describe(new TintSpriteCutsceneActionData { EntityName = "orb", Color = new Color(255, 0, 0, 255), Duration = 1 }));
+        Assert.Equal(
+            "TintGroup  scenery → (0, 0.5, 0)  amount 0.75 over 2 s",
+            CutsceneActionSummary.Describe(new TintGroupCutsceneActionData { Group = "scenery", Color = new Vector3(0f, 0.5f, 0f), Amount = 0.75f, Seconds = 2 }));
         Assert.Equal("ShowSprite  orb (spark)", CutsceneActionSummary.Describe(new ShowSpriteCutsceneActionData { EntityName = "orb", Sprite = "spark" }));
 
         var exit = new ExitOnInputCutsceneActionData { Mapping = "pad", NextCutscene = "loop" };
