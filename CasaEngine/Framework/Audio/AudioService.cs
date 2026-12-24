@@ -1057,8 +1057,9 @@ public sealed class AudioService : IDisposable
     /// <summary>Starts a voice created but not started yet.</summary>
     public void StartVoice(AudioVoiceHandle voice)
     {
-        if (TryGetEntry(voice, out _))
+        if (TryGetEntry(voice, out var entry))
         {
+            entry.IsPausedByCaller = false;
             _backend.Start(voice);
         }
     }
@@ -1083,20 +1084,65 @@ public sealed class AudioService : IDisposable
 
     public bool IsAlive(AudioVoiceHandle voice) => TryGetEntry(voice, out _);
 
+    /// <summary>Pauses a voice where it is, until <see cref="Resume"/>. A stale handle is ignored.</summary>
     public void Pause(AudioVoiceHandle voice)
     {
-        if (TryGetEntry(voice, out _))
+        if (TryGetEntry(voice, out var entry))
         {
             _backend.Pause(voice);
+            entry.IsPausedByCaller = _backend.GetState(voice) == AudioVoiceState.Paused;
         }
     }
 
+    /// <summary>
+    /// Resumes a paused voice where it was, even while <see cref="PauseAllExceptBus"/> pauses the others. A voice its owner holds in pause (<see cref="SetHeldByOwner"/>) stays silent until the
+    /// owner lets it go. A stale handle is ignored.
+    /// </summary>
     public void Resume(AudioVoiceHandle voice)
     {
-        if (TryGetEntry(voice, out _))
+        if (TryGetEntry(voice, out var entry))
         {
-            _backend.Resume(voice);
+            entry.IsPausedByCaller = false;
+            if (!entry.IsHeldByOwner)
+            {
+                _backend.Resume(voice);
+            }
         }
+    }
+
+    /// <summary>
+    /// Holds a voice in pause for what owns it, or lets it go (ADR-0419): the cutscene whose time is stopped, say. This reason
+    /// is kept apart from <see cref="Pause"/> and from <see cref="PauseAllExceptBus"/>: a voice let go plays again only when
+    /// neither of them pauses it, whatever the order they came in. Meant to be called again at each frame with the state of the
+    /// moment: a call that changes nothing costs nothing, and one that the backend could not take is made again by the next.
+    /// </summary>
+    internal void SetHeldByOwner(AudioVoiceHandle voice, bool isHeld)
+    {
+        if (!TryGetEntry(voice, out var entry))
+        {
+            return;
+        }
+
+        if (isHeld)
+        {
+            entry.IsHeldByOwner = true;
+            _backend.Pause(voice);
+            return;
+        }
+
+        if (!entry.IsHeldByOwner)
+        {
+            return;
+        }
+
+        if (entry.IsPausedBySystem || entry.IsPausedByCaller)
+        {
+            entry.IsHeldByOwner = false;
+            return;
+        }
+
+        _backend.Resume(voice);
+        entry.IsHeldByOwner = _backend.GetState(voice) == AudioVoiceState.Paused;
     }
 
     /// <summary>
@@ -1563,7 +1609,7 @@ public sealed class AudioService : IDisposable
     /// <summary>
     /// Pauses every voice except those routed to <paramref name="preservedBusName"/>, remembering
     /// which ones were paused so <see cref="ResumeAllExceptBus"/> does not resume a voice the game
-    /// had paused on its own.
+    /// had paused on its own. A voice its owner already holds in pause is remembered too: it stays silent until both let it go.
     /// </summary>
     public void PauseAllExceptBus(string preservedBusName)
     {
@@ -1575,7 +1621,7 @@ public sealed class AudioService : IDisposable
                 continue;
             }
 
-            if (_backend.GetState(entry.Handle) != AudioVoiceState.Playing)
+            if (_backend.GetState(entry.Handle) != AudioVoiceState.Playing && !entry.IsHeldByOwner)
             {
                 continue;
             }
@@ -1585,7 +1631,10 @@ public sealed class AudioService : IDisposable
         }
     }
 
-    /// <summary>Resumes only the voices paused by <see cref="PauseAllExceptBus"/>.</summary>
+    /// <summary>
+    /// Resumes only the voices paused by <see cref="PauseAllExceptBus"/>, except the ones the game paused with <see cref="Pause"/>
+    /// or that their owner holds in pause.
+    /// </summary>
     public void ResumeAllExceptBus(string preservedBusName)
     {
         for (var i = 0; i < _voices.Count; i++)
@@ -1596,8 +1645,11 @@ public sealed class AudioService : IDisposable
                 continue;
             }
 
-            _backend.Resume(entry.Handle);
             entry.IsPausedBySystem = false;
+            if (!entry.IsHeldByOwner && !entry.IsPausedByCaller)
+            {
+                _backend.Resume(entry.Handle);
+            }
         }
     }
 
@@ -2584,7 +2636,11 @@ public sealed class AudioService : IDisposable
 
         public float StereoLeftGain;
         public float StereoRightGain;
+
+        /// <summary>The three reasons a voice is silent, kept apart: the service (<see cref="PauseAllExceptBus"/>), a call to <see cref="AudioService.Pause"/>, and its owner (<see cref="SetHeldByOwner"/>).</summary>
         public bool IsPausedBySystem;
+        public bool IsPausedByCaller;
+        public bool IsHeldByOwner;
 
         public bool IsFading;
         public float FadeStartVolume;
@@ -2668,6 +2724,8 @@ public sealed class AudioService : IDisposable
             StereoLeftGain = 0f;
             StereoRightGain = 0f;
             IsPausedBySystem = false;
+            IsPausedByCaller = false;
+            IsHeldByOwner = false;
             IsFading = false;
             FadeStartVolume = 0f;
             FadeTargetVolume = 0f;

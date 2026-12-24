@@ -13,6 +13,9 @@ public sealed class WorldRuntimeSystems
     private readonly List<RenderInterpolationClock> _renderInterpolationClocks = [];
     private int _walkDepth;
 
+    /// <summary>True when the time scale of the last update was zero: the held sounds of the plays on the time of the world are paused (ADR-0419).</summary>
+    internal bool IsTimeStopped { get; private set; }
+
     public WorldRuntimeSystems(World world)
     {
         _world = world;
@@ -178,6 +181,8 @@ public sealed class WorldRuntimeSystems
 
     public void Update(FrameTime frameTime)
     {
+        // Before the coroutines, so that a sound one of them starts in this update is already held.
+        IsTimeStopped = frameTime.TimeScale == 0f;
 
         // Coroutines issue the motion requests that CharacterMotion consumes, so they must run
         // first: in the reverse order a request issued on frame N only takes effect on frame N+1.
@@ -234,6 +239,24 @@ public sealed class WorldRuntimeSystems
                 extra.AdvanceEffects(frameTime.DeltaTime);
                 extra.RefreshHeldSounds();
             }
+            else if (!extra.IsReleased)
+            {
+                // Its own Step follows its sounds, but a world that wakes lets them go without waiting for it.
+                extra.RefreshHeldSoundPause();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Gives the held sounds of every director the pause of the moment (ADR-0419), for a world that falls asleep and is not
+    /// updated any more. A world that wakes does it at the end of its next update, which knows the time scale.
+    /// </summary>
+    internal void RefreshHeldSoundPauses()
+    {
+        CutsceneDirector.RefreshHeldSoundPause();
+        for (int index = 0; index < _extraCutsceneDirectors.Count; index++)
+        {
+            _extraCutsceneDirectors[index].RefreshHeldSoundPause();
         }
     }
 

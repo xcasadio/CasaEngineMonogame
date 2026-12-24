@@ -1348,6 +1348,24 @@ public sealed class CutsceneDirector
         }
 
         _heldSounds.Add(audioService, voice, name, entity);
+
+        // A sound that starts while the time of the play is stopped waits for it, at its first sample.
+        audioService.SetHeldByOwner(voice, IsTimeStopped);
+    }
+
+    /// <summary>
+    /// True while the held sounds are silent (ADR-0419): the world sleeps, or the play follows the time of the world and that
+    /// time is stopped. A held game-driven clock looks like a slow one, so the game pauses the audio service itself.
+    /// </summary>
+    private bool IsTimeStopped => _world.IsAsleep || (!IsManualClock && _world.RuntimeSystems.IsTimeStopped);
+
+    /// <summary>Gives the held sounds the pause of the moment, computed again and not deduced from a change.</summary>
+    internal void RefreshHeldSoundPause()
+    {
+        if (_heldSounds.Count > 0)
+        {
+            _heldSounds.SetPaused(IsTimeStopped);
+        }
     }
 
     /// <summary>Stops the held sounds of that name for a StopSound action of the play identified by <paramref name="playToken"/>.</summary>
@@ -1367,7 +1385,11 @@ public sealed class CutsceneDirector
     /// director the world advances at the end of the update of the world, by <c>WorldRuntimeSystems.PoseCameraShots</c>.
     /// Allocates nothing.
     /// </summary>
-    internal void RefreshHeldSounds() => _heldSounds.Refresh();
+    internal void RefreshHeldSounds()
+    {
+        _heldSounds.Refresh();
+        RefreshHeldSoundPause();
+    }
 
     private void EndCameraShots()
     {

@@ -35,6 +35,18 @@ internal sealed class CutsceneHeldSounds
     }
 
     /// <summary>
+    /// Holds every voice in pause, or lets them go. A state, not a change: the director gives the one of the moment again and
+    /// again, and a voice something else pauses stays silent (<see cref="AudioService.SetHeldByOwner"/>).
+    /// </summary>
+    public void SetPaused(bool isPaused)
+    {
+        for (int index = 0; index < _sounds.Count; index++)
+        {
+            _sounds[index].AudioService.SetHeldByOwner(_sounds[index].Voice, isPaused);
+        }
+    }
+
+    /// <summary>
     /// Forgets the voices that ended and stops the ones whose entity left the world. The director calls it at each step or
     /// update, so that a short sound a <c>Repeat</c> starts again and again does not grow the list.
     /// </summary>
