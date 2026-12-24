@@ -179,7 +179,7 @@ public class StaticSpriteCollisionLifecycleTests
     }
 
     /// <summary>A kinetic body overlapping the sprite's volumes, on an entity of the rig's world.</summary>
-    private static CollisionComponent AddOverlappingBody(Rig rig)
+    private static CollisionComponent AddOverlappingBody(Rig rig, Microsoft.Xna.Framework.Vector3? position = null)
     {
         var target = new CollisionComponent();
         target.PhysicsDefinition.PhysicsType = PhysicsType.Kinetic;
@@ -188,7 +188,7 @@ public class StaticSpriteCollisionLifecycleTests
         var entity = new Entity { Name = "Target" };
         var root = new TestSceneComponent();
         entity.RootComponent = root;
-        root.LocalTransform.Position = new Microsoft.Xna.Framework.Vector3(0.5f, 0f, 0f);
+        root.LocalTransform.Position = position ?? new Microsoft.Xna.Framework.Vector3(0.5f, 0f, 0f);
         root.AddChildComponent(target);
         EditorWorldEditingService.AddEntityReference(rig.World, new EntityReference { AssetId = Guid.Empty, Entity = entity });
         return target;
@@ -304,6 +304,61 @@ public class StaticSpriteCollisionLifecycleTests
         Assert.Equal(expected.Min.Y, bounds.Min.Y, 3);
         Assert.Equal(expected.Max.X, bounds.Max.X, 3);
         Assert.Equal(expected.Max.Y, bounds.Max.Y, 3);
+    }
+
+    [Fact]
+    public void AnAngleChangingInPlay_KeepsTheContactsOfTheSprite()
+    {
+        var assets = new SpriteAssets();
+        assets.Data.CollisionShapes.RemoveAt(1);
+        var volume = assets.Data.CollisionShapes[0];
+        volume.Shape = new ShapeRectangle(10f, 4f);
+        volume.LocalPosition = new Microsoft.Xna.Framework.Vector2(2f, 3f);
+        using var rig = new Rig(assets);
+        var sprite = EnterTurnedSprite(rig, assets, 0f, 2f, 1f);
+        var proxy = new HitRecorder();
+        SetProperty(sprite.Owner, nameof(Entity.GameplayProxy), proxy);
+        // A box on the centre of the volume, which the turn does not move.
+        AddOverlappingBody(rig, sprite.LocalPosition + new Microsoft.Xna.Framework.Vector3(14f, -5f, 0f));
+        rig.Physics.Update(1f / 30f);
+        rig.Physics.Update(1f / 30f);
+        Assert.Equal(1, proxy.Hits);
+        var body = GetBody(rig, sprite).Item1;
+
+        for (var frame = 1; frame <= 10; frame++)
+        {
+            volume.Rotation = frame * 5f;
+            sprite.Update(0f);
+            rig.Physics.Update(1f / 30f);
+        }
+
+        Assert.Equal(1, proxy.Hits);
+        Assert.Equal(0, proxy.HitsEnded);
+        Assert.Same(body, GetBody(rig, sprite).Item1);
+    }
+
+    [Fact]
+    public void AnAngleChangingSlowly_DoesNotLetTheSizeDrift()
+    {
+        var assets = new SpriteAssets();
+        assets.Data.CollisionShapes.RemoveAt(1);
+        var volume = assets.Data.CollisionShapes[0];
+        volume.Shape = new ShapeRectangle(10f, 4f);
+        volume.LocalPosition = new Microsoft.Xna.Framework.Vector2(2f, 3f);
+        using var rig = new Rig(assets);
+        var sprite = EnterTurnedSprite(rig, assets, 0f, 1.1f, 1f);
+
+        for (var step = 1; step <= 1800; step++)
+        {
+            volume.Rotation = step * 0.05f;
+            sprite.Update(0f);
+        }
+
+        // A quarter turn: the 10 units run down, where the scale is 1. The step brings the bounds to the last pose.
+        rig.Physics.Update(1f / 30f);
+        var (_, bounds) = GetBody(rig, sprite);
+        Assert.Equal(10f, bounds.Max.Y - bounds.Min.Y, 2);
+        Assert.Equal(4.4f, bounds.Max.X - bounds.Min.X, 2);
     }
 
     private static StaticSpriteComponent EnterTurnedSprite(Rig rig, SpriteAssets assets, float spriteDegrees, float scaleX,
