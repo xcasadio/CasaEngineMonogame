@@ -8,7 +8,8 @@ and written back unchanged. The effects are:
 - TextureFlow.vfx: two panels whose texture flows by an uv_offset track, at a constant speed then faster and faster;
 - MorphShapes.vfx: a shape that changes and holds, a waving grid, and a crystal that bursts while its colours change, from
   glTF files with morph targets that this script writes too;
-- CameraFrame.vfx: halos and a disc turned to the camera of each view, and a veil, an emblem and sparks in its frame.
+- CameraFrame.vfx: halos and a disc turned to the camera of each view, and a veil, an emblem and sparks in its frame;
+- AnchorPath.vfx: a dart in an arc, a swaying orb, a charge between two hands and a comet that ends on a group.
 """
 
 import argparse
@@ -546,6 +547,59 @@ def camera_frame(project):
     ])
 
 
+def dart(radius, length, sides):
+    """A cone whose tip is at the front of a model, along -Z, closed by a flat tail. V goes from the tip to the tail."""
+    front, back = -0.65 * length, 0.35 * length
+    slope = math.atan2(radius, length)
+    vertices, triangles = [], []
+    for side in range(sides):
+        a, b = 2 * math.pi * side / sides, 2 * math.pi * (side + 1) / sides
+        start = len(vertices)
+        for angle, z, reach, v in (((a + b) / 2, front, 0, 0), (a, back, radius, 1), (b, back, radius, 1)):
+            normal = (math.cos(angle) * math.cos(slope), math.sin(angle) * math.cos(slope), -math.sin(slope))
+            vertices.append(((reach * math.cos(angle), reach * math.sin(angle), z), normal, (0.5, v)))
+        triangles.append((start, start + 2, start + 1))
+        start = len(vertices)
+        for x, y in ((0, 0), (math.cos(b), math.sin(b)), (math.cos(a), math.sin(a))):
+            vertices.append(((radius * x, radius * y, back), (0, 0, 1), (0.5, 1)))
+        triangles.append((start, start + 2, start + 1))
+    return vertices, triangles
+
+
+def anchor_path(project):
+    halo = halo_model(project)
+    gradient = png(4, 32, lambda x, y: (255, 230, 120, 255) if y < 10 else (200, 60 + 2 * y, 50, 255))
+    bolt = project.model("dart", project.texture("dart", gradient), *dart(0.09, 0.6, 12))
+    comet = particle(project, "AnchorPathComet", 411, 60, 0.5, (0.0, 0.15), 0.14, 0.05, "World", (120, 255, 170),
+                     SOFT_PARTICLE_TEXTURE)
+
+    def hand(side):
+        return dict(target="$actor", bone=f"mixamorig:{side}Hand")
+
+    def before(role):
+        return dict(target=f"${role}", offset=vec(0, 1, 0))
+
+    group = ["$first", "$second", "$third"]
+    project.effect("AnchorPath", 4.0, [
+        # A shot in an arc: it points up at the start, along the ground at the top, down at the arrival.
+        dict(type="mesh", name="Arcing dart", end_seconds=1.2, model=bolt, anchor=hand("Left"), end_anchor=before("first"),
+             path=dict(orient="along", arc=dict(up=1.2))),
+        # Three metres a second, a sway that is nil at both ends, then held at the arrival.
+        dict(type="mesh", name="Swaying orb", start_seconds=0.4, end_seconds=2.6, model=halo, blend="additive",
+             anchor=hand("Right"), end_anchor=before("second"),
+             path=dict(speed=3.0, wave=dict(side=0.35, up=0.15, frequency_hz=2.0, taper=True)), facing="camera_plane",
+             tracks=dict(color=track((0, [0.4, 0.7, 1.0])), scale=track((0, 0.5)))),
+        # One key at a half: midway between the two hands, whatever the body does.
+        dict(type="mesh", name="Charge between the hands", model=halo, blend="additive", anchor=hand("Left"),
+             end_anchor=hand("Right"), facing="camera_plane",
+             tracks=dict(color=track((0, [1.0, 0.6, 0.3])), scale=track((0, 0.0), (1.5, 0.45)), path_progress=track((0, 0.5)))),
+        # Toward the centre of the three roots; the element ends at its arrival and its particles finish their life.
+        dict(type="particles", name="Comet to the group", start_seconds=1.6, particle=comet,
+             anchor=dict(target="$actor", offset=vec(0, 2.2, 0)), end_anchor=dict(targets=group, offset=vec(0, 0.3, 0)),
+             path=dict(speed=4.0, at_arrival="end", arc=dict(side=1.0, up=0.5))),
+    ])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("project", type=Path)
@@ -554,6 +608,7 @@ def main():
     texture_flow(project)
     morph_shapes(project)
     camera_frame(project)
+    anchor_path(project)
     project.save()
 
 

@@ -606,6 +606,36 @@
       "name": "CameraFrame",
       "file_name": "Effects\\CameraFrame.vfx",
       "asset_type": "vfx"
+    },
+    {
+      "id": "0e038367-b0ea-5b56-b368-310dbac2f9c3",
+      "name": "effect-elements-dart-image",
+      "file_name": "Textures\\EffectElements\\dart.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "ac1057fa-b81c-54ac-a077-9892f29d7579",
+      "name": "effect-elements-dart",
+      "file_name": "Textures\\EffectElements\\dart.texture",
+      "asset_type": "texture"
+    },
+    {
+      "id": "54bb06a8-c24a-5487-a090-256c24da1df1",
+      "name": "effect-elements-dart",
+      "file_name": "Models\\EffectElements\\dart.staticModel",
+      "asset_type": "staticmodel"
+    },
+    {
+      "id": "6ac920d7-3e77-53fe-83c9-d544a4709605",
+      "name": "AnchorPathComet",
+      "file_name": "Particles\\AnchorPathComet.particle",
+      "asset_type": "particle"
+    },
+    {
+      "id": "6149df19-22ee-56ca-89ed-bad813b743ed",
+      "name": "AnchorPath",
+      "file_name": "Effects\\AnchorPath.vfx",
+      "asset_type": "vfx"
     }
   ]
 }

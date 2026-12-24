@@ -63,7 +63,8 @@ namespace CasaEngine.Demos.Demos;
 /// texture stretched along it, and an alpha ribbon whose colour fades with the age of its samples. The clock runs at 15 steps per
 /// second, or at CASAENGINE_VFX_TRAIL_STEPS_PER_SECOND (15 or 30), for the effect and for the clip director that drives the run.
 /// CASAENGINE_VFX_SAMPLE_EFFECT names another catalogued effect of the same project to play in its place on the same running
-/// body (its <c>$actor</c>); the log then gives the position and the scale of each element at each step.
+/// body (its <c>$actor</c>); the log then gives the position and the scale of each element at each step. AnchorPath (ADR-0411) also
+/// gets three posts in front of the body, its <c>$first</c>, <c>$second</c> and <c>$third</c>.
 /// <para/>
 /// For any sample, CASAENGINE_EFFECT_DEMO_CAMERA (six numbers, invariant culture, separated by commas or spaces: eye x, y, z,
 /// then target x, y, z) places the camera instead of the framing of the sample. CASAENGINE_EFFECT_DEMO_SPLIT=1 adds a second view
@@ -100,6 +101,7 @@ public sealed class EffectAssetDemo : Demo
     private const string TrailStepsVariable = "CASAENGINE_VFX_TRAIL_STEPS_PER_SECOND";
     private const string TrailClip = "Soldier_Run";
     private const string TrailEffectName = "HandTrail";
+    private const string PathEffectName = "AnchorPath";
     private const string SampleEffectVariable = "CASAENGINE_VFX_SAMPLE_EFFECT";
     private const string CameraVariable = "CASAENGINE_EFFECT_DEMO_CAMERA";
     private const string SplitVariable = "CASAENGINE_EFFECT_DEMO_SPLIT";
@@ -129,6 +131,8 @@ public sealed class EffectAssetDemo : Demo
     private static readonly Vector3 ImpactPosition = new(4.2f, 1.2f, 0f);
     private static readonly Vector3 CameraEye = new(0f, 2.6f, 12.5f);
     private static readonly Vector3 CameraFocus = new(0f, 1.2f, 0f);
+    private static readonly (string Role, Vector3 Position)[] PathPosts =
+        [("first", new(1.4f, 0f, -2.8f)), ("second", new(-1.4f, 0f, -2.8f)), ("third", new(0f, 0f, -3.7f))];
     private static readonly string[] DissolveVariantNames = ["DissolveOpaque", "DissolveAlpha", "DissolveAdditive"];
     // The camera looks along +Z, so +X is on the left of the screen: opaque on the left, alpha in the centre, additive on the right.
     private static readonly float[] DissolveVariantX = [2.2f, 0f, -2.2f];
@@ -145,6 +149,7 @@ public sealed class EffectAssetDemo : Demo
     private SkinnedMeshComponent _character;
     private SkinnedMeshComponent _child;
     private Entity _characterEntity;
+    private readonly Dictionary<string, Entity> _trailRoles = [];
     private Entity _cameraEntity;
     private PerspectiveCameraComponent _splitCamera;
     private VisualEffectAsset _fadeEffect;
@@ -262,6 +267,20 @@ public sealed class EffectAssetDemo : Demo
             string sampleEffect = Environment.GetEnvironmentVariable(SampleEffectVariable);
             _trailEffectName = string.IsNullOrWhiteSpace(sampleEffect) ? TrailEffectName : sampleEffect.Trim();
             _trailEffect = LoadSample(Path.GetFullPath(trailSample), _trailEffectName, "AnchorPoseRig");
+            _trailRoles["actor"] = _characterEntity;
+            if (_trailEffectName == PathEffectName)
+            {
+                foreach ((string role, Vector3 position) in PathPosts)
+                {
+                    var model = new StaticModelComponent { StaticModel = StaticModel.CreateFromPrimitive(new BoxPrimitive(0.3f, 0.6f, 0.3f)) };
+                    model.StaticModel.Meshes[0].Initialize(game.GraphicsDevice);
+                    model.StaticModel.Meshes[0].Material = new LitDiffuseMaterial { DiffuseColor = new Color(120, 126, 150) };
+                    model.LocalPosition = position;
+                    _trailRoles[role] = new Entity { Name = $"PathPost {role}", RootComponent = model };
+                    _world.AddEntity(_trailRoles[role]);
+                }
+            }
+
             _stepsPerSecond = Environment.GetEnvironmentVariable(TrailStepsVariable) == "30" ? 30 : StepsPerSecond;
             _trailClipDirector = _world.RuntimeSystems.CreateCutsceneDirector(_stepsPerSecond, sampleClipAnchorPoses: true);
         }
@@ -638,6 +657,7 @@ public sealed class EffectAssetDemo : Demo
         _renderClockEffect = null;
         _trailEffect = null;
         _trailEffectName = TrailEffectName;
+        _trailRoles.Clear();
         _dissolveEffect = null;
         _dissolveSoldiers = null;
         _dissolveMeshes = null;
@@ -1148,7 +1168,7 @@ public sealed class EffectAssetDemo : Demo
             run.Actions.Add(new WaitCutsceneActionData { Seconds = (float)_trailEffect.DurationSeconds + 1f });
             _trailClipDirector.Play(new CutsceneAsset { Name = "Trail clip", RootAction = run });
             _trailClipDirector.Step();
-            if (_director.PlayEffect(_trailEffect, roles: new Dictionary<string, Entity> { ["actor"] = _characterEntity }) <= 0)
+            if (_director.PlayEffect(_trailEffect, roles: _trailRoles) <= 0)
             {
                 throw new InvalidOperationException($"Cannot play {_trailEffect.Name}: {_director.LastEffectFailure}");
             }

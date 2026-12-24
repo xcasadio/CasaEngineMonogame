@@ -15,7 +15,7 @@
 
 ## 3. Sample et documentation
 
-- [ ] ⏳ 3.1 Ajouter `AnchorPath.vfx` : projectile en cloche orienté, orbe ondulante, charge entre deux mains, arrivée sur un groupe. Validation : captures ; 🧪 jusqu'à la recette.
+- [ ] 🧪 3.1 Ajouter `AnchorPath.vfx` : projectile en cloche orienté, orbe ondulante, charge entre deux mains, arrivée sur un groupe. Validation : captures ; 🧪 jusqu'à la recette. **Fait :** Fichiers écrits par `Tools/generate-effect-element-samples.py`. Données relues à l'identique (50 tests), aperçu prêt et chaque élément montré (5 tests graphiques) le 2026-12-24, captures par la démo elle-même. Reste la recette de l'auteur
 - [ ] ⏳ 3.2 Mettre à jour la documentation et le suivi. Validation : contrôles de `Tools/check-docs.sh`, `openspec validate --strict`.
 
 ## 4. Intégration du chantier
