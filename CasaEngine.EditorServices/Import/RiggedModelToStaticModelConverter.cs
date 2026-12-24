@@ -64,6 +64,7 @@ internal static class RiggedModelToStaticModelConverter
         }
 
         var root = riggedModel.RootNodeOfTree;
+        var drawnNodes = new Dictionary<RiggedModel.RiggedModelNode, List<StaticModelNode>>();
         if (root != null)
         {
             var usedSlotNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -73,17 +74,18 @@ internal static class RiggedModelToStaticModelConverter
                 var staticRoot = new StaticModelNode { Name = StaticRootName };
                 foreach (var child in root.Children)
                 {
-                    staticRoot.Children.Add(BuildNode(child, model, sourceMeshByNode, engineMeshIndicesBySourceMesh, importedMaterials, usedSlotNames));
+                    staticRoot.Children.Add(BuildNode(child, model, sourceMeshByNode, engineMeshIndicesBySourceMesh, importedMaterials, usedSlotNames, drawnNodes));
                 }
 
                 model.RootNode = staticRoot;
             }
             else
             {
-                model.RootNode = BuildNode(root, model, sourceMeshByNode, engineMeshIndicesBySourceMesh, importedMaterials, usedSlotNames);
+                model.RootNode = BuildNode(root, model, sourceMeshByNode, engineMeshIndicesBySourceMesh, importedMaterials, usedSlotNames, drawnNodes);
             }
         }
 
+        AddMorphClips(riggedModel, model, drawnNodes, modelFilePath);
         StaticModelMaterialSlots.EnsureMetadata(model);
 
         var materialList = importedMaterials.Values.OrderBy(material => material.MaterialIndex).ToList();
@@ -387,6 +389,9 @@ internal static class RiggedModelToStaticModelConverter
             modelMesh.SetColors(colors);
         }
 
+        // The vertices are those of the source, in the same order: so are the indices of the targets.
+        modelMesh.SetMorphTargets(source.MorphTargets.ToArray());
+
         if (importedMaterials.TryGetValue(modelMesh.MaterialIndex, out var material))
         {
             modelMesh.DiffuseTextureFilePath = material.DiffuseTextureFilePath;
@@ -424,7 +429,8 @@ internal static class RiggedModelToStaticModelConverter
         IReadOnlyDictionary<RiggedModel.RiggedModelNode, int> sourceMeshByNode,
         IReadOnlyDictionary<int, List<int>> engineMeshIndicesBySourceMesh,
         IReadOnlyDictionary<int, StaticModelImportedMaterial> importedMaterials,
-        HashSet<string> usedSlotNames)
+        HashSet<string> usedSlotNames,
+        Dictionary<RiggedModel.RiggedModelNode, List<StaticModelNode>> drawnNodes)
     {
         var node = new StaticModelNode
         {
@@ -438,23 +444,85 @@ internal static class RiggedModelToStaticModelConverter
             && engineMeshIndicesBySourceMesh.TryGetValue(sourceMeshIndex, out var meshIndices)
             && meshIndices.Count > 0)
         {
+            StaticMorphWeights restWeights = StaticMorphWeights.FromDense(source.MorphWeights);
+            var drawn = new List<StaticModelNode> { node };
+            drawnNodes.Add(source, drawn);
             node.MeshIndex = meshIndices[0];
+            node.MorphWeights = restWeights;
             ApplyReadableMeshName(model, node.MeshIndex, node.Name, usedSlotNames, importedMaterials, 0);
 
             for (int i = 1; i < meshIndices.Count; i++)
             {
                 int meshIndex = meshIndices[i];
                 string slotName = ApplyReadableMeshName(model, meshIndex, node.Name, usedSlotNames, importedMaterials, i);
-                node.Children.Add(new StaticModelNode { Name = slotName, MeshIndex = meshIndex });
+                var primitiveNode = new StaticModelNode { Name = slotName, MeshIndex = meshIndex, MorphWeights = restWeights };
+                node.Children.Add(primitiveNode);
+                drawn.Add(primitiveNode);
             }
         }
 
         foreach (var child in source.Children)
         {
-            node.Children.Add(BuildNode(child, model, sourceMeshByNode, engineMeshIndicesBySourceMesh, importedMaterials, usedSlotNames));
+            node.Children.Add(BuildNode(child, model, sourceMeshByNode, engineMeshIndicesBySourceMesh, importedMaterials, usedSlotNames, drawnNodes));
         }
 
         return node;
+    }
+
+    // ------------------------------------------------------------------
+    //  Morph clips (ADR-0410)
+    // ------------------------------------------------------------------
+
+    // A glTF node is one static node a primitive, and all of them follow the weights of the node: one channel names them all.
+    private static void AddMorphClips(
+        RiggedModel riggedModel,
+        StaticModel model,
+        IReadOnlyDictionary<RiggedModel.RiggedModelNode, List<StaticModelNode>> drawnNodes,
+        string modelFilePath)
+    {
+        if (riggedModel.MorphWeightClips.Count == 0)
+        {
+            return;
+        }
+
+        var paths = StaticModelNodePaths.Build(model.RootNode).ToDictionary(entry => entry.Node, entry => entry.Path);
+        var usedNames = new HashSet<string>(StringComparer.Ordinal);
+        for (int index = 0; index < riggedModel.MorphWeightClips.Count; index++)
+        {
+            RiggedMorphWeightClip source = riggedModel.MorphWeightClips[index];
+            var channels = new List<StaticMorphChannel>();
+            foreach (RiggedMorphWeightChannel channel in source.Channels)
+            {
+                if (drawnNodes.TryGetValue(channel.Node, out var nodes))
+                {
+                    channels.Add(new StaticMorphChannel(
+                        nodes.ConvertAll(node => paths[node]), channel.Interpolation, KeepIncreasingKeys(channel, source.Name, modelFilePath)));
+                }
+            }
+
+            // An effect names the clip it plays: every clip has a name, and its own.
+            string name = string.IsNullOrWhiteSpace(source.Name) ? $"clip{index + 1}" : source.Name;
+            model.MorphClips.Add(new StaticMorphClip(MakeUnique(name, usedNames), source.DurationSeconds, channels));
+        }
+    }
+
+    private static StaticMorphKey[] KeepIncreasingKeys(RiggedMorphWeightChannel channel, string clipName, string modelFilePath)
+    {
+        var keys = new List<StaticMorphKey>(channel.Keys.Length);
+        foreach (StaticMorphKey key in channel.Keys)
+        {
+            if (keys.Count == 0 || key.Time > keys[^1].Time)
+            {
+                keys.Add(key);
+            }
+        }
+
+        if (keys.Count != channel.Keys.Length)
+        {
+            Logs.WriteWarning($"Static model import of '{modelFilePath}': the weights of node '{channel.Node.Name}' in animation '{clipName}' have {channel.Keys.Length - keys.Count} key(s) that do not come after the key before them; they are left out.");
+        }
+
+        return keys.ToArray();
     }
 
     // ------------------------------------------------------------------
