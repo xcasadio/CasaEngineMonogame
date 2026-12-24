@@ -2,6 +2,7 @@
 using CasaEngine.Framework.Rendering.Models;
 
 using CasaEngine.Framework.Rendering;
+using CasaEngine.Framework.Rendering.Captures;
 using CasaEngine.Framework.Rendering.Draw;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Rendering.Shadows;
@@ -11,10 +12,15 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace CasaEngine.Framework.Application.Components;
 
-public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushableRenderer
+public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushableRenderer, IIsolatedSubmissions
 {
-    private readonly List<MeshInfo> _meshInfos = new();
-    private readonly List<MeshInfo> _backgroundMeshes = new();
+    private List<MeshInfo> _meshInfos = new();
+    private List<MeshInfo> _backgroundMeshes = new();
+
+    // The pending submissions while an off-screen capture draws (ADR-0413); empty lists otherwise.
+    private List<MeshInfo> _asideMeshInfos = new();
+    private List<MeshInfo> _asideBackgroundMeshes = new();
+    private bool _submissionsIsolated;
     private BackgroundMeshPass _backgroundPass;
     private readonly RenderSubmissionOrder _submissionOrder;
     internal ViewTransparentQueue ViewTransparentQueue { get; set; }
@@ -403,6 +409,32 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
         _meshInfos.Clear();
         _backgroundMeshes.Clear();
         _renderItems.Clear();
+    }
+
+    /// <inheritdoc/>
+    void IIsolatedSubmissions.BeginIsolatedSubmissions()
+    {
+        if (_submissionsIsolated)
+        {
+            throw new InvalidOperationException("The submissions of this renderer are already isolated.");
+        }
+
+        _submissionsIsolated = true;
+        SwapAsideSubmissions();
+    }
+
+    /// <inheritdoc/>
+    void IIsolatedSubmissions.EndIsolatedSubmissions()
+    {
+        ClearSubmissions();
+        SwapAsideSubmissions();
+        _submissionsIsolated = false;
+    }
+
+    private void SwapAsideSubmissions()
+    {
+        (_meshInfos, _asideMeshInfos) = (_asideMeshInfos, _meshInfos);
+        (_backgroundMeshes, _asideBackgroundMeshes) = (_asideBackgroundMeshes, _backgroundMeshes);
     }
 
     internal void CollectBackground(BackgroundMeshPass pass, in RenderFrame frame)
