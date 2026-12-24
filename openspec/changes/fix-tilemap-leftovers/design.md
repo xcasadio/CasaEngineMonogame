@@ -11,9 +11,9 @@ Voir `proposal.md`. `TileMapComponent` a un chemin aligné et un chemin par la m
 ## Risks / Trade-offs
 
 - Une carte en miroir est aussi visible de dos.
-- Une carte vue par la tranche hors écran (au sol, 90 degrés autour de X) a une boîte plate : comportement gardé, question à l'auteur.
+- Une carte vue par la tranche hors écran (au sol, 90 degrés autour de X) a une boîte plate : comportement gardé, confirmé par l'auteur le 2026-12-24.
 
 ## Open Questions
 
-- Rotation propre d'un volume rectangle (`Collision2d.Rotation`) : rien dans le dépôt ne l'applique, ni pivot ni sens ne sont définis. Cette partie de la tâche 3 attend l'auteur.
-- Carte vue par la tranche hors écran : que doit montrer la surface ?
+- Répondu par l'auteur le 2026-12-24 : la rotation propre d'un volume rectangle (`Collision2d.Rotation`) pivote au centre, dans un chantier séparé ; son sens reste à préciser.
+- Répondu par l'auteur le 2026-12-24 : une carte vue par la tranche hors écran reste inchangée.

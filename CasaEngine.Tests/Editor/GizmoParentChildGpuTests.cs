@@ -184,7 +184,7 @@ public sealed class GizmoParentChildGpuTests
         }
     }
 
-    private sealed class Scene : IDisposable
+    internal sealed class Scene : IDisposable
     {
         private readonly RenderTargetSurface _surface;
         private readonly EditorViewportCameraController _navigation = new();
@@ -270,6 +270,23 @@ public sealed class GizmoParentChildGpuTests
 
         public EditorHistoryService History => EditorHistoryService.Current;
 
+        public EditorViewportGizmoController Controller => _controller;
+
+        public SceneComponent Top => _roots[0];
+
+        public int SelectionCount => ((TransformGizmoComponent)typeof(EditorViewportGizmoController)
+            .GetField("_gizmo", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(_controller)!).CurrentSelection.Count;
+
+        /// <summary>The keys and the routing of the next frames.</summary>
+        public Keys[] Keys { get; set; } = [];
+
+        public bool ReceivesInput { get; set; } = true;
+
+        public bool IsKeyboardFocused { get; set; } = true;
+
+        /// <summary>Moves the pointer on from where it is, in ten frames.</summary>
+        public void MoveBy(float x, float y) => MoveTo(_pointer + new Vector2(x, y));
+
         public EditorHistoryContext HistoryContext { get; } = new(EditorHistoryContextKind.World, "gizmo-parent-child-gpu-tests");
 
         public (Vector3 P, Quaternion O, Vector3 S)[] ReadLocals()
@@ -334,21 +351,21 @@ public sealed class GizmoParentChildGpuTests
             }
         }
 
-        private void Frame()
+        public void Frame()
         {
             var mouse = new MouseState(
                 (int)MathF.Round(_pointer.X), (int)MathF.Round(_pointer.Y), 0,
                 _isLeftDown ? ButtonState.Pressed : ButtonState.Released, ButtonState.Released, ButtonState.Released,
                 ButtonState.Released, ButtonState.Released);
             var input = new ViewInputContext(
-                ViewId.Empty, 0, new KeyboardState(), mouse, new Rectangle(0, 0, Width, Height), mouse.Position, mouse.Position, 0, 0,
+                ViewId.Empty, 0, new KeyboardState(Keys), mouse, new Rectangle(0, 0, Width, Height), mouse.Position, mouse.Position, 0, 0,
                 InputRoutingState.Empty);
 
             _controller.Deactivate();
             var navigation = _navigation.Update(
-                _frameTime, _orbit, _camera, input, receivesInput: true, isKeyboardFocused: true, allowFreeCameraMovement: true,
+                _frameTime, _orbit, _camera, input, ReceivesInput, IsKeyboardFocused, allowFreeCameraMovement: true,
                 canHandleKeyboardInput: true, _ => { }, () => { }, _controller.IsHoveringHandle);
-            _controller.Update(_frameTime, input, receivesInput: true, isKeyboardFocused: true, _camera, _surface, _world, navigation);
+            _controller.Update(_frameTime, input, ReceivesInput, IsKeyboardFocused, _camera, _surface, _world, navigation);
             _controller.Synchronize(_camera, _surface, _world);
         }
 
