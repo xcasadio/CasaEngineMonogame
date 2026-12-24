@@ -29,6 +29,7 @@ public sealed class EditorPluginReloadCoordinatorTests : IDisposable
     private readonly AssetContentManager _assets;
     private string _source = PluginTestProject.ReportingPlugin("Reloaded");
     private bool _buildFails;
+    private Exception _buildError;
     private int _builds;
 
     public EditorPluginReloadCoordinatorTests()
@@ -80,6 +81,27 @@ public sealed class EditorPluginReloadCoordinatorTests : IDisposable
 
         Assert.Equal(new[] { "build" }, _project.Events);
         Assert.Equal(LoadedPluginState.Loaded, Assert.Single(_manager.Plugins).State);
+    }
+
+    [Theory]
+    [InlineData(typeof(IOException))]
+    [InlineData(typeof(UnauthorizedAccessException))]
+    [InlineData(typeof(InvalidOperationException))]
+    public void ABuildThatCannotRun_IsReported_AndNothingIsReleased(Type exceptionType)
+    {
+        Reload();
+        _project.Events.Clear();
+        _buildError = (Exception)Activator.CreateInstance(exceptionType, "the disk is full");
+        string refusal = null;
+
+        Assert.False(Reload(message => refusal = message));
+
+        Assert.Contains("the disk is full", refusal);
+        Assert.Equal(new[] { "build" }, _project.Events);
+        Assert.Equal(LoadedPluginState.Loaded, Assert.Single(_manager.Plugins).State);
+
+        _buildError = null;
+        Assert.True(Reload());
     }
 
     [Fact]
@@ -247,6 +269,11 @@ public sealed class EditorPluginReloadCoordinatorTests : IDisposable
     private ScriptBuildResult Build(string csprojPath, string outputFolder, string assemblyFileName)
     {
         _project.Events.Add("build");
+        if (_buildError != null)
+        {
+            throw _buildError;
+        }
+
         if (_buildFails)
         {
             return new ScriptBuildResult { Success = false, BuildDirectory = outputFolder, Errors = new[] { "error on purpose" } };

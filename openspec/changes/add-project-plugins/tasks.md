@@ -290,10 +290,11 @@ Relecture de `ac43ebc09` par le coordinateur : neuf constats, vérifiés dans le
   - Fichiers : `CasaEngine.Editor/Extensibility/ReloadedWorldKeeper.cs`, `CasaEngine.Editor/GameEditor*.cs`, tests.
   - Validation : tests ciblés ; parcours dans l'éditeur.
   - Commit : `fix(editor): keep the editor open when a world cannot be opened`
-- [ ] ⏳ 7.10 Montrer un message quand la compilation des plugins ne peut pas être lancée (seconde revue, point C).
+- [x] ✅ 7.10 Montrer un message quand la compilation des plugins ne peut pas être lancée (seconde revue, point C).
   - Fichiers : `CasaEngine.EditorServices/Plugins/EditorPluginReloadCoordinator.cs`, tests.
   - Validation : tests ciblés.
   - Commit : `fix(plugins): report a build that cannot run`
+  > Validation (2026-12-24) : `IOException`, `UnauthorizedAccessException` et `InvalidOperationException` levées avant l'échange des plugins deviennent un message, et rien n'est libéré : le monde et ses modifications restent en place. Test neuf au niveau du coordinateur du rechargement, trois cas (échec avant la correction non observé). Tests `CasaEngine.Tests.Plugins` et cycle de vie 193/193 ; jeu, éditeur et tests compilent sans erreur.
 - [ ] ⏳ 7.11 Cinq rechargements de suite dans l'éditeur, avec le panneau, l'inspecteur et le composant en service ; un de plus après un clic sur la liste d'une énumération du plugin. Relever la mémoire et si l'ancien code est libéré.
   - Dépendances : 7.8 ; la version finale de MGUI, donnée par le coordinateur.
   - Validation : parcours dans l'éditeur.

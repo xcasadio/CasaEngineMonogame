@@ -65,9 +65,19 @@ public sealed class EditorPluginReloadCoordinator
             return Refuse($"Save or undo first: {string.Join(", ", unsaved)}.");
         }
 
-        var modules = EditorPluginBuildService.FindModules(settings, projectPath);
-        EditorPluginBuildService.EnsureEnginePathProps(modules, AppContext.BaseDirectory);
-        var build = _buildService.Build(modules, projectPath);
+        PluginBuildResult build;
+        try
+        {
+            var modules = EditorPluginBuildService.FindModules(settings, projectPath);
+            EditorPluginBuildService.EnsureEnginePathProps(modules, AppContext.BaseDirectory);
+            build = _buildService.Build(modules, projectPath);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            // The build could not even run: a full disk, a folder held by another program.
+            return Refuse(exception.Message);
+        }
+
         if (!build.Success)
         {
             return false;
