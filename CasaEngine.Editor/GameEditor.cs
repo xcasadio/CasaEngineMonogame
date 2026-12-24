@@ -3257,7 +3257,16 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             Logs.WriteWarning("A game mode could not be saved: the world stays modified.");
         }
-        Logs.WriteInfo($"Project saved: {EditorProjectSession.CurrentProjectFilePath}");
+        var report = ModifiedDocuments.DescribeProjectSave(EditorProjectSession.CurrentProjectFilePath, GetModifiedDocumentTitles());
+        if (report.Complete)
+        {
+            Logs.WriteInfo(report.Message);
+        }
+        else
+        {
+            Logs.WriteWarning(report.Message);
+        }
+
         return gameModesSaved;
     }
 

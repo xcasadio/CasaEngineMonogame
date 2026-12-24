@@ -25,7 +25,10 @@ Ajoutées avec l'accord de l'auteur le 2026-12-23, après la fusion de `fix/edit
   - Non corrigés (chemin gardé) : mixeur audio (`AudioMixerDocument.RelativePath` figé), écran d'UI (écrit le XAML chargé après sa question). Les éditeurs de tilemap et d'animation clip n'ont pas cette écriture.
   - Échec avant correctif (2026-12-24) : 3 tests de `SpriteAssetInspectorPanelTests` rouges. Après : 2193/2193 sur `CasaEngine.Tests.Editor.`, `*AssetInspectorPanel*` et `*DocumentPanel*`, hors `Graphics`. Les neuf autres panneaux n'ont pas de test propre à ce défaut.
   - 🧪 À la main : modifier un sprite, le supprimer, en créer un du même nom, annuler, Ctrl+S.
-- [ ] ⏳ 5. Message « Project saved ». Commit : `fix(editor): log project saved only when everything was saved`.
+- [ ] 🧪 5. Message « Project saved ». Commit : `fix(editor): log project saved only when everything was saved`.
+  - Fichiers : `ModifiedDocuments.cs` (`DescribeProjectSave`), `GameEditor.cs` (`SaveCurrentProjectCore`). Le résultat de `SaveCurrentProject` et de `project.save` ne change pas.
+  - Échec avant correctif (2026-12-24) : `DescribeProjectSave_WithADocumentLeftModified_…` rouge avec la fonction rendant l'ancien message. Après : 2547/2547 sur `Editor.`, `ScreenEditor.` et `UIScreen*`, hors `Graphics`.
+  - 🧪 À la main : un `.xaml` en lecture seule, écran modifié, Ctrl+S : l'avertissement le nomme, sans « Project saved ».
 
 ## Points ouverts
 

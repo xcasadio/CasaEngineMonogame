@@ -195,14 +195,14 @@ Ctrl+S and File > Save run the same code (`GameEditor.RequestSaveProject`, which
 
 - Refused during Play: the Logs panel gets "Play mode is active: stop the play session before saving the project." and nothing is written.
 - Without a loaded project: "No project is currently loaded."
-- Otherwise, in this order: the active Animation2D and cutscene documents, then every document that has unsaved changes (screens, materials, textures, static models, sprites, sounds, particles, audio mixers, Animation2D, cutscenes, entity assets), then the game modes edited from the world inspector, then the world and the project file, then the asset catalog. The log ends with "Project saved: <project file>".
+- Otherwise, in this order: the active Animation2D and cutscene documents, then every document that has unsaved changes (screens, materials, textures, static models, sprites, sounds, particles, audio mixers, Animation2D, cutscenes, entity assets), then the game modes edited from the world inspector, then the world and the project file, then the asset catalog. The log ends with "Project saved: <project file>" when nothing is left modified, and otherwise with the warning "Project only partly saved, still modified: <Kind: title, …> (<project file>)".
 - If a game mode cannot be saved, the world stays modified and the log says "A game mode could not be saved: the world stays modified."
 - Observed in the editor, through the remote command `project.save`, which calls the same method: on the copy of the sample, after one entity was added, `AssetInfos.json`, `DrawOrderWorld.world` and the project file `SpriteDrawOrderSample.json` were rewritten, `editor.status` went from `unsaved_changes: true` to `false`, and the log got "Project saved: <project file>". The layout file was not written by the save.
 
 What the user must know about failures:
 
 - A write error on the world or the project file, or a world that has no file name, shows a message with the error and leaves the editor open; the world stays modified (`GameEditor.TryPersistWorld`). Not tried in the running editor.
-- The line "Project saved" is written even when one document failed to save (D1).
+- When a document could not be saved, the line "Project saved" is not written: the warning "Project only partly saved, still modified: <Kind: title, …> (<project file>)" names what is left (`ModifiedDocuments.DescribeProjectSave`). Not tried in the running editor.
 
 ### Unsaved changes and the questions
 
@@ -245,7 +245,7 @@ The per-user preferences are written by the shell, not by the project: `%APPDATA
 
 Defects of [the review](../audits/retrodoc-review-editor-shell.md) that touch the gestures above:
 
-- **D1** "Project saved" is written even when a document failed. A write error during Save or Save Layout shows a message naming the file and leaves the editor open (the world stays modified after Save). Not tried here.
+- **D1** (fixed) "Project saved" was written even when a document failed. A write error during Save or Save Layout shows a message naming the file and leaves the editor open (the world stays modified after Save). Not tried here.
 - **D3** An Animation2D document keeps its history after it is closed.
 - **D6** The shell finds its panels only in the docked tree: the titles of floating and hidden documents are not updated and a second tab can be docked.
 - **D7** A reloaded layout shows "Panel unavailable" for seven kinds of documents.
