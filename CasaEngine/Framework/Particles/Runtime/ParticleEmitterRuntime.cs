@@ -744,12 +744,13 @@ public sealed class ParticleEmitterRuntime
 
     private void SimulateStep(int stepsPerSecond)
     {
+        _modules.BeginStep(WorldMatrix, WorldEmissionRotation);
         int aliveIndex = 0;
         while (aliveIndex < _aliveCount)
         {
             int particleIndex = _aliveParticleIndices[aliveIndex];
             ref Particle particle = ref Particles[particleIndex];
-            bool alive = _modules.UpdateStep(ref particle, stepsPerSecond, ref _random, out var contact);
+            bool alive = _modules.UpdateStep(ref particle, stepsPerSecond, ref _random, out var contact, particleIndex);
             if (CapturedEvents is { } captured)
             {
                 CaptureSimulationEvents(captured, particle.Position, alive, contact);
@@ -797,6 +798,7 @@ public sealed class ParticleEmitterRuntime
     {
         ref Particle particle = ref Particles[particleIndex];
         _modules.Initialize(WorldMatrix, WorldEmissionRotation, WorldInitialVelocityRotation, ref _random, ref particle);
+        _modules.DrawParallelState(particleIndex, ref _random);
         if (_stepsPerSecond > 0)
         {
             particle.LifeSteps = StepsForLifetime(particle.Lifetime, _stepsPerSecond);
@@ -809,6 +811,7 @@ public sealed class ParticleEmitterRuntime
 
     private void SimulateParticles(float elapsedSeconds)
     {
+        _modules.BeginStep(WorldMatrix, WorldEmissionRotation);
         int aliveIndex = 0;
         while (aliveIndex < _aliveCount)
         {
@@ -823,7 +826,7 @@ public sealed class ParticleEmitterRuntime
     private bool SimulateParticle(int particleIndex, float elapsedSeconds)
     {
         ref Particle particle = ref Particles[particleIndex];
-        bool alive = _modules.Update(ref particle, elapsedSeconds, ref _random, out var contact);
+        bool alive = _modules.Update(ref particle, elapsedSeconds, ref _random, out var contact, particleIndex);
         if (CapturedEvents is { } captured)
         {
             CaptureSimulationEvents(captured, particle.Position, alive, contact);

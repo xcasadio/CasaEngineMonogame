@@ -11,18 +11,37 @@ internal interface IParticleEmitterInitializeModule
 
 internal interface IParticleEmitterUpdateModule
 {
-    bool Update(ref Particle particle, float elapsedSeconds, ref ParticleRandom random, out ParticleGroundContact contact);
+    /// <param name="particleIndex">The slot of the particle in its emitter, for the state kept beside it.</param>
+    bool Update(ref Particle particle, float elapsedSeconds, ref ParticleRandom random, out ParticleGroundContact contact, int particleIndex = 0);
 }
 
 internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterInitializeModule, IParticleEmitterUpdateModule
 {
     private readonly ParticleEmitterDefinition _definition;
+    private readonly ParticleForceField _forces;
 
     public FixedParticleEmitterRuntimeModules(ParticleEmitterDefinition definition)
     {
         ArgumentNullException.ThrowIfNull(definition);
         _definition = definition;
+        if (definition.Simulation.Forces.Count > 0)
+        {
+            _forces = new ParticleForceField(definition.Simulation.Forces, definition.MaxParticles);
+        }
     }
+
+    /// <summary>Places what a step reads from the matrix of the emitter; called once before the particles of the step.</summary>
+    internal void BeginStep(Matrix worldMatrix, Quaternion? worldEmissionRotation)
+    {
+        if (_forces != null && _definition.Simulation.SimulationSpace == ParticleSimulationSpace.World)
+        {
+            _forces.Place(worldMatrix, worldEmissionRotation);
+        }
+    }
+
+    /// <summary>Draws what is kept beside a particle, after every draw of <c>Initialize</c>, so that the older draws do not move.</summary>
+    internal void DrawParallelState(int particleIndex, ref ParticleRandom random)
+        => _forces?.Draw(particleIndex, ref random);
 
     public void Initialize(Matrix worldMatrix, ref ParticleRandom random, ref Particle particle)
         => Initialize(worldMatrix, null, ref random, ref particle);
@@ -128,7 +147,7 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
     /// Turns <paramref name="value"/> by the rotation part of <paramref name="matrix"/>: each row of its upper 3x3 block is
     /// normalized, which removes the scale (a row that has no length is left as the identity row).
     /// </summary>
-    private static Vector3 RotateWithoutScale(Vector3 value, Matrix matrix)
+    internal static Vector3 RotateWithoutScale(Vector3 value, Matrix matrix)
     {
         Vector3 right = NormalizeOrFallback(new Vector3(matrix.M11, matrix.M12, matrix.M13), Vector3.UnitX);
         Vector3 up = NormalizeOrFallback(new Vector3(matrix.M21, matrix.M22, matrix.M23), Vector3.UnitY);
@@ -136,9 +155,10 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
         return right * value.X + up * value.Y + backward * value.Z;
     }
 
-    public bool Update(ref Particle particle, float elapsedSeconds, ref ParticleRandom random, out ParticleGroundContact contact)
+    public bool Update(ref Particle particle, float elapsedSeconds, ref ParticleRandom random, out ParticleGroundContact contact, int particleIndex = 0)
     {
         contact = default;
+        float previousAge = particle.Age;
         particle.Age += elapsedSeconds;
         if (particle.Age >= particle.Lifetime)
         {
@@ -146,7 +166,7 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
         }
 
         float normalizedLifetime = MathHelper.Clamp(particle.Age / particle.Lifetime, 0.0f, 1.0f);
-        if (!Integrate(ref particle, elapsedSeconds, normalizedLifetime, ref random, out contact))
+        if (!Integrate(ref particle, particleIndex, elapsedSeconds, previousAge / particle.Lifetime, normalizedLifetime, ref random, out contact))
         {
             return false;
         }
@@ -159,7 +179,7 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
     /// life are whole numbers of steps (<c>round(life * stepsPerSecond)</c>, at least 1), so it lives for exactly
     /// <see cref="Particle.LifeSteps"/> steps; its flipbook frame is <c>floor(ageSteps * fps / stepsPerSecond)</c>.
     /// </summary>
-    public bool UpdateStep(ref Particle particle, int stepsPerSecond, ref ParticleRandom random, out ParticleGroundContact contact)
+    public bool UpdateStep(ref Particle particle, int stepsPerSecond, ref ParticleRandom random, out ParticleGroundContact contact, int particleIndex = 0)
     {
         contact = default;
         if (particle.LifeSteps <= 0)
@@ -175,7 +195,7 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
 
         particle.Age = (float)(particle.AgeSteps / (double)stepsPerSecond);
         float normalizedLifetime = (float)particle.AgeSteps / particle.LifeSteps;
-        if (!Integrate(ref particle, 1.0f / stepsPerSecond, normalizedLifetime, ref random, out contact))
+        if (!Integrate(ref particle, particleIndex, 1.0f / stepsPerSecond, (particle.AgeSteps - 1f) / particle.LifeSteps, normalizedLifetime, ref random, out contact))
         {
             return false;
         }
@@ -183,10 +203,15 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
         return true;
     }
 
-    private bool Integrate(ref Particle particle, float elapsedSeconds, float normalizedLifetime,
-        ref ParticleRandom random, out ParticleGroundContact contact)
+    private bool Integrate(ref Particle particle, int particleIndex, float elapsedSeconds, float previousNormalizedLifetime,
+        float normalizedLifetime, ref ParticleRandom random, out ParticleGroundContact contact)
     {
         Vector3 acceleration = _definition.Simulation.Gravity * _definition.Simulation.GravityScale;
+        if (_forces is { HasAccelerations: true })
+        {
+            acceleration += _forces.GetAcceleration(particleIndex, particle.Position, previousNormalizedLifetime, normalizedLifetime);
+        }
+
         Vector3 velocityBeforeForces = particle.Velocity;
         particle.Velocity += acceleration * elapsedSeconds;
 
@@ -206,6 +231,11 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
             acceleration, drag, velocityBeforeForces, ref random, out contact))
         {
             return false;
+        }
+
+        if (_forces is { HasMotions: true })
+        {
+            particle.Position = _forces.Move(particleIndex, particle.Position, elapsedSeconds, previousNormalizedLifetime, normalizedLifetime);
         }
 
         // After the move, so a particle born with a velocity v moves by v on its first step and by v * exp(-k * dt) on the next.

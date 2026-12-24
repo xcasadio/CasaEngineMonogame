@@ -1,0 +1,153 @@
+using CasaEngine.Framework.Particles.Authoring;
+using Microsoft.Xna.Framework;
+
+namespace CasaEngine.Framework.Particles.Runtime;
+
+/// <summary>
+/// The forces of one emitter at run time (ADR-0407): the strengths drawn for each particle, and the centre and axis of each
+/// force in the space of the simulation. Allocates only when it is built.
+/// </summary>
+internal sealed class ParticleForceField
+{
+    /// <summary>Closer than this to the centre or the axis (world units), a particle has no direction to them: the force does nothing.</summary>
+    private const float MinimumDistance = 1e-6f;
+
+    private readonly struct Placed(ParticleForce force)
+    {
+        public readonly ParticleForceType Type = force.Type;
+        public readonly bool FromAxis = !force.ReadsFrom || force.From == ParticleForceOrigin.Axis;
+        public readonly FloatRange Strength = force.Strength;
+        public readonly FloatCurve OverLifetime = force.OverLifetime;
+        public readonly Vector3 LocalCenter = force.Center;
+        public readonly Vector3 LocalAxis = Vector3.Normalize(force.Axis);
+    }
+
+    private readonly Placed[] _forces;
+    private readonly Vector3[] _centers;
+    private readonly Vector3[] _axes;
+    private readonly float[] _strengths;
+
+    /// <summary>True when a force changes the velocity (attraction, vortex).</summary>
+    public bool HasAccelerations { get; }
+
+    /// <summary>True when a force moves the particles without changing their velocity (orbit, radial).</summary>
+    public bool HasMotions { get; }
+
+    public ParticleForceField(List<ParticleForce> forces, int capacity)
+    {
+        _forces = new Placed[forces.Count];
+        _centers = new Vector3[forces.Count];
+        _axes = new Vector3[forces.Count];
+        _strengths = new float[forces.Count * capacity];
+        for (int index = 0; index < _forces.Length; index++)
+        {
+            _forces[index] = new Placed(forces[index]);
+            _centers[index] = _forces[index].LocalCenter;
+            _axes[index] = _forces[index].LocalAxis;
+            bool accelerates = _forces[index].Type is ParticleForceType.Attraction or ParticleForceType.Vortex;
+            HasAccelerations |= accelerates;
+            HasMotions |= !accelerates;
+        }
+    }
+
+    /// <summary>
+    /// Places the forces of a world-space emitter for the coming step. The axes turn with the emission: by
+    /// <paramref name="emissionRotation"/> when there is one, otherwise by the matrix without its scale.
+    /// </summary>
+    public void Place(Matrix worldMatrix, Quaternion? emissionRotation)
+    {
+        for (int index = 0; index < _forces.Length; index++)
+        {
+            ref readonly Placed force = ref _forces[index];
+            _centers[index] = Vector3.Transform(force.LocalCenter, worldMatrix);
+            _axes[index] = Vector3.Normalize(emissionRotation is { } rotation
+                ? Vector3.Transform(force.LocalAxis, rotation)
+                : FixedParticleEmitterRuntimeModules.RotateWithoutScale(force.LocalAxis, worldMatrix));
+        }
+    }
+
+    /// <summary>Draws the strengths of a particle that is born; a range of one value draws nothing.</summary>
+    public void Draw(int particleIndex, ref ParticleRandom random)
+    {
+        int first = particleIndex * _forces.Length;
+        for (int index = 0; index < _forces.Length; index++)
+        {
+            FloatRange strength = _forces[index].Strength;
+            _strengths[first + index] = strength.IsConstant ? strength.Min : strength.Sample(ref random);
+        }
+    }
+
+    /// <summary>The acceleration of the attractions and the vortices at a position, over a part of the life of the particle.</summary>
+    public Vector3 GetAcceleration(int particleIndex, Vector3 position, float fromLife, float toLife)
+    {
+        Vector3 acceleration = Vector3.Zero;
+        for (int index = 0; index < _forces.Length; index++)
+        {
+            ref readonly Placed force = ref _forces[index];
+            if (force.Type is not (ParticleForceType.Attraction or ParticleForceType.Vortex))
+            {
+                continue;
+            }
+
+            Vector3 offset = GetOffset(index, position);
+            float distance = offset.Length();
+            if (distance > MinimumDistance)
+            {
+                Vector3 direction = force.Type == ParticleForceType.Attraction ? -offset : Vector3.Cross(_axes[index], offset);
+                acceleration += direction * (GetStrength(particleIndex, index, fromLife, toLife) / distance);
+            }
+        }
+
+        return acceleration;
+    }
+
+    /// <summary>
+    /// The position after the orbits and the radials of a step. The angle and the distance are the strength times the length of the
+    /// step times the exact mean of the curve, so they do not depend on the number of steps.
+    /// </summary>
+    public Vector3 Move(int particleIndex, Vector3 position, float seconds, float fromLife, float toLife)
+    {
+        for (int index = 0; index < _forces.Length; index++)
+        {
+            ref readonly Placed force = ref _forces[index];
+            if (force.Type is not (ParticleForceType.Orbit or ParticleForceType.Radial))
+            {
+                continue;
+            }
+
+            Vector3 offset = GetOffset(index, position);
+            float distance = offset.Length();
+            if (distance <= MinimumDistance)
+            {
+                continue;
+            }
+
+            float amount = GetStrength(particleIndex, index, fromLife, toLife) * seconds;
+            if (force.Type == ParticleForceType.Orbit)
+            {
+                (float sin, float cos) = MathF.SinCos(MathHelper.ToRadians(amount));
+                position += offset * (cos - 1f) + Vector3.Cross(_axes[index], offset) * sin;
+            }
+            else if (distance + amount > MinimumDistance)
+            {
+                position += offset * (amount / distance);
+            }
+            else
+            {
+                position = force.FromAxis ? position - offset : _centers[index];
+            }
+        }
+
+        return position;
+    }
+
+    /// <summary>From the centre to the position, or from the axis when the force is measured from it: then square to the axis.</summary>
+    private Vector3 GetOffset(int index, Vector3 position)
+    {
+        Vector3 offset = position - _centers[index];
+        return _forces[index].FromAxis ? offset - _axes[index] * Vector3.Dot(offset, _axes[index]) : offset;
+    }
+
+    private float GetStrength(int particleIndex, int index, float fromLife, float toLife)
+        => _strengths[particleIndex * _forces.Length + index] * _forces[index].OverLifetime.Average(fromLife, toLife);
+}
