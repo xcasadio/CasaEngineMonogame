@@ -233,6 +233,54 @@ public sealed partial class VisualEffectRuntimeTests
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AMeshAnchoredToAChildEntity_IsFoundWhereItIs_WhenOnlyTheParentMovesTurnsAndScales(bool inheritRotation)
+    {
+        var fixture = new Fixture();
+        var parentRoot = new TransformComponent { LocalPosition = Far };
+        var parent = new Entity { Name = "Parent", RootComponent = parentRoot };
+        var childRoot = new TransformComponent { LocalPosition = new Vector3(10f, 0f, 0f) };
+        parent.AddChild(new Entity { Name = "Child", RootComponent = childRoot });
+        fixture.World.AddRuntimeEntityImmediate(parent);
+        CutsceneDirector director = fixture.Director();
+        VisualEffectMeshElement mesh = QuadAt(fixture, Vector3.Zero);
+        mesh.Anchor = new EffectAnchorData { Target = "Parent", ChildPath = "Child", InheritBoneRotation = inheritRotation, Follow = true };
+        Assert.True(director.PlayEffect(Effect(10.0, mesh)) > 0, director.LastEffectFailure);
+        Entity entity = Assert.Single(fixture.Elements());
+        var probe = new DrawProbe();
+        entity.RootComponent!.AddChildComponent(probe);
+        Check(Far + new Vector3(10f, 0f, 0f));
+
+        // Only the parent changes: the local transform of the child stays the same.
+        parentRoot.LocalPosition = Far + new Vector3(0f, 0f, 300f);
+        Step(Far + new Vector3(10f, 0f, 300f));
+        parentRoot.LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.Up, MathHelper.PiOver2);
+        Step(Far + new Vector3(0f, 0f, 290f));
+
+        // An anchor without the rotation reads the root as a sound does, without the scale of the parents (ADR-0432).
+        parentRoot.LocalScale = new Vector3(4f);
+        AssertNear(Far + new Vector3(0f, 0f, 260f), childRoot.Position, 1e-3f);
+        Step(Far + new Vector3(0f, 0f, inheritRotation ? 260f : 290f));
+
+        void Step(Vector3 expected)
+        {
+            fixture.World.Update(1f / Rate);
+            director.Step();
+            Check(expected);
+        }
+
+        void Check(Vector3 expected)
+        {
+            AssertNear(expected, entity.RootComponent!.WorldMatrixWithScale.Translation, 1e-3f);
+            Assert.True(IsFoundAt(fixture.World, entity, expected));
+            Assert.True(IsDrawn(fixture, probe, ViewOf(expected)));
+            Assert.False(IsFoundAt(fixture.World, entity, Vector3.Zero));
+            Assert.False(IsDrawn(fixture, probe, ViewFrom(new Vector3(0f, 0f, 10f), Vector3.Zero, Vector3.Up)));
+        }
+    }
+
     [Fact]
     public void ATurnedMesh_IsFoundWhereItsCornersAre()
     {
