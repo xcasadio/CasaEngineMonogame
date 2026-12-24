@@ -130,6 +130,11 @@ public sealed class ParticleEmitterRuntime
             throw new ArgumentException($"Emitter '{definition.Name}' collision: {collisionError}", nameof(definition));
         }
 
+        if (ParticleForce.GetConfigurationError(definition.Simulation.Forces) is { } forceError)
+        {
+            throw new ArgumentException($"Emitter '{definition.Name}' {forceError}", nameof(definition));
+        }
+
         Definition = definition;
         _modules = new FixedParticleEmitterRuntimeModules(definition);
         _randomSeed = randomSeed == 0u ? 1u : randomSeed;

@@ -439,6 +439,12 @@ public sealed class ParticleSimulationModule
     /// </summary>
     public Vector3 Damping { get; set; }
 
+    /// <summary>
+    /// The forces of the emitter, applied in the order of the list (ADR-0407): attractions and vortices accelerate a particle like
+    /// the gravity does, orbits and radials then move it without changing its velocity. Read when the runtime is built.
+    /// </summary>
+    public List<ParticleForce> Forces { get; } = new();
+
     public FloatCurve SizeOverLifetime { get; set; } = FloatCurve.Constant(1.0f);
 
     public FloatCurve AlphaOverLifetime { get; set; } = FloatCurve.Constant(1.0f);
@@ -468,6 +474,11 @@ public sealed class ParticleSimulationModule
             || Damping.X < 0.0f || Damping.Y < 0.0f || Damping.Z < 0.0f)
         {
             errors.Add($"{label} damping must be finite and non-negative on every axis.");
+        }
+
+        if (ParticleForce.GetConfigurationError(Forces) is { } forceError)
+        {
+            errors.Add($"{label} {forceError}");
         }
 
         if (SizeOverLifetime == null)

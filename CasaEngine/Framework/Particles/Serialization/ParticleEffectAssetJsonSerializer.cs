@@ -134,7 +134,7 @@ public static class ParticleEffectAssetJsonSerializer
 
     /// <summary>True when the emitter uses a value that only version 8 reads.</summary>
     private static bool UsesMotionModules(ParticleEmitterDefinition emitter)
-        => emitter.Renderer.BlendMode == ParticleBlendMode.Subtractive;
+        => emitter.Renderer.BlendMode == ParticleBlendMode.Subtractive || emitter.Simulation.Forces.Count > 0;
 
     /// <summary>Refuses a key of version 8 in an older file, with its path.</summary>
     private static void RequireMotionModules(int version, string path)
@@ -210,6 +210,10 @@ public static class ParticleEffectAssetJsonSerializer
         if (!allowIncompleteConfiguration && emitter.GetCollisionConfigurationError() is { } collisionError)
         {
             throw new JsonSerializationException($"emitters[{emitterIndex}].collision: {collisionError}");
+        }
+        if (!allowIncompleteConfiguration && ParticleForce.GetConfigurationError(emitter.Simulation.Forces) is { } forceError)
+        {
+            throw new JsonSerializationException($"emitters[{emitterIndex}].simulation.{forceError}");
         }
         LoadSubEmitters(emitter, node, version, emitterIndex);
         return emitter;
@@ -593,7 +597,156 @@ public static class ParticleEffectAssetJsonSerializer
             node["damping"] = SaveVector3(simulation.Damping);
         }
 
+        if (simulation.Forces.Count > 0)
+        {
+            var forces = new JArray();
+            foreach (ParticleForce force in simulation.Forces)
+            {
+                forces.Add(SaveForce(force));
+            }
+            node["forces"] = forces;
+        }
+
         return node;
+    }
+
+    private static JObject SaveForce(ParticleForce force)
+    {
+        var node = new JObject { ["type"] = force.Type.ToString().ToLowerInvariant() };
+        if (force.Center != Vector3.Zero)
+        {
+            node["center"] = SaveVector3(force.Center);
+        }
+        if (force.Axis != Vector3.Up)
+        {
+            node["axis"] = SaveVector3(force.Axis);
+        }
+        if (force.ReadsFrom && force.From != ParticleForceOrigin.Point)
+        {
+            node["from"] = force.From.ToString().ToLowerInvariant();
+        }
+        node["strength"] = SaveFloatRange(force.Strength);
+        if (!IsOne(force.OverLifetime))
+        {
+            node["over_lifetime"] = SaveFloatCurve(force.OverLifetime);
+        }
+        return node;
+    }
+
+    /// <summary>True for a curve that multiplies by 1 everywhere, whatever its keys.</summary>
+    private static bool IsOne(FloatCurve curve)
+    {
+        foreach (FloatCurveKey key in curve.Keys)
+        {
+            if (key.Value != 1f)
+            {
+                return false;
+            }
+        }
+        return curve.Count > 0;
+    }
+
+    private static void LoadForces(List<ParticleForce> forces, JToken token, int version, string path)
+    {
+        RequireMotionModules(version, path);
+        if (token is not JArray entries)
+        {
+            throw new JsonSerializationException($"{path}: expected an array of forces.");
+        }
+
+        for (int index = 0; index < entries.Count; index++)
+        {
+            string forcePath = $"{path}[{index}]";
+            if (entries[index] is not JObject node)
+            {
+                throw new JsonSerializationException($"{forcePath}: expected an object.");
+            }
+
+            var force = new ParticleForce
+            {
+                Type = ReadName(node["type"], $"{forcePath}.type", ForceTypeNames),
+                Center = node["center"] is { } center ? ReadFiniteVector3(center, $"{forcePath}.center") : Vector3.Zero,
+                Axis = node["axis"] is { } axis ? ReadFiniteVector3(axis, $"{forcePath}.axis") : Vector3.Up,
+                Strength = ReadFiniteRange(node["strength"], $"{forcePath}.strength"),
+            };
+            if (node["from"] is { } from)
+            {
+                if (!force.ReadsFrom)
+                {
+                    throw new JsonSerializationException($"{forcePath}.from: is only read by attraction and radial; {node["type"]} turns around its axis.");
+                }
+                force.From = ReadName(from, $"{forcePath}.from", ForceOriginNames);
+            }
+            if (node["over_lifetime"] is { } curve)
+            {
+                force.OverLifetime = ReadFiniteCurve(curve, $"{forcePath}.over_lifetime");
+            }
+            forces.Add(force);
+        }
+    }
+
+    private static readonly (string Name, ParticleForceType Value)[] ForceTypeNames =
+    {
+        ("attraction", ParticleForceType.Attraction), ("vortex", ParticleForceType.Vortex),
+        ("orbit", ParticleForceType.Orbit), ("radial", ParticleForceType.Radial),
+    };
+
+    private static readonly (string Name, ParticleForceOrigin Value)[] ForceOriginNames =
+    {
+        ("point", ParticleForceOrigin.Point), ("axis", ParticleForceOrigin.Axis),
+    };
+
+    /// <summary>Reads one of the names of a closed list; anything else is refused with the list.</summary>
+    private static T ReadName<T>(JToken token, string path, (string Name, T Value)[] names)
+    {
+        if (token is { Type: JTokenType.String })
+        {
+            string read = token.Value<string>();
+            foreach ((string name, T value) in names)
+            {
+                if (name == read)
+                {
+                    return value;
+                }
+            }
+        }
+
+        throw new JsonSerializationException($"{path}: must be {string.Join(", ", Array.ConvertAll(names, static entry => entry.Name))}, but is {token?.ToString(Formatting.None) ?? "missing"}.");
+    }
+
+    private static Vector3 ReadFiniteVector3(JToken token, string path)
+    {
+        if (token is not JObject node)
+        {
+            throw new JsonSerializationException($"{path}: expected an object with x, y and z.");
+        }
+        return new Vector3(ReadFiniteFloat(node["x"], $"{path}.x"), ReadFiniteFloat(node["y"], $"{path}.y"), ReadFiniteFloat(node["z"], $"{path}.z"));
+    }
+
+    private static FloatRange ReadFiniteRange(JToken token, string path)
+    {
+        if (token is not JObject node)
+        {
+            throw new JsonSerializationException($"{path}: expected an object with min and max.");
+        }
+        float min = ReadFiniteFloat(node["min"], $"{path}.min");
+        float max = ReadFiniteFloat(node["max"], $"{path}.max");
+        // FloatRange would swap them silently.
+        return min <= max ? new FloatRange(min, max) : throw new JsonSerializationException($"{path}: min must not be above max.");
+    }
+
+    private static FloatCurve ReadFiniteCurve(JToken token, string path)
+    {
+        if (token is not JObject node || node["keys"] is not JArray { Count: > 0 } keys)
+        {
+            throw new JsonSerializationException($"{path}: expected an object with at least one key.");
+        }
+        var curve = new FloatCurve();
+        for (int index = 0; index < keys.Count; index++)
+        {
+            curve.AddKey(ReadFiniteFloat(keys[index]["time"], $"{path}.keys[{index}].time"), ReadFiniteFloat(keys[index]["value"], $"{path}.keys[{index}].value"));
+        }
+        return curve;
     }
 
     private static ParticleSimulationModule LoadSimulation(JObject node, int version, int emitterIndex)
@@ -613,6 +766,10 @@ public static class ParticleEffectAssetJsonSerializer
         simulation.AlphaOverLifetime = LoadFloatCurve(node["alpha_over_lifetime"] as JObject, simulation.AlphaOverLifetime);
         simulation.VelocityOverLifetime = LoadFloatCurve(node["velocity_over_lifetime"] as JObject, simulation.VelocityOverLifetime);
         simulation.ColorOverLifetime = LoadColorGradient(node["color_over_lifetime"] as JObject, simulation.ColorOverLifetime, version, $"emitters[{emitterIndex}].simulation.color_over_lifetime");
+        if (node["forces"] is { } forces)
+        {
+            LoadForces(simulation.Forces, forces, version, $"emitters[{emitterIndex}].simulation.forces");
+        }
         return simulation;
     }
 
