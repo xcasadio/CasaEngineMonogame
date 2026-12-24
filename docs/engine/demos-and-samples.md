@@ -108,6 +108,7 @@ The table of each theme lists the demos in the order of the main screen. "Guide"
 | --- | --- | --- | --- |
 | MGUI UI Overlay Demo (HUD + Modal Screens) | `UIOverlayDemo` | A HUD, a modal pause menu and a modal dialogue over a scene. | [casaengine-mgui-backend.md](casaengine-mgui-backend.md), [ui-screens.md](ui-screens.md) |
 | World-space UI demo | `WorldSpaceUIDemo` | A UI rendered off-screen and shown on a quad in the 3D world, still interactive. | [casaengine-mgui-backend.md](casaengine-mgui-backend.md) |
+| World-attached UI demo | `WorldAttachedUIDemo` | Labels of a screen that follow a fixed point, a moving entity and a bone at a constant size, and texts that rise, in two views. | [ui-screens.md](ui-screens.md#elements-attached-to-the-world), [demos-check-notes.md](demos-check-notes.md#world-attached-ui-demo) |
 
 ### Audio
 

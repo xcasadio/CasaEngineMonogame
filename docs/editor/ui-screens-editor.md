@@ -54,6 +54,8 @@ Interaction in the preview:
 - dragging a node (after a 3 px threshold) moves it: it changes its `Margin`, or its position among the children when its parent is a `StackPanel`; the command is created once, when the mouse is released;
 - the corner handles (12 px) of the selected node resize it: one "Resize" command that sets `Width`, `Height` and, when needed, `Margin`.
 
+An element of `world_attachments` ([ADR-0399](../decisions/0399-screen-elements-are-attached-to-the-world.md)) is `Hidden` in the XAML: the preview shows it on its `preview_point`, with the pivot, the offset and the bounds the game uses, at every resolution and zoom. It is selected and resized where it is shown, and a drag does not move it. The status line names what the game would refuse (an element that is not declared, not `Hidden`, or inside another attached one) and a malformed `preview_point`, for which the centre is used.
+
 ### Hierarchy (tab "Hierarchy")
 
 A tree of the nodes of the screen. Each line shows the control type and, in italics, the node `Name`. Above it: a refresh button, a delete button (shown as an x), a **Filter…** box and a breadcrumb such as `Window › StackPanel › TextBlock[lbl1]`. The status line reads `No screen loaded`, `No matches.` or `N result(s)`. A right-click opens a menu with **Select**, **Duplicate** and **Delete**. Selecting a line selects the node in the preview and in the Inspector, and the reverse.
@@ -74,6 +76,8 @@ Click-only (no drag and drop). Buttons by category:
 
 An inspector with a **Search** box that filters the rows. The categories are **General** (the node `Name`), then those of the properties of the control: for example **Layout** (Width, Height, Margin, Padding, alignments, min and max sizes), **Appearance** (Opacity, Visible, Enabled) and one category named after the control type (for example **TextBlock**: Text, Font Size, Wrap Text, Bold, Italic). Rows for a property of an asset reference (an `Image` source, for example) add a second row `<name> asset` that picks the asset from the catalog.
 
+The last category, **World attachment**, edits the entry of the node in `world_attachments` of the `.uiscreen` ([ADR-0399](../decisions/0399-screen-elements-are-attached-to-the-world.md), fields in [UI screens](../engine/ui-screens.md)). **Can be attached** adds or removes the entry; the other rows show while there is one: **Pivot**, **Offset**, **Bounds** and its four margins, **When target lost**, **Preview point**. Each change is one undo step and redraws the preview. The root, a node without a name, and a node whose name another one has are refused with the reason under the row. The element must also be `Hidden` in the XAML, which the status line of the preview says.
+
 Status texts: `No node selected.`, `No screen loaded.`, `Node not found.`.
 
 ## Actions
@@ -84,9 +88,9 @@ Status texts: `No node selected.`, `No screen loaded.`, `Node not found.`.
 | Add a control | Toolbox button | The new node becomes the last child of the selected node if that node can hold children (a `Button` can: it holds a single content child), otherwise the last child of the selected node's parent (D30: the specification says "after" the selected node, the code appends at the end of the parent; see [Limitations](#limitations)). With nothing selected it goes into the root when the root holds children. A screen whose root is a leaf control and nothing selected refuses the add with a message, and nothing is added to the history. When a leaf root is selected, the root is wrapped in a `StackPanel` that receives the new node. The new node is selected and gets a name from its type (`lbl1`, `btn2`, ...); a `TextBlock` starts with `Text="Text"`. |
 | Select a node | Hierarchy line, preview click | Shared by the three panels. |
 | Edit a property | Inspector row | A text value is applied on Enter or when the field loses focus. An empty value is stored as no value (`null`) and a property that had none is left unchanged. A property that had a value keeps its entry with a `null` value, which is written as an empty attribute (`Width=""`), not as the default of the control (D27). An integer field refuses a bad value with `Must be an integer.`, a number field with `Must be a number.`, a boolean field with `Must be True or False.`. |
-| Rename | Inspector, `Name` row | A command of its own (`RenameNodeCommand`). |
+| Rename | Inspector, `Name` row | A command of its own (`RenameNodeCommand`). The attachment to the world of the node follows the new name; an attached node cannot lose its name or take one already used. |
 | Duplicate | Hierarchy menu, Edit > Duplicate | A copy of the node next to it, with a new unique name (`btnPlay` gives `btnPlay2`). |
-| Delete | Hierarchy delete button and menu | Removes the node and its leading comments from the XAML on save. The root cannot be deleted: a message says so, and nothing changes. |
+| Delete | Hierarchy delete button and menu | Removes the node and its leading comments from the XAML on save, and the attachments to the world of the node and of what it holds. The root cannot be deleted: a message says so, and nothing changes. |
 | Cut, Copy, Paste | Edit menu, Ctrl+X, Ctrl+C, Ctrl+V | The node is copied as XAML text; a paste parses that text. The root cannot be cut: a message says so, and neither the document nor the clipboard changes. |
 | Move, resize | Preview | See [Preview](#preview-tab-titled-with-the-asset-name). |
 | Refresh | Hierarchy refresh button | Redraws the tree. |
@@ -125,12 +129,14 @@ The Edit menu holds **Undo**, **Redo** (with the description of the entry), **Du
 
 ## Saving
 
-File > Save and Ctrl+S both call `SaveCurrentProject`, which saves the **whole project**: every modified screen document first (with the other modified asset documents), then the current world and the asset catalog. For a screen, `UIScreenDocumentFileWriter.Write` writes the **XAML file only**:
+File > Save and Ctrl+S both call `SaveCurrentProject`, which saves the **whole project**: every modified screen document first (with the other modified asset documents), then the current world and the asset catalog. For a screen, `UIScreenDocumentFileWriter` writes the **XAML file**:
 
 - if the document did not change semantically, the original bytes are written back unchanged;
 - otherwise the lossless serializer edits the kept XML tree: comments, namespaces, attribute order and the formatting of untouched tags are preserved, a new node is written as a new element (the `Name` attribute first, then the other attributes by name), and the BOM of the source is kept. Details: [xaml-support-matrix.md](ui-screen-editor/xaml-support-matrix.md).
 
-The `.uiscreen` file is never written by the screen editor (D24 in the review): changing the preview resolution or any envelope field is not saved by it. After a successful save the tab loses its ` *`.
+The `.uiscreen` file is written in one case: when the attachments to the world changed since the last load or save ([ADR-0399](../decisions/0399-screen-elements-are-attached-to-the-world.md)). `UIScreenWorldAttachmentFileWriter` reads the file again and replaces its `world_attachments` key only; the other keys, known to the engine or not, stay as they are on disk. Changing the preview resolution or any other envelope field is not saved (D24 in the review). The content of both files is made before the first write: an envelope that cannot be read, or that has a malformed field, fails the save with both files intact. The `.uiscreen` goes first; if the XAML then cannot be written, the message names it, the screen stays modified, and the next save writes the XAML only.
+
+After a successful save the tab loses its ` *`.
 
 Closing the tab of a modified screen, or quitting the editor with one, asks a question with the buttons **Save**, **Don't Save** and **Cancel**. Closing a tab asks `Save changes to '<title>' before closing?` under the title `Close Screen`; quitting asks `Save changes to the modified documents before quitting?` followed by the list of the modified documents, under the title `Quit`. A save failure cancels the close. Under editor automation nothing is asked and the documents are abandoned with a log line. Not replayed.
 
@@ -162,8 +168,8 @@ No remote command adds, deletes or selects a node. The launch option `--set-scre
 - Export PNG: it draws the whole desktop to a render target without restoring the targets in a `finally`, opens the file with `File.OpenWrite` (it does not truncate an existing longer file) and reports an error only to the debug output (D3). ADR-0277 lists it as not done: "Export PNG does not export the preview frame". The button needs a modal Win32 dialog, so no automation can drive it. Not replayed.
 - The preview resolution: the `screen-editor` spec says the preview does not use `preview_resolution`; the code and ADR-0277 apply it when a screen opens (D4). This guide follows the code.
 - Failures to open a screen, and a failed clipboard copy, are silent (D9).
-- The screen editor never writes the `.uiscreen` (D24).
-- Answering Yes to the question about an external change does not reload the `.uiscreen`: the save writes the XAML only, and the open screen keeps the envelope it loaded until it is loaded again.
+- The screen editor writes no other field of the `.uiscreen` than `world_attachments` (D24).
+- Answering Yes to the question about an external change does not reload the `.uiscreen`: the save writes the XAML, and `world_attachments` when the editor changed them, and the open screen keeps the envelope it loaded until it is loaded again.
 - Loading a screen reads its XAML twice, once to parse it and once to remember its bytes. A change made by another program between the two reads is not detected.
 - A property whose value is `null` stays in the model and is serialized as an empty attribute, for the preview and for the save (D27 in [the review](../audits/retrodoc-review-ui-screens.md); `UIScreenXamlSerializer.ReconcileAttributes`). Three paths lead there: clearing an existing value in an Inspector field, `screen.set_property` with `null` or an empty text, and undoing the first assignment of a property that was not set (`SetPropertyCommand.Undo`). What follows depends on the path:
   - An undo or a redo rebuilds the preview from the serialized document (`GameEditor.RefreshScreenPanelsAfterCommand`). MGUI cannot load `Width=""`: the rebuild fails with `Preview rebuild failed.` and shows the MGUI error in place of the preview. The panel keeps its document: it can still be undone, redone and saved, and the save writes the empty attribute. Covered by `UIScreenPreviewPanelTests`, not replayed in the editor.

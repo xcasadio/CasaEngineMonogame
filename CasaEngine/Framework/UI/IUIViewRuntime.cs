@@ -1,3 +1,4 @@
+using CasaEngine.Framework.Rendering;
 using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.UI;
@@ -13,6 +14,12 @@ public interface IUIViewRuntime : IDisposable
 
     /// <summary>Draws the runtime into the currently active surface.</summary>
     void Draw();
+
+    /// <summary>
+    /// Draws the runtime into the currently active surface, over the view <paramref name="frame"/> describes. What the runtime
+    /// places on the world needs its camera (ADR-0399). By default the same as <see cref="Draw()"/>.
+    /// </summary>
+    void Draw(in RenderFrame frame) => Draw();
 
     /// <summary>True when the pointer currently targets an interactive UI element.</summary>
     bool IsPointerOverUI { get; }
