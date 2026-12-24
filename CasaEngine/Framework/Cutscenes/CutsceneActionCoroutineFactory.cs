@@ -864,6 +864,12 @@ internal static class CutsceneActionCoroutineFactory
                     while (tintGroupAction.Seconds > 0f)
                     {
                         yield return null;
+                        if (owner.IsPlayAborted(playToken))
+                        {
+                            // The clock of a failed play no longer moves: the ramp would never end, nor the play with it.
+                            yield break;
+                        }
+
                         float groupProgress = GestureProgress(owner, groupStart, groupStartStep, tintGroupAction.Seconds, groupSteps);
                         if (groupProgress >= 1f)
                         {

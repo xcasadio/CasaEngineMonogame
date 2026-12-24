@@ -291,6 +291,19 @@ public sealed class TintGroupCutsceneActionTests : IDisposable
     }
 
     [Fact]
+    public void ARampInProgress_EndsWithThePlay_WhenAnotherBranchFails()
+    {
+        CutsceneDirector failed = Play(Parallel(
+            Action(Red, 1f, seconds: 10f),
+            Sequence(Wait(0.1f), new FadeEntityCutsceneActionData { EntityName = "Nobody", Opacity = 0f })));
+        failed.Step();
+        Assert.True(Groups.HasTints);
+        Steps(failed, 5);
+        Assert.False(failed.IsPlaying);
+        Assert.False(Groups.HasTints);
+    }
+
+    [Fact]
     public void ACompletedPlay_GivesThePictureBack()
     {
         CutsceneDirector director = Play(Sequence(Action(Red, 1f), Wait(0.2f)));
