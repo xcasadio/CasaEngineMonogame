@@ -34,7 +34,7 @@ Source : `CasaEngine/Framework/Scene/Entities/Components/PhysicsBaseComponent.cs
 
 ### Requirement: Corps placés sur l'objet dessiné
 
-Le moteur SHALL placer les corps d'un `CollisionComponent`, les solides et le contrôleur de personnage à la position monde du composant, échelle des parents comprise. Les corps d'un `AnimatedSpriteComponent` qui n'est pas la racine SHALL être placés là où le sprite est dessiné, avec sa rotation, sans le déplacement d'une projection de rendu ; sous une projection dont la politique change d'espace, et pour un composant hors de l'arbre de la racine, ils SHALL être sur la racine. Les corps d'un `StaticSpriteComponent`, avec ou sans parent spatial, SHALL être placés là où le sprite est dessiné, avec sa rotation. La taille de chaque corps SHALL rester celle réglée sur lui.
+Le moteur SHALL placer les corps d'un `CollisionComponent`, les solides et le contrôleur de personnage à la position monde du composant, échelle des parents comprise. Les corps d'un `AnimatedSpriteComponent` qui n'est pas la racine SHALL être placés à la position où le sprite est dessiné, sans aucune rotation, puisque son image ne tourne pas avec le composant, et sans le déplacement d'une projection de rendu ; sous une projection dont la politique change d'espace, et pour un composant hors de l'arbre de la racine, ils SHALL être sur la racine. Les corps d'un `StaticSpriteComponent`, avec ou sans parent spatial, SHALL être placés là où le sprite est dessiné, avec sa rotation. La taille de chaque corps SHALL rester celle réglée sur lui.
 
 Source : `CasaEngine/Framework/Scene/Entities/Components/PhysicsBaseComponent.cs`, `CasaEngine/Framework/Scene/Entities/Components/AnimatedSpriteComponent.cs`, `CasaEngine/Framework/Scene/Entities/Components/StaticSpriteComponent.cs`
 
@@ -45,8 +45,8 @@ Source : `CasaEngine/Framework/Scene/Entities/Components/PhysicsBaseComponent.cs
 
 #### Scenario: Sprite animé décalé
 
-- **WHEN** un `AnimatedSpriteComponent` non racine est décalé ou tourné, avec ou sans entité parente
-- **THEN** ses corps sont à sa `Position`, avec sa rotation, à la taille donnée par le `LocalScale` de la racine
+- **WHEN** un `AnimatedSpriteComponent` non racine est décalé, et lui, la racine ou un parent tournés
+- **THEN** ses corps sont à sa `Position`, sans rotation ; leur taille et le décalage de leurs volumes suivent le `LocalScale` de la racine, pas l'échelle du sprite
 
 #### Scenario: Sprite animé sous une projection de rendu
 
