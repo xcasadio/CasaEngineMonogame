@@ -55,13 +55,20 @@ L'ordre est imposé : 1.1, 1.2, 1.3, puis 2.1.
     - Corps dynamique d'une entité enfant (fixture et masse écrites dans le `.world`) : en Play il tombe droit en monde, le parent ne bouge pas ; Stop rend la pose d'édition.
   - Reste à l'auteur : parent tourné de 90° avec déplacement et rotation au gizmo, annuler et rétablir (la commande à distance n'a ni rotation ni geste de gizmo) ; modèle importé à plusieurs niveaux de nœuds (aucun dans les projets utilisés) ; l'éclairage à l'oeil.
     - Aucune capture de `docs/images/` n'a été reprise : aucune ne montre une entité enfant déplacée d'après le design, et ce n'est pas revérifié.
-- [ ] ⏳ 3.2 Lancer les projets et démos de la table « À vérifier à l'écran » de `design.md`, un par un, avant et après le changement, et noter tout écart. Commit : `docs(openspec): record the sample check of the world pose fix`. Un écart non expliqué passe la tâche en ⚠️. Elle reste 🧪 tant que l'auteur n'a pas vu RPGDemo et la scène de 3.1.
-- [ ] ⏳ 3.3 Contrôler les jeux externes, en lecture seule. Commit : `docs(openspec): record the read-only check of the external games`.
+- [ ] 🧪 3.2 Lancer les projets et démos de la table « À vérifier à l'écran » de `design.md`, un par un, avant et après le changement, et noter tout écart. Commit : `docs(openspec): record the sample check of the world pose fix`. Un écart non expliqué passe la tâche en ⚠️. Elle reste 🧪 tant que l'auteur n'a pas vu RPGDemo et la scène de 3.1.
+  - Fait le 2026-12-24 : une capture par démo et par projet, sur `59c852d13` (copie temporaire) puis sur `f0c2b0024`, 19 paires. Aucun écart non expliqué.
+    - Identiques ou à quelques pixels de temps près : audio, Collision 2d, effet visuel, élévation, gestes, tuiles 3d, OrientedSprite, PerspectiveCamera, PixelUi, SandBoxGame, SpriteCutscene, SpriteDrawOrder, WalkMesh.
+    - Écarts de temps : Collision 3d (empilement qui tombe), interpolation (alpha), VideoSprite (autre image du clip). VideoCameraTrack : une première capture de départ sans fond vidéo ; six captures de chaque côté montrent ensuite le même cycle.
+    - Écart voulu : « Entity shift », la balle enfant d'un bloc mis à l'échelle est affichée en y 4,0 (là où elle est dessinée) au lieu de 2,3.
+    - Non couvert : RPGDemo n'est vu qu'à son écran titre (entrée clavier nécessaire) ; `SkinnedAnimationSample` (éditeur) non lancé.
+    - Ces lancements ont eu lieu alors qu'un `testhost` d'un autre worktree tournait.
+- [ ] ⚠️ 3.3 Contrôler les jeux externes, en lecture seule. Commit : `docs(openspec): record the read-only check of the external games`.
   - Demander d'abord à l'auteur les dossiers des jeux (P3) ; sans réponse, ⚠️ et arrêt.
   - Dans leurs `.world` et `.entity` : lister les entités enfants dont la position, la rotation ou l'échelle locale n'est pas neutre, et celles dont le parent est déplacé, tourné ou mis à l'échelle.
   - Dans leurs scripts : chercher ceux qui soustraient, inversent ou divisent la pose d'un parent, et ceux qui écrivent une pose monde dans un transform local.
   - Livrer la liste des compensations à l'auteur. Aucune modification : chaque correction se fait dans le dépôt du jeu, avec l'accord de l'auteur.
   - Le changement n'est pas fusionné avant la fin de cette tâche.
+  - Bloquée le 2026-12-24 : aucun dossier de jeu confirmé par l'auteur, voir « Points ouverts » (P3). Aucun dossier de jeu n'a été lu ni modifié.
 
 ## 4. Intégration
 
