@@ -103,6 +103,13 @@ From the code (`Camera2dComponent`, `SpriteRendererComponent` core `DrawSprite`)
 
 > **Unverified:** that the viewport of the view is the 320x180 `VirtualResolution` when the sample runs at the Launcher (the virtual resolution presenter was not read), and the measure of a sprite sent to (-60, 35) on a capture shown at 960x540 (the capture was not repeated).
 
+## Mirrors and zero size
+
+[ADR-0447](../decisions/0447-mirrored-sprites-are-drawn-two-sided.md).
+
+* **Mirror.** A negative scale, of the component or of a parent, shows the picture mirrored about the sprite origin, where its collision body and outline are. A sprite whose drawn matrix has a negative determinant is drawn without face culling, so it is visible from behind too. A sprite without a mirror seen from behind is not drawn.
+* **Zero size.** While the local scale is zero on an axis, the sprite builds no collision body; it builds them at the first update where the three axes are not zero. A body that exists keeps its shape when the scale becomes zero.
+
 ## Motion and tint
 
 `StartMove(target, speed)`, `StartTint(color, duration)`, `StopMove()`, `StopTint()` and `StopMotionAndTint()` drive the component over time; the cutscene actions call them. `Update` advances them with the received time, without allocation. The rules (constant speed, exact arrival, linear rounded tint, replacement) are in the cutscene doc. Their state is on the component, so they continue if the cutscene that started them stops.

@@ -31,7 +31,7 @@ Hors périmètre (relevé, non corrigé) : corps des sprites animés, des tuiles
 - Editor: aucun (même rendu, aucune interface changée).
 - Architecture: aucun.
 - Tutorials: aucun.
-- ADR: ADR-0444.
+- ADR: ADR-0447.
 - Screenshots: aucune.
 - Examples: aucun.
 - Documentation validation: `check_docs_fast.py --strict`, `openspec validate --all`.
