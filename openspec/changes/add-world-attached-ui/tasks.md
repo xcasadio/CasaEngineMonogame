@@ -61,6 +61,11 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 - [x] ✅ 6.7 N3 : l'aperçu est reconstruit dès la prise des attaches d'une version externe, même si l'écriture échoue ensuite.
   - Résultat (2026-12-24) : la reconstruction précède les écritures. 1 test échouait avant la correction.
 
+## 7. Réserves de la vérification des corrections
+
+- [x] ✅ 7.1 V1 : une entrée répétée retirée par un enregistrement est annoncée, aussi quand elle vient d'une version externe acceptée.
+  - Résultat (2026-12-24) : avertissement au journal et ligne d'état à l'écriture du `.uiscreen`. 1 test échouait avant la correction.
+
 ## Workflow follow-up
 
 - Recette de l'auteur : démo, aperçu et inspecteur. Recette du 2026-12-24 acceptée par le coordinateur sur captures, à revoir par l'auteur.

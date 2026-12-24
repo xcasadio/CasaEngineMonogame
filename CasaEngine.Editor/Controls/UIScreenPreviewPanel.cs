@@ -453,6 +453,14 @@ public sealed class UIScreenPreviewPanel
                 File.WriteAllBytes(_loadedAssetFilePath, newAsset);
                 assetOnDisk = newAsset;
                 _loadedAssetBytes = newAsset;
+                if (_hasRepeatedAttachments)
+                {
+                    // Said here, whether the file was opened so or took that version since.
+                    const string removed = "the repeated entries of world_attachments were removed: the first entry of each element is kept.";
+                    Logs.WriteWarning($"'{_loadedAssetFilePath}': {removed}");
+                    _statusText!.Text = removed;
+                }
+
                 MarkWorldAttachmentsSaved();
                 savedPath = _loadedSourceXamlPath;
             }

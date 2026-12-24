@@ -1,5 +1,7 @@
+using System.Collections.Concurrent;
 using System.Text;
 using System.Threading;
+using CasaEngine.Core.Logging;
 using CasaEngine.Editor.Controls;
 using CasaEngine.EditorServices.ScreenEditor.Commands;
 using CasaEngine.EditorServices.ScreenEditor.Session;
@@ -276,6 +278,20 @@ public sealed class UIScreenSaveWorldAttachmentTests : IDisposable
         AssertWritten(("Badge", new Vector2(0, -4)), ("Late", Vector2.Zero));
     }
 
+    [Fact]
+    public void ARepeatedEntryOfAnAcceptedVersion_IsAnnouncedWhenItIsRemoved()
+    {
+        Load();
+        _panel.CurrentDocument!.Root!.SetProperty("Width", "210");
+        AddOutsideAttachment("Badge");
+        var logger = Record();
+
+        _panel.AcceptExternalVersion(_panel.ReadExternalVersion());
+        Assert.True(_panel.TrySaveDocument(out string error), error);
+
+        Assert.Single(logger.Warnings, warning => warning.Contains(_assetPath) && warning.Contains("repeated entries"));
+    }
+
     [Theory]
     [InlineData("\"theme_name\": \"\"", "\"theme_name\": [ 1 ]", "'theme_name'")]
     [InlineData("\"name\": \"Hud\",", "", "'name'")]
@@ -394,6 +410,26 @@ public sealed class UIScreenSaveWorldAttachmentTests : IDisposable
         var asset = ReadBack();
         asset.FileName = "Hud.uiscreen";
         _panel.LoadAsset(asset, _assetPath);
+    }
+
+    // The logger list is global and has no removal: a test only reads the messages that name its own folder.
+    private RecordingLogger Record()
+    {
+        var logger = new RecordingLogger();
+        Logs.AddLogger(logger);
+        return logger;
+    }
+
+    private sealed class RecordingLogger : ILogger
+    {
+        public ConcurrentQueue<string> Warnings { get; } = new();
+
+        public void Close() { }
+        public void WriteTrace(string msg) { }
+        public void WriteDebug(string msg) { }
+        public void WriteInfo(string msg) { }
+        public void WriteWarning(string msg) => Warnings.Enqueue(msg);
+        public void WriteError(string msg) { }
     }
 
     private void AddOutsideAttachment(string element = "Late")
