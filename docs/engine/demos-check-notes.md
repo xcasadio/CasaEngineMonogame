@@ -277,6 +277,12 @@ Set `CASAENGINE_VFX_TRAIL_SAMPLE` to the absolute folder of `Projects/SkinnedAni
 - The same sample plays in **Visual effect asset demo** without the editor: set `CASAENGINE_VFX_TRAIL_SAMPLE` to the absolute sample folder and `CASAENGINE_VFX_SAMPLE_EFFECT=AnchorAxesHdr`. The effect plays on **AnchorPoseRig** running **Soldier_Run** at 15 steps per second, and the log gives the position and the scale of each element at each step. `CASAENGINE_EFFECT_DEMO_PAUSE_STEP` holds a step and `CASAENGINE_DEMO_COLOR_PIPELINE` (`Legacy` or `LinearHdr`) chooses the pipeline. `CASAENGINE_EFFECT_DEMO_CAMERA` (six numbers: eye x, y, z, then target x, y, z) frames the camera; it works for every sample of the demo.
 - Author acceptance is pending.
 
+### Effect element samples
+
+The effects below, of `Projects/SkinnedAnimationSample`, are written by one script, `Tools/generate-effect-element-samples.py`. Each plays in the editor preview with **AnchorPoseRig** as **Preview entity** and **Soldier_Run** as **Preview clip**, at 15 steps per second, and in **Visual effect asset demo**: set `CASAENGINE_VFX_TRAIL_SAMPLE` to the absolute sample folder and `CASAENGINE_VFX_SAMPLE_EFFECT` to the name of the effect; `CASAENGINE_EFFECT_DEMO_PAUSE_STEP` and `CASAENGINE_EFFECT_DEMO_CAMERA` work as for the sample above. Author acceptance is pending for all of them.
+
+- **BackgroundSky** ([ADR-0415](../decisions/0415-effect-meshes-draw-in-the-background-layer.md)), camera `0,1.2,-4,0,1.1,4`: a dusk sky fades in over the background of the view in 9 steps, then a tunnel of light opens in front of it from step 15 and turns; both stay behind the soldier and the ground, although the wall of the tunnel is nearer than they are. The tunnel fades out by step 54, the sky by step 57.
+
 ### Catalogued dissolve
 
 Set `CASAENGINE_VFX_DISSOLVE_SAMPLE` to the absolute folder of `Projects/SkinnedAnimationSample` (or a copy) and launch **Visual effect asset demo** from `CasaEngine.Demos` ([ADR-0386](../decisions/0386-skinned-meshes-dissolve-with-a-glowing-edge.md)). It plays `Effects/SoldierDissolve.vfx` on three copies of `Entities/SoldierHierarchy.entity` in their bind pose, at 15 steps per second: on the left an opaque soldier, in the centre one in `alpha` at opacity 0.6, on the right one in `additive` with `nearest_layer`.
