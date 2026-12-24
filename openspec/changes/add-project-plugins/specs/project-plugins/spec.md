@@ -121,6 +121,11 @@ Un plugin SHALL pouvoir confier au moteur ce qui doit être défait à son arrê
 - **WHEN** A dépend de B et que les plugins sont arrêtés
 - **THEN** A est arrêté avant B
 
+#### Scenario: Sortie du jeu
+
+- **WHEN** le jeu se ferme
+- **THEN** chaque plugin est arrêté une seule fois, après l'instance de jeu et avant la libération du contenu
+
 #### Scenario: Abonnement non répété
 
 - **WHEN** un plugin confie un abonnement à un événement statique, puis est rechargé
@@ -245,6 +250,16 @@ Après une compilation réussie, l'éditeur SHALL arrêter et recharger tous les
 
 - **WHEN** le nouveau code lève une exception pendant l'ouverture du monde modifié
 - **THEN** un monde vide est montré avec l'erreur, le contenu et ses modifications sont gardés, l'enregistrement écrit ce contenu et le prochain rechargement réussi le rouvre
+
+#### Scenario: Un monde ne s'ouvre pas au démarrage ou depuis le Content Browser
+
+- **WHEN** le code du projet lève une exception pendant l'ouverture d'un monde, sans rechargement
+- **THEN** l'éditeur reste ouvert sur un monde vide avec l'erreur, le fichier n'est pas modifié, un contenu déjà gardé le reste, et le prochain rechargement réussi ouvre le monde qui attend
+
+#### Scenario: La compilation ne peut pas être lancée
+
+- **WHEN** `Build Scripts` ne peut pas lancer la compilation, par exemple parce que `dotnet` est introuvable
+- **THEN** un message donne la raison, et les plugins et le monde continuent sans changement
 
 #### Scenario: Le monde ne peut pas être copié
 

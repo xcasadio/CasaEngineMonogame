@@ -17,7 +17,7 @@
 - Each registration belongs to the plugin and returns an `IDisposable`. The host removes everything when the plugin stops, whether the plugin disposed it or not.
 - The nearest component type wins. At the same distance a plugin comes before the built-in editor, and a second plugin for the same type is refused. An extension that already has an owner is refused.
 - Panel identifiers are `plugin:<PluginId>:<Id>`. The editor owns the element that holds a panel, so a panel keeps its place in the layout while its plugin is reloaded or missing.
-- The host guards every call to a plugin: a failing panel shows that it is unavailable, a failing component editor gives way to the generic one, a failing command is logged.
+- The host guards every call to the module: a failing panel shows that it is unavailable, a failing component editor gives way to the generic one, a value that cannot be read is not written, a failing command, undo, redo or selection handler is logged. An exception that repeats is not logged at each frame.
 
 ## Consequences
 
@@ -25,4 +25,5 @@
 - Each new need of a plugin asks for an extension of the contract and an adapter in the editor.
 - A plugin component editor replaces every section of the inspector for that component, the transform included.
 - A reload closes the documents of the plugins; it does not open them again.
+- The code of a component in the edited world, and the windows a plugin opens by itself, are not guarded.
 - The contract exposes MGUI elements, so a breaking change of MGUI is one for the editor plugins too.

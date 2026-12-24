@@ -282,11 +282,12 @@ Relecture de `ac43ebc09` par le coordinateur : neuf constats, vérifiés dans le
   - Validation : tests ciblés.
   - Commit : `fix(editor): create the plugin panels once the world is open`
   > Validation (2026-12-24) : le contenu des panneaux est créé quand le monde est ouvert, ou tout de suite si aucun monde ne doit s'ouvrir. Le test neuf porte sur `PluginPanelViews` (attente puis création unique) ; il utilise des méthodes nouvelles, son échec avant la correction n'a donc pas pu être observé. Tests `CasaEngine.Tests.Plugins` et cycle de vie 193/193 ; jeu, éditeur et tests compilent sans erreur.
-- [ ] 🧪 7.8 Étendre `EditorPluginUnloadTests` : panneau dérivé d'un conteneur MGUI, propriété enum, asset de plugin modifié, enregistré et encore dans l'historique ; corriger la phrase de l'ADR sur ce qui tient l'ancien code (constat 4).
+- [x] ✅ 7.8 Étendre `EditorPluginUnloadTests` : panneau dérivé d'un conteneur MGUI, propriété enum, asset de plugin modifié, enregistré et encore dans l'historique ; corriger la phrase de l'ADR sur ce qui tient l'ancien code (constat 4).
   - Fichiers : tests, ADR des plugins.
   - Validation : tests ciblés.
   - Commit : `test(plugins): unload a plugin with a panel, an enum and an edited asset`
   > Validation (2026-12-24) : panneau dérivé d'un conteneur, fenêtre ouverte puis fermée, énumération, asset modifié, propriétés lues par `GetEditableProperties`, code déchargé dans l'image qui le montrait ; ancien code libéré dans tous ces cas. Builds jeu, éditeur et tests : 0 erreur avec MGUI 83f8ea3d. Tests ciblés (Plugins, Scripting, EditorRemote, ReflectedPropertyDescriptor) : 817/817. MGUI pointé sur 83f8ea3d. Reste la phrase de l'ADR, corrigée avec 7.11.
+  > L'ADR est corrigé avec 7.11 (2026-12-24).
 - [x] ✅ 7.9 Ne pas fermer l'éditeur quand le code du projet ne peut pas ouvrir un monde, depuis le Content Browser ou à l'ouverture du projet (seconde revue, point B).
   - Fichiers : `CasaEngine.Editor/Extensibility/ReloadedWorldKeeper.cs`, `CasaEngine.Editor/GameEditor*.cs`, tests.
   - Validation : tests ciblés ; parcours dans l'éditeur.
@@ -297,10 +298,11 @@ Relecture de `ac43ebc09` par le coordinateur : neuf constats, vérifiés dans le
   - Validation : tests ciblés.
   - Commit : `fix(plugins): report a build that cannot run`
   > Validation (2026-12-24) : `IOException`, `UnauthorizedAccessException` et `InvalidOperationException` levées avant l'échange des plugins deviennent un message, et rien n'est libéré : le monde et ses modifications restent en place. Test neuf au niveau du coordinateur du rechargement, trois cas (échec avant la correction non observé). Tests `CasaEngine.Tests.Plugins` et cycle de vie 193/193 ; jeu, éditeur et tests compilent sans erreur.
-- [ ] ⏳ 7.11 Cinq rechargements de suite dans l'éditeur, avec le panneau, l'inspecteur et le composant en service ; un de plus après un clic sur la liste d'une énumération du plugin. Relever la mémoire et si l'ancien code est libéré.
+- [ ] 🧪 7.11 Cinq rechargements de suite dans l'éditeur, avec le panneau, l'inspecteur et le composant en service ; un de plus après un clic sur la liste d'une énumération du plugin. Relever la mémoire et si l'ancien code est libéré.
   - Dépendances : 7.8 ; la version finale de MGUI, donnée par le coordinateur.
   - Validation : parcours dans l'éditeur.
   - Commit : `docs(openspec): record the reload trial of project plugins`
+  > Validation (2026-12-24), jouée par l'agent avec les commandes distantes, pas une approbation de l'auteur : neuf rechargements de suite avec MGUI 83f8ea3d (panneau affiché ; composant sélectionné et modifié dans six ; énumération affichée dans un) : ancien code libéré à chaque fois, un seul panneau. Mémoire privée après chacun : 416, 417, 424, 434, 445, 454, 461, 476, 484 Mo ; mémoire de travail de 281 à 293 Mo. Hausse de la mémoire privée non expliquée. Avec le plugin d'essai et la liste de l'énumération : ouverte puis fermée pour la première fois, l'ancien code n'est PAS libéré (trois sessions sur trois) ; laissée ouverte, libéré ; ouverte puis fermée une seconde fois, libéré (une session). Cause non trouvée. Un dernier rechargement n'a pas été mesuré : le script d'essai a échoué sur une réponse de `logs.read`. L'éditeur a dû être arrêté de force à la fin de ces essais, le monde étant modifié ; cause non vérifiée. Réglages du joueur inchangés (SHA-1). Reste : essai par l'auteur.
 - [x] ✅ 7.12 Montrer le même message quand `dotnet` est introuvable (troisième revue, point 1).
   - Fichiers : `CasaEngine.EditorServices/Plugins/EditorPluginReloadCoordinator.cs`, tests.
   - Validation : tests ciblés.

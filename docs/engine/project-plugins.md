@@ -96,7 +96,7 @@ public sealed class SpinnerPlugin : IPluginWithContext, IPluginWithShutdown
 | `Assets` | Registers typed data schemas and asset loaders, see below. |
 | `Registrations` | Takes anything else to undo when the plugin stops, such as an event subscription. |
 
-What goes through `Assets` or `Registrations` is undone by the engine, last added first. `Shutdown` is only for the rest.
+What goes through `Assets` or `Registrations` is undone by the engine, last added first. `Shutdown` is only for the rest. The game calls it once when it exits, after the game instance ended and before the content is released.
 
 ### A component of an entity that shows a static model
 
@@ -175,6 +175,7 @@ Every plugin is tried before anything is reported. The game then stops with a `P
 
 - One plugin cannot be reloaded alone: the editor reloads all of them together.
 - The game never unloads a plugin before it exits.
+- A class of a private dependency of a plugin is never found as a component: only the classes of the modules are.
 - Nothing downloads a plugin, checks its version or isolates it: a plugin runs with the rights of the game.
 
 ## Verified examples

@@ -100,7 +100,9 @@ An `AssetTypeContribution` gives an extension a name in the content browser and,
 
 1. A modified document of a plugin, or a shared asset edited in the viewport and not saved, refuses the reload, with a message that names it: save or undo first.
 2. All the modules are built, in `.casaeditor/plugin-build/`. If one does not build, nothing changes: the old code stays in use.
-3. The world is kept in memory, the plugins are stopped, the new modules are copied to `Binaries` and loaded, and the world is created again with the new types.
+3. The world is kept in memory, the plugins are stopped, the new modules are copied to `Binaries` and loaded, and the world is created again with the new types. The contents of the panels are created after the world, here and when a project opens.
+
+The editor deletes the previous build when a new one is installed, and a failed one at once. It loads copies of the modules, kept in one temporary folder until it closes. The next editor deletes the folders of those that ended, never those of one that runs.
 
 Changes of the world that are not saved are kept. The undo history is emptied, and the selection is cleared. The open documents of the plugins are closed and not opened again.
 
@@ -111,28 +113,36 @@ The editor stays usable, and the log names the plugin.
 | What fails | What the editor does |
 |---|---|
 | A module does not load, or its runtime `Initialize` throws | Opens the project; the unknown components of the world are kept as they are; Play is refused with the reason |
+| The code cannot open a world at the start of the project or from the Content Browser | Shows an empty world and the error, and does not change the file. The next successful reload opens the world, unless unsaved changes of an earlier one are kept: that one opens then. Play is refused |
 | The new code cannot open the world after a reload | Shows an empty world and the error, and keeps the content of the world with its unsaved changes: `Save` writes it, and the next successful reload opens it. What is added to the empty world is lost. Play is refused |
-| The world cannot be kept before a reload | Refuses the reload with the reason; the current plugins go on |
+| The world cannot be kept before a reload, or the build cannot run (disk full, `dotnet` not found) | Refuses the reload with the reason; the current plugins go on |
 | `Activate` throws | Removes what the plugin had registered; its runtime module stays active |
-| The content of a panel | Shows that the panel is unavailable |
-| A component editor | Shows the standard details |
-| A command | Logs the error |
+| The content of a panel is created, measured or drawn, or fails at two updates in a row | Shows that the panel is unavailable. One failed update, such as a click, only logs the error |
+| A component editor is built, shown or refreshed | Shows the standard details |
+| The getter given to `CreateProperty` | Keeps the last value shown, logs the error once, and refuses an edit of that value |
+| The setter given to `CreateProperty` | Refuses the edit and logs the error |
+| A command, its undo or its redo | Logs the error. A command that fails when it runs is not in the history |
+| A handler of `SelectionChanged` | Logs the error; the other handlers are called |
 
 Repair the source and use `File` > `Build Scripts` again.
 
 ## Known limits
 
-- **The old code stays in memory after each reload**, and the editor logs a warning. The constructor of `MGElement` (`MGUI/MGUI.Core/UI/MGElement.cs:3528` and `:3560`) subscribes to two events of its window and never unsubscribes, so the elements created before the reload live until the editor closes, with what they refer to.
-  - Only the new code runs: the old one receives no update.
-  - Measured once, on 2026-12-23, with `Projects/PluginSample` (two entities) in a Debug editor on .NET 9.0.23: each reload added about 8.5 MB of reachable managed objects and 17.6 MB of private memory, over 10 reloads made by Play after a change. 10 Play sessions without a reload added 0.9 MB and 1.4 MB each. A bigger world costs more.
-  - Restart the editor to give the memory back. The cause is being fixed in MGUI separately.
+- **The old code can stay in memory after a reload**; the editor then logs a warning.
+  - The old code is freed some frames after the reload. The user interface keeps what it drew last until its next update, so `PluginManager.UpdateReleaseCheck` looks again three frames later, and only then logs either `Plugin context unloaded.` or a warning that the code stays in memory.
+  - Measured on 2026-12-24 by an agent, with remote commands, on a copy of `Projects/PluginSample` in a Debug editor. Nine reloads in a row, with the panel shown, and in six of them the component selected and edited: the old code was freed each time, with one panel each time. Private memory still rose from 416 to 484 MB, about 8.5 MB per reload; the working set stayed between 281 and 293 MB. The cause of that rise is not known.
+  - **One case is not explained.** The first time the drop-down of a plugin enumeration is opened and closed in a session, the next reload does not free the old code, which was still there two reloads later. This was seen in three sessions. In the one session where the drop-down was opened and closed again, that code was freed. No managed reference to it was found in a process dump.
+  - MGUI or .NET also keeps the old code in these cases: a binding that converts a value of a plugin type, such as an enumeration to text, because `TypeDescriptor` keeps every type it is asked about; a host whose content is set to null, which keeps its last element; the last element clicked with a mouse button, until the next click with that button.
+  - Old code that stays in memory is not used: it receives no update and no event, and lookups of types return the new types only. `EditorPluginUnloadTests` checks it. Restart the editor to give the memory back.
   - A project with only `GameplayDllName` logs the same kind of warning when it reloads. Its cause was not analyzed.
-- An open `.entity` document also keeps a component of the old code.
+- An open `.entity` document also kept a component of the old code on 2026-12-23. This was not tried again since.
 - Creating an asset from a plugin is not in the undo history.
-- The editor does not guard the getter given to `CreateProperty`: one that throws is not caught by the plugin host.
+- The code of a component itself, such as `Update`, is not guarded in the edited world: an exception there closes the editor, as for a gameplay script. Neither is the code of a window or a menu that a plugin opens by itself.
 - `Load Layout` drops the document tabs.
 - While the old code is still in memory, an MGUI theme that names a control class of a plugin can fail with `Multiple control types matched`.
 
 ## Verified in the editor
 
 On a copy of `Projects/PluginSample`, on 2026-12-23: `Build Scripts`, the details and the panel, the command and its undo, a change of both modules followed by `Build Scripts`, a change followed by Play, an exception in `Activate` and its repair, and the save. The modified plugin document and the panel of a missing plugin were seen with a trial plugin that is not in the repository.
+
+On 2026-12-24, an agent played these with remote commands: a world that cannot be opened, as the first and as the second world; a build folder that cannot be written; the series of reloads described in the known limits.
