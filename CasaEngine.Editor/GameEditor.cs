@@ -1452,7 +1452,7 @@ public partial class GameEditor : Game, IObservableUpdate
         Logs.WriteInfo("Gameplay scripts changed: rebuilding before play...");
         return RebuildScriptsNow() && CanPlayWorld();
 
-        bool CanPlayWorld() => CanPlay(IsWorldWaiting ? ["The world could not be opened with the current code."] : []);
+        bool CanPlayWorld() => CanPlay(IsWorldWaiting ? [WorldWaitingProblem] : []);
     }
 
     private bool RebuildScriptsNow()
@@ -1468,6 +1468,18 @@ public partial class GameEditor : Game, IObservableUpdate
         if (TryRebuildPlugins(onlyWhenOutOfDate: false, out bool ready))
         {
             return ready;
+        }
+
+        if (!EditorScriptReloadCoordinator.IsRebuildConfigured
+            && _reloadedWorld.TryRetry(_editorRuntime?.GameManager.CurrentWorld, OpenWorldNow, ShowEmptyWorld, out string retryError))
+        {
+            // Nothing to build: the file of the world may have been repaired.
+            if (retryError != null)
+            {
+                ShowReloadedWorldError(retryError);
+            }
+
+            return retryError == null;
         }
 
         bool reloaded = TryPersistWorld(
