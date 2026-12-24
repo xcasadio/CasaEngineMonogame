@@ -24,6 +24,7 @@ namespace CasaEngine.Editor.Runtime;
 
 internal sealed class EditorViewportGizmoController : IDisposable
 {
+    // The local pose of a scene component, the world values of anything else.
     private readonly record struct TransformSnapshot(ITransformableObject Transformable, Vector3 Position, Quaternion Orientation, Vector3 Scale);
     private static readonly EditorHistoryContext DefaultHistoryContext = new(EditorHistoryContextKind.World, EditorPanelIds.WorldViewport);
 
@@ -981,6 +982,15 @@ internal sealed class EditorViewportGizmoController : IDisposable
         for (int index = 0; index < snapshots.Count; index++)
         {
             var snapshot = snapshots[index];
+            if (snapshot.Transformable is SceneComponent component)
+            {
+                // Local values do not read the parent, which may not be restored yet.
+                component.LocalPosition = snapshot.Position;
+                component.LocalOrientation = snapshot.Orientation;
+                component.LocalScale = snapshot.Scale;
+                continue;
+            }
+
             snapshot.Transformable.Position = snapshot.Position;
             snapshot.Transformable.Orientation = snapshot.Orientation;
             snapshot.Transformable.Scale = snapshot.Scale;
@@ -994,8 +1004,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
         var snapshots = new List<TransformSnapshot>(selection.Count);
         for (int index = 0; index < selection.Count; index++)
         {
-            var transformable = selection[index];
-            snapshots.Add(new TransformSnapshot(transformable, transformable.Position, transformable.Orientation, transformable.Scale));
+            snapshots.Add(CaptureSnapshot(selection[index]));
         }
 
         return snapshots;
@@ -1006,12 +1015,16 @@ internal sealed class EditorViewportGizmoController : IDisposable
         var result = new List<TransformSnapshot>(snapshots.Count);
         for (int index = 0; index < snapshots.Count; index++)
         {
-            var transformable = snapshots[index].Transformable;
-            result.Add(new TransformSnapshot(transformable, transformable.Position, transformable.Orientation, transformable.Scale));
+            result.Add(CaptureSnapshot(snapshots[index].Transformable));
         }
 
         return result;
     }
+
+    private static TransformSnapshot CaptureSnapshot(ITransformableObject transformable)
+        => transformable is SceneComponent component
+            ? new TransformSnapshot(transformable, component.LocalPosition, component.LocalOrientation, component.LocalScale)
+            : new TransformSnapshot(transformable, transformable.Position, transformable.Orientation, transformable.Scale);
 
     private static bool HasTransformDifference(IReadOnlyList<TransformSnapshot> initialSnapshots, IReadOnlyList<TransformSnapshot> finalSnapshots)
     {
