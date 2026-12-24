@@ -206,6 +206,43 @@ public sealed class ParticleMeshTests
         });
     }
 
+    [GpuTheory]
+    [InlineData(ParticleSimulationSpace.Local)]
+    [InlineData(ParticleSimulationSpace.World)]
+    public void AModelThatTurns_IsExtractedWithItsRotation_AndItsBoundsHoldEveryOrientation(ParticleSimulationSpace space)
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            var assets = new AssetContentManager();
+            assets.Initialize(GpuDeviceHost.Instance.GraphicsDevice);
+            var model = CreateModel(null);
+            ConfigureCatalog(assets, new ModelLoader(model));
+            var asset = CreateParticleAsset();
+            var definition = asset.Emitters[0];
+            definition.Simulation.SimulationSpace = space;
+            definition.Initial.Size = Vector2Range.Constant(new Vector2(4f));
+            definition.Initial.MeshAngularVelocity = Vector3Range.Constant(new Vector3(0f, 0f, 90f));
+            var runtime = new ParticleRuntimeInstance(asset) { WorldMatrix = Matrix.CreateTranslation(3f, 2f, 1f) };
+            using var resources = new ParticleMeshResources(definition, assets);
+            runtime.Emitters[0].MeshResources = resources;
+            Assert.Equal(1, runtime.Emit(1));
+            for (int step = 0; step < 30; step++)
+            {
+                runtime.Emitters[0].Step(30);
+            }
+            var packets = new List<ParticleRenderPacket>();
+            ParticleRenderPacketExtractor.Extract(runtime, Vector3.Up, Color.White, packets);
+            AssertVector(Vector3.Left, Vector3.Transform(Vector3.Up, packets[0].MeshOrientation));
+
+            // The corner (0.5, 0, 0.5) of the model, 4 times larger, in any direction.
+            runtime.UpdateBounds();
+            var extent = new Vector3(MathF.Sqrt(0.5f) * 4f);
+            AssertVector(new Vector3(3f, 2f, 1f) - extent, runtime.Bounds.Min);
+            AssertVector(new Vector3(3f, 2f, 1f) + extent, runtime.Bounds.Max);
+            DisposeGeometry(model);
+        });
+    }
+
     [GpuFact]
     public void MixedQueueDrawsInOrderWithColorTextureDepthAndNoSteadyAllocations()
     {

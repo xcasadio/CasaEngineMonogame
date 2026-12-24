@@ -431,6 +431,9 @@ public sealed class ParticleEmitterRuntime
 
     internal ParticleMeshResources MeshResources { get; set; }
 
+    /// <summary>The own rotation of each mesh particle, by slot (ADR-0408), or null for an emitter that does not use it.</summary>
+    internal ParticleMeshState[] MeshStates => _modules.MeshMotion?.States;
+
     public void UpdateBounds(Matrix worldMatrix) => UpdateBounds(worldMatrix, null);
 
     internal void UpdateBounds(Matrix worldMatrix, float? cameraOffsetOverride)
@@ -454,10 +457,22 @@ public sealed class ParticleEmitterRuntime
             bool local = Definition.Simulation.SimulationSpace == ParticleSimulationSpace.Local;
             BoundingBox localBounds = BoundingBoxHelper.Create();
             Quaternion rotation = local ? ParticleMeshResources.EmitterOrientation(worldMatrix) : Quaternion.Identity;
+            bool turns = MeshStates != null;
             for (int i = 0; i < _aliveCount; i++)
             {
                 ref readonly Particle particle = ref Particles[_aliveParticleIndices[i]];
                 Vector3 worldPosition = local ? Vector3.Transform(particle.Position, worldMatrix) : particle.Position;
+                if (turns)
+                {
+                    // The sphere that holds the model in any orientation.
+                    var extent = new Vector3(MeshResources.ModelRadius * MathF.Abs(particle.Size.X));
+                    bounds.ExpandBy(new BoundingBox(worldPosition - extent, worldPosition + extent));
+                    if (local)
+                    {
+                        localBounds.ExpandBy(new BoundingBox(particle.Position - extent, particle.Position + extent));
+                    }
+                    continue;
+                }
                 Quaternion yaw = local ? ParticleMeshResources.Yaw(particle.MeshYawDegrees) : particle.WorldMeshOrientation;
                 Quaternion orientation = local ? Quaternion.Concatenate(yaw, rotation) : yaw;
                 bounds.ExpandBy(MeshResources.ModelBounds.Transform(ParticleMeshResources.Transform(worldPosition, orientation, particle.Size.X)));
@@ -803,7 +818,7 @@ public sealed class ParticleEmitterRuntime
     {
         ref Particle particle = ref Particles[particleIndex];
         _modules.Initialize(WorldMatrix, WorldEmissionRotation, WorldInitialVelocityRotation, ref _random, ref particle);
-        _modules.DrawParallelState(particleIndex, ref _random);
+        _modules.DrawParallelState(particleIndex, in particle, ref _random);
         if (_stepsPerSecond > 0)
         {
             particle.LifeSteps = StepsForLifetime(particle.Lifetime, _stepsPerSecond);

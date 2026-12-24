@@ -18,6 +18,9 @@ internal sealed class ParticleMeshResources : IDisposable
 
     public Part[] Parts { get; }
     public BoundingBox ModelBounds { get; }
+
+    /// <summary>The distance from the origin of the model to the farthest corner of its bounds.</summary>
+    public float ModelRadius { get; }
     public StaticModelEffectDraw EffectDraw { get; }
 
     public ParticleMeshResources(ParticleEmitterDefinition emitter, AssetContentManager assets)
@@ -55,6 +58,8 @@ internal sealed class ParticleMeshResources : IDisposable
 
             Parts = parts.ToArray();
             ModelBounds = bounds;
+            ModelRadius = Vector3.Max(new Vector3(MathF.Abs(bounds.Min.X), MathF.Abs(bounds.Min.Y), MathF.Abs(bounds.Min.Z)),
+                new Vector3(MathF.Abs(bounds.Max.X), MathF.Abs(bounds.Max.Y), MathF.Abs(bounds.Max.Z))).Length();
         }
         catch (Exception exception)
         {

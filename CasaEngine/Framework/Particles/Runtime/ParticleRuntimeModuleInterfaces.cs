@@ -20,6 +20,9 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
     private readonly ParticleEmitterDefinition _definition;
     private readonly ParticleForceField _forces;
 
+    /// <summary>The rotation of the mesh particles, or null for an emitter that does not use it.</summary>
+    internal ParticleMeshMotion MeshMotion { get; }
+
     public FixedParticleEmitterRuntimeModules(ParticleEmitterDefinition definition)
     {
         ArgumentNullException.ThrowIfNull(definition);
@@ -28,6 +31,7 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
         {
             _forces = new ParticleForceField(definition.Simulation.Forces, definition.MaxParticles);
         }
+        MeshMotion = ParticleMeshMotion.Create(definition);
     }
 
     /// <summary>Places what a step reads from the matrix of the emitter; called once before the particles of the step.</summary>
@@ -40,8 +44,11 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
     }
 
     /// <summary>Draws what is kept beside a particle, after every draw of <c>Initialize</c>, so that the older draws do not move.</summary>
-    internal void DrawParallelState(int particleIndex, ref ParticleRandom random)
-        => _forces?.Draw(particleIndex, ref random);
+    internal void DrawParallelState(int particleIndex, in Particle particle, ref ParticleRandom random)
+    {
+        _forces?.Draw(particleIndex, ref random);
+        MeshMotion?.Initialize(particleIndex, in particle, ref random);
+    }
 
     public void Initialize(Matrix worldMatrix, ref ParticleRandom random, ref Particle particle)
         => Initialize(worldMatrix, null, ref random, ref particle);
@@ -132,8 +139,11 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
         if (_definition.Renderer.RenderMode == ParticleRenderMode.Mesh
             && _definition.Simulation.SimulationSpace == ParticleSimulationSpace.World)
         {
-            particle.WorldMeshOrientation = Quaternion.Concatenate(
-                ParticleMeshResources.Yaw(particle.MeshYawDegrees), worldEmissionRotation ?? ParticleMeshResources.EmitterOrientation(worldMatrix));
+            Quaternion emitterOrientation = worldEmissionRotation ?? ParticleMeshResources.EmitterOrientation(worldMatrix);
+            // The yaw of a particle that keeps its own rotation is the start of that rotation.
+            particle.WorldMeshOrientation = MeshMotion != null
+                ? emitterOrientation
+                : Quaternion.Concatenate(ParticleMeshResources.Yaw(particle.MeshYawDegrees), emitterOrientation);
         }
 
         // Drawn after every other draw (ADR-0384), so an emitter without a random row keeps the random sequence it always had.
@@ -270,6 +280,7 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
             particle.Velocity = velocity;
         }
 
+        MeshMotion?.Turn(particleIndex, elapsedSeconds, previousNormalizedLifetime, normalizedLifetime);
         particle.Rotation += particle.AngularVelocity * elapsedSeconds;
         particle.Size = particle.StartSize * _definition.Simulation.SizeOverLifetime.Evaluate(normalizedLifetime);
         particle.Color = MultiplyColors(particle.StartColor, _definition.Simulation.ColorOverLifetime.Evaluate(normalizedLifetime));

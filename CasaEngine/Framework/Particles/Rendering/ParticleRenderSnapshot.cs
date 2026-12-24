@@ -10,6 +10,7 @@ namespace CasaEngine.Framework.Particles.Rendering;
 internal sealed class ParticleRenderSnapshot
 {
     private readonly Particle[][] _particles;
+    private readonly ParticleMeshState[][] _meshStates;
     private readonly int[][] _aliveIndices;
     private readonly int[] _aliveCounts;
 
@@ -18,11 +19,13 @@ internal sealed class ParticleRenderSnapshot
         ArgumentNullException.ThrowIfNull(instance);
         ParticleEmitterRuntime[] emitters = instance.Emitters;
         _particles = new Particle[emitters.Length][];
+        _meshStates = new ParticleMeshState[emitters.Length][];
         _aliveIndices = new int[emitters.Length][];
         _aliveCounts = new int[emitters.Length];
         for (int index = 0; index < emitters.Length; index++)
         {
             _particles[index] = new Particle[emitters[index].Capacity];
+            _meshStates[index] = emitters[index].MeshStates != null ? new ParticleMeshState[emitters[index].Capacity] : null;
             _aliveIndices[index] = new int[emitters[index].Capacity];
         }
     }
@@ -40,12 +43,18 @@ internal sealed class ParticleRenderSnapshot
             ReadOnlySpan<int> alive = emitter.AliveParticleIndices;
             Particle[] source = emitter.Particles;
             Particle[] particles = _particles[emitterIndex];
+            ParticleMeshState[] meshSource = emitter.MeshStates;
+            ParticleMeshState[] meshStates = _meshStates[emitterIndex];
             int[] indices = _aliveIndices[emitterIndex];
             for (int aliveIndex = 0; aliveIndex < alive.Length; aliveIndex++)
             {
                 int particleIndex = alive[aliveIndex];
                 indices[aliveIndex] = particleIndex;
                 particles[particleIndex] = source[particleIndex];
+                if (meshStates != null)
+                {
+                    meshStates[particleIndex] = meshSource[particleIndex];
+                }
             }
 
             _aliveCounts[emitterIndex] = alive.Length;
@@ -57,4 +66,7 @@ internal sealed class ParticleRenderSnapshot
 
     /// <summary>The particles of an emitter, read at the indices of <see cref="AliveParticleIndices"/>.</summary>
     public Particle[] Particles(int emitterIndex) => _particles[emitterIndex];
+
+    /// <summary>The own rotations of the mesh particles of an emitter, by the same indices, or null for an emitter without them.</summary>
+    public ParticleMeshState[] MeshStates(int emitterIndex) => _meshStates[emitterIndex];
 }
