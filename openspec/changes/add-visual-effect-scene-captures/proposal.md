@@ -10,22 +10,19 @@ Un effet doit parfois soulever, creuser ou faire onduler le sol sur lequel il es
 
 ### Faits vérifiés (`b59012862`)
 
-- Aucune capture de scène n'existe. Le précédent le plus proche est `TileMapSurfaceComponent` : une carte de tuiles peinte dans une cible par une passe orthographique, avant les vues (`CasaEngine/Framework/Rendering/TileMapSurfaceComponent.cs`, `World.DrawTileMapSurfacesToTextures`).
-- `StaticModelEffectDraw.Resolve` copie la texture du matériau du modèle à chaque dessin (`CasaEngine/Framework/Rendering/Models/StaticModelEffectDraw.cs`). Rien ne permet de la remplacer.
-- `StaticEffectMaterial` est toujours dans la file transparente et n'écrit jamais la profondeur (`CasaEngine/Framework/Materials/Runtime/StaticEffectMaterial.cs`).
-- La file transparente se trie par le centre des maillages (`DefaultViewPipeline.FlushRenderers`, `ViewTransparentQueue`).
-- `RenderPipeline.Render` exécute déjà des demandes avant toute vue : textures d'éclairage, interfaces du monde, cartes de tuiles.
-- `UnlitTexture.fx` multiplie la couleur par l'alpha à la sortie et décode le texel comme une couleur d'affichage (`ShadeEffect`).
-- Le format `.vfx` est en version 10.
-
-### Hypothèses à lever par un test
-
-- Les shaders éclairés écrivent un alpha de 1 pour une surface opaque (tâche 1.2). Sinon la capture force la couverture.
-- Une soumission faite par le jeu avant le rendu, pendant sa mise à jour, serait vidée par une passe hors écran (tâche 1.2).
+- Aucune capture de scène n'existe. Le précédent le plus proche est `TileMapSurfaceComponent` : une carte de tuiles peinte dans une cible par une passe orthographique, avant les vues (`TileMapSurfaceComponent.DrawToTexture`, appelé par `RenderPipeline.cs:372`).
+- `StaticModelEffectDraw` copie la texture du matériau du modèle à chaque dessin (`StaticModelEffectDraw.cs:121-139`). Rien ne permet de la remplacer.
+- `StaticEffectMaterial` est toujours dans la file transparente et n'écrit jamais la profondeur (`StaticEffectMaterial.cs:33-36`). Cette file se trie par le centre des maillages (`StaticMeshRendererComponent.FlushForeground`, `DefaultViewPipeline.cs:225`).
+- `RenderPipeline.Render` exécute déjà des demandes avant toute vue : textures d'éclairage, interfaces du monde, cartes de tuiles (`RenderPipeline.cs:367-372`).
+- `UnlitTexture.fx:181-185` décode le texel d'un effet comme une couleur d'affichage.
+- Les shaders éclairés écrivent l'alpha de la texture, même pour un matériau opaque (`LitForward.fx`, `LitPbr.fx`) : l'alpha d'une image rendue n'est pas une couverture.
+- Chaque moteur de rendu vide toutes ses soumissions à la fin de son dessin (`StaticMeshRendererComponent.Flush`, `SkinnedMeshRendererComponent.Flush`, `SpriteRendererComponent.FlushCore`, `ParticleRendererComponent.Flush`) : sans isolation, une passe hors écran perdrait celles du jeu.
+- `RenderTargetPool` ne libère rien de lui-même ; seules les clés suivies par `RenderPipeline.ReleaseUnusedHdrTargets` le sont (`RenderPipeline.cs:1057`).
+- Le format `.vfx` est en version 10 (`VisualEffectAsset.cs:18`).
 
 ## What Changes
 
-- **`captures` dans le `.vfx`** : des images nommées, prises une fois. La source `entities` rend un groupe d'entités par une caméra déclarée.
+- **`captures` dans le `.vfx`** : des images nommées, prises une fois. La source `entities` rend des entités désignées par une caméra orthographique déclarée.
 - **`texture_capture` sur un `mesh`** : le maillage montre cette image à la place de sa texture, pendant toute sa vie.
 - **`surface: opaque` sur un `mesh`** : le maillage écrit la profondeur, comme le décor qu'il remplace.
 - **Éditeur** : liste des captures, caméra, choix sur le `mesh`, vignette de l'image, annulation, enregistrement, aperçu.
@@ -36,7 +33,8 @@ Aucun changement incompatible : un fichier sans ces clés garde sa version, ses 
 ### Hors périmètre
 
 - Une capture refaite à chaque image (écran de surveillance, miroir, minicarte) et une capture posée sur une entité hors d'un effet.
-- Les ombres dynamiques, le brouillard et le ciel dans l'image.
+- Les ombres dynamiques, le brouillard et le ciel dans l'image ; un fond transparent.
+- Une projection perspective, et des entités désignées par un groupe de rendu.
 - La déformation du maillage : chantier des éléments d'effet.
 - Cacher le vrai sol : une cutscene le fait avec `SetVisible`.
 
@@ -47,14 +45,14 @@ Fichiers partagés avec les trois autres chantiers :
 | Chantier | Partagé |
 |---|---|
 | Éléments d'effet (`vfx-mesh-morph-and-paths`) | les six fichiers `.vfx` ci-dessous, `StaticModelEffectDraw.cs`, `StaticEffectMaterial.cs`, `UnlitTexture.fx` |
-| Scène et cutscenes (`scene-tint-and-cutscene-tracks`) | les six fichiers `.vfx`, `WorldRuntimeSystems.cs`, `StaticMeshRendererComponent.cs`, `SkinnedMeshRendererComponent.cs`, `VisualEffectPreviewViewport.cs` |
+| Scène et cutscenes (`scene-tint-and-cutscene-tracks`) | les six fichiers `.vfx`, `StaticMeshRendererComponent.cs`, `SkinnedMeshRendererComponent.cs`, `VisualEffectPreviewViewport.cs` |
 | Particules (`particle-forces-and-ribbons`) | les six fichiers `.vfx`, `ParticleRendererComponent.cs` |
 
 Les six fichiers `.vfx` : `VisualEffectAsset.cs`, `VisualEffectElements.cs`, `VisualEffectRuntime.cs`, `VisualEffectValidator.cs`, `VisualEffectAssetJsonSerializer.cs`, `VisualEffectAssetInspectorPanel.cs`. `EffectElementRenderState.cs` et `VisualEffectAssetEditing.cs` les accompagnent.
 
-**Ordre de fusion recommandé** : ce chantier passe en dernier, après l'ordre déjà fixé pour les autres (`world-attached-ui`, scène et cutscenes, éléments d'effet, particules). Il réutilise `RenderGroupComponent` et la déformation des maillages. Le `.vfx` de la scène est en version 11 ; ce chantier prend, pour ses deux changements, la version qui suit celle des particules, lue dans le code à ce moment-là.
+**Ordre de fusion recommandé** : ce chantier passe en dernier, après l'ordre déjà fixé pour les autres (`world-attached-ui`, scène et cutscenes, éléments d'effet, particules). Versions du `.vfx`, réservées par le coordinateur : scène 11, éléments d'effet 12, particules 13, ce chantier 14, pour ses deux changements. La passe de capture (partie 1 des tâches) ne touche aucun fichier `.vfx` et s'écrit avant ces fusions.
 
-**Contrat proposé au chantier des éléments d'effet** : il expose `StaticModelEffectDraw.TextureOverride` (`Texture2D`, nulle par défaut), lue au dessin et substituée à la texture de tous les slots. Ce chantier possède les clés `captures`, `texture_capture` et `surface`. Si le crochet n'existe pas à la fusion, la tâche 1.4 l'ajoute sous ce nom.
+**Contrat avec le chantier des éléments d'effet** (son ADR-0414) : il expose `StaticModelEffectDraw.TextureOverride`, lue au dessin et substituée à la texture de tous les emplacements ; celui qui la pose garde la texture vivante. Ce chantier possède les clés `captures`, `texture_capture` et `surface`, et ajoute à côté l'indicateur interne `TextureOverrideIsLinear`.
 
 ## Capabilities
 
@@ -68,7 +66,7 @@ Aucune.
 
 ## Impact
 
-- **Runtime** : nouveau dossier `CasaEngine/Framework/Rendering/Captures/`, `RenderPipeline.cs`, `WorldRuntimeSystems.cs`, les quatre moteurs de rendu de composants (soumissions isolées), les fichiers de « Coordination ».
+- **Runtime** : nouveau dossier `CasaEngine/Framework/Rendering/Captures/`, `RenderPipeline.cs`, `CasaEngineGame.cs`, les quatre moteurs de rendu de composants (soumissions isolées), les fichiers de « Coordination ».
 - **Éditeur** : `VisualEffectAssetInspectorPanel.cs`, `VisualEffectPreviewViewport.cs`, `CasaEngine.EditorServices/Effects/`.
 - **Tests** : `CasaEngine.Tests/Effects/`, `CasaEngine.Tests/Rendering/Captures/`, `CasaEngine.Tests/EditorServices/Effects/`.
 - `Entity.cs` et `CasaEngine/Framework/UI` ne sont pas modifiés. Aucune nouvelle dépendance.

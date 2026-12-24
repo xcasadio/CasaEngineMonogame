@@ -1,8 +1,8 @@
 ## ADDED Requirements
 
-### Requirement: Image d'un groupe d'entités
+### Requirement: Image d'entités désignées
 
-Un `.vfx` SHALL accepter des images nommées dans `captures`. La source `entities` SHALL rendre une seule fois, par la caméra déclarée, les entités de `targets` ou du groupe `group`, enfants compris, et rien d'autre. Exactement une de ces deux clés MUST être présente.
+Un `.vfx` SHALL accepter des images nommées dans `captures`. La source `entities` SHALL rendre une seule fois, par la caméra orthographique déclarée, les entités de `targets`, descendants compris, et rien d'autre. Une entité désignée MUST être dessinée même cachée ; un descendant MUST suivre sa propre visibilité. L'image MUST être opaque.
 
 Source : ADR-0413 ; `CasaEngine/Framework/Rendering/RenderPipeline.cs`
 
@@ -15,6 +15,16 @@ Source : ADR-0413 ; `CasaEngine/Framework/Rendering/RenderPipeline.cs`
 
 - **WHEN** la cutscene joue l'effet et cache le sol au même pas
 - **THEN** l'image montre le sol, et le vrai sol n'est pas dessiné
+
+#### Scenario: Enfant caché
+
+- **WHEN** le sol désigné a un enfant caché
+- **THEN** l'image montre le sol sans cet enfant
+
+#### Scenario: Texture d'alpha partiel sur un matériau opaque
+
+- **WHEN** le sol a un matériau opaque dont la texture a un alpha de 0,5, et un décalque transparent posé dessus
+- **THEN** l'image a la couleur du sol et du décalque, et un alpha de 1 partout
 
 #### Scenario: Rôle absent
 
@@ -37,6 +47,11 @@ Source : ADR-0413 ; `CasaEngine/Framework/Rendering/Models/StaticModelEffectDraw
 - **WHEN** un plan opaque avec l'image d'un sol mat, sans ombre ni brouillard, est posé à la place de ce sol
 - **THEN** ses pixels ont la couleur du sol à l'arrondi près, en `Legacy` et en `LinearHdr`
 
+#### Scenario: Vues de modes différents
+
+- **WHEN** une image prise en lumière linéaire est montrée dans une vue `Legacy` et dans une vue `LinearHdr`
+- **THEN** chaque vue montre la couleur que son pipeline donne à cette lumière, sans double décodage
+
 #### Scenario: Le décor change ensuite
 
 - **WHEN** le sol est déplacé après la prise
@@ -44,7 +59,7 @@ Source : ADR-0413 ; `CasaEngine/Framework/Rendering/Models/StaticModelEffectDraw
 
 ### Requirement: Surface opaque d'un maillage d'effet
 
-Un `mesh` avec `surface: opaque` SHALL lire et écrire la profondeur dans la file opaque et rejeter les pixels d'alpha inférieur à 0,5. `blend` et les pistes `blend` et `opacity` MUST y être refusés. Sans la clé, l'image MUST rester identique au bit près.
+Un `mesh` avec `surface: opaque` SHALL lire et écrire la profondeur dans la file opaque, rejeter les pixels d'alpha inférieur à 0,5 et suivre la déformation de profondeur de la vue comme le décor. `blend`, les pistes `blend` et `opacity` et `render_layer: background` MUST y être refusés. Sans la clé, l'image MUST rester identique au bit près.
 
 Source : ADR-0413 ; `CasaEngine/Framework/Materials/Runtime/StaticEffectMaterial.cs`
 
@@ -53,6 +68,11 @@ Source : ADR-0413 ; `CasaEngine/Framework/Materials/Runtime/StaticEffectMaterial
 - **WHEN** une particule est au-dessus d'un sol opaque dont le centre est plus proche de la caméra qu'elle
 - **THEN** la particule reste visible
 
+#### Scenario: Vue à profondeur déformée
+
+- **WHEN** la vue applique une déformation de profondeur
+- **THEN** le maillage opaque reste à la place du sol qu'il remplace, et sa profondeur est la même dans la passe de profondeur et dans la passe de couleur
+
 #### Scenario: Bosse devant un creux
 
 - **WHEN** une partie du maillage en cache une autre
@@ -60,7 +80,7 @@ Source : ADR-0413 ; `CasaEngine/Framework/Materials/Runtime/StaticEffectMaterial
 
 ### Requirement: Temps, durée de vie et coût
 
-L'image SHALL être prise à `start_seconds`, sur le temps du monde ou l'horloge avancée par le jeu, et gardée pendant une pause. Sa cible MUST retourner à la réserve après le dernier dessin de l'effet. Une image dessinée après la prise MUST n'allouer aucune mémoire.
+L'image SHALL être prise à `start_seconds`, sur le temps du monde ou l'horloge avancée par le jeu, et gardée pendant une pause. Sa cible MUST retourner à la réserve après le dernier dessin de l'effet, puis être libérée si elle reste inutilisée. Une image dessinée après la prise MUST n'allouer aucune mémoire de plus qu'une image sans capture.
 
 Source : ADR-0413 ; ADR-0378 ; `CasaEngine/Framework/Rendering/RenderTargetPool.cs`
 
@@ -74,9 +94,19 @@ Source : ADR-0413 ; ADR-0378 ; `CasaEngine/Framework/Rendering/RenderTargetPool.
 - **WHEN** l'effet est joué puis arrêté cent fois
 - **THEN** le nombre de cibles de la réserve ne croît pas après la première lecture
 
+#### Scenario: Cible inutilisée
+
+- **WHEN** plus aucune capture n'utilise une taille pendant plus de quatre rendus
+- **THEN** sa cible libre est libérée
+
+#### Scenario: Contenu perdu
+
+- **WHEN** le périphérique perd le contenu de l'image, puis le perd de nouveau
+- **THEN** l'image est reprise la première fois, n'est plus montrée la seconde, et un seul avertissement est écrit
+
 ### Requirement: Format et édition des captures
 
-Un `.vfx` qui utilise `captures`, `texture_capture` ou `surface` SHALL prendre la nouvelle version ; dans une version plus ancienne, ces clés SHALL être refusées avec leur chemin. Un fichier qui ne les utilise pas MUST garder ses octets. L'éditeur SHALL ajouter, régler, renommer, supprimer, annuler, enregistrer et montrer une capture.
+Un `.vfx` qui utilise `captures`, `texture_capture` ou `surface` SHALL prendre la version 14 ; dans une version plus ancienne, ces clés SHALL être refusées avec leur chemin. Un fichier qui ne les utilise pas MUST garder ses octets. L'éditeur SHALL ajouter, régler, renommer, supprimer, annuler, enregistrer et montrer une capture.
 
 Source : ADR-0413 ; `CasaEngine/Framework/Effects/Serialization/VisualEffectAssetJsonSerializer.cs`
 

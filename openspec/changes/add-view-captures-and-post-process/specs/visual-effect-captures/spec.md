@@ -16,6 +16,11 @@ Source : ADR-0413 ; `CasaEngine/Framework/Rendering/DefaultUICompositionService.
 - **WHEN** un plan non éclairé montre l'image et couvre exactement la vue, en `LinearHdr` sans bloom
 - **THEN** ses pixels ont la couleur de la scène à l'arrondi près
 
+#### Scenario: Redimensionnement et perte
+
+- **WHEN** la fenêtre change de taille après la prise, puis le périphérique perd le contenu de l'image
+- **THEN** le maillage montre d'abord l'image étirée, puis n'est plus dessiné, avec un seul avertissement
+
 #### Scenario: Vue non relisible
 
 - **WHEN** la vue garde sa couleur d'une image à l'autre dans le tampon d'affichage

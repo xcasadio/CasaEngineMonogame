@@ -16,6 +16,11 @@ Source : ADR-0413 ; ADR-0391
 - **WHEN** l'opacité vaut 0,5 et l'effet décale l'image
 - **THEN** chaque pixel est la moyenne de l'image d'origine et de l'image décalée
 
+#### Scenario: Voile sous une caméra 2D
+
+- **WHEN** un voile `BelowUI` est actif sous une caméra 2D quand l'effet commence
+- **THEN** le voile n'est déformé à aucune image
+
 #### Scenario: Deux éléments
 
 - **WHEN** deux éléments sont actifs
@@ -50,7 +55,7 @@ Source : ADR-0413 ; ADR-0351
 
 ### Requirement: Coût, format et édition
 
-Une image dessinée MUST n'allouer aucune mémoire. Un `post_process` dans une version plus ancienne SHALL être refusé avec son chemin. L'éditeur SHALL ajouter, régler, annuler, enregistrer et montrer l'élément.
+Une image dessinée MUST n'allouer aucune mémoire de plus qu'une image sans effet, et un redimensionnement MUST ne laisser aucune cible à l'ancienne taille. Un `post_process` dans une version plus ancienne SHALL être refusé avec son chemin. L'éditeur SHALL ajouter, régler, annuler, enregistrer et montrer l'élément.
 
 Source : ADR-0413 ; `CasaEngine/Framework/Effects/Serialization/VisualEffectAssetJsonSerializer.cs`
 

@@ -12,12 +12,13 @@ La passe plein écran du moteur (ADR-0288, ADR-0289, ADR-0294) lit l'image final
 
 ### Faits vérifiés (`b59012862`)
 
-- `ScreenFeedbackPass` tourne après la composition de la vue, sur la vue active, au rythme de `Step()` (`CasaEngine/Framework/Rendering/ScreenFeedback/`).
-- `DefaultUICompositionService.ComposeScreen` dessine les couches d'écran dans leur ordre, l'interface parmi elles (ADR-0391). Les pipelines par défaut, à deux résolutions et de l'éditeur y passent.
-- En `LinearHdr`, la composition a lieu après la courbe de tons (`RenderPipeline.RenderHdrView`), sauf dans le pipeline de l'éditeur.
-- Une vue dessinée droit dans le tampon d'affichage ne se relit pas. `FrameCapturePlanner` sait déjà forcer une cible intermédiaire pour l'ADR-0288.
+- `ScreenFeedbackPass` tourne après la composition de la vue, sur la vue active, au rythme de `Step()` (`ScreenFeedbackPass.cs:80`).
+- `DefaultUICompositionService.ComposeScreen` dessine les couches d'écran dans leur ordre, l'interface parmi elles (`DefaultUICompositionService.cs:25`, ADR-0391). Les pipelines par défaut, à deux résolutions et de l'éditeur y passent.
+- En `LinearHdr`, la composition a lieu après la courbe de tons (`RenderPipeline.cs:1228-1241`), sauf dans le pipeline de l'éditeur.
+- Une vue dessinée droit dans le tampon d'affichage ne se relit pas. `FrameCapturePlanner.Plan` sait déjà forcer une cible intermédiaire pour l'ADR-0288.
 - Les cibles de scène, retenue, de surface et de la réserve sont en `PreserveContents`.
-- `EffectLoader` charge un effet de projet, `.fx` compris (ADR-0297).
+- `EffectLoader` charge un effet de projet, `.fx` compris (`EffectLoader.cs:15`, ADR-0297).
+- Le chemin du voile est choisi à la mise à jour, pas au rendu (`ScreenEffectComponent.cs:141-149`).
 - `PlayEffect` joue un `.vfx` depuis une cutscene, sur les deux horloges (ADR-0351).
 
 ## What Changes
@@ -36,12 +37,13 @@ Aucun changement incompatible. L'ADR-0288 et son service ne changent pas.
 - La profondeur ou les normales de la scène comme entrées.
 - La déformation d'une partie seulement de la vue ; l'effet peut la calculer.
 - Un effet au-dessus de l'interface.
+- Une image nommée donnée au shader, et une capture qui contiendrait la déformation d'un `post_process`.
 
 ## Coordination
 
-Mêmes fichiers `.vfx` partagés et même ordre de fusion que `add-visual-effect-scene-captures`, qui passe avant. S'y ajoutent, avec le chantier de la scène, les couches d'écran : `ScreenLayerOrder.cs` et `ScreenEffectComponent.cs`. Le `screen_veil` de ce chantier se dessine au-dessus d'un `post_process`, sauf ordre contraire. `chantier/world-attached-ui` touche `CasaEngine/Framework/UI` ; ce changement n'y touche pas.
+Mêmes fichiers `.vfx` partagés et même ordre de fusion que `add-visual-effect-scene-captures`, qui passe avant. S'y ajoutent, avec le chantier de la scène, les couches d'écran : `ScreenLayerOrder.cs` et `ScreenEffectComponent.cs`. Le `screen_veil` de ce chantier se dessine au-dessus d'un `post_process`, sauf ordre contraire. `chantier/world-attached-ui`, fusionné avant, modifie `DefaultUICompositionService.cs` : la prise en `Legacy` se place sur sa version.
 
-Un élément posé dans le repère de la caméra, attendu du chantier des éléments d'effet, sert à couvrir la vue avec l'image capturée. Sans lui, un `mesh` ancré dans le monde suffit.
+L'ancre `camera` du chantier des éléments d'effet, avec l'unité `view` (son ADR-0412), couvre exactement la vue avec l'image capturée.
 
 ## Capabilities
 

@@ -2,7 +2,7 @@
 
 ## Context
 
-Les faits lus sont dans `proposal.md`. La notion d'image nommée, sa durée de vie et ses couleurs sont celles de `add-visual-effect-scene-captures` (ADR-0413, D1, D6, D8). Ce changement ajoute une source et un élément.
+Les faits lus sont dans `proposal.md`. La notion d'image nommée, son alpha de 1, sa durée de vie et ses couleurs sont celles de `add-visual-effect-scene-captures` (ADR-0413, D1, D5, D6, D8). Ce changement ajoute une source et un élément.
 
 ## Goals / Non-Goals
 
@@ -18,14 +18,22 @@ Les faits lus sont dans `proposal.md`. La notion d'image nommée, sa durée de v
 "captures": { "screen": { "source": "view" } }
 ```
 
-L'image est celle de la scène, à la taille de la vue : ni interface, ni couche d'écran, ni voile en espace écran. Elle n'a ni caméra, ni cibles, ni taille : ces clés y sont refusées.
+L'image est celle de la scène, à la taille de la vue : ni interface, ni couche d'écran, ni voile en espace écran. Elle n'a ni caméra, ni cibles, ni taille, ni fond : ces clés y sont refusées.
 
 - **`Legacy`** : prise au début de `ComposeScreen`, avant la première couche.
 - **`LinearHdr`** : prise dans la cible HDR, avant le bloom et la courbe de tons. Le maillage qui la montre les reçoit donc une seule fois.
 
 Sous une caméra 2D, un voile `BelowUI` dessiné comme quad du monde (ADR-0391) fait partie de la scène, donc de l'image. Les reflets d'objectif y sont en `Legacy` et pas en `LinearHdr`, où ils se dessinent après la courbe de tons.
 
-La demande est servie par la vue active si elle montre le monde de l'effet, sinon par la première vue dessinée de ce monde. L'image existe à la fin de cette vue : ses maillages paraissent à l'image affichée suivante. Un maillage qui commence sur l'image exacte de l'écran ne montre donc aucune rupture. Il n'est jamais dans sa propre capture.
+La demande est servie par la vue active si elle montre le monde de l'effet, sinon par la première vue dessinée de ce monde. L'image existe à la fin de cette vue : ses maillages paraissent à l'image affichée suivante. Un maillage n'est jamais dans sa propre capture.
+
+**Instant de la prise.** L'image montre la scène telle qu'elle est dessinée au pas de la capture. Si la cutscene cache la scène à ce même pas, l'image montre une scène vide. La règle à documenter : la capture au pas T, le maillage et la disparition de la scène au pas suivant. L'image posée exactement sur l'écran ne montre alors aucune rupture.
+
+**Déformation.** L'image ne contient pas l'effet d'un `post_process`, dessiné après elle.
+
+**Vie de l'image.**
+- Redimensionnement : une image déjà prise garde sa taille et s'étire avec la vue.
+- Contenu perdu : la scène de cet instant n'existe plus. Le maillage n'est plus dessiné, avec un seul avertissement.
 
 ### 2. L'élément `post_process` (D12)
 
@@ -34,7 +42,6 @@ La demande est servie par la vue active si elle montre le monde de l'effet, sino
   "type": "post_process",
   "effect": "…",
   "start_seconds": 0.0, "end_seconds": 0.7,
-  "textures": { "FrozenTexture": "screen" },
   "parameters": {
     "Amplitude": { "keys": [ { "t": 0, "v": 0 }, { "t": 0.7, "v": 0.05 } ] }
   },
@@ -43,24 +50,27 @@ La demande est servie par la vue active si elle montre le monde de l'effet, sino
 ```
 
 - `effect` : l'effet du projet, obligatoire.
-- `parameters` : une piste par paramètre du shader, nombre, vecteur ou couleur. Une constante est une piste d'une clé.
-- `textures`, optionnel : un paramètre de texture du shader reçoit une image nommée.
+- `parameters` : une piste par paramètre du shader. Une constante est une piste d'une clé. Types : nombre, vecteur à deux nombres (`Vector2`, apporté par l'ADR-0414), vecteur à trois nombres, couleur. Un `float4` du shader n'est pas réglable, et l'erreur le dit.
 - `tracks` : `opacity` mélange le résultat avec l'image d'origine, 1 par défaut ; `visible`.
 - L'élément n'a pas d'ancre.
 
 Le moteur fournit, si l'effet les déclare, les entrées de l'ADR-0288 qui ont un sens ici : `SceneTexture`, `ViewSize`, `TexelSize`, et `ElapsedSeconds`, l'âge de l'élément. Un paramètre absent du shader, ou d'un autre type, fait échouer le départ avec son nom.
 
-*Rejeté :* une portée de plus sur `ScreenFeedbackService`. Cette passe est unique, garde un historique et avance à l'appel du jeu : une cutscene ne peut pas la rejouer à l'identique. Un `HistoryTexture` déclaré par le shader est donc refusé, avec un message qui renvoie à elle.
+*Rejetée :* une clé `textures`, qui donnerait une image nommée au shader. En `LinearHdr` l'image d'une vue est en lumière linéaire et `SceneTexture` en couleurs d'affichage : un mélange serait faux. Aucun besoin ne la demande.
 
-*Rejeté :* une action de cutscene. `PlayEffect` donne déjà les deux horloges, l'attente, l'arrêt et l'aperçu.
+*Rejetée :* une portée de plus sur `ScreenFeedbackService`. Cette passe est unique, garde un historique et avance à l'appel du jeu : une cutscene ne peut pas la rejouer à l'identique. Un `HistoryTexture` déclaré par le shader est donc refusé, avec un message qui renvoie à elle.
+
+*Rejetée :* une action de cutscene. `PlayEffect` donne déjà les deux horloges, l'attente, l'arrêt et l'aperçu.
 
 ### 3. Sous l'interface, dans l'ordre des couches (D13)
 
-Une couche d'écran, `ScreenLayerOrder.PostProcess` = 50, est enregistrée seulement pendant qu'un élément est actif. Elle passe après la scène, avant le voile (100), la couche 2D (200) et l'interface (1000). Plusieurs éléments se suivent dans l'ordre des lectures, puis des éléments, chacun lisant la sortie du précédent.
+**Une seule couche par vue**, `ScreenLayerOrder.PostProcess` = 50, dessine tous les éléments actifs du monde de la vue : l'ADR-0391 avertit quand deux couches ont le même ordre. Elle passe après la scène, avant le voile (100), la couche 2D (200) et l'interface (1000). Les éléments se suivent dans l'ordre des lectures, puis des éléments, chacun lisant la sortie du précédent.
 
-Chaque élément copie la vue dans une cible de la réserve, puis dessine l'effet dans la cible de la vue, l'opacité pesant sur le mélange. Ni profondeur ni découpe ; l'état est restauré. L'effet s'applique à chaque vue du monde où il est joué.
+**Enregistrement.** Sous une caméra 2D, une couche d'ordre inférieur ou égal à 100 fait passer le voile `BelowUI` en espace écran (ADR-0391). `ScreenEffectComponent.Update` choisit ce chemin à la mise à jour (`ScreenEffectComponent.cs:141-149`). La couche est donc enregistrée et retirée avant cette mise à jour, pas au rendu : sinon le voile resterait dans la scène, déformé, pendant une image. Le voile en espace écran couvre aussi les particules, comme son ordre le demande.
 
-Une conséquence de l'ADR-0391 : sous une caméra 2D, une couche d'ordre inférieur à 100 fait passer le voile `BelowUI` en espace écran tant qu'elle existe. Le voile reste au-dessus de la déformation, comme son ordre le demande, mais couvre alors aussi les particules.
+**Cible.** `IScreenLayer.Draw` ne reçoit pas la cible de la vue, qui varie : tampon intermédiaire, image retenue, surface, ou cible HDR de l'éditeur. La couche lit la cible liée par `GraphicsDevice.GetRenderTargets(RenderTargetBinding[])`, dans un tableau gardé, sans allouer, comme `BackgroundMeshPass`.
+
+**Dessin.** Chaque élément copie la vue dans une cible de la réserve, puis dessine l'effet dans la cible de la vue. L'opacité passe par `GraphicsDevice.BlendFactor` et un état de mélange fixe : elle ne dépend pas de l'alpha du shader, et aucun état n'est créé par image. Ni profondeur ni découpe ; l'état est restauré. La copie suit l'éviction des captures : un redimensionnement ne laisse aucune cible.
 
 ### 4. Une image relisible (D14)
 
@@ -78,15 +88,16 @@ L'inspecteur choisit l'effet dans le catalogue, propose les paramètres que son 
 
 ## Risks / Trade-offs
 
-- **Coût** : une copie et un dessin plein écran par élément actif, plus la cible de scène forcée.
+- **Coût** : deux passes plein écran par élément actif et par vue, plus la cible de scène forcée.
+- **Mémoire** : une vue de 1920 × 1080 coûte 8 Mo, ou 17 Mo en virgule flottante.
 - **Aperçu en `LinearHdr`** : l'éditeur compose dans la cible HDR ; l'effet y lit une lumière linéaire, et en jeu des couleurs d'affichage. L'aperçu peut donc différer ; documenté.
-- **Deux passes voisines dans le moteur** : la page de la passe plein écran dit laquelle choisir.
+- **Deux passes voisines dans le moteur** : la page de la passe plein écran dit laquelle choisir. Un effet qui relit sa propre sortie relève de l'ADR-0288.
 - **Un même effet partagé** par deux éléments : tous les paramètres déclarés sont écrits avant chaque dessin.
 
 ## Migration Plan
 
-Additif. Même version de format que `add-visual-effect-scene-captures`.
+Additif. Même version de format que `add-visual-effect-scene-captures`, 14.
 
 ## Open Questions
 
-Aucune question ne bloque le plan.
+Aucune. Réponse du coordinateur (2026-12-24) : `post_process` sans historique.
