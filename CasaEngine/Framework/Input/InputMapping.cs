@@ -126,6 +126,31 @@ public class InputMapping : ObjectBase
         {
             Pressed = true;
         }
+
+        // ADR-0430: held when the inputs return is held, not a new press.
+        if (Pressed && !PressedPreviousFrame && (keyboardManager.IsReturning || mouseManager.IsReturning))
+        {
+            PressedPreviousFrame = IsHeldAtReturn(keyboardManager, mouseManager);
+        }
+    }
+
+    private bool IsHeldAtReturn(KeyboardManager keyboardManager, MouseManager mouseManager)
+    {
+        if (ButtonBehavior == ButtonBehaviors.DigitalInput
+            && (KeyButton.IsHeldAtReturn(keyboardManager, mouseManager) || AlternativeKeyButton.IsHeldAtReturn(keyboardManager, mouseManager)))
+        {
+            return true;
+        }
+
+        for (int i = 0; i < _additionalBindings.Count; i++)
+        {
+            if (!_additionalBindings[i].IsHalfAxis && _additionalBindings[i].KeyButton.IsHeldAtReturn(keyboardManager, mouseManager))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private bool UpdateAdditionalBindings(KeyboardManager keyboardManager, MouseManager mouseManager, GamePad gamePad)

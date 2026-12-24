@@ -426,6 +426,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0426](0426-a-data-driven-screen-names-its-game-class.md) | A data-driven screen names its game class | Proposed | 2026-12-23 |
 | [ADR-0428](0428-the-gameplay-plugin-declares-its-data-schemas.md) | The gameplay plugin declares its typed data schemas in the runtime context | Proposed | 2026-12-23 |
 | [ADR-0429](0429-a-world-that-uses-the-window-may-scale-its-screens.md) | A world that uses the whole window may scale its screens | Proposed | 2026-12-24 |
+| [ADR-0430](0430-what-is-held-when-the-inputs-return-is-not-a-new-press.md) | What is held when a view gets its inputs back is not a new press | Proposed | 2026-12-24 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 

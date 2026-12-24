@@ -10,6 +10,9 @@ public class KeyboardManager
 
     public KeyboardState State => _currentState;
 
+    /// <summary>True on the update where the inputs return: every key down is held, none is newly pressed (ADR-0430).</summary>
+    internal bool IsReturning { get; private set; }
+
     public bool IsKeyJustPressed(Keys key)
     {
         return _currentState.IsKeyDown(key) && !_previousState.IsKeyDown(key);
@@ -150,9 +153,11 @@ public class KeyboardManager
         };
     }
 
-    internal void Update(KeyboardState keyboardState)
+    /// <param name="isReturning">True when this state is the first one after a time without inputs (ADR-0430).</param>
+    internal void Update(KeyboardState keyboardState, bool isReturning = false)
     {
-        _previousState = _currentState;
+        IsReturning = isReturning;
+        _previousState = isReturning ? keyboardState : _currentState;
         _currentState = keyboardState;
     }
 }

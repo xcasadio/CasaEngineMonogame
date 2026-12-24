@@ -13,6 +13,10 @@ public class InputComponent : GameComponent
     private IGamePadStateProvider _gamePadStateProvider;
     private IMouseStateProvider _mouseStateProvider;
 
+    // What the last update gave to the gameplay, to know when its inputs return (ADR-0430).
+    private bool _hadNoInputs;
+    private bool _hadModalView;
+
     private readonly AxisManager _axisManager = new();
     public InputMappingManager InputMappingManager { get; } = new();
 
@@ -78,6 +82,7 @@ public class InputComponent : GameComponent
         var elapsedTime = GameTimeHelper.ConvertElapsedTimeToSeconds(gameTime);
         KeyboardState keyboardState;
         MouseState mouseState;
+        bool hasNoInputs = false;
 
         if (InputRouter != null)
         {
@@ -92,6 +97,7 @@ public class InputComponent : GameComponent
                 CurrentViewInputContext = ViewInputContext.Empty;
                 keyboardState = new KeyboardState();
                 mouseState = new MouseState();
+                hasNoInputs = true;
             }
             else
             {
@@ -108,14 +114,33 @@ public class InputComponent : GameComponent
         }
 
         GamePadManager.Update(_gamePadStateProvider, elapsedTime);
-        KeyboardManager.Update(keyboardState);
-        MouseManager.Update(mouseState);
+        UpdateKeyboardAndMouse(keyboardState, mouseState, hasNoInputs);
 
         _axisManager.Update(KeyboardManager, MouseManager, GamePadManager, elapsedTime);
         InputMappingManager.Update(KeyboardManager, MouseManager, GamePadManager);
         PlayerInputMappings.Update(KeyboardManager, MouseManager, GamePadManager, gameTime.ElapsedGameTime.TotalSeconds, IsWindowActive?.Invoke() ?? true);
 
         base.Update(gameTime);
+    }
+
+    // The interface updates first, so the press that closes a modal view is still in the state of the update of the return: what
+    // is down there belongs to the interface, as what was already held before it (ADR-0430).
+    private void UpdateKeyboardAndMouse(KeyboardState keyboardState, MouseState mouseState, bool hasNoInputs)
+    {
+        bool hasModalView = InputRouter != null && !InputRouter.ModalViewId.IsEmpty;
+        bool isReturning = !hasNoInputs && (_hadNoInputs || (_hadModalView && !hasModalView));
+        _hadNoInputs = hasNoInputs;
+        _hadModalView = hasModalView;
+
+        KeyboardManager.Update(keyboardState, isReturning);
+        if (hasNoInputs)
+        {
+            MouseManager.UpdateWithoutInputs();
+        }
+        else
+        {
+            MouseManager.Update(mouseState, isReturning);
+        }
     }
 
     public KeyboardState Keyboard => KeyboardManager.State;

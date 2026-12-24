@@ -17,7 +17,7 @@ internal sealed class InputSequenceRecognizer
     private readonly SequenceState[] _sequences;
 
     // Whether each action is held, and whether it went down on this update. An ignored action was already held when the reading
-    // started: it counts as released until it really is.
+    // started, or when the inputs returned (ADR-0430): it counts as released until it really is.
     private readonly bool[] _isHeld;
     private readonly bool[] _isIgnored;
     private readonly bool[] _wentDown;
@@ -67,7 +67,8 @@ internal sealed class InputSequenceRecognizer
         for (int i = 0; i < _actions.Length; i++)
         {
             bool isPressed = _actions[i].Pressed;
-            _isIgnored[i] = isPressed && (_isIgnored[i] || _isStarting);
+            bool isHeldUnseen = !_isHeld[i] && _actions[i].PressedPreviousFrame;
+            _isIgnored[i] = isPressed && (_isIgnored[i] || _isStarting || isHeldUnseen);
             bool isHeld = isPressed && !_isIgnored[i];
             _wentDown[i] = isHeld && !_isHeld[i];
             _isHeld[i] = isHeld;

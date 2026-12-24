@@ -59,6 +59,20 @@ public class KeyButton : ISerializable
         };
     }
 
+    /// <summary>
+    /// True when the inputs return on this update with this key or mouse button down (ADR-0430). The gamepads are not routed, so
+    /// they never return.
+    /// </summary>
+    internal bool IsHeldAtReturn(KeyboardManager keyboardManager, MouseManager mouseManager)
+    {
+        return InputDevice switch
+        {
+            InputDevices.Keyboard => keyboardManager.IsReturning && keyboardManager.IsKeyPressed(KeyOnLayout()),
+            InputDevices.Mouse => mouseManager.IsReturning && mouseManager.ButtonPressed(MouseButton),
+            _ => false
+        };
+    }
+
     public void Load(JObject element)
     {
         Key = element["key"].GetEnum<Keys>();

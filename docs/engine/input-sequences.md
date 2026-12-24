@@ -56,7 +56,7 @@ The engine forgets the sequences in progress and the presses not taken of a play
 - the window is not active, for every player;
 - a world that has a controller for the player begins or is resumed (`GameManager.ResumeWorld`): the button that validated a title screen does not make the character jump either.
 
-When the input comes back, an action already held counts, for the sequences and for `TryConsumeAction`, only once released and pressed again. Read the jump with `TryConsumeAction`, and the button that closed a menu does not make the character jump. `IsActionPressed` and `IsActionJustPressed` do not have this guard: they tell the state of the button as soon as the input is back.
+When the input comes back, an action already held counts, for the sequences and for `TryConsumeAction`, only once released and pressed again. Read the jump with `TryConsumeAction`, and the button that closed a menu does not make the character jump. `IsActionPressed` tells the state of the button as soon as the input is back. `IsActionJustPressed` does too, except when a modal screen closes: a key or a mouse button held at that moment is not a new press ([ADR-0430](../decisions/0430-what-is-held-when-the-inputs-return-is-not-a-new-press.md)).
 
 **Set `IsInputEnable` to `false` in a pause menu.** A time scale of 0 is not enough: it also serves hit stops, so it stops nothing here. When a gamepad is connected, an interface that holds the keyboard does not close the input either ([player-input.md](player-input.md#limitations)).
 

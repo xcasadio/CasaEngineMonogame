@@ -11,6 +11,9 @@ public class MouseManager
 
     public MouseState State => _currentState;
 
+    /// <summary>True on the update where the inputs return: every button down is held, none is newly pressed (ADR-0430).</summary>
+    internal bool IsReturning { get; private set; }
+
     public Point Position => new(_currentState.X, _currentState.Y);
     public float DeltaX => _deltaX;
     public float DeltaY => _deltaY;
@@ -68,17 +71,29 @@ public class MouseManager
         };
     }
 
-    internal void Update(MouseState mouseState)
+    /// <param name="isReturning">True when this state is the first one after a time without inputs (ADR-0430).</param>
+    internal void Update(MouseState mouseState, bool isReturning = false)
     {
-        _previousState = _currentState;
+        IsReturning = isReturning;
+        _previousState = isReturning ? mouseState : _currentState;
         _currentState = mouseState;
 
-        _deltaX = _currentState.X - _positionX;
-        _deltaY = _currentState.Y - _positionY;
+        // The position before a return is not one of the mouse: there is no move to measure.
+        _deltaX = isReturning ? 0 : _currentState.X - _positionX;
+        _deltaY = isReturning ? 0 : _currentState.Y - _positionY;
         _positionX = _currentState.X;
         _positionY = _currentState.Y;
 
-        _wheelDelta = _currentState.ScrollWheelValue - _wheelValue;
+        _wheelDelta = isReturning ? 0 : _currentState.ScrollWheelValue - _wheelValue;
         _wheelValue = _currentState.ScrollWheelValue;
+    }
+
+    /// <summary>Takes the empty state of an update without inputs: the buttons are released, and the mouse does not move.</summary>
+    internal void UpdateWithoutInputs()
+    {
+        Update(default);
+        _deltaX = 0;
+        _deltaY = 0;
+        _wheelDelta = 0;
     }
 }
