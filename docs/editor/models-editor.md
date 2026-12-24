@@ -50,7 +50,7 @@ An empty document shows "No static model asset loaded.".
 | Panel | What it shows for this document |
 | --- | --- |
 | Document tab (file name) | The preview world in the standard viewport (`WorldViewportPanel` with the preview world of `ModelPreviewViewport`). A click on the model selects it (`EnablePreviewSelection`); the model cannot be moved (`EnablePreviewGizmo` is off). The model is framed when the document opens. The lights of the preview have no icon and no helper. |
-| Inspector | The header, the status line, **Save**, **Reload**, the search box and the "Meshes" category. |
+| Inspector | The header, the status line, **Save**, **Reload**, the search box and the "Meshes" category. A mesh with morph targets shows their number (**Morph shapes**), and a model with morph clips has a "Morph clips" category that lists them with their duration; both are read-only, and the preview shows the base shape. |
 | Hierarchy | Empty, with a message (see above). |
 
 The model is scaled and centred so that its largest side is 2 units long. A mesh that has no material asset is drawn with a neutral grey material called "Preview Neutral" (diffuse colour 205, 205, 212), under a fixed neutral lighting rig.

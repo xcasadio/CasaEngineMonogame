@@ -135,7 +135,7 @@ The snippets of the veil, the feedback pass and the frozen frame are in their pa
 
 ## Editor integration
 
-Not applicable: no editor tool or panel exposes these six features. The editor reaches the veil only through the cutscene action `FadeScreen` (`CasaEngine.EditorServices/Cutscenes/CutsceneActionCatalog.cs`) and through the overlay of its cutscene preview (`CasaEngine.Editor/Runtime/Overlays/CutsceneScreenFadeOverlay.cs`), documented in [screen-effects.md](screen-effects.md).
+Not applicable: no editor tool or panel exposes these six features. The editor reaches the veil through the cutscene action `FadeScreen` (`CasaEngine.EditorServices/Cutscenes/CutsceneActionCatalog.cs`) and through the overlay of its cutscene preview (`CasaEngine.Editor/Runtime/Overlays/CutsceneScreenFadeOverlay.cs`), documented in [screen-effects.md](screen-effects.md), and through the `screen_veil` element of a visual effect, edited and previewed in the effect inspector ([visual-effects.md](visual-effects.md#screen-veil)).
 
 ## Constraints
 

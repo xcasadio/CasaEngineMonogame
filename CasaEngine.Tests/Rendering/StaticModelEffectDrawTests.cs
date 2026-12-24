@@ -28,6 +28,7 @@ public sealed class StaticModelEffectDrawTests
         Assert.Equal(Vector3.One, draw.BaseTintColor);
         Assert.Equal(0.0f, draw.BaseTintAmount);
         Assert.False(draw.DoubleSided);
+        Assert.Null(draw.TextureOverride);
         Assert.Null(new StaticModelComponent().EffectDraw);
     }
 

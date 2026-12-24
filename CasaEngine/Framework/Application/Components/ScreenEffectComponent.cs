@@ -37,6 +37,10 @@ namespace CasaEngine.Framework.Application.Components;
 /// screen-space layer at or under <see cref="ScreenLayerOrder.Veil"/>, <see cref="Update"/> submits nothing and registers
 /// this component as an <see cref="IScreenLayer"/> of the active view instead, at <c>SortOrder ?? ScreenLayerOrder.Veil</c>.
 /// The view then draws the overlay among its screen-space layers, in screen space over the rectangle of the view.
+///
+/// Veils (ADR-0434 D6): each <see cref="ScreenVeil"/> of the service is drawn in screen space in every view of its world, not
+/// only the active one. The veils of a view that share an order share one registered layer, so their order is defined; when
+/// the main overlay is a layer of that view at the same order, it draws them after itself instead.
 /// </remarks>
 public class ScreenEffectComponent : GameComponent, IPostUIOverlay, IScreenLayer
 {
@@ -70,6 +74,12 @@ public class ScreenEffectComponent : GameComponent, IPostUIOverlay, IScreenLayer
 
     /// <summary>True once the overlay lost because its view was drawn without composing its screen-space layers was reported.</summary>
     private bool _uncomposedOverlayReported;
+
+    /// <summary>The layers that draw the veils, one for each view and order in use.</summary>
+    private readonly List<VeilLayer> _veilLayers = [];
+
+    /// <summary>The veil layers not in use, kept to be registered again without allocating.</summary>
+    private readonly Stack<VeilLayer> _freeVeilLayers = new();
 
     /// <summary>How the overlay reaches the screen (ADR-0391).</summary>
     internal enum OverlayPath
@@ -146,8 +156,11 @@ public class ScreenEffectComponent : GameComponent, IPostUIOverlay, IScreenLayer
         var activeView = _game?.GameManager?.ViewManager?.ActiveView;
         _path = ResolvePath(activeView);
 
+        // The veils leave the orders they no longer use before the overlay takes its own, and take theirs after it.
+        ReleaseVeilLayers(activeView);
         UpdateAboveUIRegistration(activeView, _path == OverlayPath.PostUI);
         UpdateScreenLayerRegistration(activeView, _path == OverlayPath.ScreenLayer, ScreenLayerOrderOf(Service));
+        RegisterVeilLayers(activeView);
 
         if (_path == OverlayPath.World2D && _game?.SpriteRendererComponent != null)
         {
@@ -234,7 +247,7 @@ public class ScreenEffectComponent : GameComponent, IPostUIOverlay, IScreenLayer
             Service.Layer,
             Service.SortOrder,
             view?.Camera is Camera2dComponent,
-            view == null ? int.MaxValue : LowestOtherScreenLayerOrder(view, this));
+            view == null ? int.MaxValue : Math.Min(LowestOtherScreenLayerOrder(view, this), LowestVeilOrderUnderTheOverlay(view)));
 
     /// <summary>
     /// The path of the overlay (ADR-0391). An explicit <paramref name="sortOrder"/> makes it a screen-space layer under any
@@ -274,7 +287,8 @@ public class ScreenEffectComponent : GameComponent, IPostUIOverlay, IScreenLayer
 
     /// <summary>
     /// The lowest order among the screen-space layers of <paramref name="view"/>, its interface included, leaving out
-    /// <paramref name="self"/>: the overlay's own registration does not decide its path. No allocation.
+    /// <paramref name="self"/>: the overlay's own registration does not decide its path. The layers of the veils are left out
+    /// too (see <see cref="LowestVeilOrderUnderTheOverlay"/>). No allocation.
     /// </summary>
     internal static int LowestOtherScreenLayerOrder(RenderView view, IScreenLayer self)
     {
@@ -282,13 +296,181 @@ public class ScreenEffectComponent : GameComponent, IPostUIOverlay, IScreenLayer
         var layers = view.ScreenLayers;
         for (int i = 0; i < layers.Count; i++)
         {
-            if (!ReferenceEquals(layers[i], self) && view.GetScreenLayerOrder(i) < lowest)
+            if (!ReferenceEquals(layers[i], self) && layers[i] is not VeilLayer && view.GetScreenLayerOrder(i) < lowest)
             {
                 lowest = view.GetScreenLayerOrder(i);
             }
         }
 
         return lowest;
+    }
+
+    /// <summary>
+    /// The lowest order of the veils of <paramref name="view"/> that are under <see cref="ScreenLayerOrder.Veil"/>, or
+    /// <see cref="int.MaxValue"/>. A veil at that order or above does not count: it draws after the overlay whether the overlay is
+    /// a quad of the scene or a layer, so it must not change how the overlay is drawn (ADR-0434 D6).
+    /// </summary>
+    private int LowestVeilOrderUnderTheOverlay(RenderView view)
+    {
+        int lowest = int.MaxValue;
+        var veils = Service.Veils;
+        for (int i = 0; i < veils.Count; i++)
+        {
+            ScreenVeil veil = veils[i];
+            if (ReferenceEquals(veil.World, view.World) && !veil.IsAboveInterface && veil.ScreenLayerOrderOrDefault < ScreenLayerOrder.Veil)
+            {
+                lowest = Math.Min(lowest, veil.ScreenLayerOrderOrDefault);
+            }
+        }
+
+        return lowest;
+    }
+
+    /// <summary>Unregisters the veil layers no veil needs any more: veil removed or moved, view removed or given to another world.</summary>
+    private void ReleaseVeilLayers(RenderView activeView)
+    {
+        if (_veilLayers.Count == 0)
+        {
+            return;
+        }
+
+        for (int i = 0; i < _veilLayers.Count; i++)
+        {
+            _veilLayers[i].IsNeeded = false;
+        }
+
+        VisitVeilLayers(activeView, register: false);
+        for (int i = _veilLayers.Count - 1; i >= 0; i--)
+        {
+            VeilLayer layer = _veilLayers[i];
+            if (!layer.IsNeeded)
+            {
+                _veilLayers.RemoveAt(i);
+                layer.Unregister();
+                _freeVeilLayers.Push(layer);
+            }
+        }
+    }
+
+    private void RegisterVeilLayers(RenderView activeView)
+    {
+        if (Service.Veils.Count > 0)
+        {
+            VisitVeilLayers(activeView, register: true);
+        }
+    }
+
+    /// <summary>Goes through the layers the veils need, one for each view of their world and order, but those the overlay draws itself.</summary>
+    private void VisitVeilLayers(RenderView activeView, bool register)
+    {
+        var views = _game?.GameManager?.ViewManager?.Views;
+        if (views == null)
+        {
+            return;
+        }
+
+        var veils = Service.Veils;
+        for (int veilIndex = 0; veilIndex < veils.Count; veilIndex++)
+        {
+            ScreenVeil veil = veils[veilIndex];
+            bool aboveInterface = veil.IsAboveInterface;
+            int order = aboveInterface ? 0 : veil.ScreenLayerOrderOrDefault;
+            for (int viewIndex = 0; viewIndex < views.Count; viewIndex++)
+            {
+                RenderView view = views[viewIndex];
+                if (!ReferenceEquals(view.World, veil.World)
+                    || (ReferenceEquals(view, activeView) && OverlayDrawsVeils(aboveInterface, order)))
+                {
+                    continue;
+                }
+
+                VeilLayer layer = FindVeilLayer(view, aboveInterface, order);
+                if (layer != null)
+                {
+                    layer.IsNeeded = true;
+                }
+                else if (register)
+                {
+                    layer = _freeVeilLayers.TryPop(out VeilLayer free) ? free : new VeilLayer(this);
+                    layer.Register(view, aboveInterface, order);
+                    _veilLayers.Add(layer);
+                }
+            }
+        }
+    }
+
+    /// <summary>True when the main overlay is itself the layer of the active view the veils of this order draw in.</summary>
+    private bool OverlayDrawsVeils(bool aboveInterface, int order)
+        => aboveInterface
+            ? _path == OverlayPath.PostUI
+            : _path == OverlayPath.ScreenLayer && ScreenLayerOrderOf(Service) == order;
+
+    private VeilLayer FindVeilLayer(RenderView view, bool aboveInterface, int order)
+    {
+        for (int i = 0; i < _veilLayers.Count; i++)
+        {
+            VeilLayer layer = _veilLayers[i];
+            if (ReferenceEquals(layer.View, view) && layer.AboveInterface == aboveInterface && layer.Order == order)
+            {
+                return layer;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Draws the veils of the world of <paramref name="view"/> that have this order, in the order they were added, in screen space
+    /// over the rectangle of the view, then flushes them at once.
+    /// </summary>
+    private void DrawVeils(GraphicsDevice graphicsDevice, RenderView view, in RenderFrame frame, bool aboveInterface, int order)
+    {
+        var veils = Service.Veils;
+        var renderer = _game?.SpriteRendererComponent;
+        int width = frame.ViewportRect.Width;
+        int height = frame.ViewportRect.Height;
+        if (veils.Count == 0 || renderer == null || width <= 0 || height <= 0)
+        {
+            return;
+        }
+
+        int submitted = 0;
+        for (int i = 0; i < veils.Count; i++)
+        {
+            ScreenVeil veil = veils[i];
+            if (!ReferenceEquals(veil.World, view.World)
+                || veil.IsAboveInterface != aboveInterface
+                || (!aboveInterface && veil.ScreenLayerOrderOrDefault != order)
+                || !veil.TryGetDrawColor(out Color color)
+                || GetOrCreatePixelTexture() is not { } pixel)
+            {
+                continue;
+            }
+
+            // The rank in the sort key keeps the order of the veils: the sort of the renderer is not stable.
+            renderer.DrawSprite(
+                pixel,
+                PixelSource,
+                Point.Zero,
+                new Vector2(-width / 2f, height / 2f),
+                0f,
+                new Vector2(width, height),
+                color,
+                0f,
+                new RenderSortKey2D((int)RenderPass2D.ScreenEffects, 0, submitted, 0, 0, 0, 0),
+                SpriteEffects.None,
+                ResolveDrawScissor(graphicsDevice, in frame),
+                veil.Blend,
+                ignoresDepth: true);
+            submitted++;
+        }
+
+        if (submitted > 0)
+        {
+            RenderFrame colourFrame = ResolveOverlayColourFrame(in frame);
+            RenderFrame screenFrame = ResolveScreenSpaceFrame(in colourFrame, width, height);
+            renderer.Flush(in screenFrame, view.RenderStats);
+        }
     }
 
     /// <summary>
@@ -308,6 +490,15 @@ public class ScreenEffectComponent : GameComponent, IPostUIOverlay, IScreenLayer
     /// a display colour (<see cref="ResolveOverlayColourFrame"/>).
     /// </remarks>
     public void Draw(GraphicsDevice graphicsDevice, RenderView view, in RenderFrame frame)
+    {
+        DrawAboveInterface(graphicsDevice, view, in frame);
+        if (ReferenceEquals(view, _registeredOverlayView))
+        {
+            DrawVeils(graphicsDevice, view, in frame, aboveInterface: true, 0);
+        }
+    }
+
+    private void DrawAboveInterface(GraphicsDevice graphicsDevice, RenderView view, in RenderFrame frame)
     {
         var renderer = _game?.SpriteRendererComponent;
         if (renderer == null)
@@ -372,6 +563,8 @@ public class ScreenEffectComponent : GameComponent, IPostUIOverlay, IScreenLayer
         {
             renderer.Flush(in screenFrame, view.RenderStats);
         }
+
+        DrawVeils(graphicsDevice, view, in frame, aboveInterface: false, _registeredScreenLayerOrder);
     }
 
     /// <summary>
@@ -674,6 +867,12 @@ public class ScreenEffectComponent : GameComponent, IPostUIOverlay, IScreenLayer
                 _registeredOverlayView = null;
                 _registeredScreenLayerView?.UnregisterScreenLayer(this);
                 _registeredScreenLayerView = null;
+                foreach (VeilLayer layer in _veilLayers)
+                {
+                    layer.Unregister();
+                }
+
+                _veilLayers.Clear();
 
                 _isDisposed = true;
             }
@@ -682,5 +881,46 @@ public class ScreenEffectComponent : GameComponent, IPostUIOverlay, IScreenLayer
         {
             base.Dispose(disposing);
         }
+    }
+
+    /// <summary>
+    /// The veils of one view that share an order (ADR-0434 D6): one registration, so that their order does not depend on the view.
+    /// Reused from one registration to the next.
+    /// </summary>
+    private sealed class VeilLayer(ScreenEffectComponent owner) : IScreenLayer, IPostUIOverlay
+    {
+        public RenderView View { get; private set; }
+
+        public bool AboveInterface { get; private set; }
+
+        public int Order { get; private set; }
+
+        /// <summary>Used by <see cref="ReleaseVeilLayers"/> only.</summary>
+        public bool IsNeeded { get; set; }
+
+        public void Register(RenderView view, bool aboveInterface, int order)
+        {
+            View = view;
+            AboveInterface = aboveInterface;
+            Order = order;
+            if (aboveInterface)
+            {
+                view.RegisterPostUIOverlay(this);
+            }
+            else
+            {
+                view.RegisterScreenLayer(this, order);
+            }
+        }
+
+        public void Unregister()
+        {
+            View.UnregisterPostUIOverlay(this);
+            View.UnregisterScreenLayer(this);
+            View = null;
+        }
+
+        public void Draw(GraphicsDevice graphicsDevice, RenderView view, in RenderFrame frame)
+            => owner.DrawVeils(graphicsDevice, view, in frame, AboveInterface, Order);
     }
 }

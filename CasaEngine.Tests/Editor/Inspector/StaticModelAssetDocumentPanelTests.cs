@@ -6,6 +6,7 @@ using CasaEngine.EditorServices.History;
 using CasaEngine.EditorServices.StaticModels;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Tests.Effects;
 using CasaEngine.Tests.UI;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Inspector;
@@ -50,7 +51,7 @@ public sealed class StaticModelAssetDocumentPanelTests : IDisposable
         }
     }
 
-    private (StaticModelAssetDocumentPanel Panel, MGElement Content, MGWindow Window) OpenModel()
+    private (StaticModelAssetDocumentPanel Panel, MGElement Content, MGWindow Window) OpenModel(StaticModel shown = null)
     {
         var (desktop, _) = HeadlessUiTestHarness.NewDesktop();
         var window = new MGWindow(desktop, 0, 0, 480, 640);
@@ -72,7 +73,7 @@ public sealed class StaticModelAssetDocumentPanelTests : IDisposable
         };
         model.Meshes.Add(first);
 
-        Assert.True(EditorAssetJsonSerializer.TrySerialize(model, out JObject root));
+        Assert.True(EditorAssetJsonSerializer.TrySerialize(shown ?? model, out JObject root));
         string path = Path.Combine(_projectDirectory, "car.staticModel");
         File.WriteAllText(path, root.ToString());
         Assert.True(StaticModelAssetDocumentPanel.TryLoadAsset(path, out StaticModelAssetDocument document, out string error), error);
@@ -110,6 +111,24 @@ public sealed class StaticModelAssetDocumentPanelTests : IDisposable
         // The editor is an asset selector narrowed to the materials.
         var editor = Assert.IsType<EditorAssetValueEditor>(inspector.EditorRegistry.Resolve((IInspectorProperty)material)(window));
         Assert.NotNull(editor.Selector.Filter);
+    }
+
+    [Fact]
+    public void The_Morph_Clips_Are_Listed_Read_Only()
+    {
+        var (panel, _, _) = OpenModel(MorphModels.Create());
+        MGInspector inspector = panel.Inspector;
+
+        Assert.Equal(new[] { "meshes", "morph_clips" }, InspectorAdoptionAssert.CategoryIds(inspector));
+        Assert.Equal(3, InspectorAdoptionAssert.Property<int>(inspector, "meshes/mesh0/shapes").GetValue());
+        Assert.True(inspector.Tree.TryFind("morph_clips/clip1", out InspectorNode jump));
+        Assert.Equal(MorphModels.Jump, jump.DisplayName);
+        var duration = InspectorAdoptionAssert.Property<double>(inspector, "morph_clips/clip0/duration");
+        Assert.Equal(3.0, duration.GetValue());
+        Assert.True(duration.IsReadOnly);
+        Assert.Equal(3, InspectorAdoptionAssert.Property<int>(inspector, "morph_clips/clip0/shapes").GetValue());
+        Assert.Equal(4, InspectorAdoptionAssert.Property<int>(inspector, "morph_clips/clip0/keys").GetValue());
+        Assert.Equal("Root", InspectorAdoptionAssert.Property<string>(inspector, "morph_clips/clip0/nodes").GetValue());
     }
 
     [Fact]

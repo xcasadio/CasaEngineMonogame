@@ -31,7 +31,7 @@ Split of responsibilities: the editing document is the source of truth, the prev
 
 ## 3. Asset serialization
 
-- `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs`: polymorphic dispatcher `TrySerialize()` to the asset serializers; `SaveUIScreenAsset` writes the `UIScreenAsset` envelope (`source_xaml_file`, `theme_name`, `preview_resolution`, `resource_files`, and the optional fields `design_time_data_file`, `is_modal`, `default_focus`, ... when they are set). No code path of the screen editor calls it to write a `.uiscreen` (D24 in the [review](../../audits/retrodoc-review-ui-screens.md))
+- `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs`: polymorphic dispatcher `TrySerialize()` to the asset serializers; `SaveUIScreenAsset` writes the `UIScreenAsset` envelope (`source_xaml_file`, `theme_name`, `preview_resolution`, `resource_files`, and the optional fields `design_time_data_file`, `is_modal`, `default_focus`, ... when they are set). No code path of the screen editor calls it to write a `.uiscreen`: `UIScreenWorldAttachmentFileWriter` replaces the `world_attachments` key of the file, with `SaveUIScreenWorldAttachments` (D24 in the [review](../../audits/retrodoc-review-ui-screens.md))
 - `CasaEngine.EditorServices/EditorAssetWriterService.cs`: writing an asset to disk (`SaveAsset`, `SaveDocument`)
 - `CasaEngine.EditorServices/EditorJsonSaveHelper.cs`: value serialization helpers (`SaveObjectBase`, `SaveAssetInfo`, `Rectangle`, `Point`, `Size`)
 - `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs`: recursive serialization of an authoring tree (entities), a pattern close to the `UIScreenDocument` / `UIScreenNode` tree

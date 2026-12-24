@@ -17,6 +17,9 @@ public enum CutsceneTimelineRowKind
     /// <summary>The actions that target one entity; one row per entity.</summary>
     Entity,
 
+    /// <summary>The actions that tint a render group of the world (ADR-0436).</summary>
+    RenderGroups,
+
     Screen,
     Audio,
     WorldAndInput,

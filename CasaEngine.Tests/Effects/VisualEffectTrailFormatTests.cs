@@ -168,8 +168,8 @@ public sealed class VisualEffectTrailFormatTests(ITestOutputHelper output)
     [Fact]
     public void VersionNewerThanTheReader_Throws()
     {
-        Assert.Equal(10, VisualEffectAsset.CurrentVersion);
-        Assert.Throws<InvalidOperationException>(() => Load(FullTrail(11)));
+        Assert.Equal(12, VisualEffectAsset.CurrentVersion);
+        Assert.Throws<InvalidOperationException>(() => Load(FullTrail(13)));
     }
 
     [Theory]
@@ -403,6 +403,11 @@ public sealed class VisualEffectTrailFormatTests(ITestOutputHelper output)
         ["AnchorDraws.vfx"] = VisualEffectAsset.AnchorDrawVersion,
         [DissolveSample] = VisualEffectAsset.DissolveVersion,
         ["AnchorAxesHdr.vfx"] = VisualEffectAsset.ParticleColorVersion,
+        ["BackgroundSky.vfx"] = VisualEffectAsset.ElementViewVersion,
+        ["TextureFlow.vfx"] = VisualEffectAsset.ElementViewVersion,
+        ["MorphShapes.vfx"] = VisualEffectAsset.ElementViewVersion,
+        ["CameraFrame.vfx"] = VisualEffectAsset.ElementViewVersion,
+        ["AnchorPath.vfx"] = VisualEffectAsset.ElementViewVersion,
         ["SkinWalkSparks.vfx"] = VisualEffectAsset.AnchorDrawVersion,
     };
 
