@@ -475,6 +475,10 @@ public sealed class VisualEffectRuntime
                     state.PositionTrack = track;
                     state.PositionMultiplier = multiplier;
                     break;
+                case VisualEffectProperty.UvOffset:
+                    state.UvOffsetTrack = track;
+                    state.UvOffsetMultiplier = multiplier;
+                    break;
             }
         }
     }
@@ -629,6 +633,7 @@ public sealed class VisualEffectRuntime
         var render = new EffectElementRenderState(_world, clock, this, state.Entity, state.Draw, state.Particles, state.TrailComponent)
         {
             ParticleHandle = state.ParticleHandle,
+            InterpolatesUvOffset = state.UvOffsetTrack != null && state.UvOffsetTrack.Interpolation != EffectTrackInterpolation.Step,
         };
         state.ParticleHandle = null;
         state.Render = render;
@@ -1560,6 +1565,13 @@ public sealed class VisualEffectRuntime
         ApplyScale(state);
         ApplyVisible(state);
         StaticModelEffectDraw draw = state.Draw;
+        if (state.UvOffsetTrack != null)
+        {
+            // ADR-0414: in texture sizes, not brought back to 0..1; the addressing of the material repeats or clamps.
+            Vector4 offset = Evaluate(state.UvOffsetTrack, state.UvOffsetMultiplier);
+            draw.UvTransform = new Vector4(1f, 1f, offset.X, offset.Y);
+        }
+
         if (state.OpacityTrack != null)
         {
             draw.Opacity = Evaluate(state.OpacityTrack, state.OpacityMultiplier).X;
@@ -2137,8 +2149,10 @@ public sealed class VisualEffectRuntime
         public EffectTrack VisibleTrack;
         public EffectTrack RotationTrack;
         public EffectTrack PositionTrack;
+        public EffectTrack UvOffsetTrack;
         public float RotationMultiplier = 1f;
         public float PositionMultiplier = 1f;
+        public float UvOffsetMultiplier = 1f;
         public EffectTrack DissolveAmountTrack;
         public EffectTrack DissolveEdgeColorTrack;
         public EffectTrack DissolveEdgeWidthTrack;

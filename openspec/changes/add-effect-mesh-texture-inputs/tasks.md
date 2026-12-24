@@ -5,7 +5,7 @@
 ## 1. Décalage animé
 
 - [x] ✅ 1.1 Ajouter le genre de piste `Vector2` et la piste `uv_offset` : données, lecture, écriture, validation, version 12. Validation : aller-retour, refus de la spec avec leur chemin, octets inchangés pour chaque `.vfx` de `Projects/`. Build runtime et tests ciblés. **Fait :** Validé : build des tests, `~CasaEngine.Tests.Effects.` 515/515.
-- [ ] ⏳ 1.2 Appliquer le décalage au dessin et l'interpoler sur une horloge de rendu. Validation : scénarios de la spec, naissance, pause, piste `step`, plusieurs vues dans la même image ; flipbook inchangé ; aucune allocation. Build runtime et tests ciblés.
+- [x] ✅ 1.2 Appliquer le décalage au dessin et l'interpoler sur une horloge de rendu. Validation : scénarios de la spec, naissance, pause, piste `step`, plusieurs vues dans la même image ; flipbook inchangé ; aucune allocation. Build runtime et tests ciblés. **Fait :** Validé : build des tests, `~CasaEngine.Tests.Effects.` 523/523.
 
 ## 2. Texture d'exécution
 
