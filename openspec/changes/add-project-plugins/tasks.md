@@ -272,10 +272,11 @@ Relecture de `ac43ebc09` par le coordinateur : neuf constats, vérifiés dans le
   - Validation : tests ciblés.
   - Commit : `fix(plugins): stop the plugins when the game exits`
   > Validation (2026-12-24) : les plugins s'arrêtent une fois, après l'instance de jeu et avant le contenu ; une exception est écrite dans le journal. Sans l'appel ajouté, le test neuf échoue (les plugins ne reçoivent rien après `shutdown`). Après : tests `CasaEngine.Tests.Plugins`, cycle de vie, détails et poignées 516/516 ; jeu, éditeur et tests compilent sans erreur.
-- [ ] ⏳ 7.6 Supprimer les copies de chargement et les dossiers de compilation qui ne servent plus, jamais ceux d'un autre éditeur ouvert (constat 8).
+- [x] ✅ 7.6 Supprimer les copies de chargement et les dossiers de compilation qui ne servent plus, jamais ceux d'un autre éditeur ouvert (constat 8).
   - Fichiers : `CasaEngine.EditorServices/Plugins/`, tests.
   - Validation : tests ciblés.
   - Commit : `fix(editor): delete the unused plugin copies and build folders`
+  > Validation (2026-12-24) : un dossier par éditeur, marqué par un fichier gardé ouvert ; l'éditeur suivant supprime les dossiers dont le marqueur est libre, et ne touche ni un dossier sans marqueur ni celui d'un éditeur ouvert. La compilation précédente et une compilation ratée ne laissent plus de dossier (ce test échouait avant). Tests sur un dossier temporaire. Tests `CasaEngine.Tests.Plugins` et cycle de vie 193/193 ; jeu, éditeur et tests compilent sans erreur.
 - [ ] ⏳ 7.7 Créer le contenu des panneaux après la restauration du monde (constat 9).
   - Fichiers : `CasaEngine.Editor/GameEditor*.cs`, tests.
   - Validation : tests ciblés.

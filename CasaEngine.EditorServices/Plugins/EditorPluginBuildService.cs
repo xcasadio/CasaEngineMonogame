@@ -21,6 +21,10 @@ public sealed class EditorPluginBuildService
 
     private readonly PluginModuleBuilder _build;
 
+    // The last successful build: a module that could not be replaced is loaded from it. Kept until the next one is installed.
+    private EditorScratchFolder? _installedBuild;
+    private EditorScratchFolder? _currentBuild;
+
     /// <param name="build">Replaces the call to <c>dotnet build</c> in the tests.</param>
     public EditorPluginBuildService(PluginModuleBuilder? build = null)
     {
@@ -127,7 +131,16 @@ public sealed class EditorPluginBuildService
         ArgumentNullException.ThrowIfNull(modules);
         ArgumentNullException.ThrowIfNull(projectPath);
 
-        var root = Path.Combine(projectPath, ".casaeditor", "plugin-build", DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff"));
+        _currentBuild?.Dispose();
+        _currentBuild = null;
+        if (modules.Count == 0)
+        {
+            return new PluginBuildResult { Success = true, Outputs = Array.Empty<(PluginBuildModule, string)>() };
+        }
+
+        _currentBuild = new EditorScratchFolder(
+            Path.Combine(projectPath, ".casaeditor", "plugin-build"), $"{DateTime.UtcNow:yyyyMMdd-HHmmss-fff}-{Environment.ProcessId}");
+        var root = _currentBuild.Path;
         var outputs = new List<(PluginBuildModule, string)>();
         foreach (var module in modules)
         {
@@ -136,6 +149,8 @@ public sealed class EditorPluginBuildService
             if (!result.Success)
             {
                 Logs.WriteError($"The {module.Kind} module of '{module.OwnerId}' does not build: nothing was replaced.");
+                _currentBuild.Dispose();
+                _currentBuild = null;
                 return new PluginBuildResult { Success = false, FailedModule = module, Errors = result.Errors };
             }
 
@@ -169,6 +184,10 @@ public sealed class EditorPluginBuildService
             }
         }
 
+        // The build of before is no longer loaded from: the modules it stood for have a new one.
+        _installedBuild?.Dispose();
+        _installedBuild = _currentBuild;
+        _currentBuild = null;
         return notReplaced;
     }
 

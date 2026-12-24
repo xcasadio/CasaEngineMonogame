@@ -22,8 +22,15 @@ public sealed class EditorPluginModuleLoader
     // The date of the file each module was loaded from, by path of the module: its copy is what runs, whatever the file becomes.
     private readonly Dictionary<string, DateTime> _loadedWriteTimes = new(StringComparer.OrdinalIgnoreCase);
 
-    public EditorPluginModuleLoader(PluginManager manager)
+    private readonly string _copiesFolder;
+
+    // The copies made by this editor; created with the first one, kept until the process ends.
+    private EditorScratchFolder? _copies;
+
+    /// <param name="copiesFolder">Where the modules are copied; a folder of the user's temporary files by default.</param>
+    public EditorPluginModuleLoader(PluginManager manager, string? copiesFolder = null)
     {
+        _copiesFolder = copiesFolder ?? Path.Combine(Path.GetTempPath(), "casaeditor-plugins");
         ArgumentNullException.ThrowIfNull(manager);
         _manager = manager;
         manager.IsCollectible = true;
@@ -192,13 +199,14 @@ public sealed class EditorPluginModuleLoader
         return suffix.ToLowerInvariant() is ".dll" or ".pdb" or ".deps.json";
     }
 
-    private static string CopyFolder(string assemblyPath)
+    private string CopyFolder(string assemblyPath)
         => CopyFiles(assemblyPath, Directory.EnumerateFiles(Path.GetDirectoryName(assemblyPath)!, "*", SearchOption.AllDirectories));
 
-    private static string CopyFiles(string assemblyPath, IEnumerable<string> files)
+    private string CopyFiles(string assemblyPath, IEnumerable<string> files)
     {
         var sourceFolder = Path.GetDirectoryName(assemblyPath)!;
-        var shadowFolder = Path.Combine(Path.GetTempPath(), "casaeditor-plugins", Guid.NewGuid().ToString("N"));
+        _copies ??= new EditorScratchFolder(_copiesFolder, Guid.NewGuid().ToString("N"));
+        var shadowFolder = Path.Combine(_copies.Path, Guid.NewGuid().ToString("N"));
         foreach (var file in files)
         {
             var target = Path.Combine(shadowFolder, Path.GetRelativePath(sourceFolder, file));
