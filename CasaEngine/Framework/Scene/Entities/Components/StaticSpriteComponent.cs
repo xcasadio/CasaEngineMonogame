@@ -40,6 +40,9 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     // True while bodies are wanted but the sprite has no size on an axis: Update builds them once it has one.
     private bool _collisionsAwaitSize;
 
+    // Bodies built once a sprite of no size has one start at whatever size it had then: they follow the scale afterwards.
+    private bool _bodiesFollowScale;
+
     // Motion in progress (C2): straight line to the target at a constant speed, advanced in Update by the received time.
     private bool _isMoving;
     private Vector3 _moveStart;
@@ -365,7 +368,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         }
 
         // After the pose: a new shape takes its bounds from it.
-        ResizeTurnedBodies();
+        ResizeBodies();
 
         base.Update(elapsedTime);
     }
@@ -655,15 +658,17 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         }
 
         // A shape cannot take a zero scale.
+        var builtLate = _collisionsAwaitSize;
         _collisionsAwaitSize = !HasSize();
         if (_collisionsAwaitSize)
         {
             return;
         }
 
+        _bodiesFollowScale = builtLate;
         foreach (var collisionShape in _spriteData.CollisionShapes)
         {
-            var bodyScale = GetBodyScale(collisionShape);
+            var measured = TryGetBodyScale(collisionShape, out var bodyScale);
             var collisionObject = SpriteCollisionHelper.CreateCollisionBody(collisionShape, bodyScale,
                 WorldMatrixNoScale, _physicsWorldContext, this);
             if (collisionObject != null)
@@ -671,26 +676,30 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
                 PlaceBody(collisionObject, collisionShape);
                 _physicsWorldContext.AddCollisionObject(collisionObject);
                 _collisionObjects.Add(new(collisionShape, collisionObject));
-                _collisionSizes.Add((collisionShape.Rotation, bodyScale));
+                // A turned box that cannot be measured keeps an angle no volume has, so that it is resized once it can.
+                _collisionSizes.Add((measured ? collisionShape.Rotation : float.NaN, bodyScale));
             }
         }
     }
 
     // A box is symmetric: a mirrored sprite needs the size of its scale, not its sign. A volume with a rotation of its own
-    // takes that size along its turned axes.
-    private Vector3 GetBodyScale(Collision2d collision2d)
+    // takes that size along its turned axes; false when a flat axis of the drawn matrix leaves them unknown.
+    private bool TryGetBodyScale(Collision2d collision2d, out Vector3 bodyScale)
     {
         var scale = LocalScale;
+        bodyScale = new Vector3(MathF.Abs(scale.X), MathF.Abs(scale.Y), MathF.Abs(scale.Z));
         if (collision2d.Rotation != 0f && collision2d.Shape is ShapeRectangle)
         {
             var drawnWorld = WorldMatrixWithScale;
-            if (SpriteCollisionHelper.TryGetTurnedBox(in drawnWorld, scale, collision2d.Rotation, out _, out var turnedScale))
+            if (!SpriteCollisionHelper.TryGetTurnedBox(in drawnWorld, scale, collision2d.Rotation, out _, out var turnedScale))
             {
-                return turnedScale;
+                return false;
             }
+
+            bodyScale = turnedScale;
         }
 
-        return new Vector3(MathF.Abs(scale.X), MathF.Abs(scale.Y), MathF.Abs(scale.Z));
+        return true;
     }
 
     // A size under this is zero: a quarter turn leaves a rounding residue where the scale of an axis is zero.
@@ -703,24 +712,25 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     }
 
     // The place of a body follows its volume at every update, its size is fixed by its shape. Under an uneven scale a new
-    // angle changes the size: the body takes another shape and stays in the simulation, so its contacts go on.
-    private void ResizeTurnedBodies()
+    // angle changes the size: the body takes another shape and stays in the simulation, so its contacts go on. So does a
+    // body built late when the scale changes. Nothing is reshaped, nor allocated, while the size stays.
+    private void ResizeBodies()
     {
         for (var i = 0; i < _collisionObjects.Count; i++)
         {
             var (collision2d, collisionObject) = _collisionObjects[i];
             var (rotation, builtScale) = _collisionSizes[i];
-            if (collision2d.Rotation == rotation)
+            if (!_bodiesFollowScale && collision2d.Rotation == rotation)
             {
                 continue;
             }
 
             // Compared with the shape, not with the last angle: small steps do not add up.
-            var scale = GetBodyScale(collision2d);
+            var measured = TryGetBodyScale(collision2d, out var scale);
 
             // No size on an axis, under a zero scale: a shape cannot take it. The angle stays unrecorded, so the body is
             // resized once the scale is back, even if the angle no longer changes.
-            if (scale.X <= NullBodyScale || scale.Y <= NullBodyScale || scale.Z <= NullBodyScale)
+            if (!measured || scale.X <= NullBodyScale || scale.Y <= NullBodyScale || scale.Z <= NullBodyScale)
             {
                 continue;
             }
@@ -754,6 +764,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     public void RemoveCollisions()
     {
         _collisionsAwaitSize = false;
+        _bodiesFollowScale = false;
         if (_collisionObjects.Count == 0)
         {
             return;

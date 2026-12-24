@@ -1373,6 +1373,60 @@ public class StaticSpriteCollisionLifecycleTests
             Microsoft.Xna.Framework.Vector3.TransformNormal(new Microsoft.Xna.Framework.Vector3(sin, cos, 0f), drawn));
     }
 
+    [Fact]
+    public void ABodyBuiltOnceASpriteHasASize_FollowsTheScale()
+    {
+        var assets = OneVolume(0f);
+        using var rig = new Rig(assets);
+        var sprite = EnterScaledSprite(rig, assets, Microsoft.Xna.Framework.Vector3.Zero);
+
+        foreach (var scale in new[] { 0.1f, 1f, 2f })
+        {
+            sprite.LocalScale = new Microsoft.Xna.Framework.Vector3(scale);
+            sprite.Update(0f);
+            AssertSize(10f * scale, 4f * scale, rig, sprite);
+        }
+
+        // Nothing changes: the body is left as it is, without allocating.
+        for (var i = 0; i < 100; i++)
+        {
+            sprite.Update(0f);
+        }
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 1000; i++)
+        {
+            sprite.Update(0f);
+        }
+
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+
+    [Fact]
+    public void ATurnedVolumeBuiltUnderAParentOfNoSize_TakesItsTurnedSizeBack()
+    {
+        var assets = OneVolume(90f);
+        using var rig = new Rig(assets);
+        var sprite = new StaticSpriteComponent
+        {
+            SpriteAssetId = assets.SpriteId,
+            LocalScale = new Microsoft.Xna.Framework.Vector3(2f, 1f, 1f),
+        };
+        var parent = new Entity
+        {
+            RootComponent = new TestSceneComponent { LocalScale = Microsoft.Xna.Framework.Vector3.Zero },
+        };
+        parent.AddChild(new Entity { RootComponent = sprite });
+        EditorWorldEditingService.AddEntityReference(rig.World, new EntityReference { AssetId = Guid.Empty, Entity = parent });
+        sprite.Update(0f);
+
+        parent.RootComponent.LocalScale = Microsoft.Xna.Framework.Vector3.One;
+        sprite.Update(0f);
+
+        // The width of the volume lies along Y, which is not stretched, and its height along X, stretched twice.
+        AssertSize(8f, 10f, rig, sprite);
+    }
+
     // One volume of 10 by 4.
     private static SpriteAssets OneVolume(float degrees)
     {
@@ -1381,5 +1435,13 @@ public class StaticSpriteCollisionLifecycleTests
         assets.Data.CollisionShapes[0].Shape = new ShapeRectangle(10f, 4f);
         assets.Data.CollisionShapes[0].Rotation = degrees;
         return assets;
+    }
+
+    private static void AssertSize(float width, float height, Rig rig, StaticSpriteComponent sprite)
+    {
+        rig.Physics.Update(1f / 30f);
+        var bounds = GetBody(rig, sprite).Item2;
+        Assert.Equal(width, bounds.Max.X - bounds.Min.X, 2);
+        Assert.Equal(height, bounds.Max.Y - bounds.Min.Y, 2);
     }
 }
