@@ -40,8 +40,9 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     // True while bodies are wanted but the sprite has no size on an axis: Update builds them once it has one.
     private bool _collisionsAwaitSize;
 
-    // Bodies built once a sprite of no size has one start at whatever size it had then: they follow the scale afterwards.
-    private bool _bodiesFollowScale;
+    // A body built once a sprite of no size has one starts at whatever size it had then. Such a sprite follows its scale from
+    // then on, through the bodies it rebuilds too.
+    private bool _followsScale;
 
     // Motion in progress (C2): straight line to the target at a constant speed, advanced in Update by the received time.
     private bool _isMoving;
@@ -658,14 +659,13 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         }
 
         // A shape cannot take a zero scale.
-        var builtLate = _collisionsAwaitSize;
         _collisionsAwaitSize = !HasSize();
         if (_collisionsAwaitSize)
         {
+            _followsScale = true;
             return;
         }
 
-        _bodiesFollowScale = builtLate;
         foreach (var collisionShape in _spriteData.CollisionShapes)
         {
             var measured = TryGetBodyScale(collisionShape, out var bodyScale);
@@ -720,7 +720,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         {
             var (collision2d, collisionObject) = _collisionObjects[i];
             var (rotation, builtScale) = _collisionSizes[i];
-            if (!_bodiesFollowScale && collision2d.Rotation == rotation)
+            if (!_followsScale && collision2d.Rotation == rotation)
             {
                 continue;
             }
@@ -764,7 +764,6 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     public void RemoveCollisions()
     {
         _collisionsAwaitSize = false;
-        _bodiesFollowScale = false;
         if (_collisionObjects.Count == 0)
         {
             return;

@@ -1402,6 +1402,36 @@ public class StaticSpriteCollisionLifecycleTests
         Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
     }
 
+    [Theory]
+    // Disabled with a body built late, disabled while still waiting for a size, and reloaded.
+    [InlineData("disabled once built")]
+    [InlineData("disabled while waiting")]
+    [InlineData("reloaded")]
+    public void ASpriteThatLackedASize_StillFollowsTheScaleOnceItsBodyIsRebuilt(string rebuild)
+    {
+        var assets = OneVolume(0f);
+        using var rig = new Rig(assets);
+        var sprite = EnterScaledSprite(rig, assets, Microsoft.Xna.Framework.Vector3.Zero);
+        sprite.Owner.IsEnabled = rebuild != "disabled while waiting";
+
+        sprite.LocalScale = new Microsoft.Xna.Framework.Vector3(0.5f);
+        sprite.Update(0f);
+        if (rebuild == "reloaded")
+        {
+            sprite.ReloadSpriteAsset(assets.SpriteId, assets.Data);
+        }
+        else
+        {
+            sprite.Owner.IsEnabled = false;
+            sprite.Owner.IsEnabled = true;
+        }
+
+        sprite.LocalScale = Microsoft.Xna.Framework.Vector3.One;
+        sprite.Update(0f);
+
+        AssertSize(10f, 4f, rig, sprite);
+    }
+
     [Fact]
     public void ATurnedVolumeBuiltUnderAParentOfNoSize_TakesItsTurnedSizeBack()
     {
