@@ -106,6 +106,38 @@ public sealed class FloatCurve
         return lastKey.Value;
     }
 
+    /// <summary>
+    /// The exact mean of the curve between two times, the values before the first key and after the last one being held. The means of
+    /// the parts of an interval, weighted by their lengths, give the mean of the whole, so what is integrated with it over
+    /// a life does not depend on the number of steps. An empty interval gives the value at <paramref name="from"/>.
+    /// </summary>
+    public float Average(float from, float to)
+    {
+        if (_keys.Count == 0 || !(to > from))
+        {
+            return Evaluate(from);
+        }
+
+        FloatCurveKey first = _keys[0];
+        FloatCurveKey last = _keys[_keys.Count - 1];
+        double area = Math.Max(0.0, Math.Min((double)to, first.Time) - from) * first.Value
+            + Math.Max(0.0, to - Math.Max((double)from, last.Time)) * last.Value;
+        for (int keyIndex = 1; keyIndex < _keys.Count; keyIndex++)
+        {
+            FloatCurveKey previous = _keys[keyIndex - 1];
+            FloatCurveKey next = _keys[keyIndex];
+            double start = Math.Max((double)from, previous.Time);
+            double end = Math.Min((double)to, next.Time);
+            if (end > start)
+            {
+                double middle = ((start + end) * 0.5 - previous.Time) / ((double)next.Time - previous.Time);
+                area += (end - start) * (previous.Value + ((double)next.Value - previous.Value) * middle);
+            }
+        }
+
+        return (float)(area / ((double)to - from));
+    }
+
     public void AddKey(float time, float value)
         => AddKey(new FloatCurveKey(time, value));
 
