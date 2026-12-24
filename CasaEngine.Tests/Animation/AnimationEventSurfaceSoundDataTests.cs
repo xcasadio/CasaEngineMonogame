@@ -92,6 +92,25 @@ public sealed class AnimationEventSurfaceSoundDataTests
     }
 
     [Fact]
+    public void TheRuntimeSound_ComparesItsSurfacesEntryByEntry()
+    {
+        var sound = new AnimationEventSound(DefaultId, Group: "feet")
+        {
+            Surfaces = new List<AnimationEventSurfaceSound> { new("wood", WoodId), new("grass", GrassId) },
+        };
+        var sameEntries = sound with { Surfaces = new[] { new AnimationEventSurfaceSound("wood", WoodId), new AnimationEventSurfaceSound("grass", GrassId) } };
+        var otherOrder = sound with { Surfaces = new[] { new AnimationEventSurfaceSound("grass", GrassId), new AnimationEventSurfaceSound("wood", WoodId) } };
+        var fewerEntries = sound with { Surfaces = new[] { new AnimationEventSurfaceSound("wood", WoodId) } };
+
+        Assert.Equal(sound, sameEntries);
+        Assert.Equal(sound.GetHashCode(), sameEntries.GetHashCode());
+        Assert.NotEqual(sound, otherOrder);
+        Assert.NotEqual(sound, fewerEntries);
+        Assert.NotEqual(sound, sound with { JointIndex = 3 });
+        Assert.Equal(new AnimationEventSound(DefaultId), new AnimationEventSound(DefaultId));
+    }
+
+    [Fact]
     public void TheEditorSerializerOfA2dAnimation_KeepsTheSurfaces()
     {
         var animation = new Animation2dData { Name = "Run" };

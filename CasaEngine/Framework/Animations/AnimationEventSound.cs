@@ -32,6 +32,50 @@ public sealed record AnimationEventSound(
     /// default; never null. The tags of two entries never differ only by case.
     /// </summary>
     public IReadOnlyList<AnimationEventSurfaceSound> Surfaces { get; init; } = Array.Empty<AnimationEventSurfaceSound>();
+
+    /// <summary>
+    /// Equal when every member is equal, the <see cref="Surfaces"/> compared entry by entry, as
+    /// <see cref="CasaEngine.Framework.Assets.Animations.AnimationEventSoundAsset"/> does.
+    /// </summary>
+    public bool Equals(AnimationEventSound other)
+    {
+        if (ReferenceEquals(this, other))
+        {
+            return true;
+        }
+
+        if (other is null
+            || SoundAssetId != other.SoundAssetId
+            || !Volume.Equals(other.Volume)
+            || !string.Equals(BoneName, other.BoneName, StringComparison.Ordinal)
+            || Follow != other.Follow
+            || !string.Equals(Group, other.Group, StringComparison.Ordinal)
+            || JointIndex != other.JointIndex
+            || !EqualityComparer<SoundAsset>.Default.Equals(SoundAsset, other.SoundAsset))
+        {
+            return false;
+        }
+
+        var surfaces = Surfaces ?? Array.Empty<AnimationEventSurfaceSound>();
+        var otherSurfaces = other.Surfaces ?? Array.Empty<AnimationEventSurfaceSound>();
+        if (surfaces.Count != otherSurfaces.Count)
+        {
+            return false;
+        }
+
+        for (var index = 0; index < surfaces.Count; index++)
+        {
+            if (!Equals(surfaces[index], otherSurfaces[index]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    public override int GetHashCode()
+        => HashCode.Combine(SoundAssetId, Volume, BoneName, Follow, Group, JointIndex, SoundAsset, Surfaces?.Count ?? 0);
 }
 
 /// <summary>

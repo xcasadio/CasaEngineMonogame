@@ -72,7 +72,10 @@ Décidé le 2026-12-24 par le coordinateur (l'auteur absent l'a laissé autonome
 
   Résultat : `EntityGroundSurface` prend `HeightGridCollisionField.Up` pour une grille de hauteurs, comme `TriangleMeshCollisionField.Up` pour un champ de triangles ; les autres champs gardent l'axe de la politique d'espace du monde. Test `AnEntityWithoutController_OnAZUpHeightGrid_IsSampledAlongTheUpAxisOfTheGrid` (`EntityGroundSurfaceTests`) : grille Z-up taguée `wood`/`grass` dans un monde à l'axe par défaut, racine sous la surface de moins que la marge de sonde. Builds des deux solutions sans erreur. Tests non lancés : depuis environ 01:00 les testhosts de la machine démarrent suspendus (un thread en Suspended, 0 s de CPU) ; consigne du coordinateur : aucun test cette nuit. L'échec avant le code n'a donc pas été constaté ; la tâche reste 🧪 jusqu'au passage de ces tests.
 
-- [ ] ⏳ 5.3 `AnimationEventSound` : égalité qui compare `Surfaces` entrée par entrée, comme `AnimationEventSoundAsset` ; test.
+- [ ] 🧪 5.3 `AnimationEventSound` : égalité qui compare `Surfaces` entrée par entrée, comme `AnimationEventSoundAsset` ; test.
+
+  Résultat : `AnimationEventSound.Equals` compare tous les membres (dont `JointIndex` et `SoundAsset`, comme l'égalité générée) et `Surfaces` entrée par entrée ; `GetHashCode` cohérent. Test `TheRuntimeSound_ComparesItsSurfacesEntryByEntry` (`AnimationEventSurfaceSoundDataTests`). Builds des deux solutions sans erreur. Tests non lancés : depuis environ 01:00 les testhosts de la machine démarrent suspendus (un thread en Suspended, 0 s de CPU) ; consigne du coordinateur : aucun test cette nuit. L'échec avant le code n'a donc pas été constaté ; la tâche reste 🧪 jusqu'au passage de ces tests.
+
 - [ ] ⏳ 5.4 Test d'aller-retour à l'octet d'un `.model` dont les `animation_events` n'ont pas de `surfaces` (D9).
 - [ ] ⏳ 5.5 Textes : `design.md` D6 (« une fois par id distinct ») et message de `SkinnedMesh` quand le `.sound` d'une entrée manque.
 - [ ] ⏳ 5.6 Lecteur : une clé inconnue dans une entrée de `surfaces` fait échouer la lecture (ADR-0418, « no other key ») ; test, documentation alignée.
