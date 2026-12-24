@@ -327,9 +327,6 @@ public sealed partial class VisualEffectRuntimeTests
     private static readonly FieldInfo RendererPackets
         = typeof(ParticleRendererComponent).GetField("_packets", BindingFlags.Instance | BindingFlags.NonPublic)!;
 
-    private static readonly FieldInfo RendererExplicitQuadCount
-        = typeof(ParticleRendererComponent).GetField("_explicitQuadCount", BindingFlags.Instance | BindingFlags.NonPublic)!;
-
     private static readonly FieldInfo RendererReservedExplicitQuads
         = typeof(ParticleRendererComponent).GetField("_reservedExplicitQuads", BindingFlags.Instance | BindingFlags.NonPublic)!;
 
@@ -339,7 +336,7 @@ public sealed partial class VisualEffectRuntimeTests
     private static void ClearRenderer(ParticleRendererComponent renderer)
     {
         Packets(renderer).Clear();
-        RendererExplicitQuadCount.SetValue(renderer, 0);
+        renderer.ExplicitQuads.Clear();
     }
 
     // A trail on the root of an actor moved one metre along x at each step: four samples, three segments.

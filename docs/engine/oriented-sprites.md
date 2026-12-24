@@ -11,7 +11,7 @@ A `StaticSpriteComponent` is drawn with the world transform of its component: po
 ## What a sprite follows
 
 - Its own transform: `coordinates` (or `local_transform`) in the data, `LocalPosition`, `LocalOrientation` and `LocalScale` in code.
-- The component it is a child of (`children_component` in the data, `AddChildComponent` in code), then the root component of the parent entity of its entity.
+- The component it is a child of (`children_component` in the data, `AddChildComponent` in code), else the root component of the parent entity of its entity.
 - The quad of the sprite is sized by its source rectangle and placed by its origin, in the local xy plane, facing the local +z.
 
 ## Attaching a picture to a camera
@@ -45,7 +45,7 @@ There is no dedicated component: make the sprite a child component of the camera
 
 ## Facing the camera of each view
 
-A sprite that is not a child of a camera can still face it: `"billboard": "FaceCamera"` (`StaticSpriteComponent.Billboard`, `SpriteBillboardMode.FaceCamera`, ADR-0417), like Godot's `SpriteBase3D.billboard`.
+A sprite that is not a child of a camera can still face it: `"billboard": "FaceCamera"` (`StaticSpriteComponent.Billboard`, `SpriteBillboardMode.FaceCamera`, ADR-0451), like Godot's `SpriteBase3D.billboard`.
 
 ```json
 {
@@ -79,10 +79,10 @@ The world draws an entity when its bounds meet the frustum. The bounds of an ent
 ## Limits
 
 - **A sprite seen from behind is not drawn**: the renderer culls back faces.
-- **A sprite carried by a dynamic body follows the rotation of that body**, since the body writes the orientation of its parent: `PhysicsBaseComponent.Update` copies the world rotation of the dynamic body into the local orientation of its `Parent`, only when the world executes physics components. In a planar simulation space the body only turns about z (the planar policy sets `angular_factor` to (0, 0, 1) when it is left at (1, 1, 1)), and the sprite turns in its own plane; elsewhere a body that tips over turns its sprite in 3d, which can end up seen from behind. A zero in `angular_factor` locks the matching axis of the body (`BepuPhysicsEngine.LockInverseInertiaAxes`). `PhysicsBaseComponent.Update` writes the world pose of the body into the local transform of the parent as it is; a `TODO bug` comment in the code says so. See [the review](../audits/retrodoc-review-sprites.md) (D34).
+- **A sprite carried by a dynamic body follows the rotation of that body**, since the body writes the orientation of its parent: `PhysicsBaseComponent.Update` gives its `Parent` the orientation that turns the dynamic component like the body, only when the world executes physics components. In a planar simulation space the body only turns about z (the planar policy sets `angular_factor` to (0, 0, 1) when it is left at (1, 1, 1)), and the sprite turns in its own plane; elsewhere a body that tips over turns its sprite in 3d, which can end up seen from behind. A zero in `angular_factor` locks the matching axis of the body (`BepuPhysicsEngine.LockInverseInertiaAxes`). See [ADR-0431](../decisions/0431-dynamic-body-driven-in-world-coordinates.md).
 - **Blended sprites are sorted by the z of the world.** Under a turned camera, two blended sprites attached to the camera can be sorted the wrong way round. Opaque sprites and cut-outs do not depend on the sort.
 - `AnimatedSpriteComponent` and `VideoSpriteComponent` are not oriented: they still ignore the orientation of their component.
-- The sort key of a `DepthSortable2DComponent` is computed from the summed position of the sprite.
+- The sort key of a `DepthSortable2DComponent` is computed from the `Position` of the sprite component, where the sprite is drawn, the parents included ([ADR-0432](../decisions/0432-world-pose-follows-the-matrices.md)).
 - The debug shapes of a sprite (border, origin, collisions) are flat: they take the place and the size the transform gives, not its rotation.
 - **Facing the camera** (`billboard`): the gizmo of the editor shows the orientation of the component, not the drawn one; the rotation is replaced as a whole, with no roll of the sprite in the plane of the image; there is no mode with a fixed axis (Godot `BILLBOARD_FIXED_Y`) and no billboard for 3D models; a negative scale (mirror) is not kept, the lengths of the axes are used; the sort key and the debug shapes use the plain matrix, so two overlapping translucent facing sprites whose origin is off centre can sort differently from what the screen shows; with the screen texel snap, the grid of a facing sprite is computed in single precision from its drawn matrix, not along the chain in double precision (ADR-0301), so two layers far from the origin of the world can disagree by a texel.
 

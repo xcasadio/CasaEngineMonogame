@@ -39,7 +39,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0023](0023-navigation-v1-on-tilemap-grids.md) | Navigation V1 on tilemap grids | Accepted | 2026-09-06 (backfill) |
 | [ADR-0024](0024-gameplaymode-v1.md) | GameplayMode V1 | Accepted | 2026-09-06 (backfill) |
 | [ADR-0025](0025-kinematic-character-controller-v1.md) | Kinematic character controller V1 | Accepted | 2026-09-06 (backfill) |
-| [ADR-0026](0026-animation-deformer-support-policy-and-motion-matching-rd.md) | Animation deformer support policy and motion matching as a separate R&D stream | Accepted | 2026-09-06 (backfill) |
+| [ADR-0026](0026-animation-deformer-support-policy-and-motion-matching-rd.md) | Animation deformer support policy and motion matching as a separate R&D stream | Accepted, amended by ADR-0410 | 2026-09-06 (backfill) |
 | [ADR-0027](0027-possession-and-per-player-input.md) | Possession and per-player input | Accepted | 2026-08-19 |
 | [ADR-0028](0028-layering-rule-and-deferred-assembly-split.md) | Core-Engine-Framework layering rule and deferred assembly split | Accepted | 2026-09-06 (backfill) |
 | [ADR-0029](0029-folder-hierarchy-and-namespace-layout.md) | Folder hierarchy and namespace layout | Accepted | 2026-09-06 (backfill) |
@@ -95,7 +95,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0079](0079-data-driven-screens-follow-the-design-resolution-and-hold-their-fonts.md) | Data-driven screens follow the design resolution and hold their fonts | Accepted (amended by ADR-0087) | 2026-10-31 |
 | [ADR-0080](0080-data-driven-navigation-through-a-ui-input-mapping.md) | Data-driven navigation through a UI input mapping | Accepted | 2026-10-31 |
 | [ADR-0081](0081-screen-fades-and-waits-in-data-driven-commands.md) | Screen fades and waits in data-driven commands | Accepted (amended by ADR-0082) | 2026-10-31 |
-| [ADR-0082](0082-screens-run-a-command-on-open-and-mark-the-focus.md) | Screens run a command on open and mark the focus | Accepted (amended by ADR-0432) | 2026-11-01 |
+| [ADR-0082](0082-screens-run-a-command-on-open-and-mark-the-focus.md) | Screens run a command on open and mark the focus | Accepted (amended by ADR-0452) | 2026-11-01 |
 | [ADR-0083](0083-sounds-declare-an-exclusion-group.md) | Sounds declare an exclusion group | Accepted | 2026-11-01 |
 | [ADR-0084](0084-the-software-spu-follows-published-captures.md) | The software SPU follows published captures | Accepted | 2026-11-01 |
 | [ADR-0085](0085-the-tiled-json-map-import-has-a-content-entry.md) | The Tiled JSON map import has a content entry beside the path entry (numbered ADR-0078 until 2026-11-07) | Accepted | 2026-11-07 |
@@ -386,7 +386,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0375](0375-particle-billboard-render-pivots.md) | Particle billboard render pivots | Proposed | 2026-12-19 |
 | [ADR-0376](0376-visual-effect-anchor-step-start-poses.md) | Visual effect anchor step-start poses | Proposed | 2026-12-20 |
 | [ADR-0377](0377-visual-effect-preview-drives-a-stand-in-clip.md) | Visual effect preview drives a stand-in clip | Proposed | 2026-12-20 |
-| [ADR-0378](0378-visual-effects-drawn-at-the-render-time-of-their-clock.md) | Visual effects drawn at the render time of their clock | Proposed, amended by ADR-0379 | 2026-12-20 |
+| [ADR-0378](0378-visual-effects-drawn-at-the-render-time-of-their-clock.md) | Visual effects drawn at the render time of their clock | Proposed, amended by ADR-0379, ADR-0410 and ADR-0414 | 2026-12-20 |
 | [ADR-0379](0379-a-placement-compensated-by-its-skeleton-is-cut-with-it.md) | A placement compensated by its skeleton is cut with it | Proposed, amended by ADR-0382 | 2026-12-21 |
 | [ADR-0380](0380-visual-effect-trail-element.md) | Visual effect trail element | Proposed | 2026-12-21 |
 | [ADR-0381](0381-editor-shows-and-lists-model-joints.md) | Editor shows and lists the joints of a model | Proposed, amended by ADR-0395 | 2026-12-21 |
@@ -416,15 +416,17 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0405](0405-spline-changes-have-a-revision-and-an-edit-session.md) | Spline changes are read through a revision and an edit session, and components share the asset | Proposed | 2026-12-23 |
 | [ADR-0406](0406-project-plugins-share-one-load-context.md) | A project lists its plugins, and they share one load context | Proposed | 2026-12-23 |
 | [ADR-0407](0407-editor-plugins-use-a-separate-contract.md) | Editor plugins use a separate contract, and the host removes what they add | Proposed | 2026-12-23 |
-| [ADR-0408](0408-an-animation-event-can-play-a-sound.md) | An animation event can play a sound | Accepted | 2026-12-23 |
-| [ADR-0409](0409-a-model-asset-adds-events-to-the-clips-it-shows.md) | A model asset adds events to the clips it shows | Accepted | 2026-12-23 |
-| [ADR-0410](0410-the-dialogue-box-continues-on-the-ui-submit-action.md) | The dialogue box continues on the UI submit action | Accepted | 2026-12-23 |
-| [ADR-0411](0411-every-screen-can-follow-the-design-scale-of-its-view.md) | Every screen can follow the design scale of its view | Accepted | 2026-12-23 |
-| [ADR-0412](0412-engine-specs-never-name-a-consuming-project.md) | Engine specs never name a consuming project or its game | Accepted | 2026-12-23 |
-| [ADR-0414](0414-any-screen-can-suspend-the-navigation-and-choose-its-directions.md) | Any screen can suspend the navigation and choose its directions | Accepted | 2026-12-23 |
-| [ADR-0415](0415-a-skinned-mesh-texture-region-shows-flipbook-frames-by-uv-redirection.md) | A skinned mesh texture region shows flipbook frames by UV redirection | Accepted | 2026-12-23 |
-| [ADR-0416](0416-texture-flipbooks-advance-in-seconds-with-a-per-component-random-hold.md) | Texture flipbooks advance in seconds with a per-component random hold | Accepted | 2026-12-23 |
-| [ADR-0417](0417-a-static-sprite-can-face-the-camera-of-each-view.md) | A static sprite can face the camera of each view | Accepted | 2026-12-23 |
+| [ADR-0408](0408-mesh-particles-rotate-on-three-axes.md) | Mesh particles rotate on three axes | Proposed | 2026-12-24 |
+| [ADR-0409](0409-particle-ribbons-and-stretched-billboards.md) | Particle ribbons and stretched billboards | Proposed | 2026-12-24 |
+| [ADR-0410](0410-effect-meshes-play-morph-targets-read-from-gltf.md) | Effect meshes play morph targets read from glTF | Proposed | 2026-12-24 |
+| [ADR-0411](0411-effect-elements-travel-between-two-anchors.md) | Effect elements travel between two anchors | Proposed | 2026-12-24 |
+| [ADR-0412](0412-effect-elements-face-the-camera-or-sit-in-its-frame.md) | Effect elements face the camera or sit in its frame | Proposed | 2026-12-24 |
+| [ADR-0414](0414-effect-meshes-animate-their-texture-coordinates-and-take-a-run-time-texture.md) | Effect meshes animate their texture coordinates and take a run-time texture | Proposed | 2026-12-24 |
+| [ADR-0415](0415-effect-meshes-draw-in-the-background-layer.md) | Effect meshes draw in the background layer | Proposed | 2026-12-24 |
+| [ADR-0416](0416-visual-effect-beam-element.md) | Visual effect beam element | Proposed | 2026-12-24 |
+| [ADR-0417](0417-camera-shakes-offset-the-view.md) | Camera shakes offset the view, not the camera | Proposed | 2026-12-24 |
+| [ADR-0418](0418-smoothed-trails.md) | Smoothed trails | Proposed | 2026-12-24 |
+| [ADR-0419](0419-cutscenes-hold-named-sounds-and-resident-sounds-loop-a-region.md) | Cutscenes hold named sounds, and resident sounds loop a region | Proposed | 2026-12-24 |
 | [ADR-0421](0421-the-dialogue-box-reveals-its-line-in-characters-per-second.md) | The dialogue box reveals its line in characters per second | Accepted | 2026-12-23 |
 | [ADR-0422](0422-a-world-point-is-projected-onto-the-desktop-of-its-view.md) | A world point is projected onto the desktop of its view | Accepted | 2026-12-23 |
 | [ADR-0423](0423-the-dialogue-box-can-follow-a-world-point-with-a-tail.md) | The dialogue box can follow a world point, with a tail | Accepted | 2026-12-23 |
@@ -434,7 +436,28 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0427](0427-a-child-entity-can-follow-a-bone-attachment-of-its-parent.md) | A child entity can follow a bone attachment of its parent | Accepted | 2026-12-23 |
 | [ADR-0428](0428-the-world-orientation-of-a-scene-component-is-the-rotation-of-its-world-matrix.md) | The world orientation of a scene component is the rotation of its world matrix | Accepted | 2026-12-23 |
 | [ADR-0429](0429-shadow-casters-are-queried-with-the-light-volume-and-kept-out-of-the-colour-passes.md) | Shadow casters are queried with the light volume and kept out of the colour passes | Proposed | 2026-12-23 |
-| [ADR-0432](0432-a-screen-leaving-the-stack-during-its-update-skips-no-other-screen.md) | A screen leaving the stack during its update skips no other screen | Accepted | 2026-12-23 |
+| [ADR-0431](0431-dynamic-body-driven-in-world-coordinates.md) | A dynamic body of a child entity is driven in world coordinates | Accepted | 2026-12-24 |
+| [ADR-0432](0432-world-pose-follows-the-matrices.md) | World pose follows the matrices | Accepted | 2026-12-24 |
+| [ADR-0433](0433-gizmo-drags-stay-in-proportion-at-grazing-angles.md) | Gizmo drags stay in proportion at grazing angles | Accepted | 2026-12-24 |
+| [ADR-0434](0434-screen-fades-step-on-a-game-driven-clock-and-veils-are-independent.md) | Screen fades step on a game-driven clock, and screen veils are independent | Proposed | 2026-12-24 |
+| [ADR-0435](0435-screen-elements-are-attached-to-the-world.md) | Screen elements are attached to the world | Proposed | 2026-12-23 |
+| [ADR-0436](0436-render-groups-carry-a-tint.md) | Render groups carry a tint | Proposed | 2026-12-24 |
+| [ADR-0437](0437-cutscenes-animate-entity-transforms-from-keyed-tracks.md) | Cutscenes animate entity transforms from keyed tracks | Proposed | 2026-12-24 |
+| [ADR-0438](0438-particles-blend-subtractively.md) | Particles blend subtractively | Proposed | 2026-12-24 |
+| [ADR-0439](0439-particle-forces.md) | Particle forces | Proposed | 2026-12-24 |
+| [ADR-0440](0440-tile-map-images-and-bodies-follow-mirrors-and-flips.md) | Tile map images and bodies follow mirrors, flips and depth scale | Accepted | 2026-12-24 |
+| [ADR-0441](0441-gizmo-drags-are-cancellable-edits.md) | Gizmo drags are cancellable edits | Proposed | 2026-12-24 |
+| [ADR-0442](0442-the-editor-preview-tells-descendants-that-a-parent-moved.md) | The editor preview tells descendants that a parent moved | Proposed | 2026-12-24 |
+| [ADR-0443](0443-an-animation-event-can-play-a-sound.md) | An animation event can play a sound | Accepted | 2026-12-23 |
+| [ADR-0444](0444-a-model-asset-adds-events-to-the-clips-it-shows.md) | A model asset adds events to the clips it shows | Accepted | 2026-12-23 |
+| [ADR-0445](0445-the-dialogue-box-continues-on-the-ui-submit-action.md) | The dialogue box continues on the UI submit action | Accepted | 2026-12-23 |
+| [ADR-0446](0446-every-screen-can-follow-the-design-scale-of-its-view.md) | Every screen can follow the design scale of its view | Accepted | 2026-12-23 |
+| [ADR-0447](0447-engine-specs-never-name-a-consuming-project.md) | Engine specs never name a consuming project or its game | Accepted | 2026-12-23 |
+| [ADR-0448](0448-any-screen-can-suspend-the-navigation-and-choose-its-directions.md) | Any screen can suspend the navigation and choose its directions | Accepted | 2026-12-23 |
+| [ADR-0449](0449-a-skinned-mesh-texture-region-shows-flipbook-frames-by-uv-redirection.md) | A skinned mesh texture region shows flipbook frames by UV redirection | Accepted | 2026-12-23 |
+| [ADR-0450](0450-texture-flipbooks-advance-in-seconds-with-a-per-component-random-hold.md) | Texture flipbooks advance in seconds with a per-component random hold | Accepted | 2026-12-23 |
+| [ADR-0451](0451-a-static-sprite-can-face-the-camera-of-each-view.md) | A static sprite can face the camera of each view | Accepted | 2026-12-23 |
+| [ADR-0452](0452-a-screen-leaving-the-stack-during-its-update-skips-no-other-screen.md) | A screen leaving the stack during its update skips no other screen | Accepted | 2026-12-23 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 
@@ -478,3 +501,7 @@ Renumbering of 2026-12-23 (fifth): origin/main published other decisions under A
 Renumbering of 2026-12-24: origin/main published other decisions under ADR-0391 to ADR-0394, ADR-0398 to ADR-0400 and ADR-0404 to ADR-0407. The two local notes of 2026-12-23 just above, labelled fourth and fifth like two notes of origin/main, are those of the local side. The nine local records ADR-0391 to ADR-0394 (typed reveal of the dialogue box, projection of a world point onto its view, dialogue box anchored on a world point, dialogue box animations), ADR-0398 to ADR-0400 (skinned mesh texture flipbook data format, bone attachments, child entities on a bone attachment), ADR-0404 (world orientation of a scene component) and ADR-0405 (a screen leaving the stack during its update) became ADR-0421 to ADR-0429, in the same order, when origin/main was merged. Every citation written on the local side follows, and the citations of the origin/main records are unchanged. ADR-0413 and ADR-0418 to ADR-0420 stay reserved for unmerged branches; the two records written on an unmerged branch as ADR-0406 and ADR-0407 take ADR-0430 and ADR-0431. In the same merge, the MGUI record of the text block that draws a whole number of characters and a fixed space, MGUI ADR-0050 on the local side, is MGUI ADR-0052.
 
 Renumbering of 2026-12-24 (second): origin/main then published ADR-0429 (shadow casters queried with the light volume). The local record ADR-0429 (a screen leaving the stack during its update skips no other screen) became ADR-0432, the first number that is neither used nor reserved, when origin/main was merged again. Every citation written on the local side follows, and the citations of the origin/main records are unchanged. ADR-0421 to ADR-0428 keep their numbers; ADR-0413, ADR-0418 to ADR-0420, ADR-0430 and ADR-0431 stay reserved for unmerged branches.
+
+Renumbering of 2026-12-24 (eleventh origin/main integration): origin/main published other decisions under ADR-0398 to ADR-0400 (viewport component handles, game instance, play modes) and under ADR-0404 to ADR-0407 (splines, project plugins). The six local records ADR-0398 (screen fades and veils), ADR-0399 (screen elements attached to the world), ADR-0404 (tint of a render group), ADR-0405 (entity transform tracks), ADR-0406 (subtractive particles) and ADR-0407 (particle forces) became ADR-0434 to ADR-0439, in the same order, before origin/main was merged. Every citation written on the local side follows, and the citations of the origin/main records are unchanged. The record of the screen fades, which the fourth paragraph of 2026-12-23 above calls ADR-0398, is therefore ADR-0434. ADR-0430 stays free. ADR-0408 to ADR-0419 keep their numbers.
+
+Renumbering of 2026-12-24 (third, twelfth origin/main integration): origin/main published other decisions under ADR-0408 to ADR-0412, ADR-0414 to ADR-0419 (particle and effect features, camera shakes, smoothed trails, held cutscene sounds) and ADR-0431 to ADR-0442 (child entity bodies, world pose, gizmo drags, screen fades and veils, screen elements attached to the world, render group tints, keyed transform tracks, particle blending and forces, tile map mirrors, editor preview of moved parents). The ten local records ADR-0408 (animation event sound), ADR-0409 (model asset clip events), ADR-0410 (dialogue continue on submit), ADR-0411 (design scale of every screen), ADR-0412 (engine specs never name a consuming project), ADR-0414 (screen navigation policy), ADR-0415 (texture flipbook UV redirection), ADR-0416 (texture flipbooks in seconds), ADR-0417 (static sprite facing the camera) and ADR-0432 (a screen leaving the stack during its update) became ADR-0443 to ADR-0452, in the same order, before origin/main was merged. Every citation written on the local side follows, and the citations of the origin/main records are unchanged; the notes above keep the numbers of their day. ADR-0401, ADR-0402 and ADR-0421 to ADR-0428 keep their numbers. ADR-0413, ADR-0420 and ADR-0430 stay reserved for unmerged branches; ADR-0418, ADR-0419 and ADR-0431, reserved by the previous note, are now records of origin/main.

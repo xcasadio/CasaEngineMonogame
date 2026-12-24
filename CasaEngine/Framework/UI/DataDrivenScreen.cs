@@ -6,6 +6,7 @@ using CasaEngine.Framework.Video;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Animation;
 using MGUI.Core.UI.Animation.Easing;
+using MGUI.Core.UI.Animation.Targets;
 using MGUI.Shared.Assets;
 using MGUI.Shared.Input.Keyboard;
 using Microsoft.Xna.Framework;
@@ -144,7 +145,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     /// <summary>The directions that move the focus while this screen is at the top (ADR-0337).</summary>
     public override UIScreenNavigationDirections NavigationDirections => Asset.NavigationDirections;
 
-    /// <summary>The navigation is suspended while a list of actions waits (<see cref="IsCommandSuspended"/>, ADR-0414).</summary>
+    /// <summary>The navigation is suspended while a list of actions waits (<see cref="IsCommandSuspended"/>, ADR-0448).</summary>
     public override bool IsNavigationSuspended => IsCommandSuspended;
 
     /// <summary>
@@ -434,6 +435,11 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
             catch (InvalidOperationException exception)
             {
                 throw new InvalidOperationException($"UIScreen asset '{AssetFilePath}': {exception.Message}", exception);
+            }
+
+            if (FindWorldAttachmentMovedBy(root) is { } attached)
+            {
+                throw InvalidEnvelope($"Animation '{data.Name}' moves element '{attached}', which is attached to the world ('world_attachments'): animate a child of it.");
             }
 
             var animation = new ScreenAnimation(root, completedCommand);
@@ -844,6 +850,13 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
 
         animation.Duration = TimeSpan.FromSeconds(duration);
         animation.Delay = TimeSpan.FromSeconds(delay);
+
+        // The element is the one the action names, not the owner of the animation: it is given when the animation starts.
+        if (string.Equals(action.Property, UIBuiltInAnimationTargets.Paths.RenderTransformTranslation, StringComparison.OrdinalIgnoreCase)
+            && IsWorldAttachment(element))
+        {
+            throw InvalidEnvelope($"{where} with the property '{action.Property}', but the element is attached to the world ('world_attachments'): animate a child of it.");
+        }
 
         _animationsByAction.Add(action, (element, animation));
         _animations.Add(animation);

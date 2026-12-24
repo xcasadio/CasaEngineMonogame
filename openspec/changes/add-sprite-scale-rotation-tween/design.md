@@ -9,9 +9,9 @@ Voir `proposal.md` (Why) et le delta `specs/cutscene-actions/spec.md` (exigences
 - **MoveSprite et TintSprite.** Leur action ne fait que démarrer une animation portée par le composant (`StaticSpriteComponent.StartMove` et `StartTint`), puis rend la main (`CutsceneActionCoroutineFactory.cs:392-414`). Le composant avance l'animation dans son `Update(elapsedTime)` (`StaticSpriteComponent.cs:322-341`). ShowSprite et HideSprite appellent `StopMotionAndTint`.
 - **Rendu.** Le sprite est dessiné avec `WorldMatrixWithScale`, qui contient la position, l'orientation et l'échelle, parents compris (`StaticSpriteComponent.Submit`, ADR-0151). Le pivot est `SpriteData.Origin` (`SpriteRendererComponent.cs:719-822`). Les collisions suivent `Position`, `Orientation` et `Scale` (`StaticSpriteComponent.Update`, `SpriteCollisionHelper.UpdateBodyTransformation`).
 - **Transformation.** `SceneComponent` expose `Orientation` (`Quaternion`, `SceneComponent.cs:149`) et `Scale` (`Vector3`, `SceneComponent.cs:185`).
-- **Actions comptées en frames.** WaitFrames et FadeScreenFrames comptent des mises à jour et ignorent le temps écoulé et l'échelle de temps (`WaitFramesCutsceneActionData.cs`, `FadeScreenFramesCutsceneActionData.cs`). L'auteur a décidé le 2026-12-22 que les composants fonctionnent par le temps et non par le nombre de frames : ce changement n'ajoute aucune variante en frames, et ne touche pas à ces deux actions existantes.
+- **Durées en secondes.** Aucune action ne compte de durée en frames : WaitFrames et FadeScreenFrames ont été retirées par ADR-0392, et un fichier de version 1 qui les porte est converti au chargement. L'auteur a décidé le 2026-12-22 que les composants fonctionnent par le temps et non par le nombre de frames : ce changement n'ajoute aucune variante en frames.
 - **Horloge avancée par le jeu.** `CutsceneDirector.GetWorldTimeReason` (`CutsceneDirector.cs:468`) liste les actions refusées, dont MoveSprite et TintSprite.
-- **Timeline.** `CutsceneTimelineProjection` dessine une barre de durée déclarée pour TintSprite et retourne 0, puisque l'action ne bloque pas (`CutsceneTimelineProjection.cs:245`). Les frames sont converties avec `FramesToSeconds` (`:196`).
+- **Timeline.** `CutsceneTimelineProjection` dessine une barre de durée déclarée pour TintSprite et retourne 0, puisque l'action ne bloque pas (`CutsceneTimelineProjection.cs:245`).
 
 ## Goals / Non-Goals
 
@@ -32,7 +32,7 @@ Voir `proposal.md` (Why) et le delta `specs/cutscene-actions/spec.md` (exigences
 ## Decisions
 
 1. **Actions non bloquantes, comme MoveSprite et TintSprite.** L'action démarre l'animation et la séquence continue dans la même mise à jour. Pour attendre, on enchaîne `Wait`.
-   - *Alternative :* des actions bloquantes, comme FadeScreenFrames.
+   - *Alternative :* des actions bloquantes, comme FadeScreen.
    - *Rejetée parce que :* ce serait incohérent avec les autres actions de sprite, et les menus visés animent souvent plusieurs sprites en même temps. Ce cas s'écrit déjà avec Parallel, mais demanderait alors un Parallel par sprite.
 2. **L'état de l'animation vit dans `StaticSpriteComponent`**, à côté de celui du déplacement et de la teinte. On y ajoute `StartScale`, `StartRotation`, `StopScale` et `StopRotation`, et `StopMotionAndTint` arrête aussi les deux nouvelles animations. Les champs sont des valeurs (`Vector2`, `float`, `bool`) : rien n'est alloué dans `Update`.
    - *Alternative :* un composant d'animation à part, ou une coroutine par action.

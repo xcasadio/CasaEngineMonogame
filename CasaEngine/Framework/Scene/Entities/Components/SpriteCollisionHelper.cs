@@ -26,6 +26,10 @@ public static class SpriteCollisionHelper
             color: GetProfileDebugColor(profileId));
     }
 
+    /// <summary>
+    /// Places a body along the world axes from a position and a scale: the volume is not turned around the origin, and
+    /// the matrix of the body carries the scale. The engine components do not use it.
+    /// </summary>
     public static void UpdateBodyTransformation(Vector3 position, Quaternion rotation, Vector3 scale,
         PhysicsBody collisionObject, Collision2d collision2d, Point origin, Rectangle spriteBounds)
     {
@@ -36,6 +40,24 @@ public static class SpriteCollisionHelper
             position.Y - (collision2d.LocalPosition.Y - origin.Y + halfHeight) * scale.Y,
             position.Z);
         collisionObject.WorldTransform = MatrixExtensions.Transformation(scale, rotation, translation);
+    }
+
+    /// <summary>
+    /// Places the body of a drawn sprite: the centre of the volume goes through the matrix the
+    /// sprite is drawn with, the body takes <paramref name="rotation"/> and no scale (ADR-0432).
+    /// </summary>
+    internal static void UpdateBodyTransformation(in Matrix drawnWorld, Quaternion rotation,
+        PhysicsBody collisionObject, Collision2d collision2d, Point origin)
+    {
+        GetShapeHalfExtents(collision2d.Shape, out float halfWidth, out float halfHeight);
+
+        var localCenter = new Vector3(
+            collision2d.LocalPosition.X - origin.X + halfWidth,
+            -(collision2d.LocalPosition.Y - origin.Y + halfHeight),
+            0f);
+        var world = Matrix.CreateFromQuaternion(rotation);
+        world.Translation = Vector3.Transform(localCenter, drawnWorld);
+        collisionObject.WorldTransform = world;
     }
 
     /// <summary>

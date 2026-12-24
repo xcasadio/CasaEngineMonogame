@@ -84,20 +84,14 @@ internal static class ScreenTexelGrid
     }
 
     /// <summary>Multiplies <paramref name="transform"/> by the world matrix of <paramref name="component"/>, in the order of
-    /// <see cref="SceneComponent.WorldMatrixWithScale"/>: the local matrix, then the parent's world, then the world of the root of
-    /// the parent entity.</summary>
+    /// <see cref="SceneComponent.WorldMatrixWithScale"/>: the local matrix, then the world of
+    /// <see cref="SceneComponent.SpatialParent"/>.</summary>
     private static void AppendWorld(SceneComponent component, ref Matrix4d transform)
     {
         transform = Matrix4d.Multiply(in transform, Matrix4d.From(component.LocalTransform.LocalMatrixWithScale));
-        if (component.Parent != null)
+        if (component.SpatialParent is { } parent)
         {
-            AppendWorld(component.Parent, ref transform);
-        }
-
-        var parentEntityRoot = component.Owner?.Parent?.RootComponent;
-        if (parentEntityRoot != null)
-        {
-            AppendWorld(parentEntityRoot, ref transform);
+            AppendWorld(parent, ref transform);
         }
     }
 
@@ -107,15 +101,9 @@ internal static class ScreenTexelGrid
     {
         var local = component.TryGetPresentedLocalMatrix(out var presented) ? presented : component.LocalTransform.LocalMatrixNoScale;
         transform = Matrix4d.Multiply(in transform, Matrix4d.From(local));
-        if (component.Parent != null)
+        if (component.SpatialParent is { } parent)
         {
-            AppendWorldNoScale(component.Parent, ref transform);
-        }
-
-        var parentEntityRoot = component.Owner?.Parent?.RootComponent;
-        if (parentEntityRoot != null)
-        {
-            AppendWorldNoScale(parentEntityRoot, ref transform);
+            AppendWorldNoScale(parent, ref transform);
         }
     }
 

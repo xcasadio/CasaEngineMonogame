@@ -108,7 +108,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     public SpriteEffects SpriteEffect { get; set; }
 
     /// <summary>
-    /// How the sprite turns toward the camera when drawn (ADR-0417). <see cref="SpriteBillboardMode.None"/> (the default)
+    /// How the sprite turns toward the camera when drawn (ADR-0451). <see cref="SpriteBillboardMode.None"/> (the default)
     /// draws it with its world transform; <see cref="SpriteBillboardMode.FaceCamera"/> draws it, in each view, with the
     /// rotation of the camera of that view, its world position and scale kept. Only the drawing changes: the transform, the
     /// collisions and the sort key of the component do not. Its bounding box then holds the quad in any orientation.
@@ -372,8 +372,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
 
         foreach (var (collision2d, collisionObject) in _collisionObjects)
         {
-            SpriteCollisionHelper.UpdateBodyTransformation(Position, Orientation, Scale,
-                collisionObject, collision2d, _spriteData.Origin, _spriteData.PositionInTexture);
+            PlaceBody(collisionObject, collision2d);
         }
 
         base.Update(elapsedTime);
@@ -390,7 +389,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     }
 
     /// <summary>
-    /// The box that holds <paramref name="local"/> in any orientation about the origin of <paramref name="world"/> (ADR-0417):
+    /// The box that holds <paramref name="local"/> in any orientation about the origin of <paramref name="world"/> (ADR-0451):
     /// a cube around the world position, of half side the largest distance from the origin to a corner of the local box
     /// scaled by the lengths of the world axes.
     /// </summary>
@@ -426,7 +425,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     /// Queues the sprite on the renderer, placed by the world transform of this component: position, orientation and
     /// scale, parents included (ADR-0151). A sprite sorted by a <see cref="DepthSortable2DComponent"/> goes through its
     /// sort key; any other goes through the z of its transform, then its draw order. In <see cref="SpriteBillboardMode.FaceCamera"/>
-    /// the renderer replaces the rotation by the one of the camera of each view at its flush (ADR-0417).
+    /// the renderer replaces the rotation by the one of the camera of each view at its flush (ADR-0451).
     /// </summary>
     internal void Submit(Rectangle scissorRectangle)
     {
@@ -690,12 +689,20 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
             var collisionObject = SpriteCollisionHelper.CreateCollisionBody(collisionShape, LocalScale, WorldMatrixNoScale, _physicsWorldContext, this);
             if (collisionObject != null)
             {
-                SpriteCollisionHelper.UpdateBodyTransformation(Position, Orientation, Scale,
-                    collisionObject, collisionShape, _spriteData.Origin, _spriteData.PositionInTexture);
+                PlaceBody(collisionObject, collisionShape);
                 _physicsWorldContext.AddCollisionObject(collisionObject);
                 _collisionObjects.Add(new(collisionShape, collisionObject));
             }
         }
+    }
+
+    // The volume follows the matrix the sprite is drawn with, so a turned sprite or a turned parent turns it too
+    // (ADR-0432).
+    private void PlaceBody(PhysicsBody collisionObject, Collision2d collision2d)
+    {
+        var drawnWorld = WorldMatrixWithScale;
+        SpriteCollisionHelper.UpdateBodyTransformation(in drawnWorld, Orientation,
+            collisionObject, collision2d, _spriteData.Origin);
     }
 
     /// <summary>

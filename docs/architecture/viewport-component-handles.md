@@ -38,7 +38,7 @@ Only the release validates. `EditorHistoryService` knows the open edit (`IEditor
 
 **Order at the release.** The end of the edit is notified before the history entry exists, and no tick of the world can run between the two. A consumer that builds entities from the edited data must therefore do it in its next update, not in the notification; it compares `Revision` and `IsEditing` ([splines](splines.md)).
 
-The gizmo measures a drag from the press (`Gizmo.StartDrag`), of a handle and of an entity, and applies the move of the release frame, so the distance does not depend on the frame rate. The rotation of an entity still does (D12 of [the review](../audits/retrodoc-review-world-editing.md)).
+The gizmo measures a drag from the press (`Gizmo.StartDrag`), of a handle and of an entity, and applies the move of the release frame, so the distance does not depend on the frame rate. The rotation of an entity still depends on it (D12 of [the review](../audits/retrodoc-review-world-editing.md)). A handle whose axis or plane is seen from the edge moves in proportion to the pointer, like an entity ([ADR-0433](../decisions/0433-gizmo-drags-stay-in-proportion-at-grazing-angles.md)).
 
 ## Display and picking
 

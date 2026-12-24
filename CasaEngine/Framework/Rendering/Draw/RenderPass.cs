@@ -131,6 +131,7 @@ public abstract class RenderPass
         }
 
         bool dithered = CameraOcclusionShaderBinder.Begin(shader, item.CameraOcclusion, device);
+        bool tinted = GroupTintShaderBinder.Begin(shader, in item.GroupTint, item.Material);
 
         if (item.SubMesh is { } sub)
         {
@@ -164,6 +165,11 @@ public abstract class RenderPass
         if (dithered)
         {
             CameraOcclusionShaderBinder.End(shader);
+        }
+
+        if (tinted)
+        {
+            GroupTintShaderBinder.End(shader);
         }
 
         if (stats is not null)

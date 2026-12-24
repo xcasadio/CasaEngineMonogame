@@ -1,4 +1,7 @@
+using CasaEngine.Framework.Rendering;
+using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Framework.Rendering.ScreenEffects;
 using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.Effects;
@@ -17,6 +20,12 @@ public enum VisualEffectElementType
 
     /// <summary>A ribbon swept between two points of a bone, sampled at each step of the effect (ADR-0380).</summary>
     Trail,
+
+    /// <summary>The tint of a render group of the world (ADR-0436).</summary>
+    GroupTint,
+
+    /// <summary>A full-view colour veil over the views of the world (ADR-0434).</summary>
+    ScreenVeil,
 }
 
 /// <summary>The properties a track of an element can animate (ADR-0351 P4).</summary>
@@ -64,6 +73,18 @@ public enum VisualEffectProperty
     /// model is placed at this pivot and grows and turns about it.
     /// </summary>
     Position,
+
+    /// <summary>
+    /// An offset added to the texture coordinates, a vector of two numbers in texture sizes: 1 is one full turn (meshes without a
+    /// flipbook only, ADR-0414).
+    /// </summary>
+    UvOffset,
+
+    /// <summary>
+    /// How far an element is between its two anchors, 0 on the first and 1 on the second, outside allowed (elements with an end anchor
+    /// only, ADR-0411).
+    /// </summary>
+    PathProgress,
 }
 
 /// <summary>A property and the track that animates it.</summary>
@@ -105,6 +126,8 @@ public static class VisualEffectProperties
             VisualEffectProperty.DissolveEdgeColor => "dissolve_edge_color",
             VisualEffectProperty.DissolveEdgeWidth => "dissolve_edge_width",
             VisualEffectProperty.Position => "position",
+            VisualEffectProperty.UvOffset => "uv_offset",
+            VisualEffectProperty.PathProgress => "path_progress",
             _ => throw new ArgumentOutOfRangeException(nameof(property), property, "Unknown effect property."),
         };
     }
@@ -149,29 +172,38 @@ public static class VisualEffectProperties
             VisualEffectProperty.DissolveEdgeColor => EffectTrackKind.Color,
             VisualEffectProperty.DissolveEdgeWidth => EffectTrackKind.Number,
             VisualEffectProperty.Position => EffectTrackKind.Vector3,
+            VisualEffectProperty.UvOffset => EffectTrackKind.Vector2,
+            VisualEffectProperty.PathProgress => EffectTrackKind.Number,
             _ => throw new ArgumentOutOfRangeException(nameof(property), property, "Unknown effect property."),
         };
     }
 
     /// <summary>
     /// True when an element of this type can animate the property: a mesh takes every property but the layering and the
-    /// dissolve (the rotation and the position only on a mesh, ADR-0384, ADR-0396); the meshes of an entity take every property
-    /// but the scale, the colour, the rotation and the position (a skinned mesh has the base tint, not a colour multiplier: use
+    /// dissolve (the rotation, the position and the texture offset only on a mesh, ADR-0384, ADR-0396, ADR-0414); the meshes of an entity take every property
+    /// but the scale, the colour, the rotation, the position and the texture offset (a skinned mesh has the base tint, not a colour multiplier: use
     /// <c>tint_color</c> and <c>tint_amount</c>),
     /// and they alone take the dissolve (ADR-0386); a particle element takes the scale, the visibility and the colour, a factor
     /// of the colour of its particles above 1 allowed (ADR-0397); a trail takes the
-    /// colour, the opacity, the blend mode and the visibility (ADR-0380).
+    /// colour, the opacity, the blend mode and the visibility (ADR-0380); the tint of a render group takes the colour and the
+    /// amount of the tint (ADR-0436); a screen veil takes the colour, the opacity and the visibility (ADR-0434). The progress of
+    /// a path is for the elements that can have one, a mesh and particles (ADR-0411).
     /// </summary>
     public static bool IsAllowed(VisualEffectElementType elementType, VisualEffectProperty property)
     {
         return elementType switch
         {
             VisualEffectElementType.Mesh => property != VisualEffectProperty.Layering && !IsDissolve(property),
-            VisualEffectElementType.Particles => property is VisualEffectProperty.Scale or VisualEffectProperty.Visible or VisualEffectProperty.Color,
+            VisualEffectElementType.Particles => property is VisualEffectProperty.Scale or VisualEffectProperty.Visible or VisualEffectProperty.Color
+                or VisualEffectProperty.PathProgress,
             VisualEffectElementType.BoundMeshes => property is not (VisualEffectProperty.Scale or VisualEffectProperty.Color
-                or VisualEffectProperty.Rotation or VisualEffectProperty.Position),
+                or VisualEffectProperty.Rotation or VisualEffectProperty.Position or VisualEffectProperty.UvOffset
+                or VisualEffectProperty.PathProgress),
             VisualEffectElementType.Trail => property is VisualEffectProperty.Color or VisualEffectProperty.Opacity
                 or VisualEffectProperty.Blend or VisualEffectProperty.Visible,
+            VisualEffectElementType.GroupTint => property is VisualEffectProperty.TintColor or VisualEffectProperty.TintAmount,
+            VisualEffectElementType.ScreenVeil => property is VisualEffectProperty.Color or VisualEffectProperty.Opacity
+                or VisualEffectProperty.Visible,
             _ => false,
         };
     }
@@ -288,11 +320,42 @@ public enum EffectAnchorAxes
     RootYaw,
 }
 
+/// <summary>What a length of 1 is in the frame of a camera (ADR-0412).</summary>
+public enum EffectCameraUnit
+{
+    /// <summary>One metre: the default.</summary>
+    Meters,
+
+    /// <summary>The height of the view at the distance of the element, on every axis.</summary>
+    ViewHeight,
+
+    /// <summary>
+    /// The width of the view at the distance of the element for x, its height for y and z: a panel of 1 by 1 covers the image
+    /// exactly, whatever its format and its field of view.
+    /// </summary>
+    View,
+}
+
+/// <summary>
+/// An anchor in the frame of the camera of each view that draws the element (ADR-0412): the origin is on the axis of the camera, at
+/// <see cref="Distance"/> metres in front of the eye, x goes to the right, y to the top and z towards the eye. The offset of the
+/// anchor and the tracks of the element apply in this frame. The element keeps the true depth of its distance, and is drawn in
+/// every view.
+/// </summary>
+public sealed class EffectCameraAnchorData
+{
+    /// <summary>The distance to the eye along the axis of the camera, in metres, between its near and far planes. Required, above 0.</summary>
+    public float Distance { get; set; }
+
+    /// <summary>What a length of 1 is. Metres by default, and always for a particles element.</summary>
+    public EffectCameraUnit Unit { get; set; }
+}
+
 /// <summary>
 /// Where an element of an effect is placed: the anchor of a camera shot point (ADR-0355) without its transition. It has
 /// exactly one source: <see cref="Position"/> (fixed), <see cref="Target"/> (an entity or a <c>$role</c>, optionally a
-/// <see cref="Bone"/> of it) or <see cref="Targets"/> (the centre of the roots of several entities), plus an
-/// <see cref="Offset"/> in world axes by default. The play parameters named by <see cref="OffsetScaleParameters"/>,
+/// <see cref="Bone"/> of it), <see cref="Targets"/> (the centre of the roots of several entities) or <see cref="Camera"/>
+/// (the frame of the camera of each view), plus an <see cref="Offset"/> in world axes by default. The play parameters named by <see cref="OffsetScaleParameters"/>,
 /// <see cref="OffsetTurnParameter"/> and <see cref="OffsetAddParameters"/> adjust the offset, in that order. An element
 /// with no anchor takes the anchor of the action that plays the effect.
 /// </summary>
@@ -344,7 +407,10 @@ public sealed class EffectAnchorData
     /// <summary>The entities whose root positions are averaged, by name or <c>$role</c>. Empty when not used.</summary>
     public List<string> Targets { get; } = new();
 
-    /// <summary>The offset added to the source, in meters. Zero by default.</summary>
+    /// <summary>The frame of the camera of each view, or null (ADR-0412). Only the offset and its parameters go with it.</summary>
+    public EffectCameraAnchorData? Camera { get; set; }
+
+    /// <summary>The offset added to the source, in meters, or in the unit of <see cref="Camera"/>. Zero by default.</summary>
     public Vector3 Offset { get; set; }
 
     /// <summary>True (default) reads the source at every update; false reads it once when the element starts.</summary>
@@ -363,7 +429,7 @@ public sealed class EffectAnchorData
 
     internal bool HasExtendedPlacement => RequiresBonePose || GroundHeight.HasValue;
 
-    internal bool HasSingleTarget => !string.IsNullOrWhiteSpace(Target) && !Position.HasValue && Targets.Count == 0;
+    internal bool HasSingleTarget => !string.IsNullOrWhiteSpace(Target) && !Position.HasValue && Targets.Count == 0 && Camera == null;
 
     internal bool HasSingleBone => HasSingleTarget && !string.IsNullOrWhiteSpace(Bone);
 
@@ -455,11 +521,30 @@ public abstract class VisualEffectElement
     }
 }
 
+/// <summary>An element that goes from one anchor to another (ADR-0411): the mesh and the particles elements.</summary>
+public interface IVisualEffectPathElement
+{
+    /// <summary>Where the element is placed, or null to take the anchor of the action. The start of its path when it has an end.</summary>
+    EffectAnchorData? Anchor { get; set; }
+
+    /// <summary>
+    /// Where the element arrives, or null for an element that stays on <see cref="Anchor"/>. Its <c>follow</c> is its own: true goes to
+    /// where the target is now, false to where it was when the element started. It takes neither a rotation nor a bone walk nor a
+    /// camera.
+    /// </summary>
+    EffectAnchorData? EndAnchor { get; set; }
+
+    /// <summary>
+    /// How the element goes from one anchor to the other, or null for a straight line over its life. Needs <see cref="EndAnchor"/>.
+    /// </summary>
+    EffectPathData? Path { get; set; }
+}
+
 /// <summary>
 /// A static model drawn with an effect material: its blend mode, no lighting, the vertex colors of the model kept
 /// (ADR-0351 P2 and P10).
 /// </summary>
-public sealed class VisualEffectMeshElement : VisualEffectElement
+public sealed class VisualEffectMeshElement : VisualEffectElement, IVisualEffectPathElement
 {
     public override VisualEffectElementType Type => VisualEffectElementType.Mesh;
 
@@ -481,8 +566,52 @@ public sealed class VisualEffectMeshElement : VisualEffectElement
     /// <summary>Where the mesh is placed, or null to take the anchor of the action.</summary>
     public EffectAnchorData? Anchor { get; set; }
 
+    /// <inheritdoc />
+    public EffectAnchorData? EndAnchor { get; set; }
+
+    /// <inheritdoc />
+    public EffectPathData? Path { get; set; }
+
     /// <summary>The cells of an atlas the mesh shows one after the other, or null to show its texture as it is (ADR-0384).</summary>
     public VisualEffectMeshFlipbook? Flipbook { get; set; }
+
+    /// <summary>
+    /// The layer the mesh is drawn in for the whole life of the element (ADR-0415): the default one, or the background of the view,
+    /// after its sky and before every ordinary mesh (ADR-0367). An <c>opacity</c> track fades it over what is behind it.
+    /// </summary>
+    public MeshRenderLayer RenderLayer { get; set; }
+
+    /// <summary>The group of a background mesh: higher priorities are drawn later, in front. 0 outside the background layer.</summary>
+    public int BackgroundPriority { get; set; }
+
+    /// <summary>The clip of morph weights the mesh plays, or null to keep the shape of the model (ADR-0410).</summary>
+    public VisualEffectMeshMorph? Morph { get; set; }
+
+    /// <summary>
+    /// How the mesh faces the camera of each view that draws it (ADR-0412), its +Z side towards the camera. Its scale,
+    /// <see cref="RotationDegrees"/> and its <c>rotation</c> track apply in the axes of the camera, so an angle about Z turns the
+    /// mesh in the plane of the screen. Exclusive with an anchor that inherits a rotation.
+    /// </summary>
+    public CameraFacingMode Facing { get; set; }
+}
+
+/// <summary>
+/// A morph clip of the model, played by a mesh element (ADR-0410): the clip is shown at <see cref="StartSeconds"/> + the age of the
+/// element × <see cref="Speed"/>.
+/// </summary>
+public sealed class VisualEffectMeshMorph
+{
+    /// <summary>The name of a morph clip of the model. Required.</summary>
+    public string Clip { get; set; } = string.Empty;
+
+    /// <summary>The seconds of the clip played in one second of the effect, finite and above zero (default 1).</summary>
+    public double Speed { get; set; } = 1.0;
+
+    /// <summary>True plays the clip again when it ends; false (the default) holds its last shape.</summary>
+    public bool Loop { get; set; }
+
+    /// <summary>The time of the clip shown at the activation of the element, in seconds, 0 or more (default 0).</summary>
+    public double StartSeconds { get; set; }
 }
 
 /// <summary>
@@ -558,7 +687,7 @@ public sealed class EffectVelocityFrameData
 }
 
 /// <summary>A particle system (<c>.particle</c>) played by the effect.</summary>
-public sealed class VisualEffectParticlesElement : VisualEffectElement
+public sealed class VisualEffectParticlesElement : VisualEffectElement, IVisualEffectPathElement
 {
     public override VisualEffectElementType Type => VisualEffectElementType.Particles;
 
@@ -570,6 +699,12 @@ public sealed class VisualEffectParticlesElement : VisualEffectElement
 
     /// <summary>Where the particles are emitted, or null to take the anchor of the action.</summary>
     public EffectAnchorData? Anchor { get; set; }
+
+    /// <inheritdoc />
+    public EffectAnchorData? EndAnchor { get; set; }
+
+    /// <inheritdoc />
+    public EffectPathData? Path { get; set; }
 
     /// <summary>Overrides only the axes of initial velocity for ordinary world-space emitters, or null to keep the anchor axes.</summary>
     public EffectVelocityFrameData? VelocityFrame { get; set; }
@@ -600,6 +735,63 @@ public sealed class VisualEffectBoundMeshesElement : VisualEffectElement
     /// value gives the same grain whatever the scale of the model. A finite number above 0; 8 when the file does not say.
     /// </summary>
     public float DissolveNoiseCells { get; set; } = SkinnedDissolve.DefaultNoiseCells;
+}
+
+/// <summary>
+/// The tint of a render group of the world (ADR-0436): the models of the entities a <c>RenderGroupComponent</c> puts in
+/// <see cref="Group"/> are drawn towards the colour of the <c>tint_color</c> track, by the <c>tint_amount</c> track. Both tracks
+/// are required. The element has no anchor; its tint leaves with it.
+/// </summary>
+public sealed class VisualEffectGroupTintElement : VisualEffectElement
+{
+    public override VisualEffectElementType Type => VisualEffectElementType.GroupTint;
+
+    /// <summary>The name of the render group, compared exactly. Empty is refused by the validator.</summary>
+    public string Group { get; set; } = string.Empty;
+}
+
+/// <summary>
+/// A full-view colour veil over every view of the world of the effect (ADR-0434 D7): a flash, repeated flashes, a held tint. Its
+/// <c>color</c> track is required, its <c>opacity</c> is 1 without a track. The element has no anchor; its veil leaves with it.
+/// </summary>
+public sealed class VisualEffectScreenVeilElement : VisualEffectElement
+{
+    public override VisualEffectElementType Type => VisualEffectElementType.ScreenVeil;
+
+    /// <summary>Alpha, the default, additive or subtractive. The opacity weighs the veil in the three.</summary>
+    public SpriteBlendMode Blend { get; set; } = SpriteBlendMode.AlphaBlend;
+
+    /// <summary>Under the interface, the default, or above it. Ignored while <see cref="SortOrder"/> is set.</summary>
+    public ScreenEffectLayer Layer { get; set; } = ScreenEffectLayer.BelowUI;
+
+    /// <summary>The order among the screen-space layers of the view (ADR-0391), or null for the order that follows from <see cref="Layer"/>.</summary>
+    public int? SortOrder { get; set; }
+
+    /// <summary>The blends a veil may have, in the order they are offered.</summary>
+    public static IReadOnlyList<SpriteBlendMode> Blends { get; } = [SpriteBlendMode.AlphaBlend, SpriteBlendMode.Additive, SpriteBlendMode.Subtractive];
+
+    /// <summary>The name of a blend in a <c>.vfx</c> file, or null for a blend a veil cannot have.</summary>
+    public static string? GetBlendName(SpriteBlendMode blend)
+    {
+        return blend switch
+        {
+            SpriteBlendMode.AlphaBlend => "alpha",
+            SpriteBlendMode.Additive => "additive",
+            SpriteBlendMode.Subtractive => "subtractive",
+            _ => null,
+        };
+    }
+
+    /// <summary>The name of a layer in a <c>.vfx</c> file, or null for a value that is none.</summary>
+    public static string? GetLayerName(ScreenEffectLayer layer)
+    {
+        return layer switch
+        {
+            ScreenEffectLayer.BelowUI => "below_ui",
+            ScreenEffectLayer.AboveUI => "above_ui",
+            _ => null,
+        };
+    }
 }
 
 /// <summary>How the texture of a trail is laid along the ribbon (ADR-0380).</summary>

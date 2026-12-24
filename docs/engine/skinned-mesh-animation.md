@@ -6,7 +6,7 @@
 > **Summary:** How `SkinnedMeshComponent` draws rigid-part characters (vertex colour, meshes without texture), which joints are declared attach points, how its animation is played (step interpolation, playback control and the sounds of its events), how a texture region plays a flipbook, how a component or an entity follows a bone, and how its bounds follow the pose.
 > **Code:** `SkinnedMeshComponent`, `SkinnedMeshRendererComponent`, `SkinnedMeshBounds`, `GltfRiggedModelReader`, `skinEffect.fx`, `AnimationClipAsset`, `AnimationInterpolationMode`, `SkeletonJointDefinition`, `AnimationEventSound`, `AnimationEventSoundPlayer`, `SkinnedMeshTextureFlipbook`, `SkinnedMeshTextureFlipbookJsonSerializer`, `SkinnedTextureFlipbookShaderBinder`, `BoneAttachmentComponent`, `Entity.ParentAttachmentName`
 
-How a `SkinnedMeshComponent` draws a character made of rigid parts (every vertex follows one bone, most meshes without a texture, the colour coming from the vertices) and how its animation is played. Decisions: ADR-0157 (colour and texture), ADR-0158 (step tracks and `.skeletonAnim`), ADR-0159 (playback control and signals), ADR-0415, ADR-0416 and ADR-0425 (texture flipbooks), ADR-0426, ADR-0427 and ADR-0402 (bone attachments), ADR-0408 (animation event sounds), ADR-0409 (events added by a `.model`).
+How a `SkinnedMeshComponent` draws a character made of rigid parts (every vertex follows one bone, most meshes without a texture, the colour coming from the vertices) and how its animation is played. Decisions: ADR-0157 (colour and texture), ADR-0158 (step tracks and `.skeletonAnim`), ADR-0159 (playback control and signals), ADR-0449, ADR-0450 and ADR-0425 (texture flipbooks), ADR-0426, ADR-0427 and ADR-0402 (bone attachments), ADR-0443 (animation event sounds), ADR-0444 (events added by a `.model`).
 
 ## Vertex colour and meshes without texture
 
@@ -65,7 +65,7 @@ int current = mesh.CurrentAnimationIndex; // -1 when no clip is current
 
 ## Animation event sounds
 
-An event of a `.skeletonAnim` can carry a `sound` the engine plays itself, with no game code (ADR-0408):
+An event of a `.skeletonAnim` can carry a `sound` the engine plays itself, with no game code (ADR-0443):
 
 ```json
 { "time_seconds": 0.42, "event_name": "Footstep",
@@ -85,7 +85,7 @@ An event of a `.skeletonAnim` can carry a `sound` the engine plays itself, with 
 
 ### Events added by a `.model`
 
-The clips of a glTF have no events. A `.model` adds events to its clips, glTF or separated, with the key `animation_events` (ADR-0409), without touching the glTF:
+The clips of a glTF have no events. A `.model` adds events to its clips, glTF or separated, with the key `animation_events` (ADR-0444), without touching the glTF:
 
 ```json
 "animation_events": {
@@ -119,7 +119,7 @@ mesh.BlendLayering = SkinnedBlendLayering.NearestLayer;   // AllLayers (default)
 
 ## Texture flipbooks
 
-A region of the texture of a mesh can show, in turn, images stored elsewhere in the same texture: eyes that blink, a mouth, a screen. The texture is never written; the draw redirects the texture coordinates that fall in the region (ADR-0415). Each component has its own state, so two characters sharing a model play independently (ADR-0416). Format: ADR-0425.
+A region of the texture of a mesh can show, in turn, images stored elsewhere in the same texture: eyes that blink, a mouth, a screen. The texture is never written; the draw redirects the texture coordinates that fall in the region (ADR-0449). Each component has its own state, so two characters sharing a model play independently (ADR-0450). Format: ADR-0425.
 
 ```json
 "texture_flipbooks": [
@@ -155,7 +155,7 @@ mesh.AddTextureFlipbook(new SkinnedMeshTextureFlipbook("Face", new Rectangle(64,
 ```
 
 - Draw: `SkinnedMeshRendererComponent` writes `SkinnedFlipbookSource` and `SkinnedFlipbookFrame` for every mesh it draws (colour, `NearestLayer` depth, scene depth pre-pass, shadow), converted to texture coordinates with the size of `RiggedModelMesh.Texture`, and turns them off at the end of its flush. In `skinEffect.fx`, `ApplySkinnedFlipbook` moves a coordinate inside the source rectangle (minimum included, maximum excluded) to the frame rectangle, clamped half a texel inside it, in the six pixel shaders that sample `Texture`; the alpha cut of the depth and shadow passes therefore follows the frame. `OpacityTexture` keeps the original coordinates.
-- Limits: one rectangular region per mesh; frames in the same texture as the region; the test is on the raw coordinates (a mesh that wraps outside [0, 1] must place the region in the coordinates it uses); a frame outside the texture is not detected (the clamp keeps the sample inside the frame rectangle, the sampler clamps or wraps outside the texture); a mesh without a texture, or the immediate `RiggedModel.Draw`, draws the region off; static models use the material UV transform instead ([material-uv-transform.md](material-uv-transform.md)); the conversion uses the size of `RiggedModelMesh.Texture`, so a material override that binds a texture of another size moves the region; with a mipmapped texture and a mip filter, a thin seam may appear along the border of the region and smaller levels mix the texels around the frame (ADR-0415, not measured). Cost: two constants per mesh draw and one test per pixel.
+- Limits: one rectangular region per mesh; frames in the same texture as the region; the test is on the raw coordinates (a mesh that wraps outside [0, 1] must place the region in the coordinates it uses); a frame outside the texture is not detected (the clamp keeps the sample inside the frame rectangle, the sampler clamps or wraps outside the texture); a mesh without a texture, or the immediate `RiggedModel.Draw`, draws the region off; static models use the material UV transform instead ([material-uv-transform.md](material-uv-transform.md)); the conversion uses the size of `RiggedModelMesh.Texture`, so a material override that binds a texture of another size moves the region; with a mipmapped texture and a mip filter, a thin seam may appear along the border of the region and smaller levels mix the texels around the frame (ADR-0449, not measured). Cost: two constants per mesh draw and one test per pixel.
 
 ## Bone attachments
 

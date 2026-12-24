@@ -3,8 +3,8 @@
 > **Status:** Implemented
 > **Verified against:** `6ca39ee7d`; a screen leaving the stack during `ScreenStack.Update` against `7713aa428`
 > **Verification:** code, build, tests, demo, manual check missing
-> **Summary:** Entry point of the UI screen system for a game developer: the screen stack of each view, the manager that pushes screens, the three screen bases, the `.uiscreen` asset and its XAML, screen commands, UI in the world, scaling and keyboard or gamepad navigation. It links the pages that detail each part.
-> **Code:** `CasaEngine/Framework/UI/` (`ScreenStack`, `UIRoot`, `GameScreenManager`, `IUIScreen`, `UIScreenBase`, `XamlUIScreenBase`, `DataDrivenScreen`, `UIScreenActionContext`, `UINavigationInput`, `UIScaler`, `WorldUIComponent`, `UIFontRegistry`), `CasaEngine/Framework/UI/MGUI/` (`UIScreenAsset`, `UIScreenCommandData`, `UIScreenLoader`), `CasaEngine/Framework/Application/GameManager.cs` (`OpenFirstScreen`, `CreateScreenActionContext`)
+> **Summary:** Entry point of the UI screen system for a game developer: the screen stack of each view, the manager that pushes screens, the three screen bases, the `.uiscreen` asset and its XAML, screen commands, elements attached to the world, UI in the world, scaling and keyboard or gamepad navigation. It links the pages that detail each part.
+> **Code:** `CasaEngine/Framework/UI/` (`ScreenStack`, `UIRoot`, `GameScreenManager`, `IUIScreen`, `UIScreenBase`, `XamlUIScreenBase`, `DataDrivenScreen`, `UIScreenActionContext`, `UINavigationInput`, `UIScaler`, `WorldUIComponent`, `UIFontRegistry`), `CasaEngine/Framework/UI/WorldAttachments/` (`UIWorldAnchor`, `UIWorldAttachment`, `UIWorldAttachmentSettings`, `UIWorldAttachmentPlacement`), `CasaEngine/Framework/UI/MGUI/` (`UIScreenAsset`, `UIScreenCommandData`, `UIScreenWorldAttachmentData`, `UIScreenLoader`), `CasaEngine/Framework/Application/GameManager.cs` (`OpenFirstScreen`, `CreateScreenActionContext`)
 
 ## Objective
 
@@ -33,6 +33,7 @@ MGUI is a git submodule with its own documentation. This page describes what Cas
 - A first screen opened by the project (`FirstScreenName`, `GameManager.OpenFirstScreen`).
 - Commands, fades, sounds, world changes, bitmap fonts, focus markers and a design-pixel scale for data-driven screens, described in [Data-driven screens](data-driven-screens.md).
 - Keyboard and gamepad navigation read from a `.buttonsMapping` (`UINavigationInput`), also in [Data-driven screens](data-driven-screens.md#navigation).
+- Elements of a screen that follow a point of the world, an entity or a bone, at a constant size (`XamlUIScreenBase.AttachToWorld`); see [Elements attached to the world](#elements-attached-to-the-world).
 - UI drawn on a render target and shown on a world quad (`WorldUIComponent`).
 - A UI that belongs to no view, installed with `CasaEngineGame.SetWindowUI` and drawn last, on its own surface.
 - Per-view scale metrics and a safe area (`UIScaler`, `UIViewMetrics`).
@@ -63,8 +64,9 @@ Fields of a `.uiscreen` envelope, read by `UIScreenAsset.Load`:
 | `preview_resolution`, `design_time_data_file` | The editor preview only | The runtime reads them and does not use them |
 | `resource_files` | Nobody in the runtime | `UIScreenAsset` reads it and `EditorAssetJsonSerializer` writes it back; no other reader was found by `rg` |
 | `is_modal`, `fill_view`, `default_focus`, `fonts`, `ui_commands`, `focus_wrap`, `cancel_command`, `move_command`, `on_open_command`, `focus_markers` | `DataDrivenScreen` only | A screen with its own class ignores them. Semantics: [Data-driven screens](data-driven-screens.md#the-envelope) |
+| `world_attachments` | Every `XamlUIScreenBase` built from an envelope | The elements that can be attached to the world; see [Elements attached to the world](#elements-attached-to-the-world) |
 
-A field of the second group with the wrong JSON type does not throw in `Load`: it is added to `UIScreenAsset.CommandFormatErrors`, and `DataDrivenScreen` refuses the envelope when it loads. The five base fields (`source_xaml_file`, `theme_name`, `preview_resolution`, `design_time_data_file`, `resource_files`) are read without that check; see Limitations.
+A field of the second group with the wrong JSON type does not throw in `Load`: it is added to `UIScreenAsset.CommandFormatErrors`, and `DataDrivenScreen` refuses the envelope when it loads. The errors of `world_attachments` go to `WorldAttachmentFormatErrors`, and every `XamlUIScreenBase` refuses them. The five base fields (`source_xaml_file`, `theme_name`, `preview_resolution`, `design_time_data_file`, `resource_files`) are read without that check; see Limitations.
 
 ## Required components
 
@@ -77,9 +79,9 @@ What a player sees, in frame order (the internals are in [the architecture docum
 1. The game updates every view's UI first, then the window UI, then the world UIs, then the world (`CasaEngineGame.Update`). A click on a button is therefore seen before gameplay.
 2. A screen pushed during an update gets `Show`. Just before the draw, `UIRoot.Draw` lays out every window whose layout is invalid (`LayOutBeforeDraw`, ADR-0312), so from the code a window pushed in an update is laid out for the draw of the same frame. The measurements in [Data-driven screens](data-driven-screens.md#limits) say a window opened by `open_screen` is first drawn one frame later; they date from 2026-11-01 (ADR-0082), before that layout moved (2026-12-12), and were not repeated here.
 3. The world UIs are drawn into their textures at the start of `RenderPipeline.Render`, before any view.
-4. Each view draws its world, then the UI is composed on top of it (`DefaultUICompositionService.Compose`), then any post-UI overlay.
+4. Each view draws its world, then the UI is composed on top of it (`DefaultUICompositionService.Compose`), then any post-UI overlay. Between the layout and the draw, the elements attached to the world are put on their point, seen by the camera the view was drawn with (`UIRoot.Draw(in RenderFrame)`).
 5. The window UI, if any, is drawn after everything else.
-6. A screen leaves the stack with `Pop`, `Remove` or `Clear`. `Hide` runs and its windows leave the desktop. A `DataDrivenScreen` disposes itself in `Hide`.
+6. A screen leaves the stack with `Pop`, `Remove` or `Clear`. `Hide` runs, its attachments to the world end, and its windows leave the desktop. A `DataDrivenScreen` disposes itself in `Hide`.
 
 ![UIOverlayDemo: a HUD window at the top left of a 3D scene, with a time counter and two buttons](../images/engine/ui-screens-overlay-hud.png)
 
@@ -141,6 +143,96 @@ _worldUi.UIView?.PushScreen(_hudScreen);
 
 In the capture the HUD window fills only the top-left of the quad, on a white background, and its text is small. That is what the demo draws at the default capture size.
 
+## Elements attached to the world
+
+A name over a character, a damage number or a marker on a door: an element of a screen that follows a point of the world and keeps its size on the screen, whatever the distance (ADR-0435). For an interface that is an object of the scene, with its perspective, use `WorldUIComponent` instead.
+
+The XAML declares the element, `Hidden`, in a panel that fills the window:
+
+```xml
+<Canvas>
+  <TextBlock Name="targetName" Visibility="Hidden" Text="Guard" />
+</Canvas>
+```
+
+The `.uiscreen` says how it is placed. Only `element` is required:
+
+```json
+"world_attachments": [
+  {
+    "element": "targetName",
+    "pivot": [0.5, 1.0],
+    "offset": [0, -4],
+    "bounds": { "mode": "clamp", "left": 8, "top": 8, "right": 8, "bottom": 8 },
+    "when_target_lost": "hide",
+    "preview_point": [0.5, 0.4]
+  }
+]
+```
+
+| Field | Default | Meaning |
+|---|---|---|
+| `element` | | Name of the element. One entry per element. It is not the window, and not inside another attached element |
+| `pivot` | `[0.5, 0.5]` | The point of the element put on the projected point, from `[0, 0]`, its top-left corner, to `[1, 1]` |
+| `offset` | `[0, 0]` | Added to the projected point, in design pixels, `y` downwards |
+| `bounds.mode` | `none` | `clamp` holds the point in the window less the margins, `hide` hides the element when the point is out of them |
+| `bounds.left`, `top`, `right`, `bottom` | `0` | Margins, in design pixels. When they leave no room, `clamp` takes the middle of the window and `hide` hides |
+| `when_target_lost` | `hide` | `hide`, or `keep`: the element stays on the last point read, which still follows the camera |
+| `preview_point` | `[0.5, 0.5]` | Where the screen editor shows the point, from the top-left corner of the view. The game does not read it |
+
+The code says what it follows:
+
+```csharp
+UIWorldAttachment attachment = screen.AttachToWorld("targetName", UIWorldAnchor.Follow(entity, new Vector3(0f, 2f, 0f)));
+attachment.Detach();
+
+screen.AttachToWorld("targetName", UIWorldAnchor.AtPoint(position));
+screen.AttachToWorld("targetName", UIWorldAnchor.FollowBone(entity, "Head"));
+```
+
+- The offset of an anchor is along the axes of the world, not those of the entity or the bone.
+- Attaching an element again replaces what it followed. `Detach()` on the former handle then does nothing.
+- An unknown element, a screen that is not loaded or a bone the skeleton does not have throws. When the skeleton is not loaded yet, the bone is looked for when it is; a missing one then ends the attachment with one warning.
+- The element is hidden while its point is behind the camera or outside its near and far planes, and while its entity has not entered its world.
+- The target is lost when the entity is removed, leaves its world, or changes skeleton. An entity that changes parent leaves its world and comes back: attach it again.
+- The attachments of a screen end when it leaves its stack. A screen pushed again shows nothing until it is attached again.
+- The attachment owns the `Visibility` of the element and its `RenderTransform.Translation`. **Put on a child everything that moves, turns or scales**: a rise, a pop, a layout transition. An enter or exit effect on the element, and an animation, a transition or a visual state that moves it, are refused at load; an animation the code starts itself is not seen, and is written over. A static scale or rotation of the element itself moves its pivot.
+- The element shows only inside the bounds of its parents. Give it a canvas in a window that takes the whole view: `fill_view` does it for a `DataDrivenScreen`; a screen with its own class sizes its window itself, when it is loaded and in `OnScreenBoundsChanged` (see `WorldAttachedUIScreen` of the demos).
+- It is drawn with its screen: over the scene, never hidden by it, and under the screens above.
+- In split screen, push one screen per view and attach each one.
+- `world_attachments` of the envelope that replaces the markup of the dialogue box is not read.
+- An interface drawn without a camera, on a `WorldUIComponent` or as the window UI, keeps attached elements hidden and writes one warning. A host that composes a view itself calls `IUIViewRuntime.Draw(in RenderFrame)`, not `Draw()`.
+
+Placing allocates nothing and lays nothing out again.
+
+### Several texts that rise
+
+Damage numbers need several elements at once. Declare as many as can be seen together, each with its entry, and use them in turn. The attachment places the parent; the text inside it rises, with an animation of MGUI in seconds:
+
+```xml
+<Border Name="rise0" Visibility="Hidden" ClipToBounds="False" Padding="0" BorderThickness="0">
+  <TextBlock Name="riseText0" FontSize="16" />
+</Border>
+<!-- rise1, rise2: the same -->
+```
+
+```csharp
+// Once for each text, when the screen is loaded.
+_rise = text.Animate("RenderTransform.Translation", Vector2.Zero, new Vector2(0f, -60f), 1.2)
+    .Ease(UIEasing.QuadOut)
+    .Build();
+_rise.Completed += (_, _) => _attachment.Detach();
+
+// For each value: the first text whose attachment is over (_attachment.IsAttached is false).
+_text.Text = value;
+_attachment = screen.AttachToWorld("rise0", UIWorldAnchor.AtPoint(position));
+_text.Animations.Start(_rise);
+```
+
+`ClipToBounds="False"` lets the text go out of its parent: MGUI cuts a child at the bounds of its parent otherwise, and the text would go away as it rises. Attach to the point, not to the entity, when the text must stay where the hit was. The game chooses what happens when every text is in use: the demo shows nothing more.
+
+Source: `CasaEngine.Demos/Demos/WorldAttachedUIScreen.cs`, class `RisingText`, with `Content/Screens/world-attached-ui.xaml` and `.uiscreen`. The demo is "World-attached UI demo" ([what to check](demos-check-notes.md#world-attached-ui-demo)).
+
 ## Verified examples
 
 - `UIOverlayDemo` ("MGUI UI Overlay Demo (HUD + Modal Screens)") and `WorldSpaceUIDemo` ("World-space UI demo") were started from a temporary copy of the `CasaEngine.Demos` output with `CASAENGINE_START_DEMO` and `CASAENGINE_CAPTURE_SCREENSHOT_PATH`. Each wrote a PNG and exited with code 0; both images were looked at. The two images above are those captures. Nothing was clicked: the pause menu, the dialogue and the mouse projection on the quad were not run in this pass.
@@ -180,7 +272,7 @@ Each item that comes from the review links to [the review of the system](../audi
 - **A disposed font can stay registered.** `UIFontRegistry.OnFontDisposed` keeps an entry that still has holders. See D16.
 - **Stale comments.** Two `TODO` comments in `CasaDrawTransaction` describe things that are implemented. See D17.
 - **State of the device after the UI.** Whether the backend or the caller must leave the `GraphicsDevice` in a clean state between the UI and the post-UI overlays is an open question for the author. See D23.
-- **Which path writes a `.uiscreen`.** `UIScreenAsset` only has `Load`. `EditorAssetJsonSerializer.SaveUIScreenAsset` writes the envelope, and the screen editor's `UIScreenPreviewPanel.TrySaveDocument` writes the XAML file only. Whether a malformed field is lost when the envelope is rewritten is an open question for the author. See D24.
+- **Which path writes a `.uiscreen`.** `UIScreenAsset` only has `Load`. `EditorAssetJsonSerializer.SaveUIScreenAsset` writes the envelope, and the screen editor's `UIScreenPreviewPanel.TrySaveDocument` writes the XAML file, and the `world_attachments` key of the `.uiscreen` when it changed (ADR-0435). It refuses to write an envelope that has a malformed field. Whether such a field is lost when `SaveUIScreenAsset` rewrites the envelope is an open question for the author. See D24.
 - **Preview resolution.** The runtime reads `preview_resolution` and ignores it. The editor preview starts a newly opened asset at that size (`UIScreenPreviewPanel.LoadAsset`, ADR-0277), while the `screen-editor` spec says the preview does not use it. The two sources disagree. See D4 and [the screen-editor spec](../../openspec/specs/screen-editor/spec.md).
 - **`FirstScreenName` applies to every project.** A name that designates no screen asset stops the game when the first world loads, also in a project with a gameplay DLL (`OpenFirstScreen`, `AcquireScreenAsset`).
 - **Partial backend functions.** `CasaDrawTransaction` throws `NotImplementedException` in four methods when the rasterizer culls faces; those are guards, and every rasterizer of the backend uses `CullMode.None`, so they are not reached. See [Errors in the architecture document](../architecture/ui-screens.md#errors).

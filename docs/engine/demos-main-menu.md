@@ -52,12 +52,12 @@ registered last (for example Skinned tint and blend) appears in its own theme, n
 | Theme | Demos (by `Title`) |
 | --- | --- |
 | Getting started | Hello world, Moving an entity, Loading a model, World made in the editor: the minimal, commented demos to read first. |
-| Rendering | Static model demo, Material system demo, Particle system demo, Lens flare demo, Environment showcase, Fog, Depth warp, UV scroll, Depth offset, Mesh blend modes, Static model vertex colours, Skinned tint and blend |
+| Rendering | Static model demo, Material system demo, Particle system demo, Lens flare demo, Environment showcase, Fog, Depth warp, UV scroll, Depth offset, Mesh blend modes, Static model vertex colours, Skinned tint and blend, Render group tint, Screen veils |
 | Animation | Skinned mesh demo, Rigid-part character, Animation blend demo, Animation IK demo, Skeletal animation blending |
 | Physics | Collision 3d basic demo, Collision 2d basic demo, Top down elevation demo, Triangle collision field demo, Stacked floors |
 | Gameplay | Player input and possession demo, Coroutine demo, Save game demo |
 | Scene and views | Scene management demo, Split-screen demo (2 views), Render-to-texture demo, Entity shift, World resume demo, Spline demo |
-| Cutscenes | Cutscene MoveTo demo, Cutscene NavigateTo demo, Cutscene roles demo, Cutscene gestures demo, Cutscene manual clock demo |
+| Cutscenes | Cutscene MoveTo demo, Cutscene NavigateTo demo, Cutscene roles demo, Cutscene gestures demo, Cutscene manual clock demo, Entity transform track, Camera shake |
 | 2D and tile maps | Tile map demo, Tile map 3d demo, Tile map surface screen demo, 2D layers demo |
 | UI | MGUI UI Overlay Demo (HUD + Modal Screens), World-space UI demo, World-Anchored Dialogue Demo |
 | Audio | Audio demo |
@@ -136,7 +136,7 @@ public override IReadOnlyList<DemoControl> Controls { get; } = new DemoControl[]
   `UIInputMapping` in `Content/DemosGame.json` (ADR-0080). It binds what MGUI reads on its own without one: Enter, Space and
   A submit; Escape, B and Back cancel; the arrows, the D-pad and the left stick move; Apps and X open a context menu; the
   shoulders and the triggers. The modal dialogue bubble of the World-Anchored Dialogue Demo goes on with its `Submit`
-  (ADR-0410), so that demo reads no device for it.
+  (ADR-0445), so that demo reads no device for it.
 - A key in the file is a key position on a US QWERTY keyboard, read on the active layout (ADR-0096): `W` is the key
   above `S` whatever it types, `Z` on AZERTY. The sheets, the help panel and the text overlays of the Audio, Animation
   blend and Animation IK demos name the key of the active layout.

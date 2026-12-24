@@ -24,6 +24,19 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
         AlphaBlendFunction = BlendFunction.Add,
     };
 
+    // ReverseSubtract computes target - source. The quads are not premultiplied by their alpha, unlike the models
+    // (SkinnedMaterialCoverage), so the source is scaled by it here, as BlendState.Additive does (ADR-0438).
+    private static readonly BlendState SubtractiveBlendState = new()
+    {
+        Name = "Particle.Subtractive",
+        ColorBlendFunction = BlendFunction.ReverseSubtract,
+        ColorSourceBlend = Blend.SourceAlpha,
+        ColorDestinationBlend = Blend.One,
+        AlphaBlendFunction = BlendFunction.Add,
+        AlphaSourceBlend = Blend.Zero,
+        AlphaDestinationBlend = Blend.One,
+    };
+
     private readonly List<ParticleRenderPacket> _packets = new(InitialPacketCapacity);
     private ParticleRenderPacketSorter.SortKey[] _sortKeys = new ParticleRenderPacketSorter.SortKey[InitialPacketCapacity];
     private readonly Dictionary<Guid, AssetHandle<TextureAsset>> _textureHandles = new();
@@ -39,13 +52,14 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
     private ShaderWrapper _meshShader;
     private Texture2D _fallbackTexture;
     private Texture2D _whiteTexture;
-    private VertexPositionColorTexture[] _explicitVertices = Array.Empty<VertexPositionColorTexture>();
-    private int _explicitQuadCount;
     private int _reservedPackets;
     private int _reservedQuads;
     private int _reservedExplicitQuads;
 
     public int PendingPacketCount => _packets.Count;
+
+    /// <summary>The explicit quads of the packets waiting to be drawn (ADR-0380, ADR-0409): written by those who submit the packets.</summary>
+    internal ParticleExplicitQuadBuffer ExplicitQuads { get; } = new();
 
     public int FrameFlushedParticleCount { get; private set; }
 
@@ -119,17 +133,15 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
 
     /// <summary>
     /// Submits a quad whose four corners, texture coordinates and colours are given (ADR-0380), sorted and batched with the other
-    /// packets by the values of <paramref name="packet"/>; its size, rotation, pivot, flipbook and colour are not read. Without a
-    /// texture it is drawn white. Allocates nothing within the capacity reserved with <see cref="ReserveExplicitQuads"/>.
+    /// packets by the values of <paramref name="packet"/>; its size, rotation, pivot, flipbook and 8-bit colour are not read, its
+    /// HDR factor scales the colours of the corners. Without a texture it is drawn white. Allocates nothing within the capacity
+    /// reserved with <see cref="ReserveExplicitQuads"/>.
     /// </summary>
     internal void SubmitExplicitQuad(in ParticleRenderPacket packet, in ParticleExplicitQuad quad)
     {
-        EnsureExplicitQuadCapacity(checked(_explicitQuadCount + 1));
-        WriteExplicitVertices(in quad, _explicitVertices.AsSpan(_explicitQuadCount * 4, 4));
-        _explicitQuadCount++;
+        WriteExplicitVertices(in quad, ExplicitQuads.Add(1, out int first));
         ParticleRenderPacket explicitPacket = packet;
-        explicitPacket.ExplicitQuad = _explicitQuadCount;
-        explicitPacket.RenderMode = ParticleRenderMode.Billboard;
+        explicitPacket.SetExplicitQuads(first, 1);
         EnsurePacketCapacity(checked(_packets.Count + 1));
         _packets.Add(explicitPacket);
     }
@@ -137,22 +149,13 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
     internal void ReserveExplicitQuads(int quads)
     {
         int total = checked(_reservedExplicitQuads + quads);
-        EnsureExplicitQuadCapacity(total);
+        ExplicitQuads.EnsureCapacity(total);
         _reservedExplicitQuads = total;
     }
 
     internal void ReleaseExplicitQuads(int quads)
     {
         _reservedExplicitQuads -= quads;
-    }
-
-    private void EnsureExplicitQuadCapacity(int quadCount)
-    {
-        int vertexCount = checked(quadCount * 4);
-        if (_explicitVertices.Length < vertexCount)
-        {
-            Array.Resize(ref _explicitVertices, vertexCount);
-        }
     }
 
     internal static void WriteExplicitVertices(in ParticleExplicitQuad quad, Span<VertexPositionColorTexture> vertices)
@@ -169,6 +172,11 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
         GraphicsDevice.SetVertexBuffer(null);
         if (_packets.Count == 0 || _effect == null)
         {
+            if (_packets.Count == 0)
+            {
+                ExplicitQuads.Clear();
+            }
+
             return;
         }
 
@@ -183,7 +191,7 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
         finally
         {
             _packets.Clear();
-            _explicitQuadCount = 0;
+            ExplicitQuads.Clear();
         }
         FrameFlushedParticleCount += particleCount;
         if (stats != null)
@@ -243,15 +251,12 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
     {
         Vector3 cameraRight = new(frame.View.M11, frame.View.M21, frame.View.M31);
         Vector3 cameraUp = new(frame.View.M12, frame.View.M22, frame.View.M32);
-        if (_packets.Count > _vertices.Length / 4)
+        if (_packets.Count + ExplicitQuads.Count > _vertices.Length / 4)
         {
             int quadCount = 0;
             for (int i = 0; i < _packets.Count; i++)
             {
-                if (_packets[i].RenderMode != ParticleRenderMode.Mesh)
-                {
-                    quadCount++;
-                }
+                quadCount += _packets[i].QuadCount;
             }
             EnsureQuadCapacity(quadCount); // For callers submitting packets without a component reservation.
         }
@@ -265,35 +270,38 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
             {
                 continue;
             }
-            int vertexOffset = quadIndex * 4;
-            Vector4 scale;
-            if (packet.ExplicitQuadIndex >= 0)
-            {
-                // An explicit quad (a trail, ADR-0380) has the factor 1.
-                _explicitVertices.AsSpan(packet.ExplicitQuadIndex * 4, 4).CopyTo(corners);
-                scale = Vector4.One;
-            }
-            else
+
+            Vector4 scale = ParticleVertex.HdrScale(packet.ColorScale);
+            if (packet.ExplicitQuadIndex < 0)
             {
                 WriteBillboardVertices(in packet, cameraRight, cameraUp, corners);
-                scale = ParticleVertex.HdrScale(packet.ColorScale);
+                WriteQuad(quadIndex++, corners, scale);
+                continue;
             }
 
-            for (int corner = 0; corner < 4; corner++)
+            for (int quad = 0; quad < packet.QuadCount; quad++)
             {
-                _vertices[vertexOffset + corner] = new ParticleVertex(in corners[corner], scale);
+                WriteQuad(quadIndex++, ExplicitQuads.Get(packet.ExplicitQuadIndex + quad), scale);
             }
-
-            int indexOffset = quadIndex * 6;
-            _indices[indexOffset + 0] = vertexOffset + 0;
-            _indices[indexOffset + 1] = vertexOffset + 1;
-            _indices[indexOffset + 2] = vertexOffset + 2;
-            _indices[indexOffset + 3] = vertexOffset + 0;
-            _indices[indexOffset + 4] = vertexOffset + 2;
-            _indices[indexOffset + 5] = vertexOffset + 3;
-            quadIndex++;
         }
         return quadIndex;
+    }
+
+    private void WriteQuad(int quadIndex, ReadOnlySpan<VertexPositionColorTexture> corners, Vector4 scale)
+    {
+        int vertexOffset = quadIndex * 4;
+        for (int corner = 0; corner < 4; corner++)
+        {
+            _vertices[vertexOffset + corner] = new ParticleVertex(in corners[corner], scale);
+        }
+
+        int indexOffset = quadIndex * 6;
+        _indices[indexOffset + 0] = vertexOffset + 0;
+        _indices[indexOffset + 1] = vertexOffset + 1;
+        _indices[indexOffset + 2] = vertexOffset + 2;
+        _indices[indexOffset + 3] = vertexOffset + 0;
+        _indices[indexOffset + 4] = vertexOffset + 2;
+        _indices[indexOffset + 5] = vertexOffset + 3;
     }
 
     internal static void WriteBillboardVertices(in ParticleRenderPacket packet, Vector3 cameraRight, Vector3 cameraUp,
@@ -365,10 +373,12 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
                 // A segment keeps one technique: the base one when every quad has the factor 1, the HDR one otherwise.
                 bool unitFactor = HasUnitColorFactor(in segmentPacket);
                 int segmentEndPacketIndex = segmentStartPacketIndex + 1;
+                int segmentQuads = segmentPacket.QuadCount;
                 while (segmentEndPacketIndex < _packets.Count && _packets[segmentEndPacketIndex].RenderMode != ParticleRenderMode.Mesh
                     && HasSameRenderState(segmentPacket, _packets[segmentEndPacketIndex])
                     && HasUnitColorFactor(_packets[segmentEndPacketIndex]) == unitFactor)
                 {
+                    segmentQuads += _packets[segmentEndPacketIndex].QuadCount;
                     segmentEndPacketIndex++;
                 }
 
@@ -390,7 +400,6 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
                 AddStateChanges(stats, 2);
                 AddTextureBind(stats);
 
-                int segmentQuads = segmentEndPacketIndex - segmentStartPacketIndex;
                 int primitiveCount = segmentQuads * 2;
                 int startIndex = quadStart * 6;
                 int passCount = _effect.CurrentTechnique.Passes.Count;
@@ -425,12 +434,12 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
     }
 
     /// <summary>
-    /// True when the quad of the packet has the HDR factor 1: an explicit quad (a trail), or a billboard whose factor is exactly
-    /// (1, 1, 1). Such a quad is drawn with the base technique: on OpenGL the factor is interpolated across the triangle, and an
-    /// interpolated 1 can differ from 1 by a rounding step, which would move a pixel by one level (ADR-0397).
+    /// True when the quads of the packet have the HDR factor 1, exactly (1, 1, 1). They are drawn with the base technique: on
+    /// OpenGL the factor is interpolated across the triangle, and an interpolated 1 can differ from 1 by a rounding step, which
+    /// would move a pixel by one level (ADR-0397).
     /// </summary>
     internal static bool HasUnitColorFactor(in ParticleRenderPacket packet)
-        => packet.ExplicitQuadIndex >= 0 || packet.ColorScale == Vector3.One;
+        => packet.ColorScale == Vector3.One;
 
     private void DrawMesh(in ParticleRenderPacket packet, in RenderContext context, RenderStats stats)
     {
@@ -505,9 +514,9 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
             && left.TextureAssetId == right.TextureAssetId
             && UsesWhiteTexture(left) == UsesWhiteTexture(right);
 
-    // An explicit quad without a texture is drawn white (ADR-0380); a billboard without a texture keeps the fallback texture.
+    // An explicit quad without a texture is drawn white (ADR-0380); a billboard without a texture, stretched or not, keeps the fallback texture.
     private static bool UsesWhiteTexture(in ParticleRenderPacket packet)
-        => packet.ExplicitQuadIndex >= 0 && packet.TextureAssetId == Guid.Empty;
+        => packet.ExplicitQuadIndex >= 0 && packet.TextureAssetId == Guid.Empty && !packet.KeepsFallbackTexture;
 
     internal static void GetFlipbookTextureCoordinates(
         in ParticleRenderPacket packet,
@@ -608,6 +617,7 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
         {
             ParticleBlendMode.Additive => BlendState.Additive,
             ParticleBlendMode.Multiply => MultiplyBlendState,
+            ParticleBlendMode.Subtractive => SubtractiveBlendState,
             _ => BlendState.AlphaBlend,
         };
 

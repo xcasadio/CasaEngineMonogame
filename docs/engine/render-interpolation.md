@@ -161,6 +161,16 @@ its own track time rather than repeating the latest logic position.
   is drawn on that clock: its root interpolated, its visibility, draw values and particles by step, one step late with the body
   ([ADR-0378](../decisions/0378-visual-effects-drawn-at-the-render-time-of-their-clock.md),
   [visual-effects.md](visual-effects.md#render-clock-adr-0378)).
+- Render groups: the tint of a group that belongs to a director with a render clock (`TintGroup`, `group_tint`) is drawn by step,
+  with the bodies of the same step ([ADR-0436](../decisions/0436-render-groups-carry-a-tint.md),
+  [render-groups.md](render-groups.md)).
+- Screen veils: the `screen_veil` elements of an effect on a director with a render clock are drawn by step in the same way
+  ([ADR-0434](../decisions/0434-screen-fades-step-on-a-game-driven-clock-and-veils-are-independent.md)). A `FadeScreen` is not: it
+  is drawn as posed, one step ahead of the interpolated bodies.
+- Camera shakes: the offset of a `CameraShake` of a director with a render clock is drawn between its two last steps, on top of the
+  interpolated camera; a shake the game starts follows the time of the world and is drawn as computed
+  ([ADR-0417](../decisions/0417-camera-shakes-offset-the-view.md),
+  [cameras-and-views.md](cameras-and-views.md#camera-shakes-adr-0417)).
 - Character motion: commit in `CharacterMotionSystem.AfterStep` with `CurrentStepLateSeconds`, so that steps run late in
   an update are dated at their own time ([walk-mesh.md](walk-mesh.md)); `CharacterControllerComponent.Teleport` resets the
   interpolation of its entity.

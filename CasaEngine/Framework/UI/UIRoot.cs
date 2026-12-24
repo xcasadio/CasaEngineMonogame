@@ -31,7 +31,7 @@ public sealed class UIRoot : IUIViewRuntime
     private readonly UIFontRegistry _fonts;
     private readonly FontStashSharpTextEngine _textEngine;
 
-    // Read every frame for the design resolution of the screens (ADR-0411): the virtual resolution in force may change.
+    // Read every frame for the design resolution of the screens (ADR-0446): the virtual resolution in force may change.
     private readonly CasaEngineGame _game;
 
     // Null when the project names no UI input mapping: MGUI then reads the keyboard and the gamepad itself.
@@ -134,7 +134,7 @@ public sealed class UIRoot : IUIViewRuntime
     /// <summary>
     /// What <see cref="UINavigationInput.SubmitOrCancelActionPressed"/> does here: the screen at the top skips its videos
     /// (<see cref="SkipVideosOfTopScreen(ScreenStack)"/>), then, for <see cref="InputAction.Submit"/>, the screen at the top of
-    /// the highest layer acts on it when it is an <see cref="IUIScreenSubmitHandler"/> (ADR-0410). Apart from the instance so
+    /// the highest layer acts on it when it is an <see cref="IUIScreenSubmitHandler"/> (ADR-0445). Apart from the instance so
     /// that a test runs this very code.
     /// </summary>
     /// <returns>True when the press is consumed.</returns>
@@ -296,7 +296,36 @@ public sealed class UIRoot : IUIViewRuntime
         }
 
         LayOutBeforeDraw(Desktop);
+        ScreenStack.HideWorldAttachments();
         Desktop.Draw();
+    }
+
+    /// <summary>
+    /// Draws the UI overlay as <see cref="Draw()"/> does, with the elements attached to the world at their place, seen by the
+    /// camera of <paramref name="frame"/> (ADR-0435). <see cref="Draw()"/> has no camera and hides them.
+    /// </summary>
+    public void Draw(in RenderFrame frame)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        PrepareDraw(Desktop, ScreenStack, in frame);
+        Desktop.Draw();
+    }
+
+    /// <summary>
+    /// What precedes the draw of a view: the layout, then the elements attached to the world, which need it. Apart from
+    /// <see cref="Draw(in RenderFrame)"/> so that a test runs it without a graphics device.
+    /// </summary>
+    /// <param name="desktop">The view's desktop.</param>
+    /// <param name="screenStack">The view's screens.</param>
+    /// <param name="frame">The camera the view is drawn with, inside the render scopes of the frame (ADR-0350).</param>
+    internal static void PrepareDraw(MGDesktop desktop, ScreenStack screenStack, in RenderFrame frame)
+    {
+        LayOutBeforeDraw(desktop);
+        screenStack.PlaceWorldAttachments(frame.ViewProjection, desktop.ValidScreenBounds);
     }
 
     // ---- Screen convenience helpers ----

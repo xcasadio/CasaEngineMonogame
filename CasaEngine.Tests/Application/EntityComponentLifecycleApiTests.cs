@@ -110,10 +110,10 @@ public class EntityComponentLifecycleApiTests
     // the emitter. G2 (physics and collisions): the physics base component (so the collision component, which inherits it),
     // the static and animated sprites and the tile map. G3 (rendering and media): the particle system, the video sprite and the
     // camera base, for OnDisable only (so the 2D and perspective cameras, which inherit it); the lens flare
-    // (ADR-0261) joins it, and the camera occluder (ADR-0394), which registers with its world. G4 (motion and steering): the nine components
+    // (ADR-0261) joins it, and the camera occluder (ADR-0394) and the render group (ADR-0436), which register with their world. G4 (motion and steering): the nine components
     // driven by the character motion system and the steering obstacle and wall. The components that came with the local line
     // follow the same rule (the collision mesh and the solid cylinder, which register in OnEnable; the camera track, which stops in
-    // OnDisable only). The skinned mesh stops moving the voices of its event sounds in OnDisable only (ADR-0408).
+    // OnDisable only). The skinned mesh stops moving the voices of its event sounds in OnDisable only (ADR-0443).
     // OnVisibilityChanged is overridden by no engine component.
 
     private static readonly string[] AudioGroup =
@@ -140,6 +140,7 @@ public class EntityComponentLifecycleApiTests
         "CasaEngine.Framework.Scene.Entities.Components.LensFlareComponent",
         "CasaEngine.Framework.Scene.Entities.Components.CameraTrackComponent",
         "CasaEngine.Framework.Scene.Entities.Components.CameraOccluderComponent",
+        "CasaEngine.Framework.Scene.Entities.Components.RenderGroupComponent",
     ];
 
     private static readonly string[] MotionAndSteeringGroup =

@@ -407,6 +407,8 @@ public static class EditorAssetImportService
         return new GltfRiggedModelReader(null, null).IsFileSupported(sourceFilePath) || AssimpToGltfConverter.RequiresConversion(sourceFilePath);
     }
 
+    // The animations of morph weights are not among those of the model (GltfRiggedModelReader.ReadMorphTargets): a file that has no
+    // other animation and no skeleton is a static model (ADR-0410).
     private static bool IsRig(RiggedModel riggedModel)
     {
         bool hasRealBones = riggedModel.NumberOfBonesInUse > 1;
@@ -425,6 +427,7 @@ public static class EditorAssetImportService
         {
             ReadUnplacedMeshes = true,
             ReadUnusedMaterials = true,
+            ReadMorphTargets = true,
         };
 
         temporaryGlbPath = null;

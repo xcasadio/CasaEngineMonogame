@@ -16,8 +16,10 @@ using CasaEngine.Framework.Particles.Runtime;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Tests.Editor.Inspector;
 using CasaEngine.Tests.UI;
 using CasaEngine.Tests.UI.Backend;
+using CasaEngine.Tests.Video;
 using MGUI.Core.UI;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -647,8 +649,10 @@ public sealed class VisualEffectPreviewOpeningGpuTests
             var effectEntry = Assert.Single(catalog["asset_infos"]!, entry => (string)entry["name"] == "AnchorAxesHdr");
             string effectPath = Path.Combine(sample, ((string)effectEntry["file_name"]).Replace('\\', Path.DirectorySeparatorChar));
             var effect = new VisualEffectAsset();
-            effect.Load(JObject.Parse(File.ReadAllText(effectPath)));
-            Assert.Equal(VisualEffectAsset.ParticleColorVersion, effect.Version);
+            JObject effectNode = JObject.Parse(File.ReadAllText(effectPath));
+            Assert.Equal(VisualEffectAsset.ParticleColorVersion, (int)effectNode["version"]!);
+            effect.Load(effectNode);
+            Assert.Equal(VisualEffectAsset.CurrentVersion, effect.Version);
             viewport.SetStandIn((Guid)standInEntry["id"]);
             viewport.Playback.StepsPerSecond = 15;
             viewport.SetPreviewClip("Soldier_Run", 1f, true);
@@ -683,6 +687,182 @@ public sealed class VisualEffectPreviewOpeningGpuTests
                 => Assert.Single(viewport.GetOrCreatePreviewWorld().Entities,
                     entity => entity.Name != null && entity.Name.StartsWith("Effect '", StringComparison.Ordinal)
                               && entity.Name.EndsWith($" element {index}", StringComparison.Ordinal)).RootComponent!;
+        });
+    }
+
+    /// <summary>
+    /// The arrival of a path in the preview (ADR-0411): an empty entity in front of the stand-in, at the distance of the preview, or
+    /// the chosen entity turned towards it; the path of the selected element is drawn and nothing of it is saved.
+    /// </summary>
+    [GpuFact]
+    public void ThePathOfTheSelectedElement_IsDrawnUpToTheEndEntityOfThePreview()
+    {
+        WithSample((viewport, _, soldier) =>
+        {
+            var effect = new VisualEffectAsset { Name = "path", DurationSeconds = 2.0 };
+            var box = new VisualEffectMeshElement
+            {
+                ModelAssetId = Guid.Parse("f2ad5a59-11e7-5141-8c75-f0500dc9d0d3"),
+                Anchor = new EffectAnchorData { Position = Vector3.Zero },
+                EndAnchor = new EffectAnchorData { Target = "$foe" },
+                Path = new EffectPathData { Arc = new EffectPathArcData { Up = 1f } },
+            };
+            effect.Elements.Add(box);
+            viewport.Playback.StepsPerSecond = 15;
+            viewport.Open(effect);
+            Assert.True(viewport.Playback.HasEffect, string.Join("\n", viewport.Assessment.Problems));
+            Assert.Null(viewport.StandIn);
+            Near(new Vector3(0f, 0f, -3f), viewport.EndStandIn!.RootComponent!.LocalPosition);
+
+            var (desktop, _) = HeadlessUiTestHarness.NewDesktop();
+            var window = new MGWindow(desktop, 0, 0, 640, 900);
+            desktop.Windows.Add(window);
+            const string historyId = "visual-effect-path-gpu-test";
+            var context = new EditorHistoryContext(EditorHistoryContextKind.VisualEffect, historyId);
+            try
+            {
+                using var panel = new VisualEffectAssetInspectorPanel(window, null, null);
+                panel.SetHistoryContextId(historyId);
+                panel.CreateInspectorContent();
+                panel.LoadAsset(effect, Path.Combine(Path.GetTempPath(), "path.vfx"));
+                typeof(VisualEffectAssetInspectorPanel).GetField("_viewport", BindingFlags.Instance | BindingFlags.NonPublic)!
+                    .SetValue(panel, viewport);
+                var frame = new GameTime(TimeSpan.Zero, TimeSpan.FromSeconds(1.0 / 60.0));
+                panel.Update(frame);
+                Assert.Empty(panel.HighlightedPath);
+
+                Assert.True(panel.Selection.Select(panel.Selection.GetId("elements/element0")));
+                panel.Update(frame);
+                Assert.Equal(33, panel.HighlightedPath.Count);
+                Near(Vector3.Zero, panel.HighlightedPath[0]);
+                Near(new Vector3(0f, 1f, -1.5f), panel.HighlightedPath[16]);
+                Near(new Vector3(0f, 0f, -3f), panel.HighlightedPath[^1]);
+
+                Assert.True(InspectorAdoptionAssert.Property<float>(panel.Inspector!, "preview/end_distance").TrySetValue(5f));
+                Assert.False(InspectorAdoptionAssert.Property<float>(panel.Inspector!, "preview/end_distance").TrySetValue(-1f));
+                Assert.True(InspectorAdoptionAssert.Property<Guid>(panel.Inspector!, "preview/end_entity").TrySetValue(soldier));
+                panel.Update(frame);
+                Assert.Empty(viewport.Assessment.Problems);
+                Near(new Vector3(0f, 0f, -5f), panel.HighlightedPath[^1]);
+                Assert.NotEqual("Preview end", viewport.EndStandIn!.Name);
+                Near(Vector3.UnitZ, Vector3.Transform(Vector3.Forward, viewport.EndStandIn.RootComponent!.LocalOrientation));
+                Assert.False(panel.IsModified);
+            }
+            finally
+            {
+                EditorHistoryService.Current.Remove(context);
+                EditorDirtyStateService.Current.Remove(context);
+            }
+
+            static void Near(Vector3 expected, Vector3 actual)
+                => Assert.True(Vector3.Distance(expected, actual) < 1e-4f, $"expected {expected}, was {actual}");
+        });
+    }
+
+    /// <summary>
+    /// The catalogued samples of the elements of version 12, on their stand-in with the run clip: the preview is ready, plays each
+    /// effect to its end, and every element is shown at one step at least.
+    /// </summary>
+    [GpuTheory]
+    [InlineData("BackgroundSky")]
+    [InlineData("TextureFlow")]
+    [InlineData("MorphShapes")]
+    [InlineData("CameraFrame")]
+    [InlineData("AnchorPath")]
+    public void ACataloguedElementSample_IsReadyAndShowsEveryElement(string name)
+    {
+        WithSample((viewport, sample, _) =>
+        {
+            var catalog = JObject.Parse(File.ReadAllText(Path.Combine(sample, "AssetInfos.json")));
+            var standInEntry = Assert.Single(catalog["asset_infos"]!, entry => (string)entry["name"] == "AnchorPoseRig");
+            var effectEntry = Assert.Single(catalog["asset_infos"]!, entry => (string)entry["name"] == name);
+            string effectPath = Path.Combine(sample, ((string)effectEntry["file_name"]).Replace('\\', Path.DirectorySeparatorChar));
+            var effect = new VisualEffectAsset();
+            effect.Load(JObject.Parse(File.ReadAllText(effectPath)));
+            viewport.SetStandIn((Guid)standInEntry["id"]);
+            viewport.Playback.StepsPerSecond = 15;
+            viewport.SetPreviewClip("Soldier_Run", 1f, true);
+            Assert.True(viewport.Start(effect), string.Join("\n", viewport.Assessment.Problems));
+            Assert.Equal(VisualEffectPreviewState.Ready, viewport.Assessment.State);
+            Assert.Empty(viewport.Assessment.Problems);
+
+            var shown = new HashSet<string>(StringComparer.Ordinal);
+            for (int step = 0; step < (int)Math.Round(effect.DurationSeconds * 15) - 1; step++)
+            {
+                foreach (var entity in viewport.GetOrCreatePreviewWorld().Entities)
+                {
+                    if (entity.IsVisible && entity.IsEnabled && entity.Name?.StartsWith($"Effect '{name}' element ", StringComparison.Ordinal) == true)
+                    {
+                        shown.Add(entity.Name);
+                    }
+                }
+
+                viewport.Playback.StepOnce();
+            }
+
+            Assert.Equal(effect.Elements.Count, shown.Count);
+        });
+    }
+
+    [GpuFact]
+    public void AGroupTint_IsSeenOnAFloorOfItsGroup_AndNeverOnTheStandIn()
+    {
+        WithSample((viewport, _, standIn) =>
+        {
+            var effect = new VisualEffectAsset { Name = "night", DurationSeconds = 1.0 };
+            var tint = (VisualEffectGroupTintElement)VisualEffectAssetEditing.AddElement(effect, VisualEffectElementType.GroupTint);
+            tint.Group = "walls";
+            tint.Tracks[1].Track.AddNumberKey(0.5, 1f);
+            viewport.SetStandIn(standIn);
+            viewport.Playback.StepsPerSecond = 15;
+            viewport.Open(effect);
+
+            Assert.Equal(VisualEffectPreviewState.Ready, viewport.Assessment.State);
+            Assert.StartsWith("First visible effect", viewport.OpeningNote);
+            var groups = viewport.GetOrCreatePreviewWorld().RuntimeSystems.RenderGroups;
+            Assert.Equal("walls", groups.GetGroup(viewport.GroupFloor!));
+            Assert.True(groups.GetDrawnTint(viewport.GroupFloor!).Amount > 0f);
+            Assert.Equal(0f, groups.GetDrawnTint(viewport.StandIn!).Amount);
+            Assert.True(viewport.GetFocusBounds().Max.X - viewport.GetFocusBounds().Min.X > 7f);
+
+            // Another start keeps one floor; hiding it, or an effect without a tint, removes it.
+            Assert.True(viewport.Start(effect));
+            Assert.Single(viewport.GetOrCreatePreviewWorld().Entities, entity => entity.Name == "Group floor");
+            viewport.ShowGroupFloor = false;
+            Assert.True(viewport.Start(effect));
+            Assert.Null(viewport.GroupFloor);
+            viewport.ShowGroupFloor = true;
+            Assert.True(viewport.Start(effect));
+            Assert.NotNull(viewport.GroupFloor);
+            viewport.Start(new VisualEffectAsset { Name = "none", DurationSeconds = 1.0 });
+            Assert.Null(viewport.GroupFloor);
+        });
+    }
+
+    [GpuFact]
+    public void AScreenVeil_IsHeldByTheServiceOfThePreview_AndOpensAtItsFirstVisibleStep()
+    {
+        WithSample((viewport, _, _) =>
+        {
+            var effect = new VisualEffectAsset { Name = "flash", DurationSeconds = 1.0 };
+            VisualEffectElement veil = VisualEffectAssetEditing.AddElement(effect, VisualEffectElementType.ScreenVeil);
+            veil.StartSeconds = 0.4;
+            viewport.Playback.StepsPerSecond = 10;
+            viewport.Open(effect);
+
+            Assert.Equal(VisualEffectPreviewState.Ready, viewport.Assessment.State);
+            Assert.StartsWith("First visible effect at 0.400 s", viewport.OpeningNote);
+            var service = viewport.Playback.ScreenEffects;
+            var held = Assert.Single(service.Veils);
+            Assert.Same(viewport.GetOrCreatePreviewWorld(), held.World);
+            Assert.Equal(0.5f, held.Opacity);
+
+            // The same service on the clock of the world, and nothing left once the preview stops.
+            viewport.Playback.StepsPerSecond = 0;
+            Assert.True(viewport.Start(effect));
+            Assert.Single(service.Veils);
+            viewport.Playback.Stop();
+            Assert.Empty(service.Veils);
         });
     }
 

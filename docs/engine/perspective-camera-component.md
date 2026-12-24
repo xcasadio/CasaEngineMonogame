@@ -12,7 +12,7 @@ It is the 3d camera of the engine (ADR-0149); there is no arc ball, look-at, tar
 
 ## View
 
-- The view matrix is the inverse of `WorldMatrixNoScale`: the local transform of the component, the transform of its parent component, then the root transform of the parent entity. The scale is ignored.
+- The view matrix is the inverse of `WorldMatrixNoScale`: the local transform of the component, the transform of its parent component, or else the root transform of the parent entity. The scale is ignored: under a scaled parent the eye is not at `Position`, and the camera position of a frame is the eye.
 - With no rotation the camera looks down -Z with +Y up, like `Matrix.CreateLookAt`.
 - The view follows the transform with no call to `Update`: each read of `ViewMatrix` composes the world matrix and compares it with the one of the last computation (two matrices, no allocation). Moving a parent entity is seen the same way.
 - `SetPositionAndTarget(position, target)` writes the local position and a local orientation aimed at the target with `Vector3.Up` for up, without roll. For a camera with no parent this equals `Matrix.CreateLookAt(position, target, Vector3.Up)`. Under a parent both values are in the parent's frame. A target at the position, or straight above or below it, throws `ArgumentException`.

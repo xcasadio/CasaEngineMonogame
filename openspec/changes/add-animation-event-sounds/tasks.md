@@ -18,11 +18,11 @@ Préalable rempli le 2026-12-23 : les questions Q1 à Q12 de `design.md` ont une
 
   Résultat : `AnimationEventSoundDataTests` (19 cas) et les 431 tests de `CasaEngine.Tests/Animation/` verts ; build `CasaEngine.MonoGame.sln` sans erreur. Les erreurs de format (`sound` non objet, id illisible, types faux) sont levées à la lecture du fichier ; id vide, volume négatif ou non fini et os inconnu à la création du clip. Le reciblage passe par la correspondance du profil (voir D3).
 
-- [x] ✅ 1.3 Acquérir les `.sound` d'un `.skeletonAnim` dans `AnimationClipLoader` et les rendre avec le clip (comme `HoldSkeleton`) ; ajouter `AudioService.PreloadSound(SoundAsset)` (fichier principal et variantes, par le fournisseur de clips) si Q6 est acceptée ; rédiger l'ADR-0408 et l'inscrire dans `docs/decisions/README.md`.
+- [x] ✅ 1.3 Acquérir les `.sound` d'un `.skeletonAnim` dans `AnimationClipLoader` et les rendre avec le clip (comme `HoldSkeleton`) ; ajouter `AudioService.PreloadSound(SoundAsset)` (fichier principal et variantes, par le fournisseur de clips) si Q6 est acceptée ; rédiger l'ADR-0443 et l'inscrire dans `docs/decisions/README.md`.
 
   Validation : test de détention (le `.sound` est rendu quand le dernier détenteur du clip le rend) ; test de `PreloadSound` (fichiers chargés avant la première lecture, aucune exception sans fournisseur) ; `bash Tools/check-docs.sh --strict` ; build `CasaEngine.MonoGame.sln`.
 
-  Résultat : `AnimationEventSoundLoaderTests` (détention, `.sound` introuvable, clip refusé qui rend son `.sound`) et `AudioServicePreloadSoundTests` verts ; ADR-0408 au statut Accepted (réponses de l'auteur du 2026-12-23) ; `check-docs --strict` sans violation ; build `CasaEngine.MonoGame.sln` sans erreur.
+  Résultat : `AnimationEventSoundLoaderTests` (détention, `.sound` introuvable, clip refusé qui rend son `.sound`) et `AudioServicePreloadSoundTests` verts ; ADR-0443 au statut Accepted (réponses de l'auteur du 2026-12-23) ; `check-docs --strict` sans violation ; build `CasaEngine.MonoGame.sln` sans erreur.
 
 ## 2. Lecture du son
 
@@ -41,15 +41,15 @@ Préalable rempli le 2026-12-23 : les questions Q1 à Q12 de `design.md` ont une
 
   Build des deux solutions, suite complète verte. Mettre à jour `docs/engine/skinned-mesh-animation.md` et `docs/engine/audio-system.md` (son d'événement, groupe par composant, limites : cross-fade, instant 0).
 
-  Résultat : `AnimationEventSoundPlaybackTests` (21 cas) verts après la fusion de `main` (`c78d6fa78`). Les tests ont été corrigés pour mettre l'acteur dans son monde (`Entity.World`), prendre la politique d'aperçu avant le jeu et retirer l'entité par `Destroy`. `EntityComponentLifecycleApiTests` liste maintenant `SkinnedMeshComponent` parmi les surcharges d'`OnDisable`. Ajout après lecture de l'aperçu de cinématique : les sons passent par le service de l'hôte d'effets du directeur du monde quand il est défini (bouton du son, seek muets), avec trois tests ; ADR-0408, spec et docs mis à jour. La mesure d'allocation ouvre sa fenêtre par `AllocationWindow.Start()`.
+  Résultat : `AnimationEventSoundPlaybackTests` (21 cas) verts après la fusion de `main` (`c78d6fa78`). Les tests ont été corrigés pour mettre l'acteur dans son monde (`Entity.World`), prendre la politique d'aperçu avant le jeu et retirer l'entité par `Destroy`. `EntityComponentLifecycleApiTests` liste maintenant `SkinnedMeshComponent` parmi les surcharges d'`OnDisable`. Ajout après lecture de l'aperçu de cinématique : les sons passent par le service de l'hôte d'effets du directeur du monde quand il est défini (bouton du son, seek muets), avec trois tests ; ADR-0443, spec et docs mis à jour. La mesure d'allocation ouvre sa fenêtre par `AllocationWindow.Start()`.
 
 ## 3. Événements des clips d'un glTF
 
-- [x] ✅ 3.1 Lire et écrire la clé `animation_events` de `SkinnedMeshAsset` (non écrite si vide) ; dans `SkinnedMesh.Initialize`, ajouter ces événements aux clips du modèle par nom (D9), acquérir leurs `.sound` et les rendre dans `Dispose` ; erreur qui nomme modèle et clip pour un nom inconnu. Rédiger l'ADR-0409 et l'inscrire dans l'index.
+- [x] ✅ 3.1 Lire et écrire la clé `animation_events` de `SkinnedMeshAsset` (non écrite si vide) ; dans `SkinnedMesh.Initialize`, ajouter ces événements aux clips du modèle par nom (D9), acquérir leurs `.sound` et les rendre dans `Dispose` ; erreur qui nomme modèle et clip pour un nom inconnu. Rédiger l'ADR-0444 et l'inscrire dans l'index.
 
   Validation : tests : `.model` qui ne référence qu'un glTF (rig CPU des tests) dont le clip reçoit un événement et son son ; fusion avec les événements propres d'un `.skeletonAnim` au même instant ; clip inconnu ; `.model` existant réécrit à l'identique ; `bash Tools/check-docs.sh --strict` ; build `CasaEngine.MonoGame.sln`. Documenter la clé dans `docs/engine/skinned-mesh-animation.md` et le partage préexistant du `RiggedModel` entre deux `.model`.
 
-  Résultat : `SkinnedMeshAnimationEventsTests` verts. Deux `.model` sur la même géométrie : un clip garde les événements du dernier modèle initialisé, sans cumul (`AnimationClip.ModelEventsSource`). Un son invalide, ou un événement refusé par la piste (nom vide, instant négatif, correction après la revue), écrit une erreur et laisse ce clip sans les événements ajoutés, au lieu de refuser le modèle. Effets du partage consignés dans ADR-0409.
+  Résultat : `SkinnedMeshAnimationEventsTests` verts. Deux `.model` sur la même géométrie : un clip garde les événements du dernier modèle initialisé, sans cumul (`AnimationClip.ModelEventsSource`). Un son invalide, ou un événement refusé par la piste (nom vide, instant négatif, correction après la revue), écrit une erreur et laisse ce clip sans les événements ajoutés, au lieu de refuser le modèle. Effets du partage consignés dans ADR-0444.
 
 ## 4. Éditeur
 

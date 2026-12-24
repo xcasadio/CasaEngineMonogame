@@ -130,7 +130,7 @@ public sealed class UINavigationInput
     public Func<bool> SubmitOrCancelPressed { get; set; }
 
     /// <summary>
-    /// The same, called with the action after <see cref="SubmitOrCancelPressed"/> when that one did not consume it (ADR-0410).
+    /// The same, called with the action after <see cref="SubmitOrCancelPressed"/> when that one did not consume it (ADR-0445).
     /// When it returns true the action is consumed. A caller passes a delegate it keeps: it is called on a frame path.
     /// </summary>
     public Func<InputAction, bool> SubmitOrCancelActionPressed { get; set; }

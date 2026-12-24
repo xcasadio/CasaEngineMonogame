@@ -3,9 +3,11 @@ using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.History;
 using CasaEngine.Editor.Inspector;
 using CasaEngine.EditorServices.Cutscenes;
+using CasaEngine.EditorServices.Effects;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Cutscenes;
+using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Rendering.ScreenEffects;
 using CasaEngine.Tests.ContentBrowser;
@@ -273,6 +275,60 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
 
         // The layer, another optional enumeration, follows the same rule.
         Assert.Equal("(none)", rig.Property<CutsceneChoice>("layer").GetValue().Label);
+    }
+
+    [Fact]
+    public void TheTracksOfAnAnimateTransform_AreEditedKeyByKey_EachInOneHistoryEntry()
+    {
+        var rig = Open();
+        var animate = rig.Add<AnimateTransformCutsceneActionData>(CutsceneActionTypes.AnimateTransform);
+        Assert.Equal(["properties", "tracks", "messages"], InspectorAdoptionAssert.CategoryIds(rig.Inspector));
+        Assert.Equal(3, rig.PropertyCount());
+        Assert.False(InspectorAdoptionAssert.HasNode(rig.Inspector, "tracks/track_scale"));
+
+        // Two keys on the scale; the rows follow the document.
+        ClearHistory();
+        Assert.Null(rig.Document.EditTracks(animate, "Animate", tracks => EffectTrackEditing.TryAddTrack(tracks, VisualEffectProperty.Scale) ? null : "no"));
+        Assert.Null(rig.Document.EditTracks(animate, "Add key", tracks => EffectTrackEditing.TryAddKey(tracks, VisualEffectProperty.Scale, null, out _, out string error) ? null : error));
+        EffectTrack Scale() => animate.FindTrack(VisualEffectProperty.Scale)!;
+        Assert.True(InspectorAdoptionAssert.HasNode(rig.Inspector, "tracks/track_scale/key1"));
+        Assert.False(InspectorAdoptionAssert.HasNode(rig.Inspector, "tracks/track_scale/key1/curve"));
+
+        ClearHistory();
+        Assert.True(InspectorAdoptionAssert.Property<float>(rig.Inspector, "tracks/track_scale/key0/value").TrySetValue(0.5f));
+        Assert.Equal(0.5f, Scale().Keys[0].Value.X);
+        UndoTheOnlyEntry();
+        Assert.Equal(1f, Scale().Keys[0].Value.X);
+
+        ClearHistory();
+        Assert.True(InspectorAdoptionAssert.Property<double>(rig.Inspector, "tracks/track_scale/key1/time").TrySetValue(0.8));
+        Assert.Equal(0.8d, animate.DurationSeconds);
+        UndoTheOnlyEntry();
+        Assert.Equal(VisualEffectAssetEditing.DefaultKeySpacingSeconds, animate.DurationSeconds);
+
+        ClearHistory();
+        Assert.True(InspectorAdoptionAssert.Property<EffectKeyCurve>(rig.Inspector, "tracks/track_scale/key0/curve").TrySetValue(EffectKeyCurve.Accelerate));
+        Assert.Equal(EffectTrackInterpolation.Accelerate, Scale().Keys[0].Interpolation);
+        UndoTheOnlyEntry();
+        Assert.Null(Scale().Keys[0].Interpolation);
+    }
+
+    [Fact]
+    public void ARefusedKey_IsExplainedUnderItsRow_AndWritesNothing()
+    {
+        var rig = Open();
+        var animate = rig.Add<AnimateTransformCutsceneActionData>(CutsceneActionTypes.AnimateTransform);
+        Assert.Null(rig.Document.EditTracks(animate, "Animate", tracks => EffectTrackEditing.TryAddTrack(tracks, VisualEffectProperty.Scale) ? null : "no"));
+        ClearHistory();
+
+        var value = InspectorAdoptionAssert.Property<float>(rig.Inspector, "tracks/track_scale/key0/value");
+        Assert.False(value.TrySetValue(0f));
+        Assert.Equal("A scale must be above zero.", value.ErrorMessage);
+        Assert.False(CanUndo());
+        Assert.Equal(1f, animate.FindTrack(VisualEffectProperty.Scale)!.Keys[0].Value.X);
+
+        Assert.True(value.TrySetValue(2f));
+        Assert.Null(value.ErrorMessage);
     }
 
     [Fact]

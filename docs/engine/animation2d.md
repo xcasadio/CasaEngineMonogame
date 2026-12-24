@@ -50,7 +50,7 @@ Events of one update fire in the order of the clip's event list, which is sorted
 
 ### Collision keyframes
 
-When the clip has collision keyframes, the component keeps the ghost bodies of the active keyframe in the physics world, and swaps them when the time passes the next keyframe. The bodies are built once per keyframe and reused. The volumes are placed on the logical pose of the entity root, not on the rendered pose. A fixture that names no collision profile is a trigger. `CreatePhysicsForEachFrame` (default `true`) turns the feature off when set to `false`. See [physics-and-collision.md](physics-and-collision.md) for the profiles and the physics world.
+When the clip has collision keyframes, the component keeps the ghost bodies of the active keyframe in the physics world, and swaps them when the time passes the next keyframe. The bodies are built once per keyframe and reused. The volumes are in the logical space, not in the rendered one: a component that is not the root has them where it is drawn, without any rotation and without the pixel snap of a `RenderProjectionComponent`; under a projection that renders in another space (`TopDownElevation`) they stay on the entity root. Their size and the offset of their centres follow the `LocalScale` of the root, not the scale of the component. The image of an animated sprite does not turn with its component, but the volumes of a turned root sprite do ([ADR-0432](../decisions/0432-world-pose-follows-the-matrices.md)). A fixture that names no collision profile is a trigger. `CreatePhysicsForEachFrame` (default `true`) turns the feature off when set to `false`. See [physics-and-collision.md](physics-and-collision.md) for the profiles and the physics world.
 
 ### Corner track and PSX quads
 

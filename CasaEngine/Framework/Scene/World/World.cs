@@ -46,6 +46,10 @@ public sealed class World : ObjectBase
     private readonly HashSet<Guid> _warnedPolicyEntities = [];
 
     private readonly List<Entity> _entitiesVisible = new(1000);
+
+    // ADR-0412: the entities whose pose is in the frame of the camera of each view. They have no place in the world, so they are
+    // never in the spatial index and every view draws them.
+    private readonly List<Entity> _viewEntities = new();
     private Vector3[] _warpCullingCorners;
     // The entities found in the volume of the shadow map, and those already drawn; kept and cleared, so no draw allocates.
     private readonly List<Entity> _shadowCandidates = new();
@@ -260,7 +264,8 @@ public sealed class World : ObjectBase
     /// active components, the children before their parent, as a disabled entity does. Nothing is detached, no flag of an
     /// entity or of a component changes, and it is not an end of play (<c>OnEndPlay</c> is not sent, and <c>HasBegunPlay</c>
     /// stays). An entity that enters or is enabled while the world sleeps stays inactive. Does nothing when the world is
-    /// already asleep. A callback that throws is logged and the others are called.
+    /// already asleep. A callback that throws is logged and the others are called. The named sounds of its cutscenes pause until
+    /// the first update after it wakes (ADR-0419); its other voices go on.
     /// <para/>
     /// To leave a world and come back to it (ADR-0293): put it to sleep, install the other world with
     /// <see cref="Application.GameManager.SetWorldToLoad(World)"/> (a world loaded by the caller, not by name:
@@ -278,6 +283,7 @@ public sealed class World : ObjectBase
 
         IsAsleep = true;
         RefreshEntitiesState();
+        RuntimeSystems.RefreshHeldSoundPauses();
     }
 
     /// <summary>
@@ -376,6 +382,9 @@ public sealed class World : ObjectBase
         GameplayModeRunner.Stop();
         RuntimeSystems.Clear();
 
+        // The veils over the views of this world must not survive it (ADR-0434 D6).
+        Game?.ScreenEffectComponent?.Service.RemoveVeilsOf(this);
+
         // Voices started by this world must not survive it: leaving a world silences its sounds,
         // while voices with another owner (UI, editor preview) keep playing.
         Game?.AudioSystemComponent?.Service.StopVoicesOwnedBy(this);
@@ -445,7 +454,12 @@ public sealed class World : ObjectBase
         {
             entity.ListingWorld = null;
         }
+
+        _viewEntities.Remove(entity);
     }
+
+    /// <summary>True for an entity posed in the frame of the camera of each view (ADR-0412).</summary>
+    private bool IsViewEntity(Entity entity) => _viewEntities.Count != 0 && _viewEntities.Contains(entity);
 
     public void RemoveEntity(Entity entity)
     {
@@ -538,15 +552,16 @@ public sealed class World : ObjectBase
 
         foreach (var entity in group)
         {
-            // An entity that left the world since the request has nothing to move; one under a member moves with it.
-            if (!ReferenceEquals(entity.World, this) || entity.ToBeRemoved || entity.RootComponent == null || HasAncestorIn(entity, group))
+            // An entity that left the world since the request has nothing to move; one under a member moves with it; the pose
+            // of a view entity does not depend on the origin of the world.
+            if (!ReferenceEquals(entity.World, this) || entity.ToBeRemoved || entity.RootComponent == null || HasAncestorIn(entity, group) || IsViewEntity(entity))
             {
                 continue;
             }
 
-            // The position of a component is its local position plus those of its parents (SceneComponent.Position): a
-            // translation of the root moves the whole entity, its child components and its child entities.
-            entity.RootComponent.LocalPosition += offset;
+            // A translation of the root moves the whole entity, its child components and its child entities. Position, not
+            // LocalPosition: the root of a child entity shifted without its parent moves by the same world vector as its bodies.
+            entity.RootComponent.Position += offset;
             shifted = true;
             translated ??= new HashSet<Entity>();
             CollectWithDescendants(entity, translated);
@@ -1203,7 +1218,7 @@ public sealed class World : ObjectBase
             if (entity.ToBeRemoved)
             {
                 _entitiesToRemove.Add(entity);
-                SpatialServices.WorldIndex.Remove(entity);
+                RemoveFromSpacePartitioning(entity);
             }
             else
             {
@@ -1220,7 +1235,7 @@ public sealed class World : ObjectBase
                     diagnosticsBuilder.MarkUpdated();
                 }
 
-                if (runtimePolicies.UsesDynamicSpatialMaintenance && IsBoundingBoxDirty(entity))
+                if (runtimePolicies.UsesDynamicSpatialMaintenance && IsBoundingBoxDirty(entity) && !IsViewEntity(entity))
                 {
                     SpatialServices.WorldIndex.Move(entity, entity.GetBoundingBox());
                     entity.ClearBoundingBoxDirty();
@@ -1548,7 +1563,7 @@ public sealed class World : ObjectBase
 
         MessageBus.UnregisterEntity(entity);
         UnsubscribeEntityTree(entity);
-        SpatialServices.WorldIndex.Remove(entity);
+        RemoveFromSpacePartitioning(entity);
         _entities.Remove(entity);
         ReleaseListing(entity);
         entity.StopAllOwnedCoroutines();
@@ -1570,8 +1585,21 @@ public sealed class World : ObjectBase
 
     private void AddInSpacePartitioning(Entity actor)
     {
+        if (IsViewEntity(actor))
+        {
+            return;
+        }
+
         SpatialServices.WorldIndex.Add(actor, actor.GetBoundingBox());
         actor.ClearBoundingBoxDirty();
+    }
+
+    private void RemoveFromSpacePartitioning(Entity entity)
+    {
+        if (!IsViewEntity(entity))
+        {
+            SpatialServices.WorldIndex.Remove(entity);
+        }
     }
 
     /// <summary>Registers a film placed as the background of the view; <see cref="Draw"/> submits it to the view background renderer.</summary>
@@ -1646,6 +1674,11 @@ public sealed class World : ObjectBase
                 {
                     entityBase.Draw(0f, drawHiddenEntities);
                 }
+            }
+
+            for (var index = 0; index < _viewEntities.Count; index++)
+            {
+                _viewEntities[index].Draw(0f, drawHiddenEntities);
             }
 
             SubmitOffScreenShadowCasters(in frame, drawHiddenEntities);
@@ -1939,11 +1972,20 @@ public sealed class World : ObjectBase
     /// when it is enabled, so that an owner that advances its components in the same step finds them active. It leaves the world
     /// through <see cref="Entity.Destroy"/> like any other entity.
     /// </summary>
-    internal void AddRuntimeEntityImmediate(Entity entity)
+    /// <param name="entity">The entity to enter.</param>
+    /// <param name="posedInView">
+    /// True when the pose of the entity is in the frame of the camera of each view (ADR-0412): it has no place in the world, so it is
+    /// not in the spatial index, no change of origin moves it, and every view draws it once.
+    /// </param>
+    internal void AddRuntimeEntityImmediate(Entity entity, bool posedInView = false)
     {
         System.Diagnostics.Debug.Assert(entity != null, "AddRuntimeEntityImmediate() : entity can't be null");
         ThrowIfChildEntity(entity);
         var addNotificationStarted = false;
+        if (posedInView)
+        {
+            _viewEntities.Add(entity);
+        }
 
         try
         {
@@ -1992,8 +2034,8 @@ public sealed class World : ObjectBase
         MessageBus.UnregisterEntity(entity);
         UnsubscribeEntityTree(entity);
         _entities.Remove(entity);
+        RemoveFromSpacePartitioning(entity);
         ReleaseListing(entity);
-        SpatialServices.WorldIndex.Remove(entity);
         NotifyEntityRemovedRecursive(entity);
 
         // ADR-0248: the editor's delete gives back what the components hold, as the removal in Update does.

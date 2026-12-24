@@ -1,0 +1,22 @@
+{
+  "id": "3d274df1-ba0a-5baa-bcfe-703510f3582d",
+  "name": "effect-elements-shape",
+  "texture_asset_id": "6b2c2ff7-033a-533a-8184-f8de454e31c4",
+  "sampler_state": {
+    "texture_filter": "Linear",
+    "address_u": "Clamp",
+    "address_v": "Clamp",
+    "address_w": "Clamp",
+    "border_color": {
+      "r": 255,
+      "g": 255,
+      "b": 255,
+      "a": 255
+    },
+    "max_anisotropy": 4,
+    "max_mip_level": 0,
+    "mip_map_level_of_detail_bias": 0.0,
+    "comparison_function": "Never",
+    "filter_mode": "Default"
+  }
+}

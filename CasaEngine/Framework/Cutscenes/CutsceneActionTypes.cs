@@ -11,6 +11,7 @@ public static class CutsceneActionTypes
     public const string PlaySound = "PlaySound";
     public const string PlayMusic = "PlayMusic";
     public const string StopMusic = "StopMusic";
+    public const string StopSound = "StopSound";
     public const string FadeMusic = "FadeMusic";
     public const string FadeScreen = "FadeScreen";
     public const string OpenScreen = "OpenScreen";
@@ -39,4 +40,7 @@ public static class CutsceneActionTypes
     public const string PlayEffect = "PlayEffect";
     public const string WaitSignal = "WaitSignal";
     public const string FollowPath = "FollowPath";
+    public const string TintGroup = "TintGroup";
+    public const string AnimateTransform = "AnimateTransform";
+    public const string CameraShake = "CameraShake";
 }

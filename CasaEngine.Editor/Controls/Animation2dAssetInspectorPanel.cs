@@ -126,7 +126,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
 
         public Guid SpriteAssetId { get; init; }
 
-        /// <summary>The <c>sound</c> of a copied event, kept by the paste (ADR-0408).</summary>
+        /// <summary>The <c>sound</c> of a copied event, kept by the paste (ADR-0443).</summary>
         public AnimationEventSoundAsset Sound { get; init; }
 
         public Vector2 Vector2Value { get; init; }

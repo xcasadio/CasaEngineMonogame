@@ -283,6 +283,8 @@ public partial class GameEditor : Game, IObservableUpdate
     // tracks the most-recently-opened screen for hierarchy-level edits
     private UIScreenPreviewPanel _activeScreenPreviewPanel;
     private string _nodeClipboard; // JSON-serialized node subtree for copy/paste
+    // The attachments to the world that the last cut removed: its pastes give them back.
+    private IReadOnlyList<CasaEngine.Framework.UI.MGUI.UIScreenWorldAttachmentData> _nodeClipboardAttachments = [];
     private LogsPanel _logsPanel;
     private MGElement _logsContent;
     private AudioProfilerPanel _audioProfilerPanel;
@@ -2122,6 +2124,8 @@ public partial class GameEditor : Game, IObservableUpdate
                 if (_activeScreenPreviewPanel?.TryApplyPropertyUpdate(nodeId, propName, value) != true)
                     _activeScreenPreviewPanel?.RefreshPreviewOnly();
             };
+            // The preview reads the attachments when it is built.
+            _screenInspectorPanel.WorldAttachmentModified += () => _activeScreenPreviewPanel?.RefreshPreviewOnly();
         }
 
         _screenInspectorContent ??= _screenInspectorPanel.CreateContent();
@@ -2641,6 +2645,7 @@ public partial class GameEditor : Game, IObservableUpdate
         var tempDoc = new UIScreenDocument();
         tempDoc.SetRoot(clone);
         _nodeClipboard = new UIScreenXamlSerializer().Serialize(tempDoc);
+        _nodeClipboardAttachments = [];
     }
 
     private void ExecuteCut()
@@ -2675,6 +2680,7 @@ public partial class GameEditor : Game, IObservableUpdate
         }
 
         commandStack.Execute(cmd);
+        _nodeClipboardAttachments = cmd.RemovedAttachments;
         _screenSelection.ClearSelection();
         RefreshScreenPanelsAfterCommand();
     }
@@ -2709,7 +2715,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
         if (parsedDoc.Root == null) return;
         var pasteNode = parsedDoc.Root.DeepClone();
-        var cmd = new PasteNodeCommand(document, pasteNode, _screenSelection.SelectedNodeId);
+        var cmd = new PasteNodeCommand(document, pasteNode, _screenSelection.SelectedNodeId, _nodeClipboardAttachments);
         if (!TryGetActiveScreenCommandStack(out var commandStack))
         {
             return;
@@ -3297,6 +3303,9 @@ public partial class GameEditor : Game, IObservableUpdate
             Logs.WriteWarning("No project is currently loaded.");
             return false;
         }
+
+        // Before any document is written: none may hold the provisional content of a gesture (ADR-0441).
+        _editorHistory.CancelInteractiveEdit();
 
         SaveSelectedAnimation2dInspector();
         SaveSelectedCutsceneInspector();
