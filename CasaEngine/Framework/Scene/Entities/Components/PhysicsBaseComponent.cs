@@ -16,9 +16,8 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
     // True while bodies are wanted but the component has no size on an axis: Update builds them once it has one.
     private bool _awaitsSize;
 
-    // The mirrors the bodies were built with: those of the component's own scale, those of its spatial parents, and their
-    // product, which the fixtures of the bodies carry.
-    private Vector3 _ownMirrorSigns = Vector3.One;
+    // The mirrors the bodies were built with: those of the spatial parents, and their product with those of the component's
+    // own scale, which the fixtures of the bodies carry.
     private Vector3 _parentMirrorSigns = Vector3.One;
     private Vector3 _bodyMirrorSigns = Vector3.One;
 
@@ -194,6 +193,14 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
             CreatePhysicsObject();
         }
 
+        // A parent mirrored in play: a static or kinetic body is built again with its fixtures on the side of the image. A
+        // dynamic one keeps its bodies, and with them its motion.
+        if (_bodies.Count > 0 && PhysicsType != PhysicsType.Dynamic
+            && _parentMirrorSigns != SpriteCollisionHelper.GetParentMirrorSigns(this))
+        {
+            ReCreatePhysicsObject();
+        }
+
         if (!Owner.World.ExecutionPolicy.UpdatePhysicsComponents)
         {
             if (Owner.World.ExecutionPolicy.UseExternalViewManagement && IsBoundingBoxDirty)
@@ -248,69 +255,60 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
     }
 
     /// <summary>
-    /// <see cref="WriteBodyPoseToParent"/> under a mirroring parent (ADR-0460). The body turns as the drawn matrix does, its
-    /// mirrors taken back: the rotation of a component is conjugated by the mirrors above it, and the parent takes the local
-    /// rotation that gives the body this one.
+    /// <see cref="WriteBodyPoseToParent"/> under a mirroring parent (ADR-0460): the exact inverse of the turn a dynamic body
+    /// is built with, <see cref="SpriteCollisionHelper.GetMirroredOrientation"/>, so that a body at rest does not turn its
+    /// parent, under parents scaled unevenly too.
     /// </summary>
     private void WriteBodyPoseToMirroredParent(Matrix body)
     {
         body.Decompose(out _, out var rotation, out var position);
 
-        var component = Matrix.Transpose(Conjugate(Matrix.CreateFromQuaternion(LocalOrientation),
-            SpriteCollisionHelper.GetParentMirrorSigns(this)));
-        var target = component * Matrix.CreateFromQuaternion(rotation);
+        var own = SpriteCollisionHelper.Conjugate(Matrix.CreateFromQuaternion(LocalOrientation),
+            SpriteCollisionHelper.GetParentMirrorSigns(this));
+        var parentTurn = Matrix.Transpose(own) * Matrix.CreateFromQuaternion(rotation);
+        var frame = SpriteCollisionHelper.GetMirroredFrame(Parent, out var signs);
+        var local = SpriteCollisionHelper.Conjugate(parentTurn * Matrix.Transpose(frame), signs);
 
-        if (Parent.SpatialParent is { } grandParent)
-        {
-            var signs = SpriteCollisionHelper.GetMirrorSigns(grandParent.LocalScale)
-                * SpriteCollisionHelper.GetParentMirrorSigns(grandParent);
-            var drawnWorld = grandParent.WorldMatrixWithScale;
-            if (!SpriteCollisionHelper.TryGetDrawnOrientation(in drawnWorld, signs.X, signs.Y, out var above))
-            {
-                above = grandParent.WorldMatrixNoScale;
-                above.Translation = Vector3.Zero;
-            }
-
-            target *= Matrix.Transpose(above);
-        }
-
-        var local = Conjugate(target, SpriteCollisionHelper.GetParentMirrorSigns(Parent));
         Parent.LocalOrientation = Quaternion.CreateFromRotationMatrix(local);
         Parent.Position += position - Position;
     }
 
-    private static Matrix Conjugate(Matrix rotation, Vector3 mirrorSigns)
-    {
-        var mirror = Matrix.CreateScale(mirrorSigns);
-        return mirror * rotation * mirror;
-    }
-
     /// <summary>
     /// The matrix the bodies are placed with: <see cref="SceneComponent.PhysicsWorldMatrix"/>, and under a mirroring parent
-    /// the axes of the drawn matrix with the mirrors the fixtures carry taken back (ADR-0460). A static or kinetic body keeps
-    /// the mirrors it was built with, so that a mirror set in play turns it onto the image; a dynamic one, which drives the
-    /// scene, takes the mirrors of its parents as they are.
+    /// its place with another turn (ADR-0460). A static or kinetic body takes the axes of the drawn matrix, the mirrors its
+    /// fixtures carry taken back; a dynamic one, which drives the scene, takes a turn that can be written back.
     /// </summary>
     private Matrix GetBodyWorldMatrix()
     {
         var world = PhysicsWorldMatrix;
-        if (_parentMirrorSigns == Vector3.One && !SpriteCollisionHelper.HasMirroringParent(this))
+        if (!SpriteCollisionHelper.HasMirroringParent(this))
         {
             return world;
         }
 
-        var signs = PhysicsType == PhysicsType.Dynamic
-            ? _ownMirrorSigns * SpriteCollisionHelper.GetParentMirrorSigns(this)
-            : _bodyMirrorSigns;
-        var drawnWorld = WorldMatrixWithScale;
-        if (!SpriteCollisionHelper.TryGetDrawnOrientation(in drawnWorld, signs.X, signs.Y, out var orientation))
+        Matrix orientation;
+        if (PhysicsType == PhysicsType.Dynamic)
         {
-            return world;
+            orientation = SpriteCollisionHelper.GetMirroredOrientation(this);
+        }
+        else
+        {
+            var drawnWorld = WorldMatrixWithScale;
+            if (!SpriteCollisionHelper.TryGetDrawnOrientation(in drawnWorld, _bodyMirrorSigns.X, _bodyMirrorSigns.Y,
+                    out orientation))
+            {
+                return world;
+            }
         }
 
         orientation.Translation = world.Translation;
         return orientation;
     }
+
+    /// <summary>The mirrors the fixtures of the bodies of this component carry, or would carry if they were built now.</summary>
+    internal Vector3 BodyMirrorSigns => _bodies.Count > 0
+        ? _bodyMirrorSigns
+        : SpriteCollisionHelper.GetMirrorSigns(LocalScale) * SpriteCollisionHelper.GetParentMirrorSigns(this);
 
     public void DisablePhysics()
     {
@@ -352,9 +350,8 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
         //fixtures (ADR-0458, ADR-0460).
         var scale = LocalScale;
         var bodyScale = new Vector3(MathF.Abs(scale.X), MathF.Abs(scale.Y), MathF.Abs(scale.Z));
-        _ownMirrorSigns = SpriteCollisionHelper.GetMirrorSigns(scale);
         _parentMirrorSigns = SpriteCollisionHelper.GetParentMirrorSigns(this);
-        var signs = _ownMirrorSigns * _parentMirrorSigns;
+        var signs = SpriteCollisionHelper.GetMirrorSigns(scale) * _parentMirrorSigns;
         _bodyMirrorSigns = signs;
         var worldMatrix = GetBodyWorldMatrix();
 

@@ -5,9 +5,10 @@
 ## Decisions
 
 - La matrice dessinée s'écrit (|échelle| S) R', où S porte les miroirs du composant et de ses parents. Le corps prend R' et ses fixtures sont mises en miroir par S : position, angle, sur les trois axes.
-- Corps dynamique : la rotation du corps est réécrite au parent en retirant les mêmes miroirs (conjugaison par S).
-- Statique et cinématique gardent les miroirs de leur construction ; un miroir posé en jeu les tourne sur l'image (X et Y).
+- Corps dynamique : sa rotation est la chaîne exacte des rotations locales, chacune conjuguée par les miroirs au-dessus d'elle (la matrice dessinée cisaillée n'est pas inversible) ; la réécriture au parent en est l'inverse exacte.
+- Seuls comptent les miroirs que porte la matrice dessinée : une attache d'os à échelle ou rotation absolue coupe ceux d'au-dessus.
+- Statique et cinématique sont reconstruits quand les miroirs des parents changent en jeu ; un corps dynamique garde ses fixtures et son mouvement.
 
 ## Risks / Trade-offs
 
-- Le balayage du contrôleur de personnage lit la fixture non mise en miroir : sous un parent en miroir, il est désormais du côté opposé au corps (avant, les deux étaient du côté non miroité).
+- Le balayage du contrôleur de personnage ne lit aucun décalage de fixture ; seule son empreinte sur le champ de collision le lit, et il est mis en miroir comme le corps.

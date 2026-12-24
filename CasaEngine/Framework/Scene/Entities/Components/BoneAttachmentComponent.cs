@@ -165,6 +165,17 @@ public class BoneAttachmentComponent : SceneComponent
         base.InitializeWithWorld(world);
     }
 
+    /// <summary>The rotation the followed bone gives the attachment in the space of the mesh.</summary>
+    internal Matrix FollowedBoneRotation
+    {
+        get
+        {
+            var bone = GetBoneMatrix(withScale: false);
+            bone.Translation = Vector3.Zero;
+            return bone;
+        }
+    }
+
     /// <summary>The world matrix without the world rule: local, times the reduced bone, times the mesh and the parent space.</summary>
     private Matrix ChainWithScale()
         => ComposeWorldMatrixWithScale(LocalTransform.LocalMatrixWithScale * GetBoneMatrix(withScale: true));

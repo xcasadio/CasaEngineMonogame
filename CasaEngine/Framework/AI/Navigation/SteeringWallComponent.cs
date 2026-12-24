@@ -71,7 +71,18 @@ public sealed class SteeringWallComponent : EntityComponent, ISteeringWallProvid
             return localPoint;
         }
 
-        Vector3 worldPoint = Vector3.Transform(new Vector3(localPoint, 0.0f), Owner.RootComponent.PhysicsWorldMatrix);
+        var point = new Vector3(localPoint, 0.0f);
+        var matrix = Owner.RootComponent.PhysicsWorldMatrix;
+
+        // Under a mirroring parent the body of a collision root has its own turn and mirrored fixtures (ADR-0460).
+        if (Owner.RootComponent is PhysicsBaseComponent { Bodies.Count: > 0 } physics
+            && SpriteCollisionHelper.HasMirroringParent(physics))
+        {
+            point *= physics.BodyMirrorSigns;
+            matrix = physics.Bodies[0].WorldTransform;
+        }
+
+        Vector3 worldPoint = Vector3.Transform(point, matrix);
         return new Vector2(worldPoint.X, worldPoint.Y);
     }
 }

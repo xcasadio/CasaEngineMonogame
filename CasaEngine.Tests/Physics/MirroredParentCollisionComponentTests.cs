@@ -1,11 +1,13 @@
 using System.Reflection;
 using CasaEngine.Engine.Geometry;
 using CasaEngine.Engine.Physics;
+using CasaEngine.Framework.AI.Navigation;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Application.Components.Physics;
 using CasaEngine.Framework.Physics;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Tests.Animation;
 using CasaEngine.Tests.Application;
 using Microsoft.Xna.Framework;
 using Xunit;
@@ -80,12 +82,15 @@ public sealed class MirroredParentCollisionComponentTests
     // The fixture of the body is where the drawn matrix of the component puts the authored one, along the same lines. The
     // offset is scaled by the component alone, as the size is.
     private static void AssertOnTheDrawnMatrix(CollisionComponent component)
+        => AssertOnTheDrawnMatrix(component, Offset);
+
+    private static void AssertOnTheDrawnMatrix(CollisionComponent component, Vector3 offset)
     {
         var body = component.Bodies[0];
         var fixture = body.GetFixtureLocalTransform(0) * body.WorldTransform;
         var drawn = component.WorldMatrixWithScale;
 
-        var centre = Vector3.Transform(Offset, drawn);
+        var centre = Vector3.Transform(offset, drawn);
         Assert.True(Vector3.Distance(centre, fixture.Translation) < 1e-3f, $"Centre {fixture.Translation}, drawn {centre}.");
         var authored = Matrix.CreateFromQuaternion(FixtureTurn);
         AssertParallel(Vector3.TransformNormal(authored.Right, drawn), fixture.Right);
@@ -127,20 +132,173 @@ public sealed class MirroredParentCollisionComponentTests
         }
     }
 
-    [Fact]
-    public void AParentMirroredInPlay_TakesTheKinematicBodyWithTheImage()
+    [Theory]
+    [InlineData(PhysicsType.Static)]
+    [InlineData(PhysicsType.Kinetic)]
+    public void AParentMirroredInPlay_TakesTheBodyWithTheImage_AndSettingItBackToo(PhysicsType type)
     {
         using var rig = new Rig();
-        var placed = Enter(rig, PhysicsType.Kinetic, Vector3.One, 0f);
+        var placed = Enter(rig, type, Vector3.One, 0f);
 
-        placed.Parent.RootComponent!.LocalScale = new Vector3(-1f, 1f, 1f);
+        foreach (var scale in new[] { new Vector3(-1f, 1f, 1f), Vector3.One, new Vector3(1f, -1f, 1f) })
+        {
+            placed.Parent.RootComponent!.LocalScale = scale;
+            placed.Component.Update(Step);
+
+            Assert.Single(placed.Component.Bodies);
+            AssertOnTheDrawnMatrix(placed.Component);
+        }
+    }
+
+    // A body at rest is written back the pose it was built from, under parents scaled unevenly too: rebuilding it does not
+    // turn its entity.
+    [Theory]
+    [InlineData(-3f, 1f, 0f, 0f)]
+    [InlineData(-1f, 2f, 0f, 0f)]
+    [InlineData(-3f, 1f, 0.3f, 0.2f)]
+    [InlineData(2f, -1f, 0.3f, 0.2f)]
+    public void ADynamicBodyUnderAnUnevenMirroringParent_RebuiltManyTimes_DoesNotTurnItsEntity(float x, float y,
+        float parentTurn, float rootTurn)
+    {
+        using var rig = new Rig();
+        var placed = Enter(rig, PhysicsType.Dynamic, new Vector3(x, y, 1f), parentTurn);
+        var authored = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, rootTurn);
+        placed.Root.LocalOrientation = authored;
+        var position = placed.Root.LocalPosition;
+
+        for (var i = 0; i < 4; i++)
+        {
+            placed.Component.Owner.IsEnabled = false;
+            rig.World.Update(Step);
+            placed.Component.Owner.IsEnabled = true;
+            rig.World.Update(Step);
+            rig.Physics.Update(Step);
+            rig.World.Update(Step);
+        }
+
+        AssertSameTurn(authored, placed.Root.LocalOrientation);
+        Assert.True(Vector3.Distance(position, placed.Root.LocalPosition) < 1e-3f, $"Position {placed.Root.LocalPosition}.");
+    }
+
+    private static void AssertSameTurn(Quaternion expected, Quaternion actual)
+        => Assert.True(MathF.Abs(Quaternion.Dot(expected, actual)) > 0.99999f, $"Turn {actual}, expected {expected}.");
+
+    private static readonly Vector3 HandOffset = new(1f, 2f, 3f);
+
+    // An entity under the hand of a skinned actor whose mesh is mirrored; its root holds the collision component.
+    private static Placed EnterUnderTheHand(Rig rig, PhysicsType type, Vector3 meshScale, bool absoluteScale, bool absoluteRotation)
+    {
+        var mesh = new SkinnedMeshComponent { SkinnedMesh = BoneAttachmentTestRig.CreateSkinnedMesh(), LocalScale = meshScale };
+        mesh.AddChildComponent(new BoneAttachmentComponent
+        {
+            Name = "Grip",
+            BoneName = BoneAttachmentTestRig.HandBone,
+            AbsoluteScale = absoluteScale,
+            AbsoluteRotation = absoluteRotation,
+        });
+        var component = new CollisionComponent { LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, 0.5f) };
+        component.Fixtures.Add(new ColliderFixture(new Box { Size = new Vector3(8f, 2f, 1f) })
+        {
+            LocalPosition = HandOffset,
+            LocalRotation = FixtureTurn,
+        });
+        component.PhysicsDefinition.PhysicsType = type;
+        component.PhysicsDefinition.Mass = 1f;
+        component.PhysicsDefinition.ApplyGravity = false;
+        var root = new TransformComponent { LocalPosition = new Vector3(3f, 2f, 0f) };
+        root.AddChildComponent(component);
+        var actor = new Entity { Name = "actor", RootComponent = mesh };
+        actor.AddChild(new Entity { Name = "held", RootComponent = root, ParentAttachmentName = "Grip" });
+        rig.World.AddEntity(actor);
+        rig.World.Update(Step);
+        rig.World.Update(Step);
+        Assert.Single(component.Bodies);
+        return new Placed(actor, root, component);
+    }
+
+    [Theory]
+    // Type, scales of the mesh, absolute scale and absolute rotation of the attachment.
+    [InlineData(PhysicsType.Kinetic, -1f, 1f, false, false)]
+    [InlineData(PhysicsType.Kinetic, -1f, 1f, true, false)]
+    [InlineData(PhysicsType.Kinetic, -1f, 1f, false, true)]
+    [InlineData(PhysicsType.Kinetic, -1f, 1f, true, true)]
+    [InlineData(PhysicsType.Dynamic, -1f, 1f, false, false)]
+    [InlineData(PhysicsType.Dynamic, -1f, 1f, true, false)]
+    [InlineData(PhysicsType.Dynamic, -1f, 1f, false, true)]
+    [InlineData(PhysicsType.Dynamic, -3f, 1f, false, false)]
+    public void UnderABoneAttachmentOfAMirroredMesh_TheBodyIsOnTheDrawnMatrix_AndStays(PhysicsType type, float x, float y,
+        bool absoluteScale, bool absoluteRotation)
+    {
+        using var rig = new Rig();
+        var placed = EnterUnderTheHand(rig, type, new Vector3(x, y, 1f), absoluteScale, absoluteRotation);
+        for (var i = 0; i < 4; i++)
+        {
+            placed.Component.Owner.IsEnabled = false;
+            rig.World.Update(Step);
+            placed.Component.Owner.IsEnabled = true;
+            rig.World.Update(Step);
+        }
+
+        AssertSameTurn(Quaternion.Identity, placed.Root.LocalOrientation);
+        // Uneven scales shear the image: there is no exact box then.
+        if (MathF.Abs(x) == 1f)
+        {
+            AssertOnTheDrawnMatrix(placed.Component, HandOffset);
+        }
+
+        if (type == PhysicsType.Dynamic && MathF.Abs(x) == 1f)
+        {
+            var body = placed.Component.Bodies[0];
+            var pose = body.WorldTransform;
+            var position = pose.Translation;
+            pose.Translation = Vector3.Zero;
+            pose *= Matrix.CreateRotationZ(0.2f);
+            pose.Translation = position;
+            body.WorldTransform = pose;
+            placed.Component.Update(Step);
+
+            AssertOnTheDrawnMatrix(placed.Component, HandOffset);
+        }
+    }
+
+    [Theory]
+    [InlineData(PhysicsType.Static)]
+    [InlineData(PhysicsType.Kinetic)]
+    public void TheUpdateOfAComponentUnderAMirroringParent_AllocatesNothing(PhysicsType type)
+    {
+        using var rig = new Rig();
+        var placed = Enter(rig, type, new Vector3(-1f, 1f, 1f), 0.3f);
         placed.Component.Update(Step);
 
-        var body = placed.Component.Bodies[0];
-        var centre = (body.GetFixtureLocalTransform(0) * body.WorldTransform).Translation;
-        var drawn = Vector3.Transform(Offset, placed.Component.WorldMatrixWithScale);
-        Assert.Equal(drawn.X, centre.X, 3);
-        Assert.Equal(drawn.Y, centre.Y, 3);
+        long before = AllocationWindow.Start();
+        for (var i = 0; i < 100; i++)
+        {
+            placed.Component.Update(Step);
+        }
+
+        Assert.Equal(0L, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+
+    [Fact]
+    public void ASteeringWallOfATurnedCollisionRootUnderAMirroringParent_IsWhereItsBodyIs()
+    {
+        using var rig = new Rig();
+        var component = new CollisionComponent { LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, 0.5f) };
+        component.Fixtures.Add(new ColliderFixture(new Box()));
+        component.PhysicsDefinition.PhysicsType = PhysicsType.Kinetic;
+        var child = new Entity { RootComponent = component };
+        var wall = new SteeringWallComponent { LocalStart = new Vector2(10f, 5f), LocalEnd = new Vector2(10f, -5f) };
+        child.AddComponent(wall);
+        var parent = new Entity { RootComponent = new TransformComponent { LocalScale = new Vector3(-1f, 1f, 1f) } };
+        parent.AddChild(child);
+        rig.World.AddEntity(parent);
+        rig.World.Update(Step);
+
+        ISteeringWallProvider provider = wall;
+
+        var expected = Vector3.Transform(new Vector3(10f, 5f, 0f), component.WorldMatrixWithScale);
+        Assert.Equal(expected.X, provider.SteeringWallStart.X, 3);
+        Assert.Equal(expected.Y, provider.SteeringWallStart.Y, 3);
     }
 
     [Theory]

@@ -128,6 +128,23 @@ public class CharacterControllerFieldAwareMoverTests
         Assert.Equal(0f, contact.ActualH2Amount, precision: 3);
     }
 
+    // The footprint takes the fixture offset where the body has it: under a root mirrored on X, the box of a fixture
+    // authored 20 ahead stands 20 behind the root (ADR-0460).
+    [Fact]
+    public void MoveThenUpdate_UnderAMirroredRoot_TheFootprintIsOnTheSideOfTheBody()
+    {
+        var (entity, component) = CreatePawn(CreateColumnHeightField(32f));
+        entity.GetComponent<CollisionComponent>()!.Fixtures[0].LocalPosition = new Vector3(20f, 0f, 16f);
+        entity.RootComponent!.LocalScale = new Vector3(-1f, 1f, 1f);
+        entity.RootComponent!.Position = new Vector3(32f, 24f, 0f);
+
+        component.Move(new Vector3(60f, 0f, 0f));
+        component.Update(Tick);
+
+        // Centre = root - 20, far face = centre + 8, stopped on the frontier x = 64.
+        AssertPosition(new Vector3(76f, 24f, 0f), entity.RootComponent!.Position);
+    }
+
     /// <summary>
     /// (c1): field-path ground with the footprint straddling two cells of DIFFERENT surface tags -
     /// the published tag must be the tag of the MAX-height corner (the same corner that determines

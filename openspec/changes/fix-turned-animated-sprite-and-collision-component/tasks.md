@@ -6,6 +6,7 @@ Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠�
 
 - [ ] ⚠️ 1.1 Image d'un sprite animé tournée avec son composant. Bloqué, voir « Points ouverts » ; aucun code.
 - [x] ✅ 1.2 Corps d'un composant de collision sous un parent en miroir, ADR-0460, documents. Validation : 17 tests rouges avant.
+- [x] ✅ 1.3 Constats de la relecture de 2dc25153e : corps dynamique à échelle inégale, attaches d'os, mur de pilotage, empreinte du contrôleur, miroir posé en jeu, assertion rétablie. Tests rouges avant.
 
 ## Points ouverts
 

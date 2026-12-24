@@ -1047,10 +1047,13 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
             return world;
         }
 
-        var scale = component.Scale;
+        // The mirrors to take back are those the matrix carries, which are not all those of the scale the image is drawn with
+        // under an attachment in world space.
+        var signs = SpriteCollisionHelper.GetMirrorSigns(component.LocalScale)
+            * SpriteCollisionHelper.GetParentMirrorSigns(component);
         var drawnWorld = component.WorldMatrixWithScale;
-        if (!SpriteCollisionHelper.TryGetMirroredParentOrientation(component, in drawnWorld, scale.X < 0f ? -1f : 1f,
-                scale.Y < 0f ? -1f : 1f, out var orientation))
+        if (!SpriteCollisionHelper.TryGetMirroredParentOrientation(component, in drawnWorld, signs.X, signs.Y,
+                out var orientation))
         {
             return world;
         }

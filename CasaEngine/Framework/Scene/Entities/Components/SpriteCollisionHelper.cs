@@ -150,13 +150,19 @@ public static class SpriteCollisionHelper
         return true;
     }
 
-    /// <summary>For each axis, -1 when the scales of the spatial parents hold an odd number of negative values on it.</summary>
+    /// <summary>
+    /// For each axis, -1 when the scales of the spatial parents that the drawn matrix carries hold an odd number of negative
+    /// values on it.
+    /// </summary>
     internal static Vector3 GetParentMirrorSigns(SceneComponent component)
     {
         var signs = Vector3.One;
-        for (var parent = component.SpatialParent; parent != null; parent = parent.SpatialParent)
+        for (var parent = component.SpatialParent; parent != null; parent = GetScaleParent(parent))
         {
-            signs *= GetMirrorSigns(parent.LocalScale);
+            if (CarriesScale(parent))
+            {
+                signs *= GetMirrorSigns(parent.LocalScale);
+            }
         }
 
         return signs;
@@ -168,16 +174,76 @@ public static class SpriteCollisionHelper
 
     internal static bool HasMirroringParent(SceneComponent component)
     {
-        for (var parent = component.SpatialParent; parent != null; parent = parent.SpatialParent)
+        for (var parent = component.SpatialParent; parent != null; parent = GetScaleParent(parent))
         {
             var scale = parent.LocalScale;
-            if (scale.X < 0f || scale.Y < 0f || scale.Z < 0f)
+            if (CarriesScale(parent) && (scale.X < 0f || scale.Y < 0f || scale.Z < 0f))
             {
                 return true;
             }
         }
 
         return false;
+    }
+
+    // A bone attachment that takes its scale or its rotation in world space (ADR-0402) cuts the scales above it out of the
+    // drawn matrix. With its rotation alone, the scale read back from the matrix is positive: its own mirrors are lost too.
+    private static SceneComponent GetScaleParent(SceneComponent parent)
+        => parent is BoneAttachmentComponent { AbsoluteScale: true } or BoneAttachmentComponent { AbsoluteRotation: true }
+            ? null
+            : parent.SpatialParent;
+
+    private static bool CarriesScale(SceneComponent parent)
+        => parent is not BoneAttachmentComponent { AbsoluteRotation: true, AbsoluteScale: false };
+
+    /// <summary>
+    /// The turn of a component as the mirrors the drawn matrix carries above it turn it, with no stretch: the rotations of
+    /// the chain, each mirrored by the scales above it. Under parents scaled alike on the three axes it is the turn of the
+    /// drawn matrix, and unlike that matrix it can be read back into a local rotation under any scale (ADR-0460).
+    /// </summary>
+    internal static Matrix GetMirroredOrientation(SceneComponent component)
+    {
+        var frame = GetMirroredFrame(component, out var signs);
+        return Conjugate(Matrix.CreateFromQuaternion(component.LocalOrientation), signs) * frame;
+    }
+
+    /// <summary>
+    /// What <see cref="GetMirroredOrientation"/> composes the local rotation of a component with: the result is that rotation,
+    /// conjugated by <paramref name="signs"/>, times this.
+    /// </summary>
+    internal static Matrix GetMirroredFrame(SceneComponent component, out Vector3 signs)
+    {
+        var parent = component.SpatialParent;
+        if (component is BoneAttachmentComponent attachment)
+        {
+            signs = Vector3.One;
+            if (attachment.AbsoluteRotation)
+            {
+                return Matrix.Identity;
+            }
+
+            // In world space for its scale only: its turn is that of the chain without scales.
+            if (attachment.AbsoluteScale)
+            {
+                var chain = parent?.WorldMatrixNoScale ?? Matrix.Identity;
+                chain.Translation = Vector3.Zero;
+                return attachment.FollowedBoneRotation * chain;
+            }
+
+            signs = GetParentMirrorSigns(component);
+            var above = parent == null ? Matrix.Identity : GetMirroredOrientation(parent);
+            return Conjugate(attachment.FollowedBoneRotation, signs) * above;
+        }
+
+        signs = GetParentMirrorSigns(component);
+        return parent == null ? Matrix.Identity : GetMirroredOrientation(parent);
+    }
+
+    /// <summary>A rotation seen through the mirrors of <paramref name="signs"/>; it is its own inverse.</summary>
+    internal static Matrix Conjugate(Matrix rotation, Vector3 signs)
+    {
+        var mirror = Matrix.CreateScale(signs);
+        return mirror * rotation * mirror;
     }
 
     // Under this squared ratio a mirroring parent has folded the drawn image onto a line.

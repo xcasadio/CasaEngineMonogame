@@ -19,7 +19,7 @@ Deux limites d'ADR-0458, avec l'accord de l'auteur (2026-12-25) :
 
 ## Impact
 
-`PhysicsBaseComponent`, `SpriteCollisionHelper` (membres internes). Aucune API publique ni aucun format changé. Effet sur les jeux : sous un parent en miroir seulement ; aucune échelle négative n'a été trouvée dans les jeux.
+`PhysicsBaseComponent`, `SpriteCollisionHelper`, `BoneAttachmentComponent`, `AnimatedSpriteComponent`, `CharacterControllerComponent`, `SteeringWallComponent` (membres internes). Aucune API publique ni aucun format changé. Effet sur les jeux : sous un parent en miroir seulement ; aucune échelle négative n'a été trouvée dans les jeux.
 
 ## Documentation Impact
 
