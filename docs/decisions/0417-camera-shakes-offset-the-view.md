@@ -14,7 +14,7 @@ Unity adds a Cinemachine impulse, and Unreal a camera shake, on top of the posed
 ## Decision
 
 - **D1. View offset.** A camera holds the sum of the offsets of its shakes, in camera space. `ViewMatrix` includes it, and the render frame takes the eye of that view. The transform, the kept target, the tracks and the shots never see it. Without a shake the view is bit-identical.
-- **D2. Law.** Per axis, `amplitude x waveform(frequency x t) x envelope(t)`. The waveform is `noise` (the default, continuous, from a seed) or `sine`. The envelope has a linear fade in, an optional exponential damping given by its half-life and a linear fade out, in seconds. The offset is exactly zero at the end. The law depends on the elapsed time only.
+- **D2. Law.** Per axis, `amplitude x waveform(frequency x t) x envelope(t)`. The waveform is `noise` (the default, continuous, from a seed) or `sine`; both leave from 0. The envelope has a linear fade in, an optional exponential damping given by its half-life and a linear fade out, in seconds; the two fades fit together in the duration. The offset is exactly zero at the end. The law depends on the elapsed time only.
 - **D3. `CameraShake` action.** It names the entity of a perspective camera and gives the amplitudes in meters and degrees, the frequency in cycles per second and the times in seconds. `wait: false` lets the sequence go on. Any end of the play removes its shakes.
 - **D4. Game API.** `WorldRuntimeSystems.CameraShakes` starts and stops the same shakes from code, on the time of the world. Shakes add up.
 - **D5. Clock.** A cutscene shake is evaluated at the steps of its director. On a render clock, the drawn offset is interpolated between the last two steps, as the camera is.

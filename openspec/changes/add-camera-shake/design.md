@@ -24,7 +24,7 @@ La caméra porte la somme des décalages de ses secousses : une translation et t
 
 À l'instant `t` depuis le début, pour chaque axe : `décalage = amplitude × forme(fréquence × t) × enveloppe(t)`.
 
-- **Forme** : `noise` (défaut), un bruit continu entre −1 et 1, tiré de `seed` et de l'axe ; ou `sine`, une oscillation régulière qui part de 0.
+- **Forme** : `noise` (défaut), un bruit continu entre −1 et 1, tiré de `seed` et de l'axe, qui part de 0 ; ou `sine`, une oscillation régulière qui part de 0.
 - **Enveloppe** : une montée linéaire pendant `fade_in_seconds`, un amortissement exponentiel de demi-vie `half_life_seconds` s'il est donné, et une descente linéaire jusqu'à 0 pendant `fade_out_seconds`.
 - **Fin** : à `seconds`, le décalage vaut exactement 0.
 
@@ -48,7 +48,7 @@ La loi est une fonction de `t` seul, sans état. Deux lectures avec le même `se
 ```
 
 - `entity` nomme une entité qui porte une caméra perspective, comme pour `CameraShot`.
-- Une amplitude au moins est non nulle. Les amplitudes sont en mètres et en degrés (tangage, lacet, roulis), positives ou nulles. `seconds` et `frequency`, en cycles par seconde, sont strictement positifs. Montée et descente tiennent dans `seconds`.
+- Une amplitude au moins est non nulle. Les amplitudes sont en mètres et en degrés (tangage, lacet, roulis), positives ou nulles. `seconds` et `frequency`, en cycles par seconde, sont strictement positifs. La montée et la descente tiennent ensemble dans `seconds`.
 - `wait` vaut vrai par défaut, comme pour `CameraShot`. Avec `false`, l'action rend la main aussitôt et la secousse dure jusqu'à `seconds`.
 - La fin de la lecture, quelle qu'en soit la cause, retire ses secousses.
 - Une clé n'est écrite que si elle diffère de son défaut.

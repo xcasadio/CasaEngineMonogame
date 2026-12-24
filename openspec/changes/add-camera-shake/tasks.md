@@ -5,7 +5,7 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 ## 1. Runtime
 
 - [x] ✅ 1.1 Relever les lecteurs de la vue et de l'œil dans le rendu, puis ajouter la couche de décalage à la caméra et à `RenderFrameFactory` (design, décision 1) ; `CameraOccluderSystem` lit l'œil et la vue sans secousse. Validation : vue identique au bit près sans secousse ; œil et vue cohérents ; position, cible et plans inchangés ; caméra enfant ; pose présentée ; désignation à la souris ; un décor à la limite du masquage garde sa visibilité pendant une secousse. Build runtime et tests des caméras. Commit : `feat(rendering): add an additive view offset to cameras`
-- [ ] ⏳ 1.2 Écrire la loi et le système des secousses, avec l'API de jeu (design, décisions 2 et 4). Validation : les deux formes, l'enveloppe, les bornes, la fin exacte, la graine, la somme, deux cadences, la pause, la poignée périmée, la caméra retirée, `World.Clear` ; zéro allocation. Build runtime et tests ciblés. Commit : `feat(rendering): add camera shakes`
+- [x] ✅ 1.2 Écrire la loi et le système des secousses, avec l'API de jeu (design, décisions 2 et 4). Validation : les deux formes, l'enveloppe, les bornes, la fin exacte, la graine, la somme, deux cadences, la pause, la poignée périmée, la caméra retirée, `World.Clear` ; zéro allocation. Build runtime et tests ciblés. Commit : `feat(rendering): add camera shakes`
 - [ ] ⏳ 1.3 Ajouter l'action `CameraShake`, sur les deux horloges et au temps de rendu (design, décisions 3 et 5). Validation : aller-retour, une erreur par règle, `wait` vrai et faux, plan et piste en cours, coupe, arrêt, échec, remplacement, pas retenu, interpolation. Build runtime et tests ciblés. Commit : `feat(cutscenes): add the CameraShake action`
 
 ## 2. Éditeur
