@@ -1007,8 +1007,8 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
     /// scaled, mirrored, sheared or arbitrary quad is drawn as the PS1 draws it. <paramref name="sourceInTexture"/> is the raw
     /// texture window of the PS1 data in texels (<c>u, v, w, h</c>): the texture coordinates are its corners, never flipped (the
     /// mirror is in the corners), and a mirrored axis names its window one texel back, as the producer gives it. The quad is
-    /// drawn with the screen-resolution rule of ADR-0068 (exact at factor 1, one texel per PS1 pixel for a 1:1 quad at any
-    /// factor); the mode queues two entries of the same key on two disjoint raw-alpha windows (ADR-0051), like a sprite.
+    /// drawn with the screen-resolution rule of ADR-0068 (exact at factor 1), and an upright one with the texel of each PS1 pixel
+    /// at any factor (ADR-0404); the mode queues two entries of the same key on two disjoint raw-alpha windows (ADR-0051), like a sprite.
     /// </summary>
     public void DrawPsxQuad(Texture2D texture, Rectangle sourceInTexture, Vector2 topLeft, Vector2 topRight, Vector2 bottomLeft,
         Vector2 bottomRight, Color color, float z, in RenderSortKey2D sortKey, SpritePsxSemiTransparency psxSemiTransparency,
@@ -1235,10 +1235,58 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         effect.Parameters["Scale"].SetValue(projection.M11 * viewport.Width * 0.5f);
     }
 
+    /// <summary>
+    /// The first and last texel a free quad may show (ADR-0404): the columns and rows of its window, the raw window of a mirrored
+    /// axis starting one texel before its image (ADR-0068). An axis is mirrored when its first corner is to the right of, or
+    /// below, its last one (world units, y up).
+    /// </summary>
+    internal static Vector4 ComputePsxQuadTexelBounds(Rectangle window, Vector3 topLeft, Vector3 topRight, Vector3 bottomLeft)
+    {
+        int left = window.Left + (topLeft.X > topRight.X ? 1 : 0);
+        int top = window.Top + (topLeft.Y < bottomLeft.Y ? 1 : 0);
+        return new Vector4(left, top, left + window.Width - 1, top + window.Height - 1);
+    }
+
+    /// <summary>
+    /// The texel rule of an upright quad (ADR-0404), one whose edges are parallel to the axes: its left and top edges, the texel
+    /// coordinate there, and its change for one world unit to the right (x, y) and down (z, w). False for any other quad.
+    /// </summary>
+    internal static bool TryComputeUprightPsxQuad(Rectangle window, Vector3 topLeft, Vector3 topRight, Vector3 bottomLeft,
+        Vector3 bottomRight, out Vector2 origin, out Vector2 texel, out Vector4 step)
+    {
+        var across = new Vector2(topRight.X - topLeft.X, topRight.Y - topLeft.Y);
+        var down = new Vector2(bottomLeft.X - topLeft.X, bottomLeft.Y - topLeft.Y);
+        bool parallelogram = topRight.X + bottomLeft.X == topLeft.X + bottomRight.X && topRight.Y + bottomLeft.Y == topLeft.Y + bottomRight.Y;
+        bool upright = (across.Y == 0f && down.X == 0f) || (across.X == 0f && down.Y == 0f);
+        origin = default;
+        texel = default;
+        step = default;
+        if (!parallelogram || !upright || across == Vector2.Zero || down == Vector2.Zero)
+        {
+            return false;
+        }
+
+        Vector2 u = across * (window.Width / across.LengthSquared());
+        Vector2 v = down * (window.Height / down.LengthSquared());
+        origin = new Vector2(Math.Min(topLeft.X, bottomRight.X), Math.Max(topLeft.Y, bottomRight.Y));
+        var fromTopLeft = new Vector2(origin.X - topLeft.X, origin.Y - topLeft.Y);
+        texel = new Vector2(window.X + PsxQuadTexelShift + Vector2.Dot(u, fromTopLeft), window.Y + PsxQuadTexelShift + Vector2.Dot(v, fromTopLeft));
+        step = new Vector4(u.X, v.X, -u.Y, -v.Y);
+        return true;
+    }
+
     private static void DrawPsxQuadEntry(Effect effect, in SpriteDisplayData entry, int index, GraphicsDevice graphicsDevice)
     {
         effect.Parameters["Texture"].SetValue(entry.Texture);
         effect.Parameters["TextureSize"].SetValue(new Vector2(entry.Texture.Width, entry.Texture.Height));
+        effect.Parameters["TexelBounds"].SetValue(ComputePsxQuadTexelBounds(entry.SourceInTexture,
+            entry.BottomLeft.Position, entry.TopLeft.Position, entry.BottomRight.Position));
+        bool upright = TryComputeUprightPsxQuad(entry.SourceInTexture, entry.BottomLeft.Position, entry.TopLeft.Position,
+            entry.BottomRight.Position, entry.TopRight.Position, out Vector2 origin, out Vector2 texel, out Vector4 step);
+        effect.Parameters["Upright"].SetValue(upright ? 1f : 0f);
+        effect.Parameters["UprightOrigin"].SetValue(origin);
+        effect.Parameters["UprightTexel"].SetValue(texel);
+        effect.Parameters["UprightStep"].SetValue(step);
         effect.Parameters["Color"].SetValue(entry.Color.ToVector4());
         effect.Parameters["World"].SetValue(entry.WorldMatrix);
         effect.Parameters["AlphaWindow"].SetValue(new Vector2(entry.AlphaMin, entry.AlphaMax));
