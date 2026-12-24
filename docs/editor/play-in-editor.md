@@ -169,7 +169,7 @@ Neither Start nor Stop changes the modified state of the world: the editor does 
 
 ## Save games of a play session
 
-A game played in the editor, in both modes and in `--play-smoke`, does not touch the saves of the real game. `GameSettings.SaveGames` writes in `%LOCALAPPDATA%\<ProjectName>.editor-play-<key>\SaveGames`, next to the folder of the game; the key comes from the project directory, so two projects of the same name, or two copies of one project, do not share saves. Saves recorded from the editor before this behaviour stay in `%LOCALAPPDATA%\<ProjectName>\SaveGames`: nothing is moved, read or deleted ([ADR-0454](../decisions/0454-a-game-played-in-the-editor-leaves-the-real-saves-and-the-mute-alone.md)). A game that saves with a service or files of its own is not redirected.
+A game played in the editor, in both modes and in `--play-smoke`, does not touch the saves of the real game. `GameSettings.SaveGames` writes in `%LOCALAPPDATA%\<ProjectName>.editor-play-<key>\SaveGames`, next to the folder of the game; the key comes from the project directory, so two projects of the same name, or two copies of one project, do not share saves. Saves recorded from the editor before this behaviour stay in `%LOCALAPPDATA%\<ProjectName>\SaveGames`: nothing is moved, read or deleted ([ADR-0454](../decisions/0454-a-game-played-in-the-editor-leaves-the-real-saves-and-the-mute-alone.md)). The editor keeps this folder for as long as it runs, so code of a game still alive after Stop writes there too. A game that saves with a service or files of its own is not redirected.
 
 ## Undo and redo
 
@@ -192,7 +192,7 @@ The review is [retrodoc-review-play-in-editor-guide.md](../audits/retrodoc-revie
 - **No simulated size.** The picture keeps the size of the viewport whatever size the game asks for.
 - **One session.** One game and one edit world at a time.
 - **Static fields.** The engine resets no static field of a gameplay assembly between two sessions ([game-instance.md](../engine/game-instance.md)).
-- **Sound.** Stop gives back the bus volumes and mutes and the audio mute of the project as they were at Play, so a later save writes nothing of the game; a mute changed in the editor during Play is replaced too. The Master limiter, and buses or effects the game added, are not restored ([ADR-0454](../decisions/0454-a-game-played-in-the-editor-leaves-the-real-saves-and-the-mute-alone.md)).
+- **Sound.** Stop gives back the bus volumes and mutes and the audio mute of the project as they were at Play, so a later save writes nothing of the game. A mute or solo you change in the mixer panel during Play is kept; a bus volume you change there during Play is replaced in the live mixer until your next edit. The Master limiter, and buses or effects the game added, are not restored ([ADR-0454](../decisions/0454-a-game-played-in-the-editor-leaves-the-real-saves-and-the-mute-alone.md)).
 - **Settings written directly.** A game that assigns a property of `GameSettings.ProjectSettings` itself changes what the next save of the project writes: Stop restores only the audio mute.
 - **Same process.** The game runs inside the editor: a native crash or an endless loop of the game takes the editor with it, unsaved changes included.
 - **Shared assets.** The edited world and the played one use the same asset instances: a game that modifies an asset must modify a copy, or the edited world shows the change after Stop.

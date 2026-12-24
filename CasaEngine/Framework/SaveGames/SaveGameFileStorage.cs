@@ -57,8 +57,7 @@ internal sealed class SaveGameFileStorage
     private readonly Func<string> _localApplicationDataProvider;
     private readonly Func<string> _projectNameProvider;
     private string _folderPath;
-    private Func<string> _sessionFolderProvider;
-    private string _sessionFolderPath;
+    private Func<string> _hostFolderProvider;
 
     /// <summary>
     /// Default folder: <c>LocalApplicationData/&lt;ProjectName&gt;/SaveGames</c>, resolved at the first I/O
@@ -96,15 +95,15 @@ internal sealed class SaveGameFileStorage
     }
 
     /// <summary>
-    /// The folder holding the slots, resolving it on first use: the one of the running session
-    /// (<see cref="BeginSessionFolder"/>), else the one of this storage. Touches no disk.
+    /// The folder holding the slots: the one of the host (<see cref="UseHostFolder"/>), asked each time, else the one of this
+    /// storage, resolved on first use. Touches no disk.
     /// </summary>
     /// <exception cref="InvalidOperationException">The default folder cannot be resolved safely.</exception>
     internal string ResolveFolderPath()
     {
-        if (_sessionFolderProvider != null)
+        if (_hostFolderProvider != null)
         {
-            return _sessionFolderPath ??= Path.GetFullPath(_sessionFolderProvider());
+            return Path.GetFullPath(_hostFolderProvider());
         }
 
         if (_folderPath == null)
@@ -116,21 +115,14 @@ internal sealed class SaveGameFileStorage
     }
 
     /// <summary>
-    /// Stores in the folder of <paramref name="folderProvider"/> until <see cref="EndSessionFolder"/>, for a game that a host runs
-    /// (ADR-0454). Like the default folder, it is asked for at the first I/O call. The folder of this storage is left as it is.
+    /// Stores from now on in the folder of <paramref name="folderProvider"/>, for a process that runs games which are not the
+    /// real one, the editor (ADR-0454). It is asked at every call, so the folder follows the project that is open.
     /// </summary>
-    internal void BeginSessionFolder(Func<string> folderProvider)
+    internal void UseHostFolder(Func<string> folderProvider)
     {
         ArgumentNullException.ThrowIfNull(folderProvider);
 
-        _sessionFolderProvider = folderProvider;
-        _sessionFolderPath = null;
-    }
-
-    internal void EndSessionFolder()
-    {
-        _sessionFolderProvider = null;
-        _sessionFolderPath = null;
+        _hostFolderProvider = folderProvider;
     }
 
     public bool Exists(string slotName)

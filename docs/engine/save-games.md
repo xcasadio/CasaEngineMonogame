@@ -47,7 +47,7 @@ The design follows the pattern of Unreal's `USaveGame`, Godot's `user://` and Un
 - `GameSettings.SaveGames`: `LocalApplicationData/<ProjectName>/SaveGames/<slot>.sav`. The folder is resolved at the first I/O call, not at construction, then kept.
 - Another folder: `new SaveGameService(folderPath)` (public; a relative path is made absolute at construction; an empty path throws `ArgumentException`). Nothing is created on disk until the first save. `SaveGameDemo` does this, with a `SaveGames` folder beside the executable.
 - The folder is created by the first `Save`. A missing folder is an empty list for `ListSlots` and is not created by it.
-- Played in the editor, a game does not use this folder: `GameSettings.SaveGames` writes in `LocalApplicationData/<ProjectName>.editor-play-<key>/SaveGames`, one folder per project directory, from Play to Stop ([play in the editor](../editor/play-in-editor.md#save-games-of-a-play-session), [ADR-0454](../decisions/0454-a-game-played-in-the-editor-leaves-the-real-saves-and-the-mute-alone.md)). The launcher and exported games are unchanged. A service built on a folder you choose is not redirected.
+- Played in the editor, a game does not use this folder: `GameSettings.SaveGames` writes in `LocalApplicationData/<ProjectName>.editor-play-<key>/SaveGames`, one folder per project directory, for as long as the editor runs ([play in the editor](../editor/play-in-editor.md#save-games-of-a-play-session), [ADR-0454](../decisions/0454-a-game-played-in-the-editor-leaves-the-real-saves-and-the-mute-alone.md)). The launcher and exported games are unchanged. A service built on a folder you choose is not redirected.
 
 ### Slot names
 

@@ -54,9 +54,7 @@ public sealed class SaveGameService
     {
     }
 
-    internal void BeginSessionFolder(Func<string> folderProvider) => _storage.BeginSessionFolder(folderProvider);
-
-    internal void EndSessionFolder() => _storage.EndSessionFolder();
+    internal void UseHostFolder(Func<string> folderProvider) => _storage.UseHostFolder(folderProvider);
 
     internal string ResolveFolderPath() => _storage.ResolveFolderPath();
 
