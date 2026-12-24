@@ -104,7 +104,7 @@ internal static class CutsceneActionCoroutineFactory
                 {
                     if (string.IsNullOrEmpty(playSoundAction.EntityName))
                     {
-                        PlaySound(playSoundAction, world, GetAudioService(world, owner));
+                        StartSound(playSoundAction, world, owner, GetAudioService(world, owner), null, playToken);
                         break;
                     }
 
@@ -117,7 +117,7 @@ internal static class CutsceneActionCoroutineFactory
                     }
 
                     AudioService soundService = GetAudioService(world, owner);
-                    AudioVoiceHandle voice = PlaySoundAt(playSoundAction, world, soundService, soundPosition);
+                    AudioVoiceHandle voice = StartSound(playSoundAction, world, owner, soundService, soundPosition, playToken);
                     if (playSoundAction.Follow && voice != AudioVoiceHandle.None)
                     {
                         // ADR-0317 P4: detached, so the action ends now, like a PlaySound; started now, the coroutine first runs on
@@ -146,6 +146,20 @@ internal static class CutsceneActionCoroutineFactory
                         fadeMusicAction.DurationSeconds);
                 }
 
+                break;
+
+            case FadeSoundCutsceneActionData fadeSoundAction:
+                // The service ramps the volume; the action lasts its duration whatever became of the sound (ADR-0425).
+                owner.Sounds.Fade(fadeSoundAction.Name, fadeSoundAction.TargetVolume.Value, fadeSoundAction.DurationSeconds);
+                if (fadeSoundAction.DurationSeconds > 0f)
+                {
+                    yield return WaitFor(owner, fadeSoundAction.DurationSeconds);
+                }
+
+                break;
+
+            case StopSoundCutsceneActionData stopSoundAction:
+                owner.Sounds.Stop(stopSoundAction.Name, stopSoundAction.FadeOutSeconds);
                 break;
 
             case FadeScreenCutsceneActionData fadeScreenAction:
@@ -1423,29 +1437,14 @@ internal static class CutsceneActionCoroutineFactory
         => PlaySound(action, world, GetAudioService(world, null));
 
     private static void PlaySound(PlaySoundCutsceneActionData action, World world, AudioService audioService)
-    {
-        if (audioService == null)
-        {
-            return;
-        }
-
-        WithSoundAsset(world, action.SoundAssetId, asset =>
-        {
-            var overrides = new SoundPlaybackOverrides(
-                volume: asset.Volume * action.Volume,
-                busName: action.BusName);
-
-            audioService.PlaySound(asset, overrides, GetVoiceOwner(action.Lifetime, world));
-        });
-    }
+        => StartSound(action, world, null, audioService, null, 0);
 
     /// <summary>
-    /// The same sound, with the same overrides, owner and lifetime, played at <paramref name="position"/> (ADR-0303). A sound
-    /// whose asset is not spatial plays as <see cref="PlaySound(PlaySoundCutsceneActionData, World, AudioService)"/> does: the
-    /// position only matters to a spatial asset. Returns the voice, which a follow moves (ADR-0317), or
-    /// <see cref="AudioVoiceHandle.None"/> when nothing started.
+    /// Plays the sound, at <paramref name="position"/> when there is one (ADR-0303): it only matters to a spatial asset. The play
+    /// of <paramref name="owner"/> keeps the voice when the action names it or binds it to the play (ADR-0425). Returns the
+    /// voice, which a follow moves (ADR-0317), or <see cref="AudioVoiceHandle.None"/> when nothing started.
     /// </summary>
-    private static AudioVoiceHandle PlaySoundAt(PlaySoundCutsceneActionData action, World world, AudioService audioService, System.Numerics.Vector3 position)
+    private static AudioVoiceHandle StartSound(PlaySoundCutsceneActionData action, World world, CutsceneDirector owner, AudioService audioService, System.Numerics.Vector3? position, int playToken)
     {
         if (audioService == null)
         {
@@ -1459,7 +1458,27 @@ internal static class CutsceneActionCoroutineFactory
                 volume: asset.Volume * action.Volume,
                 busName: action.BusName);
 
-            voice = audioService.PlaySoundAt(asset, position, overrides, GetVoiceOwner(action.Lifetime, world));
+            object voiceOwner = GetVoiceOwner(action.Lifetime, world);
+            voice = position is { } place
+                ? audioService.PlaySoundAt(asset, place, overrides, voiceOwner)
+                : audioService.PlaySound(asset, overrides, voiceOwner);
+
+            bool endsWithPlay = action.Lifetime == CutsceneAudioLifetime.Cutscene;
+            if (voice == AudioVoiceHandle.None || owner == null || (string.IsNullOrEmpty(action.Name) && !endsWithPlay))
+            {
+                return;
+            }
+
+            if (owner.IsPlayingToken(playToken))
+            {
+                // The volume of the voice holds the variation the asset drew, which a fade must keep; at 0 it cannot be read.
+                float scale = action.Volume > 0f ? audioService.GetVoiceVolume(voice) / action.Volume : asset.Volume;
+                owner.Sounds.Add(string.IsNullOrEmpty(action.Name) ? null : action.Name, audioService, voice, scale, endsWithPlay);
+            }
+            else if (endsWithPlay)
+            {
+                audioService.Stop(voice);
+            }
         });
 
         return voice;

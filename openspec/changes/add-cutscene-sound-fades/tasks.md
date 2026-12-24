@@ -10,8 +10,8 @@ Builds : `dotnet build CasaEngine.MonoGame.sln -m:4` et `dotnet build CasaEngine
 
 ## 1. Runtime
 
-- [ ] ⏳ 1.1 Ajouter `name` et `lifetime: Cutscene` à `PlaySound`, et la liste des sons de la lecture dans le directeur (design, décisions 1, 2 et 4). Validation : aller-retour, fichiers existants inchangés, erreurs, fin, arrêt, échec et remplacement de la lecture, son placé et suivi ; build moteur.
-- [ ] ⏳ 1.2 Ajouter `FadeSound` et `StopSound` : données, types, lecture et écriture, validation, exécution (décisions 2, 3 et 5). Validation : volume propre de l'asset, départ à 0, fondu remplacé, son terminé, nom inconnu, son en boucle arrêté, ralenti, 30/60/144 ; build moteur.
+- [x] ✅ 1.1 Ajouter `name` et `lifetime: Cutscene` à `PlaySound`, et la liste des sons de la lecture dans le directeur (design, décisions 1, 2 et 4). Validation : aller-retour, fichiers existants inchangés, erreurs, fin, arrêt, échec et remplacement de la lecture, son placé et suivi ; build moteur.
+- [x] ✅ 1.2 Ajouter `FadeSound` et `StopSound` : données, types, lecture et écriture, validation, exécution (décisions 2, 3 et 5). Validation : volume propre de l'asset, départ à 0, fondu remplacé, son terminé, nom inconnu, son en boucle arrêté, ralenti, 30/60/144 ; build moteur.
 
 ## 2. Éditeur
 

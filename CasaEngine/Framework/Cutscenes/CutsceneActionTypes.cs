@@ -12,6 +12,8 @@ public static class CutsceneActionTypes
     public const string PlayMusic = "PlayMusic";
     public const string StopMusic = "StopMusic";
     public const string FadeMusic = "FadeMusic";
+    public const string FadeSound = "FadeSound";
+    public const string StopSound = "StopSound";
     public const string FadeScreen = "FadeScreen";
     public const string WaitFrames = "WaitFrames";
     public const string FadeScreenFrames = "FadeScreenFrames";

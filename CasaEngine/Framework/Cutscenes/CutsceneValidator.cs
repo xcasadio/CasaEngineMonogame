@@ -17,6 +17,9 @@ public static class CutsceneValidator
         }
 
         ValidateAction(asset.RootAction, "root_action", asset.Roles, result);
+        var soundNames = new HashSet<string>(StringComparer.Ordinal);
+        CollectSoundNames(asset.RootAction, soundNames);
+        ValidateSoundNames(asset.RootAction, "root_action", soundNames, result);
         return result;
     }
 
@@ -113,6 +116,11 @@ public static class CutsceneValidator
                 ReportFormatError("bone", playSoundAction.FormatErrors, path, "PlaySound", result);
                 ReportFormatError("follow", playSoundAction.FormatErrors, path, "PlaySound", result);
                 ReportFormatError("lifetime", playSoundAction.FormatErrors, path, "PlaySound", result);
+                ReportFormatError("name", playSoundAction.FormatErrors, path, "PlaySound", result);
+                if (!string.IsNullOrEmpty(playSoundAction.Name) && !CutsceneRoles.IsValidName(playSoundAction.Name))
+                {
+                    result.AddError(path, $"PlaySound.name '{playSoundAction.Name}' is not a sound name: use ASCII letters, digits, '-' and '_'.");
+                }
 
                 // ADR-0317: a bone and a follow are relative to the entity the sound plays at.
                 if (string.IsNullOrEmpty(playSoundAction.EntityName) && !playSoundAction.FormatErrors.ContainsKey("entity"))
@@ -142,6 +150,10 @@ public static class CutsceneValidator
                 }
 
                 ReportFormatError("lifetime", playMusicAction.FormatErrors, path, "PlayMusic", result);
+                if (playMusicAction.Lifetime == CutsceneAudioLifetime.Cutscene)
+                {
+                    result.AddError(path, "PlayMusic.lifetime cannot be Cutscene: use World or Game, and StopMusic.");
+                }
 
                 break;
 
@@ -162,6 +174,35 @@ public static class CutsceneValidator
                 if (fadeMusicAction.DurationSeconds < 0f)
                 {
                     result.AddError(path, "FadeMusic.duration_seconds must be greater than or equal to zero.");
+                }
+
+                break;
+
+            case FadeSoundCutsceneActionData fadeSoundAction:
+                ValidateRequiredString(fadeSoundAction.Name, "name", fadeSoundAction.FormatErrors, path, "FadeSound", result);
+                if (!fadeSoundAction.TargetVolume.HasValue)
+                {
+                    ReportMissing("target_volume", fadeSoundAction.FormatErrors, path, "FadeSound", result);
+                }
+                else if (!(fadeSoundAction.TargetVolume.Value is >= 0f and <= 1f))
+                {
+                    result.AddError(path, "FadeSound.target_volume must be between zero and one.");
+                }
+
+                ReportFormatError("duration_seconds", fadeSoundAction.FormatErrors, path, "FadeSound", result);
+                if (!(fadeSoundAction.DurationSeconds >= 0f && float.IsFinite(fadeSoundAction.DurationSeconds)))
+                {
+                    result.AddError(path, "FadeSound.duration_seconds must be a finite number greater than or equal to zero.");
+                }
+
+                break;
+
+            case StopSoundCutsceneActionData stopSoundAction:
+                ValidateRequiredString(stopSoundAction.Name, "name", stopSoundAction.FormatErrors, path, "StopSound", result);
+                ReportFormatError("fade_out_seconds", stopSoundAction.FormatErrors, path, "StopSound", result);
+                if (!(stopSoundAction.FadeOutSeconds >= 0f && float.IsFinite(stopSoundAction.FadeOutSeconds)))
+                {
+                    result.AddError(path, "StopSound.fade_out_seconds must be a finite number greater than or equal to zero.");
                 }
 
                 break;
@@ -945,6 +986,50 @@ public static class CutsceneValidator
         result.AddError(path, formatErrors.TryGetValue(key, out string message)
             ? $"{actionName}.{message}"
             : $"{actionName}.{key} is required.");
+    }
+
+    private static List<CutsceneActionData> GetChildren(CutsceneActionData action) => action switch
+    {
+        SequenceCutsceneActionData sequence => sequence.Actions,
+        ParallelCutsceneActionData parallel => parallel.Actions,
+        RepeatCutsceneActionData repeat => repeat.Actions,
+        AtCutsceneActionData at => at.Actions,
+        _ => null,
+    };
+
+    private static void CollectSoundNames(CutsceneActionData action, HashSet<string> names)
+    {
+        if (action is PlaySoundCutsceneActionData { Name.Length: > 0 } playSound)
+        {
+            names.Add(playSound.Name);
+        }
+
+        List<CutsceneActionData> children = GetChildren(action);
+        for (int index = 0; index < (children?.Count ?? 0); index++)
+        {
+            CollectSoundNames(children[index], names);
+        }
+    }
+
+    /// <summary>The name of a FadeSound or a StopSound must be the one a PlaySound of the cutscene gives, wherever it is (ADR-0425).</summary>
+    private static void ValidateSoundNames(CutsceneActionData action, string path, HashSet<string> names, CutsceneValidationResult result)
+    {
+        string name = action switch
+        {
+            FadeSoundCutsceneActionData fadeSound => fadeSound.Name,
+            StopSoundCutsceneActionData stopSound => stopSound.Name,
+            _ => null,
+        };
+        if (!string.IsNullOrWhiteSpace(name) && !names.Contains(name))
+        {
+            result.AddError(path, $"{action.Type}.name '{name}' is not the name of a PlaySound of the cutscene.");
+        }
+
+        List<CutsceneActionData> children = GetChildren(action);
+        for (int index = 0; index < (children?.Count ?? 0); index++)
+        {
+            ValidateSoundNames(children[index], $"{path}.actions[{index}]", names, result);
+        }
     }
 
     private static void ValidateActionList(List<CutsceneActionData> actions, string path, string actionName, List<string> roles, CutsceneValidationResult result)

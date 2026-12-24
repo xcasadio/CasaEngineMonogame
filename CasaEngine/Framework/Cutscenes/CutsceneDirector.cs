@@ -45,6 +45,7 @@ public sealed class CutsceneDirector
     // The camera tracks this director poses at its steps (ADR-0352): one entry per driven play, kept and reused.
     private readonly List<DrivenCameraTrack> _drivenCameraTracks = [];
     private readonly List<TransformTrackPlayback> _transformTracks = [];
+    private readonly CutsceneSounds _sounds = new();
 
     // The camera shots this director poses (ADR-0355): one per camera, kept and reused. A pass is one pose of all of them.
     private readonly List<CameraShotRuntime> _cameraShots = [];
@@ -720,7 +721,7 @@ public sealed class CutsceneDirector
     /// <summary>
     /// Why an action cannot run on a game-driven clock (ADR-0304 P4), or null when it can: its effect follows the world's
     /// time or the world's frames, which the director's steps do not drive. PlaySound, PlayMusic and StopMusic only start
-    /// something at a step and are allowed; FadeMusic follows the steps of the director. PlayCameraTrack is allowed: the
+    /// something at a step and are allowed, as is StopSound; FadeMusic and FadeSound follow the steps of the director. PlayCameraTrack is allowed: the
     /// director poses its track at each step (ADR-0352). StartCameraTrack is not: the track it starts outlives the cutscene.
     /// </summary>
     internal static string GetWorldTimeReason(CutsceneActionData action) => action switch
@@ -846,6 +847,7 @@ public sealed class CutsceneDirector
         }
 
         _transformTracks.Clear();
+        _sounds.EndPlay();
         if (state == CutsceneRuntimeState.Completed && _cameraShots.Count > 0)
         {
             // The last pose of a play that completed: the actions of its last step are done, and a play that an Ended handler
@@ -949,6 +951,9 @@ public sealed class CutsceneDirector
 
         _drivenCameraTracks.RemoveRange(kept, _drivenCameraTracks.Count - kept);
     }
+
+    /// <summary>The named sounds of the running play and those that end with it (ADR-0425).</summary>
+    internal CutsceneSounds Sounds => _sounds;
 
     /// <summary>
     /// Starts a transform track (ADR-0424) of the play running now and writes its first pose. It replaces the one the entity
