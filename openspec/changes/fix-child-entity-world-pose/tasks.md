@@ -42,7 +42,7 @@ L'ordre est imposé : 1.1, 1.2, 1.3, puis 2.1.
 
 ## 3. Vérifications avant la fusion
 
-- [ ] 🧪 3.1 Vérifier une scène d'éditeur, sur une copie d'`EmptyProject`, et noter chaque résultat sous la tâche. Commit : `docs(openspec): record the editor check of the child entity poses`.
+- [x] ✅ 3.1 Vérifier une scène d'éditeur, sur une copie d'`EmptyProject`, et noter chaque résultat sous la tâche. Commit : `docs(openspec): record the editor check of the child entity poses`.
   - Cube à la position locale 0 sous un parent en (10, 0, 0) : dessin et gizmo au même endroit.
   - Parent tourné de 90° : déplacer et tourner l'enfant au gizmo, annuler, rétablir, enregistrer, rouvrir ; mêmes valeurs.
   - Lumière ponctuelle et spot enfants : repère et éclairage au même endroit.
@@ -55,7 +55,9 @@ L'ordre est imposé : 1.1, 1.2, 1.3, puis 2.1.
     - Corps dynamique d'une entité enfant (fixture et masse écrites dans le `.world`) : en Play il tombe droit en monde, le parent ne bouge pas ; Stop rend la pose d'édition.
   - Reste à l'auteur : parent tourné de 90° avec déplacement et rotation au gizmo, annuler et rétablir (la commande à distance n'a ni rotation ni geste de gizmo) ; modèle importé à plusieurs niveaux de nœuds (aucun dans les projets utilisés) ; l'éclairage à l'oeil.
     - Aucune capture de `docs/images/` n'a été reprise : aucune ne montre une entité enfant déplacée d'après le design, et ce n'est pas revérifié.
-- [ ] 🧪 3.2 Lancer les projets et démos de la table « À vérifier à l'écran » de `design.md`, un par un, avant et après le changement, et noter tout écart. Commit : `docs(openspec): record the sample check of the world pose fix`. Un écart non expliqué passe la tâche en ⚠️. Elle reste 🧪 tant que l'auteur n'a pas vu RPGDemo et la scène de 3.1.
+  - Recette de l'auteur du 2026-12-24, mot pour mot : « recette OK pour tout / fusionne et push une fois la suite complete verte ». Elle couvre l'essai parent et enfant au gizmo resté à jouer. Le modèle importé à plusieurs niveaux de nœuds n'a toujours aucun projet pour le montrer.
+  - Deux correctifs ont été finis pendant l'essai, absents de la version d'essai ouverte pour lui (`e0e420dc5`), donc peut-être pas vus par l'auteur : le signe de `Scale` sous un miroir (`570dff701`) et l'axe de gizmo vu sous moins de 20 degrés (`c8c58e431`).
+- [x] ✅ 3.2 Lancer les projets et démos de la table « À vérifier à l'écran » de `design.md`, un par un, avant et après le changement, et noter tout écart. Commit : `docs(openspec): record the sample check of the world pose fix`. Un écart non expliqué passe la tâche en ⚠️. Elle reste 🧪 tant que l'auteur n'a pas vu RPGDemo et la scène de 3.1.
   - Fait le 2026-12-24 : une capture par démo et par projet, sur `59c852d13` (copie temporaire) puis sur `f0c2b0024`, 19 paires. Aucun écart non expliqué.
     - Identiques ou à quelques pixels de temps près : audio, Collision 2d, effet visuel, élévation, gestes, tuiles 3d, OrientedSprite, PerspectiveCamera, PixelUi, SandBoxGame, SpriteCutscene, SpriteDrawOrder, WalkMesh.
     - Écarts de temps : Collision 3d (empilement qui tombe), interpolation (alpha), VideoSprite (autre image du clip). VideoCameraTrack : une première capture de départ sans fond vidéo ; six captures de chaque côté montrent ensuite le même cycle.
@@ -63,6 +65,7 @@ L'ordre est imposé : 1.1, 1.2, 1.3, puis 2.1.
     - Non couvert : RPGDemo n'est vu qu'à son écran titre (entrée clavier nécessaire) ; `SkinnedAnimationSample` (éditeur) non lancé.
     - Ces lancements ont eu lieu alors qu'un `testhost` d'un autre worktree tournait.
   - L'auteur a joué RPGDemo et `SkinnedAnimationSample` sur `b4e40f899` : « recette ok ». L'essai parent et enfant au gizmo (3.1) reste à jouer.
+  - Recette complète acceptée le 2026-12-24 : « recette OK pour tout / fusionne et push une fois la suite complete verte ».
 - [x] ✅ 3.3 Contrôler les jeux externes, en lecture seule. Commit : `docs(openspec): record the read-only check of the external games`.
   - Demander d'abord à l'auteur les dossiers des jeux (P3) ; sans réponse, ⚠️ et arrêt.
   - Dans leurs `.world` et `.entity` : lister les entités enfants dont la position, la rotation ou l'échelle locale n'est pas neutre, et celles dont le parent est déplacé, tourné ou mis à l'échelle.
@@ -76,7 +79,10 @@ L'ordre est imposé : 1.1, 1.2, 1.3, puis 2.1.
 
 ## 4. Intégration
 
-- [ ] ⏳ 4.1 Valider l'ensemble : les deux builds, la suite par groupes sous le chien de garde (`bash Tools/test-resources/run-test-groups.sh`, aucun autre `testhost` en cours), les tests graphiques en série, `openspec validate --all`, `bash Tools/check-docs.sh --strict`. Faire relire le code par un agent `general-purpose` sur opus, avec la liste des lecteurs, et les documents par `doc-verifier`. Noter les sorties et les verdicts sous la tâche. Commit : `docs(openspec): record the validation of the world pose fix`.
+- [x] ✅ 4.1 Valider l'ensemble : les deux builds, la suite par groupes sous le chien de garde (`bash Tools/test-resources/run-test-groups.sh`, aucun autre `testhost` en cours), les tests graphiques en série, `openspec validate --all`, `bash Tools/check-docs.sh --strict`. Faire relire le code par un agent `general-purpose` sur opus, avec la liste des lecteurs, et les documents par `doc-verifier`. Noter les sorties et les verdicts sous la tâche. Commit : `docs(openspec): record the validation of the world pose fix`.
+  - Fait le 2026-12-24 sur `599a64171` (`integration/child-pose-and-gizmo`) : les deux solutions et `CasaEngine.Tests.csproj` à 0 erreur ; suite complète par groupes sous le chien de garde, graphiques compris, seule sur la machine : 16937 tests, 16937 réussis, 0 échec, 0 ignoré ; pic de 18 objets USER et 17 GDI, aucun arrêt par le chien de garde. Le script sort en 1 pour le seul groupe `Diagnostics`, vide (son dossier ne contient que `ResourceLogTestFramework.cs`, aucun test). `openspec validate --all` 19/19 ; contrôle rapide de documentation (`check_docs_fast.py --strict`, portage de `Tools/check-docs.sh`) sans violation.
+  - Code : relecture indépendante de `599a64171` contre `origin/main` `bbc6a81a9`, sans build ni test : « aucun bloquant : poussable », sous réserve de la suite ci-dessus. Ses mineurs sur cette tâche et sur l'ADR-0432 sont corrigés dans le commit de cette note.
+  - Documents : aucun passage de `doc-verifier` sur les documents de ce changement n'est tracé, et leurs en-têtes `Verified against` ne sont pas repris. La tâche est close à la demande de l'agent orchestrateur avec ce manque.
 
 ## 5. Relecture de 1.3 et 2.1
 
@@ -188,7 +194,7 @@ Peut avancer à part, sans toucher au code :
 
 ## Workflow follow-up
 
-- Recette de l'auteur sur 3.1 et 3.2.
+- Recette de l'auteur sur 3.1 et 3.2 : faite le 2026-12-24.
 - DBZ Legends : images rémanentes à vérifier à l'oeil après la mise à jour du moteur.
 - FF9 : à la fusion du moteur, garder `ParentSpaceComponent` des attaches d'os.
 - Passage des deux ADR de `Proposed` à `Accepted`.

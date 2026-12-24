@@ -127,7 +127,9 @@ batches) is not concerned.
 
 The collision bodies follow the full world transform: the centre of the tile, expressed in local
 pixels, is transformed by `WorldMatrixWithScale`, the orientation coming from
-`WorldMatrixNoScale`. The physics debug therefore matches the rendering, with a rotated or scaled map included.
+`WorldMatrixNoScale`. The size of a box takes the map's own `LocalScale`, not the scale of its parents. The physics
+debug therefore matches the rendering with a rotated or scaled map, but not under a scaled parent: the boxes are
+at the drawn centres without the drawn size ([ADR-0432](../decisions/0432-world-pose-follows-the-matrices.md)).
 
 ```csharp
 // CasaEngine.Demos/Demos/TileMap3dDemo.cs — the same map laid on the ground, then stood up as a wall

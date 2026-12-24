@@ -62,7 +62,7 @@ Remplacée le 2026-12-24 par décision de l'auteur, mot pour mot : « oui, la re
 `Scale` monde = échelle locale x étirement réel du repère parent le long des axes de l'enfant, soit la taille dessinée. L'écriture divise par le même étirement, donc relit la valeur demandée. La règle de longueur est celle de l'ADR-0407 du moteur FF9 (`25232b517`) ; rien d'autre de cette branche n'est repris. Limites traitées ici :
 
 - **Signe.** Produit, axe par axe, des signes d'échelle de la chaîne, comme avant ce plan : il ne bascule pas quand un composant tourne et la parité des miroirs est juste. Choix de l'agent orchestrateur du 2026-12-24, prudent et réversible, signalé à l'auteur ; ce n'est pas une décision de l'auteur. Limite : à 90° sous un miroir d'un seul axe, l'axe marqué négatif n'est pas celui qui paraît retourné. Un signe tiré du sens de l'axe dessiné a été essayé puis retiré : il basculait quand l'enfant tournait. L'ADR-0407 perd le signe d'un parent en miroir.
-- **Coût.** Sans parent, `LocalScale`. Parents d'échelle uniforme positive, ou rien de tourné sous le composant du haut : produit des échelles. Sinon les trois axes suivent les matrices locales en cache.
+- **Coût.** Sans parent, `LocalScale`. Parents d'échelle uniforme, positive ou négative, ou rien de tourné sous le composant du haut : produit des échelles. Sinon les trois axes suivent les matrices locales en cache.
 - **Axe écrasé.** Étirement nul, ou sous 1e-6 fois le plus grand des trois : l'écriture le laisse tel quel. Jamais de NaN ni d'infini.
 
 Le refus d'écriture de `Position` (déterminant sous 1e-12) n'est pas changé : voir les points ouverts de `tasks.md`.
