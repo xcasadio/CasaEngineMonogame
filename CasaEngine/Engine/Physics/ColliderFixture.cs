@@ -55,6 +55,26 @@ public sealed class ColliderFixture
         return matrix;
     }
 
+    /// <summary>
+    /// The fixture mirrored on the axes whose sign is -1 (ADR-0448): its offset and its turn. Its shape is symmetric, so this
+    /// is its exact mirror image. This instance when it sits on the origin without a turn.
+    /// </summary>
+    internal ColliderFixture Mirrored(float signX, float signY, float signZ)
+    {
+        if (HasIdentityPose)
+        {
+            return this;
+        }
+
+        var rotation = LocalRotation;
+        return new ColliderFixture(this)
+        {
+            LocalPosition = LocalPosition * new Vector3(signX, signY, signZ),
+            LocalRotation = new Quaternion(rotation.X * signY * signZ, rotation.Y * signX * signZ, rotation.Z * signX * signY,
+                rotation.W),
+        };
+    }
+
     public void Load(JObject element)
     {
         Shape = ShapeLoader.LoadShape3d((JObject)element["shape"]);

@@ -35,6 +35,13 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
     private readonly List<List<ColliderFixture>> _fixtureGroups = new();
     private Animation2dCompositionSampler _activeCollisionSampler;
     private List<PhysicsBody> _activeCollisionBodies;
+
+    // The mirror the active bodies are built for (bit 0: X, bit 1: Y); each keyframe keeps one set of bodies per mirror.
+    private int _activeCollisionMirror;
+    private const int CollisionMirrorCount = 4;
+
+    // Stored as the active keyframe while its bodies wait for a size, so that the next update tries again.
+    private const int AwaitingSizeKeyframe = -2;
     private int _activeCollisionKeyframeIndex = -1;
 
     private readonly List<Guid> _animationAssetIds = new();
@@ -259,6 +266,11 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
                     }
                 }
             }
+        }
+
+        else if (_activeCollisionKeyframeIndex == AwaitingSizeKeyframe)
+        {
+            UpdateCollisionTimeline();
         }
 
         base.Update(elapsedTime);
@@ -746,7 +758,11 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         var sampler = CreatePhysicsForEachFrame && IsActiveInWorld ? _currentCompositionSampler : null;
         int keyframeIndex = sampler?.CurrentCollisionKeyframeIndex ?? -1;
 
-        if (ReferenceEquals(sampler, _activeCollisionSampler) && keyframeIndex == _activeCollisionKeyframeIndex)
+        var hasKeyframe = sampler != null && keyframeIndex >= 0;
+        var mirror = hasKeyframe ? GetCollisionMirror() : _activeCollisionMirror;
+
+        if (ReferenceEquals(sampler, _activeCollisionSampler) && keyframeIndex == _activeCollisionKeyframeIndex
+            && mirror == _activeCollisionMirror)
         {
             UpdateActiveCollisionBodyTransforms(refreshAabb: true);
             return;
@@ -756,9 +772,12 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
 
         _activeCollisionSampler = sampler;
         _activeCollisionKeyframeIndex = keyframeIndex;
-        _activeCollisionBodies = sampler != null && keyframeIndex >= 0
-            ? GetOrCreateCollisionBodies(sampler, keyframeIndex)
-            : null;
+        _activeCollisionMirror = mirror;
+        _activeCollisionBodies = hasKeyframe ? GetOrCreateCollisionBodies(sampler, keyframeIndex, mirror) : null;
+        if (hasKeyframe && _activeCollisionBodies == null)
+        {
+            _activeCollisionKeyframeIndex = AwaitingSizeKeyframe;
+        }
 
         UpdateActiveCollisionBodyTransforms(refreshAabb: false);
         AddActiveCollisionBodies();
@@ -818,31 +837,60 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         _activeCollisionBodies = null;
     }
 
-    private List<PhysicsBody> GetOrCreateCollisionBodies(Animation2dCompositionSampler sampler, int keyframeIndex)
+    // A size under this is zero.
+    private const float NullBodyScale = 1e-6f;
+
+    private bool HasCollisionSize()
+    {
+        var scale = GetLogicalLocalScale();
+        return MathF.Abs(scale.X) > NullBodyScale && MathF.Abs(scale.Y) > NullBodyScale && MathF.Abs(scale.Z) > NullBodyScale;
+    }
+
+    // The volumes are mirrored as the image is, by the signs of the scale the parts are drawn with. Without a size there is no
+    // sign to read: the bodies stay as they are.
+    private int GetCollisionMirror()
+    {
+        if (!HasCollisionSize())
+        {
+            return _activeCollisionMirror;
+        }
+
+        var scale = Scale;
+        return (scale.X < 0f ? 1 : 0) | (scale.Y < 0f ? 2 : 0);
+    }
+
+    /// <summary>The pooled bodies of a keyframe under a mirror; null while they cannot be built for lack of a size.</summary>
+    private List<PhysicsBody> GetOrCreateCollisionBodies(Animation2dCompositionSampler sampler, int keyframeIndex, int mirror)
     {
         if (!_collisionBodiesBySampler.TryGetValue(sampler, out var bodiesByKeyframe))
         {
-            bodiesByKeyframe = new List<PhysicsBody>[sampler.CollisionKeyframes.Count];
+            bodiesByKeyframe = new List<PhysicsBody>[sampler.CollisionKeyframes.Count * CollisionMirrorCount];
             _collisionBodiesBySampler.Add(sampler, bodiesByKeyframe);
         }
 
-        var bodies = bodiesByKeyframe[keyframeIndex];
-        if (bodies == null)
+        var index = keyframeIndex * CollisionMirrorCount + mirror;
+        var bodies = bodiesByKeyframe[index];
+        if (bodies == null && HasCollisionSize())
         {
-            bodies = CreateCollisionBodies(sampler.CollisionKeyframes[keyframeIndex]);
-            bodiesByKeyframe[keyframeIndex] = bodies;
+            bodies = CreateCollisionBodies(sampler.CollisionKeyframes[keyframeIndex], mirror);
+            bodiesByKeyframe[index] = bodies;
         }
 
         return bodies;
     }
 
-    private List<PhysicsBody> CreateCollisionBodies(Animation2dCollisionKeyframeData collisionKeyframe)
+    private List<PhysicsBody> CreateCollisionBodies(Animation2dCollisionKeyframeData collisionKeyframe, int mirror)
     {
         BuildFixtureGroups(collisionKeyframe.Fixtures);
+        if (mirror != 0)
+        {
+            MirrorFixtureGroups((mirror & 1) != 0 ? -1f : 1f, (mirror & 2) != 0 ? -1f : 1f);
+        }
 
         var collisionProfiles = GameSettings.PhysicsEngineSettings.CollisionProfiles;
         var worldMatrix = GetLogicalWorldMatrix();
-        var localScale = GetLogicalLocalScale();
+        var scale = GetLogicalLocalScale();
+        var localScale = new Vector3(MathF.Abs(scale.X), MathF.Abs(scale.Y), MathF.Abs(scale.Z));
         var bodies = new List<PhysicsBody>(_fixtureGroupProfileIds.Count);
 
         for (int i = 0; i < _fixtureGroupProfileIds.Count; i++)
@@ -853,6 +901,18 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         }
 
         return bodies;
+    }
+
+    private void MirrorFixtureGroups(float signX, float signY)
+    {
+        for (var groupIndex = 0; groupIndex < _fixtureGroupProfileIds.Count; groupIndex++)
+        {
+            var group = _fixtureGroups[groupIndex];
+            for (var i = 0; i < group.Count; i++)
+            {
+                group[i] = group[i].Mirrored(signX, signY, 1f);
+            }
+        }
     }
 
     /// <summary>

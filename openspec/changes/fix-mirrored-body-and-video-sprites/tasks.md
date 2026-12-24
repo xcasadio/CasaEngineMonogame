@@ -4,7 +4,7 @@ Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠�
 
 ## 1. Corrections
 
-- [ ] ⏳ 1.1 Volumes des sprites animés à échelle négative ou nulle.
+- [x] ✅ 1.1 Volumes des sprites animés à échelle négative ou nulle. Validation : tests rouges avant (6 cas, puis l'animation en pause).
 - [ ] ⏳ 1.2 Composants de collision à échelle négative ou nulle.
 - [ ] ⏳ 1.3 Corps des tuiles à échelle nulle.
 - [ ] ⏳ 1.4 Sprite vidéo en miroir.
