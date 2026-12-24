@@ -19,7 +19,9 @@
 - **`.staticModel`.** Optional `morph` per mesh (named targets, optional vertex indices, deltas) and `morph_clips` per model. A key stores its non-zero weights only. Deltas are written as text rows of numbers: 1.9 MiB and 22 ms to read for the reference case, against 5.1 MiB and 108 ms as indented JSON arrays.
 - **`.vfx`.** A `mesh` takes `morph`: `clip`, `speed`, `loop`, `start_seconds`. Without a loop the last shape is held. Version 12, shared with ADR-0411, ADR-0412, ADR-0414 and ADR-0415.
 - **Drawing.** Each element has its own dynamic vertex buffer and shares the rest of the model; the renderer and the shaders do not change. The deformed shape is in the vertex buffer, so the depth and shadow passes, which read the same buffer, draw it as the colour pass does. The blend runs at most once per frame, whatever the number of views, and allocates nothing.
-- **Clock.** On a render clock, weights of a `LINEAR` channel are interpolated between the two last steps, those of a `STEP` channel are drawn by step ([ADR-0378](0378-visual-effects-drawn-at-the-render-time-of-their-clock.md)).
+- **Clock.** On a render clock the clip time is interpolated between the two last steps, unfolded, and the clip is evaluated at that time: a loop plays its end then its start, and a `STEP` key placed on a step shows as it does by step. The state of a step is one number.
+- **Amends.** [ADR-0378](0378-visual-effects-drawn-at-the-render-time-of-their-clock.md), where the values of an effect are drawn by step and morph weights keep the logic rate: for the morph of an effect mesh only. [ADR-0026](0026-animation-deformer-support-policy-and-motion-matching-rd.md), which kept morph targets for skinned models and lists cache-driven deformation as unsupported: a sequence of shapes baked as glTF morph targets is now played by an effect mesh. Other caches stay unsupported.
+- **A blender of its own.** `MorphChannelSampler` allocates when it loops and knows no `STEP`, and `MorphVertexApplicator` takes absolute targets on another vertex format. They stay as they are for skinned models; the clip data here are separate.
 - **Bounds.** The union of the shapes at every key of the clip, computed at load; it contains every shape in between.
 
 ## Consequences
@@ -27,5 +29,7 @@
 - A burst is an ordinary glTF that any 3D tool opens and edits. It is the same at every play.
 - Heavy assets are heavy text files: about 2 MiB for a hundred shapes of 480 vertices with colours.
 - Colours blend as 8-bit display colours, as elsewhere in the engine ([ADR-0299](0299-a-static-model-keeps-the-vertex-colours-and-embedded-images-of-its-gltf-source.md)), not in linear light.
+- The model is loaded when the effect starts, on the calling thread: a game that plays a heavy one in the middle of the action acquires it beforehand.
+- The supported source is glTF. An FBX goes through a conversion that does not guarantee its shapes.
 - Not covered: targets of skinned models read from glTF, a model that animates both its nodes and its weights, morphing outside an effect, bursts computed during the game.
 - To reopen if a real scene spends more than 0.5 ms per frame on blending and uploading.

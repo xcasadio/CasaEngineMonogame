@@ -19,7 +19,7 @@ Source : ADR-0412
 #### Scenario: Lacet seul
 
 - **WHEN** `facing` vaut `camera_yaw` et que la caméra regarde de haut
-- **THEN** le haut du modèle reste celui du monde
+- **THEN** le haut du modèle reste celui du monde, Y ou Z selon le monde
 
 ### Requirement: Ancre dans le repère de la caméra
 
@@ -59,9 +59,14 @@ Source : ADR-0412
 - **WHEN** l'asset contient un émetteur `World`
 - **THEN** l'effet ne part pas et l'aperçu montre la même raison
 
+#### Scenario: Émetteur dans deux vues
+
+- **WHEN** deux caméras dessinent l'émetteur dans la même image
+- **THEN** chaque vue le montre dans son repère et la matrice de l'instance logique ne change pas
+
 ### Requirement: Format et coût du placement
 
-Une clé dans une version inférieure à 12, `facing` avec `inherit_bone_rotation` ou une ancre `camera`, une clé d'entité à côté de `camera`, une distance nulle, négative ou non finie SHALL être refusés avec leur chemin. Un dessin MUST n'allouer aucune mémoire et MUST NOT produire de valeur non finie.
+Une clé dans une version inférieure à 12, `facing` avec `inherit_bone_rotation` ou une ancre `camera`, une clé d'entité à côté de `camera`, une distance nulle, négative ou non finie SHALL être refusés avec leur chemin. Une source `camera` MUST être refusée à l'ancre d'un `trail`. Les refus qui dépendent d'une ancre reçue de l'action MUST avoir lieu au lancement. Un dessin MUST n'allouer aucune mémoire et MUST NOT produire de valeur non finie.
 
 Source : ADR-0412
 

@@ -4,18 +4,19 @@
 
 ## 1. Import
 
-- [ ] ⏳ 1.1 Lire les cibles et les animations de poids dans `GltfRiggedModelReader`, derrière `ReadMorphTargets`. Validation : tests avec des glTF fabriqués par le test (accesseurs creux, cible vide, plusieurs primitives, deux nœuds du même maillage, plus de huit cibles, `STEP`, `CUBICSPLINE`, noms de cibles) ; option fausse, lecture identique. Build runtime.
-- [ ] ⏳ 1.2 Ajouter les données au `.staticModel` : lecture, écriture, refus. Validation : aller-retour, octets inchangés sans cible, chaque refus de la spec, taille et temps du cas de référence notés ici. Builds runtime et éditeur.
+- [ ] ⏳ 1.1 Lire les cibles et les animations de poids dans `GltfRiggedModelReader`, derrière `ReadMorphTargets`. Validation : tests avec des glTF fabriqués par le test (accesseurs creux, cible vide, plusieurs primitives, deux nœuds du même maillage, plus de huit cibles, `STEP`, `CUBICSPLINE`, noms de cibles) ; option fausse, lecture identique. Build runtime. Tests ciblés des tâches 1.1 à 1.3 : `~CasaEngine.Tests.Graphics`, `~CasaEngine.Tests.EditorServices.Import` et les classes qui citent `GltfRiggedModelReader` ; les tests graphiques en série.
+- [ ] ⏳ 1.2 Ajouter les données au `.staticModel` : lecture, écriture, refus. Validation : aller-retour, octets inchangés sans cible, chaque refus de la spec, taille et temps du cas de référence notés ici, chargement complet du modèle par l'`AssetContentManager` compris. Builds runtime et éditeur.
 - [ ] ⏳ 1.3 Convertir et classer à l'import. Validation : un glTF à poids seuls donne un `.staticModel` ; un modèle à squelette et un modèle à nœuds animés donnent les mêmes fichiers qu'avant ; avertissements. Build éditeur et tests d'import.
 
 ## 2. Mélange
 
-- [ ] ⏳ 2.1 Écrire l'évaluation du clip et le mélange, en fonctions pures. Validation : scénarios de la spec, boucle, vitesse, départ, tenue, clés creuses, limites par clip ; aucune allocation. Build runtime.
+- [ ] ⏳ 2.1 Écrire l'évaluation du clip et le mélange, en fonctions pures. Validation : scénarios de la spec, boucle, vitesse, départ, tenue, clés creuses, clé `STEP`, limites par clip ; aucune allocation. Build runtime.
 
 ## 3. Effet
 
 - [ ] ⏳ 3.1 Ajouter `morph` au `.vfx` : données, lecture, écriture, validation. Validation : aller-retour, refus, octets inchangés. Build runtime.
-- [ ] ⏳ 3.2 Jouer le clip : instance de maillage, envoi, limites, horloge de rendu. Validation : scénarios de la spec, deux éléments, deux vues, passe de profondeur sur un `RenderItem` opaque, pause, fin et arrêt sans fuite de tampon ; temps de mélange et d'envoi du cas de référence mesurés et notés ici. Si l'ensemble dépasse 0,5 ms par image : ⚠️ et question. Build runtime.
+- [ ] ⏳ 3.2 Jouer le clip au pas : instance de maillage, envoi, libération. Validation : scénarios de la spec, deux éléments, deux vues, passe de profondeur sur un `RenderItem` opaque, fin et arrêt sans fuite de tampon ; temps de mélange et d'envoi du cas de référence mesurés et notés ici. Si l'ensemble dépasse 0,5 ms par image : ⚠️ et question. Build runtime.
+- [ ] ⏳ 3.3 Interpoler le temps du clip sur l'horloge de rendu et poser la boîte du clip. Validation : boucle, clé `STEP` sur un pas et entre deux pas, `speed: 2`, naissance, pause, retour arrière ; éclatement qui sort de la boîte de base. Build runtime.
 
 ## 4. Éditeur
 
@@ -24,7 +25,7 @@
 ## 5. Sample et documentation
 
 - [ ] ⏳ 5.1 Ajouter `MorphShapes.vfx` : une forme qui change et tient, une grille qui ondule, un cristal qui éclate avec une couleur animée. Les glTF sont produits par un script du dépôt. Validation : test de données, captures ; 🧪 jusqu'à la recette.
-- [ ] ⏳ 5.2 Mettre à jour la documentation et le suivi. Validation : contrôles de `Tools/check-docs.sh`, `openspec validate --strict`.
+- [ ] ⏳ 5.2 Mettre à jour la documentation et le suivi. Y compris le chargement d'avance d'un modèle et la limite des FBX. Validation : contrôles de `Tools/check-docs.sh`, `openspec validate --strict`.
 
 ## Workflow follow-up
 

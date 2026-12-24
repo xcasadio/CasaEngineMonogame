@@ -71,7 +71,7 @@ Source : ADR-0410
 
 ### Requirement: Horloge, vues et coût du morphing
 
-Sur une horloge de rendu, les poids d'un canal `LINEAR` MUST être interpolés entre les deux derniers pas et ceux d'un canal `STEP` dessinés par pas. Toutes les vues d'une image MUST montrer la même forme. Un pas ou un dessin MUST n'allouer aucune mémoire, et le mélange SHALL être fait au plus une fois par image et par maillage.
+Sur une horloge de rendu, le temps du clip MUST être interpolé entre les deux derniers pas, sans être replié, et le clip évalué à ce temps. Toutes les vues d'une image MUST montrer la même forme. Un pas ou un dessin MUST n'allouer aucune mémoire, et le mélange SHALL être fait au plus une fois par image et par maillage.
 
 Source : ADR-0410, ADR-0378
 
@@ -79,6 +79,16 @@ Source : ADR-0410, ADR-0378
 
 - **WHEN** deux caméras dessinent le même élément dans la même image
 - **THEN** le mélange n'est fait qu'une fois et les deux vues montrent la même forme
+
+#### Scenario: Pas qui boucle
+
+- **WHEN** un clip en boucle de 1 s passe de 0,95 s à 1,05 s entre deux pas et que l'image est dessinée à mi-intervalle
+- **THEN** elle montre la forme du temps 0 du clip, et au quart de l'intervalle celle de 0,975 s
+
+#### Scenario: Clé STEP sur un pas
+
+- **WHEN** une clé `STEP` tombe exactement sur un pas
+- **THEN** la forme d'avant est dessinée pendant tout l'intervalle, et celle de la clé quand il s'achève
 
 ### Requirement: Même forme dans toutes les passes
 

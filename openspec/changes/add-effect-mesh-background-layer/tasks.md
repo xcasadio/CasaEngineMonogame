@@ -2,7 +2,7 @@
 
 **Premier** changement du chantier : il introduit la version 12 de `.vfx`. Aucun code avant l'approbation du plan. Un commit par tâche, qui contient la mise à jour de ce fichier.
 
-Builds : runtime = `dotnet build CasaEngine.MonoGame.sln` ; éditeur = `dotnet build CasaEngine.Editor.MonoGame.sln`. Tests ciblés : `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --filter "FullyQualifiedName~Effects"`. La suite entière est lancée une seule fois, à la fin du chantier.
+Builds : runtime = `dotnet build CasaEngine.MonoGame.sln` ; éditeur = `dotnet build CasaEngine.Editor.MonoGame.sln`. Tests ciblés : `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --filter "FullyQualifiedName~Effects"`, avec le filtre propre à la tâche quand elle touche un autre dossier. Sur une machine où un nouveau `.exe` reste suspendu, ajouter `-- RunConfiguration.DotNetHostPath=<dotnet.exe>`. Tests graphiques en série. La suite entière est lancée une seule fois, à la fin du chantier, avec l'accord du coordinateur.
 
 ## 1. Runtime
 

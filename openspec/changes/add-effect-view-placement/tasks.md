@@ -4,14 +4,14 @@
 
 ## 1. Orientation
 
-- [ ] ⏳ 1.1 Écrire `CameraFacing`, fonctions pures : trois orientations, taille de la vue. Si le chantier des particules est déjà fusionné, reprendre sa fonction. Validation : comparaison avec les axes d'un panneau de particule, cas dégénérés, perspective et orthographique. Build runtime.
-- [ ] ⏳ 1.2 Ajouter `facing` au `.vfx` et la correction par vue du maillage, avec ses limites. Validation : aller-retour, refus, octets inchangés ; deux vues ; matrices identiques au bit près sans `facing` ; aucune allocation. Build runtime.
+- [ ] ⏳ 1.1 Écrire `CameraFacing`, fonctions pures : trois orientations, taille de la vue. Si le chantier des particules est déjà fusionné, reprendre sa fonction. Livrée avant les autres tâches du chantier : les particules en dépendent. Validation : comparaison avec les axes d'un panneau de particule, cas dégénérés, monde Z en haut, perspective et orthographique. Build runtime.
+- [ ] ⏳ 1.2 Ajouter `facing` au `.vfx` et la correction par vue du maillage, avec ses limites. Validation : aller-retour, refus, octets inchangés ; deux vues ; matrices identiques au bit près sans `facing` ; refus au lancement avec une ancre reçue de l'action ; aucune allocation. Build runtime.
 
 ## 2. Ancre `camera`
 
-- [ ] ⏳ 2.1 Ajouter la source d'ancre au format et à la validation. Validation : aller-retour, chaque refus de la spec avec son chemin. Build runtime.
-- [ ] ⏳ 2.2 Placer un `mesh` dans le repère de chaque vue et le dessiner toujours. Validation : scénarios de la spec, unités, horloge de rendu, un seul dessin par vue, retrait à la fin de l'effet, décalage d'origine. Build runtime.
-- [ ] ⏳ 2.3 Faire de même pour un `particles`. Validation : émetteur `Local`, refus de la spec, particules sans ancre `camera` inchangées. Build runtime.
+- [ ] ⏳ 2.1 Ajouter la source d'ancre au format et à la validation. Validation : aller-retour, chaque refus de la spec avec son chemin, `trail` construit en code compris. Build runtime.
+- [ ] ⏳ 2.2 Placer un `mesh` dans le repère de chaque vue et le dessiner toujours. L'ajout, le déplacement et le retrait dans l'index spatial sautent ces entités. Validation : scénarios de la spec, unités, horloge de rendu, un seul dessin par vue, retrait à la fin de l'effet, décalage d'origine. Build runtime.
+- [ ] ⏳ 2.3 Faire de même pour un `particles`. Validation : deux vues dans la même image, instance logique inchangée après le dessin, émetteur `Local`, refus de la spec, particules sans ancre `camera` inchangées. Build runtime.
 
 ## 3. Éditeur
 

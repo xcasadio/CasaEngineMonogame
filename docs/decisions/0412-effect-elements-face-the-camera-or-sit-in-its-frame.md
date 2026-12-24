@@ -13,7 +13,7 @@ Modern engines: Unity aligns particles to the camera plane or to the camera posi
 ## Decision
 
 - **Per view, at draw time.** The logic pose of an element does not depend on a camera. Each view applies its own correction to the drawn matrix.
-- **`facing`** of a `mesh`: `none`, `camera_plane`, `camera_position` or `camera_yaw`. One law, one shared function, also for mesh particles: the model takes the orientation of the camera, its forward (`Vector3.Forward`, −Z) along the gaze, so its +Z side looks at the camera. The rotation of the element applies in those axes.
+- **`facing`** of a `mesh`: `none`, `camera_plane`, `camera_position` or `camera_yaw`. One law, one shared function, also for mesh particles: the model takes the orientation of the camera, its forward (`Vector3.Forward`, −Z) along the gaze, so its +Z side looks at the camera. The rotation of the element applies in those axes. `camera_yaw` turns about the up of the world, Y or not.
 - **Anchor source `camera`** for `mesh` and `particles`: `distance` in metres and `unit`, `meters`, `view_height` (every length in view heights) or `view` (x in view widths, y and z in view heights). A 1 × 1 panel at scale 1 with `view` covers the image exactly, at any aspect ratio and field of view.
 - A `particles` element in the camera frame takes `meters` only, and only `Local` emitters without collision: a `World` particle has one position for every view.
 - The world draws these entities in every view, once, outside the spatial index.
@@ -25,4 +25,5 @@ Modern engines: Unity aligns particles to the camera plane or to the camera posi
 - Correct in a split screen and in the editor preview, whose own camera is used.
 - Nearer scenery hides an element of the camera frame.
 - `facing` excludes an inherited joint rotation and an orientation along a path. A trail cannot follow an element of the camera frame.
+- A mesh that starts in the world and ends in front of the camera is two elements that take over from each other.
 - Mesh particles that face the camera are a setting of the particle renderer, outside this decision.

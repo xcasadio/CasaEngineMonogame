@@ -28,7 +28,7 @@ Voir `proposal.md` et `specs/effect-mesh-texture-inputs/spec.md`. Décision enre
 7. **Appartenance.** Celui qui pose la texture la possède. Le moteur ne la copie pas et ne la libère pas.
 8. **Texture libérée.** Le modèle reprend sa propre texture et un seul avertissement est écrit ; le dessin n'échoue pas.
 9. **Horloge.** La propriété est lue au dessin ; elle n'est pas gardée par pas.
-10. **Couleur.** La texture est lue comme toute texture de base, en couleurs d'affichage (ADR-0106).
+10. **Couleur.** La texture est lue comme toute texture de base, en couleurs d'affichage (ADR-0106). Une image linéaire n'est pas prévue ici : l'ADR-0413 des captures ajoutera un indicateur « image linéaire », posé avec `TextureOverride`. L'image capturée sera toujours opaque, sans alpha prémultiplié.
 
 ### Éditeur
 
