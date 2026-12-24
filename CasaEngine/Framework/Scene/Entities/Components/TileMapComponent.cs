@@ -212,6 +212,18 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
         SkipMainPassDraw = other.SkipMainPassDraw;
     }
 
+    // True while collision objects are wanted but the map has no size on an axis: Update builds them once it has one.
+    private bool _collisionsAwaitSize;
+
+    // A size under this is zero.
+    private const float NullBodyScale = 1e-6f;
+
+    private bool HasBodySize()
+    {
+        var scale = GetTileBodyScale();
+        return scale.X > NullBodyScale && scale.Y > NullBodyScale && scale.Z > NullBodyScale;
+    }
+
     public override void InitializeWithWorld(CasaEngine.Framework.Scene.World.World world)
     {
         base.InitializeWithWorld(world);
@@ -232,6 +244,7 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
         _warnedDynamicSortRotatedLayers.Clear();
         _hasAnimatedTiles = false;
         _needsAutoTileRefresh = false;
+        _collisionsAwaitSize = false;
         _physicsWorldContext = Owner.World.PhysicsWorld;
         _spriteRendererComponent = Owner.World.Game.GetGameComponent<SpriteRendererComponent>();
         _tileSetTexture = null;
@@ -317,7 +330,7 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
     public bool ShouldUpdateWhenConditional(Entity owner)
     {
         ArgumentNullException.ThrowIfNull(owner);
-        return _hasAnimatedTiles || _dirtyAutoTiles.Count > 0;
+        return _hasAnimatedTiles || _dirtyAutoTiles.Count > 0 || _collisionsAwaitSize;
     }
 
     public override void Update(float elapsedTime)
@@ -343,6 +356,15 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
         }
 
         _needsAutoTileRefresh = false;
+
+        if (_collisionsAwaitSize && HasBodySize())
+        {
+            _collisionsAwaitSize = false;
+            for (var layerIndex = 0; layerIndex < Layers.Count; layerIndex++)
+            {
+                RebuildLayerCollisionChunks(layerIndex);
+            }
+        }
 
         base.Update(elapsedTime);
     }
@@ -1709,6 +1731,15 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
             return;
         }
 
+        //A shape cannot take a zero scale (ADR-0448).
+        if (!HasBodySize())
+        {
+            _collisionsAwaitSize = true;
+            Owner?.Policies.RequestConditionalUpdate();
+            collisionChunk.MarkClean();
+            return;
+        }
+
         RebuildCollisionChunkForType(layer, collisionChunk, TileCollisionType.Blocked);
         RebuildCollisionChunkForType(layer, collisionChunk, TileCollisionType.NoContactResponse);
         collisionChunk.MarkClean();
@@ -2275,6 +2306,7 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
     /// <summary>Removes every collision object from the simulation and forgets them in the chunks that listed them.</summary>
     private void ReleaseCollisionObjects()
     {
+        _collisionsAwaitSize = false;
         RemoveAllCollisionObjects();
 
         for (var layerIndex = 0; layerIndex < Layers.Count; layerIndex++)
