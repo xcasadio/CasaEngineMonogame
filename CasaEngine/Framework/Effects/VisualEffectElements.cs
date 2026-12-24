@@ -498,11 +498,25 @@ public abstract class VisualEffectElement
     }
 }
 
+/// <summary>An element that goes from one anchor to another (ADR-0411): the mesh and the particles elements.</summary>
+public interface IVisualEffectPathElement
+{
+    /// <summary>Where the element is placed, or null to take the anchor of the action. The start of its path when it has an end.</summary>
+    EffectAnchorData? Anchor { get; set; }
+
+    /// <summary>
+    /// Where the element arrives, or null for an element that stays on <see cref="Anchor"/>. Its <c>follow</c> is its own: true goes to
+    /// where the target is now, false to where it was when the element started. It takes neither a rotation nor a bone walk nor a
+    /// camera.
+    /// </summary>
+    EffectAnchorData? EndAnchor { get; set; }
+}
+
 /// <summary>
 /// A static model drawn with an effect material: its blend mode, no lighting, the vertex colors of the model kept
 /// (ADR-0351 P2 and P10).
 /// </summary>
-public sealed class VisualEffectMeshElement : VisualEffectElement
+public sealed class VisualEffectMeshElement : VisualEffectElement, IVisualEffectPathElement
 {
     public override VisualEffectElementType Type => VisualEffectElementType.Mesh;
 
@@ -523,6 +537,9 @@ public sealed class VisualEffectMeshElement : VisualEffectElement
 
     /// <summary>Where the mesh is placed, or null to take the anchor of the action.</summary>
     public EffectAnchorData? Anchor { get; set; }
+
+    /// <inheritdoc />
+    public EffectAnchorData? EndAnchor { get; set; }
 
     /// <summary>The cells of an atlas the mesh shows one after the other, or null to show its texture as it is (ADR-0384).</summary>
     public VisualEffectMeshFlipbook? Flipbook { get; set; }
@@ -639,7 +656,7 @@ public sealed class EffectVelocityFrameData
 }
 
 /// <summary>A particle system (<c>.particle</c>) played by the effect.</summary>
-public sealed class VisualEffectParticlesElement : VisualEffectElement
+public sealed class VisualEffectParticlesElement : VisualEffectElement, IVisualEffectPathElement
 {
     public override VisualEffectElementType Type => VisualEffectElementType.Particles;
 
@@ -651,6 +668,9 @@ public sealed class VisualEffectParticlesElement : VisualEffectElement
 
     /// <summary>Where the particles are emitted, or null to take the anchor of the action.</summary>
     public EffectAnchorData? Anchor { get; set; }
+
+    /// <inheritdoc />
+    public EffectAnchorData? EndAnchor { get; set; }
 
     /// <summary>Overrides only the axes of initial velocity for ordinary world-space emitters, or null to keep the anchor axes.</summary>
     public EffectVelocityFrameData? VelocityFrame { get; set; }

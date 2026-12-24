@@ -244,6 +244,7 @@ public static class VisualEffectValidator
                 }
 
                 ValidateAnchor(asset, mesh.Anchor, $"{path}.anchor", result);
+                ValidateEndAnchor(asset, mesh, path, result);
                 if (mesh.Flipbook != null)
                 {
                     ValidateMeshFlipbook(mesh.Flipbook, $"{path}.flipbook", result);
@@ -285,6 +286,7 @@ public static class VisualEffectValidator
                 }
 
                 ValidateAnchor(asset, particles.Anchor, $"{path}.anchor", result);
+                ValidateEndAnchor(asset, particles, path, result);
                 if (GetParticlesCameraError(particles, particles.Anchor) is { } cameraError)
                 {
                     result.AddError($"{path}.{cameraError.Key}", cameraError.Problem);
@@ -675,6 +677,46 @@ public static class VisualEffectValidator
             EffectBonePoseSample.StepStart => anchor.HasSingleBoneSource ? null : "step_start needs a single target with a named bone or a bone walk.",
             _ => "must select the current logical pose or step_start.",
         };
+
+    // ADR-0411: the second anchor of an element.
+    private static void ValidateEndAnchor(VisualEffectAsset asset, IVisualEffectPathElement element, string path, VisualEffectValidationResult result)
+    {
+        if (element.EndAnchor is not { } end)
+        {
+            return;
+        }
+
+        string endPath = $"{path}.end_anchor";
+        ValidateAnchor(asset, end, endPath, result);
+        if (end.InheritBoneRotation)
+        {
+            result.AddError($"{endPath}.inherit_bone_rotation", "is not supported at the end of a path: the element takes its rotation from its first anchor.");
+        }
+
+        if (end.BoneWalk != null)
+        {
+            result.AddError($"{endPath}.bone_walk", "is not supported at the end of a path: an element draws one bone, for its first anchor.");
+        }
+
+        if (end.Camera != null)
+        {
+            result.AddError($"{endPath}.camera", NoPlaceInTheWorld);
+        }
+
+        if (GetPathStartError(element, element.Anchor) is { } startError)
+        {
+            result.AddError($"{path}.{startError.Key}", startError.Problem);
+        }
+    }
+
+    private const string NoPlaceInTheWorld = "is not supported at an end of a path: the frame of a camera has no place in the world.";
+
+    /// <summary>
+    /// What the path of <paramref name="element"/> does not take from <paramref name="anchor"/>, its first anchor or the one of the action
+    /// (ADR-0411), with the key of the element it is about; null when it takes it all or has no path.
+    /// </summary>
+    internal static (string Key, string Problem)? GetPathStartError(IVisualEffectPathElement element, EffectAnchorData? anchor)
+        => element.EndAnchor != null && anchor?.Camera != null ? ("anchor.camera", NoPlaceInTheWorld) : null;
 
     private static void ValidateAnchor(VisualEffectAsset asset, EffectAnchorData? anchor, string path, VisualEffectValidationResult result)
     {

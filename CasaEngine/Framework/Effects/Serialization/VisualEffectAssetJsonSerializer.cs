@@ -23,6 +23,7 @@ public static class VisualEffectAssetJsonSerializer
     private const string MorphKey = "morph";
     private const string FacingKey = "facing";
     private const string CameraKey = "camera";
+    private const string EndAnchorKey = "end_anchor";
 
     public static void Save(VisualEffectAsset asset, JObject node)
     {
@@ -266,11 +267,12 @@ public static class VisualEffectAssetJsonSerializer
         => element is VisualEffectParticlesElement && element.FindTrack(VisualEffectProperty.Color) != null;
 
     // ADR-0415: a mesh in the background layer. ADR-0410: a mesh that plays a morph clip. ADR-0412: a mesh that faces the camera, an
-    // anchor in its frame. ADR-0414: a texture offset track (on any element, so that the validator reports it where it is not allowed).
+    // anchor in its frame. ADR-0411: a second anchor. ADR-0414: a texture offset track (on any element, so that the validator reports it where it is not allowed).
     private static bool UsesElementView(VisualEffectElement element)
         => element is VisualEffectMeshElement mesh && (mesh.RenderLayer != MeshRenderLayer.Default || mesh.BackgroundPriority != 0 || mesh.Morph != null
                 || mesh.Facing != CameraFacingMode.None)
             || GetAnyAnchor(element) is { Camera: not null }
+            || element is IVisualEffectPathElement { EndAnchor: not null }
             || element.FindTrack(VisualEffectProperty.UvOffset) != null;
 
     // The keys of version 12, read from the file: a key at its default value is refused in an older version too, and a key on an
@@ -281,6 +283,7 @@ public static class VisualEffectAssetJsonSerializer
         ValidateElementViewKey(elementNode, BackgroundPriorityKey, path, version, errors, element is VisualEffectMeshElement, "mesh");
         ValidateElementViewKey(elementNode, MorphKey, path, version, errors, element is VisualEffectMeshElement, "mesh");
         ValidateElementViewKey(elementNode, FacingKey, path, version, errors, element is VisualEffectMeshElement, "mesh");
+        ValidateElementViewKey(elementNode, EndAnchorKey, path, version, errors, element is IVisualEffectPathElement, "mesh and particles");
         if (elementNode["anchor"] is JObject anchorNode)
         {
             ValidateElementViewKey(anchorNode, CameraKey, Join(path, "anchor"), version, errors,
@@ -372,7 +375,7 @@ public static class VisualEffectAssetJsonSerializer
                 continue;
             }
 
-            if (property.Parent?.Parent is not JProperty { Name: "anchor", Parent: JObject element }
+            if (property.Parent?.Parent is not JProperty { Name: "anchor" or EndAnchorKey, Parent: JObject element }
                 || elements is not JArray || !ReferenceEquals(element.Parent, elements)
                 || element["type"] is not JValue { Value: "mesh" or "particles" or TrailTypeName })
             {
@@ -433,6 +436,8 @@ public static class VisualEffectAssetJsonSerializer
                     node["anchor"] = SaveAnchor(mesh.Anchor);
                 }
 
+                SaveEndAnchor(node, mesh);
+
                 if (mesh.Flipbook != null)
                 {
                     node["flipbook"] = SaveMeshFlipbook(mesh.Flipbook);
@@ -474,6 +479,8 @@ public static class VisualEffectAssetJsonSerializer
                 {
                     node["anchor"] = SaveAnchor(particles.Anchor);
                 }
+
+                SaveEndAnchor(node, particles);
 
                 if (particles.VelocityFrame is { } frame)
                 {
@@ -721,6 +728,14 @@ public static class VisualEffectAssetJsonSerializer
             ["b"] = color.Z,
             ["a"] = color.W,
         };
+    }
+
+    private static void SaveEndAnchor(JObject node, IVisualEffectPathElement element)
+    {
+        if (element.EndAnchor != null)
+        {
+            node[EndAnchorKey] = SaveAnchor(element.EndAnchor);
+        }
     }
 
     private static JObject SaveCameraAnchor(EffectCameraAnchorData camera)
@@ -1088,6 +1103,7 @@ public static class VisualEffectAssetJsonSerializer
             DoubleSided = ReadBoolean(node, "double_sided", path, errors) ?? false,
             RotationDegrees = ReadVector3(node, "rotation_degrees", path, errors) ?? Vector3.Zero,
             Anchor = ReadAnchor(node, "anchor", path, errors),
+            EndAnchor = ReadAnchor(node, EndAnchorKey, path, errors),
             Flipbook = ReadMeshFlipbook(node, path, errors),
             BackgroundPriority = ReadInteger(node, BackgroundPriorityKey, path, errors) ?? 0,
             Morph = ReadMeshMorph(node, path, errors),
@@ -1218,6 +1234,7 @@ public static class VisualEffectAssetJsonSerializer
             ParticleAssetId = ReadGuid(node, "particle", path, errors) ?? Guid.Empty,
             CameraOffsetParameter = ReadString(node, "camera_offset_parameter", path, errors),
             Anchor = ReadAnchor(node, "anchor", path, errors),
+            EndAnchor = ReadAnchor(node, EndAnchorKey, path, errors),
             VelocityFrame = ReadVelocityFrame(node, path, errors),
         };
     }
