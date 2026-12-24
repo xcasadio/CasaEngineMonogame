@@ -192,7 +192,7 @@ Only `RPGDemo` is a game project, with its code project `CasaEngine.RPGDemo`. Al
 | `SpriteDrawOrderSample` | Three overlapping sprites stacked by their `draw_order` field (ADR-0131). | Launcher. | yes | [static-sprite-component.md](static-sprite-component.md) |
 | `SpriteCutsceneSample` | Sprites driven by a cutscene from data alone: `ShowSprite`, `Repeat`, `ExitOnInput` (ADR-0129). | Launcher. | yes | [cutscene_commandes_sequentielles_async_coroutine.md](cutscene_commandes_sequentielles_async_coroutine.md) |
 | `TimedScreenSample` | Two worlds that chain timed screens (fade, wait, fade, change world) from cutscenes counted in frames (ADR-0088). | Launcher. | yes | [data-driven-screens.md](data-driven-screens.md) |
-| `CutsceneAudioLifetimeSample` | The `lifetime` option of the `PlaySound` and `PlayMusic` cutscene actions across a world change (ADR-0161). | Launcher. | yes | [audio-system.md](audio-system.md) |
+| `CutsceneAudioLifetimeSample` | The `lifetime` option of the `PlaySound` and `PlayMusic` cutscene actions across a world change (ADR-0161), and the fades and the stop of a named sound, in `CutsceneSoundFadesSample.json` (ADR-0425). | Launcher. | yes | [audio-system.md](audio-system.md) |
 
 ## Prerequisites
 

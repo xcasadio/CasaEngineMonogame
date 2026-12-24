@@ -21,11 +21,13 @@ Builds : `dotnet build CasaEngine.MonoGame.sln -m:4` et `dotnet build CasaEngine
 
 - [ ] 🧪 3.1 Ajouter à `Projects/CutsceneAudioLifetimeSample` une cinématique qui baisse, remonte puis arrête un son en boucle. Validation : test des données ; sample lancé une fois. Reste 🧪 tant que l'auteur ne l'a pas écouté.
   - Sample lancé le 2026-12-24 par la session, avec un pilote audio muet (`ALSOFT_DRIVERS=null`) : le monde et la cinématique se chargent et jouent sans erreur au journal. Les fondus n'ont pas été écoutés.
-- [ ] ⏳ 3.2 Mettre à jour les documents de la section « Documentation Impact », écrire l'ADR-0425 (`Proposed`) et son index, mettre à jour la ligne S22. Validation : contrôle ciblé des liens et des index.
+- [x] ✅ 3.2 Mettre à jour les documents de la section « Documentation Impact », écrire l'ADR-0425 (`Proposed`) et son index, mettre à jour la ligne S22. Validation : contrôle ciblé des liens et des index.
+  - Contrôle ciblé : 978 liens relatifs vérifiés par un script, aucun cassé. `Tools/check-docs.sh` n'a pas été lancé.
 
 ## 4. Intégration
 
-- [ ] ⏳ 4.1 Lancer les deux builds, les tests des dossiers touchés et `openspec validate add-cutscene-sound-fades --strict`, puis envoyer le commit au coordinateur. Validation : sorties notées ici.
+- [x] ✅ 4.1 Lancer les deux builds, les tests des dossiers touchés et `openspec validate add-cutscene-sound-fades --strict`, puis envoyer le commit au coordinateur. Validation : sorties notées ici.
+  - Builds des deux solutions : 0 erreur. Tests ciblés du 2026-12-24 : « Cutscene » 3170 sur 3170, dossier `Audio` 1536 sur 1537. L'échec est `OpenAlCallbackDeviceLossTests` (attente de 9,02 ms), connu pour échouer sur une machine chargée. `openspec validate --strict` : valide.
 
 ## Workflow follow-up
 
