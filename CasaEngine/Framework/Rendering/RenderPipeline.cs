@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Application.Components;
+using CasaEngine.Framework.Rendering.Captures;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Rendering.FrozenFrames;
 using CasaEngine.Framework.Rendering.PostProcess;
@@ -151,6 +152,9 @@ public sealed class RenderPipeline : IDisposable
     /// </summary>
     internal ScreenFeedbackPass ScreenFeedback { get; set; }
 
+    /// <summary>The images of chosen entities (ADR-0413), taken at the start of <see cref="Render"/>, before any view.</summary>
+    internal SceneCaptureService SceneCaptures { get; }
+
     /// <summary>
     /// Optional debug overlay drawn on views that have <see cref="RenderView.ShowDebugOverlay"/> = true.
     /// Assign from the game's Initialize method (requires a FontSystem).
@@ -199,6 +203,8 @@ public sealed class RenderPipeline : IDisposable
         // 1×1 white pixel used to fill viewport areas with the clear color.
         _pixel = new Texture2D(graphicsDevice, 1, 1);
         _pixel.SetData([Color.White]);
+
+        SceneCaptures = new SceneCaptureService(new SceneCapturePass(graphicsDevice, renderers, spriteBatch, _pixel));
     }
 
     /// <summary>
@@ -292,9 +298,10 @@ public sealed class RenderPipeline : IDisposable
     /// <summary>The cache of the IBL textures; the binders request through it and <see cref="Render"/> executes the requests (ADR-0110).</summary>
     public IblCache IblCache => _iblCache;
 
-    /// <summary>Releases the IBL textures, the BRDF table and the generator.</summary>
+    /// <summary>Releases the captured images, the IBL textures, the BRDF table and the generator.</summary>
     public void Dispose()
     {
+        SceneCaptures.Dispose();
         _iblCache.Dispose();
         _iblCubeGenerator?.Dispose();
     }
@@ -371,6 +378,9 @@ public sealed class RenderPipeline : IDisposable
             world.DrawWorldUIToTextures();
             world.DrawTileMapSurfacesToTextures();
         }
+
+        // After the textures above, which the captured entities may show, and before the views, which may show the images.
+        SceneCaptures.Serve(views, _tonemapShader != null, _iblCache);
 
         // Capture the render target that is active when Render() is entered.
         // Standalone : null  (real backbuffer)
@@ -1471,7 +1481,7 @@ public sealed class RenderPipeline : IDisposable
         renderTargetSurface.EnsureSize(scaledWidth, scaledHeight);
     }
 
-    private static bool IsViewPresented(RenderView view)
+    internal static bool IsViewPresented(RenderView view)
     {
         return view.Host?.IsVisible ?? view.IsVisible;
     }

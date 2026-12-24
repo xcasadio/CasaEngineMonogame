@@ -1,0 +1,524 @@
+using System.Reflection;
+using CasaEngine.Core.Logging;
+using CasaEngine.Framework.Materials.Runtime;
+using CasaEngine.Framework.Rendering;
+using CasaEngine.Framework.Rendering.Captures;
+using CasaEngine.Framework.Rendering.Environment;
+using CasaEngine.Framework.Rendering.Shaders;
+using CasaEngine.Framework.Scene.Entities;
+using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Scene.World;
+using CasaEngine.Framework.UI;
+using CasaEngine.Tests.UI.Backend;
+using CasaEngine.Tests.Video;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using Xunit;
+
+namespace CasaEngine.Tests.Rendering.Captures;
+
+/// <summary>
+/// When <see cref="RenderPipeline.Render"/> takes the requested images, in which colours, and what becomes of their targets
+/// (ADR-0413). The pixels of an image are the business of <see cref="SceneCapturePassGpuTests"/>.
+/// </summary>
+[Collection(GpuDeviceCollection.Name)]
+public sealed class SceneCaptureServiceGpuTests
+{
+    private const int Size = 32;
+    private static readonly Quaternion LookDown = Quaternion.CreateFromAxisAngle(Vector3.UnitX, -MathHelper.PiOver2);
+
+    [GpuFact]
+    public void AnImageIsTakenAfterTheTexturesOfTheWorld_AndBeforeItsViews()
+    {
+        Run(rig =>
+        {
+            GraphicsDevice device = rig.Scene.Device;
+            using var screen = new WorldUIComponent(device, 8, 8) { UIView = FakeUI.Create(() => device.Clear(Color.Red)) };
+            rig.World.RegisterWorldUI(screen);
+            screen.BindToMaterial(rig.GroundMaterial);
+            rig.GroundMaterial.Tint = Color.White;
+            RenderView view = rig.AddView();
+            SceneCapture capture = rig.Request();
+            var seen = new List<SceneCaptureState>();
+            rig.OnView = _ => seen.Add(capture.State);
+            Assert.Null(capture.Texture);
+
+            rig.Render(view);
+
+            Assert.Equal([SceneCaptureState.Taken], seen);
+            Assert.Equal(Color.Red, rig.Center(capture));
+        });
+    }
+
+    [GpuFact]
+    public void AnImageIsTakenOnce()
+    {
+        Run(rig =>
+        {
+            RenderView first = rig.AddView();
+            RenderView second = rig.AddView();
+            SceneCapture capture = rig.Request();
+            rig.Render(first, second);
+            Texture2D texture = capture.Texture;
+
+            rig.GroundMaterial.Tint = Color.Red;
+            rig.Ground.RootComponent.LocalPosition = new Vector3(100f, 0f, 0f);
+            rig.Render(first, second);
+            rig.Render(first, second);
+
+            Assert.Equal(1, rig.Service.TakenCount);
+            Assert.Same(texture, capture.Texture);
+            Assert.Equal(Color.Lime, rig.Center(capture));
+        });
+    }
+
+    [GpuFact]
+    public void TheColoursFollowTheActiveViewOfTheWorld_ElseItsFirstDrawnOne()
+    {
+        Run(rig =>
+        {
+            RenderView legacy = rig.AddView(ColorPipelineMode.Legacy);
+            RenderView linear = rig.AddView(ColorPipelineMode.LinearHdr);
+            RenderView elsewhere = rig.AddView(ColorPipelineMode.LinearHdr, rig.Scene.Harness.NewWorld("Elsewhere"));
+
+            linear.IsActive = true;
+            Assert.True(IsLinear(legacy, linear));
+            Assert.True(IsLinear(linear, legacy));
+
+            linear.IsActive = false;
+            Assert.False(IsLinear(legacy, linear));
+            Assert.True(IsLinear(linear, legacy));
+
+            // An active view of another world does not decide, nor does an active view that is not drawn.
+            elsewhere.IsActive = true;
+            Assert.False(IsLinear(elsewhere, legacy, linear));
+            elsewhere.IsActive = false;
+            linear.IsActive = true;
+            linear.IsVisible = false;
+            Assert.False(IsLinear(linear, legacy));
+            linear.IsVisible = true;
+            linear.IsActive = false;
+
+            // The views with a render target are drawn before the ones of the back buffer.
+            var backBuffer = new RenderView(rig.World, linear.Camera, new BackBufferSurface(new Rectangle(0, 0, Size, Size)))
+            {
+                Pipeline = linear.Pipeline,
+                EnvironmentOverride = legacy.EnvironmentOverride,
+            };
+            Assert.True(IsLinear(backBuffer, linear));
+
+            bool IsLinear(params RenderView[] views)
+            {
+                SceneCapture capture = rig.Request();
+                rig.Render(views);
+                Assert.Equal(SceneCaptureState.Taken, capture.State);
+                SurfaceFormat expected = capture.IsLinear ? SurfaceFormat.HalfVector4 : SurfaceFormat.Color;
+                Assert.Equal(expected, capture.Texture.Format);
+                bool result = capture.IsLinear;
+                rig.Service.Release(capture);
+                return result;
+            }
+        });
+    }
+
+    [GpuFact]
+    public void WithoutTheToneCurve_AnImageHoldsDisplayColours_LikeTheViews()
+    {
+        Run(rig =>
+        {
+            SceneCapture capture = rig.Request();
+            rig.Render(rig.AddView(ColorPipelineMode.LinearHdr));
+
+            Assert.False(capture.IsLinear);
+            Assert.Equal(Color.Lime, rig.Center(capture));
+        }, withTonemap: false);
+    }
+
+    [GpuFact]
+    public void AnImageGivenBackBeforeItIsTaken_IsNeverTaken()
+    {
+        Run(rig =>
+        {
+            RenderView view = rig.AddView();
+            int targets = rig.Pool.TotalCount;
+            SceneCapture capture = rig.Request();
+
+            rig.Service.Release(capture);
+            rig.Render(view);
+
+            Assert.Equal(SceneCaptureState.Released, capture.State);
+            Assert.Null(capture.Texture);
+            Assert.Equal(0, rig.Service.TakenCount);
+            Assert.Equal(targets, rig.Pool.TotalCount);
+        });
+    }
+
+    [GpuFact]
+    public void AnImageWaitsUntilItsWorldIsDrawn()
+    {
+        Run(rig =>
+        {
+            RenderView elsewhere = rig.AddView(world: rig.Scene.Harness.NewWorld("Elsewhere"));
+            RenderView view = rig.AddView();
+            SceneCapture capture = rig.Request();
+
+            rig.Render(elsewhere);
+            view.Enabled = false;
+            rig.Render(elsewhere, view);
+            view.Enabled = true;
+            view.IsVisible = false;
+            rig.Render(elsewhere, view);
+            Assert.Equal(SceneCaptureState.Waiting, capture.State);
+
+            view.IsVisible = true;
+            rig.Render(elsewhere, view);
+            Assert.Equal(SceneCaptureState.Taken, capture.State);
+        });
+    }
+
+    [GpuFact]
+    public void AHundredImages_UseOneTarget()
+    {
+        Run(rig =>
+        {
+            RenderView view = rig.AddView();
+            int targets = rig.Pool.TotalCount;
+            for (int play = 0; play < 100; play++)
+            {
+                SceneCapture capture = rig.Request();
+                rig.Render(view);
+                Assert.NotNull(capture.Texture);
+                rig.Service.Release(capture);
+                rig.Service.Release(capture);
+                Assert.Null(capture.Texture);
+                Assert.Equal(targets + 1, rig.Pool.TotalCount);
+            }
+
+            Assert.Equal(100, rig.Service.TakenCount);
+            Assert.Equal(1, rig.Pool.FreeCount);
+        });
+    }
+
+    [GpuFact]
+    public void ATargetGivenBack_IsFreedAfterFourRenders_AndTheCountersOfThePipelineDoNotMove()
+    {
+        Run(rig =>
+        {
+            RenderView view = rig.AddView(ColorPipelineMode.LinearHdr);
+            rig.Render(view);
+            int targets = rig.Pool.TotalCount;
+            SceneCapture kept = rig.Request();
+            SceneCapture released = rig.Request();
+            rig.Render(view);
+            Assert.Equal(targets + 2, rig.Pool.TotalCount);
+            rig.Service.Release(released);
+
+            for (int render = 0; render < HdrTargetEviction.MaxIdleRenders; render++)
+            {
+                rig.Render(view);
+            }
+
+            Assert.Equal(targets + 2, rig.Pool.TotalCount);
+            rig.Render(view);
+            Assert.Equal(targets + 1, rig.Pool.TotalCount);
+            Assert.Equal(1, rig.Service.TargetDisposalCount);
+            Assert.NotNull(kept.Texture);
+            Assert.False(kept.Texture.IsDisposed);
+            Assert.Equal(0, rig.Pipeline.SceneDepthTargetDisposalCount);
+            Assert.Equal(0, rig.Pipeline.HdrTargetDisposalCount);
+            Assert.Equal(1, rig.Pipeline.HdrTargetCreationCount);
+        });
+    }
+
+    [GpuFact]
+    public void ALostImageIsTakenAgainOnce_ThenNoLongerShown()
+    {
+        Run(rig =>
+        {
+            RenderView view = rig.AddView();
+            SceneCapture capture = rig.Request();
+            rig.Render(view);
+            RenderTarget2D lost = null;
+            rig.Service.ContentLostProbe = target => ReferenceEquals(target, lost);
+            var warnings = new WarningLogger();
+            Logs.AddLogger(warnings);
+
+            rig.GroundMaterial.Tint = Color.Red;
+            lost = capture.Target;
+            RenderTarget2D firstTarget = lost;
+            rig.OnView = _ => lost = null;
+            rig.Render(view);
+            Assert.Equal(SceneCaptureState.Taken, capture.State);
+            Assert.Equal(2, rig.Service.TakenCount);
+            Assert.Equal(Color.Red, rig.Center(capture));
+
+            lost = capture.Target;
+            rig.OnView = null;
+            rig.Render(view);
+            rig.Render(view);
+            Assert.Equal(SceneCaptureState.Lost, capture.State);
+            Assert.Null(capture.Texture);
+            Assert.Equal(2, rig.Service.TakenCount);
+            Assert.False(firstTarget.IsDisposed);
+            warnings.Active = false;
+            Assert.Single(warnings.Messages, message => message.StartsWith("[SceneCapture]", StringComparison.Ordinal));
+
+            rig.Service.Release(capture);
+            Assert.Equal(SceneCaptureState.Released, capture.State);
+        });
+    }
+
+    [GpuFact]
+    public void AnImageThatFails_GivesItsTargetBack()
+    {
+        Run(rig =>
+        {
+            RenderView view = rig.AddView();
+            var broken = new BrokenComponent();
+            var entity = new Entity { Name = "Broken", RootComponent = broken };
+            rig.Scene.Harness.AddToWorld(entity);
+            SceneCapture capture = rig.Request(entity, rig.Ground);
+
+            Assert.Throws<InvalidOperationException>(() => rig.Render(view));
+            Assert.Null(capture.Texture);
+            Assert.Equal(1, rig.Pool.FreeCount);
+
+            broken.Fails = false;
+            rig.Render(view);
+            Assert.Equal(Color.Lime, rig.Center(capture));
+            Assert.Equal(0, rig.Pool.FreeCount);
+        });
+    }
+
+    [GpuFact]
+    public void ThePipelineGivesTheImagesBack_WhenItIsDisposed()
+    {
+        Run(rig =>
+        {
+            SceneCapture taken = rig.Request();
+            rig.Render(rig.AddView());
+            SceneCapture waiting = rig.Request();
+
+            rig.Pipeline.Dispose();
+
+            Assert.Equal(SceneCaptureState.Released, taken.State);
+            Assert.Equal(SceneCaptureState.Released, waiting.State);
+            Assert.Null(taken.Texture);
+            rig.Service.Release(taken);
+            Assert.Equal(1, rig.Pool.FreeCount);
+        });
+    }
+
+    [GpuFact]
+    public void ARenderAfterTheImage_AllocatesNoMoreThanWithoutIt()
+    {
+        Run(rig =>
+        {
+            RenderView view = rig.AddView();
+            RenderView[] views = [view];
+            for (int warmUp = 0; warmUp < 3; warmUp++)
+            {
+                rig.Pipeline.Render(views);
+            }
+
+            long without = Measure();
+            SceneCapture capture = rig.Request();
+            rig.Pipeline.Render(views);
+            rig.Pipeline.Render(views);
+            Assert.NotNull(capture.Texture);
+            long with = Measure();
+            rig.Service.Release(capture);
+            rig.Pipeline.Render(views);
+            long after = Measure();
+
+            Assert.Equal(without, with);
+            Assert.Equal(without, after);
+
+            long Measure()
+            {
+                long before = AllocationWindow.Start();
+                for (int render = 0; render < 3; render++)
+                {
+                    rig.Pipeline.Render(views);
+                }
+
+                return GC.GetAllocatedBytesForCurrentThread() - before;
+            }
+        });
+    }
+
+    private static void Run(Action<Rig> test, bool withTonemap = true) => GpuDeviceHost.Instance.Invoke(() =>
+    {
+        using var rig = new Rig(withTonemap);
+        test(rig);
+    });
+
+    /// <summary>A pipeline over the renderers of the scene, on a private pool installed as the shared one, and a ground to capture.</summary>
+    private sealed class Rig : IDisposable, IViewRenderPipeline
+    {
+        private readonly RenderTargetPool _previousShared = RenderTargetPool.Shared;
+        private readonly SpriteBatch _spriteBatch;
+
+        public Rig(bool withTonemap)
+        {
+            Scene = new CaptureTestScene();
+            Pool = new RenderTargetPool(Scene.Device);
+            RenderTargetPool.Shared = Pool;
+            _spriteBatch = new SpriteBatch(Scene.Device);
+            Pipeline = new RenderPipeline(Scene.Device, [Scene.Static, Scene.Skinned, Scene.Sprites, Scene.Particles], _spriteBatch);
+            if (withTonemap)
+            {
+                Pipeline.SetTonemapEffect(GpuDeviceHost.Instance.Game.Content.Load<Effect>(BuiltInShaderCatalog.TonemapContentName));
+            }
+
+            GroundMaterial = new UnlitTextureMaterial { Tint = Color.Lime, RasterizerState = RasterizerState.CullNone };
+            Ground = new Entity { Name = "Ground", RootComponent = new StaticModelSubMeshComponent { ModelMesh = Scene.Quad(16f, GroundMaterial) } };
+            Ground.RootComponent.LocalOrientation = LookDown;
+            Scene.Harness.AddToWorld(Ground);
+        }
+
+        public CaptureTestScene Scene { get; }
+
+        public World World => Scene.World;
+
+        public RenderTargetPool Pool { get; }
+
+        public RenderPipeline Pipeline { get; }
+
+        public SceneCaptureService Service => Pipeline.SceneCaptures;
+
+        public UnlitTextureMaterial GroundMaterial { get; }
+
+        public Entity Ground { get; }
+
+        /// <summary>Runs when a view is drawn. The views of this rig draw nothing else.</summary>
+        public Action<RenderView> OnView { get; set; }
+
+        public RenderView AddView(ColorPipelineMode mode = ColorPipelineMode.Legacy, World world = null)
+        {
+            var camera = new PerspectiveCameraComponent { NearPlane = 0.5f, FarPlane = 100f };
+            camera.SetPositionAndTarget(new Vector3(0f, 0f, 10f), Vector3.Zero);
+            camera.OnScreenResized(Size, Size);
+            var environment = new WorldEnvironmentSettings();
+            environment.ColorPipeline.Mode = mode;
+
+            // A target of its own, so that the pool holds the targets of the pipeline and of the captures only.
+            RenderTarget2D target = Scene.Own(new RenderTarget2D(Scene.Device, Size, Size, false, SurfaceFormat.Color, DepthFormat.Depth24));
+            return new RenderView(world ?? World, camera, new FixedSurface(target)) { Pipeline = this, EnvironmentOverride = environment };
+        }
+
+        public SceneCapture Request(params Entity[] targets)
+        {
+            var camera = new SceneCaptureCamera(new Vector3(0f, 10f, 0f), LookDown, Size, Size, 0.1f, 50f);
+            return Service.Request(new SceneCaptureDescription(World, targets.Length > 0 ? targets : [Ground], in camera, Size, Size, Color.Black));
+        }
+
+        public void Render(params RenderView[] views) => Pipeline.Render(views);
+
+        public Color Center(SceneCapture capture)
+        {
+            Assert.NotNull(capture.Texture);
+            return Scene.Read(capture.Target)[Size / 2 * Size + Size / 2];
+        }
+
+        void IViewRenderPipeline.RenderView(
+            GraphicsDevice graphicsDevice, RenderView view, in RenderFrame frame, IReadOnlyList<IViewFlushableRenderer> renderers)
+            => OnView?.Invoke(view);
+
+        public void Dispose()
+        {
+            Pipeline.Dispose();
+            _spriteBatch.Dispose();
+            RenderTargetPool.Shared = _previousShared;
+            Pool.Dispose();
+            Scene.Dispose();
+        }
+    }
+
+    private sealed class FixedSurface(RenderTarget2D target) : IRenderSurface
+    {
+        public bool IsBackBuffer => false;
+
+        public Rectangle ViewportRect => target.Bounds;
+
+        public RenderTarget2D RenderTarget => target;
+
+        public void Apply(GraphicsDevice graphicsDevice) => graphicsDevice.SetRenderTarget(target);
+
+        public void Restore(GraphicsDevice graphicsDevice) => graphicsDevice.SetRenderTarget(null);
+    }
+
+    private sealed class BrokenComponent : PrimitiveComponent
+    {
+        public bool Fails { get; set; } = true;
+
+        public override void Draw(float elapsedTime)
+        {
+            if (Fails)
+            {
+                throw new InvalidOperationException("Broken component");
+            }
+        }
+
+        public override BrokenComponent Clone() => throw new NotSupportedException();
+    }
+
+    // Loggers cannot be removed one by one: this one stops listening at the end of its test.
+    private sealed class WarningLogger : ILogger
+    {
+        public bool Active { get; set; } = true;
+
+        public List<string> Messages { get; } = new();
+
+        public void Close()
+        {
+        }
+
+        public void WriteTrace(string msg)
+        {
+        }
+
+        public void WriteDebug(string msg)
+        {
+        }
+
+        public void WriteInfo(string msg)
+        {
+        }
+
+        public void WriteWarning(string msg)
+        {
+            if (Active)
+            {
+                Messages.Add(msg);
+            }
+        }
+
+        public void WriteError(string msg)
+        {
+        }
+    }
+
+    /// <summary>An interface runtime that only draws.</summary>
+    public class FakeUI : DispatchProxy
+    {
+        private Action _draw;
+
+        public static IUIViewRuntime Create(Action draw)
+        {
+            IUIViewRuntime runtime = Create<IUIViewRuntime, FakeUI>();
+            ((FakeUI)(object)runtime)._draw = draw;
+            return runtime;
+        }
+
+        protected override object Invoke(MethodInfo targetMethod, object[] args)
+        {
+            if (targetMethod?.Name == nameof(IUIViewRuntime.Draw))
+            {
+                _draw();
+            }
+
+            return null;
+        }
+    }
+}

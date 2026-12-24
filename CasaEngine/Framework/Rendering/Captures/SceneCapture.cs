@@ -1,0 +1,43 @@
+using Microsoft.Xna.Framework.Graphics;
+
+namespace CasaEngine.Framework.Rendering.Captures;
+
+/// <summary>Where a <see cref="SceneCapture"/> stands.</summary>
+internal enum SceneCaptureState
+{
+    /// <summary>Waits for the next render that draws its world.</summary>
+    Waiting,
+
+    /// <summary>Its image can be shown.</summary>
+    Taken,
+
+    /// <summary>The device lost its image twice: it is not taken again.</summary>
+    Lost,
+
+    /// <summary>Given back: it never has an image again.</summary>
+    Released,
+}
+
+/// <summary>
+/// One image requested from a <see cref="SceneCaptureService"/> (ADR-0413). Whoever requested it gives it back with
+/// <see cref="SceneCaptureService.Release"/>.
+/// </summary>
+internal sealed class SceneCapture
+{
+    internal SceneCapture(SceneCaptureDescription description) => Description = description;
+
+    public SceneCaptureDescription Description { get; }
+
+    public SceneCaptureState State { get; internal set; }
+
+    /// <summary>The image, or null while there is none to show. Do not keep it: its target goes back to a pool.</summary>
+    public Texture2D Texture => State == SceneCaptureState.Taken ? Target : null;
+
+    /// <summary>True when the image holds linear light, before the tone curve; false when it holds display colours.</summary>
+    public bool IsLinear { get; internal set; }
+
+    internal RenderTarget2D Target { get; set; }
+
+    /// <summary>The device already lost the image once.</summary>
+    internal bool WasLost { get; set; }
+}

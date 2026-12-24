@@ -1,0 +1,214 @@
+using CasaEngine.Core.Logging;
+using CasaEngine.Framework.Rendering.Environment;
+using Microsoft.Xna.Framework.Graphics;
+
+namespace CasaEngine.Framework.Rendering.Captures;
+
+/// <summary>
+/// Takes the requested images of a scene before the views are drawn, once each, and owns the life of their targets (ADR-0413).
+/// Held and served by <see cref="RenderPipeline"/>. The targets come from <see cref="RenderTargetPool.Shared"/>; a target given
+/// back and left unused is freed by the rule of the HDR targets (<see cref="HdrTargetEviction"/>), on counters of its own.
+/// </summary>
+internal sealed class SceneCaptureService : IDisposable
+{
+    private readonly SceneCapturePass _pass;
+    private readonly List<SceneCapture> _captures = new();
+
+    // Render index of the last use of each target key given back to the pool.
+    private readonly Dictionary<(int, int, SurfaceFormat, DepthFormat), long> _lastUsedRender = new();
+    private readonly List<(int, int, SurfaceFormat, DepthFormat)> _staleKeys = new();
+    private readonly List<((int, int, SurfaceFormat, DepthFormat) Key, int Disposed)> _releasedTargets = new();
+
+    // Format of the images in linear light; falls back like the HDR scene target, down to an image in display colours.
+    private SurfaceFormat _linearFormat = SurfaceFormat.HalfVector4;
+    private long _renderIndex;
+
+    /// <summary>Test seam: the content of a target is never lost on this back end.</summary>
+    internal Func<RenderTarget2D, bool> ContentLostProbe;
+
+    public SceneCaptureService(SceneCapturePass pass)
+    {
+        _pass = pass;
+    }
+
+    /// <summary>Number of images taken since the start, retaken ones included.</summary>
+    internal int TakenCount { get; private set; }
+
+    /// <summary>Number of unused targets disposed since the start.</summary>
+    internal int TargetDisposalCount { get; private set; }
+
+    /// <summary>Asks for an image. It is taken by the next render that draws the world of <paramref name="description"/>.</summary>
+    public SceneCapture Request(SceneCaptureDescription description)
+    {
+        ArgumentNullException.ThrowIfNull(description);
+        var capture = new SceneCapture(description);
+        _captures.Add(capture);
+        return capture;
+    }
+
+    /// <summary>Gives an image back, or cancels it when it was not taken yet. Does nothing the second time.</summary>
+    public void Release(SceneCapture capture)
+    {
+        ArgumentNullException.ThrowIfNull(capture);
+        if (_captures.Remove(capture))
+        {
+            ReleaseTarget(capture);
+        }
+
+        capture.State = SceneCaptureState.Released;
+    }
+
+    /// <summary>
+    /// Takes the images that wait and frees the targets no longer used. Called once per render, outside any view. Allocates
+    /// nothing when no image waits.
+    /// </summary>
+    /// <param name="views">The views of this render.</param>
+    /// <param name="linearViews">False when no view can be drawn in linear light, whatever its environment asks for.</param>
+    public void Serve(IReadOnlyList<RenderView> views, bool linearViews, IblCache ibl)
+    {
+        _renderIndex++;
+        for (int i = 0; i < _captures.Count; i++)
+        {
+            SceneCapture capture = _captures[i];
+            if (capture.State == SceneCaptureState.Taken && IsContentLost(capture.Target))
+            {
+                OnContentLost(capture);
+            }
+
+            if (capture.State == SceneCaptureState.Waiting && FindSourceView(views, capture.Description.World) is { } source)
+            {
+                Take(capture, source, linearViews, ibl);
+            }
+        }
+
+        FreeUnusedTargets();
+    }
+
+    public void Dispose()
+    {
+        for (int i = _captures.Count - 1; i >= 0; i--)
+        {
+            Release(_captures[i]);
+        }
+    }
+
+    /// <summary>
+    /// The view whose environment and colour pipeline an image of <paramref name="world"/> follows: the active view when it shows
+    /// that world, else the first one drawn, render target views first like in <see cref="RenderPipeline.Render"/>. Null when no
+    /// view shows the world.
+    /// </summary>
+    private static RenderView FindSourceView(IReadOnlyList<RenderView> views, Scene.World.World world)
+    {
+        RenderView first = null;
+        for (int i = 0; i < views.Count; i++)
+        {
+            RenderView view = views[i];
+            if (!ReferenceEquals(view.World, world) || !view.Enabled || !RenderPipeline.IsViewPresented(view))
+            {
+                continue;
+            }
+
+            if (view.IsActive)
+            {
+                return view;
+            }
+
+            if (first == null || (first.Surface.IsBackBuffer && !view.Surface.IsBackBuffer))
+            {
+                first = view;
+            }
+        }
+
+        return first;
+    }
+
+    private void Take(SceneCapture capture, RenderView source, bool linearViews, IblCache ibl)
+    {
+        SceneCaptureDescription description = capture.Description;
+        bool linear = linearViews && RenderPipeline.ResolveColorPipelineMode(source) == ColorPipelineMode.LinearHdr;
+        RenderTarget2D target = AcquireTarget(description.PixelWidth, description.PixelHeight, ref linear);
+        capture.Target = target;
+        try
+        {
+            _pass.Render(description, source, target, linear, ibl);
+        }
+        catch
+        {
+            ReleaseTarget(capture);
+            throw;
+        }
+
+        capture.IsLinear = linear;
+        capture.State = SceneCaptureState.Taken;
+        TakenCount++;
+    }
+
+    private RenderTarget2D AcquireTarget(int width, int height, ref bool linear)
+    {
+        while (linear && _linearFormat != SurfaceFormat.Color)
+        {
+            try
+            {
+                return RenderTargetPool.Shared.Acquire(width, height, _linearFormat, DepthFormat.Depth24);
+            }
+            catch (Exception exception)
+            {
+                var fallback = _linearFormat == SurfaceFormat.HalfVector4 ? SurfaceFormat.HdrBlendable : SurfaceFormat.Color;
+                Logs.WriteWarning($"[SceneCapture] target format {_linearFormat} refused ({exception.Message}); falling back to {fallback}.");
+                _linearFormat = fallback;
+            }
+        }
+
+        linear = false;
+        return RenderTargetPool.Shared.Acquire(width, height, SurfaceFormat.Color, DepthFormat.Depth24);
+    }
+
+    private bool IsContentLost(RenderTarget2D target)
+        => target.IsDisposed || target.IsContentLost || (ContentLostProbe?.Invoke(target) ?? false);
+
+    // Taken again once, in the state of the moment; one warning per image.
+    private void OnContentLost(SceneCapture capture)
+    {
+        ReleaseTarget(capture);
+        if (capture.WasLost)
+        {
+            capture.State = SceneCaptureState.Lost;
+            return;
+        }
+
+        capture.WasLost = true;
+        capture.State = SceneCaptureState.Waiting;
+        Logs.WriteWarning("[SceneCapture] The device lost a captured image: it is taken again once, as the scene is now.");
+    }
+
+    private void ReleaseTarget(SceneCapture capture)
+    {
+        RenderTarget2D target = capture.Target;
+        if (target == null)
+        {
+            return;
+        }
+
+        capture.Target = null;
+        if (!target.IsDisposed)
+        {
+            RenderTargetPool.Shared.Release(target);
+            _lastUsedRender[(target.Width, target.Height, target.Format, target.DepthStencilFormat)] = _renderIndex;
+        }
+    }
+
+    private void FreeUnusedTargets()
+    {
+        if (_lastUsedRender.Count == 0)
+        {
+            return;
+        }
+
+        _releasedTargets.Clear();
+        HdrTargetEviction.Sweep(_lastUsedRender, _renderIndex, _staleKeys, _releasedTargets, RenderTargetPool.Shared);
+        for (int i = 0; i < _releasedTargets.Count; i++)
+        {
+            TargetDisposalCount += _releasedTargets[i].Disposed;
+        }
+    }
+}
