@@ -150,6 +150,10 @@ Relecture indépendante du 2026-12-24 sur `17e67f4a8..d0ae9ae9d`, à corriger av
   - Rouge avant : 4 cas sur 9, (-1, -1, 1) avec demi-tour autour de Z et (-1, 1, -1) avec demi-tour autour de Y, au dessin et en hors écran.
   - Le point ouvert se trompait sur un cas : un seul miroir et un demi-tour laissent un axe négatif dans la matrice, donc le chemin général, déjà juste.
   - Antérieur, non corrigé : sur le chemin aligné, le `zOffset` d'un calque n'est pas multiplié par l'échelle en Z, et une carte tournée en hors écran est cadrée avec `Scale` (la limite « axis-aligned only » reste).
+- [x] ✅ 5.14 Accord de l'auteur sur deux défauts antérieurs relevés à la relecture de 5.13 ; premier : miroir et collisions. Commit : `fix(tilemap): build the collisions of a mirrored tile map`.
+  - Une carte en miroir avec des tuiles à collision ne lève plus d'exception : le corps prend la valeur absolue de `LocalScale`, côté carte de tuiles ; `BepuShapeCache` refuse toujours une échelle négative. Sous un parent en miroir, le corps prend les axes de la matrice dessinée (`WorldMatrixNoScale` tournait à l'envers).
+  - Aucune forme non symétrique à refléter : seul un volume rectangle donne un corps à part (sa place passe par la matrice), les autres formes remplissent la cellule (D7).
+  - Rouge avant : 6 cas de collision sur 8 (exception).
 
 Demande de l'auteur du 2026-12-23. Règles communes :
 
@@ -193,7 +197,7 @@ Peut avancer à part, sans toucher au code :
 - Contour de débogage des volumes d'un sprite, non corrigé : `SpriteRendererComponent.DrawCollisions` le trace le long des axes du monde. Pour un sprite tourné, par lui-même ou par un parent, il ne coïncide plus avec le corps. Ce code est à part de celui qui place les corps et sert aussi aux sprites animés ; le tourner demande de changer le tracé des contours, pas un changement local. Affichage seul, option désactivée par défaut.
 - Relecture de 5.13, défauts antérieurs non corrigés :
   - Hors écran, une matrice sans rotation à axe négatif (miroir X sur le parent et demi-tour autour de Y) est cadrée avec `Scale` : les tuiles sont d'un côté de l'origine, le cadre de l'autre, la texture est vide (`TileMapSurfaceComponent.BuildRenderFrame`). Une carte tournée est cadrée de même : vide ou coupée.
-  - Un miroir porté par la carte elle-même, avec des tuiles à collision : `BepuShapeCache` refuse l'échelle locale négative (`ArgumentException` à la création des corps). Le miroir n'est utilisable avec des collisions que sur un parent.
+  - Depuis 5.14 : une cellule dont le volume rectangle porte une rotation, ou une tuile retournée (`TileCellFlags`), garde un corps non tourné et non retourné. Non changé.
   - Sous un parent mis à l'échelle, le corps d'une tuile garde la taille de `LocalScale` (voulu, ADR-0432), alors que `rendering-2d-3d-spaces.md`, « Collisions », dit que le débogage physique suit le dessin, échelle comprise.
   - Sur le chemin aligné, le `zOffset` d'un calque n'est pas multiplié par l'échelle en Z (comportement documenté ; le changer demande une décision de l'auteur).
 
