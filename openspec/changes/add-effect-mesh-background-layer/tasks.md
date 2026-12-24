@@ -11,7 +11,7 @@ Builds : runtime = `dotnet build CasaEngine.MonoGame.sln` ; éditeur = `dotnet b
 
 ## 2. Éditeur
 
-- [ ] ⏳ 2.1 Ajouter les deux lignes à l'inspecteur, la priorité montrée seulement en `background`, et les remettre à zéro dans la même entrée d'annulation au retour à `default`. Validation : tests d'édition, annulation et rétablissement, sauvegarde ; aperçu. Build éditeur et tests ciblés.
+- [x] ✅ 2.1 Ajouter les deux lignes à l'inspecteur, la priorité montrée seulement en `background`, et les remettre à zéro dans la même entrée d'annulation au retour à `default`. Validation : tests d'édition, annulation et rétablissement, sauvegarde ; aperçu. Build éditeur et tests ciblés.
 
 ## 3. Sample et documentation
 

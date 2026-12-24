@@ -1564,6 +1564,28 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             "rotation",
             ElementProperty<VisualEffectMeshElement, Vector3>(index, "Mesh rotation", e => e.RotationDegrees, (e, value) => e.RotationDegrees = RoundVector(value), Vector3.Zero),
             "Rotation (degrees)");
+        // ADR-0415: leaving the background gives the priority back in the same edit, since the format refuses it alone.
+        group.Property(
+            "render_layer",
+            ElementProperty<VisualEffectMeshElement, MeshRenderLayer>(index, "Mesh render layer", e => e.RenderLayer, (e, value) =>
+            {
+                e.RenderLayer = value;
+                if (value != MeshRenderLayer.Background)
+                {
+                    e.BackgroundPriority = 0;
+                }
+            }, MeshRenderLayer.Default, rebuild: true),
+            "Render layer",
+            "Background: drawn after the sky of the view and behind every ordinary mesh. An opacity track fades it.");
+        if (ElementAt<VisualEffectMeshElement>(index)?.RenderLayer == MeshRenderLayer.Background)
+        {
+            group.Property(
+                "background_priority",
+                ElementProperty<VisualEffectMeshElement, int>(index, "Mesh background priority", e => e.BackgroundPriority, (e, value) => e.BackgroundPriority = value, 0)
+                    .WithMetadata(new InspectorPropertyMetadata { Step = 1.0 }),
+                "Background priority",
+                "Higher priorities are drawn later, in front of the lower ones.");
+        }
     }
 
     // ADR-0384: the cells of a texture atlas the mesh shows one after the other. Every row goes through
