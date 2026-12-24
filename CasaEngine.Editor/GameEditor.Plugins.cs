@@ -30,6 +30,8 @@ public partial class GameEditor
     private EditorPluginReloadCoordinator _pluginReload;
     private SharedAssetReloadGuard _sharedAssetReloadGuard;
     private PluginPanelViews _pluginPanelViews;
+    private const string WorldWaitingProblem = "The world could not be opened: repair the code, or repair or restore the world file.";
+
     private readonly ReloadedWorldKeeper _reloadedWorld = new();
 
     // Set until the frame that loads it.
@@ -471,7 +473,7 @@ public partial class GameEditor
         var problems = _pluginReload.FindNotRunning().Select(failure => failure.ToString()).ToList();
         if (IsWorldWaiting)
         {
-            problems.Add("The world could not be opened: repair the code, or repair or restore the world file.");
+            problems.Add(WorldWaitingProblem);
         }
 
         return CanPlay(problems);
@@ -535,8 +537,12 @@ public partial class GameEditor
     private void ShowReloadedWorldError(string worldError)
         => _messageBoxes.ShowMessage(
             "Build Scripts",
-            $"The world could not be opened with the new code: {worldError}\n\nIts content is kept, with the changes that are not saved. "
-            + "Repair the cause, in the code or in the world file, then use File > Build Scripts again. Nothing is kept of what is added to the empty world shown meanwhile.");
+            $"The world could not be opened: {worldError}\n\n"
+            + (_reloadedWorld.KeepsContent(_editorRuntime?.GameManager.CurrentWorld)
+                ? "Its content is kept, with the changes that are not saved. "
+                : "Its file is not changed. ")
+            + "Repair the cause, in the code or in the world file, then use File > Build Scripts again. "
+            + "Nothing is kept of what is added to the empty world shown meanwhile.");
 
     private void ShowOpenedWorldError(string fileName, string worldError)
         => _messageBoxes.ShowMessage(

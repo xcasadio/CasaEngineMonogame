@@ -237,13 +237,14 @@ Fichiers partagés : `tasks.md` (chaque tâche ne modifie que ses lignes). Chaqu
   - Validation : parcours suivi une fois depuis un projet neuf ; `bash Tools/check-docs.sh --strict`.
   - Commit : `docs(tutorials): add the project plugin tutorial`
   > Validation (2026-12-23) : tutoriel suivi une fois depuis une copie neuve d'`EmptyProject` (commande distante et plugin d'essai qui appuie sur `Build Scripts`, aucun clic à la souris), copie livrée lancée dans le launcher. Premier essai : le composant montait suivant Z, l'axe de la caméra par défaut, donc rien ne montait à l'écran ; il monte maintenant suivant Y, et le parcours a été refait. `Tools/check-docs.sh --strict` est lancé sur l'état final (6.4).
-- [ ] 🧪 6.4 Validation finale : builds des deux solutions, suite de tests par groupes sous le chien de garde, `openspec validate --all`, relecture indépendante du code.
+- [x] ✅ 6.4 Validation finale : builds des deux solutions, suite de tests par groupes sous le chien de garde, `openspec validate --all`, relecture indépendante du code.
   - Dépend de : toutes les tâches.
   - Fichiers : `tasks.md` seulement ; un défaut trouvé donne une tâche ajoutée ici.
   - Validation : résultats écrits ici.
   - Commit : `chore(openspec): record the final validation of project plugins`
   > Validation (2026-12-24), sur 0eb00e215 (origin/main b15bc3589 fusionné, MGUI 83f8ea3d) : builds jeu, éditeur et tests, 0 erreur ; tests ciblés 1575/1575, `AllocationWindowGuardTests` compris ; `openspec validate --all` 18/18. Documents cités hors de `docs/` : aucun ne manque, vérifié avec la règle `MISSING-DOC` du script. `Tools/check-docs.sh --strict` : premier passage coupé par la limite de temps de l'agent, sans résultat ; second passage en cours au moment de ce commit. Restent au coordinateur : la suite complète et la relecture indépendante de l'état final.
   > Suite complète (coordinateur, 0eb00e215) : un échec signalé, `GizmoDeleteOnReleaseTests`, venu de la fusion : le test appelait `BeginManipulationIfNeeded` sans la position du pointeur. Test seul adapté ; il échoue encore quand `CommitManipulationIfNeeded` est retiré avant la suppression, et passe une fois le fichier remis. Groupe `CasaEngine.Tests.Editor` : 4427/4427.
+  > Fin (2026-12-24) : suite complète du coordinateur terminée à 04:30:49 sur 0eb00e215, 16 671 réussis et un échec, le test corrigé ci-dessus ; relecture indépendante faite par le coordinateur ; 031757dc8 envoyé sur `origin/main`. `Tools/check-docs.sh --strict` : le script n'a pas fini en plus de 50 minutes (il lance plusieurs processus par fichier), donc aucun résultat du script. Ses règles, réécrites dans un script Python hors du dépôt et appliquées aux 988 documents, donnent un seul constat, étranger à ce changement : `docs/engine/camera-occluders.md` n'a pas de ligne `Verification`.
 
 ## 7. Corrections de la relecture
 
@@ -340,11 +341,12 @@ Relecture de `ac43ebc09` par le coordinateur : neuf constats, vérifiés dans le
   - Validation : build.
   - Commit : `fix(editor): name both causes when a world cannot be opened`
   > Validation (2026-12-24) : textes seulement, aucun test ne les lit ; nouveaux textes non revus à l'écran. Builds jeu, éditeur et tests : 0 erreur avec MGUI 83f8ea3d. Tests ciblés (Plugins, Scripting, EditorRemote, ReflectedPropertyDescriptor) : 817/817.
-- [ ] ⏳ 7.19 Rouvrir le monde en attente quand le projet n'a rien à compiler, ou écrire le message pour ce cas : `File > Build Scripts` n'y mène à rien (dernière revue).
+- [x] ✅ 7.19 Rouvrir le monde en attente quand le projet n'a rien à compiler, ou écrire le message pour ce cas : `File > Build Scripts` n'y mène à rien (dernière revue).
   - Dépendances : fin de la suite complète, puis l'envoi de la branche ; signal du coordinateur.
-  - Fichiers : `CasaEngine.Editor/GameEditor.Plugins.cs` (`ShowOpenedWorldError`, `CanPlay`), tests.
+  - Fichiers : `CasaEngine.Editor/Extensibility/ReloadedWorldKeeper.cs`, `CasaEngine.Editor/GameEditor*.cs`, tests.
   - Validation : test neuf ; tests ciblés.
   - Commit : `fix(editor): retry the waiting world when there is nothing to build`
+  > Validation (2026-12-24) : sans rien à compiler, `File > Build Scripts` rouvre le monde en attente ; le message ne dit plus que le contenu est gardé quand seul le fichier existe. Test neuf sur `ReloadedWorldKeeper` (fichier absent, nouvel essai refusé, fichier remis, monde ouvert) ; il utilise une méthode neuve, pas d'échec observé avant. Le branchement au menu est compilé, pas joué dans l'éditeur. Builds jeu, éditeur et tests : 0 erreur ; groupes Plugins et Editor 4611/4611.
 
 ## Points ouverts
 

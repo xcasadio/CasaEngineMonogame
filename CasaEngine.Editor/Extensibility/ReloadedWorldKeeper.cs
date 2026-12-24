@@ -97,6 +97,26 @@ internal sealed class ReloadedWorldKeeper
     }
 
     /// <summary>
+    /// Opens the waiting world again when the project has no code to build, for instance once its file is repaired. False when no
+    /// world waits: nothing is opened.
+    /// </summary>
+    /// <param name="currentWorld">The world shown now.</param>
+    /// <param name="open">Makes a world the current one and loads it.</param>
+    /// <param name="showPlaceholder">Shows an empty world after a failure, and returns it.</param>
+    /// <param name="error">Null, or why the world could not be opened.</param>
+    public bool TryRetry(World currentWorld, Action<World> open, Func<World> showPlaceholder, out string error)
+    {
+        error = null;
+        if (!IsWaiting(currentWorld))
+        {
+            return false;
+        }
+
+        error = TryRestore(open, showPlaceholder);
+        return true;
+    }
+
+    /// <summary>
     /// Writes the waiting content to the file of its world, as saving the opened world would. A world that never opened is not
     /// written.
     /// </summary>
