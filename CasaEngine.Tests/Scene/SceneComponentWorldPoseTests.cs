@@ -175,7 +175,7 @@ public class SceneComponentWorldPoseTests
         var (_, child) = CreatePlaced(new Vector3(1f, 2f, 3f), AroundZ, new Vector3(3f));
         child.Position += Vector3.Zero;
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         for (int i = 0; i < 100; i++)
         {
             child.Position = child.Position;

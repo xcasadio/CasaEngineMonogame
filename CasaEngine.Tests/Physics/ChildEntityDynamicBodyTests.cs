@@ -228,7 +228,7 @@ public sealed class ChildEntityDynamicBodyTests
         rig.Run(5);
         body.Component.Update(Step);
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         for (int i = 0; i < 100; i++)
         {
             body.Component.Update(Step);
