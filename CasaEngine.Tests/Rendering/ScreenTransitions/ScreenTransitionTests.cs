@@ -1,5 +1,12 @@
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using CasaEngine.Framework.Application;
+using CasaEngine.Framework.Application.Components;
+using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.ScreenTransitions;
+using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using Xunit;
 
 namespace CasaEngine.Tests.Rendering.ScreenTransitions;
@@ -158,6 +165,7 @@ public sealed class ScreenTransitionTests
         Assert.Equal(new Color(0, 100, 200, 255), transition.GetBackdrop(-1f));
         Assert.Equal(new Color(100, 100, 100, 255), transition.GetBackdrop(1f));
         Assert.Equal(new Color(200, 100, 0, 255), transition.GetBackdrop(5f));
+        Assert.Equal(new Color(200, 100, 0, 255), (transition with { BackdropSeconds = 0.5f }).GetBackdrop(0.5f));
     }
 
     [Fact]
@@ -185,5 +193,58 @@ public sealed class ScreenTransitionTests
         Assert.Throws<ArgumentOutOfRangeException>(() => Lines with { Lines = 0 });
         Assert.Throws<ArgumentOutOfRangeException>(() => Gather with { Columns = 0 });
         Assert.Throws<ArgumentOutOfRangeException>(() => Gather with { Rows = -1 });
+    }
+
+    /// <summary>The veil colours the pieces of the kept image, but not the frame around the live view.</summary>
+    [Fact]
+    public void TheComponent_DrawsUnderTheVeil_AndAboveItForAWindow()
+    {
+        var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
+        typeof(Game).GetField("_components", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(game, new GameComponentCollection());
+        var camera = new Camera2dComponent();
+        camera.OnScreenResized(320, 240);
+        var view = new RenderView(new CasaEngine.Framework.Scene.World.World(), camera, new StubRenderSurface());
+        var veil = new Overlay();
+        view.RegisterPostUIOverlay(veil);
+        var component = new ScreenTransitionComponent(game);
+
+        component.UpdateRegistration(view);
+        Assert.Equal(new IPostUIOverlay[] { veil }, view.PostUIOverlays);
+
+        component.Service.Show(Lines, 0f);
+        component.UpdateRegistration(view);
+        Assert.Equal(new IPostUIOverlay[] { component, veil }, view.PostUIOverlays);
+
+        component.Service.Show(new WindowTransition { Seconds = 1f, FromSize = 0f, ToSize = 1f }, 0f);
+        component.UpdateRegistration(view);
+        Assert.Equal(new IPostUIOverlay[] { veil, component }, view.PostUIOverlays);
+
+        component.Service.Clear();
+        component.UpdateRegistration(view);
+        Assert.Equal(new IPostUIOverlay[] { veil }, view.PostUIOverlays);
+    }
+
+    private sealed class Overlay : IPostUIOverlay
+    {
+        public void Draw(GraphicsDevice graphicsDevice, RenderView view, in RenderFrame frame)
+        {
+        }
+    }
+
+    private sealed class StubRenderSurface : IRenderSurface
+    {
+        public bool IsBackBuffer => false;
+
+        public Rectangle ViewportRect => new(0, 0, 1, 1);
+
+        public RenderTarget2D RenderTarget => null;
+
+        public void Apply(GraphicsDevice graphicsDevice)
+        {
+        }
+
+        public void Restore(GraphicsDevice graphicsDevice)
+        {
+        }
     }
 }

@@ -14,7 +14,7 @@
 
 - `ScreenTransition` is a record of data. Three kinds: `BlockTransition` (with a `GatherMotion` or a `FallMotion`), `LineShakeTransition` and `WindowTransition`. Lengths are parts of the view and times are seconds, so nothing depends on a resolution or on a frame rate.
 - `ScreenTransitionService.Show(transition, elapsedSeconds, seed)` shows one moment. The game pushes the time from its own logic; the engine never advances it. The picture depends only on these three values.
-- `ScreenTransitionComponent` draws after the interface, above the frozen frame and below the veil. It draws with the `SpriteBatch` of the game, without a new shader, and restores the states of the device.
+- `ScreenTransitionComponent` draws after the interface and above the frozen frame. A transition made of the kept image is below the veil, which colours it. A window is above the veil: the veil belongs to the view seen through it. The component draws with the `SpriteBatch` of the game, without a new shader, and restores the states of the device.
 - The picture comes from `FrozenFrameService`. The game asks for it and releases it, as before.
 - A transition does not include a fade: the veil already does it, and the two combine.
 

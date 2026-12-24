@@ -6,12 +6,13 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CasaEngine.Framework.Application.Components;
 
 /// <summary>
-/// Draws the transition of <see cref="ScreenTransitionService"/> over the active view: above its interface and the frozen image, below the screen effect veil (ADR-0405).
+/// Draws the transition of <see cref="ScreenTransitionService"/> over the active view: above its interface and the frozen image. A transition made of the kept image is below the screen effect veil, one that frames the live view is above it (ADR-0405).
 /// </summary>
 public class ScreenTransitionComponent : GameComponent, IPostUIOverlay
 {
     private readonly CasaEngineGame _game;
     private RenderView _registeredOverlayView;
+    private int _registeredOrder;
     private Texture2D _pixel;
     private bool _isDisposed;
 
@@ -35,17 +36,19 @@ public class ScreenTransitionComponent : GameComponent, IPostUIOverlay
         base.Update(gameTime);
     }
 
-    private void UpdateRegistration(RenderView activeView)
+    internal void UpdateRegistration(RenderView activeView)
     {
         var target = Service.Current != null ? activeView : null;
-        if (ReferenceEquals(_registeredOverlayView, target))
+        var order = Service.Current?.NeedsImage == false ? PostUIOverlayOrder.ScreenTransitionFrame : PostUIOverlayOrder.ScreenTransition;
+        if (ReferenceEquals(_registeredOverlayView, target) && (target == null || _registeredOrder == order))
         {
             return;
         }
 
         _registeredOverlayView?.UnregisterPostUIOverlay(this);
-        target?.RegisterPostUIOverlay(this, PostUIOverlayOrder.ScreenTransition);
+        target?.RegisterPostUIOverlay(this, order);
         _registeredOverlayView = target;
+        _registeredOrder = order;
     }
 
     public void Draw(GraphicsDevice graphicsDevice, RenderView view, in RenderFrame frame)

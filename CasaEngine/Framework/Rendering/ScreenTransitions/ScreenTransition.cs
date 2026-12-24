@@ -27,16 +27,21 @@ public abstract record ScreenTransition
     /// <summary>The opaque colour behind the pieces of the image, or outside the window, at the start.</summary>
     public Color BackdropFrom { get; init; } = Color.Black;
 
-    /// <summary>The same colour at the end.</summary>
+    /// <summary>The same colour after <see cref="BackdropSeconds"/>.</summary>
     public Color BackdropTo { get; init; } = Color.Black;
 
-    /// <summary>True when the transition is drawn from the image kept by <see cref="FrozenFrames.FrozenFrameService"/>.</summary>
+    /// <summary>How long the backdrop takes from one colour to the other; null for the length of the transition.</summary>
+    public float? BackdropSeconds { get; init; }
+
+    /// <summary>
+    /// True when the transition is drawn from the image kept by <see cref="FrozenFrames.FrozenFrameService"/>; the screen effect veil then colours the transition. False when it frames the live view: the veil then colours the view only.
+    /// </summary>
     public abstract bool NeedsImage { get; }
 
     /// <summary>The colour of the backdrop at a moment of the transition.</summary>
     public Color GetBackdrop(float elapsedSeconds)
     {
-        var color = Color.Lerp(BackdropFrom, BackdropTo, GetProgress(elapsedSeconds));
+        var color = Color.Lerp(BackdropFrom, BackdropTo, Math.Clamp(elapsedSeconds / (BackdropSeconds ?? Seconds), 0f, 1f));
         color.A = byte.MaxValue;
         return color;
     }

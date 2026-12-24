@@ -17,7 +17,7 @@ and pushes the moment to show; the engine draws that moment.
 | `WindowTransition` | The scene is seen through a rectangle that grows (arrival) or shrinks (departure) | live view |
 
 Sizes and speeds are parts of the view, times are seconds: the same data works at any resolution. `BackdropFrom` and `BackdropTo` give the opaque colour that
-the blocks uncover, or that surrounds the window. Fades of colour stay the work of [the screen veil](screen-effects.md), which is drawn above a transition.
+the blocks uncover, or that surrounds the window; `BackdropSeconds` gives the change its own length. Fades of colour stay the work of [the screen veil](screen-effects.md).
 
 ## Example
 
@@ -49,7 +49,7 @@ game.FrozenFrameComponent.Service.Release();
 - **The length** of a `BlockTransition` has to hold the last flight: `StartSpreadSeconds + StartJitterSeconds + MaxSeconds` for a gathering. A block still in
   flight at `Seconds` disappears.
 - **The random choices** come from the seed: the same seed gives the same picture at each moment.
-- **Draw order**: post-UI overlay `PostUIOverlayOrder.ScreenTransition` (-50), above the frozen frame (-100) and below the veil (0).
+- **Draw order** (post-UI overlays): a transition made of the kept image is above the frozen frame (-100) and below the veil (0), which colours it (`PostUIOverlayOrder.ScreenTransition`, -50). A window is above the veil, which colours the view inside only (`PostUIOverlayOrder.ScreenTransitionFrame`, 50).
 
 ## Limits
 
