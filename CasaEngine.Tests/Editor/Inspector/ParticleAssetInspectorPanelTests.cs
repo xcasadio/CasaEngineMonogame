@@ -920,6 +920,69 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
     }
 
     [Fact]
+    public void Stretched_Billboard_Rows_Edit_Through_The_History_And_Leaving_The_Mode_Clears_Them_In_One_Entry()
+    {
+        var rig = Open();
+        using var panel = rig.Panel;
+        const string prefix = "emitters/emitter0/rendering/";
+        AssertRows(false);
+        Edit("mode", ParticleRenderMode.StretchedBillboard);
+        AssertRows(true);
+        AssertSaved(8);
+        Edit("lengthscale", 5f);
+        Edit("speedscale", 0.05f);
+        Edit("stretchfrontcolor", new Color(255, 240, 200, 128));
+        Edit("stretchbackcolor", new Color(0, 0, 255, 0));
+        Edit("billboardpivot", new Vector2(0f, 0.5f));
+        Assert.True(Prop<float>(rig, prefix + "speedscale").TrySetValue(-1f));
+        Assert.Equal(0f, rig.Emitter(0).Renderer.SpeedScale);
+        Stack().Undo();
+        AssertSettings(true);
+        AssertSaved(8);
+
+        Assert.True(Prop<ParticleRenderMode>(rig, prefix + "mode").TrySetValue(ParticleRenderMode.Billboard));
+        AssertSettings(false);
+        AssertRows(false);
+        AssertSaved(5);
+        Stack().Undo();
+        AssertSettings(true);
+        AssertRows(true);
+        AssertSaved(8);
+        Assert.True(panel.ReloadFromDisk());
+        AssertSettings(true);
+
+        void AssertSettings(bool set)
+        {
+            ParticleRendererModule renderer = rig.Emitter(0).Renderer;
+            Assert.Equal(set ? ParticleRenderMode.StretchedBillboard : ParticleRenderMode.Billboard, renderer.RenderMode);
+            Assert.Equal(set ? (5f, 0.05f) : (1f, 0f), (renderer.LengthScale, renderer.SpeedScale));
+            Assert.Equal(set ? new Color(255, 240, 200, 128) : Color.White, renderer.StretchFrontColor);
+            Assert.Equal(set ? new Color(0, 0, 255, 0) : Color.White, renderer.StretchBackColor);
+            // Both modes have a pivot.
+            Assert.Equal(new Vector2(0f, 0.5f), renderer.BillboardPivot);
+        }
+
+        void AssertRows(bool shown)
+            => Assert.All(new[] { "lengthscale", "speedscale", "stretchfrontcolor", "stretchbackcolor" }, row => Assert.Equal(shown, panel.Inspector!.Tree.TryFind(prefix + row, out _)));
+
+        void AssertSaved(int version)
+        {
+            Assert.True(panel.TrySaveLoadedAsset(out string? error), error);
+            Assert.Equal(version, JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle"))).Value<int>("version"));
+        }
+
+        void Edit<T>(string row, T value)
+        {
+            T before = Prop<T>(rig, prefix + row).GetValue();
+            Assert.True(Prop<T>(rig, prefix + row).TrySetValue(value));
+            Stack().Undo();
+            Assert.Equal(before, Prop<T>(rig, prefix + row).GetValue());
+            Stack().Redo();
+            Assert.Equal(value, Prop<T>(rig, prefix + row).GetValue());
+        }
+    }
+
+    [Fact]
     public void Inspector_Bounds_Collision_Values_Before_They_Reach_The_Runtime()
     {
         var rig = Open();

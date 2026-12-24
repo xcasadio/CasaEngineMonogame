@@ -768,8 +768,14 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             {
                 emitter.Renderer.BillboardPivot = Vector2.Zero;
             }
+
+            if (value != ParticleRenderMode.StretchedBillboard)
+            {
+                emitter.Renderer.ClearStretch();
+            }
         }, Defaults.Renderer.RenderMode, refreshInspector: true), "Render Mode",
-            "Mesh needs a static model and read-only depth with Alpha, Additive or Subtractive blending. Quad textures, flipbook and mirroring must be off.");
+            "Mesh needs a static model and read-only depth with Alpha, Additive or Subtractive blending. Quad textures, flipbook and mirroring must be off. "
+            + "StretchedBillboard draws each quad along the motion of its particle.");
         rendering.Property("model", CreateProperty("Static Model", () => emitter.Renderer.ModelAssetId,
             value => emitter.Renderer.ModelAssetId = value, Guid.Empty).WithEditorKey(ModelEditorKey)
             .WithIsEnabled(() => emitter.Renderer.RenderMode == ParticleRenderMode.Mesh), "Static Model",
@@ -780,6 +786,18 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
                 value => emitter.Renderer.MeshAlignment = value, ParticleMeshAlignment.Emitter), "Mesh Alignment",
                 "Emitter keeps the axes of the emitter. Velocity points the front of the model (-Z) along its motion. CameraPlane turns the model with each view.");
         }
+        if (emitter.Renderer.RenderMode == ParticleRenderMode.StretchedBillboard)
+        {
+            rendering.Property("lengthscale", CreateFloat("Length Scale", () => emitter.Renderer.LengthScale, 0f, 100000f, 0.1f,
+                value => emitter.Renderer.LengthScale = value, Defaults.Renderer.LengthScale), "Length Scale", "The length of the quad, in multiples of the size Y of the particle.");
+            rendering.Property("speedscale", CreateFloat("Speed Scale", () => emitter.Renderer.SpeedScale, 0f, 100000f, 0.01f,
+                value => emitter.Renderer.SpeedScale = value, Defaults.Renderer.SpeedScale), "Speed Scale (s)", "Seconds of motion added to the length: 0.05 adds 0.5 m at 10 m/s.");
+            rendering.Property("stretchfrontcolor", CreateProperty("Stretch Front Color", () => emitter.Renderer.StretchFrontColor,
+                value => emitter.Renderer.StretchFrontColor = value, Defaults.Renderer.StretchFrontColor), "Front Color", "Multiplies the color of the particle at the front of the quad.");
+            rendering.Property("stretchbackcolor", CreateProperty("Stretch Back Color", () => emitter.Renderer.StretchBackColor,
+                value => emitter.Renderer.StretchBackColor = value, Defaults.Renderer.StretchBackColor), "Back Color", "Multiplies the color of the particle at the back of the quad.");
+        }
+
         rendering.Property(
             "texture",
             CreateProperty("Texture", () => emitter.Renderer.TextureAssetId, value => emitter.Renderer.TextureAssetId = value, Guid.Empty)
