@@ -2,6 +2,7 @@
 
 > **Status:** Implemented
 > **Verified against:** `d14abb76b`
+> **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** Scenery marked as able to occlude the camera gives way, per view, when it crosses the segment from the eye to the aimed point or touches the camera volume: hidden with its shadow kept, or faded by a screen-door dither over a time in seconds.
 > **Code:** `CasaEngine/Framework/Scene/Entities/Components/CameraOccluderComponent.cs`, `CameraOcclusionTargetComponent.cs`, `CasaEngine/Framework/Scene/CameraOcclusion/CameraOccluderSystem.cs`, `CameraOcclusionGeometry.cs`, `CasaEngine/Framework/Rendering/CameraOcclusionShaderBinder.cs`, `CasaEngine/Content/Shaders/CameraOcclusionDither.fxh`, `CasaEngine.Demos/Demos/CameraOccluderDemo.cs`
 

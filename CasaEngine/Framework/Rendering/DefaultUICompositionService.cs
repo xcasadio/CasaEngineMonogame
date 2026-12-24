@@ -33,7 +33,7 @@ public sealed class DefaultUICompositionService : IUICompositionService
             index++;
         }
 
-        view.UIView?.Draw();
+        view.UIView?.Draw(in frame);
 
         for (; index < layers.Count; index++)
         {
