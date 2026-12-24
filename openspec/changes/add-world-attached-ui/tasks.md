@@ -37,6 +37,11 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 - [ ] 🧪 5.1 Les deux builds complets ; la suite entière par `Tools/test-resources/run-test-groups.sh`, par groupes, sans autre `testhost` sur la machine ; `openspec validate --all` ; puis la vérification indépendante. Validation : sorties et verdict notés ici.
   - Résultat (2026-12-24), code au commit `30f8c4e33` : les deux solutions se construisent. Suite entière : 15904 tests réussis, 0 échec, 0 ignoré, en 36 groupes lancés un par un ; le groupe `Diagnostics` ne contient aucun test, et la liste complète des tests ne montre aucun groupe oublié. `openspec validate --all` : 15 réussis, 0 échec, avec des avertissements de longueur. Pic de 20 objets USER pour une limite de 2000. Mode de lancement : cette nuit-là, Windows laissait des `.exe` suspendus à leur création, dont `testhost.exe` ; l'hôte de test a donc tourné dans `dotnet` (`RunConfiguration.DotNetHostPath`). `run-test-groups.sh` ne prévoit pas ce mode et son chien de garde ne suit que `testhost.exe` : un lanceur hors dépôt a repris les mêmes groupes, la même exécution en série et le même chien de garde. D'autres sessions utilisaient la machine. Reste la vérification indépendante.
 
+## 6. Réserves de la vérification indépendante
+
+- [x] ✅ 6.1 R1 : une attache ajoutée par un autre programme, puis acceptée, ne doit plus disparaître à un enregistrement suivant.
+  - Résultat (2026-12-24) : `TrySaveDocument` donne au document les attaches de la version acceptée quand l'éditeur n'en a changé aucune ; les annulations d'ajout, de réglage, de renommage et de suppression ne touchent que leurs entrées (l'annulation restaurait la liste entière, et perdait aussi l'attache externe). 5 cas de test échouaient avant la correction ; `Controls` et `Editor.Inspector` verts.
+
 ## Workflow follow-up
 
 - Recette de l'auteur : démo, aperçu et inspecteur. Recette du 2026-12-24 acceptée par le coordinateur sur captures, à revoir par l'auteur.

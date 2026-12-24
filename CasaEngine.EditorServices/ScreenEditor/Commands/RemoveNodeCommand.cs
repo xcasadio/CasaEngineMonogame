@@ -16,7 +16,7 @@ public sealed class RemoveNodeCommand : IUIScreenCommand
     private UIScreenNode? _originalParent;
     private int _originalIndex;
     private bool _wasRoot;
-    private IReadOnlyList<UIScreenWorldAttachmentData>? _previousAttachments;
+    private (int Index, UIScreenWorldAttachmentData Attachment)[] _removedAttachments = [];
 
     public string Description => $"Delete {_node.ControlType}";
 
@@ -56,9 +56,9 @@ public sealed class RemoveNodeCommand : IUIScreenCommand
 
     public void Undo()
     {
-        if (_previousAttachments != null)
+        foreach (var group in _removedAttachments.GroupBy(entry => entry.Attachment.Element))
         {
-            _document.SetWorldAttachments(_previousAttachments);
+            _document.RestoreWorldAttachments(group.Key, group);
         }
 
         if (_wasRoot)
@@ -88,10 +88,22 @@ public sealed class RemoveNodeCommand : IUIScreenCommand
     /// <summary>Runs before the node leaves the document: the names are those of its nodes.</summary>
     private void RemoveAttachments()
     {
-        var attachments = _document.WorldAttachments;
-        var kept = attachments.Where(attachment => !IsInsideNode(_document.FindFirstNamed(attachment.Element))).ToList();
-        _previousAttachments = kept.Count == attachments.Count ? null : attachments;
-        if (_previousAttachments != null)
+        var removed = new List<(int Index, UIScreenWorldAttachmentData Attachment)>();
+        var kept = new List<UIScreenWorldAttachmentData>();
+        foreach (var attachment in _document.WorldAttachments)
+        {
+            if (IsInsideNode(_document.FindFirstNamed(attachment.Element)))
+            {
+                removed.Add((kept.Count + removed.Count, attachment));
+            }
+            else
+            {
+                kept.Add(attachment);
+            }
+        }
+
+        _removedAttachments = removed.ToArray();
+        if (removed.Count > 0)
         {
             _document.SetWorldAttachments(kept);
         }

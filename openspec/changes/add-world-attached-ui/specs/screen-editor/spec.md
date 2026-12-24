@@ -55,6 +55,11 @@ L'éditeur SHALL permettre d'ajouter, de régler et de retirer l'attache de l'é
 - **WHEN** un autre programme a changé un autre champ du `.uiscreen`, et que l'auteur accepte d'enregistrer une attache changée
 - **THEN** le `.uiscreen` porte la nouvelle attache et garde le champ changé par l'autre programme
 
+#### Scenario: Attache ajoutée par un autre programme
+
+- **WHEN** un autre programme a ajouté une attache, que l'éditeur n'en a changé aucune, et que l'auteur accepte d'enregistrer
+- **THEN** le document prend cette attache, et les enregistrements et les annulations suivants la gardent
+
 #### Scenario: Enregistrement par l'éditeur
 
 - **WHEN** l'éditeur vient d'écrire le `.uiscreen`

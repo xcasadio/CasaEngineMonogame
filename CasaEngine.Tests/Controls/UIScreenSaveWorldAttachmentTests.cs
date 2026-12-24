@@ -1,6 +1,7 @@
 using System.Text;
 using System.Threading;
 using CasaEngine.Editor.Controls;
+using CasaEngine.EditorServices.ScreenEditor.Commands;
 using CasaEngine.EditorServices.ScreenEditor.Session;
 using CasaEngine.Framework.UI.MGUI;
 using CasaEngine.Tests.UI;
@@ -132,6 +133,59 @@ public sealed class UIScreenSaveWorldAttachmentTests : IDisposable
         Assert.Equal(new Vector2(9, 9), Offset(written));
     }
 
+    [Fact]
+    public void AnAttachmentAddedByAnotherProgram_OnceAccepted_IsKeptByTheNextSaves()
+    {
+        Load();
+        _panel.CurrentDocument!.Root!.SetProperty("Width", "210");
+        AddOutsideAttachment();
+
+        _panel.AcceptExternalVersion(_panel.ReadExternalVersion());
+        Assert.True(_panel.TrySaveDocument(out string error), error);
+        Assert.Equal(["Badge", "Late"], _panel.CurrentDocument.WorldAttachments.Select(attachment => attachment.Element));
+
+        SetOffset(new Vector2(9, 9));
+        Assert.False(_panel.HasExternalConflict());
+        Assert.True(_panel.TrySaveDocument(out error), error);
+
+        Assert.Equal(["Badge", "Late"], ReadBack().WorldAttachments.Select(attachment => attachment.Element));
+        Assert.Equal(new Vector2(9, 9), Offset(Parse(File.ReadAllText(_assetPath))));
+    }
+
+    [Theory]
+    [InlineData("set")]
+    [InlineData("add")]
+    [InlineData("remove")]
+    [InlineData("rename")]
+    public void AnUndo_AfterTheAttachmentsOfAnotherProgramWereTaken_KeepsThem(string which)
+    {
+        Load();
+        var document = _panel.CurrentDocument!;
+        var badge = document.FindFirstNamed("Badge")!;
+        var changed = document.WorldAttachments[0].Clone();
+        changed.Settings = changed.Settings with { Offset = new Vector2(3, 3) };
+        IUIScreenCommand command = which switch
+        {
+            "set" => new SetWorldAttachmentCommand(document, "Badge", changed, "Edit"),
+            "add" => new SetWorldAttachmentCommand(document, "Other", new UIScreenWorldAttachmentData(), "Add"),
+            "remove" => new RemoveNodeCommand(document, badge),
+            _ => new RenameNodeCommand(badge, "Label", document),
+        };
+        command.Execute();
+        Assert.True(_panel.TrySaveDocument(out string error), error);
+        document.Root!.SetProperty("Width", "210");
+        AddOutsideAttachment();
+        _panel.AcceptExternalVersion(_panel.ReadExternalVersion());
+        Assert.True(_panel.TrySaveDocument(out error), error);
+
+        command.Undo();
+        Assert.True(_panel.TrySaveDocument(out error), error);
+
+        var written = ReadBack().WorldAttachments;
+        Assert.Equal(["Badge", "Late"], written.Select(attachment => attachment.Element));
+        Assert.Equal(new Vector2(0, -4), written[0].Settings.Offset);
+    }
+
     [Theory]
     [InlineData("\"theme_name\": \"\"", "\"theme_name\": [ 1 ]", "'theme_name'")]
     [InlineData("\"name\": \"Hud\",", "", "'name'")]
@@ -229,11 +283,23 @@ public sealed class UIScreenSaveWorldAttachmentTests : IDisposable
         Assert.Equal("Badge", (string)Parse(written)["world_attachments"]![0]!["element"]!);
     }
 
+    private void AddOutsideAttachment()
+    {
+        var outside = Parse(File.ReadAllText(_assetPath));
+        if (outside["world_attachments"] is not JArray attachments)
+        {
+            outside["world_attachments"] = attachments = new JArray();
+        }
+
+        attachments.Add(new JObject { ["element"] = "Late" });
+        File.WriteAllText(_assetPath, outside.ToString());
+    }
+
     private void SetOffset(Vector2 offset)
     {
         var changed = _panel.CurrentDocument!.WorldAttachments[0].Clone();
         changed.Settings = changed.Settings with { Offset = offset };
-        _panel.CurrentDocument.SetWorldAttachments([changed]);
+        _panel.CurrentDocument.SetWorldAttachments([changed, .. _panel.CurrentDocument.WorldAttachments.Skip(1)]);
     }
 
     private static Vector2 Offset(JObject envelope)

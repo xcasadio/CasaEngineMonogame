@@ -428,6 +428,7 @@ public sealed class UIScreenPreviewPanel
             return false;
         }
 
+        bool tookAttachments = TryTakeWorldAttachments(assetOnDisk);
         string savedPath = _loadedAssetFilePath;
         try
         {
@@ -458,6 +459,11 @@ public sealed class UIScreenPreviewPanel
             _announcedXamlBytes = null;
             _announcedAssetBytes = null;
             errorMessage = null;
+            if (tookAttachments)
+            {
+                LoadDocumentDirectly(_currentDocument);
+            }
+
             return true;
         }
         catch (IOException ex)
@@ -496,6 +502,44 @@ public sealed class UIScreenPreviewPanel
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// When the editor changed no attachment and the asset file is another program's accepted version, gives the document the
+    /// <c>world_attachments</c> of that version: its former ones would be written over them by the next change (ADR-0399).
+    /// Returns whether the document took other attachments. A version whose field cannot be read is left alone.
+    /// </summary>
+    private bool TryTakeWorldAttachments(byte[] assetOnDisk)
+    {
+        if (assetOnDisk == null || assetOnDisk.AsSpan().SequenceEqual(_loadedAssetBytes) || HasUnsavedWorldAttachments())
+        {
+            return false;
+        }
+
+        var asset = new UIScreenAsset();
+        try
+        {
+            using var reader = new StreamReader(new MemoryStream(assetOnDisk));
+            asset.Load(JObject.Parse(reader.ReadToEnd()));
+        }
+        catch (Exception ex)
+        {
+            Logs.WriteWarning($"'{_loadedAssetFilePath}': its attachments to the world were not read ({ex.Message}).");
+            return false;
+        }
+
+        if (asset.WorldAttachmentFormatErrors.Count > 0)
+        {
+            Logs.WriteWarning($"'{_loadedAssetFilePath}': its attachments to the world were not read. {string.Join(" ", asset.WorldAttachmentFormatErrors)}");
+            return false;
+        }
+
+        var former = _currentDocument.WorldAttachments;
+        _currentDocument.SetWorldAttachments(asset.WorldAttachments);
+        bool isSame = former.Count == _currentDocument.WorldAttachments.Count
+                      && former.Zip(_currentDocument.WorldAttachments).All(pair => pair.First.HasSameValues(pair.Second));
+        MarkWorldAttachmentsSaved();
+        return !isSame;
     }
 
     private byte[] PrepareAsset(byte[] assetOnDisk)
