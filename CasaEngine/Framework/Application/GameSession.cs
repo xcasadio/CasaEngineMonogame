@@ -56,6 +56,7 @@ internal sealed class GameSession
         Try("remove the window interface", _game.ClearWindowUI);
         Try("reset the screen effect", ResetScreenEffect);
         Try("reset the frozen frame", ResetFrozenFrame);
+        Try("reset the screen transition", () => _game.ScreenTransitionComponent?.Service.Clear());
         Try("reset the scrolling layers", ResetScrollingLayers);
         Try("reset the cellular layers", ResetCellularLayers);
         Try("reset the effect quads", () => _game.EffectQuadComponent?.Service.Clear());

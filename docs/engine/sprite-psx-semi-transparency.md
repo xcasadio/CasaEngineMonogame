@@ -77,7 +77,10 @@ renderer.DrawPsxQuad(texture, new Rectangle(sx, sy, w, h), topLeft, topRight, bo
 - Drawing uses the effect `Shaders/PsxQuad.fx`, loaded on the first quad entry. At the integer factor k (screen pixels per PS1 pixel,
   read from the projection and the viewport): coverage by the top-left corner of the screen pixel, texel `floor(u(p) + 1/2)` with
   p = ((sx + 1/2) / k - 1/2, (sy + 1/2) / k - 1/2). Exact at k = 1; a 1:1 quad equals the rectangle path at every factor; a
-  deformed quad at k > 1 is smoother than the PS1 enlarged.
+  turned or sheared quad at k > 1 is smoother than the PS1 enlarged.
+- An upright quad (a rectangle with its edges parallel to the axes) shows in each PS1 pixel the one texel of the PS1, at any factor, so
+  upright quads that join on the PS1 join on the screen ([ADR-0444](../decisions/0444-an-upright-free-quad-shows-the-texel-of-each-psx-pixel-and-never-leaves-its-window.md)). No quad shows a
+  texel outside its window.
 
 ## Limits
 
@@ -100,4 +103,4 @@ No demo shows this feature. `CasaEngine.Demos/Content/PsxBackdropLayers/` holds 
 
 What checks the feature, without a device: `SpriteRendererComponentPsxSemiTransparencyTests`,
 `SpriteDataPsxSemiTransparencyTests`, `ScrollingLayerPsxSemiTransparencyTests` and `CellularLayerPsxSemiTransparencyTests`
-(`CasaEngine.Tests`). They check what is submitted to the renderer, not the pixels drawn. `SpriteRendererComponentPsxQuadTests` covers `DrawPsxQuad`.
+(`CasaEngine.Tests`). They check what is submitted to the renderer, not the pixels drawn. `SpriteRendererComponentPsxQuadTests` covers `DrawPsxQuad`; `PsxQuadGpuTests` reads the pixels of free quads on a real device.

@@ -7,6 +7,7 @@ using CasaEngine.Framework.Input;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Rendering.ScreenEffects;
+using CasaEngine.Framework.Rendering.ScreenTransitions;
 using CasaEngine.Framework.Rendering.ScrollingLayers;
 using CasaEngine.Framework.UI;
 using CasaEngine.Tests.Audio;
@@ -107,6 +108,7 @@ public class GameSessionEndTests
         Func<uint> gameGenerator = () => 7u;
         game.CellularLayerComponent.RandomSource = gameGenerator;
         game.EffectQuadComponent.Service.SetSheets([Guid.NewGuid()]);
+        game.ScreenTransitionComponent.Service.Show(new WindowTransition { Seconds = 0.4f, FromSize = 1f, ToSize = 0f }, 0.2f);
         game.ApplyDisplaySettings(new DisplaySettings(1280, 720, true, true));
 
         var errors = ErrorsOf(game.EndGameSession);
@@ -130,6 +132,7 @@ public class GameSessionEndTests
         Assert.NotSame(gameGenerator, game.CellularLayerComponent.RandomSource);
         Assert.Equal(0, game.EffectQuadComponent.Service.SheetCount);
         Assert.Null(game.UIInputMapping);
+        Assert.Null(game.ScreenTransitionComponent.Service.Current);
     }
 
     [Fact]

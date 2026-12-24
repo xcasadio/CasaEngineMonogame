@@ -1,6 +1,6 @@
 # ADR-0068: Free PSX quads draw at the screen resolution
 
-- **Status**: Accepted
+- **Status**: Accepted; the texel rule of the upright quads amended by ADR-0444
 - **Date**: 2026-10-06 (plan E19.g G2b read until READY, closing review, approved by the author on 2026-10-06; work in the engine authorized by the author on 2026-10-03)
 - **Source**: this chantier: `docs/tasks/e19g2b-free-quads-tasks.md` (tasks G2b1-1 to G2b1-3). Parent repository:
   `docs/plan-e19-opcodes.md`, step E19.g G2b and O-E19-71 (the author chose the resolution of the screen, D-E19-92); prediction and
