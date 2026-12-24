@@ -1,6 +1,6 @@
 # ADR-0432: World pose follows the matrices
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-24
 - **Source**: this chantier: `openspec/changes/fix-child-entity-world-pose/design.md`, decisions 1 to 4 (findings D1 to D3 of `docs/audits/retrodoc-review-world-and-entities.md`). Replaces the open point O33 of ADR-0064 and its lines about `SceneComponent.Position` and `Orientation`.
 
