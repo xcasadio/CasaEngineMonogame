@@ -59,6 +59,54 @@ public sealed class RenderGroupTintGpuTests
         });
     }
 
+    public static IEnumerable<object[]> LitVariants() =>
+        from kind in new[] { "plain", "texture", "normal-map" }
+        from reflection in new[] { false, true }
+        from vertexColor in new[] { false, true }
+        select new object[] { kind, reflection, vertexColor };
+
+    [GpuTheory]
+    [MemberData(nameof(LitVariants))]
+    public void ALitMesh_GoesTowardsTheTint_AndKeepsItsLightAndItsEmission(string kind, bool reflection, bool vertexColor)
+    {
+        Run(scene =>
+        {
+            using var blackCube = BlackCube(scene.Device);
+            var emission = new Vector3(0.1f, 0.2f, 0.05f);
+            var material = new LitDiffuseMaterial
+            {
+                BasColor = kind == "plain" ? null : scene.Texture,
+                NormalMap = kind == "normal-map" ? scene.FlatNormal : null,
+                ReflectionCube = reflection ? blackCube : null,
+                AmbientColor = Vector3.One,
+                EmissiveColor = emission,
+                RasterizerState = RasterizerState.CullNone,
+            };
+            Vector3 texel = kind == "plain" ? Vector3.One : Texel.ToVector3();
+            Color? vertex = vertexColor ? Tint : null;
+            // Above 1, a half light keeps the pixel itself from hiding a colour clamped between the vertex and the pixel shader.
+            foreach (object[] row in Tints())
+            {
+                var tint = new RenderGroupTint((Vector3)row[0], (float)row[1]);
+                foreach (bool linear in new[] { false, true })
+                {
+                    var lighting = new LightingContext { AmbientColor = new Vector3(0.5f) };
+                    Vector4 pixel = scene.Draw(material, tint, linear, tangents: kind == "normal-map", vertexColor: vertex, lighting: lighting);
+                    Vector4 unlit = scene.Draw(material, Black, linear, tangents: kind == "normal-map", vertexColor: vertex, lighting: lighting);
+                    Vector4 white = scene.Draw(material, new RenderGroupTint(Vector3.One, 1f), linear, tangents: kind == "normal-map", vertexColor: vertex, lighting: lighting);
+
+                    // Black leaves the emission alone; white gives the light on the texel. Between them, the law of the tint.
+                    Vector3 added = Rgb(unlit);
+                    Vector3 light = (Rgb(white) - added) / Decode(texel, linear);
+                    Vector3 modulation = Vector3.Lerp(vertex?.ToVector3() ?? Vector3.One, tint.Color, tint.Amount);
+                    AssertColor(Decode(emission, linear), unlit, $"emission, linear {linear}");
+                    Assert.True(light.X > 0.1f, $"the light is measured ({light})");
+                    AssertColor(Decode(texel * modulation, linear) * light + added, pixel, $"{tint}, linear {linear}");
+                }
+            }
+        });
+    }
+
     [GpuFact]
     public void ATintOfNoAmount_AndTheDrawAfterATintedOne_AreTheUntintedPicture_BitForBit()
     {
@@ -176,7 +224,7 @@ public sealed class RenderGroupTintGpuTests
             StaticModelMesh quad = Quad(device, new UnlitTextureMaterial { Tint = Color.White, RasterizerState = RasterizerState.CullNone });
             try
             {
-                var scene = new Scene(device, target, renderer, null);
+                var scene = new Scene(device, target, renderer, null, null);
                 var house = new Entity { Name = "House", RootComponent = new TransformComponent() };
                 house.AddComponent(new RenderGroupComponent { Group = "scenery" });
                 var wall = new Entity { Name = "Wall", RootComponent = new StaticModelSubMeshComponent { ModelMesh = quad } };
@@ -199,6 +247,19 @@ public sealed class RenderGroupTintGpuTests
                 renderer.Dispose();
             }
         });
+    }
+
+    private static Vector3 Rgb(Vector4 value) => new(value.X, value.Y, value.Z);
+
+    private static TextureCube BlackCube(GraphicsDevice device)
+    {
+        var cube = new TextureCube(device, 1, false, SurfaceFormat.Color);
+        foreach (CubeMapFace face in Enum.GetValues<CubeMapFace>())
+        {
+            cube.SetData(face, new[] { Color.Black });
+        }
+
+        return cube;
     }
 
     private static Vector3 Decode(Vector3 color, bool linear)
@@ -240,11 +301,13 @@ public sealed class RenderGroupTintGpuTests
             using var target = new RenderTarget2D(device, Size, Size, false, SurfaceFormat.HalfVector4, DepthFormat.Depth24Stencil8, 0, RenderTargetUsage.PreserveContents);
             using var texture = new Texture2D(device, 1, 1);
             texture.SetData(new[] { Texel });
+            using var flatNormal = new Texture2D(device, 1, 1);
+            flatNormal.SetData(new[] { new Color(128, 128, 255) });
             var renderer = new StaticMeshRendererComponent(GpuDeviceHost.Instance.Game);
             renderer.Initialize();
             try
             {
-                test(new Scene(device, target, renderer, texture));
+                test(new Scene(device, target, renderer, texture, flatNormal));
             }
             finally
             {
@@ -255,9 +318,13 @@ public sealed class RenderGroupTintGpuTests
         });
     }
 
-    private sealed class Scene(GraphicsDevice device, RenderTarget2D target, StaticMeshRendererComponent renderer, Texture2D texture)
+    private sealed class Scene(GraphicsDevice device, RenderTarget2D target, StaticMeshRendererComponent renderer, Texture2D texture, Texture2D flatNormal)
     {
+        public GraphicsDevice Device => device;
+
         public Texture2D Texture => texture;
+
+        public Texture2D FlatNormal => flatNormal;
 
         /// <summary>The centre pixel of one quad that covers the view, over a clear colour of 0.</summary>
         public Vector4 Draw(MaterialBase material, RenderGroupTint tint, bool linear = false, MeshRenderLayer layer = MeshRenderLayer.Default,

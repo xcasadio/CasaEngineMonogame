@@ -31,7 +31,7 @@ Les contributions d'un groupe s'appliquent dans l'ordre de leur création. Avec 
 `texel × lerp(m, C, A)`, en couleurs d'affichage, avant `DecodeColor`. À `A = 1`, le résultat est `texel × C`, pas un aplat : une surface mate est noire si `C` est noir, et sa texture reste visible pour toute autre cible. C'est la loi d'ADR-0296, gardée telle quelle et écrite dans la documentation. L'alpha, la couverture, la profondeur et les ombres ne changent pas ; le brouillard s'applique après. `C` accepte une composante au-dessus de 1.
 
 - **`UnlitTexture.fx`** : `m` est `TintColor.rgb`, dans `PS_Textured` et `PS_Colored`. Les techniques d'effet ne changent pas.
-- **`LitForward.fx`** : `m` est la couleur de sommet, ou un sans elle. La teinte se calcule au sommet, avant `DecodeColor`, là où `Diffuse` reçoit cette couleur. Les pixel shaders ne changent pas.
+- **`LitForward.fx`** : `m` est la couleur de sommet, ou un sans elle. La teinte se calcule au sommet, avant `DecodeColor`, là où `Diffuse` reçoit cette couleur. Les pixel shaders ne changent pas. Une couleur au-dessus de 1 traverse l'interpolation sans être coupée (mesuré en tâche 1.4). `DiffuseColor` du matériau reste un facteur de la lumière, comme aujourd'hui : elle multiplie encore la cible. Les techniques à éclairage par sommet, qu'aucun matériau du moteur ne choisit, ne sont pas teintées.
 - **`LitPbr.fx`** : `m` est `BaseColor × couleur de sommet`. La teinte est un terme correctif `A × texel × (C − m)` dans une fonction commune aux six pixel shaders, comme dans `skinEffect.fx`.
 - **À squelette** : le composant compose sur le processeur sa teinte de base, d'abord, puis celle du groupe. Aucun changement de shader.
 
