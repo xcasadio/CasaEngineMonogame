@@ -295,7 +295,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         var second = graph.Nodes[1];
         Assert.NotEqual(graph.Nodes[0].Id, second.Id);
         Assert.Equal(panel.Selection.Entries[1].Id, second.Id);
-        Assert.Equal(new[] { "Emission", "Shape", "Initialization", "Simulation", "Forces", "Collision", "Sub Emitters", "Rendering", "Curves" },
+        Assert.Equal(new[] { "Emission", "Shape", "Initialization", "Simulation", "Forces", "Collision", "Sub Emitters", "Rendering", "Trail", "Curves" },
             second.Rows.Select(row => row.Label));
         foreach (var row in second.Rows)
         {
@@ -1078,6 +1078,97 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Assert.Contains("Alpha, Additive or Subtractive", problems.Text);
         Assert.True(blend.TrySetValue(ParticleBlendMode.Additive));
         Assert.Equal("Preview not checked", problems.Text);
+    }
+
+    [Fact]
+    public void A_Trail_Is_Added_Edited_Saved_And_Removed_Through_The_History()
+    {
+        var rig = Open();
+        using var panel = rig.Panel;
+        const string group = "emitters/emitter0/trail";
+        Assert.True(Prop<int>(rig, "emitters/emitter0/emission/maxparticles").TrySetValue(5000));
+        AssertRows(false);
+        Edit("enabled", true);
+        AssertRows(true);
+        // 16 points for 5000 particles would be above the budget.
+        Assert.Equal(13, Trail().MaxPoints);
+        Assert.Equal(65000, Prop<int>(rig, group + "/totalpoints").GetValue());
+        Assert.True(Prop<int>(rig, group + "/totalpoints").IsReadOnly);
+        AssertVersion(8);
+        Edit("diewithparticle", false);
+        Assert.Contains("65536", Prop<int>(rig, group + "/totalpoints").ErrorMessage);
+        Assert.False(panel.TrySaveLoadedAsset(out _));
+        Stack().Undo();
+        Assert.True(string.IsNullOrEmpty(Prop<int>(rig, group + "/totalpoints").ErrorMessage));
+
+        Edit("lifetime", 0.25f);
+        Edit("vertexdistance", 0.2f);
+        Edit("maxpoints", 8);
+        Edit("width", 0.4f);
+        Edit("texture", Guid.Parse("6f0a3f52-1f0e-4a57-9c7d-2d0c6c1b0003"));
+        Edit("texturemode", RibbonTextureMode.RepeatPerSegment);
+        Assert.False(panel.Inspector!.Tree.TryFind(group + "/widthaxis", out _));
+        Edit("alignment", RibbonAlignment.Axis);
+        Edit("widthaxis", Vector3.UnitX);
+        Assert.False(Prop<Vector3>(rig, group + "/widthaxis").TrySetValue(Vector3.Zero));
+        Edit("jitter", 0.1f);
+        Edit("jitterinterval", 0.05f);
+        Edit("inheritcolor", false);
+        Edit("drawparticle", false);
+        Assert.True(Prop<float>(rig, group + "/width").TrySetValue(-1f));
+        Assert.True(Trail().Width > 0f);
+        Stack().Undo();
+        ClickCurve("Fade Out");
+        AssertSettings();
+        AssertVersion(8);
+
+        Edit("enabled", false);
+        AssertRows(false);
+        AssertVersion(2);
+        Stack().Undo();
+        AssertRows(true);
+        AssertSettings();
+        AssertVersion(8);
+        Assert.True(panel.ReloadFromDisk());
+        AssertSettings();
+
+        ParticleTrailModule Trail() => rig.Emitter(0).Trail;
+
+        void AssertSettings()
+        {
+            ParticleTrailModule trail = Trail();
+            Assert.Equal((0.25f, 0.2f, 8, 0.4f), (trail.LifetimeSeconds, trail.MinVertexDistance, trail.MaxPoints, trail.Width));
+            Assert.Equal((RibbonTextureMode.RepeatPerSegment, RibbonAlignment.Axis, Vector3.UnitX), (trail.TextureMode, trail.Alignment, trail.WidthAxis));
+            Assert.Equal((0.1f, 0.05f, false, true, false), (trail.Jitter, trail.JitterIntervalSeconds, trail.InheritParticleColor, trail.DieWithParticle, trail.DrawParticle));
+            Assert.Equal((1f, 0f), (trail.WidthOverTrail.Evaluate(0f), trail.WidthOverTrail.Evaluate(1f)));
+            Assert.Equal(Guid.Parse("6f0a3f52-1f0e-4a57-9c7d-2d0c6c1b0003"), trail.TextureAssetId);
+        }
+
+        void AssertRows(bool shown)
+            => Assert.All(new[] { "lifetime", "maxpoints", "totalpoints", "width", "widthovertrail", "colorovertrail" },
+                row => Assert.Equal(shown, panel.Inspector!.Tree.TryFind(group + "/" + row, out _)));
+
+        void ClickCurve(string preset)
+        {
+            Assert.True(panel.Selection.Select(panel.Selection.GetId(group + "/widthovertrail")));
+            Layout(rig);
+            Click(rig, Buttons(CustomRow(rig, group + "/widthovertrail/editor")).Single(button => button.Content is MGTextBlock { Text: var text } && text == preset));
+        }
+
+        void Edit<T>(string row, T value)
+        {
+            Assert.True(Prop<T>(rig, group + "/" + row).TrySetValue(value));
+            Stack().Undo();
+            Assert.NotEqual(value, Prop<T>(rig, group + "/" + row).GetValue());
+            Stack().Redo();
+            Assert.Equal(value, Prop<T>(rig, group + "/" + row).GetValue());
+        }
+
+        void AssertVersion(int version)
+        {
+            Assert.True(panel.TrySaveLoadedAsset(out string? error), error);
+            Assert.Equal(version, JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle"))).Value<int>("version"));
+        }
     }
 
     [Fact]
