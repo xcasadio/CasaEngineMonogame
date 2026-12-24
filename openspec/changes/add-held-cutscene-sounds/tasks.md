@@ -24,7 +24,9 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 - [ ] 🧪 4.3 Faire le contrôle final : les deux builds ; après l'accord du coordinateur, la suite entière par groupes, sans autre `testhost` sur la machine ; `openspec validate add-held-cutscene-sounds --strict` ; le contrôle de la documentation ; puis la vérification indépendante. Validation : sorties et verdict notés ici. Commit : `docs(openspec): record the final checks of held sounds`
   - Résultats du 2026-12-24, sur l'arbre de 4.2 : les deux solutions et le projet de tests à 0 erreur ; suite entière par 37 groupes d'espaces de noms, l'un après l'autre, 16 025 tests, 0 échec, 0 ignoré, 20 objets USER au plus, aucun groupe relancé. Le groupe `Diagnostics` ne contient aucun test. D'autres sessions lançaient des builds et des tests ciblés pendant la suite, avec l'accord du coordinateur.
   - `openspec validate --strict` valide ; contrôle de la documentation à 0 violation.
-  - Reste, d'où le 🧪 : le verdict de la vérification indépendante de `285859ccd`, à noter ici.
+  - Verdict de la vérification indépendante de `285859ccd` : approuvé avec réserves ; les réserves sont levées en section 5.
+  - Après la section 5 et la fusion de `main` (`b3ec8ecc2`) : les deux solutions et le projet de tests à 0 erreur ; groupes `Audio`, `Cutscenes`, `Scene`, `Editor`, `EditorServices`, `ScreenEditor`, `UI`, `Controls` et `ContentBrowser` à 0 échec. La suite entière n'a pas été relancée.
+  - Reste, d'où le 🧪 : la nouvelle vérification de B1 (5.1).
 
 ## 5. Réserves de la vérification indépendante
 
