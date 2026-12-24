@@ -190,6 +190,29 @@ public sealed class VisualEffectAssetEditingTests
     }
 
     [Fact]
+    public void TheCurveOfAKey_SurvivesEveryEditOfItsTrack()
+    {
+        VisualEffectAsset effect = NewEffect();
+        var mesh = new VisualEffectMeshElement();
+        effect.Elements.Add(mesh);
+        var track = new EffectTrack(EffectTrackKind.Number, EffectTrackInterpolation.Linear);
+        track.AddKey(0.0, new Vector4(1f, 0f, 0f, 0f), EffectTrackInterpolation.Decelerate);
+        track.AddNumberKey(0.8, 2f);
+        mesh.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Scale, track));
+        EffectTrackInterpolation?[] Curves() => mesh.FindTrack(VisualEffectProperty.Scale)!.Keys.Select(key => key.Interpolation).ToArray();
+
+        // The new key opens the second half of the segment: it keeps the curve of that segment.
+        Assert.True(VisualEffectAssetEditing.TryAddKeyAt(effect, mesh, VisualEffectProperty.Scale, 0.4, out _, out _));
+        Assert.Equal([EffectTrackInterpolation.Decelerate, EffectTrackInterpolation.Decelerate, null], Curves());
+        Assert.True(VisualEffectAssetEditing.TrySetKeyTime(mesh, VisualEffectProperty.Scale, 0, 0.1, out _, out _));
+        Assert.True(VisualEffectAssetEditing.TrySetKeyValue(mesh, VisualEffectProperty.Scale, 0, new Vector4(3f, 0f, 0f, 0f), out _));
+        Assert.True(VisualEffectAssetEditing.TrySetScaleKind(mesh, EffectTrackKind.Vector3));
+        Assert.True(VisualEffectAssetEditing.TrySetInterpolation(mesh, VisualEffectProperty.Scale, EffectTrackInterpolation.Ease));
+        Assert.True(VisualEffectAssetEditing.TryRemoveKey(mesh, VisualEffectProperty.Scale, 1, out _));
+        Assert.Equal([EffectTrackInterpolation.Decelerate, null], Curves());
+    }
+
+    [Fact]
     public void TrySetKeyTime_SortsTheKeys_AndRefusesATimeAnotherKeyHas()
     {
         VisualEffectAsset effect = NewEffect(1.0);

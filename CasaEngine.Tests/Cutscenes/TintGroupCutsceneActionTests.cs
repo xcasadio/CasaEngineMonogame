@@ -119,11 +119,30 @@ public sealed class TintGroupCutsceneActionTests : IDisposable
     [InlineData("""{ "type": "TintGroup", "group": "scenery", "amount": "all" }""", "TintGroup.amount must be a number")]
     [InlineData("""{ "type": "TintGroup", "group": "scenery", "amount": 1, "seconds": -1 }""", "TintGroup.seconds must be greater than or equal to zero.")]
     [InlineData("""{ "type": "TintGroup", "group": "scenery", "amount": 1, "seconds": "slow" }""", "TintGroup.seconds must be a number")]
-    [InlineData("""{ "type": "TintGroup", "group": "scenery", "amount": 1, "interpolation": "step" }""", "TintGroup.interpolation must be \"linear\" or \"ease\"")]
+    [InlineData("""{ "type": "TintGroup", "group": "scenery", "amount": 1, "interpolation": "step" }""", "TintGroup.interpolation must be \"linear\", \"ease\", \"accelerate\" or \"decelerate\"")]
     public void Validate_NamesTheKeyThatIsMissingOrWrong(string json, string message)
         => Assert.StartsWith(message, Assert.Single(Load(json).Validate().Messages).Message, StringComparison.Ordinal);
 
     // ---- ramps ----
+
+    [Theory]
+    [InlineData("accelerate", 0.25f)]
+    [InlineData("decelerate", 0.75f)]
+    public void ARampWithConstantAcceleration_HasItsValueAtTheMiddle_AndRoundTrips(string curve, float atTheMiddle)
+    {
+        string json = $$"""{"type":"TintGroup","group":"scenery","color":[0.0,0.0,0.0],"amount":1.0,"seconds":0.2,"interpolation":"{{curve}}"}""";
+        CutsceneAsset asset = Load(json);
+        Assert.True(asset.Validate().IsValid);
+        var saved = new JObject();
+        CutsceneAssetJsonSerializer.Save(asset, saved);
+        Assert.Equal(json, saved["root_action"]!.ToString(Newtonsoft.Json.Formatting.None));
+
+        CutsceneDirector director = Play(Sequence(asset.RootAction, Wait(1f)));
+        Steps(director, 2);
+        Assert.Equal(atTheMiddle, Tint.Amount);
+        director.Step();
+        Assert.Equal(1f, Tint.Amount);
+    }
 
     [Fact]
     public void OnTheGameClock_TheAmountIsExactAtItsStep_AndAHeldStepDoesNotChangeIt()

@@ -870,7 +870,7 @@ internal static class CutsceneActionCoroutineFactory
                             break;
                         }
 
-                        float weight = tintGroupAction.Interpolation == CutsceneRampInterpolation.Ease ? CameraShotBlend.EaseWeight(groupProgress) : groupProgress;
+                        float weight = GetRampWeight(tintGroupAction.Interpolation, groupProgress);
                         groupTint.Write(groupOwner, Vector3.Lerp(groupFromColor, groupToColor, weight), groupFromAmount + ((groupToAmount - groupFromAmount) * weight));
                     }
 
@@ -1232,6 +1232,14 @@ internal static class CutsceneActionCoroutineFactory
 
     private static ICoroutineInstruction WaitFor(CutsceneDirector owner, float seconds)
         => owner.IsManualClock ? new WaitForFrames(owner.StepsFor(seconds)) : new WaitForSeconds(seconds);
+
+    private static float GetRampWeight(CutsceneRampInterpolation interpolation, float progress) => interpolation switch
+    {
+        CutsceneRampInterpolation.Ease => CameraShotBlend.EaseWeight(progress),
+        CutsceneRampInterpolation.Accelerate => progress * progress,
+        CutsceneRampInterpolation.Decelerate => 1f - ((1f - progress) * (1f - progress)),
+        _ => progress,
+    };
 
     /// <summary>
     /// The progress of an interpolated gesture: elapsed seconds over its duration for a director the world advances, elapsed

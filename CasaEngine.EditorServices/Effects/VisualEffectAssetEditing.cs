@@ -617,7 +617,7 @@ public static class VisualEffectAssetEditing
             Vector4 value = kind == EffectTrackKind.Vector3
                 ? new Vector4(key.Value.X, key.Value.X, key.Value.X, 0f)
                 : new Vector4(key.Value.X, 0f, 0f, 0f);
-            keys.Add(new EffectTrackKey(key.Time, value));
+            keys.Add(new EffectTrackKey(key.Time, value, key.Interpolation));
         }
 
         return Replace(element, VisualEffectProperty.Scale, Rebuild(track, kind, track.Interpolation, keys));
@@ -715,7 +715,8 @@ public static class VisualEffectAssetEditing
         }
 
         var keys = new List<EffectTrackKey>(track.Keys);
-        keys.Insert(keyIndex, new EffectTrackKey(time, value));
+        // The new key opens the second half of the segment it splits: it keeps the curve of that segment.
+        keys.Insert(keyIndex, new EffectTrackKey(time, value, keyIndex > 0 ? keys[keyIndex - 1].Interpolation : null));
         Replace(element, property, Rebuild(track, track.Kind, track.Interpolation, keys));
         return keyIndex;
     }
@@ -806,7 +807,7 @@ public static class VisualEffectAssetEditing
         }
 
         var keys = new List<EffectTrackKey>(track.Keys);
-        keys[keyIndex] = new EffectTrackKey(time, keys[keyIndex].Value);
+        keys[keyIndex] = new EffectTrackKey(time, keys[keyIndex].Value, keys[keyIndex].Interpolation);
         keys.Sort(static (left, right) => left.Time.CompareTo(right.Time));
         Replace(element, property, Rebuild(track, track.Kind, track.Interpolation, keys));
         newIndex = keys.FindIndex(key => key.Time == time);
@@ -833,7 +834,7 @@ public static class VisualEffectAssetEditing
         }
 
         var keys = new List<EffectTrackKey>(track.Keys);
-        keys[keyIndex] = new EffectTrackKey(keys[keyIndex].Time, value);
+        keys[keyIndex] = new EffectTrackKey(keys[keyIndex].Time, value, keys[keyIndex].Interpolation);
         Replace(element, property, Rebuild(track, track.Kind, track.Interpolation, keys));
         error = string.Empty;
         return true;
@@ -957,7 +958,7 @@ public static class VisualEffectAssetEditing
         };
         foreach (EffectTrackKey key in keys)
         {
-            rebuilt.AddKey(key.Time, key.Value);
+            rebuilt.AddKey(key.Time, key.Value, key.Interpolation);
         }
 
         return rebuilt;

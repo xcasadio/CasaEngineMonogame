@@ -10,6 +10,12 @@ public enum CutsceneRampInterpolation
 
     /// <summary>Slow at both ends (<see cref="CameraShotBlend.EaseWeight"/>).</summary>
     Ease,
+
+    /// <summary>Constant acceleration from rest, as <see cref="Effects.EffectTrackInterpolation.Accelerate"/>.</summary>
+    Accelerate,
+
+    /// <summary>Constant deceleration to rest, as <see cref="Effects.EffectTrackInterpolation.Decelerate"/>.</summary>
+    Decelerate,
 }
 
 /// <summary>

@@ -82,6 +82,11 @@ public static class VisualEffectAssetJsonSerializer
             version = VisualEffectAsset.ScreenVeilVersion;
         }
 
+        if (asset.Elements.Exists(static element => element.Tracks.Exists(static track => UsesKeyCurves(track.Track))))
+        {
+            version = VisualEffectAsset.KeyCurveVersion;
+        }
+
         node["version"] = version;
         node["schema_version"] = version;
         node["duration_seconds"] = asset.DurationSeconds;
@@ -243,6 +248,17 @@ public static class VisualEffectAssetJsonSerializer
             if (element is VisualEffectScreenVeilElement && version < VisualEffectAsset.ScreenVeilVersion)
             {
                 AddError(errors, Join(path, "type"), "screen_veil requires visual effect version 11.");
+            }
+
+            if (element != null && version < VisualEffectAsset.KeyCurveVersion)
+            {
+                foreach (VisualEffectPropertyTrack track in element.Tracks)
+                {
+                    if (UsesKeyCurves(track.Track))
+                    {
+                        AddError(errors, Join(path, $"tracks.{VisualEffectProperties.GetName(track.Property)}"), "an interpolation on a key, accelerate and decelerate require visual effect version 11.");
+                    }
+                }
             }
 
             if (element != null)
@@ -774,13 +790,33 @@ public static class VisualEffectAssetJsonSerializer
             _ => throw new ArgumentOutOfRangeException(nameof(law), law, "Unknown bone walk law."),
         };
 
-    private static JObject SaveTrack(VisualEffectProperty property, EffectTrack track)
+    // A curve on a key, or a curve the versions before 11 do not know (ADR-0405 D3).
+    private static bool UsesKeyCurves(EffectTrack track)
+    {
+        if (track.Interpolation is EffectTrackInterpolation.Accelerate or EffectTrackInterpolation.Decelerate)
+        {
+            return true;
+        }
+
+        for (int index = 0; index < track.KeyCount; index++)
+        {
+            if (track.Keys[index].Interpolation.HasValue)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>A keyed track as a file holds it, shared with the cutscene actions that have tracks (ADR-0405).</summary>
+    internal static JObject SaveTrack(VisualEffectProperty property, EffectTrack track)
     {
         var node = new JObject();
         bool continuous = track.Kind is EffectTrackKind.Number or EffectTrackKind.Vector3 or EffectTrackKind.Color;
         if (continuous && track.Interpolation != EffectTrackInterpolation.Linear)
         {
-            node["interpolation"] = track.Interpolation == EffectTrackInterpolation.Step ? "step" : "ease";
+            node["interpolation"] = EffectTrackInterpolations.GetName(track.Interpolation);
         }
 
         if (track.ScaleByParameter != null)
@@ -802,11 +838,17 @@ public static class VisualEffectAssetJsonSerializer
         for (int index = 0; index < track.KeyCount; index++)
         {
             EffectTrackKey key = track.Keys[index];
-            keys.Add(new JObject
+            var keyNode = new JObject
             {
                 ["t"] = key.Time,
                 ["v"] = SaveKeyValue(property, track.Kind, key.Value),
-            });
+            };
+            if (key.Interpolation is { } curve)
+            {
+                keyNode["interpolation"] = EffectTrackInterpolations.GetName(curve);
+            }
+
+            keys.Add(keyNode);
         }
 
         node["keys"] = keys;
@@ -1416,7 +1458,8 @@ public static class VisualEffectAssetJsonSerializer
         }
     }
 
-    private static EffectTrack LoadTrack(VisualEffectProperty property, JObject node, string path, List<VisualEffectValidationMessage> errors)
+    /// <summary>Reads what <see cref="SaveTrack"/> writes; what is malformed is added to <paramref name="errors"/> under <paramref name="path"/>.</summary>
+    internal static EffectTrack LoadTrack(VisualEffectProperty property, JObject node, string path, List<VisualEffectValidationMessage> errors)
     {
         JArray? keysNode = null;
         if (node["keys"] is { } keysToken)
@@ -1460,6 +1503,7 @@ public static class VisualEffectAssetJsonSerializer
                 AddError(errors, Join(keyPath, "t"), "is missing.");
             }
 
+            EffectTrackInterpolation? curve = ReadKeyInterpolation(keyNode, keyPath, alwaysStep, errors);
             if (!TryReadKeyValue(property, kind, keyNode, keyPath, errors, out Vector4 value) || time == null)
             {
                 continue;
@@ -1471,7 +1515,7 @@ public static class VisualEffectAssetJsonSerializer
                 continue;
             }
 
-            track.AddKey(time.Value, value);
+            track.AddKey(time.Value, value, curve);
         }
 
         return track;
@@ -1502,22 +1546,47 @@ public static class VisualEffectAssetJsonSerializer
         }
 
         string interpolationPath = Join(path, "interpolation");
-        string? name = token.Type == JTokenType.String ? token.GetString() : null;
-        switch (name)
+        if (!TryReadInterpolationName(token, interpolationPath, errors, out EffectTrackInterpolation read))
         {
-            case "step":
-                return EffectTrackInterpolation.Step;
-            case "linear" when !alwaysStep:
-                return EffectTrackInterpolation.Linear;
-            case "ease" when !alwaysStep:
-                return EffectTrackInterpolation.Ease;
-            case "linear" or "ease":
-                AddError(errors, interpolationPath, $"\"{name}\" does not apply: this track is always read as steps.");
-                return interpolation;
-            default:
-                AddError(errors, interpolationPath, $"must be one of step, linear, ease, but is {Describe(token)}.");
-                return interpolation;
+            return interpolation;
         }
+
+        if (alwaysStep && read != EffectTrackInterpolation.Step)
+        {
+            AddError(errors, interpolationPath, $"\"{EffectTrackInterpolations.GetName(read)}\" does not apply: this track is always read as steps.");
+            return interpolation;
+        }
+
+        return read;
+    }
+
+    /// <summary>The curve of a key (ADR-0405 D3), or null when the key has none. A track always read as steps refuses one.</summary>
+    private static EffectTrackInterpolation? ReadKeyInterpolation(JObject keyNode, string keyPath, bool alwaysStep, List<VisualEffectValidationMessage> errors)
+    {
+        if (keyNode["interpolation"] is not { } token)
+        {
+            return null;
+        }
+
+        string path = Join(keyPath, "interpolation");
+        if (alwaysStep)
+        {
+            AddError(errors, path, "does not apply: this track is always read as steps.");
+            return null;
+        }
+
+        return TryReadInterpolationName(token, path, errors, out EffectTrackInterpolation interpolation) ? interpolation : null;
+    }
+
+    private static bool TryReadInterpolationName(JToken token, string path, List<VisualEffectValidationMessage> errors, out EffectTrackInterpolation interpolation)
+    {
+        if (EffectTrackInterpolations.TryParse(token.Type == JTokenType.String ? token.GetString() : null, out interpolation))
+        {
+            return true;
+        }
+
+        AddError(errors, path, $"must be one of {EffectTrackInterpolations.NamesText}, but is {Describe(token)}.");
+        return false;
     }
 
     private static bool HasKeyAt(EffectTrack track, double time)

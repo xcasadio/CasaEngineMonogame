@@ -29,6 +29,7 @@ public sealed class VisualEffectAsset : ObjectBase
     internal const int ParticleColorVersion = 10;
     internal const int GroupTintVersion = 11;
     internal const int ScreenVeilVersion = 11;
+    internal const int KeyCurveVersion = 11;
 
     /// <summary>The seed an effect has when its file does not say: the default seed of a particle instance.</summary>
     public const uint DefaultSeed = 1u;

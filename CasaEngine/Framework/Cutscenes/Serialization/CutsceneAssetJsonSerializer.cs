@@ -573,7 +573,7 @@ public static class CutsceneAssetJsonSerializer
                 node["seconds"] = tintGroupAction.Seconds;
                 if (tintGroupAction.Interpolation != CutsceneRampInterpolation.Linear)
                 {
-                    node["interpolation"] = "ease";
+                    node["interpolation"] = GetRampInterpolationName(tintGroupAction.Interpolation);
                 }
 
                 break;
@@ -1342,7 +1342,15 @@ public static class CutsceneAssetJsonSerializer
         return null;
     }
 
-    /// <summary><c>"linear"</c> (also when the key is missing) or <c>"ease"</c>; anything else is a format error.</summary>
+    private static string GetRampInterpolationName(CutsceneRampInterpolation interpolation) => interpolation switch
+    {
+        CutsceneRampInterpolation.Ease => "ease",
+        CutsceneRampInterpolation.Accelerate => "accelerate",
+        CutsceneRampInterpolation.Decelerate => "decelerate",
+        _ => "linear",
+    };
+
+    /// <summary>The curve of a ramp by its name, <c>"linear"</c> when the key is missing; anything else is a format error.</summary>
     private static CutsceneRampInterpolation ReadRampInterpolation(JObject node, Dictionary<string, string> errors)
     {
         const string key = "interpolation";
@@ -1352,12 +1360,16 @@ public static class CutsceneAssetJsonSerializer
         }
 
         string name = value.Type == JTokenType.String ? value.GetString() : null;
-        if (name is not ("linear" or "ease"))
+        foreach (CutsceneRampInterpolation interpolation in Enum.GetValues<CutsceneRampInterpolation>())
         {
-            errors[key] = $"{key} must be \"linear\" or \"ease\", but is {value.ToString(Newtonsoft.Json.Formatting.None)}.";
+            if (GetRampInterpolationName(interpolation) == name)
+            {
+                return interpolation;
+            }
         }
 
-        return name == "ease" ? CutsceneRampInterpolation.Ease : CutsceneRampInterpolation.Linear;
+        errors[key] = $"{key} must be \"linear\", \"ease\", \"accelerate\" or \"decelerate\", but is {value.ToString(Newtonsoft.Json.Formatting.None)}.";
+        return CutsceneRampInterpolation.Linear;
     }
 
     private static PlayClipCutsceneActionData LoadPlayClip(JObject node)

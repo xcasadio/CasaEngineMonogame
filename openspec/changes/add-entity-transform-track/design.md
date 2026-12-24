@@ -54,7 +54,7 @@ Un décalage nul, des angles nuls et un facteur 1 rendent la pose de départ exa
 
 Une clé peut porter `interpolation`, la loi du segment qu'elle ouvre. Sans elle, la loi de la piste s'applique. Les lois sont `step`, `linear`, `ease`, `accelerate` (`t²`) et `decelerate` (`1 − (1 − t)²`). Les deux dernières sont à accélération constante : un saut s'écrit avec trois clés. Une piste de booléens ou de choix refuse une loi par clé.
 
-Le `.vfx` en profite, à la version que cette branche introduit. Un fichier sans loi par clé garde ses octets. `TintGroup` accepte les deux nouvelles lois, car il lit la même énumération.
+Le `.vfx` en profite, à la version que cette branche introduit. Un fichier sans loi par clé garde ses octets. `TintGroup` accepte aussi les deux nouvelles lois, par les mêmes noms.
 
 ### 4. L'horloge et le rendu (ADR-0405 D4)
 
