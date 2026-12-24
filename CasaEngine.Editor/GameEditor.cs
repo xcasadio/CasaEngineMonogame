@@ -1580,7 +1580,7 @@ public partial class GameEditor : Game, IObservableUpdate
                     EnsureScriptsUpToDateForPlay,
                     () => TryPersistWorld(() => PlayModeService.TryStartPlay(options), error => ShowWorldPersistenceError("Play Mode", error))))
             {
-                Logs.WriteError("Play mode canceled: gameplay scripts are not buildable.");
+                Logs.WriteError("Play mode canceled: the gameplay code or the world is not ready.");
             }
         }
         catch (Exception ex)

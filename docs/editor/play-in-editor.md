@@ -65,7 +65,7 @@ Play is on the toolbar of the **World Viewport** panel, in the row that also hol
 | `The play session could not be stopped: the project is not changed.` | The Stop above failed (error). |
 | `Play mode: no world is loaded in the editor runtime.` | Start of the open world with no current world (warning). |
 | `Gameplay scripts changed: rebuilding before play...` | Start, with script sources newer than the loaded assembly. |
-| `Play mode canceled: gameplay scripts are not buildable.` | The script rebuild failed (error). |
+| `Play mode canceled: the gameplay code or the world is not ready.` | The build of the scripts or plugins failed, a plugin does not run, or the open world could not be opened and an empty one is shown (error). In the last two cases a line `Play refused:` before it gives the reason, and so does a message box. |
 | `Play mode failed to start: <exception>` | An exception before the session: the edited world could not be copied, for instance (error). |
 | `Play mode stop reported an error: <exception>` | An exception during stop (error). |
 | `Play mode pause reported an error: <exception>` | An exception during pause or resume (error). |

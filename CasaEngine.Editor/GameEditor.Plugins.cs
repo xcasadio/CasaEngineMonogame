@@ -484,6 +484,8 @@ public partial class GameEditor
             return true;
         }
 
+        // The log gives the reason to a remote client too.
+        Logs.WriteError($"Play refused: {string.Join(" ", problems)}");
         _messageBoxes.ShowMessage("Play", $"Repair what is listed here, then use File > Build Scripts.\n\n{string.Join("\n", problems)}");
         return false;
     }
