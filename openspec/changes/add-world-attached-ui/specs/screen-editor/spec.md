@@ -75,6 +75,11 @@ L'éditeur SHALL permettre d'ajouter, de régler et de retirer l'attache de l'é
 - **WHEN** l'auteur renomme un nœud attaché, puis annule
 - **THEN** `element` suit le nouveau nom, puis reprend l'ancien
 
+#### Scenario: Nom déjà porté par une attache
+
+- **WHEN** l'auteur renomme un autre nœud avec un nom porté par une entrée de `world_attachments`
+- **THEN** le renommage est refusé avec la raison, et un nœud collé, dupliqué ou ajouté ne reçoit pas ce nom
+
 #### Scenario: Nœud attaché supprimé
 
 - **WHEN** l'auteur supprime un nœud attaché, puis annule

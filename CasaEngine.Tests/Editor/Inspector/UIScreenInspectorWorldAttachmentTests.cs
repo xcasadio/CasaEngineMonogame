@@ -1,6 +1,7 @@
 using CasaEngine.Editor.Controls;
 using CasaEngine.EditorServices.ScreenEditor.Commands;
 using CasaEngine.EditorServices.ScreenEditor.DocumentModel;
+using CasaEngine.EditorServices.ScreenEditor.Naming;
 using CasaEngine.EditorServices.ScreenEditor.Selection;
 using CasaEngine.EditorServices.ScreenEditor.Xaml;
 using CasaEngine.Framework.UI;
@@ -230,6 +231,40 @@ public sealed class UIScreenInspectorWorldAttachmentTests
 
         new RenameNodeCommand(Child(1), "third", _document).Execute();
         Assert.Equal("badge", Only.Element);
+    }
+
+    [Fact]
+    public void AnotherNode_CannotTakeANameOfWorldAttachments()
+    {
+        // The other program's entry names no node yet; "badge" is attached.
+        _document.SetWorldAttachments([new() { Element = "badge" }, new() { Element = "late" }]);
+        Select(Child(1));
+        var name = Property<string>("general/name");
+
+        foreach (var taken in new[] { "badge", "late" })
+        {
+            Assert.False(name.TrySetValue(taken));
+            Assert.Contains($"'{taken}' is already an element of world_attachments", name.ErrorMessage);
+        }
+
+        Assert.Equal("other", Child(1).Name);
+        Assert.False(_stack.CanUndo);
+        Assert.True(name.TrySetValue("free"));
+    }
+
+    [Fact]
+    public void ANodePastedDuplicatedOrAdded_TakesNoNameOfWorldAttachments()
+    {
+        _document.SetWorldAttachments([new() { Element = "late" }, new() { Element = "lbl1" }, new() { Element = "other2" }]);
+
+        var pasted = new UIScreenNode("TextBlock") { Name = "late" };
+        _stack.Execute(new PasteNodeCommand(_document, pasted, Child(0).Id));
+        var duplicate = new DuplicateNodeCommand(_document, Child(2).Id);
+        _stack.Execute(duplicate);
+
+        Assert.Equal("late2", pasted.Name);
+        Assert.Equal("other3", duplicate.CreatedNode!.Name);
+        Assert.Equal("lbl2", UIScreenNodeNames.CreateDefaultName(_document, "TextBlock"));
     }
 
     private static string Id(string row) => $"world_attachment/world_attachment.{row}";

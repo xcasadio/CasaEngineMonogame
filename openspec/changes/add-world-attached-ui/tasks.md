@@ -42,6 +42,9 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 - [x] ✅ 6.1 R1 : une attache ajoutée par un autre programme, puis acceptée, ne doit plus disparaître à un enregistrement suivant.
   - Résultat (2026-12-24) : `TrySaveDocument` donne au document les attaches de la version acceptée quand l'éditeur n'en a changé aucune ; les annulations d'ajout, de réglage, de renommage et de suppression ne touchent que leurs entrées (l'annulation restaurait la liste entière, et perdait aussi l'attache externe). 5 cas de test échouaient avant la correction ; `Controls` et `Editor.Inspector` verts.
 
+- [x] ✅ 6.2 R2 : un autre nœud ne peut pas prendre un nom porté par `world_attachments`.
+  - Résultat (2026-12-24) : l'inspecteur refuse le renommage avec sa raison ; le collage, la duplication et l'ajout (`UIScreenNodeNames`) comptent ces noms comme pris. L'annulation rend les anciens noms et ne passe pas par ce contrôle. 2 tests échouaient avant la correction.
+
 ## Workflow follow-up
 
 - Recette de l'auteur : démo, aperçu et inspecteur. Recette du 2026-12-24 acceptée par le coordinateur sur captures, à revoir par l'auteur.
