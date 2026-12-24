@@ -1,7 +1,7 @@
 # Render interpolation (ADR-0350)
 
 > **Status:** Partial
-> **Verified against:** `1a7eb76cf`
+> **Verified against:** `1a7eb76cf`; bone attachments against `55d17dfa4`
 > **Verification:** manual check missing
 > **Summary:** `RenderInterpolationClock` draws entities between their two last steps. The render scope exposes drawn joints, supports draw-only skinned child placement and can sample a camera track at the presented time.
 > **Code:** `CasaEngine/Framework/Scene/Interpolation/RenderInterpolationClock.cs`, `CasaEngine/Core/Math/LocalTransform.cs` (`LocalTransformRenderState`), `CasaEngine/Core/Math/IRenderScope.cs`, `CasaEngine/Core/Math/TransformWriteGuard.cs`, `SceneComponent.AttachRenderInterpolation`, `WorldRuntimeSystems` (clocks of a world), `CasaEngineGame.Draw` (scope)
@@ -118,6 +118,13 @@ For a draw-time marker, resolve the joint index from the skeleton once. In `Draw
 `joint * mesh.WorldMatrixWithScale` and project its translation with the active view's camera and viewport. This uses
 the full drawn hierarchy; don't interpolate the joint's world positions yourself or mix it with a camera read made in `Update`.
 
+A `BoneAttachmentComponent` is such a reader
+([ADR-0413](../decisions/0413-a-bone-attachment-follows-the-drawn-pose-of-its-mesh.md)): inside the render scope of the
+clock of its mesh's root it reads its bone with `TryGetDrawnJoint`, so what it holds (child components, a child entity
+that names it) is drawn in the drawn hand; outside the scope it reads the logic pose. When no drawn joint can be read in
+the scope, it falls back to the logic bone without a warning. See
+[skinned-mesh-animation.md](skinned-mesh-animation.md#drawn-bone-with-render-interpolation).
+
 ### Place a skinned child from a drawn joint (ADR-0370)
 
 Resolve the joint index on the source's current skeleton. Call `child.BindDrawnJointXZ(source, jointIndex)` once both
@@ -146,6 +153,9 @@ its own track time rather than repeating the latest logic position.
 ## Limits
 
 - Culling stays on the logic bounding boxes, at most one step away from what is drawn.
+- Bone attachments: inside the scope their world matrices, `Position` and `Orientation` give the drawn bone, so a getter
+  read in `Draw` (an editor gizmo, for instance) shows the drawn place; code that needs the logic bone reads it outside the
+  scope. Bounding boxes used by the spatial index are computed in update, on the logic pose.
 - Except for the optics of an opted-in camera track, interpolation applies to transforms: opacity, colours and material
   parameters change at the logic rate. Exception
   ([ADR-0378](../decisions/0378-visual-effects-drawn-at-the-render-time-of-their-clock.md)): a skinned mesh with a render
@@ -167,5 +177,6 @@ its own track time rather than repeating the latest logic position.
 
 ## Demo
 
-`Render interpolation demo` shows the clock. `Cutscene driven camera demo` shows dated standalone catch-up commits,
+`Render interpolation demo` shows the clock, and a bar held by a bone attachment in the drawn hand of a character animated
+on the logic steps. `Cutscene driven camera demo` shows dated standalone catch-up commits,
 final-interval driven follow and draw-only child placement (see [demos-check-notes.md](demos-check-notes.md#cutscene-driven-camera-demo)).

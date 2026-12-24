@@ -1,7 +1,7 @@
 # Skinned mesh: vertex colours, meshes without texture, declared attach points, step animation, playback control, texture flipbooks and bone attachments
 
 > **Status:** Implemented
-> **Verified against:** `097131b4e`; texture flipbooks and bone attachments against `c1facfcb9`; world-space rotation and scale of bone attachments against `9b0266fb2`
+> **Verified against:** `097131b4e`; texture flipbooks and bone attachments against `c1facfcb9`; world-space rotation and scale of bone attachments against `9b0266fb2`; drawn bone with render interpolation against `55d17dfa4`
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** How `SkinnedMeshComponent` draws rigid-part characters (vertex colour, meshes without texture), which joints are declared attach points, how its animation is played (step interpolation, playback control and the sounds of its events), how a texture region plays a flipbook, how a component or an entity follows a bone, and how its bounds follow the pose.
 > **Code:** `SkinnedMeshComponent`, `SkinnedMeshRendererComponent`, `SkinnedMeshBounds`, `GltfRiggedModelReader`, `skinEffect.fx`, `AnimationClipAsset`, `AnimationInterpolationMode`, `SkeletonJointDefinition`, `AnimationEventSound`, `AnimationEventSoundPlayer`, `SkinnedMeshTextureFlipbook`, `SkinnedMeshTextureFlipbookJsonSerializer`, `SkinnedTextureFlipbookShaderBinder`, `BoneAttachmentComponent`, `Entity.ParentAttachmentName`
@@ -173,7 +173,7 @@ A `BoneAttachmentComponent` ("Bone Attachment" in the editor) placed under a `Sk
 ```
 
 - `bone_name` is the joint name in the skeleton of the parent mesh (ordinal). `follow_rotation` and `follow_scale` are `true` by default; with both `false` the attachment takes the position of the bone and keeps the rotation and scale of the mesh. The position of the bone is always followed.
-- World matrix: the local matrix of the attachment, times the bone transform of the current pose reduced to the followed channels, times the world matrix of the mesh. `Position` is its world translation, so a sprite under it is drawn at the bone. The matrices are computed when read and allocate nothing.
+- World matrix: the local matrix of the attachment, times the bone transform of the current pose (the drawn pose inside the render scope of a clock, see [Drawn bone with render interpolation](#drawn-bone-with-render-interpolation)) reduced to the followed channels, times the world matrix of the mesh. `Position` is its world translation, so a sprite under it is drawn at the bone. The matrices are computed when read and allocate nothing.
 - The parent must be a `SkinnedMeshComponent`: otherwise `InitializeWithWorld` throws an `InvalidOperationException` naming the component and the entity.
 - A bone that is not in the skeleton writes one error per skeleton and the attachment follows the mesh alone. A mesh without an animated pose (no clip) writes one warning and the attachment follows the mesh alone. `Status` tells what the last matrix read followed (`FollowingBone`, `NoPose`, `UnknownBone`, `NotUnderSkinnedMesh`).
 - The bone is found again when the skeleton of the pose changes (another model set on the mesh).
@@ -214,7 +214,18 @@ An entity follows an attachment of its parent entity with the optional key `pare
 - The attachment is resolved at entry only. Setting `ParentAttachmentName` after the entity entered, or removing the attachment from the parent, is not checked: the entity falls back to the root of its parent, or keeps the removed component, until its next entry.
 - Known limit, not changed here: a component nested under the root component of any child entity is placed by the parent space twice (`SceneComponent.ComposeWorldMatrixWithScale` multiplies by the world matrix of its parent component, which already includes the parent space, then by the parent space again). Put what the child entity draws on its root component.
 
-Update order: the matrices are read from the pose of the mesh at the time of the read. A draw therefore always sees the pose of the frame. A component that reads an attachment matrix in its own `Update` before the `Update` of the mesh reads the pose of the previous frame; the update order is not changed for attachments.
+### Drawn bone with render interpolation
+
+With a render interpolation clock on the root of the mesh's entity ([render-interpolation.md](render-interpolation.md), ADR-0350), the attachment reads two different bones ([ADR-0413](../decisions/0413-a-bone-attachment-follows-the-drawn-pose-of-its-mesh.md)):
+
+- Inside the render scope of that clock, the bone of the drawn pose, read with `SkinnedMeshComponent.TryGetDrawnJoint`: the joint the palette of the mesh is skinned from. With the interpolated world matrix of the mesh, what is under the attachment (child components, a child entity that names it, the world-space rule) is drawn in the drawn hand at every `Alpha`, with deferred or synchronous capture.
+- Outside the scope (updates, physics steps, audio, cutscenes, effects in logic), the bone of the logic pose, `CurrentModelPose`, as without a clock. Code that needs the exact logic bone reads it outside `Draw`; there is no separate logic getter.
+- Fallback: inside the scope, when no drawn joint can be read (synchronous capture before the first render pose, an animation runtime that is not the one of the current model), the attachment takes the logic bone, with no error and no warning; `Status` stays `FollowingBone`.
+- Without a clock, or inside the scope of another clock only, nothing changes. There is no setting and no serialized key. Reading inside the scope allocates nothing once the render pose exists.
+
+Entry in the world: `SkinnedMeshComponent.InitializeWithWorld` acquires its model by `SkinnedMeshAssetId` and creates its animation runtime, and so its pose, before its child components enter. An attachment loaded with the world finds the pose at its entry and writes no "no animated pose" warning.
+
+Update order: outside the render scope, the matrices are read from the logic pose of the mesh at the time of the read; a draw sees the pose of the frame, or the drawn pose inside the scope of the mesh's clock. A component that reads an attachment matrix in its own `Update` before the `Update` of the mesh reads the pose of the previous frame; the update order is not changed for attachments.
 
 ## Dissolve per component
 
