@@ -152,6 +152,8 @@ public sealed class RenderPipeline : IDisposable
     /// </summary>
     internal ScreenFeedbackPass ScreenFeedback { get; set; }
 
+    private readonly SceneCapturePass _sceneCapturePass;
+
     /// <summary>The images of chosen entities (ADR-0413), taken at the start of <see cref="Render"/>, before any view.</summary>
     internal SceneCaptureService SceneCaptures { get; }
 
@@ -204,7 +206,8 @@ public sealed class RenderPipeline : IDisposable
         _pixel = new Texture2D(graphicsDevice, 1, 1);
         _pixel.SetData([Color.White]);
 
-        SceneCaptures = new SceneCaptureService(new SceneCapturePass(graphicsDevice, renderers, spriteBatch, _pixel));
+        _sceneCapturePass = new SceneCapturePass(graphicsDevice, renderers, spriteBatch, _pixel);
+        SceneCaptures = new SceneCaptureService(_sceneCapturePass);
     }
 
     /// <summary>
@@ -292,6 +295,16 @@ public sealed class RenderPipeline : IDisposable
         _iblCubeGenerator = new IblCubeGenerator(_graphicsDevice, effect);
     }
 
+    /// <summary>
+    /// Gives the pipeline the compiled <c>CaptureCoverage</c> effect (<see cref="BuiltInShaderCatalog.CaptureCoverageContentName"/>)
+    /// used by the scene captures with a transparent background (ADR-0413). Called once by the game after its content root is set.
+    /// </summary>
+    public void SetCaptureCoverageEffect(Effect effect)
+    {
+        ArgumentNullException.ThrowIfNull(effect);
+        _sceneCapturePass.SetCoverageEffect(effect);
+    }
+
     /// <summary>The generator of the IBL cubes, or null until <see cref="SetIblConvolutionEffect"/> has been called.</summary>
     public IblCubeGenerator IblCubeGenerator => _iblCubeGenerator;
 
@@ -307,7 +320,7 @@ public sealed class RenderPipeline : IDisposable
     }
 
     /// <summary>
-    /// Hot reload of the tonemapping, bloom, FXAA and IBL convolution shaders: takes <paramref name="effect"/> when <paramref name="contentName"/>
+    /// Hot reload of the tonemapping, bloom, FXAA, SSAO, IBL convolution and capture coverage shaders: takes <paramref name="effect"/> when <paramref name="contentName"/>
     /// names one of them.
     /// </summary>
     public bool TryReloadBuiltInShader(string contentName, Effect effect)
@@ -342,6 +355,12 @@ public sealed class RenderPipeline : IDisposable
         if (string.Equals(normalizedName, BuiltInShaderCatalog.IblConvolutionContentName, StringComparison.OrdinalIgnoreCase))
         {
             SetIblConvolutionEffect(effect);
+            return true;
+        }
+
+        if (string.Equals(normalizedName, BuiltInShaderCatalog.CaptureCoverageContentName, StringComparison.OrdinalIgnoreCase))
+        {
+            SetCaptureCoverageEffect(effect);
             return true;
         }
 

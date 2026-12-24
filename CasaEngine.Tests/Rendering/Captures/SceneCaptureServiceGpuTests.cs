@@ -326,6 +326,64 @@ public sealed class SceneCaptureServiceGpuTests
     }
 
     [GpuFact]
+    public void ATransparentImage_GivesItsWorkingTargetsBack_EvenWhenItFails()
+    {
+        Run(rig =>
+        {
+            RenderView view = rig.AddView(ColorPipelineMode.LinearHdr);
+            rig.Render(view);
+            int targets = rig.Pool.TotalCount;
+            int free = rig.Pool.FreeCount;
+            SceneCapture capture = rig.RequestTransparent(rig.Ground);
+            rig.Render(view);
+
+            Assert.True(capture.IsLinear);
+            Assert.Equal(SurfaceFormat.HalfVector4, capture.Texture.Format);
+            Assert.Equal(DepthFormat.None, capture.Target.DepthStencilFormat);
+            Assert.Equal(targets + 3, rig.Pool.TotalCount);
+            Assert.Equal(free + 2, rig.Pool.FreeCount);
+
+            var entity = new Entity { Name = "Broken", RootComponent = new BrokenComponent() };
+            rig.Scene.Harness.AddToWorld(entity);
+            SceneCapture failing = rig.RequestTransparent(rig.Ground, entity);
+            rig.Render(view);
+            Assert.Equal(SceneCaptureState.Failed, failing.State);
+            Assert.Equal(targets + 4, rig.Pool.TotalCount);
+            Assert.Equal(free + 3, rig.Pool.FreeCount);
+
+            for (int render = 0; render <= HdrTargetEviction.MaxIdleRenders; render++)
+            {
+                rig.Render(view);
+            }
+
+            Assert.Equal(targets + 1, rig.Pool.TotalCount);
+            Assert.Equal(3, rig.Service.TargetDisposalCount);
+            Assert.NotNull(capture.Texture);
+        });
+    }
+
+    [GpuFact]
+    public void ATransparentImage_DoesNotSeeTheDepthOfThePreviousOne()
+    {
+        Run(rig =>
+        {
+            RenderView view = rig.AddView();
+            var material = new UnlitTextureMaterial { Tint = Color.Red, RasterizerState = RasterizerState.CullNone };
+            var roof = new Entity { Name = "Roof", RootComponent = new StaticModelSubMeshComponent { ModelMesh = rig.Scene.Quad(20f, material) } };
+            roof.RootComponent.LocalPosition = new Vector3(0f, 5f, 0f);
+            roof.RootComponent.LocalOrientation = LookDown;
+            rig.Scene.Harness.AddToWorld(roof);
+
+            SceneCapture above = rig.RequestTransparent(roof);
+            SceneCapture below = rig.RequestTransparent(rig.Ground);
+            rig.Render(view);
+
+            Assert.Equal(Color.Red, rig.Center(above));
+            Assert.Equal(Color.Lime, rig.Center(below));
+        });
+    }
+
+    [GpuFact]
     public void AnImageThatFails_IsGivenUpWithOneError_AndTheOthersAndTheViewsAreDrawn()
     {
         Run(rig =>
@@ -445,6 +503,7 @@ public sealed class SceneCaptureServiceGpuTests
             RenderTargetPool.Shared = Pool;
             _spriteBatch = new SpriteBatch(Scene.Device);
             Pipeline = new RenderPipeline(Scene.Device, [Scene.Static, Scene.Skinned, Scene.Sprites, Scene.Particles], _spriteBatch);
+            Pipeline.SetCaptureCoverageEffect(GpuDeviceHost.Instance.Game.Content.Load<Effect>(BuiltInShaderCatalog.CaptureCoverageContentName));
             if (withTonemap)
             {
                 Pipeline.SetTonemapEffect(GpuDeviceHost.Instance.Game.Content.Load<Effect>(BuiltInShaderCatalog.TonemapContentName));
@@ -492,6 +551,12 @@ public sealed class SceneCaptureServiceGpuTests
         {
             var camera = new SceneCaptureCamera(new Vector3(0f, 10f, 0f), LookDown, Size, Size, 0.1f, 50f);
             return Service.Request(new SceneCaptureDescription(name, World, targets.Length > 0 ? targets : [Ground], in camera, Size, Size, Color.Black));
+        }
+
+        public SceneCapture RequestTransparent(params Entity[] targets)
+        {
+            var camera = new SceneCaptureCamera(new Vector3(0f, 10f, 0f), LookDown, Size, Size, 0.1f, 50f);
+            return Service.Request(new SceneCaptureDescription("Transparent", World, targets, in camera, Size, Size, null));
         }
 
         public SceneCapture RequestOfView(Vector3 center)

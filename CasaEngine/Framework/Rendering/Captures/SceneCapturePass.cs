@@ -1,4 +1,5 @@
 using CasaEngine.Framework.Rendering.Environment;
+using CasaEngine.Framework.Rendering.Shaders;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
@@ -10,7 +11,8 @@ namespace CasaEngine.Framework.Rendering.Captures;
 /// Draws chosen entities of a world into a render target (ADR-0413), before the views. It uses the
 /// renderers of the views on queues of their own (<see cref="IIsolatedSubmissions"/>), with the materials and the lights of the
 /// world, and leaves out dynamic shadows, sky, ambient occlusion, bloom and camera occluders. A declared camera leaves out the fog
-/// and the depth warp too; the camera of the view keeps them, since its image stands for what that view shows. The image is opaque: its alpha is 1 everywhere.
+/// and the depth warp too; the camera of the view keeps them, since its image stands for what that view shows. The image
+/// is opaque, with an alpha of 1 everywhere, or has a transparent background (<see cref="RenderTransparent"/>).
 /// </summary>
 internal sealed class SceneCapturePass
 {
@@ -32,6 +34,7 @@ internal sealed class SceneCapturePass
     private readonly List<IIsolatedSubmissions> _isolations = new();
     private readonly LightingContext _lighting = new();
     private readonly HashSet<Entity> _drawnEntities = new();
+    private ShaderWrapper _coverageShader;
 
     // Lends its transparent queue and its counters to the flush; it is never registered nor presented.
     private readonly RenderView _passView = new(null, null, null) { Name = "Scene capture" };
@@ -60,8 +63,21 @@ internal sealed class SceneCapturePass
         }
     }
 
+    /// <summary>Gives the pass the shader of the transparent images, or replaces it.</summary>
+    public void SetCoverageEffect(Effect effect)
+    {
+        if (_coverageShader == null)
+        {
+            _coverageShader = new ShaderWrapper(effect);
+        }
+        else
+        {
+            _coverageShader.ReplaceEffect(effect);
+        }
+    }
+
     /// <summary>
-    /// Draws <paramref name="description"/> into <paramref name="target"/>. The state of the device, the render frame of the world
+    /// Draws the opaque image of <paramref name="description"/> into <paramref name="target"/>. The state of the device, the render frame of the world
     /// and the pending submissions of the renderers are the same afterwards, even after an exception.
     /// </summary>
     /// <param name="environment">The environment of the source view.</param>
@@ -74,6 +90,62 @@ internal sealed class SceneCapturePass
         bool linear,
         IblCache ibl)
     {
+        Color background = description.Background ?? Color.Black;
+        RenderFrame frame = CreateFrame(description, in shot, environment, linear, ibl);
+        using var guard = new GraphicsStateGuard(_graphicsDevice);
+        DrawEntities(description, in frame, target, linear ? ColorSpace.Decode(background) : background.ToVector4());
+
+        _spriteBatch.Begin(SpriteSortMode.Immediate, AlphaOnly, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone);
+        _spriteBatch.Draw(_whitePixel, target.Bounds, Color.White);
+        _spriteBatch.End();
+    }
+
+    /// <summary>
+    /// Draws the image of <paramref name="description"/> on a transparent background into <paramref name="target"/>: the colour
+    /// premultiplied by the coverage, and the coverage as the alpha. The coverage is measured, by drawing the entities over black and
+    /// over white into <paramref name="onBlack"/> and <paramref name="onWhite"/>, which have the size of the target and a depth buffer:
+    /// the alpha the materials write says nothing of it. What <see cref="Render"/> leaves as it was, this leaves too.
+    /// </summary>
+    public void RenderTransparent(
+        SceneCaptureDescription description,
+        in SceneCaptureShot shot,
+        ResolvedEnvironmentSettings environment,
+        RenderTarget2D onBlack,
+        RenderTarget2D onWhite,
+        RenderTarget2D target,
+        bool linear,
+        IblCache ibl)
+    {
+        if (_coverageShader == null)
+        {
+            throw new InvalidOperationException("The CaptureCoverage shader is not loaded.");
+        }
+
+        RenderFrame frame = CreateFrame(description, in shot, environment, linear, ibl);
+        using var guard = new GraphicsStateGuard(_graphicsDevice);
+        SamplerState previousSampler = _graphicsDevice.SamplerStates[1];
+        DrawEntities(description, in frame, onBlack, new Vector4(0f, 0f, 0f, 1f));
+        DrawEntities(description, in frame, onWhite, Vector4.One);
+
+        try
+        {
+            BindTarget(target);
+            _coverageShader.SetParameter(ShaderParameterNames.CaptureOnWhiteTexture, onWhite);
+            _spriteBatch.Begin(SpriteSortMode.Immediate, BlendState.Opaque, SamplerState.PointClamp, DepthStencilState.None,
+                RasterizerState.CullNone, _coverageShader.Effect);
+            _spriteBatch.Draw(onBlack, target.Bounds, Color.White);
+            _spriteBatch.End();
+        }
+        finally
+        {
+            _graphicsDevice.SamplerStates[1] = previousSampler;
+            _graphicsDevice.Textures[1] = null;
+        }
+    }
+
+    private RenderFrame CreateFrame(
+        SceneCaptureDescription description, in SceneCaptureShot shot, ResolvedEnvironmentSettings environment, bool linear, IblCache ibl)
+    {
         environment = environment with { LinearColorActive = linear };
         if (!description.Camera.UsesView)
         {
@@ -82,8 +154,8 @@ internal sealed class SceneCapturePass
 
         WorldLightCollector.Collect(description.World, _lighting, in environment, shot.Eye);
 
-        var viewport = new Rectangle(0, 0, target.Width, target.Height);
-        var frame = new RenderFrame(
+        var viewport = new Rectangle(0, 0, description.PixelWidth, description.PixelHeight);
+        return new RenderFrame(
             shot.View, shot.Projection, shot.Eye, viewport, in environment, _lighting) with
         {
             Ibl = ibl,
@@ -92,13 +164,19 @@ internal sealed class SceneCapturePass
             BackgroundMeshesComposited = true,
         };
 
-        using var guard = new GraphicsStateGuard(_graphicsDevice);
+    }
+
+    private void BindTarget(RenderTarget2D target)
+    {
         _graphicsDevice.SetRenderTarget(target);
-        _graphicsDevice.Viewport = new Viewport(viewport);
-        _graphicsDevice.ScissorRectangle = viewport;
-        _graphicsDevice.Clear(
-            ClearOptions.Target | ClearOptions.DepthBuffer | ClearOptions.Stencil,
-            linear ? ColorSpace.Decode(description.Background) : description.Background.ToVector4(), 1.0f, 0);
+        _graphicsDevice.Viewport = new Viewport(target.Bounds);
+        _graphicsDevice.ScissorRectangle = target.Bounds;
+    }
+
+    private void DrawEntities(SceneCaptureDescription description, in RenderFrame frame, RenderTarget2D target, Vector4 clear)
+    {
+        BindTarget(target);
+        _graphicsDevice.Clear(ClearOptions.Target | ClearOptions.DepthBuffer | ClearOptions.Stencil, clear, 1.0f, 0);
 
         RenderFrame? previousFrame = description.World.SetCurrentRenderFrame(frame);
         int isolated = 0;
@@ -129,10 +207,6 @@ internal sealed class SceneCapturePass
             _drawnEntities.Clear();
             _passView.World = null;
         }
-
-        _spriteBatch.Begin(SpriteSortMode.Immediate, AlphaOnly, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone);
-        _spriteBatch.Draw(_whitePixel, viewport, Color.White);
-        _spriteBatch.End();
     }
 
     // Not Entity.Draw: a designated entity is drawn although it or a parent is hidden, while its descendants keep their own

@@ -20,6 +20,7 @@ public static class BuiltInShaderCatalog
     public const string SceneDepthContentName = "Shaders\\SceneDepth";
     public const string SsaoContentName = "Shaders\\Ssao";
     public const string IblConvolutionContentName = "Shaders\\IblConvolution";
+    public const string CaptureCoverageContentName = "Shaders\\CaptureCoverage";
     /// <summary>Content name of the unlit textured vertex-colour effect. Deliberately absent from <see cref="RuntimeShaders"/>:
     /// that list drives the editor shader-source watcher, and no consumer implements a live rebind for this effect yet,
     /// so watching it would only report a reload that never happened (same choice as Shaders\DebugSolidColor).</summary>
@@ -55,6 +56,7 @@ public static class BuiltInShaderCatalog
         new("Shaders/SceneDepth.fx", SceneDepthContentName),
         new("Shaders/Ssao.fx", SsaoContentName),
         new("Shaders/IblConvolution.fx", IblConvolutionContentName),
+        new("Shaders/CaptureCoverage.fx", CaptureCoverageContentName),
     ];
 
     private static readonly Dictionary<string, BuiltInShaderDescriptor> DescriptorsByContentName = BuildDescriptorsByContentName();

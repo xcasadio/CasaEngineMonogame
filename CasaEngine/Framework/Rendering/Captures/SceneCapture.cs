@@ -33,7 +33,10 @@ internal sealed class SceneCapture
 
     public SceneCaptureState State { get; internal set; }
 
-    /// <summary>The image, or null while there is none to show. Do not keep it: its target goes back to a pool.</summary>
+    /// <summary>
+    /// The image, or null while there is none to show. Do not keep it: its target goes back to a pool. Its alpha is 1 with a background
+    /// colour; without one it is the coverage of the entities, by which the colour is premultiplied.
+    /// </summary>
     public Texture2D Texture => State == SceneCaptureState.Taken ? Target : null;
 
     /// <summary>True when the image holds linear light, before the tone curve; false when it holds display colours.</summary>

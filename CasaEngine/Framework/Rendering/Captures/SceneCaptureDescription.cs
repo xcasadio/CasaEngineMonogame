@@ -20,7 +20,7 @@ internal sealed class SceneCaptureDescription
         in SceneCaptureCamera camera,
         int pixelWidth,
         int pixelHeight,
-        Color background)
+        Color? background)
     {
         ArgumentException.ThrowIfNullOrEmpty(name);
         ArgumentNullException.ThrowIfNull(world);
@@ -52,6 +52,6 @@ internal sealed class SceneCaptureDescription
 
     public int PixelHeight { get; }
 
-    /// <summary>The display colour shown where the camera sees none of the entities.</summary>
-    public Color Background { get; }
+    /// <summary>The display colour shown where the camera sees none of the entities; null for a transparent image.</summary>
+    public Color? Background { get; }
 }

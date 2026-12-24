@@ -161,7 +161,7 @@ Besoin : une entité est coupée en deux. Son image, vue par le joueur, est mont
 
 **Couverture.** L'alpha écrit par un shader n'est pas une couverture (D5). Elle est donc mesurée sur les couleurs : la passe dessine deux fois les mêmes entités, sur fond noir puis sur fond blanc.
 
-- `couverture = 1 − moyenne(blanc − noir)`, bornée à [0, 1] ;
+- `couverture = 1 − moyenne(blanc − noir)`, bornée à [0, 1] ; la moyenne pèse les canaux par 1/4, 1/2 et 1/4, exacts en binaire : un opaque donne exactement 1, le vide exactement 0 ;
 - `couleur prémultipliée = noir`.
 
 Un pixel opaque a la même couleur sur les deux fonds : couverture de 1, quel que soit l'alpha de sa texture. Un pixel mélangé laisse passer une part du fond : la couverture est l'autre part. Aucun matériau ni aucun moteur de rendu ne change. Un petit shader (`CaptureCoverage.fx`) combine les deux images. Chaque rendu vide sa profondeur. Les deux cibles de travail retournent aussitôt à la réserve et entrent dans le suivi d'éviction de D8 ; l'image finale n'a pas de profondeur.

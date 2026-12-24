@@ -145,8 +145,15 @@ internal sealed class SceneCaptureService : IDisposable
                 capture.Shot = created;
             }
 
-            capture.Target = AcquireTarget(description.PixelWidth, description.PixelHeight, ref linear);
-            _pass.Render(description, capture.Shot.Value, environment, capture.Target, linear, ibl);
+            if (description.Background == null)
+            {
+                TakeTransparent(capture, environment, ref linear, ibl);
+            }
+            else
+            {
+                capture.Target = AcquireTarget(description, DepthFormat.Depth24, ref linear);
+                _pass.Render(description, capture.Shot.Value, environment, capture.Target, linear, ibl);
+            }
         }
         catch (Exception exception)
         {
@@ -161,13 +168,35 @@ internal sealed class SceneCaptureService : IDisposable
         TakenCount++;
     }
 
-    private RenderTarget2D AcquireTarget(int width, int height, ref bool linear)
+    // The two working targets go back to the pool at once, whatever happens.
+    private void TakeTransparent(SceneCapture capture, ResolvedEnvironmentSettings environment, ref bool linear, IblCache ibl)
     {
+        SceneCaptureDescription description = capture.Description;
+        RenderTarget2D onBlack = null;
+        RenderTarget2D onWhite = null;
+        try
+        {
+            onBlack = AcquireTarget(description, DepthFormat.Depth24, ref linear);
+            onWhite = AcquireTarget(description, DepthFormat.Depth24, ref linear);
+            capture.Target = AcquireTarget(description, DepthFormat.None, ref linear);
+            _pass.RenderTransparent(description, capture.Shot.Value, environment, onBlack, onWhite, capture.Target, linear, ibl);
+        }
+        finally
+        {
+            ReleaseTarget(onBlack);
+            ReleaseTarget(onWhite);
+        }
+    }
+
+    private RenderTarget2D AcquireTarget(SceneCaptureDescription description, DepthFormat depth, ref bool linear)
+    {
+        int width = description.PixelWidth;
+        int height = description.PixelHeight;
         while (linear && _linearFormat != SurfaceFormat.Color)
         {
             try
             {
-                return RenderTargetPool.Shared.Acquire(width, height, _linearFormat, DepthFormat.Depth24);
+                return RenderTargetPool.Shared.Acquire(width, height, _linearFormat, depth);
             }
             catch (Exception exception)
             {
@@ -178,7 +207,7 @@ internal sealed class SceneCaptureService : IDisposable
         }
 
         linear = false;
-        return RenderTargetPool.Shared.Acquire(width, height, SurfaceFormat.Color, DepthFormat.Depth24);
+        return RenderTargetPool.Shared.Acquire(width, height, SurfaceFormat.Color, depth);
     }
 
     private bool IsContentLost(RenderTarget2D target)
@@ -202,13 +231,13 @@ internal sealed class SceneCaptureService : IDisposable
     private void ReleaseTarget(SceneCapture capture)
     {
         RenderTarget2D target = capture.Target;
-        if (target == null)
-        {
-            return;
-        }
-
         capture.Target = null;
-        if (!target.IsDisposed)
+        ReleaseTarget(target);
+    }
+
+    private void ReleaseTarget(RenderTarget2D target)
+    {
+        if (target is { IsDisposed: false })
         {
             RenderTargetPool.Shared.Release(target);
             _lastUsedRender[(target.Width, target.Height, target.Format, target.DepthStencilFormat)] = _renderIndex;

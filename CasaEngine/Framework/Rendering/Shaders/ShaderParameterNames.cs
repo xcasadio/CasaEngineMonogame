@@ -92,6 +92,9 @@ public static class ShaderParameterNames
     public const string FxaaTexelSize = "FxaaTexelSize";
     public const string FxaaSourceTexture = "FxaaSourceTexture";
 
+    // --- Transparent background of a scene capture (ADR-0413) ---
+    public const string CaptureOnWhiteTexture = "CaptureOnWhiteTexture";
+
     // --- Screen-space ambient occlusion (ADR-0116) ---
     public const string SsaoTexelSize = "SsaoTexelSize";
     public const string SsaoProjectionScale = "SsaoProjectionScale";
