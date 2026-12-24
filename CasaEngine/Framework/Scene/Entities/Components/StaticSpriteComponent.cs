@@ -33,6 +33,9 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     private DepthSortable2DComponent _depthSortable2DComponent;
     private readonly List<(Collision2d, PhysicsBody)> _collisionObjects = new();
 
+    // The rotation of its volume when each body was sized, in the order of _collisionObjects.
+    private readonly List<float> _collisionRotations = new();
+
     // Motion in progress (C2): straight line to the target at a constant speed, advanced in Update by the received time.
     private bool _isMoving;
     private Vector3 _moveStart;
@@ -347,6 +350,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
             AdvanceTint(elapsedTime);
         }
 
+        ResizeTurnedBodies();
         foreach (var (collision2d, collisionObject) in _collisionObjects)
         {
             PlaceBody(collisionObject, collision2d);
@@ -632,25 +636,53 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
                 PlaceBody(collisionObject, collisionShape);
                 _physicsWorldContext.AddCollisionObject(collisionObject);
                 _collisionObjects.Add(new(collisionShape, collisionObject));
+                _collisionRotations.Add(collisionShape.Rotation);
             }
         }
     }
 
     // A box is symmetric: a mirrored sprite needs the size of its scale, not its sign. A volume with a rotation of its own
     // takes that size along its turned axes.
-    private Vector3 GetBodyScale(Collision2d collision2d)
+    private Vector3 GetBodyScale(Collision2d collision2d) => GetBodyScale(collision2d, collision2d.Rotation);
+
+    private Vector3 GetBodyScale(Collision2d collision2d, float degrees)
     {
         var scale = LocalScale;
-        if (collision2d.Rotation != 0f && collision2d.Shape is ShapeRectangle)
+        if (degrees != 0f && collision2d.Shape is ShapeRectangle)
         {
             var drawnWorld = WorldMatrixWithScale;
-            if (SpriteCollisionHelper.TryGetTurnedBox(in drawnWorld, scale, collision2d.Rotation, out _, out var turnedScale))
+            if (SpriteCollisionHelper.TryGetTurnedBox(in drawnWorld, scale, degrees, out _, out var turnedScale))
             {
                 return turnedScale;
             }
         }
 
         return new Vector3(MathF.Abs(scale.X), MathF.Abs(scale.Y), MathF.Abs(scale.Z));
+    }
+
+    // The place of a body follows its volume at every update, its size is fixed when it is built. Under an uneven scale a
+    // new angle changes the size: the bodies are then built again.
+    private void ResizeTurnedBodies()
+    {
+        for (var i = 0; i < _collisionObjects.Count; i++)
+        {
+            var collision2d = _collisionObjects[i].Item1;
+            var builtRotation = _collisionRotations[i];
+            if (collision2d.Rotation == builtRotation)
+            {
+                continue;
+            }
+
+            if (Vector3.DistanceSquared(GetBodyScale(collision2d, builtRotation), GetBodyScale(collision2d)) <= 1e-8f)
+            {
+                _collisionRotations[i] = collision2d.Rotation;
+                continue;
+            }
+
+            RemoveCollisions();
+            AddCollisions();
+            return;
+        }
     }
 
     // The volume follows the matrix the sprite is drawn with, so a turned sprite or a turned parent turns it too
@@ -681,6 +713,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         }
 
         _collisionObjects.Clear();
+        _collisionRotations.Clear();
         _physicsWorldContext?.ClearCollisionDataFrom(this);
     }
 

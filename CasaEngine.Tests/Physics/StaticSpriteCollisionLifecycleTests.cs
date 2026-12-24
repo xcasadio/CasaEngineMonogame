@@ -276,6 +276,36 @@ public class StaticSpriteCollisionLifecycleTests
         AssertParallel(body.WorldTransform.Up, corners[1] - corners[2]);
     }
 
+    [Theory]
+    // Under an uneven scale the size of the box depends on the angle: a new angle resizes the body.
+    [InlineData(0f, 90f)]
+    [InlineData(90f, 0f)]
+    [InlineData(0f, 30f)]
+    public void AnAngleChangedInPlay_ResizesTheBody(float degrees, float newDegrees)
+    {
+        var assets = new SpriteAssets();
+        assets.Data.CollisionShapes.RemoveAt(1);
+        var volume = assets.Data.CollisionShapes[0];
+        volume.Shape = new ShapeRectangle(10f, 4f);
+        volume.LocalPosition = new Microsoft.Xna.Framework.Vector2(2f, 3f);
+        volume.Rotation = degrees;
+        using var rig = new Rig(assets);
+        var sprite = EnterTurnedSprite(rig, assets, 0f, 2f, 1f);
+
+        volume.Rotation = newDegrees;
+        sprite.Update(0f);
+
+        // The same body as a sprite entered with that angle: under an uneven scale a box only approximates the turned image.
+        Assert.Equal(1, rig.Physics.CollisionObjectCount);
+        var (_, bounds) = GetBody(rig, sprite);
+        using var freshRig = new Rig(assets);
+        var (_, expected) = GetBody(freshRig, EnterTurnedSprite(freshRig, assets, 0f, 2f, 1f));
+        Assert.Equal(expected.Min.X, bounds.Min.X, 3);
+        Assert.Equal(expected.Min.Y, bounds.Min.Y, 3);
+        Assert.Equal(expected.Max.X, bounds.Max.X, 3);
+        Assert.Equal(expected.Max.Y, bounds.Max.Y, 3);
+    }
+
     private static StaticSpriteComponent EnterTurnedSprite(Rig rig, SpriteAssets assets, float spriteDegrees, float scaleX,
         float scaleY)
     {
