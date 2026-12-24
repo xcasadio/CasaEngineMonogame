@@ -1,0 +1,271 @@
+#nullable enable
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using CasaEngine.Editor.History;
+using CasaEngine.Editor.Runtime;
+using CasaEngine.EditorServices.History;
+using CasaEngine.Framework.Application;
+using CasaEngine.Framework.Application.Components.DebugTools;
+using CasaEngine.Framework.Input;
+using CasaEngine.Framework.Rendering;
+using CasaEngine.Framework.Scene.Cameras;
+using CasaEngine.Framework.Scene.Entities;
+using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Scene.World;
+using CasaEngine.Tests.UI.Backend;
+using CasaEngine.Tests.Video;
+using FontStashSharp;
+using GizmoTools;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Input;
+using Xunit;
+
+namespace CasaEngine.Tests.Editor;
+
+/// <summary>
+/// A gizmo drag with an entity and its ancestors selected together, through the gizmo, the controller of the world viewport and
+/// the history of the editor, with a simulated mouse. A real device is needed: the gizmo creates its meshes on it.
+/// </summary>
+[Collection(GpuDeviceCollection.Name)]
+public sealed class GizmoParentChildGpuTests
+{
+    private const int Width = 800;
+    private const int Height = 600;
+
+    /// <summary>The entities selected, in the order of their selection: 0 is the top one, 1 its child, 2 its grandchild.</summary>
+    public static TheoryData<GizmoMode, string> Cases()
+    {
+        var data = new TheoryData<GizmoMode, string>();
+        foreach (var mode in new[] { GizmoMode.Translate, GizmoMode.Rotate, GizmoMode.NonUniformScale, GizmoMode.UniformScale })
+        {
+            foreach (var order in new[] { "01", "10", "012", "210", "20" })
+            {
+                data.Add(mode, order);
+            }
+        }
+
+        return data;
+    }
+
+    [GpuTheory]
+    [MemberData(nameof(Cases))]
+    public void ADrag_DoesNotTransformASelectedDescendantASecondTime(GizmoMode mode, string order)
+        => Run(mode, order, scene =>
+        {
+            var initial = scene.ReadLocals();
+
+            scene.Drag();
+
+            var moved = scene.ReadLocals();
+            Assert.False(Near(initial[0], moved[0]), "The top entity did not change.");
+            Assert.True(Near(initial[1], moved[1]), $"Child moved against its parent: {initial[1]} became {moved[1]}.");
+            Assert.True(Near(initial[2], moved[2]), $"Grandchild moved against its parent: {initial[2]} became {moved[2]}.");
+        });
+
+    [GpuTheory]
+    [MemberData(nameof(Cases))]
+    public void UndoAndRedo_RestoreEveryWorldPose(GizmoMode mode, string order)
+        => Run(mode, order, scene =>
+        {
+            var initial = scene.ReadWorlds();
+            scene.Drag();
+            var moved = scene.ReadWorlds();
+
+            scene.Release();
+            AssertWorlds(moved, scene.ReadWorlds(), "release");
+
+            Assert.True(scene.History.Undo());
+            AssertWorlds(initial, scene.ReadWorlds(), "undo");
+
+            Assert.True(scene.History.Redo());
+            AssertWorlds(moved, scene.ReadWorlds(), "redo");
+
+            Assert.True(scene.History.Undo());
+            AssertWorlds(initial, scene.ReadWorlds(), "second undo");
+        });
+
+    private static void Run(GizmoMode mode, string order, Action<Scene> test)
+        => GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var scene = new Scene(mode, order);
+            test(scene);
+        });
+
+    private static bool Near((Vector3 P, Quaternion O, Vector3 S) a, (Vector3 P, Quaternion O, Vector3 S) b)
+        => Vector3.Distance(a.P, b.P) < 1e-3f && Vector3.Distance(a.S, b.S) < 1e-3f && MathF.Abs(Quaternion.Dot(a.O, b.O)) > 0.99999f;
+
+    private static void AssertWorlds(Matrix[] expected, Matrix[] actual, string step)
+    {
+        for (int entity = 0; entity < expected.Length; entity++)
+        {
+            for (int element = 0; element < 16; element++)
+            {
+                Assert.True(
+                    MathF.Abs(expected[entity][element] - actual[entity][element]) < 1e-3f,
+                    $"After {step}, entity {entity}: expected {expected[entity]}, got {actual[entity]}.");
+            }
+        }
+    }
+
+    private sealed class Scene : IDisposable
+    {
+        private readonly RenderTargetSurface _surface;
+        private readonly EditorViewportCameraController _navigation = new();
+        private readonly PerspectiveCameraComponent _camera;
+        private readonly OrbitCameraComponent _orbit;
+        private readonly GameTime _frameTime = new(TimeSpan.Zero, TimeSpan.FromSeconds(1.0 / 30));
+        private readonly World _world = new() { Name = "Level" };
+        private readonly EditorViewportGizmoController _controller;
+        private readonly SceneComponent[] _roots;
+        private readonly GizmoMode _mode;
+        private Vector2 _pointer = new(20f, 20f);
+        private bool _isLeftDown;
+
+        public Scene(GizmoMode mode, string order)
+        {
+            _mode = mode;
+            var host = GpuDeviceHost.Instance;
+            _surface = new RenderTargetSurface(host.GraphicsDevice, Width, Height);
+
+            // Parents moved, turned and scaled unevenly.
+            _roots =
+            [
+                Root(new Vector3(1f, 0.5f, 0f), Quaternion.CreateFromYawPitchRoll(0.6f, 0.2f, 0.1f), new Vector3(2f, 1.5f, 0.75f)),
+                Root(new Vector3(1f, 0f, 0.5f), Quaternion.CreateFromYawPitchRoll(-0.3f, 0.5f, 0.2f), new Vector3(1.25f, 0.8f, 1.5f)),
+                Root(new Vector3(0f, 1f, -0.5f), Quaternion.CreateFromYawPitchRoll(0.2f, -0.4f, 0.3f), new Vector3(0.9f, 1.1f, 1.2f)),
+            ];
+            var entities = new Entity[_roots.Length];
+            for (int index = 0; index < _roots.Length; index++)
+            {
+                entities[index] = new Entity { Name = $"Level{index}", RootComponent = _roots[index] };
+                if (index > 0)
+                {
+                    entities[index - 1].AddChild(entities[index]);
+                }
+            }
+
+            _world.AddEntity(entities[0]);
+            _world.Update(0f);
+
+            var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
+            game.ExecutionPolicy = GameplayExecutionPolicies.EditorPreview;
+            SetField(typeof(CasaEngineGame), game, "_screenSizeWidth", Width);
+            SetField(typeof(CasaEngineGame), game, "_screenSizeHeight", Height);
+            SetField(typeof(World), _world, "<Game>k__BackingField", game);
+            _navigation.SetState(0.4f, -0.5f, 20f, _roots[0].Position);
+            _navigation.CreateCameraEntity("EditorViewportCamera", _world, out _camera, out _orbit);
+            _camera.OnScreenResized(Width, Height);
+            _navigation.ApplyTo(_orbit);
+
+            var runtime = (HostedEditorGameAdapter)RuntimeHelpers.GetUninitializedObject(typeof(HostedEditorGameAdapter));
+            SetField(typeof(Game), runtime, "_components", new GameComponentCollection());
+            SetField(typeof(Game), runtime, "_services", host.Game.Services);
+            SetField(typeof(Game), runtime, "_content", host.Game.Content);
+            SetField(typeof(CasaEngineGame), runtime, "<FontSystem>k__BackingField", new FontSystem());
+
+            _controller = new EditorViewportGizmoController(runtime) { HistoryContext = HistoryContext };
+            _controller.EnsureInitialized(new RenderView(_world, null, null), _camera, _surface, _world);
+            History.SetActiveContext(HistoryContext);
+            _controller.ActiveMode = mode;
+
+            // The selection a Ctrl+click on each entity gives, in this order.
+            var component = (TransformGizmoComponent)typeof(EditorViewportGizmoController)
+                .GetField("_gizmo", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(_controller)!;
+            foreach (char level in order)
+            {
+                component.AddToSelection(_roots[level - '0']);
+            }
+
+            Frame();
+        }
+
+        public EditorHistoryService History => EditorHistoryService.Current;
+
+        public EditorHistoryContext HistoryContext { get; } = new(EditorHistoryContextKind.World, "gizmo-parent-child-gpu-tests");
+
+        public (Vector3 P, Quaternion O, Vector3 S)[] ReadLocals()
+            => Array.ConvertAll(_roots, root => (root.LocalPosition, root.LocalOrientation, root.LocalScale));
+
+        public Matrix[] ReadWorlds() => Array.ConvertAll(_roots, root => root.WorldMatrixWithScale);
+
+        /// <summary>Hovers the X handle of the gizmo, presses and moves the pointer, keeping the button down.</summary>
+        public void Drag()
+        {
+            var component = (TransformGizmoComponent)typeof(EditorViewportGizmoController)
+                .GetField("_gizmo", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(_controller)!;
+            var center = Vector3.Zero;
+            foreach (var selected in component.CurrentSelection)
+            {
+                center += selected.Position;
+            }
+
+            center /= component.CurrentSelection.Count;
+            float scale = Vector3.Distance(_camera.Position, center) / 25f;
+            var handle = _mode == GizmoMode.Translate ? new Vector3(2.5f, 0.1f, 0.1f) : new Vector3(3f, 0f, 0f);
+
+            MoveTo(Project(center + handle * scale));
+            Assert.True(_controller.IsHoveringHandle);
+            _isLeftDown = true;
+            Frame();
+
+            Vector2 step = _mode == GizmoMode.Rotate
+                ? new Vector2(80f, 0f)
+                : Project(center + Vector3.UnitX * scale * 2f) - Project(center);
+            MoveTo(_pointer + step);
+        }
+
+        public void Release()
+        {
+            _isLeftDown = false;
+            Frame();
+        }
+
+        private Vector2 Project(Vector3 world)
+        {
+            var projected = new Microsoft.Xna.Framework.Graphics.Viewport(0, 0, Width, Height)
+                .Project(world, _camera.ProjectionMatrix, _camera.ViewMatrix, Matrix.Identity);
+            return new Vector2(projected.X, projected.Y);
+        }
+
+        private void MoveTo(Vector2 pointer)
+        {
+            Vector2 start = _pointer;
+            for (int frame = 1; frame <= 10; frame++)
+            {
+                _pointer = Vector2.Lerp(start, pointer, frame / 10f);
+                Frame();
+            }
+        }
+
+        private void Frame()
+        {
+            var mouse = new MouseState(
+                (int)MathF.Round(_pointer.X), (int)MathF.Round(_pointer.Y), 0,
+                _isLeftDown ? ButtonState.Pressed : ButtonState.Released, ButtonState.Released, ButtonState.Released,
+                ButtonState.Released, ButtonState.Released);
+            var input = new ViewInputContext(
+                ViewId.Empty, 0, new KeyboardState(), mouse, new Rectangle(0, 0, Width, Height), mouse.Position, mouse.Position, 0, 0,
+                InputRoutingState.Empty);
+
+            _controller.Deactivate();
+            var navigation = _navigation.Update(
+                _frameTime, _orbit, _camera, input, receivesInput: true, isKeyboardFocused: true, allowFreeCameraMovement: true,
+                canHandleKeyboardInput: true, _ => { }, () => { }, _controller.IsHoveringHandle);
+            _controller.Update(_frameTime, input, receivesInput: true, isKeyboardFocused: true, _camera, _surface, _world, navigation);
+            _controller.Synchronize(_camera, _surface, _world);
+        }
+
+        public void Dispose()
+        {
+            _controller.Dispose();
+            History.Remove(HistoryContext);
+            _surface.Dispose();
+        }
+
+        private static TransformComponent Root(Vector3 position, Quaternion orientation, Vector3 scale)
+            => new() { LocalPosition = position, LocalOrientation = orientation, LocalScale = scale };
+
+        private static void SetField(Type type, object target, string name, object value)
+            => type.GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(target, value);
+    }
+}
