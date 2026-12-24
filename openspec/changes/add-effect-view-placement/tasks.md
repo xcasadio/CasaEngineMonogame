@@ -1,0 +1,28 @@
+# Tasks
+
+**Quatrième** changement du chantier. Mêmes règles, builds et tests ciblés que `add-effect-mesh-background-layer`. Aucun code avant l'approbation du plan.
+
+## 1. Orientation
+
+- [ ] ⏳ 1.1 Écrire `CameraFacing`, fonctions pures : trois orientations, taille de la vue. Si le chantier des particules est déjà fusionné, reprendre sa fonction. Validation : comparaison avec les axes d'un panneau de particule, cas dégénérés, perspective et orthographique. Build runtime.
+- [ ] ⏳ 1.2 Ajouter `facing` au `.vfx` et la correction par vue du maillage, avec ses limites. Validation : aller-retour, refus, octets inchangés ; deux vues ; matrices identiques au bit près sans `facing` ; aucune allocation. Build runtime.
+
+## 2. Ancre `camera`
+
+- [ ] ⏳ 2.1 Ajouter la source d'ancre au format et à la validation. Validation : aller-retour, chaque refus de la spec avec son chemin. Build runtime.
+- [ ] ⏳ 2.2 Placer un `mesh` dans le repère de chaque vue et le dessiner toujours. Validation : scénarios de la spec, unités, horloge de rendu, un seul dessin par vue, retrait à la fin de l'effet, décalage d'origine. Build runtime.
+- [ ] ⏳ 2.3 Faire de même pour un `particles`. Validation : émetteur `Local`, refus de la spec, particules sans ancre `camera` inchangées. Build runtime.
+
+## 3. Éditeur
+
+- [ ] ⏳ 3.1 Ajouter les lignes à l'inspecteur et l'aperçu. Validation : passage d'une source d'ancre à l'autre en une entrée d'annulation, sauvegarde, cadrage, raisons affichées. Build éditeur.
+
+## 4. Sample et documentation
+
+- [ ] ⏳ 4.1 Ajouter `CameraFrame.vfx` : halos, disque en lacet, voile plein cadre, étincelles devant la caméra. Validation : captures d'une vue et d'un écran partagé ; 🧪 jusqu'à la recette.
+- [ ] ⏳ 4.2 Mettre à jour la documentation et le suivi. Validation : contrôles de `Tools/check-docs.sh`, `openspec validate --strict`.
+
+## Workflow follow-up
+
+- Recette de l'auteur, puis passage de l'ADR-0412 à `Accepted`.
+- `openspec archive add-effect-view-placement` après la fusion.

@@ -1,0 +1,28 @@
+# Tasks
+
+**Dernier** changement du chantier. Mêmes règles, builds et tests ciblés que `add-effect-mesh-background-layer`. Aucun code avant l'approbation du plan.
+
+## 1. Runtime
+
+- [ ] ⏳ 1.1 Ajouter `end_anchor` au format : données, lecteur et validation communs à tout élément à deux ancres. Validation : aller-retour, refus avec leur chemin, octets inchangés pour chaque `.vfx` de `Projects/`. Build runtime.
+- [ ] ⏳ 1.2 Ajouter `path`, `path_progress` et la loi du chemin en fonctions pures (`EffectPath.cs`). Validation : scénarios d'avance, d'arc, d'onde et d'orientation, distance nulle, verticale. Build runtime.
+- [ ] ⏳ 1.3 Jouer le trajet pour `mesh` et `particles`. Validation : ancres mobiles, figées et perdues, centre d'un groupe, deux os d'une entité, `step_start`, vitesse, fin à l'arrivée, horloges communes ou non, plusieurs cadences, aucune allocation ; naissances en `World` pendant le trajet relevées ici ; un effet sans trajet donne les mêmes positions au bit près. Build runtime.
+
+## 2. Éditeur
+
+- [ ] ⏳ 2.1 Ajouter la seconde ancre, le groupe « Path » et la piste à l'inspecteur et à la timeline. Validation : ajout et retrait en une entrée d'annulation, sauvegarde, raisons des refus. Build éditeur.
+- [ ] ⏳ 2.2 Ajouter la seconde entité d'aperçu et le tracé du chemin. Validation : rôles liés, réglages jamais enregistrés, retour arrière. Build éditeur.
+
+## 3. Sample et documentation
+
+- [ ] ⏳ 3.1 Ajouter `AnchorPath.vfx` : projectile en cloche orienté, orbe ondulante, charge entre deux mains, arrivée sur un groupe. Validation : captures ; 🧪 jusqu'à la recette.
+- [ ] ⏳ 3.2 Mettre à jour la documentation et le suivi. Validation : contrôles de `Tools/check-docs.sh`, `openspec validate --strict`.
+
+## 4. Intégration du chantier
+
+- [ ] ⏳ 4.1 Lancer les deux builds complets, la suite de tests entière une seule fois et `openspec validate <id> --strict` pour les cinq changements, puis faire relire le chantier par un agent indépendant. Validation : sorties et verdict notés ici.
+
+## Workflow follow-up
+
+- Recette de l'auteur, puis passage de l'ADR-0411 à `Accepted`.
+- `openspec archive add-effect-element-path` après la fusion.
