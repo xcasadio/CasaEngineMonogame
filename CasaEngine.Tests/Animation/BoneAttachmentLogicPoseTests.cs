@@ -1,3 +1,4 @@
+using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.Interpolation;
@@ -63,12 +64,15 @@ public class BoneAttachmentLogicPoseTests
     public void InsideTheScope_WhenNoDrawnJointCanBeRead_TheAttachmentFallsBackToTheLogicBone(bool synchronous)
     {
         var (mesh, attachment, clock) = TwoStepsAtAQuarter(synchronous, moveRoot: false);
+        attachment.Name = $"Fallback-{Guid.NewGuid():N}";
         Matrix logic = attachment.WorldMatrixWithScale;
 
         // The model of the mesh changes, its animation runtime does not until its next update: no drawn joint is readable.
         mesh.SkinnedMesh.SetRiggedModel(CreateSkinnedMesh().RiggedModel);
         Assert.True(mesh.SkeletonDefinition != null);
 
+        var logger = new AttachmentLogger(attachment.Name);
+        Logs.AddLogger(logger);
         clock.OpenRenderScope();
         try
         {
@@ -80,6 +84,88 @@ public class BoneAttachmentLogicPoseTests
         finally
         {
             clock.CloseRenderScope();
+            Logs.Close();
+        }
+
+        Assert.Empty(logger.Entries);
+    }
+
+    [Fact]
+    public void SynchronousCapture_BeforeTheFirstRenderPose_TheAttachmentFallsBackToTheLogicBone_WithoutALogEntry()
+    {
+        // The root of the entity is attached to a synchronous clock first; a synchronous clock creates the render pose of a
+        // skinned mesh when the root seeds its snapshots, so a mesh added under the root afterwards has none yet.
+        var root = new TestSceneComponent();
+        _ = new Entity { Name = "Actor", RootComponent = root };
+        var clock = new RenderInterpolationClock(Step, captureSkinnedPosesSynchronously: true);
+        root.AttachRenderInterpolation(clock);
+
+        var mesh = new SkinnedMeshComponent { SkinnedMesh = CreateSkinnedMesh(), LocalPosition = new Vector3(1f, 2f, -4f) };
+        var attachment = new BoneAttachmentComponent { Name = $"FirstPose-{Guid.NewGuid():N}", BoneName = HandBone };
+        mesh.AddChildComponent(attachment);
+        root.AddChildComponent(mesh);
+        Assert.True(mesh.PlayAnimation(ClipName, false));
+        mesh.Update(1f);
+        Matrix logic = attachment.WorldMatrixWithScale;
+        AssertNear(HandWorldPosition(mesh), attachment.Position);
+
+        var logger = new AttachmentLogger(attachment.Name);
+        Logs.AddLogger(logger);
+        clock.OpenRenderScope();
+        try
+        {
+            Assert.True(mesh.CurrentModelPose.Skeleton.TryGetJointIndex(HandBone, out int joint));
+            Assert.False(mesh.TryGetDrawnJoint(joint, out _));
+            Assert.Equal(logic, attachment.WorldMatrixWithScale);
+            Assert.Equal(BoneAttachmentStatus.FollowingBone, attachment.Status);
+        }
+        finally
+        {
+            clock.CloseRenderScope();
+            Logs.Close();
+        }
+
+        Assert.Empty(logger.Entries);
+    }
+
+    /// <summary>Keeps the warnings and errors that name one attachment; other tests may log at the same time.</summary>
+    private sealed class AttachmentLogger : ILogger
+    {
+        private readonly string _marker;
+        private readonly List<string> _entries = new();
+
+        public AttachmentLogger(string attachmentName)
+        {
+            _marker = $"Bone attachment '{attachmentName}'";
+        }
+
+        public IReadOnlyList<string> Entries
+        {
+            get
+            {
+                lock (_entries)
+                {
+                    return _entries.ToArray();
+                }
+            }
+        }
+
+        public void Close() { }
+        public void WriteTrace(string msg) { }
+        public void WriteDebug(string msg) { }
+        public void WriteInfo(string msg) { }
+        public void WriteWarning(string msg) => Keep(msg);
+        public void WriteError(string msg) => Keep(msg);
+
+        private void Keep(string msg)
+        {
+            if (msg != null && msg.Contains(_marker, StringComparison.Ordinal))
+            {
+                lock (_entries)
+                {
+                    _entries.Add(msg);
+                }
+            }
         }
     }
 
