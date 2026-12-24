@@ -202,6 +202,7 @@ The loader is chosen by the C# type passed to `Acquire<T>`, `LoadCopy<T>` or `Lo
 | `BitmapFont` | `.fnt` | `BitmapFontLoader` |
 | `MdecVideoAsset` | `.mdecvideo` | `MdecVideoAssetLoader` |
 | `CameraTrackAsset` | `.cameratrack` | `CameraTrackAssetLoader` |
+| `TransformTrackAsset` | `.transformtrack` | `TransformTrackAssetLoader` |
 | `CollisionTriangleMesh` | `.collisionMesh` | `CollisionTriangleMeshLoader` |
 | `ObjectBase` | a JSON file read with `ObjectBase.Load` | `AssetLoader<ObjectBase>` |
 
