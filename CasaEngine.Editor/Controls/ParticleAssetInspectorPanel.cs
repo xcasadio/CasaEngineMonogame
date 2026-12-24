@@ -641,6 +641,11 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             AddKeyPaths(curvesPath + "/sizecurve", "key", emitter.Simulation.SizeOverLifetime?.Keys.Count ?? 0);
             AddKeyPaths(curvesPath + "/alphacurve", "key", emitter.Simulation.AlphaOverLifetime?.Keys.Count ?? 0);
             AddKeyPaths(curvesPath + "/velocitycurve", "key", emitter.Simulation.VelocityOverLifetime?.Keys.Count ?? 0);
+            if (emitter.Renderer.RenderMode == ParticleRenderMode.Mesh)
+            {
+                AddKeyPaths(curvesPath + "/" + MeshAngularVelocityCurveId, "key", emitter.Simulation.MeshAngularVelocityOverLifetime?.Keys.Count ?? 0);
+            }
+
             AddGradientPaths(curvesPath + "/startgradient", emitter.Initial.StartColor);
             AddGradientPaths(curvesPath + "/colorlifetime", emitter.Simulation.ColorOverLifetime);
         }
@@ -702,6 +707,17 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         initialization.Property("velocityaddmax", CreateVector3("Velocity Add Max", () => emitter.Initial.VelocityAdd.Max, value => emitter.Initial.VelocityAdd = new Vector3Range(emitter.Initial.VelocityAdd.Min, value), Defaults.Initial.VelocityAdd.Max, -100000f, 100000f, 0.1d), "Velocity Add Max");
         BuildGrid(initialization, "meshyaw", "Mesh Yaw (degrees)", "Off: no additional yaw about simulation Y.",
             () => emitter.Initial.MeshYawDegrees, value => emitter.Initial.MeshYawDegrees = value);
+        bool isMesh = emitter.Renderer.RenderMode == ParticleRenderMode.Mesh;
+        if (isMesh)
+        {
+            AddVector3RangeRows(initialization, "meshrotation", "Mesh Rotation", "degrees", 3600f, 1d,
+                "The X, Y and Z angles each particle draws at birth, on top of its yaw.",
+                () => emitter.Initial.MeshRotationDegrees, value => emitter.Initial.MeshRotationDegrees = value);
+            AddVector3RangeRows(initialization, "meshangularvelocity", "Mesh Angular Velocity", "degrees/s", 100000f, 5d,
+                "The direction of the drawn vector is the axis the model turns around, its length the speed.",
+                () => emitter.Initial.MeshAngularVelocity, value => emitter.Initial.MeshAngularVelocity = value);
+        }
+
         BuildGrid(initialization, "velocityxgrid", "Velocity X Grid (m/s)", "Off: use the continuous X range above.",
             () => emitter.Initial.VelocityAddXGrid, value => emitter.Initial.VelocityAddXGrid = value);
         BuildGrid(initialization, "velocityygrid", "Velocity Y Grid (m/s)", "Off: use the continuous Y range above.",
@@ -729,6 +745,11 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         simulation.Property("space", CreateProperty("Simulation Space", () => emitter.Simulation.SimulationSpace,
             value => emitter.Simulation.SimulationSpace = value, Defaults.Simulation.SimulationSpace, refreshInspector: true),
             "Simulation Space", "World is required for ground collision and for sub-emitter targets.");
+        if (isMesh)
+        {
+            simulation.Property("meshangulardamping", CreateFloat("Mesh Angular Damping", () => emitter.Simulation.MeshAngularDamping, 0f, 100000f, 0.1f,
+                value => emitter.Simulation.MeshAngularDamping = value, 0f), "Mesh Angular Damping", "Per second. Zero keeps the angular velocity.");
+        }
 
         BuildForces(group.Group(ForcesGroup.Id, ForcesGroup.Label), emitter, emitterIndex);
         BuildCollision(group.Group(CollisionGroup.Id, CollisionGroup.Label), emitter);
@@ -741,17 +762,24 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             if (value != ParticleRenderMode.Mesh)
             {
                 emitter.Renderer.ModelAssetId = Guid.Empty;
+                emitter.ClearMeshRotation();
             }
             else
             {
                 emitter.Renderer.BillboardPivot = Vector2.Zero;
             }
-        }, Defaults.Renderer.RenderMode), "Render Mode",
+        }, Defaults.Renderer.RenderMode, refreshInspector: true), "Render Mode",
             "Mesh needs a static model and read-only depth with Alpha, Additive or Subtractive blending. Quad textures, flipbook and mirroring must be off.");
         rendering.Property("model", CreateProperty("Static Model", () => emitter.Renderer.ModelAssetId,
             value => emitter.Renderer.ModelAssetId = value, Guid.Empty).WithEditorKey(ModelEditorKey)
             .WithIsEnabled(() => emitter.Renderer.RenderMode == ParticleRenderMode.Mesh), "Static Model",
             "Mesh mode only. Textures come from the catalogued model.");
+        if (isMesh)
+        {
+            rendering.Property("meshalignment", CreateProperty("Mesh Alignment", () => emitter.Renderer.MeshAlignment,
+                value => emitter.Renderer.MeshAlignment = value, ParticleMeshAlignment.Emitter), "Mesh Alignment",
+                "Emitter keeps the axes of the emitter. Velocity points the front of the model (-Z) along its motion. CameraPlane turns the model with each view.");
+        }
         rendering.Property(
             "texture",
             CreateProperty("Texture", () => emitter.Renderer.TextureAssetId, value => emitter.Renderer.TextureAssetId = value, Guid.Empty)
@@ -793,6 +821,12 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         AddCurveRow(curves, curvesPath, "sizecurve", "Size Curve", emitter.Simulation.SizeOverLifetime, value => emitter.Simulation.SizeOverLifetime = value);
         AddCurveRow(curves, curvesPath, "alphacurve", "Alpha Curve", emitter.Simulation.AlphaOverLifetime, value => emitter.Simulation.AlphaOverLifetime = value);
         AddCurveRow(curves, curvesPath, "velocitycurve", "Velocity Curve", emitter.Simulation.VelocityOverLifetime, value => emitter.Simulation.VelocityOverLifetime = value);
+        if (isMesh)
+        {
+            AddCurveRow(curves, curvesPath, MeshAngularVelocityCurveId, "Mesh Angular Velocity Curve", emitter.Simulation.MeshAngularVelocityOverLifetime,
+                value => emitter.Simulation.MeshAngularVelocityOverLifetime = value);
+        }
+
         AddGradientRow(curves, curvesPath, "colorlifetime", "Color Lifetime", emitter.Simulation.ColorOverLifetime, value => emitter.Simulation.ColorOverLifetime = value);
     }
 
@@ -895,6 +929,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
     }
 
     private const string ForceCurveId = "overlifetime";
+    private const string MeshAngularVelocityCurveId = "meshangularvelocitycurve";
 
     private static string GetForcePath(int emitterIndex, int forceIndex) => $"{EmitterPrefix}{emitterIndex}/{ForcesGroup.Id}/force{forceIndex}";
 
@@ -1028,6 +1063,12 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             value => collision.Restitution = value, 0f), "Restitution", "Unitless. Zero absorbs the normal velocity.");
         group.Property("retention", CreateFloat("Tangential Retention", () => collision.TangentialRetention, 0f, 1f, 0.05f,
             value => collision.TangentialRetention = value, 1f), "Tangential Retention", "Unitless. One preserves tangential speed.");
+        if (emitter.Renderer.RenderMode == ParticleRenderMode.Mesh)
+        {
+            group.Property("angularretention", CreateFloat("Angular Retention", () => collision.AngularRetention, 0f, 1f, 0.05f,
+                value => collision.AngularRetention = value, 1f), "Angular Retention", "Unitless. The share of its angular velocity a mesh keeps at each contact.");
+        }
+
         group.Property("limit", CreateInt("Contact Limit", () => collision.ContactLimit, 0, int.MaxValue,
             value => collision.ContactLimit = value, 0), "Contact Limit", "Zero allows unlimited contacts. A positive limit ends the particle on that contact.");
         group.Property("overriderestspeed", CreateProperty("Override Rest Speed", () => collision.RestSpeed.HasValue,
@@ -1139,6 +1180,16 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         => emitter.EmitterId == Guid.Empty ? emitter.EmitterId = Guid.NewGuid() : emitter.EmitterId;
 
     /// <summary>A curve editor in a group of its own, across the whole row: its toolbar is wider than a value column.</summary>
+    /// <summary>The two bounds of a <see cref="Vector3Range"/>; a bound that crosses the other one brings it along, axis by axis.</summary>
+    private void AddVector3RangeRows(InspectorNodeBuilder group, string id, string label, string unit, float limit, double step, string tooltip,
+        Func<Vector3Range> read, Action<Vector3Range> write)
+    {
+        group.Property(id + "min", CreateVector3($"{label} Min", () => read().Min,
+            value => write(new Vector3Range(value, Vector3.Max(value, read().Max))), Vector3.Zero, -limit, limit, step), $"{label} Min ({unit})", tooltip);
+        group.Property(id + "max", CreateVector3($"{label} Max", () => read().Max,
+            value => write(new Vector3Range(Vector3.Min(value, read().Min), value)), Vector3.Zero, -limit, limit, step), $"{label} Max ({unit})", tooltip);
+    }
+
     private void AddCurveRow(InspectorNodeBuilder emitterGroup, string path, string name, string label, FloatCurve curve, Action<FloatCurve> set)
     {
         emitterGroup.Group(name, label).CustomRow("editor", CreateCurveEditor($"{path}/{name}", label, curve, set), spansRow: true);

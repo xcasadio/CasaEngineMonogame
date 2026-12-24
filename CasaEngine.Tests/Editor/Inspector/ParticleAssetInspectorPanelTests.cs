@@ -840,6 +840,86 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
     }
 
     [Fact]
+    public void Mesh_Rotation_Rows_Edit_Through_The_History_And_Leaving_Mesh_Clears_Them_In_One_Entry()
+    {
+        var rig = Open();
+        using var panel = rig.Panel;
+        const string prefix = "emitters/emitter0/";
+        string[] meshRows =
+        {
+            "initialization/meshrotationmin", "initialization/meshrotationmax", "initialization/meshangularvelocitymin", "initialization/meshangularvelocitymax",
+            "simulation/meshangulardamping", "collision/angularretention", "rendering/meshalignment", "curves/meshangularvelocitycurve/editor",
+        };
+        Edit("simulation/space", ParticleSimulationSpace.World);
+        Edit("collision/enabled", true);
+        AssertMeshRows(false);
+
+        Edit("rendering/mode", ParticleRenderMode.Mesh);
+        AssertMeshRows(true);
+        Edit("rendering/model", Guid.NewGuid());
+        AssertSaved(3);
+        Edit("initialization/meshrotationmax", new Vector3(90, 0, 45));
+        // A bound that crosses the other one brings it along, axis by axis.
+        Edit("initialization/meshrotationmin", new Vector3(120, -30, 10));
+        Assert.Equal(new Vector3Range(new Vector3(120, -30, 10), new Vector3(120, 0, 45)), Emitter().Initial.MeshRotationDegrees);
+        Edit("initialization/meshangularvelocitymin", new Vector3(-360, -180, 0));
+        Edit("initialization/meshangularvelocitymax", new Vector3(360, 180, 0));
+        Edit("simulation/meshangulardamping", 0.5f);
+        Edit("collision/angularretention", 0.6f);
+        Edit("rendering/meshalignment", ParticleMeshAlignment.Velocity);
+        const string curve = prefix + "curves/meshangularvelocitycurve";
+        Assert.True(panel.Selection.Select(panel.Selection.GetId(curve)));
+        Layout(rig);
+        Click(rig, Buttons(CustomRow(rig, curve + "/editor")).Single(button => button.Content is MGTextBlock { Text: "Fade Out" }));
+        AssertSettings(true);
+        AssertSaved(8);
+
+        Assert.True(Prop<ParticleRenderMode>(rig, prefix + "rendering/mode").TrySetValue(ParticleRenderMode.Billboard));
+        AssertSettings(false);
+        AssertMeshRows(false);
+        Assert.True(panel.TrySaveLoadedAsset(out string? error), error);
+        Stack().Undo();
+        Assert.Equal(ParticleRenderMode.Mesh, Emitter().Renderer.RenderMode);
+        AssertSettings(true);
+        AssertMeshRows(true);
+        AssertSaved(8);
+        Assert.True(panel.ReloadFromDisk());
+        AssertSettings(true);
+
+        ParticleEmitterDefinition Emitter() => rig.Emitter(0);
+
+        void AssertSettings(bool set)
+        {
+            ParticleEmitterDefinition emitter = Emitter();
+            Assert.Equal(set, !emitter.Initial.MeshRotationDegrees.IsZero);
+            Assert.Equal(set ? new Vector3Range(new Vector3(-360, -180, 0), new Vector3(360, 180, 0)) : default, emitter.Initial.MeshAngularVelocity);
+            Assert.Equal(set ? 0.5f : 0f, emitter.Simulation.MeshAngularDamping);
+            Assert.Equal(set ? 0f : 1f, emitter.Simulation.MeshAngularVelocityOverLifetime.Evaluate(1f));
+            Assert.Equal(set ? 0.6f : 1f, emitter.Collision!.AngularRetention);
+            Assert.Equal(set ? ParticleMeshAlignment.Velocity : ParticleMeshAlignment.Emitter, emitter.Renderer.MeshAlignment);
+        }
+
+        void AssertMeshRows(bool shown)
+            => Assert.All(meshRows, row => Assert.Equal(shown, panel.Inspector!.Tree.TryFind(prefix + row, out _)));
+
+        void AssertSaved(int version)
+        {
+            Assert.True(panel.TrySaveLoadedAsset(out string? error), error);
+            Assert.Equal(version, JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle"))).Value<int>("version"));
+        }
+
+        void Edit<T>(string row, T value)
+        {
+            T before = Prop<T>(rig, prefix + row).GetValue();
+            Assert.True(Prop<T>(rig, prefix + row).TrySetValue(value));
+            Stack().Undo();
+            Assert.Equal(before, Prop<T>(rig, prefix + row).GetValue());
+            Stack().Redo();
+            Assert.Equal(value, Prop<T>(rig, prefix + row).GetValue());
+        }
+    }
+
+    [Fact]
     public void Inspector_Bounds_Collision_Values_Before_They_Reach_The_Runtime()
     {
         var rig = Open();

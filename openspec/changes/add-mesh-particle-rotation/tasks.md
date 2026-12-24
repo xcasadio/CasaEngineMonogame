@@ -12,7 +12,7 @@ Mêmes règles, builds et tests ciblés que `add-subtractive-particle-blend`. **
 
 ## 2. Éditeur
 
-- [ ] ⏳ 2.1 Ajouter les lignes de l'inspecteur et l'effacement au changement de mode. Validation : tests de modification, d'annulation, de sauvegarde et de changement de mode. Build éditeur, capture de fenêtre par handle.
+- [x] ✅ 2.1 Ajouter les lignes de l'inspecteur et l'effacement au changement de mode. Validation : tests de modification, d'annulation, de sauvegarde et de changement de mode. Build éditeur, capture de fenêtre par handle.
 
 ## 3. Démo et documentation
 
