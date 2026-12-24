@@ -1,0 +1,519 @@
+using CasaEngine.Framework.Materials.Runtime;
+using CasaEngine.Framework.Physics;
+using CasaEngine.Framework.Rendering;
+using CasaEngine.Framework.Rendering.Captures;
+using CasaEngine.Framework.Rendering.Environment;
+using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Framework.Scene.Entities;
+using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Scene.World;
+using CasaEngine.Framework.Scripting;
+using CasaEngine.Tests.UI.Backend;
+using CasaEngine.Tests.Video;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Graphics.PackedVector;
+using Xunit;
+
+namespace CasaEngine.Tests.Rendering.Captures;
+
+/// <summary>
+/// The capture of chosen entities by an orthographic camera (ADR-0413), down to its pixels. The camera looks down from y = 10 on a
+/// ground of flat quads: one pixel is one unit unless the test says otherwise, x goes right and -z goes to the top of the image.
+/// </summary>
+[Collection(GpuDeviceCollection.Name)]
+public sealed class SceneCapturePassGpuTests
+{
+    private const int Size = 32;
+    private static readonly Quaternion LookDown = Quaternion.CreateFromAxisAngle(Vector3.UnitX, -MathHelper.PiOver2);
+
+    [GpuFact]
+    public void TheCameraFramesItsRectangle_WithTheTopTowardsMinusZ()
+    {
+        Run(rig =>
+        {
+            Entity ground = rig.Add("Ground", Color.Lime, new Vector3(110f, 0f, 45f), side: 4f);
+            var camera = new SceneCaptureCamera(new Vector3(100f, 10f, 50f), LookDown, 40f, 20f, 0.1f, 50f);
+            var description = new SceneCaptureDescription(rig.World, [ground], in camera, 64, 32, Color.Blue);
+
+            Color[] pixels = rig.CaptureColor(description);
+
+            // 10 units right of a 40 unit wide frame, 5 units up in a 20 unit high one: three quarters across, a quarter down.
+            Assert.Equal(Color.Lime, pixels[8 * 64 + 48]);
+            Assert.Equal(Color.Blue, pixels[8 * 64 + 16]);
+            Assert.Equal(Color.Blue, pixels[24 * 64 + 48]);
+            int drawn = pixels.Count(pixel => pixel == Color.Lime);
+            Assert.InRange(drawn, 36, 49);
+        });
+    }
+
+    [GpuFact]
+    public void WithoutRotation_TheCameraLooksTowardsMinusZ_WithTheTopUp()
+    {
+        Run(rig =>
+        {
+            Entity wall = rig.Add("Wall", Color.Lime, new Vector3(8f, 8f, 0f), side: 4f, orientation: Quaternion.Identity);
+            var camera = new SceneCaptureCamera(new Vector3(0f, 0f, 10f), Quaternion.Identity, Size, Size, 0.1f, 50f);
+
+            Color[] pixels = rig.CaptureColor(new SceneCaptureDescription(rig.World, [wall], in camera, Size, Size, Color.Black));
+
+            Assert.Equal(Color.Lime, At(pixels, 8f, -8f));
+            Assert.Equal(Color.Black, At(pixels, 8f, 8f));
+            Assert.Equal(Color.Black, At(pixels, -8f, -8f));
+        });
+    }
+
+    [GpuFact]
+    public void OnlyTheNamedEntitiesAreDrawn_HiddenOrNot_AndTheirDescendantsKeepTheirVisibility()
+    {
+        Run(rig =>
+        {
+            var parent = new Entity { Name = "Set", RootComponent = new StaticModelSubMeshComponent() };
+            Entity ground = rig.Create("Ground", Color.Lime, new Vector3(-12f, 0f, 0f));
+
+            // The children lie flat with the ground they are attached to.
+            Entity shownChild = rig.Create("Shown child", Color.Red, new Vector3(6f, 0f, 0f), orientation: Quaternion.Identity);
+            Entity hiddenChild = rig.Create("Hidden child", Color.Yellow, new Vector3(12f, 0f, 0f), orientation: Quaternion.Identity);
+            Entity underHidden = rig.Create("Under hidden", Color.Yellow, new Vector3(6f, 0f, 0f), orientation: Quaternion.Identity);
+            parent.AddChild(ground);
+            ground.AddChild(shownChild);
+            ground.AddChild(hiddenChild);
+            hiddenChild.AddChild(underHidden);
+            rig.Scene.Harness.AddToWorld(parent);
+            Entity other = rig.Add("Other", Color.White, new Vector3(0f, 1f, 12f));
+            hiddenChild.IsVisible = false;
+
+            Color[] visible = rig.CaptureColor(rig.TopDown(ground));
+            ground.IsVisible = false;
+            Color[] hidden = rig.CaptureColor(rig.TopDown(ground));
+            ground.IsVisible = true;
+            parent.IsVisible = false;
+            Color[] underHiddenParent = rig.CaptureColor(rig.TopDown(ground));
+
+            Assert.Equal(Color.Lime, At(visible, -12f, 0f));
+            Assert.Contains(Color.Red, visible);
+            Assert.DoesNotContain(Color.Yellow, visible);
+            Assert.DoesNotContain(Color.White, visible);
+            Assert.Equal(visible, hidden);
+            Assert.Equal(visible, underHiddenParent);
+            Assert.False(parent.IsVisible);
+            Assert.True(other.IsVisible);
+
+            // Named itself, the hidden child is drawn with its own descendants, whatever the order of the names.
+            Color[] named = rig.CaptureColor(rig.TopDown(ground, hiddenChild));
+            Assert.Contains(Color.Yellow, named);
+            Assert.Equal(named, rig.CaptureColor(rig.TopDown(hiddenChild, ground)));
+        });
+    }
+
+    [GpuFact]
+    public void AnInactiveEntityIsNotDrawn_AndAnEntityNamedTwiceIsDrawnOnce()
+    {
+        Run(rig =>
+        {
+            var half = new UnlitTextureMaterial
+            {
+                Tint = Color.White, Alpha = 0.5f, Queue = RenderQueue.Transparent, IsTransparent = true,
+                BlendState = BlendState.NonPremultiplied, RasterizerState = RasterizerState.CullNone,
+            };
+            Entity parent = rig.Create("Parent", Color.Lime, new Vector3(-10f, 0f, 0f));
+            Entity glass = rig.Create("Glass", half, new Vector3(20f, 0f, 0f), orientation: Quaternion.Identity);
+            parent.AddChild(glass);
+            rig.Scene.Harness.AddToWorld(parent);
+
+            Color[] once = rig.CaptureColor(rig.TopDown(parent));
+            Color blended = At(once, 10f, 0f);
+            Assert.InRange(blended.R, 120, 135);
+
+            Assert.Equal(once, rig.CaptureColor(rig.TopDown(parent, parent)));
+            Assert.Equal(once, rig.CaptureColor(rig.TopDown(parent, glass)));
+            Assert.Equal(once, rig.CaptureColor(rig.TopDown(glass, parent)));
+
+            glass.IsEnabled = false;
+            Color[] withoutGlass = rig.CaptureColor(rig.TopDown(parent, glass));
+            Assert.Equal(Color.Black, At(withoutGlass, 10f, 0f));
+            Assert.Equal(Color.Lime, At(withoutGlass, -10f, 0f));
+
+            parent.IsEnabled = false;
+            Assert.All(rig.CaptureColor(rig.TopDown(parent)), pixel => Assert.Equal(Color.Black, pixel));
+        });
+    }
+
+    [GpuFact]
+    public void TheEffectsOfTheView_AreNotInTheImage()
+    {
+        Run(rig =>
+        {
+            Entity ground = rig.Add("Ground", rig.Lit(Color.Lime), new Vector3(0f, 0f, 0f), side: 20f);
+            Entity roof = rig.Add("Roof", rig.Lit(Color.Red), new Vector3(0f, 4f, 0f));
+            rig.AddSun();
+            WorldEnvironmentSettings settings = rig.World.EnvironmentSettings;
+            settings.AmbientColor = new Vector3(0.4f);
+            settings.MarkDirty();
+            Color[] plain = rig.CaptureColor(rig.TopDown(ground, roof));
+
+            settings.Fog.Mode = FogMode.Linear;
+            settings.Fog.Color = new Vector3(1f, 0f, 1f);
+            settings.Fog.Start = 0f;
+            settings.Fog.End = 1f;
+            settings.DepthWarp.Enabled = true;
+            settings.DepthWarp.Strength = 0.05f;
+            settings.Shadows.Enabled = true;
+            settings.BackgroundMode = EnvironmentBackgroundMode.SolidColor;
+            settings.BackgroundColor = Color.Orange;
+            settings.MarkDirty();
+            ResolvedEnvironmentSettings resolved = EnvironmentResolver.Resolve(rig.View);
+            Assert.Equal(FogMode.Linear, resolved.FogMode);
+            Assert.True(resolved.DepthWarpEnabled);
+
+            Assert.Equal(Color.Black, At(plain, 14f, 14f));
+            Assert.NotEqual(Color.Black, At(plain, 8f, 8f));
+            Assert.Equal(plain, rig.CaptureColor(rig.TopDown(ground, roof)));
+        });
+    }
+
+    [GpuFact]
+    public void TheSkyIsNotDrawn_EvenBehindABackgroundMesh()
+    {
+        Run(rig =>
+        {
+            using var cube = new TextureCube(rig.Scene.Device, 1, false, SurfaceFormat.Color);
+            foreach (CubeMapFace face in Enum.GetValues<CubeMapFace>())
+            {
+                cube.SetData(face, new[] { Color.Magenta });
+            }
+
+            WorldEnvironmentSettings settings = rig.World.EnvironmentSettings;
+            settings.BackgroundMode = EnvironmentBackgroundMode.Environment;
+            settings.BackgroundCubemap = cube;
+            settings.MarkDirty();
+            Entity ground = rig.Add("Ground", Color.Lime, new Vector3(-8f, 0f, 0f));
+            var probe = new SubmittingComponent
+            {
+                OnDraw = () => rig.Scene.Static.AddMesh(
+                    rig.Scene.Quad(4f, Color.Red), Matrix.CreateFromQuaternion(LookDown) * Matrix.CreateTranslation(8f, 0f, 0f),
+                    Matrix.Identity, null, null, null, false, false, null, MeshRenderLayer.Background, 0),
+            };
+            var backdrop = new Entity { Name = "Backdrop", RootComponent = probe };
+            rig.Scene.Harness.AddToWorld(backdrop);
+
+            Color[] pixels = rig.CaptureColor(rig.TopDown(ground));
+            Color[] withBackdrop = rig.CaptureColor(rig.TopDown(ground, backdrop));
+
+            Assert.Equal(Color.Black, At(pixels, 8f, 0f));
+            Assert.Equal(Color.Red, At(withBackdrop, 8f, 0f));
+            Assert.Equal(Color.Black, At(withBackdrop, 0f, 12f));
+            Assert.DoesNotContain(Color.Magenta, withBackdrop);
+        });
+    }
+
+    [GpuFact]
+    public void ACameraOccluder_DoesNotGiveWay()
+    {
+        Run(rig =>
+        {
+            Entity wall = rig.Create("Wall", Color.Lime, new Vector3(0f, 0f, -6f), side: 16f, orientation: Quaternion.Identity);
+            wall.AddComponent(new CameraOccluderComponent());
+            rig.World.AddEntityReferenceImmediate(new EntityReference { Entity = wall }, wall);
+            var player = new PerspectiveCameraComponent { FarPlane = 100f, NearPlane = 0.5f, FieldOfView = MathHelper.PiOver4 };
+            player.SetPositionAndTarget(Vector3.Zero, new Vector3(0f, 0f, -12f));
+            player.OnScreenResized(Size, Size);
+            var playerView = new RenderView(rig.World, player, null);
+            RenderFrame playerFrame = RenderFrameFactory.From(player, new Rectangle(0, 0, Size, Size));
+            rig.World.RuntimeSystems.CameraOccluders.BeginFrame(1f / 60f);
+            rig.Scene.BindTarget(Color.Black);
+            DefaultViewPipeline.Instance.RenderScene(rig.Scene.Device, playerView, in playerFrame, [rig.Scene.Static]);
+            Assert.Equal(1, playerView.RenderStats.CameraOccludedItems);
+            Assert.Equal(Color.Black, CaptureTestScene.At(rig.Scene.ReadTarget(), 0f, 0f));
+
+            var camera = new SceneCaptureCamera(Vector3.Zero, Quaternion.Identity, Size, Size, 0.1f, 50f);
+            Color[] pixels = rig.CaptureColor(new SceneCaptureDescription(rig.World, [wall], in camera, Size, Size, Color.Black));
+
+            Assert.Equal(Color.Lime, At(pixels, 0f, 0f));
+        });
+    }
+
+    [GpuFact]
+    public void TheImageIsOpaque_WhateverTheAlphaOfItsMaterials()
+    {
+        Run(rig =>
+        {
+            rig.World.EnvironmentSettings.AmbientColor = Vector3.One;
+            rig.World.EnvironmentSettings.MarkDirty();
+            LitDiffuseMaterial opaque = rig.Lit(new Color(200, 100, 50, 255));
+            LitDiffuseMaterial halfAlpha = rig.Lit(new Color(200, 100, 50, 128));
+            var decal = new UnlitTextureMaterial
+            {
+                Tint = Color.Blue, Alpha = 0.5f, Queue = RenderQueue.Transparent, IsTransparent = true,
+                BlendState = BlendState.NonPremultiplied, RasterizerState = RasterizerState.CullNone,
+            };
+            Entity solidGround = rig.Add("Solid ground", opaque, Vector3.Zero, side: 20f);
+            Entity ground = rig.Add("Ground", halfAlpha, Vector3.Zero, side: 20f);
+            Entity mark = rig.Add("Decal", decal, new Vector3(4f, 0.1f, 4f));
+
+            Color[] expected = rig.CaptureColor(rig.TopDown(solidGround, mark));
+            Color[] pixels = rig.CaptureColor(rig.TopDown(ground, mark));
+
+            Assert.All(pixels, pixel => Assert.Equal(255, pixel.A));
+            Assert.Equal(expected, pixels);
+            Color groundPixel = At(pixels, -6f, -6f);
+            Assert.True(groundPixel.R > groundPixel.G && groundPixel.G > groundPixel.B && groundPixel.B > 0);
+            Assert.True(At(pixels, 4f, 4f).B > groundPixel.B + 60);
+        });
+    }
+
+    [GpuFact]
+    public void ALinearCapture_HoldsLinearLight_AboveOneToo()
+    {
+        Run(rig =>
+        {
+            WorldEnvironmentSettings settings = rig.World.EnvironmentSettings;
+            settings.AmbientColor = Vector3.One;
+            settings.AmbientIntensity = 4f;
+            settings.MarkDirty();
+            var tint = new Color(200, 100, 50);
+            var background = new Color(30, 60, 90);
+            Entity unlit = rig.Add("Unlit", tint, new Vector3(-8f, 0f, 0f));
+            Entity lit = rig.Add("Lit", rig.Lit(Color.White), new Vector3(8f, 0f, 0f));
+            SceneCaptureDescription description = rig.TopDown(background, unlit, lit);
+
+            Vector4[] linear = rig.CaptureLinear(description);
+            Color[] display = rig.CaptureColor(description);
+
+            AssertClose(ColorSpace.Decode(tint), At(linear, -8f, 0f));
+            AssertClose(ColorSpace.Decode(background), At(linear, 0f, 12f));
+            Assert.True(At(linear, 8f, 0f).X > 1.5f, $"the light above 1 was cut: {At(linear, 8f, 0f)}");
+            Assert.All(linear, pixel => Assert.Equal(1f, pixel.W));
+            Assert.Equal(tint, At(display, -8f, 0f));
+            Assert.Equal(background, At(display, 0f, 12f));
+        });
+    }
+
+    [GpuTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheDeviceTheWorldAndThePendingSubmissions_ComeBackAsTheyWere(bool fails)
+    {
+        Run(rig =>
+        {
+            GraphicsDevice device = rig.Scene.Device;
+            Entity ground = rig.Add("Ground", Color.Lime, Vector3.Zero);
+            bool throws = false;
+            RenderFrame? seen = null;
+            var probe = new SubmittingComponent
+            {
+                OnDraw = () =>
+                {
+                    seen = rig.World.CurrentRenderFrame;
+                    if (throws)
+                    {
+                        throw new InvalidOperationException("Broken component");
+                    }
+                },
+            };
+            var proxy = new CountingProxy();
+            var broken = new Entity { Name = "Probe", RootComponent = probe };
+            broken.SetGameplayProxy(proxy);
+            rig.Scene.Harness.AddToWorld(broken);
+            SceneCaptureDescription description = rig.TopDown(ground, broken);
+            RenderFrame viewFrame = CaptureTestScene.Frame();
+
+            rig.Scene.Static.AddMesh(rig.Scene.Quad(4f, Color.Red), Matrix.CreateTranslation(8f, 0f, 0f), Matrix.Identity);
+            rig.World.SetCurrentRenderFrame(viewFrame);
+            rig.Scene.BindTarget(Color.Black);
+            device.Viewport = new Viewport(1, 2, 20, 21);
+            device.ScissorRectangle = new Rectangle(3, 4, 5, 6);
+            device.BlendState = BlendState.Additive;
+            device.DepthStencilState = DepthStencilState.DepthRead;
+            device.RasterizerState = RasterizerState.CullClockwise;
+            device.SamplerStates[0] = SamplerState.AnisotropicWrap;
+            Texture bound = device.GetRenderTargets()[0].RenderTarget;
+
+            throws = fails;
+            using (RenderTarget2D target = rig.NewTarget(description, SurfaceFormat.Color))
+            {
+                if (fails)
+                {
+                    Assert.Throws<InvalidOperationException>(() => rig.Pass.Render(description, rig.View, target, false, null));
+                }
+                else
+                {
+                    rig.Pass.Render(description, rig.View, target, false, null);
+                }
+            }
+
+            Assert.Equal(new Vector3(0f, 10f, 0f), seen!.Value.CameraPosition);
+            Assert.Equal(viewFrame.CameraPosition, rig.World.CurrentRenderFrame!.Value.CameraPosition);
+            Assert.Equal(0, proxy.Draws);
+            Assert.Same(bound, Assert.Single(device.GetRenderTargets()).RenderTarget);
+            Assert.Equal(new Rectangle(1, 2, 20, 21), device.Viewport.Bounds);
+            Assert.Equal(new Rectangle(3, 4, 5, 6), device.ScissorRectangle);
+            Assert.Same(BlendState.Additive, device.BlendState);
+            Assert.Same(DepthStencilState.DepthRead, device.DepthStencilState);
+            Assert.Same(RasterizerState.CullClockwise, device.RasterizerState);
+            Assert.Same(SamplerState.AnisotropicWrap, device.SamplerStates[0]);
+
+            // The mesh the game submitted for the view is still there, and nothing of the capture is.
+            rig.World.SetCurrentRenderFrame(null);
+            rig.Scene.BindTarget(Color.Black);
+            rig.Scene.Static.Flush(in viewFrame);
+            Color[] viewPixels = rig.Scene.ReadTarget();
+            Assert.Equal(Color.Red, CaptureTestScene.At(viewPixels, 8f, 0f));
+            Assert.DoesNotContain(Color.Lime, viewPixels);
+
+            throws = false;
+            Assert.Equal(Color.Lime, At(rig.CaptureColor(description), 0f, 0f));
+        });
+    }
+
+    private static void Run(Action<Rig> test) => GpuDeviceHost.Instance.Invoke(() =>
+    {
+        using var rig = new Rig();
+        test(rig);
+    });
+
+    /// <summary>The pixel at (<paramref name="x"/>, <paramref name="z"/>) units from the centre of a top-down image of one pixel per unit.</summary>
+    private static T At<T>(T[] pixels, float x, float z)
+        => pixels[(Size / 2 + (int)MathF.Floor(z)) * Size + Size / 2 + (int)MathF.Floor(x)];
+
+    private static void AssertClose(Vector4 expected, Vector4 actual)
+        => Assert.True(Vector4.Distance(expected, actual) < 0.004f, $"expected {expected}, got {actual}");
+
+    private sealed class Rig : IDisposable
+    {
+        private readonly SpriteBatch _spriteBatch;
+
+        public Rig()
+        {
+            Scene = new CaptureTestScene();
+            _spriteBatch = new SpriteBatch(Scene.Device);
+            Pass = new SceneCapturePass(Scene.Device, [Scene.Static, Scene.Skinned, Scene.Sprites, Scene.Particles], _spriteBatch, Scene.Texture(Color.White));
+            View = new RenderView(World, null, null);
+        }
+
+        public CaptureTestScene Scene { get; }
+
+        public World World => Scene.World;
+
+        public SceneCapturePass Pass { get; }
+
+        public RenderView View { get; }
+
+        public Entity Create(string name, MaterialBase material, Vector3 position, float side = 4f, Quaternion? orientation = null)
+        {
+            var root = new StaticModelSubMeshComponent { ModelMesh = Scene.Quad(side, material) };
+            var entity = new Entity { Name = name, RootComponent = root };
+            root.LocalPosition = position;
+            root.LocalOrientation = orientation ?? LookDown;
+            return entity;
+        }
+
+        public Entity Create(string name, Color color, Vector3 position, float side = 4f, Quaternion? orientation = null)
+            => Create(name, new UnlitTextureMaterial { Tint = color, RasterizerState = RasterizerState.CullNone }, position, side, orientation);
+
+        public Entity Add(string name, MaterialBase material, Vector3 position, float side = 4f)
+        {
+            Entity entity = Create(name, material, position, side);
+            Scene.Harness.AddToWorld(entity);
+            return entity;
+        }
+
+        public Entity Add(string name, Color color, Vector3 position, float side = 4f, Quaternion? orientation = null)
+        {
+            Entity entity = Create(name, color, position, side, orientation);
+            Scene.Harness.AddToWorld(entity);
+            return entity;
+        }
+
+        public LitDiffuseMaterial Lit(Color texture)
+            => new() { BasColor = Scene.Texture(texture), AmbientColor = Vector3.One, SpecularColor = Vector3.Zero, RasterizerState = RasterizerState.CullNone };
+
+        public void AddSun()
+        {
+            var light = new LightComponent { CastShadows = true, LocalOrientation = LookDown };
+            var sun = new Entity { Name = "Sun", RootComponent = light };
+            World.AddEntityReferenceImmediate(new EntityReference { Entity = sun }, sun);
+        }
+
+        public SceneCaptureDescription TopDown(params Entity[] targets) => TopDown(Color.Black, targets);
+
+        public SceneCaptureDescription TopDown(Color background, params Entity[] targets)
+        {
+            var camera = new SceneCaptureCamera(new Vector3(0f, 10f, 0f), LookDown, Size, Size, 0.1f, 50f);
+            return new SceneCaptureDescription(World, targets, in camera, Size, Size, background);
+        }
+
+        public RenderTarget2D NewTarget(SceneCaptureDescription description, SurfaceFormat format)
+            => new(Scene.Device, description.PixelWidth, description.PixelHeight, false, format, DepthFormat.Depth24, 0, RenderTargetUsage.PreserveContents);
+
+        public Color[] CaptureColor(SceneCaptureDescription description)
+        {
+            using RenderTarget2D target = NewTarget(description, SurfaceFormat.Color);
+            Pass.Render(description, View, target, false, null);
+            return Scene.Read(target);
+        }
+
+        public Vector4[] CaptureLinear(SceneCaptureDescription description)
+        {
+            using RenderTarget2D target = NewTarget(description, SurfaceFormat.HalfVector4);
+            Pass.Render(description, View, target, true, null);
+            Scene.Device.SetRenderTarget(null);
+            var pixels = new HalfVector4[target.Width * target.Height];
+            target.GetData(pixels);
+            return pixels.Select(pixel => pixel.ToVector4()).ToArray();
+        }
+
+        public void Dispose()
+        {
+            World.SetCurrentRenderFrame(null);
+            _spriteBatch.Dispose();
+            Scene.Dispose();
+        }
+    }
+
+    private sealed class SubmittingComponent : PrimitiveComponent
+    {
+        public Action OnDraw { get; init; }
+
+        public override void Draw(float elapsedTime)
+        {
+            base.Draw(elapsedTime);
+            OnDraw();
+        }
+
+        public override SubmittingComponent Clone() => throw new NotSupportedException();
+    }
+
+    private sealed class CountingProxy : GameplayProxy
+    {
+        public int Draws { get; private set; }
+
+        public override void InitializeWithWorld(World world)
+        {
+        }
+
+        public override void Update(float elapsedTime)
+        {
+        }
+
+        public override void Draw() => Draws++;
+
+        public override void OnHit(Collision collision)
+        {
+        }
+
+        public override void OnHitEnded(Collision collision)
+        {
+        }
+
+        public override void OnBeginPlay(World world)
+        {
+        }
+
+        public override void OnEndPlay(World world)
+        {
+        }
+
+        public override IGameplayProxy Clone() => throw new NotSupportedException();
+    }
+}
