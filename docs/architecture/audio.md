@@ -34,7 +34,7 @@ The usage guide is [../engine/audio.md](../engine/audio.md); the mixer, the soun
 - `AudioService`, `MusicPlayer`, `StereoVoiceMixer` and the components use no MonoGame type. `AudioService` is documented as free of any MonoGame type, `Game` included, so that it can be tested without a device.
 - The software output calls the `openal` binary that MonoGame ships (`Output/OpenAl/OpenAlNative.cs`, `DllImport` with `Library = "openal"`). It does not use MonoGame's own audio objects.
 - NVorbis is used by `Decoding/OggDecoder.cs` only.
-- Dependents: `CasaEngine/Framework/Video/MdecVideoAsset.cs` (the video system) uses `MonoGameAudioBackend.MinStreamingSampleRate` for its frequency bounds, and the video player uses `AudioService.PlayStream`, `GetStreamPlayedFrames` and `TryGetPlayedFrames`; cutscene actions (`PlaySound`, `PlayMusic`, `StopMusic`, `FadeMusic`) call `AudioService` and `MusicPlayer`; the editor panels listed above.
+- Dependents: `CasaEngine/Framework/Video/MdecVideoAsset.cs` (the video system) uses `MonoGameAudioBackend.MinStreamingSampleRate` for its frequency bounds, and the video player uses `AudioService.PlayStream`, `GetStreamPlayedFrames` and `TryGetPlayedFrames`; cutscene actions (`PlaySound`, `StopSound`, `PlayMusic`, `StopMusic`, `FadeMusic`) call `AudioService` and `MusicPlayer`; the editor panels listed above.
 - Graph limits: the facts of this section come from reading the files and from `rg`, not from a CodeGraph query.
 - Backend capabilities are detected by a type test on the backend, not by a flag: `AudioService`'s constructor casts it to `IAudioBusBackend`, `IAudioMeteringBackend`, `IAudioVoiceModulationBackend` and `IAudioStreamPositionBackend`; `TryCreatePsxSpu` tests `IPsxSpuHost`; `PlayClipStereo` uses `IStereoVoiceBackend`. Three places test a concrete backend type instead. The `AudioService` constructor picks the streaming mode of `MusicPlayer` with `_backend is SoftwareAudioBackend or MonoGameAudioBackend`, so a third real backend would be read inline on the game thread; `AudioProfilerModel.ReadStats` casts to `SoftwareAudioBackend`; `MdecVideoAsset` reads a constant of the MonoGame backend. See [the review](../audits/retrodoc-review-audio.md) (D8).
 
@@ -42,7 +42,7 @@ The usage guide is [../engine/audio.md](../engine/audio.md); the mixer, the soun
 
 | Type (path under `CasaEngine/Framework/Audio/` unless noted) | Duty |
 |---|---|
-| `AudioService` | voice pool (`VoiceEntry`), ownership, bus routing, fades, priorities and voice stealing, exclusion groups, listener stack, spatial and Doppler modulation, game parameters, snapshots, SPU creation. Game thread only. |
+| `AudioService` | voice pool (`VoiceEntry`), ownership, bus routing, fades, priorities and voice stealing, exclusion groups, loop region of a resident sound, the three separate reasons a voice is paused (the service, a call to `Pause`, its owner), listener stack, spatial and Doppler modulation, game parameters, snapshots, SPU creation. Game thread only. |
 | `IAudioBackend` and the capability interfaces (`IAudioBusBackend`, `IAudioMeteringBackend`, `IStereoVoiceBackend`, `IAudioVoiceModulationBackend`, `IAudioStreamPositionBackend`, `IPsxSpuHost`) | the platform boundary. The base contract is 2D (volume, pan, pitch) and has no MonoGame type. |
 | `Backends/SoftwareAudioBackend` | voice table (`VoiceSlot`), commands to the mixer, event drain; owner of the `IAudioOutput` and of the SPU source. |
 | `Backends/MonoGameAudioBackend` | pre-allocated `SoundEffectInstance` slots, `DynamicSoundEffectInstance` for streams, 8000 to 48000 Hz for streams. |
@@ -239,5 +239,6 @@ Catalog entry (`AssetInfos.json`) → `AssetContentManager.Acquire<T>` → loade
 - [ADR-0061](../decisions/0061-author-decisions-for-the-audio-game-layer-mixer-asset-and-psx-module.md): author decisions for the game layer and the PSX module.
 - [ADR-0063](../decisions/0063-sound-variations-and-voice-priorities.md), [ADR-0064](../decisions/0064-listener-spatial-audio-doppler-and-game-parameters.md), [ADR-0067](../decisions/0067-a-project-mixer-asset-applied-to-the-live-mixer.md): variations and priorities, spatial audio, the mixer asset.
 - [ADR-0073](../decisions/0073-the-default-music-queue-is-24-buffers-deep.md), [ADR-0074](../decisions/0074-a-streamed-music-track-loops-back-to-its-loop-start-sample.md): music queue depth, loop start.
+- [ADR-0419](../decisions/0419-cutscenes-hold-named-sounds-and-resident-sounds-loop-a-region.md): the loop region of a resident sound, voices held in pause by their owner.
 - [ADR-0084](../decisions/0084-the-software-spu-follows-published-captures.md), [ADR-0263](../decisions/0263-the-reverb-output-resampling-has-a-gain-of-two.md): SPU accuracy and reverb gain.
 - [ADR-0133](../decisions/0133-the-openal-output-pulls-the-mix-with-a-small-device-buffer.md): the OpenAL output in callback mode.

@@ -277,6 +277,16 @@ Set `CASAENGINE_VFX_TRAIL_SAMPLE` to the absolute folder of `Projects/SkinnedAni
 - The same sample plays in **Visual effect asset demo** without the editor: set `CASAENGINE_VFX_TRAIL_SAMPLE` to the absolute sample folder and `CASAENGINE_VFX_SAMPLE_EFFECT=AnchorAxesHdr`. The effect plays on **AnchorPoseRig** running **Soldier_Run** at 15 steps per second, and the log gives the position and the scale of each element at each step. `CASAENGINE_EFFECT_DEMO_PAUSE_STEP` holds a step and `CASAENGINE_DEMO_COLOR_PIPELINE` (`Legacy` or `LinearHdr`) chooses the pipeline. `CASAENGINE_EFFECT_DEMO_CAMERA` (six numbers: eye x, y, z, then target x, y, z) frames the camera; it works for every sample of the demo.
 - Author acceptance is pending.
 
+### Effect element samples
+
+The effects below, of `Projects/SkinnedAnimationSample`, are written by one script, `Tools/generate-effect-element-samples.py`. Each plays in the editor preview with **AnchorPoseRig** as **Preview entity** and **Soldier_Run** as **Preview clip**, at 15 steps per second, and in **Visual effect asset demo**: set `CASAENGINE_VFX_TRAIL_SAMPLE` to the absolute sample folder and `CASAENGINE_VFX_SAMPLE_EFFECT` to the name of the effect; `CASAENGINE_EFFECT_DEMO_PAUSE_STEP` and `CASAENGINE_EFFECT_DEMO_CAMERA` work as for the sample above. Author acceptance is pending for all of them.
+
+- **BackgroundSky** ([ADR-0415](../decisions/0415-effect-meshes-draw-in-the-background-layer.md)), camera `0,1.2,-4,0,1.1,4`: a dusk sky fades in over the background of the view in 9 steps, then a tunnel of light opens in front of it from step 15 and turns; both stay behind the soldier and the ground, although the wall of the tunnel is nearer than they are. The tunnel fades out by step 54, the sky by step 57.
+- **TextureFlow** ([ADR-0414](../decisions/0414-effect-meshes-animate-their-texture-coordinates-and-take-a-run-time-texture.md)), camera `0,1.5,-3.6,0,1.1,0`: two panels beside the soldier whose arrows go up. On the panel at +X they move by the same distance at every step, 4/30 of a tile; on the panel at −X they start still and end twice as fast. Both have gone up by four tiles at the end.
+- **MorphShapes** ([ADR-0410](../decisions/0410-effect-meshes-play-morph-targets-read-from-gltf.md)), camera `0,2.2,-4.2,0,0.8,0`: at +X a disc is a star at step 6, held to step 12, a square at step 18, held to step 24, a clover at step 30, held to the end. Around the soldier a grid waves and loops every second without a jump. At −X a crystal stays whole for 12 steps, then its faces fly apart while they turn to a clear orange; the smaller one below, the same model, starts at step 9 and plays twice as fast.
+- **CameraFrame** ([ADR-0412](../decisions/0412-effect-elements-face-the-camera-or-sit-in-its-frame.md)), with one view, then with `CASAENGINE_EFFECT_DEMO_SPLIT=1`, which adds a second view whose camera is turned by 110 degrees: in each view the halos of the two hands are round, the one of the left hand turning in the plane of the image, and the green disc above the soldier stays upright. The bright edge of the veil touches the four sides of each view from step 9 to step 21. The emblem at the bottom turns without being skewed, and the blue sparks stay in front of the camera.
+- **AnchorPath** ([ADR-0411](../decisions/0411-effect-elements-travel-between-two-anchors.md)), camera `6.5,3,-2,0,1,-1.7`; the demo adds three posts, `$first`, `$second` and `$third`. A dart flies from the left hand to the first post in 18 steps: it points up at the start, level at the top of its arc, down at the arrival. A blue orb sways from the right hand to the second post at 3 m/s, without any sway at both ends, and stays there until step 39. An orange charge grows midway between the two hands, which run. From step 24 a green comet goes in a curve to the centre of the three posts and leaves its particles behind it. In the editor, the three posts are one entity: choose a **Preview end entity**.
+
 ### Catalogued dissolve
 
 Set `CASAENGINE_VFX_DISSOLVE_SAMPLE` to the absolute folder of `Projects/SkinnedAnimationSample` (or a copy) and launch **Visual effect asset demo** from `CasaEngine.Demos` ([ADR-0386](../decisions/0386-skinned-meshes-dissolve-with-a-glowing-edge.md)). It plays `Effects/SoldierDissolve.vfx` on three copies of `Entities/SoldierHierarchy.entity` in their bind pose, at 15 steps per second: on the left an opaque soldier, in the centre one in `alpha` at opacity 0.6, on the right one in `additive` with `nearest_layer`.
@@ -595,6 +605,81 @@ the high beam has a `camera_radius` of 0.1.
   crossed) and keeps its shadow. The low beam, beside the path, is never hidden. The key light casts shadows (they are on in
   this demo).
 
+## Render group tint
+
+Launch it with `CASAENGINE_START_DEMO="Render group tint"`, from `CasaEngine.Demos/`. The root entity of a scenery carries one
+`RenderGroupComponent` that names the group `scenery` ([render-groups.md](render-groups.md), ADR-0436). Under it: a textured
+ground, a lit pillar, a PBR sphere, an unlit box, a character of the background, and a lamp whose marker has no name. The
+character in front is not under the root. Space restarts the cutscene.
+
+- The cutscene, on a game clock of 60 steps per second: 1 s without tint, `TintGroup` to a night colour at 0.85 in 1 s, a hold
+  of 1 s, the colour alone to an ember in 1 s, a hold of 0.5 s, then a ramp of the amount to 1 that a ramp to 0 takes over after
+  0.5 s. The play starts again 1 s after its end.
+- `CASAENGINE_RENDER_GROUP_TINT_DEMO_TIME` (seconds, invariant culture) steps the cutscene to that time once and stays there, for
+  a capture with `CASAENGINE_CAPTURE_SCREENSHOT_PATH` and `CASAENGINE_CAPTURE_SCREENSHOT_DELAY_MS`.
+- Check: the ground, the three shapes and the character behind darken together while the checkerboard stays visible; the lamp and
+  the character in front never change; the PBR sphere keeps a highlight, coloured by the tint as far as the sphere is metallic; at 5 s the amount turns back without a jump; the
+  picture at the end is the one of the start.
+
+## Screen veils
+
+Launch it with `CASAENGINE_START_DEMO="Screen veils"`, from `CasaEngine.Demos/`. One effect of 6 s with three `screen_veil`
+elements ([visual-effects.md](visual-effects.md#screen-veil), ADR-0434) plays over a ground, a pillar, a character and a light
+panel of the interface. Space restarts the effect.
+
+- The night (alpha) comes from 0 to 1 s, is held at 0.65 until 5 s and leaves at 6 s. Three additive flashes start at 2, 2.3 and
+  2.6 s, one order above it. A red veil above the interface comes at 3.5 s and leaves at 4.5 s.
+- `CASAENGINE_SCREEN_VEILS_DEMO_TIME` (seconds, invariant culture) steps the effect to that time once and stays there, for a
+  capture with `CASAENGINE_CAPTURE_SCREENSHOT_PATH` and `CASAENGINE_CAPTURE_SCREENSHOT_DELAY_MS`.
+- Check: the night does not move during the flashes; the panel keeps its colours during both and turns red with the scene at
+  3.8 s; the picture after 6 s is the one of the start. The text at the top left is drawn by the demo over everything.
+
+## Entity transform track
+
+Launch it with `CASAENGINE_START_DEMO="Entity transform track"`, from `CasaEngine.Demos/`. One cutscene with the role `actor`
+plays on two characters, a small one that faces the camera and a big one (scale 1.4) that faces the right, each on its own game
+clock of 60 steps per second ([AnimateTransform](cutscene_commandes_sequentielles_async_coroutine.md#animatetransform-adr-0437),
+ADR-0437). Space restarts it.
+
+- From 0.5 s to 1.5 s a somersault: up with `decelerate`, down with `accelerate`, one turn about the side axis. The play parameter
+  `height` is 2.2 m for the small character and 3 m for the big one. Then a squash of 0.8 s with one value per axis, a hold of
+  0.4 s, and from 2.7 s a lunge of 1.5 m that is held until 3.7 s and given back at once (`at_end: restore`). The play starts again
+  1 s after its end.
+- `CASAENGINE_ENTITY_TRANSFORM_TRACK_DEMO_TIME` (seconds, invariant culture) steps the cutscene to that time once and stays there,
+  for a capture with `CASAENGINE_CAPTURE_SCREENSHOT_PATH` and `CASAENGINE_CAPTURE_SCREENSHOT_DELAY_MS`.
+- Check: at 1 s both characters are upside down at their highest, the big one higher; at 1.7 s both are flat and wide; at 3.2 s the
+  small one is nearer to the camera and the big one further to the right; at 4 s both are exactly where they started.
+
+## Camera shake
+
+Launch it with `CASAENGINE_START_DEMO="Camera shake"`, from `CasaEngine.Demos/`. A character walks to the right and a `CameraShot`
+follows it, on a director of 30 steps per second drawn on a render clock. Space restarts it
+([CameraShake](cutscene_commandes_sequentielles_async_coroutine.md#camerashake-adr-0417), ADR-0417).
+
+- From 1 s an impact of 0.9 s that dies out; from 2.5 s a tremor of 3 s that grows then fades, with a cut of the camera at 4 s; from
+  6 s a regular vertical swing of 1.5 s. The overlay names the shake and shows the position of the camera next to the eye of the view:
+  the first one never holds the shake.
+- The key of the second control starts a shake from the game (`CameraShakeSystem.Start`) at any time; it adds up with the others.
+- `CASAENGINE_CAMERA_SHAKE_DEMO_TIME` (seconds, invariant culture) steps the cutscene to that time once and stays there, for a
+  capture with `CASAENGINE_CAPTURE_SCREENSHOT_PATH` and `CASAENGINE_CAPTURE_SCREENSHOT_DELAY_MS`.
+- Check: between two shakes the two lines of the overlay are equal and the picture is still; the framing keeps following the
+  character during a shake.
+
+## World-attached UI demo
+
+Launch it with `CASAENGINE_START_DEMO="World-attached UI demo"`, from `CasaEngine.Demos/`. Two views side by side show the same
+world: the camera of the left view turns round the scene, the one of the right view does not move. Each view has its own screen
+(`Content/Screens/world-attached-ui.uiscreen`, ADR-0435, [ui-screens.md](ui-screens.md#elements-attached-to-the-world)). There
+is nothing to press.
+
+- "Fixed point" stays on the top of the post in both views.
+- "Moving entity" follows the orange box. The box goes round for 6 s, is out of the world for 1.5 s, then a new one comes: the
+  label is hidden while there is none. When the box goes out of a view by a side, the label stops 60 pixels from that side.
+- "Bone" follows the right hand of the character (`R_Hand`), 24 pixels to its right.
+- Every 0.5 s a text starts from the place of the box and rises 60 pixels in 1.2 s. It stays over that place of the world while
+  it rises: in the left view it moves with the ground. Three texts are used in turn.
+- No label changes size with the distance, trembles, or is late on its target.
+
 ## Static shadow validation demo
 
 Directional shadows on static meshes, in three columns (normal cast and receive, receiving off, casting off). Its measurement
@@ -629,3 +714,25 @@ contrasted and pulled towards red. The settings have no effect in `Legacy`.
 ## Verification note (2026-12-23)
 
 Corrected against the code on this date, at `f041715a5`: the place of `log.txt` (the current folder of the launch: `DemosGame.Initialize` adds `new FileLogger("log.txt")`; seen by running the demos from a copy of their output folder), the folder to start from, and the difference between the gestures demo and the manual clock demo (`CutsceneGesturesDemo.CreateAsset`, `CutsceneManualClockDemo.CreateAsset`). The dated measurements of this page (pixel values, step counts, capture dates) were not measured again, and the keys of the other demos were not read again here.
+
+## Particle modules demo
+
+Launch it with `CASAENGINE_START_DEMO="Particle modules"`, from `CasaEngine.Demos/`. Each state shows one module of the particle
+emitters, with effects built in code; Space or A goes to the next state. `CASAENGINE_PARTICLE_MODULES_STATE=<number>` starts it
+in one state, for a capture.
+
+- **State 1, subtractive blend (ADR-0438).** Check: on the light background, the round quads on the left and the boxes on the
+  right darken what is behind them with a bluish tint, more where several overlap, and fade to nothing at the end of their life.
+- **State 2, forces that accelerate (ADR-0439).** Check: on the left the orange sparks appear at rest on a sphere and rush faster
+  and faster into its centre; on the right the blue sparks rise and whirl faster and faster around a vertical axis.
+- **State 3, forces that move (ADR-0439).** Check: on the left the tilted yellow ring turns without changing its size; in the middle
+  the violet shell closes on its centre, slowly then fast, and stays there; on the right the green spiral rises, opens, then closes.
+- **State 4, mesh rotation (ADR-0408).** Check: on the left the slabs tumble in the air, turn slower after each bounce and lie
+  still at the end; in the middle each dart points where it goes, up then down along the arc, while it spins around its length; on
+  the right the blue rings stay parallel to the screen, turn on themselves, slow down and fade as they grow. The three models
+  (`Debris`, `Dart`, `Halo`) were written for this repository by a script, with their shading in the vertex colours.
+- **State 5, stretched billboards (ADR-0409).** Check: on the left the drops of rain are thin lines along their fall, slightly
+  slanted; on the right the lines rush to one point, each along its way, bright at the front and fading at the back.
+- **State 6, ribbons (ADR-0409).** Check: on the left each comet has a ribbon that starts on it, narrows and goes from white to a
+  dark red, bends at a bounce, and runs out where a comet disappears; on the right a blue band stays vertical as it turns around
+  a circle, and gets lower towards its tail.

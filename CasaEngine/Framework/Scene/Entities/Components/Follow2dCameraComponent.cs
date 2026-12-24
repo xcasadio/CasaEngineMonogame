@@ -82,7 +82,7 @@ public class Follow2dCameraComponent : EntityComponent
             return;
         }
 
-        Vector3 targetPosition = targetRoot.WorldMatrixNoScale.Translation;
+        Vector3 targetPosition = targetRoot.Position;
         Vector3 position = camera.LocalPosition;
         Vector3 followed = position;
 

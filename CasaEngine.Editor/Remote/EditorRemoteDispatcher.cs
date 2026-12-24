@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using CasaEngine.Core.Logging;
+using CasaEngine.Editor.History;
 using CasaEngine.Editor.Remote.Protocol;
 
 namespace CasaEngine.Editor.Remote;
@@ -136,6 +137,12 @@ internal sealed class EditorRemoteDispatcher
             return;
         }
 
+        // Before the command reads anything: it must not see the provisional pose of a drag (ADR-0441). Undo and redo apply
+        // the rule of the history themselves: they cancel the edit and do nothing else.
+        IEditorPointerGesture gesture = !command.ReadOnly && command.Name is not ("history.undo" or "history.redo")
+            ? EditorHistoryService.Current.SuspendPointerGesture()
+            : null;
+
         try
         {
             command.Handler(call);
@@ -144,6 +151,9 @@ internal sealed class EditorRemoteDispatcher
         {
             FailWith(call, ex);
         }
+
+        // A refused command changed nothing: the drag goes on.
+        EditorHistoryService.Current.SettlePointerGesture(gesture, resume: call.IsCompleted && call.Completion.Result.Error != null);
 
         if (call.IsCompleted)
         {

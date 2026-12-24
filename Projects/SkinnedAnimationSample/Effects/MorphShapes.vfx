@@ -1,0 +1,110 @@
+{
+  "id": "6fed81b2-f9df-527d-b5e5-6c02483f84b4",
+  "name": "MorphShapes",
+  "type": "VisualEffectAsset",
+  "version": 12,
+  "schema_version": 12,
+  "duration_seconds": 3.0,
+  "elements": [
+    {
+      "type": "mesh",
+      "name": "Changing shape",
+      "model": "780ea556-b8e9-5b01-a75e-4338e74a0628",
+      "double_sided": true,
+      "rotation_degrees": {
+        "x": 0.0,
+        "y": 180.0,
+        "z": 0.0
+      },
+      "anchor": {
+        "target": "$actor",
+        "offset": {
+          "x": 1.1,
+          "y": 1.4,
+          "z": 0.0
+        }
+      },
+      "morph": {
+        "clip": "shapes"
+      }
+    },
+    {
+      "type": "mesh",
+      "name": "Waving grid",
+      "model": "c9eabaa9-714d-5986-b69e-23097e73dcf3",
+      "double_sided": true,
+      "anchor": {
+        "target": "$actor",
+        "offset": {
+          "x": 0.0,
+          "y": 0.3,
+          "z": 0.0
+        }
+      },
+      "morph": {
+        "clip": "wave",
+        "loop": true
+      },
+      "tracks": {
+        "scale": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": {
+                "x": 3.0,
+                "y": 2.0,
+                "z": 2.0
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "mesh",
+      "name": "Bursting crystal",
+      "model": "018243de-1579-5921-932f-9a67c2172119",
+      "double_sided": true,
+      "anchor": {
+        "target": "$actor",
+        "offset": {
+          "x": -1.1,
+          "y": 1.4,
+          "z": 0.0
+        }
+      },
+      "morph": {
+        "clip": "burst"
+      }
+    },
+    {
+      "type": "mesh",
+      "name": "Second crystal",
+      "start_seconds": 0.6,
+      "model": "018243de-1579-5921-932f-9a67c2172119",
+      "double_sided": true,
+      "anchor": {
+        "target": "$actor",
+        "offset": {
+          "x": -1.1,
+          "y": 0.6,
+          "z": 0.8
+        }
+      },
+      "morph": {
+        "clip": "burst",
+        "speed": 2.0
+      },
+      "tracks": {
+        "scale": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": 0.6
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

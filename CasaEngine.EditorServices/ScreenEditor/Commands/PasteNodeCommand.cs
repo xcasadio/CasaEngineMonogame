@@ -1,5 +1,6 @@
 using CasaEngine.EditorServices.ScreenEditor.DocumentModel;
 using CasaEngine.EditorServices.ScreenEditor.Naming;
+using CasaEngine.Framework.UI.MGUI;
 
 namespace CasaEngine.EditorServices.ScreenEditor.Commands;
 
@@ -13,16 +14,31 @@ public sealed class PasteNodeCommand : IUIScreenCommand
     private readonly UIScreenNode _nodeToInsert;
     private readonly DocumentNodeId? _targetSiblingId;
 
+    // The nodes of the inserted tree that get an attachment, found under their names before the paste renames them.
+    private readonly List<(UIScreenNode Node, UIScreenWorldAttachmentData Attachment)> _attachments = new();
+
     private UIScreenNode? _originalRoot;
     private UIScreenNode? _wrapper; // kept so a redo puts the same container back
 
-    public PasteNodeCommand(UIScreenDocument document, UIScreenNode nodeToInsert, DocumentNodeId? targetSiblingId)
+    /// <param name="document">The document that receives the node.</param>
+    /// <param name="nodeToInsert">The node to insert, not yet in a document.</param>
+    /// <param name="targetSiblingId">The node after which it goes, or null.</param>
+    /// <param name="attachments">The attachments to the world that the cut of the node removed, by the names it then had.</param>
+    public PasteNodeCommand(UIScreenDocument document, UIScreenNode nodeToInsert, DocumentNodeId? targetSiblingId,
+        IReadOnlyList<UIScreenWorldAttachmentData>? attachments = null)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(nodeToInsert);
         _document = document;
         _nodeToInsert = nodeToInsert;
         _targetSiblingId = targetSiblingId;
+        foreach (var attachment in attachments ?? [])
+        {
+            if (FindFirstNamed(nodeToInsert, attachment.Element) is { } node)
+            {
+                _attachments.Add((node, attachment.Clone()));
+            }
+        }
     }
 
     public string Description => "Paste node";
@@ -33,6 +49,7 @@ public sealed class PasteNodeCommand : IUIScreenCommand
     public void Execute()
     {
         var insertedNames = UIScreenNodeNames.AssignUniqueNames(_document, _nodeToInsert);
+        AddAttachments();
         var target = _targetSiblingId.HasValue ? _document.FindNode(_targetSiblingId.Value) : null;
 
         if (target?.Parent is { } parent)
@@ -61,6 +78,11 @@ public sealed class PasteNodeCommand : IUIScreenCommand
 
     public void Undo()
     {
+        foreach (var (node, _) in _attachments)
+        {
+            _document.RestoreWorldAttachments(node.Name!, []);
+        }
+
         if (_originalRoot != null)
         {
             _document.SetRoot(_originalRoot);
@@ -79,6 +101,25 @@ public sealed class PasteNodeCommand : IUIScreenCommand
     // ─────────────────────────────────────────────────────────────────────
     //  Helpers
     // ─────────────────────────────────────────────────────────────────────
+
+    /// <summary>Gives the pasted nodes the attachments of the cut, under the names they have now.</summary>
+    private void AddAttachments()
+    {
+        if (_attachments.Count == 0)
+        {
+            return;
+        }
+
+        _document.SetWorldAttachments(_document.WorldAttachments.Concat(_attachments.Select(entry =>
+        {
+            var attachment = entry.Attachment.Clone();
+            attachment.Element = entry.Node.Name!;
+            return attachment;
+        })));
+    }
+
+    private static UIScreenNode? FindFirstNamed(UIScreenNode node, string name)
+        => node.Name == name ? node : node.Children.Select(child => FindFirstNamed(child, name)).FirstOrDefault(found => found != null);
 
     private static int IndexOf(UIScreenNode parent, UIScreenNode child)
     {

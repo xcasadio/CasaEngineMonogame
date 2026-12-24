@@ -1301,6 +1301,24 @@
       "asset_type": "texture"
     },
     {
+      "id": "6f0a3f52-1f0e-4a57-9c7d-2d0c6c1b7b01",
+      "name": "Debris",
+      "file_name": "EditorWorld\\Entities\\Debris.staticModel",
+      "asset_type": "staticmodel"
+    },
+    {
+      "id": "6f0a3f52-1f0e-4a57-9c7d-2d0c6c1b7b02",
+      "name": "Dart",
+      "file_name": "EditorWorld\\Entities\\Dart.staticModel",
+      "asset_type": "staticmodel"
+    },
+    {
+      "id": "6f0a3f52-1f0e-4a57-9c7d-2d0c6c1b7b03",
+      "name": "Halo",
+      "file_name": "EditorWorld\\Entities\\Halo.staticModel",
+      "asset_type": "staticmodel"
+    },
+    {
       "id": "6a220bb5-1903-4943-a7ff-297fc87f4201",
       "name": "Box",
       "file_name": "EditorWorld\\Entities\\Box.staticModel",
@@ -1329,6 +1347,12 @@
       "name": "PbrSample",
       "file_name": "Materials\\pbr-sample.material",
       "asset_type": "material"
+    },
+    {
+      "id": "5b0c1c6e-6f0a-4d5b-9b53-0d2f3a9e7c41",
+      "name": "world-attached-ui",
+      "file_name": "Screens\\world-attached-ui.uiscreen",
+      "asset_type": "uiscreen"
     }
   ]
 }

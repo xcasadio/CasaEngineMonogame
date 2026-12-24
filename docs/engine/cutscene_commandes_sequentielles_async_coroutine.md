@@ -3,7 +3,7 @@
 > **Status:** Partial
 > **Verified against:** `6ddade01d` (runtime); durations in seconds, the version 2 format, the upgrade of version 1 files and driven camera tracks in seconds (ADR-0392, ADR-0393) against `5a4351c74`; render-time camera tracks against `310f333eb`; the eye relative to the focus and the orbit of `CameraShot` (ADR-0387) against `a5ca1ae53`; the `WaitSignal` action against `e7625543e`
 > **Verification:** manual check missing
-> **Summary:** Data-driven cutscenes: a typed action tree in a `.cutscene` asset (version 2, durations in seconds; a version 1 file is upgraded on load), validated, then played by `CutsceneDirector` on the world coroutine manager. Lists the 35 actions (the camera shot and the visual effect included), their JSON, roles that bind one asset to different entities, demo worlds that bind them for the editor preview, play parameters, the `Event` action, the `WaitSignal` action that the game releases, the entity gestures (clip, turn, approach, step, return to the start pose, sound at an entity, show or hide an entity, fade it), extra directors, directors on a game-driven clock, failures, events and limits.
+> **Summary:** Data-driven cutscenes: a typed action tree in a `.cutscene` asset (version 2, durations in seconds; a version 1 file is upgraded on load), validated, then played by `CutsceneDirector` on the world coroutine manager. Lists the 39 actions (the camera shot and the visual effect included), their JSON, roles that bind one asset to different entities, demo worlds that bind them for the editor preview, play parameters, the `Event` action, the `WaitSignal` action that the game releases, the entity gestures (clip, turn, approach, step, return to the start pose, sound at an entity, show or hide an entity, fade it), extra directors, directors on a game-driven clock, failures, events and limits.
 > **Code:** `CasaEngine/Framework/Scene/World/DemoWorldFlag.cs`, `CasaEngine/Framework/Scene/Entities/Components/CutsceneBindingComponent.cs`, `CasaEngine/Framework/Cutscenes/` (`CutsceneDirector`, `CutsceneAsset`, `CutsceneActionData`, `CutsceneValidator`, `CutsceneRoles`, `CutscenePlayParameters`, `EventCutsceneActionData`, `WaitSignalCutsceneActionData`, `PlayClipCutsceneActionData`, `FaceEntityCutsceneActionData`, `MoveRelativeCutsceneActionData`, `MoveByCutsceneActionData`, `RestoreTransformCutsceneActionData`, `SetVisibleCutsceneActionData`, `FadeEntityCutsceneActionData`, `PlayEffectCutsceneActionData`), `CasaEngine/Framework/Effects/VisualEffectRuntime.cs`, `CutsceneAssetJsonSerializer`, `WorldRuntimeSystems`, `World`
 
 Not built, kept as design: a command-object model, gameplay commands (dialogue, camera, input lock, animation, quests), async/await runner, skip with `CompleteImmediately`, state restoration, a stable entity binding, a C# script builder. They are in [cutscene_commandes_sequentielles_async_coroutine-design-notes.md](cutscene_commandes_sequentielles_async_coroutine-design-notes.md). Decisions: [ADR-0020](../decisions/0020-cutscenes-v1-on-the-world-coroutine-manager.md) and the later cutscene ADRs quoted below, the entity gestures in [ADR-0303](../decisions/0303-cutscenes-drive-entity-gestures.md), the game-driven clock in [ADR-0304](../decisions/0304-cutscene-directors-may-run-on-a-clock-the-game-advances.md), its parallel branches in [ADR-0306](../decisions/0306-parallel-branches-start-on-the-step-of-a-game-driven-clock.md), the start time of a clip in [ADR-0305](../decisions/0305-cutscene-clips-may-start-at-a-given-time.md), the presence of an entity in [ADR-0346](../decisions/0346-a-cutscene-may-show-hide-and-fade-an-entity.md), the visual effects the `PlayEffect` action plays in [ADR-0351](../decisions/0351-visual-effect-assets.md) (format and live effects in [visual-effects.md](visual-effects.md)). The editor is described in [../editor/cutscene-editor.md](../editor/cutscene-editor.md). This page is the detailed reference of the actions and of the director; the entry point for a game is [cutscenes.md](cutscenes.md), and the internals are in [../architecture/cutscenes.md](../architecture/cutscenes.md).
@@ -62,7 +62,7 @@ Every duration of a cutscene is in seconds; no action counts frames. The version
 3. **Check the keys version 1 ignored.** `seconds` on a `WaitFrames`, `duration_seconds`, `r`, `g`, `b`, `sort_order` or a `mask` key on a `FadeScreenFrames` are dropped by the upgrade. If one of them was meant, write it on the version 2 action.
 4. **Endless waits.** A huge `WaitFrames` used to wait without end becomes a huge `Wait`; a `WaitSignal` says what it waits for.
 5. **Durations on a game-driven director.** Each duration is rounded up to a whole step (see "Durations: rounding and drift" in [Game-driven clock](#game-driven-clock-adr-0304-adr-0306)): choose multiples of 1 / rate, or place the actions with `At` in a `Parallel`.
-6. **Time scale and refused actions.** `Wait` counts the scaled time of the world (a time scale of 0 holds it); `FadeScreen` is refused on a game-driven director (see Refused actions).
+6. **Time scale and game-driven directors.** `Wait` counts the scaled time of the world (a time scale of 0 holds it); on a game-driven director `FadeScreen` is posed at the steps (see Screen fades) and some actions are refused (see Refused actions).
 7. **Camera tracks.** Run the editor command `camera_track.upgrade`, or write version 2: `time_seconds` = frame / rate, `duration_seconds` = (last frame + 1) / rate, tangents multiplied by the rate ([ADR-0393](../decisions/0393-camera-track-keys-are-seconds.md)). A track played on a video clock follows the video's time, whatever the video's frame rate.
 8. **Game code.** `ScreenEffectService.StartFadeFrames(n)` becomes `StartFade(…, n / rate, …)`; `CameraTrackAsset.TrySample` becomes `TrySampleAt`, `LastFrame` becomes `DurationSeconds`, `CameraTrackKey.Frame` becomes `TimeSeconds`, `FrameRateNumerator` and `FrameRateDenominator` become `DisplayFrameRate`; the frame action classes are gone.
 9. **Rewriting the files.** There is no bulk tool for `.cutscene` files: each loads upgraded, and the editor writes version 2 when the author saves it.
@@ -81,7 +81,8 @@ Names are in `CutsceneActionTypes`; each has a `<Name>CutsceneActionData` class.
 | `Parallel` | `actions` | until all end | each child starts as its own coroutine (owner = the director, name `Cutscene.Parallel[i]`), the parent waits for every handle in order; an empty list ends at once, with a warning |
 | `At` | `seconds`, `actions` | yes | see "At" below |
 | `Repeat` | `count`, `actions` | yes | see "Repeat" below |
-| `PlaySound` | `sound_asset_id`, `volume` (0..1, default 1), `bus_name` (default empty, keeps the asset bus), `entity` (optional), `bone` (optional), `follow` (false) | no | plays the `.sound` asset on the audio service, volume = asset volume times `volume`; the asset handle is acquired for the action only (ADR-0037). With `entity`, the sound starts at the position of that entity, or of its `bone`, and moves with it with `follow`: see "Entity gestures" |
+| `PlaySound` | `sound_asset_id`, `volume` (0..1, default 1), `bus_name` (default empty, keeps the asset bus), `entity` (optional), `bone` (optional), `follow` (false), `lifetime` (`World`), `name` (optional) | no | plays the `.sound` asset on the audio service, volume = asset volume times `volume`; the asset handle is acquired for the action only (ADR-0037). With `entity`, the sound starts at the position of that entity, or of its `bone`, and moves with it with `follow`: see "Entity gestures". With `name`, it is a held sound: see "Held sounds" |
+| `StopSound` | `name` (required), `fade_out_seconds` (0) | no | stops the held sounds of that name; see "Held sounds" |
 | `PlayMusic` | `sound_asset_id`, `fade_in_seconds`, `crossfade` (default true) | no | streams the track; with `crossfade` the previous tracks fade out over `fade_in_seconds` |
 | `StopMusic` | `fade_out_seconds` | no | `Music.StopAll(fade)` |
 | `FadeMusic` | `target_volume` (0..1), `duration_seconds` | yes | ramps the Music bus volume; a duration of 0 applies the target at once |
@@ -93,14 +94,17 @@ Names are in `CutsceneActionTypes`; each has a `<Name>CutsceneActionData` class.
 | `FaceEntity` | `entity`, `toward` (both required), `seconds` (0), `yaw_offset_degrees` (0) | yes, `seconds` | turns an entity about the vertical axis so that its front points at another entity |
 | `MoveRelative` | `entity`, `toward` (both required), `stop_distance` (0), `stop_distance_add` (optional parameter name), `seconds` (0), `keep_height` (true) | yes, `seconds` | moves an entity in a straight line toward another, up to a stop distance |
 | `MoveBy` | `entity` (required), `offset` {x,y,z} (zero), `seconds` (0), `turn_degrees` (0) | yes, `seconds` | moves an entity by an offset in its own frame, turning it about the vertical axis meanwhile |
+| `AnimateTransform` | `entity`, `tracks` (both required), `axes` (`entity`), `at_end` (`keep`) | yes, until the last key | animates the position, the rotation and the scale of an entity from keyed tracks; see "AnimateTransform" |
 | `RestoreTransform` | `entity` (a `$role`), `position` (true), `rotation` (true), `seconds` (0) | yes, `seconds` | returns an entity to the pose it had when the play started |
 | `SetVisible` | `entity`, `visible` (both required) | no | shows or hides an entity at once; see "Presence of an entity" |
 | `FadeEntity` | `entity`, `opacity` (both required), `seconds` (0), `blend` (`Alpha`), `layering` (`NearestLayer`) | yes, `seconds` | fades the skinned mesh of an entity to an opacity; see "Presence of an entity" |
+| `TintGroup` | `group` (required), `color`, `amount`, `seconds` (0), `interpolation` (`linear`) | yes, `seconds` | tints a render group of the world; see "TintGroup" |
 | `ChangeWorld` | `target` (world file name) | no | asks the game to load another world at the next update |
 | `ShowSprite`, `HideSprite`, `MoveSprite`, `TintSprite`, `Repeat`, `ExitOnInput` | see "Sprite, repeat and exit-on-input actions" | | |
 | `PlayVideoSprite`, `StartVideoSprite` | `entity` | see their sections | |
 | `PlayCameraTrack`, `StartCameraTrack` | `entity` (required), `track` (optional), `follow` and `bone` (`PlayCameraTrack` only, optional) | `PlayCameraTrack`, until the track ends | play a camera track; see "PlayCameraTrack and StartCameraTrack" |
 | `CameraShot` | `entity` (required), `eye`, `focus` (points, at least one), `wait` (true) | with `wait: true`, until the longest transition ends | aims a virtual camera: an eye and a focus point, each with its own transition; see "CameraShot" |
+| `CameraShake` | `entity`, `seconds`, `frequency` (all three required), `position_amplitude`, `rotation_amplitude_degrees`, `waveform` (`noise`), `seed` (0), `fade_in_seconds` (0), `half_life_seconds`, `fade_out_seconds` (0), `wait` (true) | with `wait: true`, until the end of the shake | shakes the view of a camera without moving it; see "CameraShake" |
 | `PlayEffect` | `effect` (required, a `.vfx` asset), `entity`, `bone`, `offset`, `follow` (true), `wait` (true) | with `wait: true`, until the effect ends | plays a visual effect at an anchor; see "PlayEffect" |
 
 `OpenScreen`, `PlayVideo`, `ChangeWorld` and `ExitOnInput` address the running game: without a running game (`World.Game` null) the play fails, and the effect host (below) can refuse them. Their details are in [data-driven-screens.md](data-driven-screens.md#timed-screens-from-a-cutscene). Under external view management (the editor) `OpenScreen` and `PlayVideo` open nothing and end at once. The `from` and `to` colours of the explicit `FadeScreen` use the array form described under "Fields".
@@ -115,7 +119,7 @@ Same fields as `MoveTo`, but the entity is driven through the navigation stack. 
 
 ### Validation
 
-`CutsceneValidator.Validate` returns messages with a path (`root_action.actions[2]`) and a severity (`Error`, `Warning`). It refuses: a missing `root_action`; unknown action types; a negative `Wait.seconds`, `stopping_distance` or `timeout_seconds` (`MoveTo`, `NavigateTo`), `PlayMusic.fade_in_seconds`, `StopMusic.fade_out_seconds`, `FadeMusic.duration_seconds`, `FadeScreen.duration_seconds`, `At.seconds`; `MoveTo` or `NavigateTo` without `entity`; `PlaySound` or `PlayMusic` with an empty `sound_asset_id`; `PlaySound.volume` or `FadeMusic.target_volume` outside 0..1; `PlaySound.bone` or `PlaySound.follow` without `entity`; a missing `target` for `OpenScreen`, `PlayVideo`, `ChangeWorld`; and the field rules of the sprite, repeat and exit actions below. With roles (below), it also refuses an `Event` without `name`, an empty, duplicated or non-identifier role name, and an `entity` of the form `$name` whose role the asset does not declare. The rules of the entity gestures are in "Entity gestures". Empty `Sequence`, `Parallel`, `Repeat` and `At` are warnings. `WaitFrames` and `FadeScreenFrames`, removed by [ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md), are unknown types in version 2: the error names the replacement in seconds, `frames / rate`, and the version 1 upgrade. A `frames_per_second` key in version 2, or one that is not a finite number above 0 in version 1, is an error, and so is a frame action that the version 1 upgrade could not convert (see "Version 2 and the upgrade of version 1 files").
+`CutsceneValidator.Validate` returns messages with a path (`root_action.actions[2]`) and a severity (`Error`, `Warning`). It refuses: a missing `root_action`; unknown action types; a negative `Wait.seconds`, `stopping_distance` or `timeout_seconds` (`MoveTo`, `NavigateTo`), `PlayMusic.fade_in_seconds`, `StopMusic.fade_out_seconds`, `FadeMusic.duration_seconds`, `FadeScreen.duration_seconds`, `At.seconds`; `MoveTo` or `NavigateTo` without `entity`; `PlaySound` or `PlayMusic` with an empty `sound_asset_id`; `PlaySound.volume` or `FadeMusic.target_volume` outside 0..1; `PlaySound.bone` or `PlaySound.follow` without `entity`; a blank `PlaySound.name`, or a `name` with the `Game` lifetime; a `StopSound` without `name`, with a `name` that no `PlaySound` of the file gives, or with a `fade_out_seconds` that is negative or not finite; a missing `target` for `OpenScreen`, `PlayVideo`, `ChangeWorld`; and the field rules of the sprite, repeat and exit actions below. With roles (below), it also refuses an `Event` without `name`, an empty, duplicated or non-identifier role name, and an `entity` of the form `$name` whose role the asset does not declare. The rules of the entity gestures are in "Entity gestures". Empty `Sequence`, `Parallel`, `Repeat` and `At` are warnings, and so is a named `PlaySound` in a `Repeat` of more than one lap that holds no `StopSound` of that name. `WaitFrames` and `FadeScreenFrames`, removed by [ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md), are unknown types in version 2: the error names the replacement in seconds, `frames / rate`, and the version 1 upgrade. A `frames_per_second` key in version 2, or one that is not a finite number above 0 in version 1, is an error, and so is a frame action that the version 1 upgrade could not convert (see "Version 2 and the upgrade of version 1 files").
 
 ## CutsceneDirector
 
@@ -259,7 +263,8 @@ world.RuntimeSystems.ReleaseCutsceneDirector(director);
   - **P6, no video clock.** A `PlayCameraTrack` whose `CameraTrackComponent` has a `clock` (a video) fails when it starts on a director of steps, with a message that names the action, the entity and the reason: a video plays on its own time.
   - **P7, render interpolation.** Unchanged: the owner of the clock attaches the camera root (a director attaches the models it poses, never a camera). The start of a piece is a cut: when the camera root is on the clock of the director, its interpolation is reset at the step of the `Play`, after the first pose of the piece. The commit of the clock can be made right after the `Step()` calls, with no dependency on the update of the world.
   - **Limits.** The pose goes through `CameraTrackComponent.SetPose` and the sampling of `CameraTrackAsset`, the same as the world's director. The play is not previewed by the editor, which plays on the world's director. Demo: `CutsceneDrivenCameraDemo`.
-- **Refused actions (P4).** A play whose tree holds an action that follows the world's time is `Invalid` before anything starts, with one message per action, path and reason: `MoveTo`, `NavigateTo`, `FadeScreen`, `PlayVideo`, `PlayVideoSprite`, `StartVideoSprite`, `StartCameraTrack`, `MoveSprite`, `TintSprite`, `ExitOnInput`, and `PlayClip` with `fade_seconds` > 0. `StartCameraTrack` is refused because the track outlives the cutscene, so only the world's updates, not the steps of the director, would advance it (ADR-0352 P5); `PlayCameraTrack` is allowed (see "Camera tracks" below). `PlaySound`, `PlayMusic` and `StopMusic` only start something on a step and are allowed; `FadeMusic` follows the steps.
+- **Refused actions (P4).** A play whose tree holds an action that follows the world's time is `Invalid` before anything starts, with one message per action, path and reason: `MoveTo`, `NavigateTo`, `PlayVideo`, `PlayVideoSprite`, `StartVideoSprite`, `StartCameraTrack`, `MoveSprite`, `TintSprite`, `ExitOnInput`, and `PlayClip` with `fade_seconds` > 0. `StartCameraTrack` is refused because the track outlives the cutscene, so only the world's updates, not the steps of the director, would advance it (ADR-0352 P5); `PlayCameraTrack` is allowed (see "Camera tracks" below). `PlaySound`, `StopSound`, `PlayMusic` and `StopMusic` only start something on a step and are allowed; `FadeMusic` follows the steps; `FadeScreen` is evaluated at the steps (see "Screen fades" below).
+- **Screen fades (ADR-0434).** [ADR-0434](../decisions/0434-screen-fades-step-on-a-game-driven-clock-and-veils-are-independent.md). `FadeScreen`, in all its forms, starts no ramp of the screen effect service: the director poses the value of each step with `ScreenEffectService.PoseFade`. With F = `StepsFor(duration_seconds)`, step k of the action poses k / F of the way, step F the exact target, and the next action runs on step F + 1; a duration of 0 poses the target and the next action runs on the same step. These are the values the world's director draws: `from` itself is never drawn, and the target is reached one step before a gesture or an effect key of the same duration. Between two steps nothing moves. A play that ends before the last step poses the target at once. Without a screen effect service the action still lasts its steps. At the end the overlay stays active on its target; clearing it is left to the game. A flash in two fades, and the choice between `FadeScreen` and the `screen_veil` element of an effect: [screen-effects.md](screen-effects.md#503-on-a-game-driven-clock-adr-0434).
 - **Drawn interpolated (ADR-0350).** `director.RenderInterpolationClock = clock` (a `RenderInterpolationClock`; only a director on a game-driven clock takes one, a world director throws `InvalidOperationException`) draws the entities it poses between their two last steps. The root of an entity is attached to the clock before an action first writes its transform (the four gestures) or poses its clip, unless it is already on a clock, or carries a render projection that cannot follow it (a warning is logged once per play, the entity is drawn at its steps). The roots the director attached are detached at the first `Step()` after the end of a play that no other play follows, so that the last step is still drawn interpolated; at once when the clock is changed (the actions that start after attach to the new one) and when the world releases the director. Then they are drawn at their logic state. A posed clip gives its mesh the render time `start + k / rate × speed` (wrapped in the loop period, clamped to the duration otherwise), so the pose drawn at step k is key k; the state keeps `(k + 0.5) / rate × speed`, and events, signals and end steps do not change. A gesture of no duration on an entity of the director's clock is a placement: its transform is drawn at its new place without interpolating the jump (its clip keeps its render pose). The director does not commit the clock: the game commits it once per frame in which steps ran, after all the `Step()` calls of that frame, dated by the remainder of its accumulator; a frame without a step commits nothing:
 
 ```csharp
@@ -269,7 +274,7 @@ director.RenderInterpolationClock = clock;
 clock.Commit(accumulatorRemainderSeconds);
 ```
 - **Durations: rounding and drift.** On a game-driven director, each duration is rounded up to a whole step, action by action (P2 above; ADR-0392, D17). A `Sequence` of durations that are multiples of 1 / rate ends on the step of their sum; otherwise the rounding adds up: 600 `Wait`s of 0.1 s at 15 steps per second last 2 steps each, 80 s instead of 60 s. On the world's director, each `Wait` ends on the first update at which its deltas reach its duration, and what that update passes beyond it is not carried to the next action: a long chain of waits drifts by up to one update per wait, more with irregular deltas. To keep a long sequence on time, place its actions with `At` in a `Parallel`: every `At` counts from the start of the `Parallel`, so the rounding happens once per action and does not add up (on a game-driven director an `At` of N / rate seconds in a branch starts on step N).
-- **Differences with the world's director (D1).** The refused actions above, a camera track posed by the director at its steps (P1 to P4 of ADR-0352) instead of by the component at each update; a duration ends on a whole step by P2; a clip posed by the director stops on its last pose when the play ends, even a looping one.
+- **Differences with the world's director (D1).** The refused actions above, a camera track posed by the director at its steps (P1 to P4 of ADR-0352) instead of by the component at each update; a screen fade posed at the steps instead of ramped by the service; a duration ends on a whole step by P2; a clip posed by the director stops on its last pose when the play ends, even a looping one.
 - **Limits.** `FadeMusic` adds the step deltas in `float`: a long fade can end one step late. The editor preview plays on the world's director. Other systems (physics, particles, sprites) keep the world's time.
 
 
@@ -303,7 +308,7 @@ Five actions act on an entity: play a skeletal clip, turn toward another entity,
 
 ### Play parameters
 
-`CutsceneDirector.Play(asset, roles, parameters)` also takes named numbers, `IReadOnlyDictionary<string, float>`. Two fields read one: `MoveRelative.stop_distance_add`, whose value is added to `stop_distance` (the game computes it per play, for example from the size of the target), and `PlayClip.start_seconds_add`, whose value is added to `start_seconds` (for example a phase that shifts the idle loop of each actor, ADR-0305).
+`CutsceneDirector.Play(asset, roles, parameters)` also takes named numbers, `IReadOnlyDictionary<string, float>`. These fields read one: the `scale_by` of a track of `AnimateTransform`, whose value multiplies the track, `MoveRelative.stop_distance_add`, whose value is added to `stop_distance` (the game computes it per play, for example from the size of the target), and `PlayClip.start_seconds_add`, whose value is added to `start_seconds` (for example a phase that shifts the idle loop of each actor, ADR-0305).
 
 ```csharp
 director.Play(asset,
@@ -324,6 +329,37 @@ director.Play(asset,
 - A gesture that takes `seconds` follows the play clock (`PlayElapsedSeconds`) and writes the exact final value when it ends. Because that clock advances after the coroutines, a gesture lags `Wait` by one update (D5).
 - A gesture fails when it starts, naming the entity and the reason, if the entity has a dynamic physics body or a `CharacterControllerComponent`: those systems write the transform every update, and the engine has no rule to suspend them. A kinematic or static body is allowed. A gesture needs a root component: an entity without one fails the action. A play that is stopped leaves the entity where it is.
 - The calculations use the vertical axis of the world: `world.PhysicsWorld?.SpacePolicy?.Up`, else `Vector3.Up`.
+
+### AnimateTransform (ADR-0437)
+
+`AnimateTransform` animates the local transform of the root component of an entity from keyed tracks ([ADR-0437](../decisions/0437-cutscenes-animate-entity-transforms-from-keyed-tracks.md)): a jump, a spin of several turns about any axis, a squash, an entity that grows. `MoveBy` and `FaceEntity` stay the short form of a straight move and of a turn.
+
+| Field | Meaning | Default |
+|---|---|---|
+| `entity` | an entity name or a `$role` | required |
+| `tracks` | `position`, `rotation`, `scale`: one at least | required |
+| `axes` | the axes of the position offset: `entity` (those of the entity when the action starts, like `MoveBy`) or `parent` (those of its parent, of the world without one) | `entity` |
+| `at_end` | `keep`: the entity stays where the action, or the stop of the play, leaves it; `restore`: it gets its start pose back | `keep` |
+
+```json
+{ "type": "AnimateTransform", "entity": "$actor", "tracks": {
+    "position": { "scale_by": "height", "keys": [
+        { "t": 0, "v": { "x": 0, "y": 0, "z": 0 }, "interpolation": "decelerate" },
+        { "t": 0.4, "v": { "x": 0, "y": 1, "z": 0 }, "interpolation": "accelerate" },
+        { "t": 0.8, "v": { "x": 0, "y": 0, "z": 0 } } ] },
+    "rotation": { "keys": [ { "t": 0, "v": { "x": 0, "y": 0, "z": 0 } }, { "t": 0.8, "v": { "x": -360, "y": 0, "z": 0 } } ] },
+    "scale": { "keys": [ { "t": 0, "v": 0.5 }, { "t": 0.8, "v": 1 } ] } } }
+```
+
+- **Tracks.** They have the format of the tracks of a [`.vfx` effect](visual-effects.md): `keys` in seconds, `interpolation` for the track or for the segment a key opens, `scale_by` (a play parameter), `min` and `max`. The action lasts until the last key of its tracks. Without a key at 0, the value of the first key holds from the start.
+- **Relative values.** The start pose is the one the entity has when the action starts. `position` is an offset in metres; `rotation` is three angles in degrees applied in the axes of the entity (720 makes two turns); `scale` is a factor, one number or one per axis. An offset of 0, angles of 0 and a factor of 1 give the exact start pose.
+- **Only what has a track is written.** A `scale` track plays beside a `MoveBy` in a `Parallel`. Two actions that write the same property are not arbitrated: the last writer wins.
+- **Two `restore` that overlap.** Of several `AnimateTransform` of one play with `at_end: restore` on the same property, the last one to end gives back the pose the first one found, whatever the order in which they end; one that ends earlier leaves the property to those still running. A `keep` action, another gesture or another play is not part of it: the last writer wins.
+- **`restore`.** The last key is posed on its step and the start pose comes back on the next one, without a glide: the action ends there, one step later than with `keep`. A play that is stopped, replaced or fails gives the pose back at once, and only the properties that have a track. An entity that left the world is not touched. `RestoreTransform` is something else: it returns to the pose of the start of the play, without the scale.
+- **Clock.** Each step poses the value of its time, so the end is exact at any rate. On a director drawn on a render clock the entity is drawn interpolated; an action whose keys are all at 0 is a placement, drawn at its place at once. A `step` key inside a track glides over one step when it is drawn: chain two actions for a sharp cut.
+- **Refused.** At validation: no track, a track without a key, a negative time, a scale key that is not above 0 (it has no inverse transform; hide an entity with `SetVisible` or `FadeEntity`). When the action starts: an entity that is not in the world, has no root component, or is moved by a dynamic body or a character controller, and a play parameter that makes the scale 0 or less. The play fails and the pose does not change.
+- **Limits.** Collision shapes keep the size they were built with. A turn of more than 180 degrees in one step is drawn along the shortest path between the two steps; the logic stays exact.
+- **Demo.** `EntityTransformTrackDemo` ([demos-check-notes.md](demos-check-notes.md#entity-transform-track)).
 
 ### Presence of an entity (ADR-0346)
 
@@ -348,13 +384,38 @@ Two actions show, hide and fade an entity. Like the gestures, they name an entit
 - **Not arbitrated.** Two fades on the same entity are not arbitrated: the last writer wins, like the gestures. A fade does not hide the entity: at an opacity of 0 it is still drawn, invisibly; add a `SetVisible` to stop drawing it. The editor draws hidden entities in its world view; the preview of the game view hides them.
 - **Demo.** `CutsceneEntityPresenceDemo` ([demos-check-notes.md](demos-check-notes.md)).
 
+### TintGroup (ADR-0436)
+
+`TintGroup` brings the tint of a [render group](render-groups.md) of the world, for example its scenery, to a colour, an amount, or both ([ADR-0436](../decisions/0436-render-groups-carry-a-tint.md)).
+
+| Field | Meaning | Default |
+|---|---|---|
+| `group` | the name of the render group, compared exactly | required |
+| `color` | `[ red, green, blue ]`, a display colour, each component 0 or more; without it the colour stays | none |
+| `amount` | 0 (no effect) to 1 (`texel x colour`); without it the amount stays | none |
+| `seconds` | length of the ramp on the play clock; 0 applies the target at once | 0 |
+| `interpolation` | `linear`, `ease` (slow at both ends), `accelerate` (slow at the start) or `decelerate` (slow at the end) | `linear` |
+
+```json
+{ "type": "Sequence", "actions": [
+    { "type": "TintGroup", "group": "scenery", "color": [ 0, 0, 0 ], "amount": 0.8, "seconds": 0.5 },
+    { "type": "Wait", "seconds": 2 },
+    { "type": "TintGroup", "group": "scenery", "amount": 0, "seconds": 0.5 } ] }
+```
+
+- **One tint per group and per play.** An action starts from the value the play reached, so a new target in the middle of a ramp does not jump. It takes over only the properties it gives: a new colour does not stop a ramp of the amount.
+- **First action.** At the first action of a play on a group the amount starts at 0 and the colour takes its target at once; that action needs a `color`.
+- **End.** The tint leaves the group when the play ends, however it ends: nothing has to be undone.
+- **Refused at validation:** an empty `group`, neither `color` nor `amount`, a component below 0, an amount outside 0..1, a negative `seconds`. A group that no entity names gives one warning, and the play goes on.
+- **Demo.** `RenderGroupTintDemo` ([demos-check-notes.md](demos-check-notes.md#render-group-tint)).
+
 ### Limits of the entity gestures
 
 - **A clip keeps playing when the play stops (P2).** `Stop` and a replacing `Play` do not stop a clip that `PlayClip` started, like `MoveSprite` leaves its sprite: the pose it reached stays. A `wait: "end"` action never blocks a play: if another caller replaces the clip (another `PlayAnimation`, a `PlayClip`, `StopAnimation`, a graph, `PauseAnimation`, or a change of `AnimationPlaybackSpeed`), the action ends at the update where it sees it, and if the entity leaves the world it fails. The check reads `SkinnedMeshComponent.AnimationPlayGeneration`, which rises at each of those calls.
 - **Where a sound plays, and whether it follows (P6, ADR-0317).** Without `follow`, `PlaySound` with `entity` reads the position once, when it starts, and the voice stays there. With `follow`, a coroutine detached from the director moves the voice to its source (the bone, else the root) on each update, from the step the sound starts on. It stops at the first of: the play is stopped or replaced, the voice ends, the entity leaves the world, or the source can no longer be read (the mesh lost its pose or changed skeleton, or the entity lost its root component). The voice then keeps its last position and plays on. A sound that should follow its source beyond the play is the job of `SoundEmitterComponent`, which follows a scene component, not a bone. A missing bone, an entity without a `SkinnedMeshComponent` and a mesh without a pose fail the play, naming the entity and the bone. A sound asset whose spatial mode is `None` plays as without `entity`.
-- **A driven entity is refused (P8).** An entity with a dynamic body or a character controller fails `FaceEntity`, `MoveRelative`, `MoveBy` and `RestoreTransform`. A kinematic one is allowed. Root motion of a clip is neither enabled nor consumed by `PlayClip`.
+- **A driven entity is refused (P8).** An entity with a dynamic body or a character controller fails `FaceEntity`, `MoveRelative`, `MoveBy`, `AnimateTransform` and `RestoreTransform`. A kinematic one is allowed. Root motion of a clip is neither enabled nor consumed by `PlayClip`.
 - **One update behind `Wait` (D5).** See above.
-- **World-pose gestures and a parent (O6).** `FaceEntity`, `MoveRelative` and `MoveBy` read and write the world pose of the root component, and `SceneComponent.Orientation` adds the quaternions of its parent instead of composing them. They are exact for a root component that has no parent. `RestoreTransform` writes the local pose and is exact either way.
+- **World-pose gestures and a parent (O6).** `FaceEntity`, `MoveRelative` and `MoveBy` read and write the world pose of the root component, and `SceneComponent.Position` and `Orientation` compose the parent like the drawing does ([ADR-0432](../decisions/0432-world-pose-follows-the-matrices.md)). `RestoreTransform` and `AnimateTransform` write the local pose and are exact either way.
 - **`speed` stays on the component.** `PlayClip` always sets `AnimationPlaybackSpeed`, even to 1, and does not restore it afterwards: the next clips of that component play at that speed.
 - **`hold: false` is the same as `hold: true`.** The animation controller keeps the last pose of a clip that is not looped after its end, whatever `hold` says; the field is read, validated and saved, but adds no behaviour.
 - **A target of a name and a role.** `toward` and `entity` resolve like any `entity` field. A `$role` that is not declared is refused by the validator in `toward` too.
@@ -469,10 +530,44 @@ Example, the sprite actions of one lap:
 |---|---|---|---|
 | `lifetime` | `World`, `Game` (case-sensitive) | `World` | who owns the voice; written in the file only when it is `Game` |
 
-- **Stopping a `Game` voice.** `StopMusic` stops every track whatever its lifetime, and so does a `PlayMusic` with `crossfade` true. A sound of an exclusion group is stopped by the group (ADR-0083). There is no `StopSound` action: a looped `Game` sound cannot otherwise be stopped by a cut-scene.
+- **Stopping a `Game` voice.** `StopMusic` stops every track whatever its lifetime, and so does a `PlayMusic` with `crossfade` true. A sound of an exclusion group is stopped by the group (ADR-0083). `StopSound` only stops a held sound, which cannot have the `Game` lifetime: a looped `Game` sound cannot otherwise be stopped by a cut-scene.
 - **Scope.** Only the sounds and the music started by these two actions. Sounds of a `SoundEmitterComponent` and of UI screens keep their owner.
 - **Errors.** An unknown value keeps `World` and the validator reports `PlaySound.lifetime must be one of World, Game, but is ...` (same for `PlayMusic`).
 - **Example.** `Projects/CutsceneAudioLifetimeSample`: music with `Game`, a looped sound with the default, then `ChangeWorld`. The data is tested; the sound has not been checked by listening.
+
+## Held sounds: PlaySound with a name, and StopSound (ADR-0419)
+
+A sound that must last as long as something else, such as a charge that hums until the blow lands, needs two things: a loop, and an end. The loop is in the `.sound` asset (`is_looped`, and `loop_start_sample` for an attack that plays once, see [audio-system.md](audio-system.md) section 3). The end is the job of the cut-scene: `name` makes the sound a **held sound**, which belongs to its play, and `StopSound` stops it. The decision is [ADR-0419](../decisions/0419-cutscenes-hold-named-sounds-and-resident-sounds-loop-a-region.md).
+
+```json
+{ "type": "PlaySound", "sound_asset_id": "...", "entity": "$caster", "name": "charge" },
+{ "type": "WaitSignal", "name": "impact" },
+{ "type": "StopSound", "name": "charge", "fade_out_seconds": 0.3 }
+```
+
+**The name.** It is known only in its play: two directors that play the same file stop their own sounds. It compares with case. Several sounds may share a name: they add up, and one `StopSound` stops them all.
+
+**The end.** A held sound stops at the first of these:
+
+| Cause | How it stops |
+|---|---|
+| `StopSound` | with its fade |
+| the play completes | short fade; the fade of a `StopSound` in progress goes on to its end |
+| the play is stopped, fails or is replaced | short fade, which also cuts a fade in progress |
+| the entity it is played at leaves the world | short fade, at the next update of the world or step of the director |
+| the world is cleared (`ChangeWorld`) | at once |
+
+The short fade lasts 10 ms, so that cutting a loop does not click. `StopSound` with `fade_out_seconds` 0 uses it too. A voice that is paused is silent already and stops at once. A sound that must finish by itself, such as a short impact at the end of a cut-scene, takes no `name`.
+
+**The pause.** On the clock of the world, held sounds pause while the time scale is 0, and go on from where they were; a slow time scale does not change them. They also pause while their world sleeps (`World.Sleep`), until its first update after it wakes. A sound that starts during such a pause waits silently at its beginning. On a [game-driven clock](#game-driven-clock-adr-0304-adr-0306) the time scale is ignored: a game that pauses calls `AudioService.PauseAllExceptBus`, then `ResumeAllExceptBus`, and stops calling `Step`, because a sound started after `PauseAllExceptBus` is not paused by it. These reasons add up with a call to `AudioService.Pause`: the sound plays again when none is left.
+
+**Limits.**
+
+- A fade follows the real time of the audio service, like the one of `StopMusic`: a pause does not hold it.
+- There is no release tail in the asset. Start a second sound, without a name, next to the `StopSound`.
+- An exclusion group, a sound of higher priority that needs the voice, and the end of a play session of the editor also cut a held sound.
+- Only a resident sound can be held: `PlaySound` refuses a streamed one (`is_streaming`), which `PlayMusic` and `StopMusic` handle.
+- Sounds without a name keep playing through a time scale of 0, as before.
 
 ## StartVideoSprite (ADR-0132)
 
@@ -545,6 +640,36 @@ Example, the sprite actions of one lap:
 - **No schema change.** These actions did not change `schema_version` (the version 2 of ADR-0392 is about durations); an engine without these actions reads them as unknown types and the validator refuses the cut-scene.
 - **In the editor.** Category `Camera` of the add list; the summary shows the type and the entity, then `plays <track>` when `track` is given and `follows entity` or `follows entity:bone` when `follow` is given; the `entity`, `track` (a list of the `.cameratrack` of the catalogue), `follow` (an entity field, like `toward`) and `bone` fields are edited in the Inspector. On the timeline, `PlayCameraTrack` is a bar on the row of its entity, measured by a play (1 s estimated until then), and `StartCameraTrack` a marker on the same row ([cutscene-editor.md](../editor/cutscene-editor.md)). The keys of a track are not edited in the editor.
 - **Limits.** The preview of the editor replays by steps of 1/60 s without sound and draws with its own 2D camera: the pose of the track is not seen there.
+
+## CameraShake (ADR-0417)
+
+`CameraShake` shakes the picture of the camera of a named entity ([ADR-0417](../decisions/0417-camera-shakes-offset-the-view.md)). It offsets the view and never the transform, so it goes on top of a track, a `CameraShot` that follows an entity, or the pose the game gives; the position and the target the next shot starts from never hold it. The law and what follows the shaken picture are in [cameras-and-views.md](cameras-and-views.md#camera-shakes-adr-0417).
+
+```json
+{ "type": "CameraShake", "entity": "$camera", "seconds": 0.8,
+  "position_amplitude": { "x": 0, "y": 0.3, "z": 0 }, "rotation_amplitude_degrees": { "x": 0, "y": 0, "z": 1.5 },
+  "frequency": 12, "half_life_seconds": 0.2, "fade_out_seconds": 0.1, "wait": false }
+```
+
+| Field | Meaning | Default |
+|---|---|---|
+| `entity` | the entity of a perspective camera, a name or a `$role` | required |
+| `seconds` | how long the shake lasts, above 0 | required |
+| `position_amplitude` | the largest offset on the right, up and back axes of the camera, in metres | 0 |
+| `rotation_amplitude_degrees` | the largest pitch, yaw and roll, in degrees | 0 |
+| `frequency` | cycles per second, above 0 | required |
+| `waveform` | `noise` or `sine` | `noise` |
+| `seed` | an integer that chooses the noise | 0 |
+| `fade_in_seconds` | the strength goes up over that time | 0 |
+| `half_life_seconds` | the strength is halved every that many seconds | none |
+| `fade_out_seconds` | the strength goes down to 0 over the last seconds | 0 |
+| `wait` | `true`: the sequence waits for the end of the shake; `false`: it goes on at once and the shake lasts | `true` |
+
+- **Validation.** One amplitude at least is above 0 on an axis, none is negative, and the fades fit together in `seconds`. An entity without a `PerspectiveCameraComponent` fails the play.
+- **Clock.** The shake is at the instant of the step the play poses. On a director drawn on a render clock the offset is drawn between its two last steps, like the camera; a held clock holds it. A cut of the camera does not touch it.
+- **Frequency and steps.** On a game-driven clock the waveform is read at the steps. Near or above the rate of the steps the picture jumps from one step to the next, which is what a hard shake wants; use `noise` there, since a `sine` of exactly half the rate, or of the rate, is 0 at every step.
+- **Several shakes add up.** Every end of the play removes its shakes: at once when it is stopped, replaced or fails; when it completes on a render clock, the way back to the still view is drawn over the last step.
+- **Demo.** `CameraShakeDemo` ([demos-check-notes.md](demos-check-notes.md#camera-shake)).
 
 ## CameraShot (ADR-0355)
 

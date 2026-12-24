@@ -28,16 +28,19 @@ public sealed class CutsceneActionDurationTests
         { CutsceneActionTypes.TintSprite, "duration", CutsceneDurationUnit.Seconds },
         { CutsceneActionTypes.PlayMusic, "fade_in_seconds", CutsceneDurationUnit.Seconds },
         { CutsceneActionTypes.StopMusic, "fade_out_seconds", CutsceneDurationUnit.Seconds },
+        { CutsceneActionTypes.StopSound, "fade_out_seconds", CutsceneDurationUnit.Seconds },
         { CutsceneActionTypes.FaceEntity, "seconds", CutsceneDurationUnit.Seconds },
         { CutsceneActionTypes.MoveRelative, "seconds", CutsceneDurationUnit.Seconds },
         { CutsceneActionTypes.MoveBy, "seconds", CutsceneDurationUnit.Seconds },
         { CutsceneActionTypes.RestoreTransform, "seconds", CutsceneDurationUnit.Seconds },
         { CutsceneActionTypes.FadeEntity, "seconds", CutsceneDurationUnit.Seconds },
+        { CutsceneActionTypes.TintGroup, "seconds", CutsceneDurationUnit.Seconds },
+        { CutsceneActionTypes.CameraShake, "seconds", CutsceneDurationUnit.Seconds },
     };
 
     [Theory]
     [MemberData(nameof(DeclaredDurations))]
-    public void EachOfTheElevenTypesWithADeclaredDuration_GivesItsPropertyInSeconds(string type, string key, CutsceneDurationUnit unit)
+    public void EachTypeWithADeclaredDuration_GivesItsPropertyInSeconds(string type, string key, CutsceneDurationUnit unit)
     {
         var action = CutsceneActionCatalog.Create(type);
 
@@ -284,6 +287,35 @@ public sealed class CutsceneActionDurationTests
     }
 
     [Fact]
+    public void AStopSound_IsABarOfItsFadeOnTheAudioRow_ItsResizeIsUndoable_AndTheSequenceDoesNotAdvance()
+    {
+        var stop = new StopSoundCutsceneActionData { Name = "charge", FadeOutSeconds = 0.5f };
+        var after = new EventCutsceneActionData { Name = "after" };
+        var root = new SequenceCutsceneActionData();
+        root.Actions.Add(new WaitCutsceneActionData { Seconds = 1 });
+        root.Actions.Add(stop);
+        root.Actions.Add(after);
+
+        var layout = CutsceneTimelineProjection.Build(root);
+
+        var item = Assert.Single(layout.Items, candidate => ReferenceEquals(candidate.Action, stop));
+        Assert.Equal(CutsceneTimelineItemShape.Bar, item.Shape);
+        Assert.Equal(1, item.StartSeconds, 6);
+        Assert.Equal(0.5, item.DurationSeconds, 6);
+        Assert.Equal(1, Assert.Single(layout.Items, candidate => ReferenceEquals(candidate.Action, after)).StartSeconds, 6);
+        Assert.Contains(layout.Rows, row => row.Kind == CutsceneTimelineRowKind.Audio);
+
+        var session = Session(stop);
+        var command = CutsceneActionDuration.TryCreateResize(session, stop, 2, out string error);
+        Assert.True(command != null, error);
+        command!.Execute();
+        Assert.Equal(2f, stop.FadeOutSeconds);
+        Assert.Equal("charge", stop.Name);
+        command.Undo();
+        Assert.Equal(0.5f, stop.FadeOutSeconds);
+    }
+
+    [Fact]
     public void AnEvent_HasNoDuration_ItIsAMarkerOnTheFlowRow_AndTheSequenceDoesNotAdvance()
     {
         var events = new EventCutsceneActionData { Name = "impact" };
@@ -310,6 +342,8 @@ public sealed class CutsceneActionDurationTests
     [InlineData(CutsceneActionTypes.MoveBy)]
     [InlineData(CutsceneActionTypes.RestoreTransform)]
     [InlineData(CutsceneActionTypes.FadeEntity)]
+    [InlineData(CutsceneActionTypes.TintGroup)]
+    [InlineData(CutsceneActionTypes.CameraShake)]
     public void ResizingAnEntityGesture_WritesItsSecondsAlignedOnFrames_InOneHistoryEntry_AndUndoPutsTheOldValueBack(string type)
     {
         var action = CutsceneActionCatalog.Create(type);

@@ -21,6 +21,11 @@ public class StaticModelNode : ISerializable
     /// <summary>Index into the parent <see cref="StaticModel.Meshes"/> list. -1 means no mesh.</summary>
     public int MeshIndex { get; set; } = -1;
 
+    /// <summary>
+    /// The weights at rest of the morph targets of the mesh (ADR-0410), used by a playing clip that does not move this node.
+    /// </summary>
+    public StaticMorphWeights MorphWeights { get; set; }
+
     public List<StaticModelNode> Children { get; } = new();
 
     /// <summary>Local-space transform matrix built from Position, Rotation and Scale.</summary>
@@ -36,6 +41,7 @@ public class StaticModelNode : ISerializable
         Position = element["position"].GetVector3();
         Rotation = element["rotation"].GetQuaternion();
         Scale = element["scale"].GetVector3();
+        MorphWeights = StaticMorphJsonSerializer.LoadNode(element, Name);
 
         Children.Clear();
         foreach (JObject childNode in element["children"])

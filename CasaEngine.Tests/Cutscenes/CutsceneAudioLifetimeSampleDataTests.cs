@@ -18,6 +18,9 @@ public class CutsceneAudioLifetimeSampleDataTests
         var theme = File.ReadAllBytes(Path.Combine(ProjectPath(), "Audio", "theme.wav"));
         var drone = File.ReadAllBytes(Path.Combine(ProjectPath(), "Audio", "drone.wav"));
 
+        var charge = File.ReadAllBytes(Path.Combine(ProjectPath(), "Audio", "charge.wav"));
+
+        Assert.True(LifetimeSampleSounds.BuildCharge().AsSpan().SequenceEqual(charge), "Audio/charge.wav differs from LifetimeSampleSounds.BuildCharge().");
         Assert.True(LifetimeSampleSounds.BuildTheme().AsSpan().SequenceEqual(theme), "Audio/theme.wav differs from LifetimeSampleSounds.BuildTheme().");
         Assert.True(LifetimeSampleSounds.BuildDrone().AsSpan().SequenceEqual(drone), "Audio/drone.wav differs from LifetimeSampleSounds.BuildDrone().");
     }
@@ -63,12 +66,31 @@ public class CutsceneAudioLifetimeSampleDataTests
         Assert.True(actions.IndexOf(stop) < actions.IndexOf(change));
     }
 
+    /// <summary>ADR-0419: a sound with an attack and a loop, held by its name, then stopped with a fade while the cutscene goes on.</summary>
+    [Fact]
+    public void TheSecondCutscene_HoldsTheChargeAndStopsItWithAFade_AndTheChargeLoopsAfterItsAttack()
+    {
+        var actions = Assert.IsType<SequenceCutsceneActionData>(LoadCutscene("second.cutscene").RootAction).Actions;
+
+        var charge = Assert.Single(actions.OfType<PlaySoundCutsceneActionData>());
+        var stop = Assert.Single(actions.OfType<StopSoundCutsceneActionData>());
+        Assert.Equal("charge", NameOf(Catalog(), charge.SoundAssetId));
+        Assert.Equal("charge", charge.Name);
+        Assert.Equal(charge.Name, stop.Name);
+        Assert.Equal(1f, stop.FadeOutSeconds);
+        var held = Assert.IsType<WaitCutsceneActionData>(Assert.Single(actions.Skip(actions.IndexOf(charge) + 1).Take(actions.IndexOf(stop) - actions.IndexOf(charge) - 1)));
+        Assert.True(held.Seconds > 2f, "The attack lasts one second: the loop must be heard several times.");
+
+        var sound = JObject.Parse(File.ReadAllText(Path.Combine(ProjectPath(), "Audio", "charge.sound")));
+        Assert.Equal(LifetimeSampleSounds.ChargeLoopStart, (int?)sound["loop_start_sample"]);
+    }
+
     [Fact]
     public void TheSounds_PointAtCataloguedWavsAndTheMusicStreamsWhileTheDroneIsResident()
     {
         var catalog = Catalog();
 
-        foreach (var (name, streaming) in new[] { ("theme", true), ("drone", false) })
+        foreach (var (name, streaming) in new[] { ("theme", true), ("drone", false), ("charge", false) })
         {
             var info = Assert.Single(catalog, entry => (string?)entry["name"] == name);
             var sound = JObject.Parse(File.ReadAllText(Path.Combine(ProjectPath(), (string)info["file_name"]!)));

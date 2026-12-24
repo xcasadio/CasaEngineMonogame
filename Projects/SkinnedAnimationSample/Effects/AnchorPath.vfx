@@ -1,0 +1,169 @@
+{
+  "id": "6149df19-22ee-56ca-89ed-bad813b743ed",
+  "name": "AnchorPath",
+  "type": "VisualEffectAsset",
+  "version": 12,
+  "schema_version": 12,
+  "duration_seconds": 4.0,
+  "elements": [
+    {
+      "type": "mesh",
+      "name": "Arcing dart",
+      "end_seconds": 1.2,
+      "model": "54bb06a8-c24a-5487-a090-256c24da1df1",
+      "anchor": {
+        "target": "$actor",
+        "bone": "mixamorig:LeftHand"
+      },
+      "end_anchor": {
+        "target": "$first",
+        "offset": {
+          "x": 0.0,
+          "y": 1.0,
+          "z": 0.0
+        }
+      },
+      "path": {
+        "orient": "along",
+        "arc": {
+          "up": 1.2
+        }
+      }
+    },
+    {
+      "type": "mesh",
+      "name": "Swaying orb",
+      "start_seconds": 0.4,
+      "end_seconds": 2.6,
+      "model": "1dc89043-66ea-578c-a1d9-a6f5bfe78645",
+      "blend": "additive",
+      "anchor": {
+        "target": "$actor",
+        "bone": "mixamorig:RightHand"
+      },
+      "end_anchor": {
+        "target": "$second",
+        "offset": {
+          "x": 0.0,
+          "y": 1.0,
+          "z": 0.0
+        }
+      },
+      "path": {
+        "speed": 3.0,
+        "wave": {
+          "side": 0.35,
+          "up": 0.15,
+          "frequency_hz": 2.0,
+          "taper": true
+        }
+      },
+      "facing": "camera_plane",
+      "tracks": {
+        "color": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": [
+                0.4,
+                0.7,
+                1.0
+              ]
+            }
+          ]
+        },
+        "scale": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": 0.5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "mesh",
+      "name": "Charge between the hands",
+      "model": "1dc89043-66ea-578c-a1d9-a6f5bfe78645",
+      "blend": "additive",
+      "anchor": {
+        "target": "$actor",
+        "bone": "mixamorig:LeftHand"
+      },
+      "end_anchor": {
+        "target": "$actor",
+        "bone": "mixamorig:RightHand"
+      },
+      "facing": "camera_plane",
+      "tracks": {
+        "color": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": [
+                1.0,
+                0.6,
+                0.3
+              ]
+            }
+          ]
+        },
+        "scale": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": 0.0
+            },
+            {
+              "t": 1.5,
+              "v": 0.45
+            }
+          ]
+        },
+        "path_progress": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": 0.5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "particles",
+      "name": "Comet to the group",
+      "start_seconds": 1.6,
+      "particle": "6ac920d7-3e77-53fe-83c9-d544a4709605",
+      "anchor": {
+        "target": "$actor",
+        "offset": {
+          "x": 0.0,
+          "y": 2.2,
+          "z": 0.0
+        }
+      },
+      "end_anchor": {
+        "targets": [
+          "$first",
+          "$second",
+          "$third"
+        ],
+        "offset": {
+          "x": 0.0,
+          "y": 0.3,
+          "z": 0.0
+        }
+      },
+      "path": {
+        "speed": 4.0,
+        "at_arrival": "end",
+        "arc": {
+          "side": 1.0,
+          "up": 0.5
+        }
+      }
+    }
+  ]
+}

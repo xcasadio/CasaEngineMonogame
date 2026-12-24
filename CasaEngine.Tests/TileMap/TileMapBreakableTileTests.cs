@@ -219,7 +219,8 @@ public class TileMapBreakableTileTests
         public int RemainingGrassTiles() => GrassLayerData.tiles.Count(t => t == GrassTileId);
     }
 
-    internal static TileMapFixture BuildTileMapFixture(bool enabled = true, Action<TileMapData, TileSetData> arrange = null)
+    internal static TileMapFixture BuildTileMapFixture(bool enabled = true, Action<TileMapData, TileSetData> arrange = null,
+        Action<TileMapComponent> place = null)
     {
         var root = FindRepoRoot();
         var physicsWorld = new PhysicsWorld(useExternalViewManagement: false);
@@ -232,6 +233,7 @@ public class TileMapBreakableTileTests
         SetProperty(tileMapEntity, nameof(Entity.World), world);
         var component = new TileMapComponent();
         tileMapEntity.RootComponent = component;
+        place?.Invoke(component);
 
         var tileSet = new TileSetData();
         tileSet.Load(Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(Path.Combine(root, "Projects/RPGDemo/Maps/tile1.tileset"))));

@@ -60,6 +60,8 @@ Examples:
 
 A handle dragged in the world viewport changes its document at every frame and has no entry until the button is released ([ADR-0398](../decisions/0398-viewport-component-handles.md)). Its owner declares it with `EditorHistoryService.BeginInteractiveEdit(IEditorInteractiveEdit)` and closes it with `EndInteractiveEdit` before it executes its command. At most one edit is open.
 
+A drag of the gizmo is such an edit too, from the press to the release ([ADR-0441](../decisions/0441-gizmo-drags-are-cancellable-edits.md)): cancelling it restores the poses of the press. An accepted remote command that is not read-only cancels it as well, and only it.
+
 While an edit is open:
 
 | What happens | Effect |

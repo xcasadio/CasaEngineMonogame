@@ -177,6 +177,73 @@ public class EditorAssetImportServiceTests
         }
     }
 
+    // Tiled turns a rectangle clockwise, in degrees, around its top left corner; the engine turns it around its centre.
+    // A 10 by 4 rectangle at (2, 3): a quarter turn covers x -2 to 2 and y 3 to 13, so its centre is (0, 8); at 30 degrees
+    // the centre is (2 + 5 cos - 2 sin, 3 + 5 sin + 2 cos) = (5.3301, 7.2321).
+    [Theory]
+    [InlineData(90f, -5f, 6f)]
+    [InlineData(30f, 0.3301f, 5.2321f)]
+    [InlineData(-90f, -1f, -4f)]
+    public void ImportFile_TiledTurnedCollision_StaysWhereTiledShowsIt(float rotation, float expectedX, float expectedY)
+    {
+        string tempDirectory = CreateTempDirectory();
+        string? previousProjectPath = EngineEnvironment.ProjectPath;
+
+        try
+        {
+            EngineEnvironment.ProjectPath = tempDirectory;
+            EditorAssetCatalogService.Clear();
+            File.WriteAllBytes(Path.Combine(tempDirectory, "tiles.png"), new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 });
+            string tmxPath = Path.Combine(tempDirectory, "turned.tmx");
+            File.WriteAllText(tmxPath,
+                $"""
+                <?xml version="1.0" encoding="UTF-8"?>
+                <map version="1.10" orientation="orthogonal" width="1" height="1" tilewidth="16" tileheight="16" infinite="0">
+                 <tileset firstgid="1" name="tiles" tilewidth="16" tileheight="16" tilecount="1" columns="1">
+                  <image source="tiles.png" width="16" height="16"/>
+                  <tile id="0">
+                   <objectgroup>
+                    <object id="1" x="2" y="3" width="10" height="4" rotation="{rotation.ToString(System.Globalization.CultureInfo.InvariantCulture)}"/>
+                   </objectgroup>
+                  </tile>
+                 </tileset>
+                 <layer id="1" name="Ground" width="1" height="1"><data encoding="csv">1</data></layer>
+                </map>
+                """);
+
+            Assert.True(EditorAssetImportService.ImportFile(tmxPath, Path.Combine(tempDirectory, "Turned.tmx")));
+
+            var tileSet = JObject.Parse(File.ReadAllText(Path.Combine(tempDirectory, "Turned.tileset")));
+            var collision = tileSet["tiles"]![0]!["collision"]!;
+            Assert.Equal(rotation, collision["orientation"]!.Value<float>());
+            Assert.Equal(expectedX, collision["location"]!["x"]!.Value<float>(), 3);
+            Assert.Equal(expectedY, collision["location"]!["y"]!.Value<float>(), 3);
+        }
+        finally
+        {
+            EditorAssetCatalogService.Clear();
+            EngineEnvironment.ProjectPath = previousProjectPath;
+            Directory.Delete(tempDirectory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void ReadTilesetJson_ReadsTheRotationOfACollisionObject()
+    {
+        const string tileset = """
+            {
+                "name": "tiles", "tilewidth": 16, "tileheight": 16, "tilecount": 1, "columns": 1,
+                "image": "tiles.png", "imagewidth": 16, "imageheight": 16,
+                "tiles": [ { "id": 0, "objectgroup": { "objects": [ { "x": 2, "y": 3, "width": 10, "height": 4, "rotation": 30 } ] } } ]
+            }
+            """;
+
+        var reference = CasaEngine.EditorServices.Tiled.TiledMapImporter.ReadTilesetJson(tileset,
+            Path.Combine(Path.GetTempPath(), "tiles.tsj"), 1, 16, 16);
+
+        Assert.Equal(30f, reference.CollisionByTileId[0].Rotation);
+    }
+
     [Fact]
     public void ImportFile_TiledTmxSupportsEmbeddedTilesetsAndPathsWithSpaces()
     {

@@ -14,6 +14,64 @@ public class FloatCurveTests
     }
 
     [Fact]
+    public void Average_OfAConstantCurve_IsExactlyItsValue()
+    {
+        var curve = FloatCurve.Constant(0.1f);
+        for (int step = 0; step < 100; step++)
+        {
+            Assert.Equal(0.1f, curve.Average(step / 100f, (step + 1) / 100f));
+        }
+    }
+
+    [Theory]
+    [InlineData(0f, 1f, 3f)]
+    [InlineData(0f, 0.5f, 2f)]
+    [InlineData(0.25f, 0.75f, 3f)]
+    [InlineData(-1f, 0f, 1f)]
+    [InlineData(-1f, 1f, 2f)]
+    [InlineData(1f, 2f, 5f)]
+    [InlineData(0.5f, 0.5f, 3f)]
+    [InlineData(0.5f, 0.25f, 3f)]
+    public void Average_OfALinearCurve_HoldsTheEndValuesOutsideTheKeys(float from, float to, float expected)
+    {
+        var curve = new FloatCurve();
+        curve.AddKey(0f, 1f);
+        curve.AddKey(1f, 5f);
+        Assert.Equal(expected, curve.Average(from, to), 6);
+    }
+
+    [Fact]
+    public void Average_OfAnEmptyCurve_IsZero() => Assert.Equal(0f, new FloatCurve().Average(0f, 1f));
+
+    [Fact]
+    public void Average_OfSeveralKeysAndAStep_IsTheAreaUnderThem()
+    {
+        var curve = new FloatCurve();
+        curve.AddKey(0.2f, 1f);
+        curve.AddKey(0.4f, 3f);
+        curve.AddKey(0.4f, -1f);
+        curve.AddKey(0.8f, 1f);
+
+        // 0.2 * 1 + 0.2 * 2 + 0.4 * 0 + 0.2 * 1
+        Assert.Equal(0.8f, curve.Average(0f, 1f), 6);
+    }
+
+    [Theory]
+    [InlineData(3)]
+    [InlineData(15)]
+    [InlineData(60)]
+    public void Average_OfThePartsOfAnInterval_GivesTheAverageOfTheWhole(int parts)
+    {
+        FloatCurve curve = FloatCurve.Pop();
+        double sum = 0;
+        for (int part = 0; part < parts; part++)
+        {
+            sum += curve.Average((float)part / parts, (float)(part + 1) / parts);
+        }
+        Assert.Equal(curve.Average(0f, 1f), (float)(sum / parts), 5);
+    }
+
+    [Fact]
     public void AddKey_InsertsKeysInTimeOrder()
     {
         var curve = new FloatCurve();

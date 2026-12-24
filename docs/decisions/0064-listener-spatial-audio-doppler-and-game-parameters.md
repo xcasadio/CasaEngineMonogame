@@ -16,7 +16,7 @@
   asset, none by default (D9); the distance models of the OpenAL 1.1 specification, cited, no code reused (D10); Doppler
   off by default (D11); game parameters drive volume and pitch first (D12); `SoundEmitterComponent` becomes a scene
   component, loading the old form tolerantly (D13).
-- `SceneComponent.Position` and `Orientation` add positions and quaternions without composing parent rotations;
+- `SceneComponent.Position` and `Orientation` add positions and quaternions without composing parent rotations (`Orientation` composes since ADR-0432);
   `WorldMatrixNoScale` composes them. The OpenAL 1.1 specification
   (https://www.openal.org/documentation/openal-1.1-specification.pdf) defines distance models (§3.4) and Doppler
   (§3.5.2) but no panning law and no distance unit.
@@ -65,7 +65,7 @@ audio only (the sound and the gizmo would diverge, O30).
 - Music tracks get parameter bindings but are never spatialised; cutscene sounds are not spatialised; there is no
   cone, listener gain, per-source min/max gain or HRTF.
 - An emitter only follows its entity when the entity ticks; in a child entity, the parent entity's root is applied twice
-  by the engine's world matrix (existing behaviour, O33).
+  by the engine's world matrix (existing behaviour, O33). Replaced by [ADR-0432](0432-world-pose-follows-the-matrices.md): the parent is applied once.
 - Reverting the slice makes entities saved since with an emitter as root or child, or with an `AudioListenerComponent`,
   unreadable by the older engine; the old emitter form stays readable.
 - Open for the author: O29 (emitter overrides of spatial mode and Doppler), O30 (pose of entity-level components, an

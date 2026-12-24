@@ -46,6 +46,7 @@ Makes the camera follow an entity in the XY plane.
 - `target_entity_name`: the name of an entity of the world. `Target` can also be set by code.
 - `dead_zone` (`x`, `y`): width and height of the zone, in world units, centred on the camera. While the target is inside, the camera does not move.
 - `limits` (`x`, `y`, `w`, `h`, integers): the rectangle the x, y position of the camera stays in. A zero width leaves x free, a zero height leaves y free. Optional.
+- The target is followed where it is drawn: the `Position` of its root component, the scale of its parents included ([ADR-0432](../decisions/0432-world-pose-follows-the-matrices.md)).
 - At each update, on each axis, when the target is beyond the edge of the dead zone the camera advances by the excess; the position is then clamped to the limits. The z of the camera never changes.
 - A name no entity bears is reported once; the camera then stays still. A destroyed target is dropped.
 

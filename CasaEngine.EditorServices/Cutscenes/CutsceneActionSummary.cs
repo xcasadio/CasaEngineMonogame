@@ -1,5 +1,6 @@
 using System.Globalization;
 using CasaEngine.Framework.Cutscenes;
+using CasaEngine.Framework.Effects;
 using Microsoft.Xna.Framework;
 
 namespace CasaEngine.EditorServices.Cutscenes;
@@ -23,7 +24,8 @@ public static class CutsceneActionSummary
             ParallelCutsceneActionData parallel => $"{action.Type}  {Count(parallel.Actions.Count)}",
             AtCutsceneActionData at => $"{action.Type}  {Number(at.Seconds)} s",
             RepeatCutsceneActionData repeat => repeat.Count is 0 ? $"{action.Type}  forever" : $"{action.Type}  ×{Number(repeat.Count)}",
-            PlaySoundCutsceneActionData playSound => $"{action.Type}  {ShortId(playSound.SoundAssetId)}  vol {Number(playSound.Volume)}{SoundSourceSuffix(playSound)}{LifetimeSuffix(playSound.Lifetime)}",
+            PlaySoundCutsceneActionData playSound => $"{action.Type}  {ShortId(playSound.SoundAssetId)}  vol {Number(playSound.Volume)}{SoundNameSuffix(playSound.Name)}{SoundSourceSuffix(playSound)}{LifetimeSuffix(playSound.Lifetime)}",
+            StopSoundCutsceneActionData stopSound => $"{action.Type}  {Text(stopSound.Name)}  fade out {Number(stopSound.FadeOutSeconds)} s",
                       PlayMusicCutsceneActionData playMusic => $"{action.Type}  {ShortId(playMusic.SoundAssetId)}  fade in {Number(playMusic.FadeInSeconds)} s{LifetimeSuffix(playMusic.Lifetime)}",
             StopMusicCutsceneActionData stopMusic => $"{action.Type}  fade out {Number(stopMusic.FadeOutSeconds)} s",
             FadeMusicCutsceneActionData fadeMusic => $"{action.Type}  → {Number(fadeMusic.TargetVolume)} over {Number(fadeMusic.DurationSeconds)} s",
@@ -58,12 +60,18 @@ public static class CutsceneActionSummary
             PlayEffectCutsceneActionData playEffect => $"{action.Type}  {ShortId(playEffect.EffectAssetId)}{EntitySuffix(playEffect.EntityName)}{(string.IsNullOrEmpty(playEffect.EntityName) || string.IsNullOrEmpty(playEffect.Bone) ? string.Empty : $":{playEffect.Bone}")}",
             CameraShotCutsceneActionData cameraShot => $"{action.Type}  {Text(cameraShot.EntityName)}{CameraShotPointSuffix("eye", cameraShot.Eye)}{CameraShotPointSuffix("focus", cameraShot.Focus)}",
             SetVisibleCutsceneActionData setVisible => $"{action.Type}  {Text(setVisible.EntityName)} → {(setVisible.Visible is { } visible ? (visible ? "visible" : "hidden") : Unknown)}",
+            TintGroupCutsceneActionData tintGroup => $"{action.Type}  {Text(tintGroup.Group)}{(tintGroup.Color is { } color ? $" → {Vector(color)}" : string.Empty)}{(tintGroup.Amount is { } amount ? $"  amount {Number(amount)}" : string.Empty)} over {Number(tintGroup.Seconds)} s",
+            CameraShakeCutsceneActionData shake => $"{action.Type}  {Text(shake.EntityName)}  {Number(shake.Frequency)} Hz over {Number(shake.Seconds)} s{(shake.Wait ? string.Empty : ", no wait")}",
+            AnimateTransformCutsceneActionData animate => $"{action.Type}  {Text(animate.EntityName)}  {TrackNames(animate)} over {Number((float)animate.DurationSeconds)} s{(animate.AtEnd == AnimateTransformEnd.Restore ? ", then back" : string.Empty)}",
             UnknownCutsceneActionData => $"{action.Type}  (unknown type)",
             _ => action.Type,
         };
     }
 
     private static string EntitySuffix(string entity) => string.IsNullOrEmpty(entity) ? string.Empty : $"  at {entity}";
+
+    /// <summary>The name of a held sound (ADR-0419): "  held as name", nothing when it has none.</summary>
+    private static string SoundNameSuffix(string name) => string.IsNullOrEmpty(name) ? string.Empty : $"  held as {name}";
 
     /// <summary>Where a sound plays (ADR-0303, ADR-0317): "  at entity", "  at entity:bone", then "  (follow)" when it follows.</summary>
     private static string SoundSourceSuffix(PlaySoundCutsceneActionData playSound)
@@ -118,6 +126,16 @@ public static class CutsceneActionSummary
             ? string.Empty
             : $"  orbit {Number(orbit.Degrees)}° {Number(orbit.DegreesPerSecond)}°/s {Number(orbit.Seconds)} s";
         return $"  {name} {source}{orbitText}{blend}";
+    }
+
+    /// <summary>The properties an AnimateTransform moves, in the order of the editor: "position, scale", "no track" when there is none.</summary>
+    private static string TrackNames(AnimateTransformCutsceneActionData animate)
+    {
+        string[] names = AnimateTransformCutsceneActionData.Properties
+            .Where(property => animate.FindTrack(property) != null)
+            .Select(VisualEffectProperties.GetName)
+            .ToArray();
+        return names.Length == 0 ? "no track" : string.Join(", ", names);
     }
 
     private static string LifetimeSuffix(CutsceneAudioLifetime lifetime) => lifetime == CutsceneAudioLifetime.World ? string.Empty : "  (game)";

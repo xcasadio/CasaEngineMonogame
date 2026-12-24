@@ -502,7 +502,7 @@ public sealed class RenderPipeline : IDisposable
                 resolvedEnvironment = resolvedEnvironment with { LinearColorActive = true };
             }
 
-            WorldLightCollector.Collect(view.World, view.Lighting, in resolvedEnvironment, view.Camera.Position);
+            WorldLightCollector.Collect(view.World, view.Lighting, in resolvedEnvironment, view.Camera.EyePosition);
             var resolvedClearColor = resolvedEnvironment.BackgroundMode == EnvironmentBackgroundMode.SolidColor
                 ? resolvedEnvironment.BackgroundColor
                 : view.ClearColor;

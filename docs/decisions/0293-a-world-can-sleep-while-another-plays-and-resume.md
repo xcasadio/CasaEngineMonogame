@@ -1,6 +1,6 @@
 # ADR-0293: A world can sleep while another plays, then resume
 
-- **Status**: Proposed
+- **Status**: Proposed. Amended by ADR-0419 (the held sounds of a sleeping world pause)
 - **Date**: 2026-12-07
 - **Source**: this chantier: [world-resume-tasks.md](../tasks/world-resume-tasks.md) (decisions D2, D3, D4, D6 and D7; the author approved the plan and its correction O4 on 2026-12-07). It builds on [ADR-0036](0036-reference-counted-asset-handles-and-bitmap-fonts.md) (a world change frees what nobody holds), [ADR-0253](0253-the-engine-clears-the-current-world-when-the-game-closes.md) (a world passed by reference stays its caller's) and [ADR-0259](0259-the-edit-world-sleeps-during-play.md) (the sleeping state of a world); it replaces none of them.
 

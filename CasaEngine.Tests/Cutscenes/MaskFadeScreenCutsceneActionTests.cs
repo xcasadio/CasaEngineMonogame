@@ -194,6 +194,60 @@ public sealed class MaskFadeScreenCutsceneActionTests : IDisposable
     }
 
     [Fact]
+    public void OnAGameDrivenClock_TheMaskIsPosedStepByStep_AndItsTextureGivenBack()
+    {
+        var rig = new Rig();
+        CutsceneDirector director = rig.World.RuntimeSystems.CreateCutsceneDirector(4);
+        director.Play(new CutsceneAsset { Name = "Stepped", RootAction = Masked(0f, 1f) });
+
+        for (int step = 1; step <= 3; step++)
+        {
+            director.Step();
+            Assert.Same(rig.Image, rig.Service.Mask!.Texture);
+            Assert.Equal(step / 4f, rig.Service.Coverage);
+            Assert.Equal(1, rig.MaskHoldCount);
+        }
+
+        // The arrival at a full coverage no longer needs the mask; the action ends on the next step.
+        director.Step();
+        Assert.Null(rig.Service.Mask);
+        Assert.Equal(1f, rig.Service.Coverage);
+        director.Step();
+        Assert.False(director.IsPlaying);
+        Assert.Equal(0, rig.MaskHoldCount);
+    }
+
+    [Fact]
+    public void OnAGameDrivenClock_AStopPosesTheTargetOfTheMask_AndTheTextureIsGivenBackAtTheNextStep()
+    {
+        var rig = new Rig();
+        CutsceneDirector director = rig.World.RuntimeSystems.CreateCutsceneDirector(4);
+        director.Play(new CutsceneAsset { Name = "Stopped", RootAction = Masked(0f, 0.5f) });
+        director.Step();
+
+        director.Stop();
+        Assert.Equal(0.5f, rig.Service.Coverage);
+        Assert.Same(rig.Image, rig.Service.Mask!.Texture);
+        director.Step();
+        Assert.Equal(0, rig.MaskHoldCount);
+    }
+
+    [Fact]
+    public void OnAGameDrivenClock_AnUnknownMaskFailsThePlay()
+    {
+        var rig = new Rig();
+        CutsceneDirector director = rig.World.RuntimeSystems.CreateCutsceneDirector(4);
+        var action = Masked(0f, 1f);
+        action.Mask = "nowhere";
+        director.Play(new CutsceneAsset { Name = "Unknown", RootAction = action });
+
+        director.Step();
+
+        Assert.Equal(CutsceneRuntimeState.Failed, director.GetDebugSnapshot().State);
+        Assert.False(rig.Service.Active);
+    }
+
+    [Fact]
     public void AnUnknownMask_FailsThePlay_WithTheReason()
     {
         var rig = new Rig();
