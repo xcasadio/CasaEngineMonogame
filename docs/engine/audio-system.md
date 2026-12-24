@@ -701,7 +701,7 @@ The overrides of the component compose with the variations of the asset (§4): `
 priority of the asset. If the asset has a spatial mode, the emitter plays at its world position
 (`PlaySoundAt`) and follows it when it changes (§5 quater); otherwise it plays as a non-spatial sound.
 
-**Animation event sounds** ([ADR-0443](../decisions/0443-an-animation-event-can-play-a-sound.md)).
+**Animation event sounds** ([ADR-0444](../decisions/0444-an-animation-event-can-play-a-sound.md)).
 An event of a `.skeletonAnim` can carry a `sound` that `SkinnedMeshComponent` plays itself, on a
 bone or at the root of the entity, with follow and a group per component: see
 [skinned-mesh-animation.md](skinned-mesh-animation.md). The volume of the event multiplies the one

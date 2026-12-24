@@ -1,4 +1,4 @@
-# ADR-0452: A screen leaving the stack during its update skips no other screen
+# ADR-0453: A screen leaving the stack during its update skips no other screen
 
 - **Status**: Accepted
 - **Date**: 2026-12-23

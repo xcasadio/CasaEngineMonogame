@@ -14,7 +14,7 @@ using ButtonState = Microsoft.Xna.Framework.Input.ButtonState;
 namespace CasaEngine.Tests.Dialogue;
 
 /// <summary>A dialogue box that opens and closes with an animation in seconds (ADR-0424) and suspends the navigation meanwhile
-/// (ADR-0448), on a headless desktop.</summary>
+/// (ADR-0449), on a headless desktop.</summary>
 public sealed class DialogueScreenAnimationTests
 {
     private readonly MGDesktop _desktop;

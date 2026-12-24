@@ -31,7 +31,7 @@ public sealed class UIRoot : IUIViewRuntime
     private readonly UIFontRegistry _fonts;
     private readonly FontStashSharpTextEngine _textEngine;
 
-    // Read every frame for the design resolution of the screens (ADR-0446): the virtual resolution in force may change.
+    // Read every frame for the design resolution of the screens (ADR-0447): the virtual resolution in force may change.
     private readonly CasaEngineGame _game;
 
     // Null when the project names no UI input mapping: MGUI then reads the keyboard and the gamepad itself.
@@ -134,7 +134,7 @@ public sealed class UIRoot : IUIViewRuntime
     /// <summary>
     /// What <see cref="UINavigationInput.SubmitOrCancelActionPressed"/> does here: the screen at the top skips its videos
     /// (<see cref="SkipVideosOfTopScreen(ScreenStack)"/>), then, for <see cref="InputAction.Submit"/>, the screen at the top of
-    /// the highest layer acts on it when it is an <see cref="IUIScreenSubmitHandler"/> (ADR-0445). Apart from the instance so
+    /// the highest layer acts on it when it is an <see cref="IUIScreenSubmitHandler"/> (ADR-0446). Apart from the instance so
     /// that a test runs this very code.
     /// </summary>
     /// <returns>True when the press is consumed.</returns>

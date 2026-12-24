@@ -113,7 +113,7 @@ public class EntityComponentLifecycleApiTests
     // (ADR-0261) joins it, and the camera occluder (ADR-0394) and the render group (ADR-0436), which register with their world. G4 (motion and steering): the nine components
     // driven by the character motion system and the steering obstacle and wall. The components that came with the local line
     // follow the same rule (the collision mesh and the solid cylinder, which register in OnEnable; the camera track, which stops in
-    // OnDisable only). The skinned mesh stops moving the voices of its event sounds in OnDisable only (ADR-0443).
+    // OnDisable only). The skinned mesh stops moving the voices of its event sounds in OnDisable only (ADR-0444).
     // OnVisibilityChanged is overridden by no engine component.
 
     private static readonly string[] AudioGroup =

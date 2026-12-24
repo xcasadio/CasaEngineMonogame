@@ -499,7 +499,7 @@ public class RiggedModel : IAssetable
         Effect.Parameters[ShaderParameterNames.SkinnedTintAmount]?.SetValue(0.0f);
         Effect.Parameters[ShaderParameterNames.SkinnedBaseTintAmount]?.SetValue(0.0f);
         Effect.Parameters[ShaderParameterNames.SkinnedDissolveAmount]?.SetValue(0.0f);
-        // Nor any texture flipbook region (ADR-0449).
+        // Nor any texture flipbook region (ADR-0450).
         Effect.Parameters[ShaderParameterNames.SkinnedFlipbookSource]?.SetValue(Vector4.Zero);
 
         bool supportsCoverage = Effect.Parameters[ShaderParameterNames.SkinnedSourceCoverage] is not null

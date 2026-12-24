@@ -1,4 +1,4 @@
-# ADR-0443: An animation event can play a sound
+# ADR-0444: An animation event can play a sound
 
 - **Status**: Accepted
 - **Date**: 2026-12-23

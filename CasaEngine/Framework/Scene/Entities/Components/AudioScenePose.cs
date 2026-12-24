@@ -45,7 +45,7 @@ internal static class AudioScenePose
     /// <summary>
     /// World position of the origin of <paramref name="joint"/> in <paramref name="pose"/>, placed by
     /// <paramref name="meshWorld"/> as the skinned renderer places the mesh: where a sound on a bone plays (ADR-0317,
-    /// ADR-0443). Allocation free.
+    /// ADR-0444). Allocation free.
     /// </summary>
     public static NumericsVector3 GetJointWorldPosition(SkeletonPoseModel pose, int joint, Matrix meshWorld)
     {

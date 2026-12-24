@@ -7,7 +7,7 @@ using GameWorld = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Framework.Scene.Entities.Components;
 
 /// <summary>
-/// Plays the sounds of the animation events a <see cref="SkinnedMeshComponent"/> crosses (ADR-0443). The component queues
+/// Plays the sounds of the animation events a <see cref="SkinnedMeshComponent"/> crosses (ADR-0444). The component queues
 /// the sound of each crossed event (<see cref="Enqueue"/>) and calls <see cref="Flush"/> once the pose of the update is
 /// refreshed, so that a sound on a bone starts where that update put the bone.
 /// <para/>
@@ -157,7 +157,7 @@ internal sealed class AnimationEventSoundPlayer
         MoveFollowedVoices(component, audioService);
     }
 
-    /// <summary>Loads the audio files of every sound of the clips once per audio service (ADR-0443).</summary>
+    /// <summary>Loads the audio files of every sound of the clips once per audio service (ADR-0444).</summary>
     public void Preload(AudioService audioService)
     {
         if (audioService == null || ReferenceEquals(audioService, _preloadedService))

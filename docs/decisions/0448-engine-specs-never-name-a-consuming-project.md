@@ -1,4 +1,4 @@
-# ADR-0447: Engine specs never name a consuming project or its game
+# ADR-0448: Engine specs never name a consuming project or its game
 
 - **Status**: Accepted
 - **Date**: 2026-12-23

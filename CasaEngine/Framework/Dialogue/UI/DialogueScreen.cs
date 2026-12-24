@@ -63,7 +63,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
     private MGButton _closeButton;
     private bool _subscribed;
 
-    // Hidden after it was shown: removed from its stack, so a later Close has nothing to close (ADR-0445).
+    // Hidden after it was shown: removed from its stack, so a later Close has nothing to close (ADR-0446).
     private bool _hidden;
 
     // While ContinueRequested runs, the end of the dialogue (the presenter closing) is held so that the box keeps its last line
@@ -229,7 +229,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
     public event EventHandler RevealCompleted;
 
     /// <summary>
-    /// Whether the box acts on the UI submit action itself (ADR-0445): true by default. While it is the top screen, shows no
+    /// Whether the box acts on the UI submit action itself (ADR-0446): true by default. While it is the top screen, shows no
     /// choice and does not open or close, a press of <c>Submit</c> of the project's UI input mapping shows the whole line being
     /// typed; on a whole line it raises <see cref="ContinueRequested"/>, or closes the box (<see cref="Close"/>) when that event
     /// has no subscriber. One press does one thing. False lets the press go on as before. Without a UI input mapping the box
@@ -345,7 +345,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
         }
     }
 
-    /// <summary>The design pixels kept between an anchored box and the edges of the screen, drawn at the design scale (ADR-0446).
+    /// <summary>The design pixels kept between an anchored box and the edges of the screen, drawn at the design scale (ADR-0447).
     /// 8 by default.</summary>
     public int ScreenMargin
     {
@@ -361,7 +361,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
     }
 
     /// <summary>The narrowest an anchored box gets, in pixels of the box (design pixels, times the scale of its markup when it
-    /// has one; ADR-0446). 320 by default. Read when a line is laid out.</summary>
+    /// has one; ADR-0447). 320 by default. Read when a line is laid out.</summary>
     public int MinWidth
     {
         get => _minWidth;
@@ -446,7 +446,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
         set => _closeAnimation = value;
     }
 
-    /// <summary>Whether the box suspends the navigation of the UI while it opens or closes (ADR-0448), so that a press then
+    /// <summary>Whether the box suspends the navigation of the UI while it opens or closes (ADR-0449), so that a press then
     /// neither moves the focus nor presses a choice. True by default.</summary>
     public bool SuspendNavigationWhileAnimating { get; set; } = true;
 
@@ -515,7 +515,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
             GeneralUtils.ReadEmbeddedResourceAsString(Assembly.GetExecutingAssembly(), XamlResourceName),
             "DialogueScreen.xaml");
 
-    /// <summary>The box follows the design scale of its view (ADR-0446): it is drawn at the scale of its markup times that factor,
+    /// <summary>The box follows the design scale of its view (ADR-0447): it is drawn at the scale of its markup times that factor,
     /// and its widths, margins and place are in pixels of the box.</summary>
     protected override bool FollowsDesignScale => true;
 
@@ -789,7 +789,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
     }
 
     /// <summary>The box without an anchor: between 320 and 720 pixels of the box wide, centred, bottom-anchored, all of it in
-    /// pixels of the box drawn at its scale (ADR-0446), so that at scale 1 it is where it always was. Placed again from the current
+    /// pixels of the box drawn at its scale (ADR-0447), so that at scale 1 it is where it always was. Placed again from the current
     /// bounds, which follow the view.</summary>
     private void ResizeUnanchored()
     {

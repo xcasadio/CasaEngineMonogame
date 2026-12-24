@@ -1,4 +1,4 @@
-# ADR-0444: A model asset adds events to the clips it shows
+# ADR-0445: A model asset adds events to the clips it shows
 
 - **Status**: Accepted
 - **Date**: 2026-12-23
@@ -6,13 +6,13 @@
 
 ## Context
 
-- A `.model` (`SkinnedMeshAsset`) references a glTF geometry and, when the editor imported it, separated `.skeletonAnim` clips. Without separated clips, the clips are built from the glTF by `RiggedModel.BuildAnimationClip`, with no event track: such a clip cannot carry an event, so neither a sound (ADR-0443).
+- A `.model` (`SkinnedMeshAsset`) references a glTF geometry and, when the editor imported it, separated `.skeletonAnim` clips. Without separated clips, the clips are built from the glTF by `RiggedModel.BuildAnimationClip`, with no event track: such a clip cannot carry an event, so neither a sound (ADR-0444).
 - The `RiggedModel` of a glTF is a shared asset: two `.model` on the same geometry already replace each other's clips (`RiggedModel.OverrideRuntimeAnimationAssets`).
 - Unity puts the events of an imported clip in the import settings of the model (`ModelImporterClipAnimation.events`), not in the source file. glTF 2.0 allows `extras` on an `animation`, but they would mix engine asset ids into a file another tool writes and may re-export.
 
 ## Decision
 
-- A `.model` may carry an `animation_events` object: each key is the name of a clip of the model, each value an array of events in the `.skeletonAnim` format, `sound` included (ADR-0443). Not written when empty.
+- A `.model` may carry an `animation_events` object: each key is the name of a clip of the model, each value an array of events in the `.skeletonAnim` format, `sound` included (ADR-0444). Not written when empty.
 - `SkinnedMesh.Initialize` adds these events to the clips of the model, glTF or separated, by name: the added events are sorted by time, after the own events of the clip at the same time, in a copy of the clip.
 - A clip name the model lacks, or an event sound that fails validation, is logged with the model and the clip; the other clips still get their events. A malformed key fails the read of the `.model`.
 - The `SkinnedMesh` acquires the `.sound` assets of these events and gives them back in `Dispose`.
@@ -26,4 +26,4 @@
 - An event the track refuses (empty name, negative time) skips the events of its clip with a logged error, like an invalid sound; the `.sound` assets already acquired for that clip are held until the model is freed.
 - Deferred: events read from glTF `extras`, an editor for these events.
 
-See also: ADR-0037, ADR-0443.
+See also: ADR-0037, ADR-0444.

@@ -33,6 +33,10 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     private DepthSortable2DComponent _depthSortable2DComponent;
     private readonly List<(Collision2d, PhysicsBody)> _collisionObjects = new();
 
+    // In the order of _collisionObjects: the rotation of the volume at the last update, and the scale its shape was built
+    // with.
+    private readonly List<(float Rotation, Vector3 Scale)> _collisionSizes = new();
+
     // Motion in progress (C2): straight line to the target at a constant speed, advanced in Update by the received time.
     private bool _isMoving;
     private Vector3 _moveStart;
@@ -108,7 +112,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     public SpriteEffects SpriteEffect { get; set; }
 
     /// <summary>
-    /// How the sprite turns toward the camera when drawn (ADR-0451). <see cref="SpriteBillboardMode.None"/> (the default)
+    /// How the sprite turns toward the camera when drawn (ADR-0452). <see cref="SpriteBillboardMode.None"/> (the default)
     /// draws it with its world transform; <see cref="SpriteBillboardMode.FaceCamera"/> draws it, in each view, with the
     /// rotation of the camera of that view, its world position and scale kept. Only the drawing changes: the transform, the
     /// collisions and the sort key of the component do not. Its bounding box then holds the quad in any orientation.
@@ -375,6 +379,9 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
             PlaceBody(collisionObject, collision2d);
         }
 
+        // After the pose: a new shape takes its bounds from it.
+        ResizeTurnedBodies();
+
         base.Update(elapsedTime);
     }
 
@@ -389,7 +396,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     }
 
     /// <summary>
-    /// The box that holds <paramref name="local"/> in any orientation about the origin of <paramref name="world"/> (ADR-0451):
+    /// The box that holds <paramref name="local"/> in any orientation about the origin of <paramref name="world"/> (ADR-0452):
     /// a cube around the world position, of half side the largest distance from the origin to a corner of the local box
     /// scaled by the lengths of the world axes.
     /// </summary>
@@ -425,7 +432,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     /// Queues the sprite on the renderer, placed by the world transform of this component: position, orientation and
     /// scale, parents included (ADR-0151). A sprite sorted by a <see cref="DepthSortable2DComponent"/> goes through its
     /// sort key; any other goes through the z of its transform, then its draw order. In <see cref="SpriteBillboardMode.FaceCamera"/>
-    /// the renderer replaces the rotation by the one of the camera of each view at its flush (ADR-0451).
+    /// the renderer replaces the rotation by the one of the camera of each view at its flush (ADR-0452).
     /// </summary>
     internal void Submit(Rectangle scissorRectangle)
     {
@@ -686,13 +693,69 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
 
         foreach (var collisionShape in _spriteData.CollisionShapes)
         {
-            var collisionObject = SpriteCollisionHelper.CreateCollisionBody(collisionShape, LocalScale, WorldMatrixNoScale, _physicsWorldContext, this);
+            var bodyScale = GetBodyScale(collisionShape);
+            var collisionObject = SpriteCollisionHelper.CreateCollisionBody(collisionShape, bodyScale,
+                WorldMatrixNoScale, _physicsWorldContext, this);
             if (collisionObject != null)
             {
                 PlaceBody(collisionObject, collisionShape);
                 _physicsWorldContext.AddCollisionObject(collisionObject);
                 _collisionObjects.Add(new(collisionShape, collisionObject));
+                _collisionSizes.Add((collisionShape.Rotation, bodyScale));
             }
+        }
+    }
+
+    // A box is symmetric: a mirrored sprite needs the size of its scale, not its sign. A volume with a rotation of its own
+    // takes that size along its turned axes.
+    private Vector3 GetBodyScale(Collision2d collision2d)
+    {
+        var scale = LocalScale;
+        if (collision2d.Rotation != 0f && collision2d.Shape is ShapeRectangle)
+        {
+            var drawnWorld = WorldMatrixWithScale;
+            if (SpriteCollisionHelper.TryGetTurnedBox(in drawnWorld, scale, collision2d.Rotation, out _, out var turnedScale))
+            {
+                return turnedScale;
+            }
+        }
+
+        return new Vector3(MathF.Abs(scale.X), MathF.Abs(scale.Y), MathF.Abs(scale.Z));
+    }
+
+    // A size under this is zero: a quarter turn leaves a rounding residue where the scale of an axis is zero.
+    private const float NullBodyScale = 1e-6f;
+
+    // The place of a body follows its volume at every update, its size is fixed by its shape. Under an uneven scale a new
+    // angle changes the size: the body takes another shape and stays in the simulation, so its contacts go on.
+    private void ResizeTurnedBodies()
+    {
+        for (var i = 0; i < _collisionObjects.Count; i++)
+        {
+            var (collision2d, collisionObject) = _collisionObjects[i];
+            var (rotation, builtScale) = _collisionSizes[i];
+            if (collision2d.Rotation == rotation)
+            {
+                continue;
+            }
+
+            // Compared with the shape, not with the last angle: small steps do not add up.
+            var scale = GetBodyScale(collision2d);
+
+            // No size on an axis, under a zero scale: a shape cannot take it. The angle stays unrecorded, so the body is
+            // resized once the scale is back, even if the angle no longer changes.
+            if (scale.X <= NullBodyScale || scale.Y <= NullBodyScale || scale.Z <= NullBodyScale)
+            {
+                continue;
+            }
+
+            if (Vector3.DistanceSquared(builtScale, scale) > 1e-8f)
+            {
+                collisionObject.Reshape(_physicsWorldContext.SpacePolicy.Lower(collision2d.Shape), scale);
+                builtScale = scale;
+            }
+
+            _collisionSizes[i] = (collision2d.Rotation, builtScale);
         }
     }
 
@@ -724,6 +787,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         }
 
         _collisionObjects.Clear();
+        _collisionSizes.Clear();
         _physicsWorldContext?.ClearCollisionDataFrom(this);
     }
 

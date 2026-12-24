@@ -95,7 +95,7 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
     private float _lastRootMotionMagnitude;
     private string _lastEventName = string.Empty;
 
-    // ADR-0443: the events of the clip, listed read-only in the Inspector (the file is the place to edit them).
+    // ADR-0444: the events of the clip, listed read-only in the Inspector (the file is the place to edit them).
     private IReadOnlyList<AnimationEventAsset> _clipEvents = Array.Empty<AnimationEventAsset>();
     private int _shownDurationCentiseconds = int.MinValue;
     private int _shownTimeCentiseconds;
@@ -338,7 +338,7 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         }
     }
 
-    /// <summary>The Events category, present when the clip has events (ADR-0443, D12).</summary>
+    /// <summary>The Events category, present when the clip has events (ADR-0444, D12).</summary>
     private void AddEventsCategory(InspectorBuilder builder)
     {
         if (_clipEvents.Count == 0)

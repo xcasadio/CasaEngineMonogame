@@ -29,7 +29,7 @@ public sealed class ScreenStack
     private MGWindow _closingOwner;
 
     // Index of the screen Update is updating, -1 outside its loop. A removal at or below it steps it back one, so that
-    // the loop reaches the screen that followed the removed one instead of skipping it (ADR-0452).
+    // the loop reaches the screen that followed the removed one instead of skipping it (ADR-0453).
     private int _updateIndex = -1;
 
     public ScreenStack(UIRoot root)
@@ -45,7 +45,7 @@ public sealed class ScreenStack
     }
 
     /// <summary>
-    /// The resolution the screens of this view are written at (ADR-0079, ADR-0446), null when the project does not set
+    /// The resolution the screens of this view are written at (ADR-0079, ADR-0447), null when the project does not set
     /// <c>ScaleUI</c>. <see cref="UIRoot"/> sets it from the game; every <see cref="XamlUIScreenBase"/> gets it before its
     /// window is built and with <see cref="NotifyScreenBounds"/>, and computes its <see cref="XamlUIScreenBase.DesignScale"/> from it.
     /// </summary>
@@ -62,7 +62,7 @@ public sealed class ScreenStack
 
     /// <summary>
     /// True while the screen at the top declares a suspension through <see cref="IUIScreenInputPolicy"/> -- a data-driven
-    /// screen that waits for a fade or its animations (ADR-0081), or a screen written in code (ADR-0448) -- which stops the
+    /// screen that waits for a fade or its animations (ADR-0081), or a screen written in code (ADR-0449) -- which stops the
     /// keyboard, the gamepad and the mouse. Only the top counts: a suspended screen with another one above it has no say
     /// over that one's navigation. Read every frame rather than told, so nothing has to give the navigation back when a
     /// suspended screen is frozen or goes away.
@@ -71,7 +71,7 @@ public sealed class ScreenStack
 
     /// <summary>
     /// The directions that move the focus, those the screen at the top declares through <see cref="IUIScreenInputPolicy"/>,
-    /// all of them when it declares nothing (ADR-0337, ADR-0448). Read every frame, as <see cref="IsNavigationSuspended"/> is.
+    /// all of them when it declares nothing (ADR-0337, ADR-0449). Read every frame, as <see cref="IsNavigationSuspended"/> is.
     /// </summary>
     public UIScreenNavigationDirections NavigationDirections
         => Top is IUIScreenInputPolicy policy ? policy.NavigationDirections : UIScreenNavigationDirections.All;
@@ -319,7 +319,7 @@ public sealed class ScreenStack
     /// <summary>
     /// Updates the stack according to the modal-blocking rule.
     /// If a modal screen exists, only screens at or above its index are updated.
-    /// A screen may change the stack during its update (ADR-0452): a screen pushed is updated on this frame, a screen
+    /// A screen may change the stack during its update (ADR-0453): a screen pushed is updated on this frame, a screen
     /// removed before the loop reaches it is not, and a removal skips none of the screens that stay.
     /// </summary>
     public void Update(GameTime gameTime)

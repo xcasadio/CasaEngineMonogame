@@ -35,7 +35,7 @@ public abstract class XamlUIScreenBase : UIScreenBase, IDisposable
     // The bounds the screen last saw, from the build or from NotifyScreenBounds.
     private Rectangle _lastScreenBounds;
 
-    // The design scale (ADR-0446): the top left corner of a window that follows it, read in design pixels at build.
+    // The design scale (ADR-0447): the top left corner of a window that follows it, read in design pixels at build.
     private Point _designTopLeft;
     private bool _hasDesignTopLeft;
 
@@ -52,14 +52,14 @@ public abstract class XamlUIScreenBase : UIScreenBase, IDisposable
     protected MGWindow Window { get; private set; }
 
     /// <summary>
-    /// The resolution the view's screens are written at (ADR-0079, ADR-0446), or null when the project does not set
+    /// The resolution the view's screens are written at (ADR-0079, ADR-0447), or null when the project does not set
     /// <c>ScaleUI</c>. Set by <see cref="ScreenStack"/> before the window is built and with every
     /// <see cref="ScreenStack.NotifyScreenBounds"/>; a test that builds the window itself sets it first.
     /// </summary>
     internal Point? DesignResolution { get; set; }
 
     /// <summary>
-    /// The whole factor from design pixels to pixels of the desktop (ADR-0446): that of
+    /// The whole factor from design pixels to pixels of the desktop (ADR-0447): that of
     /// <see cref="VirtualResolutionLayout.Compute"/> on the bounds of the desktop and <see cref="DesignResolution"/>, 1 without
     /// one. Computed when the window is built and when the bounds or the resolution change; read by any screen, applied
     /// only to one that <see cref="FollowsDesignScale"/>.
@@ -71,7 +71,7 @@ public abstract class XamlUIScreenBase : UIScreenBase, IDisposable
     protected float MarkupScale { get; private set; } = 1f;
 
     /// <summary>
-    /// Whether the window is drawn at the design scale (ADR-0446): false by default, so that a screen written before keeps
+    /// Whether the window is drawn at the design scale (ADR-0447): false by default, so that a screen written before keeps
     /// its look. A screen that returns true is drawn at <see cref="MarkupScale"/> times <see cref="DesignScale"/>, and its
     /// <c>Left</c> and <c>Top</c> are read as design pixels (see <see cref="PlaceAtDesignScale"/>). Read when the window is built.
     /// </summary>
@@ -361,7 +361,7 @@ public abstract class XamlUIScreenBase : UIScreenBase, IDisposable
     public void NotifyScreenBounds(Rectangle bounds) => NotifyScreenBounds(bounds, DesignResolution);
 
     /// <summary>
-    /// The same, with the view's design resolution (ADR-0446), which <see cref="ScreenStack"/> passes: when
+    /// The same, with the view's design resolution (ADR-0447), which <see cref="ScreenStack"/> passes: when
     /// <see cref="DesignScale"/> changes, a screen that <see cref="FollowsDesignScale"/> is placed again
     /// (<see cref="PlaceAtDesignScale"/>) before <see cref="OnScreenBoundsChanged"/>. Allocation-free: every frame.
     /// </summary>

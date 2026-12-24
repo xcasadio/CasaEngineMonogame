@@ -561,7 +561,7 @@ left of the texture; three faces are stored side by side in the first row (eyes 
 vertex reads a white texel. Its asset is `flipbook_character.model`; both are listed in `AssetInfos.json` and
 `Content.mgcb`.
 
-- Each character plays a blink flipbook on the face region (ADR-0449, ADR-0450 and ADR-0425): half closed, closed, half closed, then
+- Each character plays a blink flipbook on the face region (ADR-0450, ADR-0451 and ADR-0425): half closed, closed, half closed, then
   open, held for a wait drawn between 0.8 and 2.5 seconds by the component (seeds 1 and 2). The right character starts
   its flipbook 0.8 seconds later.
 - The left character loops `Poses`. Its right hand is a `BoneAttachmentComponent` that follows the position of `HandR`
@@ -569,7 +569,7 @@ vertex reads a white texel. Its asset is `flipbook_character.model`; both are li
   a small copy of the character playing `Sway`, names it with `parent_attachment` (ADR-0426, ADR-0427).
 - The left character turns on itself (0.6 radian per second). A third attachment on `HandR` takes its rotation and scale in
   world space (`AbsoluteRotation`, `AbsoluteScale`, ADR-0402), and a child entity names it: its root is a
-  `StaticSpriteComponent` (`TileSets\player_100.sprite`, scale 0.025) drawn facing the camera (`FaceCamera`, ADR-0451),
+  `StaticSpriteComponent` (`TileSets\player_100.sprite`, scale 0.025) drawn facing the camera (`FaceCamera`, ADR-0452),
   1.6 units above the hand along the up axis of the world. The yellow bar (position only) stays for comparison.
 - Space (or A on a gamepad, action `TextureFlipbook.Toggle`) stops or plays both flipbooks.
 - The text on screen shows the frame (0 to 3) and the current wait of each flipbook, and the `Status` of each attachment

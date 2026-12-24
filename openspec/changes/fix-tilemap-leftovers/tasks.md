@@ -29,7 +29,7 @@ Un premier passage sur `fb712de37` avait un échec, `AllocationWindowGuardTests`
 
 ## Points ouverts
 
-- Clos, réponse de l'auteur du 2026-12-24, 1.3 : la rotation propre d'un volume rectangle (`Collision2d.Rotation`) pivote au centre ; elle fera l'objet d'un chantier séparé et n'est pas faite ici. Le sens de la rotation n'est pas précisé par cette réponse.
+- Clos, réponse de l'auteur du 2026-12-24, 1.3 : la rotation propre d'un volume rectangle (`Collision2d.Rotation`) pivote au centre ; elle est faite par le changement `fix-collision-volume-rotation` (sens fixé par ADR-0443).
 - Clos, réponse de l'auteur du 2026-12-24, 1.1 : une carte vue par la tranche reste comme aujourd'hui (surface vide).
 - Non corrigé, relecture du 2026-12-24 : une carte en miroir X ou Y avec une échelle Z de 0 reste invisible (`TileMapComponent.IsMirrored` teste un déterminant négatif, nul ici). Cas dégénéré.
 - Non corrigé : la surcouche triée d'une carte en miroir sans rotation est soumise en entier, sans tri de visibilité (`DrawSortedOverlayTiles` reçoit toute la carte). Coût seulement.

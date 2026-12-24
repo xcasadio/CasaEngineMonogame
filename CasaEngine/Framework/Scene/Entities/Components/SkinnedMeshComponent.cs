@@ -23,7 +23,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
     private int _indexedPoseVersion;
     private RiggedModelPoseProvider _legacyPoseProvider;
 
-    // ADR-0443: plays the sounds of the animation events this component crosses; null while its clips carry none.
+    // ADR-0444: plays the sounds of the animation events this component crosses; null while its clips carry none.
     private AnimationEventSoundPlayer _eventSoundPlayer;
     private SkinnedMeshRenderPose _renderPose;
     private SkeletonPoseModel _anchorPose;
@@ -63,7 +63,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
     private float _dissolveEdgeWidth;
     private float _dissolveNoiseCells = SkinnedDissolve.DefaultNoiseCells;
 
-    // Texture flipbooks (ADR-0449, ADR-0450): definitions and their playing states, one random generator per component, and the
+    // Texture flipbooks (ADR-0450, ADR-0451): definitions and their playing states, one random generator per component, and the
     // model whose meshes the states point at.
     private readonly List<SkinnedMeshTextureFlipbook> _textureFlipbooks = new();
     private readonly List<TextureFlipbookPlayer> _textureFlipbookPlayers = new();
@@ -288,14 +288,14 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
     public SkinnedBlendLayering BlendLayering { get; set; }
 
     /// <summary>
-    /// The texture flipbooks of this component (ADR-0449, ADR-0425), in declaration order: the index of a flipbook is its
+    /// The texture flipbooks of this component (ADR-0450, ADR-0425), in declaration order: the index of a flipbook is its
     /// position here. Read from <c>texture_flipbooks</c>; set by code with <see cref="AddTextureFlipbook"/>.
     /// </summary>
     [Browsable(false)]
     public IReadOnlyList<SkinnedMeshTextureFlipbook> TextureFlipbooks => _textureFlipbooks;
 
     /// <summary>
-    /// Seed of the random generator that draws the holds of the flipbooks of this component (ADR-0450); null (the default)
+    /// Seed of the random generator that draws the holds of the flipbooks of this component (ADR-0451); null (the default)
     /// uses a seed drawn when the component was created. Setting it makes a new generator and draws the hold of every
     /// flipbook again, in declaration order, without changing their frame or time.
     /// </summary>
@@ -635,7 +635,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
         BindTextureFlipbooks();
     }
 
-    /// <summary>The voices of event sounds that follow a bone stop following it, and keep playing where they are (ADR-0443).</summary>
+    /// <summary>The voices of event sounds that follow a bone stop following it, and keep playing where they are (ADR-0444).</summary>
     protected override void OnDisable()
     {
         _eventSoundPlayer?.StopFollowing();
@@ -730,7 +730,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
             SyncRenderPose();
         }
 
-        // After the pose of this update is refreshed: a sound on a bone starts where this update put the bone (ADR-0443).
+        // After the pose of this update is refreshed: a sound on a bone starts where this update put the bone (ADR-0444).
         _eventSoundPlayer?.Flush(this);
         MarkBoundingBoxDirtyWhenPoseChanged();
         BindTextureFlipbooks();

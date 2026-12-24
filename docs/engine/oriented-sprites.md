@@ -45,7 +45,7 @@ There is no dedicated component: make the sprite a child component of the camera
 
 ## Facing the camera of each view
 
-A sprite that is not a child of a camera can still face it: `"billboard": "FaceCamera"` (`StaticSpriteComponent.Billboard`, `SpriteBillboardMode.FaceCamera`, ADR-0451), like Godot's `SpriteBase3D.billboard`.
+A sprite that is not a child of a camera can still face it: `"billboard": "FaceCamera"` (`StaticSpriteComponent.Billboard`, `SpriteBillboardMode.FaceCamera`, ADR-0452), like Godot's `SpriteBase3D.billboard`.
 
 ```json
 {
@@ -83,7 +83,7 @@ The world draws an entity when its bounds meet the frustum. The bounds of an ent
 - **Blended sprites are sorted by the z of the world.** Under a turned camera, two blended sprites attached to the camera can be sorted the wrong way round. Opaque sprites and cut-outs do not depend on the sort.
 - `AnimatedSpriteComponent` and `VideoSpriteComponent` are not oriented: they still ignore the orientation of their component.
 - The sort key of a `DepthSortable2DComponent` is computed from the `Position` of the sprite component, where the sprite is drawn, the parents included ([ADR-0432](../decisions/0432-world-pose-follows-the-matrices.md)).
-- The debug shapes of a sprite (border, origin, collisions) are flat: they take the place and the size the transform gives, not its rotation.
+- The debug border and origin of a sprite are flat: they take the place and the size the transform gives, not its rotation. The collision outline of a static sprite follows its rotation and its mirrors, as its body does ([ADR-0443](../decisions/0443-a-rectangle-collision-volume-turns-around-its-centre.md)).
 - **Facing the camera** (`billboard`): the gizmo of the editor shows the orientation of the component, not the drawn one; the rotation is replaced as a whole, with no roll of the sprite in the plane of the image; there is no mode with a fixed axis (Godot `BILLBOARD_FIXED_Y`) and no billboard for 3D models; a negative scale (mirror) is not kept, the lengths of the axes are used; the sort key and the debug shapes use the plain matrix, so two overlapping translucent facing sprites whose origin is off centre can sort differently from what the screen shows; with the screen texel snap, the grid of a facing sprite is computed in single precision from its drawn matrix, not along the chain in double precision (ADR-0301), so two layers far from the origin of the world can disagree by a texel.
 
 ## Sample and tests
