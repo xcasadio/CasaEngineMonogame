@@ -21,7 +21,7 @@ namespace CasaEngine.Framework.Rendering;
 /// tiles crisp.
 ///
 /// The frame is built from the translation and the diagonal of the world matrix when it has no rotation
-/// (mirrors and half turns are framed; a half turn about Y reverses the depth of the layers), and from the box
+/// (mirrors and half turns are framed, the layers keeping their order), and from the box
 /// of the four corners of the map otherwise, the target taking the size of that box. A map seen edge on, such
 /// as one laid on the ground, is not framed and leaves the texture empty.
 /// </summary>
@@ -380,6 +380,14 @@ public sealed class TileMapSurfaceComponent : IDisposable
             worldHeight = max.Y - min.Y;
             cameraPosition = new Vector3(target.X, target.Y, target.Z + CameraDistance + halfDepth);
             farPlane += halfDepth * 2f;
+        }
+
+        // With the depth axis of the map turned away, the camera looks from the other side, so the upper layers stay in
+        // front. The horizontal axis seen from there is reversed, and so is the width.
+        if (world.M33 < 0f)
+        {
+            cameraPosition.Z = 2f * target.Z - cameraPosition.Z;
+            worldWidth = -worldWidth;
         }
 
         var view = Matrix.CreateLookAt(cameraPosition, target, Vector3.Up);

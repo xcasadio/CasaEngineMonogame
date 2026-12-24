@@ -39,6 +39,27 @@ public class TileMapSurfaceFramingTests
         Assert.InRange(max.Z, 0f, 1f);
     }
 
+    [Theory]
+    // Degrees about Y and the Z scale: a half turn, a mirror of the depth axis, a turn past a quarter.
+    [InlineData(180f, 1f)]
+    [InlineData(0f, -1f)]
+    [InlineData(150f, 1f)]
+    [InlineData(0f, 1f)]
+    public void TheUpperLayers_StayInFrontInTheSurface(float aboutY, float scaleZ)
+    {
+        var (component, _) = TileMapMirroredHalfTurnTests.CreateMap();
+        component.LocalScale = new Vector3(1f, 1f, scaleZ);
+        component.LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathHelper.ToRadians(aboutY));
+        Assert.True(TileMapSurfaceComponent.TryGetSurfaceSize(component, 1, out var width, out var height));
+        var frame = Frame(component, width, height);
+        var world = component.WorldMatrixWithScale;
+
+        float Depth(float layerZ)
+            => Vector3.Transform(Vector3.Transform(new Vector3(16f, -16f, layerZ), world), frame.ViewProjection).Z;
+
+        Assert.True(Depth(1f) < Depth(0f), $"The upper layer is at {Depth(1f)}, the lower one at {Depth(0f)}.");
+    }
+
     [Fact]
     public void TheTargetOfATurnedMap_HasTheSizeOfItsBoxInMapPixels()
     {
