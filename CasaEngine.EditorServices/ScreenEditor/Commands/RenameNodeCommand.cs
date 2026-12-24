@@ -17,6 +17,9 @@ public sealed class RenameNodeCommand : IUIScreenCommand
     // Captured during Execute for Undo: whether the attachment of the node took the new name.
     private bool _renamedAttachment;
 
+    // The entries that already had the name the attachment took: another program wrote them since. The opposite step gives them back.
+    private (int Index, UIScreenWorldAttachmentData Attachment)[] _displaced = [];
+
     public string Description { get; }
 
     /// <param name="node">The node to rename.</param>
@@ -54,8 +57,20 @@ public sealed class RenameNodeCommand : IUIScreenCommand
         }
     }
 
+    /// <summary>
+    /// Moves the attachment from a name to another. An entry that already has the new one is set aside, never written beside it:
+    /// the game refuses a name given twice.
+    /// </summary>
     private void Rename(string from, string to)
-        => _document!.SetWorldAttachments(_document.WorldAttachments.Select(attachment =>
+    {
+        if (_document!.FindWorldAttachmentsOf(from).Length == 0)
+        {
+            return;
+        }
+
+        var restored = _displaced;
+        _displaced = _document.FindWorldAttachmentsOf(to);
+        _document.SetWorldAttachments(_document.WorldAttachments.Where(attachment => attachment.Element != to).Select(attachment =>
         {
             if (attachment.Element != from)
             {
@@ -66,4 +81,6 @@ public sealed class RenameNodeCommand : IUIScreenCommand
             renamed.Element = to;
             return renamed;
         }));
+        _document.RestoreWorldAttachments(from, restored);
+    }
 }

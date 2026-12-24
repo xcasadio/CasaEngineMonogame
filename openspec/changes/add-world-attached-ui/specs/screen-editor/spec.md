@@ -60,6 +60,11 @@ L'éditeur SHALL permettre d'ajouter, de régler et de retirer l'attache de l'é
 - **WHEN** un autre programme a ajouté une attache, que l'éditeur n'en a changé aucune, et que l'auteur accepte d'enregistrer
 - **THEN** le document prend cette attache, et les enregistrements et les annulations suivants la gardent
 
+#### Scenario: Deux entrées du même élément
+
+- **WHEN** un renommage annulé ou rétabli reprend un nom qu'une entrée d'un autre programme porte, ou qu'un `.uiscreen` nomme deux fois un élément
+- **THEN** l'enregistrement n'écrit qu'une entrée par élément
+
 #### Scenario: Enregistrement par l'éditeur
 
 - **WHEN** l'éditeur vient d'écrire le `.uiscreen`

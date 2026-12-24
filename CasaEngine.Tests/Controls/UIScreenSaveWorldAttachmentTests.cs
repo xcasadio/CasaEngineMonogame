@@ -199,6 +199,67 @@ public sealed class UIScreenSaveWorldAttachmentTests : IDisposable
         Assert.Equal(new Vector2(0, -4), written[0].Settings.Offset);
     }
 
+    [Fact]
+    public void AnUndoneRename_WhoseFormerNameAnotherProgramTook_WritesItOnce_AndRedoGivesItBack()
+    {
+        Load();
+        var rename = new RenameNodeCommand(_panel.CurrentDocument!.FindFirstNamed("Badge")!, "Label", _panel.CurrentDocument);
+        rename.Execute();
+        Assert.True(_panel.TrySaveDocument(out string error), error);
+        AcceptOutside("Badge");
+
+        rename.Undo();
+        Assert.True(_panel.TrySaveDocument(out error), error);
+        AssertWritten(("Badge", new Vector2(0, -4)));
+
+        rename.Execute();
+        Assert.True(_panel.TrySaveDocument(out error), error);
+        AssertWritten(("Label", new Vector2(0, -4)), ("Badge", Vector2.Zero));
+    }
+
+    [Fact]
+    public void ARedoneRename_WhoseNewNameAnotherProgramTook_WritesItOnce_AndUndoGivesItBack()
+    {
+        Load();
+        var rename = new RenameNodeCommand(_panel.CurrentDocument!.FindFirstNamed("Badge")!, "Label", _panel.CurrentDocument);
+        rename.Execute();
+        rename.Undo();
+        AcceptOutside("Label");
+
+        rename.Execute();
+        Assert.True(_panel.TrySaveDocument(out string error), error);
+        AssertWritten(("Label", new Vector2(0, -4)));
+
+        rename.Undo();
+        Assert.True(_panel.TrySaveDocument(out error), error);
+        AssertWritten(("Badge", new Vector2(0, -4)), ("Label", Vector2.Zero));
+    }
+
+    [Fact]
+    public void AnEnvelopeThatNamesAnElementTwice_IsLoadedOnce_AndWrittenBackOnce()
+    {
+        Load();
+        AddOutsideAttachment("Badge");
+        LoadFromDisk();
+        Assert.Single(_panel.CurrentDocument!.WorldAttachments);
+
+        _panel.CurrentDocument.Root!.SetProperty("Width", "210");
+        Assert.True(_panel.TrySaveDocument(out string error), error);
+
+        AssertWritten(("Badge", new Vector2(0, -4)));
+    }
+
+    [Fact]
+    public void AVersionThatNamesAnElementTwice_OnceAccepted_IsTakenAndWrittenBackOnce()
+    {
+        Load();
+        _panel.CurrentDocument!.Root!.SetProperty("Width", "210");
+        AddOutsideAttachment("Badge");
+        AcceptOutside("Late");
+
+        AssertWritten(("Badge", new Vector2(0, -4)), ("Late", Vector2.Zero));
+    }
+
     [Theory]
     [InlineData("\"theme_name\": \"\"", "\"theme_name\": [ 1 ]", "'theme_name'")]
     [InlineData("\"name\": \"Hud\",", "", "'name'")]
@@ -296,7 +357,30 @@ public sealed class UIScreenSaveWorldAttachmentTests : IDisposable
         Assert.Equal("Badge", (string)Parse(written)["world_attachments"]![0]!["element"]!);
     }
 
-    private void AddOutsideAttachment()
+    /// <summary>Another program adds an entry, and the save of an edited XAML is accepted over it.</summary>
+    private void AcceptOutside(string element)
+    {
+        _panel.CurrentDocument!.Root!.SetProperty("Width", "220");
+        AddOutsideAttachment(element);
+        _panel.AcceptExternalVersion(_panel.ReadExternalVersion());
+        Assert.True(_panel.TrySaveDocument(out string error), error);
+    }
+
+    private void AssertWritten(params (string Element, Vector2 Offset)[] expected)
+    {
+        var asset = ReadBack();
+        Assert.Empty(asset.WorldAttachmentFormatErrors);
+        Assert.Equal(expected, asset.WorldAttachments.Select(attachment => (attachment.Element, attachment.Settings.Offset)));
+    }
+
+    private void LoadFromDisk()
+    {
+        var asset = ReadBack();
+        asset.FileName = "Hud.uiscreen";
+        _panel.LoadAsset(asset, _assetPath);
+    }
+
+    private void AddOutsideAttachment(string element = "Late")
     {
         var outside = Parse(File.ReadAllText(_assetPath));
         if (outside["world_attachments"] is not JArray attachments)
@@ -304,7 +388,7 @@ public sealed class UIScreenSaveWorldAttachmentTests : IDisposable
             outside["world_attachments"] = attachments = new JArray();
         }
 
-        attachments.Add(new JObject { ["element"] = "Late" });
+        attachments.Add(new JObject { ["element"] = element });
         File.WriteAllText(_assetPath, outside.ToString());
     }
 

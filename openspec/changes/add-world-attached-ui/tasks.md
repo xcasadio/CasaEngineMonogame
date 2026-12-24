@@ -51,6 +51,9 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 - [ ] 🧪 6.4 R4 : couper puis coller garde l'attache.
   - Résultat (2026-12-24) : la coupe garde les attaches retirées à côté du presse-papiers XAML, `PasteNodeCommand` les redonne sous les nouveaux noms. Commandes testées ; le câblage dans `GameEditor` (Ctrl+X, Ctrl+V) n'a pas de test automatisé et n'a pas été essayé dans l'éditeur : d'où 🧪.
 
+- [x] ✅ 6.5 N1 (vérification des corrections) : jamais deux entrées du même élément, et l'éditeur répare un tel fichier.
+  - Résultat (2026-12-24) : le renommage, annulé ou rétabli, écarte l'entrée qui porte déjà le nom et la rend au pas inverse ; à l'ouverture et à la prise d'une version externe, la première entrée d'un élément est gardée, et l'enregistrement suivant la réécrit seule. 4 tests échouaient avant la correction.
+
 ## Workflow follow-up
 
 - Recette de l'auteur : démo, aperçu et inspecteur. Recette du 2026-12-24 acceptée par le coordinateur sur captures, à revoir par l'auteur.
