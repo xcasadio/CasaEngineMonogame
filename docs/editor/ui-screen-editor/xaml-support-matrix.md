@@ -50,7 +50,7 @@ Known limits of the mechanism:
 | Lossless round trip | Supported | Tests `UIScreenXamlLosslessRoundTripTests.cs`: identical bytes without modification (LF line endings, single quotes, BOM, `dataBinding` namespace and attached property), preservation after modification (comments, namespaces, prefixes, order, property elements, quotes and character references of the untouched tags), child removal and reordering, new document without source. |
 | XML comments | Supported | Preserved in place as long as the document has a source; removed with a node when this node is removed. |
 | Namespace declarations and prefixes | Supported | The serializer does not touch the `xmlns:*` declarations nor the prefix of an existing element or attribute. |
-| Attribute order | Supported | A modified attribute keeps its position; an added attribute goes after the others; an attribute removed from the model disappears. |
+| Attribute order | Supported | A modified attribute keeps its position; an added attribute goes after the others; an attribute removed from the model disappears. An attribute removed, saved, then set again (an undo for example) is written after the others. |
 | Markup extension values | Supported | Kept verbatim as long as the attribute is not modified (the serializer rewrites a value only if it changed). |
 | XML declaration and line ending | Supported | The presence or absence of the declaration and the line ending style (`\r\n` or `\n`) of the source are kept. |
 | Fidelity of a hand-authored screen | Supported | A test reads a real Alundra screen (`UnmodifiedSave_OfAlundraInventoryScreen_IsByteIdentical`). |

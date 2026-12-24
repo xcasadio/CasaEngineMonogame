@@ -38,17 +38,18 @@ Contenu approuvé par l'auteur le 2026-12-23 (« corrige aussi le défaut des pr
 
 ### Modified Capabilities
 
-- `screen-editor` : bindings, historique après rechargement, commentaires à l'enveloppe de la racine.
+- `screen-editor` : bindings, historique après rechargement, commentaires à l'enveloppe de la racine, annulation sur un élément de propriété.
+- `editor-documents` : chemin d'écriture d'un asset ouvert, message d'enregistrement du projet.
 
 ## Impact
 
-`CasaEngine.EditorServices/ScreenEditor`, `CasaEngine.Editor` (panneaux d'écran). Aucun format d'asset, aucune API publique, rien dans le runtime.
+`CasaEngine.EditorServices/ScreenEditor` et `/Audio`, `CasaEngine.Editor` (panneaux d'écran, inspecteurs d'assets, mixeur, enregistrement du projet). Aucun format d'asset ; un ajout d'API publique (`AudioMixerDocument.MoveTo`) ; rien dans le runtime.
 
 ## Documentation Impact
 
 - Engine : aucun.
-- Editor : `docs/editor/ui-screen-editor/xaml-support-matrix.md` (ligne Bindings) ; `docs/editor/ui-screens-editor.md` (réouverture).
-- Architecture : aucun.
+- Editor : `docs/editor/ui-screen-editor/xaml-support-matrix.md` (lignes Bindings et ordre des attributs) ; `docs/editor/ui-screens-editor.md` (réouverture) ; `docs/editor/content-browser.md` (chemin d'écriture) ; `docs/editor/editor-shell.md` (« Project saved »).
+- Architecture : `docs/architecture/editor-shell.md` (« Project saved »).
 - Tutorials : aucun.
 - ADR : aucune ; les correctifs appliquent l'ADR-0038 (aller-retour sans perte), sans nouvelle décision.
 - Screenshots : aucune.

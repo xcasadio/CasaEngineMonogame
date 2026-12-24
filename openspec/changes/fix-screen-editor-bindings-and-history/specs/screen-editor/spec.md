@@ -4,7 +4,7 @@
 
 ### Requirement: Binding remplacé et restauré avec la valeur
 
-L'éditeur SHALL remplacer le binding d'une propriété quand une valeur lui est affectée, SHALL rendre l'état d'avant à l'annulation, le fichier enregistré étant identique octet pour octet, et SHALL garder le binding d'un nœud dupliqué ou copié.
+L'éditeur SHALL remplacer le binding d'une propriété quand une valeur lui est affectée, SHALL rendre l'état d'avant à l'annulation et SHALL garder le binding d'un nœud dupliqué ou copié. Sans enregistrement entre l'action et son annulation, le fichier enregistré ensuite SHALL être identique octet pour octet à celui d'avant ; après un enregistrement intermédiaire qui a retiré l'attribut, la valeur revient mais l'attribut est écrit après les autres.
 
 #### Scenario: Effacement d'une propriété liée
 

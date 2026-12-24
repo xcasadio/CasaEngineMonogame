@@ -39,6 +39,9 @@ Ajoutées après la relecture du 2026-12-24 (acceptée avec réserves, aucun blo
   - Fichiers : `UIScreenPropertyValue.cs` (`Restore` rend aussi `ValueType`), `SetPropertyCommand.cs`, `ApplyConstraintCommand.cs`, `UIScreenBindingPropertyTests.cs`.
   - Échec avant correctif (2026-12-24) : 2 cas sur 2 rouges. Après : 163/163 sur `ScreenEditor.`. Sans enregistrement intermédiaire le fichier est identique octet pour octet ; avec, l'élément est recréé (mise en forme non garantie).
 
+- [x] ✅ 8. Spec et pièces OpenSpec après relecture. Commit : `docs(openspec): state the undo and save limits exactly`.
+  - L'ordre des attributs n'est pas corrigé : tout attribut retiré puis réécrit après un enregistrement passe après les autres (`SetOrCreateAttribute`), ce n'est pas propre aux bindings ; garder la position demanderait de mémoriser l'ordre d'origine dans le modèle. La spec le dit.
+
 ## Points ouverts
 
 Aucun.
