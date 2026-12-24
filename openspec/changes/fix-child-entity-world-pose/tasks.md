@@ -88,7 +88,7 @@ Relecture indépendante du 2026-12-24 sur `17e67f4a8..d0ae9ae9d`, à corriger av
 - [x] ✅ 5.3 Tests annoncés en 1.3 et absents. Commit : `test(scene): cover the cases announced for the world position`.
   - Ajoutés : taille du corps d'une entité enfant (balayage d'une balle), personnage d'une entité enfant qui se déplace avec son corps (par `Move`, sans gravité), région de sol entrée à la place dessinée, sonde de réflexion choisie à l'oeil de la caméra, corps dynamique sous un parent en miroir puis d'échelle nulle.
   - Rouge en remettant à titre provisoire l'ancienne lecture de `Position` (translation sans échelle) : région, personnage en mouvement, solide, décalage ; la sonde en lui donnant la translation avec échelle au lieu de l'oeil. La taille et les deux cas d'échelle du corps dynamique passent sur le code en place : ils le couvrent sans correctif. Vert : dossier `Physics`, 762/762.
-  - Sans test : le tri des lumières. `RenderPipeline` passe `view.Camera.EyePosition` à `WorldLightCollector.Collect` à l'intérieur du dessin d'une vue, qui demande un device graphique et ne rend pas la position reçue.
+  - Le tri des lumières était sans test à ce commit ; il est couvert en 5.8.
 
 - [x] ✅ 5.4 Documentation et commentaire qui disaient les corps placés par `WorldMatrixNoScale`. Commit : `docs(physics): state the matrix the bodies are placed with`.
   - `docs/engine/collision-2d-3d-architecture.md`, `docs/architecture/physics-and-collision.md`, `docs/architecture/animation2d.md`, commentaire de `BepuConversions`. Aucun test : texte seul.
@@ -103,7 +103,12 @@ Relecture indépendante du 2026-12-24 sur `17e67f4a8..d0ae9ae9d`, à corriger av
   - Un conflit, `docs/documentation-coverage.md` : la ligne S01 vient de `main`, la ligne S02 de la branche. MGUI mis à `83f8ea3d` (objets pris dans le module du worktree `screen-editor-bindings`, le dépôt principal ne les a pas) ; NvgSharp inchangé.
   - Les deux solutions et `CasaEngine.Tests.csproj` à 0 erreur. Dossiers ciblés hors Graphics : 12565/12566 ; l'échec est `OpenAlCallbackDeviceLossTests.After_the_device_is_lost_..._stays_available`, un délai mesuré à 10,36 ms au-dessus de sa limite, vert seul. Tests graphiques : 768/768, aucun autre `testhost` en cours. `openspec validate --all` : 19/19. Contrôle rapide de documentation en `--strict` : 0 violation. Suite complète non lancée, à la demande du coordinateur.
 
-## Exécution en parallèle
+- [x] ✅ 5.8 Relecture des corrections : points mineurs. Commits : `test(scene): open the allocation windows with AllocationWindow`, `docs(audio): state why the sound pose ignores Position`, `test(rendering): rank the lights of a view from the eye of its camera`, `docs(decisions): state what holds for static sprite bodies`, puis `docs(openspec): record the full suite and the last fixes`.
+  - Fait le 2026-12-24. Suite complète sur `26c99b8a4`, 39 groupes sous le chien de garde : 16822 tests, 16821 réussis, 1 échec, 0 ignoré ; pics USER 18 et GDI 16, aucun processus arrêté ; le groupe `Diagnostics` ne contient aucun test. L'échec est la garde d'allocation, `AllocationWindowGuardTests.NoZeroAllocationWindow_OpensWithADirectCounterRead` : deux tests de la branche lisaient le compteur du GC en direct.
+  - Corrigé ensuite et vérifié par tests ciblés, sans nouvelle suite complète : `AllocationWindowGuardTests`, `ChildEntityDynamicBodyTests`, `SceneComponentWorldPoseTests` et les tests dont le nom contient `Audio`, 1997/1997 ; dossiers `Physics` et `Scene`, 1737/1737 ; le nouveau test graphique `LightSortingCameraEyeGpuTests`, 1/1, seul `testhost`.
+  - Ce test graphique est rouge en donnant à titre provisoire `view.Camera.Position` à `WorldLightCollector.Collect` (lumière de tête en x = 30 au lieu de 10), vert avec l'oeil. Aucun code de production modifié hors le commentaire d'`AudioScenePose`.
+
+
 
 Demande de l'auteur du 2026-12-23. Règles communes :
 
@@ -139,12 +144,14 @@ Peut avancer à part, sans toucher au code :
 - P5 (place de tous les corps sous un parent mis à l'échelle), tranchée par l'auteur le 2026-12-24 : oui, tous les corps des enfants sont placés là où l'enfant est dessiné ; la taille reste celle réglée sur chacun ; le son garde sa place. Les deux points de l'analyse (position de caméra, décalage du monde) se traitent dans 1.3.
 - Test instable, hors de ce chantier : `ScreenEffectComponentScreenLayerTests.AViewDrawnWithoutComposingItsScreenLayers_IsReportedAtTheNextUpdate_Once`. Cause probable, non prouvée (message de l'échec non gardé) : `Logs` parcourt une liste statique sans verrou (`Logs.cs:5`), que d'autres classes de test modifient en parallèle. `Logs` n'est pas corrigé ici.
 
-- Sprite statique sans parent spatial, lui-même tourné ou mis à l'échelle (antérieur au chantier, inchangé) : ses volumes restent placés le long des axes du monde sans suivre sa rotation, et la matrice passée au backend porte l'échelle (D5 de `docs/audits/retrodoc-review-physics-and-collision.md`).
+- Sprite statique sans parent spatial, lui-même tourné ou mis à l'échelle (antérieur au chantier, inchangé) ; question posée à l'auteur, rien n'est corrigé : le centre de ses volumes ne tourne pas autour de l'origine du sprite, alors que l'orientation du corps est transmise ; la matrice passée au backend porte l'échelle, donc avec rotation et échelle ensemble cette orientation est fausse (D5 de `docs/audits/retrodoc-review-physics-and-collision.md`).
 
 - Test instable, cause non établie : `MotionAndSteeringRegistrationTests.EveryExitPath_TakesTheSteeringComponentOutOfTheQueries` (cas `wall`, `world.ClearEntities`), un échec le 2026-12-24 dans un passage de 3755 tests (message non gardé), vert seul (71/71) et au passage suivant (3755/3755). L'entité du test n'a pas de parent : le changement de 5.5 n'y modifie aucune valeur.
 
 - Antérieur au chantier, non corrigé : annulation d'un geste du gizmo sous un parent dont une composante d'échelle est nulle. `EditorViewportGizmoController.ApplySnapshots` réécrit `Scale`, dont le setter divise par l'échelle du parent : l'échelle locale de l'enfant devient NaN ou infinie, même pour une simple rotation. `Position` est protégée, `Scale` non.
 - Antérieur au chantier, non corrigé : `PhysicsBaseComponent.AdvanceKinematic` ajoute la vitesse à la position locale du parent. Sous un parent tourné ou mis à l'échelle, le déplacement monde n'a ni la direction ni la longueur de la vitesse.
+
+- Contour de débogage des volumes d'un sprite, non corrigé : `SpriteRendererComponent.DrawCollisions` le trace le long des axes du monde. Sous un parent tourné, il ne coïncide plus avec le centre du corps. Affichage seul, option désactivée par défaut.
 
 ## Workflow follow-up
 
