@@ -1,8 +1,9 @@
 # ADR-0433: Gizmo drags stay in proportion at grazing angles
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-24
 - **Source**: request of the author on 2026-12-24 (a move of a few pixels could become a gigantic displacement); the measures are in `CasaEngine.Tests/Editor/GizmoGrazingAngleTests.cs`
+- **Acceptance**: the behaviours were submitted to the author, who accepted the manual check on 2026-12-24 ("recette OK pour tout"). The rule below 20 degrees for an axis (commit `c8c58e431`) was finished while the author was testing, so the author may not have seen it.
 
 ## Context
 
