@@ -1,5 +1,6 @@
 using System.Globalization;
 using CasaEngine.Framework.Cutscenes;
+using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Scripting.Coroutines;
 
 namespace CasaEngine.EditorServices.Cutscenes;
@@ -257,6 +258,20 @@ public static class CutsceneReadOnlyDocumentBuilder
                 node.AddProperty("amount", tintGroupAction.Amount is { } groupAmount ? FormatNumber(groupAmount) : string.Empty);
                 node.AddProperty("seconds", FormatNumber(tintGroupAction.Seconds));
                 node.AddProperty("interpolation", tintGroupAction.Interpolation.ToString());
+                break;
+
+            case AnimateTransformCutsceneActionData animateTransformAction:
+                node.AddProperty("entity", animateTransformAction.EntityName ?? string.Empty);
+                node.AddProperty("axes", animateTransformAction.Axes.ToString());
+                node.AddProperty("at_end", animateTransformAction.AtEnd.ToString());
+                foreach (VisualEffectPropertyTrack track in animateTransformAction.Tracks)
+                {
+                    int keyCount = track.Track.KeyCount;
+                    node.AddProperty(
+                        "tracks." + VisualEffectProperties.GetName(track.Property),
+                        $"{keyCount.ToString(CultureInfo.InvariantCulture)} key{(keyCount == 1 ? string.Empty : "s")}, last at {FormatNumber((float)track.Track.LastKeyTime)} s");
+                }
+
                 break;
 
             case CameraShotCutsceneActionData cameraShotAction:

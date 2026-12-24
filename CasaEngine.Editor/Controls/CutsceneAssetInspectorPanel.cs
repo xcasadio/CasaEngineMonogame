@@ -16,6 +16,7 @@ using CasaEngine.EditorServices.History;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Cutscenes;
+using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Input;
 using CasaEngine.Framework.Rendering.ScreenEffects;
 using CasaEngine.Framework.Scene.Entities;
@@ -318,6 +319,33 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             ExecuteCommand(historyContext, new EditorCompositeCommand(description, commands));
         }
 
+        return null;
+    }
+
+    /// <summary>
+    /// Edits the keyed tracks of an <c>AnimateTransform</c> action as a single entry of the history (ADR-0405).
+    /// <paramref name="change"/> edits a copy of the list and returns the reason it refuses, or null; a refusal writes nothing.
+    /// Returns a message when the change is refused.
+    /// </summary>
+    internal string? EditTracks(AnimateTransformCutsceneActionData action, string description, Func<List<VisualEffectPropertyTrack>, string?> change)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        ArgumentNullException.ThrowIfNull(change);
+
+        string? refusal = GetEditRefusal(action, out var historyContext);
+        if (refusal != null)
+        {
+            return refusal;
+        }
+
+        var tracks = new List<VisualEffectPropertyTrack>(action.Tracks);
+        refusal = change(tracks);
+        if (refusal != null)
+        {
+            return refusal;
+        }
+
+        ExecuteCommand(historyContext, new SetCutsceneActionTracksCommand(action, tracks, description));
         return null;
     }
 
