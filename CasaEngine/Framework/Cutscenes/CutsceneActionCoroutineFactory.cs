@@ -16,6 +16,7 @@ using CasaEngine.Framework.Input;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Rendering.ScreenEffects;
 using CasaEngine.Framework.Scene.Cameras;
+using CasaEngine.Framework.Scene.CameraShakes;
 using CasaEngine.Framework.Scene.Interpolation;
 using CasaEngine.Framework.UI;
 using CasaEngine.Framework.Scripting.Coroutines;
@@ -447,6 +448,23 @@ internal static class CutsceneActionCoroutineFactory
                     while (IsDampPending(eyePoint) || IsDampPending(focusPoint))
                     {
                         yield return null;
+                    }
+
+                    break;
+                }
+
+            case CameraShakeCutsceneActionData cameraShakeAction:
+                {
+                    if (!TryStartCameraShake(cameraShakeAction, world, owner, out string cameraShakeFailure))
+                    {
+                        FailPlay(owner, cameraShakeFailure, playToken);
+                        yield break;
+                    }
+
+                    // The director gives the shake its time and ends it with the play (ADR-0417 D5): the action only waits.
+                    if (cameraShakeAction.Wait)
+                    {
+                        yield return WaitFor(owner, cameraShakeAction.Seconds);
                     }
 
                     break;
@@ -1683,6 +1701,35 @@ internal static class CutsceneActionCoroutineFactory
 
     private static bool IsDampPending(CameraShotPointState point)
         => point != null && point.Curve == CameraShotCurve.Damp && !point.Finished && !point.Dead;
+
+    /// <summary>Checks the camera and the settings of a CameraShake, then starts it. A failure leaves the view as it is.</summary>
+    private static bool TryStartCameraShake(CameraShakeCutsceneActionData action, World world, CutsceneDirector owner, out string failure)
+    {
+        Entity cameraEntity = ResolveEntity(world, owner, action.EntityName);
+        if (cameraEntity == null)
+        {
+            failure = $"CameraShake: entity '{action.EntityName}' was not found in the world.";
+            return false;
+        }
+
+        PerspectiveCameraComponent camera = cameraEntity.GetComponent<PerspectiveCameraComponent>();
+        if (camera == null)
+        {
+            failure = $"CameraShake: entity '{action.EntityName}' has no PerspectiveCameraComponent.";
+            return false;
+        }
+
+        CameraShakeSettings settings = action.ToSettings();
+        if (settings.GetError() is { } error)
+        {
+            failure = $"CameraShake.{error}";
+            return false;
+        }
+
+        owner.StartCameraShake(camera, in settings);
+        failure = null;
+        return true;
+    }
 
     /// <summary>
     /// Resolves the points of a CameraShot action and starts them on the camera (ADR-0355). Everything is checked before

@@ -4,6 +4,7 @@ using CasaEngine.Framework.Effects.Serialization;
 using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Rendering.ScreenEffects;
+using CasaEngine.Framework.Scene.CameraShakes;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
 
@@ -580,6 +581,10 @@ public static class CutsceneAssetJsonSerializer
 
                 break;
 
+            case CameraShakeCutsceneActionData cameraShakeAction:
+                SaveCameraShake(cameraShakeAction, node);
+                break;
+
             case AnimateTransformCutsceneActionData animateTransformAction:
                 SaveAnimateTransform(animateTransformAction, node);
                 break;
@@ -715,6 +720,7 @@ public static class CutsceneAssetJsonSerializer
             CutsceneActionTypes.FadeEntity => LoadFadeEntity(node),
             CutsceneActionTypes.CameraShot => LoadCameraShot(node),
             CutsceneActionTypes.TintGroup => LoadTintGroup(node),
+            CutsceneActionTypes.CameraShake => LoadCameraShake(node),
             CutsceneActionTypes.AnimateTransform => LoadAnimateTransform(node),
             _ => new UnknownCutsceneActionData(actionType)
         };
@@ -1326,6 +1332,74 @@ public static class CutsceneAssetJsonSerializer
         action.Amount = ReadNumber(node, "amount", action.FormatErrors);
         action.Seconds = ReadNumber(node, "seconds", action.FormatErrors) ?? 0f;
         action.Interpolation = ReadRampInterpolation(node, action.FormatErrors);
+        return action;
+    }
+
+    // A value at its default is not written, except the duration and the frequency, which have none.
+    private static void SaveCameraShake(CameraShakeCutsceneActionData action, JObject node)
+    {
+        if (action.EntityName != null)
+        {
+            node["entity"] = action.EntityName;
+        }
+
+        node["seconds"] = action.Seconds;
+        if (action.PositionAmplitude != Vector3.Zero)
+        {
+            node["position_amplitude"] = SaveVector3(action.PositionAmplitude);
+        }
+
+        if (action.RotationAmplitudeDegrees != Vector3.Zero)
+        {
+            node["rotation_amplitude_degrees"] = SaveVector3(action.RotationAmplitudeDegrees);
+        }
+
+        node["frequency"] = action.Frequency;
+        if (action.Waveform == CameraShakeWaveform.Sine)
+        {
+            node["waveform"] = "sine";
+        }
+
+        if (action.Seed != 0)
+        {
+            node["seed"] = action.Seed;
+        }
+
+        if (action.FadeInSeconds != 0f)
+        {
+            node["fade_in_seconds"] = action.FadeInSeconds;
+        }
+
+        if (action.HalfLifeSeconds is { } halfLife)
+        {
+            node["half_life_seconds"] = halfLife;
+        }
+
+        if (action.FadeOutSeconds != 0f)
+        {
+            node["fade_out_seconds"] = action.FadeOutSeconds;
+        }
+
+        if (!action.Wait)
+        {
+            node["wait"] = false;
+        }
+    }
+
+    private static CameraShakeCutsceneActionData LoadCameraShake(JObject node)
+    {
+        var action = new CameraShakeCutsceneActionData();
+        action.EntityName = ReadString(node, "entity", action.FormatErrors);
+        action.Seconds = ReadNumber(node, "seconds", action.FormatErrors) ?? 0f;
+        action.PositionAmplitude = ReadVector3(node, "position_amplitude", action.FormatErrors) ?? Vector3.Zero;
+        action.RotationAmplitudeDegrees = ReadVector3(node, "rotation_amplitude_degrees", action.FormatErrors) ?? Vector3.Zero;
+        action.Frequency = ReadNumber(node, "frequency", action.FormatErrors) ?? 0f;
+        action.Waveform = ReadChoice(node, "waveform", "noise", "sine", action.FormatErrors) ? CameraShakeWaveform.Sine : CameraShakeWaveform.Noise;
+        action.Seed = ReadInteger(node, "seed", action.FormatErrors) ?? 0;
+        action.FadeInSeconds = ReadNumber(node, "fade_in_seconds", action.FormatErrors) ?? 0f;
+        action.HalfLifeSeconds = ReadNumber(node, "half_life_seconds", action.FormatErrors);
+        action.FadeOutSeconds = ReadNumber(node, "fade_out_seconds", action.FormatErrors) ?? 0f;
+        action.Wait = ReadBoolean(node, "wait", action.FormatErrors) ?? true;
         return action;
     }
 

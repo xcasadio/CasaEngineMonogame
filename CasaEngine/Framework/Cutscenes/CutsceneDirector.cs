@@ -5,6 +5,7 @@ using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Scene.Cameras;
+using CasaEngine.Framework.Scene.CameraShakes;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.Interpolation;
@@ -70,6 +71,9 @@ public sealed class CutsceneDirector
 
     // The AnimateTransform actions in progress that give their start pose back, however the play ends (ADR-0405 D5).
     private readonly List<CutsceneTransformAnimation> _restoredAnimations = new(4);
+
+    // The camera shakes the play gives their time to (ADR-0417 D5); they end with it.
+    private readonly List<PlayedCameraShake> _cameraShakes = new(4);
 
     // The named sounds of the play in progress, which end with it (ADR-0419).
     private readonly CutsceneHeldSounds _heldSounds;
@@ -877,6 +881,7 @@ public sealed class CutsceneDirector
         ReleaseGroupTints(state);
         FinishSteppedScreenFades();
         RestoreAnimatedTransforms();
+        EndCameraShakes(state);
         _heldSounds.StopAll(letFadesFinish: state == CutsceneRuntimeState.Completed);
         _roleBindings.Clear();
         _playParameters.Clear();
@@ -1430,6 +1435,58 @@ public sealed class CutsceneDirector
         _restoredAnimations.Clear();
     }
 
+    /// <summary>A camera shake of the play: the instant of the play it started at.</summary>
+    private readonly record struct PlayedCameraShake(CameraShakeHandle Handle, float Seconds, double StartSeconds, long StartFrame);
+
+    /// <summary>Starts a camera shake for an action of the play in progress, on the clock the play is drawn with.</summary>
+    internal void StartCameraShake(PerspectiveCameraComponent camera, in CameraShakeSettings settings)
+    {
+        CameraShakeHandle handle = _world.RuntimeSystems.CameraShakes.StartDriven(camera, in settings, _renderInterpolationClock);
+        _cameraShakes.Add(new PlayedCameraShake(handle, settings.Seconds, PlayElapsedSeconds, PlayElapsedFrames));
+    }
+
+    // Before the clock of the play moves on, so that a shake is at the instant the coroutines of this step posed the rest at.
+    // On a game-driven clock the instant comes from the step count, and the last step is the exact end.
+    private void AdvanceCameraShakes()
+    {
+        int kept = 0;
+        for (int index = 0; index < _cameraShakes.Count; index++)
+        {
+            PlayedCameraShake shake = _cameraShakes[index];
+            double seconds = PlayElapsedSeconds - shake.StartSeconds;
+            if (IsManualClock)
+            {
+                long steps = PlayElapsedFrames - shake.StartFrame;
+                seconds = steps >= StepsFor(shake.Seconds) ? shake.Seconds : (double)steps / StepsPerSecond;
+            }
+
+            if (_world.RuntimeSystems.CameraShakes.SetTime(shake.Handle, seconds) && seconds < shake.Seconds)
+            {
+                _cameraShakes[kept++] = shake;
+            }
+        }
+
+        _cameraShakes.RemoveRange(kept, _cameraShakes.Count - kept);
+    }
+
+    // The last step of a completed play on a render clock is still to be drawn; a stopped or failed play gives the view back at once.
+    private void EndCameraShakes(CutsceneRuntimeState state)
+    {
+        for (int index = 0; index < _cameraShakes.Count; index++)
+        {
+            if (state == CutsceneRuntimeState.Completed)
+            {
+                _world.RuntimeSystems.CameraShakes.End(_cameraShakes[index].Handle);
+            }
+            else
+            {
+                _world.RuntimeSystems.CameraShakes.Stop(_cameraShakes[index].Handle);
+            }
+        }
+
+        _cameraShakes.Clear();
+    }
+
     // The tints of the play that ends. The last step of a completed play on a render clock is still to be drawn: its tints wait
     // like the elements of its effects (ADR-0378). Those of a stopped or failed play leave at once.
     private void ReleaseGroupTints(CutsceneRuntimeState state)
@@ -1532,6 +1589,7 @@ public sealed class CutsceneDirector
             return;
         }
 
+        AdvanceCameraShakes();
         PlayElapsedFrames++;
         if (_manualCoroutines != null)
         {

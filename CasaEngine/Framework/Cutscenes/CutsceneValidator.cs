@@ -503,6 +503,10 @@ public static class CutsceneValidator
 
                 break;
 
+            case CameraShakeCutsceneActionData cameraShakeAction:
+                ValidateCameraShake(cameraShakeAction, path, result);
+                break;
+
             case TintGroupCutsceneActionData tintGroupAction:
                 ValidateTintGroup(tintGroupAction, path, result);
                 break;
@@ -778,6 +782,34 @@ public static class CutsceneValidator
         if (value == null)
         {
             ReportMissing(key, formatErrors, path, actionName, result);
+        }
+    }
+
+    private static readonly string[] CameraShakeKeys =
+    [
+        "seconds", "position_amplitude", "rotation_amplitude_degrees", "frequency", "waveform", "seed", "fade_in_seconds",
+        "half_life_seconds", "fade_out_seconds", "wait",
+    ];
+
+    /// <summary>CameraShake (ADR-0417 D3): a camera, then every rule of the shake its values break.</summary>
+    private static void ValidateCameraShake(CameraShakeCutsceneActionData action, string path, CutsceneValidationResult result)
+    {
+        const string actionName = "CameraShake";
+        ValidateRequiredString(action.EntityName, "entity", action.FormatErrors, path, actionName, result);
+        bool isWellFormed = true;
+        foreach (string key in CameraShakeKeys)
+        {
+            isWellFormed &= !action.FormatErrors.ContainsKey(key);
+            ReportFormatError(key, action.FormatErrors, path, actionName, result);
+        }
+
+        // A malformed value reads as its default: the rules would speak of a value the file does not hold.
+        if (isWellFormed)
+        {
+            foreach (string error in action.ToSettings().GetErrors())
+            {
+                result.AddError(path, $"{actionName}.{error}");
+            }
         }
     }
 

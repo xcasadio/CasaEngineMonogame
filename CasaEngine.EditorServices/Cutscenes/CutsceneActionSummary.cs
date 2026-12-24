@@ -61,6 +61,7 @@ public static class CutsceneActionSummary
             CameraShotCutsceneActionData cameraShot => $"{action.Type}  {Text(cameraShot.EntityName)}{CameraShotPointSuffix("eye", cameraShot.Eye)}{CameraShotPointSuffix("focus", cameraShot.Focus)}",
             SetVisibleCutsceneActionData setVisible => $"{action.Type}  {Text(setVisible.EntityName)} → {(setVisible.Visible is { } visible ? (visible ? "visible" : "hidden") : Unknown)}",
             TintGroupCutsceneActionData tintGroup => $"{action.Type}  {Text(tintGroup.Group)}{(tintGroup.Color is { } color ? $" → {Vector(color)}" : string.Empty)}{(tintGroup.Amount is { } amount ? $"  amount {Number(amount)}" : string.Empty)} over {Number(tintGroup.Seconds)} s",
+            CameraShakeCutsceneActionData shake => $"{action.Type}  {Text(shake.EntityName)}  {Number(shake.Frequency)} Hz over {Number(shake.Seconds)} s{(shake.Wait ? string.Empty : ", no wait")}",
             AnimateTransformCutsceneActionData animate => $"{action.Type}  {Text(animate.EntityName)}  {TrackNames(animate)} over {Number((float)animate.DurationSeconds)} s{(animate.AtEnd == AnimateTransformEnd.Restore ? ", then back" : string.Empty)}",
             UnknownCutsceneActionData => $"{action.Type}  (unknown type)",
             _ => action.Type,

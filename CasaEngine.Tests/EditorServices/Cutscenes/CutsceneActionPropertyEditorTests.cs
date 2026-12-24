@@ -70,10 +70,10 @@ public sealed class CutsceneActionPropertyEditorTests
             var action = CreateAction(type);
             foreach (var property in CutsceneActionPropertyEditor.GetProperties(action))
             {
-                // The last enum name is never the default of an optional key, so Save writes it. A camera shot (ADR-0355) and a
-                // visual effect (ADR-0351) leave a key out at its default, so their flags take the value other than their default
+                // The last enum name is never the default of an optional key, so Save writes it. A camera shot (ADR-0355), a
+                // camera shake (ADR-0417) and a visual effect (ADR-0351) leave a key out at its default, so their flags take the value other than their default
                 // (most default to true; the hold at the end of an orbit, ADR-0387, defaults to false).
-                bool otherFlag = type is CutsceneActionTypes.CameraShot or CutsceneActionTypes.PlayEffect && property.Kind == CutsceneActionPropertyKind.Boolean;
+                bool otherFlag = type is CutsceneActionTypes.CameraShot or CutsceneActionTypes.CameraShake or CutsceneActionTypes.PlayEffect && property.Kind == CutsceneActionPropertyKind.Boolean;
                 object? value = otherFlag
                     ? !(bool)property.GetValue(action)!
                     : property.Kind == CutsceneActionPropertyKind.Enum ? Samples(property).Last() : Sample(property);
@@ -404,6 +404,7 @@ public sealed class CutsceneActionPropertyEditorTests
             CutsceneActionTypes.PlaySound, CutsceneActionTypes.PlayMusic, CutsceneActionTypes.Event, CutsceneActionTypes.PlayClip, CutsceneActionTypes.FaceEntity, CutsceneActionTypes.MoveRelative,
             CutsceneActionTypes.MoveBy, CutsceneActionTypes.RestoreTransform, CutsceneActionTypes.SetVisible, CutsceneActionTypes.FadeEntity, CutsceneActionTypes.CameraShot,
             CutsceneActionTypes.PlayEffect, CutsceneActionTypes.WaitSignal, CutsceneActionTypes.StopSound, CutsceneActionTypes.TintGroup, CutsceneActionTypes.AnimateTransform,
+            CutsceneActionTypes.CameraShake,
         ];
 
         foreach (string type in ActionTypes)

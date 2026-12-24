@@ -2,6 +2,7 @@ using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Rendering.ScreenEffects;
+using CasaEngine.Framework.Scene.CameraShakes;
 using Microsoft.Xna.Framework;
 
 namespace CasaEngine.EditorServices.Cutscenes;
@@ -95,6 +96,7 @@ public static class CutsceneActionPropertyEditor
             PlayEffectCutsceneActionData playEffect => playEffect.FormatErrors,
             TintGroupCutsceneActionData tintGroup => tintGroup.FormatErrors,
             AnimateTransformCutsceneActionData animateTransform => animateTransform.FormatErrors,
+            CameraShakeCutsceneActionData cameraShake => cameraShake.FormatErrors,
             _ => null,
         };
     }
@@ -301,6 +303,20 @@ public static class CutsceneActionPropertyEditor
                 NullableFlag<SetVisibleCutsceneActionData>("visible", a => a.Visible, (a, v) => a.Visible = v),
             ],
             [CutsceneActionTypes.CameraShot] = BuildCameraShotProperties(),
+            [CutsceneActionTypes.CameraShake] =
+            [
+                Text<CameraShakeCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
+                Number<CameraShakeCutsceneActionData>("seconds", a => a.Seconds, (a, v) => a.Seconds = v).Within(0, isMinimumExclusive: true),
+                Vector<CameraShakeCutsceneActionData>("position_amplitude", a => a.PositionAmplitude, (a, v) => a.PositionAmplitude = v).OmittedAtDefault(),
+                Vector<CameraShakeCutsceneActionData>("rotation_amplitude_degrees", a => a.RotationAmplitudeDegrees, (a, v) => a.RotationAmplitudeDegrees = v).OmittedAtDefault(),
+                Number<CameraShakeCutsceneActionData>("frequency", a => a.Frequency, (a, v) => a.Frequency = v).Within(0, isMinimumExclusive: true),
+                Choice<CameraShakeCutsceneActionData, CameraShakeWaveform>("waveform", a => a.Waveform, (a, v) => a.Waveform = v).OmittedAtDefault(),
+                Integer<CameraShakeCutsceneActionData>("seed", a => a.Seed, (a, v) => a.Seed = v).OmittedAtDefault(),
+                Number<CameraShakeCutsceneActionData>("fade_in_seconds", a => a.FadeInSeconds, (a, v) => a.FadeInSeconds = v).Within(0).OmittedAtDefault(),
+                NullableNumber<CameraShakeCutsceneActionData>("half_life_seconds", a => a.HalfLifeSeconds, (a, v) => a.HalfLifeSeconds = v).Within(0, isMinimumExclusive: true),
+                Number<CameraShakeCutsceneActionData>("fade_out_seconds", a => a.FadeOutSeconds, (a, v) => a.FadeOutSeconds = v).Within(0).OmittedAtDefault(),
+                Flag<CameraShakeCutsceneActionData>("wait", a => a.Wait, (a, v) => a.Wait = v).OmittedAtDefault(),
+            ],
             [CutsceneActionTypes.PlayEffect] =
             [
                 Identifier<PlayEffectCutsceneActionData>("effect", a => a.EffectAssetId, (a, v) => a.EffectAssetId = v).Means(CutsceneActionPropertySemantic.VisualEffect),
@@ -471,6 +487,10 @@ public static class CutsceneActionPropertyEditor
     private static CutsceneActionProperty NullableNumber<TAction>(string key, Func<TAction, float?> get, Action<TAction, float?> set)
         where TAction : CutsceneActionData
         => new(key, CutsceneActionPropertyKind.Number, true, typeof(float), a => get((TAction)a), (a, v) => set((TAction)a, (float?)v));
+
+    private static CutsceneActionProperty Integer<TAction>(string key, Func<TAction, int> get, Action<TAction, int> set)
+        where TAction : CutsceneActionData
+        => new(key, CutsceneActionPropertyKind.Integer, false, typeof(int), a => get((TAction)a), (a, v) => set((TAction)a, (int)v!));
 
     private static CutsceneActionProperty NullableInteger<TAction>(string key, Func<TAction, int?> get, Action<TAction, int?> set)
         where TAction : CutsceneActionData
