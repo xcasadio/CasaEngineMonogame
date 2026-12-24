@@ -6,7 +6,7 @@
 
 ## 2. Descendants
 
-- [ ] 2.1 ⏳ Les corps et les boîtes des descendants suivent leur parent en aperçu d'édition ; tests. Validation : mêmes builds, tests `Physics`, `Scene` et `Editor`.
+- [x] 2.1 ✅ Les corps et les boîtes des descendants suivent leur parent en aperçu d'édition ; tests. Validation : mêmes builds, tests `Physics`, `Scene` et `Editor`.
 
 ## Points ouverts
 

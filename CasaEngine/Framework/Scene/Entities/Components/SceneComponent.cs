@@ -865,6 +865,51 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     private void OnLocalTransformChanged(object sender, EventArgs e)
     {
         IsBoundingBoxDirty = true;
+
+        // The editor preview updates no physics component, so what this component places is told here (ADR-0435). Nowhere
+        // else: a running world keeps its bodies up to date itself.
+        if (Owner?.World?.ExecutionPolicy is { UseExternalViewManagement: true, UpdatePhysicsComponents: false })
+        {
+            NotifyDescendantsMoved();
+        }
+    }
+
+    /// <summary>A component this one is placed under moved: its own local transform did not change.</summary>
+    internal virtual void OnAncestorMoved()
+    {
+        IsBoundingBoxDirty = true;
+        NotifyDescendantsMoved();
+    }
+
+    // Those whose SpatialParent is this component: the child components, and for the root of an entity the roots and the
+    // entity components of its child entities. Allocation free: it runs on each move of a drag.
+    private void NotifyDescendantsMoved()
+    {
+        for (int index = 0; index < Children.Count; index++)
+        {
+            Children[index].OnAncestorMoved();
+        }
+
+        if (Owner is not { } owner || !ReferenceEquals(owner.RootComponent, this))
+        {
+            return;
+        }
+
+        var entities = owner.ChildList;
+        for (int index = 0; index < entities.Count; index++)
+        {
+            var child = entities[index];
+            child.RootComponent?.OnAncestorMoved();
+
+            var components = child.ComponentList;
+            for (int componentIndex = 0; componentIndex < components.Count; componentIndex++)
+            {
+                if (components[componentIndex] is SceneComponent { Parent: null } component)
+                {
+                    component.OnAncestorMoved();
+                }
+            }
+        }
     }
 
     protected SceneComponent(SceneComponent other) : base(other)

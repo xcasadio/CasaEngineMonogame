@@ -30,7 +30,7 @@ Deux défauts constatés par la relecture de `6d5d9f277` (branche `fix/gizmo-und
 - Editor: `docs/editor/world-editing.md`.
 - Architecture: `docs/architecture/world-editing.md`.
 - Tutorials: None.
-- ADR: ADR-0434.
+- ADR: ADR-0434, ADR-0435.
 - Screenshots: None.
 - Examples: None.
 - Documentation validation: `check_docs_fast.py --strict`.
