@@ -733,7 +733,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
                 emitter.Renderer.BillboardPivot = Vector2.Zero;
             }
         }, Defaults.Renderer.RenderMode), "Render Mode",
-            "Mesh needs a static model and read-only depth with Alpha or Additive blending. Quad textures, flipbook and mirroring must be off.");
+            "Mesh needs a static model and read-only depth with Alpha, Additive or Subtractive blending. Quad textures, flipbook and mirroring must be off.");
         rendering.Property("model", CreateProperty("Static Model", () => emitter.Renderer.ModelAssetId,
             value => emitter.Renderer.ModelAssetId = value, Guid.Empty).WithEditorKey(ModelEditorKey)
             .WithIsEnabled(() => emitter.Renderer.RenderMode == ParticleRenderMode.Mesh), "Static Model",

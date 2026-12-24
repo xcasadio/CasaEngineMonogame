@@ -31,7 +31,11 @@ public static class ParticleEffectAssetJsonSerializer
         node["type"] = nameof(ParticleEffectAsset);
         var subEmitterTargets = GetSubEmitterTargets(asset);
         int version = ParticleEffectAsset.LegacyWriteVersion;
-        if (asset.Emitters.Exists(static emitter => emitter.Initial.StartColor.HasIntensity || emitter.Simulation.ColorOverLifetime.HasIntensity))
+        if (asset.Emitters.Exists(UsesMotionModules))
+        {
+            version = ParticleEffectAsset.MotionModulesVersion;
+        }
+        else if (asset.Emitters.Exists(static emitter => emitter.Initial.StartColor.HasIntensity || emitter.Simulation.ColorOverLifetime.HasIntensity))
         {
             version = ParticleEffectAsset.HdrColorVersion;
         }
@@ -126,6 +130,19 @@ public static class ParticleEffectAssetJsonSerializer
     {
         ArgumentNullException.ThrowIfNull(node);
         WriteVersion(node, ParticleEffectAsset.CurrentVersion);
+    }
+
+    /// <summary>True when the emitter uses a value that only version 8 reads.</summary>
+    private static bool UsesMotionModules(ParticleEmitterDefinition emitter)
+        => emitter.Renderer.BlendMode == ParticleBlendMode.Subtractive;
+
+    /// <summary>Refuses a key of version 8 in an older file, with its path.</summary>
+    private static void RequireMotionModules(int version, string path)
+    {
+        if (version < ParticleEffectAsset.MotionModulesVersion)
+        {
+            throw new JsonSerializationException($"{path}: requires particle version {ParticleEffectAsset.MotionModulesVersion}.");
+        }
     }
 
     private static void WriteVersion(JObject node, int version)
@@ -738,6 +755,10 @@ public static class ParticleEffectAssetJsonSerializer
         renderer.ModelAssetId = node["model_asset_id"]?.GetGuid() ?? renderer.ModelAssetId;
         renderer.Flipbook = LoadFlipbook(node["flipbook"] as JObject, renderer.Flipbook, version, $"emitters[{emitterIndex}].renderer.flipbook");
         renderer.BlendMode = node["blend_mode"] is { } blendModeToken ? blendModeToken.GetEnum<ParticleBlendMode>() : renderer.BlendMode;
+        if (renderer.BlendMode == ParticleBlendMode.Subtractive)
+        {
+            RequireMotionModules(version, $"emitters[{emitterIndex}].renderer.blend_mode Subtractive");
+        }
         renderer.SortMode = node["sort_mode"] is { } sortModeToken ? sortModeToken.GetEnum<ParticleSortMode>() : renderer.SortMode;
         renderer.DepthTest = node["depth_test"]?.GetBoolean() ?? renderer.DepthTest;
         renderer.DepthWrite = node["depth_write"]?.GetBoolean() ?? renderer.DepthWrite;

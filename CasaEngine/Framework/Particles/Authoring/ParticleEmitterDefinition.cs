@@ -189,10 +189,10 @@ public sealed class ParticleEmitterDefinition
         {
             return "Mesh rendering does not support quad textures, flipbooks or mirroring; textures come from the model.";
         }
-        if (Renderer.BlendMode is not (ParticleBlendMode.Alpha or ParticleBlendMode.Additive)
+        if (Renderer.BlendMode is not (ParticleBlendMode.Alpha or ParticleBlendMode.Additive or ParticleBlendMode.Subtractive)
             || !Renderer.DepthTest || Renderer.DepthWrite)
         {
-            return "Mesh rendering requires Alpha or Additive blending and read-only depth.";
+            return "Mesh rendering requires Alpha, Additive or Subtractive blending and read-only depth.";
         }
 
         return null;

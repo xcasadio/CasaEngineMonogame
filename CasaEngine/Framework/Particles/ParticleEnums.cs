@@ -8,6 +8,9 @@ public enum ParticleBlendMode
     Alpha,
     Additive,
     Multiply,
+
+    /// <summary>The target minus the colour times its alpha, channel by channel (ADR-0406).</summary>
+    Subtractive,
 }
 
 /// <summary>

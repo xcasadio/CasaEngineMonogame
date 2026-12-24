@@ -74,7 +74,7 @@ public sealed class ParticleMeshTests
         }
         Assert.Contains(option switch
         {
-            "multiply" => "Alpha or Additive",
+            "multiply" => "Alpha, Additive or Subtractive",
             "depth write" => "read-only depth",
             "model_asset_id" => "requires a static model asset",
             _ => option,

@@ -873,7 +873,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         var blend = Prop<ParticleBlendMode>(rig, prefix + "blend");
         Assert.True(blend.TrySetValue(ParticleBlendMode.Multiply));
         Assert.Same(problems, CustomRow(rig, "problems/state"));
-        Assert.Contains("Alpha or Additive", problems.Text);
+        Assert.Contains("Alpha, Additive or Subtractive", problems.Text);
         Assert.True(blend.TrySetValue(ParticleBlendMode.Additive));
         Assert.Equal("Preview not checked", problems.Text);
     }
