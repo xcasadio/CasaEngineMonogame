@@ -221,6 +221,15 @@ public static class CutsceneReadOnlyDocumentBuilder
                 node.AddProperty("start_seconds_add", playClipAction.StartSecondsAddParameter ?? string.Empty);
                 break;
 
+            case PlaySpriteAnimationCutsceneActionData spriteAnimationAction:
+                node.AddProperty("entity", spriteAnimationAction.EntityName ?? string.Empty);
+                node.AddProperty("animation", spriteAnimationAction.Animation ?? string.Empty);
+                node.AddProperty("wait", spriteAnimationAction.Wait == PlayClipWait.None ? "none" : "end");
+                node.AddProperty("loop", spriteAnimationAction.Loop is { } spriteAnimationLoop ? FormatBool(spriteAnimationLoop) : string.Empty);
+                node.AddProperty("speed", FormatNumber(spriteAnimationAction.Speed));
+                node.AddProperty("start_seconds", FormatNumber(spriteAnimationAction.StartSeconds));
+                break;
+
             case FaceEntityCutsceneActionData faceEntityAction:
                 node.AddProperty("entity", faceEntityAction.EntityName ?? string.Empty);
                 node.AddProperty("toward", faceEntityAction.TowardName ?? string.Empty);
@@ -235,6 +244,19 @@ public static class CutsceneReadOnlyDocumentBuilder
                 node.AddProperty("stop_distance_add", moveRelativeAction.StopDistanceAddParameter ?? string.Empty);
                 node.AddProperty("seconds", FormatNumber(moveRelativeAction.Seconds));
                 node.AddProperty("keep_height", FormatBool(moveRelativeAction.KeepHeight));
+                break;
+
+            case PlayTransformTrackCutsceneActionData transformTrackAction:
+                node.AddProperty("entity", transformTrackAction.EntityName ?? string.Empty);
+                node.AddProperty("track", transformTrackAction.TrackName ?? string.Empty);
+
+                // Only when given, as it is saved.
+                if (!string.IsNullOrEmpty(transformTrackAction.RelativeToName))
+                {
+                    node.AddProperty("relative_to", transformTrackAction.RelativeToName);
+                }
+
+                node.AddProperty("wait", transformTrackAction.Wait == PlayClipWait.None ? "none" : "end");
                 break;
 
             case MoveByCutsceneActionData moveByAction:
@@ -322,6 +344,23 @@ public static class CutsceneReadOnlyDocumentBuilder
                     node.AddProperty("follow", FormatBool(true));
                 }
 
+                // ADR-0425: the name only when given, as it is saved.
+                if (!string.IsNullOrEmpty(playSoundAction.Name))
+                {
+                    node.AddProperty("name", playSoundAction.Name);
+                }
+
+                break;
+
+            case FadeSoundCutsceneActionData fadeSoundAction:
+                node.AddProperty("name", fadeSoundAction.Name ?? string.Empty);
+                node.AddProperty("target_volume", fadeSoundAction.TargetVolume is { } fadeSoundVolume ? FormatNumber(fadeSoundVolume) : string.Empty);
+                node.AddProperty("duration_seconds", FormatNumber(fadeSoundAction.DurationSeconds));
+                break;
+
+            case StopSoundCutsceneActionData stopSoundAction:
+                node.AddProperty("name", stopSoundAction.Name ?? string.Empty);
+                node.AddProperty("fade_out_seconds", FormatNumber(stopSoundAction.FadeOutSeconds));
                 break;
 
             case UnknownCutsceneActionData unknownAction:

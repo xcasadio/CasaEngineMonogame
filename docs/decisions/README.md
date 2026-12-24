@@ -420,6 +420,9 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0419](0419-a-data-driven-screen-declares-the-parameters-it-is-opened-with.md) | A data-driven screen declares the parameters it is opened with | Proposed | 2026-12-23 |
 | [ADR-0420](0420-input-sequences-are-declared-in-the-mapping-of-the-players.md) | Input sequences are declared in the mapping of the players and read like actions | Accepted | 2026-12-23 |
 | [ADR-0421](0421-effect-meshes-animate-their-texture-offset-and-scale.md) | Effect meshes animate their texture offset and scale | Proposed | 2026-12-23 |
+| [ADR-0423](0423-cutscenes-play-and-tint-animated-sprites.md) | Cutscenes play and tint animated sprites | Proposed | 2026-12-23 |
+| [ADR-0424](0424-transform-tracks-are-an-asset-posed-by-the-director.md) | Transform tracks are an asset posed by the cutscene director | Proposed | 2026-12-23 |
+| [ADR-0425](0425-a-cutscene-names-its-sounds-to-fade-and-stop-them.md) | A cutscene names its sounds to fade and stop them | Proposed | 2026-12-23 |
 | [ADR-0426](0426-a-data-driven-screen-names-its-game-class.md) | A data-driven screen names its game class | Proposed | 2026-12-23 |
 | [ADR-0428](0428-the-gameplay-plugin-declares-its-data-schemas.md) | The gameplay plugin declares its typed data schemas in the runtime context | Proposed | 2026-12-23 |
 

@@ -167,6 +167,18 @@ _animatedSpriteComponent.SetCurrentAnimation("swordman_stand_right", true);
 
 `SetCurrentAnimation(string, bool)` looks among the plain animations, then among the directional animations, and returns `false` when none has that name. For an animation loaded by the asset content manager, the name compared is the catalog name of the asset, which replaces the `name` key of the file (`AssetContentManager`, `gameObject.Name = assetInfo.Name`). The members `AnimationFinished`, `AnimationLooped`, `AnimationEventTriggered`, `SetLogicalTickRate`, `AdvanceLogicalTicks`, `SeekCurrentAnimation`, `IsPlaybackPaused` and `CurrentAnimationTimeSeconds` are public; their behaviour is described above and exercised by `CasaEngine.Tests/Animation/AnimatedSpriteLogicalEndClockTests.cs` and `Animation2dCompositionSamplerLoopWrapTests.cs`. `IsPlaybackPaused`, when true, stops the sampler, the current sprite, the collision timeline and the real-time end notifications; the children of the component are still updated. No snippet for them is given here: none comes from compiled demo code.
 
+Play an animation with options, for this playback only (ADR-0423):
+
+```csharp
+// Once, twice as fast, from 0.25 s; false when the component has no animation of this name.
+animatedSprite.PlayAnimation("greet", loop: false, speed: 2f, startSeconds: 0.25f);
+```
+
+- `PlayAnimation(name, loop, speed, startSeconds)` always restarts the animation and resumes a paused one. `loop` null follows the asset; `false` on a looping asset holds its last image. The next `SetCurrentAnimation` that starts an animation goes back to the loop of the asset and speed 1.
+- With `SetLogicalTickRate` on, an option other than its default raises an `InvalidOperationException`: that clock follows the asset alone.
+- `StartTint(color, seconds)` moves `Color` linearly to its target, even while the animation is paused; `StopTint()` keeps the colour reached.
+- A cutscene does both from data with `PlaySpriteAnimation` and `TintSprite` ([reference](cutscene_commandes_sequentielles_async_coroutine.md)).
+
 ## Verified examples
 
 The demo run and the test run below were made at `3488c77ec`, before the merge of origin/main; they were not repeated on the merged code.

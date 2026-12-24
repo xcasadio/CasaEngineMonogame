@@ -105,7 +105,7 @@ Play a set by its name, as a plain animation. The component looks among its plai
 animatedSprite.SetCurrentAnimation("walk", forceReset: false);
 ```
 
-It returns `false` when the component has neither. Playing the set that already plays does nothing, unless `forceReset` is true.
+It returns `false` when the component has neither. Playing the set that already plays does nothing, unless `forceReset` is true. `PlayAnimation` takes a loop, a speed and a start for one playback, and a cutscene plays a set with `PlaySpriteAnimation` (ADR-0423): see [animation2d.md](animation2d.md).
 
 - `CurrentDirectionalAnimation` is the set being played, or null while a plain animation plays. `CurrentAnimation` is then the animation of its first direction.
 - `DirectionalAnimations` lists the sets of the component.

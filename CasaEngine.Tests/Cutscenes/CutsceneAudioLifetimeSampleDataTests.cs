@@ -25,6 +25,7 @@ public class CutsceneAudioLifetimeSampleDataTests
     [Theory]
     [InlineData("first.cutscene")]
     [InlineData("second.cutscene")]
+    [InlineData("fades.cutscene")]
     public void EveryCutscene_ValidatesWithNoError(string file)
     {
         var result = CutsceneValidator.Validate(LoadCutscene(file));
@@ -64,6 +65,19 @@ public class CutsceneAudioLifetimeSampleDataTests
     }
 
     [Fact]
+    public void TheFadesCutscene_LowersRaisesThenStopsTheLoopedSoundItNames()
+    {
+        var actions = Assert.IsType<RepeatCutsceneActionData>(LoadCutscene("fades.cutscene").RootAction).Actions;
+
+        var sound = Assert.IsType<PlaySoundCutsceneActionData>(actions[0]);
+        Assert.Equal("drone", sound.Name);
+        Assert.Equal(CutsceneAudioLifetime.Cutscene, sound.Lifetime);
+        Assert.Equal("drone", NameOf(Catalog(), sound.SoundAssetId));
+        Assert.Equal([0.2f, 1f], actions.OfType<FadeSoundCutsceneActionData>().Select(fade => fade.TargetVolume!.Value));
+        Assert.Equal(0.5f, Assert.Single(actions.OfType<StopSoundCutsceneActionData>()).FadeOutSeconds);
+    }
+
+    [Fact]
     public void TheSounds_PointAtCataloguedWavsAndTheMusicStreamsWhileTheDroneIsResident()
     {
         var catalog = Catalog();
@@ -86,7 +100,7 @@ public class CutsceneAudioLifetimeSampleDataTests
     {
         var catalog = Catalog();
 
-        foreach (var worldFile in new[] { "FirstWorld.world", "SecondWorld.world" })
+        foreach (var worldFile in new[] { "FirstWorld.world", "SecondWorld.world", "FadeWorld.world" })
         {
             var cutsceneId = (string?)JObject.Parse(File.ReadAllText(Path.Combine(ProjectPath(), worldFile)))["startup_cutscene_asset_id"];
 

@@ -478,6 +478,47 @@ public sealed class CutscenePreviewEffectHostTests
     }
 
     [Fact]
+    public void ANamedSound_IsFadedOnTheServiceThatStartedIt_WhenThePreviewIsMutedMeanwhile()
+    {
+        using var rig = new AudioRig();
+        rig.Host.IsSoundOn = true;
+        rig.Host.IsNormalPlayStep = true;
+        rig.Host.TakeMixerSnapshot();
+        rig.World.CutsceneDirector.Play(new CutsceneAsset
+        {
+            Name = "Fade",
+            RootAction = new SequenceCutsceneActionData
+            {
+                Actions =
+                {
+                    new PlaySoundCutsceneActionData { SoundAssetId = AudioRig.SoundAssetId, Name = "hit" },
+                    new WaitCutsceneActionData { Seconds = 0.3f },
+                    new FadeSoundCutsceneActionData { Name = "hit", TargetVolume = 0f, DurationSeconds = 0.5f },
+                    new StopSoundCutsceneActionData { Name = "hit" },
+                    new WaitCutsceneActionData { Seconds = 10f },
+                },
+            },
+        });
+
+        for (int frame = 1; frame <= 15; frame++)
+        {
+            // Muted before the fade starts.
+            rig.Host.IsSoundOn = frame < 3;
+            rig.World.CoroutineManager.Update(new CoroutineUpdateContext(Step, Step, 1f, frame));
+            rig.Host.Update(Step);
+            rig.EditorAudio.Update(Step);
+            if (frame == 1)
+            {
+                Assert.Equal(1, rig.Backend.ActiveVoiceCount);
+            }
+        }
+
+        Assert.True(rig.World.CutsceneDirector.IsPlaying);
+        Assert.Equal(1, rig.Backend.PlayCount);
+        Assert.Equal(0, rig.Backend.ActiveVoiceCount);
+    }
+
+    [Fact]
     public void ABusLeftAtZeroByAPreviousPlay_IsCleanedBeforeTheNextSnapshot()
     {
         using var rig = new AudioRig();

@@ -1,0 +1,54 @@
+{
+  "id": "034bd7dc-9f2f-5686-a06b-772022ce78a4",
+  "name": "Fades",
+  "type": "CutsceneAsset",
+  "version": 1,
+  "schema_version": 1,
+  "root_action": {
+    "type": "Repeat",
+    "count": 0,
+    "actions": [
+      {
+        "type": "PlaySound",
+        "sound_asset_id": "8b99a047-e7c5-4afe-a4a7-64daf454213d",
+        "volume": 1.0,
+        "bus_name": "",
+        "name": "drone",
+        "lifetime": "Cutscene"
+      },
+      {
+        "type": "Wait",
+        "seconds": 2
+      },
+      {
+        "type": "FadeSound",
+        "name": "drone",
+        "target_volume": 0.2,
+        "duration_seconds": 1
+      },
+      {
+        "type": "Wait",
+        "seconds": 2
+      },
+      {
+        "type": "FadeSound",
+        "name": "drone",
+        "target_volume": 1.0,
+        "duration_seconds": 1
+      },
+      {
+        "type": "Wait",
+        "seconds": 1
+      },
+      {
+        "type": "StopSound",
+        "name": "drone",
+        "fade_out_seconds": 0.5
+      },
+      {
+        "type": "Wait",
+        "seconds": 2
+      }
+    ]
+  }
+}

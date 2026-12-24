@@ -31,7 +31,7 @@ Play short sounds, looped sounds and long music in a game, route them through na
 - A project mixer asset (`.audioMixer`) applied at startup. Section 2 ter.
 - Spatial sound: distance models of OpenAL 1.1, a stereo pan from the listener, optional Doppler, game parameters bound to volume or pitch. Section 5 quater.
 - Stereo voices with explicit left and right gains (`PlayClipStereo`). Section 5 bis.
-- Scene components `SoundEmitterComponent` and `AudioListenerComponent`; cutscene actions `PlaySound`, `PlayMusic`, `StopMusic`, `FadeMusic`.
+- Scene components `SoundEmitterComponent` and `AudioListenerComponent`; cutscene actions `PlaySound`, `FadeSound`, `StopSound`, `PlayMusic`, `StopMusic`, `FadeMusic`.
 - Project mute (`IsAudioMuted`) and a switch for the Master limiter.
 - Formats read: WAV (PCM 8, 16, 24, 32 bit, float 32 bit, Microsoft ADPCM, IMA ADPCM) and Ogg Vorbis as resident clips; streamed music is 16-bit PCM WAV only. See Limitations.
 

@@ -8,6 +8,7 @@ using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Application;
+using CasaEngine.Framework.Configuration;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Audio;
@@ -17,6 +18,7 @@ using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Rendering.ScreenEffects;
 using CasaEngine.Framework.Scene.Cameras;
 using CasaEngine.Framework.Scene.Interpolation;
+using CasaEngine.Framework.Scene.Transform;
 using CasaEngine.Framework.UI;
 using CasaEngine.Framework.Scripting.Coroutines;
 using Microsoft.Xna.Framework;
@@ -102,7 +104,7 @@ internal static class CutsceneActionCoroutineFactory
                 {
                     if (string.IsNullOrEmpty(playSoundAction.EntityName))
                     {
-                        PlaySound(playSoundAction, world, GetAudioService(world, owner));
+                        StartSound(playSoundAction, world, owner, GetAudioService(world, owner), null, playToken);
                         break;
                     }
 
@@ -115,7 +117,7 @@ internal static class CutsceneActionCoroutineFactory
                     }
 
                     AudioService soundService = GetAudioService(world, owner);
-                    AudioVoiceHandle voice = PlaySoundAt(playSoundAction, world, soundService, soundPosition);
+                    AudioVoiceHandle voice = StartSound(playSoundAction, world, owner, soundService, soundPosition, playToken);
                     if (playSoundAction.Follow && voice != AudioVoiceHandle.None)
                     {
                         // ADR-0317 P4: detached, so the action ends now, like a PlaySound; started now, the coroutine first runs on
@@ -144,6 +146,20 @@ internal static class CutsceneActionCoroutineFactory
                         fadeMusicAction.DurationSeconds);
                 }
 
+                break;
+
+            case FadeSoundCutsceneActionData fadeSoundAction:
+                // The service ramps the volume; the action lasts its duration whatever became of the sound (ADR-0425).
+                owner.Sounds.Fade(fadeSoundAction.Name, fadeSoundAction.TargetVolume.Value, fadeSoundAction.DurationSeconds);
+                if (fadeSoundAction.DurationSeconds > 0f)
+                {
+                    yield return WaitFor(owner, fadeSoundAction.DurationSeconds);
+                }
+
+                break;
+
+            case StopSoundCutsceneActionData stopSoundAction:
+                owner.Sounds.Stop(stopSoundAction.Name, stopSoundAction.FadeOutSeconds);
                 break;
 
             case FadeScreenCutsceneActionData fadeScreenAction:
@@ -547,13 +563,12 @@ internal static class CutsceneActionCoroutineFactory
 
             case TintSpriteCutsceneActionData tintSpriteAction:
                 {
-                    if (!TryGetSpriteEntity(world, owner, tintSpriteAction.EntityName, "TintSprite", out _, out StaticSpriteComponent tintSprite, out string tintSpriteFailure))
+                    if (!TryStartTintSprite(tintSpriteAction, world, owner, out string tintSpriteFailure))
                     {
                         FailPlay(owner, tintSpriteFailure, playToken);
                         yield break;
                     }
 
-                    tintSprite.StartTint(tintSpriteAction.Color.Value, tintSpriteAction.Duration.Value);
                     break;
                 }
 
@@ -663,6 +678,40 @@ internal static class CutsceneActionCoroutineFactory
                         }
 
                         if (clipMesh.AnimationPlayGeneration != clipGeneration || clipMesh.HasAnimationEnded)
+                        {
+                            break;
+                        }
+
+                        yield return null;
+                    }
+
+                    break;
+                }
+
+            case PlaySpriteAnimationCutsceneActionData spriteAnimationAction:
+                {
+                    if (!TryStartSpriteAnimation(spriteAnimationAction, world, owner, out Entity animatedEntity, out AnimatedSpriteComponent animatedSprite, out string spriteAnimationFailure))
+                    {
+                        FailPlay(owner, spriteAnimationFailure, playToken);
+                        yield break;
+                    }
+
+                    if (spriteAnimationAction.Wait == PlayClipWait.None)
+                    {
+                        break;
+                    }
+
+                    // As for PlayClip: another value of the counter means that another caller took the component.
+                    int animationGeneration = animatedSprite.AnimationPlayGeneration;
+                    while (true)
+                    {
+                        if (!IsEntityInWorld(world, animatedEntity))
+                        {
+                            FailPlay(owner, $"PlaySpriteAnimation: entity '{spriteAnimationAction.EntityName}' left the world while animation '{spriteAnimationAction.Animation}' was playing.", playToken);
+                            yield break;
+                        }
+
+                        if (animatedSprite.AnimationPlayGeneration != animationGeneration || animatedSprite.IsCurrentAnimationFinished)
                         {
                             break;
                         }
@@ -793,6 +842,35 @@ internal static class CutsceneActionCoroutineFactory
                     if (moves || turns)
                     {
                         ResetIfPlacement(owner, byRoot, moveByAction.Seconds);
+                    }
+
+                    break;
+                }
+
+            case PlayTransformTrackCutsceneActionData transformTrackAction:
+                {
+                    if (!TryStartTransformTrack(transformTrackAction, world, owner, out TransformTrackPlayback transformTrack, out string transformTrackFailure))
+                    {
+                        FailPlay(owner, transformTrackFailure, playToken);
+                        yield break;
+                    }
+
+                    if (transformTrackAction.Wait == PlayClipWait.None)
+                    {
+                        break;
+                    }
+
+                    // The director poses the track, and ends it with the play: this only waits. Another track on the entity ends
+                    // it too. On a game-driven clock the time of the last key is read here first, as for a gesture.
+                    while (!transformTrack.IsEnded && !owner.TryFinishTransformTrack(transformTrack))
+                    {
+                        yield return null;
+                    }
+
+                    if (transformTrack.Failure != null)
+                    {
+                        FailPlay(owner, transformTrack.Failure, playToken);
+                        yield break;
                     }
 
                     break;
@@ -1359,29 +1437,14 @@ internal static class CutsceneActionCoroutineFactory
         => PlaySound(action, world, GetAudioService(world, null));
 
     private static void PlaySound(PlaySoundCutsceneActionData action, World world, AudioService audioService)
-    {
-        if (audioService == null)
-        {
-            return;
-        }
-
-        WithSoundAsset(world, action.SoundAssetId, asset =>
-        {
-            var overrides = new SoundPlaybackOverrides(
-                volume: asset.Volume * action.Volume,
-                busName: action.BusName);
-
-            audioService.PlaySound(asset, overrides, GetVoiceOwner(action.Lifetime, world));
-        });
-    }
+        => StartSound(action, world, null, audioService, null, 0);
 
     /// <summary>
-    /// The same sound, with the same overrides, owner and lifetime, played at <paramref name="position"/> (ADR-0303). A sound
-    /// whose asset is not spatial plays as <see cref="PlaySound(PlaySoundCutsceneActionData, World, AudioService)"/> does: the
-    /// position only matters to a spatial asset. Returns the voice, which a follow moves (ADR-0317), or
-    /// <see cref="AudioVoiceHandle.None"/> when nothing started.
+    /// Plays the sound, at <paramref name="position"/> when there is one (ADR-0303): it only matters to a spatial asset. The play
+    /// of <paramref name="owner"/> keeps the voice when the action names it or binds it to the play (ADR-0425). Returns the
+    /// voice, which a follow moves (ADR-0317), or <see cref="AudioVoiceHandle.None"/> when nothing started.
     /// </summary>
-    private static AudioVoiceHandle PlaySoundAt(PlaySoundCutsceneActionData action, World world, AudioService audioService, System.Numerics.Vector3 position)
+    private static AudioVoiceHandle StartSound(PlaySoundCutsceneActionData action, World world, CutsceneDirector owner, AudioService audioService, System.Numerics.Vector3? position, int playToken)
     {
         if (audioService == null)
         {
@@ -1395,7 +1458,27 @@ internal static class CutsceneActionCoroutineFactory
                 volume: asset.Volume * action.Volume,
                 busName: action.BusName);
 
-            voice = audioService.PlaySoundAt(asset, position, overrides, GetVoiceOwner(action.Lifetime, world));
+            object voiceOwner = GetVoiceOwner(action.Lifetime, world);
+            voice = position is { } place
+                ? audioService.PlaySoundAt(asset, place, overrides, voiceOwner)
+                : audioService.PlaySound(asset, overrides, voiceOwner);
+
+            bool endsWithPlay = action.Lifetime == CutsceneAudioLifetime.Cutscene;
+            if (voice == AudioVoiceHandle.None || owner == null || (string.IsNullOrEmpty(action.Name) && !endsWithPlay))
+            {
+                return;
+            }
+
+            if (owner.IsPlayingToken(playToken))
+            {
+                // The volume of the voice holds the variation the asset drew, which a fade must keep; at 0 it cannot be read.
+                float scale = action.Volume > 0f ? audioService.GetVoiceVolume(voice) / action.Volume : asset.Volume;
+                owner.Sounds.Add(string.IsNullOrEmpty(action.Name) ? null : action.Name, audioService, voice, scale, endsWithPlay);
+            }
+            else if (endsWithPlay)
+            {
+                audioService.Stop(voice);
+            }
         });
 
         return voice;
@@ -2019,6 +2102,82 @@ internal static class CutsceneActionCoroutineFactory
         return true;
     }
 
+    /// <summary>The animated sprite the sprite actions use (ADR-0423): the root of the entity, or else the first one among its components.</summary>
+    internal static AnimatedSpriteComponent FindAnimatedSprite(Entity entity)
+        => entity?.RootComponent as AnimatedSpriteComponent ?? entity?.GetComponent<AnimatedSpriteComponent>();
+
+    /// <summary>Starts the tint on the root static sprite of the entity, or else on its animated sprite, or says why it cannot.</summary>
+    private static bool TryStartTintSprite(TintSpriteCutsceneActionData action, World world, CutsceneDirector owner, out string failure)
+    {
+        failure = null;
+        Entity entity = ResolveEntity(world, owner, action.EntityName);
+        if (entity == null)
+        {
+            failure = $"TintSprite: entity '{action.EntityName}' was not found in the world.";
+            return false;
+        }
+
+        if (entity.RootComponent is StaticSpriteComponent staticSprite)
+        {
+            staticSprite.StartTint(action.Color.Value, action.Duration.Value);
+            return true;
+        }
+
+        AnimatedSpriteComponent animatedSprite = FindAnimatedSprite(entity);
+        if (animatedSprite == null)
+        {
+            failure = $"TintSprite: entity '{action.EntityName}' has no sprite to tint: its root component is not a StaticSpriteComponent and it has no AnimatedSpriteComponent.";
+            return false;
+        }
+
+        animatedSprite.StartTint(action.Color.Value, action.Duration.Value);
+        return true;
+    }
+
+    /// <summary>
+    /// Starts the animation of a PlaySpriteAnimation action (ADR-0423). Everything is checked before anything changes. Says why it
+    /// cannot, naming the entity and the animation.
+    /// </summary>
+    private static bool TryStartSpriteAnimation(PlaySpriteAnimationCutsceneActionData action, World world, CutsceneDirector owner, out Entity entity, out AnimatedSpriteComponent sprite, out string failure)
+    {
+        sprite = null;
+        entity = ResolveEntity(world, owner, action.EntityName);
+        if (entity == null)
+        {
+            failure = $"PlaySpriteAnimation: entity '{action.EntityName}' was not found in the world (animation '{action.Animation}').";
+            return false;
+        }
+
+        sprite = FindAnimatedSprite(entity);
+        if (sprite == null)
+        {
+            failure = $"PlaySpriteAnimation: entity '{action.EntityName}' has no AnimatedSpriteComponent to play animation '{action.Animation}'.";
+            return false;
+        }
+
+        if (!sprite.TryGetAssetPlayback(action.Animation, out bool assetLoops, out _))
+        {
+            failure = $"PlaySpriteAnimation: the animated sprite of entity '{action.EntityName}' has no animation '{action.Animation}'.";
+            return false;
+        }
+
+        if (action.Wait == PlayClipWait.End && (action.Loop ?? assetLoops))
+        {
+            failure = $"PlaySpriteAnimation: animation '{action.Animation}' of entity '{action.EntityName}' loops, so waiting for its end would never end: use loop false, or wait \"none\".";
+            return false;
+        }
+
+        if (sprite.LogicalTickRate != 0 && (action.Loop != null || action.Speed != 1f || action.StartSeconds != 0f))
+        {
+            failure = $"PlaySpriteAnimation: the animated sprite of entity '{action.EntityName}' ends its animations on a logical tick clock, so animation '{action.Animation}' cannot take a loop, a speed or a start.";
+            return false;
+        }
+
+        sprite.PlayAnimation(action.Animation, action.Loop, action.Speed, action.StartSeconds);
+        failure = null;
+        return true;
+    }
+
     /// <summary>Finds the entity and its root video component, or says why it cannot.</summary>
     private static bool TryGetVideoSpriteEntity(World world, CutsceneDirector owner, string entityName, string actionName, out Entity entity, out VideoSpriteComponent video, out string failure)
     {
@@ -2099,6 +2258,100 @@ internal static class CutsceneActionCoroutineFactory
         effect.AssetHandle = handle;
         failure = null;
         return true;
+    }
+
+    /// <summary>
+    /// Starts the track of a PlayTransformTrack action (ADR-0424). Everything is checked before anything changes, the asset last so
+    /// that nothing fails once it is held. Says why it cannot, naming the entity and the track.
+    /// </summary>
+    private static bool TryStartTransformTrack(PlayTransformTrackCutsceneActionData action, World world, CutsceneDirector owner, out TransformTrackPlayback playback, out string failure)
+    {
+        playback = null;
+        Entity entity = ResolveEntity(world, owner, action.EntityName);
+        if (entity == null)
+        {
+            failure = $"PlayTransformTrack: entity '{action.EntityName}' was not found in the world, to follow track '{action.TrackName}'.";
+            return false;
+        }
+
+        if (entity.RootComponent == null)
+        {
+            failure = $"PlayTransformTrack: entity '{action.EntityName}' has no root component to follow track '{action.TrackName}'.";
+            return false;
+        }
+
+        string driver = GetTransformDriverReason(entity);
+        if (driver != null)
+        {
+            failure = $"PlayTransformTrack: entity '{action.EntityName}' cannot follow track '{action.TrackName}', {driver}.";
+            return false;
+        }
+
+        Entity reference = null;
+        if (!string.IsNullOrEmpty(action.RelativeToName))
+        {
+            reference = ResolveEntity(world, owner, action.RelativeToName);
+            if (reference?.RootComponent == null)
+            {
+                failure = reference == null
+                    ? $"PlayTransformTrack: entity '{action.RelativeToName}' (relative_to) was not found in the world."
+                    : $"PlayTransformTrack: entity '{action.RelativeToName}' (relative_to) has no root component.";
+                return false;
+            }
+
+            if (ReferenceEquals(reference, entity))
+            {
+                failure = $"PlayTransformTrack: entity '{action.EntityName}' cannot be relative to itself ('{action.RelativeToName}').";
+                return false;
+            }
+        }
+
+        AssetHandle<TransformTrackAsset> handle = TryAcquireTransformTrack(world, action.TrackName, out string reason);
+        if (handle == null)
+        {
+            failure = $"PlayTransformTrack: track '{action.TrackName}' cannot be played: {reason}";
+            return false;
+        }
+
+        playback = new TransformTrackPlayback(action, entity, reference, handle);
+        owner.StartTransformTrack(playback);
+        failure = null;
+        return true;
+    }
+
+    // Resolves a catalogued transformtrack by id or by name, as the camera actions resolve theirs (ADR-0353).
+    private static AssetHandle<TransformTrackAsset> TryAcquireTransformTrack(World world, string track, out string reason)
+    {
+        AssetContentManager assets = world.Game?.AssetContentManager;
+        if (assets == null)
+        {
+            reason = "this world has no game to load assets with.";
+            return null;
+        }
+
+        AssetInfo assetInfo = Guid.TryParse(track, out Guid assetId) ? AssetCatalog.Get(assetId) : AssetCatalog.Get(track);
+        if (assetInfo == null)
+        {
+            reason = "it is not in the asset catalog.";
+            return null;
+        }
+
+        if (!string.Equals("." + assetInfo.AssetType, Constants.FileNameExtensions.TransformTrack, StringComparison.OrdinalIgnoreCase))
+        {
+            reason = $"asset '{assetInfo.Name}' ({assetInfo.Id}) is a '{assetInfo.AssetType}' asset, not a transform track.";
+            return null;
+        }
+
+        try
+        {
+            reason = null;
+            return assets.Acquire<TransformTrackAsset>(assetInfo.Id);
+        }
+        catch (Exception exception)
+        {
+            reason = $"the asset '{assetInfo.Name}' ({assetInfo.Id}) cannot be loaded: {exception.Message}";
+            return null;
+        }
     }
 
     private static bool TryAcquireCameraTrack(World world, string actionName, string trackName, out AssetHandle<CameraTrackAsset> handle, out string failure)

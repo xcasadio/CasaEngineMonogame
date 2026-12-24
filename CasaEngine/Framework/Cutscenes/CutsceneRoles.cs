@@ -70,9 +70,11 @@ public static class CutsceneRoles
             MoveSpriteCutsceneActionData moveSprite => moveSprite.EntityName,
             TintSpriteCutsceneActionData tintSprite => tintSprite.EntityName,
             PlayClipCutsceneActionData playClip => playClip.EntityName,
+            PlaySpriteAnimationCutsceneActionData playSpriteAnimation => playSpriteAnimation.EntityName,
             FaceEntityCutsceneActionData faceEntity => faceEntity.EntityName,
             MoveRelativeCutsceneActionData moveRelative => moveRelative.EntityName,
             MoveByCutsceneActionData moveBy => moveBy.EntityName,
+            PlayTransformTrackCutsceneActionData playTransformTrack => playTransformTrack.EntityName,
             RestoreTransformCutsceneActionData restoreTransform => restoreTransform.EntityName,
             SetVisibleCutsceneActionData setVisible => setVisible.EntityName,
             FadeEntityCutsceneActionData fadeEntity => fadeEntity.EntityName,
@@ -109,4 +111,11 @@ public static class CutsceneRoles
             _ => null,
         };
     }
+
+    /// <summary>
+    /// The <c>relative_to</c> value of the action, an entity field that targets a role the same way (ADR-0424), or null when the
+    /// action has no such field (or when the file left it out).
+    /// </summary>
+    public static string GetRelativeToReference(CutsceneActionData action)
+        => (action as PlayTransformTrackCutsceneActionData)?.RelativeToName;
 }

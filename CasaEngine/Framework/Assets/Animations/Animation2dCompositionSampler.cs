@@ -18,6 +18,21 @@ public sealed class Animation2dCompositionSampler
     public AnimationType AnimationType => _composition.AnimationType;
 
     /// <summary>
+    /// Whether this playback repeats, whatever <see cref="AnimationType"/> says; null (the default) follows the asset. Kept by
+    /// <see cref="Reset"/>: the owner of the sampler decides when a playback ends. A Loop animation played once holds the image
+    /// just before its duration, because a loop never shows the keys set exactly at its duration.
+    /// </summary>
+    public bool? LoopOverride { get; set; }
+
+    /// <summary>True when this playback repeats: <see cref="LoopOverride"/>, or else the type of the asset.</summary>
+    public bool IsLooping => LoopOverride ?? _composition.AnimationType == AnimationType.Loop;
+
+    /// <summary>The time a playback that does not repeat stops at.</summary>
+    private float LastTimeSeconds => _composition.AnimationType == AnimationType.Loop
+        ? MathF.BitDecrement(_composition.DurationSeconds)
+        : _composition.DurationSeconds;
+
+    /// <summary>
     /// Number of loop turns completed by the last <see cref="Update"/> (0 for a Once animation). Read by the
     /// owner right after the update to raise one event per turn.
     /// </summary>
@@ -50,7 +65,7 @@ public sealed class Animation2dCompositionSampler
     {
         float actualTimeSeconds = MathF.Max(0f, timeSeconds);
         CurrentTime = NormalizeTime(actualTimeSeconds);
-        IsFinished = _composition.AnimationType != AnimationType.Loop
+        IsFinished = !IsLooping
             && _composition.DurationSeconds > 0f
             && actualTimeSeconds >= _composition.DurationSeconds;
         ApplyTracks(CurrentTime);
@@ -59,7 +74,7 @@ public sealed class Animation2dCompositionSampler
     public bool Update(float elapsedTime)
     {
         LastUpdateLoopTurns = 0;
-        if (_composition.AnimationType == AnimationType.Loop)
+        if (IsLooping)
         {
             UpdateLooping(MathF.Max(0f, elapsedTime));
             return false;
@@ -72,15 +87,23 @@ public sealed class Animation2dCompositionSampler
             return IsFinished;
         }
 
+        if (IsFinished)
+        {
+            ApplyTracks(CurrentTime);
+            return true;
+        }
+
         var previousTime = CurrentTime;
         CurrentTime += MathF.Max(0f, elapsedTime);
-        if (CurrentTime > _composition.DurationSeconds)
+        var eventTime = CurrentTime;
+        if (CurrentTime > LastTimeSeconds)
         {
-            CurrentTime = _composition.DurationSeconds;
+            eventTime = _composition.DurationSeconds;
+            CurrentTime = LastTimeSeconds;
             IsFinished = true;
         }
 
-        DispatchEventRange(AnimationEventTriggered, previousTime, CurrentTime);
+        DispatchEventRange(AnimationEventTriggered, previousTime, eventTime);
         ApplyTracks(CurrentTime);
         return IsFinished;
     }
@@ -152,7 +175,7 @@ public sealed class Animation2dCompositionSampler
 
     private float NormalizeTime(float timeSeconds)
     {
-        if (_composition.AnimationType == AnimationType.Loop)
+        if (IsLooping)
         {
             return WrapLoopTime(timeSeconds, _composition.DurationSeconds);
         }
@@ -162,7 +185,7 @@ public sealed class Animation2dCompositionSampler
             return 0f;
         }
 
-        return MathF.Min(timeSeconds, _composition.DurationSeconds);
+        return MathF.Min(timeSeconds, LastTimeSeconds);
     }
 
     private static float WrapLoopTime(float timeSeconds, float restartTimeSeconds)

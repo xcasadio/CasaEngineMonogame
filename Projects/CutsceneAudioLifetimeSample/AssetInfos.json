@@ -47,6 +47,18 @@
       "name": "drone",
       "file_name": "Audio\\drone.sound",
       "asset_type": "sound"
+    },
+    {
+      "id": "74105301-1362-5b22-9597-b2111e8273f6",
+      "name": "FadeWorld",
+      "file_name": "FadeWorld.world",
+      "asset_type": "world"
+    },
+    {
+      "id": "034bd7dc-9f2f-5686-a06b-772022ce78a4",
+      "name": "FadesCutscene",
+      "file_name": "Cutscenes\\fades.cutscene",
+      "asset_type": "cutscene"
     }
   ]
 }

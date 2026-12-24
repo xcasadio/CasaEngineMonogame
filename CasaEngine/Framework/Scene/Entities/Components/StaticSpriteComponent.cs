@@ -44,12 +44,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     private float _moveDistance;
     private float _moveElapsed;
 
-    // Tint in progress (C2): linear from the start colour to the target over the duration.
-    private bool _isTinting;
-    private Color _tintStart;
-    private Color _tintTarget;
-    private float _tintDuration;
-    private float _tintElapsed;
+    private SpriteTint _tint;
     private IPhysicsWorld _physicsWorldContext;
     private float _colorScale = 1f;
 
@@ -253,7 +248,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     public bool IsMoving => _isMoving;
 
     /// <summary>True while a tint started by <see cref="StartTint"/> has not ended nor been stopped.</summary>
-    public bool IsTinting => _isTinting;
+    public bool IsTinting => _tint.IsActive;
 
     /// <summary>
     /// Moves the sprite from its current X and Y to the target at a constant speed, in world units per second of the
@@ -298,23 +293,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     /// </summary>
     public void StartTint(Color target, float duration)
     {
-        if (!(duration >= 0.0f) || float.IsInfinity(duration))
-        {
-            throw new ArgumentOutOfRangeException(nameof(duration), duration, "The duration must be a finite number of at least 0.");
-        }
-
-        if (duration == 0.0f)
-        {
-            _isTinting = false;
-            Color = target;
-            return;
-        }
-
-        _tintStart = Color;
-        _tintTarget = target;
-        _tintDuration = duration;
-        _tintElapsed = 0.0f;
-        _isTinting = true;
+        Color = _tint.Start(Color, target, duration);
     }
 
     /// <summary>Stops the motion in progress, if any, where the sprite is.</summary>
@@ -326,14 +305,14 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     /// <summary>Stops the tint in progress, if any, on the current colour.</summary>
     public void StopTint()
     {
-        _isTinting = false;
+        _tint.Stop();
     }
 
     /// <summary>Stops both the motion and the tint. A show or a hide of the sprite does this.</summary>
     public void StopMotionAndTint()
     {
         _isMoving = false;
-        _isTinting = false;
+        _tint.Stop();
     }
 
     /// <summary>
@@ -367,29 +346,6 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         Position = new Vector3(_moveStart.X + _moveDirection.X * travelled, _moveStart.Y + _moveDirection.Y * travelled, z);
     }
 
-    private void AdvanceTint(float elapsedTime)
-    {
-        _tintElapsed += elapsedTime;
-        if (_tintElapsed >= _tintDuration)
-        {
-            _isTinting = false;
-            Color = _tintTarget;
-            return;
-        }
-
-        var t = _tintElapsed / _tintDuration;
-        Color = new Color(
-            LerpChannel(_tintStart.R, _tintTarget.R, t),
-            LerpChannel(_tintStart.G, _tintTarget.G, t),
-            LerpChannel(_tintStart.B, _tintTarget.B, t),
-            LerpChannel(_tintStart.A, _tintTarget.A, t));
-    }
-
-    private static byte LerpChannel(byte from, byte to, float t)
-    {
-        return (byte)MathF.Round(from + (to - from) * t, MidpointRounding.AwayFromZero);
-    }
-
     public override void Update(float elapsedTime)
     {
         if (_isMoving)
@@ -397,9 +353,9 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
             AdvanceMove(elapsedTime);
         }
 
-        if (_isTinting)
+        if (_tint.IsActive)
         {
-            AdvanceTint(elapsedTime);
+            Color = _tint.Advance(elapsedTime);
         }
 
         foreach (var (collision2d, collisionObject) in _collisionObjects)

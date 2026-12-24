@@ -1,0 +1,64 @@
+{
+  "id": "5f680e05-bbbd-561f-96ce-71f7191117be",
+  "name": "WalkerCutscene",
+  "type": "CutsceneAsset",
+  "version": 1,
+  "schema_version": 1,
+  "root_action": {
+    "type": "Repeat",
+    "count": 0,
+    "actions": [
+      {
+        "type": "PlaySpriteAnimation",
+        "entity": "walker",
+        "animation": "walker",
+        "wait": "none",
+        "speed": 1.0,
+        "start_seconds": 0.0
+      },
+      {
+        "type": "PlayTransformTrack",
+        "entity": "walker",
+        "track": "walker-path",
+        "relative_to": "stage",
+        "wait": "end"
+      },
+      {
+        "type": "TintSprite",
+        "entity": "walker",
+        "color": [
+          255,
+          150,
+          90
+        ],
+        "duration": 0.6
+      },
+      {
+        "type": "PlaySpriteAnimation",
+        "entity": "walker",
+        "animation": "walker-greet",
+        "wait": "end",
+        "speed": 1.0,
+        "start_seconds": 0.0
+      },
+      {
+        "type": "TintSprite",
+        "entity": "walker",
+        "color": [
+          255,
+          255,
+          255
+        ],
+        "duration": 0.6
+      },
+      {
+        "type": "PlaySpriteAnimation",
+        "entity": "walker",
+        "animation": "walker-greet",
+        "wait": "end",
+        "speed": 2.0,
+        "start_seconds": 0.0
+      }
+    ]
+  }
+}

@@ -25,6 +25,7 @@ public sealed class CutsceneReferenceOptionsTests
         Asset(WorldId, "Cave", "Worlds/cave.world", "world"),
         Asset(Guid.NewGuid(), "exit", "Cutscenes/exit.cutscene", "cutscene"),
         Asset(Guid.NewGuid(), "menu", "Mappings/menu.buttonsmapping", "buttonsmapping"),
+        Asset(Guid.NewGuid(), "walk", "Tracks/walk.transformtrack", "transformtrack"),
         Asset(CameraTrackId, "shot-2", "CameraTracks/shot-2.cameratrack", "cameratrack"),
         Asset(Guid.NewGuid(), "shot-1", "CameraTracks/shot-1.cameratrack", "cameratrack"),
         Asset(EffectId, "impact", "Effects/impact.vfx", "vfx"),
@@ -40,6 +41,7 @@ public sealed class CutsceneReferenceOptionsTests
     [InlineData(CutsceneActionPropertySemantic.Cutscene, "cutscene", 1)]
     [InlineData(CutsceneActionPropertySemantic.ButtonsMapping, "buttonsmapping", 1)]
     [InlineData(CutsceneActionPropertySemantic.CameraTrack, "cameratrack", 2)]
+    [InlineData(CutsceneActionPropertySemantic.TransformTrack, "transformtrack", 1)]
     [InlineData(CutsceneActionPropertySemantic.VisualEffect, "vfx", 2)]
     [InlineData(CutsceneActionPropertySemantic.Texture, "texture", 1)]
     public void EachAssetSense_ListsOnlyAssetsOfItsType(CutsceneActionPropertySemantic semantic, string assetType, int count)

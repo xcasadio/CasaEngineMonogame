@@ -6,7 +6,7 @@ namespace CasaEngine.EditorServices.Cutscenes;
 /// <summary>
 /// The edits of the role list of a cutscene (ADR-0302): add, rename and remove, each as one undoable command, and the
 /// <c>$role</c> values the entity choice offers. A name is trimmed, then must be a valid role name that no other role of the
-/// cutscene has. A rename rewrites the <c>$</c> references of the actions, in <c>entity</c>, in <c>toward</c> and in <c>follow</c>, and in the
+/// cutscene has. A rename rewrites the <c>$</c> references of the actions, in <c>entity</c>, <c>toward</c>, <c>follow</c> and <c>relative_to</c>, and in the
 /// <c>target</c> and <c>targets</c> of the eye and the focus of a camera shot. A
 /// role cannot be removed while an action targets it by any of these fields.
 /// </summary>
@@ -20,6 +20,9 @@ public static class CutsceneRoleEditing
 
     /// <summary>The key of the third property that holds an entity name or a <c>$role</c> reference (PlayCameraTrack, ADR-0347).</summary>
     internal const string FollowKey = "follow";
+
+    /// <summary>The key of the reference entity of a transform track, an entity name or a <c>$role</c> reference (PlayTransformTrack, ADR-0424).</summary>
+    internal const string RelativeToKey = "relative_to";
 
     /// <summary>
     /// The values to offer where an action picks an entity: a <c>$role</c> for each declared role that is a valid name
@@ -45,7 +48,7 @@ public static class CutsceneRoleEditing
     }
 
     /// <summary>
-    /// The actions of the cutscene whose <c>entity</c>, <c>toward</c> or <c>follow</c> is <c>$roleName</c>, in the order of the tree. An
+    /// The actions of the cutscene whose <c>entity</c>, <c>toward</c>, <c>follow</c> or <c>relative_to</c> is <c>$roleName</c>, in the order of the tree. An
     /// action that targets the role by several fields is listed once.
     /// </summary>
     public static IReadOnlyList<CutsceneActionData> FindUsers(CutsceneAsset asset, string roleName)
@@ -205,7 +208,8 @@ public static class CutsceneRoleEditing
         bool byEntity = string.Equals(CutsceneRoles.GetEntityReference(action), reference, StringComparison.Ordinal);
         bool byToward = string.Equals(CutsceneRoles.GetTowardReference(action), reference, StringComparison.Ordinal);
         bool byFollow = string.Equals(CutsceneRoles.GetFollowReference(action), reference, StringComparison.Ordinal);
-        bool counted = byEntity || byToward || byFollow;
+        bool byRelativeTo = string.Equals(CutsceneRoles.GetRelativeToReference(action), reference, StringComparison.Ordinal);
+        bool counted = byEntity || byToward || byFollow || byRelativeTo;
         if (counted)
         {
             users?.Add(action);
@@ -224,6 +228,11 @@ public static class CutsceneRoleEditing
         if (byFollow)
         {
             references?.Add((action, FollowKey));
+        }
+
+        if (byRelativeTo)
+        {
+            references?.Add((action, RelativeToKey));
         }
 
         if (action is CameraShotCutsceneActionData cameraShot)

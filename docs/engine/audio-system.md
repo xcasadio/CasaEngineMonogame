@@ -710,7 +710,9 @@ Four actions are available:
 
 | Action | Blocking? | Fields |
 |---|---|---|
-| `PlaySound` | no | `sound_asset_id`, `volume`, `bus_name`, `lifetime` |
+| `PlaySound` | no | `sound_asset_id`, `volume`, `bus_name`, `name`, `lifetime` |
+| `FadeSound` | **yes** | `name`, `target_volume`, `duration_seconds` ([ADR-0425](../decisions/0425-a-cutscene-names-its-sounds-to-fade-and-stop-them.md)) |
+| `StopSound` | no | `name`, `fade_out_seconds` |
 | `PlayMusic` | no | `sound_asset_id`, `fade_in_seconds`, `crossfade`, `lifetime` |
 | `StopMusic` | no | `fade_out_seconds` |
 | `FadeMusic` | **yes** | `target_volume`, `duration_seconds` |

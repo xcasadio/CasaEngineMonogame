@@ -17,7 +17,13 @@ public sealed class PlaySoundCutsceneActionData : CutsceneActionData
     /// <summary>Empty keeps the bus declared by the asset.</summary>
     public string BusName { get; set; } = string.Empty;
 
-    /// <summary>Whether the voice stops with the current world (default) or survives it.</summary>
+    /// <summary>
+    /// Names the voice for the FadeSound and StopSound actions of the same play (ADR-0425): ASCII letters, digits, <c>-</c> and
+    /// <c>_</c>. Optional, null for none. Another sound started under the same name takes it, and the first one goes on.
+    /// </summary>
+    public string Name { get; set; }
+
+    /// <summary>Whether the voice stops with the current world (default), survives it, or stops with the play of the cutscene.</summary>
     public CutsceneAudioLifetime Lifetime { get; set; } = CutsceneAudioLifetime.World;
 
     /// <summary>

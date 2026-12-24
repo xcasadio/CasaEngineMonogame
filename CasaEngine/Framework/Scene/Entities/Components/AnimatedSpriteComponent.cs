@@ -71,7 +71,14 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
     private SpriteRendererComponent _spriteRenderer;
     private DepthSortable2DComponent _depthSortable2DComponent;
 
+    private SpriteTint _tint;
+
     public Color Color { get; set; }
+
+    /// <summary>True while a tint started by <see cref="StartTint"/> has not ended nor been stopped.</summary>
+    [Browsable(false)]
+    public bool IsTinting => _tint.IsActive;
+
     public SpriteEffects SpriteEffect { get; set; }
 
     /// <summary>
@@ -147,6 +154,28 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
     public float CurrentAnimationTimeSeconds => _currentCompositionSampler?.CurrentTime ?? 0f;
     private Animation2dCompositionSampler _currentCompositionSampler;
     private Guid _currentSpriteId;
+
+    /// <summary>
+    /// How fast the current playback advances, 1 by default. Set by <see cref="PlayAnimation"/> for that playback only: the next
+    /// animation started, or restarted, plays at 1 again.
+    /// </summary>
+    [Browsable(false)]
+    public float PlaybackSpeed { get; private set; } = 1f;
+
+    /// <summary>True when the current playback repeats: what <see cref="PlayAnimation"/> asked for, or else the asset.</summary>
+    [Browsable(false)]
+    public bool IsCurrentAnimationLooping => _currentCompositionSampler?.IsLooping == true;
+
+    /// <summary>True once the current playback, which does not repeat, has reached its end.</summary>
+    [Browsable(false)]
+    public bool IsCurrentAnimationFinished => _currentCompositionSampler?.IsFinished == true;
+
+    /// <summary>
+    /// Counts the playbacks started or restarted on this component. Whoever waits for the end of a playback compares it to know
+    /// that another caller took the component.
+    /// </summary>
+    [Browsable(false)]
+    public int AnimationPlayGeneration { get; private set; }
 
     //Logical clock of the animation ends (see SetLogicalTickRate): value fields only, nothing is allocated by an advance.
     private int _logicalTickRate;
@@ -227,6 +256,22 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
             ReferenceEquals(CurrentDirectionalAnimation, directionalAnimation), forceReset);
     }
 
+    /// <summary>
+    /// Changes <see cref="Color"/> linearly from its current value to the target over the duration in seconds of the time
+    /// received by <see cref="Update"/>, whether an animation plays, is paused or is missing. The target is set exactly at the end;
+    /// a duration of 0 sets it at once. Replaces a tint in progress.
+    /// </summary>
+    public void StartTint(Color target, float duration)
+    {
+        Color = _tint.Start(Color, target, duration);
+    }
+
+    /// <summary>Stops the tint in progress, if any, on the current colour.</summary>
+    public void StopTint()
+    {
+        _tint.Stop();
+    }
+
     private void SetCurrentAnimation(Animation2d anim, DirectionalAnimation2d directionalAnimation, bool isCurrent, bool forceReset)
     {
         if (isCurrent)
@@ -234,6 +279,7 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
             if (forceReset)
             {
                 CurrentAnimation.Reset();
+                ResetPlaybackOptions();
                 _currentCompositionSampler?.Reset();
                 ResetLogicalClock();
                 UpdateCurrentSprite();
@@ -249,6 +295,7 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         IsBoundingBoxDirty = true;
         CurrentAnimation.Reset();
         _compositionSamplerByAnimation.TryGetValue(CurrentAnimation, out _currentCompositionSampler);
+        ResetPlaybackOptions();
         _currentCompositionSampler?.Reset();
         ResetLogicalClock();
 
@@ -267,25 +314,130 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
     /// </summary>
     public bool SetCurrentAnimation(string name, bool forceReset)
     {
-        foreach (var anim in Animations)
+        if (!TryFindAnimation(name, out var animation, out var directionalAnimation))
         {
-            if (anim.Animation2dData.Name == name)
+            return false;
+        }
+
+        if (directionalAnimation != null)
+        {
+            SetCurrentAnimation(directionalAnimation, forceReset);
+        }
+        else
+        {
+            SetCurrentAnimation(animation, forceReset);
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Starts the animation, or else the directional animation, of this name, from <paramref name="startSeconds"/> even when it
+    /// is already the current one, and resumes a paused playback. The options hold for this playback only. Returns false, and
+    /// changes nothing, when the component has no animation of this name.
+    /// </summary>
+    /// <param name="loop">True repeats it, false plays it once and holds its last image, null follows the asset.</param>
+    /// <param name="speed">How fast it advances, greater than 0.</param>
+    /// <param name="startSeconds">
+    /// Where it starts, in seconds of the animation: modulo its duration when it repeats, at most its end otherwise. The events
+    /// before the start are not raised.
+    /// </param>
+    /// <exception cref="InvalidOperationException">
+    /// An option is given while the logical clock is on (<see cref="SetLogicalTickRate"/>): that clock follows the asset alone.
+    /// </exception>
+    public bool PlayAnimation(string name, bool? loop = null, float speed = 1f, float startSeconds = 0f)
+    {
+        if (!(speed > 0f) || float.IsInfinity(speed))
+        {
+            throw new ArgumentOutOfRangeException(nameof(speed), speed, "The speed must be a finite number greater than 0.");
+        }
+
+        if (!(startSeconds >= 0f) || float.IsInfinity(startSeconds))
+        {
+            throw new ArgumentOutOfRangeException(nameof(startSeconds), startSeconds, "The start must be a finite number of at least 0.");
+        }
+
+        if (_logicalTickRate != 0 && (loop != null || speed != 1f || startSeconds != 0f))
+        {
+            throw new InvalidOperationException("An animation cannot be played with a loop, a speed or a start while the logical tick clock is on.");
+        }
+
+        if (!SetCurrentAnimation(name, true))
+        {
+            return false;
+        }
+
+        IsPlaybackPaused = false;
+        PlaybackSpeed = speed;
+        if (_currentCompositionSampler == null)
+        {
+            return true;
+        }
+
+        _currentCompositionSampler.LoopOverride = loop;
+        if (startSeconds > 0f)
+        {
+            var duration = _currentCompositionSampler.DurationSeconds;
+            var wraps = _currentCompositionSampler.IsLooping && duration > 0f;
+            SeekCurrentAnimation(wraps ? startSeconds % duration : startSeconds);
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Whether the animation, or else the directional animation, of this name repeats by its asset, and how long one turn lasts.
+    /// Returns false when the component has neither.
+    /// </summary>
+    internal bool TryGetAssetPlayback(string name, out bool loops, out float durationSeconds)
+    {
+        loops = false;
+        durationSeconds = 0f;
+        if (!TryFindAnimation(name, out var animation, out var directionalAnimation))
+        {
+            return false;
+        }
+
+        var data = (directionalAnimation?.LeadAnimation ?? animation).Animation2dData;
+        loops = data.AnimationType == AnimationType.Loop;
+        durationSeconds = data.GetDurationSeconds();
+        return true;
+    }
+
+    private bool TryFindAnimation(string name, out Animation2d animation, out DirectionalAnimation2d directionalAnimation)
+    {
+        animation = null;
+        directionalAnimation = null;
+        foreach (var candidate in Animations)
+        {
+            if (candidate.Animation2dData.Name == name)
             {
-                SetCurrentAnimation(anim, forceReset);
+                animation = candidate;
                 return true;
             }
         }
 
-        foreach (var directionalAnimation in _directionalAnimations)
+        foreach (var candidate in _directionalAnimations)
         {
-            if (directionalAnimation.DirectionalAnimation2dData.Name == name)
+            if (candidate.DirectionalAnimation2dData.Name == name)
             {
-                SetCurrentAnimation(directionalAnimation, forceReset);
+                directionalAnimation = candidate;
                 return true;
             }
         }
 
         return false;
+    }
+
+    //The options of a playback end with it, so those of a cutscene never reach the animations the game plays afterwards.
+    private void ResetPlaybackOptions()
+    {
+        AnimationPlayGeneration++;
+        PlaybackSpeed = 1f;
+        if (_currentCompositionSampler != null)
+        {
+            _currentCompositionSampler.LoopOverride = null;
+        }
     }
 
     protected override void InitializePrivate()
@@ -363,7 +515,7 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
     public bool ShouldUpdateWhenConditional(Entity owner)
     {
         ArgumentNullException.ThrowIfNull(owner);
-        return CurrentAnimation != null && owner.World?.ExecutionPolicy?.UpdateAnimatedSprites == true;
+        return (CurrentAnimation != null || _tint.IsActive) && owner.World?.ExecutionPolicy?.UpdateAnimatedSprites == true;
     }
 
     public override void Update(float elapsedTime)
@@ -373,11 +525,16 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
             return;
         }
 
+        if (_tint.IsActive)
+        {
+            Color = _tint.Advance(elapsedTime);
+        }
+
         if (CurrentAnimation != null && !IsPlaybackPaused)
         {
             var wasFinished = _currentCompositionSampler?.IsFinished == true;
             var animation = CurrentAnimation;
-            var isFinished = _currentCompositionSampler?.Update(elapsedTime) == true;
+            var isFinished = _currentCompositionSampler?.Update(elapsedTime * PlaybackSpeed) == true;
             var loopTurns = _currentCompositionSampler?.LastUpdateLoopTurns ?? 0;
             IsBoundingBoxDirty = true;
             UpdateCurrentSprite();

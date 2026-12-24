@@ -187,6 +187,11 @@ public static class CutsceneAssetJsonSerializer
                     node["follow"] = true;
                 }
 
+                if (!string.IsNullOrEmpty(playSoundAction.Name))
+                {
+                    node["name"] = playSoundAction.Name;
+                }
+
                 if (playSoundAction.Lifetime != CutsceneAudioLifetime.World)
                 {
                     node["lifetime"] = playSoundAction.Lifetime.ToString();
@@ -212,6 +217,29 @@ public static class CutsceneAssetJsonSerializer
             case FadeMusicCutsceneActionData fadeMusicAction:
                 node["target_volume"] = fadeMusicAction.TargetVolume;
                 node["duration_seconds"] = fadeMusicAction.DurationSeconds;
+                break;
+
+            case FadeSoundCutsceneActionData fadeSoundAction:
+                if (fadeSoundAction.Name != null)
+                {
+                    node["name"] = fadeSoundAction.Name;
+                }
+
+                if (fadeSoundAction.TargetVolume.HasValue)
+                {
+                    node["target_volume"] = fadeSoundAction.TargetVolume.Value;
+                }
+
+                node["duration_seconds"] = fadeSoundAction.DurationSeconds;
+                break;
+
+            case StopSoundCutsceneActionData stopSoundAction:
+                if (stopSoundAction.Name != null)
+                {
+                    node["name"] = stopSoundAction.Name;
+                }
+
+                node["fade_out_seconds"] = stopSoundAction.FadeOutSeconds;
                 break;
 
             case FadeScreenCutsceneActionData fadeScreenAction:
@@ -500,6 +528,27 @@ public static class CutsceneAssetJsonSerializer
 
                 break;
 
+            case PlaySpriteAnimationCutsceneActionData spriteAnimationAction:
+                if (spriteAnimationAction.EntityName != null)
+                {
+                    node["entity"] = spriteAnimationAction.EntityName;
+                }
+
+                if (spriteAnimationAction.Animation != null)
+                {
+                    node["animation"] = spriteAnimationAction.Animation;
+                }
+
+                node["wait"] = spriteAnimationAction.Wait == PlayClipWait.None ? "none" : "end";
+                if (spriteAnimationAction.Loop is { } spriteAnimationLoop)
+                {
+                    node["loop"] = spriteAnimationLoop;
+                }
+
+                node["speed"] = spriteAnimationAction.Speed;
+                node["start_seconds"] = spriteAnimationAction.StartSeconds;
+                break;
+
             case FaceEntityCutsceneActionData faceEntityAction:
                 if (faceEntityAction.EntityName != null)
                 {
@@ -534,6 +583,25 @@ public static class CutsceneAssetJsonSerializer
 
                 node["seconds"] = moveRelativeAction.Seconds;
                 node["keep_height"] = moveRelativeAction.KeepHeight;
+                break;
+
+            case PlayTransformTrackCutsceneActionData transformTrackAction:
+                if (transformTrackAction.EntityName != null)
+                {
+                    node["entity"] = transformTrackAction.EntityName;
+                }
+
+                if (transformTrackAction.TrackName != null)
+                {
+                    node["track"] = transformTrackAction.TrackName;
+                }
+
+                if (!string.IsNullOrEmpty(transformTrackAction.RelativeToName))
+                {
+                    node["relative_to"] = transformTrackAction.RelativeToName;
+                }
+
+                node["wait"] = transformTrackAction.Wait == PlayClipWait.None ? "none" : "end";
                 break;
 
             case MoveByCutsceneActionData moveByAction:
@@ -688,6 +756,8 @@ public static class CutsceneAssetJsonSerializer
                 TargetVolume = node["target_volume"]?.GetSingle() ?? 0f,
                 DurationSeconds = node["duration_seconds"]?.GetSingle() ?? 0f,
             },
+            CutsceneActionTypes.FadeSound => LoadFadeSound(node),
+            CutsceneActionTypes.StopSound => LoadStopSound(node),
             CutsceneActionTypes.FadeScreen => LoadFadeScreen(node),
             CutsceneActionTypes.WaitFrames => LoadWaitFrames(node),
             CutsceneActionTypes.FadeScreenFrames => LoadFadeScreenFrames(node),
@@ -710,9 +780,11 @@ public static class CutsceneAssetJsonSerializer
             CutsceneActionTypes.Event => LoadEvent(node),
             CutsceneActionTypes.WaitSignal => LoadWaitSignal(node),
             CutsceneActionTypes.PlayClip => LoadPlayClip(node),
+            CutsceneActionTypes.PlaySpriteAnimation => LoadPlaySpriteAnimation(node),
             CutsceneActionTypes.FaceEntity => LoadFaceEntity(node),
             CutsceneActionTypes.MoveRelative => LoadMoveRelative(node),
             CutsceneActionTypes.MoveBy => LoadMoveBy(node),
+            CutsceneActionTypes.PlayTransformTrack => LoadPlayTransformTrack(node),
             CutsceneActionTypes.RestoreTransform => LoadRestoreTransform(node),
             CutsceneActionTypes.SetVisible => LoadSetVisible(node),
             CutsceneActionTypes.FadeEntity => LoadFadeEntity(node),
@@ -746,7 +818,25 @@ public static class CutsceneAssetJsonSerializer
         action.EntityName = ReadString(node, "entity", action.FormatErrors);
         action.Bone = ReadString(node, "bone", action.FormatErrors);
         action.Follow = ReadBoolean(node, "follow", action.FormatErrors) ?? false;
+        action.Name = ReadString(node, "name", action.FormatErrors);
         action.Lifetime = ReadEnum<CutsceneAudioLifetime>(node, "lifetime", action.FormatErrors) ?? CutsceneAudioLifetime.World;
+        return action;
+    }
+
+    private static FadeSoundCutsceneActionData LoadFadeSound(JObject node)
+    {
+        var action = new FadeSoundCutsceneActionData();
+        action.Name = ReadString(node, "name", action.FormatErrors);
+        action.TargetVolume = ReadNumber(node, "target_volume", action.FormatErrors);
+        action.DurationSeconds = ReadNumber(node, "duration_seconds", action.FormatErrors) ?? 0f;
+        return action;
+    }
+
+    private static StopSoundCutsceneActionData LoadStopSound(JObject node)
+    {
+        var action = new StopSoundCutsceneActionData();
+        action.Name = ReadString(node, "name", action.FormatErrors);
+        action.FadeOutSeconds = ReadNumber(node, "fade_out_seconds", action.FormatErrors) ?? 0f;
         return action;
     }
 
@@ -1288,6 +1378,16 @@ public static class CutsceneAssetJsonSerializer
         }
     }
 
+    private static PlayTransformTrackCutsceneActionData LoadPlayTransformTrack(JObject node)
+    {
+        var action = new PlayTransformTrackCutsceneActionData();
+        action.EntityName = ReadString(node, "entity", action.FormatErrors);
+        action.TrackName = ReadString(node, "track", action.FormatErrors);
+        action.RelativeToName = ReadString(node, "relative_to", action.FormatErrors);
+        action.Wait = ReadPlayClipWait(node, action.FormatErrors) ?? PlayClipWait.End;
+        return action;
+    }
+
     private static MoveByCutsceneActionData LoadMoveBy(JObject node)
     {
         var action = new MoveByCutsceneActionData();
@@ -1339,6 +1439,18 @@ public static class CutsceneAssetJsonSerializer
         action.StartSeconds = ReadNumber(node, "start_seconds", action.FormatErrors) ?? 0f;
         action.StartSecondsAddParameter = ReadOptionalText(node, "start_seconds_add", action.FormatErrors);
         action.Wait = ReadPlayClipWait(node, action.FormatErrors) ?? PlayClipWait.End;
+        return action;
+    }
+
+    private static PlaySpriteAnimationCutsceneActionData LoadPlaySpriteAnimation(JObject node)
+    {
+        var action = new PlaySpriteAnimationCutsceneActionData();
+        action.EntityName = ReadString(node, "entity", action.FormatErrors);
+        action.Animation = ReadString(node, "animation", action.FormatErrors);
+        action.Wait = ReadPlayClipWait(node, action.FormatErrors) ?? PlayClipWait.End;
+        action.Loop = ReadBoolean(node, "loop", action.FormatErrors);
+        action.Speed = ReadNumber(node, "speed", action.FormatErrors) ?? 1f;
+        action.StartSeconds = ReadNumber(node, "start_seconds", action.FormatErrors) ?? 0f;
         return action;
     }
 

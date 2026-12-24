@@ -68,6 +68,8 @@ public static class CutsceneActionPropertyEditor
         return action switch
         {
             PlaySoundCutsceneActionData playSound => playSound.FormatErrors,
+            FadeSoundCutsceneActionData fadeSound => fadeSound.FormatErrors,
+            StopSoundCutsceneActionData stopSound => stopSound.FormatErrors,
             PlayMusicCutsceneActionData playMusic => playMusic.FormatErrors,
             FadeScreenCutsceneActionData fadeScreen => fadeScreen.FormatErrors,
             OpenScreenCutsceneActionData openScreen => openScreen.FormatErrors,
@@ -89,9 +91,11 @@ public static class CutsceneActionPropertyEditor
             EventCutsceneActionData eventAction => eventAction.FormatErrors,
             WaitSignalCutsceneActionData waitSignal => waitSignal.FormatErrors,
             PlayClipCutsceneActionData playClip => playClip.FormatErrors,
+            PlaySpriteAnimationCutsceneActionData playSpriteAnimation => playSpriteAnimation.FormatErrors,
             FaceEntityCutsceneActionData faceEntity => faceEntity.FormatErrors,
             MoveRelativeCutsceneActionData moveRelative => moveRelative.FormatErrors,
             MoveByCutsceneActionData moveBy => moveBy.FormatErrors,
+            PlayTransformTrackCutsceneActionData playTransformTrack => playTransformTrack.FormatErrors,
             RestoreTransformCutsceneActionData restoreTransform => restoreTransform.FormatErrors,
             SetVisibleCutsceneActionData setVisible => setVisible.FormatErrors,
             FadeEntityCutsceneActionData fadeEntity => fadeEntity.FormatErrors,
@@ -139,7 +143,19 @@ public static class CutsceneActionPropertyEditor
                 Text<PlaySoundCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
                 Text<PlaySoundCutsceneActionData>("bone", a => a.Bone, (a, v) => a.Bone = v).JointOf("entity"),
                 Flag<PlaySoundCutsceneActionData>("follow", a => a.Follow, (a, v) => a.Follow = v),
+                Text<PlaySoundCutsceneActionData>("name", a => a.Name, (a, v) => a.Name = v),
                 Choice<PlaySoundCutsceneActionData, CutsceneAudioLifetime>("lifetime", a => a.Lifetime, (a, v) => a.Lifetime = v),
+            ],
+            [CutsceneActionTypes.FadeSound] =
+            [
+                Text<FadeSoundCutsceneActionData>("name", a => a.Name, (a, v) => a.Name = v),
+                NullableNumber<FadeSoundCutsceneActionData>("target_volume", a => a.TargetVolume, (a, v) => a.TargetVolume = v).Within(0, 1),
+                Number<FadeSoundCutsceneActionData>("duration_seconds", a => a.DurationSeconds, (a, v) => a.DurationSeconds = v).Within(0),
+            ],
+            [CutsceneActionTypes.StopSound] =
+            [
+                Text<StopSoundCutsceneActionData>("name", a => a.Name, (a, v) => a.Name = v),
+                Number<StopSoundCutsceneActionData>("fade_out_seconds", a => a.FadeOutSeconds, (a, v) => a.FadeOutSeconds = v).Within(0),
             ],
             [CutsceneActionTypes.PlayMusic] =
             [
@@ -285,6 +301,15 @@ public static class CutsceneActionPropertyEditor
                 Number<PlayClipCutsceneActionData>("start_seconds", a => a.StartSeconds, (a, v) => a.StartSeconds = v).Within(0),
                 Text<PlayClipCutsceneActionData>("start_seconds_add", a => a.StartSecondsAddParameter, (a, v) => a.StartSecondsAddParameter = v),
             ],
+            [CutsceneActionTypes.PlaySpriteAnimation] =
+            [
+                Text<PlaySpriteAnimationCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
+                Text<PlaySpriteAnimationCutsceneActionData>("animation", a => a.Animation, (a, v) => a.Animation = v),
+                Choice<PlaySpriteAnimationCutsceneActionData, PlayClipWait>("wait", a => a.Wait, (a, v) => a.Wait = v),
+                NullableFlag<PlaySpriteAnimationCutsceneActionData>("loop", a => a.Loop, (a, v) => a.Loop = v),
+                Number<PlaySpriteAnimationCutsceneActionData>("speed", a => a.Speed, (a, v) => a.Speed = v).Within(0, null, true),
+                Number<PlaySpriteAnimationCutsceneActionData>("start_seconds", a => a.StartSeconds, (a, v) => a.StartSeconds = v).Within(0),
+            ],
             [CutsceneActionTypes.FaceEntity] =
             [
                 Text<FaceEntityCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
@@ -300,6 +325,13 @@ public static class CutsceneActionPropertyEditor
                 Text<MoveRelativeCutsceneActionData>("stop_distance_add", a => a.StopDistanceAddParameter, (a, v) => a.StopDistanceAddParameter = v),
                 Number<MoveRelativeCutsceneActionData>("seconds", a => a.Seconds, (a, v) => a.Seconds = v).Within(0),
                 Flag<MoveRelativeCutsceneActionData>("keep_height", a => a.KeepHeight, (a, v) => a.KeepHeight = v),
+            ],
+            [CutsceneActionTypes.PlayTransformTrack] =
+            [
+                Text<PlayTransformTrackCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
+                Text<PlayTransformTrackCutsceneActionData>("track", a => a.TrackName, (a, v) => a.TrackName = v).Means(CutsceneActionPropertySemantic.TransformTrack),
+                Text<PlayTransformTrackCutsceneActionData>("relative_to", a => a.RelativeToName, (a, v) => a.RelativeToName = v).Means(CutsceneActionPropertySemantic.Entity),
+                Choice<PlayTransformTrackCutsceneActionData, PlayClipWait>("wait", a => a.Wait, (a, v) => a.Wait = v),
             ],
             [CutsceneActionTypes.MoveBy] =
             [
