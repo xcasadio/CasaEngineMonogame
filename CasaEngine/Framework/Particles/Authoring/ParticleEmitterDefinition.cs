@@ -41,6 +41,9 @@ public sealed class ParticleEmitterDefinition
 
     public ParticleRendererModule Renderer { get; set; } = new();
 
+    /// <summary>The ribbon behind each particle (ADR-0409). Null, the default, draws none.</summary>
+    public ParticleTrailModule Trail { get; set; }
+
     internal void Validate(List<string> errors, int emitterIndex)
     {
         string label = string.IsNullOrWhiteSpace(Name)
@@ -119,6 +122,11 @@ public sealed class ParticleEmitterDefinition
             {
                 errors.Add($"{label}: {renderError}");
             }
+        }
+
+        if (Trail?.GetConfigurationError(MaxParticles) is { } trailError)
+        {
+            errors.Add($"{label} trail.{trailError}");
         }
     }
 

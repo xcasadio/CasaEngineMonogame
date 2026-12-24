@@ -70,6 +70,26 @@ public enum ParticleMeshAlignment
     CameraPlane,
 }
 
+/// <summary>How a texture is laid along a ribbon (ADR-0409).</summary>
+public enum RibbonTextureMode
+{
+    /// <summary>Once over the lifetime of the ribbon, from the head to the tail (the default).</summary>
+    Stretch,
+
+    /// <summary>Once on each segment.</summary>
+    RepeatPerSegment,
+}
+
+/// <summary>The direction of the width of a ribbon (ADR-0409).</summary>
+public enum RibbonAlignment
+{
+    /// <summary>Across the line and the sight: the ribbon faces the camera of each view (the default).</summary>
+    Camera,
+
+    /// <summary>A fixed axis of what the ribbon follows.</summary>
+    Axis,
+}
+
 /// <summary>
 /// Playback state of a particle runtime instance.
 /// </summary>

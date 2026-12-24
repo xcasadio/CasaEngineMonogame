@@ -136,7 +136,8 @@ public static class ParticleEffectAssetJsonSerializer
     private static bool UsesMotionModules(ParticleEmitterDefinition emitter)
         => emitter.Renderer.BlendMode == ParticleBlendMode.Subtractive || emitter.Simulation.Forces.Count > 0
             || emitter.FirstMeshRotationKey != null
-            || emitter.Renderer.RenderMode == ParticleRenderMode.StretchedBillboard || emitter.Renderer.FirstStretchKey != null;
+            || emitter.Renderer.RenderMode == ParticleRenderMode.StretchedBillboard || emitter.Renderer.FirstStretchKey != null
+            || emitter.Trail != null;
 
     /// <summary>Refuses a key of version 8 in an older file, with its path.</summary>
     private static void RequireMotionModules(int version, string path)
@@ -180,6 +181,10 @@ public static class ParticleEffectAssetJsonSerializer
             node["collision"] = SaveCollision(collision);
         }
         node["renderer"] = SaveRenderer(emitter.Renderer);
+        if (emitter.Trail is { } trail)
+        {
+            node["trail"] = SaveTrail(trail);
+        }
     }
 
     private static ParticleEmitterDefinition LoadEmitter(JObject node, int version, int emitterIndex, bool allowIncompleteConfiguration)
@@ -199,6 +204,7 @@ public static class ParticleEffectAssetJsonSerializer
             Simulation = LoadSimulation(node["simulation"] as JObject, version, emitterIndex),
             Collision = node["collision"] is { } collision ? LoadCollision(collision, version, emitterIndex) : null,
             Renderer = LoadRenderer(node["renderer"] as JObject, version, emitterIndex),
+            Trail = node["trail"] is { } trail ? LoadTrail(trail, version, $"emitters[{emitterIndex}].trail") : null,
         };
         if (version < MeshRenderingVersion && (emitter.Renderer.RenderMode == ParticleRenderMode.Mesh
             || emitter.Renderer.ModelAssetId != Guid.Empty))
@@ -216,6 +222,10 @@ public static class ParticleEffectAssetJsonSerializer
         if (!allowIncompleteConfiguration && ParticleForce.GetConfigurationError(emitter.Simulation.Forces) is { } forceError)
         {
             throw new JsonSerializationException($"emitters[{emitterIndex}].simulation.{forceError}");
+        }
+        if (!allowIncompleteConfiguration && emitter.Trail?.GetConfigurationError(emitter.MaxParticles) is { } trailError)
+        {
+            throw new JsonSerializationException($"emitters[{emitterIndex}].trail.{trailError}");
         }
         LoadSubEmitters(emitter, node, version, emitterIndex);
         return emitter;
@@ -1073,6 +1083,118 @@ public static class ParticleEffectAssetJsonSerializer
             RequireMotionModules(version, path);
             return token;
         }
+    }
+
+    private static readonly (string Name, RibbonTextureMode Value)[] RibbonTextureModeNames =
+    {
+        ("stretch", RibbonTextureMode.Stretch), ("repeat_per_segment", RibbonTextureMode.RepeatPerSegment),
+    };
+
+    private static readonly (string Name, RibbonAlignment Value)[] RibbonAlignmentNames =
+    {
+        ("camera", RibbonAlignment.Camera), ("axis", RibbonAlignment.Axis),
+    };
+
+    /// <summary>Writes the lifetime and the width, which have no default in a file, then what differs from its default.</summary>
+    private static JObject SaveTrail(ParticleTrailModule trail)
+    {
+        var defaults = new ParticleTrailModule();
+        var node = new JObject { ["lifetime_seconds"] = trail.LifetimeSeconds };
+        WriteUnless(trail.MinVertexDistance == defaults.MinVertexDistance, "min_vertex_distance", trail.MinVertexDistance);
+        WriteUnless(trail.MaxPoints == defaults.MaxPoints, "max_points", trail.MaxPoints);
+        node["width"] = trail.Width;
+        if (!trail.WidthOverTrail.IsOne)
+        {
+            node["width_over_trail"] = SaveFloatCurve(trail.WidthOverTrail);
+        }
+        if (!trail.ColorOverTrail.IsWhite)
+        {
+            node["color_over_trail"] = SaveColorGradient(trail.ColorOverTrail);
+        }
+        WriteUnless(trail.TextureAssetId == Guid.Empty, "texture_asset_id", trail.TextureAssetId.ToString());
+        WriteUnless(trail.TextureMode == defaults.TextureMode, "texture_mode", Array.Find(RibbonTextureModeNames, entry => entry.Value == trail.TextureMode).Name);
+        WriteUnless(trail.Alignment == defaults.Alignment, "alignment", Array.Find(RibbonAlignmentNames, entry => entry.Value == trail.Alignment).Name);
+        if (trail.WidthAxis != defaults.WidthAxis)
+        {
+            node["width_axis"] = SaveVector3(trail.WidthAxis);
+        }
+        WriteUnless(trail.Jitter == defaults.Jitter, "jitter", trail.Jitter);
+        WriteUnless(trail.JitterIntervalSeconds == defaults.JitterIntervalSeconds, "jitter_interval_seconds", trail.JitterIntervalSeconds);
+        WriteUnless(trail.InheritParticleColor, "inherit_particle_color", trail.InheritParticleColor);
+        WriteUnless(trail.DieWithParticle, "die_with_particle", trail.DieWithParticle);
+        WriteUnless(trail.DrawParticle, "draw_particle", trail.DrawParticle);
+        return node;
+
+        void WriteUnless(bool isDefault, string key, JToken value)
+        {
+            if (!isDefault)
+            {
+                node[key] = value;
+            }
+        }
+    }
+
+    private static ParticleTrailModule LoadTrail(JToken token, int version, string path)
+    {
+        RequireMotionModules(version, path);
+        if (token is not JObject node)
+        {
+            throw new JsonSerializationException($"{path}: expected an object.");
+        }
+
+        var trail = new ParticleTrailModule
+        {
+            LifetimeSeconds = ReadFiniteFloat(node["lifetime_seconds"], $"{path}.lifetime_seconds"),
+            Width = ReadFiniteFloat(node["width"], $"{path}.width"),
+        };
+        trail.MinVertexDistance = ReadFloat("min_vertex_distance", trail.MinVertexDistance);
+        trail.Jitter = ReadFloat("jitter", trail.Jitter);
+        trail.JitterIntervalSeconds = ReadFloat("jitter_interval_seconds", trail.JitterIntervalSeconds);
+        trail.InheritParticleColor = ReadBool("inherit_particle_color", trail.InheritParticleColor);
+        trail.DieWithParticle = ReadBool("die_with_particle", trail.DieWithParticle);
+        trail.DrawParticle = ReadBool("draw_particle", trail.DrawParticle);
+        if (node["max_points"] is { } points)
+        {
+            trail.MaxPoints = points.Type == JTokenType.Integer && int.TryParse(points.ToString(Formatting.None), NumberStyles.Integer, CultureInfo.InvariantCulture, out int count)
+                ? count
+                : throw new JsonSerializationException($"{path}.max_points: expected an integer.");
+        }
+        if (node["width_over_trail"] is { } width)
+        {
+            trail.WidthOverTrail = ReadFiniteCurve(width, $"{path}.width_over_trail");
+        }
+        if (node["color_over_trail"] is { } color)
+        {
+            trail.ColorOverTrail = LoadColorGradient(color as JObject ?? throw new JsonSerializationException($"{path}.color_over_trail: expected an object with color_keys and alpha_keys."),
+                trail.ColorOverTrail, version, $"{path}.color_over_trail");
+        }
+        if (node["texture_asset_id"] is { } texture)
+        {
+            trail.TextureAssetId = texture.Type == JTokenType.String && Guid.TryParse(texture.Value<string>(), out Guid id)
+                ? id
+                : throw new JsonSerializationException($"{path}.texture_asset_id: expected the id of an asset.");
+        }
+        if (node["texture_mode"] is { } mode)
+        {
+            trail.TextureMode = ReadName(mode, $"{path}.texture_mode", RibbonTextureModeNames);
+        }
+        if (node["alignment"] is { } alignment)
+        {
+            trail.Alignment = ReadName(alignment, $"{path}.alignment", RibbonAlignmentNames);
+        }
+        if (node["width_axis"] is { } axis)
+        {
+            trail.WidthAxis = ReadFiniteVector3(axis, $"{path}.width_axis");
+        }
+        return trail;
+
+        float ReadFloat(string key, float fallback)
+            => node[key] is { } value ? ReadFiniteFloat(value, $"{path}.{key}") : fallback;
+
+        bool ReadBool(string key, bool fallback)
+            => node[key] is not { } value ? fallback
+                : value.Type == JTokenType.Boolean ? value.Value<bool>()
+                : throw new JsonSerializationException($"{path}.{key}: expected true or false.");
     }
 
     private static bool TryReadFiniteComponent(JToken token, out float value)

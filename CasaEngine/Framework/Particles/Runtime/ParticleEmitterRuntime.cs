@@ -140,6 +140,11 @@ public sealed class ParticleEmitterRuntime
             throw new ArgumentException($"Emitter '{definition.Name}': {renderError}", nameof(definition));
         }
 
+        if (definition.Trail?.GetConfigurationError(definition.MaxParticles) is { } trailError)
+        {
+            throw new ArgumentException($"Emitter '{definition.Name}' trail.{trailError}", nameof(definition));
+        }
+
         Definition = definition;
         _modules = new FixedParticleEmitterRuntimeModules(definition);
         _randomSeed = randomSeed == 0u ? 1u : randomSeed;
