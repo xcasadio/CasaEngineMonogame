@@ -330,6 +330,43 @@ public sealed class VisualEffectPreviewPlaybackTests
     }
 
     [Fact]
+    public void ARoleOnlyAnEndAnchorNames_IsTheEndTarget_AndAReplayPutsTheElementAtTheSamePlace()
+    {
+        using var fixture = new Fixture();
+        var caster = new Entity { Name = "Caster", RootComponent = new StaticModelComponent() };
+        var foe = new Entity { Name = "Foe", RootComponent = new StaticModelComponent { LocalPosition = new Vector3(8f, 0f, 0f) } };
+        fixture.World.AddEntity(caster);
+        fixture.World.AddEntity(foe);
+        fixture.World.Update(0f);
+        using var playback = new VisualEffectPreviewPlayback(fixture.World) { StepsPerSecond = Rate, Target = caster, EndTarget = foe };
+        VisualEffectAsset effect = fixture.Effect(2.0);
+        var mesh = (VisualEffectMeshElement)effect.Elements[0];
+        mesh.Anchor = new EffectAnchorData { Target = "$caster" };
+        mesh.EndAnchor = new EffectAnchorData { Targets = { "$foe" } };
+        mesh.Path = new EffectPathData { Arc = new EffectPathArcData { Up = 2f }, Wave = new EffectPathWaveData { Side = 1f, FrequencyHz = 0.7f } };
+
+        Assert.True(playback.Start(effect, startStep: 3), playback.Failure);
+        Vector3 first = Assert.Single(fixture.Elements()).RootComponent!.LocalPosition;
+        Assert.Equal(3f, first.X, 4);
+        playback.StepOnce();
+        Assert.True(playback.Start(effect, startStep: 3), playback.Failure);
+        Assert.Equal(first, fixture.Elements()[^1].RootComponent!.LocalPosition);
+
+        // The path drawn: the line and the arc.
+        Assert.True(playback.TryGetPathPoint(0, 0.5f, out Vector3 top));
+        Assert.True(Vector3.Distance(new Vector3(4f, 2f, 0f), top) < 1e-4f, top.ToString());
+        Assert.False(playback.TryGetPathPoint(1, 0.5f, out _));
+
+        // A role an anchor names too stays the first entity.
+        mesh.EndAnchor = new EffectAnchorData { Target = "$caster" };
+        Assert.True(playback.Start(effect, startStep: 0), playback.Failure);
+        Assert.True(playback.TryGetPathPoint(0, 1f, out Vector3 end));
+        Assert.Equal(Vector3.Zero, end);
+        playback.Stop();
+        Assert.False(playback.TryGetPathPoint(0, 1f, out _));
+    }
+
+    [Fact]
     public void ARoleWithoutTarget_LeavesTheReasonInFailure_AndShowsNothing()
     {
         using var fixture = new Fixture();

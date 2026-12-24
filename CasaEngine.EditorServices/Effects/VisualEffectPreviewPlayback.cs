@@ -18,7 +18,8 @@ namespace CasaEngine.EditorServices.Effects;
 /// </summary>
 /// <remarks>
 /// The elements that name a <c>$role</c> are bound to <see cref="Target"/>, and the elements that have no anchor are placed on
-/// it (at the origin when there is no target). An effect that cannot start (an entity that is not there, a model that cannot be
+/// it (at the origin when there is no target). The roles that only an end anchor names (ADR-0411) are bound to
+/// <see cref="EndTarget"/> when there is one, so that a path has a length. An effect that cannot start (an entity that is not there, a model that cannot be
 /// loaded) leaves its reason in <see cref="Failure"/> and shows nothing.
 /// <para>
 /// With <see cref="ClipName"/> set, the clip of that name is played on <see cref="Target"/> by a <c>PlayClip</c> action of an
@@ -79,6 +80,9 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
 
     /// <summary>The entity the roles of the effect are bound to, and that places the elements without anchor; null for none.</summary>
     public Entity? Target { get; set; }
+
+    /// <summary>The entity the roles that only an end anchor names are bound to (ADR-0411); null binds them to <see cref="Target"/>.</summary>
+    public Entity? EndTarget { get; set; }
 
     /// <summary>Why the last <see cref="Start"/> did not start the effect, or an empty string.</summary>
     public string Failure { get; private set; } = string.Empty;
@@ -141,6 +145,21 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
 
         jointName = joint ?? string.Empty;
         return true;
+    }
+
+    /// <summary>
+    /// The place of the path of the element at <paramref name="elementIndex"/> at a progress (ADR-0411): the line and the arc, between its
+    /// anchors at the step the preview shows. False without a path, before the element is on it or when no effect plays.
+    /// </summary>
+    public bool TryGetPathPoint(int elementIndex, float progress, out Vector3 point)
+    {
+        if (_director?.FindEffect(_effectId) is { } effect)
+        {
+            return effect.TryGetPathPoint(elementIndex, progress, out point);
+        }
+
+        point = default;
+        return false;
     }
 
     internal double? ReplayTargetSeconds => _replayTargetSeconds;
@@ -210,6 +229,15 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
         else
         {
             anchor = new EffectAnchorData { Position = Vector3.Zero };
+        }
+
+        if (EndTarget is { ToBeRemoved: false } endTarget)
+        {
+            roles ??= new Dictionary<string, Entity>(StringComparer.Ordinal);
+            foreach (string role in VisualEffectAssetEditing.CollectEndRoles(asset))
+            {
+                roles[role] = endTarget;
+            }
         }
 
         // The clip is posed for step 0 before the effect reads its anchors (ADR-0376).

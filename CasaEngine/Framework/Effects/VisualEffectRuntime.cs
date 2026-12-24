@@ -124,6 +124,23 @@ public sealed class VisualEffectRuntime
         return true;
     }
 
+    /// <summary>
+    /// The place of the path of the element at <paramref name="elementIndex"/> at a progress (ADR-0411), between its anchors as they were
+    /// last read: the line and the arc, without the wave, which is a motion and not a place. False when the element has no
+    /// path or is not on it yet. Allocates nothing.
+    /// </summary>
+    public bool TryGetPathPoint(int elementIndex, float progress, out Vector3 point)
+    {
+        if ((uint)elementIndex >= (uint)_elements.Count || _elements[elementIndex] is not { Path: { Placed: true } way } state)
+        {
+            point = default;
+            return false;
+        }
+
+        point = EffectPath.Position(state.Anchor.Last.Position, way.End.Last.Position, progress, way.Frame, way.Arc, Vector2.Zero);
+        return true;
+    }
+
     /// <summary>The time the effect shows, in seconds: <c>step / stepsPerSecond</c> on a game-driven clock.</summary>
     public double ElapsedSeconds => _stepsPerSecond > 0 ? _step / (double)_stepsPerSecond : _time;
 

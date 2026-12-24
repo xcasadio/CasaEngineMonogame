@@ -134,7 +134,14 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     private double? _previewRefreshTime;
     private int _stepsPerSecond = VisualEffectPreviewPlayback.DefaultStepsPerSecond;
     private bool _loop = true;
+    // The path drawn for the selected element: its points at even progresses, both ends included.
+    private const int PathPointCount = 33;
+
     private Guid _previewEntityAssetId = Guid.Empty;
+    private Guid _previewEndEntityAssetId = Guid.Empty;
+    private float _previewEndDistance = VisualEffectPreviewViewport.DefaultEndDistance;
+    private readonly List<Vector3> _highlightedPath = [];
+    private CasaEngine.Framework.Scene.Entities.Entity? _highlightEndStandIn;
     private string? _previewClipName;
     private bool _hasStandInForTests;
     private CasaEngine.Framework.Scene.Entities.Entity? _standInForTests;
@@ -387,6 +394,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             _viewportPanel.SetWorldOverride(_viewport.GetOrCreatePreviewWorld());
             _viewportPanel.SetEnvironmentOverride(_viewport.EnvironmentOverride);
             _viewport.SetStandIn(_previewEntityAssetId);
+            _viewport.SetEndStandIn(_previewEndEntityAssetId, _previewEndDistance);
             _viewport.SetPreviewClip(_previewClipName, _previewClipSpeed, _previewClipLoop);
             OpenPreview();
             _inspectorRebuildPending = true;
@@ -579,11 +587,12 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         var assessment = _viewport.Assessment;
         _viewport.Update((float)gameTime.ElapsedGameTime.TotalSeconds);
         // A replay spawns the stand-in again: the highlighted joints are resolved on the new one before the frame is drawn.
-        if (!ReferenceEquals(_highlightStandIn, CurrentStandIn))
+        if (!ReferenceEquals(_highlightStandIn, CurrentStandIn) || !ReferenceEquals(_highlightEndStandIn, CurrentEndStandIn))
         {
             RefreshHighlightedJoints();
         }
 
+        RefreshHighlightedPath();
         if (!ReferenceEquals(assessment, _viewport.Assessment))
         {
             UpdatePreviewProblemsText();
@@ -613,7 +622,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             RefreshInspectorRows();
         }
 
-        if (_highlightRefreshPending || !ReferenceEquals(_highlightStandIn, CurrentStandIn))
+        if (_highlightRefreshPending || !ReferenceEquals(_highlightStandIn, CurrentStandIn) || !ReferenceEquals(_highlightEndStandIn, CurrentEndStandIn))
         {
             RefreshHighlightedJoints();
         }
@@ -1183,6 +1192,20 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         _viewport.SetStandIn(_previewEntityAssetId);
         OpenPreview();
         // The clips offered by Preview clip are those of the new stand-in.
+        _inspectorRebuildPending = true;
+        _highlightRefreshPending = true;
+    }
+
+    private void ApplyPreviewEnd()
+    {
+        if (_viewport == null)
+        {
+            return;
+        }
+
+        _viewport.SetEndStandIn(_previewEndEntityAssetId, _previewEndDistance);
+        RestartPreview(false);
+        // The bones offered on the end anchor are those of the new entity.
         _inspectorRebuildPending = true;
         _highlightRefreshPending = true;
     }
@@ -2793,6 +2816,40 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             "Preview entity",
             "An entity of the project that the roles and the anchors of the effect are bound to, for example a character for a bound_meshes element. Not saved.");
 
+        preview.Property(
+            "end_entity",
+            new InspectorProperty<Guid>(
+                    () => _previewEndEntityAssetId,
+                    value =>
+                    {
+                        _previewEndEntityAssetId = value;
+                        ApplyPreviewEnd();
+                        return true;
+                    })
+                .WithEditorKey(EntityEditorKey)
+                .WithDefaultValue(Guid.Empty),
+            "Preview end entity",
+            "An entity of the project that the roles named only by an end anchor are bound to. None: an empty place. Not saved.");
+        preview.Property(
+            "end_distance",
+            new InspectorProperty<float>(
+                    () => _previewEndDistance,
+                    value =>
+                    {
+                        if (!float.IsFinite(value) || value < 0f)
+                        {
+                            return false;
+                        }
+
+                        _previewEndDistance = value;
+                        ApplyPreviewEnd();
+                        return true;
+                    })
+                .WithDefaultValue(VisualEffectPreviewViewport.DefaultEndDistance)
+                .WithMetadata(new InspectorPropertyMetadata { Minimum = 0.0, Step = 0.5 }),
+            "Preview end distance (m)",
+            "How far the end entity is in front of the preview entity, or of the origin without one. Not saved.");
+
         var clipNames = new List<string>();
         _viewport?.CollectStandInClipNames(clipNames);
         preview.Property(
@@ -2932,6 +2989,32 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
 
     private CasaEngine.Framework.Scene.Entities.Entity? CurrentStandIn => _hasStandInForTests ? _standInForTests : _viewport?.StandIn;
 
+    private CasaEngine.Framework.Scene.Entities.Entity? CurrentEndStandIn => _hasStandInForTests ? null : _viewport?.EndStandIn;
+
+    // The entity of the preview a reference is bound to: the end stand-in for a role only an end anchor names (ADR-0411).
+    private CasaEngine.Framework.Scene.Entities.Entity? StandInOf(string? target)
+        => _asset != null && VisualEffectPreviewViewport.IsEndRole(_asset, target) && CurrentEndStandIn is { } end ? end : CurrentStandIn;
+
+    /// <summary>The points of the path of the selected element at the step the preview shows (ADR-0411), as given to the preview view; empty without one.</summary>
+    internal IReadOnlyList<Vector3> HighlightedPath => _highlightedPath;
+
+    // Read again at each frame: the anchors of a path move with the preview.
+    private void RefreshHighlightedPath()
+    {
+        _highlightedPath.Clear();
+        int element = FindSelectedElement();
+        if (element >= 0 && _viewport?.Playback is { } playback)
+        {
+            for (int index = 0; index < PathPointCount
+                && playback.TryGetPathPoint(element, index / (float)(PathPointCount - 1), out Vector3 point); index++)
+            {
+                _highlightedPath.Add(point);
+            }
+        }
+
+        _viewportPanel?.SetHighlightedPath(_highlightedPath);
+    }
+
     /// <summary>
     /// The joints the selected element cites on the stand-in, by the bone of its anchor and of its velocity frame (ADR-0381), as
     /// given to the preview view to draw highlighted.
@@ -2946,6 +3029,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         _highlightedJoints.Clear();
         var standIn = CurrentStandIn;
         _highlightStandIn = standIn;
+        _highlightEndStandIn = CurrentEndStandIn;
         int element = FindSelectedElement();
         if (standIn != null && element >= 0)
         {
@@ -2962,10 +3046,6 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                 }
             }
 
-            if (AnchorAt(new AnchorRef(element, true)) is { Targets.Count: 0 } end)
-            {
-                AddHighlightedJoint(standIn, end.Target, end.ChildPath, end.Bone);
-            }
 
             if (ElementAt<VisualEffectParticlesElement>(element)?.VelocityFrame is { } frame)
             {
@@ -2976,6 +3056,11 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             {
                 AddHighlightedJoint(standIn, trailAnchor.Target, trailAnchor.ChildPath, trailAnchor.Bone);
             }
+        }
+
+        if (element >= 0 && AnchorAt(new AnchorRef(element, true)) is { Targets.Count: 0 } end && StandInOf(end.Target) is { } endStandIn)
+        {
+            AddHighlightedJoint(endStandIn, end.Target, end.ChildPath, end.Bone);
         }
 
         _viewportPanel?.SetHighlightedJoints(_highlightedJoints);
@@ -3043,14 +3128,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     private IInspectorProperty JointOrText(InspectorProperty<string> text, string? target, string? childPath)
     {
         var joints = new List<PreviewJoint>();
-        if (_hasStandInForTests)
-        {
-            VisualEffectPreviewViewport.CollectJoints(_standInForTests, target, childPath, joints);
-        }
-        else
-        {
-            _viewport?.CollectStandInJoints(target, childPath, joints);
-        }
+        VisualEffectPreviewViewport.CollectJoints(StandInOf(target), target, childPath, joints);
 
         return joints.Count == 0
             ? text

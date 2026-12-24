@@ -16,6 +16,7 @@ using CasaEngine.Framework.Particles.Runtime;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Tests.Editor.Inspector;
 using CasaEngine.Tests.UI;
 using CasaEngine.Tests.UI.Backend;
 using MGUI.Core.UI;
@@ -684,6 +685,75 @@ public sealed class VisualEffectPreviewOpeningGpuTests
                 => Assert.Single(viewport.GetOrCreatePreviewWorld().Entities,
                     entity => entity.Name != null && entity.Name.StartsWith("Effect '", StringComparison.Ordinal)
                               && entity.Name.EndsWith($" element {index}", StringComparison.Ordinal)).RootComponent!;
+        });
+    }
+
+    /// <summary>
+    /// The arrival of a path in the preview (ADR-0411): an empty entity in front of the stand-in, at the distance of the preview, or
+    /// the chosen entity turned towards it; the path of the selected element is drawn and nothing of it is saved.
+    /// </summary>
+    [GpuFact]
+    public void ThePathOfTheSelectedElement_IsDrawnUpToTheEndEntityOfThePreview()
+    {
+        WithSample((viewport, _, soldier) =>
+        {
+            var effect = new VisualEffectAsset { Name = "path", DurationSeconds = 2.0 };
+            var box = new VisualEffectMeshElement
+            {
+                ModelAssetId = Guid.Parse("f2ad5a59-11e7-5141-8c75-f0500dc9d0d3"),
+                Anchor = new EffectAnchorData { Position = Vector3.Zero },
+                EndAnchor = new EffectAnchorData { Target = "$foe" },
+                Path = new EffectPathData { Arc = new EffectPathArcData { Up = 1f } },
+            };
+            effect.Elements.Add(box);
+            viewport.Playback.StepsPerSecond = 15;
+            viewport.Open(effect);
+            Assert.True(viewport.Playback.HasEffect, string.Join("\n", viewport.Assessment.Problems));
+            Assert.Null(viewport.StandIn);
+            Near(new Vector3(0f, 0f, -3f), viewport.EndStandIn!.RootComponent!.LocalPosition);
+
+            var (desktop, _) = HeadlessUiTestHarness.NewDesktop();
+            var window = new MGWindow(desktop, 0, 0, 640, 900);
+            desktop.Windows.Add(window);
+            const string historyId = "visual-effect-path-gpu-test";
+            var context = new EditorHistoryContext(EditorHistoryContextKind.VisualEffect, historyId);
+            try
+            {
+                using var panel = new VisualEffectAssetInspectorPanel(window, null, null);
+                panel.SetHistoryContextId(historyId);
+                panel.CreateInspectorContent();
+                panel.LoadAsset(effect, Path.Combine(Path.GetTempPath(), "path.vfx"));
+                typeof(VisualEffectAssetInspectorPanel).GetField("_viewport", BindingFlags.Instance | BindingFlags.NonPublic)!
+                    .SetValue(panel, viewport);
+                var frame = new GameTime(TimeSpan.Zero, TimeSpan.FromSeconds(1.0 / 60.0));
+                panel.Update(frame);
+                Assert.Empty(panel.HighlightedPath);
+
+                Assert.True(panel.Selection.Select(panel.Selection.GetId("elements/element0")));
+                panel.Update(frame);
+                Assert.Equal(33, panel.HighlightedPath.Count);
+                Near(Vector3.Zero, panel.HighlightedPath[0]);
+                Near(new Vector3(0f, 1f, -1.5f), panel.HighlightedPath[16]);
+                Near(new Vector3(0f, 0f, -3f), panel.HighlightedPath[^1]);
+
+                Assert.True(InspectorAdoptionAssert.Property<float>(panel.Inspector!, "preview/end_distance").TrySetValue(5f));
+                Assert.False(InspectorAdoptionAssert.Property<float>(panel.Inspector!, "preview/end_distance").TrySetValue(-1f));
+                Assert.True(InspectorAdoptionAssert.Property<Guid>(panel.Inspector!, "preview/end_entity").TrySetValue(soldier));
+                panel.Update(frame);
+                Assert.Empty(viewport.Assessment.Problems);
+                Near(new Vector3(0f, 0f, -5f), panel.HighlightedPath[^1]);
+                Assert.NotEqual("Preview end", viewport.EndStandIn!.Name);
+                Near(Vector3.UnitZ, Vector3.Transform(Vector3.Forward, viewport.EndStandIn.RootComponent!.LocalOrientation));
+                Assert.False(panel.IsModified);
+            }
+            finally
+            {
+                EditorHistoryService.Current.Remove(context);
+                EditorDirtyStateService.Current.Remove(context);
+            }
+
+            static void Near(Vector3 expected, Vector3 actual)
+                => Assert.True(Vector3.Distance(expected, actual) < 1e-4f, $"expected {expected}, was {actual}");
         });
     }
 

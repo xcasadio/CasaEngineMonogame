@@ -245,6 +245,7 @@ public class WorldViewportPanel : IDisposable
     private EditorHiddenEntityWireOverlayRenderer _hiddenEntityWireOverlayRenderer;
     private readonly EditorJointOverlayCollector _jointOverlayCollector = new();
     private readonly List<EditorJointHighlight> _highlightedJoints = [];
+    private readonly List<EditorJointLine> _highlightedPath = [];
     private JointPostUiOverlay _jointPostUiOverlay;
     private EditorJointWireOverlayRenderer _jointWireOverlayRenderer;
     private EditorLightBillboardOverlayRenderer _lightBillboardOverlayRenderer;
@@ -408,6 +409,19 @@ public class WorldViewportPanel : IDisposable
         for (int index = 0; index < joints.Count; index++)
         {
             _highlightedJoints.Add(joints[index]);
+        }
+    }
+
+    /// <summary>The lines of the path the selection has, drawn as the highlighted joints are (ADR-0411).</summary>
+    internal IReadOnlyList<EditorJointLine> HighlightedPath => _highlightedPath;
+
+    /// <summary>Replaces the path drawn highlighted by the line that goes through <paramref name="points"/>; less than two points clear it.</summary>
+    public void SetHighlightedPath(IReadOnlyList<Vector3>? points)
+    {
+        _highlightedPath.Clear();
+        for (int index = 1; index < (points?.Count ?? 0); index++)
+        {
+            _highlightedPath.Add(new EditorJointLine(points![index - 1], points[index], EditorJointLineKind.Highlight));
         }
     }
 
@@ -3238,6 +3252,11 @@ public class WorldViewportPanel : IDisposable
         {
             var jointLines = _jointOverlayCollector.Collect(view.World, drawsJoints, _highlightedJoints);
             _jointWireOverlayRenderer?.Draw(graphicsDevice, in frame, jointLines, _jointOverlayCollector.HighlightLines);
+        }
+
+        if (_highlightedPath.Count > 0 && (ShowEditorOverlays || !_isPlayModeActive))
+        {
+            _jointWireOverlayRenderer?.Draw(graphicsDevice, in frame, _highlightedPath);
         }
     }
 

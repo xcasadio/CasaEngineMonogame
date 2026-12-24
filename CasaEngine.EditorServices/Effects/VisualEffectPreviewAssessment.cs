@@ -48,7 +48,8 @@ public sealed record VisualEffectPreviewAssessment(
         }
 
         bool hasStepStart = !hasDrivenClip
-            && asset.Elements.Exists(static element => GetAnchor(element)?.BonePoseSample == EffectBonePoseSample.StepStart);
+            && asset.Elements.Exists(static element => GetAnchor(element)?.BonePoseSample == EffectBonePoseSample.StepStart
+                || element is IVisualEffectPathElement { EndAnchor.BonePoseSample: EffectBonePoseSample.StepStart });
         if (hasStepStart)
         {
             messages.Add("Preview uses the current logical pose for Step start anchors: the stand-in has no driven clip. "
