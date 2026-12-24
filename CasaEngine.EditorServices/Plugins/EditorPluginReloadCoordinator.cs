@@ -43,6 +43,9 @@ public sealed class EditorPluginReloadCoordinator
     /// <summary>The plugins, and the gameplay assembly, that failed to load or to start: the game would run without them.</summary>
     public IReadOnlyList<PluginFailure> FindNotRunning() => _manager.Failures;
 
+    /// <summary>To call at each frame: some frames after a reload, logs whether the old code left the memory.</summary>
+    public void UpdateReleaseCheck() => _manager.UpdateReleaseCheck();
+
     /// <summary>
     /// Builds, then swaps the plugins. False when the reload was refused, did not build, or left a plugin that failed to load; in the
     /// last case the new code is in place and the next successful reload repairs the project.

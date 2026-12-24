@@ -8556,6 +8556,8 @@ public partial class GameEditor : Game, IObservableUpdate
         _editorRuntime?.Preferences?.FlushIfDue();
         // ADR-0318: the same for the inspector settings, whether an entity panel is open or not.
         EntityDetailsPanel.SaveSharedInspectorSettingsWhenDue(System.Environment.TickCount64);
+        // ADR-0406: old plugin code can be collected only some frames after a reload; a count test when idle.
+        _pluginReload?.UpdateReleaseCheck();
 
         using (EditorPerformanceProbe.BeginPhase("Input.CaptureAndPreview"))
         {

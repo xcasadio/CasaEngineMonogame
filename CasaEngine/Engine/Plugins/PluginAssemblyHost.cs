@@ -30,6 +30,9 @@ public sealed class PluginAssemblyHost
 
     public bool IsLoaded => _context != null;
 
+    /// <summary>The context that the last <see cref="Unload"/> left alive; null when it was collected.</summary>
+    internal WeakReference UncollectedContext { get; private set; }
+
     /// <summary>Loads one module, and at once the private dependencies it references.</summary>
     /// <exception cref="InvalidOperationException">Another module already has this assembly name.</exception>
     /// <exception cref="FileLoadException">A private dependency is already loaded in an older version than the module asks for.</exception>
@@ -61,22 +64,25 @@ public sealed class PluginAssemblyHost
         }
 
         var weakContext = StartUnload();
-        for (var i = 0; weakContext.IsAlive && i < 20; i++)
+        if (!TryCollect(weakContext, 20) && !TypedDataTypeRelease.TryCollect(weakContext))
         {
-            GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
-            GC.WaitForPendingFinalizers();
-        }
-
-        if (weakContext.IsAlive && !TypedDataTypeRelease.TryCollect(weakContext))
-        {
-            Logs.WriteWarning(
-                "The code of the previous plugins stays in memory, because something still refers to it. The code in use is not affected. "
-                + "After many reloads, restart the editor to give the memory back.");
+            UncollectedContext = weakContext;
             return false;
         }
 
         Logs.WriteInfo("Plugin context unloaded.");
         return true;
+    }
+
+    internal static bool TryCollect(WeakReference context, int attempts)
+    {
+        for (var i = 0; context.IsAlive && i < attempts; i++)
+        {
+            GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
+            GC.WaitForPendingFinalizers();
+        }
+
+        return !context.IsAlive;
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]

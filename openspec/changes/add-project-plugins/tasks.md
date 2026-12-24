@@ -320,6 +320,19 @@ Relecture de `ac43ebc09` par le coordinateur : neuf constats, vérifiés dans le
   - Validation : tests ciblés ; image mémoire.
   - Commit : `fix(editor): list the properties of a plugin component without holding its code`
   > Validation (2026-12-24) : dans l'image mémoire de l'éditeur, une table statique de `TypeDescriptor` tenait `Spinner.SpinnerComponent`. `EditorPropertyRules.GetEditableProperties` l'y mettait, appelé seulement par les commandes distantes (`entity.get`, `property.set`, `entity_asset.*`). Les types déchargeables sont maintenant lus par réflexion. Le test neuf d'`EditorPluginUnloadTests` échouait avant et passe ; pour tous les composants du moteur, les deux lectures donnent les mêmes propriétés.
+- [x] ✅ 7.16 Vérifier quelques images après le rechargement si l'ancien code est libéré (trouvé par 7.11).
+  - Fichiers : `CasaEngine/Engine/Plugins/`, `EditorPluginReloadCoordinator.cs`, `GameEditor.cs`.
+  - Validation : tests ciblés ; rechargements dans l'éditeur.
+  - Commit : `fix(plugins): check the release of the old code after the next frames`
+  > Validation (2026-12-24) : image mémoire prise au moment de l'avertissement : `MGDesktop.PaintUpdateRegistry` garde ce qui a été dessiné à la dernière image et n'est vidé qu'à la suivante, alors que le rechargement attend la libération dans une seule image. L'éditeur regarde donc une fois de plus trois images plus tard, et n'avertit qu'à ce moment. Le cas est dans `EditorPluginUnloadTests` (7.8), avec une méthode neuve : pas d'échec observé avant la correction dans un test, mais observé dans l'éditeur. Builds jeu, éditeur et tests : 0 erreur avec MGUI 83f8ea3d. Tests ciblés (Plugins, Scripting, EditorRemote, ReflectedPropertyDescriptor) : 817/817.
+- [ ] ⏳ 7.17 Lire les attributs d'une propriété masquée et ceux de son type, comme `TypeDescriptor` (quatrième revue, point 1).
+  - Fichiers : `CasaEngine.Editor/Runtime/ReflectedPropertyDescriptor.cs`, tests.
+  - Validation : tests ciblés.
+  - Commit : `fix(editor): keep the attributes of a hidden plugin property`
+- [ ] ⏳ 7.18 Écrire les messages d'un monde impossible à ouvrir pour les deux causes, le code et le fichier du monde (quatrième revue, point 2).
+  - Fichiers : `CasaEngine.Editor/GameEditor.Plugins.cs`.
+  - Validation : build.
+  - Commit : `fix(editor): name both causes when a world cannot be opened`
 
 ## Points ouverts
 
