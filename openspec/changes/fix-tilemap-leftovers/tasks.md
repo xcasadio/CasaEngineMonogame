@@ -23,5 +23,7 @@ Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠�
 
 ## Points ouverts
 
-- 1.3 : rotation propre d'un volume rectangle (`Collision2d.Rotation`) : aucun code ne l'applique ; pivot (centre ou coin haut gauche) et sens ? Non faite tant que l'auteur n'a pas répondu.
-- 1.1 : une carte vue par la tranche (au sol) a une boîte plate ; que doit montrer la surface ?
+Aucun. Réponses de l'auteur du 2026-12-24 :
+
+- 1.3 : la rotation propre d'un volume rectangle est appliquée autour de son centre — changement `fix-collision-volume-rotation`.
+- 1.1 : carte vue par la tranche hors écran : on ne change rien ; la surface reste vide. Point clos.
