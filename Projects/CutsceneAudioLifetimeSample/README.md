@@ -11,6 +11,16 @@ Show that a world stops the sounds its cutscenes started when `ChangeWorld` clea
 3. `Audio/theme.wav` is a two-note phrase (441 Hz then 551 Hz, about 1.8 s), 22 050 Hz mono 16 bits, played as a looping stream on the `Music` bus (`theme.sound`, `is_streaming`).
 4. `Audio/drone.wav` is a one-second 882 Hz tone, 22 050 Hz mono 16 bits, played as a looping resident sound on the `Sfx` bus (`drone.sound`).
 
+## The fades of a named sound
+
+`FadeWorld.world` (dark green) starts `Cutscenes/fades.cutscene`, which names the drone, lowers it, raises it and stops it (ADR-0425). It has its own project file:
+
+```bash
+dotnet run --project CasaEngine.Launcher -- Projects/CutsceneAudioLifetimeSample/CutsceneSoundFadesSample.json
+```
+
+The cutscene repeats for ever: the drone for 2 seconds, down to a fifth of its volume in 1 second, 2 seconds there, back up in 1 second, 1 second at its volume, then a fade out of half a second and silence for 2 seconds in all. No step and no click should be heard at the fades. The drone has `"lifetime": "Cutscene"`, so it could not go on after its cutscene.
+
 ## Controls
 
 None. Close the window to quit.

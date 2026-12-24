@@ -19,7 +19,8 @@ Builds : `dotnet build CasaEngine.MonoGame.sln -m:4` et `dotnet build CasaEngine
 
 ## 3. Sample, documentation et ADR
 
-- [ ] ⏳ 3.1 Ajouter à `Projects/CutsceneAudioLifetimeSample` une cinématique qui baisse, remonte puis arrête un son en boucle. Validation : test des données ; sample lancé une fois. Reste 🧪 tant que l'auteur ne l'a pas écouté.
+- [ ] 🧪 3.1 Ajouter à `Projects/CutsceneAudioLifetimeSample` une cinématique qui baisse, remonte puis arrête un son en boucle. Validation : test des données ; sample lancé une fois. Reste 🧪 tant que l'auteur ne l'a pas écouté.
+  - Sample lancé le 2026-12-24 par la session, avec un pilote audio muet (`ALSOFT_DRIVERS=null`) : le monde et la cinématique se chargent et jouent sans erreur au journal. Les fondus n'ont pas été écoutés.
 - [ ] ⏳ 3.2 Mettre à jour les documents de la section « Documentation Impact », écrire l'ADR-0425 (`Proposed`) et son index, mettre à jour la ligne S22. Validation : contrôle ciblé des liens et des index.
 
 ## 4. Intégration
