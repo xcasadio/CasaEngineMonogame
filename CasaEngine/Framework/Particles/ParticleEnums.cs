@@ -54,6 +54,19 @@ public enum ParticleRenderMode
     Mesh,
 }
 
+/// <summary>The orientation the own rotation of a mesh particle is added to (ADR-0408).</summary>
+public enum ParticleMeshAlignment
+{
+    /// <summary>That of the emitter: at the birth of the particle in World space, the current one in Local space (the default).</summary>
+    Emitter,
+
+    /// <summary>The front of the model (-Z) follows the motion of the particle, forces included, its top as close to world Y as it can be.</summary>
+    Velocity,
+
+    /// <summary>That of the camera of each view: every model of the emitter faces the plane of the camera.</summary>
+    CameraPlane,
+}
+
 /// <summary>
 /// Playback state of a particle runtime instance.
 /// </summary>

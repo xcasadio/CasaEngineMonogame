@@ -62,6 +62,9 @@ public sealed class FloatCurve
 
     public int Count => _keys.Count;
 
+    /// <summary>True for a curve that multiplies by 1 everywhere, whatever its keys.</summary>
+    internal bool IsOne => _keys.Count > 0 && _keys.TrueForAll(static key => key.Value == 1.0f);
+
     public float Evaluate(float time)
     {
         if (_keys.Count == 0)

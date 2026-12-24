@@ -135,6 +135,11 @@ public sealed class ParticleEmitterRuntime
             throw new ArgumentException($"Emitter '{definition.Name}' {forceError}", nameof(definition));
         }
 
+        if (definition.GetMeshRotationConfigurationError() is { } rotationError)
+        {
+            throw new ArgumentException($"Emitter '{definition.Name}': {rotationError}", nameof(definition));
+        }
+
         Definition = definition;
         _modules = new FixedParticleEmitterRuntimeModules(definition);
         _randomSeed = randomSeed == 0u ? 1u : randomSeed;

@@ -134,7 +134,8 @@ public static class ParticleEffectAssetJsonSerializer
 
     /// <summary>True when the emitter uses a value that only version 8 reads.</summary>
     private static bool UsesMotionModules(ParticleEmitterDefinition emitter)
-        => emitter.Renderer.BlendMode == ParticleBlendMode.Subtractive || emitter.Simulation.Forces.Count > 0;
+        => emitter.Renderer.BlendMode == ParticleBlendMode.Subtractive || emitter.Simulation.Forces.Count > 0
+            || emitter.FirstMeshRotationKey != null;
 
     /// <summary>Refuses a key of version 8 in an older file, with its path.</summary>
     private static void RequireMotionModules(int version, string path)
@@ -441,6 +442,17 @@ public static class ParticleEffectAssetJsonSerializer
             node["mesh_yaw_degrees"] = SaveDiscreteRange(yaw);
         }
 
+        // ADR-0408.
+        if (!initial.MeshRotationDegrees.IsZero)
+        {
+            node["mesh_rotation_degrees"] = SaveVector3Range(initial.MeshRotationDegrees);
+        }
+
+        if (!initial.MeshAngularVelocity.IsZero)
+        {
+            node["mesh_angular_velocity"] = SaveVector3Range(initial.MeshAngularVelocity);
+        }
+
         if (initial.HasVelocityAddGrid)
         {
             var velocity = new JObject();
@@ -485,6 +497,16 @@ public static class ParticleEffectAssetJsonSerializer
         if (node["mesh_yaw_degrees"] is { } yaw)
         {
             initial.MeshYawDegrees = LoadDiscreteRange(yaw, $"emitters[{emitterIndex}].initial.mesh_yaw_degrees", version);
+        }
+
+        if (node["mesh_rotation_degrees"] is { } rotation)
+        {
+            initial.MeshRotationDegrees = ReadFiniteVector3Range(rotation, $"emitters[{emitterIndex}].initial.mesh_rotation_degrees", version);
+        }
+
+        if (node["mesh_angular_velocity"] is { } angularVelocity)
+        {
+            initial.MeshAngularVelocity = ReadFiniteVector3Range(angularVelocity, $"emitters[{emitterIndex}].initial.mesh_angular_velocity", version);
         }
 
         if (node["velocity_add_grid"] is { } velocity)
@@ -597,6 +619,17 @@ public static class ParticleEffectAssetJsonSerializer
             node["damping"] = SaveVector3(simulation.Damping);
         }
 
+        // ADR-0408.
+        if (simulation.MeshAngularDamping != 0f)
+        {
+            node["mesh_angular_damping"] = simulation.MeshAngularDamping;
+        }
+
+        if (!simulation.MeshAngularVelocityOverLifetime.IsOne)
+        {
+            node["mesh_angular_velocity_over_lifetime"] = SaveFloatCurve(simulation.MeshAngularVelocityOverLifetime);
+        }
+
         if (simulation.Forces.Count > 0)
         {
             var forces = new JArray();
@@ -626,24 +659,11 @@ public static class ParticleEffectAssetJsonSerializer
             node["from"] = force.From.ToString().ToLowerInvariant();
         }
         node["strength"] = SaveFloatRange(force.Strength);
-        if (!IsOne(force.OverLifetime))
+        if (!force.OverLifetime.IsOne)
         {
             node["over_lifetime"] = SaveFloatCurve(force.OverLifetime);
         }
         return node;
-    }
-
-    /// <summary>True for a curve that multiplies by 1 everywhere, whatever its keys.</summary>
-    private static bool IsOne(FloatCurve curve)
-    {
-        foreach (FloatCurveKey key in curve.Keys)
-        {
-            if (key.Value != 1f)
-            {
-                return false;
-            }
-        }
-        return curve.Count > 0;
     }
 
     private static void LoadForces(List<ParticleForce> forces, JToken token, int version, string path)
@@ -696,6 +716,11 @@ public static class ParticleEffectAssetJsonSerializer
         ("point", ParticleForceOrigin.Point), ("axis", ParticleForceOrigin.Axis),
     };
 
+    private static readonly (string Name, ParticleMeshAlignment Value)[] MeshAlignmentNames =
+    {
+        ("emitter", ParticleMeshAlignment.Emitter), ("velocity", ParticleMeshAlignment.Velocity), ("camera_plane", ParticleMeshAlignment.CameraPlane),
+    };
+
     /// <summary>Reads one of the names of a closed list; anything else is refused with the list.</summary>
     private static T ReadName<T>(JToken token, string path, (string Name, T Value)[] names)
     {
@@ -721,6 +746,21 @@ public static class ParticleEffectAssetJsonSerializer
             throw new JsonSerializationException($"{path}: expected an object with x, y and z.");
         }
         return new Vector3(ReadFiniteFloat(node["x"], $"{path}.x"), ReadFiniteFloat(node["y"], $"{path}.y"), ReadFiniteFloat(node["z"], $"{path}.z"));
+    }
+
+    private static Vector3Range ReadFiniteVector3Range(JToken token, string path, int version)
+    {
+        RequireMotionModules(version, path);
+        if (token is not JObject node)
+        {
+            throw new JsonSerializationException($"{path}: expected an object with min and max.");
+        }
+        Vector3 min = ReadFiniteVector3(node["min"], $"{path}.min");
+        Vector3 max = ReadFiniteVector3(node["max"], $"{path}.max");
+        // Vector3Range would swap them silently, axis by axis.
+        return min.X <= max.X && min.Y <= max.Y && min.Z <= max.Z
+            ? new Vector3Range(min, max)
+            : throw new JsonSerializationException($"{path}: min must not be above max on any axis.");
     }
 
     private static FloatRange ReadFiniteRange(JToken token, string path)
@@ -770,6 +810,18 @@ public static class ParticleEffectAssetJsonSerializer
         {
             LoadForces(simulation.Forces, forces, version, $"emitters[{emitterIndex}].simulation.forces");
         }
+        if (node["mesh_angular_damping"] is { } damping)
+        {
+            string path = $"emitters[{emitterIndex}].simulation.mesh_angular_damping";
+            RequireMotionModules(version, path);
+            simulation.MeshAngularDamping = ReadFiniteFloat(damping, path);
+        }
+        if (node["mesh_angular_velocity_over_lifetime"] is { } curve)
+        {
+            string path = $"emitters[{emitterIndex}].simulation.mesh_angular_velocity_over_lifetime";
+            RequireMotionModules(version, path);
+            simulation.MeshAngularVelocityOverLifetime = ReadFiniteCurve(curve, path);
+        }
         return simulation;
     }
 
@@ -783,6 +835,10 @@ public static class ParticleEffectAssetJsonSerializer
         if (collision.TangentialRetention != 1f)
         {
             node["tangential_retention"] = collision.TangentialRetention;
+        }
+        if (collision.AngularRetention != 1f)
+        {
+            node["angular_retention"] = collision.AngularRetention;
         }
         if (collision.ContactLimit != 0)
         {
@@ -836,6 +892,11 @@ public static class ParticleEffectAssetJsonSerializer
             Restitution = node["restitution"] is { } restitution ? ReadFiniteFloat(restitution, $"{path}.restitution") : 0f,
             TangentialRetention = node["tangential_retention"] is { } retention ? ReadFiniteFloat(retention, $"{path}.tangential_retention") : 1f,
         };
+        if (node["angular_retention"] is { } angularRetention)
+        {
+            RequireMotionModules(version, $"{path}.angular_retention");
+            collision.AngularRetention = ReadFiniteFloat(angularRetention, $"{path}.angular_retention");
+        }
         if (restSpeedToken is not null)
         {
             float restSpeed = ReadFiniteFloat(restSpeedToken, $"{path}.rest_speed");
@@ -895,6 +956,10 @@ public static class ParticleEffectAssetJsonSerializer
         {
             node["model_asset_id"] = renderer.ModelAssetId.ToString();
         }
+        if (renderer.MeshAlignment != ParticleMeshAlignment.Emitter)
+        {
+            node["mesh_alignment"] = Array.Find(MeshAlignmentNames, entry => entry.Value == renderer.MeshAlignment).Name;
+        }
 
         return node;
     }
@@ -923,6 +988,12 @@ public static class ParticleEffectAssetJsonSerializer
         renderer.Layer = node["layer"]?.GetInt32() ?? renderer.Layer;
         renderer.AlwaysVisible = node["always_visible"]?.GetBoolean() ?? renderer.AlwaysVisible;
         renderer.CameraOffset = node["camera_offset"]?.GetSingle() ?? renderer.CameraOffset;
+        if (node["mesh_alignment"] is { } alignment)
+        {
+            string path = $"emitters[{emitterIndex}].renderer.mesh_alignment";
+            RequireMotionModules(version, path);
+            renderer.MeshAlignment = ReadName(alignment, path, MeshAlignmentNames);
+        }
         if (node["billboard_pivot"] is { } pivotToken)
         {
             string path = $"emitters[{emitterIndex}].renderer.billboard_pivot";

@@ -144,6 +144,10 @@ public sealed class ParticleEmitterDefinition
         {
             return "tangential_retention must be in [0, 1].";
         }
+        if (!(collision.AngularRetention >= 0f && collision.AngularRetention <= 1f))
+        {
+            return "angular_retention must be in [0, 1].";
+        }
         if (collision.ContactLimit < 0)
         {
             return "contact_limit must be zero or positive.";
@@ -173,7 +177,7 @@ public sealed class ParticleEmitterDefinition
     {
         if (Renderer.RenderMode != ParticleRenderMode.Mesh)
         {
-            return Renderer.ModelAssetId == Guid.Empty ? null : "a model asset requires Mesh render mode.";
+            return Renderer.ModelAssetId == Guid.Empty ? GetMeshRotationConfigurationError() : "a model asset requires Mesh render mode.";
         }
 
         if (Renderer.ModelAssetId == Guid.Empty)
@@ -195,7 +199,53 @@ public sealed class ParticleEmitterDefinition
             return "Mesh rendering requires Alpha, Additive or Subtractive blending and read-only depth.";
         }
 
-        return null;
+        return GetMeshRotationConfigurationError();
+    }
+
+    /// <summary>The key of the first rotation setting of a mesh particle (ADR-0408) that is not at its default, or null.</summary>
+    internal string FirstMeshRotationKey
+        => Initial is { MeshRotationDegrees.IsZero: false } ? "mesh_rotation_degrees"
+            : Initial is { MeshAngularVelocity.IsZero: false } ? "mesh_angular_velocity"
+            : Simulation != null && Simulation.MeshAngularDamping != 0f ? "mesh_angular_damping"
+            : Simulation is { MeshAngularVelocityOverLifetime: not { IsOne: true } } ? "mesh_angular_velocity_over_lifetime"
+            : Collision != null && Collision.AngularRetention != 1f ? "angular_retention"
+            : Renderer != null && Renderer.MeshAlignment != ParticleMeshAlignment.Emitter ? "mesh_alignment"
+            : null;
+
+    internal string GetMeshRotationConfigurationError()
+    {
+        if (FirstMeshRotationKey is not { } key)
+        {
+            return null;
+        }
+        if (Renderer.RenderMode != ParticleRenderMode.Mesh)
+        {
+            return $"{key} requires Mesh render mode.";
+        }
+        if (!float.IsFinite(Simulation.MeshAngularDamping) || Simulation.MeshAngularDamping < 0f)
+        {
+            return "mesh_angular_damping must be finite and non-negative.";
+        }
+        if (Simulation.MeshAngularVelocityOverLifetime == null)
+        {
+            return "mesh_angular_velocity_over_lifetime is missing.";
+        }
+
+        return Enum.IsDefined(Renderer.MeshAlignment) ? null : "mesh_alignment must be emitter, velocity or camera_plane.";
+    }
+
+    /// <summary>Puts every rotation setting of a mesh particle (ADR-0408) back to its default, for an emitter that leaves Mesh mode.</summary>
+    public void ClearMeshRotation()
+    {
+        Initial.MeshRotationDegrees = default;
+        Initial.MeshAngularVelocity = default;
+        Simulation.MeshAngularDamping = 0f;
+        Simulation.MeshAngularVelocityOverLifetime = FloatCurve.Constant(1f);
+        Renderer.MeshAlignment = ParticleMeshAlignment.Emitter;
+        if (Collision is { } collision)
+        {
+            collision.AngularRetention = 1f;
+        }
     }
 
     private static bool IsFinite(float value)
@@ -220,6 +270,9 @@ public sealed class ParticleGroundCollisionModule
     public float GroundHeight { get; set; }
     public float Restitution { get; set; }
     public float TangentialRetention { get; set; } = 1f;
+
+    /// <summary>What a mesh particle keeps of its angular velocity at each contact, in [0, 1] (ADR-0408). At rest it stops turning.</summary>
+    public float AngularRetention { get; set; } = 1f;
 
     /// <summary>The number of contacts that ends the particle, or zero for no limit.</summary>
     public int ContactLimit { get; set; }
@@ -365,6 +418,18 @@ public sealed class ParticleInitialModule
     /// <summary>Optional local mesh yaw in degrees, sampled at birth independently of billboard rotation.</summary>
     public DiscreteFloatRange MeshYawDegrees { get; set; }
 
+    /// <summary>
+    /// The start rotation of a mesh particle, in degrees drawn per axis (ADR-0408), added after <see cref="MeshYawDegrees"/> in the
+    /// axes of <see cref="ParticleRendererModule.MeshAlignment"/>: Z, then X, then Y, as the rotation of a mesh effect element.
+    /// </summary>
+    public Vector3Range MeshRotationDegrees { get; set; }
+
+    /// <summary>
+    /// The angular velocity of a mesh particle, in degrees per second drawn per axis (ADR-0408): one vector in the axes of
+    /// <see cref="ParticleRendererModule.MeshAlignment"/>, whose direction is the axis of the turn and whose length is its rate.
+    /// </summary>
+    public Vector3Range MeshAngularVelocity { get; set; }
+
     /// <summary>When set, replaces the continuous velocity addition on the X axis, in world units per second.</summary>
     public DiscreteFloatRange VelocityAddXGrid { get; set; }
 
@@ -453,6 +518,12 @@ public sealed class ParticleSimulationModule
 
     public ColorGradient ColorOverLifetime { get; set; } = ColorGradient.White;
 
+    /// <summary>An exponential damping of the angular velocity of a mesh particle, in 1/s (ADR-0408): <c>exp(-k * dt)</c> after each turn.</summary>
+    public float MeshAngularDamping { get; set; }
+
+    /// <summary>Multiplies the angular velocity of a mesh particle over its life (ADR-0408).</summary>
+    public FloatCurve MeshAngularVelocityOverLifetime { get; set; } = FloatCurve.Constant(1.0f);
+
     internal void Validate(List<string> errors, string label)
     {
         if (!IsFinite(Gravity.X) || !IsFinite(Gravity.Y) || !IsFinite(Gravity.Z))
@@ -515,6 +586,9 @@ public sealed class ParticleRendererModule
 
     /// <summary>The shared static model used by <see cref="ParticleRenderMode.Mesh"/>.</summary>
     public Guid ModelAssetId { get; set; }
+
+    /// <summary>What a mesh particle is oriented by, before its own rotation (ADR-0408).</summary>
+    public ParticleMeshAlignment MeshAlignment { get; set; }
 
     public Guid TextureAssetId { get; set; } = Guid.Empty;
 
