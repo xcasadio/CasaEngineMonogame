@@ -28,15 +28,21 @@ internal sealed class EditorViewportGizmoController : IDisposable
     private readonly record struct TransformSnapshot(ITransformableObject Transformable, Vector3 Position, Quaternion Orientation, Vector3 Scale);
     private static readonly EditorHistoryContext DefaultHistoryContext = new(EditorHistoryContextKind.World, EditorPanelIds.WorldViewport);
 
-    private sealed class ManipulationSession
+    // Open in the history from the press to the release (ADR-0434): whatever the history cancels, it gives the poses back.
+    private sealed class ManipulationSession : IEditorPointerGesture
     {
-        public ManipulationSession(string description, List<TransformSnapshot> initialSnapshots)
+        private readonly EditorViewportGizmoController _controller;
+
+        public ManipulationSession(EditorViewportGizmoController controller, string description, List<TransformSnapshot> initialSnapshots)
         {
+            _controller = controller;
             Description = description;
             InitialSnapshots = initialSnapshots;
         }
 
         public string Description { get; }
+
+        public void Cancel() => _controller.RestoreManipulation(this);
 
         public List<TransformSnapshot> InitialSnapshots { get; }
     }
@@ -434,10 +440,11 @@ internal sealed class EditorViewportGizmoController : IDisposable
         SynchronizeHandle();
         bool isHandleSelected = _isHandleInGizmo;
         ViewportEscapeStep escape = EditorViewportGizmoInput.ReadEscape(
-            keyboardState, _previousKeyboardState, isKeyboardFocused, _isDraggingHandle, isHandleSelected, AllowSelectionPicking);
-        if (escape == ViewportEscapeStep.CancelHandleGesture)
+            keyboardState, _previousKeyboardState, isKeyboardFocused, _isDraggingHandle || _activeManipulation != null, isHandleSelected,
+            AllowSelectionPicking);
+        if (escape == ViewportEscapeStep.CancelGesture)
         {
-            CancelHandleDrag();
+            CancelManipulation();
         }
         else if (escape == ViewportEscapeStep.DeselectHandle)
         {
@@ -505,6 +512,8 @@ internal sealed class EditorViewportGizmoController : IDisposable
 
         if (!receivesInput)
         {
+            // The view lost the pointer: it will not see the release.
+            CancelManipulation();
             _gizmo.Gizmo.RefreshPresentation();
             _previousKeyboardState = keyboardState;
             _previousMouseState = mouseState;
@@ -526,6 +535,8 @@ internal sealed class EditorViewportGizmoController : IDisposable
         if (leftJustPressed && !BeginHandleDragIfNeeded(ref mouseState))
         {
             BeginManipulationIfNeeded(new Vector2(mouseState.X, mouseState.Y));
+            // A press the history refused closed the gate.
+            mouseState = _leftButtonGate.Filter(mouseState, out _);
         }
 
         if (selection.Pick == ViewportSelectionPick.OnPress)
@@ -799,10 +810,19 @@ internal sealed class EditorViewportGizmoController : IDisposable
             return;
         }
 
-        _gizmo.Gizmo.StartDrag(pointer);
-        _activeManipulation = new ManipulationSession(
+        var session = new ManipulationSession(
+            this,
             BuildManipulationDescription(_gizmo.Gizmo.ActiveMode, _gizmo.CurrentSelection.Count),
             CaptureSelectionSnapshots(_gizmo.CurrentSelection));
+        if (!EditorHistoryService.Current.BeginInteractiveEdit(session))
+        {
+            // The history takes no entry, during a play session: nothing may move.
+            _leftButtonGate.Close();
+            return;
+        }
+
+        _gizmo.Gizmo.StartDrag(pointer);
+        _activeManipulation = session;
     }
 
     private void CommitManipulationIfNeeded()
@@ -812,6 +832,8 @@ internal sealed class EditorViewportGizmoController : IDisposable
             return;
         }
 
+        // Closed first: the command below must not cancel it.
+        EditorHistoryService.Current.EndInteractiveEdit(_activeManipulation);
         var initialSnapshots = _activeManipulation.InitialSnapshots;
         string description = _activeManipulation.Description;
         var finalSnapshots = CaptureSnapshots(initialSnapshots);
@@ -835,7 +857,24 @@ internal sealed class EditorViewportGizmoController : IDisposable
     private void CancelManipulation()
     {
         CancelHandleDrag();
+        if (_activeManipulation is { } session)
+        {
+            EditorHistoryService.Current.EndInteractiveEdit(session);
+            session.Cancel();
+        }
+    }
+
+    // Puts the poses of the press back. The button is ignored until its release: the pointer still moves.
+    private void RestoreManipulation(ManipulationSession session)
+    {
+        if (!ReferenceEquals(_activeManipulation, session))
+        {
+            return;
+        }
+
         _activeManipulation = null;
+        _leftButtonGate.Close();
+        ApplySnapshots(session.InitialSnapshots);
     }
 
     private bool IsOwnerOfSelectedHandle(ITransformableObject transformable)

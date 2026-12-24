@@ -175,6 +175,15 @@ public sealed class EditorHistoryService
         return true;
     }
 
+    /// <summary>Cancels the open edit when the pointer holds it, and leaves any other one open.</summary>
+    internal void CancelPointerGesture()
+    {
+        if (_interactiveEdit is IEditorPointerGesture)
+        {
+            CancelInteractiveEdit();
+        }
+    }
+
     public void Execute(EditorHistoryContext context, IEditorCommand command)
     {
         ArgumentNullException.ThrowIfNull(command);

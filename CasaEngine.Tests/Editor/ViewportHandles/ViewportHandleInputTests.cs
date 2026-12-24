@@ -26,7 +26,7 @@ public sealed class ViewportHandleInputTests
     [Fact]
     public void Escape_GoesStepByStep()
     {
-        Assert.Equal(ViewportEscapeStep.CancelHandleGesture, ReadEscape(dragging: true, selected: true));
+        Assert.Equal(ViewportEscapeStep.CancelGesture, ReadEscape(dragging: true, selected: true));
         Assert.Equal(ViewportEscapeStep.DeselectHandle, ReadEscape(dragging: false, selected: true));
         Assert.Equal(ViewportEscapeStep.ClearSelection, ReadEscape(dragging: false, selected: false));
     }

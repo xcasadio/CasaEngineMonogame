@@ -2,7 +2,7 @@
 
 ## 1. Geste du gizmo
 
-- [ ] 1.1 ⏳ Toute interruption restaure la pose initiale sans entrée ; tests, documentation, ADR-0434. Validation : build des tests et de la solution éditeur, tests `CasaEngine.Tests.Editor.`.
+- [x] 1.1 ✅ Toute interruption restaure la pose initiale sans entrée ; tests, documentation, ADR-0434. Validation : build des tests et de la solution éditeur, tests `CasaEngine.Tests.Editor.`.
 
 ## 2. Descendants
 
