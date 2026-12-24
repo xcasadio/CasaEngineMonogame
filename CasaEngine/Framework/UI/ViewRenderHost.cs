@@ -18,11 +18,13 @@ namespace CasaEngine.Framework.UI;
 /// Mouse coordinates are translated from screen-space to viewport-local space by
 /// subtracting the viewport's screen-space origin.
 /// </summary>
-internal sealed class ViewRenderHost : IRenderHost, IRawInputSource
+internal sealed class ViewRenderHost : IRenderHost, IRawInputSource, IDisposable
 {
     private readonly CasaEngineGame _game;
     private readonly IRenderSurface      _surface;
     private readonly IWindowInputSource _windowInputSource;
+    private readonly EventHandler<TimeSpan> _onGamePreviewUpdate;
+    private readonly EventHandler<EventArgs> _onGameEndUpdate;
 
     public ViewRenderHost(CasaEngineGame game, IRenderSurface surface, IWindowInputSource windowInputSource = null)
     {
@@ -34,8 +36,20 @@ internal sealed class ViewRenderHost : IRenderHost, IRawInputSource
 
         // Forward lifecycle events from the host game so the desktop runtime
         // can refresh its input cache and other per-frame state.
-        _game.PreviewUpdate += (s, e) => PreviewUpdate?.Invoke(s, e);
-        _game.EndUpdate     += (s, e) => EndUpdate?.Invoke(s, e);
+        _onGamePreviewUpdate = (s, e) => PreviewUpdate?.Invoke(s, e);
+        _onGameEndUpdate     = (s, e) => EndUpdate?.Invoke(s, e);
+        _game.PreviewUpdate += _onGamePreviewUpdate;
+        _game.EndUpdate     += _onGameEndUpdate;
+    }
+
+    /// <summary>
+    /// Stops following the game. Without it the game, which outlives the view, keeps this host and the whole UI of the
+    /// view alive, and goes on updating its input.
+    /// </summary>
+    public void Dispose()
+    {
+        _game.PreviewUpdate -= _onGamePreviewUpdate;
+        _game.EndUpdate     -= _onGameEndUpdate;
     }
 
     // ---- IRenderViewport ----
