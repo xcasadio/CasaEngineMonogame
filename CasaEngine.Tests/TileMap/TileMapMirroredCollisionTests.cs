@@ -24,32 +24,59 @@ public class TileMapMirroredCollisionTests
     public enum Placement { Alone, UnderAParentComponent, UnderAParentEntity }
 
     [Theory]
-    [InlineData(-1f, 1f, 1f, 0f)]
-    [InlineData(1f, -1f, 1f, 0f)]
-    [InlineData(-1f, -1f, 1f, 0f)]
-    [InlineData(-1f, 1f, 1f, 30f)]
-    [InlineData(1f, -1f, 1f, 30f)]
-    [InlineData(-1f, 1f, -1f, 30f)]
-    [InlineData(1f, 1f, 1f, 30f)]
-    [InlineData(1f, 1f, 1f, 0f)]
-    public void TheBodies_CoverWhatIsDrawn(float scaleX, float scaleY, float scaleZ, float degrees)
+    // Signs of the mirrors, size of the map, axis (0 X, 1 Y, 2 Z) and angle of its rotation.
+    [InlineData(-1f, 1f, 1f, 1f, 2, 0f)]
+    [InlineData(1f, -1f, 1f, 1f, 2, 0f)]
+    [InlineData(-1f, -1f, 1f, 1f, 2, 0f)]
+    [InlineData(-1f, 1f, 1f, 1f, 2, 30f)]
+    [InlineData(1f, -1f, 1f, 1f, 2, 30f)]
+    [InlineData(-1f, 1f, -1f, 1f, 2, 30f)]
+    [InlineData(1f, 1f, 1f, 1f, 2, 30f)]
+    [InlineData(1f, 1f, 1f, 1f, 2, 0f)]
+    [InlineData(-1f, 1f, 1f, 2f, 2, 30f)]
+    [InlineData(1f, -1f, 1f, 0.5f, 2, 0f)]
+    [InlineData(-1f, 1f, 1f, 2f, 0, 30f)]
+    [InlineData(1f, -1f, 1f, 2f, 1, 30f)]
+    [InlineData(1f, 1f, -1f, 1f, 0, 40f)]
+    public void TheBodies_CoverWhatIsDrawn(float scaleX, float scaleY, float scaleZ, float size, int axis, float degrees)
     {
         var scale = new Vector3(scaleX, scaleY, scaleZ);
-        var rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathHelper.ToRadians(degrees));
+        var rotationAxis = axis == 0 ? Vector3.UnitX : axis == 1 ? Vector3.UnitY : Vector3.UnitZ;
+        var rotation = Quaternion.CreateFromAxisAngle(rotationAxis, MathHelper.ToRadians(degrees));
         foreach (var placement in new[] { Placement.Alone, Placement.UnderAParentComponent, Placement.UnderAParentEntity })
         {
-            var fixture = Build(component => Place(component, placement, scale, rotation));
+            var fixture = Build(component => Place(component, placement, scale, size, rotation));
             var world = fixture.Component.WorldMatrixWithScale;
-            var bodies = (List<PhysicsBody>)typeof(TileMapComponent)
-                .GetField("_collisionObjects", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(fixture.Component)!;
+            var bodies = Bodies(fixture);
 
             Assert.Equal(2, bodies.Count);
             // Three merged cells, then the authored rectangle of the fifth cell of the row.
             float tile = fixture.TileSet.TileSize.Width;
-            AssertCovers(fixture, bodies, world, tile, tile, 3f * tile, tile);
-            AssertCovers(fixture, bodies, world, 5f * tile + 2f, tile + 3f, 10f, 5f);
+            AssertCovers(fixture, bodies, world, size, tile, tile, 3f * tile, tile);
+            AssertCovers(fixture, bodies, world, size, 5f * tile + 2f, tile + 3f, 10f, 5f);
         }
     }
+
+    [Fact]
+    public void AMirroringParentWithAFlatAxis_LeavesTheBodiesAFinitePose()
+    {
+        var rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathHelper.PiOver4);
+        var fixture = Build(component => Place(component, Placement.UnderAParentComponent, new Vector3(-1f, 0f, 1f), 1f, rotation));
+        var bodies = Bodies(fixture);
+
+        Assert.Equal(2, bodies.Count);
+        foreach (var body in bodies)
+        {
+            var pose = body.WorldTransform;
+            Assert.Equal(1f, pose.Right.Length(), 3);
+            Assert.Equal(1f, pose.Up.Length(), 3);
+            Assert.Equal(0f, Vector3.Dot(pose.Right, pose.Up), 3);
+        }
+    }
+
+    private static List<PhysicsBody> Bodies(TileMapBreakableTileTests.TileMapFixture fixture)
+        => (List<PhysicsBody>)typeof(TileMapComponent)
+            .GetField("_collisionObjects", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(fixture.Component)!;
 
     private static TileMapBreakableTileTests.TileMapFixture Build(Action<TileMapComponent> place)
         => TileMapBreakableTileTests.BuildTileMapFixture(place: place, arrange: (map, tileSet) =>
@@ -75,17 +102,19 @@ public class TileMapMirroredCollisionTests
             shaped.CollisionShape = new Collision2d { LocalPosition = new Vector2(2f, 3f), Shape = new ShapeRectangle(10f, 5f) };
         });
 
-    private static void Place(TileMapComponent component, Placement placement, Vector3 scale, Quaternion rotation)
+    // Alone, the map carries the mirrors and its size; under a parent, the parent carries the mirrors.
+    private static void Place(TileMapComponent component, Placement placement, Vector3 scale, float size, Quaternion rotation)
     {
         var position = new Vector3(3f, -2f, 5f);
         component.LocalOrientation = rotation;
         if (placement == Placement.Alone)
         {
             component.LocalPosition = position;
-            component.LocalScale = scale;
+            component.LocalScale = scale * size;
             return;
         }
 
+        component.LocalScale = new Vector3(size);
         var parent = new TransformComponent { LocalPosition = position, LocalScale = scale };
         if (placement == Placement.UnderAParentComponent)
         {
@@ -100,32 +129,35 @@ public class TileMapMirroredCollisionTests
     }
 
     private static void AssertCovers(TileMapBreakableTileTests.TileMapFixture fixture, List<PhysicsBody> bodies, Matrix world,
-        float left, float top, float width, float height)
+        float size, float left, float top, float width, float height)
     {
-        var drawnMin = new Vector2(float.MaxValue);
-        var drawnMax = new Vector2(float.MinValue);
-        for (var corner = 0; corner < 4; corner++)
+        // The drawn rectangle, given the depth of the box: one unit of the map's own size on either side of its plane.
+        var halfDepth = Vector3.Normalize(Vector3.Cross(world.Right, world.Up)) * (size / 2f);
+        var drawnMin = new Vector3(float.MaxValue);
+        var drawnMax = new Vector3(float.MinValue);
+        for (var corner = 0; corner < 8; corner++)
         {
-            var point = Vector3.Transform(new Vector3(left + width * (corner % 2), -top - height * (corner / 2), 0f), world);
-            drawnMin = Vector2.Min(drawnMin, new Vector2(point.X, point.Y));
-            drawnMax = Vector2.Max(drawnMax, new Vector2(point.X, point.Y));
+            var point = Vector3.Transform(new Vector3(left + width * (corner % 2), -top - height * (corner / 2 % 2), 0f), world)
+                        + (corner < 4 ? halfDepth : -halfDepth);
+            drawnMin = Vector3.Min(drawnMin, point);
+            drawnMax = Vector3.Max(drawnMax, point);
         }
 
         var engine = (BepuPhysicsEngine)typeof(PhysicsWorld)
             .GetField("_physicsEngine", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(fixture.PhysicsWorld)!;
         var center = (drawnMin + drawnMax) / 2f;
-        var body = bodies.MinBy(b => Vector2.Distance(center, new Vector2(b.WorldTransform.Translation.X, b.WorldTransform.Translation.Y)))!;
+        var body = bodies.MinBy(b => Vector3.Distance(center, b.WorldTransform.Translation))!;
         var bounds = engine.Simulation.Statics[((BepuBodyBackend)body.Backend).StaticHandleOrNull!.Value].BoundingBox;
 
-        AssertClose(drawnMin, new Vector2(bounds.Min.X, bounds.Min.Y));
-        AssertClose(drawnMax, new Vector2(bounds.Max.X, bounds.Max.Y));
+        AssertClose(drawnMin, new Vector3(bounds.Min.X, bounds.Min.Y, bounds.Min.Z));
+        AssertClose(drawnMax, new Vector3(bounds.Max.X, bounds.Max.Y, bounds.Max.Z));
         // Bounds do not tell an angle from its opposite: the edges of the box run along the drawn ones.
         AssertParallel(world.Right, body.WorldTransform.Right);
         AssertParallel(world.Up, body.WorldTransform.Up);
     }
 
-    private static void AssertClose(Vector2 expected, Vector2 actual)
-        => Assert.True(Vector2.Distance(expected, actual) < 1e-2f, $"Expected {expected}, got {actual}.");
+    private static void AssertClose(Vector3 expected, Vector3 actual)
+        => Assert.True(Vector3.Distance(expected, actual) < 1e-2f, $"Expected {expected}, got {actual}.");
 
     private static void AssertParallel(Vector3 expected, Vector3 actual)
         => Assert.True(MathF.Abs(Vector3.Dot(Vector3.Normalize(expected), Vector3.Normalize(actual))) > 0.9999f,

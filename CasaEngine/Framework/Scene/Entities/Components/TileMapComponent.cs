@@ -62,6 +62,7 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
     }
 
     private const float AxisAlignedWorldMatrixEpsilon = 1e-4f;
+    private const float FlatAxisRatioSquared = 1e-10f;
     private const float SlabClipEpsilon = 1e-6f;
 
     /// <summary>
@@ -1311,7 +1312,14 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
         }
 
         right.Normalize();
+        var upLengthSquared = up.LengthSquared();
         up -= right * Vector3.Dot(right, up);
+        // A flat parent axis folds a turned map onto a line: the drawn matrix then gives no second axis.
+        if (up.LengthSquared() <= upLengthSquared * FlatAxisRatioSquared)
+        {
+            return WorldMatrixNoScale;
+        }
+
         up.Normalize();
         var orientation = Matrix.Identity;
         orientation.Right = right;
