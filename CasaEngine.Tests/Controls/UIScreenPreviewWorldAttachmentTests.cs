@@ -13,7 +13,7 @@ using Xunit;
 namespace CasaEngine.Tests.Controls;
 
 /// <summary>
-/// The elements of <c>world_attachments</c> in the preview of the screen editor (ADR-0399): shown on their preview point as the
+/// The elements of <c>world_attachments</c> in the preview of the screen editor (ADR-0435): shown on their preview point as the
 /// game would place them there, picked where they are shown, and not moved by a drag.
 /// </summary>
 public sealed class UIScreenPreviewWorldAttachmentTests : IDisposable

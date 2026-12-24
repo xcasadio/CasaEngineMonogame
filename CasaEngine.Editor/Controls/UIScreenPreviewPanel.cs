@@ -98,7 +98,7 @@ public sealed class UIScreenPreviewPanel
     private MGButton _animationPickButton;
     private MGButton _animationPlayButton;
 
-    // ── elements attached to the world (world_attachments, ADR-0399) ──────
+    // ── elements attached to the world (world_attachments, ADR-0435) ──────
     private UIScreenPreviewWorldAttachments _worldAttachments = UIScreenPreviewWorldAttachments.None;
 
     // ── drag-to-move / drag-to-resize state ──────────────────────────────
@@ -399,7 +399,7 @@ public sealed class UIScreenPreviewPanel
     /// Writes <see cref="CurrentDocument"/> back to <see cref="LoadedSourceXamlPath"/> with the same
     /// lossless-save guarantees as <see cref="EditorServices.ScreenEditor.Session.UIScreenEditorSession.Save"/>
     /// (T4.4, D13). When its <see cref="UIScreenDocument.WorldAttachments"/> changed since the last load or save, the
-    /// <c>world_attachments</c> of the <c>.uiscreen</c>, and no other key, are written first (ADR-0399). Nothing is written when
+    /// <c>world_attachments</c> of the <c>.uiscreen</c>, and no other key, are written first (ADR-0435). Nothing is written when
     /// the content of one of the files cannot be made. Returns <c>false</c> with a message naming the problem when there is
     /// nothing to save or a write fails; returns <c>true</c> on success.
     /// </summary>
@@ -516,7 +516,7 @@ public sealed class UIScreenPreviewPanel
 
     /// <summary>
     /// When the editor changed no attachment and the asset file is another program's accepted version, gives the document the
-    /// <c>world_attachments</c> of that version: its former ones would be written over them by the next change (ADR-0399).
+    /// <c>world_attachments</c> of that version: its former ones would be written over them by the next change (ADR-0435).
     /// Returns whether the document took other attachments. A version whose field cannot be read is left alone.
     /// </summary>
     private bool TryTakeWorldAttachments(byte[] assetOnDisk)
@@ -1464,7 +1464,7 @@ public sealed class UIScreenPreviewPanel
     }
 
     // ─────────────────────────────────────────────────────────────────────
-    //  Elements attached to the world (world_attachments, ADR-0399)
+    //  Elements attached to the world (world_attachments, ADR-0435)
     // ─────────────────────────────────────────────────────────────────────
 
     private void ReadWorldAttachments(MGWindow previewWindow)

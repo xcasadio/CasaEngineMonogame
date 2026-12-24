@@ -12,7 +12,7 @@ using static CasaEngine.Tests.Effects.VisualEffectRenderClockTests;
 
 namespace CasaEngine.Tests.Effects;
 
-/// <summary>The screen veil played by an effect (ADR-0398 D7, D8): its values, its end and its render time.</summary>
+/// <summary>The screen veil played by an effect (ADR-0434 D7, D8): its values, its end and its render time.</summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class VisualEffectScreenVeilTests : IDisposable
 {

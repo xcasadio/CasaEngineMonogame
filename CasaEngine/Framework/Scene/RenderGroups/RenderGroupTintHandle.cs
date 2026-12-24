@@ -1,7 +1,7 @@
 namespace CasaEngine.Framework.Scene.RenderGroups;
 
 /// <summary>
-/// The hold of a source on its tint of a render group (ADR-0404 D2), given by <see cref="RenderGroupSystem.AddTint"/>. A handle
+/// The hold of a source on its tint of a render group (ADR-0436 D2), given by <see cref="RenderGroupSystem.AddTint"/>. A handle
 /// whose tint was removed, or the default value, is stale: using it does nothing.
 /// </summary>
 public readonly struct RenderGroupTintHandle : IEquatable<RenderGroupTintHandle>

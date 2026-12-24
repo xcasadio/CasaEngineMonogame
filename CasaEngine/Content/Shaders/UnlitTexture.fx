@@ -5,7 +5,7 @@
 //   - Transforms vertices using WorldViewProj
 //   - Samples an BasColor texture (optional)
 //   - Multiplies by TintColor (RGBA) and Alpha
-//   - Brings TintColor towards the tint of the render group (GroupTint.fxh, ADR-0404)
+//   - Brings TintColor towards the tint of the render group (GroupTint.fxh, ADR-0436)
 //   - Blends toward the world fog colour (Fog.fxh, ADR-0321)
 //   - Applies the render-only depth warp to the clip position (DepthWarp.fxh, ADR-0322)
 //
@@ -44,7 +44,7 @@ float4   WarpViewProjRowY;
 // Camera occlusion dither (ADR-0394), written by CameraOcclusionShaderBinder at every draw: see CameraOcclusionDither.fxh.
 float4   CameraOcclusionDither;
 
-// The tint of the render group (ADR-0404), written by GroupTintShaderBinder around a tinted draw: see GroupTint.fxh.
+// The tint of the render group (ADR-0436), written by GroupTintShaderBinder around a tinted draw: see GroupTint.fxh.
 float4   GroupTint;
 
 // The texture coordinate transform (ADR-0324), written at every draw: see UvTransform.fxh.

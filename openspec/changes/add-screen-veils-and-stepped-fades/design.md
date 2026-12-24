@@ -12,7 +12,7 @@ Deux manques : un fondu refusé quand le jeu avance l'horloge, et un seul voile 
 
 ## Decisions
 
-### 1. Le fondu est évalué, pas avancé (ADR-0398 D1 à D4)
+### 1. Le fondu est évalué, pas avancé (ADR-0434 D1 à D4)
 
 Sur une horloge avancée par le jeu, `FadeScreen` ne lance pas la rampe du service : il pose la valeur du pas. F vaut 0 pour une durée nulle, sinon `StepsFor(duration_seconds)`.
 
@@ -24,7 +24,7 @@ Sur une horloge avancée par le jeu, `FadeScreen` ne lance pas la rampe du servi
 
 `ScreenEffectService.PoseFade(from, to, avancée, mélange)` est public, additif, avec une surcharge pour le balayage et une pour le dégradé. Il partage le calcul et l'arrondi de `Update`. Il annule la rampe en cours et incrémente `RampSerial`.
 
-### 2. L'arrêt pose la cible (ADR-0398 D5)
+### 2. L'arrêt pose la cible (ADR-0434 D5)
 
 Un arrêt, un échec, une lecture de remplacement ou `World.Clear` pose aussitôt la cible du fondu inachevé. Le directeur du monde montre le même résultat, car sa rampe continue jusqu'au bout. C'est `RaiseEnded` qui pose, car le `finally` d'une coroutine arrêtée ne s'exécute qu'à la mise à jour suivante du gestionnaire. Le directeur tient les fondus en cours dans une liste réservée au démarrage.
 
@@ -32,7 +32,7 @@ Ce contrat est celui de l'horloge du monde, et il est gardé. `FadeScreen` attei
 
 Sans service d'écran, l'action dure quand même ses F pas : le nombre de pas d'une lecture ne dépend pas d'un voile.
 
-### 3. Des voiles indépendants (ADR-0398 D6)
+### 3. Des voiles indépendants (ADR-0434 D6)
 
 `ScreenEffectService.AddVeil(world)` rend un `ScreenVeil` : monde, couleur, opacité, mélange, couche, ordre. `RemoveVeil` le retire. Le voile principal garde son API et reste celui de `FadeScreen` et du code existant.
 
@@ -44,7 +44,7 @@ L'opacité pondère toujours l'effet du voile : `lerp(fond, couleur, opacité)` 
 
 *Rejeté :* un nom de canal sur `FadeScreen`. Il ajouterait une action par éclair, là où des clés suffisent.
 
-### 4. L'élément `screen_veil` (ADR-0398 D7)
+### 4. L'élément `screen_veil` (ADR-0434 D7)
 
 ```json
 {
@@ -67,7 +67,7 @@ L'opacité pondère toujours l'effet du voile : `lerp(fond, couleur, opacité)` 
 
 Une clé n'est écrite que si elle diffère de son défaut. La version du format est celle de `group_tint`.
 
-### 5. Le temps de rendu (ADR-0398 D8)
+### 5. Le temps de rendu (ADR-0434 D8)
 
 Un `screen_veil` suit la règle d'ADR-0378 : sur un directeur muni d'une horloge de rendu, il est dessiné au pas dessiné. L'élément n'a pas d'ancre, donc il prend l'horloge du directeur. `FadeScreen` pose un état global du jeu, que d'autres écrivains partagent : il est dessiné tel qu'il est posé, sans interpolation. Un éclair calé sur un personnage interpolé s'écrit donc en `screen_veil`.
 

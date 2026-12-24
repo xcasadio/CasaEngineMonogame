@@ -28,4 +28,4 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 ## Workflow follow-up
 
 - Recette de l'auteur : démo, aperçus et inspecteurs.
-- ADR-0404 de `Proposed` à `Accepted`, puis `openspec archive add-render-group-tint` en premier des quatre, après la fusion : le nombre d'actions reconnues suit cet ordre.
+- ADR-0436 de `Proposed` à `Accepted`, puis `openspec archive add-render-group-tint` en premier des quatre, après la fusion : le nombre d'actions reconnues suit cet ordre.

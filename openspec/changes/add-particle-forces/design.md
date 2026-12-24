@@ -2,7 +2,7 @@
 
 ## Context
 
-Voir `proposal.md` et `specs/particle-simulation/spec.md`. Décision enregistrée dans l'ADR-0407. Dépend de `add-subtractive-particle-blend` pour la démo et la version 8 du format.
+Voir `proposal.md` et `specs/particle-simulation/spec.md`. Décision enregistrée dans l'ADR-0439. Dépend de `add-subtractive-particle-blend` pour la démo et la version 8 du format.
 
 Deux lectures existent : `Update(elapsed)`, au temps variable, et `Step(stepsPerSecond)`, avancée par l'horloge du jeu. Les deux passent par `Integrate`, donc les forces y vont une seule fois.
 

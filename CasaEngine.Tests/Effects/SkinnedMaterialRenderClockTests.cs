@@ -105,7 +105,7 @@ public sealed class SkinnedMaterialRenderClockTests
     [InlineData(0.5f, 1f)]
     public void TheTintOfTheRenderGroup_ComesAfterTheBaseTintOfTheDrawnStep(float bodyAmount, float groupAmount)
     {
-        // ADR-0404 D3: the group tints what the body and its child already modulate; the base tint is the one of the drawn step.
+        // ADR-0436 D3: the group tints what the body and its child already modulate; the base tint is the one of the drawn step.
         var scene = new ClockedBody();
         var bodyColor = new Vector3(0.2f, 0.9f, 0.4f);
         var groupColor = new Vector3(1.5f, 0f, 0.3f);

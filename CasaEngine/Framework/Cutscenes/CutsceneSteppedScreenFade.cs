@@ -5,9 +5,9 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Framework.Cutscenes;
 
 /// <summary>
-/// A FadeScreen that a director on a game-driven clock evaluates at its steps (ADR-0398 D1): the action poses the value of each
+/// A FadeScreen that a director on a game-driven clock evaluates at its steps (ADR-0434 D1): the action poses the value of each
 /// step on the screen effect service, and the director poses its target at once when the play ends before the last step
-/// (ADR-0398 D5). Built once when the action starts; posing allocates nothing.
+/// (ADR-0434 D5). Built once when the action starts; posing allocates nothing.
 /// </summary>
 internal sealed class CutsceneSteppedScreenFade
 {

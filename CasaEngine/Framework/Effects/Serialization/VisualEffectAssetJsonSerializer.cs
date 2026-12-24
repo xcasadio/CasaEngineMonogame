@@ -1029,7 +1029,7 @@ public static class VisualEffectAssetJsonSerializer
             _ => throw new ArgumentOutOfRangeException(nameof(law), law, "Unknown bone walk law."),
         };
 
-    // A curve on a key, or a curve the versions before 11 do not know (ADR-0405 D3).
+    // A curve on a key, or a curve the versions before 11 do not know (ADR-0437 D3).
     private static bool UsesKeyCurves(EffectTrack track)
     {
         if (track.Interpolation is EffectTrackInterpolation.Accelerate or EffectTrackInterpolation.Decelerate)
@@ -1048,7 +1048,7 @@ public static class VisualEffectAssetJsonSerializer
         return false;
     }
 
-    /// <summary>A keyed track as a file holds it, shared with the cutscene actions that have tracks (ADR-0405).</summary>
+    /// <summary>A keyed track as a file holds it, shared with the cutscene actions that have tracks (ADR-0437).</summary>
     internal static JObject SaveTrack(VisualEffectProperty property, EffectTrack track)
     {
         var node = new JObject();
@@ -2010,7 +2010,7 @@ public static class VisualEffectAssetJsonSerializer
         return read;
     }
 
-    /// <summary>The curve of a key (ADR-0405 D3), or null when the key has none. A track always read as steps refuses one.</summary>
+    /// <summary>The curve of a key (ADR-0437 D3), or null when the key has none. A track always read as steps refuses one.</summary>
     private static EffectTrackInterpolation? ReadKeyInterpolation(JObject keyNode, string keyPath, bool alwaysStep, List<VisualEffectValidationMessage> errors)
     {
         if (keyNode["interpolation"] is not { } token)

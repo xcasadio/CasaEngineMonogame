@@ -1331,7 +1331,7 @@ public sealed class VisualEffectAssetInspectorPanelTests : IDisposable
         public const int Cadence = CasaEngine.EditorServices.Effects.VisualEffectPreviewPlayback.DefaultStepsPerSecond;
     }
 
-    // ---- Group tint (ADR-0404) ----------------------------------------------------------------------------------
+    // ---- Group tint (ADR-0436) ----------------------------------------------------------------------------------
 
     [Fact]
     public void A_Group_Tint_Is_Added_Named_And_Undone_And_Its_Preview_Floor_Is_Never_Saved()
@@ -1365,7 +1365,7 @@ public sealed class VisualEffectAssetInspectorPanelTests : IDisposable
         VisualEffectGroupTintElement TintOf() => Assert.IsType<VisualEffectGroupTintElement>(panel.Asset!.Elements[1]);
     }
 
-    // ---- Screen veil (ADR-0398) ---------------------------------------------------------------------------------
+    // ---- Screen veil (ADR-0434) ---------------------------------------------------------------------------------
 
     [Fact]
     public void A_Screen_Veil_Is_Added_Set_And_Undone()

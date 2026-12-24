@@ -22,7 +22,7 @@ namespace CasaEngine.Editor.Runtime.Overlays;
 /// restored. A veil with a <see cref="ScreenEffectService.Mask"/> is drawn through it over the whole viewport with the
 /// <c>SpriteBatch</c> technique of the engine's mask effect (ADR-0343), loaded from the content given to the constructor;
 /// without content, or with a mask that has no texture, it is not drawn.
-/// The independent veils of the service (ADR-0398 D6) are drawn too, among themselves and the main one in the order the game
+/// The independent veils of the service (ADR-0434 D6) are drawn too, among themselves and the main one in the order the game
 /// gives them: by order, the veils above the interface last, then in the order they were added. The preview has no interface.
 /// </remarks>
 public sealed class CutsceneScreenFadeOverlay : IPostUIOverlay, IDisposable

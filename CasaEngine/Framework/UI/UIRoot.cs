@@ -256,7 +256,7 @@ public sealed class UIRoot : IUIViewRuntime
 
     /// <summary>
     /// Draws the UI overlay as <see cref="Draw()"/> does, with the elements attached to the world at their place, seen by the
-    /// camera of <paramref name="frame"/> (ADR-0399). <see cref="Draw()"/> has no camera and hides them.
+    /// camera of <paramref name="frame"/> (ADR-0435). <see cref="Draw()"/> has no camera and hides them.
     /// </summary>
     public void Draw(in RenderFrame frame)
     {

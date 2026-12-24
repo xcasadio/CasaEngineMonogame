@@ -50,7 +50,7 @@ internal interface IEffectTrackEditHost
     void OnRefusalChanged();
 }
 
-/// <summary>The curve of a key in its drop-down: that of the track, or one of its own (ADR-0405 D3).</summary>
+/// <summary>The curve of a key in its drop-down: that of the track, or one of its own (ADR-0437 D3).</summary>
 internal enum EffectKeyCurve
 {
     Track,

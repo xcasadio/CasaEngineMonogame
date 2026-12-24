@@ -311,7 +311,7 @@ internal sealed class ParticleSceneThumbnailRenderer : IAssetThumbnailRenderer
         _renderView = renderView;
     }
 
-    /// <summary>True when an enabled emitter darkens the target: it would not show on the dark background (ADR-0406).</summary>
+    /// <summary>True when an enabled emitter darkens the target: it would not show on the dark background (ADR-0438).</summary>
     internal static bool NeedsLightBackground(ParticleEffectAsset asset)
         => asset.Emitters.Exists(emitter => emitter.Enabled
             && emitter.Renderer.BlendMode is ParticleBlendMode.Subtractive or ParticleBlendMode.Multiply);

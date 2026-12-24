@@ -4,7 +4,7 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Framework.Particles.Runtime;
 
 /// <summary>
-/// The forces of one emitter at run time (ADR-0407): the strengths drawn for each particle, and the centre and axis of each
+/// The forces of one emitter at run time (ADR-0439): the strengths drawn for each particle, and the centre and axis of each
 /// force in the space of the simulation. Allocates only when it is built.
 /// </summary>
 internal sealed class ParticleForceField

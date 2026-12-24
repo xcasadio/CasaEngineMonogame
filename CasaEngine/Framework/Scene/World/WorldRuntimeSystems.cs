@@ -36,7 +36,7 @@ public sealed class WorldRuntimeSystems
     /// <summary>The shakes of the cameras of the world (ADR-0417).</summary>
     public CameraShakeSystem CameraShakes { get; }
 
-    /// <summary>The render groups of the world and their tints (ADR-0404).</summary>
+    /// <summary>The render groups of the world and their tints (ADR-0436).</summary>
     public RenderGroupSystem RenderGroups { get; } = new();
 
     /// <summary>

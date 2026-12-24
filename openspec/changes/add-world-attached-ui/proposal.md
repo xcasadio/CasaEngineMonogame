@@ -20,7 +20,7 @@ Un jeu qui projette lui-même un point pendant son `Update` obtient un placement
 - **Point derrière la caméra :** l'élément n'est pas dessiné.
 - **Éditeur d'écrans :** l'aperçu place l'élément à un point d'essai, et l'inspecteur règle ces champs avec annulation et enregistrement.
 - **Démo :** une scène à deux vues, avec un point fixe, une entité qui bouge, un os et plusieurs textes réutilisés.
-- **Documentation et ADR-0399** (`Proposed`).
+- **Documentation et ADR-0435** (`Proposed`).
 
 Aucun changement incompatible : le champ est optionnel, et un écran sans attache se lit, s'écrit et se dessine comme avant.
 
@@ -57,7 +57,7 @@ Aucun changement incompatible : le champ est optionnel, et un écran sans attach
 - **Editor** : `docs/editor/ui-screens-editor.md` (aperçu, réglage, enregistrement), `docs/editor/ui-screen-editor/screen-authoring-conventions.md` et `architecture.md`.
 - **Architecture** : `docs/architecture/ui-screens.md` (qui écrit le `.uiscreen`) ; l'ordre du dessin de l'interface est complété dans `docs/engine/ui-screens.md`.
 - **Tutorials** : `docs/tutorials/ui-screen.md`, une courte étape « nom au-dessus d'une entité ».
-- **ADR** : ADR-0399, `Proposed`, et l'index `docs/decisions/README.md`.
+- **ADR** : ADR-0435, `Proposed`, et l'index `docs/decisions/README.md`.
 - **Screenshots** : une capture de la démo à deux vues, une de l'aperçu de l'éditeur.
 - **Examples** : la démo « World-attached UI ».
 - **Documentation validation** : `bash Tools/check-docs.sh --strict`, ligne S24 de `docs/documentation-coverage.md`.

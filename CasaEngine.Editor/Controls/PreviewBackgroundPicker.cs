@@ -17,7 +17,7 @@ internal enum PreviewBackground
 
 /// <summary>
 /// The background of an effect preview: dark, medium or light. A blend that darkens the target cannot be seen on the dark
-/// one (ADR-0406). It is a state of the view: it never changes the asset nor the history.
+/// one (ADR-0438). It is a state of the view: it never changes the asset nor the history.
 /// </summary>
 internal sealed class PreviewBackgroundPicker
 {

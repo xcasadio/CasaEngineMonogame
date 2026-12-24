@@ -34,7 +34,7 @@ namespace CasaEngine.Framework.Effects;
 /// <b>Render clock (ADR-0378).</b> On a game-driven clock, a mesh or particles element whose anchor is drawn on a render
 /// interpolation clock is drawn at the render time of that clock: its root is interpolated with the bodies of the clock, its
 /// visibility and its draw values are drawn by step, and its entity lives one more commit after the end of its logic, so that
-/// its last step is drawn. Its logic does not change. The tint of a render group (ADR-0404), which has no anchor, is drawn on
+/// its last step is drawn. Its logic does not change. The tint of a render group (ADR-0436), which has no anchor, is drawn on
 /// the clock of the director.
 /// </summary>
 public sealed class VisualEffectRuntime
@@ -728,7 +728,7 @@ public sealed class VisualEffectRuntime
         return true;
     }
 
-    // ADR-0404: the tint is held from the start of the effect, without effect until the element starts, so that its rank among the
+    // ADR-0436: the tint is held from the start of the effect, without effect until the element starts, so that its rank among the
     // tints of the group is the one of the element and that nothing is allocated later.
     private void BuildGroupTint(ElementState state, VisualEffectGroupTintElement groupTint)
     {
@@ -2631,7 +2631,7 @@ public sealed class VisualEffectRuntime
         public EffectTrailSamples TrailSamples;
         public EffectTrailComponent TrailComponent;
 
-        // The tint of a render group (ADR-0404).
+        // The tint of a render group (ADR-0436).
         public RenderGroupTintHandle GroupTint;
 
         /// <summary>The veil of a screen_veil element; null for the others, and without a screen effect service.</summary>

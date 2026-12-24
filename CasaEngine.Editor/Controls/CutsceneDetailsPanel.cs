@@ -532,7 +532,7 @@ internal sealed class CutsceneDetailsPanel
     }
 
     /// <summary>
-    /// The tracks of an <c>AnimateTransform</c> for the rows it shares with the inspector of a <c>.vfx</c> effect (ADR-0405). The keys
+    /// The tracks of an <c>AnimateTransform</c> for the rows it shares with the inspector of a <c>.vfx</c> effect (ADR-0437). The keys
     /// start at 0, have no last time, and a scale stays above zero.
     /// </summary>
     private sealed class ActionTrackHost(CutsceneDetailsPanel owner, AnimateTransformCutsceneActionData action) : IEffectTrackEditHost

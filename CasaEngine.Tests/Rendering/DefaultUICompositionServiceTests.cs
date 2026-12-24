@@ -66,7 +66,7 @@ public class DefaultUICompositionServiceTests
         Assert.Equal(new[] { "UIView.Draw" }, recordedCalls);
     }
 
-    /// <summary>What the interface places on the world needs the camera of its view (ADR-0399).</summary>
+    /// <summary>What the interface places on the world needs the camera of its view (ADR-0435).</summary>
     [Fact]
     public void Compose_GivesTheInterface_TheFrameOfTheView_BetweenTheLayersBelowAndAbove()
     {

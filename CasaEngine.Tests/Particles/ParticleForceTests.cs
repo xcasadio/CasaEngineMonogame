@@ -8,7 +8,7 @@ using Xunit.Abstractions;
 
 namespace CasaEngine.Tests.Particles;
 
-/// <summary>What the forces of an emitter do to its particles, on the elapsed clock and on the stepped one (ADR-0407).</summary>
+/// <summary>What the forces of an emitter do to its particles, on the elapsed clock and on the stepped one (ADR-0439).</summary>
 public sealed class ParticleForceTests(ITestOutputHelper output)
 {
     public static TheoryData<int, bool> Clocks => new() { { 15, false }, { 30, false }, { 60, false }, { 15, true }, { 30, true }, { 60, true } };

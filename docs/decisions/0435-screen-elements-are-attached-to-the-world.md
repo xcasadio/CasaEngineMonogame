@@ -1,4 +1,4 @@
-# ADR-0399: Screen elements are attached to the world
+# ADR-0435: Screen elements are attached to the world
 
 - **Status**: Proposed
 - **Date**: 2026-12-23

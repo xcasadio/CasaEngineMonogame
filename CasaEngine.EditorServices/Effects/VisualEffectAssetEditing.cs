@@ -49,7 +49,7 @@ public static class VisualEffectAssetEditing
 
     private const string DefaultTintedGroup = "scenery";
 
-    // ADR-0404: both tracks are required, so the new element has them, black at an amount of 0, on a group to rename.
+    // ADR-0436: both tracks are required, so the new element has them, black at an amount of 0, on a group to rename.
     private static VisualEffectGroupTintElement CreateGroupTint()
     {
         var element = new VisualEffectGroupTintElement { Group = DefaultTintedGroup };
@@ -62,7 +62,7 @@ public static class VisualEffectAssetEditing
         return element;
     }
 
-    // ADR-0398: the colour is required and the opacity is what a flash or a held veil animates: a new one is half white.
+    // ADR-0434: the colour is required and the opacity is what a flash or a held veil animates: a new one is half white.
     private static VisualEffectScreenVeilElement CreateScreenVeil()
     {
         var element = new VisualEffectScreenVeilElement();

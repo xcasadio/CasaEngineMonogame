@@ -230,7 +230,7 @@ public sealed class ParticleHdrColorGpuTests
     }
 
     /// <summary>
-    /// ADR-0406: the subtractive blend takes the colour times the alpha away from the target, the same for a quad and for a mesh,
+    /// ADR-0438: the subtractive blend takes the colour times the alpha away from the target, the same for a quad and for a mesh,
     /// with the HDR intensity, and leaves the alpha of the target.
     /// </summary>
     [GpuTheory]
@@ -281,7 +281,7 @@ public sealed class ParticleHdrColorGpuTests
         });
     }
 
-    /// <summary>ADR-0406: an 8-bit target clamps the subtraction at 0; a floating-point one goes below, as for the models.</summary>
+    /// <summary>ADR-0438: an 8-bit target clamps the subtraction at 0; a floating-point one goes below, as for the models.</summary>
     [GpuTheory]
     [InlineData(SurfaceFormat.Color, 0.0f)]
     [InlineData(SurfaceFormat.HalfVector4, -0.5f)]

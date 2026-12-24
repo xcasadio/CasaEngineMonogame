@@ -7,7 +7,7 @@ namespace CasaEngine.EditorServices.Effects;
 
 /// <summary>
 /// The edits of a list of keyed tracks, one per property: the tracks of an element of a <c>.vfx</c> effect and those of an
-/// <c>AnimateTransform</c> cutscene action (ADR-0405). A track is never changed in place: an edit replaces it, so a copy of the list
+/// <c>AnimateTransform</c> cutscene action (ADR-0437). A track is never changed in place: an edit replaces it, so a copy of the list
 /// is a snapshot of it. Every edit of a key keeps the curves of the keys.
 /// </summary>
 public static class EffectTrackEditing
@@ -264,7 +264,7 @@ public static class EffectTrackEditing
 
     /// <summary>
     /// Sets the curve of the segment the key at <paramref name="keyIndex"/> opens, null for the interpolation of the track
-    /// (ADR-0405 D3). False for a track of booleans or choices, always read as steps.
+    /// (ADR-0437 D3). False for a track of booleans or choices, always read as steps.
     /// </summary>
     public static bool TrySetKeyCurve(List<VisualEffectPropertyTrack> tracks, VisualEffectProperty property, int keyIndex, EffectTrackInterpolation? curve, out string error)
     {

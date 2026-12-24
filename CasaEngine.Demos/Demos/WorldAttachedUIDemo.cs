@@ -13,7 +13,7 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Demos.Demos;
 
 /// <summary>
-/// Elements of a XAML screen that follow the world at a constant size (ADR-0399): a fixed point, an entity that moves, leaves the
+/// Elements of a XAML screen that follow the world at a constant size (ADR-0435): a fixed point, an entity that moves, leaves the
 /// world and comes back, a bone of an animated character, and three texts used in turn that rise from where the entity was.
 /// <para/>
 /// Two views show the same world, one with a camera that turns. Each has its own <see cref="WorldAttachedUIScreen"/>: an

@@ -29,7 +29,7 @@ namespace CasaEngine.Demos.Demos;
 /// frame, dated by the remainder of its accumulator, so the actors and their clips are drawn between their two last steps,
 /// the pose drawn at step k being key k. A key turns the interpolation off and on: the trace does not change.
 /// <para/>
-/// The hit flashes the screen with two <c>FadeScreen</c>, which this director poses at its steps (ADR-0398): the flash lasts the
+/// The hit flashes the screen with two <c>FadeScreen</c>, which this director poses at its steps (ADR-0434): the flash lasts the
 /// same steps whatever the frame rate, and one step of a paused clock moves it by one step.
 /// <para/>
 /// With <c>CASAENGINE_PLACEMENT_CUT_SAMPLE=1</c> the demo shows gestures of no duration followed by a clip on the same step
@@ -384,7 +384,7 @@ public sealed partial class CutsceneManualClockDemo : Demo
         return asset;
     }
 
-    // A fade that lasts whole steps of the director (ADR-0398): step k poses k / steps of the way, the last one the target.
+    // A fade that lasts whole steps of the director (ADR-0434): step k poses k / steps of the way, the last one the target.
     private static FadeScreenCutsceneActionData CreateFlashFade(Color from, Color to, int steps)
         => new() { From = from, To = to, DurationSeconds = steps / (float)StepsPerSecond, BlendMode = SpriteBlendMode.Additive };
 

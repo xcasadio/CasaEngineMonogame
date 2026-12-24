@@ -62,14 +62,14 @@ public sealed class CutsceneDirector
     private readonly List<EffectElementRenderState> _drawnEndedElements = [];
     private int _nextEffectId;
 
-    // The tints of render groups the play holds (ADR-0404 D7), one per group its TintGroup actions named.
+    // The tints of render groups the play holds (ADR-0436 D7), one per group its TintGroup actions named.
     private readonly List<CutsceneGroupTint> _groupTints = [];
 
-    // The screen fades this director poses at its steps and that are not over (ADR-0398 D5).
+    // The screen fades this director poses at its steps and that are not over (ADR-0434 D5).
     private readonly List<CutsceneSteppedScreenFade> _steppedScreenFades = new(4);
     private bool _effectPhaseDone = true;
 
-    // The AnimateTransform actions in progress that give their start pose back, however the play ends (ADR-0405 D5).
+    // The AnimateTransform actions in progress that give their start pose back, however the play ends (ADR-0437 D5).
     private readonly List<CutsceneTransformAnimation> _restoredAnimations = new(4);
 
     // The camera shakes the play gives their time to (ADR-0417 D5); they end with it.
@@ -755,7 +755,7 @@ public sealed class CutsceneDirector
     /// Why an action cannot run on a game-driven clock (ADR-0304 P4), or null when it can: its effect follows the world's
     /// time or the world's frames, which the director's steps do not drive. PlaySound, StopSound, PlayMusic and StopMusic only
     /// start something at a step and are allowed; FadeMusic follows the steps of the director. PlayCameraTrack is allowed: the
-    /// director poses its track at each step (ADR-0352), and so is FadeScreen (ADR-0398). StartCameraTrack is not: the track it starts outlives the cutscene.
+    /// director poses its track at each step (ADR-0352), and so is FadeScreen (ADR-0434). StartCameraTrack is not: the track it starts outlives the cutscene.
     /// </summary>
     internal static string GetWorldTimeReason(CutsceneActionData action) => action switch
     {
@@ -1399,7 +1399,7 @@ public sealed class CutsceneDirector
         return true;
     }
 
-    /// <summary>Keeps a screen fade until it is over, so that the end of the play can finish it (ADR-0398 D5).</summary>
+    /// <summary>Keeps a screen fade until it is over, so that the end of the play can finish it (ADR-0434 D5).</summary>
     internal void AddSteppedScreenFade(CutsceneSteppedScreenFade fade) => _steppedScreenFades.Add(fade);
 
     /// <summary>Forgets a screen fade that is over, or that the end of its play already finished.</summary>

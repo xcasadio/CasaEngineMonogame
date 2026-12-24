@@ -9,7 +9,7 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Framework.UI;
 
 /// <summary>
-/// One entry of <c>world_attachments</c> resolved on the window of a screen (ADR-0399). It lives as long as the screen, attached
+/// One entry of <c>world_attachments</c> resolved on the window of a screen (ADR-0435). It lives as long as the screen, attached
 /// or not, so attaching allocates nothing.
 /// </summary>
 internal sealed class UIWorldAttachmentSlot

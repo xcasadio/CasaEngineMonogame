@@ -7,7 +7,7 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Framework.Cutscenes;
 
 /// <summary>
-/// An <c>AnimateTransform</c> in progress (ADR-0405): the start pose of the entity and the tracks that move it from there. Built once
+/// An <c>AnimateTransform</c> in progress (ADR-0437): the start pose of the entity and the tracks that move it from there. Built once
 /// when the action starts; posing allocates nothing. The director keeps the ones that give their pose back, for the end of a play
 /// that does not reach the last key (D5).
 /// </summary>

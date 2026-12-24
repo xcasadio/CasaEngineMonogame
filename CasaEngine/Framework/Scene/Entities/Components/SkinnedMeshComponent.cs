@@ -709,7 +709,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
             ? drawn
             : LogicMaterialValues;
         poseProvider ??= GetPoseProvider(SkinnedMesh.RiggedModel);
-        // The tint of the render group comes after the base tint of the component (ADR-0404 D3).
+        // The tint of the render group comes after the base tint of the component (ADR-0436 D3).
         RenderGroupTint groupTint = Owner?.World?.RuntimeSystems.RenderGroups.GetDrawnTint(Owner) ?? RenderGroupTint.None;
         if (!groupTint.IsNone)
         {

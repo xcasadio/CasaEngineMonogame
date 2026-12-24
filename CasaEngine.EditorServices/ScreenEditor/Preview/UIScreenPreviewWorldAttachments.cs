@@ -7,7 +7,7 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.EditorServices.ScreenEditor.Preview;
 
 /// <summary>
-/// The elements a previewed screen can attach to the world (<c>world_attachments</c>, ADR-0399), shown on their preview point
+/// The elements a previewed screen can attach to the world (<c>world_attachments</c>, ADR-0435), shown on their preview point
 /// with the pivot, the offset and the bounds of the game (<see cref="UIWorldAttachmentPlacement"/>). The names are resolved
 /// through the document and the builder's node map, as <see cref="UIScreenPreviewAnimations"/> does. A new preview window takes
 /// a new instance.

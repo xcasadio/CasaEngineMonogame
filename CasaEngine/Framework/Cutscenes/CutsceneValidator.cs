@@ -813,7 +813,7 @@ public static class CutsceneValidator
         }
     }
 
-    /// <summary>TintGroup (ADR-0404 D7): a group, a colour or an amount at least, each in its range.</summary>
+    /// <summary>TintGroup (ADR-0436 D7): a group, a colour or an amount at least, each in its range.</summary>
     private static void ValidateTintGroup(TintGroupCutsceneActionData action, string path, CutsceneValidationResult result)
     {
         const string actionName = "TintGroup";
@@ -849,7 +849,7 @@ public static class CutsceneValidator
         }
     }
 
-    /// <summary>AnimateTransform (ADR-0405): one track at least among position, rotation and scale, each well formed, and a scale above zero.</summary>
+    /// <summary>AnimateTransform (ADR-0437): one track at least among position, rotation and scale, each well formed, and a scale above zero.</summary>
     private static void ValidateAnimateTransform(AnimateTransformCutsceneActionData action, string path, CutsceneValidationResult result)
     {
         const string actionName = "AnimateTransform";

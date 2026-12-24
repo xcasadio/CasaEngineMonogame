@@ -13,7 +13,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Cutscenes;
 
 /// <summary>
-/// The AnimateTransform cutscene action (ADR-0405) in play, without a graphics device. On the clock of the game there are ten steps
+/// The AnimateTransform cutscene action (ADR-0437) in play, without a graphics device. On the clock of the game there are ten steps
 /// per second: the first Step poses the instant 0, Step k + 1 the instant k / 10. On the clock of the world, the first update lets no
 /// time pass and each update after it adds its step.
 /// </summary>

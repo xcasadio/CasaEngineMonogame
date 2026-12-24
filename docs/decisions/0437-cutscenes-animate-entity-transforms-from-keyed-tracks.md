@@ -1,4 +1,4 @@
-# ADR-0405: Cutscenes animate entity transforms from keyed tracks
+# ADR-0437: Cutscenes animate entity transforms from keyed tracks
 
 - **Status**: Proposed
 - **Date**: 2026-12-24

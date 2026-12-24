@@ -17,7 +17,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Rendering.ScreenEffects;
 
 /// <summary>
-/// The independent screen veils drawn on a real device by the composition of their views (ADR-0398 D6): the three blends, the
+/// The independent screen veils drawn on a real device by the composition of their views (ADR-0434 D6): the three blends, the
 /// orders, the main overlay and the interface around them, and the views they cover.
 /// </summary>
 [Collection(GpuDeviceCollection.Name)]

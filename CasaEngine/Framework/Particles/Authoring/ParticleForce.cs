@@ -2,7 +2,7 @@ using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.Particles.Authoring;
 
-/// <summary>What a force of an emitter does to its particles (ADR-0407).</summary>
+/// <summary>What a force of an emitter does to its particles (ADR-0439).</summary>
 public enum ParticleForceType
 {
     /// <summary>An acceleration towards the centre or the axis, in m/s²; a negative strength pushes away.</summary>
@@ -26,7 +26,7 @@ public enum ParticleForceOrigin
 }
 
 /// <summary>
-/// One force of an emitter (ADR-0407). The centre and the axis are in the axes of the emitter: in
+/// One force of an emitter (ADR-0439). The centre and the axis are in the axes of the emitter: in
 /// <see cref="ParticleSimulationSpace.World"/> space its current matrix places them at every step, so a ring follows an
 /// emitter that moves.
 /// </summary>

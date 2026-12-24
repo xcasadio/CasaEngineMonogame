@@ -74,7 +74,7 @@ public sealed class EditorParticleWireOverlayRenderer : IDisposable
     }
 
     /// <summary>
-    /// Draws where a force of the emitter placed by <paramref name="worldMatrix"/> acts (ADR-0407): its centre, its axis when it has
+    /// Draws where a force of the emitter placed by <paramref name="worldMatrix"/> acts (ADR-0439): its centre, its axis when it has
     /// one, and the direction it turns in.
     /// </summary>
     public void DrawForce(GraphicsDevice graphicsDevice, in RenderFrame frame, ParticleForce force, Matrix worldMatrix)

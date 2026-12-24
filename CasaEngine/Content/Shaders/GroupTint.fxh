@@ -1,7 +1,7 @@
 //-----------------------------------------------------------------------------
 // GroupTint.fxh
 //
-// The tint of a render group (ADR-0404): the modulation colour m of a surface goes towards a target C by an amount A, in display
+// The tint of a render group (ADR-0436): the modulation colour m of a surface goes towards a target C by an amount A, in display
 // colours, with the law of the base tint of ADR-0296:
 //
 //   rgb = texel * lerp(m, C, A)

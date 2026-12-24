@@ -746,7 +746,7 @@ internal static class EditorAssetJsonSerializer
         }
     }
 
-    /// <summary>The <c>world_attachments</c> of a screen envelope (ADR-0399). A value that is the default of its field is left out.</summary>
+    /// <summary>The <c>world_attachments</c> of a screen envelope (ADR-0435). A value that is the default of its field is left out.</summary>
     internal static JArray SaveUIScreenWorldAttachments(IReadOnlyList<UIScreenWorldAttachmentData> attachments)
     {
         var node = new JArray();

@@ -23,7 +23,7 @@ public enum AnimateTransformEnd
 }
 
 /// <summary>
-/// Animates the local transform of an entity with keyed tracks (ADR-0405): <c>position</c>, <c>rotation</c> and <c>scale</c>, one at
+/// Animates the local transform of an entity with keyed tracks (ADR-0437): <c>position</c>, <c>rotation</c> and <c>scale</c>, one at
 /// least, in the format of the tracks of a <c>.vfx</c> effect. The values are relative to the pose the root component has when the
 /// action starts: an offset in meters, three angles in degrees applied in the axes of the entity, and a factor above zero. Neutral
 /// values (0, 0, 1) give the exact start pose. The action lasts until its last key, on the play clock, and writes only the properties

@@ -10,7 +10,7 @@ namespace CasaEngine.Demos.Demos;
 
 /// <summary>
 /// The screen of <see cref="WorldAttachedUIDemo"/>, pushed once on each view: its tree is in <c>Content/Screens/world-attached-ui.xaml</c>
-/// and the placement of its attached elements in <c>world-attached-ui.uiscreen</c> (ADR-0399). What stays here is what each element
+/// and the placement of its attached elements in <c>world-attached-ui.uiscreen</c> (ADR-0435). What stays here is what each element
 /// follows, and the texts used in turn.
 /// </summary>
 internal sealed class WorldAttachedUIScreen : XamlUIScreenBase

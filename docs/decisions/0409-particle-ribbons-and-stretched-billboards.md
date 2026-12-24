@@ -18,7 +18,7 @@ Unity has `Stretched Billboard` with `Speed Scale` and `Length Scale` ([Renderer
 - **`trail` element.** This amends ADR-0380. A `line` mode, beside the present band, takes a width and follows a full anchor or, with `source_element`, another `mesh` or `particles` element of the effect by its name. An anchor in the frame of the camera is refused, since it has no position in the world. Its head is at the drawn position of what it follows. Both modes accept `subtractive`. The points of a `trail` move with the group when the origin of the world shifts ([ADR-0323](0323-shifting-a-group-of-entities-is-an-origin-change.md)).
 - **HDR.** This amends [ADR-0397](0397-hdr-colours-for-effect-meshes-and-particles.md), which says "No HDR for trails". An explicit quad follows the HDR factor of its packet: the ribbon of a particle takes the intensity of the particle, and the `color` track of a `trail` can go above 1 under the same law.
 - **Drawing.** One geometry function serves both ribbons; neighbouring segments share their corners. A ribbon is one packet of several explicit quads, so sorting grows with the number of ribbons, not of segments. The band keeps one packet per segment, so its pixels do not change.
-- **Formats.** `.particle` version 8 ([ADR-0406](0406-particles-blend-subtractively.md)) and one new `.vfx` version, shared with ADR-0416 and ADR-0418, each written only when one of its features is used.
+- **Formats.** `.particle` version 8 ([ADR-0438](0438-particles-blend-subtractively.md)) and one new `.vfx` version, shared with ADR-0416 and ADR-0418, each written only when one of its features is used.
 
 ## Consequences
 

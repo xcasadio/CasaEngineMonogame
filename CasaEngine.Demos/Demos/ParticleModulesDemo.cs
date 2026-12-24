@@ -13,9 +13,9 @@ namespace CasaEngine.Demos.Demos;
 
 /// <summary>
 /// The motion and drawing modules of a particle emitter, one state per module, each effect built in code. State 1 is the
-/// subtractive blend (<see cref="ParticleBlendMode.Subtractive"/>, ADR-0406): a smoke of quads and a column of boxes that
+/// subtractive blend (<see cref="ParticleBlendMode.Subtractive"/>, ADR-0438): a smoke of quads and a column of boxes that
 /// take light away from a light background, with a colour that differs per channel. States 2 and 3 are the forces
-/// (<see cref="ParticleForce"/>, ADR-0407): the ones that accelerate, then the ones that move. State 4 is the rotation of mesh
+/// (<see cref="ParticleForce"/>, ADR-0439): the ones that accelerate, then the ones that move. State 4 is the rotation of mesh
 /// particles (ADR-0408): a tumble that the ground slows down, a model along its velocity, a model facing the camera. State 5 is
 /// the stretched billboard and state 6 the ribbon behind each particle (<see cref="ParticleTrailModule"/>, ADR-0409).
 /// </summary>

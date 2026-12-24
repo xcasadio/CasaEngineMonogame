@@ -126,7 +126,7 @@ public abstract class XamlUIScreenBase : UIScreenBase, IDisposable
     /// construction, and the seam a test drives instead of <see cref="OnInitialize"/>.
     /// </summary>
     /// <exception cref="XamlLoaderException">The document failed to parse, validate, or attach.</exception>
-    /// <exception cref="InvalidOperationException"><c>world_attachments</c> is invalid (ADR-0399).</exception>
+    /// <exception cref="InvalidOperationException"><c>world_attachments</c> is invalid (ADR-0435).</exception>
     public MGWindow BuildWindow(MGDesktop desktop)
     {
         if (desktop == null)
@@ -176,7 +176,7 @@ public abstract class XamlUIScreenBase : UIScreenBase, IDisposable
         => new($"UIScreen asset '{_assetFilePath}': {problem}", innerException);
 
     /// <summary>
-    /// Attaches an element of <c>world_attachments</c> to a point of the world, an entity or a bone (ADR-0399). The element shows
+    /// Attaches an element of <c>world_attachments</c> to a point of the world, an entity or a bone (ADR-0435). The element shows
     /// on the next frame drawn, at a constant size, and follows its anchor until it is detached, attached to something else, or
     /// the screen leaves its stack. Attaching allocates nothing.
     /// </summary>
@@ -258,7 +258,7 @@ public abstract class XamlUIScreenBase : UIScreenBase, IDisposable
 
     /// <summary>
     /// The name of the element of <c>world_attachments</c> whose place <paramref name="root"/> animates, or null. The attachment
-    /// writes that place on each frame (ADR-0399), so a screen refuses the animation.
+    /// writes that place on each frame (ADR-0435), so a screen refuses the animation.
     /// </summary>
     private protected string FindWorldAttachmentMovedBy(UIAnimation root)
     {

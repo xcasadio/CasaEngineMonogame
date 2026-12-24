@@ -6,7 +6,7 @@ using Newtonsoft.Json.Linq;
 namespace CasaEngine.EditorServices.ScreenEditor.Session;
 
 /// <summary>
-/// Puts the <c>world_attachments</c> of an edited screen in the content of its <c>.uiscreen</c> (ADR-0399). Every other key is
+/// Puts the <c>world_attachments</c> of an edited screen in the content of its <c>.uiscreen</c> (ADR-0435). Every other key is
 /// kept as the file has it, known to the engine or not: <see cref="EditorAssetJsonSerializer"/>, which writes a whole envelope,
 /// would drop what it does not know and what another program changed.
 /// </summary>

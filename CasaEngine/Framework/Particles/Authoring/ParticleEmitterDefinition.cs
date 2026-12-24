@@ -517,7 +517,7 @@ public sealed class ParticleSimulationModule
     public Vector3 Damping { get; set; }
 
     /// <summary>
-    /// The forces of the emitter, applied in the order of the list (ADR-0407): attractions and vortices accelerate a particle like
+    /// The forces of the emitter, applied in the order of the list (ADR-0439): attractions and vortices accelerate a particle like
     /// the gravity does, orbits and radials then move it without changing its velocity. Read when the runtime is built.
     /// </summary>
     public List<ParticleForce> Forces { get; } = new();

@@ -7,7 +7,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Cutscenes;
 
-/// <summary>The file of the AnimateTransform cutscene action (ADR-0405): what it holds, and one error per rule.</summary>
+/// <summary>The file of the AnimateTransform cutscene action (ADR-0437): what it holds, and one error per rule.</summary>
 public sealed class AnimateTransformCutsceneActionTests
 {
     private const string ZeroToOne = """[{"t":0.0,"v":{"x":0.0,"y":0.0,"z":0.0}},{"t":0.5,"v":{"x":0.0,"y":1.0,"z":0.0}}]""";

@@ -4,7 +4,7 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Framework.Cutscenes;
 
 /// <summary>
-/// The tint a play gives to one render group (ADR-0404 D7), shared by its <c>TintGroup</c> actions: it lives until the play ends.
+/// The tint a play gives to one render group (ADR-0436 D7), shared by its <c>TintGroup</c> actions: it lives until the play ends.
 /// The colour and the amount each belong to the last action that gave them; an older action does not write them any more.
 /// </summary>
 internal sealed class CutsceneGroupTint

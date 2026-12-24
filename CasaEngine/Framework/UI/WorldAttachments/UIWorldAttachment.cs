@@ -1,7 +1,7 @@
 namespace CasaEngine.Framework.UI;
 
 /// <summary>
-/// An attachment made by <see cref="XamlUIScreenBase.AttachToWorld"/> (ADR-0399). It is a value: keeping it holds no entity, and
+/// An attachment made by <see cref="XamlUIScreenBase.AttachToWorld"/> (ADR-0435). It is a value: keeping it holds no entity, and
 /// it can be dropped, the screen ending its attachments when it leaves its stack.
 /// </summary>
 public readonly struct UIWorldAttachment

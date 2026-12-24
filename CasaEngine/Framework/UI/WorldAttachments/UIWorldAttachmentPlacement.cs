@@ -12,7 +12,7 @@ namespace CasaEngine.Framework.UI;
 public readonly record struct UIWorldAttachmentWindow(Vector2 Origin, Vector2 Size, float Scale);
 
 /// <summary>
-/// Where an element attached to the world is drawn (ADR-0399). Pure: no device, no MGUI, no state, no allocation. Shared by the
+/// Where an element attached to the world is drawn (ADR-0435). Pure: no device, no MGUI, no state, no allocation. Shared by the
 /// game, which projects a point of the world, and by the preview of the screen editor, which has a normalized point only.
 /// </summary>
 public static class UIWorldAttachmentPlacement

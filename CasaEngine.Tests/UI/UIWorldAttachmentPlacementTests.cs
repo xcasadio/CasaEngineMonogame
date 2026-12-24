@@ -4,7 +4,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.UI;
 
-/// <summary>Pins the pure placement of an element attached to the world (ADR-0399): projection, bounds, pivot, scale, rounding.</summary>
+/// <summary>Pins the pure placement of an element attached to the world (ADR-0435): projection, bounds, pivot, scale, rounding.</summary>
 public sealed class UIWorldAttachmentPlacementTests
 {
     private static readonly Rectangle Surface = new(0, 0, 960, 720);

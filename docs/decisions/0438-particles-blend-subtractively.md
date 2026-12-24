@@ -1,4 +1,4 @@
-# ADR-0406: Particles blend subtractively
+# ADR-0438: Particles blend subtractively
 
 - **Status**: Proposed
 - **Date**: 2026-12-24
@@ -14,7 +14,7 @@ The particle shader outputs a colour that is not premultiplied by its alpha, unl
 
 - `ParticleBlendMode` gets `Subtractive`, added last. The law is `destination − colour × alpha` per channel, the mirror of `Additive`; the alpha of the target is kept. The HDR intensity of [ADR-0397](0397-hdr-colours-for-effect-meshes-and-particles.md) applies before the blend, as for the other modes.
 - `Mesh` rendering accepts it and gives the same value as a quad, through the subtractive blend of the models. `Multiply` stays refused there.
-- `.particle` version 8, shared with the other decisions of this chantier (ADR-0407, ADR-0408, ADR-0409, ADR-0418) and written only when one of its features is used; the value is refused with its path under an older version.
+- `.particle` version 8, shared with the other decisions of this chantier (ADR-0439, ADR-0408, ADR-0409, ADR-0418) and written only when one of its features is used; the value is refused with its path under an older version.
 - The particle preview has a choice of background (dark, medium, light). It is a state of the view: it is not saved in the asset and is not undoable. A thumbnail uses the light background when an emitter is `Subtractive` or `Multiply`.
 
 ## Consequences

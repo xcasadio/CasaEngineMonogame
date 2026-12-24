@@ -4,7 +4,7 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Framework.UI;
 
 /// <summary>
-/// What an element of a screen is attached to (ADR-0399): a fixed point of the world, an entity, or a bone of an entity. An
+/// What an element of a screen is attached to (ADR-0435): a fixed point of the world, an entity, or a bone of an entity. An
 /// entity followed is read when the view is drawn, at the pose it is drawn with; its world is its own
 /// (<see cref="CasaEngine.Framework.Scene.Entities.Entity.World"/>).
 /// </summary>

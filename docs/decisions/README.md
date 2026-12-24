@@ -406,13 +406,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0395](0395-declared-attach-points-are-not-skeleton-bones.md) | Declared attach points are not skeleton bones | Proposed | 2026-12-23 |
 | [ADR-0396](0396-effect-anchor-axes-and-mesh-position-tracks.md) | Effect anchors choose the source of their axes, and effect meshes take a position track | Proposed | 2026-12-22 |
 | [ADR-0397](0397-hdr-colours-for-effect-meshes-and-particles.md) | HDR colours for effect meshes and particles | Proposed | 2026-12-22 |
-| [ADR-0398](0398-screen-fades-step-on-a-game-driven-clock-and-veils-are-independent.md) | Screen fades step on a game-driven clock, and screen veils are independent | Proposed | 2026-12-24 |
-| [ADR-0399](0399-screen-elements-are-attached-to-the-world.md) | Screen elements are attached to the world | Proposed | 2026-12-23 |
 | [ADR-0403](0403-get-yaw-pitch-roll-is-the-inverse-of-create-from-yaw-pitch-roll.md) | GetYawPitchRoll is the inverse of Quaternion.CreateFromYawPitchRoll | Accepted | 2026-12-23 |
-| [ADR-0404](0404-render-groups-carry-a-tint.md) | Render groups carry a tint | Proposed | 2026-12-24 |
-| [ADR-0405](0405-cutscenes-animate-entity-transforms-from-keyed-tracks.md) | Cutscenes animate entity transforms from keyed tracks | Proposed | 2026-12-24 |
-| [ADR-0406](0406-particles-blend-subtractively.md) | Particles blend subtractively | Proposed | 2026-12-24 |
-| [ADR-0407](0407-particle-forces.md) | Particle forces | Proposed | 2026-12-24 |
 | [ADR-0408](0408-mesh-particles-rotate-on-three-axes.md) | Mesh particles rotate on three axes | Proposed | 2026-12-24 |
 | [ADR-0409](0409-particle-ribbons-and-stretched-billboards.md) | Particle ribbons and stretched billboards | Proposed | 2026-12-24 |
 | [ADR-0410](0410-effect-meshes-play-morph-targets-read-from-gltf.md) | Effect meshes play morph targets read from glTF | Proposed | 2026-12-24 |
@@ -424,6 +418,12 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0417](0417-camera-shakes-offset-the-view.md) | Camera shakes offset the view, not the camera | Proposed | 2026-12-24 |
 | [ADR-0418](0418-smoothed-trails.md) | Smoothed trails | Proposed | 2026-12-24 |
 | [ADR-0419](0419-cutscenes-hold-named-sounds-and-resident-sounds-loop-a-region.md) | Cutscenes hold named sounds, and resident sounds loop a region | Proposed | 2026-12-24 |
+| [ADR-0434](0434-screen-fades-step-on-a-game-driven-clock-and-veils-are-independent.md) | Screen fades step on a game-driven clock, and screen veils are independent | Proposed | 2026-12-24 |
+| [ADR-0435](0435-screen-elements-are-attached-to-the-world.md) | Screen elements are attached to the world | Proposed | 2026-12-23 |
+| [ADR-0436](0436-render-groups-carry-a-tint.md) | Render groups carry a tint | Proposed | 2026-12-24 |
+| [ADR-0437](0437-cutscenes-animate-entity-transforms-from-keyed-tracks.md) | Cutscenes animate entity transforms from keyed tracks | Proposed | 2026-12-24 |
+| [ADR-0438](0438-particles-blend-subtractively.md) | Particles blend subtractively | Proposed | 2026-12-24 |
+| [ADR-0439](0439-particle-forces.md) | Particle forces | Proposed | 2026-12-24 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 
@@ -457,3 +457,5 @@ Renumbering of 2026-12-23 (second): origin/main then published the screen animat
 Renumbering of 2026-12-23 (third): the record of the documentation categories, the verification line and the coverage tracker was numbered ADR-0321 on its branch until origin/main, which had published the fog settings record under that number, was merged; it is ADR-0389.
 
 Renumbering of 2026-12-23 (fourth, tenth origin/main integration): origin/main published other decisions under ADR-0388 to ADR-0390 (typed game data, documentation categories, GPU test host); the two local records ADR-0389 (effect anchor axes and mesh position tracks) and ADR-0390 (HDR colours for effect meshes and particles) became ADR-0396 and ADR-0397 before origin/main was merged. Every citation written on the local side follows, and the citations of the origin/main records are unchanged. ADR-0395 keeps its number. The record reserved under ADR-0388 on an unmerged branch (screen fades on the game clock) takes ADR-0398; ADR-0391 to ADR-0394 stay reserved for unmerged branches.
+
+Renumbering of 2026-12-24 (eleventh origin/main integration): origin/main published other decisions under ADR-0398 to ADR-0400 (viewport component handles, game instance, play modes) and under ADR-0404 to ADR-0407 (splines, project plugins). The six local records ADR-0398 (screen fades and veils), ADR-0399 (screen elements attached to the world), ADR-0404 (tint of a render group), ADR-0405 (entity transform tracks), ADR-0406 (subtractive particles) and ADR-0407 (particle forces) became ADR-0434 to ADR-0439, in the same order, before origin/main was merged. Every citation written on the local side follows, and the citations of the origin/main records are unchanged. The record of the screen fades, which the fourth paragraph of 2026-12-23 above calls ADR-0398, is therefore ADR-0434. ADR-0430 stays free. ADR-0408 to ADR-0419 keep their numbers.

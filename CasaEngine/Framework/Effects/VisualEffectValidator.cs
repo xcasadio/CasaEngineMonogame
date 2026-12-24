@@ -1092,7 +1092,7 @@ public static class VisualEffectValidator
             else if (elementType == VisualEffectElementType.GroupTint && property == VisualEffectProperty.TintAmount
                 && !(key.Value.X >= 0f && key.Value.X <= 1f))
             {
-                // ADR-0404: the tracks of the base tint of a skinned mesh keep their rule.
+                // ADR-0436: the tracks of the base tint of a skinned mesh keep their rule.
                 result.AddError($"{path}.keys[{index}].v", $"{key.Value.X} is outside the range of the amount of a group tint (0 to 1).");
             }
             else if (elementType == VisualEffectElementType.GroupTint && property == VisualEffectProperty.TintColor
@@ -1102,7 +1102,7 @@ public static class VisualEffectValidator
             }
             else if (elementType == VisualEffectElementType.ScreenVeil && property == VisualEffectProperty.Opacity && !IsRatio(key.Value.X))
             {
-                // ADR-0398: a veil is drawn in display colours after the tonemapping; nothing above 1 would show.
+                // ADR-0434: a veil is drawn in display colours after the tonemapping; nothing above 1 would show.
                 result.AddError($"{path}.keys[{index}].v", $"{key.Value.X} is outside the range of the opacity of a screen veil (0 to 1).");
             }
             else if (elementType == VisualEffectElementType.ScreenVeil && property == VisualEffectProperty.Color

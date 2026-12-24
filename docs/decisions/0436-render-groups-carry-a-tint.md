@@ -1,4 +1,4 @@
-# ADR-0404: Render groups carry a tint
+# ADR-0436: Render groups carry a tint
 
 - **Status**: Proposed
 - **Date**: 2026-12-24

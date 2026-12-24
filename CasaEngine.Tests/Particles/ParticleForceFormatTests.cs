@@ -9,7 +9,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Particles;
 
-/// <summary>The forces of an emitter in a version 8 file and their validation (ADR-0407).</summary>
+/// <summary>The forces of an emitter in a version 8 file and their validation (ADR-0439).</summary>
 public sealed class ParticleForceFormatTests
 {
     private static JObject Save(ParticleEffectAsset asset)

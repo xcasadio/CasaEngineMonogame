@@ -5,7 +5,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.EditorServices.Cutscenes;
 
-/// <summary>The TintGroup action (ADR-0404 D7) in the editor of a cutscene.</summary>
+/// <summary>The TintGroup action (ADR-0436 D7) in the editor of a cutscene.</summary>
 public sealed class TintGroupEditingTests
 {
     [Fact]

@@ -29,7 +29,7 @@ CasaEngine ne l'offre pas. La teinte existe seulement par composant de modèle �
 - **Élément `group_tint` du `.vfx`** : deux pistes séparées, `tint_color` et `tint_amount`. Le format passe à la version 11.
 - **Action de cutscene `TintGroup`** : couleur, quantité ou les deux, en secondes ; une nouvelle cible repart de la valeur courante.
 - **Éditeur** : composant, élément, action, timeline, annulation, enregistrement et aperçu.
-- **Démo, documentation et ADR-0404** (`Proposed`).
+- **Démo, documentation et ADR-0436** (`Proposed`).
 
 Aucun changement incompatible : sans marqueur ni contribution, l'image est identique au bit près.
 
@@ -65,7 +65,7 @@ Aucun changement incompatible : sans marqueur ni contribution, l'image est ident
 - **Editor** : `docs/editor/cutscene-editor.md` ; la section de l'éditeur de `docs/engine/visual-effects.md`.
 - **Architecture** : `docs/architecture/materials-and-shaders.md` (constante de teinte et clé d'instanciation).
 - **Tutorials** : aucun ; la page moteur porte l'exemple.
-- **ADR** : ADR-0404, `Proposed`, et l'index.
+- **ADR** : ADR-0436, `Proposed`, et l'index.
 - **Screenshots** : la démo avant, pendant et après la teinte.
 - **Examples** : la démo « Render group tint ».
 - **Documentation validation** : `bash Tools/check-docs.sh --strict` ; lignes S12, S13 et S22 de `docs/documentation-coverage.md`.

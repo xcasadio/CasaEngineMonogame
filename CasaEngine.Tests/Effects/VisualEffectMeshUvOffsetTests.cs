@@ -149,7 +149,7 @@ public sealed class VisualEffectMeshUvOffsetRenderClockTests
         AssertDrawn(scene, draw, 0.4f);
     }
 
-    // The curve of a key decides for its own segment, whatever the curve of the track is (ADR-0405).
+    // The curve of a key decides for its own segment, whatever the curve of the track is (ADR-0437).
     [Theory]
     [InlineData(EffectTrackInterpolation.Linear)]
     [InlineData(EffectTrackInterpolation.Step)]

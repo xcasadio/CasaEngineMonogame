@@ -22,7 +22,7 @@ internal enum UIWorldAnchorState
 }
 
 /// <summary>
-/// Reads the point a <see cref="UIWorldAnchor"/> designates (ADR-0399). One instance serves one element for the lifetime of its
+/// Reads the point a <see cref="UIWorldAnchor"/> designates (ADR-0435). One instance serves one element for the lifetime of its
 /// screen and is bound again on each attachment, so binding and reading allocate nothing. Inside a render scope the entity and
 /// the bone are read at the pose they are drawn with (ADR-0350).
 /// </summary>

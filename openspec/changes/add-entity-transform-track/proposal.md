@@ -24,7 +24,7 @@ CasaEngine n'a que des gestes simples. `MoveBy` est linéaire et ne tourne qu'au
 - **Retour** : par les clés, ou par `at_end: "restore"`, qui vaut aussi pour une lecture arrêtée.
 - **Loi par clé** : une clé peut fixer la loi du segment qu'elle ouvre. Deux lois s'ajoutent, `accelerate` et `decelerate`, à accélération constante. Elles servent aussi aux pistes `.vfx`.
 - **Éditeur** : édition des clés, timeline, annulation, enregistrement et aperçu.
-- **Démo, documentation et ADR-0405** (`Proposed`).
+- **Démo, documentation et ADR-0437** (`Proposed`).
 
 Aucun changement incompatible : l'action et les clés de loi sont additives.
 
@@ -58,7 +58,7 @@ Aucun changement incompatible : l'action et les clés de loi sont additives.
 - **Editor** : `docs/editor/cutscene-editor.md`.
 - **Architecture** : aucune ; pas de nouveau système.
 - **Tutorials** : `docs/tutorials/cutscene.md`, une courte étape.
-- **ADR** : ADR-0405, `Proposed`, et l'index.
+- **ADR** : ADR-0437, `Proposed`, et l'index.
 - **Screenshots** : la démo en vol et au retour.
 - **Examples** : la démo « Entity transform track ».
 - **Documentation validation** : `bash Tools/check-docs.sh --strict` ; ligne S22 de `docs/documentation-coverage.md`.

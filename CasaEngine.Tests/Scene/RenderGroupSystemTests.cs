@@ -15,7 +15,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Scene;
 
 /// <summary>
-/// The render groups of a world (ADR-0404 D1, D2): which group an entity belongs to, how the tints of a group add up and go
+/// The render groups of a world (ADR-0436 D1, D2): which group an entity belongs to, how the tints of a group add up and go
 /// away.
 /// </summary>
 [Collection(ProjectEnvironmentCollection.Name)]
@@ -321,7 +321,7 @@ public sealed class RenderGroupSystemTests : IDisposable
         Assert.False(groups.HasMembers(Scenery));
     }
 
-    // ---- render time (ADR-0404 D5) ----
+    // ---- render time (ADR-0436 D5) ----
 
     private RenderGroupTint DrawnOn(RenderInterpolationClock clock, Entity entity)
     {

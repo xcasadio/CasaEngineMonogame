@@ -12,7 +12,7 @@ Une séquence doit animer position, rotation et échelle d'une entité, avec des
 
 ## Decisions
 
-### 1. L'action et ses pistes (ADR-0405 D1)
+### 1. L'action et ses pistes (ADR-0437 D1)
 
 ```json
 {
@@ -38,7 +38,7 @@ L'action n'écrit que les propriétés qui ont une piste. Une piste d'échelle s
 
 *Rejeté :* trois actions séparées. Elles dupliqueraient la cible, le retour et l'édition.
 
-### 2. Des valeurs relatives à la pose de départ (ADR-0405 D2)
+### 2. Des valeurs relatives à la pose de départ (ADR-0437 D2)
 
 La pose de départ `(p0, q0, s0)` est la pose locale de la racine au premier pas de l'action.
 
@@ -50,19 +50,19 @@ Un décalage nul, des angles nuls et un facteur 1 rendent la pose de départ exa
 
 *Rejeté :* des valeurs absolues. Une même séquence sert à plusieurs entités par ses rôles, et ne connaît pas leur taille.
 
-### 3. Une loi par clé (ADR-0405 D3)
+### 3. Une loi par clé (ADR-0437 D3)
 
 Une clé peut porter `interpolation`, la loi du segment qu'elle ouvre. Sans elle, la loi de la piste s'applique. Les lois sont `step`, `linear`, `ease`, `accelerate` (`t²`) et `decelerate` (`1 − (1 − t)²`). Les deux dernières sont à accélération constante : un saut s'écrit avec trois clés. Une piste de booléens ou de choix refuse une loi par clé.
 
 Le `.vfx` en profite, à la version que cette branche introduit. Un fichier sans loi par clé garde ses octets. `TintGroup` accepte aussi les deux nouvelles lois, par les mêmes noms.
 
-### 4. L'horloge et le rendu (ADR-0405 D4)
+### 4. L'horloge et le rendu (ADR-0437 D4)
 
 L'action suit l'horloge de la lecture. Sur une horloge du jeu, elle lit `EvaluateAtStep`, donc une clé écrite à k / cadence est atteinte exactement au pas k. Comme les autres gestes, le premier pas pose la valeur de l'instant 0. La racine est attachée à l'horloge de rendu du directeur avant la première écriture, et dessinée interpolée.
 
 Une action dont la dernière clé est à 0 est un placement : la pose est prise d'un coup, sans glissement, par `ResetIfPlacement`. Une clé en `step` au milieu d'une piste glisse sur un pas au dessin ; pour une coupe nette, on enchaîne deux actions.
 
-### 5. La fin et l'arrêt (ADR-0405 D5)
+### 5. La fin et l'arrêt (ADR-0437 D5)
 
 `at_end` vaut `keep` (défaut) ou `restore`. `keep` suit ADR-0303 : l'entité garde sa dernière pose, même après un arrêt. `restore` rend la pose de départ des propriétés animées, à la fin de l'action comme à tout arrêt de la lecture. À la fin normale, la dernière clé est posée à son pas, et le retour s'écrit au pas suivant, en coupe (`ResetIfPlacement`) : la dernière clé est vue et le retour ne glisse pas. L'action se termine à ce pas, donc un pas après une action `keep`. C'est `RaiseEnded` qui rend une pose interrompue, avant une lecture de remplacement. Une entité sortie du monde n'est pas touchée.
 

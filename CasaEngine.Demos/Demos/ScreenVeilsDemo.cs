@@ -20,7 +20,7 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CasaEngine.Demos.Demos;
 
 /// <summary>
-/// Several full-view veils at once (ADR-0398): one effect with three <c>screen_veil</c> elements. A blue one holds a night over
+/// Several full-view veils at once (ADR-0434): one effect with three <c>screen_veil</c> elements. A blue one holds a night over
 /// the scene, an additive one flashes three times over it, both under the interface, then a red one covers the interface too.
 /// The flashes and the hold are keys of the opacity tracks, not code.
 /// <para/>

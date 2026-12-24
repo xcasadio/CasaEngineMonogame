@@ -788,7 +788,7 @@ internal static class CutsceneActionCoroutineFactory
                         yield break;
                     }
 
-                    // Followed on the play clock, like MoveBy, from the value of the instant 0 to the last key (ADR-0405 D4). A
+                    // Followed on the play clock, like MoveBy, from the value of the instant 0 to the last key (ADR-0437 D4). A
                     // stopped play leaves the entity where it is, unless the action gives its pose back: the director then does it
                     // at the end of the play, as the coroutine of a stopped play is disposed only at the next step (D5).
                     bool animateRestores = animateTransformAction.AtEnd == AnimateTransformEnd.Restore;
@@ -954,7 +954,7 @@ internal static class CutsceneActionCoroutineFactory
                         yield break;
                     }
 
-                    // From the value the play reached to the target, on the play clock, like MoveBy (ADR-0404 D7). A property a
+                    // From the value the play reached to the target, on the play clock, like MoveBy (ADR-0436 D7). A property a
                     // later action takes is no longer written here; the tint itself leaves with the play.
                     int groupOwner = groupTint.Take(tintGroupAction.Color.HasValue, tintGroupAction.Amount.HasValue);
                     Vector3 groupFromColor = groupTint.Color;
@@ -1367,10 +1367,10 @@ internal static class CutsceneActionCoroutineFactory
     }
 
     /// <summary>
-    /// A FadeScreen on a game-driven clock (ADR-0398 D1): over F steps, step k of the action poses k / F of the way and step F
+    /// A FadeScreen on a game-driven clock (ADR-0434 D1): over F steps, step k of the action poses k / F of the way and step F
     /// the exact target; the next action runs on step F + 1, as on the world's director. No duration poses the target and the
     /// next action runs on the same step. Without a <paramref name="service"/> the steps still pass. A fade the end of its play
-    /// interrupts is finished by the director (ADR-0398 D5): a stopped coroutine is disposed only at the next step. Nothing is
+    /// interrupts is finished by the director (ADR-0434 D5): a stopped coroutine is disposed only at the next step. Nothing is
     /// allocated per step.
     /// </summary>
     private static IEnumerator RunSteppedScreenFade(FadeScreenCutsceneActionData action, ScreenEffectService service, World world, CutsceneDirector owner, int playToken)
@@ -2853,7 +2853,7 @@ internal static class CutsceneActionCoroutineFactory
     }
 
     /// <summary>
-    /// Gives the start pose of an AnimateTransform back, drawn as a cut (ADR-0405 D5), but for what another one of
+    /// Gives the start pose of an AnimateTransform back, drawn as a cut (ADR-0437 D5), but for what another one of
     /// <paramref name="running"/> still moves: see <see cref="CutsceneTransformAnimation.Restore"/>.
     /// </summary>
     internal static void RestoreAnimatedTransform(CutsceneDirector owner, CutsceneTransformAnimation animation, List<CutsceneTransformAnimation> running, int startedAfter)

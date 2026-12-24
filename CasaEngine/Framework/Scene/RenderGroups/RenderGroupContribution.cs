@@ -4,8 +4,8 @@ using CasaEngine.Framework.Scene.Interpolation;
 namespace CasaEngine.Framework.Scene.RenderGroups;
 
 /// <summary>
-/// The tint one source gives to one render group (ADR-0404 D2). Pooled by <see cref="RenderGroupSystem"/>. With a render clock,
-/// it keeps the tint at the two last committed steps of the clock and is drawn by step (ADR-0404 D5), with the rules of the
+/// The tint one source gives to one render group (ADR-0436 D2). Pooled by <see cref="RenderGroupSystem"/>. With a render clock,
+/// it keeps the tint at the two last committed steps of the clock and is drawn by step (ADR-0436 D5), with the rules of the
 /// material values of a skinned mesh (ADR-0378): at every commit that is not at the same instant as the previous one, the state
 /// before takes the state after and the state after takes the logic tint.
 /// </summary>

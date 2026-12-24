@@ -18,7 +18,7 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CasaEngine.Demos.Demos;
 
 /// <summary>
-/// The transform of an entity animated by a cutscene from keyed tracks (ADR-0405). One asset with the role <c>actor</c> plays on two
+/// The transform of an entity animated by a cutscene from keyed tracks (ADR-0437). One asset with the role <c>actor</c> plays on two
 /// characters of different sizes, turned differently, each on its own director: the tracks are relative to the pose each character
 /// has when an action starts.
 /// <para/>

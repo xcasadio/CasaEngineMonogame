@@ -82,7 +82,7 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
     public Entity? StandIn => _standIn;
 
     /// <summary>
-    /// True (default) shows a floor in the first render group the effect tints (ADR-0404 D8), for an effect that tints one. Takes
+    /// True (default) shows a floor in the first render group the effect tints (ADR-0436 D8), for an effect that tints one. Takes
     /// effect at the next start.
     /// </summary>
     public bool ShowGroupFloor { get; set; } = true;
@@ -383,7 +383,7 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
         return StartPlayable(asset);
     }
 
-    // A veil has no place in the world: it is seen without giving the camera anything to frame (ADR-0398).
+    // A veil has no place in the world: it is seen without giving the camera anything to frame (ADR-0434).
     private static bool HasDrawnVeil(VisualEffectPreviewPlayback playback)
     {
         foreach (var veil in playback.ScreenEffects.Veils)

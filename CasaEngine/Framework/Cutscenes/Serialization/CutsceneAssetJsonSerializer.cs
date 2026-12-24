@@ -1447,7 +1447,7 @@ public static class CutsceneAssetJsonSerializer
             return action;
         }
 
-        // The tracks have the format and the messages of those of a visual effect (ADR-0405 D1).
+        // The tracks have the format and the messages of those of a visual effect (ADR-0437 D1).
         var errors = new List<VisualEffectValidationMessage>();
         foreach (JProperty property in tracks.Properties())
         {

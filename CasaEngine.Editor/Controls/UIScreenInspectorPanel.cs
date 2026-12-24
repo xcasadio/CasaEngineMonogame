@@ -27,7 +27,7 @@ namespace CasaEngine.Editor.Controls;
 /// descriptor of the control type, by category. Every value is written through the <see cref="UICommandStack"/>, which is the
 /// editor history of the document; a text typed in a field is validated by Enter or when the field loses the focus, and the
 /// edits of a field that keeps the focus are one undo step (the text transaction). The reason a text is refused is the error
-/// message of its property. The last category sets the attachment of the element to the world (<c>world_attachments</c>, ADR-0399),
+/// message of its property. The last category sets the attachment of the element to the world (<c>world_attachments</c>, ADR-0435),
 /// which is in the envelope of the screen and not in its XAML.
 /// </summary>
 public sealed class UIScreenInspectorPanel
@@ -348,7 +348,7 @@ public sealed class UIScreenInspectorPanel
     }
 
     // ─────────────────────────────────────────────────────────────────────
-    //  World attachment (world_attachments, ADR-0399)
+    //  World attachment (world_attachments, ADR-0435)
     // ─────────────────────────────────────────────────────────────────────
 
     private bool IsAttached(UIScreenNode node) => _document?.FindWorldAttachment(node) != null;

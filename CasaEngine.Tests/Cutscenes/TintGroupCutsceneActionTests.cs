@@ -14,7 +14,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Cutscenes;
 
 /// <summary>
-/// The TintGroup cutscene action (ADR-0404 D7) without a graphics device: its file, its ramps on both clocks, how actions take
+/// The TintGroup cutscene action (ADR-0436 D7) without a graphics device: its file, its ramps on both clocks, how actions take
 /// over from one another, and how the tint leaves with the play.
 /// </summary>
 [Collection(ProjectEnvironmentCollection.Name)]

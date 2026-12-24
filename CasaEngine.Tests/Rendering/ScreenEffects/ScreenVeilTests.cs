@@ -14,7 +14,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Rendering.ScreenEffects;
 
 /// <summary>
-/// The independent screen veils (ADR-0398 D6): their values, the views and orders they are registered on, and the main overlay
+/// The independent screen veils (ADR-0434 D6): their values, the views and orders they are registered on, and the main overlay
 /// they leave unchanged. No device; <see cref="ScreenVeilGpuTests"/> draws them.
 /// </summary>
 public class ScreenVeilTests

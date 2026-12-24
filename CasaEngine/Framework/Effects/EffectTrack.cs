@@ -36,10 +36,10 @@ public enum EffectTrackInterpolation
     /// <summary>Half cosine between two keys: slow at both ends.</summary>
     Ease,
 
-    /// <summary>Constant acceleration from rest (ADR-0405): <c>t * t</c>, the way down of a jump.</summary>
+    /// <summary>Constant acceleration from rest (ADR-0437): <c>t * t</c>, the way down of a jump.</summary>
     Accelerate,
 
-    /// <summary>Constant deceleration to rest (ADR-0405): <c>1 - (1 - t) * (1 - t)</c>, the way up of a jump.</summary>
+    /// <summary>Constant deceleration to rest (ADR-0437): <c>1 - (1 - t) * (1 - t)</c>, the way up of a jump.</summary>
     Decelerate,
 }
 
@@ -113,7 +113,7 @@ public readonly struct EffectTrackKey
     /// <summary>The value of the key. Only the components of the track kind count.</summary>
     public Vector4 Value { get; }
 
-    /// <summary>The curve of the segment this key opens (ADR-0405 D3), or null for the one of the track. On the last key it has no effect.</summary>
+    /// <summary>The curve of the segment this key opens (ADR-0437 D3), or null for the one of the track. On the last key it has no effect.</summary>
     public EffectTrackInterpolation? Interpolation { get; }
 }
 

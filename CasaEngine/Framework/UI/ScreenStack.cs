@@ -139,12 +139,12 @@ public sealed class ScreenStack
             Pop();
     }
 
-    /// <summary>Not left to <see cref="IUIScreen.Hide"/>, which a screen can override without calling its base (ADR-0399).</summary>
+    /// <summary>Not left to <see cref="IUIScreen.Hide"/>, which a screen can override without calling its base (ADR-0435).</summary>
     internal static void EndWorldAttachments(IUIScreen screen) => (screen as XamlUIScreenBase)?.EndWorldAttachments();
 
     /// <summary>
     /// Puts the elements attached to the world by every <see cref="XamlUIScreenBase"/> on the stack at their place, frozen or not:
-    /// the camera can move under a modal screen (ADR-0399).
+    /// the camera can move under a modal screen (ADR-0435).
     /// </summary>
     /// <param name="viewProjection">The camera the view is drawn with.</param>
     /// <param name="surface">The bounds of the desktop.</param>

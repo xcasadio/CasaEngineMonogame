@@ -4,7 +4,7 @@ using CasaEngine.Framework.UI.MGUI;
 namespace CasaEngine.EditorServices.ScreenEditor.Commands;
 
 /// <summary>
-/// Reversible command that adds, changes or removes the attachment to the world of an element (<c>world_attachments</c>, ADR-0399).
+/// Reversible command that adds, changes or removes the attachment to the world of an element (<c>world_attachments</c>, ADR-0435).
 /// </summary>
 public sealed class SetWorldAttachmentCommand : IUIScreenCommand
 {

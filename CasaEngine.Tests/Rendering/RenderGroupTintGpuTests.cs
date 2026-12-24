@@ -20,7 +20,7 @@ using Xunit;
 namespace CasaEngine.Tests.Rendering;
 
 /// <summary>
-/// The tint of a render group on static meshes (ADR-0404 D3, D4), through the real flush of the static renderer into a half-float
+/// The tint of a render group on static meshes (ADR-0436 D3, D4), through the real flush of the static renderer into a half-float
 /// target: the law <c>texel * lerp(m, C, A)</c> in display colours, in both colour pipelines. Skipped where no device can be
 /// created.
 /// </summary>

@@ -114,7 +114,7 @@ The skinned mesh renderer has its own order (`SkinnedMeshRendererComponent`, the
 6. Alpha cutoff of the mesh, coverage parameters, `ReceiveShadows`, the tint values, then the bone palette (`Bones` or `BonesDualQuaternion`).
 7. Set the buffers and, for each pass of the technique, `DrawIndexedPrimitives`.
 
-A static mesh of a tinted [render group](../engine/render-groups.md) sets the `GroupTint` constant (colour, amount) of `UnlitTexture.fx`, `LitForward.fx` and `LitPbr.fx` around its draw, then puts it back to 0; the tint is part of the key of the instanced groups, so a tinted scenery keeps its batches. A skinned mesh composes the tint of its group on the CPU with its own tint values and needs no other constant ([ADR-0404](../decisions/0404-render-groups-carry-a-tint.md)).
+A static mesh of a tinted [render group](../engine/render-groups.md) sets the `GroupTint` constant (colour, amount) of `UnlitTexture.fx`, `LitForward.fx` and `LitPbr.fx` around its draw, then puts it back to 0; the tint is part of the key of the instanced groups, so a tinted scenery keeps its batches. A skinned mesh composes the tint of its group on the CPU with its own tint values and needs no other constant ([ADR-0436](../decisions/0436-render-groups-carry-a-tint.md)).
 
 `RenderShaderSelector.Resolve` order: an empty shader id gives the fallback shader; then the variant library (the technique is then marked as chosen by the selector); then the wrappers registered by the renderer; then `ShaderManager.GetShader`; then the fallback.
 

@@ -9,8 +9,8 @@ namespace CasaEngine.Framework.Effects;
 /// entity, a trail, the tint of a render group), each with keyed property tracks. Version 6 adds the rotation track and the flipbook of a mesh (ADR-0384);
 /// version 7 the anchors on the axes of the target root and the bone walks (ADR-0385); version 8 the dissolve tracks of the
 /// meshes of an entity (ADR-0386); version 9 the axes source of an anchor and the position track of a mesh (ADR-0396); version 10
-/// the colour track of a particles element (ADR-0397); version 11 the tint of a render group (ADR-0404) and
-/// the screen veil (ADR-0398); version 12 the background layer of a mesh (ADR-0415). The effect lives from 0 inclusive to
+/// the colour track of a particles element (ADR-0397); version 11 the tint of a render group (ADR-0436) and
+/// the screen veil (ADR-0434); version 12 the background layer of a mesh (ADR-0415). The effect lives from 0 inclusive to
 /// <see cref="DurationSeconds"/> exclusive.
 /// An editor opens, previews and edits it; a game only triggers it.
 /// </summary>

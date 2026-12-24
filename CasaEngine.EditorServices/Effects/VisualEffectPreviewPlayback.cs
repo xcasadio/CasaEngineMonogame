@@ -79,7 +79,7 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
     public int StepsPerSecond { get; set; } = DefaultStepsPerSecond;
 
     /// <summary>
-    /// The screen veils of the effect (ADR-0398): a service of this preview, never the one of the game, for the preview to draw over
+    /// The screen veils of the effect (ADR-0434): a service of this preview, never the one of the game, for the preview to draw over
     /// its own image.
     /// </summary>
     public ScreenEffectService ScreenEffects => _host.ScreenEffects;

@@ -15,7 +15,7 @@ public sealed class ParticleEffectAsset : ObjectBase
     /// <summary>The version that adds the intensity of the colour keys of a gradient (ADR-0397).</summary>
     internal const int HdrColorVersion = 7;
 
-    /// <summary>The version that adds the subtractive blend (ADR-0406).</summary>
+    /// <summary>The version that adds the subtractive blend (ADR-0438).</summary>
     internal const int MotionModulesVersion = 8;
 
     /// <summary>The seed of an effect that does not set one: the seed every instance used before the asset had a field for it.</summary>

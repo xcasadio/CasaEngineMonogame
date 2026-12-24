@@ -32,7 +32,7 @@ public abstract class MaterialBase : ISerializable
 
     private bool _missingGroupTintNoted;
 
-    /// <summary>One note, the first time a tinted draw of this material goes through a shader without the group tint (ADR-0404).</summary>
+    /// <summary>One note, the first time a tinted draw of this material goes through a shader without the group tint (ADR-0436).</summary>
     internal void NoteMissingGroupTint()
     {
         if (_missingGroupTintNoted)
@@ -41,7 +41,7 @@ public abstract class MaterialBase : ISerializable
         }
 
         _missingGroupTintNoted = true;
-        Logs.WriteInfo($"The shader of material '{Name}' has no group tint; its meshes are drawn without the tint of their render group (ADR-0404).");
+        Logs.WriteInfo($"The shader of material '{Name}' has no group tint; its meshes are drawn without the tint of their render group (ADR-0436).");
     }
 
     // --- Render states (null = use renderer defaults) ---

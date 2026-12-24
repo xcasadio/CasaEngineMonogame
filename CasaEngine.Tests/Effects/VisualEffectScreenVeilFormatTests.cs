@@ -8,7 +8,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Effects;
 
-/// <summary>The screen veil in a <c>.vfx</c> file: version 11 format and validation (ADR-0398 D7).</summary>
+/// <summary>The screen veil in a <c>.vfx</c> file: version 11 format and validation (ADR-0434 D7).</summary>
 public sealed class VisualEffectScreenVeilFormatTests
 {
     private const string Color = """ "color": { "keys": [ { "t": 0.0, "v": [ 1.0, 0.5, 0.25 ] } ] } """;

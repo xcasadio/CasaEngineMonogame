@@ -52,7 +52,7 @@ Source : ADR-0409 ; ADR-0378
 
 Un élément `trail` SHALL accepter `subtractive`, dans sa clé `blend` et dans sa piste, avec la même loi que les particules.
 
-Source : ADR-0409 ; ADR-0406
+Source : ADR-0409 ; ADR-0438
 
 #### Scenario: Ruban sombre
 

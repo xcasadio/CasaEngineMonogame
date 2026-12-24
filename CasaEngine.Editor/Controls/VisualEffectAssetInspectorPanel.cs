@@ -399,7 +399,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             root.TryAddChild(_previewWorldContent, Dock.Top);
             _viewportPanel.SetWorldOverride(_viewport.GetOrCreatePreviewWorld());
             _viewportPanel.SetEnvironmentOverride(_viewport.EnvironmentOverride);
-            // The veils of the effect cover the image of the preview only (ADR-0398).
+            // The veils of the effect cover the image of the preview only (ADR-0434).
             _veilOverlay = new CutsceneScreenFadeOverlay(_viewport.Playback.ScreenEffects);
             _viewportPanel.SetPostUiOverlay(_veilOverlay);
             _viewport.SetStandIn(_previewEntityAssetId);

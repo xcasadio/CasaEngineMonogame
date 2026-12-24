@@ -7,7 +7,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Particles;
 
-/// <summary>The subtractive blend of an emitter: version 8 format and the render modes that accept it (ADR-0406).</summary>
+/// <summary>The subtractive blend of an emitter: version 8 format and the render modes that accept it (ADR-0438).</summary>
 public sealed class ParticleSubtractiveBlendFormatTests
 {
     private static JObject Save(ParticleEffectAsset asset)

@@ -18,7 +18,7 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CasaEngine.Demos.Demos;
 
 /// <summary>
-/// The scenery tinted as a whole (ADR-0404). A root entity carries a <see cref="RenderGroupComponent"/> that names the group
+/// The scenery tinted as a whole (ADR-0436). A root entity carries a <see cref="RenderGroupComponent"/> that names the group
 /// "scenery": its children, a textured ground, lit, PBR and unlit shapes and a character of the background, take the tint of
 /// the group. A lamp among them has a marker without a name, which takes it out of the group. The character in front is not
 /// under the root.

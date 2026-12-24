@@ -10,7 +10,7 @@ using Xunit;
 namespace CasaEngine.Tests.UI;
 
 /// <summary>
-/// The <c>world_attachments</c> field of a screen envelope (ADR-0399): read, written back, and checked when the screen is
+/// The <c>world_attachments</c> field of a screen envelope (ADR-0435): read, written back, and checked when the screen is
 /// loaded, on a headless desktop.
 /// </summary>
 public sealed class UIScreenWorldAttachmentTests : IDisposable

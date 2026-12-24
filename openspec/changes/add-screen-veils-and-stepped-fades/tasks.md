@@ -23,5 +23,5 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 ## Workflow follow-up
 
 - Recette de l'auteur : démos et aperçus.
-- ADR-0398 de `Proposed` à `Accepted`, puis `openspec archive add-screen-veils-and-stepped-fades`, après la fusion.
+- ADR-0434 de `Proposed` à `Accepted`, puis `openspec archive add-screen-veils-and-stepped-fades`, après la fusion.
 - Sort de la branche `chantier/screen-fade-game-clock` : décision de l'auteur.

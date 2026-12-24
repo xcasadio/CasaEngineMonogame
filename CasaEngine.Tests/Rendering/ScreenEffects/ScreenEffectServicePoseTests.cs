@@ -6,7 +6,7 @@ using Xunit;
 namespace CasaEngine.Tests.Rendering.ScreenEffects;
 
 /// <summary>
-/// <c>ScreenEffectService.PoseFade</c> (ADR-0398 D1): the value of a ramp at a progress, with no ramp, rounded as
+/// <c>ScreenEffectService.PoseFade</c> (ADR-0434 D1): the value of a ramp at a progress, with no ramp, rounded as
 /// <see cref="ScreenEffectService.Update"/> rounds it.
 /// </summary>
 public class ScreenEffectServicePoseTests

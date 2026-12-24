@@ -58,7 +58,7 @@ Aucune.
 - **Editor** : `docs/editor/particles-editor.md` (choix du fond de l'aperçu).
 - **Architecture** : aucun changement, le chemin de rendu reste le même.
 - **Tutorials** : aucun changement.
-- **ADR** : [ADR-0406](../../../docs/decisions/0406-particles-blend-subtractively.md), `Proposed`.
+- **ADR** : [ADR-0438](../../../docs/decisions/0438-particles-blend-subtractively.md), `Proposed`.
 - **Screenshots** : une capture de la démo et une de l'aperçu sur fond clair.
 - **Examples** : `CasaEngine.Demos`, `Projects/SampleProject/Particles`.
 - **Documentation validation** : `docs/documentation-coverage.md` (S19) et les contrôles de `Tools/check-docs.sh`.

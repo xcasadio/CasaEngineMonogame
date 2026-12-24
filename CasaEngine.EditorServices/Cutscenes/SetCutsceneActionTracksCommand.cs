@@ -5,7 +5,7 @@ using CasaEngine.Framework.Effects;
 namespace CasaEngine.EditorServices.Cutscenes;
 
 /// <summary>
-/// Replaces the keyed tracks of an <c>AnimateTransform</c> action (ADR-0405) in one history entry. The tracks of a list are never
+/// Replaces the keyed tracks of an <c>AnimateTransform</c> action (ADR-0437) in one history entry. The tracks of a list are never
 /// changed in place (<see cref="Effects.EffectTrackEditing"/>), so the old and the new lists are copies of the references. As for the
 /// other properties, an edit clears the format errors of the field, which undoing restores.
 /// </summary>

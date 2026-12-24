@@ -7,7 +7,7 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Framework.Scene.RenderGroups;
 
 /// <summary>
-/// The render groups of a world (ADR-0404): the entities a <see cref="RenderGroupComponent"/> puts in a named group, and the tints
+/// The render groups of a world (ADR-0436): the entities a <see cref="RenderGroupComponent"/> puts in a named group, and the tints
 /// their models are drawn with. Each source (an effect, a cutscene, the game) holds its own tint of a group by a handle; the tints
 /// of a group apply in the order they were added, and removing one gives back exactly the picture of the others. Nothing is
 /// saved nor written back on the models.
@@ -153,7 +153,7 @@ public sealed class RenderGroupSystem
 
     /// <summary>
     /// The tint to draw the models of <paramref name="entity"/> with: inside the render scope of a clock, a tint on this clock is
-    /// the one of the drawn step (ADR-0404 D5).
+    /// the one of the drawn step (ADR-0436 D5).
     /// </summary>
     internal RenderGroupTint GetDrawnTint(Entity entity) => HasTints ? ComposeTint(GetGroup(entity), drawn: true) : RenderGroupTint.None;
 
@@ -168,7 +168,7 @@ public sealed class RenderGroupSystem
         Entity owner = marker.Owner;
         if (!_markerByEntity.TryAdd(owner, marker))
         {
-            Logs.WriteWarning($"Entity '{owner.Name}' has more than one {nameof(RenderGroupComponent)}; '{marker.Name}' is ignored (ADR-0404).");
+            Logs.WriteWarning($"Entity '{owner.Name}' has more than one {nameof(RenderGroupComponent)}; '{marker.Name}' is ignored (ADR-0436).");
         }
     }
 

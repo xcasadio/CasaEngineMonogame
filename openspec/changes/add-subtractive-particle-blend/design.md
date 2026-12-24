@@ -2,7 +2,7 @@
 
 ## Context
 
-Voir `proposal.md` et `specs/particle-rendering/spec.md`. Décision enregistrée dans l'ADR-0406.
+Voir `proposal.md` et `specs/particle-rendering/spec.md`. Décision enregistrée dans l'ADR-0438.
 
 - `ParticleRendererComponent` coupe les paquets triés en segments de même texture, même mélange et même profondeur, puis pose `GetBlendState` (`ParticleRendererComponent.cs:385`).
 - Le shader des panneaux sort une couleur **non** prémultipliée ; `Additive` est `SourceAlpha / One`. Celui des modèles sort une couleur prémultipliée ; son soustractif est `One / One` (`SkinnedMaterialCoverage.cs:30-39`).

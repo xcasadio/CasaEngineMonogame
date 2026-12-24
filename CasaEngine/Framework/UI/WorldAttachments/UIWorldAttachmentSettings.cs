@@ -2,7 +2,7 @@ using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.UI;
 
-/// <summary>What an element attached to the world does when its anchor point goes out of the window of its screen (ADR-0399).</summary>
+/// <summary>What an element attached to the world does when its anchor point goes out of the window of its screen (ADR-0435).</summary>
 public enum UIWorldAttachmentBoundsMode
 {
     /// <summary>The element follows its point, even out of the window.</summary>
@@ -15,7 +15,7 @@ public enum UIWorldAttachmentBoundsMode
     Hide,
 }
 
-/// <summary>What becomes of an element attached to the world when the entity or the skeleton it follows is gone (ADR-0399).</summary>
+/// <summary>What becomes of an element attached to the world when the entity or the skeleton it follows is gone (ADR-0435).</summary>
 public enum UIWorldTargetLostMode
 {
     /// <summary>The element is hidden.</summary>
@@ -29,7 +29,7 @@ public enum UIWorldTargetLostMode
 public readonly record struct UIWorldAttachmentMargins(float Left, float Top, float Right, float Bottom);
 
 /// <summary>
-/// How an element of a screen is placed on the point of the world it is attached to (ADR-0399): the values of an entry of
+/// How an element of a screen is placed on the point of the world it is attached to (ADR-0435): the values of an entry of
 /// <c>world_attachments</c>, without the names.
 /// </summary>
 /// <param name="Pivot">The point of the element put on the anchor point: (0, 0) is its top-left corner, (1, 1) its bottom-right one.</param>

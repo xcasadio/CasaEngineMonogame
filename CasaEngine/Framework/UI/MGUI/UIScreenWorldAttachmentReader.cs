@@ -6,7 +6,7 @@ using Newtonsoft.Json.Linq;
 namespace CasaEngine.Framework.UI.MGUI;
 
 /// <summary>
-/// Reads the <c>world_attachments</c> field of a screen envelope (ADR-0399). What it cannot read is reported and not thrown,
+/// Reads the <c>world_attachments</c> field of a screen envelope (ADR-0435). What it cannot read is reported and not thrown,
 /// for the reason given by <see cref="UIScreenAsset.CommandFormatErrors"/>.
 /// </summary>
 internal static class UIScreenWorldAttachmentReader

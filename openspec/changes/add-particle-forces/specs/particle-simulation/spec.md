@@ -4,7 +4,7 @@
 
 Un émetteur SHALL accepter une liste ordonnée de forces de type `attraction`, `vortex`, `orbit` ou `radial`. Un émetteur sans force MUST garder exactement les positions, les vitesses et les tirages qu'il avait avant ce changement.
 
-Source : ADR-0407 ; `CasaEngine/Framework/Particles/Runtime/ParticleRuntimeModuleInterfaces.cs`
+Source : ADR-0439 ; `CasaEngine/Framework/Particles/Runtime/ParticleRuntimeModuleInterfaces.cs`
 
 #### Scenario: Aucune force
 
@@ -15,7 +15,7 @@ Source : ADR-0407 ; `CasaEngine/Framework/Particles/Runtime/ParticleRuntimeModul
 
 `attraction` SHALL accélérer la particule vers son centre, ou vers son axe quand `from` vaut `axis`, de son intensité en m/s² ; une intensité négative SHALL la repousser. `vortex` SHALL l'accélérer perpendiculairement à l'axe et au rayon, dans le sens direct autour de l'axe pour une intensité positive. Les deux SHALL subir le frein, l'amortissement et la courbe de vitesse comme la gravité.
 
-Source : ADR-0407
+Source : ADR-0439
 
 #### Scenario: Attraction
 
@@ -31,7 +31,7 @@ Source : ADR-0407
 
 `orbit` SHALL faire tourner la position de la particule autour de l'axe, de son intensité en degrés par seconde, en gardant sa distance à l'axe et sa hauteur le long de l'axe. L'angle parcouru entre deux âges MUST ne pas dépendre de la cadence.
 
-Source : ADR-0407
+Source : ADR-0439
 
 #### Scenario: Un quart de tour
 
@@ -42,7 +42,7 @@ Source : ADR-0407
 
 `radial` SHALL éloigner la particule de son centre ou de son axe, de son intensité en m/s ; une intensité négative SHALL l'en rapprocher sans jamais le dépasser.
 
-Source : ADR-0407
+Source : ADR-0439
 
 #### Scenario: Arrêt au centre
 
@@ -68,7 +68,7 @@ Source : ADR-0407
 
 L'intensité SHALL être tirée une fois par particule entre `min` et `max`, puis multipliée par la courbe `over_lifetime` à l'âge relatif de la particule. Aucun tirage MUST n'avoir lieu quand `min` égale `max`.
 
-Source : ADR-0407
+Source : ADR-0439
 
 #### Scenario: Courbe montante
 
@@ -84,7 +84,7 @@ Source : ADR-0407
 
 Centre et axe SHALL être exprimés dans les axes de l'émetteur, et suivre sa matrice courante en simulation `World`. L'échelle de l'émetteur MUST ne pas incliner l'axe.
 
-Source : ADR-0407
+Source : ADR-0439
 
 #### Scenario: Émetteur en mouvement
 
@@ -95,7 +95,7 @@ Source : ADR-0407
 
 Un fichier `.particle` dont un émetteur a une force SHALL être écrit en version 8 ; `simulation.forces` dans une version inférieure MUST être refusé avec son chemin. La validation SHALL refuser un type inconnu, une valeur non finie, un axe nul et `min` supérieur à `max`.
 
-Source : ADR-0407
+Source : ADR-0439
 
 #### Scenario: Axe nul
 
@@ -106,7 +106,7 @@ Source : ADR-0407
 
 Un émetteur SHALL accepter des forces et une collision au sol. Aucune particule MUST ne passer sous le sol. Une particule posée SHALL ne garder que la part horizontale d'une orbite ou d'une radiale. Sans force et avec une gravité verticale, les rebonds MUST rester identiques au bit près.
 
-Source : ADR-0407 ; ADR-0371 ; `CasaEngine/Framework/Particles/Runtime/ParticleRuntimeModuleInterfaces.cs`
+Source : ADR-0439 ; ADR-0371 ; `CasaEngine/Framework/Particles/Runtime/ParticleRuntimeModuleInterfaces.cs`
 
 #### Scenario: Attraction pendant un rebond
 
@@ -127,7 +127,7 @@ Source : ADR-0407 ; ADR-0371 ; `CasaEngine/Framework/Particles/Runtime/ParticleR
 
 L'inspecteur SHALL permettre d'ajouter, de retirer, de réordonner et de modifier chaque force, courbe comprise ; chaque geste MUST être annulable et l'aperçu SHALL le montrer. La force sélectionnée SHALL montrer son centre et son axe dans l'aperçu.
 
-Source : ADR-0407 ; `CasaEngine.Editor/Controls/ParticleAssetInspectorPanel.cs`
+Source : ADR-0439 ; `CasaEngine.Editor/Controls/ParticleAssetInspectorPanel.cs`
 
 #### Scenario: Ajouter puis annuler
 

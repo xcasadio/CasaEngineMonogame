@@ -78,7 +78,7 @@ public class WorldViewportPanel : IDisposable
 
     /// <summary>
     /// The particle force the document of a preview has selected, with the matrix of its emitter, or null; read at each draw, and
-    /// drawn over the view (ADR-0407). Null by default.
+    /// drawn over the view (ADR-0439). Null by default.
     /// </summary>
     internal Func<(ParticleForce Force, Matrix World)?> PreviewParticleForce { get; set; }
 

@@ -12,7 +12,7 @@ using static CasaEngine.Tests.Effects.VisualEffectRenderClockTests;
 
 namespace CasaEngine.Tests.Effects;
 
-/// <summary>The tint of a render group played by an effect (ADR-0404 D5, D6): its values, its end and its render time.</summary>
+/// <summary>The tint of a render group played by an effect (ADR-0436 D5, D6): its values, its end and its render time.</summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class VisualEffectGroupTintTests : IDisposable
 {

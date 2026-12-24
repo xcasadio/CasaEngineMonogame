@@ -1,4 +1,4 @@
-# ADR-0407: Particle forces
+# ADR-0439: Particle forces
 
 - **Status**: Proposed
 - **Date**: 2026-12-24
@@ -18,7 +18,7 @@ Modern engines have these as data: `Orbital`, `Offset` and `Radial` of Velocity 
 - The angle of an orbit and the distance of a radial force are the strength times the duration of the step times the exact mean of the curve over the step: they do not depend on the step rate, even when a life is rounded to whole steps. Accelerations keep the integration of gravity.
 - Centre and axis are in the axes of the emitter and follow its current matrix in `World` simulation. The scale does not tilt the axis.
 - Forces work with a ground collision. The bounce needs a constant acceleration during one step only, and forces are read once per step. `attraction` and `vortex` are part of that acceleration. `orbit` and `radial` act after the flight: a resting particle keeps their horizontal part, any other is held at the ground. The small-bounce branches now keep the horizontal acceleration they dropped for a step; under a vertical gravity they stay the same bit for bit.
-- `.particle` version 8 ([ADR-0406](0406-particles-blend-subtractively.md)), written only when one of its features is used.
+- `.particle` version 8 ([ADR-0438](0438-particles-blend-subtractively.md)), written only when one of its features is used.
 
 ## Consequences
 

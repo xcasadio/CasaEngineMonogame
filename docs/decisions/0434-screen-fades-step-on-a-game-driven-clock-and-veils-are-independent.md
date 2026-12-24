@@ -1,4 +1,4 @@
-# ADR-0398: Screen fades step on a game-driven clock, and screen veils are independent
+# ADR-0434: Screen fades step on a game-driven clock, and screen veils are independent
 
 - **Status**: Proposed
 - **Date**: 2026-12-24

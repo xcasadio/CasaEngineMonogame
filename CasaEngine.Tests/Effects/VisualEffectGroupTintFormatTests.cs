@@ -6,7 +6,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Effects;
 
-/// <summary>The tint of a render group in a <c>.vfx</c> file: version 11 format and validation (ADR-0404 D6).</summary>
+/// <summary>The tint of a render group in a <c>.vfx</c> file: version 11 format and validation (ADR-0436 D6).</summary>
 public sealed class VisualEffectGroupTintFormatTests
 {
     private const string Color = """ "tint_color": { "interpolation": "step", "keys": [ { "t": 0.0, "v": [ 0.0, 0.0, 0.0 ] }, { "t": 1.0, "v": [ 0.5, 1.5, 0.125 ] } ] } """;

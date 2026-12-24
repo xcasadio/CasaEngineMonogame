@@ -65,7 +65,7 @@ Aucune.
 - **Editor** : `docs/editor/particles-editor.md` (groupe Forces, repère).
 - **Architecture** : `docs/architecture/particles.md` (ordre d'intégration).
 - **Tutorials** : aucun changement.
-- **ADR** : [ADR-0407](../../../docs/decisions/0407-particle-forces.md), `Proposed`.
+- **ADR** : [ADR-0439](../../../docs/decisions/0439-particle-forces.md), `Proposed`.
 - **Screenshots** : une capture par type de force.
 - **Examples** : `ParticleModulesDemo`, `Projects/SampleProject/Particles`.
 - **Documentation validation** : `docs/documentation-coverage.md` (S19) et les contrôles de `Tools/check-docs.sh`.

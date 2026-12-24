@@ -19,7 +19,7 @@ public enum CutsceneRampInterpolation
 }
 
 /// <summary>
-/// Brings the tint of a render group of the world to a colour, an amount, or both (ADR-0404 D7), over <see cref="Seconds"/> of the
+/// Brings the tint of a render group of the world to a colour, an amount, or both (ADR-0436 D7), over <see cref="Seconds"/> of the
 /// play clock; the final values are exact. A play has one tint per group: an action starts from the value the play reached, so a
 /// new target in the middle of a ramp does not jump, and a later action takes over only the properties it gives. At the first
 /// action of the play on a group the amount starts at 0 and the colour takes its target at once, so that action needs a colour.

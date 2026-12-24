@@ -91,7 +91,7 @@ Le besoin est dans `proposal.md`, les exigences dans `specs/`. Faits relevés au
     - **Deux fichiers.** Le contenu des deux fichiers est préparé avant la première écriture, donc `UIScreenDocumentFileWriter.Write` est séparé en préparation et écriture. Le `.uiscreen` est écrit d'abord, puis le XAML. Si le second échoue, l'écran reste modifié, le message nomme le fichier, et la tentative suivante n'écrit que le XAML. Les octets écrits deviennent `_loadedAssetBytes` et `_loadedXamlBytes`, chacun dès que son fichier est écrit, pour que la surveillance ne voie pas de changement externe.
     - **État.** « Attaches changées » se calcule par comparaison avec la dernière version chargée ou enregistrée, donc annuler le remet à faux.
     - *Rejeté :* réécrire l'enveloppe par `EditorAssetJsonSerializer.SaveUIScreenAsset`. Elle perdrait les clés inconnues et les champs changés par un autre programme.
-11. **ADR-0399** (`Proposed`) enregistre les décisions 1 à 9.
+11. **ADR-0435** (`Proposed`) enregistre les décisions 1 à 9.
 
 ## Risks / Trade-offs
 

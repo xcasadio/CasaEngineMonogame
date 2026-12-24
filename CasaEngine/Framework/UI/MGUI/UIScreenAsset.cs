@@ -95,7 +95,7 @@ public sealed class UIScreenAsset : ObjectBase
 
     /// <summary>
     /// The elements the game can attach to the world, and how each is placed on its point (<c>world_attachments</c>,
-    /// ADR-0399). Read by every <see cref="XamlUIScreenBase"/> built from this envelope.
+    /// ADR-0435). Read by every <see cref="XamlUIScreenBase"/> built from this envelope.
     /// </summary>
     public List<UIScreenWorldAttachmentData> WorldAttachments { get; } = new();
 

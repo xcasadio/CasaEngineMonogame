@@ -12,7 +12,7 @@ Le besoin : toutes les surfaces d'un groupe vont vers une couleur, d'une quantit
 
 ## Decisions
 
-### 1. Un marqueur nommé, pas une liste d'entités (ADR-0404 D1)
+### 1. Un marqueur nommé, pas une liste d'entités (ADR-0436 D1)
 
 `RenderGroupComponent` porte `group` (texte). Pour un modèle, le groupe est celui du premier marqueur trouvé en remontant de son entité vers ses parents. Un marqueur de groupe vide exclut donc un enfant du groupe de son parent : c'est le seul moyen d'exclusion, et il suffit. Un second marqueur sur la même entité est ignoré avec un avertissement, comme pour `CameraOccluderComponent`.
 
@@ -20,13 +20,13 @@ Le système résout le groupe au dessin, par un dictionnaire entité vers marque
 
 *Rejeté :* une liste de noms d'entités dans l'effet. Elle lierait chaque effet à une scène.
 
-### 2. Des contributions, pas une sauvegarde (ADR-0404 D2)
+### 2. Des contributions, pas une sauvegarde (ADR-0436 D2)
 
 Chaque source (élément d'effet, lecture de cutscene, code du jeu) possède une contribution `{groupe, couleur, quantité}` et une poignée. Retirer la poignée retire la contribution. Rien n'est sauvegardé ni réécrit, donc deux sources ne peuvent pas se voler l'état d'origine. Une poignée périmée est sans effet (numéro de génération). `World.Clear` retire tout.
 
 Les contributions d'un groupe s'appliquent dans l'ordre de leur création. Avec `m` la couleur de modulation : `m = lerp(m, Ci, ai)`. La suite se réduit à un couple : `A = 1 − Π(1 − ai)` et `C = (Σ ai · Ci · Π(j>i)(1 − aj)) / A`. À `A = 0`, `C` vaut un et rien n'est teinté.
 
-### 3. La loi d'ADR-0296 (ADR-0404 D3)
+### 3. La loi d'ADR-0296 (ADR-0436 D3)
 
 `texel × lerp(m, C, A)`, en couleurs d'affichage, avant `DecodeColor`. À `A = 1`, le résultat est `texel × C`, pas un aplat : une surface mate est noire si `C` est noir, et sa texture reste visible pour toute autre cible. C'est la loi d'ADR-0296, gardée telle quelle et écrite dans la documentation. L'alpha, la couverture, la profondeur et les ombres ne changent pas ; le brouillard s'applique après. `C` accepte une composante au-dessus de 1.
 
@@ -39,15 +39,15 @@ Une constante `GroupTint` (`float4` : cible, quantité), déclarée par `GroupTi
 
 Un shader de projet qui ne déclare pas `GroupTint` se dessine sans teinte, avec une note unique qui nomme le matériau. Un modèle dessiné par `StaticModelEffectDraw` n'est jamais teinté.
 
-### 4. L'instanciation reste (ADR-0404 D4)
+### 4. L'instanciation reste (ADR-0436 D4)
 
 La teinte rejoint la clé des groupes instanciés, et `DrawInstancedGroup` écrit la constante. Un décor teinté d'une seule valeur garde donc ses lots. La valeur a une égalité typée, sans boxing.
 
-### 5. Le temps de rendu (ADR-0404 D5)
+### 5. Le temps de rendu (ADR-0436 D5)
 
 Une contribution d'un directeur qui a une `RenderInterpolationClock` garde deux états, avant et après le dernier commit, et se dessine par pas, comme les valeurs de matériau d'ADR-0378. Son retrait à la fin normale attend que son dernier pas soit dessiné. À un arrêt, un échec, un remplacement ou `World.Clear`, il est immédiat. Sans horloge de rendu, la valeur logique est dessinée. En pause, rien n'avance.
 
-### 6. L'élément `group_tint` (ADR-0404 D6)
+### 6. L'élément `group_tint` (ADR-0436 D6)
 
 ```json
 {
@@ -64,7 +64,7 @@ Une contribution d'un directeur qui a une `RenderInterpolationClock` garde deux 
 
 `group` et les deux pistes sont obligatoires. L'élément n'a pas d'ancre et ne demande pas celle de l'action. Son temps de rendu est celui de l'horloge du directeur, pas celui d'une ancre (`VisualEffectRuntime.ResolveRenderClock` rend `null` sans ancre). Un fichier sans cet élément garde sa version et ses octets.
 
-### 7. L'action `TintGroup` (ADR-0404 D7)
+### 7. L'action `TintGroup` (ADR-0436 D7)
 
 ```json
 { "type": "TintGroup", "group": "scenery", "color": [0, 0, 0], "amount": 1.0, "seconds": 0.4 }

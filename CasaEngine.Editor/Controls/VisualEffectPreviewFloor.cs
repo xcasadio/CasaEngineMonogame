@@ -13,7 +13,7 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CasaEngine.Editor.Controls;
 
 /// <summary>
-/// The floor the preview of a visual effect shows in the render group the effect tints (ADR-0404 D8): a checkerboard under the
+/// The floor the preview of a visual effect shows in the render group the effect tints (ADR-0436 D8): a checkerboard under the
 /// origin, so that the tint is seen on a texture. It belongs to the preview, never to the effect.
 /// </summary>
 internal sealed class VisualEffectPreviewFloor : IDisposable

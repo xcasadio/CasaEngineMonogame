@@ -17,7 +17,7 @@ public interface IUIViewRuntime : IDisposable
 
     /// <summary>
     /// Draws the runtime into the currently active surface, over the view <paramref name="frame"/> describes. What the runtime
-    /// places on the world needs its camera (ADR-0399). By default the same as <see cref="Draw()"/>.
+    /// places on the world needs its camera (ADR-0435). By default the same as <see cref="Draw()"/>.
     /// </summary>
     void Draw(in RenderFrame frame) => Draw();
 

@@ -6,7 +6,7 @@
 > **Summary:** A marker names the render group of the models of an entity and of the entities under it; an effect, a cutscene or game code tints the whole group with a colour and an amount, and the tint leaves with the source that gave it.
 > **Code:** `CasaEngine/Framework/Scene/Entities/Components/RenderGroupComponent.cs`, `CasaEngine/Framework/Scene/RenderGroups/` (`RenderGroupSystem`, `RenderGroupTint`), `CasaEngine/Content/Shaders/GroupTint.fxh`, `CasaEngine/Framework/Cutscenes/TintGroupCutsceneActionData.cs`, `CasaEngine/Framework/Effects/VisualEffectElements.cs` (`VisualEffectGroupTintElement`), `CasaEngine.Demos/Demos/RenderGroupTintDemo.cs`
 
-Decision: [ADR-0404](../decisions/0404-render-groups-carry-a-tint.md). Use it to darken or colour a whole scenery during an action while the characters, the effects and the interface keep their colours.
+Decision: [ADR-0436](../decisions/0436-render-groups-carry-a-tint.md). Use it to darken or colour a whole scenery during an action while the characters, the effects and the interface keep their colours.
 
 ## Use
 
@@ -23,7 +23,7 @@ Put a **Render Group** component on the root entity of the scenery and name its 
 
 Then tint the group from one of three sources.
 
-**A cutscene**, with [`TintGroup`](cutscene_commandes_sequentielles_async_coroutine.md#tintgroup-adr-0404):
+**A cutscene**, with [`TintGroup`](cutscene_commandes_sequentielles_async_coroutine.md#tintgroup-adr-0436):
 
 ```json
 { "type": "TintGroup", "group": "scenery", "color": [ 0.02, 0.03, 0.12 ], "amount": 0.85, "seconds": 1, "interpolation": "ease" }

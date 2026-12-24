@@ -22,8 +22,8 @@ namespace CasaEngine.Framework.Effects;
 /// (ADR-0414) and the time of a morph clip (ADR-0410).
 /// A particles element also keeps its living particles at the two steps, so that the particles drawn are those of the drawn
 /// step, placed by the drawn root. A trail element keeps, at the two steps, the view of its ring of samples, the time of its
-/// effect and the values of its tracks; its ring is not copied (ADR-0380). The tint of a render group (ADR-0404) and a screen
-/// veil (ADR-0398) have no entity: they keep their own steps, and this state only holds them until their last step was drawn.
+/// effect and the values of its tracks; its ring is not copied (ADR-0380). The tint of a render group (ADR-0436) and a screen
+/// veil (ADR-0434) have no entity: they keep their own steps, and this state only holds them until their last step was drawn.
 /// </summary>
 /// <remarks>
 /// At every commit that is not at the same instant as the previous one, the state before takes the state after, whatever the
@@ -93,7 +93,7 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
     /// </summary>
     public bool InterpolatesUvOffset { get; init; }
 
-    /// <summary>True when the texture offset of the logic jumped to its value at this step, by a curve that is a step (ADR-0405, ADR-0414).</summary>
+    /// <summary>True when the texture offset of the logic jumped to its value at this step, by a curve that is a step (ADR-0437, ADR-0414).</summary>
     public bool UvOffsetJumps { get; set; }
 
     /// <summary>
@@ -102,10 +102,10 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
     /// </summary>
     public bool InterpolatesMorphTime { get; init; }
 
-    /// <summary>The tint of a render group, removed when the element is released (ADR-0404). Stale for every other element.</summary>
+    /// <summary>The tint of a render group, removed when the element is released (ADR-0436). Stale for every other element.</summary>
     public RenderGroupTintHandle GroupTint { get; init; }
 
-    /// <summary>The screen veil of the element, removed when the element is released (ADR-0398). Null for every other element.</summary>
+    /// <summary>The screen veil of the element, removed when the element is released (ADR-0434). Null for every other element.</summary>
     public ScreenVeil Veil { get; init; }
 
     /// <summary>The service that holds <see cref="Veil"/>.</summary>

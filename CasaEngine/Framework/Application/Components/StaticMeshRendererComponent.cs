@@ -46,7 +46,7 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
     // Phase 9 — per-frame instancing containers, cached to avoid Draw-path allocations.
     // Groups are keyed by object identity (VertexBuffer + Material + receive-shadows); the
     // group lists are pooled and reused each frame instead of being reallocated.
-    // ADR-0324, ADR-0404: the texture coordinate transform and the tint of the render group are part of the key, so the items of a
+    // ADR-0324, ADR-0436: the texture coordinate transform and the tint of the render group are part of the key, so the items of a
     // group share those bound for the batch.
     private readonly Dictionary<(VertexBuffer, MaterialBase, bool, MaterialUvTransform, RenderGroupTint), List<RenderItem>> _instanceGroups = new();
     private readonly List<List<RenderItem>> _instanceListPool = new();
@@ -685,7 +685,7 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
             UvTransform = ResolveUvTransform(material, info.UvTime, info.UvOffsetOverrides, slot),
             CameraOcclusion = info.CameraOcclusion,
             CameraOccluder = info.CameraOccluder,
-            // A model an effect draws has its own tint (ADR-0351), never the one of its group (ADR-0404 D3).
+            // A model an effect draws has its own tint (ADR-0351), never the one of its group (ADR-0436 D3).
             GroupTint = info.EffectDraw is not null || info.GroupTint.IsNone ? default : info.GroupTint,
         };
         if (item.CameraOcclusion > 0f)
@@ -808,7 +808,7 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
         public float CameraOcclusion;
         /// <summary>The camera occluder that gave <see cref="CameraOcclusion"/>; null when none.</summary>
         public CasaEngine.Framework.Scene.Entities.Components.CameraOccluderComponent CameraOccluder;
-        /// <summary>The tint of the render group of the submitting entity (ADR-0404).</summary>
+        /// <summary>The tint of the render group of the submitting entity (ADR-0436).</summary>
         public RenderGroupTint GroupTint;
     }
 }

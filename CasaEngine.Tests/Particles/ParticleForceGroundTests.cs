@@ -6,7 +6,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Particles;
 
-/// <summary>Forces and a ground collision in the same emitter (ADR-0407, ADR-0371).</summary>
+/// <summary>Forces and a ground collision in the same emitter (ADR-0439, ADR-0371).</summary>
 public sealed class ParticleForceGroundTests
 {
     private const float Ground = 1f;

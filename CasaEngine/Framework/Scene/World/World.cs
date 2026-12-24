@@ -374,7 +374,7 @@ public sealed class World : ObjectBase
         GameplayModeRunner.Stop();
         RuntimeSystems.Clear();
 
-        // The veils over the views of this world must not survive it (ADR-0398 D6).
+        // The veils over the views of this world must not survive it (ADR-0434 D6).
         Game?.ScreenEffectComponent?.Service.RemoveVeilsOf(this);
 
         // Voices started by this world must not survive it: leaving a world silences its sounds,

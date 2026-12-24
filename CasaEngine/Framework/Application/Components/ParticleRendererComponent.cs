@@ -25,7 +25,7 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
     };
 
     // ReverseSubtract computes target - source. The quads are not premultiplied by their alpha, unlike the models
-    // (SkinnedMaterialCoverage), so the source is scaled by it here, as BlendState.Additive does (ADR-0406).
+    // (SkinnedMaterialCoverage), so the source is scaled by it here, as BlendState.Additive does (ADR-0438).
     private static readonly BlendState SubtractiveBlendState = new()
     {
         Name = "Particle.Subtractive",

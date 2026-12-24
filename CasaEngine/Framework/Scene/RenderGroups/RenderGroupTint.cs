@@ -3,7 +3,7 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Framework.Scene.RenderGroups;
 
 /// <summary>
-/// A tint of the modulation colour of a surface (ADR-0296, ADR-0404): <c>texel * lerp(modulation, Color, Amount)</c>, in display
+/// A tint of the modulation colour of a surface (ADR-0296, ADR-0436): <c>texel * lerp(modulation, Color, Amount)</c>, in display
 /// colours. An amount of 0 changes nothing. An amount of 1 gives <c>texel * Color</c>: the texture stays visible, except on black.
 /// </summary>
 /// <param name="Color">The target of the modulation colour; its components are 0 or more, with no upper bound.</param>

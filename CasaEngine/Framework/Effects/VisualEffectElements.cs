@@ -21,10 +21,10 @@ public enum VisualEffectElementType
     /// <summary>A ribbon swept between two points of a bone, sampled at each step of the effect (ADR-0380).</summary>
     Trail,
 
-    /// <summary>The tint of a render group of the world (ADR-0404).</summary>
+    /// <summary>The tint of a render group of the world (ADR-0436).</summary>
     GroupTint,
 
-    /// <summary>A full-view colour veil over the views of the world (ADR-0398).</summary>
+    /// <summary>A full-view colour veil over the views of the world (ADR-0434).</summary>
     ScreenVeil,
 }
 
@@ -186,7 +186,7 @@ public static class VisualEffectProperties
     /// and they alone take the dissolve (ADR-0386); a particle element takes the scale, the visibility and the colour, a factor
     /// of the colour of its particles above 1 allowed (ADR-0397); a trail takes the
     /// colour, the opacity, the blend mode and the visibility (ADR-0380); the tint of a render group takes the colour and the
-    /// amount of the tint (ADR-0404); a screen veil takes the colour, the opacity and the visibility (ADR-0398). The progress of
+    /// amount of the tint (ADR-0436); a screen veil takes the colour, the opacity and the visibility (ADR-0434). The progress of
     /// a path is for the elements that can have one, a mesh and particles (ADR-0411).
     /// </summary>
     public static bool IsAllowed(VisualEffectElementType elementType, VisualEffectProperty property)
@@ -738,7 +738,7 @@ public sealed class VisualEffectBoundMeshesElement : VisualEffectElement
 }
 
 /// <summary>
-/// The tint of a render group of the world (ADR-0404): the models of the entities a <c>RenderGroupComponent</c> puts in
+/// The tint of a render group of the world (ADR-0436): the models of the entities a <c>RenderGroupComponent</c> puts in
 /// <see cref="Group"/> are drawn towards the colour of the <c>tint_color</c> track, by the <c>tint_amount</c> track. Both tracks
 /// are required. The element has no anchor; its tint leaves with it.
 /// </summary>
@@ -751,7 +751,7 @@ public sealed class VisualEffectGroupTintElement : VisualEffectElement
 }
 
 /// <summary>
-/// A full-view colour veil over every view of the world of the effect (ADR-0398 D7): a flash, repeated flashes, a held tint. Its
+/// A full-view colour veil over every view of the world of the effect (ADR-0434 D7): a flash, repeated flashes, a held tint. Its
 /// <c>color</c> track is required, its <c>opacity</c> is 1 without a track. The element has no anchor; its veil leaves with it.
 /// </summary>
 public sealed class VisualEffectScreenVeilElement : VisualEffectElement

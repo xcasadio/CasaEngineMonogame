@@ -16,7 +16,7 @@ A mesh particle ([ADR-0371](0371-particle-meshes-and-contact-events.md)) takes t
 - `collision.angular_retention`, from 0 to 1 and 1 by default, multiplies the angular velocity at each ground contact. A particle that comes to rest stops turning.
 - These settings are refused outside `Mesh` mode. The rotation of a quad in the plane of the screen does not change.
 - The bounds of an emitter whose models turn or are aligned hold the sphere around each particle that contains its model in every orientation.
-- `.particle` version 8 ([ADR-0406](0406-particles-blend-subtractively.md)), written only when one of its features is used.
+- `.particle` version 8 ([ADR-0438](0438-particles-blend-subtractively.md)), written only when one of its features is used.
 
 ## Consequences
 

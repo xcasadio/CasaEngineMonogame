@@ -20,4 +20,4 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 ## Workflow follow-up
 
 - Recette de l'auteur : démo, éditeur de clés, aperçu.
-- ADR-0405 de `Proposed` à `Accepted`, puis `openspec archive add-entity-transform-track`, après celui de `add-render-group-tint`.
+- ADR-0437 de `Proposed` à `Accepted`, puis `openspec archive add-entity-transform-track`, après celui de `add-render-group-tint`.

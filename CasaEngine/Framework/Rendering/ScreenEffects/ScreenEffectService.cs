@@ -7,7 +7,7 @@ namespace CasaEngine.Framework.Rendering.ScreenEffects;
 /// <summary>
 /// Engine-side screen fade/tint logic: a single colour overlay over the viewport, or over a band of it anchored to an edge
 /// (a wipe), with an optional ramp toward a target colour. Next to that main overlay, it holds any number of independent
-/// <see cref="ScreenVeil"/> (ADR-0398 D6), which none of the members of the overlay changes.
+/// <see cref="ScreenVeil"/> (ADR-0434 D6), which none of the members of the overlay changes.
 /// </summary>
 /// <remarks>
 /// The overlay is deliberately free of any MonoGame type, including <c>Color</c> and <c>Game</c>: this is what
@@ -462,7 +462,7 @@ public sealed class ScreenEffectService
     /// Poses the overlay at <paramref name="progress"/> of the way from a colour and opacity to another, over the whole view and
     /// with no ramp: 0 poses the start, 1 the exact target, and any progress the value <see cref="Update"/> gives a ramp at the
     /// same progress, rounded the same way. The overlay then holds it until the next pose, whatever <see cref="Update"/> is
-    /// given: this is how a clock of its own drives a fade (ADR-0398 D1). Activates the overlay and cancels a ramp in progress.
+    /// given: this is how a clock of its own drives a fade (ADR-0434 D1). Activates the overlay and cancels a ramp in progress.
     /// Allocation free.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="progress"/> is outside 0..1 or NaN.</exception>

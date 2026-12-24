@@ -323,7 +323,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     }
 
     /// <summary>
-    /// Edits the keyed tracks of an <c>AnimateTransform</c> action as a single entry of the history (ADR-0405).
+    /// Edits the keyed tracks of an <c>AnimateTransform</c> action as a single entry of the history (ADR-0437).
     /// <paramref name="change"/> edits a copy of the list and returns the reason it refuses, or null; a refusal writes nothing.
     /// Returns a message when the change is refused.
     /// </summary>

@@ -15,7 +15,7 @@ using Xunit;
 namespace CasaEngine.Tests.Editor.Inspector;
 
 /// <summary>
-/// The « World attachment » category of the inspector of a screen (ADR-0399): each change is one undoable command on the
+/// The « World attachment » category of the inspector of a screen (ADR-0435): each change is one undoable command on the
 /// attachments of the document, and the attachment follows its node when it is renamed or removed.
 /// </summary>
 public sealed class UIScreenInspectorWorldAttachmentTests

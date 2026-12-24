@@ -21,5 +21,5 @@ Mêmes règles, builds et tests ciblés que `add-subtractive-particle-blend`. **
 
 ## Workflow follow-up
 
-- Recette de l'auteur, puis ADR-0407 en `Accepted` par l'auteur ou le coordinateur.
+- Recette de l'auteur, puis ADR-0439 en `Accepted` par l'auteur ou le coordinateur.
 - `openspec archive add-particle-forces` après la fusion.

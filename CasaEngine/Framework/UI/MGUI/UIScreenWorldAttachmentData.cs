@@ -4,7 +4,7 @@ namespace CasaEngine.Framework.UI.MGUI;
 
 /// <summary>
 /// An entry of <c>world_attachments</c>: an element the game can attach to the world with
-/// <see cref="XamlUIScreenBase.AttachToWorld"/>, and how it is placed on its point (ADR-0399).
+/// <see cref="XamlUIScreenBase.AttachToWorld"/>, and how it is placed on its point (ADR-0435).
 /// </summary>
 public sealed class UIScreenWorldAttachmentData
 {

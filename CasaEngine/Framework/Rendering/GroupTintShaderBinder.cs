@@ -6,7 +6,7 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Framework.Rendering;
 
 /// <summary>
-/// Writes the tint of a render group (ADR-0404, <c>GroupTint.fxh</c>) around one draw. A draw without tint writes nothing: the
+/// Writes the tint of a render group (ADR-0436, <c>GroupTint.fxh</c>) around one draw. A draw without tint writes nothing: the
 /// constant of an effect is 0 outside a tinted draw, because <see cref="End"/> sets it back right after, so a tint never leaks
 /// into the next draw of the same effect, whoever makes it.
 /// </summary>

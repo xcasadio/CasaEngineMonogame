@@ -245,7 +245,7 @@ BEGIN_CONSTANTS
     float4 WarpViewProjRowY;
     // Camera occlusion dither (ADR-0394), written by CameraOcclusionShaderBinder at every draw: see CameraOcclusionDither.fxh.
     float4 CameraOcclusionDither;
-    // The tint of the render group (ADR-0404), written by GroupTintShaderBinder around a tinted draw: see GroupTint.fxh.
+    // The tint of the render group (ADR-0436), written by GroupTintShaderBinder around a tinted draw: see GroupTint.fxh.
     float4 GroupTint;
 
     // The texture coordinate transform (ADR-0324), written at every draw: see UvTransform.fxh.
@@ -285,7 +285,7 @@ END_CONSTANTS
 // detail texture modulates the base texture first, as SampleBaseTexture of LitForward.fx does: texture * 2 * detail(texCoord *
 // DetailTiling) on the colour channels, alpha untouched, so a mid-grey detail texel leaves the colour unchanged. It is read only
 // together with a base texture, and the product stays a display colour (the decoding comes after it, never on the detail alone).
-// The vertex colour multiplies the result, then the tint of the render group (ADR-0404) brings the modulation BaseColor * vertexColor
+// The vertex colour multiplies the result, then the tint of the render group (ADR-0436) brings the modulation BaseColor * vertexColor
 // towards its target: texel * lerp(modulation, target, amount), written on the products so that nothing is computed without a tint.
 float4 SamplePbrBaseColor(float2 texCoord, float4 vertexColor)
 {

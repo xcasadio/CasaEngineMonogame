@@ -226,7 +226,7 @@ public static class CutsceneTimelineProjection
                     return PlaceDeclared(action, moveBy.EntityName, start, moveBy.Seconds);
 
                 case AnimateTransformCutsceneActionData animateTransform:
-                    // Its duration is the time of its last key: the bar shows it and the keys change it (ADR-0405).
+                    // Its duration is the time of its last key: the bar shows it and the keys change it (ADR-0437).
                     return PlaceDeclared(action, animateTransform.EntityName, start, (float)animateTransform.DurationSeconds);
 
                 case CameraShakeCutsceneActionData cameraShake:

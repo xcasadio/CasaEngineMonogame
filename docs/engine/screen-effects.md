@@ -1,7 +1,7 @@
 # CasaEngine screen effects: full-screen fade / tint
 
 > **Status:** Implemented
-> **Verified against:** `be9e9e325`; the removal of the frame ramp, the seconds ramp in `double` and the upgrade of the frame actions (ADR-0392) against `5a4351c74`; fades on a game-driven clock and independent veils (ADR-0398) against `6792c1cf8`
+> **Verified against:** `be9e9e325`; the removal of the frame ramp, the seconds ramp in `double` and the upgrade of the frame actions (ADR-0392) against `5a4351c74`; fades on a game-driven clock and independent veils (ADR-0434) against `6792c1cf8`
 > **Verification:** code, build, tests, demo, editor, manual check missing
 > **Summary:** `ScreenEffectService` and `ScreenEffectComponent` draw a full-screen tint, a band anchored to an edge (wipe), or a transition through a greyscale mask, with an optional fade (in seconds, alpha, additive/subtractive blend, below or above the UI, or at an explicit order among the view's screen-space layers), and any number of independent veils (`ScreenVeil`), each over the views of its world; the document covers their use, cutscene and UI actions, the choice between them, and limits.
 > **Code:** `CasaEngine/Framework/Rendering/ScreenEffects/ScreenEffectService.cs`, `CasaEngine/Framework/Rendering/ScreenEffects/ScreenVeil.cs`, `CasaEngine/Framework/Application/Components/ScreenEffectComponent.cs`
@@ -58,7 +58,7 @@ Semantics of the ramp, modelled on `AudioService.FadeVoice`: the target is reach
 
 The ramp counted in calls of `Update` (`StartFadeFrames`, two overloads, ADR-0088), deprecated by [ADR-0341](../decisions/0341-frame-counted-cutscene-and-fade-apis-are-deprecated.md), is removed by [ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md): a ramp is given in seconds. Code written in frames calls `StartFade` with `durationSeconds` = frames / rate, the rate it was written for; the wipe has its own overload in seconds (§2.0). See §5.0.2.
 
-`PoseFade(from…, to…, float progress, blend)` poses the value of a ramp at a normalized progress, without a ramp ([ADR-0398](../decisions/0398-screen-fades-step-on-a-game-driven-clock-and-veils-are-independent.md)): 0 gives `from`, 1 the exact target, and between them the values `Update` gives at the same progress, rounded the same way. It has an overload for the wipe (§2.0) and one for the mask (§2.0.2). The pose activates the overlay, cancels a ramp in progress (`IsFading` stays false) and leaves `Layer` and `SortOrder`; `Update` then changes nothing until the next pose. A progress outside 0..1 or NaN throws `ArgumentOutOfRangeException`. No allocation. It is for a caller with its own clock: a cutscene director on a game-driven clock poses its fades this way (§5.0.3).
+`PoseFade(from…, to…, float progress, blend)` poses the value of a ramp at a normalized progress, without a ramp ([ADR-0434](../decisions/0434-screen-fades-step-on-a-game-driven-clock-and-veils-are-independent.md)): 0 gives `from`, 1 the exact target, and between them the values `Update` gives at the same progress, rounded the same way. It has an overload for the wipe (§2.0) and one for the mask (§2.0.2). The pose activates the overlay, cancels a ramp in progress (`IsFading` stays false) and leaves `Layer` and `SortOrder`; `Update` then changes nothing until the next pose. A progress outside 0..1 or NaN throws `ArgumentOutOfRangeException`. No allocation. It is for a caller with its own clock: a cutscene director on a game-driven clock poses its fades this way (§5.0.3).
 
 ### 2.0 Wipe (`Coverage`, `WipeEdge`)
 
@@ -127,7 +127,7 @@ service.StartFade(0, 0, 0, 255, 0, 0, 0, 255, 0.8f, SpriteBlendMode.AlphaBlend,
 
 ### 2.0.3 Independent veils (`ScreenVeil`)
 
-[ADR-0398](../decisions/0398-screen-fades-step-on-a-game-driven-clock-and-veils-are-independent.md) D6. Next to its main overlay the service holds any number of veils: a flash over a held tint needs two.
+[ADR-0434](../decisions/0434-screen-fades-step-on-a-game-driven-clock-and-veils-are-independent.md) D6. Next to its main overlay the service holds any number of veils: a flash over a held tint needs two.
 
 ```csharp
 ScreenVeil night = game.ScreenEffectComponent.Service.AddVeil(world);
@@ -316,9 +316,9 @@ The `from` of the ramp is the current colour of the service when the instruction
 - On a clock the game advances (ADR-0304), a `Wait` of N / `StepsPerSecond` seconds lasts exactly N steps (`CutsceneDirector.StepsFor`), up to 3 × 10⁶ steps. A version 1 `WaitFrames` that never ends (`int.MaxValue`) becomes a `Wait` of 35 791 394 s; the form that holds a sequence until the game releases it is a `WaitSignal` (ADR-0344).
 - The coroutine instruction `WaitForFrames` and the counter `CutsceneDirector.PlayElapsedFrames` are kept.
 
-### 5.0.3 On a game-driven clock (ADR-0398)
+### 5.0.3 On a game-driven clock (ADR-0434)
 
-[ADR-0398](../decisions/0398-screen-fades-step-on-a-game-driven-clock-and-veils-are-independent.md). A director whose clock the game advances (ADR-0304) plays `FadeScreen` in all its forms: it starts no ramp, and poses the value of each step with `PoseFade` (§2).
+[ADR-0434](../decisions/0434-screen-fades-step-on-a-game-driven-clock-and-veils-are-independent.md). A director whose clock the game advances (ADR-0304) plays `FadeScreen` in all its forms: it starts no ramp, and poses the value of each step with `PoseFade` (§2).
 
 - **Steps.** F is `CutsceneDirector.StepsFor(duration_seconds)`, 0 for a duration of 0. The first step of the action sets `SortOrder` then `Layer` (explicit form) and poses 1 / F of the way; step k poses k / F, step F the exact target, and the next action runs on step F + 1. F = 0 poses the target and the next action runs on the same step.
 - **One step ahead, and `from` is never drawn.** These are the values the director of the world draws. A gesture or an effect key of the same duration, started on the same step, reaches its target one step later. Where a flash must match a character, use a `screen_veil`.

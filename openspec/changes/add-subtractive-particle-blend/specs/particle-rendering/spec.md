@@ -4,7 +4,7 @@
 
 Le moteur SHALL fournir le mélange `Subtractive` pour un émetteur de particules. Chaque canal de couleur de la cible SHALL devenir `cible − couleur × alpha`, où `couleur` est la couleur finale de la particule, intensité HDR comprise ; l'alpha de la cible MUST rester inchangé.
 
-Source : ADR-0406 ; `CasaEngine/Framework/Application/Components/ParticleRendererComponent.cs`
+Source : ADR-0438 ; `CasaEngine/Framework/Application/Components/ParticleRendererComponent.cs`
 
 #### Scenario: Panneau soustractif opaque
 
@@ -20,7 +20,7 @@ Source : ADR-0406 ; `CasaEngine/Framework/Application/Components/ParticleRendere
 
 Un émetteur en mode de rendu `Mesh` SHALL accepter `Subtractive` et retirer la même valeur qu'un panneau de même couleur et de même alpha. `Multiply` SHALL rester refusé dans ce mode.
 
-Source : ADR-0406 ; `CasaEngine/Framework/Particles/Authoring/ParticleEmitterDefinition.cs`
+Source : ADR-0438 ; `CasaEngine/Framework/Particles/Authoring/ParticleEmitterDefinition.cs`
 
 #### Scenario: Panneau et maillage de même couleur
 
@@ -31,7 +31,7 @@ Source : ADR-0406 ; `CasaEngine/Framework/Particles/Authoring/ParticleEmitterDef
 
 Un fichier `.particle` dont un émetteur est `Subtractive` SHALL être écrit en version 8 ; un fichier qui n'utilise aucune nouveauté de la version 8 SHALL garder sa version d'avant. Le chargeur MUST refuser `Subtractive` dans un fichier de version inférieure, avec le chemin de la clé dans le message.
 
-Source : ADR-0406 ; `CasaEngine/Framework/Particles/Serialization/ParticleEffectAssetJsonSerializer.cs`
+Source : ADR-0438 ; `CasaEngine/Framework/Particles/Serialization/ParticleEffectAssetJsonSerializer.cs`
 
 #### Scenario: Fichier existant
 
@@ -47,7 +47,7 @@ Source : ADR-0406 ; `CasaEngine/Framework/Particles/Serialization/ParticleEffect
 
 L'aperçu d'un `.particle` SHALL offrir un choix de fond sombre, moyen ou clair. Ce choix MUST ne pas modifier l'asset ni créer d'entrée d'annulation. La miniature SHALL prendre le fond clair quand un émetteur actif est `Subtractive` ou `Multiply`.
 
-Source : ADR-0406 ; `CasaEngine.Editor/Controls/ParticlePreviewViewport.cs`
+Source : ADR-0438 ; `CasaEngine.Editor/Controls/ParticlePreviewViewport.cs`
 
 #### Scenario: Changer le fond
 

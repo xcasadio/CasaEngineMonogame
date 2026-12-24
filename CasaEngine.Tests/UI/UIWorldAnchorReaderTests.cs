@@ -14,7 +14,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.UI;
 
 /// <summary>
-/// Reads the target of an element attached to the world (ADR-0399) in a real world: the pose it is drawn with, what is only
+/// Reads the target of an element attached to the world (ADR-0435) in a real world: the pose it is drawn with, what is only
 /// not ready yet, and what is lost. Runs in <see cref="ProjectEnvironmentCollection"/>: the asset catalogue is global state.
 /// </summary>
 [Collection(ProjectEnvironmentCollection.Name)]

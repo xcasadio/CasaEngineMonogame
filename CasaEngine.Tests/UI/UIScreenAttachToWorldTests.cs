@@ -16,7 +16,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.UI;
 
 /// <summary>
-/// Elements of a screen attached to the world (ADR-0399), through the steps <see cref="UIRoot"/> runs before it draws, on a
+/// Elements of a screen attached to the world (ADR-0435), through the steps <see cref="UIRoot"/> runs before it draws, on a
 /// headless desktop and in a real world. Runs in <see cref="ProjectEnvironmentCollection"/>: the asset catalogue is global state.
 /// </summary>
 [Collection(ProjectEnvironmentCollection.Name)]

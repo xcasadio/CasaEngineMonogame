@@ -36,7 +36,7 @@ La branche reste en place, intacte. Ce changement réalise la tâche T5.1 de `do
 - **Plusieurs voiles** : `ScreenEffectService` tient, en plus de son voile principal, des voiles indépendants, chacun dessiné dans toutes les vues de son monde et dans aucune autre.
 - **Élément `screen_veil` du `.vfx`** : pistes de couleur et d'opacité, avec mélange, couche et ordre. Une suite d'éclairs ou un voile tenu sont des clés.
 - **Éditeur** : édition, timeline, annulation, enregistrement et aperçu de l'élément.
-- **Démo, documentation et ADR-0398** (`Proposed`).
+- **Démo, documentation et ADR-0434** (`Proposed`).
 
 Aucun changement incompatible : le voile principal, son API et `FadeScreen` gardent leur comportement sur l'horloge du monde.
 
@@ -72,7 +72,7 @@ Aucune : l'exigence « Actions d'écran et de monde » de `cutscene-actions` res
 - **Editor** : `docs/editor/cutscene-editor.md` si l'aperçu y est décrit ; la section de l'éditeur de `docs/engine/visual-effects.md`.
 - **Architecture** : `docs/architecture/backdrop-layers-and-screen-effects.md`.
 - **Tutorials** : aucun ; les pages moteur portent les exemples.
-- **ADR** : ADR-0398, `Proposed`, et l'index. Il complète ADR-0304 P4.
+- **ADR** : ADR-0434, `Proposed`, et l'index. Il complète ADR-0304 P4.
 - **Screenshots** : la démo avec deux voiles sous l'interface.
 - **Examples** : l'éclair de `CutsceneManualClockDemo`, la démo « Screen veils ».
 - **Documentation validation** : `bash Tools/check-docs.sh --strict` ; lignes S18 et S22 de `docs/documentation-coverage.md`.

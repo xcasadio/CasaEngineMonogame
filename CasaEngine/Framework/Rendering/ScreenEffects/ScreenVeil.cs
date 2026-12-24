@@ -7,7 +7,7 @@ using GameWorld = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Framework.Rendering.ScreenEffects;
 
 /// <summary>
-/// A full-view colour veil next to the main overlay of <see cref="ScreenEffectService"/> (ADR-0398 D6): a flash, a held tint.
+/// A full-view colour veil next to the main overlay of <see cref="ScreenEffectService"/> (ADR-0434 D6): a flash, a held tint.
 /// It belongs to a world and covers every view of that world, under any camera, and no other view. Made by
 /// <see cref="ScreenEffectService.AddVeil"/>; its values may change at any time.
 /// </summary>

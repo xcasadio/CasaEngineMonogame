@@ -16,7 +16,7 @@ using Xunit;
 namespace CasaEngine.Tests.Controls;
 
 /// <summary>
-/// The save of a screen writes <c>world_attachments</c> into its <c>.uiscreen</c> (ADR-0399): that key only, and only when the
+/// The save of a screen writes <c>world_attachments</c> into its <c>.uiscreen</c> (ADR-0435): that key only, and only when the
 /// attachments changed. The content of both files is made before the first write.
 /// </summary>
 public sealed class UIScreenSaveWorldAttachmentTests : IDisposable

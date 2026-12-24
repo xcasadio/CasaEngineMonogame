@@ -162,7 +162,7 @@ BEGIN_CONSTANTS
     float4 WarpViewProjRowY;
     // Camera occlusion dither (ADR-0394), written by CameraOcclusionShaderBinder at every draw: see CameraOcclusionDither.fxh.
     float4 CameraOcclusionDither;
-    // The tint of the render group (ADR-0404), written by GroupTintShaderBinder around a tinted draw: see GroupTint.fxh.
+    // The tint of the render group (ADR-0436), written by GroupTintShaderBinder around a tinted draw: see GroupTint.fxh.
     float4 GroupTint;
 
     // The texture coordinate transform (ADR-0324), written at every draw: see UvTransform.fxh.
@@ -195,7 +195,7 @@ END_CONSTANTS
 #include "Lighting.fxh"
 
 
-// The diffuse colour a pixel lighting vertex shader passes, with the tint of the render group (ADR-0404). The pixel shaders multiply
+// The diffuse colour a pixel lighting vertex shader passes, with the tint of the render group (ADR-0436). The pixel shaders multiply
 // the texel by it, so it is the modulation colour of the surface: the vertex colour, or 1 without one. The product is decoded after
 // the tint. The techniques of vertex lighting and without lighting, which no engine material selects, are not tinted.
 float3 TintedVertexDiffuse(float3 vertexColor)

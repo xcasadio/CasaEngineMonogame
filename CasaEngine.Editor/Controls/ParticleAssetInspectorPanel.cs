@@ -962,7 +962,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
 
     private static string GetForcePath(int emitterIndex, int forceIndex) => $"{EmitterPrefix}{emitterIndex}/{ForcesGroup.Id}/force{forceIndex}";
 
-    /// <summary>The forces of an emitter (ADR-0407), in the order the simulation applies them.</summary>
+    /// <summary>The forces of an emitter (ADR-0439), in the order the simulation applies them.</summary>
     private void BuildForces(InspectorNodeBuilder group, ParticleEmitterDefinition emitter, int emitterIndex)
     {
         var forces = emitter.Simulation.Forces;

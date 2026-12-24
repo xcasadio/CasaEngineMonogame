@@ -14,7 +14,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Cutscenes;
 
 /// <summary>
-/// Screen fades on a director the game advances (ADR-0398). The world's director gives the reference: the values it draws
+/// Screen fades on a director the game advances (ADR-0434). The world's director gives the reference: the values it draws
 /// update by update are the values a game-driven director poses step by step.
 /// </summary>
 public sealed class ManualClockScreenFadeTests
@@ -70,7 +70,7 @@ public sealed class ManualClockScreenFadeTests
         Assert.True(ComponentUpdateOrder.ScreenEffects > ComponentUpdateOrder.Audio);
     }
 
-    // ---- A game-driven director (ADR-0398) ----
+    // ---- A game-driven director (ADR-0434) ----
 
     public static TheoryData<int, bool> ShapesForSteps() => FadeShapes();
 
@@ -433,7 +433,7 @@ public sealed class ManualClockScreenFadeTests
         Assert.Equal(CutsceneRuntimeState.Playing, director.GetDebugSnapshot().State);
     }
 
-    // ---- The colour-only form on a game-driven clock (ADR-0398 D1) ----
+    // ---- The colour-only form on a game-driven clock (ADR-0434 D1) ----
 
     [Theory]
     [InlineData(0.5f, 4)]

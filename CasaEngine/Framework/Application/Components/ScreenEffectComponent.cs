@@ -38,7 +38,7 @@ namespace CasaEngine.Framework.Application.Components;
 /// this component as an <see cref="IScreenLayer"/> of the active view instead, at <c>SortOrder ?? ScreenLayerOrder.Veil</c>.
 /// The view then draws the overlay among its screen-space layers, in screen space over the rectangle of the view.
 ///
-/// Veils (ADR-0398 D6): each <see cref="ScreenVeil"/> of the service is drawn in screen space in every view of its world, not
+/// Veils (ADR-0434 D6): each <see cref="ScreenVeil"/> of the service is drawn in screen space in every view of its world, not
 /// only the active one. The veils of a view that share an order share one registered layer, so their order is defined; when
 /// the main overlay is a layer of that view at the same order, it draws them after itself instead.
 /// </remarks>
@@ -308,7 +308,7 @@ public class ScreenEffectComponent : GameComponent, IPostUIOverlay, IScreenLayer
     /// <summary>
     /// The lowest order of the veils of <paramref name="view"/> that are under <see cref="ScreenLayerOrder.Veil"/>, or
     /// <see cref="int.MaxValue"/>. A veil at that order or above does not count: it draws after the overlay whether the overlay is
-    /// a quad of the scene or a layer, so it must not change how the overlay is drawn (ADR-0398 D6).
+    /// a quad of the scene or a layer, so it must not change how the overlay is drawn (ADR-0434 D6).
     /// </summary>
     private int LowestVeilOrderUnderTheOverlay(RenderView view)
     {
@@ -884,7 +884,7 @@ public class ScreenEffectComponent : GameComponent, IPostUIOverlay, IScreenLayer
     }
 
     /// <summary>
-    /// The veils of one view that share an order (ADR-0398 D6): one registration, so that their order does not depend on the view.
+    /// The veils of one view that share an order (ADR-0434 D6): one registration, so that their order does not depend on the view.
     /// Reused from one registration to the next.
     /// </summary>
     private sealed class VeilLayer(ScreenEffectComponent owner) : IScreenLayer, IPostUIOverlay
