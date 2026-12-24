@@ -37,7 +37,7 @@
 - **D3** — **Two formats**, chosen by the caller: readable JSON (debugging) and compact binary
   (shipping).
 - **D4** — Files live in a **per-user folder**: `LocalApplicationData/<ProjectName>/SaveGames`,
-  resolved at the first I/O call. An invalid or default `ProjectName` is a developer error, never
+  resolved at the first I/O call (a session of a host, such as Play in the editor, uses another folder, ADR-0454). An invalid or default `ProjectName` is a developer error, never
   silently sanitized.
   Amended on 2026-11-14 (author's answer "Oui, rends-le public", plan `demos-onboarding`, O3): the
   per-user folder stays the default of `GameSettings.SaveGames`, and `SaveGameService(string folderPath)`

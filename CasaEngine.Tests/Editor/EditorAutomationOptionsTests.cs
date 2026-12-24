@@ -1,3 +1,4 @@
+using CasaEngine.Framework.Application;
 using CasaEngine.Editor;
 using Xunit;
 
@@ -599,4 +600,30 @@ public class EditorAutomationOptionsTests
     {
         Assert.False(CutsceneEditOperation.TryParseSeconds(text, out _));
     }
+
+    [Theory]
+    [InlineData("open-world", GameStartMode.OpenWorld)]
+    [InlineData("full-game", GameStartMode.FullGame)]
+    public void PlaySmokeMode_AsksForTheSmoke_InThatMode(string text, GameStartMode mode)
+    {
+        var options = EditorAutomationOptions.Parse(["--play-smoke-mode", text]);
+
+        Assert.True(options.PlaySmoke);
+        Assert.True(options.HasAutomation);
+        Assert.Equal(mode, options.PlaySmokeMode);
+        Assert.Null(options.UnknownPlaySmokeMode);
+    }
+
+    [Fact]
+    public void PlaySmoke_WithoutMode_IsTheOpenWorld()
+    {
+        var options = EditorAutomationOptions.Parse(["--play-smoke"]);
+
+        Assert.True(options.PlaySmoke);
+        Assert.Equal(GameStartMode.OpenWorld, options.PlaySmokeMode);
+    }
+
+    [Fact]
+    public void PlaySmokeMode_ThatDoesNotExist_IsKeptForTheError()
+        => Assert.Equal("full_game", EditorAutomationOptions.Parse(["--play-smoke-mode", "full_game"]).UnknownPlaySmokeMode);
 }

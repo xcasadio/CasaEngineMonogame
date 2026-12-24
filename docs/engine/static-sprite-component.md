@@ -104,6 +104,15 @@ From the code (`Camera2dComponent`, `SpriteRendererComponent` core `DrawSprite`)
 
 > **Unverified:** that the viewport of the view is the 320x180 `VirtualResolution` when the sample runs at the Launcher (the virtual resolution presenter was not read), and the measure of a sprite sent to (-60, 35) on a capture shown at 960x540 (the capture was not repeated).
 
+## Mirrors and zero size
+
+[ADR-0457](../decisions/0457-mirrored-sprites-are-drawn-two-sided.md), [ADR-0458](../decisions/0458-bodies-and-images-under-a-mirror-or-no-size.md).
+
+* **Mirror.** A negative X or Y scale, of the component or of a parent, shows the picture mirrored about the sprite origin, where its collision body and outline are, a turned sprite under a mirroring parent included. A sprite whose drawn matrix has a negative determinant is drawn without face culling, so it is visible from behind too. A sprite without a mirror seen from behind is not drawn.
+* **Mirror with a negative Z.** An X or Y mirror combined with a negative Z (on the component or a parent) gives a matrix of positive determinant, that of a half turn: the sprite is culled and not seen, as a tile map in the same case. In the `FaceCamera` mode a negative Z changes nothing.
+* **Mirror facing the camera.** `billboard: FaceCamera` keeps the X and Y mirrors and drops the rotations (ADR-0452, [oriented-sprites.md](oriented-sprites.md#facing-the-camera-of-each-view)).
+* **Zero size.** While the local scale is zero on an axis, the sprite builds no collision body; it builds them at the first update where the three axes are not zero. Such a sprite follows its local scale from then on, after a disable or a reload too. A sprite that always had a size keeps the size its bodies were built at; no body is reshaped to zero.
+
 ## Motion and tint
 
 `StartMove(target, speed)`, `StartTint(color, duration)`, `StopMove()`, `StopTint()` and `StopMotionAndTint()` drive the component over time; the cutscene actions call them. `Update` advances them with the received time, without allocation. The rules (constant speed, exact arrival, linear rounded tint, replacement) are in the cutscene doc. Their state is on the component, so they continue if the cutscene that started them stops.

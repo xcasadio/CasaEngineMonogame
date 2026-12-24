@@ -37,6 +37,13 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     // with.
     private readonly List<(float Rotation, Vector3 Scale)> _collisionSizes = new();
 
+    // True while bodies are wanted but the sprite has no size on an axis: Update builds them once it has one.
+    private bool _collisionsAwaitSize;
+
+    // A body built once a sprite of no size has one starts at whatever size it had then. Such a sprite follows its scale from
+    // then on, through the bodies it rebuilds too.
+    private bool _followsScale;
+
     // Motion in progress (C2): straight line to the target at a constant speed, advanced in Update by the received time.
     private bool _isMoving;
     private Vector3 _moveStart;
@@ -379,8 +386,13 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
             PlaceBody(collisionObject, collision2d);
         }
 
+        if (_collisionsAwaitSize && HasSize())
+        {
+            AddCollisions();
+        }
+
         // After the pose: a new shape takes its bounds from it.
-        ResizeTurnedBodies();
+        ResizeBodies();
 
         base.Update(elapsedTime);
     }
@@ -432,22 +444,63 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     /// Queues the sprite on the renderer, placed by the world transform of this component: position, orientation and
     /// scale, parents included (ADR-0151). A sprite sorted by a <see cref="DepthSortable2DComponent"/> goes through its
     /// sort key; any other goes through the z of its transform, then its draw order. In <see cref="SpriteBillboardMode.FaceCamera"/>
-    /// the renderer replaces the rotation by the one of the camera of each view at its flush (ADR-0452).
+    /// the renderer replaces the rotation by the one of the camera of each view at its flush, the mirrors kept (ADR-0452). A
+    /// mirrored sprite is drawn two sided (ADR-0457).
     /// </summary>
     internal void Submit(Rectangle scissorRectangle)
     {
         Matrix worldTransform = WorldMatrixWithScale;
         bool faceCamera = _billboard == SpriteBillboardMode.FaceCamera;
+        bool mirrorX = false;
+        bool mirrorY = false;
+        if (faceCamera)
+        {
+            GetScaleMirrors(out mirrorX, out mirrorY);
+        }
+
+        // As for a tile map (ADR-0440): a negative determinant winds the quad the other way. Facing the camera, the drawn
+        // matrix keeps the X and Y mirrors only: one of them alone winds the quad the other way.
+        _spriteRendererComponent.SubmissionTwoSided = faceCamera ? mirrorX != mirrorY : worldTransform.Determinant() < 0f;
+        try
+        {
+            Queue(in worldTransform, scissorRectangle, faceCamera, mirrorX, mirrorY);
+        }
+        finally
+        {
+            _spriteRendererComponent.SubmissionTwoSided = false;
+        }
+    }
+
+    // The mirrors of the scales that the world matrix composes, axis by axis, rotations aside (ADR-0452). An attachment of
+    // absolute scale ends the chain: nothing above it scales what is under it.
+    private void GetScaleMirrors(out bool mirrorX, out bool mirrorY)
+    {
+        mirrorX = false;
+        mirrorY = false;
+        for (SceneComponent component = this; component != null; component = component.SpatialParent)
+        {
+            var scale = component.LocalScale;
+            mirrorX ^= scale.X < 0f;
+            mirrorY ^= scale.Y < 0f;
+            if (component is BoneAttachmentComponent { AbsoluteScale: true })
+            {
+                break;
+            }
+        }
+    }
+
+    private void Queue(in Matrix worldTransform, Rectangle scissorRectangle, bool faceCamera, bool mirrorX, bool mirrorY)
+    {
         if (_depthSortable2DComponent != null)
         {
             var sortKey = _depthSortable2DComponent.BuildSortKey(Position, Owner.World.CurrentRenderFrame);
             _spriteRendererComponent.DrawSprite(_sprite, in worldTransform, Color, ColorScale, in sortKey, BlendMode, scissorRectangle,
-                drawDebug: true, ScreenTexelSnap ? this : null, faceCamera);
+                drawDebug: true, ScreenTexelSnap ? this : null, faceCamera, mirrorX, mirrorY);
             return;
         }
 
         _spriteRendererComponent.DrawSprite(_sprite, in worldTransform, Color, ColorScale, BlendMode, DrawOrder, Translucent, scissorRectangle,
-            drawDebug: true, ScreenTexelSnap ? this : null, faceCamera);
+            drawDebug: true, ScreenTexelSnap ? this : null, faceCamera, mirrorX, mirrorY);
     }
 
     protected override void OnEnable()
@@ -682,7 +735,8 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     /// Builds the collision bodies of the sprite data and inserts them in the physics world. Does nothing without sprite
     /// data or physics world (before the entry, after a <see cref="Detach"/>), while the component is not active in its world
     /// (ADR-0257: <see cref="OnEnable"/> builds them, <see cref="OnDisable"/> removes them), or when the bodies already exist
-    /// (ADR-0250: never a second set).
+    /// (ADR-0250: never a second set). A sprite whose local scale is zero on an axis gets them at the first
+    /// <see cref="Update"/> where it is not (ADR-0457).
     /// </summary>
     private void AddCollisions()
     {
@@ -691,9 +745,17 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
             return;
         }
 
+        // A shape cannot take a zero scale.
+        _collisionsAwaitSize = !HasSize();
+        if (_collisionsAwaitSize)
+        {
+            _followsScale = true;
+            return;
+        }
+
         foreach (var collisionShape in _spriteData.CollisionShapes)
         {
-            var bodyScale = GetBodyScale(collisionShape);
+            var measured = TryGetBodyScale(collisionShape, out var bodyScale);
             var collisionObject = SpriteCollisionHelper.CreateCollisionBody(collisionShape, bodyScale,
                 WorldMatrixNoScale, _physicsWorldContext, this);
             if (collisionObject != null)
@@ -701,50 +763,61 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
                 PlaceBody(collisionObject, collisionShape);
                 _physicsWorldContext.AddCollisionObject(collisionObject);
                 _collisionObjects.Add(new(collisionShape, collisionObject));
-                _collisionSizes.Add((collisionShape.Rotation, bodyScale));
+                // A turned box that cannot be measured keeps an angle no volume has, so that it is resized once it can.
+                _collisionSizes.Add((measured ? collisionShape.Rotation : float.NaN, bodyScale));
             }
         }
     }
 
     // A box is symmetric: a mirrored sprite needs the size of its scale, not its sign. A volume with a rotation of its own
-    // takes that size along its turned axes.
-    private Vector3 GetBodyScale(Collision2d collision2d)
+    // takes that size along its turned axes; false when a flat axis of the drawn matrix leaves them unknown.
+    private bool TryGetBodyScale(Collision2d collision2d, out Vector3 bodyScale)
     {
         var scale = LocalScale;
+        bodyScale = new Vector3(MathF.Abs(scale.X), MathF.Abs(scale.Y), MathF.Abs(scale.Z));
         if (collision2d.Rotation != 0f && collision2d.Shape is ShapeRectangle)
         {
             var drawnWorld = WorldMatrixWithScale;
-            if (SpriteCollisionHelper.TryGetTurnedBox(in drawnWorld, scale, collision2d.Rotation, out _, out var turnedScale))
+            if (!SpriteCollisionHelper.TryGetTurnedBox(in drawnWorld, scale, collision2d.Rotation, out _, out var turnedScale))
             {
-                return turnedScale;
+                return false;
             }
+
+            bodyScale = turnedScale;
         }
 
-        return new Vector3(MathF.Abs(scale.X), MathF.Abs(scale.Y), MathF.Abs(scale.Z));
+        return true;
     }
 
     // A size under this is zero: a quarter turn leaves a rounding residue where the scale of an axis is zero.
     private const float NullBodyScale = 1e-6f;
 
+    private bool HasSize()
+    {
+        var scale = LocalScale;
+        return MathF.Abs(scale.X) > NullBodyScale && MathF.Abs(scale.Y) > NullBodyScale && MathF.Abs(scale.Z) > NullBodyScale;
+    }
+
     // The place of a body follows its volume at every update, its size is fixed by its shape. Under an uneven scale a new
-    // angle changes the size: the body takes another shape and stays in the simulation, so its contacts go on.
-    private void ResizeTurnedBodies()
+    // angle changes the size: the body takes another shape and stays in the simulation, so its contacts go on. So does a
+    // body built late when the scale changes. Nothing is reshaped, nor allocated, while the size stays.
+    private void ResizeBodies()
     {
         for (var i = 0; i < _collisionObjects.Count; i++)
         {
             var (collision2d, collisionObject) = _collisionObjects[i];
             var (rotation, builtScale) = _collisionSizes[i];
-            if (collision2d.Rotation == rotation)
+            if (!_followsScale && collision2d.Rotation == rotation)
             {
                 continue;
             }
 
             // Compared with the shape, not with the last angle: small steps do not add up.
-            var scale = GetBodyScale(collision2d);
+            var measured = TryGetBodyScale(collision2d, out var scale);
 
             // No size on an axis, under a zero scale: a shape cannot take it. The angle stays unrecorded, so the body is
             // resized once the scale is back, even if the angle no longer changes.
-            if (scale.X <= NullBodyScale || scale.Y <= NullBodyScale || scale.Z <= NullBodyScale)
+            if (!measured || scale.X <= NullBodyScale || scale.Y <= NullBodyScale || scale.Z <= NullBodyScale)
             {
                 continue;
             }
@@ -764,7 +837,10 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     private void PlaceBody(PhysicsBody collisionObject, Collision2d collision2d)
     {
         var drawnWorld = WorldMatrixWithScale;
-        SpriteCollisionHelper.UpdateBodyTransformation(in drawnWorld, Orientation,
+        var orientation = SpriteCollisionHelper.TryGetMirroredParentOrientation(this, in drawnWorld, 1f, 1f, out var mirrored)
+            ? Quaternion.CreateFromRotationMatrix(mirrored)
+            : Orientation;
+        SpriteCollisionHelper.UpdateBodyTransformation(in drawnWorld, orientation,
             collisionObject, collision2d, _spriteData.Origin);
     }
 
@@ -774,6 +850,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     /// </summary>
     public void RemoveCollisions()
     {
+        _collisionsAwaitSize = false;
         if (_collisionObjects.Count == 0)
         {
             return;

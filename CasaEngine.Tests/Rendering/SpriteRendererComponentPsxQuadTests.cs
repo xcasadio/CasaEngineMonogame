@@ -33,6 +33,48 @@ public class SpriteRendererComponentPsxQuadTests
     private static readonly Vector2 Center = new(21.5f, 11f);
 
     [Fact]
+    public void Bounds_OfAWindowWithoutAColumnOrARow_AreItsFirstTexel()
+    {
+        var bounds = SpriteRendererComponent.ComputePsxQuadTexelBounds(new Rectangle(8, 9, 0, 0),
+            new Vector3(0f, 10f, 0f), new Vector3(10f, 10f, 0f), new Vector3(0f, 0f, 0f));
+
+        Assert.Equal(new Vector4(8f, 9f, 8f, 9f), bounds);
+    }
+
+    [Fact]
+    public void QueuingQuadsAndReadingTheirTexelRules_AllocatesNothing_OnceThePoolIsFilled()
+    {
+        var component = CreateComponent();
+        var texture = CreateTexture();
+        var key = Key(1);
+        var clear = (Action)Delegate.CreateDelegate(typeof(Action), component,
+            typeof(SpriteRendererComponent).GetMethod("Clear", BindingFlags.Instance | BindingFlags.NonPublic)!);
+        void Frame()
+        {
+            component.DrawPsxQuad(texture, Window, Tl, Tr, Bl, Br, QuadColor, 5f, in key, SpritePsxSemiTransparency.Mode1, Rectangle.Empty);
+            var topLeft = new Vector3(0f, 6f, 0f);
+            var topRight = new Vector3(8f, 6f, 0f);
+            var bottomLeft = new Vector3(0f, 0f, 0f);
+            SpriteRendererComponent.ComputePsxQuadTexelBounds(Window, topLeft, topRight, bottomLeft);
+            SpriteRendererComponent.TryComputeUprightPsxQuad(Window, topLeft, topRight, bottomLeft, new Vector3(8f, 0f, 0f), out _, out _, out _);
+            clear();
+        }
+
+        for (var i = 0; i < 100; i++)
+        {
+            Frame();
+        }
+
+        var before = AllocationWindow.Start();
+        for (var i = 0; i < 100; i++)
+        {
+            Frame();
+        }
+
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+
+    [Fact]
     public void Corners_AreWrittenInTheSlotsTrBrBlTl_AsOffsetsFromTheirCentre()
     {
         var component = CreateComponent();

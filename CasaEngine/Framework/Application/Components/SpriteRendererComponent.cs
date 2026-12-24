@@ -95,7 +95,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         public bool MaskInvert;
 
         // ADR-0452: an entry drawn facing the camera of the view. At the flush its drawn matrix is QuadMatrix times the scale
-        // (the lengths of the axes of its world transform), the world rotation of the camera of the view and the translation of
+        // (the lengths of the axes of its world transform, negated on X or Y for a mirror), the world rotation of the camera of the view and the translation of
         // its world transform; WorldMatrix keeps the plain product for the sort key and the debug drawing. Assigned on every
         // entry, like DrawOrder.
         public bool FaceCamera;
@@ -672,10 +672,11 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
     }
 
     /// <summary>
-    /// Set by a tile map around its own draw when its tiles wind the other way (mirrored on one axis, or painted into its
-    /// offscreen surface from behind): what it submits meanwhile, queued or in static batches, is not culled.
+    /// Set by a component around its own draw when its quads wind the other way (a mirrored tile map or sprite, or a tile
+    /// map painted into its offscreen surface from behind): what it submits meanwhile, queued or in static batches, is not
+    /// culled.
     /// </summary>
-    internal bool TileSubmissionTwoSided { get; set; }
+    internal bool SubmissionTwoSided { get; set; }
 
     public bool DrawStaticBatch(
         Texture2D texture,
@@ -708,7 +709,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         try
         {
             graphicsDevice.DepthStencilState = _depthStencilState;
-            graphicsDevice.RasterizerState = TileSubmissionTwoSided ? RasterizerState.CullNone : RasterizerState.CullCounterClockwise;
+            graphicsDevice.RasterizerState = SubmissionTwoSided ? RasterizerState.CullNone : RasterizerState.CullCounterClockwise;
             graphicsDevice.BlendState = _blendState;
             graphicsDevice.SamplerStates[0] = SamplerState.PointClamp;
             graphicsDevice.SetVertexBuffer(vertexBuffer);
@@ -1030,8 +1031,8 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
     /// scaled, mirrored, sheared or arbitrary quad is drawn as the PS1 draws it. <paramref name="sourceInTexture"/> is the raw
     /// texture window of the PS1 data in texels (<c>u, v, w, h</c>): the texture coordinates are its corners, never flipped (the
     /// mirror is in the corners), and a mirrored axis names its window one texel back, as the producer gives it. The quad is
-    /// drawn with the screen-resolution rule of ADR-0068 (exact at factor 1, one texel per PS1 pixel for a 1:1 quad at any
-    /// factor); the mode queues two entries of the same key on two disjoint raw-alpha windows (ADR-0051), like a sprite.
+    /// drawn with the screen-resolution rule of ADR-0068 (exact at factor 1), and an upright one with the texel of each PS1 pixel
+    /// at any factor (ADR-0455); the mode queues two entries of the same key on two disjoint raw-alpha windows (ADR-0051), like a sprite.
     /// </summary>
     public void DrawPsxQuad(Texture2D texture, Rectangle sourceInTexture, Vector2 topLeft, Vector2 topRight, Vector2 bottomLeft,
         Vector2 bottomRight, Color color, float z, in RenderSortKey2D sortKey, SpritePsxSemiTransparency psxSemiTransparency,
@@ -1280,10 +1281,59 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         effect.Parameters["Scale"].SetValue(projection.M11 * viewport.Width * 0.5f);
     }
 
+    /// <summary>
+    /// The first and last texel a free quad may show (ADR-0455): the columns and rows of its window, the raw window of a mirrored
+    /// axis starting one texel before its image (ADR-0068). An axis is mirrored when its first corner is to the right of, or
+    /// below, its last one (world units, y up).
+    /// </summary>
+    internal static Vector4 ComputePsxQuadTexelBounds(Rectangle window, Vector3 topLeft, Vector3 topRight, Vector3 bottomLeft)
+    {
+        int left = window.Left + (topLeft.X > topRight.X ? 1 : 0);
+        int top = window.Top + (topLeft.Y < bottomLeft.Y ? 1 : 0);
+        // A window without a column or a row keeps its first one, the texel the PS1 reads.
+        return new Vector4(left, top, left + Math.Max(window.Width - 1, 0), top + Math.Max(window.Height - 1, 0));
+    }
+
+    /// <summary>
+    /// The texel rule of an upright quad (ADR-0455), one whose edges are parallel to the axes: its left and top edges, the texel
+    /// coordinate there, and its change for one world unit to the right (x, y) and down (z, w). False for any other quad.
+    /// </summary>
+    internal static bool TryComputeUprightPsxQuad(Rectangle window, Vector3 topLeft, Vector3 topRight, Vector3 bottomLeft,
+        Vector3 bottomRight, out Vector2 origin, out Vector2 texel, out Vector4 step)
+    {
+        var across = new Vector2(topRight.X - topLeft.X, topRight.Y - topLeft.Y);
+        var down = new Vector2(bottomLeft.X - topLeft.X, bottomLeft.Y - topLeft.Y);
+        bool parallelogram = topRight.X + bottomLeft.X == topLeft.X + bottomRight.X && topRight.Y + bottomLeft.Y == topLeft.Y + bottomRight.Y;
+        bool upright = (across.Y == 0f && down.X == 0f) || (across.X == 0f && down.Y == 0f);
+        origin = default;
+        texel = default;
+        step = default;
+        if (!parallelogram || !upright || across == Vector2.Zero || down == Vector2.Zero)
+        {
+            return false;
+        }
+
+        Vector2 u = across * (window.Width / across.LengthSquared());
+        Vector2 v = down * (window.Height / down.LengthSquared());
+        origin = new Vector2(Math.Min(topLeft.X, bottomRight.X), Math.Max(topLeft.Y, bottomRight.Y));
+        var fromTopLeft = new Vector2(origin.X - topLeft.X, origin.Y - topLeft.Y);
+        texel = new Vector2(window.X + PsxQuadTexelShift + Vector2.Dot(u, fromTopLeft), window.Y + PsxQuadTexelShift + Vector2.Dot(v, fromTopLeft));
+        step = new Vector4(u.X, v.X, -u.Y, -v.Y);
+        return true;
+    }
+
     private static void DrawPsxQuadEntry(Effect effect, in SpriteDisplayData entry, in Matrix world, int index, GraphicsDevice graphicsDevice)
     {
         effect.Parameters["Texture"].SetValue(entry.Texture);
         effect.Parameters["TextureSize"].SetValue(new Vector2(entry.Texture.Width, entry.Texture.Height));
+        effect.Parameters["TexelBounds"].SetValue(ComputePsxQuadTexelBounds(entry.SourceInTexture,
+            entry.BottomLeft.Position, entry.TopLeft.Position, entry.BottomRight.Position));
+        bool upright = TryComputeUprightPsxQuad(entry.SourceInTexture, entry.BottomLeft.Position, entry.TopLeft.Position,
+            entry.BottomRight.Position, entry.TopRight.Position, out Vector2 origin, out Vector2 texel, out Vector4 step);
+        effect.Parameters["Upright"].SetValue(upright ? 1f : 0f);
+        effect.Parameters["UprightOrigin"].SetValue(origin);
+        effect.Parameters["UprightTexel"].SetValue(texel);
+        effect.Parameters["UprightStep"].SetValue(step);
         effect.Parameters["Color"].SetValue(entry.Color.ToVector4());
         effect.Parameters["World"].SetValue(world);
         effect.Parameters["AlphaWindow"].SetValue(new Vector2(entry.AlphaMin, entry.AlphaMax));
@@ -1600,16 +1650,20 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
     /// <summary>
     /// The overload above, drawn facing the camera of each view (ADR-0452) when <paramref name="faceCamera"/> is true: at the
     /// flush the rotation of <paramref name="worldTransform"/> is replaced by the world rotation of the camera of the view; its
-    /// translation and the lengths of its axes are kept.
+    /// translation and the lengths of its axes are kept. A matrix does not say which axis a mirror was given on:
+    /// <paramref name="faceCameraMirrorX"/> and <paramref name="faceCameraMirrorY"/> say it, and the caller sets
+    /// <see cref="SubmissionTwoSided"/> when only one of them is true.
     /// </summary>
     internal void DrawSprite(Sprite sprite, in Matrix worldTransform, Color color, float colorScale, SpriteBlendMode blendMode,
-        int drawOrder, bool translucent, Rectangle scissorRectangle, bool drawDebug, object screenTexelOwner, bool faceCamera)
+        int drawOrder, bool translucent, Rectangle scissorRectangle, bool drawDebug, object screenTexelOwner, bool faceCamera,
+        bool faceCameraMirrorX = false, bool faceCameraMirrorY = false)
     {
         ValidateColorScale(colorScale);
         DrawSprite(sprite.Texture.Resource, sprite.SpriteData.PositionInTexture, sprite.SpriteData.Origin, Vector2.Zero, 0f, Vector2.One,
             color, 0f, SpriteEffects.None, scissorRectangle, drawDebug, hasSortKey: false, RenderSortKey2D.Default,
             hasWorldTransform: true, in worldTransform, blendMode: blendMode, drawOrder: drawOrder, translucent: translucent,
-            colorScale: colorScale, screenTexelOwner: screenTexelOwner, faceCamera: faceCamera);
+            colorScale: colorScale, screenTexelOwner: screenTexelOwner, faceCamera: faceCamera,
+            faceCameraMirrorX: faceCameraMirrorX, faceCameraMirrorY: faceCameraMirrorY);
 
         if (drawDebug && IsDrawCollisionsEnabled)
         {
@@ -1649,13 +1703,14 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
 
     /// <summary>The overload above, drawn facing the camera of each view (ADR-0452) when <paramref name="faceCamera"/> is true.</summary>
     internal void DrawSprite(Sprite sprite, in Matrix worldTransform, Color color, float colorScale, in RenderSortKey2D sortKey,
-        SpriteBlendMode blendMode, Rectangle scissorRectangle, bool drawDebug, object screenTexelOwner, bool faceCamera)
+        SpriteBlendMode blendMode, Rectangle scissorRectangle, bool drawDebug, object screenTexelOwner, bool faceCamera,
+        bool faceCameraMirrorX = false, bool faceCameraMirrorY = false)
     {
         ValidateColorScale(colorScale);
         DrawSprite(sprite.Texture.Resource, sprite.SpriteData.PositionInTexture, sprite.SpriteData.Origin, Vector2.Zero, 0f, Vector2.One,
             color, 0f, SpriteEffects.None, scissorRectangle, drawDebug, hasSortKey: true, in sortKey,
             hasWorldTransform: true, in worldTransform, blendMode: blendMode, colorScale: colorScale, screenTexelOwner: screenTexelOwner,
-            faceCamera: faceCamera);
+            faceCamera: faceCamera, faceCameraMirrorX: faceCameraMirrorX, faceCameraMirrorY: faceCameraMirrorY);
 
         if (drawDebug && IsDrawCollisionsEnabled)
         {
@@ -1750,7 +1805,8 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         Vector2 scale, Color color, float z, SpriteEffects effects, Rectangle scissorRectangle, bool drawDebug, bool hasSortKey, in RenderSortKey2D sortKey,
         bool hasWorldTransform = false, in Matrix worldTransform = default, SpriteBlendMode blendMode = SpriteBlendMode.Opaque, bool ignoresDepth = false,
         float alphaMin = NeutralAlphaMin, float alphaMax = NeutralAlphaMax, int drawOrder = 0, bool translucent = false,
-        float colorScale = 1f, object screenTexelOwner = null, bool faceCamera = false)
+        float colorScale = 1f, object screenTexelOwner = null, bool faceCamera = false,
+        bool faceCameraMirrorX = false, bool faceCameraMirrorY = false)
     {
         if (texture2d == null)
         {
@@ -1803,7 +1859,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
             spriteDisplayData.IgnoresDepth = ignoresDepth;
         spriteDisplayData.AlphaMin = alphaMin;
         spriteDisplayData.AlphaMax = alphaMax;
-        spriteDisplayData.NoCull = TileSubmissionTwoSided;
+        spriteDisplayData.NoCull = SubmissionTwoSided;
         spriteDisplayData.PsxQuad = false;
         spriteDisplayData.DrawOrder = drawOrder;
         spriteDisplayData.Translucent = translucent;
@@ -1812,7 +1868,14 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         spriteDisplayData.TransitionMask = null;
         spriteDisplayData.SourceInTexture = sourceInTexture;
         spriteDisplayData.FaceCamera = faceCamera && hasWorldTransform;
-        spriteDisplayData.FaceCameraScale = spriteDisplayData.FaceCamera ? GetAxisScale3(in worldTransform) : Vector3.One;
+        var faceCameraScale = spriteDisplayData.FaceCamera ? GetAxisScale3(in worldTransform) : Vector3.One;
+        if (spriteDisplayData.FaceCamera)
+        {
+            faceCameraScale.X = faceCameraMirrorX ? -faceCameraScale.X : faceCameraScale.X;
+            faceCameraScale.Y = faceCameraMirrorY ? -faceCameraScale.Y : faceCameraScale.Y;
+        }
+
+        spriteDisplayData.FaceCameraScale = faceCameraScale;
         spriteDisplayData.FaceCameraPosition = spriteDisplayData.FaceCamera ? worldTransform.Translation : Vector3.Zero;
         spriteDisplayData.Submission = _spriteDatas.Count;
         _spriteDatas.Add(spriteDisplayData);

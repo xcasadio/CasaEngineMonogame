@@ -458,17 +458,26 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
 
         var position = Position;
         var scale = Scale;
-        if (DrawOrder != 0)
+        // A scale negative on one axis reverses the winding of the quad (ADR-0457).
+        _spriteRendererComponent.SubmissionTwoSided = scale.X * scale.Y < 0f;
+        try
         {
+            if (DrawOrder != 0)
+            {
+                _spriteRendererComponent.DrawSprite(texture, texture.Bounds, new Point(texture.Width / 2, texture.Height / 2),
+                    new Vector2(position.X, position.Y), 0.0f, new Vector2(scale.X, scale.Y), Color, position.Z,
+                    SpriteEffects.None, ignoresDepth: true, DrawOrder);
+                return;
+            }
+
             _spriteRendererComponent.DrawSprite(texture, texture.Bounds, new Point(texture.Width / 2, texture.Height / 2),
                 new Vector2(position.X, position.Y), 0.0f, new Vector2(scale.X, scale.Y), Color, position.Z,
-                SpriteEffects.None, ignoresDepth: true, DrawOrder);
-            return;
+                SpriteEffects.None, ignoresDepth: true);
         }
-
-        _spriteRendererComponent.DrawSprite(texture, texture.Bounds, new Point(texture.Width / 2, texture.Height / 2),
-            new Vector2(position.X, position.Y), 0.0f, new Vector2(scale.X, scale.Y), Color, position.Z,
-            SpriteEffects.None, ignoresDepth: true);
+        finally
+        {
+            _spriteRendererComponent.SubmissionTwoSided = false;
+        }
     }
 
     public override BoundingBox GetBoundingBox()

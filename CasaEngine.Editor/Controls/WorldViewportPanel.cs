@@ -20,6 +20,7 @@ using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Application.Components.DebugTools;
 using CasaEngine.Framework.Input;
+using CasaEngine.EditorServices.PlayMode;
 using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Environment;
@@ -55,6 +56,9 @@ public class WorldViewportPanel : IDisposable
     public event Action PlayRequested;
     public event Action StopRequested;
     public event Action PauseToggleRequested;
+
+    /// <summary>The author chose another play mode or other arguments in the toolbar.</summary>
+    internal event Action<EditorPlayOptions> PlayOptionsChanged;
 
     public bool EnablePreviewSelection { get; set; }
 
@@ -325,6 +329,9 @@ public class WorldViewportPanel : IDisposable
     private MGToggleButton _view2dToggleButton;
     private MGToggleButton _playToggleButton;
     private MGToggleButton _pauseToggleButton;
+    private MGComboBox<string> _playModeComboBox;
+    private MGTextBox _playArgumentsBox;
+    private EditorPlayOptions _playOptions = EditorPlayOptions.Default;
     private MGBorder _playModeBorder;
     private readonly EditorViewportCameraController _cameraController = new();
 
@@ -340,7 +347,6 @@ public class WorldViewportPanel : IDisposable
     private readonly Action<EditorPreferences> _applyPreferencesAction;
     private EditorViewportCameraState? _savedPrimaryWorldCameraState;
     private EditorViewportCameraState? _savedPlayModeCameraState;
-    private CameraComponent _playModeCamera;
     private bool _isPlayModeActive;
     private BoundingBox? _front2dFocusedBounds;
     private float _front2dPixelsPerWorldUnit;
@@ -710,14 +716,8 @@ public class WorldViewportPanel : IDisposable
 
         if (_isPlayModeActive)
         {
-            // The game camera drives the view during play; the editor camera,
+            // The view keeps the camera of the play world, or the one the game chose since; the editor camera,
             // gizmo and camera controller stay out of the way until Stop.
-            if (_playModeCamera != null && _renderView != null
-                && !ReferenceEquals(_renderView.Camera, _playModeCamera))
-            {
-                _renderView.Camera = _playModeCamera;
-            }
-
             _gizmoController.Deactivate();
             RefreshTextureBinding();
             return;
@@ -767,13 +767,28 @@ public class WorldViewportPanel : IDisposable
     /// <summary>True while a play-in-editor session drives this viewport.</summary>
     public bool IsPlayModeActive => _isPlayModeActive;
 
+    /// <summary>The view that shows the world, or the game during a play session; null before the content is created.</summary>
+    internal RenderView MainView => _renderView;
+
+    /// <summary>The rectangle of the view in the window of the editor; empty while the panel is not shown.</summary>
+    internal Rectangle MainViewScreenBounds => GetViewportScreenBounds();
+
+    /// <summary>Makes the view, its gizmo and its selection follow <paramref name="world"/>, which is loaded.</summary>
+    internal void ShowPlayWorld(World world)
+    {
+        if (_renderView != null)
+        {
+            ShowWorld(world);
+        }
+    }
+
     /// <summary>The render target the viewport draws into, for the remote viewport capture (ADR-0092); null before the first view.</summary>
     internal Microsoft.Xna.Framework.Graphics.RenderTarget2D ViewportRenderTarget => _surface?.RenderTarget;
 
     /// <summary>
     /// Enters play mode: the editor camera state is saved, the player is routed to this
-    /// view and the gizmo is deactivated. The game camera is bound later, once the play
-    /// world finished loading (<see cref="BindPlayWorldCamera"/>).
+    /// view and the gizmo is deactivated. The host of the game binds the view to each world
+    /// of the session (<see cref="ShowPlayWorld"/>).
     /// </summary>
     public void EnterPlayMode()
     {
@@ -786,7 +801,6 @@ public class WorldViewportPanel : IDisposable
         StopCameraPilot();
 
         _isPlayModeActive = true;
-        _playModeCamera = null;
         _savedPlayModeCameraState = _cameraController.CaptureState();
         _gizmoController.Deactivate();
         SetPlayModeBorderVisible(true);
@@ -800,43 +814,6 @@ public class WorldViewportPanel : IDisposable
         }
     }
 
-    /// <summary>
-    /// Binds the play world camera to the view: first CameraComponent found in the world
-    /// entities (same rule as the runtime view bootstrapper), or a default camera.
-    /// Call it once the play world finished loading.
-    /// </summary>
-    public void BindPlayWorldCamera()
-    {
-        if (!_isPlayModeActive || _renderView == null)
-        {
-            return;
-        }
-
-        var world = _editorRuntime.GameManager.CurrentWorld;
-        if (world == null)
-        {
-            return;
-        }
-
-        CameraComponent gameCamera = null;
-        var entities = world.Entities;
-        for (int i = 0; i < entities.Count; i++)
-        {
-            gameCamera = entities[i].GetComponent<CameraComponent>();
-            if (gameCamera != null)
-            {
-                break;
-            }
-        }
-
-        gameCamera ??= world.CreateDefaultCamera();
-
-        _playModeCamera = gameCamera;
-        _renderView.Camera = gameCamera;
-        gameCamera.OnScreenResized(_rtWidth, _rtHeight);
-        _renderView.Invalidate();
-    }
-
     /// <summary>Leaves play mode and restores the editor camera exactly as saved.</summary>
     public void ExitPlayMode()
     {
@@ -846,8 +823,10 @@ public class WorldViewportPanel : IDisposable
         }
 
         _isPlayModeActive = false;
-        _playModeCamera = null;
         SetPlayModeBorderVisible(false);
+
+        // Now, and not at the next draw: the view must not keep the cleared world of the game.
+        SynchronizeRenderViewWorld();
 
         // Notice A4: the camera controller did not run during play; a button still held must not jump the camera.
         _cameraController.ResetInput();
@@ -1763,6 +1742,12 @@ public class WorldViewportPanel : IDisposable
         ApplySurfaceSize();
         _camera?.OnScreenResized(width, height);
         _camera2d?.OnScreenResized(width, height);
+        if (_isPlayModeActive)
+        {
+            // The cameras of the game follow the size of the view, as they follow the window with the launcher.
+            _renderView?.World?.OnScreenResized(width, height);
+        }
+
         if (UseFront2dCamera)
         {
             ApplyFront2dFocus();
@@ -2516,6 +2501,28 @@ public class WorldViewportPanel : IDisposable
         toolbar.TryAddChild(_playToggleButton);
         toolbar.TryAddChild(_pauseToggleButton);
 
+        _playModeComboBox = new MGComboBox<string>(_window)
+        {
+            MinWidth = 100,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        _playModeComboBox.SetItemsSource(new[] { OpenWorldLabel, FullGameLabel });
+        _playModeComboBox.SelectedItemChanged += OnPlayOptionsEdited;
+        AttachToolbarToolTip(_playModeComboBox, "What Play starts: the open world, or the game from its first world");
+        toolbar.TryAddChild(_playModeComboBox);
+
+        _playArgumentsBox = new MGTextBox(_window, CharacterLimit: 1024)
+        {
+            PlaceholderText = "Arguments",
+            MinWidth = 90,
+            MaxWidth = 160,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        _playArgumentsBox.TextChanged += OnPlayOptionsEdited;
+        AttachToolbarToolTip(_playArgumentsBox, "The launch arguments the game receives; quotes keep spaces");
+        toolbar.TryAddChild(_playArgumentsBox);
+        SetPlayOptions(_playOptions);
+
         var surface = new MGBorder(
             _window,
             new Thickness(0, 0, 0, 1),
@@ -2525,6 +2532,48 @@ public class WorldViewportPanel : IDisposable
         };
         surface.SetContent(toolbar);
         return surface;
+    }
+
+    /// <summary>The text box of the launch arguments, or null without the toolbar.</summary>
+    internal MGElement PlayArgumentsBox => _playArgumentsBox;
+
+    private const string OpenWorldLabel = "Open world";
+    private const string FullGameLabel = "Full game";
+
+    /// <summary>Shows the play options of the project, without telling the editor they changed.</summary>
+    internal void SetPlayOptions(EditorPlayOptions options)
+    {
+        _playOptions = options;
+        if (_playModeComboBox == null)
+        {
+            return;
+        }
+
+        _suspendToolbarCallbacks = true;
+        try
+        {
+            _playModeComboBox.SelectedItem = options.Mode == GameStartMode.FullGame ? FullGameLabel : OpenWorldLabel;
+            _playArgumentsBox.Text = EditorPlayOptionsStore.JoinArguments(options.LaunchArguments);
+        }
+        finally
+        {
+            _suspendToolbarCallbacks = false;
+        }
+    }
+
+    private void OnPlayOptionsEdited(object sender, EventArgs e)
+    {
+        if (_suspendToolbarCallbacks)
+        {
+            return;
+        }
+
+        _playOptions = new EditorPlayOptions
+        {
+            Mode = _playModeComboBox.SelectedItem == FullGameLabel ? GameStartMode.FullGame : GameStartMode.OpenWorld,
+            LaunchArguments = EditorPlayOptionsStore.SplitArguments(_playArgumentsBox.Text),
+        };
+        PlayOptionsChanged?.Invoke(_playOptions);
     }
 
     private MGToggleButton CreateGizmoToggleButton(Texture2D icon, string fallbackLabel, Action<bool> onToggled)
@@ -2601,6 +2650,8 @@ public class WorldViewportPanel : IDisposable
         {
             _playToggleButton.IsChecked = isSessionActive;
             _pauseToggleButton.IsChecked = isPaused;
+            _playModeComboBox.IsEnabled = !isSessionActive;
+            _playArgumentsBox.IsEnabled = !isSessionActive;
         }
         finally
         {
@@ -2730,16 +2781,27 @@ public class WorldViewportPanel : IDisposable
 
         SynchronizeHiddenEntitiesState();
 
+        if (_isPlayModeActive)
+        {
+            // The game chooses its world; its host shows it (ShowPlayWorld).
+            return;
+        }
+
         var desiredWorld = _renderWorldOverride ?? _editorRuntime.GameManager.CurrentWorld ?? _fallbackWorld ?? CreateFallbackWorld();
 
         if (desiredWorld.Game == null)
         {
-            // A pending world swap (play session start/stop) has not gone through
+            // A pending world swap (a world opened in the editor) has not gone through
             // LoadContent yet: keep rendering the previous world for this frame,
             // initializing cameras against an unloaded world would crash.
             return;
         }
 
+        ShowWorld(desiredWorld);
+    }
+
+    private void ShowWorld(World desiredWorld)
+    {
         SynchronizeUpAxis(desiredWorld);
         AttachWorld(desiredWorld);
         if (ReferenceEquals(_renderView.World, desiredWorld))
@@ -2957,7 +3019,8 @@ public class WorldViewportPanel : IDisposable
             Ensure2dCameraCreated();
         }
 
-        if (_renderView != null)
+        // During play the camera of the view belongs to the game; Stop binds the camera of the new mode.
+        if (_renderView != null && !_isPlayModeActive)
         {
             // ActiveCamera keeps the perspective camera bound while a preview override owns the
             // view; the new mode takes effect when the override is released.

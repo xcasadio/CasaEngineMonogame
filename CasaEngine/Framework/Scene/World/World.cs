@@ -245,6 +245,9 @@ public sealed class World : ObjectBase
     /// <summary>True while <see cref="Clear"/> or <see cref="ClearEntities"/> runs: every entity is being thrown away.</summary>
     internal bool IsBeingCleared => _clearDepth > 0;
 
+    /// <summary>True once <see cref="Clear"/> ran, until the world loads its content again.</summary>
+    internal bool IsCleared { get; private set; }
+
     /// <summary>
     /// True when the active state of this world's cameras changes for a reason that is not a camera going away for
     /// the game: the world is being cleared or it is asleep. <c>GameManager</c> does not rebind a view then (ADR-0260).
@@ -346,6 +349,7 @@ public sealed class World : ObjectBase
         }
         finally
         {
+            IsCleared = true;
             _clearDepth--;
         }
     }
@@ -792,6 +796,7 @@ public sealed class World : ObjectBase
     public void LoadContent(CasaEngineGame game)
     {
         Game = game;
+        IsCleared = false;
         InitializePhysicsWorldContext();
         LoadContent(AssetCatalog.IsLoaded);
         game.RuntimeContext?.WorldContentLoaded?.Invoke(this);

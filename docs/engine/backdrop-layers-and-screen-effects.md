@@ -8,7 +8,7 @@
 
 ## Objective
 
-Six independent features, all driven by the game from code, none of them an entity or a component of an entity:
+Seven independent features, all driven by the game from code, none of them an entity or a component of an entity:
 
 | Feature | What it draws | Page |
 |---|---|---|
@@ -18,8 +18,9 @@ Six independent features, all driven by the game from code, none of them an enti
 | Screen veil (screen effects) | A colour over the whole view, or over a band of it, with an optional fade | [screen-effects.md](screen-effects.md) |
 | Screen feedback pass | A full-screen shader of the game that reads the image of the view and its own previous output | [screen-feedback-pass.md](screen-feedback-pass.md) |
 | Frozen frame | The image of the previous tour, shown frozen | [frozen-frame.md](frozen-frame.md) |
+| Screen transitions | Pieces, shaken lines or a window over the whole view, from data | [screen-transitions.md](screen-transitions.md) |
 
-The engine provides the mechanism; the game provides the policy (which layers exist, when a fade starts, when to freeze). This page does not repeat the pages above: it says what the six have in common and where they differ. How the pieces are built and ordered inside a frame is in [the architecture document](../architecture/backdrop-layers-and-screen-effects.md). There is no OpenSpec spec for this system.
+The engine provides the mechanism; the game provides the policy (which layers exist, when a fade starts, when to freeze). This page does not repeat the pages above: it says what they have in common and where they differ. How the pieces are built and ordered inside a frame is in [the architecture document](../architecture/backdrop-layers-and-screen-effects.md). There is no OpenSpec spec for this system.
 
 ## Concepts
 
@@ -69,18 +70,18 @@ The engine keeps the last composed image of the active view and, when the game a
 
 ## Prerequisites
 
-- The six components exist as soon as `CasaEngineGame` is built (`CasaEngine/Framework/Application/CasaEngineGame.cs`, properties `ScreenEffectComponent`, `ScrollingLayerComponent`, `CellularLayerComponent`, `EffectQuadComponent`, `FrozenFrameComponent`, `ScreenFeedbackComponent`).
+- The seven components exist as soon as `CasaEngineGame` is built (`CasaEngine/Framework/Application/CasaEngineGame.cs`, properties `ScreenEffectComponent`, `ScrollingLayerComponent`, `CellularLayerComponent`, `EffectQuadComponent`, `FrozenFrameComponent`, `ScreenFeedbackComponent`, `ScreenTransitionComponent`).
 - Scrolling layers, cellular layers, effect quads and the veil below the interface draw through `SpriteRendererComponent`; without it nothing is submitted. A scene needs a camera (a `Camera2dComponent` for the veil placement; the layers follow the camera target the game pushes in `SetFrame`).
 - Layer pictures and quad sheets are texture assets named by id: the catalog must hold them, or the game must register them (`Layers2dDemo.RegisterTexture` registers textures made in code).
 - The screen feedback pass needs an `Effect` compiled by the game (see [screen-feedback-pass.md](screen-feedback-pass.md#the-games-effect-asset)).
 
 ## Configuration
 
-Not applicable: none of the six features has a serialized format. The game describes layers, cells, quads and fades with structs and calls (`ScrollingLayerDefinition`, `CellularLayerDefinition`, `EffectQuad`, ...). The data that other systems write for the veil is in [data-driven-screens.md](data-driven-screens.md) (UI screen actions) and [cutscene_commandes_sequentielles_async_coroutine.md](cutscene_commandes_sequentielles_async_coroutine.md) (cutscene actions).
+Not applicable: none of the seven features has a serialized format. The game describes layers, cells, quads and fades with structs and calls (`ScrollingLayerDefinition`, `CellularLayerDefinition`, `EffectQuad`, ...). The data that other systems write for the veil is in [data-driven-screens.md](data-driven-screens.md) (UI screen actions) and [cutscene_commandes_sequentielles_async_coroutine.md](cutscene_commandes_sequentielles_async_coroutine.md) (cutscene actions).
 
 ## Required components
 
-Not applicable: no entity component is involved. The six game components are listed in Prerequisites. Update order (`ComponentUpdateOrder`): `ScreenEffects`, `ScrollingLayers`, `CellularLayers`, `EffectQuads`, `FrozenFrames`, `ScreenFeedback`, all after the components that precede them in the enum.
+Not applicable: no entity component is involved. The seven game components are listed in Prerequisites. Update order (`ComponentUpdateOrder`): `ScreenEffects`, `ScrollingLayers`, `CellularLayers`, `EffectQuads`, `FrozenFrames`, `ScreenFeedback`, `ScreenTransitions`, all after the components that precede them in the enum.
 
 ## Visible lifecycle
 
@@ -135,7 +136,7 @@ The snippets of the veil, the feedback pass and the frozen frame are in their pa
 
 ## Editor integration
 
-Not applicable: no editor tool or panel exposes these six features. The editor reaches the veil through the cutscene action `FadeScreen` (`CasaEngine.EditorServices/Cutscenes/CutsceneActionCatalog.cs`) and through the overlay of its cutscene preview (`CasaEngine.Editor/Runtime/Overlays/CutsceneScreenFadeOverlay.cs`), documented in [screen-effects.md](screen-effects.md), and through the `screen_veil` element of a visual effect, edited and previewed in the effect inspector ([visual-effects.md](visual-effects.md#screen-veil)).
+Not applicable: no editor tool or panel exposes these seven features. The editor reaches the veil through the cutscene action `FadeScreen` (`CasaEngine.EditorServices/Cutscenes/CutsceneActionCatalog.cs`) and through the overlay of its cutscene preview (`CasaEngine.Editor/Runtime/Overlays/CutsceneScreenFadeOverlay.cs`), documented in [screen-effects.md](screen-effects.md), and through the `screen_veil` element of a visual effect, edited and previewed in the effect inspector ([visual-effects.md](visual-effects.md#screen-veil)).
 
 ## Constraints
 

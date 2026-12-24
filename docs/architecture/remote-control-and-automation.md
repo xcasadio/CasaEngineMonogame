@@ -153,7 +153,7 @@ A run has a time limit: `--automation-timeout` (default 300 s, at least 1 s). Pa
 
 **Exit code.** `ExitAutomation` sets `Environment.ExitCode` to `EditorAutomationOutcome.ComputeExitCode`: 2 when the run timed out; 1 when a diagnostics entry starts with `[Automation] Unable to open asset`, `[Automation] Failed to `, `[Automation] Refused to ` or `[Automation] Timed out`, or a play smoke result starts with `FAIL`; else 0. Only these four prefixes count (D1): `--save-project` failing (`[Automation] project.save failed`), a refused `--create-particle-asset` or `--drop-particle-asset`, a missing node of `--set-screen-property`, an unknown `--logs-filter`, `--dock-resize` or `--dock-input-drag` target, and a failed step of `--document-undo-smoke` write other prefixes, and the process exits with 0. The code also reads the 256 entries of `EditorDiagnosticsBuffer`: an older failure line is not seen ([D5 of the editor shell review](../audits/retrodoc-review-editor-shell.md)). With `--keep-open`, `ExitAutomation` is never called, so the exit code is not set from the outcome (D12). An unknown option or an unreadable value is ignored without a message ([D15 of the editor shell review](../audits/retrodoc-review-editor-shell.md)).
 
-**Smokes script.** `Tools/automation-smokes.sh <output-folder>` runs the built editor (`CasaEngine.Editor/bin/Debug/net9.0-windows/CasaEngine.Editor.exe`) eight times, each on a fresh copy of `Projects/SampleProject` in a temporary folder, with `timeout 300`:
+**Smokes script.** `Tools/automation-smokes.sh <output-folder>` runs the built editor (`CasaEngine.Editor/bin/Debug/net9.0-windows/CasaEngine.Editor.exe`) nine times, each on a fresh copy of `Projects/SampleProject` in a temporary folder, with `timeout 300`:
 
 | Smoke | Options |
 |---|---|
@@ -165,6 +165,7 @@ A run has a time limit: `--automation-timeout` (default 300 s, at least 1 s). Pa
 | s6 | `--open-asset Screens/main-menu.uiscreen --set-screen-property btnPlay:Content=Start` |
 | s7 | `--entity ground --save-project` |
 | s8 | `--entity ground --play-smoke` |
+| s9 | `--entity ground --play-smoke-mode full-game` |
 
 Every run adds `--diagnostics-out <copy>/diagnostics.txt`. For each smoke the script writes `sN-exit.txt` (the exit code), `sN-automation.txt` (the `[Automation]` and `[PlaySmoke]` lines, with timestamps and copy paths removed) and `sN-hashes.txt` (SHA-256 of every file of the copy after the editor exited, except `.casaeditor/`). Compared with a baseline run, the hashes show what a run wrote. It is run by hand; nothing in the repository calls it. The script header names a plan archived under `docs/tasks/archive/`.
 

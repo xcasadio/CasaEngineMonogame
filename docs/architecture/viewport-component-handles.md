@@ -59,7 +59,7 @@ A target whose data is an asset used by several components returns a `ViewportSh
 | Undo after a save | recorded again, the saved content being the original | modified again |
 | Another world opened without saving | the original content is put back | closed |
 
-`GetModifiedAssets()` names the assets with unsaved changes: the reload of scripts and plugins is refused while there are some, because a state may hold types of the plugin.
+`GetModifiedAssets()` names the assets with unsaved changes: the reload of the plugins is refused while there are some, because it empties the undo history and a state may hold types of a plugin. The rebuild of the scripts of a project without plugin does not look at them.
 
 A history entry has its own hold on the asset, given back when the history forgets the entry: after the deletion of its only user and a world change, an undo still changes the instance that the component shows.
 

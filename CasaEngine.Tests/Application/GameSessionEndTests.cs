@@ -7,6 +7,7 @@ using CasaEngine.Framework.Input;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Rendering.ScreenEffects;
+using CasaEngine.Framework.Rendering.ScreenTransitions;
 using CasaEngine.Framework.Rendering.ScrollingLayers;
 using CasaEngine.Framework.UI;
 using CasaEngine.Tests.Audio;
@@ -40,7 +41,7 @@ public class GameSessionEndTests
         protected internal override void OnShutdown() => onShutdown();
     }
 
-    private sealed class RuntimeFactory : IUIViewRuntimeFactory
+    internal sealed class RuntimeFactory : IUIViewRuntimeFactory
     {
         public List<FirstScreenTests.StubUIViewRuntime> Created { get; } = [];
 
@@ -77,6 +78,34 @@ public class GameSessionEndTests
         return logger.Errors;
     }
 
+    private sealed class RecordingDevices : IGameOutputDevices
+    {
+        public List<string> Stopped { get; } = [];
+
+        public void StopVibration()
+        {
+            Stopped.Add("vibration");
+            throw new InvalidOperationException("no pad");
+        }
+
+        public void StopMusic() => Stopped.Add("music");
+    }
+
+    [Fact]
+    public void TheEnd_StopsTheVibrationAndTheMusicOfTheGame()
+    {
+        var (rig, host) = NewHostedRig();
+        var devices = new RecordingDevices();
+        rig.Game.OutputDevices = devices;
+        rig.Game.BeginGameSession(host);
+        Assert.Empty(devices.Stopped);
+
+        var errors = ErrorsOf(rig.Game.EndGameSession);
+
+        Assert.Equal(["vibration", "music"], devices.Stopped);
+        Assert.Contains(errors, error => error.Contains("vibration"));
+    }
+
     [Fact]
     public void TheEnd_GivesEveryServiceBack()
     {
@@ -100,6 +129,7 @@ public class GameSessionEndTests
         game.SetWindowUI(new FirstScreenTests.StubUIViewRuntime(), new BackBufferSurface(new Rectangle(0, 0, 64, 64)));
         game.ScreenEffectComponent.Service.SetOverlay(1, 2, 3, SpriteBlendMode.Opaque);
         game.ScreenEffectComponent.Service.Layer = ScreenEffectLayer.AboveUI;
+        game.ScreenEffectComponent.Service.SortOrder = 500;
         game.FrozenFrameComponent.Service.RetainLastFrame = true;
         game.FrozenFrameComponent.Service.ShowBase();
         game.ScrollingLayerComponent.Service.SetTint(default(ScrollingTintDefinition));
@@ -107,6 +137,7 @@ public class GameSessionEndTests
         Func<uint> gameGenerator = () => 7u;
         game.CellularLayerComponent.RandomSource = gameGenerator;
         game.EffectQuadComponent.Service.SetSheets([Guid.NewGuid()]);
+        game.ScreenTransitionComponent.Service.Show(new WindowTransition { Seconds = 0.4f, FromSize = 1f, ToSize = 0f }, 0.2f);
         game.ApplyDisplaySettings(new DisplaySettings(1280, 720, true, true));
 
         var errors = ErrorsOf(game.EndGameSession);
@@ -123,6 +154,7 @@ public class GameSessionEndTests
         Assert.Null(game.WindowUI);
         Assert.False(game.ScreenEffectComponent.Service.Active);
         Assert.Equal(ScreenEffectLayer.BelowUI, game.ScreenEffectComponent.Service.Layer);
+        Assert.Null(game.ScreenEffectComponent.Service.SortOrder);
         Assert.False(game.FrozenFrameComponent.Service.RetainLastFrame);
         Assert.False(game.FrozenFrameComponent.Service.BaseVisible);
         Assert.Null(game.ScrollingLayerComponent.Service.Tint);
@@ -130,6 +162,7 @@ public class GameSessionEndTests
         Assert.NotSame(gameGenerator, game.CellularLayerComponent.RandomSource);
         Assert.Equal(0, game.EffectQuadComponent.Service.SheetCount);
         Assert.Null(game.UIInputMapping);
+        Assert.Null(game.ScreenTransitionComponent.Service.Current);
     }
 
     [Fact]

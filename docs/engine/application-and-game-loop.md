@@ -98,7 +98,7 @@ The reader is `ProjectSettingsHelper.Load`. The writer is `ProjectSettingsHelper
 | `GameplayDllName` | string | empty | File name of the gameplay DLL; empty loads nothing. Required key. |
 | `Plugins` | array | empty | The plugins of the project, each with `Path` and `Enabled` ([project-plugins.md](project-plugins.md)). Loaded before the gameplay DLL. Optional. |
 | `GameplayCsprojName` | string | empty | Path of the gameplay csproj, used by the editor to rebuild the DLL on Play. Optional. |
-| `GameInstanceClass` | string | empty | Full name of the class of the gameplay DLL that lives from the start to the end of the game ([game-instance.md](game-instance.md)). Empty creates nothing; a name that is not found stops the start. Optional. |
+| `GameInstanceClass` | string | empty | Full name of the class, from the gameplay DLL or from a plugin, that lives from the start to the end of the game ([game-instance.md](game-instance.md)). Empty creates nothing; a name that is not found stops the start. Optional. |
 | `DialogueScreenAsset` | string | empty | Screen asset that replaces the built-in dialogue box. Optional. |
 | `UIInputMapping` | string | empty | Buttons mapping asset the UI reads its navigation from. Optional, no editor UI. |
 | `ExternalToolsDirectory` | string | `ExternalTools` | Folder of external tools. Optional. |
@@ -111,7 +111,7 @@ The reader is `ProjectSettingsHelper.Load`. The writer is `ProjectSettingsHelper
 | `DebugIsFullScreen` | bool | false | Full screen. |
 | `VSyncEnabled` | bool | true | Vertical sync. |
 
-A key that is optional and absent keeps the value the `ProjectSettings` object already holds for `AllowUserResizing`, `IsFixedTimeStep`, `IsMouseVisible`, `ExternalToolsDirectory` and the four display keys. For `GameplayCsprojName`, `GameInstanceClass`, `DialogueScreenAsset`, `UIInputMapping`, the audio keys and `VirtualResolution`, absent resets the value (the loader says so in its comments for the audio keys and `VirtualResolution`). A required key that is missing throws an exception that does not name the key (D9). `Save` writes `GameplayCsprojName`, `DialogueScreenAsset`, `UIInputMapping`, the audio keys and `VirtualResolution` only when they are set.
+A key that is optional and absent keeps the value the `ProjectSettings` object already holds for `AllowUserResizing`, `IsFixedTimeStep`, `IsMouseVisible`, `ExternalToolsDirectory` and the four display keys. For `GameplayCsprojName`, `GameInstanceClass`, `Plugins`, `DialogueScreenAsset`, `UIInputMapping`, the audio keys and `VirtualResolution`, absent resets the value (the loader says so in its comments for the audio keys and `VirtualResolution`). A required key that is missing throws an exception that does not name the key (D9). `Save` writes `GameplayCsprojName`, `GameInstanceClass`, `Plugins`, `DialogueScreenAsset`, `UIInputMapping`, the audio keys and `VirtualResolution` only when they are set.
 
 The `Debug*` and `VSyncEnabled` keys exist only when the `FINAL` symbol is not defined. No project file of the repository defines `FINAL` (D10, see Limitations).
 
@@ -131,8 +131,8 @@ The `Debug*` and `VSyncEnabled` keys exist only when the `FINAL` symbol is not d
 |---|---|---|---|---|---|
 | `Runtime` | managed by the game | yes | steps | refused | the standalone game (default) |
 | `EditorPreview` | managed by the editor | no | no | loaded | the editor in edit mode (`CasaEngine.Editor/GameEditor.cs`) |
-| `EditorSimulation` | managed by the editor | yes | steps | loaded | the editor in Play (`CasaEngine.Editor/PlayMode/EditorPlaySessionController.cs`) |
-| `EditorFullGame` | managed by the editor, with the screens and the interface mapping of the game | yes | steps | refused | nothing yet: made for the full game played in the editor ([ADR-0400](../decisions/0400-play-the-open-world-or-the-full-game.md)) |
+| `EditorSimulation` | managed by the editor | yes | steps | loaded | the editor in Play, open world (`CasaEngine.Editor/PlayMode/EditorPlaySessionController.cs`) |
+| `EditorFullGame` | managed by the editor, with the screens and the interface mapping of the game | yes | steps | refused | the editor in Play, full game ([ADR-0400](../decisions/0400-play-the-open-world-or-the-full-game.md)) |
 | `EditorLivePreview` | managed by the editor | no | does not step (the driver of the world steps it) | loaded | a world given it as `World.ExecutionPolicyOverride` |
 
 The full table of booleans, the per-world override and the reasons are in [world-execution-policy.md](world-execution-policy.md). `UseExternalViewManagement` is the boolean that matters most for the loop: when true, the game does not set the window up, does not build views, does not open the first screen and does not request the first world.
@@ -178,10 +178,10 @@ A request by name (`SetWorldToLoad(string)`) or a `ResumeWorld` does not change 
 
 - `SetWorldToLoad(string worldFileName)` loads the `.world` of that file name. The manager clears the world it replaces and loads the new one from the catalog. It throws when the current world is asleep.
 - `SetWorldToLoad(World world)` installs a world you built or loaded. The manager does not clear the world it replaces: you keep it and clear it yourself.
-- `ResumeWorld(World world)` gives back a world you put to sleep (`World.Sleep()`), without `LoadContent`, `BeginPlay`, `WorldLoaded` or the first screen. It raises `WorldChanged`, calls `GameInstance.OnWorldResumed`, then raises `WorldResumed`.
+- `ResumeWorld(World world)` gives back a world you put to sleep (`World.Sleep()`), without `LoadContent`, `BeginPlay`, `WorldLoaded` or the first screen. It raises `WorldChanged`, calls `GameInstance.OnWorldResumed`, then raises `WorldResumed`. When the game has asked for another world by the end of `OnWorldResumed`, `WorldResumed` is not raised: this world is already left.
 - `RestoreWorld(World world)` reinstalls an already loaded world at once, without loading or `BeginPlay`. The editor uses it after a Play session.
 
-When a pending change starts, the manager frees the assets nobody holds (and logs `World change: <n> unreferenced asset(s) freed.`). For a new world it then puts the world's virtual resolution in force, clears the views, calls `World.LoadContent`, builds the views with the view bootstrapper, assigns views to players, calls `World.BeginPlay`, raises `WorldChanged`, calls `GameInstance.OnWorldLoaded`, raises `WorldLoaded`, opens the first screen (once, on the first world only) and starts the discard of the load time. When the editor manages the views, the clearing of the views, the view bootstrapper, the first screen (except under `EditorFullGame`) and the discard of the load time are skipped; the other steps still run. The views a game made with `GameManager.CreateGameView` are always removed.
+When a pending change starts, the manager frees the assets nobody holds (and logs `World change: <n> unreferenced asset(s) freed.`). For a new world it then puts the world's virtual resolution in force, clears the views, calls `World.LoadContent`, builds the views with the view bootstrapper, assigns views to players, calls `World.BeginPlay`, raises `WorldChanged`, calls `GameInstance.OnWorldLoaded`, raises `WorldLoaded`, opens the first screen (once, on the first world only) and starts the discard of the load time. When the editor manages the views, the clearing of the views, the view bootstrapper, the first screen (except under `EditorFullGame`) and the discard of the load time are skipped; the other steps still run. The views a game made with `GameManager.CreateGameView` are always removed. When the game has asked for another world by the end of `OnWorldLoaded`, `WorldLoaded` is not raised and the first screen does not open for this world: the first screen waits for the next one.
 
 The default bootstrapper builds one view, `Default view`, with the clear colour `CornflowerBlue`, over the first camera found on the entities of the world, or over a default camera when there is none. With a virtual resolution the view is the fitted image, or a render target of the virtual size in a buffered mode.
 
@@ -191,7 +191,7 @@ The default bootstrapper builds one view, `Default view`, with the clear colour 
 
 ### Close
 
-On `UnloadContent` the game clears the current world once (a failure is logged and does not stop the close), before the audio, physics and renderers are released ([ADR-0253](../decisions/0253-the-engine-clears-the-current-world-when-the-game-closes.md)). A current world replaced by another `World`, by a resume or by a restore is yours to clear; a request by name clears the current world itself. `GameInstance.OnShutdown` is called just after the current world is cleared.
+On `UnloadContent` the game clears the current world once (a failure is logged and does not stop the close), before the audio, physics and renderers are released ([ADR-0253](../decisions/0253-the-engine-clears-the-current-world-when-the-game-closes.md)). A current world replaced by another `World`, by a resume or by a restore is yours to clear; a request by name clears the current world itself. In the Play mode of the editor, the end of the session clears the ones you left. `GameInstance.OnShutdown` is called just after the current world is cleared.
 
 ## C# usage
 
@@ -302,7 +302,7 @@ Tests of the system: `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --no-
 
 ## Editor integration
 
-The editor hosts a game of its own: `HostedEditorGameAdapter` (a `CasaEngineGame`) with the `EditorPreview` policy, and `CasaEngine.Editor/GameEditor.cs` calls its `InitializeHost`, `UpdateHost` and `DrawHost`. In Play the policy becomes `EditorSimulation` (see [../editor/play-in-editor.md](../editor/play-in-editor.md)). The editor sets `GameSettings.AssemblyManager.AssemblyLoader` to a shadow-copy loader so that the gameplay DLL can be rebuilt while the project is open. The hot-reload methods `ReloadMaterialAsset`, `ReloadParticleAsset`, `ReloadSpriteAsset` and `ReloadBuiltInShader` of `CasaEngineGame` have only the editor as caller (D6).
+The editor hosts a game of its own: `HostedEditorGameAdapter` (a `CasaEngineGame`) with the `EditorPreview` policy, and `CasaEngine.Editor/GameEditor.cs` calls its `InitializeHost`, `UpdateHost` and `DrawHost`. In Play the policy becomes `EditorSimulation` or `EditorFullGame`, and `EditorGameHost` is the host of the game (see [../editor/play-in-editor.md](../editor/play-in-editor.md)). The editor sets `GameSettings.AssemblyManager.AssemblyLoader` to a shadow-copy loader so that the gameplay DLL can be rebuilt while the project is open. The hot-reload methods `ReloadMaterialAsset`, `ReloadParticleAsset`, `ReloadSpriteAsset` and `ReloadBuiltInShader` of `CasaEngineGame` have only the editor as caller (D6).
 
 ## Constraints
 
@@ -364,7 +364,7 @@ The behaviour of MonoGame itself was not read: what it does with an exception th
 | `The world '<name>' is a demo world (demo_world): the game does not load it ...` | A world flagged `demo_world` requested under `Runtime`; an error is logged when another world is current, an exception is thrown when none is | `GameManager.RefuseDemoWorld` |
 | `First screen '<name>' needs an active view that hosts a UI, and there is none.` | `FirstScreenName` is set but no view hosts a UI | `GameManager.OpenFirstScreen` |
 | `No buttons mapping asset '<name>' is registered in this project.` (`InvalidOperationException`, at start) | `UIInputMapping` names an asset the catalog does not hold as a buttons mapping; read during `Initialize` | `GameManager.FindButtonsMappingAsset`, called by `CasaEngineGame.LoadUIInputMapping` |
-| `ScriptTypeResolutionException` that names `GameInstanceClass`, at start | The class is not in the gameplay DLL, or is not a `GameInstance` | `CasaEngineGame.CreateGameInstance` |
+| `ScriptTypeResolutionException` that names `GameInstanceClass`, at start | The class is neither in the gameplay DLL nor in a plugin, or is not a `GameInstance` | `CasaEngineGame.CreateGameInstance` |
 | `TimeScale cannot be negative.` | Negative `TimeScale` | `GameManager.TimeScale` |
 | `Project setting 'VirtualResolution...` (`InvalidDataException`) | Wrong type, non-positive dimension or unknown mode | `ProjectSettingsHelper.Load` |
 | `View layout insets (ADR-0070) cannot be combined with a virtual resolution (ADR-0048) ...` | A virtual resolution and layout insets together | `VirtualResolutionRuntime.ThrowIfLayoutAreaIsNotTheWindow` |

@@ -226,8 +226,8 @@ public sealed class BobComponentEditor : IComponentEditor
 
    ![The details of BobComponent](../images/tutorials/project-plugin-details.png)
 
-8. **Play.** The arrow goes up and down. The world has no camera and no light, so the default camera sees it from its tip, as a dark disc. Stop: it is back at its place, because Play runs on a copy of the world.
-9. **Change the code.** In `BobEditorPlugin.cs`, replace `builder.Category("Bob")` with `builder.Category("Up and down")`, and save the file. Press Play: the editor sees that a source is newer, builds, reloads the plugins and then plays. Stop and select `BobComponent` again: the category has its new name. After each reload the log warns that the old code stays in memory; see the [known limits](../editor/editor-plugins.md#known-limits).
+8. **Play.** The arrow goes up and down. The world has no camera and no light, so the default camera sees it from behind, as a dark disc. Stop: it is back at its place, because Play runs on a copy of the world.
+9. **Change the code.** In `BobEditorPlugin.cs`, replace `builder.Category("Bob")` with `builder.Category("Up and down")`, and save the file. Press Play: the editor sees that a source is newer, builds, reloads the plugins and then plays. Stop and select `BobComponent` again: the category has its new name. A few frames after the reload the log normally says `Plugin context unloaded.`; a warning that the old code stays in memory is explained in the [known limits](../editor/editor-plugins.md#known-limits).
 10. **Make the copy that ships.** Copy the project folder, then remove from the copy:
 
 ```text
@@ -248,7 +248,7 @@ The dark disc moves up and down about once every two seconds, in the editor duri
 |---|---|
 | Logs panel after step 6 | `Plugin loaded: Tutorial.Bob`, then `Plugins reloaded.` |
 | `Plugins/Bob/Binaries/Runtime` | `Bob.Runtime.dll`, its `.pdb` and `.deps.json`, and no engine assembly |
-| `log.txt` beside the launcher, after step 11 | `Plugin loaded: Tutorial.Bob`, and no line about the editor module |
+| `log.txt` in the folder the launcher is started from, after step 11 | `Plugin loaded: Tutorial.Bob`, and no line about the editor module |
 
 If the build says that `CasaEngine` is not found, the project was not opened in the editor since the csproj files were added: open it once, then build.
 

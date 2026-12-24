@@ -115,6 +115,7 @@ A `TileMapComponent` is a `SceneComponent` (`[DisplayName("Tile Map")]`). It is 
 - Serialized key of the component: `tile_map_data_asset_id` (`TileMapComponent.Load`, `EditorEntityJsonSerializer.SaveTileMapComponent`).
 - `ChunkTileSize` and `SkipMainPassDraw` are not serialized.
 - The tile bodies are static bodies of the physics world of the component's world; no `CollisionComponent` is needed on the map entity.
+- While the `LocalScale` of a map is zero on an axis it builds no collision body; its update builds them once the three axes are not zero ([ADR-0458](../decisions/0458-bodies-and-images-under-a-mirror-or-no-size.md)).
 - A map mirrored by its own scale or by a parent keeps its bodies where its matrix places the tiles: a body takes the size of the map's `LocalScale` without its sign, and under a mirroring parent the axes of the drawn matrix. A body is a box, so a mirror changes nothing else; a `collision` shape other than a rectangle fills its cell (see Limitations, D7). The scale of a parent does not size the bodies ([ADR-0432](../decisions/0432-world-pose-follows-the-matrices.md)), and a parent scaled unevenly over a turned map (shear) has no exact box.
 - The component implements `ICollideableComponent` and `IConditionalEntityUpdateSource`: the entity update runs for a map only while it has animated tiles or auto tiles to refresh.
 

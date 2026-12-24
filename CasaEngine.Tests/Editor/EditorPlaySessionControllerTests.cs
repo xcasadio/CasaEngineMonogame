@@ -7,6 +7,7 @@ using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Tests.Application;
+using Microsoft.Xna.Framework;
 using Xunit;
 using World = CasaEngine.Framework.Scene.World.World;
 
@@ -14,8 +15,8 @@ namespace CasaEngine.Tests.Editor;
 
 /// <summary>
 /// ADR-0259, task B7, editor side: <see cref="EditorPlaySessionController"/> puts the edit world to sleep when a session
-/// starts and wakes it when it stops, and <c>GetWorldsToClose</c> chooses the worlds the editor clears when it closes. A game
-/// that never ran stands for the editor runtime: it holds the manager of the current world and nothing else (no GPU).
+/// starts and wakes it when it stops, and <c>GetWorldsToClose</c> chooses the worlds the editor clears when it closes. The game
+/// has no device, and the session no view.
 /// </summary>
 public class EditorPlaySessionControllerTests
 {
@@ -29,14 +30,12 @@ public class EditorPlaySessionControllerTests
             Entity = new Entity { Name = "Edited", RootComponent = Root };
             EditorWorldEditingService.EnterWorld(EditWorld, Entity, null);
 
-            Game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
-            Manager = new GameManager(null);
-            Manager.SetWorldToLoad(EditWorld);
-            typeof(CasaEngineGame).GetField("<GameManager>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!
-                .SetValue(Game, Manager);
-            Game.ExecutionPolicy = GameplayExecutionPolicies.EditorPreview;
+            var rig = new HeadlessGameRig(GameplayExecutionPolicies.EditorPreview);
+            Game = rig.Game;
+            Manager = rig.Manager;
+            Manager.RestoreWorld(EditWorld);
 
-            Controller = new EditorPlaySessionController(() => Game);
+            Controller = new EditorPlaySessionController(() => Game, mode => new EditorGameHost(Game, null, mode, rig.Window, () => true, () => Rectangle.Empty, _ => { }));
         }
 
         public ComponentActivityLifecycleTests.Journal Journal { get; }
@@ -163,9 +162,8 @@ public class EditorPlaySessionControllerTests
         Assert.Equal(["Root:OnDisable"], session.Journal.Events.Skip(session.Journal.Events.Count - 1));
         session.Journal.Clear();
 
-        var (edit, play) = session.Controller.GetWorldsToClose(session.Manager);
-        EditorWorldSleepService.CloseWorlds(edit, play);
-        session.Controller.ReleaseWorlds();
+        var play = session.Controller.PlayWorld;
+        EditorPlaySessionController.CloseWorlds(session.Controller, session.Game);
 
         Assert.Equal(["Root:Detach"], session.Journal.Events);
         Assert.Empty(session.EditWorld.Entities);
@@ -177,7 +175,8 @@ public class EditorPlaySessionControllerTests
         session.Journal.Clear();
         session.Controller.StopSession();
         Assert.Empty(session.Journal.Events);
-        Assert.Same(play, session.Manager.CurrentWorld);
+        Assert.Null(session.Manager.CurrentWorld);
+        Assert.Null(session.Game.Host);
     }
 
     [Fact]
@@ -186,8 +185,7 @@ public class EditorPlaySessionControllerTests
         var session = new Session();
         session.Journal.Clear();
 
-        var (edit, play) = EditorPlaySessionController.GetWorldsToClose(null!, session.Manager);
-        EditorWorldSleepService.CloseWorlds(edit, play);
+        EditorPlaySessionController.CloseWorlds(null!, session.Game);
 
         Assert.Equal(["Root:OnDisable", "Root:Detach"], session.Journal.Events);
         Assert.Empty(session.EditWorld.Entities);

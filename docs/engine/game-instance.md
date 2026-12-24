@@ -12,7 +12,7 @@ A world and its scripts end when the world is replaced. A `GameInstance` does no
 
 The decision is in [ADR-0399](../decisions/0399-a-game-instance-lives-across-worlds.md). The game loop around it is in [application-and-game-loop.md](application-and-game-loop.md).
 
-> **The editor does not create it yet.** Today only a game that owns its window (the launcher, a game executable) starts a game instance. The Play mode of the editor still runs the edited world alone. The engine side of the host described below exists and is tested; the editor does not use it.
+The launcher, a game executable and the Play mode of the editor all create it. In the editor, `StartMode` tells whether the open world or the full game is played ([play-in-editor.md](../editor/play-in-editor.md), [ADR-0400](../decisions/0400-play-the-open-world-or-the-full-game.md)).
 
 ## Declaring it
 
@@ -137,7 +137,7 @@ protected override void OnShutdown()
 }
 ```
 
-Under a host the process goes on. The end of the session (`GameSession`, internal) clears the world, closes the screens of the views of the game, calls `OnShutdown`, then gives the services back: the views of the game, the states of the screen manager, the window interface, the screen effect, the frozen frame, the scrolling and cellular layers, the effect quads, the screen feedback, the time scale, the volumes and the mouse cursor. Each step runs even when another one failed. The mute of a bus is not restored.
+Under a host the process goes on. The end of the session (`GameSession`, internal) clears the world, closes the screens of the views of the game, calls `OnShutdown`, then gives the services back: the views of the game, the states of the screen manager, the window interface, the screen effect, the frozen frame, the screen transition, the scrolling and cellular layers, the effect quads, the screen feedback, the time scale, the volumes and the mouse cursor. The worlds the game replaced and did not clear are cleared after `OnShutdown`, and the vibration of the pads and the music of `MediaPlayer` stop. Each step runs even when another one failed. The mutes of the buses (the Editor bus excepted), of `MediaPlayer` and of the project are given back too ([ADR-0454](../decisions/0454-a-game-played-in-the-editor-leaves-the-real-saves-and-the-mute-alone.md)).
 
 ## Static fields
 
@@ -154,11 +154,10 @@ dotnet run --project CasaEngine.Launcher -- Projects/GameInstanceSample/GameInst
 
 Build `CasaEngine.MonoGame.sln` first: the DLL is not versioned.
 
-What was run: the sample with the launcher (the menu shows, `--world BlueWorld` starts in the blue world), and with a copy of the launcher that receives scripted mouse and keyboard input (play, move, change world twice, options, quit). Nobody has tried it with a real mouse and keyboard, nor typed a name in the options. Tests: `CasaEngine.Tests/Application/GameInstance*Tests.cs`.
+What was run: the sample with the launcher (the menu shows, `--world BlueWorld` starts in the blue world), and with a copy of the launcher that receives scripted mouse and keyboard input (play, move, change world twice, options, quit). On 2026-12-24 an agent played it in the editor with the same kind of scripted input: both modes, two sessions in a row with an unsaved world, the menu with the mouse and the keyboard, a name typed in the options, a window size, pause and Quit. Nobody has tried it with a real mouse and keyboard. Tests: `CasaEngine.Tests/Application/GameInstance*Tests.cs`.
 
 ## Limits
 
-- The editor does not start a game instance yet (see the note at the top).
 - There is no call before a world is unloaded: `OnEndPlay` of its scripts covers it. There is no draw call either.
 - There is one game instance per session. A plugin that needs its own object keeps it itself.
 - `GameManager.UpdateWorld` reads `FirstWorldLoaded` and `FirstScreenName` from the static `GameSettings`, but `GameInstanceClass` is read from the `RuntimeContext`. They agree when the context comes from `GameSettings.CreateRuntimeContext()`, as in the launcher.

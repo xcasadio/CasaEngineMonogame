@@ -16,6 +16,7 @@ using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scripting;
 using Microsoft.Xna.Framework.Graphics;
+using CasaEngine.Tests.Animation;
 using Xunit;
 using World = CasaEngine.Framework.Scene.World.World;
 
@@ -455,6 +456,225 @@ public class StaticSpriteCollisionLifecycleTests
         var widthEdge = Microsoft.Xna.Framework.Vector3.Normalize(
             Microsoft.Xna.Framework.Vector3.TransformNormal(new Microsoft.Xna.Framework.Vector3(cos, -sin, 0f), world));
         Assert.Equal(1f, MathF.Abs(Microsoft.Xna.Framework.Vector3.Dot(widthEdge, body.WorldTransform.Right)), 4);
+    }
+
+    [Theory]
+    [InlineData(0f, 1f, 1f)]
+    [InlineData(1f, 0f, 1f)]
+    [InlineData(1f, 1f, 0f)]
+    public void ASpriteOfZeroSize_HasNoBodyUntilItHasASize(float x, float y, float z)
+    {
+        var assets = new SpriteAssets();
+        using var rig = new Rig(assets);
+        int referencesBefore = ShapeReferences(rig.Physics);
+        var sprite = EnterScaledSprite(rig, assets, new Microsoft.Xna.Framework.Vector3(x, y, z));
+
+        sprite.Update(0f);
+        sprite.Update(0f);
+
+        Assert.Equal(0, rig.Physics.CollisionObjectCount);
+        Assert.Equal(referencesBefore, ShapeReferences(rig.Physics));
+
+        sprite.LocalScale = new Microsoft.Xna.Framework.Vector3(2f, 3f, 1f);
+        sprite.Update(0f);
+        sprite.Update(0f);
+
+        Assert.Equal(assets.ShapeCount, rig.Physics.CollisionObjectCount);
+        Assert.Equal(assets.ShapeCount, HeldCollisions(sprite));
+        using var freshRig = new Rig(assets);
+        Assert.Equal(BodyPlaces(EnterScaledSprite(freshRig, assets, sprite.LocalScale)), BodyPlaces(sprite));
+    }
+
+    [Fact]
+    public void ASpriteOfZeroSize_DisabledOrDetached_NeverGetsABody()
+    {
+        var assets = new SpriteAssets();
+        using var rig = new Rig(assets);
+        var sprite = EnterScaledSprite(rig, assets, new Microsoft.Xna.Framework.Vector3(0f, 1f, 1f));
+
+        sprite.Owner.IsEnabled = false;
+        sprite.LocalScale = Microsoft.Xna.Framework.Vector3.One;
+        sprite.Update(0f);
+        Assert.Equal(0, rig.Physics.CollisionObjectCount);
+
+        sprite.LocalScale = new Microsoft.Xna.Framework.Vector3(0f, 1f, 1f);
+        sprite.Owner.IsEnabled = true;
+        Assert.Equal(0, rig.Physics.CollisionObjectCount);
+
+        sprite.Detach();
+        sprite.LocalScale = Microsoft.Xna.Framework.Vector3.One;
+        sprite.Update(0f);
+        Assert.Equal(0, rig.Physics.CollisionObjectCount);
+    }
+
+    [Fact]
+    public void ASpriteWhoseSizeBecomesZero_KeepsItsBodies()
+    {
+        var assets = new SpriteAssets();
+        using var rig = new Rig(assets);
+        var sprite = EnterScaledSprite(rig, assets, Microsoft.Xna.Framework.Vector3.One);
+
+        sprite.LocalScale = new Microsoft.Xna.Framework.Vector3(0f, 1f, 1f);
+        sprite.Update(0f);
+
+        Assert.Equal(assets.ShapeCount, rig.Physics.CollisionObjectCount);
+    }
+
+    private static StaticSpriteComponent EnterScaledSprite(Rig rig, SpriteAssets assets, Microsoft.Xna.Framework.Vector3 scale)
+    {
+        var sprite = new StaticSpriteComponent { SpriteAssetId = assets.SpriteId, LocalScale = scale };
+        var entity = new Entity { Name = "SpriteEntity", RootComponent = sprite };
+        EditorWorldEditingService.AddEntityReference(rig.World, new EntityReference { AssetId = Guid.Empty, Entity = entity });
+        return sprite;
+    }
+
+    [Theory]
+    [InlineData(-1f, 1f, false)]
+    [InlineData(1f, -1f, false)]
+    [InlineData(-1f, -1f, false)]
+    [InlineData(-1f, 1f, true)]
+    [InlineData(1f, -1f, true)]
+    public void AMirroredSprite_HasItsBodyWhereItsPictureIs(float x, float y, bool fromParent)
+    {
+        var assets = new SpriteAssets();
+        assets.Data.CollisionShapes.RemoveAt(1);
+        assets.Data.PositionInTexture = new Microsoft.Xna.Framework.Rectangle(0, 0, 16, 16);
+        assets.Data.Origin = new Microsoft.Xna.Framework.Point(4, 4);
+        // The volume covers the whole picture.
+        assets.Data.CollisionShapes[0].Shape = new ShapeRectangle(16f, 16f);
+        using var rig = new Rig(assets);
+        var sprite = new StaticSpriteComponent { SpriteAssetId = assets.SpriteId };
+        var entity = new Entity { Name = "SpriteEntity", RootComponent = sprite };
+        if (fromParent)
+        {
+            var parent = new Entity
+            {
+                RootComponent = new TestSceneComponent { LocalScale = new Microsoft.Xna.Framework.Vector3(x, y, 1f) },
+            };
+            parent.AddChild(entity);
+            entity = parent;
+        }
+        else
+        {
+            sprite.LocalScale = new Microsoft.Xna.Framework.Vector3(x, y, 1f);
+        }
+
+        EditorWorldEditingService.AddEntityReference(rig.World, new EntityReference { AssetId = Guid.Empty, Entity = entity });
+        rig.Physics.Update(1f / 30f);
+
+        var drawn = sprite.GetBoundingBox();
+        var (_, bounds) = GetBody(rig, sprite);
+        Assert.Equal(drawn.Min.X, bounds.Min.X, 2);
+        Assert.Equal(drawn.Min.Y, bounds.Min.Y, 2);
+        Assert.Equal(drawn.Max.X, bounds.Max.X, 2);
+        Assert.Equal(drawn.Max.Y, bounds.Max.Y, 2);
+    }
+
+    // ADR-0452: the mode changes the drawing only; the body keeps the side the mirrors give it, which the drawing keeps too.
+    [Theory]
+    [InlineData(-1f, 1f, false)]
+    [InlineData(1f, -1f, false)]
+    [InlineData(-1f, -1f, false)]
+    [InlineData(-1f, 1f, true)]
+    [InlineData(1f, -1f, true)]
+    public void AMirroredFacingSprite_HasItsBodyOnTheSideOfItsPicture(float x, float y, bool fromParent)
+    {
+        var assets = new SpriteAssets();
+        assets.Data.CollisionShapes.RemoveAt(1);
+        assets.Data.PositionInTexture = new Microsoft.Xna.Framework.Rectangle(0, 0, 16, 16);
+        assets.Data.Origin = new Microsoft.Xna.Framework.Point(4, 4);
+        assets.Data.CollisionShapes[0].Shape = new ShapeRectangle(16f, 16f);
+        using var rig = new Rig(assets);
+        var sprite = new StaticSpriteComponent { SpriteAssetId = assets.SpriteId, Billboard = SpriteBillboardMode.FaceCamera };
+        var entity = new Entity { Name = "SpriteEntity", RootComponent = sprite };
+        if (fromParent)
+        {
+            var parent = new Entity
+            {
+                RootComponent = new TestSceneComponent { LocalScale = new Microsoft.Xna.Framework.Vector3(x, y, 1f) },
+            };
+            parent.AddChild(entity);
+            entity = parent;
+        }
+        else
+        {
+            sprite.LocalScale = new Microsoft.Xna.Framework.Vector3(x, y, 1f);
+        }
+
+        EditorWorldEditingService.AddEntityReference(rig.World, new EntityReference { AssetId = Guid.Empty, Entity = entity });
+        rig.Physics.Update(1f / 30f);
+
+        // The picture is 16 by 16 with its origin at (4, 4): its centre is 4 to the right and 4 under the origin.
+        var (_, bounds) = GetBody(rig, sprite);
+        Assert.Equal(4f * x, (bounds.Min.X + bounds.Max.X) / 2f, 2);
+        Assert.Equal(-4f * y, (bounds.Min.Y + bounds.Max.Y) / 2f, 2);
+    }
+
+    // ADR-0426 to ADR-0428: a sprite of a child entity placed by a bone attachment. Its body follows the mirrors of the chain,
+    // the mesh included unless the attachment takes its scale in world space, and a zero scale builds nothing and throws nothing.
+    [Theory]
+    // Scales X of the sprite and of the mesh, absolute scale of the attachment.
+    [InlineData(-1f, 1f, false)]
+    [InlineData(1f, -1f, false)]
+    [InlineData(-1f, -1f, false)]
+    [InlineData(1f, -1f, true)]
+    [InlineData(-1f, -1f, true)]
+    public void AMirroredSpriteUnderABoneAttachment_HasItsBodyWhereItsPictureIs(float spriteX, float meshX, bool absoluteScale)
+    {
+        using var rig = NewWholeVolumeRig(out var assets);
+        var sprite = AddUnderTheHand(rig, assets, new Microsoft.Xna.Framework.Vector3(spriteX, 1f, 1f),
+            new Microsoft.Xna.Framework.Vector3(meshX, 1f, 1f), absoluteScale);
+
+        var side = spriteX * (absoluteScale ? 1f : meshX);
+        var (_, bounds) = GetBody(rig, sprite);
+        Assert.Equal(4f * side, (bounds.Min.X + bounds.Max.X) / 2f - sprite.Position.X, 2);
+        Assert.Equal(-4f, (bounds.Min.Y + bounds.Max.Y) / 2f - sprite.Position.Y, 2);
+        Assert.Equal(16f, bounds.Max.X - bounds.Min.X, 2);
+        Assert.Equal(16f, bounds.Max.Y - bounds.Min.Y, 2);
+    }
+
+    [Theory]
+    [InlineData(0f, 1f)]
+    [InlineData(1f, 0f)]
+    public void ASpriteOfZeroSizeUnderABoneAttachment_ThrowsNothing(float spriteX, float meshX)
+    {
+        using var rig = NewWholeVolumeRig(out var assets);
+        var sprite = AddUnderTheHand(rig, assets, new Microsoft.Xna.Framework.Vector3(spriteX, 1f, 1f),
+            new Microsoft.Xna.Framework.Vector3(meshX, 1f, 1f), absoluteScale: false);
+
+        // Its own zero scale builds no body; that of the mesh leaves the body its own size (ADR-0432).
+        Assert.Equal(spriteX == 0f ? 0 : 1, rig.Physics.CollisionObjectCount);
+
+        sprite.LocalScale = Microsoft.Xna.Framework.Vector3.One;
+        rig.World.Update(0f);
+
+        Assert.Equal(1, rig.Physics.CollisionObjectCount);
+    }
+
+    private static Rig NewWholeVolumeRig(out SpriteAssets assets)
+    {
+        assets = new SpriteAssets();
+        assets.Data.CollisionShapes.RemoveAt(1);
+        assets.Data.PositionInTexture = new Microsoft.Xna.Framework.Rectangle(0, 0, 16, 16);
+        assets.Data.Origin = new Microsoft.Xna.Framework.Point(4, 4);
+        assets.Data.CollisionShapes[0].Shape = new ShapeRectangle(16f, 16f);
+        return new Rig(assets);
+    }
+
+    // A sprite on a child entity that follows the hand of a skinned actor, still at its bind pose.
+    private static StaticSpriteComponent AddUnderTheHand(Rig rig, SpriteAssets assets, Microsoft.Xna.Framework.Vector3 spriteScale,
+        Microsoft.Xna.Framework.Vector3 meshScale, bool absoluteScale)
+    {
+        var mesh = new SkinnedMeshComponent { SkinnedMesh = BoneAttachmentTestRig.CreateSkinnedMesh(), LocalScale = meshScale };
+        mesh.AddChildComponent(new BoneAttachmentComponent { Name = "Grip", BoneName = BoneAttachmentTestRig.HandBone, AbsoluteScale = absoluteScale });
+        var sprite = new StaticSpriteComponent { SpriteAssetId = assets.SpriteId, LocalScale = spriteScale };
+        var actor = new Entity { Name = "Actor", RootComponent = mesh };
+        actor.AddChild(new Entity { Name = "Held", RootComponent = sprite, ParentAttachmentName = "Grip" });
+        rig.World.AddEntity(actor);
+        rig.World.Update(0f);
+        rig.World.Update(0f);
+        rig.Physics.Update(1f / 30f);
+        return sprite;
     }
 
     [Fact]
@@ -1229,5 +1449,166 @@ public class StaticSpriteCollisionLifecycleTests
         entity.IsEnabled = true;
 
         Assert.Equal(2, rig.Physics.CollisionObjectCount);
+    }
+
+    [Theory]
+    [InlineData(-1f, 1f, 0f)]
+    [InlineData(1f, -1f, 0f)]
+    [InlineData(-1f, 1f, 30f)]
+    [InlineData(1f, -1f, 30f)]
+    public void ATurnedSpriteUnderAMirroringParent_HasItsBodyAlongThePicture(float x, float y, float volumeDegrees)
+    {
+        var assets = OneVolume(volumeDegrees);
+        using var rig = new Rig(assets);
+        var sprite = new StaticSpriteComponent { SpriteAssetId = assets.SpriteId };
+        sprite.LocalOrientation = Microsoft.Xna.Framework.Quaternion.CreateFromAxisAngle(Microsoft.Xna.Framework.Vector3.UnitZ, 0.5f);
+        var parent = new Entity
+        {
+            RootComponent = new TestSceneComponent { LocalScale = new Microsoft.Xna.Framework.Vector3(x, y, 1f) },
+        };
+        parent.AddChild(new Entity { RootComponent = sprite });
+        EditorWorldEditingService.AddEntityReference(rig.World, new EntityReference { AssetId = Guid.Empty, Entity = parent });
+        sprite.Update(0f);
+
+        var body = GetBody(rig, sprite).Item1;
+
+        // The volume turns clockwise on the image.
+        var (sin, cos) = MathF.SinCos(Microsoft.Xna.Framework.MathHelper.ToRadians(volumeDegrees));
+        var drawn = sprite.WorldMatrixWithScale;
+        AssertParallel(body.WorldTransform.Right,
+            Microsoft.Xna.Framework.Vector3.TransformNormal(new Microsoft.Xna.Framework.Vector3(cos, -sin, 0f), drawn));
+        AssertParallel(body.WorldTransform.Up,
+            Microsoft.Xna.Framework.Vector3.TransformNormal(new Microsoft.Xna.Framework.Vector3(sin, cos, 0f), drawn));
+    }
+
+    [Fact]
+    public void ABodyBuiltOnceASpriteHasASize_FollowsTheScale()
+    {
+        var assets = OneVolume(0f);
+        using var rig = new Rig(assets);
+        var sprite = EnterScaledSprite(rig, assets, Microsoft.Xna.Framework.Vector3.Zero);
+
+        foreach (var scale in new[] { 0.1f, 1f, 2f })
+        {
+            sprite.LocalScale = new Microsoft.Xna.Framework.Vector3(scale);
+            sprite.Update(0f);
+            AssertSize(10f * scale, 4f * scale, rig, sprite);
+        }
+
+        // Nothing changes: the body is left as it is, without allocating.
+        for (var i = 0; i < 100; i++)
+        {
+            sprite.Update(0f);
+        }
+
+        var before = AllocationWindow.Start();
+        for (var i = 0; i < 1000; i++)
+        {
+            sprite.Update(0f);
+        }
+
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+
+    [Theory]
+    // Disabled with a body built late, disabled while still waiting for a size, and reloaded.
+    [InlineData("disabled once built")]
+    [InlineData("disabled while waiting")]
+    [InlineData("reloaded")]
+    public void ASpriteThatLackedASize_StillFollowsTheScaleOnceItsBodyIsRebuilt(string rebuild)
+    {
+        var assets = OneVolume(0f);
+        using var rig = new Rig(assets);
+        var sprite = EnterScaledSprite(rig, assets, Microsoft.Xna.Framework.Vector3.Zero);
+        sprite.Owner.IsEnabled = rebuild != "disabled while waiting";
+
+        sprite.LocalScale = new Microsoft.Xna.Framework.Vector3(0.5f);
+        sprite.Update(0f);
+        if (rebuild == "reloaded")
+        {
+            sprite.ReloadSpriteAsset(assets.SpriteId, assets.Data);
+        }
+        else
+        {
+            sprite.Owner.IsEnabled = false;
+            sprite.Owner.IsEnabled = true;
+        }
+
+        sprite.LocalScale = Microsoft.Xna.Framework.Vector3.One;
+        sprite.Update(0f);
+
+        AssertSize(10f, 4f, rig, sprite);
+    }
+
+    [Fact]
+    public void ATurnedVolumeBuiltUnderAParentOfNoSize_TakesItsTurnedSizeBack()
+    {
+        var assets = OneVolume(90f);
+        using var rig = new Rig(assets);
+        var sprite = new StaticSpriteComponent
+        {
+            SpriteAssetId = assets.SpriteId,
+            LocalScale = new Microsoft.Xna.Framework.Vector3(2f, 1f, 1f),
+        };
+        var parent = new Entity
+        {
+            RootComponent = new TestSceneComponent { LocalScale = Microsoft.Xna.Framework.Vector3.Zero },
+        };
+        parent.AddChild(new Entity { RootComponent = sprite });
+        EditorWorldEditingService.AddEntityReference(rig.World, new EntityReference { AssetId = Guid.Empty, Entity = parent });
+        sprite.Update(0f);
+
+        parent.RootComponent.LocalScale = Microsoft.Xna.Framework.Vector3.One;
+        sprite.Update(0f);
+
+        // The width of the volume lies along Y, which is not stretched, and its height along X, stretched twice.
+        AssertSize(8f, 10f, rig, sprite);
+    }
+
+    [Fact]
+    public void AScaleUnderTheThreshold_GivesNoBody()
+    {
+        var assets = OneVolume(0f);
+        using var rig = new Rig(assets);
+        var sprite = EnterScaledSprite(rig, assets, new Microsoft.Xna.Framework.Vector3(1e-7f, 1f, 1f));
+
+        sprite.Update(0f);
+
+        Assert.Equal(0, rig.Physics.CollisionObjectCount);
+    }
+
+    [Fact]
+    public void AParentOfNoSize_DoesNotDelayTheBodyOfASprite()
+    {
+        var assets = OneVolume(0f);
+        using var rig = new Rig(assets);
+        var sprite = new StaticSpriteComponent { SpriteAssetId = assets.SpriteId };
+        var parent = new Entity
+        {
+            RootComponent = new TestSceneComponent { LocalScale = Microsoft.Xna.Framework.Vector3.Zero },
+        };
+        parent.AddChild(new Entity { RootComponent = sprite });
+
+        EditorWorldEditingService.AddEntityReference(rig.World, new EntityReference { AssetId = Guid.Empty, Entity = parent });
+
+        Assert.Equal(1, rig.Physics.CollisionObjectCount);
+    }
+
+    // One volume of 10 by 4.
+    private static SpriteAssets OneVolume(float degrees)
+    {
+        var assets = new SpriteAssets();
+        assets.Data.CollisionShapes.RemoveAt(1);
+        assets.Data.CollisionShapes[0].Shape = new ShapeRectangle(10f, 4f);
+        assets.Data.CollisionShapes[0].Rotation = degrees;
+        return assets;
+    }
+
+    private static void AssertSize(float width, float height, Rig rig, StaticSpriteComponent sprite)
+    {
+        rig.Physics.Update(1f / 30f);
+        var bounds = GetBody(rig, sprite).Item2;
+        Assert.Equal(width, bounds.Max.X - bounds.Min.X, 2);
+        Assert.Equal(height, bounds.Max.Y - bounds.Min.Y, 2);
     }
 }

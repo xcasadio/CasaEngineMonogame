@@ -13,6 +13,12 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
     private BoundingBox _boundingBox;
     private bool _lock;
 
+    // True while bodies are wanted but the component has no size on an axis: Update builds them once it has one.
+    private bool _awaitsSize;
+
+    // A size under this is zero.
+    private const float NullBodyScale = 1e-6f;
+
     //dynamic object
     private Vector3 _velocity;
     //The velocity a game gives a dynamic component before its body exists (a script initialized with the entity runs before
@@ -177,6 +183,11 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
     {
         base.Update(elapsedTime);
 
+        if (_awaitsSize && HasSize())
+        {
+            CreatePhysicsObject();
+        }
+
         if (!Owner.World.ExecutionPolicy.UpdatePhysicsComponents)
         {
             if (Owner.World.ExecutionPolicy.UseExternalViewManagement && IsBoundingBoxDirty)
@@ -242,6 +253,13 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
             return;
         }
 
+        //A shape cannot take a zero scale (ADR-0458).
+        _awaitsSize = !HasSize();
+        if (_awaitsSize)
+        {
+            return;
+        }
+
         BuildFixtureGroups(fixtures);
 
         if (PhysicsType == PhysicsType.Dynamic && _fixtureGroups.Count > 1)
@@ -254,10 +272,23 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
 
         var worldMatrix = PhysicsWorldMatrix;
 
+        //A shape takes the size of the scale; a negative axis mirrors the poses of the fixtures (ADR-0458).
+        var scale = LocalScale;
+        var bodyScale = new Vector3(MathF.Abs(scale.X), MathF.Abs(scale.Y), MathF.Abs(scale.Z));
+        var signs = new Vector3(MathF.Sign(scale.X), MathF.Sign(scale.Y), MathF.Sign(scale.Z));
+
         for (int i = 0; i < _fixtureGroups.Count; i++)
         {
             var group = _fixtureGroups[i];
-            _bodies.Add(CreateBody(group, ref worldMatrix));
+            if (signs != Vector3.One)
+            {
+                for (int fixtureIndex = 0; fixtureIndex < group.Fixtures.Count; fixtureIndex++)
+                {
+                    group.Fixtures[fixtureIndex] = group.Fixtures[fixtureIndex].Mirrored(signs.X, signs.Y, signs.Z);
+                }
+            }
+
+            _bodies.Add(CreateBody(group, bodyScale, ref worldMatrix));
         }
 
         if (_pendingDynamicVelocity != Vector3.Zero && DynamicBody is { } dynamicBody)
@@ -268,7 +299,13 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
         _pendingDynamicVelocity = Vector3.Zero;
     }
 
-    private PhysicsBody CreateBody(FixtureGroup group, ref Matrix worldMatrix)
+    private bool HasSize()
+    {
+        var scale = LocalScale;
+        return MathF.Abs(scale.X) > NullBodyScale && MathF.Abs(scale.Y) > NullBodyScale && MathF.Abs(scale.Z) > NullBodyScale;
+    }
+
+    private PhysicsBody CreateBody(FixtureGroup group, Vector3 bodyScale, ref Matrix worldMatrix)
     {
         var fixtures = group.Fixtures;
         var singleFixture = fixtures.Count == 1 && fixtures[0].HasIdentityPose ? fixtures[0] : null;
@@ -277,18 +314,18 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
         {
             case PhysicsType.Static:
                 return singleFixture != null
-                    ? PhysicsWorld.AddStaticObject(singleFixture.Shape, LocalScale, ref worldMatrix, this, PhysicsDefinition, group.ProfileId, singleFixture.Tag)
-                    : PhysicsWorld.AddStaticObject(fixtures, LocalScale, ref worldMatrix, this, PhysicsDefinition, group.ProfileId);
+                    ? PhysicsWorld.AddStaticObject(singleFixture.Shape, bodyScale, ref worldMatrix, this, PhysicsDefinition, group.ProfileId, singleFixture.Tag)
+                    : PhysicsWorld.AddStaticObject(fixtures, bodyScale, ref worldMatrix, this, PhysicsDefinition, group.ProfileId);
 
             case PhysicsType.Kinetic:
                 return singleFixture != null
-                    ? PhysicsWorld.AddGhostObject(singleFixture.Shape, LocalScale, ref worldMatrix, this, group.ProfileId, singleFixture.Tag)
-                    : PhysicsWorld.AddGhostObject(fixtures, LocalScale, ref worldMatrix, this, group.ProfileId);
+                    ? PhysicsWorld.AddGhostObject(singleFixture.Shape, bodyScale, ref worldMatrix, this, group.ProfileId, singleFixture.Tag)
+                    : PhysicsWorld.AddGhostObject(fixtures, bodyScale, ref worldMatrix, this, group.ProfileId);
 
             default:
                 return singleFixture != null
-                    ? PhysicsWorld.AddRigidBody(singleFixture.Shape, LocalScale, ref worldMatrix, this, PhysicsDefinition, group.ProfileId, singleFixture.Tag)
-                    : PhysicsWorld.AddRigidBody(fixtures, LocalScale, ref worldMatrix, this, PhysicsDefinition, group.ProfileId);
+                    ? PhysicsWorld.AddRigidBody(singleFixture.Shape, bodyScale, ref worldMatrix, this, PhysicsDefinition, group.ProfileId, singleFixture.Tag)
+                    : PhysicsWorld.AddRigidBody(fixtures, bodyScale, ref worldMatrix, this, PhysicsDefinition, group.ProfileId);
         }
     }
 
@@ -338,6 +375,8 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
 
     private void DestroyPhysicsObject()
     {
+        _awaitsSize = false;
+
         if (PhysicsWorld == null)
         {
             return;

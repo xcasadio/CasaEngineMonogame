@@ -470,6 +470,22 @@ public sealed class StaticSpriteWorldTransformTests : IDisposable
         Assert.Equal(SpriteBlendMode.AlphaBlend, Harness.Read<SpriteBlendMode>(entry, "BlendMode"));
     }
 
+    [Theory]
+    [InlineData(1f, false)]
+    [InlineData(-1f, true)]
+    public void Submit_DrawsAMirroredSpriteTwoSided_ThenRestoresTheRenderer(float scaleX, bool twoSided)
+    {
+        _source = new Rectangle(0, 0, 16, 16);
+        _origin = Point.Zero;
+        var harness = new Harness();
+        var sprite = harness.Place(Placement.Root, Mode.Opaque, Vector3.Zero, new Vector3(scaleX, 1f, 1f), Vector3.Zero);
+
+        sprite.Submit(Rectangle.Empty);
+
+        Assert.Equal(twoSided, Harness.Read<bool>(harness.SingleEntry(), "NoCull"));
+        Assert.False(harness.Renderer.SubmissionTwoSided);
+    }
+
     private static void AssertMatrix(Matrix expected, Matrix actual)
     {
         float[] expectedTerms = Matrix.ToFloatArray(expected);
@@ -518,6 +534,64 @@ public sealed class StaticSpriteWorldTransformTests : IDisposable
         AssertPoint(new Vector3(2f, 3f, 1f), Harness.Read<Vector3>(entry, "FaceCameraScale"), "scale");
         AssertPoint(new Vector3(40f, -15f, 7f), Harness.Read<Vector3>(entry, "FaceCameraPosition"), "position");
         Assert.Equal(mode == Mode.OpaqueWithSortKey, Harness.Read<bool>(entry, "HasSortKey"));
+    }
+
+    [Theory]
+    [InlineData(1f, 1f, 1f, 1f, false)]
+    [InlineData(-1f, 1f, 1f, 1f, false)]
+    [InlineData(1f, -1f, 1f, 1f, false)]
+    [InlineData(-1f, -1f, 1f, 1f, false)]
+    [InlineData(1f, 1f, -1f, 1f, false)]
+    [InlineData(1f, 1f, 1f, -1f, false)]
+    [InlineData(-1f, 1f, -1f, 1f, false)]
+    [InlineData(-1f, 1f, 1f, -1f, false)]
+    [InlineData(1f, 1f, -1f, 1f, true)]
+    [InlineData(1f, -1f, -1f, 1f, true)]
+    public void AFacingSprite_KeepsTheMirrorsOfItsScaleChain_ForEachView(float x, float y, float parentX, float parentY, bool turned)
+    {
+        _source = new Rectangle(0, 0, 16, 16);
+        _origin = new Point(4, 4);
+        var harness = new Harness();
+        StaticSpriteComponent sprite = harness.Place(Placement.ChildEntity, Mode.Opaque, Vector3.Zero, new Vector3(2f * x, 3f * y, 1f),
+            Vector3.Zero, turned ? Quaternion.CreateFromAxisAngle(Vector3.UnitZ, 0.8f) : null,
+            turned ? Quaternion.CreateFromAxisAngle(Vector3.UnitZ, 0.5f) : null);
+        sprite.SpatialParent!.LocalScale = new Vector3(parentX, parentY, 1f);
+        sprite.Billboard = SpriteBillboardMode.FaceCamera;
+        float signX = x * parentX;
+        float signY = y * parentY;
+
+        sprite.Submit(Rectangle.Empty);
+
+        object entry = harness.SingleEntry();
+        Assert.Equal(signX * signY < 0f, Harness.Read<bool>(entry, "NoCull"));
+        Assert.False(harness.Renderer.SubmissionTwoSided);
+        foreach (Vector3 eye in new[] { new Vector3(0f, 0f, 50f), new Vector3(30f, 10f, -50f) })
+        {
+            Matrix view = Matrix.CreateLookAt(eye, Vector3.Zero, Vector3.Up);
+            Matrix camera = SpriteRendererComponent.GetCameraRotation(in view);
+            Matrix drawn = DrawnMatrix(harness, in view);
+            AssertPoint(camera.Right * (signX * 16f * 2f), drawn.Right, "right axis");
+            AssertPoint(camera.Up * (signY * 16f * 3f), drawn.Up, "up axis");
+        }
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void AFacingSpriteUnderAnAttachmentOfAbsoluteScale_TakesNoMirrorFromAbove(bool absoluteScale, bool mirrored)
+    {
+        _source = new Rectangle(0, 0, 16, 16);
+        _origin = Point.Zero;
+        var harness = new Harness();
+        StaticSpriteComponent sprite = harness.Place(Placement.Root, Mode.Opaque, Vector3.Zero, Vector3.One, Vector3.Zero);
+        var attachment = new BoneAttachmentComponent { AbsoluteScale = absoluteScale };
+        new TransformComponent { LocalScale = new Vector3(-1f, 1f, 1f) }.AddChildComponent(attachment);
+        attachment.AddChildComponent(sprite);
+        sprite.Billboard = SpriteBillboardMode.FaceCamera;
+
+        sprite.Submit(Rectangle.Empty);
+
+        Assert.Equal(mirrored, Harness.Read<Vector3>(harness.SingleEntry(), "FaceCameraScale").X < 0f);
     }
 
     [Fact]

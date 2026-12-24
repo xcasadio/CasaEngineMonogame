@@ -1,6 +1,6 @@
 # ADR-0452: A static sprite can face the camera of each view
 
-- **Status**: Accepted
+- **Status**: Accepted. Amended on 2026-12-24 (the mode keeps the mirrors of the scales, see Amendment)
 - **Date**: 2026-12-23
 - **Source**: this chantier: OpenSpec change `openspec/changes/add-world-space-bone-attachment-rule/` (`design.md` decision 3, questions Q4 answered (a), Q5 answered no and Q6 answered "include it" by the author on 2026-12-23), branch `chantier/world-space-bone-attachment`.
 
@@ -24,7 +24,18 @@ How modern engines do it: Godot `SpriteBase3D.billboard` (`BaseMaterial3D.Billbo
 
 - A sprite faces the camera of every view without being a child of a camera and without game code copying the camera rotation every frame.
 - Existing worlds draw as before: the key is optional.
-- The gizmo of the editor shows the orientation of the component, not the one of the drawing. A mirrored scale (negative axis) is not kept by the mode: the lengths of the axes are used. A fixed-axis mode (Godot `BILLBOARD_FIXED_Y`) and a billboard for 3D models are not done; a mode can be added to the enumeration without changing the format.
+- The gizmo of the editor shows the orientation of the component, not the one of the drawing. The mirrors of the scales are kept (see Amendment). A fixed-axis mode (Godot `BILLBOARD_FIXED_Y`) and a billboard for 3D models are not done; a mode can be added to the enumeration without changing the format.
 - The rebuild of the matrix at the flush costs a few operations per entry in the mode, and allocates nothing.
+
+## Amendment of 2026-12-24: the mode keeps the mirrors
+
+Decided by the author when this mode met the mirrored sprites and bodies of ADR-0457 and ADR-0458: with the lengths of the axes alone, a mirrored sprite facing the camera showed an unmirrored picture beside a mirrored body. It replaces the sentence of the Consequences that said a negative scale was not kept.
+
+- On X and on Y, the drawn scale is the length of the world axis, negated when the scales of the component and of its spatial parents hold an odd number of negative values on that axis. A bone attachment of absolute scale ends this chain, since nothing above it scales what is under it.
+- The signs come from the scales, not from the world matrix: its determinant or its axes do not tell a mirror on X from a mirror on Y turned half a turn, which this mode draws differently.
+- Rotations stay out of the drawing, those of the parents too: under a parent that is both turned and mirrored, the picture is mirrored on the axis where the scale was given, without the turn. Seen from the front without any rotation, it is the picture of the sprite without the mode. A parent turned half a turn around Y shows the picture flipped without the mode, and does not flip it in the mode.
+- Mirrors on X and Y together are a half turn in the plane of the picture. A negative Z changes nothing, the quad being flat.
+- When only one of X and Y is mirrored, the entry is drawn without face culling (ADR-0457).
+- The scales of the bones of a skeleton pose are not part of the chain.
 
 See also: ADR-0151, ADR-0301, ADR-0402.
