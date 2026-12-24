@@ -19,6 +19,7 @@ public class StaticModelMesh
     private Color[] _colors = Array.Empty<Color>();
     private StaticMorphTarget[] _morphTargets = Array.Empty<StaticMorphTarget>();
     private Dictionary<StaticMorphChannel, BoundingBox> _morphBounds;
+    private Vector3? _shapeInstanceCenter;
     private Dictionary<SubMesh, SubMeshCenter> _subMeshCenters;
 
     // Whether the triangles make a closed surface (IsClosedSurface): 0 not established yet, 1 closed, 2 open.
@@ -133,6 +134,37 @@ public class StaticModelMesh
 
     /// <summary>The box, in the space of the mesh, of the shape its targets have at <paramref name="weights"/>.</summary>
     internal BoundingBox GetMorphBounds(in StaticMorphWeights weights) => GetShapeBounds(new StaticMorphShape(weights), new Vector3[_vertices.Length]);
+
+    /// <summary>
+    /// A mesh that draws the vertices of <paramref name="vertexBuffer"/> with the indices, the sub-meshes, the material and the
+    /// slots of this one (ADR-0410); it owns nothing. <paramref name="bounds"/> holds every shape the buffer can take, and its
+    /// centre is where the mesh is sorted.
+    /// </summary>
+    internal StaticModelMesh CreateShapeInstance(VertexBuffer vertexBuffer, in BoundingBox bounds)
+    {
+        var instance = new StaticModelMesh
+        {
+            Name = Name,
+            SlotName = SlotName,
+            MaterialSlotIndex = MaterialSlotIndex,
+            PrimitiveType = PrimitiveType,
+            MaterialIndex = MaterialIndex,
+            TextureAssetId = TextureAssetId,
+            MaterialAssetId = MaterialAssetId,
+            Material = Material,
+            Texture = Texture,
+            VertexBuffer = vertexBuffer,
+            IndexBuffer = IndexBuffer,
+            Min = bounds.Min,
+            Max = bounds.Max,
+        };
+        instance._vertices = _vertices;
+        instance._indices = _indices;
+        instance._colors = _colors;
+        instance._shapeInstanceCenter = (bounds.Min + bounds.Max) * 0.5f;
+        instance.SubMeshes.AddRange(SubMeshes);
+        return instance;
+    }
 
     private BoundingBox GetShapeBounds(in StaticMorphShape shape, Vector3[] positions)
     {
@@ -400,6 +432,12 @@ public class StaticModelMesh
 
     internal Vector3 GetDrawCenter(SubMesh subMesh)
     {
+        // The vertices kept here are those of the base shape, not of the one that is drawn.
+        if (_shapeInstanceCenter is { } shapeCenter)
+        {
+            return shapeCenter;
+        }
+
         if (subMesh is null || subMesh.PrimitiveCount == 0)
         {
             return (Min + Max) * 0.5f;

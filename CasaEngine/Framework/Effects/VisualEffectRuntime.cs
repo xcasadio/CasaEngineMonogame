@@ -501,6 +501,8 @@ public sealed class VisualEffectRuntime
             EffectDraw = draw,
             RenderLayer = mesh.RenderLayer,
             BackgroundPriority = mesh.BackgroundPriority,
+            MorphClipName = mesh.Morph?.Clip,
+            MorphLoop = mesh.Morph?.Loop ?? false,
         };
         Vector3 rotation = mesh.RotationDegrees;
         if (rotation != Vector3.Zero)
@@ -511,10 +513,20 @@ public sealed class VisualEffectRuntime
         state.BaseRotationDegrees = rotation;
         state.ElementOrientation = model.LocalOrientation;
         state.Flipbook = mesh.Flipbook;
+        state.Morph = mesh.Morph;
         state.Draw = draw;
         state.Root = model;
+        draw.MorphTime = mesh.Morph?.StartSeconds ?? 0.0;
         if (!CreateEntity(state, model, path, out failure))
         {
+            return false;
+        }
+
+        if (mesh.Morph != null && model.MorphClip == null)
+        {
+            failure = model.StaticModel is { } loaded
+                ? $"the model '{loaded.Name}' ({mesh.ModelAssetId}) has no morph clip '{mesh.Morph.Clip}'."
+                : $"the model {mesh.ModelAssetId} of the morph clip '{mesh.Morph.Clip}' is not loaded.";
             return false;
         }
 
@@ -1534,6 +1546,19 @@ public sealed class VisualEffectRuntime
         state.Draw.UvTransform = new Vector4(1f / columns, 1f / rows, cell % columns / (float)columns, cell / columns / (float)rows);
     }
 
+    // ADR-0410: the time of the clip counted from the activation of the element. It goes on past the end of the clip, so that a clip
+    // that loops is folded once it is drawn, after the interpolation between two steps.
+    private void ApplyMorph(ElementState state, double time)
+    {
+        if (state.Morph is not { } morph)
+        {
+            return;
+        }
+
+        double age = _stepsPerSecond > 0 ? (_step - state.ActivationStep) / (double)_stepsPerSecond : Math.Max(0d, time - state.ActivationTime);
+        state.Draw.MorphTime = morph.StartSeconds + age * morph.Speed;
+    }
+
     // The floor of a number of images, a value within 1e-9 of a whole number counting as that number (as the particles).
     private static double FloorNear(double value)
     {
@@ -1562,6 +1587,7 @@ public sealed class VisualEffectRuntime
         ApplyPosition(state);
         ApplyRotation(state);
         ApplyFlipbook(state, time);
+        ApplyMorph(state, time);
         ApplyScale(state);
         ApplyVisible(state);
         StaticModelEffectDraw draw = state.Draw;
@@ -2173,6 +2199,7 @@ public sealed class VisualEffectRuntime
         public Quaternion ElementOrientation = Quaternion.Identity;
         public Vector3 BaseRotationDegrees;
         public VisualEffectMeshFlipbook Flipbook;
+        public VisualEffectMeshMorph Morph;
         public int ActivationStep;
         public double ActivationTime;
         public Entity Entity;

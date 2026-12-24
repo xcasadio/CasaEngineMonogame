@@ -57,6 +57,12 @@ public class StaticModelSubMeshComponent : PrimitiveComponent
     public MaterialUvOffsetOverrides UvOffsetOverrides { get; set; }
 
     /// <summary>
+    /// The shape a visual effect gives the mesh (ADR-0410), drawn instead of <see cref="ModelMesh"/>; null when it plays none.
+    /// Owned by the parent <see cref="StaticModelComponent"/>.
+    /// </summary>
+    internal StaticMorphMeshInstance MorphInstance { get; set; }
+
+    /// <summary>
     /// <c>true</c> when this component was auto-generated from a <see cref="StaticModelComponent"/>.
     /// The parent's <c>Save()</c> uses this flag to skip serializing generated children.
     /// </summary>
@@ -95,8 +101,15 @@ public class StaticModelSubMeshComponent : PrimitiveComponent
         var invTranspose = Matrix.Transpose(Matrix.Invert(world));
         var owningModel = IsGeneratedFromModel ? FindOwningModel() : null;
         var shadowFlagSource = owningModel ?? (PrimitiveComponent)this;
+        var drawnMesh = ModelMesh;
+        if (MorphInstance != null)
+        {
+            MorphInstance.Show(owningModel?.EffectDraw?.DrawnMorphTime ?? 0.0);
+            drawnMesh = MorphInstance.Mesh;
+        }
+
         _meshRendererComponent.AddMesh(
-            ModelMesh,
+            drawnMesh,
             world,
             invTranspose,
             materialOverridesBySlotIndex: MaterialOverridesBySlotIndex,
@@ -118,6 +131,12 @@ public class StaticModelSubMeshComponent : PrimitiveComponent
         if (ModelMesh == null)
         {
             return base.GetBoundingBox();
+        }
+
+        // Every shape of the clip, so that the element stays drawn when its base shape is out of the view.
+        if (MorphInstance != null)
+        {
+            return MorphInstance.Bounds.Transform(WorldMatrixWithScale);
         }
 
         var min = new Vector3(float.MaxValue);

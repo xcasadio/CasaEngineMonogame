@@ -24,7 +24,7 @@ namespace CasaEngine.Tests.Rendering;
 /// can be created.
 /// </summary>
 [Collection(GpuDeviceCollection.Name)]
-public class StaticModelEffectGpuTests
+public partial class StaticModelEffectGpuTests
 {
     private const int Size = 32;
     private const float Tolerance = 0.01f;

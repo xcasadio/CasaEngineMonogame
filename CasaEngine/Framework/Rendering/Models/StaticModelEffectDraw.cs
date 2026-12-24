@@ -92,6 +92,14 @@ public sealed class StaticModelEffectDraw
     public Vector4 UvTransform { get; set; } = IdentityUvTransform;
 
     /// <summary>
+    /// The time of the morph clip the model plays (ADR-0410), in seconds that go on past the end of the clip; 0 when it plays none.
+    /// </summary>
+    internal double MorphTime { get; set; }
+
+    /// <summary>The time of the morph clip to draw: the one of the drawn state of the element inside a render scope, else the logic one.</summary>
+    internal double DrawnMorphTime => RenderState != null && RenderState.TryGetDrawnValues(out var drawn) ? drawn.MorphTime : MorphTime;
+
+    /// <summary>
     /// A texture produced by the running game that replaces the base texture of every slot of the model, an untextured slot
     /// included, from the next draw on (ADR-0414); null, the default, draws the model with its own textures. The colour factor,
     /// the sampler and the coordinates of the model are kept, and the texture is read in display colours as any base texture.
@@ -118,7 +126,7 @@ public sealed class StaticModelEffectDraw
     internal Effects.EffectElementRenderState RenderState { get; set; }
 
     /// <summary>The values set on this object, as the logic left them.</summary>
-    internal StaticModelEffectDrawValues LogicValues => new(BlendMode, _opacity, _colorMultiplier, _baseTintColor, _baseTintAmount, UvTransform);
+    internal StaticModelEffectDrawValues LogicValues => new(BlendMode, _opacity, _colorMultiplier, _baseTintColor, _baseTintAmount, UvTransform, MorphTime);
 
     /// <summary>False when the element is drawn on a clock and its drawn state hides it (ADR-0378).</summary>
     internal bool IsDrawn => RenderState == null || RenderState.IsDrawnVisible;
@@ -213,4 +221,5 @@ internal readonly record struct StaticModelEffectDrawValues(
     Vector3 ColorMultiplier,
     Vector3 BaseTintColor,
     float BaseTintAmount,
-    Vector4 UvTransform);
+    Vector4 UvTransform,
+    double MorphTime);
