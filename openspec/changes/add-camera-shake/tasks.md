@@ -26,7 +26,9 @@ Résultats du 2026-12-24, sur `80bdc726c` (`main` `85dc1f232` intégré par `796
 - Suite entière, groupe par groupe, sans parallélisme, sous la surveillance des objets USER (20 au plus) : 16 500 tests, 0 échec, 0 ignoré. Le groupe `Diagnostics` ne contient aucun test. Les tests tournent dans `dotnet` (`RunConfiguration.DotNetHostPath`), avec un script équivalent à `run-test-groups.sh`, car un `.exe` neuf reste suspendu sur cette machine.
 - `openspec validate --strict` : les quatre changements valides. `--all --strict` : 13 valides, 7 en échec, les sept d'avant la branche.
 - Contrôle de la documentation : une seule ancre morte, dans `docs/engine/demos-check-notes.md`, présente avant la branche.
-- Reste la vérification indépendante.
+- Vérification indépendante de `80bdc726c` : approuvée avec réserves, aucune bloquante. Corrigées : le retour de deux transformations qui se chevauchent (`433004524`), trois comportements sans test (`0e4b674f7`), les textes (`4715cfed7`).
+- `main` `51ff01a49` (modules de particules) intégré par `79a848d7d` : les deux builds à 0 erreur, groupes `Cutscenes`, `EditorServices`, `Scene`, `Rendering`, `Effects`, `Particles` et panneaux d'éditeur des cutscenes, des effets et des particules à 0 échec, tests graphiques en série. La suite entière n'a pas été relancée.
+- Reste la vérification de ces changements.
 
 ## Workflow follow-up
 
