@@ -13,6 +13,8 @@ internal sealed class EditorScratchFolder : IDisposable
     /// <summary>Creates <paramref name="name"/> in <paramref name="parent"/>, after having deleted the folders no editor uses there.</summary>
     public EditorScratchFolder(string parent, string name)
     {
+        // Absolute, because the current folder may change before the end.
+        parent = System.IO.Path.GetFullPath(parent);
         DeleteUnused(parent);
         Path = System.IO.Path.Combine(parent, name);
         Directory.CreateDirectory(Path);
@@ -62,25 +64,37 @@ internal sealed class EditorScratchFolder : IDisposable
             // Held until the rest is gone, so that a deletion that fails half-way is taken up again later.
             using (new FileStream(markerPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
             {
-                foreach (var child in Directory.GetDirectories(folder))
-                {
-                    Directory.Delete(child, recursive: true);
-                }
-
-                foreach (var file in Directory.GetFiles(folder))
-                {
-                    if (!string.Equals(System.IO.Path.GetFileName(file), MarkerName, StringComparison.OrdinalIgnoreCase))
-                    {
-                        File.Delete(file);
-                    }
-                }
+                DeleteContent(folder, markerPath);
             }
 
-            Directory.Delete(folder, recursive: true);
+            File.Delete(markerPath);
+            Directory.Delete(folder);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             // In use, or an assembly in it is still loaded.
+        }
+    }
+
+    // Not Directory.Delete with recursive: it stops at a link inside the folder. The link is deleted, never what it points to.
+    private static void DeleteContent(string folder, string? keptFile)
+    {
+        foreach (var child in Directory.GetDirectories(folder))
+        {
+            if ((File.GetAttributes(child) & FileAttributes.ReparsePoint) == 0)
+            {
+                DeleteContent(child, keptFile: null);
+            }
+
+            Directory.Delete(child);
+        }
+
+        foreach (var file in Directory.GetFiles(folder))
+        {
+            if (!string.Equals(file, keptFile, StringComparison.OrdinalIgnoreCase))
+            {
+                File.Delete(file);
+            }
         }
     }
 }

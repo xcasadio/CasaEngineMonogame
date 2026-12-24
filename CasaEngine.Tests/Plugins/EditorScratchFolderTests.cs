@@ -41,6 +41,53 @@ public sealed class EditorScratchFolderTests : IDisposable
     }
 
     [Fact]
+    public void ALinkInAFolder_IsDeleted_AndNotWhatItPointsTo()
+    {
+        string parent = Path.Combine(_project.Path, "Copies");
+        string target = Directory.CreateDirectory(Path.Combine(_project.Path, "Target")).FullName;
+        File.WriteAllText(Path.Combine(target, "Kept.txt"), "kept");
+        var folder = new EditorScratchFolder(parent, "linked");
+        Directory.CreateDirectory(Path.Combine(folder.Path, "module"));
+        foreach (string link in new[] { Path.Combine(folder.Path, "direct"), Path.Combine(folder.Path, "module", "nested") })
+        {
+            using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{link}\" \"{target}\"")
+            {
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+            });
+            process.WaitForExit();
+            Assert.True(File.Exists(Path.Combine(link, "Kept.txt")));
+        }
+
+        folder.Dispose();
+
+        Assert.False(Directory.Exists(folder.Path));
+        Assert.True(File.Exists(Path.Combine(target, "Kept.txt")));
+    }
+
+    [Fact]
+    public void ARelativeProjectPath_KeepsItsFolder_WhenTheCurrentFolderChanges()
+    {
+        string current = Environment.CurrentDirectory;
+        try
+        {
+            Environment.CurrentDirectory = _project.Path;
+            var folder = new EditorScratchFolder(Path.Combine(".", "Copies"), "relative");
+            string made = Path.Combine(_project.Path, "Copies", "relative");
+            Assert.True(Directory.Exists(made));
+
+            Environment.CurrentDirectory = Path.GetTempPath();
+            folder.Dispose();
+
+            Assert.False(Directory.Exists(made));
+        }
+        finally
+        {
+            Environment.CurrentDirectory = current;
+        }
+    }
+
+    [Fact]
     public void AFileStillHeld_LeavesTheFolderForLater()
     {
         string parent = Path.Combine(_project.Path, "Copies");
