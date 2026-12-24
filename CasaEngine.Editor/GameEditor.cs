@@ -165,6 +165,9 @@ public partial class GameEditor : Game, IObservableUpdate
     private readonly EditorDirtyStateService _editorDirtyState = EditorDirtyStateService.Current;
     private HostedEditorGameAdapter _editorRuntime;
     private EditorPlayModeService _playModeService;
+
+    // The choice of the author for the open project. F5 and the toolbar follow it, a script or a remote client does not.
+    private EditorPlayOptions _playOptions = EditorPlayOptions.Default;
     private EditorRemoteControl _remoteControl;
     private EditorPlaySessionController _playSessionController;
     private EditorShaderSourceHotReloadService _shaderSourceHotReloadService;
@@ -622,16 +625,11 @@ public partial class GameEditor : Game, IObservableUpdate
     }
 
     /// <summary>
-    /// Clears the worlds of the editor before it releases anything they use (ADR-0259): the play world if a session runs, then
+    /// Clears the worlds of the editor before it releases anything they use (ADR-0259): the game ends first if a session runs, then
     /// the edit world, which gives <c>OnEndPlay</c> to their proxies and <c>Detach</c> to their components. Nothing to do when the
     /// editor never created its runtime or has no world. The controller forgets its worlds, so no later stop restores them.
     /// </summary>
-    private void CloseEditorWorlds()
-    {
-        var (editWorld, playWorld) = EditorPlaySessionController.GetWorldsToClose(_playSessionController, _editorRuntime?.GameManager);
-        EditorWorldSleepService.CloseWorlds(editWorld, playWorld);
-        _playSessionController?.ReleaseWorlds();
-    }
+    private void CloseEditorWorlds() => EditorPlaySessionController.CloseWorlds(_playSessionController, _editorRuntime);
 
     private void BuildMenuBar()
     {
@@ -755,6 +753,7 @@ public partial class GameEditor : Game, IObservableUpdate
         _contentBrowserPanel?.ForgetHistoryState();
         _editorDirtyState.ClearAll();
         SynchronizeEditorRuntimeContext();
+        LoadPlayOptions();
         _editorSelection.Clear();
         _screenSelection.ClearSelection();
         _activeScreenPreviewPanel = null;
@@ -1396,7 +1395,7 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             if (_playModeService == null)
             {
-                _playSessionController = new EditorPlaySessionController(() => _editorRuntime);
+                _playSessionController = new EditorPlaySessionController(() => _editorRuntime, CreateGameHost);
                 _playSessionController.SessionStarted += OnPlaySessionStarted;
                 _playSessionController.SessionStopped += OnPlaySessionStopped;
                 _playModeService = new EditorPlayModeService(_playSessionController);
@@ -1407,39 +1406,27 @@ public partial class GameEditor : Game, IObservableUpdate
         }
     }
 
+    private EditorGameHost CreateGameHost(GameStartMode mode)
+        => new(
+            _editorRuntime,
+            _worldViewportPanel?.MainView,
+            mode,
+            Window,
+            () => IsActive,
+            () => _worldViewportPanel?.MainViewScreenBounds ?? Rectangle.Empty,
+            world => _worldViewportPanel?.ShowPlayWorld(world));
+
     private void OnPlaySessionStarted()
     {
         // First: a look-through in progress records its gesture, which the suspended history would refuse.
         _worldViewportPanel?.StopCameraPilot();
         _editorHistory.IsSuspended = true;
         _worldViewportPanel?.EnterPlayMode();
-
-        if (_editorRuntime != null)
-        {
-            // The play world loads on the next hosted update; bind its camera then.
-            _editorRuntime.GameManager.WorldLoaded += OnPlayWorldLoaded;
-        }
-    }
-
-    private void OnPlayWorldLoaded(object sender, EventArgs e)
-    {
-        if (_editorRuntime != null)
-        {
-            _editorRuntime.GameManager.WorldLoaded -= OnPlayWorldLoaded;
-        }
-
-        _worldViewportPanel?.BindPlayWorldCamera();
     }
 
     private void OnPlaySessionStopped()
     {
         _editorHistory.IsSuspended = false;
-
-        if (_editorRuntime != null)
-        {
-            _editorRuntime.GameManager.WorldLoaded -= OnPlayWorldLoaded;
-        }
-
         _worldViewportPanel?.ExitPlayMode();
     }
 
@@ -1459,7 +1446,7 @@ public partial class GameEditor : Game, IObservableUpdate
         Logs.WriteInfo("Gameplay scripts changed: rebuilding before play...");
         return RebuildScriptsNow() && CanPlayWorld();
 
-        bool CanPlayWorld() => CanPlay(IsWorldWaiting ? ["The world could not be opened with the current code."] : []);
+        bool CanPlayWorld() => CanPlay(IsWorldWaiting ? [WorldWaitingProblem] : []);
     }
 
     private bool RebuildScriptsNow()
@@ -1475,6 +1462,23 @@ public partial class GameEditor : Game, IObservableUpdate
         if (TryRebuildPlugins(onlyWhenOutOfDate: false, out bool ready))
         {
             return ready;
+        }
+
+        var shownWorld = _editorRuntime?.GameManager.CurrentWorld;
+        if (!EditorScriptReloadCoordinator.IsRebuildConfigured
+            && _reloadedWorld.TryRetry(shownWorld, OpenWorldNow, () => ShowWorldAgain(shownWorld), out string retryError))
+        {
+            // Nothing to build: the file of the world may have been repaired.
+            if (retryError != null)
+            {
+                ShowReloadedWorldError(retryError);
+            }
+            else
+            {
+                CloseReplacedWorld(shownWorld);
+            }
+
+            return retryError == null;
         }
 
         bool reloaded = TryPersistWorld(
@@ -1512,7 +1516,12 @@ public partial class GameEditor : Game, IObservableUpdate
 
         // The empty world shown for one that did not open has nothing to keep.
         _reloadedWorld.Capture(gameManager.CurrentWorld);
-        if (!IsWorldWaiting)
+        if (IsWorldWaiting)
+        {
+            // It stays the one that stands for the waiting world, but may hold objects of the old code.
+            CloseReplacedWorld(gameManager.CurrentWorld);
+        }
+        else
         {
             PrepareWorldsForScriptReload(gameManager, () => _editorHistory.Clear(
                 new EditorHistoryContext(EditorHistoryContextKind.World, EditorPanelIds.WorldViewport)));
@@ -1537,15 +1546,57 @@ public partial class GameEditor : Game, IObservableUpdate
         gameManager.SetWorldToLoad(reloadedWorld);
     }
 
-    private void StartPlayMode()
+    private void StartPlayMode() => StartPlayMode(_playOptions);
+
+    private void LoadPlayOptions()
     {
+        _playOptions = EditorPlayOptionsStore.Load(GetCurrentProjectDirectory());
+        _worldViewportPanel?.SetPlayOptions(_playOptions);
+    }
+
+    private void OnPlayOptionsChanged(EditorPlayOptions options)
+    {
+        _playOptions = options;
+        if (string.IsNullOrWhiteSpace(EditorProjectSession.CurrentProjectFilePath))
+        {
+            return;
+        }
+
         try
         {
+            EditorPlayOptionsStore.Save(GetCurrentProjectDirectory(), options);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Logs.WriteWarning($"Play options: the choice is kept until the editor closes, its file could not be written: {exception.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Starts a play session: the gesture in progress is given up, the scripts or the plugins that changed are built and loaded
+    /// again, then the edited world is copied and the game starts. Nothing happens while a session runs.
+    /// </summary>
+    private void StartPlayMode(EditorPlayOptions options)
+    {
+        if (_playModeService?.IsPlaySessionActive == true)
+        {
+            return;
+        }
+
+        try
+        {
+            if (_firstWorldToOpen != null && _editorRuntime != null)
+            {
+                // The project was opened in this frame. The session would load its world outside OpenFirstWorld, which would then
+                // take an exception of the game for a world that does not open.
+                OpenFirstWorld(() => _editorRuntime.GameManager.UpdateWorld(new GameTime()));
+            }
+
             if (!_handleEditing.TryStartPlay(
                     EnsureScriptsUpToDateForPlay,
-                    () => TryPersistWorld(PlayModeService.TryStartPlay, error => ShowWorldPersistenceError("Play Mode", error))))
+                    () => TryPersistWorld(() => PlayModeService.TryStartPlay(options), error => ShowWorldPersistenceError("Play Mode", error))))
             {
-                Logs.WriteError("Play mode canceled: gameplay scripts are not buildable.");
+                Logs.WriteError("Play mode canceled: the gameplay code or the world is not ready.");
             }
         }
         catch (Exception ex)
@@ -1642,12 +1693,14 @@ public partial class GameEditor : Game, IObservableUpdate
     }
 
     /// <summary>The frame that loads the first world of the project: code that cannot open it must not close the editor.</summary>
-    private void UpdateHostWithFirstWorld(GameTime gameTime)
+    private void UpdateHostWithFirstWorld(GameTime gameTime) => OpenFirstWorld(() => _editorRuntime.UpdateHost(gameTime));
+
+    private void OpenFirstWorld(Action open)
     {
         var fileName = _firstWorldToOpen;
         _firstWorldToOpen = null;
         var worldError = _reloadedWorld.TryOpen(
-            fileName, _editorRuntime.GameManager.CurrentWorld, () => _editorRuntime.UpdateHost(gameTime), ShowEmptyWorld);
+            fileName, _editorRuntime.GameManager.CurrentWorld, open, ShowEmptyWorld);
         if (worldError != null)
         {
             ShowOpenedWorldError(fileName, worldError);
@@ -1703,6 +1756,8 @@ public partial class GameEditor : Game, IObservableUpdate
             _worldViewportPanel.PlayRequested += StartPlayMode;
             _worldViewportPanel.StopRequested += StopPlayMode;
             _worldViewportPanel.PauseToggleRequested += TogglePlayModePause;
+            _worldViewportPanel.PlayOptionsChanged += OnPlayOptionsChanged;
+            _worldViewportPanel.SetPlayOptions(_playOptions);
         }
 
         _worldViewportContent ??= _worldViewportPanel.CreateContent();
@@ -3190,6 +3245,26 @@ public partial class GameEditor : Game, IObservableUpdate
         });
     }
 
+    /// <summary>
+    /// Runs what opens or creates a project, once the play session is over: loaded inside it, the project would get back the edited
+    /// world of the previous one at Stop. A session that does not stop refuses the action.
+    /// </summary>
+    internal static void RunProjectAction(Action action, Func<bool> isPlaying, Action stopPlaying)
+    {
+        if (isPlaying())
+        {
+            Logs.WriteInfo("Play mode stops: another project is opened.");
+            stopPlaying();
+            if (isPlaying())
+            {
+                Logs.WriteError("The play session could not be stopped: the project is not changed.");
+                return;
+            }
+        }
+
+        action();
+    }
+
     private void ProcessPendingProjectLauncherAction()
     {
         var action = _pendingProjectLauncherAction;
@@ -3199,7 +3274,7 @@ public partial class GameEditor : Game, IObservableUpdate
         }
 
         _pendingProjectLauncherAction = null;
-        action();
+        RunProjectAction(action, () => _playModeService?.IsPlaySessionActive == true || _playSessionController?.Host != null, StopPlayMode);
     }
 
     /// <summary>File &gt; Save and Ctrl+S: asks before overwriting the screens another program changed, then saves.
@@ -8387,9 +8462,9 @@ public partial class GameEditor : Game, IObservableUpdate
         var kb = _windowInputSource.GetKeyboardState();
         bool editorShellCapturesKeyboard = IsEditorShellCapturingKeyboard();
         bool editorShellBlocksViewportPointer = IsEditorShellBlockingViewportPointer(_desktop);
-        if (!editorShellCapturesKeyboard && IsShortcutJustPressed(kb, _previousShortcutKeyboardState, Keys.F5))
+        if (TryGetPlayShortcut(_desktop, _worldViewportPanel?.PlayArgumentsBox, kb, _previousShortcutKeyboardState, out bool stopsPlaying))
         {
-            if (kb.IsKeyDown(Keys.LeftShift) || kb.IsKeyDown(Keys.RightShift))
+            if (stopsPlaying)
             {
                 StopPlayMode();
             }
@@ -8494,6 +8569,10 @@ public partial class GameEditor : Game, IObservableUpdate
 
         using (EditorPerformanceProbe.BeginPhase("MGUI.Desktop.Update"))
         {
+            LeaveNavigationToGame(
+                _desktop,
+                _playModeService?.IsPlaySessionActive == true,
+                _worldViewportPanel?.MainView is { } mainView && _editorRuntime?.InputComponent.InputRouter?.KeyboardFocusViewId == mainView.Id);
             _desktop.Update();
             editorShellCapturesKeyboard = IsEditorShellCapturingKeyboard();
             editorShellBlocksViewportPointer = IsEditorShellBlockingViewportPointer(_desktop);
@@ -8539,6 +8618,13 @@ public partial class GameEditor : Game, IObservableUpdate
                 // Fail-stop: an unhandled gameplay exception ends the play session
                 // instead of killing the editor.
                 Logs.WriteError($"Play mode stopped by an unhandled gameplay exception: {ex}");
+                StopPlayMode();
+            }
+
+            // The game asked for its end during this update, or while it was drawn.
+            if (_playSessionController?.Host?.IsExitRequested == true)
+            {
+                Logs.WriteInfo("Play mode: the game asked to exit.");
                 StopPlayMode();
             }
         }
@@ -8682,9 +8768,40 @@ public partial class GameEditor : Game, IObservableUpdate
     private bool IsEditorShellCapturingKeyboard()
         => _desktop?.ShouldCaptureGameplayInput() == true;
 
+    /// <summary>
+    /// While the view that shows the game has the keyboard, Tab, the arrows, Enter and the pad buttons belong to the game: they must
+    /// neither move the focus of the editor, whose text boxes take the keyboard, nor press its focused button, which may be Play.
+    /// </summary>
+    internal static void LeaveNavigationToGame(MGDesktop desktop, bool isPlaying, bool isGameViewFocused)
+    {
+        bool isSuspended = isPlaying && isGameViewFocused && !desktop.ShouldCaptureGameplayInput();
+        if (desktop.IsNavigationInputSuspended != isSuspended)
+        {
+            desktop.IsNavigationInputSuspended = isSuspended;
+        }
+    }
+
     private static bool IsEditorShellBlockingViewportPointer(MGDesktop? desktop)
         => desktop?.ActiveContextMenu != null
             || (desktop?.OverlayHost?.IsModal == true && desktop.OverlayHost.ActiveOverlay != null);
+
+    /// <summary>
+    /// F5, or Shift+F5 for <paramref name="stop"/>. A text box keeps the key, except the one of the launch arguments
+    /// (<paramref name="argumentsBox"/>), whose text is already in the play options.
+    /// </summary>
+    internal static bool TryGetPlayShortcut(MGDesktop? desktop, MGElement? argumentsBox, KeyboardState current, KeyboardState previous, out bool stop)
+    {
+        stop = current.IsKeyDown(Keys.LeftShift) || current.IsKeyDown(Keys.RightShift);
+        if (!IsShortcutJustPressed(current, previous, Keys.F5))
+        {
+            return false;
+        }
+
+        return desktop?.ShouldCaptureGameplayInput() != true
+            || (argumentsBox != null
+                && ReferenceEquals(desktop.FocusedKeyboardHandler, argumentsBox)
+                && !IsEditorShellBlockingViewportPointer(desktop));
+    }
 
     internal static bool TryGetHistoryShortcut(MGDesktop? desktop, KeyboardState current, KeyboardState previous, out bool redo)
     {
@@ -8867,6 +8984,8 @@ public partial class GameEditor : Game, IObservableUpdate
     private CasaEngine.Framework.Scene.World.World _automationPlaySmokeEditWorld;
     private int _automationPlaySmokeEditEntityCount;
     private readonly List<string> _automationPlaySmokeResults = new();
+    private GameInstance _automationPlaySmokeInstance;
+    private CasaEngine.Framework.Scene.World.World _automationPlaySmokePlayedWorld;
 
     private void ProcessAutomationPlaySmoke(TimeSpan totalGameTime)
     {
@@ -8894,12 +9013,19 @@ public partial class GameEditor : Game, IObservableUpdate
                     return;
                 }
 
+                if (_automationOptions.UnknownPlaySmokeMode != null)
+                {
+                    RecordPlaySmokeCheck($"--play-smoke-mode takes open-world or full-game, not '{_automationOptions.UnknownPlaySmokeMode}'", false);
+                    CompletePlaySmoke(totalGameTime);
+                    return;
+                }
+
                 _automationPlaySmokeEditWorld = gameManager.CurrentWorld;
                 _automationPlaySmokeEditEntityCount = gameManager.CurrentWorld.Entities.Count;
                 RecordPlaySmoke($"baseline: world='{_automationPlaySmokeEditWorld.Name}' entities={_automationPlaySmokeEditEntityCount} camera={_worldViewportPanel?.DescribeViewCameraForAutomation()}");
                 RecordPlaySmoke($"baseline scripts: {EditorScriptAssemblyService.LoadedSourcePath ?? "<none>"}");
                 CaptureAutomationScreenshot("1-edit");
-                _pendingPlaySmokeAction = StartPlayMode;
+                _pendingPlaySmokeAction = () => StartPlayMode(new EditorPlayOptions { Mode = _automationOptions.PlaySmokeMode });
                 AdvancePlaySmokePhase(1, totalGameTime);
                 return;
             }
@@ -8930,7 +9056,15 @@ public partial class GameEditor : Game, IObservableUpdate
                     RecordPlaySmokeCheck("play session started", playing);
                     RecordPlaySmokeCheck("world swapped to play copy", worldSwapped);
                     RecordPlaySmokeCheck("play world materialized", materialized);
-                    RecordPlaySmokeCheck("policy is EditorSimulation", ReferenceEquals(_editorRuntime.ExecutionPolicy, GameplayExecutionPolicies.EditorSimulation));
+                    if (_automationOptions.PlaySmokeMode == GameStartMode.FullGame)
+                    {
+                        RecordFullGameSmokeStart(currentWorld);
+                    }
+                    else
+                    {
+                        RecordPlaySmokeCheck("policy is EditorSimulation", ReferenceEquals(_editorRuntime.ExecutionPolicy, GameplayExecutionPolicies.EditorSimulation));
+                    }
+
                     RecordPlaySmokeCheck("viewport in play mode", _worldViewportPanel?.IsPlayModeActive == true);
                     RecordPlaySmoke($"play: entities={currentWorld.Entities.Count} camera={_worldViewportPanel?.DescribeViewCameraForAutomation()}");
                     RecordPlaySmoke($"play scripts: {EditorScriptAssemblyService.LoadedSourcePath ?? "<none>"}");
@@ -8991,12 +9125,49 @@ public partial class GameEditor : Game, IObservableUpdate
                 RecordPlaySmokeCheck("policy back to EditorPreview", ReferenceEquals(_editorRuntime.ExecutionPolicy, GameplayExecutionPolicies.EditorPreview));
                 RecordPlaySmokeCheck("timescale restored after stop", gameManager.TimeScale == 1f);
                 RecordPlaySmokeCheck("viewport left play mode", _worldViewportPanel?.IsPlayModeActive != true);
+                if (_automationOptions.PlaySmokeMode == GameStartMode.FullGame)
+                {
+                    RecordFullGameSmokeStop(currentWorld);
+                }
+
                 RecordPlaySmoke($"restored: camera={_worldViewportPanel?.DescribeViewCameraForAutomation()}");
                 CaptureAutomationScreenshot("3-restored");
                 CompletePlaySmoke(totalGameTime);
                 return;
             }
         }
+    }
+
+    private void RecordFullGameSmokeStart(CasaEngine.Framework.Scene.World.World playedWorld)
+    {
+        _automationPlaySmokePlayedWorld = playedWorld;
+        _automationPlaySmokeInstance = _editorRuntime.GameInstance;
+
+        string expectedInstance = GameSettings.ProjectSettings.GameInstanceClass;
+        RecordPlaySmokeCheck("policy is EditorFullGame", ReferenceEquals(_editorRuntime.ExecutionPolicy, GameplayExecutionPolicies.EditorFullGame));
+        RecordPlaySmokeCheck(
+            string.IsNullOrWhiteSpace(expectedInstance) ? "no game instance, as the project asks" : $"game instance '{expectedInstance}' started",
+            string.IsNullOrWhiteSpace(expectedInstance)
+                ? _automationPlaySmokeInstance == null
+                : _automationPlaySmokeInstance?.GetType().FullName == expectedInstance);
+        RecordPlaySmoke($"full game: world='{playedWorld.Name}' file='{playedWorld.FileName}' first='{GameSettings.ProjectSettings.FirstWorldLoaded}'");
+        if (_automationPlaySmokeInstance == null)
+        {
+            RecordPlaySmokeCheck("first world is the one of the project",
+                string.Equals(playedWorld.FileName, GameSettings.ProjectSettings.FirstWorldLoaded, StringComparison.OrdinalIgnoreCase));
+        }
+
+        RecordPlaySmokeCheck("view shows the world of the game", ReferenceEquals(_worldViewportPanel?.MainView?.World, playedWorld));
+    }
+
+    private void RecordFullGameSmokeStop(CasaEngine.Framework.Scene.World.World restoredWorld)
+    {
+        RecordPlaySmokeCheck("world of the game cleared", _automationPlaySmokePlayedWorld is { Entities.Count: 0 });
+        RecordPlaySmokeCheck("game instance ended", _editorRuntime.GameInstance == null && _editorRuntime.Host == null);
+        RecordPlaySmokeCheck("edit world awake", restoredWorld is { IsAsleep: false });
+        RecordPlaySmokeCheck("view shows the edit world", ReferenceEquals(_worldViewportPanel?.MainView?.World, restoredWorld));
+        _automationPlaySmokePlayedWorld = null;
+        _automationPlaySmokeInstance = null;
     }
 
     private void AdvancePlaySmokePhase(int phase, TimeSpan totalGameTime)

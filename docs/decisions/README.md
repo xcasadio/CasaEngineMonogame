@@ -407,8 +407,8 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0396](0396-effect-anchor-axes-and-mesh-position-tracks.md) | Effect anchors choose the source of their axes, and effect meshes take a position track | Proposed | 2026-12-22 |
 | [ADR-0397](0397-hdr-colours-for-effect-meshes-and-particles.md) | HDR colours for effect meshes and particles | Proposed | 2026-12-22 |
 | [ADR-0398](0398-viewport-component-handles.md) | Component handles in the world viewport: contract in the editor services, one history entry per gesture, only the release commits, shared asset written with the project | Accepted | 2026-12-23 |
-| [ADR-0399](0399-a-game-instance-lives-across-worlds.md) | A game instance lives across worlds, and a host may own the window | Proposed | 2026-12-23 |
-| [ADR-0400](0400-play-the-open-world-or-the-full-game.md) | Play runs the open world or the full game, in the viewport | Proposed | 2026-12-23 |
+| [ADR-0399](0399-a-game-instance-lives-across-worlds.md) | A game instance lives across worlds, and a host may own the window | Accepted | 2026-12-24 |
+| [ADR-0400](0400-play-the-open-world-or-the-full-game.md) | Play runs the open world or the full game, in the viewport | Accepted | 2026-12-24 |
 | [ADR-0401](0401-a-cutscene-can-move-an-entity-along-a-timed-path.md) | A cutscene can move an entity along a timed path | Accepted | 2026-12-23 |
 | [ADR-0402](0402-a-bone-attachment-can-take-its-rotation-and-scale-in-world-space.md) | A bone attachment can take its rotation and scale in world space | Accepted | 2026-12-23 |
 | [ADR-0403](0403-get-yaw-pitch-roll-is-the-inverse-of-create-from-yaw-pitch-roll.md) | GetYawPitchRoll is the inverse of Quaternion.CreateFromYawPitchRoll | Accepted | 2026-12-23 |
@@ -459,6 +459,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0451](0451-texture-flipbooks-advance-in-seconds-with-a-per-component-random-hold.md) | Texture flipbooks advance in seconds with a per-component random hold | Accepted | 2026-12-23 |
 | [ADR-0452](0452-a-static-sprite-can-face-the-camera-of-each-view.md) | A static sprite can face the camera of each view | Accepted | 2026-12-23 |
 | [ADR-0453](0453-a-screen-leaving-the-stack-during-its-update-skips-no-other-screen.md) | A screen leaving the stack during its update skips no other screen | Accepted | 2026-12-23 |
+| [ADR-0454](0454-a-game-played-in-the-editor-leaves-the-real-saves-and-the-mute-alone.md) | A game played in the editor leaves the real saves and the audio mute alone | Accepted | 2026-12-24 |
 | [ADR-0455](0455-an-upright-free-quad-shows-the-texel-of-each-psx-pixel-and-never-leaves-its-window.md) | An upright free quad shows the texel of each PSX pixel, and no quad leaves its window | Accepted | 2026-12-24 |
 | [ADR-0456](0456-a-screen-transition-is-data-drawn-over-the-kept-image-and-the-game-owns-its-clock.md) | A screen transition is data drawn over the kept image, and the game owns its clock | Accepted | 2026-12-24 |
 

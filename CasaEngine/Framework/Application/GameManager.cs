@@ -52,6 +52,9 @@ public class GameManager
     private bool _isCreatingGameView;
     private IGameHost _host;
 
+    // The worlds that were current during the session of a host and are not cleared: the game may resume one until the end.
+    private readonly List<Scene.World.World> _hostedWorlds = new(2);
+
     public Scene.World.World CurrentWorld
     {
         get => _currentWorld;
@@ -111,8 +114,12 @@ public class GameManager
             }
 
             _timeScale = value;
+            TimeScaleWrites++;
         }
     }
+
+    /// <summary>Counts the writes of <see cref="TimeScale"/>: a pause of the editor tells its own from one of the game.</summary>
+    internal int TimeScaleWrites { get; private set; }
 
     private void SetCurrentWorld(Scene.World.World world)
     {
@@ -137,7 +144,32 @@ public class GameManager
         if (world != null)
         {
             world.CameraDeactivated += OnCameraDeactivated;
+            if (_host != null)
+            {
+                KeepHostedWorld(world);
+            }
         }
+    }
+
+    private void KeepHostedWorld(Scene.World.World world)
+    {
+        for (int i = _hostedWorlds.Count - 1; i >= 0; i--)
+        {
+            if (_hostedWorlds[i].IsCleared || ReferenceEquals(_hostedWorlds[i], world))
+            {
+                _hostedWorlds.RemoveAt(i);
+            }
+        }
+
+        _hostedWorlds.Add(world);
+    }
+
+    /// <summary>Gives the worlds of the session that ends, and forgets them; some may be cleared since.</summary>
+    internal Scene.World.World[] TakeHostedWorlds()
+    {
+        var worlds = _hostedWorlds.ToArray();
+        _hostedWorlds.Clear();
+        return worlds;
     }
 
     public GameManager(CasaEngineGame game)
@@ -790,7 +822,8 @@ public class GameManager
     /// Makes <paramref name="world"/> the current world; it loads in the next <see cref="UpdateWorld"/>. The world it replaces
     /// is not cleared: the caller keeps ownership of it and clears it (<see cref="Scene.World.World.Clear"/>) when it no longer
     /// needs it (ADR-0253). Only a world loaded by name (<see cref="SetWorldToLoad(string)"/>) is cleared by the manager when it
-    /// is replaced. The engine clears the current world once, when the game closes. A request made after
+    /// is replaced. The engine clears the current world once, when the game closes; under a host, the end of the session also
+    /// clears the replaced worlds nobody cleared. A request made after
     /// <see cref="ResumeWorld"/> cancels the resume (the last request wins).
     /// <para/>
     /// Under a policy that refuses demo worlds (<see cref="GameplayExecutionPolicy.RefusesDemoWorlds"/>, the game), a demo

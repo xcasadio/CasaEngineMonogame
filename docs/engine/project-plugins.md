@@ -137,7 +137,7 @@ An executable that references the module at compile time does not load it as a p
 3. The DLL of `GameplayDllName`, when there is one, is loaded last. It may use the types of the plugins; a plugin cannot use its types.
 4. The asset catalog and the first world are loaded.
 
-All the modules of a project share one load context, so a type of one plugin is the same type for the others. An assembly the application already has, such as `CasaEngine.dll`, is never loaded a second time from the folder of a plugin. Two plugins that bring different versions of the same private dependency are refused, with both versions in the message.
+All the modules of a project share one load context, so a type of one plugin is the same type for the others. An assembly the application already has, such as `CasaEngine.dll`, is never loaded a second time from the folder of a plugin. A private dependency that several plugins bring is loaded once: the first version loaded serves them all. A module that needs a newer version than that one is refused, with both versions in the message; an older need is accepted.
 
 The stop follows the reverse order.
 
@@ -154,11 +154,11 @@ The engine has no packaging tool. The copy of the project that you ship leaves o
 
 The manifest stays as it is: the game never reads its `Editor` section and logs nothing about it. A copy of the sample without these two folders ran in the launcher without a warning, and `PluginSampleTests` loads the same copy.
 
-A runtime module must not reference an editor assembly (`CasaEngine.EditorServices`, `CasaEngine.Editor.Extensibility`), which the game does not have. The editor refuses such a module when it builds it.
+A runtime module must not reference an editor assembly (`CasaEngine.EditorServices`, `CasaEngine.Editor.Extensibility`), which the game does not have. The editor checks this when it loads the module, not when it builds it, and refuses to load it.
 
 ## Errors
 
-Every plugin is tried before anything is reported. The game then stops with a `PluginLoadException` that holds all the failures; the editor logs them and opens the project, so that it can be repaired. A plugin whose dependency failed is not loaded.
+Each failure is logged at once, and the next plugins are still tried. After the last one, the game stops with a `PluginLoadException` that holds all the failures; the editor opens the project, so that it can be repaired. A plugin whose dependency failed is not loaded.
 
 | Message | Cause |
 |---|---|
@@ -168,7 +168,9 @@ Every plugin is tried before anything is reported. The game then stops with a `P
 | `dependency cycle A -> B -> A.` | Two plugins depend on each other. |
 | `its dependency '<id>' ...` | The dependency is missing, disabled or failed. |
 | `'<module>' references '<module>' of plugin '<id>', which is not in its Dependencies.` | Add the id to `Dependencies`. |
+| `'<module>' references the gameplay assembly '<assembly>', which is loaded after the plugins.` | A plugin cannot use the types of the gameplay assembly: move them to a plugin. |
 | `'<module>' has several implementations of IPlugin` | Keep one. |
+| `Gameplay assembly not found: <path>` | The file of `GameplayDllName` is missing. With plugins too, this is only logged: it is not a failure, and the game starts without it. |
 | Warning `the component name '<name>' is already taken` | Two component classes have the same short name. The first is kept. |
 
 ## Known limits

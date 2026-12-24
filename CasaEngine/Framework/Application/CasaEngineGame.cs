@@ -109,6 +109,9 @@ public class CasaEngineGame : Game, IObservableUpdate
     /// session under a host (<see cref="BeginGameSession"/>), whose end forgets it.
     /// </summary>
     public ButtonsMapping UIInputMapping { get; private set; }
+    /// <summary>What the end of a session silences; a test puts its own.</summary>
+    internal IGameOutputDevices OutputDevices { get; set; } = new GameOutputDevices();
+
     internal byte[] DefaultFontSystemTtfData { get; private set; } = Array.Empty<byte>();
     public SpriteBatch SpriteBatch { get; set; }
     public InputComponent InputComponent { get; private set; }
@@ -835,9 +838,12 @@ public class CasaEngineGame : Game, IObservableUpdate
     /// Begins a session in <paramref name="host"/>, once its policy is set and before the game instance starts: notes what the
     /// game may change, and reads the interface mapping of the project when the policy hosts the interface of the game.
     /// </summary>
+    /// <param name="host">What owns the window.</param>
+    /// <param name="saveGameFolder">Where the game saves during the session, asked at its first save-game call (ADR-0454); null
+    /// leaves it in the folder of the game.</param>
     /// <exception cref="InvalidOperationException">A session already runs, or the interface mapping of the project cannot be read:
     /// the caller then ends the session.</exception>
-    internal void BeginGameSession(IGameHost host)
+    internal void BeginGameSession(IGameHost host, Func<string> saveGameFolder = null)
     {
         ArgumentNullException.ThrowIfNull(host);
         if (_session != null)
@@ -845,12 +851,21 @@ public class CasaEngineGame : Game, IObservableUpdate
             throw new InvalidOperationException("A game session already runs.");
         }
 
-        _session = new GameSession(this);
+        _session = new GameSession(this, saveGameFolder);
         _hostedDisplaySettings = null;
         GameManager.Host = host;
         GameManager.ResetTime();
         UIInputMapping = LoadUIInputMapping();
     }
+
+    /// <summary>The save games a session redirects: the ones of the game, unless a test gives its own.</summary>
+    internal SaveGames.SaveGameService SessionSaveGames
+    {
+        get => _sessionSaveGames ?? GameSettings.SaveGames;
+        set => _sessionSaveGames = value;
+    }
+
+    private SaveGames.SaveGameService _sessionSaveGames;
 
     /// <summary>
     /// Ends the session of <see cref="BeginGameSession"/>, once; without a session, nothing. It never throws: a step that fails is

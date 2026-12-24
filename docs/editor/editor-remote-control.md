@@ -115,8 +115,8 @@ The editor serves 62 commands: the handshake `editor.hello` and `commands.list` 
 | `viewport.handle_drag_move` | `position` or `delta` | Moves the dragged handle to a world position, or by a total world delta since the start; returns `world_position`. | — |
 | `viewport.handle_drag_end` | `commit` | `true` keeps the drag as one entry, `false` puts the start back; returns `changed` and `description`. | Yes |
 | `viewport.handle_action` | `entity_id`, `component_id`, `action`, [`kind`, `index`] | Runs an action of `viewport.handles`, such as `insert_after` or `delete`; returns `changed` and the selected handle. | Yes |
-| `play.status` | none | `editing`, `starting`, `playing`, `paused` or `stopping`. | — |
-| `play.start` | none | Builds the gameplay scripts if needed and starts Play: runs the project's code. | — |
+| `play.status` | none | `state`: `editing`, `starting`, `playing`, `paused` or `stopping`; during a session also `mode` (`open_world` or `full_game`) and `world`, the name of the current world. | — |
+| `play.start` | [`mode`], [`arguments`] | Builds the gameplay scripts if needed and starts Play: runs the project's code. `mode`: `open_world` (default) or `full_game`; `arguments`: at most 64 launch arguments for the game. The choice of the toolbar is neither read nor changed. During a session, starts nothing and answers its state. | — |
 | `play.stop` | none | Stops Play. | — |
 | `asset.list` | [`type`] | Catalogued assets (id, name, file, type), sorted by file; 500 at most, then `truncated` and `total`. | — |
 | `asset.open` | `asset` | Opens a `.material`, `.particle`, `.uiscreen`, `.sound` or `.entity` in its panel; returns the panel id. | — |
@@ -215,6 +215,7 @@ Run order and timing are fixed by the editor, not by the order of the options. O
 | `--save-project` | `project.save`. |
 | `--particle-undo-redo-smoke`, `--document-undo-smoke` | Edit, undo, redo and report each step; the second one on the document opened by `--open-asset` (a sound, texture, static model or sprite; [inspector](editor-inspector.md)). |
 | `--play-smoke` | Runs a Play scenario ([Play in the editor](play-in-editor.md)). |
+| `--play-smoke-mode open-world\|full-game` | The same scenario in that mode; implies `--play-smoke`. |
 | `--cutscene-*`, `--animation-clip-blend` | Cutscene preview and edit steps, animation clip blend mode ([cutscene editor](cutscene-editor.md), [skeletal animation editor](skeletal-animation-editor.md)). |
 | `--screenshot-out <file>.png` | Writes `<file>-final.png`: the editor window after the last step. |
 | `--capture-delay <seconds>` | Wait after the last step before the capture, default 6, at least 0.5. |
@@ -229,7 +230,7 @@ Run order and timing are fixed by the editor, not by the order of the options. O
 - **Exit code.** The process exits with 0, 1 or 2 when the run ends by itself. 2: the run timed out. 1: the diagnostics hold a line that starts with `[Automation] Unable to open asset`, `[Automation] Failed to `, `[Automation] Refused to ` or `[Automation] Timed out`, or a play smoke step failed. Else 0. Other failure lines do not count (D1): see Limitations.
 - **Restore at the end of a run.** `--set-material-property`, `--set-particle-property`, `--set-texture-sampler` and `--set-static-model-material` snapshot the file before the first edit and write it back at the end (the asset is reloaded). A text file (material, particle) is restored only if it still holds what the automation wrote: with `--remote`, a change an agent made meanwhile is kept and a `Kept '…'` line is logged. `--create-particle-asset` creates an asset that the end of the run deletes, under the same rule, unless `--keep-open` is set. `--save-project` restores nothing. `--document-undo-smoke` on a sound leaves the edited `.sound` file (D2).
 - `--keep-open` leaves the editor open after the run: the diagnostics are written and the edited files restored as usual, the exit code is not set from the outcome (D12), and the created particle asset stays.
-- `Tools/automation-smokes.sh <output-folder>` runs eight fixed automation scenarios (selection, material edit, particle edit with undo smoke, particle creation, particle drop, screen edit, project save, play smoke) on copies of `Projects/SampleProject` and writes, for each, its exit code, its `[Automation]` lines and the hashes of the files of the copy. It is run by hand to compare two builds; details in the architecture document.
+- `Tools/automation-smokes.sh <output-folder>` runs nine fixed automation scenarios (selection, material edit, particle edit with undo smoke, particle creation, particle drop, screen edit, project save, play smoke of the open world, play smoke of the full game) on copies of `Projects/SampleProject` and writes, for each, its exit code, its `[Automation]` lines and the hashes of the files of the copy. It is run by hand to compare two builds; details in the architecture document.
 
 Seen in the editor, on a copy of `Projects/SpriteDrawOrderSample`: `--entity disc-red --activate-panel panel_inspector --diagnostics-out <file>` exited by itself after about 8 seconds with code 0 and wrote `Automation outcome (exit code): 0` and `[Automation] Activated dock panel 'panel_inspector'.`; `--open-asset Missing.material` wrote `[Automation] Unable to open asset='Missing.material'` and exited with code 1. A run with `--keep-open` stayed open until its process was stopped (its exit code is then the one of that stop and means nothing).
 
@@ -247,7 +248,7 @@ A scripted edit of the world, as `casa-editor` runs it (every step is a command 
 4. `casa-editor call history.undo --pid <pid>`: the answer is `done: true` with `description: "Rename Entity"`; a second `history.undo` answers `done: false`.
 5. `casa-editor call project.save --pid <pid>` to write the world, then `casa-editor call capture.window --pid <pid>` to take a screenshot.
 
-Steps 1 to 4 were replayed on a temporary copy; `project.save` and `play.start` were not run.
+Steps 1 to 4 were replayed on a temporary copy; step 5 and `play.start` in both modes were run on 2026-12-24 on copies of `GameInstanceSample` and `RPGDemo`.
 
 ## Shortcuts
 
@@ -298,7 +299,7 @@ Defects of [the review](../audits/retrodoc-review-remote-control-and-automation.
 - **D14.** Some failure answers give a wrong reason (a disk error of `particle.create` is `invalid_argument`; a refused `sound.set_property` can say `The sound is not open.`).
 - **D9.** Captures: the editor draws the desktop a second time into an image and restores only the render targets of the device; the automation captures are taken during `Update`. See the architecture document.
 - Recorded in other reviews: `history.undo` answers `done: true` without undoing when a transaction of the Inspector is open ([D13 of the editor shell review](../audits/retrodoc-review-editor-shell.md); the command calls `EditorHistoryStack.Undo`, which returns without effect then); `project.save` answers `saved: true` when the save of a cutscene is refused ([D15 of the cutscene review](../audits/retrodoc-review-cutscenes.md)); the exit code reads only the last 256 diagnostics lines ([D5 of the editor shell review](../audits/retrodoc-review-editor-shell.md)); an unknown or malformed start-up option is ignored without a message ([D15](../audits/retrodoc-review-editor-shell.md)); `--save-project` restores nothing and the restore does not happen in every case ([D17](../audits/retrodoc-review-editor-shell.md)); `sound.set_property` cannot make a distance unlimited ([D10 of the audio review](../audits/retrodoc-review-audio.md)) and says it is not undoable while the change enters a history that `history.undo` does not reach ([D14](../audits/retrodoc-review-audio.md)); removing a component and reparenting an entity are only possible by remote control ([D15 of the world editing review](../audits/retrodoc-review-world-editing.md)).
-- **Not verified.** The MCP server was not run for this document, only read and tested; `play.start` and `project.save` were not run, so the play-mode refusal and the save answer come from the code and from [Play in the editor](play-in-editor.md), which saw them. The menu check box and the window title were not seen on a screenshot. The start-up options of the table that this document did not launch (dock, content browser, cutscene, texture, static model, animation clip, `--play-smoke`, the smokes script) are described from their parsing and from their guides.
+- **Not verified.** The MCP server was not run for this document, only read and tested; the play-mode refusal comes from the code and from [Play in the editor](play-in-editor.md), which saw them. The menu check box and the window title were not seen on a screenshot. The start-up options of the table that this document did not launch (dock, content browser, cutscene, texture, static model, animation clip, `--play-smoke`, the smokes script) are described from their parsing and from their guides.
 
 ## Screenshots
 

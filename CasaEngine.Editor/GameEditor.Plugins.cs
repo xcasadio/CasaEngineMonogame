@@ -30,6 +30,8 @@ public partial class GameEditor
     private EditorPluginReloadCoordinator _pluginReload;
     private SharedAssetReloadGuard _sharedAssetReloadGuard;
     private PluginPanelViews _pluginPanelViews;
+    private const string WorldWaitingProblem = "The world could not be opened: repair the code, or repair or restore the world file.";
+
     private readonly ReloadedWorldKeeper _reloadedWorld = new();
 
     // Set until the frame that loads it.
@@ -145,21 +147,49 @@ public partial class GameEditor
         _editorSelection.Clear();
         _editorContext.ClearSelection();
         var gameManager = _editorRuntime.GameManager;
-        try
-        {
-            gameManager.CurrentWorld?.Clear();
-        }
-        catch (Exception exception)
-        {
-            // From the code of an entity that leaves: the world is replaced all the same.
-            Logs.WriteError($"The world could not be closed cleanly: {exception}");
-        }
+        ClearWorld(gameManager.CurrentWorld);
 
         var empty = new World { Name = "Empty" };
         gameManager.SetWorldToLoad((string)null);
         gameManager.SetWorldToLoad(empty);
         gameManager.UpdateWorld(new GameTime());
         return empty;
+    }
+
+    private static void ClearWorld(World world)
+    {
+        try
+        {
+            world?.Clear();
+        }
+        catch (Exception exception)
+        {
+            // From the code of an entity that leaves: the world is replaced all the same.
+            Logs.WriteError($"The world could not be closed cleanly: {exception}");
+        }
+    }
+
+    /// <summary>Shows a loaded world again after another one failed to replace it: its history and its selection are still good.</summary>
+    /// <returns>The same world.</returns>
+    private World ShowWorldAgain(World world)
+    {
+        var gameManager = _editorRuntime.GameManager;
+        if (!ReferenceEquals(gameManager.CurrentWorld, world))
+        {
+            ClearWorld(gameManager.CurrentWorld);
+        }
+
+        gameManager.RestoreWorld(world);
+        return world;
+    }
+
+    /// <summary>Drops the undo entries and the selection, which hold entities of a world that is replaced, then clears that world.</summary>
+    private void CloseReplacedWorld(World world)
+    {
+        _editorHistory.Clear(new EditorHistoryContext(EditorHistoryContextKind.World, EditorPanelIds.WorldViewport));
+        _editorSelection.Clear();
+        _editorContext.ClearSelection();
+        ClearWorld(world);
     }
 
     /// <summary>The editor exits, once its worlds are closed: the plugins are stopped, and their code goes with the process.</summary>
@@ -471,7 +501,7 @@ public partial class GameEditor
         var problems = _pluginReload.FindNotRunning().Select(failure => failure.ToString()).ToList();
         if (IsWorldWaiting)
         {
-            problems.Add("The world could not be opened: repair the code, or repair or restore the world file.");
+            problems.Add(WorldWaitingProblem);
         }
 
         return CanPlay(problems);
@@ -484,6 +514,8 @@ public partial class GameEditor
             return true;
         }
 
+        // The log gives the reason to a remote client too.
+        Logs.WriteError($"Play refused: {string.Join(" ", problems)}");
         _messageBoxes.ShowMessage("Play", $"Repair what is listed here, then use File > Build Scripts.\n\n{string.Join("\n", problems)}");
         return false;
     }
@@ -535,8 +567,12 @@ public partial class GameEditor
     private void ShowReloadedWorldError(string worldError)
         => _messageBoxes.ShowMessage(
             "Build Scripts",
-            $"The world could not be opened with the new code: {worldError}\n\nIts content is kept, with the changes that are not saved. "
-            + "Repair the cause, in the code or in the world file, then use File > Build Scripts again. Nothing is kept of what is added to the empty world shown meanwhile.");
+            $"The world could not be opened: {worldError}\n\n"
+            + (_reloadedWorld.KeepsContent(_editorRuntime?.GameManager.CurrentWorld)
+                ? "Its content is kept, with the changes that are not saved. "
+                : "Its file is not changed. ")
+            + "Repair the cause, in the code or in the world file, then use File > Build Scripts again. "
+            + "Nothing is kept of what is added to the empty world shown meanwhile.");
 
     private void ShowOpenedWorldError(string fileName, string worldError)
         => _messageBoxes.ShowMessage(

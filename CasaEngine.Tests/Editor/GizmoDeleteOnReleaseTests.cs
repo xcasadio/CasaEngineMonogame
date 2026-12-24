@@ -18,6 +18,8 @@ using Xunit;
 namespace CasaEngine.Tests.Editor;
 
 /// <summary>Delete pressed on the very update where a gizmo handle is released: the move is recorded first.</summary>
+// The drag is an interactive edit of the shared history, which a suspension by a test that runs at the same time cancels.
+[Collection(ProjectEnvironmentCollection.Name)]
 public sealed class GizmoDeleteOnReleaseTests
 {
     [Fact]

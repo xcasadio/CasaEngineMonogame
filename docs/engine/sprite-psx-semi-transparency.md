@@ -80,7 +80,9 @@ renderer.DrawPsxQuad(texture, new Rectangle(sx, sy, w, h), topLeft, topRight, bo
   turned or sheared quad at k > 1 is smoother than the PS1 enlarged.
 - An upright quad (a rectangle with its edges parallel to the axes) shows in each PS1 pixel the one texel of the PS1, at any factor, so
   upright quads that join on the PS1 join on the screen ([ADR-0455](../decisions/0455-an-upright-free-quad-shows-the-texel-of-each-psx-pixel-and-never-leaves-its-window.md)). No quad shows a
-  texel outside its window.
+  texel outside its window. Two cases differ from the PS1, because there the window wins: a quarter turn with an axis of the
+  texture running up or left shows the last column or row of its window twice, at every factor; and a quad enlarged at least
+  twice, where the PS1 itself could show the texel next to the window, shows the last texel of the window instead.
 
 ## Limits
 

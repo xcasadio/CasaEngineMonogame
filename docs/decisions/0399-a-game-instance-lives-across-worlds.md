@@ -1,7 +1,7 @@
 # ADR-0399: A game instance lives across worlds, and a host may own the window
 
-- **Status**: Proposed
-- **Date**: 2026-12-23
+- **Status**: Accepted
+- **Date**: 2026-12-24
 - **Source**: this chantier: `openspec/changes/add-game-lifecycle-and-full-play/design.md` (decisions 1 to 4, 8 and 10)
 
 ## Context

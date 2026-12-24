@@ -51,7 +51,7 @@ A game instance receives the same list in `GameInstanceContext.LaunchArguments`,
 
 ## In the editor
 
-The arguments are empty in the editor: when it opens a project, in Play, and when it reloads the gameplay scripts (`EditorScriptReloadCoordinator` calls `AssemblyManager.Load(string)`). The editor has no field for Play arguments. The editor services can already read and write them (`EditorPlayOptionsStore`, file `.casaeditor/play.editor.json`), but nothing uses that file yet.
+In Play, the game instance receives the arguments typed in the `Arguments` box of the World Viewport toolbar, in `GameInstanceContext.LaunchArguments` ([play-in-editor.md](../editor/play-in-editor.md)). The arguments a plugin receives, and `EngineRuntimeContext.LaunchArguments`, stay empty in the editor: the assemblies are loaded when the project opens and when the gameplay scripts are reloaded, not at each Play.
 
 ## Limits
 
