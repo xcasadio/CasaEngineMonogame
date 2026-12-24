@@ -17,6 +17,9 @@ public enum VisualEffectElementType
 
     /// <summary>A ribbon swept between two points of a bone, sampled at each step of the effect (ADR-0380).</summary>
     Trail,
+
+    /// <summary>The tint of a render group of the world (ADR-0404).</summary>
+    GroupTint,
 }
 
 /// <summary>The properties a track of an element can animate (ADR-0351 P4).</summary>
@@ -160,7 +163,8 @@ public static class VisualEffectProperties
     /// <c>tint_color</c> and <c>tint_amount</c>),
     /// and they alone take the dissolve (ADR-0386); a particle element takes the scale, the visibility and the colour, a factor
     /// of the colour of its particles above 1 allowed (ADR-0397); a trail takes the
-    /// colour, the opacity, the blend mode and the visibility (ADR-0380).
+    /// colour, the opacity, the blend mode and the visibility (ADR-0380); the tint of a render group takes the colour and the
+    /// amount of the tint (ADR-0404).
     /// </summary>
     public static bool IsAllowed(VisualEffectElementType elementType, VisualEffectProperty property)
     {
@@ -172,6 +176,7 @@ public static class VisualEffectProperties
                 or VisualEffectProperty.Rotation or VisualEffectProperty.Position),
             VisualEffectElementType.Trail => property is VisualEffectProperty.Color or VisualEffectProperty.Opacity
                 or VisualEffectProperty.Blend or VisualEffectProperty.Visible,
+            VisualEffectElementType.GroupTint => property is VisualEffectProperty.TintColor or VisualEffectProperty.TintAmount,
             _ => false,
         };
     }
@@ -600,6 +605,19 @@ public sealed class VisualEffectBoundMeshesElement : VisualEffectElement
     /// value gives the same grain whatever the scale of the model. A finite number above 0; 8 when the file does not say.
     /// </summary>
     public float DissolveNoiseCells { get; set; } = SkinnedDissolve.DefaultNoiseCells;
+}
+
+/// <summary>
+/// The tint of a render group of the world (ADR-0404): the models of the entities a <c>RenderGroupComponent</c> puts in
+/// <see cref="Group"/> are drawn towards the colour of the <c>tint_color</c> track, by the <c>tint_amount</c> track. Both tracks
+/// are required. The element has no anchor; its tint leaves with it.
+/// </summary>
+public sealed class VisualEffectGroupTintElement : VisualEffectElement
+{
+    public override VisualEffectElementType Type => VisualEffectElementType.GroupTint;
+
+    /// <summary>The name of the render group, compared exactly. Empty is refused by the validator.</summary>
+    public string Group { get; set; } = string.Empty;
 }
 
 /// <summary>How the texture of a trail is laid along the ribbon (ADR-0380).</summary>

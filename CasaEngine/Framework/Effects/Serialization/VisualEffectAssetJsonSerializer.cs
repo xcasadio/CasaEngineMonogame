@@ -17,6 +17,7 @@ public static class VisualEffectAssetJsonSerializer
     private const string BonePoseSampleKey = "bone_pose_sample";
     private const string DissolveNoiseCellsKey = "dissolve_noise_cells";
     private const string TrailTypeName = "trail";
+    private const string GroupTintTypeName = "group_tint";
 
     public static void Save(VisualEffectAsset asset, JObject node)
     {
@@ -66,6 +67,11 @@ public static class VisualEffectAssetJsonSerializer
         if (asset.Elements.Exists(UsesParticleColor))
         {
             version = VisualEffectAsset.ParticleColorVersion;
+        }
+
+        if (asset.Elements.Exists(static element => element is VisualEffectGroupTintElement))
+        {
+            version = VisualEffectAsset.GroupTintVersion;
         }
 
         node["version"] = version;
@@ -219,6 +225,11 @@ public static class VisualEffectAssetJsonSerializer
             if (element != null && version < VisualEffectAsset.ParticleColorVersion && UsesParticleColor(element))
             {
                 AddError(errors, Join(path, "tracks.color"), "on a particles element requires visual effect version 10.");
+            }
+
+            if (element is VisualEffectGroupTintElement && version < VisualEffectAsset.GroupTintVersion)
+            {
+                AddError(errors, Join(path, "type"), "group_tint requires visual effect version 11.");
             }
 
             if (element != null)
@@ -449,6 +460,13 @@ public static class VisualEffectAssetJsonSerializer
             case VisualEffectTrailElement trail:
                 SaveTrail(trail, node);
                 break;
+            case VisualEffectGroupTintElement groupTint:
+                if (groupTint.Group.Length > 0)
+                {
+                    node["group"] = groupTint.Group;
+                }
+
+                break;
         }
 
         if (element.Tracks.Count > 0)
@@ -474,6 +492,7 @@ public static class VisualEffectAssetJsonSerializer
             VisualEffectElementType.Particles => "particles",
             VisualEffectElementType.BoundMeshes => "bound_meshes",
             VisualEffectElementType.Trail => TrailTypeName,
+            VisualEffectElementType.GroupTint => GroupTintTypeName,
             _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Unknown element type."),
         };
     }
@@ -909,14 +928,17 @@ public static class VisualEffectAssetJsonSerializer
             case TrailTypeName:
                 element = LoadTrail(node, path, errors);
                 break;
+            case GroupTintTypeName:
+                element = new VisualEffectGroupTintElement { Group = ReadString(node, "group", path, errors) ?? string.Empty };
+                break;
             default:
                 if (typeName != null)
                 {
-                    AddError(errors, Join(path, "type"), $"must be one of mesh, particles, bound_meshes, trail, but is \"{typeName}\".");
+                    AddError(errors, Join(path, "type"), $"must be one of mesh, particles, bound_meshes, trail, group_tint, but is \"{typeName}\".");
                 }
                 else if (node["type"] == null)
                 {
-                    AddError(errors, Join(path, "type"), "is missing: use mesh, particles, bound_meshes or trail.");
+                    AddError(errors, Join(path, "type"), "is missing: use mesh, particles, bound_meshes, trail or group_tint.");
                 }
 
                 return null;

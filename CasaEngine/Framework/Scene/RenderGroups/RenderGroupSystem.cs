@@ -48,6 +48,9 @@ public sealed class RenderGroupSystem
         if (!_pool.TryPop(out RenderGroupContribution contribution))
         {
             contribution = new RenderGroupContribution { System = this };
+
+            // Every tint has its place in the pool, so removing one allocates nothing.
+            _pool.EnsureCapacity(_tints.Count + 1);
         }
 
         contribution.Take(group, RenderGroupTint.Sanitize(color, amount), renderClock);
