@@ -104,6 +104,7 @@ Names are in `CutsceneActionTypes`; each has a `<Name>CutsceneActionData` class.
 | `PlayVideoSprite`, `StartVideoSprite` | `entity` | see their sections | |
 | `PlayCameraTrack`, `StartCameraTrack` | `entity` (required), `track` (optional), `follow` and `bone` (`PlayCameraTrack` only, optional) | `PlayCameraTrack`, until the track ends | play a camera track; see "PlayCameraTrack and StartCameraTrack" |
 | `CameraShot` | `entity` (required), `eye`, `focus` (points, at least one), `wait` (true) | with `wait: true`, until the longest transition ends | aims a virtual camera: an eye and a focus point, each with its own transition; see "CameraShot" |
+| `CameraShake` | `entity`, `seconds`, `frequency` (all three required), `position_amplitude`, `rotation_amplitude_degrees`, `waveform` (`noise`), `seed` (0), `fade_in_seconds` (0), `half_life_seconds`, `fade_out_seconds` (0), `wait` (true) | with `wait: true`, until the end of the shake | shakes the view of a camera without moving it; see "CameraShake" |
 | `PlayEffect` | `effect` (required, a `.vfx` asset), `entity`, `bone`, `offset`, `follow` (true), `wait` (true) | with `wait: true`, until the effect ends | plays a visual effect at an anchor; see "PlayEffect" |
 
 `OpenScreen`, `PlayVideo`, `ChangeWorld` and `ExitOnInput` address the running game: without a running game (`World.Game` null) the play fails, and the effect host (below) can refuse them. Their details are in [data-driven-screens.md](data-driven-screens.md#timed-screens-from-a-cutscene). Under external view management (the editor) `OpenScreen` and `PlayVideo` open nothing and end at once. The `from` and `to` colours of the explicit `FadeScreen` use the array form described under "Fields".
@@ -638,6 +639,36 @@ The short fade lasts 10 ms, so that cutting a loop does not click. `StopSound` w
 - **No schema change.** These actions did not change `schema_version` (the version 2 of ADR-0392 is about durations); an engine without these actions reads them as unknown types and the validator refuses the cut-scene.
 - **In the editor.** Category `Camera` of the add list; the summary shows the type and the entity, then `plays <track>` when `track` is given and `follows entity` or `follows entity:bone` when `follow` is given; the `entity`, `track` (a list of the `.cameratrack` of the catalogue), `follow` (an entity field, like `toward`) and `bone` fields are edited in the Inspector. On the timeline, `PlayCameraTrack` is a bar on the row of its entity, measured by a play (1 s estimated until then), and `StartCameraTrack` a marker on the same row ([cutscene-editor.md](../editor/cutscene-editor.md)). The keys of a track are not edited in the editor.
 - **Limits.** The preview of the editor replays by steps of 1/60 s without sound and draws with its own 2D camera: the pose of the track is not seen there.
+
+## CameraShake (ADR-0417)
+
+`CameraShake` shakes the picture of the camera of a named entity ([ADR-0417](../decisions/0417-camera-shakes-offset-the-view.md)). It offsets the view and never the transform, so it goes on top of a track, a `CameraShot` that follows an entity, or the pose the game gives; the position and the target the next shot starts from never hold it. The law and what follows the shaken picture are in [cameras-and-views.md](cameras-and-views.md#camera-shakes-adr-0417).
+
+```json
+{ "type": "CameraShake", "entity": "$camera", "seconds": 0.8,
+  "position_amplitude": { "x": 0, "y": 0.3, "z": 0 }, "rotation_amplitude_degrees": { "x": 0, "y": 0, "z": 1.5 },
+  "frequency": 12, "half_life_seconds": 0.2, "fade_out_seconds": 0.1, "wait": false }
+```
+
+| Field | Meaning | Default |
+|---|---|---|
+| `entity` | the entity of a perspective camera, a name or a `$role` | required |
+| `seconds` | how long the shake lasts, above 0 | required |
+| `position_amplitude` | the largest offset on the right, up and back axes of the camera, in metres | 0 |
+| `rotation_amplitude_degrees` | the largest pitch, yaw and roll, in degrees | 0 |
+| `frequency` | cycles per second, above 0 | required |
+| `waveform` | `noise` or `sine` | `noise` |
+| `seed` | an integer that chooses the noise | 0 |
+| `fade_in_seconds` | the strength goes up over that time | 0 |
+| `half_life_seconds` | the strength is halved every that many seconds | none |
+| `fade_out_seconds` | the strength goes down to 0 over the last seconds | 0 |
+| `wait` | `true`: the sequence waits for the end of the shake; `false`: it goes on at once and the shake lasts | `true` |
+
+- **Validation.** One amplitude at least is above 0 on an axis, none is negative, and the fades fit together in `seconds`. An entity without a `PerspectiveCameraComponent` fails the play.
+- **Clock.** The shake is at the instant of the step the play poses. On a director drawn on a render clock the offset is drawn between its two last steps, like the camera; a held clock holds it. A cut of the camera does not touch it.
+- **Frequency and steps.** On a game-driven clock the waveform is read at the steps. Near or above the rate of the steps the picture jumps from one step to the next, which is what a hard shake wants; use `noise` there, since a `sine` of exactly half the rate, or of the rate, is 0 at every step.
+- **Several shakes add up.** Every end of the play removes its shakes: at once when it is stopped, replaced or fails; when it completes on a render clock, the way back to the still view is drawn over the last step.
+- **Demo.** `CameraShakeDemo` ([demos-check-notes.md](demos-check-notes.md#camera-shake)).
 
 ## CameraShot (ADR-0355)
 

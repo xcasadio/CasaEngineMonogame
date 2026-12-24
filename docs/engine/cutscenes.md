@@ -3,7 +3,7 @@
 > **Status:** Implemented
 > **Verified against:** `0d8e0c04b`; durations in seconds, the version 2 format and the upgrade of version 1 files (ADR-0392) against `5a4351c74`
 > **Verification:** code, build, tests, demo, manual check missing
-> **Summary:** How to make a game play a cutscene: the `.cutscene` asset, the 38 actions, roles and play parameters, starting, stopping and ending a play, how time is counted, what is checked at load and at play, and what the code does not do.
+> **Summary:** How to make a game play a cutscene: the `.cutscene` asset, the 39 actions, roles and play parameters, starting, stopping and ending a play, how time is counted, what is checked at load and at play, and what the code does not do.
 > **Code:** `CasaEngine/Framework/Cutscenes/` (`CutsceneDirector`, `CutsceneAsset`, `CutsceneActionData`, `CutsceneActionTypes`, `CutsceneValidator`, `CutsceneRoles`, `CutscenePlayParameters`, `ICutsceneEffectHost`, `CutsceneRuntimeState`, `CutsceneDebugSnapshot`, `Serialization/CutsceneAssetJsonSerializer`), `CasaEngine/Framework/Assets/Loaders/CutsceneAssetLoader.cs`, `CasaEngine/Framework/Scene/World/WorldRuntimeSystems.cs`, `CasaEngine/Framework/Scene/World/World.cs`, `CasaEngine/Framework/Scene/Entities/Components/CutsceneBindingComponent.cs`
 
 ## Objective
@@ -23,7 +23,7 @@ The requirements of the action set and of the file format are in the spec [cutsc
 
 ## Features
 
-The 38 action types are the constants of `CutsceneActionTypes`. Every duration is in seconds: the frame-counted `WaitFrames` and `FadeScreenFrames` are removed ([ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md)).
+The 39 action types are the constants of `CutsceneActionTypes`. Every duration is in seconds: the frame-counted `WaitFrames` and `FadeScreenFrames` are removed ([ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md)).
 
 | Family | Actions |
 |---|---|
@@ -31,7 +31,7 @@ The 38 action types are the constants of `CutsceneActionTypes`. Every duration i
 | Entity movement and animation | `MoveTo`, `NavigateTo`, `FaceEntity`, `MoveRelative`, `MoveBy`, `AnimateTransform`, `RestoreTransform`, `PlayClip`, `SetVisible`, `FadeEntity`, `PlayEffect` |
 | Audio | `PlaySound`, `StopSound`, `PlayMusic`, `StopMusic`, `FadeMusic` |
 | Screen and world | `FadeScreen`, `TintGroup`, `OpenScreen`, `PlayVideo`, `ChangeWorld` |
-| Sprites, video and camera | `ShowSprite`, `HideSprite`, `MoveSprite`, `TintSprite`, `PlayVideoSprite`, `StartVideoSprite`, `PlayCameraTrack`, `StartCameraTrack`, `CameraShot` |
+| Sprites, video and camera | `ShowSprite`, `HideSprite`, `MoveSprite`, `TintSprite`, `PlayVideoSprite`, `StartVideoSprite`, `PlayCameraTrack`, `StartCameraTrack`, `CameraShot`, `CameraShake` |
 
 Other features:
 

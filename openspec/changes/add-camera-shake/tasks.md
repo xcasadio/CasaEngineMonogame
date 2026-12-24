@@ -14,7 +14,7 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 
 ## 3. Démo et documentation
 
-- [ ] ⏳ 3.1 Ajouter la démo « Camera shake » sur un plan qui suit une entité, et la documentation de `proposal.md`. Validation : démo lancée, captures par le jeu lui-même, contrôle de la documentation vert ; 🧪 jusqu'à la recette de l'auteur. Commit : `docs(cutscenes): document and demonstrate camera shakes`
+- [ ] 🧪 3.1 Ajouter la démo « Camera shake » sur un plan qui suit une entité, et la documentation de `proposal.md`. Validation : démo lancée, captures par le jeu lui-même, contrôle de la documentation vert ; 🧪 jusqu'à la recette de l'auteur. Commit : `docs(cutscenes): document and demonstrate camera shakes`
 
 ## 4. Intégration de la branche
 

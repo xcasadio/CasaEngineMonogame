@@ -640,6 +640,21 @@ ADR-0405). Space restarts it.
 - Check: at 1 s both characters are upside down at their highest, the big one higher; at 1.7 s both are flat and wide; at 3.2 s the
   small one is nearer to the camera and the big one further to the right; at 4 s both are exactly where they started.
 
+## Camera shake
+
+Launch it with `CASAENGINE_START_DEMO="Camera shake"`, from `CasaEngine.Demos/`. A character walks to the right and a `CameraShot`
+follows it, on a director of 30 steps per second drawn on a render clock. Space restarts it
+([CameraShake](cutscene_commandes_sequentielles_async_coroutine.md#camerashake-adr-0417), ADR-0417).
+
+- From 1 s an impact of 0.9 s that dies out; from 2.5 s a tremor of 3 s that grows then fades, with a cut of the camera at 4 s; from
+  6 s a regular vertical swing of 1.5 s. The overlay names the shake and shows the position of the camera next to the eye of the view:
+  the first one never holds the shake.
+- The key of the second control starts a shake from the game (`CameraShakeSystem.Start`) at any time; it adds up with the others.
+- `CASAENGINE_CAMERA_SHAKE_DEMO_TIME` (seconds, invariant culture) steps the cutscene to that time once and stays there, for a
+  capture with `CASAENGINE_CAPTURE_SCREENSHOT_PATH` and `CASAENGINE_CAPTURE_SCREENSHOT_DELAY_MS`.
+- Check: between two shakes the two lines of the overlay are equal and the picture is still; the framing keeps following the
+  character during a shake.
+
 ## World-attached UI demo
 
 Launch it with `CASAENGINE_START_DEMO="World-attached UI demo"`, from `CasaEngine.Demos/`. Two views side by side show the same
