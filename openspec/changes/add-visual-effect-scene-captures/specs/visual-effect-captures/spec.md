@@ -21,6 +21,11 @@ Source : ADR-0413 ; `CasaEngine/Framework/Rendering/RenderPipeline.cs`
 - **WHEN** le sol désigné a un enfant caché
 - **THEN** l'image montre le sol sans cet enfant
 
+#### Scenario: Ombre portée par une entité enfant
+
+- **WHEN** l'entité désignée porte son ombre dans une entité enfant, et que la cutscene cache les deux au pas où l'effet démarre
+- **THEN** l'image montre l'entité sans son ombre
+
 #### Scenario: Texture d'alpha partiel sur un matériau opaque
 
 - **WHEN** le sol a un matériau opaque dont la texture a un alpha de 0,5, et un décalque transparent posé dessus

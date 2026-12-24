@@ -37,11 +37,18 @@ internal sealed class SceneCaptureService : IDisposable
     /// <summary>Number of unused targets disposed since the start.</summary>
     internal int TargetDisposalCount { get; private set; }
 
-    /// <summary>Asks for an image. It is taken by the next render that draws the world of <paramref name="description"/>.</summary>
-    public SceneCapture Request(SceneCaptureDescription description)
+    /// <summary>
+    /// Asks for an image. It is taken by the next render that draws the world of <paramref name="description"/>; an image of the
+    /// camera of the view waits until its source view is drawn itself, so that both show the same instant.
+    /// </summary>
+    /// <param name="isDue">
+    /// Asked at every render while the image waits, inside the render scope: false makes it wait more. The requester uses it to have
+    /// the image taken in the render that first draws the step it belongs to. Null: due at once.
+    /// </param>
+    public SceneCapture Request(SceneCaptureDescription description, Func<bool> isDue = null)
     {
         ArgumentNullException.ThrowIfNull(description);
-        var capture = new SceneCapture(description);
+        var capture = new SceneCapture(description, isDue);
         _captures.Add(capture);
         return capture;
     }
@@ -63,8 +70,9 @@ internal sealed class SceneCaptureService : IDisposable
     /// nothing when no image waits.
     /// </summary>
     /// <param name="views">The views of this render.</param>
+    /// <param name="redrawnViews">Those among them that this render draws: a throttled view or a view on demand can skip it.</param>
     /// <param name="linearViews">False when no view can be drawn in linear light, whatever its environment asks for.</param>
-    public void Serve(IReadOnlyList<RenderView> views, bool linearViews, IblCache ibl)
+    public void Serve(IReadOnlyList<RenderView> views, List<RenderView> redrawnViews, bool linearViews, IblCache ibl)
     {
         _renderIndex++;
         for (int i = 0; i < _captures.Count; i++)
@@ -75,7 +83,10 @@ internal sealed class SceneCaptureService : IDisposable
                 OnContentLost(capture);
             }
 
-            if (capture.State == SceneCaptureState.Waiting && FindSourceView(views, capture.Description.World) is { } source)
+            if (capture.State == SceneCaptureState.Waiting
+                && FindSourceView(views, capture.Description.World) is { } source
+                && (!capture.Description.Camera.UsesView || redrawnViews.Contains(source))
+                && capture.IsDue)
             {
                 Take(capture, source, linearViews, ibl);
             }

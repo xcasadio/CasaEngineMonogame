@@ -45,6 +45,7 @@ La capture parcourt elle-même les entités, avec ces règles :
 - Une entité désignée est dessinée même si elle est cachée, elle ou un parent : la cutscene cache souvent le vrai sol au pas où l'effet démarre.
 - Un descendant suit sa propre visibilité, au pas dessiné. `Entity.Draw(…, drawHidden: true)` ne convient pas : il montrerait aussi les descendants cachés.
 - Une entité inactive n'est pas dessinée, avec ses descendants.
+- L'ombre reçue ou projetée n'est jamais prise (D5). Une ombre dessinée par une entité enfant est un descendant comme un autre : la cutscene cache cet enfant au pas où l'effet démarre, avec l'entité. La prise lit la visibilité de ce pas, et l'enfant n'y est pas.
 - `GameplayProxy.Draw()` n'est pas appelé : c'est du code de jeu, prévu pour une vue du joueur.
 - Une entité désignée deux fois, ou descendante d'une autre, n'est dessinée qu'une fois.
 

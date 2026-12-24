@@ -300,6 +300,112 @@ public sealed class SceneCaptureServiceGpuTests
     }
 
     [GpuFact]
+    public void AnImageWaitsUntilItsRequesterWantsIt()
+    {
+        Run(rig =>
+        {
+            RenderView view = rig.AddView();
+            bool due = false;
+            int asked = 0;
+            SceneCapture capture = rig.RequestOfView(Vector3.Zero, () =>
+            {
+                asked++;
+                return due;
+            });
+            var seen = new List<SceneCaptureState>();
+            rig.OnView = _ => seen.Add(capture.State);
+
+            rig.Render(view);
+            view.Camera.SetPositionAndTarget(new Vector3(0f, 9f, 3f), Vector3.Zero);
+            due = true;
+            rig.Render(view);
+            rig.Render(view);
+
+            Assert.Equal([SceneCaptureState.Waiting, SceneCaptureState.Taken, SceneCaptureState.Taken], seen);
+            Assert.Equal(2, asked);
+            Assert.Equal(new Vector3(0f, 9f, 3f), capture.Shot!.Value.Eye);
+        });
+    }
+
+    [GpuFact]
+    public void AnImageOfTheViewCamera_WaitsForAViewOnDemand_EvenWhenAnotherViewIsDrawn()
+    {
+        Run(rig =>
+        {
+            RenderView other = rig.AddView();
+            RenderView active = rig.AddView();
+            active.IsActive = true;
+            active.UpdateMode = ViewUpdateMode.OnDemand;
+            active.IsDirty = false;
+            SceneCapture capture = rig.RequestOfView(Vector3.Zero);
+            SceneCapture declared = rig.Request();
+
+            rig.Render(other, active);
+            Assert.Equal(SceneCaptureState.Waiting, capture.State);
+            Assert.Equal(SceneCaptureState.Taken, declared.State);
+
+            active.IsDirty = true;
+            rig.Render(other, active);
+            Assert.Equal(SceneCaptureState.Taken, capture.State);
+            Assert.False(active.IsDirty);
+        });
+    }
+
+    [GpuFact]
+    public void AThrottledView_KeepsItsPace_AndItsImageIsTakenWhenItIsDrawn()
+    {
+        Run(rig =>
+        {
+            Assert.Equal([3, 6, 9], Draws(captured: false));
+            Assert.Equal([3, 6, 9], Draws(captured: true));
+
+            List<int> Draws(bool captured)
+            {
+                RenderView view = rig.AddView();
+                view.UpdateMode = ViewUpdateMode.Throttled;
+                view.TargetFrameRate = 10f;
+                SceneCapture capture = captured ? rig.RequestOfView(Vector3.Zero) : null;
+                var drawn = new List<int>();
+                int render = 0;
+                rig.OnView = _ => drawn.Add(render);
+                for (render = 1; render <= 10; render++)
+                {
+                    rig.Pipeline.Render([view], 0.04f);
+                    if (captured)
+                    {
+                        Assert.Equal(render >= 3 ? SceneCaptureState.Taken : SceneCaptureState.Waiting, capture.State);
+                    }
+                }
+
+                return drawn;
+            }
+        });
+    }
+
+    [GpuFact]
+    public void RenderTargetViewsAreDrawnBeforeTheOnesOfTheBackBuffer()
+    {
+        Run(rig =>
+        {
+            RenderView first = rig.AddView();
+            RenderView second = rig.AddView();
+            RenderView hidden = rig.AddView();
+            hidden.IsVisible = false;
+            var backBuffer = new RenderView(rig.World, first.Camera, new BackBufferSurface(new Rectangle(0, 0, Size, Size)))
+            {
+                Pipeline = first.Pipeline,
+                EnvironmentOverride = first.EnvironmentOverride,
+            };
+            var drawn = new List<RenderView>();
+            rig.OnView = drawn.Add;
+
+            rig.Render(backBuffer, first, hidden, second);
+
+            Assert.Equal([first, second, backBuffer], drawn);
+        });
+    }
+
+    [GpuFact]
     public void AnAnchorBehindTheEye_GivesNoImage_AndOneWarning()
     {
         Run(rig =>
@@ -460,11 +566,20 @@ public sealed class SceneCaptureServiceGpuTests
 
             long without = Measure();
             SceneCapture capture = rig.Request();
-            rig.Pipeline.Render(views);
-            rig.Pipeline.Render(views);
+            SceneCapture ofView = rig.RequestOfView(Vector3.Zero, static () => true);
+            SceneCapture transparent = rig.RequestTransparent(rig.Ground);
+            for (int render = 0; render < 6; render++)
+            {
+                rig.Pipeline.Render(views);
+            }
+
             Assert.NotNull(capture.Texture);
+            Assert.NotNull(ofView.Texture);
+            Assert.NotNull(transparent.Texture);
             long with = Measure();
             rig.Service.Release(capture);
+            rig.Service.Release(ofView);
+            rig.Service.Release(transparent);
             rig.Pipeline.Render(views);
             long after = Measure();
 
@@ -559,10 +674,10 @@ public sealed class SceneCaptureServiceGpuTests
             return Service.Request(new SceneCaptureDescription("Transparent", World, targets, in camera, Size, Size, null));
         }
 
-        public SceneCapture RequestOfView(Vector3 center)
+        public SceneCapture RequestOfView(Vector3 center, Func<bool> isDue = null)
         {
             SceneCaptureCamera camera = SceneCaptureCamera.OfView(center, 4f, 4f);
-            return Service.Request(new SceneCaptureDescription("Panels", World, [Ground], in camera, Size, Size, Color.Black));
+            return Service.Request(new SceneCaptureDescription("Panels", World, [Ground], in camera, Size, Size, Color.Black), isDue);
         }
 
         public void Render(params RenderView[] views) => Pipeline.Render(views);

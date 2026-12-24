@@ -154,6 +154,9 @@ public sealed class RenderPipeline : IDisposable
 
     private readonly SceneCapturePass _sceneCapturePass;
 
+    // The views drawn by the render in progress, in their order.
+    private readonly List<RenderView> _redrawnViews = new();
+
     /// <summary>The images of chosen entities (ADR-0413), taken at the start of <see cref="Render"/>, before any view.</summary>
     internal SceneCaptureService SceneCaptures { get; }
 
@@ -399,7 +402,8 @@ public sealed class RenderPipeline : IDisposable
         }
 
         // After the textures above, which the captured entities may show, and before the views, which may show the images.
-        SceneCaptures.Serve(views, _tonemapShader != null, _iblCache);
+        CollectRedrawnViews(views, deltaSeconds);
+        SceneCaptures.Serve(views, _redrawnViews, _tonemapShader != null, _iblCache);
 
         // Capture the render target that is active when Render() is entered.
         // Standalone : null  (real backbuffer)
@@ -409,19 +413,9 @@ public sealed class RenderPipeline : IDisposable
             ? initialTargets[0].RenderTarget as RenderTarget2D
             : null;
 
-        // RenderTarget views first, then BackBuffer views.
-        var orderedViews = views
-            .Where(v => v.Enabled && IsViewPresented(v) && !v.Surface.IsBackBuffer)
-            .Concat(views.Where(v => v.Enabled && IsViewPresented(v) && v.Surface.IsBackBuffer));
-
         _iblCache.ViewLoopActive = true;
-        foreach (var view in orderedViews)
+        foreach (var view in _redrawnViews)
         {
-            if (!ShouldRenderThisFrame(view, deltaSeconds))
-            {
-                continue;
-            }
-
             ApplyResolutionScale(view);
             PixelPerfectDiagnostics.WarnOnce(view);
 
@@ -1437,6 +1431,29 @@ public sealed class RenderPipeline : IDisposable
     }
 
     // ---- Throttle / update mode ----
+
+    /// <summary>
+    /// Decides once per render which views are drawn: <see cref="ShouldRenderThisFrame"/> moves the clock of a throttled view, and the
+    /// scene captures need the answer before the views (ADR-0413). Render target views come first, then back buffer views.
+    /// </summary>
+    private void CollectRedrawnViews(IReadOnlyList<RenderView> views, float deltaSeconds)
+    {
+        _redrawnViews.Clear();
+        AddRedrawnViews(views, deltaSeconds, backBuffer: false);
+        AddRedrawnViews(views, deltaSeconds, backBuffer: true);
+    }
+
+    private void AddRedrawnViews(IReadOnlyList<RenderView> views, float deltaSeconds, bool backBuffer)
+    {
+        for (int i = 0; i < views.Count; i++)
+        {
+            RenderView view = views[i];
+            if (view.Enabled && IsViewPresented(view) && view.Surface.IsBackBuffer == backBuffer && ShouldRenderThisFrame(view, deltaSeconds))
+            {
+                _redrawnViews.Add(view);
+            }
+        }
+    }
 
     private static bool ShouldRenderThisFrame(RenderView view, float deltaSeconds)
     {

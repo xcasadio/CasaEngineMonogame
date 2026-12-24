@@ -5,7 +5,7 @@ namespace CasaEngine.Framework.Rendering.Captures;
 /// <summary>Where a <see cref="SceneCapture"/> stands.</summary>
 internal enum SceneCaptureState
 {
-    /// <summary>Waits for the next render that draws its world.</summary>
+    /// <summary>Waits for a render that draws its world, and its source view for an image of the camera of the view.</summary>
     Waiting,
 
     /// <summary>Its image can be shown.</summary>
@@ -27,7 +27,13 @@ internal enum SceneCaptureState
 /// </summary>
 internal sealed class SceneCapture
 {
-    internal SceneCapture(SceneCaptureDescription description) => Description = description;
+    private readonly Func<bool> _isDue;
+
+    internal SceneCapture(SceneCaptureDescription description, Func<bool> isDue)
+    {
+        Description = description;
+        _isDue = isDue;
+    }
 
     public SceneCaptureDescription Description { get; }
 
@@ -46,6 +52,9 @@ internal sealed class SceneCapture
     public SceneCaptureShot? Shot { get; internal set; }
 
     internal RenderTarget2D Target { get; set; }
+
+    /// <summary>False while the requester still wants the image to wait.</summary>
+    internal bool IsDue => _isDue == null || _isDue();
 
     /// <summary>The device already lost the image once.</summary>
     internal bool WasLost { get; set; }
