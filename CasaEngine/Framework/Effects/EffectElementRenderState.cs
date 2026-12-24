@@ -16,7 +16,8 @@ namespace CasaEngine.Framework.Effects;
 /// The drawn state of a mesh, particles or trail element of a visual effect that is drawn at the render time of a clock (ADR-0378):
 /// its visibility and the values of its effect draw, kept at the two last committed steps of the clock. The transform of the
 /// root of the element is interpolated by the clock itself (ADR-0350); these values are drawn by step, without interpolation,
-/// except the texture offset of a mesh whose track is not a step: a scroll is a motion, drawn between the two steps (ADR-0414).
+/// except those that are a motion of the mesh, drawn between the two steps: a texture offset whose track is not a step
+/// (ADR-0414) and the time of a morph clip (ADR-0410).
 /// A particles element also keeps its living particles at the two steps, so that the particles drawn are those of the drawn
 /// step, placed by the drawn root. A trail element keeps, at the two steps, the view of its ring of samples, the time of its
 /// effect and the values of its tracks; its ring is not copied (ADR-0380).
@@ -86,6 +87,12 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
     /// <summary>True when the texture offset of the draw is interpolated between the two steps (ADR-0414); false draws it by step.</summary>
     public bool InterpolatesUvOffset { get; init; }
 
+    /// <summary>
+    /// True when the element plays a morph clip: its time, not its weights, is interpolated between the two steps, so the shapes the
+    /// clip has between them are drawn and a clip that loops is folded after the interpolation (ADR-0410).
+    /// </summary>
+    public bool InterpolatesMorphTime { get; init; }
+
     /// <summary>The visibility of the logic: started, shown by its visible track and not ended.</summary>
     public bool LogicVisible { get; set; }
 
@@ -108,9 +115,15 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
         }
 
         values = Selected().Values;
+        float alpha = Math.Min(Clock.Alpha, 1f);
         if (InterpolatesUvOffset)
         {
-            values = values with { UvTransform = Vector4.Lerp(_previous.Values.UvTransform, _current.Values.UvTransform, Math.Min(Clock.Alpha, 1f)) };
+            values = values with { UvTransform = Vector4.Lerp(_previous.Values.UvTransform, _current.Values.UvTransform, alpha) };
+        }
+
+        if (InterpolatesMorphTime)
+        {
+            values = values with { MorphTime = Lerp(_previous.Values.MorphTime, _current.Values.MorphTime, alpha) };
         }
 
         return true;
@@ -150,15 +163,26 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
 
     void IRenderInterpolated.CaptureStep(bool keepPrevious, float fromAlpha)
     {
-        // fromAlpha only shortens the interpolation of the transform and of a texture offset: a state by step never goes back
-        // (ADR-0378).
+        // fromAlpha only shortens the interpolation of the transform and of the motions of a mesh (a texture offset, a morph clip):
+        // a state by step never goes back (ADR-0378).
         if (!keepPrevious)
         {
-            // A texture offset draws on from where the drawing is, as the transform; before its birth the element drew nothing.
-            Vector4 drawnUv = InterpolatesUvOffset && _previous.Visible && fromAlpha < 1f
-                ? Vector4.Lerp(_previous.Values.UvTransform, _current.Values.UvTransform, fromAlpha)
-                : _current.Values.UvTransform;
-            _previous = _current with { Values = _current.Values with { UvTransform = drawnUv } };
+            // A motion draws on from where the drawing is, as the transform; before its birth the element drew nothing.
+            StaticModelEffectDrawValues drawn = _current.Values;
+            if (_previous.Visible && fromAlpha < 1f)
+            {
+                if (InterpolatesUvOffset)
+                {
+                    drawn = drawn with { UvTransform = Vector4.Lerp(_previous.Values.UvTransform, drawn.UvTransform, fromAlpha) };
+                }
+
+                if (InterpolatesMorphTime)
+                {
+                    drawn = drawn with { MorphTime = Lerp(_previous.Values.MorphTime, drawn.MorphTime, fromAlpha) };
+                }
+            }
+
+            _previous = _current with { Values = drawn };
             if (_particleInstance != null)
             {
                 (_previousParticles, _currentParticles) = (_currentParticles, _previousParticles);
@@ -215,6 +239,9 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
         // The samples of a trail were kept for its last drawn step (ADR-0380).
         _trail?.Samples.Clear();
     }
+
+    // Exact at both ends, so that a clip is drawn at the very time of a step.
+    private static double Lerp(double from, double to, float amount) => amount >= 1f ? to : from + (to - from) * amount;
 
     private StepState Selected() => Clock.Alpha >= 1f ? _current : _previous;
 

@@ -116,6 +116,11 @@ public sealed partial class VisualEffectRuntimeTests
         BoundingBox bounds = Assert.Single(fixture.Elements()).GetBoundingBox();
 
         Assert.Equal(new Vector3(32f, 2f, 0f), bounds.Max - bounds.Min);
+
+        // What a view that only sees the last shape finds in the world.
+        var seen = new List<Entity>();
+        fixture.World.QueryEntities(new BoundingBox(bounds.Max - new Vector3(1f, 1f, 1f), bounds.Max + Vector3.One), seen);
+        Assert.Contains(Assert.Single(fixture.Elements()), seen);
     }
 
     [Fact]
@@ -154,5 +159,132 @@ public sealed partial class VisualEffectRuntimeTests
 
         Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
         Assert.Equal(blends + 200, instance.BlendCount);
+    }
+}
+
+/// <summary>The morph clip of a mesh drawn at the render time of a clock: its time is between the two last steps (ADR-0410, ADR-0378).</summary>
+[Collection(ProjectEnvironmentCollection.Name)]
+public sealed class VisualEffectMeshMorphRenderClockTests
+{
+    private const double StepSeconds = 1d / 15d;
+
+    private static (VisualEffectRenderClockTests.TrackedScene Scene, StaticModelComponent Model) Play(VisualEffectMeshMorph morph, int start = 0)
+    {
+        var scene = new VisualEffectRenderClockTests.TrackedScene();
+        VisualEffectMeshElement mesh = scene.Mesh(start, end: null, new EffectAnchorData { Target = "Body" });
+        mesh.ModelAssetId = scene.Fixture.Add(MorphModels.Create(), "slider");
+        mesh.Morph = morph;
+        return (scene, (StaticModelComponent)scene.PlayOne(mesh).RootComponent!);
+    }
+
+    // The quad is at 10 × the time of the clip along X.
+    private static float ShownX(StaticModelComponent model)
+    {
+        StaticMorphMeshInstance instance = Assert.Single(model.MorphInstances);
+        instance.Show(model.EffectDraw.DrawnMorphTime);
+        return (instance.Positions[0].X + instance.Positions[2].X) / 2f;
+    }
+
+    private static void AssertDrawn(VisualEffectRenderClockTests.TrackedScene scene, StaticModelComponent model, double expected)
+    {
+        StaticMorphMeshInstance instance = Assert.Single(model.MorphInstances);
+        scene.Drawn(() => Assert.Equal(expected, ShownX(model), 3));
+
+        // Another view of the same image costs no blend.
+        int blends = instance.BlendCount;
+        scene.Drawn(() => Assert.Equal(expected, ShownX(model), 3));
+        Assert.Equal(blends, instance.BlendCount);
+    }
+
+    [Theory]
+    [InlineData(1.0)]
+    [InlineData(2.0)]
+    [InlineData(20.0)]
+    public void BetweenTwoSteps_TheTimeOfTheClipIsInterpolated_ShapesBetweenThemIncluded(double speed)
+    {
+        (VisualEffectRenderClockTests.TrackedScene scene, StaticModelComponent model) = Play(new VisualEffectMeshMorph { Clip = MorphModels.Slide, Speed = speed });
+        scene.Frame();
+        scene.Frame();
+        double step = StepSeconds * speed * 10.0;
+
+        AssertDrawn(scene, model, step);
+        scene.Clock.Advance(StepSeconds / 4d);
+        AssertDrawn(scene, model, step * 1.25);
+        scene.Clock.Advance(StepSeconds / 4d);
+        AssertDrawn(scene, model, step * 1.5);
+        scene.Clock.Advance(StepSeconds);
+        AssertDrawn(scene, model, step * 2.0);
+
+        // The game stops its steps: the shape stays.
+        scene.Clock.Advance(StepSeconds * 3d);
+        AssertDrawn(scene, model, step * 2.0);
+        Assert.Equal(step * 2.0, ShownX(model), 3);
+    }
+
+    [Fact]
+    public void AStepThatLoops_PlaysTheEndThenTheStart()
+    {
+        // Step 1 is at 2.95 s of a clip of 3 s, step 2 at 3.05 s.
+        var morph = new VisualEffectMeshMorph { Clip = MorphModels.Slide, Loop = true, Speed = 1.5, StartSeconds = 2.85 };
+        (VisualEffectRenderClockTests.TrackedScene scene, StaticModelComponent model) = Play(morph);
+        scene.Frame();
+        scene.Frame();
+
+        AssertDrawn(scene, model, 29.5);
+        scene.Clock.Advance(StepSeconds / 4d);
+        AssertDrawn(scene, model, 29.75);
+        scene.Clock.Advance(StepSeconds / 4d);
+        AssertDrawn(scene, model, 0.0);
+        scene.Clock.Advance(StepSeconds / 4d);
+        AssertDrawn(scene, model, 0.25);
+    }
+
+    [Theory]
+    [InlineData(1.0)] // On step 2: the shape before it is drawn for the whole interval.
+    [InlineData(0.5)] // Half way between step 1 and step 2.
+    public void AStepKey_ChangesWhenTheDrawnTimeReachesIt(double keyAlpha)
+    {
+        const double speed = 3.0;
+        double start = 1.0 - (1.0 + keyAlpha) * StepSeconds * speed;
+        (VisualEffectRenderClockTests.TrackedScene scene, StaticModelComponent model) = Play(new VisualEffectMeshMorph { Clip = MorphModels.Jump, Speed = speed, StartSeconds = start });
+        scene.Frame();
+        scene.Frame();
+
+        AssertDrawn(scene, model, 0.0);
+        scene.Clock.Advance(StepSeconds * keyAlpha * 0.9);
+        AssertDrawn(scene, model, 0.0);
+        scene.Clock.Advance(StepSeconds * (keyAlpha * 0.1 + 0.01));
+        AssertDrawn(scene, model, 10.0);
+    }
+
+    [Fact]
+    public void AStepCommittedEarly_DrawsOnFromTheDrawnShape()
+    {
+        (VisualEffectRenderClockTests.TrackedScene scene, StaticModelComponent model) = Play(new VisualEffectMeshMorph { Clip = MorphModels.Slide, Speed = 1.5 });
+        scene.Frame();
+        scene.Frame();
+
+        // One unit a step, half way from 1 to 2 when step 3 comes: from 1.5 to 3 in the new, shorter interval.
+        scene.Frame(advance: StepSeconds / 2d);
+        AssertDrawn(scene, model, 1.5);
+        scene.Clock.Advance(StepSeconds / 4d);
+        AssertDrawn(scene, model, 2.25);
+    }
+
+    [Theory]
+    [InlineData(1d)]
+    [InlineData(0.5d)]
+    public void AtItsBirth_TheMeshIsDrawnFromItsFirstShape(double interval)
+    {
+        (VisualEffectRenderClockTests.TrackedScene scene, StaticModelComponent model) = Play(new VisualEffectMeshMorph { Clip = MorphModels.Slide, StartSeconds = 0.5 }, start: 3);
+        scene.Frame();
+        scene.Frame();
+        scene.Frame();
+        scene.Drawn(() => Assert.False(model.EffectDraw.IsDrawn));
+
+        scene.Frame(advance: StepSeconds * interval);
+
+        scene.Drawn(() => Assert.True(model.EffectDraw.IsDrawn));
+        AssertDrawn(scene, model, 5.0);
     }
 }

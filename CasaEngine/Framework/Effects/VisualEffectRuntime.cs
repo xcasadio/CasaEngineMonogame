@@ -646,6 +646,7 @@ public sealed class VisualEffectRuntime
         {
             ParticleHandle = state.ParticleHandle,
             InterpolatesUvOffset = state.UvOffsetTrack != null && state.UvOffsetTrack.Interpolation != EffectTrackInterpolation.Step,
+            InterpolatesMorphTime = state.Morph != null,
         };
         state.ParticleHandle = null;
         state.Render = render;
