@@ -40,29 +40,38 @@ public sealed class TileMapMirroredDrawGraphicsTests
             {
                 var (harness, map) = CreateMap(device, texture);
                 map.LocalScale = new Vector3(scaleX, scaleY, 1f);
-                var camera = new Camera2dComponent();
-                camera.CentreOn(Vector3.Transform(new Vector3(16f, -16f, 0f), map.WorldMatrixWithScale));
-                _ = new Entity { RootComponent = camera };
-                camera.FarPlane = 1000f;
-                camera.NearPlane = 1f;
-                camera.OnScreenResized(TargetSize, TargetSize);
-                var frame = RenderFrameFactory.From(camera, new Rectangle(0, 0, TargetSize, TargetSize));
-
-                device.SetRenderTarget(target);
-                device.Clear(Color.Black);
-                device.RasterizerState = RasterizerState.CullClockwise;
-                harness.World.SetCurrentRenderFrame(batched ? frame : null);
-                map.Draw(0f);
-                if (batched)
-                {
-                    Assert.Same(RasterizerState.CullClockwise, device.RasterizerState);
-                }
-
+                var frame = DrawUnderACamera(device, target, harness, map, batched);
                 harness.Renderer.Flush(frame);
                 device.SetRenderTarget(null);
 
                 // A quarter of the target: 32 pixels on each side.
                 Assert.Equal((batched, scaleX, scaleY, 1024), (batched, scaleX, scaleY, CountLime(target)));
+            }
+        });
+    }
+
+    [GpuFact]
+    public void AMapUnderAParentMirroredOnZ_AndHalfTurned_IsVisible()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            var device = GpuDeviceHost.Instance.Game.GraphicsDevice;
+            using var texture = Lime(device);
+            using var target = new RenderTarget2D(device, TargetSize, TargetSize, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8);
+
+            foreach (var batched in new[] { true, false })
+            {
+                var (harness, map) = CreateMap(device, texture);
+                map.LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathHelper.Pi);
+                var parent = new TransformComponent { LocalScale = new Vector3(1f, 1f, -1f) };
+                _ = new Entity { RootComponent = parent };
+                parent.Owner.AddChild(map.Owner);
+
+                var frame = DrawUnderACamera(device, target, harness, map, batched);
+                harness.Renderer.Flush(frame);
+                device.SetRenderTarget(null);
+
+                Assert.Equal((batched, 1024), (batched, CountLime(target)));
             }
         });
     }
@@ -96,6 +105,31 @@ public sealed class TileMapMirroredDrawGraphicsTests
                 Assert.Equal((scaleX, scaleY, aboutY, TargetSize * TargetSize), (scaleX, scaleY, aboutY, CountLime(target)));
             }
         });
+    }
+
+    // Draws the map under a 2D camera centred on it; what it queued is left to flush.
+    private static RenderFrame DrawUnderACamera(GraphicsDevice device, RenderTarget2D target, WorldVideoHarness harness,
+        TileMapComponent map, bool batched)
+    {
+        var camera = new Camera2dComponent();
+        camera.CentreOn(Vector3.Transform(new Vector3(16f, -16f, 0f), map.WorldMatrixWithScale));
+        _ = new Entity { RootComponent = camera };
+        camera.FarPlane = 1000f;
+        camera.NearPlane = 1f;
+        camera.OnScreenResized(TargetSize, TargetSize);
+        var frame = RenderFrameFactory.From(camera, new Rectangle(0, 0, TargetSize, TargetSize));
+
+        device.SetRenderTarget(target);
+        device.Clear(Color.Black);
+        device.RasterizerState = RasterizerState.CullClockwise;
+        harness.World.SetCurrentRenderFrame(batched ? frame : null);
+        map.Draw(0f);
+        if (batched)
+        {
+            Assert.Same(RasterizerState.CullClockwise, device.RasterizerState);
+        }
+
+        return frame;
     }
 
     private static Texture2D Lime(GraphicsDevice device)

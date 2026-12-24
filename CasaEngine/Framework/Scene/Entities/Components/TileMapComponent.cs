@@ -413,7 +413,7 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
     /// tiles; nothing else is behind them there.</param>
     internal void DrawTileMap(bool isSurfacePass = false)
     {
-        if (_spriteRendererComponent == null || (!isSurfacePass && !IsMirroredOnOneAxis()))
+        if (_spriteRendererComponent == null || (!isSurfacePass && !IsMirrored()))
         {
             DrawTileMapLayers();
             return;
@@ -430,18 +430,11 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
         }
     }
 
-    /// <summary>An odd number of negative X and Y scales along the parents reverses the winding of the tiles.</summary>
-    private bool IsMirroredOnOneAxis()
-    {
-        var mirrored = false;
-        for (SceneComponent component = this; component != null; component = component.SpatialParent)
-        {
-            var scale = component.LocalScale;
-            mirrored ^= (scale.X < 0f) ^ (scale.Y < 0f);
-        }
-
-        return mirrored;
-    }
+    /// <summary>
+    /// An odd number of negative scales along the parents, on any axis: with a half turn, a mirror of the depth axis
+    /// mirrors the picture as much as one of the other two.
+    /// </summary>
+    private bool IsMirrored() => WorldMatrixWithScale.Determinant() < 0f;
 
     private void DrawTileMapLayers()
     {
