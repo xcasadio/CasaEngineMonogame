@@ -25,3 +25,9 @@ Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠�
 
 - Clos, réponse de l'auteur du 2026-12-24, 1.3 : la rotation propre d'un volume rectangle (`Collision2d.Rotation`) pivote au centre ; elle fera l'objet d'un chantier séparé et n'est pas faite ici. Le sens de la rotation n'est pas précisé par cette réponse.
 - Clos, réponse de l'auteur du 2026-12-24, 1.1 : une carte vue par la tranche reste comme aujourd'hui (surface vide).
+- Non corrigé, relecture du 2026-12-24 : une carte en miroir X ou Y avec une échelle Z de 0 reste invisible (`TileMapComponent.IsMirrored` teste un déterminant négatif, nul ici). Cas dégénéré.
+- Non corrigé : la surcouche triée d'une carte en miroir sans rotation est soumise en entier, sans tri de visibilité (`DrawSortedOverlayTiles` reçoit toute la carte). Coût seulement.
+- Non corrigé (mineur 4 de la relecture) : une carte tournée après le premier rendu de sa surface n'est pas repeinte sans `Invalidate()` ; avec des tuiles animées, la cible est réallouée à chaque changement de taille pendant la rotation. Non documenté.
+- Non corrigé (mineur 7) : avec un auto-tile dans un calque à tri dynamique, une carte en double miroir passe d'un dessin à plat à une exception à chaque dessin, comme une carte ordinaire (D3).
+- Non corrigé (mineur 8) : en miroir Y, l'origine de la cellule est son bord bas ; la coordonnée de tri est décalée d'une tuile face aux entités par rapport à une carte ordinaire.
+- Non corrigé (mineur 9) : un drapeau diagonal seul, ou une tuile sans collision, reconstruit le bloc de collision pour rien (corps refaits, contacts repris).

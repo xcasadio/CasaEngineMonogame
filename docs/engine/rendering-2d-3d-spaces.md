@@ -198,7 +198,7 @@ and the like, autotile refresh in `Update`, `InitializeWithWorld`).
 > **Framing** — for a world matrix without rotation, its axes following the world ones or going against them (mirror, half
 > turn), the orthographic frame is built from its translation and diagonal and the texture has the size of the map; the layers
 > keep their order, the camera taking the other side when the depth axis of the map is turned away. For a
-> turned map the frame is the box of its four corners and the texture takes the size of that box, in map pixels.
+> turned map the frame is the box of its four corners, extended to the depth offsets of its layers, and the texture takes the size of that box, in map pixels.
 > A map seen edge on (laid on the ground, for example) has a flat box and leaves the texture empty. A map with a rotation
 > or an axis against the world takes the world matrix path in the pass, which draws sorted overlay tiles only for a map without rotation.
 

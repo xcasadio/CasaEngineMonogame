@@ -11,7 +11,7 @@ After the world pose of tile maps was made to follow their matrices (ADR-0432), 
 ## Decision
 
 - The tiles of a map with an odd number of negative scales (X, Y or Z) along its parents, and every tile painted into an offscreen surface, are drawn without face culling. Other sprites keep their culling.
-- The offscreen surface frames a turned map on the box of its four corners, the target taking the size of that box in map pixels, and looks from the other side when the depth axis of the map is turned away.
+- The offscreen surface frames a turned map on the box of its four corners, extended to the depth offsets of its layers, the target taking the size of that box in map pixels, and looks from the other side when the depth axis of the map is turned away.
 - The layer depth offset is a local depth: it is scaled by the Z scale of the map on every drawing path.
 - The rectangle volume of a tile is mirrored inside its cell by the flips its image is drawn with.
 

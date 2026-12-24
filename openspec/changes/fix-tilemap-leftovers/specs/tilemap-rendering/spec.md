@@ -5,7 +5,7 @@ Décrit où et comment une carte de tuiles en miroir, tournée ou retournée est
 ## ADDED Requirements
 
 ### Requirement: Cadrage hors écran d'une carte tournée
-La surface hors écran SHALL cadrer une carte tournée sur la boîte englobante de ses quatre coins.
+La surface hors écran SHALL cadrer une carte tournée sur la boîte englobante de ses quatre coins, étendue aux décalages en profondeur de ses calques.
 
 #### Scenario: Demi-angle dans le plan
 - **WHEN** la carte est tournée de 30 degrés autour de Z
