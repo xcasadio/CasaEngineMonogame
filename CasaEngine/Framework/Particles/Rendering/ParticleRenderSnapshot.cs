@@ -1,3 +1,5 @@
+using CasaEngine.Core.Math.Geometry;
+using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Particles.Runtime;
 using Microsoft.Xna.Framework;
 
@@ -98,6 +100,29 @@ internal sealed class ParticleRenderSnapshot
     {
         ref readonly RibbonState state = ref _ribbons[emitterIndex];
         return new ParticleRibbons(state.Items.AsSpan(0, state.Count), state.Time, state.Shift);
+    }
+
+    /// <summary>
+    /// Grows <paramref name="bounds"/> by the kept particles that follow the matrix of the instance, those of the emitters simulated in
+    /// local space, where <paramref name="worldMatrix"/> places them. The matrix may have no volume. Allocates nothing.
+    /// </summary>
+    public void ExpandByLocalSpace(ref BoundingBox bounds, ParticleRuntimeInstance instance, Matrix worldMatrix)
+    {
+        for (int emitterIndex = 0; emitterIndex < _particles.Length; emitterIndex++)
+        {
+            ParticleEmitterRuntime emitter = instance.Emitters[emitterIndex];
+            if (emitter.Definition.Simulation.SimulationSpace != ParticleSimulationSpace.Local)
+            {
+                continue;
+            }
+
+            BoundingBox line = emitter.Trails != null ? emitter.Trails.GetLineBounds(Ribbons(emitterIndex)) : BoundingBoxHelper.Create();
+            if (emitter.TryMeasureBounds(_particles[emitterIndex], AliveParticleIndices(emitterIndex), _headings[emitterIndex], line, worldMatrix,
+                instance.CameraOffsetOverride, out _, out BoundingBox world))
+            {
+                bounds.ExpandBy(world);
+            }
+        }
     }
 
     private struct RibbonState

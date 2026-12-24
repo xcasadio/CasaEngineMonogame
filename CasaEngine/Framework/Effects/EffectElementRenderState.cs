@@ -1,5 +1,4 @@
 using CasaEngine.Core.Math;
-using CasaEngine.Core.Math.Geometry;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Particles.Authoring;
@@ -48,10 +47,8 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
     private StepState _current;
     private BoundingBox _previousBounds;
     private BoundingBox _currentBounds;
-    private BoundingBox _previousLocalParticles = BoundingBoxHelper.Create();
-    private BoundingBox _currentLocalParticles = BoundingBoxHelper.Create();
-    private RenderTransformSample _previousLocalParticlesRoot;
-    private RenderTransformSample _currentLocalParticlesRoot;
+    private RenderTransformSample _previousBoundsRoot;
+    private RenderTransformSample _currentBoundsRoot;
     private readonly bool _clockWasInWorld;
     private bool _placed;
     private bool _released;
@@ -213,8 +210,7 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
             // Drawn on from between the two steps before, the place it starts from is in the box of both, even when the first one was
             // hidden. The samples of a trail are drawn where they are.
             _previousBounds = fromAlpha < 1f && _trail == null ? BoundingBox.CreateMerged(_previousBounds, _currentBounds) : _currentBounds;
-            _previousLocalParticles = _currentLocalParticles;
-            _previousLocalParticlesRoot = _currentLocalParticlesRoot;
+            _previousBoundsRoot = _currentBoundsRoot;
             _previous = _current with { Values = drawn };
             if (_particleInstance != null)
             {
@@ -232,7 +228,7 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
             _currentTrail = _trail.ReadLogic();
         }
 
-        if (_particleInstance != null && ReferenceEquals(_particles.RuntimeInstance, _particleInstance))
+        if (HasCapturedParticles)
         {
             _currentParticles.Capture(_particleInstance);
         }
@@ -260,12 +256,19 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
         if (_previous.Visible)
         {
             drawn = BoundingBox.CreateMerged(drawn, _previousBounds);
-            if (_previousLocalParticles.Valid() && Entity.RootComponent.LocalTransform.TryGetRenderStates(out RenderTransformSample from, out RenderTransformSample to))
+            if (HasCapturedParticles && Entity.RootComponent.LocalTransform.TryGetRenderStates(out RenderTransformSample from, out RenderTransformSample to))
             {
                 // The particles of the state before are carried by the root to its state after, where the living ones may be less spread.
-                Matrix toRoot = Matrix.Invert(_previousLocalParticlesRoot.ToMatrix());
-                drawn = BoundingBox.CreateMerged(drawn, _previousLocalParticles.Transform(toRoot * from.ToMatrix()));
-                drawn = BoundingBox.CreateMerged(drawn, _previousLocalParticles.Transform(toRoot * to.ToMatrix()));
+                // They are measured at both places again: a root without a size at one of them has no inverse to go back by.
+                if (from != _previousBoundsRoot)
+                {
+                    _previousParticles.ExpandByLocalSpace(ref drawn, _particleInstance, from.ToMatrix());
+                }
+
+                if (to != _previousBoundsRoot)
+                {
+                    _previousParticles.ExpandByLocalSpace(ref drawn, _particleInstance, to.ToMatrix());
+                }
             }
         }
 
@@ -275,12 +278,11 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
     private void ReadBounds()
     {
         _currentBounds = Entity.GetBoundingBox();
-        if (_particleInstance != null && ReferenceEquals(_particles.RuntimeInstance, _particleInstance))
-        {
-            _currentLocalParticles = _particleInstance.GetLocalSpaceBounds();
-            _currentLocalParticlesRoot = Entity.RootComponent.LocalTransform.LogicSample;
-        }
+        _currentBoundsRoot = Entity.RootComponent.LocalTransform.LogicSample;
     }
+
+    // False for an element without particles, or whose particle instance is no longer the one it was built with.
+    private bool HasCapturedParticles => _particleInstance != null && ReferenceEquals(_particles.RuntimeInstance, _particleInstance);
 
     /// <summary>The element was placed without interpolation: it is not drawn on from where it waited before.</summary>
     public void ResetBounds()

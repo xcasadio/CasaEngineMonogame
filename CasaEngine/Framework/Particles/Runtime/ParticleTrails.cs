@@ -306,14 +306,26 @@ internal sealed class ParticleTrails
         BoundingBox bounds = BoundingBoxHelper.Create();
         for (int index = 0; index < FadingCount; index++)
         {
-            Expand(ref bounds, in _ribbons[_fadingSlots[(_firstFading + index) % _fadingSlots.Length]]);
+            Expand(ref bounds, in _ribbons[_fadingSlots[(_firstFading + index) % _fadingSlots.Length]], Time);
         }
         foreach (int particleIndex in aliveParticles)
         {
             if (_slotsByParticle[particleIndex] is >= 0 and var slot)
             {
-                Expand(ref bounds, in _ribbons[slot]);
+                Expand(ref bounds, in _ribbons[slot], Time);
             }
+        }
+
+        return bounds;
+    }
+
+    /// <summary>The same box around ribbons kept from another step, in the space of an emitter that no change of origin moves.</summary>
+    public BoundingBox GetLineBounds(in ParticleRibbons ribbons)
+    {
+        BoundingBox bounds = BoundingBoxHelper.Create();
+        foreach (ref readonly ParticleRibbon ribbon in ribbons.Items)
+        {
+            Expand(ref bounds, in ribbon, ribbons.Time);
         }
 
         return bounds;
@@ -333,14 +345,14 @@ internal sealed class ParticleTrails
         return _module.Width * widest * 0.5f + _module.Jitter;
     }
 
-    private void Expand(ref BoundingBox bounds, in ParticleRibbon ribbon)
+    private void Expand(ref BoundingBox bounds, in ParticleRibbon ribbon, double time)
     {
         bounds.ExpandBy(ribbon.Head);
         for (long number = ribbon.End - 1; number >= FirstReadable(in ribbon); number--)
         {
             ref readonly TrailPoint point = ref Point(ribbon.Slot, number);
             bounds.ExpandBy(point.Position);
-            if (IsOver(Time - point.Time))
+            if (IsOver(time - point.Time))
             {
                 break;
             }

@@ -460,31 +460,47 @@ public sealed class ParticleEmitterRuntime
 
     internal void UpdateBounds(Matrix worldMatrix, float? cameraOffsetOverride)
     {
-        UpdateParticleBounds(worldMatrix, cameraOffsetOverride);
-        if (Trails == null || Trails.GetLineBounds(AliveParticleIndices) is var line && !line.Valid())
+        WorldMatrix = worldMatrix;
+        BoundingBox line = Trails != null ? Trails.GetLineBounds(AliveParticleIndices) : BoundingBoxHelper.Create();
+        HasBounds = TryMeasureBounds(Particles, AliveParticleIndices, Headings, line, worldMatrix, cameraOffsetOverride, out BoundingBox local, out BoundingBox world);
+        LocalBounds = local;
+        WorldBounds = world;
+    }
+
+    /// <summary>
+    /// The box of particles of this emitter, the living ones or those kept from another step, with their ribbons, where
+    /// <paramref name="worldMatrix"/> places them. False, with empty boxes, when there is nothing to hold.
+    /// </summary>
+    /// <param name="line">The box of the lines of their ribbons in the space of the simulation, not valid without one.</param>
+    internal bool TryMeasureBounds(Particle[] particles, ReadOnlySpan<int> aliveIndices, ParticleHeading[] headings, BoundingBox line,
+        Matrix worldMatrix, float? cameraOffsetOverride, out BoundingBox local, out BoundingBox world)
+    {
+        bool hasBounds = TryMeasureParticles(particles, aliveIndices, headings, worldMatrix, cameraOffsetOverride, out local, out world);
+        if (!line.Valid())
         {
-            return;
+            return hasBounds;
         }
 
         float extent = Trails.GetExtent();
         BoundingBox localBounds = Inflate(line, extent);
         BoundingBox worldLine = Definition.Simulation.SimulationSpace == ParticleSimulationSpace.Local ? line.Transform(worldMatrix) : line;
         BoundingBox worldBounds = Inflate(worldLine, extent + MathF.Abs(cameraOffsetOverride ?? Definition.Renderer.CameraOffset));
-        LocalBounds = HasBounds ? BoundingBox.CreateMerged(LocalBounds, localBounds) : localBounds;
-        WorldBounds = HasBounds ? BoundingBox.CreateMerged(WorldBounds, worldBounds) : worldBounds;
-        HasBounds = true;
+        local = hasBounds ? BoundingBox.CreateMerged(local, localBounds) : localBounds;
+        world = hasBounds ? BoundingBox.CreateMerged(world, worldBounds) : worldBounds;
+        return true;
     }
 
     private static BoundingBox Inflate(BoundingBox box, float extent)
         => new(box.Min - new Vector3(extent), box.Max + new Vector3(extent));
 
-    private void UpdateParticleBounds(Matrix worldMatrix, float? cameraOffsetOverride)
+    private bool TryMeasureParticles(Particle[] particles, ReadOnlySpan<int> aliveIndices, ParticleHeading[] headings, Matrix worldMatrix,
+        float? cameraOffsetOverride, out BoundingBox measuredLocal, out BoundingBox measuredWorld)
     {
-        WorldMatrix = worldMatrix;
-        if (_aliveCount == 0)
+        measuredLocal = default;
+        measuredWorld = default;
+        if (aliveIndices.Length == 0)
         {
-            ResetBounds();
-            return;
+            return false;
         }
 
         BoundingBox bounds = BoundingBoxHelper.Create();
@@ -492,17 +508,16 @@ public sealed class ParticleEmitterRuntime
         {
             if (MeshResources == null)
             {
-                ResetBounds();
-                return;
+                return false;
             }
 
             bool local = Definition.Simulation.SimulationSpace == ParticleSimulationSpace.Local;
             BoundingBox localBounds = BoundingBoxHelper.Create();
             Quaternion rotation = local ? ParticleMeshResources.EmitterOrientation(worldMatrix) : Quaternion.Identity;
             bool turns = MeshStates != null;
-            for (int i = 0; i < _aliveCount; i++)
+            for (int i = 0; i < aliveIndices.Length; i++)
             {
-                ref readonly Particle particle = ref Particles[_aliveParticleIndices[i]];
+                ref readonly Particle particle = ref particles[aliveIndices[i]];
                 Vector3 worldPosition = local ? Vector3.Transform(particle.Position, worldMatrix) : particle.Position;
                 if (turns)
                 {
@@ -523,16 +538,16 @@ public sealed class ParticleEmitterRuntime
                     localBounds.ExpandBy(MeshResources.ModelBounds.Transform(ParticleMeshResources.Transform(particle.Position, yaw, particle.Size.X)));
                 }
             }
-            HasBounds = bounds.Valid();
-            if (HasBounds)
+            if (!bounds.Valid())
             {
-                var cameraExtent = new Vector3(MathF.Abs(cameraOffsetOverride ?? Definition.Renderer.CameraOffset));
-                bounds.Min -= cameraExtent;
-                bounds.Max += cameraExtent;
+                return false;
             }
-            WorldBounds = bounds;
-            LocalBounds = local ? localBounds : bounds;
-            return;
+            var cameraExtent = new Vector3(MathF.Abs(cameraOffsetOverride ?? Definition.Renderer.CameraOffset));
+            bounds.Min -= cameraExtent;
+            bounds.Max += cameraExtent;
+            measuredWorld = bounds;
+            measuredLocal = local ? localBounds : bounds;
+            return true;
         }
 
         Vector2 pivot = Definition.Renderer.BillboardPivot;
@@ -542,10 +557,10 @@ public sealed class ParticleEmitterRuntime
         bool localSimulation = Definition.Simulation.SimulationSpace == ParticleSimulationSpace.Local;
         float cameraBias = hasOwnWorldBounds ? MathF.Abs(cameraOffsetOverride ?? Definition.Renderer.CameraOffset) : 0f;
         BoundingBox billboardWorldBounds = BoundingBoxHelper.Create();
-        for (int aliveIndex = 0; aliveIndex < _aliveCount; aliveIndex++)
+        for (int aliveIndex = 0; aliveIndex < aliveIndices.Length; aliveIndex++)
         {
-            Particle particle = Particles[_aliveParticleIndices[aliveIndex]];
-            ParticleHeading heading = stretched ? Headings[_aliveParticleIndices[aliveIndex]] : default;
+            Particle particle = particles[aliveIndices[aliveIndex]];
+            ParticleHeading heading = stretched ? headings[aliveIndices[aliveIndex]] : default;
             float radius = stretched
                 ? float.Hypot(particle.Size.X, MathF.Max(particle.Size.Y, ParticleStretchedQuad.GetLength(renderer, particle.Size.Y, heading.Velocity.Length()))) * 0.5f
                 : MathF.Max(particle.Size.X, particle.Size.Y) * 0.5f;
@@ -566,15 +581,14 @@ public sealed class ParticleEmitterRuntime
             }
         }
 
-        HasBounds = bounds.Valid();
-        if (!HasBounds)
+        if (!bounds.Valid())
         {
-            ResetBounds();
-            return;
+            return false;
         }
 
-        LocalBounds = bounds;
-        WorldBounds = hasOwnWorldBounds ? billboardWorldBounds : localSimulation ? bounds.Transform(worldMatrix) : bounds;
+        measuredLocal = bounds;
+        measuredWorld = hasOwnWorldBounds ? billboardWorldBounds : localSimulation ? bounds.Transform(worldMatrix) : bounds;
+        return true;
     }
 
     /// <summary>

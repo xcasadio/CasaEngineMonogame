@@ -1,3 +1,4 @@
+using CasaEngine.Core.Math.Geometry;
 using CasaEngine.EditorServices.Effects;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Application.Components;
@@ -194,6 +195,7 @@ public sealed class ParticleMeshTests
             runtime.CameraOffsetOverride = -1f;
             runtime.UpdateBounds();
             AssertVector(new Vector3(2f, 4f, 4f), runtime.Bounds.Max - runtime.Bounds.Min);
+            AssertKeptBoundsAreTheLivingOnes(runtime);
 
             definition.Renderer.ModelAssetId = Guid.NewGuid();
             var error = Assert.Single(ParticlePreviewResources.Check(asset, assets));
@@ -239,8 +241,29 @@ public sealed class ParticleMeshTests
             var extent = new Vector3(MathF.Sqrt(0.5f) * 4f);
             AssertVector(new Vector3(3f, 2f, 1f) - extent, runtime.Bounds.Min);
             AssertVector(new Vector3(3f, 2f, 1f) + extent, runtime.Bounds.Max);
+            if (space == ParticleSimulationSpace.Local)
+            {
+                AssertKeptBoundsAreTheLivingOnes(runtime);
+            }
+
             DisposeGeometry(model);
         });
+    }
+
+    // ADR-0378: the models kept from a step are measured where the root carries them, even without a volume.
+    private static void AssertKeptBoundsAreTheLivingOnes(ParticleRuntimeInstance runtime)
+    {
+        var kept = new ParticleRenderSnapshot(runtime);
+        kept.Capture(runtime);
+        foreach (Vector3 scale in new[] { Vector3.One, Vector3.Zero, new Vector3(0f, 1f, 1f), new Vector3(-2f, 1f, 3f) })
+        {
+            runtime.WorldMatrix = Matrix.CreateScale(scale) * Matrix.CreateRotationZ(0.5f) * Matrix.CreateTranslation(100f, 20f, 3f);
+            runtime.UpdateBounds();
+            BoundingBox measured = BoundingBoxHelper.Create();
+            kept.ExpandByLocalSpace(ref measured, runtime, runtime.WorldMatrix);
+            Assert.True(runtime.HasBounds && !measured.ContainsNaN());
+            Assert.Equal(runtime.Bounds, measured);
+        }
     }
 
     [GpuFact]

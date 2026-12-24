@@ -396,25 +396,6 @@ public sealed class ParticleRuntimeInstance
         Bounds = HasBounds ? bounds : default;
     }
 
-    /// <summary>
-    /// The part of <see cref="Bounds"/> that follows <see cref="WorldMatrix"/>: the emitters simulated in local space. Not valid without a
-    /// living particle in one of them.
-    /// </summary>
-    internal BoundingBox GetLocalSpaceBounds()
-    {
-        BoundingBox bounds = BoundingBoxHelper.Create();
-        for (int emitterIndex = 0; emitterIndex < Emitters.Length; emitterIndex++)
-        {
-            ParticleEmitterRuntime emitter = Emitters[emitterIndex];
-            if (emitter.HasBounds && emitter.Definition.Simulation.SimulationSpace == ParticleSimulationSpace.Local)
-            {
-                bounds.ExpandBy(emitter.WorldBounds);
-            }
-        }
-
-        return bounds;
-    }
-
     private void RefreshMetrics(double simulationCpuMilliseconds)
     {
         int capacity = 0;

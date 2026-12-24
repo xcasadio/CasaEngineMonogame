@@ -630,15 +630,19 @@ public sealed class VisualEffectCullingRenderClockTests
 
     // A wide shell of particles is born, then dies, while the element advances: those of the step before are carried to the place of the step after.
     [Theory]
-    [InlineData(ParticleSimulationSpace.Local, null)]
-    [InlineData(ParticleSimulationSpace.Local, 0)]
-    [InlineData(ParticleSimulationSpace.Local, 1)]
-    [InlineData(ParticleSimulationSpace.World, null)]
-    [InlineData(ParticleSimulationSpace.World, 0)]
-    [InlineData(ParticleSimulationSpace.World, 1)]
-    public void WideParticlesBornAndDead_AreFoundWhereTheyAreDrawn(ParticleSimulationSpace space, int? earlyAfter)
+    [InlineData(ParticleSimulationSpace.Local, null, false)]
+    [InlineData(ParticleSimulationSpace.Local, 0, false)]
+    [InlineData(ParticleSimulationSpace.Local, 1, false)]
+    [InlineData(ParticleSimulationSpace.Local, null, true)]
+    [InlineData(ParticleSimulationSpace.Local, 0, true)]
+    [InlineData(ParticleSimulationSpace.Local, 1, true)]
+    [InlineData(ParticleSimulationSpace.World, null, false)]
+    [InlineData(ParticleSimulationSpace.World, 0, false)]
+    [InlineData(ParticleSimulationSpace.World, 1, false)]
+    public void WideParticlesBornAndDead_AreFoundWhereTheyAreDrawn(ParticleSimulationSpace space, int? earlyAfter, bool grows)
     {
-        var moving = new MovingScene("shell", space: space);
+        // Growing, the root carries the particles of the step before farther from its place too.
+        var moving = new MovingScene("shell", grows ? [ScaleTrack(step => new Vector3(1f + step / 4f))] : null, space: space);
         float outside = 0f;
         int most = 0;
         int least = int.MaxValue;
@@ -666,6 +670,98 @@ public sealed class VisualEffectCullingRenderClockTests
 
         Assert.True(most > 60 && least < 30, $"the shell never died: from {most} to {least} particles");
         Assert.True(outside < 0.01f, $"a particle is drawn {outside} m out of the box of its element");
+    }
+
+    // ---- A scale without a volume ------------------------------------------------------------------------------
+
+    public static TheoryData<string, string, string> FlatScales()
+    {
+        var data = new TheoryData<string, string, string>();
+        foreach (string kind in new[] { "mesh", "particles", "trail" })
+        {
+            foreach (string scale in new[] { "one axis at zero", "three axes at zero", "from 0 to 1 and back", "one axis from 0 to 1 and back", "negative", "turned over", "through zero" })
+            {
+                foreach (string clock in new[] { "render", "game", "world" })
+                {
+                    data.Add(kind, scale, clock);
+                }
+            }
+        }
+
+        return data;
+    }
+
+    private static Vector3 ScaleAt(string scale, int step) => scale switch
+    {
+        "one axis at zero" => new Vector3(1f, 0f, 1f),
+        "three axes at zero" => Vector3.Zero,
+        "from 0 to 1 and back" => step is >= 4 and < 8 ? Vector3.One : Vector3.Zero,
+        "one axis from 0 to 1 and back" => step is >= 4 and < 8 ? Vector3.One : new Vector3(1f, 0f, 1f),
+        "negative" => new Vector3(-2f, -1f, 1f),
+        "turned over" => step is >= 4 and < 8 ? new Vector3(-1f) : Vector3.One,
+        "through zero" => new Vector3((6 - step) / 5f),
+        _ => throw new ArgumentOutOfRangeException(nameof(scale)),
+    };
+
+    // A new value at each step, as a track would give it. The trail has no scale of its own: its target has it.
+    private static VisualEffectPropertyTrack ScaleTrack(Func<int, Vector3> scaleAt)
+    {
+        var track = new EffectTrack(EffectTrackKind.Vector3, EffectTrackInterpolation.Step);
+        for (int step = 0; step <= 12; step++)
+        {
+            track.AddVectorKey(step * StepSeconds, scaleAt(step));
+        }
+
+        return new VisualEffectPropertyTrack(VisualEffectProperty.Scale, track);
+    }
+
+    [Theory]
+    [MemberData(nameof(FlatScales))]
+    public void AnElementWithoutAVolume_IsFoundWhereItIsDrawn(string kind, string scale, string clock)
+    {
+        bool trail = kind == "trail";
+        var moving = new MovingScene(kind, trail ? null : [ScaleTrack(step => ScaleAt(scale, step))], clock: clock,
+            runnerScale: trail ? step => ScaleAt(scale, step) : null);
+        int points = 0;
+        for (int step = 1; step <= 12; step++)
+        {
+            string when = $"step {step}";
+            if (clock != "render")
+            {
+                moving.StepLogic(clock);
+                points += moving.AssertFoundWhereDrawn(when);
+                AssertSmall(when);
+                continue;
+            }
+
+            // Pictures at each quarter of the interval, with a world update; one step in three comes at the half of the interval.
+            moving.Step(moving.Clock.IntervalSeconds / 4d);
+            int parts = step % 3 == 0 ? 2 : 4;
+            for (int part = 0; part < parts; part++)
+            {
+                moving.Clock.Advance(part == 0 ? 0d : moving.Clock.IntervalSeconds / 4d);
+                moving.World.Update(1f / 60f);
+                points += moving.AssertFoundWhereDrawn($"{when}, part {part}");
+                AssertSmall($"{when}, part {part}");
+            }
+        }
+
+        // A trail leaves nothing while the frame of its target is flat.
+        Assert.True(points > 0 || (trail && scale.EndsWith("at zero", StringComparison.Ordinal)), "never drawn");
+
+        // Two steps of thirty metres at most, and the size of the element: not a box that reaches everywhere. A trail is as long as its
+        // segments, and without one its box is around its root, which stays at the origin.
+        void AssertSmall(string when)
+        {
+            if (trail)
+            {
+                return;
+            }
+
+            BoundingBox box = moving.Index.LastOf(moving.Entity);
+            float size = Vector3.Distance(box.Min, box.Max);
+            Assert.True(size < 80f, $"{when}: a box of {size} m, from {box.Min} to {box.Max}");
+        }
     }
 
     // ---- What is not moved -------------------------------------------------------------------------------------
@@ -769,11 +865,14 @@ public sealed class VisualEffectCullingRenderClockTests
             Matrix.CreatePerspectiveFieldOfView(1f, 1f, 0.1f, 1000f), new Vector3(0f, 0f, 10f), new Rectangle(0, 0, 64, 64));
 
         private readonly Entity _runner;
+        private readonly Func<int, Vector3>? _runnerScale;
         private int _step;
 
+        // The clock is "render", "game" (a director the game steps, drawn at its logic state) or "world" (the director of the world).
         public MovingScene(string kind, IEnumerable<VisualEffectPropertyTrack>? tracks = null, int start = 0,
-            ParticleSimulationSpace space = ParticleSimulationSpace.Local)
+            ParticleSimulationSpace space = ParticleSimulationSpace.Local, string clock = "render", Func<int, Vector3>? runnerScale = null)
         {
+            _runnerScale = runnerScale;
             Scene = new VisualEffectRenderClockTests.TrackedScene(attachBody: false);
 
             // The skinned body of the scene asks the views of the game to be drawn again at each update, and this game has none.
@@ -781,7 +880,12 @@ public sealed class VisualEffectCullingRenderClockTests
             Index = MovesRecorder.Install(World);
             _runner = new Entity { Name = "Runner", RootComponent = new TransformComponent { LocalPosition = new Vector3(500f, 0f, 0f) } };
             World.AddRuntimeEntityImmediate(_runner);
-            _runner.RootComponent!.AttachRenderInterpolation(Clock);
+            _runner.RootComponent!.LocalScale = runnerScale?.Invoke(0) ?? Vector3.One;
+            if (clock == "render")
+            {
+                _runner.RootComponent.AttachRenderInterpolation(Clock);
+            }
+
             var anchor = new EffectAnchorData { Target = "Runner", Follow = true };
             VisualEffectElement element = kind switch
             {
@@ -791,7 +895,17 @@ public sealed class VisualEffectCullingRenderClockTests
                 _ => new VisualEffectTrailElement { Anchor = anchor, Tip = Vector3.Up, SegmentLifetimeSeconds = 0.1f, MaxSamples = 16 },
             };
             element.Tracks.AddRange(tracks ?? []);
-            Entity = Scene.PlayOne(element);
+            if (clock == "world")
+            {
+                CutsceneDirector director = World.RuntimeSystems.CutsceneDirector;
+                Assert.True(director.PlayEffect(Scene.Effect(element)) > 0, director.LastEffectFailure);
+                Entity = Assert.Single(Scene.Fixture.Elements());
+            }
+            else
+            {
+                Entity = Scene.PlayOne(element);
+            }
+
             Clock.Commit();
         }
 
@@ -805,7 +919,26 @@ public sealed class VisualEffectCullingRenderClockTests
 
         public RenderInterpolationClock Clock => Scene.Clock;
 
-        public void MoveRunner() => _runner.RootComponent!.LocalPosition = new Vector3(500f, 0f, 30f * ++_step);
+        public void MoveRunner()
+        {
+            _runner.RootComponent!.LocalPosition = new Vector3(500f, 0f, 30f * ++_step);
+            if (_runnerScale != null)
+            {
+                _runner.RootComponent.LocalScale = _runnerScale(_step);
+            }
+        }
+
+        /// <summary>One step of the clock of a scene that is drawn at its logic state.</summary>
+        public void StepLogic(string clock)
+        {
+            MoveRunner();
+            if (clock == "game")
+            {
+                Scene.Director.Step();
+            }
+
+            World.Update((float)StepSeconds);
+        }
 
         public void Step(double advance)
         {
@@ -857,7 +990,7 @@ public sealed class VisualEffectCullingRenderClockTests
             var points = new List<Vector3>();
             switch (Entity.RootComponent)
             {
-                case ParticleSystemComponent particles when particles.EffectRenderState.IsDrawnVisible:
+                case ParticleSystemComponent particles when particles.EffectRenderState is not { IsDrawnVisible: false }:
                     particles.ExtractPackets(in Frame);
                     foreach (ParticleRenderPacket packet in particles.RenderPackets)
                     {
@@ -865,8 +998,8 @@ public sealed class VisualEffectCullingRenderClockTests
                     }
 
                     break;
-                case EffectTrailComponent trail when trail.EffectRenderState.IsDrawnVisible:
-                    if (!trail.EffectRenderState.TryGetDrawnTrail(out EffectTrailDrawnState drawn))
+                case EffectTrailComponent trail when trail.EffectRenderState is not { IsDrawnVisible: false }:
+                    if (trail.EffectRenderState is not { } state || !state.TryGetDrawnTrail(out EffectTrailDrawnState drawn))
                     {
                         drawn = trail.ReadLogic();
                     }
