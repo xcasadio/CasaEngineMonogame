@@ -24,6 +24,7 @@ Les trois groupes sont indépendants.
   - Fait le 2026-12-23. Rouge avant le correctif : 5 échecs sur 18 (maillage derrière la caméra en orthographique et en perspective, maillage caché derrière la caméra, depth warp, comptage des casters dans le test sans allocation : 16 attendus, 0 obtenu). Vert après : dossiers `Rendering` et `Scene` plus `AllocationWindowGuard`, 3032/3032 ; `ShadowCasterGpuTests` 2/2 (tests écrits sur le chemin de 1.1, non vus rouges).
   - `ShadowPipelineCoverageTests` : l'assertion sur le texte de `ShadowPass.cs` suit le test `Enabled`, déplacé dans `TryCreateShadowLight`.
   - Décision : ADR-0429 (`Proposed`).
+  - Après relecture (2026-12-24) : tests ajoutés (placement et pose du caster skinné avec et sans interpolation ; `World.Draw` jusqu'aux listes de casters, statique et skinné, rouge avec l'appel de `World.cs` neutralisé, 7 échecs sur 22 ; zéro allocation avec le skinné, son vidage et le depth warp ; `[GpuFact]` sans allocation au vidage de la vue). Verts : 85/85 ciblés, 10/10 GPU. La limite de la méthode `internal` est écrite dans l'ADR (voir « Points ouverts »).
 - [ ] 🧪 1.3 Montrer et mesurer. Ajouter un caster hors champ à `StaticShadowValidationDemo`, lancer les démos qui activent les ombres (dont `EnvironmentShowcaseDemo` et une démo à maillage skinné), et noter sous la tâche les draw calls et le temps CPU avant et après. Vérifier aussi la vue de l'éditeur, avec des entités cachées. Commit : `feat(demos): show the shadow of an off-screen caster`. Docs : la page des démos si la description change. La tâche reste 🧪 tant que l'auteur n'a pas vu la démo.
   - Fait le 2026-12-23 : la démo ajoute, hors de sa configuration de mesure, un sol devant la caméra et une boîte au-dessus du champ ; la capture montre son ombre sur ce sol après le correctif, rien avant.
   - Mesures « avant → après » (appel de `SubmitOffScreenShadowCasters` désactivé pour « avant », même scène ; images 101 à 700). Machine non calme (autres workers) : **les temps CPU ne sont pas fiables**, ils varient dans les deux sens sur les démos dont le travail n'a pas changé.
@@ -109,7 +110,9 @@ Lots possibles dans des worktrees distincts, sans fichier de code ni de test en 
 
 ## Points ouverts
 
-Aucun. P1 et P2 ont été tranchées par l'auteur le 2026-12-23 (`design.md`, décision 5).
+P1 et P2 ont été tranchées par l'auteur le 2026-12-23 (`design.md`, décision 5).
+
+- **P3 (non bloquante, pour l'auteur)** : faut-il ouvrir `SceneComponent.SubmitShadowCasters` aux jeux (`protected internal virtual`, ajout d'API publique) ? Elle reste `internal` : un composant de jeu qui saute `base.Draw` sous condition ne montre rien à l'écran, mais ses maillages projettent encore leur ombre quand l'entité sort du champ (ADR-0429).
 
 ## Workflow follow-up
 

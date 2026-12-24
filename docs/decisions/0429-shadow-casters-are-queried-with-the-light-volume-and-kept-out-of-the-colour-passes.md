@@ -18,6 +18,7 @@
 
 - No colour, scene depth or transparent pass sees an off-screen caster; sprites, particles, video, interface and `GameplayProxy.Draw` are not submitted for it.
 - A second index query and more draw calls per view, only with active shadows. The search and the submission allocate nothing once the lists have their size.
-- A component that draws a mesh from its own `Draw` override casts no shadow from outside the frustum. An override of `Draw` that does not draw the children must override `SubmitShadowCasters` too.
+- A component that draws a mesh from its own `Draw` override casts no shadow from outside the frustum.
+- `Entity.SubmitShadowCasters` and `SceneComponent.SubmitShadowCasters` are internal: no public API is added, and a game component cannot override this walk. The walk does not run a game override of `Draw`, so a game component that skips `base.Draw` under a condition (a picked-up object, a blink) shows nothing while the camera sees its entity, yet the meshes it holds cast their shadow once the entity leaves the view. Only an engine component whose `Draw` does not draw the children can override the walk to match. Whether to open the method to games is left to the author.
 - An entity is indexed by the box of its root: a child entity far from its parent can be missed, as for the camera.
 - Not chosen: widening the camera frustum (the added objects would enter the colour passes), and a "shadows only" flag read by the renderers during a normal draw (every renderer would have to honour it, and scripts would draw twice).
