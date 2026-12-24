@@ -42,13 +42,19 @@ L'ordre est imposé : 1.1, 1.2, 1.3, puis 2.1.
 
 ## 3. Vérifications avant la fusion
 
-- [ ] ⏳ 3.1 Vérifier une scène d'éditeur, sur une copie d'`EmptyProject`, et noter chaque résultat sous la tâche. Commit : `docs(openspec): record the editor check of the child entity poses`.
+- [ ] 🧪 3.1 Vérifier une scène d'éditeur, sur une copie d'`EmptyProject`, et noter chaque résultat sous la tâche. Commit : `docs(openspec): record the editor check of the child entity poses`.
   - Cube à la position locale 0 sous un parent en (10, 0, 0) : dessin et gizmo au même endroit.
   - Parent tourné de 90° : déplacer et tourner l'enfant au gizmo, annuler, rétablir, enregistrer, rouvrir ; mêmes valeurs.
   - Lumière ponctuelle et spot enfants : repère et éclairage au même endroit.
   - Modèle importé à plusieurs niveaux de nœuds dans une entité enfant : modèle entier.
   - Corps dynamique dans une entité enfant : Play, chute normale, Stop.
   - Reprendre toute capture de `docs/images/` devenue fausse.
+  - Fait en partie le 2026-12-24, éditeur piloté à distance. Projet : copie temporaire d'`OrientedSpriteSample`, et non d'`EmptyProject` qui n'a aucun maillage ; monde neuf `PoseCheck`.
+    - Cube à 0 sous un parent en (3, 0, 0) : `Position` (3, 0, 0), dessiné au gizmo après enregistrement et réouverture. Juste après la pose de `StaticModelAssetId` par la commande à distance, le maillage n'apparaissait pas avant la réouverture ; non comparé avec le code de départ.
+    - Parent à l'échelle 2 : cube dessiné à la même place, deux fois plus grand ; lumières ponctuelle et spot enfants, repères et `Position` à la place dessinée, la face du dessus du cube est éclairée.
+    - Corps dynamique d'une entité enfant (fixture et masse écrites dans le `.world`) : en Play il tombe droit en monde, le parent ne bouge pas ; Stop rend la pose d'édition.
+  - Reste à l'auteur : parent tourné de 90° avec déplacement et rotation au gizmo, annuler et rétablir (la commande à distance n'a ni rotation ni geste de gizmo) ; modèle importé à plusieurs niveaux de nœuds (aucun dans les projets utilisés) ; l'éclairage à l'oeil.
+    - Aucune capture de `docs/images/` n'a été reprise : aucune ne montre une entité enfant déplacée d'après le design, et ce n'est pas revérifié.
 - [ ] ⏳ 3.2 Lancer les projets et démos de la table « À vérifier à l'écran » de `design.md`, un par un, avant et après le changement, et noter tout écart. Commit : `docs(openspec): record the sample check of the world pose fix`. Un écart non expliqué passe la tâche en ⚠️. Elle reste 🧪 tant que l'auteur n'a pas vu RPGDemo et la scène de 3.1.
 - [ ] ⏳ 3.3 Contrôler les jeux externes, en lecture seule. Commit : `docs(openspec): record the read-only check of the external games`.
   - Demander d'abord à l'auteur les dossiers des jeux (P3) ; sans réponse, ⚠️ et arrêt.
