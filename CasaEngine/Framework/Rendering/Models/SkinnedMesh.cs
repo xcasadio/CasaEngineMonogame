@@ -248,7 +248,7 @@ public class SkinnedMesh : ObjectBase, IDisposable
         }
         catch (Exception exception)
         {
-            Logs.WriteError($"[SkinnedMesh] Model '{Name}', clip '{clipName}': cannot load sound asset '{soundAssetId}', its events play no sound. {exception.Message}");
+            Logs.WriteError($"[SkinnedMesh] Model '{Name}', clip '{clipName}': cannot load sound asset '{soundAssetId}', the events that cite it play nothing where they would play it. {exception.Message}");
             soundAsset = null;
         }
 

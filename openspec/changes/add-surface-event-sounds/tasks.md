@@ -80,7 +80,10 @@ Décidé le 2026-12-24 par le coordinateur (l'auteur absent l'a laissé autonome
 
   Résultat : test `ModelSerializer_RewritesEventsWithASoundWithoutSurfaces_Identically` (`AnimationEventSurfaceSoundDataTests`) : un `.model` dont les `animation_events` n'ont pas de `surfaces` est relu puis réécrit avec la même clé `animation_events`. Aucun changement de code attendu : test de caractérisation. Build sans erreur. Tests non lancés : depuis environ 01:00 les testhosts de la machine démarrent suspendus (un thread en Suspended, 0 s de CPU) ; consigne du coordinateur : aucun test cette nuit. L'échec avant le code n'a donc pas été constaté ; la tâche reste 🧪 jusqu'au passage de ces tests.
 
-- [ ] ⏳ 5.5 Textes : `design.md` D6 (« une fois par id distinct ») et message de `SkinnedMesh` quand le `.sound` d'une entrée manque.
+- [ ] 🧪 5.5 Textes : `design.md` D6 (« une fois par id distinct ») et message de `SkinnedMesh` quand le `.sound` d'une entrée manque.
+
+  Résultat : `design.md` D6 dit « une fois par identifiant distinct » (règle d'`AnimationClipLoader`, gardée) ; le message de `SkinnedMesh` quand un `.sound` cité par `animation_events` ne se charge pas dit que les événements qui le citent ne jouent rien là où ils le joueraient (au lieu de « its events play no sound »). Test `AModelWhoseSurfaceSoundCannotBeLoaded_SaysThatOnlyThatSoundIsMissing` (`AnimationEventSurfaceSoundLoaderTests`). Builds des deux solutions sans erreur. Tests non lancés : depuis environ 01:00 les testhosts de la machine démarrent suspendus (un thread en Suspended, 0 s de CPU) ; consigne du coordinateur : aucun test cette nuit. L'échec avant le code n'a donc pas été constaté ; la tâche reste 🧪 jusqu'au passage de ces tests.
+
 - [ ] ⏳ 5.6 Lecteur : une clé inconnue dans une entrée de `surfaces` fait échouer la lecture (ADR-0418, « no other key ») ; test, documentation alignée.
 
 ## Points ouverts

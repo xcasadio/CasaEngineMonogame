@@ -1,3 +1,4 @@
+using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets;
@@ -110,6 +111,38 @@ public sealed class AnimationEventSurfaceSoundLoaderTests : IDisposable
         Assert.Equal(2, manager.CollectUnreferenced());
     }
 
+    [Fact]
+    public void AModelWhoseSurfaceSoundCannotBeLoaded_SaysThatOnlyThatSoundIsMissing()
+    {
+        var manager = CreateManager();
+        var skinnedMesh = new SkinnedMesh();
+        skinnedMesh.Load(new JObject
+        {
+            ["id"] = Guid.NewGuid().ToString(),
+            ["name"] = "SurfaceMessageHero",
+            ["animation_events"] = JToken.Parse($$"""
+                { "Reach": [ { "time_seconds": 0.4, "event_name": "Footstep", "sound": { "sound_asset_id": "{{DefaultSoundId}}", "surfaces": [ { "surface": "wood", "sound_asset_id": "{{MissingSoundId}}" } ] } } ] }
+                """),
+        });
+        skinnedMesh.SetRiggedModel(AnimationEventSoundPlaybackTests.CreateSkinnedMesh(Array.Empty<AnimationEventKeyframe>()).RiggedModel);
+        var logger = new ErrorLogger("[SkinnedMesh] Model 'SurfaceMessageHero'");
+        Logs.AddLogger(logger);
+        try
+        {
+            skinnedMesh.Initialize(manager);
+        }
+        finally
+        {
+            Logs.Close();
+            skinnedMesh.Dispose();
+        }
+
+        var error = Assert.Single(logger.Errors);
+        Assert.Contains($"'{MissingSoundId}'", error);
+        Assert.Contains("play nothing where they would play it", error);
+        Assert.DoesNotContain("play no sound", error);
+    }
+
     private static AnimationEventSoundAsset Sound(params AnimationEventSurfaceSoundAsset[] surfaces)
         => new(DefaultSoundId, BoneName: "Foot") { Surfaces = surfaces };
 
@@ -149,6 +182,33 @@ public sealed class AnimationEventSurfaceSoundLoaderTests : IDisposable
             new FixedAssetLoader(fileName => Path.GetFileName(fileName) == "step_wood.sound" ? _woodSound : _defaultSound));
         manager.RegisterAssetLoader(typeof(AnimationClip), new AnimationClipLoader());
         return manager;
+    }
+
+    /// <summary>Keeps the errors that start with a prefix, so that the errors of other tests are not counted.</summary>
+    private sealed class ErrorLogger : ILogger
+    {
+        private readonly string _prefix;
+
+        public ErrorLogger(string prefix) => _prefix = prefix;
+
+        public List<string> Errors { get; } = new();
+
+        public void Close() { }
+        public void WriteTrace(string msg) { }
+        public void WriteDebug(string msg) { }
+        public void WriteInfo(string msg) { }
+        public void WriteWarning(string msg) { }
+
+        public void WriteError(string msg)
+        {
+            if (msg.StartsWith(_prefix, StringComparison.Ordinal))
+            {
+                lock (Errors)
+                {
+                    Errors.Add(msg);
+                }
+            }
+        }
     }
 
     private sealed class FixedAssetLoader : IAssetLoader

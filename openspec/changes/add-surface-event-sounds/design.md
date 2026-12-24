@@ -100,7 +100,7 @@ Choisir au `Flush` et non à `Enqueue` garde l'ordre d'ADR-0408 D6 (son après l
 
 ### D6. Détention
 
-Les `.sound` des entrées sont acquis par le `.skeletonAnim` (ou par le `SkinnedMesh` pour `animation_events`) qui les cite, et rendus avec lui, comme le défaut (ADR-0408 D5, ADR-0409). Un même `.sound` cité deux fois est acquis une fois par citation, comme aujourd'hui pour le défaut (à vérifier dans `AnimationClipLoader` à la tâche 1.3, sans changer la règle existante).
+Les `.sound` des entrées sont acquis par le `.skeletonAnim` (ou par le `SkinnedMesh` pour `animation_events`) qui les cite, et rendus avec lui, comme le défaut (ADR-0408 D5, ADR-0409). Un même `.sound` cité deux fois est acquis une fois par identifiant distinct, comme aujourd'hui pour le défaut : c'est la règle existante d'`AnimationClipLoader`, constatée à la tâche 1.3 et gardée (ADR-0418).
 
 ### D7. Allocations
 
