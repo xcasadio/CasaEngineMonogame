@@ -24,14 +24,14 @@ Play short sounds, looped sounds and long music in a game, route them through na
 
 ## Features
 
-- Resident sounds: one-shot, looped, with volume, pitch (octaves, -1 to 1), pan, fades, pause and resume.
+- Resident sounds: one-shot, looped (whole, or from `loop_start_sample` after an attack that plays once), with volume, pitch (octaves, -1 to 1), pan, fades, pause and resume.
 - Variations: a random file, volume factor and pitch offset per play; voice priorities with stealing; exclusion groups. See [audio-system.md](audio-system.md) sections 3 and 4.
 - Streamed music: fade in, fade out, crossfade, loop point (`loop_start_sample`). See section 5 of the same page.
 - Bus graph on the software backend: effects (biquad filter, compressor, reverb, limiter, ducking), sends, bus fades, snapshots, a Master limiter, level meters. Section 2 bis.
 - A project mixer asset (`.audioMixer`) applied at startup. Section 2 ter.
 - Spatial sound: distance models of OpenAL 1.1, a stereo pan from the listener, optional Doppler, game parameters bound to volume or pitch. Section 5 quater.
 - Stereo voices with explicit left and right gains (`PlayClipStereo`). Section 5 bis.
-- Scene components `SoundEmitterComponent` and `AudioListenerComponent`; cutscene actions `PlaySound`, `PlayMusic`, `StopMusic`, `FadeMusic`.
+- Scene components `SoundEmitterComponent` and `AudioListenerComponent`; cutscene actions `PlaySound`, `StopSound`, `PlayMusic`, `StopMusic`, `FadeMusic`.
 - Project mute (`IsAudioMuted`) and a switch for the Master limiter.
 - Formats read: WAV (PCM 8, 16, 24, 32 bit, float 32 bit, Microsoft ADPCM, IMA ADPCM) and Ogg Vorbis as resident clips; streamed music is 16-bit PCM WAV only. See Limitations.
 

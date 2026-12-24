@@ -19,7 +19,7 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 
 ## 4. Exemple, documentation et contrôle final
 
-- [ ] ⏳ 4.1 Étendre `Projects/CutsceneAudioLifetimeSample` d'un son synthétique avec attaque et boucle, tenu puis arrêté avec un fondu, et écrire la documentation de `proposal.md`. Validation : données contrôlées par `CutsceneAudioLifetimeSampleDataTests`, exemple lancé, contrôle de la documentation vert ; 🧪 jusqu'à l'écoute de l'auteur. Commit : `docs(cutscenes): document and demonstrate held sounds`
+- [ ] 🧪 4.1 Étendre `Projects/CutsceneAudioLifetimeSample` d'un son synthétique avec attaque et boucle, tenu puis arrêté avec un fondu, et écrire la documentation de `proposal.md`. Validation : données contrôlées par `CutsceneAudioLifetimeSampleDataTests`, exemple lancé, contrôle de la documentation vert ; 🧪 jusqu'à l'écoute de l'auteur. Commit : `docs(cutscenes): document and demonstrate held sounds`
 - [ ] ⏳ 4.2 Intégrer `main` quand le coordinateur le dit, après la fusion de `chantier/scene-tint-and-cutscene-tracks`, puis recompter les types d'action du code et corriger le nombre, la liste et les scénarios de la spec. Validation : les deux builds, tests ciblés des cutscenes et de l'audio, nombre de la spec égal à celui du code. Commit : la fusion, puis `docs(openspec): recount the cutscene actions after the merge`
 - [ ] ⏳ 4.3 Faire le contrôle final : les deux builds ; après l'accord du coordinateur, la suite entière par groupes, sans autre `testhost` sur la machine ; `openspec validate add-held-cutscene-sounds --strict` ; le contrôle de la documentation ; puis la vérification indépendante. Validation : sorties et verdict notés ici. Commit : `docs(openspec): record the final checks of held sounds`
 
