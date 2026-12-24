@@ -1571,6 +1571,47 @@ public sealed class VisualEffectAssetInspectorPanelTests : IDisposable
     }
 
     [Fact]
+    public void A_Key_Chooses_The_Curve_To_The_Next_One_Through_The_History()
+    {
+        var (panel, _) = Open();
+        Assert.True(panel.AddTrack(0, VisualEffectProperty.Position));
+        Assert.True(panel.AddKey(0, VisualEffectProperty.Position));
+        panel.FlushPendingRefresh();
+        EffectTrack Track() => MeshOf(panel).FindTrack(VisualEffectProperty.Position)!;
+
+        // The last key opens no segment: it offers no curve.
+        Assert.False(InspectorAdoptionAssert.HasNode(panel.Inspector!, $"{MeshNode}/tracks/track_position/key1/curve"));
+        IInspectorProperty<EffectKeyCurve> curve = MeshRow<EffectKeyCurve>(panel, "tracks/track_position/key0/curve");
+        Assert.Equal(EffectKeyCurve.Track, curve.GetValue());
+        Assert.False(curve.CanResetToDefault);
+        Assert.True(curve.TrySetValue(EffectKeyCurve.Decelerate));
+        Assert.Equal(EffectTrackInterpolation.Decelerate, Track().Keys[0].Interpolation);
+        Assert.True(curve.CanResetToDefault);
+
+        curve.ResetToDefault();
+        Assert.Null(Track().Keys[0].Interpolation);
+
+        EditorHistoryService.Current.SetActiveContext(Context);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Equal(EffectTrackInterpolation.Decelerate, Track().Keys[0].Interpolation);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Null(Track().Keys[0].Interpolation);
+        Assert.Equal(2, Track().KeyCount);
+    }
+
+    [Fact]
+    public void Every_Interpolation_Of_A_Track_Is_A_Curve_Of_The_Drop_Down()
+    {
+        foreach (EffectTrackInterpolation interpolation in Enum.GetValues<EffectTrackInterpolation>())
+        {
+            Assert.Equal(interpolation, EffectTrackRows.ToInterpolation(EffectTrackRows.ToChoice(interpolation)));
+        }
+
+        Assert.Null(EffectTrackRows.ToInterpolation(EffectTrackRows.ToChoice(null)));
+        Assert.Equal(Enum.GetValues<EffectTrackInterpolation>().Length + 1, Enum.GetValues<EffectKeyCurve>().Length);
+    }
+
+    [Fact]
     public void A_Mesh_Places_Its_Pivot_With_A_Position_Track_In_The_Inspector_And_On_The_Timeline()
     {
         var (panel, _) = Open();

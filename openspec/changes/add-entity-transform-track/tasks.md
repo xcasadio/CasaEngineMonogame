@@ -10,7 +10,7 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 
 ## 2. Éditeur
 
-- [ ] ⏳ 2.1 Partager l'éditeur de clés et l'étendre à la loi par clé, dans l'inspecteur `.vfx` (design, décision 7). Validation : tests existants de l'inspecteur, loi par clé, annulation. Build éditeur ; 🧪 jusqu'à la recette de l'auteur. Commit : `feat(editor): edit the curve of a track key`
+- [ ] 🧪 2.1 Partager l'éditeur de clés et l'étendre à la loi par clé, dans l'inspecteur `.vfx` (design, décision 7). Validation : tests existants de l'inspecteur, loi par clé, annulation. Build éditeur ; 🧪 jusqu'à la recette de l'auteur. Commit : `feat(editor): edit the curve of a track key`
 - [ ] ⏳ 2.2 Éditer `AnimateTransform` : catalogue, propriétés, résumé, durée, timeline, document en lecture seule. Validation : ajout, réglage, annulation, enregistrement, aperçu. Build éditeur et tests ciblés ; 🧪 jusqu'à la recette de l'auteur. Commit : `feat(editor): edit AnimateTransform cutscene actions`
 
 ## 3. Démo et documentation

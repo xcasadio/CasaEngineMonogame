@@ -179,6 +179,45 @@ public sealed class VisualEffectAssetEditingTests
     }
 
     [Fact]
+    public void TrySetKeyCurve_ChangesOnlyThatKey_AndIsRefusedOnATrackReadAsSteps()
+    {
+        var tracks = new List<VisualEffectPropertyTrack>();
+        Assert.True(EffectTrackEditing.TryAddTrack(tracks, VisualEffectProperty.Scale));
+        Assert.False(EffectTrackEditing.TryAddTrack(tracks, VisualEffectProperty.Scale));
+        Assert.True(EffectTrackEditing.TryAddKey(tracks, VisualEffectProperty.Scale, null, out double time, out _));
+        Assert.Equal(VisualEffectAssetEditing.DefaultKeySpacingSeconds, time);
+
+        Assert.True(EffectTrackEditing.TrySetKeyCurve(tracks, VisualEffectProperty.Scale, 0, EffectTrackInterpolation.Accelerate, out _));
+        EffectTrack scale = EffectTrackEditing.Find(tracks, VisualEffectProperty.Scale)!;
+        Assert.Equal(new EffectTrackInterpolation?[] { EffectTrackInterpolation.Accelerate, null }, scale.Keys.Select(key => key.Interpolation));
+        Assert.Equal(EffectTrackInterpolation.Linear, scale.Interpolation);
+
+        Assert.False(EffectTrackEditing.TrySetKeyCurve(tracks, VisualEffectProperty.Scale, 2, null, out string error));
+        Assert.Equal("There is no such key.", error);
+        Assert.True(EffectTrackEditing.TryAddTrack(tracks, VisualEffectProperty.Visible));
+        Assert.False(EffectTrackEditing.TrySetKeyCurve(tracks, VisualEffectProperty.Visible, 0, EffectTrackInterpolation.Linear, out error));
+        Assert.Contains("always read as steps", error);
+    }
+
+    [Fact]
+    public void AnEdit_LeavesACopyOfTheListAsItWas()
+    {
+        var tracks = new List<VisualEffectPropertyTrack>();
+        Assert.True(EffectTrackEditing.TryAddTrack(tracks, VisualEffectProperty.Scale));
+        var copy = new List<VisualEffectPropertyTrack>(tracks);
+
+        Assert.True(EffectTrackEditing.TrySetScaleBy(tracks, VisualEffectProperty.Scale, "size"));
+        Assert.True(EffectTrackEditing.TrySetMin(tracks, VisualEffectProperty.Scale, 0.5f));
+        Assert.True(EffectTrackEditing.TrySetMax(tracks, VisualEffectProperty.Scale, 2f));
+        Assert.True(EffectTrackEditing.TrySetKeyValue(tracks, VisualEffectProperty.Scale, 0, new Vector4(3f, 0f, 0f, 0f), out _));
+
+        EffectTrack edited = EffectTrackEditing.Find(tracks, VisualEffectProperty.Scale)!;
+        Assert.Equal(("size", 0.5f, 2f, 3f), (edited.ScaleByParameter, edited.Min, edited.Max, edited.Keys[0].Value.X));
+        EffectTrack kept = EffectTrackEditing.Find(copy, VisualEffectProperty.Scale)!;
+        Assert.Equal((null, null, null, 1f), (kept.ScaleByParameter, kept.Min, kept.Max, kept.Keys[0].Value.X));
+    }
+
+    [Fact]
     public void TryRemoveKey_KeepsAtLeastOneKey()
     {
         var mesh = new VisualEffectMeshElement();
