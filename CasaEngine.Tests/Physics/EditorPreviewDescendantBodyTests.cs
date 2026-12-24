@@ -130,7 +130,7 @@ public sealed class EditorPreviewDescendantBodyTests
             scene.Root.LocalPosition += Vector3.UnitX;
         }
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         for (int step = 0; step < 100; step++)
         {
             scene.Root.LocalPosition += Vector3.UnitX;
