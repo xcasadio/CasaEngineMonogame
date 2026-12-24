@@ -41,6 +41,15 @@ internal enum VisualEffectAnchorSource
     Camera,
 }
 
+/// <summary>Where an element with a path arrives (ADR-0411); <see cref="None"/> for an element that stays on its anchor.</summary>
+internal enum VisualEffectEndAnchorSource
+{
+    None,
+    Position,
+    Target,
+    Targets,
+}
+
 /// <summary>Where the bone of an anchor on a single target comes from (ADR-0385): a fixed bone (or the root), or a bone walk.</summary>
 internal enum VisualEffectBoneSource
 {
@@ -279,11 +288,12 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             string path = ElementPrefix + i;
             SystemOverviewCanvas.Row Row(string group, string label) => new(Selection.GetId(path + "/" + group), label);
             var tracks = Row(TracksGroup, "Tracks");
+            SystemOverviewCanvas.Row[] PathRow(IVisualEffectPathElement way) => way.EndAnchor == null ? [] : [Row(EndAnchorGroup, "End anchor")];
             SystemOverviewCanvas.Row[] rows = element switch
             {
-                VisualEffectMeshElement => [Row(AnchorGroup, "Anchor"), Row(ResourcesGroup, "Resources"), tracks],
+                VisualEffectMeshElement mesh => [Row(AnchorGroup, "Anchor"), .. PathRow(mesh), Row(ResourcesGroup, "Resources"), tracks],
                 VisualEffectParticlesElement particles =>
-                    [Row(AnchorGroup, "Anchor"), Row(ResourcesGroup, DescribeParticleReference(particles.ParticleAssetId)),
+                    [Row(AnchorGroup, "Anchor"), .. PathRow(particles), Row(ResourcesGroup, DescribeParticleReference(particles.ParticleAssetId)),
                         Row(VelocityFrameGroup, "Initial Velocity Frame"), tracks],
                 VisualEffectBoundMeshesElement => [Row(BindingGroup, "Binding"), tracks],
                 VisualEffectTrailElement => [Row(BindingGroup, "Binding"), Row(RibbonGroup, "Ribbon"), Row(AppearanceGroup, "Appearance"), tracks],
@@ -928,6 +938,8 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
 
     private const string ElementPrefix = "elements/element";
     private const string AnchorGroup = "anchor";
+    private const string EndAnchorGroup = "end_anchor";
+    private const string PathGroup = "path";
     private const string VelocityFrameGroup = "velocity_frame";
     private const string ResourcesGroup = "resources";
     private const string BindingGroup = "binding";
@@ -958,6 +970,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             if (element is VisualEffectMeshElement or VisualEffectParticlesElement)
             {
                 Selection.Add(path + "/" + AnchorGroup);
+                Selection.Add(path + "/" + EndAnchorGroup);
                 if (element is VisualEffectParticlesElement)
                 {
                     Selection.Add(path + "/" + VelocityFrameGroup);
@@ -1517,12 +1530,14 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         {
             case VisualEffectMeshElement:
                 BuildAnchorRows(group, index);
+                BuildPathRows(group, index);
                 BuildMeshRows(group.Group(ResourcesGroup, "Resources"), index);
                 BuildMeshFlipbookRows(group.Group(FlipbookGroup, "Flipbook"), index);
                 BuildMeshMorphRows(group.Group(MorphGroup, "Morph"), index);
                 break;
             case VisualEffectParticlesElement:
                 BuildAnchorRows(group, index);
+                BuildPathRows(group, index);
                 BuildVelocityFrameRows(group.Group(VelocityFrameGroup, "Initial Velocity Frame"), index);
                 BuildParticlesRows(group.Group(ResourcesGroup, "Resources"), index);
                 break;
@@ -1964,6 +1979,159 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             .WithDefaultValue(defaultValue);
     }
 
+    // The anchor of an element, or the end anchor of its path (ADR-0411). An index alone is its anchor.
+    private readonly record struct AnchorRef(int Element, bool IsEnd)
+    {
+        public static implicit operator AnchorRef(int element) => new(element, false);
+    }
+
+    // ADR-0411: where the element arrives, and how it goes there. The rows of the way are there once there is an arrival.
+    private void BuildPathRows(InspectorNodeBuilder group, int index)
+    {
+        var end = group.Group(EndAnchorGroup, "End anchor");
+        end.Property(
+            "source",
+            new InspectorProperty<VisualEffectEndAnchorSource>(
+                    () => GetEndAnchorSource(index),
+                    value => TryEdit("End anchor source", () => SetEndAnchorSource(index, value), rebuildInspector: true))
+                .WithDefaultValue(VisualEffectEndAnchorSource.None),
+            "Arrives on",
+            "None: the element stays on its anchor. Otherwise it goes from its anchor to this one. None also removes its path and its path_progress track.");
+        var reference = new AnchorRef(index, true);
+        if (AnchorAt(reference) is not { } data)
+        {
+            return;
+        }
+
+        BuildPlaceRows(end, reference, data);
+        BuildWayRows(group.Group(PathGroup, "Path"), index);
+    }
+
+    private void BuildWayRows(InspectorNodeBuilder path, int index)
+    {
+        EffectPathData? data = (ElementAt<VisualEffectElement>(index) as IVisualEffectPathElement)?.Path;
+        path.Property(
+            "has_speed",
+            PathProperty(index, "Path constant speed", p => p.Speed.HasValue, (p, value) => p.Speed = value ? p.Speed ?? 5f : null, false, rebuild: true),
+            "Constant speed",
+            "Off: the path_progress track gives the progress, or the life of the element without one. On: the distance at the start over the speed gives the time of the arrival.");
+        if (data?.Speed != null)
+        {
+            path.Property(
+                "speed",
+                PathProperty(index, "Path speed", p => p.Speed ?? 5f, (p, value) => p.Speed = value, 5f)
+                    .WithMetadata(new InspectorPropertyMetadata { Step = 0.5 }),
+                "Speed (m/s)");
+        }
+
+        path.Property(
+            "at_arrival",
+            PathProperty(index, "Path arrival", p => p.AtArrival, (p, value) => p.AtArrival = value, EffectPathArrival.Hold),
+            "At the arrival",
+            "Hold: the element stays there until its end. End: it ends on the first step it is there.");
+        path.Property(
+            "orient",
+            PathProperty(index, "Path orientation", p => p.Orient, (p, value) => p.Orient = value, EffectPathOrientation.None),
+            "Orient",
+            "Along: the forward of the model (-Z) follows the path, arc included. It does not go with a facing nor with an inherited rotation.");
+        path.Property(
+            "has_arc",
+            PathProperty(index, "Path arc", p => p.Arc != null, (p, value) => p.Arc = value ? p.Arc ?? new EffectPathArcData { Up = 1f } : null, false, rebuild: true),
+            "Arc",
+            "A curve added to the line: these distances half way, nothing at both ends.");
+        if (data?.Arc != null)
+        {
+            path.Property("arc_side", ArcProperty(index, "Path arc side", a => a.Side, (a, value) => a.Side = value, 0f), "Arc side (m)", "To the right when one looks at the arrival.");
+            path.Property("arc_up", ArcProperty(index, "Path arc up", a => a.Up, (a, value) => a.Up = value, 1f), "Arc up (m)");
+            path.Property(
+                "arc_scale_by",
+                ArcProperty(index, "Path arc scale", a => a.ScaleByParameter ?? string.Empty, (a, value) => a.ScaleByParameter = NullIfEmpty(value), string.Empty),
+                "Arc scale parameter",
+                "A play parameter that multiplies the arc, to give every play its own curve. Empty: none.");
+        }
+
+        path.Property(
+            "has_wave",
+            PathProperty(index, "Path wave", p => p.Wave != null,
+                (p, value) => p.Wave = value ? p.Wave ?? new EffectPathWaveData { Side = 0.25f, FrequencyHz = 1f } : null, false, rebuild: true),
+            "Wave",
+            "An oscillation added to the line, along one direction. For a helix, use a position track.");
+        if (data?.Wave != null)
+        {
+            path.Property("wave_side", WaveProperty(index, "Path wave side", w => w.Side, (w, value) => w.Side = value, 0.25f), "Wave side (m)", "To the right when one looks at the arrival.");
+            path.Property("wave_up", WaveProperty(index, "Path wave up", w => w.Up, (w, value) => w.Up = value, 0f), "Wave up (m)");
+            path.Property("wave_frequency", WaveProperty(index, "Path wave frequency", w => w.FrequencyHz, (w, value) => w.FrequencyHz = value, 1f), "Wave frequency (Hz)");
+            path.Property("wave_phase", WaveProperty(index, "Path wave phase", w => w.PhaseDegrees, (w, value) => w.PhaseDegrees = value, 0f), "Wave phase (degrees)");
+            path.Property(
+                "wave_taper",
+                WaveProperty(index, "Path wave taper", w => w.Taper, (w, value) => w.Taper = value, false),
+                "Wave taper",
+                "On: the wave is nothing at both ends, so the element leaves and arrives exactly on its anchors.");
+            path.Property(
+                "wave_scale_by",
+                WaveProperty(index, "Path wave scale", w => w.ScaleByParameter ?? string.Empty, (w, value) => w.ScaleByParameter = NullIfEmpty(value), string.Empty),
+                "Wave scale parameter",
+                "A play parameter that multiplies the wave. Empty: none.");
+        }
+    }
+
+    // Every row goes through VisualEffectAssetEditing.TryEditPath, so a value the format refuses is refused here with its reason.
+    private InspectorProperty<T> PathProperty<T>(int index, string label, Func<EffectPathData, T> read, Action<EffectPathData, T> write, T defaultValue, bool rebuild = false)
+    {
+        return new InspectorProperty<T>(
+                () => ElementAt<VisualEffectElement>(index) is IVisualEffectPathElement { Path: { } way } ? read(way) : defaultValue,
+                value => TryEdit(
+                    label,
+                    () => VisualEffectAssetEditing.TryEditPath(_asset!, index, way => write(way, value), out string error) ? null : error,
+                    rebuild))
+            .WithDefaultValue(defaultValue);
+    }
+
+    private InspectorProperty<T> ArcProperty<T>(int index, string label, Func<EffectPathArcData, T> read, Action<EffectPathArcData, T> write, T defaultValue)
+        => PathProperty(index, label, way => way.Arc is { } arc ? read(arc) : defaultValue, (way, value) => write(way.Arc ??= new EffectPathArcData(), value), defaultValue);
+
+    private InspectorProperty<T> WaveProperty<T>(int index, string label, Func<EffectPathWaveData, T> read, Action<EffectPathWaveData, T> write, T defaultValue)
+        => PathProperty(index, label, way => way.Wave is { } wave ? read(wave) : defaultValue, (way, value) => write(way.Wave ??= new EffectPathWaveData(), value), defaultValue);
+
+    private VisualEffectEndAnchorSource GetEndAnchorSource(int index)
+        => AnchorAt(new AnchorRef(index, true)) is not { } end ? VisualEffectEndAnchorSource.None
+            : end.Position.HasValue ? VisualEffectEndAnchorSource.Position
+            : end.Target != null ? VisualEffectEndAnchorSource.Target
+            : VisualEffectEndAnchorSource.Targets;
+
+    // The offset, the height and the follow of the arrival are kept from one source to another.
+    private string? SetEndAnchorSource(int index, VisualEffectEndAnchorSource source)
+    {
+        EffectAnchorData? end = null;
+        if (source != VisualEffectEndAnchorSource.None)
+        {
+            EffectAnchorData? previous = AnchorAt(new AnchorRef(index, true));
+            end = new EffectAnchorData
+            {
+                Offset = previous?.Offset ?? Vector3.Zero,
+                OffsetTurnParameter = previous?.OffsetTurnParameter,
+                GroundHeight = previous?.GroundHeight,
+                Follow = previous?.Follow ?? true,
+            };
+            end.OffsetScaleParameters.AddRange(previous?.OffsetScaleParameters ?? []);
+            end.OffsetAddParameters.AddRange(previous?.OffsetAddParameters ?? []);
+            switch (source)
+            {
+                case VisualEffectEndAnchorSource.Position:
+                    end.Position = Vector3.Zero;
+                    break;
+                case VisualEffectEndAnchorSource.Target:
+                    end.Target = VisualEffectAssetEditing.DefaultEndAnchorTarget;
+                    break;
+                default:
+                    end.Targets.Add(VisualEffectAssetEditing.DefaultEndAnchorTarget);
+                    break;
+            }
+        }
+
+        return VisualEffectAssetEditing.TrySetEndAnchor(_asset!, index, end, out string error) ? null : error;
+    }
+
     private void BuildAnchorRows(InspectorNodeBuilder group, int index)
     {
         var anchor = group.Group(AnchorGroup, "Anchor");
@@ -1993,6 +2161,12 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             return;
         }
 
+        BuildPlaceRows(anchor, index, data);
+    }
+
+    // The rows of a place in the world: an anchor, or the end anchor of a path, which takes neither a rotation nor a bone walk.
+    private void BuildPlaceRows(InspectorNodeBuilder anchor, AnchorRef index, EffectAnchorData data)
+    {
         if (data.Position.HasValue)
         {
             anchor.Property(
@@ -2023,7 +2197,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                     "Case-sensitive child names separated by '/'. Empty: the target itself.");
             }
 
-            if (!data.Position.HasValue && data.Targets.Count == 0)
+            if (!index.IsEnd && !data.Position.HasValue && data.Targets.Count == 0)
             {
                 anchor.Property(
                     "bone_source",
@@ -2031,7 +2205,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                             () => AnchorAt(index)?.BoneWalk != null ? VisualEffectBoneSource.Walk : VisualEffectBoneSource.Bone,
                             value =>
                             {
-                                TryEdit("Anchor bone source", () => SetBoneSource(index, value), rebuildInspector: true);
+                                TryEdit("Anchor bone source", () => SetBoneSource(index.Element, value), rebuildInspector: true);
                                 return true;
                             })
                         .WithDefaultValue(VisualEffectBoneSource.Bone),
@@ -2041,7 +2215,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
 
             if (data.BoneWalk != null)
             {
-                BuildBoneWalkSourceRows(anchor, index);
+                BuildBoneWalkSourceRows(anchor, index.Element);
             }
             else
             {
@@ -2088,15 +2262,19 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             "Offset (m)",
             "In world axes unless the bone or root axes offset is on.");
         // ADR-0396: the two options rebuild the inspector, which shows the axes row while one of them is on.
-        anchor.Property(
-            "inherit_bone_rotation",
-            AnchorProperty(index, "Inherit bone rotation", a => a.InheritBoneRotation, (a, value) =>
-            {
-                a.InheritBoneRotation = value;
-                VisualEffectAssetEditing.ResetAnchorAxesIfUnusable(a);
-            }, false, rebuild: true),
-            "Inherit rotation (bone or root)",
-            "Off: use the element orientation. On: the rotation of the axes the axes row chooses.");
+        if (!index.IsEnd)
+        {
+            anchor.Property(
+                "inherit_bone_rotation",
+                AnchorProperty(index, "Inherit bone rotation", a => a.InheritBoneRotation, (a, value) =>
+                {
+                    a.InheritBoneRotation = value;
+                    VisualEffectAssetEditing.ResetAnchorAxesIfUnusable(a);
+                }, false, rebuild: true),
+                "Inherit rotation (bone or root)",
+                "Off: use the element orientation. On: the rotation of the axes the axes row chooses.");
+        }
+
         anchor.Property(
             "offset_in_bone_space",
             AnchorProperty(index, "Bone-space offset", a => a.OffsetInBoneSpace, (a, value) =>
@@ -2173,7 +2351,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             .WithDefaultValue(defaultValue);
     }
 
-    private void BuildOffsetParameterRows(InspectorNodeBuilder anchor, int index)
+    private void BuildOffsetParameterRows(InspectorNodeBuilder anchor, AnchorRef index)
     {
         anchor.Property(
             "offsetscale",
@@ -2784,6 +2962,11 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                 }
             }
 
+            if (AnchorAt(new AnchorRef(element, true)) is { Targets.Count: 0 } end)
+            {
+                AddHighlightedJoint(standIn, end.Target, end.ChildPath, end.Bone);
+            }
+
             if (ElementAt<VisualEffectParticlesElement>(element)?.VelocityFrame is { } frame)
             {
                 AddHighlightedJoint(standIn, frame.Target, frame.ChildPath, frame.Bone);
@@ -2995,7 +3178,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             .WithDefaultValue(defaultValue);
     }
 
-    private InspectorProperty<T> AnchorProperty<T>(int index, string label, Func<EffectAnchorData, T> read, Action<EffectAnchorData, T> write, T defaultValue, bool rebuild = false)
+    private InspectorProperty<T> AnchorProperty<T>(AnchorRef index, string label, Func<EffectAnchorData, T> read, Action<EffectAnchorData, T> write, T defaultValue, bool rebuild = false)
     {
         return new InspectorProperty<T>(
                 () => AnchorAt(index) is { } anchor ? read(anchor) : defaultValue,
@@ -3041,14 +3224,9 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         where T : VisualEffectElement
         => _asset != null && index >= 0 && index < _asset.Elements.Count ? _asset.Elements[index] as T : null;
 
-    private EffectAnchorData? AnchorAt(int index)
-        => _asset != null && index >= 0 && index < _asset.Elements.Count
-            ? _asset.Elements[index] switch
-            {
-                VisualEffectMeshElement mesh => mesh.Anchor,
-                VisualEffectParticlesElement particles => particles.Anchor,
-                _ => null,
-            }
+    private EffectAnchorData? AnchorAt(AnchorRef reference)
+        => ElementAt<VisualEffectElement>(reference.Element) is IVisualEffectPathElement element
+            ? reference.IsEnd ? element.EndAnchor : element.Anchor
             : null;
 
     private EffectTrack? TrackAt(int elementIndex, VisualEffectProperty property)
@@ -3127,6 +3305,11 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             return "A camera anchor does not go with an initial velocity frame: remove the frame first.";
         }
 
+        if (source == VisualEffectAnchorSource.Camera && element is IVisualEffectPathElement { EndAnchor: not null })
+        {
+            return "The frame of a camera has no place in the world, so it cannot start a path: remove the end anchor first.";
+        }
+
         EffectAnchorData? anchor = AnchorAt(index);
         if (source == VisualEffectAnchorSource.Action)
         {
@@ -3169,7 +3352,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         return null;
     }
 
-    private string? SetAnchorAxes(int index, EffectAnchorAxes axes)
+    private string? SetAnchorAxes(AnchorRef index, EffectAnchorAxes axes)
     {
         if (AnchorAt(index) is not { } anchor)
         {

@@ -287,6 +287,79 @@ public static class VisualEffectAssetEditing
         return TryReplace(asset, index, () => anchor.Camera = trial, () => anchor.Camera = camera, out error);
     }
 
+    /// <summary>The end anchor the editor gives an element (ADR-0411): the first target of the action.</summary>
+    public const string DefaultEndAnchorTarget = "$target";
+
+    /// <summary>
+    /// Gives the element at <paramref name="index"/> the end anchor <paramref name="anchor"/>, or with null takes away its end anchor and
+    /// what the format refuses without one: its path and its <c>path_progress</c> track (ADR-0411). A change the format refuses leaves
+    /// the element as it was and gives the reason in <paramref name="error"/>.
+    /// </summary>
+    public static bool TrySetEndAnchor(VisualEffectAsset asset, int index, EffectAnchorData? anchor, out string error)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+
+        if (index < 0 || index >= asset.Elements.Count || asset.Elements[index] is not IVisualEffectPathElement element)
+        {
+            error = "There is no mesh or particles element at this place.";
+            return false;
+        }
+
+        if (anchor == null)
+        {
+            element.EndAnchor = null;
+            element.Path = null;
+            TryRemoveTrack(asset.Elements[index], VisualEffectProperty.PathProgress);
+            error = string.Empty;
+            return true;
+        }
+
+        EffectAnchorData? previous = element.EndAnchor;
+        return TryReplace(asset, index, () => element.EndAnchor = anchor, () => element.EndAnchor = previous, out error);
+    }
+
+    /// <summary>
+    /// Edits the path of the element at <paramref name="index"/> (ADR-0411), or refuses a value the format refuses: the element is left as it
+    /// was and <paramref name="error"/> gives the reason. A path that says nothing more than a straight line over the life of the
+    /// element is not kept.
+    /// </summary>
+    public static bool TryEditPath(VisualEffectAsset asset, int index, Action<EffectPathData> change, out string error)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+        ArgumentNullException.ThrowIfNull(change);
+
+        if (index < 0 || index >= asset.Elements.Count || asset.Elements[index] is not IVisualEffectPathElement { EndAnchor: not null } element)
+        {
+            error = "This element has no end anchor.";
+            return false;
+        }
+
+        EffectPathData? previous = element.Path;
+        EffectPathData trial = Copy(previous);
+        change(trial);
+        bool isDefault = trial is { Speed: null, AtArrival: EffectPathArrival.Hold, Orient: EffectPathOrientation.None, Arc: null, Wave: null };
+        return TryReplace(asset, index, () => element.Path = isDefault ? null : trial, () => element.Path = previous, out error);
+
+        static EffectPathData Copy(EffectPathData? source) => new()
+        {
+            Speed = source?.Speed,
+            AtArrival = source?.AtArrival ?? EffectPathArrival.Hold,
+            Orient = source?.Orient ?? EffectPathOrientation.None,
+            Arc = source?.Arc is { } arc ? new EffectPathArcData { Side = arc.Side, Up = arc.Up, ScaleByParameter = arc.ScaleByParameter } : null,
+            Wave = source?.Wave is { } wave
+                ? new EffectPathWaveData
+                {
+                    Side = wave.Side,
+                    Up = wave.Up,
+                    FrequencyHz = wave.FrequencyHz,
+                    PhaseDegrees = wave.PhaseDegrees,
+                    Taper = wave.Taper,
+                    ScaleByParameter = wave.ScaleByParameter,
+                }
+                : null,
+        };
+    }
+
     // Makes a change that is kept only when it adds no problem to the element; otherwise it is put back.
     private static bool TryReplace(VisualEffectAsset asset, int index, Action replace, Action putBack, out string error)
     {
@@ -982,11 +1055,39 @@ public static class VisualEffectAssetEditing
 
     // ---- Roles and snapshots -------------------------------------------------------------------------------
 
-    /// <summary>The names of the roles (<c>$name</c>) the elements reference, without the prefix, each once, in order of first use.</summary>
+    /// <summary>The names of the roles (<c>$name</c>) the elements reference, without the prefix, each once, in order of first use, those only an end anchor references last.</summary>
     public static List<string> CollectRoles(VisualEffectAsset asset)
     {
         ArgumentNullException.ThrowIfNull(asset);
 
+        List<string> roles = CollectOwnRoles(asset);
+        foreach (VisualEffectElement element in asset.Elements)
+        {
+            if (element is IVisualEffectPathElement { EndAnchor: { } end })
+            {
+                AddAnchorRoles(roles, end);
+            }
+        }
+
+        return roles;
+    }
+
+    /// <summary>
+    /// The names of the roles only an end anchor references (ADR-0411), without the prefix, each once, in order of first use: the
+    /// preview binds them to an entity of their own, so that a path has a length there.
+    /// </summary>
+    public static List<string> CollectEndRoles(VisualEffectAsset asset)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+
+        int own = CollectOwnRoles(asset).Count;
+        List<string> roles = CollectRoles(asset);
+        roles.RemoveRange(0, own);
+        return roles;
+    }
+
+    private static List<string> CollectOwnRoles(VisualEffectAsset asset)
+    {
         var roles = new List<string>();
         foreach (VisualEffectElement element in asset.Elements)
         {

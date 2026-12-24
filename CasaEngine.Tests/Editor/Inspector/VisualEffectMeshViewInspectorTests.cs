@@ -23,7 +23,7 @@ namespace CasaEngine.Tests.Editor.Inspector;
 
 /// <summary>
 /// The version 12 settings of a mesh element in the Inspector of a <c>.vfx</c>: each one edited, undone and redone as one entry of
-/// the history, saved and opened again (ADR-0415, ADR-0414, ADR-0410, ADR-0412).
+/// the history, saved and opened again (ADR-0415, ADR-0414, ADR-0410, ADR-0412, ADR-0411).
 /// </summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class VisualEffectMeshViewInspectorTests : IDisposable
@@ -380,5 +380,118 @@ public sealed class VisualEffectMeshViewInspectorTests : IDisposable
         panel.FlushPendingRefresh();
         Assert.True(InspectorAdoptionAssert.HasNode(panel.Inspector!, anchor + "/camera_distance"));
         Assert.False(InspectorAdoptionAssert.HasNode(panel.Inspector!, anchor + "/camera_unit"));
+    }
+
+    private const string EndAnchor = "elements/element0/end_anchor";
+    private const string Way = "elements/element0/path";
+
+    [Fact]
+    public void AnEndAnchorAndItsPath_AreEditedUndoneSavedAndOpenedAgain()
+    {
+        using (VisualEffectAssetInspectorPanel panel = Open())
+        {
+            Assert.False(InspectorAdoptionAssert.HasNode(panel.Inspector!, Way + "/orient"));
+            Assert.True(Row<VisualEffectEndAnchorSource>(panel, EndAnchor + "/source").TrySetValue(VisualEffectEndAnchorSource.Target));
+            panel.FlushPendingRefresh();
+            Assert.False(InspectorAdoptionAssert.HasNode(panel.Inspector!, EndAnchor + "/inherit_bone_rotation"));
+            Assert.False(InspectorAdoptionAssert.HasNode(panel.Inspector!, EndAnchor + "/bone_source"));
+            Assert.True(Row<Vector3>(panel, EndAnchor + "/offset").TrySetValue(Vector3.UnitY));
+            Assert.True(Row<bool>(panel, EndAnchor + "/follow").TrySetValue(false));
+
+            Assert.True(Row<EffectPathOrientation>(panel, Way + "/orient").TrySetValue(EffectPathOrientation.Along));
+            Assert.True(Row<EffectPathArrival>(panel, Way + "/at_arrival").TrySetValue(EffectPathArrival.End));
+            Assert.True(Row<bool>(panel, Way + "/has_speed").TrySetValue(true));
+            Assert.True(Row<bool>(panel, Way + "/has_arc").TrySetValue(true));
+            Assert.True(Row<bool>(panel, Way + "/has_wave").TrySetValue(true));
+            panel.FlushPendingRefresh();
+            Assert.True(Row<float>(panel, Way + "/speed").TrySetValue(12f));
+            Assert.True(Row<float>(panel, Way + "/arc_side").TrySetValue(-0.5f));
+            Assert.True(Row<float>(panel, Way + "/wave_frequency").TrySetValue(3f));
+            Assert.True(Row<bool>(panel, Way + "/wave_taper").TrySetValue(true));
+            AssertWay(Mesh(panel));
+
+            // The anchor itself was not touched, and one entry gives the last value back.
+            Assert.Equal((Vector3.Zero, true), (Mesh(panel).Anchor.Offset, Mesh(panel).Anchor.Follow));
+            EditorHistoryService.Current.SetActiveContext(Context);
+            Assert.True(EditorHistoryService.Current.Undo());
+            Assert.False(Mesh(panel).Path.Wave.Taper);
+            Assert.True(EditorHistoryService.Current.Redo());
+            Assert.True(panel.TrySaveLoadedAsset(out string error), error);
+        }
+
+        Assert.True(VisualEffectAssetInspectorPanel.TryLoadAsset(FilePath, out VisualEffectAsset reopened, out string loadError), loadError);
+        using VisualEffectAssetInspectorPanel again = Open(reopened);
+        AssertWay(Mesh(again));
+        Assert.Equal(VisualEffectEndAnchorSource.Target, Row<VisualEffectEndAnchorSource>(again, EndAnchor + "/source").GetValue());
+
+        static void AssertWay(VisualEffectMeshElement mesh)
+        {
+            Assert.Equal(("$target", Vector3.UnitY, false), (mesh.EndAnchor.Target, mesh.EndAnchor.Offset, mesh.EndAnchor.Follow));
+            Assert.Equal((12f, EffectPathArrival.End, EffectPathOrientation.Along), (mesh.Path.Speed, mesh.Path.AtArrival, mesh.Path.Orient));
+            Assert.Equal((-0.5f, 1f), (mesh.Path.Arc.Side, mesh.Path.Arc.Up));
+            Assert.Equal((0.25f, 3f, true), (mesh.Path.Wave.Side, mesh.Path.Wave.FrequencyHz, mesh.Path.Wave.Taper));
+        }
+    }
+
+    [Fact]
+    public void RemovingTheEndAnchor_RemovesItsPathAndItsTrack_InOneEntry()
+    {
+        using VisualEffectAssetInspectorPanel panel = Open();
+        Assert.DoesNotContain(VisualEffectProperty.PathProgress, VisualEffectAssetEditing.GetAddableProperties(Mesh(panel)));
+        Row<VisualEffectEndAnchorSource>(panel, EndAnchor + "/source").TrySetValue(VisualEffectEndAnchorSource.Position);
+        panel.FlushPendingRefresh();
+        Assert.Contains(VisualEffectProperty.PathProgress, VisualEffectAssetEditing.GetAddableProperties(Mesh(panel)));
+        Assert.True(panel.TryEdit("Add track", () => VisualEffectAssetEditing.TryAddTrack(Mesh(panel), VisualEffectProperty.PathProgress) ? null : "no"));
+        Assert.True(Row<bool>(panel, Way + "/has_arc").TrySetValue(true));
+        panel.FlushPendingRefresh();
+
+        Assert.True(Row<VisualEffectEndAnchorSource>(panel, EndAnchor + "/source").TrySetValue(VisualEffectEndAnchorSource.None));
+        Assert.Null(Mesh(panel).EndAnchor);
+        Assert.Null(Mesh(panel).Path);
+        Assert.Null(Mesh(panel).FindTrack(VisualEffectProperty.PathProgress));
+        Assert.True(panel.Asset!.Validate().IsValid);
+
+        EditorHistoryService.Current.SetActiveContext(Context);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Equal(Vector3.Zero, Mesh(panel).EndAnchor.Position);
+        Assert.Equal(1f, Mesh(panel).Path.Arc.Up);
+        Assert.NotNull(Mesh(panel).FindTrack(VisualEffectProperty.PathProgress));
+    }
+
+    [Fact]
+    public void WhatAPathRefuses_IsRefusedInItsRows_AndTheElementKeepsItsValues()
+    {
+        using VisualEffectAssetInspectorPanel panel = Open();
+        Row<VisualEffectEndAnchorSource>(panel, EndAnchor + "/source").TrySetValue(VisualEffectEndAnchorSource.Targets);
+        panel.FlushPendingRefresh();
+        Assert.Equal(["$target"], Mesh(panel).EndAnchor.Targets);
+
+        Row<CameraFacingMode>(panel, Resources + "/facing").TrySetValue(CameraFacingMode.CameraPlane);
+        Assert.False(Row<EffectPathOrientation>(panel, Way + "/orient").TrySetValue(EffectPathOrientation.Along));
+        Assert.Null(Mesh(panel).Path);
+        Row<CameraFacingMode>(panel, Resources + "/facing").TrySetValue(CameraFacingMode.None);
+
+        Assert.True(Row<bool>(panel, Way + "/has_speed").TrySetValue(true));
+        panel.FlushPendingRefresh();
+        Assert.False(Row<float>(panel, Way + "/speed").TrySetValue(0f));
+        Assert.Equal(5f, Mesh(panel).Path.Speed);
+        Assert.False(VisualEffectAssetEditing.TryAddTrack(Mesh(panel), VisualEffectProperty.PathProgress));
+
+        Row<VisualEffectAnchorSource>(panel, "elements/element0/anchor/source").TrySetValue(VisualEffectAnchorSource.Camera);
+        Assert.Null(Mesh(panel).Anchor.Camera);
+
+        // Back to a straight line over the life: no path is kept in the file.
+        Assert.True(Row<bool>(panel, Way + "/has_speed").TrySetValue(false));
+        Assert.Null(Mesh(panel).Path);
+    }
+
+    [Fact]
+    public void TheRolesOfAnEndAnchor_ComeAfterTheOthers_AndThoseItAloneCitesAreKnown()
+    {
+        var asset = new VisualEffectAsset { Name = "roles", DurationSeconds = 1.0 };
+        asset.Elements.Add(new VisualEffectMeshElement { Anchor = new EffectAnchorData { Target = "$caster" }, EndAnchor = new EffectAnchorData { Targets = { "$foe", "$caster" } } });
+        asset.Elements.Add(new VisualEffectMeshElement { Anchor = new EffectAnchorData { Target = "$ally" }, EndAnchor = new EffectAnchorData { Target = "$foe" } });
+        Assert.Equal(["caster", "ally", "foe"], VisualEffectAssetEditing.CollectRoles(asset));
+        Assert.Equal(["foe"], VisualEffectAssetEditing.CollectEndRoles(asset));
     }
 }

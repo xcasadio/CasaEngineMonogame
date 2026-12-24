@@ -10,7 +10,7 @@
 
 ## 2. Éditeur
 
-- [ ] ⏳ 2.1 Ajouter la seconde ancre, le groupe « Path » et la piste à l'inspecteur et à la timeline. Validation : ajout et retrait en une entrée d'annulation, sauvegarde, raisons des refus. Build éditeur.
+- [x] ✅ 2.1 Ajouter la seconde ancre, le groupe « Path » et la piste à l'inspecteur et à la timeline. Validation : ajout et retrait en une entrée d'annulation, sauvegarde, raisons des refus. Build éditeur. **Fait :** Inspector 73, effect services and preview 105 on 2026-12-24, no failure
 - [ ] ⏳ 2.2 Ajouter la seconde entité d'aperçu et le tracé du chemin. Validation : rôles liés, réglages jamais enregistrés, retour arrière. Build éditeur.
 
 ## 3. Sample et documentation
