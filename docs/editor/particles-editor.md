@@ -128,7 +128,7 @@ Numbers typed or stepped are brought back into their range. The column "History 
 
 A burst fires at its **Time** in seconds from the start of the emitter's cycle, as the runtime reads it; the class comment of `ParticleBurst` says "normalized" (see "Limitations", D11).
 
-The tables above do not list every row. The Inspector also has rows for the start delay, shape arc, rotation and direction, added start velocity, uniform size, discrete grids, damping, gravity and its factor, **Simulation Space**, **Forces**, collision, sub-emitters, **Render Mode** and static model, flipbook rows, flip probabilities, camera offset and billboard pivot; see [particle-system-features.md](../engine/particle-system-features.md#editor).
+The tables above do not list every row. The Inspector also has rows for the start delay, shape arc, rotation and direction, added start velocity, uniform size, discrete grids, damping, gravity and its factor, **Simulation Space**, **Forces**, collision, sub-emitters, **Render Mode**, static model and [mesh rotation](../engine/particle-system-features.md#mesh-rotation) (shown in Mesh mode), flipbook rows, flip probabilities, camera offset and billboard pivot; see [particle-system-features.md](../engine/particle-system-features.md#editor).
 
 ### Forces
 

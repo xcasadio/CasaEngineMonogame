@@ -642,3 +642,7 @@ in one state, for a capture.
   and faster into its centre; on the right the blue sparks rise and whirl faster and faster around a vertical axis.
 - **State 3, forces that move (ADR-0407).** Check: on the left the tilted yellow ring turns without changing its size; in the middle
   the violet shell closes on its centre, slowly then fast, and stays there; on the right the green spiral rises, opens, then closes.
+- **State 4, mesh rotation (ADR-0408).** Check: on the left the slabs tumble in the air, turn slower after each bounce and lie
+  still at the end; in the middle each dart points where it goes, up then down along the arc, while it spins around its length; on
+  the right the blue rings stay parallel to the screen, turn on themselves, slow down and fade as they grow. The three models
+  (`Debris`, `Dart`, `Halo`) were written for this repository by a script, with their shading in the vertex colours.

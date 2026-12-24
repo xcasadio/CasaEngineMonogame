@@ -43,7 +43,7 @@ This guide is for people who make a game. The internals (runtime pools, packet e
 
 All time values are in seconds of elapsed time, never in frames, except for the step playback below.
 
-The code also has features that this guide does not cover: mesh particles, forces ([attraction, vortex, orbit, radial](particle-system-features.md#forces)), ground collision and sub-emitters, a seed per asset, extra shape, start velocity, damping, flip, pivot, camera offset and flipbook row settings, and playback driven by an owner or by whole steps. They are described in [particle-system-features.md](particle-system-features.md), and the effects that compose particle assets in [visual-effects.md](visual-effects.md).
+The code also has features that this guide does not cover: mesh particles and [their rotation](particle-system-features.md#mesh-rotation), forces ([attraction, vortex, orbit, radial](particle-system-features.md#forces)), ground collision and sub-emitters, a seed per asset, extra shape, start velocity, damping, flip, pivot, camera offset and flipbook row settings, and playback driven by an owner or by whole steps. They are described in [particle-system-features.md](particle-system-features.md), and the effects that compose particle assets in [visual-effects.md](visual-effects.md).
 
 ## Prerequisites
 
