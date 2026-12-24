@@ -132,6 +132,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     private bool _highlightRefreshPending;
     private float _previewClipSpeed = 1f;
     private bool _previewClipLoop;
+    private bool _previewGroupFloor = true;
     private string _shownPlaybackText = string.Empty;
     private string _previewClockText = FormatPreviewClock(VisualEffectPreviewPlayback.DefaultStepsPerSecond);
 
@@ -285,6 +286,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                         Row(VelocityFrameGroup, "Initial Velocity Frame"), tracks],
                 VisualEffectBoundMeshesElement => [Row(BindingGroup, "Binding"), tracks],
                 VisualEffectTrailElement => [Row(BindingGroup, "Binding"), Row(RibbonGroup, "Ribbon"), Row(AppearanceGroup, "Appearance"), tracks],
+                VisualEffectGroupTintElement => [Row(BindingGroup, "Render group"), tracks],
                 _ => [tracks],
             };
             string type = DescribeType(element.Type);
@@ -376,6 +378,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             _viewportPanel.SetEnvironmentOverride(_viewport.EnvironmentOverride);
             _viewport.SetStandIn(_previewEntityAssetId);
             _viewport.SetPreviewClip(_previewClipName, _previewClipSpeed, _previewClipLoop);
+            _viewport.ShowGroupFloor = _previewGroupFloor;
             OpenPreview();
             _inspectorRebuildPending = true;
         }
@@ -962,7 +965,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
 
                 Selection.Add(path + "/" + ResourcesGroup);
             }
-            else if (element is VisualEffectBoundMeshesElement)
+            else if (element is VisualEffectBoundMeshesElement or VisualEffectGroupTintElement)
             {
                 Selection.Add(path + "/" + BindingGroup);
             }
@@ -1473,6 +1476,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         add.TryAddChild(CreateButton("Add particles", () => AddElement(VisualEffectElementType.Particles), preferredWidth: null));
         add.TryAddChild(CreateButton("Add bound meshes", () => AddElement(VisualEffectElementType.BoundMeshes), preferredWidth: null));
         add.TryAddChild(CreateButton("Add trail", () => AddElement(VisualEffectElementType.Trail), preferredWidth: null));
+        add.TryAddChild(CreateButton("Add group tint", () => AddElement(VisualEffectElementType.GroupTint), preferredWidth: null));
         elements.CustomRow("add", add, spansRow: true);
     }
 
@@ -1529,6 +1533,13 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                 BuildTrailBindingRows(group.Group(BindingGroup, "Binding"), index);
                 BuildTrailRibbonRows(group.Group(RibbonGroup, "Ribbon"), index);
                 BuildTrailAppearanceRows(group.Group(AppearanceGroup, "Appearance"), index);
+                break;
+            case VisualEffectGroupTintElement:
+                group.Group(BindingGroup, "Render group").Property(
+                    "group",
+                    TintedGroupProperty(index),
+                    "Group",
+                    "The name of a render group, as the Group of the Render Group components of the world writes it.");
                 break;
         }
 
@@ -2502,6 +2513,24 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                 .WithDefaultValue(false),
             "Clip loop",
             "Repeats the preview clip, as PlayClip's loop; otherwise it holds its last pose. Not saved.");
+        preview.Property(
+            "group_floor",
+            new InspectorProperty<bool>(
+                    () => _previewGroupFloor,
+                    value =>
+                    {
+                        _previewGroupFloor = value;
+                        if (_viewport != null)
+                        {
+                            _viewport.ShowGroupFloor = value;
+                            RestartPreview(true);
+                        }
+
+                        return true;
+                    })
+                .WithDefaultValue(true),
+            "Group floor",
+            "Shows a floor in the first render group the effect tints; the preview entity is in no group. Not saved.");
     }
 
     /// <summary>
@@ -2839,6 +2868,24 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             .WithDefaultValue(defaultValue);
     }
 
+    private InspectorProperty<string> TintedGroupProperty(int index)
+        => new(
+            () => ElementAt<VisualEffectGroupTintElement>(index) is { } tint ? tint.Group : string.Empty,
+            value => TryEdit("Tinted group", () =>
+            {
+                if (string.IsNullOrWhiteSpace(value))
+                {
+                    return "A group tint needs the name of a render group.";
+                }
+
+                if (ElementAt<VisualEffectGroupTintElement>(index) is { } tint)
+                {
+                    tint.Group = value.Trim();
+                }
+
+                return null;
+            }));
+
     private InspectorProperty<T> AnchorProperty<T>(int index, string label, Func<EffectAnchorData, T> read, Action<EffectAnchorData, T> write, T defaultValue, bool rebuild = false)
     {
         return new InspectorProperty<T>(
@@ -3044,6 +3091,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             VisualEffectElementType.Particles => "particles",
             VisualEffectElementType.BoundMeshes => "bound meshes",
             VisualEffectElementType.Trail => "trail",
+            VisualEffectElementType.GroupTint => "group tint",
             _ => type.ToString(),
         };
     }

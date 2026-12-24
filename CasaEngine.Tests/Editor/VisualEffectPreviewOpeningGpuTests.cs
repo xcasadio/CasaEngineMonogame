@@ -686,6 +686,41 @@ public sealed class VisualEffectPreviewOpeningGpuTests
         });
     }
 
+    [GpuFact]
+    public void AGroupTint_IsSeenOnAFloorOfItsGroup_AndNeverOnTheStandIn()
+    {
+        WithSample((viewport, _, standIn) =>
+        {
+            var effect = new VisualEffectAsset { Name = "night", DurationSeconds = 1.0 };
+            var tint = (VisualEffectGroupTintElement)VisualEffectAssetEditing.AddElement(effect, VisualEffectElementType.GroupTint);
+            tint.Group = "walls";
+            tint.Tracks[1].Track.AddNumberKey(0.5, 1f);
+            viewport.SetStandIn(standIn);
+            viewport.Playback.StepsPerSecond = 15;
+            viewport.Open(effect);
+
+            Assert.Equal(VisualEffectPreviewState.Ready, viewport.Assessment.State);
+            Assert.StartsWith("First visible effect", viewport.OpeningNote);
+            var groups = viewport.GetOrCreatePreviewWorld().RuntimeSystems.RenderGroups;
+            Assert.Equal("walls", groups.GetGroup(viewport.GroupFloor!));
+            Assert.True(groups.GetDrawnTint(viewport.GroupFloor!).Amount > 0f);
+            Assert.Equal(0f, groups.GetDrawnTint(viewport.StandIn!).Amount);
+            Assert.True(viewport.GetFocusBounds().Max.X - viewport.GetFocusBounds().Min.X > 7f);
+
+            // Another start keeps one floor; hiding it, or an effect without a tint, removes it.
+            Assert.True(viewport.Start(effect));
+            Assert.Single(viewport.GetOrCreatePreviewWorld().Entities, entity => entity.Name == "Group floor");
+            viewport.ShowGroupFloor = false;
+            Assert.True(viewport.Start(effect));
+            Assert.Null(viewport.GroupFloor);
+            viewport.ShowGroupFloor = true;
+            Assert.True(viewport.Start(effect));
+            Assert.NotNull(viewport.GroupFloor);
+            viewport.Start(new VisualEffectAsset { Name = "none", DurationSeconds = 1.0 });
+            Assert.Null(viewport.GroupFloor);
+        });
+    }
+
     private static void WithSample(Action<VisualEffectPreviewViewport, string, Guid> test)
     {
         GpuDeviceHost.Instance.Invoke(() =>

@@ -328,6 +328,18 @@ public sealed class VisualEffectAssetEditingTests
 
     // ---- Trail (ADR-0380) ---------------------------------------------------------------------------------------
 
+    [Fact]
+    public void AddElement_GroupTint_HasItsTwoRequiredTracks_AndMakesAValidEffectWithoutARole()
+    {
+        VisualEffectAsset effect = NewEffect();
+        var tint = (VisualEffectGroupTintElement)VisualEffectAssetEditing.AddElement(effect, VisualEffectElementType.GroupTint);
+
+        Assert.Equal("scenery", tint.Group);
+        Assert.Equal([VisualEffectProperty.TintColor, VisualEffectProperty.TintAmount], tint.Tracks.Select(track => track.Property));
+        Assert.True(effect.Validate().IsValid);
+        Assert.Empty(VisualEffectAssetEditing.CollectRoles(effect));
+    }
+
     private static (VisualEffectAsset Effect, VisualEffectTrailElement Trail) NewTrail()
     {
         VisualEffectAsset effect = NewEffect();

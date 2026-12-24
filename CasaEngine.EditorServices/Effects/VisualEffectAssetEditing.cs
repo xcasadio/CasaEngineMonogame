@@ -38,9 +38,25 @@ public static class VisualEffectAssetEditing
                 Tip = new Vector3(0f, 1f, 0f),
                 SegmentLifetimeSeconds = 0.1,
             },
+            VisualEffectElementType.GroupTint => CreateGroupTint(),
             _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Unknown element type."),
         };
         asset.Elements.Add(element);
+        return element;
+    }
+
+    private const string DefaultTintedGroup = "scenery";
+
+    // ADR-0404: both tracks are required, so the new element has them, black at an amount of 0, on a group to rename.
+    private static VisualEffectGroupTintElement CreateGroupTint()
+    {
+        var element = new VisualEffectGroupTintElement { Group = DefaultTintedGroup };
+        var color = new EffectTrack(EffectTrackKind.Color, EffectTrackInterpolation.Linear);
+        color.AddVectorKey(0.0, Vector3.Zero);
+        element.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.TintColor, color));
+        var amount = new EffectTrack(EffectTrackKind.Number, EffectTrackInterpolation.Linear);
+        amount.AddNumberKey(0.0, 0f);
+        element.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.TintAmount, amount));
         return element;
     }
 

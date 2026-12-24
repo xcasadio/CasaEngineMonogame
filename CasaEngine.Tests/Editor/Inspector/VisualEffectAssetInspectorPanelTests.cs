@@ -1329,6 +1329,40 @@ public sealed class VisualEffectAssetInspectorPanelTests : IDisposable
         public const int Cadence = CasaEngine.EditorServices.Effects.VisualEffectPreviewPlayback.DefaultStepsPerSecond;
     }
 
+    // ---- Group tint (ADR-0404) ----------------------------------------------------------------------------------
+
+    [Fact]
+    public void A_Group_Tint_Is_Added_Named_And_Undone_And_Its_Preview_Floor_Is_Never_Saved()
+    {
+        const string node = "elements/element1";
+        var (panel, _) = Open();
+        Assert.True(panel.AddElement(VisualEffectElementType.GroupTint));
+        panel.FlushPendingRefresh();
+        Assert.True(InspectorAdoptionAssert.HasNode(panel.Inspector!, $"{node}/tracks/track_tint_color/key0"));
+
+        IInspectorProperty<string> group = InspectorAdoptionAssert.Property<string>(panel.Inspector!, $"{node}/binding/group");
+        Assert.Equal("scenery", group.GetValue());
+        Assert.True(group.TrySetValue(" walls "));
+        Assert.Equal("walls", TintOf().Group);
+        string saved = VisualEffectAssetEditing.Capture(panel.Asset!);
+
+        Assert.False(InspectorAdoptionAssert.Property<string>(panel.Inspector!, $"{node}/binding/group").TrySetValue(string.Empty));
+        Assert.Equal(saved, VisualEffectAssetEditing.Capture(panel.Asset!));
+
+        IInspectorProperty<bool> floor = InspectorAdoptionAssert.Property<bool>(panel.Inspector!, "preview/group_floor");
+        Assert.True(floor.GetValue());
+        Assert.True(floor.TrySetValue(false));
+        Assert.Equal(saved, VisualEffectAssetEditing.Capture(panel.Asset!));
+
+        EditorHistoryService.Current.SetActiveContext(Context);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Equal("scenery", TintOf().Group);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Single(panel.Asset!.Elements);
+
+        VisualEffectGroupTintElement TintOf() => Assert.IsType<VisualEffectGroupTintElement>(panel.Asset!.Elements[1]);
+    }
+
     // ---- Trail (ADR-0380) ---------------------------------------------------------------------------------------
 
     private const string TrailNode = "elements/element1";
