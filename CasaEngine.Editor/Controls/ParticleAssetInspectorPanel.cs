@@ -228,6 +228,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             documentRoot.TryAddChild(_viewportPanel.CreateContent(), Dock.Top);
             _viewportPanel.SetWorldOverride(_particlePreview.GetOrCreatePreviewWorld());
             _viewportPanel.SetEnvironmentOverride(_particlePreview.EnvironmentOverride);
+            _particlePreview.Background.Changed += () => _viewportPanel.SetEnvironmentOverride(_particlePreview.EnvironmentOverride);
             FrameParticlePreview();
             _documentContent = documentRoot;
             return _documentContent;

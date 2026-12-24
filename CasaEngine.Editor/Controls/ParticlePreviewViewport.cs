@@ -38,7 +38,6 @@ internal sealed class ParticlePreviewViewport : IDisposable
     internal const int Cadence = ParticlePreviewOpening.StepsPerSecond;
     internal const int MaxStepsPerUpdate = 8;
     private readonly MGWindow _window;
-    private readonly WorldEnvironmentSettings _environmentOverride = PreviewEnvironmentFactory.CreateNeutralPreview(EditorThemePalette.PreviewClearColor);
     private readonly PreviewWorldDriver _previewWorldDriver;
 
     private MGElement _playbackToolbar;
@@ -108,7 +107,10 @@ internal sealed class ParticlePreviewViewport : IDisposable
         : string.Create(CultureInfo.InvariantCulture, $"{DescribePlaybackState()} · {PreviewSeconds:0.000} s · {(_previewStep < 0 ? "before step 0" : $"step {_previewStep}")} at {Cadence} Hz");
 
     /// <summary>The neutral lighting environment of the preview, for a standard viewport that shows the preview world.</summary>
-    public WorldEnvironmentSettings EnvironmentOverride => _environmentOverride;
+    public WorldEnvironmentSettings EnvironmentOverride => Background.Environment;
+
+    /// <summary>The background the user chose for this preview; the viewport takes <see cref="EnvironmentOverride"/> again when it changes.</summary>
+    internal PreviewBackgroundPicker Background { get; } = new();
 
     /// <summary>The Play, Pause, Stop and Restart buttons, for the toolbar above the standard viewport. Built on first call.</summary>
     public MGElement CreatePlaybackToolbar(Action frameEffect)
@@ -133,6 +135,7 @@ internal sealed class ParticlePreviewViewport : IDisposable
         toolbar.TryAddChild(_stopButton);
         toolbar.TryAddChild(_restartButton);
         toolbar.TryAddChild(CreateButton("Frame effect", frameEffect));
+        toolbar.TryAddChild(Background.CreateComboBox(_window));
         _viewportStatusText = new MGTextBlock(_window, GetPreviewMessage()) { WrapText = true };
         var root = new MGStackPanel(_window, Orientation.Vertical);
         root.TryAddChild(toolbar);

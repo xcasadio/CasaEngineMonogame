@@ -1,9 +1,11 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using CasaEngine.Editor.ContentBrowser.Services;
 using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.Controls.Timeline;
 using CasaEngine.Editor.History;
 using CasaEngine.Editor.Runtime;
+using CasaEngine.Editor.Styling;
 using CasaEngine.EditorServices.History;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Application;
@@ -857,6 +859,63 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
             Assert.True(property.TrySetValue(input));
             Assert.Equal(expected, property.GetValue());
         }
+    }
+
+    [Fact]
+    public void Blend_Row_Accepts_Subtractive_And_Undo_Puts_Back_The_Old_Blend()
+    {
+        var rig = Open();
+        using var panel = rig.Panel;
+        Assert.True(Prop<ParticleBlendMode>(rig, "emitters/emitter0/rendering/blend").TrySetValue(ParticleBlendMode.Subtractive));
+        Assert.Equal(ParticleBlendMode.Subtractive, rig.Emitter(0).Renderer.BlendMode);
+        Assert.True(EditorHistoryService.Current.TryGet(Context, out var history));
+        history.Undo();
+        Assert.Equal(ParticleBlendMode.Alpha, rig.Emitter(0).Renderer.BlendMode);
+        history.Redo();
+        Assert.Equal(ParticleBlendMode.Subtractive, rig.Emitter(0).Renderer.BlendMode);
+    }
+
+    [Fact]
+    public void Preview_Background_Is_A_View_State_That_Leaves_The_Asset_And_The_History_Alone()
+    {
+        var harness = ContentBrowserViewTestHarness.Create(620, 480);
+        using var panel = new ParticleAssetInspectorPanel(harness.Window, CreateRuntime(), null);
+        panel.SetHistoryContextId(HistoryId);
+        var toolbar = panel.Preview.CreatePlaybackToolbar(() => { });
+        harness.Window.SetContent(toolbar);
+        var asset = new ParticleEffectAsset { Name = "Background" };
+        asset.Emitters.Add(new ParticleEmitterDefinition());
+        panel.LoadAsset(asset, Path.Combine(_projectDirectory, "background.particle"));
+        var background = panel.Preview.Background;
+        int changes = 0;
+        background.Changed += () => changes++;
+        Assert.Equal(EditorThemePalette.PreviewClearColor, panel.Preview.EnvironmentOverride.BackgroundColor);
+
+        var combo = Assert.Single(toolbar.TraverseVisualTree<MGComboBox<PreviewBackground>>());
+        combo.SelectedItem = PreviewBackground.Light;
+        Assert.Equal(PreviewBackground.Light, background.Selected);
+        Assert.Equal(EditorThemePalette.PreviewLightBackground, panel.Preview.EnvironmentOverride.BackgroundColor);
+        combo.SelectedItem = PreviewBackground.Medium;
+        Assert.Equal(EditorThemePalette.PreviewMediumBackground, panel.Preview.EnvironmentOverride.BackgroundColor);
+
+        Assert.Equal(2, changes);
+        Assert.False(panel.IsDirty);
+        Assert.False(EditorHistoryService.Current.TryGet(Context, out _));
+    }
+
+    [Theory]
+    [InlineData(ParticleBlendMode.Alpha, true, false)]
+    [InlineData(ParticleBlendMode.Additive, true, false)]
+    [InlineData(ParticleBlendMode.Subtractive, true, true)]
+    [InlineData(ParticleBlendMode.Multiply, true, true)]
+    [InlineData(ParticleBlendMode.Subtractive, false, false)]
+    public void Thumbnail_Takes_The_Light_Background_When_An_Enabled_Emitter_Darkens(ParticleBlendMode blend, bool enabled, bool expected)
+    {
+        var asset = new ParticleEffectAsset();
+        asset.Emitters.Add(new ParticleEmitterDefinition());
+        asset.Emitters.Add(new ParticleEmitterDefinition { Enabled = enabled });
+        asset.Emitters[1].Renderer.BlendMode = blend;
+        Assert.Equal(expected, ParticleSceneThumbnailRenderer.NeedsLightBackground(asset));
     }
 
     [Fact]
