@@ -90,6 +90,9 @@ Relecture indépendante du 2026-12-24 sur `17e67f4a8..d0ae9ae9d`, à corriger av
   - Rouge en remettant à titre provisoire l'ancienne lecture de `Position` (translation sans échelle) : région, personnage en mouvement, solide, décalage ; la sonde en lui donnant la translation avec échelle au lieu de l'oeil. La taille et les deux cas d'échelle du corps dynamique passent sur le code en place : ils le couvrent sans correctif. Vert : dossier `Physics`, 762/762.
   - Sans test : le tri des lumières. `RenderPipeline` passe `view.Camera.EyePosition` à `WorldLightCollector.Collect` à l'intérieur du dessin d'une vue, qui demande un device graphique et ne rend pas la position reçue.
 
+- [x] ✅ 5.4 Documentation et commentaire qui disaient les corps placés par `WorldMatrixNoScale`. Commit : `docs(physics): state the matrix the bodies are placed with`.
+  - `docs/engine/collision-2d-3d-architecture.md`, `docs/architecture/physics-and-collision.md`, `docs/architecture/animation2d.md`, commentaire de `BepuConversions`. Aucun test : texte seul.
+
 - [x] ✅ 5.5 Lecteurs restés sur une autre pose que `Position`. Commit : `fix(scene): align the wall, follow camera and gizmo camera on the drawn position`.
   - `SteeringWallComponent` prend `PhysicsWorldMatrix` (place dessinée, longueurs réglées) ; `Follow2dCameraComponent` suit `Position` ; les trois appels qui donnent au gizmo la position de la caméra avec sa matrice de vue (`EditorViewportGizmoController`, deux, et `TransformGizmoComponent`) donnent l'oeil, `WorldMatrixNoScale.Translation`, `EyePosition` étant `internal` à `CasaEngine`.
   - Rouge avant le correctif : 5 échecs (mur, suivi, les trois appels du gizmo). Vert après : dossiers `AI`, `Editor`, `Scene`, `Application`, 3755/3755. Un premier passage a eu un échec unique, voir « Points ouverts ».

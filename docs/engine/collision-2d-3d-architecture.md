@@ -98,7 +98,7 @@ A world names its policy: `World.SpacePolicyName` (key `space_policy`, empty = p
 
 ### Logical pose and render pose
 
-Physics bodies read the logical pose of the entity (`WorldMatrixNoScale`), never a projected render pose. Under a non-identity policy, pure visuals attach under a
+Physics bodies read the logical pose of the entity (the rotation of `WorldMatrixNoScale`, at `Position`, [ADR-0432](../decisions/0432-world-pose-follows-the-matrices.md)), never a projected render pose. Under a non-identity policy, pure visuals attach under a
 [RenderProjectionComponent](../../CasaEngine/Framework/Scene/Entities/Components/RenderProjectionComponent.cs)
 which places itself every frame at `DeriveRenderPosition` of the logical position of the entity root (translation only, inert under an identity policy). Constraints:
 
@@ -114,13 +114,13 @@ Demo: `TopDownElevationDemo` (`CasaEngine.Demos/Demos/TopDownElevationDemo.cs`, 
 
 ### Sprite volumes
 
-[SpriteCollisionHelper](../../CasaEngine/Framework/Scene/Entities/Components/SpriteCollisionHelper.cs) creates the bodies of the `Collision2d` volumes: shape lowered by the world policy, ghost created on the profile of the volume. `UpdateBodyTransformation` places the volume from the authored top-left corner; it handles rectangle and circle (the circle is placed by its radius) and throws `NotSupportedException` for any other type. `StaticSpriteComponent` carries its `Collision2d` volumes. Tiles (`TileMapComponent`) create one static body per tile, each backed by a `TileCollisionManager` (`ICollideableComponent`); the tile `TileCollisionType` and its key `collision_type` are a concept distinct from profiles.
+[SpriteCollisionHelper](../../CasaEngine/Framework/Scene/Entities/Components/SpriteCollisionHelper.cs) creates the bodies of the `Collision2d` volumes: shape lowered by the world policy, ghost created on the profile of the volume. `UpdateBodyTransformation` places the volume from the authored top-left corner; it handles rectangle and circle (the circle is placed by its radius) and throws `NotSupportedException` for any other type. Under a spatial parent, the centre of a volume follows the matrix the sprite is drawn with and the body takes its rotation, without scale ([ADR-0432](../decisions/0432-world-pose-follows-the-matrices.md)). `StaticSpriteComponent` carries its `Collision2d` volumes. Tiles (`TileMapComponent`) create one static body per tile, each backed by a `TileCollisionManager` (`ICollideableComponent`); the tile `TileCollisionType` and its key `collision_type` are a concept distinct from profiles.
 
 ### Animated fixtures
 
 An animation 2D asset carries an optional `collision_keyframes` list (sorted at load, `Animation2dData`) of `ColliderFixture` sets with the same schema as above, with `time_seconds`. It enters `GetDurationSeconds`, is copied into the composition snapshot and is sampled as a `Step` by `Animation2dCompositionSampler` (`CurrentCollisionKeyframeIndex`, `-1` before the first keyframe, updated in `Update`, `Seek` and on loop).
 
-`AnimatedSpriteComponent` (opt-in `CreatePhysicsForEachFrame`, `true` by default) creates the bodies of a set the first time it is active (one ghost per resolved profile, a fixture without a profile being a `Trigger`), keeps them in a cache by (sampler, keyframe index) and only removes and adds them again when the keyframe changes, without allocation in the steady state. The bodies are placed on `Owner.RootComponent.WorldMatrixNoScale`. A disabled owner has no active body; disabling and `Detach` destroy the cached bodies.
+`AnimatedSpriteComponent` (opt-in `CreatePhysicsForEachFrame`, `true` by default) creates the bodies of a set the first time it is active (one ghost per resolved profile, a fixture without a profile being a `Trigger`), keeps them in a cache by (sampler, keyframe index) and only removes and adds them again when the keyframe changes, without allocation in the steady state. The bodies are placed on the root component of the owner: the rotation of its `WorldMatrixNoScale`, at its `Position`, where it is drawn ([ADR-0432](../decisions/0432-world-pose-follows-the-matrices.md)). A disabled owner has no active body; disabling and `Detach` destroy the cached bodies.
 
 - Authoring rule: `Step` sampling returns nothing active before the first keyframe, including right after a loop; a volume alive from the start of the loop needs a keyframe at `t = 0`.
 - An animated sprite does not consume `SpriteData.CollisionShapes`: the timeline replaces them.

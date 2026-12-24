@@ -5,8 +5,8 @@ namespace CasaEngine.Framework.Physics.Bepu;
 
 /// <summary>
 /// <see cref="Matrix"/> (no-scale world matrix) &lt;-&gt; Bepu <see cref="RigidPose"/> conversions.
-/// The engine only ever passes scale-free matrices here (<c>WorldMatrixNoScale</c>), so this never
-/// needs <see cref="Matrix.Decompose"/>.
+/// Expects a matrix without scale (<c>PhysicsWorldMatrix</c>), so this never needs <see cref="Matrix.Decompose"/>. One caller
+/// still passes a scaled one: <c>SpriteCollisionHelper</c>, for a static sprite without a spatial parent.
 /// </summary>
 internal static class BepuConversions
 {

@@ -104,7 +104,7 @@ flowchart LR
 
 Steps: the loader builds `Animation2dData`; at registration the adapter copies it (parts, tracks, collision keyframes and fixtures cloned, events copied, duration computed once by `GetDurationSeconds`); the sampler reads only the copy. Edits made later to the `Animation2dData` do not reach an existing sampler, except that the `Shape3d` of a fixture is shared with the copy, not cloned (`ColliderFixture` copy constructor: `Shape = other.Shape`). The sprites are resolved at registration from the collector's ids and kept in `_spriteById`; a part whose sprite is not in that table is skipped by the draw (D3).
 
-Collision flow: `CurrentCollisionKeyframeIndex` (the last keyframe at or before the time) is compared with the active one; on a change the outgoing bodies are removed from the physics world and the incoming ones are fetched or built (`GetOrCreateCollisionBodies`), then added; every update refreshes their transform from the logical pose of the entity root (`WorldMatrixNoScale` of the root component).
+Collision flow: `CurrentCollisionKeyframeIndex` (the last keyframe at or before the time) is compared with the active one; on a change the outgoing bodies are removed from the physics world and the incoming ones are fetched or built (`GetOrCreateCollisionBodies`), then added; every update refreshes their transform from the logical pose of the entity root (the `PhysicsWorldMatrix` of the root component: the rotation of its `WorldMatrixNoScale` at its `Position`, [ADR-0432](../decisions/0432-world-pose-follows-the-matrices.md)).
 
 ## Memory and ownership
 
