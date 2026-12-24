@@ -122,9 +122,11 @@ public class StaticModelSubMeshComponent : PrimitiveComponent
         var max = new Vector3(float.MinValue);
         var world = WorldMatrixWithScale;
 
-        foreach (var v in ModelMesh.GetVertices())
+        // Index loop: a foreach over the read-only list would allocate its enumerator each time a moving mesh is indexed again.
+        var vertices = ModelMesh.GetVertices();
+        for (var index = 0; index < vertices.Count; index++)
         {
-            var p = Vector3.Transform(v.Position, world);
+            var p = Vector3.Transform(vertices[index].Position, world);
             min = Vector3.Min(min, p);
             max = Vector3.Max(max, p);
         }

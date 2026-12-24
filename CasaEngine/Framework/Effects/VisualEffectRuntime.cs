@@ -714,6 +714,10 @@ public sealed class VisualEffectRuntime
         var entity = new Entity { Name = $"Effect '{_label}' element {state.Index}", RootComponent = root };
         entity.IsEnabled = false;
         entity.IsVisible = false;
+
+        // The element is placed after its entity enters, then follows its anchor: with the static defaults of a static model, the
+        // spatial index would keep it where it entered and a view would not draw it elsewhere.
+        entity.ApplyExplicitPolicies(EntityPolicySet.DynamicDefault);
         state.Entity = entity;
         try
         {
