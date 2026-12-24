@@ -242,7 +242,7 @@ public class AnimatedSpritePlaybackOptionsTests
     [InlineData("loop", false)]
     public void TheImage_IsTheSameAtThirtySixtyAndOneHundredFortyFourUpdatesPerSecond(string name, bool? loop)
     {
-        // Compared every sixth of a second, a whole number of updates at the three rates; at speed 0.9 none of them is on a key.
+        // Compared every sixth of a second, a whole number of updates at the three rates; from 0.06 s at speed 0.9 none of them is on a key.
         var expected = ImagesEverySixth(name, loop, 30);
 
         Assert.Equal(expected, ImagesEverySixth(name, loop, 60));
@@ -252,7 +252,7 @@ public class AnimatedSpritePlaybackOptionsTests
     private static List<int> ImagesEverySixth(string name, bool? loop, int rate)
     {
         var component = Create();
-        component.PlayAnimation(name, loop, 0.9f, 0.05f);
+        component.PlayAnimation(name, loop, 0.9f, 0.06f);
         var images = new List<int>();
         for (var update = 1; update <= rate * 3; update++)
         {

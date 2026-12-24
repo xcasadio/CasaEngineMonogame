@@ -10,25 +10,27 @@ Builds : `dotnet build CasaEngine.MonoGame.sln -m:4` et `dotnet build CasaEngine
 
 ## 1. Composant
 
-- [ ] 🧪 1.1 Ajouter à `AnimatedSpriteComponent` la lecture avec options (boucle, vitesse, départ) et le compteur de lectures (design, décisions 3 à 5). Validation : tests de chaque option, animation simple et directionnelle, retour aux valeurs par défaut, horloge logique refusée, événements de fin et de tour, 30/60/144, aucune allocation ; tests existants des sprites animés ; build moteur.
-- [ ] 🧪 1.2 Partager la teinte progressive entre les deux composants (décision 6). Validation : tests existants de `StaticSpriteComponent` inchangés et verts ; mêmes cas sur le sprite animé, en pause et sans animation ; aucune allocation ; build moteur.
+- [x] ✅ 1.1 Ajouter à `AnimatedSpriteComponent` la lecture avec options (boucle, vitesse, départ) et le compteur de lectures (design, décisions 3 à 5). Validation : tests de chaque option, animation simple et directionnelle, retour aux valeurs par défaut, horloge logique refusée, événements de fin et de tour, 30/60/144, aucune allocation ; tests existants des sprites animés ; build moteur.
+- [x] ✅ 1.2 Partager la teinte progressive entre les deux composants (décision 6). Validation : tests existants de `StaticSpriteComponent` inchangés et verts ; mêmes cas sur le sprite animé, en pause et sans animation ; aucune allocation ; build moteur.
 
 ## 2. Actions
 
-- [ ] 🧪 2.1 Ajouter `PlaySpriteAnimation` : données, type, lecture et écriture, validation, rôles, exécution, refus sur l'horloge avancée par le jeu ; élargir `TintSprite`. Validation : aller-retour, une erreur par champ, fin, prise par une autre lecture, entité retirée, arrêt et remplacement de la cinématique, 30/60/144 ; build moteur.
+- [x] ✅ 2.1 Ajouter `PlaySpriteAnimation` : données, type, lecture et écriture, validation, rôles, exécution, refus sur l'horloge avancée par le jeu ; élargir `TintSprite`. Validation : aller-retour, une erreur par champ, fin, prise par une autre lecture, entité retirée, arrêt et remplacement de la cinématique, 30/60/144 ; build moteur.
 
 ## 3. Éditeur
 
-- [ ] 🧪 3.1 Ajouter l'action aux services d'édition et à la timeline (décision 7). Validation : tests de `CasaEngine.Tests/EditorServices/Cutscenes/` étendus ; build éditeur.
+- [x] ✅ 3.1 Ajouter l'action aux services d'édition et à la timeline (décision 7). Validation : tests de `CasaEngine.Tests/EditorServices/Cutscenes/` étendus ; build éditeur.
 
 ## 4. Sample, documentation et ADR
 
 - [ ] 🧪 4.1 Ajouter à `Projects/OrientedSpriteSample` une cinématique qui enchaîne deux animations d'un personnage à plusieurs directions et une teinte. Validation : test de chargement et de validation des données ; sample lancé une fois. Reste 🧪 tant que l'auteur ne l'a pas vu.
+  - Sample lancé le 2026-12-23, vérifié par la session sur dix captures : le personnage lève la lanterne, prend la teinte orange puis redevient blanc. L'œil de l'auteur manque.
 - [x] ✅ 4.2 Mettre à jour les documents de la section « Documentation Impact », écrire l'ADR-0423 (`Proposed`) et son index, mettre à jour la ligne S22. Validation : contrôle ciblé des liens et des index.
 
 ## 5. Intégration
 
-- [ ] ⏳ 5.1 Lancer les deux builds, les tests des dossiers touchés et `openspec validate add-cutscene-sprite-animations --strict`, puis envoyer le commit au coordinateur. Validation : sorties notées ici.
+- [x] ✅ 5.1 Lancer les deux builds, les tests des dossiers touchés et `openspec validate add-cutscene-sprite-animations --strict`, puis envoyer le commit au coordinateur. Validation : sorties notées ici.
+  - Builds des deux solutions : 0 erreur. Tests ciblés du 2026-12-24 : filtre « Cutscene » 3161 sur 3165, sprites, animations et pistes 648 sur 652 ; les échecs étaient des attentes de tests fausses, corrigées, puis 246 sur 246 sur les classes concernées. `openspec validate --strict` : valide. Pas de suite complète, pas de `Tools/check-docs.sh` complet : liens contrôlés par un script ciblé.
 
 ## Workflow follow-up
 

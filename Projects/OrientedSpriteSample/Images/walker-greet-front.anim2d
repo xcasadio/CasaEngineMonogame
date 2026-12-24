@@ -35,7 +35,7 @@
       "name": "Track 1",
       "target_part_id": "lantern",
       "property": "Position",
-      "interpolation": "Linear",
+      "interpolation": "Step",
       "position_keyframes": [
         {
           "time_seconds": 0.0,

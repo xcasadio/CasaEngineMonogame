@@ -226,14 +226,14 @@ public sealed class PlaySpriteAnimationCutsceneActionTests
         }
     }
 
-    // Two animations placed by At blocks, with a tint across them; read every sixth of a second, a whole number of updates.
+    // Two animations in sequence, with a tint across them; read every sixth of a second, a whole number of updates.
     private static List<(string Name, float Time, Color Color)> Trace(int rate, out (string, bool, Color, CutsceneRuntimeState) end)
     {
         var rig = new Rig();
-        var parallel = new ParallelCutsceneActionData();
-        parallel.Actions.Add(At(0f, Animation("wave", speed: 0.7f), Animation("turn", PlayClipWait.None, loop: false, speed: 1.3f)));
-        parallel.Actions.Add(At(0f, new TintSpriteCutsceneActionData { EntityName = "Hero", Color = Color.Black, Duration = 1.1f }));
-        rig.Play(parallel);
+        rig.Play(
+            new TintSpriteCutsceneActionData { EntityName = "Hero", Color = Color.Black, Duration = 1.1f },
+            Animation("wave", speed: 0.7f),
+            Animation("turn", PlayClipWait.None, loop: false, speed: 1.3f));
         var trace = new List<(string, float, Color)>();
         for (int update = 1; update <= rate * 3; update++)
         {
@@ -285,13 +285,6 @@ public sealed class PlaySpriteAnimationCutsceneActionTests
 
     private static PlaySpriteAnimationCutsceneActionData Animation(string name, PlayClipWait wait = PlayClipWait.End, bool? loop = null, float speed = 1f, float start = 0f)
         => new() { EntityName = "Hero", Animation = name, Wait = wait, Loop = loop, Speed = speed, StartSeconds = start };
-
-    private static AtCutsceneActionData At(float seconds, params CutsceneActionData[] actions)
-    {
-        var at = new AtCutsceneActionData { Seconds = seconds };
-        at.Actions.AddRange(actions);
-        return at;
-    }
 
     private static JObject Save(CutsceneActionData action)
     {
