@@ -156,6 +156,7 @@ public sealed class AnimationEventSurfaceSoundDataTests
     [InlineData("\"surfaces\": [ 3 ]", "'sound.surfaces[0]' must be an object")]
     [InlineData("\"surfaces\": [ { \"surface\": 4, \"sound_asset_id\": \"6f3c2a10-94b1-4d7e-8a55-1b2c3d4e5f61\" } ]", "'sound.surfaces[0].surface' must be a string")]
     [InlineData("\"surfaces\": [ { \"surface\": \"wood\", \"sound_asset_id\": \"not-a-guid\" } ]", "'sound.surfaces[0].sound_asset_id' is not a valid asset id")]
+    [InlineData("\"surfaces\": [ { \"surface\": \"wood\", \"sound_asset_id\": \"6f3c2a10-94b1-4d7e-8a55-1b2c3d4e5f61\", \"volume\": 0.5 } ]", "'sound.surfaces[0].volume' is not a key of a surface entry")]
     public void ClipSerializer_RefusesMalformedSurfaces_NamingClipEventAndKey(string surfacesJson, string expectedMessage)
     {
         var eventNode = JObject.Parse("{ \"sound\": { \"sound_asset_id\": \"6f3c2a10-94b1-4d7e-8a55-1b2c3d4e5f60\", " + surfacesJson + " } }");

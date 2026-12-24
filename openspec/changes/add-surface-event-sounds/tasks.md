@@ -84,7 +84,10 @@ Décidé le 2026-12-24 par le coordinateur (l'auteur absent l'a laissé autonome
 
   Résultat : `design.md` D6 dit « une fois par identifiant distinct » (règle d'`AnimationClipLoader`, gardée) ; le message de `SkinnedMesh` quand un `.sound` cité par `animation_events` ne se charge pas dit que les événements qui le citent ne jouent rien là où ils le joueraient (au lieu de « its events play no sound »). Test `AModelWhoseSurfaceSoundCannotBeLoaded_SaysThatOnlyThatSoundIsMissing` (`AnimationEventSurfaceSoundLoaderTests`). Builds des deux solutions sans erreur. Tests non lancés : depuis environ 01:00 les testhosts de la machine démarrent suspendus (un thread en Suspended, 0 s de CPU) ; consigne du coordinateur : aucun test cette nuit. L'échec avant le code n'a donc pas été constaté ; la tâche reste 🧪 jusqu'au passage de ces tests.
 
-- [ ] ⏳ 5.6 Lecteur : une clé inconnue dans une entrée de `surfaces` fait échouer la lecture (ADR-0418, « no other key ») ; test, documentation alignée.
+- [ ] 🧪 5.6 Lecteur : une clé inconnue dans une entrée de `surfaces` fait échouer la lecture (ADR-0418, « no other key ») ; test, documentation alignée.
+
+  Résultat : `AnimationEventAssetJsonSerializer` refuse une clé autre que `surface` et `sound_asset_id` dans une entrée de `surfaces` (`FormatException` qui nomme l'événement et la clé, puis le clip par le lecteur de clip). Cas ajouté à `ClipSerializer_RefusesMalformedSurfaces_NamingClipEventAndKey`. `docs/engine/skinned-mesh-animation.md` revient à « no other key » et cite ce refus. Builds des deux solutions sans erreur. Tests non lancés : depuis environ 01:00 les testhosts de la machine démarrent suspendus (un thread en Suspended, 0 s de CPU) ; consigne du coordinateur : aucun test cette nuit. L'échec avant le code n'a donc pas été constaté ; la tâche reste 🧪 jusqu'au passage de ces tests.
+
 
 ## Points ouverts
 
