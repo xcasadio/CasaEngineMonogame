@@ -476,6 +476,7 @@ On a step clock the particles follow exact laws (`ParticleRuntimeInstance.Step`,
 
 - an emitter of rate `r`, born at step 0, spawns at step `k` `floor((k+1)·r/c) − floor(k·r/c)` particles while `k < duration·c`; the start delay of the emitter counts in whole steps;
 - a burst at emitter time `t` leaves at step `round(t·c)` (the burst at 0 at step 0, as soon as the element is activated);
+- a particle is drawn at the age 0, with its curves at 0, for the whole step of its birth: one that grows from 0 or fades in shows nothing at that step ([ADR-0460](../decisions/0460-a-particle-is-born-with-its-curves.md));
 - a particle of life `L` dies at the step `round(L·c)` of its age, after at least one step;
 - the frame of a flipbook is `floor(age·fps/c)` (1e-9 tolerance); the simulation speed of the component is not read.
 

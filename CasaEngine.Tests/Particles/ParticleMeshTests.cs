@@ -250,6 +250,32 @@ public sealed class ParticleMeshTests
         });
     }
 
+    // ADR-0460: the size a model is born with is that of its curve, in the packet and in the box.
+    [GpuFact]
+    public void AModelIsBornWithTheSizeOfItsCurve()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            var assets = new AssetContentManager();
+            assets.Initialize(GpuDeviceHost.Instance.GraphicsDevice);
+            var model = CreateModel(null);
+            ConfigureCatalog(assets, new ModelLoader(model));
+            var asset = CreateParticleAsset();
+            var definition = asset.Emitters[0];
+            definition.Initial.Size = Vector2Range.Constant(new Vector2(4f));
+            definition.Simulation.SizeOverLifetime = FloatCurve.Constant(0.5f);
+            var runtime = new ParticleRuntimeInstance(asset);
+            using var resources = new ParticleMeshResources(definition, assets);
+            runtime.Emitters[0].MeshResources = resources;
+            Assert.Equal(1, runtime.Emit(1));
+            var packets = new List<ParticleRenderPacket>();
+            ParticleRenderPacketExtractor.Extract(runtime, Vector3.Up, Color.White, packets);
+            Assert.Equal(2f, Assert.Single(packets).Size.X);
+            AssertVector((resources.ModelBounds.Max - resources.ModelBounds.Min) * 2f, runtime.Bounds.Max - runtime.Bounds.Min);
+            DisposeGeometry(model);
+        });
+    }
+
     // ADR-0378: the models kept from a step are measured where the root carries them, even without a volume.
     private static void AssertKeptBoundsAreTheLivingOnes(ParticleRuntimeInstance runtime)
     {
