@@ -16,7 +16,7 @@
   asset, none by default (D9); the distance models of the OpenAL 1.1 specification, cited, no code reused (D10); Doppler
   off by default (D11); game parameters drive volume and pitch first (D12); `SoundEmitterComponent` becomes a scene
   component, loading the old form tolerantly (D13).
-- `SceneComponent.Position` and `Orientation` add positions and quaternions without composing parent rotations;
+- `SceneComponent.Position` and `Orientation` add positions and quaternions without composing parent rotations (`Orientation` composes since ADR-0430);
   `WorldMatrixNoScale` composes them. The OpenAL 1.1 specification
   (https://www.openal.org/documentation/openal-1.1-specification.pdf) defines distance models (§3.4) and Doppler
   (§3.5.2) but no panning law and no distance unit.

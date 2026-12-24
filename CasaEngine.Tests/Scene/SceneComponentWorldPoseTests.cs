@@ -1,3 +1,4 @@
+using CasaEngine.Framework.Application.Components.DebugTools;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
@@ -116,6 +117,98 @@ public class SceneComponentWorldPoseTests
         Assert.Equal(component.LocalTransform.LocalMatrixNoScale, component.WorldMatrixNoScale);
         Assert.Equal(component.LocalTransform.LocalMatrixWithScale, component.WorldMatrixNoParentScale);
     }
+
+    public enum ParentKind { Component, Entity }
+
+    // A leaf under a turned parent, either a parent component or the root of a parent entity.
+    private static (SceneComponent Parent, T Child) CreateTurnedPair<T>(ParentKind kind, Quaternion parentRotation, Quaternion childRotation)
+        where T : SceneComponent, new()
+    {
+        var parent = new TransformComponent { LocalOrientation = parentRotation };
+        var child = new T { LocalOrientation = childRotation };
+        var parentEntity = new Entity { RootComponent = parent };
+        if (kind == ParentKind.Component)
+        {
+            parent.AddChildComponent(child);
+        }
+        else
+        {
+            parentEntity.AddChild(new Entity { RootComponent = child });
+        }
+
+        return (parent, child);
+    }
+
+    private static readonly Quaternion AroundX = Quaternion.CreateFromAxisAngle(Vector3.UnitX, 0.7f);
+    private static readonly Quaternion AroundY = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathHelper.PiOver2);
+
+    [Theory]
+    [InlineData(ParentKind.Component)]
+    [InlineData(ParentKind.Entity)]
+    public void TheOrientationOfATurnedChildOfAParentThatIsNotTurned_IsItsOwn(ParentKind kind)
+    {
+        var (_, child) = CreateTurnedPair<TransformComponent>(kind, Quaternion.Identity, AroundY);
+
+        AssertSameRotation(AroundY, child.Orientation);
+    }
+
+    [Theory]
+    [InlineData(ParentKind.Component)]
+    [InlineData(ParentKind.Entity)]
+    public void TheOrientation_IsTheRotationOfTheWorldMatrix(ParentKind kind)
+    {
+        var (_, child) = CreateTurnedPair<TransformComponent>(kind, AroundX, AroundY);
+        var world = child.WorldMatrixNoScale;
+
+        var orientation = child.Orientation;
+
+        Assert.Equal(1f, orientation.Length(), 3);
+        AssertClose(world, Matrix.CreateFromQuaternion(orientation));
+        AssertClose(world.Forward, child.Forward);
+        AssertClose(world.Up, child.Up);
+    }
+
+    [Theory]
+    [InlineData(ParentKind.Component)]
+    [InlineData(ParentKind.Entity)]
+    public void AnOrientationThatIsWritten_IsReadBack(ParentKind kind)
+    {
+        var (_, child) = CreateTurnedPair<TransformComponent>(kind, AroundX, AroundY);
+        var written = Quaternion.CreateFromYawPitchRoll(0.3f, -0.4f, 1.1f);
+
+        child.Orientation = written;
+
+        AssertSameRotation(written, child.Orientation);
+        Assert.Equal(1f, child.LocalOrientation.Length(), 3);
+        AssertClose(Matrix.CreateFromQuaternion(written), child.WorldMatrixNoScale);
+    }
+
+    [Fact]
+    public void TheDirectionOfASpotLightUnderATurnedParent_IsTheForwardOfItsWorldMatrix()
+    {
+        var (_, light) = CreateTurnedPair<LightComponent>(ParentKind.Entity, AroundX, AroundY);
+        light.Type = LightType.Spot;
+
+        AssertClose(light.WorldMatrixNoScale.Forward, light.Direction);
+    }
+
+    [Theory]
+    [InlineData(ParentKind.Component)]
+    [InlineData(ParentKind.Entity)]
+    public void RestoringWhatTheGizmoCaptured_LeavesTheLocalRotation(ParentKind kind)
+    {
+        var (_, child) = CreateTurnedPair<TransformComponent>(kind, AroundX, AroundY);
+        var adapter = new GizmoTransformableAdapter(child);
+        var captured = adapter.Orientation;
+
+        adapter.Orientation = captured;
+
+        AssertSameRotation(AroundY, child.LocalOrientation);
+        AssertClose(Matrix.CreateFromQuaternion(AroundY) * Matrix.CreateFromQuaternion(AroundX), Matrix.CreateFromQuaternion(captured));
+    }
+
+    private static void AssertSameRotation(Quaternion expected, Quaternion actual)
+        => AssertClose(Matrix.CreateFromQuaternion(expected), Matrix.CreateFromQuaternion(actual));
 
     private static void AssertClose(Vector3 expected, Vector3 actual)
         => Assert.True(Vector3.Distance(expected, actual) < 1e-3f, $"Expected {expected}, got {actual}.");

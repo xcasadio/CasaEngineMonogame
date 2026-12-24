@@ -11,7 +11,7 @@ A `StaticSpriteComponent` is drawn with the world transform of its component: po
 ## What a sprite follows
 
 - Its own transform: `coordinates` (or `local_transform`) in the data, `LocalPosition`, `LocalOrientation` and `LocalScale` in code.
-- The component it is a child of (`children_component` in the data, `AddChildComponent` in code), then the root component of the parent entity of its entity.
+- The component it is a child of (`children_component` in the data, `AddChildComponent` in code), else the root component of the parent entity of its entity.
 - The quad of the sprite is sized by its source rectangle and placed by its origin, in the local xy plane, facing the local +z.
 
 ## Attaching a picture to a camera

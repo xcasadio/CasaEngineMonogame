@@ -9,7 +9,7 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 /// <remarks>
 /// The pose comes from <see cref="SceneComponent.WorldMatrixNoScale"/>, which composes the parent rotations, and never from
 /// <see cref="SceneComponent.Position"/>, <see cref="SceneComponent.Orientation"/>, <see cref="SceneComponent.Forward"/> or
-/// <see cref="SceneComponent.Up"/>, which add the parent values without composing them (wrong under a rotated parent).
+/// <see cref="SceneComponent.Up"/>: <c>Position</c> adds the parent positions without composing them (wrong under a rotated parent).
 /// A component placed at entity level has no parent, so it keeps its own matrix, like the gizmo of the editor.
 /// </remarks>
 internal static class AudioScenePose

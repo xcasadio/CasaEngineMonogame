@@ -144,25 +144,12 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
                 return Quaternion.CreateFromRotationMatrix(ComposeWorldMatrixNoScale(presented));
             }
 
-            var orientation = LocalOrientation;
-
-            if (SpatialParent is { } parent)
-            {
-                orientation += parent.Orientation;
-            }
-
-            return orientation;
+            // Same order as the matrices: a product of quaternions applies its right operand first.
+            return SpatialParent is { } parent ? parent.Orientation * LocalOrientation : LocalOrientation;
         }
         set
         {
-            var orientation = Quaternion.Identity;
-
-            if (SpatialParent is { } parent)
-            {
-                orientation *= Quaternion.Inverse(parent.Orientation);
-            }
-
-            LocalOrientation = value * orientation;
+            LocalOrientation = SpatialParent is { } parent ? Quaternion.Inverse(parent.Orientation) * value : value;
         }
     }
 

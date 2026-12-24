@@ -78,7 +78,7 @@ Known limit: a saved entity loses its child entities and its enabled flag (revie
 
 Guides: [world-and-entities.md](world-and-entities.md) (component kinds and transforms), [entity-component-lifecycle.md](entity-component-lifecycle.md) (callbacks and their order), [component-persistence.md](component-persistence.md) (how a component is read from a file).
 
-Known limit: the world properties `Position`, `Orientation` and `Scale` of a scene component are exact only for a root component of a root entity, or under a parent with no rotation and unit scale (review defects D1 to D3 of [the review](../audits/retrodoc-review-world-and-entities.md)).
+Known limit: the world properties `Position` and `Scale` of a scene component are exact only for a root component of a root entity, or under a parent with no rotation and unit scale (review defect D2 of [the review](../audits/retrodoc-review-world-and-entities.md)).
 
 ## Asset
 

@@ -23,4 +23,4 @@ The place and size of the **physics bodies** under a scaled parent are open: the
 
 - Worlds that compensated for the old composition in their data or scripts render differently; they are not converted.
 - Under a rotated parent with a non-uniform scale, no three-axis `Scale` is exact; the matrix is.
-- The implementation is in three steps: the single parent, then the orientation, then the position. Until the third is done, `Position` still adds positions.
+- The implementation is in three steps: the single parent, then the orientation, then the position. The first two are done; until the third is, `Position` still adds positions.
