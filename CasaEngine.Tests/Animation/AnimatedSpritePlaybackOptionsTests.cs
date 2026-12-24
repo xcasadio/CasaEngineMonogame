@@ -276,7 +276,7 @@ public class AnimatedSpritePlaybackOptionsTests
             component.Update(1f / 60f);
         }
 
-        var before = GC.GetAllocatedBytesForCurrentThread();
+        var before = AllocationWindow.Start();
         for (var update = 0; update < 1000; update++)
         {
             component.Update(1f / 60f);

@@ -75,7 +75,7 @@ public class AnimatedSpriteTintTests
         component.StartTint(Color.Black, 1000f);
         component.Update(0.01f);
 
-        var before = GC.GetAllocatedBytesForCurrentThread();
+        var before = AllocationWindow.Start();
         for (var update = 0; update < 1000; update++)
         {
             component.Update(0.01f);

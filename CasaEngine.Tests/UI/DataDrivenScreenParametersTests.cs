@@ -289,7 +289,7 @@ public sealed partial class DataDrivenScreenParametersTests : IDisposable
         var parameters = ScreenParameters.Read(Load(Envelope(PlayerParameter)), null);
         parameters.TextOf("", choice);
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         for (int i = 0; i < 100; i++)
         {
             parameters.TextOf("", choice);
