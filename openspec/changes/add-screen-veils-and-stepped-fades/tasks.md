@@ -18,7 +18,7 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 
 ## 4. Démo et documentation
 
-- [ ] ⏳ 4.1 Ajouter un éclair à `CutsceneManualClockDemo` et la démo « Screen veils », compléter la documentation de `proposal.md` (règle de choix, pas d'avance et `from` de `FadeScreen`, éclair en deux fondus, voile qui reste sur sa cible), et noter T5.1 faite dans `docs/tasks/cutscene-seconds-tasks.md`. Validation : démos lancées, captures par le jeu lui-même, contrôle de la documentation vert ; 🧪 jusqu'à la recette de l'auteur. Commit : `docs(rendering): document and demonstrate screen veils`
+- [ ] 🧪 4.1 Ajouter un éclair à `CutsceneManualClockDemo` et la démo « Screen veils », compléter la documentation de `proposal.md` (règle de choix, pas d'avance et `from` de `FadeScreen`, éclair en deux fondus, voile qui reste sur sa cible), et noter T5.1 faite dans `docs/tasks/cutscene-seconds-tasks.md`. Validation : démos lancées, captures par le jeu lui-même, contrôle de la documentation vert ; 🧪 jusqu'à la recette de l'auteur. Commit : `docs(rendering): document and demonstrate screen veils`
 
 ## Workflow follow-up
 

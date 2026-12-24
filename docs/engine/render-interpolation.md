@@ -164,6 +164,9 @@ its own track time rather than repeating the latest logic position.
 - Render groups: the tint of a group that belongs to a director with a render clock (`TintGroup`, `group_tint`) is drawn by step,
   with the bodies of the same step ([ADR-0404](../decisions/0404-render-groups-carry-a-tint.md),
   [render-groups.md](render-groups.md)).
+- Screen veils: the `screen_veil` elements of an effect on a director with a render clock are drawn by step in the same way
+  ([ADR-0398](../decisions/0398-screen-fades-step-on-a-game-driven-clock-and-veils-are-independent.md)). A `FadeScreen` is not: it
+  is drawn as posed, one step ahead of the interpolated bodies.
 - Character motion: commit in `CharacterMotionSystem.AfterStep` with `CurrentStepLateSeconds`, so that steps run late in
   an update are dated at their own time ([walk-mesh.md](walk-mesh.md)); `CharacterControllerComponent.Teleport` resets the
   interpolation of its entity.

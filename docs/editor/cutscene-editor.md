@@ -407,6 +407,7 @@ A `FadeScreen` darkens, lightens or tints the image of the preview, at the insta
 - **Nothing is drawn** when the effect is inactive or when its alpha is 2 or less, as the sprite shader of the engine discards those texels.
 - **Same effect, same instance.** The screen effect of the preview is one object for the whole life of the document; the start of a play, `Stop`, `Restart` and a change of preview world put it back in its first state (black, alpha 255, default blend, inactive), so a fade of a previous play never shows in the next one.
 - **Status line.** It keeps the text mention (`Screen fade in progress.` or `Screen overlay rgba(r,g,b,a).`), which says what the image shows even when the veil is faint. An overlay that does not cover the whole view also gives how it is cut and its coverage: `Screen overlay rgba(0,0,0,255) through a mask, coverage 0.5.`, `… wiped from Top, coverage 0.25.`, and `… through a mask, coverage 0: nothing is covered.` once a mask has fully revealed the view.
+- **Veils of effects.** The `screen_veil` elements of the effects a `PlayEffect` plays are drawn too, over or under the fade by their order ([screen-effects.md](../engine/screen-effects.md#203-independent-veils-screenveil)).
 - An `OpenScreen` does not open a screen in the preview, so the order between the veil and a screen does not arise.
 
 #### Simulated input

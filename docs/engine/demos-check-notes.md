@@ -611,6 +611,19 @@ character in front is not under the root. Space restarts the cutscene.
   the character in front never change; the PBR sphere keeps a highlight, coloured by the tint as far as the sphere is metallic; at 5 s the amount turns back without a jump; the
   picture at the end is the one of the start.
 
+## Screen veils
+
+Launch it with `CASAENGINE_START_DEMO="Screen veils"`, from `CasaEngine.Demos/`. One effect of 6 s with three `screen_veil`
+elements ([visual-effects.md](visual-effects.md#screen-veil), ADR-0398) plays over a ground, a pillar, a character and a light
+panel of the interface. Space restarts the effect.
+
+- The night (alpha) comes from 0 to 1 s, is held at 0.65 until 5 s and leaves at 6 s. Three additive flashes start at 2, 2.3 and
+  2.6 s, one order above it. A red veil above the interface comes at 3.5 s and leaves at 4.5 s.
+- `CASAENGINE_SCREEN_VEILS_DEMO_TIME` (seconds, invariant culture) steps the effect to that time once and stays there, for a
+  capture with `CASAENGINE_CAPTURE_SCREENSHOT_PATH` and `CASAENGINE_CAPTURE_SCREENSHOT_DELAY_MS`.
+- Check: the night does not move during the flashes; the panel keeps its colours during both and turns red with the scene at
+  3.8 s; the picture after 6 s is the one of the start. The text at the top left is drawn by the demo over everything.
+
 ## World-attached UI demo
 
 Launch it with `CASAENGINE_START_DEMO="World-attached UI demo"`, from `CasaEngine.Demos/`. Two views side by side show the same
