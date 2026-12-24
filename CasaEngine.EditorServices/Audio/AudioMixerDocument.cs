@@ -81,7 +81,14 @@ public sealed class AudioMixerDocument
 
     public AudioMixerAsset Asset { get; }
 
-    public string RelativePath { get; }
+    public string RelativePath { get; private set; }
+
+    /// <summary>Changes where <see cref="TrySave"/> writes, when the asset file of the open document was moved.</summary>
+    public void MoveTo(string relativePath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(relativePath);
+        RelativePath = relativePath;
+    }
 
     /// <summary>True while the document drives the live mixer.</summary>
     public bool IsLive => _applier != null;

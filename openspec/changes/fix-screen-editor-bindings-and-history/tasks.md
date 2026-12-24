@@ -22,13 +22,19 @@ Ajoutées avec l'accord de l'auteur le 2026-12-23, après la fusion de `fix/edit
 
 - [ ] 🧪 4. Sprite restauré sous un nom libre. Commit : `fix(editor): save an open sprite to its current path after a restore`.
   - Fichiers : `OpenAssetFile.cs` (nouveau) ; les inspecteurs sprite, animation 2D, cutscene, entité, matériau, particule, son, texture, modèle statique et effet visuel (défaut partagé, quelques lignes chacun).
-  - Non corrigés (chemin gardé) : mixeur audio (`AudioMixerDocument.RelativePath` figé), écran d'UI (écrit le XAML chargé après sa question). Les éditeurs de tilemap et d'animation clip n'ont pas cette écriture.
+  - Non corrigés alors (chemin gardé) : mixeur audio (corrigé par la tâche 6), écran d'UI (écrit le XAML chargé ; il ne demande que si un autre contenu occupe ce chemin). Les éditeurs de tilemap et d'animation clip n'ont pas cette écriture.
   - Échec avant correctif (2026-12-24) : 3 tests de `SpriteAssetInspectorPanelTests` rouges. Après : 2193/2193 sur `CasaEngine.Tests.Editor.`, `*AssetInspectorPanel*` et `*DocumentPanel*`, hors `Graphics`. Les neuf autres panneaux n'ont pas de test propre à ce défaut.
   - 🧪 À la main : modifier un sprite, le supprimer, en créer un du même nom, annuler, Ctrl+S.
 - [ ] 🧪 5. Message « Project saved ». Commit : `fix(editor): log project saved only when everything was saved`.
   - Fichiers : `ModifiedDocuments.cs` (`DescribeProjectSave`), `GameEditor.cs` (`SaveCurrentProjectCore`). Le résultat de `SaveCurrentProject` et de `project.save` ne change pas.
   - Échec avant correctif (2026-12-24) : `DescribeProjectSave_WithADocumentLeftModified_…` rouge avec la fonction rendant l'ancien message. Après : 2547/2547 sur `Editor.`, `ScreenEditor.` et `UIScreen*`, hors `Graphics`.
   - 🧪 À la main : un `.xaml` en lecture seule, écran modifié, Ctrl+S : l'avertissement le nomme, sans « Project saved ».
+
+Ajoutées après la relecture du 2026-12-24 (acceptée avec réserves, aucun bloquant), fusion de `main` `b15bc3589` faite avant (`c1ba8e02b`). La phrase périmée de `docs/architecture/editor-shell.md` sur « Project saved » est corrigée dans `6f9630d2e`.
+
+- [x] ✅ 6. Mixeur audio. Commit : `fix(editor): save an open audio mixer to its current path`.
+  - Fichiers : `AudioMixerDocument.cs` (`MoveTo`, ajout public), `AudioMixerPanel.cs`, `AudioMixerPanelTests.cs` ; spec `editor-documents`, `content-browser.md`.
+  - Échec avant correctif (2026-12-24), suivi neutralisé dans le panneau : 3 tests sur 3 rouges (l'autre fichier écrasé, l'asset supprimé réécrit). Après : 1658/1658 sur `Editor.AudioMixer*` et `Audio`.
 
 ## Points ouverts
 
