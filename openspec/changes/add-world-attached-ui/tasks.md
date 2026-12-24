@@ -37,6 +37,30 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 - [ ] 🧪 5.1 Les deux builds complets ; la suite entière par `Tools/test-resources/run-test-groups.sh`, par groupes, sans autre `testhost` sur la machine ; `openspec validate --all` ; puis la vérification indépendante. Validation : sorties et verdict notés ici.
   - Résultat (2026-12-24), code au commit `30f8c4e33` : les deux solutions se construisent. Suite entière : 15904 tests réussis, 0 échec, 0 ignoré, en 36 groupes lancés un par un ; le groupe `Diagnostics` ne contient aucun test, et la liste complète des tests ne montre aucun groupe oublié. `openspec validate --all` : 15 réussis, 0 échec, avec des avertissements de longueur. Pic de 20 objets USER pour une limite de 2000. Mode de lancement : cette nuit-là, Windows laissait des `.exe` suspendus à leur création, dont `testhost.exe` ; l'hôte de test a donc tourné dans `dotnet` (`RunConfiguration.DotNetHostPath`). `run-test-groups.sh` ne prévoit pas ce mode et son chien de garde ne suit que `testhost.exe` : un lanceur hors dépôt a repris les mêmes groupes, la même exécution en série et le même chien de garde. D'autres sessions utilisaient la machine. Reste la vérification indépendante.
 
+## 6. Réserves de la vérification indépendante
+
+- [x] ✅ 6.1 R1 : une attache ajoutée par un autre programme, puis acceptée, ne doit plus disparaître à un enregistrement suivant.
+  - Résultat (2026-12-24) : `TrySaveDocument` donne au document les attaches de la version acceptée quand l'éditeur n'en a changé aucune ; les annulations d'ajout, de réglage, de renommage et de suppression ne touchent que leurs entrées (l'annulation restaurait la liste entière, et perdait aussi l'attache externe). 5 cas de test échouaient avant la correction ; `Controls` et `Editor.Inspector` verts.
+
+- [x] ✅ 6.2 R2 : un autre nœud ne peut pas prendre un nom porté par `world_attachments`.
+  - Résultat (2026-12-24) : l'inspecteur refuse le renommage avec sa raison ; le collage, la duplication et l'ajout (`UIScreenNodeNames`) comptent ces noms comme pris. L'annulation rend les anciens noms et ne passe pas par ce contrôle. 2 tests échouaient avant la correction.
+
+- [x] ✅ 6.3 R3 : tests pour les mutations survivantes de la vérification.
+  - Résultat (2026-12-24) : tests pour les mutations 1 (mise en page avant le placement), 11 (`keep` relâche l'entité perdue), 28 (seul `preview_point` changé), 34 (mesh passé à une autre entité) et 37 (une nouvelle attache oublie le dernier point). Chaque mutation, réappliquée, fait échouer son test. Sans test : 15 et 16 (`UIRoot.Draw`), car un `UIRoot` demande un `CasaEngineGame` et `Desktop.Draw` une carte graphique ; la démo montre la mutation 16.
+
+- [x] ✅ 6.4 R4 : couper puis coller garde l'attache.
+  - Résultat (2026-12-24) : la coupe garde les attaches retirées à côté du presse-papiers XAML, `PasteNodeCommand` les redonne sous les nouveaux noms. Commandes testées ; le câblage dans `GameEditor` (Ctrl+X, Ctrl+V) n'a pas de test automatisé.
+  - Essai du vérificateur (2026-12-24), accepté par le coordinateur : dans un vrai `GameEditor`, les méthodes du menu Edit coupent et collent avec l'attache. Le raccourci clavier et le clic de menu eux-mêmes n'ont pas été essayés ; ils appellent ces méthodes.
+
+- [x] ✅ 6.5 N1 (vérification des corrections) : jamais deux entrées du même élément, et l'éditeur répare un tel fichier.
+  - Résultat (2026-12-24) : le renommage, annulé ou rétabli, écarte l'entrée qui porte déjà le nom et la rend au pas inverse ; à l'ouverture et à la prise d'une version externe, la première entrée d'un élément est gardée, et l'enregistrement suivant la réécrit seule. 4 tests échouaient avant la correction.
+
+- [x] ✅ 6.6 N2 : une entrée sans nœud peut être rattachée depuis l'éditeur.
+  - Résultat (2026-12-24) : l'inspecteur ne refuse un nom de `world_attachments` que si un nœud le porte. Le champ valide à Entrée ou à la perte du focus, pas à chaque touche. 1 test échouait avant la correction.
+
+- [x] ✅ 6.7 N3 : l'aperçu est reconstruit dès la prise des attaches d'une version externe, même si l'écriture échoue ensuite.
+  - Résultat (2026-12-24) : la reconstruction précède les écritures. 1 test échouait avant la correction.
+
 ## Workflow follow-up
 
 - Recette de l'auteur : démo, aperçu et inspecteur. Recette du 2026-12-24 acceptée par le coordinateur sur captures, à revoir par l'auteur.

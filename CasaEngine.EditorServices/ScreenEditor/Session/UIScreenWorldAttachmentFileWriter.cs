@@ -28,6 +28,8 @@ public static class UIScreenWorldAttachmentFileWriter
         bool hasBom = envelope.AsSpan().StartsWith(Encoding.UTF8.Preamble);
         string text = Encoding.UTF8.GetString(envelope, hasBom ? Encoding.UTF8.Preamble.Length : 0, envelope.Length - (hasBom ? Encoding.UTF8.Preamble.Length : 0));
         var document = Read(text);
+        // The key is replaced below, so an element the file names twice does not keep it from being repaired.
+        RemoveRepeatedEntries(document);
         CheckFields(document);
 
         if (attachments.Count == 0)
@@ -47,6 +49,32 @@ public static class UIScreenWorldAttachmentFileWriter
 
         byte[] body = Encoding.UTF8.GetBytes(written);
         return hasBom ? [.. Encoding.UTF8.Preamble, .. body] : body;
+    }
+
+    /// <summary>
+    /// Removes from the <c>world_attachments</c> of <paramref name="envelope"/> the entries whose element an earlier one names:
+    /// the game refuses the screen, and the editor only shows the first. Returns whether there was one.
+    /// </summary>
+    public static bool RemoveRepeatedEntries(JObject envelope)
+    {
+        ArgumentNullException.ThrowIfNull(envelope);
+        if (envelope[UIScreenWorldAttachmentReader.FieldName] is not JArray entries)
+        {
+            return false;
+        }
+
+        var elements = new HashSet<string>(StringComparer.Ordinal);
+        bool removed = false;
+        for (int i = 0; i < entries.Count; i++)
+        {
+            if (entries[i] is JObject entry && entry["element"] is JValue { Value: string element } && !elements.Add(element))
+            {
+                entries.RemoveAt(i--);
+                removed = true;
+            }
+        }
+
+        return removed;
     }
 
     private static JObject Read(string text)
