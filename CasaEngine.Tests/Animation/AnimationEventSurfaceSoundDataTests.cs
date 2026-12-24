@@ -92,6 +92,30 @@ public sealed class AnimationEventSurfaceSoundDataTests
     }
 
     [Fact]
+    public void ModelSerializer_RewritesEventsWithASoundWithoutSurfaces_Identically()
+    {
+        var document = JObject.Parse("""
+            {
+              "id": "0c0e7d1e-3f39-4a37-9d38-2a3c9b9b0d21",
+              "name": "Hero",
+              "animation_events": {
+                "Walk": [
+                  { "time_seconds": 0.25, "event_name": "Footstep", "sound": { "sound_asset_id": "6f3c2a10-94b1-4d7e-8a55-1b2c3d4e5f60", "bone": "LeftFoot", "group": "feet" } }
+                ]
+              }
+            }
+            """);
+        var asset = new SkinnedMeshAsset();
+        asset.Load(document);
+
+        var rewritten = new JObject();
+        SkinnedMeshAssetJsonSerializer.Save(asset, rewritten);
+
+        Assert.True(JToken.DeepEquals(document["animation_events"], rewritten["animation_events"]), rewritten["animation_events"]!.ToString());
+        Assert.Empty(Assert.Single(Assert.Single(asset.AnimationEvents).Events).Sound.Surfaces);
+    }
+
+    [Fact]
     public void TheRuntimeSound_ComparesItsSurfacesEntryByEntry()
     {
         var sound = new AnimationEventSound(DefaultId, Group: "feet")
