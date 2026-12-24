@@ -1,13 +1,16 @@
 using CasaEngine.Framework.Rendering.Depth;
+using CasaEngine.Framework.Scene.Interpolation;
+using GameWorld = CasaEngine.Framework.Scene.World.World;
 
 namespace CasaEngine.Framework.Rendering.ScreenEffects;
 
 /// <summary>
 /// Engine-side screen fade/tint logic: a single colour overlay over the viewport, or over a band of it anchored to an edge
-/// (a wipe), with an optional ramp toward a target colour.
+/// (a wipe), with an optional ramp toward a target colour. Next to that main overlay, it holds any number of independent
+/// <see cref="ScreenVeil"/> (ADR-0398 D6), which none of the members of the overlay changes.
 /// </summary>
 /// <remarks>
-/// Deliberately free of any MonoGame type, including <c>Color</c> and <c>Game</c>: this is what
+/// The overlay is deliberately free of any MonoGame type, including <c>Color</c> and <c>Game</c>: this is what
 /// makes the ramp behaviour unit testable, exactly like <see cref="Audio.AudioService"/>.
 /// <see cref="Application.Components.ScreenEffectComponent"/> is the thin component that drives it
 /// from the game loop and submits the overlay quad.
@@ -34,6 +37,52 @@ public sealed class ScreenEffectService
     private double _fadeElapsed;
     private float _coverageFrom = 1f;
     private float _coverageTo = 1f;
+    private readonly List<ScreenVeil> _veils = [];
+
+    /// <summary>The independent veils, in the order they were added.</summary>
+    public IReadOnlyList<ScreenVeil> Veils => _veils;
+
+    /// <summary>
+    /// Adds a veil over the views of <paramref name="world"/>, until <see cref="RemoveVeil"/> or until the world is cleared. It has
+    /// no opacity yet, so it draws nothing before its values are set. The main overlay does not change.
+    /// </summary>
+    /// <param name="world">The world whose views the veil covers.</param>
+    /// <param name="renderClock">
+    /// The clock of the logic that sets the veil, when its entities are drawn interpolated (ADR-0350): the veil of a step is then
+    /// drawn with the poses of that step. Null to draw the veil as soon as it is set.
+    /// </param>
+    /// <exception cref="ArgumentNullException"><paramref name="world"/> is null.</exception>
+    public ScreenVeil AddVeil(GameWorld world, RenderInterpolationClock renderClock = null)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        var veil = new ScreenVeil(world, renderClock);
+        _veils.Add(veil);
+        return veil;
+    }
+
+    /// <summary>Removes a veil at once. False, without effect, for null and for a veil this service does not hold any more.</summary>
+    public bool RemoveVeil(ScreenVeil veil)
+    {
+        if (veil == null || !_veils.Remove(veil))
+        {
+            return false;
+        }
+
+        veil.Release();
+        return true;
+    }
+
+    /// <summary>Removes the veils of <paramref name="world"/>, which is being cleared.</summary>
+    internal void RemoveVeilsOf(GameWorld world)
+    {
+        for (int index = _veils.Count - 1; index >= 0; index--)
+        {
+            if (ReferenceEquals(_veils[index].World, world))
+            {
+                RemoveVeil(_veils[index]);
+            }
+        }
+    }
 
     /// <summary>False when no overlay should be submitted this frame.</summary>
     public bool Active { get; private set; }
