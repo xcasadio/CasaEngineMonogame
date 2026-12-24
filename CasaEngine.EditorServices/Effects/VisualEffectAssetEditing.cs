@@ -2,6 +2,7 @@
 
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Effects;
+using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Models;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
@@ -214,6 +215,76 @@ public static class VisualEffectAssetEditing
         var trial = new VisualEffectMeshMorph { Clip = morph.Clip, Speed = morph.Speed, Loop = morph.Loop, StartSeconds = morph.StartSeconds };
         change(trial);
         return TryReplace(asset, index, () => mesh.Morph = trial, () => mesh.Morph = morph, out error);
+    }
+
+    /// <summary>
+    /// Sets how the mesh at <paramref name="index"/> faces the camera (ADR-0412), or refuses a value the format refuses with its anchor:
+    /// the element is left as it was and <paramref name="error"/> gives the reason.
+    /// </summary>
+    public static bool TrySetMeshFacing(VisualEffectAsset asset, int index, CameraFacingMode facing, out string error)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+
+        if (index < 0 || index >= asset.Elements.Count || asset.Elements[index] is not VisualEffectMeshElement mesh)
+        {
+            error = "There is no mesh element at this place.";
+            return false;
+        }
+
+        CameraFacingMode previous = mesh.Facing;
+        return TryReplace(asset, index, () => mesh.Facing = facing, () => mesh.Facing = previous, out error);
+    }
+
+    /// <summary>The distance of a new camera anchor, in metres.</summary>
+    public const float DefaultCameraAnchorDistance = 5f;
+
+    /// <summary>
+    /// Puts <paramref name="anchor"/>, the one of <paramref name="element"/>, in the frame of the camera of each view (ADR-0412). What the format
+    /// refuses with this source goes back to its default: the rotation and the axes of a bone, the projection to a height, a
+    /// source read once, and the facing of the mesh.
+    /// </summary>
+    public static void SetCameraAnchor(VisualEffectElement element, EffectAnchorData anchor)
+    {
+        ArgumentNullException.ThrowIfNull(element);
+        ArgumentNullException.ThrowIfNull(anchor);
+
+        anchor.Position = null;
+        anchor.Target = null;
+        anchor.Targets.Clear();
+        anchor.ChildPath = null;
+        anchor.Bone = null;
+        anchor.BoneWalk = null;
+        anchor.BonePoseSample = EffectBonePoseSample.CurrentLogicalPose;
+        anchor.Axes = EffectAnchorAxes.Bone;
+        anchor.InheritBoneRotation = false;
+        anchor.OffsetInBoneSpace = false;
+        anchor.GroundHeight = null;
+        anchor.Follow = true;
+        anchor.Camera = new EffectCameraAnchorData { Distance = DefaultCameraAnchorDistance };
+        if (element is VisualEffectMeshElement mesh)
+        {
+            mesh.Facing = CameraFacingMode.None;
+        }
+    }
+
+    /// <summary>
+    /// Changes the camera anchor of the element at <paramref name="index"/> (ADR-0412), or refuses a value the format refuses: the anchor is
+    /// left as it was and <paramref name="error"/> gives the reason.
+    /// </summary>
+    public static bool TryEditCameraAnchor(VisualEffectAsset asset, int index, Action<EffectCameraAnchorData> change, out string error)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+        ArgumentNullException.ThrowIfNull(change);
+
+        if (index < 0 || index >= asset.Elements.Count || GetAnchor(asset.Elements[index]) is not { Camera: { } camera } anchor)
+        {
+            error = "There is no camera anchor at this place.";
+            return false;
+        }
+
+        var trial = new EffectCameraAnchorData { Distance = camera.Distance, Unit = camera.Unit };
+        change(trial);
+        return TryReplace(asset, index, () => anchor.Camera = trial, () => anchor.Camera = camera, out error);
     }
 
     // Makes a change that is kept only when it adds no problem to the element; otherwise it is put back.

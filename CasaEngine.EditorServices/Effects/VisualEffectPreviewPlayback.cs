@@ -4,6 +4,7 @@ using CasaEngine.EditorServices.Cutscenes;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Scene.Entities;
+using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
 using World = CasaEngine.Framework.Scene.World.World;
 
@@ -374,6 +375,14 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
         ReleaseClipDirector();
         _disposed = true;
     }
+
+    /// <summary>
+    /// True for the entity of an element anchored in the frame of the camera (ADR-0412): it has no place in the world, so the
+    /// viewport does not frame it.
+    /// </summary>
+    public static bool IsAnchoredToCamera(Entity entity)
+        => entity?.RootComponent is StaticModelComponent { EffectDraw.ViewPlacement.Camera: not null }
+            or ParticleSystemComponent { ViewPlacement.Camera: not null };
 
     /// <summary>
     /// The box of the living segments of a trail element whose entity is <paramref name="entity"/>, in world coordinates

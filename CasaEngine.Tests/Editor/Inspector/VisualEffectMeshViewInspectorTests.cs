@@ -9,6 +9,7 @@ using CasaEngine.Engine.Environment;
 using CasaEngine.Engine.Primitives.ThreeD;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Effects;
+using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Tests.Effects;
 using CasaEngine.Tests.UI;
@@ -22,7 +23,7 @@ namespace CasaEngine.Tests.Editor.Inspector;
 
 /// <summary>
 /// The version 12 settings of a mesh element in the Inspector of a <c>.vfx</c>: each one edited, undone and redone as one entry of
-/// the history, saved and opened again (ADR-0415, ADR-0414, ADR-0410).
+/// the history, saved and opened again (ADR-0415, ADR-0414, ADR-0410, ADR-0412).
 /// </summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class VisualEffectMeshViewInspectorTests : IDisposable
@@ -274,4 +275,110 @@ public sealed class VisualEffectMeshViewInspectorTests : IDisposable
 
     private static string[] ClipLabels(VisualEffectAssetInspectorPanel panel, string group)
         => ((ICutsceneChoiceSource)Row<CutsceneChoice>(panel, group + "/clip")).Choices.Select(choice => choice.Label).ToArray();
+
+    [Fact]
+    public void AFacing_IsEditedUndoneSavedAndOpenedAgain_AndRefusedWithAnInheritedRotation()
+    {
+        const string anchor = "elements/element0/anchor";
+        using (VisualEffectAssetInspectorPanel panel = Open())
+        {
+            Assert.True(Row<CameraFacingMode>(panel, Resources + "/facing").TrySetValue(CameraFacingMode.CameraYaw));
+            EditorHistoryService.Current.SetActiveContext(Context);
+            Assert.True(EditorHistoryService.Current.Undo());
+            Assert.Equal(CameraFacingMode.None, Mesh(panel).Facing);
+            Assert.True(EditorHistoryService.Current.Redo());
+            Assert.Equal(CameraFacingMode.CameraYaw, Mesh(panel).Facing);
+            Assert.True(panel.TrySaveLoadedAsset(out string error), error);
+
+            Assert.True(Row<CameraFacingMode>(panel, Resources + "/facing").TrySetValue(CameraFacingMode.None));
+            Assert.True(Row<VisualEffectAnchorSource>(panel, anchor + "/source").TrySetValue(VisualEffectAnchorSource.Target));
+            panel.FlushPendingRefresh();
+            Assert.True(Row<bool>(panel, anchor + "/inherit_bone_rotation").TrySetValue(true));
+            panel.FlushPendingRefresh();
+            Assert.False(Row<CameraFacingMode>(panel, Resources + "/facing").TrySetValue(CameraFacingMode.CameraPlane));
+            Assert.Equal(CameraFacingMode.None, Mesh(panel).Facing);
+        }
+
+        Assert.True(VisualEffectAssetInspectorPanel.TryLoadAsset(FilePath, out VisualEffectAsset reopened, out string loadError), loadError);
+        using VisualEffectAssetInspectorPanel again = Open(reopened);
+        Assert.Equal(CameraFacingMode.CameraYaw, Mesh(again).Facing);
+    }
+
+    [Fact]
+    public void TheCameraSource_IsOneEditThatClearsWhatDoesNotGoWithIt()
+    {
+        const string anchor = "elements/element0/anchor";
+        using (VisualEffectAssetInspectorPanel panel = Open())
+        {
+            Assert.True(Row<VisualEffectAnchorSource>(panel, anchor + "/source").TrySetValue(VisualEffectAnchorSource.Target));
+            panel.FlushPendingRefresh();
+            Assert.True(Row<bool>(panel, anchor + "/project_to_height").TrySetValue(true));
+            Assert.True(Row<bool>(panel, anchor + "/follow").TrySetValue(false));
+            Assert.True(Row<Vector3>(panel, anchor + "/offset").TrySetValue(Vector3.UnitY));
+            Assert.True(Row<CameraFacingMode>(panel, Resources + "/facing").TrySetValue(CameraFacingMode.CameraPlane));
+            Assert.False(InspectorAdoptionAssert.HasNode(panel.Inspector!, anchor + "/camera_distance"));
+
+            Assert.True(Row<VisualEffectAnchorSource>(panel, anchor + "/source").TrySetValue(VisualEffectAnchorSource.Camera));
+            panel.FlushPendingRefresh();
+            EffectAnchorData placed = Mesh(panel).Anchor;
+            Assert.Equal((5f, EffectCameraUnit.Meters), (placed.Camera.Distance, placed.Camera.Unit));
+            Assert.Equal((true, (float?)null, (string)null, Vector3.UnitY), (placed.Follow, placed.GroundHeight, placed.Target, placed.Offset));
+            Assert.Equal(CameraFacingMode.None, Mesh(panel).Facing);
+            Assert.False(InspectorAdoptionAssert.HasNode(panel.Inspector!, anchor + "/follow"));
+            Assert.False(InspectorAdoptionAssert.HasNode(panel.Inspector!, anchor + "/inherit_bone_rotation"));
+            Assert.False(Row<CameraFacingMode>(panel, Resources + "/facing").TrySetValue(CameraFacingMode.CameraPlane));
+
+            Assert.True(Row<float>(panel, anchor + "/camera_distance").TrySetValue(2.5f));
+            Assert.False(Row<float>(panel, anchor + "/camera_distance").TrySetValue(0f));
+            Assert.True(Row<EffectCameraUnit>(panel, anchor + "/camera_unit").TrySetValue(EffectCameraUnit.View));
+            Assert.Equal((2.5f, EffectCameraUnit.View), (Mesh(panel).Anchor.Camera.Distance, Mesh(panel).Anchor.Camera.Unit));
+
+            EditorHistoryService.Current.SetActiveContext(Context);
+            for (int undo = 0; undo < 3; undo++)
+            {
+                Assert.True(EditorHistoryService.Current.Undo());
+            }
+
+            // The change of source was one entry: everything it cleared is back.
+            Assert.Null(Mesh(panel).Anchor.Camera);
+            Assert.Equal(("$target", (float?)0f, false), (Mesh(panel).Anchor.Target, Mesh(panel).Anchor.GroundHeight, Mesh(panel).Anchor.Follow));
+            Assert.Equal(CameraFacingMode.CameraPlane, Mesh(panel).Facing);
+            for (int redo = 0; redo < 3; redo++)
+            {
+                Assert.True(EditorHistoryService.Current.Redo());
+            }
+
+            Assert.True(panel.TrySaveLoadedAsset(out string error), error);
+        }
+
+        Assert.True(VisualEffectAssetInspectorPanel.TryLoadAsset(FilePath, out VisualEffectAsset reopened, out string loadError), loadError);
+        using VisualEffectAssetInspectorPanel again = Open(reopened);
+        Assert.Equal((2.5f, EffectCameraUnit.View), (Mesh(again).Anchor.Camera.Distance, Mesh(again).Anchor.Camera.Unit));
+        Assert.Equal(VisualEffectAnchorSource.Camera, Row<VisualEffectAnchorSource>(again, anchor + "/source").GetValue());
+        Assert.True(Row<VisualEffectAnchorSource>(again, anchor + "/source").TrySetValue(VisualEffectAnchorSource.Position));
+        Assert.Null(Mesh(again).Anchor.Camera);
+    }
+
+    [Fact]
+    public void ACameraAnchorOfParticles_HasNoUnit_AndRefusesAVelocityFrame()
+    {
+        const string anchor = "elements/element0/anchor";
+        var asset = new VisualEffectAsset { Name = "view", DurationSeconds = 1.0, FileName = "view.vfx" };
+        asset.Elements.Add(new VisualEffectParticlesElement
+        {
+            ParticleAssetId = Guid.NewGuid(),
+            Anchor = new EffectAnchorData { Position = Vector3.Zero },
+            VelocityFrame = new EffectVelocityFrameData { Target = "$target" },
+        });
+        using VisualEffectAssetInspectorPanel panel = Open(asset);
+
+        Row<VisualEffectAnchorSource>(panel, anchor + "/source").TrySetValue(VisualEffectAnchorSource.Camera);
+        Assert.Null(((VisualEffectParticlesElement)panel.Asset!.Elements[0]).Anchor!.Camera);
+
+        ((VisualEffectParticlesElement)panel.Asset!.Elements[0]).VelocityFrame = null;
+        Row<VisualEffectAnchorSource>(panel, anchor + "/source").TrySetValue(VisualEffectAnchorSource.Camera);
+        panel.FlushPendingRefresh();
+        Assert.True(InspectorAdoptionAssert.HasNode(panel.Inspector!, anchor + "/camera_distance"));
+        Assert.False(InspectorAdoptionAssert.HasNode(panel.Inspector!, anchor + "/camera_unit"));
+    }
 }

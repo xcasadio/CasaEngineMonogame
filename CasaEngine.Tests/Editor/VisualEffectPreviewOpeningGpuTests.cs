@@ -647,8 +647,9 @@ public sealed class VisualEffectPreviewOpeningGpuTests
             var effectEntry = Assert.Single(catalog["asset_infos"]!, entry => (string)entry["name"] == "AnchorAxesHdr");
             string effectPath = Path.Combine(sample, ((string)effectEntry["file_name"]).Replace('\\', Path.DirectorySeparatorChar));
             var effect = new VisualEffectAsset();
-            effect.Load(JObject.Parse(File.ReadAllText(effectPath)));
-            Assert.Equal(VisualEffectAsset.ParticleColorVersion, effect.Version);
+            JObject effectNode = JObject.Parse(File.ReadAllText(effectPath));
+            Assert.Equal(VisualEffectAsset.ParticleColorVersion, (int)effectNode["version"]!);
+            effect.Load(effectNode);
             viewport.SetStandIn((Guid)standInEntry["id"]);
             viewport.Playback.StepsPerSecond = 15;
             viewport.SetPreviewClip("Soldier_Run", 1f, true);

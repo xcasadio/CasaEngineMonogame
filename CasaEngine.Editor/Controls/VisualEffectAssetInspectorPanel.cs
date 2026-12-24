@@ -16,6 +16,7 @@ using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Configuration;
 using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Input;
+using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Models;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
@@ -37,6 +38,7 @@ internal enum VisualEffectAnchorSource
     Position,
     Target,
     Targets,
+    Camera,
 }
 
 /// <summary>Where the bone of an anchor on a single target comes from (ADR-0385): a fixed bone (or the root), or a bone walk.</summary>
@@ -1567,6 +1569,15 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             "rotation",
             ElementProperty<VisualEffectMeshElement, Vector3>(index, "Mesh rotation", e => e.RotationDegrees, (e, value) => e.RotationDegrees = RoundVector(value), Vector3.Zero),
             "Rotation (degrees)");
+        group.Property(
+            "facing",
+            new InspectorProperty<CameraFacingMode>(
+                    () => ElementAt<VisualEffectMeshElement>(index)?.Facing ?? CameraFacingMode.None,
+                    value => TryEdit("Mesh facing", () => VisualEffectAssetEditing.TrySetMeshFacing(_asset!, index, value, out string error) ? null : error))
+                .WithDefaultValue(CameraFacingMode.None),
+            "Facing",
+            "The camera of each view the +Z side of the mesh looks at; the rotation applies in its axes. Camera plane: the same for every mesh of the view. "
+                + "Camera position: towards the eye. Camera yaw: towards the eye about the vertical of the world.");
         // ADR-0415: leaving the background gives the priority back in the same edit, since the format refuses it alone.
         group.Property(
             "render_layer",
@@ -1967,11 +1978,18 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                     })
                 .WithDefaultValue(VisualEffectAnchorSource.Action),
             "Place on",
-            "Action: the anchor of the action that plays the effect.");
+            "Action: the anchor of the action that plays the effect. Camera: a place in the image of every view.");
 
         EffectAnchorData? data = AnchorAt(index);
         if (data == null)
         {
+            return;
+        }
+
+        if (data.Camera != null)
+        {
+            BuildCameraAnchorRows(anchor, index);
+            BuildOffsetParameterRows(anchor, index);
             return;
         }
 
@@ -2116,6 +2134,47 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             AnchorProperty(index, "Anchor follow", a => a.Follow, (a, value) => a.Follow = value, true),
             "Follow",
             "On: read at every update. Off: read once when the element starts.");
+        BuildOffsetParameterRows(anchor, index);
+    }
+
+    // ADR-0412: the frame of the camera of each view. The options that read an entity or the world do not go with it.
+    private void BuildCameraAnchorRows(InspectorNodeBuilder anchor, int index)
+    {
+        anchor.Property(
+            "camera_distance",
+            CameraAnchorProperty(index, "Camera distance", c => c.Distance, (c, value) => c.Distance = MathF.Round(value, 6), VisualEffectAssetEditing.DefaultCameraAnchorDistance)
+                .WithMetadata(new InspectorPropertyMetadata { Step = 0.1 }),
+            "Distance (m)",
+            "In front of the eye, between the near and far planes of the camera. The nearer objects of the world hide the element.");
+        if (ElementAt<VisualEffectMeshElement>(index) != null)
+        {
+            anchor.Property(
+                "camera_unit",
+                CameraAnchorProperty(index, "Camera unit", c => c.Unit, (c, value) => c.Unit = value, EffectCameraUnit.Meters),
+                "Unit",
+                "What a length of 1 is. View height: the height of the image. View: its width for x and its height for y, so a panel of 1 by 1 covers it. "
+                    + "Meters depends on the field of view, which the preview does not share with the game.");
+        }
+
+        anchor.Property(
+            "offset",
+            AnchorProperty(index, "Anchor offset", a => a.Offset, (a, value) => a.Offset = RoundVector(value), Vector3.Zero),
+            "Offset",
+            "In the unit of the anchor: x to the right of the image, y to its top, z towards the eye.");
+    }
+
+    private InspectorProperty<T> CameraAnchorProperty<T>(int index, string label, Func<EffectCameraAnchorData, T> read, Action<EffectCameraAnchorData, T> write, T defaultValue)
+    {
+        return new InspectorProperty<T>(
+                () => AnchorAt(index)?.Camera is { } camera ? read(camera) : defaultValue,
+                value => TryEdit(
+                    label,
+                    () => VisualEffectAssetEditing.TryEditCameraAnchor(_asset!, index, camera => write(camera, value), out string error) ? null : error))
+            .WithDefaultValue(defaultValue);
+    }
+
+    private void BuildOffsetParameterRows(InspectorNodeBuilder anchor, int index)
+    {
         anchor.Property(
             "offsetscale",
             AnchorProperty(index, "Anchor offset scale", a => string.Join(", ", a.OffsetScaleParameters), (a, value) => SetList(a.OffsetScaleParameters, value), string.Empty),
@@ -3034,6 +3093,11 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             return VisualEffectAnchorSource.Position;
         }
 
+        if (anchor.Camera != null)
+        {
+            return VisualEffectAnchorSource.Camera;
+        }
+
         return anchor.Target != null ? VisualEffectAnchorSource.Target : VisualEffectAnchorSource.Targets;
     }
 
@@ -3058,6 +3122,11 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             return "This element has no anchor.";
         }
 
+        if (source == VisualEffectAnchorSource.Camera && element is VisualEffectParticlesElement { VelocityFrame: not null })
+        {
+            return "A camera anchor does not go with an initial velocity frame: remove the frame first.";
+        }
+
         EffectAnchorData? anchor = AnchorAt(index);
         if (source == VisualEffectAnchorSource.Action)
         {
@@ -3079,8 +3148,13 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         anchor.BonePoseSample = EffectBonePoseSample.CurrentLogicalPose;
         anchor.Axes = EffectAnchorAxes.Bone;
         anchor.Targets.Clear();
+        anchor.Camera = null;
         switch (source)
         {
+            case VisualEffectAnchorSource.Camera:
+                // The options the format refuses with a camera go back to their default in the same edit (ADR-0412).
+                VisualEffectAssetEditing.SetCameraAnchor(element, anchor);
+                break;
             case VisualEffectAnchorSource.Position:
                 anchor.Position = Vector3.Zero;
                 break;

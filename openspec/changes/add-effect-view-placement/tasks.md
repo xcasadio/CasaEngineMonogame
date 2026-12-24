@@ -15,7 +15,7 @@
 
 ## 3. Éditeur
 
-- [ ] ⏳ 3.1 Ajouter les lignes à l'inspecteur et l'aperçu. Validation : passage d'une source d'ancre à l'autre en une entrée d'annulation, sauvegarde, cadrage, raisons affichées. Build éditeur.
+- [x] ✅ 3.1 Ajouter les lignes à l'inspecteur et l'aperçu. Validation : passage d'une source d'ancre à l'autre en une entrée d'annulation, sauvegarde, cadrage, raisons affichées. Build éditeur. **Fait :** inspector 69/69, EditorServices.Effects and preview 105/105 on 2026-12-24
 
 ## 4. Sample et documentation
 

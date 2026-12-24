@@ -300,7 +300,8 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
         {
             foreach (var entity in _previewWorldDriver.World.Entities)
             {
-                if (!entity.IsVisibleInHierarchy || !entity.IsActiveInWorld || entity.ToBeRemoved || _initialEntities.Contains(entity))
+                if (!entity.IsVisibleInHierarchy || !entity.IsActiveInWorld || entity.ToBeRemoved || _initialEntities.Contains(entity)
+                    || VisualEffectPreviewPlayback.IsAnchoredToCamera(entity))
                 {
                     continue;
                 }

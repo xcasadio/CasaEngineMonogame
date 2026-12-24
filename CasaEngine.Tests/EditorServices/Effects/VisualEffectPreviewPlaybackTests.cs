@@ -313,6 +313,23 @@ public sealed class VisualEffectPreviewPlaybackTests
     }
 
     [Fact]
+    public void AnElementInTheFrameOfTheCamera_IsTheOnlyOneTheViewportDoesNotFrame()
+    {
+        using var fixture = new Fixture();
+        using var playback = new VisualEffectPreviewPlayback(fixture.World) { StepsPerSecond = Rate };
+        VisualEffectAsset effect = fixture.Effect(10.0);
+        effect.Elements.Add(new VisualEffectMeshElement
+        {
+            ModelAssetId = fixture.ModelId,
+            Anchor = new EffectAnchorData { Camera = new EffectCameraAnchorData { Distance = 2f } },
+        });
+
+        Assert.True(playback.Start(effect), playback.Failure);
+
+        Assert.Equal(new[] { false, true }, fixture.Elements().Select(VisualEffectPreviewPlayback.IsAnchoredToCamera));
+    }
+
+    [Fact]
     public void ARoleWithoutTarget_LeavesTheReasonInFailure_AndShowsNothing()
     {
         using var fixture = new Fixture();
