@@ -114,7 +114,7 @@ public class WorldVirtualResolutionStateTests
         Assert.Null(state.ForScreens(ScaledProject, externalViewManagement: false));
     }
 
-    // ADR-0429: the view keeps the whole window, only the screens take the design resolution of the project.
+    // ADR-0482: the view keeps the whole window, only the screens take the design resolution of the project.
     [Fact]
     public void AWorldThatUsesTheWindowAndScalesItsUI_GivesItsScreensTheProjectResolution()
     {

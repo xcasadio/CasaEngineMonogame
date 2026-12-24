@@ -102,7 +102,7 @@ Sur une horloge de rendu, la valeur est dessinée par pas, comme l'opacité et l
 
 ### 8. Un ADR
 
-Il enregistre les pistes, la composition, le saut et la version 11, et complète les ADR-0351 et ADR-0384. Statut `Proposed`, numéro provisoire : 0414 est le plus grand numéro de toutes les branches locales le 2026-12-23.
+Il enregistre les pistes, la composition, le saut et la version 11, et complète les ADR-0351 et ADR-0384. Statut `Proposed`, numéro : ADR-0476 est le plus grand numéro de toutes les branches locales le 2026-12-23.
 
 ## Risks / Trade-offs
 

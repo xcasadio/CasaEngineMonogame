@@ -7,7 +7,7 @@ using CasaEngine.Framework.SaveGames;
 
 namespace CasaEngine.Framework.UserSettings;
 
-/// <summary>Starts <see cref="UserSettingsService"/> with the declaration the project names (ADR-0406).</summary>
+/// <summary>Starts <see cref="UserSettingsService"/> with the declaration the project names (ADR-0462).</summary>
 internal static class ProjectUserSettings
 {
     /// <summary>For a game: the values of the player's file, read before the first world.</summary>

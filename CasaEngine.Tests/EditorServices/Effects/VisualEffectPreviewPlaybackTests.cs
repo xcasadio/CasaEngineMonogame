@@ -14,6 +14,7 @@ using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Tests.Cutscenes;
+using CasaEngine.Tests.Effects;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
 using Xunit;
@@ -309,6 +310,60 @@ public sealed class VisualEffectPreviewPlaybackTests
         float reached = Replay(1f);
         Assert.Equal((float)target, reached, 6);
         Assert.Equal(reached, Replay(0.001f));
+    }
+
+    [Fact]
+    public void AnElementInTheFrameOfTheCamera_IsTheOnlyOneTheViewportDoesNotFrame()
+    {
+        using var fixture = new Fixture();
+        using var playback = new VisualEffectPreviewPlayback(fixture.World) { StepsPerSecond = Rate };
+        VisualEffectAsset effect = fixture.Effect(10.0);
+        effect.Elements.Add(new VisualEffectMeshElement
+        {
+            ModelAssetId = fixture.ModelId,
+            Anchor = new EffectAnchorData { Camera = new EffectCameraAnchorData { Distance = 2f } },
+        });
+
+        Assert.True(playback.Start(effect), playback.Failure);
+
+        Assert.Equal(new[] { false, true }, fixture.Elements().Select(VisualEffectPreviewPlayback.IsAnchoredToCamera));
+    }
+
+    [Fact]
+    public void ARoleOnlyAnEndAnchorNames_IsTheEndTarget_AndAReplayPutsTheElementAtTheSamePlace()
+    {
+        using var fixture = new Fixture();
+        var caster = new Entity { Name = "Caster", RootComponent = new StaticModelComponent() };
+        var foe = new Entity { Name = "Foe", RootComponent = new StaticModelComponent { LocalPosition = new Vector3(8f, 0f, 0f) } };
+        fixture.World.AddEntity(caster);
+        fixture.World.AddEntity(foe);
+        fixture.World.Update(0f);
+        using var playback = new VisualEffectPreviewPlayback(fixture.World) { StepsPerSecond = Rate, Target = caster, EndTarget = foe };
+        VisualEffectAsset effect = fixture.Effect(2.0);
+        var mesh = (VisualEffectMeshElement)effect.Elements[0];
+        mesh.Anchor = new EffectAnchorData { Target = "$caster" };
+        mesh.EndAnchor = new EffectAnchorData { Targets = { "$foe" } };
+        mesh.Path = new EffectPathData { Arc = new EffectPathArcData { Up = 2f }, Wave = new EffectPathWaveData { Side = 1f, FrequencyHz = 0.7f } };
+
+        Assert.True(playback.Start(effect, startStep: 3), playback.Failure);
+        Vector3 first = Assert.Single(fixture.Elements()).RootComponent!.LocalPosition;
+        Assert.Equal(3f, first.X, 4);
+        playback.StepOnce();
+        Assert.True(playback.Start(effect, startStep: 3), playback.Failure);
+        Assert.Equal(first, fixture.Elements()[^1].RootComponent!.LocalPosition);
+
+        // The path drawn: the line and the arc.
+        Assert.True(playback.TryGetPathPoint(0, 0.5f, out Vector3 top));
+        Assert.True(Vector3.Distance(new Vector3(4f, 2f, 0f), top) < 1e-4f, top.ToString());
+        Assert.False(playback.TryGetPathPoint(1, 0.5f, out _));
+
+        // A role an anchor names too stays the first entity.
+        mesh.EndAnchor = new EffectAnchorData { Target = "$caster" };
+        Assert.True(playback.Start(effect, startStep: 0), playback.Failure);
+        Assert.True(playback.TryGetPathPoint(0, 1f, out Vector3 end));
+        Assert.Equal(Vector3.Zero, end);
+        playback.Stop();
+        Assert.False(playback.TryGetPathPoint(0, 1f, out _));
     }
 
     [Fact]
@@ -1275,6 +1330,45 @@ public sealed class VisualEffectPreviewPlaybackTests
         Assert.Equal(new Vector3(0f, 1.5f, 0f), model.LocalPosition);
     }
 
+    /// <summary>ADR-0410: the preview plays the morph of an effect, and going back replays it from its start.</summary>
+    [Fact]
+    public void AMorph_IsPlayed_AndGoingBackGivesTheShapeItHadThen()
+    {
+        using var fixture = new Fixture();
+        VisualEffectAsset effect = fixture.Effect(3.0);
+        var mesh = Assert.IsType<VisualEffectMeshElement>(effect.Elements[0]);
+        mesh.ModelAssetId = fixture.AddModel(MorphModels.Create());
+        mesh.Morph = new VisualEffectMeshMorph { Clip = MorphModels.Slide, Speed = 2.0, Loop = true };
+        using var playback = new VisualEffectPreviewPlayback(fixture.World) { StepsPerSecond = Rate, Loop = false };
+        Assert.True(playback.Start(effect), playback.Failure);
+        Assert.Equal(0f, ShownX());
+
+        playback.ReplayTo(1.25);
+        while (playback.ReplayTargetSeconds.HasValue)
+        {
+            playback.Update(0f);
+        }
+
+        Assert.Equal(25f, ShownX(), 3);
+
+        Assert.True(playback.Start(effect), playback.Failure);
+        playback.ReplayTo(0.5);
+        while (playback.ReplayTargetSeconds.HasValue)
+        {
+            playback.Update(0f);
+        }
+
+        Assert.Equal(10f, ShownX(), 3);
+
+        float ShownX()
+        {
+            var model = Assert.IsType<StaticModelComponent>(fixture.Elements().Single(entity => !entity.ToBeRemoved).RootComponent);
+            StaticMorphMeshInstance instance = Assert.Single(model.MorphInstances);
+            instance.Show(model.EffectDraw.DrawnMorphTime);
+            return (instance.Positions[0].X + instance.Positions[2].X) / 2f;
+        }
+    }
+
     private sealed class Fixture : IDisposable
     {
         private readonly Dictionary<Guid, AssetInfo> _infos = new();
@@ -1335,6 +1429,15 @@ public sealed class VisualEffectPreviewPlaybackTests
             string fileName = $"mesh-{id:N}.model";
             _infos[id] = new AssetInfo(id) { Name = "mesh", FileName = fileName };
             _models[fileName] = PlaySoundAtEntityCutsceneActionTests.CreateSkinnedMesh();
+            return id;
+        }
+
+        public Guid AddModel(StaticModel model)
+        {
+            var id = Guid.NewGuid();
+            string fileName = $"model-{id:N}.asset";
+            _infos[id] = new AssetInfo(id) { Name = "model", FileName = fileName };
+            _models[fileName] = model;
             return id;
         }
 

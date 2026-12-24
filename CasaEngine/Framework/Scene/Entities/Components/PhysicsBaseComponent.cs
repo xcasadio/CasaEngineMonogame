@@ -198,13 +198,29 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
 
         if (dynamicBody != null && Parent != null)
         {
-            dynamicBody.WorldTransform.Decompose(out var scale, out var rotation, out var position);
-            //Set only the owner
-            //Test how to set all the hierarchy, but how we do with several physic component ?
-            //TODO bug : use localMatrix + Actor matrix to calculated the right position of the root component
+            WriteBodyPoseToParent(dynamicBody.WorldTransform);
+        }
+    }
+
+    /// <summary>
+    /// Gives the parent component the local pose that puts this component where the body is (ADR-0431). The target is the
+    /// absolute pose of the body, so a body at rest does not drift. The scales are not written.
+    /// </summary>
+    private void WriteBodyPoseToParent(Matrix body)
+    {
+        body.Decompose(out _, out var rotation, out var position);
+
+        //A component without an offset whose parent has nothing above it: the pose of the body is the local pose, to the bit.
+        if (Parent.SpatialParent == null && LocalPosition == Vector3.Zero && LocalOrientation == Quaternion.Identity)
+        {
             Parent.LocalTransform.Position = position;
             Parent.LocalTransform.Orientation = rotation;
+            return;
         }
+
+        //The rotation first: it moves the offset this component stands at, which the translation then measures.
+        Parent.Orientation = rotation * Quaternion.Inverse(LocalOrientation);
+        Parent.Position += position - Position;
     }
 
     public void DisablePhysics()
@@ -236,7 +252,7 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
                 $"A dynamic collision component must use a single collision profile, this one uses {profileCount} of them.");
         }
 
-        var worldMatrix = WorldMatrixNoScale;
+        var worldMatrix = PhysicsWorldMatrix;
 
         for (int i = 0; i < _fixtureGroups.Count; i++)
         {
@@ -444,6 +460,12 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
         }
     }
 
+    internal override void OnAncestorMoved()
+    {
+        base.OnAncestorMoved();
+        ApplyPhysicsWorldTransform();
+    }
+
     private void ApplyPhysicsWorldTransform()
     {
         if (_bodies.Count == 0)
@@ -451,7 +473,7 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
             return;
         }
 
-        Matrix worldTransform = WorldMatrixNoScale;
+        Matrix worldTransform = PhysicsWorldMatrix;
 
         for (int i = 0; i < _bodies.Count; i++)
         {

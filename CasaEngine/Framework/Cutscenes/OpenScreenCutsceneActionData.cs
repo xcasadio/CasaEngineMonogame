@@ -13,7 +13,7 @@ public sealed class OpenScreenCutsceneActionData : CutsceneActionData
     public string Target { get; set; }
 
     /// <summary>
-    /// The values given to the parameters of the screen (ADR-0419), by their name, in the order of the file. One left out takes
+    /// The values given to the parameters of the screen (ADR-0474), by their name, in the order of the file. One left out takes
     /// the default of the screen. The play fails when the screen does not take them.
     /// </summary>
     public OrderedDictionary<string, string> Parameters { get; } = new();

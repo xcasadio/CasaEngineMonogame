@@ -9,7 +9,7 @@ using Xunit.Abstractions;
 
 namespace CasaEngine.Tests.Scene;
 
-/// <summary>The <c>.transformtrack</c> asset (ADR-0424): its format, its errors and its sampling.</summary>
+/// <summary>The <c>.transformtrack</c> asset (ADR-0478): its format, its errors and its sampling.</summary>
 public sealed class TransformTrackAssetTests
 {
     private const string Name = "tracks/walk.transformtrack";

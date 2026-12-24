@@ -107,4 +107,4 @@ A change of the sets of a component is one entry of the history of the world. It
 
 - Engine guide: [directional-animations.md](../engine/directional-animations.md).
 - [animation2d_editor_casaengine.md](animation2d_editor_casaengine.md), [content-browser.md](content-browser.md), [editor-history.md](editor-history.md), [sprites-editor.md](sprites-editor.md).
-- ADR: [0412](../decisions/0412-directional-animations-are-an-asset-led-by-their-first-direction.md).
+- ADR: [0468](../decisions/0468-directional-animations-are-an-asset-led-by-their-first-direction.md).

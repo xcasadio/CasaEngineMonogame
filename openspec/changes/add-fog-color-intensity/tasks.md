@@ -43,7 +43,7 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
 ## 3. Documentation
 
 - [x] ✅ 3.1 Mettre à jour les documents de la section « Documentation Impact » de `proposal.md`, leurs index et les lignes S11 et S12 de `docs/documentation-coverage.md`. Écrire l'ADR (skill `adr`, statut `Proposed`) avec le premier numéro libre au moment de l'écriture, toutes branches comprises. Validation : `bash Tools/check-docs.sh --strict` sans violation nouvelle.
-  - Fait (2026-12-23) : documents, index et suivi à jour ; ADR-0409 (0403 sur la branche, où 0402 était le
+  - Fait (2026-12-23) : documents, index et suivi à jour ; ADR-0465 (0403 sur la branche, où 0402 était le
     plus grand numéro de toutes les branches). `docs/engine/pbr-rendering.md` reçoit aussi la propriété. Liens et ancres
     des fichiers modifiés vérifiés par un script ciblé. `check-docs.sh --strict` : 0 violation.
 
@@ -61,7 +61,7 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
 
 ## Workflow follow-up
 
-- Fait (2026-12-23) : recette de l'auteur (« brouillard OK »), ADR-0409 passé à `Accepted`. Son numéro reste provisoire
+- Fait (2026-12-23) : recette de l'auteur (« brouillard OK »), ADR-0465 passé à `Accepted`. Son numéro reste provisoire
   jusqu'à l'intégration.
 - Supprimer la branche `xcasadio/fog-prototype` après la tâche 4.1, avec l'accord de l'auteur.
 - Dans dbz-legends-decomp : avancer le sous-module, puis utiliser les deux réglages dans le convertisseur.

@@ -16,7 +16,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 
 namespace CasaEngine.Tests.Cutscenes;
 
-/// <summary>ADR-0425: a cutscene names a sound it starts, fades it, stops it, and may bind it to its play.</summary>
+/// <summary>ADR-0479 on the held sounds of ADR-0419: a cutscene fades the sounds it names, and may bind a sound without a name to its play.</summary>
 public class NamedSoundCutsceneActionTests
 {
     private static readonly Guid SoundAssetId = Guid.Parse("88888888-8888-8888-8888-888888888888");
@@ -43,7 +43,6 @@ public class NamedSoundCutsceneActionTests
     }
 
     [Theory]
-    [InlineData("""{ "type": "PlaySound", "sound_asset_id": "88888888-8888-8888-8888-888888888888", "name": "my sound" }""", "PlaySound.name 'my sound'")]
     [InlineData("""{ "type": "PlaySound", "sound_asset_id": "88888888-8888-8888-8888-888888888888", "name": 3 }""", "PlaySound.name")]
     [InlineData("""{ "type": "PlayMusic", "sound_asset_id": "88888888-8888-8888-8888-888888888888", "lifetime": "Cutscene" }""", "PlayMusic.lifetime")]
     [InlineData("""{ "type": "FadeSound", "target_volume": 1 }""", "FadeSound.name")]
@@ -83,7 +82,7 @@ public class NamedSoundCutsceneActionTests
     public void AFade_KeepsTheScaleOfPlaySound_AndHoldsItsDuration()
     {
         var rig = new Rig(volume: 0.5f);
-        rig.Play(Sound("engine", volume: 0.5f), Fade("engine", 1f, 1f), Marker());
+        rig.Play(Sound("engine", volume: 0.5f), Fade("engine", 1f, 1f), Marker(), Wait(10f));
         rig.Tick();
         // The first tick already includes one update of the fade.
         Assert.InRange(rig.Volume, 0.25f, 0.255f);
@@ -227,6 +226,7 @@ public class NamedSoundCutsceneActionTests
         Assert.Equal(0, markers);
         director.Step();
         Assert.Equal(1, markers);
+        rig.EndShortFades();
         Assert.Equal(0, rig.Service.ActiveVoiceCount);
     }
 
@@ -260,24 +260,21 @@ public class NamedSoundCutsceneActionTests
     }
 
     [Fact]
-    public void ANameGivenAgain_DesignatesTheNewSound_AndTheFirstOneGoesOn()
+    public void SoundsThatShareAName_FadeTogether()
     {
         var rig = new Rig();
-        rig.Play(Sound("engine"), Sound("engine"), StopNamed("engine", 0f), Wait(10f));
+        rig.Play(Sound("engine"), Sound("engine", volume: 0.5f), Fade("engine", 0.5f, 0f), Wait(10f));
         rig.Tick();
 
-        Assert.Equal(2, rig.Backend.PlayCount);
-        Assert.Equal(1, rig.Service.ActiveVoiceCount);
-        Assert.Equal(1f, rig.Volume);
+        Assert.Equal(new[] { 0.5f, 0.5f }, rig.Volumes);
     }
 
     [Theory]
     [InlineData(CutsceneAudioLifetime.Cutscene, "engine", 0)]
     [InlineData(CutsceneAudioLifetime.Cutscene, null, 0)]
-    [InlineData(CutsceneAudioLifetime.World, "engine", 1)]
+    [InlineData(CutsceneAudioLifetime.World, "engine", 0)]
     [InlineData(CutsceneAudioLifetime.World, null, 1)]
-    [InlineData(CutsceneAudioLifetime.Game, "engine", 1)]
-    public void TheEndOfThePlay_StopsOnlyTheSoundsBoundToIt(CutsceneAudioLifetime lifetime, string? name, int left)
+    public void TheEndOfThePlay_StopsTheHeldSoundsOnly(CutsceneAudioLifetime lifetime, string? name, int left)
     {
         // Stopped by the player.
         var rig = new Rig();
@@ -285,6 +282,7 @@ public class NamedSoundCutsceneActionTests
         rig.Tick();
         Assert.Equal(1, rig.Service.ActiveVoiceCount);
         rig.Director.Stop();
+        rig.EndShortFades();
         Assert.Equal(left, rig.Service.ActiveVoiceCount);
 
         // Replaced by another play.
@@ -292,6 +290,7 @@ public class NamedSoundCutsceneActionTests
         rig.Play(Sound(name, lifetime), Wait(10f));
         rig.Tick();
         rig.Play(Wait(10f));
+        rig.EndShortFades();
         Assert.Equal(left, rig.Service.ActiveVoiceCount);
 
         // Completed.
@@ -299,6 +298,7 @@ public class NamedSoundCutsceneActionTests
         rig.Play(Sound(name, lifetime), Wait(0.1f));
         rig.Run(0.3f);
         Assert.Equal(CutsceneRuntimeState.Completed, rig.Director.GetDebugSnapshot().State);
+        rig.EndShortFades();
         Assert.Equal(left, rig.Service.ActiveVoiceCount);
 
         // Failed.
@@ -306,36 +306,8 @@ public class NamedSoundCutsceneActionTests
         rig.Play(Sound(name, lifetime), new HideSpriteCutsceneActionData { EntityName = "nobody" });
         rig.Run(0.1f);
         Assert.Equal(CutsceneRuntimeState.Failed, rig.Director.GetDebugSnapshot().State);
+        rig.EndShortFades();
         Assert.Equal(left, rig.Service.ActiveVoiceCount);
-    }
-
-    [Fact]
-    public void ASoundWhoseNameWasTaken_StillEndsWithThePlayItIsBoundTo()
-    {
-        var rig = new Rig();
-        rig.Play(Sound("engine", CutsceneAudioLifetime.Cutscene), Sound("engine", CutsceneAudioLifetime.World), Wait(10f));
-        rig.Tick();
-        Assert.Equal(2, rig.Service.ActiveVoiceCount);
-
-        rig.Director.Stop();
-
-        Assert.Equal(1, rig.Service.ActiveVoiceCount);
-    }
-
-    [Fact]
-    public void AName_IsUnknownToTheNextPlay()
-    {
-        var rig = new Rig();
-        rig.Play(Sound("engine"), Wait(10f));
-        rig.Tick();
-
-        // The second play declares the name, but stops it before it starts its own sound.
-        rig.Play(StopNamed("engine", 0f), Wait(0.1f), Sound("engine"), Wait(10f));
-        rig.Tick();
-        Assert.Equal(1, rig.Service.ActiveVoiceCount);
-
-        rig.Run(0.3f);
-        Assert.Equal(2, rig.Service.ActiveVoiceCount);
     }
 
     // ----- editor -----
@@ -343,7 +315,7 @@ public class NamedSoundCutsceneActionTests
     [Fact]
     public void TheEditor_DescribesTheSounds_AndShowsTheBarsOfTheirFades()
     {
-        Assert.EndsWith("vol 1  as engine  (cutscene)", CutsceneActionSummary.Describe(Sound("engine", CutsceneAudioLifetime.Cutscene)), StringComparison.Ordinal);
+        Assert.EndsWith("vol 1  held as engine  (cutscene)", CutsceneActionSummary.Describe(Sound("engine", CutsceneAudioLifetime.Cutscene)), StringComparison.Ordinal);
         Assert.Equal("FadeSound  engine → 0.5 over 2 s", CutsceneActionSummary.Describe(Fade("engine", 0.5f, 2f)));
         Assert.Equal("StopSound  engine  fade out 1 s", CutsceneActionSummary.Describe(StopNamed("engine", 1f)));
 
@@ -446,7 +418,13 @@ public class NamedSoundCutsceneActionTests
         public int Markers { get; private set; }
 
         /// <summary>The volume of the oldest voice still playing.</summary>
-        public float Volume => Backend.GetParameters(FirstAliveVoice()).Volume;
+        public float Volume => Backend.GetParameters(AliveVoices().First()).Volume;
+
+        /// <summary>The volumes of the voices still playing.</summary>
+        public float[] Volumes => AliveVoices().Select(voice => Backend.GetParameters(voice).Volume).ToArray();
+
+        /// <summary>A stop without a fade still lasts 10 ms (ADR-0419).</summary>
+        public void EndShortFades() => Service.Update(0.05f);
 
         public void Play(params CutsceneActionData[] actions) => Director.Play(Asset(actions));
 
@@ -468,7 +446,7 @@ public class NamedSoundCutsceneActionTests
         private long _frame;
 
         // The backend reuses its slots with a new generation each time.
-        private AudioVoiceHandle FirstAliveVoice()
+        private IEnumerable<AudioVoiceHandle> AliveVoices()
         {
             for (int index = 0; index < 8; index++)
             {
@@ -477,12 +455,10 @@ public class NamedSoundCutsceneActionTests
                     var voice = new AudioVoiceHandle(index, generation);
                     if (Backend.IsVoiceAlive(voice))
                     {
-                        return voice;
+                        yield return voice;
                     }
                 }
             }
-
-            throw new InvalidOperationException("No voice is alive.");
         }
     }
 

@@ -12,7 +12,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Rendering;
 
-/// <summary>The depth offset of the sprites on a real device (ADR-0414): what they cover, and a picture that does not move.</summary>
+/// <summary>The depth offset of the sprites on a real device (ADR-0470): what they cover, and a picture that does not move.</summary>
 [Trait("Category", "Graphics")]
 public sealed class SpriteDepthOffsetGpuTests
 {

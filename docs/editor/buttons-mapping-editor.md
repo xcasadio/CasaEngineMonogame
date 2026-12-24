@@ -97,4 +97,4 @@ Each change is one entry of the history of the document ([editor-history.md](edi
 
 - Engine guides: [input-sequences.md](../engine/input-sequences.md), [player-input.md](../engine/player-input.md).
 - Editor: [content-browser.md](content-browser.md), [editor-inspector.md](editor-inspector.md), [editor-history.md](editor-history.md).
-- Decision: [ADR-0420](../decisions/0420-input-sequences-are-declared-in-the-mapping-of-the-players.md).
+- Decision: [ADR-0475](../decisions/0475-input-sequences-are-declared-in-the-mapping-of-the-players.md).

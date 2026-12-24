@@ -394,7 +394,7 @@ public class GameManagerResumeWorldTests
         Assert.False(scenario.A.IsAsleep);
     }
 
-    /// <summary>ADR-0420: the player of the world that is replaced no longer says when the input is closed.</summary>
+    /// <summary>ADR-0475: the player of the world that is replaced no longer says when the input is closed.</summary>
     [Fact]
     public void Resume_GivesTheInputBackToThePlayersOfTheWorld()
     {

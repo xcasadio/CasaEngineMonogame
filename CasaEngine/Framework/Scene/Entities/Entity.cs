@@ -67,6 +67,12 @@ public class Entity : ObjectBase
 
     internal IReadOnlyList<EntityComponent> ComponentList => _components;
 
+    /// <summary>
+    /// The active camera occluder of this entity (ADR-0394), held by the camera occluder system while the marker is active;
+    /// the meshes of the entity read it when they draw. Null when the entity has none.
+    /// </summary>
+    internal CameraOccluderComponent CameraOccluder { get; set; }
+
     public EntityPolicyState Policies { get; private set; } = new();
 
     public new string Name
@@ -266,6 +272,13 @@ public class Entity : ObjectBase
 
     /// <summary>Where this entity stands with a world (ADR-0255, K2).</summary>
     internal EntityWorldPhase WorldPhase { get; private set; }
+
+    /// <summary>
+    /// How many times this entity started to leave a world, by itself or with its parent. Whoever follows an entity and only
+    /// looks at it now and then keeps the value and compares it: an entity that left and came back in between is told apart
+    /// from one that stayed. <see cref="EntryToken"/> cannot tell: it also changes when a game rebuilds an entity in place.
+    /// </summary>
+    internal int WorldExitCount { get; private set; }
 
     /// <summary>
     /// True from the <c>OnBeginPlay</c> of this entity's proxy until its <c>OnEndPlay</c> (ADR-0258). It is raised when the
@@ -588,6 +601,10 @@ public class Entity : ObjectBase
     private void SetPhaseRecursive(EntityWorldPhase phase)
     {
         WorldPhase = phase;
+        if (phase == EntityWorldPhase.Leaving)
+        {
+            WorldExitCount++;
+        }
 
         for (int i = 0; i < _children.Count; i++)
         {
@@ -1355,6 +1372,33 @@ public class Entity : ObjectBase
         }
 
         GameplayProxy?.Draw();
+    }
+
+    /// <summary>
+    /// Submits the shadow casters of the entity and of its children, under the rules of <see cref="Draw(float, bool)"/>, and
+    /// nothing else: no colour submission, no <see cref="GameplayProxy"/>.
+    /// </summary>
+    internal void SubmitShadowCasters(bool drawHidden)
+    {
+        if (!IsActiveInWorld || (!drawHidden && !IsDrawnVisibleInHierarchy))
+        {
+            return;
+        }
+
+        RootComponent?.SubmitShadowCasters();
+
+        for (int i = 0; i < _components.Count; i++)
+        {
+            if (_components[i] is PrimitiveComponent sceneComponent)
+            {
+                sceneComponent.SubmitShadowCasters();
+            }
+        }
+
+        for (int i = 0; i < _children.Count; i++)
+        {
+            _children[i].SubmitShadowCasters(drawHidden);
+        }
     }
 
     public void OnScreenResized(int width, int height)

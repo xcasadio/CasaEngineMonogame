@@ -8,7 +8,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Effects;
 
-/// <summary>The texture offset and scale tracks of an effect mesh, alone and inside the cell of a flipbook (ADR-0421).</summary>
+/// <summary>The texture offset and scale tracks of an effect mesh, alone and inside the cell of a flipbook (ADR-0476).</summary>
 public sealed partial class VisualEffectRuntimeTests
 {
     private static EffectTrack UvTrack(EffectTrackInterpolation interpolation, params (double Time, Vector2 Value)[] keys)
@@ -212,7 +212,7 @@ public sealed partial class VisualEffectRuntimeTests
     }
 }
 
-/// <summary>The texture tracks drawn at the render time of a clock, by step with the pose (ADR-0378, ADR-0421).</summary>
+/// <summary>The texture tracks drawn at the render time of a clock, by step with the pose (ADR-0378, ADR-0476).</summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class VisualEffectMeshUvRenderClockTests
 {

@@ -5,7 +5,7 @@ using Newtonsoft.Json.Linq;
 namespace CasaEngine.Framework.Scene.Entities.Components;
 
 /// <summary>
-/// The plane of a sprite that faces the camera of a view (ADR-0411). It is computed when the sprite is drawn, for each view, and
+/// The plane of a sprite that faces the camera of a view (ADR-0467). It is computed when the sprite is drawn, for each view, and
 /// written nowhere: the transform of the component does not change.
 /// </summary>
 internal static class SpriteOrientation
@@ -35,7 +35,7 @@ internal static class SpriteOrientation
             $"{componentName}: invalid 'orientation_mode' {token.ToString(Newtonsoft.Json.Formatting.None)}: expected one of {string.Join(", ", supportedModes)}.");
     }
 
-    /// <summary>Reads the 'depth_offset' key of a sprite component; 0 without it (ADR-0414).</summary>
+    /// <summary>Reads the 'depth_offset' key of a sprite component; 0 without it (ADR-0470).</summary>
     /// <exception cref="InvalidDataException">The value is not a number, or not a finite distance of 0 or more.</exception>
     public static float ReadDepthOffset(JObject element, string componentName)
     {
@@ -120,7 +120,7 @@ internal static class SpriteOrientation
         return ComputeFacingPlane(mode, world.Translation, component.Scale, new ViewBasis(view.View), verticalAxis);
     }
 
-    /// <summary>True for a finite distance, 0 or more: the values a depth offset takes (ADR-0414).</summary>
+    /// <summary>True for a finite distance, 0 or more: the values a depth offset takes (ADR-0470).</summary>
     public static bool IsValidDepthOffset(float value) => float.IsFinite(value) && value >= 0f;
 
     /// <summary>Distance from the origin of a sprite to the farthest corner of its local bounds, once scaled.</summary>

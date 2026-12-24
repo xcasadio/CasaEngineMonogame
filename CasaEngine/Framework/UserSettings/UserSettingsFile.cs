@@ -7,7 +7,7 @@ using Newtonsoft.Json.Linq;
 namespace CasaEngine.Framework.UserSettings;
 
 /// <summary>
-/// The text of the player's settings file (ADR-0406): <c>{ "settings": { "audio.output": "mono", "game.hints": true } }</c>.
+/// The text of the player's settings file (ADR-0462): <c>{ "settings": { "audio.output": "mono", "game.hints": true } }</c>.
 /// Input bindings are an object, <c>{ "buttons": { "Attack": "B", "Guard": "A" }, "defaults": { … } }</c>, absent at the defaults.
 /// The player may edit it, so it is read as untrusted input: all of it is checked, or none of it is used.
 /// </summary>

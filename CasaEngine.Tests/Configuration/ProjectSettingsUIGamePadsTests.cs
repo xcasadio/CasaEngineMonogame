@@ -7,7 +7,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Configuration;
 
-/// <summary><see cref="ProjectSettings.UIGamePads"/> is optional (ADR-0404): a project file without it lets the first
+/// <summary><see cref="ProjectSettings.UIGamePads"/> is optional (ADR-0460): a project file without it lets the first
 /// gamepad drive the UI, and it is written only when set.</summary>
 // Mutates the global project settings and engine environment: serialized collection.
 [Collection(ProjectEnvironmentCollection.Name)]

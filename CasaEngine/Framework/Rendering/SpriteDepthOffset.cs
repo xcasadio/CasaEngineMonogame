@@ -3,7 +3,7 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Framework.Rendering;
 
 /// <summary>
-/// Brings a sprite nearer to the camera for the depth test only (ADR-0414). Every point comes nearer along its line of sight,
+/// Brings a sprite nearer to the camera for the depth test only (ADR-0470). Every point comes nearer along its line of sight,
 /// which changes one term of the projection, M43: the position on the screen and the perspective of the picture stay the same to
 /// the last bit, wherever the sprite is in the world. The default value changes nothing.
 /// </summary>

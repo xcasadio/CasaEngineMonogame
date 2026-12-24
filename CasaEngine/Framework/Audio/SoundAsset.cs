@@ -82,11 +82,10 @@ public class SoundAsset : ObjectBase
     public bool IsStreaming { get; set; }
 
     /// <summary>
-    /// Sample frame (one sample per channel, counted from the first frame of the audio file) a looped sound, streamed or
-    /// resident, goes back to when it reaches the end of its data; 0 loops to the start of the file. Used only by a voice
-    /// that loops. A negative value is brought back to 0; a value at or past the end of the data is refused with a warning
-    /// when the sound is played, which then loops whole. The MonoGame backend cannot loop a part of a resident sound and
-    /// loops it whole.
+    /// Sample frame (one sample per channel, counted from the first audio byte) a looped sound goes back to when it
+    /// reaches the end of its data; 0 loops to the start of the file. Used by a streamed sound (ADR-0074) and by a sound
+    /// kept in memory (ADR-0419), only when the voice loops. A negative value is brought back to 0; a value at or past the
+    /// end of the data is refused when the sound is played, which then loops from the start of the file.
     /// </summary>
     public long LoopStartSample
     {

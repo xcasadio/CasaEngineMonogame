@@ -21,8 +21,8 @@ All keys are on the component node, next to `spriteDataName`. `color`, `blend_mo
 | `translucent` | boolean | `false` | The sprite blends over what lies behind it: drawn after the other sprites without a sort key, the farthest first, without writing depth (see [Translucent sprites](#translucent-sprites)). |
 | `color_scale` | number | `1` | Factor applied to the red, green and blue of `color` before they modulate the texture, from 0 to 2; above 1 the sprite is brighter than its texture (see [Colour scale](#colour-scale)). |
 | `screen_texel_snap` | boolean | `false` | The sprite picks the texel of each pixel from its position on the screen (ADR-0301); see [sprites.md](sprites.md#screen-texel-snap). |
-| `orientation_mode` | string | `World` | How the sprite is turned: exact name `World`, `FaceCamera` or `FaceCameraUpright` (ADR-0411); see [oriented-sprites.md](oriented-sprites.md#orientation-modes). |
-| `depth_offset` | number | `0` | How much nearer to the camera the sprite is for the depth test, in units of the world, 0 or more (ADR-0414); see [oriented-sprites.md](oriented-sprites.md#depth-offset). |
+| `orientation_mode` | string | `World` | How the sprite is turned: exact name `World`, `FaceCamera` or `FaceCameraUpright` (ADR-0467); see [oriented-sprites.md](oriented-sprites.md#orientation-modes). |
+| `depth_offset` | number | `0` | How much nearer to the camera the sprite is for the depth test, in units of the world, 0 or more (ADR-0470); see [oriented-sprites.md](oriented-sprites.md#depth-offset). |
 
 The entity node carries `is_visible` (boolean, true when absent). `Entity.IsVisible` false cuts the entity's `Draw`, so an entity can start hidden and a cutscene shows it.
 

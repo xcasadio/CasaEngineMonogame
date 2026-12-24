@@ -20,7 +20,7 @@ public enum EffectTrackKind
     /// <summary>An integer choice, such as a blend mode (component X, rounded). Always read as a step.</summary>
     Enum,
 
-    /// <summary>A vector of two numbers (components X, Y).</summary>
+    /// <summary>A vector of two numbers (components X, Y; ADR-0414).</summary>
     Vector2,
 }
 
@@ -35,15 +35,76 @@ public enum EffectTrackInterpolation
 
     /// <summary>Half cosine between two keys: slow at both ends.</summary>
     Ease,
+
+    /// <summary>Constant acceleration from rest (ADR-0437): <c>t * t</c>, the way down of a jump.</summary>
+    Accelerate,
+
+    /// <summary>Constant deceleration to rest (ADR-0437): <c>1 - (1 - t) * (1 - t)</c>, the way up of a jump.</summary>
+    Decelerate,
 }
 
-/// <summary>One key of an <see cref="EffectTrack"/>: a time in seconds and a value.</summary>
+/// <summary>The names and the weights of the curves of a track, shared by every format that has keyed tracks.</summary>
+public static class EffectTrackInterpolations
+{
+    /// <summary>The names of the curves in a file, as a message lists them.</summary>
+    public const string NamesText = "step, linear, ease, accelerate, decelerate";
+
+    /// <summary>The name of a curve in a file.</summary>
+    public static string GetName(EffectTrackInterpolation interpolation)
+    {
+        return interpolation switch
+        {
+            EffectTrackInterpolation.Step => "step",
+            EffectTrackInterpolation.Linear => "linear",
+            EffectTrackInterpolation.Ease => "ease",
+            EffectTrackInterpolation.Accelerate => "accelerate",
+            EffectTrackInterpolation.Decelerate => "decelerate",
+            _ => throw new ArgumentOutOfRangeException(nameof(interpolation), interpolation, "Unknown track interpolation."),
+        };
+    }
+
+    /// <summary>The curve of a file name, or false when the name is none of them.</summary>
+    public static bool TryParse(string? name, out EffectTrackInterpolation interpolation)
+    {
+        foreach (EffectTrackInterpolation candidate in Enum.GetValues<EffectTrackInterpolation>())
+        {
+            if (GetName(candidate) == name)
+            {
+                interpolation = candidate;
+                return true;
+            }
+        }
+
+        interpolation = EffectTrackInterpolation.Linear;
+        return false;
+    }
+
+    /// <summary>
+    /// The part of the way made at <paramref name="t"/>, the part of the time from 0 to 1 (clamped): exactly 0 at 0 and, but for
+    /// a step, which holds until the end, exactly 1 at 1.
+    /// </summary>
+    public static double GetWeight(EffectTrackInterpolation interpolation, double t)
+    {
+        t = Math.Clamp(t, 0.0, 1.0);
+        return interpolation switch
+        {
+            EffectTrackInterpolation.Step => 0.0,
+            EffectTrackInterpolation.Ease => EffectTrack.EaseWeight(t),
+            EffectTrackInterpolation.Accelerate => t * t,
+            EffectTrackInterpolation.Decelerate => 1.0 - (1.0 - t) * (1.0 - t),
+            _ => t,
+        };
+    }
+}
+
+/// <summary>One key of an <see cref="EffectTrack"/>: a time in seconds, a value, and the curve to the next key when it has its own.</summary>
 public readonly struct EffectTrackKey
 {
-    public EffectTrackKey(double time, Vector4 value)
+    public EffectTrackKey(double time, Vector4 value, EffectTrackInterpolation? interpolation = null)
     {
         Time = time;
         Value = value;
+        Interpolation = interpolation;
     }
 
     /// <summary>The time of the key, in seconds from the start of the effect.</summary>
@@ -51,11 +112,15 @@ public readonly struct EffectTrackKey
 
     /// <summary>The value of the key. Only the components of the track kind count.</summary>
     public Vector4 Value { get; }
+
+    /// <summary>The curve of the segment this key opens (ADR-0437 D3), or null for the one of the track. On the last key it has no effect.</summary>
+    public EffectTrackInterpolation? Interpolation { get; }
 }
 
 /// <summary>
 /// A property of a visual effect element animated by keys in seconds. Before the first key the track holds the value of the
-/// first key, after the last key the value of the last key. Between two keys it follows <see cref="Interpolation"/>.
+/// first key, after the last key the value of the last key. Between two keys it follows the curve of the first of them, or
+/// <see cref="Interpolation"/> when that key has none.
 /// Evaluating allocates nothing.<para/>
 /// A track can be read at a time in seconds (<see cref="Evaluate"/>) or at a whole step of a game-driven clock
 /// (<see cref="EvaluateAtStep"/>): the time of step <c>k</c> is <c>k / stepsPerSecond</c> as a double, and a key time that lies
@@ -87,7 +152,7 @@ public sealed class EffectTrack
 
     public EffectTrackKind Kind { get; }
 
-    /// <summary>The law between two keys. A <see cref="EffectTrackKind.Boolean"/> or <see cref="EffectTrackKind.Enum"/> track is always read as a step.</summary>
+    /// <summary>The law between two keys, for the keys without one of their own. A <see cref="EffectTrackKind.Boolean"/> or <see cref="EffectTrackKind.Enum"/> track is always read as a step.</summary>
     public EffectTrackInterpolation Interpolation { get; }
 
     /// <summary>
@@ -111,9 +176,18 @@ public sealed class EffectTrack
     public double LastKeyTime => _keys.Count == 0 ? 0.0 : _keys[^1].Time;
 
     /// <summary>Adds a key. Keys may be added in any order; two keys cannot share a time.</summary>
-    /// <exception cref="ArgumentException">The time or a component of the value is not finite, or a key already exists at this time.</exception>
-    public void AddKey(double time, Vector4 value)
+    /// <param name="interpolation">The curve to the next key, or null for the one of the track.</param>
+    /// <exception cref="ArgumentException">
+    /// The time or a component of the value is not finite, a key already exists at this time, or a curve is given to a key of a
+    /// track of booleans or choices, always read as steps.
+    /// </exception>
+    public void AddKey(double time, Vector4 value, EffectTrackInterpolation? interpolation = null)
     {
+        if (interpolation is { } curve && (!IsContinuousKind() || !Enum.IsDefined(curve)))
+        {
+            throw new ArgumentException("A key of a track of booleans or choices has no curve, and the curve of another key must exist.", nameof(interpolation));
+        }
+
         if (!double.IsFinite(time))
         {
             throw new ArgumentException("A key time must be finite.", nameof(time));
@@ -135,7 +209,7 @@ public sealed class EffectTrack
             throw new ArgumentException($"A key already exists at {time} seconds.", nameof(time));
         }
 
-        _keys.Insert(index, new EffectTrackKey(time, value));
+        _keys.Insert(index, new EffectTrackKey(time, value, interpolation));
     }
 
     public void AddNumberKey(double time, float value) => AddKey(time, new Vector4(value, 0f, 0f, 0f));
@@ -206,6 +280,31 @@ public sealed class EffectTrack
         return 0.5 - 0.5 * Math.Cos(Math.PI * t);
     }
 
+    /// <summary>
+    /// True when the value jumps on the way from the step before to <paramref name="step"/>: a key whose segment before it is read as
+    /// a step lies between them. A value that is drawn between two steps does not slide across a jump.
+    /// </summary>
+    internal bool JumpsAtStep(int step, int stepsPerSecond)
+    {
+        double before = (double)(step - 1) / stepsPerSecond;
+        double now = (double)step / stepsPerSecond;
+        for (int index = 1; index < _keys.Count; index++)
+        {
+            double time = KeyTime(index, stepsPerSecond);
+            if (time > now)
+            {
+                break;
+            }
+
+            if (time > before && CurveOf(index - 1) == EffectTrackInterpolation.Step)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private Vector4 EvaluateCore(double time, int stepsPerSecond, float multiplier)
     {
         int count = _keys.Count;
@@ -231,7 +330,7 @@ public sealed class EffectTrack
         {
             value = _keys[0].Value;
         }
-        else if (index == count - 1 || IsStepRead())
+        else if (index == count - 1 || CurveOf(index) == EffectTrackInterpolation.Step)
         {
             value = _keys[index].Value;
         }
@@ -240,7 +339,7 @@ public sealed class EffectTrack
             double t0 = KeyTime(index, stepsPerSecond);
             double t1 = KeyTime(index + 1, stepsPerSecond);
             double fraction = (time - t0) / (t1 - t0);
-            float weight = (float)(Interpolation == EffectTrackInterpolation.Ease ? EaseWeight(fraction) : fraction);
+            float weight = (float)EffectTrackInterpolations.GetWeight(CurveOf(index), fraction);
             Vector4 a = _keys[index].Value;
             Vector4 b = _keys[index + 1].Value;
             value = a + (b - a) * weight;
@@ -261,9 +360,10 @@ public sealed class EffectTrack
         return Math.Abs(time - nearestStep) < StepSnapSeconds ? nearestStep : time;
     }
 
-    private bool IsStepRead()
+    // The curve of the segment the key opens.
+    private EffectTrackInterpolation CurveOf(int index)
     {
-        return Interpolation == EffectTrackInterpolation.Step || Kind is EffectTrackKind.Boolean or EffectTrackKind.Enum;
+        return IsContinuousKind() ? _keys[index].Interpolation ?? Interpolation : EffectTrackInterpolation.Step;
     }
 
     private bool IsContinuousKind()
@@ -277,10 +377,11 @@ public sealed class EffectTrack
         if (Kind != EffectTrackKind.Number)
         {
             value.Y = ApplyComponent(value.Y, multiplier);
-            if (Kind != EffectTrackKind.Vector2)
-            {
-                value.Z = ApplyComponent(value.Z, multiplier);
-            }
+        }
+
+        if (Kind is EffectTrackKind.Vector3 or EffectTrackKind.Color)
+        {
+            value.Z = ApplyComponent(value.Z, multiplier);
         }
 
         return value;

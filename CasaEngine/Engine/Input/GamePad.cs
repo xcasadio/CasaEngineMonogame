@@ -20,7 +20,7 @@ public class GamePad
 
     public bool IsConnected => _currentState.IsConnected;
 
-    /// <summary>True on the update where a modal view gives the inputs back: every button down is held, none is newly pressed (ADR-0430).</summary>
+    /// <summary>True on the update where a modal view gives the inputs back: every button down is held, none is newly pressed (ADR-0483).</summary>
     internal bool IsReturning { get; private set; }
 
     public GamePadCapabilities Capabilities => Microsoft.Xna.Framework.Input.GamePad.GetCapabilities(_playerIndex);
@@ -148,7 +148,7 @@ public class GamePad
         Microsoft.Xna.Framework.Input.GamePad.SetVibration(_playerIndex, leftMotor, rightMotor);
     }
 
-    /// <param name="isReturning">True on the first update after a modal view closed (ADR-0430).</param>
+    /// <param name="isReturning">True on the first update after a modal view closed (ADR-0483).</param>
     internal void Update(IGamePadStateProvider gamePadStateProvider, bool isReturning = false)
     {
         IsReturning = isReturning;

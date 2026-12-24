@@ -1,7 +1,7 @@
 # Character Controller - CasaEngine
 
 > **Status:** Partial
-> **Verified against:** `bb78b7d43`; the flying mode (ADR-0418) against `60094b11c`
+> **Verified against:** `bb78b7d43`; the flying mode (ADR-0473) against `60094b11c`
 > **Verification:** code, tests
 > **Summary:** `CharacterControllerComponent` is the kinematic character mover (intent commands, sweep and slide, ground, slope, step, dash, coyote time, jump buffer, optional collision field and obstacle probe) with its companion components; crouch, network prediction and a dedicated debug draw are not built, and ladders exist only as a `LadderMove` in the heading mode.
 > **Code:** `CasaEngine/Framework/Scene/Entities/Components/CharacterController*.cs`, `CasaEngine/Framework/Physics/IMovementObstacleProbe.cs`, `CasaEngine/Framework/Scene/CharacterMotion/CharacterMotionSystem.cs`

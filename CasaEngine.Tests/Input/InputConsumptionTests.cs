@@ -6,7 +6,7 @@ using static CasaEngine.Tests.Input.InputSequenceRig;
 
 namespace CasaEngine.Tests.Input;
 
-/// <summary><see cref="PlayerInput.TryConsumeAction"/>, and what is forgotten while a player may not play (ADR-0420).</summary>
+/// <summary><see cref="PlayerInput.TryConsumeAction"/>, and what is forgotten while a player may not play (ADR-0475).</summary>
 public class InputConsumptionTests
 {
     private const double Update = 1d / 60d;

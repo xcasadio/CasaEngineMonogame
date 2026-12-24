@@ -7,12 +7,12 @@ using Xunit;
 
 namespace CasaEngine.Tests.Effects;
 
-/// <summary>The texture offset and scale tracks of a mesh element: track kind, version 11 format and validation (ADR-0421).</summary>
+/// <summary>The texture offset and scale tracks of a mesh element: track kind, version 13 format and validation (ADR-0414, ADR-0476).</summary>
 public sealed class VisualEffectMeshUvFormatTests
 {
     private const string ModelId = "11111111-1111-1111-1111-111111111111";
 
-    private static string Full(int version = 11) => $$"""
+    private static string Full(int version = 13) => $$"""
         {
           "id": "44444444-4444-4444-4444-444444444444",
           "name": "Scroll",
@@ -43,7 +43,7 @@ public sealed class VisualEffectMeshUvFormatTests
 
     private static string WithTracks(string element, string tracks) => $$"""
         {
-          "id": "44444444-4444-4444-4444-444444444444", "name": "E", "version": 11, "duration_seconds": 1.0,
+          "id": "44444444-4444-4444-4444-444444444444", "name": "E", "version": 13, "duration_seconds": 1.0,
           "elements": [ { {{element}}, "tracks": { {{tracks}} } } ]
         }
         """;
@@ -96,7 +96,7 @@ public sealed class VisualEffectMeshUvFormatTests
     }
 
     [Fact]
-    public void BothTracks_AreReadAndWrittenBackAtVersion11()
+    public void BothTracks_AreReadAndWrittenBackAtVersion13()
     {
         VisualEffectAsset asset = Load(Full());
         Assert.True(asset.Validate().IsValid, string.Join("; ", asset.Validate().Errors));
@@ -114,14 +114,14 @@ public sealed class VisualEffectMeshUvFormatTests
     }
 
     [Theory]
-    [InlineData(VisualEffectProperty.UvOffset)]
-    [InlineData(VisualEffectProperty.UvScale)]
-    public void OneTrack_AsksForVersion11_AndRemovingItRestoresTheVersion(VisualEffectProperty property)
+    [InlineData(VisualEffectProperty.UvOffset, 12)]
+    [InlineData(VisualEffectProperty.UvScale, 13)]
+    public void OneTrack_AsksForItsVersion_AndRemovingItRestoresTheVersion(VisualEffectProperty property, int version)
     {
         VisualEffectAsset asset = Load(Full());
         VisualEffectElement mesh = asset.Elements[0];
         mesh.Tracks.RemoveAll(track => track.Property != property);
-        Assert.Equal(11, (int)Save(asset)["version"]!);
+        Assert.Equal(version, (int)Save(asset)["version"]!);
         mesh.Tracks.Clear();
         Assert.Equal(VisualEffectAsset.LegacyWriteVersion, (int)Save(asset)["version"]!);
     }
@@ -130,9 +130,23 @@ public sealed class VisualEffectMeshUvFormatTests
     public void BothTracks_AreRefusedUnderVersion10WithTheirPath()
     {
         VisualEffectValidationResult result = Load(Full(version: 10)).Validate();
-        AssertError(result, "elements[0].tracks.uv_offset", "requires visual effect version 11");
-        AssertError(result, "elements[0].tracks.uv_scale", "requires visual effect version 11");
+        AssertError(result, "elements[0].tracks.uv_offset", "requires visual effect version 12");
+        AssertError(result, "elements[0].tracks.uv_scale", "requires visual effect version 13");
         Assert.Equal(2, result.Errors.Count);
+    }
+
+    [Fact]
+    public void AnOffsetInsideTheCellsOfAFlipbook_AsksForVersion13()
+    {
+        const string element = "\"type\": \"mesh\", \"model\": \"" + ModelId + "\", \"flipbook\": { \"columns\": 2, \"rows\": 2, \"frames_per_second\": 1.0 }";
+        const string offset = "\"uv_offset\": { \"keys\": [ { \"t\": 0, \"v\": { \"x\": 0.5, \"y\": 0 } } ] }";
+        VisualEffectAsset asset = Load(WithTracks(element, offset));
+        Assert.True(asset.Validate().IsValid, string.Join("; ", asset.Validate().Errors));
+        Assert.Equal(13, (int)Save(asset)["version"]!);
+
+        VisualEffectValidationResult old = Load(WithTracks(element, offset).Replace("\"version\": 13", "\"version\": 12", StringComparison.Ordinal)).Validate();
+        AssertError(old, "elements[0].tracks.uv_offset", "with a flipbook requires visual effect version 13");
+        Assert.Single(old.Errors);
     }
 
     [Theory]
@@ -141,7 +155,6 @@ public sealed class VisualEffectMeshUvFormatTests
     [InlineData("{ \"x\": 0 }")]
     [InlineData("{ \"x\": 0, \"y\": \"a\" }")]
     [InlineData("{ \"x\": 0, \"y\": 1e60 }")]
-    [InlineData("{ \"x\": 0, \"y\": 0, \"z\": 0 }")]
     public void AKeyThatIsNotTwoFiniteNumbers_IsRefusedWithItsPath(string value)
     {
         VisualEffectAsset asset = Load(WithTracks(

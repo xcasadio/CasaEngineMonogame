@@ -16,7 +16,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.UI;
 
-/// <summary>The class a screen names in <c>screen_class_name</c> (ADR-0426). The test assembly stands for the one of the game.</summary>
+/// <summary>The class a screen names in <c>screen_class_name</c> (ADR-0480). The test assembly stands for the one of the game.</summary>
 public sealed partial class DataDrivenScreenParametersTests
 {
     [Fact]

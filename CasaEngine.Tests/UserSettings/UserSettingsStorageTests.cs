@@ -3,7 +3,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.UserSettings;
 
-/// <summary>The storage of the saves, opened on the folder and the extension of the player settings (ADR-0406).</summary>
+/// <summary>The storage of the saves, opened on the folder and the extension of the player settings (ADR-0462).</summary>
 public sealed class UserSettingsStorageTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "CasaEngine-UserSettingsStorage-" + Guid.NewGuid().ToString("N"));

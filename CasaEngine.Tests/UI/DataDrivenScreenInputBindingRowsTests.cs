@@ -16,7 +16,7 @@ using ButtonState = Microsoft.Xna.Framework.Input.ButtonState;
 namespace CasaEngine.Tests.UI;
 
 /// <summary>
-/// The <c>input_binding_rows</c> of data-driven screens (ADR-0408) through the frame <c>UIRoot</c> runs, with the real
+/// The <c>input_binding_rows</c> of data-driven screens (ADR-0464) through the frame <c>UIRoot</c> runs, with the real
 /// settings of a player: Attack on A, Guard on B, Jump on X.
 /// </summary>
 public sealed partial class DataDrivenScreenInputBindingRowsTests : IDisposable
@@ -309,7 +309,7 @@ public sealed partial class DataDrivenScreenInputBindingRowsTests : IDisposable
         Assert.Equal("jump guard attack", Shown(screen));
     }
 
-    /// <summary>The setting of the reset comes from a parameter of the screen (ADR-0419): only the one of the rows releases.</summary>
+    /// <summary>The setting of the reset comes from a parameter of the screen (ADR-0474): only the one of the rows releases.</summary>
     [Theory]
     [InlineData("rows", "", "false", "attack guard jump")]
     [InlineData("hints", "heldA", "true", "jump guard attack")]

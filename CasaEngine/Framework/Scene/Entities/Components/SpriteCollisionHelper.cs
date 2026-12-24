@@ -26,6 +26,10 @@ public static class SpriteCollisionHelper
             color: GetProfileDebugColor(profileId));
     }
 
+    /// <summary>
+    /// Places a body along the world axes from a position and a scale: the volume is not turned around the origin, and
+    /// the matrix of the body carries the scale. The engine components do not use it.
+    /// </summary>
     public static void UpdateBodyTransformation(Vector3 position, Quaternion rotation, Vector3 scale,
         PhysicsBody collisionObject, Collision2d collision2d, Point origin, Rectangle spriteBounds)
     {
@@ -37,6 +41,74 @@ public static class SpriteCollisionHelper
             position.Z);
         collisionObject.WorldTransform = MatrixExtensions.Transformation(scale, rotation, translation);
     }
+
+    /// <summary>
+    /// Places the body of a drawn sprite: the centre of the volume goes through the matrix the
+    /// sprite is drawn with, the body takes <paramref name="rotation"/> and no scale (ADR-0432). A volume with a rotation of
+    /// its own takes its axes from that matrix instead (ADR-0443).
+    /// </summary>
+    internal static void UpdateBodyTransformation(in Matrix drawnWorld, Quaternion rotation,
+        PhysicsBody collisionObject, Collision2d collision2d, Point origin)
+    {
+        GetShapeHalfExtents(collision2d.Shape, out float halfWidth, out float halfHeight);
+
+        var localCenter = new Vector3(
+            collision2d.LocalPosition.X - origin.X + halfWidth,
+            -(collision2d.LocalPosition.Y - origin.Y + halfHeight),
+            0f);
+        var world = Matrix.CreateFromQuaternion(rotation);
+        if (collision2d.Rotation != 0f && collision2d.Shape is ShapeRectangle
+            && TryGetTurnedBox(in drawnWorld, Vector3.One, collision2d.Rotation, out var turned, out _))
+        {
+            world = turned;
+        }
+
+        world.Translation = Vector3.Transform(localCenter, drawnWorld);
+        collisionObject.WorldTransform = world;
+    }
+
+    /// <summary>
+    /// The pose and the size scale of the box of a volume turned by <paramref name="degrees"/>, clockwise on the image. Its
+    /// axes go through the matrix the image is drawn with, mirrors and parents included; its size takes the scale of the
+    /// component, as an unturned volume does, measured along the turned axes. Under an uneven scale a turned image is a
+    /// parallelogram: the box follows its width edge. False when the matrix gives no plane, on a flat axis.
+    /// </summary>
+    internal static bool TryGetTurnedBox(in Matrix drawnWorld, Vector3 localScale, float degrees, out Matrix orientation,
+        out Vector3 scale)
+    {
+        var (sin, cos) = MathF.SinCos(MathHelper.ToRadians(degrees));
+        var across = new Vector3(cos, -sin, 0f);
+        var upward = new Vector3(sin, cos, 0f);
+        scale = new Vector3(
+            new Vector2(localScale.X * across.X, localScale.Y * across.Y).Length(),
+            new Vector2(localScale.X * upward.X, localScale.Y * upward.Y).Length(),
+            MathF.Abs(localScale.Z));
+        orientation = Matrix.Identity;
+
+        var right = Vector3.TransformNormal(across, drawnWorld);
+        var up = Vector3.TransformNormal(upward, drawnWorld);
+        var upLengthSquared = up.LengthSquared();
+        if (right.LengthSquared() <= 0f || upLengthSquared <= 0f)
+        {
+            return false;
+        }
+
+        right.Normalize();
+        up -= right * Vector3.Dot(right, up);
+        if (up.LengthSquared() <= upLengthSquared * FlatAxisRatioSquared)
+        {
+            return false;
+        }
+
+        up.Normalize();
+        orientation.Right = right;
+        orientation.Up = up;
+        orientation.Backward = Vector3.Cross(right, up);
+        return true;
+    }
+
+    // Under this squared ratio the second axis of a turned box is flat against the first one.
+    private const float FlatAxisRatioSquared = 1e-6f;
 
     /// <summary>
     /// Half extents used to center a lowered volume on the authored top-left corner of the shape.

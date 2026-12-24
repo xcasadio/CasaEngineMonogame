@@ -118,7 +118,7 @@ public class EditorPlaySessionControllerTests
         Assert.Equal(AudioOutputMode.Stereo, service.OutputMode);
     }
 
-    /// <summary>ADR-0408: the player input mapping of the project is loaded for the session, before anything changes.</summary>
+    /// <summary>ADR-0464: the player input mapping of the project is loaded for the session, before anything changes.</summary>
     [Fact]
     public void ASessionOfAProjectThatNamesAnUnknownPlayerMapping_IsRefused_AndChangesNothing()
     {

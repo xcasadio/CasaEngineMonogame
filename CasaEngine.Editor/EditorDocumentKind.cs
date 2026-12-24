@@ -21,4 +21,5 @@ public enum EditorDocumentKind
     VisualEffect,
     DirectionalAnimation2d,
     ButtonsMapping,
+    PluginAsset,
 }

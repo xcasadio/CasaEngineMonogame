@@ -24,7 +24,7 @@ Play short sounds, looped sounds and long music in a game, route them through na
 
 ## Features
 
-- Resident sounds: one-shot, looped, with an optional loop point (`loop_start_sample`: the attack plays once, the rest repeats), volume, pitch (octaves, -1 to 1), pan, fades, pause and resume.
+- Resident sounds: one-shot, looped (whole, or from `loop_start_sample` after an attack that plays once), with an optional loop point (`loop_start_sample`: the attack plays once, the rest repeats), volume, pitch (octaves, -1 to 1), pan, fades, pause and resume.
 - Variations: a random file, volume factor and pitch offset per play; voice priorities with stealing; exclusion groups. See [audio-system.md](audio-system.md) sections 3 and 4.
 - Streamed music: fade in, fade out, crossfade, loop point (`loop_start_sample`). See section 5 of the same page.
 - Bus graph on the software backend: effects (biquad filter, compressor, reverb, limiter, ducking), sends, bus fades, snapshots, a Master limiter, level meters. Section 2 bis.

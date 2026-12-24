@@ -17,12 +17,6 @@ public sealed class PlaySoundCutsceneActionData : CutsceneActionData
     /// <summary>Empty keeps the bus declared by the asset.</summary>
     public string BusName { get; set; } = string.Empty;
 
-    /// <summary>
-    /// Names the voice for the FadeSound and StopSound actions of the same play (ADR-0425): ASCII letters, digits, <c>-</c> and
-    /// <c>_</c>. Optional, null for none. Another sound started under the same name takes it, and the first one goes on.
-    /// </summary>
-    public string Name { get; set; }
-
     /// <summary>Whether the voice stops with the current world (default), survives it, or stops with the play of the cutscene.</summary>
     public CutsceneAudioLifetime Lifetime { get; set; } = CutsceneAudioLifetime.World;
 
@@ -46,6 +40,15 @@ public sealed class PlaySoundCutsceneActionData : CutsceneActionData
     /// keeps its last position. Needs <see cref="EntityName"/>. False plays at the position of the start only.
     /// </summary>
     public bool Follow { get; set; }
+
+    /// <summary>
+    /// A name that makes the sound a held one (ADR-0419): it belongs to its play, and the
+    /// FadeSound (ADR-0479) and StopSound actions of that play act on it. It stops when the play ends, is stopped, fails
+    /// or is replaced, and when the entity it is played at leaves the world. The name counts in that play only, compares
+    /// ordinally, and may be shared by several sounds, which add up. Optional: null or empty lets the sound play on by itself.
+    /// Not allowed with <see cref="CutsceneAudioLifetime.Game"/>.
+    /// </summary>
+    public string Name { get; set; }
 
     /// <summary>What the loader found malformed, by JSON key. The validator reports these.</summary>
     public Dictionary<string, string> FormatErrors { get; } = new();

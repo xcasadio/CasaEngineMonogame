@@ -83,6 +83,23 @@ public class StaticModelComponent : PrimitiveComponent
     /// <summary>The offset set by <see cref="SetUvOffset"/> for <paramref name="slotIndex"/>, when there is one.</summary>
     public bool TryGetUvOffset(int slotIndex, out Vector2 offset) => _uvOffsetOverrides.TryGet(slotIndex, out offset);
 
+    /// <summary>
+    /// The name of the morph clip of the model this component plays (ADR-0410), or null; set by a visual effect before the
+    /// component enters the world. The time of the clip is the one of <see cref="EffectDraw"/>. Runtime only.
+    /// </summary>
+    internal string MorphClipName { get; set; }
+
+    /// <summary>True plays the morph clip again when it ends.</summary>
+    internal bool MorphLoop { get; set; }
+
+    /// <summary>The morph clip found in the model for <see cref="MorphClipName"/>, null when the model has none of this name.</summary>
+    internal StaticMorphClip MorphClip { get; private set; }
+
+    /// <summary>The meshes that have a shape of their own while the clip plays, one per node that has one.</summary>
+    internal IReadOnlyList<StaticMorphMeshInstance> MorphInstances => _morphInstances ?? (IReadOnlyList<StaticMorphMeshInstance>)Array.Empty<StaticMorphMeshInstance>();
+
+    private List<StaticMorphMeshInstance> _morphInstances;
+
     public StaticModelComponent() { }
 
     public override void Draw(float elapsedTime)
@@ -95,6 +112,16 @@ public class StaticModelComponent : PrimitiveComponent
         }
 
         base.Draw(elapsedTime);
+    }
+
+    internal override void SubmitShadowCasters()
+    {
+        if (EffectDraw is { IsDrawn: false })
+        {
+            return;
+        }
+
+        base.SubmitShadowCasters();
     }
 
     public StaticModelComponent(StaticModelComponent other) : base(other)
@@ -122,8 +149,24 @@ public class StaticModelComponent : PrimitiveComponent
             StaticModel = null;
         }
 
+        ReleaseMorphInstances();
         ReleaseStaticModelHandle();
         base.Detach();
+    }
+
+    private void ReleaseMorphInstances()
+    {
+        if (_morphInstances == null)
+        {
+            return;
+        }
+
+        foreach (StaticMorphMeshInstance instance in _morphInstances)
+        {
+            instance.Dispose();
+        }
+
+        _morphInstances.Clear();
     }
 
     private void ReleaseStaticModelHandle()
@@ -276,6 +319,8 @@ public class StaticModelComponent : PrimitiveComponent
 
         StaticModel?.Initialize(world.Game.AssetContentManager);
         NormalizeMaterialOverrides();
+        ReleaseMorphInstances();
+        Dictionary<StaticModelNode, StaticMorphChannel> morphChannels = FindMorphChannels();
 
         if (StaticModel?.RootNode != null)
         {
@@ -290,11 +335,40 @@ public class StaticModelComponent : PrimitiveComponent
             }
 
             // Build the component hierarchy from the model node tree.
-            BuildHierarchy(StaticModel.RootNode, this, world);
+            BuildHierarchy(StaticModel.RootNode, this, world, morphChannels);
         }
     }
 
-    private void BuildHierarchy(StaticModelNode node, SceneComponent parent, CasaEngine.Framework.Scene.World.World world)
+    // The channel of the morph clip that moves each node, or null when the component plays no clip.
+    private Dictionary<StaticModelNode, StaticMorphChannel> FindMorphChannels()
+    {
+        MorphClip = MorphClipName == null ? null : StaticModel?.MorphClips.Find(clip => string.Equals(clip.Name, MorphClipName, StringComparison.Ordinal));
+        if (MorphClip == null)
+        {
+            return null;
+        }
+
+        var nodes = StaticModelNodePaths.Build(StaticModel.RootNode).ToDictionary(static entry => entry.Path, static entry => entry.Node, StringComparer.Ordinal);
+        var channels = new Dictionary<StaticModelNode, StaticMorphChannel>(ReferenceEqualityComparer.Instance);
+        foreach (StaticMorphChannel channel in MorphClip.Channels)
+        {
+            foreach (string path in channel.Nodes)
+            {
+                if (nodes.TryGetValue(path, out StaticModelNode node))
+                {
+                    channels[node] = channel;
+                }
+            }
+        }
+
+        return channels;
+    }
+
+    private void BuildHierarchy(
+        StaticModelNode node,
+        SceneComponent parent,
+        CasaEngine.Framework.Scene.World.World world,
+        Dictionary<StaticModelNode, StaticMorphChannel> morphChannels)
     {
         StaticModelMesh modelMesh = null;
         if (node.MeshIndex >= 0 && node.MeshIndex < StaticModel!.Meshes.Count)
@@ -321,6 +395,14 @@ public class StaticModelComponent : PrimitiveComponent
             var resolvedOverrides = CreateResolvedMaterialOverrides(modelMesh, world.Game.AssetContentManager, out _);
             sub.MaterialOverridesBySlotIndex = resolvedOverrides?.MaterialOverridesBySlotIndex;
             sub.PropertyOverridesBySlotIndex = resolvedOverrides?.PropertyOverridesBySlotIndex;
+
+            // A clip that plays gives a shape to the nodes it moves, and to those that rest on another shape than the base.
+            if (morphChannels != null && modelMesh.MorphTargets.Count > 0
+                && (morphChannels.TryGetValue(node, out StaticMorphChannel channel) || node.MorphWeights.Targets.Length > 0))
+            {
+                sub.MorphInstance = new StaticMorphMeshInstance(modelMesh, MorphClip, channel, node.MorphWeights, MorphLoop);
+                (_morphInstances ??= new List<StaticMorphMeshInstance>()).Add(sub.MorphInstance);
+            }
         }
 
         // Entered here, once, with the world this call runs for: the model enters from its own InitializeWithWorld, so
@@ -340,7 +422,7 @@ public class StaticModelComponent : PrimitiveComponent
 
         foreach (var child in node.Children)
         {
-            BuildHierarchy(child, sub, world);
+            BuildHierarchy(child, sub, world, morphChannels);
         }
     }
 

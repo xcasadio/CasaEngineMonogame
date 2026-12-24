@@ -12,7 +12,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.UserSettings;
 
-/// <summary>A player who exchanges buttons can always use the menus: the UI has its own copy of the mapping (ADR-0408).</summary>
+/// <summary>A player who exchanges buttons can always use the menus: the UI has its own copy of the mapping (ADR-0464).</summary>
 // Mutates the asset catalog and the engine environment: serialized collection.
 [Collection(ProjectEnvironmentCollection.Name)]
 public class InputBindingUIKeysTests

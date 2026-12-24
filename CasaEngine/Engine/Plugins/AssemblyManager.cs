@@ -18,17 +18,12 @@ public class AssemblyManager
     // The assembly this manager registered with the script factory (default loader only), so a reload replaces it.
     private Assembly _registeredAssembly;
 
+    // What the current gameplay plugin entrusted to the engine; empty for a plugin that entrusts nothing.
+    private PluginRegistrationScope _registrations;
+
     /// <summary>Loads the gameplay assembly and initializes its plugin with empty launch arguments (ADR-0330).</summary>
-    /// <remarks>No project receives the typed data schemas that the plugin declares: a warning says so.</remarks>
     public void Load(string fileName)
-    {
-        var context = new PluginContext(Array.Empty<string>(), EngineEnvironment.ProjectPath);
-        Load(fileName, context);
-        if (!context.TypedDataSchemas.IsEmpty)
-        {
-            Logs.WriteWarning($"The typed data schemas declared by '{fileName}' are ignored: it was loaded without the context of a project.");
-        }
-    }
+        => Load(fileName, new PluginContext(Array.Empty<string>(), EngineEnvironment.ProjectPath));
 
     /// <summary>
     /// Loads the gameplay assembly and initializes its plugin: <see cref="IPluginWithContext.Initialize(PluginContext)"/>
@@ -38,8 +33,8 @@ public class AssemblyManager
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        // Before the loader, which unloads the previous assembly in the editor: its schemas reference its types.
-        context.TypedDataSchemas.RemovePluginSchemas();
+        // Before the loader: the editor's loader unloads the previous assembly, which these entries would keep alive.
+        ReleaseRegistrations();
 
         var fullPath = Path.Combine(EngineEnvironment.ProjectPath, fileName);
         if (!File.Exists(fullPath))
@@ -59,27 +54,44 @@ public class AssemblyManager
         }
 
         var plugin = (IPlugin)Activator.CreateInstance(pluginClass);
-        InitializePlugin(plugin, context);
+        _registrations = context.Registrations;
+        try
+        {
+            InitializePlugin(plugin, context);
+        }
+        catch
+        {
+            ReleaseRegistrations();
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Stops the plugin of the gameplay assembly: <see cref="IPluginWithShutdown.Shutdown"/> when it implements it, then its
+    /// <see cref="PluginContext.Registrations"/> in reverse order (ADR-0406). The assembly itself stays registered.
+    /// </summary>
+    public void ReleaseRegistrations()
+    {
+        var registrations = _registrations;
+        _registrations = null;
+        registrations?.Dispose();
     }
 
     internal static void InitializePlugin(IPlugin plugin, PluginContext context)
     {
-        if (plugin is not IPluginWithContext pluginWithContext)
-        {
-            plugin.Initialize();
-            return;
-        }
-
-        bool succeeded = false;
-        context.TypedDataSchemas.BeginPluginDeclaration();
-        try
+        if (plugin is IPluginWithContext pluginWithContext)
         {
             pluginWithContext.Initialize(context);
-            succeeded = true;
         }
-        finally
+        else
         {
-            context.TypedDataSchemas.EndPluginDeclaration(succeeded);
+            plugin.Initialize();
+        }
+
+        // Added last, so undone first: Shutdown runs while the registrations of the plugin are still active.
+        if (plugin is IPluginWithShutdown pluginWithShutdown)
+        {
+            context.Registrations.Add(pluginWithShutdown.Shutdown);
         }
     }
 
@@ -89,16 +101,22 @@ public class AssemblyManager
     // unregisters by itself: the manager then registers nothing and keeps no reference.
     private void RegisterScriptAssembly(Assembly gamePlayAssembly)
     {
-        if (_registeredAssembly != null)
-        {
-            ElementFactory.UnregisterScriptAssembly(_registeredAssembly);
-            _registeredAssembly = null;
-        }
+        UnregisterScriptAssembly();
 
         if (AssemblyLoader == DefaultAssemblyLoader)
         {
             ElementFactory.RegisterScriptAssembly(gamePlayAssembly);
             _registeredAssembly = gamePlayAssembly;
+        }
+    }
+
+    /// <summary>Forgets the assembly this manager registered: the next project loads its code through the plugin manager.</summary>
+    internal void UnregisterScriptAssembly()
+    {
+        if (_registeredAssembly != null)
+        {
+            ElementFactory.UnregisterScriptAssembly(_registeredAssembly);
+            _registeredAssembly = null;
         }
     }
 }

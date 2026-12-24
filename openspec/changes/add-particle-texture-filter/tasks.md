@@ -24,7 +24,7 @@ Tests : ciblés par classe ; tests graphiques en série, sous le verrou commun (
 
 - [ ] ⏳ 3.1 Montrer les deux filtrages dans `ParticleSystemDemo`. Validation : démo lancée et capturée ; 🧪 tant que l'auteur ne l'a pas vue.
 - [ ] ⏳ 3.2 Mettre à jour les documents de la section « Documentation Impact » et écrire l'ADR (`Proposed`). Validation : liens contrôlés sur les fichiers touchés.
-  - Fait sur la branche commune : ADR-0417 (`Proposed`), écrit d'après `design.md`. Restent les documents.
+  - Fait sur la branche commune : ADR-0472 (`Proposed`), écrit d'après `design.md`. Restent les documents.
 
 ## 4. Intégration
 

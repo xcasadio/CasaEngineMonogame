@@ -38,7 +38,7 @@ public readonly struct TransformTrackSample
 }
 
 /// <summary>
-/// A <c>.transformtrack</c> asset (ADR-0424): keys of position, rotation and scale, in seconds, each channel with its own times.
+/// A <c>.transformtrack</c> asset (ADR-0478): keys of position, rotation and scale, in seconds, each channel with its own times.
 /// Immutable once loaded. Sampling allocates nothing; following a track costs the same whatever its number of keys, and a jump
 /// to another instant costs a binary search.
 /// </summary>

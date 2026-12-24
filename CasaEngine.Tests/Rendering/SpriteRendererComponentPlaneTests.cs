@@ -8,7 +8,7 @@ using Xunit;
 namespace CasaEngine.Tests.Rendering;
 
 /// <summary>
-/// The parts of a sprite drawn in a plane of the world (ADR-0411): the corners, the flips and the order the renderer queues.
+/// The parts of a sprite drawn in a plane of the world (ADR-0467): the corners, the flips and the order the renderer queues.
 /// No GPU: the queue is read back.
 /// </summary>
 public class SpriteRendererComponentPlaneTests

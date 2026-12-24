@@ -9,58 +9,41 @@ using JsonSerializer = System.Text.Json.JsonSerializer;
 
 namespace CasaEngine.Framework.Assets.Data;
 
-/// <summary>Explicit schema registrations of one project, owned by its runtime context.</summary>
+/// <summary>Explicit schema registrations local to one content manager.</summary>
 public sealed class TypedDataSchemaRegistry
 {
     private readonly Dictionary<(string Id, int Version), TypedDataSchema> _schemas = new();
 
-    // The schemas the gameplay plugin declared while it initialized: they leave with it. The others belong to the host.
-    private readonly List<(string Id, int Version)> _pluginSchemas = new();
-    private bool _isPluginDeclaring;
-
-    internal bool IsEmpty => _schemas.Count == 0;
-
     /// <summary>Registers a trusted JSON object DTO for exactly one schema version.</summary>
-    public void Register<T>(string schemaId, int version) where T : class
+    public void Register<T>(string schemaId, int version) where T : class => Add<T>(schemaId, version);
+
+    /// <summary>Same as <see cref="Register{T}"/>, for a caller that withdraws the schema later.</summary>
+    internal TypedDataSchema Add<T>(string schemaId, int version) where T : class
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(schemaId);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(version);
-        if (!_schemas.TryAdd((schemaId, version), new TypedDataSchema<T>()))
+        var schema = new TypedDataSchema<T>();
+        if (!_schemas.TryAdd((schemaId, version), schema))
         {
             throw new InvalidOperationException($"Typed data schema '{schemaId}' version {version} is already registered.");
         }
 
-        if (_isPluginDeclaring)
-        {
-            _pluginSchemas.Add((schemaId, version));
-        }
+        return schema;
     }
 
-    /// <summary>From here to <see cref="EndPluginDeclaration"/>, every registration belongs to the gameplay plugin.</summary>
-    internal void BeginPluginDeclaration()
-    {
-        RemovePluginSchemas();
-        _isPluginDeclaring = true;
-    }
+    internal bool Contains(TypedDataSchema schema) => _schemas.ContainsValue(schema);
 
-    internal void EndPluginDeclaration(bool succeeded)
+    internal void Remove(TypedDataSchema schema)
     {
-        _isPluginDeclaring = false;
-        if (!succeeded)
+        foreach (var pair in _schemas)
         {
-            RemovePluginSchemas();
+            if (ReferenceEquals(pair.Value, schema))
+            {
+                _schemas.Remove(pair.Key);
+                TypedDataTypeRelease.NotifyWithdrawn(schema.DataType);
+                return;
+            }
         }
-    }
-
-    /// <summary>Removes what the gameplay plugin declared, so that nothing here references its assembly any more.</summary>
-    internal void RemovePluginSchemas()
-    {
-        foreach (var key in _pluginSchemas)
-        {
-            _schemas.Remove(key);
-        }
-
-        _pluginSchemas.Clear();
     }
 
     internal TypedDataSchema Resolve(string schemaId, int version)
@@ -97,8 +80,9 @@ public sealed class TypedDataSchemaRegistry
             throw new InvalidDataException("A typed data document requires JSON objects in 'data' and 'provenance'.");
         }
 
-        Resolve(schemaId, version).Validate(payload);
-        return new TypedDataAsset(id, schemaId, version, document, this);
+        var schema = Resolve(schemaId, version);
+        schema.Validate(payload);
+        return new TypedDataAsset(id, schemaId, version, document, schema);
     }
 }
 
@@ -118,18 +102,16 @@ internal abstract class TypedDataSchema
 
 internal sealed class TypedDataSchema<T> : TypedDataSchema where T : class
 {
-    // The default contract, with a resolver of its own: the shared default options cache the metadata of T for the life of
-    // the process, which would keep a reloaded gameplay assembly in memory (ADR-0428).
-    private readonly JsonSerializerOptions _options = new() { TypeInfoResolver = new DefaultJsonTypeInfoResolver() };
+    // Each options instance caches the metadata of the types it reads. The default instance lives as long as the process: it
+    // would keep the type of a plugin, and its load context, after the schema is withdrawn. Same settings as the default.
+    internal JsonSerializerOptions Options { get; } = new() { TypeInfoResolver = new DefaultJsonTypeInfoResolver() };
 
     internal override Type DataType => typeof(T);
-
-    internal string Serialize(T data) => JsonSerializer.Serialize(data, _options);
 
     internal T Read(JObject payload)
     {
         // The DTO is selected by trusted registration, never by JSON type metadata.
-        var data = JsonSerializer.Deserialize<T>(payload.ToString(Formatting.None), _options);
+        var data = JsonSerializer.Deserialize<T>(payload.ToString(Formatting.None), Options);
         if (data is null || data.GetType() != typeof(T))
         {
             throw new InvalidDataException($"The payload must deserialize to '{typeof(T).FullName}'.");
@@ -185,6 +167,13 @@ internal static class TypedDataJson
     private static JToken ReadNumber(JsonElement element)
     {
         var literal = element.GetRawText();
+
+        // Neither an integer nor a decimal keeps the sign of a negative zero, so its literal is kept.
+        if (literal[0] == '-' && element.TryGetDouble(out var real) && real == 0d)
+        {
+            return new JRaw(literal);
+        }
+
         if (literal.AsSpan().IndexOfAny('.', 'e', 'E') < 0)
         {
             return element.TryGetInt64(out var integer)
@@ -193,8 +182,23 @@ internal static class TypedDataJson
         }
 
         // A raw token preserves valid numbers that the editor's JSON DOM would otherwise round.
-        return element.TryGetDecimal(out var number) && JsonElement.DeepEquals(element, JsonSerializer.SerializeToElement(number))
-            ? new JValue(number)
-            : new JRaw(literal);
+        if (element.TryGetDecimal(out var number) && JsonElement.DeepEquals(element, JsonSerializer.SerializeToElement(number)))
+        {
+            var value = new JValue(number);
+            if (HasSameBits(element, value.ToString(Formatting.None)))
+            {
+                return value;
+            }
+        }
+
+        return new JRaw(literal);
+    }
+
+    // Two literals of the same number can be read one bit apart: long digits followed by ".0" are, on .NET 9.0.
+    private static bool HasSameBits(JsonElement element, string writtenLiteral)
+    {
+        using var written = JsonDocument.Parse(writtenLiteral);
+        return BitConverter.DoubleToInt64Bits(element.GetDouble()) == BitConverter.DoubleToInt64Bits(written.RootElement.GetDouble())
+            && BitConverter.SingleToInt32Bits(element.GetSingle()) == BitConverter.SingleToInt32Bits(written.RootElement.GetSingle());
     }
 }

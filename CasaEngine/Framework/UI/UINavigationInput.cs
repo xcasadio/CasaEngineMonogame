@@ -22,7 +22,7 @@ namespace CasaEngine.Framework.UI;
 /// <b>Repeat:</b> a direction moves when it is pressed, then repeats. There is one timer for all of them, started
 /// again whenever the set of held bindings changes. Every other action fires on its edge only.
 /// <para/>
-/// <b>Gamepads (ADR-0404):</b> by default the desktop's own, and an action that names another one is refused. With a
+/// <b>Gamepads (ADR-0460):</b> by default the desktop's own, and an action that names another one is refused. With a
 /// <see cref="UIGamePadSelection"/>, every action is read on each chosen gamepad, whatever gamepad it names. An action stays
 /// held as long as one of them holds it, and an absent gamepad is one at rest.
 /// <para/>
@@ -181,7 +181,7 @@ public sealed class UINavigationInput
 
     /// <summary>
     /// While true, left and right go to <see cref="HorizontalStep"/> and never to the desktop, whatever
-    /// <see cref="NavigationDirections"/> leaves out (ADR-0407). They still repeat as the mapping says.
+    /// <see cref="NavigationDirections"/> leaves out (ADR-0463). They still repeat as the mapping says.
     /// </summary>
     public bool IsHorizontalCaptured { get; set; }
 

@@ -3,7 +3,7 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Framework.Rendering;
 
 /// <summary>
-/// Separates in depth the parts of a sprite that lie in one plane of the world (ADR-0411). Each part is brought toward the
+/// Separates in depth the parts of a sprite that lie in one plane of the world (ADR-0467). Each part is brought toward the
 /// viewer along its lines of sight, by a very small step times its rank: its picture on the screen does not move, only its
 /// depth does. The step is the larger of a number of steps of a 24-bit depth buffer at the distance of the sprite and of the
 /// rounding of the coordinates of the world.

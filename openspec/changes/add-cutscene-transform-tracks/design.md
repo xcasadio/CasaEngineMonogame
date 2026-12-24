@@ -27,7 +27,7 @@ Voir proposal.md pour les faits. Dans une mise à jour, le monde exécute les co
 }
 ```
 
-Une ligne par clé garde un fichier court et des différences lisibles. Les canaux sont séparés, car leurs clés tombent rarement aux mêmes instants. Alternatives écartées : un objet par clé, plus long à écrire et à lire ; un format binaire, sans besoin mesuré ; étendre `.cameratrack`, dont les temps sont en images. → ADR-0424.
+Une ligne par clé garde un fichier court et des différences lisibles. Les canaux sont séparés, car leurs clés tombent rarement aux mêmes instants. Alternatives écartées : un objet par clé, plus long à écrire et à lire ; un format binaire, sans besoin mesuré ; étendre `.cameratrack`, dont les temps sont en images. → ADR-0478.
 
 ### 2. Mémoire et recherche
 

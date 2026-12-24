@@ -16,6 +16,7 @@ using CasaEngine.EditorServices.History;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Cutscenes;
+using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Input;
 using CasaEngine.Framework.Rendering.ScreenEffects;
 using CasaEngine.Framework.Scene.Entities;
@@ -89,6 +90,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     private CutsceneActionData? _selectedAction;
     private CutsceneDebugSnapshot? _runtimeSnapshot;
     private string? _loadedRelativePath;
+    private Guid _loadedCatalogId;
     private string? _historyContextId;
     private string _message = string.Empty;
     private bool _lastDirty;
@@ -318,6 +320,33 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             ExecuteCommand(historyContext, new EditorCompositeCommand(description, commands));
         }
 
+        return null;
+    }
+
+    /// <summary>
+    /// Edits the keyed tracks of an <c>AnimateTransform</c> action as a single entry of the history (ADR-0437).
+    /// <paramref name="change"/> edits a copy of the list and returns the reason it refuses, or null; a refusal writes nothing.
+    /// Returns a message when the change is refused.
+    /// </summary>
+    internal string? EditTracks(AnimateTransformCutsceneActionData action, string description, Func<List<VisualEffectPropertyTrack>, string?> change)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        ArgumentNullException.ThrowIfNull(change);
+
+        string? refusal = GetEditRefusal(action, out var historyContext);
+        if (refusal != null)
+        {
+            return refusal;
+        }
+
+        var tracks = new List<VisualEffectPropertyTrack>(action.Tracks);
+        refusal = change(tracks);
+        if (refusal != null)
+        {
+            return refusal;
+        }
+
+        ExecuteCommand(historyContext, new SetCutsceneActionTracksCommand(action, tracks, description));
         return null;
     }
 
@@ -917,8 +946,8 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     }
 
     /// <summary>
-    /// Resizes an action from the timeline (ADR-0280): writes its declared duration, aligned on 1/60 s and at least one frame,
-    /// in seconds or in frames according to its type, as one entry of the history; the action is selected afterwards. Returns a
+    /// Resizes an action from the timeline (ADR-0280): writes its declared duration in seconds, aligned on 1/60 s and at least
+    /// 1/60 s (ADR-0392), as one entry of the history; the action is selected afterwards. Returns a
     /// message when the resize is refused (no asset, a play session of the editor, an action that is not in the cutscene, an
     /// action without a declared duration, a duration that is not a number or that is already the one of the action, see
     /// <see cref="CutsceneActionDuration.GetResizeRefusal"/>), and null when it is done.
@@ -1240,7 +1269,8 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
 
     /// <summary>
     /// Starts editing a session (see <see cref="TryLoadAsset"/>). Whatever was edited before is replaced; the history of the
-    /// context starts again and the document is clean.
+    /// context starts again and the document is clean, unless the session was upgraded from an older version of the format
+    /// (<see cref="CutsceneEditSession.UpgradeNotice"/>): it is then modified until it is saved, and the status line shows the notice.
     /// </summary>
     public void LoadAsset(CutsceneEditSession session, string fullPath)
     {
@@ -1254,6 +1284,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
 
         _session = session;
         _loadedRelativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
+        _loadedCatalogId = OpenAssetFile.CatalogIdOf(_loadedRelativePath);
         _message = string.Empty;
         _document = CutsceneReadOnlyDocumentBuilder.Build(session.Asset, _runtimeSnapshot);
 
@@ -1262,6 +1293,11 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             // The entries of the previous document would undo into a document nobody shows.
             EditorHistoryService.Current.Clear(historyContext);
             _dirtyState.MarkSaved(historyContext);
+            if (session.UpgradeNotice != null)
+            {
+                // Opened from an older version (ADR-0392): modified until the author saves it in the current version.
+                _dirtyState.MarkUnsaved(historyContext);
+            }
         }
 
         RefreshHeader();
@@ -1319,6 +1355,12 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             return false;
         }
 
+        if (!OpenAssetFile.TryFollow(_loadedCatalogId, ref _loadedRelativePath, out errorMessage))
+        {
+            SetMessage(errorMessage);
+            return false;
+        }
+
         try
         {
             EditorAssetWriterService.SaveAsset(_loadedRelativePath, _session.Asset, EditorAssetSaveSource.CutsceneEditorPanel);
@@ -1336,6 +1378,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             _dirtyState.MarkSaved(historyContext);
         }
 
+        _session.MarkUpgradeSaved();
         _message = $"Saved {_loadedRelativePath}";
         RefreshHeader();
         NotifyDirtyStateIfChanged();
@@ -2674,6 +2717,11 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             ? "Validation OK."
             : $"{issueCount.ToString(CultureInfo.InvariantCulture)} validation issue(s).";
         string text = $"{validity} {(IsDirty ? "Modified." : "Not modified.")}";
+        if (_session?.UpgradeNotice is { } upgradeNotice)
+        {
+            text = $"{text} {upgradeNotice}";
+        }
+
         _statusText.Text = _message.Length == 0 ? text : $"{text}  |  {EscapeMarkup(_message)}";
     }
 

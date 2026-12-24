@@ -8,7 +8,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Audio;
 
-/// <summary><see cref="AudioService.OutputMode"/> with and without the backend capability (ADR-0405).</summary>
+/// <summary><see cref="AudioService.OutputMode"/> with and without the backend capability (ADR-0461).</summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public class AudioServiceOutputModeTests
 {

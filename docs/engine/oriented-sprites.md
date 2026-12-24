@@ -6,7 +6,7 @@
 > **Summary:** A sprite component is drawn with its world transform (position, orientation, scale, parents included) or facing the camera of each view, according to its orientation mode; the document covers the modes, the depth offset, attaching a sprite to a camera, visibility and limits.
 > **Code:** `CasaEngine/Framework/Scene/Entities/Components/StaticSpriteComponent.cs`, `AnimatedSpriteComponent.cs`, `SpriteOrientationMode.cs`, `SpriteOrientation.cs`, `CasaEngine/Framework/Rendering/SpriteDepthStep.cs`, `SpriteDepthOffset.cs`, `SceneComponent.ExpandByDrawableDescendants`, `Projects/OrientedSpriteSample`
 
-By default a `StaticSpriteComponent` is drawn with the world transform of its component: position, orientation and scale, parents included ([ADR-0151](../decisions/0151-a-sprite-is-drawn-with-the-world-transform-of-its-component.md)). A turned sprite is seen turned, and a sprite follows what it is attached to. An orientation mode makes a static or an animated sprite face the camera instead ([ADR-0411](../decisions/0411-sprites-choose-how-they-face-the-camera.md)).
+By default a `StaticSpriteComponent` is drawn with the world transform of its component: position, orientation and scale, parents included ([ADR-0151](../decisions/0151-a-sprite-is-drawn-with-the-world-transform-of-its-component.md)). A turned sprite is seen turned, and a sprite follows what it is attached to. An orientation mode makes a static or an animated sprite face the camera instead ([ADR-0467](../decisions/0467-sprites-choose-how-they-face-the-camera.md)).
 
 ## Orientation modes
 
@@ -45,7 +45,7 @@ That step is sixteen steps of a 24-bit depth buffer, so it grows with the square
 
 ## Depth offset
 
-A sprite whose picture goes below the ground, or through a wall, is cut there. `StaticSpriteComponent.DepthOffset` and `AnimatedSpriteComponent.DepthOffset` make it nearer to the camera for the depth test only, by a distance in units of the world ([ADR-0414](../decisions/0414-a-sprite-comes-nearer-to-the-camera-by-a-distance-of-the-world.md)):
+A sprite whose picture goes below the ground, or through a wall, is cut there. `StaticSpriteComponent.DepthOffset` and `AnimatedSpriteComponent.DepthOffset` make it nearer to the camera for the depth test only, by a distance in units of the world ([ADR-0470](../decisions/0470-a-sprite-comes-nearer-to-the-camera-by-a-distance-of-the-world.md)):
 
 ```csharp
 sprite.DepthOffset = 12f;
@@ -77,7 +77,7 @@ Two sprites with the same offset keep their real order. To separate two meshes t
 ## What a sprite follows
 
 - Its own transform: `coordinates` (or `local_transform`) in the data, `LocalPosition`, `LocalOrientation` and `LocalScale` in code.
-- The component it is a child of (`children_component` in the data, `AddChildComponent` in code), then the root component of the parent entity of its entity.
+- The component it is a child of (`children_component` in the data, `AddChildComponent` in code), else the root component of the parent entity of its entity.
 - The quad of the sprite is sized by its source rectangle and placed by its origin, in the local xy plane, facing the local +z.
 
 ## Attaching a picture to a camera
@@ -131,11 +131,11 @@ The bounds of a sprite that faces the camera are a box around a sphere centred o
 - **A sprite that goes through the ground is cut** by the depth test, like any other geometry. With `FaceCamera`, a sprite placed by its feet leans back when the camera looks down, and what is drawn below its origin goes under the ground. A [depth offset](#depth-offset) shows it whole.
 - **A depth offset cannot tell the ground from another object**: the sprite also covers what stands less than the offset in front of it.
 - **In `Planar`, the parts of an animated sprite share one depth.** Under a perspective camera that sees them at an angle, one part can flicker through another. Use another mode in a 3D world.
-- **A sprite carried by a dynamic body follows the rotation of that body**, since the body writes the orientation of its parent: `PhysicsBaseComponent.Update` copies the world rotation of the dynamic body into the local orientation of its `Parent`, only when the world executes physics components. In a planar simulation space the body only turns about z (the planar policy sets `angular_factor` to (0, 0, 1) when it is left at (1, 1, 1)), and the sprite turns in its own plane; elsewhere a body that tips over turns its sprite in 3d, which can end up seen from behind. A zero in `angular_factor` locks the matching axis of the body (`BepuPhysicsEngine.LockInverseInertiaAxes`). `PhysicsBaseComponent.Update` writes the world pose of the body into the local transform of the parent as it is; a `TODO bug` comment in the code says so. See [the review](../audits/retrodoc-review-sprites.md) (D34).
+- **A sprite carried by a dynamic body follows the rotation of that body**, since the body writes the orientation of its parent: `PhysicsBaseComponent.Update` gives its `Parent` the orientation that turns the dynamic component like the body, only when the world executes physics components. In a planar simulation space the body only turns about z (the planar policy sets `angular_factor` to (0, 0, 1) when it is left at (1, 1, 1)), and the sprite turns in its own plane; elsewhere a body that tips over turns its sprite in 3d, which can end up seen from behind. A zero in `angular_factor` locks the matching axis of the body (`BepuPhysicsEngine.LockInverseInertiaAxes`). See [ADR-0431](../decisions/0431-dynamic-body-driven-in-world-coordinates.md).
 - **Blended sprites are sorted by the z of the world.** Under a turned camera, two blended sprites can be sorted the wrong way round, whether they are static or animated. It does not show between two additive sprites, whose sum has no order. Opaque sprites and cut-outs do not depend on the sort.
 - `VideoSpriteComponent` has no orientation mode: it ignores the orientation of its component.
-- The sort key of a `DepthSortable2DComponent` is computed from the summed position of the sprite.
-- The debug shapes of a sprite (border, origin, collisions) are flat: they take the place and the size the transform gives, not its rotation.
+- The sort key of a `DepthSortable2DComponent` is computed from the `Position` of the sprite component, where the sprite is drawn, the parents included ([ADR-0432](../decisions/0432-world-pose-follows-the-matrices.md)).
+- The debug border and origin of a sprite are flat: they take the place and the size the transform gives, not its rotation. The collision outline of a static sprite follows its rotation and its mirrors, as its body does ([ADR-0443](../decisions/0443-a-rectangle-collision-volume-turns-around-its-centre.md)).
 
 ## Sample and tests
 

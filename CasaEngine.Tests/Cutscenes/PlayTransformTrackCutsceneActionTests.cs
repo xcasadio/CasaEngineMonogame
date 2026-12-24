@@ -18,7 +18,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Cutscenes;
 
 /// <summary>
-/// The PlayTransformTrack action (ADR-0424) over real tracks and a real world, without a graphics device. Runs in
+/// The PlayTransformTrack action (ADR-0478) over real tracks and a real world, without a graphics device. Runs in
 /// <see cref="ProjectEnvironmentCollection"/>: the asset catalogue and the log seam are global state.
 /// </summary>
 [Collection(ProjectEnvironmentCollection.Name)]

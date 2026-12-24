@@ -433,7 +433,7 @@ public class OrientedSpriteSampleDataTests
         return Assert.IsType<PerspectiveCameraComponent>(ElementFactory.LoadComponent<SceneComponent>(node));
     }
 
-    // ---- FacingWorld: the orientation modes of the sprites around a cube, seen by a camera that turns (ADR-0411) ----
+    // ---- FacingWorld: the orientation modes of the sprites around a cube, seen by a camera that turns (ADR-0467) ----
 
     [Theory]
     [InlineData("animated-Planar", SpriteOrientationMode.Planar)]
@@ -492,7 +492,7 @@ public class OrientedSpriteSampleDataTests
         Assert.Equal((string?)Project()["GameplayDllName"], (string?)project["GameplayDllName"]);
     }
 
-    // ---- GroundWorld: sprites whose picture goes below the ground, with and without a depth offset (ADR-0414) ----
+    // ---- GroundWorld: sprites whose picture goes below the ground, with and without a depth offset (ADR-0470) ----
 
     [Theory]
     [InlineData("FaceCamera", SpriteOrientationMode.FaceCamera)]
@@ -545,7 +545,7 @@ public class OrientedSpriteSampleDataTests
         Assert.Contains(Catalog(), info => (string?)info["file_name"] == "GroundWorld.world" && (string?)info["asset_type"] == "world");
     }
 
-    // ---- BlendWorld: the same figure opaque, alpha blended and additive (ADR-0416) ----
+    // ---- BlendWorld: the same figure opaque, alpha blended and additive (ADR-0471) ----
 
     [Theory]
     [InlineData("opaque", SpriteBlendMode.Opaque, false)]

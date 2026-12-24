@@ -1,7 +1,7 @@
 namespace CasaEngine.Framework.UI.MGUI;
 
 /// <summary>
-/// The rows of a screen that show and exchange the gamepad buttons of a player (ADR-0408). A row is a button; its image
+/// The rows of a screen that show and exchange the gamepad buttons of a player (ADR-0464). A row is a button; its image
 /// shows the action the button carries.
 /// </summary>
 public sealed class UIScreenInputBindingRowsData
@@ -10,7 +10,7 @@ public sealed class UIScreenInputBindingRowsData
     public string Setting { get; set; } = string.Empty;
 
     /// <summary>
-    /// The <see cref="Setting"/> of each value of a parameter of the screen (ADR-0419), which then only holds the one of the
+    /// The <see cref="Setting"/> of each value of a parameter of the screen (ADR-0474), which then only holds the one of the
     /// default value. Null when the file writes a plain name.
     /// </summary>
     public UIScreenParameterChoiceData SettingByParameter { get; set; }

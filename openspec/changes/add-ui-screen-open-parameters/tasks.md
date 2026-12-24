@@ -22,7 +22,7 @@ Toute décision suit cette règle : le jeu et les features s'implémentent comme
 - [x] ✅ 2.2 Ouvrir avec des valeurs depuis `open_screen`, avec le contrôle au chargement de l'appelant et le contexte additif. Validation : contrôles ; tests des valeurs donnée, omise et inconnue, de deux écrans qui s'ouvrent l'un l'autre, et d'un contexte sans les nouveaux membres. Commit : `feat(ui): open a screen with parameters`.
   - **Fait le 2026-12-23.** `UIScreenActionContext.OpenScreenWithParameters` et `ReadScreenParameters`, facultatifs. Validation : le projet de tests compile à ce commit ; tests ciblés réussis.
 - [x] ✅ 2.3 Séparer la mémoire de `remember_state` par jeu de valeurs. Écrire l'ADR et sa ligne d'index, sans numéro réservé d'avance. Validation : contrôles ; scénario « Deux joueurs » ; tests de mémoire existants inchangés et verts. Commit : `feat(ui): remember the state of a screen per parameter values`.
-  - **Fait le 2026-12-23.** ADR-0419, numéro provisoire, statut Proposed. Validation : le projet de tests compile à ce commit ; tests ciblés réussis, tests de mémoire existants inchangés.
+  - **Fait le 2026-12-23.** ADR-0474, numéro provisoire, statut Proposed. Validation : le projet de tests compile à ce commit ; tests ciblés réussis, tests de mémoire existants inchangés.
 - [x] ✅ 2.4 Donner des valeurs à l'action de cinématique OpenScreen. Validation : contrôles ; tests d'aller-retour, d'erreur, et d'une cinématique existante réécrite à l'identique. Commit : `feat(cutscenes): give parameters to the OpenScreen action`.
   - **Fait le 2026-12-23.** Les valeurs sont contrôlées quand l'action s'exécute ; une valeur refusée fait échouer la cinématique. Validation : le projet de tests compile à ce commit ; tests ciblés réussis.
 

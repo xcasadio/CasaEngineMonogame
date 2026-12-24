@@ -95,3 +95,7 @@ Aucune : `openspec/specs/` ne contient pas de spec audio.
 - **Screenshots:** None. Les captures existantes sont relues ; une capture devenue fausse est signalée ou refaite.
 - **Examples:** `loop_point_resident_demo.sound`, nouveau, cité par `docs/engine/audio.md`.
 - **Documentation validation:** `bash Tools/check-docs.sh --strict`, et la ligne S20 de `docs/documentation-coverage.md`.
+
+## Après la fusion de `main` (2026-12-24)
+
+`main` avait fait le même choix en parallèle (ADR-0419) : son code est gardé, le nôtre est retiré. L'ADR-0466 est remplacée par l'ADR-0419. Ce changement est à archiver sans synchroniser son delta.

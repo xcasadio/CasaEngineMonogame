@@ -1,5 +1,6 @@
 using System.Globalization;
 using CasaEngine.Framework.Cutscenes;
+using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Scripting.Coroutines;
 
 namespace CasaEngine.EditorServices.Cutscenes;
@@ -76,6 +77,11 @@ public static class CutsceneReadOnlyDocumentBuilder
                 node.AddProperty("to", FormatColor(fadeScreenAction.To));
                 node.AddProperty("duration_seconds", FormatNumber(fadeScreenAction.DurationSeconds));
                 node.AddProperty("layer", fadeScreenAction.Layer?.ToString() ?? string.Empty);
+                if (fadeScreenAction.SortOrder is { } sortOrder)
+                {
+                    node.AddProperty("sort_order", sortOrder.ToString(CultureInfo.InvariantCulture));
+                }
+
                 node.AddProperty("blend_mode", fadeScreenAction.BlendMode.ToString());
                 if (fadeScreenAction.WipeEdge is { } wipeEdge)
                 {
@@ -98,20 +104,6 @@ public static class CutsceneReadOnlyDocumentBuilder
             case WaitSignalCutsceneActionData waitSignalAction:
                 node.AddProperty("name", waitSignalAction.Name ?? string.Empty);
                 node.AddProperty("timeout_seconds", waitSignalAction.TimeoutSeconds is { } timeoutSeconds ? FormatNumber(timeoutSeconds) : string.Empty);
-                break;
-
-#pragma warning disable CS0618 // ADR-0341: the engine still reads, writes and runs the deprecated frame actions.
-            case WaitFramesCutsceneActionData waitFramesAction:
-                AddFrames(node, waitFramesAction.Frames);
-                break;
-
-            case FadeScreenFramesCutsceneActionData fadeFramesAction:
-#pragma warning restore CS0618
-                node.AddProperty("from", FormatColor(fadeFramesAction.From));
-                node.AddProperty("to", FormatColor(fadeFramesAction.To));
-                AddFrames(node, fadeFramesAction.Frames);
-                node.AddProperty("layer", fadeFramesAction.Layer?.ToString() ?? string.Empty);
-                node.AddProperty("blend_mode", fadeFramesAction.BlendMode?.ToString() ?? string.Empty);
                 break;
 
             case OpenScreenCutsceneActionData openScreenAction:
@@ -287,6 +279,36 @@ public static class CutsceneReadOnlyDocumentBuilder
                 node.AddProperty("layering", fadeEntityAction.Layering?.ToString() ?? string.Empty);
                 break;
 
+            case TintGroupCutsceneActionData tintGroupAction:
+                node.AddProperty("group", tintGroupAction.Group ?? string.Empty);
+                node.AddProperty("color", tintGroupAction.Color is { } groupColor ? FormatVector3(groupColor) : string.Empty);
+                node.AddProperty("amount", tintGroupAction.Amount is { } groupAmount ? FormatNumber(groupAmount) : string.Empty);
+                node.AddProperty("seconds", FormatNumber(tintGroupAction.Seconds));
+                node.AddProperty("interpolation", tintGroupAction.Interpolation.ToString());
+                break;
+
+            case CameraShakeCutsceneActionData cameraShakeAction:
+                foreach (CutsceneActionProperty row in CutsceneActionPropertyEditor.GetProperties(cameraShakeAction))
+                {
+                    node.AddProperty(row.Key, row.GetText(cameraShakeAction));
+                }
+
+                break;
+
+            case AnimateTransformCutsceneActionData animateTransformAction:
+                node.AddProperty("entity", animateTransformAction.EntityName ?? string.Empty);
+                node.AddProperty("axes", animateTransformAction.Axes.ToString());
+                node.AddProperty("at_end", animateTransformAction.AtEnd.ToString());
+                foreach (VisualEffectPropertyTrack track in animateTransformAction.Tracks)
+                {
+                    int keyCount = track.Track.KeyCount;
+                    node.AddProperty(
+                        "tracks." + VisualEffectProperties.GetName(track.Property),
+                        $"{keyCount.ToString(CultureInfo.InvariantCulture)} key{(keyCount == 1 ? string.Empty : "s")}, last at {FormatNumber((float)track.Track.LastKeyTime)} s");
+                }
+
+                break;
+
             case CameraShotCutsceneActionData cameraShotAction:
                 node.AddProperty("entity", cameraShotAction.EntityName ?? string.Empty);
                 node.AddProperty("wait", FormatBool(cameraShotAction.Wait));
@@ -344,7 +366,7 @@ public static class CutsceneReadOnlyDocumentBuilder
                     node.AddProperty("follow", FormatBool(true));
                 }
 
-                // ADR-0425: the name only when given, as it is saved.
+                // ADR-0419: the name of a held sound, only when given, as it is saved.
                 if (!string.IsNullOrEmpty(playSoundAction.Name))
                 {
                     node.AddProperty("name", playSoundAction.Name);
@@ -378,11 +400,6 @@ public static class CutsceneReadOnlyDocumentBuilder
     private static string FormatNumber(float value) => value.ToString("0.###", CultureInfo.InvariantCulture);
 
     private static string FormatBool(bool value) => value ? "true" : "false";
-
-    private static void AddFrames(CutsceneReadOnlyActionNode node, int? frames)
-    {
-        node.AddProperty("frames", frames?.ToString(CultureInfo.InvariantCulture) ?? string.Empty);
-    }
 
     private static string FormatColor(Microsoft.Xna.Framework.Color? color)
     {

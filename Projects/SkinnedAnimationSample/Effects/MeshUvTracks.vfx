@@ -2,8 +2,8 @@
   "id": "15cde689-68f8-5cb4-9602-8083a6f8b85a",
   "name": "MeshUvTracks",
   "type": "VisualEffectAsset",
-  "version": 11,
-  "schema_version": 11,
+  "version": 13,
+  "schema_version": 13,
   "duration_seconds": 2.0,
   "elements": [
     {

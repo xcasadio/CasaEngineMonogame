@@ -2,8 +2,8 @@
   "id": "5f680e05-bbbd-561f-96ce-71f7191117be",
   "name": "WalkerCutscene",
   "type": "CutsceneAsset",
-  "version": 1,
-  "schema_version": 1,
+  "version": 2,
+  "schema_version": 2,
   "root_action": {
     "type": "Repeat",
     "count": 0,

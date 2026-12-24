@@ -58,7 +58,7 @@ public sealed class PlayerInput
         TakeCharge();
     }
 
-    /// <summary>Makes this facade the one that says when the input of its player is closed, for the input sequences (ADR-0420).</summary>
+    /// <summary>Makes this facade the one that says when the input of its player is closed, for the input sequences (ADR-0475).</summary>
     internal void TakeCharge() => _playerInputMappings?.Register(this);
 
     private static InputComponent RequireInputComponent(InputComponent inputComponent)
@@ -182,8 +182,8 @@ public sealed class PlayerInput
 
     /// <summary>
     /// The state of an action: the one of this player when the project names a player input mapping that declares it
-    /// (ADR-0408), else the one of the shared <see cref="InputMappingManager"/>. The name of an input sequence of that mapping
-    /// (ADR-0420) reads the same way: just pressed on the update that completes it, then pressed while the action of its last
+    /// (ADR-0464), else the one of the shared <see cref="InputMappingManager"/>. The name of an input sequence of that mapping
+    /// (ADR-0475) reads the same way: just pressed on the update that completes it, then pressed while the action of its last
     /// press is held, with a value of 0.
     /// </summary>
     /// <exception cref="InvalidOperationException">Neither declares the action.</exception>
@@ -208,7 +208,7 @@ public sealed class PlayerInput
     public float GetActionValue(string name) => ReadAction(name).Value;
 
     /// <summary>
-    /// Takes the last press of an action of this player, or the last completion of one of its input sequences (ADR-0420), when it
+    /// Takes the last press of an action of this player, or the last completion of one of its input sequences (ADR-0475), when it
     /// is recent and nobody took it. The same press then cannot be taken again: neither by its action, nor by another sequence
     /// that it ended. Ask for the most important one first. The other reads do not see what was taken. Allocates nothing.
     /// </summary>

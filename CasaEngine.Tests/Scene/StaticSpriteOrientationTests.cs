@@ -10,7 +10,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Scene;
 
-/// <summary>What a static sprite queues in the modes that face the camera (ADR-0411). No GPU: the queue is read back.</summary>
+/// <summary>What a static sprite queues in the modes that face the camera (ADR-0467). No GPU: the queue is read back.</summary>
 public class StaticSpriteOrientationTests
 {
     private static readonly Rectangle Source = new(8, 4, 20, 10);

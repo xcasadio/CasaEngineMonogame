@@ -108,7 +108,7 @@ Réutiliser `depth_bias` sur les sprites est écarté : une valeur réglée sur 
 
 ### 10. ADR
 
-Un ADR pour les décisions 1, 3, 4 et 8. Il complète l'ADR-0411.
+Un ADR pour les décisions 1, 3, 4 et 8. Il complète l'ADR-0467.
 
 ## Risks / Trade-offs
 

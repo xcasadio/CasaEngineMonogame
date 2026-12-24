@@ -16,7 +16,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Input;
 
-/// <summary>The gameplay actions of each player (ADR-0408): one copy per player, read on the gamepad of that player.</summary>
+/// <summary>The gameplay actions of each player (ADR-0464): one copy per player, read on the gamepad of that player.</summary>
 // Some tests set the global project settings and the asset catalog: serialized collection.
 [Collection(ProjectEnvironmentCollection.Name)]
 public class PlayerInputMappingsTests

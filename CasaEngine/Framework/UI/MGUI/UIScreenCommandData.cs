@@ -50,18 +50,18 @@ public enum UIScreenActionType
     PlayAnimation,
 
     /// <summary>
-    /// Writes the settings of the player to their file, then runs the command of the result (ADR-0407). The last action of
+    /// Writes the settings of the player to their file, then runs the command of the result (ADR-0463). The last action of
     /// its list.
     /// </summary>
     SaveSettings,
 
     /// <summary>
-    /// Gives the settings of the player the values of their file, then runs the command of the result (ADR-0407). The last
+    /// Gives the settings of the player the values of their file, then runs the command of the result (ADR-0463). The last
     /// action of its list.
     /// </summary>
     ReloadSettings,
 
-    /// <summary>Gives the setting of the player named by <see cref="UIScreenActionData.Target"/> its default back (ADR-0407).</summary>
+    /// <summary>Gives the setting of the player named by <see cref="UIScreenActionData.Target"/> its default back (ADR-0463).</summary>
     ResetSetting,
 }
 
@@ -245,18 +245,24 @@ public sealed class UIScreenActionData
 
     /// <summary>
     /// The <see cref="Target"/> of a <see cref="UIScreenActionType.ResetSetting"/> for each value of a parameter of the screen
-    /// (ADR-0419); <see cref="Target"/> then only holds the one of the default value. Null when the file writes a plain name.
+    /// (ADR-0474); <see cref="Target"/> then only holds the one of the default value. Null when the file writes a plain name.
     /// </summary>
     public UIScreenParameterChoiceData TargetByParameter { get; set; }
 
     /// <summary>
     /// The values an <see cref="UIScreenActionType.OpenScreen"/> gives to the parameters of the screen it opens, by the name
-    /// of the parameter (ADR-0419). A parameter left out takes its default.
+    /// of the parameter (ADR-0474). A parameter left out takes its default.
     /// </summary>
     public OrderedDictionary<string, string> Parameters { get; } = new(StringComparer.Ordinal);
 
     /// <summary>Where a <see cref="UIScreenActionType.FadeScreen"/> draws. Null when the file does not say.</summary>
     public ScreenEffectLayer? Layer { get; set; }
+
+    /// <summary>
+    /// The explicit order of a <see cref="UIScreenActionType.FadeScreen"/> among the screen-space layers of the view
+    /// (<c>sort_order</c>, optional, ADR-0391). Null when the file does not say: the order then follows from <see cref="Layer"/>.
+    /// </summary>
+    public int? SortOrder { get; set; }
 
     /// <summary>How a <see cref="UIScreenActionType.FadeScreen"/> blends. Null when the file does not say.</summary>
     public SpriteBlendMode? BlendMode { get; set; }

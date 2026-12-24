@@ -8,7 +8,7 @@ using Xunit;
 namespace CasaEngine.Tests.EditorServices;
 
 /// <summary>
-/// The model of the <c>.buttonsMapping</c> document (ADR-0420), on the file of the input sequence demo: each edit, its undo, its
+/// The model of the <c>.buttonsMapping</c> document (ADR-0475), on the file of the input sequence demo: each edit, its undo, its
 /// problems and the save. The project path is global state, hence the serialized collection.
 /// </summary>
 [Collection(ProjectEnvironmentCollection.Name)]

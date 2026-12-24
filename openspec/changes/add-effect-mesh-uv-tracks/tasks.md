@@ -32,7 +32,7 @@ Builds : `dotnet build -m:4` de `CasaEngine.MonoGame.sln` et de `CasaEngine.Edit
 ## 3. Documentation
 
 - [x] ✅ 3.1 Mettre à jour les documents de « Documentation Impact » et écrire l'ADR (skill `adr`, statut `Proposed`, premier numéro libre sur toutes les branches). Validation : liens, ancres et en-têtes des fichiers modifiés vérifiés par un contrôle ciblé, noté ici.
-  - **Fait le 2026-12-24.** ADR-0421, numéro provisoire donné par le coordinateur, statut Proposed. Liens et ancres des fichiers modifiés contrôlés par un script ciblé : un seul lien cassé, dans `docs/engine/demos-check-notes.md` vers l'ancre `adr-0362-adr-0363` du README de l'exemple, déjà cassé avant ce changement. `Tools/check-docs.sh` non lancé (très lent).
+  - **Fait le 2026-12-24.** ADR-0476, numéro provisoire donné par le coordinateur, statut Proposed. Liens et ancres des fichiers modifiés contrôlés par un script ciblé : un seul lien cassé, dans `docs/engine/demos-check-notes.md` vers l'ancre `adr-0362-adr-0363` du README de l'exemple, déjà cassé avant ce changement. `Tools/check-docs.sh` non lancé (très lent).
 
 ## 4. Fin
 

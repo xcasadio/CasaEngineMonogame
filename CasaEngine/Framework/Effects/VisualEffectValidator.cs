@@ -1,4 +1,5 @@
 using CasaEngine.Framework.Cutscenes;
+using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Models;
 using Microsoft.Xna.Framework;
 
@@ -243,9 +244,33 @@ public static class VisualEffectValidator
                 }
 
                 ValidateAnchor(asset, mesh.Anchor, $"{path}.anchor", result);
+                ValidateEndAnchor(asset, mesh, path, result);
                 if (mesh.Flipbook != null)
                 {
                     ValidateMeshFlipbook(mesh.Flipbook, $"{path}.flipbook", result);
+                }
+
+                if (!Enum.IsDefined(mesh.RenderLayer))
+                {
+                    result.AddError($"{path}.render_layer", $"{(int)mesh.RenderLayer} is not a render layer.");
+                }
+                else if (mesh.BackgroundPriority != 0 && mesh.RenderLayer != MeshRenderLayer.Background)
+                {
+                    result.AddError($"{path}.background_priority", "is only used with render_layer background.");
+                }
+
+                if (mesh.Morph != null)
+                {
+                    ValidateMeshMorph(mesh.Morph, $"{path}.morph", result);
+                }
+
+                if (!Enum.IsDefined(mesh.Facing))
+                {
+                    result.AddError($"{path}.facing", $"{(int)mesh.Facing} is not a facing.");
+                }
+                else if (GetFacingError(mesh, mesh.Anchor) is { } facingError)
+                {
+                    result.AddError($"{path}.facing", facingError);
                 }
 
                 break;
@@ -261,6 +286,12 @@ public static class VisualEffectValidator
                 }
 
                 ValidateAnchor(asset, particles.Anchor, $"{path}.anchor", result);
+                ValidateEndAnchor(asset, particles, path, result);
+                if (GetParticlesCameraError(particles, particles.Anchor) is { } cameraError)
+                {
+                    result.AddError($"{path}.{cameraError.Key}", cameraError.Problem);
+                }
+
                 if (particles.VelocityFrame is { } frame)
                 {
                     string framePath = $"{path}.velocity_frame";
@@ -284,9 +315,39 @@ public static class VisualEffectValidator
             case VisualEffectTrailElement trail:
                 ValidateTrail(trail, path, result);
                 break;
+            case VisualEffectGroupTintElement groupTint:
+                if (string.IsNullOrWhiteSpace(groupTint.Group))
+                {
+                    result.AddError($"{path}.group", "a group_tint element needs the name of a render group.");
+                }
+
+                ValidateRequiredTrack(groupTint, VisualEffectProperty.TintColor, path, result);
+                ValidateRequiredTrack(groupTint, VisualEffectProperty.TintAmount, path, result);
+                break;
+            case VisualEffectScreenVeilElement veil:
+                if (VisualEffectScreenVeilElement.GetBlendName(veil.Blend) == null)
+                {
+                    result.AddError($"{path}.blend", $"{(int)veil.Blend} is not a blend of a screen veil: use alpha, additive or subtractive.");
+                }
+
+                if (VisualEffectScreenVeilElement.GetLayerName(veil.Layer) == null)
+                {
+                    result.AddError($"{path}.layer", $"{(int)veil.Layer} is not a layer: use below_ui or above_ui.");
+                }
+
+                ValidateRequiredTrack(veil, VisualEffectProperty.Color, path, result);
+                break;
         }
 
         ValidateTracks(asset, element, path, result);
+    }
+
+    private static void ValidateRequiredTrack(VisualEffectElement element, VisualEffectProperty property, string path, VisualEffectValidationResult result)
+    {
+        if (element.FindTrack(property) == null)
+        {
+            result.AddError($"{path}.tracks.{VisualEffectProperties.GetName(property)}", $"is required by a {DescribeType(element.Type)} element.");
+        }
     }
 
     // ADR-0384: a grid of cells, a cadence and pages made of whole blocks of cells.
@@ -333,6 +394,25 @@ public static class VisualEffectValidator
         if (flipbook.StartFrame < 0)
         {
             result.AddError($"{path}.start_frame", "must be zero or more.");
+        }
+    }
+
+    // ADR-0410: whether the model has the clip is only known when the effect starts, as for a bone.
+    private static void ValidateMeshMorph(VisualEffectMeshMorph morph, string path, VisualEffectValidationResult result)
+    {
+        if (string.IsNullOrWhiteSpace(morph.Clip))
+        {
+            result.AddError($"{path}.clip", "must name a morph clip of the model.");
+        }
+
+        if (!double.IsFinite(morph.Speed) || morph.Speed <= 0.0)
+        {
+            result.AddError($"{path}.speed", "must be a finite number greater than zero.");
+        }
+
+        if (!double.IsFinite(morph.StartSeconds) || morph.StartSeconds < 0.0)
+        {
+            result.AddError($"{path}.start_seconds", "must be a finite number, zero or more.");
         }
     }
 
@@ -441,6 +521,11 @@ public static class VisualEffectValidator
             result.AddError($"{path}.targets", unsupported);
         }
 
+        if (anchor.Camera != null)
+        {
+            result.AddError($"{path}.camera", unsupported);
+        }
+
         if (anchor.Offset != Vector3.Zero)
         {
             result.AddError($"{path}.offset", unsupported + " Use base and tip.");
@@ -523,6 +608,85 @@ public static class VisualEffectValidator
         }
     }
 
+    /// <summary>
+    /// The reason a mesh cannot face the camera with <paramref name="anchor"/>, its own or the one of the action (ADR-0412), or null.
+    /// </summary>
+    internal static string? GetFacingError(VisualEffectMeshElement mesh, EffectAnchorData? anchor)
+        => mesh.Facing == CameraFacingMode.None ? null
+            : anchor is { InheritBoneRotation: true } ? "is exclusive with inherit_bone_rotation: both give the orientation of the mesh."
+            : anchor is { Camera: not null } ? "is exclusive with a camera anchor: the mesh already has the axes of the camera."
+            : null;
+
+    /// <summary>
+    /// What is wrong in the camera source of an anchor (ADR-0412), with the key it is about: its own values, and the options that
+    /// read an entity or the world. Empty for an anchor with another source.
+    /// </summary>
+    internal static IEnumerable<(string Key, string Problem)> GetCameraAnchorErrors(EffectAnchorData anchor)
+    {
+        if (anchor.Camera is not { } camera)
+        {
+            yield break;
+        }
+
+        if (!float.IsFinite(camera.Distance) || camera.Distance <= 0f)
+        {
+            yield return ("camera.distance", "must be a finite number of metres greater than zero.");
+        }
+
+        if (!Enum.IsDefined(camera.Unit))
+        {
+            yield return ("camera.unit", $"{(int)camera.Unit} is not a unit.");
+        }
+
+        const string unsupported = "is not supported with a camera anchor.";
+        if (anchor.ChildPath != null)
+        {
+            yield return ("child_path", unsupported);
+        }
+
+        if (anchor.Bone != null)
+        {
+            yield return ("bone", unsupported);
+        }
+
+        if (anchor.BoneWalk != null)
+        {
+            yield return ("bone_walk", unsupported);
+        }
+
+        if (anchor.InheritBoneRotation)
+        {
+            yield return ("inherit_bone_rotation", unsupported);
+        }
+
+        if (anchor.OffsetInBoneSpace)
+        {
+            yield return ("offset_in_bone_space", unsupported);
+        }
+
+        if (anchor.GroundHeight.HasValue)
+        {
+            yield return ("ground_height", unsupported);
+        }
+
+        if (!anchor.Follow)
+        {
+            yield return ("follow", unsupported + " The element follows the camera of each view.");
+        }
+    }
+
+    /// <summary>
+    /// What a particles element does not take from the camera source of <paramref name="anchor"/>, its own or the one of the action
+    /// (ADR-0412), with the key of the element it is about; null when it takes it all.
+    /// </summary>
+    internal static (string Key, string Problem)? GetParticlesCameraError(VisualEffectParticlesElement particles, EffectAnchorData? anchor)
+        => anchor?.Camera is not { } camera ? null
+            : camera.Unit != EffectCameraUnit.Meters
+                ? ("anchor.camera.unit", "must be meters for a particles element: the size of a particle does not follow the scale of its emitter.")
+            : particles.VelocityFrame != null
+                ? ("velocity_frame", "is not supported with a camera anchor: it needs emitters in World simulation, a camera anchor needs Local ones.")
+            : null;
+
     /// <summary>The reason the axes source of an anchor of a mesh or particles element is refused (ADR-0396), or null.</summary>
     internal static string? GetAxesError(EffectAnchorData anchor)
         => anchor.Axes switch
@@ -544,6 +708,127 @@ public static class VisualEffectValidator
             _ => "must select the current logical pose or step_start.",
         };
 
+    // ADR-0411: the second anchor of an element.
+    private static void ValidateEndAnchor(VisualEffectAsset asset, IVisualEffectPathElement element, string path, VisualEffectValidationResult result)
+    {
+        ValidatePath(asset, element, path, result);
+        if (element.EndAnchor is not { } end)
+        {
+            return;
+        }
+
+        string endPath = $"{path}.end_anchor";
+        ValidateAnchor(asset, end, endPath, result);
+        if (end.InheritBoneRotation)
+        {
+            result.AddError($"{endPath}.inherit_bone_rotation", "is not supported at the end of a path: the element takes its rotation from its first anchor.");
+        }
+
+        if (end.BoneWalk != null)
+        {
+            result.AddError($"{endPath}.bone_walk", "is not supported at the end of a path: an element draws one bone, for its first anchor.");
+        }
+
+        if (end.Camera != null)
+        {
+            result.AddError($"{endPath}.camera", NoPlaceInTheWorld);
+        }
+
+        if (GetPathStartError(element, element.Anchor) is { } startError)
+        {
+            result.AddError($"{path}.{startError.Key}", startError.Problem);
+        }
+    }
+
+    // ADR-0411: how the element goes from one anchor to the other.
+    private static void ValidatePath(VisualEffectAsset asset, IVisualEffectPathElement element, string path, VisualEffectValidationResult result)
+    {
+        if (element.Path is not { } way)
+        {
+            return;
+        }
+
+        string wayPath = $"{path}.path";
+        if (element.EndAnchor == null)
+        {
+            result.AddError(wayPath, "needs end_anchor.");
+        }
+
+        if (way.Speed is { } speed)
+        {
+            if (!float.IsFinite(speed) || speed <= 0f)
+            {
+                result.AddError($"{wayPath}.speed", "must be a finite number of metres per second greater than zero.");
+            }
+
+            if (((VisualEffectElement)element).FindTrack(VisualEffectProperty.PathProgress) != null)
+            {
+                result.AddError($"{wayPath}.speed", "is exclusive with a path_progress track: both give the progress.");
+            }
+        }
+
+        if (!Enum.IsDefined(way.AtArrival))
+        {
+            result.AddError($"{wayPath}.at_arrival", $"{(int)way.AtArrival} is not an arrival.");
+        }
+
+        if (!Enum.IsDefined(way.Orient))
+        {
+            result.AddError($"{wayPath}.orient", $"{(int)way.Orient} is not an orientation.");
+        }
+        else if (way.Orient == EffectPathOrientation.Along && element is VisualEffectMeshElement { Facing: not CameraFacingMode.None })
+        {
+            result.AddError($"{wayPath}.orient", "along is exclusive with facing: both give the orientation of the mesh.");
+        }
+
+        if (way.Arc is { } arc)
+        {
+            ValidateFinite(arc.Side, $"{wayPath}.arc.side", result);
+            ValidateFinite(arc.Up, $"{wayPath}.arc.up", result);
+            if (arc.ScaleByParameter != null)
+            {
+                ValidateParameterReference(asset, arc.ScaleByParameter, $"{wayPath}.arc.scale_by", result);
+            }
+        }
+
+        if (way.Wave is { } wave)
+        {
+            ValidateFinite(wave.Side, $"{wayPath}.wave.side", result);
+            ValidateFinite(wave.Up, $"{wayPath}.wave.up", result);
+            ValidateFinite(wave.PhaseDegrees, $"{wayPath}.wave.phase_degrees", result);
+            if (!float.IsFinite(wave.FrequencyHz) || wave.FrequencyHz <= 0f)
+            {
+                result.AddError($"{wayPath}.wave.frequency_hz", "must be a finite number greater than zero.");
+            }
+
+            if (wave.ScaleByParameter != null)
+            {
+                ValidateParameterReference(asset, wave.ScaleByParameter, $"{wayPath}.wave.scale_by", result);
+            }
+        }
+    }
+
+    private static void ValidateFinite(float value, string path, VisualEffectValidationResult result)
+    {
+        if (!float.IsFinite(value))
+        {
+            result.AddError(path, "must be a finite number.");
+        }
+    }
+
+    private const string NoPlaceInTheWorld = "is not supported at an end of a path: the frame of a camera has no place in the world.";
+
+    /// <summary>
+    /// What the path of <paramref name="element"/> does not take from <paramref name="anchor"/>, its first anchor or the one of the action
+    /// (ADR-0411), with the key of the element it is about; null when it takes it all or has no path.
+    /// </summary>
+    internal static (string Key, string Problem)? GetPathStartError(IVisualEffectPathElement element, EffectAnchorData? anchor)
+        => element.EndAnchor == null ? null
+            : anchor?.Camera != null ? ("anchor.camera", NoPlaceInTheWorld)
+            : element.Path?.Orient == EffectPathOrientation.Along && anchor is { InheritBoneRotation: true }
+                ? ("path.orient", "along is exclusive with inherit_bone_rotation: both give the orientation of the element.")
+            : null;
+
     private static void ValidateAnchor(VisualEffectAsset asset, EffectAnchorData? anchor, string path, VisualEffectValidationResult result)
     {
         if (anchor == null)
@@ -551,10 +836,15 @@ public static class VisualEffectValidator
             return;
         }
 
-        int sources = (anchor.Position.HasValue ? 1 : 0) + (anchor.Target != null ? 1 : 0) + (anchor.Targets.Count > 0 ? 1 : 0);
+        int sources = (anchor.Position.HasValue ? 1 : 0) + (anchor.Target != null ? 1 : 0) + (anchor.Targets.Count > 0 ? 1 : 0) + (anchor.Camera != null ? 1 : 0);
         if (sources != 1)
         {
-            result.AddError(path, "needs exactly one of position, target and targets.");
+            result.AddError(path, "needs exactly one of position, target, targets and camera.");
+        }
+
+        foreach ((string key, string problem) in GetCameraAnchorErrors(anchor))
+        {
+            result.AddError($"{path}.{key}", problem);
         }
 
         if (anchor.Position is { } position && !IsFinite(position))
@@ -734,6 +1024,11 @@ public static class VisualEffectValidator
                 result.AddError(trackPath, $"a {DescribeType(element.Type)} element cannot animate {VisualEffectProperties.GetName(entry.Property)}.");
             }
 
+            if (entry.Property == VisualEffectProperty.PathProgress && element is IVisualEffectPathElement { EndAnchor: null })
+            {
+                result.AddError(trackPath, "needs end_anchor.");
+            }
+
             ValidateTrack(asset, element.Type, entry.Property, entry.Track, trackPath, result);
         }
     }
@@ -789,6 +1084,27 @@ public static class VisualEffectValidator
                 // ADR-0397: the factor of the colour of the particles; the colour track of a mesh keeps its rule (O16).
                 result.AddError($"{path}.keys[{index}].v", "the components of the colour of particles must be finite numbers, 0 or more (above 1 is allowed).");
             }
+            else if (elementType == VisualEffectElementType.GroupTint && property == VisualEffectProperty.TintAmount
+                && !(key.Value.X >= 0f && key.Value.X <= 1f))
+            {
+                // ADR-0436: the tracks of the base tint of a skinned mesh keep their rule.
+                result.AddError($"{path}.keys[{index}].v", $"{key.Value.X} is outside the range of the amount of a group tint (0 to 1).");
+            }
+            else if (elementType == VisualEffectElementType.GroupTint && property == VisualEffectProperty.TintColor
+                && !(key.Value.X >= 0f && key.Value.Y >= 0f && key.Value.Z >= 0f && IsFinite(key.Value)))
+            {
+                result.AddError($"{path}.keys[{index}].v", "the components of the colour of a group tint must be finite numbers, 0 or more (above 1 is allowed).");
+            }
+            else if (elementType == VisualEffectElementType.ScreenVeil && property == VisualEffectProperty.Opacity && !IsRatio(key.Value.X))
+            {
+                // ADR-0434: a veil is drawn in display colours after the tonemapping; nothing above 1 would show.
+                result.AddError($"{path}.keys[{index}].v", $"{key.Value.X} is outside the range of the opacity of a screen veil (0 to 1).");
+            }
+            else if (elementType == VisualEffectElementType.ScreenVeil && property == VisualEffectProperty.Color
+                && !(IsRatio(key.Value.X) && IsRatio(key.Value.Y) && IsRatio(key.Value.Z)))
+            {
+                result.AddError($"{path}.keys[{index}].v", "the components of the colour of a screen veil are display colours, from 0 to 1.");
+            }
         }
 
         bool steppedKind = track.Kind is EffectTrackKind.Boolean or EffectTrackKind.Enum;
@@ -841,9 +1157,13 @@ public static class VisualEffectValidator
             VisualEffectElementType.Mesh => "mesh",
             VisualEffectElementType.Particles => "particles",
             VisualEffectElementType.Trail => "trail",
+            VisualEffectElementType.GroupTint => "group_tint",
+            VisualEffectElementType.ScreenVeil => "screen_veil",
             _ => "bound_meshes",
         };
     }
+
+    private static bool IsRatio(float value) => value >= 0f && value <= 1f;
 
     private static bool IsFinite(Vector3 value)
     {

@@ -18,7 +18,7 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CasaEngine.Demos.Demos;
 
 /// <summary>
-/// A character that walks and flies in a closed room (ADR-0418). Four things to read here:
+/// A character that walks and flies in a closed room (ADR-0473). Four things to read here:
 /// <list type="bullet">
 ///   <item>the mode: <see cref="CharacterControllerComponent.SetMovementMode"/> changes it while the game runs
 ///   (<see cref="ToggleMode"/>);</item>

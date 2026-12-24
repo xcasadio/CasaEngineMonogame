@@ -7,7 +7,7 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Framework.Scene.Entities.Components;
 
 /// <summary>
-/// Flying mode of the character controller (<see cref="CharacterMovementMode.Flying"/>, ADR-0418).
+/// Flying mode of the character controller (<see cref="CharacterMovementMode.Flying"/>, ADR-0473).
 /// </summary>
 /// <remarks>
 /// <para>In this mode the move intent has three dimensions and nothing else moves the character: no gravity, no ground, no snap,

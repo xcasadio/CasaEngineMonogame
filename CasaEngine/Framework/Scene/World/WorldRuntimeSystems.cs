@@ -1,7 +1,10 @@
 using CasaEngine.Framework.Cutscenes;
+using CasaEngine.Framework.Scene.CameraOcclusion;
+using CasaEngine.Framework.Scene.CameraShakes;
 using CasaEngine.Framework.Scene.CharacterMotion;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.Interpolation;
+using CasaEngine.Framework.Scene.RenderGroups;
 using CasaEngine.Framework.Scripting.Coroutines;
 using CasaEngine.Framework.Scene.Entities;
 using Microsoft.Xna.Framework;
@@ -16,16 +19,29 @@ public sealed class WorldRuntimeSystems
     private readonly List<TargetGroupCameraComponent> _targetGroupCameras = [];
     private int _walkDepth;
 
+    /// <summary>True when the time scale of the last update was zero: the held sounds of the plays on the time of the world are paused (ADR-0419).</summary>
+    internal bool IsTimeStopped { get; private set; }
+
     public WorldRuntimeSystems(World world)
     {
         _world = world;
         CharacterMotion = new CharacterMotionSystem(world);
         CutsceneDirector = new CutsceneDirector(world);
+        CameraShakes = new CameraShakeSystem(world);
     }
 
     public CharacterMotionSystem CharacterMotion { get; }
     public CoroutineManager CoroutineManager { get; } = new();
     public CutsceneDirector CutsceneDirector { get; }
+
+    /// <summary>The camera occluders of the world, tested in each view it is drawn in (ADR-0394).</summary>
+    public CameraOccluderSystem CameraOccluders { get; } = new();
+
+    /// <summary>The shakes of the cameras of the world (ADR-0417).</summary>
+    public CameraShakeSystem CameraShakes { get; }
+
+    /// <summary>The render groups of the world and their tints (ADR-0436).</summary>
+    public RenderGroupSystem RenderGroups { get; } = new();
 
     /// <summary>
     /// Creates a cutscene director in addition to <see cref="CutsceneDirector"/>, so that the world plays several cutscenes
@@ -178,6 +194,8 @@ public sealed class WorldRuntimeSystems
 
     public void Update(FrameTime frameTime)
     {
+        // Before the coroutines, so that a sound one of them starts in this update is already held.
+        IsTimeStopped = frameTime.TimeScale == 0f;
 
         // Coroutines issue the motion requests that CharacterMotion consumes, so they must run
         // first: in the reverse order a request issued on frame N only takes effect on frame N+1.
@@ -215,7 +233,8 @@ public sealed class WorldRuntimeSystems
     }
 
     /// <summary>
-    /// Poses the camera shots and advances the visual effects (ADR-0351 P8) of the directors the world advances (ADR-0355 P7). The world calls it at the end of its update,
+    /// Poses the camera shots, advances the visual effects (ADR-0351 P8) and follows the held sounds (ADR-0419) of the directors
+    /// the world advances (ADR-0355 P7), then advances the camera shakes of the game (ADR-0417). The world calls it at the end of its update,
     /// after its entities, so that a camera that follows a bone reads the bone of this update. A director on a game-driven clock
     /// poses its shots in its own <see cref="Cutscenes.CutsceneDirector.Step"/>.
     /// </summary>
@@ -223,6 +242,7 @@ public sealed class WorldRuntimeSystems
     {
         CutsceneDirector.PoseCameraShots(frameTime.DeltaTime);
         CutsceneDirector.AdvanceEffects(frameTime.DeltaTime);
+        CutsceneDirector.RefreshHeldSounds();
         for (int index = 0; index < _extraCutsceneDirectors.Count; index++)
         {
             CutsceneDirector extra = _extraCutsceneDirectors[index];
@@ -230,7 +250,28 @@ public sealed class WorldRuntimeSystems
             {
                 extra.PoseCameraShots(frameTime.DeltaTime);
                 extra.AdvanceEffects(frameTime.DeltaTime);
+                extra.RefreshHeldSounds();
             }
+            else if (!extra.IsReleased)
+            {
+                // Its own Step follows its sounds, but a world that wakes lets them go without waiting for it.
+                extra.RefreshHeldSoundPause();
+            }
+        }
+
+        CameraShakes.Update(frameTime.DeltaTime);
+    }
+
+    /// <summary>
+    /// Gives the held sounds of every director the pause of the moment (ADR-0419), for a world that falls asleep and is not
+    /// updated any more. A world that wakes does it at the end of its next update, which knows the time scale.
+    /// </summary>
+    internal void RefreshHeldSoundPauses()
+    {
+        CutsceneDirector.RefreshHeldSoundPause();
+        for (int index = 0; index < _extraCutsceneDirectors.Count; index++)
+        {
+            _extraCutsceneDirectors[index].RefreshHeldSoundPause();
         }
     }
 
@@ -305,6 +346,8 @@ public sealed class WorldRuntimeSystems
         }
 
         CoroutineManager.StopAllCoroutines();
+        CameraShakes.Clear();
+        RenderGroups.Clear();
     }
 
     /// <summary>Ends a pass over the extra directors; the outermost one removes those released during it.</summary>

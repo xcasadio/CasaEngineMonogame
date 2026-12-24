@@ -4,7 +4,7 @@ using Newtonsoft.Json.Linq;
 namespace CasaEngine.EditorServices.Input;
 
 /// <summary>
-/// The model behind the <c>.buttonsMapping</c> document of the editor (ADR-0420): a <see cref="ButtonsMapping"/> read from its
+/// The model behind the <c>.buttonsMapping</c> document of the editor (ADR-0475): a <see cref="ButtonsMapping"/> read from its
 /// file, the edits of its input sequences and directions, and their problems. The actions are not edited. The edits live here,
 /// not in the panel, so they are tested without a window.
 /// </summary>

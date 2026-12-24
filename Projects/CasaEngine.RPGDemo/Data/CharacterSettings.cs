@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace CasaEngine.RPGDemo.Data;
 
 /// <summary>
-/// The settings of a character, read from a <c>.typeddata</c> document whose schema the plugin declares (ADR-0428).
+/// The settings of a character, read from a <c>.typeddata</c> document whose schema the plugin declares (ADR-0481).
 /// The initial values are those of a character without a document, such as the enemies.
 /// </summary>
 public sealed class CharacterSettings

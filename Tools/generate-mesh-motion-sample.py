@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the mesh motion samples of SkinnedAnimationSample (ADR-0384, ADR-0421). Requires only Python's standard library.
+"""Generate the mesh motion samples of SkinnedAnimationSample (ADR-0384, ADR-0476). Requires only Python's standard library.
 
 Writes a square card whose UV cover one cell, an atlas of 4 x 2 numbered cells, a particle atlas of two rows of 4 cells,
 the imported model, material and textures of the card, a particle effect that draws one row per particle, and the effect
@@ -278,7 +278,7 @@ def generate(root):
         return dict(type="mesh", name=name, model=model_id, double_sided=True, anchor=dict(position=vec(x, 1.2, 0)), **keys)
 
     write_document(root / cells_path, dict(
-        id=cells_id, name="MeshUvTracks", type="VisualEffectAsset", version=11, schema_version=11, duration_seconds=2.0,
+        id=cells_id, name="MeshUvTracks", type="VisualEffectAsset", version=13, schema_version=13, duration_seconds=2.0,
         elements=[
             card("Slide then jump", -1.2, tracks=dict(uv_scale=one_cell, uv_offset=uv_track(
                 (0, (0, 0)), (0.9999, (0.75, 0)), (1, (0, 0.5)), (2, (0.75, 0.5))))),

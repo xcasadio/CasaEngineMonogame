@@ -1,7 +1,7 @@
 namespace CasaEngine.Framework.Cutscenes;
 
 /// <summary>
-/// Makes an entity follow a <c>.transformtrack</c> asset (ADR-0424): its keys of position, rotation and scale, in seconds. Only
+/// Makes an entity follow a <c>.transformtrack</c> asset (ADR-0478): its keys of position, rotation and scale, in seconds. Only
 /// the channels of the track are written. The values are the local pose of the root of the entity, or with
 /// <see cref="RelativeToName"/> a pose in the frame of another entity, read at each update. Another track started on the same
 /// entity replaces this one. A stopped play leaves the entity where it is.

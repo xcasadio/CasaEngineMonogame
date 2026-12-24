@@ -15,7 +15,7 @@ using ButtonState = Microsoft.Xna.Framework.Input.ButtonState;
 namespace CasaEngine.Tests.UI;
 
 /// <summary>
-/// The <c>selectors</c> of data-driven screens (ADR-0407) through the frame <c>UIRoot</c> runs: the real
+/// The <c>selectors</c> of data-driven screens (ADR-0463) through the frame <c>UIRoot</c> runs: the real
 /// <see cref="UINavigationInput"/> reads the keyboard, then the real <see cref="ScreenStack"/> updates its screens.
 /// </summary>
 public sealed partial class DataDrivenScreenSelectorTests : IDisposable

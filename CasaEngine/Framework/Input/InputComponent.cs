@@ -13,14 +13,14 @@ public class InputComponent : GameComponent
     private IGamePadStateProvider _gamePadStateProvider;
     private IMouseStateProvider _mouseStateProvider;
 
-    // What the last update gave to the gameplay, to know when its inputs return (ADR-0430).
+    // What the last update gave to the gameplay, to know when its inputs return (ADR-0483).
     private bool _hadNoInputs;
     private bool _hadModalView;
 
     private readonly AxisManager _axisManager = new();
     public InputMappingManager InputMappingManager { get; } = new();
 
-    /// <summary>The gameplay actions of each player (ADR-0408), read by <see cref="PlayerInput"/> before the shared list.</summary>
+    /// <summary>The gameplay actions of each player (ADR-0464), read by <see cref="PlayerInput"/> before the shared list.</summary>
     public PlayerInputMappings PlayerInputMappings { get; }
 
     public MouseManager MouseManager { get; } = new();
@@ -36,7 +36,7 @@ public class InputComponent : GameComponent
 
     /// <summary>
     /// Tells whether the window that receives the input is active, read at each update. While it is not, the input sequences in
-    /// progress and the presses not taken are forgotten (ADR-0420). Null counts as always active. The host of the window sets it.
+    /// progress and the presses not taken are forgotten (ADR-0475). Null counts as always active. The host of the window sets it.
     /// </summary>
     public Func<bool> IsWindowActive { get; set; }
 
@@ -129,7 +129,7 @@ public class InputComponent : GameComponent
     }
 
     // The interface updates first, so the press that closes a modal view is still in the state of the update of the return: what
-    // is down there belongs to the interface, as what was already held before it (ADR-0430).
+    // is down there belongs to the interface, as what was already held before it (ADR-0483).
     private void UpdateKeyboardAndMouse(KeyboardState keyboardState, MouseState mouseState, bool hasNoInputs, bool isModalClosing)
     {
         bool isReturning = !hasNoInputs && (_hadNoInputs || isModalClosing);

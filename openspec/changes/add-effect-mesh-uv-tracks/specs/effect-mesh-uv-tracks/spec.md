@@ -50,17 +50,17 @@ Quand un élément a aussi un `flipbook`, les pistes SHALL agir à l'intérieur 
 
 ### Requirement: Format et validation
 
-Le fichier d'un effet qui utilise une de ces pistes SHALL être écrit en version 11. Un effet qui n'en utilise pas SHALL garder sa version et ses octets. Une clé qui n'a pas deux nombres finis, une piste sur un élément `particles`, `bound_meshes` ou `trail`, et une piste dans un fichier de version plus ancienne SHALL être refusées, avec le chemin de l'élément fautif.
+Le fichier d'un effet qui utilise une piste `uv_scale`, ou une piste `uv_offset` avec un flipbook, SHALL être écrit en version 13 ; avec une piste `uv_offset` seule, il SHALL l'être en version 12 (ADR-0414). Un effet qui n'en utilise pas SHALL garder sa version et ses octets. Une clé qui n'a pas deux nombres finis, une piste sur un élément `particles`, `bound_meshes` ou `trail`, et une piste dans un fichier de version plus ancienne SHALL être refusées, avec le chemin de l'élément fautif.
 
 #### Scenario: Aller-retour
 
 - **WHEN** un effet avec les deux pistes est écrit, relu, puis réécrit
-- **THEN** les deux textes sont identiques, en version 11
+- **THEN** les deux textes sont identiques, en version 13
 
 #### Scenario: Version trop ancienne
 
-- **WHEN** un fichier de version 10 contient une piste `uv_offset`
-- **THEN** la validation signale `tracks.uv_offset` avec « requires visual effect version 11 »
+- **WHEN** un fichier de version 10 contient une piste `uv_scale`
+- **THEN** la validation signale `tracks.uv_scale` avec « requires visual effect version 13 »
 
 #### Scenario: Mauvais élément
 

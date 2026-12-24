@@ -5,7 +5,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Animation;
 
-/// <summary>The tint of <see cref="AnimatedSpriteComponent"/> (ADR-0423), the same as the one of the static sprite.</summary>
+/// <summary>The tint of <see cref="AnimatedSpriteComponent"/> (ADR-0477), the same as the one of the static sprite.</summary>
 public class AnimatedSpriteTintTests
 {
     private static AnimatedSpriteComponent Create(bool withAnimation = true)

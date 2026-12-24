@@ -19,6 +19,10 @@ The import side of this policy (what the importers convert, empty-channel filter
 - The morphed vertices then go through the normal GPU skinning path, linear blend or dual quaternion alike.
 - A `MorphClip` is found by the name of the animation clip being played (`_morphClipsByName`); a channel is resolved by its mesh index, then by its mesh name, and skipped when neither resolves, so it never mutates another mesh.
 
+## Static models
+
+The above is about skinned models. The morph targets and weight animations of a glTF without a skeleton go into its `.staticModel` and are played by a visual effect, by other code (`StaticMorph`, `StaticMorphBlender`, `StaticMorphMeshInstance`); see [visual-effects.md](visual-effects.md#morph-clips) and [ADR-0410](../decisions/0410-effect-meshes-play-morph-targets-read-from-gltf.md).
+
 ## Limitations
 
 - Runtime morph application targets the single UV set and the single vertex-colour channel of `VertexPositionTextureNormalTangentWeights`. `MorphTarget` keeps additional UV and colour channels in its data, but `MorphVertexApplicator` applies channel 0 only.

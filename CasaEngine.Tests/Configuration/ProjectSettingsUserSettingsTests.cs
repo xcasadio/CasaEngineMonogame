@@ -6,7 +6,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Configuration;
 
-/// <summary><see cref="ProjectSettings.UserSettings"/> is optional (ADR-0406): a project file without it has no player
+/// <summary><see cref="ProjectSettings.UserSettings"/> is optional (ADR-0462): a project file without it has no player
 /// settings, and it is written only when set.</summary>
 // Mutates the global project settings and engine environment: serialized collection.
 [Collection(ProjectEnvironmentCollection.Name)]

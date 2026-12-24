@@ -13,7 +13,7 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Editor.Controls.ComponentEditors;
 
 /// <summary>
-/// The Inspector of a <see cref="TargetGroupCameraComponent"/> (ADR-0413): its settings, then one group per named target, with
+/// The Inspector of a <see cref="TargetGroupCameraComponent"/> (ADR-0469): its settings, then one group per named target, with
 /// the entity picked among those of the world, its radius and "Remove", then "Add target". Each gesture is one history entry. A
 /// value the component refuses is not written. A name the world lacks is shown marked "(missing)" and kept.
 /// </summary>

@@ -18,7 +18,7 @@ Voir proposal.md pour les faits. `AnimatedSpriteComponent` avance dans la mise �
 
 ### 1. Une action séparée de PlayClip
 
-`PlaySpriteAnimation` a ses propres champs. Alternative écartée : étendre `PlayClip`, dont trois champs n'ont pas de sens ici. → ADR-0423.
+`PlaySpriteAnimation` a ses propres champs. Alternative écartée : étendre `PlayClip`, dont trois champs n'ont pas de sens ici. → ADR-0477.
 
 ### 2. `loop` à trois états
 

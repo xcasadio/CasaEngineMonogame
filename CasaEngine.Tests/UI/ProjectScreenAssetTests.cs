@@ -274,7 +274,7 @@ public class ProjectScreenAssetTests
         Assert.Contains(catalog, info => (string?)info["id"] == (string?)sound["audio_file_asset_id"]);
     }
 
-    /// <summary>The player settings PixelUiSample names are catalogued and valid (ADR-0406).</summary>
+    /// <summary>The player settings PixelUiSample names are catalogued and valid (ADR-0462).</summary>
     [Fact]
     public void ThePixelSampleSettings_AreCataloguedAndValid()
     {

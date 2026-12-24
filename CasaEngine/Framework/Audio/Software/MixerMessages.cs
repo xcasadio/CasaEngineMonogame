@@ -35,6 +35,9 @@ internal enum MixerCommandKind
     /// <summary>Stops the volume ramp of a voice at its current value.</summary>
     FreezeVoice,
 
+    /// <summary>Ends the voice when its running volume ramp ends, or at once without a ramp, and reports it (<see cref="MixerEventKind.VoiceEnded"/>).</summary>
+    StopAfterRamp,
+
     /// <summary>Ramps the own gain of bus <see cref="MixerCommand.Bus"/> to <see cref="MixerCommand.Volume"/> over <see cref="MixerCommand.Frames"/> frames.</summary>
     RampBus,
 
@@ -122,7 +125,7 @@ internal enum MixerEventKind
 {
     None = 0,
 
-    /// <summary>A resident, non-looped voice reached the end of its clip.</summary>
+    /// <summary>A resident, non-looped voice reached the end of its clip, or a voice was ended by <see cref="MixerCommandKind.StopAfterRamp"/>.</summary>
     VoiceEnded,
 
     /// <summary>A streaming voice fully consumed a submitted buffer.</summary>

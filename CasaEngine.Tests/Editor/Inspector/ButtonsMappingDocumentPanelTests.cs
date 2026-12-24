@@ -12,7 +12,7 @@ using Xunit;
 namespace CasaEngine.Tests.Editor.Inspector;
 
 /// <summary>
-/// The document of a <c>.buttonsMapping</c> asset (ADR-0420): its sequences and directions are edited through the editor history,
+/// The document of a <c>.buttonsMapping</c> asset (ADR-0475): its sequences and directions are edited through the editor history,
 /// its actions are only shown, and a mapping the game would refuse is not saved.
 /// The project path and the editor history are global state, hence the serialized collection.
 /// </summary>

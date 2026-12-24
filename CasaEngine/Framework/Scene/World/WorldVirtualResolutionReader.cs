@@ -7,7 +7,7 @@ namespace CasaEngine.Framework.Scene.World;
 /// <summary>
 /// Reads the optional <c>virtual_resolution</c> object of a <c>.world</c> (ADR-0087): <c>width</c>, <c>height</c> and an
 /// optional <c>mode</c>, or <c>{ "mode": "Window" }</c> alone: the world uses the whole window whatever the project
-/// declares (ADR-0300). That mode accepts one more key, <c>scale_ui</c> (ADR-0429). The mode <c>LayeredIntegerFit</c> (ADR-0333) is read here only, never in the project setting. An
+/// declares (ADR-0300). That mode accepts one more key, <c>scale_ui</c> (ADR-0482). The mode <c>LayeredIntegerFit</c> (ADR-0333) is read here only, never in the project setting. An
 /// invalid declaration fails at load, naming the world and the key.
 /// </summary>
 internal static class WorldVirtualResolutionReader
@@ -19,7 +19,7 @@ internal static class WorldVirtualResolutionReader
 
     /// <summary>
     /// The key of a world that uses the whole window and whose data-driven screens keep the design resolution of the
-    /// project (ADR-0429). A JSON boolean, false when absent.
+    /// project (ADR-0482). A JSON boolean, false when absent.
     /// </summary>
     public const string ScaleUIKey = "scale_ui";
 

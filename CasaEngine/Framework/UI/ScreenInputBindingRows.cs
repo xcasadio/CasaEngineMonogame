@@ -7,7 +7,7 @@ using Microsoft.Xna.Framework.Input;
 namespace CasaEngine.Framework.UI;
 
 /// <summary>
-/// The <c>input_binding_rows</c> of a <see cref="DataDrivenScreen"/> (ADR-0408), resolved and checked once at load. A row is
+/// The <c>input_binding_rows</c> of a <see cref="DataDrivenScreen"/> (ADR-0464), resolved and checked once at load. A row is
 /// a gamepad button and shows the action it carries. Confirming a row takes it, confirming another one exchanges their
 /// actions, and a cancel or a reset of the setting by the screen releases the taken row. The images follow the setting whoever changes it. The two rows of an
 /// exchange may each play an animation before their image changes, and one after.

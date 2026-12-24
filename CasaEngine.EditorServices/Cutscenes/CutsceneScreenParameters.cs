@@ -9,7 +9,7 @@ using Newtonsoft.Json.Linq;
 namespace CasaEngine.EditorServices.Cutscenes;
 
 /// <summary>
-/// The values an <c>OpenScreen</c> action gives to the parameters of its screen (ADR-0419), in the form the <c>parameters</c>
+/// The values an <c>OpenScreen</c> action gives to the parameters of its screen (ADR-0474), in the form the <c>parameters</c>
 /// property of the action holds them: one <c>name=value</c> entry per parameter, in the order of the file. A backslash
 /// precedes an equals sign of a name, and a comma or a backslash of a name or a value: the entries, and their text separated by
 /// commas, read back to the same names and values.

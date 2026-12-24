@@ -8,7 +8,7 @@
 
 ## Objective
 
-Offer options to the player (sound output, hints, difficulty) with data alone or with a DLL, and keep them from one launch to the next. The reasons are in [ADR-0406](../decisions/0406-player-settings-are-declared-in-data-and-kept-apart-from-saves.md).
+Offer options to the player (sound output, hints, difficulty) with data alone or with a DLL, and keep them from one launch to the next. The reasons are in [ADR-0462](../decisions/0462-player-settings-are-declared-in-data-and-kept-apart-from-saves.md).
 
 ## Concepts
 
@@ -70,7 +70,7 @@ Any other key in a setting is refused.
 
 ### Buttons of a player
 
-A setting of the type `input_bindings` lets one player exchange the gamepad buttons of some gameplay actions ([ADR-0408](../decisions/0408-each-player-has-rebindable-copies-of-the-input-mapping.md)):
+A setting of the type `input_bindings` lets one player exchange the gamepad buttons of some gameplay actions ([ADR-0464](../decisions/0464-each-player-has-rebindable-copies-of-the-input-mapping.md)):
 
 ```json
 { "name": "input.player1", "type": "input_bindings", "player": 1, "actions": [ "Attack", "Guard", "Jump" ] }
@@ -185,5 +185,5 @@ Reading a value is a dictionary lookup and allocates nothing. `Save` and `Reload
 
 ## Links
 
-- Decision: [ADR-0406](../decisions/0406-player-settings-are-declared-in-data-and-kept-apart-from-saves.md); buttons of a player: [ADR-0408](../decisions/0408-each-player-has-rebindable-copies-of-the-input-mapping.md); mono output: [ADR-0405](../decisions/0405-a-mono-output-mode-folds-the-final-mix.md).
+- Decision: [ADR-0462](../decisions/0462-player-settings-are-declared-in-data-and-kept-apart-from-saves.md); buttons of a player: [ADR-0464](../decisions/0464-each-player-has-rebindable-copies-of-the-input-mapping.md); mono output: [ADR-0461](../decisions/0461-a-mono-output-mode-folds-the-final-mix.md).
 - [save-games.md](save-games.md), [audio-system.md](audio-system.md), [application-and-game-loop.md](application-and-game-loop.md).

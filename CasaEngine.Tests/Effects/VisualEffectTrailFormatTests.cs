@@ -168,8 +168,8 @@ public sealed class VisualEffectTrailFormatTests(ITestOutputHelper output)
     [Fact]
     public void VersionNewerThanTheReader_Throws()
     {
-        Assert.Equal(11, VisualEffectAsset.CurrentVersion);
-        Assert.Throws<InvalidOperationException>(() => Load(FullTrail(12)));
+        Assert.Equal(13, VisualEffectAsset.CurrentVersion);
+        Assert.Throws<InvalidOperationException>(() => Load(FullTrail(14)));
     }
 
     [Theory]
@@ -394,7 +394,7 @@ public sealed class VisualEffectTrailFormatTests(ITestOutputHelper output)
     /// written back with the bytes of their file. The trail sample holds trails (ADR-0380), <c>MeshMotion.vfx</c> a rotation
     /// track and a mesh flipbook (ADR-0384), the dissolve sample the dissolve tracks (ADR-0386), <c>AnchorAxesHdr.vfx</c> the anchor
     /// axes, the position track of a mesh (ADR-0396) and the colour track of particles (ADR-0397), <c>SkinWalkSparks.vfx</c> a bone
-    /// walk (ADR-0385, ADR-0395), <c>MeshUvTracks.vfx</c> the texture tracks of a mesh (ADR-0421).
+    /// walk (ADR-0385, ADR-0395), <c>MeshUvTracks.vfx</c> the texture tracks of a mesh (ADR-0476).
     /// </summary>
     private static readonly Dictionary<string, int> WrittenSamples = new(StringComparer.Ordinal)
     {
@@ -403,6 +403,11 @@ public sealed class VisualEffectTrailFormatTests(ITestOutputHelper output)
         ["AnchorDraws.vfx"] = VisualEffectAsset.AnchorDrawVersion,
         [DissolveSample] = VisualEffectAsset.DissolveVersion,
         ["AnchorAxesHdr.vfx"] = VisualEffectAsset.ParticleColorVersion,
+        ["BackgroundSky.vfx"] = VisualEffectAsset.ElementViewVersion,
+        ["TextureFlow.vfx"] = VisualEffectAsset.ElementViewVersion,
+        ["MorphShapes.vfx"] = VisualEffectAsset.ElementViewVersion,
+        ["CameraFrame.vfx"] = VisualEffectAsset.ElementViewVersion,
+        ["AnchorPath.vfx"] = VisualEffectAsset.ElementViewVersion,
         ["SkinWalkSparks.vfx"] = VisualEffectAsset.AnchorDrawVersion,
         ["MeshUvTracks.vfx"] = VisualEffectAsset.UvTrackVersion,
     };

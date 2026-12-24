@@ -115,7 +115,7 @@ The font then stays pending, and the next world's screen takes the same instance
 ## Typed data
 
 Decisions: see [ADR-0388](../decisions/0388-catalogue-typed-game-data-with-explicit-schemas.md) and
-[ADR-0428](../decisions/0428-the-gameplay-plugin-declares-its-data-schemas.md).
+[ADR-0481](../decisions/0481-the-gameplay-plugin-declares-its-data-schemas.md).
 
 The gameplay plugin declares the JSON DTOs of the project once, when it initializes, before any content is loaded:
 
@@ -128,7 +128,7 @@ public class GamePlugin : IPluginWithContext
 
     public void Initialize(PluginContext context)
     {
-        context.TypedDataSchemas.Register<RulesDto>("my-game.rules", version: 1);
+        context.Assets.RegisterTypedDataSchema<RulesDto>("my-game.rules", version: 1);
     }
 }
 ```
@@ -147,23 +147,32 @@ key and raw fields). Only the explicitly registered schema and version select th
 the default `System.Text.Json` contract; mark required fields on the DTO. Unknown or invalid schemas fail
 on load.
 
-The registry belongs to the project: `EngineRuntimeContext.TypedDataSchemas`, which
-`AssetContentManager.TypedDataSchemas` returns for a manager that has a runtime context.
+The declarations of the plugins are applied to the content manager of the game, `AssetContentManager.TypedDataSchemas`,
+which the launcher creates after the plugins and the editor before them ([ADR-0406](../decisions/0406-project-plugins-share-one-load-context.md)).
 
 - The launcher, the editor and every Play session use the declarations of the plugin. Do not repeat them in a script:
   the same schema and version registered twice throws an `InvalidOperationException` that names them. When the plugin
   itself declares a schema twice, the project does not open.
-- When the plugin is loaded again, when another project is opened, or when the plugin throws, the engine removes what
+- When the plugin is loaded again, when another project is opened, or when the plugin throws, the engine withdraws what
   the plugin had declared.
-- A host without a plugin, such as a tool, registers on `EngineRuntimeContext.TypedDataSchemas` or on its content
-  manager. These schemas stay when a plugin is loaded. Give the manager its runtime context first: the reverse order throws.
+- A host without a plugin, such as a tool, registers on its content manager with `new HostAssetRegistry(assets)`.
 - The sample `Projects/RPGDemo` shows the whole path: `Projects/CasaEngine.RPGDemo/Plugin.cs` declares the schema,
   `Projects/RPGDemo/player_settings.typeddata` holds the speed and the attack cooldown of the player, and
   `ScriptPlayer.OnBeginPlay` reads them.
-- A document already in memory stays usable when the editor reloads the plugin: `ReadData` uses the type that is
-  registered at that moment. After such a reload the previous assembly may stay in memory until the next read of a document.
-- A test initializes the plugin with the registry of a context:
-  `plugin.Initialize(new PluginContext([], projectPath, context.TypedDataSchemas))`.
+- A reload of the scripts withdraws the schema of the previous code: a document held across it keeps the old type, leaves the
+  cache and is named by a warning. Release it and acquire it again; a script does so by itself, since it is created again.
+- A test creates a `PluginContext`, calls `GameSettings.PluginAssets.Attach(assets)` on its content manager, initializes the
+  plugin with the context, and at the end calls `Detach(assets)` and disposes `PluginContext.Registrations`.
+
+The runtime module of a project plugin registers its schemas and its asset loaders through `IPluginAssetRegistry`, which
+withdraws them when the plugin stops. Its registration function takes the interface, so a program that references the module
+directly calls the same function on its own content manager:
+
+- plugin: `context.Assets.RegisterTypedDataSchema<RulesDto>("my-game.rules", 1)` in `Initialize(PluginContext)`;
+- direct host: the same call on `new HostAssetRegistry(assets)`.
+
+Use one of the two for a given program: a schema version that is already registered is refused. See
+[project-plugins.md](project-plugins.md).
 
 Headless authoring uses `TypedDataAssetSerializer.Create` and `WithData` in `CasaEngine.EditorServices`,
 then `EditorAssetWriterService.SaveAsset`. `ReadData` produces a detached DTO; changes produce a new

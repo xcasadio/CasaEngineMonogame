@@ -8,7 +8,7 @@ using Newtonsoft.Json.Linq;
 namespace CasaEngine.Framework.UserSettings;
 
 /// <summary>
-/// The active buttons of one <see cref="UserSettingType.InputBindings"/> setting (ADR-0408): the declared actions, in their
+/// The active buttons of one <see cref="UserSettingType.InputBindings"/> setting (ADR-0464): the declared actions, in their
 /// order, bound to the copy of the player. The defaults are the buttons of the asset. The active buttons are always a
 /// permutation of them, so no action ever loses its button and none shares one.
 /// </summary>

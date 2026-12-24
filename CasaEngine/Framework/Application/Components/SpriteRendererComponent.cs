@@ -70,16 +70,16 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         public int DrawOrder;
         public int Submission;
 
-        // ADR-0411: the z that orders an entry without a sort key: the one of its world matrix, unless the call gives another, so
+        // ADR-0467: the z that orders an entry without a sort key: the one of its world matrix, unless the call gives another, so
         // that the parts of a turned sprite share the z of the sprite. Assigned on every entry, like DrawOrder.
         public float SortZ;
 
-        // ADR-0411: a part of a turned sprite, given to the shader in the space of the view. The product of the world and view
+        // ADR-0467: a part of a turned sprite, given to the shader in the space of the view. The product of the world and view
         // matrices is then made here: made in the shader, its rounding far from the origin of the world gives two parts of one
         // plane depths that are further apart than the step that separates them. Assigned on every entry, like DrawOrder.
         public bool InViewSpace;
 
-        // ADR-0414: how much nearer the entry is for the depth test. The pool gives entries back without it.
+        // ADR-0470: how much nearer the entry is for the depth test. The pool gives entries back without it.
         public SpriteDepthOffset DepthOffset;
 
         // ADR-0170: an entry without a sort key that blends over what lies behind it. It is drawn after every other entry
@@ -99,7 +99,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         public Matrix QuadMatrix;
         public Rectangle SourceInTexture;
 
-        // ADR-0411: the owner of the entry is not drawn with its own transform (it faces the camera): the grid is computed from
+        // ADR-0467: the owner of the entry is not drawn with its own transform (it faces the camera): the grid is computed from
         // the world matrix of the entry. Assigned on every entry, like DrawOrder.
         public bool ScreenTexelFromWorldMatrix;
 
@@ -428,10 +428,10 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         var viewProjection = view * projection;
         var screenTexelFramePosed = false;
 
-        // ADR-0411: true while the sprite effect holds the projection alone, for the entries given in the space of the view.
+        // ADR-0467: true while the sprite effect holds the projection alone, for the entries given in the space of the view.
         var currentInViewSpace = false;
 
-        // ADR-0414: the depth offset held by the view-projection of each of the two effects that draw the sprites.
+        // ADR-0470: the depth offset held by the view-projection of each of the two effects that draw the sprites.
         var currentDepthOffset = default(SpriteDepthOffset);
         var texelDepthOffset = default(SpriteDepthOffset);
 
@@ -697,6 +697,12 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         }
     }
 
+    /// <summary>
+    /// Set by a tile map around its own draw when its tiles wind the other way (mirrored on one axis, or painted into its
+    /// offscreen surface from behind): what it submits meanwhile, queued or in static batches, is not culled.
+    /// </summary>
+    internal bool TileSubmissionTwoSided { get; set; }
+
     public bool DrawStaticBatch(
         Texture2D texture,
         VertexBuffer vertexBuffer,
@@ -728,7 +734,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         try
         {
             graphicsDevice.DepthStencilState = _depthStencilState;
-            graphicsDevice.RasterizerState = RasterizerState.CullCounterClockwise;
+            graphicsDevice.RasterizerState = TileSubmissionTwoSided ? RasterizerState.CullNone : RasterizerState.CullCounterClockwise;
             graphicsDevice.BlendState = _blendState;
             graphicsDevice.SamplerStates[0] = SamplerState.PointClamp;
             graphicsDevice.SetVertexBuffer(vertexBuffer);
@@ -1166,7 +1172,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
     /// <summary>
     /// The screen grid of a snapped entry (ADR-0301). An entry owned by a scene component is computed along its whole chain,
     /// and the camera's, in double precision, so that layers far from the origin of the world agree; any other owner, and a
-    /// sprite that faces the camera instead of following its component (ADR-0411), from the world matrix of the entry.
+    /// sprite that faces the camera instead of following its component (ADR-0467), from the world matrix of the entry.
     /// </summary>
     private static bool TryComputeScreenGrid(in SpriteDisplayData entry, CameraComponent camera, in Matrix view, in Matrix projection,
         in Matrix viewProjection, Viewport viewport, out Vector2 gridOrigin, out Vector2 gridTexelSize)
@@ -1307,6 +1313,22 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         };
     }
 
+    private void DrawTurnedCollision(Collision2d collision2d, ShapeRectangle rectangle, Vector2 position, float z,
+        Point origin, Vector2 scale, Color color)
+    {
+        Span<Vector2> corners = stackalloc Vector2[4];
+        Collision2d.GetRectangleCorners(collision2d.LocalPosition.X - origin.X, collision2d.LocalPosition.Y - origin.Y,
+            rectangle.Width, rectangle.Height, collision2d.Rotation, corners);
+        for (var i = 0; i < corners.Length; i++)
+        {
+            var from = corners[i];
+            var to = corners[(i + 1) % corners.Length];
+            _line3dRendererComponent.AddLine(
+                new Vector3(position.X + from.X * scale.X, position.Y - from.Y * scale.Y, z),
+                new Vector3(position.X + to.X * scale.X, position.Y - to.Y * scale.Y, z), color);
+        }
+    }
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void DrawCollision(Collision2d collision2d, Vector2 position, float z, Point origin, Vector2 scale)
     {
@@ -1320,6 +1342,12 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
                 break;
             case Shape2dType.Rectangle:
                 var rectangle = collision2d.Shape as ShapeRectangle;
+                if (collision2d.Rotation != 0f)
+                {
+                    DrawTurnedCollision(collision2d, rectangle, position, z - 0.001f, origin, scale, color);
+                    break;
+                }
+
                 _line3dRendererComponent.DrawRectangle(
                     position.X + (collision2d.LocalPosition.X - origin.X) * scale.X,
                     position.Y - (collision2d.LocalPosition.Y - origin.Y + rectangle.Height) * scale.Y,
@@ -1580,7 +1608,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
 
         if (drawDebug && IsDrawCollisionsEnabled)
         {
-            DrawCollisions(sprite, in worldTransform);
+            DrawCollisions(sprite.SpriteData, in worldTransform);
         }
     }
 
@@ -1617,12 +1645,12 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
 
         if (drawDebug && IsDrawCollisionsEnabled)
         {
-            DrawCollisions(sprite, in worldTransform);
+            DrawCollisions(sprite.SpriteData, in worldTransform);
         }
     }
 
     /// <summary>
-    /// Queues a sprite that faces the camera (ADR-0411): <paramref name="worldTransform"/> is its plane, not the transform of
+    /// Queues a sprite that faces the camera (ADR-0467): <paramref name="worldTransform"/> is its plane, not the transform of
     /// its component. It is drawn on both sides: a camera that looks down steeply sees the back of an upright sprite standing at
     /// the bottom of its frame. Without a sort key it is ordered by <paramref name="sortZ"/>, then by <paramref name="drawOrder"/>.
     /// </summary>
@@ -1637,7 +1665,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
 
         if (drawDebug && IsDrawCollisionsEnabled)
         {
-            DrawCollisions(sprite, in worldTransform);
+            DrawCollisions(sprite.SpriteData, in worldTransform);
         }
     }
 
@@ -1653,12 +1681,12 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
 
         if (drawDebug && IsDrawCollisionsEnabled)
         {
-            DrawCollisions(sprite, in worldTransform);
+            DrawCollisions(sprite.SpriteData, in worldTransform);
         }
     }
 
     /// <summary>
-    /// Queues one part of a composed sprite drawn in a plane of the world (ADR-0411): the sprite is placed in the plane by
+    /// Queues one part of a composed sprite drawn in a plane of the world (ADR-0467): the sprite is placed in the plane by
     /// <paramref name="position"/>, turned by <paramref name="rotation"/> and flipped by <paramref name="effects"/> as the
     /// overloads without a world transform do, then <paramref name="worldTransform"/> takes the plane to the world. The entry
     /// is opaque and has no sort key: it is ordered by <paramref name="sortZ"/>, which the parts of one sprite share, then by
@@ -1710,12 +1738,12 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
     {
         if (drawDebug && IsDrawCollisionsEnabled)
         {
-            DrawCollisions(sprite, Matrix.CreateTranslation(position.X, position.Y, 0f) * worldTransform);
+            DrawCollisions(sprite.SpriteData, Matrix.CreateTranslation(position.X, position.Y, 0f) * worldTransform);
         }
     }
 
     /// <summary>
-    /// Queues a quad whose four corners are anywhere in the world (ADR-0411), drawn on both sides with the sprite effect. The
+    /// Queues a quad whose four corners are anywhere in the world (ADR-0467), drawn on both sides with the sprite effect. The
     /// corners are those of <paramref name="sourceInTexture"/>, whose texture coordinates are moved by
     /// <paramref name="texelOffset"/>, in texels. The entry is opaque and has no sort key: it is ordered by
     /// <paramref name="sortZ"/>, then by <paramref name="drawOrder"/> and the order of the calls (ADR-0131).
@@ -1828,14 +1856,41 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         return new Vector4(value.X * colorScale, value.Y * colorScale, value.Z * colorScale, value.W);
     }
 
-    //  The debug shapes are flat: they take the place and the size the transform gives, not its rotation.
-    private void DrawCollisions(Sprite sprite, in Matrix worldTransform)
+    //  A rectangle is drawn as the box of its body: its place, its axes and its mirrors come from the matrix the sprite is
+    //  drawn with.
+    private void DrawCollisions(SpriteData spriteData, in Matrix worldTransform)
     {
-        var position = new Vector2(worldTransform.M41, worldTransform.M42);
         Vector2 scale = GetAxisScale(in worldTransform);
-        foreach (var collision2d in sprite.SpriteData.CollisionShapes)
+        var origin = spriteData.Origin;
+        Span<Vector3> corners = stackalloc Vector3[4];
+        foreach (var collision2d in spriteData.CollisionShapes)
         {
-            DrawCollision(collision2d, position, worldTransform.M43, sprite.SpriteData.Origin, scale);
+            if (collision2d.Shape is not ShapeRectangle rectangle
+                || !SpriteCollisionHelper.TryGetTurnedBox(in worldTransform, new Vector3(scale, 1f), collision2d.Rotation,
+                    out var axes, out var boxScale))
+            {
+                //  A flat transform gives no axes.
+                DrawCollision(collision2d, new Vector2(worldTransform.M41, worldTransform.M42), worldTransform.M43, origin, scale);
+                continue;
+            }
+
+            var center = Vector3.Transform(new Vector3(
+                collision2d.LocalPosition.X - origin.X + rectangle.Width / 2f,
+                -(collision2d.LocalPosition.Y - origin.Y + rectangle.Height / 2f),
+                0f), worldTransform);
+            center.Z -= 0.001f;
+            var right = axes.Right * (rectangle.Width / 2f * boxScale.X);
+            var up = axes.Up * (rectangle.Height / 2f * boxScale.Y);
+            corners[0] = center - right + up;
+            corners[1] = center + right + up;
+            corners[2] = center + right - up;
+            corners[3] = center - right - up;
+
+            var color = SpriteCollisionHelper.GetDebugColor(collision2d);
+            for (var i = 0; i < corners.Length; i++)
+            {
+                _line3dRendererComponent.AddLine(corners[i], corners[(i + 1) % corners.Length], color);
+            }
         }
     }
 
@@ -1909,7 +1964,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
             spriteDisplayData.IgnoresDepth = ignoresDepth;
         spriteDisplayData.AlphaMin = alphaMin;
         spriteDisplayData.AlphaMax = alphaMax;
-        spriteDisplayData.NoCull = twoSided;
+        spriteDisplayData.NoCull = twoSided || TileSubmissionTwoSided;
         spriteDisplayData.PsxQuad = false;
         spriteDisplayData.DrawOrder = drawOrder;
         spriteDisplayData.Translucent = translucent;
@@ -1931,7 +1986,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
     /// <summary>Number of entries in the queue: the index of the next one.</summary>
     internal int QueuedCount => _spriteDatas.Count;
 
-    /// <summary>Gives a depth offset to the entries queued since <paramref name="firstEntry"/> (ADR-0414).</summary>
+    /// <summary>Gives a depth offset to the entries queued since <paramref name="firstEntry"/> (ADR-0470).</summary>
     internal void BringNearer(int firstEntry, in SpriteDepthOffset depthOffset)
     {
         for (var index = firstEntry; index < _spriteDatas.Count; index++)

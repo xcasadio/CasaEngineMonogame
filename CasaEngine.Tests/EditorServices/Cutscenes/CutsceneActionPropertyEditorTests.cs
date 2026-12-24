@@ -70,10 +70,10 @@ public sealed class CutsceneActionPropertyEditorTests
             var action = CreateAction(type);
             foreach (var property in CutsceneActionPropertyEditor.GetProperties(action))
             {
-                // The last enum name is never the default of an optional key, so Save writes it. A camera shot (ADR-0355) and a
-                // visual effect (ADR-0351) leave a key out at its default, so their flags take the value other than their default
+                // The last enum name is never the default of an optional key, so Save writes it. A camera shot (ADR-0355), a
+                // camera shake (ADR-0417) and a visual effect (ADR-0351) leave a key out at its default, so their flags take the value other than their default
                 // (most default to true; the hold at the end of an orbit, ADR-0387, defaults to false).
-                bool otherFlag = type is CutsceneActionTypes.CameraShot or CutsceneActionTypes.PlayEffect && property.Kind == CutsceneActionPropertyKind.Boolean;
+                bool otherFlag = type is CutsceneActionTypes.CameraShot or CutsceneActionTypes.CameraShake or CutsceneActionTypes.PlayEffect && property.Kind == CutsceneActionPropertyKind.Boolean;
                 object? value = otherFlag
                     ? !(bool)property.GetValue(action)!
                     : property.Kind == CutsceneActionPropertyKind.Enum ? Samples(property).Last() : Sample(property);
@@ -85,7 +85,8 @@ public sealed class CutsceneActionPropertyEditorTests
 
             // The eye, the focus, their blend and their orbit are nested objects: their rows are named by the path of their keys.
             var saved = Flatten((JObject)node["root_action"]!, string.Empty, type == CutsceneActionTypes.CameraShot)
-                .Where(name => name is not "type" and not "actions")
+                // The children of a group and the tracks of an AnimateTransform have their own editor, not a row.
+                .Where(name => name is not "type" and not "actions" and not "tracks")
                 .Order()
                 .ToArray();
             // A fully filled FadeScreen is in the explicit form, which writes no colour channel (ADR-0340).
@@ -377,13 +378,11 @@ public sealed class CutsceneActionPropertyEditorTests
         Assert.False(channel.TryParse("256", out _, out _));
         Assert.False(channel.TryParse("-1", out _, out _));
 
-#pragma warning disable CS0618 // The deprecated frame actions (ADR-0341) stay editable.
-        var frames = CutsceneActionPropertyEditor.FindProperty(new WaitFramesCutsceneActionData(), "frames")!;
-#pragma warning restore CS0618
-        Assert.True(frames.TryParse("-3", out object? negative, out _));
+        var count = CutsceneActionPropertyEditor.FindProperty(new RepeatCutsceneActionData(), "count")!;
+        Assert.True(count.TryParse("-3", out object? negative, out _));
         Assert.Equal(-3, negative);
-        Assert.False(frames.TryParse("2.5", out _, out _));
-        Assert.False(frames.TryParse("99999999999", out _, out _));
+        Assert.False(count.TryParse("2.5", out _, out _));
+        Assert.False(count.TryParse("99999999999", out _, out _));
 
         var crossfade = CutsceneActionPropertyEditor.FindProperty(new PlayMusicCutsceneActionData(), "crossfade")!;
         Assert.True(crossfade.TryParse("false", out object? off, out _));
@@ -453,15 +452,15 @@ public sealed class CutsceneActionPropertyEditorTests
     {
         string[] withErrors =
         [
-            CutsceneActionTypes.FadeScreen, CutsceneActionTypes.WaitFrames, CutsceneActionTypes.FadeScreenFrames, CutsceneActionTypes.ShowSprite,
+            CutsceneActionTypes.FadeScreen, CutsceneActionTypes.ShowSprite,
             CutsceneActionTypes.HideSprite, CutsceneActionTypes.PlayVideoSprite, CutsceneActionTypes.StartVideoSprite,
             CutsceneActionTypes.MoveSprite, CutsceneActionTypes.TintSprite, CutsceneActionTypes.Repeat,
             CutsceneActionTypes.At, CutsceneActionTypes.ExitOnInput, CutsceneActionTypes.PlayCameraTrack,
             CutsceneActionTypes.StartCameraTrack,
             CutsceneActionTypes.PlaySound, CutsceneActionTypes.PlayMusic, CutsceneActionTypes.Event, CutsceneActionTypes.PlayClip, CutsceneActionTypes.FaceEntity, CutsceneActionTypes.MoveRelative,
             CutsceneActionTypes.MoveBy, CutsceneActionTypes.RestoreTransform, CutsceneActionTypes.SetVisible, CutsceneActionTypes.FadeEntity, CutsceneActionTypes.CameraShot,
-            CutsceneActionTypes.PlayEffect, CutsceneActionTypes.WaitSignal, CutsceneActionTypes.PlaySpriteAnimation, CutsceneActionTypes.PlayTransformTrack, CutsceneActionTypes.OpenScreen,
-            CutsceneActionTypes.FadeSound, CutsceneActionTypes.StopSound,
+            CutsceneActionTypes.PlayEffect, CutsceneActionTypes.WaitSignal, CutsceneActionTypes.StopSound, CutsceneActionTypes.TintGroup, CutsceneActionTypes.AnimateTransform,
+            CutsceneActionTypes.CameraShake, CutsceneActionTypes.PlaySpriteAnimation, CutsceneActionTypes.PlayTransformTrack, CutsceneActionTypes.OpenScreen, CutsceneActionTypes.FadeSound,
         ];
 
         foreach (string type in ActionTypes)
@@ -482,7 +481,7 @@ public sealed class CutsceneActionPropertyEditorTests
         var fade = Assert.IsType<FadeScreenCutsceneActionData>(Load("{\"type\":\"FadeScreen\",\"r\":1,\"g\":2,\"b\":3,\"duration_seconds\":1}"));
         Assert.True(fade.HasColourChannels);
 
-        foreach (string key in new[] { "from", "to", "layer", "wipe_edge", "wipe_from", "wipe_to" })
+        foreach (string key in new[] { "from", "to", "layer", "sort_order", "wipe_edge", "wipe_from", "wipe_to" })
         {
             var property = CutsceneActionPropertyEditor.FindProperty(fade, key);
             Assert.NotNull(property);

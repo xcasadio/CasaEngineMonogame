@@ -33,6 +33,12 @@ public abstract class ComponentEditorBase
     protected Action RefreshRequested { get; }
     public EditorHistoryContext HistoryContext { get; set; } = DefaultHistoryContext;
 
+    /// <summary>
+    /// True when the rows no longer match what they show, for instance after a point was added: the details panel then builds them
+    /// again. Read at every update, so it must be cheap.
+    /// </summary>
+    public virtual bool NeedsRebuild => false;
+
     protected ComponentEditorBase(MGWindow window, EntityComponent component, Action refreshRequested = null)
     {
         Window = window;
@@ -41,7 +47,7 @@ public abstract class ComponentEditorBase
     }
 
     /// <summary>The sections of the component, one category each, for the inspector of the details panel.</summary>
-    public InspectorTree BuildTree()
+    public virtual InspectorTree BuildTree()
     {
         var builder = new InspectorBuilder();
         BuildInspector(builder);
@@ -49,6 +55,9 @@ public abstract class ComponentEditorBase
     }
 
     protected abstract void BuildInspector(InspectorBuilder builder);
+
+    /// <summary>The command to record for a property written through delegates.</summary>
+    protected virtual IEditorCommand PrepareCommand(IEditorCommand command) => command;
 
     /// <summary>Called after a property written by a generic section is applied, undone or redone.</summary>
     protected virtual void OnPropertyApplied(string propertyName)
@@ -231,6 +240,6 @@ public abstract class ComponentEditorBase
     {
         EditorHistoryService.Current.Execute(
             EffectiveHistoryContext,
-            new EditorDelegateCommand(description, execute, undo));
+            PrepareCommand(new EditorDelegateCommand(description, execute, undo)));
     }
 }

@@ -48,7 +48,7 @@ namespace CasaEngine.Demos.Demos;
 ///              for ever, with no gap or click at the seam. The position jumps back from about 3 s to 1 s
 ///              (it leads the sound by the queue depth, about 2 s). Before the loop point existed, the tone
 ///              came back every 3 seconds
-///   X          the same loop point on a resident sound (ADR-0410): play or stop loop_point_resident_demo.sound, the
+///   X          the same loop point on a resident sound (ADR-0466): play or stop loop_point_resident_demo.sound, the
 ///              same file loaded whole and played by PlaySound on the Sfx bus. Expected sound: the same as Q. The
 ///              MonoGame backend cannot loop a part of a resident sound: the tone comes back every 3 seconds there
 ///   PageUp/Dn  Music bus volume

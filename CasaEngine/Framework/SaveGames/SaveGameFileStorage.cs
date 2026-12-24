@@ -42,7 +42,7 @@ internal readonly struct SaveGameStorageResult
 /// (<see cref="IOException"/>, <see cref="UnauthorizedAccessException"/>) never escape: they become an
 /// <see cref="SaveGameStorageStatus.IoError"/> result, logged with the operation and the path.
 /// Not thread-safe: the game calls it synchronously, off the hot paths.
-/// A <see cref="UserFileKind"/> gives another folder, extension and wording: the player settings use the same storage (ADR-0406).
+/// A <see cref="UserFileKind"/> gives another folder, extension and wording: the player settings use the same storage (ADR-0462).
 /// </summary>
 internal sealed class SaveGameFileStorage
 {

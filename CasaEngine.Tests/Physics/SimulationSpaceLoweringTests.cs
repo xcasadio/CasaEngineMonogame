@@ -227,7 +227,8 @@ public class SimulationSpaceLoweringTests
 
     /// <summary>
     /// A circle volume used to be created as a sphere and then crash on the first transform update,
-    /// which only handled rectangles. This is the path <see cref="StaticSpriteComponent"/> runs every frame.
+    /// which only handled rectangles. Checked here through the public world-axis placement, which no engine component
+    /// calls since ADR-0432; <see cref="StaticSpriteComponent"/> places its bodies by the matrix it is drawn with.
     /// </summary>
     [Fact]
     public void SpriteCircleVolume_IsCreatedAndPlacedByItsRadius()

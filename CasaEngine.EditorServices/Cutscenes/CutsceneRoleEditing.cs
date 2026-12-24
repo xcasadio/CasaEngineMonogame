@@ -21,7 +21,7 @@ public static class CutsceneRoleEditing
     /// <summary>The key of the third property that holds an entity name or a <c>$role</c> reference (PlayCameraTrack, ADR-0347).</summary>
     internal const string FollowKey = "follow";
 
-    /// <summary>The key of the reference entity of a transform track, an entity name or a <c>$role</c> reference (PlayTransformTrack, ADR-0424).</summary>
+    /// <summary>The key of the reference entity of a transform track, an entity name or a <c>$role</c> reference (PlayTransformTrack, ADR-0478).</summary>
     internal const string RelativeToKey = "relative_to";
 
     /// <summary>

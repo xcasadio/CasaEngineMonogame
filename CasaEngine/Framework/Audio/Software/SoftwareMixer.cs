@@ -1159,6 +1159,7 @@ internal sealed class SoftwareMixer
             {
                 // A ramp keeps running on a silent voice, like the game thread chronology it follows.
                 FinishVoiceRamp(ref voice, frameCount);
+                StopAfterRamp(v, ref voice);
                 continue;
             }
 
@@ -1178,6 +1179,7 @@ internal sealed class SoftwareMixer
             if (voice.Active)
             {
                 FinishVoiceRamp(ref voice, frameCount);
+                StopAfterRamp(v, ref voice);
             }
         }
 
@@ -1822,6 +1824,21 @@ internal sealed class SoftwareMixer
         voice.CurrentRightGain = voice.TargetRightGain = voice.PanRightFactor * voice.Volume;
     }
 
+    // Render thread. Ends a voice given up during its ramp once the ramp is rendered to its end.
+    private void StopAfterRamp(int slot, ref MixerVoice voice)
+    {
+        if (!voice.StopsAfterRamp || voice.RampActive)
+        {
+            return;
+        }
+
+        ReleaseVoice(ref voice);
+
+        // Still active until the end is reported: a full event ring is tried again at the next block.
+        voice.Active = true;
+        TryEmitEnded(slot, ref voice);
+    }
+
     private void ApplyCommand(in MixerCommand command)
     {
         if (command.Kind == MixerCommandKind.AttachPsxSpu)
@@ -2021,6 +2038,10 @@ internal sealed class SoftwareMixer
                 break;
             case MixerCommandKind.FreezeVoice:
                 voice.RampActive = false;
+                break;
+            case MixerCommandKind.StopAfterRamp:
+                voice.StopsAfterRamp = true;
+                StopAfterRamp(command.Slot, ref voice);
                 break;
             case MixerCommandKind.SetStereoGains:
                 if (voice.ExplicitGains)
@@ -2238,6 +2259,7 @@ internal sealed class SoftwareMixer
 
         voice.Active = false;
         voice.RampActive = false;
+        voice.StopsAfterRamp = false;
         voice.ExplicitGains = false;
         voice.EndPending = false;
         voice.Started = false;

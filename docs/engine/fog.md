@@ -6,7 +6,7 @@
 > **Summary:** The per-world distance fog: the `fog` settings block and its keys, the materials that ignore it, the three modes and the height attenuation, which shaders apply it and which do not, how it is resolved per view, the editor panel and the Fog demo.
 > **Code:** `CasaEngine/Framework/Rendering/Environment/FogSettings.cs`, `FogMode.cs`, `WorldEnvironmentSettings.cs`, `EnvironmentResolver.cs`, `EnvironmentShaderBinder.cs` (`BindFog`), `CasaEngine/Content/Shaders/Fog.fxh`, `CasaEngine.Editor/Controls/EntityDetailsPanel.cs`, `CasaEngine.Demos/Demos/FogDemo.cs`
 
-A world can fade what it draws toward a colour with the distance to the eye. The fog is computed per pixel by the shaders, set per world and replaceable per view. A material can ignore it. Decisions: ADR-0321, completed by ADR-0409 (colour intensity and materials without fog). It is off by default: a world without a `fog` block renders exactly as before.
+A world can fade what it draws toward a colour with the distance to the eye. The fog is computed per pixel by the shaders, set per world and replaceable per view. A material can ignore it. Decisions: ADR-0321, completed by ADR-0465 (colour intensity and materials without fog). It is off by default: a world without a `fog` block renders exactly as before.
 
 ## Settings: the `fog` key
 

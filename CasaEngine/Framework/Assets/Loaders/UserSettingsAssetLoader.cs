@@ -5,7 +5,7 @@ using Newtonsoft.Json.Linq;
 namespace CasaEngine.Framework.Assets.Loaders;
 
 /// <summary>
-/// Loads a <c>.userSettings</c> declaration (ADR-0406). Unlike the generic loader it does not turn a refused file into a
+/// Loads a <c>.userSettings</c> declaration (ADR-0462). Unlike the generic loader it does not turn a refused file into a
 /// null: the declaration is the developer's, and the game stops at startup with the reason.
 /// </summary>
 public sealed class UserSettingsAssetLoader : IAssetLoader

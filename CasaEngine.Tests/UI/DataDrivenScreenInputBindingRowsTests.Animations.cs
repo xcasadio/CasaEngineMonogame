@@ -6,7 +6,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.UI;
 
-/// <summary>The animations two rows play when their buttons are exchanged (ADR-0408).</summary>
+/// <summary>The animations two rows play when their buttons are exchanged (ADR-0464).</summary>
 public sealed partial class DataDrivenScreenInputBindingRowsTests
 {
     [Theory]

@@ -10,7 +10,7 @@ using Xunit;
 namespace CasaEngine.Tests.ScreenEditor;
 
 /// <summary>
-/// The <c>parameters</c> of a screen in the preview of the screen editor (ADR-0419, <see cref="UIScreenPreviewParameters"/>), on a
+/// The <c>parameters</c> of a screen in the preview of the screen editor (ADR-0474, <see cref="UIScreenPreviewParameters"/>), on a
 /// headless desktop.
 /// </summary>
 public sealed class UIScreenPreviewParametersTests : IDisposable

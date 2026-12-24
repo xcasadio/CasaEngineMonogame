@@ -9,7 +9,7 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Framework.Cutscenes;
 
 /// <summary>
-/// A transform track an entity follows (ADR-0424), started by a PlayTransformTrack action and posed by its director. It holds
+/// A transform track an entity follows (ADR-0478), started by a PlayTransformTrack action and posed by its director. It holds
 /// the asset until it ends, whatever ends it. Posing allocates nothing.
 /// </summary>
 internal sealed class TransformTrackPlayback

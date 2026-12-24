@@ -71,7 +71,7 @@ public enum CutsceneActionPropertySemantic
     /// <summary>A camera track asset, written as its catalogue name (ADR-0353); the runtime also reads its GUID.</summary>
     CameraTrack,
 
-    /// <summary>A transform track asset (<c>.transformtrack</c>, ADR-0424), written as its catalogue name; the runtime also reads its GUID.</summary>
+    /// <summary>A transform track asset (<c>.transformtrack</c>, ADR-0478), written as its catalogue name; the runtime also reads its GUID.</summary>
     TransformTrack,
 
     /// <summary>A visual effect asset (<c>.vfx</c>, ADR-0351), written as its GUID.</summary>
@@ -85,7 +85,7 @@ public enum CutsceneActionPropertySemantic
     /// <summary>A texture asset, written as its catalogue name or its GUID.</summary>
     Texture,
 
-    /// <summary>The values given to the parameters of a screen (ADR-0419), a comma-separated list of <c>name=value</c>.</summary>
+    /// <summary>The values given to the parameters of a screen (ADR-0474), a comma-separated list of <c>name=value</c>.</summary>
     ScreenParameters,
 }
 

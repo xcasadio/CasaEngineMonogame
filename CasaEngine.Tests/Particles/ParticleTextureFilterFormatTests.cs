@@ -10,7 +10,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Particles;
 
-/// <summary>The texture filter of a particle emitter: version 8 format, defaults, validation and packets (ADR-0417).</summary>
+/// <summary>The texture filter of a particle emitter: version 9 format, defaults, validation and packets (ADR-0472).</summary>
 public sealed class ParticleTextureFilterFormatTests
 {
     private static ParticleEffectAsset Asset(params ParticleTextureFilter[] filters)
@@ -36,14 +36,14 @@ public sealed class ParticleTextureFilterFormatTests
         => JObject.Parse($"{{\"version\":{version},\"emitters\":[{{}},{{\"renderer\":{{\"texture_filter\":{value}}}}}]}}");
 
     [Fact]
-    public void Point_RoundTripsAtVersion8_AndOnlyTheEmitterThatUsesItWritesTheKey()
+    public void Point_RoundTripsAtVersion9_AndOnlyTheEmitterThatUsesItWritesTheKey()
     {
         ParticleEffectAsset asset = Asset(ParticleTextureFilter.Linear, ParticleTextureFilter.Point);
         Assert.Empty(asset.Validate());
 
         JObject saved = Save(asset);
         Assert.Equal(ParticleEffectAsset.TextureFilterVersion, (int)saved["version"]!);
-        Assert.Equal(8, (int)saved["schema_version"]!);
+        Assert.Equal(9, (int)saved["schema_version"]!);
         Assert.Null(saved["emitters"]![0]!["renderer"]!["texture_filter"]);
         Assert.Equal("Point", (string)saved["emitters"]![1]!["renderer"]!["texture_filter"]!);
 
@@ -58,11 +58,11 @@ public sealed class ParticleTextureFilterFormatTests
     }
 
     [Fact]
-    public void Point_KeepsVersion8_WithTheKeysOfTheOlderVersions()
+    public void Point_KeepsVersion9_WithTheKeysOfTheOlderVersions()
     {
         ParticleEffectAsset asset = Asset(ParticleTextureFilter.Point);
         asset.Emitters[0].Renderer.BillboardPivot = new Vector2(0f, -0.5f);
-        Assert.Equal(8, (int)Save(asset)["version"]!);
+        Assert.Equal(9, (int)Save(asset)["version"]!);
     }
 
     [Fact]
@@ -74,12 +74,12 @@ public sealed class ParticleTextureFilterFormatTests
     }
 
     [Theory]
-    [InlineData(7, "\"Point\"", "emitters[1].renderer.texture_filter: requires particle version 8.")]
-    [InlineData(2, "\"Linear\"", "emitters[1].renderer.texture_filter: requires particle version 8.")]
-    [InlineData(8, "\"Nearest\"", "emitters[1].renderer.texture_filter: must be Linear or Point, but is \"Nearest\".")]
-    [InlineData(8, "\"point\"", "emitters[1].renderer.texture_filter: must be Linear or Point, but is \"point\".")]
-    [InlineData(8, "1", "emitters[1].renderer.texture_filter: must be Linear or Point, but is 1.")]
-    [InlineData(8, "null", "emitters[1].renderer.texture_filter: must be Linear or Point, but is null.")]
+    [InlineData(8, "\"Point\"", "emitters[1].renderer.texture_filter: requires particle version 9.")]
+    [InlineData(2, "\"Linear\"", "emitters[1].renderer.texture_filter: requires particle version 9.")]
+    [InlineData(9, "\"Nearest\"", "emitters[1].renderer.texture_filter: must be Linear or Point, but is \"Nearest\".")]
+    [InlineData(9, "\"point\"", "emitters[1].renderer.texture_filter: must be Linear or Point, but is \"point\".")]
+    [InlineData(9, "1", "emitters[1].renderer.texture_filter: must be Linear or Point, but is 1.")]
+    [InlineData(9, "null", "emitters[1].renderer.texture_filter: must be Linear or Point, but is null.")]
     public void AnInvalidKey_IsRefusedWithItsPath(int version, string value, string message)
         => Assert.Equal(message, Assert.Throws<JsonSerializationException>(
             () => ParticleEffectAssetJsonSerializer.Load(new ParticleEffectAsset(), Document(version, value))).Message);

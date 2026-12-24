@@ -1,7 +1,7 @@
 namespace CasaEngine.Framework.Input;
 
 /// <summary>
-/// Recognizes the <see cref="InputSequence"/> of one player (ADR-0420). It reads the state of the actions, never the devices,
+/// Recognizes the <see cref="InputSequence"/> of one player (ADR-0475). It reads the state of the actions, never the devices,
 /// so it follows the buttons of the player. Built once from the copy of the player; updates and reads allocate nothing.
 /// </summary>
 /// <remarks>
@@ -17,7 +17,7 @@ internal sealed class InputSequenceRecognizer
     private readonly SequenceState[] _sequences;
 
     // Whether each action is held, and whether it went down on this update. An ignored action was already held when the reading
-    // started, or when the inputs returned (ADR-0430): it counts as released until it really is.
+    // started, or when the inputs returned (ADR-0483): it counts as released until it really is.
     private readonly bool[] _isHeld;
     private readonly bool[] _isIgnored;
     private readonly bool[] _wentDown;
@@ -74,7 +74,7 @@ internal sealed class InputSequenceRecognizer
             _isHeld[i] = isHeld;
             if (_actions[i].IsHeldOnGamePadAtReturn)
             {
-                // The gamepad is read under a modal view too: the press still held was one for the interface (ADR-0430).
+                // The gamepad is read under a modal view too: the press still held was one for the interface (ADR-0483).
                 TakePress(i, _pressCount[i]);
             }
 

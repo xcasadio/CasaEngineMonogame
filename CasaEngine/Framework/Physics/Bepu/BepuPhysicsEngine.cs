@@ -688,6 +688,10 @@ public sealed class BepuPhysicsEngine
     /// <summary>Contacts recorded during the last <see cref="Update"/> step, for the debug renderer.</summary>
     internal BepuContactBuffer ContactBuffer => _contactBuffer;
 
+    internal TypedIndex AcquireShape(Shape3d shape, Vector3 localScale) => _shapeCache.GetOrAdd(shape, localScale);
+
+    internal void ReleaseShape(TypedIndex shapeIndex) => _shapeCache.Release(shapeIndex);
+
     internal void ReleaseBodyShape(BepuBodyBackend backend)
     {
         if (backend.IsCompound)

@@ -70,3 +70,7 @@ Aucune.
 
 1. **Où placer le réglage ?** Recommandation : sur l'émetteur, comme le matériau de Godot. Unity et Unreal le placent sur la texture, mais lire ici le filtrage préféré de la texture changerait le rendu des effets existants, puisque son défaut est `AnisotropicWrap` et non `LinearClamp`.
 2. **Faut-il une nouvelle version du format ?** Recommandation : oui, version 8, écrite seulement quand `Point` est utilisé. Un moteur plus ancien refuse alors le fichier au lieu de le dessiner flou sans rien dire, comme pour les quatre derniers ajouts.
+
+## Après la fusion de `main` (2026-12-24)
+
+`main` avait pris la version 8 du format de particules. La clé `texture_filter` est en version 9 (ADR-0472). Là où la proposition, la conception ou les tâches disent version 8, lire version 9.

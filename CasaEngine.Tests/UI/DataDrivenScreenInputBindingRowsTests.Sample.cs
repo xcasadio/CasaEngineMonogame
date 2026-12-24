@@ -15,7 +15,7 @@ namespace CasaEngine.Tests.UI;
 /// <summary>The screen of the buttons of PixelUiSample, played with the keyboard on its real files.</summary>
 public sealed partial class DataDrivenScreenInputBindingRowsTests
 {
-    /// <summary>One file for the two players (ADR-0419): the buttons of the other one never change.</summary>
+    /// <summary>One file for the two players (ADR-0474): the buttons of the other one never change.</summary>
     [Theory]
     [InlineData("one", "input.player1", "input.player2")]
     [InlineData("two", "input.player2", "input.player1")]

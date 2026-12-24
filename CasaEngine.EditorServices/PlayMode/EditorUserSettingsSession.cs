@@ -7,7 +7,7 @@ using CasaEngine.Framework.UserSettings;
 namespace CasaEngine.EditorServices.PlayMode;
 
 /// <summary>
-/// The player settings of a play session (ADR-0406): the declaration of the project, each value at its default, saves kept
+/// The player settings of a play session (ADR-0462): the declaration of the project, each value at its default, saves kept
 /// in memory until the session stops. The editor never reads nor writes the file of the player.
 /// </summary>
 public static class EditorUserSettingsSession

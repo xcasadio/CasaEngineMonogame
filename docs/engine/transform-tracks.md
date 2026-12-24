@@ -8,7 +8,7 @@
 
 ## Objective
 
-Move an entity along a path that a tool exported or that someone wrote by hand, from a few keys to several thousand. For a simple move to a point, `MoveTo`, `MoveBy` and the other gestures of a cutscene need no asset. Decision: [ADR-0424](../decisions/0424-transform-tracks-are-an-asset-posed-by-the-director.md).
+Move an entity along a path that a tool exported or that someone wrote by hand, from a few keys to several thousand. For a simple move to a point, `MoveTo`, `MoveBy` and the other gestures of a cutscene need no asset, and `AnimateTransform` ([reference](cutscene_commandes_sequentielles_async_coroutine.md)) holds the few keys of a gesture inside the cutscene. Decision: [ADR-0478](../decisions/0478-transform-tracks-are-an-asset-posed-by-the-director.md).
 
 ## The asset
 

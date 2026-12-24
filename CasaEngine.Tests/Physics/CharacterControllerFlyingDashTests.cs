@@ -4,7 +4,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Physics;
 
-/// <summary>ADR-0418: the dash in three dimensions of a flying character.</summary>
+/// <summary>ADR-0473: the dash in three dimensions of a flying character.</summary>
 public sealed partial class CharacterControllerFlyingTests
 {
     [Fact]

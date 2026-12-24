@@ -24,7 +24,7 @@ internal sealed class WorldVirtualResolutionState
     /// <summary>
     /// Called when a world is loaded, before its views are built. A null block falls back to the project, unless the world
     /// uses the whole window (<paramref name="usesWindow"/>), which has no resolution at all. With
-    /// <paramref name="windowScalesUI"/>, its screens still take the design resolution of the project (ADR-0429).
+    /// <paramref name="windowScalesUI"/>, its screens still take the design resolution of the project (ADR-0482).
     /// </summary>
     public void UseWorld(
         VirtualResolutionSettings project, VirtualResolutionSettings worldBlock, bool usesWindow, bool windowScalesUI = false)
@@ -40,7 +40,7 @@ internal sealed class WorldVirtualResolutionState
 
     /// <summary>
     /// The resolution the data-driven screens are written at. It is the active one, except in a world that uses the whole
-    /// window and declares <c>scale_ui</c> (ADR-0429): its view has none, but its screens take the project's. Null under
+    /// window and declares <c>scale_ui</c> (ADR-0482): its view has none, but its screens take the project's. Null under
     /// external view management (the editor).
     /// </summary>
     public VirtualResolutionSettings ForScreens(VirtualResolutionSettings project, bool externalViewManagement)

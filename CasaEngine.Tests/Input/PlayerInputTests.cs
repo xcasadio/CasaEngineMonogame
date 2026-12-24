@@ -244,7 +244,7 @@ public class PlayerInputTests
         Assert.Equal(PlayerIndex.One, playerInputNoPlayer.PlayerIndex);
     }
 
-    /// <summary>ADR-0420: without a gamepad, an interface that holds the keyboard closes the input of the player.</summary>
+    /// <summary>ADR-0475: without a gamepad, an interface that holds the keyboard closes the input of the player.</summary>
     [Fact]
     public void AKeyboardHeldByTheInterface_ForgetsTheSequenceInProgress()
     {

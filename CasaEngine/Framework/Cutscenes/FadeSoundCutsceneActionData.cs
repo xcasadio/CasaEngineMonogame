@@ -1,7 +1,7 @@
 namespace CasaEngine.Framework.Cutscenes;
 
 /// <summary>
-/// Brings the volume of a named sound of the cutscene (<see cref="PlaySoundCutsceneActionData.Name"/>, ADR-0425) to a target, from
+/// Brings the volume of a named sound of the cutscene (<see cref="PlaySoundCutsceneActionData.Name"/>, ADR-0479) to a target, from
 /// the volume it has reached. Blocking, like <see cref="FadeMusicCutsceneActionData"/>: the action lasts its duration, even when
 /// the sound is over or could not be played, so that the timing of the scene does not depend on the audio.
 /// </summary>

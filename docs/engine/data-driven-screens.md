@@ -1,12 +1,12 @@
 # Data-driven screens
 
 > **Status:** Implemented
-> **Verified against:** `1b3c049a7`; section "Buttons of a player": `cb1253824`; section "Screens opened with parameters": the change `add-ui-screen-open-parameters`, 2026-12-23; section "A class of the game for a screen": the change `add-ui-screen-class`, 2026-12-23
+> **Verified against:** `1b3c049a7`; section "Buttons of a player": `cb1253824`; section "Screens opened with parameters": the change `add-ui-screen-open-parameters`, 2026-12-23; section "A class of the game for a screen": the change `add-ui-screen-class`, 2026-12-23; the timed screens of a cutscene in seconds (ADR-0392) against `5a4351c74`
 > **Verification:** manual check missing
 > **Summary:** How a project with no gameplay DLL opens XAML screens, wires buttons to data-declared command actions, navigates with a UI input mapping, fades, animates its elements, plays named animation trees, starts commands on inputs, plays videos, chains timed screens from a startup cutscene and offers an options menu bound to the player settings.
 > **Code:** `CasaEngine/Framework/UI/DataDrivenScreen.cs`, `CasaEngine/Framework/UI/MGUI/UIScreenAsset.cs`, `CasaEngine/Framework/UI/ScreenSelectors.cs`, `CasaEngine/Framework/UI/ScreenInputBindingRows.cs`, `CasaEngine/Framework/UI/UINavigationInput.cs`, `GameManager.OpenFirstScreen`
 
-The system as a whole (stack, bases, world UI, scaling) is in [UI screens](ui-screens.md); this page is the data-driven part. A project with no gameplay DLL can open a XAML screen, wire its buttons to actions and change world from its data alone. The decisions are ADR-0078, ADR-0079, ADR-0080, ADR-0081, ADR-0082, ADR-0334, ADR-0335, ADR-0336, ADR-0337, ADR-0338, ADR-0404, ADR-0407, ADR-0408, ADR-0419 and ADR-0426. `Projects/SampleProject` is the working example, and `Projects/PixelUiSample` adds a design resolution, a bitmap font, its own keys, a screen fade, a subtractive image, a fade when a screen opens, choices that fade and slide in after it, a marker on the focused button hidden during waits, several inputs per action, a title that navigates up and down only, an options menu and a screen that exchanges the buttons of a player.
+The system as a whole (stack, bases, world UI, scaling) is in [UI screens](ui-screens.md); this page is the data-driven part. A project with no gameplay DLL can open a XAML screen, wire its buttons to actions and change world from its data alone. The decisions are ADR-0078, ADR-0079, ADR-0080, ADR-0081, ADR-0082, ADR-0334, ADR-0335, ADR-0336, ADR-0337, ADR-0338, ADR-0460, ADR-0463, ADR-0464, ADR-0474 and ADR-0480. `Projects/SampleProject` is the working example, and `Projects/PixelUiSample` adds a design resolution, a bitmap font, its own keys, a screen fade, a subtractive image, a fade when a screen opens, choices that fade and slide in after it, a marker on the focused button hidden during waits, several inputs per action, a title that navigates up and down only, an options menu and a screen that exchanges the buttons of a player.
 
 A project with a DLL keeps every existing path: a `XamlUIScreenBase` subclass reads none of the fields below. `FirstScreenName` applies to every project, though: a value left in a project with a DLL opens that screen, and one that names no screen stops the game when the first world loads.
 
@@ -51,6 +51,7 @@ A `.uiscreen` has optional fields besides its XAML source. A field left out keep
 - `ui_commands`: the commands the screen offers. A command name is unique within a screen, and two screens may use the same name.
 - `focus_wrap`, `cancel_command`, `move_command`, `navigation_directions`: how the screen reacts to navigation. See [Navigation](#navigation).
 - `on_open_command`: the name of a command that starts when the screen loads, before its first frame. It accepts only `play_sound`, `fade_screen`, `wait_fade`, `animate`, `wait_animations` and `play_animation`: the screen is not on the stack yet, so anything else is refused at load (ADR-0082, ADR-0334, ADR-0345). A `wait_fade` or a `wait_animations` here blocks the screen until the fade ends, like any wait. A fade started here shows `from` on its first frame on a project's first screen only: a screen opened by `open_screen` opens on a frame with a normal elapsed time, so its fade shows a first step at once, see [Fades](#fades). The command starts at load because every way of opening a screen goes through it, so the fade runs from the frame the screen opens, whichever way it opened. A first screen gets its first `Update` before its first frame, and a screen opened by `open_screen` gets it on the frame it opens, inside the loop that ran the action, except when the same list of actions closes the screen that opens it (D10, see [Limits](#limits)). Whether the window of a screen opened by `open_screen` is first drawn on the frame of the action or on the next one is an open question, see [Limits](#limits).
+- `world_attachments`: how the elements that follow a point of the world are placed (ADR-0435). The entries are read and checked at load, but only code says what an element follows (`AttachToWorld`): no action does, so without code these elements stay hidden. See [Elements attached to the world](ui-screens.md#elements-attached-to-the-world).
 - `ui_animations`, `input_commands`: named animations and inputs that start commands. See [Screen animations and input commands](#screen-animations-and-input-commands).
 - `input_binding_rows`: rows that exchange the gamepad buttons of a player. See [Buttons of a player](#buttons-of-a-player).
 - `screen_class_name`: the full name of the class of the game that runs the screen. See [A class of the game for a screen](#a-class-of-the-game-for-a-screen).
@@ -100,12 +101,16 @@ A command runs its actions in order, on the `Update` that follows the click or t
 }
 ```
 
-`fade_screen` drives the service described in [screen-effects.md](screen-effects.md). All its fields are required, and none has a default:
+`fade_screen` drives the service described in [screen-effects.md](screen-effects.md). All its fields but `sort_order` are required, and none has a default:
 
 - `layer`: `AboveUI` darkens the UI with the world, `BelowUI` leaves the UI on top.
 - `blend_mode`: `Opaque`, `AlphaBlend`, `Additive` or `Subtractive`.
 - `from`, `to`: `[r, g, b]` or `[r, g, b, a]`, whole numbers from 0 to 255. Without the fourth value the alpha is 255. A subtractive fade to black goes from `[0, 0, 0]`, which changes nothing on screen, to `[255, 255, 255]`. An alpha fade goes from `[0, 0, 0, 0]` to `[0, 0, 0, 255]` with `AlphaBlend`.
 - `duration_seconds`: zero or more. Zero applies `to` at once, and a `wait_fade` after it does not wait.
+
+One field is optional:
+
+- `sort_order`: a whole number, the order of the fade among the screen-space layers of the view (ADR-0391): a higher order draws later, above. The scene's 2D layer is at 200 and the interface at 1000 by default, so `300` puts the fade above the 2D layer and under the interface, and `1500` above the interface. With `sort_order` the fade is a screen-space layer under any camera, whatever `layer`. Without it the order follows from `layer`, as before, and a fade without the key clears the order an earlier fade gave. See [screen-effects.md](screen-effects.md).
 
 `wait_fade` waits for any fade of the service, not only the one of its own list. With no fade running it goes straight on.
 
@@ -275,7 +280,7 @@ The UI then reads that file instead of MGUI's tables. An entry whose name is tha
 
 ### The gamepads that drive the UI
 
-By default the first gamepad alone drives the UI. The optional project key `UIGamePads` (ADR-0404) chooses others:
+By default the first gamepad alone drives the UI. The optional project key `UIGamePads` (ADR-0460) chooses others:
 
 ```json
 "UIInputMapping": "ui-input",
@@ -477,7 +482,7 @@ Animations advance with the MGUI animation clock, fed with the elapsed time of e
 
 ## Options menus
 
-A screen can show, change, save and reload the [player settings](user-settings.md) with no code (ADR-0407). `Projects/PixelUiSample/Screens/options.uiscreen` is the working example. Try such a screen in the Launcher: a play session of the editor reads no `UIInputMapping` and opens no screen from data.
+A screen can show, change, save and reload the [player settings](user-settings.md) with no code (ADR-0463). `Projects/PixelUiSample/Screens/options.uiscreen` is the working example. Try such a screen in the Launcher: a play session of the editor reads no `UIInputMapping` and opens no screen from data.
 
 ### Selectors
 
@@ -522,7 +527,7 @@ A selector on a setting shows the active value whoever changes it: a reload, a r
 
 ### Buttons of a player
 
-Rows can exchange the gamepad buttons of a setting of the type `input_bindings` ([user-settings.md](user-settings.md#buttons-of-a-player), ADR-0408). `Projects/PixelUiSample/Screens/buttons.uiscreen` is the working example.
+Rows can exchange the gamepad buttons of a setting of the type `input_bindings` ([user-settings.md](user-settings.md#buttons-of-a-player), ADR-0464). `Projects/PixelUiSample/Screens/buttons.uiscreen` is the working example.
 
 ```json
 "input_binding_rows": {
@@ -553,7 +558,7 @@ With `"remember_state": true`, a screen that opens again during the same run of 
 
 ## Screens opened with parameters
 
-One file can serve several uses (ADR-0419): the screen declares its parameters, and whoever opens it gives their values. `Projects/PixelUiSample/Screens/buttons.uiscreen` serves two players, and `edges.uiscreen` arrives in two ways.
+One file can serve several uses (ADR-0474): the screen declares its parameters, and whoever opens it gives their values. `Projects/PixelUiSample/Screens/buttons.uiscreen` serves two players, and `edges.uiscreen` arrives in two ways.
 
 ```json
 "parameters": [
@@ -582,7 +587,7 @@ One file can serve several uses (ADR-0419): the screen declares its parameters, 
 
 ## A class of the game for a screen
 
-When a screen needs rules, such as two cursors or a choice checked against another, its envelope names a class of the gameplay DLL (ADR-0426). The data keeps the layout, the commands and the animations.
+When a screen needs rules, such as two cursors or a choice checked against another, its envelope names a class of the gameplay DLL (ADR-0480). The data keeps the layout, the commands and the animations.
 
 ```json
 "screen_class_name": "MyGame.ModeSelectScreen"
@@ -629,7 +634,7 @@ The class is found like `mode_class_name`: full name, exact case, in the gamepla
 
 ## Timed screens from a cutscene
 
-A world can start a cutscene when it loads, and a cutscene can open a screen, wait a number of frames, fade the screen over a number of frames and change world, so a project with no gameplay DLL can chain timed screens from data. The decision is ADR-0088. `Projects/TimedScreenSample` is the working example: three worlds in a loop, each starting a cutscene that opens its screen, fades in, waits, fades out and loads the next world. Its cutscenes are written in seconds, with `Wait` and the explicit form of `FadeScreen` ([ADR-0340](../decisions/0340-cutscene-screen-fades-in-seconds-match-frame-fades.md), [screen-effects.md](screen-effects.md) §5.0); the frame-counted actions below remain available.
+A world can start a cutscene when it loads, and a cutscene can open a screen, wait, fade the screen and change world, so a project with no gameplay DLL can chain timed screens from data. The decision is ADR-0088. `Projects/TimedScreenSample` is the working example: three worlds in a loop, each starting a cutscene that opens its screen, fades in, waits, fades out and loads the next world. Its cutscenes are version 2 files written in seconds, with `Wait` and the explicit form of `FadeScreen` ([ADR-0340](../decisions/0340-cutscene-screen-fades-in-seconds-match-frame-fades.md), [screen-effects.md](screen-effects.md) §5.0). The frame-counted actions that ADR-0088 added are removed ([ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md)).
 
 ### The startup cutscene of a world
 
@@ -648,44 +653,40 @@ The optional `.world` key `startup_cutscene_asset_id` holds the id of a `.cutsce
 
 ### Actions
 
-Four actions join `Wait`, `FadeScreen` and the others in a `.cutscene`. Every field below is required. A field that is missing or malformed is a validation error that names the action and the field, and a cutscene with a validation error does not play.
+Two actions, `OpenScreen` and `ChangeWorld`, join `Wait`, the explicit `FadeScreen` and the others in a `.cutscene`. Every field of those two is required. A field that is missing or malformed is a validation error that names the action and the field, and a cutscene with a validation error does not play.
 
-> **Deprecated** ([ADR-0341](../decisions/0341-frame-counted-cutscene-and-fade-apis-are-deprecated.md)): `WaitFrames` and `FadeScreenFrames` still load and play, with a validation warning, but a frame has no fixed duration. New content uses `Wait` in seconds and the explicit form of `FadeScreen` (ADR-0340); the migration note is in [screen-effects.md](screen-effects.md) §5.0.2. `Projects/TimedScreenSample` uses the actions in seconds.
+> **Removed** ([ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md)): `WaitFrames` and `FadeScreenFrames` counted frames, which have no fixed duration. A version 1 file that uses them is upgraded on load to a `Wait` and an explicit `FadeScreen` of N / 60 seconds, or N / `frames_per_second` when the file declares that rate ([screen-effects.md](screen-effects.md) §5.0.2); in a version 2 file they are unknown types. At 60 frames per second, the `WaitFrames` of 90 frames and the `FadeScreenFrames` of 30 frames that this section showed are:
 
 ```json
-{ "type": "WaitFrames", "frames": 90 }
-{ "type": "FadeScreenFrames", "from": [0, 0, 0, 255], "to": [0, 0, 0, 0], "frames": 30, "layer": "AboveUI", "blend_mode": "AlphaBlend" }
+{ "type": "Wait", "seconds": 1.5 }
+{ "type": "FadeScreen", "from": [0, 0, 0, 255], "to": [0, 0, 0, 0], "duration_seconds": 0.5, "layer": "AboveUI", "blend_mode": "AlphaBlend" }
 { "type": "OpenScreen", "target": "FirstScreen" }
 { "type": "ChangeWorld", "target": "SecondWorld.world" }
 ```
 
 | `type` | Fields | Fails validation when |
 |---|---|---|
-| `WaitFrames` | `frames` | `frames` is missing, not an integer or negative |
-| `FadeScreenFrames` | `from`, `to`, `frames`, `layer`, `blend_mode`; optional wipe: `wipe_edge`, `wipe_from`, `wipe_to` | `wipe_edge` is not an exact name of `ScreenWipeEdge` (`Left`, `Right`, `Top`, `Bottom`), `wipe_from` or `wipe_to` is not a number from 0 to 1, one of them is missing while `wipe_edge` is given, or one is given without `wipe_edge`; a colour is not `[r, g, b]` or `[r, g, b, a]` of integers from 0 to 255, `layer` or `blend_mode` is not an exact name of `ScreenEffectLayer` (`BelowUI`, `AboveUI`) or `SpriteBlendMode` (`Opaque`, `AlphaBlend`, `Additive`, `Subtractive`), or `frames` is missing, not an integer or negative |
 | `OpenScreen` | `target`: a screen asset name or id; optional `parameters`, an object of texts | `target` is missing, empty, blank or not text; `parameters` is not an object, or one of its values is not text |
 | `ChangeWorld` | `target`: a world file name, as written in the catalogue | `target` is missing, empty, blank or not text |
 
-Without the fourth value a colour has an alpha of 255, like the `fade_screen` of a screen.
+The fields and rules of `Wait` and of the explicit `FadeScreen` are in [cutscene_commandes_sequentielles_async_coroutine.md](cutscene_commandes_sequentielles_async_coroutine.md#actions) and [screen-effects.md](screen-effects.md) §5.0. Without the fourth value a colour of `FadeScreen` has an alpha of 255, like the `fade_screen` of a screen.
 
 At run time:
 
 - `OpenScreen` pushes the data-driven screen on the active UI view, like `FirstScreenName`, and leaves the open-once rule of `FirstScreenName` alone. Under external view management, in the editor, it opens nothing, logs it and completes.
 - `OpenScreen` fails the play when the project has no such screen, when the screen does not declare a parameter it is given or does not take its value, when no active view hosts a UI, or when the world has no game. `ChangeWorld` fails the play when the project has no such world, or when the world has no game. The reason is logged once as an error, the director's state becomes `Failed`, and `Ended` is raised.
 - `ChangeWorld` requests the world with `GameManager.SetWorldToLoad` and completes at once. The world changes at the next `UpdateWorld`. If the cutscene still plays then, clearing the old world stops it and `Ended` is raised with `Stopped`. It has no guard for the editor's simulation.
-- `FadeScreenFrames` completes at once when the game has no screen effect service.
-- With `wipe_edge`, `FadeScreenFrames` is a wipe ([ADR-0172](../decisions/0172-a-frame-fade-can-sweep-the-screen-from-an-edge.md)): the overlay covers only a band of the view that touches that edge, `wipe_from` of the view at frame 0 and `wipe_to` on the last frame, interpolated by k/N like the colour. A band of 0 draws nothing. For instance `"wipe_edge": "Left", "wipe_from": 0, "wipe_to": 1` with an opaque black covers the view from the left over N frames, and `"wipe_from": 1, "wipe_to": 0` uncovers it towards the left. Without `wipe_edge` the overlay covers the whole view. The next `FadeScreen`, `FadeScreenFrames` without a wipe or `fade_screen` covers the whole view again.
+- `FadeScreen` completes at once when the game has no screen effect service.
+- With `wipe_edge`, the explicit `FadeScreen` is a wipe ([ADR-0172](../decisions/0172-a-frame-fade-can-sweep-the-screen-from-an-edge.md), in seconds since [ADR-0340](../decisions/0340-cutscene-screen-fades-in-seconds-match-frame-fades.md)): the overlay covers only a band of the view that touches that edge, `wipe_from` of the view at the start and `wipe_to` at the end, ramped with the colour. A band of 0 draws nothing. For instance `"wipe_edge": "Left", "wipe_from": 0, "wipe_to": 1` with an opaque black covers the view from the left over `duration_seconds`, and `"wipe_from": 1, "wipe_to": 0` uncovers it towards the left. Without `wipe_edge` the overlay covers the whole view. The next `FadeScreen` without a wipe or `fade_screen` covers the whole view again.
 
 ### Timing
 
-A frame is one game update (`Game.Update`): the world update, then the components. The frame-counted actions ignore the elapsed time and `TimeScale`. On a display that runs more updates per second, they last less in seconds: that is the intent, and the count is what stays exact.
+A game update (`Game.Update`) is the world update, then the components. Durations are in seconds of the scaled game time: `Wait` adds the deltas in `double` and ends within 10⁻⁶ s, and so does the ramp of the screen effect service ([ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md)). For an action reached at update U, at a fixed step of 1/60 s (166 667 ticks, or a delta of the `float` 1/60), with a duration of N / 60 seconds (`CutsceneSecondsEquivalenceTests`):
 
-For an action reached at update U, with N frames:
+- `Wait`: the next action runs at U+N. With 0 seconds it runs at U.
+- The explicit `FadeScreen`: the action sets `layer` and starts the ramp during update U, unlike the colour-only form, which starts one update later and does not set the layer. The ramp is over after update U+N-1, and the next action runs at U+N, as the removed `FadeScreenFrames` N did; its alpha is within one 8-bit step of the old frame ramp at every update. With 0 seconds the target is set at once and the next action runs at U.
 
-- `WaitFrames`: the next action runs at U+N. With N = 0 it runs at U.
-- `FadeScreenFrames`: the action sets `layer` and starts the ramp during update U, unlike `FadeScreen`, which starts one update later and does not set the layer. For k from 1 to N, the value drawn at U+k-1 is `Lerp(from, to, k/N)`, rounded like the ramp in seconds. `from` is frame 0 and is never drawn. The target is drawn exactly from U+N-1, and the next action runs at U+N. With N = 0 the target is set at once and the next action runs at U.
-
-The service behind it is `ScreenEffectService.StartFadeFrames`, which advances one step per `Update` call whatever the elapsed time. `StartFade`, `SetOverlay` and `Clear` cancel it. The service belongs to the game, not to the world, so an overlay left by a fade outlives `ChangeWorld`, as for the `fade_screen` of a screen: a fade to black before a world change stays black in the next world until something changes it. Each cutscene of the sample starts with a `FadeScreen` of 0 seconds, in the explicit form, that sets the overlay.
+The service behind it is `ScreenEffectService.StartFade`, advanced by its `Update` with the elapsed time. `SetOverlay`, `Clear` and another `StartFade` cancel the ramp. The service belongs to the game, not to the world, so an overlay left by a fade outlives `ChangeWorld`, as for the `fade_screen` of a screen: a fade to black before a world change stays black in the next world until something changes it. Each cutscene of the sample starts with a `FadeScreen` of 0 seconds, in the explicit form, that sets the overlay.
 
 A screen opened by `OpenScreen` is pushed during `UpdateWorld`, after the UI views have updated. The UI views have already updated on that frame, so from the code its first `Update` comes on the next frame. When its window is first drawn is not stated: ADR-0082 measured `open_screen` as drawn from the next frame, before ADR-0312 moved the layout to `UIRoot.Draw`, and nothing was measured for `OpenScreen` (see [Limits](#limits)). Question: is the window of a screen opened by `OpenScreen` drawn on the frame of the push or on the next one?
 
@@ -890,7 +891,7 @@ A project's mapping stops the game at one of two moments. While the game initial
   > **Unverified:** `GamePadState.IsButtonDown` belongs to MonoGame, outside this repository; it was not read. `UINavigationInput.IsHeldOnDevices` calls it through the desktop's input tracker. Question: at what stick deflection does `LeftThumbstickUp` count as held?
 - Nothing edits a `.buttonsMapping` for now: it is written by hand.
 - A mistyped `FontFamily` falls back to the default font without a message: MGUI does not report it, and the layout moves with the wider font. Telling it apart needs a change in MGUI.
-- A screen follows the design resolution of the loaded world: a world may declare its own (ADR-0087), otherwise the project's applies. A world that uses the whole window (`"mode": "Window"`) gives its screens no design resolution, unless it declares `"scale_ui": true`: they then take the project's (ADR-0429). In a buffered mode the screen draws at scale 1 into the world's target, which is then shown in the window; `Projects/BufferedResolutionSample` shows it.
+- A screen follows the design resolution of the loaded world: a world may declare its own (ADR-0087), otherwise the project's applies. A world that uses the whole window (`"mode": "Window"`) gives its screens no design resolution, unless it declares `"scale_ui": true`: they then take the project's (ADR-0482). In a buffered mode the screen draws at scale 1 into the world's target, which is then shown in the window; `Projects/BufferedResolutionSample` shows it.
 - `ScaleUI` scales the window of a data-driven screen only. A screen with its own class, and the view's `UIScale`, do not change.
 - In a window smaller than the design resolution, `k` is 1 and the view shows the center of the image, while a screen draws from the view's top-left corner, so the right and the bottom of the screen are cut.
 - A window moved by a drag goes back to `Left * k`, `Top * k` at the next change of size.

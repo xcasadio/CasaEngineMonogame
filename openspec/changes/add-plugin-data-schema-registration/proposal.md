@@ -99,3 +99,7 @@ Aucune. Aucune spec existante ne couvre les données typées ni les plugins.
 1. **Déclaration par un appel explicite, ou par un attribut sur la classe de données ?** Recommandation : l'appel explicite. C'est la voie d'Unreal par le code et des extensions Godot, elle suit ADR-0388 et n'ajoute qu'une propriété. L'attribut, comme `[GlobalClass]` de Godot, pourra venir plus tard sans rien casser.
 2. **Si le plugin déclare deux fois le même schéma, faut-il refuser d'ouvrir le projet ?** Recommandation : oui. L'erreur nomme le schéma, le launcher s'arrête et l'éditeur affiche le message. Continuer donnerait des documents illisibles plus tard, loin de la cause.
 3. **RPGDemo peut-il servir d'exemple ?** Recommandation : oui, avec deux réglages du joueur aujourd'hui écrits dans le code, la vitesse maximale (120) et le délai entre deux attaques (1 seconde). Les valeurs restent les mêmes, donc le jeu aussi.
+
+## Après la fusion de `main` (2026-12-24)
+
+`main` avait ajouté en parallèle l'enregistrement des schémas par les plugins (`PluginContext.Assets`, `HostAssetRegistry`, ADR-0406) : c'est la seule voie gardée, la nôtre (`PluginContext.TypedDataSchemas`, `EngineRuntimeContext.TypedDataSchemas`) est retirée. L'ADR-0481 est remplacée par l'ADR-0406. Ce changement est à archiver sans synchroniser son delta. Une différence : un document gardé pendant un rechargement des scripts conserve l'ancien type, il faut le relâcher et le reprendre.

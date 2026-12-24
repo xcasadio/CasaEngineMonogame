@@ -10,8 +10,8 @@ namespace CasaEngine.EditorServices.Cutscenes;
 
 /// <summary>
 /// Answers the timeline with the length of a clip, for the PlayClip bar (ADR-0303, P7) and the
-/// PlaySpriteAnimation bar (ADR-0423): given an entity name and a clip or animation name, or for the PlayTransformTrack bar
-/// (ADR-0424) the key of a track (<see cref="CutsceneClipDurations.ToTransformTrackKey"/>),
+/// PlaySpriteAnimation bar (ADR-0477): given an entity name and a clip or animation name, or for the PlayTransformTrack bar
+/// (ADR-0478) the key of a track (<see cref="CutsceneClipDurations.ToTransformTrackKey"/>),
 /// the duration in seconds, or null when the timeline cannot tell. It stands for the preview world.
 /// </summary>
 public delegate double? CutsceneClipDurationLookup(string entityName, string clipName);

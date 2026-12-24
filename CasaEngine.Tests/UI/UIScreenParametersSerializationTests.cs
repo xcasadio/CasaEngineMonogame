@@ -5,7 +5,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.UI;
 
-/// <summary>The parameters of a <c>.uiscreen</c> file and what depends on them (ADR-0419).</summary>
+/// <summary>The parameters of a <c>.uiscreen</c> file and what depends on them (ADR-0474).</summary>
 public class UIScreenParametersSerializationTests
 {
     private const string Parameters = """

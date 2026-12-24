@@ -15,7 +15,7 @@ using XnaButtonState = Microsoft.Xna.Framework.Input.ButtonState;
 namespace CasaEngine.Tests.UI;
 
 /// <summary>
-/// The gamepads that drive the UI (<see cref="ProjectSettings.UIGamePads"/>, ADR-0404), on a headless desktop. The state of
+/// The gamepads that drive the UI (<see cref="ProjectSettings.UIGamePads"/>, ADR-0460), on a headless desktop. The state of
 /// each gamepad is injected; the keyboard is the desktop's.
 /// </summary>
 [Collection(CasaEngine.Tests.Input.KeyboardLayoutCollection.Name)]

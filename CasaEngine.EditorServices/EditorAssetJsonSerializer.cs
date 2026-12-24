@@ -1,6 +1,7 @@
 using System.Reflection;
 using CasaEngine.Engine.Input;
 using CasaEngine.EditorServices.Audio;
+using CasaEngine.EditorServices.Splines;
 using CasaEngine.Framework.Assets.Animations;
 using CasaEngine.Framework.Assets.Data;
 using CasaEngine.Framework.Assets.Sprites;
@@ -18,6 +19,8 @@ using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Particles.Serialization;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Framework.Splines;
+using CasaEngine.Framework.UI;
 using CasaEngine.Framework.UI.MGUI;
 using CasaEngine.Framework.UserSettings;
 using CasaEngine.Framework.Input;
@@ -132,6 +135,10 @@ internal static class EditorAssetJsonSerializer
 
             case VisualEffectAsset visualEffectAsset:
                 VisualEffectAssetJsonSerializer.Save(visualEffectAsset, rootObject);
+                return true;
+
+            case SplineAsset splineAsset:
+                EditorSplineAssetJsonWriter.Save(splineAsset, rootObject);
                 return true;
 
             case TypedDataAsset typedDataAsset:
@@ -894,6 +901,11 @@ internal static class EditorAssetJsonSerializer
         {
             node.Add("input_binding_rows", SaveUIScreenInputBindingRows(bindingRows));
         }
+
+        if (uiScreenAsset.WorldAttachments.Count > 0)
+        {
+            node.Add("world_attachments", SaveUIScreenWorldAttachments(uiScreenAsset.WorldAttachments));
+        }
     }
 
     private static JObject SaveUIScreenInputBindingRows(UIScreenInputBindingRowsData bindingRows)
@@ -1006,6 +1018,67 @@ internal static class EditorAssetJsonSerializer
         }
     }
 
+    /// <summary>The <c>world_attachments</c> of a screen envelope (ADR-0435). A value that is the default of its field is left out.</summary>
+    internal static JArray SaveUIScreenWorldAttachments(IReadOnlyList<UIScreenWorldAttachmentData> attachments)
+    {
+        var node = new JArray();
+        foreach (var attachment in attachments)
+        {
+            node.Add(SaveUIScreenWorldAttachment(attachment));
+        }
+
+        return node;
+    }
+
+    private static JObject SaveUIScreenWorldAttachment(UIScreenWorldAttachmentData attachment)
+    {
+        var node = new JObject { ["element"] = attachment.Element };
+        var settings = attachment.Settings;
+        var defaults = UIWorldAttachmentSettings.Default;
+
+        if (settings.Pivot != defaults.Pivot)
+        {
+            node.Add("pivot", new JArray(settings.Pivot.X, settings.Pivot.Y));
+        }
+
+        if (settings.Offset != defaults.Offset)
+        {
+            node.Add("offset", new JArray(settings.Offset.X, settings.Offset.Y));
+        }
+
+        // The margins are kept with the mode 'none', which does not use them: an author who tries the modes does not lose them.
+        var margins = settings.Margins;
+        if (settings.BoundsMode != defaults.BoundsMode || margins != defaults.Margins)
+        {
+            var bounds = new JObject { ["mode"] = UIScreenWorldAttachmentNames.ToName(settings.BoundsMode) };
+            AddMargin(bounds, "left", margins.Left);
+            AddMargin(bounds, "top", margins.Top);
+            AddMargin(bounds, "right", margins.Right);
+            AddMargin(bounds, "bottom", margins.Bottom);
+            node.Add("bounds", bounds);
+        }
+
+        if (settings.WhenTargetLost != defaults.WhenTargetLost)
+        {
+            node.Add("when_target_lost", UIScreenWorldAttachmentNames.ToName(settings.WhenTargetLost));
+        }
+
+        if (attachment.PreviewPoint != UIScreenWorldAttachmentData.DefaultPreviewPoint)
+        {
+            node.Add("preview_point", new JArray(attachment.PreviewPoint.X, attachment.PreviewPoint.Y));
+        }
+
+        return node;
+
+        static void AddMargin(JObject bounds, string name, float value)
+        {
+            if (value != 0f)
+            {
+                bounds.Add(name, value);
+            }
+        }
+    }
+
     private static JObject SaveUIScreenCommand(UIScreenCommandData command)
     {
         var actionsNode = new JArray();
@@ -1045,6 +1118,11 @@ internal static class EditorAssetJsonSerializer
         if (action.Layer is { } layer)
         {
             node.Add("layer", layer.ToString());
+        }
+
+        if (action.SortOrder is { } sortOrder)
+        {
+            node.Add("sort_order", sortOrder);
         }
 
         if (action.BlendMode is { } blendMode)
@@ -1216,6 +1294,7 @@ internal static class EditorAssetJsonSerializer
         }
 
         node.AddArray("meshes", staticModel.Meshes, SaveStaticModelMesh);
+        StaticMorphJsonSerializer.SaveClips(staticModel, node);
     }
 
     private static void SaveStaticModelNode(StaticModelNode staticModelNode, JObject node)
@@ -1234,6 +1313,7 @@ internal static class EditorAssetJsonSerializer
         var scaleNode = new JObject();
         staticModelNode.Scale.Save(scaleNode);
         node.Add("scale", scaleNode);
+        StaticMorphJsonSerializer.SaveNode(staticModelNode, node);
 
         node.AddArray("children", staticModelNode.Children, SaveStaticModelNode);
     }
@@ -1278,6 +1358,7 @@ internal static class EditorAssetJsonSerializer
         }
 
         node.AddArray("indices", staticModelMesh.GetIndices());
+        StaticMorphJsonSerializer.SaveMesh(staticModelMesh, node);
     }
 
     private static void SaveSubMesh(SubMesh subMesh, JObject node)

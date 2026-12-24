@@ -3,7 +3,7 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Framework.Configuration.Project;
 
 /// <summary>
-/// The gamepads that drive the UI (ADR-0404): all of them, or a list. The value of the project setting
+/// The gamepads that drive the UI (ADR-0460): all of them, or a list. The value of the project setting
 /// <see cref="ProjectSettings.UIGamePads"/>.
 /// </summary>
 public sealed class UIGamePadSelection

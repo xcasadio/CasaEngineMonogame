@@ -5,8 +5,8 @@ using Xunit;
 
 namespace CasaEngine.Tests.UI;
 
-/// <summary>The selectors, the memory and the settings actions of a <c>.uiscreen</c> file (ADR-0407), and its rows of buttons
-/// to exchange (ADR-0408).</summary>
+/// <summary>The selectors, the memory and the settings actions of a <c>.uiscreen</c> file (ADR-0463), and its rows of buttons
+/// to exchange (ADR-0464).</summary>
 public class UIScreenSettingsSerializationTests
 {
     private const string Fields = """

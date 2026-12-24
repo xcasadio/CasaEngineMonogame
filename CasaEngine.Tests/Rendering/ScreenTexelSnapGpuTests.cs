@@ -56,7 +56,7 @@ public sealed class ScreenTexelSnapGpuTests
         AssertTheSnapHidesTheWitness(1092, 819);
     }
 
-    /// <summary>A depth offset (ADR-0414) moves no pixel: the snap still picks the same texels as in the layer without one.</summary>
+    /// <summary>A depth offset (ADR-0470) moves no pixel: the snap still picks the same texels as in the layer without one.</summary>
     [GpuTheory]
     [InlineData(5f, 0f)]
     [InlineData(0f, 20f)]

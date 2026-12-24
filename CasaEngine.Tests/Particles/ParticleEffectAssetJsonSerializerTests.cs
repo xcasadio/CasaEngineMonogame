@@ -133,11 +133,11 @@ public class ParticleEffectAssetJsonSerializerTests
     {
         Assert.True(ParticleEffectAssetJsonSerializer.CanMigrate(ParticleEffectAsset.CurrentVersion));
         Assert.False(ParticleEffectAssetJsonSerializer.CanMigrate(ParticleEffectAsset.CurrentVersion + 1));
-        for (int version = 1; version <= 8; version++)
+        for (int version = 1; version <= 9; version++)
         {
             Assert.True(ParticleEffectAssetJsonSerializer.CanMigrate(version));
         }
-        Assert.Contains("supported version 8", Assert.Throws<InvalidOperationException>(
+        Assert.Contains("supported version 9", Assert.Throws<InvalidOperationException>(
             () => ParticleEffectAssetJsonSerializer.Load(new ParticleEffectAsset(), new JObject { ["version"] = ParticleEffectAsset.CurrentVersion + 1 })).Message);
     }
 

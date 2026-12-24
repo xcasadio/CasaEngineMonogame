@@ -18,7 +18,7 @@ using XnaButtonState = Microsoft.Xna.Framework.Input.ButtonState;
 namespace CasaEngine.Tests.Input;
 
 /// <summary>
-/// What is held when a view gets its inputs back is held, never newly pressed (ADR-0430). A game registers the source of its
+/// What is held when a view gets its inputs back is held, never newly pressed (ADR-0483). A game registers the source of its
 /// window as the fallback only: while a modal screen is open, its gameplay reads empty states.
 /// </summary>
 public class InputReturnTests

@@ -4,7 +4,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Rendering;
 
-/// <summary>The step between the parts of a sprite when its origin is beside the camera or on it (ADR-0411).</summary>
+/// <summary>The step between the parts of a sprite when its origin is beside the camera or on it (ADR-0467).</summary>
 public sealed class SpriteDepthStepTests
 {
     private const int Ranks = 10;

@@ -47,7 +47,7 @@ The status line reads "Open a .tileMap asset from the Content Browser." before a
 | Inspector | Two categories, **Tile map** and **Selected Layer** (see "Editable properties"). Without a map: "No TileMap layer selected."; with a map and no selected layer: "Select a layer in Hierarchy.". | `TileMapInspectorPanel.Show` |
 | Toolbox | Empty. | `GameEditor.GetOrCreateTileMapToolboxContent` |
 
-The preview is a 2D view of the map drawn by the panel itself with a sprite batch into an image, not by the engine's tile map component. Layers are drawn in the order of their index, each cell at `x * tile width`, `y * tile height`, using the tile size of the first tileset of the map. The preview applies the horizontal and vertical flip flags of a cell. It plays animated tiles, advancing their frames with the elapsed time. The collision overlay, when ticked, fills and outlines the collision rectangle of every tile that has a collision, on every visible layer: red for a blocking tile, yellow for a tile of type "no contact response".
+The preview is a 2D view of the map drawn by the panel itself with a sprite batch into an image, not by the engine's tile map component. Layers are drawn in the order of their index, each cell at `x * tile width`, `y * tile height`, using the tile size of the first tileset of the map. The preview applies the horizontal and vertical flip flags of a cell. It plays animated tiles, advancing their frames with the elapsed time. The collision overlay, when ticked, fills and outlines the collision rectangle of every tile that has a collision, on every visible layer: red for a blocking tile, yellow for a tile of type "no contact response". A rectangle with a rotation is shown turned, as its body is in the game.
 
 ## Actions
 
@@ -56,7 +56,7 @@ The preview is a 2D view of the map drawn by the panel itself with a sprite batc
 | Open a map | Content Browser, `--open-asset` | Opens or refreshes the document tab (see "Access"). |
 | Layer check box | Hierarchy, one per layer | Shows or hides that layer in the preview. All layers start visible. |
 | Layer button | Hierarchy, one per layer | Selects the layer; the Inspector shows it. |
-| **Collisions** check box | Toolbar of the tab | Shows or hides the collision overlay. It starts unticked. |
+| **Collisions** check box | Toolbar of the tab | Shows or hides the collision overlay. It starts unticked. A tile's rectangle follows the flips of its cell, as its body does in the game (an auto tile ignores them). |
 | **100%** button | Toolbar of the tab | Sets the zoom to 1 around the centre of the view. |
 | Drag with the left or the middle mouse button | Preview | Pans the view. |
 | Mouse wheel | Preview | Zooms by a factor 1.1 per wheel step around the pointer, between 0.125 and 8. |
@@ -69,7 +69,7 @@ Importing a `.tmx` or a `.tmj` (`EditorAssetImportService.ImportFile` tests the 
 
 - one `.tileMap` named after the map file (`<map>.tileMap`, catalog name `<map>`), with the map size, one layer per Tiled tile layer, the tile ids, the tileset used by each cell, the flip flags, the custom properties of the map and of each layer, and the object layers;
 - one `.tileset` per Tiled tileset: `<map>.tileset` (catalog name `<map>_TileSet`) when the map has one tileset; with several, a file named after each Tiled tileset;
-- each tileset image copied into the folder, with a `.texture` wrapper next to it (the sampler state of the wrapper is described in [assets-editor.md](assets-editor.md)).
+- each tileset image copied into the folder, with a `.texture` wrapper next to it (an image the folder already holds byte for byte is reused, with the `.texture` that samples it; the sampler state of the wrapper is described in [assets-editor.md](assets-editor.md)).
 
 What the import puts in the data:
 

@@ -18,7 +18,7 @@ Voir proposal.md pour les faits. Le service audio fait déjà tout le travail su
 
 ### 1. Le nom vit dans la lecture
 
-Le directeur garde, par lecture, la liste des sons nommés : le nom, la voix, le service audio qui l'a lancée et l'échelle de volume. La liste est vidée à la fin de la lecture. Le service est mémorisé, car l'aperçu de l'éditeur passe d'un service audible à un service muet. Alternative écartée : désigner le son par son asset, ce qui est ambigu quand il est lancé deux fois. → ADR-0425.
+Le directeur garde, par lecture, la liste des sons nommés : le nom, la voix, le service audio qui l'a lancée et l'échelle de volume. La liste est vidée à la fin de la lecture. Le service est mémorisé, car l'aperçu de l'éditeur passe d'un service audible à un service muet. Alternative écartée : désigner le son par son asset, ce qui est ambigu quand il est lancé deux fois. → ADR-0479.
 
 ### 2. Échelle du volume
 

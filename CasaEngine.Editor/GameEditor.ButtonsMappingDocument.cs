@@ -11,7 +11,7 @@ using MGUI.Core.UI.Docking.DockLayout;
 
 namespace CasaEngine.Editor;
 
-/// <summary>The documents of the <c>.buttonsMapping</c> assets (ADR-0420): one <see cref="ButtonsMappingDocumentPanel"/> per file.</summary>
+/// <summary>The documents of the <c>.buttonsMapping</c> assets (ADR-0475): one <see cref="ButtonsMappingDocumentPanel"/> per file.</summary>
 public partial class GameEditor
 {
     private readonly Dictionary<string, ButtonsMappingDocumentPanel> _buttonsMappingPanels = new(StringComparer.Ordinal);

@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using CasaEngine.Editor.ContentBrowser.Models;
+using CasaEngine.Editor.Extensibility.Registries;
 using Microsoft.Xna.Framework.Graphics;
 
 namespace CasaEngine.Editor.ContentBrowser;
@@ -60,9 +61,13 @@ public static class ContentItemDisplay
             ContentItemType.Animation => "Animation",
             ContentItemType.World => "World",
             ContentItemType.AudioMixer => "Audio Mixer",
-            _ => string.IsNullOrWhiteSpace(item.Extension) ? "Unknown" : item.Extension.TrimStart('.').ToUpperInvariant(),
+            ContentItemType.PluginAsset => EditorExtensionRegistries.Current.AssetTypes.Find(item.Extension)?.Contribution.DisplayName ?? GetExtensionLabel(item),
+            _ => GetExtensionLabel(item),
         };
     }
+
+    private static string GetExtensionLabel(ContentItem item)
+        => string.IsNullOrWhiteSpace(item.Extension) ? "Unknown" : item.Extension.TrimStart('.').ToUpperInvariant();
 
     public static string FormatSize(long size)
     {

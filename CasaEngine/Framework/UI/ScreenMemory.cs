@@ -2,7 +2,7 @@ namespace CasaEngine.Framework.UI;
 
 /// <summary>
 /// What the screens with <c>remember_state</c> find again when they open once more during the same run of the game
-/// (ADR-0407), by the id of their asset and the values of their parameters (ADR-0419). Never written to disk.
+/// (ADR-0463), by the id of their asset and the values of their parameters (ADR-0474). Never written to disk.
 /// </summary>
 internal sealed class ScreenMemory
 {

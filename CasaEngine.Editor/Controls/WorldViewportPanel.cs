@@ -7,10 +7,12 @@ using CasaEngine.Editor.History;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.Editor.Runtime.Overlays;
 using CasaEngine.Editor.Styling;
+using CasaEngine.Editor.ViewportHandles;
 using CasaEngine.Editor.Workspaces;
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.History;
 using CasaEngine.EditorServices.Particles;
+using CasaEngine.EditorServices.ViewportHandles;
 using CasaEngine.Framework.Scene.Cameras;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets;
@@ -18,6 +20,7 @@ using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Application.Components.DebugTools;
 using CasaEngine.Framework.Input;
+using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Scene.World;
@@ -75,6 +78,12 @@ public class WorldViewportPanel : IDisposable
     /// </summary>
     public Func<Entity> PreviewSubject { get; set; }
 
+    /// <summary>
+    /// The particle force the document of a preview has selected, with the matrix of its emitter, or null; read at each draw, and
+    /// drawn over the view (ADR-0439). Null by default.
+    /// </summary>
+    internal Func<(ParticleForce Force, Matrix World)?> PreviewParticleForce { get; set; }
+
     public bool UseFront2dCamera { get; set; }
 
     public bool ShowGizmoToolbar { get; set; }
@@ -85,6 +94,44 @@ public class WorldViewportPanel : IDisposable
     /// previews, which show the game as it is.
     /// </summary>
     public bool AllowsHiddenEntities { get; set; }
+
+    /// <summary>
+    /// True for the view that edits the world (set once, by the editor, on the main world viewport, before its content is
+    /// created): it shows the handles of the selected components and edits them (ADR-0398). There is one selected handle for the
+    /// editor, so no other view may ask for them.
+    /// </summary>
+    public bool ShowsComponentHandles
+    {
+        get => _handles != null;
+        set
+        {
+            if (value == ShowsComponentHandles)
+            {
+                return;
+            }
+
+            if (value)
+            {
+                _handles = new ViewportHandleController(
+                    ViewportHandleProviderRegistry.Current,
+                    EditorHistoryService.Current,
+                    GizmoHistoryContext,
+                    PendingSharedAssetEdits.Current,
+                    ViewportHandleSelection.Current,
+                    TryProjectToView,
+                    TimeProvider.System);
+                _gizmoController.Handles = _handles;
+                return;
+            }
+
+            _gizmoController.Handles = null;
+            _handles.Dispose();
+            _handles = null;
+        }
+    }
+
+    /// <summary>The handles of this view, or null when it does not show any.</summary>
+    internal ViewportHandleController ComponentHandles => _handles;
 
     /// <summary>
     /// Switches the viewport between the perspective 3d camera and the orthographic 2d camera.
@@ -245,8 +292,12 @@ public class WorldViewportPanel : IDisposable
     private EditorHiddenEntityWireOverlayRenderer _hiddenEntityWireOverlayRenderer;
     private readonly EditorJointOverlayCollector _jointOverlayCollector = new();
     private readonly List<EditorJointHighlight> _highlightedJoints = [];
+    private readonly List<EditorJointLine> _highlightedPath = [];
     private JointPostUiOverlay _jointPostUiOverlay;
     private EditorJointWireOverlayRenderer _jointWireOverlayRenderer;
+    private EditorHandleOverlayRenderer _handleOverlayRenderer;
+    private ViewportHandleController _handles;
+    private bool _wasLeftButtonDown;
     private EditorLightBillboardOverlayRenderer _lightBillboardOverlayRenderer;
     private EditorCameraBillboardOverlayRenderer _cameraBillboardOverlayRenderer;
     private EditorCameraFrustumOverlayRenderer _cameraFrustumOverlayRenderer;
@@ -408,6 +459,19 @@ public class WorldViewportPanel : IDisposable
         for (int index = 0; index < joints.Count; index++)
         {
             _highlightedJoints.Add(joints[index]);
+        }
+    }
+
+    /// <summary>The lines of the path the selection has, drawn as the highlighted joints are (ADR-0411).</summary>
+    internal IReadOnlyList<EditorJointLine> HighlightedPath => _highlightedPath;
+
+    /// <summary>Replaces the path drawn highlighted by the line that goes through <paramref name="points"/>; less than two points clear it.</summary>
+    public void SetHighlightedPath(IReadOnlyList<Vector3>? points)
+    {
+        _highlightedPath.Clear();
+        for (int index = 1; index < (points?.Count ?? 0); index++)
+        {
+            _highlightedPath.Add(new EditorJointLine(points![index - 1], points[index], EditorJointLineKind.Highlight));
         }
     }
 
@@ -695,6 +759,7 @@ public class WorldViewportPanel : IDisposable
             StopCameraPilot();
         }
 
+        RefreshComponentHandles();
         SynchronizeCameraPreview();
         SynchronizePilotToolbar();
     }
@@ -840,6 +905,8 @@ public class WorldViewportPanel : IDisposable
             $"Light gizmo lines: {_lightWireOverlayRenderer?.LastDrawnLineCount ?? 0}",
             $"Particle gizmos: {_particleWireOverlayRenderer?.LastDrawnItemCount ?? 0}",
             $"Particle gizmo lines: {_particleWireOverlayRenderer?.LastDrawnLineCount ?? 0}",
+            $"Handles: {_handles?.Items.Count ?? 0}",
+            $"Selected handle: {DescribeSelectedHandleForAutomation()}",
         };
 
         int debugBodyCount = DescribeLastPhysicsDebugObjectCount();
@@ -850,6 +917,11 @@ public class WorldViewportPanel : IDisposable
 
         return result;
     }
+
+    private string DescribeSelectedHandleForAutomation()
+        => _handles != null && _handles.TryGetSelectedHandle(out _, out ViewportHandle handle)
+            ? $"{handle.Id.Kind} {handle.Id.Index}"
+            : "<none>";
 
     internal string DescribeViewCameraForAutomation()
     {
@@ -864,6 +936,9 @@ public class WorldViewportPanel : IDisposable
 
     public void UpdateInput(GameTime gameTime, bool editorShellCapturesKeyboard = false, bool editorShellBlocksPointer = false)
     {
+        // First, also in a hidden view: the gizmo reads the handles, and an abandoned remote drag must end anywhere.
+        RefreshComponentHandles();
+
         if (_viewportHost == null)
         {
             return;
@@ -899,6 +974,13 @@ public class WorldViewportPanel : IDisposable
 
         bool receivesInput = pointerBelongsToView && !_foreignPressFilter.HasForeignPress;
         _gizmoController.Deactivate();
+        bool isLeftButtonDown = inputContext.MouseState.LeftButton == ButtonState.Pressed;
+        if (receivesInput && isLeftButtonDown && !_wasLeftButtonDown)
+        {
+            _handles?.OnUserPress();
+        }
+
+        _wasLeftButtonDown = isLeftButtonDown;
 
         if (_isPlayModeActive)
         {
@@ -1282,6 +1364,7 @@ public class WorldViewportPanel : IDisposable
         _selectedEntity = entity;
         _selectedComponent = null;
         _selectedTransformable = entity?.RootComponent;
+        SynchronizeHandleSelection();
         _gizmoController.SetSelectedTransformable(_selectedTransformable, TryGetSelectionWorld());
     }
 
@@ -1292,6 +1375,7 @@ public class WorldViewportPanel : IDisposable
         if (component == null)
         {
             _selectedTransformable = _selectedEntity?.RootComponent;
+            SynchronizeHandleSelection();
             _gizmoController.SetSelectedTransformable(_selectedTransformable, TryGetSelectionWorld());
             return;
         }
@@ -1301,6 +1385,7 @@ public class WorldViewportPanel : IDisposable
             ? sceneComponent
             : component.Owner?.RootComponent;
 
+        SynchronizeHandleSelection();
         _gizmoController.SetSelectedTransformable(_selectedTransformable, TryGetSelectionWorld());
     }
 
@@ -1313,7 +1398,31 @@ public class WorldViewportPanel : IDisposable
             _selectedEntity = owner;
         }
 
+        SynchronizeHandleSelection();
         _gizmoController.SetSelectedTransformable(transformable, TryGetSelectionWorld());
+    }
+
+    // Before the gizmo, which keeps a handle only when it is still the selected one.
+    private void SynchronizeHandleSelection() => _handles?.SetSelection(_selectedEntity, _selectedComponent);
+
+    private void RefreshComponentHandles()
+        => _handles?.Refresh(ViewportHandleRules.AreHandlesAvailable(
+            isRequestedByView: ShowEditorOverlays && _renderView != null, _isPlayModeActive, HasWorldOverride, IsCameraPilotActive));
+
+    private bool TryProjectToView(Vector3 worldPosition, out Vector2 screenPosition)
+    {
+        screenPosition = default;
+        if (ActiveCamera is not { } camera || _surface == null)
+        {
+            return false;
+        }
+
+        var viewport = new Viewport(0, 0, _surface.ViewportRect.Width, _surface.ViewportRect.Height);
+        Matrix view = camera.ViewMatrix;
+        Matrix projection = camera.ProjectionMatrix;
+        bool isVisible = ViewportHandlePicker.TryProject(viewport, in view, in projection, worldPosition, out Vector3 projected);
+        screenPosition = new Vector2(projected.X, projected.Y);
+        return isVisible;
     }
 
     private void SelectPreviewEntityRoot()
@@ -1382,6 +1491,7 @@ public class WorldViewportPanel : IDisposable
                 _selectedEntity = null;
                 _selectedComponent = null;
                 _selectedTransformable = null;
+                SynchronizeHandleSelection();
                 SelectedEntityChanged?.Invoke(null);
             }
 
@@ -2655,6 +2765,7 @@ public class WorldViewportPanel : IDisposable
             _selectedEntity = null;
             _selectedComponent = null;
             _selectedTransformable = null;
+            SynchronizeHandleSelection();
             SelectedEntityChanged?.Invoke(null);
         }
 
@@ -2742,6 +2853,7 @@ public class WorldViewportPanel : IDisposable
             _selectedEntity = null;
             _selectedComponent = null;
             _selectedTransformable = null;
+            SynchronizeHandleSelection();
             SelectedEntityChanged?.Invoke(null);
         }
 
@@ -2756,6 +2868,7 @@ public class WorldViewportPanel : IDisposable
         _selectedEntity = null;
         _selectedComponent = null;
         _selectedTransformable = null;
+        SynchronizeHandleSelection();
         SelectedEntityChanged?.Invoke(null);
 
         if (sender is World world)
@@ -2769,6 +2882,7 @@ public class WorldViewportPanel : IDisposable
         _selectedEntity = entity;
         _selectedComponent = null;
         _selectedTransformable = entity?.RootComponent;
+        SynchronizeHandleSelection();
         SelectedEntityChanged?.Invoke(entity);
     }
 
@@ -3132,6 +3246,10 @@ public class WorldViewportPanel : IDisposable
         _particleWireOverlayRenderer ??= new EditorParticleWireOverlayRenderer(_editorRuntime.Content);
         _hiddenEntityWireOverlayRenderer ??= new EditorHiddenEntityWireOverlayRenderer(_editorRuntime.Content);
         _jointWireOverlayRenderer ??= new EditorJointWireOverlayRenderer(_editorRuntime.Content);
+        if (_handles != null)
+        {
+            _handleOverlayRenderer ??= new EditorHandleOverlayRenderer(_editorRuntime.Content);
+        }
 
         var overlayPipeline = _renderView.Pipeline as OverlayViewPipeline ?? new OverlayViewPipeline();
         overlayPipeline.RenderGridAction = RenderEditorGrid2d;
@@ -3220,6 +3338,10 @@ public class WorldViewportPanel : IDisposable
 
         var particleItems = CollectParticleItems(view.World);
         _particleWireOverlayRenderer?.Draw(graphicsDevice, in frame, particleItems);
+        if (PreviewParticleForce?.Invoke() is { } previewForce)
+        {
+            _particleWireOverlayRenderer?.DrawForce(graphicsDevice, in frame, previewForce.Force, previewForce.World);
+        }
 
         if (DrawsHiddenEntities)
         {
@@ -3228,6 +3350,13 @@ public class WorldViewportPanel : IDisposable
         }
 
         DrawJointOverlay(graphicsDevice, view, in frame);
+
+        // Last, so that no other helper hides a handle.
+        if (_handles != null)
+        {
+            _handleOverlayRenderer?.Draw(
+                graphicsDevice, in frame, _handles.Items, _handles.Lines, _handles.SelectedTarget, _handles.Selection.Handle);
+        }
     }
 
     // The joints, when the "Joints" button is on, and the joints the selection cites, which are drawn even with it off (ADR-0381).
@@ -3238,6 +3367,11 @@ public class WorldViewportPanel : IDisposable
         {
             var jointLines = _jointOverlayCollector.Collect(view.World, drawsJoints, _highlightedJoints);
             _jointWireOverlayRenderer?.Draw(graphicsDevice, in frame, jointLines, _jointOverlayCollector.HighlightLines);
+        }
+
+        if (_highlightedPath.Count > 0 && (ShowEditorOverlays || !_isPlayModeActive))
+        {
+            _jointWireOverlayRenderer?.Draw(graphicsDevice, in frame, _highlightedPath);
         }
     }
 
@@ -3328,6 +3462,7 @@ public class WorldViewportPanel : IDisposable
     {
         StopCameraPilot();
         DetachWorld();
+        ShowsComponentHandles = false;
         _gizmoController.DeleteEntitiesRequested -= OnGizmoDeleteEntitiesRequested;
         _gizmoController.SelectedEntityChanged -= OnGizmoSelectedEntityChanged;
         _gizmoController.ActiveModeChanged -= OnGizmoActiveModeChanged;
@@ -3381,6 +3516,8 @@ public class WorldViewportPanel : IDisposable
         _hiddenEntityWireOverlayRenderer = null;
         _jointWireOverlayRenderer?.Dispose();
         _jointWireOverlayRenderer = null;
+        _handleOverlayRenderer?.Dispose();
+        _handleOverlayRenderer = null;
         _grid = null;
         _axis = null;
 

@@ -3,7 +3,7 @@ using CasaEngine.Framework.Audio;
 namespace CasaEngine.Framework.UserSettings;
 
 /// <summary>
-/// The parts of the engine a declared setting may drive with its <c>engine_target</c> (ADR-0406). The list is closed: a
+/// The parts of the engine a declared setting may drive with its <c>engine_target</c> (ADR-0462). The list is closed: a
 /// declaration cannot reach anything else. Each target names the values it accepts.
 /// </summary>
 internal sealed class UserSettingTargets

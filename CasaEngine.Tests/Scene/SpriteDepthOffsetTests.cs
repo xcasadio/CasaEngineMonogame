@@ -11,7 +11,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Scene;
 
-/// <summary>What the sprite components queue with a depth offset (ADR-0414). No GPU: the queue is read back.</summary>
+/// <summary>What the sprite components queue with a depth offset (ADR-0470). No GPU: the queue is read back.</summary>
 public sealed class SpriteDepthOffsetTests
 {
     private const float Offset = 25f;

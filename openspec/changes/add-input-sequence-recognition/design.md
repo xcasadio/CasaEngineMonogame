@@ -138,7 +138,7 @@ L'ordre des essais change selon l'état du combattant (0x80049A24, 0x800496A8, 0
 
 - **Des limites courtes diffèrent d'une cadence à l'autre** → limite écrite, délais conseillés, tests à 30, 60 et 144.
 - **Un jeu oublie de couper l'entrée dans un menu de pause** → un appui récent pourrait être pris au retour. Le guide et la démo montrent la bonne façon.
-- **Le clavier est partagé** → une suite au clavier est reconnue pour les quatre joueurs, comme toute action. Limite d'ADR-0408, rappelée dans le guide.
+- **Le clavier est partagé** → une suite au clavier est reconnue pour les quatre joueurs, comme toute action. Limite d'ADR-0464, rappelée dans le guide.
 - **Une action analogique sans zone de relâchement tremble autour de son seuil** → elle peut compter plusieurs appuis. Le guide conseille les demi-axes d'`additional_bindings`, qui ont un seuil de relâchement.
 - **Le changement dépend d'une branche encore en mouvement** → la fusionner au commit donné par le coordinateur (tâche 0.1), puis relire les fichiers cités.
 

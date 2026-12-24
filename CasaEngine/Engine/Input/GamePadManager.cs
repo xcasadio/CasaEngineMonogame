@@ -63,7 +63,7 @@ public class GamePadManager
 
     public void Update(IGamePadStateProvider gamePadStateProvider, float elapsedTime) => Update(gamePadStateProvider, false);
 
-    /// <param name="isReturning">True on the first update after a modal view closed (ADR-0430).</param>
+    /// <param name="isReturning">True on the first update after a modal view closed (ADR-0483).</param>
     internal void Update(IGamePadStateProvider gamePadStateProvider, bool isReturning)
     {
         _gamePad1.Update(gamePadStateProvider, isReturning);

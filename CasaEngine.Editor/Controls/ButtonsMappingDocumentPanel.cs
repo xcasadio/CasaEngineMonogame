@@ -23,7 +23,7 @@ using VerticalAlignment = MGUI.Core.UI.VerticalAlignment;
 namespace CasaEngine.Editor.Controls;
 
 /// <summary>
-/// Document for a <c>.buttonsMapping</c> asset (ADR-0420): its input sequences and the actions of its four directions, which can
+/// Document for a <c>.buttonsMapping</c> asset (ADR-0475): its input sequences and the actions of its four directions, which can
 /// be edited, and its actions, which are only shown. The whole document is in the tab: there is nothing to preview, a sequence is
 /// tried in Play. The edits are the ones of <see cref="ButtonsMappingDocument"/>, each one an entry of the editor history.
 /// </summary>

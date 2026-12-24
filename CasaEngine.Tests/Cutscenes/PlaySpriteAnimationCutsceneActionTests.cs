@@ -13,7 +13,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Cutscenes;
 
 /// <summary>
-/// The PlaySpriteAnimation action and the TintSprite action on an animated sprite (ADR-0423). The sprite is not the root of its
+/// The PlaySpriteAnimation action and the TintSprite action on an animated sprite (ADR-0477). The sprite is not the root of its
 /// entity. "wave" plays once in 1 s, "walk" loops in 1 s, "turn" is a directional animation that loops in 1 s.
 /// </summary>
 public sealed class PlaySpriteAnimationCutsceneActionTests

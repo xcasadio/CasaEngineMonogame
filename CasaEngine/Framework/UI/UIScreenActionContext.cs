@@ -13,7 +13,7 @@ namespace CasaEngine.Framework.UI;
 public sealed class UIScreenActionContext
 {
     /// <summary>
-    /// The game, for the class an envelope names (<see cref="DataDrivenScreen.Game"/>, ADR-0426). The screen itself never reads
+    /// The game, for the class an envelope names (<see cref="DataDrivenScreen.Game"/>, ADR-0480). The screen itself never reads
     /// it. Null when the host gives none.
     /// </summary>
     public CasaEngineGame Game { get; init; }
@@ -34,7 +34,7 @@ public sealed class UIScreenActionContext
     public required Action<string> OpenScreen { get; init; }
 
     /// <summary>
-    /// Opens the screen the name or id designates with a value by name of parameter (ADR-0419), on top of the others. Null, or
+    /// Opens the screen the name or id designates with a value by name of parameter (ADR-0474), on top of the others. Null, or
     /// <see cref="ReadScreenParameters"/> null, when the host cannot: an envelope whose <c>open_screen</c> gives parameters
     /// then fails at load.
     /// </summary>
@@ -97,7 +97,7 @@ public sealed class UIScreenActionContext
     public Func<string, bool> WasInputPressed { get; init; }
 
     /// <summary>
-    /// The active settings of the player (ADR-0406), or null when the project declares none: an envelope that uses one then
+    /// The active settings of the player (ADR-0462), or null when the project declares none: an envelope that uses one then
     /// fails at load.
     /// </summary>
     public UserSettingsService UserSettings { get; init; }

@@ -1,7 +1,7 @@
 # Character motion architecture
 
 > **Status:** Implemented
-> **Verified against:** `bb78b7d43`; the flying mode (ADR-0418) against `60094b11c`
+> **Verified against:** `bb78b7d43`; the flying mode (ADR-0473) against `60094b11c`
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How character motion is built: the `CharacterControllerComponent` and its partial classes, the `CharacterMotionSystem` that steps every controller of a world, the commands and the authority that arbitrate them, `MoveTo` requests, external moves, and the segment, region and solid services the step feeds or reads.
 > **Code:** `CasaEngine/Framework/Scene/CharacterMotion/` (`CharacterMotionSystem`, `CharacterMotionCommand`, `CharacterMotionAuthority`, `ICharacterMotionService`, `ICharacterMotionHandle`, `CharacterMoveToOptions`, `CharacterExternalMove`, `JumpMove`, `LadderMove`), `CasaEngine/Framework/Scene/Entities/Components/CharacterController*.cs` (`CharacterControllerComponent`, `.WalkMesh.cs`, `.Regions.cs`, `CharacterControllerSettings`, `CharacterControllerContactReport`, `CharacterControllerStateSnapshot`), `CasaEngine/Framework/Scene/Solids/SolidRegistry.cs`, `CasaEngine/Framework/Scene/Regions/GroundRegionSystem.cs`, `CasaEngine/Framework/Scene/WalkMeshes/SegmentTriggerSystem.cs`, `CasaEngine/Framework/Scene/World/WorldRuntimeSystems.cs`
@@ -52,7 +52,7 @@ flowchart LR
 | `CharacterMotionSystem` (`IWorldSystem`, `ICharacterMotionService`) | the step: the fixed-step clock, the registered components, the `MoveTo` requests, the per-step commands, the order of the sequence, the call of the segment and region evaluation |
 | `CharacterControllerComponent` | one character: intent, control mode, velocity, ground state, timers; resolves a step in one of three field move modes, or flies; the contact report |
 | `CharacterControllerComponent.WalkMesh.cs` | the heading mode: triangle acquisition, `TryWalkStep` with its probes, the external move hook, the segment-step data |
-| `CharacterControllerComponent.Flying.cs` | the flying mode (`MovementMode`, ADR-0418): mode changes, three-dimensional intent and dash, exact integration, its own sweep loop |
+| `CharacterControllerComponent.Flying.cs` | the flying mode (`MovementMode`, ADR-0473): mode changes, three-dimensional intent and dash, exact integration, its own sweep loop |
 | `CharacterControllerComponent.Regions.cs` | the region membership lists the region system keeps on the controller |
 | `CharacterControllerSettings` | the serializable settings, their load and `Validate` |
 | `CharacterMotionCommand`, `CharacterMotionAuthority` | one intent a driver proposes for one controller, with its priority |

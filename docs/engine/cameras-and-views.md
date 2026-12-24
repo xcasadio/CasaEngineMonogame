@@ -30,12 +30,37 @@ This page is the entry point. The detailed pages are [perspective-camera-compone
 - `PerspectiveCameraComponent`: vertical field of view (default 45 degrees, clamped 0.1 to pi - 0.1), picture offset and picture scale. See [perspective-camera-component.md](perspective-camera-component.md).
 - `Camera2dComponent`: `Zoom` and `PixelSnap`, orthographic. See [rendering-2d-3d-spaces.md](rendering-2d-3d-spaces.md).
 - Both: `NearPlane` and `FarPlane` (the depth range of the viewport), `SetPositionAndTarget(position, target)`, `OnScreenResized(width, height)`.
-- A camera that stops being active (`OnDisable`) tells its world. The game manager then moves the views that looked through it to the first active camera of the world (ADR-0260, [decision](../decisions/0260-a-view-keeps-an-active-camera.md)). It does this once, after the whole update, and logs one warning when the world has no active camera (the view keeps its camera).
+- A camera that stops being active (`OnDisable`) tells its world. The game manager then moves the views of the game (`GameManager.GameViews`) that looked through it to the first active camera of the world (ADR-0260, [decision](../decisions/0260-a-view-keeps-an-active-camera.md)). It does this once, after the whole update, and logs one warning when the world has no active camera (the view keeps its camera).
+- Shakes of a perspective camera: an additive offset of its view, see [Camera shakes](#camera-shakes-adr-0417).
 - Behaviours: orbit, group framing, 2D follow, camera track. See [camera-behaviour-components.md](camera-behaviour-components.md). The viewport navigation of the editor (`ViewportCameraNavigation`) is shared with `ScriptArcBallCamera` (ADR-0089).
+
+### Camera shakes (ADR-0417)
+
+A camera shake offsets the **view** of a camera and never its transform ([ADR-0417](../decisions/0417-camera-shakes-offset-the-view.md)): a track, a shot, a behaviour or the game poses the camera as if nothing shook, and when the shake ends the view is exactly that of the camera again. A cutscene starts one with the action [`CameraShake`](cutscene_commandes_sequentielles_async_coroutine.md#camerashake-adr-0417), the game with `World.RuntimeSystems.CameraShakes`:
+
+```csharp
+CameraShakeHandle shake = world.RuntimeSystems.CameraShakes.Start(camera, new CameraShakeSettings
+{
+    Seconds = 0.8f,
+    PositionAmplitude = new Vector3(0f, 0.3f, 0f),
+    RotationAmplitudeDegrees = new Vector3(0f, 0f, 1.5f),
+    Frequency = 12f,
+    HalfLifeSeconds = 0.2f,
+    FadeOutSeconds = 0.1f,
+});
+world.RuntimeSystems.CameraShakes.Stop(shake); // before its end; a stale handle does nothing
+```
+
+- **Law.** On each axis, amplitude x waveform(`Frequency` x t) x envelope(t). The amplitudes are metres along the right, up and back axes of the camera, and degrees of pitch, yaw and roll. `Waveform` is `Noise` (the default: continuous, different on each axis, the same for the same `Seed`) or `Sine` (a regular oscillation, the same on every axis). The envelope goes up over `FadeInSeconds`, is halved every `HalfLifeSeconds` when it is given, and goes down over `FadeOutSeconds`. The offset starts at 0, never exceeds the amplitude on an axis and is exactly 0 from `Seconds` on.
+- **Time.** A shake of the game follows the time of its world: a stopped time holds it. A shake of a cutscene follows the clock of its play.
+- **Several shakes add up.** A shake also ends when its camera leaves the world and when the world is cleared.
+- **What follows the picture.** `ViewMatrix`, the `RenderFrame` (`View` and `CameraPosition`, so the fog, the reflections and the sorting), the picking (`ViewManager.ViewToWorldRay`) and the interface attached to the world. `Position` stays the position of the camera. The scenery that gives way to the camera ([camera-occluders.md](camera-occluders.md)) reads the view without the shake, so it does not flicker.
+- **Limits.** Perspective cameras only; no source in the world with a distance falloff, no shake of the field of view, no global accessibility setting. The capture of a view freezes the shaken picture of its instant; a capture of entities from the camera of the view shakes too, one from a declared camera does not. The [screen texel grid](../decisions/0301-a-sprite-may-pick-its-texel-from-its-position-on-the-screen.md) falls back to the single-precision view during a shake.
 
 ### Views and the view manager
 
 - Create a view with `new RenderView(world, camera, surface)` and `ViewManager.Add(view)`, or with `ViewManager.CreateView(ViewDefinition)`, which returns the `ViewId`. `TryGetView(id, out view)` finds it again.
+- `GameManager.GameViews` lists the views that show the game, in the order they were added: every view when the game owns its window, and never a view of the editor under a host. `GameManager.CreateGameView(ViewDefinition)` creates one more; the engine removes it at the next world, loaded or resumed. A game sets the look of its views each time a world is ready ([game-instance.md](game-instance.md)).
 - `Remove(view)` and `Clear()` unregister views. The first view added is the active view; `SetActive(view)` changes it. `InputCaptureView` (`CaptureInput`, `ReleaseInput`) sends all input to one view during a drag.
 - `ScreenToView(Point)` returns the topmost view under a screen point (the last added is tried first) and the point in view-local pixels. `ViewToWorldRay(view, localPoint)` returns a world ray through that point.
 - Events: `ViewAdded`, `ViewRemoved`, `ViewResized` (raised by a host), `ViewInvalidated`.
@@ -287,5 +312,5 @@ Defects of [the review](../audits/retrodoc-review-cameras-and-views.md) that tou
 - Architecture: [cameras-and-views.md](../architecture/cameras-and-views.md).
 - Detailed pages: [perspective-camera-component.md](perspective-camera-component.md), [camera-behaviour-components.md](camera-behaviour-components.md), [rendering-2d-3d-spaces.md](rendering-2d-3d-spaces.md), [render-stats-demo-workflow.md](render-stats-demo-workflow.md), [oriented-sprites.md](oriented-sprites.md) (sprites attached to a camera), [video.md](video.md) (clock of a camera track).
 - Editor: [viewport-camera-controls.md](../editor/viewport-camera-controls.md), [world-viewport-cameras.md](../editor/world-viewport-cameras.md), [editor-2d-viewport.md](../editor/editor-2d-viewport.md).
-- ADR: [0048](../decisions/0048-virtual-resolution-with-integer-fit-and-black-bands.md), [0070](../decisions/0070-view-layout-area-and-window-ui.md), [0087](../decisions/0087-a-world-declares-its-design-resolution-and-may-render-into-a-buffer.md), [0089](../decisions/0089-viewport-camera-navigation-follows-unreal.md), [0147](../decisions/0147-simple-cameras-and-behaviour-components.md), [0148](../decisions/0148-camera-behaviours-are-components-that-pose-a-simple-camera.md), [0149](../decisions/0149-the-old-camera-classes-are-removed-and-their-data-is-migrated-once.md), [0150](../decisions/0150-the-2d-camera-is-posed-by-its-transform.md), [0260](../decisions/0260-a-view-keeps-an-active-camera.md), [0266](../decisions/0266-a-camera-track-plays-a-keyed-pose-on-the-video-clock.md), [0300](../decisions/0300-a-world-may-use-the-whole-window-or-render-at-the-presented-size.md), [0413](../decisions/0413-a-target-group-camera-frames-entities-by-their-size-on-screen.md).
+- ADR: [0048](../decisions/0048-virtual-resolution-with-integer-fit-and-black-bands.md), [0070](../decisions/0070-view-layout-area-and-window-ui.md), [0087](../decisions/0087-a-world-declares-its-design-resolution-and-may-render-into-a-buffer.md), [0089](../decisions/0089-viewport-camera-navigation-follows-unreal.md), [0147](../decisions/0147-simple-cameras-and-behaviour-components.md), [0148](../decisions/0148-camera-behaviours-are-components-that-pose-a-simple-camera.md), [0149](../decisions/0149-the-old-camera-classes-are-removed-and-their-data-is-migrated-once.md), [0150](../decisions/0150-the-2d-camera-is-posed-by-its-transform.md), [0260](../decisions/0260-a-view-keeps-an-active-camera.md), [0266](../decisions/0266-a-camera-track-plays-a-keyed-pose-on-the-video-clock.md), [0300](../decisions/0300-a-world-may-use-the-whole-window-or-render-at-the-presented-size.md), [0469](../decisions/0469-a-target-group-camera-frames-entities-by-their-size-on-screen.md).
 - Review: [retrodoc-review-cameras-and-views.md](../audits/retrodoc-review-cameras-and-views.md).

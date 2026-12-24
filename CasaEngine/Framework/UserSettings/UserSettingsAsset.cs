@@ -5,7 +5,7 @@ using Newtonsoft.Json.Linq;
 namespace CasaEngine.Framework.UserSettings;
 
 /// <summary>
-/// The settings a project offers its player (<c>.userSettings</c>, ADR-0406): name, type, permitted values and default of
+/// The settings a project offers its player (<c>.userSettings</c>, ADR-0462): name, type, permitted values and default of
 /// each. Named by <see cref="Configuration.Project.ProjectSettings.UserSettings"/>. It holds the declaration only; the
 /// values the player chose live in <see cref="UserSettingsService"/> and its file.
 /// </summary>

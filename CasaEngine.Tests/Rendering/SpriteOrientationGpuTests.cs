@@ -11,7 +11,7 @@ using Xunit;
 namespace CasaEngine.Tests.Rendering;
 
 /// <summary>
-/// The parts of an animated sprite drawn in a plane of the world, on a real device (ADR-0411): the part of the highest draw
+/// The parts of an animated sprite drawn in a plane of the world, on a real device (ADR-0467): the part of the highest draw
 /// order stays in front while the camera goes all the way round, near and far, and the depth decides against another object.
 /// </summary>
 [Trait("Category", "Graphics")]
@@ -35,7 +35,7 @@ public sealed class SpriteOrientationGpuTests
     [InlineData(SpriteOrientationMode.FaceCameraUpright, 15000f, false, 0f)]
     [InlineData(SpriteOrientationMode.World, 400f, true, 0f)]
     [InlineData(SpriteOrientationMode.FaceCameraUpright, 400f, true, 0f)]
-    //  Brought nearer as a whole by a depth offset (ADR-0414).
+    //  Brought nearer as a whole by a depth offset (ADR-0470).
     [InlineData(SpriteOrientationMode.World, 400f, false, 100f)]
     [InlineData(SpriteOrientationMode.World, 15000f, false, 4000f)]
     [InlineData(SpriteOrientationMode.FaceCamera, 5f, false, 1000f)]

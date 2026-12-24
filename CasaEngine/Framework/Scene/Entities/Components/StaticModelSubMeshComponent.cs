@@ -57,6 +57,12 @@ public class StaticModelSubMeshComponent : PrimitiveComponent
     public MaterialUvOffsetOverrides UvOffsetOverrides { get; set; }
 
     /// <summary>
+    /// The shape a visual effect gives the mesh (ADR-0410), drawn instead of <see cref="ModelMesh"/>; null when it plays none.
+    /// Owned by the parent <see cref="StaticModelComponent"/>.
+    /// </summary>
+    internal StaticMorphMeshInstance MorphInstance { get; set; }
+
+    /// <summary>
     /// <c>true</c> when this component was auto-generated from a <see cref="StaticModelComponent"/>.
     /// The parent's <c>Save()</c> uses this flag to skip serializing generated children.
     /// </summary>
@@ -91,12 +97,12 @@ public class StaticModelSubMeshComponent : PrimitiveComponent
             return;
         }
 
-        var world = WorldMatrixWithScale;
-        var invTranspose = Matrix.Transpose(Matrix.Invert(world));
         var owningModel = IsGeneratedFromModel ? FindOwningModel() : null;
+        var world = GetDrawnWorld(owningModel);
+        var invTranspose = Matrix.Transpose(Matrix.Invert(world));
         var shadowFlagSource = owningModel ?? (PrimitiveComponent)this;
         _meshRendererComponent.AddMesh(
-            ModelMesh,
+            GetDrawnMesh(owningModel),
             world,
             invTranspose,
             materialOverridesBySlotIndex: MaterialOverridesBySlotIndex,
@@ -108,7 +114,35 @@ public class StaticModelSubMeshComponent : PrimitiveComponent
             renderLayer: owningModel?.RenderLayer ?? MeshRenderLayer.Default,
             backgroundPriority: owningModel?.BackgroundPriority ?? 0,
             uvTime: Owner?.World?.ScaledTime ?? 0.0,
-            uvOffsetOverrides: UvOffsetOverrides);
+            uvOffsetOverrides: UvOffsetOverrides,
+            cameraOcclusion: GetCameraOcclusion(),
+            cameraOccluder: Owner?.CameraOccluder,
+            groupTint: Owner?.World?.RuntimeSystems.RenderGroups.GetDrawnTint(Owner) ?? default);
+    }
+
+    internal override void SubmitShadowCasters()
+    {
+        base.SubmitShadowCasters();
+
+        if (ModelMesh?.VertexBuffer == null || _meshRendererComponent == null)
+        {
+            return;
+        }
+
+        var owningModel = IsGeneratedFromModel ? FindOwningModel() : null;
+        var shadowFlagSource = owningModel ?? (PrimitiveComponent)this;
+        if (!shadowFlagSource.CastShadows || owningModel?.RenderLayer == MeshRenderLayer.Background)
+        {
+            return;
+        }
+
+        _meshRendererComponent.AddShadowCaster(
+            GetDrawnMesh(owningModel),
+            GetDrawnWorld(owningModel),
+            MaterialOverridesBySlotIndex,
+            owningModel?.EffectDraw,
+            Owner?.World?.ScaledTime ?? 0.0,
+            UvOffsetOverrides);
     }
 
     public override BoundingBox GetBoundingBox()
@@ -116,6 +150,44 @@ public class StaticModelSubMeshComponent : PrimitiveComponent
         if (ModelMesh == null)
         {
             return base.GetBoundingBox();
+        }
+
+        BoundingBox bounds = GetOwnBoundingBox();
+        if (IsGeneratedFromModel && FindOwningModel() is { EffectDraw.ViewPlacement: not null } owningModel)
+        {
+            // Every orientation a view can give the mesh about the origin of its model.
+            Vector3 origin = owningModel.WorldMatrixWithScale.Translation;
+            var radius = new Vector3(Vector3.Max(bounds.Max - origin, origin - bounds.Min).Length());
+            return new BoundingBox(origin - radius, origin + radius);
+        }
+
+        return bounds;
+    }
+
+    /// <summary>The matrix the mesh is drawn with in the current view: its own, unless an effect places its model per view (ADR-0412).</summary>
+    internal Matrix GetDrawnWorld(StaticModelComponent owningModel)
+        => owningModel?.EffectDraw?.ViewPlacement is { } placement && Owner?.World?.CurrentRenderFrame is { } frame
+            ? placement.Apply(WorldMatrixWithScale, owningModel.WorldMatrixWithScale.Translation, in frame)
+            : WorldMatrixWithScale;
+
+    // The mesh drawn now: the shape of the morph clip at its time, or the mesh of the model.
+    private StaticModelMesh GetDrawnMesh(StaticModelComponent owningModel)
+    {
+        if (MorphInstance == null)
+        {
+            return ModelMesh;
+        }
+
+        MorphInstance.Show(owningModel?.EffectDraw?.DrawnMorphTime ?? 0.0);
+        return MorphInstance.Mesh;
+    }
+
+    private BoundingBox GetOwnBoundingBox()
+    {
+        // Every shape of the clip, so that the element stays drawn when its base shape is out of the view.
+        if (MorphInstance != null)
+        {
+            return MorphInstance.Bounds.Transform(WorldMatrixWithScale);
         }
 
         var min = new Vector3(float.MaxValue);

@@ -6,7 +6,7 @@ namespace CasaEngine.Editor.Inspector;
 
 /// <summary>
 /// The orientation mode of a static sprite as a drop-down. It does not offer <see cref="SpriteOrientationMode.Planar"/>, which a
-/// static sprite refuses (ADR-0411).
+/// static sprite refuses (ADR-0467).
 /// </summary>
 internal sealed class StaticSpriteOrientationValueEditor : InspectorValueEditor<SpriteOrientationMode>
 {

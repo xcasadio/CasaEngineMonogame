@@ -10,7 +10,7 @@ public enum CutsceneAudioLifetime
     Game = 1,
 
     /// <summary>
-    /// Bound to the play of the cutscene (ADR-0425): it stops when that play ends, is stopped, fails or is replaced, and with the
+    /// Bound to the play of the cutscene (ADR-0479): it stops when that play ends, is stopped, fails or is replaced, and with the
     /// world as <see cref="World"/> does. For <c>PlaySound</c> only.
     /// </summary>
     Cutscene = 2,

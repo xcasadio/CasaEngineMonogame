@@ -3,7 +3,7 @@ using CasaEngine.Framework.Input;
 namespace CasaEngine.Framework.UserSettings;
 
 /// <summary>
-/// One setting a project declares in its <c>.userSettings</c> asset (ADR-0406). Immutable and valid by construction: the
+/// One setting a project declares in its <c>.userSettings</c> asset (ADR-0462). Immutable and valid by construction: the
 /// factories refuse what <see cref="UserSettingsAsset"/> refuses in a file.
 /// </summary>
 public sealed class UserSettingDefinition
@@ -113,7 +113,7 @@ public sealed class UserSettingDefinition
         return new UserSettingDefinition(name, UserSettingType.Boolean, Array.AsReadOnly(BooleanValues), defaultValue ? 1 : 0, engineTarget);
     }
 
-    /// <summary>The gamepad buttons <paramref name="player"/> gives to <paramref name="actions"/> (ADR-0408).</summary>
+    /// <summary>The gamepad buttons <paramref name="player"/> gives to <paramref name="actions"/> (ADR-0464).</summary>
     /// <exception cref="ArgumentException">
     /// The name is empty, the player is not between 1 and <see cref="MaxPlayer"/>, there are fewer than two actions, or an action is
     /// empty or repeated.

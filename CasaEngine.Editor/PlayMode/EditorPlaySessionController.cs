@@ -154,8 +154,8 @@ internal sealed class EditorPlaySessionController : IEditorPlaySessionController
         }
     }
 
-    // The output mode is a choice of the player: the previews of the editor stay in stereo (ADR-0405). The copies of the input
-    // mapping belong to the session too, and are forgotten after the settings that change them (ADR-0408).
+    // The output mode is a choice of the player: the previews of the editor stay in stereo (ADR-0461). The copies of the input
+    // mapping belong to the session too, and are forgotten after the settings that change them (ADR-0464).
     private static void EndUserSettings(CasaEngineGame game)
     {
         if (game.AudioSystemComponent != null)

@@ -10,7 +10,7 @@
 
 A character drawn as sprites in a 3D world needs several drawings: its face, its sides, its back. A directional animation groups them in one asset. The game plays one name, such as `walk`, and the engine shows the view that matches the side the camera sees.
 
-The decision is [ADR-0412](../decisions/0412-directional-animations-are-an-asset-led-by-their-first-direction.md).
+The decision is [ADR-0468](../decisions/0468-directional-animations-are-an-asset-led-by-their-first-direction.md).
 
 ## Concepts
 
@@ -105,7 +105,7 @@ Play a set by its name, as a plain animation. The component looks among its plai
 animatedSprite.SetCurrentAnimation("walk", forceReset: false);
 ```
 
-It returns `false` when the component has neither. Playing the set that already plays does nothing, unless `forceReset` is true. `PlayAnimation` takes a loop, a speed and a start for one playback, and a cutscene plays a set with `PlaySpriteAnimation` (ADR-0423): see [animation2d.md](animation2d.md).
+It returns `false` when the component has neither. Playing the set that already plays does nothing, unless `forceReset` is true. `PlayAnimation` takes a loop, a speed and a start for one playback, and a cutscene plays a set with `PlaySpriteAnimation` (ADR-0477): see [animation2d.md](animation2d.md).
 
 - `CurrentDirectionalAnimation` is the set being played, or null while a plain animation plays. `CurrentAnimation` is then the animation of its first direction.
 - `DirectionalAnimations` lists the sets of the component.
@@ -161,4 +161,4 @@ The wrong side is shown: check the forward of the entity (local -Z), then the an
 
 - Editor guide: [directional-animations-editor.md](../editor/directional-animations-editor.md).
 - [animation2d.md](animation2d.md), [oriented-sprites.md](oriented-sprites.md), [sprites.md](sprites.md), [physics-and-collision.md](physics-and-collision.md).
-- ADR: [0412](../decisions/0412-directional-animations-are-an-asset-led-by-their-first-direction.md), [0411](../decisions/0411-sprites-choose-how-they-face-the-camera.md), [0046](../decisions/0046-a-logical-tick-clock-for-2d-animation-ends.md).
+- ADR: [0468](../decisions/0468-directional-animations-are-an-asset-led-by-their-first-direction.md), [0467](../decisions/0467-sprites-choose-how-they-face-the-camera.md), [0046](../decisions/0046-a-logical-tick-clock-for-2d-animation-ends.md).

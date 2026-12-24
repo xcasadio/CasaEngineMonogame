@@ -7,7 +7,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.UserSettings;
 
-/// <summary>Saving and reloading the player settings (ADR-0406): a damaged file is never applied in part, and never throws.</summary>
+/// <summary>Saving and reloading the player settings (ADR-0462): a damaged file is never applied in part, and never throws.</summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class UserSettingsFileTests : IDisposable
 {

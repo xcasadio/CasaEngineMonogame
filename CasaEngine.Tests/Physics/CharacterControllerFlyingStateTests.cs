@@ -5,7 +5,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Physics;
 
-/// <summary>ADR-0418: the animation data and the snapshots of a flying character.</summary>
+/// <summary>ADR-0473: the animation data and the snapshots of a flying character.</summary>
 public sealed partial class CharacterControllerFlyingTests
 {
     [Fact]

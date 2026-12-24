@@ -8,7 +8,7 @@ using static CasaEngine.Tests.Input.InputSequenceRig;
 
 namespace CasaEngine.Tests.Input;
 
-/// <summary>Presses and repeated presses (ADR-0420), each rule at 30, 60 and 144 updates per second.</summary>
+/// <summary>Presses and repeated presses (ADR-0475), each rule at 30, 60 and 144 updates per second.</summary>
 public class InputSequenceTests
 {
     private static readonly InputSequence Dash = new("Dash", new[] { InputSequenceStep.Repeat("Right", 2, 0.25f) });

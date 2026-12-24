@@ -20,4 +20,6 @@ public enum ContentItemType
     Particle,
     TileMap,
     AudioMixer,
+    /// <summary>A type declared by a plugin of the project; its extension tells which one.</summary>
+    PluginAsset,
 }

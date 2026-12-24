@@ -14,7 +14,7 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CasaEngine.Demos.Demos;
 
 /// <summary>
-/// A camera that keeps a group of entities in the picture (ADR-0413). The camera entity holds a perspective camera, an
+/// A camera that keeps a group of entities in the picture (ADR-0469). The camera entity holds a perspective camera, an
 /// <see cref="OrbitCameraComponent"/> and a <see cref="TargetGroupCameraComponent"/>: the group camera writes the target and the
 /// distance of the orbit, and the demo turns the orbit with its yaw.
 /// <para>

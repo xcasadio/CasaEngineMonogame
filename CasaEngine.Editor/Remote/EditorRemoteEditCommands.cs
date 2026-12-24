@@ -89,7 +89,7 @@ internal static class EditorRemoteEditCommands
 
                 if (!host.BeginOpenWorld(fullPath))
                 {
-                    throw new EditorRemoteRefusedException(RemoteErrorReasons.NotFound, $"'{file}' is not a world of the asset catalog.");
+                    throw new EditorRemoteRefusedException(RemoteErrorReasons.NotFound, $"'{file}' is not a world of the asset catalog, or could not be opened: see logs.read.");
                 }
 
                 DeferUntilWorldLoaded(call, host, file);
@@ -391,6 +391,13 @@ internal static class EditorRemoteEditCommands
         {
             // Only the context of an open panel: never create one (security review S2-10).
             throw new EditorRemoteRefusedException(RemoteErrorReasons.NotFound, $"No open material, particle, UI screen or entity asset panel for asset {assetId}.");
+        }
+
+        // The command acts on the stack itself: it follows the same rule as EditorHistoryService.Undo and Redo.
+        if (EditorHistoryService.Current.CancelInteractiveEdit())
+        {
+            Completed(call, host, new { done = false, cancelled_edit = true });
+            return;
         }
 
         if (!EditorHistoryService.Current.TryGet(context, out EditorHistoryStack stack) || (undo ? !stack.CanUndo : !stack.CanRedo))

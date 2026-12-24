@@ -220,7 +220,7 @@ public static class EditorGameplayProjectScaffolder
                 public void Initialize(PluginContext context)
                 {
                     // Declare here the types of the .typeddata documents of the game, before any content is loaded:
-                    // context.TypedDataSchemas.Register<MyData>("my-game.my-data", version: 1);
+                    // context.Assets.RegisterTypedDataSchema<MyData>("my-game.my-data", version: 1);
                 }
             }
 

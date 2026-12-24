@@ -3,7 +3,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.UserSettings;
 
-/// <summary>The active values of the player settings (ADR-0406), without a file.</summary>
+/// <summary>The active values of the player settings (ADR-0462), without a file.</summary>
 public class UserSettingsServiceTests
 {
     private static UserSettingsService Service(out List<string> changes)

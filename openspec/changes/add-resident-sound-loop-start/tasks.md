@@ -30,7 +30,7 @@ Règle de l'auteur : « il faut implémenter le jeu et les features comme si on 
   - la sérialisation est déjà couverte par `SoundAssetEditorSerializationTests`, qui doit rester vert.
 
   Build des deux solutions, tests `CasaEngine.Tests.Audio.` verts, `bash Tools/check-docs.sh --strict` sans violation.
-  - Fait : `AudioService.ApplyLoopStart`, `MonoGameAudioBackend.IgnoresLoopRegion`, ADR-0410 (0401 sur la branche, renumérotée à l'intégration).
+  - Fait : `AudioService.ApplyLoopStart`, `MonoGameAudioBackend.IgnoresLoopRegion`, ADR-0466 (0401 sur la branche, renumérotée à l'intégration).
   - L'avertissement du backend MonoGame est écrit une seule fois par backend.
   - Validation : `ResidentSoundLoopStartTests` 19 cas ; `CasaEngine.Tests.Audio.` 1520/1520 ; builds des deux solutions, 0 erreur.
   - `check-docs.sh` n'a pas été lancé, car trop lent sur la machine chargée. À la place, un contrôle ciblé des fichiers changés (liens relatifs, index, en-têtes) : aucune violation.
@@ -76,6 +76,6 @@ Règle de l'auteur : « il faut implémenter le jeu et les features comme si on 
 
 ## Workflow follow-up
 
-- Fait le 2026-12-23 : accord de l'auteur sur 2.1 et 3.1, ADR-0410 passé à `Accepted`.
+- Fait le 2026-12-23 : accord de l'auteur sur 2.1 et 3.1, ADR-0466 passé à `Accepted`.
 - Numéro de l'ADR provisoire : à confirmer à la fusion.
 - Archivage du changement après la fusion. Le dépôt dbz-legends-decomp met alors à jour son sous-module pour `add-battle-sound-conversion`.

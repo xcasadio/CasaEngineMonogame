@@ -24,7 +24,7 @@ Builds : `dotnet build CasaEngine.MonoGame.sln -m:4` et `dotnet build CasaEngine
 
 - [ ] 🧪 4.1 Compléter la cinématique de `Projects/OrientedSpriteSample` : un personnage suit une piste relative à une entité du décor, avec un saut et une échelle animée. Validation : test des données ; sample lancé une fois. Reste 🧪 tant que l'auteur ne l'a pas vu.
   - Sample lancé le 2026-12-23, vérifié par la session sur dix captures : le personnage suit la piste autour de la boîte, rétrécit, puis saute à son départ. L'œil de l'auteur manque.
-- [x] ✅ 4.2 Écrire `docs/engine/transform-tracks.md` avec les mesures, mettre à jour les autres documents de la section « Documentation Impact », écrire l'ADR-0424 (`Proposed`) et les index. Validation : contrôle ciblé des liens et des index.
+- [x] ✅ 4.2 Écrire `docs/engine/transform-tracks.md` avec les mesures, mettre à jour les autres documents de la section « Documentation Impact », écrire l'ADR-0478 (`Proposed`) et les index. Validation : contrôle ciblé des liens et des index.
   - Contrôle ciblé : 957 liens relatifs vérifiés par un script, aucun cassé. `Tools/check-docs.sh` n'a pas été lancé.
 
 ## 5. Intégration

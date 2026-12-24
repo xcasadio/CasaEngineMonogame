@@ -71,7 +71,7 @@ public sealed class SteeringWallComponent : EntityComponent, ISteeringWallProvid
             return localPoint;
         }
 
-        Vector3 worldPoint = Vector3.Transform(new Vector3(localPoint, 0.0f), Owner.RootComponent.WorldMatrixNoScale);
+        Vector3 worldPoint = Vector3.Transform(new Vector3(localPoint, 0.0f), Owner.RootComponent.PhysicsWorldMatrix);
         return new Vector2(worldPoint.X, worldPoint.Y);
     }
 }

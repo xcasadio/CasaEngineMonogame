@@ -32,7 +32,7 @@ Un émetteur de particules SHALL porter un filtrage de texture, `Linear` ou `Poi
 
 ### Requirement: Format et édition
 
-La clé SHALL être `texture_filter`, écrite seulement quand la valeur diffère de `Linear`, dans un fichier de version 8. Une valeur inconnue, ou la clé dans un fichier de version plus basse, SHALL être refusée avec son chemin. Le réglage SHALL être modifiable et annulable dans l'éditeur de particules.
+La clé SHALL être `texture_filter`, écrite seulement quand la valeur diffère de `Linear`, dans un fichier de version 9. Une valeur inconnue, ou la clé dans un fichier de version plus basse, SHALL être refusée avec son chemin. Le réglage SHALL être modifiable et annulable dans l'éditeur de particules.
 
 #### Scenario: Effet existant
 

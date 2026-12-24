@@ -6,7 +6,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.UserSettings;
 
-/// <summary>A setting that names <c>audio.output_mode</c> drives the output of the engine (ADR-0406).</summary>
+/// <summary>A setting that names <c>audio.output_mode</c> drives the output of the engine (ADR-0462).</summary>
 public sealed class UserSettingTargetTests : IDisposable
 {
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "CasaEngine-UserSettingTarget-" + Guid.NewGuid().ToString("N"));

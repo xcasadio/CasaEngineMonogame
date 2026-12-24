@@ -1,7 +1,7 @@
 namespace CasaEngine.Framework.Cutscenes;
 
 /// <summary>
-/// Plays a named animation, plain or directional, on the animated sprite of an entity (ADR-0423): its root
+/// Plays a named animation, plain or directional, on the animated sprite of an entity (ADR-0477): its root
 /// <see cref="CasaEngine.Framework.Scene.Entities.Components.AnimatedSpriteComponent"/>, or else the first one among its
 /// components. The animation restarts even when it is already the current one. With <see cref="Wait"/>
 /// <see cref="PlayClipWait.End"/> the action ends with the animation, or when another caller takes the component. A stopped play

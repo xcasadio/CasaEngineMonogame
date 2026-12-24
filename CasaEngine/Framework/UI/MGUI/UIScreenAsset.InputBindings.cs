@@ -2,7 +2,7 @@ using Newtonsoft.Json.Linq;
 
 namespace CasaEngine.Framework.UI.MGUI;
 
-/// <summary>What an envelope says about the buttons a player exchanges (ADR-0408).</summary>
+/// <summary>What an envelope says about the buttons a player exchanges (ADR-0464).</summary>
 public sealed partial class UIScreenAsset
 {
     /// <summary>The rows that exchange the buttons of a player. Null when the envelope declares none.</summary>

@@ -17,7 +17,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 
 namespace CasaEngine.Tests.UserSettings;
 
-/// <summary>The declaration a project names, from its catalogue to the service, for a game and for a play session (ADR-0406).</summary>
+/// <summary>The declaration a project names, from its catalogue to the service, for a game and for a play session (ADR-0462).</summary>
 // The catalogue and GameSettings are global.
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class ProjectUserSettingsTests : IDisposable
@@ -209,7 +209,7 @@ public sealed class ProjectUserSettingsTests : IDisposable
         Assert.Null(controller.PlayWorld);
     }
 
-    /// <summary>ADR-0408: the copies of the input mapping live as long as a session, and no longer when it cannot start.</summary>
+    /// <summary>ADR-0464: the copies of the input mapping live as long as a session, and no longer when it cannot start.</summary>
     [Fact]
     public void APlaySession_LoadsTheCopiesOfThePlayers_AndForgetsThem_EvenWhenItCannotStart()
     {

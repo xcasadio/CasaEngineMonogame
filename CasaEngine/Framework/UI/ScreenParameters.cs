@@ -4,7 +4,7 @@ using MGUI.Core.UI;
 namespace CasaEngine.Framework.UI;
 
 /// <summary>
-/// The values a <see cref="DataDrivenScreen"/> was opened with (ADR-0419), checked once at load and fixed until it closes.
+/// The values a <see cref="DataDrivenScreen"/> was opened with (ADR-0474), checked once at load and fixed until it closes.
 /// They live here and not in the envelope, which two open screens can share.
 /// </summary>
 internal sealed class ScreenParameters

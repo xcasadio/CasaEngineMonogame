@@ -136,8 +136,8 @@ public sealed class CutsceneActionMenuTests : IDisposable
             ["id"] = Guid.NewGuid().ToString(),
             ["name"] = "Menu",
             ["type"] = "CutsceneAsset",
-            ["version"] = 1,
-            ["schema_version"] = 1,
+            ["version"] = 2,
+            ["schema_version"] = 2,
             ["root_action"] = rootAction ?? DefaultRoot(),
         };
         string fullPath = Path.Combine(_projectDirectory, "Menu.cutscene");

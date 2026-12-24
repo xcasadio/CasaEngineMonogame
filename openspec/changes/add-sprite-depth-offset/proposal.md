@@ -14,7 +14,7 @@ Le besoin est générique : tout jeu 3D qui pose des images au sol le rencontre.
 
 ### Faits vérifiés (commit `855a49aae`)
 
-- Dans les modes `FaceCamera` et `FaceCameraUpright`, le plan du sprite est calculé au dessin, pour chaque vue (`CasaEngine/Framework/Scene/Entities/Components/AnimatedSpriteComponent.cs:610`, `StaticSpriteComponent.cs:450`, ADR-0411).
+- Dans les modes `FaceCamera` et `FaceCameraUpright`, le plan du sprite est calculé au dessin, pour chaque vue (`CasaEngine/Framework/Scene/Entities/Components/AnimatedSpriteComponent.cs:610`, `StaticSpriteComponent.cs:450`, ADR-0467).
 - `SpriteDepthStep` sait déjà rapprocher un plan de la caméra sans changer son image : réduction centrée sur la caméra en perspective, translation en orthographique (`CasaEngine/Framework/Rendering/SpriteDepthStep.cs:48`). Il sert à séparer les parties d'un sprite animé, avec un pas très petit.
 - Les sprites testent et écrivent la profondeur ; un sprite `translucent` la teste sans l'écrire (`docs/engine/static-sprite-component.md`, « Translucent sprites »).
 - Les matériaux ont un réglage voisin, `depth_bias` (ADR-0329, `docs/engine/material-depth-bias.md`). Il ne s'applique pas aux sprites, et son unité dépend de la machine. La comparaison est dans le design.

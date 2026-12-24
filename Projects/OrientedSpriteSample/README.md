@@ -32,7 +32,7 @@ The project starts on `OrientedWorld.world`. To see the distant world, set `Firs
 
 ## The sprites that face the camera
 
-`FacingWorld.world` shows the orientation modes of the sprites (ADR-0411), around a cube, under a camera that turns by itself. It has its own project file:
+`FacingWorld.world` shows the orientation modes of the sprites (ADR-0467), around a cube, under a camera that turns by itself. It has its own project file:
 
 ```bash
 dotnet run --project CasaEngine.Launcher -- "$PWD/Projects/OrientedSpriteSample/FacingWorldSample.json"
@@ -54,7 +54,7 @@ What must hold at every moment of the turn: no image is mirrored (the eye is on 
 
 ## The walker seen from eight angles
 
-`DirectionalWorld.world` shows a directional animation (ADR-0412): one 2D animation per angle around the entity. It has its own project file:
+`DirectionalWorld.world` shows a directional animation (ADR-0468): one 2D animation per angle around the entity. It has its own project file:
 
 ```bash
 dotnet run --project CasaEngine.Launcher -- "$PWD/Projects/OrientedSpriteSample/DirectionalWorldSample.json"
@@ -69,7 +69,7 @@ What must hold at every moment: the face is seen when the camera is on the side 
 
 ## Sprites below the ground
 
-`GroundWorld.world` shows the depth offset of the sprites (ADR-0414). It has its own project file:
+`GroundWorld.world` shows the depth offset of the sprites (ADR-0470). It has its own project file:
 
 ```bash
 dotnet run --project CasaEngine.Launcher -- "$PWD/Projects/OrientedSpriteSample/GroundWorldSample.json"
@@ -94,7 +94,7 @@ Tilt the camera to the level (Down): the figures with an offset are cut too, bec
 
 ## Blended sprites
 
-`BlendWorld.world` shows the blending of the animated sprites (ADR-0416). It has its own project file:
+`BlendWorld.world` shows the blending of the animated sprites (ADR-0471). It has its own project file:
 
 ```bash
 dotnet run --project CasaEngine.Launcher -- "$PWD/Projects/OrientedSpriteSample/BlendWorldSample.json"
@@ -112,7 +112,7 @@ What must hold at every moment of the turn: the cube hides the figures that stan
 
 ## The cutscene of the walker
 
-`CutsceneWorld.world` starts `Cutscenes/walker.cutscene`, which plays the animations of a directional sprite, changes its colour and moves it along keys, without a line of game code (ADR-0423, ADR-0424). It has its own project file:
+`CutsceneWorld.world` starts `Cutscenes/walker.cutscene`, which plays the animations of a directional sprite, changes its colour and moves it along keys, without a line of game code (ADR-0477, ADR-0478). It has its own project file:
 
 ```bash
 dotnet run --project CasaEngine.Launcher -- "$PWD/Projects/OrientedSpriteSample/CutsceneWorldSample.json"

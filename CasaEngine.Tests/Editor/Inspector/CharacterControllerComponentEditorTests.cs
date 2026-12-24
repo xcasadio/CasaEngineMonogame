@@ -9,7 +9,7 @@ using Xunit;
 namespace CasaEngine.Tests.Editor.Inspector;
 
 /// <summary>
-/// The Inspector of a character controller (ADR-0418): its modes and all its settings are properties, a write is one entry of the
+/// The Inspector of a character controller (ADR-0473): its modes and all its settings are properties, a write is one entry of the
 /// history, and a value the settings refuse changes nothing. The editor history is global state, hence the serialized collection.
 /// </summary>
 [Collection(ProjectEnvironmentCollection.Name)]

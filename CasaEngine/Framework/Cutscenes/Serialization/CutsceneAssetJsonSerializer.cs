@@ -1,7 +1,10 @@
 using CasaEngine.Core.Serialization;
+using CasaEngine.Framework.Effects;
+using CasaEngine.Framework.Effects.Serialization;
 using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Rendering.ScreenEffects;
+using CasaEngine.Framework.Scene.CameraShakes;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
 
@@ -42,10 +45,28 @@ public static class CutsceneAssetJsonSerializer
         ArgumentNullException.ThrowIfNull(asset);
         ArgumentNullException.ThrowIfNull(node);
 
-        int version = node["version"]?.GetInt32() ?? CutsceneAsset.CurrentVersion;
+        // A file without a version is a version 1 file; a version 1 file is upgraded to seconds before it is read (ADR-0392).
+        int version = CutsceneAssetUpgrader.ReadVersion(node);
         if (!CanMigrate(version))
         {
-            throw new InvalidOperationException($"Cutscene asset version {version} is newer than supported version {CutsceneAsset.CurrentVersion}.");
+            throw new InvalidOperationException(version > CutsceneAsset.CurrentVersion
+                ? $"Cutscene asset version {version} is newer than supported version {CutsceneAsset.CurrentVersion}."
+                : $"Cutscene asset version {version} is invalid (the first version is 1).");
+        }
+
+        asset.UpgradedFrom = null;
+        asset.UpgradeReport = null;
+        asset.FramesPerSecondError = null;
+        if (version < CutsceneAsset.CurrentVersion)
+        {
+            node = CutsceneAssetUpgrader.Upgrade(node, out CutsceneUpgradeReport report);
+            asset.UpgradedFrom = version;
+            asset.UpgradeReport = report;
+            asset.FramesPerSecondError = report.RateError;
+        }
+        else if (node[CutsceneAssetUpgrader.FramesPerSecondKey] != null)
+        {
+            asset.FramesPerSecondError = $"{CutsceneAssetUpgrader.FramesPerSecondKey} is read only in a version 1 file, to declare the rate of its frames; a version {CutsceneAsset.CurrentVersion} file is in seconds.";
         }
 
         asset.Version = CutsceneAsset.CurrentVersion;
@@ -187,14 +208,14 @@ public static class CutsceneAssetJsonSerializer
                     node["follow"] = true;
                 }
 
-                if (!string.IsNullOrEmpty(playSoundAction.Name))
-                {
-                    node["name"] = playSoundAction.Name;
-                }
-
                 if (playSoundAction.Lifetime != CutsceneAudioLifetime.World)
                 {
                     node["lifetime"] = playSoundAction.Lifetime.ToString();
+                }
+
+                if (!string.IsNullOrEmpty(playSoundAction.Name))
+                {
+                    node["name"] = playSoundAction.Name;
                 }
 
                 break;
@@ -212,6 +233,15 @@ public static class CutsceneAssetJsonSerializer
 
             case StopMusicCutsceneActionData stopMusicAction:
                 node["fade_out_seconds"] = stopMusicAction.FadeOutSeconds;
+                break;
+
+            case StopSoundCutsceneActionData stopSoundAction:
+                if (stopSoundAction.Name != null)
+                {
+                    node["name"] = stopSoundAction.Name;
+                }
+
+                node["fade_out_seconds"] = stopSoundAction.FadeOutSeconds;
                 break;
 
             case FadeMusicCutsceneActionData fadeMusicAction:
@@ -233,70 +263,8 @@ public static class CutsceneAssetJsonSerializer
                 node["duration_seconds"] = fadeSoundAction.DurationSeconds;
                 break;
 
-            case StopSoundCutsceneActionData stopSoundAction:
-                if (stopSoundAction.Name != null)
-                {
-                    node["name"] = stopSoundAction.Name;
-                }
-
-                node["fade_out_seconds"] = stopSoundAction.FadeOutSeconds;
-                break;
-
             case FadeScreenCutsceneActionData fadeScreenAction:
                 SaveFadeScreen(fadeScreenAction, node);
-                break;
-
-#pragma warning disable CS0618 // ADR-0341: the engine still reads, writes and runs the deprecated frame actions.
-            case WaitFramesCutsceneActionData waitFramesAction:
-                if (waitFramesAction.Frames is { } waitFrames)
-                {
-                    node["frames"] = waitFrames;
-                }
-
-                break;
-
-            case FadeScreenFramesCutsceneActionData fadeFramesAction:
-#pragma warning restore CS0618
-                if (fadeFramesAction.From is { } from)
-                {
-                    node["from"] = SaveColor(from);
-                }
-
-                if (fadeFramesAction.To is { } to)
-                {
-                    node["to"] = SaveColor(to);
-                }
-
-                if (fadeFramesAction.Frames is { } fadeFrames)
-                {
-                    node["frames"] = fadeFrames;
-                }
-
-                if (fadeFramesAction.Layer is { } layer)
-                {
-                    node["layer"] = layer.ToString();
-                }
-
-                if (fadeFramesAction.BlendMode is { } blendMode)
-                {
-                    node["blend_mode"] = blendMode.ToString();
-                }
-
-                if (fadeFramesAction.WipeEdge is { } wipeEdge)
-                {
-                    node["wipe_edge"] = wipeEdge.ToString();
-                }
-
-                if (fadeFramesAction.WipeFrom is { } wipeFrom)
-                {
-                    node["wipe_from"] = wipeFrom;
-                }
-
-                if (fadeFramesAction.WipeTo is { } wipeTo)
-                {
-                    node["wipe_to"] = wipeTo;
-                }
-
                 break;
 
             case OpenScreenCutsceneActionData openScreenAction:
@@ -654,6 +622,38 @@ public static class CutsceneAssetJsonSerializer
 
                 break;
 
+            case TintGroupCutsceneActionData tintGroupAction:
+                if (tintGroupAction.Group != null)
+                {
+                    node["group"] = tintGroupAction.Group;
+                }
+
+                if (tintGroupAction.Color is { } groupColor)
+                {
+                    node["color"] = new JArray(groupColor.X, groupColor.Y, groupColor.Z);
+                }
+
+                if (tintGroupAction.Amount is { } groupAmount)
+                {
+                    node["amount"] = groupAmount;
+                }
+
+                node["seconds"] = tintGroupAction.Seconds;
+                if (tintGroupAction.Interpolation != CutsceneRampInterpolation.Linear)
+                {
+                    node["interpolation"] = GetRampInterpolationName(tintGroupAction.Interpolation);
+                }
+
+                break;
+
+            case CameraShakeCutsceneActionData cameraShakeAction:
+                SaveCameraShake(cameraShakeAction, node);
+                break;
+
+            case AnimateTransformCutsceneActionData animateTransformAction:
+                SaveAnimateTransform(animateTransformAction, node);
+                break;
+
             case CameraShotCutsceneActionData cameraShotAction:
                 if (cameraShotAction.EntityName != null)
                 {
@@ -751,16 +751,14 @@ public static class CutsceneAssetJsonSerializer
             {
                 FadeOutSeconds = node["fade_out_seconds"]?.GetSingle() ?? 0f,
             },
+            CutsceneActionTypes.StopSound => LoadStopSound(node),
             CutsceneActionTypes.FadeMusic => new FadeMusicCutsceneActionData
             {
                 TargetVolume = node["target_volume"]?.GetSingle() ?? 0f,
                 DurationSeconds = node["duration_seconds"]?.GetSingle() ?? 0f,
             },
             CutsceneActionTypes.FadeSound => LoadFadeSound(node),
-            CutsceneActionTypes.StopSound => LoadStopSound(node),
             CutsceneActionTypes.FadeScreen => LoadFadeScreen(node),
-            CutsceneActionTypes.WaitFrames => LoadWaitFrames(node),
-            CutsceneActionTypes.FadeScreenFrames => LoadFadeScreenFrames(node),
             CutsceneActionTypes.OpenScreen => LoadOpenScreen(node),
             CutsceneActionTypes.PlayVideo => new PlayVideoCutsceneActionData { Target = ReadTarget(node) },
             CutsceneActionTypes.ChangeWorld => new ChangeWorldCutsceneActionData { Target = ReadTarget(node) },
@@ -789,6 +787,9 @@ public static class CutsceneAssetJsonSerializer
             CutsceneActionTypes.SetVisible => LoadSetVisible(node),
             CutsceneActionTypes.FadeEntity => LoadFadeEntity(node),
             CutsceneActionTypes.CameraShot => LoadCameraShot(node),
+            CutsceneActionTypes.TintGroup => LoadTintGroup(node),
+            CutsceneActionTypes.CameraShake => LoadCameraShake(node),
+            CutsceneActionTypes.AnimateTransform => LoadAnimateTransform(node),
             _ => new UnknownCutsceneActionData(actionType)
         };
     }
@@ -818,8 +819,16 @@ public static class CutsceneAssetJsonSerializer
         action.EntityName = ReadString(node, "entity", action.FormatErrors);
         action.Bone = ReadString(node, "bone", action.FormatErrors);
         action.Follow = ReadBoolean(node, "follow", action.FormatErrors) ?? false;
-        action.Name = ReadString(node, "name", action.FormatErrors);
         action.Lifetime = ReadEnum<CutsceneAudioLifetime>(node, "lifetime", action.FormatErrors) ?? CutsceneAudioLifetime.World;
+        action.Name = ReadString(node, "name", action.FormatErrors);
+        return action;
+    }
+
+    private static StopSoundCutsceneActionData LoadStopSound(JObject node)
+    {
+        var action = new StopSoundCutsceneActionData();
+        action.Name = ReadString(node, "name", action.FormatErrors);
+        action.FadeOutSeconds = ReadNumber(node, "fade_out_seconds", action.FormatErrors) ?? 0f;
         return action;
     }
 
@@ -829,14 +838,6 @@ public static class CutsceneAssetJsonSerializer
         action.Name = ReadString(node, "name", action.FormatErrors);
         action.TargetVolume = ReadNumber(node, "target_volume", action.FormatErrors);
         action.DurationSeconds = ReadNumber(node, "duration_seconds", action.FormatErrors) ?? 0f;
-        return action;
-    }
-
-    private static StopSoundCutsceneActionData LoadStopSound(JObject node)
-    {
-        var action = new StopSoundCutsceneActionData();
-        action.Name = ReadString(node, "name", action.FormatErrors);
-        action.FadeOutSeconds = ReadNumber(node, "fade_out_seconds", action.FormatErrors) ?? 0f;
         return action;
     }
 
@@ -853,8 +854,8 @@ public static class CutsceneAssetJsonSerializer
     }
 
     /// <summary>
-    /// The colour-only keys are read as before; the keys of the explicit form (ADR-0340) are read like those of
-    /// FadeScreenFrames, absent ones staying null.
+    /// The colour-only keys are read as before; the keys of the explicit form (ADR-0340) are read with absent ones staying
+    /// null.
     /// </summary>
     private static FadeScreenCutsceneActionData LoadFadeScreen(JObject node)
     {
@@ -870,6 +871,7 @@ public static class CutsceneAssetJsonSerializer
         action.From = ReadColor(node, "from", action.FormatErrors);
         action.To = ReadColor(node, "to", action.FormatErrors);
         action.Layer = ReadEnum<ScreenEffectLayer>(node, "layer", action.FormatErrors);
+        action.SortOrder = ReadInteger(node, "sort_order", action.FormatErrors);
         action.WipeEdge = ReadEnum<ScreenWipeEdge>(node, "wipe_edge", action.FormatErrors);
         action.WipeFrom = ReadNumber(node, "wipe_from", action.FormatErrors);
         action.WipeTo = ReadNumber(node, "wipe_to", action.FormatErrors);
@@ -907,6 +909,11 @@ public static class CutsceneAssetJsonSerializer
         if (action.Layer is { } layer)
         {
             node["layer"] = layer.ToString();
+        }
+
+        if (action.SortOrder is { } sortOrder)
+        {
+            node["sort_order"] = sortOrder;
         }
 
         if (action.WipeEdge is { } wipeEdge)
@@ -948,29 +955,6 @@ public static class CutsceneAssetJsonSerializer
         {
             node["mask_invert"] = maskInvert;
         }
-    }
-
-#pragma warning disable CS0618 // ADR-0341: the engine still reads, writes and runs the deprecated frame actions.
-    private static WaitFramesCutsceneActionData LoadWaitFrames(JObject node)
-    {
-        var action = new WaitFramesCutsceneActionData();
-        action.Frames = ReadFrames(node, action.FormatErrors);
-        return action;
-    }
-
-    private static FadeScreenFramesCutsceneActionData LoadFadeScreenFrames(JObject node)
-    {
-        var action = new FadeScreenFramesCutsceneActionData();
-#pragma warning restore CS0618
-        action.From = ReadColor(node, "from", action.FormatErrors);
-        action.To = ReadColor(node, "to", action.FormatErrors);
-        action.Frames = ReadFrames(node, action.FormatErrors);
-        action.Layer = ReadEnum<ScreenEffectLayer>(node, "layer", action.FormatErrors);
-        action.BlendMode = ReadEnum<SpriteBlendMode>(node, "blend_mode", action.FormatErrors);
-        action.WipeEdge = ReadEnum<ScreenWipeEdge>(node, "wipe_edge", action.FormatErrors);
-        action.WipeFrom = ReadNumber(node, "wipe_from", action.FormatErrors);
-        action.WipeTo = ReadNumber(node, "wipe_to", action.FormatErrors);
-        return action;
     }
 
     private static ShowSpriteCutsceneActionData LoadShowSprite(JObject node)
@@ -1427,6 +1411,224 @@ public static class CutsceneAssetJsonSerializer
         return action;
     }
 
+    private static TintGroupCutsceneActionData LoadTintGroup(JObject node)
+    {
+        var action = new TintGroupCutsceneActionData();
+        action.Group = ReadString(node, "group", action.FormatErrors);
+        action.Color = ReadColorComponents(node, "color", action.FormatErrors);
+        action.Amount = ReadNumber(node, "amount", action.FormatErrors);
+        action.Seconds = ReadNumber(node, "seconds", action.FormatErrors) ?? 0f;
+        action.Interpolation = ReadRampInterpolation(node, action.FormatErrors);
+        return action;
+    }
+
+    // A value at its default is not written, except the duration and the frequency, which have none.
+    private static void SaveCameraShake(CameraShakeCutsceneActionData action, JObject node)
+    {
+        if (action.EntityName != null)
+        {
+            node["entity"] = action.EntityName;
+        }
+
+        node["seconds"] = action.Seconds;
+        if (action.PositionAmplitude != Vector3.Zero)
+        {
+            node["position_amplitude"] = SaveVector3(action.PositionAmplitude);
+        }
+
+        if (action.RotationAmplitudeDegrees != Vector3.Zero)
+        {
+            node["rotation_amplitude_degrees"] = SaveVector3(action.RotationAmplitudeDegrees);
+        }
+
+        node["frequency"] = action.Frequency;
+        if (action.Waveform == CameraShakeWaveform.Sine)
+        {
+            node["waveform"] = "sine";
+        }
+
+        if (action.Seed != 0)
+        {
+            node["seed"] = action.Seed;
+        }
+
+        if (action.FadeInSeconds != 0f)
+        {
+            node["fade_in_seconds"] = action.FadeInSeconds;
+        }
+
+        if (action.HalfLifeSeconds is { } halfLife)
+        {
+            node["half_life_seconds"] = halfLife;
+        }
+
+        if (action.FadeOutSeconds != 0f)
+        {
+            node["fade_out_seconds"] = action.FadeOutSeconds;
+        }
+
+        if (!action.Wait)
+        {
+            node["wait"] = false;
+        }
+    }
+
+    private static CameraShakeCutsceneActionData LoadCameraShake(JObject node)
+    {
+        var action = new CameraShakeCutsceneActionData();
+        action.EntityName = ReadString(node, "entity", action.FormatErrors);
+        action.Seconds = ReadNumber(node, "seconds", action.FormatErrors) ?? 0f;
+        action.PositionAmplitude = ReadVector3(node, "position_amplitude", action.FormatErrors) ?? Vector3.Zero;
+        action.RotationAmplitudeDegrees = ReadVector3(node, "rotation_amplitude_degrees", action.FormatErrors) ?? Vector3.Zero;
+        action.Frequency = ReadNumber(node, "frequency", action.FormatErrors) ?? 0f;
+        action.Waveform = ReadChoice(node, "waveform", "noise", "sine", action.FormatErrors) ? CameraShakeWaveform.Sine : CameraShakeWaveform.Noise;
+        action.Seed = ReadInteger(node, "seed", action.FormatErrors) ?? 0;
+        action.FadeInSeconds = ReadNumber(node, "fade_in_seconds", action.FormatErrors) ?? 0f;
+        action.HalfLifeSeconds = ReadNumber(node, "half_life_seconds", action.FormatErrors);
+        action.FadeOutSeconds = ReadNumber(node, "fade_out_seconds", action.FormatErrors) ?? 0f;
+        action.Wait = ReadBoolean(node, "wait", action.FormatErrors) ?? true;
+        return action;
+    }
+
+    private static void SaveAnimateTransform(AnimateTransformCutsceneActionData action, JObject node)
+    {
+        if (action.EntityName != null)
+        {
+            node["entity"] = action.EntityName;
+        }
+
+        if (action.Axes == TransformOffsetAxes.Parent)
+        {
+            node["axes"] = "parent";
+        }
+
+        if (action.AtEnd == AnimateTransformEnd.Restore)
+        {
+            node["at_end"] = "restore";
+        }
+
+        var tracks = new JObject();
+        foreach (VisualEffectPropertyTrack track in action.Tracks)
+        {
+            tracks[VisualEffectProperties.GetName(track.Property)] = VisualEffectAssetJsonSerializer.SaveTrack(track.Property, track.Track);
+        }
+
+        node["tracks"] = tracks;
+    }
+
+    private static AnimateTransformCutsceneActionData LoadAnimateTransform(JObject node)
+    {
+        var action = new AnimateTransformCutsceneActionData();
+        action.EntityName = ReadString(node, "entity", action.FormatErrors);
+        action.Axes = ReadChoice(node, "axes", "entity", "parent", action.FormatErrors) ? TransformOffsetAxes.Parent : TransformOffsetAxes.Entity;
+        action.AtEnd = ReadChoice(node, "at_end", "keep", "restore", action.FormatErrors) ? AnimateTransformEnd.Restore : AnimateTransformEnd.Keep;
+        const string key = "tracks";
+        if (node[key] is not { } token)
+        {
+            return action;
+        }
+
+        if (token is not JObject tracks)
+        {
+            action.FormatErrors[key] = $"{key} must be an object of position, rotation and scale tracks, but is {token.ToString(Newtonsoft.Json.Formatting.None)}.";
+            return action;
+        }
+
+        // The tracks have the format and the messages of those of a visual effect (ADR-0437 D1).
+        var errors = new List<VisualEffectValidationMessage>();
+        foreach (JProperty property in tracks.Properties())
+        {
+            string trackPath = $"{key}.{property.Name}";
+            if (!VisualEffectProperties.TryParse(property.Name, out VisualEffectProperty effectProperty)
+                || !AnimateTransformCutsceneActionData.Properties.Contains(effectProperty))
+            {
+                errors.Add(new VisualEffectValidationMessage(trackPath, "is not a property of a transform: use position, rotation or scale."));
+            }
+            else if (property.Value is not JObject trackNode)
+            {
+                errors.Add(new VisualEffectValidationMessage(trackPath, $"must be an object, but is {property.Value.ToString(Newtonsoft.Json.Formatting.None)}."));
+            }
+            else
+            {
+                action.Tracks.Add(new VisualEffectPropertyTrack(effectProperty, VisualEffectAssetJsonSerializer.LoadTrack(effectProperty, trackNode, trackPath, errors)));
+            }
+        }
+
+        foreach (VisualEffectValidationMessage error in errors)
+        {
+            action.FormatErrors[error.Path] = $"{error.Path} {error.Message}";
+        }
+
+        return action;
+    }
+
+    /// <summary>True for <paramref name="other"/>, false for <paramref name="normal"/> or a missing key; anything else is a format error.</summary>
+    private static bool ReadChoice(JObject node, string key, string normal, string other, Dictionary<string, string> errors)
+    {
+        if (node[key] is not { } value)
+        {
+            return false;
+        }
+
+        string name = value.Type == JTokenType.String ? value.GetString() : null;
+        if (name != normal && name != other)
+        {
+            errors[key] = $"{key} must be \"{normal}\" or \"{other}\", but is {value.ToString(Newtonsoft.Json.Formatting.None)}.";
+        }
+
+        return name == other;
+    }
+
+    /// <summary>Three finite numbers, red, green and blue; anything else is a format error, a missing key reads as absent.</summary>
+    private static Vector3? ReadColorComponents(JObject node, string key, Dictionary<string, string> errors)
+    {
+        if (node[key] is not { } value)
+        {
+            return null;
+        }
+
+        if (value is JArray { Count: 3 } components
+            && TryGetFiniteNumber(components[0], out float red)
+            && TryGetFiniteNumber(components[1], out float green)
+            && TryGetFiniteNumber(components[2], out float blue))
+        {
+            return new Vector3(red, green, blue);
+        }
+
+        errors[key] = $"{key} must be [ red, green, blue ], three finite numbers, but is {value.ToString(Newtonsoft.Json.Formatting.None)}.";
+        return null;
+    }
+
+    private static string GetRampInterpolationName(CutsceneRampInterpolation interpolation) => interpolation switch
+    {
+        CutsceneRampInterpolation.Ease => "ease",
+        CutsceneRampInterpolation.Accelerate => "accelerate",
+        CutsceneRampInterpolation.Decelerate => "decelerate",
+        _ => "linear",
+    };
+
+    /// <summary>The curve of a ramp by its name, <c>"linear"</c> when the key is missing; anything else is a format error.</summary>
+    private static CutsceneRampInterpolation ReadRampInterpolation(JObject node, Dictionary<string, string> errors)
+    {
+        const string key = "interpolation";
+        if (node[key] is not { } value)
+        {
+            return CutsceneRampInterpolation.Linear;
+        }
+
+        string name = value.Type == JTokenType.String ? value.GetString() : null;
+        foreach (CutsceneRampInterpolation interpolation in Enum.GetValues<CutsceneRampInterpolation>())
+        {
+            if (GetRampInterpolationName(interpolation) == name)
+            {
+                return interpolation;
+            }
+        }
+
+        errors[key] = $"{key} must be \"linear\", \"ease\", \"accelerate\" or \"decelerate\", but is {value.ToString(Newtonsoft.Json.Formatting.None)}.";
+        return CutsceneRampInterpolation.Linear;
+    }
+
     private static PlayClipCutsceneActionData LoadPlayClip(JObject node)
     {
         var action = new PlayClipCutsceneActionData();
@@ -1529,7 +1731,7 @@ public static class CutsceneAssetJsonSerializer
     }
 
     /// <summary>A number, integer or decimal.</summary>
-    private static float? ReadNumber(JObject node, string key, Dictionary<string, string> errors)
+    internal static float? ReadNumber(JObject node, string key, Dictionary<string, string> errors)
     {
         if (node[key] is not { } value)
         {
@@ -1587,12 +1789,8 @@ public static class CutsceneAssetJsonSerializer
     private static string ReadTarget(JObject node)
         => node["target"] is { Type: JTokenType.String } value ? value.GetString() : null;
 
-    /// <summary>An integer. A negative one is kept, the validator refuses it.</summary>
-    private static int? ReadFrames(JObject node, Dictionary<string, string> errors)
-        => ReadInteger(node, "frames", errors);
-
     /// <summary>An integer, not a decimal number. A negative one is kept, the validator refuses it.</summary>
-    private static int? ReadInteger(JObject node, string key, Dictionary<string, string> errors)
+    internal static int? ReadInteger(JObject node, string key, Dictionary<string, string> errors)
     {
         if (node[key] is not { } value)
         {
@@ -1609,7 +1807,7 @@ public static class CutsceneAssetJsonSerializer
     }
 
     /// <summary>An exact name of the enum: a number parses as an enum too.</summary>
-    private static TEnum? ReadEnum<TEnum>(JObject node, string key, Dictionary<string, string> errors)
+    internal static TEnum? ReadEnum<TEnum>(JObject node, string key, Dictionary<string, string> errors)
         where TEnum : struct, Enum
     {
         if (node[key] is not { } value)
@@ -1627,7 +1825,7 @@ public static class CutsceneAssetJsonSerializer
     }
 
     /// <summary><c>[r, g, b]</c>, opaque, or <c>[r, g, b, a]</c>, each an integer from 0 to 255.</summary>
-    private static Color? ReadColor(JObject node, string key, Dictionary<string, string> errors)
+    internal static Color? ReadColor(JObject node, string key, Dictionary<string, string> errors)
     {
         if (node[key] is not { } value)
         {

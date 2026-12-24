@@ -56,9 +56,9 @@ flowchart LR
 
 | Type | Duty |
 |---|---|
-| `CameraComponent` (abstract), `PerspectiveCameraComponent`, `Camera2dComponent` | View and projection matrices from the world transform; viewport and depth range; lazy recomputation (`ViewMatrix`, `ProjectionMatrix`); notifies the world when it stops being active |
+| `CameraComponent` (abstract), `PerspectiveCameraComponent`, `Camera2dComponent` | View and projection matrices from the world transform; viewport and depth range; lazy recomputation (`ViewMatrix`, `ProjectionMatrix`); holds the offsets of its shakes, which `ViewMatrix` adds and the transform never sees (ADR-0417); notifies the world when it stops being active |
 | `OrbitCameraComponent`, `Follow2dCameraComponent`, `CameraTrackComponent` | Write the local transform of the camera of their entity (entity components, not cameras) |
-| `TargetGroupCameraComponent` | Writes the target and the distance of the orbit of its entity to frame a group (ADR-0413); `TargetGroupFraming` computes the framing, `TargetGroupMotion` the damping |
+| `TargetGroupCameraComponent` | Writes the target and the distance of the orbit of its entity to frame a group (ADR-0469); `TargetGroupFraming` computes the framing, `TargetGroupMotion` the damping |
 | `CameraTrackAsset` | Parses and samples a `.cameratrack`; no allocation when sampling |
 | `ViewportCameraNavigation`, `ViewportCameraState` | The gesture state and the eye placement of an Unreal-style viewport navigation; the caller owns the state |
 | `ScriptArcBallCamera` (`Framework/Scripting/`) | A `GameplayProxy` that drives an orbit with `ViewportCameraNavigation` |
@@ -151,7 +151,7 @@ The order of the two component groups is fixed by `DrawOrder` (`CasaEngineGame.D
 
 ## Data flows
 
-**Camera to matrices.** The transform of the camera component → `WorldMatrixNoScale` → `ViewMatrix` (inverse, recomputed when the matrix differs from the last one used; `Camera2dComponent` snaps x and y to the texel grid when `PixelSnap`) and `ProjectionMatrix` (recomputed when the flag is set by the viewport size, field of view, offset, scale, zoom or depth range) → `RenderFrameFactory.From(view.Camera, surface viewport, ...)` (3D pipeline).
+**Camera to matrices.** The transform of the camera component → `WorldMatrixNoScale` → `ViewMatrix` (inverse, recomputed when the matrix differs from the last one used; `Camera2dComponent` snaps x and y to the texel grid when `PixelSnap`) and `ProjectionMatrix` (recomputed when the flag is set by the viewport size, field of view, offset, scale, zoom or depth range) → `RenderFrameFactory.From(view.Camera, surface viewport, ...)` (3D pipeline). With a shake (`CameraShakeSystem`, `Scene/CameraShakes/`), `ViewMatrix` is that inverse followed by the inverse of the summed offset, and the frame has the eye of this view; it also carries the view and the eye without the shake (`UnshakenView`, `UnshakenCameraPosition`), which `CameraOccluderSystem` reads. Without a shake both are the same values, bit for bit.
 
 **Window size to surface and camera.** `OnScreenResized(w, h)` → `GameManager.CurrentWorld.OnScreenResized` (every camera takes the window size) → one of: `TryResizeBufferedView` (one view with a `VirtualResolutionPresenter`); `ResizeSingleBackBufferView` (one back-buffer view: the layout area, or the integer-fit image of `VirtualResolutionLayout.Apply`); `ViewManager.ApplyBackBufferLayout` (several views with `AutoLayoutMode`); the active camera alone (otherwise) → `OnViewsResized` for the game → every view is invalidated.
 
@@ -278,4 +278,4 @@ No thread, task or lock is used in the files of this system. `ViewId.Next` uses 
 - [ADR-0278](../decisions/0278-a-screen-may-fill-the-view-in-design-pixels.md): a screen that fills the view in design pixels.
 - [ADR-0294](../decisions/0294-the-full-screen-pass-may-cover-the-whole-window.md): the window scope of the screen feedback pass.
 - [ADR-0300](../decisions/0300-a-world-may-use-the-whole-window-or-render-at-the-presented-size.md): `NativeFit` and the `Window` mode.
-- [ADR-0413](../decisions/0413-a-target-group-camera-frames-entities-by-their-size-on-screen.md): the group framing.
+- [ADR-0469](../decisions/0469-a-target-group-camera-frames-entities-by-their-size-on-screen.md): the group framing.

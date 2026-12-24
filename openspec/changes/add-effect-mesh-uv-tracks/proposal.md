@@ -73,3 +73,7 @@ Aucune : aucune spec de `openspec/specs/` ne décrit les effets. Leur comporteme
 1. **Combinaison avec `flipbook`.** Recommandé : composer, pistes dans la case puis choix de la case, comme Godot. Autre choix : refuser les deux ensemble.
 2. **Faut-il une interpolation par clé ?** Recommandé : non, pas dans ce changement. Aujourd'hui elle vaut pour toute la piste, comme dans Godot ; Unity et Unreal la règlent par clé. Une piste qui doit glisser puis sauter s'écrit avec deux clés très proches. Si le besoin se confirme, il concerne toutes les pistes, donc un changement à part.
 3. **Faut-il une piste « numéro de case » ?** Recommandé : non. `uv_scale` constant et `uv_offset` en `step` donnent le même résultat avec un seul mécanisme.
+
+## Après la fusion de `main` (2026-12-24)
+
+`main` avait ajouté en parallèle la piste `uv_offset` en version 12, sans flipbook (ADR-0414). Elle est gardée telle quelle ; ce changement ajoute `uv_scale` et `uv_offset` avec un flipbook, en version 13 (ADR-0476). Là où la proposition, la conception ou les tâches disent version 11, lire version 13.

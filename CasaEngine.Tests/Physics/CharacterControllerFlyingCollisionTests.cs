@@ -9,7 +9,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Physics;
 
-/// <summary>ADR-0418: the collisions of a flying character, with the real physics backend.</summary>
+/// <summary>ADR-0473: the collisions of a flying character, with the real physics backend.</summary>
 public sealed partial class CharacterControllerFlyingTests
 {
     private const float Radius = 0.35f;

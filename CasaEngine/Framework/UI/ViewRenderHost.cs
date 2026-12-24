@@ -23,8 +23,6 @@ internal sealed class ViewRenderHost : IRenderHost, IRawInputSource, IDisposable
     private readonly CasaEngineGame _game;
     private readonly IRenderSurface      _surface;
     private readonly IWindowInputSource _windowInputSource;
-    private readonly EventHandler<TimeSpan> _onGamePreviewUpdate;
-    private readonly EventHandler<EventArgs> _onGameEndUpdate;
 
     public ViewRenderHost(CasaEngineGame game, IRenderSurface surface, IWindowInputSource windowInputSource = null)
     {
@@ -36,21 +34,20 @@ internal sealed class ViewRenderHost : IRenderHost, IRawInputSource, IDisposable
 
         // Forward lifecycle events from the host game so the desktop runtime
         // can refresh its input cache and other per-frame state.
-        _onGamePreviewUpdate = (s, e) => PreviewUpdate?.Invoke(s, e);
-        _onGameEndUpdate     = (s, e) => EndUpdate?.Invoke(s, e);
-        _game.PreviewUpdate += _onGamePreviewUpdate;
-        _game.EndUpdate     += _onGameEndUpdate;
+        _game.PreviewUpdate += OnGamePreviewUpdate;
+        _game.EndUpdate     += OnGameEndUpdate;
     }
 
-    /// <summary>
-    /// Stops following the game. Without it the game, which outlives the view, keeps this host and the whole UI of the
-    /// view alive, and goes on updating its input.
-    /// </summary>
+    /// <summary>Leaves the events of the game, which outlives the views: a released host must not be kept nor called by it.</summary>
     public void Dispose()
     {
-        _game.PreviewUpdate -= _onGamePreviewUpdate;
-        _game.EndUpdate     -= _onGameEndUpdate;
+        _game.PreviewUpdate -= OnGamePreviewUpdate;
+        _game.EndUpdate     -= OnGameEndUpdate;
     }
+
+    private void OnGamePreviewUpdate(object sender, TimeSpan totalTime) => PreviewUpdate?.Invoke(sender, totalTime);
+
+    private void OnGameEndUpdate(object sender, EventArgs e) => EndUpdate?.Invoke(sender, e);
 
     // ---- IRenderViewport ----
 

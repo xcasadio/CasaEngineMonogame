@@ -1,4 +1,5 @@
 using System.Reflection;
+using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Materials.Runtime;
@@ -24,12 +25,24 @@ namespace CasaEngine.Tests.Rendering;
 /// can be created.
 /// </summary>
 [Collection(GpuDeviceCollection.Name)]
-public class StaticModelEffectGpuTests
+public partial class StaticModelEffectGpuTests
 {
     private const int Size = 32;
     private const float Tolerance = 0.01f;
 
     private static readonly Vector4 Black = new(0.0f, 0.0f, 0.0f, 1.0f);
+
+    private sealed class WarningLogger : ILogger
+    {
+        public List<string> Warnings { get; } = new();
+
+        public void Close() { }
+        public void WriteTrace(string msg) { }
+        public void WriteDebug(string msg) { }
+        public void WriteInfo(string msg) { }
+        public void WriteWarning(string msg) => Warnings.Add(msg);
+        public void WriteError(string msg) { }
+    }
 
     [GpuTheory]
     [InlineData(0.0f)]
@@ -321,7 +334,7 @@ public class StaticModelEffectGpuTests
     }
 
     /// <summary>
-    /// ADR-0421: an effect plays a flipbook of 2 × 2 cells with texture tracks that show one quarter of the cell. The draw values it
+    /// ADR-0476: an effect plays a flipbook of 2 × 2 cells with texture tracks that show one quarter of the cell. The draw values it
     /// reaches select one texel of an atlas of 4 × 4, so a wrong order (cell first, tracks after) shows another texel.
     /// </summary>
     [GpuFact]
@@ -359,6 +372,60 @@ public class StaticModelEffectGpuTests
 
             // The last cell holds the columns 2 and 3 of the rows 2 and 3; its top right quarter is the texel (3, 2).
             AssertColor(colors[2 * size + 3].ToVector3(), scene.Draw(source, effect), "texel (3, 2)");
+        });
+    }
+
+    /// <summary>
+    /// ADR-0414: a texture set on the draw replaces the base texture of every slot from the next draw on, an untextured slot
+    /// included, at the same offset; null or a disposed texture gives the model its own look back, with one warning.
+    /// </summary>
+    [GpuFact]
+    public void TheTextureOverride_ReplacesTheTextureOfEverySlot_UntilItIsNullOrDisposed()
+    {
+        Run(scene =>
+        {
+            using var own = new Texture2D(scene.Device, 1, 1);
+            own.SetData(new[] { new Color(0, 0, 255) });
+            var produced = new Texture2D(scene.Device, 2, 1);
+            produced.SetData(new[] { new Color(255, 0, 0), new Color(0, 255, 0) });
+            var textured = new LitDiffuseMaterial
+            {
+                RasterizerState = RasterizerState.CullNone, BasColor = own, SamplerState = SamplerState.PointWrap, DiffuseColor = Color.White,
+            };
+            var untextured = new UnlitTextureMaterial { RasterizerState = RasterizerState.CullNone, SamplerState = SamplerState.PointWrap, Tint = Color.White };
+            var effect = new StaticModelEffectDraw();
+            AssertColor(new Vector3(0.0f, 0.0f, 1.0f), scene.Draw(textured, effect), "own texture");
+            AssertColor(Vector3.One, scene.Draw(untextured, effect), "own colour");
+
+            // UV 0.5 plus 0.25 then 0.75, repeated by the sampler of the model: the second texel, then the first.
+            effect.TextureOverride = produced;
+            foreach (MaterialBase source in new MaterialBase[] { textured, untextured })
+            {
+                effect.UvTransform = new Vector4(1.0f, 1.0f, 0.25f, 0.0f);
+                AssertColor(new Vector3(0.0f, 1.0f, 0.0f), scene.Draw(source, effect), $"{source.GetType().Name}, offset 0.25");
+                effect.UvTransform = new Vector4(1.0f, 1.0f, 0.75f, 0.0f);
+                AssertColor(new Vector3(1.0f, 0.0f, 0.0f), scene.Draw(source, effect), $"{source.GetType().Name}, offset 0.75");
+            }
+
+            effect.TextureOverride = null;
+            AssertColor(new Vector3(0.0f, 0.0f, 1.0f), scene.Draw(textured, effect), "null again");
+            Assert.False(produced.IsDisposed);
+
+            effect.TextureOverride = produced;
+            produced.Dispose();
+            var logger = new WarningLogger();
+            Logs.AddLogger(logger);
+            try
+            {
+                AssertColor(new Vector3(0.0f, 0.0f, 1.0f), scene.Draw(textured, effect), "disposed");
+                AssertColor(Vector3.One, scene.Draw(untextured, effect), "disposed, untextured");
+            }
+            finally
+            {
+                Logs.Close();
+            }
+
+            Assert.Single(logger.Warnings, warning => warning.Contains("texture override", StringComparison.Ordinal));
         });
     }
 

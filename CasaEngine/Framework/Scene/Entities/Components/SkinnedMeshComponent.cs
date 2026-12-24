@@ -7,6 +7,7 @@ using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Materials.Runtime;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Framework.Scene.RenderGroups;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
 
@@ -376,6 +377,22 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         return true;
     }
 
+    /// <summary>
+    /// Gets the position of a joint in the world, placed by the mesh's world matrix as the skinned renderer places it, with the
+    /// pose of <see cref="TryGetDrawnJoint"/>. Returns false when that pose or the joint is unavailable.
+    /// </summary>
+    internal bool TryGetDrawnJointPosition(int jointIndex, out Vector3 position)
+    {
+        if (!TryGetDrawnJoint(jointIndex, out var joint))
+        {
+            position = default;
+            return false;
+        }
+
+        position = Vector3.Transform(joint.Translation, WorldMatrixWithScale);
+        return true;
+    }
+
     public IReadOnlyList<AnimationClip> AnimationClips => _animationRuntime?.AnimationClips ?? SkinnedMesh?.RiggedModel?.AnimationClips ?? Array.Empty<AnimationClip>();
 
     public IReadOnlyList<MorphTarget> MorphTargets => _animationRuntime?.MorphTargets ?? SkinnedMesh?.RiggedModel?.MorphTargets ?? Array.Empty<MorphTarget>();
@@ -614,7 +631,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
             && (!ReferenceEquals(clock, _renderPoseClock) || !ReferenceEquals(_renderPose?.Runtime, _animationRuntime)))
         {
             // The new skeleton has no past pose: start at a matching placement for the entire entity.
-            root.ResetInterpolation();
+            root.ResetInterpolationState();
         }
     }
 
@@ -665,7 +682,19 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         base.Update(elapsedTime);
     }
 
-    public override void Draw(float elapsedTime)
+    public override void Draw(float elapsedTime) => Submit(shadowCasterOnly: false);
+
+    // Like Draw, this does not visit the children.
+    internal override void SubmitShadowCasters()
+    {
+        if (CastShadows && RenderLayer != MeshRenderLayer.Background)
+        {
+            Submit(shadowCasterOnly: true);
+        }
+    }
+
+    // The colour submission and the shadow-only one share the pose and the values they read.
+    private void Submit(bool shadowCasterOnly)
     {
         if (SkinnedMesh?.RiggedModel == null || _skinnedMeshRendererComponent == null)
         {
@@ -692,6 +721,29 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
             ? drawn
             : LogicMaterialValues;
         poseProvider ??= GetPoseProvider(SkinnedMesh.RiggedModel);
+        if (shadowCasterOnly)
+        {
+            _skinnedMeshRendererComponent.AddShadowCaster(
+                SkinnedMesh.RiggedModel,
+                GetSubmissionWorldMatrix(),
+                poseProvider,
+                SkinningModeSelection,
+                Material,
+                PbrMaterial,
+                values.BlendModeOverride,
+                values.Opacity,
+                values.Dissolve);
+            return;
+        }
+
+        // The tint of the render group comes after the base tint of the component (ADR-0436 D3).
+        RenderGroupTint groupTint = Owner?.World?.RuntimeSystems.RenderGroups.GetDrawnTint(Owner) ?? RenderGroupTint.None;
+        if (!groupTint.IsNone)
+        {
+            RenderGroupTint tint = new RenderGroupTint(values.BaseTintColor, values.BaseTintAmount).Then(groupTint);
+            values = values with { BaseTintColor = tint.Color, BaseTintAmount = tint.Amount };
+        }
+
         _skinnedMeshRendererComponent.AddMesh(
             SkinnedMesh.RiggedModel,
             GetSubmissionWorldMatrix(),
@@ -711,7 +763,9 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
             values.UseNearestFadedSurface,
             RenderLayer,
             BackgroundPriority,
-            values.Dissolve);
+            values.Dissolve,
+            GetCameraOcclusion(),
+            Owner?.CameraOccluder);
     }
 
     private Matrix GetSubmissionWorldMatrix()

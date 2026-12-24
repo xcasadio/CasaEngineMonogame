@@ -251,6 +251,23 @@ public class DemosGame : CasaEngineGame
         AddDemo(new TargetGroupCameraDemo(), ThemeSceneAndViews);
         AddDemo(new FlyingCharacterDemo(), ThemeGameplay);
         AddDemo(new InputSequenceDemo(), ThemeGameplay);
+        // Registered last for the same reason; the main screen shows it in its theme.
+        AddDemo(new SplineDemo(), ThemeSceneAndViews);
+        AddDemo(new ScreenEffectCoverageDemo(), ThemeEngineValidation);
+        // Registered last for the same reason; the main screen shows it in its theme.
+        AddDemo(new CameraOccluderDemo(), ThemeRendering);
+        // Registered last for the same reason; the main screen shows it in its theme.
+        AddDemo(new WorldAttachedUIDemo(), ThemeUI);
+        // Registered last for the same reason; the main screen shows it in its theme.
+        AddDemo(new ParticleModulesDemo(), ThemeRendering);
+        // Registered last for the same reason; the main screen shows it in its theme.
+        AddDemo(new RenderGroupTintDemo(), ThemeRendering);
+        // Registered last for the same reason; the main screen shows it in its theme.
+        AddDemo(new ScreenVeilsDemo(), ThemeRendering);
+        // Registered last for the same reason; the main screen shows it in its theme.
+        AddDemo(new EntityTransformTrackDemo(), ThemeCutscenes);
+        // Registered last for the same reason; the main screen shows it in its theme.
+        AddDemo(new CameraShakeDemo(), ThemeCutscenes);
 
         _mainMenuEntries = new MainMenuScreen.Entry[_demos.Count];
         for (int i = 0; i < _demos.Count; i++)

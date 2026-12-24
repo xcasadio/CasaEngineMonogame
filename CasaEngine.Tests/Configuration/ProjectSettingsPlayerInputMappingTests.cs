@@ -6,7 +6,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Configuration;
 
-/// <summary><see cref="ProjectSettings.PlayerInputMapping"/> is optional (ADR-0408): a project file without it keeps the
+/// <summary><see cref="ProjectSettings.PlayerInputMapping"/> is optional (ADR-0464): a project file without it keeps the
 /// shared list of actions alone, and it is written only when set.</summary>
 // Mutates the global project settings and engine environment: serialized collection.
 [Collection(ProjectEnvironmentCollection.Name)]

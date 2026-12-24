@@ -9,6 +9,7 @@ using MGUI.Core.UI;
 using MGUI.Core.UI.Animation;
 using MGUI.Core.UI.Animation.Composition;
 using MGUI.Core.UI.Animation.Easing;
+using MGUI.Core.UI.Animation.Targets;
 using MGUI.Shared.Assets;
 using MGUI.Shared.Input.Keyboard;
 using Microsoft.Xna.Framework;
@@ -48,15 +49,15 @@ namespace CasaEngine.Framework.UI;
 /// navigation action runs its command on its press, under the same rule as a click. <see cref="Update"/> reads the
 /// inputs before the ends of animations, so a press wins over an animation that ends on the same frame.
 /// <para/>
-/// <b>An element can pick one option among several</b> (<c>selectors</c>, ADR-0407), a setting of the player or a state of
+/// <b>An element can pick one option among several</b> (<c>selectors</c>, ADR-0463), a setting of the player or a state of
 /// this screen: see <see cref="ScreenSelectors"/>. A command can save, reload or reset the settings of the player, and the
 /// result of a save or a reload chooses the command that follows it. With <c>remember_state</c> the screen finds its focus
 /// and its states again the next time it opens, see <see cref="ScreenMemory"/>.
 /// <para/>
-/// <b>The caller can give values to the screen</b> (<c>parameters</c>, ADR-0419), which choose what it shows, its default
+/// <b>The caller can give values to the screen</b> (<c>parameters</c>, ADR-0474), which choose what it shows, its default
 /// focus, the command it opens with and the settings it is on: see <see cref="ScreenParameters"/>.
 /// <para/>
-/// <b>The envelope can name a class of the game</b> (<c>screen_class_name</c>, ADR-0426), derived from this one: the data keeps
+/// <b>The envelope can name a class of the game</b> (<c>screen_class_name</c>, ADR-0480), derived from this one: the data keeps
 /// the layout, the commands and the animations, and the class holds the rules.
 /// </summary>
 public class DataDrivenScreen : XamlUIScreenBase
@@ -64,7 +65,7 @@ public class DataDrivenScreen : XamlUIScreenBase
     // Null only between the creation of a class by its name and Open.
     private UIScreenActionContext _context;
 
-    // The values the caller gave, null when it gave none, then those of the screen once it is loaded (ADR-0419).
+    // The values the caller gave, null when it gave none, then those of the screen once it is loaded (ADR-0474).
     private IReadOnlyDictionary<string, string> _givenParameters;
     private ScreenParameters _parameters;
 
@@ -89,7 +90,7 @@ public class DataDrivenScreen : XamlUIScreenBase
     private UIScreenCommandData _runningCommand;
     private int _nextActionIndex;
 
-    // The command a save or a reload of the settings chose by its result, null once it begins (ADR-0407).
+    // The command a save or a reload of the settings chose by its result, null once it begins (ADR-0463).
     private UIScreenCommandData _resultCommand;
 
     // Set when a list begins, until its class is told (see OnCommand): a list that waits goes on without telling it again.
@@ -138,7 +139,7 @@ public class DataDrivenScreen : XamlUIScreenBase
     // The last named element of this window that held the focus. Followed only when the screen remembers its state.
     private string _lastOwnFocus;
 
-    // What this screen left the last time it closed, null without remember_state or the first time (ADR-0407).
+    // What this screen left the last time it closed, null without remember_state or the first time (ADR-0463).
     private ScreenMemory.Entry _remembered;
 
     // Set on the frame the default focus is asked for: MGUI applies it on the next one, and that change is no move.
@@ -165,7 +166,7 @@ public class DataDrivenScreen : XamlUIScreenBase
     private ScreenInputBindingRows _bindingRows;
 
     /// <summary>
-    /// For the class an envelope names in <c>screen_class_name</c> (ADR-0426), which needs a public constructor without
+    /// For the class an envelope names in <c>screen_class_name</c> (ADR-0480), which needs a public constructor without
     /// parameters. The engine gives the envelope next: nothing of the screen can be used in a constructor.
     /// </summary>
     protected DataDrivenScreen()
@@ -183,7 +184,7 @@ public class DataDrivenScreen : XamlUIScreenBase
     /// <param name="assetContentManager">What holds the envelope.</param>
     /// <param name="assetIdOrName">Id or catalogue name of the screen.</param>
     /// <param name="context">What the screen asks of the game.</param>
-    /// <param name="parameters">A value by name of parameter (ADR-0419). One left out takes its default; null gives none.</param>
+    /// <param name="parameters">A value by name of parameter (ADR-0474). One left out takes its default; null gives none.</param>
     /// <exception cref="InvalidOperationException">No screen asset of that id or name can be resolved.</exception>
     public DataDrivenScreen(
         AssetContentManager assetContentManager, string assetIdOrName, UIScreenActionContext context, IReadOnlyDictionary<string, string> parameters)
@@ -206,7 +207,7 @@ public class DataDrivenScreen : XamlUIScreenBase
     /// <param name="asset">The envelope.</param>
     /// <param name="assetFilePath">Path of the file <paramref name="asset"/> was read from.</param>
     /// <param name="context">What the screen asks of the game.</param>
-    /// <param name="parameters">A value by name of parameter (ADR-0419). One left out takes its default; null gives none.</param>
+    /// <param name="parameters">A value by name of parameter (ADR-0474). One left out takes its default; null gives none.</param>
     public DataDrivenScreen(UIScreenAsset asset, string assetFilePath, UIScreenActionContext context, IReadOnlyDictionary<string, string> parameters)
         : base(asset, assetFilePath)
     {
@@ -216,9 +217,9 @@ public class DataDrivenScreen : XamlUIScreenBase
 
     /// <summary>
     /// Creates the screen of a catalogued asset, held for its lifetime: an instance of the class its <c>screen_class_name</c>
-    /// names, or a plain <see cref="DataDrivenScreen"/> (ADR-0426).
+    /// names, or a plain <see cref="DataDrivenScreen"/> (ADR-0480).
     /// </summary>
-    /// <param name="parameters">A value by name of parameter (ADR-0419), or null.</param>
+    /// <param name="parameters">A value by name of parameter (ADR-0474), or null.</param>
     /// <exception cref="InvalidOperationException">No screen asset of that id or name can be resolved.</exception>
     /// <exception cref="ScriptTypeResolutionException">The class does not exist, cannot be created, or is no <see cref="DataDrivenScreen"/>.</exception>
     internal static DataDrivenScreen Create(
@@ -269,7 +270,7 @@ public class DataDrivenScreen : XamlUIScreenBase
     /// True while a list of actions waits for a screen fade or for the screen's animations, frozen under a modal screen
     /// or not. See <see cref="ScreenStack.IsNavigationSuspended"/> (ADR-0081, ADR-0334). Also while the command of a result
     /// waits for the next frame, see <see cref="Update"/>, and while two rows of <c>input_binding_rows</c> play their exchange
-    /// (ADR-0408).
+    /// (ADR-0464).
     /// </summary>
     public bool IsCommandSuspended => _runningCommand != null || _resultCommand != null || _bindingRows is { IsExchanging: true };
 
@@ -365,7 +366,7 @@ public class DataDrivenScreen : XamlUIScreenBase
         }
     }
 
-    // ---- For the class an envelope names (ADR-0426) ----
+    // ---- For the class an envelope names (ADR-0480) ----
 
     /// <summary>The game: its services, its inputs, its worlds. Null when the host of the screen gives none, as in a test.</summary>
     protected CasaEngineGame Game => _context?.Game;
@@ -388,7 +389,7 @@ public class DataDrivenScreen : XamlUIScreenBase
     {
     }
 
-    /// <summary>The value the screen was opened with for this parameter, or its default (ADR-0419).</summary>
+    /// <summary>The value the screen was opened with for this parameter, or its default (ADR-0474).</summary>
     /// <exception cref="InvalidOperationException">The envelope does not declare the parameter, or the screen is not loaded.</exception>
     protected string GetParameter(string name)
     {
@@ -536,7 +537,7 @@ public class DataDrivenScreen : XamlUIScreenBase
     /// <summary>
     /// Tells the screen a Cancel reached it with nothing having consumed it. It then runs the <c>cancel_command</c> of
     /// its envelope on its next <see cref="Update"/>, under the same rule as a click. While a row of
-    /// <c>input_binding_rows</c> is taken, it releases that row instead (ADR-0408).
+    /// <c>input_binding_rows</c> is taken, it releases that row instead (ADR-0464).
     /// </summary>
     public void ReportCancel()
     {
@@ -760,6 +761,11 @@ public class DataDrivenScreen : XamlUIScreenBase
             catch (InvalidOperationException exception)
             {
                 throw new InvalidOperationException($"UIScreen asset '{AssetFilePath}': {exception.Message}", exception);
+            }
+
+            if (FindWorldAttachmentMovedBy(root) is { } attached)
+            {
+                throw InvalidEnvelope($"Animation '{data.Name}' moves element '{attached}', which is attached to the world ('world_attachments'): animate a child of it.");
             }
 
             var animation = new ScreenAnimation(root, completedCommand);
@@ -1248,6 +1254,13 @@ public class DataDrivenScreen : XamlUIScreenBase
 
         animation.Duration = TimeSpan.FromSeconds(duration);
         animation.Delay = TimeSpan.FromSeconds(delay);
+
+        // The element is the one the action names, not the owner of the animation: it is given when the animation starts.
+        if (string.Equals(action.Property, UIBuiltInAnimationTargets.Paths.RenderTransformTranslation, StringComparison.OrdinalIgnoreCase)
+            && IsWorldAttachment(element))
+        {
+            throw InvalidEnvelope($"{where} with the property '{action.Property}', but the element is attached to the world ('world_attachments'): animate a child of it.");
+        }
 
         _animationsByAction.Add(action, (element, animation));
         _animations.Add(animation);
@@ -1778,9 +1791,8 @@ public class DataDrivenScreen : XamlUIScreenBase
     }
 
     /// <summary>
-    /// <see cref="ScreenStack"/> takes the window off the desktop without telling MGUI it closed, so the focus would
-    /// stay on an element nothing updates, which leaves the keyboard dead for the screen below, and the desktop's focus
-    /// history would keep the window alive. Closing it through MGUI settles both. <c>CanCloseWindow</c> only speaks for
+    /// Closes the window through MGUI, so that the focus leaves it at once, before the screen is disposed.
+    /// <see cref="ScreenStack"/> releases the focus of every screen as well, without the close events. <c>CanCloseWindow</c> only speaks for
     /// the user's close button, not for the screen.
     /// <para/>
     /// A window with an exit effect, its own or its theme's, gives the focus away while it is still on the desktop, and

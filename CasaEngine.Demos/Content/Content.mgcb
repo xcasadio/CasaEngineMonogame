@@ -88,6 +88,15 @@
 #begin EditorWorld/Entities/Box.staticModel
 /copy:EditorWorld/Entities/Box.staticModel
 
+#begin EditorWorld/Entities/Debris.staticModel
+/copy:EditorWorld/Entities/Debris.staticModel
+
+#begin EditorWorld/Entities/Dart.staticModel
+/copy:EditorWorld/Entities/Dart.staticModel
+
+#begin EditorWorld/Entities/Halo.staticModel
+/copy:EditorWorld/Entities/Halo.staticModel
+
 #begin EditorWorld/Entities/camera.entity
 /copy:EditorWorld/Entities/camera.entity
 

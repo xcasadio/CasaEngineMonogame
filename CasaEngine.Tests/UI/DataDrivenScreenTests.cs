@@ -2586,7 +2586,7 @@ public sealed class DataDrivenScreenTests : IDisposable
         Assert.Equal(designHeight, window.WindowHeight);
     }
 
-    // ADR-0429: a world that uses the whole window and declares scale_ui gives its screens the project's resolution.
+    // ADR-0482: a world that uses the whole window and declares scale_ui gives its screens the project's resolution.
     [Fact]
     public void FillView_InAWorldThatUsesTheWindowAndScalesItsUI_CoversTheWindowAtTheProjectFactor()
     {

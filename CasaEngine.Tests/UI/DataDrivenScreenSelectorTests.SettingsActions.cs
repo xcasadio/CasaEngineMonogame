@@ -7,7 +7,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.UI;
 
-/// <summary>The actions <c>save_settings</c>, <c>reload_settings</c> and <c>reset_setting</c> (ADR-0407).</summary>
+/// <summary>The actions <c>save_settings</c>, <c>reload_settings</c> and <c>reset_setting</c> (ADR-0463).</summary>
 public sealed partial class DataDrivenScreenSelectorTests
 {
     private const string AllResults = """ "succeeded_command": "Succeeded", "failed_command": "Failed" """;

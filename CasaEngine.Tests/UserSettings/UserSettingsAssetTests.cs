@@ -7,7 +7,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.UserSettings;
 
-/// <summary>The declaration of the player settings, <c>.userSettings</c> (ADR-0406).</summary>
+/// <summary>The declaration of the player settings, <c>.userSettings</c> (ADR-0462).</summary>
 public class UserSettingsAssetTests
 {
     internal static UserSettingsAsset Load(string settings)

@@ -17,7 +17,7 @@ using ButtonState = Microsoft.Xna.Framework.Input.ButtonState;
 namespace CasaEngine.Tests.UI;
 
 /// <summary>
-/// The <c>parameters</c> of data-driven screens (ADR-0419) through the frame <c>UIRoot</c> runs, with the real settings of two
+/// The <c>parameters</c> of data-driven screens (ADR-0474) through the frame <c>UIRoot</c> runs, with the real settings of two
 /// players.
 /// </summary>
 public sealed partial class DataDrivenScreenParametersTests : IDisposable

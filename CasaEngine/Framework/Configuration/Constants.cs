@@ -10,7 +10,7 @@ public static class Constants
         public const string PlayerStartupSettings = ".gameMode";
         public const string GameplayMode = ".gameplayMode";
         public const string ButtonsMapping = ".buttonsMapping";
-        /// <summary>The settings a project offers its player. See ADR-0406.</summary>
+        /// <summary>The settings a project offers its player. See ADR-0462.</summary>
         public const string UserSettings = ".userSettings";
 
         //asset
@@ -47,12 +47,16 @@ public static class Constants
         public const string MdecVideo = ".mdecvideo";
         /// <summary>A track of camera poses, one per frame of a video. See ADR-0266.</summary>
         public const string CameraTrack = ".cameratrack";
-        /// <summary>Keys of position, rotation and scale, in seconds, that an entity follows in a cutscene. See ADR-0424.</summary>
+        /// <summary>Keys of position, rotation and scale, in seconds, that an entity follows in a cutscene. See ADR-0478.</summary>
         public const string TransformTrack = ".transformtrack";
         /// <summary>A collision triangle mesh, binary: the walking surface of a field. See ADR-0166 and ADR-0282.</summary>
         public const string CollisionMesh = ".collisionMesh";
+        /// <summary>A 3D curve through control points, with its free data. See ADR-0404.</summary>
+        public const string Spline = ".spline";
 
         //project
         public const string Project = ".json";
+        /// <summary>The manifest of a project plugin. See ADR-0406.</summary>
+        public const string Plugin = ".casaplugin";
     }
 }

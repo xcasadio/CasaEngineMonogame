@@ -13,7 +13,7 @@ using Xunit;
 namespace CasaEngine.Tests.Particles;
 
 /// <summary>
-/// The texture filter of an emitter drawn by the particle renderer (ADR-0417). The texture has two texels, black and white,
+/// The texture filter of an emitter drawn by the particle renderer (ADR-0472). The texture has two texels, black and white,
 /// side by side: drawn large, a <see cref="ParticleTextureFilter.Point"/> quad has these two colours only, and a
 /// <see cref="ParticleTextureFilter.Linear"/> one has the greys between them.
 /// </summary>

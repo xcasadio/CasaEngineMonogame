@@ -1,7 +1,7 @@
 # UI screens architecture
 
 > **Status:** Implemented
-> **Verified against:** `6ca39ee7d`; parameters of a screen: the change `add-ui-screen-open-parameters`, 2026-12-23; class of a screen: the change `add-ui-screen-class`, 2026-12-23
+> **Verified against:** `6ca39ee7d`; parameters of a screen: the change `add-ui-screen-open-parameters`, 2026-12-23; class of a screen: the change `add-ui-screen-class`, 2026-12-23; the removal of the frame fade (ADR-0392) against `5a4351c74`
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How the runtime hosts MGUI: one `UIRoot` per view with a `ScreenStack`, the CasaEngine-owned MonoGame backend under `Backend/MonoGame/`, the order of UI update and draw in a frame, the state of the `GraphicsDevice` around the UI, who owns and disposes what, how a `.uiscreen` loads, and where the code breaks the rules of `AGENTS.md` section 9.
 > **Code:** `CasaEngine/Framework/UI/`, `CasaEngine/Framework/UI/MGUI/`, `CasaEngine/Framework/UI/Backend/MonoGame/` (`CasaDesktopRuntime`, `CasaDrawTransaction`, `CasaDrawStateController`, `CasaMonoGameRenderInterop`, `CasaClipManager`, `CasaRuntimeBackendServices`, `CasaRenderSurfaceAdapter`, `CasaGameRenderHost`, `Assets/CasaUIAssetProvider`, `Primitives/`), `CasaEngine/Framework/Application/CasaEngineGame.cs`, `CasaEngine/Framework/Application/GameManager.cs`, `CasaEngine/Framework/Rendering/RenderPipeline.cs`, `CasaEngine/Framework/Rendering/DefaultUICompositionService.cs`, `CasaEngine.AposShapes/`
@@ -42,9 +42,9 @@ flowchart LR
 The runtime does not use the editor. `rg "CasaEngine.Editor|EditorServices"` over `CasaEngine/Framework/UI/` finds nothing.
 
 - **Runtime:** `CasaEngine/Framework/UI/**`. It reads the whole envelope, including two fields only the editor uses (`preview_resolution`, `design_time_data_file`) and one nobody uses (`resource_files`).
-- **Editor and tooling:** `CasaEngine.EditorServices` holds the document, the commands, the preview builder, `UIScreenPreviewFonts` and `EditorAssetJsonSerializer.SaveUIScreenAsset`, the only code that writes an envelope. `CasaEngine.Editor` holds the panels. The editor builds its own MGUI backend with `CasaMonoGameBackendBootstrap.Create(new CasaGameRenderHost<GameEditor>(this), ...)` (`GameEditor`) and its own `MGDesktop.Update()`; it does not use `UIRoot`.
+- **Editor and tooling:** `CasaEngine.EditorServices` holds the document, the commands, the preview builder, `UIScreenPreviewFonts` and `EditorAssetJsonSerializer.SaveUIScreenAsset`, the only code that writes a whole envelope. `CasaEngine.Editor` holds the panels. The editor builds its own MGUI backend with `CasaMonoGameBackendBootstrap.Create(new CasaGameRenderHost<GameEditor>(this), ...)` (`GameEditor`) and its own `MGDesktop.Update()`; it does not use `UIRoot`.
 - **Shared types:** the editor uses `UIScreenAsset`, `UIFontRegistry` and `XamlUIScreenBase`-side helpers from the runtime. Save and export of assets stay on the editor side, as `AGENTS.md` section 9.9 asks.
-- **Who writes the `.uiscreen`:** `UIScreenAsset` has `Load` only. `SaveUIScreenAsset` writes the whole envelope. The screen editor's `UIScreenPreviewPanel.TrySaveDocument` writes the XAML file only (`UIScreenDocumentFileWriter.Write`). Which path saves the envelope from the editor is an open question for the author (D24).
+- **Who writes the `.uiscreen`:** `UIScreenAsset` has `Load` only. `SaveUIScreenAsset` writes the whole envelope. The screen editor's `UIScreenPreviewPanel.TrySaveDocument` writes the XAML file (`UIScreenDocumentFileWriter`) and, when the attachments to the world changed, the `world_attachments` key of the `.uiscreen` on disk (`UIScreenWorldAttachmentFileWriter`, ADR-0435). Which path saves the other fields from the editor is an open question for the author (D24).
 
 The three readers of the envelope inside the editor (`UIScreenEditorSession`, `UIScreenPreviewPanel.ReadAssetFromFile`, `GameEditor.TryLoadUIScreenAsset`) and the four resolutions of the XAML path (the runtime `UIScreenLoader`, the session, the preview panel and the design-time data loader) are duplicates listed by the review as X1 to X3. See Patterns in use.
 
@@ -62,8 +62,8 @@ The three readers of the envelope inside the editor (`UIScreenEditorSession`, `U
 | `ScreenStack` | Order of the screens, modal rule, push and pop with registration of the windows on the desktop, navigation pause |
 | `GameScreenManager` | Façade per game: push or remove a screen on a view by id or on the active view. Its state machine (`RegisterFactory`, `TransitionTo`, `ClearState`) has no caller (D12) |
 | `IUIScreen`, `UIScreenBase`, `XamlUIScreenBase`, `DataDrivenScreen` | The screen contract and its three bases. `XamlUIScreenBase` loads a window from XAML and follows the view bounds. `DataDrivenScreen` runs commands, focus, markers, scale and holds sounds, fonts and videos |
-| `ScreenInputBindingRows` | The `input_binding_rows` of a `DataDrivenScreen` (ADR-0408): takes and exchanges the buttons of a player, and plays the animations of an exchange. `DataDrivenScreen.ReportCancel` gives it the cancel while a row is taken, and `IsCommandSuspended` is true while an exchange plays |
-| `ScreenSelectors`, `ScreenMemory` | The `selectors` of a `DataDrivenScreen`, bound to the player settings or to a state of the screen, and what a screen with `remember_state` finds again (ADR-0407). `UIRoot.RunFrame` gives left and right to the focused selector through `UINavigationInput.IsHorizontalCaptured` |
+| `ScreenInputBindingRows` | The `input_binding_rows` of a `DataDrivenScreen` (ADR-0464): takes and exchanges the buttons of a player, and plays the animations of an exchange. `DataDrivenScreen.ReportCancel` gives it the cancel while a row is taken, and `IsCommandSuspended` is true while an exchange plays |
+| `ScreenSelectors`, `ScreenMemory` | The `selectors` of a `DataDrivenScreen`, bound to the player settings or to a state of the screen, and what a screen with `remember_state` finds again (ADR-0463). `UIRoot.RunFrame` gives left and right to the focused selector through `UINavigationInput.IsHorizontalCaptured` |
 | `UIScreenActionContext` | Delegates through which a `DataDrivenScreen` acts on the game. Lets tests stand in for the game |
 | `UIScreenAsset`, `UIScreenCommandData` | The envelope and its commands, read from JSON, with a list of format errors instead of exceptions |
 | `UIScreenLoader` | Resolves the XAML path, parses it in strict mode, applies the theme |
@@ -84,7 +84,7 @@ The three readers of the envelope inside the editor (`UIScreenEditorSession`, `U
 
 - **Creation of a root:** `CasaEngineGame.OnViewAddedCreateUIRuntime` calls `UIViewRuntimeFactory.Create` (`MguiViewRuntimeFactory` returns `new UIRoot(game, surface, runtimeContext)`).
 - **First screen:** `GameManager.UpdateWorld`, after `WorldLoaded`, calls `OpenFirstScreen(policy, FirstScreenName, CreateDataDrivenScreen)`.
-- **Screens from data:** `GameManager.CreateDataDrivenScreen` calls `DataDrivenScreen.Create` with `CreateScreenActionContext`, which creates the class named by `screen_class_name` or a plain `DataDrivenScreen`, then gives it the envelope (ADR-0426); the `open_screen` action, the `OpenScreen` and `PlayVideo` cutscene actions go through it. The first two can give values to the parameters of the screen (ADR-0419); `GameManager.ReadScreenParameters` reads the declaration to check them.
+- **Screens from data:** `GameManager.CreateDataDrivenScreen` calls `DataDrivenScreen.Create` with `CreateScreenActionContext`, which creates the class named by `screen_class_name` or a plain `DataDrivenScreen`, then gives it the envelope (ADR-0480); the `open_screen` action, the `OpenScreen` and `PlayVideo` cutscene actions go through it. The first two can give values to the parameters of the screen (ADR-0474); `GameManager.ReadScreenParameters` reads the declaration to check them.
 - **Screens from code:** `IUIViewRuntime.PushScreen`, `GameScreenManager.PushScreenToActiveView`.
 - **World UI:** `World.RegisterWorldUI`.
 - **Window UI:** `CasaEngineGame.SetWindowUI`.
@@ -142,7 +142,7 @@ sequenceDiagram
 **Input to action.**
 
 1. `CasaEngineGame.Update` fires `PreviewUpdate`. `ViewRenderHost` forwards it and `CasaDesktopRuntime` builds `UpdateBaseArgs` from `ViewRenderHost.GetMouseState()` (view-local, or virtual pixels through the presenter of a buffered view) and the keyboard state of the window input source.
-2. `Desktop.Update()` dispatches to controls. With a `UIInputMapping`, `UINavigationInput.Update` reads the held inputs from the desktop's input tracker, and the other gamepads of `UIGamePads` from MonoGame (ADR-0404), fires edges and repeats, and calls `Desktop.TryHandleInputAction(InputActionEvent)`. Without it, MGUI reads its own tables (`UseRawNavigationInput` stays true).
+2. `Desktop.Update()` dispatches to controls. With a `UIInputMapping`, `UINavigationInput.Update` reads the held inputs from the desktop's input tracker, and the other gamepads of `UIGamePads` from MonoGame (ADR-0460), fires edges and repeats, and calls `Desktop.TryHandleInputAction(InputActionEvent)`. Without it, MGUI reads its own tables (`UseRawNavigationInput` stays true).
 3. A button with a `CommandName` runs the command that `RegisterCommands` added to the window resources, which only calls `Remember(command)`.
 4. `DataDrivenScreen.Update` moves the remembered command to running and calls `RunCommand` / `RunUntilWait`, which calls `UIScreenActionContext` delegates, which `GameManager` implements (`PushNewScreen`, `SetWorldToLoad`, `PlaySound`, `StartScreenFade`, `Quit`).
 5. The pointer and keyboard state of each view is read back by `InputRouter` from `IUIViewRuntime.InputState` (`IsPointerOverUI`, `IsPointerCaptured`, `IsKeyboardCaptured`, `HasModalInput`) to decide whether gameplay gets the input.
@@ -250,7 +250,7 @@ Rules: `AGENTS.md` section 9.3 (no LINQ, closures, per-frame lists or strings in
 - **Reusable transaction and slots:** one `CasaDrawTransaction` per runtime, `ClipSlots` and `GenerationSlots` for temporary changes, with generation counters in the handles.
 - **Strategy:** `IShapeRenderer2D` (two implementations), clip executors chosen by `ClipStrategy`.
 - **Bootstrap and options:** `CasaMonoGameBackendBootstrap.Create` with `CasaMonoGameBackendOptions`.
-- **Duplicates listed by the review.** X1: four resolutions of the XAML path. X2: three readers of the envelope in the editor. X3: `UIScreenEditorSession` and `UIScreenPreviewPanel` both open a screen. X4: two validations of document properties (`UIScreenValidator` has no caller in the editor). X5: `ReadEnum` and `ReadColor` copied between the envelope and the cutscene serializer. X6: `GetCircleVertices` and `GetEllipseVertices` do the same calculation. Candidates: C1, `CasaDrawTransaction` and the MGUI `DrawTransaction` share an error message and not yet compared; C2, the screen `fade_screen` and the cutscene `FadeScreenFrames` are two full-screen fades with different units; C3, the two shape renderers. All are in [the review](../audits/retrodoc-review-ui-screens.md).
+- **Duplicates listed by the review.** X1: four resolutions of the XAML path. X2: three readers of the envelope in the editor. X3: `UIScreenEditorSession` and `UIScreenPreviewPanel` both open a screen. X4: two validations of document properties (`UIScreenValidator` has no caller in the editor). X5: `ReadEnum` and `ReadColor` copied between the envelope and the cutscene serializer. X6: `GetCircleVertices` and `GetEllipseVertices` do the same calculation. Candidates: C1, `CasaDrawTransaction` and the MGUI `DrawTransaction` share an error message and not yet compared; C2, the screen `fade_screen` and the cutscene `FadeScreenFrames` were two full-screen fades with different units, until [ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md) removed `FadeScreenFrames`; C3, the two shape renderers. All are in [the review](../audits/retrodoc-review-ui-screens.md).
 
 ## Related ADRs
 
@@ -263,5 +263,5 @@ Rules: `AGENTS.md` section 9.3 (no LINQ, closures, per-frame lists or strings in
 - [ADR-0097](../decisions/0097-desktop-runtime-owns-its-draw-transaction.md): one transaction per runtime.
 - [ADR-0277](../decisions/0277-the-screen-preview-shows-a-screen-at-the-chosen-window-size-and-design-scale.md), [0278](../decisions/0278-a-screen-may-fill-the-view-in-design-pixels.md), [0279](../decisions/0279-the-screen-preview-holds-the-bitmap-fonts-a-screen-declares.md): preview and fill.
 - [ADR-0309](../decisions/0309-a-ui-frame-lays-out-the-screens-changes-before-it-is-drawn.md), [0312](../decisions/0312-the-ui-is-laid-out-just-before-it-is-drawn.md): place of the layout pass.
-- [ADR-0419](../decisions/0419-a-data-driven-screen-declares-the-parameters-it-is-opened-with.md): parameters of a data-driven screen.
-- [ADR-0426](../decisions/0426-a-data-driven-screen-names-its-game-class.md): class of a data-driven screen.
+- [ADR-0474](../decisions/0474-a-data-driven-screen-declares-the-parameters-it-is-opened-with.md): parameters of a data-driven screen.
+- [ADR-0480](../decisions/0480-a-data-driven-screen-names-its-game-class.md): class of a data-driven screen.

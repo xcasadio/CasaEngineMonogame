@@ -5,7 +5,7 @@ using MGUI.Core.UI;
 namespace CasaEngine.EditorServices.ScreenEditor.Preview;
 
 /// <summary>
-/// The parameters a previewed screen declares (ADR-0419), on one built preview window: each has a chosen value, and the
+/// The parameters a previewed screen declares (ADR-0474), on one built preview window: each has a chosen value, and the
 /// elements of its <c>markers</c> show for their value only, as the game shows them when the screen opens. A choice changes
 /// neither the document nor the asset, and runs no command. A new preview window takes a new instance.
 /// </summary>

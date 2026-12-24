@@ -73,7 +73,7 @@ Only `GetButtonState` allocates: use the others in an update. The first four rea
 
 ## Actions of each player
 
-The key `PlayerInputMapping` of the project file names (name or id) one `.buttonsMapping` asset that holds the gameplay actions ([ADR-0408](../decisions/0408-each-player-has-rebindable-copies-of-the-input-mapping.md)):
+The key `PlayerInputMapping` of the project file names (name or id) one `.buttonsMapping` asset that holds the gameplay actions ([ADR-0464](../decisions/0464-each-player-has-rebindable-copies-of-the-input-mapping.md)):
 
 ```json
 "PlayerInputMapping": "game-mapping"

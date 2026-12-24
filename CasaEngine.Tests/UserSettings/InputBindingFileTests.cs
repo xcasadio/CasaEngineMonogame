@@ -9,7 +9,7 @@ using static CasaEngine.Tests.UserSettings.InputBindingSettingTests;
 
 namespace CasaEngine.Tests.UserSettings;
 
-/// <summary>The buttons of a player in the settings file (ADR-0408): the changed actions only, and only a real exchange.</summary>
+/// <summary>The buttons of a player in the settings file (ADR-0464): the changed actions only, and only a real exchange.</summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class InputBindingFileTests : IDisposable
 {

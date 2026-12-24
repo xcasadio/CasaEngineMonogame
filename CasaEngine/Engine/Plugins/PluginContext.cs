@@ -1,27 +1,29 @@
-using CasaEngine.Framework.Assets.Data;
+using CasaEngine.Framework.Application;
 
 namespace CasaEngine.Engine.Plugins;
 
 /// <summary>
 /// What the engine gives the gameplay code when it initializes its plugin (ADR-0330): the arguments that followed the project
-/// file on the command line of the launcher, the folder of the project, and the registry of its typed data schemas.
+/// file on the command line of the launcher, the folder of the project, and what the plugin entrusts to the engine (ADR-0406).
 /// </summary>
 public sealed class PluginContext
 {
-    /// <summary>A context with a schema registry of its own, that no content manager reads.</summary>
     public PluginContext(IReadOnlyList<string> launchArguments, string projectPath)
-        : this(launchArguments, projectPath, new TypedDataSchemaRegistry())
+        : this(launchArguments, projectPath, pluginId: null, pluginDirectory: null)
     {
     }
 
-    public PluginContext(IReadOnlyList<string> launchArguments, string projectPath, TypedDataSchemaRegistry typedDataSchemas)
+    /// <summary>The context of an identified plugin.</summary>
+    public PluginContext(IReadOnlyList<string> launchArguments, string projectPath, string pluginId, string pluginDirectory)
     {
         ArgumentNullException.ThrowIfNull(launchArguments);
-        ArgumentNullException.ThrowIfNull(typedDataSchemas);
 
         LaunchArguments = launchArguments;
         ProjectPath = projectPath ?? string.Empty;
-        TypedDataSchemas = typedDataSchemas;
+        PluginId = pluginId ?? string.Empty;
+        PluginDirectory = pluginDirectory ?? string.Empty;
+        Registrations = new PluginRegistrationScope(PluginId);
+        Assets = GameSettings.PluginAssets.CreateRegistry(PluginId.Length == 0 ? "The gameplay assembly" : $"Plugin '{PluginId}'", Registrations);
     }
 
     /// <summary>The launch arguments, in order and uninterpreted. Empty in the editor and when no argument was given.</summary>
@@ -30,10 +32,21 @@ public sealed class PluginContext
     /// <summary>The folder of the project file.</summary>
     public string ProjectPath { get; }
 
+    /// <summary>The id of the plugin manifest; empty for the assembly of <c>GameplayDllName</c>.</summary>
+    public string PluginId { get; }
+
+    /// <summary>The folder of the plugin manifest; empty for the assembly of <c>GameplayDllName</c>.</summary>
+    public string PluginDirectory { get; }
+
     /// <summary>
-    /// Where the plugin declares the types of its <c>.typeddata</c> documents. Declare them during
-    /// <see cref="IPluginWithContext.Initialize(PluginContext)"/>: the engine removes these schemas before it loads the
-    /// plugin again, and when the plugin throws.
+    /// What the engine undoes when the plugin stops: event subscriptions, entries in static registries. A plugin that keeps
+    /// such an entry elsewhere survives its own reload.
     /// </summary>
-    public TypedDataSchemaRegistry TypedDataSchemas { get; }
+    public PluginRegistrationScope Registrations { get; }
+
+    /// <summary>
+    /// The typed data schemas and asset loaders of the plugin, withdrawn with its <see cref="Registrations"/>. The game may not
+    /// exist yet: they are applied when it does, so a plugin reads no asset while it initializes.
+    /// </summary>
+    public IPluginAssetRegistry Assets { get; }
 }

@@ -9,7 +9,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.UserSettings;
 
-/// <summary>The gamepad buttons a player chooses, a setting of the type <c>input_bindings</c> (ADR-0408).</summary>
+/// <summary>The gamepad buttons a player chooses, a setting of the type <c>input_bindings</c> (ADR-0464).</summary>
 public class InputBindingSettingTests
 {
     internal const string Player1 = "input.player1";

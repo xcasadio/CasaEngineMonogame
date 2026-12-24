@@ -4,7 +4,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Rendering;
 
-/// <summary>The change of the projection that brings a sprite nearer to the camera, and its near plane limit (ADR-0414).</summary>
+/// <summary>The change of the projection that brings a sprite nearer to the camera, and its near plane limit (ADR-0470).</summary>
 public sealed class SpriteDepthOffsetCalculationTests
 {
     private const float Near = 2f;

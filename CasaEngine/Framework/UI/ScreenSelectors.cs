@@ -5,7 +5,7 @@ using MGUI.Core.UI;
 namespace CasaEngine.Framework.UI;
 
 /// <summary>
-/// The <c>selectors</c> of a <see cref="DataDrivenScreen"/> (ADR-0407), resolved and checked once at load. A selector shows
+/// The <c>selectors</c> of a <see cref="DataDrivenScreen"/> (ADR-0463), resolved and checked once at load. A selector shows
 /// its chosen option with that option's marker, and follows its setting whoever changes it.
 /// </summary>
 internal sealed class ScreenSelectors

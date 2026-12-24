@@ -35,14 +35,13 @@ internal enum ComponentPlacement
 /// </summary>
 internal static class EditorWorldOperations
 {
-    private static readonly Lazy<IReadOnlyDictionary<string, Type>> ComponentTypeLookup = new(CreateComponentTypeLookup);
-
     /// <summary>
     /// The component types a user may add, by display name (case-insensitive): concrete, non-generic subclasses of
     /// <see cref="EntityComponent"/> with a parameterless constructor, not marked <c>[Browsable(false)]</c>. This is the
-    /// only way the remote commands create a component (security review S6).
+    /// only way the remote commands create a component (security review S6). Read again at each call: a table kept across a
+    /// script reload would answer with the old types, and keep their assembly loaded.
     /// </summary>
-    public static IReadOnlyDictionary<string, Type> ComponentTypes => ComponentTypeLookup.Value;
+    public static IReadOnlyDictionary<string, Type> ComponentTypes => CreateComponentTypeLookup();
 
     public static bool AddEntity(EditorHistoryContext context, World world, Entity entity, Entity parent, Entity selectionAfterUndo, Action<Entity> select = null)
     {
@@ -603,13 +602,8 @@ internal static class EditorWorldOperations
 
     private static IReadOnlyDictionary<string, Type> CreateComponentTypeLookup()
     {
-        var componentType = typeof(EntityComponent);
-
-        return AppDomain.CurrentDomain.GetAssemblies()
-            .SelectMany(GetLoadableTypes)
-            .Where(type => type is { IsClass: true, IsAbstract: false, IsGenericType: false }
-                && type.IsSubclassOf(componentType)
-                && type.GetConstructor(Type.EmptyTypes) != null
+        return ElementFactory.GetDerivedTypesFrom<EntityComponent>()
+            .Where(type => type.GetConstructor(Type.EmptyTypes) != null
                 && IsAddableComponentType(type))
             .Select(type => new
             {
@@ -618,18 +612,6 @@ internal static class EditorWorldOperations
             })
             .GroupBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(group => group.Key, group => group.First().Type, StringComparer.OrdinalIgnoreCase);
-    }
-
-    private static IEnumerable<Type> GetLoadableTypes(Assembly assembly)
-    {
-        try
-        {
-            return assembly.GetTypes();
-        }
-        catch (ReflectionTypeLoadException e)
-        {
-            return e.Types.Where(type => type != null);
-        }
     }
 
     private static bool IsAddableComponentType(Type type)

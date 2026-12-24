@@ -13,7 +13,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 
 namespace CasaEngine.Tests.Physics;
 
-/// <summary>ADR-0418: the free motion of <see cref="CharacterMovementMode.Flying"/>: mode, intent, acceleration, stops and update rate.</summary>
+/// <summary>ADR-0473: the free motion of <see cref="CharacterMovementMode.Flying"/>: mode, intent, acceleration, stops and update rate.</summary>
 public sealed partial class CharacterControllerFlyingTests
 {
     private static readonly int[] Rates = { 30, 60, 144 };

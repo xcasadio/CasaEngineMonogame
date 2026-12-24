@@ -15,6 +15,7 @@ public sealed class EditorHistoryStack
     private List<IEditorCommand>? _pendingTransactionCommands;
     private string? _pendingTransactionDescription;
     private long _nextRevision = 1;
+    private long _evictedRevision;
 
     public event EventHandler<EditorHistoryStackChangedEventArgs>? StackChanged;
 
@@ -36,7 +37,9 @@ public sealed class EditorHistoryStack
 
     public string? RedoDescription => _redoStack.Last?.Value.Command.Description;
 
-    public long CurrentRevision => _undoStack.Last?.Value.Revision ?? 0;
+    // With nothing left to undo, the document is in the state left by the newest entry the capacity dropped, not
+    // in its initial one.
+    public long CurrentRevision => _undoStack.Last?.Value.Revision ?? _evictedRevision;
 
     public bool IsTransactionOpen => _pendingTransactionCommands != null;
 
@@ -150,6 +153,8 @@ public sealed class EditorHistoryStack
         {
             commands[index].Undo();
         }
+
+        DisposeCommands(commands);
     }
 
     public void Clear()
@@ -159,20 +164,54 @@ public sealed class EditorHistoryStack
             CancelTransaction();
         }
 
-        _undoStack.Clear();
-        _redoStack.Clear();
+        Forget(_undoStack);
+        Forget(_redoStack);
+        _evictedRevision = 0;
         OnStackChanged(EditorHistoryStackChangeKind.Cleared);
+    }
+
+    /// <summary>Forgets every command without running any nor raising <see cref="StackChanged"/>: the stack itself is dropped.</summary>
+    public void Abandon()
+    {
+        Forget(_undoStack);
+        Forget(_redoStack);
+        if (_pendingTransactionCommands is { } commands)
+        {
+            _pendingTransactionCommands = null;
+            _pendingTransactionDescription = null;
+            DisposeCommands(commands);
+        }
+    }
+
+    private static void Forget(LinkedList<HistoryEntry> entries)
+    {
+        while (entries.First is { } node)
+        {
+            entries.RemoveFirst();
+            (node.Value.Command as IDisposable)?.Dispose();
+        }
+    }
+
+    private static void DisposeCommands(List<IEditorCommand> commands)
+    {
+        for (int index = 0; index < commands.Count; index++)
+        {
+            (commands[index] as IDisposable)?.Dispose();
+        }
     }
 
     private void PushExecutedCommand(IEditorCommand command)
     {
         var entry = new HistoryEntry(_nextRevision++, command);
-        _redoStack.Clear();
+        Forget(_redoStack);
         _undoStack.AddLast(entry);
 
         while (_undoStack.Count > _capacity)
         {
+            var oldest = _undoStack.First!.Value.Command;
+            _evictedRevision = _undoStack.First!.Value.Revision;
             _undoStack.RemoveFirst();
+            (oldest as IDisposable)?.Dispose();
         }
 
         OnStackChanged(EditorHistoryStackChangeKind.Executed);

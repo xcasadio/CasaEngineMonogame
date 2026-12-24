@@ -27,13 +27,11 @@ public sealed class CutsceneActionCatalogTests
     }
 
     [Fact]
-    public void Kinds_ContainEveryActionTypeOnceWithACategory_ButTheDeprecatedFrameActions()
+    public void Kinds_ContainEveryActionTypeOnceWithACategory()
     {
         var kindTypes = CutsceneActionCatalog.Kinds.Select(kind => kind.Type).ToList();
 
-        // The add menu no longer offers WaitFrames and FadeScreenFrames (ADR-0341); Create still builds them, below.
-        var offered = AllTypes.Where(type => type is not (CutsceneActionTypes.WaitFrames or CutsceneActionTypes.FadeScreenFrames));
-        Assert.Equal(offered.OrderBy(type => type), kindTypes.OrderBy(type => type));
+        Assert.Equal(AllTypes.OrderBy(type => type), kindTypes.OrderBy(type => type));
         Assert.Equal(kindTypes.Count, kindTypes.Distinct().Count());
         Assert.All(CutsceneActionCatalog.Kinds, kind => Assert.False(string.IsNullOrWhiteSpace(kind.Category)));
         Assert.Equal("Sprites / MoveSprite", CutsceneActionCatalog.Kinds.Single(kind => kind.Type == "MoveSprite").DisplayName);
@@ -55,19 +53,19 @@ public sealed class CutsceneActionCatalogTests
     }
 
     [Fact]
-    public void Create_AppliesTheStartingValuesOfRepeatAndWaitFrames()
+    public void Create_AppliesTheStartingValuesOfRepeatAndPlaySound()
     {
         Assert.Equal(1, ((RepeatCutsceneActionData)CutsceneActionCatalog.Create("Repeat")).Count);
-#pragma warning disable CS0618 // The deprecated frame actions (ADR-0341) stay editable.
-        Assert.Equal(1, ((WaitFramesCutsceneActionData)CutsceneActionCatalog.Create("WaitFrames")).Frames);
-#pragma warning restore CS0618
         Assert.Equal(1f, ((PlaySoundCutsceneActionData)CutsceneActionCatalog.Create("PlaySound")).Volume);
     }
 
-    [Fact]
-    public void Create_RefusesAnUnknownType()
+    [Theory]
+    [InlineData("Dance")]
+    [InlineData("WaitFrames")]
+    [InlineData("FadeScreenFrames")]
+    public void Create_RefusesAnUnknownType_AndTheFrameActions(string type)
     {
-        Assert.Throws<ArgumentException>(() => CutsceneActionCatalog.Create("Dance"));
+        Assert.Throws<ArgumentException>(() => CutsceneActionCatalog.Create(type));
     }
 
     [Theory]
@@ -125,7 +123,6 @@ public sealed class CutsceneActionCatalogTests
         var expected = new Dictionary<string, string>
         {
             ["Wait"] = "Wait  1.5 s",
-            ["WaitFrames"] = "WaitFrames  1 frames",
             ["MoveTo"] = "MoveTo  (none) → (0, 0, 0)",
             ["NavigateTo"] = "NavigateTo  (none) → (0, 0, 0)",
             ["Sequence"] = "Sequence  0 actions",
@@ -139,7 +136,6 @@ public sealed class CutsceneActionCatalogTests
             ["StopMusic"] = "StopMusic  fade out 0 s",
             ["FadeMusic"] = "FadeMusic  → 0 over 0 s",
             ["FadeScreen"] = "FadeScreen  → #000000 over 0 s",
-            ["FadeScreenFrames"] = "FadeScreenFrames  ? → ?  ? frames",
             ["OpenScreen"] = "OpenScreen  (none)",
             ["PlayVideo"] = "PlayVideo  (none)",
             ["ChangeWorld"] = "ChangeWorld  (none)",
@@ -165,6 +161,9 @@ public sealed class CutsceneActionCatalogTests
             ["SetVisible"] = "SetVisible  (none) → ?",
             ["FadeEntity"] = "FadeEntity  (none) → ? over 0 s",
             ["PlayEffect"] = "PlayEffect  (none)",
+            ["TintGroup"] = "TintGroup  (none) over 0 s",
+            ["AnimateTransform"] = "AnimateTransform  (none)  no track over 0 s",
+            ["CameraShake"] = "CameraShake  (none)  0 Hz over 0 s",
         };
 
         foreach (string type in AllTypes)
@@ -199,6 +198,13 @@ public sealed class CutsceneActionCatalogTests
         Assert.Equal(
             "TintSprite  orb → #FF0000 over 1 s",
             CutsceneActionSummary.Describe(new TintSpriteCutsceneActionData { EntityName = "orb", Color = new Color(255, 0, 0, 255), Duration = 1 }));
+        Assert.Equal(
+            "TintGroup  scenery → (0, 0.5, 0)  amount 0.75 over 2 s",
+            CutsceneActionSummary.Describe(new TintGroupCutsceneActionData { Group = "scenery", Color = new Vector3(0f, 0.5f, 0f), Amount = 0.75f, Seconds = 2 }));
+        Assert.Equal(
+            "PlaySound  (none)  vol 1  held as charge  at orb",
+            CutsceneActionSummary.Describe(new PlaySoundCutsceneActionData { Name = "charge", EntityName = "orb" }));
+        Assert.Equal("StopSound  charge  fade out 0.5 s", CutsceneActionSummary.Describe(new StopSoundCutsceneActionData { Name = "charge", FadeOutSeconds = 0.5f }));
         Assert.Equal("ShowSprite  orb (spark)", CutsceneActionSummary.Describe(new ShowSpriteCutsceneActionData { EntityName = "orb", Sprite = "spark" }));
 
         var exit = new ExitOnInputCutsceneActionData { Mapping = "pad", NextCutscene = "loop" };

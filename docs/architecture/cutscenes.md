@@ -1,7 +1,7 @@
 # Cutscenes architecture
 
 > **Status:** Implemented
-> **Verified against:** `0d8e0c04b`
+> **Verified against:** `0d8e0c04b`; the version 2 format, the upgrade of version 1 files and the end step of a driven duration (ADR-0392) against `5a4351c74`
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How a `.cutscene` asset becomes a play: the action data and their format, the director and its states, the coroutine factory that executes each action, validation and save, role bindings, the integration with coroutines, audio and video, and the line between runtime and editor.
 > **Code:** `CasaEngine/Framework/Cutscenes/` (`CutsceneDirector`, `CutsceneActionCoroutineFactory`, `CutsceneActionData` and its subclasses, `CutsceneAsset`, `CutsceneValidator`, `CutsceneRoles`, `CutscenePlayParameters`, `CutsceneInputWatch`, `ICutsceneEffectHost`, `CutsceneDebugSnapshot`, `Serialization/CutsceneAssetJsonSerializer`), `CasaEngine/Framework/Assets/Loaders/CutsceneAssetLoader.cs`, `CasaEngine/Framework/Scene/World/WorldRuntimeSystems.cs`, `CasaEngine/Framework/Scene/World/World.cs`, `CasaEngine/Framework/Scene/Entities/Components/CutsceneBindingComponent.cs`, `CasaEngine.EditorServices/Cutscenes/`, `CasaEngine.Editor/Runtime/CutscenePreviewSession.cs`
@@ -131,8 +131,8 @@ flowchart LR
 - Coroutines are owned by the director (owner object); `StopAllCoroutines(this)` ends them. `IsOwnerInactive` never suspends a coroutine whose owner is a director.
 - The play clock and states are plain fields. `GetDebugSnapshot` returns a copy: an array of messages (or an empty array) and a new list of coroutine infos.
 - State that outlives a play on purpose: a sprite move or tint and a video started by `StartVideoSprite` live on their component; a clip started by `PlayClip` keeps playing on its mesh, and an animation started by `PlaySpriteAnimation` on its sprite. A wait on that animation compares `AnimatedSpriteComponent.AnimationPlayGeneration`, a counter of starts, to know that another caller took the component. A transform track, on the contrary, ends with its play.
-- `CutsceneSounds` holds the voices the running play can still act on: the named ones and those bound to the play. Each keeps the `AudioService` that started it, because the preview of the editor changes services while a sound plays, and the factor between a cutscene volume and the volume of the voice. The list ends with the play, which stops the voices bound to it ([ADR-0425](../decisions/0425-a-cutscene-names-its-sounds-to-fade-and-stop-them.md)).
-- `_transformTracks` holds the `TransformTrackPlayback` of the running play, each with the handle of its asset, given back when the track ends for any reason. `PoseTransformTracks` poses them right after `AdvancePlayClock`, before the entities are updated, or before the clock counts the step on a game-driven clock ([ADR-0424](../decisions/0424-transform-tracks-are-an-asset-posed-by-the-director.md)).
+- `CutsceneSounds` holds the voices the running play can still act on: the named ones and those bound to the play. Each keeps the `AudioService` that started it, because the preview of the editor changes services while a sound plays, and the factor between a cutscene volume and the volume of the voice. The list ends with the play, which stops the voices bound to it ([ADR-0479](../decisions/0479-a-cutscene-names-its-sounds-to-fade-and-stop-them.md)).
+- `_transformTracks` holds the `TransformTrackPlayback` of the running play, each with the handle of its asset, given back when the track ends for any reason. `PoseTransformTracks` poses them right after `AdvancePlayClock`, before the entities are updated, or before the clock counts the step on a game-driven clock ([ADR-0478](../decisions/0478-transform-tracks-are-an-asset-posed-by-the-director.md)).
 
 ## Threading
 
@@ -151,11 +151,11 @@ Subscribers in this repository: the demos (`CutsceneGesturesDemo`, `CutsceneManu
 ## Serialization
 
 - Keys written by `Save`: `id`, `name`, `type` (`CutsceneAsset`), `version`, `schema_version`, `roles` (only if non-empty), `root_action`; each action writes `type` and its own keys (snake_case).
-- Read: `version` (default 1) must satisfy `CanMigrate` (`> 0` and `<= CurrentVersion`) or `Load` throws `InvalidOperationException`; `schema_version` is not read (D3). `roles` must be a list of strings, otherwise `RolesFormatError` is set for the validator. `root_action` that is not an object reads as absent (D4).
+- Read: the version (`version`, else `schema_version`, else 1; `CutsceneAssetUpgrader.ReadVersion`) must satisfy `CanMigrate` (`> 0` and `<= CurrentVersion`, which is 2) or `Load` throws `InvalidOperationException`. A version 1 file is upgraded to version 2 JSON before it is read (`CutsceneAssetUpgrader.Upgrade`, a deep copy): its frame actions become actions in seconds, and the asset keeps `UpgradedFrom` and the `UpgradeReport` ([ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md)). `roles` must be a list of strings, otherwise `RolesFormatError` is set for the validator. `root_action` that is not an object reads as absent (D4).
 - **Two reading styles coexist.** The first actions (`Wait`, `MoveTo`, `NavigateTo`, `StopMusic`, `FadeMusic`, `FadeScreen`, and `sound_asset_id`, `volume` and `bus_name` of `PlaySound`, `sound_asset_id`, `fade_in_seconds` and `crossfade` of `PlayMusic`) read through `JsonHelper` and throw on a bad value (D2), and `FadeScreen.blend_mode` falls back to `Additive` (D1). The later actions read through `ReadString`, `ReadNumber`, `ReadInteger`, `ReadBoolean`, `ReadEnum`, `ReadColor` and `ReadVector3`, which keep a message in the action's `FormatErrors` by key; the validator turns each into an error with the action path.
 - An unknown `type` becomes `UnknownCutsceneActionData`; `SaveAction` has no branch for it and writes only the `type` (D10).
 - `Save` is the only writer; the editor reaches it through `EditorAssetWriterService.SaveAsset` and `EditorAssetJsonSerializer.TrySerialize`, after the check of `CutsceneSaveGuard` that the inspector panel makes (`CutsceneEditSession` does not call it).
-- The format has not changed since version 1: new actions and keys were added without a version bump, so an engine without an action reads it as an unknown type and the validator refuses the cutscene (see the reference page and the ADR). The requirements are in the [spec](../../openspec/specs/cutscene-actions/spec.md).
+- Version 2 removed the frame actions (`WaitFrames`, `FadeScreenFrames`; [ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md)); otherwise new actions and keys were added without a version bump, so an engine without an action reads it as an unknown type and the validator refuses the cutscene (see the reference page and the ADR). The requirements are in the [spec](../../openspec/specs/cutscene-actions/spec.md).
 
 ## Asset pipeline
 
@@ -201,9 +201,17 @@ Duplicates found by the review, stated as facts:
 
 - The loop over the children of a container is written three times (X1): `CutsceneDirector.ReportMissingParameters`, `CutsceneDirector.ReportWorldTimeActions` and `CutsceneLoadFidelity.GetChildren`.
 - The "catalogued as this asset type" test exists twice (X2): in `ShowSprite` and in `GameManager.IsCataloguedAs`.
-- `FaceEntity`, `MoveRelative`, `MoveBy` and `RestoreTransform` repeat one interpolation loop (X3).
+- `FaceEntity`, `MoveRelative`, `MoveBy`, `RestoreTransform` and `AnimateTransform` repeat one interpolation loop (X3).
 - `MoveToCutsceneActionData` and `NavigateToCutsceneActionData` have the same four properties, and their reading, writing and validation are copied (X4).
-- `Wait` and `WaitFrames` differ on purpose (C1). `FadeScreen` and `FadeScreenFrames` (C2) are two different actions that the review leaves open as a duplicate candidate: the second sets the layer and an explicit colour and counts frames, the first is a seconds subset; they also differ in the reading of `blend_mode` (D1).
+- `Wait` and `WaitFrames` differed on purpose (C1), and the review left `FadeScreen` and `FadeScreenFrames` (C2) open as a duplicate candidate; [ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md) removed both frame actions, and a version 1 `FadeScreenFrames` becomes the explicit `FadeScreen` in seconds. The colour-only and the explicit forms of `FadeScreen` still differ in the reading of `blend_mode` (D1).
+
+## Held sounds
+
+`CutsceneDirector` keeps the voices that a `PlaySound` with a `name` starts in a `CutsceneHeldSounds`, a list it reuses: the voice, the `AudioService` that started it (the one of the effect host may change between two steps), the name and the entity. The owner of the voice stays the world. All the stops go through one method, which applies the 10 ms fade.
+
+- `RefreshHeldSounds` forgets the voices that ended, stops the ones whose entity left the world, then gives the pause of the moment. The world calls it at the end of its update (`WorldRuntimeSystems.PoseCameraShots`), and `Step` at its end on a game-driven clock.
+- The pause is a state computed again each time, never a reaction to a change: the world sleeps, or the play is on the clock of the world and the time scale of the last update was 0. `World.Sleep` has it applied at once, since a sleeping world is not updated.
+- `RaiseEnded` stops what is left. The decision is [ADR-0419](../decisions/0419-cutscenes-hold-named-sounds-and-resident-sounds-loop-a-region.md).
 
 ## Related ADRs
 

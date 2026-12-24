@@ -12,7 +12,7 @@ public class InputMapping : ObjectBase
     public bool PressedPreviousFrame { get; private set; }
     public bool Pressed { get; private set; }
 
-    /// <summary>True on the update where a modal view gives the inputs back while the gamepad holds this entry (ADR-0430).</summary>
+    /// <summary>True on the update where a modal view gives the inputs back while the gamepad holds this entry (ADR-0483).</summary>
     internal bool IsHeldOnGamePadAtReturn { get; private set; }
 
     public PlayerIndex GamePadNumber { get; set; }
@@ -65,7 +65,7 @@ public class InputMapping : ObjectBase
     }
 
     /// <summary>
-    /// Changes the gamepad button among <see cref="KeyButton"/> and <see cref="AlternativeKeyButton"/> (ADR-0408). The new
+    /// Changes the gamepad button among <see cref="KeyButton"/> and <see cref="AlternativeKeyButton"/> (ADR-0464). The new
     /// button counts only once it was seen released.
     /// </summary>
     internal void RebindGamePadButton(Buttons button)
@@ -130,7 +130,7 @@ public class InputMapping : ObjectBase
             Pressed = true;
         }
 
-        // ADR-0430: held when the inputs return is held, not a new press.
+        // ADR-0483: held when the inputs return is held, not a new press.
         var returningPad = gamePadManager.GetGamePad(GamePadNumber);
         IsHeldOnGamePadAtReturn = Pressed && returningPad.IsReturning && IsHeldOnGamePad(returningPad);
         if (Pressed && !PressedPreviousFrame)

@@ -2,7 +2,7 @@ namespace CasaEngine.Framework.SaveGames;
 
 /// <summary>
 /// One kind of files <see cref="SaveGameFileStorage"/> keeps in the per-user folder of the project: the folder and the
-/// extension that hold them, and the words its messages use. The saves (ADR-0044) and the player settings (ADR-0406)
+/// extension that hold them, and the words its messages use. The saves (ADR-0044) and the player settings (ADR-0462)
 /// share the storage, never a folder.
 /// </summary>
 internal sealed class UserFileKind

@@ -11,7 +11,7 @@ public class MouseManager
 
     public MouseState State => _currentState;
 
-    /// <summary>True on the update where the inputs return: every button down is held, none is newly pressed (ADR-0430).</summary>
+    /// <summary>True on the update where the inputs return: every button down is held, none is newly pressed (ADR-0483).</summary>
     internal bool IsReturning { get; private set; }
 
     public Point Position => new(_currentState.X, _currentState.Y);
@@ -71,7 +71,7 @@ public class MouseManager
         };
     }
 
-    /// <param name="isReturning">True when this state is the first one after a time without inputs (ADR-0430).</param>
+    /// <param name="isReturning">True when this state is the first one after a time without inputs (ADR-0483).</param>
     internal void Update(MouseState mouseState, bool isReturning = false)
     {
         IsReturning = isReturning;

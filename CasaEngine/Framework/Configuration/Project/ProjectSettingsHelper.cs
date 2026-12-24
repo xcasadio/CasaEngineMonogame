@@ -16,6 +16,10 @@ public static class ProjectSettingsHelper
 
     public static void Load(string fileName, EngineRuntimeContext runtimeContext = null)
     {
+        // The code of the previous project stops before anything of the next one is read.
+        GameSettings.AssemblyManager.ReleaseRegistrations();
+        GameSettings.PluginManager.Unload();
+
         var context = runtimeContext ?? GameSettings.CreateRuntimeContext();
         var projectSettings = context.ProjectSettings;
         context.ProjectPath = Path.GetDirectoryName(fileName) ?? EngineEnvironment.ResolveProjectPath(null);
@@ -37,6 +41,13 @@ public static class ProjectSettingsHelper
         projectSettings.FirstWorldLoaded = rootElement["FirstWorldLoaded"].GetString();
         projectSettings.GameplayDllName = rootElement["GameplayDllName"].GetString();
         projectSettings.GameplayCsprojName = rootElement["GameplayCsprojName"]?.GetString() ?? string.Empty;
+
+        // Absent means no game instance, never the previous project's.
+        projectSettings.GameInstanceClass = rootElement["GameInstanceClass"]?.GetString() ?? string.Empty;
+
+        // Absent means no plugin, never the previous project's list.
+        ReadPlugins(rootElement["Plugins"], projectSettings.Plugins);
+
         projectSettings.DialogueScreenAsset = rootElement["DialogueScreenAsset"]?.GetString() ?? string.Empty;
         projectSettings.UIInputMapping = rootElement["UIInputMapping"]?.GetString() ?? string.Empty;
         projectSettings.PlayerInputMapping = rootElement["PlayerInputMapping"]?.GetString() ?? string.Empty;
@@ -70,14 +81,16 @@ public static class ProjectSettingsHelper
         projectSettings.VSyncEnabled = rootElement["VSyncEnabled"]?.GetBoolean() ?? projectSettings.VSyncEnabled;
 #endif
 
-        // The schemas of the previous project's plugin, for a project without a gameplay DLL too.
-        context.TypedDataSchemas.RemovePluginSchemas();
-
-        if (!string.IsNullOrWhiteSpace(projectSettings.GameplayDllName))
+        if (PluginManager.HasEnabledPlugin(projectSettings))
+        {
+            GameSettings.AssemblyManager.UnregisterScriptAssembly();
+            GameSettings.PluginManager.Load(projectSettings, context.ProjectPath, context.LaunchArguments);
+        }
+        else if (!string.IsNullOrWhiteSpace(projectSettings.GameplayDllName))
         {
             GameSettings.AssemblyManager.Load(
                 projectSettings.GameplayDllName,
-                new PluginContext(context.LaunchArguments, context.ProjectPath, context.TypedDataSchemas));
+                new PluginContext(context.LaunchArguments, context.ProjectPath));
         }
 
         var assetInfoFileName = Path.Combine(Path.GetDirectoryName(fileName), "AssetInfos.json");
@@ -140,6 +153,37 @@ public static class ProjectSettingsHelper
     private static InvalidDataException InvalidUIGamePads(JToken token, string problem)
         => new($"Project setting 'UIGamePads' is {token.ToString(Formatting.None)}, which {problem}: "
                + $"it must be \"{AllUIGamePads}\" or a list, not empty, of distinct numbers from 1 to 4.");
+
+    private static void ReadPlugins(JToken token, List<ProjectPluginReference> plugins)
+    {
+        plugins.Clear();
+        if (token == null || token.Type == JTokenType.Null)
+        {
+            return;
+        }
+
+        if (token is not JArray entries)
+        {
+            throw new InvalidDataException("Project setting 'Plugins' must be an array of objects with Path and an optional Enabled.");
+        }
+
+        for (var i = 0; i < entries.Count; i++)
+        {
+            var path = (entries[i] as JObject)?["Path"];
+            if (path?.Type != JTokenType.String || string.IsNullOrWhiteSpace((string)path))
+            {
+                throw new InvalidDataException($"Project setting 'Plugins[{i}].Path' must be the path of a plugin manifest.");
+            }
+
+            var enabled = entries[i]["Enabled"];
+            if (enabled != null && enabled.Type != JTokenType.Boolean)
+            {
+                throw new InvalidDataException($"Project setting 'Plugins[{i}].Enabled' must be a boolean.");
+            }
+
+            plugins.Add(new ProjectPluginReference { Path = (string)path, Enabled = enabled?.Value<bool>() ?? true });
+        }
+    }
 
     private static VirtualResolutionSettings ReadVirtualResolution(JToken token)
     {
@@ -241,6 +285,28 @@ public static class ProjectSettingsHelper
         if (!string.IsNullOrWhiteSpace(settings.GameplayCsprojName))
         {
             rootElement["GameplayCsprojName"] = settings.GameplayCsprojName;
+        }
+
+        if (!string.IsNullOrWhiteSpace(settings.GameInstanceClass))
+        {
+            rootElement["GameInstanceClass"] = settings.GameInstanceClass;
+        }
+
+        if (settings.Plugins.Count > 0)
+        {
+            var plugins = new JArray();
+            foreach (var plugin in settings.Plugins)
+            {
+                var entry = new JObject { ["Path"] = plugin.Path };
+                if (!plugin.Enabled)
+                {
+                    entry["Enabled"] = false;
+                }
+
+                plugins.Add(entry);
+            }
+
+            rootElement["Plugins"] = plugins;
         }
 
         if (!string.IsNullOrWhiteSpace(settings.DialogueScreenAsset))

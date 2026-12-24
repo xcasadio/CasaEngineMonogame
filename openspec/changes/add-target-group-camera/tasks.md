@@ -45,7 +45,7 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 
   Builds des deux solutions ; `bash Tools/check-docs.sh --strict`.
 
-  Fait : composant, passe du monde, ADR-0413 et guide. Elle portait le numéro 0399 sur sa branche. `TargetGroupCameraComponentTests` : 38 réussis sur 38. Builds des deux solutions : 0 erreur. `check-docs.sh` n'a pas été lancé, car il est trop lent : un script a contrôlé les liens, les ancres et les index des documents modifiés (608 liens, aucun défaut).
+  Fait : composant, passe du monde, ADR-0469 et guide. Elle portait le numéro 0399 sur sa branche. `TargetGroupCameraComponentTests` : 38 réussis sur 38. Builds des deux solutions : 0 erreur. `check-docs.sh` n'a pas été lancé, car il est trop lent : un script a contrôlé les liens, les ancres et les index des documents modifiés (608 liens, aucun défaut).
 
   Constaté : des cibles de rayon nul alignées dans l'axe de la vue amènent la caméra sur la plus proche. C'est la conséquence du plus petit recul possible ; le guide demande de donner un rayon.
 - [x] ✅ 2.2 Ajouter `BlendFrom`, `SnapToTargets` et la transition au changement du groupe (design, décision 5). Compléter le guide. Commit : `feat(camera): blend into the group framing`.

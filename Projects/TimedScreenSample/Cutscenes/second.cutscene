@@ -2,8 +2,8 @@
   "id": "ddf71370-d9ca-4ca2-a79a-fc1e9c783409",
   "name": "Second Cutscene",
   "type": "CutsceneAsset",
-  "version": 1,
-  "schema_version": 1,
+  "version": 2,
+  "schema_version": 2,
   "root_action": {
     "type": "Sequence",
     "actions": [

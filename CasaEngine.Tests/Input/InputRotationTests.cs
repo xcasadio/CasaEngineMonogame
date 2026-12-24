@@ -5,7 +5,7 @@ using static CasaEngine.Tests.Input.InputSequenceRig;
 
 namespace CasaEngine.Tests.Input;
 
-/// <summary>Rotations of the four directions (ADR-0420), each rule at 30, 60 and 144 updates per second.</summary>
+/// <summary>Rotations of the four directions (ADR-0475), each rule at 30, 60 and 144 updates per second.</summary>
 public class InputRotationTests
 {
     private static readonly InputSequence Spin = Rotation("Spin", InputRotationSense.Clockwise, 180, 0.4f);

@@ -41,7 +41,7 @@ public sealed class CameraTrackCutsceneActionTests
         var saved = (JObject)node["root_action"]!["actions"]![0]!;
         Assert.Equal(type, saved["type"]!.ToString());
         Assert.Equal("Camera", saved["entity"]!.ToString());
-        Assert.Equal(1, loaded.Version);
+        Assert.Equal(CutsceneAsset.CurrentVersion, loaded.Version);
         Assert.True(loaded.Validate().IsValid);
     }
 
@@ -86,7 +86,7 @@ public sealed class CameraTrackCutsceneActionTests
     public void TheCatalog_ListsTheActionsUnderCamera_AndTheSummaryNamesTheEntity()
     {
         Assert.Equal(
-            ["Camera / PlayCameraTrack", "Camera / StartCameraTrack", "Camera / CameraShot"],
+            ["Camera / PlayCameraTrack", "Camera / StartCameraTrack", "Camera / CameraShot", "Camera / CameraShake"],
             CutsceneActionCatalog.Kinds.Where(kind => kind.Category == CutsceneActionCatalog.CameraCategory).Select(kind => kind.DisplayName));
         Assert.Equal("PlayCameraTrack  Camera", CutsceneActionSummary.Describe(new PlayCameraTrackCutsceneActionData { EntityName = "Camera" }));
         Assert.Equal("StartCameraTrack  (none)", CutsceneActionSummary.Describe(new StartCameraTrackCutsceneActionData()));
@@ -190,7 +190,7 @@ public sealed class CameraTrackCutsceneActionTests
 
     private static IReadOnlyList<CutsceneValidationMessage> ValidateAction(JObject action)
     {
-        var node = new JObject { ["version"] = 1, ["root_action"] = action };
+        var node = new JObject { ["version"] = 2, ["root_action"] = action };
         var asset = new CutsceneAsset();
         CutsceneAssetJsonSerializer.Load(asset, node);
         return asset.Validate().Messages;

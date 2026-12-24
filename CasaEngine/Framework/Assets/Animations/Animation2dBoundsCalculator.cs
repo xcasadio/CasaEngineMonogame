@@ -58,7 +58,7 @@ public static class Animation2dBoundsCalculator
 
     /// <summary>
     /// The distance from the origin of the sprite to the farthest corner drawn, once scaled: the radius of a sphere that holds
-    /// the sprite however it is turned about its origin (ADR-0411). The corners are those the renderer draws: a rectangle turns
+    /// the sprite however it is turned about its origin (ADR-0467). The corners are those the renderer draws: a rectangle turns
     /// about its centre.
     /// </summary>
     internal static bool TryCalculateRadius(

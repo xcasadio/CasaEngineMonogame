@@ -16,7 +16,7 @@ namespace CasaEngine.Tests.Editor;
 
 /// <summary>
 /// The content manager of the editor outlives its Play sessions: the schemas that the plugin declared serve every session, and
-/// a script reload puts the new declarations into the same project (ADR-0428).
+/// a script reload puts the new declarations into the same project (ADR-0406).
 /// </summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class PlaySessionTypedDataTests : IDisposable
@@ -46,12 +46,13 @@ public sealed class PlaySessionTypedDataTests : IDisposable
             id => id == AssetId ? new AssetInfo(AssetId) { FileName = DocumentFile } : null);
         _assets = new AssetContentManager { RuntimeContext = _context };
         AssetLoaderRegistry.RegisterLoaders(_assets);
+        GameSettings.PluginAssets.Attach(_assets);
     }
 
     [Fact]
     public void Three_play_sessions_then_a_script_reload_then_a_fourth_session_load_the_document()
     {
-        EditorScriptReloadCoordinator.LoadGameplayAssembly(_assemblies, Compile(), _context);
+        _assemblies.Load(Compile());
         var game = CreateEditorGame();
         var controller = new EditorPlaySessionController(() => game);
 
@@ -60,16 +61,8 @@ public sealed class PlaySessionTypedDataTests : IDisposable
             PlayAndLoad(controller);
         }
 
-        EditorScriptReloadCoordinator.LoadGameplayAssembly(_assemblies, Compile(), _context);
+        _assemblies.Load(Compile());
         PlayAndLoad(controller);
-    }
-
-    [Fact]
-    public void A_reload_without_a_context_leaves_the_project_untouched()
-    {
-        EditorScriptReloadCoordinator.LoadGameplayAssembly(_assemblies, Compile(), null);
-
-        Assert.True(_context.TypedDataSchemas.IsEmpty);
     }
 
     private void PlayAndLoad(EditorPlaySessionController controller)
@@ -114,13 +107,14 @@ public sealed class PlaySessionTypedDataTests : IDisposable
                 {
                 }
 
-                public void Initialize(PluginContext context) => context.TypedDataSchemas.Register<Rules>("{{Schema}}", 1);
+                public void Initialize(PluginContext context) => context.Assets.RegisterTypedDataSchema<Rules>("{{Schema}}", 1);
             }
             """);
 
     public void Dispose()
     {
-        _context.TypedDataSchemas.RemovePluginSchemas();
+        _assemblies.ReleaseRegistrations();
+        GameSettings.PluginAssets.Detach(_assets);
         EditorScriptAssemblyService.Unload();
         EngineEnvironment.ProjectPath = _previousProjectPath;
         try

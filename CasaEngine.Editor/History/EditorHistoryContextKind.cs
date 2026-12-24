@@ -21,4 +21,5 @@ public enum EditorHistoryContextKind
     VisualEffect,
     DirectionalAnimation2d,
     ButtonsMapping,
+    PluginAsset,
 }

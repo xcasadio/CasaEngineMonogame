@@ -82,7 +82,7 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
     public SpriteEffects SpriteEffect { get; set; }
 
     /// <summary>
-    /// How the sprite is turned when it is drawn (ADR-0411). <see cref="SpriteOrientationMode.Planar"/> by default: the
+    /// How the sprite is turned when it is drawn (ADR-0467). <see cref="SpriteOrientationMode.Planar"/> by default: the
     /// orientation of the component is ignored. The modes that face the camera are computed for each view, when it is drawn, and
     /// change neither the transform of the component nor the collisions of the animation.
     /// </summary>
@@ -107,7 +107,7 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
     private SpriteOrientationMode _orientationMode = SpriteOrientationMode.Planar;
 
     /// <summary>
-    /// How much nearer to the camera the sprite is for the depth test, in units of the world; 0 by default (ADR-0414). Its picture
+    /// How much nearer to the camera the sprite is for the depth test, in units of the world; 0 by default (ADR-0470). Its picture
     /// on the screen, its transform, its bounds and its sort order do not change. It lets a sprite show whole although its picture
     /// goes below the ground, and it covers any object that stands less than this distance in front of it. The offset is reduced
     /// when it would take the sprite past the near plane of the camera. It has no effect in the
@@ -735,6 +735,11 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         }
     }
 
+    // Draw does not draw the children, so the shadow walk does not visit them either.
+    internal override void SubmitShadowCasters()
+    {
+    }
+
     public override void Draw(float elapsedTime)
     {
         if (CurrentAnimation != null)
@@ -1009,7 +1014,7 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
     }
 
     /// <summary>
-    /// Queues the parts in the plane of the sprite, for every mode but <see cref="SpriteOrientationMode.Planar"/> (ADR-0411).
+    /// Queues the parts in the plane of the sprite, for every mode but <see cref="SpriteOrientationMode.Planar"/> (ADR-0467).
     /// The parts keep in the plane the place, the rotation, the flips and the corners they have in the planar mode. They share
     /// one sort value, and each one is a very small step nearer to the viewer than the one before it, so that the draw order
     /// holds at every angle.
@@ -1341,9 +1346,8 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
     }
 
     /// <summary>
-    /// Places the active bodies on the logical pose of the entity root. The volumes of a fixture set live
-    /// in the space the world simulates, never in the space this component renders in, so an animated
-    /// sprite may sit under a <see cref="RenderProjectionComponent"/> without displacing its volumes.
+    /// Places the active bodies where this component is drawn, in the space the world simulates and never in the space
+    /// a <see cref="RenderProjectionComponent"/> renders in (see <see cref="GetLogicalWorldMatrix"/>).
     /// </summary>
     private void UpdateActiveCollisionBodyTransforms(bool refreshAabb)
     {
@@ -1507,11 +1511,48 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         _activeCollisionKeyframeIndex = -1;
     }
 
-    /// <summary>Logical pose of the entity: the pose the simulation uses, taken from the entity root.</summary>
+    /// <summary>
+    /// The pose of the collision bodies (ADR-0432). On the root: its place and rotation. Under the root: the drawn place of
+    /// this component without any rotation, since the image of an animated sprite never turns with its component. What a
+    /// render projection above it moves is taken back; a projection that renders in another space leaves the bodies on the
+    /// entity root, as does a component that is not in the tree of the root. Allocation free.
+    /// </summary>
     private Matrix GetLogicalWorldMatrix()
     {
         var root = Owner?.RootComponent;
-        return root != null ? root.WorldMatrixNoScale : WorldMatrixNoScale;
+        if (root == null || ReferenceEquals(root, this))
+        {
+            return PhysicsWorldMatrix;
+        }
+
+        // The nearest projection places itself absolutely: what is above it does not move this component.
+        RenderProjectionComponent projection = null;
+        var ancestor = Parent;
+        while (ancestor != null && !ReferenceEquals(ancestor, root))
+        {
+            projection ??= ancestor as RenderProjectionComponent;
+            ancestor = ancestor.Parent;
+        }
+
+        if (ancestor == null)
+        {
+            return root.PhysicsWorldMatrix;
+        }
+
+        var position = Position;
+        if (projection != null)
+        {
+            // Under another space, an offset below the projection is in render axes, which are not the logical ones.
+            if (RenderProjectionComponent.ChangesSpace(_physicsWorldContext.SpacePolicy))
+            {
+                return root.PhysicsWorldMatrix;
+            }
+
+            // Takes back the move of the projection: the pixel snap, or a place not updated yet.
+            position += root.Position - projection.Position;
+        }
+
+        return Matrix.CreateTranslation(position);
     }
 
     private Vector3 GetLogicalLocalScale()

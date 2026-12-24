@@ -5,7 +5,7 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Framework.Input;
 
 /// <summary>
-/// The gameplay actions of each player (ADR-0408): one copy per player of the mapping named by
+/// The gameplay actions of each player (ADR-0464): one copy per player of the mapping named by
 /// <see cref="Configuration.Project.ProjectSettings.PlayerInputMapping"/>, each read on the gamepad of its player. Empty when
 /// the project names none; <see cref="PlayerInput"/> then reads the shared <see cref="InputMappingManager"/> alone.
 /// </summary>
@@ -21,7 +21,7 @@ public sealed class PlayerInputMappings
     // The facade of each player, which knows whether that player may read input now. Null: nobody closes it.
     private readonly PlayerInput[] _facades = new PlayerInput[PlayerCount];
 
-    // Seconds of real time since the start, for the times of the input sequences (ADR-0420).
+    // Seconds of real time since the start, for the times of the input sequences (ADR-0475).
     private double _now;
 
     internal PlayerInputMappings(InputMappingManager shared)

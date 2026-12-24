@@ -4,7 +4,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Physics;
 
-/// <summary>ADR-0418: the movement mode and the flying settings of <see cref="CharacterControllerComponent"/>, and their loading.</summary>
+/// <summary>ADR-0473: the movement mode and the flying settings of <see cref="CharacterControllerComponent"/>, and their loading.</summary>
 public sealed class CharacterFlyingSettingsTests
 {
     [Fact]

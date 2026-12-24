@@ -16,7 +16,7 @@ public class Plugin : IPluginWithContext
     {
         Logs.WriteInfo($"[RPGDemo] Launch arguments ({context.LaunchArguments.Count}): {string.Join(" ", context.LaunchArguments)}");
 
-        // ADR-0428: declared once here, for the launcher, the editor and every Play session.
-        context.TypedDataSchemas.Register<CharacterSettings>(CharacterSettings.Schema, CharacterSettings.Version);
+        // ADR-0406: declared once here, for the launcher, the editor and every Play session.
+        context.Assets.RegisterTypedDataSchema<CharacterSettings>(CharacterSettings.Schema, CharacterSettings.Version);
     }
 }

@@ -17,7 +17,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Editor.Inspector;
 
 /// <summary>
-/// The group camera (ADR-0413) in the editor: its Inspector, what the editor writes and the framing in the edited world. The
+/// The group camera (ADR-0469) in the editor: its Inspector, what the editor writes and the framing in the edited world. The
 /// editor history is global state, hence the serialized collection.
 /// </summary>
 [Collection(ProjectEnvironmentCollection.Name)]

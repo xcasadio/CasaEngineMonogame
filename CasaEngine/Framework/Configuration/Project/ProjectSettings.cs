@@ -50,6 +50,21 @@ public class ProjectSettings
     public string GameplayCsprojName { get; set; } = string.Empty;
 
     /// <summary>
+    /// Optional full name of the game instance class of the project, in one of its gameplay assemblies: the object that
+    /// lives from the start of the game to its end, across worlds. Empty: no such object. Written only when set.
+    /// </summary>
+    [Category("Gameplay")]
+    public string GameInstanceClass { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The plugins of the project, in the order of the project file (ADR-0406). Empty: the project only has
+    /// <see cref="GameplayDllName"/>, or no code. Written only when not empty.
+    /// </summary>
+    [Category("Gameplay")]
+    [Browsable(false)]
+    public List<CasaEngine.Engine.Plugins.ProjectPluginReference> Plugins { get; } = new();
+
+    /// <summary>
     /// Optional id or name of a <c>.uiscreen</c> asset whose markup replaces the engine's built-in dialogue box
     /// (<see cref="CasaEngine.Framework.Dialogue.UI.DialogueScreen"/>). Empty: the built-in markup. When the asset
     /// cannot be loaded, or does not declare the elements the dialogue screen drives, the screen logs a warning and
@@ -68,7 +83,7 @@ public class ProjectSettings
     public string UIInputMapping { get; set; } = string.Empty;
 
     /// <summary>
-    /// Optional id or name of the <c>.buttonsMapping</c> asset that holds the gameplay actions (ADR-0408). The engine gives a
+    /// Optional id or name of the <c>.buttonsMapping</c> asset that holds the gameplay actions (ADR-0464). The engine gives a
     /// copy to each player, read on the gamepad of that player. Empty: the actions are the ones code adds to the shared list.
     /// No user interface, edited directly in the project file.
     /// </summary>
@@ -76,7 +91,7 @@ public class ProjectSettings
     public string PlayerInputMapping { get; set; } = string.Empty;
 
     /// <summary>
-    /// The gamepads that drive the UI (ADR-0404). Null (absent from the project file): the first one. Set, every UI action of
+    /// The gamepads that drive the UI (ADR-0460). Null (absent from the project file): the first one. Set, every UI action of
     /// <see cref="UIInputMapping"/>, which it needs, is read on each of them, whatever gamepad the action names. No user
     /// interface, edited directly in the project file.
     /// </summary>
@@ -84,7 +99,7 @@ public class ProjectSettings
     public UIGamePadSelection UIGamePads { get; set; }
 
     /// <summary>
-    /// Optional id or name of the <c>.userSettings</c> asset that declares the settings of the player (ADR-0406). Empty: the
+    /// Optional id or name of the <c>.userSettings</c> asset that declares the settings of the player (ADR-0462). Empty: the
     /// game has none, and no settings file is read. No user interface, edited directly in the project file.
     /// </summary>
     [Category("Gameplay")]

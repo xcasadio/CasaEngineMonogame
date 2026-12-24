@@ -64,7 +64,7 @@ Aucune.
 - **Editor** : `docs/editor/cutscene-editor.md`.
 - **Architecture** : `docs/architecture/cutscenes.md`.
 - **Tutorials** : aucun.
-- **ADR** : ADR-0423 (numéro provisoire réservé par le coordinateur), statut `Proposed`.
+- **ADR** : ADR-0477 (numéro provisoire réservé par le coordinateur), statut `Proposed`.
 - **Screenshots** : aucune.
 - **Examples** : `Projects/OrientedSpriteSample` et son README.
 - **Documentation validation** : contrôle ciblé des liens et des index ; ligne S22 de `docs/documentation-coverage.md`.

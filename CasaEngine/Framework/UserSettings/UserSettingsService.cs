@@ -6,7 +6,7 @@ using Microsoft.Xna.Framework.Input;
 namespace CasaEngine.Framework.UserSettings;
 
 /// <summary>
-/// The active values of the settings the project declares (ADR-0406), reached through <c>GameSettings.UserSettings</c>.
+/// The active values of the settings the project declares (ADR-0462), reached through <c>GameSettings.UserSettings</c>.
 /// A change acts at once, and is written to the file of the player only by <see cref="Save"/>. An unknown name or a refused
 /// value is a mistake of the caller and throws; a problem with the file never does.
 /// Game thread only. Reading a value allocates nothing.
@@ -78,7 +78,7 @@ public sealed class UserSettingsService
     /// <exception cref="ArgumentException">No setting has this name, or it is not a boolean.</exception>
     public void SetBoolean(string name, bool value) => Change(IndexOfBoolean(name), value ? 1 : 0);
 
-    /// <summary>The gamepad button an action has now, in a setting that holds input bindings (ADR-0408).</summary>
+    /// <summary>The gamepad button an action has now, in a setting that holds input bindings (ADR-0464).</summary>
     /// <exception cref="ArgumentException">No setting has this name, it holds no input bindings, or it does not declare the action.</exception>
     public Buttons GetButton(string name, string action)
     {
@@ -87,7 +87,7 @@ public sealed class UserSettingsService
     }
 
     /// <summary>
-    /// Exchanges the gamepad buttons of two actions of a player, at once (ADR-0408). A button still held counts for its new
+    /// Exchanges the gamepad buttons of two actions of a player, at once (ADR-0464). A button still held counts for its new
     /// action only once it was released. The asset does not change, and nothing is written to disk.
     /// </summary>
     /// <exception cref="ArgumentException">No setting has this name, it holds no input bindings, or it does not declare an action.</exception>

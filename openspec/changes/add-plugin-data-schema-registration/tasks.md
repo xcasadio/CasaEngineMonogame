@@ -12,7 +12,7 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
   - `LaunchArgumentsTests` reste vert sans modification.
   - Documentation dans le même commit : ADR et son index, `docs/engine/asset-handles-and-bitmap-fonts.md`, `launch-arguments.md`, `application-and-game-loop.md`, `docs/architecture/assets.md`, lignes S01 et S09 du suivi de couverture. `bash Tools/check-docs.sh --strict` passe.
   - Les deux builds passent. Commit : `feat(plugins): let the gameplay plugin declare its data schemas`.
-  - Fait le 2026-12-23 : ADR-0428 (numéro provisoire). Lignes S01 et S09 du suivi de couverture relues et restées exactes, donc non modifiées. `check-docs.sh` est trop lent ici : contrôle ciblé des liens, ancres et index des fichiers touchés.
+  - Fait le 2026-12-23 : ADR-0481 (numéro provisoire). Lignes S01 et S09 du suivi de couverture relues et restées exactes, donc non modifiées. `check-docs.sh` est trop lent ici : contrôle ciblé des liens, ancres et index des fichiers touchés.
 
 ## 2. Rechargement dans l'éditeur
 
@@ -29,7 +29,7 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
     | D5 et D6 | oui | libérée | retenue, puis libérée à la première lecture faite au moins 1,5 s plus tard |
 
     Dans un programme isolé, avec les options par défaut (sans D6), elle reste retenue même après cette lecture. La cause restante est probablement un cache interne de `System.Text.Json` (`ReflectionEmitCachingMemberAccessor`), qui semble ne retirer ses vieilles entrées que lors d'un accès suivant.
-  - Décision de l'auteur, le 2026-12-23 (« OK DLL ») : la libération différée est acceptée, au plus tard à la lecture suivante d'un document. Écrite dans la spec, D6 et l'ADR-0428. Vider ce cache tout de suite demanderait d'appeler du code interne de .NET par réflexion, ce qui est écarté.
+  - Décision de l'auteur, le 2026-12-23 (« OK DLL ») : la libération différée est acceptée, au plus tard à la lecture suivante d'un document. Écrite dans la spec, D6 et l'ADR-0481. Vider ce cache tout de suite demanderait d'appeler du code interne de .NET par réflexion, ce qui est écarté.
   - Sans session de Play, cinq rechargements de suite avec une lecture à chaque fois laissent 0 ancienne version s'ils sont espacés d'au moins 1,5 s, et 1 au plus sans pause.
 - [x] ✅ 2.2 Passer le contexte d'exécution au rechargement des scripts (D4) et montrer la déclaration, en commentaire, dans le plugin généré.
   - Tests : rechargement par le chargeur de l'éditeur avec le registre du projet, trois sessions de Play de suite avec un document chargé à chaque fois, tests existants du projet généré.

@@ -6,7 +6,7 @@ namespace CasaEngine.Framework.Cutscenes;
 /// Starts changing the colour of a named entity's sprite linearly to a target over a duration, then lets the
 /// sequence go on in the same update: the tint advances with the elapsed game time, in the entity's update. The
 /// sprite is the root StaticSpriteComponent of the entity, or else its animated sprite: its root AnimatedSpriteComponent, or the
-/// first one among its components (ADR-0423). Replaces a tint in progress.
+/// first one among its components (ADR-0477). Replaces a tint in progress.
 /// </summary>
 public sealed class TintSpriteCutsceneActionData : CutsceneActionData
 {

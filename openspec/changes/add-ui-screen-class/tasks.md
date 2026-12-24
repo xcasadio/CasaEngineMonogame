@@ -13,7 +13,7 @@ Toute décision suit cette règle : le jeu et les features s'implémentent comme
 ## 1. Runtime
 
 - [x] ✅ 1.1 Lire et écrire `screen_class_name`, et créer l'écran avec sa classe par les quatre chemins d'ouverture. Écrire l'ADR. Validation : contrôles ; tests d'aller-retour, d'un fichier sans le champ, des deux erreurs, de la réservation rendue, et de chaque chemin avec une DLL compilée par `ScriptAssemblyCompiler`. Commit : `feat(ui): let a data-driven screen name its game class`.
-  - **Fait le 2026-12-23.** `DataDrivenScreen.Create` ; ADR-0426, numéro provisoire donné par le coordinateur, statut Proposed. Les quatre chemins passent par `GameManager.CreateDataDrivenScreen` : lu dans le code ; les tests appellent la création elle-même, sans partie lancée.
+  - **Fait le 2026-12-23.** `DataDrivenScreen.Create` ; ADR-0480, numéro provisoire donné par le coordinateur, statut Proposed. Les quatre chemins passent par `GameManager.CreateDataDrivenScreen` : lu dans le code ; les tests appellent la création elle-même, sans partie lancée.
 - [x] ✅ 1.2 Ajouter les membres de la décision 4. Validation : contrôles ; un test par scénario de la spec ; un test où la classe étend `Update`, lit `Game` pour deux joueurs et change deux contrôles dans la même image ; tests d'écrans existants inchangés et verts. Commit : `feat(ui): give a screen class its parameters, commands and animations`.
   - **Fait le 2026-12-23.** `OnLoaded`, `OnCommand`, `GetParameter`, `SetDefaultFocus`, `TryRunCommand`, `PlayAnimation`, `StopAnimation` et `Game`. Vérifié par la session : les deux solutions construites, 0 erreur ; tests ciblés des écrans, scripts et cutscenes réussis. Non vu dans un jeu lancé.
 

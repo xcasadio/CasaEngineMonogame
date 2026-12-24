@@ -438,6 +438,210 @@
       "name": "MeshUvTracks",
       "file_name": "Effects\\MeshUvTracks.vfx",
       "asset_type": "vfx"
+    },
+    {
+      "id": "4b1d89b9-f3b8-58d9-9198-a91ba2c7b6a2",
+      "name": "effect-elements-sky-image",
+      "file_name": "Textures\\EffectElements\\sky.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "aa63f40c-6aa1-5b8d-847e-169b740ef4ca",
+      "name": "effect-elements-sky",
+      "file_name": "Textures\\EffectElements\\sky.texture",
+      "asset_type": "texture"
+    },
+    {
+      "id": "46163427-8d74-5141-aef4-78396c2d7988",
+      "name": "effect-elements-sky-dome",
+      "file_name": "Models\\EffectElements\\sky-dome.staticModel",
+      "asset_type": "staticmodel"
+    },
+    {
+      "id": "cba23822-0875-5ce8-8f33-b8d2db5b6552",
+      "name": "effect-elements-tunnel-image",
+      "file_name": "Textures\\EffectElements\\tunnel.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "574d415e-3c9f-5a8c-bd9b-e66b7b81b548",
+      "name": "effect-elements-tunnel",
+      "file_name": "Textures\\EffectElements\\tunnel.texture",
+      "asset_type": "texture"
+    },
+    {
+      "id": "fc41af30-a416-59a3-ad6b-4c324cdcf3e4",
+      "name": "effect-elements-tunnel",
+      "file_name": "Models\\EffectElements\\tunnel.staticModel",
+      "asset_type": "staticmodel"
+    },
+    {
+      "id": "10d60e51-4bc1-5e6a-9786-7bd80f5a0476",
+      "name": "BackgroundSky",
+      "file_name": "Effects\\BackgroundSky.vfx",
+      "asset_type": "vfx"
+    },
+    {
+      "id": "19447e88-5f92-5ca4-82fa-42074014bd91",
+      "name": "effect-elements-flow-image",
+      "file_name": "Textures\\EffectElements\\flow.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "37576c1d-cd09-5cfa-b281-216519b3ed99",
+      "name": "effect-elements-flow",
+      "file_name": "Textures\\EffectElements\\flow.texture",
+      "asset_type": "texture"
+    },
+    {
+      "id": "c8c92f39-006d-5fef-af14-59a4309bfe4f",
+      "name": "effect-elements-flow-panel",
+      "file_name": "Models\\EffectElements\\flow-panel.staticModel",
+      "asset_type": "staticmodel"
+    },
+    {
+      "id": "4b77fa67-7b0c-5b67-bfd7-2f3a816323d5",
+      "name": "TextureFlow",
+      "file_name": "Effects\\TextureFlow.vfx",
+      "asset_type": "vfx"
+    },
+    {
+      "id": "6b2c2ff7-033a-533a-8184-f8de454e31c4",
+      "name": "effect-elements-shape-image",
+      "file_name": "Textures\\EffectElements\\shape.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "3d274df1-ba0a-5baa-bcfe-703510f3582d",
+      "name": "effect-elements-shape",
+      "file_name": "Textures\\EffectElements\\shape.texture",
+      "asset_type": "texture"
+    },
+    {
+      "id": "780ea556-b8e9-5b01-a75e-4338e74a0628",
+      "name": "effect-elements-changing-shape",
+      "file_name": "Models\\EffectElements\\changing-shape.staticModel",
+      "asset_type": "staticmodel"
+    },
+    {
+      "id": "d5f57544-74b7-581b-a1d8-21232c1b8395",
+      "name": "effect-elements-grid-image",
+      "file_name": "Textures\\EffectElements\\grid.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "7079acf3-4285-5dc4-92d2-e31300a99b67",
+      "name": "effect-elements-grid",
+      "file_name": "Textures\\EffectElements\\grid.texture",
+      "asset_type": "texture"
+    },
+    {
+      "id": "c9eabaa9-714d-5986-b69e-23097e73dcf3",
+      "name": "effect-elements-waving-grid",
+      "file_name": "Models\\EffectElements\\waving-grid.staticModel",
+      "asset_type": "staticmodel"
+    },
+    {
+      "id": "18d91128-0185-54b0-a073-432aeb0a9c58",
+      "name": "effect-elements-white-image",
+      "file_name": "Textures\\EffectElements\\white.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "077dd02d-cf05-5b04-91f1-ce593868bd3d",
+      "name": "effect-elements-white",
+      "file_name": "Textures\\EffectElements\\white.texture",
+      "asset_type": "texture"
+    },
+    {
+      "id": "018243de-1579-5921-932f-9a67c2172119",
+      "name": "effect-elements-bursting-crystal",
+      "file_name": "Models\\EffectElements\\bursting-crystal.staticModel",
+      "asset_type": "staticmodel"
+    },
+    {
+      "id": "6fed81b2-f9df-527d-b5e5-6c02483f84b4",
+      "name": "MorphShapes",
+      "file_name": "Effects\\MorphShapes.vfx",
+      "asset_type": "vfx"
+    },
+    {
+      "id": "b00f132f-64cd-51e2-b205-69d511a2d0d0",
+      "name": "effect-elements-halo-image",
+      "file_name": "Textures\\EffectElements\\halo.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "8b507d5d-a83c-58a9-9b20-3e970cd5f2a2",
+      "name": "effect-elements-halo",
+      "file_name": "Textures\\EffectElements\\halo.texture",
+      "asset_type": "texture"
+    },
+    {
+      "id": "1dc89043-66ea-578c-a1d9-a6f5bfe78645",
+      "name": "effect-elements-halo",
+      "file_name": "Models\\EffectElements\\halo.staticModel",
+      "asset_type": "staticmodel"
+    },
+    {
+      "id": "ccf01eee-1cba-5424-8eeb-1b0ff0010aa0",
+      "name": "effect-elements-veil-image",
+      "file_name": "Textures\\EffectElements\\veil.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "d19929df-1712-5705-8fa1-834914fab931",
+      "name": "effect-elements-veil",
+      "file_name": "Textures\\EffectElements\\veil.texture",
+      "asset_type": "texture"
+    },
+    {
+      "id": "55fab546-328b-5c30-b9b1-55730ffc58bc",
+      "name": "effect-elements-veil",
+      "file_name": "Models\\EffectElements\\veil.staticModel",
+      "asset_type": "staticmodel"
+    },
+    {
+      "id": "ac254980-62da-577c-ad2a-1f9339b088d0",
+      "name": "CameraFrameSparks",
+      "file_name": "Particles\\CameraFrameSparks.particle",
+      "asset_type": "particle"
+    },
+    {
+      "id": "a4c19299-d899-508a-888d-3ce9cecafb62",
+      "name": "CameraFrame",
+      "file_name": "Effects\\CameraFrame.vfx",
+      "asset_type": "vfx"
+    },
+    {
+      "id": "0e038367-b0ea-5b56-b368-310dbac2f9c3",
+      "name": "effect-elements-dart-image",
+      "file_name": "Textures\\EffectElements\\dart.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "ac1057fa-b81c-54ac-a077-9892f29d7579",
+      "name": "effect-elements-dart",
+      "file_name": "Textures\\EffectElements\\dart.texture",
+      "asset_type": "texture"
+    },
+    {
+      "id": "54bb06a8-c24a-5487-a090-256c24da1df1",
+      "name": "effect-elements-dart",
+      "file_name": "Models\\EffectElements\\dart.staticModel",
+      "asset_type": "staticmodel"
+    },
+    {
+      "id": "6ac920d7-3e77-53fe-83c9-d544a4709605",
+      "name": "AnchorPathComet",
+      "file_name": "Particles\\AnchorPathComet.particle",
+      "asset_type": "particle"
+    },
+    {
+      "id": "6149df19-22ee-56ca-89ed-bad813b743ed",
+      "name": "AnchorPath",
+      "file_name": "Effects\\AnchorPath.vfx",
+      "asset_type": "vfx"
     }
   ]
 }

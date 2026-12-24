@@ -38,6 +38,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
     /// <summary>What a new emitter and a new burst hold: the value a row goes back to when it is reset.</summary>
     private static readonly ParticleEmitterDefinition Defaults = new();
     private static readonly ParticleBurst DefaultBurst = new();
+    private static readonly ParticleForce DefaultForce = new();
 
     private readonly MGWindow _window;
     private readonly ParticlePreviewViewport _particlePreview;
@@ -58,6 +59,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
 
     private ParticleEffectAsset _particleAsset;
     private string _loadedRelativePath;
+    private Guid _loadedCatalogId;
     private string _historyContextId;
     private string _savedSnapshot;
     private bool _isDirty;
@@ -221,6 +223,9 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
                 EnablePreviewSelection = true,
                 EnablePreviewGizmo = false,
                 PreviewSubject = () => _particlePreview.PreviewEntity,
+                PreviewParticleForce = () => SelectedForce is { } force && _particlePreview.PreviewEntity?.RootComponent is { } root
+                    ? (force, root.WorldMatrixWithScale)
+                    : null,
             };
 
             var documentRoot = new MGDockPanel(_window);
@@ -228,6 +233,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             documentRoot.TryAddChild(_viewportPanel.CreateContent(), Dock.Top);
             _viewportPanel.SetWorldOverride(_particlePreview.GetOrCreatePreviewWorld());
             _viewportPanel.SetEnvironmentOverride(_particlePreview.EnvironmentOverride);
+            _particlePreview.Background.Changed += () => _viewportPanel.SetEnvironmentOverride(_particlePreview.EnvironmentOverride);
             FrameParticlePreview();
             _documentContent = documentRoot;
             return _documentContent;
@@ -278,6 +284,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         BuildSelectionProjection();
         Selection.Publish();
         _loadedRelativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
+        _loadedCatalogId = OpenAssetFile.CatalogIdOf(_loadedRelativePath);
         _savedSnapshot = SerializeParticleAsset(particleAsset);
         _particlePreview?.LoadAsset(particleAsset, fullPath);
         // A reloaded effect may have other emitters, so the view frames it again, as when the tab opens.
@@ -345,6 +352,12 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         {
             SetStatus($"Already saved {_loadedRelativePath}");
             return true;
+        }
+
+        if (!OpenAssetFile.TryFollow(_loadedCatalogId, ref _loadedRelativePath, out errorMessage))
+        {
+            SetStatus(errorMessage);
+            return false;
         }
 
         try
@@ -598,12 +611,14 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
     private static readonly (string Id, string Label) ShapeGroup = ("shape", "Shape");
     private static readonly (string Id, string Label) InitializationGroup = ("initialization", "Initialization");
     private static readonly (string Id, string Label) SimulationGroup = ("simulation", "Simulation");
+    private static readonly (string Id, string Label) ForcesGroup = ("forces", "Forces");
     private static readonly (string Id, string Label) CollisionGroup = ("collision", "Collision");
     private static readonly (string Id, string Label) SubEmittersGroup = ("subemitters", "Sub Emitters");
     private static readonly (string Id, string Label) RenderingGroup = ("rendering", "Rendering");
+    private static readonly (string Id, string Label) TrailGroup = ("trail", "Trail");
     private static readonly (string Id, string Label) CurvesGroup = (CurvesId, "Curves");
     private static readonly (string Id, string Label)[] EmitterGroups =
-        [EmissionGroup, ShapeGroup, InitializationGroup, SimulationGroup, CollisionGroup, SubEmittersGroup, RenderingGroup, CurvesGroup];
+        [EmissionGroup, ShapeGroup, InitializationGroup, SimulationGroup, ForcesGroup, CollisionGroup, SubEmittersGroup, RenderingGroup, TrailGroup, CurvesGroup];
 
     private static string EmitterTitle(ParticleEmitterDefinition emitter, int index) =>
         string.IsNullOrWhiteSpace(emitter.Name) ? $"{index + 1}. Emitter {index + 1}" : $"{index + 1}. {emitter.Name}";
@@ -623,11 +638,29 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             }
 
             AddKeyPaths(path + BurstPath, "burst", emitter.Emission.Bursts.Count);
+            for (int force = 0; force < emitter.Simulation.Forces.Count; force++)
+            {
+                string forcePath = GetForcePath(index, force);
+                Selection.Add(forcePath);
+                AddKeyPaths(forcePath + "/" + ForceCurveId, "key", emitter.Simulation.Forces[force].OverLifetime?.Keys.Count ?? 0);
+            }
+
+            if (emitter.Trail is { } trail)
+            {
+                AddKeyPaths(path + "/" + TrailGroup.Id + "/" + TrailWidthCurveId, "key", trail.WidthOverTrail?.Keys.Count ?? 0);
+                AddGradientPaths(path + "/" + TrailGroup.Id + "/" + TrailGradientId, trail.ColorOverTrail);
+            }
+
             string curvesPath = path + "/" + CurvesId;
             AddKeyPaths(curvesPath + "/flipbookcurve", "key", emitter.Renderer.Flipbook.FrameOverLifetime?.Keys.Count ?? 0);
             AddKeyPaths(curvesPath + "/sizecurve", "key", emitter.Simulation.SizeOverLifetime?.Keys.Count ?? 0);
             AddKeyPaths(curvesPath + "/alphacurve", "key", emitter.Simulation.AlphaOverLifetime?.Keys.Count ?? 0);
             AddKeyPaths(curvesPath + "/velocitycurve", "key", emitter.Simulation.VelocityOverLifetime?.Keys.Count ?? 0);
+            if (emitter.Renderer.RenderMode == ParticleRenderMode.Mesh)
+            {
+                AddKeyPaths(curvesPath + "/" + MeshAngularVelocityCurveId, "key", emitter.Simulation.MeshAngularVelocityOverLifetime?.Keys.Count ?? 0);
+            }
+
             AddGradientPaths(curvesPath + "/startgradient", emitter.Initial.StartColor);
             AddGradientPaths(curvesPath + "/colorlifetime", emitter.Simulation.ColorOverLifetime);
         }
@@ -689,6 +722,17 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         initialization.Property("velocityaddmax", CreateVector3("Velocity Add Max", () => emitter.Initial.VelocityAdd.Max, value => emitter.Initial.VelocityAdd = new Vector3Range(emitter.Initial.VelocityAdd.Min, value), Defaults.Initial.VelocityAdd.Max, -100000f, 100000f, 0.1d), "Velocity Add Max");
         BuildGrid(initialization, "meshyaw", "Mesh Yaw (degrees)", "Off: no additional yaw about simulation Y.",
             () => emitter.Initial.MeshYawDegrees, value => emitter.Initial.MeshYawDegrees = value);
+        bool isMesh = emitter.Renderer.RenderMode == ParticleRenderMode.Mesh;
+        if (isMesh)
+        {
+            AddVector3RangeRows(initialization, "meshrotation", "Mesh Rotation", "degrees", 3600f, 1d,
+                "The X, Y and Z angles each particle draws at birth, on top of its yaw.",
+                () => emitter.Initial.MeshRotationDegrees, value => emitter.Initial.MeshRotationDegrees = value);
+            AddVector3RangeRows(initialization, "meshangularvelocity", "Mesh Angular Velocity", "degrees/s", 100000f, 5d,
+                "The direction of the drawn vector is the axis the model turns around, its length the speed.",
+                () => emitter.Initial.MeshAngularVelocity, value => emitter.Initial.MeshAngularVelocity = value);
+        }
+
         BuildGrid(initialization, "velocityxgrid", "Velocity X Grid (m/s)", "Off: use the continuous X range above.",
             () => emitter.Initial.VelocityAddXGrid, value => emitter.Initial.VelocityAddXGrid = value);
         BuildGrid(initialization, "velocityygrid", "Velocity Y Grid (m/s)", "Off: use the continuous Y range above.",
@@ -716,7 +760,13 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         simulation.Property("space", CreateProperty("Simulation Space", () => emitter.Simulation.SimulationSpace,
             value => emitter.Simulation.SimulationSpace = value, Defaults.Simulation.SimulationSpace, refreshInspector: true),
             "Simulation Space", "World is required for ground collision and for sub-emitter targets.");
+        if (isMesh)
+        {
+            simulation.Property("meshangulardamping", CreateFloat("Mesh Angular Damping", () => emitter.Simulation.MeshAngularDamping, 0f, 100000f, 0.1f,
+                value => emitter.Simulation.MeshAngularDamping = value, 0f), "Mesh Angular Damping", "Per second. Zero keeps the angular velocity.");
+        }
 
+        BuildForces(group.Group(ForcesGroup.Id, ForcesGroup.Label), emitter, emitterIndex);
         BuildCollision(group.Group(CollisionGroup.Id, CollisionGroup.Label), emitter);
         BuildSubEmitters(group.Group(SubEmittersGroup.Id, SubEmittersGroup.Label), emitter);
 
@@ -727,17 +777,42 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             if (value != ParticleRenderMode.Mesh)
             {
                 emitter.Renderer.ModelAssetId = Guid.Empty;
+                emitter.ClearMeshRotation();
             }
             else
             {
                 emitter.Renderer.BillboardPivot = Vector2.Zero;
             }
-        }, Defaults.Renderer.RenderMode), "Render Mode",
-            "Mesh needs a static model and read-only depth with Alpha or Additive blending. Quad textures, flipbook and mirroring must be off.");
+
+            if (value != ParticleRenderMode.StretchedBillboard)
+            {
+                emitter.Renderer.ClearStretch();
+            }
+        }, Defaults.Renderer.RenderMode, refreshInspector: true), "Render Mode",
+            "Mesh needs a static model and read-only depth with Alpha, Additive or Subtractive blending. Quad textures, flipbook and mirroring must be off. "
+            + "StretchedBillboard draws each quad along the motion of its particle.");
         rendering.Property("model", CreateProperty("Static Model", () => emitter.Renderer.ModelAssetId,
             value => emitter.Renderer.ModelAssetId = value, Guid.Empty).WithEditorKey(ModelEditorKey)
             .WithIsEnabled(() => emitter.Renderer.RenderMode == ParticleRenderMode.Mesh), "Static Model",
             "Mesh mode only. Textures come from the catalogued model.");
+        if (isMesh)
+        {
+            rendering.Property("meshalignment", CreateProperty("Mesh Alignment", () => emitter.Renderer.MeshAlignment,
+                value => emitter.Renderer.MeshAlignment = value, ParticleMeshAlignment.Emitter), "Mesh Alignment",
+                "Emitter keeps the axes of the emitter. Velocity points the front of the model (-Z) along its motion. CameraPlane turns the model with each view.");
+        }
+        if (emitter.Renderer.RenderMode == ParticleRenderMode.StretchedBillboard)
+        {
+            rendering.Property("lengthscale", CreateFloat("Length Scale", () => emitter.Renderer.LengthScale, 0f, 100000f, 0.1f,
+                value => emitter.Renderer.LengthScale = value, Defaults.Renderer.LengthScale), "Length Scale", "The length of the quad, in multiples of the size Y of the particle.");
+            rendering.Property("speedscale", CreateFloat("Speed Scale", () => emitter.Renderer.SpeedScale, 0f, 100000f, 0.01f,
+                value => emitter.Renderer.SpeedScale = value, Defaults.Renderer.SpeedScale), "Speed Scale (s)", "Seconds of motion added to the length: 0.05 adds 0.5 m at 10 m/s.");
+            rendering.Property("stretchfrontcolor", CreateProperty("Stretch Front Color", () => emitter.Renderer.StretchFrontColor,
+                value => emitter.Renderer.StretchFrontColor = value, Defaults.Renderer.StretchFrontColor), "Front Color", "Multiplies the color of the particle at the front of the quad.");
+            rendering.Property("stretchbackcolor", CreateProperty("Stretch Back Color", () => emitter.Renderer.StretchBackColor,
+                value => emitter.Renderer.StretchBackColor = value, Defaults.Renderer.StretchBackColor), "Back Color", "Multiplies the color of the particle at the back of the quad.");
+        }
+
         rendering.Property(
             "texture",
             CreateProperty("Texture", () => emitter.Renderer.TextureAssetId, value => emitter.Renderer.TextureAssetId = value, Guid.Empty)
@@ -773,12 +848,20 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             "Billboard Pivot (size fractions)", "Anchored point from the center: +X right, +Y up; (0, -0.5) anchors the bottom edge. Follows the flipped image.");
         rendering.Property("flipbookfps", CreateFloat("Flipbook FPS", () => emitter.Renderer.Flipbook.FramesPerSecond, 0f, 240f, 1f, value => emitter.Renderer.Flipbook.FramesPerSecond = value, Defaults.Renderer.Flipbook.FramesPerSecond), "Flipbook FPS");
 
+        BuildTrail(group.Group(TrailGroup.Id, TrailGroup.Label), emitter, path + "/" + TrailGroup.Id);
+
         var curves = group.Group(CurvesGroup.Id, CurvesGroup.Label);
         AddCurveRow(curves, curvesPath, "flipbookcurve", "Flipbook Curve", emitter.Renderer.Flipbook.FrameOverLifetime, value => emitter.Renderer.Flipbook.FrameOverLifetime = value);
-        AddGradientRow(curves, curvesPath, "startgradient", "Start Gradient", emitter.Initial.StartColor, value => emitter.Initial.StartColor = value);
+        AddGradientRow(curves, curvesPath, "startgradient", "Start Gradient", emitter.Initial.StartColor, value => emitter.Initial.StartColor = value, atBirth: true);
         AddCurveRow(curves, curvesPath, "sizecurve", "Size Curve", emitter.Simulation.SizeOverLifetime, value => emitter.Simulation.SizeOverLifetime = value);
         AddCurveRow(curves, curvesPath, "alphacurve", "Alpha Curve", emitter.Simulation.AlphaOverLifetime, value => emitter.Simulation.AlphaOverLifetime = value);
         AddCurveRow(curves, curvesPath, "velocitycurve", "Velocity Curve", emitter.Simulation.VelocityOverLifetime, value => emitter.Simulation.VelocityOverLifetime = value);
+        if (isMesh)
+        {
+            AddCurveRow(curves, curvesPath, MeshAngularVelocityCurveId, "Mesh Angular Velocity Curve", emitter.Simulation.MeshAngularVelocityOverLifetime,
+                value => emitter.Simulation.MeshAngularVelocityOverLifetime = value);
+        }
+
         AddGradientRow(curves, curvesPath, "colorlifetime", "Color Lifetime", emitter.Simulation.ColorOverLifetime, value => emitter.Simulation.ColorOverLifetime = value);
     }
 
@@ -880,6 +963,165 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         }
     }
 
+    private const string ForceCurveId = "overlifetime";
+    private const string TrailWidthCurveId = "widthovertrail";
+    private const string TrailGradientId = "colorovertrail";
+    private const string MeshAngularVelocityCurveId = "meshangularvelocitycurve";
+
+    private static string GetForcePath(int emitterIndex, int forceIndex) => $"{EmitterPrefix}{emitterIndex}/{ForcesGroup.Id}/force{forceIndex}";
+
+    /// <summary>The forces of an emitter (ADR-0439), in the order the simulation applies them.</summary>
+    private void BuildForces(InspectorNodeBuilder group, ParticleEmitterDefinition emitter, int emitterIndex)
+    {
+        var forces = emitter.Simulation.Forces;
+        group.CustomRow("add", CreateButton("Add Force", () => ApplyChange(() => forces.Add(new ParticleForce()), "Add Force", refreshInspector: true)), spansRow: true);
+        for (int index = 0; index < forces.Count; index++)
+        {
+            int forceIndex = index;
+            ParticleForce force = forces[index];
+            var (unit, meaning) = DescribeStrength(force.Type);
+            var forceGroup = group.Group($"force{index}", $"{index + 1}. {force.Type}");
+            forceGroup.Property("type", CreateProperty("Force Type", () => force.Type, value => force.Type = value, DefaultForce.Type, refreshInspector: true), "Type",
+                "Attraction and Vortex accelerate; Orbit and Radial move the particle and leave its velocity alone.");
+            forceGroup.Property("center", CreateVector3("Force Center", () => force.Center, value => force.Center = value,
+                DefaultForce.Center, -float.MaxValue, float.MaxValue, 0.1d), "Center (m)", "In the axes of the emitter, which it follows in World space too.");
+            if (force.ReadsFrom)
+            {
+                forceGroup.Property("from", CreateProperty("Force From", () => force.From, value => force.From = value, DefaultForce.From, refreshInspector: true), "From",
+                    "Point: measured from the center. Axis: measured from the line through the center.");
+            }
+
+            if (!force.ReadsFrom || force.From == ParticleForceOrigin.Axis)
+            {
+                forceGroup.Property("axis", CreateAxis("Force Axis", () => force.Axis, value => force.Axis = value, DefaultForce.Axis), "Axis", "The direction of the axis through the center, in the axes of the emitter. Its length is not used.");
+            }
+
+            forceGroup.Property("strengthmin", CreateFloat("Force Strength Min", () => force.Strength.Min, -float.MaxValue, float.MaxValue, 0.1f,
+                value => force.Strength = new FloatRange(value, MathF.Max(value, force.Strength.Max)), DefaultForce.Strength.Min), $"Strength Min ({unit})", meaning);
+            forceGroup.Property("strengthmax", CreateFloat("Force Strength Max", () => force.Strength.Max, -float.MaxValue, float.MaxValue, 0.1f,
+                value => force.Strength = new FloatRange(MathF.Min(value, force.Strength.Min), value), DefaultForce.Strength.Max), $"Strength Max ({unit})",
+                "Each particle draws its own strength at birth, between Min and Max.");
+            AddCurveRow(forceGroup, GetForcePath(emitterIndex, index), ForceCurveId, "Strength Over Lifetime", force.OverLifetime, value => force.OverLifetime = value);
+
+            var move = new MGStackPanel(_window, Orientation.Horizontal) { Spacing = 4 };
+            move.TryAddChild(CreateCompactButton("Move up", () => MoveForce(emitterIndex, forceIndex, -1)));
+            move.TryAddChild(CreateCompactButton("Move down", () => MoveForce(emitterIndex, forceIndex, 1)));
+            forceGroup.CustomRow("move", move, spansRow: true);
+            forceGroup.CustomRow("remove", CreateCompactButton("Remove", () => ApplyChange(() =>
+            {
+                Selection.Remove(GetForcePath(emitterIndex, 0)[..^1], forces.Count, forceIndex);
+                forces.RemoveAt(forceIndex);
+            }, "Remove Force", refreshInspector: true)), spansRow: true);
+        }
+    }
+
+    /// <summary>The force that is selected, or that holds the selected row; the preview marks it.</summary>
+    internal ParticleForce SelectedForce
+    {
+        get
+        {
+            if (_particleAsset == null || Selection.SelectedId == Guid.Empty)
+            {
+                return null;
+            }
+
+            for (int emitterIndex = 0; emitterIndex < _particleAsset.Emitters.Count; emitterIndex++)
+            {
+                var forces = _particleAsset.Emitters[emitterIndex].Simulation.Forces;
+                for (int forceIndex = 0; forceIndex < forces.Count; forceIndex++)
+                {
+                    if (Selection.IsSelectedOrAncestor(Selection.GetId(GetForcePath(emitterIndex, forceIndex))))
+                    {
+                        return forces[forceIndex];
+                    }
+                }
+            }
+
+            return null;
+        }
+    }
+
+    private static (string Unit, string Meaning) DescribeStrength(ParticleForceType type) => type switch
+    {
+        ParticleForceType.Vortex => ("m/s²", "Around the axis. Positive: counterclockwise seen from the tip of the axis."),
+        ParticleForceType.Orbit => ("°/s", "Around the axis. Positive: counterclockwise seen from the tip of the axis."),
+        ParticleForceType.Radial => ("m/s", "Positive: away. Negative: closer, and it stops at the center."),
+        _ => ("m/s²", "Positive: closer. Negative: away."),
+    };
+
+    internal void MoveForce(int emitterIndex, int forceIndex, int delta)
+    {
+        var forces = _particleAsset.Emitters[emitterIndex].Simulation.Forces;
+        int nextIndex = forceIndex + delta;
+        if (nextIndex < 0 || nextIndex >= forces.Count)
+        {
+            return;
+        }
+
+        ApplyChange(() =>
+        {
+            ParticleForce force = forces[forceIndex];
+            forces.RemoveAt(forceIndex);
+            forces.Insert(nextIndex, force);
+            Selection.Move(GetForcePath(emitterIndex, 0)[..^1], forceIndex, nextIndex);
+        }, "Move Force", refreshInspector: true);
+    }
+
+    /// <summary>The ribbon behind each particle (ADR-0409).</summary>
+    private void BuildTrail(InspectorNodeBuilder group, ParticleEmitterDefinition emitter, string path)
+    {
+        group.Property("enabled", CreateProperty("Trail", () => emitter.Trail != null, value => emitter.Trail = value ? emitter.Trail ?? CreateTrail(emitter) : null, false, refreshInspector: true),
+            "Enabled", "Draws a ribbon behind each particle, with the blending, the layer, the queue and the sorting of the emitter.");
+        if (emitter.Trail is not { } trail)
+        {
+            return;
+        }
+
+        group.Property("lifetime", CreateFloat("Trail Lifetime", () => trail.LifetimeSeconds, 0.001f, 100000f, 0.05f,
+            value => trail.LifetimeSeconds = value, DefaultTrail.LifetimeSeconds), "Lifetime (s)", "How long the ribbon stays where its particle passed.");
+        group.Property("vertexdistance", CreateFloat("Trail Min Vertex Distance", () => trail.MinVertexDistance, 0f, 100000f, 0.01f,
+            value => trail.MinVertexDistance = value, DefaultTrail.MinVertexDistance), "Min Vertex Distance (m)", "How far the particle goes before the next point. Smaller follows a tight turn better and uses more points.");
+        group.Property("maxpoints", CreateInt("Trail Max Points", () => trail.MaxPoints, ParticleTrailModule.MinPoints, ParticleTrailModule.MaxPointsLimit,
+            value => trail.MaxPoints = value, DefaultTrail.MaxPoints), "Max Points", "At this number of points, a ribbon loses its oldest one and gets shorter: the preview says when it happens.");
+        group.Property("totalpoints", new InspectorProperty<int>(GetTotalPoints)
+                .WithErrorMessage(() => GetTotalPoints() > ParticleTrailModule.PointBudget ? TrailBudgetError : null),
+            "Total Points", $"Ribbons times Max Points, {ParticleTrailModule.PointBudget} at most. An emitter has one ribbon per possible particle, two when a ribbon outlives its particle.");
+        group.Property("width", CreateFloat("Trail Width", () => trail.Width, 0.001f, 100000f, 0.05f, value => trail.Width = value, DefaultTrail.Width), "Width (m)");
+        AddCurveRow(group, path, TrailWidthCurveId, "Width Over Trail", trail.WidthOverTrail, value => trail.WidthOverTrail = value);
+        AddGradientRow(group, path, TrailGradientId, "Color Over Trail", trail.ColorOverTrail, value => trail.ColorOverTrail = value);
+        group.Property("inheritcolor", CreateProperty("Trail Inherit Particle Color", () => trail.InheritParticleColor, value => trail.InheritParticleColor = value, true),
+            "Inherit Particle Color", "Multiplies the ribbon by the color, the alpha and the intensity of its particle.");
+        group.Property("texture", CreateProperty("Trail Texture", () => trail.TextureAssetId, value => trail.TextureAssetId = value, Guid.Empty).WithEditorKey(TextureEditorKey),
+            "Texture", "Without a texture, the ribbon is a plain color.");
+        group.Property("texturemode", CreateProperty("Trail Texture Mode", () => trail.TextureMode, value => trail.TextureMode = value, DefaultTrail.TextureMode),
+            "Texture Mode", "Stretch: once from the head to the tail. Repeat Per Segment: once between two points.");
+        group.Property("alignment", CreateProperty("Trail Alignment", () => trail.Alignment, value => trail.Alignment = value, DefaultTrail.Alignment, refreshInspector: true),
+            "Alignment", "Camera: the ribbon faces each view. Axis: its width follows an axis of the emitter.");
+        if (trail.Alignment == RibbonAlignment.Axis)
+        {
+            group.Property("widthaxis", CreateAxis("Trail Width Axis", () => trail.WidthAxis, value => trail.WidthAxis = value, DefaultTrail.WidthAxis),
+                "Width Axis", "In the axes of the emitter. Its length is not used.");
+        }
+
+        group.Property("jitter", CreateFloat("Trail Jitter", () => trail.Jitter, 0f, 100000f, 0.01f, value => trail.Jitter = value, 0f),
+            "Jitter (m)", "How far each point but the head can be moved sideways.");
+        group.Property("jitterinterval", CreateFloat("Trail Jitter Interval", () => trail.JitterIntervalSeconds, 0f, 100000f, 0.01f, value => trail.JitterIntervalSeconds = value, 0f),
+            "Jitter Interval (s)", "The time between two draws of the jitter. Zero draws it once.");
+        group.Property("diewithparticle", CreateProperty("Trail Dies With Particle", () => trail.DieWithParticle, value => trail.DieWithParticle = value, true),
+            "Die With Particle", "Off: the ribbon stays behind and fades over its own lifetime, and the emitter keeps two ribbons per possible particle.");
+        group.Property("drawparticle", CreateProperty("Trail Draws Particle", () => trail.DrawParticle, value => trail.DrawParticle = value, true),
+            "Draw Particle", "Off: only the ribbon is drawn.");
+
+        int GetTotalPoints() => (int)Math.Min(int.MaxValue, trail.GetRibbonCount(emitter.MaxParticles) * trail.MaxPoints);
+    }
+
+    private static readonly ParticleTrailModule DefaultTrail = new();
+    private static readonly string TrailBudgetError = $"Above the limit of {ParticleTrailModule.PointBudget}: lower Max Points or Max Particles.";
+
+    /// <summary>A new module, with fewer points than the default when the emitter has too many particles for them.</summary>
+    private static ParticleTrailModule CreateTrail(ParticleEmitterDefinition emitter)
+        => new() { MaxPoints = Math.Clamp(ParticleTrailModule.PointBudget / Math.Max(1, emitter.MaxParticles), ParticleTrailModule.MinPoints, DefaultTrail.MaxPoints) };
+
     private void BuildCollision(InspectorNodeBuilder group, ParticleEmitterDefinition emitter)
     {
         group.Property("enabled", CreateProperty("Ground Collision", () => emitter.Collision != null,
@@ -896,6 +1138,12 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             value => collision.Restitution = value, 0f), "Restitution", "Unitless. Zero absorbs the normal velocity.");
         group.Property("retention", CreateFloat("Tangential Retention", () => collision.TangentialRetention, 0f, 1f, 0.05f,
             value => collision.TangentialRetention = value, 1f), "Tangential Retention", "Unitless. One preserves tangential speed.");
+        if (emitter.Renderer.RenderMode == ParticleRenderMode.Mesh)
+        {
+            group.Property("angularretention", CreateFloat("Angular Retention", () => collision.AngularRetention, 0f, 1f, 0.05f,
+                value => collision.AngularRetention = value, 1f), "Angular Retention", "Unitless. The share of its angular velocity a mesh keeps at each contact.");
+        }
+
         group.Property("limit", CreateInt("Contact Limit", () => collision.ContactLimit, 0, int.MaxValue,
             value => collision.ContactLimit = value, 0), "Contact Limit", "Zero allows unlimited contacts. A positive limit ends the particle on that contact.");
         group.Property("overriderestspeed", CreateProperty("Override Rest Speed", () => collision.RestSpeed.HasValue,
@@ -1007,14 +1255,24 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         => emitter.EmitterId == Guid.Empty ? emitter.EmitterId = Guid.NewGuid() : emitter.EmitterId;
 
     /// <summary>A curve editor in a group of its own, across the whole row: its toolbar is wider than a value column.</summary>
+    /// <summary>The two bounds of a <see cref="Vector3Range"/>; a bound that crosses the other one brings it along, axis by axis.</summary>
+    private void AddVector3RangeRows(InspectorNodeBuilder group, string id, string label, string unit, float limit, double step, string tooltip,
+        Func<Vector3Range> read, Action<Vector3Range> write)
+    {
+        group.Property(id + "min", CreateVector3($"{label} Min", () => read().Min,
+            value => write(new Vector3Range(value, Vector3.Max(value, read().Max))), Vector3.Zero, -limit, limit, step), $"{label} Min ({unit})", tooltip);
+        group.Property(id + "max", CreateVector3($"{label} Max", () => read().Max,
+            value => write(new Vector3Range(Vector3.Min(value, read().Min), value)), Vector3.Zero, -limit, limit, step), $"{label} Max ({unit})", tooltip);
+    }
+
     private void AddCurveRow(InspectorNodeBuilder emitterGroup, string path, string name, string label, FloatCurve curve, Action<FloatCurve> set)
     {
         emitterGroup.Group(name, label).CustomRow("editor", CreateCurveEditor($"{path}/{name}", label, curve, set), spansRow: true);
     }
 
-    private void AddGradientRow(InspectorNodeBuilder emitterGroup, string path, string name, string label, ColorGradient gradient, Action<ColorGradient> set)
+    private void AddGradientRow(InspectorNodeBuilder emitterGroup, string path, string name, string label, ColorGradient gradient, Action<ColorGradient> set, bool atBirth = false)
     {
-        emitterGroup.Group(name, label).CustomRow("editor", CreateGradientEditor($"{path}/{name}", label, gradient, set), spansRow: true);
+        emitterGroup.Group(name, label).CustomRow("editor", CreateGradientEditor($"{path}/{name}", label, gradient, set, atBirth), spansRow: true);
     }
 
     /// <summary>The bursts of an emitter: Add Burst, then one group per burst (time, counts, Remove).</summary>
@@ -1090,6 +1348,28 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
                 value => write(new Vector3(Math.Clamp(value.X, minimum, maximum), Math.Clamp(value.Y, minimum, maximum), Math.Clamp(value.Z, minimum, maximum))),
                 defaultValue)
             .WithMetadata(new InspectorPropertyMetadata { Minimum = minimum, Maximum = maximum, Step = step });
+    }
+
+    /// <summary>A direction, that cannot be zero.</summary>
+    private InspectorProperty<Vector3> CreateAxis(string label, Func<Vector3> read, Action<Vector3> write, Vector3 defaultValue)
+    {
+        string error = null;
+        return new InspectorProperty<Vector3>(read, value =>
+            {
+                if (value == Vector3.Zero)
+                {
+                    error = "Axis cannot be zero.";
+                    SetStatus(error);
+                    return false;
+                }
+
+                error = null;
+                ApplyChange(() => write(value), label);
+                return true;
+            })
+            .WithDefaultValue(defaultValue)
+            .WithMetadata(new InspectorPropertyMetadata { Step = 0.1 })
+            .WithErrorMessage(() => error);
     }
 
     private InspectorEditorRegistry CreateEditorRegistry()
@@ -1336,7 +1616,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         return stack;
     }
 
-    private MGElement CreateGradientEditor(string path, string label, ColorGradient gradient, Action<ColorGradient> set)
+    private MGElement CreateGradientEditor(string path, string label, ColorGradient gradient, Action<ColorGradient> set, bool atBirth)
     {
         ColorGradient currentGradient = CloneGradient(gradient);
         string colorPrefix = path + "/color";
@@ -1368,9 +1648,14 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             Spacing = 4,
         };
         presetRow.TryAddChild(CreateCompactButton("White", () => Preset(ColorGradient.White)));
-        presetRow.TryAddChild(CreateCompactButton("Fire", () => Preset(ColorGradient.Fire())));
-        presetRow.TryAddChild(CreateCompactButton("Smoke", () => Preset(ColorGradient.Smoke())));
-        presetRow.TryAddChild(CreateCompactButton("Magic", () => Preset(ColorGradient.MagicBlue())));
+        // A start gradient is read at time 0 only: these three are transparent there and would hide every particle.
+        if (!atBirth)
+        {
+            presetRow.TryAddChild(CreateCompactButton("Fire", () => Preset(ColorGradient.Fire())));
+            presetRow.TryAddChild(CreateCompactButton("Smoke", () => Preset(ColorGradient.Smoke())));
+            presetRow.TryAddChild(CreateCompactButton("Magic", () => Preset(ColorGradient.MagicBlue())));
+        }
+
         presetRow.TryAddChild(CreateCompactButton("Spark", () => Preset(ColorGradient.Spark())));
         presetRow.TryAddChild(CreateCompactButton("Ember", () => Preset(ColorGradient.Ember())));
         presetRow.TryAddChild(CreateCompactButton("Reset", () => Preset(ColorGradient.White)));
@@ -1851,6 +2136,12 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             case "startgradient":
             case "startcolorgradient":
             case "startcolorpreset":
+                if (NormalizePropertyKey(rawValue.Trim()) is "fire" or "smoke" or "magic" or "magicblue")
+                {
+                    statusMessage = $"Gradient preset '{rawValue}' is transparent at birth and cannot be a start gradient. Use 'colorlifetime' instead.";
+                    return false;
+                }
+
                 return TryApplyGradientPreset(rawValue, path + "/startgradient", emitter.Initial.StartColor,
                     value => emitter.Initial.StartColor = value, "Start Gradient", out statusMessage);
             case "sizecurve":

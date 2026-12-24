@@ -136,7 +136,7 @@ internal static class EditorEntityJsonSerializer
         }
 
         // ADR-0087: written only when the world declares it, so a world without it keeps its file unchanged. A world that
-        // uses the whole window (ADR-0300) writes the mode, and scale_ui when it is true (ADR-0429). Every other mode, LayeredIntegerFit (ADR-0333) included, is
+        // uses the whole window (ADR-0300) writes the mode, and scale_ui when it is true (ADR-0482). Every other mode, LayeredIntegerFit (ADR-0333) included, is
         // written by its name with the size.
         if (world.UsesWindowResolution)
         {
@@ -989,7 +989,7 @@ internal static class EditorEntityJsonSerializer
         node.Add("control_mode", component.ControlMode.ToString());
     }
 
-    // ADR-0418: the flying settings are written only when they differ from their defaults, so older worlds keep their content.
+    // ADR-0473: the flying settings are written only when they differ from their defaults, so older worlds keep their content.
     private static void AddFlyingSettings(CharacterControllerSettings settings, JObject settingsNode)
     {
         var defaults = new CharacterControllerSettings();

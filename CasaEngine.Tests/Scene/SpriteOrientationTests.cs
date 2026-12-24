@@ -9,7 +9,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 
 namespace CasaEngine.Tests.Scene;
 
-/// <summary>The plane of a sprite that faces the camera of a view (ADR-0411): <see cref="SpriteOrientation"/> alone.</summary>
+/// <summary>The plane of a sprite that faces the camera of a view (ADR-0467): <see cref="SpriteOrientation"/> alone.</summary>
 public sealed class SpriteOrientationTests
 {
     private const float Tolerance = 1e-4f;

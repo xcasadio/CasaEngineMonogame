@@ -3,7 +3,7 @@ using Newtonsoft.Json.Linq;
 
 namespace CasaEngine.Framework.UI.MGUI;
 
-/// <summary>What an envelope says about the values its screen receives when it opens (ADR-0419).</summary>
+/// <summary>What an envelope says about the values its screen receives when it opens (ADR-0474).</summary>
 public sealed partial class UIScreenAsset
 {
     /// <summary>The parameters of a screen built from this envelope alone.</summary>

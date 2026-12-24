@@ -25,7 +25,7 @@ Builds : `dotnet build CasaEngine.MonoGame.sln -m:4` et `dotnet build CasaEngine
 
 - [ ] 🧪 4.1 Ajouter à `Projects/OrientedSpriteSample` une cinématique qui enchaîne deux animations d'un personnage à plusieurs directions et une teinte. Validation : test de chargement et de validation des données ; sample lancé une fois. Reste 🧪 tant que l'auteur ne l'a pas vu.
   - Sample lancé le 2026-12-23, vérifié par la session sur dix captures : le personnage lève la lanterne, prend la teinte orange puis redevient blanc. L'œil de l'auteur manque.
-- [x] ✅ 4.2 Mettre à jour les documents de la section « Documentation Impact », écrire l'ADR-0423 (`Proposed`) et son index, mettre à jour la ligne S22. Validation : contrôle ciblé des liens et des index.
+- [x] ✅ 4.2 Mettre à jour les documents de la section « Documentation Impact », écrire l'ADR-0477 (`Proposed`) et son index, mettre à jour la ligne S22. Validation : contrôle ciblé des liens et des index.
 
 ## 5. Intégration
 

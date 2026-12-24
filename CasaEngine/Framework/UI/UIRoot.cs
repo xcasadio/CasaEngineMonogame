@@ -258,7 +258,36 @@ public sealed class UIRoot : IUIViewRuntime
         }
 
         LayOutBeforeDraw(Desktop);
+        ScreenStack.HideWorldAttachments();
         Desktop.Draw();
+    }
+
+    /// <summary>
+    /// Draws the UI overlay as <see cref="Draw()"/> does, with the elements attached to the world at their place, seen by the
+    /// camera of <paramref name="frame"/> (ADR-0435). <see cref="Draw()"/> has no camera and hides them.
+    /// </summary>
+    public void Draw(in RenderFrame frame)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        PrepareDraw(Desktop, ScreenStack, in frame);
+        Desktop.Draw();
+    }
+
+    /// <summary>
+    /// What precedes the draw of a view: the layout, then the elements attached to the world, which need it. Apart from
+    /// <see cref="Draw(in RenderFrame)"/> so that a test runs it without a graphics device.
+    /// </summary>
+    /// <param name="desktop">The view's desktop.</param>
+    /// <param name="screenStack">The view's screens.</param>
+    /// <param name="frame">The camera the view is drawn with, inside the render scopes of the frame (ADR-0350).</param>
+    internal static void PrepareDraw(MGDesktop desktop, ScreenStack screenStack, in RenderFrame frame)
+    {
+        LayOutBeforeDraw(desktop);
+        screenStack.PlaceWorldAttachments(frame.ViewProjection, desktop.ValidScreenBounds);
     }
 
     // ---- Screen convenience helpers ----
@@ -294,7 +323,6 @@ public sealed class UIRoot : IUIViewRuntime
             disposableAssetProvider.Dispose();
         }
 
-        // Last: the game must not keep the desktop of a view that is gone.
         _host.Dispose();
     }
 }

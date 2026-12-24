@@ -31,7 +31,7 @@ Origine du besoin : `add-input-sequence-recognition`, §6 de `CASAENGINE_BATTLE_
 Lecture de `D:/development/repo/ce-rebinding`, commit `b2526a6a7`. Rien n'a été compilé ni lancé. Tout est **prouvé** par la lecture, sauf mention.
 
 - Une action garde `Pressed` et `PressedPreviousFrame`, sans date (`CasaEngine/Framework/Input/InputMapping.cs:12-13`, `:81-83`).
-- La clé de projet `PlayerInputMapping` donne à chacun des quatre joueurs sa copie des actions, sur sa manette (`PlayerInputMappings.cs`, `Load`). Le clavier reste partagé : une touche agit pour tous les joueurs (ADR-0408).
+- La clé de projet `PlayerInputMapping` donne à chacun des quatre joueurs sa copie des actions, sur sa manette (`PlayerInputMappings.cs`, `Load`). Le clavier reste partagé : une touche agit pour tous les joueurs (ADR-0464).
 - Après un échange, un bouton encore tenu ne compte qu'une fois relâché (`InputMapping.cs:47-49`, `:68-72`).
 - `PlayerInput` refuse la lecture si l'entrée du joueur est coupée, ou si le clavier est indisponible et qu'aucune manette n'est branchée (`PlayerInput.cs`, `FindReadableAction`).
 - `InputComponent.Update` reçoit le temps écoulé, mais ne le donne pas aux actions (`InputComponent.cs`, `Update`). Il passe après le monde : le jeu lit l'état de la mise à jour précédente (`docs/architecture/input.md`, « Update and render order »).

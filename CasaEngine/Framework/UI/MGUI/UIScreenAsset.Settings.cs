@@ -4,7 +4,7 @@ using Newtonsoft.Json.Linq;
 
 namespace CasaEngine.Framework.UI.MGUI;
 
-/// <summary>What an envelope says about the settings of the player and the states of its screen (ADR-0407).</summary>
+/// <summary>What an envelope says about the settings of the player and the states of its screen (ADR-0463).</summary>
 public sealed partial class UIScreenAsset
 {
     /// <summary>The elements of a screen built from this envelope alone that pick one option among several.</summary>

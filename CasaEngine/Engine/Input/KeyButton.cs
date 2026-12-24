@@ -60,7 +60,7 @@ public class KeyButton : ISerializable
     }
 
     /// <summary>
-    /// True when the inputs return on this update with this key or mouse button down (ADR-0430). <see cref="InputMapping"/> reads
+    /// True when the inputs return on this update with this key or mouse button down (ADR-0483). <see cref="InputMapping"/> reads
     /// the gamepads itself, with their axes.
     /// </summary>
     internal bool IsHeldAtReturn(KeyboardManager keyboardManager, MouseManager mouseManager)

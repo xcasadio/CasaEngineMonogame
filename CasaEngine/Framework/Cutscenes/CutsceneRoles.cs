@@ -78,6 +78,8 @@ public static class CutsceneRoles
             RestoreTransformCutsceneActionData restoreTransform => restoreTransform.EntityName,
             SetVisibleCutsceneActionData setVisible => setVisible.EntityName,
             FadeEntityCutsceneActionData fadeEntity => fadeEntity.EntityName,
+            AnimateTransformCutsceneActionData animateTransform => animateTransform.EntityName,
+            CameraShakeCutsceneActionData cameraShake => cameraShake.EntityName,
             CameraShotCutsceneActionData cameraShot => cameraShot.EntityName,
             PlayEffectCutsceneActionData playEffect => playEffect.EntityName,
             PlaySoundCutsceneActionData playSound => playSound.EntityName,
@@ -113,7 +115,7 @@ public static class CutsceneRoles
     }
 
     /// <summary>
-    /// The <c>relative_to</c> value of the action, an entity field that targets a role the same way (ADR-0424), or null when the
+    /// The <c>relative_to</c> value of the action, an entity field that targets a role the same way (ADR-0478), or null when the
     /// action has no such field (or when the file left it out).
     /// </summary>
     public static string GetRelativeToReference(CutsceneActionData action)

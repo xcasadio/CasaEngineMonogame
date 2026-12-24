@@ -122,7 +122,7 @@ _angle += SpinSpeed * (float)gameTime.ElapsedGameTime.TotalSeconds;
 _cube.Orientation = Quaternion.CreateFromAxisAngle(Vector3.Up, _angle);
 ```
 
-Where a component hangs in the entity matters. The root component is the one set with `RootComponent`; other components go in the entity's component list with `AddComponent`. The `Position`, `Orientation` and `Scale` of a component under a rotated or scaled parent do not give the composed values: the demo avoids the case, because its cube is a root component with no parent. See [the review](../audits/retrodoc-review-world-and-entities.md), defects D1, D2 and D3.
+Where a component hangs in the entity matters. The root component is the one set with `RootComponent`; other components go in the entity's component list with `AddComponent`. `Position` and `Orientation` of a component under a parent are its world values; the demo's cube is a root component with no parent, so they are also its local ones.
 
 ## Expected result
 

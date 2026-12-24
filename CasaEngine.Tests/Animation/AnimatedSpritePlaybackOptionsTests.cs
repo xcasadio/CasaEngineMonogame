@@ -5,7 +5,7 @@ using Xunit;
 namespace CasaEngine.Tests.Animation;
 
 /// <summary>
-/// <see cref="AnimatedSpriteComponent.PlayAnimation"/>: the loop, the speed and the start of one playback (ADR-0423). The
+/// <see cref="AnimatedSpriteComponent.PlayAnimation"/>: the loop, the speed and the start of one playback (ADR-0477). The
 /// images are at 0, 0.25, 0.5 and 0.75 s, and a last key closes the animation at 1 s.
 /// </summary>
 public class AnimatedSpritePlaybackOptionsTests

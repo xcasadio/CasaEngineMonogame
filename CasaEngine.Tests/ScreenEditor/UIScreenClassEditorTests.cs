@@ -16,7 +16,7 @@ using Xunit;
 namespace CasaEngine.Tests.ScreenEditor;
 
 /// <summary>
-/// The class a screen names (ADR-0426) seen from the editor: the preview never creates it, and a screen that closed does not
+/// The class a screen names (ADR-0480) seen from the editor: the preview never creates it, and a screen that closed does not
 /// keep the assembly of the game loaded.
 /// </summary>
 [Collection(ProjectEnvironmentCollection.Name)]

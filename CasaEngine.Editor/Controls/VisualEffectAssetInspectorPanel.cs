@@ -16,7 +16,10 @@ using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Configuration;
 using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Input;
+using CasaEngine.Framework.Rendering;
+using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Framework.Rendering.ScreenEffects;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.Inspector;
@@ -34,6 +37,16 @@ namespace CasaEngine.Editor.Controls;
 internal enum VisualEffectAnchorSource
 {
     Action,
+    Position,
+    Target,
+    Targets,
+    Camera,
+}
+
+/// <summary>Where an element with a path arrives (ADR-0411); <see cref="None"/> for an element that stays on its anchor.</summary>
+internal enum VisualEffectEndAnchorSource
+{
+    None,
     Position,
     Target,
     Targets,
@@ -111,10 +124,12 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     private MGInspector? _inspector;
     private VisualEffectPreviewViewport? _viewport;
     private WorldViewportPanel? _viewportPanel;
+    private CutsceneScreenFadeOverlay? _veilOverlay;
     private string _statusMessage = string.Empty;
 
     private VisualEffectAsset? _asset;
     private string? _loadedRelativePath;
+    private Guid _loadedCatalogId;
     private bool _isDirty;
     private bool _disposed;
     private bool _inspectorRebuildPending;
@@ -123,7 +138,14 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     private double? _previewRefreshTime;
     private int _stepsPerSecond = VisualEffectPreviewPlayback.DefaultStepsPerSecond;
     private bool _loop = true;
+    // The path drawn for the selected element: its points at even progresses, both ends included.
+    private const int PathPointCount = 33;
+
     private Guid _previewEntityAssetId = Guid.Empty;
+    private Guid _previewEndEntityAssetId = Guid.Empty;
+    private float _previewEndDistance = VisualEffectPreviewViewport.DefaultEndDistance;
+    private readonly List<Vector3> _highlightedPath = [];
+    private CasaEngine.Framework.Scene.Entities.Entity? _highlightEndStandIn;
     private string? _previewClipName;
     private bool _hasStandInForTests;
     private CasaEngine.Framework.Scene.Entities.Entity? _standInForTests;
@@ -132,6 +154,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     private bool _highlightRefreshPending;
     private float _previewClipSpeed = 1f;
     private bool _previewClipLoop;
+    private bool _previewGroupFloor = true;
     private string _shownPlaybackText = string.Empty;
     private string _previewClockText = FormatPreviewClock(VisualEffectPreviewPlayback.DefaultStepsPerSecond);
 
@@ -277,14 +300,17 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             string path = ElementPrefix + i;
             SystemOverviewCanvas.Row Row(string group, string label) => new(Selection.GetId(path + "/" + group), label);
             var tracks = Row(TracksGroup, "Tracks");
+            SystemOverviewCanvas.Row[] PathRow(IVisualEffectPathElement way) => way.EndAnchor == null ? [] : [Row(EndAnchorGroup, "End anchor")];
             SystemOverviewCanvas.Row[] rows = element switch
             {
-                VisualEffectMeshElement => [Row(AnchorGroup, "Anchor"), Row(ResourcesGroup, "Resources"), tracks],
+                VisualEffectMeshElement mesh => [Row(AnchorGroup, "Anchor"), .. PathRow(mesh), Row(ResourcesGroup, "Resources"), tracks],
                 VisualEffectParticlesElement particles =>
-                    [Row(AnchorGroup, "Anchor"), Row(ResourcesGroup, DescribeParticleReference(particles.ParticleAssetId)),
+                    [Row(AnchorGroup, "Anchor"), .. PathRow(particles), Row(ResourcesGroup, DescribeParticleReference(particles.ParticleAssetId)),
                         Row(VelocityFrameGroup, "Initial Velocity Frame"), tracks],
                 VisualEffectBoundMeshesElement => [Row(BindingGroup, "Binding"), tracks],
                 VisualEffectTrailElement => [Row(BindingGroup, "Binding"), Row(RibbonGroup, "Ribbon"), Row(AppearanceGroup, "Appearance"), tracks],
+                VisualEffectGroupTintElement => [Row(BindingGroup, "Render group"), tracks],
+                VisualEffectScreenVeilElement => [Row(AppearanceGroup, "Appearance"), tracks],
                 _ => [tracks],
             };
             string type = DescribeType(element.Type);
@@ -374,8 +400,13 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             root.TryAddChild(_previewWorldContent, Dock.Top);
             _viewportPanel.SetWorldOverride(_viewport.GetOrCreatePreviewWorld());
             _viewportPanel.SetEnvironmentOverride(_viewport.EnvironmentOverride);
+            // The veils of the effect cover the image of the preview only (ADR-0434).
+            _veilOverlay = new CutsceneScreenFadeOverlay(_viewport.Playback.ScreenEffects);
+            _viewportPanel.SetPostUiOverlay(_veilOverlay);
             _viewport.SetStandIn(_previewEntityAssetId);
+            _viewport.SetEndStandIn(_previewEndEntityAssetId, _previewEndDistance);
             _viewport.SetPreviewClip(_previewClipName, _previewClipSpeed, _previewClipLoop);
+            _viewport.ShowGroupFloor = _previewGroupFloor;
             OpenPreview();
             _inspectorRebuildPending = true;
         }
@@ -567,11 +598,12 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         var assessment = _viewport.Assessment;
         _viewport.Update((float)gameTime.ElapsedGameTime.TotalSeconds);
         // A replay spawns the stand-in again: the highlighted joints are resolved on the new one before the frame is drawn.
-        if (!ReferenceEquals(_highlightStandIn, CurrentStandIn))
+        if (!ReferenceEquals(_highlightStandIn, CurrentStandIn) || !ReferenceEquals(_highlightEndStandIn, CurrentEndStandIn))
         {
             RefreshHighlightedJoints();
         }
 
+        RefreshHighlightedPath();
         if (!ReferenceEquals(assessment, _viewport.Assessment))
         {
             UpdatePreviewProblemsText();
@@ -601,7 +633,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             RefreshInspectorRows();
         }
 
-        if (_highlightRefreshPending || !ReferenceEquals(_highlightStandIn, CurrentStandIn))
+        if (_highlightRefreshPending || !ReferenceEquals(_highlightStandIn, CurrentStandIn) || !ReferenceEquals(_highlightEndStandIn, CurrentEndStandIn))
         {
             RefreshHighlightedJoints();
         }
@@ -625,6 +657,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         // Reset empties the selection without raising SelectionChanged: the highlighted joints of the last document go.
         _highlightRefreshPending = true;
         _loadedRelativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
+        _loadedCatalogId = OpenAssetFile.CatalogIdOf(_loadedRelativePath);
         SetDirty(false);
         _history.MarkSaved();
         _viewport?.InvalidateAssessment();
@@ -660,6 +693,12 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         if (_asset == null || string.IsNullOrWhiteSpace(_loadedRelativePath))
         {
             errorMessage = "No visual effect asset is loaded.";
+            return false;
+        }
+
+        if (!OpenAssetFile.TryFollow(_loadedCatalogId, ref _loadedRelativePath, out errorMessage))
+        {
+            SetStatus(errorMessage);
             return false;
         }
 
@@ -703,6 +742,8 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         // The viewport goes first: it stops showing the preview world before the world is released.
         _viewportPanel?.Dispose();
         _viewportPanel = null;
+        _veilOverlay?.Dispose();
+        _veilOverlay = null;
         _viewport?.Dispose();
         _viewport = null;
     }
@@ -926,6 +967,8 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
 
     private const string ElementPrefix = "elements/element";
     private const string AnchorGroup = "anchor";
+    private const string EndAnchorGroup = "end_anchor";
+    private const string PathGroup = "path";
     private const string VelocityFrameGroup = "velocity_frame";
     private const string ResourcesGroup = "resources";
     private const string BindingGroup = "binding";
@@ -933,6 +976,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     private const string AppearanceGroup = "appearance";
     private const string TracksGroup = "tracks";
     private const string FlipbookGroup = "flipbook";
+    private const string MorphGroup = "morph";
 
     private static string TrackPath(int elementIndex, VisualEffectProperty property)
         => $"{ElementPrefix}{elementIndex}/{TracksGroup}/track_{VisualEffectProperties.GetName(property)}";
@@ -955,6 +999,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             if (element is VisualEffectMeshElement or VisualEffectParticlesElement)
             {
                 Selection.Add(path + "/" + AnchorGroup);
+                Selection.Add(path + "/" + EndAnchorGroup);
                 if (element is VisualEffectParticlesElement)
                 {
                     Selection.Add(path + "/" + VelocityFrameGroup);
@@ -962,7 +1007,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
 
                 Selection.Add(path + "/" + ResourcesGroup);
             }
-            else if (element is VisualEffectBoundMeshesElement)
+            else if (element is VisualEffectBoundMeshesElement or VisualEffectGroupTintElement)
             {
                 Selection.Add(path + "/" + BindingGroup);
             }
@@ -970,6 +1015,11 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             {
                 Selection.Add(path + "/" + BindingGroup);
                 Selection.Add(path + "/" + RibbonGroup);
+                Selection.Add(path + "/" + AppearanceGroup);
+            }
+
+            else if (element is VisualEffectScreenVeilElement)
+            {
                 Selection.Add(path + "/" + AppearanceGroup);
             }
 
@@ -1167,6 +1217,20 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         _viewport.SetStandIn(_previewEntityAssetId);
         OpenPreview();
         // The clips offered by Preview clip are those of the new stand-in.
+        _inspectorRebuildPending = true;
+        _highlightRefreshPending = true;
+    }
+
+    private void ApplyPreviewEnd()
+    {
+        if (_viewport == null)
+        {
+            return;
+        }
+
+        _viewport.SetEndStandIn(_previewEndEntityAssetId, _previewEndDistance);
+        RestartPreview(false);
+        // The bones offered on the end anchor are those of the new entity.
         _inspectorRebuildPending = true;
         _highlightRefreshPending = true;
     }
@@ -1473,6 +1537,8 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         add.TryAddChild(CreateButton("Add particles", () => AddElement(VisualEffectElementType.Particles), preferredWidth: null));
         add.TryAddChild(CreateButton("Add bound meshes", () => AddElement(VisualEffectElementType.BoundMeshes), preferredWidth: null));
         add.TryAddChild(CreateButton("Add trail", () => AddElement(VisualEffectElementType.Trail), preferredWidth: null));
+        add.TryAddChild(CreateButton("Add group tint", () => AddElement(VisualEffectElementType.GroupTint), preferredWidth: null));
+        add.TryAddChild(CreateButton("Add screen veil", () => AddElement(VisualEffectElementType.ScreenVeil), preferredWidth: null));
         elements.CustomRow("add", add, spansRow: true);
     }
 
@@ -1514,11 +1580,14 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         {
             case VisualEffectMeshElement:
                 BuildAnchorRows(group, index);
+                BuildPathRows(group, index);
                 BuildMeshRows(group.Group(ResourcesGroup, "Resources"), index);
                 BuildMeshFlipbookRows(group.Group(FlipbookGroup, "Flipbook"), index);
+                BuildMeshMorphRows(group.Group(MorphGroup, "Morph"), index);
                 break;
             case VisualEffectParticlesElement:
                 BuildAnchorRows(group, index);
+                BuildPathRows(group, index);
                 BuildVelocityFrameRows(group.Group(VelocityFrameGroup, "Initial Velocity Frame"), index);
                 BuildParticlesRows(group.Group(ResourcesGroup, "Resources"), index);
                 break;
@@ -1529,6 +1598,16 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                 BuildTrailBindingRows(group.Group(BindingGroup, "Binding"), index);
                 BuildTrailRibbonRows(group.Group(RibbonGroup, "Ribbon"), index);
                 BuildTrailAppearanceRows(group.Group(AppearanceGroup, "Appearance"), index);
+                break;
+            case VisualEffectGroupTintElement:
+                group.Group(BindingGroup, "Render group").Property(
+                    "group",
+                    TintedGroupProperty(index),
+                    "Group",
+                    "The name of a render group, as the Group of the Render Group components of the world writes it.");
+                break;
+            case VisualEffectScreenVeilElement:
+                BuildScreenVeilRows(group.Group(AppearanceGroup, "Appearance"), index);
                 break;
         }
 
@@ -1549,7 +1628,8 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     {
         group.Property(
             "model",
-            ElementProperty<VisualEffectMeshElement, Guid>(index, "Mesh model", e => e.ModelAssetId, (e, value) => e.ModelAssetId = value, Guid.Empty)
+            // The rows are built again: the morph clips offered are those of the model.
+            ElementProperty<VisualEffectMeshElement, Guid>(index, "Mesh model", e => e.ModelAssetId, (e, value) => e.ModelAssetId = value, Guid.Empty, rebuild: true)
                 .WithEditorKey(ModelEditorKey),
             "Model");
         group.Property(
@@ -1564,7 +1644,88 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             "rotation",
             ElementProperty<VisualEffectMeshElement, Vector3>(index, "Mesh rotation", e => e.RotationDegrees, (e, value) => e.RotationDegrees = RoundVector(value), Vector3.Zero),
             "Rotation (degrees)");
+        group.Property(
+            "facing",
+            new InspectorProperty<CameraFacingMode>(
+                    () => ElementAt<VisualEffectMeshElement>(index)?.Facing ?? CameraFacingMode.None,
+                    value => TryEdit("Mesh facing", () => VisualEffectAssetEditing.TrySetMeshFacing(_asset!, index, value, out string error) ? null : error))
+                .WithDefaultValue(CameraFacingMode.None),
+            "Facing",
+            "The camera of each view the +Z side of the mesh looks at; the rotation applies in its axes. Camera plane: the same for every mesh of the view. "
+                + "Camera position: towards the eye. Camera yaw: towards the eye about the vertical of the world.");
+        // ADR-0415: leaving the background gives the priority back in the same edit, since the format refuses it alone.
+        group.Property(
+            "render_layer",
+            ElementProperty<VisualEffectMeshElement, MeshRenderLayer>(index, "Mesh render layer", e => e.RenderLayer, (e, value) =>
+            {
+                e.RenderLayer = value;
+                if (value != MeshRenderLayer.Background)
+                {
+                    e.BackgroundPriority = 0;
+                }
+            }, MeshRenderLayer.Default, rebuild: true),
+            "Render layer",
+            "Background: drawn after the sky of the view and behind every ordinary mesh. An opacity track fades it.");
+        if (ElementAt<VisualEffectMeshElement>(index)?.RenderLayer == MeshRenderLayer.Background)
+        {
+            group.Property(
+                "background_priority",
+                ElementProperty<VisualEffectMeshElement, int>(index, "Mesh background priority", e => e.BackgroundPriority, (e, value) => e.BackgroundPriority = value, 0)
+                    .WithMetadata(new InspectorPropertyMetadata { Step = 1.0 }),
+                "Background priority",
+                "Higher priorities are drawn later, in front of the lower ones.");
+        }
     }
+
+    private void BuildScreenVeilRows(InspectorNodeBuilder group, int index)
+    {
+        group.Property(
+            "blend",
+            ScreenVeilProperty(index, "Veil blend", e => e.Blend, (e, value) => e.Blend = value, SpriteBlendMode.AlphaBlend),
+            "Blend",
+            "How the colour covers the picture: AlphaBlend towards the colour, Additive adds it, Subtractive removes it. The opacity weighs the three.");
+        group.Property(
+            "layer",
+            ScreenVeilProperty(index, "Veil layer", e => e.Layer, (e, value) => e.Layer = value, ScreenEffectLayer.BelowUI),
+            "Layer",
+            "Under the interface or above it. Ignored while the veil has its own order.");
+        group.Property(
+            "hasorder",
+            ScreenVeilProperty(index, "Veil order", e => e.SortOrder.HasValue, (e, value) => e.SortOrder = value ? ScreenLayerOrder.Veil : null, false, rebuild: true),
+            "Own order",
+            "On: the veil takes this order among the screen-space layers of the view, whatever its layer.");
+        if (ElementAt<VisualEffectScreenVeilElement>(index)?.SortOrder != null)
+        {
+            group.Property(
+                "order",
+                ScreenVeilProperty(index, "Veil order", e => e.SortOrder ?? ScreenLayerOrder.Veil, (e, value) => e.SortOrder = value, ScreenLayerOrder.Veil),
+                "Order",
+                "A higher order draws later: 100 for the veils, 200 for the 2D layer, 1000 for the interface.");
+        }
+    }
+
+    // A value the format refuses is refused here with its reason, and the effect stays as it was.
+    private InspectorProperty<T> ScreenVeilProperty<T>(int index, string label, Func<VisualEffectScreenVeilElement, T> read, Action<VisualEffectScreenVeilElement, T> write, T defaultValue, bool rebuild = false)
+        => new InspectorProperty<T>(
+                () => ElementAt<VisualEffectScreenVeilElement>(index) is { } veil ? read(veil) : defaultValue,
+                value => TryEdit(label, () =>
+                {
+                    if (ElementAt<VisualEffectScreenVeilElement>(index) is not { } veil)
+                    {
+                        return null;
+                    }
+
+                    T before = read(veil);
+                    write(veil, value);
+                    if (VisualEffectScreenVeilElement.GetBlendName(veil.Blend) == null)
+                    {
+                        write(veil, before);
+                        return "A screen veil is drawn alpha, additive or subtractive.";
+                    }
+
+                    return null;
+                }, rebuildInspector: rebuild))
+            .WithDefaultValue(defaultValue);
 
     // ADR-0384: the cells of a texture atlas the mesh shows one after the other. Every row goes through
     // VisualEffectAssetEditing.TryEditMeshFlipbook, so a value the format refuses is refused here with its reason.
@@ -1576,7 +1737,9 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                     () => ElementAt<VisualEffectMeshElement>(index)?.Flipbook != null,
                     value => TryEdit(
                         "Mesh flipbook",
-                        () => VisualEffectAssetEditing.TrySetMeshFlipbook(_asset!, index, value) ? null : "The flipbook is already in this state.",
+                        () => VisualEffectAssetEditing.TrySetMeshFlipbook(_asset!, index, value)
+                            ? null
+                            : "The flipbook is already in this state.",
                         rebuildInspector: true))
                 .WithDefaultValue(false),
             "Animate cells",
@@ -1621,6 +1784,66 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                 value => TryEdit(
                     label,
                     () => VisualEffectAssetEditing.TryEditMeshFlipbook(_asset!, index, flipbook => write(flipbook, value), out string error) ? null : error))
+            .WithDefaultValue(defaultValue);
+    }
+
+    // ADR-0410: the clip is chosen among those of the model; the one of another model stays, marked missing. "(none)" plays none.
+    private void BuildMeshMorphRows(InspectorNodeBuilder group, int index)
+    {
+        if (ElementAt<VisualEffectMeshElement>(index) is not { } mesh)
+        {
+            return;
+        }
+
+        var clips = new List<string>(VisualEffectMorphClips.Read(mesh.ModelAssetId));
+        group.Property(
+            "clip",
+            new PreviewClipProperty(
+                clips,
+                () => ElementAt<VisualEffectMeshElement>(index)?.Morph?.Clip,
+                value =>
+                {
+                    // The value already stored makes no history entry.
+                    if (!string.Equals(value ?? string.Empty, ElementAt<VisualEffectMeshElement>(index)?.Morph?.Clip ?? string.Empty, StringComparison.Ordinal))
+                    {
+                        TryEdit("Morph clip", () => VisualEffectAssetEditing.TrySetMeshMorphClip(_asset!, index, value) ? null : "The morph clip did not change.", rebuildInspector: true);
+                    }
+                }),
+            "Clip",
+            clips.Count > 0
+                ? "The morph clip of the model the mesh plays from the start of the element; (none) keeps the shape of the model."
+                : "This model has no morph clip: a glTF file whose animations change morph weights gives it some.");
+        if (mesh.Morph == null)
+        {
+            return;
+        }
+
+        group.Property(
+            "speed",
+            MorphProperty(index, "Morph speed", m => m.Speed, (m, value) => m.Speed = Math.Round(value, 6), 1.0)
+                .WithMetadata(new InspectorPropertyMetadata { Step = 0.1 }),
+            "Speed",
+            "The seconds of the clip played in one second.");
+        group.Property(
+            "loop",
+            MorphProperty(index, "Morph loop", m => m.Loop, (m, value) => m.Loop = value, false),
+            "Loop",
+            "On: the clip plays again when it ends. Off: its last shape is held.");
+        group.Property(
+            "start_seconds",
+            MorphProperty(index, "Morph start", m => m.StartSeconds, (m, value) => m.StartSeconds = Math.Round(value, 6), 0.0)
+                .WithMetadata(new InspectorPropertyMetadata { Minimum = 0.0, Maximum = 3600.0, Step = 0.05 }),
+            "Clip start (s)",
+            "The time of the clip shown when the element starts.");
+    }
+
+    private InspectorProperty<T> MorphProperty<T>(int index, string label, Func<VisualEffectMeshMorph, T> read, Action<VisualEffectMeshMorph, T> write, T defaultValue)
+    {
+        return new InspectorProperty<T>(
+                () => ElementAt<VisualEffectMeshElement>(index)?.Morph is { } morph ? read(morph) : defaultValue,
+                value => TryEdit(
+                    label,
+                    () => VisualEffectAssetEditing.TryEditMeshMorph(_asset!, index, morph => write(morph, value), out string error) ? null : error))
             .WithDefaultValue(defaultValue);
     }
 
@@ -1864,6 +2087,159 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             .WithDefaultValue(defaultValue);
     }
 
+    // The anchor of an element, or the end anchor of its path (ADR-0411). An index alone is its anchor.
+    private readonly record struct AnchorRef(int Element, bool IsEnd)
+    {
+        public static implicit operator AnchorRef(int element) => new(element, false);
+    }
+
+    // ADR-0411: where the element arrives, and how it goes there. The rows of the way are there once there is an arrival.
+    private void BuildPathRows(InspectorNodeBuilder group, int index)
+    {
+        var end = group.Group(EndAnchorGroup, "End anchor");
+        end.Property(
+            "source",
+            new InspectorProperty<VisualEffectEndAnchorSource>(
+                    () => GetEndAnchorSource(index),
+                    value => TryEdit("End anchor source", () => SetEndAnchorSource(index, value), rebuildInspector: true))
+                .WithDefaultValue(VisualEffectEndAnchorSource.None),
+            "Arrives on",
+            "None: the element stays on its anchor. Otherwise it goes from its anchor to this one. None also removes its path and its path_progress track.");
+        var reference = new AnchorRef(index, true);
+        if (AnchorAt(reference) is not { } data)
+        {
+            return;
+        }
+
+        BuildPlaceRows(end, reference, data);
+        BuildWayRows(group.Group(PathGroup, "Path"), index);
+    }
+
+    private void BuildWayRows(InspectorNodeBuilder path, int index)
+    {
+        EffectPathData? data = (ElementAt<VisualEffectElement>(index) as IVisualEffectPathElement)?.Path;
+        path.Property(
+            "has_speed",
+            PathProperty(index, "Path constant speed", p => p.Speed.HasValue, (p, value) => p.Speed = value ? p.Speed ?? 5f : null, false, rebuild: true),
+            "Constant speed",
+            "Off: the path_progress track gives the progress, or the life of the element without one. On: the distance at the start over the speed gives the time of the arrival.");
+        if (data?.Speed != null)
+        {
+            path.Property(
+                "speed",
+                PathProperty(index, "Path speed", p => p.Speed ?? 5f, (p, value) => p.Speed = value, 5f)
+                    .WithMetadata(new InspectorPropertyMetadata { Step = 0.5 }),
+                "Speed (m/s)");
+        }
+
+        path.Property(
+            "at_arrival",
+            PathProperty(index, "Path arrival", p => p.AtArrival, (p, value) => p.AtArrival = value, EffectPathArrival.Hold),
+            "At the arrival",
+            "Hold: the element stays there until its end. End: it ends on the first step it is there.");
+        path.Property(
+            "orient",
+            PathProperty(index, "Path orientation", p => p.Orient, (p, value) => p.Orient = value, EffectPathOrientation.None),
+            "Orient",
+            "Along: the forward of the model (-Z) follows the path, arc included. It does not go with a facing nor with an inherited rotation.");
+        path.Property(
+            "has_arc",
+            PathProperty(index, "Path arc", p => p.Arc != null, (p, value) => p.Arc = value ? p.Arc ?? new EffectPathArcData { Up = 1f } : null, false, rebuild: true),
+            "Arc",
+            "A curve added to the line: these distances half way, nothing at both ends.");
+        if (data?.Arc != null)
+        {
+            path.Property("arc_side", ArcProperty(index, "Path arc side", a => a.Side, (a, value) => a.Side = value, 0f), "Arc side (m)", "To the right when one looks at the arrival.");
+            path.Property("arc_up", ArcProperty(index, "Path arc up", a => a.Up, (a, value) => a.Up = value, 1f), "Arc up (m)");
+            path.Property(
+                "arc_scale_by",
+                ArcProperty(index, "Path arc scale", a => a.ScaleByParameter ?? string.Empty, (a, value) => a.ScaleByParameter = NullIfEmpty(value), string.Empty),
+                "Arc scale parameter",
+                "A play parameter that multiplies the arc, to give every play its own curve. Empty: none.");
+        }
+
+        path.Property(
+            "has_wave",
+            PathProperty(index, "Path wave", p => p.Wave != null,
+                (p, value) => p.Wave = value ? p.Wave ?? new EffectPathWaveData { Side = 0.25f, FrequencyHz = 1f } : null, false, rebuild: true),
+            "Wave",
+            "An oscillation added to the line, along one direction. For a helix, use a position track.");
+        if (data?.Wave != null)
+        {
+            path.Property("wave_side", WaveProperty(index, "Path wave side", w => w.Side, (w, value) => w.Side = value, 0.25f), "Wave side (m)", "To the right when one looks at the arrival.");
+            path.Property("wave_up", WaveProperty(index, "Path wave up", w => w.Up, (w, value) => w.Up = value, 0f), "Wave up (m)");
+            path.Property("wave_frequency", WaveProperty(index, "Path wave frequency", w => w.FrequencyHz, (w, value) => w.FrequencyHz = value, 1f), "Wave frequency (Hz)");
+            path.Property("wave_phase", WaveProperty(index, "Path wave phase", w => w.PhaseDegrees, (w, value) => w.PhaseDegrees = value, 0f), "Wave phase (degrees)");
+            path.Property(
+                "wave_taper",
+                WaveProperty(index, "Path wave taper", w => w.Taper, (w, value) => w.Taper = value, false),
+                "Wave taper",
+                "On: the wave is nothing at both ends, so the element leaves and arrives exactly on its anchors.");
+            path.Property(
+                "wave_scale_by",
+                WaveProperty(index, "Path wave scale", w => w.ScaleByParameter ?? string.Empty, (w, value) => w.ScaleByParameter = NullIfEmpty(value), string.Empty),
+                "Wave scale parameter",
+                "A play parameter that multiplies the wave. Empty: none.");
+        }
+    }
+
+    // Every row goes through VisualEffectAssetEditing.TryEditPath, so a value the format refuses is refused here with its reason.
+    private InspectorProperty<T> PathProperty<T>(int index, string label, Func<EffectPathData, T> read, Action<EffectPathData, T> write, T defaultValue, bool rebuild = false)
+    {
+        return new InspectorProperty<T>(
+                () => ElementAt<VisualEffectElement>(index) is IVisualEffectPathElement { Path: { } way } ? read(way) : defaultValue,
+                value => TryEdit(
+                    label,
+                    () => VisualEffectAssetEditing.TryEditPath(_asset!, index, way => write(way, value), out string error) ? null : error,
+                    rebuild))
+            .WithDefaultValue(defaultValue);
+    }
+
+    private InspectorProperty<T> ArcProperty<T>(int index, string label, Func<EffectPathArcData, T> read, Action<EffectPathArcData, T> write, T defaultValue)
+        => PathProperty(index, label, way => way.Arc is { } arc ? read(arc) : defaultValue, (way, value) => write(way.Arc ??= new EffectPathArcData(), value), defaultValue);
+
+    private InspectorProperty<T> WaveProperty<T>(int index, string label, Func<EffectPathWaveData, T> read, Action<EffectPathWaveData, T> write, T defaultValue)
+        => PathProperty(index, label, way => way.Wave is { } wave ? read(wave) : defaultValue, (way, value) => write(way.Wave ??= new EffectPathWaveData(), value), defaultValue);
+
+    private VisualEffectEndAnchorSource GetEndAnchorSource(int index)
+        => AnchorAt(new AnchorRef(index, true)) is not { } end ? VisualEffectEndAnchorSource.None
+            : end.Position.HasValue ? VisualEffectEndAnchorSource.Position
+            : end.Target != null ? VisualEffectEndAnchorSource.Target
+            : VisualEffectEndAnchorSource.Targets;
+
+    // The offset, the height and the follow of the arrival are kept from one source to another.
+    private string? SetEndAnchorSource(int index, VisualEffectEndAnchorSource source)
+    {
+        EffectAnchorData? end = null;
+        if (source != VisualEffectEndAnchorSource.None)
+        {
+            EffectAnchorData? previous = AnchorAt(new AnchorRef(index, true));
+            end = new EffectAnchorData
+            {
+                Offset = previous?.Offset ?? Vector3.Zero,
+                OffsetTurnParameter = previous?.OffsetTurnParameter,
+                GroundHeight = previous?.GroundHeight,
+                Follow = previous?.Follow ?? true,
+            };
+            end.OffsetScaleParameters.AddRange(previous?.OffsetScaleParameters ?? []);
+            end.OffsetAddParameters.AddRange(previous?.OffsetAddParameters ?? []);
+            switch (source)
+            {
+                case VisualEffectEndAnchorSource.Position:
+                    end.Position = Vector3.Zero;
+                    break;
+                case VisualEffectEndAnchorSource.Target:
+                    end.Target = VisualEffectAssetEditing.DefaultEndAnchorTarget;
+                    break;
+                default:
+                    end.Targets.Add(VisualEffectAssetEditing.DefaultEndAnchorTarget);
+                    break;
+            }
+        }
+
+        return VisualEffectAssetEditing.TrySetEndAnchor(_asset!, index, end, out string error) ? null : error;
+    }
+
     private void BuildAnchorRows(InspectorNodeBuilder group, int index)
     {
         var anchor = group.Group(AnchorGroup, "Anchor");
@@ -1878,7 +2254,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                     })
                 .WithDefaultValue(VisualEffectAnchorSource.Action),
             "Place on",
-            "Action: the anchor of the action that plays the effect.");
+            "Action: the anchor of the action that plays the effect. Camera: a place in the image of every view.");
 
         EffectAnchorData? data = AnchorAt(index);
         if (data == null)
@@ -1886,6 +2262,19 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             return;
         }
 
+        if (data.Camera != null)
+        {
+            BuildCameraAnchorRows(anchor, index);
+            BuildOffsetParameterRows(anchor, index);
+            return;
+        }
+
+        BuildPlaceRows(anchor, index, data);
+    }
+
+    // The rows of a place in the world: an anchor, or the end anchor of a path, which takes neither a rotation nor a bone walk.
+    private void BuildPlaceRows(InspectorNodeBuilder anchor, AnchorRef index, EffectAnchorData data)
+    {
         if (data.Position.HasValue)
         {
             anchor.Property(
@@ -1916,7 +2305,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                     "Case-sensitive child names separated by '/'. Empty: the target itself.");
             }
 
-            if (!data.Position.HasValue && data.Targets.Count == 0)
+            if (!index.IsEnd && !data.Position.HasValue && data.Targets.Count == 0)
             {
                 anchor.Property(
                     "bone_source",
@@ -1924,7 +2313,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                             () => AnchorAt(index)?.BoneWalk != null ? VisualEffectBoneSource.Walk : VisualEffectBoneSource.Bone,
                             value =>
                             {
-                                TryEdit("Anchor bone source", () => SetBoneSource(index, value), rebuildInspector: true);
+                                TryEdit("Anchor bone source", () => SetBoneSource(index.Element, value), rebuildInspector: true);
                                 return true;
                             })
                         .WithDefaultValue(VisualEffectBoneSource.Bone),
@@ -1934,7 +2323,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
 
             if (data.BoneWalk != null)
             {
-                BuildBoneWalkSourceRows(anchor, index);
+                BuildBoneWalkSourceRows(anchor, index.Element);
             }
             else
             {
@@ -1981,15 +2370,19 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             "Offset (m)",
             "In world axes unless the bone or root axes offset is on.");
         // ADR-0396: the two options rebuild the inspector, which shows the axes row while one of them is on.
-        anchor.Property(
-            "inherit_bone_rotation",
-            AnchorProperty(index, "Inherit bone rotation", a => a.InheritBoneRotation, (a, value) =>
-            {
-                a.InheritBoneRotation = value;
-                VisualEffectAssetEditing.ResetAnchorAxesIfUnusable(a);
-            }, false, rebuild: true),
-            "Inherit rotation (bone or root)",
-            "Off: use the element orientation. On: the rotation of the axes the axes row chooses.");
+        if (!index.IsEnd)
+        {
+            anchor.Property(
+                "inherit_bone_rotation",
+                AnchorProperty(index, "Inherit bone rotation", a => a.InheritBoneRotation, (a, value) =>
+                {
+                    a.InheritBoneRotation = value;
+                    VisualEffectAssetEditing.ResetAnchorAxesIfUnusable(a);
+                }, false, rebuild: true),
+                "Inherit rotation (bone or root)",
+                "Off: use the element orientation. On: the rotation of the axes the axes row chooses.");
+        }
+
         anchor.Property(
             "offset_in_bone_space",
             AnchorProperty(index, "Bone-space offset", a => a.OffsetInBoneSpace, (a, value) =>
@@ -2027,6 +2420,47 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             AnchorProperty(index, "Anchor follow", a => a.Follow, (a, value) => a.Follow = value, true),
             "Follow",
             "On: read at every update. Off: read once when the element starts.");
+        BuildOffsetParameterRows(anchor, index);
+    }
+
+    // ADR-0412: the frame of the camera of each view. The options that read an entity or the world do not go with it.
+    private void BuildCameraAnchorRows(InspectorNodeBuilder anchor, int index)
+    {
+        anchor.Property(
+            "camera_distance",
+            CameraAnchorProperty(index, "Camera distance", c => c.Distance, (c, value) => c.Distance = MathF.Round(value, 6), VisualEffectAssetEditing.DefaultCameraAnchorDistance)
+                .WithMetadata(new InspectorPropertyMetadata { Step = 0.1 }),
+            "Distance (m)",
+            "In front of the eye, between the near and far planes of the camera. The nearer objects of the world hide the element.");
+        if (ElementAt<VisualEffectMeshElement>(index) != null)
+        {
+            anchor.Property(
+                "camera_unit",
+                CameraAnchorProperty(index, "Camera unit", c => c.Unit, (c, value) => c.Unit = value, EffectCameraUnit.Meters),
+                "Unit",
+                "What a length of 1 is. View height: the height of the image. View: its width for x and its height for y, so a panel of 1 by 1 covers it. "
+                    + "Meters depends on the field of view, which the preview does not share with the game.");
+        }
+
+        anchor.Property(
+            "offset",
+            AnchorProperty(index, "Anchor offset", a => a.Offset, (a, value) => a.Offset = RoundVector(value), Vector3.Zero),
+            "Offset",
+            "In the unit of the anchor: x to the right of the image, y to its top, z towards the eye.");
+    }
+
+    private InspectorProperty<T> CameraAnchorProperty<T>(int index, string label, Func<EffectCameraAnchorData, T> read, Action<EffectCameraAnchorData, T> write, T defaultValue)
+    {
+        return new InspectorProperty<T>(
+                () => AnchorAt(index)?.Camera is { } camera ? read(camera) : defaultValue,
+                value => TryEdit(
+                    label,
+                    () => VisualEffectAssetEditing.TryEditCameraAnchor(_asset!, index, camera => write(camera, value), out string error) ? null : error))
+            .WithDefaultValue(defaultValue);
+    }
+
+    private void BuildOffsetParameterRows(InspectorNodeBuilder anchor, AnchorRef index)
+    {
         anchor.Property(
             "offsetscale",
             AnchorProperty(index, "Anchor offset scale", a => string.Join(", ", a.OffsetScaleParameters), (a, value) => SetList(a.OffsetScaleParameters, value), string.Empty),
@@ -2123,236 +2557,48 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     private void BuildTrackRows(InspectorNodeBuilder group, int index)
     {
         VisualEffectElement element = _asset!.Elements[index];
-        var tracks = group.Group(TracksGroup, "Tracks");
-        if (element.Tracks.Count == 0)
-        {
-            tracks.Header("none", "No property is animated.");
-        }
-
-        for (int trackIndex = 0; trackIndex < element.Tracks.Count; trackIndex++)
-        {
-            BuildTrack(tracks, index, element.Tracks[trackIndex].Property, element.Tracks[trackIndex].Track);
-        }
-
-        List<VisualEffectProperty> addable = VisualEffectAssetEditing.GetAddableProperties(element);
-        if (addable.Count > 0)
-        {
-            var add = new MGStackPanel(_window, Orientation.Horizontal) { Spacing = 4 };
-            foreach (VisualEffectProperty property in addable)
-            {
-                VisualEffectProperty captured = property;
-                add.TryAddChild(CreateButton("Animate " + VisualEffectProperties.GetName(property), () => AddTrack(index, captured), preferredWidth: null));
-            }
-
-            tracks.CustomRow("addtrack", add, spansRow: true);
-        }
+        new EffectTrackRows(_window, new ElementTrackHost(this, index))
+            .Build(group.Group(TracksGroup, "Tracks"), element.Tracks, VisualEffectAssetEditing.GetAddableProperties(element));
     }
 
-    private void BuildTrack(InspectorNodeBuilder tracks, int elementIndex, VisualEffectProperty property, EffectTrack track)
+    /// <summary>The tracks of an element for the shared rows. A refusal is written in the status line by the edit itself.</summary>
+    private sealed class ElementTrackHost(VisualEffectAssetInspectorPanel owner, int elementIndex) : IEffectTrackEditHost
     {
-        string name = VisualEffectProperties.GetName(property);
-        var group = tracks.Group($"track_{name}", $"{name}  ({track.KeyCount} key{(track.KeyCount == 1 ? string.Empty : "s")})");
-        bool stepped = track.Kind is EffectTrackKind.Boolean or EffectTrackKind.Enum;
+        public EffectTrack? FindTrack(VisualEffectProperty property) => owner.TrackAt(elementIndex, property);
 
-        if (!stepped)
+        public string? AddTrack(VisualEffectProperty property) => Shown(owner.AddTrack(elementIndex, property));
+
+        public string? RemoveTrack(VisualEffectProperty property) => Shown(owner.RemoveTrack(elementIndex, property));
+
+        public string? AddKey(VisualEffectProperty property) => Shown(owner.AddKey(elementIndex, property));
+
+        public string? RemoveKey(VisualEffectProperty property, int keyIndex) => Shown(owner.RemoveKey(elementIndex, property, keyIndex));
+
+        public string? SetKeyTime(VisualEffectProperty property, int keyIndex, double time) => Shown(owner.SetKeyTime(elementIndex, property, keyIndex, time));
+
+        public string? SetKeyValue(VisualEffectProperty property, int keyIndex, Vector4 value) => Shown(owner.SetKeyValue(elementIndex, property, keyIndex, value));
+
+        public string? ChangeTrack(VisualEffectProperty property, string label, Func<List<VisualEffectPropertyTrack>, string?> change, bool rebuild)
+            => Shown(owner.TryEdit(label, () => owner.WithElement(elementIndex, element => change(element.Tracks)), rebuild));
+
+        public (string Label, string? Tooltip)? DescribeValue(VisualEffectProperty property) => property switch
         {
-            group.Property(
-                "interpolation",
-                TrackProperty(elementIndex, property, $"{name} interpolation", t => t.Interpolation, (element, value) => VisualEffectAssetEditing.TrySetInterpolation(element, property, value) ? null : "The track cannot change its interpolation.", EffectTrackInterpolation.Linear, rebuild: true),
-                "Interpolation");
+            // ADR-0396: the pivot of the model, in metres from the anchor, in the axes of the offset of the anchor.
+            VisualEffectProperty.Position => ("Pivot (m)", "Added to the anchor position, in world axes unless the bone or root axes offset is on. The model grows and turns about it."),
+            // ADR-0414: in sizes of the texture. ADR-0476: with a flipbook, in sizes of its cell.
+            VisualEffectProperty.UvOffset => ("Offset (texture sizes)", "Added to the texture coordinates: 1 is one full turn, and a value may go past it. The texture repeats or stretches as its material says. With a flipbook, 1 is the size of a cell."),
+            VisualEffectProperty.UvScale => ("Scale (u, v)", "Multiplies the texture coordinates before the offset, from the top left of the texture, or of the cell of a flipbook. A negative scale mirrors the image."),
+            _ => null,
+        };
+
+        public bool IsHdrColor(VisualEffectProperty property) => property == VisualEffectProperty.Color
+            && (owner.ElementAt<VisualEffectMeshElement>(elementIndex) != null || owner.ElementAt<VisualEffectParticlesElement>(elementIndex) != null);
+
+        public void OnRefusalChanged()
+        {
         }
 
-        if (property == VisualEffectProperty.Scale)
-        {
-            group.Property(
-                "vector",
-                TrackProperty(
-                    elementIndex,
-                    property,
-                    "Scale vector",
-                    t => t.Kind == EffectTrackKind.Vector3,
-                    (element, value) => VisualEffectAssetEditing.TrySetScaleKind(element, value ? EffectTrackKind.Vector3 : EffectTrackKind.Number) ? null : "The scale cannot change kind.",
-                    false,
-                    rebuild: true),
-                "One value per axis",
-                "Off: one number scales the three axes.");
-        }
-
-        if (!stepped)
-        {
-            group.Property(
-                "scaleby",
-                TrackProperty(
-                    elementIndex,
-                    property,
-                    $"{name} scale by",
-                    t => t.ScaleByParameter ?? string.Empty,
-                    (element, value) =>
-                    {
-                        element.FindTrack(property)!.ScaleByParameter = NullIfEmpty(value);
-                        return null;
-                    },
-                    string.Empty),
-                "Multiply by parameter",
-                "A play parameter that multiplies the value. Empty: none.");
-            group.Property(
-                "min",
-                TrackProperty(
-                    elementIndex,
-                    property,
-                    $"{name} min",
-                    t => t.Min,
-                    (element, value) =>
-                    {
-                        element.FindTrack(property)!.Min = value;
-                        return null;
-                    },
-                    (float?)null),
-                "Minimum",
-                "Lower bound of the value, applied after the parameter.");
-            group.Property(
-                "max",
-                TrackProperty(
-                    elementIndex,
-                    property,
-                    $"{name} max",
-                    t => t.Max,
-                    (element, value) =>
-                    {
-                        element.FindTrack(property)!.Max = value;
-                        return null;
-                    },
-                    (float?)null),
-                "Maximum",
-                "Upper bound of the value, applied after the parameter.");
-        }
-
-        for (int keyIndex = 0; keyIndex < track.KeyCount; keyIndex++)
-        {
-            BuildKey(group, elementIndex, property, track.Kind, keyIndex, track.KeyCount);
-        }
-
-        var buttons = new MGStackPanel(_window, Orientation.Horizontal) { Spacing = 4 };
-        buttons.TryAddChild(CreateButton("Add key", () => AddKey(elementIndex, property), preferredWidth: null));
-        buttons.TryAddChild(CreateButton("Remove track", () => RemoveTrack(elementIndex, property), preferredWidth: null));
-        group.CustomRow("actions", buttons, spansRow: true);
-    }
-
-    private void BuildKey(InspectorNodeBuilder track, int elementIndex, VisualEffectProperty property, EffectTrackKind kind, int keyIndex, int keyCount)
-    {
-        _ = ReadKey(elementIndex, property, keyIndex, out EffectTrackKey key);
-        var group = track.Group($"key{keyIndex}", string.Create(CultureInfo.InvariantCulture, $"Key {keyIndex + 1}  at {key.Time:0.####} s"));
-
-        group.Property(
-            "time",
-            new InspectorProperty<double>(
-                    () => ReadKey(elementIndex, property, keyIndex, out EffectTrackKey current) ? current.Time : 0.0,
-                    value => SetKeyTime(elementIndex, property, keyIndex, Math.Round(value, 6)))
-                .WithMetadata(new InspectorPropertyMetadata { Minimum = 0.0, Maximum = 3600.0, Step = 0.05 }),
-            "Time (s)");
-
-        switch (kind)
-        {
-            case EffectTrackKind.Number:
-                group.Property(
-                    "value",
-                    KeyValueProperty(elementIndex, property, keyIndex, key => key.Value.X, value => new Vector4(MathF.Round(value, 4), 0f, 0f, 0f), 0f),
-                    "Value");
-                break;
-            case EffectTrackKind.Vector2:
-                // ADR-0421: six decimals, so that a third or a twelfth of a large atlas stays on its cell.
-                group.Property(
-                    "value",
-                    KeyValueProperty(
-                        elementIndex,
-                        property,
-                        keyIndex,
-                        key => new Vector2(key.Value.X, key.Value.Y),
-                        value => new Vector4(MathF.Round(value.X, 6), MathF.Round(value.Y, 6), 0f, 0f),
-                        property == VisualEffectProperty.UvScale ? Vector2.One : Vector2.Zero),
-                    property == VisualEffectProperty.UvScale ? "Scale (u, v)" : "Offset (u, v)",
-                    "The texture is drawn at uv × scale + offset, from its top left. With a flipbook this moves the image inside the cell. "
-                        + "Step interpolation jumps from key to key; an endless scroll needs a material that wraps.");
-                break;
-            case EffectTrackKind.Vector3 when property == VisualEffectProperty.Position:
-                // ADR-0396: the pivot of the model, in metres from the anchor, in the axes of the offset of the anchor.
-                group.Property(
-                    "value",
-                    KeyValueProperty(elementIndex, property, keyIndex, key => new Vector3(key.Value.X, key.Value.Y, key.Value.Z), value => new Vector4(RoundVector(value), 0f), Vector3.Zero),
-                    "Pivot (m)",
-                    "Added to the anchor position, in world axes unless the bone or root axes offset is on. The model grows and turns about it.");
-                break;
-            case EffectTrackKind.Vector3:
-                group.Property(
-                    "value",
-                    KeyValueProperty(elementIndex, property, keyIndex, key => new Vector3(key.Value.X, key.Value.Y, key.Value.Z), value => new Vector4(RoundVector(value), 0f), Vector3.Zero),
-                    "Value");
-                break;
-            case EffectTrackKind.Color when property == VisualEffectProperty.Color
-                && (ElementAt<VisualEffectMeshElement>(elementIndex) != null || ElementAt<VisualEffectParticlesElement>(elementIndex) != null):
-                // ADR-0397: the colour of a mesh or of the particles of an element may go above 1, for more light (not a trail).
-                group.Property(
-                    "value",
-                    KeyValueProperty(elementIndex, property, keyIndex, key => new Vector3(key.Value.X, key.Value.Y, key.Value.Z), value => new Vector4(RoundVector(value), 0f), Vector3.One)
-                        .WithEditorKey(EditorInspectorOptions.HdrColorEditorKey),
-                    "Color",
-                    "An HDR colour: a component above 1 gives more light, 2 gives twice the light of 1.");
-                break;
-            case EffectTrackKind.Color:
-                group.Property(
-                    "value",
-                    KeyValueProperty(elementIndex, property, keyIndex, key => new Vector3(key.Value.X, key.Value.Y, key.Value.Z), value => new Vector4(RoundVector(value), 0f), Vector3.One)
-                        .WithEditorKey(InspectorEditorRegistry.ColorEditorKey),
-                    "Color");
-                if (property == VisualEffectProperty.DissolveEdgeColor)
-                {
-                    // ADR-0386 P7: the colour picker stops at 1; the edge of a dissolve may be brighter, so its three components
-                    // are also typed as numbers, for this track only.
-                    group.Property(
-                        "value_components",
-                        KeyValueProperty(elementIndex, property, keyIndex, key => new Vector3(key.Value.X, key.Value.Y, key.Value.Z), value => new Vector4(RoundVector(value), 0f), Vector3.One)
-                            .WithMetadata(new InspectorPropertyMetadata { Minimum = 0.0, Maximum = 64.0, Step = 0.05 }),
-                        "Color (r, g, b)",
-                        "The components of the edge colour, above 1 for a brighter edge.");
-                }
-
-                break;
-            case EffectTrackKind.Boolean:
-                group.Property(
-                    "value",
-                    KeyValueProperty(elementIndex, property, keyIndex, key => key.Value.X >= 0.5f, value => new Vector4(value ? 1f : 0f, 0f, 0f, 0f), true),
-                    "Value");
-                break;
-            case EffectTrackKind.Enum when property == VisualEffectProperty.Blend:
-                group.Property(
-                    "value",
-                    KeyValueProperty(
-                        elementIndex,
-                        property,
-                        keyIndex,
-                        key => (RiggedMaterialBlendMode)(int)MathF.Round(key.Value.X),
-                        value => new Vector4((float)value, 0f, 0f, 0f),
-                        RiggedMaterialBlendMode.Alpha),
-                    "Blend");
-                break;
-            case EffectTrackKind.Enum:
-                group.Property(
-                    "value",
-                    KeyValueProperty(
-                        elementIndex,
-                        property,
-                        keyIndex,
-                        key => (SkinnedBlendLayering)(int)MathF.Round(key.Value.X),
-                        value => new Vector4((float)value, 0f, 0f, 0f),
-                        SkinnedBlendLayering.AllLayers),
-                    "Layering");
-                break;
-        }
-
-        if (keyCount > 1)
-        {
-            group.CustomRow("remove", CreateButton("Remove key", () => RemoveKey(elementIndex, property, keyIndex)), spansRow: true);
-        }
+        private static string? Shown(bool accepted) => null;
     }
 
     private void BuildProblemsCategory(InspectorBuilder builder)
@@ -2474,6 +2720,40 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             "Preview entity",
             "An entity of the project that the roles and the anchors of the effect are bound to, for example a character for a bound_meshes element. Not saved.");
 
+        preview.Property(
+            "end_entity",
+            new InspectorProperty<Guid>(
+                    () => _previewEndEntityAssetId,
+                    value =>
+                    {
+                        _previewEndEntityAssetId = value;
+                        ApplyPreviewEnd();
+                        return true;
+                    })
+                .WithEditorKey(EntityEditorKey)
+                .WithDefaultValue(Guid.Empty),
+            "Preview end entity",
+            "An entity of the project that the roles named only by an end anchor are bound to. None: an empty place. Not saved.");
+        preview.Property(
+            "end_distance",
+            new InspectorProperty<float>(
+                    () => _previewEndDistance,
+                    value =>
+                    {
+                        if (!float.IsFinite(value) || value < 0f)
+                        {
+                            return false;
+                        }
+
+                        _previewEndDistance = value;
+                        ApplyPreviewEnd();
+                        return true;
+                    })
+                .WithDefaultValue(VisualEffectPreviewViewport.DefaultEndDistance)
+                .WithMetadata(new InspectorPropertyMetadata { Minimum = 0.0, Step = 0.5 }),
+            "Preview end distance (m)",
+            "How far the end entity is in front of the preview entity, or of the origin without one. Not saved.");
+
         var clipNames = new List<string>();
         _viewport?.CollectStandInClipNames(clipNames);
         preview.Property(
@@ -2517,11 +2797,29 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                 .WithDefaultValue(false),
             "Clip loop",
             "Repeats the preview clip, as PlayClip's loop; otherwise it holds its last pose. Not saved.");
+        preview.Property(
+            "group_floor",
+            new InspectorProperty<bool>(
+                    () => _previewGroupFloor,
+                    value =>
+                    {
+                        _previewGroupFloor = value;
+                        if (_viewport != null)
+                        {
+                            _viewport.ShowGroupFloor = value;
+                            RestartPreview(true);
+                        }
+
+                        return true;
+                    })
+                .WithDefaultValue(true),
+            "Group floor",
+            "Shows a floor in the first render group the effect tints; the preview entity is in no group. Not saved.");
     }
 
     /// <summary>
-    /// The preview clip as a drop-down (ADR-0377): "(none)", then the clips of the stand-in. A chosen clip the stand-in does not have
-    /// is shown marked "(missing)" and kept, so that choosing another preview entity does not lose it.
+    /// A clip as a drop-down: "(none)", then the clips of the stand-in (ADR-0377) or the morph clips of a model (ADR-0410). A chosen
+    /// clip it does not have is shown marked "(missing)" and kept, so that choosing another entity or model does not lose it.
     /// </summary>
     internal sealed class PreviewClipProperty : IInspectorProperty<CutsceneChoice>, ICutsceneChoiceSource
     {
@@ -2613,6 +2911,32 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
 
     private CasaEngine.Framework.Scene.Entities.Entity? CurrentStandIn => _hasStandInForTests ? _standInForTests : _viewport?.StandIn;
 
+    private CasaEngine.Framework.Scene.Entities.Entity? CurrentEndStandIn => _hasStandInForTests ? null : _viewport?.EndStandIn;
+
+    // The entity of the preview a reference is bound to: the end stand-in for a role only an end anchor names (ADR-0411).
+    private CasaEngine.Framework.Scene.Entities.Entity? StandInOf(string? target)
+        => _asset != null && VisualEffectPreviewViewport.IsEndRole(_asset, target) && CurrentEndStandIn is { } end ? end : CurrentStandIn;
+
+    /// <summary>The points of the path of the selected element at the step the preview shows (ADR-0411), as given to the preview view; empty without one.</summary>
+    internal IReadOnlyList<Vector3> HighlightedPath => _highlightedPath;
+
+    // Read again at each frame: the anchors of a path move with the preview.
+    private void RefreshHighlightedPath()
+    {
+        _highlightedPath.Clear();
+        int element = FindSelectedElement();
+        if (element >= 0 && _viewport?.Playback is { } playback)
+        {
+            for (int index = 0; index < PathPointCount
+                && playback.TryGetPathPoint(element, index / (float)(PathPointCount - 1), out Vector3 point); index++)
+            {
+                _highlightedPath.Add(point);
+            }
+        }
+
+        _viewportPanel?.SetHighlightedPath(_highlightedPath);
+    }
+
     /// <summary>
     /// The joints the selected element cites on the stand-in, by the bone of its anchor and of its velocity frame (ADR-0381), as
     /// given to the preview view to draw highlighted.
@@ -2627,6 +2951,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         _highlightedJoints.Clear();
         var standIn = CurrentStandIn;
         _highlightStandIn = standIn;
+        _highlightEndStandIn = CurrentEndStandIn;
         int element = FindSelectedElement();
         if (standIn != null && element >= 0)
         {
@@ -2643,6 +2968,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                 }
             }
 
+
             if (ElementAt<VisualEffectParticlesElement>(element)?.VelocityFrame is { } frame)
             {
                 AddHighlightedJoint(standIn, frame.Target, frame.ChildPath, frame.Bone);
@@ -2652,6 +2978,11 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             {
                 AddHighlightedJoint(standIn, trailAnchor.Target, trailAnchor.ChildPath, trailAnchor.Bone);
             }
+        }
+
+        if (element >= 0 && AnchorAt(new AnchorRef(element, true)) is { Targets.Count: 0 } end && StandInOf(end.Target) is { } endStandIn)
+        {
+            AddHighlightedJoint(endStandIn, end.Target, end.ChildPath, end.Bone);
         }
 
         _viewportPanel?.SetHighlightedJoints(_highlightedJoints);
@@ -2719,14 +3050,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     private IInspectorProperty JointOrText(InspectorProperty<string> text, string? target, string? childPath)
     {
         var joints = new List<PreviewJoint>();
-        if (_hasStandInForTests)
-        {
-            VisualEffectPreviewViewport.CollectJoints(_standInForTests, target, childPath, joints);
-        }
-        else
-        {
-            _viewport?.CollectStandInJoints(target, childPath, joints);
-        }
+        VisualEffectPreviewViewport.CollectJoints(StandInOf(target), target, childPath, joints);
 
         return joints.Count == 0
             ? text
@@ -2854,7 +3178,25 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             .WithDefaultValue(defaultValue);
     }
 
-    private InspectorProperty<T> AnchorProperty<T>(int index, string label, Func<EffectAnchorData, T> read, Action<EffectAnchorData, T> write, T defaultValue, bool rebuild = false)
+    private InspectorProperty<string> TintedGroupProperty(int index)
+        => new(
+            () => ElementAt<VisualEffectGroupTintElement>(index) is { } tint ? tint.Group : string.Empty,
+            value => TryEdit("Tinted group", () =>
+            {
+                if (string.IsNullOrWhiteSpace(value))
+                {
+                    return "A group tint needs the name of a render group.";
+                }
+
+                if (ElementAt<VisualEffectGroupTintElement>(index) is { } tint)
+                {
+                    tint.Group = value.Trim();
+                }
+
+                return null;
+            }));
+
+    private InspectorProperty<T> AnchorProperty<T>(AnchorRef index, string label, Func<EffectAnchorData, T> read, Action<EffectAnchorData, T> write, T defaultValue, bool rebuild = false)
     {
         return new InspectorProperty<T>(
                 () => AnchorAt(index) is { } anchor ? read(anchor) : defaultValue,
@@ -2872,59 +3214,17 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             .WithDefaultValue(defaultValue);
     }
 
-    private InspectorProperty<T> TrackProperty<T>(int elementIndex, VisualEffectProperty property, string label, Func<EffectTrack, T> read, Func<VisualEffectElement, T, string?> write, T defaultValue, bool rebuild = false)
-    {
-        return new InspectorProperty<T>(
-                () => TrackAt(elementIndex, property) is { } track ? read(track) : defaultValue,
-                value =>
-                {
-                    TryEdit(label, () => WithElement(elementIndex, element => write(element, value)), rebuild);
-                    return true;
-                })
-            .WithDefaultValue(defaultValue);
-    }
-
-    private InspectorProperty<T> KeyValueProperty<T>(int elementIndex, VisualEffectProperty property, int keyIndex, Func<EffectTrackKey, T> read, Func<T, Vector4> toValue, T defaultValue)
-    {
-        return new InspectorProperty<T>(
-                () => ReadKey(elementIndex, property, keyIndex, out EffectTrackKey key) ? read(key) : defaultValue,
-                value =>
-                {
-                    SetKeyValue(elementIndex, property, keyIndex, toValue(value));
-                    return true;
-                })
-            .WithDefaultValue(defaultValue);
-    }
-
     private T? ElementAt<T>(int index)
         where T : VisualEffectElement
         => _asset != null && index >= 0 && index < _asset.Elements.Count ? _asset.Elements[index] as T : null;
 
-    private EffectAnchorData? AnchorAt(int index)
-        => _asset != null && index >= 0 && index < _asset.Elements.Count
-            ? _asset.Elements[index] switch
-            {
-                VisualEffectMeshElement mesh => mesh.Anchor,
-                VisualEffectParticlesElement particles => particles.Anchor,
-                _ => null,
-            }
+    private EffectAnchorData? AnchorAt(AnchorRef reference)
+        => ElementAt<VisualEffectElement>(reference.Element) is IVisualEffectPathElement element
+            ? reference.IsEnd ? element.EndAnchor : element.Anchor
             : null;
 
     private EffectTrack? TrackAt(int elementIndex, VisualEffectProperty property)
         => _asset != null && elementIndex >= 0 && elementIndex < _asset.Elements.Count ? _asset.Elements[elementIndex].FindTrack(property) : null;
-
-    private bool ReadKey(int elementIndex, VisualEffectProperty property, int keyIndex, out EffectTrackKey key)
-    {
-        EffectTrack? track = TrackAt(elementIndex, property);
-        if (track != null && keyIndex >= 0 && keyIndex < track.KeyCount)
-        {
-            key = track.Keys[keyIndex];
-            return true;
-        }
-
-        key = default;
-        return false;
-    }
 
     private VisualEffectBoneWalk? BoneWalkAt(int index)
         => _asset != null && index >= 0 && index < _asset.BoneWalks.Count ? _asset.BoneWalks[index] : null;
@@ -2952,6 +3252,11 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             return VisualEffectAnchorSource.Position;
         }
 
+        if (anchor.Camera != null)
+        {
+            return VisualEffectAnchorSource.Camera;
+        }
+
         return anchor.Target != null ? VisualEffectAnchorSource.Target : VisualEffectAnchorSource.Targets;
     }
 
@@ -2976,6 +3281,16 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             return "This element has no anchor.";
         }
 
+        if (source == VisualEffectAnchorSource.Camera && element is VisualEffectParticlesElement { VelocityFrame: not null })
+        {
+            return "A camera anchor does not go with an initial velocity frame: remove the frame first.";
+        }
+
+        if (source == VisualEffectAnchorSource.Camera && element is IVisualEffectPathElement { EndAnchor: not null })
+        {
+            return "The frame of a camera has no place in the world, so it cannot start a path: remove the end anchor first.";
+        }
+
         EffectAnchorData? anchor = AnchorAt(index);
         if (source == VisualEffectAnchorSource.Action)
         {
@@ -2997,8 +3312,13 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         anchor.BonePoseSample = EffectBonePoseSample.CurrentLogicalPose;
         anchor.Axes = EffectAnchorAxes.Bone;
         anchor.Targets.Clear();
+        anchor.Camera = null;
         switch (source)
         {
+            case VisualEffectAnchorSource.Camera:
+                // The options the format refuses with a camera go back to their default in the same edit (ADR-0412).
+                VisualEffectAssetEditing.SetCameraAnchor(element, anchor);
+                break;
             case VisualEffectAnchorSource.Position:
                 anchor.Position = Vector3.Zero;
                 break;
@@ -3013,7 +3333,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         return null;
     }
 
-    private string? SetAnchorAxes(int index, EffectAnchorAxes axes)
+    private string? SetAnchorAxes(AnchorRef index, EffectAnchorAxes axes)
     {
         if (AnchorAt(index) is not { } anchor)
         {
@@ -3059,6 +3379,8 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             VisualEffectElementType.Particles => "particles",
             VisualEffectElementType.BoundMeshes => "bound meshes",
             VisualEffectElementType.Trail => "trail",
+            VisualEffectElementType.GroupTint => "group tint",
+            VisualEffectElementType.ScreenVeil => "screen veil",
             _ => type.ToString(),
         };
     }

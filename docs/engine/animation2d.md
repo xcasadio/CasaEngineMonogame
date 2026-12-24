@@ -50,7 +50,7 @@ Events of one update fire in the order of the clip's event list, which is sorted
 
 ### Collision keyframes
 
-When the clip has collision keyframes, the component keeps the ghost bodies of the active keyframe in the physics world, and swaps them when the time passes the next keyframe. The bodies are built once per keyframe and reused. The volumes are placed on the logical pose of the entity root, not on the rendered pose. A fixture that names no collision profile is a trigger. `CreatePhysicsForEachFrame` (default `true`) turns the feature off when set to `false`. See [physics-and-collision.md](physics-and-collision.md) for the profiles and the physics world.
+When the clip has collision keyframes, the component keeps the ghost bodies of the active keyframe in the physics world, and swaps them when the time passes the next keyframe. The bodies are built once per keyframe and reused. The volumes are in the logical space, not in the rendered one: a component that is not the root has them where it is drawn, without any rotation and without the pixel snap of a `RenderProjectionComponent`; under a projection that renders in another space (`TopDownElevation`) they stay on the entity root. Their size and the offset of their centres follow the `LocalScale` of the root, not the scale of the component. The image of an animated sprite does not turn with its component, but the volumes of a turned root sprite do ([ADR-0432](../decisions/0432-world-pose-follows-the-matrices.md)). A fixture that names no collision profile is a trigger. `CreatePhysicsForEachFrame` (default `true`) turns the feature off when set to `false`. See [physics-and-collision.md](physics-and-collision.md) for the profiles and the physics world.
 
 ### Corner track and PSX quads
 
@@ -116,7 +116,7 @@ The example entity above adds a `DepthSortable2DComponent` (`render_pass` `YSort
 
 ## Blending
 
-`AnimatedSpriteComponent` blends with what is behind it as a [static sprite](static-sprite-component.md#translucent-sprites) does ([ADR-0416](../decisions/0416-an-animated-sprite-blends-as-a-static-one.md)). The settings hold for all the parts of the animation, in every orientation mode, and for the directional animations.
+`AnimatedSpriteComponent` blends with what is behind it as a [static sprite](static-sprite-component.md#translucent-sprites) does ([ADR-0471](../decisions/0471-an-animated-sprite-blends-as-a-static-one.md)). The settings hold for all the parts of the animation, in every orientation mode, and for the directional animations.
 
 | Property | Key | Default | Meaning |
 |---|---|---|---|
@@ -167,7 +167,7 @@ _animatedSpriteComponent.SetCurrentAnimation("swordman_stand_right", true);
 
 `SetCurrentAnimation(string, bool)` looks among the plain animations, then among the directional animations, and returns `false` when none has that name. For an animation loaded by the asset content manager, the name compared is the catalog name of the asset, which replaces the `name` key of the file (`AssetContentManager`, `gameObject.Name = assetInfo.Name`). The members `AnimationFinished`, `AnimationLooped`, `AnimationEventTriggered`, `SetLogicalTickRate`, `AdvanceLogicalTicks`, `SeekCurrentAnimation`, `IsPlaybackPaused` and `CurrentAnimationTimeSeconds` are public; their behaviour is described above and exercised by `CasaEngine.Tests/Animation/AnimatedSpriteLogicalEndClockTests.cs` and `Animation2dCompositionSamplerLoopWrapTests.cs`. `IsPlaybackPaused`, when true, stops the sampler, the current sprite, the collision timeline and the real-time end notifications; the children of the component are still updated. No snippet for them is given here: none comes from compiled demo code.
 
-Play an animation with options, for this playback only (ADR-0423):
+Play an animation with options, for this playback only (ADR-0477):
 
 ```csharp
 // Once, twice as fast, from 0.25 s; false when the component has no animation of this name.

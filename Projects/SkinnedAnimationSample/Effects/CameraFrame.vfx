@@ -1,0 +1,231 @@
+{
+  "id": "a4c19299-d899-508a-888d-3ce9cecafb62",
+  "name": "CameraFrame",
+  "type": "VisualEffectAsset",
+  "version": 12,
+  "schema_version": 12,
+  "duration_seconds": 2.0,
+  "elements": [
+    {
+      "type": "mesh",
+      "name": "Turning halo",
+      "model": "1dc89043-66ea-578c-a1d9-a6f5bfe78645",
+      "blend": "additive",
+      "anchor": {
+        "target": "$actor",
+        "bone": "mixamorig:LeftHand"
+      },
+      "facing": "camera_plane",
+      "tracks": {
+        "color": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": [
+                1.0,
+                0.7,
+                0.3
+              ]
+            }
+          ]
+        },
+        "scale": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": 0.7
+            }
+          ]
+        },
+        "rotation": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+              }
+            },
+            {
+              "t": 2.0,
+              "v": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 180.0
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "mesh",
+      "name": "Halo turned to the eye",
+      "model": "1dc89043-66ea-578c-a1d9-a6f5bfe78645",
+      "blend": "additive",
+      "anchor": {
+        "target": "$actor",
+        "bone": "mixamorig:RightHand"
+      },
+      "facing": "camera_position",
+      "tracks": {
+        "color": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": [
+                0.3,
+                0.8,
+                1.0
+              ]
+            }
+          ]
+        },
+        "scale": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": 0.4
+            },
+            {
+              "t": 1.0,
+              "v": 0.8
+            },
+            {
+              "t": 2.0,
+              "v": 0.4
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "mesh",
+      "name": "Upright disc",
+      "model": "1dc89043-66ea-578c-a1d9-a6f5bfe78645",
+      "blend": "additive",
+      "anchor": {
+        "target": "$actor",
+        "offset": {
+          "x": 0.0,
+          "y": 2.2,
+          "z": 0.0
+        }
+      },
+      "facing": "camera_yaw",
+      "tracks": {
+        "color": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": [
+                0.5,
+                1.0,
+                0.5
+              ]
+            }
+          ]
+        },
+        "scale": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": 0.7
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "mesh",
+      "name": "Full veil",
+      "model": "55fab546-328b-5c30-b9b1-55730ffc58bc",
+      "anchor": {
+        "camera": {
+          "distance": 1.5,
+          "unit": "view"
+        }
+      },
+      "tracks": {
+        "opacity": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": 0.0
+            },
+            {
+              "t": 0.6,
+              "v": 1.0
+            },
+            {
+              "t": 1.4,
+              "v": 1.0
+            },
+            {
+              "t": 2.0,
+              "v": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "mesh",
+      "name": "Emblem of the view",
+      "model": "1dc89043-66ea-578c-a1d9-a6f5bfe78645",
+      "blend": "additive",
+      "anchor": {
+        "camera": {
+          "distance": 1.5,
+          "unit": "view_height"
+        },
+        "offset": {
+          "x": 0.0,
+          "y": -0.34,
+          "z": 0.05
+        }
+      },
+      "tracks": {
+        "scale": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": 0.24
+            }
+          ]
+        },
+        "rotation": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+              }
+            },
+            {
+              "t": 2.0,
+              "v": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": -120.0
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "particles",
+      "name": "Sparks before the camera",
+      "particle": "ac254980-62da-577c-ad2a-1f9339b088d0",
+      "anchor": {
+        "camera": {
+          "distance": 2.5
+        }
+      }
+    }
+  ]
+}

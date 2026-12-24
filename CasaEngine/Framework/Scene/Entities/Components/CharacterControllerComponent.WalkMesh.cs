@@ -108,7 +108,7 @@ public partial class CharacterControllerComponent
     /// <summary>
     /// The field of the world when this controller is in the heading mode (<see cref="CharacterFieldMoveMode.HeadingDeflect"/> and a
     /// <see cref="TriangleMeshCollisionField"/> in the world), otherwise null: the controller then runs the footprint path (ADR-0283),
-    /// or flies (ADR-0418).
+    /// or flies (ADR-0473).
     /// </summary>
     private TriangleMeshCollisionField ResolveHeadingField()
         => MovementMode == CharacterMovementMode.Walking && _settings.FieldMoveMode == CharacterFieldMoveMode.HeadingDeflect ? Owner?.World?.CollisionField as TriangleMeshCollisionField : null;

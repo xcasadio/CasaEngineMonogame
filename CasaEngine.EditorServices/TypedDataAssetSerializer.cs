@@ -1,3 +1,4 @@
+using System.Text.Json;
 using CasaEngine.Framework.Assets.Data;
 using Newtonsoft.Json.Linq;
 
@@ -33,7 +34,7 @@ public static class TypedDataAssetSerializer
         schema.Validate(payload);
         var document = asset.CopyDocument();
         document["data"] = payload;
-        return asset.WithDocument(document);
+        return new TypedDataAsset(asset.Id, asset.SchemaId, asset.SchemaVersion, document, schema);
     }
 
     private static JObject SerializeData<T>(TypedDataSchema<T> schema, T data) where T : class
@@ -44,7 +45,7 @@ public static class TypedDataAssetSerializer
             throw new ArgumentException($"The payload must be an instance of '{typeof(T).FullName}'.", nameof(data));
         }
 
-        return TypedDataJson.ParseObject(schema.Serialize(data));
+        return TypedDataJson.ParseObject(JsonSerializer.Serialize(data, schema.Options));
     }
 
     private static JToken ApplyEdits(JToken? source, JToken? previous, JToken edited)

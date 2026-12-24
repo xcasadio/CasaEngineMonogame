@@ -63,7 +63,7 @@ Aucune.
 - **Editor** : `docs/editor/cutscene-editor.md`.
 - **Architecture** : `docs/architecture/cutscenes.md`.
 - **Tutorials** : aucun.
-- **ADR** : ADR-0425 (numéro provisoire réservé par le coordinateur), statut `Proposed`.
+- **ADR** : ADR-0479 (numéro provisoire réservé par le coordinateur), statut `Proposed`.
 - **Screenshots** : aucune.
 - **Examples** : `Projects/CutsceneAudioLifetimeSample` et son README.
 - **Documentation validation** : contrôle ciblé des liens et des index ; ligne S22 de `docs/documentation-coverage.md`.
@@ -72,3 +72,7 @@ Aucune.
 
 1. **Ajouter `lifetime: "Cutscene"` ?** Recommandation : oui. Si le joueur passe la scène, l'action `StopSound` n'est jamais atteinte : un son en boucle continuerait alors jusqu'à la fin du monde. Le défaut reste `World`.
 2. **`FadeSound` attend-il la fin du fondu ?** Recommandation : oui, comme `FadeMusic` ; dans un `Parallel`, il ne bloque pas le reste. `StopSound` n'attend pas, comme `StopMusic`.
+
+## Après la fusion de `main` (2026-12-24)
+
+`main` avait ajouté en parallèle les sons nommés et `StopSound` (changement `add-held-cutscene-sounds`, ADR-0419). Un seul système reste, celui de `main` : un son nommé finit avec sa lecture quelle que soit sa durée de vie, les sons de même nom sont arrêtés ou fondus ensemble, un arrêt dure au moins 10 ms. Ce changement n'apporte plus que `FadeSound` et `"lifetime": "Cutscene"` pour un son sans nom (ADR-0479) ; le delta de spécification est réduit à cela. La proposition et la conception ci-dessus décrivent l'état d'avant la fusion.

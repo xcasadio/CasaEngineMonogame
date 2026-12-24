@@ -3,7 +3,7 @@
 > **Status:** Implemented
 > **Verified against:** `6d3557a9`
 > **Verification:** manual check missing
-> **Summary:** How a running editor is driven from outside by the `casa-editor` command line or the `casa-editor-mcp` MCP server (the 55 commands, their rules and refusals), and the start-up automation options of the editor with their exit code.
+> **Summary:** How a running editor is driven from outside by the `casa-editor` command line or the `casa-editor-mcp` MCP server (the 62 commands, their rules and refusals), and the start-up automation options of the editor with their exit code.
 > **Code:** `CasaEngine.Editor/Remote/` (`EditorRemoteControl`, `EditorRemoteDispatcher`, `EditorRemote*Commands`), `CasaEngine.Editor/GameEditor.Remote.cs`, `CasaEngine.Editor/EditorAutomationOptions.cs`, `CasaEngine.Editor/EditorAutomationOutcome.cs`, `Tools/CasaEngine.Editor.Cli/`, `Tools/CasaEngine.Editor.Mcp/`, `Tools/CasaEngine.Editor.Remote.Protocol/`, `Tools/automation-smokes.sh`
 
 A running editor can be driven from outside: by the `casa-editor` command line, or by an AI agent through the `casa-editor-mcp` MCP server. Both call the same typed commands, served by the editor on a local pipe. The editor can also run a scripted session from its own command line (the automation options). How it is built: [architecture](../architecture/remote-control-and-automation.md). Decisions: [ADR-0092](../decisions/0092-editor-remote-control-for-tools-and-ai-agents.md) (world, entities, captures, play), [ADR-0093](../decisions/0093-editor-remote-control-covers-assets-panels-and-automation.md) (assets, panels, reparenting, automation flags) and [ADR-0145](../decisions/0145-editor-remote-control-edits-entity-assets.md) (entity assets) and [ADR-0331](../decisions/0331-remote-command-for-material-render-states.md) (render states of materials). Defects named D1 to D14 are those of [the review](../audits/retrodoc-review-remote-control-and-automation.md).
@@ -64,7 +64,7 @@ Seen in the editor (copy of `Projects/SpriteDrawOrderSample`): `casa-editor edit
 
 ### MCP server
 
-`.mcp.json` (Claude Code) and `.vscode/mcp.json` (Copilot) declare `casa-editor` on the built executable `Tools/CasaEngine.Editor.Mcp/bin/Debug/net9.0/casa-editor-mcp.exe`: build `CasaEngine.Editor.MonoGame.sln` first. Each editor command except `editor.hello` and `commands.list` is one MCP tool (53 tools; `entity.create` becomes `entity_create`), with `readOnlyHint` and `destructiveHint`, so a client can allow the read tools and keep asking for the others. Captures come back as images.
+`.mcp.json` (Claude Code) and `.vscode/mcp.json` (Copilot) declare `casa-editor` on the built executable `Tools/CasaEngine.Editor.Mcp/bin/Debug/net9.0/casa-editor-mcp.exe`: build `CasaEngine.Editor.MonoGame.sln` first. Each editor command except `editor.hello` and `commands.list` is one MCP tool (60 tools; `entity.create` becomes `entity_create`), with `readOnlyHint` and `destructiveHint`, so a client can allow the read tools and keep asking for the others. Captures come back as images.
 
 Without a serving editor the server lists a single tool, `editor_connection`, that says how to start one; the tool list is refreshed every 5 seconds and the client is told when it changes. `casa-editor-mcp --pid <id>` targets one editor; otherwise the only one, or the most recently started, chosen again at every call (D10: a second editor started during the session receives the following calls). Any other argument ends with exit code 2.
 
@@ -84,7 +84,7 @@ Not applicable: the tool has no panel of its own. It opens, brings to the front 
 
 ### Commands
 
-The editor serves 55 commands: the handshake `editor.hello` and `commands.list` (used by the tools themselves, not listed below) and the 53 below. Arguments in brackets are optional. An asset (`asset`) is named by its catalog id or its project-relative file. Every command is refused during Play when it is in the list of the Rules below.
+The editor serves 62 commands: the handshake `editor.hello` and `commands.list` (used by the tools themselves, not listed below) and the 60 below. Arguments in brackets are optional. An asset (`asset`) is named by its catalog id or its project-relative file. Every command is refused during Play when it is in the list of the Rules below.
 
 | Command | Arguments | Does | Undoable |
 | --- | --- | --- | --- |
@@ -109,6 +109,12 @@ The editor serves 55 commands: the handshake `editor.hello` and `commands.list` 
 | `history.undo`, `history.redo` | [`context`] | Steps a history: `world` (default) or an open asset panel (`context` = the asset id). | — |
 | `capture.window` | none | PNG of the editor window. | — |
 | `capture.viewport` | none | PNG of the world viewport. | — |
+| `viewport.handles` | `entity_id`, `component_id` | Lists the viewport handles of a component (`kind`, `index`, `label`, `world_position`, `screen_position` or null, `can_move`), its actions (`enabled`, `reason`) and its selected handle. | — |
+| `viewport.handle_select` | `entity_id`, `component_id`, [`kind`, `index`] | Selects a component and one of its handles, or no handle. | No |
+| `viewport.handle_drag_begin` | `entity_id`, `component_id`, `kind`, `index` | Starts dragging a handle; returns `start_position`. | — |
+| `viewport.handle_drag_move` | `position` or `delta` | Moves the dragged handle to a world position, or by a total world delta since the start; returns `world_position`. | — |
+| `viewport.handle_drag_end` | `commit` | `true` keeps the drag as one entry, `false` puts the start back; returns `changed` and `description`. | Yes |
+| `viewport.handle_action` | `entity_id`, `component_id`, `action`, [`kind`, `index`] | Runs an action of `viewport.handles`, such as `insert_after` or `delete`; returns `changed` and the selected handle. | Yes |
 | `play.status` | none | `editing`, `starting`, `playing`, `paused` or `stopping`. | — |
 | `play.start` | none | Builds the gameplay scripts if needed and starts Play: runs the project's code. | — |
 | `play.stop` | none | Stops Play. | — |
@@ -125,7 +131,7 @@ The editor serves 55 commands: the handshake `editor.hello` and `commands.list` 
 | `component.material_override` | `entity_id`, `component_id`, `slot`, `[material]` | Sets the material of a static model slot; `material` omitted or null clears it. | Yes |
 | `particle.create` | `name`, `folder`, [`preset`] | New particle asset from a preset. | No |
 | `particle.get` | `asset` | Opens the particle and returns its emitters. | — |
-| `particle.set_property` | `asset`, `property`, `value` | Sets a particle property through the panel history. | Yes |
+| `particle.set_property` | `asset`, `property`, `value` | Sets a particle property through the panel history. A start gradient (`startgradient`) refuses the values `fire`, `smoke`, `magic` and `magicblue`, which are transparent at birth; use `colorlifetime`. | Yes |
 | `particle.save` | `asset` | Writes the particle asset. | — |
 | `particle.drop` | `entity_id`, `asset` | Puts a particle asset on an entity (its particle system takes it, or one is added). | Yes |
 | `screen.get` | `asset` | Opens the UI screen and returns its node tree. | — |
@@ -140,13 +146,16 @@ The editor serves 55 commands: the handshake `editor.hello` and `commands.list` 
 | `entity_asset.add_component` | `asset`, `type`, [`parent_component_id`] | Adds a component to the asset's entity. | Yes |
 | `entity_asset.remove_component` | `asset`, `component_id` | Removes a component from the asset's entity. | Yes |
 | `entity_asset.save` | `asset` | Writes the file when the panel has unsaved changes; says so in `written`. | — |
+| `camera_track.upgrade` | [`asset`] | Rewrites version 1 camera tracks (`.cameratrack`) as version 2, in seconds ([ADR-0393](../decisions/0393-camera-track-keys-are-seconds.md)): the track given by `asset`, or every catalogued track. Returns `written`, `unchanged` (already version 2, never rewritten) and `failed` (file and the loader's error; with `asset` the call fails instead). A written file reads back bit for bit equal to the upgrade the loader makes in memory, and keeps the keys the reader does not know (`CameraTrackAssetJsonWriter`). | **No** |
 
 "Undoable" means one entry in a history: the world history for the world edits, the panel history of the asset for the asset edits. `—` is a command that changes nothing to undo or writes a file. The detail of each asset family is in the guide of its editor: [materials](materials-and-shaders-editor.md), [particles](particles-editor.md), [UI screens](ui-screens-editor.md), [sounds](audio-editor.md), [entity assets](world-and-entities-editor.md); the world edits are in [world editing](world-editing.md). There is no cutscene command; the cutscene editor is reached by automation options ([cutscene editor](cutscene-editor.md)).
 
 ### Rules
 
+- A command that is not read-only does not see a gizmo drag in progress in the editor: the object is put back where it was before the command reads the world. An accepted command cancels the drag; a refused one leaves it going. `history.undo` and `history.redo` cancel it and undo nothing else.
 - Every world edit is one entry in the world history, whatever panel has the focus: `history.undo`, or Ctrl+Z after a click in the world viewport, undoes it.
-- **Play mode.** These commands are refused with the reason `play_mode_active` and the message `The editor is in play mode: call play.stop first.`: `world.create`, `world.open`, `project.save`, `entity.create`, `entity.delete`, `entity.rename`, `entity.reparent`, `entity.duplicate`, `component.add`, `component.remove`, `property.set`, `history.undo`, `history.redo`, `component.material_override`, `material.create`, `material.set_property`, `material.set_render_states`, `material.save`, `particle.create`, `particle.set_property`, `particle.save`, `particle.drop`, `sound.create`, `sound.set_property`, `sound.save`, `screen.set_property` and the six `entity_asset.*` commands (`entity_asset.get` and `entity_asset.create` included); `asset.open` of an `.entity` is refused too. The reads, `selection.set`, `capture.*`, `play.*`, `panel.*`, `asset.open` of the other types and `material.get`, `particle.get`, `screen.get` and `sound.get` are not. See [Play in the editor](play-in-editor.md).
+- **Play mode.** These commands are refused with the reason `play_mode_active` and the message `The editor is in play mode: call play.stop first.`: `world.create`, `world.open`, `project.save`, `entity.create`, `entity.delete`, `entity.rename`, `entity.reparent`, `entity.duplicate`, `component.add`, `component.remove`, `property.set`, `history.undo`, `history.redo`, `component.material_override`, `material.create`, `material.set_property`, `material.set_render_states`, `material.save`, `particle.create`, `particle.set_property`, `particle.save`, `particle.drop`, `sound.create`, `sound.set_property`, `sound.save`, `screen.set_property`, `camera_track.upgrade`, `viewport.handle_select`, `viewport.handle_drag_begin`, `viewport.handle_drag_move`, `viewport.handle_drag_end`, `viewport.handle_action` and the six `entity_asset.*` commands (`entity_asset.get` and `entity_asset.create` included); `asset.open` of an `.entity` is refused too. The reads, `selection.set`, `capture.*`, `play.*`, `panel.*`, `asset.open` of the other types and `material.get`, `particle.get`, `screen.get`, `sound.get` and `viewport.handles` are not. See [Play in the editor](play-in-editor.md).
+- **Handle drags.** A drag is three commands, `viewport.handle_drag_begin`, `viewport.handle_drag_move` (any number) and `viewport.handle_drag_end`, so that `capture.viewport` can be called while it is open. The same edit as with the mouse is made ([ADR-0398](../decisions/0398-viewport-component-handles.md)). The drag is cancelled, and the start is put back, after 30 seconds without a drag command, when the user presses the left button in the view, and by `history.undo` or `project.save`. A move or an end without an open drag is refused with `not_found`. An argument that is not in the table is refused.
 - `world.create` and `world.open` are refused while the world has unsaved changes (`unsaved_changes`): call `project.save` first. They answer when the new world is the current one (up to 60 seconds, then `timeout`).
 - `world.create` refuses a name that is not valid (letters, digits, space, `_`, `-`, 64 characters at most) and a file `<name>.world` that already exists at the root (`invalid_argument`).
 - `component.add`: with `parent_component_id` the new SceneComponent becomes its child; without it a SceneComponent becomes the root, refused when the entity already has one; any other component goes in the component list. `component.remove` refuses a SceneComponent that has children.
@@ -215,7 +224,7 @@ Run order and timing are fixed by the editor, not by the order of the options. O
 
 - `--open-asset`, `--content-folder`, `--create-particle-asset` and `--drop-particle-asset` refuse a path outside the project (an absolute path inside it still works). `--project`, `--diagnostics-out` and `--screenshot-out` are not concerned.
 - `--set-screen-property` refuses a property the UI screen inspector does not list for the node.
-- `--set-material-property` and `--set-particle-property` apply the value bounds above: NaN, infinity, out-of-range values, numeric enums and unknown or wrongly typed texture ids are refused.
+- `--set-material-property` and `--set-particle-property` apply the value bounds above: NaN, infinity, out-of-range values, numeric enums and unknown or wrongly typed texture ids are refused. `--set-particle-property` also refuses the transparent start gradients, like `particle.set_property`.
 - The commands used by the flags run in process on the game thread, never through the pipe, and check their arguments exactly as for a client.
 - **Exit code.** The process exits with 0, 1 or 2 when the run ends by itself. 2: the run timed out. 1: the diagnostics hold a line that starts with `[Automation] Unable to open asset`, `[Automation] Failed to `, `[Automation] Refused to ` or `[Automation] Timed out`, or a play smoke step failed. Else 0. Other failure lines do not count (D1): see Limitations.
 - **Restore at the end of a run.** `--set-material-property`, `--set-particle-property`, `--set-texture-sampler` and `--set-static-model-material` snapshot the file before the first edit and write it back at the end (the asset is reloaded). A text file (material, particle) is restored only if it still holds what the automation wrote: with `--remote`, a change an agent made meanwhile is kept and a `Kept '…'` line is logged. `--create-particle-asset` creates an asset that the end of the run deletes, under the same rule, unless `--keep-open` is set. `--save-project` restores nothing. `--document-undo-smoke` on a sound leaves the edited `.sound` file (D2).
@@ -254,9 +263,9 @@ Not applicable: no shortcut belongs to the tool. A world edit made remotely is o
 
 ## Undo and redo
 
-- World edits: one entry each in the world history (`entity.create`, `entity.delete`, `entity.rename`, `entity.duplicate`, `entity.reparent`, `component.add`, `component.remove`, `property.set`, `component.material_override`, `particle.drop`). `history.undo` and `history.redo` step it; `description` is the label of the entry (seen: `Rename Entity`, `Add Entity`).
+- World edits: one entry each in the world history (`entity.create`, `entity.delete`, `entity.rename`, `entity.duplicate`, `entity.reparent`, `component.add`, `component.remove`, `property.set`, `component.material_override`, `particle.drop`, `viewport.handle_drag_end` with `commit: true` when the content changed, `viewport.handle_action`). `history.undo` and `history.redo` step it; `description` is the label of the entry (seen: `Rename Entity`, `Add Entity`).
 - Asset panel edits (`material.set_property`, `material.set_render_states`, `particle.set_property`, `screen.set_property`, `entity_asset.*` edits): the history of the open panel, reached with `context` = the asset id.
-- Not undoable: `world.create`, `world.open`, `project.save`, `selection.set`, the panel commands, `asset.open`, the `*.create` and `*.save` commands, `play.*` and `capture.*`. `sound.set_property` is not undone by `history.undo`; Edit > Undo in the sound panel undoes it (see Assets). Opening a world clears its history ([ADR-0092](../decisions/0092-editor-remote-control-for-tools-and-ai-agents.md)).
+- Not undoable: `world.create`, `world.open`, `project.save`, `selection.set`, `viewport.handle_select`, the panel commands, `asset.open`, the `*.create` and `*.save` commands, `play.*` and `capture.*`. `sound.set_property` is not undone by `history.undo`; Edit > Undo in the sound panel undoes it (see Assets). Opening a world clears its history ([ADR-0092](../decisions/0092-editor-remote-control-for-tools-and-ai-agents.md)).
 - The MCP server tells the model that each world change is one undoable step; `world.create` and `world.open` are not.
 
 ## Limitations

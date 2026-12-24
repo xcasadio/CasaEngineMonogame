@@ -26,8 +26,23 @@ public static class UIScreenDocumentFileWriter
     /// <returns>The bytes written to the file.</returns>
     public static byte[] Write(UIScreenDocument document, string sourceXamlFilePath, UIScreenXamlSerializer serializer)
     {
-        ArgumentNullException.ThrowIfNull(document);
         ArgumentException.ThrowIfNullOrWhiteSpace(sourceXamlFilePath);
+        return Write(document, sourceXamlFilePath, Prepare(document, serializer));
+    }
+
+    /// <summary>What <see cref="Prepare"/> made of a document.</summary>
+    /// <param name="Bytes">The content of the XAML file.</param>
+    /// <param name="Snapshot">The semantic snapshot of the document those bytes hold.</param>
+    public readonly record struct PreparedContent(byte[] Bytes, string Snapshot);
+
+    /// <summary>
+    /// The content <see cref="Write(UIScreenDocument, string, UIScreenXamlSerializer)"/> would write, without a write: a save of
+    /// several files finds out first whether it can make all of them.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The serializer refuses the document.</exception>
+    public static PreparedContent Prepare(UIScreenDocument document, UIScreenXamlSerializer serializer)
+    {
+        ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(serializer);
 
         // Whether the document actually changed since it was opened is decided from a semantic snapshot
@@ -38,21 +53,25 @@ public static class UIScreenDocumentFileWriter
         if (document.OriginalBytes != null
             && string.Equals(currentSnapshot, document.BaselineSemanticSnapshot, StringComparison.Ordinal))
         {
-            File.WriteAllBytes(sourceXamlFilePath, document.OriginalBytes);
-            return document.OriginalBytes;
+            return new PreparedContent(document.OriginalBytes, currentSnapshot);
         }
-        else
-        {
-            var serialized = serializer.Serialize(document);
-            var bytes = EncodeWithOriginalBom(serialized, document.OriginalBytes);
-            File.WriteAllBytes(sourceXamlFilePath, bytes);
 
-            // The file on disk now matches this state exactly: keep the document's own bookkeeping in
-            // sync so a later unmodified write (no further edits) takes the byte-identical fast path too.
-            document.OriginalBytes = bytes;
-            document.BaselineSemanticSnapshot = currentSnapshot;
-            return bytes;
-        }
+        return new PreparedContent(EncodeWithOriginalBom(serializer.Serialize(document), document.OriginalBytes), currentSnapshot);
+    }
+
+    /// <summary>Writes what <see cref="Prepare"/> made of <paramref name="document"/>, not edited since.</summary>
+    /// <returns>The bytes written to the file.</returns>
+    public static byte[] Write(UIScreenDocument document, string sourceXamlFilePath, PreparedContent content)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentException.ThrowIfNullOrWhiteSpace(sourceXamlFilePath);
+        File.WriteAllBytes(sourceXamlFilePath, content.Bytes);
+
+        // The file on disk now matches this state exactly: keep the document's own bookkeeping in
+        // sync so a later unmodified write (no further edits) takes the byte-identical fast path too.
+        document.OriginalBytes = content.Bytes;
+        document.BaselineSemanticSnapshot = content.Snapshot;
+        return content.Bytes;
     }
 
     /// <summary>

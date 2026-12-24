@@ -10,7 +10,7 @@ Décrire l'asset `.transformtrack` : une suite de clés de position, de rotation
 
 Un fichier `.transformtrack` SHALL porter `version` (1) et au moins un des canaux `position`, `rotation` et `scale`. La durée de la piste SHALL être le plus grand temps de clé.
 
-Source : décision du design, à enregistrer dans l'ADR-0424
+Source : décision du design, à enregistrer dans l'ADR-0478
 
 #### Scenario: Canal absent
 
@@ -26,7 +26,7 @@ Source : décision du design, à enregistrer dans l'ADR-0424
 
 Un canal SHALL porter `keys`, une liste non vide de lignes `[temps, x, y, z]`, ou `[temps, x, y, z, w]` pour un quaternion de rotation, chacune suivie facultativement de `"linear"` (défaut) ou `"step"`. Les temps SHALL être en secondes, finis, supérieurs ou égaux à 0 et strictement croissants dans leur canal.
 
-Source : décision du design, à enregistrer dans l'ADR-0424
+Source : décision du design, à enregistrer dans l'ADR-0478
 
 #### Scenario: Interpolation omise
 
@@ -48,7 +48,7 @@ Source : même contrat que `CasaEngine/Framework/Scene/Cameras/CameraTrackAsset.
 
 À un instant donné, chaque canal SHALL donner la valeur de sa première clé avant celle-ci, de sa dernière clé après celle-ci et, entre deux clés, la valeur interpolée selon la clé de gauche : `linear` en ligne droite pour la position et l'échelle et par l'arc le plus court pour la rotation, `step` en gardant la valeur de gauche.
 
-Source : décision du design, à enregistrer dans l'ADR-0424
+Source : décision du design, à enregistrer dans l'ADR-0478
 
 #### Scenario: Saut entre deux clés
 

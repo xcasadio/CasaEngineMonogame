@@ -10,7 +10,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Animation;
 
-/// <summary>What an animated sprite queues in the modes that turn it (ADR-0411). No GPU: the queue is read back.</summary>
+/// <summary>What an animated sprite queues in the modes that turn it (ADR-0467). No GPU: the queue is read back.</summary>
 public class AnimatedSpriteOrientationTests
 {
     private static readonly Rectangle Source = new(8, 4, 20, 10);

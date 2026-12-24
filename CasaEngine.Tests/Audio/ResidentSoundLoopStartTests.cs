@@ -7,7 +7,7 @@ using Xunit;
 namespace CasaEngine.Tests.Audio;
 
 /// <summary>
-/// A looped resident sound loops back to <see cref="SoundAsset.LoopStartSample"/> (ADR-0410), observed through the rendered
+/// A looped resident sound loops back to <see cref="SoundAsset.LoopStartSample"/> (ADR-0466), observed through the rendered
 /// output of the software backend. Most clips run at the output rate and are played at a constant gain, so an output frame is
 /// one source frame times that gain. The process-global <see cref="Logs"/> are captured, hence the serialized collection.
 /// </summary>

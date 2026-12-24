@@ -1,6 +1,6 @@
 namespace CasaEngine.Framework.Scene.Entities.Components;
 
-/// <summary>How a sprite component is turned when it is drawn (ADR-0411).</summary>
+/// <summary>How a sprite component is turned when it is drawn (ADR-0467).</summary>
 public enum SpriteOrientationMode
 {
     /// <summary>The sprite is drawn in the XY plane of the world: the orientation of its component is ignored.</summary>
