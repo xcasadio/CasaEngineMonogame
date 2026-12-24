@@ -46,8 +46,8 @@ public sealed class CutsceneRolesTests
               "id": "{{id}}",
               "name": "Old",
               "type": "CutsceneAsset",
-              "version": 1,
-              "schema_version": 1,
+              "version": 2,
+              "schema_version": 2,
               "root_action": {
                 "type": "Sequence",
                 "actions": [

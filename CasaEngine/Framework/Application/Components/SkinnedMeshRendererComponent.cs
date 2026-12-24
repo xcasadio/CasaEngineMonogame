@@ -213,7 +213,9 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         bool useNearestFadedSurface,
         MeshRenderLayer renderLayer,
         int backgroundPriority,
-        SkinnedDissolve dissolve)
+        SkinnedDissolve dissolve,
+        float cameraOcclusion = 0f,
+        CasaEngine.Framework.Scene.Entities.Components.CameraOccluderComponent cameraOccluder = null)
     {
         ArgumentNullException.ThrowIfNull(mesh);
         ArgumentNullException.ThrowIfNull(poseProvider);
@@ -242,6 +244,8 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         info.UseNearestFadedSurface = useNearestFadedSurface && opacity > 0f;
         info.NearestLayerDepthWritten = false;
         info.BackgroundPriority = backgroundPriority;
+        info.CameraOcclusion = cameraOcclusion;
+        info.CameraOccluder = cameraOccluder;
         info.SubmissionOrder = _submissionOrder.Next();
         var submissions = renderLayer == MeshRenderLayer.Background ? _backgroundMeshes : _meshInfos;
         submissions.Add(info);
@@ -397,6 +401,12 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
     {
         foreach (var info in _backgroundMeshes)
         {
+            if (info.IsCameraOccluded)
+            {
+                // A background mesh has no shadow of its own to keep: an occluded one is not drawn at all (ADR-0394).
+                continue;
+            }
+
             var model = info.SkinnedMesh;
             var skinningMode = SkinningModeSelectionResolver.ResolveEffective(info.SkinningModeSelection, model.SkinningMode,
                 info.PoseProvider.CanUseDualQuaternionSkinning);
@@ -434,7 +444,8 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         var info = item.Info;
         DrawRiggedMesh(info.SkinnedMesh, item.Mesh, item.Texture, info.World, info.PoseProvider, item.SkinningMode,
             false, info.Material, info.PbrMaterial, info.TintColor, info.TintAmount, info.BlendModeOverride, info.Opacity,
-            info.BaseTintColor, info.BaseTintAmount, info.Dissolve, in context, backgroundPass: pass);
+            info.BaseTintColor, info.BaseTintAmount, info.Dissolve, in context, backgroundPass: pass,
+            cameraOcclusion: info.CameraOcclusion, cameraOccluder: info.CameraOccluder);
     }
 
     private void FlushForeground(in RenderFrame frame, RenderStats stats, ViewTransparentQueue transparentQueue)
@@ -487,6 +498,13 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
                     continue;
                 }
 
+                // Out of the colour passes, and so of the blended layers too; DrawShadowCasters keeps it (ADR-0394).
+                if (meshInfo.IsCameraOccluded)
+                {
+                    stats.CameraOccludedItems++;
+                    continue;
+                }
+
                 SkinningMode effectiveSkinningMode = SkinningModeSelectionResolver.ResolveEffective(
                     meshInfo.SkinningModeSelection,
                     meshInfo.SkinnedMesh.SkinningMode,
@@ -505,7 +523,8 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
                         item.Info.SkinnedMesh, item.Mesh, item.Texture, item.Info.World, item.Info.PoseProvider,
                         item.SkinningMode, item.Info.ReceiveShadows, item.Info.Material, item.Info.PbrMaterial,
                         item.Info.TintColor, item.Info.TintAmount, item.Info.BlendModeOverride, item.Info.Opacity,
-                        item.Info.BaseTintColor, item.Info.BaseTintAmount, item.Info.Dissolve, in context);
+                        item.Info.BaseTintColor, item.Info.BaseTintAmount, item.Info.Dissolve, in context,
+                        cameraOcclusion: item.Info.CameraOcclusion, cameraOccluder: item.Info.CameraOccluder);
                 }
             }
             else if (_transparentMeshes.Count > 0 || transparentQueue.RetainSkinnedShadowCasters)
@@ -585,7 +604,8 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
             item.Info.SkinnedMesh, item.Mesh, item.Texture, item.Info.World, item.Info.PoseProvider,
             item.SkinningMode, item.Info.ReceiveShadows, item.Info.Material, item.Info.PbrMaterial,
             item.Info.TintColor, item.Info.TintAmount, item.Info.BlendModeOverride, item.Info.Opacity,
-            item.Info.BaseTintColor, item.Info.BaseTintAmount, item.Info.Dissolve, in context);
+            item.Info.BaseTintColor, item.Info.BaseTintAmount, item.Info.Dissolve, in context,
+            cameraOcclusion: item.Info.CameraOcclusion, cameraOccluder: item.Info.CameraOccluder);
     }
 
     internal void ClearTransparentMeshes()
@@ -705,7 +725,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         {
             foreach (var meshInfo in _meshInfos)
             {
-                if (meshInfo.SkinnedMesh == null || meshInfo.PoseProvider == null)
+                if (meshInfo.SkinnedMesh == null || meshInfo.PoseProvider == null || meshInfo.IsCameraOccluded)
                 {
                     continue;
                 }
@@ -736,6 +756,18 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
                         continue;
                     }
 
+                    // A fading mesh whose colour shader has no dither is shown hidden: its depth goes with it (ADR-0394 D11).
+                    if (meshInfo.CameraOcclusion > 0f)
+                    {
+                        LitDiffuseMaterial diffuseMaterial = meshInfo.PbrMaterial is null ? meshInfo.Material ?? _defaultMaterial : null;
+                        ShaderFeature colourFeatures = ResolveColourFeatures(material, diffuseMaterial, mesh);
+                        var colourShader = EffectiveShaderResolver.Resolve(material, colourFeatures, effectiveSkinningMode);
+                        if (!CameraOcclusionShaderBinder.CanDraw(_shaderSelector!.Resolve(colourShader.ShaderId, colourFeatures).Shader, meshInfo.CameraOcclusion))
+                        {
+                            continue;
+                        }
+                    }
+
                     // Same cutoff the colour pass ends up with: the per-mesh glTF cutoff wins, else the material's when it is alpha tested.
                     float alphaCutoff = mesh.AlphaCutoff >= 0f
                         ? mesh.AlphaCutoff
@@ -754,6 +786,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
                         coverage,
                         meshInfo.Dissolve,
                         riggedModel.GetBindLargestDimension(),
+                        meshInfo.CameraOcclusion,
                         in context);
                 }
             }
@@ -762,6 +795,19 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         {
             prepass.EndDraw(context.Device);
         }
+    }
+
+    // The shader features of the colour draw of a skinned mesh (DrawRiggedMesh); the scene depth pre-pass reads them too, to
+    // learn whether a fading mesh is drawn or shown hidden.
+    private static ShaderFeature ResolveColourFeatures(MaterialBase material, LitDiffuseMaterial diffuseMaterial, RiggedModel.RiggedModelMesh mesh)
+    {
+        var features = RenderFeatureResolver.ResolveSkinned(material, mesh);
+        if (diffuseMaterial is not null && diffuseMaterial.BasColor is null)
+        {
+            features |= ShaderFeature.BasColorTexture;
+        }
+
+        return features;
     }
 
     /// <summary>
@@ -782,7 +828,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         SamplerState samplerState,
         in RenderContext context)
         => DrawSceneDepthMesh(shader, mesh, world, poseProvider, skinningMode, maskTexture, alphaCutoff,
-            rasterizerState, samplerState, default, SkinnedDissolve.None, 0.0f, in context);
+            rasterizerState, samplerState, default, SkinnedDissolve.None, 0.0f, 0f, in context);
 
     private static void DrawSceneDepthMesh(
         ShaderWrapper shader,
@@ -797,8 +843,14 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         SkinnedMaterialCoverage coverage,
         in SkinnedDissolve dissolve,
         float bindLargestDimension,
+        float cameraOcclusion,
         in RenderContext context)
     {
+        if (!CameraOcclusionShaderBinder.CanDraw(shader, cameraOcclusion))
+        {
+            return;
+        }
+
         var vertexDeclaration = SkinningModeShaderResolver.ResolveVertexDeclaration(skinningMode);
         mesh.Initialize(context.Device, vertexDeclaration);
         if (mesh.IndexBuffer == null)
@@ -838,6 +890,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
             shader.SetParameter(ShaderParameterNames.Bones, poseProvider.SkinningPalette);
         }
 
+        bool dithered = CameraOcclusionShaderBinder.Begin(shader, cameraOcclusion, context.Device);
         context.Device.SetVertexBuffer(vertexBuffer);
         context.Device.Indices = mesh.IndexBuffer;
 
@@ -851,6 +904,11 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
                 mesh.NumberOfVertices,
                 0,
                 mesh.NumberOfIndices / 3);
+        }
+
+        if (dithered)
+        {
+            CameraOcclusionShaderBinder.End(shader);
         }
 
         if (context.Stats is not null)
@@ -891,7 +949,8 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
 
             DrawRiggedMesh(riggedModel, mesh, texture, info.World, info.PoseProvider, item.SkinningMode,
                 info.ReceiveShadows, info.Material, info.PbrMaterial, info.TintColor, info.TintAmount,
-                info.BlendModeOverride, info.Opacity, info.BaseTintColor, info.BaseTintAmount, info.Dissolve, in context, depthOnly: true);
+                info.BlendModeOverride, info.Opacity, info.BaseTintColor, info.BaseTintAmount, info.Dissolve, in context, depthOnly: true,
+                cameraOcclusion: info.CameraOcclusion, cameraOccluder: info.CameraOccluder);
         }
     }
 
@@ -923,7 +982,8 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
             {
                 DrawRiggedMesh(riggedModel, mesh, texture, info.World, info.PoseProvider, skinningMode,
                     info.ReceiveShadows, info.Material, info.PbrMaterial, info.TintColor, info.TintAmount,
-                    info.BlendModeOverride, info.Opacity, info.BaseTintColor, info.BaseTintAmount, info.Dissolve, in context);
+                    info.BlendModeOverride, info.Opacity, info.BaseTintColor, info.BaseTintAmount, info.Dissolve, in context,
+                    cameraOcclusion: info.CameraOcclusion, cameraOccluder: info.CameraOccluder);
             }
         }
     }
@@ -990,7 +1050,9 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         in SkinnedDissolve dissolve,
         in RenderContext context,
         bool depthOnly = false,
-        BackgroundMeshPass backgroundPass = null)
+        BackgroundMeshPass backgroundPass = null,
+        float cameraOcclusion = 0f,
+        CasaEngine.Framework.Scene.Entities.Components.CameraOccluderComponent cameraOccluder = null)
     {
         var vertexDeclaration = SkinningModeShaderResolver.ResolveVertexDeclaration(skinningMode);
         mesh.Initialize(context.Device, vertexDeclaration);
@@ -1023,13 +1085,16 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         RasterizerState rasterizerOverride = mesh.IsDoubleSided ? RasterizerState.CullNone : null;
         SamplerState samplerOverride = mesh.UseNearestFiltering ? SamplerState.PointClamp : null;
 
-        var features = RenderFeatureResolver.ResolveSkinned(material, mesh);
-        if (diffuseMaterial is not null && diffuseMaterial.BasColor is null)
-        {
-            features |= ShaderFeature.BasColorTexture;
-        }
+        var features = ResolveColourFeatures(material, diffuseMaterial, mesh);
         var effectiveShader = EffectiveShaderResolver.Resolve(material, features, skinningMode);
         var resolvedShader = _shaderSelector!.Resolve(effectiveShader.ShaderId, features);
+        if (!CameraOcclusionShaderBinder.CanDraw(resolvedShader.Shader, cameraOcclusion))
+        {
+            // A fading mesh whose shader has no dither is shown hidden (ADR-0394).
+            cameraOccluder?.NoteMissingDither(material);
+            return;
+        }
+
         var meshWorld = world * poseProvider.GetMeshNodeTransform(mesh);
 
         var coverage = SkinnedMaterialCoverage.Resolve(mesh, materialOverride, pbrMaterial, blendModeOverride, opacity);
@@ -1163,6 +1228,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
             resolvedShader.Shader.SetParameter(ShaderParameterNames.Bones, poseProvider.SkinningPalette);
         }
 
+        bool dithered = CameraOcclusionShaderBinder.Begin(resolvedShader.Shader, cameraOcclusion, context.Device);
         context.Device.SetVertexBuffer(vertexBuffer);
         context.Device.Indices = mesh.IndexBuffer;
 
@@ -1181,6 +1247,11 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
                 mesh.NumberOfVertices,
                 0,
                 mesh.NumberOfIndices / 3);
+        }
+
+        if (dithered)
+        {
+            CameraOcclusionShaderBinder.End(resolvedShader.Shader);
         }
 
         if (context.Stats is not null)
@@ -1355,6 +1426,15 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         public SkinnedDissolve Dissolve { get; set; }
 
         public bool UseNearestFadedSurface { get; set; }
+
+        /// <summary>The camera occlusion of the submitting entity in the view (ADR-0394); 0 draws the mesh.</summary>
+        public float CameraOcclusion { get; set; }
+
+        /// <summary>True when <see cref="CameraOcclusion"/> takes the mesh out of the colour and depth passes; its shadow stays.</summary>
+        public bool IsCameraOccluded => CameraOcclusion >= 1f;
+
+        /// <summary>The camera occluder that gave <see cref="CameraOcclusion"/>; null when none.</summary>
+        public CasaEngine.Framework.Scene.Entities.Components.CameraOccluderComponent CameraOccluder { get; set; }
 
         /// <summary>Set once the nearest-layer depth of this component is written for this frame.</summary>
         public bool NearestLayerDepthWritten { get; set; }

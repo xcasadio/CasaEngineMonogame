@@ -98,6 +98,13 @@ public abstract class RenderPass
     {
         var resolvedShader = shaderSelector.Resolve(in item);
         var shader = resolvedShader.Shader;
+        if (!CameraOcclusionShaderBinder.CanDraw(shader, item.CameraOcclusion))
+        {
+            // A fading mesh whose shader has no dither is shown hidden (ADR-0394).
+            item.CameraOccluder?.NoteMissingDither(item.Material);
+            return;
+        }
+
         var device = context.Device;
         device.SetVertexBuffer(item.Mesh.VertexBuffer);
         device.Indices = item.Mesh.IndexBuffer;
@@ -122,6 +129,8 @@ public abstract class RenderPass
             shader.SetParameter(ShaderParameterNames.ActiveShadowLightCount, 0f);
             shader.SetTextureParameter(ShaderParameterNames.ShadowMapTexture, null, context.Stats);
         }
+
+        bool dithered = CameraOcclusionShaderBinder.Begin(shader, item.CameraOcclusion, device);
 
         if (item.SubMesh is { } sub)
         {
@@ -150,6 +159,11 @@ public abstract class RenderPass
                 }
                 device.DrawIndexedPrimitives(item.Mesh.PrimitiveType, 0, 0, primCount);
             }
+        }
+
+        if (dithered)
+        {
+            CameraOcclusionShaderBinder.End(shader);
         }
 
         if (stats is not null)

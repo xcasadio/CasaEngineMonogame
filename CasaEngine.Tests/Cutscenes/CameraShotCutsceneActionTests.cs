@@ -227,7 +227,7 @@ public sealed class CameraShotCutsceneActionTests
         scene.Play(Sequence(
             Shot(OnBone("Model", "Hand", Vector3.Zero, follow: false),
                 OnBone("Model", "Hand", new Vector3(0f, 1f, 0f), follow: true)),
-            new WaitFramesCutsceneActionData { Frames = 5 }));
+            new WaitCutsceneActionData { Seconds = 5f / StepsPerSecond }));
 
         producer.Step();
         scene.Step();
@@ -254,7 +254,7 @@ public sealed class CameraShotCutsceneActionTests
         CutsceneDirector producer = scene.World.RuntimeSystems.CreateCutsceneDirector(StepsPerSecond, true);
         producer.Play(Asset(new PlayClipCutsceneActionData { EntityName = "Child", Clip = "Reach" }));
         scene.Play(Sequence(Shot(OnBone("Child", "Hand", Vector3.Zero, follow: true), At(Far)),
-            new WaitFramesCutsceneActionData { Frames = 5 }));
+            new WaitCutsceneActionData { Seconds = 5f / StepsPerSecond }));
 
         producer.Step();
         scene.Step();
@@ -397,7 +397,7 @@ public sealed class CameraShotCutsceneActionTests
         var offset = new Vector3(0f, 2f, 0f);
         scene.Play(Sequence(track,
             Shot(OnBone("Model", "Hand", offset, follow: true), At(Far), wait: false),
-            new WaitFramesCutsceneActionData { Frames = 2 }, track));
+            new WaitCutsceneActionData { Seconds = 2f / StepsPerSecond }, track));
         var trackComponent = CameraTrackTestRig.Track(scene.CameraEntity);
 
         for (int step = 0; step < 9; step++)

@@ -79,8 +79,8 @@ The content browser uses reversible file operations backed by:
 Key rules:
 
 - Delete is staged through editor trash instead of immediate irreversible removal.
-- Move and rename update the asset catalog together with filesystem paths, when the whole operation succeeds (see the second Content Browser limitation below).
-- Copy and import restore created files and catalog entries on redo, but only for the first undo and redo cycle (see the first Content Browser limitation below).
+- Move and rename update the asset catalog together with filesystem paths, when the whole operation succeeds (see the Content Browser limitation below).
+- Undoing a copy, a duplicate or an import moves the created files to the Content Browser trash, and redo restores them with their catalog entries, over as many cycles as wanted.
 - Undo/redo restores current folder and selection through panel view-state snapshots.
 
 ## Integrating a New Editable Panel

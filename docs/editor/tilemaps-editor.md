@@ -69,7 +69,7 @@ Importing a `.tmx` or a `.tmj` (`EditorAssetImportService.ImportFile` tests the 
 
 - one `.tileMap` named after the map file (`<map>.tileMap`, catalog name `<map>`), with the map size, one layer per Tiled tile layer, the tile ids, the tileset used by each cell, the flip flags, the custom properties of the map and of each layer, and the object layers;
 - one `.tileset` per Tiled tileset: `<map>.tileset` (catalog name `<map>_TileSet`) when the map has one tileset; with several, a file named after each Tiled tileset;
-- each tileset image copied into the folder, with a `.texture` wrapper next to it (the sampler state of the wrapper is described in [assets-editor.md](assets-editor.md)).
+- each tileset image copied into the folder, with a `.texture` wrapper next to it (an image the folder already holds byte for byte is reused, with the `.texture` that samples it; the sampler state of the wrapper is described in [assets-editor.md](assets-editor.md)).
 
 What the import puts in the data:
 

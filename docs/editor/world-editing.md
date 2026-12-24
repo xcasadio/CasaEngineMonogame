@@ -193,11 +193,11 @@ The editor-wide keys are ignored while a text box that can be edited, a context 
 
 ## Saving
 
-- `File > Save` and Ctrl+S call `GameEditor.SaveCurrentProject`: it refuses during Play and without a project, writes the modified asset documents, the modified game modes, then the current world and the project settings, then the asset catalog. The log gets `Project saved: <project file>`. The tab loses its ` *`.
+- `File > Save` and Ctrl+S call `GameEditor.SaveCurrentProject`: it refuses during Play and without a project, writes the modified asset documents, the modified game modes, then the current world and the project settings, then the asset catalog. The log gets `Project saved: <project file>`, also when a UI screen or another asset document was not written, but not when the world write failed. The tab loses its ` *`. Before the save, `File > Save` and Ctrl+S ask about the UI screens that another program changed ([ui-screens-editor.md](ui-screens-editor.md#saving)).
 - The world is written to its file as JSON by `EditorWorldWriter.SaveWorld`. On `EmptyProject` the save also rewrote `AssetInfos.json` and `empty.json`; the [tutorial](../tutorials/first-world-in-the-editor.md#ordered-steps) lists the differences.
 - An entity that references a `.entity` asset only saves its position, rotation and scale: its new name, its added components and the other property changes are lost on reload (D1). Child entities are not written (D5, and D18 of [the world and entities review](../audits/retrodoc-review-world-and-entities.md)).
-- `SaveCurrentProject` does not catch an exception from the write (D18).
-- The remote command `project.save` does the save from outside; it fails when something was not written.
+- A locked or read-only world file does not close the editor: a `Save Project` box names the error, the log gets it, and the world stays modified (`GameEditor.TryPersistWorld`, `EditorWorldWriterTests`; replayed with a read-only world through `project.save`). The other asset documents written before the world keep their new content; the project settings and the asset catalog are not written.
+- The remote command `project.save` does the save from outside, without the question about changed screens. It fails when the world (or a game mode) or a UI screen was not written; a failed write of another asset document is only logged.
 
 ## Undo and redo
 
@@ -224,7 +224,6 @@ The editor-wide keys are ignored while a text box that can be edited, a context 
 - D14: the viewport can select several entities; the Hierarchy and the Inspector only follow the first, and Delete takes all of them. See [the review](../audits/retrodoc-review-world-editing.md).
 - D15: there is no way with the pointer to remove a component or to move an entity under another one. See [the review](../audits/retrodoc-review-world-editing.md).
 - D17: names with `[` in the Hierarchy and in component labels are read as markup. See [the review](../audits/retrodoc-review-world-editing.md).
-- D18: `SaveCurrentProject` does not catch a failed write and clears the modified mark without looking at the write of the world. See [the review](../audits/retrodoc-review-world-editing.md).
 - D19: nothing prevents `Near Plane` from exceeding `Far Plane`; the pilot then refuses the camera. See [the review](../audits/retrodoc-review-world-editing.md).
 - A position or rotation read from a child component of a rotated or scaled parent is wrong (D1 and D2 of [the world and entities review](../audits/retrodoc-review-world-and-entities.md)); the gizmo and its undo inherit it (the first section of [the review](../audits/retrodoc-review-world-editing.md)).
 - The component list of the Add Component dialog is built when the dialog opens; the remote `component.types` keeps the list of its first call (X1 of [the review](../audits/retrodoc-review-world-editing.md)).

@@ -41,7 +41,7 @@ public sealed class CameraTrackCutsceneActionTests
         var saved = (JObject)node["root_action"]!["actions"]![0]!;
         Assert.Equal(type, saved["type"]!.ToString());
         Assert.Equal("Camera", saved["entity"]!.ToString());
-        Assert.Equal(1, loaded.Version);
+        Assert.Equal(CutsceneAsset.CurrentVersion, loaded.Version);
         Assert.True(loaded.Validate().IsValid);
     }
 
@@ -190,7 +190,7 @@ public sealed class CameraTrackCutsceneActionTests
 
     private static IReadOnlyList<CutsceneValidationMessage> ValidateAction(JObject action)
     {
-        var node = new JObject { ["version"] = 1, ["root_action"] = action };
+        var node = new JObject { ["version"] = 2, ["root_action"] = action };
         var asset = new CutsceneAsset();
         CutsceneAssetJsonSerializer.Load(asset, node);
         return asset.Validate().Messages;

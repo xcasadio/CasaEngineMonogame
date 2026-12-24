@@ -1,7 +1,7 @@
 # UI screens architecture
 
 > **Status:** Implemented
-> **Verified against:** `6ca39ee7d`
+> **Verified against:** `6ca39ee7d`; the removal of the frame fade (ADR-0392) against `5a4351c74`
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How the runtime hosts MGUI: one `UIRoot` per view with a `ScreenStack`, the CasaEngine-owned MonoGame backend under `Backend/MonoGame/`, the order of UI update and draw in a frame, the state of the `GraphicsDevice` around the UI, who owns and disposes what, how a `.uiscreen` loads, and where the code breaks the rules of `AGENTS.md` section 9.
 > **Code:** `CasaEngine/Framework/UI/`, `CasaEngine/Framework/UI/MGUI/`, `CasaEngine/Framework/UI/Backend/MonoGame/` (`CasaDesktopRuntime`, `CasaDrawTransaction`, `CasaDrawStateController`, `CasaMonoGameRenderInterop`, `CasaClipManager`, `CasaRuntimeBackendServices`, `CasaRenderSurfaceAdapter`, `CasaGameRenderHost`, `Assets/CasaUIAssetProvider`, `Primitives/`), `CasaEngine/Framework/Application/CasaEngineGame.cs`, `CasaEngine/Framework/Application/GameManager.cs`, `CasaEngine/Framework/Rendering/RenderPipeline.cs`, `CasaEngine/Framework/Rendering/DefaultUICompositionService.cs`, `CasaEngine.AposShapes/`
@@ -246,7 +246,7 @@ Rules: `AGENTS.md` section 9.3 (no LINQ, closures, per-frame lists or strings in
 - **Reusable transaction and slots:** one `CasaDrawTransaction` per runtime, `ClipSlots` and `GenerationSlots` for temporary changes, with generation counters in the handles.
 - **Strategy:** `IShapeRenderer2D` (two implementations), clip executors chosen by `ClipStrategy`.
 - **Bootstrap and options:** `CasaMonoGameBackendBootstrap.Create` with `CasaMonoGameBackendOptions`.
-- **Duplicates listed by the review.** X1: four resolutions of the XAML path. X2: three readers of the envelope in the editor. X3: `UIScreenEditorSession` and `UIScreenPreviewPanel` both open a screen. X4: two validations of document properties (`UIScreenValidator` has no caller in the editor). X5: `ReadEnum` and `ReadColor` copied between the envelope and the cutscene serializer. X6: `GetCircleVertices` and `GetEllipseVertices` do the same calculation. Candidates: C1, `CasaDrawTransaction` and the MGUI `DrawTransaction` share an error message and not yet compared; C2, the screen `fade_screen` and the cutscene `FadeScreenFrames` are two full-screen fades with different units; C3, the two shape renderers. All are in [the review](../audits/retrodoc-review-ui-screens.md).
+- **Duplicates listed by the review.** X1: four resolutions of the XAML path. X2: three readers of the envelope in the editor. X3: `UIScreenEditorSession` and `UIScreenPreviewPanel` both open a screen. X4: two validations of document properties (`UIScreenValidator` has no caller in the editor). X5: `ReadEnum` and `ReadColor` copied between the envelope and the cutscene serializer. X6: `GetCircleVertices` and `GetEllipseVertices` do the same calculation. Candidates: C1, `CasaDrawTransaction` and the MGUI `DrawTransaction` share an error message and not yet compared; C2, the screen `fade_screen` and the cutscene `FadeScreenFrames` were two full-screen fades with different units, until [ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md) removed `FadeScreenFrames`; C3, the two shape renderers. All are in [the review](../audits/retrodoc-review-ui-screens.md).
 
 ## Related ADRs
 

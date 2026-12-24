@@ -164,6 +164,8 @@ BEGIN_CONSTANTS
     float4 WarpEyeStrength;
     float4 WarpForwardPivot;
     float4 WarpViewProjRowY;
+    // Camera occlusion dither (ADR-0394), written by CameraOcclusionShaderBinder at every draw: see CameraOcclusionDither.fxh.
+    float4 CameraOcclusionDither;
 
     // Material constants of the PBR techniques (RiggedModelDrawPbr*), written by LitPbrMaterial.Bind. The Blinn-Phong
     // techniques never read them. No slot is pinned: the compiler places them. The base colour is a display colour.
@@ -214,6 +216,7 @@ END_CONSTANTS
 #include "ColorPipeline.fxh"
 #include "Fog.fxh"
 #include "DepthWarp.fxh"
+#include "CameraOcclusionDither.fxh"
 #include "Lighting.fxh"
 #include "Pbr.fxh"
 
@@ -402,6 +405,8 @@ struct VsOutputSkinnedQuad
     // The bind position of the vertex, before the bones (after the morph targets when a morphed buffer is drawn): the dissolve noise
     // follows the body (ADR-0386).
     float3 BindPosition : TEXCOORD3;
+    // The clip position, read by the camera occlusion dither (CameraOcclusionDither.fxh, ADR-0394).
+    float4 OcclusionClip : TEXCOORD4;
 };
 
 struct VsShadowDepthOutput
@@ -548,11 +553,13 @@ VsOutputSkinnedQuad VertexShaderRiggedModelDraw(VsInputSkinnedQuad input)
     output.Normal3D = normalize(mul(norm, WorldInverseTranspose));
     // Clip-space: bone-space pos * WorldViewProj (cbuffer, pre-computed on C# side)
     output.Position = ApplyDepthWarpToClip(mul(pos, WorldViewProj), warpDeltaY);
+    output.OcclusionClip = output.Position;
     return output;
 }
 
 float4 PixelShaderRiggedModelDraw(VsOutputSkinnedQuad input, SKINNED_FRONT_FACE) : COLOR0
 {
+    ClipCameraOcclusion(input.OcclusionClip);
     float4 texel = SAMPLE_TEXTURE(Texture, input.TexureCoordinateA);
     // Base tint (ADR-0296): the modulation colour m (the vertex colour) tends to the target before its product with the texel, so the
     // product below is texel * lerp(m, target, amount). At an amount of 0 the lerp returns m itself: the output is the one of before.
@@ -610,6 +617,7 @@ VsOutputSkinnedQuad VertexShaderRiggedModelDrawDualQuaternion(VsInputSkinnedQuad
     output.Position3D = worldPos.xyz + float3(0.0f, warpDeltaY, 0.0f);
     output.Normal3D = normalize(mul(norm, WorldInverseTranspose));
     output.Position = ApplyDepthWarpToClip(mul(pos, WorldViewProj), warpDeltaY);
+    output.OcclusionClip = output.Position;
     return output;
 }
 
@@ -627,6 +635,7 @@ TECHNIQUE(RiggedModelDrawDualQuaternion, VertexShaderRiggedModelDrawDualQuaterni
 
 float4 PixelShaderRiggedModelDrawPbr(VsOutputSkinnedQuad input, SKINNED_FRONT_FACE) : COLOR0
 {
+    ClipCameraOcclusion(input.OcclusionClip);
     float4 baseColor = BaseColor;
     float primaryAlpha = 1.0f;
     float3 texelRgb = float3(1.0f, 1.0f, 1.0f);
@@ -751,6 +760,8 @@ struct VsSceneDepthOutput
     float ViewDepth : TEXCOORD1;
     float VertexAlpha : TEXCOORD2;
     float3 BindPosition : TEXCOORD3;
+    // The clip position, read by the camera occlusion dither (CameraOcclusionDither.fxh, ADR-0394).
+    float4 OcclusionClip : TEXCOORD4;
 };
 
 VsSceneDepthOutput VertexShaderRiggedModelSceneDepth(VsInputSkinnedQuad input)
@@ -766,6 +777,7 @@ VsSceneDepthOutput VertexShaderRiggedModelSceneDepth(VsInputSkinnedQuad input)
     output.Position = clipPosition;
     output.TexureCoordinateA = input.TexureCoordinateA;
     output.ViewDepth = clipPosition.w;
+    output.OcclusionClip = clipPosition;
     output.VertexAlpha = input.Color.a;
     output.BindPosition = input.Position;
     return output;
@@ -784,6 +796,7 @@ VsSceneDepthOutput VertexShaderRiggedModelSceneDepthDualQuaternion(VsInputSkinne
     output.Position = clipPosition;
     output.TexureCoordinateA = input.TexureCoordinateA;
     output.ViewDepth = clipPosition.w;
+    output.OcclusionClip = clipPosition;
     output.VertexAlpha = input.Color.a;
     output.BindPosition = input.Position;
     return output;
@@ -791,6 +804,7 @@ VsSceneDepthOutput VertexShaderRiggedModelSceneDepthDualQuaternion(VsInputSkinne
 
 float4 PixelShaderRiggedModelSceneDepth(VsSceneDepthOutput input) : COLOR0
 {
+    ClipCameraOcclusion(input.OcclusionClip);
     ComputeSkinnedCoverage(SAMPLE_TEXTURE(Texture, input.TexureCoordinateA).a, input.VertexAlpha, input.TexureCoordinateA);
     ClipSkinnedDissolveDepth(input.BindPosition);
     return float4(input.ViewDepth, 0.0f, 0.0f, 1.0f);
@@ -844,6 +858,7 @@ VsOutputSkinnedQuad VertexShaderDebugSkinnedDraw(VsInputSkinnedQuad input)
     output.Position3D = worldPos.xyz;
     output.Normal3D = normalize(mul(norm, WorldInverseTranspose));
     output.Position = mul(pos, WorldViewProj);
+    output.OcclusionClip = output.Position;
     return output;
 }
 

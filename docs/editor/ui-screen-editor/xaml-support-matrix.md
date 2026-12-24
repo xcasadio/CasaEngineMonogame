@@ -29,11 +29,11 @@ Known limits of the mechanism:
 - the content of a modified property element is rebuilt from the raw XML kept by the model (`UIScreenPropertyValue.SerializedValue`);
 - replacing the document root with an entirely new node (`UIScreenDocument.SetRoot`) does not rename the original root XML tag (`ReconcileElement` only acts on attributes, property elements and children);
 - moving a node to **another parent** resynthesizes it (`ReconcileChildren`: its `SourceElement` is no longer a child of the current element, so `SerializeNode`): it is rewritten without the original formatting, and the comments it contained are lost. Reordering inside the same parent keeps everything;
-- a property that stays in the model with a `null` value counts as absent: `ReconcileAttributes` removes its attribute, `SerializeNode` does not write it and `UIScreenSemanticSnapshot` ignores it, so undoing the first assignment of an unset property writes the original bytes back. A typed empty string (`Text=""`) is still written.
+- a property that stays in the model with a `null` value counts as absent: `ReconcileAttributes` removes its attribute, `SerializeNode` does not write it and `UIScreenSemanticSnapshot` ignores it, so undoing the first assignment of an unset property writes the original bytes back. An empty string held by the model (`Text=""`, as read from the file) is still written; clearing a field in the Inspector removes the attribute instead.
 
 ## Save and close in the editor
 
-- The editor "Save" command (`GameEditor.SaveCurrentProject`, through `SaveDirtyScreenDocuments`) writes each modified screen document with `UIScreenDocumentFileWriter`; `UIScreenEditorSession.Save` and `UIScreenPreviewPanel.TrySaveDocument` call the same writer.
+- The editor "Save" command (`GameEditor.RequestSaveProject`, then `SaveCurrentProject` and `SaveDirtyScreenDocuments`) writes each modified screen document with `UIScreenDocumentFileWriter`; `UIScreenEditorSession.Save` and `UIScreenPreviewPanel.TrySaveDocument` call the same writer.
 - Closing the tab of a modified document (`MGDockHost.PanelClosing`, handled by `GameEditor.OnDockHostPanelClosing`) and quitting the editor (`GameEditor.OnExiting`) ask to save, with the buttons "Save", "Don't Save" and "Cancel" (`EditorMessageBoxes.AskSave`; the answers are the `Yes`, `No` and `Cancel` values of the decision code); a save failure cancels the close or the exit. Under automation nothing is asked and the abandoned documents are logged (`[Automation]`). The pure decision is `CasaEngine.Editor.History.ModifiedScreenCloseDecision`. This behavior holds for all the modifiable document types of the editor (`TryGetSavableDocument`), not only for screens.
 
 ## Support (base)

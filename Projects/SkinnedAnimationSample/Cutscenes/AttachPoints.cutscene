@@ -2,8 +2,8 @@
   "id": "58ea7a95-48d2-5cb4-8f32-961f1a65db5a",
   "name": "AttachPoints",
   "type": "CutsceneAsset",
-  "version": 1,
-  "schema_version": 1,
+  "version": 2,
+  "schema_version": 2,
   "roles": [
     "target"
   ],
