@@ -109,7 +109,7 @@ From the code (`Camera2dComponent`, `SpriteRendererComponent` core `DrawSprite`)
 
 * **Mirror.** A negative X or Y scale, of the component or of a parent, shows the picture mirrored about the sprite origin, where its collision body and outline are, a turned sprite under a mirroring parent included. A sprite whose drawn matrix has a negative determinant is drawn without face culling, so it is visible from behind too. A sprite without a mirror seen from behind is not drawn.
 * **Mirror with a negative Z.** An X or Y mirror combined with a negative Z (on the component or a parent) gives a matrix of positive determinant, that of a half turn: the sprite is culled and not seen, as a tile map in the same case.
-* **Zero size.** While the local scale is zero on an axis, the sprite builds no collision body; it builds them at the first update where the three axes are not zero, and those bodies follow the local scale afterwards. A body built at once keeps its size when the scale changes; none is reshaped to zero.
+* **Zero size.** While the local scale is zero on an axis, the sprite builds no collision body; it builds them at the first update where the three axes are not zero. Such a sprite follows its local scale from then on, after a disable or a reload too. A sprite that always had a size keeps the size its bodies were built at; no body is reshaped to zero.
 
 ## Motion and tint
 

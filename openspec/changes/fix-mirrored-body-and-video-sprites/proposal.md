@@ -31,9 +31,9 @@ La relecture de la première branche ajoute : le corps d'un sprite tourné sous 
 
 ## Documentation Impact
 
-- Engine: `docs/engine/sprites.md`, `docs/engine/animation2d.md`, `docs/engine/physics-and-collision.md`, `docs/engine/tilemaps.md`, `docs/engine/video-guide.md`, selon ce que chacun dit des échelles.
+- Engine: `docs/engine/sprites.md`, `docs/engine/animation2d.md`, `docs/engine/physics-and-collision.md`, `docs/engine/tilemaps.md`, `docs/engine/video-guide.md`, `docs/engine/static-sprite-component.md`, `docs/engine/collision-2d-3d-architecture.md`, selon ce que chacun dit des échelles.
 - Editor: aucun (aucune interface changée).
-- Architecture: aucun.
+- Architecture: `docs/architecture/physics-and-collision.md`, `docs/architecture/sprites.md`.
 - Tutorials: aucun.
 - ADR: ADR-0448.
 - Screenshots: aucune.

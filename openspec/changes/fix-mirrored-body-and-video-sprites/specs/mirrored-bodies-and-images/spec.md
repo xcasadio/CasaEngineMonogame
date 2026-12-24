@@ -36,7 +36,7 @@ Sous un parent en miroir, le corps d'un sprite statique, ou des volumes à la ra
 - **THEN** son corps est le long de son image, volume avec ou sans rotation propre
 
 ### Requirement: Corps statique créé en retard
-Un corps de sprite statique créé après une taille nulle SHALL suivre ensuite l'échelle locale, sans allocation quand rien ne change.
+Un sprite statique qui a eu une taille nulle SHALL suivre ensuite l'échelle locale, corps reconstruits après désactivation ou rechargement compris, sans allocation quand rien ne change.
 
 #### Scenario: Croissance depuis zéro
 - **WHEN** l'échelle passe de 0 à 0,1 puis à 1
