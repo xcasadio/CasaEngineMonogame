@@ -5,6 +5,7 @@ using CasaEngine.Editor.Runtime;
 using CasaEngine.Editor.Runtime.Rendering.Environment;
 using CasaEngine.Editor.Styling;
 using CasaEngine.Framework.Configuration;
+using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Environment;
@@ -56,7 +57,8 @@ internal sealed class ParticleSceneThumbnailRenderer : IAssetThumbnailRenderer
     private readonly HostedEditorGameAdapter _editorRuntime;
     private readonly GraphicsDevice _graphicsDevice;
     private readonly int _thumbnailSize;
-    private readonly WorldEnvironmentSettings _environmentOverride = PreviewEnvironmentFactory.CreateNeutralPreview(EditorThemePalette.PreviewClearColor);
+    private readonly WorldEnvironmentSettings _darkEnvironment = PreviewEnvironmentFactory.CreateNeutralPreview(EditorThemePalette.PreviewClearColor);
+    private readonly WorldEnvironmentSettings _lightEnvironment = PreviewEnvironmentFactory.CreateNeutralPreview(EditorThemePalette.PreviewLightBackground);
     private readonly PreviewWorldDriver _previewWorldDriver;
     private readonly Queue<PendingThumbnailRequest> _pendingRequests = new();
     private readonly Queue<AssetThumbnailRenderResult> _completedResults = new();
@@ -186,6 +188,7 @@ internal sealed class ParticleSceneThumbnailRenderer : IAssetThumbnailRenderer
             return;
         }
 
+        _renderView.EnvironmentOverride = NeedsLightBackground(particleAsset) ? _lightEnvironment : _darkEnvironment;
         _renderView.RenderStats.RenderedThisFrame = false;
         _renderView.Invalidate();
         _activeRequest = request;
@@ -296,7 +299,7 @@ internal sealed class ParticleSceneThumbnailRenderer : IAssetThumbnailRenderer
             Camera = _camera,
             Surface = _surface,
             ClearColor = EditorThemePalette.PreviewClearColor,
-            EnvironmentOverride = _environmentOverride,
+            EnvironmentOverride = _darkEnvironment,
             UpdateMode = ViewUpdateMode.OnDemand,
         });
 
@@ -307,6 +310,11 @@ internal sealed class ParticleSceneThumbnailRenderer : IAssetThumbnailRenderer
 
         _renderView = renderView;
     }
+
+    /// <summary>True when an enabled emitter darkens the target: it would not show on the dark background (ADR-0438).</summary>
+    internal static bool NeedsLightBackground(ParticleEffectAsset asset)
+        => asset.Emitters.Exists(emitter => emitter.Enabled
+            && emitter.Renderer.BlendMode is ParticleBlendMode.Subtractive or ParticleBlendMode.Multiply);
 
     private static ParticleEffectAsset TryLoadParticleAsset(string path)
     {

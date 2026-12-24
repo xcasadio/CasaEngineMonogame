@@ -227,13 +227,70 @@ public sealed class EffectTrackTests
         Assert.Throws<ArgumentOutOfRangeException>(() => track.EvaluateAtStep(0, 0));
     }
 
+    [Theory]
+    [InlineData(EffectTrackInterpolation.Step, 0f, 0f)]
+    [InlineData(EffectTrackInterpolation.Linear, 2.5f, 5f)]
+    [InlineData(EffectTrackInterpolation.Ease, 1.4644661f, 5f)]
+    [InlineData(EffectTrackInterpolation.Accelerate, 0.625f, 2.5f)]
+    [InlineData(EffectTrackInterpolation.Decelerate, 4.375f, 7.5f)]
+    public void ACurveOnAKey_ReplacesTheOneOfTheTrack_OnItsSegmentOnly(EffectTrackInterpolation curve, float atAQuarter, float atTheMiddle)
+    {
+        var onTheKey = new EffectTrack(EffectTrackKind.Number, EffectTrackInterpolation.Linear);
+        onTheKey.AddKey(0.0, Vector4.Zero, curve);
+        onTheKey.AddNumberKey(1.0, 10f);
+        onTheKey.AddNumberKey(2.0, 0f);
+        EffectTrack onTheTrack = Numbers(curve, (0.0, 0f), (1.0, 10f));
+
+        foreach (EffectTrack track in new[] { onTheKey, onTheTrack })
+        {
+            Assert.Equal(0f, track.EvaluateNumber(0.0));
+            Assert.Equal(atAQuarter, track.EvaluateNumber(0.25), 5);
+            Assert.Equal(atTheMiddle, track.EvaluateNumber(0.5), 5);
+            Assert.Equal(10f, track.EvaluateNumber(1.0));
+            Assert.Equal(atTheMiddle, track.EvaluateAtStep(1, 2).X, 5);
+            Assert.Equal(10f, track.EvaluateAtStep(2, 2).X);
+        }
+
+        Assert.Equal(5f, onTheKey.EvaluateNumber(1.5), 5);
+        Assert.Equal(0f, onTheKey.EvaluateNumber(2.0));
+    }
+
+    [Fact]
+    public void AJump_UpWithDecelerateAndDownWithAccelerate_IsAParabola()
+    {
+        var height = new EffectTrack(EffectTrackKind.Number, EffectTrackInterpolation.Linear);
+        height.AddKey(0.0, Vector4.Zero, EffectTrackInterpolation.Decelerate);
+        height.AddKey(0.5, new Vector4(3f, 0f, 0f, 0f), EffectTrackInterpolation.Accelerate);
+        height.AddNumberKey(1.0, 0f);
+
+        for (int step = 0; step <= 20; step++)
+        {
+            double time = step / 20.0;
+            Assert.Equal((float)(12.0 * time * (1.0 - time)), height.EvaluateNumber(time), 5);
+        }
+
+        Assert.Equal(0f, height.EvaluateNumber(1.0));
+    }
+
+    [Fact]
+    public void AKeyOfBooleansOrChoices_RefusesACurve()
+    {
+        var flags = new EffectTrack(EffectTrackKind.Boolean, EffectTrackInterpolation.Step);
+        var choices = new EffectTrack(EffectTrackKind.Enum, EffectTrackInterpolation.Step);
+
+        Assert.Throws<ArgumentException>(() => flags.AddKey(0.0, Vector4.One, EffectTrackInterpolation.Step));
+        Assert.Throws<ArgumentException>(() => choices.AddKey(0.0, Vector4.One, EffectTrackInterpolation.Linear));
+        Assert.Equal(0, flags.KeyCount + choices.KeyCount);
+    }
+
     [Fact]
     public void Evaluate_AllocatesNothing()
     {
         var number = Numbers(EffectTrackInterpolation.Ease, (0.0, 0f), (1.0, 10f), (2.0, 1f));
         var color = new EffectTrack(EffectTrackKind.Color, EffectTrackInterpolation.Linear) { Min = 0f, Max = 1f };
         color.AddVectorKey(0.0, new Vector3(1f, 0f, 0f));
-        color.AddVectorKey(1.0, new Vector3(0f, 1f, 0f));
+        color.AddKey(1.0, new Vector4(0f, 1f, 0f, 0f), EffectTrackInterpolation.Decelerate);
+        color.AddVectorKey(2.0, new Vector3(0f, 0f, 1f));
         float sink = 0f;
 
         // Warm up so the JIT does not count.
@@ -243,7 +300,7 @@ public sealed class EffectTrackTests
         for (int step = 0; step < 100; step++)
         {
             sink += number.EvaluateNumber(step * 0.03, 2f);
-            sink += color.EvaluateVector3(step * 0.01).X;
+            sink += color.EvaluateVector3(step * 0.02).X;
             sink += number.EvaluateAtStep(step, Rate).X;
         }
 

@@ -74,6 +74,15 @@ public sealed class GltfRiggedModelReader
     /// </summary>
     public bool ReadUnusedMaterials { get; set; }
 
+    /// <summary>
+    /// Also reads the morph targets of the meshes and the animations of their weights (ADR-0410), into
+    /// <see cref="RiggedModel.RiggedModelMesh.MorphTargets"/> and <see cref="RiggedModel.MorphWeightClips"/>, for a file that has no
+    /// skeleton and no animation of anything but weights; its animations are then not in
+    /// <see cref="RiggedModel.OriginalAnimations"/>. Any other file is read as without this option, with a warning when it has
+    /// targets. False by default.
+    /// </summary>
+    public bool ReadMorphTargets { get; set; }
+
     public bool IsFileSupported(string fileName)
     {
         string extension = Path.GetExtension(fileName);
@@ -201,11 +210,24 @@ public sealed class GltfRiggedModelReader
             }
         }
 
+        GltfMorphReader morph = null;
+        if (ReadMorphTargets && GltfMorphReader.HasTargets(root))
+        {
+            if (model.NumberOfBonesInUse > 1 || !root.LogicalAnimations.All(GltfMorphReader.IsWeightsOnly))
+            {
+                Logs.WriteWarning($"glTF model \"{filePath}\" has a skeleton or an animation of its nodes: its morph targets are not read.");
+            }
+            else
+            {
+                morph = new GltfMorphReader(filePath);
+            }
+        }
+
         // Meshes are built after the whole tree so every bone already owns a palette index.
         var meshList = new List<RiggedModel.RiggedModelMesh>();
         foreach (var (gltfNode, modelNode) in meshNodes)
         {
-            if (!BuildMeshesForNode(gltfNode, modelNode, nodeMap, meshList, materials))
+            if (!BuildMeshesForNode(gltfNode, modelNode, nodeMap, meshList, materials, morph))
             {
                 return false;
             }
@@ -214,7 +236,7 @@ public sealed class GltfRiggedModelReader
 
         if (ReadUnplacedMeshes)
         {
-            ReadMeshesWithoutNode(model, root, meshNodes, materials, filePath);
+            ReadMeshesWithoutNode(model, root, meshNodes, materials, morph, filePath);
         }
 
         if (ReadUnusedMaterials)
@@ -222,7 +244,18 @@ public sealed class GltfRiggedModelReader
             ReadMaterialsWithoutPrimitive(model, root, materials, filePath);
         }
 
-        if (!BuildOriginalAnimations(model, root, nodeMap, filePath))
+        if (morph != null)
+        {
+            // Every animation of the file moves weights only: none of them is an animation of the nodes.
+            morph.ReportIgnoredAttributes();
+            if (morph.ReadClips(root, nodeMap) is not { } clips)
+            {
+                return false;
+            }
+
+            model.MorphWeightClips.AddRange(clips);
+        }
+        else if (!BuildOriginalAnimations(model, root, nodeMap, filePath))
         {
             return false;
         }
@@ -236,6 +269,7 @@ public sealed class GltfRiggedModelReader
         GltfModelRoot root,
         List<(GltfNode GltfNode, RiggedModel.RiggedModelNode ModelNode)> meshNodes,
         GltfRiggedMaterialReader materials,
+        GltfMorphReader morph,
         string filePath)
     {
         var placedMeshes = new HashSet<int>(meshNodes.Select(meshNode => meshNode.GltfNode.Mesh.LogicalIndex));
@@ -248,7 +282,7 @@ public sealed class GltfRiggedModelReader
 
             foreach (var primitive in gltfMesh.Primitives)
             {
-                var mesh = BuildMesh(gltfMesh.Name, primitive, Array.Empty<int>(), materials);
+                var mesh = BuildMesh(gltfMesh.Name, primitive, Array.Empty<int>(), materials, morph);
                 if (mesh == null)
                 {
                     Logs.WriteWarning($"glTF model \"{filePath}\": mesh {gltfMesh.LogicalIndex}, primitive {primitive.LogicalIndex}, that no node uses, is left out: its material is refused.");
@@ -465,13 +499,19 @@ public sealed class GltfRiggedModelReader
         RiggedModel.RiggedModelNode modelNode,
         IReadOnlyDictionary<GltfNode, RiggedModel.RiggedModelNode> nodeMap,
         List<RiggedModel.RiggedModelMesh> meshList,
-        GltfRiggedMaterialReader materials)
+        GltfRiggedMaterialReader materials,
+        GltfMorphReader morph)
     {
+        if (morph != null)
+        {
+            modelNode.MorphWeights = (gltfNode.MorphWeights.Count > 0 ? gltfNode.MorphWeights : gltfNode.Mesh.MorphWeights).ToArray();
+        }
+
         int[] jointPalette = BuildJointPalette(gltfNode.Skin, nodeMap);
 
         foreach (var primitive in gltfNode.Mesh.Primitives)
         {
-            var mesh = BuildMesh(gltfNode.Mesh.Name, primitive, jointPalette, materials);
+            var mesh = BuildMesh(gltfNode.Mesh.Name, primitive, jointPalette, materials, morph);
             if (mesh == null)
             {
                 return false;
@@ -505,7 +545,7 @@ public sealed class GltfRiggedModelReader
         return palette;
     }
 
-    private RiggedModel.RiggedModelMesh BuildMesh(string gltfMeshName, GltfPrimitive primitive, int[] jointPalette, GltfRiggedMaterialReader materials)
+    private RiggedModel.RiggedModelMesh BuildMesh(string gltfMeshName, GltfPrimitive primitive, int[] jointPalette, GltfRiggedMaterialReader materials, GltfMorphReader morph)
     {
         if (!materials.TryRead(primitive.Material, out var importedMaterial))
         {
@@ -602,6 +642,11 @@ public sealed class GltfRiggedModelReader
 
         mesh.Vertices = vertices;
         mesh.Indices = indexList.ToArray();
+
+        if (morph != null)
+        {
+            mesh.MorphTargets = morph.ReadTargets(primitive);
+        }
 
         ApplyMaterialFlags(mesh, primitive.Material);
         return mesh;
@@ -784,7 +829,7 @@ public sealed class GltfRiggedModelReader
     /// The duration of <paramref name="animation"/>: <c>extras.duration_seconds</c> when present (ADR-0350), otherwise the
     /// time of its last key. A duration that is not a finite number, or that is shorter than the last key, is an error.
     /// </summary>
-    private static bool TryReadAnimationDuration(GltfAnimation animation, string filePath, out double duration)
+    internal static bool TryReadAnimationDuration(GltfAnimation animation, string filePath, out double duration)
     {
         duration = animation.Duration;
         if (animation.Extras is not System.Text.Json.Nodes.JsonObject extras
@@ -897,7 +942,7 @@ public sealed class GltfRiggedModelReader
     /// <see cref="EngineInterpolationMode.Step"/>, LINEAR is linear. CUBICSPLINE is not supported: its key
     /// values are kept without their tangents and played linearly, with one warning per model load.
     /// </summary>
-    private static EngineInterpolationMode ReadChannelKeys<T>(
+    internal static EngineInterpolationMode ReadChannelKeys<T>(
         SharpGLTF.Schema2.IAnimationSampler<T> sampler,
         string animationName,
         string nodeName,

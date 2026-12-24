@@ -72,6 +72,7 @@ public sealed class SoftwareAudioBackend : IAudioBackend, IStereoVoiceBackend, I
 
     private int _freeSlotCount;
     private int _pendingStopCount;
+    private int _pendingEndCount;
     private int _activeVoiceCount;
     private bool _isDisposed;
     private bool _outputDeathLogged;
@@ -355,6 +356,11 @@ public sealed class SoftwareAudioBackend : IAudioBackend, IStereoVoiceBackend, I
             {
                 // StopAll refused: every slot still sounding goes through the pending stop path.
                 ReleaseSlot(i, _slots[i], wait: false, stopAlreadySent: stopAllSent);
+            }
+            else if (_slots[i].EndPending && stopAllSent)
+            {
+                // Stopped with the others, and not reported. Refused, the voice still ends with its ramp.
+                ReturnEndedSlot(i);
             }
         }
     }
@@ -655,6 +661,30 @@ public sealed class SoftwareAudioBackend : IAudioBackend, IStereoVoiceBackend, I
         return sent;
     }
 
+    public void ReleaseAfterRamp(AudioVoiceHandle voice)
+    {
+        if (!TryGetSlot(voice, out var slot))
+        {
+            return;
+        }
+
+        if (!slot.MixerAlive || !SendSimple(MixerCommandKind.StopAfterRamp, voice.Index, slot.Generation))
+        {
+            ReleaseSlot(voice.Index, slot, wait: false);
+            return;
+        }
+
+        // The handle becomes stale at once (InUse false); the slot keeps its generation until the mixer reports the end.
+        _activeVoiceCount--;
+        slot.InUse = false;
+        slot.State = AudioVoiceState.Stopped;
+        slot.MixerAlive = false;
+        slot.CanStart = false;
+        slot.SubmittedBuffers = 0;
+        slot.EndPending = true;
+        _pendingEndCount++;
+    }
+
     public void FreezeVoiceVolume(AudioVoiceHandle voice)
     {
         if (TryGetSlot(voice, out var slot) && slot.MixerAlive)
@@ -890,6 +920,7 @@ public sealed class SoftwareAudioBackend : IAudioBackend, IStereoVoiceBackend, I
         _activeVoiceCount = 0;
         _freeSlotCount = 0;
         _pendingStopCount = 0;
+        _pendingEndCount = 0;
     }
 
     private void StopSlot(int slotIndex, VoiceSlot slot)
@@ -967,9 +998,17 @@ public sealed class SoftwareAudioBackend : IAudioBackend, IStereoVoiceBackend, I
         }
     }
 
-    // The audio thread is gone: nothing renders any more, so slots waiting for a stop are free.
+    // The audio thread is gone: nothing renders any more, so slots waiting for a stop or for an end are free.
     private void FreePendingStopsAfterDeath()
     {
+        for (var i = 0; _pendingEndCount > 0 && i < _slots.Length; i++)
+        {
+            if (_slots[i].EndPending)
+            {
+                ReturnEndedSlot(i);
+            }
+        }
+
         for (var i = 0; _pendingStopCount > 0 && i < _slots.Length; i++)
         {
             if (_slots[i].StopPending)
@@ -1038,6 +1077,20 @@ public sealed class SoftwareAudioBackend : IAudioBackend, IStereoVoiceBackend, I
     {
         RetryPendingStops();
 
+        if (_pendingEndCount > 0)
+        {
+            DrainEvents();
+
+            // No place left: the new voice matters more than the end of a fade. Its start cuts the voice still in the slot.
+            for (var i = 0; _freeSlotCount == 0 && i < _slots.Length; i++)
+            {
+                if (_slots[i].EndPending)
+                {
+                    ReturnEndedSlot(i);
+                }
+            }
+        }
+
         if (_freeSlotCount == 0)
         {
             return -1;
@@ -1045,6 +1098,12 @@ public sealed class SoftwareAudioBackend : IAudioBackend, IStereoVoiceBackend, I
 
         _freeSlotCount--;
         return _freeSlots[_freeSlotCount];
+    }
+
+    private void ReturnEndedSlot(int slotIndex)
+    {
+        _pendingEndCount--;
+        ReturnSlot(slotIndex);
     }
 
     private void ReturnSlot(int slotIndex)
@@ -1096,6 +1155,13 @@ public sealed class SoftwareAudioBackend : IAudioBackend, IStereoVoiceBackend, I
             }
 
             var slot = _slots[mixerEvent.Slot];
+
+            if (slot.EndPending && slot.Generation == mixerEvent.Generation && mixerEvent.Kind == MixerEventKind.VoiceEnded)
+            {
+                ReturnEndedSlot(mixerEvent.Slot);
+                continue;
+            }
+
             // Only voice ends matter here; consumed buffers are read from the published counter.
             if (!slot.InUse || slot.Generation != mixerEvent.Generation)
             {
@@ -1133,6 +1199,9 @@ public sealed class SoftwareAudioBackend : IAudioBackend, IStereoVoiceBackend, I
 
         /// <summary>The voice was released but its Stop command is still to be sent: the slot is off the free list.</summary>
         public bool StopPending;
+
+        /// <summary>The voice was released during its ramp and still sounds: the slot is off the free list until the mixer reports its end.</summary>
+        public bool EndPending;
         public int NextSequence;
 
         public void Reset()
@@ -1145,6 +1214,7 @@ public sealed class SoftwareAudioBackend : IAudioBackend, IStereoVoiceBackend, I
             State = AudioVoiceState.Stopped;
             SubmittedBuffers = 0;
             StopPending = false;
+            EndPending = false;
             NextSequence = 0;
         }
     }

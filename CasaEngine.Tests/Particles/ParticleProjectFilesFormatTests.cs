@@ -43,6 +43,21 @@ public sealed class ParticleProjectFilesFormatTests(ITestOutputHelper output)
     [
         "SkinnedAnimationSample/Particles/MeshMotionRows.particle",
         "SkinnedAnimationSample/Particles/AnchorAxesHdrSparks.particle",
+        "SkinnedAnimationSample/Particles/AnchorPathComet.particle",
+        "SkinnedAnimationSample/Particles/CameraFrameSparks.particle",
+        "SampleProject/Particles/DarkSmoke_Subtractive.particle",
+        "SampleProject/Particles/Inhale_Attraction.particle",
+        "SampleProject/Particles/Whirl_Vortex.particle",
+        "SampleProject/Particles/Ring_Orbit.particle",
+        "SampleProject/Particles/Converge_Radial.particle",
+        "SampleProject/Particles/Spiral_OrbitRadial.particle",
+        "SampleProject/Particles/Debris_Tumble.particle",
+        "SampleProject/Particles/Darts_Velocity.particle",
+        "SampleProject/Particles/Halos_CameraPlane.particle",
+        "SampleProject/Particles/Rain_Stretched.particle",
+        "SampleProject/Particles/Lines_StretchedGradient.particle",
+        "SampleProject/Particles/Comets_Trail.particle",
+        "SampleProject/Particles/OrbitRibbon_AxisTrail.particle",
     ];
 
     [Fact]

@@ -20,6 +20,7 @@ using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Application.Components.DebugTools;
 using CasaEngine.Framework.Input;
+using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Scene.World;
@@ -76,6 +77,12 @@ public class WorldViewportPanel : IDisposable
     /// Not read by a view of the edited world.
     /// </summary>
     public Func<Entity> PreviewSubject { get; set; }
+
+    /// <summary>
+    /// The particle force the document of a preview has selected, with the matrix of its emitter, or null; read at each draw, and
+    /// drawn over the view (ADR-0439). Null by default.
+    /// </summary>
+    internal Func<(ParticleForce Force, Matrix World)?> PreviewParticleForce { get; set; }
 
     public bool UseFront2dCamera { get; set; }
 
@@ -285,6 +292,7 @@ public class WorldViewportPanel : IDisposable
     private EditorHiddenEntityWireOverlayRenderer _hiddenEntityWireOverlayRenderer;
     private readonly EditorJointOverlayCollector _jointOverlayCollector = new();
     private readonly List<EditorJointHighlight> _highlightedJoints = [];
+    private readonly List<EditorJointLine> _highlightedPath = [];
     private JointPostUiOverlay _jointPostUiOverlay;
     private EditorJointWireOverlayRenderer _jointWireOverlayRenderer;
     private EditorHandleOverlayRenderer _handleOverlayRenderer;
@@ -451,6 +459,19 @@ public class WorldViewportPanel : IDisposable
         for (int index = 0; index < joints.Count; index++)
         {
             _highlightedJoints.Add(joints[index]);
+        }
+    }
+
+    /// <summary>The lines of the path the selection has, drawn as the highlighted joints are (ADR-0411).</summary>
+    internal IReadOnlyList<EditorJointLine> HighlightedPath => _highlightedPath;
+
+    /// <summary>Replaces the path drawn highlighted by the line that goes through <paramref name="points"/>; less than two points clear it.</summary>
+    public void SetHighlightedPath(IReadOnlyList<Vector3>? points)
+    {
+        _highlightedPath.Clear();
+        for (int index = 1; index < (points?.Count ?? 0); index++)
+        {
+            _highlightedPath.Add(new EditorJointLine(points![index - 1], points[index], EditorJointLineKind.Highlight));
         }
     }
 
@@ -3317,6 +3338,10 @@ public class WorldViewportPanel : IDisposable
 
         var particleItems = CollectParticleItems(view.World);
         _particleWireOverlayRenderer?.Draw(graphicsDevice, in frame, particleItems);
+        if (PreviewParticleForce?.Invoke() is { } previewForce)
+        {
+            _particleWireOverlayRenderer?.DrawForce(graphicsDevice, in frame, previewForce.Force, previewForce.World);
+        }
 
         if (DrawsHiddenEntities)
         {
@@ -3342,6 +3367,11 @@ public class WorldViewportPanel : IDisposable
         {
             var jointLines = _jointOverlayCollector.Collect(view.World, drawsJoints, _highlightedJoints);
             _jointWireOverlayRenderer?.Draw(graphicsDevice, in frame, jointLines, _jointOverlayCollector.HighlightLines);
+        }
+
+        if (_highlightedPath.Count > 0 && (ShowEditorOverlays || !_isPlayModeActive))
+        {
+            _jointWireOverlayRenderer?.Draw(graphicsDevice, in frame, _highlightedPath);
         }
     }
 

@@ -1,0 +1,14 @@
+<Window xmlns="clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core"
+        Left="10" Top="90" Width="300"
+        IsTitleBarVisible="False"
+        IsUserResizable="False"
+        Padding="10"
+        Background="rgba(235,235,235,255)">
+
+  <!-- The interface of the "Screen veils" demo: a light opaque panel, so that a veil over it is plain to see. -->
+  <StackPanel Orientation="Vertical" Spacing="6">
+    <TextBlock Text="[b][color=black]Interface[/color][/b]" />
+    <TextBlock Text="[color=black]Under the interface: the night and the flashes. Above it: the red veil.[/color]" />
+    <Border Height="14" BorderThickness="0" Background="rgba(40,170,80,255)" />
+  </StackPanel>
+</Window>

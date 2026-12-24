@@ -271,7 +271,6 @@ public sealed class ManualClockCutsceneDirectorTests
     {
         new MoveToCutsceneActionData { EntityName = "Actor" },
         new NavigateToCutsceneActionData { EntityName = "Actor" },
-        new FadeScreenCutsceneActionData { DurationSeconds = 1f },
         new PlayVideoCutsceneActionData { Target = "video" },
         new PlayVideoSpriteCutsceneActionData { EntityName = "Actor" },
         new StartVideoSpriteCutsceneActionData { EntityName = "Actor" },

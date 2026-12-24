@@ -1,6 +1,7 @@
 using CasaEngine.Framework.Rendering.Models;
 
 using CasaEngine.Framework.Rendering.Shaders;
+using CasaEngine.Framework.Scene.RenderGroups;
 using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.Rendering.Draw;
@@ -110,6 +111,12 @@ public struct RenderItem
     /// that submitted the mesh and the offset set by the game. The default value is the identity.
     /// </summary>
     public MaterialUvTransform UvTransform;
+
+    /// <summary>
+    /// The tint of the render group of the submitting entity (ADR-0436). The default value tints nothing, and is the only
+    /// value the renderer gives to a draw that nothing tints, so equal draws keep the same instancing key.
+    /// </summary>
+    internal RenderGroupTint GroupTint;
 
     /// <summary>
     /// How much the camera occluder of the submitting entity takes this draw away in the current view (ADR-0394): 0, the default,

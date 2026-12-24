@@ -161,6 +161,13 @@ Relecture indépendante du 2026-12-24 sur `17e67f4a8..d0ae9ae9d`, à corriger av
   - Sous un parent en miroir dont un autre axe est nul, avec une carte tournée, la rotation du corps n'était pas une rotation (lignes de longueur 0,5) : repli sur `WorldMatrixNoScale`.
   - Tests ajoutés : tailles 2 et 0,5, rotations autour de X et de Y.
   - Établi par un test graphique temporaire sur carte AMD de cette machine, caméra 2D, carte 2x2 : 1024 pixels à (1, 1) et (-1, -1), 0 à (-1, 1) et (1, -1), en lots statiques comme par la file de sprites. Non corrigé ; le test n'est pas gardé.
+- [x] ✅ 5.17 Demande de l'auteur du 2026-12-24 : placer les collisions d'un `AnimatedSpriteComponent` non racine là où il est dessiné, sans casser la projection de rendu. Commit : `fix(physics): place the bodies of an offset animated sprite where it is drawn`.
+  - Sous une projection qui change d'espace, les corps restent sur la racine : choix d'agent. Taille inchangée.
+  - Tests dans `AnimatedSpriteCollisionTimelineTests.cs` : cinq cas rouges avant (décalé, tourné, entité enfant sous un parent étiré, projection de même espace avec et sans arrondi) ; racine, projection qui change d'espace et absence d'allocation verts avant comme après.
+  - Relecture de `0be9f2ccf` (bloquant) : la rotation écartait les volumes de l'image, qui ne tourne pas. Corps d'un sprite non racine sans rotation ; commit `fix(physics): keep the volumes of an offset animated sprite on its image`. Quatre cas rouges avant (enfant tourné sous racine droite et tournée, parent en miroir, changement de keyframe).
+  - Validation : les deux solutions et le projet de test à 0 erreur ; hors Graphics, Physics, Scene, Animation et Rendering sans échec (780, 1004, 466 et 1896) ; `AllocationWindowGuardTests` 2/2 ; Graphics, Animation 8/8 et Rendering 416/416, aucun en Physics ni Scene ; `openspec validate --all` 19/19 ; contrôle rapide de documentation sans violation.
+  - Suite complète le 2026-12-24 sur `95f81e727` (`integration/tiles-gizmo-sprites`), par groupes sous le chien de garde, graphiques compris : les deux solutions et `CasaEngine.Tests.csproj` à 0 erreur ; 17051 tests, 17051 réussis, 0 échec, 0 ignoré ; pic de 18 objets USER et 17 GDI, aucun arrêt, aucune relance. Le script sort en 1 pour le seul groupe `Diagnostics`, qui ne contient aucun test. Relecture favorable, ses deux mineurs corrigés dans le commit de cette note.
+  - `origin/main` `f2d9cf067` fusionné ensuite sans conflit ; suite complète le 2026-12-24 sur `ee0adf07c`, même méthode : les deux solutions et le projet de test à 0 erreur ; 18536 tests, 18536 réussis, 0 échec, 0 ignoré ; pic de 18 objets USER et 17 GDI, aucun arrêt, aucune relance ; seul le groupe `Diagnostics`, sans test, fait sortir le script en 1. Numéros d'ADR uniques, `openspec validate --all` 36/36, contrôle rapide de documentation sans violation. Les nouveaux lecteurs de pose de `origin/main` (effets, particules, attaches d'interface, secousses de caméra) ont été relus sur le diff : aucune interaction trouvée.
 
 Demande de l'auteur du 2026-12-23. Règles communes :
 
@@ -192,6 +199,8 @@ Peut avancer à part, sans toucher au code :
 
 ## Points ouverts
 
+- Question posée à l'auteur (relecture du 2026-12-24) : les volumes d'un `AnimatedSpriteComponent` **racine** tourné tournent, alors que son image ne tourne pas. Non corrigé.
+- Antérieur, non corrigé : `RenderProjectionComponent.UpdateProjection` calcule sa position locale sans échelle puis la dessine avec. Sous un composant intermédiaire décalé et mis à l'échelle entre la racine et la projection, l'image est déplacée et les corps d'un sprite animé ne la suivent pas.
 - P5 (place de tous les corps sous un parent mis à l'échelle), tranchée par l'auteur le 2026-12-24 : oui, tous les corps des enfants sont placés là où l'enfant est dessiné ; la taille reste celle réglée sur chacun ; le son garde sa place. Les deux points de l'analyse (position de caméra, décalage du monde) se traitent dans 1.3.
 - Test instable, hors de ce chantier : `ScreenEffectComponentScreenLayerTests.AViewDrawnWithoutComposingItsScreenLayers_IsReportedAtTheNextUpdate_Once`. Cause probable, non prouvée (message de l'échec non gardé) : `Logs` parcourt une liste statique sans verrou (`Logs.cs:5`), que d'autres classes de test modifient en parallèle. `Logs` n'est pas corrigé ici.
 

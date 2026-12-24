@@ -245,6 +245,8 @@ BEGIN_CONSTANTS
     float4 WarpViewProjRowY;
     // Camera occlusion dither (ADR-0394), written by CameraOcclusionShaderBinder at every draw: see CameraOcclusionDither.fxh.
     float4 CameraOcclusionDither;
+    // The tint of the render group (ADR-0436), written by GroupTintShaderBinder around a tinted draw: see GroupTint.fxh.
+    float4 GroupTint;
 
     // The texture coordinate transform (ADR-0324), written at every draw: see UvTransform.fxh.
     float4 UvTransform = float4(1, 1, 0, 0);
@@ -267,6 +269,7 @@ END_CONSTANTS
 #include "Fog.fxh"
 #include "DepthWarp.fxh"
 #include "CameraOcclusionDither.fxh"
+#include "GroupTint.fxh"
 #include "UvTransform.fxh"
 
 #define HAS_ENVIRONMENT_BINDINGS 1
@@ -282,9 +285,12 @@ END_CONSTANTS
 // detail texture modulates the base texture first, as SampleBaseTexture of LitForward.fx does: texture * 2 * detail(texCoord *
 // DetailTiling) on the colour channels, alpha untouched, so a mid-grey detail texel leaves the colour unchanged. It is read only
 // together with a base texture, and the product stays a display colour (the decoding comes after it, never on the detail alone).
-float4 SamplePbrBaseColor(float2 texCoord)
+// The vertex colour multiplies the result, then the tint of the render group (ADR-0436) brings the modulation BaseColor * vertexColor
+// towards its target: texel * lerp(modulation, target, amount), written on the products so that nothing is computed without a tint.
+float4 SamplePbrBaseColor(float2 texCoord, float4 vertexColor)
 {
     float4 baseColor = BaseColor;
+    float3 surfaceTexel = 1.0f;
     if (HasBaseColorTexture > 0.5f)
     {
         float4 texel = SAMPLE_TEXTURE(Texture, texCoord);
@@ -294,8 +300,11 @@ float4 SamplePbrBaseColor(float2 texCoord)
         }
 
         baseColor *= texel;
+        surfaceTexel = texel.rgb;
     }
 
+    baseColor *= vertexColor;
+    baseColor.rgb = GroupTint.w > 0.0f ? lerp(baseColor.rgb, surfaceTexel * GroupTint.rgb, GroupTint.w) : baseColor.rgb;
     return baseColor;
 }
 
@@ -713,7 +722,7 @@ float4 PSLitPbr(VSOutputPixelLightingTx pin) : SV_Target0
 {
     ClipCameraOcclusion(pin.OcclusionClip);
     pin.TexCoord = ApplyUvWrap(pin.TexCoord);
-    float4 baseColor = SamplePbrBaseColor(pin.TexCoord) * pin.Diffuse;
+    float4 baseColor = SamplePbrBaseColor(pin.TexCoord, pin.Diffuse);
     return ShadePbr(pin.TexCoord, pin.PositionWS.xyz, normalize(pin.NormalWS), normalize(pin.NormalWS), baseColor, 1.0f);
 }
 
@@ -722,7 +731,7 @@ float4 PSLitPbrAlphaTest(VSOutputPixelLightingTx pin) : SV_Target0
 {
     ClipCameraOcclusion(pin.OcclusionClip);
     pin.TexCoord = ApplyUvWrap(pin.TexCoord);
-    float4 baseColor = SamplePbrBaseColor(pin.TexCoord) * pin.Diffuse;
+    float4 baseColor = SamplePbrBaseColor(pin.TexCoord, pin.Diffuse);
     ApplyAlphaTest(baseColor.a);
     return ShadePbr(pin.TexCoord, pin.PositionWS.xyz, normalize(pin.NormalWS), normalize(pin.NormalWS), baseColor, 1.0f);
 }
@@ -732,7 +741,7 @@ float4 PSLitPbrNormalMap(VSOutputPixelLightingTxTan pin) : SV_Target0
 {
     ClipCameraOcclusion(pin.OcclusionClip);
     pin.TexCoord = ApplyUvWrap(pin.TexCoord);
-    float4 baseColor = SamplePbrBaseColor(pin.TexCoord) * pin.Diffuse;
+    float4 baseColor = SamplePbrBaseColor(pin.TexCoord, pin.Diffuse);
     float3 worldNormal = ComputePerturbedNormal(pin.TexCoord, pin.NormalWS, pin.TangentWS, pin.BitangentWS);
     return ShadePbr(pin.TexCoord, pin.PositionWS.xyz, worldNormal, normalize(pin.NormalWS), baseColor, 1.0f);
 }
@@ -742,7 +751,7 @@ float4 PSLitPbrNormalMapAlphaTest(VSOutputPixelLightingTxTan pin) : SV_Target0
 {
     ClipCameraOcclusion(pin.OcclusionClip);
     pin.TexCoord = ApplyUvWrap(pin.TexCoord);
-    float4 baseColor = SamplePbrBaseColor(pin.TexCoord) * pin.Diffuse;
+    float4 baseColor = SamplePbrBaseColor(pin.TexCoord, pin.Diffuse);
     ApplyAlphaTest(baseColor.a);
     float3 worldNormal = ComputePerturbedNormal(pin.TexCoord, pin.NormalWS, pin.TangentWS, pin.BitangentWS);
     return ShadePbr(pin.TexCoord, pin.PositionWS.xyz, worldNormal, normalize(pin.NormalWS), baseColor, 1.0f);
@@ -753,7 +762,7 @@ float4 PSLitPbrTransparent(VSOutputPixelLightingTx pin) : SV_Target0
 {
     ClipCameraOcclusion(pin.OcclusionClip);
     pin.TexCoord = ApplyUvWrap(pin.TexCoord);
-    float4 baseColor = SamplePbrBaseColor(pin.TexCoord) * pin.Diffuse;
+    float4 baseColor = SamplePbrBaseColor(pin.TexCoord, pin.Diffuse);
     return ShadePbr(pin.TexCoord, pin.PositionWS.xyz, normalize(pin.NormalWS), normalize(pin.NormalWS), baseColor, baseColor.a);
 }
 
@@ -762,7 +771,7 @@ float4 PSLitPbrNormalMapTransparent(VSOutputPixelLightingTxTan pin) : SV_Target0
 {
     ClipCameraOcclusion(pin.OcclusionClip);
     pin.TexCoord = ApplyUvWrap(pin.TexCoord);
-    float4 baseColor = SamplePbrBaseColor(pin.TexCoord) * pin.Diffuse;
+    float4 baseColor = SamplePbrBaseColor(pin.TexCoord, pin.Diffuse);
     float3 worldNormal = ComputePerturbedNormal(pin.TexCoord, pin.NormalWS, pin.TangentWS, pin.BitangentWS);
     return ShadePbr(pin.TexCoord, pin.PositionWS.xyz, worldNormal, normalize(pin.NormalWS), baseColor, baseColor.a);
 }

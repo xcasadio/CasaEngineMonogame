@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using CasaEngine.Core.Logging;
 using CasaEngine.Editor.Styling;
 using CasaEngine.EditorServices.ScreenEditor;
@@ -73,6 +74,10 @@ public sealed class UIScreenPreviewPanel
     // CasaEngine.EditorServices and not visible here, so the XAML bytes are read and kept separately.
     private byte[] _loadedXamlBytes;
     private byte[] _loadedAssetBytes;
+    // The world_attachments of the .uiscreen when it was last loaded or saved: it is written only when the document has others.
+    private IReadOnlyList<UIScreenWorldAttachmentData> _savedWorldAttachments = Array.Empty<UIScreenWorldAttachmentData>();
+    // True when the .uiscreen names an element twice: the next save writes world_attachments even if nothing else changed them.
+    private bool _hasRepeatedAttachments;
     // The external version last announced to the user, so that one version is announced once.
     private byte[] _announcedXamlBytes;
     private byte[] _announcedAssetBytes;
@@ -92,6 +97,9 @@ public sealed class UIScreenPreviewPanel
     private MGTextBlock _animationPickText;
     private MGButton _animationPickButton;
     private MGButton _animationPlayButton;
+
+    // ── elements attached to the world (world_attachments, ADR-0435) ──────
+    private UIScreenPreviewWorldAttachments _worldAttachments = UIScreenPreviewWorldAttachments.None;
 
     // ── drag-to-move / drag-to-resize state ──────────────────────────────
     private DocumentNodeId? _draggingNodeId;
@@ -345,6 +353,8 @@ public sealed class UIScreenPreviewPanel
         _previewSurface.MouseHandler.DragEnd += OnPreviewDragEnd;
         _previewSurface.MouseHandler.MovedInside += OnPreviewMouseMoved;
         _previewSurface.OnEndingDraw += OnPreviewSurfaceEndingDraw;
+        // After every layout of the frame, whatever changed it, and before the screen is drawn: as the game does.
+        _previewSurface.OnBeginDraw += (_, _) => PlaceWorldAttachments();
 
         _screenCanvas = new MGCanvas(_window)
         {
@@ -388,8 +398,10 @@ public sealed class UIScreenPreviewPanel
     /// <summary>
     /// Writes <see cref="CurrentDocument"/> back to <see cref="LoadedSourceXamlPath"/> with the same
     /// lossless-save guarantees as <see cref="EditorServices.ScreenEditor.Session.UIScreenEditorSession.Save"/>
-    /// (T4.4, D13). Returns <c>false</c> with a message naming the problem when there is nothing to save or
-    /// the write itself fails; returns <c>true</c> on success.
+    /// (T4.4, D13). When its <see cref="UIScreenDocument.WorldAttachments"/> changed since the last load or save, the
+    /// <c>world_attachments</c> of the <c>.uiscreen</c>, and no other key, are written first (ADR-0435). Nothing is written when
+    /// the content of one of the files cannot be made. Returns <c>false</c> with a message naming the problem when there is
+    /// nothing to save or a write fails; returns <c>true</c> on success.
     /// </summary>
     public bool TrySaveDocument(out string errorMessage)
     {
@@ -418,12 +430,43 @@ public sealed class UIScreenPreviewPanel
             return false;
         }
 
+        // Rebuilt at once: the document holds them now, whether the writes that follow succeed or not.
+        if (TryTakeWorldAttachments(assetOnDisk))
+        {
+            LoadDocumentDirectly(_currentDocument);
+        }
+
+        string savedPath = _loadedAssetFilePath;
         try
         {
-            // The written bytes are the known version from now on, so the watcher event this write fires does not
+            // Both contents before the first write. The asset goes first: if the XAML then fails, the screen stays modified and
+            // the next save writes the XAML only.
+            byte[] newAsset = _hasRepeatedAttachments || HasUnsavedWorldAttachments() ? PrepareAsset(assetOnDisk) : null;
+            savedPath = _loadedSourceXamlPath;
+            var newXaml = UIScreenDocumentFileWriter.Prepare(_currentDocument, _xamlSerializer);
+
+            // The written bytes are the known version from now on, so the watcher event a write fires does not
             // itself look like an external change. Reading the file back could take another program's content instead.
-            _loadedXamlBytes = UIScreenDocumentFileWriter.Write(_currentDocument, _loadedSourceXamlPath, _xamlSerializer);
-            // The asset is not written: an accepted external version of it is now the known one.
+            if (newAsset != null)
+            {
+                savedPath = _loadedAssetFilePath;
+                File.WriteAllBytes(_loadedAssetFilePath, newAsset);
+                assetOnDisk = newAsset;
+                _loadedAssetBytes = newAsset;
+                if (_hasRepeatedAttachments)
+                {
+                    // Said here, whether the file was opened so or took that version since.
+                    const string removed = "the repeated entries of world_attachments were removed: the first entry of each element is kept.";
+                    Logs.WriteWarning($"'{_loadedAssetFilePath}': {removed}");
+                    _statusText!.Text = removed;
+                }
+
+                MarkWorldAttachmentsSaved();
+                savedPath = _loadedSourceXamlPath;
+            }
+
+            _loadedXamlBytes = UIScreenDocumentFileWriter.Write(_currentDocument, _loadedSourceXamlPath, newXaml);
+            // An accepted external version of the asset is now the known one.
             _loadedAssetBytes = assetOnDisk ?? _loadedAssetBytes;
             _acceptedXamlBytes = null;
             _acceptedAssetBytes = null;
@@ -435,20 +478,110 @@ public sealed class UIScreenPreviewPanel
         }
         catch (IOException ex)
         {
-            errorMessage = $"Failed to save '{_loadedSourceXamlPath}': {ex.Message}";
+            errorMessage = $"Failed to save '{savedPath}': {ex.Message}";
             return false;
         }
         catch (UnauthorizedAccessException ex)
         {
-            errorMessage = $"Failed to save '{_loadedSourceXamlPath}': {ex.Message}";
+            errorMessage = $"Failed to save '{savedPath}': {ex.Message}";
             return false;
         }
         catch (InvalidOperationException ex)
         {
-            // The serializer refuses a document it cannot write, a document without a root for instance.
-            errorMessage = $"Failed to save '{_loadedSourceXamlPath}': {ex.Message}";
+            // The serializer refuses a document it cannot write, a document without a root for instance, and the envelope is
+            // refused when one of its fields is malformed.
+            errorMessage = $"Failed to save '{savedPath}': {ex.Message}";
             return false;
         }
+    }
+
+    private bool HasUnsavedWorldAttachments()
+    {
+        var attachments = _currentDocument.WorldAttachments;
+        if (attachments.Count != _savedWorldAttachments.Count)
+        {
+            return true;
+        }
+
+        for (int i = 0; i < attachments.Count; i++)
+        {
+            if (!attachments[i].HasSameValues(_savedWorldAttachments[i]))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// When the editor changed no attachment and the asset file is another program's accepted version, gives the document the
+    /// <c>world_attachments</c> of that version: its former ones would be written over them by the next change (ADR-0435).
+    /// Returns whether the document took other attachments. A version whose field cannot be read is left alone.
+    /// </summary>
+    private bool TryTakeWorldAttachments(byte[] assetOnDisk)
+    {
+        if (assetOnDisk == null || assetOnDisk.AsSpan().SequenceEqual(_loadedAssetBytes) || HasUnsavedWorldAttachments())
+        {
+            return false;
+        }
+
+        if (!TryReadWithoutRepeats(assetOnDisk, out var asset, out bool hasRepeated, out string problem))
+        {
+            // A save that needs no change of the attachments leaves that version as it is.
+            _hasRepeatedAttachments = false;
+            Logs.WriteWarning($"'{_loadedAssetFilePath}': its attachments to the world were not read. {problem}");
+            return false;
+        }
+
+        var former = _currentDocument.WorldAttachments;
+        _currentDocument.SetWorldAttachments(asset.WorldAttachments);
+        bool isSame = former.Count == _currentDocument.WorldAttachments.Count
+                      && former.Zip(_currentDocument.WorldAttachments).All(pair => pair.First.HasSameValues(pair.Second));
+        MarkWorldAttachmentsSaved();
+        _hasRepeatedAttachments = hasRepeated;
+        return !isSame;
+    }
+
+    /// <summary>
+    /// Reads an envelope as a save would repair it, without the entries that name an element a second time. False, with the
+    /// <paramref name="problem"/>, when its attachments still cannot be read.
+    /// </summary>
+    private static bool TryReadWithoutRepeats(byte[] content, out UIScreenAsset asset, out bool hasRepeated, out string problem)
+    {
+        asset = new UIScreenAsset();
+        hasRepeated = false;
+        try
+        {
+            using var reader = new StreamReader(new MemoryStream(content));
+            var envelope = JObject.Parse(reader.ReadToEnd());
+            hasRepeated = UIScreenWorldAttachmentFileWriter.RemoveRepeatedEntries(envelope);
+            asset.Load(envelope);
+        }
+        catch (Exception ex)
+        {
+            problem = ex.Message;
+            return false;
+        }
+
+        problem = string.Join(" ", asset.WorldAttachmentFormatErrors);
+        return asset.WorldAttachmentFormatErrors.Count == 0;
+    }
+
+    private byte[] PrepareAsset(byte[] assetOnDisk)
+        => assetOnDisk != null
+            ? UIScreenWorldAttachmentFileWriter.Prepare(assetOnDisk, _currentDocument.WorldAttachments)
+            : throw new InvalidOperationException("the file is not there, and the attachments to the world cannot be written.");
+
+    /// <summary>The loaded asset takes what its file has now: it is the instance Play in the editor shows.</summary>
+    private void MarkWorldAttachmentsSaved()
+    {
+        _savedWorldAttachments = _currentDocument.WorldAttachments;
+        _hasRepeatedAttachments = false;
+        _currentAsset.WorldAttachmentFormatErrors.Clear();
+        _currentAsset.WorldAttachments.Clear();
+        _currentAsset.WorldAttachments.AddRange(_savedWorldAttachments.Select(attachment => attachment.Clone()));
+        _currentAsset.WorldAttachmentPreviewErrors.Clear();
     }
 
     /// <summary>
@@ -568,7 +701,7 @@ public sealed class UIScreenPreviewPanel
         // Unscaled screen space is the layout space minus the scroll origin (MGElement.GetTransform).
         var origin = element.Origin;
         var unscaled = new Rectangle(layoutBounds.X - origin.X, layoutBounds.Y - origin.Y, layoutBounds.Width, layoutBounds.Height);
-        var drawn = _layout.ToScreen(unscaled, ScreenPivot);
+        var drawn = _layout.ToScreen(unscaled, ScreenPivot, _worldAttachments.GetTranslation(element));
         var visible = Rectangle.Intersect(drawn, _screenFrame.ActualLayoutBounds);
         return visible.Width > 0 && visible.Height > 0 ? visible : null;
     }
@@ -675,12 +808,12 @@ public sealed class UIScreenPreviewPanel
     {
         if (string.IsNullOrWhiteSpace(designTimeDataError))
         {
-            _statusText!.Text = baseStatusMessage + AnimationErrorsStatus();
+            _statusText!.Text = baseStatusMessage + ScreenErrorsStatus();
             return;
         }
 
         Logs.WriteWarning($"UIScreen preview design-time data: {designTimeDataError}");
-        _statusText!.Text = $"{baseStatusMessage} Design-time data: {EscapeMarkup(designTimeDataError)}{AnimationErrorsStatus()}";
+        _statusText!.Text = $"{baseStatusMessage} Design-time data: {EscapeMarkup(designTimeDataError)}{ScreenErrorsStatus()}";
     }
 
     // ─────────────────────────────────────────────────────────────────────
@@ -730,6 +863,7 @@ public sealed class UIScreenPreviewPanel
     private void ShowPreviewWindow(MGWindow previewWindow)
     {
         ReadAnimations(previewWindow);
+        ReadWorldAttachments(previewWindow);
         previewWindow.IsHitTestVisible = false;
         _shownPreviewWindow = previewWindow;
         _screenCanvas!.TryRemoveAll();
@@ -808,7 +942,7 @@ public sealed class UIScreenPreviewPanel
     {
         if (_statusText != null)
         {
-            _statusText.Text = PreviewLayoutText() + AnimationErrorsStatus();
+            _statusText.Text = PreviewLayoutText() + ScreenErrorsStatus();
         }
     }
 
@@ -927,6 +1061,12 @@ public sealed class UIScreenPreviewPanel
             _currentAsset = asset;
 
             var document = _xamlParser.ParseFile(sourceXamlPath);
+            // The first entry of an element is the one the editor shows and writes back.
+            document.SetWorldAttachments(asset.WorldAttachments.DistinctBy(attachment => attachment.Element));
+            _savedWorldAttachments = document.WorldAttachments;
+            // Written again only when that makes the file readable: a save of the XAML must not wait for a repair by hand.
+            bool isRepairable = TryReadWithoutRepeats(_loadedAssetBytes, out _, out bool hasRepeated, out _);
+            _hasRepeatedAttachments = hasRepeated && isRepairable;
             _loadedXamlBytes = File.ReadAllBytes(sourceXamlPath);
             _currentDocument = document;
             documentParsed = true;
@@ -940,6 +1080,15 @@ public sealed class UIScreenPreviewPanel
             if (fontError != null)
             {
                 loaded += $" Fonts: {EscapeMarkup(fontError)}";
+            }
+
+            if (hasRepeated)
+            {
+                string repeated = isRepairable
+                    ? "world_attachments names an element twice: the first entry is used. Change the screen and save it to write only that one."
+                    : "world_attachments names an element twice and has other errors: the file is not rewritten, correct it by hand.";
+                Logs.WriteWarning($"'{assetFilePath}': {repeated}");
+                loaded += $" {repeated}";
             }
 
             ReportDesignTimeDataOutcome(loaded, designTimeDataError);
@@ -1079,6 +1228,7 @@ public sealed class UIScreenPreviewPanel
     private void ShowPreviewError(string title, string message, string sourcePath)
     {
         DropAnimations();
+        _worldAttachments = UIScreenPreviewWorldAttachments.None;
 
         var errorPanel = new MGStackPanel(_window, Orientation.Vertical)
         {
@@ -1313,12 +1463,41 @@ public sealed class UIScreenPreviewPanel
         _animationPlayButton.IsEnabled = entry.CanPlay;
     }
 
-    /// <summary>The refused animations, each named, as a suffix of the status line; empty when every one was read.</summary>
-    private string AnimationErrorsStatus()
+    /// <summary>The refused animations and attachments to the world, each named, as a suffix of the status line; empty when there are none.</summary>
+    private string ScreenErrorsStatus()
     {
-        string errors = string.Join(" ", _animations.Errors);
+        string errors = string.Join(" ", _animations.Errors.Concat(WorldAttachmentErrors()));
         return errors.Length == 0 ? string.Empty : $" {EscapeMarkup(errors)}";
     }
+
+    // ─────────────────────────────────────────────────────────────────────
+    //  Elements attached to the world (world_attachments, ADR-0435)
+    // ─────────────────────────────────────────────────────────────────────
+
+    private void ReadWorldAttachments(MGWindow previewWindow)
+    {
+        _worldAttachments = _currentDocument != null
+            ? UIScreenPreviewWorldAttachments.Read(_currentDocument, previewWindow, _nodeMap)
+            : UIScreenPreviewWorldAttachments.None;
+
+        foreach (string error in WorldAttachmentErrors())
+        {
+            Logs.WriteWarning($"UIScreen preview: {error}");
+        }
+    }
+
+    /// <summary>What the envelope has wrong in <c>world_attachments</c>, then what its elements have.</summary>
+    private IEnumerable<string> WorldAttachmentErrors()
+        => _currentAsset == null
+            ? _worldAttachments.Errors
+            : _currentAsset.WorldAttachmentFormatErrors.Concat(_currentAsset.WorldAttachmentPreviewErrors).Concat(_worldAttachments.Errors);
+
+    /// <summary>Puts the attached elements on their preview point. Runs before each draw of the preview, and lays nothing out.</summary>
+    internal void PlaceWorldAttachments() => _worldAttachments.Place(in _layout, IsFillViewPreview(_shownPreviewWindow));
+
+    /// <summary>True when a drag cannot move the node: the preview point says where it is, not its place in the document.</summary>
+    private bool IsPlacedByAttachment(DocumentNodeId nodeId)
+        => _nodeMap.TryGetValue(nodeId, out var element) && _worldAttachments.IsAttached(element);
 
     private void SelectNextAnimation()
     {
@@ -1504,7 +1683,7 @@ public sealed class UIScreenPreviewPanel
         }
 
         var nodeId = SelectedNodeId.Value;
-        if (GetElementBounds(nodeId) == null)
+        if (GetElementBounds(nodeId) == null || IsPlacedByAttachment(nodeId))
         {
             _draggingNodeId = null;
             return;

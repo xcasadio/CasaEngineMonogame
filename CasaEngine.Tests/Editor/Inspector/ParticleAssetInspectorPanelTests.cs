@@ -1,10 +1,12 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using CasaEngine.Editor.ContentBrowser.Services;
 using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.Controls.Timeline;
 using CasaEngine.Editor.History;
 using CasaEngine.Editor.Remote;
 using CasaEngine.Editor.Runtime;
+using CasaEngine.Editor.Styling;
 using CasaEngine.EditorServices.History;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Application;
@@ -350,7 +352,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         var second = graph.Nodes[1];
         Assert.NotEqual(graph.Nodes[0].Id, second.Id);
         Assert.Equal(panel.Selection.Entries[1].Id, second.Id);
-        Assert.Equal(new[] { "Emission", "Shape", "Initialization", "Simulation", "Collision", "Sub Emitters", "Rendering", "Curves" },
+        Assert.Equal(new[] { "Emission", "Shape", "Initialization", "Simulation", "Forces", "Collision", "Sub Emitters", "Rendering", "Trail", "Curves" },
             second.Rows.Select(row => row.Label));
         foreach (var row in second.Rows)
         {
@@ -895,6 +897,149 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
     }
 
     [Fact]
+    public void Mesh_Rotation_Rows_Edit_Through_The_History_And_Leaving_Mesh_Clears_Them_In_One_Entry()
+    {
+        var rig = Open();
+        using var panel = rig.Panel;
+        const string prefix = "emitters/emitter0/";
+        string[] meshRows =
+        {
+            "initialization/meshrotationmin", "initialization/meshrotationmax", "initialization/meshangularvelocitymin", "initialization/meshangularvelocitymax",
+            "simulation/meshangulardamping", "collision/angularretention", "rendering/meshalignment", "curves/meshangularvelocitycurve/editor",
+        };
+        Edit("simulation/space", ParticleSimulationSpace.World);
+        Edit("collision/enabled", true);
+        AssertMeshRows(false);
+
+        Edit("rendering/mode", ParticleRenderMode.Mesh);
+        AssertMeshRows(true);
+        Edit("rendering/model", Guid.NewGuid());
+        AssertSaved(3);
+        Edit("initialization/meshrotationmax", new Vector3(90, 0, 45));
+        // A bound that crosses the other one brings it along, axis by axis.
+        Edit("initialization/meshrotationmin", new Vector3(120, -30, 10));
+        Assert.Equal(new Vector3Range(new Vector3(120, -30, 10), new Vector3(120, 0, 45)), Emitter().Initial.MeshRotationDegrees);
+        Edit("initialization/meshangularvelocitymin", new Vector3(-360, -180, 0));
+        Edit("initialization/meshangularvelocitymax", new Vector3(360, 180, 0));
+        Edit("simulation/meshangulardamping", 0.5f);
+        Edit("collision/angularretention", 0.6f);
+        Edit("rendering/meshalignment", ParticleMeshAlignment.Velocity);
+        const string curve = prefix + "curves/meshangularvelocitycurve";
+        Assert.True(panel.Selection.Select(panel.Selection.GetId(curve)));
+        Layout(rig);
+        Click(rig, Buttons(CustomRow(rig, curve + "/editor")).Single(button => button.Content is MGTextBlock { Text: "Fade Out" }));
+        AssertSettings(true);
+        AssertSaved(8);
+
+        Assert.True(Prop<ParticleRenderMode>(rig, prefix + "rendering/mode").TrySetValue(ParticleRenderMode.Billboard));
+        AssertSettings(false);
+        AssertMeshRows(false);
+        Assert.True(panel.TrySaveLoadedAsset(out string? error), error);
+        Stack().Undo();
+        Assert.Equal(ParticleRenderMode.Mesh, Emitter().Renderer.RenderMode);
+        AssertSettings(true);
+        AssertMeshRows(true);
+        AssertSaved(8);
+        Assert.True(panel.ReloadFromDisk());
+        AssertSettings(true);
+
+        ParticleEmitterDefinition Emitter() => rig.Emitter(0);
+
+        void AssertSettings(bool set)
+        {
+            ParticleEmitterDefinition emitter = Emitter();
+            Assert.Equal(set, !emitter.Initial.MeshRotationDegrees.IsZero);
+            Assert.Equal(set ? new Vector3Range(new Vector3(-360, -180, 0), new Vector3(360, 180, 0)) : default, emitter.Initial.MeshAngularVelocity);
+            Assert.Equal(set ? 0.5f : 0f, emitter.Simulation.MeshAngularDamping);
+            Assert.Equal(set ? 0f : 1f, emitter.Simulation.MeshAngularVelocityOverLifetime.Evaluate(1f));
+            Assert.Equal(set ? 0.6f : 1f, emitter.Collision!.AngularRetention);
+            Assert.Equal(set ? ParticleMeshAlignment.Velocity : ParticleMeshAlignment.Emitter, emitter.Renderer.MeshAlignment);
+        }
+
+        void AssertMeshRows(bool shown)
+            => Assert.All(meshRows, row => Assert.Equal(shown, panel.Inspector!.Tree.TryFind(prefix + row, out _)));
+
+        void AssertSaved(int version)
+        {
+            Assert.True(panel.TrySaveLoadedAsset(out string? error), error);
+            Assert.Equal(version, JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle"))).Value<int>("version"));
+        }
+
+        void Edit<T>(string row, T value)
+        {
+            T before = Prop<T>(rig, prefix + row).GetValue();
+            Assert.True(Prop<T>(rig, prefix + row).TrySetValue(value));
+            Stack().Undo();
+            Assert.Equal(before, Prop<T>(rig, prefix + row).GetValue());
+            Stack().Redo();
+            Assert.Equal(value, Prop<T>(rig, prefix + row).GetValue());
+        }
+    }
+
+    [Fact]
+    public void Stretched_Billboard_Rows_Edit_Through_The_History_And_Leaving_The_Mode_Clears_Them_In_One_Entry()
+    {
+        var rig = Open();
+        using var panel = rig.Panel;
+        const string prefix = "emitters/emitter0/rendering/";
+        AssertRows(false);
+        Edit("mode", ParticleRenderMode.StretchedBillboard);
+        AssertRows(true);
+        AssertSaved(8);
+        Edit("lengthscale", 5f);
+        Edit("speedscale", 0.05f);
+        Edit("stretchfrontcolor", new Color(255, 240, 200, 128));
+        Edit("stretchbackcolor", new Color(0, 0, 255, 0));
+        Edit("billboardpivot", new Vector2(0f, 0.5f));
+        Assert.True(Prop<float>(rig, prefix + "speedscale").TrySetValue(-1f));
+        Assert.Equal(0f, rig.Emitter(0).Renderer.SpeedScale);
+        Stack().Undo();
+        AssertSettings(true);
+        AssertSaved(8);
+
+        Assert.True(Prop<ParticleRenderMode>(rig, prefix + "mode").TrySetValue(ParticleRenderMode.Billboard));
+        AssertSettings(false);
+        AssertRows(false);
+        AssertSaved(5);
+        Stack().Undo();
+        AssertSettings(true);
+        AssertRows(true);
+        AssertSaved(8);
+        Assert.True(panel.ReloadFromDisk());
+        AssertSettings(true);
+
+        void AssertSettings(bool set)
+        {
+            ParticleRendererModule renderer = rig.Emitter(0).Renderer;
+            Assert.Equal(set ? ParticleRenderMode.StretchedBillboard : ParticleRenderMode.Billboard, renderer.RenderMode);
+            Assert.Equal(set ? (5f, 0.05f) : (1f, 0f), (renderer.LengthScale, renderer.SpeedScale));
+            Assert.Equal(set ? new Color(255, 240, 200, 128) : Color.White, renderer.StretchFrontColor);
+            Assert.Equal(set ? new Color(0, 0, 255, 0) : Color.White, renderer.StretchBackColor);
+            // Both modes have a pivot.
+            Assert.Equal(new Vector2(0f, 0.5f), renderer.BillboardPivot);
+        }
+
+        void AssertRows(bool shown)
+            => Assert.All(new[] { "lengthscale", "speedscale", "stretchfrontcolor", "stretchbackcolor" }, row => Assert.Equal(shown, panel.Inspector!.Tree.TryFind(prefix + row, out _)));
+
+        void AssertSaved(int version)
+        {
+            Assert.True(panel.TrySaveLoadedAsset(out string? error), error);
+            Assert.Equal(version, JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle"))).Value<int>("version"));
+        }
+
+        void Edit<T>(string row, T value)
+        {
+            T before = Prop<T>(rig, prefix + row).GetValue();
+            Assert.True(Prop<T>(rig, prefix + row).TrySetValue(value));
+            Stack().Undo();
+            Assert.Equal(before, Prop<T>(rig, prefix + row).GetValue());
+            Stack().Redo();
+            Assert.Equal(value, Prop<T>(rig, prefix + row).GetValue());
+        }
+    }
+
+    [Fact]
     public void Inspector_Bounds_Collision_Values_Before_They_Reach_The_Runtime()
     {
         var rig = Open();
@@ -917,6 +1062,63 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
     }
 
     [Fact]
+    public void Blend_Row_Accepts_Subtractive_And_Undo_Puts_Back_The_Old_Blend()
+    {
+        var rig = Open();
+        using var panel = rig.Panel;
+        Assert.True(Prop<ParticleBlendMode>(rig, "emitters/emitter0/rendering/blend").TrySetValue(ParticleBlendMode.Subtractive));
+        Assert.Equal(ParticleBlendMode.Subtractive, rig.Emitter(0).Renderer.BlendMode);
+        Assert.True(EditorHistoryService.Current.TryGet(Context, out var history));
+        history.Undo();
+        Assert.Equal(ParticleBlendMode.Alpha, rig.Emitter(0).Renderer.BlendMode);
+        history.Redo();
+        Assert.Equal(ParticleBlendMode.Subtractive, rig.Emitter(0).Renderer.BlendMode);
+    }
+
+    [Fact]
+    public void Preview_Background_Is_A_View_State_That_Leaves_The_Asset_And_The_History_Alone()
+    {
+        var harness = ContentBrowserViewTestHarness.Create(620, 480);
+        using var panel = new ParticleAssetInspectorPanel(harness.Window, CreateRuntime(), null);
+        panel.SetHistoryContextId(HistoryId);
+        var section = panel.Preview.CreateInspectorSection();
+        harness.Window.SetContent(section);
+        var asset = new ParticleEffectAsset { Name = "Background" };
+        asset.Emitters.Add(new ParticleEmitterDefinition());
+        panel.LoadAsset(asset, Path.Combine(_projectDirectory, "background.particle"));
+        var background = panel.Preview.Background;
+        int changes = 0;
+        background.Changed += () => changes++;
+        Assert.Equal(EditorThemePalette.PreviewClearColor, panel.Preview.EnvironmentOverride.BackgroundColor);
+
+        var combo = Assert.Single(section.TraverseVisualTree<MGComboBox<PreviewBackground>>());
+        combo.SelectedItem = PreviewBackground.Light;
+        Assert.Equal(PreviewBackground.Light, background.Selected);
+        Assert.Equal(EditorThemePalette.PreviewLightBackground, panel.Preview.EnvironmentOverride.BackgroundColor);
+        combo.SelectedItem = PreviewBackground.Medium;
+        Assert.Equal(EditorThemePalette.PreviewMediumBackground, panel.Preview.EnvironmentOverride.BackgroundColor);
+
+        Assert.Equal(2, changes);
+        Assert.False(panel.IsDirty);
+        Assert.False(EditorHistoryService.Current.TryGet(Context, out _));
+    }
+
+    [Theory]
+    [InlineData(ParticleBlendMode.Alpha, true, false)]
+    [InlineData(ParticleBlendMode.Additive, true, false)]
+    [InlineData(ParticleBlendMode.Subtractive, true, true)]
+    [InlineData(ParticleBlendMode.Multiply, true, true)]
+    [InlineData(ParticleBlendMode.Subtractive, false, false)]
+    public void Thumbnail_Takes_The_Light_Background_When_An_Enabled_Emitter_Darkens(ParticleBlendMode blend, bool enabled, bool expected)
+    {
+        var asset = new ParticleEffectAsset();
+        asset.Emitters.Add(new ParticleEmitterDefinition());
+        asset.Emitters.Add(new ParticleEmitterDefinition { Enabled = enabled });
+        asset.Emitters[1].Renderer.BlendMode = blend;
+        Assert.Equal(expected, ParticleSceneThumbnailRenderer.NeedsLightBackground(asset));
+    }
+
+    [Fact]
     public void Problems_Refreshes_Without_Rebuilding_When_A_Mesh_Blend_Becomes_Invalid()
     {
         var rig = Open();
@@ -930,9 +1132,193 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         var blend = Prop<ParticleBlendMode>(rig, prefix + "blend");
         Assert.True(blend.TrySetValue(ParticleBlendMode.Multiply));
         Assert.Same(problems, CustomRow(rig, "problems/state"));
-        Assert.Contains("Alpha or Additive", problems.Text);
+        Assert.Contains("Alpha, Additive or Subtractive", problems.Text);
         Assert.True(blend.TrySetValue(ParticleBlendMode.Additive));
         Assert.Equal("Preview not checked", problems.Text);
+    }
+
+    [Fact]
+    public void A_Trail_Is_Added_Edited_Saved_And_Removed_Through_The_History()
+    {
+        var rig = Open();
+        using var panel = rig.Panel;
+        const string group = "emitters/emitter0/trail";
+        Assert.True(Prop<int>(rig, "emitters/emitter0/emission/maxparticles").TrySetValue(5000));
+        AssertRows(false);
+        Edit("enabled", true);
+        AssertRows(true);
+        // 16 points for 5000 particles would be above the budget.
+        Assert.Equal(13, Trail().MaxPoints);
+        Assert.Equal(65000, Prop<int>(rig, group + "/totalpoints").GetValue());
+        Assert.True(Prop<int>(rig, group + "/totalpoints").IsReadOnly);
+        AssertVersion(8);
+        Edit("diewithparticle", false);
+        Assert.Contains("65536", Prop<int>(rig, group + "/totalpoints").ErrorMessage);
+        Assert.False(panel.TrySaveLoadedAsset(out _));
+        Stack().Undo();
+        Assert.True(string.IsNullOrEmpty(Prop<int>(rig, group + "/totalpoints").ErrorMessage));
+
+        Edit("lifetime", 0.25f);
+        Edit("vertexdistance", 0.2f);
+        Edit("maxpoints", 8);
+        Edit("width", 0.4f);
+        Edit("texture", Guid.Parse("6f0a3f52-1f0e-4a57-9c7d-2d0c6c1b0003"));
+        Edit("texturemode", RibbonTextureMode.RepeatPerSegment);
+        Assert.False(panel.Inspector!.Tree.TryFind(group + "/widthaxis", out _));
+        Edit("alignment", RibbonAlignment.Axis);
+        Edit("widthaxis", Vector3.UnitX);
+        Assert.False(Prop<Vector3>(rig, group + "/widthaxis").TrySetValue(Vector3.Zero));
+        Edit("jitter", 0.1f);
+        Edit("jitterinterval", 0.05f);
+        Edit("inheritcolor", false);
+        Edit("drawparticle", false);
+        Assert.True(Prop<float>(rig, group + "/width").TrySetValue(-1f));
+        Assert.True(Trail().Width > 0f);
+        Stack().Undo();
+        ClickCurve("Fade Out");
+        AssertSettings();
+        AssertVersion(8);
+
+        Edit("enabled", false);
+        AssertRows(false);
+        AssertVersion(2);
+        Stack().Undo();
+        AssertRows(true);
+        AssertSettings();
+        AssertVersion(8);
+        Assert.True(panel.ReloadFromDisk());
+        AssertSettings();
+
+        ParticleTrailModule Trail() => rig.Emitter(0).Trail;
+
+        void AssertSettings()
+        {
+            ParticleTrailModule trail = Trail();
+            Assert.Equal((0.25f, 0.2f, 8, 0.4f), (trail.LifetimeSeconds, trail.MinVertexDistance, trail.MaxPoints, trail.Width));
+            Assert.Equal((RibbonTextureMode.RepeatPerSegment, RibbonAlignment.Axis, Vector3.UnitX), (trail.TextureMode, trail.Alignment, trail.WidthAxis));
+            Assert.Equal((0.1f, 0.05f, false, true, false), (trail.Jitter, trail.JitterIntervalSeconds, trail.InheritParticleColor, trail.DieWithParticle, trail.DrawParticle));
+            Assert.Equal((1f, 0f), (trail.WidthOverTrail.Evaluate(0f), trail.WidthOverTrail.Evaluate(1f)));
+            Assert.Equal(Guid.Parse("6f0a3f52-1f0e-4a57-9c7d-2d0c6c1b0003"), trail.TextureAssetId);
+        }
+
+        void AssertRows(bool shown)
+            => Assert.All(new[] { "lifetime", "maxpoints", "totalpoints", "width", "widthovertrail", "colorovertrail" },
+                row => Assert.Equal(shown, panel.Inspector!.Tree.TryFind(group + "/" + row, out _)));
+
+        void ClickCurve(string preset)
+        {
+            Assert.True(panel.Selection.Select(panel.Selection.GetId(group + "/widthovertrail")));
+            Layout(rig);
+            Click(rig, Buttons(CustomRow(rig, group + "/widthovertrail/editor")).Single(button => button.Content is MGTextBlock { Text: var text } && text == preset));
+        }
+
+        void Edit<T>(string row, T value)
+        {
+            Assert.True(Prop<T>(rig, group + "/" + row).TrySetValue(value));
+            Stack().Undo();
+            Assert.NotEqual(value, Prop<T>(rig, group + "/" + row).GetValue());
+            Stack().Redo();
+            Assert.Equal(value, Prop<T>(rig, group + "/" + row).GetValue());
+        }
+
+        void AssertVersion(int version)
+        {
+            Assert.True(panel.TrySaveLoadedAsset(out string? error), error);
+            Assert.Equal(version, JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle"))).Value<int>("version"));
+        }
+    }
+
+    [Fact]
+    public void Forces_Are_Added_Edited_Ordered_And_Removed_Through_The_History()
+    {
+        var rig = Open();
+        using var panel = rig.Panel;
+        const string group = "emitters/emitter0/forces";
+        Assert.True(panel.Selection.Select(panel.Selection.GetId(group)));
+        Click(rig, CustomRow(rig, group + "/add"));
+        Assert.Equal(ParticleForceType.Attraction, Assert.Single(Forces()).Type);
+        AssertVersion(8);
+        Stack().Undo();
+        Assert.Empty(Forces());
+        AssertVersion(2);
+        Stack().Redo();
+
+        // An attraction from a point has no axis to edit; a vortex has nothing but its axis.
+        const string first = group + "/force0";
+        Assert.False(panel.Inspector!.Tree.TryFind(first + "/axis", out _));
+        Edit(first + "/from", ParticleForceOrigin.Axis);
+        Assert.True(panel.Inspector.Tree.TryFind(first + "/axis", out _));
+        Edit(first + "/type", ParticleForceType.Orbit);
+        Assert.False(panel.Inspector.Tree.TryFind(first + "/from", out _));
+        Edit(first + "/center", new Vector3(1, 2, 3));
+        Edit(first + "/axis", new Vector3(0, 0, -2));
+        Assert.False(Prop<Vector3>(rig, first + "/axis").TrySetValue(Vector3.Zero));
+        Assert.Equal(new Vector3(0, 0, -2), Forces()[0].Axis);
+        Edit(first + "/strengthmax", 90f);
+        Edit(first + "/strengthmin", -30f);
+        Assert.Equal(new FloatRange(-30f, 90f), Forces()[0].Strength);
+        // A bound that crosses the other one brings it along.
+        Edit(first + "/strengthmin", 120f);
+        Assert.Equal(FloatRange.Constant(120f), Forces()[0].Strength);
+
+        ClickCurve(first, "Fade Out");
+        Assert.Equal(0f, Forces()[0].OverLifetime.Evaluate(1f));
+        Stack().Undo();
+        Assert.Equal(1f, Forces()[0].OverLifetime.Evaluate(1f));
+        Stack().Redo();
+
+        panel.Selection.Select(panel.Selection.GetId(group));
+        Click(rig, CustomRow(rig, group + "/add"));
+        Guid orbit = panel.Selection.GetId(first);
+        Assert.True(panel.Selection.Select(orbit));
+        panel.MoveForce(0, 0, 1);
+        Assert.Equal(new[] { ParticleForceType.Attraction, ParticleForceType.Orbit }, Forces().Select(force => force.Type));
+        Assert.Equal(orbit, panel.Selection.GetId(group + "/force1"));
+        Assert.Equal(orbit, panel.Selection.SelectedId);
+        Assert.Same(Forces()[1], panel.SelectedForce);
+        Assert.True(panel.Selection.Select(panel.Selection.GetId(group + "/force1/overlifetime")));
+        Assert.Same(Forces()[1], panel.SelectedForce);
+        Assert.True(panel.Selection.Select(panel.Selection.GetId(group)));
+        Assert.Null(panel.SelectedForce);
+        panel.MoveForce(0, 1, 1);
+        Stack().Undo();
+        Assert.Equal(new[] { ParticleForceType.Orbit, ParticleForceType.Attraction }, Forces().Select(force => force.Type));
+        Stack().Redo();
+
+        panel.Selection.Select(panel.Selection.GetId(first));
+        Click(rig, CustomRow(rig, first + "/remove"));
+        Assert.Equal(ParticleForceType.Orbit, Assert.Single(Forces()).Type);
+        Assert.Equal(orbit, panel.Selection.GetId(first));
+        AssertVersion(8);
+        Assert.True(panel.ReloadFromDisk());
+        ParticleForce saved = Assert.Single(Forces());
+        Assert.Equal((ParticleForceType.Orbit, new Vector3(1, 2, 3), new Vector3(0, 0, -2)), (saved.Type, saved.Center, saved.Axis));
+        Assert.Equal(0f, saved.OverLifetime.Evaluate(1f));
+
+        List<ParticleForce> Forces() => rig.Emitter(0).Simulation.Forces;
+
+        void Edit<T>(string row, T value)
+        {
+            T before = Prop<T>(rig, row).GetValue();
+            Assert.True(Prop<T>(rig, row).TrySetValue(value));
+            Stack().Undo();
+            Assert.Equal(before, Prop<T>(rig, row).GetValue());
+            Stack().Redo();
+            Assert.Equal(value, Prop<T>(rig, row).GetValue());
+        }
+
+        void ClickCurve(string force, string preset)
+        {
+            Assert.True(panel.Selection.Select(panel.Selection.GetId(force + "/overlifetime")));
+            Layout(rig);
+            Click(rig, Buttons(CustomRow(rig, force + "/overlifetime/editor")).Single(button => button.Content is MGTextBlock { Text: var text } && text == preset));
+        }
+
+        void AssertVersion(int version)
+        {
+            Assert.True(panel.TrySaveLoadedAsset(out string? error), error);
+            Assert.Equal(version, JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle"))).Value<int>("version"));
+        }
     }
 
     [Fact]
