@@ -104,6 +104,22 @@ Source : `CasaEngine/Framework/Assets/Animations/Animation2dCompositionSampler.c
 - **WHEN** le temps est repositionné par `Seek`
 - **THEN** aucun événement n'est déclenché
 
+### Requirement: Événement à 0 s
+
+Le moteur SHALL déclencher un événement placé à 0 s une fois à la première mise à jour après le lancement ou le relancement de l'animation, et une fois à chaque retour au début d'une boucle. `Seek`, même vers 0, et un départ décalé ne le déclenchent pas.
+
+Source : `CasaEngine/Framework/Assets/Animations/Animation2dCompositionSampler.cs`
+
+#### Scenario: Événement à 0 s d'une boucle
+
+- **WHEN** une boucle de 0,5 s qui porte un événement à 0 s est mise à jour de 0,25 s, puis de 0,25 s, puis de 0,1 s
+- **THEN** l'événement est déclenché à la première et à la deuxième mise à jour, et pas à la troisième
+
+#### Scenario: Départ décalé
+
+- **WHEN** une animation qui porte un événement à 0 s est lancée à 0,1 s puis mise à jour
+- **THEN** l'événement n'est pas déclenché
+
 ### Requirement: Compatibilité de l'événement restart
 
 Le moteur SHALL, lors du chargement, ne pas conserver un événement nommé `restart` dans la liste des événements et SHALL, si le fichier n'a pas de champ `animation_type`, fixer le type d'animation à `Loop` dès qu'un tel événement est présent.

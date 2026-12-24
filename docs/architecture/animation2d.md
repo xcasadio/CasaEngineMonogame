@@ -130,7 +130,7 @@ No threading found in the runtime files of the system (no `Task`, lock or thread
 | `AnimatedSpriteComponent.AnimationEventTriggered` | component | `OnAnimationEventTriggered`, gated by `RaisesGameplayNotifications` | game code |
 | `AnimationFinished`, `AnimationLooped` | component | `Update` (logical clock off) or `AdvanceLogicalTicks` (on), gated by `RaisesGameplayNotifications` | game code |
 
-An event fires when its time is greater than the start of the step and not greater than its end (D14 for time 0, D17 for the order). `Seek` dispatches none. The editor preview passes through `Seek`.
+An event fires when its time is greater than the start of the step and not greater than its end (D17 for the order). The events at 0 s are a case of their own, dispatched before the others by `DispatchStartEvents`: once in the first `Update` after `Reset`, whatever its elapsed time (`_startEventsPending`), and once at each turn of a loop, in the update that makes the turn. So a step that lands exactly on the duration fires them at once and the next one does not, and a clip without duration fires them once. `Seek` dispatches none and cancels the pending ones, even when it goes to 0: a playback started later than 0 does not fire them. The logical clock plays no part: the authored events follow `Update`. The 3D animation keeps its own rule, where an event at 0 s never fires (see [skeletal-animation.md](../engine/skeletal-animation.md)). The editor preview passes through `Seek`.
 
 ## Serialization
 
