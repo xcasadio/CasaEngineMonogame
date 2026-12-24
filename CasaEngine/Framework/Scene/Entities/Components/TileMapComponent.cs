@@ -861,6 +861,12 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
     /// which is the condition for the axis-aligned tile map draw and culling fast path.
     /// </summary>
     internal static bool IsAxisAlignedWorldMatrix(in Matrix world)
+        => IsDiagonalWorldMatrix(in world) && world.M11 > 0f && world.M22 > 0f && world.M33 > 0f;
+
+    /// <summary>
+    /// Returns true when the world matrix has no rotation and no shear; its axes may still go against the world ones.
+    /// </summary>
+    internal static bool IsDiagonalWorldMatrix(in Matrix world)
     {
         var scaleMagnitude = Math.Max(
             Math.Abs(world.M11),
@@ -874,10 +880,7 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
             && Math.Abs(world.M21) <= epsilon
             && Math.Abs(world.M23) <= epsilon
             && Math.Abs(world.M31) <= epsilon
-            && Math.Abs(world.M32) <= epsilon
-            && world.M11 > 0f
-            && world.M22 > 0f
-            && world.M33 > 0f;
+            && Math.Abs(world.M32) <= epsilon;
     }
 
     public void RemoveTile(int layer, int x, int y)

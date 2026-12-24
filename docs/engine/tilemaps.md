@@ -179,7 +179,7 @@ _tileMapSurface.BindToMaterial(screenMaterial);
 world.RegisterTileMapSurface(_tileMapSurface);
 ```
 
-The surface is the size of the map in pixels times `Zoom` (at most `MaximumSurfaceSize`, 4096 per side), repaints only when the map changed (revision number, animated tiles, dirty auto tiles), and must be disposed by its owner. The map must not be rotated.
+The surface is the size of the map in pixels times `Zoom` (at most `MaximumSurfaceSize`, 4096 per side), repaints only when the map changed (revision number, animated tiles, dirty auto tiles), and must be disposed by its owner. The map must not be rotated; a mirrored or half turned map, whose world matrix has no rotation, is framed.
 
 ## Verified examples
 
