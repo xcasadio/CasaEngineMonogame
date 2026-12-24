@@ -38,15 +38,19 @@ Lecture : `parent.Orientation * LocalOrientation`, l'ordre de quaternions qui co
 
 Sans parent, lecture et écriture directes de `LocalPosition` : même coût et mêmes bits qu'aujourd'hui. Avec parent, la lecture est la translation de `WorldMatrixWithScale`, et l'écriture passe par l'inverse de la matrice avec échelle du parent (décision de l'auteur du 2026-12-23) : la position est là où l'objet est dessiné. La branche d'interpolation, qui lit aujourd'hui la matrice sans échelle, prend la même. Sous un parent d'échelle nulle, la matrice n'a pas d'inverse : l'écriture laisse la position locale inchangée.
 
-Le son (`AudioScenePose`) et les corps créés ou placés par `WorldMatrixNoScale` gardent cette matrice. Sous un parent mis à l'échelle, ils restent donc ailleurs que l'objet dessiné, comme aujourd'hui. C'est une limite connue, acceptée par l'auteur le 2026-12-23, et écrite dans la documentation et dans l'ADR.
+**Corps physiques** (réponse de l'auteur du 2026-12-24) : tous les corps d'un composant qui a un parent spatial sont placés à sa `Position`, là où il est dessiné, avec la rotation de `WorldMatrixNoScale`. La taille des corps reste celle réglée sur chacun : l'échelle du parent n'y entre pas. Cela concerne les corps de `PhysicsBaseComponent` (création et resynchronisation) et ceux d'un `AnimatedSpriteComponent`, qui lisaient la matrice sans échelle. Sans parent spatial, la matrice est inchangée au bit près.
 
-Les collisions qui lisent `Position`, et non la matrice, suivent l'objet dessiné, donc l'échelle du parent (décision de l'auteur du même jour), sans changement dans leur code :
+Les collisions qui lisent `Position` suivent sans changement dans leur code :
 
-- les corps d'un `StaticSpriteComponent` (`:352`, `:627`, par `SpriteCollisionHelper.UpdateBodyTransformation`) ;
-- `SolidRegistry` (`:95, 237, 256, 327`) et `GroundRegionSystem` (`:206`) ;
-- `CharacterControllerComponent` et `CharacterMotionSystem`.
+- les corps d'un `StaticSpriteComponent`, par `SpriteCollisionHelper.UpdateBodyTransformation` ;
+- `SolidRegistry` et `GroundRegionSystem` ;
+- `CharacterControllerComponent` et `CharacterMotionSystem`, qui coïncident ainsi avec le corps de leur `CollisionComponent`.
 
-Conséquences sous un parent mis à l'échelle : les corps d'un `AnimatedSpriteComponent`, qui lisent `WorldMatrixNoScale`, ne sont pas au même endroit que ceux d'un `StaticSpriteComponent` ; et un personnage se déplace là où il est dessiné, alors que le corps de son `CollisionComponent` reste placé sans l'échelle.
+Le son (`AudioScenePose`) garde la matrice sans échelle : sous un parent mis à l'échelle, il est entendu ailleurs que l'objet dessiné, comme aujourd'hui.
+
+**Position de caméra.** La vue des caméras reste l'inverse de `WorldMatrixNoScale`. La position donnée aux shaders, au tri des lumières et au choix des sondes est donc l'œil de cette matrice, et non `Position`, qui s'en écarte sous un parent mis à l'échelle.
+
+**Décalage du monde.** `World.ApplyEntityShift` écrit `Position += offset`, et non `LocalPosition` : une entité enfant décalée sans son parent suit le même vecteur monde que ses corps.
 
 Aucune allocation : tout reste en types valeur.
 
@@ -56,11 +60,9 @@ Reste le produit des échelles. Sous un parent tourné à échelle non uniforme,
 
 ### 5. Corps dynamique
 
-`corps = localComposant * localParent * auDessus`, donc `localParent = Inverse(localComposant) * corps * Inverse(auDessus)`, où `auDessus` est la matrice monde sans échelle du parent spatial de `Parent`. Les matrices sans échelle sont les bonnes ici, car le corps est créé avec `WorldMatrixNoScale` (`PhysicsBaseComponent.cs:239`), et la physique garde cette matrice. `localComposant` est lui aussi pris sans échelle. L'échelle locale du parent n'est pas modifiée.
+Le corps donne la rotation du composant et la position où il est dessiné (décision 3). L'écriture retour va en trois temps : l'orientation monde du parent est posée pour que le composant prenne la rotation du corps ; l'écart entre la position du corps et `Position` du composant est mesuré ; cet écart est ajouté à `Parent.Position`. La cible est la pose absolue du corps : un corps au repos ne dérive pas. L'échelle locale du parent n'est pas modifiée.
 
-Quand `auDessus` et `localComposant` sont l'identité, l'écriture actuelle est conservée : les entités de premier niveau ne perdent aucune précision. Le facteur `localComposant` s'applique aussi à une entité sans parent (décision de l'auteur du 2026-12-23) : aujourd'hui, un corps décalé déplace la racine de ce décalage dès la première mise à jour.
-
-Sous un parent mis à l'échelle, l'enfant est dessiné avec l'échelle et son corps est placé sans : les deux ne coïncident pas. C'est la conséquence de garder la matrice actuelle de la physique ; elle est documentée, pas corrigée.
+Quand le composant n'a pas de décalage local et que son parent n'a pas de parent spatial, l'écriture directe actuelle est conservée : les entités de premier niveau ne perdent aucune précision. Le décalage local s'applique aussi à une entité sans parent (décision de l'auteur du 2026-12-23) : aujourd'hui, un corps décalé déplace la racine de ce décalage dès la première mise à jour.
 
 Conséquence de la décision de l'auteur : déplacer l'entité parente ne déplace pas un enfant dont le corps est dynamique, puisque la simulation fixe sa pose monde.
 
@@ -144,7 +146,7 @@ Une scène d'éditeur couvre ce que les exemples ne montrent pas (tâche 3.1). `
 
 ## Risks / Trade-offs
 
-- [Sous un parent mis à l'échelle, son et corps placés par `WorldMatrixNoScale` décalés de l'objet dessiné] → limite acceptée par l'auteur, documentée ; ne pas mettre à l'échelle le parent d'une entité à corps physique ou à source sonore.
+- [Sous un parent mis à l'échelle, son décalé de l'objet dessiné ; corps au bon endroit mais à la taille réglée sur lui] → limites acceptées par l'auteur, documentées.
 - [Un jeu externe compense à la main] → tâche 3.3, en lecture seule, avant la fusion ; la correction se fait dans le jeu.
 - [Un lecteur oublié] → la liste ci-dessus vient des références sémantiques ; la tâche 1.1 la rejoue sur le `main` du jour et la complète.
 - [Coût : une matrice au lieu d'une addition] → seulement avec un parent ; test sans allocation, et le chemin sans parent est inchangé.
@@ -158,6 +160,6 @@ Fusion en une fois, après les tâches 3.1 à 3.3. Retour arrière : annuler les
 
 ## Open Questions
 
-P1 (échelle du parent), P2 (corps décalé d'une entité sans parent) et P4 (collisions qui lisent `Position`) ont été tranchées par l'auteur le 2026-12-23 : décisions 3 et 5.
+P1 (échelle du parent), P2 (corps décalé d'une entité sans parent) et P4 (collisions qui lisent `Position`) ont été tranchées par l'auteur le 2026-12-23 : décisions 3 et 5. P5 (place de tous les corps) a été tranchée le 2026-12-24 : décision 3.
 
 - **P3. Dossiers des jeux externes.** À demander à l'auteur au moment de la tâche 3.3. Bloque 3.3 et la fusion.

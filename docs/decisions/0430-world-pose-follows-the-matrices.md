@@ -15,12 +15,13 @@ A component under another component of a child entity received the transform of 
 - **Position** is where the object is drawn: with a parent, the translation of the matrix with scale, and a write goes through the inverse of that matrix of the parent. A write under a parent of zero scale changes nothing.
 - **Scale** stays the product of the scales.
 - A component without a parent keeps its values to the bit. There is no compatibility mode (author's decision of 2026-12-23).
-- **Sound** keeps the matrix without scale.
+- **Physics bodies** (author's answer of 2026-12-24): every body of a component under a spatial parent is placed at its `Position`, where it is drawn, with the rotation of `WorldMatrixNoScale`. A body keeps the size set on its own component; the scale of the parents does not enter it. **Sound** keeps the matrix without scale.
 
-The place and size of the **physics bodies** under a scaled parent are open: the question whether every body follows the drawn object waits for the author (see the open points of the plan).
+The camera view stays the inverse of `WorldMatrixNoScale`, so the camera position handed to the shaders is the eye of that matrix. A world shift adds the offset to `Position`, not to `LocalPosition`.
 
 ## Consequences
 
+- Under a scaled parent a body is where its object is drawn but not scaled with it, and a sound is heard at the unscaled place.
 - Worlds that compensated for the old composition in their data or scripts render differently; they are not converted.
 - Under a rotated parent with a non-uniform scale, no three-axis `Scale` is exact; the matrix is.
 - The implementation is in three steps: the single parent, then the orientation, then the position. The first two are done; until the third is, `Position` still adds positions.
