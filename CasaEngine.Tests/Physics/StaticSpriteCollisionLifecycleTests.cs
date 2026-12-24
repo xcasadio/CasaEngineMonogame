@@ -292,6 +292,55 @@ public class StaticSpriteCollisionLifecycleTests
         AssertBodiesAreWhereTheSpriteIsDrawn(sprite);
     }
 
+    // Any axis, a scale that differs on each axis, a hotspot away from the corner and a circle next to rectangles.
+    [Fact]
+    public void ATurnedSpriteWithAnOriginAndACircle_HasItsBodiesWhereItIsDrawn()
+    {
+        var assets = new SpriteAssets();
+        assets.Data.Origin = new Microsoft.Xna.Framework.Point(7, -3);
+        assets.Data.CollisionShapes.Add(new Collision2d
+        {
+            LocalPosition = new Microsoft.Xna.Framework.Vector2(9f, 6f),
+            Shape = new ShapeCircle { Radius = 4f },
+            ProfileName = CollisionProfileNames.AttackVolume,
+        });
+        using var rig = new Rig(assets);
+        var rotation = Microsoft.Xna.Framework.Quaternion.CreateFromAxisAngle(
+            Microsoft.Xna.Framework.Vector3.Normalize(new Microsoft.Xna.Framework.Vector3(1f, 2f, 3f)),
+            Microsoft.Xna.Framework.MathHelper.ToRadians(50f));
+        var scale = new Microsoft.Xna.Framework.Vector3(2f, 3f, 1.5f);
+        var position = new Microsoft.Xna.Framework.Vector3(10f, 4f, 2f);
+        var sprite = new StaticSpriteComponent
+        {
+            SpriteAssetId = assets.SpriteId,
+            LocalPosition = position,
+            LocalOrientation = rotation,
+            LocalScale = scale,
+        };
+
+        EditorWorldEditingService.AddEntityReference(rig.World,
+            new EntityReference { AssetId = Guid.Empty, Entity = new Entity { RootComponent = sprite } });
+
+        // Centres in the frame of the sprite: the top-left corner of the volume plus its half size, minus the origin,
+        // y downwards in the asset and upwards in the world.
+        var centres = new[]
+        {
+            new Microsoft.Xna.Framework.Vector3(0.5f - 7f, -(0.5f + 3f), 0f),
+            new Microsoft.Xna.Framework.Vector3(1f - 7f, -(1f + 3f), 0f),
+            new Microsoft.Xna.Framework.Vector3(9f + 4f - 7f, -(6f + 4f + 3f), 0f),
+        };
+        var turn = Microsoft.Xna.Framework.Matrix.CreateFromQuaternion(rotation);
+        var bodies = BodyTransforms(sprite);
+        Assert.Equal(centres.Length, bodies.Count);
+        for (int i = 0; i < centres.Length; i++)
+        {
+            AssertClose(position + Microsoft.Xna.Framework.Vector3.Transform(centres[i] * scale, turn), bodies[i].Translation);
+            AssertClose(turn.Right, bodies[i].Right);
+            AssertClose(turn.Up, bodies[i].Up);
+            AssertClose(turn.Backward, bodies[i].Backward);
+        }
+    }
+
     // A sprite that is not turned keeps the places it had: the offsets along the world axes, scaled.
     [Theory]
     [InlineData(1f, 1f)]
