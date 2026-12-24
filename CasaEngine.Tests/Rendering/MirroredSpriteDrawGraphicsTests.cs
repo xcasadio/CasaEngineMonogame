@@ -111,6 +111,48 @@ public sealed class MirroredSpriteDrawGraphicsTests
         });
     }
 
+    // A quarter turn keeps the texels on the pixel grid, so the mirrored picture is the exact flip of the ordinary one.
+    [GpuFact]
+    public void AnAnimatedSpriteWithATurnedPart_ShowsTheMirrorOfItsPicture()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var rig = new Rig();
+
+            foreach (var sorted in new[] { false, true })
+            {
+                var ordinary = rig.CreateAnimatedSprite(1f, 1f, sorted, MathHelper.PiOver2, new Vector2(6f, 2f));
+                var reference = rig.Render(perspective: false, () => ordinary.Draw(0f));
+                Assert.Contains(reference, pixel => pixel != Color.Black);
+
+                foreach (var (x, y) in Signs)
+                {
+                    var component = rig.CreateAnimatedSprite(x, y, sorted, MathHelper.PiOver2, new Vector2(6f, 2f));
+
+                    var pixels = rig.Render(perspective: false, () => component.Draw(0f));
+
+                    AssertPixels(Flipped(reference, x < 0f, y < 0f), pixels, $"sorted {sorted}, scale {x} {y}");
+                }
+            }
+        });
+    }
+
+    // The flip about the world origin, in the middle of the target.
+    private static Color[] Flipped(Color[] pixels, bool horizontally, bool vertically)
+    {
+        var flipped = new Color[pixels.Length];
+        for (var y = 0; y < TargetSize; y++)
+        {
+            for (var x = 0; x < TargetSize; x++)
+            {
+                flipped[y * TargetSize + x] =
+                    pixels[(vertically ? TargetSize - 1 - y : y) * TargetSize + (horizontally ? TargetSize - 1 - x : x)];
+            }
+        }
+
+        return flipped;
+    }
+
     // One world unit per pixel, the world origin in the middle of the target: the texel (i, j) of the picture, whose origin
     // is its pixel (4, 4), falls on the pixel below, on the other side of the origin along a mirrored axis.
     private static Color[] Expected(float scaleX, float scaleY)
@@ -203,11 +245,18 @@ public sealed class MirroredSpriteDrawGraphicsTests
             return component;
         }
 
-        public AnimatedSpriteComponent CreateAnimatedSprite(float scaleX, float scaleY, bool sorted)
+        public AnimatedSpriteComponent CreateAnimatedSprite(float scaleX, float scaleY, bool sorted, float partRotation = 0f,
+            Vector2 partPosition = default)
         {
             var spriteId = Guid.NewGuid();
             var data = new Animation2dData();
-            data.Parts.Add(new Animation2dPartData { Id = "body", DefaultSpriteId = spriteId });
+            data.Parts.Add(new Animation2dPartData
+            {
+                Id = "body",
+                DefaultSpriteId = spriteId,
+                DefaultRotation = partRotation,
+                DefaultPosition = partPosition,
+            });
             var component = new AnimatedSpriteComponent { LocalScale = new Vector3(scaleX, scaleY, 1f) };
             var entity = new Entity { RootComponent = component };
             SetWorld(entity);

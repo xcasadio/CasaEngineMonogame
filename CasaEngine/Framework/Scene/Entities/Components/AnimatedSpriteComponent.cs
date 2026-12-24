@@ -558,6 +558,10 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         // (via BuildPartSortKey's LocalSortOffset) is what arbitrates draw order within the entity.
         var baseSortKey = BuildComposedAnimationBaseSortKey();
 
+        // The quad is scaled before it is turned: under a single mirror the angle of a part is reversed to mirror it too
+        // (ADR-0448).
+        var rotationSign = scale.X * scale.Y < 0f ? -1f : 1f;
+
         for (var drawIndex = 0; drawIndex < runtimeState.DrawPartIndices.Count; drawIndex++)
         {
             var part = runtimeState.Parts[runtimeState.DrawPartIndices[drawIndex]];
@@ -588,13 +592,13 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
                 var sortKey = BuildPartSortKey(baseSortKey, part);
                 // ADR-0051: a sprite that carries a PSX semi-transparency mode is queued as two disjoint passes.
                 // The zOrder path below stays opaque.
-                _spriteRenderer.DrawSprite(sprite, partPosition, part.Rotation, scale, Color, Position.Z, sortKey,
+                _spriteRenderer.DrawSprite(sprite, partPosition, part.Rotation * rotationSign, scale, Color, Position.Z, sortKey,
                     spriteEffects, sprite.SpriteData.PsxSemiTransparency);
                 continue;
             }
 
             var zOrder = Position.Z - part.DrawOrder * 0.0001f - part.SourceIndex * 0.000001f;
-            _spriteRenderer.DrawSprite(sprite, partPosition, part.Rotation, scale, Color, zOrder, spriteEffects);
+            _spriteRenderer.DrawSprite(sprite, partPosition, part.Rotation * rotationSign, scale, Color, zOrder, spriteEffects);
         }
     }
 
