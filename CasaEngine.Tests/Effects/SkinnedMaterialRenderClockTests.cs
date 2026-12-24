@@ -11,6 +11,7 @@ using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.Interpolation;
+using CasaEngine.Framework.Scene.RenderGroups;
 using CasaEngine.Tests.Application;
 using Microsoft.Xna.Framework;
 using Xunit;
@@ -95,6 +96,50 @@ public sealed class SkinnedMaterialRenderClockTests
         scene.HalfStep();
         Assert.Equal(scene.Scene.Body.Dissolve, scene.DrawBodyValues().Dissolve);
         Assert.Equal(0.6f, scene.DrawBodyValues().Dissolve.Amount);
+    }
+
+    [Theory]
+    [InlineData(0f, 0.5f)]
+    [InlineData(0.5f, 0f)]
+    [InlineData(0.5f, 0.25f)]
+    [InlineData(0.5f, 1f)]
+    public void TheTintOfTheRenderGroup_ComesAfterTheBaseTintOfTheDrawnStep(float bodyAmount, float groupAmount)
+    {
+        // ADR-0404 D3: the group tints what the body and its child already modulate; the base tint is the one of the drawn step.
+        var scene = new ClockedBody();
+        var bodyColor = new Vector3(0.2f, 0.9f, 0.4f);
+        var groupColor = new Vector3(1.5f, 0f, 0.3f);
+        scene.Scene.Body.Owner!.AddComponent(new RenderGroupComponent { Group = "actors" });
+        RenderGroupTintHandle handle = scene.Scene.Fixture.World.RuntimeSystems.RenderGroups.AddTint("actors", groupColor, groupAmount);
+        scene.Clock.Advance(StepSeconds);
+        scene.Scene.Body.BaseTintColor = bodyColor;
+        scene.Scene.Body.BaseTintAmount = bodyAmount;
+        scene.Clock.Commit();
+
+        scene.HalfStep();
+        AssertModulation(Vector3.Lerp(Vector3.One, groupColor, groupAmount), scene.DrawBodyValues());
+        scene.HalfStep();
+        SkinnedMaterialValues drawn = scene.DrawBodyValues();
+        AssertModulation(Vector3.Lerp(Vector3.Lerp(Vector3.One, bodyColor, bodyAmount), groupColor, groupAmount), drawn);
+        Assert.Equal(1f, drawn.Opacity);
+
+        List<SkinnedMeshRendererComponent.SkinnedMeshInfo> infos = scene.DrawInfos();
+        Assert.Equal(groupAmount, infos[1].BaseTintAmount);
+        scene.Recycle(infos);
+
+        // Nothing was written on the body: without the group tint, the values are its own, bit for bit.
+        scene.Scene.Fixture.World.RuntimeSystems.RenderGroups.RemoveTint(handle);
+        Assert.Equal(Describe(scene.Scene.Body.LogicMaterialValues), scene.DrawBody());
+        Assert.Equal(bodyColor, scene.Scene.Body.BaseTintColor);
+        Assert.Equal(bodyAmount, scene.Scene.Body.BaseTintAmount);
+    }
+
+    private static void AssertModulation(Vector3 expected, SkinnedMaterialValues values)
+    {
+        Vector3 actual = Vector3.Lerp(Vector3.One, values.BaseTintColor, values.BaseTintAmount);
+        Assert.Equal(expected.X, actual.X, 1e-5f);
+        Assert.Equal(expected.Y, actual.Y, 1e-5f);
+        Assert.Equal(expected.Z, actual.Z, 1e-5f);
     }
 
     [Fact]

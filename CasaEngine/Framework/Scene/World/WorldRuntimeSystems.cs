@@ -1,7 +1,9 @@
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Scene.CameraOcclusion;
+using CasaEngine.Framework.Scene.CameraShakes;
 using CasaEngine.Framework.Scene.CharacterMotion;
 using CasaEngine.Framework.Scene.Interpolation;
+using CasaEngine.Framework.Scene.RenderGroups;
 using CasaEngine.Framework.Scripting.Coroutines;
 
 namespace CasaEngine.Framework.Scene.World;
@@ -21,6 +23,7 @@ public sealed class WorldRuntimeSystems
         _world = world;
         CharacterMotion = new CharacterMotionSystem(world);
         CutsceneDirector = new CutsceneDirector(world);
+        CameraShakes = new CameraShakeSystem(world);
     }
 
     public CharacterMotionSystem CharacterMotion { get; }
@@ -29,6 +32,12 @@ public sealed class WorldRuntimeSystems
 
     /// <summary>The camera occluders of the world, tested in each view it is drawn in (ADR-0394).</summary>
     public CameraOccluderSystem CameraOccluders { get; } = new();
+
+    /// <summary>The shakes of the cameras of the world (ADR-0417).</summary>
+    public CameraShakeSystem CameraShakes { get; }
+
+    /// <summary>The render groups of the world and their tints (ADR-0404).</summary>
+    public RenderGroupSystem RenderGroups { get; } = new();
 
     /// <summary>
     /// Creates a cutscene director in addition to <see cref="CutsceneDirector"/>, so that the world plays several cutscenes
@@ -221,7 +230,7 @@ public sealed class WorldRuntimeSystems
 
     /// <summary>
     /// Poses the camera shots, advances the visual effects (ADR-0351 P8) and follows the held sounds (ADR-0419) of the directors
-    /// the world advances (ADR-0355 P7). The world calls it at the end of its update,
+    /// the world advances (ADR-0355 P7), then advances the camera shakes of the game (ADR-0417). The world calls it at the end of its update,
     /// after its entities, so that a camera that follows a bone reads the bone of this update. A director on a game-driven clock
     /// poses its shots in its own <see cref="Cutscenes.CutsceneDirector.Step"/>.
     /// </summary>
@@ -245,6 +254,8 @@ public sealed class WorldRuntimeSystems
                 extra.RefreshHeldSoundPause();
             }
         }
+
+        CameraShakes.Update(frameTime.DeltaTime);
     }
 
     /// <summary>
@@ -286,6 +297,8 @@ public sealed class WorldRuntimeSystems
         }
 
         CoroutineManager.StopAllCoroutines();
+        CameraShakes.Clear();
+        RenderGroups.Clear();
     }
 
     /// <summary>Ends a pass over the extra directors; the outermost one removes those released during it.</summary>

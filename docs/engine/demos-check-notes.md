@@ -595,6 +595,66 @@ the high beam has a `camera_radius` of 0.1.
   crossed) and keeps its shadow. The low beam, beside the path, is never hidden. The key light casts shadows (they are on in
   this demo).
 
+## Render group tint
+
+Launch it with `CASAENGINE_START_DEMO="Render group tint"`, from `CasaEngine.Demos/`. The root entity of a scenery carries one
+`RenderGroupComponent` that names the group `scenery` ([render-groups.md](render-groups.md), ADR-0404). Under it: a textured
+ground, a lit pillar, a PBR sphere, an unlit box, a character of the background, and a lamp whose marker has no name. The
+character in front is not under the root. Space restarts the cutscene.
+
+- The cutscene, on a game clock of 60 steps per second: 1 s without tint, `TintGroup` to a night colour at 0.85 in 1 s, a hold
+  of 1 s, the colour alone to an ember in 1 s, a hold of 0.5 s, then a ramp of the amount to 1 that a ramp to 0 takes over after
+  0.5 s. The play starts again 1 s after its end.
+- `CASAENGINE_RENDER_GROUP_TINT_DEMO_TIME` (seconds, invariant culture) steps the cutscene to that time once and stays there, for
+  a capture with `CASAENGINE_CAPTURE_SCREENSHOT_PATH` and `CASAENGINE_CAPTURE_SCREENSHOT_DELAY_MS`.
+- Check: the ground, the three shapes and the character behind darken together while the checkerboard stays visible; the lamp and
+  the character in front never change; the PBR sphere keeps a highlight, coloured by the tint as far as the sphere is metallic; at 5 s the amount turns back without a jump; the
+  picture at the end is the one of the start.
+
+## Screen veils
+
+Launch it with `CASAENGINE_START_DEMO="Screen veils"`, from `CasaEngine.Demos/`. One effect of 6 s with three `screen_veil`
+elements ([visual-effects.md](visual-effects.md#screen-veil), ADR-0398) plays over a ground, a pillar, a character and a light
+panel of the interface. Space restarts the effect.
+
+- The night (alpha) comes from 0 to 1 s, is held at 0.65 until 5 s and leaves at 6 s. Three additive flashes start at 2, 2.3 and
+  2.6 s, one order above it. A red veil above the interface comes at 3.5 s and leaves at 4.5 s.
+- `CASAENGINE_SCREEN_VEILS_DEMO_TIME` (seconds, invariant culture) steps the effect to that time once and stays there, for a
+  capture with `CASAENGINE_CAPTURE_SCREENSHOT_PATH` and `CASAENGINE_CAPTURE_SCREENSHOT_DELAY_MS`.
+- Check: the night does not move during the flashes; the panel keeps its colours during both and turns red with the scene at
+  3.8 s; the picture after 6 s is the one of the start. The text at the top left is drawn by the demo over everything.
+
+## Entity transform track
+
+Launch it with `CASAENGINE_START_DEMO="Entity transform track"`, from `CasaEngine.Demos/`. One cutscene with the role `actor`
+plays on two characters, a small one that faces the camera and a big one (scale 1.4) that faces the right, each on its own game
+clock of 60 steps per second ([AnimateTransform](cutscene_commandes_sequentielles_async_coroutine.md#animatetransform-adr-0405),
+ADR-0405). Space restarts it.
+
+- From 0.5 s to 1.5 s a somersault: up with `decelerate`, down with `accelerate`, one turn about the side axis. The play parameter
+  `height` is 2.2 m for the small character and 3 m for the big one. Then a squash of 0.8 s with one value per axis, a hold of
+  0.4 s, and from 2.7 s a lunge of 1.5 m that is held until 3.7 s and given back at once (`at_end: restore`). The play starts again
+  1 s after its end.
+- `CASAENGINE_ENTITY_TRANSFORM_TRACK_DEMO_TIME` (seconds, invariant culture) steps the cutscene to that time once and stays there,
+  for a capture with `CASAENGINE_CAPTURE_SCREENSHOT_PATH` and `CASAENGINE_CAPTURE_SCREENSHOT_DELAY_MS`.
+- Check: at 1 s both characters are upside down at their highest, the big one higher; at 1.7 s both are flat and wide; at 3.2 s the
+  small one is nearer to the camera and the big one further to the right; at 4 s both are exactly where they started.
+
+## Camera shake
+
+Launch it with `CASAENGINE_START_DEMO="Camera shake"`, from `CasaEngine.Demos/`. A character walks to the right and a `CameraShot`
+follows it, on a director of 30 steps per second drawn on a render clock. Space restarts it
+([CameraShake](cutscene_commandes_sequentielles_async_coroutine.md#camerashake-adr-0417), ADR-0417).
+
+- From 1 s an impact of 0.9 s that dies out; from 2.5 s a tremor of 3 s that grows then fades, with a cut of the camera at 4 s; from
+  6 s a regular vertical swing of 1.5 s. The overlay names the shake and shows the position of the camera next to the eye of the view:
+  the first one never holds the shake.
+- The key of the second control starts a shake from the game (`CameraShakeSystem.Start`) at any time; it adds up with the others.
+- `CASAENGINE_CAMERA_SHAKE_DEMO_TIME` (seconds, invariant culture) steps the cutscene to that time once and stays there, for a
+  capture with `CASAENGINE_CAPTURE_SCREENSHOT_PATH` and `CASAENGINE_CAPTURE_SCREENSHOT_DELAY_MS`.
+- Check: between two shakes the two lines of the overlay are equal and the picture is still; the framing keeps following the
+  character during a shake.
+
 ## World-attached UI demo
 
 Launch it with `CASAENGINE_START_DEMO="World-attached UI demo"`, from `CasaEngine.Demos/`. Two views side by side show the same

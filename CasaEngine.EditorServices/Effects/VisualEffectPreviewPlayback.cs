@@ -1,8 +1,10 @@
 #nullable enable
 
 using CasaEngine.EditorServices.Cutscenes;
+using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Effects;
+using CasaEngine.Framework.Rendering.ScreenEffects;
 using CasaEngine.Framework.Scene.Entities;
 using Microsoft.Xna.Framework;
 using World = CasaEngine.Framework.Scene.World.World;
@@ -48,6 +50,7 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
 
     private readonly World _world;
     private readonly EventHandler<CutsceneEndedEventArgs> _clipEndedHandler;
+    private readonly PreviewHost _host = new();
     private CutsceneDirector? _director;
     private int _directorRate = -1;
     private CutsceneDirector? _clipDirector;
@@ -72,6 +75,12 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
 
     /// <summary>Steps per second of the clock the effect is played on, or 0 for the time of the world. Takes effect at the next <see cref="Start"/>.</summary>
     public int StepsPerSecond { get; set; } = DefaultStepsPerSecond;
+
+    /// <summary>
+    /// The screen veils of the effect (ADR-0398): a service of this preview, never the one of the game, for the preview to draw over
+    /// its own image.
+    /// </summary>
+    public ScreenEffectService ScreenEffects => _host.ScreenEffects;
 
     /// <summary>True restarts the effect when it ends.</summary>
     public bool Loop { get; set; } = true;
@@ -600,6 +609,7 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
         ReleaseDirector();
         _directorRate = rate;
         _director = rate > 0 ? _world.RuntimeSystems.CreateCutsceneDirector(rate) : _world.RuntimeSystems.CutsceneDirector;
+        _director.EffectHost = _host;
     }
 
     private void ReleaseDirector()
@@ -614,7 +624,22 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
             _director?.StopEffects();
         }
 
+        if (_director != null)
+        {
+            _director.EffectHost = null;
+        }
+
         _director = null;
         _directorRate = -1;
+    }
+
+    // An effect uses the screen effects of its host and nothing else.
+    private sealed class PreviewHost : ICutsceneEffectHost
+    {
+        public AudioService Audio => null!;
+
+        public ScreenEffectService ScreenEffects { get; } = new();
+
+        public bool AllowGameRequest(CutsceneActionData action) => false;
     }
 }

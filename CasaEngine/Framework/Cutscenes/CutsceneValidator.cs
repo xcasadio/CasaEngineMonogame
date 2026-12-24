@@ -1,3 +1,4 @@
+using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Rendering.ScreenEffects;
 
 namespace CasaEngine.Framework.Cutscenes;
@@ -502,6 +503,18 @@ public static class CutsceneValidator
 
                 break;
 
+            case CameraShakeCutsceneActionData cameraShakeAction:
+                ValidateCameraShake(cameraShakeAction, path, result);
+                break;
+
+            case TintGroupCutsceneActionData tintGroupAction:
+                ValidateTintGroup(tintGroupAction, path, result);
+                break;
+
+            case AnimateTransformCutsceneActionData animateTransformAction:
+                ValidateAnimateTransform(animateTransformAction, path, result);
+                break;
+
             case SetVisibleCutsceneActionData setVisibleAction:
                 ValidateRequiredString(setVisibleAction.EntityName, "entity", setVisibleAction.FormatErrors, path, "SetVisible", result);
                 ValidateRequired(setVisibleAction.Visible, "visible", setVisibleAction.FormatErrors, path, "SetVisible", result);
@@ -769,6 +782,160 @@ public static class CutsceneValidator
         if (value == null)
         {
             ReportMissing(key, formatErrors, path, actionName, result);
+        }
+    }
+
+    private static readonly string[] CameraShakeKeys =
+    [
+        "seconds", "position_amplitude", "rotation_amplitude_degrees", "frequency", "waveform", "seed", "fade_in_seconds",
+        "half_life_seconds", "fade_out_seconds", "wait",
+    ];
+
+    /// <summary>CameraShake (ADR-0417 D3): a camera, then every rule of the shake its values break.</summary>
+    private static void ValidateCameraShake(CameraShakeCutsceneActionData action, string path, CutsceneValidationResult result)
+    {
+        const string actionName = "CameraShake";
+        ValidateRequiredString(action.EntityName, "entity", action.FormatErrors, path, actionName, result);
+        bool isWellFormed = true;
+        foreach (string key in CameraShakeKeys)
+        {
+            isWellFormed &= !action.FormatErrors.ContainsKey(key);
+            ReportFormatError(key, action.FormatErrors, path, actionName, result);
+        }
+
+        // A malformed value reads as its default: the rules would speak of a value the file does not hold.
+        if (isWellFormed)
+        {
+            foreach (string error in action.ToSettings().GetErrors())
+            {
+                result.AddError(path, $"{actionName}.{error}");
+            }
+        }
+    }
+
+    /// <summary>TintGroup (ADR-0404 D7): a group, a colour or an amount at least, each in its range.</summary>
+    private static void ValidateTintGroup(TintGroupCutsceneActionData action, string path, CutsceneValidationResult result)
+    {
+        const string actionName = "TintGroup";
+        ValidateRequiredString(action.Group, "group", action.FormatErrors, path, actionName, result);
+        ReportFormatError("color", action.FormatErrors, path, actionName, result);
+        ReportFormatError("amount", action.FormatErrors, path, actionName, result);
+        ReportFormatError("seconds", action.FormatErrors, path, actionName, result);
+        ReportFormatError("interpolation", action.FormatErrors, path, actionName, result);
+        if (action.Group != null && string.IsNullOrWhiteSpace(action.Group))
+        {
+            result.AddError(path, "TintGroup.group must name a render group.");
+        }
+
+        if (action.Color == null && action.Amount == null
+            && !action.FormatErrors.ContainsKey("color") && !action.FormatErrors.ContainsKey("amount"))
+        {
+            result.AddError(path, "TintGroup needs a color, an amount, or both.");
+        }
+
+        if (action.Color is { } color && !(color.X >= 0f && color.Y >= 0f && color.Z >= 0f))
+        {
+            result.AddError(path, "TintGroup.color must be three numbers greater than or equal to zero (above one is allowed).");
+        }
+
+        if (action.Amount is { } amount && !(amount >= 0f && amount <= 1f))
+        {
+            result.AddError(path, "TintGroup.amount must be between zero and one.");
+        }
+
+        if (!action.FormatErrors.ContainsKey("seconds") && action.Seconds < 0f)
+        {
+            result.AddError(path, "TintGroup.seconds must be greater than or equal to zero.");
+        }
+    }
+
+    /// <summary>AnimateTransform (ADR-0405): one track at least among position, rotation and scale, each well formed, and a scale above zero.</summary>
+    private static void ValidateAnimateTransform(AnimateTransformCutsceneActionData action, string path, CutsceneValidationResult result)
+    {
+        const string actionName = "AnimateTransform";
+        ValidateRequiredString(action.EntityName, "entity", action.FormatErrors, path, actionName, result);
+        bool hasTrackError = false;
+        foreach ((string key, string message) in action.FormatErrors)
+        {
+            if (key != "entity")
+            {
+                hasTrackError |= key.StartsWith("tracks", StringComparison.Ordinal);
+                result.AddError(path, $"{actionName}.{message}");
+            }
+        }
+
+        if (action.Tracks.Count == 0 && !hasTrackError)
+        {
+            result.AddError(path, "AnimateTransform.tracks needs a position, a rotation or a scale track.");
+        }
+
+        for (int index = 0; index < action.Tracks.Count; index++)
+        {
+            VisualEffectPropertyTrack entry = action.Tracks[index];
+            string name = $"{actionName}.tracks.{VisualEffectProperties.GetName(entry.Property)}";
+            if (!AnimateTransformCutsceneActionData.Properties.Contains(entry.Property))
+            {
+                result.AddError(path, $"{name} is not a property of a transform: use position, rotation or scale.");
+                continue;
+            }
+
+            if (!ReferenceEquals(action.FindTrack(entry.Property), entry.Track))
+            {
+                result.AddError(path, $"{name} is given twice.");
+                continue;
+            }
+
+            ValidateTransformTrack(entry.Property, entry.Track, name, hasTrackError, path, result);
+        }
+    }
+
+    private static void ValidateTransformTrack(VisualEffectProperty property, EffectTrack track, string name, bool hasFormatError, string path, CutsceneValidationResult result)
+    {
+        bool isScale = property == VisualEffectProperty.Scale;
+        if (track.Kind != EffectTrackKind.Vector3 && !(isScale && track.Kind == EffectTrackKind.Number))
+        {
+            result.AddError(path, $"{name} must hold vectors{(isScale ? " or numbers" : string.Empty)}, but holds {track.Kind} values.");
+            return;
+        }
+
+        // A key the loader could not read is reported by the loader.
+        if (track.KeyCount == 0 && !hasFormatError)
+        {
+            result.AddError(path, $"{name} has no key.");
+        }
+
+        for (int index = 0; index < track.KeyCount; index++)
+        {
+            EffectTrackKey key = track.Keys[index];
+            if (key.Time < 0d)
+            {
+                result.AddError(path, $"{name}.keys[{index}].t must be greater than or equal to zero, but is {key.Time}.");
+            }
+
+            if (isScale && !(key.Value.X > 0f && (track.Kind == EffectTrackKind.Number || (key.Value.Y > 0f && key.Value.Z > 0f))))
+            {
+                result.AddError(path, $"{name}.keys[{index}].v must be above zero: an entity without size has no inverse transform. Use SetVisible or FadeEntity to make it disappear.");
+            }
+        }
+
+        if (track.ScaleByParameter != null && !CutscenePlayParameters.IsValidName(track.ScaleByParameter))
+        {
+            result.AddError(path, $"{name}.scale_by '{track.ScaleByParameter}' is not a parameter name: use ASCII letters, digits, '-' and '_'.");
+        }
+
+        if (track.Min is { } min && !float.IsFinite(min))
+        {
+            result.AddError(path, $"{name}.min must be a finite number.");
+        }
+
+        if (track.Max is { } max && !(float.IsFinite(max) && (!isScale || max > 0f)))
+        {
+            result.AddError(path, isScale ? $"{name}.max must be a finite number above zero." : $"{name}.max must be a finite number.");
+        }
+
+        if (track.Min > track.Max)
+        {
+            result.AddError(path, $"{name}.min ({track.Min}) is greater than its max ({track.Max}).");
         }
     }
 

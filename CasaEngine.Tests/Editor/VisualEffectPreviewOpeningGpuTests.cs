@@ -648,7 +648,7 @@ public sealed class VisualEffectPreviewOpeningGpuTests
             string effectPath = Path.Combine(sample, ((string)effectEntry["file_name"]).Replace('\\', Path.DirectorySeparatorChar));
             var effect = new VisualEffectAsset();
             effect.Load(JObject.Parse(File.ReadAllText(effectPath)));
-            Assert.Equal(VisualEffectAsset.ParticleColorVersion, effect.Version);
+            Assert.Equal(VisualEffectAsset.CurrentVersion, effect.Version);
             viewport.SetStandIn((Guid)standInEntry["id"]);
             viewport.Playback.StepsPerSecond = 15;
             viewport.SetPreviewClip("Soldier_Run", 1f, true);
@@ -683,6 +683,68 @@ public sealed class VisualEffectPreviewOpeningGpuTests
                 => Assert.Single(viewport.GetOrCreatePreviewWorld().Entities,
                     entity => entity.Name != null && entity.Name.StartsWith("Effect '", StringComparison.Ordinal)
                               && entity.Name.EndsWith($" element {index}", StringComparison.Ordinal)).RootComponent!;
+        });
+    }
+
+    [GpuFact]
+    public void AGroupTint_IsSeenOnAFloorOfItsGroup_AndNeverOnTheStandIn()
+    {
+        WithSample((viewport, _, standIn) =>
+        {
+            var effect = new VisualEffectAsset { Name = "night", DurationSeconds = 1.0 };
+            var tint = (VisualEffectGroupTintElement)VisualEffectAssetEditing.AddElement(effect, VisualEffectElementType.GroupTint);
+            tint.Group = "walls";
+            tint.Tracks[1].Track.AddNumberKey(0.5, 1f);
+            viewport.SetStandIn(standIn);
+            viewport.Playback.StepsPerSecond = 15;
+            viewport.Open(effect);
+
+            Assert.Equal(VisualEffectPreviewState.Ready, viewport.Assessment.State);
+            Assert.StartsWith("First visible effect", viewport.OpeningNote);
+            var groups = viewport.GetOrCreatePreviewWorld().RuntimeSystems.RenderGroups;
+            Assert.Equal("walls", groups.GetGroup(viewport.GroupFloor!));
+            Assert.True(groups.GetDrawnTint(viewport.GroupFloor!).Amount > 0f);
+            Assert.Equal(0f, groups.GetDrawnTint(viewport.StandIn!).Amount);
+            Assert.True(viewport.GetFocusBounds().Max.X - viewport.GetFocusBounds().Min.X > 7f);
+
+            // Another start keeps one floor; hiding it, or an effect without a tint, removes it.
+            Assert.True(viewport.Start(effect));
+            Assert.Single(viewport.GetOrCreatePreviewWorld().Entities, entity => entity.Name == "Group floor");
+            viewport.ShowGroupFloor = false;
+            Assert.True(viewport.Start(effect));
+            Assert.Null(viewport.GroupFloor);
+            viewport.ShowGroupFloor = true;
+            Assert.True(viewport.Start(effect));
+            Assert.NotNull(viewport.GroupFloor);
+            viewport.Start(new VisualEffectAsset { Name = "none", DurationSeconds = 1.0 });
+            Assert.Null(viewport.GroupFloor);
+        });
+    }
+
+    [GpuFact]
+    public void AScreenVeil_IsHeldByTheServiceOfThePreview_AndOpensAtItsFirstVisibleStep()
+    {
+        WithSample((viewport, _, _) =>
+        {
+            var effect = new VisualEffectAsset { Name = "flash", DurationSeconds = 1.0 };
+            VisualEffectElement veil = VisualEffectAssetEditing.AddElement(effect, VisualEffectElementType.ScreenVeil);
+            veil.StartSeconds = 0.4;
+            viewport.Playback.StepsPerSecond = 10;
+            viewport.Open(effect);
+
+            Assert.Equal(VisualEffectPreviewState.Ready, viewport.Assessment.State);
+            Assert.StartsWith("First visible effect at 0.400 s", viewport.OpeningNote);
+            var service = viewport.Playback.ScreenEffects;
+            var held = Assert.Single(service.Veils);
+            Assert.Same(viewport.GetOrCreatePreviewWorld(), held.World);
+            Assert.Equal(0.5f, held.Opacity);
+
+            // The same service on the clock of the world, and nothing left once the preview stops.
+            viewport.Playback.StepsPerSecond = 0;
+            Assert.True(viewport.Start(effect));
+            Assert.Single(service.Veils);
+            viewport.Playback.Stop();
+            Assert.Empty(service.Veils);
         });
     }
 

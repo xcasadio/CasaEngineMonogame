@@ -39,4 +39,7 @@ public static class CutsceneActionTypes
     public const string CameraShot = "CameraShot";
     public const string PlayEffect = "PlayEffect";
     public const string WaitSignal = "WaitSignal";
+    public const string TintGroup = "TintGroup";
+    public const string AnimateTransform = "AnimateTransform";
+    public const string CameraShake = "CameraShake";
 }

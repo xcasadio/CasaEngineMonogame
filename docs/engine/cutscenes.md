@@ -3,7 +3,7 @@
 > **Status:** Implemented
 > **Verified against:** `0d8e0c04b`; durations in seconds, the version 2 format and the upgrade of version 1 files (ADR-0392) against `5a4351c74`
 > **Verification:** code, build, tests, demo, manual check missing
-> **Summary:** How to make a game play a cutscene: the `.cutscene` asset, the 36 actions, roles and play parameters, starting, stopping and ending a play, how time is counted, what is checked at load and at play, and what the code does not do.
+> **Summary:** How to make a game play a cutscene: the `.cutscene` asset, the 39 actions, roles and play parameters, starting, stopping and ending a play, how time is counted, what is checked at load and at play, and what the code does not do.
 > **Code:** `CasaEngine/Framework/Cutscenes/` (`CutsceneDirector`, `CutsceneAsset`, `CutsceneActionData`, `CutsceneActionTypes`, `CutsceneValidator`, `CutsceneRoles`, `CutscenePlayParameters`, `ICutsceneEffectHost`, `CutsceneRuntimeState`, `CutsceneDebugSnapshot`, `Serialization/CutsceneAssetJsonSerializer`), `CasaEngine/Framework/Assets/Loaders/CutsceneAssetLoader.cs`, `CasaEngine/Framework/Scene/World/WorldRuntimeSystems.cs`, `CasaEngine/Framework/Scene/World/World.cs`, `CasaEngine/Framework/Scene/Entities/Components/CutsceneBindingComponent.cs`
 
 ## Objective
@@ -23,15 +23,15 @@ The requirements of the action set and of the file format are in the spec [cutsc
 
 ## Features
 
-The 36 action types are the constants of `CutsceneActionTypes`. Every duration is in seconds: the frame-counted `WaitFrames` and `FadeScreenFrames` are removed ([ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md)).
+The 39 action types are the constants of `CutsceneActionTypes`. Every duration is in seconds: the frame-counted `WaitFrames` and `FadeScreenFrames` are removed ([ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md)).
 
 | Family | Actions |
 |---|---|
 | Flow | `Sequence`, `Parallel`, `Repeat`, `At`, `Wait`, `WaitSignal`, `Event`, `ExitOnInput` |
-| Entity movement and animation | `MoveTo`, `NavigateTo`, `FaceEntity`, `MoveRelative`, `MoveBy`, `RestoreTransform`, `PlayClip`, `SetVisible`, `FadeEntity`, `PlayEffect` |
+| Entity movement and animation | `MoveTo`, `NavigateTo`, `FaceEntity`, `MoveRelative`, `MoveBy`, `AnimateTransform`, `RestoreTransform`, `PlayClip`, `SetVisible`, `FadeEntity`, `PlayEffect` |
 | Audio | `PlaySound`, `StopSound`, `PlayMusic`, `StopMusic`, `FadeMusic` |
-| Screen and world | `FadeScreen`, `OpenScreen`, `PlayVideo`, `ChangeWorld` |
-| Sprites, video and camera | `ShowSprite`, `HideSprite`, `MoveSprite`, `TintSprite`, `PlayVideoSprite`, `StartVideoSprite`, `PlayCameraTrack`, `StartCameraTrack`, `CameraShot` |
+| Screen and world | `FadeScreen`, `TintGroup`, `OpenScreen`, `PlayVideo`, `ChangeWorld` |
+| Sprites, video and camera | `ShowSprite`, `HideSprite`, `MoveSprite`, `TintSprite`, `PlayVideoSprite`, `StartVideoSprite`, `PlayCameraTrack`, `StartCameraTrack`, `CameraShot`, `CameraShake` |
 
 Other features:
 
@@ -145,7 +145,7 @@ Cutscenes are opened, edited and previewed in the editor; the guide is [../edito
 ## Constraints
 
 - **Time.** `Wait`, `At`, `FadeMusic`, `FadeScreen`, the delay of `NavigateTo` and the gestures (`FaceEntity`, `MoveRelative`, `MoveBy`, `RestoreTransform`) advance with the elapsed time. `Wait` keeps its remainder in `double` and ends within 10⁻⁶ s of its duration, and so does the ramp of `FadeScreen` ([ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md)). Sprite moves and tints, clips and videos advance in the update of their component.
-- **Game-driven clock.** On a director created with a step rate ([ADR-0304](../decisions/0304-cutscene-directors-may-run-on-a-clock-the-game-advances.md)) only `Step()` advances the play. `Wait`, `At`, the gestures and `PlayClip` are counted in whole steps (`max(1, ceil(seconds × rate − ε))`, ε = 0.001 + seconds × rate × 2⁻²², `CutsceneDirector.StepsFor`, [ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md)). The actions that follow the world's time are refused: `MoveTo`, `NavigateTo`, `FadeScreen`, `PlayVideo`, `PlayVideoSprite`, `StartVideoSprite`, `PlayCameraTrack`, `StartCameraTrack`, `MoveSprite`, `TintSprite`, `ExitOnInput`, and `PlayClip` with `fade_seconds` above 0; the play is `Invalid` with one message per action. `Step()` on a director the world advances, or from one of its own handlers, throws `InvalidOperationException`.
+- **Game-driven clock.** On a director created with a step rate ([ADR-0304](../decisions/0304-cutscene-directors-may-run-on-a-clock-the-game-advances.md)) only `Step()` advances the play. `Wait`, `At`, the gestures and `PlayClip` are counted in whole steps (`max(1, ceil(seconds × rate − ε))`, ε = 0.001 + seconds × rate × 2⁻²², `CutsceneDirector.StepsFor`, [ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md)). The actions that follow the world's time are refused: `MoveTo`, `NavigateTo`, `PlayVideo`, `PlayVideoSprite`, `StartVideoSprite`, `PlayCameraTrack`, `StartCameraTrack`, `MoveSprite`, `TintSprite`, `ExitOnInput`, and `PlayClip` with `fade_seconds` above 0; the play is `Invalid` with one message per action. `FadeScreen` is posed at the steps ([ADR-0398](../decisions/0398-screen-fades-step-on-a-game-driven-clock-and-veils-are-independent.md), [screen-effects.md](screen-effects.md#503-on-a-game-driven-clock-adr-0398)). `Step()` on a director the world advances, or from one of its own handlers, throws `InvalidOperationException`.
 - **Units.** Seconds, world metres, degrees for the angle written in an asset.
 - **Entity names.** A name without `$` is an entity name; a name that starts with `$` is a role reference, so an entity named `$x` cannot be targeted by name.
 - **Handlers.** A handler of `Ended`, `EventRaised` or the action notifications may call `Stop` or `Play`. An exception thrown by a handler is logged and does not interrupt the director (it is rethrown when `CoroutineManager.ThrowCoroutineExceptionsInDebug` is set).

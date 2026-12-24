@@ -130,6 +130,10 @@ public static class ShaderParameterNames
     /// <summary>x = occlusion of the draw, 1 - visibility (0 draws every pixel), yz = size of the viewport in pixels.</summary>
     public const string CameraOcclusionDither = "CameraOcclusionDither";
 
+    // --- Tint of a render group (ADR-0404): declared by the engine shaders of static meshes (GroupTint.fxh), written by GroupTintShaderBinder ---
+    /// <summary>rgb = target of the modulation colour, a display colour, w = amount (0 tints nothing).</summary>
+    public const string GroupTint = "GroupTint";
+
     // --- Texture coordinate transform of materials (ADR-0324): declared by UvTransform.fxh, written by UvTransformShaderBinder ---
     /// <summary>xy = scale, zw = offset of the vertex texture coordinates: uv * xy + zw.</summary>
     public const string UvTransform = "UvTransform";

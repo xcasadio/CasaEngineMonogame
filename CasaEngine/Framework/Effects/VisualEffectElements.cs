@@ -1,4 +1,6 @@
+using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Framework.Rendering.ScreenEffects;
 using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.Effects;
@@ -17,6 +19,12 @@ public enum VisualEffectElementType
 
     /// <summary>A ribbon swept between two points of a bone, sampled at each step of the effect (ADR-0380).</summary>
     Trail,
+
+    /// <summary>The tint of a render group of the world (ADR-0404).</summary>
+    GroupTint,
+
+    /// <summary>A full-view colour veil over the views of the world (ADR-0398).</summary>
+    ScreenVeil,
 }
 
 /// <summary>The properties a track of an element can animate (ADR-0351 P4).</summary>
@@ -160,7 +168,8 @@ public static class VisualEffectProperties
     /// <c>tint_color</c> and <c>tint_amount</c>),
     /// and they alone take the dissolve (ADR-0386); a particle element takes the scale, the visibility and the colour, a factor
     /// of the colour of its particles above 1 allowed (ADR-0397); a trail takes the
-    /// colour, the opacity, the blend mode and the visibility (ADR-0380).
+    /// colour, the opacity, the blend mode and the visibility (ADR-0380); the tint of a render group takes the colour and the
+    /// amount of the tint (ADR-0404); a screen veil takes the colour, the opacity and the visibility (ADR-0398).
     /// </summary>
     public static bool IsAllowed(VisualEffectElementType elementType, VisualEffectProperty property)
     {
@@ -172,6 +181,9 @@ public static class VisualEffectProperties
                 or VisualEffectProperty.Rotation or VisualEffectProperty.Position),
             VisualEffectElementType.Trail => property is VisualEffectProperty.Color or VisualEffectProperty.Opacity
                 or VisualEffectProperty.Blend or VisualEffectProperty.Visible,
+            VisualEffectElementType.GroupTint => property is VisualEffectProperty.TintColor or VisualEffectProperty.TintAmount,
+            VisualEffectElementType.ScreenVeil => property is VisualEffectProperty.Color or VisualEffectProperty.Opacity
+                or VisualEffectProperty.Visible,
             _ => false,
         };
     }
@@ -600,6 +612,63 @@ public sealed class VisualEffectBoundMeshesElement : VisualEffectElement
     /// value gives the same grain whatever the scale of the model. A finite number above 0; 8 when the file does not say.
     /// </summary>
     public float DissolveNoiseCells { get; set; } = SkinnedDissolve.DefaultNoiseCells;
+}
+
+/// <summary>
+/// The tint of a render group of the world (ADR-0404): the models of the entities a <c>RenderGroupComponent</c> puts in
+/// <see cref="Group"/> are drawn towards the colour of the <c>tint_color</c> track, by the <c>tint_amount</c> track. Both tracks
+/// are required. The element has no anchor; its tint leaves with it.
+/// </summary>
+public sealed class VisualEffectGroupTintElement : VisualEffectElement
+{
+    public override VisualEffectElementType Type => VisualEffectElementType.GroupTint;
+
+    /// <summary>The name of the render group, compared exactly. Empty is refused by the validator.</summary>
+    public string Group { get; set; } = string.Empty;
+}
+
+/// <summary>
+/// A full-view colour veil over every view of the world of the effect (ADR-0398 D7): a flash, repeated flashes, a held tint. Its
+/// <c>color</c> track is required, its <c>opacity</c> is 1 without a track. The element has no anchor; its veil leaves with it.
+/// </summary>
+public sealed class VisualEffectScreenVeilElement : VisualEffectElement
+{
+    public override VisualEffectElementType Type => VisualEffectElementType.ScreenVeil;
+
+    /// <summary>Alpha, the default, additive or subtractive. The opacity weighs the veil in the three.</summary>
+    public SpriteBlendMode Blend { get; set; } = SpriteBlendMode.AlphaBlend;
+
+    /// <summary>Under the interface, the default, or above it. Ignored while <see cref="SortOrder"/> is set.</summary>
+    public ScreenEffectLayer Layer { get; set; } = ScreenEffectLayer.BelowUI;
+
+    /// <summary>The order among the screen-space layers of the view (ADR-0391), or null for the order that follows from <see cref="Layer"/>.</summary>
+    public int? SortOrder { get; set; }
+
+    /// <summary>The blends a veil may have, in the order they are offered.</summary>
+    public static IReadOnlyList<SpriteBlendMode> Blends { get; } = [SpriteBlendMode.AlphaBlend, SpriteBlendMode.Additive, SpriteBlendMode.Subtractive];
+
+    /// <summary>The name of a blend in a <c>.vfx</c> file, or null for a blend a veil cannot have.</summary>
+    public static string? GetBlendName(SpriteBlendMode blend)
+    {
+        return blend switch
+        {
+            SpriteBlendMode.AlphaBlend => "alpha",
+            SpriteBlendMode.Additive => "additive",
+            SpriteBlendMode.Subtractive => "subtractive",
+            _ => null,
+        };
+    }
+
+    /// <summary>The name of a layer in a <c>.vfx</c> file, or null for a value that is none.</summary>
+    public static string? GetLayerName(ScreenEffectLayer layer)
+    {
+        return layer switch
+        {
+            ScreenEffectLayer.BelowUI => "below_ui",
+            ScreenEffectLayer.AboveUI => "above_ui",
+            _ => null,
+        };
+    }
 }
 
 /// <summary>How the texture of a trail is laid along the ribbon (ADR-0380).</summary>

@@ -34,11 +34,13 @@ public sealed class CutsceneActionDurationTests
         { CutsceneActionTypes.MoveBy, "seconds", CutsceneDurationUnit.Seconds },
         { CutsceneActionTypes.RestoreTransform, "seconds", CutsceneDurationUnit.Seconds },
         { CutsceneActionTypes.FadeEntity, "seconds", CutsceneDurationUnit.Seconds },
+        { CutsceneActionTypes.TintGroup, "seconds", CutsceneDurationUnit.Seconds },
+        { CutsceneActionTypes.CameraShake, "seconds", CutsceneDurationUnit.Seconds },
     };
 
     [Theory]
     [MemberData(nameof(DeclaredDurations))]
-    public void EachOfTheTwelveTypesWithADeclaredDuration_GivesItsPropertyInSeconds(string type, string key, CutsceneDurationUnit unit)
+    public void EachTypeWithADeclaredDuration_GivesItsPropertyInSeconds(string type, string key, CutsceneDurationUnit unit)
     {
         var action = CutsceneActionCatalog.Create(type);
 
@@ -340,6 +342,8 @@ public sealed class CutsceneActionDurationTests
     [InlineData(CutsceneActionTypes.MoveBy)]
     [InlineData(CutsceneActionTypes.RestoreTransform)]
     [InlineData(CutsceneActionTypes.FadeEntity)]
+    [InlineData(CutsceneActionTypes.TintGroup)]
+    [InlineData(CutsceneActionTypes.CameraShake)]
     public void ResizingAnEntityGesture_WritesItsSecondsAlignedOnFrames_InOneHistoryEntry_AndUndoPutsTheOldValueBack(string type)
     {
         var action = CutsceneActionCatalog.Create(type);

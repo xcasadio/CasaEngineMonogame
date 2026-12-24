@@ -209,13 +209,14 @@ public sealed class CameraOccluderSystem
         slot.CurrentNearRadius = MathF.Max(slot.CurrentNearRadius, nearRadius);
         float volumeRadius = MathF.Max(nearRadius, slot.PreviousNearRadius);
 
-        Vector3 eye = frame.CameraPosition;
+        // Without the shakes of the camera (ADR-0417): scenery at the limit would flicker with the picture.
+        Vector3 eye = frame.UnshakenCameraPosition;
         if (slot.PointFrame != _frame || slot.PointCutCount != camera.CutCount)
         {
             // Read once per frame, and again after a cut.
             slot.PointFrame = _frame;
             slot.PointCutCount = camera.CutCount;
-            slot.HasPoint = TryGetAimedPoint(camera, eye, frame.View, out slot.Point);
+            slot.HasPoint = TryGetAimedPoint(camera, eye, frame.UnshakenView, out slot.Point);
         }
 
         _debugHasView = true;

@@ -179,6 +179,45 @@ public sealed class VisualEffectAssetEditingTests
     }
 
     [Fact]
+    public void TrySetKeyCurve_ChangesOnlyThatKey_AndIsRefusedOnATrackReadAsSteps()
+    {
+        var tracks = new List<VisualEffectPropertyTrack>();
+        Assert.True(EffectTrackEditing.TryAddTrack(tracks, VisualEffectProperty.Scale));
+        Assert.False(EffectTrackEditing.TryAddTrack(tracks, VisualEffectProperty.Scale));
+        Assert.True(EffectTrackEditing.TryAddKey(tracks, VisualEffectProperty.Scale, null, out double time, out _));
+        Assert.Equal(VisualEffectAssetEditing.DefaultKeySpacingSeconds, time);
+
+        Assert.True(EffectTrackEditing.TrySetKeyCurve(tracks, VisualEffectProperty.Scale, 0, EffectTrackInterpolation.Accelerate, out _));
+        EffectTrack scale = EffectTrackEditing.Find(tracks, VisualEffectProperty.Scale)!;
+        Assert.Equal(new EffectTrackInterpolation?[] { EffectTrackInterpolation.Accelerate, null }, scale.Keys.Select(key => key.Interpolation));
+        Assert.Equal(EffectTrackInterpolation.Linear, scale.Interpolation);
+
+        Assert.False(EffectTrackEditing.TrySetKeyCurve(tracks, VisualEffectProperty.Scale, 2, null, out string error));
+        Assert.Equal("There is no such key.", error);
+        Assert.True(EffectTrackEditing.TryAddTrack(tracks, VisualEffectProperty.Visible));
+        Assert.False(EffectTrackEditing.TrySetKeyCurve(tracks, VisualEffectProperty.Visible, 0, EffectTrackInterpolation.Linear, out error));
+        Assert.Contains("always read as steps", error);
+    }
+
+    [Fact]
+    public void AnEdit_LeavesACopyOfTheListAsItWas()
+    {
+        var tracks = new List<VisualEffectPropertyTrack>();
+        Assert.True(EffectTrackEditing.TryAddTrack(tracks, VisualEffectProperty.Scale));
+        var copy = new List<VisualEffectPropertyTrack>(tracks);
+
+        Assert.True(EffectTrackEditing.TrySetScaleBy(tracks, VisualEffectProperty.Scale, "size"));
+        Assert.True(EffectTrackEditing.TrySetMin(tracks, VisualEffectProperty.Scale, 0.5f));
+        Assert.True(EffectTrackEditing.TrySetMax(tracks, VisualEffectProperty.Scale, 2f));
+        Assert.True(EffectTrackEditing.TrySetKeyValue(tracks, VisualEffectProperty.Scale, 0, new Vector4(3f, 0f, 0f, 0f), out _));
+
+        EffectTrack edited = EffectTrackEditing.Find(tracks, VisualEffectProperty.Scale)!;
+        Assert.Equal(("size", 0.5f, 2f, 3f), (edited.ScaleByParameter, edited.Min, edited.Max, edited.Keys[0].Value.X));
+        EffectTrack kept = EffectTrackEditing.Find(copy, VisualEffectProperty.Scale)!;
+        Assert.Equal((null, null, null, 1f), (kept.ScaleByParameter, kept.Min, kept.Max, kept.Keys[0].Value.X));
+    }
+
+    [Fact]
     public void TryRemoveKey_KeepsAtLeastOneKey()
     {
         var mesh = new VisualEffectMeshElement();
@@ -187,6 +226,29 @@ public sealed class VisualEffectAssetEditingTests
         Assert.False(VisualEffectAssetEditing.TryRemoveKey(mesh, VisualEffectProperty.Opacity, 0, out string error));
         Assert.NotEmpty(error);
         Assert.Equal(1, mesh.FindTrack(VisualEffectProperty.Opacity)!.KeyCount);
+    }
+
+    [Fact]
+    public void TheCurveOfAKey_SurvivesEveryEditOfItsTrack()
+    {
+        VisualEffectAsset effect = NewEffect();
+        var mesh = new VisualEffectMeshElement();
+        effect.Elements.Add(mesh);
+        var track = new EffectTrack(EffectTrackKind.Number, EffectTrackInterpolation.Linear);
+        track.AddKey(0.0, new Vector4(1f, 0f, 0f, 0f), EffectTrackInterpolation.Decelerate);
+        track.AddNumberKey(0.8, 2f);
+        mesh.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Scale, track));
+        EffectTrackInterpolation?[] Curves() => mesh.FindTrack(VisualEffectProperty.Scale)!.Keys.Select(key => key.Interpolation).ToArray();
+
+        // The new key opens the second half of the segment: it keeps the curve of that segment.
+        Assert.True(VisualEffectAssetEditing.TryAddKeyAt(effect, mesh, VisualEffectProperty.Scale, 0.4, out _, out _));
+        Assert.Equal([EffectTrackInterpolation.Decelerate, EffectTrackInterpolation.Decelerate, null], Curves());
+        Assert.True(VisualEffectAssetEditing.TrySetKeyTime(mesh, VisualEffectProperty.Scale, 0, 0.1, out _, out _));
+        Assert.True(VisualEffectAssetEditing.TrySetKeyValue(mesh, VisualEffectProperty.Scale, 0, new Vector4(3f, 0f, 0f, 0f), out _));
+        Assert.True(VisualEffectAssetEditing.TrySetScaleKind(mesh, EffectTrackKind.Vector3));
+        Assert.True(VisualEffectAssetEditing.TrySetInterpolation(mesh, VisualEffectProperty.Scale, EffectTrackInterpolation.Ease));
+        Assert.True(VisualEffectAssetEditing.TryRemoveKey(mesh, VisualEffectProperty.Scale, 1, out _));
+        Assert.Equal([EffectTrackInterpolation.Decelerate, null], Curves());
     }
 
     [Fact]
@@ -327,6 +389,30 @@ public sealed class VisualEffectAssetEditingTests
     }
 
     // ---- Trail (ADR-0380) ---------------------------------------------------------------------------------------
+
+    [Fact]
+    public void AddElement_GroupTint_HasItsTwoRequiredTracks_AndMakesAValidEffectWithoutARole()
+    {
+        VisualEffectAsset effect = NewEffect();
+        var tint = (VisualEffectGroupTintElement)VisualEffectAssetEditing.AddElement(effect, VisualEffectElementType.GroupTint);
+
+        Assert.Equal("scenery", tint.Group);
+        Assert.Equal([VisualEffectProperty.TintColor, VisualEffectProperty.TintAmount], tint.Tracks.Select(track => track.Property));
+        Assert.True(effect.Validate().IsValid);
+        Assert.Empty(VisualEffectAssetEditing.CollectRoles(effect));
+    }
+
+    [Fact]
+    public void AddElement_ScreenVeil_IsHalfWhite_AndMakesAValidEffectWithoutARole()
+    {
+        VisualEffectAsset effect = NewEffect();
+        var veil = (VisualEffectScreenVeilElement)VisualEffectAssetEditing.AddElement(effect, VisualEffectElementType.ScreenVeil);
+
+        Assert.Equal([VisualEffectProperty.Color, VisualEffectProperty.Opacity], veil.Tracks.Select(track => track.Property));
+        Assert.Equal(0.5f, veil.Tracks[1].Track.Keys[0].Value.X);
+        Assert.True(effect.Validate().IsValid);
+        Assert.Empty(VisualEffectAssetEditing.CollectRoles(effect));
+    }
 
     private static (VisualEffectAsset Effect, VisualEffectTrailElement Trail) NewTrail()
     {

@@ -110,7 +110,8 @@ public class StaticModelSubMeshComponent : PrimitiveComponent
             uvTime: Owner?.World?.ScaledTime ?? 0.0,
             uvOffsetOverrides: UvOffsetOverrides,
             cameraOcclusion: GetCameraOcclusion(),
-            cameraOccluder: Owner?.CameraOccluder);
+            cameraOccluder: Owner?.CameraOccluder,
+            groupTint: Owner?.World?.RuntimeSystems.RenderGroups.GetDrawnTint(Owner) ?? default);
     }
 
     public override BoundingBox GetBoundingBox()

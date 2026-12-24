@@ -5,9 +5,11 @@ using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Particles.Rendering;
 using CasaEngine.Framework.Particles.Runtime;
 using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Framework.Rendering.ScreenEffects;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.Interpolation;
+using CasaEngine.Framework.Scene.RenderGroups;
 using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.Effects;
@@ -18,7 +20,8 @@ namespace CasaEngine.Framework.Effects;
 /// root of the element is interpolated by the clock itself (ADR-0350); these values are drawn by step, without interpolation.
 /// A particles element also keeps its living particles at the two steps, so that the particles drawn are those of the drawn
 /// step, placed by the drawn root. A trail element keeps, at the two steps, the view of its ring of samples, the time of its
-/// effect and the values of its tracks; its ring is not copied (ADR-0380).
+/// effect and the values of its tracks; its ring is not copied (ADR-0380). The tint of a render group (ADR-0404) and a screen
+/// veil (ADR-0398) have no entity: they keep their own steps, and this state only holds them until their last step was drawn.
 /// </summary>
 /// <remarks>
 /// At every commit that is not at the same instant as the previous one, the state before takes the state after, whatever the
@@ -73,14 +76,23 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
     /// <summary>The clock the element is drawn on.</summary>
     public RenderInterpolationClock Clock { get; }
 
-    /// <summary>The effect of the element.</summary>
+    /// <summary>The effect of the element; null for the tint of a cutscene action.</summary>
     public VisualEffectRuntime Effect { get; }
 
-    /// <summary>The entity of the element, destroyed when the element is released.</summary>
+    /// <summary>The entity of the element, destroyed when the element is released. Null for the tint of a render group and for a screen veil.</summary>
     public Entity Entity { get; }
 
     /// <summary>The particle effect the element holds, given back when the element is released. Null for a mesh element.</summary>
     public AssetHandle<ParticleEffectAsset> ParticleHandle { get; set; }
+
+    /// <summary>The tint of a render group, removed when the element is released (ADR-0404). Stale for every other element.</summary>
+    public RenderGroupTintHandle GroupTint { get; init; }
+
+    /// <summary>The screen veil of the element, removed when the element is released (ADR-0398). Null for every other element.</summary>
+    public ScreenVeil Veil { get; init; }
+
+    /// <summary>The service that holds <see cref="Veil"/>.</summary>
+    public ScreenEffectService VeilService { get; init; }
 
     /// <summary>The visibility of the logic: started, shown by its visible track and not ended.</summary>
     public bool LogicVisible { get; set; }
@@ -169,6 +181,12 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
     public void MarkEnded()
     {
         LogicVisible = false;
+        _world.RuntimeSystems.RenderGroups.SetTint(GroupTint, Vector3.One, 0f);
+        if (Veil != null)
+        {
+            Veil.Opacity = 0f;
+        }
+
         EndCommitCount = Clock.CommitCount;
         ClockWasInWorldAtEnd = IsClockInWorld();
     }
@@ -195,6 +213,8 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
             Entity.Destroy();
         }
 
+        _world.RuntimeSystems.RenderGroups.RemoveTint(GroupTint);
+        VeilService?.RemoveVeil(Veil);
         ParticleHandle?.Dispose();
         ParticleHandle = null;
 

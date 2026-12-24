@@ -9,6 +9,8 @@ using CasaEngine.EditorServices.History;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Effects;
+using CasaEngine.Framework.Rendering.Depth;
+using CasaEngine.Framework.Rendering.ScreenEffects;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Tests.ContentBrowser;
 using CasaEngine.Tests.UI;
@@ -1329,6 +1331,82 @@ public sealed class VisualEffectAssetInspectorPanelTests : IDisposable
         public const int Cadence = CasaEngine.EditorServices.Effects.VisualEffectPreviewPlayback.DefaultStepsPerSecond;
     }
 
+    // ---- Group tint (ADR-0404) ----------------------------------------------------------------------------------
+
+    [Fact]
+    public void A_Group_Tint_Is_Added_Named_And_Undone_And_Its_Preview_Floor_Is_Never_Saved()
+    {
+        const string node = "elements/element1";
+        var (panel, _) = Open();
+        Assert.True(panel.AddElement(VisualEffectElementType.GroupTint));
+        panel.FlushPendingRefresh();
+        Assert.True(InspectorAdoptionAssert.HasNode(panel.Inspector!, $"{node}/tracks/track_tint_color/key0"));
+
+        IInspectorProperty<string> group = InspectorAdoptionAssert.Property<string>(panel.Inspector!, $"{node}/binding/group");
+        Assert.Equal("scenery", group.GetValue());
+        Assert.True(group.TrySetValue(" walls "));
+        Assert.Equal("walls", TintOf().Group);
+        string saved = VisualEffectAssetEditing.Capture(panel.Asset!);
+
+        Assert.False(InspectorAdoptionAssert.Property<string>(panel.Inspector!, $"{node}/binding/group").TrySetValue(string.Empty));
+        Assert.Equal(saved, VisualEffectAssetEditing.Capture(panel.Asset!));
+
+        IInspectorProperty<bool> floor = InspectorAdoptionAssert.Property<bool>(panel.Inspector!, "preview/group_floor");
+        Assert.True(floor.GetValue());
+        Assert.True(floor.TrySetValue(false));
+        Assert.Equal(saved, VisualEffectAssetEditing.Capture(panel.Asset!));
+
+        EditorHistoryService.Current.SetActiveContext(Context);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Equal("scenery", TintOf().Group);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Single(panel.Asset!.Elements);
+
+        VisualEffectGroupTintElement TintOf() => Assert.IsType<VisualEffectGroupTintElement>(panel.Asset!.Elements[1]);
+    }
+
+    // ---- Screen veil (ADR-0398) ---------------------------------------------------------------------------------
+
+    [Fact]
+    public void A_Screen_Veil_Is_Added_Set_And_Undone()
+    {
+        const string node = "elements/element1";
+        var (panel, _) = Open();
+        Assert.True(panel.AddElement(VisualEffectElementType.ScreenVeil));
+        panel.FlushPendingRefresh();
+        Assert.True(InspectorAdoptionAssert.HasNode(panel.Inspector!, $"{node}/tracks/track_color/key0"));
+        Assert.True(InspectorAdoptionAssert.HasNode(panel.Inspector!, $"{node}/tracks/track_opacity/key0"));
+        Assert.False(InspectorAdoptionAssert.HasNode(panel.Inspector!, $"{node}/appearance/order"));
+        string added = VisualEffectAssetEditing.Capture(panel.Asset!);
+
+        Assert.True(InspectorAdoptionAssert.Property<SpriteBlendMode>(panel.Inspector!, $"{node}/appearance/blend").TrySetValue(SpriteBlendMode.Additive));
+        Assert.True(InspectorAdoptionAssert.Property<ScreenEffectLayer>(panel.Inspector!, $"{node}/appearance/layer").TrySetValue(ScreenEffectLayer.AboveUI));
+        Assert.True(InspectorAdoptionAssert.Property<bool>(panel.Inspector!, $"{node}/appearance/hasorder").TrySetValue(true));
+        panel.FlushPendingRefresh();
+        IInspectorProperty<int> order = InspectorAdoptionAssert.Property<int>(panel.Inspector!, $"{node}/appearance/order");
+        Assert.Equal(100, order.GetValue());
+        Assert.True(order.TrySetValue(300));
+        VisualEffectScreenVeilElement veil = VeilOf();
+        Assert.Equal((SpriteBlendMode.Additive, ScreenEffectLayer.AboveUI, 300), (veil.Blend, veil.Layer, veil.SortOrder));
+
+        // A blend the format does not have is refused and changes nothing.
+        string saved = VisualEffectAssetEditing.Capture(panel.Asset!);
+        Assert.False(InspectorAdoptionAssert.Property<SpriteBlendMode>(panel.Inspector!, $"{node}/appearance/blend").TrySetValue(SpriteBlendMode.Opaque));
+        Assert.Equal(saved, VisualEffectAssetEditing.Capture(panel.Asset!));
+
+        EditorHistoryService.Current.SetActiveContext(Context);
+        for (int edit = 0; edit < 4; edit++)
+        {
+            Assert.True(EditorHistoryService.Current.Undo());
+        }
+
+        Assert.Equal(added, VisualEffectAssetEditing.Capture(panel.Asset!));
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Single(panel.Asset!.Elements);
+
+        VisualEffectScreenVeilElement VeilOf() => Assert.IsType<VisualEffectScreenVeilElement>(panel.Asset!.Elements[1]);
+    }
+
     // ---- Trail (ADR-0380) ---------------------------------------------------------------------------------------
 
     private const string TrailNode = "elements/element1";
@@ -1490,6 +1568,47 @@ public sealed class VisualEffectAssetInspectorPanelTests : IDisposable
         Assert.Equal(Vector4.Zero, MeshOf(panel).FindTrack(VisualEffectProperty.Rotation)!.Keys[0].Value);
         Assert.True(EditorHistoryService.Current.Undo());
         Assert.Null(MeshOf(panel).FindTrack(VisualEffectProperty.Rotation));
+    }
+
+    [Fact]
+    public void A_Key_Chooses_The_Curve_To_The_Next_One_Through_The_History()
+    {
+        var (panel, _) = Open();
+        Assert.True(panel.AddTrack(0, VisualEffectProperty.Position));
+        Assert.True(panel.AddKey(0, VisualEffectProperty.Position));
+        panel.FlushPendingRefresh();
+        EffectTrack Track() => MeshOf(panel).FindTrack(VisualEffectProperty.Position)!;
+
+        // The last key opens no segment: it offers no curve.
+        Assert.False(InspectorAdoptionAssert.HasNode(panel.Inspector!, $"{MeshNode}/tracks/track_position/key1/curve"));
+        IInspectorProperty<EffectKeyCurve> curve = MeshRow<EffectKeyCurve>(panel, "tracks/track_position/key0/curve");
+        Assert.Equal(EffectKeyCurve.Track, curve.GetValue());
+        Assert.False(curve.CanResetToDefault);
+        Assert.True(curve.TrySetValue(EffectKeyCurve.Decelerate));
+        Assert.Equal(EffectTrackInterpolation.Decelerate, Track().Keys[0].Interpolation);
+        Assert.True(curve.CanResetToDefault);
+
+        curve.ResetToDefault();
+        Assert.Null(Track().Keys[0].Interpolation);
+
+        EditorHistoryService.Current.SetActiveContext(Context);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Equal(EffectTrackInterpolation.Decelerate, Track().Keys[0].Interpolation);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Null(Track().Keys[0].Interpolation);
+        Assert.Equal(2, Track().KeyCount);
+    }
+
+    [Fact]
+    public void Every_Interpolation_Of_A_Track_Is_A_Curve_Of_The_Drop_Down()
+    {
+        foreach (EffectTrackInterpolation interpolation in Enum.GetValues<EffectTrackInterpolation>())
+        {
+            Assert.Equal(interpolation, EffectTrackRows.ToInterpolation(EffectTrackRows.ToChoice(interpolation)));
+        }
+
+        Assert.Null(EffectTrackRows.ToInterpolation(EffectTrackRows.ToChoice(null)));
+        Assert.Equal(Enum.GetValues<EffectTrackInterpolation>().Length + 1, Enum.GetValues<EffectKeyCurve>().Length);
     }
 
     [Fact]

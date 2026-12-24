@@ -7,6 +7,7 @@ using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Materials.Runtime;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Framework.Scene.RenderGroups;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
 
@@ -708,6 +709,14 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
             ? drawn
             : LogicMaterialValues;
         poseProvider ??= GetPoseProvider(SkinnedMesh.RiggedModel);
+        // The tint of the render group comes after the base tint of the component (ADR-0404 D3).
+        RenderGroupTint groupTint = Owner?.World?.RuntimeSystems.RenderGroups.GetDrawnTint(Owner) ?? RenderGroupTint.None;
+        if (!groupTint.IsNone)
+        {
+            RenderGroupTint tint = new RenderGroupTint(values.BaseTintColor, values.BaseTintAmount).Then(groupTint);
+            values = values with { BaseTintColor = tint.Color, BaseTintAmount = tint.Amount };
+        }
+
         _skinnedMeshRendererComponent.AddMesh(
             SkinnedMesh.RiggedModel,
             GetSubmissionWorldMatrix(),

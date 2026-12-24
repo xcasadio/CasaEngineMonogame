@@ -507,7 +507,9 @@ Notations : piste à n / d images par seconde (`numerator`, `denominator`, entie
 
 ## Phase 5 — Alignement des autres branches (hors de cette branche)
 
-### ⏳ T5.1 — `chantier/screen-fade-game-clock` alignée (session de cette branche)
+### ✅ T5.1 — `chantier/screen-fade-game-clock` alignée (session de cette branche)
+
+- Fait autrement le 2026-12-24 : la branche n'est pas rebasée ; son contrat de pas est refait en secondes dans `openspec/changes/add-screen-veils-and-stepped-fades/` (ADR-0398, qui remplace son ADR), forme explicite, balayage, masque et `SortOrder` compris. Le sort de la branche revient à l'auteur.
 
 - Objectif : D3. Exécutée sur sa branche, par sa session, après l'approbation de ce plan.
 - Étapes : abandonner le pas à pas de `FadeScreenFrames` (commit `5e1c54435` et ses tests dans `ManualClockScreenFadeTests.cs`) ; rebaser sur le `main` intégré, dont la base `0dbbce38d` n'a ni ADR-0340, ni ADR-0341, ni ADR-0343 : **le pas à pas doit alors couvrir aussi la forme explicite de `FadeScreen` et son masque** (R9), ce qui n'est pas un petit diff ; garder `FadeScreen` (forme couleur seule et forme explicite) posé au pas avec F = `StepsFor(duration_seconds)`, la forme explicite posant à son premier pas `SortOrder` puis `Layer` comme D22 (si `SortOrder` est dans sa base) ; corriger ADR-0398 (D1 et D2 ne citent plus `FadeScreenFrames` ; la conséquence « la timeline montre encore `frames` à 60 par seconde » disparaît ; l'acceptation de la forme explicite sur un directeur piloté remplace son refus par ADR-0340, ce que l'ADR dit) ; tests en secondes : un `FadeScreen` de N / R s à R pas par seconde donne exactement les valeurs k / N d'ADR-0398 D2.

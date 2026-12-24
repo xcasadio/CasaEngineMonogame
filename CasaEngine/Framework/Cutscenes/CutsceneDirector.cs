@@ -5,9 +5,11 @@ using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Scene.Cameras;
+using CasaEngine.Framework.Scene.CameraShakes;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.Interpolation;
+using CasaEngine.Framework.Scene.RenderGroups;
 using CasaEngine.Framework.Scene.World;
 using CasaEngine.Framework.Scripting.Coroutines;
 using Microsoft.Xna.Framework;
@@ -55,11 +57,23 @@ public sealed class CutsceneDirector
     // and the ones PlayEffect(...) started, which do not. Kept and reused; ended effects leave it at the end of the phase.
     private readonly List<VisualEffectRuntime> _effects = [];
 
-    // The mesh and particles elements drawn on a render clock whose logic ended, kept until their last step was drawn
+    // The elements of effects, and the tints of completed plays, drawn on a render clock whose logic ended, kept until their last step was drawn
     // (ADR-0378). Not seen by EffectCount nor IsEffectPlaying; its capacity is reserved when an effect starts.
     private readonly List<EffectElementRenderState> _drawnEndedElements = [];
     private int _nextEffectId;
+
+    // The tints of render groups the play holds (ADR-0404 D7), one per group its TintGroup actions named.
+    private readonly List<CutsceneGroupTint> _groupTints = [];
+
+    // The screen fades this director poses at its steps and that are not over (ADR-0398 D5).
+    private readonly List<CutsceneSteppedScreenFade> _steppedScreenFades = new(4);
     private bool _effectPhaseDone = true;
+
+    // The AnimateTransform actions in progress that give their start pose back, however the play ends (ADR-0405 D5).
+    private readonly List<CutsceneTransformAnimation> _restoredAnimations = new(4);
+
+    // The camera shakes the play gives their time to (ADR-0417 D5); they end with it.
+    private readonly List<PlayedCameraShake> _cameraShakes = new(4);
 
     // The named sounds of the play in progress, which end with it (ADR-0419).
     private readonly CutsceneHeldSounds _heldSounds;
@@ -700,6 +714,14 @@ public sealed class CutsceneDirector
             _lastValidation.AddError(path, $"Play parameter '{parameterName}' of cutscene '{asset.Name}' is not supplied, and {action.Type} reads it.");
         }
 
+        foreach (string trackParameter in CutscenePlayParameters.GetTrackParameterReferences(action))
+        {
+            if (!_playParameters.ContainsKey(trackParameter))
+            {
+                _lastValidation.AddError(path, $"Play parameter '{trackParameter}' of cutscene '{asset.Name}' is not supplied, and {action.Type} reads it.");
+            }
+        }
+
         if (action is CameraShotCutsceneActionData cameraShot)
         {
             ReportMissingShotParameters(asset, cameraShot.Eye, path);
@@ -733,13 +755,12 @@ public sealed class CutsceneDirector
     /// Why an action cannot run on a game-driven clock (ADR-0304 P4), or null when it can: its effect follows the world's
     /// time or the world's frames, which the director's steps do not drive. PlaySound, StopSound, PlayMusic and StopMusic only
     /// start something at a step and are allowed; FadeMusic follows the steps of the director. PlayCameraTrack is allowed: the
-    /// director poses its track at each step (ADR-0352). StartCameraTrack is not: the track it starts outlives the cutscene.
+    /// director poses its track at each step (ADR-0352), and so is FadeScreen (ADR-0398). StartCameraTrack is not: the track it starts outlives the cutscene.
     /// </summary>
     internal static string GetWorldTimeReason(CutsceneActionData action) => action switch
     {
         MoveToCutsceneActionData => "the character motion system moves the entity on the world's updates",
         NavigateToCutsceneActionData => "the navigation agent moves the entity on the world's updates",
-        FadeScreenCutsceneActionData => "the screen effect service ramps the fade on the world's updates",
         PlayVideoCutsceneActionData => "a video plays on its own time",
         PlayVideoSpriteCutsceneActionData => "a video plays on its own time",
         StartVideoSpriteCutsceneActionData => "a video plays on its own time",
@@ -857,6 +878,10 @@ public sealed class CutsceneDirector
 
         EndCameraShots();
         StopPlayEffects(state);
+        ReleaseGroupTints(state);
+        FinishSteppedScreenFades();
+        RestoreAnimatedTransforms();
+        EndCameraShakes(state);
         _heldSounds.StopAll(letFadesFinish: state == CutsceneRuntimeState.Completed);
         _roleBindings.Clear();
         _playParameters.Clear();
@@ -1245,7 +1270,8 @@ public sealed class CutsceneDirector
         for (int index = 0; index < _drawnEndedElements.Count; index++)
         {
             EffectElementRenderState element = _drawnEndedElements[index];
-            bool matches = playToken != 0 ? element.Effect.PlayToken == playToken : element.Effect.Id == effectId;
+            // The tint of a TintGroup action has no effect: only a completed play leaves one here.
+            bool matches = element.Effect != null && (playToken != 0 ? element.Effect.PlayToken == playToken : element.Effect.Id == effectId);
             if (matches)
             {
                 element.Release();
@@ -1282,6 +1308,7 @@ public sealed class CutsceneDirector
             string.IsNullOrEmpty(asset.Name) ? asset.Id.ToString() : asset.Name,
             _renderInterpolationClock,
             IsManualClock ? _drawnEndedElements : null,
+            CutsceneActionCoroutineFactory.GetScreenEffectService(_world, this),
             out failure);
         if (effect == null)
         {
@@ -1333,6 +1360,164 @@ public sealed class CutsceneDirector
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// The tint the play <paramref name="playToken"/> gives to <paramref name="group"/>, added at its first action with
+    /// <paramref name="firstColor"/> and an amount of 0. False when that first action has no colour, or when the play is over.
+    /// </summary>
+    internal bool TryGetGroupTint(string group, Vector3? firstColor, int playToken, out CutsceneGroupTint tint)
+    {
+        tint = null;
+        if (IsPlayAborted(playToken))
+        {
+            return false;
+        }
+
+        for (int index = 0; index < _groupTints.Count; index++)
+        {
+            if (string.Equals(_groupTints[index].Group, group, StringComparison.Ordinal))
+            {
+                tint = _groupTints[index];
+                return true;
+            }
+        }
+
+        if (firstColor is not { } color)
+        {
+            return false;
+        }
+
+        RenderGroupSystem groups = _world.RuntimeSystems.RenderGroups;
+        if (!groups.HasMembers(group))
+        {
+            Logs.WriteWarning($"Cutscene '{_currentAsset?.Name}', TintGroup: no entity of the world is in the render group '{group}'.");
+        }
+
+        tint = new CutsceneGroupTint(groups, group, groups.AddTint(group, color, 0f, _renderInterpolationClock), color);
+        _groupTints.Add(tint);
+        return true;
+    }
+
+    /// <summary>Keeps a screen fade until it is over, so that the end of the play can finish it (ADR-0398 D5).</summary>
+    internal void AddSteppedScreenFade(CutsceneSteppedScreenFade fade) => _steppedScreenFades.Add(fade);
+
+    /// <summary>Forgets a screen fade that is over, or that the end of its play already finished.</summary>
+    internal void RemoveSteppedScreenFade(CutsceneSteppedScreenFade fade) => _steppedScreenFades.Remove(fade);
+
+    // A screen fade the play did not finish shows its target at once, before a replacing play poses anything: the ramp of the
+    // world's director goes on to it in the same way.
+    private void FinishSteppedScreenFades()
+    {
+        for (int index = 0; index < _steppedScreenFades.Count; index++)
+        {
+            _steppedScreenFades[index].Finish();
+        }
+
+        _steppedScreenFades.Clear();
+    }
+
+    /// <summary>Remembers an AnimateTransform that gives its start pose back: the end of its play does it if the action did not.</summary>
+    internal void AddRestoredAnimation(CutsceneTransformAnimation animation) => _restoredAnimations.Add(animation);
+
+    /// <summary>Gives back the pose of an AnimateTransform that is over; nothing when the end of its play already did.</summary>
+    internal void RestoreAnimatedTransform(CutsceneTransformAnimation animation)
+    {
+        int index = _restoredAnimations.IndexOf(animation);
+        if (index >= 0)
+        {
+            RestoreAnimatedTransformAt(index);
+        }
+    }
+
+    // Before a replacing play reads or poses anything. The first one started found the start pose: it goes last and writes it.
+    private void RestoreAnimatedTransforms()
+    {
+        for (int index = _restoredAnimations.Count - 1; index >= 0; index--)
+        {
+            RestoreAnimatedTransformAt(index);
+        }
+    }
+
+    private void RestoreAnimatedTransformAt(int index)
+    {
+        CutsceneTransformAnimation animation = _restoredAnimations[index];
+        _restoredAnimations.RemoveAt(index);
+        CutsceneActionCoroutineFactory.RestoreAnimatedTransform(this, animation, _restoredAnimations, index);
+    }
+
+    /// <summary>A camera shake of the play: the instant of the play it started at.</summary>
+    private readonly record struct PlayedCameraShake(CameraShakeHandle Handle, float Seconds, double StartSeconds, long StartFrame);
+
+    /// <summary>Starts a camera shake for an action of the play in progress, on the clock the play is drawn with.</summary>
+    internal void StartCameraShake(PerspectiveCameraComponent camera, in CameraShakeSettings settings)
+    {
+        CameraShakeHandle handle = _world.RuntimeSystems.CameraShakes.StartDriven(camera, in settings, _renderInterpolationClock);
+        _cameraShakes.Add(new PlayedCameraShake(handle, settings.Seconds, PlayElapsedSeconds, PlayElapsedFrames));
+    }
+
+    // Before the clock of the play moves on, so that a shake is at the instant the coroutines of this step posed the rest at.
+    // On a game-driven clock the instant comes from the step count, and the last step is the exact end.
+    private void AdvanceCameraShakes()
+    {
+        int kept = 0;
+        for (int index = 0; index < _cameraShakes.Count; index++)
+        {
+            PlayedCameraShake shake = _cameraShakes[index];
+            double seconds = PlayElapsedSeconds - shake.StartSeconds;
+            if (IsManualClock)
+            {
+                long steps = PlayElapsedFrames - shake.StartFrame;
+                seconds = steps >= StepsFor(shake.Seconds) ? shake.Seconds : (double)steps / StepsPerSecond;
+            }
+
+            if (_world.RuntimeSystems.CameraShakes.SetTime(shake.Handle, seconds) && seconds < shake.Seconds)
+            {
+                _cameraShakes[kept++] = shake;
+            }
+        }
+
+        _cameraShakes.RemoveRange(kept, _cameraShakes.Count - kept);
+    }
+
+    // The last step of a completed play on a render clock is still to be drawn; a stopped or failed play gives the view back at once.
+    private void EndCameraShakes(CutsceneRuntimeState state)
+    {
+        for (int index = 0; index < _cameraShakes.Count; index++)
+        {
+            if (state == CutsceneRuntimeState.Completed)
+            {
+                _world.RuntimeSystems.CameraShakes.End(_cameraShakes[index].Handle);
+            }
+            else
+            {
+                _world.RuntimeSystems.CameraShakes.Stop(_cameraShakes[index].Handle);
+            }
+        }
+
+        _cameraShakes.Clear();
+    }
+
+    // The tints of the play that ends. The last step of a completed play on a render clock is still to be drawn: its tints wait
+    // like the elements of its effects (ADR-0378). Those of a stopped or failed play leave at once.
+    private void ReleaseGroupTints(CutsceneRuntimeState state)
+    {
+        for (int index = 0; index < _groupTints.Count; index++)
+        {
+            RenderGroupTintHandle handle = _groupTints[index].Handle;
+            if (state == CutsceneRuntimeState.Completed && handle.Contribution.Clock is { } clock)
+            {
+                var waiting = new EffectElementRenderState(_world, clock, null, null, null, null) { GroupTint = handle };
+                waiting.MarkEnded();
+                _drawnEndedElements.Add(waiting);
+            }
+            else
+            {
+                _world.RuntimeSystems.RenderGroups.RemoveTint(handle);
+            }
+        }
+
+        _groupTints.Clear();
     }
 
     /// <summary>
@@ -1415,6 +1600,7 @@ public sealed class CutsceneDirector
             return;
         }
 
+        AdvanceCameraShakes();
         PlayElapsedFrames++;
         if (_manualCoroutines != null)
         {

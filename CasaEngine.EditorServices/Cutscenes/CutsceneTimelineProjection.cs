@@ -225,6 +225,16 @@ public static class CutsceneTimelineProjection
                 case MoveByCutsceneActionData moveBy:
                     return PlaceDeclared(action, moveBy.EntityName, start, moveBy.Seconds);
 
+                case AnimateTransformCutsceneActionData animateTransform:
+                    // Its duration is the time of its last key: the bar shows it and the keys change it (ADR-0405).
+                    return PlaceDeclared(action, animateTransform.EntityName, start, (float)animateTransform.DurationSeconds);
+
+                case CameraShakeCutsceneActionData cameraShake:
+                    {
+                        double seconds = PlaceDeclared(action, cameraShake.EntityName, start, cameraShake.Seconds);
+                        return cameraShake.Wait ? seconds : 0;
+                    }
+
                 case RestoreTransformCutsceneActionData restoreTransform:
                     return PlaceDeclared(action, restoreTransform.EntityName, start, restoreTransform.Seconds);
 
@@ -282,6 +292,13 @@ public static class CutsceneTimelineProjection
 
                 case FadeEntityCutsceneActionData fadeEntity:
                     return PlaceDeclared(action, fadeEntity.EntityName, start, fadeEntity.Seconds);
+
+                case TintGroupCutsceneActionData tintGroup:
+                    {
+                        double seconds = Clamp(tintGroup.Seconds);
+                        AddBar(action, CutsceneTimelineRowKind.RenderGroups, null, start, seconds, false, false);
+                        return seconds;
+                    }
 
                 case SetVisibleCutsceneActionData setVisible:
                     AddMarker(action, CutsceneTimelineRowKind.Entity, setVisible.EntityName, start);
@@ -940,6 +957,7 @@ public static class CutsceneTimelineProjection
                 }
             }
 
+            AddRowIfUsed(rows, CutsceneTimelineRowKind.RenderGroups, "Render groups");
             AddRowIfUsed(rows, CutsceneTimelineRowKind.Screen, "Screen");
             AddRowIfUsed(rows, CutsceneTimelineRowKind.Audio, "Audio");
             AddRowIfUsed(rows, CutsceneTimelineRowKind.WorldAndInput, "World and input");
