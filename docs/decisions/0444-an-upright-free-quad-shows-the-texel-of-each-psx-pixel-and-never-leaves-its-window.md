@@ -19,7 +19,9 @@
 
 ## Consequences
 
-- An upright quad shows exactly the picture of the factor 1 enlarged, at any factor: quads that join on the PS1 join on the screen. A quad drawn at its own size does not change.
+- An upright quad shows the picture of the PS1 pixels enlarged: quads that join on the PS1 join on the screen. At a whole factor, with its corners on whole PS1 pixels, it is exactly the picture of the factor 1, and a quad drawn at its own size does not change, with the exception of the quarter turns below.
+- At a factor that is not a whole number, or with corners between two PS1 pixels, a quad drawn at its own size does not keep the texel choice of ADR-0068: part of its screen pixels show the neighbouring texel, a shift of at most one screen pixel.
+- A quarter turn with an axis of the texture running up or left is the exception. The producer of ADR-0068 names a window one texel back from the first and third corners of the data (X1 > X2, Y1 > Y3), so it does not step such a window back, and the PS1 then reads the texel just past the window on that axis. The clamp keeps the quad inside its window and shows the last column or row of it twice, at every factor, the factor 1 and the own size included. Keeping the PS1 texel and never leaving the window cannot both hold there: the window wins.
 - A scaled upright quad loses the texel edges on quarters of a PS1 pixel that ADR-0068 gave it: its texels are whole PS1 pixels, as on the console.
 - From an enlargement of 2, the PS1 itself could show the texel next to the window. The clamp hides it, on purpose.
 - Two turned quads that join on the PS1 may still leave a thin gap.

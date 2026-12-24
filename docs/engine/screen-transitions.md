@@ -54,5 +54,6 @@ game.FrozenFrameComponent.Service.Release();
 ## Limits
 
 - One transition at a time, over the active view only.
+- The transitions made of the kept image do not work where [the frozen frame](frozen-frame.md) has no image: the editor, a view drawn into a target, a view without colour clear, the first frame and the frame of a resize. The live view stays shown, then, for a `BlockTransition` that has ended, its backdrop alone. A `WindowTransition` needs no image.
 - A trail redraws the past places of the blocks every 0.04 s: 20 x 15 blocks and 0.5 s of trail cost up to 13 passes of 300 sprites and as many full-screen fades.
 - Tests: `CasaEngine.Tests/Rendering/ScreenTransitions` (geometry without a device, pixels on a real device). Demo: "Screen transition demo".
