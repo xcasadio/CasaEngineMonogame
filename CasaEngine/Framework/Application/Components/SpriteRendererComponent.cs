@@ -1031,7 +1031,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
     /// texture window of the PS1 data in texels (<c>u, v, w, h</c>): the texture coordinates are its corners, never flipped (the
     /// mirror is in the corners), and a mirrored axis names its window one texel back, as the producer gives it. The quad is
     /// drawn with the screen-resolution rule of ADR-0068 (exact at factor 1), and an upright one with the texel of each PS1 pixel
-    /// at any factor (ADR-0444); the mode queues two entries of the same key on two disjoint raw-alpha windows (ADR-0051), like a sprite.
+    /// at any factor (ADR-0455); the mode queues two entries of the same key on two disjoint raw-alpha windows (ADR-0051), like a sprite.
     /// </summary>
     public void DrawPsxQuad(Texture2D texture, Rectangle sourceInTexture, Vector2 topLeft, Vector2 topRight, Vector2 bottomLeft,
         Vector2 bottomRight, Color color, float z, in RenderSortKey2D sortKey, SpritePsxSemiTransparency psxSemiTransparency,
@@ -1281,7 +1281,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
     }
 
     /// <summary>
-    /// The first and last texel a free quad may show (ADR-0444): the columns and rows of its window, the raw window of a mirrored
+    /// The first and last texel a free quad may show (ADR-0455): the columns and rows of its window, the raw window of a mirrored
     /// axis starting one texel before its image (ADR-0068). An axis is mirrored when its first corner is to the right of, or
     /// below, its last one (world units, y up).
     /// </summary>
@@ -1294,7 +1294,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
     }
 
     /// <summary>
-    /// The texel rule of an upright quad (ADR-0444), one whose edges are parallel to the axes: its left and top edges, the texel
+    /// The texel rule of an upright quad (ADR-0455), one whose edges are parallel to the axes: its left and top edges, the texel
     /// coordinate there, and its change for one world unit to the right (x, y) and down (z, w). False for any other quad.
     /// </summary>
     internal static bool TryComputeUprightPsxQuad(Rectangle window, Vector3 topLeft, Vector3 topRight, Vector3 bottomLeft,

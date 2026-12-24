@@ -6,7 +6,7 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CasaEngine.Framework.Application.Components;
 
 /// <summary>
-/// Draws the transition of <see cref="ScreenTransitionService"/> over the active view: above its interface and the frozen image. A transition made of the kept image is below the screen effect veil, one that frames the live view is above it (ADR-0445).
+/// Draws the transition of <see cref="ScreenTransitionService"/> over the active view: above its interface and the frozen image. A transition made of the kept image is below the screen effect veil, one that frames the live view is above it (ADR-0456).
 /// </summary>
 public class ScreenTransitionComponent : GameComponent, IPostUIOverlay
 {

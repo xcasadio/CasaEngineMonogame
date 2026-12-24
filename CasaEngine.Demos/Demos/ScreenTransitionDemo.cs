@@ -9,7 +9,7 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CasaEngine.Demos.Demos;
 
 /// <summary>
-/// The screen transitions (ADR-0445), one after the other: the picture leaves by one of them, the colours of the scene change behind it, and the new scene comes back through a window.
+/// The screen transitions (ADR-0456), one after the other: the picture leaves by one of them, the colours of the scene change behind it, and the new scene comes back through a window.
 /// </summary>
 public class ScreenTransitionDemo : Demo
 {

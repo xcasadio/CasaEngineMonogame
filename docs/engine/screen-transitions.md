@@ -1,4 +1,4 @@
-# Screen transitions (ADR-0445)
+# Screen transitions (ADR-0456)
 
 > **Status:** Implemented
 > **Verified against:** the commit that adds this page

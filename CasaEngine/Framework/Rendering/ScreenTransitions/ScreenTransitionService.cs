@@ -1,7 +1,7 @@
 namespace CasaEngine.Framework.Rendering.ScreenTransitions;
 
 /// <summary>
-/// The screen transition shown now, and the moment of it (ADR-0445). The game owns the clock: it pushes the elapsed time each time its own logic advances, so a
+/// The screen transition shown now, and the moment of it (ADR-0456). The game owns the clock: it pushes the elapsed time each time its own logic advances, so a
 /// transition follows its pauses and its loadings. Nothing stops by itself: after its end a transition keeps its last state until <see cref="Clear"/>, across a change of world.
 /// </summary>
 /// <remarks>

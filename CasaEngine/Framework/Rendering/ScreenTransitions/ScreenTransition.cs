@@ -3,7 +3,7 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Framework.Rendering.ScreenTransitions;
 
 /// <summary>
-/// A transition over the whole view, interface included, described by data (ADR-0445): a <see cref="BlockTransition"/>, a
+/// A transition over the whole view, interface included, described by data (ADR-0456): a <see cref="BlockTransition"/>, a
 /// <see cref="LineShakeTransition"/> or a <see cref="WindowTransition"/>. It holds no time: <see cref="ScreenTransitionService"/> shows it at a moment the game gives.
 /// </summary>
 public abstract record ScreenTransition

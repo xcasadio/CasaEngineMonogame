@@ -11,7 +11,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Rendering.ScreenTransitions;
 
-/// <summary>The data, the state and the geometry of the screen transitions (ADR-0445), without a device.</summary>
+/// <summary>The data, the state and the geometry of the screen transitions (ADR-0456), without a device.</summary>
 public sealed class ScreenTransitionTests
 {
     private const int Width = 320;

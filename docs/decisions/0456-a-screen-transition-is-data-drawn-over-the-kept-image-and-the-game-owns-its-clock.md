@@ -1,4 +1,4 @@
-# ADR-0445: A screen transition is data drawn over the kept image, and the game owns its clock
+# ADR-0456: A screen transition is data drawn over the kept image, and the game owns its clock
 
 - **Status**: Accepted
 - **Date**: 2026-12-24

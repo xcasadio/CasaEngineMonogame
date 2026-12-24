@@ -10,7 +10,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Rendering.ScreenTransitions;
 
-/// <summary>Which kept image a transition draws (ADR-0445).</summary>
+/// <summary>Which kept image a transition draws (ADR-0456).</summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class ScreenTransitionImageTests
 {

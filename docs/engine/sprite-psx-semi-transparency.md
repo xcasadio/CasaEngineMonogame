@@ -79,7 +79,7 @@ renderer.DrawPsxQuad(texture, new Rectangle(sx, sy, w, h), topLeft, topRight, bo
   p = ((sx + 1/2) / k - 1/2, (sy + 1/2) / k - 1/2). Exact at k = 1; a 1:1 quad equals the rectangle path at every factor; a
   turned or sheared quad at k > 1 is smoother than the PS1 enlarged.
 - An upright quad (a rectangle with its edges parallel to the axes) shows in each PS1 pixel the one texel of the PS1, at any factor, so
-  upright quads that join on the PS1 join on the screen ([ADR-0444](../decisions/0444-an-upright-free-quad-shows-the-texel-of-each-psx-pixel-and-never-leaves-its-window.md)). No quad shows a
+  upright quads that join on the PS1 join on the screen ([ADR-0455](../decisions/0455-an-upright-free-quad-shows-the-texel-of-each-psx-pixel-and-never-leaves-its-window.md)). No quad shows a
   texel outside its window.
 
 ## Limits

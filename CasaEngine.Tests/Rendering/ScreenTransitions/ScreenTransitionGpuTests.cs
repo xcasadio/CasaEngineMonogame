@@ -7,7 +7,7 @@ using Xunit;
 namespace CasaEngine.Tests.Rendering.ScreenTransitions;
 
 /// <summary>
-/// The pixels of the screen transitions on a real device (ADR-0445). Each pixel of the kept image has its own colour, so a pixel tells where it comes from; the live view under it is grey.
+/// The pixels of the screen transitions on a real device (ADR-0456). Each pixel of the kept image has its own colour, so a pixel tells where it comes from; the live view under it is grey.
 /// </summary>
 [Collection(GpuDeviceCollection.Name)]
 public sealed class ScreenTransitionGpuTests

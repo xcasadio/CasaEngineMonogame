@@ -18,10 +18,10 @@
 //    ddy follows the convention of the back end (window y up under OpenGL, down under Direct3D): the vertex shader also passes the
 //    screen row (increasing downward, one unit per pixel) and the pixel shader takes the sign of its ddy, so the derivative of
 //    the texture coordinate is always the one along a screen row going down.
-//  - upright quads (ADR-0444): when the edges are parallel to the axes, p is the PS1 pixel that holds the screen pixel,
+//  - upright quads (ADR-0455): when the edges are parallel to the axes, p is the PS1 pixel that holds the screen pixel,
 //    (floor(sx / k), floor(sy / k)), counted from the top-left corner of the quad. Quads that overlap or touch then hand over to
 //    each other on the same pixels as on the PS1. Only the other quads keep the rule above.
-//  - window: the chosen texel is kept inside the image of the quad (ADR-0444). An enlarged quad has screen pixels beyond its last
+//  - window: the chosen texel is kept inside the image of the quad (ADR-0455). An enlarged quad has screen pixels beyond its last
 //    PS1 sampling point: their coordinate runs past the last texel of the window, into its neighbour in the texture.
 // Otherwise the pixel logic of SpriteBatch.fx: raw-alpha window, then the rejection of a texel whose alpha is at most 0.01.
 

@@ -1,4 +1,4 @@
-# ADR-0444: An upright free quad shows the texel of each PSX pixel, and no quad leaves its window
+# ADR-0455: An upright free quad shows the texel of each PSX pixel, and no quad leaves its window
 
 - **Status**: Accepted
 - **Date**: 2026-12-24

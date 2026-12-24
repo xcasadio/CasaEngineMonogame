@@ -14,7 +14,7 @@ using Xunit;
 namespace CasaEngine.Tests.Rendering;
 
 /// <summary>
-/// The pixels of the free PSX quads on a real device (ADR-0068, amended by ADR-0444): a quad never shows a texel outside its
+/// The pixels of the free PSX quads on a real device (ADR-0068, amended by ADR-0455): a quad never shows a texel outside its
 /// source window. The sheet holds an opaque image in the middle of a colour that no quad may show, so one wrong texel is seen.
 /// </summary>
 [Collection(GpuDeviceCollection.Name)]
