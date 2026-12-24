@@ -16,7 +16,7 @@ Mêmes règles et builds que `add-subtractive-particle-blend`. **Dernier** chang
 
 ## 3. Intégration du chantier
 
-- [ ] ⏳ 3.1 Faire tourner une seule fois, pour les six changements : les deux builds, la suite complète par `Tools/test-resources/run-test-groups.sh`, `openspec validate --all --strict`. Validation : résultats notés ici, sans autre processus de test en parallèle.
+- [ ] ⏳ 3.1 Faire tourner une seule fois, pour les six changements : les deux builds, la suite complète par `Tools/test-resources/run-test-groups.sh`, `openspec validate --all --strict`. Validation : résultats notés ici, sans autre processus de test en parallèle. Premier passage, avant la fusion dans `main` des modules de particules (fusion `5f30df703`, sans les éléments d'effet ni les rayons) : 16 448 tests en quinze groupes d'espaces de noms, l'un après l'autre, aucun test ignoré. Un seul échec, `AllocationWindowGuardTests` : trois mesures d'allocation des tests de particules ouvraient leur fenêtre par une lecture directe du compteur. Corrigé dans `b71f605ac`, puis ce groupe (144 tests) et les trois classes touchées (126 tests) relancés, sans échec. Les deux solutions compilent sans erreur. Un second passage suivra les parties qui attendent.
 
 ## Workflow follow-up
 
