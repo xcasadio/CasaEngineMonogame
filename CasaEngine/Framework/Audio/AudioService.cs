@@ -1393,7 +1393,9 @@ public sealed class AudioService : IDisposable
     /// thread, and this service keeps its own chronology of it (start, target, duration, time elapsed in
     /// <see cref="Update"/>): <see cref="GetVoiceVolume"/>, <see cref="IsFading"/>, the release at the end of
     /// <see cref="StopWithFade"/> and the start of the next fade follow that chronology, which is at most one audio
-    /// block (about 10 ms) away from what is rendered. Without the capability the volume is stepped each frame.
+    /// block (about 10 ms) away from what is rendered. A fade that stops the voice is heard to its end even so: the backend
+    /// ends the voice with its ramp, a little after this service released it, however short the fade is next to a frame.
+    /// Without the capability the volume is stepped each frame.
     /// </remarks>
     public void FadeVoice(
         AudioVoiceHandle voice,
@@ -1912,6 +1914,7 @@ public sealed class AudioService : IDisposable
             return false;
         }
 
+        var isBackendRamp = entry.IsBackendRamp;
         entry.IsFading = false;
         entry.IsBackendRamp = false;
 
@@ -1920,7 +1923,17 @@ public sealed class AudioService : IDisposable
             return false;
         }
 
-        _backend.Stop(entry.Handle);
+        // The backend counts its ramp in rendered samples, and may not have rendered any of it yet when the fade is shorter
+        // than a frame: it ends the voice itself.
+        if (isBackendRamp)
+        {
+            _busBackend.ReleaseAfterRamp(entry.Handle);
+        }
+        else
+        {
+            _backend.Stop(entry.Handle);
+        }
+
         ReleaseEntry(entry);
         return true;
     }

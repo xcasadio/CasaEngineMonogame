@@ -86,6 +86,11 @@ Source : `CasaEngine/Framework/Cutscenes/CutsceneDirector.cs`
 - **WHEN** la lecture est arrêtée pendant que le son tenu boucle, ou pendant le fondu d'un StopSound
 - **THEN** la voix s'arrête sans fondu audible, en 10 ms environ
 
+#### Scenario: Fondu plus court qu'une image
+
+- **WHEN** une voix s'arrête avec le fondu court dans un jeu à 30 ou 60 images par seconde
+- **THEN** le mixeur du moteur rend le fondu entier, sans saut entre deux échantillons
+
 #### Scenario: Fondu en cours à la fin normale
 
 - **WHEN** la lecture finit normalement pendant le fondu d'un StopSound

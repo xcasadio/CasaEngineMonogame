@@ -26,6 +26,12 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
   - `openspec validate --strict` valide ; contrôle de la documentation à 0 violation.
   - Reste, d'où le 🧪 : le verdict de la vérification indépendante de `285859ccd`, à noter ici.
 
+## 5. Réserves de la vérification indépendante
+
+Verdict sur `f2976c5ed..285859ccd` : approuvé avec réserves, dont une bloquante, B1.
+
+- [x] ✅ 5.1 B1 : le fondu court n'avait aucun effet dans le jeu, car la voix était coupée avant que le mixeur ait rendu sa rampe. Le mixeur finit lui-même la voix avec sa rampe (design, décision 4). Validation : `AudioServiceStopFadeTests` sur le mixeur logiciel, à 30, 60 et 144 images par seconde, en échec avant la correction (saut de 0,5 pour un signal de 0,5) ; fondus de 0,1 et 1 s, son résident et flux, de la durée demandée à deux échantillons près ; mixeur plein, `StopAll`, voix en pause. Commit : `fix(audio): let a voice that fades to a stop end with its ramp`
+
 ## Workflow follow-up
 
 - Recette de l'auteur : écoute de l'exemple, inspecteur du son, aperçu de cutscene.

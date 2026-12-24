@@ -177,7 +177,9 @@ service.MasterLimiter.CeilingDb = -1f;              // active by default
 - **Fades**: `FadeVoice`, the fades of `MusicPlayer` and `FadeBus` become ramps
   interpolated per sample on the audio thread, starting at the next block. The public contract
   does not change: `GetVoiceVolume`, `IsFading`, the end of `StopWithFade` and the crossfades
-  follow a timeline kept on the game thread, within one block of the sound. Muting a bus
+  follow a timeline kept on the game thread, within one block of the sound. A voice that fades to a
+  stop is released by that timeline, but the mixer ends it with its ramp (`ReleaseAfterRamp`): the
+  whole fade is heard, even one shorter than a frame. Muting a bus
   during a fade takes effect at the next `Update`.
 - **Effects** (`CasaEngine.Framework.Audio.Effects`): `BiquadFilterEffect` (low-pass, high-pass,
   band-pass, peak, shelves; W3C Audio EQ Cookbook), `CompressorEffect` (Giannoulis,

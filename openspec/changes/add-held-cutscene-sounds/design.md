@@ -75,6 +75,8 @@ Le directeur garde, pour chaque son tenu, la voix, le service audio qui l'a lanc
 
 **Le fondu court.** Couper une voix hors d'un passage à zéro claque, et une boucle est presque toujours coupée ainsi. Tous les arrêts d'un son tenu passent par une seule méthode du directeur, qui fait un fondu constant de 10 ms avec `StopWithFade`. Godot fait de même pour une voix arrêtée. Il n'y a pas de clé pour le régler. Une voix en pause, déjà muette, s'arrête net.
 
+**La fin du fondu appartient au mixeur.** `AudioService` compte le temps en images, et l'image de l'arrêt compte entière : à 60 images par seconde, 10 ms sont finies avant que le mixeur ait rendu un seul échantillon, et l'arrêt envoyé alors coupait la voix. Le service rend toujours la voix selon son horloge, mais il demande au mixeur de la finir avec sa rampe (`IAudioBusBackend.ReleaseAfterRamp`). Cela vaut pour tous les fondus qui arrêtent une voix, musique comprise, qui perdaient leur dernière image. La place de la voix revient quand le mixeur annonce la fin ; si aucune autre n'est libre, une nouvelle voix la prend tout de suite. Sans mixeur logiciel (repli MonoGame), le volume avance encore par image, et un fondu plus court qu'une image reste une coupure.
+
 - Un son non bouclé peut aussi être nommé ; il est alors coupé à la fin de la lecture. Un son bref qui doit finir seul ne se nomme pas.
 - Un son sans `entity` n'est lié à aucune entité. Une entité désactivée reste dans le monde : son son continue.
 - Le service est gardé avec la voix, car l'aperçu de l'éditeur change de service entre deux pas.
