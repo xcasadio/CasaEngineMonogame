@@ -18,7 +18,15 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 
 ## 4. Intégration de la branche
 
-- [ ] ⏳ 4.1 Pour les quatre changements : les deux builds complets ; après l'accord du coordinateur, la suite entière par `Tools/test-resources/run-test-groups.sh`, par groupes, sans autre `testhost` sur la machine ; les quatre changements valides avec `openspec validate --strict`, et aucun nouvel échec de `--all --strict`, qui en a sept avant la branche ; le contrôle de la documentation ; puis la vérification indépendante. Validation : sorties et verdict notés ici. Commit : `docs(openspec): record the final checks of the cutscene tracks`
+- [ ] 🧪 4.1 Pour les quatre changements : les deux builds complets ; après l'accord du coordinateur, la suite entière par `Tools/test-resources/run-test-groups.sh`, par groupes, sans autre `testhost` sur la machine ; les quatre changements valides avec `openspec validate --strict`, et aucun nouvel échec de `--all --strict`, qui en a sept avant la branche ; le contrôle de la documentation ; puis la vérification indépendante. Validation : sorties et verdict notés ici. Commit : `docs(openspec): record the final checks of the cutscene tracks`
+
+Résultats du 2026-12-24, sur `80bdc726c` (`main` `85dc1f232` intégré par `7961c6f92`) :
+
+- Les deux builds complets : 0 erreur.
+- Suite entière, groupe par groupe, sans parallélisme, sous la surveillance des objets USER (20 au plus) : 16 500 tests, 0 échec, 0 ignoré. Le groupe `Diagnostics` ne contient aucun test. Les tests tournent dans `dotnet` (`RunConfiguration.DotNetHostPath`), avec un script équivalent à `run-test-groups.sh`, car un `.exe` neuf reste suspendu sur cette machine.
+- `openspec validate --strict` : les quatre changements valides. `--all --strict` : 13 valides, 7 en échec, les sept d'avant la branche.
+- Contrôle de la documentation : une seule ancre morte, dans `docs/engine/demos-check-notes.md`, présente avant la branche.
+- Reste la vérification indépendante.
 
 ## Workflow follow-up
 
