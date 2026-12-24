@@ -9,7 +9,7 @@ Source : ADR-0418
 #### Scenario: Arc rapide
 
 - **WHEN** une lame décrit un arc de cercle de 1 m de rayon, avec un échantillon tous les 30 degrés et un lissage de huit morceaux
-- **THEN** le ruban passe par chaque échantillon et reste, entre les échantillons intérieurs, à moins de 1 cm du cercle
+- **THEN** le ruban passe par chaque échantillon et reste à moins de 1 cm du cercle entre les échantillons intérieurs, et à moins de 2,5 cm sur les segments de bout
 
 #### Scenario: Ruban existant
 

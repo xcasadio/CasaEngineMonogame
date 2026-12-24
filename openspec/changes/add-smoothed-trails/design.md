@@ -23,7 +23,7 @@ Voir `proposal.md` et les deux specs. Décision enregistrée dans l'ADR-0418. D�
 
 ## Risks / Trade-offs
 
-- **Le dernier segment se redresse** quand l'échantillon suivant arrive, car sa courbe dépend de lui. L'écart est borné à ce segment, le plus récent ; la tâche 1.2 le mesure sur un arc de cercle.
+- **Le dernier segment se redresse** quand l'échantillon suivant arrive, car sa courbe dépend de lui. L'écart est borné à ce segment, le plus récent ; la tâche 1.2 le mesure sur un arc de cercle de 1 m de rayon, avec un échantillon tous les 30 degrés ; il doit rester sous 2,5 cm.
 - **Trop peu d'échantillons** : trois poses pour un demi-tour donnent une courbe lisse, pas un cercle exact.
 - **Tri** : en mode `band`, un paquet par morceau grossit le tri. Un ruban lissé passe donc à un paquet pour tout le ruban ; un ruban sans lissage garde le tri d'aujourd'hui.
 

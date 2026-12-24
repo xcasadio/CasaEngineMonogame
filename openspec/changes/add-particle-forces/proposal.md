@@ -33,15 +33,14 @@ Des effets courants restent donc impossibles sans code de jeu : étincelles aspi
 ### Faits vérifiés
 
 - La gravité est intégrée avant le déplacement, l'amortissement après (`ParticleRuntimeModuleInterfaces.cs:189-232`).
-- Avec un sol, le vol et l'instant de rebond se calculent sous accélération **constante** (`ParticleRuntimeModuleInterfaces.cs:423-439`).
+- Avec un sol, le vol et l'instant de rebond supposent une accélération constante **pendant un pas** seulement ; elle est un paramètre, relu à chaque pas (`ParticleRuntimeModuleInterfaces.cs:186-207`, `:423-439`).
 - Les nouveaux tirages aléatoires sont ajoutés après les anciens pour garder les séquences existantes (`ParticleRuntimeModuleInterfaces.cs:81-124`).
-- `FloatCurve` a des clés linéaires et aucune intégrale (`CasaEngine/Framework/Particles/Authoring/FloatCurve.cs`).
+- `FloatCurve` a des clés linéaires et aucune moyenne sur un intervalle (`CasaEngine/Framework/Particles/Authoring/FloatCurve.cs`).
 
 ### Hors périmètre
 
 - Un centre posé sur une autre entité. Aucun besoin connu ne le demande : l'émetteur d'un `.vfx` est déjà ancré là où les particules convergent (design, décision 7).
 - Bruit, turbulence, champs de vecteurs, atténuation selon la distance.
-- Une force et un sol dans le même émetteur : refusé, avec la raison (design, décision 6).
 
 ## Capabilities
 
@@ -55,7 +54,7 @@ Aucune.
 
 ## Impact
 
-- **Runtime** : `ParticleEmitterDefinition.cs`, un nouveau fichier pour les forces, `FloatCurve.cs` (intégrale), `ParticleRuntimeModuleInterfaces.cs`, `ParticleEmitterRuntime.cs`, `ParticleEffectAssetJsonSerializer.cs`, `ParticleEffectAsset.cs`.
+- **Runtime** : `ParticleEmitterDefinition.cs`, un nouveau fichier pour les forces, `FloatCurve.cs` (moyenne), `ParticleRuntimeModuleInterfaces.cs`, `ParticleEmitterRuntime.cs`, `ParticleEffectAssetJsonSerializer.cs`, `ParticleEffectAsset.cs`.
 - **Éditeur** : `ParticleAssetInspectorPanel.cs`, la vue d'ensemble de l'émetteur, `ParticlePreviewViewport.cs`.
 - **Tests** : `CasaEngine.Tests/Particles/`.
 - Le `.vfx` ne change pas : un élément `particles` profite des forces de son asset.

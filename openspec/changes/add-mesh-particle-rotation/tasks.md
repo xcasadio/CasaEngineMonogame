@@ -1,14 +1,14 @@
 # Tasks
 
-Mêmes règles, builds et tests ciblés que `add-subtractive-particle-blend`. **Troisième** changement du chantier : il utilise `FloatCurve.Integrate`, livrée par `add-particle-forces`. Aucun code avant l'approbation du plan.
+Mêmes règles, builds et tests ciblés que `add-subtractive-particle-blend`. **Troisième** changement du chantier : il utilise `FloatCurve.Average`, livrée par `add-particle-forces`. Plan approuvé par le coordinateur le 2026-12-24.
 
 ## 1. Runtime
 
 - [ ] ⏳ 1.1 Ajouter les réglages, leur validation et leur format en version 8. Relever la convention des angles d'un `mesh` de `.vfx` et l'écrire dans le design. Validation : aller-retour, valeurs par défaut non écrites, refus de chaque erreur de la spec avec son chemin, octets inchangés pour chaque `.particle` de `Projects/`.
-- [ ] ⏳ 1.2 Faire tourner les particules en maillage : naissance, courbe, amortissement, dessin. Validation : scénarios de la spec en `Update` et en `Step`, en `Local` et en `World` ; identité sans réglage ; pause, retour arrière et dessin à l'heure de l'horloge ; aucune allocation par pas. Build runtime.
+- [ ] ⏳ 1.2 Faire tourner les particules en maillage : naissance, courbe, amortissement, dessin. Validation : scénarios de la spec en `Update` et en `Step`, en `Local` et en `World` ; identité sans réglage ; limites d'un modèle long au bord du champ ; vie hors de la grille des pas ; pause, retour arrière et dessin à l'heure de l'horloge ; aucune allocation par pas. Build runtime.
 - [ ] ⏳ 1.3 Amortir la rotation au contact et l'arrêter au repos. Validation : seuil de repos automatique et explicite (ADR-0374), contact différé, deux rebonds, limite de contacts ; les tests de collision existants restent verts.
 
-- [ ] ⏳ 1.4 Ajouter `mesh_alignment` : `velocity` et `camera`. Reprendre la fonction face à la caméra du chantier des éléments d'effet si elle est déjà fusionnée. Validation : scénarios de la spec, deux vues de caméras différentes sur le même émetteur, particule arrêtée, déplacement vertical, orbite et radiale, dessin à l'heure de l'horloge ; `emitter` reste identique au bit près. Build runtime.
+- [ ] ⏳ 1.4 Ajouter `mesh_alignment` : `velocity` et `camera_plane`. Reprendre la fonction face à la caméra du chantier des éléments d'effet si elle est déjà fusionnée. Validation : scénarios de la spec, deux vues de caméras différentes sur le même émetteur, particule arrêtée, déplacement vertical, orbite et radiale dès la naissance, limites, dessin à l'heure de l'horloge ; `emitter` reste identique au bit près. Build runtime.
 
 ## 2. Éditeur
 

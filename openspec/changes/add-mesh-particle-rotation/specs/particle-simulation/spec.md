@@ -56,14 +56,14 @@ Source : ADR-0408 ; `CasaEngine/Framework/Particles/Rendering/ParticleRenderPack
 
 ### Requirement: Alignement sur la vitesse
 
-Avec `velocity`, l'avant du modèle (`Vector3.Forward`) SHALL pointer dans le sens du déplacement réel de la particule, le haut restant au plus près de l'axe Y du monde.
+Avec `velocity`, l'avant du modèle (`Vector3.Forward`) SHALL pointer dans le sens de la vitesse réelle de la particule, orbites et radiales comprises, dès sa naissance, le haut restant au plus près de l'axe Y du monde.
 
 Source : ADR-0408
 
 #### Scenario: Projectile qui tourne
 
 - **WHEN** une particule `velocity` suit une orbite
-- **THEN** l'avant de son modèle reste tangent au cercle
+- **THEN** l'avant de son modèle est tangent au cercle, dès le premier pas dessiné
 
 #### Scenario: Particule arrêtée
 
@@ -72,14 +72,25 @@ Source : ADR-0408
 
 ### Requirement: Alignement sur la caméra
 
-Avec `camera`, le modèle SHALL prendre l'orientation de la caméra de chaque vue.
+Avec `camera_plane`, le modèle SHALL prendre l'orientation de la caméra de chaque vue.
 
 Source : ADR-0408
 
 #### Scenario: Deux vues
 
-- **WHEN** deux caméras dessinent le même émetteur `camera`
+- **WHEN** deux caméras dessinent le même émetteur `camera_plane`
 - **THEN** le modèle fait face à chacune dans sa propre vue
+
+### Requirement: Limites d'un maillage qui tourne
+
+La boîte englobante d'un émetteur dont les modèles tournent ou s'alignent sur la vitesse ou la caméra SHALL contenir chaque modèle dans toutes ses orientations.
+
+Source : ADR-0408 ; `CasaEngine/Framework/Particles/Runtime/ParticleEmitterRuntime.cs`
+
+#### Scenario: Modèle long au bord du champ
+
+- **WHEN** un modèle de 4 m de long culbute, son centre juste hors du champ de la caméra
+- **THEN** il reste dessiné tant qu'une de ses orientations peut entrer dans le champ
 
 ### Requirement: Validation et format de la rotation
 

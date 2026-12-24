@@ -75,6 +75,11 @@ Source : ADR-0407
 - **WHEN** une orbite de 100 degrés/s a une courbe linéaire de 0 à 1 et que la particule vit 2 s
 - **THEN** l'angle total tend vers 100 degrés, quelle que soit la cadence
 
+#### Scenario: Vie hors de la grille des pas
+
+- **WHEN** une orbite de 90 degrés/s agit sur une particule de 0,3 s de vie, avec 15 pas par seconde
+- **THEN** chaque pas tourne de 6 degrés, bien que la vie soit arrondie à un nombre entier de pas
+
 ### Requirement: Repère des forces
 
 Centre et axe SHALL être exprimés dans les axes de l'émetteur, et suivre sa matrice courante en simulation `World`. L'échelle de l'émetteur MUST ne pas incliner l'axe.
@@ -88,14 +93,35 @@ Source : ADR-0407
 
 ### Requirement: Validation et format des forces
 
-Un fichier `.particle` dont un émetteur a une force SHALL être écrit en version 8 ; `simulation.forces` dans une version inférieure MUST être refusé avec son chemin. La validation SHALL refuser un type inconnu, une valeur non finie, un axe nul, `min` supérieur à `max`, et une force dans un émetteur qui a une collision au sol.
+Un fichier `.particle` dont un émetteur a une force SHALL être écrit en version 8 ; `simulation.forces` dans une version inférieure MUST être refusé avec son chemin. La validation SHALL refuser un type inconnu, une valeur non finie, un axe nul et `min` supérieur à `max`.
 
 Source : ADR-0407
 
-#### Scenario: Force et sol
+#### Scenario: Axe nul
 
-- **WHEN** un émetteur a une collision au sol et une force
-- **THEN** la validation nomme l'émetteur et dit que les forces ne sont pas prises en charge avec un sol
+- **WHEN** une orbite a l'axe (0, 0, 0)
+- **THEN** la validation nomme l'émetteur et la force, et dit que l'axe ne peut pas être nul
+
+### Requirement: Forces avec une collision au sol
+
+Un émetteur SHALL accepter des forces et une collision au sol. Aucune particule MUST ne passer sous le sol. Une particule posée SHALL ne garder que la part horizontale d'une orbite ou d'une radiale. Sans force et avec une gravité verticale, les rebonds MUST rester identiques au bit près.
+
+Source : ADR-0407 ; ADR-0371 ; `CasaEngine/Framework/Particles/Runtime/ParticleRuntimeModuleInterfaces.cs`
+
+#### Scenario: Attraction pendant un rebond
+
+- **WHEN** des particules rebondissent sous la gravité et une attraction latérale, à 15, 30 et 60 pas par seconde
+- **THEN** aucune ne traverse le sol, et chacune garde l'accélération latérale pendant un petit rebond
+
+#### Scenario: Débris posé dans un tourbillon
+
+- **WHEN** une particule posée sur le sol subit une orbite autour d'un axe vertical
+- **THEN** elle tourne sur le sol sans le quitter
+
+#### Scenario: Attraction plus forte que la gravité
+
+- **WHEN** une attraction vers le haut dépasse la gravité
+- **THEN** la particule quitte le sol ou n'y tombe pas
 
 ### Requirement: Édition des forces
 

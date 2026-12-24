@@ -10,10 +10,10 @@ No element of a `.vfx` links two points at the same instant: a `trail` ([ADR-038
 
 ## Decision
 
-- A new element type `beam`: a camera-facing ribbon between two full anchors, which can be two bones of one entity. It is a type rather than a mode of `trail`, since it has no history.
+- A new element type `beam`: a camera-facing ribbon between two full anchors, which can be two bones of one entity. An anchor in the frame of the camera is refused at both ends. It is a type rather than a mode of `trail`, since it has no history.
 - The line is cut into equal segments. Each inner point is moved off the line by at most `jitter` metres, drawn again every `jitter_interval_seconds` (0 keeps one shape). The two ends never move. The offsets are a function of the seed, the element, the draw index and the point: nothing is stored, and a replay gives the same shape.
 - Up to 8 optional branches leave from inner points and taper to nothing. One level only.
-- Width and colour along the beam, texture, `alpha`, `additive` or `subtractive`; tracks `color`, `opacity`, `blend` and `visible`.
+- Width and colour along the beam, texture, `alpha`, `additive` or `subtractive`; tracks `color`, `opacity`, `blend` and `visible`. `color` can go above 1 under the HDR law of [ADR-0397](0397-hdr-colours-for-effect-meshes-and-particles.md).
 - The ends are drawn at the interpolated positions of the anchors ([ADR-0378](0378-visual-effects-drawn-at-the-render-time-of-their-clock.md)); the shape is that of the drawn step.
 - The new `.vfx` version is the one of [ADR-0409](0409-particle-ribbons-and-stretched-billboards.md).
 

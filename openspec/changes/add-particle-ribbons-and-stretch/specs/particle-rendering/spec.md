@@ -2,7 +2,7 @@
 
 ### Requirement: Panneau étiré par la vitesse
 
-Le moteur SHALL fournir le mode de rendu `StretchedBillboard`. Le panneau SHALL faire face à la caméra autour de la direction de déplacement de la particule, avec une longueur de `taille Y × length_scale + vitesse × speed_scale`, `speed_scale` étant en secondes. Les autres modes MUST rester identiques.
+Le moteur SHALL fournir le mode de rendu `StretchedBillboard`. Le panneau SHALL faire face à la caméra autour de la direction de la vitesse réelle de la particule, orbites et radiales comprises, dès sa naissance, avec une longueur de `taille Y × length_scale + vitesse × speed_scale`, `speed_scale` étant en secondes. Les autres modes MUST rester identiques.
 
 Source : ADR-0409 ; `CasaEngine/Framework/Particles/Rendering/ParticleRenderPacketExtractor.cs`
 
@@ -20,6 +20,21 @@ Source : ADR-0409 ; `CasaEngine/Framework/Particles/Rendering/ParticleRenderPack
 
 - **WHEN** une particule naît sans vitesse sur une sphère, avec `length_scale` 5
 - **THEN** son panneau est dirigé selon la direction d'émission, avec une longueur de cinq fois sa taille Y
+
+#### Scenario: Convergence dès la naissance
+
+- **WHEN** une particule naît sans vitesse sur une sphère et qu'une radiale de −2 m/s agit
+- **THEN** dès le premier pas dessiné, l'avant du panneau est tourné vers le centre et sa longueur compte les 2 m/s
+
+#### Scenario: Anneau dès la naissance
+
+- **WHEN** une particule naît sans vitesse et qu'une orbite agit
+- **THEN** dès le premier pas dessiné, le panneau est tangent au cercle
+
+#### Scenario: Intensité HDR
+
+- **WHEN** la particule a une intensité de 2,0
+- **THEN** le panneau étiré donne la même lumière qu'un panneau de même couleur et de même intensité
 
 #### Scenario: Vue dans l'axe
 

@@ -1,11 +1,11 @@
 # Tasks
 
-Mêmes règles et builds que `add-subtractive-particle-blend`. **Dernier** changement du chantier, après `add-particle-ribbons-and-stretch`. Tests ciblés : `CasaEngine.Tests.Effects.`. Aucun code avant l'approbation du plan. La tâche 1.1 attend la fusion du chantier des éléments d'effet : elle en reprend la clé de la seconde ancre et la version de `.vfx` suivante (voir `proposal.md`, « Coordination »).
+Mêmes règles et builds que `add-subtractive-particle-blend`. **Dernier** changement du chantier, après `add-particle-ribbons-and-stretch`. Tests ciblés : `CasaEngine.Tests.Effects.`. Plan approuvé par le coordinateur le 2026-12-24 ; le code attend son accord. La tâche 1.1 attend la fusion du chantier des éléments d'effet : elle en reprend la clé de la seconde ancre et la version de `.vfx` suivante (voir `proposal.md`, « Coordination »).
 
 ## 1. Runtime
 
 - [ ] ⏳ 1.1 Ajouter l'élément `beam` au modèle, au validateur et au format. Validation : aller-retour, valeurs par défaut non écrites, refus de chaque erreur avec son chemin, octets inchangés pour chaque `.vfx` de `Projects/`.
-- [ ] ⏳ 1.2 Calculer et dessiner le faisceau. Validation : scénarios de la spec, deux os d'une même entité, longueur nulle, horloge du jeu et temps du monde, pause, redémarrage, décalage d'origine, trois mélanges, aucune allocation. Build runtime.
+- [ ] ⏳ 1.2 Calculer et dessiner le faisceau. Validation : scénarios de la spec, deux os d'une même entité, longueur nulle, horloge du jeu et temps du monde, pause, redémarrage, décalage d'origine, trois mélanges, couleur HDR, ancre `camera` refusée, aucune allocation. Build runtime.
 - [ ] ⏳ 1.3 Ajouter les branches. Validation : départ sur un point intérieur, longueur et angle bornés, forme rejouée, capacité réservée et rendue.
 
 ## 2. Éditeur, démo et documentation

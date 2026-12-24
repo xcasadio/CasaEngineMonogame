@@ -1,6 +1,6 @@
 # Tasks
 
-Chaque tâche est un commit qui inclut la mise à jour de ce fichier. Icônes : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked (question écrite sous la tâche, arrêt). Branche `chantier/particle-forces-and-ribbons`. **Premier** des six changements du chantier. Ordre : mélange soustractif, forces, rotation des maillages, rubans et étirement, traînées lissées, faisceau. Aucun code avant l'approbation du plan.
+Chaque tâche est un commit qui inclut la mise à jour de ce fichier. Icônes : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked (question écrite sous la tâche, arrêt). Branche `chantier/particle-forces-and-ribbons`. **Premier** des six changements du chantier. Ordre : mélange soustractif, forces, rotation des maillages, rubans et étirement, traînées lissées, faisceau. Plan approuvé par le coordinateur le 2026-12-24.
 
 Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln`. Tests ciblés : `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --filter "FullyQualifiedName~CasaEngine.Tests.Particles."`. Les tests GPU passent en série. La suite complète ne tourne qu'une fois, à la fin du chantier (`add-visual-effect-beam`, dernière tâche).
 

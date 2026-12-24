@@ -11,6 +11,11 @@ Source : ADR-0416
 - **WHEN** les deux ancres visent les mains d'un personnage qui bouge, avec une logique à 15 pas par seconde et un affichage à 60 images par seconde
 - **THEN** les bouts restent sur les mains à chaque image
 
+#### Scenario: Ancre de caméra
+
+- **WHEN** un des deux bouts porte une ancre `camera`
+- **THEN** la validation la refuse et dit qu'elle n'a pas de position dans le monde
+
 #### Scenario: Ancre illisible
 
 - **WHEN** l'entité d'une ancre est détruite
@@ -31,6 +36,17 @@ Source : ADR-0416
 
 - **WHEN** l'effet est rejoué jusqu'au même pas
 - **THEN** la forme du faisceau et de ses branches est identique
+
+### Requirement: Couleur HDR du faisceau
+
+La piste `color` d'un `beam` SHALL pouvoir dépasser 1 et donner plus de lumière, avec la même loi que les particules.
+
+Source : ADR-0416 ; ADR-0397
+
+#### Scenario: Arc lumineux
+
+- **WHEN** la piste `color` vaut (4, 4, 4) dans le pipeline linéaire
+- **THEN** l'arc additif ajoute quatre fois la lumière d'une piste à (1, 1, 1)
 
 ### Requirement: Branches
 

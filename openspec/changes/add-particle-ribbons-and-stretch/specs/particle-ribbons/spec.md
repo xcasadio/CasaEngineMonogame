@@ -49,6 +49,11 @@ Source : ADR-0409
 - **WHEN** l'effet est rejoué jusqu'au même pas
 - **THEN** chaque point est au même endroit
 
+#### Scenario: Nouveau point
+
+- **WHEN** un point s'ajoute au ruban sans nouveau tirage
+- **THEN** l'écart des points déjà posés ne change pas
+
 ### Requirement: Fin de la particule
 
 Avec `die_with_particle`, le ruban SHALL disparaître avec sa particule. Sinon, il SHALL s'effacer sur sa propre durée, et l'émetteur MUST rester vivant jusque-là.
@@ -58,7 +63,12 @@ Source : ADR-0409
 #### Scenario: Ruban qui survit
 
 - **WHEN** `die_with_particle` est faux, que la durée du ruban est 0,5 s et que la particule meurt
-- **THEN** le ruban raccourcit et disparaît 0,5 s plus tard
+- **THEN** le ruban raccourcit et disparaît 0,5 s plus tard, même si l'émetteur est arrêté et n'a plus de particule
+
+#### Scenario: Particule née d'un sous-émetteur
+
+- **WHEN** un sous-émetteur fait naître une particule à un point d'impact
+- **THEN** son ruban commence à ce point, sans segment depuis l'émetteur
 
 ### Requirement: Horloge, repère et coût du ruban
 

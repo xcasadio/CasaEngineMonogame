@@ -13,7 +13,7 @@ Source : ADR-0409 ; ADR-0380 ; `CasaEngine/Framework/Effects/EffectTrailComponen
 
 ### Requirement: Source du ruban
 
-Un `trail` en mode `line` SHALL suivre son ancre, ou l'élément nommé par `source_element`. Ce nom MUST désigner exactement un autre élément du même effet, de type `mesh` ou `particles`.
+Un `trail` en mode `line` SHALL suivre son ancre, ou l'élément nommé par `source_element`. Ce nom MUST désigner exactement un autre élément du même effet, de type `mesh` ou `particles`. Une ancre `camera`, directe ou par l'élément suivi, MUST être refusée : elle n'a pas de position dans le monde.
 
 Source : ADR-0409
 
@@ -26,6 +26,11 @@ Source : ADR-0409
 
 - **WHEN** deux éléments portent le nom donné à `source_element`
 - **THEN** la validation refuse la référence et nomme les deux éléments
+
+#### Scenario: Ancre de caméra
+
+- **WHEN** un `trail` suit un `mesh` ancré à la caméra
+- **THEN** la validation refuse la référence et dit pourquoi
 
 #### Scenario: Renommer dans l'éditeur
 
@@ -53,6 +58,17 @@ Source : ADR-0409 ; ADR-0406
 
 - **WHEN** un `trail` est dessiné en `subtractive`
 - **THEN** chaque pixel couvert vaut `fond − couleur × alpha`
+
+### Requirement: Couleur HDR du ruban d'effet
+
+La piste `color` d'un `trail` SHALL pouvoir dépasser 1 et donner plus de lumière, avec la même loi que les particules. Une couleur de 1 ou moins MUST garder les pixels d'avant.
+
+Source : ADR-0409 ; ADR-0397
+
+#### Scenario: Deux fois la lumière
+
+- **WHEN** la piste `color` vaut (2, 2, 2) dans le pipeline linéaire
+- **THEN** le ruban additif ajoute deux fois la lumière d'une piste à (1, 1, 1)
 
 ### Requirement: Décalage d'origine d'un ruban d'effet
 

@@ -23,7 +23,7 @@ Pour un émetteur en mode de rendu `Mesh` :
 - **À la naissance** (`initial`) : une rotation de départ et une vitesse angulaire, chacune entre un minimum et un maximum par axe, en degrés et en degrés par seconde.
 - **Pendant la vie** (`simulation`) : une courbe qui multiplie la vitesse angulaire, et un amortissement angulaire en 1/s.
 - **Au rebond** (`collision`) : `angular_retention`, la part de vitesse angulaire gardée à chaque contact, de 0 à 1. Une particule au repos ne tourne plus.
-- **Orientation de base** (`renderer.mesh_alignment`) : `emitter` (celle d'aujourd'hui, par défaut), `velocity` (l'avant du modèle pointe dans le sens du déplacement) ou `camera` (le modèle prend l'orientation de la caméra). La rotation propre s'y ajoute.
+- **Orientation de base** (`renderer.mesh_alignment`) : `emitter` (celle d'aujourd'hui, par défaut), `velocity` (l'avant du modèle pointe dans le sens du déplacement) ou `camera_plane` (le modèle prend l'orientation de la caméra). La rotation propre s'y ajoute.
 - **Format `.particle` version 8**, commune au chantier, écrite seulement si une de ses nouveautés est utilisée.
 - **Éditeur** : lignes dans Initialization, Simulation, Collision, Rendering et Curves, montrées seulement en mode `Mesh`.
 - **Démonstration** : des débris qui culbutent et rebondissent, des projectiles orientés selon leur vitesse et des halos face à la caméra, ajoutés à `ParticleModulesDemo`.
@@ -32,6 +32,7 @@ Pour un émetteur en mode de rendu `Mesh` :
 
 - `Rotation` et `AngularVelocity` d'une particule tournent un panneau dans le plan de l'écran, pas un maillage (`Particle.cs:15-16`, ADR-0371).
 - L'orientation d'un maillage en simulation `World` est figée à la naissance (`Particle.WorldMeshOrientation`).
+- La boîte englobante d'un émetteur `Mesh` se calcule avec l'orientation de naissance, et sert à éliminer ce qui est hors champ (`ParticleEmitterRuntime.UpdateBounds`).
 - Les particules sont dessinées au pas de l'horloge, sans interpolation entre deux pas (ADR-0378).
 
 ### Hors périmètre

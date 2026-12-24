@@ -11,10 +11,11 @@ A mesh particle ([ADR-0371](0371-particle-meshes-and-contact-events.md)) takes t
 ## Decision
 
 - In `Mesh` render mode, an emitter gives each particle a start rotation and an angular velocity, each drawn between a minimum and a maximum per axis, in the axes of its base orientation.
-- `renderer.mesh_alignment` chooses the base orientation: `emitter` (default, as before), `velocity` (the forward axis of the model, `Vector3.Forward`, points along the actual travel, orbit and radial forces included) or `camera` (the model takes the orientation of the camera of each view). The rotation of the particle is added to it. The camera law is shared with a `mesh` element of a `.vfx` that faces the camera.
-- The three components of the angular velocity form one vector: its direction is the axis, its length the speed. The orientation is a quaternion, turned by the exact integral of an optional curve over the life of the particle. An optional exponential angular damping is in 1/s.
+- `renderer.mesh_alignment` chooses the base orientation: `emitter` (default, as before), `velocity` (the forward axis of the model, `Vector3.Forward`, points along the actual velocity, orbit and radial forces included, from birth on) or `camera_plane` (the model takes the orientation of the camera of each view). The rotation of the particle is added to it. The camera law is shared with a `mesh` element of a `.vfx` that faces the camera.
+- The three components of the angular velocity form one vector: its direction is the axis, its length the speed. The orientation is a quaternion, turned at each step by the speed times the duration of the step times the exact mean of an optional curve over the life of the particle. An optional exponential angular damping is in 1/s.
 - `collision.angular_retention`, from 0 to 1 and 1 by default, multiplies the angular velocity at each ground contact. A particle that comes to rest stops turning.
 - These settings are refused outside `Mesh` mode. The rotation of a quad in the plane of the screen does not change.
+- The bounds of an emitter whose models turn or are aligned hold the sphere around each particle that contains its model in every orientation.
 - `.particle` version 8 ([ADR-0406](0406-particles-blend-subtractively.md)), written only when one of its features is used.
 
 ## Consequences
