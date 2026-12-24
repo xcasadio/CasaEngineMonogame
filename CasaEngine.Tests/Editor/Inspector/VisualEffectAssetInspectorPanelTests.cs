@@ -9,6 +9,8 @@ using CasaEngine.EditorServices.History;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Effects;
+using CasaEngine.Framework.Rendering.Depth;
+using CasaEngine.Framework.Rendering.ScreenEffects;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Tests.ContentBrowser;
 using CasaEngine.Tests.UI;
@@ -1361,6 +1363,48 @@ public sealed class VisualEffectAssetInspectorPanelTests : IDisposable
         Assert.Single(panel.Asset!.Elements);
 
         VisualEffectGroupTintElement TintOf() => Assert.IsType<VisualEffectGroupTintElement>(panel.Asset!.Elements[1]);
+    }
+
+    // ---- Screen veil (ADR-0398) ---------------------------------------------------------------------------------
+
+    [Fact]
+    public void A_Screen_Veil_Is_Added_Set_And_Undone()
+    {
+        const string node = "elements/element1";
+        var (panel, _) = Open();
+        Assert.True(panel.AddElement(VisualEffectElementType.ScreenVeil));
+        panel.FlushPendingRefresh();
+        Assert.True(InspectorAdoptionAssert.HasNode(panel.Inspector!, $"{node}/tracks/track_color/key0"));
+        Assert.True(InspectorAdoptionAssert.HasNode(panel.Inspector!, $"{node}/tracks/track_opacity/key0"));
+        Assert.False(InspectorAdoptionAssert.HasNode(panel.Inspector!, $"{node}/appearance/order"));
+        string added = VisualEffectAssetEditing.Capture(panel.Asset!);
+
+        Assert.True(InspectorAdoptionAssert.Property<SpriteBlendMode>(panel.Inspector!, $"{node}/appearance/blend").TrySetValue(SpriteBlendMode.Additive));
+        Assert.True(InspectorAdoptionAssert.Property<ScreenEffectLayer>(panel.Inspector!, $"{node}/appearance/layer").TrySetValue(ScreenEffectLayer.AboveUI));
+        Assert.True(InspectorAdoptionAssert.Property<bool>(panel.Inspector!, $"{node}/appearance/hasorder").TrySetValue(true));
+        panel.FlushPendingRefresh();
+        IInspectorProperty<int> order = InspectorAdoptionAssert.Property<int>(panel.Inspector!, $"{node}/appearance/order");
+        Assert.Equal(100, order.GetValue());
+        Assert.True(order.TrySetValue(300));
+        VisualEffectScreenVeilElement veil = VeilOf();
+        Assert.Equal((SpriteBlendMode.Additive, ScreenEffectLayer.AboveUI, 300), (veil.Blend, veil.Layer, veil.SortOrder));
+
+        // A blend the format does not have is refused and changes nothing.
+        string saved = VisualEffectAssetEditing.Capture(panel.Asset!);
+        Assert.False(InspectorAdoptionAssert.Property<SpriteBlendMode>(panel.Inspector!, $"{node}/appearance/blend").TrySetValue(SpriteBlendMode.Opaque));
+        Assert.Equal(saved, VisualEffectAssetEditing.Capture(panel.Asset!));
+
+        EditorHistoryService.Current.SetActiveContext(Context);
+        for (int edit = 0; edit < 4; edit++)
+        {
+            Assert.True(EditorHistoryService.Current.Undo());
+        }
+
+        Assert.Equal(added, VisualEffectAssetEditing.Capture(panel.Asset!));
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Single(panel.Asset!.Elements);
+
+        VisualEffectScreenVeilElement VeilOf() => Assert.IsType<VisualEffectScreenVeilElement>(panel.Asset!.Elements[1]);
     }
 
     // ---- Trail (ADR-0380) ---------------------------------------------------------------------------------------

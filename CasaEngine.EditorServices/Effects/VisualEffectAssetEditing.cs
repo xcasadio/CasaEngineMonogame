@@ -39,6 +39,7 @@ public static class VisualEffectAssetEditing
                 SegmentLifetimeSeconds = 0.1,
             },
             VisualEffectElementType.GroupTint => CreateGroupTint(),
+            VisualEffectElementType.ScreenVeil => CreateScreenVeil(),
             _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Unknown element type."),
         };
         asset.Elements.Add(element);
@@ -57,6 +58,19 @@ public static class VisualEffectAssetEditing
         var amount = new EffectTrack(EffectTrackKind.Number, EffectTrackInterpolation.Linear);
         amount.AddNumberKey(0.0, 0f);
         element.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.TintAmount, amount));
+        return element;
+    }
+
+    // ADR-0398: the colour is required and the opacity is what a flash or a held veil animates: a new one is half white.
+    private static VisualEffectScreenVeilElement CreateScreenVeil()
+    {
+        var element = new VisualEffectScreenVeilElement();
+        var color = new EffectTrack(EffectTrackKind.Color, EffectTrackInterpolation.Linear);
+        color.AddVectorKey(0.0, Vector3.One);
+        element.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Color, color));
+        var opacity = new EffectTrack(EffectTrackKind.Number, EffectTrackInterpolation.Linear);
+        opacity.AddNumberKey(0.0, 0.5f);
+        element.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Opacity, opacity));
         return element;
     }
 

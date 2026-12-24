@@ -189,7 +189,7 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
         int budget = OpeningBudgetSeconds * (playback.StepsPerSecond > 0 ? playback.StepsPerSecond : ParticlePreviewOpening.StepsPerSecond);
         for (int step = 0; ; step++)
         {
-            if (TryGetEffectBounds(out _))
+            if (TryGetEffectBounds(out _) || HasDrawnVeil(playback))
             {
                 OpeningNote = string.Create(CultureInfo.InvariantCulture, $"First visible effect at {playback.ElapsedSeconds:0.000} s. Preview paused.");
                 return;
@@ -323,6 +323,20 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
         }
 
         return StartPlayable(asset);
+    }
+
+    // A veil has no place in the world: it is seen without giving the camera anything to frame (ADR-0398).
+    private static bool HasDrawnVeil(VisualEffectPreviewPlayback playback)
+    {
+        foreach (var veil in playback.ScreenEffects.Veils)
+        {
+            if (veil.TryGetDrawColor(out _))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private bool TryGetEffectBounds(out BoundingBox bounds)

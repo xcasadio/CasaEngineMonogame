@@ -721,6 +721,33 @@ public sealed class VisualEffectPreviewOpeningGpuTests
         });
     }
 
+    [GpuFact]
+    public void AScreenVeil_IsHeldByTheServiceOfThePreview_AndOpensAtItsFirstVisibleStep()
+    {
+        WithSample((viewport, _, _) =>
+        {
+            var effect = new VisualEffectAsset { Name = "flash", DurationSeconds = 1.0 };
+            VisualEffectElement veil = VisualEffectAssetEditing.AddElement(effect, VisualEffectElementType.ScreenVeil);
+            veil.StartSeconds = 0.4;
+            viewport.Playback.StepsPerSecond = 10;
+            viewport.Open(effect);
+
+            Assert.Equal(VisualEffectPreviewState.Ready, viewport.Assessment.State);
+            Assert.StartsWith("First visible effect at 0.400 s", viewport.OpeningNote);
+            var service = viewport.Playback.ScreenEffects;
+            var held = Assert.Single(service.Veils);
+            Assert.Same(viewport.GetOrCreatePreviewWorld(), held.World);
+            Assert.Equal(0.5f, held.Opacity);
+
+            // The same service on the clock of the world, and nothing left once the preview stops.
+            viewport.Playback.StepsPerSecond = 0;
+            Assert.True(viewport.Start(effect));
+            Assert.Single(service.Veils);
+            viewport.Playback.Stop();
+            Assert.Empty(service.Veils);
+        });
+    }
+
     private static void WithSample(Action<VisualEffectPreviewViewport, string, Guid> test)
     {
         GpuDeviceHost.Instance.Invoke(() =>

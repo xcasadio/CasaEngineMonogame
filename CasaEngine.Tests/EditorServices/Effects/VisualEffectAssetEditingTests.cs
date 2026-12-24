@@ -340,6 +340,18 @@ public sealed class VisualEffectAssetEditingTests
         Assert.Empty(VisualEffectAssetEditing.CollectRoles(effect));
     }
 
+    [Fact]
+    public void AddElement_ScreenVeil_IsHalfWhite_AndMakesAValidEffectWithoutARole()
+    {
+        VisualEffectAsset effect = NewEffect();
+        var veil = (VisualEffectScreenVeilElement)VisualEffectAssetEditing.AddElement(effect, VisualEffectElementType.ScreenVeil);
+
+        Assert.Equal([VisualEffectProperty.Color, VisualEffectProperty.Opacity], veil.Tracks.Select(track => track.Property));
+        Assert.Equal(0.5f, veil.Tracks[1].Track.Keys[0].Value.X);
+        Assert.True(effect.Validate().IsValid);
+        Assert.Empty(VisualEffectAssetEditing.CollectRoles(effect));
+    }
+
     private static (VisualEffectAsset Effect, VisualEffectTrailElement Trail) NewTrail()
     {
         VisualEffectAsset effect = NewEffect();

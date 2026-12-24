@@ -14,7 +14,7 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 
 ## 3. Éditeur
 
-- [ ] ⏳ 3.1 Éditer et prévisualiser `screen_veil` (design, décision 6). Validation : ajout, réglage, annulation, enregistrement, timeline, aperçu `.vfx` et aperçu de cutscene. Build éditeur et tests ciblés ; 🧪 jusqu'à la recette de l'auteur. Commit : `feat(editor): edit and preview screen veil elements`
+- [ ] 🧪 3.1 Éditer et prévisualiser `screen_veil` (design, décision 6). Validation : ajout, réglage, annulation, enregistrement, timeline, aperçu `.vfx` et aperçu de cutscene. Build éditeur et tests ciblés ; 🧪 jusqu'à la recette de l'auteur. Commit : `feat(editor): edit and preview screen veil elements`
 
 ## 4. Démo et documentation
 

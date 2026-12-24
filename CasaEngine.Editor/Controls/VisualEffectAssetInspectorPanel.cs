@@ -16,7 +16,10 @@ using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Configuration;
 using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Input;
+using CasaEngine.Framework.Rendering;
+using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Framework.Rendering.ScreenEffects;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.Inspector;
@@ -111,6 +114,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     private MGInspector? _inspector;
     private VisualEffectPreviewViewport? _viewport;
     private WorldViewportPanel? _viewportPanel;
+    private CutsceneScreenFadeOverlay? _veilOverlay;
     private string _statusMessage = string.Empty;
 
     private VisualEffectAsset? _asset;
@@ -287,6 +291,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                 VisualEffectBoundMeshesElement => [Row(BindingGroup, "Binding"), tracks],
                 VisualEffectTrailElement => [Row(BindingGroup, "Binding"), Row(RibbonGroup, "Ribbon"), Row(AppearanceGroup, "Appearance"), tracks],
                 VisualEffectGroupTintElement => [Row(BindingGroup, "Render group"), tracks],
+                VisualEffectScreenVeilElement => [Row(AppearanceGroup, "Appearance"), tracks],
                 _ => [tracks],
             };
             string type = DescribeType(element.Type);
@@ -376,6 +381,9 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             root.TryAddChild(_previewWorldContent, Dock.Top);
             _viewportPanel.SetWorldOverride(_viewport.GetOrCreatePreviewWorld());
             _viewportPanel.SetEnvironmentOverride(_viewport.EnvironmentOverride);
+            // The veils of the effect cover the image of the preview only (ADR-0398).
+            _veilOverlay = new CutsceneScreenFadeOverlay(_viewport.Playback.ScreenEffects);
+            _viewportPanel.SetPostUiOverlay(_veilOverlay);
             _viewport.SetStandIn(_previewEntityAssetId);
             _viewport.SetPreviewClip(_previewClipName, _previewClipSpeed, _previewClipLoop);
             _viewport.ShowGroupFloor = _previewGroupFloor;
@@ -706,6 +714,8 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         // The viewport goes first: it stops showing the preview world before the world is released.
         _viewportPanel?.Dispose();
         _viewportPanel = null;
+        _veilOverlay?.Dispose();
+        _veilOverlay = null;
         _viewport?.Dispose();
         _viewport = null;
     }
@@ -973,6 +983,11 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             {
                 Selection.Add(path + "/" + BindingGroup);
                 Selection.Add(path + "/" + RibbonGroup);
+                Selection.Add(path + "/" + AppearanceGroup);
+            }
+
+            else if (element is VisualEffectScreenVeilElement)
+            {
                 Selection.Add(path + "/" + AppearanceGroup);
             }
 
@@ -1477,6 +1492,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         add.TryAddChild(CreateButton("Add bound meshes", () => AddElement(VisualEffectElementType.BoundMeshes), preferredWidth: null));
         add.TryAddChild(CreateButton("Add trail", () => AddElement(VisualEffectElementType.Trail), preferredWidth: null));
         add.TryAddChild(CreateButton("Add group tint", () => AddElement(VisualEffectElementType.GroupTint), preferredWidth: null));
+        add.TryAddChild(CreateButton("Add screen veil", () => AddElement(VisualEffectElementType.ScreenVeil), preferredWidth: null));
         elements.CustomRow("add", add, spansRow: true);
     }
 
@@ -1541,6 +1557,9 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                     "Group",
                     "The name of a render group, as the Group of the Render Group components of the world writes it.");
                 break;
+            case VisualEffectScreenVeilElement:
+                BuildScreenVeilRows(group.Group(AppearanceGroup, "Appearance"), index);
+                break;
         }
 
         BuildTrackRows(group, index);
@@ -1576,6 +1595,56 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             ElementProperty<VisualEffectMeshElement, Vector3>(index, "Mesh rotation", e => e.RotationDegrees, (e, value) => e.RotationDegrees = RoundVector(value), Vector3.Zero),
             "Rotation (degrees)");
     }
+
+    private void BuildScreenVeilRows(InspectorNodeBuilder group, int index)
+    {
+        group.Property(
+            "blend",
+            ScreenVeilProperty(index, "Veil blend", e => e.Blend, (e, value) => e.Blend = value, SpriteBlendMode.AlphaBlend),
+            "Blend",
+            "How the colour covers the picture: AlphaBlend towards the colour, Additive adds it, Subtractive removes it. The opacity weighs the three.");
+        group.Property(
+            "layer",
+            ScreenVeilProperty(index, "Veil layer", e => e.Layer, (e, value) => e.Layer = value, ScreenEffectLayer.BelowUI),
+            "Layer",
+            "Under the interface or above it. Ignored while the veil has its own order.");
+        group.Property(
+            "hasorder",
+            ScreenVeilProperty(index, "Veil order", e => e.SortOrder.HasValue, (e, value) => e.SortOrder = value ? ScreenLayerOrder.Veil : null, false, rebuild: true),
+            "Own order",
+            "On: the veil takes this order among the screen-space layers of the view, whatever its layer.");
+        if (ElementAt<VisualEffectScreenVeilElement>(index)?.SortOrder != null)
+        {
+            group.Property(
+                "order",
+                ScreenVeilProperty(index, "Veil order", e => e.SortOrder ?? ScreenLayerOrder.Veil, (e, value) => e.SortOrder = value, ScreenLayerOrder.Veil),
+                "Order",
+                "A higher order draws later: 100 for the veils, 200 for the 2D layer, 1000 for the interface.");
+        }
+    }
+
+    // A value the format refuses is refused here with its reason, and the effect stays as it was.
+    private InspectorProperty<T> ScreenVeilProperty<T>(int index, string label, Func<VisualEffectScreenVeilElement, T> read, Action<VisualEffectScreenVeilElement, T> write, T defaultValue, bool rebuild = false)
+        => new InspectorProperty<T>(
+                () => ElementAt<VisualEffectScreenVeilElement>(index) is { } veil ? read(veil) : defaultValue,
+                value => TryEdit(label, () =>
+                {
+                    if (ElementAt<VisualEffectScreenVeilElement>(index) is not { } veil)
+                    {
+                        return null;
+                    }
+
+                    T before = read(veil);
+                    write(veil, value);
+                    if (VisualEffectScreenVeilElement.GetBlendName(veil.Blend) == null)
+                    {
+                        write(veil, before);
+                        return "A screen veil is drawn alpha, additive or subtractive.";
+                    }
+
+                    return null;
+                }, rebuildInspector: rebuild))
+            .WithDefaultValue(defaultValue);
 
     // ADR-0384: the cells of a texture atlas the mesh shows one after the other. Every row goes through
     // VisualEffectAssetEditing.TryEditMeshFlipbook, so a value the format refuses is refused here with its reason.
@@ -3092,6 +3161,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             VisualEffectElementType.BoundMeshes => "bound meshes",
             VisualEffectElementType.Trail => "trail",
             VisualEffectElementType.GroupTint => "group tint",
+            VisualEffectElementType.ScreenVeil => "screen veil",
             _ => type.ToString(),
         };
     }
