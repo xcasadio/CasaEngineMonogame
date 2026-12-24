@@ -9,7 +9,7 @@
 ## Context
 
 `EntityComponent.InitializeWithWorld` has no guard, and a component may be entered more than once: a game can call it
-on a live component to rebuild it (RacingGame does, `LegacyCarVisualComponent.cs:68-72`), the editor puts the same
+on a live component to rebuild it (a consuming project does, in its car visual component), the editor puts the same
 entity back into a world (undo of a delete, a move), and the engine itself still enters some components twice for one
 entry. Decision D4 of the plan: the guard is in the components, each one makes its repeated `InitializeWithWorld` safe;
 the engine stops calling it twice itself (tasks A5 and C); the strict pairing comes with the contract of tranche 2.
@@ -67,7 +67,7 @@ Verified in `PhysicsBaseComponent` at `9ab107ee3`:
   nothing when no controller is found, and a later `ExitRagdoll` on the detached bridge returns without throwing (audit L32).
 - **Static model** (`StaticModelComponent`): `Detach` gives the asset handle back and forgets the model it took from it,
   so the next entry acquires it again; a model set by code (no handle) is kept. A game that rebuilds a live component
-  by calling `InitializeWithWorld` (RacingGame) is unchanged, and a double `Detach` of a generated child finds nothing
+  by calling `InitializeWithWorld` (the consuming project) is unchanged, and a double `Detach` of a generated child finds nothing
   left to give back (audit L41).
 - **Audio listener** (`AudioListenerComponent`): a repeated `InitializeWithWorld` that resolves another audio service
   removes the listener from the previous service before taking the new one; the same service keeps its single
@@ -92,7 +92,7 @@ Verified in `PhysicsBaseComponent` at `9ab107ee3`:
 - **Generated sub-components.** `StaticModelComponent` enters the sub-components it generates from its model (it adds
   them without entry, then initializes each once with the world it was entered with), because it builds them during its
   own entry, when the owner may not give a world.
-- A game that still calls `InitializeWithWorld` itself on a component it has just added (RacingGame,
+- A game that still calls `InitializeWithWorld` itself on a component it has just added (the consuming project,
   `RaceTrackGeneratorComponent.cs:201-202`) now enters that child twice; the second entry is safe for a
   `StaticModelComponent` (A4) and the call is removed by the games task.
 

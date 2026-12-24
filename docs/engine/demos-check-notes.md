@@ -3,7 +3,7 @@
 > **Status:** Implemented
 > **Verified against:** `225eafe42`; driven camera demo in [T3.1](../tasks/render-commit-reads-tasks.md#phase-3--démo-documentation-et-vérification)
 > **Verification:** manual check missing
-> **Summary:** What to look at, which keys to press and which harness environment variables to set when judging a `CasaEngine.Demos` demo by eye (cutscenes, environment, skinned mesh, rigid character, PBR, shadows, colour settings).
+> **Summary:** What to look at, which keys to press and which harness environment variables to set when judging a `CasaEngine.Demos` demo by eye (cutscenes, environment, skinned mesh, rigid character, texture flipbook and bone attachments, PBR, shadows, colour settings).
 > **Code:** `CasaEngine.Demos/Demos/*Demo.cs`, `CasaEngine.Demos/Content/demos-input.buttonsMapping`
 
 Notes for the demos whose result is judged by looking at them. Each demo's controls and the things to look at are also
@@ -551,6 +551,40 @@ Start it with `CASAENGINE_START_DEMO=Skinned tint and blend`; `CASAENGINE_SKINNE
 the nearest layer, and `CASAENGINE_CAPTURE_SCREENSHOT_PATH`
 with `CASAENGINE_CAPTURE_SCREENSHOT_DELAY_MS=5000` captures the settled frame and exits.
 
+## Texture flipbook and bone attachments demo
+
+Two instances of one character (`TextureFlipbookBoneAttachmentDemo.cs`, theme Animation). The model is
+`Content/SkinnedMesh/flipbook_character.gltf`: the boxes, bones and clips of `rigid_character.gltf`, plus texture
+coordinates, a 64 x 32 base colour texture embedded in the file (material `Character`), and two joints without vertices,
+`HandL` and `HandR`, at the lower end of each arm box. The front of the head reads the 16 x 16 texel region at the top
+left of the texture; three faces are stored side by side in the first row (eyes open, half closed, closed); every other
+vertex reads a white texel. Its asset is `flipbook_character.model`; both are listed in `AssetInfos.json` and
+`Content.mgcb`.
+
+- Each character plays a blink flipbook on the face region (ADR-0450, ADR-0451 and ADR-0425): half closed, closed, half closed, then
+  open, held for a wait drawn between 0.8 and 2.5 seconds by the component (seeds 1 and 2). The right character starts
+  its flipbook 0.8 seconds later.
+- The left character loops `Poses`. Its right hand is a `BoneAttachmentComponent` that follows the position of `HandR`
+  only, with a yellow bar under it. Its left hand is an attachment that follows the whole of `HandL`, and a child entity,
+  a small copy of the character playing `Sway`, names it with `parent_attachment` (ADR-0426, ADR-0427).
+- The left character turns on itself (0.6 radian per second). A third attachment on `HandR` takes its rotation and scale in
+  world space (`AbsoluteRotation`, `AbsoluteScale`, ADR-0402), and a child entity names it: its root is a
+  `StaticSpriteComponent` (`TileSets\player_100.sprite`, scale 0.025) drawn facing the camera (`FaceCamera`, ADR-0452),
+  1.6 units above the hand along the up axis of the world. The yellow bar (position only) stays for comparison.
+- Space (or A on a gamepad, action `TextureFlipbook.Toggle`) stops or plays both flipbooks.
+- The text on screen shows the frame (0 to 3) and the current wait of each flipbook, and the `Status` of each attachment
+  (three lines, the third for the world-space attachment).
+- Check: only the face changes, the rest of the character keeps its colours; the two characters blink at different
+  moments; the yellow bar hangs straight down at the right hand whatever the pose; the small copy stays at the left hand
+  and turns with the arm (upside down when the arm is raised); while the character turns, the sprite stays above the right
+  hand, upright, of the same size, and faces the camera; a stopped flipbook keeps its frame on screen.
+- Observed on 2026-12-23 (captures at 3 and 6.5 seconds, not kept): the sprite is drawn above the head, upright and facing
+  the camera, with the character seen from the side then from behind; the same size in both; the yellow bar still hangs
+  down. Accepted by the author from captures on 2026-12-23.
+- Capture: `CASAENGINE_START_DEMO="Texture flipbook and bone attachments"`, `CASAENGINE_CAPTURE_SCREENSHOT_PATH`,
+  `CASAENGINE_CAPTURE_SCREENSHOT_DELAY_MS`; `CASAENGINE_TEXTURE_FLIPBOOK_HOLD_FRAME=<0 to 3>` stops each flipbook the first
+  time it shows that frame (1: eyes closed).
+
 ## PBR material demo
 
 The reference scene of the `lit-pbr` material (`PbrMaterialDemo.cs`, ADR-0109 to ADR-0112), in the `LinearHdr` colour
@@ -707,7 +741,7 @@ colour settings of the display image (ADR-0156, [color-pipeline.md](color-pipeli
 - `CASAENGINE_DEMO_COLOR_OFFSET=r,g,b` (three numbers, default 0,0,0).
 
 Numbers use the invariant culture (a dot). Check, on `Colour pipeline demo` in `LinearHdr`: take one capture with the neutral
-values, then one with the values of the RacingGame original (`CASAENGINE_DEMO_BRIGHTNESS=0.95`,
+values, then one with the values of the original game (`CASAENGINE_DEMO_BRIGHTNESS=0.95`,
 `CASAENGINE_DEMO_CONTRAST=1.05`, `CASAENGINE_DEMO_COLOR_OFFSET=0.027,-0.0105,-0.0175`): the second should be a little darker, more
 contrasted and pulled towards red. The settings have no effect in `Legacy`.
 

@@ -9,7 +9,7 @@
 
 ## Context
 
-- A game that wants a fixed logical picture (the Alundra port: 320 x 240) had no engine support. The runtime puts one view
+- A game that wants a fixed logical picture (a consuming project: 320 x 240) had no engine support. The runtime puts one view
   over the whole window and its 2D camera shows `viewport / Zoom` world units, so the visible area changes with the window
   and the game had to set the zoom itself, once per world.
 - On DesktopGL a user resize of the window only changes the back buffer and raises `Window.ClientSizeChanged`; it never

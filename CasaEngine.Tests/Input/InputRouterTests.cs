@@ -134,6 +134,38 @@ public class InputRouterTests
         Assert.Equal(focusedView.Id, context.RoutingState.KeyboardFocusViewId);
     }
 
+    [Fact]
+    public void AModalViewWithNoInputOfItsOwn_GivesTheGameNoKeyboard_EvenWithAFallbackInput()
+    {
+        // The game registers only a fallback input (CasaEngineGame): a view whose UI is modal becomes the target, and a
+        // target with no input of its own dispatches nothing, so the game reads no key while a modal screen is shown.
+        var viewManager = new ViewManager();
+        var router = new InputRouter(viewManager);
+        var source = new StubWindowInputSource();
+        CreateView(viewManager, new Rectangle(0, 0, 100, 100), new StubUIViewRuntime(new UIViewInputState(false, false, false, true)));
+        router.RegisterFallbackInput(source);
+        source.SetSnapshot(new WindowInputSnapshot(15, new KeyboardState(Keys.Space), CreateMouseState(10, 10, 0)));
+
+        Assert.False(router.TryDispatchContext(out var context));
+
+        Assert.Equal(ViewInputContext.Empty, context);
+    }
+
+    [Fact]
+    public void WithoutAModalView_TheFallbackInputGivesTheGameItsKeyboard()
+    {
+        var viewManager = new ViewManager();
+        var router = new InputRouter(viewManager);
+        var source = new StubWindowInputSource();
+        CreateView(viewManager, new Rectangle(0, 0, 100, 100), new StubUIViewRuntime(UIViewInputState.Empty));
+        router.RegisterFallbackInput(source);
+        source.SetSnapshot(new WindowInputSnapshot(16, new KeyboardState(Keys.Space), CreateMouseState(200, 200, 0)));
+
+        Assert.True(router.TryDispatchContext(out var context));
+
+        Assert.True(context.KeyboardState.IsKeyDown(Keys.Space));
+    }
+
     // ---- Window-level UI (ADR-0070) ----
 
     [Fact]

@@ -5,12 +5,12 @@
 - **Source**: this chantier: `ai-agent/tasks/lens-flare-tasks.md` (phase M: decisions D7 to D11, proposals P3 to P7, tasks M1 and
   M2); the author's answers of 2026-12-02 quoted there ("Requête d'occlusion GPU", "Fondu réglable", "Non, à activer",
   "Le retirer", "ne gère pas le profil Reach ; le moteur de jeu est toujours en HiDef"); the commented occlusion call of the
-  original RacingGame, `RacingGameOriginal/Core/Graphics/LensFlare.cs:292-296`, in the game repository. This record amends
+  original game's lens flare class, in the consuming project's repository. This record amends
   ADR-0261, whose text is unchanged.
 
 ## Context
 
-- ADR-0261 draws the flare of the original RacingGame without occlusion, as the original does: the occlusion query of the XNA 1
+- ADR-0261 draws the flare of the original game without occlusion, as the original does: the occlusion query of the XNA 1
   version is commented out (`LensFlare.cs:292-295`, a test of the sun texture at the sun position over `ScreenFlareSize / 5`),
   and the original only smooths the intensity toward 0.75 by a tenth of the gap per frame (`LensFlare.cs:296`). A flare then
   shows through the scenery, and a caller that wants it hidden has to set `Intensity` or hide the entity.

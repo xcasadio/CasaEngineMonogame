@@ -69,7 +69,7 @@ The runtime reads `.anim2d` (`Animation2dData.Load`) and has no save method for 
 
 ## Update and render order
 
-> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the free four-vertex quad of the corner track and the semi-transparency modes of the sprites it draws) and a behaviour of the original game (the 50 Hz integer tick of the Alundra port, for the logical clock). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S16.
+> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the free four-vertex quad of the corner track and the semi-transparency modes of the sprites it draws) and a behaviour of the original game (the 50 Hz integer tick of its port, for the logical clock). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S16.
 
 Update, in `AnimatedSpriteComponent.Update`:
 

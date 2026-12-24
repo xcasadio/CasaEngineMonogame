@@ -9,7 +9,7 @@
 
 ## Context
 
-- The sheets of the backdrop layers of the Alundra port are the content of the PSX video memory: the "STP" texels (bit 15 of the
+- The sheets of the backdrop layers of a consuming project are the content of the PSX video memory: the "STP" texels (bit 15 of the
   colour word) are exported at alpha 128, the other drawn texels at alpha 255, the null word at alpha 0. In the original binary a
   primitive of a layer is semi-transparent when the blend mode of the layer is not 0, with the rate `BlendMode - 1`; the GPU then blends
   only the STP texels of that primitive, the others are drawn opaque.

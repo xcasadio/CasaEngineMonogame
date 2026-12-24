@@ -514,6 +514,19 @@ public class Renderer2DComponent : DrawableGameComponent, IScreenLayer
                 break;
             case Shape2dType.Rectangle:
                 var rectangle = collision2d.Shape as ShapeRectangle;
+                if (collision2d.Rotation != 0f)
+                {
+                    Span<Vector2> corners = stackalloc Vector2[4];
+                    Collision2d.GetRectangleCorners(collision2d.LocalPosition.X, collision2d.LocalPosition.Y, rectangle.Width,
+                        rectangle.Height, collision2d.Rotation, corners);
+                    for (var i = 0; i < corners.Length; i++)
+                    {
+                        DrawLine(position + corners[i] * scale, position + corners[(i + 1) % corners.Length] * scale, color, z);
+                    }
+
+                    break;
+                }
+
                 DrawRectangle(position.X + collision2d.LocalPosition.X * scale.X, position.Y + collision2d.LocalPosition.Y * scale.Y, rectangle.Width * scale.X, rectangle.Height * scale.Y, color, z);
                 break;
             case Shape2dType.Circle:

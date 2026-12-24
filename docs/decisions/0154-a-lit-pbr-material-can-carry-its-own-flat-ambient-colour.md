@@ -2,12 +2,12 @@
 
 - **Status**: Proposed
 - **Date**: 2026-11-21
-- **Source**: this chantier: `docs/tasks/render-fidelity-tasks.md`, decision D1 and point P2, task T1 (requested by the RacingGame plan `docs/tasks/rgce-render-fidelity-tasks.md` of the game repository, slices F1 to F3, on the author's answers of 2026-11-21)
+- **Source**: this chantier: `docs/tasks/render-fidelity-tasks.md`, decision D1 and point P2, task T1 (requested by a plan of the consuming project's repository, slices F1 to F3, on the author's answers of 2026-11-21)
 - Renumbered from ADR-0146 on 2026-11-22 when origin/main was merged (its ADR-0146 is another decision)
 
 ## Context
 
-- The original RacingGame gives some materials (terrain, decor) a flat ambient of their own: the ambient colour of the material multiplies the texture of the material and is added to the pixel, whatever the light. `lit-diffuse` has a key `ambient_color` that plays this role (it multiplies the ambient term of the world); `lit-pbr` has no equivalent: its ambient comes only from the world (flat ambient or IBL) and is multiplied by the occlusion of the material.
+- The original game of the consuming project gives some materials (terrain, decor) a flat ambient of their own: the ambient colour of the material multiplies the texture of the material and is added to the pixel, whatever the light. `lit-diffuse` has a key `ambient_color` that plays this role (it multiplies the ambient term of the world); `lit-pbr` has no equivalent: its ambient comes only from the world (flat ambient or IBL) and is multiplied by the occlusion of the material.
 - In `LitPbr.fx` (`ShadePbr`) `linearBaseColor` is the decoded base colour, the base texture and the detail texture already applied (`SamplePbrBaseColor`). The occlusion multiplies only the ambient diffuse and specular parts (`ComputePbrAmbient`). The pixel is the sum of the direct diffuse, the direct specular, the ambient diffuse, the ambient specular and the emissive, then `ApplyShadowTint` applies the tint of the `MultiplyLitColor` mode (ADR-0102) to all of it except the emissive.
 - The uniform name `MaterialAmbientColor` already exists in `LitForward.fx` and `skinEffect.fx`, where it multiplies the ambient term of the world. A `lit-pbr` material on a skinned mesh is drawn by `skinEffect.fx`: writing that name from `LitPbrMaterial.Bind` would change its lighting.
 - The scalar and colour keys of `lit-pbr` added after the first version follow one pattern (ADR-0115, ADR-0117, ADR-0126): a definition key, a name in `ShaderParameterNames`, a property of `LitPbrMaterial` written by `Bind` every bind, a line in `MaterialCompiler.CreateLitPbrMaterial`, a constant of `LitPbr.fx` without a reserved slot, and no shader permutation.

@@ -34,7 +34,7 @@
   and do not change.
 - Drawing: `AnimatedSpriteComponent.DrawComposedAnimation` draws a part with active corners through `DrawPsxQuad` (the sort-key path
   with the PSX mode of the sprite; the zOrder path stays opaque, as for a rectangle). **The rotation and the flips of the part and the
-  `SpriteEffect` of the component are ignored for such a part**: the corners carry the whole geometry. The Alundra project never sets
+  `SpriteEffect` of the component are ignored for such a part**: the corners carry the whole geometry. The consuming project never sets
   that `SpriteEffect`. The bounds (`Animation2dBoundsCalculator`) take the box of the corners.
 - The corner track is not shown in the timeline of the animation editor (the editor does not author it); its undo snapshot keeps it.
 
@@ -42,7 +42,7 @@
 
 - Inert for every existing asset: a file without `corner_keyframes` is unchanged on read and on write, and no draw path changes for a
   part without active corners.
-- The track is the way a producer (the Alundra converter, G2b-3) expresses a deformed entity image; the engine needs no knowledge of
+- The track is the way a producer (a consuming project's converter, G2b-3) expresses a deformed entity image; the engine needs no knowledge of
   the PS1 beyond ADR-0068.
 - A part with corners is drawn at the screen resolution rule of ADR-0068: exact at factor 1, a 1:1 quad equal to the rectangle path at
   any factor, a deformed quad smoother than the PS1 enlarged at factors above 1.

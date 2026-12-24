@@ -11,13 +11,13 @@
 
 ## Résultat
 
-T1.1 à T1.3 ✅. `EditorCameraFactory` (`ApplySettings`, `CreateCameraEntity`, `InitializeWithWorld`) règle `FarPlane = +∞` sur la caméra d'édition et les cinq aperçus ; `MaxDistance` passe à 100 000. Rayons de sélection en espace vue (`RayHelper`, `GizmoRay.FromScreen`), `SkyCubemap.fx` sans division par w, `TryGetFrustumSlabBounds` faux sur un coin non fini. Tests `InfiniteFarPlaneTests`, `EditorCameraFactoryTests`, `GizmoRayTests`. Builds 0 erreur, `CasaEngine.Tests` 4 357 sur 4 357, export de scène RacingGame identique, vérification indépendante à deux angles CONFIRMED.
+T1.1 à T1.3 ✅. `EditorCameraFactory` (`ApplySettings`, `CreateCameraEntity`, `InitializeWithWorld`) règle `FarPlane = +∞` sur la caméra d'édition et les cinq aperçus ; `MaxDistance` passe à 100 000. Rayons de sélection en espace vue (`RayHelper`, `GizmoRay.FromScreen`), `SkyCubemap.fx` sans division par w, `TryGetFrustumSlabBounds` faux sur un coin non fini. Tests `InfiniteFarPlaneTests`, `EditorCameraFactoryTests`, `GizmoRayTests`. Builds 0 erreur, `CasaEngine.Tests` 4 357 sur 4 357, export de scène du projet consommateur identique, vérification indépendante à deux angles CONFIRMED.
 
 ## Décisions
 
 - D1 à D4 : éditeur à distance infinie, `MaxDistance` 100 000, aperçus aussi, fabrique de l'éditeur sans nouvelle propriété de caméra (ADR-0121).
-- P1 à P3, P5 à P7 : `FarPlane = +∞`, culling par plans et par coins, `EditorCameraFactory`, ADR, ciel, rayons en espace vue (ADR-0121). P4 : branche et pointeur RacingGame (sans ADR).
-- E1 à E3, E7, E9, E10 : retour arrière et budget, règles, chaînage sans relecture, précision du ciel, doc, pointeur RacingGame (conduite de chantier, sans ADR).
+- P1 à P3, P5 à P7 : `FarPlane = +∞`, culling par plans et par coins, `EditorCameraFactory`, ADR, ciel, rayons en espace vue (ADR-0121). P4 : branche et pointeur du projet consommateur (sans ADR).
+- E1 à E3, E7, E9, E10 : retour arrière et budget, règles, chaînage sans relecture, précision du ciel, doc, pointeur du projet consommateur (conduite de chantier, sans ADR).
 - E4, E5, E8 : fichiers et tests de T1.1 et T1.2, sélection du runtime plus précise (ADR-0121). E6 : aperçu de modèle sans son lointain de 50 (sans ADR).
 
 ## Restes à faire et points ouverts

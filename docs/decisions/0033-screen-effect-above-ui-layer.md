@@ -7,7 +7,7 @@
 
 ## Context
 
-The chantier originates in the Alundra port (`docs/plan-e13-hud.md` of the parent repository,
+The chantier originates in a consuming project (`docs/plan-e13-hud.md` of the parent repository,
 decision D-E13-11, §6 point 6): in the original PSX game, a warp fade captures the last frame,
 health gauge included, and darkens that whole capture; the port instead draws its health gauge in
 MGUI and its fade through `ScreenEffectComponent`, which submits its full-viewport quad at

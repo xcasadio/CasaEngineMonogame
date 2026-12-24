@@ -6,7 +6,7 @@
 
 ## Context
 
-No project uses CasaEngine outside the demos, the editor, the tests and the Alundra converter
+No project uses CasaEngine outside the demos, the editor, the tests and a consuming project's converter
 (which references no physics type — verified) (source: `docs/engine/collision-2d-3d-architecture.md:12-14`).
 
 ## Decision
@@ -14,7 +14,7 @@ No project uses CasaEngine outside the demos, the editor, the tests and the Alun
 - Posture de compatibilité (project decision, 2026-08): API and serialized-asset backward
   compatibility is not a goal — replace, don't duplicate; every phase removes what it replaces.
   Two invariants only: the repository compiles and demos/tests pass at every phase; regenerable
-  assets (Alundra export) are revalidated by a full export
+  assets (a consuming project's export) are revalidated by a full export
   (source: `docs/engine/collision-2d-3d-architecture.md:14-17`).
 - Forbidden (14): do not keep a legacy dual path — every phase removes what it replaces
   (source: `docs/engine/collision-2d-3d-architecture.md:665`).

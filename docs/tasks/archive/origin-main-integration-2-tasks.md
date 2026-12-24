@@ -4,7 +4,7 @@
 
 - **Sujet** : fusionner `origin/main` (`760734aea`, 197 commits d'ailleurs) dans la ligne locale du moteur, renuméroter deux ADR locales, refuser les dossiers de création écrits avec des segments à point, revérifier moteur, éditeur et jeu, puis pousser `main` du moteur et `remaster` du jeu.
 - **Période** : 2026-11-19 (plan, approbation, exécution, push et clôture le même jour).
-- **Branche** : moteur `chantier/integrate-origin-main-2` (depuis `chantier/entity-asset-remote` `ce3604758`) ; jeu `chantier/rgce-worlds-as-assets`.
+- **Branche** : moteur `chantier/integrate-origin-main-2` (depuis `chantier/entity-asset-remote` `ce3604758`) ; jeu : une branche du projet consommateur.
 - **Fusion** : `main` du moteur avancé `be750e7db` → `f82f213fc` et `remaster` du jeu `6fe9ee8` → `0ee00f1`, poussés le 2026-11-19 (contrôle par `git ls-remote`) ; têtes vérifiées : moteur `4d3f4298f`, jeu `a0462dcd5`.
 - **ADR produites** : aucune propre au plan ; renumérotation des [ADR-0144](../../decisions/0144-a-world-file-can-be-written-from-entities-that-are-not-initialized.md) et [ADR-0145](../../decisions/0145-editor-remote-control-edits-entity-assets.md) (ex-0128 et 0129), acceptées le 2026-11-19.
 - **Documents** : [editor-remote-control.md](../../editor/editor-remote-control.md) (règle de `*.create` et résidus).
@@ -25,7 +25,7 @@ T0.1 à T4.2 faits. ADR locales 0128 et 0129 devenues 0144 et 0145 ; MGUI avanc�
 - Aucune tâche non ✅ après la note de clôture du 2026-11-19 ; ADR-0144 et 0145 acceptées, plan archivé.
 - O4 (contrôle des liens pour les références d'assets et les chemins d'automatisation) : repris par [remote-path-segments-tasks.md](remote-path-segments-tasks.md), terminé le 2026-11-19.
 - Résidus de P7 non corrigés : nom 8.3 ou autre casse, références et noms de catalogue non normalisés.
-- A3 (DEFER) : vingt captures sous `%LOCALAPPDATA%/CasaEngine/RacingGameCasaEngine/Screenshots/`, non supprimées.
+- A3 (DEFER) : vingt captures sous `%LOCALAPPDATA%/CasaEngine/<projet consommateur>/Screenshots/`, non supprimées.
 - Non rejoués par le vérificateur : smokes d'automatisation, cinq des six genres de la parité.
 - Hors périmètre : modifier le comportement d'`origin/main`, les branches matériau, particule et son de l'hôte, l'ADR-0143 ; pousser MGUI ou NvgSharp ; accepter les ADR `Proposed` 0041 et 0042 du jeu ; O5 du plan précédent ; écarts de rendu du jeu connus.
 - Un test d'audio d'`origin/main` (`OpenAlCallbackDeviceLossTests`) échoué une fois sur une mesure de temps, puis passé.

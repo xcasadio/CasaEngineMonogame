@@ -1,3 +1,4 @@
+using CasaEngine.Framework.Animations;
 using Microsoft.Xna.Framework;
 using NumericsVector3 = System.Numerics.Vector3;
 
@@ -8,9 +9,9 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 /// </summary>
 /// <remarks>
 /// The pose comes from <see cref="SceneComponent.WorldMatrixNoScale"/>, which composes the parent rotations, and never from
-/// <see cref="SceneComponent.Position"/>, <see cref="SceneComponent.Orientation"/>, <see cref="SceneComponent.Forward"/> or
-/// <see cref="SceneComponent.Up"/>: <c>Position</c> is where the component is drawn, the scale of its parents included, and sound
-/// ignores that scale (ADR-0432). One matrix gives the position, forward and up.
+/// <see cref="SceneComponent.Position"/>: <c>Position</c> is where the component is drawn, the scale of its parents included, and sound
+/// ignores that scale (ADR-0432). <see cref="SceneComponent.Orientation"/>, <see cref="SceneComponent.Forward"/> and
+/// <see cref="SceneComponent.Up"/> give the rotation of this matrix (ADR-0428). One matrix gives the position, forward and up.
 /// A component placed at entity level has no parent component: it composes with the parent entity only, never with the root of its
 /// own entity, like the gizmo of the editor.
 /// </remarks>
@@ -39,6 +40,17 @@ internal static class AudioScenePose
     {
         var matrix = component.WorldMatrixNoScale;
         return new NumericsVector3(matrix.M41, matrix.M42, matrix.M43);
+    }
+
+    /// <summary>
+    /// World position of the origin of <paramref name="joint"/> in <paramref name="pose"/>, placed by
+    /// <paramref name="meshWorld"/> as the skinned renderer places the mesh: where a sound on a bone plays (ADR-0317,
+    /// ADR-0444). Allocation free.
+    /// </summary>
+    public static NumericsVector3 GetJointWorldPosition(SkeletonPoseModel pose, int joint, Matrix meshWorld)
+    {
+        var world = Vector3.Transform(pose.GetTransform(joint).Translation, meshWorld);
+        return new NumericsVector3(world.X, world.Y, world.Z);
     }
 
     /// <summary>A small box around the pose of the component, so it does not stretch the box of its entity.</summary>

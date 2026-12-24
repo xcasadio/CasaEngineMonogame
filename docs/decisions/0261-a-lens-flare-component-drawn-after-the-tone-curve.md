@@ -5,12 +5,12 @@
 - **Source**: this chantier: `ai-agent/tasks/lens-flare-tasks.md` (decisions D1 to D4, proposal P1, task L1), which takes over
   task T3 of `ai-agent/tasks/render-fidelity-tasks.md`; the author's answers of 2026-11-30 (registration through
   `OnEnable`/`OnDisable`, the component life cycle records cited as Proposed). The flare it reproduces is the one of the
-  original RacingGame, `RacingGameOriginal/Core/Graphics/LensFlare.cs:277-343` and
-  `RacingGameOriginal/Core/Graphics/BaseGame.cs` (`Convert3DPointTo2D`, `IsInFrontOfCamera`), in the game repository.
+  original game of a consuming project: its lens flare class and its base game class
+  (`Convert3DPointTo2D`, `IsInFrontOfCamera`), in that project's repository.
 
 ## Context
 
-- The original RacingGame draws its sun as a lens flare: seven sprites on the line that joins the screen position of the
+- The original game draws its sun as a lens flare: seven sprites on the line that joins the screen position of the
   sun to the centre of the screen, drawn additively over the image, with no occlusion test (the occlusion query of the
   XNA 1 version is commented out, `LensFlare.cs:291-294`). The sun is a direction: its position is the camera position plus
   a fixed offset (`LensFlare.cs:280`).

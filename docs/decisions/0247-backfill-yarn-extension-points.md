@@ -6,7 +6,7 @@
 
 ## Context
 
-The plan gave `YarnDialogueRunner` generic extension points (injectable variable storage, commands by name, functions, markup, reading a line outside a dialogue) requested by the Alundra port, without game-specific code in the engine. All tasks (T0.1, T1.1 to T1.5, T2.1, T2.2) are done; the summary does not state a merge (the triage report indicates a merge into `main` on 2026-09-28, `793d1ee8`). These decisions were taken in the plan and had no record. This record copies them as the plan states them; whether each one still holds in the code was not checked.
+The plan gave `YarnDialogueRunner` generic extension points (injectable variable storage, commands by name, functions, markup, reading a line outside a dialogue) requested by a consuming project, without game-specific code in the engine. All tasks (T0.1, T1.1 to T1.5, T2.1, T2.2) are done; the summary does not state a merge (the triage report indicates a merge into `main` on 2026-09-28, `793d1ee8`). These decisions were taken in the plan and had no record. This record copies them as the plan states them; whether each one still holds in the code was not checked.
 
 ## Decision
 

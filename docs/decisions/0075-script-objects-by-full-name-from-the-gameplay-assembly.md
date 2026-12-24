@@ -25,7 +25,7 @@
 
 ## Consequences
 
-- **Data migration**: the value of `script_class_name`, `player_controller_class`, `mode_class_name` and `view_model_type` changes form, from a simple name to a full name. The RPGDemo data are migrated; a project must rewrite its own files (the converter and the Alundra data in the parent repository do the same). A simple name now fails with a hint naming the full name.
+- **Data migration**: the value of `script_class_name`, `player_controller_class`, `mode_class_name` and `view_model_type` changes form, from a simple name to a full name. The RPGDemo data are migrated; a project must rewrite its own files (the converter and the consuming project's data in the parent repository do the same). A simple name now fails with a hint naming the full name.
 - Two classes with the same simple name in different namespaces are now distinguishable; the same full name in two registered assemblies is reported as ambiguous, with both assemblies cited.
 - A wrong script name is no longer a silent missing entity in game: it stops the load with the file and the hint. In the editor preview it stays a warning.
 - A test that creates a script by name registers its assembly (module initializer) and uses top-level public types; nested test types are moved to the top level.

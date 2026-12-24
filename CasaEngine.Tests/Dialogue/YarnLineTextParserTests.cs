@@ -62,4 +62,42 @@ public sealed class YarnLineTextParserTests
 
         Assert.Equal("Hello Bob.", line.Text);
     }
+
+    [Fact]
+    public void Parse_FromSeveralThreadsAtOnce_GivesEachLineItsOwnResult()
+    {
+        // Lines are parsed by several tests, and games, at once: every thread must get the result of its own line.
+        const int Threads = 8;
+        const int LinesPerThread = 400;
+        int wrong = 0;
+        using var start = new ManualResetEventSlim(false);
+        var workers = new Thread[Threads];
+        for (int t = 0; t < Threads; t++)
+        {
+            int thread = t;
+            workers[t] = new Thread(() =>
+            {
+                start.Wait();
+                for (int i = 0; i < LinesPerThread; i++)
+                {
+                    string word = $"w{thread}x{i}";
+                    DialogueLine line = YarnLineTextParser.Parse($"Speaker{thread}: say [b]{word}[/b] now.");
+                    if (line.Text != $"say {word} now." || line.Speaker != $"Speaker{thread}"
+                        || line.Attributes.Count != 1 || line.Attributes[0].Position != 4 || line.Attributes[0].Length != word.Length)
+                    {
+                        Interlocked.Increment(ref wrong);
+                    }
+                }
+            });
+            workers[t].Start();
+        }
+
+        start.Set();
+        foreach (Thread worker in workers)
+        {
+            worker.Join();
+        }
+
+        Assert.Equal(0, wrong);
+    }
 }

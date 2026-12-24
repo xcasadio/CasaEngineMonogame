@@ -1,6 +1,6 @@
 # Plan agent IA — Écrans liés : les écrans d'un jeu en assets, liés à des view-models
 
-Plan d'exécution du programme décidé avec l'auteur du 2026-09-22 au 2026-09-24, après que le portage Alundra a
+Plan d'exécution du programme décidé avec l'auteur du 2026-09-22 au 2026-09-24, après que le portage d'un projet consommateur a
 montré que ses écrans ne pouvaient pas s'ouvrir dans l'éditeur. Il couvre trois dépôts : MGUI (sous-module),
 le moteur (exécution et éditeur), et le dépôt parent, consommateur, dont les tranches sont dans
 [`docs/plan-bound-screens.md`](../../../docs/plan-bound-screens.md). Décisions : MGUI ADR-0016, moteur
@@ -17,7 +17,7 @@ Chaque écran d'un jeu devient un asset du projet (`.uiscreen` et `.xaml`), ouvr
 données de conception, et enregistrable sans perte dans l'éditeur. Il se lie à un view-model observable. Ses
 images portent leur source dans le balisage : un sprite, ou une animation 2D du moteur jouée par l'horloge de
 l'interface. Le binding de MGUI n'alloue plus rien par mise à jour. L'écran de dialogue du moteur devient
-remplaçable par un asset du projet. Alundra en est le premier consommateur : inventaire, HUD réécrit en XAML,
+remplaçable par un asset du projet. Un projet consommateur en est le premier utilisateur : inventaire, HUD réécrit en XAML,
 boîte de dialogue.
 
 ## Enveloppe du programme
@@ -28,8 +28,8 @@ boîte de dialogue.
 | Phase 2 — T2.1 à T2.3 | MGUI, puis référence dans le moteur | Noms d'image résolus par l'hôte ; images animées ; sample et doc MGUI | Phase 1 |
 | Phase 3 — T3.1 à T3.3 | Moteur (exécution) | Résolution des sprites et des `.anim2d` ; écrans acquis par handle ; champ `design_time_data_file` | Phase 2 |
 | Phase 4 — T4.1 à T4.3 | Moteur (éditeur) | Aller-retour sans perte ; aperçu lié ; choix d'image dans l'inspecteur | Phase 3 (T4.1 n'a pas de prérequis) |
-| Phase 5 — B1 à B3 | Parent | Écrans d'Alundra en assets versionnés ; inventaire et HUD liés et animés | Phases 1 à 4 |
-| Phase 6 — T6.1, puis B4 | Moteur, puis parent | Écran de dialogue remplaçable ; celui d'Alundra en asset | Phase 5 |
+| Phase 5 — B1 à B3 | Parent | Écrans du consommateur en assets versionnés ; inventaire et HUD liés et animés | Phases 1 à 4 |
+| Phase 6 — T6.1, puis B4 | Moteur, puis parent | Écran de dialogue remplaçable ; celui du consommateur en asset | Phase 5 |
 | Phase 7 — T7.1 | Moteur | Documentation et clôture | Tout le reste |
 
 - **Ordre** : les phases dans l'ordre, une tâche à la fois. T4.1 peut être avancée si une autre phase est bloquée.
@@ -89,18 +89,18 @@ boîte de dialogue.
 | D1 | Une `Image` porte sa source dans le XAML sous forme de chaîne : un GUID d'asset, ou un nom d'asset. L'hôte la résout en texture et rectangle source, à travers le fournisseur d'assets de MGUI (2026-09-22). |
 | D2 | L'éditeur conserve les commentaires XML quand il enregistre un écran (2026-09-22). |
 | D3 | Le XAML d'un écran de jeu est un asset du projet CasaEngine (`.uiscreen` et `.xaml`), jamais une ressource embarquée dans la DLL du jeu (2026-09-22). |
-| D4 | Le HUD d'Alundra est réécrit en XAML (2026-09-22). |
+| D4 | Le HUD du consommateur est réécrit en XAML (2026-09-22). |
 | D5 | Les écrans se lient à des view-models observables, par le binding de MGUI, dans ce programme (2026-09-23). |
 | D6 | Les écrans d'interface (HUD, inventaire, dialogues) ne suivent plus le tick logique à 50 Hz ; leurs animations restent proches du timing de l'original (2026-09-23). |
 | D7 | MGUI apprend à lier `Canvas.Left/Top` (2026-09-23). |
 | D8 | Mises à jour de binding par accesseurs typés compilés une fois par (type, chemin), sans réflexion ni boxing ; les view-models ne notifient que ce qui change (2026-09-24). |
 | D9 | L'aperçu de l'éditeur charge un fichier de données de conception déclaré dans le `.uiscreen` (2026-09-23). |
-| D10 | `alundra-project/UI/Screens/` est versionné par une exception en cascade dans `.gitignore` ; le convertisseur y enregistre les écrans au catalogue avec des identifiants stables (2026-09-23). |
+| D10 | Le dossier `UI/Screens/` du projet consommateur est versionné par une exception en cascade dans `.gitignore` ; le convertisseur y enregistre les écrans au catalogue avec des identifiants stables (2026-09-23). |
 | D11 | Le curseur de l'inventaire, les pastilles de magie et la pièce du HUD deviennent des animations d'asset `.anim2d`, résolues à la volée par l'hôte derrière une interface de MGUI, jouées par l'horloge de l'interface (2026-09-24). |
 | D12 | Le moteur permet à un projet de remplacer l'écran de dialogue par défaut par son propre asset, l'écran embarqué restant le repli ; en fin de programme (2026-09-24). |
 | D13 | « Save » enregistre les changements des écrans dans l'éditeur (réponse à O6, 2026-09-24). |
 | D14 | Un balisage de dialogue de remplacement incomplet reste affiché, sans la partie manquante ; seul un échec de chargement replie sur la boîte embarquée (option B, conforme à la conséquence écrite de l'ADR-0038 ; remplace le repli complet de T6.1, 2026-09-24). |
-| D15 | Pas de fichier de conception pour la boîte de dialogue d'Alundra : rien n'y est lié (écart de B4 validé, 2026-09-24). |
+| D15 | Pas de fichier de conception pour la boîte de dialogue du consommateur : rien n'y est lié (écart de B4 validé, 2026-09-24). |
 | D16 | Merges MGUI `develop`, puis moteur `main`, puis parent `main`, après les tâches de la phase 8, sur feu vert explicite de l'auteur (2026-09-24). |
 | D17 | Fermer un écran modifié, ou quitter l'éditeur avec un écran modifié, demande s'il faut enregistrer les changements (2026-09-24). |
 | D18 | Le raccourci Ctrl+S lance le même enregistrement que File > Save (2026-09-24). |
@@ -112,12 +112,12 @@ boîte de dialogue.
 | P1 | Pas de conteneur d'éléments sur un `Canvas` : les 26 cases du HUD et les 24 de l'inventaire sont des emplacements nommés fixes (aucun conteneur MGUI ne pose une collection sur un canevas aujourd'hui). |
 | P2 | `SourceName` reste le seul vocabulaire de source, dans le XAML comme dans les view-models ; `MGImage` s'abonne une seule fois aux événements de ses ressources. |
 | P3 | Le fournisseur gagne des membres avec implémentation par défaut, placés dans `MGUI.Shared` : les implémentations existantes compilent toujours. Une résolution est mise en cache à la racine des ressources ; l'hôte possède les handles et les rend quand le bureau est libéré. |
-| P4 | Une image animée expose aussi un décalage de dessin par frame, pour les animations dont les images ont des pivots différents (le curseur de l'inventaire bouge d'un pixel selon sa phase, `Alundra/Scripts/AlundraInventoryComposer.cs:105-106`). |
+| P4 | Une image animée expose aussi un décalage de dessin par frame, pour les animations dont les images ont des pivots différents (le curseur de l'inventaire bouge d'un pixel selon sa phase, dans le composeur d'inventaire du projet consommateur). |
 | P5 | Trois chemins de mise à jour, et un seul peut allouer ; le chemin est choisi à chaque résolution de la propriété source, puisque le contexte de données est souvent posé après le chargement et peut changer. (a) Cible pilote de l'ADR-0005 : écriture étiquetée typée, sans boxing, qui garde la provenance `LocalBinding`. (b) Autre cible de même type, sans convertisseur ni format : copie typée. (c) Convertisseur, format de chaîne ou conversion de type : l'ancien chemin, qui peut allouer, puisqu'un convertisseur prend et rend des objets et qu'un format construit une chaîne. Les écrans du programme n'utilisent que (a) et (b). |
 | P6 | Un écran est acquis par `AssetContentManager` (un chargeur de `.uiscreen`) et tenu par l'écran ; RPGDemo passe par ce chemin. |
 | P7 | Les données de conception instancient le vrai type de view-model depuis la DLL chargée (`ElementFactory`), remplies par `JsonConvert.PopulateObject`. Un view-model doit donc avoir un constructeur public sans paramètre. |
 | P8 | Le remplacement de l'écran de dialogue se déclare par un champ optionnel des réglages du projet, qui nomme l'asset `.uiscreen` ; les noms d'éléments que l'écran lie forment un contrat documenté. |
-| P9 | L'éditeur corrige son aller-retour (T4.1) avant qu'un écran d'Alundra ne soit ouvert dans l'éditeur. |
+| P9 | L'éditeur corrige son aller-retour (T4.1) avant qu'un écran du consommateur ne soit ouvert dans l'éditeur. |
 
 ## Règles d'exécution pour l'agent
 
@@ -160,7 +160,7 @@ boîte de dialogue.
   jour de binding, de changements de `SourceName` et d'avances d'image animée.
 - Smoke : les écrans de RPGDemo s'affichent comme avant ; dans l'éditeur, un écran s'ouvre, s'affiche avec ses
   images et ses données de conception, et s'enregistre sans rien perdre (diff vide si rien n'a été modifié).
-- Recettes Alundra : dans le plan parent.
+- Recettes du consommateur : dans le plan parent.
 
 ---
 
@@ -405,7 +405,7 @@ boîte de dialogue.
     rend `false` et journalise une seule fois par nom.
   - Le fournisseur est `IDisposable` ; `UIRoot.Dispose` le libère, et `CollectUnreferenced` libère ensuite ce que
     plus personne ne tient.
-  - `CasaEngine.Tests` 1788/1788 (1781 + 7), reproduit ; deux solutions et `Alundra.csproj` sans erreur. Le
+  - `CasaEngine.Tests` 1788/1788 (1781 + 7), reproduit ; deux solutions et le projet C# du consommateur sans erreur. Le
     test de bout en bout construit un `MGDesktop` sans `LoadDefaultResources`, qui exige des icônes de contenu
     absentes du projet de tests.
 
@@ -436,7 +436,7 @@ boîte de dialogue.
     qui ne sont ni sprite ni animation. Test de non-régression, vérifié par mutation (échoue avec l'ancien code).
   - `CasaEngine.Tests` 1797/1797 (1788 + 9) ; frames à k × 200 ms sur plus de 25 cycles ; deux instances
     décalées de 200 ms restent à une frame ; zéro octet sur 1000 `Advance` et sur 1000 `Update` de
-    l'échantillonneur ; deux solutions et `Alundra.csproj` sans erreur.
+    l'échantillonneur ; deux solutions et le projet C# du consommateur sans erreur.
   - Limites acceptées : un même asset atteint par GUID et par nom donne deux compositions (aucun chargement en
     double) ; le fournisseur garde les instances créées jusqu'à sa libération, c'est-à-dire au plus un monde.
 
@@ -468,14 +468,14 @@ boîte de dialogue.
   - Doc : format complet de l'enveloppe dans `docs/editor/ui-screen-editor/screen-authoring-conventions.md`.
   - `CasaEngine.Tests` 1804/1804 (1797 + 7) ; deux solutions sans erreur.
   - RPGDemo lancé par un harnais hors dépôt (`CasaEngine.Launcher/Program.cs`, fichier de l'auteur, est codé
-    en dur sur Alundra) : écran titre puis HUD du monde de jeu affichés par le nouveau chemin, aucune exception ;
+    en dur sur le projet consommateur) : écran titre puis HUD du monde de jeu affichés par le nouveau chemin, aucune exception ;
     l'écran de fin de partie, qui demande de perdre, est couvert par les tests sans affichage.
-  - **Régression introduite, corrigée dans le parent** : `AlundraInventoryScreen.Dispose()` masquait le
+  - **Régression introduite, corrigée dans le parent** : le `Dispose()` de l'écran d'inventaire du consommateur masquait le
     nouveau `Dispose` virtuel de la base (CS0114), si bien qu'une libération par une référence de base aurait
     oublié `font3` et les sprites ; il le redéfinit désormais et appelle la base.
 - **Vérificateur frais de la phase 3 (2026-09-24) : CONFIRMED**, sans constat P0 à P2, sur le moteur
   `276d36a1..9701916b` et le parent `3613920`. Suites et builds reproduits ; RPGDemo (titre puis HUD) et la
-  recette Alundra (0 / 0 / 31, aucun avertissement) rejoués ; zéro octet sur 5000 avances ; aucune double
+  recette du consommateur (0 / 0 / 31, aucun avertissement) rejoués ; zéro octet sur 5000 avances ; aucune double
   libération, `CollectUnreferenced` passant avant `world.Clear` au changement de monde. Remarques reportées :
   - A1 (P3) : le fournisseur garde toutes les instances d'animation créées jusqu'à sa libération, même celles
     que MGUI a libérées ; une image dont la source alterne entre animations en crée une par changement : voir O4 ;
@@ -521,7 +521,7 @@ boîte de dialogue.
     réordonner des enfants ne déplace pas leurs commentaires, et modifier une ressource reconstruit tout le bloc
     `Window.Resources`.
   - `CasaEngine.Tests` 1814/1814 (1804 + 10), reproduit : rejeu octet pour octet de la vraie
-    `InventoryScreen.xaml` d'Alundra (CRLF, attributs sur plusieurs lignes, commentaires), d'un fichier LF, d'un
+    `InventoryScreen.xaml` du consommateur (CRLF, attributs sur plusieurs lignes, commentaires), d'un fichier LF, d'un
     fichier à guillemets simples, d'un fichier avec BOM, et d'un fichier avec `xmlns:dataBinding` ; enregistrement
     après modification chargé par le vrai `XAMLParser`, binding compris ; deux solutions sans erreur.
   - Fait confirmé : MGUI ne connaît pas la syntaxe attachée `Canvas.Left` en XAML (le vrai analyseur la
@@ -560,8 +560,8 @@ boîte de dialogue.
   - MGUI.Tests 3021/3021 ; `CasaEngine.Tests` 1822/1822 (1814 + 8 : 5 sur l'aperçu avec données de conception,
     3 sur le fournisseur) ; deux solutions sans erreur.
   - Le smoke dans l'éditeur n'était pas faisable sur RPGDemo (l'automatisation exige une entité dans le premier
-    monde, que `TitleScreenWorld` n'a pas). **Fait en B2 sur le projet Alundra (2026-09-24)** : `--project
-    alundra-project/AlundraGame.json --open-asset UI/Screens/InventoryScreen.uiscreen --entity-index 0` ouvre
+    monde, que `TitleScreenWorld` n'a pas). **Fait en B2 sur le projet consommateur (2026-09-24)** : `--project
+    <fichier de projet du consommateur> --open-asset UI/Screens/InventoryScreen.uiscreen --entity-index 0` ouvre
     l'écran dans son onglet ; la capture montre les boîtes, les icônes de la pièce, du faucon et de la clé tirées du
     catalogue, les chiffres des données de conception (`x0000`, `00`) et le curseur ; la ligne d'état dit « Loaded
     InventoryScreen.xaml », sans erreur de données de conception ; aucun avertissement dans les diagnostics.
@@ -606,7 +606,7 @@ boîte de dialogue.
     de ses attributs, et le réécrit tel quel tant que la signature n'a pas changé ; la déclaration XML
     d'origine aussi. Deux tests en égalité exacte (écran réel, et guillemets simples avec `&#x0a;`), qui
     échouent si l'on resynthétise toutes les balises. Sonde du vérificateur rejouée sur 8 fichiers réels : seule
-    la balise de l'élément modifié change. Le test lit maintenant une copie de l'inventaire d'Alundra dans
+    la balise de l'élément modifié change. Le test lit maintenant une copie de l'inventaire du consommateur dans
     `CasaEngine.Tests/ScreenEditor/Fixtures/`, et non plus le fichier du dépôt parent : il cassait en B2, qui
     déplace ce fichier, et sur un clone du moteur seul.
   - F2 (P2, introduit, **corrigé**) : le chargeur des données de conception levait sur un `view_model_type` qui
@@ -668,23 +668,23 @@ boîte de dialogue.
 
 ---
 
-## Phase 5 — Consommateur Alundra (dépôt parent)
+## Phase 5 — Projet consommateur (dépôt parent)
 
-### ✅ T5.1 — Écrans d'Alundra
+### ✅ T5.1 — Écrans du consommateur
 
 - Objectif : tranches B1 à B3 du plan parent `docs/plan-bound-screens.md` : écrans en assets versionnés, inventaire
   et HUD liés et animés, recettes en jeu.
 - Validation et commits : dans le dépôt parent.
 - Changement moteur fait pendant B2 (2026-09-24) : `XamlUIScreenBase(AssetContentManager, idOrName)` résout un
   identifiant par le gestionnaire d'assets lui-même (son contexte, le catalogue du projet en jeu) et ne consulte
-  `AssetCatalog` que pour un nom : les tests de la DLL Alundra donnent à leur gestionnaire un catalogue à eux. Même
+  `AssetCatalog` que pour un nom : les tests de la DLL du consommateur donnent à leur gestionnaire un catalogue à eux. Même
   comportement en jeu (`EngineRuntimeContext` résout par `AssetCatalog.Get`). Un test moteur de plus. Manque G8
   consigné : le filtrage à la réduction d'une `Image` n'est pas déclarable en XAML.
 - Pendant B3 (2026-09-24) : O4 corrigé (`afbb3cdc`) ; manque G9 consigné : la translation d'une `RenderTransform`
   ne se lie pas en XAML, le HUD la recopie depuis son view-model.
 - B1 fait ; B2 (parent `79c0099`) et B3 (parent `b9f3133`, moteur `e78e14a9`) CONFIRMED par un vérificateur frais.
   Reste en 🧪 : l'enregistrement d'un écran depuis l'éditeur, qui attend la réponse à O6.
-- **Clos le 2026-09-24** : O6 tranché (D13), enregistrement livré par T4.4 et prouvé sur les écrans d'Alundra par
+- **Clos le 2026-09-24** : O6 tranché (D13), enregistrement livré par T4.4 et prouvé sur les écrans du consommateur par
   B6 (CONFIRMED).
 
 ### ✅ T5.2 — Libérer les bindings d'un écran avec lui
@@ -694,14 +694,14 @@ boîte de dialogue.
   `RemoveDataBindings` (MGUI le recommande avant de retirer un élément, `MGElement.cs:3592-3606`). Les bindings
   restent dans le registre statique de MGUI (`DataBindingManager._Bindings` et `_BindingsByTargetObject`) et
   gardent la fenêtre, ses images et son view-model atteignables. Depuis B2 et B3, l'inventaire (172 chemins) et le
-  HUD (122) d'Alundra sont reconstruits à chaque changement de monde : le registre grossit à chaque changement.
+  HUD (122) du consommateur sont reconstruits à chaque changement de monde : le registre grossit à chaque changement.
   Second défaut, dans MGUI : `DataBindingManager.RemoveBindings(target)` libère les bindings et vide
   `_BindingsByTargetObject`, mais les laisse dans `_Bindings` (`DataBindingManager.cs:70-89`), qui garde donc
   les éléments atteignables même après un `RemoveDataBindings`.
 - Classement : P2 introduit par le programme (B2, B3), non couvert par leurs vérifications. Correction dans le
   périmètre approuvé, avant T6.1.
 - Fichiers : MGUI `MGUI.Core/UI/DataBinding/DataBindingManager.cs` et un test ; moteur
-  `CasaEngine/Framework/UI/XamlUIScreenBase.cs` et un test ; parent : un test par écran d'Alundra ; rapport des
+  `CasaEngine/Framework/UI/XamlUIScreenBase.cs` et un test ; parent : un test par écran du consommateur ; rapport des
   manques (G10).
 - Étapes :
   1. MGUI : `RemoveBindings` retire aussi les bindings de `_Bindings`. Test : après `RemoveBindings`, les bindings
@@ -709,18 +709,18 @@ boîte de dialogue.
   2. Moteur : `XamlUIScreenBase.Dispose` retire les bindings de toute la fenêtre (`RemoveDataBindings(true)`).
      Test : un écran chargé depuis un asset qui lie, une fois libéré, ne laisse aucun binding sur sa fenêtre.
   3. Parent : l'inventaire et le HUD libérés ne laissent aucun binding sur leur fenêtre.
-- Validation : builds ; `MGUI.Tests`, `CasaEngine.Tests`, `Alundra.Tests` ; chaque nouveau test échoue sans la
+- Validation : builds ; `MGUI.Tests`, `CasaEngine.Tests`, tests du consommateur ; chaque nouveau test échoue sans la
   correction. **Vérificateur frais** sur l'ensemble (MGUI, moteur, parent).
 - Commits : MGUI `fix(binding): take removed bindings out of the registry` ; moteur
   `fix(ui): release a screen's bindings when it is disposed` ; parent
-  `test(ui): the Alundra screens leave no binding behind`.
+  `test(ui): the consumer screens leave no binding behind`.
 - Avancement (2026-09-24) :
   - étape 1 : MGUI `0559e6b`, `MGUI.Tests` 3023/3023 ; les deux nouveaux tests échouaient avant la correction
     (« Item found in collection ») ;
   - étape 2 : moteur, `CasaEngine.Tests` 1844/1844 ; le nouveau test échouait avant la correction, après avoir
     constaté le texte lié et les deux bindings ; `CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln`
     sans erreur ; manque G10 consigné comme corrigé ;
-  - étape 3 : parent `a52a022`, `Alundra.Tests` 1084/1084 ; les deux tests échouent sans la ligne du moteur ;
+  - étape 3 : parent `a52a022`, tests du consommateur 1084/1084 ; les deux tests échouent sans la ligne du moteur ;
     recette rejouée (`run-t52`) identique à `run-b3-clock`, hors `inv-389` (écart d'animation du monde entre runs) ;
   - **vérificateur frais (2026-09-24) : CONFIRMED**, sans constat P0 à P2 : défaut reproduit en retirant chaque
     ligne (122 bindings restants pour le HUD, 172 pour l'inventaire) ; suites et builds reproduits ; aucun code de
@@ -728,7 +728,7 @@ boîte de dialogue.
     est libéré au même changement de monde) ; recette rejouée identique au pixel à `run-b3-clock`. Remarques P4,
     reportées :
     - un binding dont la cible n'est pas un élément (un pinceau lié) n'est pas parcouru par `RemoveDataBindings`
-      et reste dans le registre : limite de MGUI antérieure, les écrans d'Alundra n'en ont pas ;
+      et reste dans le registre : limite de MGUI antérieure, les écrans du consommateur n'en ont pas ;
     - `DataBindingRegistryTests` n'est dans aucune collection, comme les autres tests de binding de MGUI : risque
       d'instabilité hérité d'`AddBinding`, deux passes complètes sans échec ;
     - un second `BuildWindow` sur le même écran remplacerait la fenêtre sans libérer les bindings de la première :
@@ -774,14 +774,14 @@ boîte de dialogue.
   - tests : 13 de plus (`DialogueScreenReplacementTests` 10, `DialogueScreenReplacementBindingTests` 1,
     `ProjectSettingsDialogueScreenTests` 2) ; trois mutations (sans libération des bindings, sans contrôle du
     contrat, sans lecture du réglage) font chacune échouer les tests qui les visent ; `CasaEngine.Tests`
-    1857/1857, `Alundra.Tests` 1084/1084, les deux solutions sans erreur ;
+    1857/1857, tests du consommateur 1084/1084, les deux solutions sans erreur ;
   - démo : `UIOverlayDemo` utilise `DialogueScreen` par le constructeur à deux arguments, inchangé ; elle est
     interactive, sans mode automatique, et n'a pas été lancée ; la tranche B4 exerce le remplacement en jeu.
 - **Vérificateur frais (2026-09-24) : CONFIRMED** sur le moteur `6a4aca3a`, sans constat P0 à P2 : les huit
   conditions reproduites, dont un ancien fichier de projet chargé sans le champ, les trois anciens constructeurs
   inchangés, le vrai chargeur d'enveloppes de production, un réglage donné par nom (catalogue global), cinq cas de
   repli (un seul avertissement chacun), une mutation sur la libération des bindings ; `CasaEngine.Tests`
-  1857/1857, les deux solutions, `Alundra.Tests` 1084/1084 ; l'interprétation « contrat rompu = échec » jugée
+  1857/1857, les deux solutions, tests du consommateur 1084/1084 ; l'interprétation « contrat rompu = échec » jugée
   conforme au texte approuvé et bien signalée. Remarques, reportées :
   - P3 : un identifiant qui désigne un asset d'un autre type déjà en cache fait lever `InvalidCastException`
     (`AssetContentManager.Acquire`, cast `(T)cached`) au lieu d'un repli ; comportement déjà présent dans le
@@ -822,7 +822,7 @@ boîte de dialogue.
 
 Réponses de l'auteur aux questions de clôture : D13 à D18 ci-dessus. Plan relu par des vérificateurs de plan frais :
 enveloppe READY, T6.2 READY, T4.4 et B6 READY après une révision (le premier passage avait relevé que « Save »
-réécrit aussi le monde, `AssetInfos.json` et `AlundraGame.json` : B6 encadre donc chaque lancement de l'éditeur par
+réécrit aussi le monde, `AssetInfos.json` et le fichier de projet du consommateur : B6 encadre donc chaque lancement de l'éditeur par
 un manifeste et une restauration). **Approuvé par l'auteur le 2026-09-24, mode AUTO.** T4.5 et T4.6 (D17, D18) sont
 conçues après une reconnaissance, relues avant exécution. Ordre : T6.2, T4.4, T4.5, T4.6, puis B6 (plan parent).
 
@@ -836,7 +836,7 @@ conçues après une reconnaissance, relues avant exécution. Ordre : T6.2, T4.4,
 - Fichiers : `CasaEngine/Framework/Dialogue/UI/DialogueScreen.cs`, `CasaEngine.Tests/Dialogue/DialogueScreenReplacementTests.cs`,
   suppression de `DialogueScreenReplacementBindingTests.cs` (plus de fenêtre rejetée), la doc du dialogue.
 - Validation : cas (a) à (e) et (d') du plan relu, mutation (repli réintroduit) qui les fait échouer, suites et
-  solutions, `Alundra.Tests`. **Vérificateur frais.**
+  solutions, tests du consommateur. **Vérificateur frais.**
 - Commit : `feat(dialogue): keep an incomplete replacement dialogue markup and hide its missing parts`
 - Note d'exécution (2026-09-24, exécutant, relu par la session principale) :
   - `LoadWindow` garde le repli sur échec de chargement (`IsMarkupFailure`) ; une fois chargé, le remplacement est
@@ -852,7 +852,7 @@ conçues après une reconnaissance, relues avant exécution. Ordre : T6.2, T4.4,
     problème) : cinq tests échouent, exactement (a), (b), (c), (d') et (e) ; (d) n'a pas de problème de contrat et
     passe, comme attendu ; code restauré puis suite relancée.
   - `CasaEngine.Tests` 1858/1858 ; `CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln` sans erreur ;
-    `Alundra.Tests` 1089/1089 (dont `AlundraDialogueScreenAssetTests` 5/5). Doc du dialogue réécrite (section du
+    tests du consommateur 1089/1089 (dont les tests de son asset d'écran de dialogue, 5/5). Doc du dialogue réécrite (section du
     remplacement et liste des tests).
 - **Vérificateur frais (2026-09-24) : CONFIRMED** sur le moteur `b6eacfb6`, sans constat P0 à P2 : cinq conditions
   reproduites ; sondes ajoutées puis retirées (tous les problèmes à la fois -> un seul avertissement qui les liste ;
@@ -905,8 +905,8 @@ conçues après une reconnaissance, relues avant exécution. Ordre : T6.2, T4.4,
   enregistrement remarque l'écran, le second enregistrement réécrit l'original à l'octet ; une modification externe
   après un enregistrement recharge ; un fichier en lecture seule donne un message sans exception ; deux panneaux
   modifiés sont écrits, un propre garde sa date) ; mutation de `ShouldReload` reproduite ; `CasaEngine.Tests`
-  1876/1876 (trois passes), deux solutions, `Alundra.Tests` 1089/1089 ; **les neuf lancements de B6 rejoués** (mêmes
-  résultats, aucune alerte, `git status` de `alundra-project` vide). Remarques :
+  1876/1876 (trois passes), deux solutions, tests du consommateur 1089/1089 ; **les neuf lancements de B6 rejoués** (mêmes
+  résultats, aucune alerte, `git status` du projet consommateur vide). Remarques :
   - P3 : le manifeste final de B6 avait été pris juste avant le commit qui change le commentaire de
     `DialogueScreen.xaml` (D14) ; le fichier sur disque est bien la version commitée, et les lancements du
     vérificateur ont porté sur elle. Référence désormais : `scratchpad/v-b6-manifest.sha256` (état à `45de7e4`) ;
@@ -963,7 +963,7 @@ Conception relue READY le 2026-09-24 (vérificateur de plan frais), après recon
   - Mutations : Cancel ignoré sur le chemin des onglets -> exactement les trois tests de ce chemin échouent ; pas
     d'abonnement à `WindowClosing` -> le test de la fenêtre flottante entière échoue ; un enregistrement raté traité
     comme « continuer » -> le test de ce cas échoue.
-  - Sortie automatisée avec un écran modifié (session principale, éditeur réel, projet Alundra protégé par
+  - Sortie automatisée avec un écran modifié (session principale, éditeur réel, projet consommateur protégé par
     `scratchpad/b6_run.py --no-save`, run `t45-exit-modified`) : `WeaponBoxBackground.Opacity` changé, pas
     d'enregistrement, sortie après capture : l'éditeur sort seul (code 0, aucune boîte), le `.xaml` n'est pas écrit,
     rien n'est écrit dans le projet. La ligne « modified screen(s) abandoned » n'est pas observable dans un fichier :
@@ -1001,7 +1001,7 @@ Conception relue READY le 2026-09-24 (vérificateur de plan frais).
   (`modified=1 automation=True`, puis retirée) ; **MonoGame DesktopGL 3.8.5.1 décompilé** : la croix de la fenêtre,
   Alt+F4 et File > Exit passent par `Game.Exit()`, et `Game.Tick` n'arrête rien quand `ExitingEventArgs.Cancel` est
   vrai ; Ctrl+S sur front de touche, inerte dans une zone de texte ; `CasaEngine.Tests` 1888/1888, `MGUI.Tests`
-  3033/3033, `Alundra.Tests` 1089/1089, deux solutions et `MGUI.Samples`. Remarques P4, reportées :
+  3033/3033, tests du consommateur 1089/1089, deux solutions et `MGUI.Samples`. Remarques P4, reportées :
   - « Yes » enregistre l'écran même en mode Play (pas la garde de `SaveCurrentProject`) : choix de conception ;
   - pendant un vol au clic droit, WASDQE ne bouge plus si Ctrl est tenu : effet voulu ;
   - une fenêtre flottante autonome créée par du code applicatif n'est pas suivie par l'hôte, sa fermeture entière
@@ -1062,7 +1062,7 @@ Conception relue READY le 2026-09-24 (vérificateur de plan frais).
   **CONFIRMED**. F1 repris sur le cas d'origine : le tiroir jeté lâche son panneau et son contenu, le nouveau tiroir
   héberge le même contenu et suit le titre, l'hôte reste cohérent (tiroir fermé, panneau toujours masqué, bande
   visible). Vrai lancement (run `vf2-t47-final`, DLL MGUI de l'éditeur identique à celle construite) : « HudScreen * »,
-  projet intact. `MGUI.Tests` 3040/3040, `CasaEngine.Tests` 1888/1888, `Alundra.Tests` 1089/1089, `MGUI.Samples` et
+  projet intact. `MGUI.Tests` 3040/3040, `CasaEngine.Tests` 1888/1888, tests du consommateur 1089/1089, `MGUI.Samples` et
   les deux solutions sans erreur ; mutation du nouveau test reproduite.
   - A3 (P4, reporté avec A2) : une fenêtre flottante dont le groupe n'a aucun panneau actif suit le panneau de repli
     (`Panels[0]`) ; si on retire ce panneau directement du groupe, elle le suit encore, `UpdateTitle` n'étant rappelé
@@ -1091,5 +1091,5 @@ Conception relue READY le 2026-09-24 (vérificateur de plan frais).
 - Un conteneur d'éléments posé sur un `Canvas` (P1).
 - Un générateur de code au build pour les accesseurs de binding (D8 laisse la porte ouverte).
 - Les écrans de l'éditeur lui-même et l'éditeur XAML de MGUI (`MGUI.Editor`).
-- Les défilements d'argent et de PV et les glissements d'ouverture d'Alundra : ils restent calculés par les
+- Les défilements d'argent et de PV et les glissements d'ouverture du consommateur : ils restent calculés par les
   directeurs et arrivent par binding.

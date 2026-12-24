@@ -6,7 +6,7 @@
 
 ## Context
 
-The plan gave the full-viewport screen effect (fade, tint) an `AboveUI` layer drawn after the MGUI interface composition, without changing the default behavior (`BelowUI`), so that the interface darkens with the scene during a fade (a need of the Alundra port). All six tasks are done; the summary does not state a merge (O6 says "merged here"). These decisions were taken in the plan and had no record. This record copies them as the plan states them; whether each one still holds in the code was not checked.
+The plan gave the full-viewport screen effect (fade, tint) an `AboveUI` layer drawn after the MGUI interface composition, without changing the default behavior (`BelowUI`), so that the interface darkens with the scene during a fade (a need of a consuming project). All six tasks are done; the summary does not state a merge (O6 says "merged here"). These decisions were taken in the plan and had no record. This record copies them as the plan states them; whether each one still holds in the code was not checked.
 
 ## Decision
 

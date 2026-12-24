@@ -4,7 +4,7 @@
 - **Date**: 2026-09-27
 - **Source**: this chantier: `docs/tasks/archive/yarn-extension-points-tasks.md` (decisions D1-D4 and the
   technical choices approved with the plan), branch `chantier/yarn-extension-points`. Consumer: the
-  Alundra port (E15, `docs/plan-e15-yarn.md`, tranche E15.a).
+  consuming project (E15, `docs/plan-e15-yarn.md`, tranche E15.a).
 
 ## Context
 
@@ -16,7 +16,7 @@
   line's substitutions were applied with `string.Replace` and any `[...]` markup or `Name:` speaker
   prefix reached `DialogueScreen` unprocessed.
 - A game that uses Yarn Spinner (the Unity integration is the reference: `DialogueRunner.AddCommandHandler`,
-  a replaceable variable storage) needs these as generic points of extension, not as Alundra-specific
+  a replaceable variable storage) needs these as generic points of extension, not as game-specific
   code inside the engine.
 - Yarn Spinner 3.2.1 facts relied on for this decision (checked against the shipped `YarnSpinner.dll` and
   its XML docs): `Dialogue(IVariableStorage)` assigns the storage's `Program` and `SmartVariableEvaluator`;
@@ -67,7 +67,7 @@
 
 ## Consequences
 
-- A game (Alundra first) can back Yarn variables with its own state, dispatch `<<command>>` lines to
+- A game (the consuming project first) can back Yarn variables with its own state, dispatch `<<command>>` lines to
   gameplay code without writing engine code, register custom `{function(...)}` calls, and receive
   structured markup attributes instead of raw bracketed text.
 - Two behaviour changes ship with this decision, both assumed: an unhandled command used to block the
@@ -77,4 +77,4 @@
 - Deferred (P3): a function name that collides with a Yarn Spinner built-in function only fails at
   `Start`, not at `RegisterFunction` time.
 - No dedicated demo: the extension points have no screen of their own; the proof is the test suite plus
-  their real usage by the Alundra port.
+  their real usage by the consuming project.

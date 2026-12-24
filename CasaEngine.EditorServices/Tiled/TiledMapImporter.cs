@@ -772,7 +772,8 @@ public sealed class TiledMapImporter
                     ReadOptionalFloat(objectElement, "x", 0f),
                     ReadOptionalFloat(objectElement, "y", 0f),
                     width,
-                    height);
+                    height,
+                    ReadOptionalFloat(objectElement, "rotation", 0f));
                 acceptedCollision = true;
             }
         }
@@ -834,7 +835,8 @@ public sealed class TiledMapImporter
                     ReadOptionalFloat(objectElement, "x", 0f),
                     ReadOptionalFloat(objectElement, "y", 0f),
                     width,
-                    height);
+                    height,
+                    ReadOptionalFloat(objectElement, "rotation", 0f));
                 acceptedCollision = true;
             }
         }
@@ -1344,7 +1346,13 @@ public sealed class TiledTileAnimationFrame
 public sealed class TiledTileCollision
 {
     public TiledTileCollision(float x, float y, float width, float height)
+        : this(x, y, width, height, 0f)
     {
+    }
+
+    public TiledTileCollision(float x, float y, float width, float height, float rotation)
+    {
+        Rotation = rotation;
         X = x;
         Y = y;
         Width = width;
@@ -1355,6 +1363,9 @@ public sealed class TiledTileCollision
     public float Y { get; }
     public float Width { get; }
     public float Height { get; }
+
+    /// <summary>Degrees, clockwise, around (<see cref="X"/>, <see cref="Y"/>), the top left corner, as Tiled stores it.</summary>
+    public float Rotation { get; }
 }
 
 public sealed class TiledTileLayer

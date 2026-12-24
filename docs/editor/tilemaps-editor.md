@@ -47,7 +47,7 @@ The status line reads "Open a .tileMap asset from the Content Browser." before a
 | Inspector | Two categories, **Tile map** and **Selected Layer** (see "Editable properties"). Without a map: "No TileMap layer selected."; with a map and no selected layer: "Select a layer in Hierarchy.". | `TileMapInspectorPanel.Show` |
 | Toolbox | Empty. | `GameEditor.GetOrCreateTileMapToolboxContent` |
 
-The preview is a 2D view of the map drawn by the panel itself with a sprite batch into an image, not by the engine's tile map component. Layers are drawn in the order of their index, each cell at `x * tile width`, `y * tile height`, using the tile size of the first tileset of the map. The preview applies the horizontal and vertical flip flags of a cell. It plays animated tiles, advancing their frames with the elapsed time. The collision overlay, when ticked, fills and outlines the collision rectangle of every tile that has a collision, on every visible layer: red for a blocking tile, yellow for a tile of type "no contact response".
+The preview is a 2D view of the map drawn by the panel itself with a sprite batch into an image, not by the engine's tile map component. Layers are drawn in the order of their index, each cell at `x * tile width`, `y * tile height`, using the tile size of the first tileset of the map. The preview applies the horizontal and vertical flip flags of a cell. It plays animated tiles, advancing their frames with the elapsed time. The collision overlay, when ticked, fills and outlines the collision rectangle of every tile that has a collision, on every visible layer: red for a blocking tile, yellow for a tile of type "no contact response". A rectangle with a rotation is shown turned, as its body is in the game.
 
 ## Actions
 

@@ -121,7 +121,7 @@ Ce qu'il ne livre pas est dans « Hors périmètre ».
 - `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` : sans erreur.
 - `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : ligne de base de T0.1 plus les nouveaux tests ; aucun nouvel échec.
 - `rg -n "System.Windows.Forms.MessageBox|FormsMessageBox|MessageBoxButtons|MessageBoxIcon|DialogResult" CasaEngine.Editor --glob "*.cs"` : aucun résultat à la fin de T3.3.
-- Smoke manuel de l'auteur (éditeur réel, projet Alundra) : voir la liste de T4.1.
+- Smoke manuel de l'auteur (éditeur réel, projet d'un consommateur) : voir la liste de T4.1.
 
 ---
 

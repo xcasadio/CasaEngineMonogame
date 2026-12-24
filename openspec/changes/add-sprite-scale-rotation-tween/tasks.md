@@ -58,4 +58,4 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 
 - Recette de l'auteur sur le sample et l'éditeur (tâches 3.2 et 4.1 en 🧪 jusque-là).
 - Passage de l'ADR de `Proposed` à `Accepted` après la recette.
-- `openspec archive add-sprite-scale-rotation-tween` après la fusion. Le changement DBZ qui en dépend pourra alors sortir de ⚠️.
+- `openspec archive add-sprite-scale-rotation-tween` après la fusion. Le changement du projet consommateur qui en dépend pourra alors sortir de ⚠️.

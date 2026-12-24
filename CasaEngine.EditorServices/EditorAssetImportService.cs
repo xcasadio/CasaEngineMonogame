@@ -290,7 +290,8 @@ public static class EditorAssetImportService
                 {
                     //The tile runtime picks its own profile from the tile collision type.
                     ProfileName = string.Empty,
-                    LocalPosition = new Vector2(collision.X, collision.Y),
+                    LocalPosition = GetCollisionPosition(collision),
+                    Rotation = collision.Rotation,
                     Shape = new ShapeRectangle(collision.Width, collision.Height),
                 };
             }
@@ -304,6 +305,23 @@ public static class EditorAssetImportService
         }
 
         return tileSetData;
+    }
+
+    // Tiled turns a rectangle around its top left corner, Collision2d around its centre: the position is the one which,
+    // turned around the centre, covers what Tiled shows.
+    private static Vector2 GetCollisionPosition(TiledTileCollision collision)
+    {
+        if (collision.Rotation == 0f)
+        {
+            return new Vector2(collision.X, collision.Y);
+        }
+
+        var (sin, cos) = MathF.SinCos(MathHelper.ToRadians(collision.Rotation));
+        var halfWidth = collision.Width / 2f;
+        var halfHeight = collision.Height / 2f;
+        return new Vector2(
+            collision.X + halfWidth * cos - halfHeight * sin - halfWidth,
+            collision.Y + halfWidth * sin + halfHeight * cos - halfHeight);
     }
 
     private static TileMapData CreateTileMapData(TiledMapImportDocument tiledMap, AssetInfo tileMapAssetInfo, IReadOnlyList<Guid> tileSetAssetIds)
