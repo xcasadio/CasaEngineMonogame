@@ -10,8 +10,14 @@ namespace GizmoTools;
 /// </summary>
 internal readonly struct GizmoDragPlane
 {
-    /// <summary>The smallest angle between the view and the plane: 10 degrees. A pixel moves the object 1 / sin(10 degrees), 5.8 pixels at most.</summary>
+    /// <summary>The smallest angle between the view and the plane: 10 degrees. A small move at the centre of the gizmo is then multiplied by 1 / sin(10 degrees), 5.8, at most.</summary>
     private const float MinViewSine = 0.17364818f;
+
+    /// <summary>
+    /// The smallest angle between the view and the usual plane of an axis, 20 degrees. Closer to the edge, the other direction of the
+    /// plane is nearly over the axis on the screen: a hand slightly beside the axis would send the object the other way.
+    /// </summary>
+    private const float MinAxisViewSine = 0.34202015f;
 
     /// <summary>The smallest angle between the line of a pixel and the plane, 5 degrees: near the horizon and past it, the point stops there.</summary>
     private const float MinPointerSine = 0.08715574f;
@@ -53,7 +59,7 @@ internal readonly struct GizmoDragPlane
             _ => _right,
         };
         float facing = Vector3.Dot(normal, sight);
-        if (MathF.Abs(facing) < MinViewSine && axis is GizmoAxis.X or GizmoAxis.Y or GizmoAxis.Z)
+        if (MathF.Abs(facing) < MinAxisViewSine && axis is GizmoAxis.X or GizmoAxis.Y or GizmoAxis.Z)
         {
             // An axis belongs to many planes: the one that faces the camera the most.
             Vector3 direction = axis == GizmoAxis.X ? _right : axis == GizmoAxis.Y ? _up : _backward;
