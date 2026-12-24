@@ -14,7 +14,7 @@ internal enum SceneCaptureState
     /// <summary>The device lost its image twice: it is not taken again.</summary>
     Lost,
 
-    /// <summary>Drawing its image failed: it is not tried again.</summary>
+    /// <summary>Its image could not be drawn, or its rectangle was out of the depths of the view: it is not tried again.</summary>
     Failed,
 
     /// <summary>Given back: it never has an image again.</summary>
@@ -38,6 +38,9 @@ internal sealed class SceneCapture
 
     /// <summary>True when the image holds linear light, before the tone curve; false when it holds display colours.</summary>
     public bool IsLinear { get; internal set; }
+
+    /// <summary>What the image was first drawn with, null before. An image taken again is drawn with it too.</summary>
+    public SceneCaptureShot? Shot { get; internal set; }
 
     internal RenderTarget2D Target { get; set; }
 

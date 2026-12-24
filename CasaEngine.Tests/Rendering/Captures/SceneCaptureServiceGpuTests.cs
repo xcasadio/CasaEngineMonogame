@@ -269,6 +269,63 @@ public sealed class SceneCaptureServiceGpuTests
     }
 
     [GpuFact]
+    public void AnImageOfTheViewCamera_IsSeenFromTheViewThatDecides_AndKeepsItsEyeWhenItIsTakenAgain()
+    {
+        Run(rig =>
+        {
+            RenderView first = rig.AddView();
+            RenderView active = rig.AddView();
+            active.IsActive = true;
+            active.Camera.SetPositionAndTarget(new Vector3(3f, 9f, 4f), Vector3.Zero);
+            Matrix view = active.Camera.ViewMatrix;
+            SceneCapture capture = rig.RequestOfView(Vector3.Zero);
+            Assert.Null(capture.Shot);
+
+            rig.Render(first, active);
+
+            Assert.Equal(Color.Lime, rig.Center(capture));
+            SceneCaptureShot shot = capture.Shot!.Value;
+            Assert.Equal(view, shot.View);
+            Assert.Equal(new Vector3(3f, 9f, 4f), shot.Eye);
+
+            // The panels that show the image stay where it was first taken.
+            active.Camera.SetPositionAndTarget(new Vector3(0f, 9f, 0.1f), Vector3.Zero);
+            RenderTarget2D lost = capture.Target;
+            rig.Service.ContentLostProbe = target => ReferenceEquals(target, lost);
+            rig.OnView = _ => lost = null;
+            rig.Render(first, active);
+            Assert.Equal(2, rig.Service.TakenCount);
+            Assert.Equal(shot, capture.Shot);
+        });
+    }
+
+    [GpuFact]
+    public void AnAnchorBehindTheEye_GivesNoImage_AndOneWarning()
+    {
+        Run(rig =>
+        {
+            RenderView view = rig.AddView();
+            SceneCapture capture = rig.RequestOfView(new Vector3(0f, 0f, 20f));
+            int targets = rig.Pool.TotalCount;
+            var drawn = new List<RenderView>();
+            rig.OnView = drawn.Add;
+            var log = new MessageLogger();
+            Logs.AddLogger(log);
+
+            rig.Render(view);
+            rig.Render(view);
+            log.Active = false;
+
+            Assert.Equal(SceneCaptureState.Failed, capture.State);
+            Assert.Null(capture.Texture);
+            Assert.Equal(targets, rig.Pool.TotalCount);
+            Assert.Equal([view, view], drawn);
+            string warning = Assert.Single(log.Warnings, message => message.StartsWith("[SceneCapture]", StringComparison.Ordinal));
+            Assert.Contains("'Panels'", warning, StringComparison.Ordinal);
+        });
+    }
+
+    [GpuFact]
     public void AnImageThatFails_IsGivenUpWithOneError_AndTheOthersAndTheViewsAreDrawn()
     {
         Run(rig =>
@@ -435,6 +492,12 @@ public sealed class SceneCaptureServiceGpuTests
         {
             var camera = new SceneCaptureCamera(new Vector3(0f, 10f, 0f), LookDown, Size, Size, 0.1f, 50f);
             return Service.Request(new SceneCaptureDescription(name, World, targets.Length > 0 ? targets : [Ground], in camera, Size, Size, Color.Black));
+        }
+
+        public SceneCapture RequestOfView(Vector3 center)
+        {
+            SceneCaptureCamera camera = SceneCaptureCamera.OfView(center, 4f, 4f);
+            return Service.Request(new SceneCaptureDescription("Panels", World, [Ground], in camera, Size, Size, Color.Black));
         }
 
         public void Render(params RenderView[] views) => Pipeline.Render(views);

@@ -18,7 +18,7 @@ using Xunit;
 namespace CasaEngine.Tests.Rendering.Captures;
 
 /// <summary>
-/// The capture of chosen entities by an orthographic camera (ADR-0413), down to its pixels. The camera looks down from y = 10 on a
+/// The capture of chosen entities by a declared orthographic camera (ADR-0413), down to its pixels. The camera looks down from y = 10 on a
 /// ground of flat quads: one pixel is one unit unless the test says otherwise, x goes right and -z goes to the top of the image.
 /// </summary>
 [Collection(GpuDeviceCollection.Name)]
@@ -355,11 +355,11 @@ public sealed class SceneCapturePassGpuTests
             {
                 if (fails)
                 {
-                    Assert.Throws<InvalidOperationException>(() => rig.Pass.Render(description, rig.View, target, false, null));
+                    Assert.Throws<InvalidOperationException>(() => rig.Render(description, target, false));
                 }
                 else
                 {
-                    rig.Pass.Render(description, rig.View, target, false, null);
+                    rig.Render(description, target, false);
                 }
             }
 
@@ -467,17 +467,23 @@ public sealed class SceneCapturePassGpuTests
         public RenderTarget2D NewTarget(SceneCaptureDescription description, SurfaceFormat format)
             => new(Scene.Device, description.PixelWidth, description.PixelHeight, false, format, DepthFormat.Depth24, 0, RenderTargetUsage.PreserveContents);
 
+        public void Render(SceneCaptureDescription description, RenderTarget2D target, bool linear)
+        {
+            Assert.True(description.Camera.TryCreateShot(default, out SceneCaptureShot shot));
+            Pass.Render(description, in shot, EnvironmentResolver.Resolve(View), target, linear, null);
+        }
+
         public Color[] CaptureColor(SceneCaptureDescription description)
         {
             using RenderTarget2D target = NewTarget(description, SurfaceFormat.Color);
-            Pass.Render(description, View, target, false, null);
+            Render(description, target, false);
             return Scene.Read(target);
         }
 
         public Vector4[] CaptureLinear(SceneCaptureDescription description)
         {
             using RenderTarget2D target = NewTarget(description, SurfaceFormat.HalfVector4);
-            Pass.Render(description, View, target, true, null);
+            Render(description, target, true);
             Scene.Device.SetRenderTarget(null);
             var pixels = new HalfVector4[target.Width * target.Height];
             target.GetData(pixels);

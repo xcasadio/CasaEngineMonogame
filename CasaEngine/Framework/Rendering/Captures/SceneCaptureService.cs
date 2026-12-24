@@ -129,8 +129,24 @@ internal sealed class SceneCaptureService : IDisposable
         bool linear = linearViews && RenderPipeline.ResolveColorPipelineMode(source) == ColorPipelineMode.LinearHdr;
         try
         {
+            // The frame of the view as it is drawn next, not the position of its camera component: what moves the picture of the
+            // view alone moves the image with it.
+            ResolvedEnvironmentSettings environment = EnvironmentResolver.Resolve(source);
+            if (capture.Shot == null)
+            {
+                RenderFrame frame = RenderFrameFactory.From(source.Camera, source.Surface.ViewportRect, in environment);
+                if (!description.Camera.TryCreateShot(in frame, out SceneCaptureShot created))
+                {
+                    capture.State = SceneCaptureState.Failed;
+                    Logs.WriteWarning($"[SceneCapture] The image '{description.Name}' is not taken nor shown: its anchor is not between the near and far planes of the view.");
+                    return;
+                }
+
+                capture.Shot = created;
+            }
+
             capture.Target = AcquireTarget(description.PixelWidth, description.PixelHeight, ref linear);
-            _pass.Render(description, source, capture.Target, linear, ibl);
+            _pass.Render(description, capture.Shot.Value, environment, capture.Target, linear, ibl);
         }
         catch (Exception exception)
         {

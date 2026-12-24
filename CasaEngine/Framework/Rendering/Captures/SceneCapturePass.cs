@@ -7,10 +7,10 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CasaEngine.Framework.Rendering.Captures;
 
 /// <summary>
-/// Draws chosen entities of a world into a render target through an orthographic camera (ADR-0413), before the views. It uses the
+/// Draws chosen entities of a world into a render target (ADR-0413), before the views. It uses the
 /// renderers of the views on queues of their own (<see cref="IIsolatedSubmissions"/>), with the materials and the lights of the
-/// world, and leaves out what depends on the player's view: dynamic shadows, fog, depth warp, sky, ambient occlusion, bloom and
-/// camera occluders. The image is opaque: its alpha is 1 everywhere.
+/// world, and leaves out dynamic shadows, sky, ambient occlusion, bloom and camera occluders. A declared camera leaves out the fog
+/// and the depth warp too; the camera of the view keeps them, since its image stands for what that view shows. The image is opaque: its alpha is 1 everywhere.
 /// </summary>
 internal sealed class SceneCapturePass
 {
@@ -64,22 +64,27 @@ internal sealed class SceneCapturePass
     /// Draws <paramref name="description"/> into <paramref name="target"/>. The state of the device, the render frame of the world
     /// and the pending submissions of the renderers are the same afterwards, even after an exception.
     /// </summary>
-    /// <param name="source">The view whose environment lights the entities.</param>
+    /// <param name="environment">The environment of the source view.</param>
     /// <param name="linear">True for linear light, before the tone curve; false for display colours.</param>
-    public void Render(SceneCaptureDescription description, RenderView source, RenderTarget2D target, bool linear, IblCache ibl)
+    public void Render(
+        SceneCaptureDescription description,
+        in SceneCaptureShot shot,
+        ResolvedEnvironmentSettings environment,
+        RenderTarget2D target,
+        bool linear,
+        IblCache ibl)
     {
-        var environment = EnvironmentResolver.Resolve(source) with
+        environment = environment with { LinearColorActive = linear };
+        if (!description.Camera.UsesView)
         {
-            LinearColorActive = linear,
-            FogMode = FogMode.Off,
-            DepthWarpEnabled = false,
-        };
-        SceneCaptureCamera camera = description.Camera;
-        WorldLightCollector.Collect(description.World, _lighting, in environment, camera.Position);
+            environment = environment with { FogMode = FogMode.Off, DepthWarpEnabled = false };
+        }
+
+        WorldLightCollector.Collect(description.World, _lighting, in environment, shot.Eye);
 
         var viewport = new Rectangle(0, 0, target.Width, target.Height);
         var frame = new RenderFrame(
-            camera.CreateView(), camera.CreateProjection(), camera.Position, viewport, in environment, _lighting) with
+            shot.View, shot.Projection, shot.Eye, viewport, in environment, _lighting) with
         {
             Ibl = ibl,
             // Both say that the background is already there: the renderers draw no sky.
