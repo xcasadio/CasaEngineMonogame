@@ -79,7 +79,10 @@ L'ordre est imposé : 1.1, 1.2, 1.3, puis 2.1.
 
 ## 4. Intégration
 
-- [ ] 🚧 4.1 Valider l'ensemble : les deux builds, la suite par groupes sous le chien de garde (`bash Tools/test-resources/run-test-groups.sh`, aucun autre `testhost` en cours), les tests graphiques en série, `openspec validate --all`, `bash Tools/check-docs.sh --strict`. Faire relire le code par un agent `general-purpose` sur opus, avec la liste des lecteurs, et les documents par `doc-verifier`. Noter les sorties et les verdicts sous la tâche. Commit : `docs(openspec): record the validation of the world pose fix`.
+- [x] ✅ 4.1 Valider l'ensemble : les deux builds, la suite par groupes sous le chien de garde (`bash Tools/test-resources/run-test-groups.sh`, aucun autre `testhost` en cours), les tests graphiques en série, `openspec validate --all`, `bash Tools/check-docs.sh --strict`. Faire relire le code par un agent `general-purpose` sur opus, avec la liste des lecteurs, et les documents par `doc-verifier`. Noter les sorties et les verdicts sous la tâche. Commit : `docs(openspec): record the validation of the world pose fix`.
+  - Fait le 2026-12-24 sur `599a64171` (`integration/child-pose-and-gizmo`) : les deux solutions et `CasaEngine.Tests.csproj` à 0 erreur ; suite complète par groupes sous le chien de garde, graphiques compris, seule sur la machine : 16937 tests, 16937 réussis, 0 échec, 0 ignoré ; pic de 18 objets USER et 17 GDI, aucun arrêt par le chien de garde. Le script sort en 1 pour le seul groupe `Diagnostics`, vide (son dossier ne contient que `ResourceLogTestFramework.cs`, aucun test). `openspec validate --all` 19/19 ; contrôle rapide de documentation (`check_docs_fast.py --strict`, portage de `Tools/check-docs.sh`) sans violation.
+  - Code : relecture indépendante de `599a64171` contre `origin/main` `bbc6a81a9`, sans build ni test : « aucun bloquant : poussable », sous réserve de la suite ci-dessus. Ses mineurs sur cette tâche et sur l'ADR-0432 sont corrigés dans le commit de cette note.
+  - Documents : aucun passage de `doc-verifier` sur les documents de ce changement n'est tracé, et leurs en-têtes `Verified against` ne sont pas repris. La tâche est close à la demande de l'agent orchestrateur avec ce manque.
 
 ## 5. Relecture de 1.3 et 2.1
 
