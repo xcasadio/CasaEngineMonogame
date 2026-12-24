@@ -1246,6 +1246,12 @@ public class Entity : ObjectBase
         }
     }
 
+    /// <summary>
+    /// True while an owner holds the place of this entity in the spatial index of its world (<c>World.HoldSpatialBounds</c>): the world
+    /// does not replace it with <see cref="GetBoundingBox"/>.
+    /// </summary>
+    internal bool AreSpatialBoundsHeld { get; set; }
+
     public void ClearBoundingBoxDirty()
     {
         RootComponent?.ClearBoundingBoxDirtyRecursive();

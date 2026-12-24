@@ -1,4 +1,5 @@
 using CasaEngine.Core.Math;
+using CasaEngine.Core.Math.Geometry;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Particles.Authoring;
@@ -47,6 +48,12 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
     private StepState _current;
     private BoundingBox _previousBounds;
     private BoundingBox _currentBounds;
+    private BoundingBox _previousLocalParticles = BoundingBoxHelper.Create();
+    private BoundingBox _currentLocalParticles = BoundingBoxHelper.Create();
+    private RenderTransformSample _previousLocalParticlesRoot;
+    private RenderTransformSample _currentLocalParticlesRoot;
+    private readonly bool _clockWasInWorld;
+    private bool _placed;
     private bool _released;
 
     public EffectElementRenderState(Scene.World.World world, RenderInterpolationClock clock, VisualEffectRuntime effect, Entity entity, StaticModelEffectDraw draw, ParticleSystemComponent particles,
@@ -59,6 +66,7 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
         _draw = draw;
         _particles = particles;
         _trail = trail;
+        _clockWasInWorld = IsClockInWorld();
         _current = ReadLogic();
         _previous = _current;
         if (trail != null)
@@ -202,8 +210,11 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
                 }
             }
 
-            // Drawn on from between the two steps before, the place it starts from is in the box of both.
-            _previousBounds = _previous.Visible && fromAlpha < 1f ? BoundingBox.CreateMerged(_previousBounds, _currentBounds) : _currentBounds;
+            // Drawn on from between the two steps before, the place it starts from is in the box of both, even when the first one was
+            // hidden. The samples of a trail are drawn where they are.
+            _previousBounds = fromAlpha < 1f && _trail == null ? BoundingBox.CreateMerged(_previousBounds, _currentBounds) : _currentBounds;
+            _previousLocalParticles = _currentLocalParticles;
+            _previousLocalParticlesRoot = _currentLocalParticlesRoot;
             _previous = _current with { Values = drawn };
             if (_particleInstance != null)
             {
@@ -229,17 +240,54 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
         CaptureBounds();
     }
 
-    // The element is drawn on its way from the state before to the state after until the next commit, so its place in the spatial
-    // index is the box of both. A state before that was not shown is drawn nowhere.
+    // The element is drawn on its way from the state before to the state after until the next commit, so it holds the box of both in
+    // the spatial index. A state before that was not shown is drawn nowhere, an element shown at neither does not move.
     private void CaptureBounds()
     {
-        if (Entity == null || Entity.ToBeRemoved || (!_previous.Visible && !_current.Visible) || _world.IsViewEntity(Entity))
+        _placed |= _current.Visible;
+        if (Entity == null || Entity.ToBeRemoved || !_placed)
         {
             return;
         }
 
+        ReadBounds();
+        if (!_previous.Visible && !_current.Visible)
+        {
+            return;
+        }
+
+        BoundingBox drawn = _currentBounds;
+        if (_previous.Visible)
+        {
+            drawn = BoundingBox.CreateMerged(drawn, _previousBounds);
+            if (_previousLocalParticles.Valid() && Entity.RootComponent.LocalTransform.TryGetRenderStates(out RenderTransformSample from, out RenderTransformSample to))
+            {
+                // The particles of the state before are carried by the root to its state after, where the living ones may be less spread.
+                Matrix toRoot = Matrix.Invert(_previousLocalParticlesRoot.ToMatrix());
+                drawn = BoundingBox.CreateMerged(drawn, _previousLocalParticles.Transform(toRoot * from.ToMatrix()));
+                drawn = BoundingBox.CreateMerged(drawn, _previousLocalParticles.Transform(toRoot * to.ToMatrix()));
+            }
+        }
+
+        _world.HoldSpatialBounds(Entity, drawn);
+    }
+
+    private void ReadBounds()
+    {
         _currentBounds = Entity.GetBoundingBox();
-        _world.SetSpatialBounds(Entity, _previous.Visible ? BoundingBox.CreateMerged(_previousBounds, _currentBounds) : _currentBounds);
+        if (_particleInstance != null && ReferenceEquals(_particles.RuntimeInstance, _particleInstance))
+        {
+            _currentLocalParticles = _particleInstance.GetLocalSpaceBounds();
+            _currentLocalParticlesRoot = Entity.RootComponent.LocalTransform.LogicSample;
+        }
+    }
+
+    /// <summary>The element was placed without interpolation: it is not drawn on from where it waited before.</summary>
+    public void ResetBounds()
+    {
+        _placed = true;
+        ReadBounds();
+        _previousBounds = _currentBounds;
     }
 
     /// <summary>The logic of the element ended: it is hidden in its logic state and waits for the commits that draw its last step.</summary>
@@ -255,6 +303,9 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
         EndCommitCount = Clock.CommitCount;
         ClockWasInWorldAtEnd = IsClockInWorld();
     }
+
+    /// <summary>True once the world released the clock of the element, which it had when the element was built: nothing draws it between two steps any more.</summary>
+    public bool IsClockReleased => _clockWasInWorld && !IsClockInWorld();
 
     /// <summary>
     /// True once the last step of the element was drawn: two commits after the end of its logic (the first one draws the step

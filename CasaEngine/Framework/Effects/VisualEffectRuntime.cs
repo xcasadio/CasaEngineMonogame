@@ -797,8 +797,9 @@ public sealed class VisualEffectRuntime
             state.TrailComponent.EffectRenderState = render;
         }
 
-        clock.Attach(render);
+        // The root first: at a commit the element reads the two states its root is drawn between.
         state.Root.AttachRenderInterpolation(clock);
+        clock.Attach(render);
         RenderClockElementCount++;
     }
 
@@ -860,9 +861,6 @@ public sealed class VisualEffectRuntime
         var entity = new Entity { Name = $"Effect '{_label}' element {state.Index}", RootComponent = root };
         entity.IsEnabled = false;
         entity.IsVisible = false;
-
-        // An element moves: its place in the spatial index follows it, even for a mesh, which is a static decoration by default.
-        entity.ApplyExplicitPolicies(EntityPolicySet.DynamicDefault);
         state.Entity = entity;
         try
         {
@@ -1366,8 +1364,9 @@ public sealed class VisualEffectRuntime
             UpdateElement(state, time);
 
             // The effects advance after the entity loop of the world, which is when it moves its entities in the spatial index. An element
-            // drawn on a render clock takes its bounds at the commit instead (EffectElementRenderState).
-            if (state.Phase == ElementPhase.Active && state.Entity != null && state.Render == null)
+            // drawn on a render clock holds the bounds taken at the commit instead (EffectElementRenderState), until the world releases
+            // the clock: it is drawn at its logic state from then on.
+            if (state.Phase == ElementPhase.Active && state.Entity != null && state.Render is null or { IsClockReleased: true })
             {
                 _world.RefreshSpatialBounds(state.Entity);
             }
@@ -1485,6 +1484,7 @@ public sealed class VisualEffectRuntime
         {
             // Drawn from its first step, without gliding from where the element waited before it (ADR-0378).
             state.Root.ResetInterpolation();
+            state.Render.ResetBounds();
         }
     }
 

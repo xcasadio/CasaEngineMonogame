@@ -1,13 +1,17 @@
+using System.Reflection;
+using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Authoring;
+using CasaEngine.Framework.Particles.Rendering;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Rendering.Shadows;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.Interpolation;
+using CasaEngine.Framework.Scene.World;
 using Microsoft.Xna.Framework;
 using Xunit;
 
@@ -292,6 +296,38 @@ public sealed partial class VisualEffectRuntimeTests
         }
     }
 
+    // A mirror, or no size on an axis, of the parent places the child elsewhere: the element is found there.
+    [Theory]
+    [InlineData(-2f, 3f, 1f, false)]
+    [InlineData(-2f, 3f, 1f, true)]
+    [InlineData(0f, 1f, 1f, false)]
+    [InlineData(0f, 0f, 0f, false)]
+    public void AMeshUnderAMirroredOrFlatParent_IsFoundWhereTheChildIs(float x, float y, float z, bool gameDriven)
+    {
+        var fixture = new Fixture();
+        var parentRoot = new TransformComponent { LocalPosition = Far, LocalScale = new Vector3(x, y, z) };
+        var parent = new Entity { Name = "Parent", RootComponent = parentRoot };
+        parent.AddChild(new Entity { Name = "Child", RootComponent = new TransformComponent { LocalPosition = new Vector3(10f, 20f, 30f) } });
+        fixture.World.AddRuntimeEntityImmediate(parent);
+        CutsceneDirector director = gameDriven ? fixture.Director() : fixture.World.RuntimeSystems.CutsceneDirector;
+        VisualEffectMeshElement mesh = QuadAt(fixture, Vector3.Zero);
+        mesh.Anchor = new EffectAnchorData { Target = "Parent", ChildPath = "Child", Follow = true };
+        Assert.True(director.PlayEffect(Effect(10.0, mesh)) > 0, director.LastEffectFailure);
+        Entity entity = Assert.Single(fixture.Elements());
+        for (int step = 0; step < 3; step++)
+        {
+            Vector3 child = parentRoot.LocalPosition + new Vector3(10f * x, 20f * y, 30f * z);
+            AssertNear(child, entity.RootComponent!.WorldMatrixWithScale.Translation, 1e-3f);
+            Assert.True(IsFoundAt(fixture.World, entity, child), $"step {step}");
+            parentRoot.LocalPosition += new Vector3(0f, 0f, 200f);
+            fixture.World.Update(1f / Rate);
+            if (gameDriven)
+            {
+                director.Step();
+            }
+        }
+    }
+
     // Turned and moved parents without a scale: the element has the place a sound has, to the bit.
     [Fact]
     public void WithoutAScaledParent_TheElementHasThePlaceOfTheSound_ToTheBit()
@@ -501,5 +537,419 @@ public sealed class VisualEffectCullingRenderClockTests
                 Assert.Contains(entity, found);
             }
         }
+    }
+
+    // ---- The world updated at each picture ---------------------------------------------------------------------
+
+    // The frame loop of a game: sixty pictures a second, a world update at each one, a step and its commit at every fourth one.
+    [Theory]
+    [InlineData("mesh")]
+    [InlineData("particles")]
+    [InlineData("trail")]
+    public void AnElementIsFound_WhereItIsDrawn_WhenTheWorldIsUpdatedAtEachPicture(string kind)
+    {
+        var moving = new MovingScene(kind);
+        int points = 0;
+        for (int picture = 0; picture < 48; picture++)
+        {
+            moving.World.Update(1f / 60f);
+            moving.Clock.Advance(StepSeconds / 4d);
+            if (picture % 4 == 0)
+            {
+                moving.Step(advance: 0d);
+            }
+
+            points += moving.AssertFoundWhereDrawn($"picture {picture}");
+        }
+
+        Assert.True(points >= 40, $"{points} points drawn");
+    }
+
+    // ---- A commit before the drawing reached the step before ----------------------------------------------------
+
+    [Theory]
+    [InlineData("mesh", 0, false)]
+    [InlineData("mesh", 0, true)]
+    [InlineData("mesh", 4, false)]
+    [InlineData("particles", 0, false)]
+    [InlineData("particles", 4, false)]
+    [InlineData("trail", 0, false)]
+    public void AfterACommitAheadOfTheDrawing_AnElementIsFound_FromThePlaceItIsDrawnOnFrom(string kind, int hiddenSteps, bool shrinks)
+    {
+        var tracks = new List<VisualEffectPropertyTrack>();
+        if (hiddenSteps > 0)
+        {
+            tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Visible,
+                VisualEffectRenderClockBaselineTests.BaselineFixture.Boolean((0.0, false), (hiddenSteps * StepSeconds, true))));
+        }
+
+        if (shrinks)
+        {
+            tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Scale,
+                VisualEffectRenderClockBaselineTests.BaselineFixture.Number(EffectTrackInterpolation.Step, (0.0, 200f), (4 * StepSeconds, 1f))));
+        }
+
+        var moving = new MovingScene(kind, tracks);
+        for (int step = 1; step <= 4; step++)
+        {
+            moving.Step(StepSeconds);
+        }
+
+        int points = 0;
+        for (int early = 0; early < 3; early++)
+        {
+            // Half of the interval was drawn: the element goes on from half way.
+            moving.Step(moving.Clock.IntervalSeconds / 2d);
+            Assert.Equal(0f, moving.Clock.Alpha);
+            points += moving.AssertFoundWhereDrawn($"commit {early}");
+        }
+
+        Assert.True(points > 0);
+    }
+
+    [Fact]
+    public void ABornElement_IsNotStretchedFromWhereItWaited()
+    {
+        var moving = new MovingScene("mesh", start: 2);
+        for (int step = 1; step <= 5; step++)
+        {
+            moving.Step(step == 1 ? StepSeconds : moving.Clock.IntervalSeconds / 2d);
+            if (step == 1)
+            {
+                continue;
+            }
+
+            Assert.False(moving.IsFound(Vector3.Zero), $"step {step}");
+            Assert.False(moving.IsFound(new Vector3(250f, 0f, 30f)), $"step {step}");
+        }
+
+        Assert.True(moving.AssertFoundWhereDrawn("the last step") > 0);
+    }
+
+    // ---- Particles less spread at the next step ----------------------------------------------------------------
+
+    // A wide shell of particles is born, then dies, while the element advances: those of the step before are carried to the place of the step after.
+    [Theory]
+    [InlineData(ParticleSimulationSpace.Local, null)]
+    [InlineData(ParticleSimulationSpace.Local, 0)]
+    [InlineData(ParticleSimulationSpace.Local, 1)]
+    [InlineData(ParticleSimulationSpace.World, null)]
+    [InlineData(ParticleSimulationSpace.World, 0)]
+    [InlineData(ParticleSimulationSpace.World, 1)]
+    public void WideParticlesBornAndDead_AreFoundWhereTheyAreDrawn(ParticleSimulationSpace space, int? earlyAfter)
+    {
+        var moving = new MovingScene("shell", space: space);
+        float outside = 0f;
+        int most = 0;
+        int least = int.MaxValue;
+        for (int step = 1; step <= 12; step++)
+        {
+            // Pictures at each quarter of the interval; the next step comes at its end, or at its half after one step in two.
+            moving.Step(moving.Clock.IntervalSeconds / 4d);
+            int parts = step % 2 == earlyAfter ? 2 : 4;
+            for (int part = 0; part < parts; part++)
+            {
+                moving.Clock.Advance(part == 0 ? 0d : moving.Clock.IntervalSeconds / 4d);
+                List<Vector3> points = moving.DrawnPoints();
+                if (step > 2)
+                {
+                    most = Math.Max(most, points.Count);
+                    least = Math.Min(least, points.Count);
+                }
+
+                foreach (Vector3 point in points)
+                {
+                    outside = Math.Max(outside, moving.DistanceOutside(point));
+                }
+            }
+        }
+
+        Assert.True(most > 60 && least < 30, $"the shell never died: from {most} to {least} particles");
+        Assert.True(outside < 0.01f, $"a particle is drawn {outside} m out of the box of its element");
+    }
+
+    // ---- What is not moved -------------------------------------------------------------------------------------
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AnElementInTheFrameOfTheCamera_IsNeverPutInTheIndex(bool onAClock)
+    {
+        var scene = new VisualEffectRenderClockTests.TrackedScene(attachBody: false, directorHasClock: onAClock);
+        MovesRecorder index = MovesRecorder.Install(scene.Fixture.World);
+        VisualEffectMeshElement mesh = scene.Mesh(0, null, new EffectAnchorData { Camera = new EffectCameraAnchorData { Distance = 4f } });
+        var track = new EffectTrack(EffectTrackKind.Vector3, EffectTrackInterpolation.Linear);
+        track.AddVectorKey(0.0, Vector3.Zero);
+        track.AddVectorKey(10 * StepSeconds, new Vector3(10f, 0f, 0f));
+        mesh.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Position, track));
+        Entity entity = scene.PlayOne(mesh);
+        for (int step = 0; step < 4; step++)
+        {
+            scene.Frame();
+        }
+
+        Assert.Equal(0, index.CountOf(entity));
+        var found = new List<Entity>();
+        scene.Fixture.World.QueryEntities(new BoundingBox(new Vector3(-1000f), new Vector3(1000f)), found);
+        Assert.DoesNotContain(entity, found);
+    }
+
+    [Fact]
+    public void AStillElement_IsMovedInTheIndexOnce()
+    {
+        var scene = new VisualEffectRenderClockTests.TrackedScene(attachBody: false);
+        MovesRecorder index = MovesRecorder.Install(scene.Fixture.World);
+        Entity entity = scene.PlayOne(scene.Mesh(0, null, new EffectAnchorData { Position = new Vector3(500f, 0f, 0f) }));
+        for (int step = 0; step < 4; step++)
+        {
+            scene.Frame();
+        }
+
+        Assert.Equal(1, index.CountOf(entity));
+    }
+
+    [Theory]
+    [InlineData("mesh")]
+    [InlineData("particles")]
+    public void AnElementHiddenAtBothSteps_IsNotMoved_AndIsFoundWhenItComesBack(string kind)
+    {
+        // Hidden at the steps 3, 4 and 5.
+        var moving = new MovingScene(kind,
+        [
+            new VisualEffectPropertyTrack(VisualEffectProperty.Visible,
+                VisualEffectRenderClockBaselineTests.BaselineFixture.Boolean((0.0, true), (3 * StepSeconds, false), (6 * StepSeconds, true))),
+        ]);
+        int before = 0;
+        for (int step = 1; step <= 8; step++)
+        {
+            moving.Step(StepSeconds);
+            moving.World.Update(1f / 60f);
+            if (step is 4 or 5)
+            {
+                Assert.Equal(before, moving.Index.CountOf(moving.Entity));
+            }
+
+            before = moving.Index.CountOf(moving.Entity);
+            moving.AssertFoundWhereDrawn($"step {step}");
+        }
+
+        moving.Clock.Advance(StepSeconds);
+        Assert.True(moving.AssertFoundWhereDrawn("the last step") > 0);
+    }
+
+    // Without its clock, an element is drawn at its logic state: it no longer holds the box of two steps.
+    [Theory]
+    [InlineData("mesh")]
+    [InlineData("particles")]
+    [InlineData("trail")]
+    public void WhenTheWorldReleasesTheClock_TheElementIsFoundAtItsLogicState(string kind)
+    {
+        var moving = new MovingScene(kind);
+        for (int step = 1; step <= 4; step++)
+        {
+            moving.Step(StepSeconds);
+        }
+
+        moving.World.RuntimeSystems.ReleaseRenderInterpolationClock(moving.Clock);
+        for (int step = 5; step <= 8; step++)
+        {
+            moving.World.Update(1f / 60f);
+            moving.MoveRunner();
+            moving.Scene.Director.Step();
+            List<Vector3> points = moving.ReadPoints();
+            Assert.NotEmpty(points);
+            Assert.All(points, point => Assert.True(moving.IsFound(point), $"not found at {point}, step {step}"));
+        }
+    }
+
+    // An element that follows a runner, 30 m further along Z at each step, on the clock of the runner.
+    private sealed class MovingScene
+    {
+        private static readonly RenderFrame Frame = new(Matrix.CreateLookAt(new Vector3(0f, 0f, 10f), Vector3.Zero, Vector3.Up),
+            Matrix.CreatePerspectiveFieldOfView(1f, 1f, 0.1f, 1000f), new Vector3(0f, 0f, 10f), new Rectangle(0, 0, 64, 64));
+
+        private readonly Entity _runner;
+        private int _step;
+
+        public MovingScene(string kind, IEnumerable<VisualEffectPropertyTrack>? tracks = null, int start = 0,
+            ParticleSimulationSpace space = ParticleSimulationSpace.Local)
+        {
+            Scene = new VisualEffectRenderClockTests.TrackedScene(attachBody: false);
+
+            // The skinned body of the scene asks the views of the game to be drawn again at each update, and this game has none.
+            Scene.Body.Owner!.ApplyExplicitPolicies(EntityPolicySet.StaticDecoration);
+            Index = MovesRecorder.Install(World);
+            _runner = new Entity { Name = "Runner", RootComponent = new TransformComponent { LocalPosition = new Vector3(500f, 0f, 0f) } };
+            World.AddRuntimeEntityImmediate(_runner);
+            _runner.RootComponent!.AttachRenderInterpolation(Clock);
+            var anchor = new EffectAnchorData { Target = "Runner", Follow = true };
+            VisualEffectElement element = kind switch
+            {
+                "mesh" => Scene.Mesh(start, null, anchor),
+                "particles" => Scene.Particles(anchor, space),
+                "shell" => Shell(anchor, space),
+                _ => new VisualEffectTrailElement { Anchor = anchor, Tip = Vector3.Up, SegmentLifetimeSeconds = 0.1f, MaxSamples = 16 },
+            };
+            element.Tracks.AddRange(tracks ?? []);
+            Entity = Scene.PlayOne(element);
+            Clock.Commit();
+        }
+
+        public VisualEffectRenderClockTests.TrackedScene Scene { get; }
+
+        public MovesRecorder Index { get; }
+
+        public Entity Entity { get; }
+
+        public Framework.Scene.World.World World => Scene.Fixture.World;
+
+        public RenderInterpolationClock Clock => Scene.Clock;
+
+        public void MoveRunner() => _runner.RootComponent!.LocalPosition = new Vector3(500f, 0f, 30f * ++_step);
+
+        public void Step(double advance)
+        {
+            MoveRunner();
+            Scene.Frame(advance);
+        }
+
+        public bool IsFound(Vector3 point)
+        {
+            var found = new List<Entity>();
+            World.QueryEntities(new BoundingBox(point - new Vector3(0.05f), point + new Vector3(0.05f)), found);
+            return found.Contains(Entity);
+        }
+
+        /// <summary>How far a point is from the last box the element was given in the index.</summary>
+        public float DistanceOutside(Vector3 point)
+        {
+            BoundingBox box = Index.LastOf(Entity);
+            return Vector3.Distance(point, Vector3.Clamp(point, box.Min, box.Max));
+        }
+
+        /// <summary>Checks every point the element is drawn at, by its box and by a narrow view on it, and gives their number.</summary>
+        public int AssertFoundWhereDrawn(string when)
+        {
+            List<Vector3> points = DrawnPoints();
+            foreach (Vector3 point in points)
+            {
+                Assert.True(IsFound(point), $"{when}: drawn at {point}, {DistanceOutside(point)} m out of its box");
+                var frustum = new BoundingFrustum(Matrix.CreateLookAt(point - new Vector3(10f, 0f, 0f), point, Vector3.Up)
+                    * Matrix.CreatePerspectiveFieldOfView(0.1f, 1f, 0.1f, 100f));
+                var seen = new List<Entity>();
+                World.SpatialServices.WorldIndex.Query(frustum, seen);
+                Assert.True(seen.Contains(Entity), $"{when}: culled from a view centred on {point}, where it is drawn");
+            }
+
+            return points.Count;
+        }
+
+        /// <summary>The points of the picture at the time of the clock: none when the element is hidden.</summary>
+        public List<Vector3> DrawnPoints()
+        {
+            List<Vector3> points = [];
+            Scene.Drawn(() => points = ReadPoints());
+            return points;
+        }
+
+        public List<Vector3> ReadPoints()
+        {
+            var points = new List<Vector3>();
+            switch (Entity.RootComponent)
+            {
+                case ParticleSystemComponent particles when particles.EffectRenderState.IsDrawnVisible:
+                    particles.ExtractPackets(in Frame);
+                    foreach (ParticleRenderPacket packet in particles.RenderPackets)
+                    {
+                        points.Add(packet.Position);
+                    }
+
+                    break;
+                case EffectTrailComponent trail when trail.EffectRenderState.IsDrawnVisible:
+                    if (!trail.EffectRenderState.TryGetDrawnTrail(out EffectTrailDrawnState drawn))
+                    {
+                        drawn = trail.ReadLogic();
+                    }
+
+                    EffectTrailView view = trail.Samples.Readable(drawn.View);
+                    int segments = trail.Samples.CountLivingSegments(view, drawn.Time);
+                    for (int age = 0; segments > 0 && age <= segments; age++)
+                    {
+                        trail.Samples.Get(view, age, out Vector3 basePosition, out Vector3 tipPosition, out _);
+                        points.Add(basePosition);
+                        points.Add(tipPosition);
+                    }
+
+                    break;
+                case StaticModelComponent mesh when mesh.EffectDraw.IsDrawn:
+                    points.Add(mesh.WorldMatrixWithScale.Translation);
+                    points.Add(Vector3.Transform(new Vector3(0f, 0f, -0.45f), mesh.WorldMatrixWithScale));
+                    break;
+            }
+
+            return points;
+        }
+
+        // Sixty-four particles on a sphere of forty metres from the fourth step on and for some steps, and a small cloud that lasts.
+        private VisualEffectParticlesElement Shell(EffectAnchorData anchor, ParticleSimulationSpace space)
+        {
+            VisualEffectParticlesElement element = Scene.Particles(anchor, space);
+            var asset = new ParticleEffectAsset();
+            ParticleEmitterDefinition cloud = VisualEffectRenderClockBaselineTests.BaselineFixture.Emitter();
+            cloud.Simulation.SimulationSpace = space;
+            ParticleEmitterDefinition shell = VisualEffectRenderClockBaselineTests.BaselineFixture.Emitter();
+            shell.Simulation.SimulationSpace = space;
+            shell.Simulation.GravityScale = 0f;
+            shell.Emission.RateOverTime = 0f;
+            shell.Emission.Bursts.Add(new ParticleBurst { Time = 4f / 15f, CountMax = 64, CountMin = 64 });
+            shell.Shape.Radius = 40f;
+            shell.Shape.EmitFromShell = true;
+            shell.Initial.Speed = FloatRange.Constant(0f);
+            shell.Initial.Lifetime = FloatRange.Constant(5.5f / 15f);
+            asset.Emitters.Add(shell);
+            asset.Emitters.Add(cloud);
+            element.ParticleAssetId = Scene.Fixture.Add(asset, "shell");
+            return element;
+        }
+    }
+
+    // The index of a world, with the moves it was asked.
+    private sealed class MovesRecorder(IWorldSpatialIndex3D index) : IWorldSpatialIndex3D
+    {
+        private readonly List<(Entity Entity, BoundingBox Bounds)> _moves = [];
+
+        public static MovesRecorder Install(Framework.Scene.World.World world)
+        {
+            WorldSpatialServices services = world.SpatialServices;
+            var recorder = new MovesRecorder(services.WorldIndex);
+            typeof(Framework.Scene.World.World)
+                .GetField($"<{nameof(Framework.Scene.World.World.SpatialServices)}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(world, new WorldSpatialServices(recorder, services.SteeringIndex, services.NeighborhoodService));
+            return recorder;
+        }
+
+        public int CountOf(Entity entity) => _moves.Count(move => ReferenceEquals(move.Entity, entity));
+
+        public BoundingBox LastOf(Entity entity) => _moves.LastOrDefault(move => ReferenceEquals(move.Entity, entity)).Bounds;
+
+        public void Clear() => index.Clear();
+
+        public void Add(Entity entity, BoundingBox bounds) => index.Add(entity, bounds);
+
+        public bool Remove(Entity entity) => index.Remove(entity);
+
+        public bool Move(Entity entity, BoundingBox newBounds)
+        {
+            _moves.Add((entity, newBounds));
+            return index.Move(entity, newBounds);
+        }
+
+        public void ApplyPendingMoves() => index.ApplyPendingMoves();
+
+        public void Query(BoundingFrustum frustum, List<Entity> results, Func<Entity, bool>? filter = null) => index.Query(frustum, results, filter);
+
+        public void Query(BoundingBox bounds, List<Entity> results, Func<Entity, bool>? filter = null) => index.Query(bounds, results, filter);
+
+        public void DebugDraw(Line3dRendererComponent line3dRendererComponent) => index.DebugDraw(line3dRendererComponent);
     }
 }

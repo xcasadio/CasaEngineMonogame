@@ -464,18 +464,33 @@ public sealed class World : ObjectBase
     /// <summary>
     /// Moves an entity in the spatial index now, when its bounds changed, for an owner that moves it after the entity loop of the
     /// update (the elements of a visual effect, ADR-0351 P8): the next picture finds it where it is, not where it was one update
-    /// before. Does nothing for an entity posed in the frame of a view. Allocates nothing.
+    /// before. Ends a hold (<see cref="HoldSpatialBounds"/>). Does nothing for an entity posed in the frame of a view. Allocates nothing.
     /// </summary>
     internal void RefreshSpatialBounds(Entity entity)
     {
-        if (!IsViewEntity(entity) && IsBoundingBoxDirty(entity))
+        if (!IsViewEntity(entity) && (entity.AreSpatialBoundsHeld || IsBoundingBoxDirty(entity)))
         {
+            entity.AreSpatialBoundsHeld = false;
             SetSpatialBounds(entity, entity.GetBoundingBox());
         }
     }
 
-    /// <summary>As <see cref="RefreshSpatialBounds"/>, with the bounds of everywhere the entity is drawn until its owner moves it again.</summary>
-    internal void SetSpatialBounds(Entity entity, BoundingBox bounds)
+    /// <summary>
+    /// Moves an entity in the spatial index now and holds it there, for an owner that knows better than the logic state where the
+    /// entity is drawn (between two steps of a render clock, ADR-0378): neither the updates nor a change of origin replaces
+    /// <paramref name="bounds"/> with the box of the logic, until the next call or <see cref="RefreshSpatialBounds"/>. Does nothing for
+    /// an entity posed in the frame of a view. Allocates nothing.
+    /// </summary>
+    internal void HoldSpatialBounds(Entity entity, BoundingBox bounds)
+    {
+        if (!IsViewEntity(entity))
+        {
+            entity.AreSpatialBoundsHeld = true;
+            SetSpatialBounds(entity, bounds);
+        }
+    }
+
+    private void SetSpatialBounds(Entity entity, BoundingBox bounds)
     {
         SpatialServices.WorldIndex.Move(entity, bounds);
         entity.ClearBoundingBoxDirty();
@@ -586,11 +601,11 @@ public sealed class World : ObjectBase
             translated ??= new HashSet<Entity>();
             CollectWithDescendants(entity, translated);
 
-            // Only the entities of the world's list are in the index; a child entity is covered by its root entity.
-            if (entity.Parent == null)
+            // Only the entities of the world's list are in the index; a child entity is covered by its root entity. Bounds held by an
+            // owner stay: a render clock draws the entity where it was until its next step.
+            if (entity.Parent == null && !entity.AreSpatialBoundsHeld)
             {
-                SpatialServices.WorldIndex.Move(entity, entity.GetBoundingBox());
-                entity.ClearBoundingBoxDirty();
+                SetSpatialBounds(entity, entity.GetBoundingBox());
             }
         }
 
@@ -1255,10 +1270,9 @@ public sealed class World : ObjectBase
                     diagnosticsBuilder.MarkUpdated();
                 }
 
-                if (runtimePolicies.UsesDynamicSpatialMaintenance && IsBoundingBoxDirty(entity) && !IsViewEntity(entity))
+                if (runtimePolicies.UsesDynamicSpatialMaintenance && !entity.AreSpatialBoundsHeld && IsBoundingBoxDirty(entity) && !IsViewEntity(entity))
                 {
-                    SpatialServices.WorldIndex.Move(entity, entity.GetBoundingBox());
-                    entity.ClearBoundingBoxDirty();
+                    SetSpatialBounds(entity, entity.GetBoundingBox());
                 }
             }
         }
@@ -1610,6 +1624,7 @@ public sealed class World : ObjectBase
             return;
         }
 
+        actor.AreSpatialBoundsHeld = false;
         SpatialServices.WorldIndex.Add(actor, actor.GetBoundingBox());
         actor.ClearBoundingBoxDirty();
     }

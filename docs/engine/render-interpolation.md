@@ -150,7 +150,7 @@ its own track time rather than repeating the latest logic position.
 ## Limits
 
 - Culling stays on the logic bounding boxes, at most one step away from what is drawn. Exception: the elements of a visual effect on a clock
-  are culled with the box of their two last steps ([visual effects](visual-effects.md#render-clock-adr-0378)).
+  hold the box of their two last steps in the spatial index, which the updates of the world leave alone ([visual effects](visual-effects.md#render-clock-adr-0378)).
 - Except for the optics of an opted-in camera track, interpolation applies to transforms: opacity, colours and material
   parameters change at the logic rate. Exception
   ([ADR-0378](../decisions/0378-visual-effects-drawn-at-the-render-time-of-their-clock.md)): a skinned mesh with a render
