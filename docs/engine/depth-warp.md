@@ -1,7 +1,7 @@
 # Depth warp
 
 > **Status:** Implemented
-> **Verified against:** `7f3f6593`
+> **Verified against:** `7f3f6593`; the shadow caster query against `6f76fd28f`
 > **Verification:** manual check missing
 > **Summary:** The per-world render-only depth warp: the `depth_warp` settings block and its keys, the formula and its C# reference, which passes and shaders apply it and which do not, how the draw query and the lens flare follow it, per-view resolution, the editor section and the Depth warp demo.
 > **Code:** `CasaEngine/Framework/Rendering/Environment/DepthWarpSettings.cs`, `WorldEnvironmentSettings.cs`, `EnvironmentResolver.cs`, `CasaEngine/Framework/Rendering/DepthWarp.cs`, `DepthWarpShaderBinder.cs`, `CasaEngine/Content/Shaders/DepthWarp.fxh`, `CasaEngine/Framework/Scene/World/World.cs` (draw query), `CasaEngine/Framework/Application/Components/LensFlareRendererComponent.cs`, `CasaEngine.Editor/Controls/EntityDetailsPanel.cs`, `CasaEngine.Demos/Demos/DepthWarpDemo.cs`
@@ -53,6 +53,7 @@ Normals are not corrected: lighting on strongly warped surfaces is an approximat
 ## Culling and lens flares
 
 - **Draw query.** While the warp is active for a view (`DepthWarpView.Create(in frame).IsActive`), `World.Draw` no longer tests the camera frustum but `DepthWarp.GetCullingBounds`: the horizontal extent (`x`, `z`) of the frustum with an unbounded height. The warp only moves a point along `y`, it is not invertible (every height collapses on the pivot from `1 / k`) and a camera that looks up folds the heights above it, so no height can be excluded from the frustum alone. The culling is thus horizontal only while the warp is active, and exact (the frustum) otherwise: more entities are submitted, never fewer than needed.
+- **Shadow caster query.** With active shadows `World.Draw` makes a second query, with the volume of the shadow map, to submit the casters that the view does not see to the shadow map only; while the warp is active that volume is widened the same way ([ADR-0429](../decisions/0429-shadow-casters-are-queried-with-the-light-volume-and-kept-out-of-the-colour-passes.md)).
 - **Lens flare.** `LensFlareRendererComponent` places the source, and tests its occlusion against the depth buffer, at the position `DepthWarp.Apply` returns.
 
 ## Per view

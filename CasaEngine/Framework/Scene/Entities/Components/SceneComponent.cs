@@ -968,6 +968,24 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     }
 
     /// <summary>
+    /// Submits what this component and its children add to the shadow map, and nothing else: the walk of an entity that the
+    /// camera does not see. Only the mesh components submit something. An engine component whose <see cref="Draw"/> override
+    /// does not draw the children overrides this too.
+    /// </summary>
+    /// <remarks>
+    /// The method is internal, so a game component cannot override it: what its <see cref="Draw"/> override decides does not
+    /// apply to this walk. A game component that skips <c>base.Draw</c> under a condition draws nothing while the camera sees
+    /// its entity, but the meshes it holds still cast their shadow once the entity leaves the view.
+    /// </remarks>
+    internal virtual void SubmitShadowCasters()
+    {
+        for (int i = 0; i < Children.Count; i++)
+        {
+            Children[i].SubmitShadowCasters();
+        }
+    }
+
+    /// <summary>
     /// Adds <paramref name="component"/> under this component. When this component is attached to an entity that is
     /// initialized, the child is initialized, and initialized with the world of that entity when it has one: nothing
     /// else has to call <see cref="EntityComponent.InitializeWithWorld"/> (ADR-0250). Added to a component with no

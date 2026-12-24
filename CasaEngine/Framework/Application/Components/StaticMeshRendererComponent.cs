@@ -15,6 +15,9 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
 {
     private readonly List<MeshInfo> _meshInfos = new();
     private readonly List<MeshInfo> _backgroundMeshes = new();
+    // Meshes the camera does not see, drawn in the shadow map only: they never enter the colour, depth or transparent lists.
+    private readonly List<ShadowCasterInfo> _shadowCasters = new();
+    private readonly List<RenderItem> _shadowCasterItems = new();
     private BackgroundMeshPass _backgroundPass;
     private readonly RenderSubmissionOrder _submissionOrder;
     internal ViewTransparentQueue ViewTransparentQueue { get; set; }
@@ -192,6 +195,22 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
             CameraOccluder = cameraOccluder,
         });
     }
+
+    /// <summary>
+    /// Enqueue a sub-mesh for the shadow map only (the camera does not see it). It takes no submission order, so the order of
+    /// the drawn meshes does not change.
+    /// </summary>
+    internal void AddShadowCaster(
+        StaticModelMesh staticModelMesh,
+        Matrix world,
+        IReadOnlyDictionary<int, MaterialBase> materialOverridesBySlotIndex,
+        StaticModelEffectDraw effectDraw,
+        double uvTime,
+        MaterialUvOffsetOverrides uvOffsetOverrides)
+        => _shadowCasters.Add(new ShadowCasterInfo(
+            staticModelMesh, world, staticModelMesh.Material, materialOverridesBySlotIndex, effectDraw, uvTime, uvOffsetOverrides));
+
+    internal int PendingShadowCasterCount => _shadowCasters.Count;
 
     protected override void LoadContent()
     {
@@ -403,6 +422,8 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
         _meshInfos.Clear();
         _backgroundMeshes.Clear();
         _renderItems.Clear();
+        _shadowCasters.Clear();
+        _shadowCasterItems.Clear();
     }
 
     internal void CollectBackground(BackgroundMeshPass pass, in RenderFrame frame)
@@ -497,6 +518,8 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
 
         BuildRenderItems(_meshInfos, in frame);
         CountCameraOccludedItems(stats);
+        BuildShadowCasterItems();
+        context.ShadowCasterItems = _shadowCasterItems;
 
         if (transparentQueue is not null)
         {
@@ -645,6 +668,57 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
         }
     }
 
+    // Only what ShadowPass reads is resolved: no sort key, the casters are not sorted.
+    private void BuildShadowCasterItems()
+    {
+        _shadowCasterItems.Clear();
+        for (int i = 0; i < _shadowCasters.Count; i++)
+        {
+            ShadowCasterInfo caster = _shadowCasters[i];
+            var mesh = caster.Mesh;
+            if (mesh?.VertexBuffer is null || mesh.IndexBuffer is null)
+            {
+                continue;
+            }
+
+            if (mesh.SubMeshes.Count == 0)
+            {
+                AddShadowCasterItem(in caster, null, mesh.MaterialSlotIndex);
+                continue;
+            }
+
+            for (int j = 0; j < mesh.SubMeshes.Count; j++)
+            {
+                AddShadowCasterItem(in caster, mesh.SubMeshes[j], mesh.SubMeshes[j].MaterialSlotIndex);
+            }
+        }
+    }
+
+    private void AddShadowCasterItem(in ShadowCasterInfo caster, SubMesh subMesh, int slot)
+    {
+        var material = GetMaterialOverride(caster.MaterialOverridesBySlotIndex, slot) ?? subMesh?.Material ?? caster.Material;
+        if (material is null)
+        {
+            return;
+        }
+
+        if (caster.EffectDraw is { } effectDraw)
+        {
+            material = effectDraw.Resolve(material);
+        }
+
+        _shadowCasterItems.Add(new RenderItem
+        {
+            Mesh = caster.Mesh,
+            SubMesh = subMesh,
+            Material = material,
+            CompiledMaterial = ResolveCompiledMaterial(material),
+            ComponentCastShadows = true,
+            World = caster.World,
+            UvTransform = ResolveUvTransform(material, caster.UvTime, caster.UvOffsetOverrides, slot),
+        });
+    }
+
     private void AddRenderItem(MeshInfo info, StaticModelMesh mesh, SubMesh subMesh, int slot, float distance)
     {
         var material = GetMaterialOverride(info.MaterialOverridesBySlotIndex, slot) ?? subMesh?.Material ?? info.Material;
@@ -779,6 +853,15 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
             ? compiledMaterial
             : null;
     }
+
+    private readonly record struct ShadowCasterInfo(
+        StaticModelMesh Mesh,
+        Matrix World,
+        MaterialBase Material,
+        IReadOnlyDictionary<int, MaterialBase> MaterialOverridesBySlotIndex,
+        StaticModelEffectDraw EffectDraw,
+        double UvTime,
+        MaterialUvOffsetOverrides UvOffsetOverrides);
 
     private class MeshInfo
     {

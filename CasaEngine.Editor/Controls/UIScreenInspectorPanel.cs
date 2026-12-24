@@ -331,7 +331,7 @@ public sealed class UIScreenInspectorPanel
     private void AddPropertyRows(InspectorNodeBuilder category, UIScreenNode node, UIPropertyDescriptor desc)
     {
         string CurrentValue() => node.Properties.TryGetValue(desc.Name, out var prop)
-            ? prop.SerializedValue ?? string.Empty
+            ? prop.EffectiveSerializedValue ?? string.Empty
             : desc.DefaultSerializedValue ?? string.Empty;
 
         if (!desc.IsEditable)
@@ -454,7 +454,7 @@ public sealed class UIScreenInspectorPanel
     private void ApplyDiscretePropertyChange(UIScreenNode node, UIPropertyDescriptor descriptor, string serializedValue)
     {
         string currentValue = node.Properties.TryGetValue(descriptor.Name, out var property)
-            ? property.SerializedValue
+            ? property.EffectiveSerializedValue
             : null;
         if (string.Equals(currentValue, serializedValue, StringComparison.Ordinal))
         {
@@ -495,7 +495,7 @@ public sealed class UIScreenInspectorPanel
     private void ApplyPropertyChange(UIScreenNode node, UIPropertyDescriptor descriptor, string serializedValue)
     {
         string currentValue = node.Properties.TryGetValue(descriptor.Name, out var property)
-            ? property.SerializedValue
+            ? property.EffectiveSerializedValue
             : null;
         if (string.Equals(currentValue, serializedValue, StringComparison.Ordinal))
         {
@@ -590,7 +590,7 @@ public sealed class UIScreenInspectorPanel
         }
 
         return _activeTextTransactionNode.Properties.TryGetValue(_activeTextTransactionPropertyName, out var property)
-            ? property.SerializedValue
+            ? property.EffectiveSerializedValue
             : null;
     }
 

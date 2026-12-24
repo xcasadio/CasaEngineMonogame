@@ -389,6 +389,11 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
         return new BoundingBox(Vector3.One * -length, Vector3.One * length).Transform(WorldMatrixWithScale);
     }
 
+    // Draw does not draw the children, so the shadow walk does not visit them either.
+    internal override void SubmitShadowCasters()
+    {
+    }
+
     public override void Draw(float elapsedTime)
     {
         if (SkipMainPassDraw)
@@ -1581,6 +1586,15 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
                     if (tileData.CollisionShape?.Shape is ShapeRectangle)
                     {
                         var collisionObject = CreateCollisionObject(collisionChunk.LayerIndex, mapX, mapY, tileData.CollisionShape, collisionType);
+                        if (collisionObject != null)
+                        {
+                            collisionChunk.CollisionObjects.Add(collisionObject);
+                        }
+                    }
+                    else if (tileData.IsBreakable)
+                    {
+                        // One body per cell: its collision manager then reads and removes the cell that was hit.
+                        var collisionObject = CreateCollisionObject(collisionChunk.LayerIndex, new Rectangle(mapX, mapY, 1, 1), collisionType);
                         if (collisionObject != null)
                         {
                             collisionChunk.CollisionObjects.Add(collisionObject);
