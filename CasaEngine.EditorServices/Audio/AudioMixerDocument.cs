@@ -632,6 +632,30 @@ public sealed class AudioMixerDocument
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>
+    /// Runs <paramref name="step"/> without the live mutes of <paramref name="documents"/>, then sets the ones each document wants
+    /// at that moment.
+    /// </summary>
+    internal static void RunWithoutLiveMutes(IReadOnlyList<AudioMixerDocument> documents, Action step)
+    {
+        for (int index = 0; index < documents.Count; index++)
+        {
+            documents[index].RestoreOwnedMutes();
+        }
+
+        try
+        {
+            step();
+        }
+        finally
+        {
+            for (int index = 0; index < documents.Count; index++)
+            {
+                documents[index].ApplyMutes();
+            }
+        }
+    }
+
     // ------------------------------------------------------------------ internals
 
     private static bool IsReserved(string name)

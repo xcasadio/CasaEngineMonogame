@@ -51,6 +51,8 @@ internal sealed class UninitializedGameEditor : IDisposable
         Set("_handleEditing", new HandleEditingLifecycle(EditorHistoryService.Current, PendingSharedAssetEdits.Current));
     }
 
+    internal GameEditor Instance => _editor;
+
     public GameManager Manager { get; } = new HeadlessGameRig(GameplayExecutionPolicies.EditorPreview).Manager;
 
     public ReloadedWorldKeeper Keeper { get; } = new();

@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.SaveGames;
 
@@ -17,14 +18,13 @@ internal static class EditorPlaySaveGameFolder
     private const int KeyBytes = 6;
 
     /// <summary>
-    /// The folder of the project in <paramref name="projectDirectory"/>, asked at the first save-game call: the project name is
-    /// read then, and a name the game would refuse is refused the same way.
+    /// The folder of the project that is open. A project name the game would refuse is refused the same way.
     /// </summary>
-    public static Func<string> ForProject(string projectDirectory)
-        => () => Resolve(
+    public static string ForOpenProject()
+        => Resolve(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             GameSettings.ProjectSettings.ProjectName,
-            projectDirectory);
+            EngineEnvironment.ProjectPath);
 
     /// <exception cref="InvalidOperationException">The folder of the game itself cannot be resolved safely.</exception>
     public static string Resolve(string localApplicationDataPath, string projectName, string projectDirectory)

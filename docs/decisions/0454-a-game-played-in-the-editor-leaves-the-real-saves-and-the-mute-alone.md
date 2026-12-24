@@ -15,15 +15,19 @@
 
 ## Decision
 
-- **Save folder of a session.** A game run by a host saves in the folder the host gives, from the first save-game call of the
-  session to its end, game instance shutdown included. The mechanism is internal to the engine (`BeginGameSession`); the public
-  API is unchanged, and the launcher and exported games have no session and keep their folder and format.
+- **Save folder of the editor.** From its start, the editor keeps `GameSettings.SaveGames` in a folder of the project that is
+  open, asked at every call: during Play, outside it, and for code of a game still alive after Stop. The mechanism is internal
+  to the engine (`SaveGameService.UseHostFolder`); the public API is unchanged, and the launcher and exported games keep their
+  folder and format.
 - **Folder of the editor.** `LocalApplicationData/<ProjectName>.editor-play-<key>/SaveGames`, where the key is 12 hexadecimal
   digits of the SHA-256 of the project directory path. Outside the project, so nothing is added to a versioned folder; next to
   the folder of the game; never the folder of a game, since a project name holds no `.`.
 - **No migration.** No existing save is moved, copied, read as a fallback or deleted.
 - **Sound.** The end of a session gives back, besides the volumes it already restored (ADR-0400), the mute of every bus but the
   Editor one, the mute of the MonoGame music player, and `IsAudioMuted` in the project settings in memory.
+- **Mixer documents.** The mutes and solos of the open mixer documents are the author's. The editor takes them off while a
+  session notes the mixer and while it restores it, then sets the ones each document wants at that moment, so a mute or solo
+  changed during Play is kept and what the game changed is undone.
 
 ## Consequences
 
@@ -31,6 +35,9 @@
 - Two copies of one project in two places have two sets of editor saves; moving or renaming the project directory starts an
   empty one. The editor never deletes these folders.
 - A game that builds its own `SaveGameService` on a folder it chooses, or writes files itself, is not redirected.
-- A mute changed in the editor while a session runs is replaced by the one found at the start.
+- Code of a game that saves after another project was opened writes in the editor folder of that project, never in a folder
+  of a real game.
+- A bus volume changed in the mixer panel during Play is replaced, in the live mixer, by the one found at the start, until the
+  next edit of the document.
 - Other settings a game writes directly in `GameSettings.ProjectSettings`, the Master limiter, and audio buses or effects added
   by the game are not restored.

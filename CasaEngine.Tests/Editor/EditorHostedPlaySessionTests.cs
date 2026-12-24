@@ -1,3 +1,9 @@
+using System.Runtime.CompilerServices;
+using System.Reflection;
+using CasaEngine.Editor.Controls;
+using CasaEngine.Framework.Audio;
+using CasaEngine.Framework.Audio.Mixing;
+using CasaEngine.EditorServices.Audio;
 using CasaEngine.Framework.SaveGames;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Core.Logging;
@@ -410,33 +416,31 @@ public sealed class EditorHostedPlaySessionTests : IDisposable
     }
 
     [Fact]
-    public void TheGamePlayedInTheEditor_SavesNextToItsFolder_PerProject_WithoutTouchingIt()
+    public void TheSavesOfTheEditor_FollowTheOpenProject_DuringPlayAndAfterStop()
     {
         string root = Path.Combine(_folder, "local");
         string nameBefore = GameSettings.ProjectSettings.ProjectName;
         string projectBefore = EngineEnvironment.ProjectPath;
         GameSettings.ProjectSettings.ProjectName = "CasaEngineEditorPlayTest";
-        _rig.Game.SessionSaveGames = new SaveGameService(new SaveGameFileStorage(() => root, () => GameSettings.ProjectSettings.ProjectName));
+        var saves = new SaveGameService(new SaveGameFileStorage(() => root, () => GameSettings.ProjectSettings.ProjectName));
+        EditorGameSessionService.SeparateSaveGames(saves);
         try
         {
-            string FolderPlayedFrom(string projectDirectory)
-            {
-                EngineEnvironment.ProjectPath = projectDirectory;
-                Play(GameStartMode.OpenWorld);
-                // A path only: the tests never write in the LocalApplicationData of the machine.
-                string folder = _rig.Game.SessionSaveGames.ResolveFolderPath();
-                Assert.True(_service.TryStopPlay());
-                _rig.UpdateWorld();
-                return folder;
-            }
+            // Paths only: the tests never write in the LocalApplicationData of the machine.
+            EngineEnvironment.ProjectPath = Path.Combine(_folder, "A");
+            string outsidePlay = saves.ResolveFolderPath();
+            Play(GameStartMode.OpenWorld);
+            string duringPlay = saves.ResolveFolderPath();
+            Assert.True(_service.TryStopPlay());
+            string afterStop = saves.ResolveFolderPath();
+            EngineEnvironment.ProjectPath = Path.Combine(_folder, "B");
+            string otherProject = saves.ResolveFolderPath();
 
-            string first = FolderPlayedFrom(Path.Combine(_folder, "A"));
-            string second = FolderPlayedFrom(Path.Combine(_folder, "B"));
-
-            Assert.Contains("CasaEngineEditorPlayTest.editor-play-", first);
-            Assert.Contains("CasaEngineEditorPlayTest.editor-play-", second);
-            Assert.NotEqual(first, second);
-            Assert.Equal(Path.Combine(root, "CasaEngineEditorPlayTest", "SaveGames"), _rig.Game.SessionSaveGames.ResolveFolderPath());
+            Assert.Contains("CasaEngineEditorPlayTest.editor-play-", outsidePlay);
+            Assert.Equal(outsidePlay, duringPlay);
+            Assert.Equal(outsidePlay, afterStop);
+            Assert.Contains("CasaEngineEditorPlayTest.editor-play-", otherProject);
+            Assert.NotEqual(outsidePlay, otherProject);
             Assert.False(Directory.Exists(root));
         }
         finally
@@ -444,6 +448,79 @@ public sealed class EditorHostedPlaySessionTests : IDisposable
             GameSettings.ProjectSettings.ProjectName = nameBefore;
             EngineEnvironment.ProjectPath = projectBefore;
         }
+    }
+
+    private AudioMixerDocument NewMixerDocument()
+    {
+        var document = new AudioMixerDocument(AudioMixerAsset.CreateDefault("Mixer"), "Mixer.audioMixer",
+            new AudioMixerAssetApplier(_rig.Game.AudioSystemComponent.Service), command => command.Execute());
+        document.ApplyToLive();
+        _controller.OutsideEditorMutes = step => AudioMixerDocument.RunWithoutLiveMutes([document], step);
+        return document;
+    }
+
+    private bool IsBusMuted(string bus) => _rig.Game.AudioSystemComponent.Mixer.GetBus(bus).IsMuted;
+
+    [Fact]
+    public void ASoloReleasedDuringPlay_LeavesNoBusMutedAfterStop()
+    {
+        var document = NewMixerDocument();
+        document.SetSolo(AudioBusNames.Sfx, true);
+        Assert.True(IsBusMuted(AudioBusNames.Music));
+
+        Play(GameStartMode.OpenWorld);
+        Assert.True(IsBusMuted(AudioBusNames.Music));
+        document.SetSolo(AudioBusNames.Sfx, false);
+        Assert.True(_service.TryStopPlay());
+
+        Assert.False(IsBusMuted(AudioBusNames.Music));
+        Assert.False(IsBusMuted(AudioBusNames.Voice));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheMutesOfTheAuthorDuringPlay_AreKept_AndTheOnesOfTheGameUndone(bool isSetBeforePlay)
+    {
+        var document = NewMixerDocument();
+        if (isSetBeforePlay)
+        {
+            document.SetMute(AudioBusNames.Voice, true);
+        }
+
+        _onStart = game => game.AudioSystemComponent.Mixer.GetBus(AudioBusNames.Ui).IsMuted = true;
+        Play(GameStartMode.FullGame);
+        if (!isSetBeforePlay)
+        {
+            document.SetMute(AudioBusNames.Voice, true);
+        }
+
+        Assert.True(_service.TryStopPlay());
+
+        Assert.True(IsBusMuted(AudioBusNames.Voice));
+        Assert.False(IsBusMuted(AudioBusNames.Ui));
+        document.SetMute(AudioBusNames.Voice, false);
+        Assert.False(IsBusMuted(AudioBusNames.Voice));
+    }
+
+    [Fact]
+    public void TheEditor_GivesItsSessionsTheMutesOfItsOpenMixerDocuments()
+    {
+        var document = NewMixerDocument();
+        document.SetMute(AudioBusNames.Voice, true);
+        var panel = (AudioMixerPanel)RuntimeHelpers.GetUninitializedObject(typeof(AudioMixerPanel));
+        const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
+        typeof(AudioMixerPanel).GetField("_document", fields)!.SetValue(panel, document);
+        using var editor = new UninitializedGameEditor();
+        editor.Set("_audioMixerPanels", new Dictionary<string, AudioMixerPanel> { ["mixer"] = panel });
+
+        typeof(GameEditor).GetProperty("PlayModeService", fields)!.GetValue(editor.Instance);
+        var controller = (EditorPlaySessionController)typeof(GameEditor).GetField("_playSessionController", fields)!.GetValue(editor.Instance)!;
+        bool? mutedInside = null;
+        controller.OutsideEditorMutes(() => mutedInside = IsBusMuted(AudioBusNames.Voice));
+
+        Assert.False(mutedInside);
+        Assert.True(IsBusMuted(AudioBusNames.Voice));
     }
 
     [Theory]

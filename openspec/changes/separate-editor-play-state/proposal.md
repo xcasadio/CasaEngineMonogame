@@ -9,7 +9,8 @@ Deux défauts trouvés par la relecture des modes de jeu de l'éditeur (ADR-0400
 
 ## What Changes
 
-- Pendant une partie lancée depuis l'éditeur, `GameSettings.SaveGames` écrit à côté du dossier du jeu, dans un dossier propre au projet ouvert.
+- Dans l'éditeur, `GameSettings.SaveGames` écrit à côté du dossier du jeu, dans un dossier propre au projet ouvert.
+- Les sourdines et solos changés par l'auteur dans le mixeur pendant la partie sont conservés.
 - La fin de la partie rétablit les sourdines et le réglage de sourdine du projet.
 
 ## Périmètre

@@ -410,6 +410,8 @@ public partial class GameEditor : Game, IObservableUpdate
         // shadow copy in a collectible context so it can be rebuilt and reloaded.
         GameSettings.AssemblyManager.AssemblyLoader = EditorScriptAssemblyService.LoadShadowCopy;
         InitializePluginSupport();
+        // Before any project: a game played here never writes the saves of the real one (ADR-0454).
+        EditorGameSessionService.SeparateSaveGames(GameSettings.SaveGames);
         BuiltInViewportHandleProviders.RegisterAll(ViewportHandleProviderRegistry.Current);
 
         _editorHistory.HistoryChanged += OnEditorHistoryChanged;
@@ -1395,7 +1397,10 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             if (_playModeService == null)
             {
-                _playSessionController = new EditorPlaySessionController(() => _editorRuntime, CreateGameHost);
+                _playSessionController = new EditorPlaySessionController(() => _editorRuntime, CreateGameHost)
+                {
+                    OutsideEditorMutes = RunOutsideMixerMutes,
+                };
                 _playSessionController.SessionStarted += OnPlaySessionStarted;
                 _playSessionController.SessionStopped += OnPlaySessionStopped;
                 _playModeService = new EditorPlayModeService(_playSessionController);
@@ -1404,6 +1409,21 @@ public partial class GameEditor : Game, IObservableUpdate
 
             return _playModeService;
         }
+    }
+
+    /// <summary>The mutes and solos of the open mixer documents are the author's, not the ones of a play session.</summary>
+    private void RunOutsideMixerMutes(Action step)
+    {
+        var documents = new List<EditorServices.Audio.AudioMixerDocument>(_audioMixerPanels.Count);
+        foreach (var panel in _audioMixerPanels.Values)
+        {
+            if (panel.Document is { } document)
+            {
+                documents.Add(document);
+            }
+        }
+
+        EditorServices.Audio.AudioMixerDocument.RunWithoutLiveMutes(documents, step);
     }
 
     private EditorGameHost CreateGameHost(GameStartMode mode)

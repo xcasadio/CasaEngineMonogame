@@ -4,7 +4,6 @@ using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.CellularLayers;
 using CasaEngine.Framework.Rendering.ScreenEffects;
 using CasaEngine.Framework.Rendering.ScrollingLayers;
-using CasaEngine.Framework.SaveGames;
 using Microsoft.Xna.Framework.Audio;
 using Microsoft.Xna.Framework.Media;
 
@@ -25,11 +24,8 @@ internal sealed class GameSession
     private readonly bool _isMusicPlayerMuted;
     private readonly bool _isProjectMuted;
     private readonly bool _isGlobalProjectMuted;
-    private readonly SaveGameService _redirectedSaves;
 
-    /// <param name="game">The game of the session.</param>
-    /// <param name="saveGameFolder">Where the game saves during the session, or null for its own folder.</param>
-    public GameSession(CasaEngineGame game, Func<string> saveGameFolder)
+    public GameSession(CasaEngineGame game)
     {
         _game = game;
         _mixer = game.AudioSystemComponent?.Service.CaptureSnapshot();
@@ -40,12 +36,6 @@ internal sealed class GameSession
         _isMusicPlayerMuted = MediaPlayer.IsMuted;
         _isProjectMuted = game.RuntimeContext.ProjectSettings.IsAudioMuted;
         _isGlobalProjectMuted = GameSettings.ProjectSettings.IsAudioMuted;
-
-        if (saveGameFolder != null)
-        {
-            _redirectedSaves = game.SessionSaveGames;
-            _redirectedSaves.BeginSessionFolder(saveGameFolder);
-        }
     }
 
     /// <summary>
@@ -89,9 +79,6 @@ internal sealed class GameSession
         Try("restore the mute of the music player", () => MediaPlayer.IsMuted = _isMusicPlayerMuted);
         Try("restore the audio mute of the project", RestoreProjectMute);
         Try("restore the mouse cursor", () => _game.IsMouseVisible = _isMouseVisible);
-
-        // Last: the game may still save while its worlds and its instance end.
-        Try("give the save games their folder back", () => _redirectedSaves?.EndSessionFolder());
     }
 
     /// <summary>The mute of every bus but the Editor one, which a snapshot of the mixer does not hold.</summary>

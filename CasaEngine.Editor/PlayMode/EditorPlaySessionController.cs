@@ -39,6 +39,12 @@ internal sealed class EditorPlaySessionController : IEditorPlaySessionController
     /// <summary>Edit world set aside while the session runs; restored on stop. Null too when no world was open.</summary>
     internal World HeldEditWorld => _editWorld;
 
+    /// <summary>
+    /// Runs a step that notes or restores the mixer with the mutes and solos of the open mixer documents taken off, so that the
+    /// session neither notes them nor takes them away.
+    /// </summary>
+    internal Action<Action> OutsideEditorMutes { get; set; } = step => step();
+
     public event Action SessionStarted;
     public event Action SessionStopped;
 
@@ -95,7 +101,7 @@ internal sealed class EditorPlaySessionController : IEditorPlaySessionController
             game.ExecutionPolicy = options.Mode == GameStartMode.FullGame
                 ? GameplayExecutionPolicies.EditorFullGame
                 : GameplayExecutionPolicies.EditorSimulation;
-            EditorGameSessionService.Begin(game, host);
+            OutsideEditorMutes(() => EditorGameSessionService.Begin(game, host));
             if (editWorld != null)
             {
                 EditorGameSessionService.ReplaceWorldFile(game, editWorld.FileName, () => EditorWorldPlaySnapshot.CreatePlayWorld(copy, editWorld.FileName));
@@ -163,7 +169,7 @@ internal sealed class EditorPlaySessionController : IEditorPlaySessionController
         var game = _gameProvider();
         var editWorld = _editWorld;
 
-        EndGame(game, editWorld);
+        OutsideEditorMutes(() => EndGame(game, editWorld));
 
         game.ExecutionPolicy = GameplayExecutionPolicies.EditorPreview;
 
