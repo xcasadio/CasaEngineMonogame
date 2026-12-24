@@ -16,5 +16,6 @@ Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠�
 - [x] ✅ 1.10 Relecture N1, N8 et ADR : ADR-0448, ADR-0447, documentation. Validation : `openspec validate --all` 41/41.
 - [x] ✅ 1.11 Compilations et tests ciblés. 2026-12-24 : les deux solutions et le projet de test à 0 erreur ; tests ciblés Rendering, Physics, Scene, TileMap, Animation, Video et Sprite : 5701 réussis sur 5701, graphiques compris, sans autre hôte de test ; `openspec validate --all` 41/41. Pas de suite complète.
 - [x] ✅ 1.12 Seconde relecture N1 : le suivi de l'échelle survit à la désactivation et au rechargement. Validation : 3 tests rouges avant.
+- [x] ✅ 1.13 Seconde relecture N5 : test d'une fixture tournée sur X ou Y. Le code était juste.
 
 ## Points ouverts

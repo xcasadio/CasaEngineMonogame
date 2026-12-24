@@ -103,4 +103,29 @@ public class ScaledCollisionComponentTests
 
         Assert.Empty(component.Bodies);
     }
+
+    // ADR-0448: a mirror S turns a pose R into S R S, whatever the axis the fixture is turned around.
+    [Fact]
+    public void AMirroredFixture_HasTheMirrorOfItsOffsetAndOfItsTurnAroundAnyAxis()
+    {
+        var turn = Quaternion.CreateFromAxisAngle(Vector3.Normalize(new Vector3(1f, 2f, 3f)), MathHelper.ToRadians(40f));
+        var offset = new Vector3(10f, 5f, 2f);
+        var fixture = new ColliderFixture(new Box()) { LocalPosition = offset, LocalRotation = turn };
+
+        foreach (var x in new[] { 1f, -1f })
+        foreach (var y in new[] { 1f, -1f })
+        foreach (var z in new[] { 1f, -1f })
+        {
+            var mirrored = fixture.Mirrored(x, y, z);
+
+            var mirror = Matrix.CreateScale(x, y, z);
+            var expected = mirror * Matrix.CreateFromQuaternion(turn) * mirror;
+            var actual = Matrix.CreateFromQuaternion(mirrored.LocalRotation);
+            Assert.Equal(offset * new Vector3(x, y, z), mirrored.LocalPosition);
+            Assert.True(Vector3.Distance(expected.Right, actual.Right) < 1e-5f, $"{x} {y} {z}: {expected.Right} / {actual.Right}");
+            Assert.True(Vector3.Distance(expected.Up, actual.Up) < 1e-5f, $"{x} {y} {z}: {expected.Up} / {actual.Up}");
+            Assert.True(Vector3.Distance(expected.Backward, actual.Backward) < 1e-5f,
+                $"{x} {y} {z}: {expected.Backward} / {actual.Backward}");
+        }
+    }
 }
