@@ -1,7 +1,7 @@
 # Particles
 
 > **Status:** Implemented
-> **Verified against:** `bbb01da66`
+> **Verified against:** `bbb01da66`; the colours of the demo and of the presets against `6f76fd28f`
 > **Verification:** code, manual check missing
 > **Summary:** Run `ParticleSystemDemo` (a looping fire, spark bursts and smoke puffs) from a temporary copy of its output folder and read how it builds an effect in code; then, in the editor on a temporary copy of `SpriteCutsceneSample`, create a fire effect from a preset, change it, undo, save it and put it on an entity.
 > **Code:** `CasaEngine.Demos/Demos/ParticleSystemDemo.cs`, `CasaEngine.Demos/DemosGame.cs` (`CASAENGINE_START_DEMO`, `CASAENGINE_CAPTURE_SCREENSHOT_PATH`), `CasaEngine/Framework/Scene/Entities/Components/ParticleSystemComponent.cs`, `CasaEngine/Framework/Particles/Authoring/ParticleEffectAsset.cs`, `CasaEngine.Editor/Controls/ParticleAssetInspectorPanel.cs`, `CasaEngine.Editor/Remote/EditorRemoteParticleCommands.cs`, `Projects/SpriteCutsceneSample`
@@ -45,11 +45,11 @@ cp -r Projects/SpriteCutsceneSample <copy>/
 
    ```bash
    cd <copy>/demos
-   CASAENGINE_START_DEMO="Particle system demo" CASAENGINE_CAPTURE_SCREENSHOT_PATH=<out>/particles-demo.png CASAENGINE_CAPTURE_SCREENSHOT_DELAY_MS=3300 ./CasaEngine.Demos.exe
+   CASAENGINE_START_DEMO="Particle system demo" CASAENGINE_CAPTURE_SCREENSHOT_PATH=<out>/particles-demo.png CASAENGINE_CAPTURE_SCREENSHOT_DELAY_MS=1500 ./CasaEngine.Demos.exe
    ```
 
    Without the two capture variables the window stays open until you close it; that form, and the choice of the demo in the main screen, were not replayed.
-2. Look at the window (see [Expected result](#expected-result)). Four effects play: a looping additive fire at the centre, a spark burst on the left, a smoke puff on the right and a dust trail behind an entity that runs across the front (see [particle-system-features.md](../engine/particle-system-features.md#demo-and-tests)). Of the first three, only the fire and the smoke are visible: the spark burst is not drawn (D17, see [Expected result](#expected-result)). The sparks and the smoke restart every 1.35 seconds (`BurstIntervalSeconds`).
+2. Look at the window (see [Expected result](#expected-result)). Four effects play: a looping additive fire at the centre, a spark burst on the left, a smoke puff on the right and a dust trail behind an entity that runs across the front (see [particle-system-features.md](../engine/particle-system-features.md#demo-and-tests)). The sparks and the smoke restart every 1.35 seconds (`BurstIntervalSeconds`).
 3. To look around, orbit the camera: the demo camera is driven by `ScriptArcBallCamera`, where Alt + left drag orbits around the pivot and the wheel moves toward it. Not replayed: no mouse input was sent.
 4. Open `CasaEngine.Demos/Demos/ParticleSystemDemo.cs`. `CreateFireLoop` builds the fire: an emitter of `Duration` 1.2 s, `Looping`, 128 particles at most, a rate of 23 particles per second, a `Point` shape, a lifetime of 0.55 to 0.95 s, a start colour gradient, curves for size, alpha and velocity over the life, a colour gradient over the life, a soft particle texture, `Additive` blending and `SortMode` `Distance`.
 5. Find `CreateSparkBurst`: no rate, but one burst at time 0 of 28 to 40 particles, `Looping` false, shape `Cone`. In the same way `CreateSmokePuff` has one burst of 12 to 18 particles and `Alpha` blending.
@@ -162,4 +162,4 @@ Not taken, to do by hand: the effect running in the world viewport on an entity;
 - Editor guide: [particles-editor.md](../editor/particles-editor.md); remote control: [editor-remote-control.md](../editor/editor-remote-control.md)
 - Architecture: [particles.md](../architecture/particles.md)
 - Demo: `CasaEngine.Demos/Demos/ParticleSystemDemo.cs`; sample: `Projects/SpriteCutsceneSample`
-- Defects of [the review](../audits/retrodoc-review-particles.md) that touch a step: D7 (the component's `Looping` overwrites each emitter's; the C# excerpt), D17 (the Fire, Smoke and Magic gradients make particles transparent as start gradients).
+- Defects of [the review](../audits/retrodoc-review-particles.md) that touch a step: D7 (the component's `Looping` overwrites each emitter's; the C# excerpt).

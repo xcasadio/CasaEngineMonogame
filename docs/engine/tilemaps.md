@@ -1,7 +1,7 @@
 # Tile maps
 
 > **Status:** Implemented
-> **Verified against:** `3488c77ec`
+> **Verified against:** `3488c77ec`; the collision bodies of breakable tiles against `6f76fd28f`
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** Entry point of the tile map system for game makers: the `.tileMap` and `.tileset` assets, layers, static, animated and auto tiles, flip flags, collisions of tiles and the `TileCollisionManager`, the `TileMapComponent` (changing tiles at run time, sorted overlay), the offscreen `TileMapSurfaceComponent`, the data produced by the Tiled import, and the limits found by the review.
 > **Code:** `CasaEngine/Framework/Assets/TileMap/`, `CasaEngine/Framework/Scene/Entities/Components/TileMapComponent.cs`, `CasaEngine/Framework/Rendering/TileMapSurfaceComponent.cs`, `CasaEngine/Framework/Rendering/Depth/RenderPassDepthOffset.cs`, `CasaEngine.EditorServices/Tiled/TiledMapImporter.cs`, `CasaEngine.EditorServices/EditorAssetImportService.cs`, `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs`
@@ -214,7 +214,7 @@ Defects of [the review](../audits/retrodoc-review-tilemaps.md) that touch the be
 - **D4**: the Tiled importer writes `z_offset = layer index * 0.1`, so the eleventh layer has 1.0, the step between two render passes (`RenderPassDepthOffset`). [ADR-0241](../decisions/0241-backfill-tilemap-depth-settings.md) (status Proposed) expects content `zOffset` below 1.
 - **D5**: the children of a `TileMapComponent` are updated but not drawn. Question left open by the review: no spec says whether a map should draw them.
 - **D6**: `FlipDiagonal` (rotation) and `HexagonalRotation` are imported and saved but never drawn; the importer warns once per layer.
-- **D7**: a tile whose collision volume is not a rectangle is treated as a full cell and merged with its neighbours, without a message.
+- **D7**: a tile whose collision volume is not a rectangle is treated as a full cell and merged with its neighbours, without a message, unless the tile is breakable (it then keeps a body of its own cell).
 - **D8**: the collision profile and the orientation of a tile's `Collision2d` are not used; tile bodies pick the default profile, or the Trigger profile for `NoContactResponse`.
 - **D9**: the bodies are positioned when created and do not follow a later move of the map component (question; not observed in play).
 - **D10**: `depth.sortAnchor`, `depth.spawnAsEntity`, the `depth.*` settings of object layers, the object layers themselves, `animation_2d_id` and `auto_tile_index` are read but nothing in the repository acts on them.

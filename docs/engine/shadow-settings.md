@@ -1,7 +1,7 @@
 # Shadow settings
 
 > **Status:** Implemented
-> **Verified against:** `19ac21338`
+> **Verified against:** `19ac21338`; the off-screen shadow casters against `6f76fd28f`
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** `ShadowSettings` of a world: keys, defaults and effect of the directional shadow map (mode, bias, soft edges, fade, depth range, perspective projection) and how the lit shaders apply it.
 > **Code:** `CasaEngine/Framework/Rendering/Shadows/ShadowSettings.cs`, `CasaEngine/Framework/Rendering/Draw/ShadowPass.cs`, `ForwardLightBinder`, `LitForward.fx`, `LitPbr.fx`, `skinEffect.fx`

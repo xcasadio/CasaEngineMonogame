@@ -1,7 +1,7 @@
 # Run the tile map demo and read how it loads a map
 
 > **Status:** Implemented
-> **Verified against:** `3488c77ec`
+> **Verified against:** `3488c77ec`; the collision bodies of breakable tiles against `6f76fd28f`
 > **Verification:** code, build, demo, manual check missing
 > **Summary:** Run `TileMapDemo` ("Tile map demo") of `CasaEngine.Demos` from a temporary copy of its output folder, look at the map it loads from `Maps/map_1_1.tileMap`, read the layers of that file, and read the code that puts the map in a world. The walking character and the editor are not replayed.
 > **Code:** `CasaEngine.Demos/Demos/TileMapDemo.cs` (`Initialize`), `CasaEngine.Demos/DemosGame.cs`, `CasaEngine/Framework/Scene/Entities/Components/TileMapComponent.cs` (`TileMapData`), `CasaEngine/Framework/Assets/TileMap/TileMapData.cs`, `CasaEngine.Demos/Content/Maps/map_1_1.tileMap`
