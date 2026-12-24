@@ -6,7 +6,7 @@ Builds : runtime = `dotnet build CasaEngine.MonoGame.sln` ; éditeur = `dotnet b
 
 ## 1. Runtime
 
-- [ ] ⏳ 1.1 Ajouter la version 12, `render_layer` et `background_priority` : données, lecture, écriture, validation. Validation : aller-retour, refus de chaque erreur de la spec avec son chemin, octets inchangés pour chaque `.vfx` de `Projects/`. Build runtime et tests ciblés.
+- [x] ✅ 1.1 Ajouter la version 12, `render_layer` et `background_priority` : données, lecture, écriture, validation. Validation : aller-retour, refus de chaque erreur de la spec avec son chemin, octets inchangés pour chaque `.vfx` de `Projects/`. Build runtime et tests ciblés.
 - [ ] ⏳ 1.2 Poser la couche et la priorité sur le composant de l'élément, à la construction. Validation : tests sur les éléments soumis (couche, priorité, mélange, opacité du pas dessiné) ; un effet sans ces clés soumet les mêmes éléments qu'avant. Build runtime et tests ciblés.
 
 ## 2. Éditeur

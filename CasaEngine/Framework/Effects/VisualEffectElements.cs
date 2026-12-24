@@ -483,6 +483,15 @@ public sealed class VisualEffectMeshElement : VisualEffectElement
 
     /// <summary>The cells of an atlas the mesh shows one after the other, or null to show its texture as it is (ADR-0384).</summary>
     public VisualEffectMeshFlipbook? Flipbook { get; set; }
+
+    /// <summary>
+    /// The layer the mesh is drawn in for the whole life of the element (ADR-0415): the default one, or the background of the view,
+    /// after its sky and before every ordinary mesh (ADR-0367). An <c>opacity</c> track fades it over what is behind it.
+    /// </summary>
+    public MeshRenderLayer RenderLayer { get; set; }
+
+    /// <summary>The group of a background mesh: higher priorities are drawn later, in front. 0 outside the background layer.</summary>
+    public int BackgroundPriority { get; set; }
 }
 
 /// <summary>

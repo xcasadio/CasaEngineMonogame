@@ -248,6 +248,15 @@ public static class VisualEffectValidator
                     ValidateMeshFlipbook(mesh.Flipbook, $"{path}.flipbook", result);
                 }
 
+                if (!Enum.IsDefined(mesh.RenderLayer))
+                {
+                    result.AddError($"{path}.render_layer", $"{(int)mesh.RenderLayer} is not a render layer.");
+                }
+                else if (mesh.BackgroundPriority != 0 && mesh.RenderLayer != MeshRenderLayer.Background)
+                {
+                    result.AddError($"{path}.background_priority", "is only used with render_layer background.");
+                }
+
                 break;
             case VisualEffectParticlesElement particles:
                 if (particles.ParticleAssetId == Guid.Empty)

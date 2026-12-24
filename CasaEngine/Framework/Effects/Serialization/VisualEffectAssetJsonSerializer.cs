@@ -17,6 +17,8 @@ public static class VisualEffectAssetJsonSerializer
     private const string BonePoseSampleKey = "bone_pose_sample";
     private const string DissolveNoiseCellsKey = "dissolve_noise_cells";
     private const string TrailTypeName = "trail";
+    private const string RenderLayerKey = "render_layer";
+    private const string BackgroundPriorityKey = "background_priority";
 
     public static void Save(VisualEffectAsset asset, JObject node)
     {
@@ -66,6 +68,11 @@ public static class VisualEffectAssetJsonSerializer
         if (asset.Elements.Exists(UsesParticleColor))
         {
             version = VisualEffectAsset.ParticleColorVersion;
+        }
+
+        if (asset.Elements.Exists(UsesElementView))
+        {
+            version = VisualEffectAsset.ElementViewVersion;
         }
 
         node["version"] = version;
@@ -223,6 +230,7 @@ public static class VisualEffectAssetJsonSerializer
 
             if (element != null)
             {
+                ValidateElementViewKeys(element, elementNode, path, version, errors);
                 if (version < VisualEffectAsset.ExtendedAnchorVersion && UsesExtendedPlacement(element))
                 {
                     AddError(errors, Join(path, "anchor"), "bone rotation, bone-space offsets and ground projection require visual effect version 2.");
@@ -252,6 +260,36 @@ public static class VisualEffectAssetJsonSerializer
     // ADR-0397: the colour track of a particles element (a mesh and a trail have had theirs since version 1 and 5).
     private static bool UsesParticleColor(VisualEffectElement element)
         => element is VisualEffectParticlesElement && element.FindTrack(VisualEffectProperty.Color) != null;
+
+    // ADR-0415: a mesh in the background layer.
+    private static bool UsesElementView(VisualEffectElement element)
+        => element is VisualEffectMeshElement mesh && (mesh.RenderLayer != MeshRenderLayer.Default || mesh.BackgroundPriority != 0);
+
+    // The keys of version 12, read from the file: a key at its default value is refused in an older version too, and a key on an
+    // element that does not take it is reported instead of being ignored.
+    private static void ValidateElementViewKeys(VisualEffectElement element, JObject elementNode, string path, int version, List<VisualEffectValidationMessage> errors)
+    {
+        ValidateElementViewKey(elementNode, RenderLayerKey, path, version, errors, element is VisualEffectMeshElement, "mesh");
+        ValidateElementViewKey(elementNode, BackgroundPriorityKey, path, version, errors, element is VisualEffectMeshElement, "mesh");
+    }
+
+    private static void ValidateElementViewKey(JObject node, string key, string path, int version, List<VisualEffectValidationMessage> errors, bool allowed, string allowedOn)
+    {
+        if (node[key] == null)
+        {
+            return;
+        }
+
+        if (!allowed)
+        {
+            AddError(errors, Join(path, key), $"is only supported on {allowedOn} elements.");
+        }
+
+        if (version < VisualEffectAsset.ElementViewVersion)
+        {
+            AddError(errors, Join(path, key), "requires visual effect version 12.");
+        }
+    }
 
     private static EffectAnchorData? GetAnyAnchor(VisualEffectElement element)
         => element is VisualEffectTrailElement trail ? trail.Anchor : GetAnchor(element);
@@ -378,6 +416,16 @@ public static class VisualEffectAssetJsonSerializer
                 if (mesh.Flipbook != null)
                 {
                     node["flipbook"] = SaveMeshFlipbook(mesh.Flipbook);
+                }
+
+                if (mesh.RenderLayer != MeshRenderLayer.Default)
+                {
+                    node[RenderLayerKey] = GetRenderLayerName(mesh.RenderLayer);
+                }
+
+                if (mesh.BackgroundPriority != 0)
+                {
+                    node[BackgroundPriorityKey] = mesh.BackgroundPriority;
                 }
 
                 break;
@@ -566,6 +614,17 @@ public static class VisualEffectAssetJsonSerializer
         }
 
         return node;
+    }
+
+    /// <summary>The name of a render layer in a <c>.vfx</c> file, the one of the model components.</summary>
+    public static string GetRenderLayerName(MeshRenderLayer layer)
+    {
+        return layer switch
+        {
+            MeshRenderLayer.Default => "default",
+            MeshRenderLayer.Background => "background",
+            _ => throw new ArgumentOutOfRangeException(nameof(layer), layer, "Unknown render layer."),
+        };
     }
 
     /// <summary>The name of a texture mode in a <c>.vfx</c> file.</summary>
@@ -938,7 +997,21 @@ public static class VisualEffectAssetJsonSerializer
             RotationDegrees = ReadVector3(node, "rotation_degrees", path, errors) ?? Vector3.Zero,
             Anchor = ReadAnchor(node, "anchor", path, errors),
             Flipbook = ReadMeshFlipbook(node, path, errors),
+            BackgroundPriority = ReadInteger(node, BackgroundPriorityKey, path, errors) ?? 0,
         };
+
+        switch (ReadString(node, RenderLayerKey, path, errors))
+        {
+            case null:
+            case "default":
+                break;
+            case "background":
+                mesh.RenderLayer = MeshRenderLayer.Background;
+                break;
+            case { } layerName:
+                AddError(errors, Join(path, RenderLayerKey), $"must be one of default, background, but is \"{layerName}\".");
+                break;
+        }
 
         string? blendName = ReadString(node, "blend", path, errors);
         if (blendName != null)
