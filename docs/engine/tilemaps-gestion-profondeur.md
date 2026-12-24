@@ -181,6 +181,8 @@ For a layer that carries metadata, whose role keeps chunking (`KeepsStaticChunki
 worldZ = translation.Z + DeriveDepthOffset(layer.Depth.RenderPass) + layer.zOffset
 ```
 
+The layer part of these sums (pass offset and `zOffset`) is multiplied by the Z scale of the map, on both drawing paths.
+
 `RenderPassDepthOffset.DeriveDepthOffset` (`CasaEngine/Framework/Rendering/Depth/RenderPassDepthOffset.cs`) is pure and monotonic in the order of `RenderPass2D`: `Background` -3, `Ground` -2, `GroundDetails` -1, `YSortedWorld` 0 (the coplanar plane of the Y-sorted sprites), `Foreground` 1, `Effects` 2, `ScreenEffects` 3, `UI` 4; any other value gives 0. The step of 1 dominates every `zOffset` of existing content (all below 1), which keeps its role as a fine separator between layers of the same pass. This holds for the existing maps only: the Tiled importer writes `z_offset = layer index * 0.1` (`CasaEngine.EditorServices/Tiled/TiledMapImporter.cs`), so from the eleventh layer on the offset reaches 1.0, the step between two passes (D4, see [Limitations in tilemaps.md](tilemaps.md#limitations) and [the review](../audits/retrodoc-review-tilemaps.md)). The same computation feeds the Z range of the draw and `GetBoundingBox` (the spatial index of the world), so as never to cull a layer that the draw places elsewhere.
 
 **`SortingLayer`, `OrderInLayer` and `Elevation` are not consumed for a chunked layer**: only the pass (through `DeriveDepthOffset`) and `zOffset` order it. Reason: the non-static tiles of a chunked layer are queued and flushed after all the static batches of the view; at equal Z they would always win against a static batch, and only a distinct Z per layer correctly orders batches drawn at different moments of the flush.

@@ -99,18 +99,18 @@ comparisons on the off-diagonal terms).
 
 ### Semantics of the layer `zOffset`
 
-The two paths do not apply it in the same space:
+The layer Z is a local depth, scaled by the Z scale of the map on both paths:
 
 | Path | Application of the layer Z |
 | --- | --- |
-| axis-aligned | `worldZ = position.Z + layerZ` — **world Z, not scaled** |
+| axis-aligned | `worldZ = position.Z + layerZ * world Z scale` — **local depth, therefore scaled** |
 | rotation | `Matrix.CreateTranslation(0, 0, layerZ) * worldMatrix` — **local space, therefore scaled** |
 
 `layerZ` is `zOffset`, to which the depth offset of the render pass (`RenderPassDepthOffset.DeriveDepthOffset`) is added for
 a layer that carries depth metadata, stays in static chunks and is not sorted dynamically
 (`TileMapComponent.GetLayerRenderZOffset`).
 
-Same asset, different layer separation depending on the path. At `LocalScale = 0.05` (the case of
+With a scale of 0.05 on Z (`LocalScale = 0.05`, the case of
 `TileMap3dDemo`), a `zOffset` of 1 separates the layers by only 0.05 world unit: risk of
 z-fighting. Work around it by increasing the `zOffset` values of the asset or the scale of the component.
 

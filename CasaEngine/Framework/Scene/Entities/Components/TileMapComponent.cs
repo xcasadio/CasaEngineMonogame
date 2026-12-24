@@ -488,8 +488,9 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
                 continue;
             }
 
+            // A layer offset is a local depth: scaled on Z, as the world matrix path does.
             var layerZ = GetLayerRenderZOffset(layer.TileMapLayerData);
-            var worldZ = translation.Z + layerZ;
+            var worldZ = translation.Z + layerZ * worldMatrix.M33;
             var staticBatchWorld = Matrix.CreateScale(scale.X, scale.Y, 1f) * Matrix.CreateTranslation(translation.X, translation.Y, worldZ);
 
             for (var chunkIndex = 0; chunkIndex < layer.Chunks.Count; chunkIndex++)
@@ -1984,6 +1985,7 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
     {
         minZ = translationZ;
         maxZ = translationZ;
+        var scaleZ = WorldMatrixWithScale.M33;
 
         for (var layerIndex = 0; layerIndex < Layers.Count; layerIndex++)
         {
@@ -1993,7 +1995,7 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
                 continue;
             }
 
-            var worldZ = translationZ + GetLayerRenderZOffset(layer.TileMapLayerData);
+            var worldZ = translationZ + GetLayerRenderZOffset(layer.TileMapLayerData) * scaleZ;
 
             if (worldZ < minZ)
             {
