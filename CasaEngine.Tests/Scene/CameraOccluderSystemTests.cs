@@ -222,6 +222,27 @@ public sealed class CameraOccluderSystemTests : IDisposable
     }
 
     [Fact]
+    public void AShakeThatTurnsTheCamera_KeepsTheAimedPoint()
+    {
+        // The turn is above the tolerance of the kept target: read in the shaken view, the camera would aim at nothing and the beam
+        // in front of its target would show.
+        CameraOccluderComponent marker = AddOccluder("Beam", Plate);
+        PerspectiveCameraComponent camera = AddCamera();
+        camera.SetPositionAndTarget(EyeBelow, TargetAbove);
+        var shake = new CameraOffsetLayer { Offset = new CameraShakeOffset(Vector3.Zero, new Vector3(CameraOccluderSystem.KeptTargetToleranceDegrees + 3f, 0f, 0f)) };
+        camera.AddOffset(shake);
+
+        System.BeginFrame(FrameSeconds);
+        RenderFrame frame = RenderFrameFactory.From(camera, new Rectangle(0, 0, 64, 64)) with { Projection = Projection };
+        System.BeginView(in frame, false);
+        float visibility = marker.CurrentViewVisibility;
+        System.EndView();
+
+        Assert.NotEqual(frame.UnshakenView, frame.View);
+        Assert.Equal(0f, visibility);
+    }
+
+    [Fact]
     public void WithoutAnAimedPoint_OnlyTheCameraVolumeCounts()
     {
         CameraOccluderComponent marker = AddOccluder("Beam", Plate);

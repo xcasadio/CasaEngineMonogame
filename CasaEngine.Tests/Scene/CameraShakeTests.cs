@@ -107,6 +107,18 @@ public sealed class CameraShakeTests : IDisposable
     }
 
     [Fact]
+    public void Noise_TurnsTheCameraIndependentlyOfItsOffset()
+    {
+        CameraShakeSettings settings = Valid with { PositionAmplitude = Vector3.One, RotationAmplitudeDegrees = Vector3.One, Waveform = CameraShakeWaveform.Noise };
+
+        CameraShakeOffset sample = CameraShakeLaw.Evaluate(in settings, 0.7d);
+
+        // Six axes, six noises: with amplitudes of 1, a shared one would show as two equal values.
+        float[] values = [sample.Position.X, sample.Position.Y, sample.Position.Z, sample.RotationDegrees.X, sample.RotationDegrees.Y, sample.RotationDegrees.Z];
+        Assert.Equal(6, values.Distinct().Count());
+    }
+
+    [Fact]
     public void TheSameSeed_GivesTheSameShake_AndAnotherSeedAnotherOne()
     {
         CameraShakeSettings settings = Valid with { Waveform = CameraShakeWaveform.Noise, Seed = 7 };

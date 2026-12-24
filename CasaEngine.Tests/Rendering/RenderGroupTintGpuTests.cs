@@ -215,6 +215,10 @@ public sealed class RenderGroupTintGpuTests
 
             Assert.Equal(untinted, scene.Draw(material, Black, effectDraw: effect));
             AssertColor(Texel.ToVector3(), untinted, "effect draw");
+
+            // The techniques of an effect do not read the tint, so the picture alone does not show one that reached the draw.
+            Assert.True(scene.TintGivenToTheDraw(material, Black, effect).IsNone);
+            Assert.Equal(Black, scene.TintGivenToTheDraw(material, Black, null));
         });
     }
 
@@ -376,6 +380,30 @@ public sealed class RenderGroupTintGpuTests
         public Texture2D Texture => texture;
 
         public Texture2D FlatNormal => flatNormal;
+
+        /// <summary>The tint the renderer gives to the draw of one quad, read before the draw.</summary>
+        public RenderGroupTint TintGivenToTheDraw(MaterialBase material, RenderGroupTint tint, StaticModelEffectDraw effectDraw)
+        {
+            RenderGroupTint given = default;
+            StaticModelMesh quad = Quad(device, material);
+            try
+            {
+                Submit(() =>
+                {
+                    Add(quad, tint, MeshRenderLayer.Default, effectDraw);
+                    MethodInfo build = typeof(StaticMeshRendererComponent).GetMethod("BuildRenderItems", BindingFlags.Instance | BindingFlags.NonPublic);
+                    build.Invoke(renderer, [Field(typeof(StaticMeshRendererComponent), "_meshInfos").GetValue(renderer), SkinnedGpuScene.Frame()]);
+                    given = Assert.Single((List<RenderItem>)Field(typeof(StaticMeshRendererComponent), "_renderItems").GetValue(renderer)).GroupTint;
+                }, false, out _);
+            }
+            finally
+            {
+                quad.VertexBuffer.Dispose();
+                quad.IndexBuffer.Dispose();
+            }
+
+            return given;
+        }
 
         /// <summary>The centre pixel of one quad that covers the view, over a clear colour of 0.</summary>
         public Vector4 Draw(MaterialBase material, RenderGroupTint tint, bool linear = false, MeshRenderLayer layer = MeshRenderLayer.Default,
