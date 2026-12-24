@@ -165,6 +165,22 @@ public sealed class UIScreenSaveWorldAttachmentTests : IDisposable
         Assert.Equal(new Vector2(9, 9), Offset(Parse(File.ReadAllText(_assetPath))));
     }
 
+    [Fact]
+    public void TheAttachmentsTakenFromAnotherProgram_RebuildThePreview_EvenWhenTheXamlCannotBeWritten()
+    {
+        Load();
+        _panel.CurrentDocument!.Root!.SetProperty("Width", "210");
+        AddOutsideAttachment();
+        _panel.AcceptExternalVersion(_panel.ReadExternalVersion());
+        int rebuilds = 0;
+        _panel.DocumentLoaded += _ => rebuilds++;
+        File.SetAttributes(_xamlPath, FileAttributes.ReadOnly);
+
+        Assert.False(_panel.TrySaveDocument(out _));
+
+        Assert.Equal(1, rebuilds);
+    }
+
     [Theory]
     [InlineData("set")]
     [InlineData("add")]

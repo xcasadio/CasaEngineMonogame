@@ -430,7 +430,12 @@ public sealed class UIScreenPreviewPanel
             return false;
         }
 
-        bool tookAttachments = TryTakeWorldAttachments(assetOnDisk);
+        // Rebuilt at once: the document holds them now, whether the writes that follow succeed or not.
+        if (TryTakeWorldAttachments(assetOnDisk))
+        {
+            LoadDocumentDirectly(_currentDocument);
+        }
+
         string savedPath = _loadedAssetFilePath;
         try
         {
@@ -461,11 +466,6 @@ public sealed class UIScreenPreviewPanel
             _announcedXamlBytes = null;
             _announcedAssetBytes = null;
             errorMessage = null;
-            if (tookAttachments)
-            {
-                LoadDocumentDirectly(_currentDocument);
-            }
-
             return true;
         }
         catch (IOException ex)
