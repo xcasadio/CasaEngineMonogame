@@ -1,7 +1,7 @@
 # UI screens architecture
 
 > **Status:** Implemented
-> **Verified against:** `6ca39ee7d`; a screen leaving the stack during `ScreenStack.Update` against `7713aa428`
+> **Verified against:** `6ca39ee7d`; a screen leaving the stack during `ScreenStack.Update` against `7713aa428`; the cancel of screens written in code against `00061e5d0` (code and build)
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How the runtime hosts MGUI: one `UIRoot` per view with a `ScreenStack`, the CasaEngine-owned MonoGame backend under `Backend/MonoGame/`, the order of UI update and draw in a frame, the state of the `GraphicsDevice` around the UI, who owns and disposes what, how a `.uiscreen` loads, and where the code breaks the rules of `AGENTS.md` section 9.
 > **Code:** `CasaEngine/Framework/UI/`, `CasaEngine/Framework/UI/MGUI/`, `CasaEngine/Framework/UI/Backend/MonoGame/` (`CasaDesktopRuntime`, `CasaDrawTransaction`, `CasaDrawStateController`, `CasaMonoGameRenderInterop`, `CasaClipManager`, `CasaRuntimeBackendServices`, `CasaRenderSurfaceAdapter`, `CasaGameRenderHost`, `Assets/CasaUIAssetProvider`, `Primitives/`), `CasaEngine/Framework/Application/CasaEngineGame.cs`, `CasaEngine/Framework/Application/GameManager.cs`, `CasaEngine/Framework/Rendering/RenderPipeline.cs`, `CasaEngine/Framework/Rendering/DefaultUICompositionService.cs`, `CasaEngine.AposShapes/`
@@ -174,7 +174,7 @@ No threading found. `rg` for `Thread`, `Task`, `lock`, `Interlocked`, `async` an
 | `IRenderHost.PreviewUpdate`, `EndUpdate` | `ViewRenderHost`, `CasaGameRenderHost` | `CasaDesktopRuntime` (lambdas, never removed) |
 | `CasaDesktopRuntime.EndUpdate`, `TextEngineChanged` | `CasaDesktopRuntime` | Not checked: the subscribers are on the MGUI side |
 | `ViewManager.ViewAdded`, `ViewRemoved` | `ViewManager` | `CasaEngineGame` (creates and disposes the roots) |
-| `UINavigationInput.CancelNotHandled`, `SubmitOrCancelPressed` | `UINavigationInput` | `UIRoot` (reports a Cancel to the top `DataDrivenScreen`, skips its videos) |
+| `UINavigationInput.CancelNotHandled`, `SubmitOrCancelPressed`, `SubmitOrCancelActionPressed` | `UINavigationInput` | `UIRoot` (skips the videos of the top `DataDrivenScreen`; `Submit` to the top of the highest layer when it is an `IUIScreenSubmitHandler`, ADR-0410; a Cancel nothing consumed to the top `DataDrivenScreen`, otherwise to the top of the highest layer when it is an `IUIScreenCancelHandler`, ADR-0420: `UIRoot.ReportCancelToTopScreen`) |
 | `BitmapFont.Disposed` | `BitmapFont` | `UIFontRegistry` |
 | `SpriteBatch.Disposing` | MonoGame | `CasaTextureCache` |
 | Window `WindowClosed`, button command handlers | MGUI | screens written in code (see the demos) |

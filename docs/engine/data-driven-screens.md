@@ -1,12 +1,12 @@
 # Data-driven screens
 
 > **Status:** Implemented
-> **Verified against:** `1b3c049a7`; screens written in code against `8a4877614`
+> **Verified against:** `1b3c049a7`; screens written in code against `8a4877614`; the cancel of screens written in code against `00061e5d0` (code and build; its tests not run yet)
 > **Verification:** manual check missing
 > **Summary:** How a project with no gameplay DLL opens XAML screens, wires buttons to data-declared command actions, navigates with a UI input mapping, fades, animates its elements, plays named animation trees, starts commands on inputs, plays videos and chains timed screens from a startup cutscene.
-> **Code:** `CasaEngine/Framework/UI/DataDrivenScreen.cs`, `CasaEngine/Framework/UI/MGUI/UIScreenAsset.cs`, `CasaEngine/Framework/UI/UINavigationInput.cs`, `CasaEngine/Framework/UI/IUIScreenInputPolicy.cs`, `GameManager.OpenFirstScreen`
+> **Code:** `CasaEngine/Framework/UI/DataDrivenScreen.cs`, `CasaEngine/Framework/UI/MGUI/UIScreenAsset.cs`, `CasaEngine/Framework/UI/UINavigationInput.cs`, `CasaEngine/Framework/UI/IUIScreenInputPolicy.cs`, `CasaEngine/Framework/UI/IUIScreenCancelHandler.cs`, `GameManager.OpenFirstScreen`
 
-The system as a whole (stack, bases, world UI, scaling) is in [UI screens](ui-screens.md); this page is the data-driven part. A project with no gameplay DLL can open a XAML screen, wire its buttons to actions and change world from its data alone. The decisions are ADR-0078, ADR-0079, ADR-0080, ADR-0081, ADR-0082, ADR-0334, ADR-0335, ADR-0336, ADR-0337, ADR-0338, ADR-0414 and ADR-0405. `Projects/SampleProject` is the working example, and `Projects/PixelUiSample` adds a design resolution, a bitmap font, its own keys, a screen fade, a subtractive image, a fade when a screen opens, choices that fade and slide in after it, a marker on the focused button hidden during waits, several inputs per action and a title that navigates up and down only.
+The system as a whole (stack, bases, world UI, scaling) is in [UI screens](ui-screens.md); this page is the data-driven part. A project with no gameplay DLL can open a XAML screen, wire its buttons to actions and change world from its data alone. The decisions are ADR-0078, ADR-0079, ADR-0080, ADR-0081, ADR-0082, ADR-0334, ADR-0335, ADR-0336, ADR-0337, ADR-0338, ADR-0414, ADR-0405 and ADR-0420. `Projects/SampleProject` is the working example, and `Projects/PixelUiSample` adds a design resolution, a bitmap font, its own keys, a screen fade, a subtractive image, a fade when a screen opens, choices that fade and slide in after it, a marker on the focused button hidden during waits, several inputs per action and a title that navigates up and down only.
 
 A project with a DLL keeps every existing path: a `XamlUIScreenBase` subclass reads none of the fields below. `FirstScreenName` applies to every project, though: a value left in a project with a DLL opens that screen, and one that names no screen stops the game when the first world loads.
 
@@ -368,6 +368,34 @@ public sealed class ShopScreen : XamlUIScreenBase
 - `IsNavigationSuspended` (false by default): while it is true the keyboard, the gamepad and the mouse reach nothing, as during the wait of a data-driven screen (ADR-0081, ADR-0335). A press held through it acts only once released.
 - `NavigationDirections` (`All` by default): as `navigation_directions`, through a `UIInputMapping` only. A screen written in code has no load to refuse it at: without a mapping the value is simply not read.
 - A data-driven screen answers both from its waits and its `navigation_directions`, unchanged. A screen that implements `IUIScreen` without the interface never suspends the navigation nor limits the directions.
+
+A screen written in code acts on Cancel through the optional interface `IUIScreenCancelHandler` (ADR-0420), the counterpart of `IUIScreenSubmitHandler` (ADR-0410):
+
+```csharp
+public sealed class PartyMenuScreen : XamlUIScreenBase, IUIScreenCancelHandler
+{
+    private readonly Action _close;
+
+    public PartyMenuScreen(XamlDocumentSource source, Action close) : base(source) => _close = close;
+
+    public override UILayer Layer => UILayer.Menu;
+
+    public bool HandleCancel()
+    {
+        _close(); // the game removes the screen from its view
+        return true;
+    }
+    // ...
+}
+```
+
+- **Order.** The focused element gets Cancel first: an open combo box closes, and a key a focused text box keeps stays its own. Only a Cancel nothing consumed reaches the screen. Before both, a press that skips a video of a data-driven top screen is consumed and goes nowhere else.
+- **Target.** The screen at the top of the highest layer: the last pushed among the screens of the highest `UILayer`, as for `HandleSubmit`. A HUD screen pushed after a menu does not take the menu's Cancel.
+- **Data-driven screens keep their path.** When the last screen pushed, whatever its layer, is a data-driven screen, it gets the Cancel for its `cancel_command`, and no screen written in code gets it.
+- **Dialogue box.** The engine's dialogue box ignores Cancel. Shown in the `Modal` layer, it is the target, so a menu below it gets nothing.
+- **One target, one call per press.** `HandleCancel` is called on the press, never on a repeat: a key held two seconds counts once. What it returns sends the press to no other screen. The screen may leave the stack or push another one inside the call; the screen it uncovers gets nothing until the key is released and pressed again.
+- **Suspended navigation.** While the last screen pushed suspends the navigation, nothing is called, and a key held since then counts only once released. A screen that must not act during its own animations checks them in `HandleCancel`, or suspends its navigation.
+- **Limits.** It needs a project with a `UIInputMapping`: without one, MGUI reads its own tables and the screen gets nothing. The engine demos bind Cancel to Escape, the gamepad B and Back, and the demo host also leaves a demo on Escape and Back: `WorldDialogueDemo` shows its menu closing with B. Tests: `CasaEngine.Tests/UI/UIScreenCancelHandlerTests.cs`.
 
 ## Screen animations and input commands
 
