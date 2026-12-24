@@ -26,9 +26,10 @@ In the editor, open the project, choose `Open world` or `Full game` in the toolb
 
 ## Controls
 
-- Menu and options: the mouse.
+- Menu: the mouse, or Tab to go from button to button and Enter to choose.
+- Options: the mouse, and the keyboard for the name.
 - Arrow keys: move the box.
-- Tab: the other world.
+- Tab: the other world, when the menu is closed.
 - Escape: the menu (full game only).
 
 ## What to look at

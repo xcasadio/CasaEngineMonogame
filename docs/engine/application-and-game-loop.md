@@ -128,8 +128,8 @@ The `Debug*` and `VSyncEnabled` keys exist only when the `FINAL` symbol is not d
 |---|---|---|---|---|---|
 | `Runtime` | managed by the game | yes | steps | refused | the standalone game (default) |
 | `EditorPreview` | managed by the editor | no | no | loaded | the editor in edit mode (`CasaEngine.Editor/GameEditor.cs`) |
-| `EditorSimulation` | managed by the editor | yes | steps | loaded | the editor in Play (`CasaEngine.Editor/PlayMode/EditorPlaySessionController.cs`) |
-| `EditorFullGame` | managed by the editor, with the screens and the interface mapping of the game | yes | steps | refused | nothing yet: made for the full game played in the editor ([ADR-0400](../decisions/0400-play-the-open-world-or-the-full-game.md)) |
+| `EditorSimulation` | managed by the editor | yes | steps | loaded | the editor in Play, open world (`CasaEngine.Editor/PlayMode/EditorPlaySessionController.cs`) |
+| `EditorFullGame` | managed by the editor, with the screens and the interface mapping of the game | yes | steps | refused | the editor in Play, full game ([ADR-0400](../decisions/0400-play-the-open-world-or-the-full-game.md)) |
 | `EditorLivePreview` | managed by the editor | no | does not step (the driver of the world steps it) | loaded | a world given it as `World.ExecutionPolicyOverride` |
 
 The full table of booleans, the per-world override and the reasons are in [world-execution-policy.md](world-execution-policy.md). `UseExternalViewManagement` is the boolean that matters most for the loop: when true, the game does not set the window up, does not build views, does not open the first screen and does not request the first world.
@@ -188,7 +188,7 @@ The default bootstrapper builds one view, `Default view`, with the clear colour 
 
 ### Close
 
-On `UnloadContent` the game clears the current world once (a failure is logged and does not stop the close), before the audio, physics and renderers are released ([ADR-0253](../decisions/0253-the-engine-clears-the-current-world-when-the-game-closes.md)). A current world replaced by another `World`, by a resume or by a restore is yours to clear; a request by name clears the current world itself. `GameInstance.OnShutdown` is called just after the current world is cleared.
+On `UnloadContent` the game clears the current world once (a failure is logged and does not stop the close), before the audio, physics and renderers are released ([ADR-0253](../decisions/0253-the-engine-clears-the-current-world-when-the-game-closes.md)). A current world replaced by another `World`, by a resume or by a restore is yours to clear; a request by name clears the current world itself. In the Play mode of the editor, the end of the session clears the ones you left. `GameInstance.OnShutdown` is called just after the current world is cleared.
 
 ## C# usage
 
@@ -297,7 +297,7 @@ Tests of the system: `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --no-
 
 ## Editor integration
 
-The editor hosts a game of its own: `HostedEditorGameAdapter` (a `CasaEngineGame`) with the `EditorPreview` policy, and `CasaEngine.Editor/GameEditor.cs` calls its `InitializeHost`, `UpdateHost` and `DrawHost`. In Play the policy becomes `EditorSimulation` (see [../editor/play-in-editor.md](../editor/play-in-editor.md)). The editor sets `GameSettings.AssemblyManager.AssemblyLoader` to a shadow-copy loader so that the gameplay DLL can be rebuilt while the project is open. The hot-reload methods `ReloadMaterialAsset`, `ReloadParticleAsset`, `ReloadSpriteAsset` and `ReloadBuiltInShader` of `CasaEngineGame` have only the editor as caller (D6).
+The editor hosts a game of its own: `HostedEditorGameAdapter` (a `CasaEngineGame`) with the `EditorPreview` policy, and `CasaEngine.Editor/GameEditor.cs` calls its `InitializeHost`, `UpdateHost` and `DrawHost`. In Play the policy becomes `EditorSimulation` or `EditorFullGame`, and `EditorGameHost` is the host of the game (see [../editor/play-in-editor.md](../editor/play-in-editor.md)). The editor sets `GameSettings.AssemblyManager.AssemblyLoader` to a shadow-copy loader so that the gameplay DLL can be rebuilt while the project is open. The hot-reload methods `ReloadMaterialAsset`, `ReloadParticleAsset`, `ReloadSpriteAsset` and `ReloadBuiltInShader` of `CasaEngineGame` have only the editor as caller (D6).
 
 ## Constraints
 
