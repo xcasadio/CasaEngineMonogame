@@ -1250,7 +1250,8 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
     {
         int left = window.Left + (topLeft.X > topRight.X ? 1 : 0);
         int top = window.Top + (topLeft.Y < bottomLeft.Y ? 1 : 0);
-        return new Vector4(left, top, left + window.Width - 1, top + window.Height - 1);
+        // A window without a column or a row keeps its first one, the texel the PS1 reads.
+        return new Vector4(left, top, left + Math.Max(window.Width - 1, 0), top + Math.Max(window.Height - 1, 0));
     }
 
     /// <summary>

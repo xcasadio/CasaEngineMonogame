@@ -33,6 +33,15 @@ public class SpriteRendererComponentPsxQuadTests
     private static readonly Vector2 Center = new(21.5f, 11f);
 
     [Fact]
+    public void Bounds_OfAWindowWithoutAColumnOrARow_AreItsFirstTexel()
+    {
+        var bounds = SpriteRendererComponent.ComputePsxQuadTexelBounds(new Rectangle(8, 9, 0, 0),
+            new Vector3(0f, 10f, 0f), new Vector3(10f, 10f, 0f), new Vector3(0f, 0f, 0f));
+
+        Assert.Equal(new Vector4(8f, 9f, 8f, 9f), bounds);
+    }
+
+    [Fact]
     public void Corners_AreWrittenInTheSlotsTrBrBlTl_AsOffsetsFromTheirCentre()
     {
         var component = CreateComponent();
