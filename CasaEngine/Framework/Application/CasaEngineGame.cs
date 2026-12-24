@@ -1307,7 +1307,7 @@ public class CasaEngineGame : Game, IObservableUpdate
 
     /// <summary>
     /// Clears the current world when the game closes (ADR-0253), once and before anything it uses is released, then ends the
-    /// game instance.
+    /// game instance and stops the plugins of the project (ADR-0406).
     /// MonoGame 3.8.5.1 closes in this order: <c>OnExiting</c> (which a handler can cancel), <c>UnloadContent</c>, then, when
     /// the caller disposes the game, <see cref="Dispose(bool)"/> - game components (audio, physics, renderers), the content
     /// manager, the graphics device. This runs after the exit is confirmed and before any of that, so <c>OnEndPlay</c> and
@@ -1318,7 +1318,21 @@ public class CasaEngineGame : Game, IObservableUpdate
     protected override void UnloadContent()
     {
         EndGame();
+        StopPlugins();
         base.UnloadContent();
+    }
+
+    // After the world and the game instance, whose code may be of a plugin, and before the content: the reverse of the start.
+    private static void StopPlugins()
+    {
+        try
+        {
+            GameSettings.PluginManager.StopForExit();
+        }
+        catch (Exception exception)
+        {
+            Logs.WriteException(exception);
+        }
     }
 
     /// <summary>Releases what the render pipeline generated (image-based-lighting textures, BRDF table) before the device goes away.</summary>

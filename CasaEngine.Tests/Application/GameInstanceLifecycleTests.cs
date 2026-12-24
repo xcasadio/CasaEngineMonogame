@@ -105,6 +105,44 @@ public class GameInstanceLifecycleTests
     }
 
     [Fact]
+    public void TheEndOfTheGame_StopsThePlugins_OnceAndAfterTheGameInstance()
+    {
+        using var project = new Plugins.PluginTestProject();
+        project.AddPlugin("Ending", Plugins.PluginTestProject.ReportingPlugin("Ending"));
+        project.AddPlugin("Failing", Plugins.PluginTestProject.ReportingPlugin("Failing").Replace(
+            "Events.Add(\"Failing stop\")", "throw new System.InvalidOperationException(\"on purpose\")"));
+        var plugins = GameSettings.PluginManager;
+        bool wasCollectible = plugins.IsCollectible;
+        var prepareModule = plugins.PrepareModule;
+        plugins.PrepareModule = null;
+        plugins.IsCollectible = true;
+        try
+        {
+            plugins.Load(project.Settings, project.Path);
+            project.Events.Clear();
+            HeadlessGameRig? rig = null;
+            rig = NewRig(new RecordingGameInstance
+            {
+                Start = () => rig!.Manager.SetWorldToLoad("first.world"),
+                Shutdown = () => project.Events.Add("shutdown"),
+            });
+            rig.Game.StartGame();
+
+            rig.Close();
+            rig.Close();
+
+            Assert.Equal(["shutdown", "Failing undo", "Ending stop", "Ending undo"], project.Events);
+            Assert.Empty(plugins.Plugins);
+        }
+        finally
+        {
+            plugins.Unload();
+            plugins.PrepareModule = prepareModule;
+            plugins.IsCollectible = wasCollectible;
+        }
+    }
+
+    [Fact]
     public void TheStart_ReceivesTheArgumentsOfTheLauncher()
     {
         HeadlessGameRig? rig = null;

@@ -267,10 +267,11 @@ Relecture de `ac43ebc09` par le coordinateur : neuf constats, vérifiés dans le
   - Validation : tests ciblés.
   - Commit : `fix(plugins): look components up the same way in the game and the editor`
   > Validation (2026-12-24) : le jeu parcourait aussi les dépendances privées, l'éditeur non ; les deux ne voient plus que les modules enregistrés, et un type qui ne se charge pas est ignoré. `PluginComponentLookupTests` : le cas du jeu échouait avant, les 2 passent. Après : tests `CasaEngine.Tests.Plugins`, cycle de vie, détails et poignées 516/516 ; jeu, éditeur et tests compilent sans erreur.
-- [ ] ⏳ 7.5 Arrêter les plugins une fois à la sortie du jeu, avant la libération du contenu (constat 7).
+- [x] ✅ 7.5 Arrêter les plugins une fois à la sortie du jeu, avant la libération du contenu (constat 7).
   - Fichiers : `CasaEngine/`, tests.
   - Validation : tests ciblés.
   - Commit : `fix(plugins): stop the plugins when the game exits`
+  > Validation (2026-12-24) : les plugins s'arrêtent une fois, après l'instance de jeu et avant le contenu ; une exception est écrite dans le journal. Sans l'appel ajouté, le test neuf échoue (les plugins ne reçoivent rien après `shutdown`). Après : tests `CasaEngine.Tests.Plugins`, cycle de vie, détails et poignées 516/516 ; jeu, éditeur et tests compilent sans erreur.
 - [ ] ⏳ 7.6 Supprimer les copies de chargement et les dossiers de compilation qui ne servent plus, jamais ceux d'un autre éditeur ouvert (constat 8).
   - Fichiers : `CasaEngine.EditorServices/Plugins/`, tests.
   - Validation : tests ciblés.
@@ -283,6 +284,18 @@ Relecture de `ac43ebc09` par le coordinateur : neuf constats, vérifiés dans le
   - Fichiers : tests, ADR des plugins.
   - Validation : tests ciblés.
   - Commit : `test(plugins): unload a plugin with a panel, an enum and an edited asset`
+- [ ] ⏳ 7.9 Ne pas fermer l'éditeur quand le code du projet ne peut pas ouvrir un monde, depuis le Content Browser ou à l'ouverture du projet (seconde revue, point B).
+  - Fichiers : `CasaEngine.Editor/Extensibility/ReloadedWorldKeeper.cs`, `CasaEngine.Editor/GameEditor*.cs`, tests.
+  - Validation : tests ciblés ; parcours dans l'éditeur.
+  - Commit : `fix(editor): keep the editor open when a world cannot be opened`
+- [ ] ⏳ 7.10 Montrer un message quand la compilation des plugins ne peut pas être lancée (seconde revue, point C).
+  - Fichiers : `CasaEngine.EditorServices/Plugins/EditorPluginReloadCoordinator.cs`, tests.
+  - Validation : tests ciblés.
+  - Commit : `fix(plugins): report a build that cannot run`
+- [ ] ⏳ 7.11 Cinq rechargements de suite dans l'éditeur, avec le panneau, l'inspecteur et le composant en service ; un de plus après un clic sur la liste d'une énumération du plugin. Relever la mémoire et si l'ancien code est libéré.
+  - Dépendances : 7.8 ; la version finale de MGUI, donnée par le coordinateur.
+  - Validation : parcours dans l'éditeur.
+  - Commit : `docs(openspec): record the reload trial of project plugins`
 
 ## Points ouverts
 
