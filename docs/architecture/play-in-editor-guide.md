@@ -81,8 +81,8 @@ flowchart LR
 
 `GameEditor.StartPlayMode` first ends the gesture in progress, then builds and reloads the scripts or plugins that changed (`HandleEditingLifecycle.TryStartPlay`): a refusal there leaves everything as it was. Then `StartSession`:
 
-1. Reads the current world of `GameManager`; with none, logs a warning and returns `false`. A world opened in the same frame is loaded first.
-2. Captures the edit world once (`EditorWorldPlaySnapshot.Capture`) and creates the host (`CreateGameHost`), which notes the look of the view. An error up to here goes up and nothing has changed.
+1. Reads the current world of `GameManager`; a world opened in the same frame is loaded first. With none, the open world is refused: a warning, and `false`. The full game needs none.
+2. Captures the edit world once (`EditorWorldPlaySnapshot.Capture`), when there is one, and creates the host (`CreateGameHost`), which notes the look of the view. An error up to here goes up and nothing has changed.
 3. `EditorWorldSleepService.Sleep(editWorld)`, then the engine detaches it: `CurrentWorld` is null, as for a game that starts.
 4. Sets `ExecutionPolicy` (`EditorFullGame` or `EditorSimulation`), begins the engine session with the host, makes the file of the edit world come from the copy (`GameManager.WorldSourceOverride`), and sets `TimeScale` to 1.
 5. Raises `SessionStarted`. `GameEditor.OnPlaySessionStarted` stops a camera look-through, sets `IsSuspended` on the history and calls `WorldViewportPanel.EnterPlayMode` (saves the editor camera state, assigns player 1 and the keyboard focus to the view, sets the view active, orange border).
@@ -117,7 +117,7 @@ A game that calls `RequestExit` only sets `EditorGameHost.IsExitRequested`; `Gam
 
 ## Update and render order
 
-The hosted runtime updates in `GameEditor.Update`: remote commands pump, then `_editorRuntime.UpdateHost`. In `Draw`, `WorldViewportPanel.PrepareForHostDraw` rebinds the views to the current world before `DrawHost`, because the runtime renders its views during `DrawHost`, before `DrawViewport` runs; without the rebind a view would render for one frame the previous world, which can be already cleared after a Stop. As a second guard, `PhysicsDebugViewRendererComponent.RenderForView` returns when the view's world has no physics world (a world cleared by a swap or a Stop, or not loaded yet), so the debug render does not fault on that transient state. `DrawViewport` during Play keeps the camera the host gave to the view, and the gizmo off.
+The hosted runtime updates in `GameEditor.Update`: remote commands pump, then `_editorRuntime.UpdateHost`. In `Draw`, `WorldViewportPanel.PrepareForHostDraw` runs before `DrawHost`, because the runtime renders its views during `DrawHost`, before `DrawViewport` runs. Outside Play it binds the view to the current world. During Play it leaves the world of the view alone: the host binds it (`ShowPlayWorld`), and `ExitPlayMode` gives the view the current world back at once. As a second guard, `PhysicsDebugViewRendererComponent.RenderForView` returns when the view's world has no physics world (a world cleared by a swap or a Stop, or not loaded yet), so the debug render does not fault on that transient state. `DrawViewport` during Play keeps the camera the host gave to the view, and the gizmo off.
 
 While a session runs and the view of the game has the keyboard, `GameEditor.LeaveNavigationToGame` suspends the navigation of the editor desktop before its update: otherwise Tab gives the keyboard to a text box of the editor and Enter presses its focused button.
 
@@ -164,7 +164,7 @@ Not applicable: Play adds no asset path. The play world loads through the normal
 - A failed script build cancels Play before the service is called (`GameEditor.StartPlayMode`); `StartPlayMode`, `StopPlayMode` and `TogglePlayModePause` catch every exception, log it as an error and resynchronise the toolbar.
 - A start that fails after the copy ends the session: see [Start](#start).
 - Fail-stop: `GameEditor.Update` and `Draw` catch any exception of `UpdateHost` and `DrawHost` while a session is active, log it and call `StopPlayMode`. The catch applies to engine exceptions too.
-- D10 (question): `OpenProjectLauncher` is refused during a session, but `QueueProjectOpen` and `QueueProjectCreate` do not look at it; the gate `_projectSwitchGate` stops Play only when documents are modified and the user chooses to save. What becomes of the held worlds after `OnProjectLoaded` was not read.
+- D10 of the review is fixed: a project opened or created from a launcher that was already open runs through `GameEditor.RunProjectAction`, which stops the session first and leaves the project unchanged when the session does not stop.
 - D7 (question): `IsSuspended` makes `Execute` and `RefuseWhileSuspended` refuse with a warning, and `Undo` and `Redo` return `false` silently. `DocumentInspectorHistory.CanRecord` is false while suspended, so the Sound, Sprite, StaticModel and Texture writes are applied untracked.
 - D9: three of the checks of `--play-smoke` are written only when the three conditions they test are true, so they cannot fail.
 
@@ -174,7 +174,7 @@ No registry. A different backend for a session would implement `IEditorPlaySessi
 
 ## Performance constraints
 
-Start and Stop run once per user action and may allocate (serialisation, a new world). No per-frame cost is added by the state machine. `SynchronizePlayToolbarState` is called on state changes and after each action, not per frame. `DrawViewport` compares a camera reference each frame during Play.
+Start and Stop run once per user action and may allocate (serialisation, a new world). No per-frame cost is added by the state machine. `SynchronizePlayToolbarState` is called on state changes and after each action, not per frame. During Play, `DrawViewport` only turns the gizmo off and refreshes the texture of the view each frame.
 
 ## Patterns in use
 
