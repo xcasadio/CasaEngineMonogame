@@ -123,10 +123,14 @@ before.
 
 - Source of the rate: psx-spx, "SPU Noise Generator". At a fixed clock the level is the one of its timer, frame for
   frame; a test checks the 64 clocks.
-- Source of the immediate change: psx-spx says nothing about it. The emulator `pcsx-redux` (`src/spu/noise.cc`, commit
-  `3ab302228`; read, nothing copied) reads a free position with the current clock, in a rule it announces as measured
-  on SCPH-1000 and SCPH-1001. Before, the timer kept the period of the old clock, and the level could stay still for
-  8000h frames (0.74 s) after the slowest clock.
+- The immediate change departs from psx-spx on purpose. Its pseudo-code, followed to the letter, keeps the timer loaded
+  with the period of the old clock, as the engine did before: the level could stay still for 8000h frames (0.74 s) after
+  the slowest clock.
+- The emulator `pcsx-redux` (`src/spu/noise.cc`, commit `3ab302228`; read, nothing copied) also applies the new clock at
+  the next sample. This is how its code behaves, not a measure it announces: what it announces as measured on SCPH-1000
+  and SCPH-1001 is the place of the moves in the period.
+- Its position is reduced to the period of the current clock at each sample; the engine's is not, and counts the frames
+  modulo the longest period. The two differ after a change from a fast clock to a slow one.
 - Limits: this project has measured no console, and the tests of that emulator cover fixed clocks, not a change while the
   generator runs. The place in the period just after a change is a choice (frames since the start, modulo the
   period). That emulator also places the moves on eighths of the period when `step` is not 0; the engine keeps the even

@@ -428,10 +428,10 @@ public sealed class PsxSpu
     // Noise generator of psx-spx "SPU Noise Generator", once per output frame, before the voices. A period is
     // 20000h SHR NoiseShift frames and the level moves NoiseStep times in it, spread evenly, once per frame at most. At a
     // fixed clock this is the timer of psx-spx, frame for frame.
-    // AMBIGUOUS (psx-spx): the initial position and noise level are not specified (both zero), nor what a new clock does
-    // to the period that runs. A timer that keeps the period it was loaded with would hold the level for up to 8000h
-    // frames after the slowest clock; here the position runs freely and only the current clock reads it
-    // (docs/engine/psx-spu.md, "Accuracy").
+    // AMBIGUOUS (psx-spx): the initial position and noise level are not specified (both zero).
+    // On purpose, not the pseudo-code to the letter: its timer keeps the period it was loaded with, and would hold the
+    // level for up to 8000h frames after the slowest clock. Here the position runs freely and only the current clock
+    // reads it (docs/engine/psx-spu.md, "Accuracy").
     private void StepNoise()
     {
         var periodBits = 17 - _noiseShift;

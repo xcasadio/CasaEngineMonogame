@@ -10,8 +10,8 @@ Short sounds, streamed music and mixing buses. The architecture decisions are fi
 [analysis-audio-system.md](../audits/analysis-audio-system.md) (§3).
 Decisions: see [ADR-0001](../decisions/0001-audio-runtime-architecture-v1.md), [ADR-0002](../decisions/0002-audio-asset-format-and-editor-scope-v1.md), [ADR-0039](../decisions/0039-software-stereo-voices.md), [ADR-0040](../decisions/0040-project-audio-mute-setting.md) and [ADR-0055](../decisions/0055-engine-owned-software-audio-mixer-with-thin-native-outputs.md) (the engine software mixer, §1 bis).
 Software PlayStation SPU, hosted by the software backend: [psx-spu.md](psx-spu.md) ([ADR-0058](../decisions/0058-a-software-playstation-spu-hosted-by-the-software-audio-backend.md)).
-Its noise clock acts at the next frame, a rule an emulator announces as measured on consoles; this project has not
-measured a change while the generator runs ([sources and limits](psx-spu.md#accuracy)).
+Its noise clock acts at the next frame. This departs on purpose from the timer of psx-spx, and no console measure of a
+change while the generator runs backs it ([sources and limits](psx-spu.md#accuracy)).
 Bus graph, effects, sends, ducking, fades and snapshots of the software backend: §2 bis ([ADR-0059](../decisions/0059-a-bus-graph-with-effects-mixed-by-the-software-audio-backend.md)).
 Random variations and voice priorities: §3 and §4 ([ADR-0063](../decisions/0063-sound-variations-and-voice-priorities.md)).
 Listener, 2D and 3D sounds, Doppler and game parameters: §5 quater ([ADR-0064](../decisions/0064-listener-spatial-audio-doppler-and-game-parameters.md)).
