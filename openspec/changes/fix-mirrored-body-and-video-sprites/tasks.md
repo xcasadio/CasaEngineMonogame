@@ -14,6 +14,6 @@ Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠�
 - [x] ✅ 1.8 Relecture N2 et N3 : un corps statique créé en retard suit l'échelle ; boîte tournée sous un parent à échelle nulle. Validation : 2 tests rouges avant.
 - [x] ✅ 1.9 Relecture N5 et N6 : tests du culling, du drapeau remis, du seuil et de l'échelle locale. Tests ajoutés : sprite tourné vu de dos placé ailleurs, drapeau remis, seuil, échelle locale.
 - [x] ✅ 1.10 Relecture N1, N8 et ADR : ADR-0448, ADR-0447, documentation. Validation : `openspec validate --all` 41/41.
-- [ ] ⏳ 1.11 Compilations et tests ciblés.
+- [x] ✅ 1.11 Compilations et tests ciblés. 2026-12-24 : les deux solutions et le projet de test à 0 erreur ; tests ciblés Rendering, Physics, Scene, TileMap, Animation, Video et Sprite : 5701 réussis sur 5701, graphiques compris, sans autre hôte de test ; `openspec validate --all` 41/41. Pas de suite complète.
 
 ## Points ouverts
