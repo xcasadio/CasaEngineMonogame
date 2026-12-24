@@ -17,6 +17,7 @@ public class StaticModelMesh
     private VertexPositionNormalTextureTangent[] _tangentVertices = Array.Empty<VertexPositionNormalTextureTangent>();
     private uint[] _indices = Array.Empty<uint>();
     private Color[] _colors = Array.Empty<Color>();
+    private StaticMorphTarget[] _morphTargets = Array.Empty<StaticMorphTarget>();
     private Dictionary<SubMesh, SubMeshCenter> _subMeshCenters;
 
     // Whether the triangles make a closed surface (IsClosedSurface): 0 not established yet, 1 closed, 2 open.
@@ -91,6 +92,18 @@ public class StaticModelMesh
     public IReadOnlyList<Color> GetColors() => _colors;
 
     /// <summary>
+    /// The shapes a visual effect can give the mesh (ADR-0410); empty for a mesh that has none. The mesh itself always holds its
+    /// base shape.
+    /// </summary>
+    public IReadOnlyList<StaticMorphTarget> MorphTargets => _morphTargets;
+
+    /// <summary>
+    /// Gives the mesh its morph targets, whose indices are those of <see cref="GetVertices"/>; null or empty removes them. Call
+    /// after <c>SetData</c>, which removes them.
+    /// </summary>
+    public void SetMorphTargets(StaticMorphTarget[] targets) => _morphTargets = targets ?? Array.Empty<StaticMorphTarget>();
+
+    /// <summary>
     /// Gives the mesh one vertex colour per vertex, display colours, in the order of <see cref="GetVertices"/> (ADR-0299); null or
     /// empty removes them. Call after <c>SetData</c>, which removes them, and before <see cref="Initialize"/>.
     /// </summary>
@@ -118,6 +131,7 @@ public class StaticModelMesh
         _vertices = vertices;
         _tangentVertices = Array.Empty<VertexPositionNormalTextureTangent>();
         _colors = Array.Empty<Color>();
+        _morphTargets = Array.Empty<StaticMorphTarget>();
         _indices = indices;
         _subMeshCenters?.Clear();
         _closedSurface = 0;
@@ -132,6 +146,7 @@ public class StaticModelMesh
         _tangentVertices = vertices;
         _vertices = ConvertVertices(vertices);
         _colors = Array.Empty<Color>();
+        _morphTargets = Array.Empty<StaticMorphTarget>();
         _indices = indices;
         _subMeshCenters?.Clear();
         _closedSurface = 0;
@@ -257,6 +272,7 @@ public class StaticModelMesh
         _vertices = element.GetElements("vertices", o => o.GetVertexPositionNormalTexture()).ToArray();
         _tangentVertices = LoadTangentVertices(element, _vertices, Name);
         _colors = LoadColors(element, _vertices.Length, Name);
+        _morphTargets = StaticMorphJsonSerializer.LoadMesh(element, _vertices.Length, Name);
         _indices = element.GetElements("indices", o => o.GetUInt32()).ToArray();
         _subMeshCenters?.Clear();
         _closedSurface = 0;
