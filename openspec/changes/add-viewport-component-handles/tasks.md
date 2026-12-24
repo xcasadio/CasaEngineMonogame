@@ -227,11 +227,12 @@ E1 désigne le changement `add-spline-asset`. Ses tâches 1.2, 2.1 et 2.3 suffis
   - Validation : l'exemple de fournisseur compile dans un test ; `bash Tools/check-docs.sh --strict` ; verdict de `doc-verifier`.
   - Commit : `docs(editor): document component handles and spline editing`
   > Validation (2026-12-24) : l'exemple de fournisseur du document est comparé au fichier compilé par un test, 109 tests réussis avec le registre. `check-docs.sh --strict` sort en 1 avec six lignes `MISSING-DOC`, et rien d'autre : trois documents de `add-project-plugins` pas encore écrits ici. Aucune ligne ne vient de ces documents ni de ceux de F.2. Verdict de `doc-verifier` non demandé : il revient à l'orchestrateur.
-- [ ] ⏳ I.3 Essai par un agent, sans souris, sur une copie de l'exemple et avec `--remote`. Enregistrer les étapes dans un script pour `casa-editor run`.
+- [x] ✅ I.3 Essai par un agent, sans souris, sur une copie de l'exemple et avec `--remote`. Enregistrer les étapes dans un script pour `casa-editor run`.
   - Dépend de : I.2.
   - Fichiers : `Projects/SplineEditingSample/remote-drag-check.json`.
   - Validation : lister ; tirer le point 2 en trois pas ; capturer au milieu ; valider ; annuler ; tirer puis abandonner ; insérer ; supprimer ; sauver ; annuler ; sauver ; comparer les fichiers ; vérifier le refus pendant Play. Joindre le compte rendu sous cette tâche.
   - Commit : `test(samples): add a remote check of spline handle drags`
+  > Validation (2026-12-24) : essai fait dans l'éditeur lancé, sur une copie. `casa-editor run` sort en 0 pour les 19 commandes : liste, point 2 tiré en trois pas avec une capture au milieu, validation, annulation, geste abandonné, insertion, suppression, sauvegarde, deux annulations, sauvegarde, liste. Après la première sauvegarde, le fichier de la courbe diffère ; après la seconde, il a les mêmes valeurs qu'au départ (seule la mise en forme du texte change). Pendant Play, `handle_select`, `handle_drag_begin` et `handle_action` sont refusées avec `play_mode_active`. Aucun avertissement ni erreur au journal. Écart : deux annulations au lieu d'une avant la seconde sauvegarde, une par action, pour pouvoir comparer les fichiers. La capture du milieu ne montre qu'un bout de la courbe dans la vue de départ.
 - [ ] ⏳ I.4 Scénario à essayer par l'auteur. La tâche reste 🧪 jusqu'à sa réponse.
   - Dépend de : I.3.
   - Fichiers : ce fichier seulement.
