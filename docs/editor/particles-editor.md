@@ -63,6 +63,7 @@ In a world, a selected entity (or a selected particle component) with an effect 
 | **Play**, **Pause**, **Stop**, **Restart**, **Frame effect** | Toolbar above the preview | Plays, pauses, stops and clears, or restarts the preview; frames the view on the effect. They are not history entries. |
 | **Loop** check box | Inspector, preview status | Overrides the looping of the emitters in the preview, then restarts it. Until it is clicked, each emitter follows its own **Looping**; at load the box is ticked when at least one emitter loops. |
 | **Sim Speed** slider | Inspector, preview status | Speed of the preview, 0 to 3. |
+| **Background** list | Inspector, preview status | `Dark` (default), `Medium` or `Light` background of the preview. A `Subtractive` or `Multiply` emitter shows only on a light one. A state of the view: the asset stays unmodified. |
 | **Save** | Inspector, under the status | Writes the asset when it is modified (see "Saving"). |
 | **Reload** | Inspector, under the status | Reads the file again into the panel. Refused while the panel holds unsaved changes: the status then ends as "Unable to reload particle asset.". |
 | **Add Emitter** | **Emitters** category | Appends an emitter named `Emitter <n>` with the default values of a new emitter. |
@@ -115,7 +116,7 @@ Numbers typed or stepped are brought back into their range. The column "History 
 | Size Min, Size Max | Size Min, Size Max | two floats (X, Y), each 0 to 100000 |
 | Color | Color | one colour; it replaces the start gradient by a constant gradient of that colour. The row shows the colour of the gradient at time 0. |
 | Texture | Texture | selector of the texture assets of the catalog; the reset button clears it |
-| Blend | Blend | list: `Alpha`, `Additive`, `Multiply` |
+| Blend | Blend | list: `Alpha`, `Additive`, `Multiply`, `Subtractive` |
 | Flipbook Columns, Flipbook Rows | same | integer, 1 to 64 |
 | Flipbook Frames | Flipbook Frames | integer, 1 to 4096 |
 | Random Frame | Random Frame | check box |
@@ -127,7 +128,15 @@ Numbers typed or stepped are brought back into their range. The column "History 
 
 A burst fires at its **Time** in seconds from the start of the emitter's cycle, as the runtime reads it; the class comment of `ParticleBurst` says "normalized" (see "Limitations", D11).
 
-The tables above do not list every row. The Inspector also has rows for the start delay, shape arc, rotation and direction, added start velocity, uniform size, discrete grids, damping, gravity and its factor, **Simulation Space**, collision, sub-emitters, **Render Mode** and static model, flipbook rows, flip probabilities, camera offset and billboard pivot; see [particle-system-features.md](../engine/particle-system-features.md#editor).
+The tables above do not list every row. The Inspector also has rows for the start delay, shape arc, rotation and direction, added start velocity, uniform size, discrete grids, damping, gravity and its factor, **Simulation Space**, **Forces**, collision, sub-emitters, **Render Mode**, static model and [mesh rotation](../engine/particle-system-features.md#mesh-rotation) (shown in Mesh mode), the length and end colours of a [stretched billboard](../engine/particle-system-features.md#stretched-billboards) (shown in StretchedBillboard mode), **Trail**, flipbook rows, flip probabilities, camera offset and billboard pivot; see [particle-system-features.md](../engine/particle-system-features.md#editor).
+
+### Forces
+
+The **Forces** group of an emitter lists its [forces](../engine/particle-system-features.md#forces). **Add Force** adds an attraction; **Type** changes what it does, and the rows below show only what the type reads, with the unit of the strength. **Move up**, **Move down** and **Remove** change the list. While a force or one of its rows is selected, the preview draws its centre, its axis with an arrow at the tip and, for a vortex or an orbit, a circle with arrows in the direction of the turn. The marks keep their size on the screen and never appear in a thumbnail.
+
+### Trail
+
+**Enabled** in the **Trail** group gives each particle a [ribbon](../engine/particle-system-features.md#ribbons); turning it off removes the module. The rows below set its lifetime, points, width, colour, texture, side and jitter; **Width Axis** shows with the **Axis** alignment only. **Total Points** is the number of ribbons times **Max Points**, in error above 65,536: lower **Max Points** or **Max Particles**. A new trail on an emitter with many particles starts with fewer points, to stay under that limit. When a ribbon loses points before their lifetime, the preview figures say "Trails are shortened by their Max Points".
 
 **Not editable in this tool.** The drag, the shape radius, angle, size and shell option, the initial rotation and angular velocity, the sort mode, depth options, render queue, layer and the "always visible" flag have no row. They are kept as they are when the asset is saved, and a preset sets some of them. `particle.set_property` accepts only the keys `particle.get` lists, and that list has no key for the simulation space or for most of the newer rows (D16, see [the review](../audits/retrodoc-review-particles.md)).
 
@@ -176,7 +185,7 @@ Each change made through the Inspector is one entry of the editor history, in th
 - A save does not drop the entries: before the merge of `main`, after `particle.save`, `history.undo` still answered `Set Rate` and the panel became modified again.
 - A change that leaves the serialized asset identical records no entry.
 - When the panel has no history context, the change is applied without an entry (`ApplyChange`).
-- The playback buttons, **Loop** and **Sim Speed** are not part of the history.
+- The playback buttons, **Loop**, **Sim Speed** and **Background** are not part of the history.
 - A drop on an entity is an entry of the world history, not of the particle history: before the merge of `main`, `history.undo` with no context answered `Add Particle System Component` and removed the component.
 
 ## Limitations

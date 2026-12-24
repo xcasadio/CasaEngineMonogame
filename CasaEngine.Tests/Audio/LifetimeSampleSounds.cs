@@ -1,7 +1,7 @@
 namespace CasaEngine.Tests.Audio;
 
 /// <summary>
-/// The two synthetic sounds of Projects/CutsceneAudioLifetimeSample, built with <see cref="WavBuilder"/>. They are integer
+/// The three synthetic sounds of Projects/CutsceneAudioLifetimeSample, built with <see cref="WavBuilder"/>. They are integer
 /// triangle waves whose lengths hold a whole number of periods, so the bytes are the same on every machine and the loop
 /// seam has no click; a data test compares them with the committed files.
 /// </summary>
@@ -25,6 +25,19 @@ internal static class LifetimeSampleSounds
     {
         var samples = new List<short>();
         AppendTriangle(samples, 25, SampleRate);
+        return Build(samples);
+    }
+
+    /// <summary>The samples of the attack of <see cref="BuildCharge"/>, which its sound asset plays once before its loop.</summary>
+    public const int ChargeLoopStart = SampleRate;
+
+    /// <summary>A one-second 441 Hz attack, then a loop of half a second of two notes (551 Hz then 735 Hz), held by a cutscene.</summary>
+    public static byte[] BuildCharge()
+    {
+        var samples = new List<short>();
+        AppendTriangle(samples, 50, ChargeLoopStart);
+        AppendTriangle(samples, 40, 5520);
+        AppendTriangle(samples, 30, 5520);
         return Build(samples);
     }
 

@@ -38,6 +38,7 @@ public class ParticleSystemComponent : SceneComponent
     private ParticleRendererComponent _reservedRenderer;
     private int _reservedPackets;
     private int _reservedQuads;
+    private int _reservedExplicitQuads;
     private readonly List<ParticleRenderPacket> _renderPackets = new(64);
     private float _simulationSpeed = 1.0f;
     private float _emissionScale = 1.0f;
@@ -336,13 +337,13 @@ public class ParticleSystemComponent : SceneComponent
             // Inside the render scope of its clock: the particles of the drawn step, placed by the drawn root; the matrix of the
             // instance stays the logic one (ADR-0378).
             extractionStartTimestamp = Stopwatch.GetTimestamp();
-            LastExtractedPacketCount = ParticleRenderPacketExtractor.Extract(_runtimeInstance, snapshot, drawnWorld, frame.CameraPosition, ColorTint, drawnColorScale, _renderPackets);
+            LastExtractedPacketCount = ParticleRenderPacketExtractor.Extract(_runtimeInstance, snapshot, drawnWorld, new ParticleView(in frame), ColorTint, drawnColorScale, _renderPackets, _particleRendererComponent?.ExplicitQuads);
         }
         else
         {
             _runtimeInstance.WorldMatrix = world;
             extractionStartTimestamp = Stopwatch.GetTimestamp();
-            LastExtractedPacketCount = ParticleRenderPacketExtractor.Extract(_runtimeInstance, drawnWorld, frame.CameraPosition, ColorTint, ColorScale, _renderPackets);
+            LastExtractedPacketCount = ParticleRenderPacketExtractor.Extract(_runtimeInstance, drawnWorld, new ParticleView(in frame), ColorTint, ColorScale, _renderPackets, _particleRendererComponent?.ExplicitQuads);
         }
 
         LastExtractionCpuMilliseconds = GetElapsedMilliseconds(extractionStartTimestamp);
@@ -513,6 +514,7 @@ public class ParticleSystemComponent : SceneComponent
 
         int packets = 0;
         int quads = 0;
+        int explicitQuads = 0;
         try
         {
             for (int i = 0; i < instance.Emitters.Length; i++)
@@ -526,6 +528,18 @@ public class ParticleSystemComponent : SceneComponent
                 else
                 {
                     quads = checked(quads + emitter.Capacity);
+                    if (emitter.Definition.Renderer.RenderMode == ParticleRenderMode.StretchedBillboard)
+                    {
+                        explicitQuads = checked(explicitQuads + emitter.Capacity);
+                    }
+                }
+                if (emitter.Trails is { } trails)
+                {
+                    // One packet for each ribbon, one quad between two of its points (ADR-0409).
+                    int ribbonQuads = checked(trails.Capacity * (trails.MaxPoints - 1));
+                    packets = checked(packets + trails.Capacity);
+                    quads = checked(quads + ribbonQuads);
+                    explicitQuads = checked(explicitQuads + ribbonQuads);
                 }
             }
 
@@ -533,9 +547,11 @@ public class ParticleSystemComponent : SceneComponent
             if (_reservedRenderer == null && _particleRendererComponent != null)
             {
                 _particleRendererComponent.ReserveCapacity(packets, quads);
+                _particleRendererComponent.ReserveExplicitQuads(explicitQuads);
                 _reservedRenderer = _particleRendererComponent;
                 _reservedPackets = packets;
                 _reservedQuads = quads;
+                _reservedExplicitQuads = explicitQuads;
             }
         }
         catch
@@ -557,9 +573,11 @@ public class ParticleSystemComponent : SceneComponent
         }
 
         _reservedRenderer?.ReleaseCapacity(_reservedPackets, _reservedQuads);
+        _reservedRenderer?.ReleaseExplicitQuads(_reservedExplicitQuads);
         _reservedRenderer = null;
         _reservedPackets = 0;
         _reservedQuads = 0;
+        _reservedExplicitQuads = 0;
     }
 
     /// <summary>Gives back the hold this component itself took on its particle effect asset (ADR-0037).</summary>

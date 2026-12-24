@@ -18,6 +18,7 @@ using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Application.Components.DebugTools;
 using CasaEngine.Framework.Input;
+using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Scene.World;
@@ -74,6 +75,12 @@ public class WorldViewportPanel : IDisposable
     /// Not read by a view of the edited world.
     /// </summary>
     public Func<Entity> PreviewSubject { get; set; }
+
+    /// <summary>
+    /// The particle force the document of a preview has selected, with the matrix of its emitter, or null; read at each draw, and
+    /// drawn over the view (ADR-0407). Null by default.
+    /// </summary>
+    internal Func<(ParticleForce Force, Matrix World)?> PreviewParticleForce { get; set; }
 
     public bool UseFront2dCamera { get; set; }
 
@@ -3234,6 +3241,10 @@ public class WorldViewportPanel : IDisposable
 
         var particleItems = CollectParticleItems(view.World);
         _particleWireOverlayRenderer?.Draw(graphicsDevice, in frame, particleItems);
+        if (PreviewParticleForce?.Invoke() is { } previewForce)
+        {
+            _particleWireOverlayRenderer?.DrawForce(graphicsDevice, in frame, previewForce.Force, previewForce.World);
+        }
 
         if (DrawsHiddenEntities)
         {

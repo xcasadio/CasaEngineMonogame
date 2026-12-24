@@ -10,6 +10,8 @@ Short sounds, streamed music and mixing buses. The architecture decisions are fi
 [analysis-audio-system.md](../audits/analysis-audio-system.md) (§3).
 Decisions: see [ADR-0001](../decisions/0001-audio-runtime-architecture-v1.md), [ADR-0002](../decisions/0002-audio-asset-format-and-editor-scope-v1.md), [ADR-0039](../decisions/0039-software-stereo-voices.md), [ADR-0040](../decisions/0040-project-audio-mute-setting.md) and [ADR-0055](../decisions/0055-engine-owned-software-audio-mixer-with-thin-native-outputs.md) (the engine software mixer, §1 bis).
 Software PlayStation SPU, hosted by the software backend: [psx-spu.md](psx-spu.md) ([ADR-0058](../decisions/0058-a-software-playstation-spu-hosted-by-the-software-audio-backend.md)).
+Its noise clock acts at the next frame. This departs on purpose from the timer of psx-spx, and no console measure of a
+change while the generator runs backs it ([sources and limits](psx-spu.md#accuracy)).
 Bus graph, effects, sends, ducking, fades and snapshots of the software backend: §2 bis ([ADR-0059](../decisions/0059-a-bus-graph-with-effects-mixed-by-the-software-audio-backend.md)).
 Random variations and voice priorities: §3 and §4 ([ADR-0063](../decisions/0063-sound-variations-and-voice-priorities.md)).
 Listener, 2D and 3D sounds, Doppler and game parameters: §5 quater ([ADR-0064](../decisions/0064-listener-spatial-audio-doppler-and-game-parameters.md)).
@@ -177,7 +179,9 @@ service.MasterLimiter.CeilingDb = -1f;              // active by default
 - **Fades**: `FadeVoice`, the fades of `MusicPlayer` and `FadeBus` become ramps
   interpolated per sample on the audio thread, starting at the next block. The public contract
   does not change: `GetVoiceVolume`, `IsFading`, the end of `StopWithFade` and the crossfades
-  follow a timeline kept on the game thread, within one block of the sound. Muting a bus
+  follow a timeline kept on the game thread, within one block of the sound. A voice that fades to a
+  stop is released by that timeline, but the mixer ends it with its ramp (`ReleaseAfterRamp`): the
+  whole fade is heard, even one shorter than a frame. Muting a bus
   during a fade takes effect at the next `Update`.
 - **Effects** (`CasaEngine.Framework.Audio.Effects`): `BiquadFilterEffect` (low-pass, high-pass,
   band-pass, peak, shelves; W3C Audio EQ Cookbook), `CompressorEffect` (Giannoulis,
@@ -350,7 +354,7 @@ above.
 | `reference_distance` / `max_distance` / `rolloff_factor` | 1 / unlimited / 1 | settings of the model, in world units |
 | `doppler_factor` | 0 | 0 = Doppler off |
 | `parameter_bindings` | none | bindings of game parameters to volume or pitch (§5 quater), at most eight |
-| `loop_start_sample` | 0 | integer, in frames (one sample per channel) from the first audio byte: the frame a looped streamed track returns to at the end of its data; 0 = the start of the file (§5) |
+| `loop_start_sample` | 0 | integer, in frames (one sample per channel) from the first audio byte: the frame a looped sound returns to at the end of its data; 0 = the start of the file |
 
 The ranges are **relative** to the played value: the factor multiplies the volume, the offset
 is added to the pitch. The draw is uniform; an inverted range is sorted at the draw, a
@@ -366,12 +370,16 @@ name and returns null: the whole sound is lost (D2 of [the review](../audits/ret
 `bus_name`, `volume_override`, `pitch_override` and `is_looped_override` (D2 and D13 of the review). An asset marked streaming is refused by `PlaySound` (throttled log, `AudioVoiceHandle.None`): it is played by
 `MusicPlayer.Play` (§5), which applies neither variations, nor priority, nor exclusion group.
 
-**Loop point** (`loop_start_sample`, ADR-0074). `SoundAsset.LoopStartSample` is a `long`, read as an exact JSON integer
+**Loop point** (`loop_start_sample`, ADR-0074, [ADR-0419](../decisions/0419-cutscenes-hold-named-sounds-and-resident-sounds-loop-a-region.md)). `SoundAsset.LoopStartSample` is a `long`, read as an exact JSON integer
 (not through a float: 16 777 217 stays 16 777 217); a negative value becomes 0; a token of another
 type (text, decimal number, boolean) keeps 0 with a warning that names the asset and the key. The key is written
-only at a non-zero value, right after `is_streaming`. It is used only by a sound that is both looped and streamed: a
-resident sound ignores it. The inspector has no row for this field (its numeric field is a float): set it in
-the `.sound` file; the preview copy of the inspector keeps it.
+only at a non-zero value, right after `is_streaming`. It is used only by a looped sound. The file plays once from its beginning, then loops from this frame to the end of its
+data: an attack followed by a loop is one short file. A streamed sound seeks (§5); a resident one gives the region to the
+voice (`AudioService.PlaySound`), and the software backend loops it to the sample. A start at or past the end of the file played, which a
+short variation can cause, warns (throttled log) and loops the whole file. The MonoGame fallback backend ignores the region of a
+resident sound and loops the whole file. The engine does not fade the seam: the last and first frames of the region must join.
+A looped resident `.sound` that already had this key ignored it before ADR-0419, and now follows it.
+In the inspector, it is the row **Loop start**.
 
 In the editor: right-click a folder → **Create Sound**, then double-click to open
 the document (ADR-0307): the tab shows the waveform of the main file and the Play and Stop buttons (preview);
@@ -696,16 +704,17 @@ priority of the asset. If the asset has a spatial mode, the emitter plays at its
 
 ## 7. Cutscenes
 
-Four actions are available:
+Five actions are available:
 
 | Action | Blocking? | Fields |
 |---|---|---|
-| `PlaySound` | no | `sound_asset_id`, `volume`, `bus_name`, `lifetime` |
+| `PlaySound` | no | `sound_asset_id`, `volume`, `bus_name`, `entity`, `bone`, `follow`, `lifetime`, `name` |
+| `StopSound` | no | `name`, `fade_out_seconds` |
 | `PlayMusic` | no | `sound_asset_id`, `fade_in_seconds`, `crossfade`, `lifetime` |
 | `StopMusic` | no | `fade_out_seconds` |
 | `FadeMusic` | **yes** | `target_volume`, `duration_seconds` |
 
-The first three are non-blocking: a cutscene usually wants a sound **on top of** an
+The first four are non-blocking: a cutscene usually wants a sound **on top of** an
 action, not instead of it. `FadeMusic` waits for the end of the ramp, because the next action
 must start on the new level; it brings the volume of the `Music` bus to `target_volume` (clamped to [0, 1]) over
 `duration_seconds`, it does not act track by track. `StopMusic` calls `MusicPlayer.StopAll(fade_out_seconds)`;
@@ -720,10 +729,16 @@ clears that world and `StopVoicesOwnedBy` stops it. With `"lifetime": "Game"`, t
 owner (null `owner` of `PlaySound` and of `MusicPlayer.Play`) and survives the change of
 world. A `Game` voice is stopped by `StopMusic` (which cuts every track, like a
 `PlayMusic` with `crossfade`), by its exclusion group (ADR-0083), by the end of a
-play-in-editor session or by the release of the audio service. **Limits**: there is no
-`StopSound` action, so a looped `Game` sound stops only through its exclusion group; only the
+play-in-editor session or by the release of the audio service. **Limits**: `StopSound`
+stops held sounds only (below), so a looped `Game` sound stops only through its exclusion group; only the
 sounds of the two actions are concerned (not `SoundEmitterComponent` nor UI screens). Example:
 `Projects/CutsceneAudioLifetimeSample` (tested data; listening was not verified).
+
+**Held sounds** (`name`, ADR-0419). A `PlaySound` with a `name` belongs to its play: it stops with a `StopSound` of that name, at
+the end of the play, or when its entity leaves the world, always with a fade of at least 10 ms unless the voice is paused. It pauses while the
+time of its play is stopped. That pause is a mark of its own in `AudioService`, apart from `Pause` and from `PauseAllExceptBus`:
+the voice plays only when none of the three holds it (a call to `Resume` still overrides `PauseAllExceptBus`, as before). The rules are in
+[the cutscene reference](cutscene_commandes_sequentielles_async_coroutine.md#held-sounds-playsound-with-a-name-and-stopsound-adr-0419).
 
 ---
 
@@ -780,8 +795,7 @@ Defects found by [the review](../audits/retrodoc-review-audio.md) that touch the
   voices (a stolen voice is lost, it does not resume); no delay or sequence of
   sounds.
 - **Loop point** (§3, §5): one point only, the start of the loop; no end point (the loop starts from the
-  end of the data), no seam fade from the engine (it is baked into the file); a resident sound ignores the key;
-  no inspector row. A looped region shorter than a buffer makes short buffers be submitted, so
+  end of the data), no seam fade from the engine (it is baked into the file). For a stream, a looped region shorter than a buffer makes short buffers be submitted, so
   a queue that is shallower in duration (the extreme case, a point on the last frame, submits buffers of one frame).
 - **Variations**: no anti-repetition of the drawn file; a variation file is loaded at its
   first playback, on the game thread (a hitch is possible for a big file), and stays in

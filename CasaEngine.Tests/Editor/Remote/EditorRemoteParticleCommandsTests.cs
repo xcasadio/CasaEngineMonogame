@@ -172,6 +172,7 @@ public sealed class EditorRemoteParticleCommandsTests : IDisposable
 
         Assert.Null(EditorRemoteParticleCommands.Validate("shape", Enum.GetNames<ParticleShapeType>()[0].ToLowerInvariant()));
         Assert.Null(EditorRemoteParticleCommands.Validate("blend", Enum.GetNames<ParticleBlendMode>()[0]));
+        Assert.Null(EditorRemoteParticleCommands.Validate("blend", nameof(ParticleBlendMode.Subtractive)));
         Assert.Null(EditorRemoteParticleCommands.Validate("texture", texture.ToString()));
         Assert.Null(EditorRemoteParticleCommands.Validate("texture", Guid.Empty.ToString()));
         Assert.NotNull(EditorRemoteParticleCommands.Validate("texture", sprite.ToString()));

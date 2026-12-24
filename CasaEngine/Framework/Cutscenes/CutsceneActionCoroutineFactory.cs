@@ -16,6 +16,7 @@ using CasaEngine.Framework.Input;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Rendering.ScreenEffects;
 using CasaEngine.Framework.Scene.Cameras;
+using CasaEngine.Framework.Scene.CameraShakes;
 using CasaEngine.Framework.Scene.Interpolation;
 using CasaEngine.Framework.UI;
 using CasaEngine.Framework.Scripting.Coroutines;
@@ -102,7 +103,8 @@ internal static class CutsceneActionCoroutineFactory
                 {
                     if (string.IsNullOrEmpty(playSoundAction.EntityName))
                     {
-                        PlaySound(playSoundAction, world, GetAudioService(world, owner));
+                        AudioService plainSoundService = GetAudioService(world, owner);
+                        HoldNamedSound(owner, playSoundAction, plainSoundService, PlaySound(playSoundAction, world, plainSoundService), null, playToken);
                         break;
                     }
 
@@ -116,6 +118,7 @@ internal static class CutsceneActionCoroutineFactory
 
                     AudioService soundService = GetAudioService(world, owner);
                     AudioVoiceHandle voice = PlaySoundAt(playSoundAction, world, soundService, soundPosition);
+                    HoldNamedSound(owner, playSoundAction, soundService, voice, soundSource.Entity, playToken);
                     if (playSoundAction.Follow && voice != AudioVoiceHandle.None)
                     {
                         // ADR-0317 P4: detached, so the action ends now, like a PlaySound; started now, the coroutine first runs on
@@ -134,6 +137,10 @@ internal static class CutsceneActionCoroutineFactory
                 GetAudioService(world, owner)?.Music.StopAll(stopMusicAction.FadeOutSeconds);
                 break;
 
+            case StopSoundCutsceneActionData stopSoundAction:
+                owner.StopHeldSounds(stopSoundAction.Name, stopSoundAction.FadeOutSeconds, playToken);
+                break;
+
             case FadeMusicCutsceneActionData fadeMusicAction:
                 AudioService fadeMusicService = GetAudioService(world, owner);
                 if (fadeMusicService != null)
@@ -148,6 +155,12 @@ internal static class CutsceneActionCoroutineFactory
 
             case FadeScreenCutsceneActionData fadeScreenAction:
                 ScreenEffectService fadeScreenService = GetScreenEffectService(world, owner);
+                if (owner is { IsManualClock: true })
+                {
+                    yield return RunSteppedScreenFade(fadeScreenAction, fadeScreenService, world, owner, playToken);
+                    break;
+                }
+
                 if (fadeScreenService == null)
                 {
                     break;
@@ -435,6 +448,23 @@ internal static class CutsceneActionCoroutineFactory
                     while (IsDampPending(eyePoint) || IsDampPending(focusPoint))
                     {
                         yield return null;
+                    }
+
+                    break;
+                }
+
+            case CameraShakeCutsceneActionData cameraShakeAction:
+                {
+                    if (!TryStartCameraShake(cameraShakeAction, world, owner, out string cameraShakeFailure))
+                    {
+                        FailPlay(owner, cameraShakeFailure, playToken);
+                        yield break;
+                    }
+
+                    // The director gives the shake its time and ends it with the play (ADR-0417 D5): the action only waits.
+                    if (cameraShakeAction.Wait)
+                    {
+                        yield return WaitFor(owner, cameraShakeAction.Seconds);
                     }
 
                     break;
@@ -750,6 +780,91 @@ internal static class CutsceneActionCoroutineFactory
                     break;
                 }
 
+            case AnimateTransformCutsceneActionData animateTransformAction:
+                {
+                    if (!TryStartAnimateTransform(animateTransformAction, world, owner, out CutsceneTransformAnimation animation, out string animateFailure))
+                    {
+                        FailPlay(owner, animateFailure, playToken);
+                        yield break;
+                    }
+
+                    // Followed on the play clock, like MoveBy, from the value of the instant 0 to the last key (ADR-0405 D4). A
+                    // stopped play leaves the entity where it is, unless the action gives its pose back: the director then does it
+                    // at the end of the play, as the coroutine of a stopped play is disposed only at the next step (D5).
+                    bool animateRestores = animateTransformAction.AtEnd == AnimateTransformEnd.Restore;
+                    owner.AttachForRendering(animation.Root);
+                    if (animateRestores)
+                    {
+                        owner.AddRestoredAnimation(animation);
+                    }
+
+                    try
+                    {
+                        double animateSeconds = animateTransformAction.DurationSeconds;
+                        double animateStart = owner.PlayElapsedSeconds;
+                        long animateStartStep = owner.PlayElapsedFrames;
+                        int animateSteps = owner.IsManualClock && animateSeconds > 0d ? owner.StepsFor(animateSeconds) : 0;
+                        if (animateSteps > 0)
+                        {
+                            animation.PoseAtStep(0, owner.StepsPerSecond);
+                        }
+                        else if (animateSeconds > 0d)
+                        {
+                            animation.PoseAt(0d);
+                        }
+
+                        while (animateSeconds > 0d)
+                        {
+                            yield return null;
+                            if (owner.IsPlayAborted(playToken))
+                            {
+                                // The clock of a failed play no longer moves: the action would never end, nor the play with it.
+                                yield break;
+                            }
+
+                            if (owner.IsManualClock)
+                            {
+                                int animateStep = (int)(owner.PlayElapsedFrames - animateStartStep);
+                                if (animateStep >= animateSteps)
+                                {
+                                    break;
+                                }
+
+                                animation.PoseAtStep(animateStep, owner.StepsPerSecond);
+                            }
+                            else
+                            {
+                                double animateElapsed = owner.PlayElapsedSeconds - animateStart;
+                                if (animateElapsed >= animateSeconds)
+                                {
+                                    break;
+                                }
+
+                                animation.PoseAt(animateElapsed);
+                            }
+                        }
+
+                        // The exact last keys, never what an interpolation lands on.
+                        animation.PoseLastKeys();
+                        ResetIfPlacement(owner, animation.Root, (float)animateSeconds);
+                        if (animateRestores)
+                        {
+                            // The last keys are drawn on their step; the start pose comes back on the next one, as a cut.
+                            yield return null;
+                        }
+                    }
+                    finally
+                    {
+                        // Also when another branch failed. Nothing when the end of the play already gave the pose back.
+                        if (animateRestores)
+                        {
+                            owner.RestoreAnimatedTransform(animation);
+                        }
+                    }
+
+                    break;
+                }
+
             case RestoreTransformCutsceneActionData restoreAction:
                 {
                     if (!TryStartRestoreTransform(restoreAction, world, owner, out SceneComponent restoreRoot, out Vector3 restoreFromPosition, out Quaternion restoreFromOrientation, out Vector3 restoreToPosition, out Quaternion restoreToOrientation, out string restoreFailure))
@@ -828,6 +943,48 @@ internal static class CutsceneActionCoroutineFactory
                     // The exact value, never what an interpolation lands on.
                     fadeMesh.Opacity = fadeTo;
                     EndFadeEntity(fadeMesh, fadeTo);
+                    break;
+                }
+
+            case TintGroupCutsceneActionData tintGroupAction:
+                {
+                    if (!owner.TryGetGroupTint(tintGroupAction.Group, tintGroupAction.Color, playToken, out CutsceneGroupTint groupTint))
+                    {
+                        FailPlay(owner, $"TintGroup: the first action of the play on the render group '{tintGroupAction.Group}' needs a color.", playToken);
+                        yield break;
+                    }
+
+                    // From the value the play reached to the target, on the play clock, like MoveBy (ADR-0404 D7). A property a
+                    // later action takes is no longer written here; the tint itself leaves with the play.
+                    int groupOwner = groupTint.Take(tintGroupAction.Color.HasValue, tintGroupAction.Amount.HasValue);
+                    Vector3 groupFromColor = groupTint.Color;
+                    float groupFromAmount = groupTint.Amount;
+                    Vector3 groupToColor = tintGroupAction.Color ?? groupFromColor;
+                    float groupToAmount = tintGroupAction.Amount ?? groupFromAmount;
+                    double groupStart = owner.PlayElapsedSeconds;
+                    long groupStartStep = owner.PlayElapsedFrames;
+                    int groupSteps = owner.IsManualClock ? owner.StepsFor(tintGroupAction.Seconds) : 0;
+                    while (tintGroupAction.Seconds > 0f)
+                    {
+                        yield return null;
+                        if (owner.IsPlayAborted(playToken))
+                        {
+                            // The clock of a failed play no longer moves: the ramp would never end, nor the play with it.
+                            yield break;
+                        }
+
+                        float groupProgress = GestureProgress(owner, groupStart, groupStartStep, tintGroupAction.Seconds, groupSteps);
+                        if (groupProgress >= 1f)
+                        {
+                            break;
+                        }
+
+                        float weight = GetRampWeight(tintGroupAction.Interpolation, groupProgress);
+                        groupTint.Write(groupOwner, Vector3.Lerp(groupFromColor, groupToColor, weight), groupFromAmount + ((groupToAmount - groupFromAmount) * weight));
+                    }
+
+                    // The exact target, never what an interpolation lands on.
+                    groupTint.Write(groupOwner, groupToColor, groupToAmount);
                     break;
                 }
 
@@ -1185,6 +1342,14 @@ internal static class CutsceneActionCoroutineFactory
     private static ICoroutineInstruction WaitFor(CutsceneDirector owner, float seconds)
         => owner.IsManualClock ? new WaitForFrames(owner.StepsFor(seconds)) : new WaitForSeconds(seconds);
 
+    private static float GetRampWeight(CutsceneRampInterpolation interpolation, float progress) => interpolation switch
+    {
+        CutsceneRampInterpolation.Ease => CameraShotBlend.EaseWeight(progress),
+        CutsceneRampInterpolation.Accelerate => progress * progress,
+        CutsceneRampInterpolation.Decelerate => 1f - ((1f - progress) * (1f - progress)),
+        _ => progress,
+    };
+
     /// <summary>
     /// The progress of an interpolated gesture: elapsed seconds over its duration for a director the world advances, elapsed
     /// steps over its step count for a director on a game-driven clock (ADR-0304 P2). The step count is at least 1.
@@ -1199,6 +1364,55 @@ internal static class CutsceneActionCoroutineFactory
     {
         Logs.WriteError($"Cutscene action failed: {reason}");
         owner.MarkRuntimeFailure(reason, playToken);
+    }
+
+    /// <summary>
+    /// A FadeScreen on a game-driven clock (ADR-0398 D1): over F steps, step k of the action poses k / F of the way and step F
+    /// the exact target; the next action runs on step F + 1, as on the world's director. No duration poses the target and the
+    /// next action runs on the same step. Without a <paramref name="service"/> the steps still pass. A fade the end of its play
+    /// interrupts is finished by the director (ADR-0398 D5): a stopped coroutine is disposed only at the next step. Nothing is
+    /// allocated per step.
+    /// </summary>
+    private static IEnumerator RunSteppedScreenFade(FadeScreenCutsceneActionData action, ScreenEffectService service, World world, CutsceneDirector owner, int playToken)
+    {
+        int steps = action.DurationSeconds > 0f ? owner.StepsFor(action.DurationSeconds) : 0;
+        AssetHandle<Assets.Textures.Texture> maskHold = null;
+        if (action.Mask != null && service != null)
+        {
+            (maskHold, string maskFailure) = AcquireMaskTexture(action, world);
+            if (maskFailure != null)
+            {
+                FailPlay(owner, maskFailure, playToken);
+                yield break;
+            }
+        }
+
+        CutsceneSteppedScreenFade fade = null;
+        try
+        {
+            if (service != null)
+            {
+                fade = new CutsceneSteppedScreenFade(service, action, steps, maskHold == null ? null : new ScreenTransitionMask(maskHold.Asset.Resource));
+                if (steps == 0)
+                {
+                    fade.Finish();
+                    yield break;
+                }
+
+                owner.AddSteppedScreenFade(fade);
+            }
+
+            for (int step = 1; step <= steps; step++)
+            {
+                fade?.PoseStep(step);
+                yield return null;
+            }
+        }
+        finally
+        {
+            owner.RemoveSteppedScreenFade(fade);
+            maskHold?.Dispose();
+        }
     }
 
     /// <summary>
@@ -1284,7 +1498,8 @@ internal static class CutsceneActionCoroutineFactory
         }
     }
 
-    private static ScreenEffectService GetScreenEffectService(World world, CutsceneDirector owner)
+    /// <summary>The service the fades and the veils of <paramref name="owner"/> use: the one of its host when it has one, else the game's; null without any.</summary>
+    internal static ScreenEffectService GetScreenEffectService(World world, CutsceneDirector owner)
         => owner?.EffectHost != null ? owner.EffectHost.ScreenEffects : world.Game?.ScreenEffectComponent?.Service;
 
     /// <summary>
@@ -1315,21 +1530,34 @@ internal static class CutsceneActionCoroutineFactory
     private static void PlaySound(PlaySoundCutsceneActionData action, World world)
         => PlaySound(action, world, GetAudioService(world, null));
 
-    private static void PlaySound(PlaySoundCutsceneActionData action, World world, AudioService audioService)
+    /// <summary>Plays the sound without a position. Returns the voice, or <see cref="AudioVoiceHandle.None"/> when nothing started.</summary>
+    private static AudioVoiceHandle PlaySound(PlaySoundCutsceneActionData action, World world, AudioService audioService)
     {
         if (audioService == null)
         {
-            return;
+            return AudioVoiceHandle.None;
         }
 
+        AudioVoiceHandle voice = AudioVoiceHandle.None;
         WithSoundAsset(world, action.SoundAssetId, asset =>
         {
             var overrides = new SoundPlaybackOverrides(
                 volume: asset.Volume * action.Volume,
                 busName: action.BusName);
 
-            audioService.PlaySound(asset, overrides, GetVoiceOwner(action.Lifetime, world));
+            voice = audioService.PlaySound(asset, overrides, GetVoiceOwner(action.Lifetime, world));
         });
+
+        return voice;
+    }
+
+    /// <summary>A sound with a name belongs to its play (ADR-0419); one without a name plays on, as before.</summary>
+    private static void HoldNamedSound(CutsceneDirector owner, PlaySoundCutsceneActionData action, AudioService audioService, AudioVoiceHandle voice, Entity entity, int playToken)
+    {
+        if (!string.IsNullOrEmpty(action.Name) && voice != AudioVoiceHandle.None)
+        {
+            owner.HoldSound(audioService, voice, action.Name, entity, playToken);
+        }
     }
 
     /// <summary>
@@ -1473,6 +1701,35 @@ internal static class CutsceneActionCoroutineFactory
 
     private static bool IsDampPending(CameraShotPointState point)
         => point != null && point.Curve == CameraShotCurve.Damp && !point.Finished && !point.Dead;
+
+    /// <summary>Checks the camera and the settings of a CameraShake, then starts it. A failure leaves the view as it is.</summary>
+    private static bool TryStartCameraShake(CameraShakeCutsceneActionData action, World world, CutsceneDirector owner, out string failure)
+    {
+        Entity cameraEntity = ResolveEntity(world, owner, action.EntityName);
+        if (cameraEntity == null)
+        {
+            failure = $"CameraShake: entity '{action.EntityName}' was not found in the world.";
+            return false;
+        }
+
+        PerspectiveCameraComponent camera = cameraEntity.GetComponent<PerspectiveCameraComponent>();
+        if (camera == null)
+        {
+            failure = $"CameraShake: entity '{action.EntityName}' has no PerspectiveCameraComponent.";
+            return false;
+        }
+
+        CameraShakeSettings settings = action.ToSettings();
+        if (settings.GetError() is { } error)
+        {
+            failure = $"CameraShake.{error}";
+            return false;
+        }
+
+        owner.StartCameraShake(camera, in settings);
+        failure = null;
+        return true;
+    }
 
     /// <summary>
     /// Resolves the points of a CameraShot action and starts them on the camera (ADR-0355). Everything is checked before
@@ -2566,6 +2823,45 @@ internal static class CutsceneActionCoroutineFactory
         turnRadians = MathHelper.ToRadians(action.TurnDegrees);
         failure = null;
         return true;
+    }
+
+    /// <summary>Checks the entity of an AnimateTransform like that of a MoveBy, then reads its start pose. A failure leaves the pose as it is.</summary>
+    private static bool TryStartAnimateTransform(AnimateTransformCutsceneActionData action, World world, CutsceneDirector owner, out CutsceneTransformAnimation animation, out string failure)
+    {
+        animation = null;
+        Entity entity = ResolveEntity(world, owner, action.EntityName);
+        if (entity == null)
+        {
+            failure = $"AnimateTransform: entity '{action.EntityName}' was not found in the world.";
+            return false;
+        }
+
+        if (entity.RootComponent == null)
+        {
+            failure = $"AnimateTransform: entity '{action.EntityName}' has no root component to move.";
+            return false;
+        }
+
+        string driver = GetTransformDriverReason(entity);
+        if (driver != null)
+        {
+            failure = $"AnimateTransform: entity '{action.EntityName}' cannot be moved, {driver}.";
+            return false;
+        }
+
+        return CutsceneTransformAnimation.TryCreate(action, world, entity, owner, out animation, out failure);
+    }
+
+    /// <summary>
+    /// Gives the start pose of an AnimateTransform back, drawn as a cut (ADR-0405 D5), but for what another one of
+    /// <paramref name="running"/> still moves: see <see cref="CutsceneTransformAnimation.Restore"/>.
+    /// </summary>
+    internal static void RestoreAnimatedTransform(CutsceneDirector owner, CutsceneTransformAnimation animation, List<CutsceneTransformAnimation> running, int startedAfter)
+    {
+        if (animation.Restore(running, startedAfter))
+        {
+            ResetIfPlacement(owner, animation.Root, 0f);
+        }
     }
 
     /// <summary>

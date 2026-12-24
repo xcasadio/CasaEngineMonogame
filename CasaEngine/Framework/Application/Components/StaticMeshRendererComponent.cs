@@ -6,6 +6,7 @@ using CasaEngine.Framework.Rendering.Draw;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Rendering.Shadows;
 using CasaEngine.Framework.Rendering.Shaders;
+using CasaEngine.Framework.Scene.RenderGroups;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
@@ -45,8 +46,9 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
     // Phase 9 — per-frame instancing containers, cached to avoid Draw-path allocations.
     // Groups are keyed by object identity (VertexBuffer + Material + receive-shadows); the
     // group lists are pooled and reused each frame instead of being reallocated.
-    // ADR-0324: the texture coordinate transform is part of the key, so the items of a group share the one bound for the batch.
-    private readonly Dictionary<(VertexBuffer, MaterialBase, bool, MaterialUvTransform), List<RenderItem>> _instanceGroups = new();
+    // ADR-0324, ADR-0404: the texture coordinate transform and the tint of the render group are part of the key, so the items of a
+    // group share those bound for the batch.
+    private readonly Dictionary<(VertexBuffer, MaterialBase, bool, MaterialUvTransform, RenderGroupTint), List<RenderItem>> _instanceGroups = new();
     private readonly List<List<RenderItem>> _instanceListPool = new();
     private int _instanceListPoolUsed;
 
@@ -169,7 +171,8 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
         double uvTime = 0.0,
         MaterialUvOffsetOverrides uvOffsetOverrides = null,
         float cameraOcclusion = 0f,
-        CasaEngine.Framework.Scene.Entities.Components.CameraOccluderComponent cameraOccluder = null)
+        CasaEngine.Framework.Scene.Entities.Components.CameraOccluderComponent cameraOccluder = null,
+        RenderGroupTint groupTint = default)
     {
         var submissions = renderLayer == MeshRenderLayer.Background ? _backgroundMeshes : _meshInfos;
         submissions.Add(new MeshInfo
@@ -190,6 +193,7 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
             UvOffsetOverrides = uvOffsetOverrides,
             CameraOcclusion = cameraOcclusion,
             CameraOccluder = cameraOccluder,
+            GroupTint = groupTint,
         });
     }
 
@@ -534,7 +538,7 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
                     continue;
                 }
 
-                var groupKey = (item.Mesh.VertexBuffer, item.Material, item.EffectiveReceiveShadows, item.UvTransform);
+                var groupKey = (item.Mesh.VertexBuffer, item.Material, item.EffectiveReceiveShadows, item.UvTransform, item.GroupTint);
                 if (!_instanceGroups.TryGetValue(groupKey, out var list))
                 {
                     if (_instanceListPoolUsed < _instanceListPool.Count)
@@ -681,6 +685,8 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
             UvTransform = ResolveUvTransform(material, info.UvTime, info.UvOffsetOverrides, slot),
             CameraOcclusion = info.CameraOcclusion,
             CameraOccluder = info.CameraOccluder,
+            // A model an effect draws has its own tint (ADR-0351), never the one of its group (ADR-0404 D3).
+            GroupTint = info.EffectDraw is not null || info.GroupTint.IsNone ? default : info.GroupTint,
         };
         if (item.CameraOcclusion > 0f)
         {
@@ -802,5 +808,7 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
         public float CameraOcclusion;
         /// <summary>The camera occluder that gave <see cref="CameraOcclusion"/>; null when none.</summary>
         public CasaEngine.Framework.Scene.Entities.Components.CameraOccluderComponent CameraOccluder;
+        /// <summary>The tint of the render group of the submitting entity (ADR-0404).</summary>
+        public RenderGroupTint GroupTint;
     }
 }

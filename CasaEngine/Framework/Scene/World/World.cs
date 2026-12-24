@@ -256,7 +256,8 @@ public sealed class World : ObjectBase
     /// active components, the children before their parent, as a disabled entity does. Nothing is detached, no flag of an
     /// entity or of a component changes, and it is not an end of play (<c>OnEndPlay</c> is not sent, and <c>HasBegunPlay</c>
     /// stays). An entity that enters or is enabled while the world sleeps stays inactive. Does nothing when the world is
-    /// already asleep. A callback that throws is logged and the others are called.
+    /// already asleep. A callback that throws is logged and the others are called. The named sounds of its cutscenes pause until
+    /// the first update after it wakes (ADR-0419); its other voices go on.
     /// <para/>
     /// To leave a world and come back to it (ADR-0293): put it to sleep, install the other world with
     /// <see cref="Application.GameManager.SetWorldToLoad(World)"/> (a world loaded by the caller, not by name:
@@ -274,6 +275,7 @@ public sealed class World : ObjectBase
 
         IsAsleep = true;
         RefreshEntitiesState();
+        RuntimeSystems.RefreshHeldSoundPauses();
     }
 
     /// <summary>
@@ -371,6 +373,9 @@ public sealed class World : ObjectBase
 
         GameplayModeRunner.Stop();
         RuntimeSystems.Clear();
+
+        // The veils over the views of this world must not survive it (ADR-0398 D6).
+        Game?.ScreenEffectComponent?.Service.RemoveVeilsOf(this);
 
         // Voices started by this world must not survive it: leaving a world silences its sounds,
         // while voices with another owner (UI, editor preview) keep playing.

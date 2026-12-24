@@ -2,8 +2,8 @@
   "id": "ac254980-62da-577c-ad2a-1f9339b088d0",
   "name": "CameraFrameSparks",
   "type": "ParticleEffectAsset",
-  "version": 6,
-  "schema_version": 6,
+  "version": 2,
+  "schema_version": 2,
   "seed": 412,
   "emitters": [
     {

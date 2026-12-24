@@ -69,6 +69,14 @@ public static class CutsceneBindingSlots
             names.Add(name);
         }
 
+        foreach (string trackParameter in CutscenePlayParameters.GetTrackParameterReferences(action))
+        {
+            if (!names.Contains(trackParameter, StringComparer.Ordinal))
+            {
+                names.Add(trackParameter);
+            }
+        }
+
         foreach (var child in CutsceneActionCatalog.GetChildren(action))
         {
             Collect(child, names);

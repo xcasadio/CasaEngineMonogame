@@ -833,7 +833,7 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
         var rig = Open(CreateAsset());
         var roots = rig.Panel.Inspector.Tree.Roots;
 
-        Assert.Equal(new[] { "looped", "streaming", "bus" }, roots.Single(root => root.Name == "playback").Children.Select(node => node.Name));
+        Assert.Equal(new[] { "looped", "loopstart", "loopstarthelp", "streaming", "bus" }, roots.Single(root => root.Name == "playback").Children.Select(node => node.Name));
         Assert.Equal(
             new[] { "mode", "distancemodel", "referencedistance", "nolimit", "maxdistance", "rolloff", "doppler", "spatialhelp", "bindingshelp" },
             roots.Single(root => root.Name == "spatial").Children.Select(node => node.Name));
@@ -1086,6 +1086,68 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
         Assert.True(rig.Panel.TrySaveLoadedAsset(out var error), error);
 
         Assert.Equal(OriginalKeys, KeysOf(rig.FullPath));
+    }
+
+    [Fact]
+    public void TheLoopStart_IsEditedOnlyWhenTheSoundLoops_AndItsHelpFollowsTheValueAndTheFile()
+    {
+        WriteWav("Sounds/step_a.wav", 8000, 8000);
+        WriteWav("Sounds/step_c.WAV", 22050, 11025 * 3);
+        var rig = Open(CreateAsset());
+        var loopStart = Prop<long>(rig, "playback/loopstart");
+        Assert.False(loopStart.IsEnabled);
+        Assert.Equal(0d, loopStart.Metadata.Minimum);
+        Assert.Equal("Used by a looped sound only.", HelpText(rig, "playback/loopstarthelp"));
+
+        Assert.True(Prop<bool>(rig, "playback/looped").TrySetValue(true));
+        Assert.True(loopStart.IsEnabled);
+        Assert.Equal("The whole file loops.", HelpText(rig, "playback/loopstarthelp"));
+
+        Assert.True(loopStart.TrySetValue(2000L));
+        Assert.Equal(2000L, rig.Asset.LoopStartSample);
+        Assert.Equal("The file plays once, then loops from 0.250 s.", HelpText(rig, "playback/loopstarthelp"));
+
+        Assert.True(loopStart.TrySetValue(7999L));
+        Assert.StartsWith("The file plays once", HelpText(rig, "playback/loopstarthelp"));
+        Assert.True(loopStart.TrySetValue(8000L));
+        Assert.Equal("1.000 s is past the end of the file: the whole file loops.", HelpText(rig, "playback/loopstarthelp"));
+
+        // Another rate gives another time, and a file that cannot be read gives none.
+        Assert.True(Prop<Guid>(rig, "audio/file/asset").TrySetValue(FileC));
+        Assert.Equal("The file plays once, then loops from 0.363 s.", HelpText(rig, "playback/loopstarthelp"));
+        Assert.True(Prop<Guid>(rig, "audio/file/asset").TrySetValue(FileB));
+        Assert.Equal("The file plays once, then loops from this sample.", HelpText(rig, "playback/loopstarthelp"));
+    }
+
+    [Fact]
+    public void TheLoopStart_IsUndoneAndRedone_AndIsSavedOnlyWhenItIsNotZero()
+    {
+        var asset = CreateAsset();
+        asset.IsLooped = true;
+        var rig = Open(asset);
+        Assert.True(rig.Panel.TrySaveLoadedAsset(out var error), error);
+        string original = File.ReadAllText(rig.FullPath);
+        string contextId = UseAHistoryContext(rig);
+        try
+        {
+            Assert.True(Prop<long>(rig, "playback/loopstart").TrySetValue(1000L));
+            Assert.True(rig.Panel.TrySaveLoadedAsset(out error), error);
+            Assert.Equal(1000L, (long)JObject.Parse(File.ReadAllText(rig.FullPath))["loop_start_sample"]);
+
+            Assert.True(EditorHistoryService.Current.TryGet(new EditorHistoryContext(EditorHistoryContextKind.Sound, contextId), out var stack));
+            stack.Undo();
+            Assert.Equal(0L, rig.Asset.LoopStartSample);
+            Assert.Equal("The whole file loops.", HelpText(rig, "playback/loopstarthelp"));
+            Assert.True(rig.Panel.TrySaveLoadedAsset(out error), error);
+            Assert.Equal(original, File.ReadAllText(rig.FullPath));
+
+            stack.Redo();
+            Assert.Equal(1000L, Prop<long>(rig, "playback/loopstart").GetValue());
+        }
+        finally
+        {
+            RemoveHistory(contextId);
+        }
     }
 
     [Fact]

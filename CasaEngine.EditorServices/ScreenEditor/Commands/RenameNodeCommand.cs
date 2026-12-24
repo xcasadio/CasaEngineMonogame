@@ -14,8 +14,11 @@ public sealed class RenameNodeCommand : IUIScreenCommand
     private readonly string? _previousName;
     private readonly UIScreenDocument? _document;
 
-    // Captured during Execute for Undo; null when the node is not attached.
-    private IReadOnlyList<UIScreenWorldAttachmentData>? _previousAttachments;
+    // Captured during Execute for Undo: whether the attachment of the node took the new name.
+    private bool _renamedAttachment;
+
+    // The entries that already had the name the attachment took: another program wrote them since. The opposite step gives them back.
+    private (int Index, UIScreenWorldAttachmentData Attachment)[] _displaced = [];
 
     public string Description { get; }
 
@@ -38,22 +41,46 @@ public sealed class RenameNodeCommand : IUIScreenCommand
         // Found before the name changes: it is what the attachment knows the node by.
         var attached = _document?.FindWorldAttachment(_node);
         _node.Name = _newName;
-        _previousAttachments = null;
-        if (attached != null && _newName != null)
+        _renamedAttachment = attached != null && _newName != null;
+        if (_renamedAttachment)
         {
-            _previousAttachments = _document!.WorldAttachments;
-            var renamed = attached.Clone();
-            renamed.Element = _newName;
-            _document.SetWorldAttachments(_previousAttachments.Select(attachment => ReferenceEquals(attachment, attached) ? renamed : attachment));
+            Rename(attached!.Element, _newName!);
         }
     }
 
     public void Undo()
     {
         _node.Name = _previousName;
-        if (_previousAttachments != null)
+        if (_renamedAttachment)
         {
-            _document!.SetWorldAttachments(_previousAttachments);
+            Rename(_newName!, _previousName!);
         }
+    }
+
+    /// <summary>
+    /// Moves the attachment from a name to another. An entry that already has the new one is set aside, never written beside it:
+    /// the game refuses a name given twice.
+    /// </summary>
+    private void Rename(string from, string to)
+    {
+        if (_document!.FindWorldAttachmentsOf(from).Length == 0)
+        {
+            return;
+        }
+
+        var restored = _displaced;
+        _displaced = _document.FindWorldAttachmentsOf(to);
+        _document.SetWorldAttachments(_document.WorldAttachments.Where(attachment => attachment.Element != to).Select(attachment =>
+        {
+            if (attachment.Element != from)
+            {
+                return attachment;
+            }
+
+            var renamed = attachment.Clone();
+            renamed.Element = to;
+            return renamed;
+        }));
+        _document.RestoreWorldAttachments(from, restored);
     }
 }

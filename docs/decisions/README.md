@@ -406,13 +406,24 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0395](0395-declared-attach-points-are-not-skeleton-bones.md) | Declared attach points are not skeleton bones | Proposed | 2026-12-23 |
 | [ADR-0396](0396-effect-anchor-axes-and-mesh-position-tracks.md) | Effect anchors choose the source of their axes, and effect meshes take a position track | Proposed | 2026-12-22 |
 | [ADR-0397](0397-hdr-colours-for-effect-meshes-and-particles.md) | HDR colours for effect meshes and particles | Proposed | 2026-12-22 |
+| [ADR-0398](0398-screen-fades-step-on-a-game-driven-clock-and-veils-are-independent.md) | Screen fades step on a game-driven clock, and screen veils are independent | Proposed | 2026-12-24 |
 | [ADR-0399](0399-screen-elements-are-attached-to-the-world.md) | Screen elements are attached to the world | Proposed | 2026-12-23 |
 | [ADR-0403](0403-get-yaw-pitch-roll-is-the-inverse-of-create-from-yaw-pitch-roll.md) | GetYawPitchRoll is the inverse of Quaternion.CreateFromYawPitchRoll | Accepted | 2026-12-23 |
+| [ADR-0404](0404-render-groups-carry-a-tint.md) | Render groups carry a tint | Proposed | 2026-12-24 |
+| [ADR-0405](0405-cutscenes-animate-entity-transforms-from-keyed-tracks.md) | Cutscenes animate entity transforms from keyed tracks | Proposed | 2026-12-24 |
+| [ADR-0406](0406-particles-blend-subtractively.md) | Particles blend subtractively | Proposed | 2026-12-24 |
+| [ADR-0407](0407-particle-forces.md) | Particle forces | Proposed | 2026-12-24 |
+| [ADR-0408](0408-mesh-particles-rotate-on-three-axes.md) | Mesh particles rotate on three axes | Proposed | 2026-12-24 |
+| [ADR-0409](0409-particle-ribbons-and-stretched-billboards.md) | Particle ribbons and stretched billboards | Proposed | 2026-12-24 |
 | [ADR-0410](0410-effect-meshes-play-morph-targets-read-from-gltf.md) | Effect meshes play morph targets read from glTF | Proposed | 2026-12-24 |
 | [ADR-0411](0411-effect-elements-travel-between-two-anchors.md) | Effect elements travel between two anchors | Proposed | 2026-12-24 |
 | [ADR-0412](0412-effect-elements-face-the-camera-or-sit-in-its-frame.md) | Effect elements face the camera or sit in its frame | Proposed | 2026-12-24 |
 | [ADR-0414](0414-effect-meshes-animate-their-texture-coordinates-and-take-a-run-time-texture.md) | Effect meshes animate their texture coordinates and take a run-time texture | Proposed | 2026-12-24 |
 | [ADR-0415](0415-effect-meshes-draw-in-the-background-layer.md) | Effect meshes draw in the background layer | Proposed | 2026-12-24 |
+| [ADR-0416](0416-visual-effect-beam-element.md) | Visual effect beam element | Proposed | 2026-12-24 |
+| [ADR-0417](0417-camera-shakes-offset-the-view.md) | Camera shakes offset the view, not the camera | Proposed | 2026-12-24 |
+| [ADR-0418](0418-smoothed-trails.md) | Smoothed trails | Proposed | 2026-12-24 |
+| [ADR-0419](0419-cutscenes-hold-named-sounds-and-resident-sounds-loop-a-region.md) | Cutscenes hold named sounds, and resident sounds loop a region | Proposed | 2026-12-24 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 

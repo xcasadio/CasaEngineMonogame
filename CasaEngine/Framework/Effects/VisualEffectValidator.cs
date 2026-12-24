@@ -315,9 +315,39 @@ public static class VisualEffectValidator
             case VisualEffectTrailElement trail:
                 ValidateTrail(trail, path, result);
                 break;
+            case VisualEffectGroupTintElement groupTint:
+                if (string.IsNullOrWhiteSpace(groupTint.Group))
+                {
+                    result.AddError($"{path}.group", "a group_tint element needs the name of a render group.");
+                }
+
+                ValidateRequiredTrack(groupTint, VisualEffectProperty.TintColor, path, result);
+                ValidateRequiredTrack(groupTint, VisualEffectProperty.TintAmount, path, result);
+                break;
+            case VisualEffectScreenVeilElement veil:
+                if (VisualEffectScreenVeilElement.GetBlendName(veil.Blend) == null)
+                {
+                    result.AddError($"{path}.blend", $"{(int)veil.Blend} is not a blend of a screen veil: use alpha, additive or subtractive.");
+                }
+
+                if (VisualEffectScreenVeilElement.GetLayerName(veil.Layer) == null)
+                {
+                    result.AddError($"{path}.layer", $"{(int)veil.Layer} is not a layer: use below_ui or above_ui.");
+                }
+
+                ValidateRequiredTrack(veil, VisualEffectProperty.Color, path, result);
+                break;
         }
 
         ValidateTracks(asset, element, path, result);
+    }
+
+    private static void ValidateRequiredTrack(VisualEffectElement element, VisualEffectProperty property, string path, VisualEffectValidationResult result)
+    {
+        if (element.FindTrack(property) == null)
+        {
+            result.AddError($"{path}.tracks.{VisualEffectProperties.GetName(property)}", $"is required by a {DescribeType(element.Type)} element.");
+        }
     }
 
     // ADR-0384: a grid of cells, a cadence and pages made of whole blocks of cells.
@@ -1059,6 +1089,27 @@ public static class VisualEffectValidator
                 // ADR-0397: the factor of the colour of the particles; the colour track of a mesh keeps its rule (O16).
                 result.AddError($"{path}.keys[{index}].v", "the components of the colour of particles must be finite numbers, 0 or more (above 1 is allowed).");
             }
+            else if (elementType == VisualEffectElementType.GroupTint && property == VisualEffectProperty.TintAmount
+                && !(key.Value.X >= 0f && key.Value.X <= 1f))
+            {
+                // ADR-0404: the tracks of the base tint of a skinned mesh keep their rule.
+                result.AddError($"{path}.keys[{index}].v", $"{key.Value.X} is outside the range of the amount of a group tint (0 to 1).");
+            }
+            else if (elementType == VisualEffectElementType.GroupTint && property == VisualEffectProperty.TintColor
+                && !(key.Value.X >= 0f && key.Value.Y >= 0f && key.Value.Z >= 0f && IsFinite(key.Value)))
+            {
+                result.AddError($"{path}.keys[{index}].v", "the components of the colour of a group tint must be finite numbers, 0 or more (above 1 is allowed).");
+            }
+            else if (elementType == VisualEffectElementType.ScreenVeil && property == VisualEffectProperty.Opacity && !IsRatio(key.Value.X))
+            {
+                // ADR-0398: a veil is drawn in display colours after the tonemapping; nothing above 1 would show.
+                result.AddError($"{path}.keys[{index}].v", $"{key.Value.X} is outside the range of the opacity of a screen veil (0 to 1).");
+            }
+            else if (elementType == VisualEffectElementType.ScreenVeil && property == VisualEffectProperty.Color
+                && !(IsRatio(key.Value.X) && IsRatio(key.Value.Y) && IsRatio(key.Value.Z)))
+            {
+                result.AddError($"{path}.keys[{index}].v", "the components of the colour of a screen veil are display colours, from 0 to 1.");
+            }
         }
 
         bool steppedKind = track.Kind is EffectTrackKind.Boolean or EffectTrackKind.Enum;
@@ -1111,9 +1162,13 @@ public static class VisualEffectValidator
             VisualEffectElementType.Mesh => "mesh",
             VisualEffectElementType.Particles => "particles",
             VisualEffectElementType.Trail => "trail",
+            VisualEffectElementType.GroupTint => "group_tint",
+            VisualEffectElementType.ScreenVeil => "screen_veil",
             _ => "bound_meshes",
         };
     }
+
+    private static bool IsRatio(float value) => value >= 0f && value <= 1f;
 
     private static bool IsFinite(Vector3 value)
     {

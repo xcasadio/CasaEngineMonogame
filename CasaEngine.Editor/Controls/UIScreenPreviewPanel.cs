@@ -76,6 +76,8 @@ public sealed class UIScreenPreviewPanel
     private byte[] _loadedAssetBytes;
     // The world_attachments of the .uiscreen when it was last loaded or saved: it is written only when the document has others.
     private IReadOnlyList<UIScreenWorldAttachmentData> _savedWorldAttachments = Array.Empty<UIScreenWorldAttachmentData>();
+    // True when the .uiscreen names an element twice: the next save writes world_attachments even if nothing else changed them.
+    private bool _hasRepeatedAttachments;
     // The external version last announced to the user, so that one version is announced once.
     private byte[] _announcedXamlBytes;
     private byte[] _announcedAssetBytes;
@@ -428,12 +430,18 @@ public sealed class UIScreenPreviewPanel
             return false;
         }
 
+        // Rebuilt at once: the document holds them now, whether the writes that follow succeed or not.
+        if (TryTakeWorldAttachments(assetOnDisk))
+        {
+            LoadDocumentDirectly(_currentDocument);
+        }
+
         string savedPath = _loadedAssetFilePath;
         try
         {
             // Both contents before the first write. The asset goes first: if the XAML then fails, the screen stays modified and
             // the next save writes the XAML only.
-            byte[] newAsset = HasUnsavedWorldAttachments() ? PrepareAsset(assetOnDisk) : null;
+            byte[] newAsset = _hasRepeatedAttachments || HasUnsavedWorldAttachments() ? PrepareAsset(assetOnDisk) : null;
             savedPath = _loadedSourceXamlPath;
             var newXaml = UIScreenDocumentFileWriter.Prepare(_currentDocument, _xamlSerializer);
 
@@ -445,6 +453,14 @@ public sealed class UIScreenPreviewPanel
                 File.WriteAllBytes(_loadedAssetFilePath, newAsset);
                 assetOnDisk = newAsset;
                 _loadedAssetBytes = newAsset;
+                if (_hasRepeatedAttachments)
+                {
+                    // Said here, whether the file was opened so or took that version since.
+                    const string removed = "the repeated entries of world_attachments were removed: the first entry of each element is kept.";
+                    Logs.WriteWarning($"'{_loadedAssetFilePath}': {removed}");
+                    _statusText!.Text = removed;
+                }
+
                 MarkWorldAttachmentsSaved();
                 savedPath = _loadedSourceXamlPath;
             }
@@ -498,6 +514,60 @@ public sealed class UIScreenPreviewPanel
         return false;
     }
 
+    /// <summary>
+    /// When the editor changed no attachment and the asset file is another program's accepted version, gives the document the
+    /// <c>world_attachments</c> of that version: its former ones would be written over them by the next change (ADR-0399).
+    /// Returns whether the document took other attachments. A version whose field cannot be read is left alone.
+    /// </summary>
+    private bool TryTakeWorldAttachments(byte[] assetOnDisk)
+    {
+        if (assetOnDisk == null || assetOnDisk.AsSpan().SequenceEqual(_loadedAssetBytes) || HasUnsavedWorldAttachments())
+        {
+            return false;
+        }
+
+        if (!TryReadWithoutRepeats(assetOnDisk, out var asset, out bool hasRepeated, out string problem))
+        {
+            // A save that needs no change of the attachments leaves that version as it is.
+            _hasRepeatedAttachments = false;
+            Logs.WriteWarning($"'{_loadedAssetFilePath}': its attachments to the world were not read. {problem}");
+            return false;
+        }
+
+        var former = _currentDocument.WorldAttachments;
+        _currentDocument.SetWorldAttachments(asset.WorldAttachments);
+        bool isSame = former.Count == _currentDocument.WorldAttachments.Count
+                      && former.Zip(_currentDocument.WorldAttachments).All(pair => pair.First.HasSameValues(pair.Second));
+        MarkWorldAttachmentsSaved();
+        _hasRepeatedAttachments = hasRepeated;
+        return !isSame;
+    }
+
+    /// <summary>
+    /// Reads an envelope as a save would repair it, without the entries that name an element a second time. False, with the
+    /// <paramref name="problem"/>, when its attachments still cannot be read.
+    /// </summary>
+    private static bool TryReadWithoutRepeats(byte[] content, out UIScreenAsset asset, out bool hasRepeated, out string problem)
+    {
+        asset = new UIScreenAsset();
+        hasRepeated = false;
+        try
+        {
+            using var reader = new StreamReader(new MemoryStream(content));
+            var envelope = JObject.Parse(reader.ReadToEnd());
+            hasRepeated = UIScreenWorldAttachmentFileWriter.RemoveRepeatedEntries(envelope);
+            asset.Load(envelope);
+        }
+        catch (Exception ex)
+        {
+            problem = ex.Message;
+            return false;
+        }
+
+        problem = string.Join(" ", asset.WorldAttachmentFormatErrors);
+        return asset.WorldAttachmentFormatErrors.Count == 0;
+    }
+
     private byte[] PrepareAsset(byte[] assetOnDisk)
         => assetOnDisk != null
             ? UIScreenWorldAttachmentFileWriter.Prepare(assetOnDisk, _currentDocument.WorldAttachments)
@@ -507,6 +577,8 @@ public sealed class UIScreenPreviewPanel
     private void MarkWorldAttachmentsSaved()
     {
         _savedWorldAttachments = _currentDocument.WorldAttachments;
+        _hasRepeatedAttachments = false;
+        _currentAsset.WorldAttachmentFormatErrors.Clear();
         _currentAsset.WorldAttachments.Clear();
         _currentAsset.WorldAttachments.AddRange(_savedWorldAttachments.Select(attachment => attachment.Clone()));
         _currentAsset.WorldAttachmentPreviewErrors.Clear();
@@ -986,8 +1058,12 @@ public sealed class UIScreenPreviewPanel
             _currentAsset = asset;
 
             var document = _xamlParser.ParseFile(sourceXamlPath);
-            document.SetWorldAttachments(asset.WorldAttachments);
+            // The first entry of an element is the one the editor shows and writes back.
+            document.SetWorldAttachments(asset.WorldAttachments.DistinctBy(attachment => attachment.Element));
             _savedWorldAttachments = document.WorldAttachments;
+            // Written again only when that makes the file readable: a save of the XAML must not wait for a repair by hand.
+            bool isRepairable = TryReadWithoutRepeats(_loadedAssetBytes, out _, out bool hasRepeated, out _);
+            _hasRepeatedAttachments = hasRepeated && isRepairable;
             _loadedXamlBytes = File.ReadAllBytes(sourceXamlPath);
             _currentDocument = document;
             documentParsed = true;
@@ -1001,6 +1077,15 @@ public sealed class UIScreenPreviewPanel
             if (fontError != null)
             {
                 loaded += $" Fonts: {EscapeMarkup(fontError)}";
+            }
+
+            if (hasRepeated)
+            {
+                string repeated = isRepairable
+                    ? "world_attachments names an element twice: the first entry is used. Change the screen and save it to write only that one."
+                    : "world_attachments names an element twice and has other errors: the file is not rewritten, correct it by hand.";
+                Logs.WriteWarning($"'{assetFilePath}': {repeated}");
+                loaded += $" {repeated}";
             }
 
             ReportDesignTimeDataOutcome(loaded, designTimeDataError);

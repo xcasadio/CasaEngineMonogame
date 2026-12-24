@@ -118,6 +118,8 @@ public sealed class InstanceBatcher : IDisposable
         // The transform is part of the group key (StaticMeshRendererComponent): every item of the group has this one.
         UvTransformShaderBinder.Bind(shader, in firstItem.UvTransform);
         shader.SetParameter(ShaderParameterNames.ReceiveShadows, firstItem.EffectiveReceiveShadows ? 1.0f : 0.0f);
+        // The tint of the render group is part of the group key too (ADR-0404).
+        bool tinted = GroupTintShaderBinder.Begin(shader, in firstItem.GroupTint, firstItem.Material);
 
         int primCount = mesh.IndexBuffer!.IndexCount / 3;
 
@@ -130,6 +132,11 @@ public sealed class InstanceBatcher : IDisposable
                 startIndex: 0,
                 primitiveCount: primCount,
                 instanceCount: items.Count);
+        }
+
+        if (tinted)
+        {
+            GroupTintShaderBinder.End(shader);
         }
     }
 

@@ -329,6 +329,49 @@ public sealed class UIScreenAttachToWorldTests : IDisposable
         Assert.Equal(Visibility.Hidden, screen.Badge.Visibility);
     }
 
+    /// <summary>The place is taken from the bounds of the element: a text set since the last frame is laid out first.</summary>
+    [Fact]
+    public void ATextThatChangesWidth_IsLaidOutBeforeTheElementIsPlaced()
+    {
+        var screen = Push(NewScreen());
+        screen.AttachToWorld("badge", UIWorldAnchor.AtPoint(Vector3.Zero));
+        Draw();
+
+        ((MGTextBlock)screen.Badge).Text = "a much longer number 123456789";
+        Draw();
+        _desktop.ValidateLayout();
+
+        AssertPivotAt(screen, 512, 384);
+    }
+
+    [Fact]
+    public void ALostEntityWhosePointIsKept_IsLetGoOf()
+    {
+        var screen = Push(NewScreen("""[{ "element": "badge", "when_target_lost": "keep" }]"""));
+        var (attachment, entity) = FollowAnEntityThatLeaves(screen);
+
+        Assert.True(attachment.IsAttached);
+        Assert.Equal(Visibility.Visible, screen.Badge.Visibility);
+        Assert.True(IsCollected(entity));
+    }
+
+    [Fact]
+    public void ANewAttachment_ForgetsThePointKeptForTheFormerOne()
+    {
+        var screen = Push(NewScreen("""[{ "element": "badge", "when_target_lost": "keep" }]"""));
+        screen.AttachToWorld("badge", UIWorldAnchor.AtPoint(new Vector3(100, 0, 0)));
+        Draw();
+        var entity = AddEntity(Vector3.Zero);
+        var attachment = screen.AttachToWorld("badge", UIWorldAnchor.Follow(entity));
+
+        // Gone before its point was ever read.
+        World.RemoveEntity(entity);
+        Draw();
+
+        Assert.False(attachment.IsAttached);
+        Assert.Equal(Visibility.Hidden, screen.Badge.Visibility);
+    }
+
     [Theory]
     [InlineData("pop")]
     [InlineData("remove")]
@@ -430,6 +473,18 @@ public sealed class UIScreenAttachToWorldTests : IDisposable
 
         var entity = NewEntity(Vector3.Zero);
         var attachment = screen.AttachToWorld("second", UIWorldAnchor.Follow(entity));
+        return (attachment, new WeakReference(entity));
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private (UIWorldAttachment Attachment, WeakReference Entity) FollowAnEntityThatLeaves(TestScreen screen)
+    {
+        var entity = AddEntity(Vector3.Zero);
+        var attachment = screen.AttachToWorld("badge", UIWorldAnchor.Follow(entity));
+        Draw();
+        World.RemoveEntity(entity);
+        UpdateWorld();
+        Draw();
         return (attachment, new WeakReference(entity));
     }
 

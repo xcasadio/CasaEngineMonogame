@@ -1,0 +1,11 @@
+{
+  "id": "c1b7a5d2-3e64-4f0b-8a57-91d3e6f2084c",
+  "name": "charge",
+  "audio_file_asset_id": "5b0c8f0e-6d0f-4a51-9d0e-2f6f0c4b7a31",
+  "volume": 0.5,
+  "pitch": 0.0,
+  "is_looped": true,
+  "bus_name": "Sfx",
+  "is_streaming": false,
+  "loop_start_sample": 22050
+}

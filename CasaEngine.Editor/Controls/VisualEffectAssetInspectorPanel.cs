@@ -17,7 +17,9 @@ using CasaEngine.Framework.Configuration;
 using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Input;
 using CasaEngine.Framework.Rendering;
+using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Framework.Rendering.ScreenEffects;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.Inspector;
@@ -122,6 +124,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     private MGInspector? _inspector;
     private VisualEffectPreviewViewport? _viewport;
     private WorldViewportPanel? _viewportPanel;
+    private CutsceneScreenFadeOverlay? _veilOverlay;
     private string _statusMessage = string.Empty;
 
     private VisualEffectAsset? _asset;
@@ -150,6 +153,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     private bool _highlightRefreshPending;
     private float _previewClipSpeed = 1f;
     private bool _previewClipLoop;
+    private bool _previewGroupFloor = true;
     private string _shownPlaybackText = string.Empty;
     private string _previewClockText = FormatPreviewClock(VisualEffectPreviewPlayback.DefaultStepsPerSecond);
 
@@ -304,6 +308,8 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                         Row(VelocityFrameGroup, "Initial Velocity Frame"), tracks],
                 VisualEffectBoundMeshesElement => [Row(BindingGroup, "Binding"), tracks],
                 VisualEffectTrailElement => [Row(BindingGroup, "Binding"), Row(RibbonGroup, "Ribbon"), Row(AppearanceGroup, "Appearance"), tracks],
+                VisualEffectGroupTintElement => [Row(BindingGroup, "Render group"), tracks],
+                VisualEffectScreenVeilElement => [Row(AppearanceGroup, "Appearance"), tracks],
                 _ => [tracks],
             };
             string type = DescribeType(element.Type);
@@ -393,9 +399,13 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             root.TryAddChild(_previewWorldContent, Dock.Top);
             _viewportPanel.SetWorldOverride(_viewport.GetOrCreatePreviewWorld());
             _viewportPanel.SetEnvironmentOverride(_viewport.EnvironmentOverride);
+            // The veils of the effect cover the image of the preview only (ADR-0398).
+            _veilOverlay = new CutsceneScreenFadeOverlay(_viewport.Playback.ScreenEffects);
+            _viewportPanel.SetPostUiOverlay(_veilOverlay);
             _viewport.SetStandIn(_previewEntityAssetId);
             _viewport.SetEndStandIn(_previewEndEntityAssetId, _previewEndDistance);
             _viewport.SetPreviewClip(_previewClipName, _previewClipSpeed, _previewClipLoop);
+            _viewport.ShowGroupFloor = _previewGroupFloor;
             OpenPreview();
             _inspectorRebuildPending = true;
         }
@@ -724,6 +734,8 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         // The viewport goes first: it stops showing the preview world before the world is released.
         _viewportPanel?.Dispose();
         _viewportPanel = null;
+        _veilOverlay?.Dispose();
+        _veilOverlay = null;
         _viewport?.Dispose();
         _viewport = null;
     }
@@ -987,7 +999,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
 
                 Selection.Add(path + "/" + ResourcesGroup);
             }
-            else if (element is VisualEffectBoundMeshesElement)
+            else if (element is VisualEffectBoundMeshesElement or VisualEffectGroupTintElement)
             {
                 Selection.Add(path + "/" + BindingGroup);
             }
@@ -995,6 +1007,11 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             {
                 Selection.Add(path + "/" + BindingGroup);
                 Selection.Add(path + "/" + RibbonGroup);
+                Selection.Add(path + "/" + AppearanceGroup);
+            }
+
+            else if (element is VisualEffectScreenVeilElement)
+            {
                 Selection.Add(path + "/" + AppearanceGroup);
             }
 
@@ -1512,6 +1529,8 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         add.TryAddChild(CreateButton("Add particles", () => AddElement(VisualEffectElementType.Particles), preferredWidth: null));
         add.TryAddChild(CreateButton("Add bound meshes", () => AddElement(VisualEffectElementType.BoundMeshes), preferredWidth: null));
         add.TryAddChild(CreateButton("Add trail", () => AddElement(VisualEffectElementType.Trail), preferredWidth: null));
+        add.TryAddChild(CreateButton("Add group tint", () => AddElement(VisualEffectElementType.GroupTint), preferredWidth: null));
+        add.TryAddChild(CreateButton("Add screen veil", () => AddElement(VisualEffectElementType.ScreenVeil), preferredWidth: null));
         elements.CustomRow("add", add, spansRow: true);
     }
 
@@ -1571,6 +1590,16 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                 BuildTrailBindingRows(group.Group(BindingGroup, "Binding"), index);
                 BuildTrailRibbonRows(group.Group(RibbonGroup, "Ribbon"), index);
                 BuildTrailAppearanceRows(group.Group(AppearanceGroup, "Appearance"), index);
+                break;
+            case VisualEffectGroupTintElement:
+                group.Group(BindingGroup, "Render group").Property(
+                    "group",
+                    TintedGroupProperty(index),
+                    "Group",
+                    "The name of a render group, as the Group of the Render Group components of the world writes it.");
+                break;
+            case VisualEffectScreenVeilElement:
+                BuildScreenVeilRows(group.Group(AppearanceGroup, "Appearance"), index);
                 break;
         }
 
@@ -1639,6 +1668,56 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                 "Higher priorities are drawn later, in front of the lower ones.");
         }
     }
+
+    private void BuildScreenVeilRows(InspectorNodeBuilder group, int index)
+    {
+        group.Property(
+            "blend",
+            ScreenVeilProperty(index, "Veil blend", e => e.Blend, (e, value) => e.Blend = value, SpriteBlendMode.AlphaBlend),
+            "Blend",
+            "How the colour covers the picture: AlphaBlend towards the colour, Additive adds it, Subtractive removes it. The opacity weighs the three.");
+        group.Property(
+            "layer",
+            ScreenVeilProperty(index, "Veil layer", e => e.Layer, (e, value) => e.Layer = value, ScreenEffectLayer.BelowUI),
+            "Layer",
+            "Under the interface or above it. Ignored while the veil has its own order.");
+        group.Property(
+            "hasorder",
+            ScreenVeilProperty(index, "Veil order", e => e.SortOrder.HasValue, (e, value) => e.SortOrder = value ? ScreenLayerOrder.Veil : null, false, rebuild: true),
+            "Own order",
+            "On: the veil takes this order among the screen-space layers of the view, whatever its layer.");
+        if (ElementAt<VisualEffectScreenVeilElement>(index)?.SortOrder != null)
+        {
+            group.Property(
+                "order",
+                ScreenVeilProperty(index, "Veil order", e => e.SortOrder ?? ScreenLayerOrder.Veil, (e, value) => e.SortOrder = value, ScreenLayerOrder.Veil),
+                "Order",
+                "A higher order draws later: 100 for the veils, 200 for the 2D layer, 1000 for the interface.");
+        }
+    }
+
+    // A value the format refuses is refused here with its reason, and the effect stays as it was.
+    private InspectorProperty<T> ScreenVeilProperty<T>(int index, string label, Func<VisualEffectScreenVeilElement, T> read, Action<VisualEffectScreenVeilElement, T> write, T defaultValue, bool rebuild = false)
+        => new InspectorProperty<T>(
+                () => ElementAt<VisualEffectScreenVeilElement>(index) is { } veil ? read(veil) : defaultValue,
+                value => TryEdit(label, () =>
+                {
+                    if (ElementAt<VisualEffectScreenVeilElement>(index) is not { } veil)
+                    {
+                        return null;
+                    }
+
+                    T before = read(veil);
+                    write(veil, value);
+                    if (VisualEffectScreenVeilElement.GetBlendName(veil.Blend) == null)
+                    {
+                        write(veil, before);
+                        return "A screen veil is drawn alpha, additive or subtractive.";
+                    }
+
+                    return null;
+                }, rebuildInspector: rebuild))
+            .WithDefaultValue(defaultValue);
 
     // ADR-0384: the cells of a texture atlas the mesh shows one after the other. Every row goes through
     // VisualEffectAssetEditing.TryEditMeshFlipbook, so a value the format refuses is refused here with its reason.
@@ -2472,229 +2551,47 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     private void BuildTrackRows(InspectorNodeBuilder group, int index)
     {
         VisualEffectElement element = _asset!.Elements[index];
-        var tracks = group.Group(TracksGroup, "Tracks");
-        if (element.Tracks.Count == 0)
-        {
-            tracks.Header("none", "No property is animated.");
-        }
-
-        for (int trackIndex = 0; trackIndex < element.Tracks.Count; trackIndex++)
-        {
-            BuildTrack(tracks, index, element.Tracks[trackIndex].Property, element.Tracks[trackIndex].Track);
-        }
-
-        List<VisualEffectProperty> addable = VisualEffectAssetEditing.GetAddableProperties(element);
-        if (addable.Count > 0)
-        {
-            var add = new MGStackPanel(_window, Orientation.Horizontal) { Spacing = 4 };
-            foreach (VisualEffectProperty property in addable)
-            {
-                VisualEffectProperty captured = property;
-                add.TryAddChild(CreateButton("Animate " + VisualEffectProperties.GetName(property), () => AddTrack(index, captured), preferredWidth: null));
-            }
-
-            tracks.CustomRow("addtrack", add, spansRow: true);
-        }
+        new EffectTrackRows(_window, new ElementTrackHost(this, index))
+            .Build(group.Group(TracksGroup, "Tracks"), element.Tracks, VisualEffectAssetEditing.GetAddableProperties(element));
     }
 
-    private void BuildTrack(InspectorNodeBuilder tracks, int elementIndex, VisualEffectProperty property, EffectTrack track)
+    /// <summary>The tracks of an element for the shared rows. A refusal is written in the status line by the edit itself.</summary>
+    private sealed class ElementTrackHost(VisualEffectAssetInspectorPanel owner, int elementIndex) : IEffectTrackEditHost
     {
-        string name = VisualEffectProperties.GetName(property);
-        var group = tracks.Group($"track_{name}", $"{name}  ({track.KeyCount} key{(track.KeyCount == 1 ? string.Empty : "s")})");
-        bool stepped = track.Kind is EffectTrackKind.Boolean or EffectTrackKind.Enum;
+        public EffectTrack? FindTrack(VisualEffectProperty property) => owner.TrackAt(elementIndex, property);
 
-        if (!stepped)
+        public string? AddTrack(VisualEffectProperty property) => Shown(owner.AddTrack(elementIndex, property));
+
+        public string? RemoveTrack(VisualEffectProperty property) => Shown(owner.RemoveTrack(elementIndex, property));
+
+        public string? AddKey(VisualEffectProperty property) => Shown(owner.AddKey(elementIndex, property));
+
+        public string? RemoveKey(VisualEffectProperty property, int keyIndex) => Shown(owner.RemoveKey(elementIndex, property, keyIndex));
+
+        public string? SetKeyTime(VisualEffectProperty property, int keyIndex, double time) => Shown(owner.SetKeyTime(elementIndex, property, keyIndex, time));
+
+        public string? SetKeyValue(VisualEffectProperty property, int keyIndex, Vector4 value) => Shown(owner.SetKeyValue(elementIndex, property, keyIndex, value));
+
+        public string? ChangeTrack(VisualEffectProperty property, string label, Func<List<VisualEffectPropertyTrack>, string?> change, bool rebuild)
+            => Shown(owner.TryEdit(label, () => owner.WithElement(elementIndex, element => change(element.Tracks)), rebuild));
+
+        public (string Label, string? Tooltip)? DescribeValue(VisualEffectProperty property) => property switch
         {
-            group.Property(
-                "interpolation",
-                TrackProperty(elementIndex, property, $"{name} interpolation", t => t.Interpolation, (element, value) => VisualEffectAssetEditing.TrySetInterpolation(element, property, value) ? null : "The track cannot change its interpolation.", EffectTrackInterpolation.Linear, rebuild: true),
-                "Interpolation");
+            // ADR-0396: the pivot of the model, in metres from the anchor, in the axes of the offset of the anchor.
+            VisualEffectProperty.Position => ("Pivot (m)", "Added to the anchor position, in world axes unless the bone or root axes offset is on. The model grows and turns about it."),
+            // ADR-0414: in sizes of the texture.
+            VisualEffectProperty.UvOffset => ("Offset (texture sizes)", "Added to the texture coordinates: 1 is one full turn, and a value may go past it. The texture repeats or stretches as its material says."),
+            _ => null,
+        };
+
+        public bool IsHdrColor(VisualEffectProperty property) => property == VisualEffectProperty.Color
+            && (owner.ElementAt<VisualEffectMeshElement>(elementIndex) != null || owner.ElementAt<VisualEffectParticlesElement>(elementIndex) != null);
+
+        public void OnRefusalChanged()
+        {
         }
 
-        if (property == VisualEffectProperty.Scale)
-        {
-            group.Property(
-                "vector",
-                TrackProperty(
-                    elementIndex,
-                    property,
-                    "Scale vector",
-                    t => t.Kind == EffectTrackKind.Vector3,
-                    (element, value) => VisualEffectAssetEditing.TrySetScaleKind(element, value ? EffectTrackKind.Vector3 : EffectTrackKind.Number) ? null : "The scale cannot change kind.",
-                    false,
-                    rebuild: true),
-                "One value per axis",
-                "Off: one number scales the three axes.");
-        }
-
-        if (!stepped)
-        {
-            group.Property(
-                "scaleby",
-                TrackProperty(
-                    elementIndex,
-                    property,
-                    $"{name} scale by",
-                    t => t.ScaleByParameter ?? string.Empty,
-                    (element, value) =>
-                    {
-                        element.FindTrack(property)!.ScaleByParameter = NullIfEmpty(value);
-                        return null;
-                    },
-                    string.Empty),
-                "Multiply by parameter",
-                "A play parameter that multiplies the value. Empty: none.");
-            group.Property(
-                "min",
-                TrackProperty(
-                    elementIndex,
-                    property,
-                    $"{name} min",
-                    t => t.Min,
-                    (element, value) =>
-                    {
-                        element.FindTrack(property)!.Min = value;
-                        return null;
-                    },
-                    (float?)null),
-                "Minimum",
-                "Lower bound of the value, applied after the parameter.");
-            group.Property(
-                "max",
-                TrackProperty(
-                    elementIndex,
-                    property,
-                    $"{name} max",
-                    t => t.Max,
-                    (element, value) =>
-                    {
-                        element.FindTrack(property)!.Max = value;
-                        return null;
-                    },
-                    (float?)null),
-                "Maximum",
-                "Upper bound of the value, applied after the parameter.");
-        }
-
-        for (int keyIndex = 0; keyIndex < track.KeyCount; keyIndex++)
-        {
-            BuildKey(group, elementIndex, property, track.Kind, keyIndex, track.KeyCount);
-        }
-
-        var buttons = new MGStackPanel(_window, Orientation.Horizontal) { Spacing = 4 };
-        buttons.TryAddChild(CreateButton("Add key", () => AddKey(elementIndex, property), preferredWidth: null));
-        buttons.TryAddChild(CreateButton("Remove track", () => RemoveTrack(elementIndex, property), preferredWidth: null));
-        group.CustomRow("actions", buttons, spansRow: true);
-    }
-
-    private void BuildKey(InspectorNodeBuilder track, int elementIndex, VisualEffectProperty property, EffectTrackKind kind, int keyIndex, int keyCount)
-    {
-        _ = ReadKey(elementIndex, property, keyIndex, out EffectTrackKey key);
-        var group = track.Group($"key{keyIndex}", string.Create(CultureInfo.InvariantCulture, $"Key {keyIndex + 1}  at {key.Time:0.####} s"));
-
-        group.Property(
-            "time",
-            new InspectorProperty<double>(
-                    () => ReadKey(elementIndex, property, keyIndex, out EffectTrackKey current) ? current.Time : 0.0,
-                    value => SetKeyTime(elementIndex, property, keyIndex, Math.Round(value, 6)))
-                .WithMetadata(new InspectorPropertyMetadata { Minimum = 0.0, Maximum = 3600.0, Step = 0.05 }),
-            "Time (s)");
-
-        switch (kind)
-        {
-            case EffectTrackKind.Number:
-                group.Property(
-                    "value",
-                    KeyValueProperty(elementIndex, property, keyIndex, key => key.Value.X, value => new Vector4(MathF.Round(value, 4), 0f, 0f, 0f), 0f),
-                    "Value");
-                break;
-            case EffectTrackKind.Vector2:
-                // ADR-0414: the only track of two numbers.
-                group.Property(
-                    "value",
-                    KeyValueProperty(elementIndex, property, keyIndex, key => new Vector2(key.Value.X, key.Value.Y), value => new Vector4(MathF.Round(value.X, 4), MathF.Round(value.Y, 4), 0f, 0f), Vector2.Zero),
-                    "Offset (texture sizes)",
-                    "Added to the texture coordinates: 1 is one full turn, and a value may go past it. The texture repeats or stretches as its material says.");
-                break;
-            case EffectTrackKind.Vector3 when property == VisualEffectProperty.Position:
-                // ADR-0396: the pivot of the model, in metres from the anchor, in the axes of the offset of the anchor.
-                group.Property(
-                    "value",
-                    KeyValueProperty(elementIndex, property, keyIndex, key => new Vector3(key.Value.X, key.Value.Y, key.Value.Z), value => new Vector4(RoundVector(value), 0f), Vector3.Zero),
-                    "Pivot (m)",
-                    "Added to the anchor position, in world axes unless the bone or root axes offset is on. The model grows and turns about it.");
-                break;
-            case EffectTrackKind.Vector3:
-                group.Property(
-                    "value",
-                    KeyValueProperty(elementIndex, property, keyIndex, key => new Vector3(key.Value.X, key.Value.Y, key.Value.Z), value => new Vector4(RoundVector(value), 0f), Vector3.Zero),
-                    "Value");
-                break;
-            case EffectTrackKind.Color when property == VisualEffectProperty.Color
-                && (ElementAt<VisualEffectMeshElement>(elementIndex) != null || ElementAt<VisualEffectParticlesElement>(elementIndex) != null):
-                // ADR-0397: the colour of a mesh or of the particles of an element may go above 1, for more light (not a trail).
-                group.Property(
-                    "value",
-                    KeyValueProperty(elementIndex, property, keyIndex, key => new Vector3(key.Value.X, key.Value.Y, key.Value.Z), value => new Vector4(RoundVector(value), 0f), Vector3.One)
-                        .WithEditorKey(EditorInspectorOptions.HdrColorEditorKey),
-                    "Color",
-                    "An HDR colour: a component above 1 gives more light, 2 gives twice the light of 1.");
-                break;
-            case EffectTrackKind.Color:
-                group.Property(
-                    "value",
-                    KeyValueProperty(elementIndex, property, keyIndex, key => new Vector3(key.Value.X, key.Value.Y, key.Value.Z), value => new Vector4(RoundVector(value), 0f), Vector3.One)
-                        .WithEditorKey(InspectorEditorRegistry.ColorEditorKey),
-                    "Color");
-                if (property == VisualEffectProperty.DissolveEdgeColor)
-                {
-                    // ADR-0386 P7: the colour picker stops at 1; the edge of a dissolve may be brighter, so its three components
-                    // are also typed as numbers, for this track only.
-                    group.Property(
-                        "value_components",
-                        KeyValueProperty(elementIndex, property, keyIndex, key => new Vector3(key.Value.X, key.Value.Y, key.Value.Z), value => new Vector4(RoundVector(value), 0f), Vector3.One)
-                            .WithMetadata(new InspectorPropertyMetadata { Minimum = 0.0, Maximum = 64.0, Step = 0.05 }),
-                        "Color (r, g, b)",
-                        "The components of the edge colour, above 1 for a brighter edge.");
-                }
-
-                break;
-            case EffectTrackKind.Boolean:
-                group.Property(
-                    "value",
-                    KeyValueProperty(elementIndex, property, keyIndex, key => key.Value.X >= 0.5f, value => new Vector4(value ? 1f : 0f, 0f, 0f, 0f), true),
-                    "Value");
-                break;
-            case EffectTrackKind.Enum when property == VisualEffectProperty.Blend:
-                group.Property(
-                    "value",
-                    KeyValueProperty(
-                        elementIndex,
-                        property,
-                        keyIndex,
-                        key => (RiggedMaterialBlendMode)(int)MathF.Round(key.Value.X),
-                        value => new Vector4((float)value, 0f, 0f, 0f),
-                        RiggedMaterialBlendMode.Alpha),
-                    "Blend");
-                break;
-            case EffectTrackKind.Enum:
-                group.Property(
-                    "value",
-                    KeyValueProperty(
-                        elementIndex,
-                        property,
-                        keyIndex,
-                        key => (SkinnedBlendLayering)(int)MathF.Round(key.Value.X),
-                        value => new Vector4((float)value, 0f, 0f, 0f),
-                        SkinnedBlendLayering.AllLayers),
-                    "Layering");
-                break;
-        }
-
-        if (keyCount > 1)
-        {
-            group.CustomRow("remove", CreateButton("Remove key", () => RemoveKey(elementIndex, property, keyIndex)), spansRow: true);
-        }
+        private static string? Shown(bool accepted) => null;
     }
 
     private void BuildProblemsCategory(InspectorBuilder builder)
@@ -2893,6 +2790,24 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                 .WithDefaultValue(false),
             "Clip loop",
             "Repeats the preview clip, as PlayClip's loop; otherwise it holds its last pose. Not saved.");
+        preview.Property(
+            "group_floor",
+            new InspectorProperty<bool>(
+                    () => _previewGroupFloor,
+                    value =>
+                    {
+                        _previewGroupFloor = value;
+                        if (_viewport != null)
+                        {
+                            _viewport.ShowGroupFloor = value;
+                            RestartPreview(true);
+                        }
+
+                        return true;
+                    })
+                .WithDefaultValue(true),
+            "Group floor",
+            "Shows a floor in the first render group the effect tints; the preview entity is in no group. Not saved.");
     }
 
     /// <summary>
@@ -3256,6 +3171,24 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             .WithDefaultValue(defaultValue);
     }
 
+    private InspectorProperty<string> TintedGroupProperty(int index)
+        => new(
+            () => ElementAt<VisualEffectGroupTintElement>(index) is { } tint ? tint.Group : string.Empty,
+            value => TryEdit("Tinted group", () =>
+            {
+                if (string.IsNullOrWhiteSpace(value))
+                {
+                    return "A group tint needs the name of a render group.";
+                }
+
+                if (ElementAt<VisualEffectGroupTintElement>(index) is { } tint)
+                {
+                    tint.Group = value.Trim();
+                }
+
+                return null;
+            }));
+
     private InspectorProperty<T> AnchorProperty<T>(AnchorRef index, string label, Func<EffectAnchorData, T> read, Action<EffectAnchorData, T> write, T defaultValue, bool rebuild = false)
     {
         return new InspectorProperty<T>(
@@ -3274,30 +3207,6 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             .WithDefaultValue(defaultValue);
     }
 
-    private InspectorProperty<T> TrackProperty<T>(int elementIndex, VisualEffectProperty property, string label, Func<EffectTrack, T> read, Func<VisualEffectElement, T, string?> write, T defaultValue, bool rebuild = false)
-    {
-        return new InspectorProperty<T>(
-                () => TrackAt(elementIndex, property) is { } track ? read(track) : defaultValue,
-                value =>
-                {
-                    TryEdit(label, () => WithElement(elementIndex, element => write(element, value)), rebuild);
-                    return true;
-                })
-            .WithDefaultValue(defaultValue);
-    }
-
-    private InspectorProperty<T> KeyValueProperty<T>(int elementIndex, VisualEffectProperty property, int keyIndex, Func<EffectTrackKey, T> read, Func<T, Vector4> toValue, T defaultValue)
-    {
-        return new InspectorProperty<T>(
-                () => ReadKey(elementIndex, property, keyIndex, out EffectTrackKey key) ? read(key) : defaultValue,
-                value =>
-                {
-                    SetKeyValue(elementIndex, property, keyIndex, toValue(value));
-                    return true;
-                })
-            .WithDefaultValue(defaultValue);
-    }
-
     private T? ElementAt<T>(int index)
         where T : VisualEffectElement
         => _asset != null && index >= 0 && index < _asset.Elements.Count ? _asset.Elements[index] as T : null;
@@ -3309,19 +3218,6 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
 
     private EffectTrack? TrackAt(int elementIndex, VisualEffectProperty property)
         => _asset != null && elementIndex >= 0 && elementIndex < _asset.Elements.Count ? _asset.Elements[elementIndex].FindTrack(property) : null;
-
-    private bool ReadKey(int elementIndex, VisualEffectProperty property, int keyIndex, out EffectTrackKey key)
-    {
-        EffectTrack? track = TrackAt(elementIndex, property);
-        if (track != null && keyIndex >= 0 && keyIndex < track.KeyCount)
-        {
-            key = track.Keys[keyIndex];
-            return true;
-        }
-
-        key = default;
-        return false;
-    }
 
     private VisualEffectBoneWalk? BoneWalkAt(int index)
         => _asset != null && index >= 0 && index < _asset.BoneWalks.Count ? _asset.BoneWalks[index] : null;
@@ -3476,6 +3372,8 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             VisualEffectElementType.Particles => "particles",
             VisualEffectElementType.BoundMeshes => "bound meshes",
             VisualEffectElementType.Trail => "trail",
+            VisualEffectElementType.GroupTint => "group tint",
+            VisualEffectElementType.ScreenVeil => "screen veil",
             _ => type.ToString(),
         };
     }

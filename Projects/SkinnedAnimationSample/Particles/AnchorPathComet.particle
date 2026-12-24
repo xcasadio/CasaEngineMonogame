@@ -2,8 +2,8 @@
   "id": "6ac920d7-3e77-53fe-83c9-d544a4709605",
   "name": "AnchorPathComet",
   "type": "ParticleEffectAsset",
-  "version": 6,
-  "schema_version": 6,
+  "version": 2,
+  "schema_version": 2,
   "seed": 411,
   "emitters": [
     {

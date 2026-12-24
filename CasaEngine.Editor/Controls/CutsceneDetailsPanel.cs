@@ -8,8 +8,10 @@ using CasaEngine.Editor.Controls.Cutscenes;
 using CasaEngine.Editor.Inspector;
 using CasaEngine.Editor.Styling;
 using CasaEngine.EditorServices.Cutscenes;
+using CasaEngine.EditorServices.Effects;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Cutscenes;
+using CasaEngine.Framework.Effects;
 using Microsoft.Xna.Framework;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
@@ -59,6 +61,7 @@ internal sealed class CutsceneDetailsPanel
     private CutsceneActionData? _builtFor;
     private bool _isFlushing;
     private string _builtRolesKey = string.Empty;
+    private string _builtTracksKey = string.Empty;
     private string _builtJointsKey = string.Empty;
     private CasaEngine.Framework.Scene.World.World? _builtJointsWorld;
     private CutscenePreviewBinding? _builtJointsBinding;
@@ -215,7 +218,8 @@ internal sealed class CutsceneDetailsPanel
         if (selected != null
             && ReferenceEquals(selected, _builtFor)
             && string.Equals(GetRolesKey(document), _builtRolesKey, StringComparison.Ordinal)
-            && string.Equals(GetJointsKey(document, selected), _builtJointsKey, StringComparison.Ordinal))
+            && string.Equals(GetJointsKey(document, selected), _builtJointsKey, StringComparison.Ordinal)
+            && string.Equals(GetTracksKey(selected), _builtTracksKey, StringComparison.Ordinal))
         {
             RefreshValues(selected);
             return;
@@ -301,6 +305,32 @@ internal sealed class CutsceneDetailsPanel
         return key?.ToString() ?? string.Empty;
     }
 
+    /// <summary>
+    /// What the rows of the tracks of an action are made of, as one text: the tracks, their kind and the times of their keys. A change
+    /// of a value alone leaves it as it is, so the rows are then refilled in place. Empty for an action without tracks.
+    /// </summary>
+    private static string GetTracksKey(CutsceneActionData action)
+    {
+        if (action is not AnimateTransformCutsceneActionData { Tracks.Count: > 0 } animate)
+        {
+            return string.Empty;
+        }
+
+        var key = new System.Text.StringBuilder();
+        foreach (VisualEffectPropertyTrack track in animate.Tracks)
+        {
+            key.Append(track.Property).Append(':').Append(track.Track.Kind);
+            foreach (EffectTrackKey trackKey in track.Track.Keys)
+            {
+                key.Append(CultureInfo.InvariantCulture, $"|{trackKey.Time:R}");
+            }
+
+            key.Append('\n');
+        }
+
+        return key.ToString();
+    }
+
     // ---------------------------------------------------------------------------------------------------------------------
     // Building
     // ---------------------------------------------------------------------------------------------------------------------
@@ -327,6 +357,7 @@ internal sealed class CutsceneDetailsPanel
         _errors.Clear();
         _builtRolesKey = _document == null ? string.Empty : GetRolesKey(_document);
         _builtJointsKey = string.Empty;
+        _builtTracksKey = string.Empty;
         _builtJointsWorld = _document?.PreviewWorld;
         _builtJointsBinding = _document?.PreviewBinding;
 
@@ -473,10 +504,97 @@ internal sealed class CutsceneDetailsPanel
             }
         }
 
+        if (action is AnimateTransformCutsceneActionData animate)
+        {
+            _builtTracksKey = GetTracksKey(action);
+            new EffectTrackRows(_window, new ActionTrackHost(this, animate))
+                .Build(builder.Category("tracks", "Tracks"), animate.Tracks, GetAddableTracks(animate));
+        }
+
         var messages = builder.Category("messages", "Messages");
         _messagesStack = NewStack();
         messages.CustomRow("list", _messagesStack, spansRow: true);
         FillMessages(session, action);
+    }
+
+    private static List<VisualEffectProperty> GetAddableTracks(AnimateTransformCutsceneActionData action)
+    {
+        var addable = new List<VisualEffectProperty>();
+        foreach (VisualEffectProperty property in AnimateTransformCutsceneActionData.Properties)
+        {
+            if (action.FindTrack(property) == null)
+            {
+                addable.Add(property);
+            }
+        }
+
+        return addable;
+    }
+
+    /// <summary>
+    /// The tracks of an <c>AnimateTransform</c> for the rows it shares with the inspector of a <c>.vfx</c> effect (ADR-0405). The keys
+    /// start at 0, have no last time, and a scale stays above zero.
+    /// </summary>
+    private sealed class ActionTrackHost(CutsceneDetailsPanel owner, AnimateTransformCutsceneActionData action) : IEffectTrackEditHost
+    {
+        public EffectTrack? FindTrack(VisualEffectProperty property) => action.FindTrack(property);
+
+        public string? AddTrack(VisualEffectProperty property)
+            => Edit(property, "Animate", tracks => EffectTrackEditing.TryAddTrack(tracks, property) ? null : "This property is already animated.");
+
+        public string? RemoveTrack(VisualEffectProperty property)
+            => Edit(property, "Remove the track of", tracks => EffectTrackEditing.TryRemoveTrack(tracks, property) ? null : "There is no such track.");
+
+        public string? AddKey(VisualEffectProperty property)
+            => Edit(property, "Add a key to", tracks => EffectTrackEditing.TryAddKey(tracks, property, null, out _, out string error) ? null : error);
+
+        public string? RemoveKey(VisualEffectProperty property, int keyIndex)
+            => Edit(property, "Remove a key of", tracks => EffectTrackEditing.TryRemoveKey(tracks, property, keyIndex, out string error) ? null : error);
+
+        public string? SetKeyTime(VisualEffectProperty property, int keyIndex, double time)
+            => time < 0d
+                ? "A key time must be at least 0."
+                : Edit(property, "Move a key of", tracks => EffectTrackEditing.TrySetKeyTime(tracks, property, keyIndex, time, out _, out string error) ? null : error);
+
+        public string? SetKeyValue(VisualEffectProperty property, int keyIndex, Vector4 value)
+        {
+            bool isVector = action.FindTrack(property)?.Kind == EffectTrackKind.Vector3;
+            if (property == VisualEffectProperty.Scale && !(value.X > 0f && (!isVector || (value.Y > 0f && value.Z > 0f))))
+            {
+                return "A scale must be above zero.";
+            }
+
+            return Edit(property, "Set a key of", tracks => EffectTrackEditing.TrySetKeyValue(tracks, property, keyIndex, value, out string error) ? null : error);
+        }
+
+        public string? ChangeTrack(VisualEffectProperty property, string label, Func<List<VisualEffectPropertyTrack>, string?> change, bool rebuild)
+            => Edit(property, "Change the track of", change);
+
+        public (string Label, string? Tooltip)? DescribeValue(VisualEffectProperty property) => property switch
+        {
+            VisualEffectProperty.Position => ("Offset (m)", "Added to the position the entity has when the action starts, in the axes the Axes property names."),
+            VisualEffectProperty.Rotation => ("Angles (°)", "Turns about x, y and z in the axes of the entity, added to the orientation it has when the action starts. 720 makes two turns."),
+            VisualEffectProperty.Scale => ("Factor", "Multiplies the scale the entity has when the action starts. Always above zero."),
+            _ => null,
+        };
+
+        public bool IsHdrColor(VisualEffectProperty property) => false;
+
+        public void OnRefusalChanged() => owner._inspector?.RefreshValues();
+
+        private string? Edit(VisualEffectProperty property, string verb, Func<List<VisualEffectPropertyTrack>, string?> change)
+        {
+            string? refusal = owner._document == null
+                ? "No cutscene is open."
+                : owner._document.EditTracks(action, $"{verb} {action.Type}.{VisualEffectProperties.GetName(property)}", change);
+            if (refusal != null && owner._messagesStack != null)
+            {
+                // A button has no row of its own to show the reason under.
+                owner.AddMessage(owner._messagesStack, refusal);
+            }
+
+            return refusal;
+        }
     }
 
     private IInspectorProperty CreateActionProperty(CutsceneActionData action, CutsceneActionProperty property)

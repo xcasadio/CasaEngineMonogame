@@ -483,7 +483,7 @@ def particle(project, name, seed, rate, lifetime, speed, size, radius, space, co
     for color_key in start["color_keys"]:
         color_key["color"] = dict(zip("rgba", color + (255,)))
     write_document(project.root / path, dict(
-        id=particle_id, name=name, type="ParticleEffectAsset", version=6, schema_version=6, seed=seed,
+        id=particle_id, name=name, type="ParticleEffectAsset", version=2, schema_version=2, seed=seed,
         emitters=[dict(
             name=name, enabled=True, duration=2.0, looping=True, start_delay=0.0, max_particles=128,
             emission=dict(rate_over_time=float(rate), bursts=[]),

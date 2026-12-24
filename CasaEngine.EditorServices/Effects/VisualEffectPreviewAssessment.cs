@@ -223,6 +223,11 @@ public sealed record VisualEffectPreviewAssessment(
             target = string.Join(", ", anchor.Targets);
         }
 
+        if (element is VisualEffectGroupTintElement tint)
+        {
+            label += $" tinting the render group '{tint.Group}'";
+        }
+
         if (target != null)
         {
             label += $" targeting {target}";

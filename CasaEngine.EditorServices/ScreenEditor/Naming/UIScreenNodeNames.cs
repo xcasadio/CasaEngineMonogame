@@ -55,7 +55,7 @@ public static class UIScreenNodeNames
 
     /// <summary>
     /// Returns the prefix followed by the smallest integer n >= 1 that no node of the document uses
-    /// and that is not in <paramref name="reserved"/> (names not inserted yet).
+    /// or <c>world_attachments</c> names, and that is not in <paramref name="reserved"/> (names not inserted yet).
     /// </summary>
     public static string CreateDefaultName(
         UIScreenDocument document,
@@ -74,7 +74,8 @@ public static class UIScreenNodeNames
     }
 
     /// <summary>
-    /// Makes the names of a detached subtree unique in the document, in document order. A free name is kept;
+    /// Makes the names of a detached subtree unique in the document, in document order. A name of
+    /// <c>world_attachments</c> is taken too: the node would get that attachment. A free name is kept;
     /// a taken one loses its trailing digits and gets the smallest n >= 2 that is free (<c>btnPlay</c> gives
     /// <c>btnPlay2</c>); a node without a name gets a default name. Call it before inserting the subtree.
     /// </summary>
@@ -136,6 +137,8 @@ public static class UIScreenNodeNames
         {
             CollectNames(document.Root, names);
         }
+
+        names.UnionWith(document.WorldAttachments.Select(attachment => attachment.Element));
 
         return names;
     }

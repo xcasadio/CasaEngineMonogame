@@ -1,4 +1,5 @@
 using CasaEngine.Framework.Particles.Runtime;
+using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.Particles.Rendering;
 
@@ -10,20 +11,29 @@ namespace CasaEngine.Framework.Particles.Rendering;
 internal sealed class ParticleRenderSnapshot
 {
     private readonly Particle[][] _particles;
+    private readonly ParticleMeshState[][] _meshStates;
+    private readonly ParticleHeading[][] _headings;
     private readonly int[][] _aliveIndices;
     private readonly int[] _aliveCounts;
+    private readonly RibbonState[] _ribbons;
 
     public ParticleRenderSnapshot(ParticleRuntimeInstance instance)
     {
         ArgumentNullException.ThrowIfNull(instance);
         ParticleEmitterRuntime[] emitters = instance.Emitters;
         _particles = new Particle[emitters.Length][];
+        _meshStates = new ParticleMeshState[emitters.Length][];
+        _headings = new ParticleHeading[emitters.Length][];
         _aliveIndices = new int[emitters.Length][];
         _aliveCounts = new int[emitters.Length];
+        _ribbons = new RibbonState[emitters.Length];
         for (int index = 0; index < emitters.Length; index++)
         {
             _particles[index] = new Particle[emitters[index].Capacity];
+            _meshStates[index] = emitters[index].MeshStates != null ? new ParticleMeshState[emitters[index].Capacity] : null;
+            _headings[index] = emitters[index].Headings != null ? new ParticleHeading[emitters[index].Capacity] : null;
             _aliveIndices[index] = new int[emitters[index].Capacity];
+            _ribbons[index].Items = emitters[index].Trails is { } trails ? new ParticleRibbon[trails.Capacity] : null;
         }
     }
 
@@ -40,15 +50,34 @@ internal sealed class ParticleRenderSnapshot
             ReadOnlySpan<int> alive = emitter.AliveParticleIndices;
             Particle[] source = emitter.Particles;
             Particle[] particles = _particles[emitterIndex];
+            ParticleMeshState[] meshSource = emitter.MeshStates;
+            ParticleMeshState[] meshStates = _meshStates[emitterIndex];
+            ParticleHeading[] headingSource = emitter.Headings;
+            ParticleHeading[] headings = _headings[emitterIndex];
             int[] indices = _aliveIndices[emitterIndex];
             for (int aliveIndex = 0; aliveIndex < alive.Length; aliveIndex++)
             {
                 int particleIndex = alive[aliveIndex];
                 indices[aliveIndex] = particleIndex;
                 particles[particleIndex] = source[particleIndex];
+                if (meshStates != null)
+                {
+                    meshStates[particleIndex] = meshSource[particleIndex];
+                }
+                if (headings != null)
+                {
+                    headings[particleIndex] = headingSource[particleIndex];
+                }
             }
 
             _aliveCounts[emitterIndex] = alive.Length;
+            if (emitter.Trails is { } trails)
+            {
+                ref RibbonState ribbons = ref _ribbons[emitterIndex];
+                ribbons.Count = trails.CopyRibbons(alive, ribbons.Items);
+                ribbons.Time = trails.Time;
+                ribbons.Shift = trails.Shift;
+            }
         }
     }
 
@@ -57,4 +86,25 @@ internal sealed class ParticleRenderSnapshot
 
     /// <summary>The particles of an emitter, read at the indices of <see cref="AliveParticleIndices"/>.</summary>
     public Particle[] Particles(int emitterIndex) => _particles[emitterIndex];
+
+    /// <summary>The own rotations of the mesh particles of an emitter, by the same indices, or null for an emitter without them.</summary>
+    public ParticleMeshState[] MeshStates(int emitterIndex) => _meshStates[emitterIndex];
+
+    /// <summary>The motions of the particles of an emitter, by the same indices, or null for an emitter that does not read them.</summary>
+    public ParticleHeading[] Headings(int emitterIndex) => _headings[emitterIndex];
+
+    /// <summary>The ribbons of an emitter that has some (ADR-0409): their points stay in the rings of the emitter, which keeps those of the step before.</summary>
+    public ParticleRibbons Ribbons(int emitterIndex)
+    {
+        ref readonly RibbonState state = ref _ribbons[emitterIndex];
+        return new ParticleRibbons(state.Items.AsSpan(0, state.Count), state.Time, state.Shift);
+    }
+
+    private struct RibbonState
+    {
+        public ParticleRibbon[] Items;
+        public int Count;
+        public double Time;
+        public Vector3 Shift;
+    }
 }

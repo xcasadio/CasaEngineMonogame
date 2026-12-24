@@ -39,11 +39,14 @@ The table of each theme lists the demos in the order of the main screen. "Guide"
 | Static model demo | `StaticModelDemo` | A `StaticModel` built in code from box and sphere primitives, drawn by a `StaticModelComponent`. | [models.md](models.md) |
 | Material system demo | `MaterialDemo` | Unlit and lit materials, per-instance colours, alpha-test, normal map, transparency, environment reflection and a light rig. | [materials-workflow.md](materials-workflow.md) |
 | Particle system demo | `ParticleSystemDemo` | The CPU particle system: looping fire, spark bursts, smoke puffs. | [particle-system-features.md](particle-system-features.md) |
+| Particle modules | `ParticleModulesDemo` | One state per module of a particle emitter: the subtractive blend, the forces, the rotation of meshes, stretched billboards, ribbons. | [demos-check-notes.md](demos-check-notes.md#particle-modules-demo) |
 | Lens flare demo | `LensFlareDemo` | A sun drawn as additive lens-flare sprites, hidden by an occlusion query. | [lens-flare-component.md](lens-flare-component.md) |
 | Environment showcase | `EnvironmentShowcaseDemo` | One cubemap lights the scene while the visible background is chosen separately. | [environment-and-sky.md](environment-and-sky.md), [environment-system-v1.md](environment-system-v1.md) |
 | Mesh blend modes | `MeshBlendModesDemo` | A grey plane and two discs, one subtractive and one additive, set by the model asset. | [demos-check-notes.md](demos-check-notes.md#mesh-blend-modes-demo) |
 | Static model vertex colours | `StaticModelVertexColorsDemo` | Two copies of an imported glTF with vertex colours over a checker image, lit forward and lit PBR. | [demos-check-notes.md](demos-check-notes.md#static-model-vertex-colours-demo) |
 | Skinned tint and blend | `SkinnedTintBlendDemo` | One skinned model changed frame by frame through per-component tint, blend mode and opacity, in six states. | [demos-check-notes.md](demos-check-notes.md#skinned-tint-and-blend-demo) |
+| Render group tint | `RenderGroupTintDemo` | A cutscene tints the whole scenery, one render group named on its root entity; the character in front and a lamp taken out of the group keep their colours. | [render-groups.md](render-groups.md) |
+| Screen veils | `ScreenVeilsDemo` | One effect with three screen veils: a night held over the scene and three additive flashes, both under the interface, then a red veil that covers the interface too. | [screen-effects.md](screen-effects.md) |
 
 ### Animation
 
@@ -90,6 +93,8 @@ The table of each theme lists the demos in the order of the main screen. "Guide"
 | Cutscene roles demo | `CutsceneRolesDemo` | One asset targeting the role `$attacker` plays on two cubes at once, on two extra directors. | [cutscene_commandes_sequentielles_async_coroutine.md](cutscene_commandes_sequentielles_async_coroutine.md) |
 | Cutscene gestures demo | `CutsceneGesturesDemo` | One generic attack (turn, walk, clip, hit event, step back) on two pairs of skinned actors with different reach. | [cutscene_commandes_sequentielles_async_coroutine.md](cutscene_commandes_sequentielles_async_coroutine.md) |
 | Cutscene manual clock demo | `CutsceneManualClockDemo` | The same attack on one pair, played by a director whose clock the game advances at 15 steps per second; pausable and steppable. | [cutscene_commandes_sequentielles_async_coroutine.md](cutscene_commandes_sequentielles_async_coroutine.md) |
+| Entity transform track | `EntityTransformTrackDemo` | One cutscene moves, turns and scales two characters of different sizes from the same keyed tracks. | [demos-check-notes.md](demos-check-notes.md#entity-transform-track) |
+| Camera shake | `CameraShakeDemo` | An impact, a tremor and a regular swing on top of a camera that follows a character. | [demos-check-notes.md](demos-check-notes.md#camera-shake) |
 
 ### 2D and tile maps
 
@@ -252,6 +257,7 @@ Read by one demo only (the exact effect is in the class summary of the demo; the
 | Audio demo | `CASAENGINE_AUDIO_STRESS_SECONDS` (starts the stress test without a key, logs, then exits after that many seconds) |
 | Colour pipeline demo | `CASAENGINE_COLOR_DEMO_LIGHT_INTENSITY`, `_BUFFERED`, `_PBR`, `_GLASS`, `_IBL`, `_IBL_FORCE_BASE_LEVEL`, `_IBL_CHANGE_ENVIRONMENT`, `_PROBES`, `_PROBE_CASE`, `_SSAO` |
 | Cutscene MoveTo demo | `CASAENGINE_CUTSCENE_RESTART_AT_MS` (restarts the cutscene after that delay) |
+| Render group tint, Screen veils, Entity transform track, Camera shake | `CASAENGINE_RENDER_GROUP_TINT_DEMO_TIME`, `CASAENGINE_SCREEN_VEILS_DEMO_TIME`, `CASAENGINE_ENTITY_TRANSFORM_TRACK_DEMO_TIME`, `CASAENGINE_CAMERA_SHAKE_DEMO_TIME` (seconds: freezes the demo at that time, for a capture; [demos-check-notes.md](demos-check-notes.md)) |
 | PBR material demo | `CASAENGINE_PBR_DEMO_VALIDATION`, `_IBL`, `_BLOOM`, `_GLASS`, `_SKINNED`, `_CLEARCOAT`, `_AMBIENT` ([demos-check-notes.md](demos-check-notes.md#pbr-material-demo)) |
 | Screen feedback demo | `CASAENGINE_DEMO_VIEW`, `CASAENGINE_DEMO_SCOPE`, `CASAENGINE_SCREEN_FEEDBACK_REFERENCE_HASH` ([screen-feedback-pass.md](screen-feedback-pass.md)) |
 | Skinned mesh demo | `CASAENGINE_SKINNED_DEMO_FREEZE`, `_PBR`, `_SHADOWS` ([demos-check-notes.md](demos-check-notes.md#skinned-mesh-demo)) |

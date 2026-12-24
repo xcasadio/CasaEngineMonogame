@@ -1,6 +1,7 @@
 using CasaEngine.Editor.Controls;
 using CasaEngine.EditorServices.ScreenEditor.Commands;
 using CasaEngine.EditorServices.ScreenEditor.DocumentModel;
+using CasaEngine.EditorServices.ScreenEditor.Naming;
 using CasaEngine.EditorServices.ScreenEditor.Selection;
 using CasaEngine.EditorServices.ScreenEditor.Xaml;
 using CasaEngine.Framework.UI;
@@ -230,6 +231,84 @@ public sealed class UIScreenInspectorWorldAttachmentTests
 
         new RenameNodeCommand(Child(1), "third", _document).Execute();
         Assert.Equal("badge", Only.Element);
+    }
+
+    [Fact]
+    public void AnotherNode_CannotTakeTheNameOfAnAttachedElement()
+    {
+        _document.SetWorldAttachments([new() { Element = "badge" }]);
+        Select(Child(1));
+        var name = Property<string>("general/name");
+
+        Assert.False(name.TrySetValue("badge"));
+
+        Assert.Contains("'badge' is already an element of world_attachments", name.ErrorMessage);
+        Assert.Equal("other", Child(1).Name);
+        Assert.False(_stack.CanUndo);
+        Assert.True(name.TrySetValue("free"));
+    }
+
+    [Fact]
+    public void AnEntryNoNodeHas_IsGivenToTheNodeThatTakesItsName()
+    {
+        _document.SetWorldAttachments([new() { Element = "late" }]);
+        Select(Child(1));
+
+        Assert.True(Property<string>("general/name").TrySetValue("late"));
+        Settle();
+
+        Assert.True(Property<bool>(Attached).GetValue());
+        // Leaving the node closes the text transaction of the name field.
+        Select(Child(2));
+        _stack.Undo();
+        Assert.Equal("other", Child(1).Name);
+        Assert.Equal("late", Only.Element);
+    }
+
+    [Fact]
+    public void ANodePastedDuplicatedOrAdded_TakesNoNameOfWorldAttachments()
+    {
+        _document.SetWorldAttachments([new() { Element = "late" }, new() { Element = "lbl1" }, new() { Element = "other2" }]);
+
+        var pasted = new UIScreenNode("TextBlock") { Name = "late" };
+        _stack.Execute(new PasteNodeCommand(_document, pasted, Child(0).Id));
+        var duplicate = new DuplicateNodeCommand(_document, Child(2).Id);
+        _stack.Execute(duplicate);
+
+        Assert.Equal("late2", pasted.Name);
+        Assert.Equal("other3", duplicate.CreatedNode!.Name);
+        Assert.Equal("lbl2", UIScreenNodeNames.CreateDefaultName(_document, "TextBlock"));
+    }
+
+    /// <summary>What the editor does for Ctrl+X then Ctrl+V: the clipboard is XAML text, the attachments go beside it.</summary>
+    [Fact]
+    public void ACutNode_PastedBack_KeepsItsAttachment_UnderTheNameItGets()
+    {
+        _document.SetWorldAttachments([new() { Element = "badge", PreviewPoint = new Vector2(0.25f) }]);
+        var copy = new UIScreenDocument();
+        copy.SetRoot(Child(0).DeepClone());
+        string clipboard = new UIScreenXamlSerializer().Serialize(copy);
+        var cut = new RemoveNodeCommand(_document, Child(0));
+        _stack.Execute(cut);
+
+        foreach (string expected in new[] { "badge", "badge2" })
+        {
+            var node = new UIScreenXamlParser().Parse(clipboard).Root!.DeepClone();
+            _stack.Execute(new PasteNodeCommand(_document, node, Child(0).Id, cut.RemovedAttachments));
+            Assert.Equal(expected, node.Name);
+            Assert.Equal(new Vector2(0.25f), _document.FindWorldAttachment(node)!.PreviewPoint);
+        }
+
+        _stack.Undo();
+        Assert.Equal("badge", Only.Element);
+        _stack.Undo();
+        Assert.Empty(_document.WorldAttachments);
+        _stack.Redo();
+        Assert.Equal("badge", Only.Element);
+        _stack.Undo();
+        _stack.Undo();
+        Assert.Equal("badge", Only.Element);
+        Assert.Equal("badge", Child(0).Name);
     }
 
     private static string Id(string row) => $"world_attachment/world_attachment.{row}";

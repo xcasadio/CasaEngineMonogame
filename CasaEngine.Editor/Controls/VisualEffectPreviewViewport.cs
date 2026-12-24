@@ -16,6 +16,7 @@ using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 
 namespace CasaEngine.Editor.Controls;
 
@@ -41,6 +42,7 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
     private VisualEffectPreviewPlayback? _playback;
     private double? _queuedSeekSeconds;
     private double _lastPublishedSeconds;
+    private VisualEffectPreviewFloor? _floor;
     private Entity? _standIn;
     private Guid _standInAssetId = Guid.Empty;
     private Entity? _endStandIn;
@@ -78,6 +80,15 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
 
     /// <summary>The stand-in entity the roles are bound to, or null.</summary>
     public Entity? StandIn => _standIn;
+
+    /// <summary>
+    /// True (default) shows a floor in the first render group the effect tints (ADR-0404 D8), for an effect that tints one. Takes
+    /// effect at the next start.
+    /// </summary>
+    public bool ShowGroupFloor { get; set; } = true;
+
+    /// <summary>The floor of the tinted render group, or null when the effect tints none or when it is hidden.</summary>
+    internal Entity? GroupFloor => _floor?.Entity;
 
     /// <summary>The entity asset the stand-in comes from, or <see cref="Guid.Empty"/>.</summary>
     public Guid StandInAssetId => _standInAssetId;
@@ -202,7 +213,7 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
         int budget = OpeningBudgetSeconds * (playback.StepsPerSecond > 0 ? playback.StepsPerSecond : ParticlePreviewOpening.StepsPerSecond);
         for (int step = 0; ; step++)
         {
-            if (TryGetEffectBounds(out _))
+            if (TryGetEffectBounds(out _) || HasDrawnVeil(playback))
             {
                 OpeningNote = string.Create(CultureInfo.InvariantCulture, $"First visible effect at {playback.ElapsedSeconds:0.000} s. Preview paused.");
                 return;
@@ -225,6 +236,7 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
     {
         ClearOpeningNote();
         _queuedSeekSeconds = null;
+        UpdateFloor(asset);
         string? standInFailure = ResetStandIn(_standInAssetId, asset);
         // The clip is checked on the stand-in before the assessment, which reports a missing clip without blocking (ADR-0377).
         string? clipProblem = standInFailure == null ? VisualEffectPreviewPlayback.CheckClip(_standIn, _clipName) : null;
@@ -272,6 +284,27 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
     {
         _queuedSeekSeconds = null;
         _playback?.CancelReplay();
+    }
+
+    private void UpdateFloor(VisualEffectAsset asset)
+    {
+        string group = string.Empty;
+        for (int index = 0; index < asset.Elements.Count && group.Length == 0; index++)
+        {
+            group = asset.Elements[index] is VisualEffectGroupTintElement tint ? tint.Group : string.Empty;
+        }
+
+        World world = GetOrCreatePreviewWorld();
+        GraphicsDevice? device = _editorRuntime.AssetContentManager?.GraphicsDevice;
+        if (!ShowGroupFloor || string.IsNullOrWhiteSpace(group) || device == null)
+        {
+            _floor?.Remove();
+            return;
+        }
+
+        _floor ??= new VisualEffectPreviewFloor(device);
+        _floor.Show(world, group);
+        _previewWorldDriver.RefreshNow();
     }
 
     private string? ResetStandIn(Guid standInAssetId, VisualEffectAsset asset)
@@ -350,6 +383,20 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
         return StartPlayable(asset);
     }
 
+    // A veil has no place in the world: it is seen without giving the camera anything to frame (ADR-0398).
+    private static bool HasDrawnVeil(VisualEffectPreviewPlayback playback)
+    {
+        foreach (var veil in playback.ScreenEffects.Veils)
+        {
+            if (veil.TryGetDrawColor(out _))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private bool TryGetEffectBounds(out BoundingBox bounds)
     {
         bool found = false;
@@ -379,6 +426,12 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
                     Include(trailBounds);
                 }
             }
+        }
+
+        if (_floor?.Entity is { RootComponent: { } floor } floorEntity
+            && _previewWorldDriver.World!.RuntimeSystems.RenderGroups is { } groups && groups.GetTint(groups.GetGroup(floorEntity)).Amount > 0f)
+        {
+            Include(floor.GetBoundingBox());
         }
 
         if (!found)
@@ -564,6 +617,8 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
         _playback?.Dispose();
         _playback = null;
         _disposed = true;
+        _floor?.Dispose();
+        _floor = null;
         _previewWorldDriver.Dispose();
         _standIn = null;
         _endStandIn = null;

@@ -199,9 +199,17 @@ Duplicates found by the review, stated as facts:
 
 - The loop over the children of a container is written three times (X1): `CutsceneDirector.ReportMissingParameters`, `CutsceneDirector.ReportWorldTimeActions` and `CutsceneLoadFidelity.GetChildren`.
 - The "catalogued as this asset type" test exists twice (X2): in `ShowSprite` and in `GameManager.IsCataloguedAs`.
-- `FaceEntity`, `MoveRelative`, `MoveBy` and `RestoreTransform` repeat one interpolation loop (X3).
+- `FaceEntity`, `MoveRelative`, `MoveBy`, `RestoreTransform` and `AnimateTransform` repeat one interpolation loop (X3).
 - `MoveToCutsceneActionData` and `NavigateToCutsceneActionData` have the same four properties, and their reading, writing and validation are copied (X4).
 - `Wait` and `WaitFrames` differed on purpose (C1), and the review left `FadeScreen` and `FadeScreenFrames` (C2) open as a duplicate candidate; [ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md) removed both frame actions, and a version 1 `FadeScreenFrames` becomes the explicit `FadeScreen` in seconds. The colour-only and the explicit forms of `FadeScreen` still differ in the reading of `blend_mode` (D1).
+
+## Held sounds
+
+`CutsceneDirector` keeps the voices that a `PlaySound` with a `name` starts in a `CutsceneHeldSounds`, a list it reuses: the voice, the `AudioService` that started it (the one of the effect host may change between two steps), the name and the entity. The owner of the voice stays the world. All the stops go through one method, which applies the 10 ms fade.
+
+- `RefreshHeldSounds` forgets the voices that ended, stops the ones whose entity left the world, then gives the pause of the moment. The world calls it at the end of its update (`WorldRuntimeSystems.PoseCameraShots`), and `Step` at its end on a game-driven clock.
+- The pause is a state computed again each time, never a reaction to a change: the world sleeps, or the play is on the clock of the world and the time scale of the last update was 0. `World.Sleep` has it applied at once, since a sleeping world is not updated.
+- `RaiseEnded` stops what is left. The decision is [ADR-0419](../decisions/0419-cutscenes-hold-named-sounds-and-resident-sounds-loop-a-region.md).
 
 ## Related ADRs
 

@@ -1,5 +1,6 @@
 using CasaEngine.Core.Logging;
 using CasaEngine.Core.Serialization;
+using CasaEngine.Framework.Scene.CameraShakes;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Newtonsoft.Json.Linq;
@@ -36,7 +37,49 @@ public abstract class CameraComponent : SceneComponent
     /// <summary>Notes a cut of this camera: see <see cref="CutCount"/>.</summary>
     internal void NoteCut() => CutCount = unchecked(CutCount + 1);
 
+    // The offsets of the view, one per shake; null until the first one (ADR-0417).
+    private List<CameraOffsetLayer> _offsets;
+
+    /// <summary>
+    /// The view to draw with: that of the pose of the camera, offset by its shakes (ADR-0417). Without a shake it is exactly
+    /// <see cref="UnshakenViewMatrix"/>. The transform of the camera never holds a shake.
+    /// </summary>
     public Matrix ViewMatrix
+    {
+        get
+        {
+            CameraShakeOffset shake = ShakeOffset;
+            return shake.IsZero ? UnshakenViewMatrix : UnshakenViewMatrix * shake.ToViewMatrix();
+        }
+    }
+
+    /// <summary>
+    /// The sum of the shakes of this camera, in its axes: inside the render scope of the clock of a shake, the drawn offset of
+    /// this shake.
+    /// </summary>
+    internal CameraShakeOffset ShakeOffset
+    {
+        get
+        {
+            CameraShakeOffset sum = default;
+            if (_offsets != null)
+            {
+                for (int index = 0; index < _offsets.Count; index++)
+                {
+                    sum += _offsets[index].Drawn;
+                }
+            }
+
+            return sum;
+        }
+    }
+
+    internal void AddOffset(CameraOffsetLayer offset) => (_offsets ??= new List<CameraOffsetLayer>(4)).Add(offset);
+
+    internal void RemoveOffset(CameraOffsetLayer offset) => _offsets.Remove(offset);
+
+    /// <summary>The view of the pose of the camera, without its shakes: for a decision that must not flicker with them.</summary>
+    internal Matrix UnshakenViewMatrix
     {
         get
         {

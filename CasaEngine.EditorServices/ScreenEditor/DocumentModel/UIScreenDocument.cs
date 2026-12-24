@@ -31,6 +31,26 @@ public sealed class UIScreenDocument
         _worldAttachments = attachments.Select(attachment => attachment.Clone()).ToArray();
     }
 
+    /// <summary>The entries of the element <paramref name="name"/>, with their place in <see cref="WorldAttachments"/>.</summary>
+    internal (int Index, UIScreenWorldAttachmentData Attachment)[] FindWorldAttachmentsOf(string name)
+        => _worldAttachments.Select((attachment, index) => (index, attachment)).Where(entry => entry.attachment.Element == name).ToArray();
+
+    /// <summary>
+    /// Gives the element <paramref name="name"/> the entries <paramref name="entries"/>, each at its former place, and leaves
+    /// those of the other elements as they are now. It is how a command is undone: the document may have taken the attachments
+    /// another program wrote since the command ran.
+    /// </summary>
+    internal void RestoreWorldAttachments(string name, IEnumerable<(int Index, UIScreenWorldAttachmentData Attachment)> entries)
+    {
+        var attachments = _worldAttachments.Where(attachment => attachment.Element != name).ToList();
+        foreach (var (index, attachment) in entries)
+        {
+            attachments.Insert(Math.Min(index, attachments.Count), attachment);
+        }
+
+        SetWorldAttachments(attachments);
+    }
+
     /// <summary>
     /// The attachment of <paramref name="node"/>, or null. A name declared twice designates the first node that has it, as in the
     /// loaded screen. Allocates nothing.

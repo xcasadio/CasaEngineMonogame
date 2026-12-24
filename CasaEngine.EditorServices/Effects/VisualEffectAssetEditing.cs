@@ -39,9 +39,39 @@ public static class VisualEffectAssetEditing
                 Tip = new Vector3(0f, 1f, 0f),
                 SegmentLifetimeSeconds = 0.1,
             },
+            VisualEffectElementType.GroupTint => CreateGroupTint(),
+            VisualEffectElementType.ScreenVeil => CreateScreenVeil(),
             _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Unknown element type."),
         };
         asset.Elements.Add(element);
+        return element;
+    }
+
+    private const string DefaultTintedGroup = "scenery";
+
+    // ADR-0404: both tracks are required, so the new element has them, black at an amount of 0, on a group to rename.
+    private static VisualEffectGroupTintElement CreateGroupTint()
+    {
+        var element = new VisualEffectGroupTintElement { Group = DefaultTintedGroup };
+        var color = new EffectTrack(EffectTrackKind.Color, EffectTrackInterpolation.Linear);
+        color.AddVectorKey(0.0, Vector3.Zero);
+        element.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.TintColor, color));
+        var amount = new EffectTrack(EffectTrackKind.Number, EffectTrackInterpolation.Linear);
+        amount.AddNumberKey(0.0, 0f);
+        element.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.TintAmount, amount));
+        return element;
+    }
+
+    // ADR-0398: the colour is required and the opacity is what a flash or a held veil animates: a new one is half white.
+    private static VisualEffectScreenVeilElement CreateScreenVeil()
+    {
+        var element = new VisualEffectScreenVeilElement();
+        var color = new EffectTrack(EffectTrackKind.Color, EffectTrackInterpolation.Linear);
+        color.AddVectorKey(0.0, Vector3.One);
+        element.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Color, color));
+        var opacity = new EffectTrack(EffectTrackKind.Number, EffectTrackInterpolation.Linear);
+        opacity.AddNumberKey(0.0, 0.5f);
+        element.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Opacity, opacity));
         return element;
     }
 
@@ -739,35 +769,14 @@ public static class VisualEffectAssetEditing
     {
         ArgumentNullException.ThrowIfNull(element);
 
-        if (!CanAnimate(element, property) || element.FindTrack(property) != null)
-        {
-            return false;
-        }
-
-        EffectTrackKind kind = VisualEffectProperties.GetFixedKind(property) ?? EffectTrackKind.Number;
-        EffectTrackInterpolation interpolation = kind is EffectTrackKind.Boolean or EffectTrackKind.Enum
-            ? EffectTrackInterpolation.Step
-            : EffectTrackInterpolation.Linear;
-        var track = new EffectTrack(kind, interpolation);
-        track.AddKey(0.0, GetDefaultValue(property));
-        element.Tracks.Add(new VisualEffectPropertyTrack(property, track));
-        return true;
+        return CanAnimate(element, property) && EffectTrackEditing.TryAddTrack(element.Tracks, property);
     }
 
     public static bool TryRemoveTrack(VisualEffectElement element, VisualEffectProperty property)
     {
         ArgumentNullException.ThrowIfNull(element);
 
-        for (int index = 0; index < element.Tracks.Count; index++)
-        {
-            if (element.Tracks[index].Property == property)
-            {
-                element.Tracks.RemoveAt(index);
-                return true;
-            }
-        }
-
-        return false;
+        return EffectTrackEditing.TryRemoveTrack(element.Tracks, property);
     }
 
     /// <summary>
@@ -778,13 +787,7 @@ public static class VisualEffectAssetEditing
     {
         ArgumentNullException.ThrowIfNull(element);
 
-        EffectTrack? track = element.FindTrack(property);
-        if (track == null || track.Kind is EffectTrackKind.Boolean or EffectTrackKind.Enum || !Enum.IsDefined(interpolation))
-        {
-            return false;
-        }
-
-        return Replace(element, property, Rebuild(track, track.Kind, interpolation, track.Keys));
+        return EffectTrackEditing.TrySetInterpolation(element.Tracks, property, interpolation);
     }
 
     /// <summary>
@@ -795,22 +798,7 @@ public static class VisualEffectAssetEditing
     {
         ArgumentNullException.ThrowIfNull(element);
 
-        EffectTrack? track = element.FindTrack(VisualEffectProperty.Scale);
-        if (track == null || track.Kind == kind || kind is not (EffectTrackKind.Number or EffectTrackKind.Vector3))
-        {
-            return false;
-        }
-
-        var keys = new List<EffectTrackKey>(track.KeyCount);
-        foreach (EffectTrackKey key in track.Keys)
-        {
-            Vector4 value = kind == EffectTrackKind.Vector3
-                ? new Vector4(key.Value.X, key.Value.X, key.Value.X, 0f)
-                : new Vector4(key.Value.X, 0f, 0f, 0f);
-            keys.Add(new EffectTrackKey(key.Time, value));
-        }
-
-        return Replace(element, VisualEffectProperty.Scale, Rebuild(track, kind, track.Interpolation, keys));
+        return EffectTrackEditing.TrySetScaleKind(element.Tracks, kind);
     }
 
     /// <summary>
@@ -823,91 +811,16 @@ public static class VisualEffectAssetEditing
         ArgumentNullException.ThrowIfNull(asset);
         ArgumentNullException.ThrowIfNull(element);
 
-        time = 0.0;
-        EffectTrack? track = element.FindTrack(property);
-        if (track == null)
-        {
-            error = $"The element has no {VisualEffectProperties.GetName(property)} track.";
-            return false;
-        }
-
         double duration = double.IsFinite(asset.DurationSeconds) && asset.DurationSeconds > 0.0 ? asset.DurationSeconds : DefaultKeySpacingSeconds;
-        double last = track.KeyCount == 0 ? 0.0 : track.LastKeyTime;
-        double candidate = last + DefaultKeySpacingSeconds;
-        if (track.KeyCount == 0)
-        {
-            candidate = 0.0;
-        }
-        else if (candidate > duration)
-        {
-            candidate = last + (duration - last) * 0.5;
-            if (candidate <= last && track.KeyCount >= 2)
-            {
-                candidate = (track.Keys[track.KeyCount - 2].Time + last) * 0.5;
-            }
-        }
-
-        if (HasKeyAt(track, candidate))
-        {
-            error = "There is no free time left to add a key: change the time of a key first.";
-            return false;
-        }
-
-        Vector4 value = track.KeyCount == 0 ? GetDefaultValue(property) : track.Evaluate(candidate);
-        AddKeyAt(element, property, track, candidate, value);
-        time = candidate;
-        error = string.Empty;
-        return true;
+        return EffectTrackEditing.TryAddKey(element.Tracks, property, duration, out time, out error);
     }
 
     internal static bool TryAddKeyAt(VisualEffectAsset asset, VisualEffectElement element, VisualEffectProperty property,
         double time, out int keyIndex, out string error)
     {
         keyIndex = -1;
-        EffectTrack? track = element.FindTrack(property);
-        if (track == null)
-        {
-            error = $"The element has no {VisualEffectProperties.GetName(property)} track.";
-            return false;
-        }
-
-        if (!ValidateKeyTime(asset, time, out error))
-        {
-            return false;
-        }
-
-        if (HasKeyAt(track, time))
-        {
-            error = $"Another key is already at {time} seconds.";
-            return false;
-        }
-
-        EffectTrack sample = track;
-        if (track.Min.HasValue || track.Max.HasValue)
-        {
-            // Store a raw key, not a value already clamped before the play parameter is applied.
-            sample = Rebuild(track, track.Kind, track.Interpolation, track.Keys);
-            sample.Min = null;
-            sample.Max = null;
-        }
-
-        Vector4 value = sample.KeyCount == 0 ? GetDefaultValue(property) : sample.Evaluate(time);
-        keyIndex = AddKeyAt(element, property, track, time, value);
-        return true;
-    }
-
-    private static int AddKeyAt(VisualEffectElement element, VisualEffectProperty property, EffectTrack track, double time, Vector4 value)
-    {
-        int keyIndex = 0;
-        while (keyIndex < track.KeyCount && track.Keys[keyIndex].Time < time)
-        {
-            keyIndex++;
-        }
-
-        var keys = new List<EffectTrackKey>(track.Keys);
-        keys.Insert(keyIndex, new EffectTrackKey(time, value));
-        Replace(element, property, Rebuild(track, track.Kind, track.Interpolation, keys));
-        return keyIndex;
+        return ValidateKeyTime(asset, time, out error)
+            && EffectTrackEditing.TryAddKeyAt(element.Tracks, property, time, out keyIndex, out error);
     }
 
     internal static bool TrySetKeyTimeInEffect(VisualEffectAsset asset, VisualEffectElement element, VisualEffectProperty property,
@@ -944,24 +857,7 @@ public static class VisualEffectAssetEditing
     {
         ArgumentNullException.ThrowIfNull(element);
 
-        EffectTrack? track = element.FindTrack(property);
-        if (track == null || keyIndex < 0 || keyIndex >= track.KeyCount)
-        {
-            error = "There is no such key.";
-            return false;
-        }
-
-        if (track.KeyCount == 1)
-        {
-            error = "A track keeps at least one key: remove the track instead.";
-            return false;
-        }
-
-        var keys = new List<EffectTrackKey>(track.Keys);
-        keys.RemoveAt(keyIndex);
-        Replace(element, property, Rebuild(track, track.Kind, track.Interpolation, keys));
-        error = string.Empty;
-        return true;
+        return EffectTrackEditing.TryRemoveKey(element.Tracks, property, keyIndex, out error);
     }
 
     /// <summary>
@@ -972,36 +868,7 @@ public static class VisualEffectAssetEditing
     {
         ArgumentNullException.ThrowIfNull(element);
 
-        newIndex = keyIndex;
-        EffectTrack? track = element.FindTrack(property);
-        if (track == null || keyIndex < 0 || keyIndex >= track.KeyCount)
-        {
-            error = "There is no such key.";
-            return false;
-        }
-
-        if (!double.IsFinite(time))
-        {
-            error = "A key time must be a finite number.";
-            return false;
-        }
-
-        for (int index = 0; index < track.KeyCount; index++)
-        {
-            if (index != keyIndex && track.Keys[index].Time == time)
-            {
-                error = $"Another key is already at {time} seconds.";
-                return false;
-            }
-        }
-
-        var keys = new List<EffectTrackKey>(track.Keys);
-        keys[keyIndex] = new EffectTrackKey(time, keys[keyIndex].Value);
-        keys.Sort(static (left, right) => left.Time.CompareTo(right.Time));
-        Replace(element, property, Rebuild(track, track.Kind, track.Interpolation, keys));
-        newIndex = keys.FindIndex(key => key.Time == time);
-        error = string.Empty;
-        return true;
+        return EffectTrackEditing.TrySetKeyTime(element.Tracks, property, keyIndex, time, out newIndex, out error);
     }
 
     /// <summary>Sets the value of the key at <paramref name="keyIndex"/>. False for a value with a component that is not finite.</summary>
@@ -1009,24 +876,7 @@ public static class VisualEffectAssetEditing
     {
         ArgumentNullException.ThrowIfNull(element);
 
-        EffectTrack? track = element.FindTrack(property);
-        if (track == null || keyIndex < 0 || keyIndex >= track.KeyCount)
-        {
-            error = "There is no such key.";
-            return false;
-        }
-
-        if (!float.IsFinite(value.X) || !float.IsFinite(value.Y) || !float.IsFinite(value.Z) || !float.IsFinite(value.W))
-        {
-            error = "A key value must be a finite number.";
-            return false;
-        }
-
-        var keys = new List<EffectTrackKey>(track.Keys);
-        keys[keyIndex] = new EffectTrackKey(keys[keyIndex].Time, value);
-        Replace(element, property, Rebuild(track, track.Kind, track.Interpolation, keys));
-        error = string.Empty;
-        return true;
+        return EffectTrackEditing.TrySetKeyValue(element.Tracks, property, keyIndex, value, out error);
     }
 
     /// <summary>The value a property has when no track animates it (the first key of a new track).</summary>
@@ -1152,49 +1002,6 @@ public static class VisualEffectAssetEditing
 
         error = string.Empty;
         return true;
-    }
-
-    private static bool HasKeyAt(EffectTrack track, double time)
-    {
-        for (int index = 0; index < track.KeyCount; index++)
-        {
-            if (track.Keys[index].Time == time)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private static EffectTrack Rebuild(EffectTrack source, EffectTrackKind kind, EffectTrackInterpolation interpolation, IEnumerable<EffectTrackKey> keys)
-    {
-        var rebuilt = new EffectTrack(kind, interpolation)
-        {
-            ScaleByParameter = source.ScaleByParameter,
-            Min = source.Min,
-            Max = source.Max,
-        };
-        foreach (EffectTrackKey key in keys)
-        {
-            rebuilt.AddKey(key.Time, key.Value);
-        }
-
-        return rebuilt;
-    }
-
-    private static bool Replace(VisualEffectElement element, VisualEffectProperty property, EffectTrack replacement)
-    {
-        for (int index = 0; index < element.Tracks.Count; index++)
-        {
-            if (element.Tracks[index].Property == property)
-            {
-                element.Tracks[index] = new VisualEffectPropertyTrack(property, replacement);
-                return true;
-            }
-        }
-
-        return false;
     }
 
     private static IEnumerable<VisualEffectValidationMessage> ElementProblems(VisualEffectValidationResult result, string path)

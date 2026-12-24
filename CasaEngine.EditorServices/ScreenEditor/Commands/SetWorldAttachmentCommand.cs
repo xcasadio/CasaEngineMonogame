@@ -13,7 +13,7 @@ public sealed class SetWorldAttachmentCommand : IUIScreenCommand
     private readonly UIScreenWorldAttachmentData? _attachment;
 
     // Captured during Execute for Undo
-    private IReadOnlyList<UIScreenWorldAttachmentData> _previous = Array.Empty<UIScreenWorldAttachmentData>();
+    private (int Index, UIScreenWorldAttachmentData Attachment)[] _previous = [];
 
     public string Description { get; }
 
@@ -39,8 +39,8 @@ public sealed class SetWorldAttachmentCommand : IUIScreenCommand
 
     public void Execute()
     {
-        _previous = _document.WorldAttachments;
-        var attachments = _previous.ToList();
+        _previous = _document.FindWorldAttachmentsOf(_elementName);
+        var attachments = _document.WorldAttachments.ToList();
         int index = attachments.FindIndex(attachment => attachment.Element == _elementName);
         if (_attachment == null)
         {
@@ -58,5 +58,5 @@ public sealed class SetWorldAttachmentCommand : IUIScreenCommand
         _document.SetWorldAttachments(attachments);
     }
 
-    public void Undo() => _document.SetWorldAttachments(_previous);
+    public void Undo() => _document.RestoreWorldAttachments(_elementName, _previous);
 }
