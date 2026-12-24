@@ -1,0 +1,210 @@
+{
+  "id": "6f0a3f52-1f0e-4a57-9c7d-2d0c6c1b7a07",
+  "name": "Darts_Velocity",
+  "type": "ParticleEffectAsset",
+  "version": 8,
+  "schema_version": 8,
+  "seed": 7,
+  "emitters": [
+    {
+      "name": "Darts",
+      "enabled": true,
+      "duration": 2.0,
+      "looping": true,
+      "start_delay": 0.0,
+      "max_particles": 64,
+      "emission": {
+        "rate_over_time": 7.0,
+        "bursts": []
+      },
+      "shape": {
+        "shape_type": "Point",
+        "size": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "radius": 1.0,
+        "angle_degrees": 25.0,
+        "emit_from_shell": false
+      },
+      "initial": {
+        "lifetime": {
+          "min": 1.5,
+          "max": 1.5
+        },
+        "speed": {
+          "min": 0.0,
+          "max": 0.0
+        },
+        "rotation": {
+          "min": 0.0,
+          "max": 360.0
+        },
+        "angular_velocity": {
+          "min": -90.0,
+          "max": 90.0
+        },
+        "size": {
+          "min": {
+            "x": 0.5,
+            "y": 0.5
+          },
+          "max": {
+            "x": 0.5,
+            "y": 0.5
+          }
+        },
+        "start_color": {
+          "color_keys": [
+            {
+              "time": 0.0,
+              "color": {
+                "r": 255,
+                "g": 255,
+                "b": 255,
+                "a": 255
+              }
+            },
+            {
+              "time": 1.0,
+              "color": {
+                "r": 255,
+                "g": 255,
+                "b": 255,
+                "a": 255
+              }
+            }
+          ],
+          "alpha_keys": []
+        },
+        "velocity_add": {
+          "min": {
+            "x": 0.7,
+            "y": 6.0,
+            "z": -0.3
+          },
+          "max": {
+            "x": 1.5,
+            "y": 7.0,
+            "z": 0.3
+          }
+        },
+        "uniform_size": true,
+        "mesh_angular_velocity": {
+          "min": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 360.0
+          },
+          "max": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 360.0
+          }
+        }
+      },
+      "simulation": {
+        "simulation_space": "Local",
+        "gravity": {
+          "x": 0.0,
+          "y": -9.81,
+          "z": 0.0
+        },
+        "gravity_scale": 1.0,
+        "drag": 0.0,
+        "size_over_lifetime": {
+          "keys": [
+            {
+              "time": 0.0,
+              "value": 1.0
+            },
+            {
+              "time": 1.0,
+              "value": 1.0
+            }
+          ]
+        },
+        "alpha_over_lifetime": {
+          "keys": [
+            {
+              "time": 0.0,
+              "value": 1.0
+            },
+            {
+              "time": 1.0,
+              "value": 1.0
+            }
+          ]
+        },
+        "velocity_over_lifetime": {
+          "keys": [
+            {
+              "time": 0.0,
+              "value": 1.0
+            },
+            {
+              "time": 1.0,
+              "value": 1.0
+            }
+          ]
+        },
+        "color_over_lifetime": {
+          "color_keys": [
+            {
+              "time": 0.0,
+              "color": {
+                "r": 255,
+                "g": 255,
+                "b": 255,
+                "a": 255
+              }
+            },
+            {
+              "time": 1.0,
+              "color": {
+                "r": 255,
+                "g": 255,
+                "b": 255,
+                "a": 255
+              }
+            }
+          ],
+          "alpha_keys": []
+        }
+      },
+      "renderer": {
+        "render_mode": "Mesh",
+        "texture_asset_id": "00000000-0000-0000-0000-000000000000",
+        "flipbook": {
+          "columns": 1,
+          "rows": 1,
+          "frame_count": 1,
+          "random_start_frame": false,
+          "frames_per_second": 0.0,
+          "frame_over_lifetime": {
+            "keys": [
+              {
+                "time": 0.0,
+                "value": 0.0
+              },
+              {
+                "time": 1.0,
+                "value": 0.0
+              }
+            ]
+          }
+        },
+        "blend_mode": "Alpha",
+        "sort_mode": "None",
+        "depth_test": true,
+        "depth_write": false,
+        "render_queue": 3000,
+        "layer": 0,
+        "always_visible": false,
+        "model_asset_id": "6f0a3f52-1f0e-4a57-9c7d-2d0c6c1b7b02",
+        "mesh_alignment": "velocity"
+      }
+    }
+  ]
+}

@@ -525,7 +525,7 @@ public sealed class ParticleRenderClockBaselineTests(ITestOutputHelper output)
 
         public ParticleRendererComponent Renderer { get; }
 
-        public VisualEffectAsset Effect()
+        public VisualEffectAsset Effect(Action<ParticleEffectAsset> configure = null)
         {
             var asset = new ParticleEffectAsset();
             var source = Emitter(ParticleSimulationSpace.World);
@@ -547,6 +547,7 @@ public sealed class ParticleRenderClockBaselineTests(ITestOutputHelper output)
             asset.Emitters.Add(source);
             asset.Emitters.Add(children);
             asset.Emitters.Add(local);
+            configure?.Invoke(asset);
             var particles = new VisualEffectParticlesElement
             {
                 ParticleAssetId = Fixture.Add(asset, "contact-puffs"),

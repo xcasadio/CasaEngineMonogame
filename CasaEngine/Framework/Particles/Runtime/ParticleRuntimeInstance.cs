@@ -114,6 +114,9 @@ public sealed class ParticleRuntimeInstance
         }
     }
 
+    /// <summary>True while a particle lives or a ribbon is still seen, whatever the playback state (ADR-0409).</summary>
+    public bool HasContent => Array.Exists(Emitters, static emitter => emitter.HasContent);
+
     public int AliveCount
     {
         get

@@ -1301,6 +1301,24 @@
       "asset_type": "texture"
     },
     {
+      "id": "6f0a3f52-1f0e-4a57-9c7d-2d0c6c1b7b01",
+      "name": "Debris",
+      "file_name": "EditorWorld\\Entities\\Debris.staticModel",
+      "asset_type": "staticmodel"
+    },
+    {
+      "id": "6f0a3f52-1f0e-4a57-9c7d-2d0c6c1b7b02",
+      "name": "Dart",
+      "file_name": "EditorWorld\\Entities\\Dart.staticModel",
+      "asset_type": "staticmodel"
+    },
+    {
+      "id": "6f0a3f52-1f0e-4a57-9c7d-2d0c6c1b7b03",
+      "name": "Halo",
+      "file_name": "EditorWorld\\Entities\\Halo.staticModel",
+      "asset_type": "staticmodel"
+    },
+    {
       "id": "6a220bb5-1903-4943-a7ff-297fc87f4201",
       "name": "Box",
       "file_name": "EditorWorld\\Entities\\Box.staticModel",

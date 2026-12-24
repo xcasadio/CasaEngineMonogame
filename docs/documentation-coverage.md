@@ -74,7 +74,7 @@ S27 and S34 are reviewed for PSX imitations and duplicates only; they receive no
 | 2D animation | S16 | chosen by the task of the system | verified: [tutorials/animation2d.md](tutorials/animation2d.md) |
 | Materials | S12 | `MaterialDemo` | verified: [tutorials/materials.md](tutorials/materials.md) |
 | Skinned character | S14 | `Projects/SkinnedAnimationSample` | verified: [tutorials/skinned-character.md](tutorials/skinned-character.md) |
-| Particles | S19 | `ParticleSystemDemo` | verified: [tutorials/particles.md](tutorials/particles.md) |
+| Particles | S19 | `ParticleSystemDemo`, `ParticleModulesDemo` | verified: [tutorials/particles.md](tutorials/particles.md) |
 | Cutscene | S22 | chosen by the task of the system | verified: [tutorials/cutscene.md](tutorials/cutscene.md) |
 | UI screen | S24 | `Projects/SampleProject` | verified: [tutorials/ui-screen.md](tutorials/ui-screen.md) |
 | Sound and mixer | S20 | `AudioDemo` | verified: [tutorials/sound-and-mixer.md](tutorials/sound-and-mixer.md) |
