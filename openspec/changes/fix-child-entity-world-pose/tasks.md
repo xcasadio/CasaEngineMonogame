@@ -62,13 +62,17 @@ L'ordre est imposé : 1.1, 1.2, 1.3, puis 2.1.
     - Écart voulu : « Entity shift », la balle enfant d'un bloc mis à l'échelle est affichée en y 4,0 (là où elle est dessinée) au lieu de 2,3.
     - Non couvert : RPGDemo n'est vu qu'à son écran titre (entrée clavier nécessaire) ; `SkinnedAnimationSample` (éditeur) non lancé.
     - Ces lancements ont eu lieu alors qu'un `testhost` d'un autre worktree tournait.
-- [ ] ⚠️ 3.3 Contrôler les jeux externes, en lecture seule. Commit : `docs(openspec): record the read-only check of the external games`.
+  - L'auteur a joué RPGDemo et `SkinnedAnimationSample` sur `b4e40f899` : « recette ok ». L'essai parent et enfant au gizmo (3.1) reste à jouer.
+- [x] ✅ 3.3 Contrôler les jeux externes, en lecture seule. Commit : `docs(openspec): record the read-only check of the external games`.
   - Demander d'abord à l'auteur les dossiers des jeux (P3) ; sans réponse, ⚠️ et arrêt.
   - Dans leurs `.world` et `.entity` : lister les entités enfants dont la position, la rotation ou l'échelle locale n'est pas neutre, et celles dont le parent est déplacé, tourné ou mis à l'échelle.
   - Dans leurs scripts : chercher ceux qui soustraient, inversent ou divisent la pose d'un parent, et ceux qui écrivent une pose monde dans un transform local.
   - Livrer la liste des compensations à l'auteur. Aucune modification : chaque correction se fait dans le dépôt du jeu, avec l'accord de l'auteur.
   - Le changement n'est pas fusionné avant la fin de cette tâche.
-  - Bloquée le 2026-12-24 : aucun dossier de jeu confirmé par l'auteur, voir « Points ouverts » (P3). Aucun dossier de jeu n'a été lu ni modifié.
+  - Fait le 2026-12-24, lecture seule, par d'autres sessions : FF7 et DBZ Legends (contre `306b1304c`), FF9 et RacingGame (contre `b4e40f899`). Aucune compensation trouvée ; aucun jeu modifié ni lancé. P3 est levée.
+  - DBZ Legends : les images rémanentes (`FighterAfterimages.cs`) copient la pose d'un sprite enfant et deviennent justes ; à vérifier à l'oeil après la mise à jour du moteur (dash rapide, combattant de côté ou de dos).
+  - FF9 : à la fusion du moteur, garder `ParentSpaceComponent` des attaches d'os dans le parent spatial, sinon le sprite tenu suit la racine du joueur au lieu de l'articulation.
+  - La règle de `Scale` de 5.11 est postérieure : d'après la comparaison faite le même jour, aucun de ces jeux ne lit ou n'écrit `Scale` monde sous un parent mis à l'échelle.
 
 ## 4. Intégration
 
@@ -122,6 +126,13 @@ Relecture indépendante du 2026-12-24 sur `17e67f4a8..d0ae9ae9d`, à corriger av
   - D5 mesuré par un test temporaire, non gardé, sur la surcharge publique : à 45° autour de Z et à l'échelle 3, le corps relu a l'axe X en (-0,09 ; 2,12), soit environ 92° et une longueur de 2,12. L'effet sur les contacts n'est pas mesuré.
   - Dossiers `Physics` et `Scene` et `AllocationWindowGuardTests`, hors Graphics, 1745/1745 ; `openspec validate --all` 19/19 ; contrôle rapide de documentation en `--strict` sans violation. Suite complète non lancée.
 
+- [x] ✅ 5.11 `Scale` monde égale à la taille dessinée. Commits : `fix(scene): read and write the world scale as the drawn size`, puis `docs(openspec): replace the scale decision with the drawn size`.
+  - Décision de l'auteur du 2026-12-24 : « oui, la regle FF9 remplace celle du plan 3 mais ameliore les limites ». Remplace la décision 4 de `design.md`.
+  - Rouge avec l'ancienne règle : 20 échecs (tableau 45 et 90°, composant et entité enfant, écriture, parent nul, miroirs, trois niveaux, gizmo, taille d'un corps). Vert après.
+  - Banc (Release, lecture de `Scale` à 2, 3 et 5 niveaux, 0 octet, machine occupée, environ un tiers d'écart d'un passage à l'autre) : avant 7 / 12 / 23 ns ; après 8 à 21 ns en échelles uniformes positives, 22 / 32 / 49 ns sans rotation sous des échelles inégales, 34 à 53 / 49 à 72 / 85 à 111 ns pour une chaîne tournée, 54 à 67 / 86 à 118 / 157 à 220 ns si un parent est aussi en miroir.
+  - Lecteurs revus à la lecture : sprites animés, vidéos, tuiles et surface de tuiles, gizmo ; aucun code changé chez eux. Taille des corps et son inchangés, par test.
+  - Les deux solutions à 0 erreur ; dossiers `Physics`, `Scene`, `Rendering`, `Editor*`, `Audio`, `Cutscenes`, `Effects` et `AllocationWindowGuardTests`, hors Graphics, 11464/11464 ; tests graphiques des sprites, tuiles, vidéos, gizmo, poignées, cinématiques et effets, 318/318 ; `openspec validate --all` 19/19 ; contrôle rapide de documentation en `--strict` sans violation. Suite complète non lancée, à la demande du coordinateur.
+
 Demande de l'auteur du 2026-12-23. Règles communes :
 
 - Au plus 4 workers à la fois, relecteurs compris, et un commit par tâche, fait par un seul worker après réunion des parties.
@@ -152,13 +163,12 @@ Peut avancer à part, sans toucher au code :
 
 ## Points ouverts
 
-- P3 (dossiers des jeux externes) bloque 3.3, donc la fusion. Texte : `design.md`, Open Questions. P1, P2 et P4 ont été tranchées le 2026-12-23.
 - P5 (place de tous les corps sous un parent mis à l'échelle), tranchée par l'auteur le 2026-12-24 : oui, tous les corps des enfants sont placés là où l'enfant est dessiné ; la taille reste celle réglée sur chacun ; le son garde sa place. Les deux points de l'analyse (position de caméra, décalage du monde) se traitent dans 1.3.
 - Test instable, hors de ce chantier : `ScreenEffectComponentScreenLayerTests.AViewDrawnWithoutComposingItsScreenLayers_IsReportedAtTheNextUpdate_Once`. Cause probable, non prouvée (message de l'échec non gardé) : `Logs` parcourt une liste statique sans verrou (`Logs.cs:5`), que d'autres classes de test modifient en parallèle. `Logs` n'est pas corrigé ici.
 
 - Test instable, cause non établie : `MotionAndSteeringRegistrationTests.EveryExitPath_TakesTheSteeringComponentOutOfTheQueries` (cas `wall`, `world.ClearEntities`), un échec le 2026-12-24 dans un passage de 3755 tests (message non gardé), vert seul (71/71) et au passage suivant (3755/3755). L'entité du test n'a pas de parent : le changement de 5.5 n'y modifie aucune valeur.
 
-- Antérieur au chantier, non corrigé : annulation d'un geste du gizmo sous un parent dont une composante d'échelle est nulle. `EditorViewportGizmoController.ApplySnapshots` réécrit `Scale`, dont le setter divise par l'échelle du parent : l'échelle locale de l'enfant devient NaN ou infinie, même pour une simple rotation. `Position` est protégée, `Scale` non.
+- L'écriture de `Position` est refusée sous un parent dont le déterminant est sous 1e-12 (échelle uniforme d'environ 0,0001). Non changé : la décision du 2026-12-24 ne porte que sur `Scale`.
 - Antérieur au chantier, non corrigé : `PhysicsBaseComponent.AdvanceKinematic` ajoute la vitesse à la position locale du parent. Sous un parent tourné ou mis à l'échelle, le déplacement monde n'a ni la direction ni la longueur de la vitesse.
 
 - Contour de débogage des volumes d'un sprite, non corrigé : `SpriteRendererComponent.DrawCollisions` le trace le long des axes du monde. Pour un sprite tourné, par lui-même ou par un parent, il ne coïncide plus avec le corps. Ce code est à part de celui qui place les corps et sert aussi aux sprites animés ; le tourner demande de changer le tracé des contours, pas un changement local. Affichage seul, option désactivée par défaut.
@@ -166,6 +176,7 @@ Peut avancer à part, sans toucher au code :
 ## Workflow follow-up
 
 - Recette de l'auteur sur 3.1 et 3.2.
-- Corrections dans les jeux, si 3.3 en trouve, avec l'accord de l'auteur.
+- DBZ Legends : images rémanentes à vérifier à l'oeil après la mise à jour du moteur.
+- FF9 : à la fusion du moteur, garder `ParentSpaceComponent` des attaches d'os.
 - Passage des deux ADR de `Proposed` à `Accepted`.
 - `openspec archive fix-child-entity-world-pose` après la fusion.

@@ -57,7 +57,15 @@ Aucune allocation : tout reste en types valeur.
 
 ### 4. Scale
 
-Reste le produit des échelles. Sous un parent tourné à échelle non uniforme, aucune échelle à trois axes n'est exacte ; c'est documenté.
+Remplacée le 2026-12-24 par décision de l'auteur, mot pour mot : « oui, la regle FF9 remplace celle du plan 3 mais ameliore les limites ». Le produit des échelles est abandonné.
+
+`Scale` monde = échelle locale x étirement réel du repère parent le long des axes de l'enfant, soit la taille dessinée. L'écriture divise par le même étirement, donc relit la valeur demandée. La règle de longueur est celle de l'ADR-0407 du moteur FF9 (`25232b517`) ; rien d'autre de cette branche n'est repris. Limites traitées ici :
+
+- **Signe.** Négatif quand l'axe est dessiné à l'opposé de la direction que lui donne l'orientation monde. Un axe dessiné à angle droit de cette direction (enfant à 45° sous un miroir) n'a pas de signe défini : il se lit positif. L'ADR-0407 perd le signe d'un parent en miroir.
+- **Coût.** Sans parent, `LocalScale`. Parents d'échelle uniforme positive, ou rien de tourné sous le composant du haut : produit des échelles. Sinon les trois axes suivent les matrices locales en cache ; la direction de référence n'est calculée que sous un parent d'échelle négative.
+- **Axe écrasé.** Étirement nul, ou sous 1e-6 fois le plus grand des trois : l'écriture le laisse tel quel. Jamais de NaN ni d'infini.
+
+Le refus d'écriture de `Position` (déterminant sous 1e-12) n'est pas changé : voir les points ouverts de `tasks.md`.
 
 ### 5. Corps dynamique
 
@@ -103,6 +111,8 @@ Relevé par références sémantiques (Serena) dans ce dépôt. « Entité enfan
 | Éditeur | gizmo et ses instantanés d'annulation (mêmes lignes que `Position`), `EditorPropertyRules` | Rotation au gizmo, annulation |
 
 ### `Scale` (S02-D3)
+
+Depuis la nouvelle décision 4, ces lecteurs reçoivent la taille dessinée. La taille des corps physiques (`LocalScale`) et le son (matrice sans échelle) ne la lisent pas.
 
 `AnimatedSpriteComponent` 522, `StaticSpriteComponent` 352 et 627, `TileMapComponent` 428, `VideoSpriteComponent` 451, `TileMapSurfaceComponent` 318, aperçus de sprite et de texture de l'éditeur, gizmo.
 
@@ -163,4 +173,4 @@ Fusion en une fois, après les tâches 3.1 à 3.3. Retour arrière : annuler les
 
 P1 (échelle du parent), P2 (corps décalé d'une entité sans parent) et P4 (collisions qui lisent `Position`) ont été tranchées par l'auteur le 2026-12-23 : décisions 3 et 5. P5 (place de tous les corps) a été tranchée le 2026-12-24 : décision 3.
 
-- **P3. Dossiers des jeux externes.** À demander à l'auteur au moment de la tâche 3.3. Bloque 3.3 et la fusion.
+- **P3. Dossiers des jeux externes.** Levée le 2026-12-24 : les jeux ont été lus, voir `tasks.md` 3.3.

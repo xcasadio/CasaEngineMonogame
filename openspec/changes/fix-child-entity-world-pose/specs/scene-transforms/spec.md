@@ -66,11 +66,33 @@ Source : `CasaEngine/Framework/Scene/Entities/Components/AudioScenePose.cs`
 - **WHEN** une source sonore est à 10 en x sous un parent à l'origine, d'échelle 3
 - **THEN** elle est entendue depuis (10, 0, 0)
 
-### Requirement: Échelle monde par produit
+### Requirement: Échelle monde égale à la taille dessinée
 
-`Scale` SHALL rendre le produit de l'échelle locale et de celles des parents. Ce produit n'est pas exact sous un parent tourné à échelle non uniforme ; la matrice monde l'est.
+`Scale` SHALL rendre, axe par axe, l'échelle locale multipliée par l'étirement de cet axe du composant par ses parents, soit la longueur avec laquelle il est dessiné. La valeur SHALL être négative sur un axe dessiné à l'opposé de la direction que lui donne `Orientation`, et positive sur un axe dessiné à angle droit de cette direction. Une écriture SHALL relire la valeur demandée ; un axe que les parents écrasent SHALL rester inchangé, et aucune valeur SHALL être NaN ou infinie sous un parent d'échelle nulle. La lecture et l'écriture SHALL ne rien allouer.
+
+Source : `CasaEngine/Framework/Scene/Entities/Components/SceneComponent.cs`
 
 #### Scenario: Parent à l'échelle uniforme
 
 - **WHEN** un enfant d'échelle 2 est sous un parent d'échelle 3
 - **THEN** son échelle monde est 6
+
+#### Scenario: Enfant tourné sous un parent étiré
+
+- **WHEN** un enfant d'échelle 1 est sous un parent d'échelle (2, 1, 1), tourné de 0, 45 ou 90° autour de Z
+- **THEN** son échelle monde est (2, 1, 1), (1,58, 1,58, 1) ou (1, 2, 1)
+
+#### Scenario: Écriture sous un parent étiré
+
+- **WHEN** on écrit (4, 4, 4) sur cet enfant tourné de 90°
+- **THEN** il est dessiné à la taille (4, 4, 4) et relu à (4, 4, 4)
+
+#### Scenario: Parent en miroir
+
+- **WHEN** un enfant d'échelle 1 est sous un parent d'échelle (-1, 1, 1)
+- **THEN** son échelle monde est (-1, 1, 1)
+
+#### Scenario: Parent d'échelle nulle sur un axe
+
+- **WHEN** un enfant d'échelle 4 est sous un parent d'échelle (0, 1, 1) et qu'on écrit (2, 2, 2)
+- **THEN** son échelle locale devient (4, 2, 2)

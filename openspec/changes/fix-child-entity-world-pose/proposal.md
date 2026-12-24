@@ -30,10 +30,10 @@ Concrètement :
 
 - La racine de l'entité parente ne s'applique qu'à un composant sans `Parent`, partout où la composition est écrite.
 - `Orientation` compose, en lecture comme en écriture ; `Forward` et `Up` suivent.
-- `Position` est la translation de la matrice monde avec échelle, là où l'objet est dessiné. `Scale` reste un produit, inexact sous un parent tourné à échelle non uniforme, et documenté comme tel.
+- `Position` est la translation de la matrice monde avec échelle, là où l'objet est dessiné. `Scale` est la taille dessinée : échelle locale fois étirement réel des axes de l'enfant par ses parents, avec le signe d'un miroir (décision de l'auteur du 2026-12-24, qui remplace le produit des échelles). Sous un parent tourné à échelle non uniforme les axes sont cisaillés : `Scale` rend leurs longueurs.
 - Le corps dynamique donne au composant parent la pose locale qui place le corps là où la simulation le met.
 
-**BREAKING** : `Position`, `Orientation`, `Forward`, `Up`, `Scale` et les matrices monde rendent d'autres valeurs pour un composant d'une entité enfant, et `Position` et `Orientation` pour un composant sous un composant tourné ou mis à l'échelle. Aucune signature ne change.
+**BREAKING** : `Position`, `Orientation`, `Forward`, `Up`, `Scale` et les matrices monde rendent d'autres valeurs pour un composant d'une entité enfant, et `Position`, `Orientation` et `Scale` pour un composant sous un composant tourné ou mis à l'échelle. Aucune signature ne change.
 
 ### Ce qui ne change pas
 
