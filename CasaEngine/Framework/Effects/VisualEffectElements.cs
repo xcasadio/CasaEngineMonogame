@@ -297,11 +297,42 @@ public enum EffectAnchorAxes
     RootYaw,
 }
 
+/// <summary>What a length of 1 is in the frame of a camera (ADR-0412).</summary>
+public enum EffectCameraUnit
+{
+    /// <summary>One metre: the default.</summary>
+    Meters,
+
+    /// <summary>The height of the view at the distance of the element, on every axis.</summary>
+    ViewHeight,
+
+    /// <summary>
+    /// The width of the view at the distance of the element for x, its height for y and z: a panel of 1 by 1 covers the image
+    /// exactly, whatever its format and its field of view.
+    /// </summary>
+    View,
+}
+
+/// <summary>
+/// An anchor in the frame of the camera of each view that draws the element (ADR-0412): the origin is on the axis of the camera, at
+/// <see cref="Distance"/> metres in front of the eye, x goes to the right, y to the top and z towards the eye. The offset of the
+/// anchor and the tracks of the element apply in this frame. The element keeps the true depth of its distance, and is drawn in
+/// every view.
+/// </summary>
+public sealed class EffectCameraAnchorData
+{
+    /// <summary>The distance to the eye along the axis of the camera, in metres, between its near and far planes. Required, above 0.</summary>
+    public float Distance { get; set; }
+
+    /// <summary>What a length of 1 is. Metres by default, and always for a particles element.</summary>
+    public EffectCameraUnit Unit { get; set; }
+}
+
 /// <summary>
 /// Where an element of an effect is placed: the anchor of a camera shot point (ADR-0355) without its transition. It has
 /// exactly one source: <see cref="Position"/> (fixed), <see cref="Target"/> (an entity or a <c>$role</c>, optionally a
-/// <see cref="Bone"/> of it) or <see cref="Targets"/> (the centre of the roots of several entities), plus an
-/// <see cref="Offset"/> in world axes by default. The play parameters named by <see cref="OffsetScaleParameters"/>,
+/// <see cref="Bone"/> of it), <see cref="Targets"/> (the centre of the roots of several entities) or <see cref="Camera"/>
+/// (the frame of the camera of each view), plus an <see cref="Offset"/> in world axes by default. The play parameters named by <see cref="OffsetScaleParameters"/>,
 /// <see cref="OffsetTurnParameter"/> and <see cref="OffsetAddParameters"/> adjust the offset, in that order. An element
 /// with no anchor takes the anchor of the action that plays the effect.
 /// </summary>
@@ -353,7 +384,10 @@ public sealed class EffectAnchorData
     /// <summary>The entities whose root positions are averaged, by name or <c>$role</c>. Empty when not used.</summary>
     public List<string> Targets { get; } = new();
 
-    /// <summary>The offset added to the source, in meters. Zero by default.</summary>
+    /// <summary>The frame of the camera of each view, or null (ADR-0412). Only the offset and its parameters go with it.</summary>
+    public EffectCameraAnchorData? Camera { get; set; }
+
+    /// <summary>The offset added to the source, in meters, or in the unit of <see cref="Camera"/>. Zero by default.</summary>
     public Vector3 Offset { get; set; }
 
     /// <summary>True (default) reads the source at every update; false reads it once when the element starts.</summary>
@@ -372,7 +406,7 @@ public sealed class EffectAnchorData
 
     internal bool HasExtendedPlacement => RequiresBonePose || GroundHeight.HasValue;
 
-    internal bool HasSingleTarget => !string.IsNullOrWhiteSpace(Target) && !Position.HasValue && Targets.Count == 0;
+    internal bool HasSingleTarget => !string.IsNullOrWhiteSpace(Target) && !Position.HasValue && Targets.Count == 0 && Camera == null;
 
     internal bool HasSingleBone => HasSingleTarget && !string.IsNullOrWhiteSpace(Bone);
 

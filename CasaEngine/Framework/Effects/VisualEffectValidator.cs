@@ -285,6 +285,11 @@ public static class VisualEffectValidator
                 }
 
                 ValidateAnchor(asset, particles.Anchor, $"{path}.anchor", result);
+                if (GetParticlesCameraError(particles, particles.Anchor) is { } cameraError)
+                {
+                    result.AddError($"{path}.{cameraError.Key}", cameraError.Problem);
+                }
+
                 if (particles.VelocityFrame is { } frame)
                 {
                     string framePath = $"{path}.velocity_frame";
@@ -484,6 +489,11 @@ public static class VisualEffectValidator
             result.AddError($"{path}.targets", unsupported);
         }
 
+        if (anchor.Camera != null)
+        {
+            result.AddError($"{path}.camera", unsupported);
+        }
+
         if (anchor.Offset != Vector3.Zero)
         {
             result.AddError($"{path}.offset", unsupported + " Use base and tip.");
@@ -570,8 +580,79 @@ public static class VisualEffectValidator
     /// The reason a mesh cannot face the camera with <paramref name="anchor"/>, its own or the one of the action (ADR-0412), or null.
     /// </summary>
     internal static string? GetFacingError(VisualEffectMeshElement mesh, EffectAnchorData? anchor)
-        => mesh.Facing != CameraFacingMode.None && anchor is { InheritBoneRotation: true }
-            ? "is exclusive with inherit_bone_rotation: both give the orientation of the mesh."
+        => mesh.Facing == CameraFacingMode.None ? null
+            : anchor is { InheritBoneRotation: true } ? "is exclusive with inherit_bone_rotation: both give the orientation of the mesh."
+            : anchor is { Camera: not null } ? "is exclusive with a camera anchor: the mesh already has the axes of the camera."
+            : null;
+
+    /// <summary>
+    /// What is wrong in the camera source of an anchor (ADR-0412), with the key it is about: its own values, and the options that
+    /// read an entity or the world. Empty for an anchor with another source.
+    /// </summary>
+    internal static IEnumerable<(string Key, string Problem)> GetCameraAnchorErrors(EffectAnchorData anchor)
+    {
+        if (anchor.Camera is not { } camera)
+        {
+            yield break;
+        }
+
+        if (!float.IsFinite(camera.Distance) || camera.Distance <= 0f)
+        {
+            yield return ("camera.distance", "must be a finite number of metres greater than zero.");
+        }
+
+        if (!Enum.IsDefined(camera.Unit))
+        {
+            yield return ("camera.unit", $"{(int)camera.Unit} is not a unit.");
+        }
+
+        const string unsupported = "is not supported with a camera anchor.";
+        if (anchor.ChildPath != null)
+        {
+            yield return ("child_path", unsupported);
+        }
+
+        if (anchor.Bone != null)
+        {
+            yield return ("bone", unsupported);
+        }
+
+        if (anchor.BoneWalk != null)
+        {
+            yield return ("bone_walk", unsupported);
+        }
+
+        if (anchor.InheritBoneRotation)
+        {
+            yield return ("inherit_bone_rotation", unsupported);
+        }
+
+        if (anchor.OffsetInBoneSpace)
+        {
+            yield return ("offset_in_bone_space", unsupported);
+        }
+
+        if (anchor.GroundHeight.HasValue)
+        {
+            yield return ("ground_height", unsupported);
+        }
+
+        if (!anchor.Follow)
+        {
+            yield return ("follow", unsupported + " The element follows the camera of each view.");
+        }
+    }
+
+    /// <summary>
+    /// What a particles element does not take from the camera source of <paramref name="anchor"/>, its own or the one of the action
+    /// (ADR-0412), with the key of the element it is about; null when it takes it all.
+    /// </summary>
+    internal static (string Key, string Problem)? GetParticlesCameraError(VisualEffectParticlesElement particles, EffectAnchorData? anchor)
+        => anchor?.Camera is not { } camera ? null
+            : camera.Unit != EffectCameraUnit.Meters
+                ? ("anchor.camera.unit", "must be meters for a particles element: the size of a particle does not follow the scale of its emitter.")
+            : particles.VelocityFrame != null
+                ? ("velocity_frame", "is not supported with a camera anchor: it needs emitters in World simulation, a camera anchor needs Local ones.")
             : null;
 
     /// <summary>The reason the axes source of an anchor of a mesh or particles element is refused (ADR-0396), or null.</summary>
@@ -602,10 +683,15 @@ public static class VisualEffectValidator
             return;
         }
 
-        int sources = (anchor.Position.HasValue ? 1 : 0) + (anchor.Target != null ? 1 : 0) + (anchor.Targets.Count > 0 ? 1 : 0);
+        int sources = (anchor.Position.HasValue ? 1 : 0) + (anchor.Target != null ? 1 : 0) + (anchor.Targets.Count > 0 ? 1 : 0) + (anchor.Camera != null ? 1 : 0);
         if (sources != 1)
         {
-            result.AddError(path, "needs exactly one of position, target and targets.");
+            result.AddError(path, "needs exactly one of position, target, targets and camera.");
+        }
+
+        foreach ((string key, string problem) in GetCameraAnchorErrors(anchor))
+        {
+            result.AddError($"{path}.{key}", problem);
         }
 
         if (anchor.Position is { } position && !IsFinite(position))

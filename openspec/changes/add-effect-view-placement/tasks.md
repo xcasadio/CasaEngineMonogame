@@ -9,7 +9,7 @@
 
 ## 2. Ancre `camera`
 
-- [ ] ⏳ 2.1 Ajouter la source d'ancre au format et à la validation. Validation : aller-retour, chaque refus de la spec avec son chemin, `trail` construit en code compris. Build runtime.
+- [x] ✅ 2.1 Ajouter la source d'ancre au format et à la validation. Validation : aller-retour, chaque refus de la spec avec son chemin, `trail` construit en code compris. Build runtime. **Fait :** Effects 697/697 (camera anchor format 27 among them), builds of the tests, runtime and editor exit 0. A particles element also refuses velocity_frame with this source: one needs World emitters, the other Local ones.
 - [ ] ⏳ 2.2 Placer un `mesh` dans le repère de chaque vue et le dessiner toujours. L'ajout, le déplacement et le retrait dans l'index spatial sautent ces entités. Validation : scénarios de la spec, unités, horloge de rendu, un seul dessin par vue, retrait à la fin de l'effet, décalage d'origine. Build runtime.
 - [ ] ⏳ 2.3 Faire de même pour un `particles`. Validation : deux vues dans la même image, instance logique inchangée après le dessin, émetteur `Local`, refus de la spec, particules sans ancre `camera` inchangées. Build runtime.
 

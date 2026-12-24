@@ -22,6 +22,7 @@ public static class VisualEffectAssetJsonSerializer
     private const string BackgroundPriorityKey = "background_priority";
     private const string MorphKey = "morph";
     private const string FacingKey = "facing";
+    private const string CameraKey = "camera";
 
     public static void Save(VisualEffectAsset asset, JObject node)
     {
@@ -264,11 +265,12 @@ public static class VisualEffectAssetJsonSerializer
     private static bool UsesParticleColor(VisualEffectElement element)
         => element is VisualEffectParticlesElement && element.FindTrack(VisualEffectProperty.Color) != null;
 
-    // ADR-0415: a mesh in the background layer. ADR-0410: a mesh that plays a morph clip. ADR-0412: a mesh that faces the camera. ADR-0414: a
-    // texture offset track (on any element, so that the validator reports it where it is not allowed).
+    // ADR-0415: a mesh in the background layer. ADR-0410: a mesh that plays a morph clip. ADR-0412: a mesh that faces the camera, an
+    // anchor in its frame. ADR-0414: a texture offset track (on any element, so that the validator reports it where it is not allowed).
     private static bool UsesElementView(VisualEffectElement element)
         => element is VisualEffectMeshElement mesh && (mesh.RenderLayer != MeshRenderLayer.Default || mesh.BackgroundPriority != 0 || mesh.Morph != null
                 || mesh.Facing != CameraFacingMode.None)
+            || GetAnyAnchor(element) is { Camera: not null }
             || element.FindTrack(VisualEffectProperty.UvOffset) != null;
 
     // The keys of version 12, read from the file: a key at its default value is refused in an older version too, and a key on an
@@ -279,6 +281,12 @@ public static class VisualEffectAssetJsonSerializer
         ValidateElementViewKey(elementNode, BackgroundPriorityKey, path, version, errors, element is VisualEffectMeshElement, "mesh");
         ValidateElementViewKey(elementNode, MorphKey, path, version, errors, element is VisualEffectMeshElement, "mesh");
         ValidateElementViewKey(elementNode, FacingKey, path, version, errors, element is VisualEffectMeshElement, "mesh");
+        if (elementNode["anchor"] is JObject anchorNode)
+        {
+            ValidateElementViewKey(anchorNode, CameraKey, Join(path, "anchor"), version, errors,
+                element is VisualEffectMeshElement or VisualEffectParticlesElement, "mesh and particles");
+        }
+
         if (version < VisualEffectAsset.ElementViewVersion && element.FindTrack(VisualEffectProperty.UvOffset) != null)
         {
             AddError(errors, Join(path, "tracks.uv_offset"), "requires visual effect version 12.");
@@ -672,6 +680,17 @@ public static class VisualEffectAssetJsonSerializer
         };
     }
 
+    public static string GetCameraUnitName(EffectCameraUnit unit)
+    {
+        return unit switch
+        {
+            EffectCameraUnit.Meters => "meters",
+            EffectCameraUnit.ViewHeight => "view_height",
+            EffectCameraUnit.View => "view",
+            _ => throw new ArgumentOutOfRangeException(nameof(unit), unit, "Unknown camera unit."),
+        };
+    }
+
     public static string GetRenderLayerName(MeshRenderLayer layer)
     {
         return layer switch
@@ -704,6 +723,17 @@ public static class VisualEffectAssetJsonSerializer
         };
     }
 
+    private static JObject SaveCameraAnchor(EffectCameraAnchorData camera)
+    {
+        var node = new JObject { ["distance"] = camera.Distance };
+        if (camera.Unit != EffectCameraUnit.Meters)
+        {
+            node["unit"] = GetCameraUnitName(camera.Unit);
+        }
+
+        return node;
+    }
+
     private static JObject SaveAnchor(EffectAnchorData anchor)
     {
         var node = new JObject();
@@ -725,6 +755,11 @@ public static class VisualEffectAssetJsonSerializer
         if (anchor.Targets.Count > 0)
         {
             node["targets"] = new JArray(anchor.Targets);
+        }
+
+        if (anchor.Camera is { } camera)
+        {
+            node[CameraKey] = SaveCameraAnchor(camera);
         }
 
         if (anchor.Bone != null)
@@ -1462,12 +1497,62 @@ public static class VisualEffectAssetJsonSerializer
         ReadAxes(anchorNode, anchorPath, errors, anchor);
         anchor.GroundHeight = ReadFloat(anchorNode, "ground_height", anchorPath, errors);
         ReadStringList(anchorNode, "targets", anchorPath, errors, anchor.Targets);
+        anchor.Camera = ReadCameraAnchor(anchorNode, anchorPath, errors);
         anchor.Offset = ReadVector3(anchorNode, "offset", anchorPath, errors) ?? Vector3.Zero;
         anchor.Follow = ReadBoolean(anchorNode, "follow", anchorPath, errors) ?? true;
         ReadStringList(anchorNode, "offset_scale", anchorPath, errors, anchor.OffsetScaleParameters);
         anchor.OffsetTurnParameter = ReadString(anchorNode, "offset_turn_degrees", anchorPath, errors);
         ReadStringList(anchorNode, "offset_add", anchorPath, errors, anchor.OffsetAddParameters);
         return anchor;
+    }
+
+    private static EffectCameraAnchorData? ReadCameraAnchor(JObject anchorNode, string anchorPath, List<VisualEffectValidationMessage> errors)
+    {
+        if (anchorNode[CameraKey] is not { } token)
+        {
+            return null;
+        }
+
+        string cameraPath = Join(anchorPath, CameraKey);
+        var camera = new EffectCameraAnchorData();
+        if (token is not JObject cameraNode)
+        {
+            AddError(errors, cameraPath, $"must be an object, but is {Describe(token)}.");
+            return camera;
+        }
+
+        foreach (JProperty property in cameraNode.Properties())
+        {
+            if (property.Name is not ("distance" or "unit"))
+            {
+                AddError(errors, Join(cameraPath, property.Name), "is not supported in a camera anchor: use distance and unit.");
+            }
+        }
+
+        // The validator reports the values that change something; the same key at its default is reported here.
+        if (anchorNode["follow"] is JValue { Value: true })
+        {
+            AddError(errors, Join(anchorPath, "follow"), "is not supported with a camera anchor.");
+        }
+
+        camera.Distance = ReadFloat(cameraNode, "distance", cameraPath, errors) ?? 0f;
+        switch (ReadString(cameraNode, "unit", cameraPath, errors))
+        {
+            case null:
+            case "meters":
+                break;
+            case "view_height":
+                camera.Unit = EffectCameraUnit.ViewHeight;
+                break;
+            case "view":
+                camera.Unit = EffectCameraUnit.View;
+                break;
+            case { } unitName:
+                AddError(errors, Join(cameraPath, "unit"), $"must be one of meters, view_height, view, but is \"{unitName}\".");
+                break;
+        }
+
+        return camera;
     }
 
     private static void LoadTracks(VisualEffectElement element, JObject node, string path, List<VisualEffectValidationMessage> errors)
