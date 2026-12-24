@@ -917,7 +917,8 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
     }
 
     /// <summary>
-    /// The pose of the collision bodies (ADR-0432): the place of this component with its rotation, without scale. What a
+    /// The pose of the collision bodies (ADR-0432). On the root: its place and rotation. Under the root: the drawn place of
+    /// this component without any rotation, since the image of an animated sprite never turns with its component. What a
     /// render projection above it moves is taken back; a projection that renders in another space leaves the bodies on the
     /// entity root, as does a component that is not in the tree of the root. Allocation free.
     /// </summary>
@@ -943,21 +944,20 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
             return root.PhysicsWorldMatrix;
         }
 
-        if (projection == null)
+        var position = Position;
+        if (projection != null)
         {
-            return PhysicsWorldMatrix;
+            // Under another space, an offset below the projection is in render axes, which are not the logical ones.
+            if (RenderProjectionComponent.ChangesSpace(_physicsWorldContext.SpacePolicy))
+            {
+                return root.PhysicsWorldMatrix;
+            }
+
+            // Takes back the move of the projection: the pixel snap, or a place not updated yet.
+            position += root.Position - projection.Position;
         }
 
-        // Under another space, an offset below the projection is in render axes, which are not the logical ones.
-        if (RenderProjectionComponent.ChangesSpace(_physicsWorldContext.SpacePolicy))
-        {
-            return root.PhysicsWorldMatrix;
-        }
-
-        // Only the pixel snap, or a place not updated yet, separates the projection from the root.
-        var world = PhysicsWorldMatrix;
-        world.Translation += root.Position - projection.Position;
-        return world;
+        return Matrix.CreateTranslation(position);
     }
 
     private Vector3 GetLogicalLocalScale()
