@@ -27,6 +27,26 @@ internal sealed class PluginPanelViews
         _createUnavailable = createUnavailable ?? throw new ArgumentNullException(nameof(createUnavailable));
     }
 
+    /// <summary>True between <see cref="Suspend"/> and <see cref="Resume"/>.</summary>
+    public bool IsSuspended { get; private set; }
+
+    /// <summary>Shows nothing in the panels until <see cref="Resume"/>: the world their contents will read is not open yet.</summary>
+    public void Suspend()
+    {
+        IsSuspended = true;
+        Refresh();
+    }
+
+    /// <summary>Creates the contents of the panels that wait. Does nothing when none does.</summary>
+    public void Resume()
+    {
+        if (IsSuspended)
+        {
+            IsSuspended = false;
+            Refresh();
+        }
+    }
+
     /// <summary>The ids of the panels that have a view, in a list of its own.</summary>
     public IReadOnlyList<string> PanelIds => _views.Keys.ToList();
 
@@ -71,7 +91,7 @@ internal sealed class PluginPanelViews
         }
     }
 
-    private void Fill(string panelId, PluginContentGuard view) => Replace(panelId, view, CreateContent(panelId));
+    private void Fill(string panelId, PluginContentGuard view) => Replace(panelId, view, IsSuspended ? new MGSpacer(_window, 0, 0) : CreateContent(panelId));
 
     /// <param name="content">Null to say that the panel is unavailable.</param>
     private void Replace(string panelId, PluginContentGuard view, MGElement content)

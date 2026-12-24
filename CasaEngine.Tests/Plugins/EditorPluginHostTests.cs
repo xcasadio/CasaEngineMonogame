@@ -207,6 +207,31 @@ public sealed class EditorPluginHostTests : IDisposable
     }
 
     [Fact]
+    public void ThePanels_AreCreatedOnlyOnceTheWorldIsOpen()
+    {
+        var window = CreateWindow();
+        var views = new PluginPanelViews(window, _registries.Panels, _ => new MGTextBlock(window, "unavailable"));
+        var worldIsOpen = false;
+        var created = new List<bool>();
+        _registries.Panels.Register("first", CreatePanel(w =>
+        {
+            created.Add(worldIsOpen);
+            return new DisposableContent(w);
+        }));
+        views.Suspend();
+        var view = Assert.IsAssignableFrom<MGContentPresenter>(views.GetOrCreate(PluginPanels.GetPanelId("first", "tools")));
+        views.Refresh();
+        Assert.Empty(created);
+
+        worldIsOpen = true;
+        views.Resume();
+        views.Resume();
+
+        Assert.Equal(new[] { true }, created);
+        Assert.IsType<DisposableContent>(view.Content);
+    }
+
+    [Fact]
     public void APanelWhoseContentFails_IsUnavailable()
     {
         var window = CreateWindow();

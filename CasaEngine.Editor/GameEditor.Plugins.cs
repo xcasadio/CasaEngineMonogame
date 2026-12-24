@@ -69,8 +69,17 @@ public partial class GameEditor
     {
         _pluginPanelsToOpen = new List<string>();
         _pluginHost.Activate(_pluginLoader.LoadEditorModules(), GetCurrentProjectDirectory());
-        PluginPanelViews.Refresh();
+
+        // The contents of the panels read the world when they are created: they wait for it.
+        PluginPanelViews.Suspend();
+        if (_editorRuntime != null)
+        {
+            _editorRuntime.GameManager.WorldLoaded -= OnWorldLoadedResumePluginPanels;
+            _editorRuntime.GameManager.WorldLoaded += OnWorldLoadedResumePluginPanels;
+        }
     }
+
+    private void OnWorldLoadedResumePluginPanels(object sender, EventArgs e) => _pluginPanelViews?.Resume();
 
     /// <summary>Once the layout is there: opens what the plugins asked for, and gives the panels their current titles.</summary>
     private void ShowPluginPanels()
@@ -502,6 +511,8 @@ public partial class GameEditor
             },
             CloseEditWorld);
 
+        // Without a world to restore, no load has done it.
+        PluginPanelViews.Resume();
         CloseMissingPluginPanels();
         ShowPluginPanels();
         _entityDetailsPanel?.RefreshScriptRow();

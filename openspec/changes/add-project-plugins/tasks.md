@@ -277,10 +277,11 @@ Relecture de `ac43ebc09` par le coordinateur : neuf constats, vérifiés dans le
   - Validation : tests ciblés.
   - Commit : `fix(editor): delete the unused plugin copies and build folders`
   > Validation (2026-12-24) : un dossier par éditeur, marqué par un fichier gardé ouvert ; l'éditeur suivant supprime les dossiers dont le marqueur est libre, et ne touche ni un dossier sans marqueur ni celui d'un éditeur ouvert. La compilation précédente et une compilation ratée ne laissent plus de dossier (ce test échouait avant). Tests sur un dossier temporaire. Tests `CasaEngine.Tests.Plugins` et cycle de vie 193/193 ; jeu, éditeur et tests compilent sans erreur.
-- [ ] ⏳ 7.7 Créer le contenu des panneaux après la restauration du monde (constat 9).
+- [x] ✅ 7.7 Créer le contenu des panneaux après la restauration du monde (constat 9).
   - Fichiers : `CasaEngine.Editor/GameEditor*.cs`, tests.
   - Validation : tests ciblés.
   - Commit : `fix(editor): create the plugin panels once the world is open`
+  > Validation (2026-12-24) : le contenu des panneaux est créé quand le monde est ouvert, ou tout de suite si aucun monde ne doit s'ouvrir. Le test neuf porte sur `PluginPanelViews` (attente puis création unique) ; il utilise des méthodes nouvelles, son échec avant la correction n'a donc pas pu être observé. Tests `CasaEngine.Tests.Plugins` et cycle de vie 193/193 ; jeu, éditeur et tests compilent sans erreur.
 - [ ] ⏳ 7.8 Étendre `EditorPluginUnloadTests` : panneau dérivé d'un conteneur MGUI, propriété enum, asset de plugin modifié, enregistré et encore dans l'historique ; corriger la phrase de l'ADR sur ce qui tient l'ancien code (constat 4).
   - Fichiers : tests, ADR des plugins.
   - Validation : tests ciblés.

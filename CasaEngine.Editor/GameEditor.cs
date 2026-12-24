@@ -1261,6 +1261,12 @@ public partial class GameEditor : Game, IObservableUpdate
         ActivateDockPanel(EditorPanelIds.ContentBrowser);
         ShowPluginPanels();
         LoadInitialWorldIntoEditorRuntime();
+        if (_editorRuntime == null || string.IsNullOrWhiteSpace(GameSettings.ProjectSettings.FirstWorldLoaded))
+        {
+            // No world will load, so the plugin panels do not wait for one.
+            PluginPanelViews.Resume();
+        }
+
         UpdateWindowTitle();
         _remoteControl?.RefreshDiscovery();
     }
