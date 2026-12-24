@@ -68,6 +68,11 @@ public class TileMapMirroredHalfTurnTests
     [Theory]
     [InlineData(-1f, -1f, 1f, Turn.HalfAroundZ)]
     [InlineData(-1f, 1f, -1f, Turn.HalfAroundY)]
+    // Matrices without rotation whose axes go against the world: a mirror, a half turn, or both.
+    [InlineData(-1f, 1f, 1f, Turn.HalfAroundY)]
+    [InlineData(-1f, 1f, 1f, Turn.None)]
+    [InlineData(1f, 1f, 1f, Turn.HalfAroundZ)]
+    [InlineData(1f, 1f, 1f, Turn.HalfAroundY)]
     public void TheOffscreenSurface_FramesTheMapItIsDrawnAs(float scaleX, float scaleY, float scaleZ, Turn turn)
     {
         var (component, _) = CreateMap();
@@ -82,6 +87,11 @@ public class TileMapMirroredHalfTurnTests
         var bottomRight = Vector3.Transform(Vector3.Transform(new Vector3(side, -side, 0f), world), frame.ViewProjection);
         AssertClose(new Vector3(-1f, 1f, topLeft.Z), topLeft);
         AssertClose(new Vector3(1f, -1f, bottomRight.Z), bottomRight);
+
+        // The culling of the pass keeps every tile under that frame.
+        component.Owner.World.SetCurrentRenderFrame(frame);
+        component.Draw(0f);
+        Assert.Equal(MapSize * MapSize, component.LastDrawnTileCount);
     }
 
     [Fact]

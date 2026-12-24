@@ -127,7 +127,7 @@ batches) is not concerned.
 
 The collision bodies follow the full world transform: the centre of the tile, expressed in local
 pixels, is transformed by `WorldMatrixWithScale`, the orientation coming from
-`WorldMatrixNoScale`. The size of a box takes the map's own `LocalScale`, not the scale of its parents. The physics
+`WorldMatrixNoScale`, or, under a parent with a negative scale, from the axes of the drawn matrix. The size of a box takes the map's own `LocalScale`, not the scale of its parents. The physics
 debug therefore matches the rendering with a rotated or scaled map, but not under a scaled parent: the boxes are
 at the drawn centres without the drawn size ([ADR-0432](../decisions/0432-world-pose-follows-the-matrices.md)).
 
@@ -195,10 +195,11 @@ and the like, autotile refresh in `Update`, `InitializeWithWorld`).
 > the chunks are not invalidated and the surface stays on its last rendering. Call
 > `TileMapSurfaceComponent.Invalidate()` explicitly in that case.
 
-> **Limitation** — the map routed to a surface must be **axis-aligned**: a world matrix without rotation and with positive
-> axes, from whose translation and diagonal the orthographic frame is built. For another matrix the frame is built from
-> `Scale` and can miss the map, leaving the texture empty or cut. For an oriented display, rotate the quad that consumes
-> the texture, not the map.
+> **Limitation** — the map routed to a surface must have a world matrix **without rotation**, its axes following the
+> world ones or going against them (mirror, half turn): the orthographic frame is built from its translation and diagonal.
+> For another matrix the frame is built from `Scale` and can miss the map, leaving the texture empty or cut. For an
+> oriented display, rotate the quad that consumes the texture, not the map. A map with an axis against the world takes the
+> rotation path in the pass, which does not draw sorted overlay tiles.
 
 The consumer must set `SamplerState.PointClamp` on its material: the surface exposes only the
 texture, the sampling policy belongs to the material.

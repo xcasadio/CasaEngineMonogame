@@ -20,10 +20,11 @@ namespace CasaEngine.Framework.Rendering;
 /// <see cref="SamplerState.PointClamp"/> on the material displaying <see cref="Texture"/> to keep the
 /// tiles crisp.
 ///
-/// Limitation: the internal orthographic frame is built from the map position and scale only, so the
-/// routed <see cref="TileMapComponent"/> must be axis-aligned (identity rotation). A rotated map would
-/// be framed incorrectly and render skewed or empty in the surface — rotate the 3d quad displaying the
-/// texture instead of the map itself.
+/// Limitation: the internal orthographic frame is built from the translation and the diagonal of the world
+/// matrix, so the matrix of the routed <see cref="TileMapComponent"/> must have no rotation (mirrors and half
+/// turns are framed; a half turn about Y reverses the depth of the layers). A rotated map would be framed
+/// incorrectly and render skewed or empty in the surface — rotate the 3d quad displaying the texture instead
+/// of the map itself.
 /// </summary>
 public sealed class TileMapSurfaceComponent : IDisposable
 {
@@ -316,9 +317,10 @@ public sealed class TileMapSurfaceComponent : IDisposable
         var mapPixelWidth = tileMap.TileMapData.MapSize.Width * tileMap.TileSetData.TileSize.Width;
         var mapPixelHeight = tileMap.TileMapData.MapSize.Height * tileMap.TileSetData.TileSize.Height;
 
-        // Framed as TileMapComponent draws it: an axis-aligned map takes the axes of its matrix.
+        // Framed where TileMapComponent draws it: a matrix without rotation gives the axes, against the world ones for a
+        // mirrored or half turned map.
         var world = tileMap.WorldMatrixWithScale;
-        var scale = TileMapComponent.IsAxisAlignedWorldMatrix(in world)
+        var scale = TileMapComponent.IsDiagonalWorldMatrix(in world)
             ? new Vector2(world.M11, world.M22)
             : tileMap.Scale.ToVector2();
         var position = world.Translation;

@@ -62,6 +62,7 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
     }
 
     private const float AxisAlignedWorldMatrixEpsilon = 1e-4f;
+    private const float FlatAxisRatioSquared = 1e-10f;
     private const float SlabClipEpsilon = 1e-6f;
 
     /// <summary>
@@ -861,6 +862,12 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
     /// which is the condition for the axis-aligned tile map draw and culling fast path.
     /// </summary>
     internal static bool IsAxisAlignedWorldMatrix(in Matrix world)
+        => IsDiagonalWorldMatrix(in world) && world.M11 > 0f && world.M22 > 0f && world.M33 > 0f;
+
+    /// <summary>
+    /// Returns true when the world matrix has no rotation and no shear; its axes may still go against the world ones.
+    /// </summary>
+    internal static bool IsDiagonalWorldMatrix(in Matrix world)
     {
         var scaleMagnitude = Math.Max(
             Math.Abs(world.M11),
@@ -874,10 +881,7 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
             && Math.Abs(world.M21) <= epsilon
             && Math.Abs(world.M23) <= epsilon
             && Math.Abs(world.M31) <= epsilon
-            && Math.Abs(world.M32) <= epsilon
-            && world.M11 > 0f
-            && world.M22 > 0f
-            && world.M33 > 0f;
+            && Math.Abs(world.M32) <= epsilon;
     }
 
     public void RemoveTile(int layer, int x, int y)
@@ -1281,6 +1285,63 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
         return tile;
     }
 
+    // A tile body is a box, symmetric on every axis: a mirrored map needs the size of its scale, not its sign.
+    private Vector3 GetTileBodyScale()
+    {
+        var scale = LocalScale;
+        return new Vector3(MathF.Abs(scale.X), MathF.Abs(scale.Y), MathF.Abs(scale.Z));
+    }
+
+    /// <summary>
+    /// The orientation of the tile bodies. <see cref="SceneComponent.WorldMatrixNoScale"/> leaves out the scale of the
+    /// parents, so under a mirroring parent it turns the other way from the drawn map: the axes are then taken from the
+    /// drawn matrix. The sign of an axis does not matter to a box.
+    /// </summary>
+    private Matrix GetTileBodyOrientation(in Matrix drawnWorld)
+    {
+        if (!HasMirroringParent())
+        {
+            return WorldMatrixNoScale;
+        }
+
+        var right = drawnWorld.Right;
+        var up = drawnWorld.Up;
+        if (right.LengthSquared() <= 0f || up.LengthSquared() <= 0f)
+        {
+            return WorldMatrixNoScale;
+        }
+
+        right.Normalize();
+        var upLengthSquared = up.LengthSquared();
+        up -= right * Vector3.Dot(right, up);
+        // A flat parent axis folds a turned map onto a line: the drawn matrix then gives no second axis.
+        if (up.LengthSquared() <= upLengthSquared * FlatAxisRatioSquared)
+        {
+            return WorldMatrixNoScale;
+        }
+
+        up.Normalize();
+        var orientation = Matrix.Identity;
+        orientation.Right = right;
+        orientation.Up = up;
+        orientation.Backward = Vector3.Cross(right, up);
+        return orientation;
+    }
+
+    private bool HasMirroringParent()
+    {
+        for (var parent = SpatialParent; parent != null; parent = parent.SpatialParent)
+        {
+            var scale = parent.LocalScale;
+            if (scale.X < 0f || scale.Y < 0f || scale.Z < 0f)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>
     /// Computes the world position of a tile collision body. The tile rectangle is expressed in map local
     /// pixels (<paramref name="left"/>/<paramref name="top"/> being its top left corner), so its centre must go
@@ -1303,7 +1364,7 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
         var width = tileBounds.Width * tileSize.Width;
         var height = tileBounds.Height * tileSize.Height;
         var worldMatrixWithScale = WorldMatrixWithScale;
-        var worldMatrix = WorldMatrixNoScale;
+        var worldMatrix = GetTileBodyOrientation(in worldMatrixWithScale);
         worldMatrix.Translation = ComputeCollisionWorldPosition(
             ref worldMatrixWithScale,
             tileBounds.X * tileSize.Width,
@@ -1320,13 +1381,13 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
             //A trigger tile is a static sensor: the Trigger profile blocks nothing (IsSensor), so the
             //narrow phase still records contacts without adding constraints, same as the former ghost.
             var physicsDefinition = new PhysicsDefinition { Friction = 0f, PhysicsType = PhysicsType.Static, ProfileName = CollisionProfileNames.Trigger };
-            collisionObject = _physicsWorldContext.AddStaticObject(box, LocalScale, ref worldMatrix, tileCollisionManager,
+            collisionObject = _physicsWorldContext.AddStaticObject(box, GetTileBodyScale(), ref worldMatrix, tileCollisionManager,
                 physicsDefinition, GameSettings.PhysicsEngineSettings.CollisionProfiles.ResolveProfileId(physicsDefinition));
         }
         else
         {
             var physicsDefinition = new PhysicsDefinition { Friction = 0f };
-            collisionObject = _physicsWorldContext.AddStaticObject(box, LocalScale, ref worldMatrix, tileCollisionManager,
+            collisionObject = _physicsWorldContext.AddStaticObject(box, GetTileBodyScale(), ref worldMatrix, tileCollisionManager,
                 physicsDefinition, GameSettings.PhysicsEngineSettings.CollisionProfiles.ResolveProfileId(physicsDefinition));
         }
 
@@ -1367,7 +1428,7 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
         }
 
         var worldMatrixWithScale = WorldMatrixWithScale;
-        var worldMatrix = WorldMatrixNoScale;
+        var worldMatrix = GetTileBodyOrientation(in worldMatrixWithScale);
         worldMatrix.Translation = ComputeTileCollisionWorldPosition(ref worldMatrixWithScale, collision2d, tileX, tileY, tileSize);
         var box = new Box { Size = new Vector3(width, height, 1f) };
 
@@ -1379,13 +1440,13 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
             //A trigger tile is a static sensor: the Trigger profile blocks nothing (IsSensor), so the
             //narrow phase still records contacts without adding constraints, same as the former ghost.
             var physicsDefinition = new PhysicsDefinition { Friction = 0f, PhysicsType = PhysicsType.Static, ProfileName = CollisionProfileNames.Trigger };
-            collisionObject = _physicsWorldContext.AddStaticObject(box, LocalScale, ref worldMatrix, tileCollisionManager,
+            collisionObject = _physicsWorldContext.AddStaticObject(box, GetTileBodyScale(), ref worldMatrix, tileCollisionManager,
                 physicsDefinition, GameSettings.PhysicsEngineSettings.CollisionProfiles.ResolveProfileId(physicsDefinition));
         }
         else
         {
             var physicsDefinition = new PhysicsDefinition { Friction = 0f };
-            collisionObject = _physicsWorldContext.AddStaticObject(box, LocalScale, ref worldMatrix, tileCollisionManager,
+            collisionObject = _physicsWorldContext.AddStaticObject(box, GetTileBodyScale(), ref worldMatrix, tileCollisionManager,
                 physicsDefinition, GameSettings.PhysicsEngineSettings.CollisionProfiles.ResolveProfileId(physicsDefinition));
         }
 
