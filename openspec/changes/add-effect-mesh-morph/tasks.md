@@ -24,7 +24,7 @@
 
 ## 5. Sample et documentation
 
-- [ ] ⏳ 5.1 Ajouter `MorphShapes.vfx` : une forme qui change et tient, une grille qui ondule, un cristal qui éclate avec une couleur animée. Les glTF sont produits par un script du dépôt. Validation : test de données, captures ; 🧪 jusqu'à la recette.
+- [ ] 🧪 5.1 Ajouter `MorphShapes.vfx` : une forme qui change et tient, une grille qui ondule, un cristal qui éclate avec une couleur animée. Les glTF sont produits par un script du dépôt. Validation : test de données, captures ; 🧪 jusqu'à la recette. **Fait :** Fichiers écrits par `Tools/generate-effect-element-samples.py`. Données relues à l'identique (50 tests), aperçu prêt et chaque élément montré (3 tests graphiques) le 2026-12-24, captures par la démo elle-même. Reste la recette de l'auteur
 - [ ] ⏳ 5.2 Mettre à jour la documentation et le suivi. Y compris le chargement d'avance d'un modèle et la limite des FBX. Validation : contrôles de `Tools/check-docs.sh`, `openspec validate --strict`.
 
 ## Workflow follow-up

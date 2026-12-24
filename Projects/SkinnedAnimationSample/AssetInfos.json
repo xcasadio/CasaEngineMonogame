@@ -498,6 +498,66 @@
       "name": "TextureFlow",
       "file_name": "Effects\\TextureFlow.vfx",
       "asset_type": "vfx"
+    },
+    {
+      "id": "6b2c2ff7-033a-533a-8184-f8de454e31c4",
+      "name": "effect-elements-shape-image",
+      "file_name": "Textures\\EffectElements\\shape.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "3d274df1-ba0a-5baa-bcfe-703510f3582d",
+      "name": "effect-elements-shape",
+      "file_name": "Textures\\EffectElements\\shape.texture",
+      "asset_type": "texture"
+    },
+    {
+      "id": "780ea556-b8e9-5b01-a75e-4338e74a0628",
+      "name": "effect-elements-changing-shape",
+      "file_name": "Models\\EffectElements\\changing-shape.staticModel",
+      "asset_type": "staticmodel"
+    },
+    {
+      "id": "d5f57544-74b7-581b-a1d8-21232c1b8395",
+      "name": "effect-elements-grid-image",
+      "file_name": "Textures\\EffectElements\\grid.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "7079acf3-4285-5dc4-92d2-e31300a99b67",
+      "name": "effect-elements-grid",
+      "file_name": "Textures\\EffectElements\\grid.texture",
+      "asset_type": "texture"
+    },
+    {
+      "id": "c9eabaa9-714d-5986-b69e-23097e73dcf3",
+      "name": "effect-elements-waving-grid",
+      "file_name": "Models\\EffectElements\\waving-grid.staticModel",
+      "asset_type": "staticmodel"
+    },
+    {
+      "id": "18d91128-0185-54b0-a073-432aeb0a9c58",
+      "name": "effect-elements-white-image",
+      "file_name": "Textures\\EffectElements\\white.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "077dd02d-cf05-5b04-91f1-ce593868bd3d",
+      "name": "effect-elements-white",
+      "file_name": "Textures\\EffectElements\\white.texture",
+      "asset_type": "texture"
+    },
+    {
+      "id": "018243de-1579-5921-932f-9a67c2172119",
+      "name": "effect-elements-bursting-crystal",
+      "file_name": "Models\\EffectElements\\bursting-crystal.staticModel",
+      "asset_type": "staticmodel"
+    },
+    {
+      "id": "6fed81b2-f9df-527d-b5e5-6c02483f84b4",
+      "name": "MorphShapes",
+      "file_name": "Effects\\MorphShapes.vfx",
+      "asset_type": "vfx"
     }
   ]
 }

@@ -116,6 +116,66 @@ public sealed class StaticModelImportMorphTests : IDisposable
         Assert.Equal(2, Directory.GetFiles(_directory, "*" + Constants.FileNameExtensions.SkeletonAnimation).Length);
     }
 
+    /// <summary>The models of the morph sample are what the import of their glTF gives: one script writes both.</summary>
+    [Theory]
+    [InlineData("changing-shape", 3, 81)]
+    [InlineData("waving-grid", 2, 625)]
+    [InlineData("bursting-crystal", 2, 36)]
+    public void TheMorphSample_IsTheImportOfItsSource(string name, int targets, int vertices)
+    {
+        string folder = Path.Combine(FindRepositoryRoot(), "Projects", "SkinnedAnimationSample", "Models", "EffectElements");
+        string source = Path.Combine(_directory, "shape.gltf");
+        File.Copy(Path.Combine(folder, name + ".gltf"), source);
+        Assert.True(EditorAssetImportService.ImportFile(source, source));
+        StaticModel imported = LoadModel();
+        var sample = new StaticModel();
+        sample.Load(JObject.Parse(File.ReadAllText(Path.Combine(folder, name + Constants.FileNameExtensions.StaticModel))));
+
+        StaticModelMesh expected = Assert.Single(imported.Meshes);
+        StaticModelMesh actual = Assert.Single(sample.Meshes);
+        Assert.Equal((targets, vertices), (actual.MorphTargets.Count, actual.GetVertices().Count));
+        Assert.Equal(expected.GetIndices(), actual.GetIndices());
+        Assert.Equal(expected.GetColors(), actual.GetColors());
+        Assert.Equal(expected.GetVertices().Select(vertex => vertex.Position), actual.GetVertices().Select(vertex => vertex.Position), Near);
+        foreach ((StaticMorphTarget before, StaticMorphTarget after) in expected.MorphTargets.Zip(actual.MorphTargets))
+        {
+            Assert.Equal(before.Name, after.Name);
+            for (int vertex = 0; vertex < vertices; vertex++)
+            {
+                Assert.Equal(Move(before, vertex), Move(after, vertex), Near);
+                Assert.Equal(Paint(before, vertex), Paint(after, vertex));
+            }
+        }
+
+        StaticMorphClip clip = Assert.Single(imported.MorphClips);
+        StaticMorphClip played = Assert.Single(sample.MorphClips);
+        Assert.Equal((clip.Name, clip.DurationSeconds), (played.Name, played.DurationSeconds));
+        StaticMorphChannel keys = Assert.Single(clip.Channels);
+        StaticMorphChannel playedKeys = Assert.Single(played.Channels);
+        Assert.Equal(keys.Nodes, playedKeys.Nodes);
+        Assert.Equal(keys.Keys.Select(key => key.Time), playedKeys.Keys.Select(key => key.Time));
+        Assert.Equal(keys.Keys.SelectMany(key => key.Weights.Targets), playedKeys.Keys.SelectMany(key => key.Weights.Targets));
+        Assert.Equal(keys.Keys.SelectMany(key => key.Weights.Values), playedKeys.Keys.SelectMany(key => key.Weights.Values));
+
+        static bool Near(Vector3 first, Vector3 second) => Vector3.Distance(first, second) < 1e-5f;
+        static int Entry(StaticMorphTarget target, int vertex) => target.Vertices == null ? vertex : Array.IndexOf(target.Vertices.ToArray(), vertex);
+        static Vector3 Move(StaticMorphTarget target, int vertex)
+            => target.Positions.Length > 0 && Entry(target, vertex) is >= 0 and int entry ? target.Positions[entry] : Vector3.Zero;
+        static StaticMorphColorDelta Paint(StaticMorphTarget target, int vertex)
+            => target.Colors.Length > 0 && Entry(target, vertex) is >= 0 and int entry ? target.Colors[entry] : default;
+    }
+
+    private static string FindRepositoryRoot()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory != null && !File.Exists(Path.Combine(directory.FullName, "CasaEngine.MonoGame.sln")))
+        {
+            directory = directory.Parent;
+        }
+
+        return directory?.FullName ?? throw new InvalidOperationException("The repository root was not found.");
+    }
+
     [Fact]
     public void AColouredTarget_GivesBackItsColourAtFullWeight()
     {
