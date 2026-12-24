@@ -2,8 +2,8 @@
   "id": "8e5edbcf-df2a-45d6-ae20-0f6abc7579c2",
   "name": "Third Cutscene",
   "type": "CutsceneAsset",
-  "version": 1,
-  "schema_version": 1,
+  "version": 2,
+  "schema_version": 2,
   "root_action": {
     "type": "Sequence",
     "actions": [

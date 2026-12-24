@@ -2,8 +2,8 @@
   "id": "e396b31a-fdd5-4643-a9b2-763fc812003c",
   "name": "Turn Box",
   "type": "CutsceneAsset",
-  "version": 1,
-  "schema_version": 1,
+  "version": 2,
+  "schema_version": 2,
   "root_action": {
     "type": "Repeat",
     "count": 0,

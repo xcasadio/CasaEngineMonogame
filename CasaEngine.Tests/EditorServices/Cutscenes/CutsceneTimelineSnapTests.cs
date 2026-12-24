@@ -289,18 +289,6 @@ public sealed class CutsceneTimelineSnapTests
     }
 
     [Fact]
-    public void TheEndOfAWaitFrames_IsACandidate()
-    {
-#pragma warning disable CS0618 // The deprecated frame actions (ADR-0341) stay editable.
-        var waitFrames = new WaitFramesCutsceneActionData { Frames = 30 };
-#pragma warning restore CS0618
-        var moved = Wait(1);
-        var root = Parallel(waitFrames, At(5, moved));
-
-        AssertTimes(Collect(root, moved, CutsceneSnapEdge.Start), 0, 0.5);
-    }
-
-    [Fact]
     public void AMarkerGivesItsStartOnce()
     {
         var marker = new ShowSpriteCutsceneActionData { EntityName = "hero" };

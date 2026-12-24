@@ -3,8 +3,9 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CasaEngine.Framework.Rendering;
 
 /// <summary>
-/// Default UI composition service that draws the hosted view UI runtime into the current surface,
-/// then any post-UI overlays registered on the view (D2, screen-effect-above-ui-tasks.md T1.1).
+/// Default UI composition service: draws the screen-space layers of the view in their order, its hosted UI runtime at
+/// <see cref="RenderView.InterfaceOrder"/> among them, then any post-UI overlays registered on the view (ADR-0391; D2,
+/// screen-effect-above-ui-tasks.md T1.1).
 /// </summary>
 public sealed class DefaultUICompositionService : IUICompositionService
 {
@@ -12,7 +13,32 @@ public sealed class DefaultUICompositionService : IUICompositionService
 
     public void Compose(GraphicsDevice graphicsDevice, RenderView view, in RenderFrame frame)
     {
+        ComposeScreen(graphicsDevice, view, in frame);
+    }
+
+    /// <summary>
+    /// Draws the screen-space layers of <paramref name="view"/> below its <see cref="RenderView.InterfaceOrder"/>, then its
+    /// interface (<see cref="RenderView.UIView"/>), then its other screen-space layers, then its post-interface overlays
+    /// (ADR-0391). A composition service provided by the host calls this instead of drawing the interface itself, or the
+    /// screen-space layers of the view are not drawn.
+    /// </summary>
+    public static void ComposeScreen(GraphicsDevice graphicsDevice, RenderView view, in RenderFrame frame)
+    {
+        var layers = view.ScreenLayers;
+        var interfaceOrder = view.InterfaceOrder;
+        var index = 0;
+        while (index < layers.Count && view.GetScreenLayerOrder(index) < interfaceOrder)
+        {
+            layers[index].Draw(graphicsDevice, view, in frame);
+            index++;
+        }
+
         view.UIView?.Draw();
+
+        for (; index < layers.Count; index++)
+        {
+            layers[index].Draw(graphicsDevice, view, in frame);
+        }
 
         var overlays = view.PostUIOverlays;
         for (var i = 0; i < overlays.Count; i++)

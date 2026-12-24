@@ -251,6 +251,34 @@ public class UIScreenAssetSerializationTests
     }
 
     [Fact]
+    public void AFadeWithAnOrder_Loads_AndRoundTrips()
+    {
+        var action = JObject.Parse("""
+            { "type": "fade_screen", "layer": "BelowUI", "sort_order": -40, "blend_mode": "AlphaBlend", "from": [ 0, 0, 0 ], "to": [ 0, 0, 0 ], "duration_seconds": 0.5 }
+            """);
+        var loaded = new UIScreenAsset();
+        loaded.Load(EnvelopeWith(action));
+
+        Assert.Empty(loaded.CommandFormatErrors);
+        Assert.Equal(-40, Assert.Single(Assert.Single(loaded.UICommands).Actions).SortOrder);
+
+        Assert.True(EditorAssetJsonSerializer.TrySerialize(loaded, out var document));
+        Assert.True(JToken.DeepEquals(action, document["ui_commands"]![0]!["actions"]![0]));
+    }
+
+    [Fact]
+    public void AFadeWithoutAnOrder_HasNone_AndIsWrittenWithoutTheKey()
+    {
+        var loaded = new UIScreenAsset();
+        loaded.Load(EnvelopeWith(JObject.Parse(FadeAction)));
+
+        Assert.Null(Assert.Single(Assert.Single(loaded.UICommands).Actions).SortOrder);
+
+        Assert.True(EditorAssetJsonSerializer.TrySerialize(loaded, out var document));
+        Assert.Null(document["ui_commands"]![0]!["actions"]![0]!["sort_order"]);
+    }
+
+    [Fact]
     public void AnAlphaFade_RoundTrips_WithItsFourthValue()
     {
         var action = JObject.Parse("""
@@ -328,6 +356,10 @@ public class UIScreenAssetSerializationTests
     [InlineData("""{ "to": [ 0.5, 0, 0 ] }""", ".to")]
     [InlineData("""{ "to": [ "0", 0, 0 ] }""", ".to")]
     [InlineData("""{ "duration_seconds": "1" }""", ".duration_seconds")]
+    [InlineData("""{ "sort_order": 1.5 }""", ".sort_order")]
+    [InlineData("""{ "sort_order": "100" }""", ".sort_order")]
+    [InlineData("""{ "sort_order": 3000000000 }""", ".sort_order")]
+    [InlineData("""{ "sort_order": null }""", ".sort_order")]
     public void AMalformedFadeField_IsReportedWithItsPlace(string field, string location)
     {
         var action = JObject.Parse("""{ "type": "fade_screen" }""");
