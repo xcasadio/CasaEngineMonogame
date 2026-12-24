@@ -19,6 +19,10 @@ public sealed class EditorParticleWireOverlayRenderer : IDisposable
 
     private static readonly Color ShapeColor = new(91, 211, 255, 230);
     private static readonly Color BoundsColor = new(255, 210, 91, 190);
+    internal static readonly Color ForceColor = new(255, 70, 200, 255);
+
+    /// <summary>The part of the distance to the camera the marks of a force take, so that they keep their size on the screen.</summary>
+    private const float ForceSizePerDistance = 0.12f;
 
     private readonly Vector2[] _circlePoints = new Vector2[CircleSegments];
     private readonly VertexPositionColor[] _vertices = new VertexPositionColor[MaxLineVertices];
@@ -66,6 +70,93 @@ public sealed class EditorParticleWireOverlayRenderer : IDisposable
             }
         }
 
+        Submit(graphicsDevice, in frame);
+    }
+
+    /// <summary>
+    /// Draws where a force of the emitter placed by <paramref name="worldMatrix"/> acts (ADR-0407): its centre, its axis when it has
+    /// one, and the direction it turns in.
+    /// </summary>
+    public void DrawForce(GraphicsDevice graphicsDevice, in RenderFrame frame, ParticleForce force, Matrix worldMatrix)
+    {
+        ArgumentNullException.ThrowIfNull(graphicsDevice);
+        ArgumentNullException.ThrowIfNull(force);
+
+        Vector3 center = Vector3.Transform(force.Center, worldMatrix);
+        float distance = MathF.Abs(Vector3.Transform(center, frame.View).Z);
+        _vertexCount = FillForce(force, worldMatrix, distance * ForceSizePerDistance, _vertices);
+        Submit(graphicsDevice, in frame);
+    }
+
+    /// <summary>
+    /// Writes the lines of a force, two vertices each, and returns how many vertices were written: a cross at the centre, then for a
+    /// force around or from an axis the axis with an arrow at its tip, then for a vortex or an orbit a circle with four arrows in the
+    /// direction of the mean strength. Nothing for an axis without a direction.
+    /// </summary>
+    internal static int FillForce(ParticleForce force, Matrix worldMatrix, float size, VertexPositionColor[] vertices)
+    {
+        int count = 0;
+        Vector3 center = Vector3.Transform(force.Center, worldMatrix);
+        float cross = size * 0.2f;
+        Line(center - Vector3.UnitX * cross, center + Vector3.UnitX * cross);
+        Line(center - Vector3.UnitY * cross, center + Vector3.UnitY * cross);
+        Line(center - Vector3.UnitZ * cross, center + Vector3.UnitZ * cross);
+
+        bool turns = !force.ReadsFrom;
+        worldMatrix.Decompose(out _, out Quaternion rotation, out _);
+        Vector3 axis = Vector3.Transform(force.Axis, rotation);
+        if ((!turns && force.From == ParticleForceOrigin.Point) || !(axis.LengthSquared() > 0f))
+        {
+            return count;
+        }
+
+        axis.Normalize();
+        Vector3 side = Vector3.Normalize(Vector3.Cross(axis, MathF.Abs(axis.Y) < 0.9f ? Vector3.UnitY : Vector3.UnitX));
+        Vector3 other = Vector3.Cross(axis, side);
+        Line(center - axis * size, center + axis * size);
+        Arrow(center + axis * size, axis, side);
+
+        float strength = force.Strength.Min + force.Strength.Max;
+        if (!turns || strength == 0f)
+        {
+            return count;
+        }
+
+        float radius = size * 0.6f;
+        for (int index = 0; index < CircleSegments; index++)
+        {
+            Line(OnCircle(index), OnCircle(index + 1));
+        }
+
+        for (int index = 0; index < CircleSegments; index += CircleSegments / 4)
+        {
+            Vector3 outward = (OnCircle(index) - center) / radius;
+            Arrow(OnCircle(index), Vector3.Cross(axis, outward) * MathF.Sign(strength), outward);
+        }
+
+        return count;
+
+        Vector3 OnCircle(int index)
+        {
+            (float sin, float cos) = MathF.SinCos(MathHelper.TwoPi * index / CircleSegments);
+            return center + (side * cos + other * sin) * radius;
+        }
+
+        void Arrow(Vector3 tip, Vector3 direction, Vector3 across)
+        {
+            Line(tip, tip + (across * 0.5f - direction) * cross);
+            Line(tip, tip - (across * 0.5f + direction) * cross);
+        }
+
+        void Line(Vector3 start, Vector3 end)
+        {
+            vertices[count++] = new VertexPositionColor(start, ForceColor);
+            vertices[count++] = new VertexPositionColor(end, ForceColor);
+        }
+    }
+
+    private void Submit(GraphicsDevice graphicsDevice, in RenderFrame frame)
+    {
         if (_vertexCount == 0)
         {
             return;
@@ -82,7 +173,7 @@ public sealed class EditorParticleWireOverlayRenderer : IDisposable
         _effect.Parameters[ShaderParameterNames.ColorMultiplier]?.SetValue(Vector4.One);
 
         int primitiveCount = _vertexCount / 2;
-        LastDrawnLineCount = primitiveCount;
+        LastDrawnLineCount += primitiveCount;
         for (int index = 0; index < _effect.CurrentTechnique.Passes.Count; index++)
         {
             _effect.CurrentTechnique.Passes[index].Apply();

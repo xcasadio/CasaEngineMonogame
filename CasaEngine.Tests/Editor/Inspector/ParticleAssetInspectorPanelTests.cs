@@ -984,6 +984,11 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Assert.Equal(new[] { ParticleForceType.Attraction, ParticleForceType.Orbit }, Forces().Select(force => force.Type));
         Assert.Equal(orbit, panel.Selection.GetId(group + "/force1"));
         Assert.Equal(orbit, panel.Selection.SelectedId);
+        Assert.Same(Forces()[1], panel.SelectedForce);
+        Assert.True(panel.Selection.Select(panel.Selection.GetId(group + "/force1/overlifetime")));
+        Assert.Same(Forces()[1], panel.SelectedForce);
+        Assert.True(panel.Selection.Select(panel.Selection.GetId(group)));
+        Assert.Null(panel.SelectedForce);
         panel.MoveForce(0, 1, 1);
         Stack().Undo();
         Assert.Equal(new[] { ParticleForceType.Orbit, ParticleForceType.Attraction }, Forces().Select(force => force.Type));

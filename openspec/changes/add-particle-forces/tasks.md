@@ -12,7 +12,7 @@ Mêmes règles, builds et tests ciblés que `add-subtractive-particle-blend`. **
 ## 2. Éditeur
 
 - [x] ✅ 2.1 Ajouter le groupe **Forces** et son entrée dans la vue d'ensemble. Validation : tests d'ajout, de retrait, d'ordre, de modification, d'annulation et de sauvegarde. Build éditeur.
-- [ ] ⏳ 2.2 Dessiner le repère de la force sélectionnée dans l'aperçu. Validation : test de la géométrie du repère, absence dans la miniature, capture de fenêtre par handle.
+- [x] ✅ 2.2 Dessiner le repère de la force sélectionnée dans l'aperçu. Validation : test de la géométrie du repère, absence dans la miniature, capture de fenêtre par handle. La miniature n'utilise pas la vue standard et n'a pas de sélection : le repère ne peut pas y paraître.
 
 ## 3. Démo et documentation
 

@@ -222,6 +222,9 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
                 EnablePreviewSelection = true,
                 EnablePreviewGizmo = false,
                 PreviewSubject = () => _particlePreview.PreviewEntity,
+                PreviewParticleForce = () => SelectedForce is { } force && _particlePreview.PreviewEntity?.RootComponent is { } root
+                    ? (force, root.WorldMatrixWithScale)
+                    : null,
             };
 
             var documentRoot = new MGDockPanel(_window);
@@ -954,6 +957,32 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
                 Selection.Remove(GetForcePath(emitterIndex, 0)[..^1], forces.Count, forceIndex);
                 forces.RemoveAt(forceIndex);
             }, "Remove Force", refreshInspector: true)), spansRow: true);
+        }
+    }
+
+    /// <summary>The force that is selected, or that holds the selected row; the preview marks it.</summary>
+    internal ParticleForce SelectedForce
+    {
+        get
+        {
+            if (_particleAsset == null || Selection.SelectedId == Guid.Empty)
+            {
+                return null;
+            }
+
+            for (int emitterIndex = 0; emitterIndex < _particleAsset.Emitters.Count; emitterIndex++)
+            {
+                var forces = _particleAsset.Emitters[emitterIndex].Simulation.Forces;
+                for (int forceIndex = 0; forceIndex < forces.Count; forceIndex++)
+                {
+                    if (Selection.IsSelectedOrAncestor(Selection.GetId(GetForcePath(emitterIndex, forceIndex))))
+                    {
+                        return forces[forceIndex];
+                    }
+                }
+            }
+
+            return null;
         }
     }
 
