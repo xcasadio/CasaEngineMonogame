@@ -30,6 +30,11 @@ namespace CasaEngine.Demos.Demos;
 /// <see cref="CasaEngineGame.ApplyDisplaySettings"/> with a <see cref="DisplayRateSettings"/>; the settings the demo found
 /// are put back when it ends.
 /// <para/>
+/// A skinned character stands inside the path of the cube, on the same clock: it turns on itself and its clip "Poses" is
+/// advanced by one step at each step of the logic (<see cref="SkinnedMeshComponent.AdvanceAnimation"/>). Its right hand holds
+/// a bar through a <see cref="BoneAttachmentComponent"/>: inside the render scope the attachment reads the drawn bone
+/// (ADR-0413), so the bar stays in the drawn hand at every <see cref="RenderInterpolationClock.Alpha"/>.
+/// <para/>
 /// Types to look at: <see cref="RenderInterpolationClock"/> (<see cref="RenderInterpolationClock.Alpha"/>,
 /// <see cref="RenderInterpolationClock.IsEnabled"/>), <see cref="SceneComponent.ResetInterpolation"/> and
 /// <see cref="DisplayRateSettings"/>.
@@ -42,6 +47,12 @@ public sealed class RenderInterpolationDemo : Demo
     private const float SpinDegreesPerSecond = 90f;
     private const float CameraSwayTurnsPerSecond = 0.05f;
     private const float CameraSwayWidth = 2f;
+    private const string CharacterModelFileName = "SkinnedMesh\\flipbook_character.model";
+    private const string CharacterClip = "Poses";
+    private const string HandBone = "HandR";
+    private const float CharacterTurnDegreesPerSecond = 40f;
+    private const float CharacterScale = 1.5f;
+    private static readonly Vector3 CharacterPosition = new(2.2f, 0f, 1.5f);
 
     // The display rate modes the demo goes through: fixed step rate (0 for a variable step), vertical sync, frame rate cap.
     private static readonly (double FixedStepsPerSecond, bool VSync, double Cap, string Name)[] RateModes =
@@ -59,6 +70,8 @@ public sealed class RenderInterpolationDemo : Demo
     private RenderInterpolationClock? _clock;
     private StaticModelComponent? _cube;
     private CameraComponent? _camera;
+    private SkinnedMeshComponent? _character;
+    private BoneAttachmentComponent? _hand;
     private double _accumulatedSeconds;
     private long _step;
     private bool _commitEveryOtherStep;
@@ -78,7 +91,8 @@ public sealed class RenderInterpolationDemo : Demo
 
     public override string Description =>
         "A cube and its camera moved by a logic at 15 steps per second, drawn between their two last steps at the rate of the " +
-        "screen. Without interpolation they jump once per step; with it they move smoothly, one step late.";
+        "screen. Without interpolation they jump once per step; with it they move smoothly, one step late. A character animated " +
+        "on the same steps holds a bar in its right hand: the bar stays in the drawn hand.";
 
     public override IReadOnlyList<DemoControl> Controls { get; } = new DemoControl[]
     {
@@ -97,6 +111,8 @@ public sealed class RenderInterpolationDemo : Demo
         "without jumping.",
         "Display rate: in every mode the interpolated cube moves smoothly; the measured rate follows the mode (the screen rate " +
         "with vertical sync, about 75 with the cap), and the logic stays at 15 steps per second.",
+        "Bone attachment: the white bar held by the right hand of the character stays in the hand at every alpha, while the " +
+        "character turns and plays its clip at 15 steps per second; interpolation off, the hand and the bar jump together.",
     };
 
     public override string DocumentationPath => "docs/engine/demos-check-notes.md";
@@ -124,6 +140,7 @@ public sealed class RenderInterpolationDemo : Demo
         _commitEveryOtherStep = false;
         PoseCube();
         _cube.AttachRenderInterpolation(_clock);
+        AddCharacter(game, _world, _clock);
 
         _previousDisplay = game.GetDisplaySettings();
         _hasPreviousDisplay = true;
@@ -205,8 +222,10 @@ public sealed class RenderInterpolationDemo : Demo
             _step += (long)(StepsPerSecond / PathTurnsPerSecond / 2f);
             PoseCube();
             PoseCamera();
+            PoseCharacter();
             _cube.ResetInterpolation();
             _camera?.ResetInterpolation();
+            _character?.ResetInterpolation();
         }
 
         // The logic: whole steps of 1/15 s, the remainder kept for the next frame and given as the lateness of the step.
@@ -218,6 +237,7 @@ public sealed class RenderInterpolationDemo : Demo
             _step++;
             PoseCube();
             PoseCamera();
+            StepCharacter((float)stepSeconds);
             if (!_commitEveryOtherStep || _step % 2 == 0)
             {
                 _clock.Commit(_accumulatedSeconds);
@@ -294,6 +314,10 @@ public sealed class RenderInterpolationDemo : Demo
             .Append(_clock.CommitCount).Append(" commits").AppendLine();
         _text.Append("Display rate: ").Append(_rateMode < 0 ? "as found" : RateModes[_rateMode].Name)
             .Append(", ").Append((int)Math.Round(_measuredFramesPerSecond)).Append(" frames per second").AppendLine();
+        if (_hand != null)
+        {
+            _text.Append("Bar in the right hand: ").Append(_hand.Status).AppendLine();
+        }
 
         spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
         font.DrawText(spriteBatch, _text.ToString(), new Vector2(10f, 10f), Color.White);
@@ -316,9 +340,61 @@ public sealed class RenderInterpolationDemo : Demo
 
         _clock = null;
         _cube = null;
+        _character = null;
+        _hand = null;
         _camera = null;
         _world = null;
         _game = null;
+    }
+
+    // The character and the bar in its right hand. Its clip is paused: the logic advances it by one step at each of its steps.
+    private void AddCharacter(CasaEngineGame game, World world, RenderInterpolationClock clock)
+    {
+        var skinnedMesh = game.AssetContentManager.LoadFromFile<SkinnedMesh>(CharacterModelFileName);
+        skinnedMesh.Initialize(game.AssetContentManager);
+        _character = new SkinnedMeshComponent { SkinnedMesh = skinnedMesh, LocalPosition = CharacterPosition, LocalScale = new Vector3(CharacterScale) };
+        _hand = new BoneAttachmentComponent { Name = "RightHand", BoneName = HandBone };
+        _hand.AddChildComponent(CreateBar(game.GraphicsDevice, new Color(245, 245, 245)));
+        _character.AddChildComponent(_hand);
+        world.AddEntity(new Entity { Name = "RenderInterpolationCharacter", RootComponent = _character });
+
+        _character.PlayAnimation(CharacterClip, loop: true);
+        _character.PauseAnimation();
+        PoseCharacter();
+        _character.AttachRenderInterpolation(clock);
+    }
+
+    private void StepCharacter(float stepSeconds)
+    {
+        if (_character == null)
+        {
+            return;
+        }
+
+        PoseCharacter();
+        _character.AdvanceAnimation(stepSeconds);
+    }
+
+    private void PoseCharacter()
+    {
+        if (_character == null)
+        {
+            return;
+        }
+
+        double seconds = _step / (double)StepsPerSecond;
+        _character.Orientation = Quaternion.CreateFromAxisAngle(Vector3.Up, MathHelper.ToRadians((float)(seconds * CharacterTurnDegreesPerSecond)));
+    }
+
+    // A bar 0.6 long that hangs from its origin, along the bone.
+    private static StaticModelComponent CreateBar(GraphicsDevice graphicsDevice, Color color)
+    {
+        var bar = new StaticModelComponent();
+        bar.StaticModel = StaticModel.CreateFromPrimitive(new BoxPrimitive(0.12f, 0.6f, 0.12f));
+        bar.StaticModel.Meshes[0].Initialize(graphicsDevice);
+        bar.StaticModel.Meshes[0].Material = new LitDiffuseMaterial { DiffuseColor = color };
+        bar.LocalPosition = new Vector3(0f, -0.3f, 0f);
+        return bar;
     }
 
     private static Entity CreateBox(GraphicsDevice graphicsDevice, string name, Vector3 size, Vector3 position, Color color)
