@@ -35,7 +35,7 @@ Les contributions d'un groupe s'appliquent dans l'ordre de leur création. Avec 
 - **`LitPbr.fx`** : `m` est `BaseColor × couleur de sommet`. La teinte est un terme correctif `A × texel × (C − m)` dans une fonction commune aux six pixel shaders, comme dans `skinEffect.fx`.
 - **À squelette** : le composant compose sur le processeur sa teinte de base, d'abord, puis celle du groupe. Aucun changement de shader.
 
-Une constante `GroupTint` (`float4` : cible, quantité), déclarée par `GroupTint.fxh`, est écrite à chaque dessin, neutre comprise. À `A = 0`, l'image est identique au bit près : là où la teinte ajouterait un calcul que la version d'aujourd'hui n'a pas (`pow(1, 2.2)` n'est pas toujours exact), le shader sélectionne la valeur d'origine.
+Une constante `GroupTint` (`float4` : cible, quantité), déclarée par `GroupTint.fxh`, est écrite juste avant un dessin teinté et remise à zéro juste après, comme le tramage d'ADR-0394 : un dessin sans teinte n'écrit rien, et une teinte ne passe jamais au dessin suivant du même effet, quel qu'en soit l'auteur. À `A = 0`, l'image est identique au bit près : là où la teinte ajouterait un calcul que la version d'aujourd'hui n'a pas (`pow(1, 2.2)` n'est pas toujours exact), le shader sélectionne la valeur d'origine.
 
 Un shader de projet qui ne déclare pas `GroupTint` se dessine sans teinte, avec une note unique qui nomme le matériau. Un modèle dessiné par `StaticModelEffectDraw` n'est jamais teinté.
 
