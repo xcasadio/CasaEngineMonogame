@@ -316,8 +316,12 @@ public sealed class TileMapSurfaceComponent : IDisposable
         var mapPixelWidth = tileMap.TileMapData.MapSize.Width * tileMap.TileSetData.TileSize.Width;
         var mapPixelHeight = tileMap.TileMapData.MapSize.Height * tileMap.TileSetData.TileSize.Height;
 
-        var scale = tileMap.Scale;
-        var position = tileMap.Position;
+        // Framed as TileMapComponent draws it: an axis-aligned map takes the axes of its matrix.
+        var world = tileMap.WorldMatrixWithScale;
+        var scale = TileMapComponent.IsAxisAlignedWorldMatrix(in world)
+            ? new Vector2(world.M11, world.M22)
+            : tileMap.Scale.ToVector2();
+        var position = world.Translation;
         var worldWidth = mapPixelWidth * scale.X;
         var worldHeight = mapPixelHeight * scale.Y;
 

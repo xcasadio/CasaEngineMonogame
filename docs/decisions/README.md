@@ -426,8 +426,8 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0418](0418-smoothed-trails.md) | Smoothed trails | Proposed | 2026-12-24 |
 | [ADR-0419](0419-cutscenes-hold-named-sounds-and-resident-sounds-loop-a-region.md) | Cutscenes hold named sounds, and resident sounds loop a region | Proposed | 2026-12-24 |
 | [ADR-0429](0429-shadow-casters-are-queried-with-the-light-volume-and-kept-out-of-the-colour-passes.md) | Shadow casters are queried with the light volume and kept out of the colour passes | Proposed | 2026-12-23 |
-| [ADR-0431](0431-dynamic-body-driven-in-world-coordinates.md) | A dynamic body of a child entity is driven in world coordinates | Proposed | 2026-12-24 |
-| [ADR-0432](0432-world-pose-follows-the-matrices.md) | World pose follows the matrices | Proposed | 2026-12-24 |
+| [ADR-0431](0431-dynamic-body-driven-in-world-coordinates.md) | A dynamic body of a child entity is driven in world coordinates | Accepted | 2026-12-24 |
+| [ADR-0432](0432-world-pose-follows-the-matrices.md) | World pose follows the matrices | Accepted | 2026-12-24 |
 | [ADR-0433](0433-gizmo-drags-stay-in-proportion-at-grazing-angles.md) | Gizmo drags stay in proportion at grazing angles | Accepted | 2026-12-24 |
 | [ADR-0434](0434-screen-fades-step-on-a-game-driven-clock-and-veils-are-independent.md) | Screen fades step on a game-driven clock, and screen veils are independent | Proposed | 2026-12-24 |
 | [ADR-0435](0435-screen-elements-are-attached-to-the-world.md) | Screen elements are attached to the world | Proposed | 2026-12-23 |

@@ -136,7 +136,8 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
 
     /// <summary>
     /// Where the component is drawn: with a spatial parent, the translation of <see cref="WorldMatrixWithScale"/>, the scale of
-    /// the parents included (ADR-0432). A write under a parent of zero scale changes nothing.
+    /// the parents included (ADR-0432). A write under a parent of zero scale, or almost zero (matrix determinant below the
+    /// threshold of 1e-12), changes nothing.
     /// </summary>
     public Vector3 Position
     {

@@ -1,6 +1,6 @@
 # ADR-0431: A dynamic body of a child entity is driven in world coordinates
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-24
 - **Source**: this chantier: `openspec/changes/fix-child-entity-world-pose/design.md`, decision 5 (finding D34 of `docs/audits/retrodoc-review-sprites.md`).
 

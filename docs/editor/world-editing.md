@@ -228,7 +228,7 @@ The editor-wide keys are ignored while a text box that can be edited, a context 
 - D15: there is no way with the pointer to remove a component or to move an entity under another one. See [the review](../audits/retrodoc-review-world-editing.md).
 - D17: names with `[` in the Hierarchy and in component labels are read as markup. See [the review](../audits/retrodoc-review-world-editing.md).
 - D19: nothing prevents `Near Plane` from exceeding `Far Plane`; the pilot then refuses the camera. See [the review](../audits/retrodoc-review-world-editing.md).
-- The scale read from a child component of a turned parent with a non-uniform scale is not exact; position and rotation compose like the drawing ([ADR-0432](../decisions/0432-world-pose-follows-the-matrices.md)).
+- A child component turned under a parent with a non-uniform scale can have its drawn axes sheared: the scale read gives the drawn length of each axis, not that shape; `Position` and `Orientation` compose like the matrices ([ADR-0432](../decisions/0432-world-pose-follows-the-matrices.md)).
 - The component list of the Add Component dialog is built when the dialog opens; the remote `component.types` keeps the list of its first call (X1 of [the review](../audits/retrodoc-review-world-editing.md)).
 - Not verified: no pointer was used in the editor. The panels, the toolbar and the results of edits were seen on captures taken through the remote control; the clicks, drags, keys, context menu, dialogs (`Add Component`, `Rename Entity`), drops from the Content Browser, the gizmo drag and the `Edit` menu come from the code. The `Play` and `Pause` buttons were not checked.
 

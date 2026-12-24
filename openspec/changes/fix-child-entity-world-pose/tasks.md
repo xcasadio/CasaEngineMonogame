@@ -145,6 +145,11 @@ Relecture indépendante du 2026-12-24 sur `17e67f4a8..d0ae9ae9d`, à corriger av
   - Banc, chaîne tournée en miroir à 2 / 3 / 5 niveaux : avant 48 à 65 / 75 à 101 / 138 à 177 ns, après 34 à 46 / 50 / 86 à 92 ns ; 0 octet.
   - Échelles au-delà d'environ 1,8e19 : limite écrite dans l'ADR-0432, chemin chaud inchangé. Gizmo : point ouvert.
   - Les deux solutions à 0 erreur ; mêmes dossiers qu'en 5.11 hors Graphics, 11469/11469 ; mêmes tests graphiques, 318/318 ; `openspec validate --all` 19/19 ; contrôle rapide de documentation en `--strict` sans violation. Suite complète non lancée.
+- [x] ✅ 5.13 Demande de l'auteur du 2026-12-24 : « corriges les carte de tuiles ». Commit : `fix(rendering): draw a mirrored and half turned tile map as its matrix says`.
+  - Le chemin des cartes alignées sur les axes, et le cadrage de `TileMapSurfaceComponent`, tirent la place et l'échelle de la matrice monde, et non plus de `Position` et de `Scale`. Tuiles visibles, lots statiques, tri dynamique et calque trié partent des mêmes valeurs. Collisions et boîte englobante lisaient déjà la matrice.
+  - Rouge avant : 4 cas sur 9, (-1, -1, 1) avec demi-tour autour de Z et (-1, 1, -1) avec demi-tour autour de Y, au dessin et en hors écran.
+  - Le point ouvert se trompait sur un cas : un seul miroir et un demi-tour laissent un axe négatif dans la matrice, donc le chemin général, déjà juste.
+  - Antérieur, non corrigé : sur le chemin aligné, le `zOffset` d'un calque n'est pas multiplié par l'échelle en Z, et une carte tournée en hors écran est cadrée avec `Scale` (la limite « axis-aligned only » reste).
 
 Demande de l'auteur du 2026-12-23. Règles communes :
 
@@ -183,10 +188,14 @@ Peut avancer à part, sans toucher au code :
 
 - L'écriture de `Position` est refusée sous un parent dont le déterminant est sous 1e-12 (échelle uniforme d'environ 0,0001). Non changé : la décision du 2026-12-24 ne porte que sur `Scale`.
 - Antérieur au chantier, non corrigé : `TransformGizmoComponent.GizmoScaleEvent` borne l'échelle à zéro, donc tirer un axe sous un miroir aplatit les axes lus négatifs ; l'annulation les rétablit.
-- Antérieur au chantier, non corrigé : le dessin d'une carte de tuiles alignée sur les axes prend le signe de `Scale` alors que sa matrice est positive (un miroir d'un seul axe et la carte tournée de 180°, ou (-1, -1, 1) et 180°) : la carte est alors retournée, comme avec l'ancien produit.
 - Antérieur au chantier, non corrigé : `PhysicsBaseComponent.AdvanceKinematic` ajoute la vitesse à la position locale du parent. Sous un parent tourné ou mis à l'échelle, le déplacement monde n'a ni la direction ni la longueur de la vitesse.
 
 - Contour de débogage des volumes d'un sprite, non corrigé : `SpriteRendererComponent.DrawCollisions` le trace le long des axes du monde. Pour un sprite tourné, par lui-même ou par un parent, il ne coïncide plus avec le corps. Ce code est à part de celui qui place les corps et sert aussi aux sprites animés ; le tourner demande de changer le tracé des contours, pas un changement local. Affichage seul, option désactivée par défaut.
+- Relecture de 5.13, défauts antérieurs non corrigés :
+  - Hors écran, une matrice sans rotation à axe négatif (miroir X sur le parent et demi-tour autour de Y) est cadrée avec `Scale` : les tuiles sont d'un côté de l'origine, le cadre de l'autre, la texture est vide (`TileMapSurfaceComponent.BuildRenderFrame`). Une carte tournée est cadrée de même : vide ou coupée.
+  - Un miroir porté par la carte elle-même, avec des tuiles à collision : `BepuShapeCache` refuse l'échelle locale négative (`ArgumentException` à la création des corps). Le miroir n'est utilisable avec des collisions que sur un parent.
+  - Sous un parent mis à l'échelle, le corps d'une tuile garde la taille de `LocalScale` (voulu, ADR-0432), alors que `rendering-2d-3d-spaces.md`, « Collisions », dit que le débogage physique suit le dessin, échelle comprise.
+  - Sur le chemin aligné, le `zOffset` d'un calque n'est pas multiplié par l'échelle en Z (comportement documenté ; le changer demande une décision de l'auteur).
 
 ## Workflow follow-up
 
