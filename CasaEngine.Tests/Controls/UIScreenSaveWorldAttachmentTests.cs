@@ -279,6 +279,22 @@ public sealed class UIScreenSaveWorldAttachmentTests : IDisposable
         Assert.Single(logger.Warnings, warning => warning.Contains(_assetPath) && warning.Contains("Change the screen and save it"));
     }
 
+    /// <summary>The loaded asset is the instance Play in the editor shows: it must not keep refusing a repaired screen.</summary>
+    [Fact]
+    public void ARepairedEnvelope_LeavesNoFormatErrorOnTheLoadedAsset()
+    {
+        Load();
+        AddOutsideAttachment("Badge");
+        var asset = LoadFromDisk();
+        Assert.NotEmpty(asset.WorldAttachmentFormatErrors);
+
+        _panel.CurrentDocument!.Root!.SetProperty("Width", "210");
+        Assert.True(_panel.TrySaveDocument(out string error), error);
+
+        Assert.Empty(asset.WorldAttachmentFormatErrors);
+        Assert.Single(asset.WorldAttachments);
+    }
+
     [Fact]
     public void AVersionThatNamesAnElementTwice_OnceAccepted_IsTakenAndWrittenBackOnce()
     {
@@ -440,11 +456,12 @@ public sealed class UIScreenSaveWorldAttachmentTests : IDisposable
         Assert.Equal(expected, asset.WorldAttachments.Select(attachment => (attachment.Element, attachment.Settings.Offset)));
     }
 
-    private void LoadFromDisk()
+    private UIScreenAsset LoadFromDisk()
     {
         var asset = ReadBack();
         asset.FileName = "Hud.uiscreen";
         _panel.LoadAsset(asset, _assetPath);
+        return asset;
     }
 
     // The logger list is global and has no removal: a test only reads the messages that name its own folder.

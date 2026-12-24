@@ -72,6 +72,9 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 - [x] ✅ 7.3 V3 : le message dit qu'il faut modifier l'écran puis l'enregistrer pour réécrire le fichier.
   - Résultat (2026-12-24) : l'ouverture ne marque pas l'écran modifié ; le message le dit. 1 test échouait avant la correction.
 
+- [x] ✅ 7.4 V4 : tests de l'avertissement à l'ouverture et de l'effacement des erreurs de format après la réparation.
+  - Résultat (2026-12-24) : l'avertissement est couvert par le test de 7.3 ; un test échoue quand on retire l'effacement des erreurs de l'asset chargé.
+
 ## Workflow follow-up
 
 - Recette de l'auteur : démo, aperçu et inspecteur. Recette du 2026-12-24 acceptée par le coordinateur sur captures, à revoir par l'auteur.
