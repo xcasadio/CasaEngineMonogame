@@ -163,7 +163,7 @@ Only `RPGDemo` is a game project, with its code project `CasaEngine.RPGDemo`. Al
 | `GameInstanceSample` | Two worlds under one game instance: a menu, options, a sky set on the views, a controller made by code, and a count that survives the world changes (ADR-0399). | Launcher, after building the solution for the DLL; `--world BlueWorld` starts in the second world. | none | [game-instance.md](game-instance.md) |
 | `SkinnedAnimationSample` | A rigged soldier with four clips, a `.skeletonAnim` document, and a cutscene with roles previewed in a demo world; meant for the editor. | Editor, `--open-asset` (see README). | yes | [skeletal-animation.md](skeletal-animation.md) |
 | `SourceEffectSample` | An effect kept as text source in the catalogue (`Effects/Ripple.fx`, asset type `fx`), compiled by the tooling into a cache file. | Editor. | yes | [project-effect-cache.md](project-effect-cache.md) |
-| `SplineEditingSample` | A closed `.spline` of eight points with a `width` channel, a `tunnel` range and two markers, placed by two entities of `SplineWorld.world`; the second one is moved, turned and scaled. A spline draws nothing in the game: the sample is meant for the editor. | Editor. | none | [splines.md](splines.md) |
+| `SplineEditingSample` | A closed `.spline` of eight points with a `width` channel, a `tunnel` range and two markers, placed by two entities of `SplineWorld.world`; the second one is moved, turned and scaled. A spline draws nothing in the game: the sample is meant for the editor. | Editor. | yes | [splines.md](splines.md), [viewport-component-handles.md](../editor/viewport-component-handles.md) |
 
 #### Video samples
 
