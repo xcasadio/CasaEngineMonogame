@@ -1,3 +1,4 @@
+using CasaEngine.Core.Time;
 using CasaEngine.Framework.Audio.Mixing;
 using CasaEngine.Framework.Cutscenes;
 using Xunit;
@@ -60,6 +61,19 @@ public sealed class HeldCutsceneSoundPauseTests
 
         fixture.Tick();
         Assert.True(fixture.Service.IsPlaying(FirstVoice));
+    }
+
+    [Fact]
+    public void ASoundStartedWhileTheTimeIsStopped_IsSilentFromItsStart_NotFromTheEndOfTheUpdate()
+    {
+        var fixture = new HeldSoundFixture();
+        fixture.Director.Play(Asset(Sound("charge"), Wait(100f)));
+
+        // The coroutines only: the audio thread may render a block before the end of the update of the world.
+        fixture.World.RuntimeSystems.Update(new FrameTime(0f, 0.25f, 0f, 0f, 0f, 1));
+
+        Assert.True(fixture.Service.IsAlive(FirstVoice));
+        Assert.False(fixture.Service.IsPlaying(FirstVoice));
     }
 
     [Fact]

@@ -31,6 +31,7 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 Verdict sur `f2976c5ed..285859ccd` : approuvé avec réserves, dont une bloquante, B1.
 
 - [x] ✅ 5.1 B1 : le fondu court n'avait aucun effet dans le jeu, car la voix était coupée avant que le mixeur ait rendu sa rampe. Le mixeur finit lui-même la voix avec sa rampe (design, décision 4). Validation : `AudioServiceStopFadeTests` sur le mixeur logiciel, à 30, 60 et 144 images par seconde, en échec avant la correction (saut de 0,5 pour un signal de 0,5) ; fondus de 0,1 et 1 s, son résident et flux, de la durée demandée à deux échantillons près ; mixeur plein, `StopAll`, voix en pause. Commit : `fix(audio): let a voice that fades to a stop end with its ramp`
+- [x] ✅ 5.2 Couvrir les deux mutations qui survivaient : un son lancé pendant que le temps est arrêté est muet dès son départ, et un son dont la lecture finit au moment où il part (un gestionnaire de `ActionStarted` l'arrête ou la remplace) est arrêté aussitôt. Validation : chaque mutation refaite fait échouer son test. Commit : `test(cutscenes): cover a held sound that starts stopped or too late`
 
 ## Workflow follow-up
 

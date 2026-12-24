@@ -66,6 +66,37 @@ public sealed class HeldCutsceneSoundTests
         Assert.Equal(1, fixture.Director.HeldSoundCount);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ANamedSoundWhosePlayEndsAsItStarts_IsStoppedAtOnce(bool isReplaced)
+    {
+        // A handler of ActionStarted ends the play: the action it was told about still runs, and starts its sound.
+        var fixture = new HeldSoundFixture();
+        fixture.Director.ActionStarted += (in CutsceneActionNotification notification) =>
+        {
+            if (notification.Action is not PlaySoundCutsceneActionData)
+            {
+                return;
+            }
+
+            if (isReplaced)
+            {
+                fixture.Director.Play(Asset(Wait(100f)));
+            }
+            else
+            {
+                fixture.Director.Stop();
+            }
+        };
+
+        fixture.Play(Sound("charge"), Wait(100f));
+
+        Assert.Equal(isReplaced ? CutsceneRuntimeState.Playing : CutsceneRuntimeState.Stopped, fixture.State);
+        Assert.Equal(1, fixture.Backend.PlayCount);
+        Assert.False(fixture.Service.IsAlive(FirstVoice));
+    }
+
     [Fact]
     public void ANamedSound_StopsWhenItsEntityLeavesTheWorld_AndThePlayGoesOn()
     {
