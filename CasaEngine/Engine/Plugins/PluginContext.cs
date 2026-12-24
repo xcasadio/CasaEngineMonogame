@@ -4,7 +4,7 @@ namespace CasaEngine.Engine.Plugins;
 
 /// <summary>
 /// What the engine gives the gameplay code when it initializes its plugin (ADR-0330): the arguments that followed the project
-/// file on the command line of the launcher, the folder of the project, and what the plugin entrusts to the engine (ADR-0393).
+/// file on the command line of the launcher, the folder of the project, and what the plugin entrusts to the engine (ADR-0406).
 /// </summary>
 public sealed class PluginContext
 {

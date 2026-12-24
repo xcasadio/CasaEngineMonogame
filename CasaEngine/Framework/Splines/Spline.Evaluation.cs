@@ -30,7 +30,7 @@ public sealed partial class Spline
                 return Vector3.Lerp(_points[start].Position, _points[end].Position, t);
 
             case SplineInterpolation.CatmullRom:
-                // Called as it is, never rewritten: a consumer relies on the very same bits (ADR-0391).
+                // Called as it is, never rewritten: a consumer relies on the very same bits (ADR-0404).
                 return Vector3.CatmullRom(
                     _points[previous].Position, _points[start].Position, _points[end].Position, _points[next].Position, t);
 

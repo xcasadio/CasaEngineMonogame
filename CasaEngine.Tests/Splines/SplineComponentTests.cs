@@ -16,7 +16,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 
 namespace CasaEngine.Tests.Splines;
 
-/// <summary><see cref="SplineComponent"/>: placement, shared asset, relayed changes and curve of an instance (ADR-0392).</summary>
+/// <summary><see cref="SplineComponent"/>: placement, shared asset, relayed changes and curve of an instance (ADR-0405).</summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class SplineComponentTests : IDisposable
 {

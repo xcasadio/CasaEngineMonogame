@@ -76,6 +76,7 @@ What the system depends on: MonoGame (`Game`, `GameComponent`, `GraphicsDeviceMa
 | `DefaultRuntimeViewBootstrapper`, `VirtualResolutionRuntime`, `WorldVirtualResolutionState`, `ActiveCameraSearch` | `Application/` | Builds the default view, applies the virtual resolution to views and cameras, composes the resolution in force, finds an active camera. |
 | `DisplaySettings`, `DisplaySettingsPersistence` | `Application/` | A validated value (width and height above zero) and its JSON file. |
 | `AssemblyManager`, `ScriptAssemblyHost`, `IPlugin` | `Engine/Plugins/` | Loads the gameplay DLL and starts its plugin; hosts an assembly in a collectible load context. |
+| `PluginManager`, `PluginLoadPlan`, `PluginAssemblyHost`, `PluginAssetRegistrations` | `Engine/Plugins/` | Reads the manifests of the project, orders them, loads their runtime modules in one load context, applies and withdraws what they register. |
 | `Logs`, `ILogger`, `FileLogger`, `DebugLogger`, `LogVerbosity` | `Core/Logging/` | The static journal. |
 | `PhysicsSystemComponent`, `PhysicsWorld`, `IPhysicsWorld`, `PhysicsDebugViewRendererComponent`, `PhysicsDebugDrawComponent` | `Application/Components/Physics/` | One physics context per world, stepped from the loop; debug lines. |
 | `AudioSystemComponent` | `Application/Components/AudioSystemComponent.cs` | Owns the audio backend lifetime and forwards `Update` to `AudioService`. |
@@ -89,6 +90,7 @@ What the system depends on: MonoGame (`Game`, `GameComponent`, `GraphicsDeviceMa
 - `LoadContent()` ends with `GameManager.EndLoadContent()`, which requests `FirstWorldLoaded`.
 - World requests: `GameManager.SetWorldToLoad(string)`, `SetWorldToLoad(World)`, `ResumeWorld`, `RestoreWorld`; also `RequestWorldFromCutscene` (the `ChangeWorld` cutscene action) and the `ChangeWorld` delegate of `CreateScreenActionContext`.
 - Plugin: `AssemblyManager.Load(fileName)`, called by `ProjectSettingsHelper.Load` when `GameplayDllName` is not blank, and by `EditorScriptReloadCoordinator` on a rebuild.
+- Project plugins: when the project has an enabled entry in `Plugins`, `ProjectSettingsHelper.Load` calls `PluginManager.Load` instead, which also loads the DLL of `GameplayDllName`, last ([ADR-0406](../decisions/0406-project-plugins-share-one-load-context.md)).
 
 ## Lifecycles
 
@@ -294,6 +296,7 @@ The catalog (`AssetInfos.json`) is loaded by `ProjectSettingsHelper.Load`. World
 - **`IRuntimeViewBootstrapper`**: the interface is public, but `CasaEngineGame.RuntimeViewBootstrapper` is a get-only property assigned `DefaultRuntimeViewBootstrapper.Instance` in the constructor, and the code has no setter or constructor parameter for another one. The interface is therefore not an extension point today (a fact seen in the code, not a review finding).
 - **`AssemblyManager.AssemblyLoader`**: a `Func<string, Assembly>`; the editor replaces it.
 - **`IPlugin`**: one class of the gameplay DLL; the first one found is used.
+- **`.casaplugin`**: a plugin listed by the project, with `IPluginWithContext`, `IPluginWithShutdown` and `IPluginAssetRegistry` ([project-plugins.md](../engine/project-plugins.md)).
 - **`ILogger`** and `Logs.AddLogger`.
 - **Game components**: add one to `Game.Components` and give it an `UpdateOrder` or `DrawOrder` from the enums; a new enum value goes at the end to keep existing values stable. A component that implements `IGameComponentResizable` receives `OnScreenResized`.
 - **Window-level UI**: `SetWindowUI`, `ClearWindowUI`.

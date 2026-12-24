@@ -18,7 +18,7 @@ internal sealed class EditorHistoryAdapter : IEditorHistory
 
     public bool IsSuspended => _history.IsSuspended;
 
-    public void Execute(IEditorCommand command) => _history.Execute(_context, command);
+    public void Execute(IEditorCommand command) => _history.Execute(_context, new GuardedPluginCommand(command));
 
     public void BeginGesture(string description) => _history.BeginGesture(description);
 

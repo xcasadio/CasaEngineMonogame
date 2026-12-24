@@ -678,15 +678,12 @@ public class CasaEngineGame : Game, IObservableUpdate
             SpriteRendererComponent,
             ParticleRendererComponent,
             Line3dRendererComponent,
-            // After the tone curve and before the interface (ADR-0261): the flares are drawn before Renderer2DComponent.
+            // After the tone curve and before the interface (ADR-0261).
             LensFlareRendererComponent,
-            Renderer2DComponent,
+            // Renderer2DComponent is not a renderer of the view: it is a screen-space layer of every view, registered below and
+            // drawn at its order by the composition of the view (ADR-0391).
         }, SpriteBatch!);
-        _renderPipeline.BeforeViewRender = view =>
-        {
-            PhysicsDebugViewRendererComponent.RenderForView(view);
-            LensFlareRendererComponent.BeginView(view);
-        };
+        _renderPipeline.BeforeViewRender = PrepareViewForRendering;
         _renderPipeline.Retention = FrozenFrameComponent.Retention;
         _renderPipeline.ScreenFeedback = ScreenFeedbackComponent.Pass;
 
@@ -1095,6 +1092,16 @@ public class CasaEngineGame : Game, IObservableUpdate
         }
     }
 
+    // ADR-0394: the camera occluders of each drawn world advance once per draw of the game, by its unscaled frame time,
+    // before any view is drawn.
+    private void BeginCameraOcclusionFrame(float elapsedSeconds)
+    {
+        for (int index = 0; index < _renderScopeWorlds.Count; index++)
+        {
+            _renderScopeWorlds[index].RuntimeSystems.CameraOccluders.BeginFrame(elapsedSeconds);
+        }
+    }
+
     private void CloseRenderScopes()
     {
         for (int index = 0; index < _renderScopeWorlds.Count; index++)
@@ -1103,6 +1110,19 @@ public class CasaEngineGame : Game, IObservableUpdate
         }
 
         _renderScopeWorlds.Clear();
+    }
+
+    /// <summary>
+    /// Runs for each view just before the render pipeline draws it (<see cref="RenderPipeline.BeforeViewRender"/>): the physics
+    /// debug lines and the lens flares of the view, the screen-space 2D layer registered on the view at its order, and the
+    /// screen effect overlay told that the view is drawn (ADR-0391).
+    /// </summary>
+    internal void PrepareViewForRendering(RenderView view)
+    {
+        PhysicsDebugViewRendererComponent.RenderForView(view);
+        LensFlareRendererComponent.BeginView(view);
+        Renderer2DComponent.RegisterOn(view);
+        ScreenEffectComponent.BeginView(view);
     }
 
     protected override void Draw(GameTime gameTime)
@@ -1115,6 +1135,7 @@ public class CasaEngineGame : Game, IObservableUpdate
             // attached to the render interpolation clocks of the drawn worlds. The scopes are open before the render frames
             // are built, so the cameras follow too.
             OpenRenderScopes();
+            BeginCameraOcclusionFrame((float)gameTime.ElapsedGameTime.TotalSeconds);
             if (_renderPipeline != null)
             {
                 // ---- Multi-view pipeline path ----
@@ -1289,7 +1310,7 @@ public class CasaEngineGame : Game, IObservableUpdate
 
     /// <summary>
     /// Clears the current world when the game closes (ADR-0253), once and before anything it uses is released, then ends the
-    /// game instance.
+    /// game instance and stops the plugins of the project (ADR-0406).
     /// MonoGame 3.8.5.1 closes in this order: <c>OnExiting</c> (which a handler can cancel), <c>UnloadContent</c>, then, when
     /// the caller disposes the game, <see cref="Dispose(bool)"/> - game components (audio, physics, renderers), the content
     /// manager, the graphics device. This runs after the exit is confirmed and before any of that, so <c>OnEndPlay</c> and
@@ -1300,7 +1321,21 @@ public class CasaEngineGame : Game, IObservableUpdate
     protected override void UnloadContent()
     {
         EndGame();
+        StopPlugins();
         base.UnloadContent();
+    }
+
+    // After the world and the game instance, whose code may be of a plugin, and before the content: the reverse of the start.
+    private static void StopPlugins()
+    {
+        try
+        {
+            GameSettings.PluginManager.StopForExit();
+        }
+        catch (Exception exception)
+        {
+            Logs.WriteException(exception);
+        }
     }
 
     /// <summary>Releases what the render pipeline generated (image-based-lighting textures, BRDF table) before the device goes away.</summary>

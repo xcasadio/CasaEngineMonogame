@@ -6,7 +6,7 @@ using System.Text.Json.Serialization.Metadata;
 namespace CasaEngine.Framework.Assets.Data;
 
 /// <summary>
-/// Lets go of the types of withdrawn typed data schemas when the editor unloads the assembly that declares them (ADR-0393).
+/// Lets go of the types of withdrawn typed data schemas when the editor unloads the assembly that declares them (ADR-0406).
 /// <para/>
 /// Even with its own options per schema, System.Text.Json keeps the property accessors of a type for about one second, and drops
 /// them only at a later use of the serializer. This was measured on .NET 9.0.23; it is not documented. If it changes, the unload

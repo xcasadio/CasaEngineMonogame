@@ -210,34 +210,134 @@ Fichiers partagés : `tasks.md` (chaque tâche ne modifie que ses lignes). Chaqu
   - Validation : même angle à 1 s avec des pas de 1/30 et de 1/60 ; aucun message sur le module éditeur absent ; lancement par le launcher, avec et sans `Binaries/Editor` ; build jeu.
   - Commit : `feat(samples): add the plugin sample project`
   > Validation (2026-12-23) : builds jeu, éditeur et tests, 0 erreur ; `CasaEngine.Tests.Plugins` 149/149, dont le même angle à 1 s avec des pas de 1/30 et 1/60 et aucun message d'avertissement ou d'erreur sans `Binaries/Editor` ni `Source`. Launcher : projet complet et copie livrée lancés sans avertissement ; deux captures de la copie livrée à 0,7 s d'écart montrent les deux boîtes à des angles différents ; empreintes des réglages du joueur inchangées. Écarts : le modèle, le matériau et la texture de la boîte sont copiés de `GameInstanceSample` (le plan ne les listait pas) ; `SpinnerComponent` implémente `IEntityPolicyDefaultsProvider`, car une entité dont la racine est un modèle statique n'est sinon jamais mise à jour (vu au launcher, boîtes immobiles). Le projet complet a été lancé avant cette correction, la copie livrée après ; le test sans fenêtre vérifie la politique de mise à jour résolue puis le composant, pas la boucle du monde, qui demande un jeu.
-- [ ] ⏳ 5.3 Dérouler le sample dans l'éditeur et corriger le sample seulement : inspecteur, annulation, panneau, commande, modification du code, `Build Scripts`, Play, erreur volontaire d'initialisation.
+- [x] ✅ 5.3 Dérouler le sample dans l'éditeur et corriger le sample seulement : inspecteur, annulation, panneau, commande, modification du code, `Build Scripts`, Play, erreur volontaire d'initialisation.
   - Dépend de : 4.3, 5.2.
   - Fichiers : `Projects/PluginSample/**`.
   - Validation : résultat de chaque geste écrit ici ; capture gardée pour 6.2. Un défaut du moteur : ⚠️, tâche dédiée.
   - Commit : `test(samples): verify the plugin sample in the editor`
+  > Validation (2026-12-23), sur une copie du sample dans l'éditeur, gestes envoyés par la commande distante et par un plugin d'essai (aucun clic à la souris) : `Build Scripts` ; détails du composant et panneau `Spinners` ; `Tools > Spinner > Reverse All Spinners` puis son annulation (45/-180, -45/180, 45/-180) ; modification des deux modules puis `Build Scripts` (nouveau libellé affiché) ; modification puis Play (seule la nouvelle version écrit au journal, aucune mise à jour de l'ancienne) ; exception volontaire dans `Activate` (journal, projet ouvert, panneau à sa place) puis réparation ; enregistrement. Deux défauts du sample corrigés : l'éditeur met à jour les composants du monde édité, donc `SpinnerComponent` tournait et sa rotation était enregistrée (il lit maintenant `UpdateGameplayScripts`, rotation enregistrée identité) ; le panneau montrait 0 spinner après un rechargement (il relit le monde deux fois par seconde). Mémoire ajoutée par rechargement, mesurée une fois : 8,5 Mo d'objets managés atteignables et 17,6 Mo de mémoire privée (10 rechargements ; témoin de 10 Play sans rechargement : 0,9 et 1,4 Mo). Réglages du joueur inchangés (SHA-1).
 
 ## 6. Documents
 
-- [ ] ⏳ 6.1 Écrire ADR-0393 (plugins de projet : format, contexte unique, ordre, erreurs, livraison) et ADR-0394 (contrat d'éditeur séparé, registres, retrait par l'hôte), avec l'index.
+- [x] ✅ 6.1 Écrire ADR-0406 (plugins de projet : format, contexte unique, ordre, erreurs, livraison) et ADR-0407 (contrat d'éditeur séparé, registres, retrait par l'hôte), avec l'index.
   - Dépend de : approbation de ce changement.
-  - Fichiers : `docs/decisions/0393-*.md`, `docs/decisions/0394-*.md`, `docs/decisions/README.md`.
+  - Fichiers : `docs/decisions/0406-*.md`, `docs/decisions/0407-*.md`, `docs/decisions/README.md`.
   - Validation : `bash Tools/check-docs.sh --strict`.
   - Commit : `docs(adr): record project plugins and the editor extension contract`
-- [ ] ⏳ 6.2 Écrire `docs/engine/project-plugins.md` et `docs/editor/editor-plugins.md`, et mettre à jour les documents d'`application-and-game-loop`, de `scripting-and-coroutines` (éditeur et architecture) et d'`editor-shell`, ainsi que « Typed data » dans `docs/engine/asset-handles-and-bitmap-fonts.md` (plugin, hôte direct avec `HostAssetRegistry`, un seul des deux chemins), avec les limites connues et la règle d'exclusion.
+  > Validation (2026-12-23) : liens relatifs et lignes d'index des deux ADR vérifiés par un script ; `Tools/check-docs.sh --strict`, très lent sur la machine partagée, est lancé une fois sur l'état final (6.4). La limite de mémoire est notée avec sa mesure et comme temporaire : la correction est faite séparément dans MGUI.
+- [x] ✅ 6.2 Écrire `docs/engine/project-plugins.md` et `docs/editor/editor-plugins.md`, et mettre à jour les documents d'`application-and-game-loop`, de `scripting-and-coroutines` (éditeur et architecture) et d'`editor-shell`, ainsi que « Typed data » dans `docs/engine/asset-handles-and-bitmap-fonts.md` (plugin, hôte direct avec `HostAssetRegistry`, un seul des deux chemins), avec les limites connues et la règle d'exclusion.
   - Dépend de : 5.3, 2.5, 4.4.
   - Fichiers : ces documents, leurs `README.md`, `docs/images/editor/`, `docs/documentation-coverage.md`.
   - Validation : chaque extrait vient du sample ; `bash Tools/check-docs.sh --strict` ; relecture indépendante (skill `documentation-review`).
   - Commit : `docs(plugins): document project and editor plugins`
-- [ ] ⏳ 6.3 Écrire `docs/tutorials/project-plugin.md` : créer un plugin à deux parties, le compiler, le recharger, le livrer.
+  > Validation (2026-12-23) : extraits pris dans le sample ; liens, ancres et index vérifiés par un script ; image prise dans l'éditeur. `Tools/check-docs.sh --strict` est lancé sur l'état final (6.4). La relecture indépendante reste à faire : la ligne S36 de `documentation-coverage.md` est `incomplete`.
+- [x] ✅ 6.3 Écrire `docs/tutorials/project-plugin.md` : créer un plugin à deux parties, le compiler, le recharger, le livrer.
   - Dépend de : 6.2.
   - Fichiers : ce tutoriel, `docs/tutorials/README.md`, `docs/documentation-coverage.md`.
   - Validation : parcours suivi une fois depuis un projet neuf ; `bash Tools/check-docs.sh --strict`.
   - Commit : `docs(tutorials): add the project plugin tutorial`
+  > Validation (2026-12-23) : tutoriel suivi une fois depuis une copie neuve d'`EmptyProject` (commande distante et plugin d'essai qui appuie sur `Build Scripts`, aucun clic à la souris), copie livrée lancée dans le launcher. Premier essai : le composant montait suivant Z, l'axe de la caméra par défaut, donc rien ne montait à l'écran ; il monte maintenant suivant Y, et le parcours a été refait. `Tools/check-docs.sh --strict` est lancé sur l'état final (6.4).
 - [ ] ⏳ 6.4 Validation finale : builds des deux solutions, suite de tests par groupes sous le chien de garde, `openspec validate --all`, relecture indépendante du code.
   - Dépend de : toutes les tâches.
   - Fichiers : `tasks.md` seulement ; un défaut trouvé donne une tâche ajoutée ici.
   - Validation : résultats écrits ici.
   - Commit : `chore(openspec): record the final validation of project plugins`
+
+## 7. Corrections de la relecture
+
+Relecture de `ac43ebc09` par le coordinateur : neuf constats, vérifiés dans le code avant correction. Chaque correction a un test qui échoue d'abord.
+
+- [x] ✅ 7.1 Garder le monde quand le nouveau code ne peut pas l'ouvrir, et refuser le rechargement quand la capture échoue ; comparer les modules à la copie chargée et refuser Play tant qu'un plugin ne tourne pas (constats 1 à 3).
+  - Fichiers : `CasaEngine.Editor/GameEditor.Plugins.cs`, `CasaEngine.Editor/GameEditor.cs`, `CasaEngine.Editor/Extensibility/ReloadedWorldKeeper.cs`, `CasaEngine.EditorServices/Plugins/`, `CasaEngine/Engine/Plugins/PluginManager.cs`, tests, `design.md`, spec.
+  - Validation : tests ciblés.
+  - Commit : `fix(plugins): keep the world and the plugins when a reload fails`
+  > Validation (2026-12-23) : les deux tests du coordinateur échouaient avant la correction ; `CasaEngine.Tests.Plugins` 155/155 ; builds de l'éditeur et des tests sans erreur. Dans l'éditeur, sur le projet du tutoriel : entité ajoutée sans enregistrer, constructeur du composant qui lève une exception, `Build Scripts` (monde vide et message), Play refusé, enregistrement (le fichier contient l'entité), réparation, `Build Scripts` (les deux entités sont revenues). Réglages du joueur inchangés (SHA-1).
+- [x] ✅ 7.2 Renuméroter les ADR de la branche (0391 à 0394 deviennent 0404 à 0407), numéros approuvés par le coordinateur, puis fusionner `origin/main` et `chantier/add-viewport-component-handles`.
+  - Fichiers : `docs/decisions/`, tous les fichiers qui citent ces numéros.
+  - Validation : tests ciblés.
+  - Commit : `docs(adr): renumber the decisions of the branch`
+  > Validation (2026-12-24) : ADR renumérotées 0404 à 0407 (`8c0a8a2a0`), les lignes d'`origin/main` qui citent 0391 à 0394 sont inchangées (comparaison ligne à ligne). Fusions `d7a9462d1` (b7a0111cb) et `09cf99b41` (origin/main b59012862). Builds jeu, éditeur et tests : 0 erreur. Tests ciblés : 1539/1540, le seul échec était le compte des commandes distantes (62 avec `camera_track.upgrade` de main), corrigé ici ; `EditorRemoteHandleCommandsTests` passe.
+- [x] ✅ 7.3 Contrôler tous les appels vers le code d'un plugin : sélection, accesseurs de propriétés, annulation, panneaux (constat 5).
+  - Fichiers : `CasaEngine.Editor/Extensibility/`, tests.
+  - Validation : tests ciblés.
+  - Commit : `fix(editor): guard every call into plugin code`
+  > Validation (2026-12-24) : gestionnaires de sélection, accesseurs, annuler et rétablir, contenu des panneaux, des documents et des détails passent par des gardes ; une panne répétée n'est écrite qu'une ou deux fois, jamais à chaque image. Les tests neufs échouaient avant la correction (2026-12-24, exécution rouge : 9 échecs attendus), dont les 6 de `PluginCallGuardTests`. Après : tests `CasaEngine.Tests.Plugins`, cycle de vie, détails et poignées 516/516 ; jeu, éditeur et tests compilent sans erreur. Les corrections 7.3 à 7.7 ont été compilées et testées ensemble.
+- [x] ✅ 7.4 Résoudre les composants de la même façon dans le jeu et dans l'éditeur, même quand un type ne se charge pas (constat 6).
+  - Fichiers : `CasaEngine/`, tests.
+  - Validation : tests ciblés.
+  - Commit : `fix(plugins): look components up the same way in the game and the editor`
+  > Validation (2026-12-24) : le jeu parcourait aussi les dépendances privées, l'éditeur non ; les deux ne voient plus que les modules enregistrés, et un type qui ne se charge pas est ignoré. `PluginComponentLookupTests` : le cas du jeu échouait avant, les 2 passent. Après : tests `CasaEngine.Tests.Plugins`, cycle de vie, détails et poignées 516/516 ; jeu, éditeur et tests compilent sans erreur.
+- [x] ✅ 7.5 Arrêter les plugins une fois à la sortie du jeu, avant la libération du contenu (constat 7).
+  - Fichiers : `CasaEngine/`, tests.
+  - Validation : tests ciblés.
+  - Commit : `fix(plugins): stop the plugins when the game exits`
+  > Validation (2026-12-24) : les plugins s'arrêtent une fois, après l'instance de jeu et avant le contenu ; une exception est écrite dans le journal. Sans l'appel ajouté, le test neuf échoue (les plugins ne reçoivent rien après `shutdown`). Après : tests `CasaEngine.Tests.Plugins`, cycle de vie, détails et poignées 516/516 ; jeu, éditeur et tests compilent sans erreur.
+- [x] ✅ 7.6 Supprimer les copies de chargement et les dossiers de compilation qui ne servent plus, jamais ceux d'un autre éditeur ouvert (constat 8).
+  - Fichiers : `CasaEngine.EditorServices/Plugins/`, tests.
+  - Validation : tests ciblés.
+  - Commit : `fix(editor): delete the unused plugin copies and build folders`
+  > Validation (2026-12-24) : un dossier par éditeur, marqué par un fichier gardé ouvert ; l'éditeur suivant supprime les dossiers dont le marqueur est libre, et ne touche ni un dossier sans marqueur ni celui d'un éditeur ouvert. La compilation précédente et une compilation ratée ne laissent plus de dossier (ce test échouait avant). Tests sur un dossier temporaire. Tests `CasaEngine.Tests.Plugins` et cycle de vie 193/193 ; jeu, éditeur et tests compilent sans erreur.
+- [x] ✅ 7.7 Créer le contenu des panneaux après la restauration du monde (constat 9).
+  - Fichiers : `CasaEngine.Editor/GameEditor*.cs`, tests.
+  - Validation : tests ciblés.
+  - Commit : `fix(editor): create the plugin panels once the world is open`
+  > Validation (2026-12-24) : le contenu des panneaux est créé quand le monde est ouvert, ou tout de suite si aucun monde ne doit s'ouvrir. Le test neuf porte sur `PluginPanelViews` (attente puis création unique) ; il utilise des méthodes nouvelles, son échec avant la correction n'a donc pas pu être observé. Tests `CasaEngine.Tests.Plugins` et cycle de vie 193/193 ; jeu, éditeur et tests compilent sans erreur.
+- [x] ✅ 7.8 Étendre `EditorPluginUnloadTests` : panneau dérivé d'un conteneur MGUI, propriété enum, asset de plugin modifié, enregistré et encore dans l'historique ; corriger la phrase de l'ADR sur ce qui tient l'ancien code (constat 4).
+  - Fichiers : tests, ADR des plugins.
+  - Validation : tests ciblés.
+  - Commit : `test(plugins): unload a plugin with a panel, an enum and an edited asset`
+  > Validation (2026-12-24) : panneau dérivé d'un conteneur, fenêtre ouverte puis fermée, énumération, asset modifié, propriétés lues par `GetEditableProperties`, code déchargé dans l'image qui le montrait ; ancien code libéré dans tous ces cas. Builds jeu, éditeur et tests : 0 erreur avec MGUI 83f8ea3d. Tests ciblés (Plugins, Scripting, EditorRemote, ReflectedPropertyDescriptor) : 817/817. MGUI pointé sur 83f8ea3d. Reste la phrase de l'ADR, corrigée avec 7.11.
+  > L'ADR est corrigé avec 7.11 (2026-12-24).
+- [x] ✅ 7.9 Ne pas fermer l'éditeur quand le code du projet ne peut pas ouvrir un monde, depuis le Content Browser ou à l'ouverture du projet (seconde revue, point B).
+  - Fichiers : `CasaEngine.Editor/Extensibility/ReloadedWorldKeeper.cs`, `CasaEngine.Editor/GameEditor*.cs`, tests.
+  - Validation : tests ciblés ; parcours dans l'éditeur.
+  - Commit : `fix(editor): keep the editor open when a world cannot be opened`
+  > Validation (2026-12-24) : la garde retirée, les deux tests neufs échouent ; avec elle ils passent. Builds jeu, éditeur et tests : 0 erreur, sur l'état fusionné avec 336e25bd1. Tests ciblés (plugins, poignées, commandes distantes, détails, cycle de vie) : 1070/1071, l'échec étant une comparaison trop large d'un test neuf de 7.15, corrigée puis repassée. Dans l'éditeur, joué par l'agent avec les commandes distantes : premier monde impossible à ouvrir, puis second monde, l'éditeur reste ouvert sur un monde vide ; Play refusé ; fichiers inchangés après enregistrement ; entité non enregistrée revenue après réparation. Réglages du joueur inchangés (SHA-1).
+- [x] ✅ 7.10 Montrer un message quand la compilation des plugins ne peut pas être lancée (seconde revue, point C).
+  - Fichiers : `CasaEngine.EditorServices/Plugins/EditorPluginReloadCoordinator.cs`, tests.
+  - Validation : tests ciblés.
+  - Commit : `fix(plugins): report a build that cannot run`
+  > Validation (2026-12-24) : `IOException`, `UnauthorizedAccessException` et `InvalidOperationException` levées avant l'échange des plugins deviennent un message, et rien n'est libéré : le monde et ses modifications restent en place. Test neuf au niveau du coordinateur du rechargement, trois cas (échec avant la correction non observé). Tests `CasaEngine.Tests.Plugins` et cycle de vie 193/193 ; jeu, éditeur et tests compilent sans erreur.
+- [ ] 🧪 7.11 Cinq rechargements de suite dans l'éditeur, avec le panneau, l'inspecteur et le composant en service ; un de plus après un clic sur la liste d'une énumération du plugin. Relever la mémoire et si l'ancien code est libéré.
+  - Dépendances : 7.8 ; la version finale de MGUI, donnée par le coordinateur.
+  - Validation : parcours dans l'éditeur.
+  - Commit : `docs(openspec): record the reload trial of project plugins`
+  > Validation (2026-12-24), jouée par l'agent avec les commandes distantes, pas une approbation de l'auteur : neuf rechargements de suite avec MGUI 83f8ea3d (panneau affiché ; composant sélectionné et modifié dans six ; énumération affichée dans un) : ancien code libéré à chaque fois, un seul panneau. Mémoire privée après chacun : 416, 417, 424, 434, 445, 454, 461, 476, 484 Mo ; mémoire de travail de 281 à 293 Mo. Hausse de la mémoire privée non expliquée. Avec le plugin d'essai et la liste de l'énumération : ouverte puis fermée pour la première fois, l'ancien code n'est PAS libéré (trois sessions sur trois) ; laissée ouverte, libéré ; ouverte puis fermée une seconde fois, libéré (une session). Cause non trouvée. Un dernier rechargement n'a pas été mesuré : le script d'essai a échoué sur une réponse de `logs.read`. L'éditeur a dû être arrêté de force à la fin de ces essais, le monde étant modifié ; cause non vérifiée. Réglages du joueur inchangés (SHA-1). Reste : essai par l'auteur.
+- [x] ✅ 7.12 Montrer le même message quand `dotnet` est introuvable (troisième revue, point 1).
+  - Fichiers : `CasaEngine.EditorServices/Plugins/EditorPluginReloadCoordinator.cs`, tests.
+  - Validation : tests ciblés.
+  - Commit : `fix(plugins): report a build when dotnet is not found`
+  > Validation (2026-12-24) : `Win32Exception` ajoutée au filtre. Sans le filtre, les quatre cas du test échouent (vu, y compris pour 7.10) ; avec lui ils passent. Builds jeu, éditeur et tests : 0 erreur, sur l'état fusionné avec 336e25bd1. Tests ciblés (plugins, poignées, commandes distantes, détails, cycle de vie) : 1070/1071, l'échec étant une comparaison trop large d'un test neuf de 7.15, corrigée puis repassée.
+- [x] ✅ 7.13 Refuser une modification quand la valeur actuelle ne peut pas être lue (troisième revue, point 2).
+  - Fichiers : `CasaEngine.Editor/Extensibility/PluginComponentEditor.cs`, tests.
+  - Validation : tests ciblés.
+  - Commit : `fix(editor): refuse an edit whose current value cannot be read`
+  > Validation (2026-12-24) : l'accesseur tolérant ne sert plus qu'à l'affichage. Le test neuf échouait avant. Builds jeu, éditeur et tests : 0 erreur, sur l'état fusionné avec 336e25bd1. Tests ciblés (plugins, poignées, commandes distantes, détails, cycle de vie) : 1070/1071, l'échec étant une comparaison trop large d'un test neuf de 7.15, corrigée puis repassée.
+- [x] ✅ 7.14 Supprimer aussi un dossier qui contient un lien, sans toucher à sa cible ; accepter un chemin de projet relatif (troisième revue, cas non testés).
+  - Fichiers : `CasaEngine.EditorServices/Plugins/EditorScratchFolder.cs`, tests.
+  - Validation : tests ciblés.
+  - Commit : `fix(editor): delete an unused plugin folder that holds a link`
+  > Validation (2026-12-24) : les deux tests neufs échouaient avant. La suppression récursive de .NET s'arrêtait sur un lien : le dossier restait, sa cible n'est pas touchée. Builds jeu, éditeur et tests : 0 erreur, sur l'état fusionné avec 336e25bd1. Tests ciblés (plugins, poignées, commandes distantes, détails, cycle de vie) : 1070/1071, l'échec étant une comparaison trop large d'un test neuf de 7.15, corrigée puis repassée.
+- [x] ✅ 7.15 Ne plus garder l'ancien code quand une commande distante lit les propriétés d'un composant de plugin (trouvé par 7.11).
+  - Fichiers : `CasaEngine.Editor/Runtime/`, tests.
+  - Validation : tests ciblés ; image mémoire.
+  - Commit : `fix(editor): list the properties of a plugin component without holding its code`
+  > Validation (2026-12-24) : dans l'image mémoire de l'éditeur, une table statique de `TypeDescriptor` tenait `Spinner.SpinnerComponent`. `EditorPropertyRules.GetEditableProperties` l'y mettait, appelé seulement par les commandes distantes (`entity.get`, `property.set`, `entity_asset.*`). Les types déchargeables sont maintenant lus par réflexion. Le test neuf d'`EditorPluginUnloadTests` échouait avant et passe ; pour tous les composants du moteur, les deux lectures donnent les mêmes propriétés.
+- [x] ✅ 7.16 Vérifier quelques images après le rechargement si l'ancien code est libéré (trouvé par 7.11).
+  - Fichiers : `CasaEngine/Engine/Plugins/`, `EditorPluginReloadCoordinator.cs`, `GameEditor.cs`.
+  - Validation : tests ciblés ; rechargements dans l'éditeur.
+  - Commit : `fix(plugins): check the release of the old code after the next frames`
+  > Validation (2026-12-24) : image mémoire prise au moment de l'avertissement : `MGDesktop.PaintUpdateRegistry` garde ce qui a été dessiné à la dernière image et n'est vidé qu'à la suivante, alors que le rechargement attend la libération dans une seule image. L'éditeur regarde donc une fois de plus trois images plus tard, et n'avertit qu'à ce moment. Le cas est dans `EditorPluginUnloadTests` (7.8), avec une méthode neuve : pas d'échec observé avant la correction dans un test, mais observé dans l'éditeur. Builds jeu, éditeur et tests : 0 erreur avec MGUI 83f8ea3d. Tests ciblés (Plugins, Scripting, EditorRemote, ReflectedPropertyDescriptor) : 817/817.
+- [x] ✅ 7.17 Lire les attributs d'une propriété masquée et ceux de son type, comme `TypeDescriptor` (quatrième revue, point 1).
+  - Fichiers : `CasaEngine.Editor/Runtime/ReflectedPropertyDescriptor.cs`, tests.
+  - Validation : tests ciblés.
+  - Commit : `fix(editor): keep the attributes of a hidden plugin property`
+  > Validation (2026-12-24) : quatre des cinq cas neufs échouaient avant la correction, tous passent après. La comparaison avec `TypeDescriptor` porte aussi sur l'ordre. Builds jeu, éditeur et tests : 0 erreur avec MGUI 83f8ea3d. Tests ciblés (Plugins, Scripting, EditorRemote, ReflectedPropertyDescriptor) : 817/817.
+- [x] ✅ 7.18 Écrire les messages d'un monde impossible à ouvrir pour les deux causes, le code et le fichier du monde (quatrième revue, point 2).
+  - Fichiers : `CasaEngine.Editor/GameEditor.Plugins.cs`.
+  - Validation : build.
+  - Commit : `fix(editor): name both causes when a world cannot be opened`
+  > Validation (2026-12-24) : textes seulement, aucun test ne les lit ; nouveaux textes non revus à l'écran. Builds jeu, éditeur et tests : 0 erreur avec MGUI 83f8ea3d. Tests ciblés (Plugins, Scripting, EditorRemote, ReflectedPropertyDescriptor) : 817/817.
 
 ## Points ouverts
 

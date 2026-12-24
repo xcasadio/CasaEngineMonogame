@@ -68,7 +68,7 @@ public class AssemblyManager
 
     /// <summary>
     /// Stops the plugin of the gameplay assembly: <see cref="IPluginWithShutdown.Shutdown"/> when it implements it, then its
-    /// <see cref="PluginContext.Registrations"/> in reverse order (ADR-0393). The assembly itself stays registered.
+    /// <see cref="PluginContext.Registrations"/> in reverse order (ADR-0406). The assembly itself stays registered.
     /// </summary>
     public void ReleaseRegistrations()
     {

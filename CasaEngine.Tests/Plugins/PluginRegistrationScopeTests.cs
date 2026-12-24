@@ -7,7 +7,7 @@ using Xunit;
 namespace CasaEngine.Tests.Plugins;
 
 /// <summary>
-/// What a plugin entrusts to the engine is undone when it stops (ADR-0393): in reverse order, once, whatever fails, with
+/// What a plugin entrusts to the engine is undone when it stops (ADR-0406): in reverse order, once, whatever fails, with
 /// <see cref="IPluginWithShutdown.Shutdown"/> first; the assembly manager undoes the scope of the previous gameplay assembly
 /// before it loads another one.
 /// </summary>

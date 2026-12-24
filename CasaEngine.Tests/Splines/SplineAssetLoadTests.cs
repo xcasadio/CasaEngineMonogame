@@ -8,7 +8,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Splines;
 
-/// <summary>Reading of the <c>.spline</c> format (ADR-0391).</summary>
+/// <summary>Reading of the <c>.spline</c> format (ADR-0404).</summary>
 public class SplineAssetLoadTests
 {
     // The example of docs/engine/splines.md.

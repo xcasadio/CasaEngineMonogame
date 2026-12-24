@@ -4,7 +4,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Splines;
 
-/// <summary>Points, revision, notification, edit session, copy and comparison of a <see cref="Spline"/> (ADR-0391, ADR-0392).</summary>
+/// <summary>Points, revision, notification, edit session, copy and comparison of a <see cref="Spline"/> (ADR-0404, ADR-0405).</summary>
 public class SplineEditingTests
 {
     private static Spline CreateSpline(int pointCount, bool closed = false)

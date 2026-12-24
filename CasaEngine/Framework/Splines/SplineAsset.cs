@@ -8,7 +8,7 @@ using Vector3 = Microsoft.Xna.Framework.Vector3;
 namespace CasaEngine.Framework.Splines;
 
 /// <summary>
-/// A <see cref="Splines.Spline"/> saved in a <c>.spline</c> JSON file (ADR-0391). Every holder of the asset shares the same
+/// A <see cref="Splines.Spline"/> saved in a <c>.spline</c> JSON file (ADR-0404). Every holder of the asset shares the same
 /// curve: a game that changes its curve works on a <see cref="Splines.Spline.Clone"/>. An invalid file throws an
 /// <see cref="InvalidDataException"/> that names the file, the element and the field. Unknown keys are ignored. Writing belongs
 /// to the editor services.

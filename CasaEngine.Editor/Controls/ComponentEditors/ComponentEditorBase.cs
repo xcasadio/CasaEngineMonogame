@@ -56,6 +56,9 @@ public abstract class ComponentEditorBase
 
     protected abstract void BuildInspector(InspectorBuilder builder);
 
+    /// <summary>The command to record for a property written through delegates.</summary>
+    protected virtual IEditorCommand PrepareCommand(IEditorCommand command) => command;
+
     /// <summary>Called after a property written by a generic section is applied, undone or redone.</summary>
     protected virtual void OnPropertyApplied(string propertyName)
     {
@@ -237,6 +240,6 @@ public abstract class ComponentEditorBase
     {
         EditorHistoryService.Current.Execute(
             EffectiveHistoryContext,
-            new EditorDelegateCommand(description, execute, undo));
+            PrepareCommand(new EditorDelegateCommand(description, execute, undo)));
     }
 }

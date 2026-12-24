@@ -1,7 +1,7 @@
 # Render interpolation (ADR-0350)
 
 > **Status:** Partial
-> **Verified against:** `1a7eb76cf`
+> **Verified against:** `1a7eb76cf`; the position a drawn camera track is read at (ADR-0393) against `5a4351c74`
 > **Verification:** manual check missing
 > **Summary:** `RenderInterpolationClock` draws entities between their two last steps. The render scope exposes drawn joints, supports draw-only skinned child placement and can sample a camera track at the presented time.
 > **Code:** `CasaEngine/Framework/Scene/Interpolation/RenderInterpolationClock.cs`, `CasaEngine/Core/Math/LocalTransform.cs` (`LocalTransformRenderState`), `CasaEngine/Core/Math/IRenderScope.cs`, `CasaEngine/Core/Math/TransformWriteGuard.cs`, `SceneComponent.AttachRenderInterpolation`, `WorldRuntimeSystems` (clocks of a world), `CasaEngineGame.Draw` (scope)
@@ -47,7 +47,8 @@ world.RuntimeSystems.ReleaseRenderInterpolationClock(clock);
 
 - Attach the **root** scene component of an entity: children components and child entities follow through their parent.
 - Attaching starts without interpolation. `ResetInterpolation()` draws the current state until the next step: call it
-  after a teleport.
+  after a teleport. On a camera, or on the root of an entity that carries cameras (in its component list or as scene children,
+  not in child entities), it is also a cut of those cameras, with or without a clock: the scenery that gives way to them takes its final visibility at once ([camera-occluders.md](camera-occluders.md), ADR-0394 D11).
 - A component that leaves its world (`Detach`) leaves the clock. A re-parented entity leaves and enters its world again
   (ADR-0248), so its root must be attached again; so must an entity whose delete is undone. A component attached to a clock cannot be attached to
   another one.
@@ -137,7 +138,10 @@ skeleton; the binding does not follow a joint name or serialize with the scene.
 
 Set `PerspectiveCameraComponent.SampleCameraTrackAtRenderTime = true` on a camera whose root is attached to the clock.
 Commit after the track has posed the logic camera. In the render scope, the camera samples the track at the fractional
-position between the committed positions instead of blending the two resulting camera poses. The existing camera getters
+position between the committed positions instead of blending the two resulting camera poses. The position is a time in
+seconds for a track on its own time and a step for a track driven by a director, and the track is sampled by the rule
+of that mode, so the drawing at the end of an interval equals the logic pose
+([ADR-0393](../decisions/0393-camera-track-keys-are-seconds.md)). The existing camera getters
 give the same pose and optics to a draw-time caller as to the view. See
 [camera behaviour components](camera-behaviour-components.md#render-time-track-sampling-adr-0369) for the limits.
 For a standalone track that advances once before several commits, align its play to the clock so each commit captures

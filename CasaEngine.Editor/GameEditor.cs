@@ -756,6 +756,7 @@ public partial class GameEditor : Game, IObservableUpdate
     private void OnProjectLoaded(object sender, EventArgs e)
     {
         _editorHistory.ClearAll();
+        _contentBrowserPanel?.ForgetHistoryState();
         _editorDirtyState.ClearAll();
         SynchronizeEditorRuntimeContext();
         LoadPlayOptions();
@@ -1260,6 +1261,12 @@ public partial class GameEditor : Game, IObservableUpdate
         ActivateDockPanel(EditorPanelIds.ContentBrowser);
         ShowPluginPanels();
         LoadInitialWorldIntoEditorRuntime();
+        if (_editorRuntime == null || string.IsNullOrWhiteSpace(GameSettings.ProjectSettings.FirstWorldLoaded))
+        {
+            // No world will load, so the plugin panels do not wait for one.
+            PluginPanelViews.Resume();
+        }
+
         UpdateWindowTitle();
         _remoteControl?.RefreshDiscovery();
     }
@@ -1439,11 +1446,13 @@ public partial class GameEditor : Game, IObservableUpdate
         if (!EditorScriptReloadCoordinator.IsRebuildConfigured
             || !EditorScriptReloadCoordinator.AreScriptsOutOfDate())
         {
-            return true;
+            return CanPlayWorld();
         }
 
         Logs.WriteInfo("Gameplay scripts changed: rebuilding before play...");
-        return RebuildScriptsNow();
+        return RebuildScriptsNow() && CanPlayWorld();
+
+        bool CanPlayWorld() => CanPlay(IsWorldWaiting ? ["The world could not be opened with the current code."] : []);
     }
 
     private bool RebuildScriptsNow()
@@ -1468,11 +1477,19 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             // Materialize the reloaded edit world right away so a play session that
             // starts in the same action snapshots a fully loaded world.
-            _editorRuntime?.GameManager.UpdateWorld(new GameTime());
+            if (_reloadedWorld.TryRestore(OpenWorldNow, ShowEmptyWorld) is { } worldError)
+            {
+                ShowReloadedWorldError(worldError);
+            }
 
             // The Script list and its warning depend on the registered script assemblies.
             _entityDetailsPanel?.RefreshScriptRow();
             _entityAssetInspectorPanel?.RefreshScriptRow();
+        }
+        else if (!IsWorldWaiting)
+        {
+            // The world was not replaced, or is about to load by itself.
+            _reloadedWorld.Forget();
         }
 
         return reloaded;
@@ -1481,7 +1498,14 @@ public partial class GameEditor : Game, IObservableUpdate
     private void PrepareWorldsForScriptReload()
     {
         var gameManager = _editorRuntime?.GameManager;
-        if (gameManager != null)
+        if (gameManager == null)
+        {
+            return;
+        }
+
+        // The empty world shown for one that did not open has nothing to keep.
+        _reloadedWorld.Capture(gameManager.CurrentWorld);
+        if (!IsWorldWaiting)
         {
             PrepareWorldsForScriptReload(gameManager, () => _editorHistory.Clear(
                 new EditorHistoryContext(EditorHistoryContextKind.World, EditorPanelIds.WorldViewport)));
@@ -1642,6 +1666,20 @@ public partial class GameEditor : Game, IObservableUpdate
         _pendingGameModeEdits.DiscardAll();
         _handleEditing.DiscardAssets();
         _editorRuntime.GameManager.SetWorldToLoad(firstWorld);
+        _firstWorldToOpen = firstWorld;
+    }
+
+    /// <summary>The frame that loads the first world of the project: code that cannot open it must not close the editor.</summary>
+    private void UpdateHostWithFirstWorld(GameTime gameTime)
+    {
+        var fileName = _firstWorldToOpen;
+        _firstWorldToOpen = null;
+        var worldError = _reloadedWorld.TryOpen(
+            fileName, _editorRuntime.GameManager.CurrentWorld, () => _editorRuntime.UpdateHost(gameTime), ShowEmptyWorld);
+        if (worldError != null)
+        {
+            ShowOpenedWorldError(fileName, worldError);
+        }
     }
 
     private void EnsureDockHostInitialized()
@@ -3334,7 +3372,15 @@ public partial class GameEditor : Game, IObservableUpdate
         // So are the shared assets edited through viewport handles.
         bool sharedAssetsSaved = _handleEditing.TrySaveAssets();
 
-        EditorProjectAuthoringService.SaveProject(_editorRuntime?.GameManager.CurrentWorld);
+        var currentWorld = _editorRuntime?.GameManager.CurrentWorld;
+        if (IsWorldWaiting)
+        {
+            // The world shown is an empty one: the content of the real one, if it was ever opened, is what must reach its file.
+            _reloadedWorld.Save(GameSettings.ProjectSettings.FirstWorldLoaded);
+            currentWorld = null;
+        }
+
+        EditorProjectAuthoringService.SaveProject(currentWorld);
         EditorAssetCatalogService.Save();
         if (gameModesSaved && sharedAssetsSaved)
         {
@@ -5947,6 +5993,7 @@ public partial class GameEditor : Game, IObservableUpdate
         }
 
         // Undo entries and the selection reference entities of the outgoing world.
+        bool wasDirty = _editorDirtyState.IsDirty(worldHistoryContext);
         _editorHistory.Clear(worldHistoryContext);
         _editorDirtyState.MarkSaved(worldHistoryContext);
         // Unsaved game mode edits are dropped with the world (a script reload keeps them: it does not come here).
@@ -5954,15 +6001,31 @@ public partial class GameEditor : Game, IObservableUpdate
         _handleEditing.DiscardAssets();
         _editorSelection.Clear();
 
-        currentWorld?.Clear();
-        gameManager.SetWorldToLoad(world);
-
         // Materialize the world right away so the World document binds to it rather than to the cleared one.
-        gameManager.UpdateWorld(new GameTime());
+        string worldError = _reloadedWorld.TryOpen(
+            assetInfo.FileName,
+            currentWorld,
+            () =>
+            {
+                currentWorld?.Clear();
+                OpenWorldNow(world);
+            },
+            ShowEmptyWorld);
 
         ActivateDockPanel(EditorPanelIds.WorldViewport);
         ActivateWorldDocument();
         RefreshWorldSelectionViews();
+        if (worldError != null)
+        {
+            if (wasDirty && _reloadedWorld.KeepsContent(gameManager.CurrentWorld))
+            {
+                _editorDirtyState.MarkUnsaved(worldHistoryContext);
+            }
+
+            ShowOpenedWorldError(assetInfo.FileName, worldError);
+            return false;
+        }
+
         Logs.WriteInfo($"World opened: {assetInfo.FileName}");
         return true;
     }
@@ -8538,6 +8601,8 @@ public partial class GameEditor : Game, IObservableUpdate
         _editorRuntime?.Preferences?.FlushIfDue();
         // ADR-0318: the same for the inspector settings, whether an entity panel is open or not.
         EntityDetailsPanel.SaveSharedInspectorSettingsWhenDue(System.Environment.TickCount64);
+        // ADR-0406: old plugin code can be collected only some frames after a reload; a count test when idle.
+        _pluginReload?.UpdateReleaseCheck();
 
         using (EditorPerformanceProbe.BeginPhase("Input.CaptureAndPreview"))
         {
@@ -8692,7 +8757,14 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             try
             {
-                _editorRuntime?.UpdateHost(gameTime);
+                if (_firstWorldToOpen != null && _editorRuntime != null)
+                {
+                    UpdateHostWithFirstWorld(gameTime);
+                }
+                else
+                {
+                    _editorRuntime?.UpdateHost(gameTime);
+                }
             }
             catch (Exception ex) when (_playModeService?.IsPlaySessionActive == true)
             {

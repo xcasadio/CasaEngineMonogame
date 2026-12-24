@@ -4,7 +4,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Splines;
 
-/// <summary>Channels, ranges and markers of a <see cref="Spline"/>, and how they follow its points (ADR-0391).</summary>
+/// <summary>Channels, ranges and markers of a <see cref="Spline"/>, and how they follow its points (ADR-0404).</summary>
 public class SplineDataTests
 {
     private static Spline CreateSpline(int pointCount, bool closed = false)

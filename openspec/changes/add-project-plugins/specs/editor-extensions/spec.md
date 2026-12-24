@@ -30,6 +30,11 @@ Source : `CasaEngine.Editor/Controls/ComponentEditors/ComponentEditorRegistry.cs
 - **WHEN** l'éditeur de composant d'un plugin lève une exception
 - **THEN** l'erreur est journalisée avec l'identifiant du plugin et l'inspecteur générique s'affiche
 
+#### Scenario: Valeur illisible
+
+- **WHEN** l'accesseur de lecture donné par un plugin lève une exception
+- **THEN** la dernière valeur reste affichée, l'erreur est journalisée une seule fois, et une modification de cette valeur est refusée
+
 #### Scenario: Deux plugins pour un type
 
 - **WHEN** un second plugin enregistre un éditeur pour un type déjà enregistré par un plugin
@@ -48,6 +53,11 @@ Un plugin SHALL pouvoir enregistrer des panneaux d'outil. Chacun SHALL être ouv
 
 - **WHEN** la disposition cite un panneau dont le plugin est désactivé
 - **THEN** l'éditeur affiche le contenu « panneau indisponible » et le reste de la disposition est chargé
+
+#### Scenario: Panneau qui échoue sans arrêt
+
+- **WHEN** le contenu d'un panneau lève une exception à deux mises à jour de suite, ou pendant son dessin
+- **THEN** il est remplacé par « panneau indisponible » et l'éditeur continue
 
 ### Requirement: Commandes de menu
 

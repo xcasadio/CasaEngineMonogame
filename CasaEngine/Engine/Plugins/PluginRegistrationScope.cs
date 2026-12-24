@@ -3,7 +3,7 @@ using CasaEngine.Core.Logging;
 namespace CasaEngine.Engine.Plugins;
 
 /// <summary>
-/// What a plugin registered, to be undone by the engine when the plugin stops (ADR-0393). Entries are undone in reverse
+/// What a plugin registered, to be undone by the engine when the plugin stops (ADR-0406). Entries are undone in reverse
 /// order, each exactly once; an entry that throws is logged and does not stop the following ones.
 /// </summary>
 public sealed class PluginRegistrationScope : IDisposable

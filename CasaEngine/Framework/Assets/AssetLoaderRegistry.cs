@@ -38,7 +38,7 @@ public static class AssetLoaderRegistry
         return new HashSet<Type>(manager.LoaderTypes);
     });
 
-    /// <summary>The asset types <see cref="RegisterLoaders"/> registers: a plugin cannot take them (ADR-0393).</summary>
+    /// <summary>The asset types <see cref="RegisterLoaders"/> registers: a plugin cannot take them (ADR-0406).</summary>
     internal static IReadOnlySet<Type> EngineAssetTypes => EngineTypes.Value;
 
     public static void RegisterLoaders(AssetContentManager assetContentManager)

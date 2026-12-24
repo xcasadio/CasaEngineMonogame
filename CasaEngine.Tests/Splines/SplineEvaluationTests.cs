@@ -5,7 +5,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Splines;
 
-/// <summary>Positions, derivatives and directions of a <see cref="Spline"/> in its three modes (ADR-0391).</summary>
+/// <summary>Positions, derivatives and directions of a <see cref="Spline"/> in its three modes (ADR-0404).</summary>
 public class SplineEvaluationTests
 {
     // Irregular points at large coordinates, as those of a race track.

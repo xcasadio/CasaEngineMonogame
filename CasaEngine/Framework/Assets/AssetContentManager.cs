@@ -54,7 +54,7 @@ public class AssetContentManager
     internal IReadOnlyCollection<Type> LoaderTypes => _assetLoaderByType.Keys;
 
     /// <summary>
-    /// Removes <paramref name="loader"/> and the cached assets of its type (ADR-0393): the ones nobody holds are freed, the
+    /// Removes <paramref name="loader"/> and the cached assets of its type (ADR-0406): the ones nobody holds are freed, the
     /// others leave the cache without being disposed under their holders. Does nothing for a loader that is not registered.
     /// </summary>
     /// <returns>The ids of the assets still held.</returns>

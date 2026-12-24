@@ -16,7 +16,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Plugins;
 
-/// <summary>The life of the editor modules without the editor: order, isolated failures, complete removal (ADR-0394).</summary>
+/// <summary>The life of the editor modules without the editor: order, isolated failures, complete removal (ADR-0407).</summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class EditorPluginHostTests : IDisposable
 {
@@ -187,7 +187,7 @@ public sealed class EditorPluginHostTests : IDisposable
         var views = new PluginPanelViews(window, _registries.Panels, panelId => new MGTextBlock(window, "unavailable " + panelId));
         var panelId = PluginPanels.GetPanelId("first", "tools");
 
-        var view = Assert.IsType<MGContentPresenter>(views.GetOrCreate(panelId));
+        var view = Assert.IsAssignableFrom<MGContentPresenter>(views.GetOrCreate(panelId));
         Assert.Equal("unavailable " + panelId, Assert.IsType<MGTextBlock>(view.Content).Text);
 
         var contents = new List<DisposableContent>();
@@ -207,13 +207,38 @@ public sealed class EditorPluginHostTests : IDisposable
     }
 
     [Fact]
+    public void ThePanels_AreCreatedOnlyOnceTheWorldIsOpen()
+    {
+        var window = CreateWindow();
+        var views = new PluginPanelViews(window, _registries.Panels, _ => new MGTextBlock(window, "unavailable"));
+        var worldIsOpen = false;
+        var created = new List<bool>();
+        _registries.Panels.Register("first", CreatePanel(w =>
+        {
+            created.Add(worldIsOpen);
+            return new DisposableContent(w);
+        }));
+        views.Suspend();
+        var view = Assert.IsAssignableFrom<MGContentPresenter>(views.GetOrCreate(PluginPanels.GetPanelId("first", "tools")));
+        views.Refresh();
+        Assert.Empty(created);
+
+        worldIsOpen = true;
+        views.Resume();
+        views.Resume();
+
+        Assert.Equal(new[] { true }, created);
+        Assert.IsType<DisposableContent>(view.Content);
+    }
+
+    [Fact]
     public void APanelWhoseContentFails_IsUnavailable()
     {
         var window = CreateWindow();
         var views = new PluginPanelViews(window, _registries.Panels, _ => new MGTextBlock(window, "unavailable"));
         _registries.Panels.Register("first", CreatePanel(_ => throw new InvalidOperationException()));
 
-        var view = Assert.IsType<MGContentPresenter>(views.GetOrCreate(PluginPanels.GetPanelId("first", "tools")));
+        var view = Assert.IsAssignableFrom<MGContentPresenter>(views.GetOrCreate(PluginPanels.GetPanelId("first", "tools")));
 
         Assert.IsType<MGTextBlock>(view.Content);
     }

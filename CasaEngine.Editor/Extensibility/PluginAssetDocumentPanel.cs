@@ -4,6 +4,7 @@ using CasaEngine.Core.Logging;
 using CasaEngine.Editor.Extensibility.Registries;
 using CasaEngine.Editor.History;
 using MGUI.Core.UI;
+using MGUI.Core.UI.Containers;
 
 namespace CasaEngine.Editor.Extensibility;
 
@@ -18,9 +19,10 @@ internal sealed class PluginAssetDocumentPanel : IDisposable
 
     private readonly string _pluginId;
     private IAssetEditorDocument _document;
-    private MGElement _content;
-    private MGElement _inspectorContent;
+    private PluginContentGuard _content;
+    private PluginContentGuard _inspectorContent;
     private bool _isInspectorCreated;
+    private bool _isModifiedFailing;
 
     private PluginAssetDocumentPanel(string pluginId, string kind, string filePath, EditorHistoryContext historyContext, IAssetEditorDocument document)
     {
@@ -48,11 +50,19 @@ internal sealed class PluginAssetDocumentPanel : IDisposable
         {
             try
             {
-                return _document?.IsModified == true;
+                var isModified = _document?.IsModified == true;
+                _isModifiedFailing = false;
+                return isModified;
             }
             catch (Exception exception)
             {
-                Report("cannot tell whether it is modified", exception);
+                // Asked often: logged once.
+                if (!_isModifiedFailing)
+                {
+                    _isModifiedFailing = true;
+                    Report("cannot tell whether it is modified", exception);
+                }
+
                 return true;
             }
         }
@@ -87,7 +97,7 @@ internal sealed class PluginAssetDocumentPanel : IDisposable
         {
             try
             {
-                _content = _document.CreateContent(window) ?? throw new InvalidOperationException("The document returned no content.");
+                _content = Guard(window, _document.CreateContent(window) ?? throw new InvalidOperationException("The document returned no content."));
             }
             catch (Exception exception)
             {
@@ -106,7 +116,7 @@ internal sealed class PluginAssetDocumentPanel : IDisposable
             _isInspectorCreated = true;
             try
             {
-                _inspectorContent = _document.CreateInspectorContent(window);
+                _inspectorContent = _document.CreateInspectorContent(window) is { } content ? Guard(window, content) : null;
             }
             catch (Exception exception)
             {
@@ -152,6 +162,8 @@ internal sealed class PluginAssetDocumentPanel : IDisposable
 
         var document = _document;
         _document = null;
+        Empty(_content);
+        Empty(_inspectorContent);
         _content = null;
         _inspectorContent = null;
         ModifiedChanged = null;
@@ -165,6 +177,17 @@ internal sealed class PluginAssetDocumentPanel : IDisposable
             Report("could not be closed cleanly", exception);
         }
     }
+
+    private PluginContentGuard Guard(MGWindow window, MGElement content)
+    {
+        var guard = new PluginContentGuard(window, $"Plugin '{_pluginId}', document '{FilePath}'",
+            broken => broken.SetContent(new MGTextBlock(window, "The plugin can no longer show this file: see the log.")));
+        guard.SetContent(content);
+        return guard;
+    }
+
+    // The elements belong to the document, which disposes them; the element of the editor must not hold them longer.
+    private static void Empty(PluginContentGuard guard) => guard?.SetContent(new MGSpacer(guard.ParentWindow, 0, 0));
 
     private void OnModifiedChanged() => ModifiedChanged?.Invoke(this);
 

@@ -36,7 +36,7 @@ Décisions de l'auteur du 2026-12-23, reprises telles quelles :
 - **Rotation** (S29-D26) : corriger la méthode publique `GetYawPitchRoll` sur place, même signature.
 - **Avertissement avant écrasement** (S24-D2) : une boîte Oui / Non « le fichier a changé, l'écraser ? » ; sans personne devant l'écran (automatisation, pilotage à distance), l'enregistrement est refusé avec une erreur.
 - **New Project** (S07-D14) : refuser un dossier qui contient déjà un projet, c'est-à-dire `AssetInfos.json`, `DefaultWorld.world` ou un fichier de projet du même nom.
-- **Restauration** (S31-D2) : refuser quand la destination existe, avec un message, en contrôlant toutes les destinations avant de commencer.
+- **Restauration** (S31-D2) : quand la destination existe, restaurer sous un nom libre et le dire dans un message, sans rien écraser (`design.md`, décision 10, qui remplace le refus décidé d'abord).
 
 Corrections sans choix à faire :
 

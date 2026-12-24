@@ -281,6 +281,10 @@ Tous les plugins se rechargent ensemble, car ils partagent un contexte. `File > 
 
 Une exception dans `Deactivate` ou `Shutdown` est journalisée et n'arrête pas la suite.
 
+**Échecs autour du monde.** La capture de l'étape 3 vient avant toute libération : si elle échoue, le rechargement est refusé avec la raison et rien n'a changé. Si le nouveau code lève une exception en ouvrant le monde à l'étape 7, `ReloadedWorldKeeper` garde le contenu capturé, l'éditeur montre un monde vide et l'erreur, `Save` écrit le contenu gardé, et le rechargement suivant l'ouvre. La même garde couvre l'ouverture du projet et celle d'un monde depuis le Content Browser ; un monde qui ne s'est jamais ouvert n'a que son fichier, qui est relu et jamais écrit, et il ne remplace pas un contenu gardé. Une compilation qui ne peut pas être lancée (disque plein, `dotnet` introuvable) refuse aussi le rechargement avec sa raison.
+
+**Sources changées.** Un module est périmé s'il n'est pas chargé, si son fichier a changé depuis son chargement (compilation par un IDE) ou si une source est plus récente que la version chargée. Play est aussi refusé quand un plugin est en échec ou que le monde n'a pas pu être rouvert.
+
 **Ordre au départ de Play** (`StartPlayMode`), commun à E2, E3 et E4 :
 
 1. abandonner le geste de poignée en cours (E3) ;
@@ -307,11 +311,12 @@ La même séquence d'arrêt sert à la fermeture d'un projet (`EditorProjectAuth
 
 Limite connue, déjà présente : un document `.entity` ouvert garde des composants de l'ancien assembly. Le déchargement est alors incomplet. Mesuré par 4.3 : l'inspecteur du document tient le composant affiché.
 
-**Limite : MGUI garde l'ancien code après chaque rechargement.** Le constructeur de `MGElement` (`MGUI.Core/UI/MGElement.cs:3528` et `:3560`) s'abonne à deux événements de sa fenêtre, `WindowDataContextChanged` et `OnWindowPositionChanged`, sans jamais se désabonner. Un élément créé dans la fenêtre principale vit donc jusqu'à la fermeture de l'éditeur, avec tout ce qu'il référence : le panneau d'un plugin, une ligne de la hiérarchie, son entité, ses composants.
+**Limite : l'ancien code peut rester en mémoire.** Il est libéré quelques images après le rechargement : l'interface garde ce qu'elle a dessiné jusqu'à sa mise à jour suivante. L'éditeur regarde donc une seconde fois trois images plus tard, et n'avertit qu'à ce moment. Il faut MGUI 83f8ea3d : avant, un élément restait abonné à sa fenêtre.
 
-- **Preuve** : deux images mémoire de l'éditeur après un rechargement. Sans ces deux événements, rien d'autre ne tient l'ancien code, sauf un `.entity` ouvert.
-- **Effet** : l'ancien code et ses objets restent en mémoire, et cela s'ajoute à chaque rechargement. Le nouveau code est actif. L'ancien ne reçoit plus rien et n'est plus trouvé par les recherches de types (`EditorPluginUnloadTests`). L'éditeur écrit un avertissement à chaque fois.
-- **Remède** : redémarrer l'éditeur après de nombreux rechargements. La correction appartient à MGUI, qui n'est pas modifié ici.
+- **Mesure** (2026-12-24, jouée par un agent, copie de `PluginSample`, éditeur Debug) : neuf rechargements de suite, panneau affiché, composant sélectionné et modifié dans six d'entre eux : ancien code libéré à chaque fois. La mémoire privée monte quand même de 416 à 484 Mo, environ 8,5 Mo par rechargement ; la mémoire de travail reste entre 281 et 293 Mo. La cause de cette hausse n'est pas connue.
+- **Cas non expliqué** : la première ouverture puis fermeture de la liste d'une énumération de plugin dans une session garde une version de l'ancien code. Vu dans trois sessions ; dans la seule où le geste a été refait, le code a été libéré. Aucune référence managée trouvée dans l'image mémoire.
+- **Autres cas** : une liaison qui convertit un type de plugin (`TypeDescriptor` garde chaque type demandé) ; un hôte dont le contenu est mis à null ; le dernier élément cliqué, jusqu'au clic suivant du même bouton.
+- **Effet** : l'ancien code gardé ne reçoit plus rien et n'est plus trouvé par les recherches de types (`EditorPluginUnloadTests`). Redémarrer l'éditeur rend la mémoire.
 - Un projet à `GameplayDllName` seul écrit déjà un avertissement du même genre au rechargement. Sa cause n'a pas été analysée.
 
 Autre cache, hors du moteur : `System.Xaml` garde les assemblies chargés au moment où il résout un nom d'assembly pour la première fois. L'éditeur crée sa fenêtre avant d'ouvrir un projet, donc il n'est pas touché. Un test doit suivre le même ordre.
@@ -319,7 +324,7 @@ Autre cache, hors du moteur : `System.Xaml` garde les assemblies chargés au mom
 ### 9. Compilation
 
 - Les modules avec `Csproj` sont compilés par `EditorScriptBuildService.Build`, un par un : tous les runtime dans l'ordre du plan, puis `GameplayCsprojName`, puis tous les éditeurs.
-- Chaque module a son dossier de sortie : `.casaeditor/plugin-build/<date>/<Id>/<Runtime|Editor>/`.
+- Chaque module a son dossier de sortie : `.casaeditor/plugin-build/<date>-<pid>/<Id>/<Runtime|Editor>/`. La compilation précédente est supprimée quand la suivante est installée, une compilation ratée tout de suite.
 - La copie vers `Binaries/` n'a lieu qu'après le succès de **toutes** les compilations. Elle prend les DLL, `.pdb`, `.deps.json` et `runtimes/`, sauf les assemblies du moteur. Un `.csproj` sans `Private=false` est ainsi toléré.
 - Si la copie échoue parce qu'un fichier est tenu, l'éditeur avertit et charge la sortie de compilation, comme aujourd'hui (`EditorScriptReloadCoordinator.cs:168-171`).
 - Un module sans `Csproj` est utilisé tel quel.
@@ -327,7 +332,7 @@ Autre cache, hors du moteur : `System.Xaml` garde les assemblies chargés au mom
 - À l'ouverture d'un projet, une DLL absente dont le `Csproj` existe n'est pas compilée d'office. Le plugin échoue et le message propose `Build Scripts`.
 - `CasaEngine.EnginePath.props` est aussi écrit à côté de chaque `Csproj` de plugin qui l'importe.
 
-L'éditeur charge toujours une copie fantôme du dossier entier du module, dépendances privées comprises. Les fichiers de `Binaries/` restent donc remplaçables.
+L'éditeur charge toujours une copie fantôme du dossier entier du module, dépendances privées comprises. Les fichiers de `Binaries/` restent donc remplaçables. Les copies d'un éditeur sont dans un seul dossier temporaire, marqué par un fichier gardé ouvert ; l'éditeur suivant supprime les dossiers dont le marqueur est libre.
 
 ### 10. La partie éditeur reste hors du jeu livré
 
@@ -433,7 +438,7 @@ SampleAssets.Register(context.Assets); SampleAssets.Register(new HostAssetRegist
 ## Risks / Trade-offs
 
 - **Un type de plugin reste référencé après le rechargement** → l'hôte défait toutes les portées ; tests de déchargement par registre ; avertissement et limite documentée.
-- **Caches par type dans MGUI ou dans l'inspecteur** → trouvé par 4.3 : voir « Limite : MGUI garde l'ancien code » (décision 8). Accepté pour cette livraison par l'orchestrateur, le 2026-12-23.
+- **Caches par type dans MGUI ou dans l'inspecteur** → corrigé dans MGUI 83f8ea3d et par 7.15 et 7.16, sauf les cas listés dans « Limite : l'ancien code peut rester en mémoire » (décision 8).
 - **Compiler plusieurs projets gèle l'éditeur plus longtemps** → même comportement synchrone qu'aujourd'hui, seulement si les sources ont changé. La compilation asynchrone est une suite possible.
 - **Une dépendance native ne se décharge pas toujours** → la copie fantôme évite de bloquer `Binaries/`.
 - **Contrat d'éditeur trop étroit** → ajouts de membres par nouvelles interfaces, pour ne pas casser un plugin existant.

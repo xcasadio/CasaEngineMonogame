@@ -7,7 +7,7 @@ using CasaEngine.Framework.Assets.Data;
 namespace CasaEngine.Engine.Plugins;
 
 /// <summary>
-/// Hosts every module of a project, runtime and editor, in one load context (ADR-0393), so that a type is the same for all of them.
+/// Hosts every module of a project, runtime and editor, in one load context (ADR-0406), so that a type is the same for all of them.
 /// A dependency is, in this order: a module already loaded here; an assembly the host provides, whatever copy lies beside the
 /// plugin; a private dependency, found beside the module that needs it, then beside the others.
 /// </summary>
@@ -29,6 +29,9 @@ public sealed class PluginAssemblyHost
     }
 
     public bool IsLoaded => _context != null;
+
+    /// <summary>The context that the last <see cref="Unload"/> left alive; null when it was collected.</summary>
+    internal WeakReference UncollectedContext { get; private set; }
 
     /// <summary>Loads one module, and at once the private dependencies it references.</summary>
     /// <exception cref="InvalidOperationException">Another module already has this assembly name.</exception>
@@ -61,22 +64,25 @@ public sealed class PluginAssemblyHost
         }
 
         var weakContext = StartUnload();
-        for (var i = 0; weakContext.IsAlive && i < 20; i++)
+        if (!TryCollect(weakContext, 20) && !TypedDataTypeRelease.TryCollect(weakContext))
         {
-            GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
-            GC.WaitForPendingFinalizers();
-        }
-
-        if (weakContext.IsAlive && !TypedDataTypeRelease.TryCollect(weakContext))
-        {
-            Logs.WriteWarning(
-                "The code of the previous plugins stays in memory, because something still refers to it. The code in use is not affected. "
-                + "After many reloads, restart the editor to give the memory back.");
+            UncollectedContext = weakContext;
             return false;
         }
 
         Logs.WriteInfo("Plugin context unloaded.");
         return true;
+    }
+
+    internal static bool TryCollect(WeakReference context, int attempts)
+    {
+        for (var i = 0; context.IsAlive && i < attempts; i++)
+        {
+            GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
+            GC.WaitForPendingFinalizers();
+        }
+
+        return !context.IsAlive;
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -102,6 +108,9 @@ public sealed class PluginAssemblyHost
 
         return TrustedAssemblyNames.Value.Contains(assemblyName);
     }
+
+    /// <summary>True for the context that holds the modules of a project and their private dependencies.</summary>
+    internal static bool IsPluginContext(AssemblyLoadContext context) => context is PluginLoadContext;
 
     private sealed class PluginLoadContext : AssemblyLoadContext
     {

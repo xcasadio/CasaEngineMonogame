@@ -2,7 +2,7 @@ using CasaEngine.Engine.Plugins;
 
 namespace CasaEngine.EditorServices.Plugins;
 
-/// <summary>A <c>.casaplugin</c> file as the editor reads it: the part of the game, and the editor module it leaves out (ADR-0393).</summary>
+/// <summary>A <c>.casaplugin</c> file as the editor reads it: the part of the game, and the editor module it leaves out (ADR-0406).</summary>
 public sealed class EditorPluginManifest
 {
     private EditorPluginManifest(PluginManifest plugin, PluginModuleDescriptor? editor)

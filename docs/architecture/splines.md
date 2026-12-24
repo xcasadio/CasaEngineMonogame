@@ -61,7 +61,7 @@ Not applicable: the system has no update and draws nothing. A curve is computed 
 
 ## Data flows
 
-- **Position**: `EvaluatePosition` calls `Vector3.Lerp`, `Vector3.CatmullRom` or a Bezier form in double. The Catmull-Rom call is never rewritten: a consumer relies on the same bits as MonoGame ([ADR-0391](../decisions/0391-a-spline-is-control-points-with-free-data-in-an-exact-file.md)), and `SplineEvaluationTests` compares them.
+- **Position**: `EvaluatePosition` calls `Vector3.Lerp`, `Vector3.CatmullRom` or a Bezier form in double. The Catmull-Rom call is never rewritten: a consumer relies on the same bits as MonoGame ([ADR-0404](../decisions/0404-a-spline-is-control-points-with-free-data-in-an-exact-file.md)), and `SplineEvaluationTests` compares them.
 - **Derivative and length**: `GetCubic` turns a segment into a cubic in double, which has no exact reference to respect.
 - **Distance**: a table keeps the distance at 64 steps per segment, each measured along two chords. `GetLocationAtDistance` does a binary search, then a linear blend inside the step.
 - **Free data when the points change**: `RemapRanges` moves the ends of the ranges through one mapping per edit. A range that covers a whole closed curve keeps covering it (`CoversLoop`).
@@ -80,7 +80,7 @@ No threading found. A curve is used on the game thread; its table is built by a 
 
 - `Spline.Changed` is raised after the change, with the curve up to date. While its handlers run, every change is refused, so a handler always sees one stable content. Every handler is called even if one throws; the exception then reaches the caller, or an `AggregateException` for several (`SplineHandlerErrors`), and the curve stays usable. `SplineComponent.SplineChanged` follows the same rule.
 - `SplineComponent.SplineChanged` relays it in a world, and reports the replacement of the curve.
-- `Revision` moves before the event, and with the end of a session that changed the curve. A session that changed nothing does not move it, so a reader that built a preview must also build everything once `IsEditing` is false. Comparing it is the recommended way to follow a curve ([ADR-0392](../decisions/0392-spline-changes-have-a-revision-and-an-edit-session.md)).
+- `Revision` moves before the event, and with the end of a session that changed the curve. A session that changed nothing does not move it, so a reader that built a preview must also build everything once `IsEditing` is false. Comparing it is the recommended way to follow a curve ([ADR-0405](../decisions/0405-spline-changes-have-a-revision-and-an-edit-session.md)).
 
 ## Serialization
 
@@ -119,6 +119,6 @@ There is no import step. A `.spline` file is listed in the asset catalog and rea
 
 ## Related ADRs
 
-- [ADR-0391](../decisions/0391-a-spline-is-control-points-with-free-data-in-an-exact-file.md): the data model and the exact file.
-- [ADR-0392](../decisions/0392-spline-changes-have-a-revision-and-an-edit-session.md): the revision, the session and the shared instance.
+- [ADR-0404](../decisions/0404-a-spline-is-control-points-with-free-data-in-an-exact-file.md): the data model and the exact file.
+- [ADR-0405](../decisions/0405-spline-changes-have-a-revision-and-an-edit-session.md): the revision, the session and the shared instance.
 - [ADR-0037](../decisions/0037-counted-handles-replace-load-and-categories.md): counted handles on assets.

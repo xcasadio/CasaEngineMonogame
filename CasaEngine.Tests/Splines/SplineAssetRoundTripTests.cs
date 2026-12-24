@@ -10,7 +10,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Splines;
 
-/// <summary>Writing of the <c>.spline</c> format: every float comes back with its bits (ADR-0391).</summary>
+/// <summary>Writing of the <c>.spline</c> format: every float comes back with its bits (ADR-0404).</summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public class SplineAssetRoundTripTests
 {

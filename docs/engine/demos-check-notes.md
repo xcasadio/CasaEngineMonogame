@@ -568,6 +568,33 @@ when the demo logs the generation counter of the IBL cache. `CASAENGINE_THEN_DEM
 `CASAENGINE_THEN_DEMO_FRAME`, default 120) makes the game switch to another demo after that many updates of the first
 one, to check that leaving a demo leaves nothing behind.
 
+## Camera occluder demo
+
+Launch it with `CASAENGINE_START_DEMO="Camera occluder demo"`, from `CasaEngine.Demos/`. A cutscene camera (near plane 0.1)
+rises at x = 0 from under a high beam to above it, 0.15 behind the face of the beam that looks at it, while a `CameraShot`
+focus holds the chest of an idle character: a cut to the start eye, a 1 s hold, a linear rise of 4 s, a 1 s hold, then the
+play starts again after 1 s. The high beam (magenta, a colour no other surface uses), a low beam beside the path and a ring
+between the eye and the character carry a `CameraOccluderComponent` ([camera-occluders.md](camera-occluders.md), ADR-0394);
+the high beam has a `camera_radius` of 0.1.
+
+- M (`CameraOccluder.Mode`) cycles the modes: no marker, hidden by boxes, hidden by triangles, dithered by triangles (response
+  `Dither`, fade times of 0.5 s set by the demo, longer than the defaults to be seen). B (`CameraOccluder.Debug`) turns
+  the debug drawing on and off (`World.DisplayCameraOccluders`). Space restarts the rise.
+- Harness variables: `CASAENGINE_CAMERA_OCCLUDER_DEMO_MODE` (`None`, `HideBounds`, `HideTriangles`, `Dither`; `HideTriangles` by default),
+  `CASAENGINE_CAMERA_OCCLUDER_DEMO_TIME` (seconds, invariant culture: the cutscene is stepped to that time once and stays
+  there, for a capture), `CASAENGINE_CAMERA_OCCLUDER_DEMO_DEBUG=1` (debug drawing on). Captures with
+  `CASAENGINE_CAPTURE_SCREENSHOT_PATH` and `CASAENGINE_CAPTURE_SCREENSHOT_DELAY_MS`, without synthetic input.
+- The overlay gives the mode, the cutscene time, the eye, its distance to the high beam, the near plane, and the counters of
+  the last view (markers tested, triangles tested, markers hidden, markers fading) and the visibility of the high beam for the
+  demo camera (`CameraOccluderSystem.GetVisibility`).
+- Check (frozen times, measured on 2026-12-23): without marker, at 2.7 s the magenta face covers about 99 % of the picture
+  and at 3.3 s the beam stands between the eye and the character (about 75 %). Hidden by triangles, the high beam is not seen
+  at 2.4, 2.7 and 3.3 s; with the debug drawing its box is red at 2.4 s (camera volume, with its `camera_radius`) and orange
+  at 3.3 s (segment); its shadow, a band on the ground behind the character, stays; the ring stays drawn, since the segment
+  passes through its hole; at 4.5 s the beam is back below the eye. Hidden by boxes, the ring gives way too (its box is
+  crossed) and keeps its shadow. The low beam, beside the path, is never hidden. The key light casts shadows (they are on in
+  this demo).
+
 ## Static shadow validation demo
 
 Directional shadows on static meshes, in three columns (normal cast and receive, receiving off, casting off). Its measurement

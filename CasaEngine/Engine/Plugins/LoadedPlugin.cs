@@ -14,7 +14,7 @@ public enum LoadedPluginState
     Failed,
 }
 
-/// <summary>One entry of the plugin list of the open project, and what became of it (ADR-0393).</summary>
+/// <summary>One entry of the plugin list of the open project, and what became of it (ADR-0406).</summary>
 public sealed class LoadedPlugin
 {
     internal LoadedPlugin(string id, string displayName, string directory, LoadedPluginState state, PluginFailure error = null)

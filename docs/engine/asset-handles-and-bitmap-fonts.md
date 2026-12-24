@@ -131,6 +131,16 @@ key and raw fields). Only the explicitly registered schema and version select th
 the default `System.Text.Json` contract; mark required fields on the DTO. Unknown or invalid schemas fail
 on load. Use one content manager per project to isolate schema registrations and cached assets.
 
+The runtime module of a project plugin registers its schemas and its asset loaders through `IPluginAssetRegistry`, which
+withdraws them when the plugin stops. Its registration function takes the interface, so a program that references the module
+directly calls the same function on its own content manager:
+
+- plugin: `context.Assets.RegisterTypedDataSchema<RulesDto>("my-game.rules", 1)` in `Initialize(PluginContext)`;
+- direct host: the same call on `new HostAssetRegistry(assets)`.
+
+Use one of the two for a given program: a schema version that is already registered is refused. See
+[project-plugins.md](project-plugins.md).
+
 Headless authoring uses `TypedDataAssetSerializer.Create` and `WithData` in `CasaEngine.EditorServices`,
 then `EditorAssetWriterService.SaveAsset`. `ReadData` produces a detached DTO; changes produce a new
 document without mutating its identity or provenance. Edits preserve unknown JSON at the root and within

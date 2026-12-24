@@ -16,7 +16,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Plugins;
 
-/// <summary>The reload of all the plugins: order of the steps, refusals, and nothing of the old code left behind (ADR-0393).</summary>
+/// <summary>The reload of all the plugins: order of the steps, refusals, and nothing of the old code left behind (ADR-0406).</summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class EditorPluginReloadCoordinatorTests : IDisposable
 {
@@ -29,6 +29,7 @@ public sealed class EditorPluginReloadCoordinatorTests : IDisposable
     private readonly AssetContentManager _assets;
     private string _source = PluginTestProject.ReportingPlugin("Reloaded");
     private bool _buildFails;
+    private Exception _buildError;
     private int _builds;
 
     public EditorPluginReloadCoordinatorTests()
@@ -82,6 +83,28 @@ public sealed class EditorPluginReloadCoordinatorTests : IDisposable
         Assert.Equal(LoadedPluginState.Loaded, Assert.Single(_manager.Plugins).State);
     }
 
+    [Theory]
+    [InlineData(typeof(IOException))]
+    [InlineData(typeof(UnauthorizedAccessException))]
+    [InlineData(typeof(InvalidOperationException))]
+    [InlineData(typeof(System.ComponentModel.Win32Exception))]
+    public void ABuildThatCannotRun_IsReported_AndNothingIsReleased(Type exceptionType)
+    {
+        Reload();
+        _project.Events.Clear();
+        _buildError = (Exception)Activator.CreateInstance(exceptionType, "the disk is full");
+        string refusal = null;
+
+        Assert.False(Reload(message => refusal = message));
+
+        Assert.Contains("the disk is full", refusal);
+        Assert.Equal(new[] { "build" }, _project.Events);
+        Assert.Equal(LoadedPluginState.Loaded, Assert.Single(_manager.Plugins).State);
+
+        _buildError = null;
+        Assert.True(Reload());
+    }
+
     [Fact]
     public void SomethingUnsaved_RefusesBeforeTheBuild_WithEveryName()
     {
@@ -106,8 +129,43 @@ public sealed class EditorPluginReloadCoordinatorTests : IDisposable
         Assert.Equal("restore", _project.Events[^1]);
         Assert.Contains("on purpose", Assert.Single(_manager.Plugins).Error.Message);
 
+        // The sources did not change, so nothing is rebuilt before the next Play: the failure must still be known.
+        Assert.False(_coordinator.IsOutOfDate(_project.Settings, _project.Path));
+        Assert.Contains("on purpose", Assert.Single(_coordinator.FindNotRunning()).Message);
+
         _source = PluginTestProject.ReportingPlugin("Reloaded");
         Assert.True(Reload());
+        Assert.Empty(_coordinator.FindNotRunning());
+    }
+
+    [Fact]
+    public void AnEditorThatCannotLetGo_RefusesTheReload_AndKeepsThePluginsRunning()
+    {
+        Reload();
+        _project.Events.Clear();
+        string refusal = null;
+
+        // The capture of the open world can refuse an entity: nothing was released then, so nothing is to be restored.
+        Assert.False(_coordinator.TryReload(_project.Settings, _project.Path,
+            () => throw new InvalidOperationException("the world cannot be captured"), () => _project.Events.Add("restore"), message => refusal = message));
+
+        Assert.Equal(new[] { "build" }, _project.Events);
+        Assert.Equal(LoadedPluginState.Loaded, Assert.Single(_manager.Plugins).State);
+        Assert.Contains("the world cannot be captured", refusal);
+    }
+
+    [Fact]
+    public void AModuleBuiltOutsideTheEditor_IsOutOfDate_UntilItIsReloaded()
+    {
+        Reload();
+        string installed = Path.Combine(_project.Path, "Plugins", "Reloaded", "Binaries", "Runtime", "Reloaded.Runtime.dll");
+
+        // An IDE replaces the module: it is newer than its sources, but the editor still runs the previous one.
+        File.SetLastWriteTimeUtc(installed, DateTime.UtcNow.AddMinutes(1));
+
+        Assert.True(_coordinator.IsOutOfDate(_project.Settings, _project.Path));
+        Assert.True(Reload());
+        Assert.False(_coordinator.IsOutOfDate(_project.Settings, _project.Path));
     }
 
     [Fact]
@@ -212,6 +270,11 @@ public sealed class EditorPluginReloadCoordinatorTests : IDisposable
     private ScriptBuildResult Build(string csprojPath, string outputFolder, string assemblyFileName)
     {
         _project.Events.Add("build");
+        if (_buildError != null)
+        {
+            throw _buildError;
+        }
+
         if (_buildFails)
         {
             return new ScriptBuildResult { Success = false, BuildDirectory = outputFolder, Errors = new[] { "error on purpose" } };

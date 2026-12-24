@@ -258,7 +258,7 @@ L'écrivain suit l'ordre de l'exemple. Il écrit toujours `interpolation`, `clos
    - Tolérance visée et testée : 1e-4 en relatif, contre une référence de 4 096 cordes par segment.
    - La longueur est dans l'espace local. Avec une échelle non uniforme sur le composant, elle ne vaut pas la longueur dans le monde.
 
-7. **Une révision, un événement, une session** (ADR-0392).
+7. **Une révision, un événement, une session** (ADR-0405).
    - `Revision` augmente à chaque modification effective, et aussi à la validation et à l'annulation d'une session qui a modifié la courbe. Sans cela, un lecteur qui a construit un aperçu à la révision r ne saurait pas que l'aperçu est terminé.
    - `BeginEdit` garde une copie du contenu. `Cancel` la remet, `Commit` la jette. `Dispose` sans validation annule : un geste interrompu par une exception ne laisse pas une courbe à moitié modifiée.
    - Un geste qui revient à son point de départ puis valide signale quand même `Committed`, parce que des aperçus ont été construits. L'éditeur compare avec `ContentEquals` pour décider s'il ajoute une entrée d'historique.
@@ -281,7 +281,7 @@ L'écrivain suit l'ordre de l'exemple. Il écrit toujours `interpolation`, `clos
 
 8. **Fil d'exécution.** Une `Spline` se lit et se modifie sur le thread du jeu : ses tables sont construites à la lecture. Un calcul en tâche de fond travaille sur `Clone()`.
 
-9. **Écriture exacte des `float`** (ADR-0391). Pour chaque valeur, l'écrivain prend le texte le plus court du `float`. S'il est relu avec les mêmes bits en passant par `double`, il est gardé ; sinon la valeur est écrite comme `double` élargi. Le fichier reste lisible, et tout lecteur JSON qui passe par `double` relit les bons bits.
+9. **Écriture exacte des `float`** (ADR-0404). Pour chaque valeur, l'écrivain prend le texte le plus court du `float`. S'il est relu avec les mêmes bits en passant par `double`, il est gardé ; sinon la valeur est écrite comme `double` élargi. Le fichier reste lisible, et tout lecteur JSON qui passe par `double` relit les bons bits.
    - Le lecteur vérifie que le nombre est fini après conversion en `float`.
    - *Alternative :* lire les nombres comme du texte. Écartée : elle demande un lecteur JSON à part, et les outils externes resteraient inexacts.
    - *Alternative :* corriger l'écriture commune à tous les assets. Hors périmètre (Risks).

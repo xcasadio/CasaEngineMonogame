@@ -1,7 +1,7 @@
 # Cutscenes architecture
 
 > **Status:** Implemented
-> **Verified against:** `0d8e0c04b`
+> **Verified against:** `0d8e0c04b`; the version 2 format, the upgrade of version 1 files and the end step of a driven duration (ADR-0392) against `5a4351c74`
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How a `.cutscene` asset becomes a play: the action data and their format, the director and its states, the coroutine factory that executes each action, validation and save, role bindings, the integration with coroutines, audio and video, and the line between runtime and editor.
 > **Code:** `CasaEngine/Framework/Cutscenes/` (`CutsceneDirector`, `CutsceneActionCoroutineFactory`, `CutsceneActionData` and its subclasses, `CutsceneAsset`, `CutsceneValidator`, `CutsceneRoles`, `CutscenePlayParameters`, `CutsceneInputWatch`, `ICutsceneEffectHost`, `CutsceneDebugSnapshot`, `Serialization/CutsceneAssetJsonSerializer`), `CasaEngine/Framework/Assets/Loaders/CutsceneAssetLoader.cs`, `CasaEngine/Framework/Scene/World/WorldRuntimeSystems.cs`, `CasaEngine/Framework/Scene/World/World.cs`, `CasaEngine/Framework/Scene/Entities/Components/CutsceneBindingComponent.cs`, `CasaEngine.EditorServices/Cutscenes/`, `CasaEngine.Editor/Runtime/CutscenePreviewSession.cs`
@@ -149,11 +149,11 @@ Subscribers in this repository: the demos (`CutsceneGesturesDemo`, `CutsceneManu
 ## Serialization
 
 - Keys written by `Save`: `id`, `name`, `type` (`CutsceneAsset`), `version`, `schema_version`, `roles` (only if non-empty), `root_action`; each action writes `type` and its own keys (snake_case).
-- Read: `version` (default 1) must satisfy `CanMigrate` (`> 0` and `<= CurrentVersion`) or `Load` throws `InvalidOperationException`; `schema_version` is not read (D3). `roles` must be a list of strings, otherwise `RolesFormatError` is set for the validator. `root_action` that is not an object reads as absent (D4).
+- Read: the version (`version`, else `schema_version`, else 1; `CutsceneAssetUpgrader.ReadVersion`) must satisfy `CanMigrate` (`> 0` and `<= CurrentVersion`, which is 2) or `Load` throws `InvalidOperationException`. A version 1 file is upgraded to version 2 JSON before it is read (`CutsceneAssetUpgrader.Upgrade`, a deep copy): its frame actions become actions in seconds, and the asset keeps `UpgradedFrom` and the `UpgradeReport` ([ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md)). `roles` must be a list of strings, otherwise `RolesFormatError` is set for the validator. `root_action` that is not an object reads as absent (D4).
 - **Two reading styles coexist.** The first actions (`Wait`, `MoveTo`, `NavigateTo`, `StopMusic`, `FadeMusic`, `FadeScreen`, and `sound_asset_id`, `volume` and `bus_name` of `PlaySound`, `sound_asset_id`, `fade_in_seconds` and `crossfade` of `PlayMusic`) read through `JsonHelper` and throw on a bad value (D2), and `FadeScreen.blend_mode` falls back to `Additive` (D1). The later actions read through `ReadString`, `ReadNumber`, `ReadInteger`, `ReadBoolean`, `ReadEnum`, `ReadColor` and `ReadVector3`, which keep a message in the action's `FormatErrors` by key; the validator turns each into an error with the action path.
 - An unknown `type` becomes `UnknownCutsceneActionData`; `SaveAction` has no branch for it and writes only the `type` (D10).
 - `Save` is the only writer; the editor reaches it through `EditorAssetWriterService.SaveAsset` and `EditorAssetJsonSerializer.TrySerialize`, after the check of `CutsceneSaveGuard` that the inspector panel makes (`CutsceneEditSession` does not call it).
-- The format has not changed since version 1: new actions and keys were added without a version bump, so an engine without an action reads it as an unknown type and the validator refuses the cutscene (see the reference page and the ADR). The requirements are in the [spec](../../openspec/specs/cutscene-actions/spec.md).
+- Version 2 removed the frame actions (`WaitFrames`, `FadeScreenFrames`; [ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md)); otherwise new actions and keys were added without a version bump, so an engine without an action reads it as an unknown type and the validator refuses the cutscene (see the reference page and the ADR). The requirements are in the [spec](../../openspec/specs/cutscene-actions/spec.md).
 
 ## Asset pipeline
 
@@ -201,7 +201,7 @@ Duplicates found by the review, stated as facts:
 - The "catalogued as this asset type" test exists twice (X2): in `ShowSprite` and in `GameManager.IsCataloguedAs`.
 - `FaceEntity`, `MoveRelative`, `MoveBy` and `RestoreTransform` repeat one interpolation loop (X3).
 - `MoveToCutsceneActionData` and `NavigateToCutsceneActionData` have the same four properties, and their reading, writing and validation are copied (X4).
-- `Wait` and `WaitFrames` differ on purpose (C1). `FadeScreen` and `FadeScreenFrames` (C2) are two different actions that the review leaves open as a duplicate candidate: the second sets the layer and an explicit colour and counts frames, the first is a seconds subset; they also differ in the reading of `blend_mode` (D1).
+- `Wait` and `WaitFrames` differed on purpose (C1), and the review left `FadeScreen` and `FadeScreenFrames` (C2) open as a duplicate candidate; [ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md) removed both frame actions, and a version 1 `FadeScreenFrames` becomes the explicit `FadeScreen` in seconds. The colour-only and the explicit forms of `FadeScreen` still differ in the reading of `blend_mode` (D1).
 
 ## Related ADRs
 

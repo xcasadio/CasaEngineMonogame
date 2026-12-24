@@ -8,7 +8,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Configuration;
 
-/// <summary>The <c>Plugins</c> list of a project file (ADR-0393): read, written, and never kept from one project to the next.</summary>
+/// <summary>The <c>Plugins</c> list of a project file (ADR-0406): read, written, and never kept from one project to the next.</summary>
 // Mutates the global project settings and engine environment: serialized collection.
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class ProjectSettingsPluginsTests : IDisposable

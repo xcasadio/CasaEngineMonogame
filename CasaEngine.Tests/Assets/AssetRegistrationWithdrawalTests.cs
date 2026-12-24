@@ -13,7 +13,7 @@ using Xunit;
 namespace CasaEngine.Tests.Assets;
 
 /// <summary>
-/// A schema or a loader can be withdrawn with its cached assets (ADR-0393): the free ones are freed once, the held ones leave the
+/// A schema or a loader can be withdrawn with its cached assets (ADR-0406): the free ones are freed once, the held ones leave the
 /// cache without being freed, and a hold given back late never counts for the asset loaded afterwards.
 /// </summary>
 [Collection(ProjectEnvironmentCollection.Name)]

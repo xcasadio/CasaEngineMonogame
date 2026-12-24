@@ -12,7 +12,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Plugins;
 
-/// <summary>The schemas and loaders of the plugins: declared once, applied to each game, withdrawn with the plugin (ADR-0393).</summary>
+/// <summary>The schemas and loaders of the plugins: declared once, applied to each game, withdrawn with the plugin (ADR-0406).</summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class PluginAssetRegistrationTests : IDisposable
 {

@@ -109,9 +109,10 @@ The three mode buttons and the two space buttons behave as radio buttons: clicki
 
 - A click selects on release, so a drag never changes the selection. In the 3D view a click replaces the selection; Ctrl or Shift adds to it (`EditorViewportGizmoInput.ReadSelection`).
 - In the 2D views the press selects: Ctrl adds, and Alt removes. Alt+click removes the selected entities the pointer ray touches, depending on the order of the pool, and also adds the nearest entity that was not selected (D11).
+- A selected entity whose component has handles, such as a spline, shows them: a click on one selects it and keeps the entity selected. The handles win over the icons and the boxes; see [viewport-component-handles.md](viewport-component-handles.md).
 - A click on a camera or light icon selects the entity of that icon; the icon wins over a box behind it. A click on a gizmo handle does not change the selection.
 - The viewport only picks the bounding box of the root component of each entity and of its descendants. An entity with no root component cannot be clicked. With `Hid.` off, hidden entities are not picked.
-- The Escape key clears the gizmo selection (3D and 2D views, when the view has the keyboard).
+- The Escape key clears the gizmo selection (3D and 2D views, when the view has the keyboard). With a component handle selected, it first cancels its drag, then drops the handle.
 - What each panel shows. The Hierarchy highlights one entity and counts at most one selected. The Inspector shows the first selected entity. The viewport shows the gizmo on every entity it selected. With Ctrl+click, the three panels therefore disagree (D14).
 
 ### Remote commands
@@ -182,6 +183,7 @@ The gizmo keys work when the viewport has the keyboard focus; W, E and R are ign
 | Shift (held) | Precision, deltas divided by 10 | `EditorViewportGizmoController.cs`, `Gizmo.cs` |
 | Esc | Clear the gizmo selection | `EditorViewportGizmoController.cs` |
 | Delete | Delete the selected entities, once per press, viewport focused | `EditorViewportGizmoInput.cs`, `WorldViewportPanel.cs` |
+| Insert, Delete | With a component handle selected: insert or delete a point, never the entity | [viewport-component-handles.md](viewport-component-handles.md) |
 | F | Frame the selected entity (right button up) | [viewport-camera-controls.md](viewport-camera-controls.md) |
 | Ctrl+Z | Undo | `GameEditor.cs` |
 | Ctrl+Y, Ctrl+Shift+Z | Redo | `GameEditor.cs` |
@@ -193,11 +195,11 @@ The editor-wide keys are ignored while a text box that can be edited, a context 
 
 ## Saving
 
-- `File > Save` and Ctrl+S call `GameEditor.SaveCurrentProject`: it refuses during Play and without a project, writes the modified asset documents, the modified game modes, then the current world and the project settings, then the asset catalog. The log gets `Project saved: <project file>`. The tab loses its ` *`.
+- `File > Save` and Ctrl+S call `GameEditor.SaveCurrentProject`: it refuses during Play and without a project, writes the modified asset documents, the modified game modes, the shared assets edited through [component handles](viewport-component-handles.md), then the current world and the project settings, then the asset catalog. The log gets `Project saved: <project file>`, also when a UI screen or another asset document was not written, but not when the world write failed. The tab loses its ` *`. Before the save, `File > Save` and Ctrl+S ask about the UI screens that another program changed ([ui-screens-editor.md](ui-screens-editor.md#saving)).
 - The world is written to its file as JSON by `EditorWorldWriter.SaveWorld`. On `EmptyProject` the save also rewrote `AssetInfos.json` and `empty.json`; the [tutorial](../tutorials/first-world-in-the-editor.md#ordered-steps) lists the differences.
 - An entity that references a `.entity` asset only saves its position, rotation and scale: its new name, its added components and the other property changes are lost on reload (D1). Child entities are not written (D5, and D18 of [the world and entities review](../audits/retrodoc-review-world-and-entities.md)).
-- `SaveCurrentProject` does not catch an exception from the write (D18).
-- The remote command `project.save` does the save from outside; it fails when something was not written.
+- A locked or read-only world file does not close the editor: a `Save Project` box names the error, the log gets it, and the world stays modified (`GameEditor.TryPersistWorld`, `EditorWorldWriterTests`; replayed with a read-only world through `project.save`). The other asset documents written before the world keep their new content; the project settings and the asset catalog are not written.
+- The remote command `project.save` does the save from outside, without the question about changed screens. It fails when the world (or a game mode) or a UI screen was not written; a failed write of another asset document is only logged.
 
 ## Undo and redo
 
@@ -224,7 +226,6 @@ The editor-wide keys are ignored while a text box that can be edited, a context 
 - D14: the viewport can select several entities; the Hierarchy and the Inspector only follow the first, and Delete takes all of them. See [the review](../audits/retrodoc-review-world-editing.md).
 - D15: there is no way with the pointer to remove a component or to move an entity under another one. See [the review](../audits/retrodoc-review-world-editing.md).
 - D17: names with `[` in the Hierarchy and in component labels are read as markup. See [the review](../audits/retrodoc-review-world-editing.md).
-- D18: `SaveCurrentProject` does not catch a failed write and clears the modified mark without looking at the write of the world. See [the review](../audits/retrodoc-review-world-editing.md).
 - D19: nothing prevents `Near Plane` from exceeding `Far Plane`; the pilot then refuses the camera. See [the review](../audits/retrodoc-review-world-editing.md).
 - A position or rotation read from a child component of a rotated or scaled parent is wrong (D1 and D2 of [the world and entities review](../audits/retrodoc-review-world-and-entities.md)); the gizmo and its undo inherit it (the first section of [the review](../audits/retrodoc-review-world-editing.md)).
 - The component list of the Add Component dialog is built when the dialog opens; the remote `component.types` keeps the list of its first call (X1 of [the review](../audits/retrodoc-review-world-editing.md)).
@@ -245,6 +246,6 @@ Taken on a temporary copy of `Projects/EmptyProject`; replaying the rows of [../
 - [Engine guide: worlds and entities](../engine/world-and-entities.md) and [architecture of world editing](../architecture/world-editing.md)
 - [Tutorial: First world in the editor](../tutorials/first-world-in-the-editor.md)
 - [world-and-entities-editor.md](world-and-entities-editor.md), [editor-inspector.md](editor-inspector.md), [editor-history.md](editor-history.md), [editor-shell.md](editor-shell.md), [editor-remote-control.md](editor-remote-control.md)
-- [viewport-camera-controls.md](viewport-camera-controls.md), [world-viewport-cameras.md](world-viewport-cameras.md), [world-viewport-hidden-entities-and-up-axis.md](world-viewport-hidden-entities-and-up-axis.md), [editor-2d-viewport.md](editor-2d-viewport.md)
+- [viewport-component-handles.md](viewport-component-handles.md), [viewport-camera-controls.md](viewport-camera-controls.md), [world-viewport-cameras.md](world-viewport-cameras.md), [world-viewport-hidden-entities-and-up-axis.md](world-viewport-hidden-entities-and-up-axis.md), [editor-2d-viewport.md](editor-2d-viewport.md)
 - Decisions: [ADR-0089](../decisions/0089-viewport-camera-navigation-follows-unreal.md) (viewport controls), [ADR-0092](../decisions/0092-editor-remote-control-for-tools-and-ai-agents.md) (remote control), [ADR-0252](../decisions/0252-the-editor-enters-an-entity-before-restoring-its-flags.md) (entity flags on undo)
 - [Review of the system](../audits/retrodoc-review-world-editing.md)

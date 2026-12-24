@@ -9,7 +9,7 @@ namespace CasaEngine.EditorServices.Plugins;
 public sealed record EditorPluginModule(LoadedPlugin Plugin, Assembly? Assembly, PluginFailure? Failure);
 
 /// <summary>
-/// Makes a <see cref="PluginManager"/> load its modules the editor's way (ADR-0393): each one is checked, then loaded from a copy of
+/// Makes a <see cref="PluginManager"/> load its modules the editor's way (ADR-0406): each one is checked, then loaded from a copy of
 /// its folder, in a context that can be unloaded. The files of the plugin stay writable while the project is open.
 /// </summary>
 public sealed class EditorPluginModuleLoader
@@ -19,15 +19,29 @@ public sealed class EditorPluginModuleLoader
     // The build to load instead of a module that could not be replaced on disk, by path of the module.
     private readonly Dictionary<string, string> _builtAssemblies = new(StringComparer.OrdinalIgnoreCase);
 
-    public EditorPluginModuleLoader(PluginManager manager)
+    // The date of the file each module was loaded from, by path of the module: its copy is what runs, whatever the file becomes.
+    private readonly Dictionary<string, DateTime> _loadedWriteTimes = new(StringComparer.OrdinalIgnoreCase);
+
+    private readonly string _copiesFolder;
+
+    // The copies made by this editor; created with the first one, kept until the process ends.
+    private EditorScratchFolder? _copies;
+
+    /// <param name="copiesFolder">Where the modules are copied; a folder of the user's temporary files by default.</param>
+    public EditorPluginModuleLoader(PluginManager manager, string? copiesFolder = null)
     {
+        _copiesFolder = copiesFolder ?? Path.Combine(Path.GetTempPath(), "casaeditor-plugins");
         ArgumentNullException.ThrowIfNull(manager);
         _manager = manager;
         manager.IsCollectible = true;
         manager.PrepareModule = PrepareModule;
 
         // The project before this one may have left its gameplay assembly, whose types would hide those of the plugins.
-        manager.Loading = () => EditorScriptAssemblyService.Unload();
+        manager.Loading = () =>
+        {
+            EditorScriptAssemblyService.Unload();
+            _loadedWriteTimes.Clear();
+        };
     }
 
     /// <summary>Loads the editor modules of the active plugins, in load order, in the context of the runtime modules.</summary>
@@ -55,6 +69,7 @@ public sealed class EditorPluginModuleLoader
                     continue;
                 }
 
+                _loadedWriteTimes[editor.AssemblyPath] = File.GetLastWriteTimeUtc(source);
                 if (PluginReferenceValidator.FindEditorProblem(plugin.Manifest, source, owners, out var usesEditorExecutable) is { } problem)
                 {
                     modules.Add(Fail(plugin, PluginStage.Dependency, problem));
@@ -87,6 +102,15 @@ public sealed class EditorPluginModuleLoader
     /// <summary>The file a module is loaded from: the module itself, or the build that could not replace it.</summary>
     internal string GetSourcePath(string assemblyPath) => _builtAssemblies.GetValueOrDefault(assemblyPath, assemblyPath);
 
+    /// <summary>
+    /// True when the module that runs is not the current one: it was never loaded, its file was replaced since (a build made outside
+    /// the editor), or a source of its csproj is newer.
+    /// </summary>
+    internal bool IsOutOfDate(PluginBuildModule module)
+        => !_loadedWriteTimes.TryGetValue(module.AssemblyPath, out var loadedWriteTime)
+            || File.GetLastWriteTimeUtc(GetSourcePath(module.AssemblyPath)) != loadedWriteTime
+            || EditorScriptReloadCoordinator.HasSourceNewerThan(module.CsprojPath, loadedWriteTime);
+
     /// <summary>Gives the builds to load instead of the modules they could not replace; the previous ones are forgotten.</summary>
     internal void SetBuiltAssemblies(IReadOnlyDictionary<string, string> builtAssemblies)
     {
@@ -100,6 +124,7 @@ public sealed class EditorPluginModuleLoader
     private string PrepareModule(PluginManifest? manifest, string assemblyPath)
     {
         var source = GetSourcePath(assemblyPath);
+        _loadedWriteTimes[assemblyPath] = File.GetLastWriteTimeUtc(source);
         if (manifest == null)
         {
             // The gameplay assembly lies in the folder of the project: only its own files are copied, as without plugin.
@@ -174,13 +199,14 @@ public sealed class EditorPluginModuleLoader
         return suffix.ToLowerInvariant() is ".dll" or ".pdb" or ".deps.json";
     }
 
-    private static string CopyFolder(string assemblyPath)
+    private string CopyFolder(string assemblyPath)
         => CopyFiles(assemblyPath, Directory.EnumerateFiles(Path.GetDirectoryName(assemblyPath)!, "*", SearchOption.AllDirectories));
 
-    private static string CopyFiles(string assemblyPath, IEnumerable<string> files)
+    private string CopyFiles(string assemblyPath, IEnumerable<string> files)
     {
         var sourceFolder = Path.GetDirectoryName(assemblyPath)!;
-        var shadowFolder = Path.Combine(Path.GetTempPath(), "casaeditor-plugins", Guid.NewGuid().ToString("N"));
+        _copies ??= new EditorScratchFolder(_copiesFolder, Guid.NewGuid().ToString("N"));
+        var shadowFolder = Path.Combine(_copies.Path, Guid.NewGuid().ToString("N"));
         foreach (var file in files)
         {
             var target = Path.Combine(shadowFolder, Path.GetRelativePath(sourceFolder, file));

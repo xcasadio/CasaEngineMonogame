@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using CasaEngine.Core.Logging;
 using CasaEngine.Editor.Controls.ContextualPanels;
 using CasaEngine.Editor.Extensibility;
 using CasaEngine.Editor.Extensibility.Registries;
@@ -9,7 +10,6 @@ using CasaEngine.Editor.History;
 using CasaEngine.Editor.PlayMode;
 using CasaEngine.Editor.ViewportHandles;
 using CasaEngine.Editor.Workspaces;
-using CasaEngine.EditorServices.PlayMode;
 using CasaEngine.EditorServices.Plugins;
 using CasaEngine.Engine.Plugins;
 using CasaEngine.Framework.Application;
@@ -18,11 +18,10 @@ using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.Docking.DockLayout;
 using Microsoft.Xna.Framework;
-using Newtonsoft.Json.Linq;
 
 namespace CasaEngine.Editor;
 
-/// <summary>The plugins of the open project in the editor (ADR-0393, ADR-0394): their life, their panels and their menus.</summary>
+/// <summary>The plugins of the open project in the editor (ADR-0406, ADR-0407): their life, their panels and their menus.</summary>
 public partial class GameEditor
 {
     private readonly EditorExtensionRegistries _pluginRegistries = EditorExtensionRegistries.Current;
@@ -31,6 +30,10 @@ public partial class GameEditor
     private EditorPluginReloadCoordinator _pluginReload;
     private SharedAssetReloadGuard _sharedAssetReloadGuard;
     private PluginPanelViews _pluginPanelViews;
+    private readonly ReloadedWorldKeeper _reloadedWorld = new();
+
+    // Set until the frame that loads it.
+    private string _firstWorldToOpen;
 
     // The assets opened by a plugin, by id of their panel.
     private readonly Dictionary<string, PluginAssetDocumentPanel> _pluginDocuments = new(StringComparer.Ordinal);
@@ -69,8 +72,17 @@ public partial class GameEditor
     {
         _pluginPanelsToOpen = new List<string>();
         _pluginHost.Activate(_pluginLoader.LoadEditorModules(), GetCurrentProjectDirectory());
-        PluginPanelViews.Refresh();
+
+        // The contents of the panels read the world when they are created: they wait for it.
+        PluginPanelViews.Suspend();
+        if (_editorRuntime != null)
+        {
+            _editorRuntime.GameManager.WorldLoaded -= OnWorldLoadedResumePluginPanels;
+            _editorRuntime.GameManager.WorldLoaded += OnWorldLoadedResumePluginPanels;
+        }
     }
+
+    private void OnWorldLoadedResumePluginPanels(object sender, EventArgs e) => _pluginPanelViews?.Resume();
 
     /// <summary>Once the layout is there: opens what the plugins asked for, and gives the panels their current titles.</summary>
     private void ShowPluginPanels()
@@ -103,6 +115,7 @@ public partial class GameEditor
     /// </summary>
     private void OnProjectClosedStopPlugins(object sender, EventArgs e)
     {
+        _reloadedWorld.Forget();
         if (GameSettings.PluginManager.Plugins.Count == 0)
         {
             return;
@@ -119,18 +132,34 @@ public partial class GameEditor
     /// <summary>Clears the edited world and shows an empty one, so that no view, tree or selection keeps an object of the old one.</summary>
     private void CloseEditWorld()
     {
+        if (_editorRuntime?.GameManager.CurrentWorld != null)
+        {
+            ShowEmptyWorld();
+        }
+    }
+
+    /// <summary>Shows an empty world in place of the current one, or of the one that could not be loaded.</summary>
+    /// <returns>The empty world.</returns>
+    private World ShowEmptyWorld()
+    {
         _editorSelection.Clear();
         _editorContext.ClearSelection();
-        var gameManager = _editorRuntime?.GameManager;
-        if (gameManager?.CurrentWorld == null)
+        var gameManager = _editorRuntime.GameManager;
+        try
         {
-            return;
+            gameManager.CurrentWorld?.Clear();
+        }
+        catch (Exception exception)
+        {
+            // From the code of an entity that leaves: the world is replaced all the same.
+            Logs.WriteError($"The world could not be closed cleanly: {exception}");
         }
 
-        gameManager.CurrentWorld.Clear();
+        var empty = new World { Name = "Empty" };
         gameManager.SetWorldToLoad((string)null);
-        gameManager.SetWorldToLoad(new World { Name = "Empty" });
+        gameManager.SetWorldToLoad(empty);
         gameManager.UpdateWorld(new GameTime());
+        return empty;
     }
 
     /// <summary>The editor exits, once its worlds are closed: the plugins are stopped, and their code goes with the process.</summary>
@@ -411,22 +440,52 @@ public partial class GameEditor
         }
 
         var projectPath = GetCurrentProjectDirectory();
-        if (onlyWhenOutOfDate && !_pluginReload.IsOutOfDate(settings, projectPath))
+        if (!onlyWhenOutOfDate || _pluginReload.IsOutOfDate(settings, projectPath))
         {
-            ready = true;
+            string worldError = null;
+            var reloaded = _pluginReload.TryReload(
+                settings,
+                projectPath,
+                ReleasePluginObjects,
+                () => worldError = RestorePluginObjects(),
+                message => _messageBoxes.ShowMessage("Build Scripts", message));
+            if (worldError != null)
+            {
+                ShowReloadedWorldError(worldError);
+                return true;
+            }
+
+            if (!reloaded && _pluginReload.FindNotRunning().Count == 0)
+            {
+                return true;
+            }
+        }
+
+        ready = !onlyWhenOutOfDate || CanPlayWithPlugins();
+        return true;
+    }
+
+    /// <summary>False, with a message, when the game would run without a plugin or without the world of the author.</summary>
+    private bool CanPlayWithPlugins()
+    {
+        var problems = _pluginReload.FindNotRunning().Select(failure => failure.ToString()).ToList();
+        if (IsWorldWaiting)
+        {
+            problems.Add("The world could not be opened: repair the code, or repair or restore the world file.");
+        }
+
+        return CanPlay(problems);
+    }
+
+    private bool CanPlay(List<string> problems)
+    {
+        if (problems.Count == 0)
+        {
             return true;
         }
 
-        ReloadedWorld world = null;
-        ready = TryPersistWorld(
-            () => _pluginReload.TryReload(
-                settings,
-                projectPath,
-                () => world = ReleasePluginObjects(),
-                () => RestorePluginObjects(world),
-                message => _messageBoxes.ShowMessage("Build Scripts", message)),
-            error => ShowWorldPersistenceError("Reload Plugins", error));
-        return true;
+        _messageBoxes.ShowMessage("Play", $"Repair what is listed here, then use File > Build Scripts.\n\n{string.Join("\n", problems)}");
+        return false;
     }
 
     private IReadOnlyList<string> FindUnsavedPluginDocuments()
@@ -436,35 +495,57 @@ public partial class GameEditor
         return ModifiedDocuments.GetModifiedTitles(documents);
     }
 
-    /// <summary>Lets go of every object that may be of a plugin, and returns what is needed to show the same world again.</summary>
-    private ReloadedWorld ReleasePluginObjects()
+    /// <summary>Keeps the content of the world, then lets go of every object that may be of a plugin.</summary>
+    private void ReleasePluginObjects()
     {
-        var world = _editorRuntime?.GameManager.CurrentWorld;
-        var snapshot = world == null ? null : new ReloadedWorld(EditorWorldPlaySnapshot.Capture(world), world.FileName);
+        // First, and alone allowed to throw: the reload is then refused with nothing released.
+        _reloadedWorld.Capture(_editorRuntime?.GameManager.CurrentWorld);
         _editorHistory.ClearCommands();
         _sharedAssetReloadGuard.Release();
         CloseEditWorld();
         StopEditorPlugins();
-        return snapshot;
     }
 
-    /// <param name="world">Null when nothing was released, because the world could not be captured.</param>
-    private void RestorePluginObjects(ReloadedWorld world)
+    /// <summary>Starts the editor modules and shows the kept world again. Returns null, or why the world could not be opened.</summary>
+    private string RestorePluginObjects()
     {
         StartEditorPlugins();
-        if (world != null)
-        {
-            // Loaded at once, so that a play session started by the same action copies a complete world.
-            var gameManager = _editorRuntime.GameManager;
-            gameManager.SetWorldToLoad(EditorWorldPlaySnapshot.CreatePlayWorld(world.Content, world.FileName));
-            gameManager.UpdateWorld(new GameTime());
-        }
 
+        // Loaded at once, so that a play session started by the same action copies a complete world.
+        var worldError = _reloadedWorld.TryRestore(OpenWorldNow, ShowEmptyWorld);
+
+        // Without a world to restore, no load has done it.
+        PluginPanelViews.Resume();
         CloseMissingPluginPanels();
         ShowPluginPanels();
         _entityDetailsPanel?.RefreshScriptRow();
         _entityAssetInspectorPanel?.RefreshScriptRow();
+        return worldError;
     }
+
+    /// <summary>True while an empty world stands for the one of the author, which the current code cannot open.</summary>
+    private bool IsWorldWaiting => _reloadedWorld.IsWaiting(_editorRuntime?.GameManager.CurrentWorld);
+
+    private void OpenWorldNow(World world)
+    {
+        _editorRuntime.GameManager.SetWorldToLoad(world);
+        _editorRuntime.GameManager.UpdateWorld(new GameTime());
+    }
+
+    private void ShowReloadedWorldError(string worldError)
+        => _messageBoxes.ShowMessage(
+            "Build Scripts",
+            $"The world could not be opened with the new code: {worldError}\n\nIts content is kept, with the changes that are not saved. "
+            + "Repair the cause, in the code or in the world file, then use File > Build Scripts again. Nothing is kept of what is added to the empty world shown meanwhile.");
+
+    private void ShowOpenedWorldError(string fileName, string worldError)
+        => _messageBoxes.ShowMessage(
+            "Open World",
+            $"The world '{fileName}' could not be opened: {worldError}\n\nAn empty world is shown, and the file is not changed. Repair the cause: "
+            + "the code, or the world file if it is missing or invalid. Then use File > Build Scripts."
+            + (_reloadedWorld.KeepsContent(_editorRuntime?.GameManager.CurrentWorld)
+                ? " The world edited before is still kept, with the changes that are not saved: it is the one that opens then."
+                : string.Empty));
 
     /// <summary>Closes the panels an active plugin no longer has. Those of a plugin that failed wait for it to be repaired.</summary>
     private void CloseMissingPluginPanels()
@@ -478,6 +559,4 @@ public partial class GameEditor
             }
         }
     }
-
-    private sealed record ReloadedWorld(JObject Content, string FileName);
 }

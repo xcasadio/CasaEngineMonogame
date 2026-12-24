@@ -6,7 +6,7 @@ using Newtonsoft.Json.Linq;
 namespace CasaEngine.EditorServices.Splines;
 
 /// <summary>
-/// Writes a <c>.spline</c> file (ADR-0391). Every number is read back with the same bits, by the engine or by any JSON reader
+/// Writes a <c>.spline</c> file (ADR-0404). Every number is read back with the same bits, by the engine or by any JSON reader
 /// that reads doubles, and the same curve always gives the same text.
 /// </summary>
 internal static class EditorSplineAssetJsonWriter

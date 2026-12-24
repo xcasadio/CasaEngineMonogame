@@ -7,7 +7,7 @@ using CasaEngine.EditorServices.Plugins;
 namespace CasaEngine.Editor.Extensibility;
 
 /// <summary>
-/// Refuses a reload of the plugins while a shared asset edited in the viewport is not saved (ADR-0393): the reload clears the undo
+/// Refuses a reload of the plugins while a shared asset edited in the viewport is not saved (ADR-0406): the reload clears the undo
 /// history, so the change could no longer be undone.
 /// </summary>
 internal sealed class SharedAssetReloadGuard

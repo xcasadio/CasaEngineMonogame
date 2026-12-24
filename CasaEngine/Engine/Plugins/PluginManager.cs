@@ -18,7 +18,7 @@ public enum PluginFailurePolicy
 
 /// <summary>
 /// Loads the runtime part of the enabled plugins of a project, then its gameplay assembly, in one load context, and stops them in
-/// reverse order (ADR-0393). A project without enabled plugin never comes here: see <see cref="AssemblyManager"/>.
+/// reverse order (ADR-0406). A project without enabled plugin never comes here: see <see cref="AssemblyManager"/>.
 /// </summary>
 public sealed class PluginManager
 {
@@ -26,12 +26,21 @@ public sealed class PluginManager
 
     // The started plugins, in load order; the gameplay assembly, when there is one, is the last.
     private readonly List<LoadedPlugin> _started = new();
+    private IReadOnlyList<PluginFailure> _failures = Array.Empty<PluginFailure>();
     private PluginAssemblyHost _host;
+
+    // The user interface keeps what it drew last until its next update, so code unloaded within a frame can be collected only later.
+    private const int FramesBeforeReleaseCheck = 3;
+    private readonly List<WeakReference> _uncollectedContexts = new();
+    private int _framesToReleaseCheck;
 
     public PluginFailurePolicy FailurePolicy { get; set; } = PluginFailurePolicy.Throw;
 
     /// <summary>The plugins of the open project, in load order, then the disabled and the failed ones.</summary>
     public IReadOnlyList<LoadedPlugin> Plugins => _plugins;
+
+    /// <summary>What does not run since the last load, the gameplay assembly included; empty when everything runs.</summary>
+    internal IReadOnlyList<PluginFailure> Failures => _failures;
 
     /// <summary>True in the editor: the modules are loaded in a context that can be unloaded.</summary>
     internal bool IsCollectible { get; set; }
@@ -92,6 +101,7 @@ public sealed class PluginManager
             StartGameplayAssembly(settings.GameplayDllName, new PluginContext(launchArguments ?? Array.Empty<string>(), projectPath), failures);
         }
 
+        _failures = failures;
         if (failures.Count > 0 && FailurePolicy == PluginFailurePolicy.Throw)
         {
             Unload();
@@ -101,14 +111,53 @@ public sealed class PluginManager
 
     /// <summary>
     /// Stops the plugins in reverse order and forgets them. For each one: <see cref="IPluginWithShutdown.Shutdown"/>, then its
-    /// registrations. False when an unloadable context stays alive, which is also logged.
+    /// registrations. False when an unloadable context is still alive: <see cref="UpdateReleaseCheck"/> looks at it again.
     /// </summary>
     public bool Unload()
     {
         StopAll();
         var host = _host;
         _host = null;
-        return host?.Unload() ?? true;
+        if (host == null || host.Unload())
+        {
+            return true;
+        }
+
+        _uncollectedContexts.Add(host.UncollectedContext);
+        _framesToReleaseCheck = FramesBeforeReleaseCheck;
+        return false;
+    }
+
+    /// <summary>
+    /// Called by the editor at each frame. A few frames after an unload that left code alive, looks once more and logs the result.
+    /// </summary>
+    /// <returns>True when that code is freed, false when something else keeps it, null at the frames that do not look.</returns>
+    internal bool? UpdateReleaseCheck()
+    {
+        if (_uncollectedContexts.Count == 0 || --_framesToReleaseCheck > 0)
+        {
+            return null;
+        }
+
+        var areFreed = true;
+
+        foreach (var context in _uncollectedContexts)
+        {
+            if (PluginAssemblyHost.TryCollect(context, 5))
+            {
+                Logs.WriteInfo("Plugin context unloaded.");
+            }
+            else
+            {
+                areFreed = false;
+                Logs.WriteWarning(
+                    "The code of the previous plugins stays in memory, because something still refers to it. The code in use is not affected. "
+                    + "After many reloads, restart the editor to give the memory back.");
+            }
+        }
+
+        _uncollectedContexts.Clear();
+        return areFreed;
     }
 
     /// <summary>Stops the plugins like <see cref="Unload"/>, for a process that ends: nothing waits for their code to be collected.</summary>
@@ -129,6 +178,7 @@ public sealed class PluginManager
 
         _started.Clear();
         _plugins.Clear();
+        _failures = Array.Empty<PluginFailure>();
     }
 
     private static void Stop(LoadedPlugin plugin)

@@ -1,4 +1,5 @@
 using System;
+using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
@@ -58,6 +59,17 @@ internal sealed class EditorSession : IEditorSession
 
         _reportedEntity = SelectedEntity;
         _reportedComponent = SelectedComponent;
-        SelectionChanged?.Invoke();
+        foreach (Action handler in SelectionChanged?.GetInvocationList() ?? [])
+        {
+            try
+            {
+                handler();
+            }
+            catch (Exception exception)
+            {
+                // The selection of the editor, and the handlers of the others, go on.
+                Logs.WriteError($"Plugin module '{handler.Method.Module.Assembly.GetName().Name}': its handler of the selection failed: {exception}");
+            }
+        }
     }
 }

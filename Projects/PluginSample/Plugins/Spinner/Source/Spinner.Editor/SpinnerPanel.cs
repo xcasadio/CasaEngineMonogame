@@ -7,9 +7,12 @@ namespace Spinner.Editor;
 /// <summary>Counts the spinners of the open world, and reverses them all.</summary>
 public sealed class SpinnerPanel : MGStackPanel, IDisposable
 {
+    private static readonly TimeSpan RefreshPeriod = TimeSpan.FromSeconds(0.5);
+
     private readonly IEditorSession _session;
     private readonly SpinnerTools _tools;
     private readonly MGTextBlock _summary;
+    private TimeSpan _nextRefresh;
 
     public SpinnerPanel(MGWindow window, IEditorSession session, SpinnerTools tools)
         : base(window, Orientation.Vertical)
@@ -29,6 +32,20 @@ public sealed class SpinnerPanel : MGStackPanel, IDisposable
 
         _session.SelectionChanged += Refresh;
         Refresh();
+    }
+
+    /// <summary>
+    /// Reads the world again twice per second: nothing tells the panel that a speed was edited, or that a reload has just opened
+    /// the world again.
+    /// </summary>
+    public override void UpdateSelf(ElementUpdateArgs UA)
+    {
+        base.UpdateSelf(UA);
+        if (UA.BA.TotalElapsed >= _nextRefresh)
+        {
+            _nextRefresh = UA.BA.TotalElapsed + RefreshPeriod;
+            Refresh();
+        }
     }
 
     /// <summary>Called by the editor when the panel is closed.</summary>

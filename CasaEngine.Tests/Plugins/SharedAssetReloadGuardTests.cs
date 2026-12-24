@@ -7,7 +7,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Plugins;
 
-/// <summary>A shared asset changed by a viewport handle and not saved refuses the reload of the plugins (ADR-0393).</summary>
+/// <summary>A shared asset changed by a viewport handle and not saved refuses the reload of the plugins (ADR-0406).</summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class SharedAssetReloadGuardTests : IDisposable
 {

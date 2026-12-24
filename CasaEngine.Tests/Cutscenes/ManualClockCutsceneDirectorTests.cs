@@ -186,6 +186,67 @@ public sealed class ManualClockCutsceneDirectorTests
         Assert.Equal(1, MeasureSteps(world, new FaceEntityCutsceneActionData { EntityName = "Actor", TowardName = "Target", Seconds = tiny }));
     }
 
+    /// <summary>
+    /// A zero wait lets the next action run on the same step; a wait of 25 614 steps stored as a float at 25 per second, one
+    /// step longer before the tolerance of ADR-0392 D7, ends on step 25 614, while some frames hold the step (the world
+    /// updates, no Step) and the others advance it by three Step calls.
+    /// </summary>
+    [Fact]
+    public void AZeroWait_AndAWaitOfNSteps_EndOnTheirStep_WithHeldFramesAndSeveralStepsPerFrame()
+    {
+        const int rate = 25;
+        const int steps = 25614;
+        var world = new World();
+        CutsceneDirector director = world.RuntimeSystems.CreateCutsceneDirector(rate);
+        var afterZero = new EventCutsceneActionData { Name = "after zero" };
+        var afterWait = new EventCutsceneActionData { Name = "after wait" };
+        long afterZeroStep = -1;
+        long afterWaitStep = -1;
+        director.ActionStarted += (in CutsceneActionNotification notification) =>
+        {
+            if (ReferenceEquals(notification.Action, afterZero))
+            {
+                afterZeroStep = notification.ElapsedFrames;
+            }
+            else if (ReferenceEquals(notification.Action, afterWait))
+            {
+                afterWaitStep = notification.ElapsedFrames;
+            }
+        };
+
+        director.Play(new CutsceneAsset
+        {
+            Name = "Held",
+            RootAction = new SequenceCutsceneActionData
+            {
+                Actions =
+                {
+                    new WaitCutsceneActionData { Seconds = 0f },
+                    afterZero,
+                    new WaitCutsceneActionData { Seconds = (float)steps / rate },
+                    afterWait,
+                },
+            },
+        });
+
+        for (int frame = 0; afterWaitStep < 0 && frame < 20000; frame++)
+        {
+            UpdateWorld(world, 1, 1f / 60f);
+            if (frame % 4 == 3)
+            {
+                continue;
+            }
+
+            for (int index = 0; index < 3 && afterWaitStep < 0; index++)
+            {
+                director.Step();
+            }
+        }
+
+        Assert.Equal(0, afterZeroStep);
+        Assert.Equal(steps, afterWaitStep);
+    }
+
     [Fact]
     public void AnEndlessRepeatOfATinyWait_KeepsPlaying()
     {
@@ -211,9 +272,6 @@ public sealed class ManualClockCutsceneDirectorTests
         new MoveToCutsceneActionData { EntityName = "Actor" },
         new NavigateToCutsceneActionData { EntityName = "Actor" },
         new FadeScreenCutsceneActionData { DurationSeconds = 1f },
-#pragma warning disable CS0618 // The deprecated FadeScreenFrames (ADR-0341) is still refused on a game-driven clock.
-        new FadeScreenFramesCutsceneActionData { Frames = 10 },
-#pragma warning restore CS0618
         new PlayVideoCutsceneActionData { Target = "video" },
         new PlayVideoSpriteCutsceneActionData { EntityName = "Actor" },
         new StartVideoSpriteCutsceneActionData { EntityName = "Actor" },

@@ -34,7 +34,7 @@ Le besoin vient du chantier RacingGame : le jeu doit fournir ses propres outils 
   - `Build Scripts` et Play compilent tous les modules puis rechargent tous les plugins ensemble ; le rechargement est refusé, avec le nom, tant qu'un document de plugin ou un asset partagé modifié par une poignée n'est pas enregistré.
 - **Livraison** : les binaires runtime et éditeur sont dans deux dossiers distincts. Le runtime ne lit jamais le module éditeur. L'éditeur refuse un module runtime qui référence l'éditeur.
 - **Sample** : `Projects/PluginSample`, un plugin minimal avec ses deux parties.
-- **Tests, documentation, ADR-0393 et ADR-0394.**
+- **Tests, documentation, ADR-0406 et ADR-0407.**
 
 Aucun changement incompatible. Un projet sans clé `Plugins` suit exactement le chemin actuel, et l'enregistrement n'ajoute aucune clé à son fichier.
 
@@ -72,7 +72,7 @@ Aucune. Aucune spec existante de `openspec/specs/` ne décrit les plugins.
 - **Editor** : nouveau `docs/editor/editor-plugins.md` ; `docs/editor/scripting-and-coroutines-editor.md` (Build Scripts avec plugins).
 - **Architecture** : `docs/architecture/scripting-and-coroutines.md` (chargement, contexte, rechargement), `docs/architecture/editor-shell.md` (registres).
 - **Tutorials** : nouveau `docs/tutorials/project-plugin.md`, construit sur le sample.
-- **ADR** : ADR-0393 (plugins de projet : format, contexte unique, erreurs) et ADR-0394 (contrat d'extension de l'éditeur).
+- **ADR** : ADR-0406 (plugins de projet : format, contexte unique, erreurs) et ADR-0407 (contrat d'extension de l'éditeur).
 - **Screenshots** : une capture de l'éditeur avec le panneau et l'éditeur de composant du sample.
 - **Examples** : `Projects/PluginSample` ; les extraits des documents viennent de ses fichiers.
 - **Documentation validation** : `bash Tools/check-docs.sh --strict`, index des dossiers, lignes S07 et shell de l'éditeur dans `docs/documentation-coverage.md`.
