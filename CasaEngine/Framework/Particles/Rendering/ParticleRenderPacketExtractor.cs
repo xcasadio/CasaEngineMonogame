@@ -13,13 +13,23 @@ public static class ParticleRenderPacketExtractor
     internal static int Extract(ParticleRuntimeInstance runtimeInstance, Vector3 cameraPosition, Color colorTint, Vector3 colorScale, List<ParticleRenderPacket> destination)
     {
         ArgumentNullException.ThrowIfNull(runtimeInstance);
+        return Extract(runtimeInstance, runtimeInstance.WorldMatrix, cameraPosition, colorTint, colorScale, destination);
+    }
+
+    /// <summary>
+    /// As the overload above, the living particles being placed by <paramref name="worldMatrix"/> instead of the matrix of the
+    /// instance, which is neither read nor written: the matrix of one view for an instance several views draw (ADR-0412).
+    /// </summary>
+    internal static int Extract(ParticleRuntimeInstance runtimeInstance, Matrix worldMatrix, Vector3 cameraPosition, Color colorTint, Vector3 colorScale, List<ParticleRenderPacket> destination)
+    {
+        ArgumentNullException.ThrowIfNull(runtimeInstance);
         ArgumentNullException.ThrowIfNull(destination);
 
         destination.Clear();
         for (int emitterIndex = 0; emitterIndex < runtimeInstance.Emitters.Length; emitterIndex++)
         {
             ParticleEmitterRuntime emitter = runtimeInstance.Emitters[emitterIndex];
-            ExtractEmitter(emitter, emitterIndex, emitter.AliveParticleIndices, emitter.Particles, runtimeInstance.WorldMatrix, cameraPosition, colorTint, colorScale, runtimeInstance.CameraOffsetOverride, destination);
+            ExtractEmitter(emitter, emitterIndex, emitter.AliveParticleIndices, emitter.Particles, worldMatrix, cameraPosition, colorTint, colorScale, runtimeInstance.CameraOffsetOverride, destination);
         }
 
         return destination.Count;

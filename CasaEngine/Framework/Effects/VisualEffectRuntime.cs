@@ -547,7 +547,14 @@ public sealed class VisualEffectRuntime
 
     private bool BuildParticles(ElementState state, VisualEffectParticlesElement particles, EffectAnchorData actionAnchor, Vector3 up, string path, out string failure)
     {
-        if (!BuildAnchor(state, particles.Anchor ?? actionAnchor, up, path, out failure))
+        EffectAnchorData anchor = particles.Anchor ?? actionAnchor;
+        if (VisualEffectValidator.GetParticlesCameraError(particles, anchor) is { } cameraError)
+        {
+            failure = $"{cameraError.Key} {cameraError.Problem}";
+            return false;
+        }
+
+        if (!BuildAnchor(state, anchor, up, path, out failure))
         {
             return false;
         }
@@ -594,12 +601,23 @@ public sealed class VisualEffectRuntime
                 return false;
             }
 
+            if (state.Anchor.Camera != null && GetCameraEmitterError(emitter.Definition) is { } emitterError)
+            {
+                failure = $"a camera anchor {emitterError}; particle effect {particles.ParticleAssetId}, emitter {emitterIndex} ('{emitter.Definition.Name}').";
+                return false;
+            }
+
             emitter.Looping = emitter.Definition.Looping;
         }
 
         if (particles.CameraOffsetParameter != null && _parameters.TryGetValue(particles.CameraOffsetParameter, out float cameraOffset))
         {
             component.RuntimeInstance.CameraOffsetOverride = cameraOffset;
+        }
+
+        if (state.Anchor.Camera != null)
+        {
+            component.ViewPlacement = new ViewPlacement { Camera = state.Anchor.Camera };
         }
 
         state.Root = component;
@@ -612,6 +630,11 @@ public sealed class VisualEffectRuntime
         DrawOnRenderClock(state);
         return true;
     }
+
+    // ADR-0412: a particle of World simulation has one absolute position for every view. An emitter that collides with the ground is of
+    // World simulation too.
+    private static string GetCameraEmitterError(ParticleEmitterDefinition definition)
+        => definition.Simulation.SimulationSpace != ParticleSimulationSpace.Local ? "needs emitters in Local simulation" : null;
 
     // ADR-0380: a trail reads its own anchor (never the one of the action), and its ring of samples is allocated here, once.
     private bool BuildTrail(ElementState state, VisualEffectTrailElement trail, Vector3 up, string path, out string failure)

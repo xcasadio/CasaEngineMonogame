@@ -9,6 +9,7 @@ using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Particles.Rendering;
 using CasaEngine.Framework.Particles.Runtime;
+using CasaEngine.Framework.Rendering;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
 
@@ -110,6 +111,12 @@ public class ParticleSystemComponent : SceneComponent
     /// clock (ADR-0378); null otherwise.
     /// </summary>
     internal Effects.EffectElementRenderState EffectRenderState { get; set; }
+
+    /// <summary>
+    /// How each view places the particles of an effect element anchored in the frame of the camera (ADR-0412); null, the default,
+    /// draws them where the component is. The simulation does not read it. Runtime only.
+    /// </summary>
+    internal ViewPlacement ViewPlacement { get; set; }
 
     public int LastEmittedCount { get; private set; }
 
@@ -313,24 +320,36 @@ public class ParticleSystemComponent : SceneComponent
             return;
         }
 
+        ExtractPackets(in frame);
+        _particleRendererComponent.Submit(_renderPackets);
+    }
+
+    /// <summary>Puts in <see cref="RenderPackets"/> the particles as the view of <paramref name="frame"/> draws them.</summary>
+    internal void ExtractPackets(in RenderFrame frame)
+    {
+        // The matrix of this view goes to the extraction only: the one of the instance stays that of the logic (ADR-0412).
+        Matrix world = WorldMatrixWithScale;
+        Matrix drawnWorld = ViewPlacement != null ? ViewPlacement.Apply(world, world.Translation, in frame) : world;
         long extractionStartTimestamp;
         if (EffectRenderState != null && EffectRenderState.TryGetDrawnParticles(out ParticleRenderSnapshot snapshot, out Vector3 drawnColorScale))
         {
             // Inside the render scope of its clock: the particles of the drawn step, placed by the drawn root; the matrix of the
             // instance stays the logic one (ADR-0378).
             extractionStartTimestamp = Stopwatch.GetTimestamp();
-            LastExtractedPacketCount = ParticleRenderPacketExtractor.Extract(_runtimeInstance, snapshot, WorldMatrixWithScale, frame.CameraPosition, ColorTint, drawnColorScale, _renderPackets);
+            LastExtractedPacketCount = ParticleRenderPacketExtractor.Extract(_runtimeInstance, snapshot, drawnWorld, frame.CameraPosition, ColorTint, drawnColorScale, _renderPackets);
         }
         else
         {
-            _runtimeInstance.WorldMatrix = WorldMatrixWithScale;
+            _runtimeInstance.WorldMatrix = world;
             extractionStartTimestamp = Stopwatch.GetTimestamp();
-            LastExtractedPacketCount = ParticleRenderPacketExtractor.Extract(_runtimeInstance, frame.CameraPosition, ColorTint, ColorScale, _renderPackets);
+            LastExtractedPacketCount = ParticleRenderPacketExtractor.Extract(_runtimeInstance, drawnWorld, frame.CameraPosition, ColorTint, ColorScale, _renderPackets);
         }
 
         LastExtractionCpuMilliseconds = GetElapsedMilliseconds(extractionStartTimestamp);
-        _particleRendererComponent.Submit(_renderPackets);
     }
+
+    /// <summary>The particles of the last extraction.</summary>
+    internal IReadOnlyList<ParticleRenderPacket> RenderPackets => _renderPackets;
 
     public override void Load(JObject element)
     {
