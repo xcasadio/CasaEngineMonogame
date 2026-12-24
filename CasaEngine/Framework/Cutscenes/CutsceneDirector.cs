@@ -1420,19 +1420,30 @@ public sealed class CutsceneDirector
     /// <summary>Remembers an AnimateTransform that gives its start pose back: the end of its play does it if the action did not.</summary>
     internal void AddRestoredAnimation(CutsceneTransformAnimation animation) => _restoredAnimations.Add(animation);
 
-    /// <summary>Forgets an AnimateTransform that is over. False when the end of its play already restored it.</summary>
-    internal bool RemoveRestoredAnimation(CutsceneTransformAnimation animation) => _restoredAnimations.Remove(animation);
+    /// <summary>Gives back the pose of an AnimateTransform that is over; nothing when the end of its play already did.</summary>
+    internal void RestoreAnimatedTransform(CutsceneTransformAnimation animation)
+    {
+        int index = _restoredAnimations.IndexOf(animation);
+        if (index >= 0)
+        {
+            RestoreAnimatedTransformAt(index);
+        }
+    }
 
-    // Before a replacing play reads or poses anything. The last one started goes first, so that of two actions on the same
-    // property the pose the first one found is the one that stays.
+    // Before a replacing play reads or poses anything. The first one started found the start pose: it goes last and writes it.
     private void RestoreAnimatedTransforms()
     {
         for (int index = _restoredAnimations.Count - 1; index >= 0; index--)
         {
-            CutsceneActionCoroutineFactory.RestoreAnimatedTransform(this, _restoredAnimations[index]);
+            RestoreAnimatedTransformAt(index);
         }
+    }
 
-        _restoredAnimations.Clear();
+    private void RestoreAnimatedTransformAt(int index)
+    {
+        CutsceneTransformAnimation animation = _restoredAnimations[index];
+        _restoredAnimations.RemoveAt(index);
+        CutsceneActionCoroutineFactory.RestoreAnimatedTransform(this, animation, _restoredAnimations, index);
     }
 
     /// <summary>A camera shake of the play: the instant of the play it started at.</summary>

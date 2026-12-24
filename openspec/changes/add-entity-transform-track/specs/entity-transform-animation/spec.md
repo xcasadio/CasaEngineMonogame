@@ -44,7 +44,7 @@ Une clé de piste continue SHALL pouvoir fixer la loi du segment qu'elle ouvre :
 
 ### Requirement: Fin et retour
 
-Avec `at_end` à `restore`, le moteur SHALL rendre la pose de départ des propriétés animées à la fin de l'action et à tout arrêt de la lecture, avant une lecture de remplacement. Avec `keep`, la valeur par défaut, l'entité SHALL garder sa dernière pose.
+Avec `at_end` à `restore`, le moteur SHALL rendre la pose de départ des propriétés animées à la fin de l'action et à tout arrêt de la lecture, avant une lecture de remplacement. Avec `keep`, la valeur par défaut, l'entité SHALL garder sa dernière pose. Quand plusieurs actions `restore` d'une lecture animent la même propriété, la dernière à finir SHALL rendre la pose trouvée par la première.
 
 #### Scenario: Dernière clé vue
 
@@ -55,6 +55,11 @@ Avec `at_end` à `restore`, le moteur SHALL rendre la pose de départ des propri
 
 - **WHEN** une action `restore` est interrompue à mi-chemin
 - **THEN** l'entité retrouve aussitôt sa position, son orientation et son échelle de départ
+
+#### Scenario: Deux retours qui se chevauchent
+
+- **WHEN** une seconde action `restore` commence pendant une première sur la même propriété, et que l'une finit avant l'autre
+- **THEN** celle qui finit d'abord ne coupe pas le mouvement de l'autre, et l'entité finit à la pose qu'elle avait avant la première
 
 ### Requirement: Horloge et rendu
 

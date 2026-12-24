@@ -358,6 +358,110 @@ public sealed class AnimateTransformPlaybackTests
         Assert.Equal(StartPosition, _actor.LocalPosition);
     }
 
+    /// <summary>
+    /// The first action moves up from 0 to 0.4 s, or to 1 s; the second one moves sideways from 0.2 to 0.7 s: it starts and ends in the
+    /// middle of the first one, or outlives it.
+    /// </summary>
+    [Theory]
+    [InlineData(0.4f, false, false)]
+    [InlineData(0.4f, true, false)]
+    [InlineData(1f, false, false)]
+    [InlineData(1f, true, false)]
+    [InlineData(0.4f, false, true)]
+    [InlineData(1f, true, true)]
+    public void OfTwoActionsOnTheSameProperties_TheirEndsGiveBackThePoseTheFirstOneFound(float firstSeconds, bool isSecondBranchFirst, bool isWorldClock)
+    {
+        CutsceneActionData root = Overlapping(firstSeconds, isSecondBranchFirst);
+        CutsceneDirector director = _world.CutsceneDirector;
+        if (isWorldClock)
+        {
+            director.Play(Asset(root));
+        }
+        else
+        {
+            director = Play(root);
+        }
+
+        for (int step = 0; step < 14; step++)
+        {
+            if (isWorldClock)
+            {
+                Update(1f / Rate);
+            }
+            else
+            {
+                director.Step();
+            }
+        }
+
+        Assert.Equal(CutsceneRuntimeState.Completed, State(director));
+        AssertStartPose();
+    }
+
+    [Theory]
+    [InlineData(0.4f, false)]
+    [InlineData(0.4f, true)]
+    [InlineData(1f, false)]
+    [InlineData(1f, true)]
+    public void OfTwoActionsOnTheSameProperty_TheOneThatEndsFirst_DoesNotInterruptTheOther(float firstSeconds, bool isSecondBranchFirst)
+    {
+        CutsceneDirector director = Play(Overlapping(firstSeconds, isSecondBranchFirst));
+        var offsets = new List<Vector3>();
+        for (int step = 0; step < 14; step++)
+        {
+            director.Step();
+            offsets.Add(_actor.LocalPosition - StartPosition);
+        }
+
+        // The entity leaves its start pose once and comes back to it once.
+        int first = offsets.FindIndex(offset => offset != Vector3.Zero);
+        int last = offsets.FindLastIndex(offset => offset != Vector3.Zero);
+        Assert.True(first >= 0 && last < offsets.Count - 1, "the entity moves, then comes back");
+        Assert.DoesNotContain(Vector3.Zero, offsets.GetRange(first, last - first + 1));
+
+        // On the steps where only the first action moves the entity, it goes up without going back: the return of the second one
+        // is not drawn.
+        List<Vector3> firstOnly = offsets.GetRange(first, last - first + 1).FindAll(offset => MathF.Abs(offset.X) + MathF.Abs(offset.Z) < 1e-4f);
+        for (int index = 1; index < firstOnly.Count; index++)
+        {
+            Assert.True(firstOnly[index].Y > firstOnly[index - 1].Y, $"{firstOnly[index - 1].Y} then {firstOnly[index].Y}");
+        }
+    }
+
+    [Fact]
+    public void ThreeActionsInAChain_GiveBackThePoseTheFirstOneFound()
+    {
+        var parallel = new ParallelCutsceneActionData();
+        parallel.Actions.Add(Action(0.3f, new Vector3(0f, 10f, 0f), atEnd: AnimateTransformEnd.Restore));
+        parallel.Actions.Add(After(0.2f, Action(0.4f, new Vector3(5f, 0f, 0f), atEnd: AnimateTransformEnd.Restore)));
+        parallel.Actions.Add(After(0.5f, Action(0.5f, new Vector3(0f, 0f, 7f), atEnd: AnimateTransformEnd.Restore)));
+        CutsceneDirector director = Play(parallel);
+
+        Steps(director, 16);
+
+        Assert.Equal(CutsceneRuntimeState.Completed, State(director));
+        AssertStartPose();
+    }
+
+    [Fact]
+    public void OfTwoActionsThatShareOneProperty_EachGivesBackTheOthersAtItsOwnEnd()
+    {
+        var parallel = new ParallelCutsceneActionData();
+        parallel.Actions.Add(Action(0.4f, new Vector3(0f, 10f, 0f), scale: 2f, atEnd: AnimateTransformEnd.Restore));
+        parallel.Actions.Add(After(0.2f, Action(0.8f, new Vector3(5f, 0f, 0f), atEnd: AnimateTransformEnd.Restore)));
+        CutsceneDirector director = Play(parallel);
+
+        Steps(director, 7);
+
+        Assert.Equal(StartScale, _actor.LocalScale);
+        Assert.NotEqual(StartPosition, _actor.LocalPosition);
+
+        Steps(director, 8);
+
+        Assert.Equal(CutsceneRuntimeState.Completed, State(director));
+        AssertStartPose();
+    }
+
     [Fact]
     public void Restore_GivesTheStartPoseBack_WhenTheWorldIsCleared()
     {
@@ -478,6 +582,24 @@ public sealed class AnimateTransformPlaybackTests
 
         track.AddKey(Math.Round(seconds, 4), value.Value);
         action.Tracks.Add(new VisualEffectPropertyTrack(property, track));
+    }
+
+    private static SequenceCutsceneActionData After(float seconds, CutsceneActionData action)
+    {
+        var sequence = new SequenceCutsceneActionData();
+        sequence.Actions.Add(new WaitCutsceneActionData { Seconds = seconds });
+        sequence.Actions.Add(action);
+        return sequence;
+    }
+
+    private static ParallelCutsceneActionData Overlapping(float firstSeconds, bool isSecondBranchFirst)
+    {
+        CutsceneActionData first = Action(firstSeconds, new Vector3(0f, 10f, 0f), new Vector3(0f, 0f, 90f), 2f, AnimateTransformEnd.Restore);
+        CutsceneActionData second = After(0.2f, Action(0.5f, new Vector3(5f, 0f, 0f), new Vector3(40f, 0f, 0f), 3f, AnimateTransformEnd.Restore));
+        var parallel = new ParallelCutsceneActionData();
+        parallel.Actions.Add(isSecondBranchFirst ? second : first);
+        parallel.Actions.Add(isSecondBranchFirst ? first : second);
+        return parallel;
     }
 
     private static CutsceneAsset Asset(CutsceneActionData action) => new() { Name = "gesture", RootAction = action };

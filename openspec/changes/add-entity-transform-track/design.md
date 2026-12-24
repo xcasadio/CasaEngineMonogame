@@ -78,7 +78,7 @@ L'éditeur de clés de l'inspecteur `.vfx` est partagé, pas copié. La timeline
 
 ## Risks / Trade-offs
 
-- **Deux écrivains de la même propriété** : le dernier gagne, comme entre deux gestes.
+- **Deux écrivains de la même propriété** : le dernier gagne, comme entre deux gestes. Entre actions `restore` d'une même lecture, la fin est réglée : une action qui se termine laisse la propriété à celles qui l'animent encore, et transmet à la suivante la pose à rendre. La dernière à finir rend donc la pose trouvée par la première.
 - **Un tour de plus de 180° en un pas** se dessine par le chemin le plus court entre deux pas ; la logique reste exacte (limite d'ADR-0384).
 - **Les collisions gardent leur taille** quand l'échelle change ; la documentation le dit.
 - **L'éditeur de clés partagé** touche l'inspecteur `.vfx`, que les autres chantiers modifient aussi. S'il n'est pas séparable sans refonte, la tâche 2.1 s'arrête et pose la question.

@@ -27,7 +27,7 @@ Rejected: absolute values (one cutscene serves entities of different sizes throu
 
 - A jump is three keys: up with `decelerate`, down with `accelerate`.
 - `MoveBy`, `FaceEntity` and `RestoreTransform` do not change and stay the short form of simple gestures.
-- Two actions that write the same property are not arbitrated: the last one wins.
+- Two actions that write the same property are not arbitrated: the last one wins. Their ends are: among the `restore` actions of one play on the same property, the last one to end gives back the pose the first one found.
 - Collision shapes keep the scale they were built with.
 - A turn of more than 180° in one step is drawn along the shortest path between the two steps; the logic stays exact.
 - Files without a curve per key keep their bytes.

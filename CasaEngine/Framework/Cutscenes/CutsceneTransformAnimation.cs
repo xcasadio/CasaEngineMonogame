@@ -23,6 +23,11 @@ internal sealed class CutsceneTransformAnimation
     private readonly Vector3 _startPosition;
     private readonly Quaternion _startOrientation;
     private readonly Vector3 _startScale;
+
+    // What Restore gives back: the start pose, or the one handed over by an earlier animation that ended first (see Restore).
+    private Vector3 _restoredPosition;
+    private Quaternion _restoredOrientation;
+    private Vector3 _restoredScale;
     private readonly World _world;
     private readonly Entity _entity;
     private bool _isOver;
@@ -42,6 +47,9 @@ internal sealed class CutsceneTransformAnimation
         _startPosition = Root.LocalPosition;
         _startOrientation = Root.LocalOrientation;
         _startScale = Root.LocalScale;
+        _restoredPosition = _startPosition;
+        _restoredOrientation = _startOrientation;
+        _restoredScale = _startScale;
     }
 
     /// <summary>The root component the animation writes.</summary>
@@ -104,8 +112,14 @@ internal sealed class CutsceneTransformAnimation
     /// <summary>
     /// Gives back the start pose of the animated properties; the animation writes nothing more. An entity that left the world is not
     /// touched. False when nothing was written.
+    /// <para/>
+    /// A property that another animation of <paramref name="running"/> still moves is left to it: the first one that started after
+    /// this one takes over the pose to give back, since it found this animation halfway. So the last one to end gives back the pose
+    /// the first one found, whatever the order of the ends.
     /// </summary>
-    public bool Restore()
+    /// <param name="running">The animations that give their pose back and are not over, in the order of their starts, without this one.</param>
+    /// <param name="startedAfter">Index in <paramref name="running"/> of the first animation that started after this one.</param>
+    public bool Restore(List<CutsceneTransformAnimation> running, int startedAfter)
     {
         if (_isOver)
         {
@@ -118,23 +132,81 @@ internal sealed class CutsceneTransformAnimation
             return false;
         }
 
+        bool isWritten = false;
         if (_position != null)
         {
-            Root.LocalPosition = _startPosition;
+            if (!IsMovedByAnother(VisualEffectProperty.Position, running, startedAfter, out CutsceneTransformAnimation next))
+            {
+                Root.LocalPosition = _restoredPosition;
+                isWritten = true;
+            }
+            else if (next != null)
+            {
+                next._restoredPosition = _restoredPosition;
+            }
         }
 
         if (_rotation != null)
         {
-            Root.LocalOrientation = _startOrientation;
+            if (!IsMovedByAnother(VisualEffectProperty.Rotation, running, startedAfter, out CutsceneTransformAnimation next))
+            {
+                Root.LocalOrientation = _restoredOrientation;
+                isWritten = true;
+            }
+            else if (next != null)
+            {
+                next._restoredOrientation = _restoredOrientation;
+            }
         }
 
         if (_scale != null)
         {
-            Root.LocalScale = _startScale;
+            if (!IsMovedByAnother(VisualEffectProperty.Scale, running, startedAfter, out CutsceneTransformAnimation next))
+            {
+                Root.LocalScale = _restoredScale;
+                isWritten = true;
+            }
+            else if (next != null)
+            {
+                next._restoredScale = _restoredScale;
+            }
         }
 
-        return true;
+        return isWritten;
     }
+
+    /// <summary>
+    /// Whether another running animation moves this property of the same root; <paramref name="next"/> is the first one of them that
+    /// started after this animation, null when they all started before.
+    /// </summary>
+    private bool IsMovedByAnother(VisualEffectProperty property, List<CutsceneTransformAnimation> running, int startedAfter, out CutsceneTransformAnimation next)
+    {
+        bool isMoved = false;
+        for (int index = 0; index < running.Count; index++)
+        {
+            CutsceneTransformAnimation other = running[index];
+            if (ReferenceEquals(other.Root, Root) && other.HasTrack(property))
+            {
+                isMoved = true;
+                if (index >= startedAfter)
+                {
+                    next = other;
+                    return true;
+                }
+            }
+        }
+
+        next = null;
+        return isMoved;
+    }
+
+    private bool HasTrack(VisualEffectProperty property) => property switch
+    {
+        VisualEffectProperty.Position => _position != null,
+        VisualEffectProperty.Rotation => _rotation != null,
+        VisualEffectProperty.Scale => _scale != null,
+        _ => false,
+    };
 
     private void Write(Vector4 position, Vector4 rotation, Vector4 scale)
     {

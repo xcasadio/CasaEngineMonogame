@@ -855,10 +855,10 @@ internal static class CutsceneActionCoroutineFactory
                     }
                     finally
                     {
-                        // Also when another branch failed. False when the end of the play already gave the pose back.
-                        if (animateRestores && owner.RemoveRestoredAnimation(animation))
+                        // Also when another branch failed. Nothing when the end of the play already gave the pose back.
+                        if (animateRestores)
                         {
-                            RestoreAnimatedTransform(owner, animation);
+                            owner.RestoreAnimatedTransform(animation);
                         }
                     }
 
@@ -2852,10 +2852,13 @@ internal static class CutsceneActionCoroutineFactory
         return CutsceneTransformAnimation.TryCreate(action, world, entity, owner, out animation, out failure);
     }
 
-    /// <summary>Gives the start pose of an AnimateTransform back, drawn as a cut (ADR-0405 D5).</summary>
-    internal static void RestoreAnimatedTransform(CutsceneDirector owner, CutsceneTransformAnimation animation)
+    /// <summary>
+    /// Gives the start pose of an AnimateTransform back, drawn as a cut (ADR-0405 D5), but for what another one of
+    /// <paramref name="running"/> still moves: see <see cref="CutsceneTransformAnimation.Restore"/>.
+    /// </summary>
+    internal static void RestoreAnimatedTransform(CutsceneDirector owner, CutsceneTransformAnimation animation, List<CutsceneTransformAnimation> running, int startedAfter)
     {
-        if (animation.Restore())
+        if (animation.Restore(running, startedAfter))
         {
             ResetIfPlacement(owner, animation.Root, 0f);
         }
