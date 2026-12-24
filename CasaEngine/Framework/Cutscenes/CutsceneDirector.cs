@@ -2,6 +2,7 @@ using System.Collections;
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.AI.Navigation;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Scene.Cameras;
 using CasaEngine.Framework.Scene.Entities;
@@ -60,9 +61,13 @@ public sealed class CutsceneDirector
     private int _nextEffectId;
     private bool _effectPhaseDone = true;
 
+    // The named sounds of the play in progress, which end with it (ADR-0419).
+    private readonly CutsceneHeldSounds _heldSounds;
+
     public CutsceneDirector(World world)
     {
         _world = world ?? throw new ArgumentNullException(nameof(world));
+        _heldSounds = new CutsceneHeldSounds(world);
     }
 
     /// <summary>
@@ -239,6 +244,7 @@ public sealed class CutsceneDirector
             PoseCameraShots(delta);
             AdvanceEffects(delta);
             _effectPhaseDone = true;
+            RefreshHeldSounds();
             AdvancePlayClock(playToken, delta);
         }
         finally
@@ -851,6 +857,7 @@ public sealed class CutsceneDirector
 
         EndCameraShots();
         StopPlayEffects(state);
+        _heldSounds.StopAll(letFadesFinish: state == CutsceneRuntimeState.Completed);
         _roleBindings.Clear();
         _playParameters.Clear();
         _rolePoses.Clear();
@@ -1327,6 +1334,31 @@ public sealed class CutsceneDirector
             }
         }
     }
+
+    /// <summary>
+    /// Holds a voice a named <c>PlaySound</c> of the play identified by <paramref name="playToken"/> just started (ADR-0419): it
+    /// ends with that play. The voice of a play that already ended is stopped at once.
+    /// </summary>
+    internal void HoldSound(AudioService audioService, AudioVoiceHandle voice, string name, Entity entity, int playToken)
+    {
+        if (playToken != _playToken || _endRaised)
+        {
+            audioService.Stop(voice);
+            return;
+        }
+
+        _heldSounds.Add(audioService, voice, name, entity);
+    }
+
+    /// <summary>The number of voices the play in progress holds, the ones that fade out included.</summary>
+    internal int HeldSoundCount => _heldSounds.Count;
+
+    /// <summary>
+    /// The phase that follows the held sounds (ADR-0419): at the end of <see cref="Step"/> on a game-driven clock, and for a
+    /// director the world advances at the end of the update of the world, by <c>WorldRuntimeSystems.PoseCameraShots</c>.
+    /// Allocates nothing.
+    /// </summary>
+    internal void RefreshHeldSounds() => _heldSounds.Refresh();
 
     private void EndCameraShots()
     {

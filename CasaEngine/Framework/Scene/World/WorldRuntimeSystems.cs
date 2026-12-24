@@ -215,7 +215,8 @@ public sealed class WorldRuntimeSystems
     }
 
     /// <summary>
-    /// Poses the camera shots and advances the visual effects (ADR-0351 P8) of the directors the world advances (ADR-0355 P7). The world calls it at the end of its update,
+    /// Poses the camera shots, advances the visual effects (ADR-0351 P8) and follows the held sounds (ADR-0419) of the directors
+    /// the world advances (ADR-0355 P7). The world calls it at the end of its update,
     /// after its entities, so that a camera that follows a bone reads the bone of this update. A director on a game-driven clock
     /// poses its shots in its own <see cref="Cutscenes.CutsceneDirector.Step"/>.
     /// </summary>
@@ -223,6 +224,7 @@ public sealed class WorldRuntimeSystems
     {
         CutsceneDirector.PoseCameraShots(frameTime.DeltaTime);
         CutsceneDirector.AdvanceEffects(frameTime.DeltaTime);
+        CutsceneDirector.RefreshHeldSounds();
         for (int index = 0; index < _extraCutsceneDirectors.Count; index++)
         {
             CutsceneDirector extra = _extraCutsceneDirectors[index];
@@ -230,6 +232,7 @@ public sealed class WorldRuntimeSystems
             {
                 extra.PoseCameraShots(frameTime.DeltaTime);
                 extra.AdvanceEffects(frameTime.DeltaTime);
+                extra.RefreshHeldSounds();
             }
         }
     }

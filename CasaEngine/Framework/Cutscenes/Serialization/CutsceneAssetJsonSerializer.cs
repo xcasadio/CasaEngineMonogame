@@ -210,6 +210,11 @@ public static class CutsceneAssetJsonSerializer
                     node["lifetime"] = playSoundAction.Lifetime.ToString();
                 }
 
+                if (!string.IsNullOrEmpty(playSoundAction.Name))
+                {
+                    node["name"] = playSoundAction.Name;
+                }
+
                 break;
 
             case PlayMusicCutsceneActionData playMusicAction:
@@ -699,6 +704,7 @@ public static class CutsceneAssetJsonSerializer
         action.Bone = ReadString(node, "bone", action.FormatErrors);
         action.Follow = ReadBoolean(node, "follow", action.FormatErrors) ?? false;
         action.Lifetime = ReadEnum<CutsceneAudioLifetime>(node, "lifetime", action.FormatErrors) ?? CutsceneAudioLifetime.World;
+        action.Name = ReadString(node, "name", action.FormatErrors);
         return action;
     }
 

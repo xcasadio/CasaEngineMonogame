@@ -135,6 +135,7 @@ public static class CutsceneActionPropertyEditor
                 Text<PlaySoundCutsceneActionData>("bone", a => a.Bone, (a, v) => a.Bone = v).JointOf("entity"),
                 Flag<PlaySoundCutsceneActionData>("follow", a => a.Follow, (a, v) => a.Follow = v),
                 Choice<PlaySoundCutsceneActionData, CutsceneAudioLifetime>("lifetime", a => a.Lifetime, (a, v) => a.Lifetime = v),
+                Text<PlaySoundCutsceneActionData>("name", a => a.Name, (a, v) => a.Name = v),
             ],
             [CutsceneActionTypes.PlayMusic] =
             [

@@ -144,6 +144,21 @@ public static class CutsceneValidator
                     }
                 }
 
+                // ADR-0419: a named sound ends with its play, so it cannot outlive its world.
+                ReportFormatError("name", playSoundAction.FormatErrors, path, "PlaySound", result);
+                if (!string.IsNullOrEmpty(playSoundAction.Name))
+                {
+                    if (string.IsNullOrWhiteSpace(playSoundAction.Name))
+                    {
+                        result.AddError(path, "PlaySound.name must not be blank.");
+                    }
+
+                    if (playSoundAction.Lifetime == CutsceneAudioLifetime.Game)
+                    {
+                        result.AddError(path, $"PlaySound.name '{playSoundAction.Name}' makes the sound end with its play, so its lifetime cannot be {nameof(CutsceneAudioLifetime.Game)}.");
+                    }
+                }
+
                 break;
 
             case PlayMusicCutsceneActionData playMusicAction:

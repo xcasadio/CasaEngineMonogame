@@ -1,0 +1,97 @@
+using CasaEngine.Framework.Audio;
+using CasaEngine.Framework.Scene.Entities;
+using CasaEngine.Framework.Scene.World;
+
+namespace CasaEngine.Framework.Cutscenes;
+
+/// <summary>
+/// The sounds a play of a <see cref="CutsceneDirector"/> holds (ADR-0419): the ones its <c>PlaySound</c> actions named. They end
+/// with the play, or before it when their entity leaves the world. Kept and reused by the director: nothing is allocated once
+/// the list has grown to the most sounds held at once.
+/// </summary>
+internal sealed class CutsceneHeldSounds
+{
+    /// <summary>The fade of every stop that asks for none: too short to be heard as a fade, long enough not to click.</summary>
+    internal const float ShortFadeSeconds = 0.01f;
+
+    private readonly World _world;
+    private readonly List<HeldSound> _sounds = [];
+
+    public CutsceneHeldSounds(World world)
+    {
+        _world = world;
+    }
+
+    /// <summary>The voices held now, the ones that fade out included.</summary>
+    public int Count => _sounds.Count;
+
+    /// <summary>
+    /// Holds a voice that just started. The service that started it is kept with it, because the one of the game or of the
+    /// effect host may change during the play. <paramref name="entity"/> is the entity the sound is played at, or null.
+    /// </summary>
+    public void Add(AudioService audioService, AudioVoiceHandle voice, string name, Entity entity)
+    {
+        _sounds.Add(new HeldSound(audioService, voice, name, entity, false));
+    }
+
+    /// <summary>
+    /// Forgets the voices that ended and stops the ones whose entity left the world. The director calls it at each step or
+    /// update, so that a short sound a <c>Repeat</c> starts again and again does not grow the list.
+    /// </summary>
+    public void Refresh()
+    {
+        int kept = 0;
+        for (int index = 0; index < _sounds.Count; index++)
+        {
+            HeldSound sound = _sounds[index];
+            if (!sound.AudioService.IsAlive(sound.Voice))
+            {
+                continue;
+            }
+
+            if (sound.Entity != null && !CutsceneActionCoroutineFactory.IsEntityInWorld(_world, sound.Entity))
+            {
+                StopVoice(sound, 0f);
+                continue;
+            }
+
+            _sounds[kept++] = sound;
+        }
+
+        _sounds.RemoveRange(kept, _sounds.Count - kept);
+    }
+
+    /// <summary>
+    /// Stops every voice at the end of the play. A play that completed lets the fades already asked finish; an interrupted one
+    /// cuts them short.
+    /// </summary>
+    public void StopAll(bool letFadesFinish)
+    {
+        for (int index = 0; index < _sounds.Count; index++)
+        {
+            HeldSound sound = _sounds[index];
+            if (!letFadesFinish || !sound.IsStopping)
+            {
+                StopVoice(sound, 0f);
+            }
+        }
+
+        _sounds.Clear();
+    }
+
+    /// <summary>The only way a held voice is stopped: with a fade, never shorter than the short one. A silent voice, paused or ended, stops at once.</summary>
+    private static void StopVoice(in HeldSound sound, float fadeOutSeconds)
+    {
+        if (sound.AudioService.IsPlaying(sound.Voice))
+        {
+            sound.AudioService.StopWithFade(sound.Voice, Math.Max(fadeOutSeconds, ShortFadeSeconds));
+        }
+        else
+        {
+            sound.AudioService.Stop(sound.Voice);
+        }
+    }
+
+    /// <param name="IsStopping">True once a stop was asked: the voice fades out.</param>
+    private readonly record struct HeldSound(AudioService AudioService, AudioVoiceHandle Voice, string Name, Entity Entity, bool IsStopping);
+}
