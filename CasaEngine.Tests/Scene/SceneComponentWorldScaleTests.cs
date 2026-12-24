@@ -8,7 +8,7 @@ namespace CasaEngine.Tests.Scene;
 
 /// <summary>
 /// The world scale of a scene component is the size it is drawn with: its local scale times the stretch of its own axes by
-/// its parents, with the sign of a mirror (ADR-0432).
+/// its parents, with the signs of the local scales of the chain (ADR-0432).
 /// </summary>
 public class SceneComponentWorldScaleTests
 {
@@ -105,7 +105,7 @@ public class SceneComponentWorldScaleTests
     {
         var leaf = Chain(Part(new Vector3(-2f, 1f, 1f)), Part(new Vector3(1f, 3f, 1f), 90f), Part(Vector3.One));
 
-        AssertClose(new Vector3(1f, -6f, 1f), leaf.Scale);
+        AssertClose(new Vector3(-1f, 6f, 1f), leaf.Scale);
 
         leaf.Scale = new Vector3(5f, -6f, 7f);
 
@@ -126,7 +126,7 @@ public class SceneComponentWorldScaleTests
     [InlineData(-1f, 1f, 1f)]
     [InlineData(-1f, -1f, 1f)]
     [InlineData(-1f, -1f, -1f)]
-    public void AMirroredParent_KeepsItsSignOnTheAxesItMirrors(float signX, float signY, float signZ)
+    public void AMirroredParent_KeepsItsSignOnItsAxes(float signX, float signY, float signZ)
     {
         var parentScale = new Vector3(2f * signX, 3f * signY, 4f * signZ);
 
@@ -136,8 +136,9 @@ public class SceneComponentWorldScaleTests
             var turned = Chain(Part(parentScale), Part(new Vector3(own, 1f, 1f), 90f));
 
             AssertClose(new Vector3(2f * signX * own, 3f * signY, 4f * signZ), straight.Scale);
-            // Turned by 90 degrees, the x axis of the child goes along the y axis of the parent.
-            AssertClose(new Vector3(3f * signY * own, 2f * signX, 4f * signZ), turned.Scale);
+            // Turned by 90 degrees, the x axis of the child goes along the y axis of the parent: the stretch follows, the
+            // sign stays on the axis of the same name.
+            AssertClose(new Vector3(3f * signX * own, 2f * signY, 4f * signZ), turned.Scale);
 
             foreach (var child in new[] { straight, turned })
             {
@@ -149,17 +150,57 @@ public class SceneComponentWorldScaleTests
         }
     }
 
-    [Fact]
-    public void AnAxisDrawnAcrossItsOrientation_ReadsPositive()
+    [Theory]
+    [InlineData(-1f, 1f, 1f)]
+    [InlineData(-2f, 1f, 1f)]
+    [InlineData(-1f, 2f, 1f)]
+    [InlineData(-2f, -1f, 1f)]
+    public void TheSigns_DoNotChangeWhenTheChildTurns_AndKeepTheParityOfTheMirrors(float x, float y, float z)
     {
-        // A child turned by 45 degrees under a mirror: its x and y axes are drawn at right angles to their orientation.
-        var child = Chain(Part(new Vector3(-1f, 1f, 1f)), Part(Vector3.One, 45f));
+        var child = Chain(Part(new Vector3(x, y, z)), Part(new Vector3(1f, 1f, 1f)));
 
-        AssertClose(Vector3.One, child.Scale);
+        for (int degrees = 0; degrees <= 360; degrees += 5)
+        {
+            child.LocalOrientation = AroundZ(degrees);
+            var scale = child.Scale;
 
-        child.Scale = new Vector3(2f, 3f, 4f);
+            Assert.Equal(MathF.Sign(x), MathF.Sign(scale.X));
+            Assert.Equal(MathF.Sign(y), MathF.Sign(scale.Y));
+            Assert.Equal(MathF.Sign(z), MathF.Sign(scale.Z));
+            Assert.Equal(MathF.Sign(child.WorldMatrixWithScale.Determinant()), MathF.Sign(scale.X * scale.Y * scale.Z));
+            AssertClose(DrawnSize(child), new Vector3(MathF.Abs(scale.X), MathF.Abs(scale.Y), MathF.Abs(scale.Z)));
 
-        AssertClose(new Vector3(2f, 3f, 4f), child.Scale);
+            child.Scale = scale;
+
+            AssertClose(Vector3.One, child.LocalScale);
+        }
+    }
+
+    [Fact]
+    public void AChildThatChangesParent_ReadsTheScaleOfTheNewOne()
+    {
+        var first = Part(new Vector3(2f, 1f, 1f));
+        var second = Part(new Vector3(-1f, 5f, 1f));
+        _ = new Entity { RootComponent = first };
+        _ = new Entity { RootComponent = second };
+        var child = Part(Vector3.One, 90f);
+        first.AddChildComponent(child);
+        AssertClose(new Vector3(1f, 2f, 1f), child.Scale);
+
+        first.RemoveChildComponent(child);
+        second.AddChildComponent(child);
+
+        AssertClose(new Vector3(-5f, 1f, 1f), child.Scale);
+    }
+
+    [Fact]
+    public void TwoMirrorsOnTheSameAxisOfTurnedParts_GiveAPositiveScale()
+    {
+        // The chain of a tile map drawn along the world axes: two mirrored parts turned by 90 degrees.
+        var map = Chain(Part(new Vector3(-1f, 1f, 1f), 90f), Part(new Vector3(-1f, 1f, 1f), 90f), Part(Vector3.One));
+
+        Assert.True(TileMapComponent.IsAxisAlignedWorldMatrix(map.WorldMatrixWithScale));
+        AssertClose(Vector3.One, map.Scale);
     }
 
     [Theory]
