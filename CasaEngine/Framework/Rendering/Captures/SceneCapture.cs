@@ -14,6 +14,9 @@ internal enum SceneCaptureState
     /// <summary>The device lost its image twice: it is not taken again.</summary>
     Lost,
 
+    /// <summary>Drawing its image failed: it is not tried again.</summary>
+    Failed,
+
     /// <summary>Given back: it never has an image again.</summary>
     Released,
 }

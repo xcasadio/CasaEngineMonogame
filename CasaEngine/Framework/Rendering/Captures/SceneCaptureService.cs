@@ -122,20 +122,22 @@ internal sealed class SceneCaptureService : IDisposable
         return first;
     }
 
+    // An image that cannot be drawn is given up with one error: the other images and the views of this render do not depend on it.
     private void Take(SceneCapture capture, RenderView source, bool linearViews, IblCache ibl)
     {
         SceneCaptureDescription description = capture.Description;
         bool linear = linearViews && RenderPipeline.ResolveColorPipelineMode(source) == ColorPipelineMode.LinearHdr;
-        RenderTarget2D target = AcquireTarget(description.PixelWidth, description.PixelHeight, ref linear);
-        capture.Target = target;
         try
         {
-            _pass.Render(description, source, target, linear, ibl);
+            capture.Target = AcquireTarget(description.PixelWidth, description.PixelHeight, ref linear);
+            _pass.Render(description, source, capture.Target, linear, ibl);
         }
-        catch
+        catch (Exception exception)
         {
             ReleaseTarget(capture);
-            throw;
+            capture.State = SceneCaptureState.Failed;
+            Logs.WriteError($"[SceneCapture] The image '{description.Name}' could not be taken and is not shown: {exception}");
+            return;
         }
 
         capture.IsLinear = linear;
@@ -178,7 +180,7 @@ internal sealed class SceneCaptureService : IDisposable
 
         capture.WasLost = true;
         capture.State = SceneCaptureState.Waiting;
-        Logs.WriteWarning("[SceneCapture] The device lost a captured image: it is taken again once, as the scene is now.");
+        Logs.WriteWarning($"[SceneCapture] The device lost the image '{capture.Description.Name}': it is taken again once, as the scene is now.");
     }
 
     private void ReleaseTarget(SceneCapture capture)

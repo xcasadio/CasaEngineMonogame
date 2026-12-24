@@ -240,8 +240,8 @@ public sealed class SceneCaptureServiceGpuTests
             rig.Render(view);
             RenderTarget2D lost = null;
             rig.Service.ContentLostProbe = target => ReferenceEquals(target, lost);
-            var warnings = new WarningLogger();
-            Logs.AddLogger(warnings);
+            var log = new MessageLogger();
+            Logs.AddLogger(log);
 
             rig.GroundMaterial.Tint = Color.Red;
             lost = capture.Target;
@@ -260,8 +260,8 @@ public sealed class SceneCaptureServiceGpuTests
             Assert.Null(capture.Texture);
             Assert.Equal(2, rig.Service.TakenCount);
             Assert.False(firstTarget.IsDisposed);
-            warnings.Active = false;
-            Assert.Single(warnings.Messages, message => message.StartsWith("[SceneCapture]", StringComparison.Ordinal));
+            log.Active = false;
+            Assert.Single(log.Warnings, message => message.StartsWith("[SceneCapture]", StringComparison.Ordinal));
 
             rig.Service.Release(capture);
             Assert.Equal(SceneCaptureState.Released, capture.State);
@@ -269,24 +269,46 @@ public sealed class SceneCaptureServiceGpuTests
     }
 
     [GpuFact]
-    public void AnImageThatFails_GivesItsTargetBack()
+    public void AnImageThatFails_IsGivenUpWithOneError_AndTheOthersAndTheViewsAreDrawn()
     {
         Run(rig =>
         {
-            RenderView view = rig.AddView();
+            RenderView first = rig.AddView();
+            RenderView second = rig.AddView();
             var broken = new BrokenComponent();
             var entity = new Entity { Name = "Broken", RootComponent = broken };
             rig.Scene.Harness.AddToWorld(entity);
-            SceneCapture capture = rig.Request(entity, rig.Ground);
+            SceneCapture before = rig.Request();
+            SceneCapture failing = rig.RequestNamed("Raised ground", entity, rig.Ground);
+            SceneCapture after = rig.Request();
+            int targets = rig.Pool.TotalCount;
+            var drawn = new List<RenderView>();
+            rig.OnView = drawn.Add;
+            var log = new MessageLogger();
+            Logs.AddLogger(log);
 
-            Assert.Throws<InvalidOperationException>(() => rig.Render(view));
-            Assert.Null(capture.Texture);
-            Assert.Equal(1, rig.Pool.FreeCount);
+            rig.Render(first, second);
 
-            broken.Fails = false;
-            rig.Render(view);
-            Assert.Equal(Color.Lime, rig.Center(capture));
+            // The third image took the target the failed one gave back.
+            Assert.Equal(targets + 2, rig.Pool.TotalCount);
             Assert.Equal(0, rig.Pool.FreeCount);
+            broken.Fails = false;
+            rig.Render(first, second);
+            log.Active = false;
+
+            Assert.Equal([first, second, first, second], drawn);
+            Assert.Equal(SceneCaptureState.Failed, failing.State);
+            Assert.Null(failing.Texture);
+            Assert.Equal(1, broken.Draws);
+            Assert.Equal(Color.Lime, rig.Center(before));
+            Assert.Equal(Color.Lime, rig.Center(after));
+            Assert.Equal(2, rig.Service.TakenCount);
+            string error = Assert.Single(log.Errors, message => message.StartsWith("[SceneCapture]", StringComparison.Ordinal));
+            Assert.Contains("'Raised ground'", error, StringComparison.Ordinal);
+            Assert.Contains("Broken component", error, StringComparison.Ordinal);
+
+            rig.Service.Release(failing);
+            Assert.Equal(SceneCaptureState.Released, failing.State);
         });
     }
 
@@ -407,10 +429,12 @@ public sealed class SceneCaptureServiceGpuTests
             return new RenderView(world ?? World, camera, new FixedSurface(target)) { Pipeline = this, EnvironmentOverride = environment };
         }
 
-        public SceneCapture Request(params Entity[] targets)
+        public SceneCapture Request(params Entity[] targets) => RequestNamed("Capture", targets);
+
+        public SceneCapture RequestNamed(string name, params Entity[] targets)
         {
             var camera = new SceneCaptureCamera(new Vector3(0f, 10f, 0f), LookDown, Size, Size, 0.1f, 50f);
-            return Service.Request(new SceneCaptureDescription(World, targets.Length > 0 ? targets : [Ground], in camera, Size, Size, Color.Black));
+            return Service.Request(new SceneCaptureDescription(name, World, targets.Length > 0 ? targets : [Ground], in camera, Size, Size, Color.Black));
         }
 
         public void Render(params RenderView[] views) => Pipeline.Render(views);
@@ -452,8 +476,11 @@ public sealed class SceneCaptureServiceGpuTests
     {
         public bool Fails { get; set; } = true;
 
+        public int Draws { get; private set; }
+
         public override void Draw(float elapsedTime)
         {
+            Draws++;
             if (Fails)
             {
                 throw new InvalidOperationException("Broken component");
@@ -464,11 +491,13 @@ public sealed class SceneCaptureServiceGpuTests
     }
 
     // Loggers cannot be removed one by one: this one stops listening at the end of its test.
-    private sealed class WarningLogger : ILogger
+    private sealed class MessageLogger : ILogger
     {
         public bool Active { get; set; } = true;
 
-        public List<string> Messages { get; } = new();
+        public List<string> Warnings { get; } = new();
+
+        public List<string> Errors { get; } = new();
 
         public void Close()
         {
@@ -490,12 +519,16 @@ public sealed class SceneCaptureServiceGpuTests
         {
             if (Active)
             {
-                Messages.Add(msg);
+                Warnings.Add(msg);
             }
         }
 
         public void WriteError(string msg)
         {
+            if (Active)
+            {
+                Errors.Add(msg);
+            }
         }
     }
 

@@ -12,7 +12,9 @@ internal sealed class SceneCaptureDescription
     /// <summary>Largest side of a captured image, in pixels.</summary>
     public const int MaxPixelSize = 4096;
 
+    /// <param name="name">Names the image in the messages of the log.</param>
     public SceneCaptureDescription(
+        string name,
         Scene.World.World world,
         IReadOnlyList<Entity> targets,
         in SceneCaptureCamera camera,
@@ -20,6 +22,7 @@ internal sealed class SceneCaptureDescription
         int pixelHeight,
         Color background)
     {
+        ArgumentException.ThrowIfNullOrEmpty(name);
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(targets);
         ArgumentOutOfRangeException.ThrowIfLessThan(pixelWidth, MinPixelSize);
@@ -27,6 +30,7 @@ internal sealed class SceneCaptureDescription
         ArgumentOutOfRangeException.ThrowIfLessThan(pixelHeight, MinPixelSize);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(pixelHeight, MaxPixelSize);
 
+        Name = name;
         World = world;
         Targets = targets;
         Camera = camera;
@@ -34,6 +38,8 @@ internal sealed class SceneCaptureDescription
         PixelHeight = pixelHeight;
         Background = background;
     }
+
+    public string Name { get; }
 
     public Scene.World.World World { get; }
 

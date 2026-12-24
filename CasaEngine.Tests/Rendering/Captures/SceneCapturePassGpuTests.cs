@@ -34,7 +34,7 @@ public sealed class SceneCapturePassGpuTests
         {
             Entity ground = rig.Add("Ground", Color.Lime, new Vector3(110f, 0f, 45f), side: 4f);
             var camera = new SceneCaptureCamera(new Vector3(100f, 10f, 50f), LookDown, 40f, 20f, 0.1f, 50f);
-            var description = new SceneCaptureDescription(rig.World, [ground], in camera, 64, 32, Color.Blue);
+            var description = new SceneCaptureDescription("Capture", rig.World, [ground], in camera, 64, 32, Color.Blue);
 
             Color[] pixels = rig.CaptureColor(description);
 
@@ -55,7 +55,7 @@ public sealed class SceneCapturePassGpuTests
             Entity wall = rig.Add("Wall", Color.Lime, new Vector3(8f, 8f, 0f), side: 4f, orientation: Quaternion.Identity);
             var camera = new SceneCaptureCamera(new Vector3(0f, 0f, 10f), Quaternion.Identity, Size, Size, 0.1f, 50f);
 
-            Color[] pixels = rig.CaptureColor(new SceneCaptureDescription(rig.World, [wall], in camera, Size, Size, Color.Black));
+            Color[] pixels = rig.CaptureColor(new SceneCaptureDescription("Capture", rig.World, [wall], in camera, Size, Size, Color.Black));
 
             Assert.Equal(Color.Lime, At(pixels, 8f, -8f));
             Assert.Equal(Color.Black, At(pixels, 8f, 8f));
@@ -227,7 +227,7 @@ public sealed class SceneCapturePassGpuTests
             Assert.Equal(Color.Black, CaptureTestScene.At(rig.Scene.ReadTarget(), 0f, 0f));
 
             var camera = new SceneCaptureCamera(Vector3.Zero, Quaternion.Identity, Size, Size, 0.1f, 50f);
-            Color[] pixels = rig.CaptureColor(new SceneCaptureDescription(rig.World, [wall], in camera, Size, Size, Color.Black));
+            Color[] pixels = rig.CaptureColor(new SceneCaptureDescription("Capture", rig.World, [wall], in camera, Size, Size, Color.Black));
 
             Assert.Equal(Color.Lime, At(pixels, 0f, 0f));
         });
@@ -440,7 +440,7 @@ public sealed class SceneCapturePassGpuTests
         public SceneCaptureDescription TopDown(Color background, params Entity[] targets)
         {
             var camera = new SceneCaptureCamera(new Vector3(0f, 10f, 0f), LookDown, Size, Size, 0.1f, 50f);
-            return new SceneCaptureDescription(World, targets, in camera, Size, Size, background);
+            return new SceneCaptureDescription("Capture", World, targets, in camera, Size, Size, background);
         }
 
         public RenderTarget2D NewTarget(SceneCaptureDescription description, SurfaceFormat format)
