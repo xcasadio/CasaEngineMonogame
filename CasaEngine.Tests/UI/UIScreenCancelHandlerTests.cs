@@ -39,12 +39,17 @@ public sealed class UIScreenCancelHandlerTests : IDisposable
     private readonly Action _reportCancel;
     private readonly Func<InputAction, bool> _submitOrCancel;
     private int _frame;
+    private int _cancelsNotHandled;
 
     public UIScreenCancelHandlerTests()
     {
         var inner = HeadlessUiTestHarness.NewDesktop().Runtime.AssetProvider;
         (_desktop, _runtime) = HeadlessUiTestHarness.NewDesktop(1024, 768, new VideoProvider(inner));
-        _reportCancel = () => UIRoot.ReportCancelToTopScreen(_stack);
+        _reportCancel = () =>
+        {
+            _cancelsNotHandled++;
+            UIRoot.ReportCancelToTopScreen(_stack);
+        };
         _submitOrCancel = action => UIRoot.HandleSubmitOrCancel(_stack, action);
 
         _context = new UIScreenActionContext
@@ -304,6 +309,8 @@ public sealed class UIScreenCancelHandlerTests : IDisposable
         Assert.True(box.IsRevealing);
         Assert.False(box.IsClosing);
         Assert.Equal(0, closeRequests);
+        // The press did reach the engine's step that chooses a screen: the box, not the desktop, kept it from the menu.
+        Assert.Equal(1, _cancelsNotHandled);
         Assert.Equal(0, menu.Cancels);
     }
 
@@ -336,7 +343,7 @@ public sealed class UIScreenCancelHandlerTests : IDisposable
             UIRoot.ReportCancelToTopScreen(_stack);
         }
 
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.Equal(0L, GC.GetAllocatedBytesForCurrentThread() - before);
         Assert.Equal(101, menu.Cancels);
     }
 

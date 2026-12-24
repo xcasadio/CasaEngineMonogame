@@ -21,7 +21,7 @@ How modern engines do it (pages read on 2026-12-23):
 
 ## Decision
 
-- An optional public interface `IUIScreenCancelHandler` (`bool HandleCancel()`) in `CasaEngine/Framework/UI/`, the counterpart of `IUIScreenSubmitHandler` (O2 (a)). No existing screen implements it.
+- An optional public interface `IUIScreenCancelHandler` (`bool HandleCancel()`) in `CasaEngine/Framework/UI/`, the counterpart of `IUIScreenSubmitHandler` (O2 (a)). No engine screen implements it.
 - Order: the focused element first (MGUI desktop, unchanged), then the screen; the call is made from `CancelNotHandled`, so the text box guard applies as is (O1 (a)).
 - Target: the screen returned by `UIRoot.TopOfHighestLayer`, the last pushed of the highest `UILayer`, as for `Submit` (O3 (a)).
 - The data-driven path is unchanged and exclusive: when `ScreenStack.Top` is a `DataDrivenScreen` it gets `ReportCancel()` as before and no screen written in code is called (O4 (a)). `UIRoot.ReportCancelToTopScreen(ScreenStack)` becomes an internal static method that a test runs.

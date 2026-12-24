@@ -1,7 +1,7 @@
 # UI screens
 
 > **Status:** Implemented
-> **Verified against:** `6ca39ee7d`; a screen leaving the stack during `ScreenStack.Update` against `7713aa428`; the cancel of screens written in code against `00061e5d0` (code and build)
+> **Verified against:** `6ca39ee7d`; a screen leaving the stack during `ScreenStack.Update` against `7713aa428`; the cancel of screens written in code against `00061e5d0` (code, build and its targeted tests; its demo checked without the gamepad, the gamepad B button not checked)
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** Entry point of the UI screen system for a game developer: the screen stack of each view, the manager that pushes screens, the three screen bases, the `.uiscreen` asset and its XAML, screen commands, UI in the world, scaling and keyboard or gamepad navigation. It links the pages that detail each part.
 > **Code:** `CasaEngine/Framework/UI/` (`ScreenStack`, `UIRoot`, `GameScreenManager`, `IUIScreen`, `UIScreenBase`, `XamlUIScreenBase`, `DataDrivenScreen`, `UIScreenActionContext`, `UINavigationInput`, `UIScaler`, `WorldUIComponent`, `UIFontRegistry`), `CasaEngine/Framework/UI/MGUI/` (`UIScreenAsset`, `UIScreenCommandData`, `UIScreenLoader`), `CasaEngine/Framework/Application/GameManager.cs` (`OpenFirstScreen`, `CreateScreenActionContext`)

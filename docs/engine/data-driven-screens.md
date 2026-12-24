@@ -1,7 +1,7 @@
 # Data-driven screens
 
 > **Status:** Implemented
-> **Verified against:** `1b3c049a7`; screens written in code against `8a4877614`; the cancel of screens written in code against `00061e5d0` (code and build; its tests not run yet)
+> **Verified against:** `1b3c049a7`; screens written in code against `8a4877614`; the cancel of screens written in code against `00061e5d0` (code, build and its targeted tests; its demo checked without the gamepad, the gamepad B button not checked)
 > **Verification:** manual check missing
 > **Summary:** How a project with no gameplay DLL opens XAML screens, wires buttons to data-declared command actions, navigates with a UI input mapping, fades, animates its elements, plays named animation trees, starts commands on inputs, plays videos and chains timed screens from a startup cutscene.
 > **Code:** `CasaEngine/Framework/UI/DataDrivenScreen.cs`, `CasaEngine/Framework/UI/MGUI/UIScreenAsset.cs`, `CasaEngine/Framework/UI/UINavigationInput.cs`, `CasaEngine/Framework/UI/IUIScreenInputPolicy.cs`, `CasaEngine/Framework/UI/IUIScreenCancelHandler.cs`, `GameManager.OpenFirstScreen`
