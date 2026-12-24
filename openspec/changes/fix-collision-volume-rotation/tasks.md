@@ -6,7 +6,7 @@ Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠�
 
 - [x] ✅ 1.1 Règle partagée (`Collision2d`) et corps des tuiles. Validation : tests de corps rouges avant.
 - [x] ✅ 1.2 Corps des sprites statiques. Validation : tests de corps rouges avant.
-- [ ] ⏳ 1.3 Dessins de collision : debug des sprites, surcouche des sprites, surcouche Collisions de la carte. Validation : tests des coins rouges avant.
+- [x] ✅ 1.3 Dessins de collision : debug des sprites, surcouche des sprites, surcouche Collisions de la carte. Validation : tests des coins rouges avant.
 - [ ] ⏳ 1.4 Import Tiled. Validation : valeurs calculées à la main, rouges avant.
 - [ ] ⏳ 1.5 ADR-0443 et docs.
 

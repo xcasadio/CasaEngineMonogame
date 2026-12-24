@@ -1268,6 +1268,22 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void DrawTurnedCollision(Collision2d collision2d, ShapeRectangle rectangle, Vector2 position, float z,
+        Point origin, Vector2 scale, Color color)
+    {
+        Span<Vector2> corners = stackalloc Vector2[4];
+        Collision2d.GetRectangleCorners(collision2d.LocalPosition.X - origin.X, collision2d.LocalPosition.Y - origin.Y,
+            rectangle.Width, rectangle.Height, collision2d.Rotation, corners);
+        for (var i = 0; i < corners.Length; i++)
+        {
+            var from = corners[i];
+            var to = corners[(i + 1) % corners.Length];
+            _line3dRendererComponent.AddLine(
+                new Vector3(position.X + from.X * scale.X, position.Y - from.Y * scale.Y, z),
+                new Vector3(position.X + to.X * scale.X, position.Y - to.Y * scale.Y, z), color);
+        }
+    }
+
     private void DrawCollision(Collision2d collision2d, Vector2 position, float z, Point origin, Vector2 scale)
     {
         var color = SpriteCollisionHelper.GetDebugColor(collision2d);
@@ -1280,6 +1296,12 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
                 break;
             case Shape2dType.Rectangle:
                 var rectangle = collision2d.Shape as ShapeRectangle;
+                if (collision2d.Rotation != 0f)
+                {
+                    DrawTurnedCollision(collision2d, rectangle, position, z - 0.001f, origin, scale, color);
+                    break;
+                }
+
                 _line3dRendererComponent.DrawRectangle(
                     position.X + (collision2d.LocalPosition.X - origin.X) * scale.X,
                     position.Y - (collision2d.LocalPosition.Y - origin.Y + rectangle.Height) * scale.Y,
