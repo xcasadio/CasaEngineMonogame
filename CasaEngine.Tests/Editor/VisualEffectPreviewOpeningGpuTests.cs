@@ -19,6 +19,7 @@ using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Tests.Editor.Inspector;
 using CasaEngine.Tests.UI;
 using CasaEngine.Tests.UI.Backend;
+using CasaEngine.Tests.Video;
 using MGUI.Core.UI;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -754,6 +755,47 @@ public sealed class VisualEffectPreviewOpeningGpuTests
 
             static void Near(Vector3 expected, Vector3 actual)
                 => Assert.True(Vector3.Distance(expected, actual) < 1e-4f, $"expected {expected}, was {actual}");
+        });
+    }
+
+    /// <summary>
+    /// The catalogued samples of the elements of version 12, on their stand-in with the run clip: the preview is ready, plays each
+    /// effect to its end, and every element is shown at one step at least.
+    /// </summary>
+    [GpuTheory]
+    [InlineData("BackgroundSky")]
+    public void ACataloguedElementSample_IsReadyAndShowsEveryElement(string name)
+    {
+        WithSample((viewport, sample, _) =>
+        {
+            var catalog = JObject.Parse(File.ReadAllText(Path.Combine(sample, "AssetInfos.json")));
+            var standInEntry = Assert.Single(catalog["asset_infos"]!, entry => (string)entry["name"] == "AnchorPoseRig");
+            var effectEntry = Assert.Single(catalog["asset_infos"]!, entry => (string)entry["name"] == name);
+            string effectPath = Path.Combine(sample, ((string)effectEntry["file_name"]).Replace('\\', Path.DirectorySeparatorChar));
+            var effect = new VisualEffectAsset();
+            effect.Load(JObject.Parse(File.ReadAllText(effectPath)));
+            viewport.SetStandIn((Guid)standInEntry["id"]);
+            viewport.Playback.StepsPerSecond = 15;
+            viewport.SetPreviewClip("Soldier_Run", 1f, true);
+            Assert.True(viewport.Start(effect), string.Join("\n", viewport.Assessment.Problems));
+            Assert.Equal(VisualEffectPreviewState.Ready, viewport.Assessment.State);
+            Assert.Empty(viewport.Assessment.Problems);
+
+            var shown = new HashSet<string>(StringComparer.Ordinal);
+            for (int step = 0; step < (int)Math.Round(effect.DurationSeconds * 15) - 1; step++)
+            {
+                foreach (var entity in viewport.GetOrCreatePreviewWorld().Entities)
+                {
+                    if (entity.IsVisible && entity.IsEnabled && entity.Name?.StartsWith($"Effect '{name}' element ", StringComparison.Ordinal) == true)
+                    {
+                        shown.Add(entity.Name);
+                    }
+                }
+
+                viewport.Playback.StepOnce();
+            }
+
+            Assert.Equal(effect.Elements.Count, shown.Count);
         });
     }
 

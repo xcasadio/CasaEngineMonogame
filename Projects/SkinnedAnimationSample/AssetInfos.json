@@ -432,6 +432,48 @@
       "name": "SkinWalkSparks",
       "file_name": "Effects\\SkinWalkSparks.vfx",
       "asset_type": "vfx"
+    },
+    {
+      "id": "4b1d89b9-f3b8-58d9-9198-a91ba2c7b6a2",
+      "name": "effect-elements-sky-image",
+      "file_name": "Textures\\EffectElements\\sky.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "aa63f40c-6aa1-5b8d-847e-169b740ef4ca",
+      "name": "effect-elements-sky",
+      "file_name": "Textures\\EffectElements\\sky.texture",
+      "asset_type": "texture"
+    },
+    {
+      "id": "46163427-8d74-5141-aef4-78396c2d7988",
+      "name": "effect-elements-sky-dome",
+      "file_name": "Models\\EffectElements\\sky-dome.staticModel",
+      "asset_type": "staticmodel"
+    },
+    {
+      "id": "cba23822-0875-5ce8-8f33-b8d2db5b6552",
+      "name": "effect-elements-tunnel-image",
+      "file_name": "Textures\\EffectElements\\tunnel.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "574d415e-3c9f-5a8c-bd9b-e66b7b81b548",
+      "name": "effect-elements-tunnel",
+      "file_name": "Textures\\EffectElements\\tunnel.texture",
+      "asset_type": "texture"
+    },
+    {
+      "id": "fc41af30-a416-59a3-ad6b-4c324cdcf3e4",
+      "name": "effect-elements-tunnel",
+      "file_name": "Models\\EffectElements\\tunnel.staticModel",
+      "asset_type": "staticmodel"
+    },
+    {
+      "id": "10d60e51-4bc1-5e6a-9786-7bd80f5a0476",
+      "name": "BackgroundSky",
+      "file_name": "Effects\\BackgroundSky.vfx",
+      "asset_type": "vfx"
     }
   ]
 }
