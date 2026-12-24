@@ -57,7 +57,7 @@ internal sealed class PreviewBackgroundPicker
             button.SetContent(item.ToString());
             return button;
         };
-        combo.SelectedItemTemplate = item => new MGTextBlock(window, "Background: " + item)
+        combo.SelectedItemTemplate = item => new MGTextBlock(window, item.ToString())
         {
             Padding = new Thickness(4, 1, 4, 1),
             VerticalAlignment = VerticalAlignment.Center,

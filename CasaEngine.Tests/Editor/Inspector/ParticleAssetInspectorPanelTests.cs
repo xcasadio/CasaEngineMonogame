@@ -881,8 +881,8 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         var harness = ContentBrowserViewTestHarness.Create(620, 480);
         using var panel = new ParticleAssetInspectorPanel(harness.Window, CreateRuntime(), null);
         panel.SetHistoryContextId(HistoryId);
-        var toolbar = panel.Preview.CreatePlaybackToolbar(() => { });
-        harness.Window.SetContent(toolbar);
+        var section = panel.Preview.CreateInspectorSection();
+        harness.Window.SetContent(section);
         var asset = new ParticleEffectAsset { Name = "Background" };
         asset.Emitters.Add(new ParticleEmitterDefinition());
         panel.LoadAsset(asset, Path.Combine(_projectDirectory, "background.particle"));
@@ -891,7 +891,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         background.Changed += () => changes++;
         Assert.Equal(EditorThemePalette.PreviewClearColor, panel.Preview.EnvironmentOverride.BackgroundColor);
 
-        var combo = Assert.Single(toolbar.TraverseVisualTree<MGComboBox<PreviewBackground>>());
+        var combo = Assert.Single(section.TraverseVisualTree<MGComboBox<PreviewBackground>>());
         combo.SelectedItem = PreviewBackground.Light;
         Assert.Equal(PreviewBackground.Light, background.Selected);
         Assert.Equal(EditorThemePalette.PreviewLightBackground, panel.Preview.EnvironmentOverride.BackgroundColor);

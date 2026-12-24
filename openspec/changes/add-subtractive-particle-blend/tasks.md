@@ -11,7 +11,7 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
 
 ## 2. Éditeur
 
-- [ ] 🧪 2.1 Ajouter le choix du fond à l'aperçu et le fond clair de la miniature. Validation : tests du choix (asset non modifié, aucune entrée d'annulation, valeur par défaut inchangée), ligne **Blend** éditable et annulable avec `Subtractive`, `particle.set_property` accepte `Subtractive`. Build éditeur, capture de fenêtre par handle. **Reste la capture de fenêtre**, faite avec celle de la tâche 3.1.
+- [x] ✅ 2.1 Ajouter le choix du fond à l'aperçu et le fond clair de la miniature. Validation : tests du choix (asset non modifié, aucune entrée d'annulation, valeur par défaut inchangée), ligne **Blend** éditable et annulable avec `Subtractive`, `particle.set_property` accepte `Subtractive`. Build éditeur, capture de fenêtre par handle.
 
 ## 3. Démo et documentation
 

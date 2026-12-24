@@ -135,7 +135,6 @@ internal sealed class ParticlePreviewViewport : IDisposable
         toolbar.TryAddChild(_stopButton);
         toolbar.TryAddChild(_restartButton);
         toolbar.TryAddChild(CreateButton("Frame effect", frameEffect));
-        toolbar.TryAddChild(Background.CreateComboBox(_window));
         _viewportStatusText = new MGTextBlock(_window, GetPreviewMessage()) { WrapText = true };
         var root = new MGStackPanel(_window, Orientation.Vertical);
         root.TryAddChild(toolbar);
@@ -186,6 +185,8 @@ internal sealed class ParticlePreviewViewport : IDisposable
             ConfigurePlayback();
         });
         optionsRow.TryAddChild(_loopCheckBox);
+        optionsRow.TryAddChild(new MGTextBlock(_window, "Background") { VerticalAlignment = VerticalAlignment.Center });
+        optionsRow.TryAddChild(Background.CreateComboBox(_window));
 
         var speedRow = CreateSliderRow("Sim Speed", 0.0f, 3.0f, _simulationSpeed, "F2", out _speedSlider, value =>
         {
