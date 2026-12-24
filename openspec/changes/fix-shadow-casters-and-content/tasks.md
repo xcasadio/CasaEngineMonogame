@@ -79,7 +79,11 @@ Les trois groupes sont indépendants.
 
 ## 4. Intégration
 
-- [ ] ⏳ 4.1 Valider l'ensemble : les deux builds, la suite par groupes sous le chien de garde (`bash Tools/test-resources/run-test-groups.sh`, aucun autre `testhost` en cours), les tests graphiques en série, `openspec validate --all`, `bash Tools/check-docs.sh --strict`. Faire relire le code par un agent `general-purpose` sur opus et les documents par `doc-verifier`. Noter les sorties et les verdicts sous la tâche. Commit : `docs(openspec): record the validation of the shadow and content fixes`.
+- [ ] 🧪 4.1 Valider l'ensemble : les deux builds, la suite par groupes sous le chien de garde (`bash Tools/test-resources/run-test-groups.sh`, aucun autre `testhost` en cours), les tests graphiques en série, `openspec validate --all`, `bash Tools/check-docs.sh --strict`. Faire relire le code par un agent `general-purpose` sur opus et les documents par `doc-verifier`. Noter les sorties et les verdicts sous la tâche. Commit : `docs(openspec): record the validation of the shadow and content fixes`.
+  - Réunion du 2026-12-24 sur `fix/shadow-casters-and-content` : `main` (`b15bc3589`), lot A (`da16b8ca6`) puis lot B-C (`9c0903a83`). Deux conflits : `StaticMeshRendererComponent.Flush` (comptage des occulteurs de caméra de `main` et casters d'ombre du lot A, les deux gardés) et les « Points ouverts » (renumérotés P3 à P6). MGUI `3bb259bbb`. ADR-0429 absent de `main` avant la fusion, aucun numéro en double.
+  - Vert : les deux solutions et `CasaEngine.Tests` buildent (0 erreur) ; tests ciblés hors Graphics (`Rendering`, `Scene`, `TileMap`, `Particles`, `Physics`, `ParticleAssetInspectorPanelTests`, `EditorRemoteParticleCommandsTests`) 4247/4247 ; `ShadowCasterGpuTests` et `ShadowFilterTapsGpuTests` 10/10 en série ; `openspec validate --all` 14/14 (avertissements de longueur seulement).
+  - **`check-docs.sh --strict` : pas de verdict**, arrêté à la limite de 2 heures (machine partagée), non relancé. Contrôle partiel à la place : les 1197 liens relatifs des 19 documents modifiés par rapport à `main` pointent vers un fichier existant.
+  - Reste : la suite complète (après réunion avec les correctifs de l'éditeur d'écrans), `check-docs.sh --strict`, la relecture des documents par `doc-verifier`.
 
 ## Exécution en parallèle
 
