@@ -233,6 +233,8 @@ public sealed class CutsceneReadOnlyDocumentBuilderTests
                     new PlaySoundCutsceneActionData(),
                     new PlaySoundCutsceneActionData { EntityName = "$target", Bone = "hand_r", Follow = true },
                     new MoveByCutsceneActionData { EntityName = "$actor", Offset = Vector3.Zero, Seconds = 1f, TurnDegrees = -450f },
+                    new PlaySoundCutsceneActionData { Name = "charge" },
+                    new StopSoundCutsceneActionData { Name = "charge", FadeOutSeconds = 0.25f },
                 },
             },
         };
@@ -257,5 +259,9 @@ public sealed class CutsceneReadOnlyDocumentBuilderTests
 
         // MoveBy shows its turn only when it is not zero, as it saves it (ADR-0354).
         Assert.Equal(["entity=$actor", "offset=0, 0, 0", "seconds=1", "turn_degrees=-450"], Lines(children[9]));
+
+        // A held sound shows its name only when it has one (ADR-0419).
+        Assert.Equal(["runtime_type=" + typeof(PlaySoundCutsceneActionData).FullName, "name=charge"], Lines(children[10]));
+        Assert.Equal(["name=charge", "fade_out_seconds=0.25"], Lines(children[11]));
     }
 }

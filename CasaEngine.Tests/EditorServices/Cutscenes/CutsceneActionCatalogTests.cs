@@ -189,6 +189,10 @@ public sealed class CutsceneActionCatalogTests
         Assert.Equal(
             "TintSprite  orb → #FF0000 over 1 s",
             CutsceneActionSummary.Describe(new TintSpriteCutsceneActionData { EntityName = "orb", Color = new Color(255, 0, 0, 255), Duration = 1 }));
+        Assert.Equal(
+            "PlaySound  (none)  vol 1  held as charge  at orb",
+            CutsceneActionSummary.Describe(new PlaySoundCutsceneActionData { Name = "charge", EntityName = "orb" }));
+        Assert.Equal("StopSound  charge  fade out 0.5 s", CutsceneActionSummary.Describe(new StopSoundCutsceneActionData { Name = "charge", FadeOutSeconds = 0.5f }));
         Assert.Equal("ShowSprite  orb (spark)", CutsceneActionSummary.Describe(new ShowSpriteCutsceneActionData { EntityName = "orb", Sprite = "spark" }));
 
         var exit = new ExitOnInputCutsceneActionData { Mapping = "pad", NextCutscene = "loop" };

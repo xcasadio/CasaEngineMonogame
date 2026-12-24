@@ -23,7 +23,7 @@ public static class CutsceneActionSummary
             ParallelCutsceneActionData parallel => $"{action.Type}  {Count(parallel.Actions.Count)}",
             AtCutsceneActionData at => $"{action.Type}  {Number(at.Seconds)} s",
             RepeatCutsceneActionData repeat => repeat.Count is 0 ? $"{action.Type}  forever" : $"{action.Type}  ×{Number(repeat.Count)}",
-            PlaySoundCutsceneActionData playSound => $"{action.Type}  {ShortId(playSound.SoundAssetId)}  vol {Number(playSound.Volume)}{SoundSourceSuffix(playSound)}{LifetimeSuffix(playSound.Lifetime)}",
+            PlaySoundCutsceneActionData playSound => $"{action.Type}  {ShortId(playSound.SoundAssetId)}  vol {Number(playSound.Volume)}{SoundNameSuffix(playSound.Name)}{SoundSourceSuffix(playSound)}{LifetimeSuffix(playSound.Lifetime)}",
             StopSoundCutsceneActionData stopSound => $"{action.Type}  {Text(stopSound.Name)}  fade out {Number(stopSound.FadeOutSeconds)} s",
                       PlayMusicCutsceneActionData playMusic => $"{action.Type}  {ShortId(playMusic.SoundAssetId)}  fade in {Number(playMusic.FadeInSeconds)} s{LifetimeSuffix(playMusic.Lifetime)}",
             StopMusicCutsceneActionData stopMusic => $"{action.Type}  fade out {Number(stopMusic.FadeOutSeconds)} s",
@@ -65,6 +65,9 @@ public static class CutsceneActionSummary
     }
 
     private static string EntitySuffix(string entity) => string.IsNullOrEmpty(entity) ? string.Empty : $"  at {entity}";
+
+    /// <summary>The name of a held sound (ADR-0419): "  held as name", nothing when it has none.</summary>
+    private static string SoundNameSuffix(string name) => string.IsNullOrEmpty(name) ? string.Empty : $"  held as {name}";
 
     /// <summary>Where a sound plays (ADR-0303, ADR-0317): "  at entity", "  at entity:bone", then "  (follow)" when it follows.</summary>
     private static string SoundSourceSuffix(PlaySoundCutsceneActionData playSound)
