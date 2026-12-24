@@ -91,7 +91,7 @@ Under a perspective camera, the tilemap is a full 3D object: it can lie on the g
 `TileMapComponent.Draw` chooses its path **once per draw** according to `IsAxisAlignedWorldMatrix(WorldMatrixWithScale)` (6
 comparisons on the off-diagonal terms).
 
-- **Axis-aligned fast path** — identity rotation: position/scale arithmetic and culling by tile
+- **Axis-aligned fast path** — world matrix without rotation and with positive axes: position/scale arithmetic and culling by tile
   range with `TryGetVisibleTileRange`. The position and the scale are the translation and the diagonal of the world matrix, not
   `Position` and `Scale`: `Scale` keeps the sign of the mirrors of the parent chain, which a half turn cancels in the picture.
 - **Rotation path** — the local geometry of the chunks is transformed by the full world matrix; culling is done chunk by chunk,
@@ -195,9 +195,10 @@ and the like, autotile refresh in `Update`, `InitializeWithWorld`).
 > the chunks are not invalidated and the surface stays on its last rendering. Call
 > `TileMapSurfaceComponent.Invalidate()` explicitly in that case.
 
-> **Limitation** — the orthographic frame is built from the position and the scale of the map
-> only: the map routed to a surface must be **axis-aligned** (identity rotation). For an oriented
-> display, rotate the quad that consumes the texture, not the map.
+> **Limitation** — the map routed to a surface must be **axis-aligned**: a world matrix without rotation and with positive
+> axes, from whose translation and diagonal the orthographic frame is built. For another matrix the frame is built from
+> `Scale` and can miss the map, leaving the texture empty or cut. For an oriented display, rotate the quad that consumes
+> the texture, not the map.
 
 The consumer must set `SamplerState.PointClamp` on its material: the surface exposes only the
 texture, the sampling policy belongs to the material.
