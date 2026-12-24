@@ -34,7 +34,7 @@ Source : `CasaEngine/Framework/Scene/Entities/Components/PhysicsBaseComponent.cs
 
 ### Requirement: Corps placés sur l'objet dessiné
 
-Le moteur SHALL placer les corps d'un `CollisionComponent`, les solides et le contrôleur de personnage à la position monde du composant, échelle des parents comprise, et les corps d'un `AnimatedSpriteComponent` à celle de la racine de son entité. Les corps d'un `StaticSpriteComponent` qui a un parent spatial SHALL être placés là où le sprite est dessiné. La taille de chaque corps SHALL rester celle réglée sur lui. Cette exigence ne couvre pas un `StaticSpriteComponent` sans parent spatial, dont les volumes restent placés le long des axes du monde.
+Le moteur SHALL placer les corps d'un `CollisionComponent`, les solides et le contrôleur de personnage à la position monde du composant, échelle des parents comprise, et les corps d'un `AnimatedSpriteComponent` à celle de la racine de son entité. Les corps d'un `StaticSpriteComponent`, avec ou sans parent spatial, SHALL être placés là où le sprite est dessiné, avec sa rotation. La taille de chaque corps SHALL rester celle réglée sur lui.
 
 Source : `CasaEngine/Framework/Scene/Entities/Components/PhysicsBaseComponent.cs`, `CasaEngine/Framework/Scene/Entities/Components/AnimatedSpriteComponent.cs`, `CasaEngine/Framework/Scene/Entities/Components/StaticSpriteComponent.cs`
 
@@ -46,6 +46,11 @@ Source : `CasaEngine/Framework/Scene/Entities/Components/PhysicsBaseComponent.cs
 #### Scenario: Sprite statique sous un parent tourné
 
 - **WHEN** un `StaticSpriteComponent` à volumes de collision est sous un parent tourné, ou tourné et mis à l'échelle
+- **THEN** le centre de chaque corps est là où le volume est dessiné, et le corps a la rotation du sprite, sans échelle
+
+#### Scenario: Sprite statique tourné sans parent
+
+- **WHEN** un `StaticSpriteComponent` à volumes de collision, sans parent, est tourné, ou tourné et mis à l'échelle, puis déplacé
 - **THEN** le centre de chaque corps est là où le volume est dessiné, et le corps a la rotation du sprite, sans échelle
 
 #### Scenario: Personnage sous un parent mis à l'échelle

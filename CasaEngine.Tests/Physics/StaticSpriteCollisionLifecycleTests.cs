@@ -265,6 +265,63 @@ public class StaticSpriteCollisionLifecycleTests
         AssertBodiesAreWhereTheSpriteIsDrawn(sprite);
     }
 
+    [Theory]
+    [InlineData(90f, 1f)]
+    [InlineData(45f, 3f)]
+    public void ATurnedSpriteWithoutAParent_HasItsBodiesWhereItIsDrawn_WithItsOrientation(float degrees, float scale)
+    {
+        var assets = new SpriteAssets();
+        using var rig = new Rig(assets);
+        var sprite = new StaticSpriteComponent
+        {
+            SpriteAssetId = assets.SpriteId,
+            LocalPosition = new Microsoft.Xna.Framework.Vector3(10f, 4f, 2f),
+            LocalOrientation = Microsoft.Xna.Framework.Quaternion.CreateFromAxisAngle(
+                Microsoft.Xna.Framework.Vector3.UnitZ, Microsoft.Xna.Framework.MathHelper.ToRadians(degrees)),
+            LocalScale = new Microsoft.Xna.Framework.Vector3(scale),
+        };
+
+        EditorWorldEditingService.AddEntityReference(rig.World,
+            new EntityReference { AssetId = Guid.Empty, Entity = new Entity { RootComponent = sprite } });
+        AssertBodiesAreWhereTheSpriteIsDrawn(sprite);
+
+        sprite.LocalPosition = new Microsoft.Xna.Framework.Vector3(5f, -7f, 0f);
+        sprite.LocalOrientation = Microsoft.Xna.Framework.Quaternion.CreateFromAxisAngle(
+            Microsoft.Xna.Framework.Vector3.UnitZ, Microsoft.Xna.Framework.MathHelper.ToRadians(-degrees));
+        sprite.Update(0f);
+        AssertBodiesAreWhereTheSpriteIsDrawn(sprite);
+    }
+
+    // A sprite that is not turned keeps the places it had: the offsets along the world axes, scaled.
+    [Theory]
+    [InlineData(1f, 1f)]
+    [InlineData(3f, 2f)]
+    [InlineData(0.5f, 4f)]
+    public void ASpriteThatIsNotTurned_KeepsItsBodiesAlongTheWorldAxes(float scaleX, float scaleY)
+    {
+        var assets = new SpriteAssets();
+        using var rig = new Rig(assets);
+        var sprite = new StaticSpriteComponent
+        {
+            SpriteAssetId = assets.SpriteId,
+            LocalPosition = new Microsoft.Xna.Framework.Vector3(10f, 4f, 2f),
+            LocalScale = new Microsoft.Xna.Framework.Vector3(scaleX, scaleY, 1f),
+        };
+
+        EditorWorldEditingService.AddEntityReference(rig.World,
+            new EntityReference { AssetId = Guid.Empty, Entity = new Entity { RootComponent = sprite } });
+
+        var bodies = BodyTransforms(sprite);
+        Assert.Equal(2, bodies.Count);
+        for (int i = 0; i < bodies.Count; i++)
+        {
+            float half = (i + 1) * 0.5f;
+            AssertClose(new Microsoft.Xna.Framework.Vector3(10f + half * scaleX, 4f - half * scaleY, 2f), bodies[i].Translation);
+            AssertClose(Microsoft.Xna.Framework.Vector3.Right, bodies[i].Right);
+            AssertClose(Microsoft.Xna.Framework.Vector3.Up, bodies[i].Up);
+        }
+    }
+
     // The volumes of the test sprite are squares of side 1 and 2 at the top-left corner of a sprite of origin zero.
     private static void AssertBodiesAreWhereTheSpriteIsDrawn(StaticSpriteComponent sprite)
     {

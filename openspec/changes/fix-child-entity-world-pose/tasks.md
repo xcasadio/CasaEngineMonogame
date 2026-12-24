@@ -110,6 +110,13 @@ Relecture indépendante du 2026-12-24 sur `17e67f4a8..d0ae9ae9d`, à corriger av
 
 
 
+- [x] ✅ 5.9 Sprite statique racine tourné. Commit : `fix(physics): place turned static sprite bodies where the sprite is drawn`.
+  - Décision de l'auteur du 2026-12-24 : oui, les volumes d'un sprite statique tourné sans parent sont placés et orientés là où il est dessiné, comme ceux d'un enfant ; la taille ne change pas. Le point ouvert correspondant est clos.
+  - `StaticSpriteComponent.PlaceBody` passe toujours par la matrice de dessin. La matrice donnée au backend ne porte plus l'échelle, ce qui lève l'orientation fausse avec rotation et échelle ensemble. La surcharge publique de `SpriteCollisionHelper` est inchangée.
+  - Rouge avant le correctif : 2 échecs (racine tournée de 90°, tournée de 45° à l'échelle 3, chacune puis déplacée). Les trois cas non tournés (échelles 1 × 1, 3 × 2 et 0,5 × 4) passent avant et après. Une échelle négative est refusée à la création du volume, avant comme après.
+  - Contour de débogage non corrigé, voir « Points ouverts ».
+  - Vert : `StaticSpriteCollisionLifecycleTests` et `SimulationSpaceLoweringTests`, 51/51 ; dossiers `Physics` et `Scene` et `AllocationWindowGuardTests`, hors Graphics, 1744/1744 ; tests graphiques des sprites, de l'accrochage aux texels et de la piste caméra, 78/78, seul `testhost`. Les deux solutions et `CasaEngine.Tests.csproj` à 0 erreur ; `openspec validate --all` 19/19 ; contrôle rapide de documentation en `--strict` sans violation. Suite complète non lancée, à la demande du coordinateur.
+
 Demande de l'auteur du 2026-12-23. Règles communes :
 
 - Au plus 4 workers à la fois, relecteurs compris, et un commit par tâche, fait par un seul worker après réunion des parties.
@@ -144,14 +151,12 @@ Peut avancer à part, sans toucher au code :
 - P5 (place de tous les corps sous un parent mis à l'échelle), tranchée par l'auteur le 2026-12-24 : oui, tous les corps des enfants sont placés là où l'enfant est dessiné ; la taille reste celle réglée sur chacun ; le son garde sa place. Les deux points de l'analyse (position de caméra, décalage du monde) se traitent dans 1.3.
 - Test instable, hors de ce chantier : `ScreenEffectComponentScreenLayerTests.AViewDrawnWithoutComposingItsScreenLayers_IsReportedAtTheNextUpdate_Once`. Cause probable, non prouvée (message de l'échec non gardé) : `Logs` parcourt une liste statique sans verrou (`Logs.cs:5`), que d'autres classes de test modifient en parallèle. `Logs` n'est pas corrigé ici.
 
-- Sprite statique sans parent spatial, lui-même tourné ou mis à l'échelle (antérieur au chantier, inchangé) ; question posée à l'auteur, rien n'est corrigé : le centre de ses volumes ne tourne pas autour de l'origine du sprite, alors que l'orientation du corps est transmise ; la matrice passée au backend porte l'échelle, donc avec rotation et échelle ensemble cette orientation est fausse (D5 de `docs/audits/retrodoc-review-physics-and-collision.md`).
-
 - Test instable, cause non établie : `MotionAndSteeringRegistrationTests.EveryExitPath_TakesTheSteeringComponentOutOfTheQueries` (cas `wall`, `world.ClearEntities`), un échec le 2026-12-24 dans un passage de 3755 tests (message non gardé), vert seul (71/71) et au passage suivant (3755/3755). L'entité du test n'a pas de parent : le changement de 5.5 n'y modifie aucune valeur.
 
 - Antérieur au chantier, non corrigé : annulation d'un geste du gizmo sous un parent dont une composante d'échelle est nulle. `EditorViewportGizmoController.ApplySnapshots` réécrit `Scale`, dont le setter divise par l'échelle du parent : l'échelle locale de l'enfant devient NaN ou infinie, même pour une simple rotation. `Position` est protégée, `Scale` non.
 - Antérieur au chantier, non corrigé : `PhysicsBaseComponent.AdvanceKinematic` ajoute la vitesse à la position locale du parent. Sous un parent tourné ou mis à l'échelle, le déplacement monde n'a ni la direction ni la longueur de la vitesse.
 
-- Contour de débogage des volumes d'un sprite, non corrigé : `SpriteRendererComponent.DrawCollisions` le trace le long des axes du monde. Sous un parent tourné, il ne coïncide plus avec le centre du corps. Affichage seul, option désactivée par défaut.
+- Contour de débogage des volumes d'un sprite, non corrigé : `SpriteRendererComponent.DrawCollisions` le trace le long des axes du monde. Pour un sprite tourné, par lui-même ou par un parent, il ne coïncide plus avec le corps. Ce code est à part de celui qui place les corps et sert aussi aux sprites animés ; le tourner demande de changer le tracé des contours, pas un changement local. Affichage seul, option désactivée par défaut.
 
 ## Workflow follow-up
 
