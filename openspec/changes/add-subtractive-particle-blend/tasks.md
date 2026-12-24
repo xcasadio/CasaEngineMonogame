@@ -15,7 +15,7 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
 
 ## 3. Démo et documentation
 
-- [ ] ⏳ 3.1 Créer la démo `ParticleModulesDemo` (enregistrée dans `DemosGame.cs`) et le fichier `Projects/SampleProject/Particles/DarkSmoke_Subtractive.particle`, avec un panneau et un maillage soustractifs devant un fond clair. Validation : la démo est lancée et capturée, l'asset se charge sans erreur. Reste 🧪 jusqu'à la recette de l'auteur.
+- [ ] 🧪 3.1 Créer la démo `ParticleModulesDemo` (enregistrée dans `DemosGame.cs`) et le fichier `Projects/SampleProject/Particles/DarkSmoke_Subtractive.particle`, avec un panneau et un maillage soustractifs devant un fond clair. Validation : la démo est lancée et capturée, l'asset se charge sans erreur. Reste 🧪 jusqu'à la recette de l'auteur. Lancée et capturée ; attend la recette de l'auteur.
 - [ ] ⏳ 3.2 Mettre à jour les documents de « Documentation Impact » et l'ADR-0406 si une mesure l'a précisé. Validation : contrôles de `Tools/check-docs.sh` et `openspec validate add-subtractive-particle-blend --strict`.
 
 ## Workflow follow-up

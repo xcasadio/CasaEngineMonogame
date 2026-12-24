@@ -5533,6 +5533,12 @@
       "asset_type": "particle"
     },
     {
+      "id": "0c5f1c0e-52b7-4c39-8b0e-6b5a9d2f4e01",
+      "name": "DarkSmoke_Subtractive",
+      "file_name": "Particles\\DarkSmoke_Subtractive.particle",
+      "asset_type": "particle"
+    },
+    {
       "id": "31f79cad-7d18-46a4-ba4c-af2d43d87f99",
       "name": "ryu",
       "file_name": "Spritesheets\\ryu.png",

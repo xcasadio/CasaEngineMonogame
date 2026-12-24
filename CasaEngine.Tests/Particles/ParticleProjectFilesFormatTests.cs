@@ -43,6 +43,7 @@ public sealed class ParticleProjectFilesFormatTests(ITestOutputHelper output)
     [
         "SkinnedAnimationSample/Particles/MeshMotionRows.particle",
         "SkinnedAnimationSample/Particles/AnchorAxesHdrSparks.particle",
+        "SampleProject/Particles/DarkSmoke_Subtractive.particle",
     ];
 
     [Fact]
