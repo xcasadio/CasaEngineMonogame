@@ -471,7 +471,7 @@ public partial class GameEditor
         var problems = _pluginReload.FindNotRunning().Select(failure => failure.ToString()).ToList();
         if (IsWorldWaiting)
         {
-            problems.Add("The world could not be opened with the current code.");
+            problems.Add("The world could not be opened: repair the code, or repair or restore the world file.");
         }
 
         return CanPlay(problems);
@@ -484,7 +484,7 @@ public partial class GameEditor
             return true;
         }
 
-        _messageBoxes.ShowMessage("Play", $"Repair the code and use File > Build Scripts first.\n\n{string.Join("\n", problems)}");
+        _messageBoxes.ShowMessage("Play", $"Repair what is listed here, then use File > Build Scripts.\n\n{string.Join("\n", problems)}");
         return false;
     }
 
@@ -536,13 +536,13 @@ public partial class GameEditor
         => _messageBoxes.ShowMessage(
             "Build Scripts",
             $"The world could not be opened with the new code: {worldError}\n\nIts content is kept, with the changes that are not saved. "
-            + "Repair the code and use File > Build Scripts again. Nothing is kept of what is added to the empty world shown meanwhile.");
+            + "Repair the cause, in the code or in the world file, then use File > Build Scripts again. Nothing is kept of what is added to the empty world shown meanwhile.");
 
     private void ShowOpenedWorldError(string fileName, string worldError)
         => _messageBoxes.ShowMessage(
             "Open World",
-            $"The world '{fileName}' could not be opened: {worldError}\n\nAn empty world is shown, and the file is not changed. Repair the code, "
-            + "then use File > Build Scripts."
+            $"The world '{fileName}' could not be opened: {worldError}\n\nAn empty world is shown, and the file is not changed. Repair the cause: "
+            + "the code, or the world file if it is missing or invalid. Then use File > Build Scripts."
             + (_reloadedWorld.KeepsContent(_editorRuntime?.GameManager.CurrentWorld)
                 ? " The world edited before is still kept, with the changes that are not saved: it is the one that opens then."
                 : string.Empty));

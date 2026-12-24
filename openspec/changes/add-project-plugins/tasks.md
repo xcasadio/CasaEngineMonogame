@@ -330,10 +330,11 @@ Relecture de `ac43ebc09` par le coordinateur : neuf constats, vérifiés dans le
   - Validation : tests ciblés.
   - Commit : `fix(editor): keep the attributes of a hidden plugin property`
   > Validation (2026-12-24) : quatre des cinq cas neufs échouaient avant la correction, tous passent après. La comparaison avec `TypeDescriptor` porte aussi sur l'ordre. Builds jeu, éditeur et tests : 0 erreur avec MGUI 83f8ea3d. Tests ciblés (Plugins, Scripting, EditorRemote, ReflectedPropertyDescriptor) : 817/817.
-- [ ] ⏳ 7.18 Écrire les messages d'un monde impossible à ouvrir pour les deux causes, le code et le fichier du monde (quatrième revue, point 2).
+- [x] ✅ 7.18 Écrire les messages d'un monde impossible à ouvrir pour les deux causes, le code et le fichier du monde (quatrième revue, point 2).
   - Fichiers : `CasaEngine.Editor/GameEditor.Plugins.cs`.
   - Validation : build.
   - Commit : `fix(editor): name both causes when a world cannot be opened`
+  > Validation (2026-12-24) : textes seulement, aucun test ne les lit ; nouveaux textes non revus à l'écran. Builds jeu, éditeur et tests : 0 erreur avec MGUI 83f8ea3d. Tests ciblés (Plugins, Scripting, EditorRemote, ReflectedPropertyDescriptor) : 817/817.
 
 ## Points ouverts
 
