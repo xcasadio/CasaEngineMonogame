@@ -22,9 +22,13 @@ public sealed class DialogueService : IDialoguePresenter
         return TryOpen(new DialogueLine(text));
     }
 
+    /// <summary>Opens the dialogue on <paramref name="line"/>; false when it is already open.</summary>
+    /// <exception cref="FormatException">The reveal markup of the line is invalid (<see cref="DialogueRevealSchedule.Validate"/>):
+    /// the line is refused before anything changes.</exception>
     public bool TryOpen(DialogueLine line)
     {
         ArgumentNullException.ThrowIfNull(line);
+        DialogueRevealSchedule.Validate(line);
 
         if (IsOpen)
         {
@@ -35,9 +39,13 @@ public sealed class DialogueService : IDialoguePresenter
         return true;
     }
 
+    /// <summary>Shows <paramref name="line"/>, opening the dialogue if needed.</summary>
+    /// <exception cref="FormatException">The reveal markup of the line is invalid (<see cref="DialogueRevealSchedule.Validate"/>):
+    /// the line is refused before the state, the current line or any event changes.</exception>
     public bool ShowLine(DialogueLine line)
     {
         ArgumentNullException.ThrowIfNull(line);
+        DialogueRevealSchedule.Validate(line);
 
         if (!IsOpen)
         {

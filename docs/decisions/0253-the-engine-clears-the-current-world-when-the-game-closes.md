@@ -52,7 +52,7 @@ Verified in the code at `fc8854d02`:
 ## Consequences
 
 - At exit, the `OnEndPlay` of the world and entity proxies and the `Detach` of the components now run in every game
-  built on `CasaEngineGame` (RPGDemo, the demos, SandBoxGame, RacingGame). The ones read at the time of the change
+  built on `CasaEngineGame` (RPGDemo, the demos, SandBoxGame, a consuming project). The ones read at the time of the change
   (RPGDemo scripts, `RaceFlowCoordinatorComponent.Detach`, `RaceTrackGeneratorComponent.Detach`) use only services that are
   still alive during `UnloadContent`.
 - A world cleared by hand and still current at exit is cleared a second time: its components are not detached twice, but
@@ -61,4 +61,4 @@ Verified in the code at `fc8854d02`:
   the process end releases what it held, as before.
 - A game that overrides `UnloadContent` must call the base method to keep the clear.
 - The steering index no longer registers a component added to an entity after `World.Clear`.
-- Alundra builds against its own copy of the engine and is not changed by this record.
+- A consuming project builds against its own copy of the engine and is not changed by this record.

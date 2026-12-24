@@ -1,7 +1,7 @@
 # Plan agent IA — Couches de cellules comme le binaire (période, position dessinée, tirage de la réapparition)
 
-Plan d'exécution de la partie moteur de la tranche E19.m2 du portage Alundra (plan parent `docs/plan-e19-opcodes.md`, §1.2s.3,
-dépôt `alundra-casaengine-project-converter`). **Approuvé : plan parent §1.2s.3 READY le 2026-10-03, travail dans le moteur
+Plan d'exécution de la partie moteur de la tranche E19.m2 du portage d'un projet consommateur (plan parent `docs/plan-e19-opcodes.md`, §1.2s.3,
+dépôt du projet consommateur). **Approuvé : plan parent §1.2s.3 READY le 2026-10-03, travail dans le moteur
 autorisé par l'auteur le 2026-10-03.** Les décisions ci-dessous viennent du plan parent (D-E19-66, règles M2-R1 à M2-R3) : **ce plan
 les applique, il ne les rediscute pas**.
 
@@ -9,7 +9,7 @@ Ce fichier doit être mis à jour pendant le travail : l'icône au début de cha
 
 ## Objectif
 
-`CellularLayerService` se comporte comme les deux routines de cellules du binaire (`ALUN_CD.EXE`, France) :
+`CellularLayerService` se comporte comme les deux routines de cellules du binaire (l'exécutable du jeu d'origine, version française) :
 
 - la période avance une cellule d'un pas tous les `|P| + 2` ticks (et non tous les `|P|`) ;
 - la position dessinée est celle d'avant le bouclage et la réapparition (la cellule est hors écran un tick) ;
@@ -18,7 +18,7 @@ Ce fichier doit être mis à jour pendant le travail : l'icône au début de cha
 
 ## Hors périmètre
 
-- Le générateur lui-même (il vit dans la DLL du jeu, `AlundraLibcRandom`, tranche M2-3/M2-4 du plan parent).
+- Le générateur lui-même (il vit dans la DLL du jeu, son générateur aléatoire, tranche M2-3/M2-4 du plan parent).
 - Les autres écarts relevés (compteur de vagues global, parallaxe tronquée du type 0, ordre de dessin d'une couche) : O-E19-51 à
   O-E19-53 du plan parent, tranche E19.m3.
 - `ScrollingLayerService` (son rythme `|P|` est celui du binaire, `0x8005C7E0`).

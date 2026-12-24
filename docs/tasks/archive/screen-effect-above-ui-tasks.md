@@ -2,7 +2,7 @@
 
 > Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/screen-effect-above-ui-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-09.md).
 
-- **Sujet** : donner à l'effet d'écran plein viewport (fondu, teinte) une couche `AboveUI` dessinée après la composition de l'interface MGUI, sans changer le comportement par défaut (`BelowUI`), pour que l'interface s'assombrisse avec la scène pendant un fondu (besoin du portage Alundra).
+- **Sujet** : donner à l'effet d'écran plein viewport (fondu, teinte) une couche `AboveUI` dessinée après la composition de l'interface MGUI, sans changer le comportement par défaut (`BelowUI`), pour que l'interface s'assombrisse avec la scène pendant un fondu (besoin d'un projet consommateur).
 - **Période** : 2026-09-19 (plan, relectures, approbation, exécution) au 2026-09-20 (validation en jeu, clôture).
 - **Branche** : `chantier/effet-ecran-au-dessus-ui` (depuis `main`) ; chantier voisin `chantier/effet-ecran-alpha` ; correctif O6 `chantier/fix-animated-sprite-code-animations` (`ac56aab0`).
 - **Fusion** : non précisé dans le plan (O6 « fusionnée ici »).
@@ -26,5 +26,5 @@ Les six tâches (T0.1, T1.1, T1.2, T2.1, T2.2, T3.1) sont ✅. Livrés : `Screen
 - Pour l'auteur (décision d'architecture) : quelles phases de l'image un voile plein écran doit couvrir ; `BelowUI` reste dépassée par les composants dessinés en phase 3 (environ 7 000 pixels mesurés).
 - Avis au bump du pointeur de sous-module : paramètre optionnel compatible en source mais pas en binaire ; le voile ignore la profondeur inconditionnellement, donc un fondu soustractif assombrit des sprites qu'il épargnait ; trois P4 notés sans action (le troisième non détaillé dans le plan).
 - Limites : restauration d'état GPU non figée par un test unitaire (couverte par le smoke) ; un test d'éditeur préexistant en échec (`EditorThemeAsset_Disables_Docking_Accent_Bars`).
-- Recette de bout en bout : tranche C4.dll du portage Alundra (dépôt parent, hors dépôt), après bump du pointeur de sous-module.
+- Recette de bout en bout : tranche C4.dll du projet consommateur (dépôt parent, hors dépôt), après bump du pointeur de sous-module.
 - Hors périmètre : capture d'image de la PSX pendant un warp, `UIRoot.Draw`, pipelines de vue, `RenderPass2D` et `RenderPassDepthOffset`.

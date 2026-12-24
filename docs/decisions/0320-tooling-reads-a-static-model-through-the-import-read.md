@@ -2,12 +2,12 @@
 
 - **Status**: Proposed
 - **Date**: 2026-12-14
-- **Source**: RacingGame plan `ai-agent/tasks/rgce-engine-single-gltf-reader-tasks.md`, decisions D1 to D4 of the author (2026-12-14)
+- **Source**: a plan of the consuming project's repository, decisions D1 to D4 of the author (2026-12-14)
 
 ## Context
 
 - ADR-0298 removed the public `GltfStaticModelReader`: the editor import into a `.staticModel` reads a model source with `GltfRiggedModelReader` and converts it with `RiggedModelToStaticModelConverter`. That read was `EditorAssetImportService.ReadStaticModelForImport`, internal, so only `CasaEngine.Tests` could call it.
-- RacingGame's asset cooker (`scripts/RgceAssetCooker`, which references `CasaEngine.EditorServices`) read its converted `.gltf` models with `GltfStaticModelReader.ReadWithMetadata` and cooks them into `.staticModel` and `.material` assets. Without the class it no longer builds, and no public entry point gave the same output.
+- The asset cooker of a consuming project (which references `CasaEngine.EditorServices`) read its converted `.gltf` models with `GltfStaticModelReader.ReadWithMetadata` and cooks them into `.staticModel` and `.material` assets. Without the class it no longer builds, and no public entry point gave the same output.
 
 ## Decision
 

@@ -58,7 +58,7 @@ audio only (the sound and the gizmo would diverge, O30).
 
 ## Consequences
 
-- `.sound` files without the new keys load and save unchanged; Alundra is unaffected (no change to `IAudioBackend`,
+- `.sound` files without the new keys load and save unchanged; the consuming project is unaffected (no change to `IAudioBackend`,
   `AudioVoiceParameters` or any existing `AudioService` signature).
 - Under the MonoGame backend the pitch of a spatial or bound voice stays within one octave and its pan follows
   MonoGame's OpenAL rotation; under the software backend the speed ratio may exceed one octave.

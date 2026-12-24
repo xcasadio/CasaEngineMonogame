@@ -89,6 +89,7 @@ public static class CutsceneActionPropertyEditor
             FaceEntityCutsceneActionData faceEntity => faceEntity.FormatErrors,
             MoveRelativeCutsceneActionData moveRelative => moveRelative.FormatErrors,
             MoveByCutsceneActionData moveBy => moveBy.FormatErrors,
+            FollowPathCutsceneActionData followPath => followPath.FormatErrors,
             RestoreTransformCutsceneActionData restoreTransform => restoreTransform.FormatErrors,
             SetVisibleCutsceneActionData setVisible => setVisible.FormatErrors,
             FadeEntityCutsceneActionData fadeEntity => fadeEntity.FormatErrors,
@@ -289,6 +290,14 @@ public static class CutsceneActionPropertyEditor
                 Vector<MoveByCutsceneActionData>("offset", a => a.Offset, (a, v) => a.Offset = v),
                 Number<MoveByCutsceneActionData>("seconds", a => a.Seconds, (a, v) => a.Seconds = v).Within(0),
                 Number<MoveByCutsceneActionData>("turn_degrees", a => a.TurnDegrees, (a, v) => a.TurnDegrees = v),
+            ],
+            // The points are not edited here: they are shown read-only and edited in the file (Q8 of the change).
+            [CutsceneActionTypes.FollowPath] =
+            [
+                Text<FollowPathCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
+                NullableNumber<FollowPathCutsceneActionData>("seconds", a => a.Seconds, (a, v) => a.Seconds = v).Within(0),
+                NullableChoice<FollowPathCutsceneActionData, FollowPathOrientation>("orient", a => a.Orient, (a, v) => a.Orient = v),
+                NullableNumber<FollowPathCutsceneActionData>("yaw_offset_degrees", a => a.YawOffsetDegrees, (a, v) => a.YawOffsetDegrees = v),
             ],
             [CutsceneActionTypes.RestoreTransform] =
             [

@@ -27,7 +27,7 @@ Arbre et branches :
 
 - Worktree `.claude/worktrees/demos-main-menu` sur `chantier/demos-main-menu`, créé depuis `main` `07e354d0` (« remove useless demo », commit de l'auteur qui retire les sept démos PSX). Sous-modules : `MGUI` `3db3c769` (`develop`), `NvgSharp` `9c0da031`.
 - Modifications préexistantes de l'auteur dans son checkout principal : `CasaEngine.Launcher/Program.cs`, `Projects/SampleProject/.casaeditor/viewport.editor.json` (non suivi). Le chantier ne les touche pas.
-- Numéro d'ADR : `docs/decisions/` va jusqu'à 0070 sur toutes les branches de ce dépôt, mais la copie du moteur dans `alundra-casaengine-project-converter` a déjà une ADR-0069 et une ADR-0071. Ce chantier prend **0072** pour ne pas entrer en collision lors d'un rapprochement.
+- Numéro d'ADR : `docs/decisions/` va jusqu'à 0070 sur toutes les branches de ce dépôt, mais la copie du moteur dans le dépôt d'un projet consommateur a déjà une ADR-0069 et une ADR-0071. Ce chantier prend **0072** pour ne pas entrer en collision lors d'un rapprochement.
 
 Application des démos (découverte en lecture seule, quatre relevés, faits revérifiés sur les points qui portent le design) :
 

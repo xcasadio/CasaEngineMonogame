@@ -1,0 +1,10 @@
+{
+  "id": "7a1f002a-5c3e-4b6d-9a20-0000000f7f00",
+  "name": "step-sound",
+  "audio_file_asset_id": "7a1f0029-5c3e-4b6d-9a20-0000000f7f00",
+  "volume": 0.6,
+  "pitch": 0.0,
+  "is_looped": false,
+  "bus_name": "Sfx",
+  "is_streaming": false
+}

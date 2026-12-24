@@ -6,8 +6,8 @@
 
 ## Context
 
-- The editor opened an asset only when a route existed for its extension: worlds, entities, screens, materials, sprites, 2D animations, particles, sounds, audio mixers, cutscenes, tile maps. Any other catalogued file did not open, and the automation reported nothing about it. Among those files were images, cube maps, waves, bitmap fonts, glTF models, game data such as RacingGame's `.Track` files and height map, and two engine asset formats, `.texture` and `.staticModel`.
-- The RacingGameCasaEngine program requires every catalogued asset of its project to open in the editor, at the level its plan sets: edit for engine formats, preview for media and data (`RacingGame/docs/tasks/rgce-editor-project-tasks.md`, P1).
+- The editor opened an asset only when a route existed for its extension: worlds, entities, screens, materials, sprites, 2D animations, particles, sounds, audio mixers, cutscenes, tile maps. Any other catalogued file did not open, and the automation reported nothing about it. Among those files were images, cube maps, waves, bitmap fonts, glTF models, game data such as the `.Track` files of a consuming project and height map, and two engine asset formats, `.texture` and `.staticModel`.
+- A program of the consuming project requires every catalogued asset of its project to open in the editor, at the level its plan sets: edit for engine formats, preview for media and data (P1 of that program, in the consuming project's repository).
 - The runtime already reads all those files. `EditorAssetJsonSerializer` already writes `Texture` and `StaticModel`, and `EditorAssetWriterService` saves them.
 
 ## Decision

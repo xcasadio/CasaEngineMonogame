@@ -6,7 +6,7 @@
 
 ## Context
 
-The plan covers playing a mono clip on a software stereo voice with exact left/right gains, and muting the sound of a project through a project setting (engine part of a parent plan of the Alundra port). T1, T2 and T3 are done; the merge into `main` is not stated (the plan says it remains a human decision). Other decisions of the plan are recorded in ADR-0039 and ADR-0040. These decisions were taken in the plan and had no record. This record copies them as the plan states them; whether each one still holds in the code was not checked.
+The plan covers playing a mono clip on a software stereo voice with exact left/right gains, and muting the sound of a project through a project setting (engine part of a parent plan of a consuming project). T1, T2 and T3 are done; the merge into `main` is not stated (the plan says it remains a human decision). Other decisions of the plan are recorded in ADR-0039 and ADR-0040. These decisions were taken in the plan and had no record. This record copies them as the plan states them; whether each one still holds in the code was not checked.
 
 ## Decision
 

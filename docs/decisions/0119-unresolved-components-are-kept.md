@@ -7,7 +7,7 @@
 ## Context
 
 - `ElementFactory` resolves a component's `type` by simple class name among the loaded assemblies. An unknown name used to end in `Activator.CreateInstance(null)`, an `ArgumentNullException` that named no type and no component.
-- On the world load path this exception was not caught: opening such a world crashed the editor (`ElementFactory.cs`, `Entity.Load`, `SceneComponent.Load`; editor discovery of the RacingGame program).
+- On the world load path this exception was not caught: opening such a world crashed the editor (`ElementFactory.cs`, `Entity.Load`, `SceneComponent.Load`; editor discovery of a consuming project's program).
 - A world references the types of a gameplay DLL. That DLL may be missing, outdated, or have renamed a class; dropping the component instead would lose its data at the next save.
 
 ## Decision

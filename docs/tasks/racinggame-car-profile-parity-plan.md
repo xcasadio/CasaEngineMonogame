@@ -1,8 +1,8 @@
-# Plan IA - Retablir des profils de voiture distincts dans RacingGameCasaEngine
+# Plan IA - Retablir des profils de voiture distincts dans un projet consommateur
 
 ## Objectif
 
-Faire en sorte que chaque voiture de `RacingGameCasaEngine` ait un comportement runtime reellement distinct, en branchant ses caracteristiques sur la dynamique du vehicule au lieu de n'utiliser ces differences que pour l'UI et le visuel.
+Faire en sorte que chaque voiture du projet consommateur ait un comportement runtime reellement distinct, en branchant ses caracteristiques sur la dynamique du vehicule au lieu de n'utiliser ces differences que pour l'UI et le visuel.
 
 Le plan doit couvrir les deux modes de conduite existants, `Arcade` et `Simulation`, sans casser le flow de course, le HUD, la camera, les validations bornees ni l'architecture `RacingCarPawn` + `VehicleDynamicsComponent` deja en place.
 
@@ -41,11 +41,11 @@ Une voiture differente doit produire au minimum des differences mesurables en ac
 
 ## Validation minimale transversale
 
-- Build borne obligatoire : `dotnet build RacingGameCasaEngine/RacingGameCasaEngine.csproj -p:BaseOutputPath=artifacts/verify-build/`
-- Si une etape touche le front-end, les options, les ecrans ou la selection de voiture : `dotnet run --project RacingGameCasaEngine/RacingGameCasaEngine.csproj -p:BaseOutputPath=artifacts/verify-build/ -- --smoke-frontend`
-- Si une etape touche la conduite, la physique, la transmission, l'adherence ou le roulage sur piste : `dotnet run --project RacingGameCasaEngine/RacingGameCasaEngine.csproj -p:BaseOutputPath=artifacts/verify-build/ -- --capture-track-audit`
+- Build borne obligatoire : `dotnet build <projet consommateur>.csproj -p:BaseOutputPath=artifacts/verify-build/`
+- Si une etape touche le front-end, les options, les ecrans ou la selection de voiture : `dotnet run --project <projet consommateur>.csproj -p:BaseOutputPath=artifacts/verify-build/ -- --smoke-frontend`
+- Si une etape touche la conduite, la physique, la transmission, l'adherence ou le roulage sur piste : `dotnet run --project <projet consommateur>.csproj -p:BaseOutputPath=artifacts/verify-build/ -- --capture-track-audit`
 - Si aucune validation bornee ne permet de comparer proprement les voitures, l'agent doit ajouter un audit runtime minimal dedie avant de clore le chantier.
-- Ne pas utiliser la tache VS Code `Build RacingGame.Shared` pour valider : elle est mal configuree dans ce workspace.
+- Ne pas utiliser la tache VS Code de build du projet partage pour valider : elle est mal configuree dans ce workspace.
 
 ## Principes d'architecture a respecter
 
@@ -236,7 +236,7 @@ Retrouver au minimum les differences que le jeu original appliquait deja entre v
 
 **Notes**
 
-- 2026-04-17 : l'audit borne `artifacts/car-profile-audit/racinggame-casaengine-car-profile-audit.md` montre deja des differences `Arcade` nettes en vitesse de pointe, acceleration moyenne, rapport maximal atteint et reponse en virage entre les trois voitures.
+- 2026-04-17 : l'audit borne `artifacts/car-profile-audit/<projet consommateur>-car-profile-audit.md` montre deja des differences `Arcade` nettes en vitesse de pointe, acceleration moyenne, rapport maximal atteint et reponse en virage entre les trois voitures.
 
 ## ✅ Etape 6 - Introduire une vraie differenciation de boite et de direction si le design le demande
 
@@ -337,7 +337,7 @@ Pouvoir verifier rapidement que le chantier est reussi sans se fier uniquement a
 
 **Notes**
 
-- 2026-04-17 : le mode `--capture-car-profile-audit` genere maintenant `artifacts/car-profile-audit/racinggame-casaengine-car-profile-audit.md` avec un echantillon borne sur les trois voitures en `Arcade` et `Simulation`, incluant masse, cible mph, acceleration moyenne, rapport atteint, rotation et deplacement lateral.
+- 2026-04-17 : le mode `--capture-car-profile-audit` genere maintenant `artifacts/car-profile-audit/<projet consommateur>-car-profile-audit.md` avec un echantillon borne sur les trois voitures en `Arcade` et `Simulation`, incluant masse, cible mph, acceleration moyenne, rapport atteint, rotation et deplacement lateral.
 
 ## ✅ Etape 9 - Clore le chantier et documenter les limites
 

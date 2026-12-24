@@ -2,12 +2,12 @@
 
 - **Status**: Accepted
 - **Date**: 2026-11-14
-- **Source**: this chantier: `docs/tasks/lighting-ambient-shadow-tasks.md` (task E8), approved with the RacingGame plan `docs/tasks/rgce-3d-materials-base-tasks.md` (decision D5, amendments A1 and A2)
+- **Source**: this chantier: `docs/tasks/lighting-ambient-shadow-tasks.md` (task E8), approved with a plan of the consuming project's repository (decision D5, amendments A1 and A2)
 - Renumbered from ADR-0092 on 2026-11-15 when origin/main was merged (its ADR-0092 is another decision)
 
 ## Context
 
-`Texture2DLoader.LoadAsset` returned `Texture2D.FromStream(...)`: a texture with a single level. No 2D loader of the engine reads or builds mipmaps. A 3D scene that samples such a texture at a distance shows aliasing noise, and a detail texture tiled many times (ADR-0100) shows moire. The RacingGame original builds every one of its textures with a mipmap chain and filters between the levels; its conversion cannot match that through the engine's loader. Some games also paint a texture at runtime (RacingGame repaints its car body textures) and need to refresh the levels of such a texture after changing level 0.
+`Texture2DLoader.LoadAsset` returned `Texture2D.FromStream(...)`: a texture with a single level. No 2D loader of the engine reads or builds mipmaps. A 3D scene that samples such a texture at a distance shows aliasing noise, and a detail texture tiled many times (ADR-0100) shows moire. The original game of a consuming project builds every one of its textures with a mipmap chain and filters between the levels; its conversion cannot match that through the engine's loader. Some games also paint a texture at runtime (the consuming project repaints its car body textures) and need to refresh the levels of such a texture after changing level 0.
 
 MonoGame creates a texture with its levels when asked (`new Texture2D(device, w, h, mipMap: true, format)`), with the convention that level `i` measures `max(1, dimension >> i)` on each axis and that the chain holds `floor(log2(max(w, h))) + 1` levels; it does not compute their content.
 

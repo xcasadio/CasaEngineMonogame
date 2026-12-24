@@ -14,7 +14,7 @@ using Newtonsoft.Json.Linq;
 namespace CasaEngine.Framework.Scene.Entities.Components;
 
 [DisplayName("Skinned Mesh")]
-public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
+public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, ISkinnedMeshTextureRegionSource
 {
     private SkinnedMeshRendererComponent _skinnedMeshRendererComponent;
     private SkinnedMesh _skinnedMesh;
@@ -22,6 +22,9 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     private SkinnedMeshAnimationRuntime _indexedPoseRuntime;
     private int _indexedPoseVersion;
     private RiggedModelPoseProvider _legacyPoseProvider;
+
+    // ADR-0444: plays the sounds of the animation events this component crosses; null while its clips carry none.
+    private AnimationEventSoundPlayer _eventSoundPlayer;
     private SkinnedMeshRenderPose _renderPose;
     private SkeletonPoseModel _anchorPose;
     private AnimationState _anchorState;
@@ -59,6 +62,14 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     private Vector3 _dissolveEdgeColor = Vector3.One;
     private float _dissolveEdgeWidth;
     private float _dissolveNoiseCells = SkinnedDissolve.DefaultNoiseCells;
+
+    // Texture flipbooks (ADR-0450, ADR-0451): definitions and their playing states, one random generator per component, and the
+    // model whose meshes the states point at.
+    private readonly List<SkinnedMeshTextureFlipbook> _textureFlipbooks = new();
+    private readonly List<TextureFlipbookPlayer> _textureFlipbookPlayers = new();
+    private int? _textureFlipbookSeed;
+    private Random _textureFlipbookRandom = new(Random.Shared.Next());
+    private RiggedModel _textureFlipbookBoundModel;
 
     public Guid SkinnedMeshAssetId { get; set; } = Guid.Empty;
 
@@ -275,6 +286,33 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     /// </summary>
     [Browsable(false)]
     public SkinnedBlendLayering BlendLayering { get; set; }
+
+    /// <summary>
+    /// The texture flipbooks of this component (ADR-0450, ADR-0425), in declaration order: the index of a flipbook is its
+    /// position here. Read from <c>texture_flipbooks</c>; set by code with <see cref="AddTextureFlipbook"/>.
+    /// </summary>
+    [Browsable(false)]
+    public IReadOnlyList<SkinnedMeshTextureFlipbook> TextureFlipbooks => _textureFlipbooks;
+
+    /// <summary>
+    /// Seed of the random generator that draws the holds of the flipbooks of this component (ADR-0451); null (the default)
+    /// uses a seed drawn when the component was created. Setting it makes a new generator and draws the hold of every
+    /// flipbook again, in declaration order, without changing their frame or time.
+    /// </summary>
+    [Browsable(false)]
+    public int? TextureFlipbookSeed
+    {
+        get => _textureFlipbookSeed;
+        set
+        {
+            _textureFlipbookSeed = value;
+            _textureFlipbookRandom = new Random(value ?? Random.Shared.Next());
+            for (int index = 0; index < _textureFlipbookPlayers.Count; index++)
+            {
+                _textureFlipbookPlayers[index].DrawHold(_textureFlipbookRandom);
+            }
+        }
+    }
 
     public SkeletonDefinition SkeletonDefinition => _animationRuntime?.SkeletonDefinition ?? SkinnedMesh?.RiggedModel?.SkeletonDefinition;
 
@@ -550,6 +588,11 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         _dissolveNoiseCells = other._dissolveNoiseCells;
         DissolveSeed = other.DissolveSeed;
         _animationPlaybackSpeed = other._animationPlaybackSpeed;
+        TextureFlipbookSeed = other._textureFlipbookSeed;
+        for (var flipbookIndex = 0; flipbookIndex < other._textureFlipbooks.Count; flipbookIndex++)
+        {
+            AddTextureFlipbook(other._textureFlipbooks[flipbookIndex]);
+        }
 
         for (var constraintIndex = 0; constraintIndex < other._twoBoneIkConstraints.Count; constraintIndex++)
         {
@@ -587,7 +630,16 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         }
 
         EnsureAnimationRuntime();
+        _eventSoundPlayer?.Preload(world?.Game?.AudioSystemComponent?.Service);
         RegisterSynchronousRenderPose();
+        BindTextureFlipbooks();
+    }
+
+    /// <summary>The voices of event sounds that follow a bone stop following it, and keep playing where they are (ADR-0444).</summary>
+    protected override void OnDisable()
+    {
+        _eventSoundPlayer?.StopFollowing();
+        base.OnDisable();
     }
 
     /// <summary>
@@ -677,16 +729,28 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         {
             SyncRenderPose();
         }
+
+        // After the pose of this update is refreshed: a sound on a bone starts where this update put the bone (ADR-0444).
+        _eventSoundPlayer?.Flush(this);
         MarkBoundingBoxDirtyWhenPoseChanged();
+        BindTextureFlipbooks();
+        AdvanceTextureFlipbooks(elapsedTime);
 
         base.Update(elapsedTime);
     }
 
-    public override void Draw(float elapsedTime) => Submit(shadowCasterOnly: false);
+    public override void Draw(float elapsedTime)
+    {
+        // The child components (a model under a bone attachment, ADR-0426) are drawn like those of any scene component.
+        base.Draw(elapsedTime);
+        Submit(shadowCasterOnly: false);
+    }
 
-    // Like Draw, this does not visit the children.
+    // Like Draw, this visits the children first (ADR-0426).
     internal override void SubmitShadowCasters()
     {
+        base.SubmitShadowCasters();
+
         if (CastShadows && RenderLayer != MeshRenderLayer.Background)
         {
             Submit(shadowCasterOnly: true);
@@ -765,7 +829,8 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
             BackgroundPriority,
             values.Dissolve,
             GetCameraOcclusion(),
-            Owner?.CameraOccluder);
+            Owner?.CameraOccluder,
+            _textureFlipbookPlayers.Count > 0 ? this : null);
     }
 
     private Matrix GetSubmissionWorldMatrix()
@@ -864,6 +929,174 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
                 }
             }
         }
+
+        SkinnedMeshTextureFlipbookJsonSerializer.Load(this, element);
+    }
+
+    /// <summary>
+    /// Adds a texture flipbook and returns its index. It plays at once when <see cref="SkinnedMeshTextureFlipbook.AutoStart"/>
+    /// is true, from its first frame, with a hold drawn from the generator of this component. Its texture name is checked
+    /// against the meshes of the model when the model is bound (initialization, or the next update).
+    /// </summary>
+    public int AddTextureFlipbook(SkinnedMeshTextureFlipbook flipbook)
+    {
+        ArgumentNullException.ThrowIfNull(flipbook);
+
+        var player = new TextureFlipbookPlayer(flipbook);
+        player.Restart(_textureFlipbookRandom);
+        _textureFlipbooks.Add(flipbook);
+        _textureFlipbookPlayers.Add(player);
+        _textureFlipbookBoundModel = null;
+        return _textureFlipbooks.Count - 1;
+    }
+
+    /// <summary>Removes every texture flipbook of this component.</summary>
+    public void ClearTextureFlipbooks()
+    {
+        _textureFlipbooks.Clear();
+        _textureFlipbookPlayers.Clear();
+        _textureFlipbookBoundModel = null;
+    }
+
+    /// <summary>The index of the first flipbook of <paramref name="textureName"/> (ordinal), or -1.</summary>
+    public int FindTextureFlipbook(string textureName)
+    {
+        for (int index = 0; index < _textureFlipbooks.Count; index++)
+        {
+            if (string.Equals(_textureFlipbooks[index].TextureName, textureName, StringComparison.Ordinal))
+            {
+                return index;
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>Starts, or resumes from its current frame, the flipbook at <paramref name="index"/>.</summary>
+    public void PlayTextureFlipbook(int index)
+    {
+        var player = GetTextureFlipbookPlayer(index);
+        if (!player.IsPlaying && player.Definition.Mode == TextureFlipbookMode.Once
+            && player.TimeSeconds >= player.Definition.FramesSeconds)
+        {
+            // A finished Once flipbook plays again from its start.
+            player.Restart(_textureFlipbookRandom);
+        }
+
+        player.IsPlaying = true;
+    }
+
+    /// <summary>Stops the flipbook at <paramref name="index"/> on its current frame.</summary>
+    public void StopTextureFlipbook(int index)
+    {
+        GetTextureFlipbookPlayer(index).IsPlaying = false;
+    }
+
+    /// <summary>
+    /// Brings the flipbook at <paramref name="index"/> back to its first frame, with a time of 0 and a new hold. Whether it
+    /// plays does not change.
+    /// </summary>
+    public void RestartTextureFlipbook(int index)
+    {
+        GetTextureFlipbookPlayer(index).Restart(_textureFlipbookRandom);
+    }
+
+    /// <summary>The index of the frame the flipbook at <paramref name="index"/> shows.</summary>
+    public int GetTextureFlipbookFrame(int index) => GetTextureFlipbookPlayer(index).Frame;
+
+    /// <summary>True while the flipbook at <paramref name="index"/> advances.</summary>
+    public bool IsTextureFlipbookPlaying(int index) => GetTextureFlipbookPlayer(index).IsPlaying;
+
+    /// <summary>The hold drawn for the current cycle of the flipbook at <paramref name="index"/>, in seconds.</summary>
+    public double GetTextureFlipbookHoldSeconds(int index) => GetTextureFlipbookPlayer(index).HoldSeconds;
+
+    private TextureFlipbookPlayer GetTextureFlipbookPlayer(int index)
+    {
+        if ((uint)index >= (uint)_textureFlipbookPlayers.Count)
+        {
+            throw new ArgumentOutOfRangeException(nameof(index), index, $"The component has {_textureFlipbookPlayers.Count} texture flipbooks.");
+        }
+
+        return _textureFlipbookPlayers[index];
+    }
+
+    private void AdvanceTextureFlipbooks(float elapsedTime)
+    {
+        for (int index = 0; index < _textureFlipbookPlayers.Count; index++)
+        {
+            _textureFlipbookPlayers[index].Advance(elapsedTime, _textureFlipbookRandom);
+        }
+    }
+
+    /// <summary>
+    /// Points every flipbook at the meshes of the current model whose texture name is its own, once per model. A flipbook
+    /// whose texture names no mesh throws an <see cref="InvalidDataException"/>, once: the model stays bound, the flipbook
+    /// keeps no mesh.
+    /// </summary>
+    private void BindTextureFlipbooks()
+    {
+        var riggedModel = SkinnedMesh?.RiggedModel;
+        if (_textureFlipbookPlayers.Count == 0 || ReferenceEquals(riggedModel, _textureFlipbookBoundModel))
+        {
+            return;
+        }
+
+        _textureFlipbookBoundModel = riggedModel;
+        var meshes = riggedModel?.Meshes ?? Array.Empty<RiggedModel.RiggedModelMesh>();
+        string missingTexture = null;
+        for (int index = 0; index < _textureFlipbookPlayers.Count; index++)
+        {
+            var player = _textureFlipbookPlayers[index];
+            var matches = new List<RiggedModel.RiggedModelMesh>();
+            for (int meshIndex = 0; meshIndex < meshes.Length; meshIndex++)
+            {
+                if (string.Equals(meshes[meshIndex].TextureName, player.Definition.TextureName, StringComparison.Ordinal))
+                {
+                    matches.Add(meshes[meshIndex]);
+                }
+            }
+
+            player.Meshes = matches.ToArray();
+            if (riggedModel != null && matches.Count == 0)
+            {
+                missingTexture ??= player.Definition.TextureName;
+            }
+        }
+
+        if (missingTexture != null)
+        {
+            throw new InvalidDataException(
+                $"Skinned mesh component '{Name}' of entity '{Owner?.Name}': the texture flipbook of texture '{missingTexture}' names no mesh of the model (a mesh's TextureName is its material name, or its mesh name when the material has none).");
+        }
+    }
+
+    /// <summary>
+    /// The region of <paramref name="mesh"/> that shows a frame now, in texels: false when no flipbook of this component applies
+    /// to it. Reads the state, allocates nothing.
+    /// </summary>
+    bool ISkinnedMeshTextureRegionSource.TryGetTextureFlipbookRegion(RiggedModel.RiggedModelMesh mesh, out Rectangle source, out Point frameOrigin)
+        => TryGetTextureFlipbookRegion(mesh, out source, out frameOrigin);
+
+    internal bool TryGetTextureFlipbookRegion(RiggedModel.RiggedModelMesh mesh, out Rectangle source, out Point frameOrigin)
+    {
+        for (int index = 0; index < _textureFlipbookPlayers.Count; index++)
+        {
+            var player = _textureFlipbookPlayers[index];
+            var meshes = player.Meshes;
+            for (int meshIndex = 0; meshIndex < meshes.Length; meshIndex++)
+            {
+                if (ReferenceEquals(meshes[meshIndex], mesh))
+                {
+                    source = player.Definition.Source;
+                    frameOrigin = player.Definition.Frames[player.Frame].Origin;
+                    return true;
+                }
+            }
+        }
+
+        source = default;
+        frameOrigin = default;
+        return false;
     }
 
     public bool PlayAnimation(string animationName)
@@ -1029,6 +1262,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     {
         EnsureAnimationRuntime();
         _animationRuntime?.DriveAnimation(timeSeconds, elapsedSeconds);
+        _eventSoundPlayer?.Flush(this);
     }
 
     internal AnimationState CurrentAnimationState => _animationRuntime?.AnimationController.CurrentState;
@@ -1121,6 +1355,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         InvalidateCameraAnchorPose();
         EnsureAnimationRuntime();
         _animationRuntime?.AdvanceAnimation(deltaSeconds);
+        _eventSoundPlayer?.Flush(this);
     }
 
     public void SetAnimationLayer(
@@ -1412,6 +1647,14 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         _animationRuntime.AnimationFinished += OnAnimationRuntimeAnimationFinished;
         _animationRuntime.AnimationLooped += OnAnimationRuntimeAnimationLooped;
         _animationRuntime.PosePostProcessing += OnAnimationRuntimePosePostProcessing;
+
+        var eventSoundPlayer = new AnimationEventSoundPlayer(_animationRuntime.AnimationClips);
+        if (eventSoundPlayer.HasSounds)
+        {
+            _eventSoundPlayer = eventSoundPlayer;
+            _eventSoundPlayer.Preload(Owner?.World?.Game?.AudioSystemComponent?.Service);
+        }
+
         if (registerSynchronousPose)
         {
             RegisterSynchronousRenderPose();
@@ -1457,6 +1700,9 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         _animationRuntime.PosePostProcessing -= OnAnimationRuntimePosePostProcessing;
         _animationRuntime.Dispose();
         _animationRuntime = null;
+
+        _eventSoundPlayer?.StopFollowing();
+        _eventSoundPlayer = null;
     }
 
     private ISkinnedMeshPoseProvider GetPoseProvider(RiggedModel riggedModel)
@@ -1476,6 +1722,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
 
     private void OnAnimationRuntimeAnimationEventTriggered(AnimationEventKeyframe eventKeyframe)
     {
+        _eventSoundPlayer?.Enqueue(eventKeyframe.Sound);
         AnimationEventTriggered?.Invoke(eventKeyframe);
     }
 

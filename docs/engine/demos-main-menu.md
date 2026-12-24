@@ -59,7 +59,7 @@ registered last (for example Skinned tint and blend) appears in its own theme, n
 | Scene and views | Scene management demo, Split-screen demo (2 views), Render-to-texture demo, Entity shift, World resume demo, Spline demo |
 | Cutscenes | Cutscene MoveTo demo, Cutscene NavigateTo demo, Cutscene roles demo, Cutscene gestures demo, Cutscene manual clock demo, Entity transform track, Camera shake |
 | 2D and tile maps | Tile map demo, Tile map 3d demo, Tile map surface screen demo, 2D layers demo |
-| UI | MGUI UI Overlay Demo (HUD + Modal Screens), World-space UI demo |
+| UI | MGUI UI Overlay Demo (HUD + Modal Screens), World-space UI demo, World-Anchored Dialogue Demo |
 | Audio | Audio demo |
 | Engine validation | Static shadow validation demo, ViewManager v2 Sandbox, Frozen frame demo, Colour pipeline demo, PBR material demo, Screen feedback demo: scenes that check the engine rather than teach a feature. |
 
@@ -132,6 +132,11 @@ public override IReadOnlyList<DemoControl> Controls { get; } = new DemoControl[]
 - While a demo shows a modal screen (the pause menu of the UI overlay demo), the engine routes the keyboard to that
   screen only, so the demo's actions do not answer. The three actions of the app (back to the menu, help, launch) take
   their key and button from the same file but read the devices themselves, so that leaving a demo always works.
+- The UI of the demos reads its navigation from a UI input mapping, `Content/demos-ui-input.buttonsMapping`, named by
+  `UIInputMapping` in `Content/DemosGame.json` (ADR-0080). It binds what MGUI reads on its own without one: Enter, Space and
+  A submit; Escape, B and Back cancel; the arrows, the D-pad and the left stick move; Apps and X open a context menu; the
+  shoulders and the triggers. The modal dialogue bubble of the World-Anchored Dialogue Demo goes on with its `Submit`
+  (ADR-0446), so that demo reads no device for it.
 - A key in the file is a key position on a US QWERTY keyboard, read on the active layout (ADR-0096): `W` is the key
   above `S` whatever it types, `Z` on AZERTY. The sheets, the help panel and the text overlays of the Audio, Animation
   blend and Animation IK demos name the key of the active layout.

@@ -17,9 +17,9 @@ counted about 110 calls outside the tests:
 - about 40 in the engine runtime (`CasaEngine/`);
 - 12 in the editor and its services;
 - 7 in the engine demos;
-- 7 in the Alundra gameplay DLL.
+- 7 in a consuming project's gameplay DLL.
 
-The tests hold 33 more calls. `Acquire` was used only for the Alundra inventory's bitmap font.
+The tests hold 33 more calls. `Acquire` was used only for a consuming project's inventory bitmap font.
 
 The inventory found three kinds of use.
 
@@ -29,7 +29,7 @@ The inventory found three kinds of use.
   `Detach`. When the world is cleared, `World.ClearEntities` detaches only the components in an entity's
   component list (`Entity.AttachedComponents`).
 - **What is never detached:**
-  - an entity's root component and the scene components under it (in the Alundra port, the tile map is
+  - an entity's root component and the scene components under it (in a consuming project, the tile map is
     exactly such a root component);
   - child entities ;
   - any component of an entity removed during play through `Entity.Destroy` (`World.Update`, the

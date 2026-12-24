@@ -18,13 +18,13 @@
   `CharacterControllerContactReport`. No production code reads `H1Curtailed` / `H2Curtailed`.
 - ADR-0006 only says that the field filters the displacement axis by axis. The rigid sweep already goes to the
   contact (minus `SkinWidth`) and slides.
-- The original Alundra (`ComputeXYPosition`, `0x80037730` of the binary) halves the whole force, retries from the last
+- The original game (`ComputeXYPosition`, `0x80037730` of the binary) halves the whole force, retries from the last
   accepted position and accumulates the accepted half steps, down to the limit of its precision. A blocked step advances
   to the contact.
 - Defect found in game (recipe of step E19.a of the parent): in the cabin of map 390 a script walks the hero exactly
   80 px north against a stop. The hero stopped 1.34 px before it, and the script waited forever. Put on the original's
   contact position (y = 215.0), the hero finishes the scene.
-- The field's only production implementation (Alundra) has 24x16 px cells, samples whole pixels and computes slope
+- The field's only production implementation (in a consuming project) has 24x16 px cells, samples whole pixels and computes slope
   heights per pixel. `ICollisionField` exposes only `TrySampleGround`: there is no cell size to compute an exact
   boundary from.
 
@@ -36,7 +36,7 @@
   when a single corner touches (`didAdjustForObstacle`) is not ported here (D-E19-9, step E19.h of the parent).
 - **D3** - `H1Curtailed` / `H2Curtailed` mean "the requested step was shortened on this axis", whether the remaining
   displacement is zero or not (D-E19-11). The signature does not change; the documentation is reworded.
-- **D4** - The engine does not compute a "blocked" flag for the game. The Alundra DLL keeps its own rule (a shortfall of
+- **D4** - The engine does not compute a "blocked" flag for the game. The consuming project's DLL keeps its own rule (a shortfall of
   more than 0.01 px), which raises its flag one tick earlier than the original does; the gap is recorded in the parent
   (D-E19-10).
 - **Algorithm** (P1): a bisection per axis on the candidate position of the **root** (`root + axis * amount * t`, the
@@ -52,12 +52,12 @@
 ## Consequences
 
 - Every entity with a controller now stops against walls up to one step closer than before (1.25 to 2.44 px for
-  Alundra's steps), which is closer to the original. Only the Alundra port installs a field today.
+  the consuming project's steps), which is closer to the original. Only the consuming project installs a field today.
 - The change applies to every caller of `MoveWithCollisions` with a field: `Move`, and both calls of `Update` (the
   displacement inherited from the ground and the velocity displacement). On the `Update` path, the recomputed
   velocity (`actual / dt`) keeps a partial value on the frame of the contact.
 - No slide along walls (D2): a diagonal walk into a corner still differs from the original until step E19.h.
 - Accepted limits (P5): the rigid sweep drops a residual advance of less than 1e-3 px, and a requested step of less than
   1e-3 px is never tested against the field (existing behavior). The contact is therefore exact to 1 ULP or 1e-3 px.
-- Tests, reference traces and comments of the Alundra port that the contact moves are re-measured in step E19.a2 of the
+- Tests, reference traces and comments of the consuming project that the contact moves are re-measured in step E19.a2 of the
   parent, after its submodule pointer moves.

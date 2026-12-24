@@ -29,7 +29,7 @@ project (ADR-0084); no third-party code and no hardware table ship with it.
   table is supplied.
 
 Not emulated: CD audio and XA input, SPU interrupts, capture buffers, sound RAM reads by DMA, the volume sweep of the
-reverb output. No libsnd sequencer is planned: Alundra's music stays pre-rendered WAV (ADR-0061).
+reverb output. No libsnd sequencer is planned: the consuming project's music stays pre-rendered WAV (ADR-0061).
 
 ## Hardware tables
 

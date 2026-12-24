@@ -1141,6 +1141,14 @@
       "file_name": "SkinnedMesh\\rigid_character.model"
     },
     {
+      "id": "0de6df42-d26c-4f1e-9c64-557387e7a642",
+      "file_name": "SkinnedMesh\\flipbook_character.gltf"
+    },
+    {
+      "id": "eaa26095-4253-43ff-9c52-65f403a0a694",
+      "file_name": "SkinnedMesh\\flipbook_character.model"
+    },
+    {
       "id": "97f4f8cc-82d7-4f79-912b-a2d76f8b8c71",
       "file_name": "SkinnedMesh\\blend_discs.gltf"
     },
@@ -1343,10 +1351,40 @@
       "asset_type": "buttonsmapping"
     },
     {
+      "id": "bad86050-573d-4471-8aed-377c7c74ef8a",
+      "name": "demos-ui-input",
+      "file_name": "demos-ui-input.buttonsMapping",
+      "asset_type": "buttonsmapping"
+    },
+    {
       "id": "5b0c5e0e-3a6e-4d0b-9d52-7a1f0c9e2b41",
       "name": "PbrSample",
       "file_name": "Materials\\pbr-sample.material",
       "asset_type": "material"
+    },
+    {
+      "id": "b68d658b-e747-442d-a269-320e654bef4e",
+      "name": "dialogue-block",
+      "file_name": "Fonts\\dialogue-block.fnt",
+      "asset_type": "fnt"
+    },
+    {
+      "id": "d9b5016c-03a3-4765-aee6-51a07870c50b",
+      "name": "dialogue-block-page",
+      "file_name": "Fonts\\dialogue-block.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "c7ae2471-088a-4d5d-b7d7-e9f30ce82975",
+      "name": "dialogue-pixel",
+      "file_name": "Fonts\\dialogue-pixel.fnt",
+      "asset_type": "fnt"
+    },
+    {
+      "id": "32e2f5a9-f3ea-470f-bcf8-1520fec7f9d5",
+      "name": "dialogue-pixel-page",
+      "file_name": "Fonts\\dialogue-pixel.png",
+      "asset_type": "png"
     },
     {
       "id": "5b0c1c6e-6f0a-4d5b-9b53-0d2f3a9e7c41",

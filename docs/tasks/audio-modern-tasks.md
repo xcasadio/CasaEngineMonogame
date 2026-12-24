@@ -48,7 +48,7 @@ contrat existant `IAudioBackend`, sans le changer : mixeur C# pur et déterminis
 sur un thread audio, clip PCM neutre et nouveau chargeur WAV. Le backend MonoGame reste disponible
 en repli ; le choix se fait par une variable d'environnement valable pour tous les hôtes, sinon par
 un réglage de projet (P3). Avec le backend logiciel, tout le contenu existant
-(démos, éditeur, Alundra) joue sans initialiser l'audio de MonoGame, avec la même API publique.
+(démos, éditeur, projet consommateur) joue sans initialiser l'audio de MonoGame, avec la même API publique.
 La tranche se termine par la recette d'écoute de l'auteur puis la bascule du défaut.
 
 Ce qui n'est pas livré par S1 est dans l'enveloppe du programme et dans « Hors périmètre ».
@@ -63,7 +63,7 @@ Faits relevés sur `main` (la branche du chantier en partira), sauf mention cont
   (`CreateStreamingVoice`, `SubmitBuffer` en PCM 16 bits copié, `GetPendingBufferCount`, `Start`).
   Sur `main`, un refus de débit de streaming « is a normal outcome and must not throw » (commit
   `6921e8d0`, qui ajoute aussi `CasaEngine.Tests/Audio/MonoGameAudioBackendStreamingTests.cs`).
-- **Le contrat est implémenté aussi hors du moteur** : `Alundra.Tests/FakeAudioBackend.cs` (dépôt
+- **Le contrat est implémenté aussi hors du moteur** : le faux backend `FakeAudioBackend.cs` des tests d'un projet consommateur (dépôt
   parent). Toute modification de `IAudioBackend` oblige à modifier le dépôt parent ; S1 ne le
   modifie pas.
 - **Point d'injection.** `AudioSystemComponent(Game game, IAudioBackend backend = null)`
@@ -75,9 +75,9 @@ Faits relevés sur `main` (la branche du chantier en partira), sauf mention cont
   (`CasaEngine/Framework/Assets/Loaders/SoundEffectLoader.cs:31-40`) ; `MonoGameAudioBackend.Play`
   refuse tout autre type de clip (`MonoGameAudioBackend.cs:65-70`). `MonoGameAudioClip` rapporte
   `SampleRate` et `ChannelCount` à 0 sans échantillons décodés (`MonoGameAudioClip.cs:52-57`).
-- **Usages directs de l'audio MonoGame** (rg sur les deux dépôts, `alundra-datas-analyser`
+- **Usages directs de l'audio MonoGame** (rg sur les deux dépôts, analyseur de données du consommateur
   exclu) : `Framework/Audio/Backends/`, `SoundEffectLoader.cs`, et `CasaEngine.Demos/Demos/AudioDemo.cs:115`
-  (`new SoundEffect(...)`). MGUI, l'éditeur et les scripts Alundra n'en ont aucun.
+  (`new SoundEffect(...)`). MGUI, l'éditeur et les scripts du consommateur n'en ont aucun.
 - **MonoGame ouvre OpenAL à la demande** : au premier `SoundEffect` ou
   `DynamicSoundEffectInstance` (MonoGame 3.8.5.1 décompilé avec `ilspycmd` :
   `OpenALSoundController.cs:107-120`, `SoundEffect.cs:160-162`, `DynamicSoundEffectInstance.cs:80`).
@@ -108,8 +108,8 @@ Faits relevés sur `main` (la branche du chantier en partira), sauf mention cont
   pan d'une source mono par rotation de sa position OpenAL de `pan × π/3`, canaux d'une source
   stéréo rendus à ±30° (décompilé `SoundEffectInstance.cs:297-300`, `:424-447` ; rappelé par
   ADR-0039).
-- **Formats WAV présents** (script de scan des en-têtes `fmt ` sur le dépôt et `../alundra-project`) :
-  1 044 fichiers, tous PCM entier 16 bits (996 mono et 46 stéréo pour Alundra, 2 stéréo pour le
+- **Formats WAV présents** (script de scan des en-têtes `fmt ` sur le dépôt et le projet d'un consommateur) :
+  1 044 fichiers, tous PCM entier 16 bits (996 mono et 46 stéréo pour le projet consommateur, 2 stéréo pour le
   moteur). Aucun ADPCM, aucun flottant.
 - **Hôtes et réglages au démarrage** : `CasaEngineGame` charge les réglages du projet seulement
   si un fichier de projet est donné (`CasaEngineGame.cs:342-344`), puis crée
@@ -160,11 +160,11 @@ Faits relevés sur `main` (la branche du chantier en partira), sauf mention cont
 | D16 | (O24-2) Le panneau de mixage **édite l'asset** (une seule source de vérité) et applique au mixeur vivant, **toujours dans le sens asset → mixeur**, jamais l'inverse. |
 | D17 | (O24-3) **Solo fait dans le panneau** avec les muets existants (moteur inchangé) ; il garde audibles les bus de retour (réverbération) et le bus Editor. |
 | D18 | (O24-4) Formes d'onde : **le niveau de la sortie dans le temps** (depuis la mesure existante) **et le dessin d'un fichier son dans l'inspecteur** ; pas d'oscilloscope. |
-| D19 | (O24-5) **Le bus Master reste hors de l'asset de mixeur** (muet au projet, ADR-0040 ; volume écrit par Alundra). |
+| D19 | (O24-5) **Le bus Master reste hors de l'asset de mixeur** (muet au projet, ADR-0040 ; volume écrit par le projet consommateur). |
 | D20 | (O24-6) L'allocation de `MGSlider` à chaque changement est **à corriger dans une session et un worktree séparés** (tâche proposée le 2026-10-06), pas dans ce chantier. |
 | D21 | (O24-7) L'inspecteur de son propose **les bus de l'asset de mixeur** (liste par défaut sans asset). |
 | D22 | (O16) **On garde les musiques en WAV** : pas de séquenceur SEQ/VAB pour l'instant (aucune décompilation de libsnd reprise). |
-| D23 | (O4) Si un séquenceur est écrit un jour : cadence **réglable par jeu** (valeur d'Alundra à mesurer sur l'original) et pilote **sur le thread audio**. |
+| D23 | (O4) Si un séquenceur est écrit un jour : cadence **réglable par jeu** (valeur du jeu consommateur à mesurer sur l'original) et pilote **sur le thread audio**. |
 | D24 | (X5) **Oui aux pistes XA** : par décodage hors ligne en fichiers à l'extraction (travail du dépôt parent), lus par le lecteur de musique existant. |
 | D25 | (O12) Le moteur **livre les 10 coefficients des filtres ADPCM** (psx-spx, risque de licence accepté par l'auteur) **et calcule une FIR de réverbération approximative par formule** (aucune valeur matérielle) ; la table gaussienne reste à l'appelant. Remplace en partie P17 (ADR-0061). |
 | D26 | (O19) Les lectures ambiguës se jugent **par une écoute comparée à un enregistrement de la console** dès que des tables réelles sont disponibles. |
@@ -172,8 +172,8 @@ Faits relevés sur `main` (la branche du chantier en partira), sauf mention cont
 | D28 | (O11) **L'Ogg reste résident** (pas de streaming Ogg). |
 | D29 | (O13) **Pas de MP3, FLAC ni Opus** : conversion en WAV ou Ogg. |
 | D30 | (O25) Le petit saut de gain au reciblage d'un fondu de bus très court **reste tel quel et se documente**. |
-| D31 | (X2/X4, 2026-10-06) **La musique d'Alundra reste en WAV.** Faire passer les bruitages par la puce n'est pas demandé : X2 et X4 ne sont pas lancées. |
-| D32 | (O22-3) **Le limiteur du Master reste actif par défaut, avec un réglage de projet additif pour le couper** (par exemple pour Alundra). Les autres choix de O22 seront revus par l'auteur après écoute. |
+| D31 | (X2/X4, 2026-10-06) **La musique du projet consommateur reste en WAV.** Faire passer les bruitages par la puce n'est pas demandé : X2 et X4 ne sont pas lancées. |
+| D32 | (O22-3) **Le limiteur du Master reste actif par défaut, avec un réglage de projet additif pour le couper** (par exemple pour un projet consommateur). Les autres choix de O22 seront revus par l'auteur après écoute. |
 | D33 | Les tranches débloquées s'exécutent **en mode AUTO** (accord de l'auteur du 2026-10-06), dans les limites déjà annoncées : pas de push ni de merge vers GitHub, rien dans le dépôt parent, pas de nouvelle dépendance, pas de rupture d'API, chaque tranche détaillée et relue avant exécution puis vérifiée. |
 
 ## Points à valider par l'auteur (arbitrages proposés)
@@ -223,7 +223,7 @@ Périmètre des tranches suivantes : elles peuvent faire des changements **addit
 publique (`AudioService`, `AudioVoiceParameters`, `IAudioBackend`) et des changements dans le dépôt
 parent, chacun sous l'approbation de sa tranche ; une rupture d'API reste une décision de l'auteur
 (AGENTS.md §9.8). Une tranche qui étend `IAudioBackend` (S2, S4, S5 ou X1 le peuvent) met à jour
-dans la même tranche `Alundra.Tests/FakeAudioBackend.cs` du dépôt parent. Les tranches X2, X4 et X5
+dans la même tranche le `FakeAudioBackend.cs` des tests du dépôt parent. Les tranches X2, X4 et X5
 travaillent dans le dépôt parent selon ses propres règles et plans (`docs/plan-*.md`).
 
 | Tranche | Résultat attendu | Prérequis | Dépôt |
@@ -237,7 +237,7 @@ travaillent dans le dépôt parent selon ses propres règles et plans (`docs/pla
 | X1 — Module SPU PSX | ADPCM VAG, 24 voix, pas SPU, interpolation gaussienne, ADSR (d'après psx-spx), boucles, gains gauche/droite exacts, reverb SPU, comme groupe de voix du mixeur. Base : le mixeur SPU de l'analyseur (MIT, même auteur), à nettoyer. | S1 (S2 conseillé) | moteur |
 | X2 — Données PSX | Export VAB/VAG/SEQ par le convertisseur et types d'assets moteur correspondants (ADR, sérialisation). | X1 | parent + moteur |
 | X3 — Séquenceur SEQ/SEP | Musiques en temps réel et bruitages déclenchés par séquence. *(En pause : O16, O4.)* | X1, X2 | moteur |
-| X4 — Bascule d'Alundra | Bruitages et musiques d'Alundra joués par le module PSX. | X3 | parent |
+| X4 — Bascule du consommateur | Bruitages et musiques du projet consommateur joués par le module PSX. | X3 | parent |
 | X5 — XA (optionnel) | Pistes XA et audio des vidéos. | X1 | moteur + parent |
 
 ## Validation globale (tranche S1)
@@ -255,7 +255,7 @@ travaillent dans le dépôt parent selon ses propres règles et plans (`docs/pla
 - Choix du backend prouvé pour chaque hôte : tests de `AudioBackendSelection` (dont le cas sans
   projet du runtime de l'éditeur) et ligne `Audio backend: …` au journal de l'éditeur, de la démo
   et du Launcher ; retour arrière vers MonoGame par `CASAENGINE_AUDIO_BACKEND=MonoGame` partout.
-- Recette d'écoute de l'auteur (T1.8) : démo audio et parcours Alundra, comparés au backend MonoGame.
+- Recette d'écoute de l'auteur (T1.8) : démo audio et parcours du projet consommateur, comparés au backend MonoGame.
 - Vérificateur frais sur la tranche avant T1.9 : **CONFIRMED**.
 
 ## Budget de la tranche S1
@@ -333,12 +333,12 @@ travaillent dans le dépôt parent selon ses propres règles et plans (`docs/pla
   5. `AudioDemo` : le bip stéréo devient un `PcmAudioClip` (plus de `new SoundEffect`).
 - Validation : build des deux solutions ; tests du décodeur (chaque format, mono et stéréo,
   extensible, en-têtes invalides, fichier tronqué) et du chargeur ; suite complète verte. Écoute
-  de la démo et d'Alundra sous le backend MonoGame, inchangée : 🧪 pour l'auteur (avec T1.8).
+  de la démo et du projet consommateur sous le backend MonoGame, inchangée : 🧪 pour l'auteur (avec T1.8).
 - Commit : `feat(audio): decode wav files into a backend-neutral PCM clip`
 - Note de validation (2026-10-05) : exécuté par un sous-agent `executor`, diff relu en session
   principale. Build des deux solutions : 0 erreur. `CasaEngine.Tests` : 2492/2492 (2445 avant, +47 :
   décodeur, clip, chargeur). Contrôle ponctuel non commité : les 1 044 WAV du dépôt et
-  d'`alundra-project` se décodent, débit et canaux conformes à leur en-tête. Choix laissés à
+  du projet consommateur se décodent, débit et canaux conformes à leur en-tête. Choix laissés à
   l'exécuteur : `InvalidDataException` pour un fichier malformé, `NotSupportedException` pour un
   format valide non géré ; NaN flottant → 0 ; un nombre d'échantillons non multiple du nombre de
   canaux est refusé. Changements de comportement assumés (P4) : un WAV ADPCM ou exotique que
@@ -443,7 +443,7 @@ travaillent dans le dépôt parent selon ses propres règles et plans (`docs/pla
   Écarts tranchés : (1) la suite a révélé trois écarts du faux backend au contrat, corrigés dans
   `FakeAudioBackend.cs` sans changer d'attente existante — nombre de canaux hors 1–2 → exception,
   débit ≤ 0 → `None`, buffer nul → `ArgumentNullException` (comme le backend MonoGame ; le faux
-  d'`Alundra.Tests`, dépôt parent, n'est pas touché) ; (2) écarts voulus avec MonoGame : tout débit
+  des tests du projet consommateur, dépôt parent, n'est pas touché) ; (2) écarts voulus avec MonoGame : tout débit
   positif accepté en streaming, seul `PcmAudioClip` est accepté par `Play` ; (3) une voix de
   streaming arrêtée ne peut pas être relancée par `Start` (le mixeur la libère) ; aucun appelant du
   moteur ne le fait (`MusicPlayer` et `StereoVoiceMixer` arrêtent puis libèrent). File de commandes
@@ -562,7 +562,7 @@ travaillent dans le dépôt parent selon ses propres règles et plans (`docs/pla
      ciblée par défaut corrigé, cinq passes au plus pour les P1/P2 ; au-delà, ⚠️ Blocked).
   2. Recette d'écoute par l'auteur, avec `CASAENGINE_AUDIO_BACKEND=Software` puis `MonoGame`
      (la variable vaut pour tous les hôtes) : démo audio, éditeur (aperçu d'un `.sound`),
-     parcours Alundra. La ligne `Audio backend: …` du journal confirme le backend de chaque essai.
+     parcours du projet consommateur. La ligne `Audio backend: …` du journal confirme le backend de chaque essai.
 - Validation : verdict **CONFIRMED** ; accord de l'auteur. En attente de l'auteur : 🧪.
 - Commit : `docs(plan): record the S1 verification and listening test`
 - Note de validation, étape 1 (2026-10-05) : vérificateur frais (`verifier`) sur `main..d2397514`,
@@ -582,11 +582,11 @@ travaillent dans le dépôt parent selon ses propres règles et plans (`docs/pla
   ADR-0048 à 0054) dans cette branche, commit `5d048882` ; conflits limités aux réglages de projet
   (`AudioBackend` et `VirtualResolution` gardés tous deux) et aux index ; build des deux solutions
   0 erreur, `CasaEngine.Tests` 2734/2734. Passage de contrôle en session principale : Launcher du
-  worktree sur `alundra-project/AlundraGame.json` avec `CASAENGINE_AUDIO_BACKEND=Software`,
+  worktree sur le fichier de projet du consommateur avec `CASAENGINE_AUDIO_BACKEND=Software`,
   25 s : `Audio backend: SoftwareAudioBackend (source: environment)`, 1 206 lignes de journal sans
-  exception, erreur ni avertissement ; aucune écriture constatée dans `alundra-project` (ce dossier
+  exception, erreur ni avertissement ; aucune écriture constatée dans le dossier du projet consommateur (ce dossier
   est ignoré par git dans le dépôt parent : `git status` n'y voit rien, le contrôle valable est par
-  date de fichier, fait par le vérificateur de clôture). **Reste 🧪 : l'écoute d'Alundra
+  date de fichier, fait par le vérificateur de clôture). **Reste 🧪 : l'écoute du projet consommateur
   par l'auteur** sur ce moteur, puis T1.9.
 
 ### ✅ T1.9 — Bascule du défaut
@@ -605,20 +605,20 @@ travaillent dans le dépôt parent selon ses propres règles et plans (`docs/pla
   projet) dont le projet ne renseigne pas `AudioBackend` → `Audio backend: SoftwareAudioBackend (source: default)` ;
   Launcher avec `CASAENGINE_AUDIO_BACKEND=MonoGame` → `MonoGameAudioBackend (source: environment)`.
 - Commit : `feat(audio): make the software mixer the default audio backend`
-- Note de validation (2026-10-05) : après « test Alundra OK, fais toute la suite » de l'auteur.
+- Note de validation (2026-10-05) : après « test [du projet consommateur] OK, fais toute la suite » de l'auteur.
   Fait en session principale (une constante : délégation sans bénéfice). `DefaultKind` =
   `Software`, seul changement de code ; nouveau test qui épingle ce défaut. Doc §1 bis et
   conséquences d'ADR-0055 mises à jour. Build des deux solutions : 0 erreur ; `CasaEngine.Tests`
-  2735/2735. Launcher du worktree sur `alundra-project/AlundraGame.json` (qui ne renseigne pas
+  2735/2735. Launcher du worktree sur le fichier de projet du consommateur (qui ne renseigne pas
   `AudioBackend`) : sans variable → `Audio backend: SoftwareAudioBackend (source: default)` ; avec
   `CASAENGINE_AUDIO_BACKEND=MonoGame` → `Audio backend: MonoGameAudioBackend (source: environment)` ;
-  aucune erreur ; aucune écriture dans `alundra-project` (contrôle par date de fichier du
+  aucune erreur ; aucune écriture dans le dossier du projet consommateur (contrôle par date de fichier du
   vérificateur de clôture, `git status` n'y voyant rien car le dossier est ignoré par git).
 - Clôture de la tranche S1 (2026-10-05) : la fusion `e19` et la bascule du défaut étant venues après
   le premier verdict, un second vérificateur frais a contrôlé l'état final `d7ef352b` :
   **CONFIRMED**, aucun constat P0–P2. Build des deux solutions 0 erreur ; `CasaEngine.Tests`
   2735/2735 ; résolution des quatre conflits comparée aux deux parents (rien de perdu, aucun
-  marqueur) ; défaut unique (`AudioBackendSelection.cs:30`) ; Launcher sur Alundra : défaut →
+  marqueur) ; défaut unique (`AudioBackendSelection.cs:30`) ; Launcher sur le projet consommateur : défaut →
   logiciel, variable `MonoGame` → MonoGame ; stress de 60 s sur le défaut, build fusionné :
   `underruns=0 gc=117`, `monogame-openal-initialized=false`. Deux avis P4 non bloquants : la
   preuve « rien d'écrit » doit passer par les dates de fichier (corrigé ci-dessus) ; aucun test
@@ -646,7 +646,7 @@ réduite (T2.1–T2.5, T2.7) : **READY**. S3 passe en premier parce qu'elle éta
 
 | Réf | Arbitrage |
 |---|---|
-| P9 | **Capacités optionnelles plutôt que `IAudioBackend`.** Les nouveautés de S2 et X1 passent par des interfaces publiques optionnelles que `SoftwareAudioBackend` implémente et qu'`AudioService` détecte (`backend is I…`). `IAudioBackend` ne change pas, donc ni le faux backend du moteur ni celui d'`Alundra.Tests` (dépôt parent). Le backend MonoGame garde le chemin actuel. |
+| P9 | **Capacités optionnelles plutôt que `IAudioBackend`.** Les nouveautés de S2 et X1 passent par des interfaces publiques optionnelles que `SoftwareAudioBackend` implémente et qu'`AudioService` détecte (`backend is I…`). `IAudioBackend` ne change pas, donc ni le faux backend du moteur ni celui des tests du projet consommateur (dépôt parent). Le backend MonoGame garde le chemin actuel. |
 | P10 | **Voix stéréo au thread audio** : sous le backend logiciel, `PlayClipStereo` joue une voix résidente mono avec des gains gauche/droite explicites appliqués au rendu (bloc suivant, tout débit, rééchantillonnage cubique). Fin de la file de ~60 ms et des facteurs entiers d'ADR-0039 pour ce backend ; `StereoVoiceMixer` reste le chemin des autres backends. |
 | P11 | **Région de boucle par appel** : `AudioVoiceParameters` reçoit une région de boucle optionnelle (début et fin en trames, additif : nouveau `WithLoopRegion`, le constructeur existant ne change pas). Le backend logiciel la respecte sur les voix résidentes et stéréo ; le backend MonoGame boucle le clip entier (documenté). Pas de champ sérialisé en S2 (`SoundAsset` inchangé). |
 | P12 | **Plage de pitch élargie** : multiplicateur de vitesse additif (`WithRateMultiplier`, borné à ]0, 16]), qui s'ajoute au pitch en octaves borné à ±1 (inchangé). Le backend MonoGame le replie sur son pitch, borné. |
@@ -671,7 +671,7 @@ réduite (T2.1–T2.5, T2.7) : **READY**. S3 passe en premier parce qu'elle éta
 
 ## Phase 2 — Tranche S2 : temps réel et streaming
 
-Résultat attendu : sous le backend logiciel, les voix stéréo d'Alundra ont leurs gains exacts sans
+Résultat attendu : sous le backend logiciel, les voix stéréo du projet consommateur ont leurs gains exacts sans
 file de 60 ms, les boucles peuvent viser une région, la vitesse peut dépasser une octave, la lecture
 des musiques quitte le thread de jeu ; O6 à O8 sont corrigés. Non-objectifs : `IAudioBackend`,
 `SoundAsset` et le dépôt parent ne changent pas ; rampes explicites (S4) ; **débranchement et
@@ -1046,7 +1046,7 @@ piloté par registres depuis le jeu, rendu sur le thread audio à 44 100 Hz puis
 SPU RAM de 512 Ko, 24 voix ADPCM décodées à la volée selon les drapeaux de bloc, pas de pitch et son
 écrêtage, ADSR et ENVX, volumes fixes et sweep (y compris négatifs), key on/off et ENDX, bruit,
 PMON, réverbération pilotée par registres. Non-objectifs : table gaussienne (O12), données
-d'Alundra (X2), séquenceur (X3), XA (X5), entrée CD et capture. Prérequis : S1 et les correctifs O6
+du projet consommateur (X2), séquenceur (X3), XA (X5), entrée CD et capture. Prérequis : S1 et les correctifs O6
 à O8 de S2. Retour arrière : revert ; rien n'utilise le module avant X4.
 
 État vérifié (2026-10-05) :
@@ -1229,7 +1229,7 @@ contradictoire), sur l'instantané `3b37c9e7`.
 **X3 en pause (O16, O4).** Un séquenceur SEQ/VAB « à la libsnd » n'a pas de spécification publique
 au-delà des en-têtes (psx-spx) : le comportement de lecture (événements, NRPN, boucles, choix des
 tons, hauteur, allocation des voix) n'existe que dans des décompilations du libsnd propriétaire de
-Sony (transcription de l'analyseur depuis `ALUN_CD.EXE`, `psyz/decomp`, `sotn-decomp`). Le choix de
+Sony (transcription de l'analyseur depuis l'exécutable du jeu d'un projet consommateur, `psyz/decomp`, `sotn-decomp`). Le choix de
 la source et sa licence reviennent à l'auteur (O16). Le séquenceur de l'analyseur ne se transpose
 pas tel quel non plus (verrou partagé, allocations à chaque note, globals du jeu). Rien de X3 n'est
 fait en mode AUTO.
@@ -1281,9 +1281,9 @@ T4.4 (la source SPU doit être routée vers un bus comme une voix). Retour arri�
   puis écrête (`SoftwareMixer.cs:340-396`) : des tampons par bus exigent une taille de bloc maximale.
 - Le bus Editor est tenu hors du mix du jeu et le muet du Master vient des réglages du projet
   (`AudioBusNames.cs:24-28`, `ProjectAudioSettings.cs`, `EditorProjectAudioMuteSync.cs`).
-- Alundra pilote ses fondus de musique en écrivant le volume du Master à chaque tick, et ses tests
+- Un projet consommateur pilote ses fondus de musique en écrivant le volume du Master à chaque tick, et ses tests
   supposent le gain replié sur le faux backend du dépôt parent
-  (`Alundra/Scripts/AlundraBgmFadeDirector.cs:92-96`, `:256-264`) : le repli doit rester identique.
+  (son directeur de fondu musical) : le repli doit rester identique.
 - `SetVolume` est abandonné sans attente quand l'anneau est plein (T1.4) : les gains de bus et les
   paramètres d'effets doivent être publiés en « dernière valeur » (non perdables).
 
@@ -1586,7 +1586,7 @@ contradictoire, sur l'instantané `b459742f`) ; les faits dont dépend la partie
 revérifiés sur `247330ba` (fin de S4).
 
 **Faits établis.**
-- Alundra n'utilise ni `.sound`, ni `SoundAsset`, ni `SoundEmitterComponent` ; son seul contact avec
+- Le projet consommateur n'utilise ni `.sound`, ni `SoundAsset`, ni `SoundEmitterComponent` ; son seul contact avec
   S5 serait de nouveaux champs d'`AudioVoiceParameters`, qu'il construit directement.
 - `SoundPlaybackOverrides.ApplyTo` et `SoundAsset.CreateVoiceParameters` reconstruisent les
   paramètres par le constructeur à 4 arguments (O17) : tout nouveau champ de `.sound` y serait perdu.
@@ -1599,7 +1599,7 @@ revérifiés sur `247330ba` (fin de S4).
   même réservoir de 64 voix que les effets sonores ; `SetParameters` peut attendre jusqu'à 100 ms
   quand l'anneau est plein ; aucun filtre par voix n'existe (les effets de S4 sont par bus) ;
   `SoundAsset` n'a pas de champ de pan.
-- Le « solo » n'existe nulle part ; le muet du Master appartient au projet (ADR-0040) et Alundra
+- Le « solo » n'existe nulle part ; le muet du Master appartient au projet (ADR-0040) et le consommateur
   écrit le volume du Master à chaque tick ; l'inspecteur de son code en dur la liste de bus
   {Sfx, Music, Voice, Ui} ; `MGSlider.ValueChanged` alloue un `EventArgs` à chaque changement
   (sous-module MGUI).
@@ -1897,7 +1897,7 @@ D8 à D13)** suivra avec son propre détail.
 - `AudioService.PlayClip` (`AudioService.cs:178-207`) compte un refus quand le backend rend une poignée
   invalide ; `PlaySound` (`:223-252`) résout le clip puis appelle `PlayClip` ; `VoiceEntry` (`:1546-1588`)
   ne porte aucune priorité ; `Update` recycle les voix finies (`:930`).
-- Alundra n'appelle que `PlayClip(…, owner: …)`, `PlayClipStereo` et `new AudioService(backend)` ; elle
+- Le projet consommateur n'appelle que `PlayClip(…, owner: …)`, `PlayClipStereo` et `new AudioService(backend)` ; elle
   n'utilise ni `.sound` ni émetteur (vague 4).
 - Le dépôt contient trois `.sound` (`CasaEngine.Demos/Content/Audio/`) et aucun émetteur ni aucune
   cinématique sauvegardés qui référencent un son : aucune donnée à migrer.
@@ -1911,7 +1911,7 @@ D8 à D13)** suivra avec son propre détail.
 | P25 | **Bornes** : facteur de volume dans [0, 1] (atténuation seule : le volume final est borné à 1, un facteur supérieur serait le plus souvent écrêté) ; décalage de pitch dans [`MinPitch`, `MaxPitch`] ; tirage uniforme et linéaire ; une plage inversée est conservée telle quelle et triée au tirage ; une plage dégénérée ne tire rien. |
 | P26 | **Fichiers** : le tirage choisit entre le fichier principal (`AudioFileAssetId`) et une liste additionnelle `variation_audio_file_asset_ids` ; entrées vides ignorées ; tirage uniforme sans anti-répétition (O27) ; pas de repli si le fichier tiré ne se charge pas (même issue qu'aujourd'hui : journal étranglé, `AudioVoiceHandle.None`). Un asset streaming ignore variations et priorité (le lecteur de musique ne les lit pas). |
 | P27 | **Hasard injectable** : `AudioService.VariationRandom` (`System.Random`, défaut `Random.Shared`, `null` y revient, thread de jeu seulement) ; ordre des appels figé (fichier, volume, pitch) ; aucun appel quand rien n'est à tirer ; valeurs rendues bornées (indice dans [0, n−1], réel dans [0, 1)) pour qu'un `Random` défaillant ne fasse jamais lever `PlaySound`. |
-| P28 | **Priorité** : entier porté par `SoundAsset.Priority` (0 = aucune, borné à [0, `MaxPriority` = 100], valeur haute arbitraire) et par `SoundPlaybackOverrides.Priority` (`int?`, propriété `init` ; 0 retire la priorité) ; **ni dans `AudioVoiceParameters` ni dans `IAudioBackend`** : Alundra et son faux backend ne changent pas, et `PlayClip`, `PlayClipStereo` et `PlayStream` jouent toujours sans priorité. |
+| P28 | **Priorité** : entier porté par `SoundAsset.Priority` (0 = aucune, borné à [0, `MaxPriority` = 100], valeur haute arbitraire) et par `SoundPlaybackOverrides.Priority` (`int?`, propriété `init` ; 0 retire la priorité) ; **ni dans `AudioVoiceParameters` ni dans `IAudioBackend`** : le projet consommateur et son faux backend ne changent pas, et `PlayClip`, `PlayClipStereo` et `PlayStream` jouent toujours sans priorité. |
 | P29 | **Vol** (D6) : seulement pour une priorité > 0, quand le backend est disponible et plein (`ActiveVoiceCount >= VoiceCapacity`) ; d'abord recycler une voix déjà finie (ce n'est pas un vol) ; sinon victime = voix non streamée, non stéréo du backend, de priorité > 0 et strictement inférieure, la plus basse puis la plus ancienne ; voix en pause ou en fondu éligibles. `StolenVoiceCount` n'augmente que si le `Play` qui suit réussit ; un `Play` refusé après un vol compte un refus et la victime reste perdue (cas dégradé documenté). Pas de journal par vol. |
 | P30 | **Sérialisation additive** : chaque nouvelle clé (`priority`, `variation_audio_file_asset_ids`, `variation_volume_min`, `variation_volume_max`, `variation_pitch_min`, `variation_pitch_max`) n'est écrite que si sa propre valeur diffère de son défaut (la liste : ses seuls GUID non vides, dans l'ordre, s'il y en a) ; un `.sound` sans ces champs se resauvegarde clé pour clé à l'identique. Chargement tolérant : une valeur de type inattendu garde le défaut avec un avertissement qui nomme l'asset et la clé ; aucune exception. |
 | P31 | **Éditeur** : la prévisualisation de l'inspecteur joue avec `Priority = 0` (elle ne vole jamais une voix du jeu) et tire les variations ; le compteur de vols n'est montré que dans la démo (panneau Audio : O28). |
@@ -2188,18 +2188,18 @@ logiciel, lecture tolérante, allocations sur le chemin accepté), corrigé ; re
   le voit par `IsPlaying`), pas de voix virtuelles ni de délai ni de séquence, premier chargement d'un fichier de
   variation sur le thread de jeu puis clip gardé, fichiers de variation à cataloguer dans `AssetInfos.json` ;
   retirer « Variations aléatoires » des évolutions ; touches V, J, H. ADR-0063 (anglais) : P24 à P31,
-  alternatives écartées, conséquences (Alundra inchangée, sérialisation additive sans migration, `ApplyTo` garde
+  alternatives écartées, conséquences (projet consommateur inchangé, sérialisation additive sans migration, `ApplyTo` garde
   région et multiplicateur, aucune priorité par `PlayClip`). ADR-0002 : note de statut (variations ajoutées par
   ADR-0063). Plan : notes, O17 résolu, D5, D6, D7 et D14 appliquées, ligne de `docs/tasks/README.md`.
 - Validation : vérificateur frais **CONFIRMED** (déclencheur : sérialisation d'un format d'asset) sur : (1) un
   `.sound` sans les nouveaux champs se charge et se resauvegarde clé pour clé à l'identique ; (2) l'émetteur et
   la cinématique composent avec le tirage ; (3) par défaut le réservoir plein refuse ; un vol n'arrive que pour
   une priorité explicitement plus haute (la plus basse, puis la plus ancienne) ; voix sans priorité et streamées
-  jamais volées ; (4) Alundra inchangée (diffs vides depuis `6f06298f` sur `IAudioBackend.cs`,
+  jamais volées ; (4) projet consommateur inchangé (diffs vides depuis `6f06298f` sur `IAudioBackend.cs`,
   `AudioVoiceParameters.cs`, `Backends`, `Software`, `Streaming` ; signatures publiques d'`AudioService`
   conservées) ; (5) aucune allocation dans le tirage ni dans le vol. Au plus cinq passes de correction pour un
   P1 ou un P2. La note dit ce que l'auteur teste (build des deux solutions, inspecteur, touches de la démo) et
-  que `Alundra.Tests` ne tourne pas contre ce worktree (Alundra référence le moteur de son propre checkout) :
+  que les tests du projet consommateur ne tournent pas contre ce worktree (le consommateur référence le moteur de son propre checkout) :
   il se lance quand ce checkout contient la tranche.
 - Commit : `docs(audio): document sound variations and voice priorities`
 - Note (2026-10-06) : `audio-system.md` (vue d'ensemble, §3 nouvelles clés, exemple, bornes et tolérance, §4
@@ -2258,7 +2258,7 @@ par son SHA à l'écriture).
 - Une entité ne met à jour ses composants que si sa politique de tick le dit ; `RenderProjectionComponent` impose
   `DynamicDefault` par `IEntityPolicyDefaultsProvider`. `AudioSystemComponent` est mis à jour après le monde dans
   la même frame. Un `AudioSystemComponent` ne se construit pas sans `Game`.
-- Alundra n'utilise ni `.sound`, ni `SoundEmitterComponent`, ni `SoundPlaybackOverrides` ; le seul nom
+- Le projet consommateur n'utilise ni `.sound`, ni `SoundEmitterComponent`, ni `SoundPlaybackOverrides` ; le seul nom
   `SoundEmitterComponent` du dépôt parent est dans un commentaire.
 
 ### Décisions de la vague 6 (arbitrages de l'agent, à confirmer par l'auteur)
@@ -3153,19 +3153,19 @@ du SPU) auront chacune leur détail, relu, avant exécution.
 | O7 | Avis A2 (P4) : même situation que O6 ; `Release`/`StopAll` rendent l'emplacement même si l'ordre `Stop` a été abandonné, une voix en boucle peut continuer jusqu'à la réutilisation de l'emplacement. | S2 |
 | O8 | Avis A3 (P4) : si la file de 128 chunks d'une voix déborde (environ 2,7 s en file) et que le chunk perdu termine un buffer, `GetPendingBufferCount` ne redescend plus pour ce buffer (perte comptée dans `DroppedChunkCount`). | S2 |
 | O9 | Avis A4 (P4, accepté par P4) : sous le backend MonoGame, le `SoundEffect` d'un `PcmAudioClip` est construit au premier `Play` (copie WAV sur le thread de jeu, à-coup possible pour un long clip) ; un clip stéréo y est gardé deux fois. Disparaît avec le retrait du backend MonoGame (O3). | O3 |
-| O10 | Recette Alundra : le worktree part de `main`, alors que la pile `e19` (non mergée) ajoute des API moteur que le `Alundra.dll` actuel utilise probablement ; lancer Alundra sur le moteur de cette branche peut échouer pour des raisons étrangères à l'audio. Options : tester Alundra quand `e19` sera dans `main` (puis intégrer `main` ici), ou intégrer dès maintenant la pile `e19` dans cette branche pour la recette. **Tranché le 2026-10-05** : pile `e19` intégrée (`5d048882`, note de T1.8). Conséquence : cette branche contient désormais la pile `e19` ; son merge dans `main` suppose celui de la pile, ou se fait après elle. | T1.8 |
-| O11 | **Question à l'auteur** — Ogg en streaming : NVorbis 0.10.4 alloue environ 41 Ko par lecture de 4 096 trames (≈ 444 Ko/s en 44,1 kHz stéréo), ce qu'AGENTS.md §9.3 interdit pour le streaming d'assets. Options : exception documentée par une ADR (le décodage tourne sur le travailleur de S2, hors des threads de jeu et audio), ou décodeur adapté/forké sans allocation, ou rester en Ogg résident. Aucun consommateur actuel (Alundra joue ses musiques en clips résidents). **Réponse de l'auteur (2026-10-06) : D28.** | S3 (en pause) |
+| O10 | Recette du projet consommateur : le worktree part de `main`, alors que la pile `e19` (non mergée) ajoute des API moteur que la DLL actuelle du consommateur utilise probablement ; le lancer sur le moteur de cette branche peut échouer pour des raisons étrangères à l'audio. Options : le tester quand `e19` sera dans `main` (puis intégrer `main` ici), ou intégrer dès maintenant la pile `e19` dans cette branche pour la recette. **Tranché le 2026-10-05** : pile `e19` intégrée (`5d048882`, note de T1.8). Conséquence : cette branche contient désormais la pile `e19` ; son merge dans `main` suppose celui de la pile, ou se fait après elle. | T1.8 |
+| O11 | **Question à l'auteur** — Ogg en streaming : NVorbis 0.10.4 alloue environ 41 Ko par lecture de 4 096 trames (≈ 444 Ko/s en 44,1 kHz stéréo), ce qu'AGENTS.md §9.3 interdit pour le streaming d'assets. Options : exception documentée par une ADR (le décodage tourne sur le travailleur de S2, hors des threads de jeu et audio), ou décodeur adapté/forké sans allocation, ou rester en Ogg résident. Aucun consommateur actuel (le projet consommateur joue ses musiques en clips résidents). **Réponse de l'auteur (2026-10-06) : D28.** | S3 (en pause) |
 | O12 | **Question à l'auteur** — tables de constantes matérielles du SPU : les 5 couples de coefficients des filtres ADPCM, les coefficients du filtre FIR de la réverbération et la table gaussienne de 512 entrées. psx-spx en est la seule source et ne déclare pas de licence (ce sont des données mesurées sur le matériel, mais la décision de les reprendre revient à l'auteur). En attendant, X1 les reçoit de l'appelant (`PsxSpuHardwareTables`, P17) et n'en livre aucune : le SPU est complet et testé, mais pas utilisable en jeu tant que la question n'est pas tranchée. **Réponse de l'auteur (2026-10-06) : D25.** | X1, X4 |
 | O13 | **Question à l'auteur** — MP3, FLAC, Opus : nouvelles dépendances (NLayer 3.0.0 MIT ; Concentus 2.2.2 BSD-3 + Concentus.OggFile MIT pour Opus ; aucun décodeur FLAC géré maintenu trouvé). À décider avant toute intégration. **Réponse de l'auteur (2026-10-06) : D29.** | S3 (en pause) |
 | O14 | **Information pour l'auteur** — le dépôt de l'analyseur (MIT) contient du code dérivé de P.E.Op.S, sous GPL (table ADSR de `SoundBin.cs`, fonction `GetAdsrRate`) : problème de licence existant, hors de ce chantier ; X1 n'en reprend rien. | hors chantier |
-| O15 | Adoption par Alundra des régions de boucle (T2.4) et des voix stéréo exactes (T2.3) : travail du dépôt parent (passer `LoopStart`/`LoopEnd` de chaque ton à `PlayClipStereo`), avec son propre plan ; non fait en mode AUTO. | après S2 |
-| O16 | **Question à l'auteur** — source du séquenceur SEQ/VAB (X3) : le comportement de lecture de libsnd n'existe que dans des décompilations du libsnd propriétaire de Sony (transcription de l'analyseur depuis `ALUN_CD.EXE` ; `psyz/decomp`, étiqueté MIT ; `sotn-decomp`, AGPL-3.0 avec des fichiers MIT). Laquelle peut servir de référence pour un moteur MIT, et sous quelle forme (référence de comportement réécrite, ou rien) ? Avec O4 (cadence du pilote : libsnd en mode 50 Hz chez Alundra, rendus actuels à 60 Hz ; tick sur le thread audio ou de jeu). X3 en pause. Faits utiles (O16) : la table note→pitch de 192 entrées se calcule (`floor(4096·2^(k/192))`) ; les données d'Alundra débordent cette table (piste 19), il faudra une règle documentée ; un séquenceur doit gérer plusieurs séquences en même temps (BGM et SFX de séquence) et partager les 24 voix avec les SFX directs. **Réponse de l'auteur (2026-10-06) : D22, D23 ; X5 : D24.** | X3 |
+| O15 | Adoption par le projet consommateur des régions de boucle (T2.4) et des voix stéréo exactes (T2.3) : travail du dépôt parent (passer `LoopStart`/`LoopEnd` de chaque ton à `PlayClipStereo`), avec son propre plan ; non fait en mode AUTO. | après S2 |
+| O16 | **Question à l'auteur** — source du séquenceur SEQ/VAB (X3) : le comportement de lecture de libsnd n'existe que dans des décompilations du libsnd propriétaire de Sony (transcription de l'analyseur depuis l'exécutable du jeu d'un projet consommateur ; `psyz/decomp`, étiqueté MIT ; `sotn-decomp`, AGPL-3.0 avec des fichiers MIT). Laquelle peut servir de référence pour un moteur MIT, et sous quelle forme (référence de comportement réécrite, ou rien) ? Avec O4 (cadence du pilote : libsnd en mode 50 Hz chez le consommateur, rendus actuels à 60 Hz ; tick sur le thread audio ou de jeu). X3 en pause. Faits utiles (O16) : la table note→pitch de 192 entrées se calcule (`floor(4096·2^(k/192))`) ; les données du consommateur débordent cette table (piste 19), il faudra une règle documentée ; un séquenceur doit gérer plusieurs séquences en même temps (BGM et SFX de séquence) et partager les 24 voix avec les SFX directs. **Réponse de l'auteur (2026-10-06) : D22, D23 ; X5 : D24.** | X3 |
 | O17 | Avis P4 du vérificateur de S2 : `SoundPlaybackOverrides.ApplyTo` (`SoundPlaybackOverrides.cs:38`) reconstruit les paramètres par le constructeur à 4 arguments et perdrait une région de boucle ou un multiplicateur ; sans effet aujourd'hui (son entrée vient de `SoundAsset`, qui n'en porte pas). À traiter si `.sound` reçoit ces champs (S5). **Résolu le 2026-10-06 par T8.1.** | ✅ |
 | O18 | Avis P4 du vérificateur de S2 : le thread « CasaEngine Audio Streaming » ne redémarre pas s'il meurt sur une exception hors de son `try` (par exemple à la fermeture d'un lecteur) ; la musique s'arrêterait sans repli. Lecture du code seulement, non reproduit. | après S2 |
 | O19 | **Question à l'auteur** — lectures retenues là où psx-spx est ambigu (chacune marquée `AMBIGUOUS (psx-spx)` dans le code ; les tests recalculent les formules, donc une mauvaise lecture y serait reproduite). T4.1 : (1) le « /64 » de la formule ADPCM lu comme une division entière tronquée vers zéro, pas comme un décalage arithmétique ; (2) indices de filtre 5 à 7 traités comme le filtre 0 ; (3) décalages 13 à 15 traités comme 9 (documenté pour le XA seulement) ; (4) historiques ADPCM et d'interpolation remis à zéro au key on ; (5) ENDX levé à l'arrivée sur le bloc de fin, saut et mise en sourdine après ses 28 échantillons (les 3 dernières trames sont muettes à cause du retard d'interpolation) ; (6) somme gaussienne saturée à 16 bits ; (7) interpolation cubique par défaut entre « older » et « old » (choix du moteur) ; (8) compteur du sweep remis à 0 après un pas ; (9) « / 8000h » du pas exponentiel décroissant tronqué vers zéro ; (10) sweep avancé à chaque trame, voix allumée ou non, après le calcul de la trame ; (11) échelle en deux temps `(ENVX·VOL)>>15` puis `(échantillon·Lvol)>>15`, saturation par voix puis somme. T4.2 : (12) le pas d'enveloppe suit la sortie de la trame (ENVX vaut 0 à la première trame après key on) ; (13) changements de phase évalués au début du pas : attaque → décroissance à 7FFFh, décroissance → maintien quand le niveau est ≤ (N+1)·800h, comparé avant le pas (niveau Fh : décroissance sautée) ; (14) compteur d'enveloppe remis à 0 au key on et conservé d'une phase à l'autre ; (15) VxOUTX pris comme `(échantillon·ENVX)>>15`, avant le volume de voix ; (16) PMON utilise la valeur de la voix précédente calculée dans la même trame ; (17) bruit : minuterie et niveau initiaux à 0, avancé une fois par trame avant les voix, les trois « IF Timer<0 » dans l'ordre écrit ; (18) décroissance et relâchement exponentiels lents qui calent à bas niveau quand le produit tronqué vaut 0 (formule appliquée à la lettre) ; (19) une écriture d'ADSR sur une voix qui joue s'applique au pas suivant. T4.3 : (20) rééchantillonnage : psx-spx donne les 39 coefficients mais ni leur disposition, ni l'arrondi, ni le gain ; lu comme un FIR simple à 44 100 Hz (filtré puis une trame sur deux en entrée, zéros intercalés puis filtré en sortie), décalage arithmétique, sans compensation de gain — la réverbération peut sortir environ deux fois moins fort que sur le matériel, à confirmer à l'écoute ; (21) la réverbération tourne sur la première des deux trames ; (22) gauche et droite calculées dans le même pas, comme la formule est écrite (psx-spx dit que le matériel les alterne d'un cycle à l'autre) ; (23) chaque produit décalé de 15 bits, chaque résultat intermédiaire saturé à 16 bits ; (24) le bogue de négation de vIIR = −8000h n'est pas reproduit ; (25) dLSAME, dRSAME, dLDIFF, dRDIFF lus relativement à l'adresse courante du tampon, seuls dAPF1/2 sont des déplacements depuis mAPF ; (26) historiques FIR à zéro, adresse du tampon 0 tant qu'ESA n'est pas écrit ; (27) volumes de sortie de la réverbération fixes (pas de sweep) ; (28) somme des voix envoyées saturée à 16 bits avant le FIR, chaque voix envoyée après son volume ; (29) adresses circulaires dans la zone de travail, décalages négatifs compris. Vérifiés contre psx-spx le 2026-10-06 (lecture de la page) : key on ne copie pas l'adresse de départ dans LSAX, le saut de boucle a lieu après le bloc, pseudo-code du sweep, formule gaussienne, compteur de pitch, codes de boucle 0 à 3. Une référence matérielle (O12) trancherait ces points. **Réponse de l'auteur (2026-10-06) : D26.** Lectures levées en partie par ADR-0084 : voir `psx-spu-capture-conformance-tasks.md`. | X1 |
 | O20 | Test instable possible : `SoftwareMixerLoopRegionTests.Render_WithRegionsAndMultipliers_DoesNotAllocate` (T2.4) a échoué une fois dans une suite complète lancée par l'exécutant de T4.2 (fichiers sans rapport), puis a passé ; non reproduit en 7 exécutions le 2026-10-06 (une suite complète, six filtrées sur les tests `DoesNotAllocate`). Hypothèse non vérifiée : une compilation JIT (OSR) sur le thread du test pendant la fenêtre mesurée. À surveiller ; si l'échec revient, mesurer ce qui alloue avant de toucher au test. Même schéma vu une fois pendant T4.3 sur le nouveau test d'allocation de la réverbération (6 408 octets, puis cinq passages verts) : l'exécutant y a ajouté 50 rendus de chauffe avant la mesure. Deux tests touchés une fois chacun : la cause reste à mesurer. **Résolu le 2026-10-06** : pendant T4.4, les tests d'allocation du SPU ont échoué plusieurs fois (1 016 à 5 896 octets) ; un essai avec `DOTNET_TieredCompilation=0` n'a pas départagé (aucun échec sur 7 passages normaux ; les deux échecs sans tiering étaient des tests de durée). La cause est déjà documentée dans le dépôt (`CasaEngine.Tests/AllocationWindow.cs`, commit `075886f5` de la pile e19) : un GC d'arrière-plan annule le contexte d'allocation de chaque thread sans en reprendre la fin inutilisée, et ajoute jusqu'à environ 8 Ko jamais alloués au compteur du thread. Les sept mesures audio du chantier lisaient le compteur directement ; elles ouvrent désormais leur fenêtre par `AllocationWindow.Start()` (commit `test(audio): open audio zero-allocation windows with an empty allocation context`). Même famille, sur des durées : `AtTheBound_…` (T4.4, « chaque appel < 1 ms », vu à 2,4 ms une fois) et `OutputDyingWhileACommandWaitsOnAFullRing_ReturnsWithoutTheFullWait` (T2.1, borne de 5 ms, échec isolé deux fois) ; le premier juge désormais le meilleur de trois tours de pression (un appel lent par nature l'est à chaque tour), le second compare à la moitié de l'attente de 100 ms qu'il doit éviter (commit `test(audio): judge wall-clock bounds against parallel test load`). Troisième de la famille, vu une fois avant la fusion dans `main` : `DeadOutput_MutesTheBackend_AndNeverWaitsOnAFullRing` (T2.1, lot d'appels sur une sortie morte, borne de 5 ms dépassée au premier tour par la compilation JIT sous charge) ; même correction, borne à la moitié de l'attente de 100 ms (commit `test(audio): bound the dead-output call batch by half the retry wait`). | ✅ |
 | O21 | Avis P4 du vérificateur de X1 (reportés, non bloquants). A1 : la fenêtre d'interpolation a un échantillon de retard sur la lecture de psx-spx « Counter.Bit12 and up indicates the current sample » (le plus récent de la fenêtre est n−1, pas n) ; non marqué AMBIGUOUS, à ajouter aux lectures de O19. A2 : relâchement au décalage 1Fh : la prose de psx-spx dit qu'il ne bouge jamais, le pseudo-code appliqué à la lettre fait un pas toutes les 0,74 s environ (le code suit le pseudo-code) ; contradiction de la source, non marquée, à trancher avec O19. A3 : `psx-spu.md` dit que « SPU unavailable » est journalisé « once », c'est une fois par fenêtre de 5 s (`AudioLogThrottle`) ; mot à corriger au prochain passage sur la page. A4 : `PsxSpuPort.Dispose` attend brièvement (comme un arrêt de voix) ; une écriture de registre soumise *avant* un téléversement peut être appliquée après lui dans le même bloc, sans effet visible puisqu'aucun setter ne lit la SPU RAM et que le rendu suit les deux (le contrat ne garantit que l'inverse, qui tient). | X1 |
-| O22 | **À confirmer par l'auteur** — choix de T5.4 que la source ne tranche pas : (1) gain d'entrée de la réverbération à 1/32, valeur du moteur (les pages CCRMA ne la donnent pas ; le code d'origine de Freeverb, domaine public, n'a pas été lu) ; (2) limiteur du Master : plafonnement par échantillon ajouté au modèle de l'article (sans lui, la crête dépasse le plafond d'environ 0,12 dB) — alternatives : anticipation (look-ahead) ou attaque plus courte ; (3) le limiteur est actif par défaut à −1 dBFS sous le backend logiciel (décision P20 du plan) : tout son au-dessus de −1 dBFS est désormais réduit au lieu d'être écrêté à 0 dBFS, y compris dans Alundra — à écouter ; `service.MasterLimiter.IsEnabled = false` le coupe ; (4) un départ suit le gain propre de son bus, pas celui de ses ancêtres ; (5) niveaux de départ limités à [0, 1] ; T5.5 : (6) suiveur de crête de 50 ms devant le seuil du ducking (ajout du moteur) ; (7) le ducking lit le gain propre de la source en fin de bloc, pas celui de ses ancêtres ; (8) un snapshot applique les paramètres d'effets aussitôt, sans rampe. | S4 |
+| O22 | **À confirmer par l'auteur** — choix de T5.4 que la source ne tranche pas : (1) gain d'entrée de la réverbération à 1/32, valeur du moteur (les pages CCRMA ne la donnent pas ; le code d'origine de Freeverb, domaine public, n'a pas été lu) ; (2) limiteur du Master : plafonnement par échantillon ajouté au modèle de l'article (sans lui, la crête dépasse le plafond d'environ 0,12 dB) — alternatives : anticipation (look-ahead) ou attaque plus courte ; (3) le limiteur est actif par défaut à −1 dBFS sous le backend logiciel (décision P20 du plan) : tout son au-dessus de −1 dBFS est désormais réduit au lieu d'être écrêté à 0 dBFS, y compris dans le projet consommateur — à écouter ; `service.MasterLimiter.IsEnabled = false` le coupe ; (4) un départ suit le gain propre de son bus, pas celui de ses ancêtres ; (5) niveaux de départ limités à [0, 1] ; T5.5 : (6) suiveur de crête de 50 ms devant le seuil du ducking (ajout du moteur) ; (7) le ducking lit le gain propre de la source en fin de bloc, pas celui de ses ancêtres ; (8) un snapshot applique les paramètres d'effets aussitôt, sans rampe. | S4 |
 | O25 | Avis A1 du vérificateur de S4 (P3, reporté, introduit par `0d876d5f`) : recibler un fondu de bus en cours après un `Update` qui n'a rendu aucun bloc fait sauter le gain, en un échantillon, de l'écart entre la chronologie du jeu et la valeur rendue (au plus un bloc de pente ; mesuré 0,09 sur un fondu de 0,1 s) : petit clic possible sur des fondus très courts. Remède possible : raccorder la nouvelle rampe depuis la valeur rendue sur le premier bloc. **Réponse de l'auteur (2026-10-06) : D30.** | S4 |
 | O26 | Avis P4 du vérificateur de S6a (reportés) : A1 le panneau « Audio » n'a pas été lancé dans l'éditeur (ancrage, indicateur de présence et dessin vérifiés par lecture et tests ; T6.2 🧪 pour l'auteur : ouvrir Windows > Audio, le fermer, le rouvrir) ; A2 le test de lecture concurrente utilise des blocs identiques et ne détecterait pas un enregistrement déchiré (la sonde du vérificateur, à signal variable, n'en trouve aucun) ; A3 `audio-system.md` et `audio-profiler-panel.md` ne répètent pas la condition de l'ADR-0060 (blocs d'au moins 1,25 ms) — sans effet avec les blocs de 10 ms par défaut. | S6a |
 | O27 | **Question à l'auteur (non bloquante)** — anti-répétition du tirage de fichier (par exemple pour des bruits de pas : ne jamais rejouer le même fichier deux fois de suite). S5a tire uniformément (P26) ; un champ additif du `.sound` pourra l'ajouter plus tard si l'auteur le souhaite. | S5a |
@@ -3183,7 +3183,7 @@ du SPU) auront chacune leur détail, relu, avant exécution.
 | O39 | **Question à l'auteur (non bloquante)** — fermeture d'un onglet de mixage modifié : sans confirmation, comme les autres panneaux sauf les écrans UI ; la fermeture réapplique l'asset enregistré au mixeur vivant (P49). Faut-il une confirmation ? | S6b |
 | O40 | Avis P3/P4 du vérificateur de S6b (reportés, non bloquants) : (1) un départ posé par le jeu vers la même cible qu'un départ de l'asset est remis à 0 au relâchement de l'applicateur au lieu de reprendre sa valeur (`AudioMixerAssetApplier.Retire`/`ApplySends`) ; (2) le commentaire de classe d'`AudioMixerDocument` dit qu'un `commandSink` qui se contente d'enregistrer la commande fonctionne, ce qui est faux après une annulation (le panneau passe par `EditorHistoryStack.Execute`, donc sans effet aujourd'hui) ; (3) `audio-system.md` §2 ter dit « 26 bus d'asset au plus » alors que ce sont 26 bus nouveaux (les quatre bus du moteur existent déjà). | S6b |
 | O23 | **Questions à l'auteur — S5 (couche jeu), en pause.** (1) Variations aléatoires : dans le `.sound` (direction écrite dans `audio-system.md` §10 : liste de fichiers, plages de volume, pitch et délai) ou un asset « conteneur » séparé (type, chargeur, extension, sauvegarde éditeur et ADR en plus) ? (2) Priorités : par défaut, garder le refus actuel quand les 64 voix sont prises et ne voler que pour une priorité explicite plus haute (la plus basse, puis la plus ancienne) ? Les voix streamées (musique, voix stéréo) sont-elles toujours protégées ? Faut-il des voix virtuelles (reprise à la position écoulée, seulement possible sous le backend logiciel) ? (3) Écouteur et atténuation : qui fournit la pose de l'écouteur (composant `AudioListenerComponent` poussé dans `AudioService`, ou la caméra active) ; 2D, 3D ou les deux ; modèle d'atténuation (proposition : les modèles de distance de la spécification OpenAL 1.1, source citée) ; drapeau 3D par asset ? (4) Doppler actif par défaut ou sur demande (formule de la spécification OpenAL 1.1, aucun code repris) ? (5) Paramètres de jeu (type RTPC) : syntaxe de liaison dans le `.sound` et cibles (volume, pitch ; un filtre par voix demanderait un nouvel étage du mixeur) ? (6) `SoundEmitterComponent` : devenir un `SceneComponent` (changement de sérialisation avec migration et chargement tolérant) ou lire la pose de `Owner.RootComponent` sans changer de type ? (7) Démarrage différé : quel handle rendre pour une voix pas encore démarrée ? **Réponses de l'auteur (2026-10-06) : D5 à D14.** | S5 |
-| O24 | **Questions à l'auteur — S6b (asset du mixeur et panneau de mixage), en pause.** (1) Un seul asset de mixeur par projet (réglage de projet facultatif, vide = mixeur par défaut, comme `DialogueScreenAsset`) ou plusieurs ? Extension en camelCase comme les autres (par exemple `.audioMixer`) ? (2) Panneau de mixage éditable : ses changements restent-ils en direct seulement, ou marquent-ils l'asset comme modifié et s'y enregistrent-ils (une seule source de vérité) ? (3) Solo : sémantique (un bus en solo coupe tous les autres sauf ses ancêtres et descendants ?) et repli sous le backend MonoGame ? (4) Formes d'onde : mix de sortie, préécoute seule (prise sur le bus Editor) ou dessin du clip ? (5) Le bus Master hors de l'asset (son muet appartient au projet, ADR-0040, et Alundra réécrit son volume) ? (6) `MGSlider` alloue à chaque changement : accepter l'allocation pendant un glissement dans l'éditeur, ou modifier le sous-module MGUI ? (7) L'inspecteur de son doit-il proposer les bus du mixeur au lieu de sa liste fixe ? **Réponses de l'auteur (2026-10-06) : D15 à D21.** | S6b |
+| O24 | **Questions à l'auteur — S6b (asset du mixeur et panneau de mixage), en pause.** (1) Un seul asset de mixeur par projet (réglage de projet facultatif, vide = mixeur par défaut, comme `DialogueScreenAsset`) ou plusieurs ? Extension en camelCase comme les autres (par exemple `.audioMixer`) ? (2) Panneau de mixage éditable : ses changements restent-ils en direct seulement, ou marquent-ils l'asset comme modifié et s'y enregistrent-ils (une seule source de vérité) ? (3) Solo : sémantique (un bus en solo coupe tous les autres sauf ses ancêtres et descendants ?) et repli sous le backend MonoGame ? (4) Formes d'onde : mix de sortie, préécoute seule (prise sur le bus Editor) ou dessin du clip ? (5) Le bus Master hors de l'asset (son muet appartient au projet, ADR-0040, et le projet consommateur réécrit son volume) ? (6) `MGSlider` alloue à chaque changement : accepter l'allocation pendant un glissement dans l'éditeur, ou modifier le sous-module MGUI ? (7) L'inspecteur de son doit-il proposer les bus du mixeur au lieu de sa liste fixe ? **Réponses de l'auteur (2026-10-06) : D15 à D21.** | S6b |
 
 ## Hors périmètre
 

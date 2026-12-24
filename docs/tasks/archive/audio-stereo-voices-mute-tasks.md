@@ -2,7 +2,7 @@
 
 > Plan terminé, réduit à ce résumé (ADR-0173). Version complète : `git show 8db18fc9:docs/tasks/archive/audio-stereo-voices-mute-tasks.md`. Décisions relevées : [rapport de couverture](../../audits/docs-restructure-decision-coverage-01.md).
 
-- **Sujet** : jouer un clip mono sur une voix stéréo logicielle aux gains gauche/droite exacts, et couper le son d'un projet par un réglage du projet (partie moteur d'un plan parent du portage Alundra).
+- **Sujet** : jouer un clip mono sur une voix stéréo logicielle aux gains gauche/droite exacts, et couper le son d'un projet par un réglage du projet (partie moteur d'un plan parent d'un projet consommateur).
 - **Période** : approuvé le 2026-09-25 (mode AUTO), terminé le 2026-09-26
 - **Branche** : `chantier/audio-mix-exact`
 - **Fusion** : non précisé dans le plan (le plan écrit « le merge sur `main` reste une décision humaine ») ; commits vérifiés cités : `7968a608`, `7c017ae5`, `af5246ca`

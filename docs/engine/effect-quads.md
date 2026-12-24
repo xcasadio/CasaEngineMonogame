@@ -8,7 +8,7 @@
 
 > **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the free textured quad of the PS1, drawn through `SpriteRendererComponent.DrawPsxQuad`). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S18.
 
-The engine side of the effects of the Alundra port (ADR-0071): a game pushes, every drawn frame, a list of **free PS1 quads** with their
+The engine side of the effects of a consuming project (ADR-0071): a game pushes, every drawn frame, a list of **free PS1 quads** with their
 sheet, raw texture window, four world corners, PSX mode and sort key, and the engine draws them through
 `SpriteRendererComponent.DrawPsxQuad` ([sprite-psx-semi-transparency.md](sprite-psx-semi-transparency.md), ADR-0068). **Engine = mechanism,
 game DLL = policy**: the service knows nothing of what an effect is, how its quads are built or where its sheets come from.
@@ -61,7 +61,7 @@ Same house pattern as `CellularLayerComponent`; `ComponentUpdateOrder.EffectQuad
   scissor)` for each quad, in the order of the frame: `Color.White` and z = 0 because the polygon of the original is drawn raw, the corners
   go through unchanged (no flip). The scissor is the device scissor, resolved like `CellularLayerComponent`, never read inside `Submit`.
 - **The component does not sort.** The order is the one of the sprite pass, from `RenderSortKey2D`: the producer fixes it with the key (the
-  Alundra DLL gives image `k` of `N` the local offset `N - 1 - k`, so that image 0 is drawn last, on top).
+  consuming DLL gives image `k` of `N` the local offset `N - 1 - k`, so that image 0 is drawn last, on top).
 
 ## Tests
 

@@ -27,7 +27,7 @@ Trois méthodes nouvelles couvrent les autres usages :
 Une fois que plus rien ne les appelle, `Load<T>`, `AddAsset`, `GetAsset`, `GetAssets`, `Unload`,
 `UnloadAll`, `LoadDirectly` et les catégories sont supprimés, sans étape `[Obsolete]`.
 
-Le chantier migre tous les appelants : le moteur, l'éditeur, les démos, les tests, et la DLL Alundra du dépôt
+Le chantier migre tous les appelants : le moteur, l'éditeur, les démos, les tests, et la DLL d'un projet consommateur du dépôt
 parent (plan parent `docs/plan-migration-handles.md`).
 
 ## État vérifié du dépôt (2026-09-21)
@@ -43,7 +43,7 @@ parent (plan parent `docs/plan-migration-handles.md`).
 - `CasaEngine/` : environ 40 appels au gestionnaire de ressources.
 - `CasaEngine.Editor/` : 12, et `CasaEngine.EditorServices/` : 1.
 - `CasaEngine.Demos/` : 7 `Load<T>`, plus des `LoadFromFile` qui restent.
-- DLL Alundra : 7.
+- DLL du projet consommateur : 7.
 - `CasaEngine.Tests` : 33 correspondances dans 14 fichiers, dont une partie ne concerne que des homonymes
   (`ScriptAssemblyHost.Unload`, `ElementFactory`).
 - Les `Game.Content.Load<Effect>` et `Content.Load<Texture2D>` des composants de rendu, de l'éditeur et du
@@ -61,8 +61,8 @@ parent (plan parent `docs/plan-migration-handles.md`).
   - **l'arbre de composants de scène sous la racine**, alors que `SceneComponent.Detach` cascade sur ses
     enfants (`SceneComponent.cs:318-327`) ;
   - **les entités enfants** (`Entity.cs:264-269`, initialisées avec le monde en `World.cs:1027-1031`).
-- Dans Alundra, la carte de tuiles est justement le composant racine d'une entité sans autre composant
-  (`alundra-casaengine-project-converter/Writers/WorldWriter.cs:390-400`). Son `Detach` ne court donc
+- Dans le projet consommateur, la carte de tuiles est justement le composant racine d'une entité sans autre composant
+  (écriture des mondes dans le dépôt du projet consommateur). Son `Detach` ne court donc
   jamais.
 - Le test de démontage existant n'observe qu'un composant non racine
   (`CasaEngine.Tests/Application/WorldEntityTeardownTests.cs:38-69`).
@@ -125,7 +125,7 @@ parent (plan parent `docs/plan-migration-handles.md`).
 | D6 | Un seul chantier, tranché par zone ; la suppression vient en dernier, quand plus rien n'appelle ces membres. |
 | D7 | `LoadFromFile<T>` reste (fichiers hors catalogue, outils et démos). |
 | D8 | La libération différée de l'ADR-0036 est inchangée : collecte au début de chaque changement de monde, plus l'appel explicite. |
-| D9 | Pas de démo moteur dédiée. Les démos touchées sont relancées, et la recette visible reste le portage Alundra. |
+| D9 | Pas de démo moteur dédiée. Les démos touchées sont relancées, et la recette visible reste le portage du projet consommateur. |
 
 **Points à valider par l'auteur** (arbitrages proposés par l'agent) :
 
@@ -188,15 +188,15 @@ parent (plan parent `docs/plan-migration-handles.md`).
 
 ## Validation globale
 
-- **Builds :** les deux solutions, ainsi que `Alundra/Alundra.csproj` du dépôt parent, compilent sans erreur.
+- **Builds :** les deux solutions, ainsi que le projet consommateur du dépôt parent, compilent sans erreur.
 - **Tests :** `CasaEngine.Tests` et `MGUI.Tests` au moins à la référence, plus les tests ajoutés ;
-  `Alundra.Tests` du dépôt parent vert.
+  Les tests du projet consommateur (dépôt parent) verts.
 - **Suppression :** après T8.1,
   `rg "\.Load<|AddAsset\(|GetAsset<|GetAssets<|DefaultCategory|UnloadAll\(" CasaEngine CasaEngine.Editor CasaEngine.EditorServices CasaEngine.Demos CasaEngine.Tests`
   ne rend plus aucun appel au gestionnaire de ressources. Les `Content.Load` de MonoGame restent.
 - **Démos :** les démos touchées sont relancées au moins une fois, avec `CasaEngine.Demos/` comme dossier
   courant (AGENTS.md §6).
-- **Recette visible** (tranche du plan parent) : parcours 389 → 390 → 389 avec le harnais Alundra.
+- **Recette visible** (tranche du plan parent) : parcours 389 → 390 → 389 avec le harnais du projet consommateur.
   - L'inventaire est en `font3` et les icônes du HUD sont affichées sur chaque carte.
   - `font3` et les sprites tenus par les écrans ne sont chargés qu'une fois.
   - Une planche de tuiles propre à la 389 (son `.texture` et son `.png`) est libérée au changement
@@ -208,11 +208,11 @@ parent (plan parent `docs/plan-migration-handles.md`).
 
 ### Résultat (2026-09-22)
 
-- **Builds :** les deux solutions et `Alundra/Alundra.csproj`, 0 erreur.
+- **Builds :** les deux solutions et le projet consommateur, 0 erreur.
 - **Tests :**
   - `CasaEngine.Tests` 1780/1781. Le seul échec est `EditorThemeAsset_Disables_Docking_Accent_Bars`,
     préexistant et hors périmètre ; sa correction est sur `main` et n'est pas dans cette branche empilée.
-  - `Alundra.Tests` 1050/1050.
+  - Tests du projet consommateur 1050/1050.
   - `MGUI.Tests` non relancé : MGUI n'a pas changé depuis le chantier précédent (`3075d93`, 2989/2989).
 - **Suppression :** la commande `rg` ne rend plus que des commentaires, le `ContentManager` de MonoGame et des
   homonymes sans rapport.
@@ -385,7 +385,7 @@ parent (plan parent `docs/plan-migration-handles.md`).
     encore, et qu'un profil libéré entraîne ses deux squelettes dans la même collecte (3). Le test de
     `Sprite` n'est pas écrivable : `Sprite.Create` résout la `Texture2D`, qui exige un périphérique
     graphique. Il est couvert par la recette M2.
-  - `CasaEngine.Tests` 1751/1752 ; deux solutions et la DLL Alundra compilent.
+  - `CasaEngine.Tests` 1751/1752 ; deux solutions et la DLL du projet consommateur compilent.
 
 ---
 
@@ -404,7 +404,7 @@ parent (plan parent `docs/plan-migration-handles.md`).
     composant le sont dans `Detach` ;
   - leurs tests.
 - Validation : builds ; tests (un composant de test rendu au `Detach` rend ses handles) ; la carte 389
-  d'Alundra ne change pas d'aspect, vérifié dans la recette du plan parent.
+  du projet consommateur ne change pas d'aspect, vérifié dans la recette du plan parent.
 - Commit : `refactor(components): 2D and sound components hold their assets through handles`
 - **Fait** :
   - **`TileMapComponent`** : `_tileMapDataHandle` (le modèle, tenu pour toute la vie du composant même
@@ -452,7 +452,7 @@ parent (plan parent `docs/plan-migration-handles.md`).
     vérifient que `Detach` le libère. La chaîne complète reste couverte par la recette M2 du plan parent
     (planche `.texture`/`.png` de la 389 libérée puis rechargée).
   - `CasaEngine.Tests` 1760/1761, seul échec l'échec préexistant du docking ; les deux solutions et
-    `Alundra/Alundra.csproj` compilent sans erreur.
+    le projet consommateur compilent sans erreur.
   - **🧪 Needs testing** : vérification manuelle en jeu par l'auteur restant (parcours 389 → 390 → 389,
     voir « Validation globale » du plan) — aucune démo ni panneau d'éditeur n'a été relancé pour cette
     tâche.
@@ -508,10 +508,10 @@ parent (plan parent `docs/plan-migration-handles.md`).
     `AssetContentManager` dans les deux nouveaux tests de composant (modèle sans meshes, donc sans texture
     à charger — le mécanisme de libération de `StaticModel` lui-même n'a pas de test dédié séparé de la
     lecture du code, comme pour le round-trip `Sprite` de T2.1/T3.1). La recette visible du plan parent
-    (parcours 389 → 390 → 389) ne couvre pas de composant 3D : aucune carte du portage Alundra actuel n'en
+    (parcours 389 → 390 → 389) ne couvre pas de composant 3D : aucune carte du projet consommateur actuel n'en
     utilise, donc pas de preuve en jeu disponible pour cette tâche.
   - `CasaEngine.Tests` 1765/1766, seul échec l'échec préexistant du docking ; les deux solutions et
-    `Alundra/Alundra.csproj` compilent sans erreur.
+    le projet consommateur compilent sans erreur.
   - **🧪 Needs testing** : aucune démo 3D relancée pour cette tâche (`T6.1` s'en charge). Vérifié par
     lecture : aucune démo n'utilise `StaticModelAssetId` ni `SkinnedMeshAssetId` (`rg` sans résultat dans
     `CasaEngine.Demos`) — toutes assignent `StaticModel`/`SkinnedMesh` directement en code
@@ -599,7 +599,7 @@ parent (plan parent `docs/plan-migration-handles.md`).
     de bail) : aucune régression possible de ce côté, seule la lecture normale du monde par
     `LoadContent`/`BeginPlay` reste hors de portée d'un test headless.
   - `CasaEngine.Tests` 1776/1777, seul échec l'échec préexistant du docking (en cours de correction par
-    ailleurs, tâche séparée `task_704ea6e0`) ; les deux solutions moteur et `Alundra/Alundra.csproj`
+    ailleurs, tâche séparée `task_704ea6e0`) ; les deux solutions moteur et le projet consommateur
     compilent sans erreur.
 
 ---
@@ -669,7 +669,7 @@ parent (plan parent `docs/plan-migration-handles.md`).
     aujourd'hui (aucun fichier de test ne les cite, vérifié par `rg`) — écrire un test headless demanderait
     soit un `GraphicsDevice`, soit une refonte du chargement au delà du périmètre de cette tâche.
   - `CasaEngine.Tests` 1776/1777, seul échec l'échec préexistant du docking (correction en cours ailleurs,
-    `task_704ea6e0`) ; les deux solutions moteur et `Alundra/Alundra.csproj` compilent sans erreur.
+    `task_704ea6e0`) ; les deux solutions moteur et le projet consommateur compilent sans erreur.
 
 ### 🧪 T4.2 — Rendu
 
@@ -750,7 +750,7 @@ parent (plan parent `docs/plan-migration-handles.md`).
   - `CasaEngine.Tests` 1784/1785, seul échec l'échec préexistant du docking
     (`EditorThemeAsset_Disables_Docking_Accent_Bars`, en cours de correction par ailleurs, tâche séparée
     `task_704ea6e0`) ; `CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln` compilent sans erreur ;
-    `Alundra/Alundra.csproj` compile sans erreur.
+    le projet consommateur compile sans erreur.
   - **Manque encore, d'où 🧪** : la démo d'environnement relancée que la validation de T4.2 demande. Cet
     agent ne lance pas d'application graphique sans que la tâche le demande explicitement avec un délai
     borné ; T6.1 (Phase 6, non commencée) ne liste pas de démo d'environnement dans ses fichiers, donc
@@ -866,7 +866,7 @@ qu'aucune texture ne reste visuellement bloquée sur l'ancienne image.
 - Builds : `CasaEngine.MonoGame.sln` (0 erreur), `CasaEngine.Editor.MonoGame.sln` (0 erreur).
 - Tests : `CasaEngine.Tests` 1784/1785 (le seul échec est
   `EditorThemeAsset_Disables_Docking_Accent_Bars`, préexistant et hors périmètre).
-- `Alundra/Alundra.csproj` compile toujours (0 erreur).
+- Le projet consommateur compile toujours (0 erreur).
 - **Reste à faire avant ✅** : vérification manuelle par l'auteur dans l'éditeur lancé — ouvrir un `.tileMap`
   (tilesets affichés, changer de carte plusieurs fois), un `.animation2d` (aperçu des sprites, sauvegarder et
   rouvrir), un `.skeletonAnim` (aperçu du clip et du blend, changer de clip plusieurs fois), un `.sprite`
@@ -915,7 +915,7 @@ qu'aucune texture ne reste visuellement bloquée sur l'ancienne image.
   - Aucun test unitaire ajouté : les sept fichiers sont des démos `CasaEngine.Demos`, qui exigent un
     `CasaEngineGame`/`GraphicsDevice` réel (comme les composants 3D de T3.2 et les panneaux d'éditeur de la
     tâche précédente) — non instanciables dans `CasaEngine.Tests` en tête.
-  - `CasaEngine.MonoGame.sln` (0 erreur), `CasaEngine.Editor.MonoGame.sln` (0 erreur), `Alundra/Alundra.csproj`
+  - `CasaEngine.MonoGame.sln` (0 erreur), `CasaEngine.Editor.MonoGame.sln` (0 erreur), le projet consommateur
     (0 erreur). `CasaEngine.Tests` 1784/1785, seul échec le préexistant
     `EditorThemeAsset_Disables_Docking_Accent_Bars`.
   - **Reste à faire avant ✅** : relancer chaque démo touchée depuis `CasaEngine.Demos/` (non automatisable
@@ -928,9 +928,9 @@ qu'aucune texture ne reste visuellement bloquée sur l'ancienne image.
 
 ---
 
-## Phase 7 — Consommateur Alundra (dépôt parent)
+## Phase 7 — Projet consommateur (dépôt parent)
 
-### ✅ T7.1 — DLL Alundra
+### ✅ T7.1 — DLL du projet consommateur
 
 - Objectif : migrer les 7 appels de la DLL, selon le plan parent `docs/plan-migration-handles.md`, avant la
   suppression.
@@ -940,7 +940,7 @@ qu'aucune texture ne reste visuellement bloquée sur l'ancienne image.
   - modèles d'entités en `LoadCopy` ; tilesets de la grille de navigation pris le temps de la construction ;
     `ButtonsMapping` en `LoadCopy`, confié au gestionnaire d'entrées ; écrans du HUD et d'inventaire
     détenteurs de leurs sprites, libérés dans `OnEndPlay` ;
-  - `Alundra.Tests` 1050/1050.
+  - Tests du projet consommateur 1050/1050.
 
 ---
 
@@ -953,7 +953,7 @@ qu'aucune texture ne reste visuellement bloquée sur l'ancienne image.
   (P9)), et les tests qui ne compilent plus.
 - Étapes :
   1. Supprimer.
-  2. Builder les deux solutions et `Alundra/Alundra.csproj`.
+  2. Builder les deux solutions et le projet consommateur.
   3. Corriger ce qui ne compile plus : il ne doit rester que des tests. Tout site de production qui ne
      compile plus est un site oublié par les phases 3 à 7 : le migrer ici, et le noter.
   4. Lancer la commande `rg` de la validation globale.
@@ -964,7 +964,7 @@ qu'aucune texture ne reste visuellement bloquée sur l'ancienne image.
     entrée, plus d'épinglage, plus de catégories ni d'index par nom (P9).
   - `OnDeviceReset` parcourt un instantané du cache, puisqu'un `Texture` qui se rétablit y acquiert et y
     remplace des entrées.
-  - **Production :** les deux solutions et la DLL Alundra compilaient **sans aucune correction**. Aucun site de
+  - **Production :** les deux solutions et la DLL du projet consommateur compilaient **sans aucune correction**. Aucun site de
     production n'avait été oublié par les phases 3 à 7.
   - **Tests :** 17 sites dans 9 fichiers de tests.
     - `Load<T>` → `LoadCopy<T>`, ou `Acquire` quand le test vérifie un partage d'instance.
@@ -973,7 +973,7 @@ qu'aucune texture ne reste visuellement bloquée sur l'ancienne image.
     - Supprimés : les quatre tests qui ne portaient que sur l'épinglage, `Unload` et `GetAsset`.
     - Réécrit : « `Register` sur un id chargé par `Load` » devient « sur un id en attente ».
   - **Suites :** `CasaEngine.Tests` 1780/1781 (1784 − 4 tests supprimés, même échec préexistant) ;
-    `Alundra.Tests` 1050/1050.
+    Tests du projet consommateur 1050/1050.
   - La commande `rg` de la validation globale ne rend plus aucun appel, dans le moteur, l'éditeur, les
     démos, les tests et la DLL (seuls restent des commentaires et le `ContentManager` de MonoGame).
 
@@ -1009,7 +1009,7 @@ qu'aucune texture ne reste visuellement bloquée sur l'ancienne image.
 | O1 | ~~P1 à P11 attendent la validation de l'auteur avec ce plan.~~ Validés tels quels par l'auteur le 2026-09-21 (« AUTO »). | toutes |
 | O2 | Ordre des merges : `chantier/asset-handles`, puis `chantier/asset-handles-migration` ; dans le dépôt parent, `chantier/e13d-inventaire` puis `chantier/migration-handles`. Décision de l'auteur. | après la clôture |
 | O3 | ~~**Reporté (P3, vérificateur final).** `GeneratedAssetHandleCache.Acquire` : après un `Replace`, le dictionnaire garde l'ancien handle, qui rend toujours l'instance périmée. Chaque appel suivant reconstruirait donc le cubemap, et remplacerait le précédent sans le disposer. Le défaut est introduit par T4.2 (P8), mais inatteignable aujourd'hui : rien dans le moteur ne dispose un cubemap généré. Correctif : ranger dans le dictionnaire un handle sur la nouvelle instance. Test : périmé → reconstruction → troisième appel, qui doit rendre la même instance sans reconstruire.~~ **Corrigé** sur `chantier/generated-cache-stale-handle`. Après le `Replace`, `Acquire` prend un handle sur l'id remplacé (compteur 1 → 2), puis rend l'ancien handle (2 → 1). Le dictionnaire tient donc un handle sur la nouvelle instance, avec un seul hold sur l'id. L'instance remplacée n'est pas disposée par le cache : `Replace` ne la dispose pas, et le `isStale` des trois générateurs est `IsDisposed`, donc elle l'est déjà. Test `Acquire_CachedInstanceIsStale_…_AndCachesTheNewInstanceUnderOneHold` : un troisième appel rend l'instance reconstruite sans rappeler `create`, `TryGetCached` la rend aussi, et le compteur reste à 1 à chaque étape. Ce test échoue sans le correctif (le troisième appel reconstruit). | T4.2 |
-| O4 | **Reporté (P4).** Des commentaires et `cref` citent encore l'API supprimée : `AlundraHudScreen.cs` (l. 43-44 et 444), `AlundraEntitySpawnFactory.cs:322`, `AlundraWorldProxyTests.cs:21` (dépôt parent) ; `IAudioClip.cs:7`, `CellularLayerComponent.cs:101`, `ScrollingLayerComponent.cs:70` et `ModelLoader.cs:20` (moteur). Documentation seulement ; aucun avertissement de build. | suivi |
+| O4 | **Reporté (P4).** Des commentaires et `cref` citent encore l'API supprimée : l'écran HUD, la fabrique d'entités et les tests du world proxy du projet consommateur (dépôt parent) ; `IAudioClip.cs:7`, `CellularLayerComponent.cs:101`, `ScrollingLayerComponent.cs:70` et `ModelLoader.cs:20` (moteur). Documentation seulement ; aucun avertissement de build. | suivi |
 | O5 | **Reporté (P4).** `StaticModelComponent.Detach` rend son handle mais garde `StaticModel`. Un `InitializeWithWorld` ultérieur ne réacquiert donc rien. Aucun chemin de réattachement n'a été observé. | suivi |
 
 ## Hors périmètre

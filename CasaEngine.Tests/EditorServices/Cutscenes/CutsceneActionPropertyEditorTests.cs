@@ -89,9 +89,11 @@ public sealed class CutsceneActionPropertyEditorTests
                 .Where(name => name is not "type" and not "actions" and not "tracks")
                 .Order()
                 .ToArray();
-            // A fully filled FadeScreen is in the explicit form, which writes no colour channel (ADR-0340).
+            // A fully filled FadeScreen is in the explicit form, which writes no colour channel (ADR-0340). The points of a
+            // FollowPath are written but not edited as a property: they are shown read-only.
             var editable = CutsceneActionPropertyEditor.GetProperties(action).Select(property => property.Key)
                 .Where(key => type != CutsceneActionTypes.FadeScreen || key is not ("r" or "g" or "b"))
+                .Concat(type == CutsceneActionTypes.FollowPath ? ["points"] : [])
                 .Order()
                 .ToArray();
 
@@ -403,8 +405,8 @@ public sealed class CutsceneActionPropertyEditorTests
             CutsceneActionTypes.StartCameraTrack,
             CutsceneActionTypes.PlaySound, CutsceneActionTypes.PlayMusic, CutsceneActionTypes.Event, CutsceneActionTypes.PlayClip, CutsceneActionTypes.FaceEntity, CutsceneActionTypes.MoveRelative,
             CutsceneActionTypes.MoveBy, CutsceneActionTypes.RestoreTransform, CutsceneActionTypes.SetVisible, CutsceneActionTypes.FadeEntity, CutsceneActionTypes.CameraShot,
-            CutsceneActionTypes.PlayEffect, CutsceneActionTypes.WaitSignal, CutsceneActionTypes.StopSound, CutsceneActionTypes.TintGroup, CutsceneActionTypes.AnimateTransform,
-            CutsceneActionTypes.CameraShake,
+            CutsceneActionTypes.PlayEffect, CutsceneActionTypes.WaitSignal, CutsceneActionTypes.FollowPath, CutsceneActionTypes.StopSound, CutsceneActionTypes.TintGroup,
+            CutsceneActionTypes.AnimateTransform, CutsceneActionTypes.CameraShake,
         ];
 
         foreach (string type in ActionTypes)

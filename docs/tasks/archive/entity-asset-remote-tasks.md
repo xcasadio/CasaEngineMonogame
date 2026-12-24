@@ -4,7 +4,7 @@
 
 - **Sujet** : étendre les commandes du pilotage à distance (CLI `casa-editor`, serveur MCP) à l'édition d'un asset `.entity` par le panneau existant de l'éditeur (ouvrir, lire, modifier, ajouter et retirer un composant, annuler, rétablir, enregistrer, créer).
 - **Période** : 2026-11-19 (plan demandé, approuvé, exécuté et archivé le même jour)
-- **Branche** : `chantier/entity-asset-remote` (depuis `main` `1ed32d862`) ; côté jeu RacingGame, `chantier/rgce-worlds-as-assets`
+- **Branche** : `chantier/entity-asset-remote` (depuis `main` `1ed32d862`) ; côté projet consommateur, une branche de ce projet
 - **Fusion** : `main` du moteur avancé en local de `1ed32d862` à `be750e7db`, push bloqué (O7) ; `origin/main` intégré ensuite par [origin-main-integration-2-tasks.md](origin-main-integration-2-tasks.md), dont le push est la dernière étape
 - **ADR produites** : [ADR-0145](../../decisions/0145-editor-remote-control-edits-entity-assets.md) (étend [ADR-0093](../../decisions/0093-editor-remote-control-covers-assets-panels-and-automation.md))
 - **Documents** : [editor-remote-control.md](../../editor/editor-remote-control.md)
