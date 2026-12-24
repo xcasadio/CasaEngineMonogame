@@ -30,6 +30,9 @@ public class ScreenTransitionComponent : GameComponent, IPostUIOverlay
     /// <summary>The state the game pushes to.</summary>
     public ScreenTransitionService Service { get; }
 
+    /// <summary>The image of the frozen frame, or null. The target of an earlier capture lives until the next draw of the frozen frame: after a capture that failed it is not the image asked for.</summary>
+    internal Texture2D KeptImage => _game?.FrozenFrameComponent is { Service.HasImage: true } frozenFrame ? frozenFrame.Retention.CapturedTexture : null;
+
     public override void Update(GameTime gameTime)
     {
         UpdateRegistration(_game?.GameManager?.ViewManager?.ActiveView);
@@ -66,7 +69,7 @@ public class ScreenTransitionComponent : GameComponent, IPostUIOverlay
             _pixel.SetData(new[] { Color.White });
         }
 
-        ScreenTransitionRenderer.Draw(spriteBatch, _game.FrozenFrameComponent?.Retention.CapturedTexture, _pixel,
+        ScreenTransitionRenderer.Draw(spriteBatch, KeptImage, _pixel,
             Service.Current, Service.ElapsedSeconds, Service.Seed, size.Width, size.Height);
     }
 
