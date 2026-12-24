@@ -300,10 +300,11 @@ Relecture de `ac43ebc09` par le coordinateur : neuf constats, vérifiés dans le
   - Dépendances : 7.8 ; la version finale de MGUI, donnée par le coordinateur.
   - Validation : parcours dans l'éditeur.
   - Commit : `docs(openspec): record the reload trial of project plugins`
-- [ ] ⏳ 7.12 Montrer le même message quand `dotnet` est introuvable (troisième revue, point 1).
+- [x] ✅ 7.12 Montrer le même message quand `dotnet` est introuvable (troisième revue, point 1).
   - Fichiers : `CasaEngine.EditorServices/Plugins/EditorPluginReloadCoordinator.cs`, tests.
   - Validation : tests ciblés.
   - Commit : `fix(plugins): report a build when dotnet is not found`
+  > Validation (2026-12-24) : `Win32Exception` ajoutée au filtre. Sans le filtre, les quatre cas du test échouent (vu, y compris pour 7.10) ; avec lui ils passent. Builds jeu, éditeur et tests : 0 erreur, sur l'état fusionné avec 336e25bd1. Tests ciblés (plugins, poignées, commandes distantes, détails, cycle de vie) : 1070/1071, l'échec étant une comparaison trop large d'un test neuf de 7.15, corrigée puis repassée.
 - [ ] ⏳ 7.13 Refuser une modification quand la valeur actuelle ne peut pas être lue (troisième revue, point 2).
   - Fichiers : `CasaEngine.Editor/Extensibility/PluginComponentEditor.cs`, tests.
   - Validation : tests ciblés.

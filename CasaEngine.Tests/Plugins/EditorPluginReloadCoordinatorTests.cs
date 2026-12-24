@@ -87,6 +87,7 @@ public sealed class EditorPluginReloadCoordinatorTests : IDisposable
     [InlineData(typeof(IOException))]
     [InlineData(typeof(UnauthorizedAccessException))]
     [InlineData(typeof(InvalidOperationException))]
+    [InlineData(typeof(System.ComponentModel.Win32Exception))]
     public void ABuildThatCannotRun_IsReported_AndNothingIsReleased(Type exceptionType)
     {
         Reload();
