@@ -7,7 +7,7 @@ Mêmes règles et builds que `add-subtractive-particle-blend`. **Cinquième** ch
 - [x] ✅ 1.1 Ajouter `smoothing` au module `trail`, avec sa validation et son format. Validation : aller-retour, refus de chaque erreur avec son chemin, budget, octets inchangés pour chaque `.particle` de `Projects/`.
 - [x] ✅ 1.2 Ajouter la courbe à la géométrie commune et l'utiliser pour le ruban de particule. Validation : scénarios de la spec, points confondus, deux échantillons seulement, pas de boucle, écart du segment de bout mesuré et noté ici, sous 2,5 cm sur un arc de 1 m de rayon à 30 degrés par échantillon, limites, instantané, aucune allocation ; tests des rubans sans lissage verts sans modification de ce qu'ils vérifient. Build runtime. Mesuré sur cet arc : environ 21 mm au plus dans les deux segments de bout, environ 2 mm dans les autres, contre 34 mm pour des segments droits.
 - [x] ✅ 1.3 Ajouter le réglage à l'inspecteur de particules. Validation : tests de modification, d'annulation et de sauvegarde. Build éditeur.
-- [ ] ⏳ 1.4 Montrer un arc rapide avec et sans lissage dans `ParticleModulesDemo`, avec son `.particle`. Validation : démo lancée et capturée. Reste 🧪 jusqu'à la recette de l'auteur.
+- [ ] 🧪 1.4 Montrer un arc rapide avec et sans lissage dans `ParticleModulesDemo`, avec son `.particle`. Validation : démo lancée et capturée. Reste 🧪 jusqu'à la recette de l'auteur. Dernier état lancé et capturé : polygone à gauche, courbe à droite, même fin des deux côtés ; le segment de tête reste un peu plus droit que les autres. Reste la recette de l'auteur.
 - [ ] ⏳ 1.5 Mettre à jour les documents des particules. Validation : contrôles de `Tools/check_docs.py` et `openspec validate add-smoothed-trails --strict`.
 
 ## 2. Élément `trail` d'un `.vfx`

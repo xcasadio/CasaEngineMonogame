@@ -76,6 +76,11 @@ public sealed class ParticleModulesDemo : Demo
             demo._turning.Add(demo.Play(new Vector3(-1.7f, 1.3f, 0f), CreateJets()));
             demo._turning.Add(demo.Play(new Vector3(1.2f, 0.4f, 0f), CreateWind()));
         }),
+        new("smoothed ribbon: the same fast circle, straight on the left, smoothed on the right", DarkBackground, demo =>
+        {
+            demo.Play(new Vector3(-1.5f, 1.2f, 0f), CreateFastArc(null));
+            demo.Play(new Vector3(1.5f, 1.2f, 0f), CreateFastArc(new RibbonSmoothing()));
+        }),
     };
 
     private const float TurnsPerSecond = 0.25f;
@@ -92,8 +97,8 @@ public sealed class ParticleModulesDemo : Demo
         "The modules of a particle emitter, one state each. The subtractive blend takes light away from what is behind the " +
         "particles, for a dark smoke or a shadow that a normal blend cannot give. The forces pull, turn, spread or gather the " +
         "particles around a centre or an axis. Mesh particles tumble, follow their path or face the camera. Stretched billboards " +
-        "draw rain and speed lines, and a ribbon shows where each particle passed. A directional force pushes like a jet that " +
-        "turns with its emitter, or like a wind that does not.";
+        "draw rain and speed lines, and a ribbon shows where each particle passed, along straight segments or a smooth curve. " +
+        "A directional force pushes like a jet that turns with its emitter, or like a wind that does not.";
 
     public override IReadOnlyList<DemoControl> Controls { get; } = new[]
     {
@@ -109,6 +114,7 @@ public sealed class ParticleModulesDemo : Demo
         "Stretched billboards: each drop is as long as its speed; the lines are bright at the front and fade at the back.",
         "Ribbons: the tail of a comet ends after half a second and outlives it; the orbiting one stays vertical and tapers.",
         "Directional force: both emitters turn; the jet on the left sweeps around, the sparks on the right always leave to the right.",
+        "Smoothed ribbon: the same fast circle with few points, broken on the left and round on the right.",
     };
 
     public override string DocumentationPath => "docs/engine/particle-system-features.md";
@@ -485,6 +491,28 @@ public sealed class ParticleModulesDemo : Demo
             Strength = FloatRange.Constant(2.4f),
             OverLifetime = FloatCurve.FadeIn(),
         });
+        return emitter;
+    }
+
+    /// <summary>A fast particle whose ribbon has a point every sixth of a turn: too few for straight segments (ADR-0418).</summary>
+    private static ParticleEmitterDefinition CreateFastArc(RibbonSmoothing smoothing)
+    {
+        ParticleEmitterDefinition emitter = CreateSpark("Fast arc", new Color(255, 190, 90), 0f, 4f, 0.2f);
+        emitter.Duration = 4f;
+        emitter.MaxParticles = 2;
+        emitter.Emission.Bursts.Add(new ParticleBurst { Time = 0f, CountMin = 1, CountMax = 1 });
+        emitter.Shape.ShapeType = ParticleShapeType.Circle;
+        emitter.Shape.Radius = 1f;
+        emitter.Simulation.AlphaOverLifetime = FloatCurve.Constant(1f);
+        emitter.Simulation.Forces.Add(new ParticleForce { Type = ParticleForceType.Orbit, Axis = Vector3.UnitZ, Strength = FloatRange.Constant(600f) });
+        emitter.Trail = new ParticleTrailModule
+        {
+            LifetimeSeconds = 0.5f,
+            MinVertexDistance = 0.95f,
+            Width = 0.2f,
+            WidthOverTrail = FloatCurve.FadeOut(),
+            Smoothing = smoothing,
+        };
         return emitter;
     }
 
