@@ -396,7 +396,7 @@ public sealed class ParticleMeshRotationTests
         var runtime = new ParticleEmitterRuntime(definition);
         runtime.Emit(256);
         runtime.Step(60);
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         for (int step = 0; step < 100; step++)
         {
             runtime.Step(60);

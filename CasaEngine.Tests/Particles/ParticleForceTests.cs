@@ -356,7 +356,7 @@ public sealed class ParticleForceTests(ITestOutputHelper output)
             runtime.Emit(1000);
             Play(runtime, 60, 60, stepped: true);
             double best = double.MaxValue;
-            long before = GC.GetAllocatedBytesForCurrentThread();
+            long before = AllocationWindow.Start();
             for (int round = 0; round < 20; round++)
             {
                 long start = Stopwatch.GetTimestamp();
