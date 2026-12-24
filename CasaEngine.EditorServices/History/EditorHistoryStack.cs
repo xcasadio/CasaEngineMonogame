@@ -15,6 +15,7 @@ public sealed class EditorHistoryStack
     private List<IEditorCommand>? _pendingTransactionCommands;
     private string? _pendingTransactionDescription;
     private long _nextRevision = 1;
+    private long _evictedRevision;
 
     public event EventHandler<EditorHistoryStackChangedEventArgs>? StackChanged;
 
@@ -36,7 +37,9 @@ public sealed class EditorHistoryStack
 
     public string? RedoDescription => _redoStack.Last?.Value.Command.Description;
 
-    public long CurrentRevision => _undoStack.Last?.Value.Revision ?? 0;
+    // With nothing left to undo, the document is in the state left by the newest entry the capacity dropped, not
+    // in its initial one.
+    public long CurrentRevision => _undoStack.Last?.Value.Revision ?? _evictedRevision;
 
     public bool IsTransactionOpen => _pendingTransactionCommands != null;
 
@@ -163,6 +166,7 @@ public sealed class EditorHistoryStack
 
         Forget(_undoStack);
         Forget(_redoStack);
+        _evictedRevision = 0;
         OnStackChanged(EditorHistoryStackChangeKind.Cleared);
     }
 
@@ -205,6 +209,7 @@ public sealed class EditorHistoryStack
         while (_undoStack.Count > _capacity)
         {
             var oldest = _undoStack.First!.Value.Command;
+            _evictedRevision = _undoStack.First!.Value.Revision;
             _undoStack.RemoveFirst();
             (oldest as IDisposable)?.Dispose();
         }
