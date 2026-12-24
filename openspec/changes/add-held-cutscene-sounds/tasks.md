@@ -14,7 +14,7 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 
 ## 3. Éditeur
 
-- [ ] ⏳ 3.1 Ajouter la ligne « Loop start » et les commandes distantes (design, décision 7). Validation : ligne inactive sans boucle, aide en secondes, annulation, rétablissement, enregistrement à l'octet, écoute avec la région, bornes des commandes. Corriger aussi le commentaire périmé de `EditorRemoteSoundCommands.cs`, qui dit qu'un son n'a pas d'historique. Build éditeur et tests ciblés ; 🧪 jusqu'à la recette de l'auteur. Commit : `feat(editor): edit the loop start of a sound`
+- [ ] 🧪 3.1 Ajouter la ligne « Loop start » et les commandes distantes (design, décision 7). Validation : ligne inactive sans boucle, aide en secondes, annulation, rétablissement, enregistrement à l'octet, écoute avec la région, bornes des commandes. Corriger aussi le commentaire périmé de `EditorRemoteSoundCommands.cs`, qui dit qu'un son n'a pas d'historique. Build éditeur et tests ciblés ; 🧪 jusqu'à la recette de l'auteur. Commit : `feat(editor): edit the loop start of a sound`
 - [ ] ⏳ 3.2 Éditer `name` et `StopSound` (design, décision 7). Validation : résumé, durée étirée sur la timeline, document, annulation, enregistrement, aperçu arrêté ou en pause sans voix restante. Build éditeur et tests ciblés ; 🧪 jusqu'à la recette de l'auteur. Commit : `feat(editor): edit held sounds in cutscenes`
 
 ## 4. Exemple, documentation et contrôle final
