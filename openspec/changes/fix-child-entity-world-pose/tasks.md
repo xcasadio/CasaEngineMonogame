@@ -161,6 +161,9 @@ Relecture indépendante du 2026-12-24 sur `17e67f4a8..d0ae9ae9d`, à corriger av
   - Sous un parent en miroir dont un autre axe est nul, avec une carte tournée, la rotation du corps n'était pas une rotation (lignes de longueur 0,5) : repli sur `WorldMatrixNoScale`.
   - Tests ajoutés : tailles 2 et 0,5, rotations autour de X et de Y.
   - Établi par un test graphique temporaire sur carte AMD de cette machine, caméra 2D, carte 2x2 : 1024 pixels à (1, 1) et (-1, -1), 0 à (-1, 1) et (1, -1), en lots statiques comme par la file de sprites. Non corrigé ; le test n'est pas gardé.
+- [x] ✅ 5.17 Demande de l'auteur du 2026-12-24 : placer les collisions d'un `AnimatedSpriteComponent` non racine là où il est dessiné, sans casser la projection de rendu. Commit : `fix(physics): place the bodies of an offset animated sprite where it is drawn`.
+  - Sous une projection qui change d'espace, les corps restent sur la racine : choix d'agent. Taille inchangée.
+  - Tests dans `AnimatedSpriteCollisionTimelineTests.cs` : cinq cas rouges avant (décalé, tourné, entité enfant sous un parent étiré, projection de même espace avec et sans arrondi) ; racine, projection qui change d'espace et absence d'allocation verts avant comme après.
 
 Demande de l'auteur du 2026-12-23. Règles communes :
 

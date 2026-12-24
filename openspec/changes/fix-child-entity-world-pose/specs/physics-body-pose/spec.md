@@ -34,7 +34,7 @@ Source : `CasaEngine/Framework/Scene/Entities/Components/PhysicsBaseComponent.cs
 
 ### Requirement: Corps placés sur l'objet dessiné
 
-Le moteur SHALL placer les corps d'un `CollisionComponent`, les solides et le contrôleur de personnage à la position monde du composant, échelle des parents comprise, et les corps d'un `AnimatedSpriteComponent` à celle de la racine de son entité. Les corps d'un `StaticSpriteComponent`, avec ou sans parent spatial, SHALL être placés là où le sprite est dessiné, avec sa rotation. La taille de chaque corps SHALL rester celle réglée sur lui.
+Le moteur SHALL placer les corps d'un `CollisionComponent`, les solides et le contrôleur de personnage à la position monde du composant, échelle des parents comprise. Les corps d'un `AnimatedSpriteComponent` qui n'est pas la racine SHALL être placés là où le sprite est dessiné, avec sa rotation, sans le déplacement d'une projection de rendu ; sous une projection dont la politique change d'espace, et pour un composant hors de l'arbre de la racine, ils SHALL être sur la racine. Les corps d'un `StaticSpriteComponent`, avec ou sans parent spatial, SHALL être placés là où le sprite est dessiné, avec sa rotation. La taille de chaque corps SHALL rester celle réglée sur lui.
 
 Source : `CasaEngine/Framework/Scene/Entities/Components/PhysicsBaseComponent.cs`, `CasaEngine/Framework/Scene/Entities/Components/AnimatedSpriteComponent.cs`, `CasaEngine/Framework/Scene/Entities/Components/StaticSpriteComponent.cs`
 
@@ -42,6 +42,16 @@ Source : `CasaEngine/Framework/Scene/Entities/Components/PhysicsBaseComponent.cs
 
 - **WHEN** un `CollisionComponent` est à 10 en x sous un parent à l'origine, d'échelle 3
 - **THEN** son corps est en (30, 0, 0), là où l'objet est dessiné, à la taille réglée sur lui
+
+#### Scenario: Sprite animé décalé
+
+- **WHEN** un `AnimatedSpriteComponent` non racine est décalé ou tourné, avec ou sans entité parente
+- **THEN** ses corps sont à sa `Position`, avec sa rotation, à la taille donnée par le `LocalScale` de la racine
+
+#### Scenario: Sprite animé sous une projection de rendu
+
+- **WHEN** un `AnimatedSpriteComponent` décalé est sous un `RenderProjectionComponent`
+- **THEN** si la politique rend où elle simule, ses corps sont à la place dessinée sans l'arrondi au pixel ; sinon ils sont sur la racine
 
 #### Scenario: Sprite statique sous un parent tourné
 
