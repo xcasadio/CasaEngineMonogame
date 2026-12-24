@@ -169,6 +169,80 @@ public sealed class ParticleMeshRotationTests
         Assert.Equal(without.GetParticle(0).Velocity, drawn.GetParticle(0).Velocity);
     }
 
+    private static ParticleEmitterDefinition Bouncing(float? restSpeed, float restitution)
+    {
+        ParticleEmitterDefinition definition = Definition();
+        definition.Initial.Lifetime = FloatRange.Constant(100f);
+        definition.Initial.MeshAngularVelocity = Constant(400, 0, 0);
+        definition.Simulation.Gravity = new Vector3(0, -10, 0);
+        definition.Simulation.GravityScale = 1f;
+        definition.Collision = new ParticleGroundCollisionModule { Restitution = restitution, RestSpeed = restSpeed, AngularRetention = 0.5f };
+        return definition;
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(0f)]
+    [InlineData(0.5f)]
+    public void EachContact_KeepsAPartOfTheRate_AndTheRestStopsIt(float? restSpeed)
+    {
+        ParticleEmitterRuntime runtime = Born(Bouncing(restSpeed, 0.5f), Matrix.CreateTranslation(0, 1, 0));
+        float full = MathHelper.ToRadians(400f);
+        while (!runtime.GetParticle(0).Grounded)
+        {
+            Assert.Equal(full * MathF.Pow(0.5f, runtime.GetParticle(0).GroundContactCount), runtime.MeshStates[0].AngularVelocity.X, 1e-4f);
+            runtime.Step(60);
+        }
+
+        Assert.True(runtime.GetParticle(0).GroundContactCount > 2);
+        Assert.Equal(Vector3.Zero, runtime.MeshStates[0].AngularVelocity);
+        Quaternion resting = Drawn(runtime);
+        for (int step = 0; step < 30; step++)
+        {
+            runtime.Step(60);
+            Assert.Equal(resting, Drawn(runtime));
+        }
+    }
+
+    [Fact]
+    public void AContactHeldForTheNextStep_CountsOnce_WhenItIsRegistered()
+    {
+        ParticleEmitterRuntime runtime = Born(Bouncing(0f, 0.2f), Matrix.CreateTranslation(0, 1, 0));
+        bool held = false;
+        for (int step = 0; step < 60; step++)
+        {
+            int contacts = runtime.GetParticle(0).GroundContactCount;
+            float rate = runtime.MeshStates[0].AngularVelocity.X;
+            runtime.Step(15);
+            bool touched = runtime.GetParticle(0).GroundContactCount > contacts;
+            held |= runtime.GetParticle(0).PendingGroundImpactVelocity != null;
+            if (!runtime.GetParticle(0).Grounded)
+            {
+                Assert.Equal(touched ? rate * 0.5f : rate, runtime.MeshStates[0].AngularVelocity.X);
+            }
+        }
+
+        Assert.True(held, "the bounces must hold a contact for the next step");
+    }
+
+    [Fact]
+    public void TheDefaultRetention_KeepsTheWholeRate_AndTheContactLimitStillEndsTheParticle()
+    {
+        ParticleEmitterDefinition definition = Bouncing(null, 0.9f);
+        definition.Collision.AngularRetention = 1f;
+        definition.Collision.ContactLimit = 3;
+        ParticleEmitterRuntime runtime = Born(definition, Matrix.CreateTranslation(0, 1, 0));
+        int contacts = 0;
+        while (runtime.AliveCount == 1)
+        {
+            contacts = runtime.GetParticle(0).GroundContactCount;
+            Assert.Equal(MathHelper.ToRadians(400f), runtime.MeshStates[0].AngularVelocity.X, 1e-4f);
+            runtime.Step(60);
+        }
+
+        Assert.Equal(2, contacts);
+    }
+
     [Fact]
     public void ASnapshot_KeepsTheRotationOfItsStep()
     {

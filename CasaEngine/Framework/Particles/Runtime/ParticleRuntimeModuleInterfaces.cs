@@ -280,7 +280,12 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
             particle.Velocity = velocity;
         }
 
-        MeshMotion?.Turn(particleIndex, elapsedSeconds, previousNormalizedLifetime, normalizedLifetime);
+        if (MeshMotion != null)
+        {
+            MeshMotion.Turn(particleIndex, elapsedSeconds, previousNormalizedLifetime, normalizedLifetime);
+            MeshMotion.Touch(particleIndex, touched: contact.Ordinal != 0, rests: particle.Grounded && particle.Velocity.Y <= 0f);
+        }
+
         particle.Rotation += particle.AngularVelocity * elapsedSeconds;
         particle.Size = particle.StartSize * _definition.Simulation.SizeOverLifetime.Evaluate(normalizedLifetime);
         particle.Color = MultiplyColors(particle.StartColor, _definition.Simulation.ColorOverLifetime.Evaluate(normalizedLifetime));

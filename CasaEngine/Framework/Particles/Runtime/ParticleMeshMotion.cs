@@ -68,6 +68,22 @@ internal sealed class ParticleMeshMotion
         }
     }
 
+    /// <summary>
+    /// What a contact with the ground leaves of the angular velocity, after the turn of its step; a particle at rest stops turning.
+    /// </summary>
+    public void Touch(int particleIndex, bool touched, bool rests)
+    {
+        ref ParticleMeshState state = ref States[particleIndex];
+        if (rests)
+        {
+            state.AngularVelocity = Vector3.Zero;
+        }
+        else if (touched)
+        {
+            state.AngularVelocity *= _definition.Collision.AngularRetention;
+        }
+    }
+
     /// <summary>The orientation a model is drawn with: its own rotation, then the orientation it is based on.</summary>
     /// <param name="emitterRotation">The current orientation of the emitter, read in Local space only.</param>
     public static Quaternion GetOrientation(in ParticleMeshState state, in Particle particle, bool localSpace, Quaternion emitterRotation)
