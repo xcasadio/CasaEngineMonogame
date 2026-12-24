@@ -233,6 +233,23 @@ public class TileMapComponentDynamicSortedLayerTests
     }
 
     [Fact]
+    public void AMirroredMap_SubmitsOnlyTheChunksOfItsDynamicSortLayerInView()
+    {
+        var customProperties = new JObject { ["depth.role"] = "Ground", ["depth.ySort"] = "true" };
+        var (component, world, _, spriteRendererComponent) = CreateComponent(translationZ: 0f, customProperties, chunkTileSize: 1);
+        component.LocalScale = new Vector3(-1f, 1f, 1f);
+        // A view inside the cell (0, 0), which the mirror puts left of the origin.
+        var view = Matrix.CreateLookAt(new Vector3(-8f, -8f, 500f), new Vector3(-8f, -8f, 0f), Vector3.Up);
+        var projection = Matrix.CreateOrthographic(8f, 8f, 1f, 1000f);
+        world.SetCurrentRenderFrame(new CasaEngine.Framework.Rendering.RenderFrame(view, projection, new Vector3(-8f, -8f, 500f), new Rectangle(0, 0, 8, 8)));
+
+        component.Draw(0f);
+
+        var entry = Assert.Single(GetSpriteDatas(spriteRendererComponent));
+        Assert.Equal(0, ((RenderSortKey2D)GetField(entry, "SortKey")).StableId);
+    }
+
+    [Fact]
     public void DynamicSortLayer_TileOrdersAgainstADirectlyKeyedSprite_ByTheSameContract()
     {
         // Two tiles of a UsesDynamicSort layer, TopDownYUp: row 0 (top) then row 1 (bottom). A directly
@@ -294,7 +311,8 @@ public class TileMapComponentDynamicSortedLayerTests
         float translationZ,
         JObject customProperties,
         float zOffset = 0f,
-        TileCellFlags[] tileFlags = null)
+        TileCellFlags[] tileFlags = null,
+        int chunkTileSize = MapSize)
     {
         var tileIds = new int[MapSize * MapSize];
         for (var index = 0; index < tileIds.Length; index++)
@@ -339,7 +357,7 @@ public class TileMapComponentDynamicSortedLayerTests
         var entity = new Entity();
         SetProperty(entity, nameof(Entity.World), world);
 
-        var component = new TileMapComponent { ChunkTileSize = MapSize };
+        var component = new TileMapComponent { ChunkTileSize = chunkTileSize };
         entity.RootComponent = component;
         component.Position = new Vector3(0f, 0f, translationZ);
 

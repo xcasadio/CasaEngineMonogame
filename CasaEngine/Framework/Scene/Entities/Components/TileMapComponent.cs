@@ -827,8 +827,22 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
 
             if (isDiagonal && layer.TileMapLayerData.Depth.UsesDynamicSort)
             {
-                DrawDynamicSortedLayerTiles(layer, translation.X, translation.Y, tileWidth * scale.X, tileHeight * scale.Y,
-                    translation.Z, scale, 0, mapWidth - 1, 0, mapHeight - 1);
+                // Sorted tiles lie on the plane of the map: its chunks are culled there, as the chunked layers are below.
+                for (var chunkIndex = 0; chunkIndex < layer.Chunks.Count; chunkIndex++)
+                {
+                    var chunk = layer.Chunks[chunkIndex];
+                    chunk.UpdateWorldBounds(0f, 0f, tileWidth, tileHeight, 0f, 0f, in worldMatrix);
+                    if (cullingFrustum != null && !cullingFrustum.Intersects(chunk.WorldBounds))
+                    {
+                        continue;
+                    }
+
+                    LastVisitedChunkCount++;
+                    DrawDynamicSortedLayerTiles(layer, translation.X, translation.Y, tileWidth * scale.X, tileHeight * scale.Y,
+                        translation.Z, scale, chunk.TileBounds.Left, chunk.TileBounds.Right - 1,
+                        chunk.TileBounds.Top, chunk.TileBounds.Bottom - 1);
+                }
+
                 continue;
             }
 
