@@ -282,6 +282,7 @@ Set `CASAENGINE_VFX_TRAIL_SAMPLE` to the absolute folder of `Projects/SkinnedAni
 The effects below, of `Projects/SkinnedAnimationSample`, are written by one script, `Tools/generate-effect-element-samples.py`. Each plays in the editor preview with **AnchorPoseRig** as **Preview entity** and **Soldier_Run** as **Preview clip**, at 15 steps per second, and in **Visual effect asset demo**: set `CASAENGINE_VFX_TRAIL_SAMPLE` to the absolute sample folder and `CASAENGINE_VFX_SAMPLE_EFFECT` to the name of the effect; `CASAENGINE_EFFECT_DEMO_PAUSE_STEP` and `CASAENGINE_EFFECT_DEMO_CAMERA` work as for the sample above. Author acceptance is pending for all of them.
 
 - **BackgroundSky** ([ADR-0415](../decisions/0415-effect-meshes-draw-in-the-background-layer.md)), camera `0,1.2,-4,0,1.1,4`: a dusk sky fades in over the background of the view in 9 steps, then a tunnel of light opens in front of it from step 15 and turns; both stay behind the soldier and the ground, although the wall of the tunnel is nearer than they are. The tunnel fades out by step 54, the sky by step 57.
+- **TextureFlow** ([ADR-0414](../decisions/0414-effect-meshes-animate-their-texture-coordinates-and-take-a-run-time-texture.md)), camera `0,1.5,-3.6,0,1.1,0`: two panels beside the soldier whose arrows go up. On the panel at +X they move by the same distance at every step, 4/30 of a tile; on the panel at −X they start still and end twice as fast. Both have gone up by four tiles at the end.
 
 ### Catalogued dissolve
 

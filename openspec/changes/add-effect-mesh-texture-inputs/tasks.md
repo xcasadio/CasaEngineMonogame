@@ -18,7 +18,7 @@
 ## 4. Sample et documentation
 
 - [ ] 🧪 4.1 Ajouter `TextureFlow.vfx` : un flux qui défile, constant puis accéléré. Validation : captures par le contrôle à distance ; 🧪 jusqu'à la recette. **Fait :** Fichiers écrits par `Tools/generate-effect-element-samples.py`. Données relues à l'identique (47 tests), aperçu prêt et chaque élément montré (2 tests graphiques) le 2026-12-24, captures par la démo elle-même. Reste la recette de l'auteur
-- [ ] ⏳ 4.2 Mettre à jour la documentation et le suivi. Validation : contrôles de `Tools/check-docs.sh`, `openspec validate --strict`.
+- [x] ✅ 4.2 Mettre à jour la documentation et le suivi. Validation : contrôles de `Tools/check-docs.sh`, `openspec validate --strict`. **Fait :** Contrôles de documentation sans violation de ce chantier, `openspec validate --strict` réussi le 2026-12-24
 
 ## Workflow follow-up
 
