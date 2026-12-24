@@ -646,3 +646,8 @@ in one state, for a capture.
   still at the end; in the middle each dart points where it goes, up then down along the arc, while it spins around its length; on
   the right the blue rings stay parallel to the screen, turn on themselves, slow down and fade as they grow. The three models
   (`Debris`, `Dart`, `Halo`) were written for this repository by a script, with their shading in the vertex colours.
+- **State 5, stretched billboards (ADR-0409).** Check: on the left the drops of rain are thin lines along their fall, slightly
+  slanted; on the right the lines rush to one point, each along its way, bright at the front and fading at the back.
+- **State 6, ribbons (ADR-0409).** Check: on the left each comet has a ribbon that starts on it, narrows and goes from white to a
+  dark red, bends at a bounce, and runs out where a comet disappears; on the right a blue band stays vertical as it turns around
+  a circle, and gets lower towards its tail.
