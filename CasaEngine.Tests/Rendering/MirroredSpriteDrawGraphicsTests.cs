@@ -78,6 +78,8 @@ public sealed class MirroredSpriteDrawGraphicsTests
             var mirrored = rig.CreateSprite(-1f, 1f, fromParent: false, sorted: false);
             var turned = rig.CreateSprite(1f, 1f, fromParent: false, sorted: false);
             turned.LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathHelper.Pi);
+            // Away from the mirrored sprite: the half turn gives the same picture, which would hide it in place.
+            turned.LocalPosition = new Vector3(0f, 20f, 0f);
 
             var pixels = rig.Render(perspective: false, () =>
             {
@@ -106,6 +108,7 @@ public sealed class MirroredSpriteDrawGraphicsTests
 
                 var pixels = rig.Render(perspective: false, () => component.Draw(0f));
 
+                Assert.False(rig.Harness.Renderer.SubmissionTwoSided);
                 AssertPixels(Expected(x, y), pixels, $"sorted {sorted}, scale {x} {y}");
             }
         });

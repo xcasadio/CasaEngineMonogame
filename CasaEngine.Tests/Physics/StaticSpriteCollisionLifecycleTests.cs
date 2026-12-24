@@ -1427,6 +1427,35 @@ public class StaticSpriteCollisionLifecycleTests
         AssertSize(8f, 10f, rig, sprite);
     }
 
+    [Fact]
+    public void AScaleUnderTheThreshold_GivesNoBody()
+    {
+        var assets = OneVolume(0f);
+        using var rig = new Rig(assets);
+        var sprite = EnterScaledSprite(rig, assets, new Microsoft.Xna.Framework.Vector3(1e-7f, 1f, 1f));
+
+        sprite.Update(0f);
+
+        Assert.Equal(0, rig.Physics.CollisionObjectCount);
+    }
+
+    [Fact]
+    public void AParentOfNoSize_DoesNotDelayTheBodyOfASprite()
+    {
+        var assets = OneVolume(0f);
+        using var rig = new Rig(assets);
+        var sprite = new StaticSpriteComponent { SpriteAssetId = assets.SpriteId };
+        var parent = new Entity
+        {
+            RootComponent = new TestSceneComponent { LocalScale = Microsoft.Xna.Framework.Vector3.Zero },
+        };
+        parent.AddChild(new Entity { RootComponent = sprite });
+
+        EditorWorldEditingService.AddEntityReference(rig.World, new EntityReference { AssetId = Guid.Empty, Entity = parent });
+
+        Assert.Equal(1, rig.Physics.CollisionObjectCount);
+    }
+
     // One volume of 10 by 4.
     private static SpriteAssets OneVolume(float degrees)
     {

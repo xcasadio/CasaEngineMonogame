@@ -94,6 +94,7 @@ public sealed class VideoSpriteComponentDrawOrderGpuTests : IDisposable
         device.Clear(Color.Magenta);
         harness.World.SetCurrentRenderFrame(frame);
         entity.Draw(0f);
+        Assert.False(harness.Renderer.SubmissionTwoSided);
         harness.Renderer.Flush(frame);
         device.SetRenderTarget(null);
 
