@@ -498,22 +498,30 @@ public sealed class ParticleEmitterRuntime
         }
 
         Vector2 pivot = Definition.Renderer.BillboardPivot;
-        bool hasPivot = pivot != Vector2.Zero;
+        ParticleRendererModule renderer = Definition.Renderer;
+        bool stretched = renderer.RenderMode == ParticleRenderMode.StretchedBillboard;
+        bool hasOwnWorldBounds = pivot != Vector2.Zero || stretched;
         bool localSimulation = Definition.Simulation.SimulationSpace == ParticleSimulationSpace.Local;
-        float cameraBias = hasPivot ? MathF.Abs(cameraOffsetOverride ?? Definition.Renderer.CameraOffset) : 0f;
+        float cameraBias = hasOwnWorldBounds ? MathF.Abs(cameraOffsetOverride ?? Definition.Renderer.CameraOffset) : 0f;
         BoundingBox billboardWorldBounds = BoundingBoxHelper.Create();
         for (int aliveIndex = 0; aliveIndex < _aliveCount; aliveIndex++)
         {
             Particle particle = Particles[_aliveParticleIndices[aliveIndex]];
-            float radius = MathF.Max(particle.Size.X, particle.Size.Y) * 0.5f;
+            ParticleHeading heading = stretched ? Headings[_aliveParticleIndices[aliveIndex]] : default;
+            float radius = stretched
+                ? float.Hypot(particle.Size.X, MathF.Max(particle.Size.Y, ParticleStretchedQuad.GetLength(renderer, particle.Size.Y, heading.Velocity.Length()))) * 0.5f
+                : MathF.Max(particle.Size.X, particle.Size.Y) * 0.5f;
             Vector3 extent = new(radius, radius, radius);
             bounds.ExpandBy(particle.Position - extent);
             bounds.ExpandBy(particle.Position + extent);
-            if (hasPivot)
+            if (hasOwnWorldBounds)
             {
                 Vector3 worldPosition = localSimulation ? Vector3.Transform(particle.Position, worldMatrix) : particle.Position;
                 float halfWidth = (0.5f + MathF.Abs(pivot.X)) * particle.Size.X;
-                float halfHeight = (0.5f + MathF.Abs(pivot.Y)) * particle.Size.Y;
+                float height = stretched
+                    ? MathF.Max(particle.Size.Y, ParticleStretchedQuad.GetLength(renderer, particle.Size.Y, heading.GetWorldSpeed(localSimulation, worldMatrix)))
+                    : particle.Size.Y;
+                float halfHeight = (0.5f + MathF.Abs(pivot.Y)) * height;
                 Vector3 worldExtent = new(float.Hypot(halfWidth, halfHeight) + cameraBias);
                 billboardWorldBounds.ExpandBy(worldPosition - worldExtent);
                 billboardWorldBounds.ExpandBy(worldPosition + worldExtent);
@@ -528,7 +536,7 @@ public sealed class ParticleEmitterRuntime
         }
 
         LocalBounds = bounds;
-        WorldBounds = hasPivot ? billboardWorldBounds : localSimulation ? bounds.Transform(worldMatrix) : bounds;
+        WorldBounds = hasOwnWorldBounds ? billboardWorldBounds : localSimulation ? bounds.Transform(worldMatrix) : bounds;
     }
 
     /// <summary>

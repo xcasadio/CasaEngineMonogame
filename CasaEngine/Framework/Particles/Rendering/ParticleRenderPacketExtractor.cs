@@ -11,8 +11,12 @@ public static class ParticleRenderPacketExtractor
         => Extract(runtimeInstance, cameraPosition, colorTint, Vector3.One, destination);
 
     /// <summary>As <see cref="Extract(ParticleRuntimeInstance, Vector3, Color, List{ParticleRenderPacket})"/>, each packet carrying <paramref name="colorScale"/> times the intensity of its particle (ADR-0397).</summary>
-    /// <param name="cameraRotation">The orientation of the camera of the view, for the models that face it (ADR-0408); null when it is not turned.</param>
-    internal static int Extract(ParticleRuntimeInstance runtimeInstance, Vector3 cameraPosition, Color colorTint, Vector3 colorScale, List<ParticleRenderPacket> destination, Quaternion? cameraRotation = null)
+    internal static int Extract(ParticleRuntimeInstance runtimeInstance, Vector3 cameraPosition, Color colorTint, Vector3 colorScale, List<ParticleRenderPacket> destination)
+        => Extract(runtimeInstance, ParticleView.At(cameraPosition), colorTint, colorScale, destination, null);
+
+    /// <summary>The packets of an instance for a view.</summary>
+    /// <param name="quads">Where the corners of the quads that are not plain billboards are written (ADR-0409): those of the renderer the packets go to.</param>
+    internal static int Extract(ParticleRuntimeInstance runtimeInstance, in ParticleView view, Color colorTint, Vector3 colorScale, List<ParticleRenderPacket> destination, ParticleExplicitQuadBuffer quads)
     {
         ArgumentNullException.ThrowIfNull(runtimeInstance);
         ArgumentNullException.ThrowIfNull(destination);
@@ -21,7 +25,7 @@ public static class ParticleRenderPacketExtractor
         for (int emitterIndex = 0; emitterIndex < runtimeInstance.Emitters.Length; emitterIndex++)
         {
             ParticleEmitterRuntime emitter = runtimeInstance.Emitters[emitterIndex];
-            ExtractEmitter(emitter, emitterIndex, emitter.AliveParticleIndices, emitter.Particles, emitter.MeshStates, emitter.Headings, runtimeInstance.WorldMatrix, cameraPosition, cameraRotation ?? Quaternion.Identity, colorTint, colorScale, runtimeInstance.CameraOffsetOverride, destination);
+            ExtractEmitter(emitter, emitterIndex, emitter.AliveParticleIndices, emitter.Particles, emitter.MeshStates, emitter.Headings, runtimeInstance.WorldMatrix, in view, colorTint, colorScale, runtimeInstance.CameraOffsetOverride, destination, quads);
         }
 
         return destination.Count;
@@ -32,7 +36,7 @@ public static class ParticleRenderPacketExtractor
     /// <paramref name="worldMatrix"/> instead of the matrix of the instance, which is not written (ADR-0378). The emitters, their
     /// definitions and the camera offset are the instance's; the packets come out in the same order as <see cref="Extract(ParticleRuntimeInstance, Vector3, Color, List{ParticleRenderPacket})"/>.
     /// </summary>
-    internal static int Extract(ParticleRuntimeInstance runtimeInstance, ParticleRenderSnapshot snapshot, Matrix worldMatrix, Vector3 cameraPosition, Color colorTint, Vector3 colorScale, List<ParticleRenderPacket> destination, Quaternion? cameraRotation = null)
+    internal static int Extract(ParticleRuntimeInstance runtimeInstance, ParticleRenderSnapshot snapshot, Matrix worldMatrix, in ParticleView view, Color colorTint, Vector3 colorScale, List<ParticleRenderPacket> destination, ParticleExplicitQuadBuffer quads)
     {
         ArgumentNullException.ThrowIfNull(runtimeInstance);
         ArgumentNullException.ThrowIfNull(snapshot);
@@ -42,13 +46,13 @@ public static class ParticleRenderPacketExtractor
         for (int emitterIndex = 0; emitterIndex < runtimeInstance.Emitters.Length; emitterIndex++)
         {
             ParticleEmitterRuntime emitter = runtimeInstance.Emitters[emitterIndex];
-            ExtractEmitter(emitter, emitterIndex, snapshot.AliveParticleIndices(emitterIndex), snapshot.Particles(emitterIndex), snapshot.MeshStates(emitterIndex), snapshot.Headings(emitterIndex), worldMatrix, cameraPosition, cameraRotation ?? Quaternion.Identity, colorTint, colorScale, runtimeInstance.CameraOffsetOverride, destination);
+            ExtractEmitter(emitter, emitterIndex, snapshot.AliveParticleIndices(emitterIndex), snapshot.Particles(emitterIndex), snapshot.MeshStates(emitterIndex), snapshot.Headings(emitterIndex), worldMatrix, in view, colorTint, colorScale, runtimeInstance.CameraOffsetOverride, destination, quads);
         }
 
         return destination.Count;
     }
 
-    private static void ExtractEmitter(ParticleEmitterRuntime emitter, int emitterIndex, ReadOnlySpan<int> aliveParticleIndices, Particle[] particles, ParticleMeshState[] meshStates, ParticleHeading[] headings, Matrix worldMatrix, Vector3 cameraPosition, Quaternion cameraRotation, Color colorTint, Vector3 colorScale, float? cameraOffsetOverride, List<ParticleRenderPacket> destination)
+    private static void ExtractEmitter(ParticleEmitterRuntime emitter, int emitterIndex, ReadOnlySpan<int> aliveParticleIndices, Particle[] particles, ParticleMeshState[] meshStates, ParticleHeading[] headings, Matrix worldMatrix, in ParticleView view, Color colorTint, Vector3 colorScale, float? cameraOffsetOverride, List<ParticleRenderPacket> destination, ParticleExplicitQuadBuffer quads)
     {
         bool localSpace = emitter.Definition.Simulation.SimulationSpace == ParticleSimulationSpace.Local;
         ParticleRendererModule renderer = emitter.Definition.Renderer;
@@ -56,6 +60,11 @@ public static class ParticleRenderPacketExtractor
         if (mesh && aliveParticleIndices.Length != 0 && emitter.MeshResources == null)
         {
             throw new InvalidOperationException($"Emitter '{emitter.Definition.Name}': static model {renderer.ModelAssetId} was not prepared for rendering.");
+        }
+        bool stretched = renderer.RenderMode == ParticleRenderMode.StretchedBillboard;
+        if (stretched && aliveParticleIndices.Length != 0 && quads == null)
+        {
+            throw new InvalidOperationException($"Emitter '{emitter.Definition.Name}': its stretched billboards need the quads of a renderer.");
         }
         Quaternion emitterRotation = mesh && localSpace ? ParticleMeshResources.EmitterOrientation(worldMatrix) : Quaternion.Identity;
         for (int aliveIndex = 0; aliveIndex < aliveParticleIndices.Length; aliveIndex++)
@@ -70,15 +79,15 @@ public static class ParticleRenderPacketExtractor
             // Local-space particles are stored relative to the instance: the drawn position, the distance to the eye and the
             // camera offset all use the world position (the renderer draws with an identity world).
             Vector3 position = localSpace ? Vector3.Transform(particle.Position, worldMatrix) : particle.Position;
-            Vector3 cameraDelta = position - cameraPosition;
+            Vector3 cameraDelta = position - view.CameraPosition;
             float cameraOffset = cameraOffsetOverride ?? renderer.CameraOffset;
             var flipbook = renderer.Flipbook;
-            destination.Add(new ParticleRenderPacket
+            var packet = new ParticleRenderPacket
             {
                 MeshResources = emitter.MeshResources,
                 MeshOrientation = mesh
                     ? meshStates != null ? ParticleMeshMotion.GetOrientation(in meshStates[particleIndex], in particle, renderer.MeshAlignment, localSpace, emitterRotation,
-                        headings?[particleIndex].GetWorldDirection(localSpace, worldMatrix) ?? default, cameraRotation)
+                        headings?[particleIndex].GetWorldDirection(localSpace, worldMatrix) ?? default, view.CameraRotation)
                     : (localSpace ? Quaternion.Concatenate(ParticleMeshResources.Yaw(particle.MeshYawDegrees), emitterRotation) : particle.WorldMeshOrientation)
                     : default,
                 Position = cameraOffset == 0.0f ? position : MoveTowardCamera(position, cameraDelta, cameraOffset),
@@ -104,7 +113,17 @@ public static class ParticleRenderPacketExtractor
                 EmitterIndex = emitterIndex,
                 ParticleIndex = particleIndex,
                 DistanceToCameraSquared = cameraDelta.LengthSquared(),
-            });
+            };
+            if (stretched)
+            {
+                ref readonly ParticleHeading heading = ref headings[particleIndex];
+                ParticleStretchedQuad.Write(in packet, renderer, heading.GetWorldDirection(localSpace, worldMatrix), heading.GetWorldSpeed(localSpace, worldMatrix),
+                    in view, quads.Add(1, out int quad));
+                packet.SetExplicitQuads(quad, 1);
+                packet.KeepsFallbackTexture = true;
+            }
+
+            destination.Add(packet);
         }
     }
 

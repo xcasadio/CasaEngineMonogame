@@ -14,6 +14,9 @@ public struct ParticleRenderPacket
     // How many explicit quads follow the first one in the renderer: a ribbon is one packet (ADR-0409).
     internal int FollowingExplicitQuads;
 
+    /// <summary>True for explicit quads that look like a billboard when they have no texture, instead of being drawn white.</summary>
+    internal bool KeepsFallbackTexture;
+
     /// <summary>The index of the first explicit quad of this packet in the renderer, or -1 for a billboard or a mesh (ADR-0380).</summary>
     internal readonly int ExplicitQuadIndex => ExplicitQuad - 1;
 

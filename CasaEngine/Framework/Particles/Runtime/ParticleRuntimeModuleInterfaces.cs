@@ -38,7 +38,8 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
             _forces = new ParticleForceField(definition.Simulation.Forces, definition.MaxParticles);
         }
         MeshMotion = ParticleMeshMotion.Create(definition);
-        if (definition.Renderer is { RenderMode: ParticleRenderMode.Mesh, MeshAlignment: ParticleMeshAlignment.Velocity })
+        if (definition.Renderer is { RenderMode: ParticleRenderMode.Mesh, MeshAlignment: ParticleMeshAlignment.Velocity }
+            or { RenderMode: ParticleRenderMode.StretchedBillboard })
         {
             Headings = new ParticleHeading[definition.MaxParticles];
         }

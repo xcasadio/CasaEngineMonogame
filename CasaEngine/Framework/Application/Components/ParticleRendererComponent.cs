@@ -514,9 +514,9 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
             && left.TextureAssetId == right.TextureAssetId
             && UsesWhiteTexture(left) == UsesWhiteTexture(right);
 
-    // An explicit quad without a texture is drawn white (ADR-0380); a billboard without a texture keeps the fallback texture.
+    // An explicit quad without a texture is drawn white (ADR-0380); a billboard without a texture, stretched or not, keeps the fallback texture.
     private static bool UsesWhiteTexture(in ParticleRenderPacket packet)
-        => packet.ExplicitQuadIndex >= 0 && packet.TextureAssetId == Guid.Empty;
+        => packet.ExplicitQuadIndex >= 0 && packet.TextureAssetId == Guid.Empty && !packet.KeepsFallbackTexture;
 
     internal static void GetFlipbookTextureCoordinates(
         in ParticleRenderPacket packet,

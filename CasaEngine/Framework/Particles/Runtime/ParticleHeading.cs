@@ -38,4 +38,8 @@ internal struct ParticleHeading
         float length = direction.Length();
         return length > 0f ? direction / length : Direction;
     }
+
+    /// <summary>The speed in world space: that of a Local particle in its emitter, scaled with it, without the motion of the emitter.</summary>
+    public readonly float GetWorldSpeed(bool localSpace, Matrix worldMatrix)
+        => (localSpace ? Vector3.TransformNormal(Velocity, worldMatrix) : Velocity).Length();
 }

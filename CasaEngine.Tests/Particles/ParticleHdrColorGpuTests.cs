@@ -359,6 +359,24 @@ public sealed class ParticleHdrColorGpuTests
         });
     }
 
+    /// <summary>ADR-0409: without a texture, a stretched billboard looks like a billboard and shares its draw; a ribbon is white.</summary>
+    [GpuTheory]
+    [InlineData(true, 1)]
+    [InlineData(false, 2)]
+    public void AStretchedBillboardWithoutTexture_SharesTheDrawOfTheBillboards(bool stretched, int drawCalls)
+    {
+        Run(SurfaceFormat.Color, linear: false, (scene, renderer) =>
+        {
+            ParticleRenderPacket billboard = Quad(Color.White, ParticleBlendMode.Alpha, new Vector3(-0.5f, 0f, 0f), 0.5f);
+            ParticleRenderPacket other = Explicit(renderer, scene, Quad(Color.White, ParticleBlendMode.Alpha, new Vector3(0.5f, 0f, 0f), 0.5f)) with { KeepsFallbackTexture = stretched };
+            renderer.Update(new GameTime());
+
+            scene.RenderAll(renderer, [billboard, other]);
+
+            Assert.Equal(drawCalls, renderer.FrameDrawCallCount);
+        });
+    }
+
     private static ParticleRenderPacket Explicit(ParticleRendererComponent renderer, Scene scene, ParticleRenderPacket packet)
     {
         Matrix view = scene.Frame.View;
