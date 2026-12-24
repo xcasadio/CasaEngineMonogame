@@ -286,10 +286,11 @@ Relecture de `ac43ebc09` par le coordinateur : neuf constats, vérifiés dans le
   - Fichiers : tests, ADR des plugins.
   - Validation : tests ciblés.
   - Commit : `test(plugins): unload a plugin with a panel, an enum and an edited asset`
-- [ ] ⏳ 7.9 Ne pas fermer l'éditeur quand le code du projet ne peut pas ouvrir un monde, depuis le Content Browser ou à l'ouverture du projet (seconde revue, point B).
+- [x] ✅ 7.9 Ne pas fermer l'éditeur quand le code du projet ne peut pas ouvrir un monde, depuis le Content Browser ou à l'ouverture du projet (seconde revue, point B).
   - Fichiers : `CasaEngine.Editor/Extensibility/ReloadedWorldKeeper.cs`, `CasaEngine.Editor/GameEditor*.cs`, tests.
   - Validation : tests ciblés ; parcours dans l'éditeur.
   - Commit : `fix(editor): keep the editor open when a world cannot be opened`
+  > Validation (2026-12-24) : la garde retirée, les deux tests neufs échouent ; avec elle ils passent. Builds jeu, éditeur et tests : 0 erreur, sur l'état fusionné avec 336e25bd1. Tests ciblés (plugins, poignées, commandes distantes, détails, cycle de vie) : 1070/1071, l'échec étant une comparaison trop large d'un test neuf de 7.15, corrigée puis repassée. Dans l'éditeur, joué par l'agent avec les commandes distantes : premier monde impossible à ouvrir, puis second monde, l'éditeur reste ouvert sur un monde vide ; Play refusé ; fichiers inchangés après enregistrement ; entité non enregistrée revenue après réparation. Réglages du joueur inchangés (SHA-1).
 - [x] ✅ 7.10 Montrer un message quand la compilation des plugins ne peut pas être lancée (seconde revue, point C).
   - Fichiers : `CasaEngine.EditorServices/Plugins/EditorPluginReloadCoordinator.cs`, tests.
   - Validation : tests ciblés.
@@ -299,6 +300,22 @@ Relecture de `ac43ebc09` par le coordinateur : neuf constats, vérifiés dans le
   - Dépendances : 7.8 ; la version finale de MGUI, donnée par le coordinateur.
   - Validation : parcours dans l'éditeur.
   - Commit : `docs(openspec): record the reload trial of project plugins`
+- [ ] ⏳ 7.12 Montrer le même message quand `dotnet` est introuvable (troisième revue, point 1).
+  - Fichiers : `CasaEngine.EditorServices/Plugins/EditorPluginReloadCoordinator.cs`, tests.
+  - Validation : tests ciblés.
+  - Commit : `fix(plugins): report a build when dotnet is not found`
+- [ ] ⏳ 7.13 Refuser une modification quand la valeur actuelle ne peut pas être lue (troisième revue, point 2).
+  - Fichiers : `CasaEngine.Editor/Extensibility/PluginComponentEditor.cs`, tests.
+  - Validation : tests ciblés.
+  - Commit : `fix(editor): refuse an edit whose current value cannot be read`
+- [ ] ⏳ 7.14 Supprimer aussi un dossier qui contient un lien, sans toucher à sa cible ; accepter un chemin de projet relatif (troisième revue, cas non testés).
+  - Fichiers : `CasaEngine.EditorServices/Plugins/EditorScratchFolder.cs`, tests.
+  - Validation : tests ciblés.
+  - Commit : `fix(editor): delete an unused plugin folder that holds a link`
+- [ ] ⏳ 7.15 Ne plus garder l'ancien code quand une commande distante lit les propriétés d'un composant de plugin (trouvé par 7.11).
+  - Fichiers : `CasaEngine.Editor/Runtime/`, tests.
+  - Validation : tests ciblés ; image mémoire.
+  - Commit : `fix(editor): list the properties of a plugin component without holding its code`
 
 ## Points ouverts
 

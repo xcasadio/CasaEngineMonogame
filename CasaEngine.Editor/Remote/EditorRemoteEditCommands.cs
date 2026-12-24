@@ -89,7 +89,7 @@ internal static class EditorRemoteEditCommands
 
                 if (!host.BeginOpenWorld(fullPath))
                 {
-                    throw new EditorRemoteRefusedException(RemoteErrorReasons.NotFound, $"'{file}' is not a world of the asset catalog.");
+                    throw new EditorRemoteRefusedException(RemoteErrorReasons.NotFound, $"'{file}' is not a world of the asset catalog, or could not be opened: see logs.read.");
                 }
 
                 DeferUntilWorldLoaded(call, host, file);
