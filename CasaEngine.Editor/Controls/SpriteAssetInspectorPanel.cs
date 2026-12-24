@@ -40,6 +40,7 @@ internal sealed class SpriteAssetInspectorPanel : IDisposable
 
     private SpriteData? _spriteData;
     private string? _loadedRelativePath;
+    private Guid _loadedCatalogId;
     private string? _historyContextId;
     private bool _isDirty;
     private bool _disposed;
@@ -134,6 +135,7 @@ internal sealed class SpriteAssetInspectorPanel : IDisposable
         _inspector?.CommitPendingEdit();
         _spriteData = spriteData;
         _loadedRelativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
+        _loadedCatalogId = OpenAssetFile.CatalogIdOf(_loadedRelativePath);
         CacheLoadedSpriteAsset();
         RefreshPreviewState();
         SetDirty(false);
@@ -159,6 +161,11 @@ internal sealed class SpriteAssetInspectorPanel : IDisposable
         }
 
         if (IsModified && !discardChanges)
+        {
+            return false;
+        }
+
+        if (!OpenAssetFile.TryFollow(_loadedCatalogId, ref _loadedRelativePath, out _))
         {
             return false;
         }
@@ -194,6 +201,11 @@ internal sealed class SpriteAssetInspectorPanel : IDisposable
         if (!force && !IsModified)
         {
             return true;
+        }
+
+        if (!OpenAssetFile.TryFollow(_loadedCatalogId, ref _loadedRelativePath, out errorMessage))
+        {
+            return false;
         }
 
         try

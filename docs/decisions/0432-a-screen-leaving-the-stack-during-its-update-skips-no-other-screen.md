@@ -1,4 +1,4 @@
-# ADR-0429: A screen leaving the stack during its update skips no other screen
+# ADR-0432: A screen leaving the stack during its update skips no other screen
 
 - **Status**: Accepted
 - **Date**: 2026-12-23

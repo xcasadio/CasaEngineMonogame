@@ -68,6 +68,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
 
     private Animation2dData _animationData;
     private string _loadedRelativePath;
+    private Guid _loadedCatalogId;
     private string _historyContextId;
     private float _previewDurationSeconds;
     private float _previewTimeSeconds;
@@ -377,6 +378,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         _inspector?.CommitPendingEdit();
         _animationData = animationData;
         _loadedRelativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
+        _loadedCatalogId = OpenAssetFile.CatalogIdOf(_loadedRelativePath);
         RebuildTimelineDisplayEvents();
         ClampSelectedEventIndex();
         SetDirty(false);
@@ -434,6 +436,12 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         {
             SetStatus($"Already saved {_loadedRelativePath}");
             return true;
+        }
+
+        if (!OpenAssetFile.TryFollow(_loadedCatalogId, ref _loadedRelativePath, out errorMessage))
+        {
+            SetStatus(errorMessage);
+            return false;
         }
 
         try

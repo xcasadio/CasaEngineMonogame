@@ -36,6 +36,7 @@ public sealed class UIScreenXamlSerializer
         var rootElement = xDocument.Root
             ?? throw new InvalidOperationException("The document's source XAML tree has no root element.");
 
+        rootElement = ReconcileRootElement(rootElement, document.Root!);
         ReconcileElement(rootElement, document.Root!);
         ReconcileResources(document, rootElement);
 
@@ -46,6 +47,39 @@ public sealed class UIScreenXamlSerializer
         var text = UIScreenXamlSourceWriter.Write(xDocument);
 
         return NormalizeLineEndings(text, document.OriginalLineEnding);
+    }
+
+    /// <summary>
+    /// The element the root node is written in. When the editor wrapped the root (or undid it), the root node is no
+    /// longer the one of <paramref name="current"/>: the tree is re-rooted and the previous element is moved as it is,
+    /// with the comments it holds. The new root repeats its namespace declarations, so its start tag does not change.
+    /// </summary>
+    private static XElement ReconcileRootElement(XElement current, UIScreenNode root)
+    {
+        if (ReferenceEquals(root.SourceElement, current))
+        {
+            return current;
+        }
+
+        // Unwrapping: the root node's element is inside the wrapper's.
+        if (root.SourceElement is { } inner && inner.Ancestors().Contains(current))
+        {
+            inner.Remove();
+            current.ReplaceWith(inner);
+            return inner;
+        }
+
+        var replacement = new XElement(
+            current.Name.Namespace + root.ControlType,
+            current.Attributes().Where(attribute => attribute.IsNamespaceDeclaration).Select(attribute => new XAttribute(attribute)));
+        current.ReplaceWith(replacement);
+        if (root.Children.Any(child => ReferenceEquals(child.SourceElement, current)))
+        {
+            replacement.Add(new XText("\n  "), current, new XText("\n"));
+        }
+
+        root.SourceElement = replacement;
+        return replacement;
     }
 
     private static void ReconcileElement(XElement element, UIScreenNode node)

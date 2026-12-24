@@ -1,7 +1,7 @@
 # Render pipeline architecture
 
 > **Status:** Implemented
-> **Verified against:** `19ac21338`
+> **Verified against:** `19ac21338`; the off-screen shadow casters against `6f76fd28f`
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How the 3D render pipeline works inside: the multi-view loop of `RenderPipeline`, the ordered passes of `ForwardRenderPipeline`, how render items are collected, sorted and drawn, the render targets, the GPU states set and restored, the order of one frame, and the boundary with the camera and view system.
 > **Code:** `CasaEngine/Framework/Rendering/` (`RenderPipeline.cs`, `ForwardRenderPipeline.cs`, `IRenderPipeline3D.cs`, `ColorPipelinePlanner.cs`, `HdrTargetEviction.cs`, `LightingContext.cs`, `WorldLightCollector.cs`, `RenderContext.cs`, `RenderFrame.cs`, `RenderFrameFactory.cs`, `RenderStats.cs`, `GraphicsStateGuard.cs`, `GraphicsStateSnapshot.cs`, `IPostTonemapRenderer.cs`, `ISceneDepthQueryRenderer.cs`, `Draw/`, `PostProcess/`, `Shadows/`), `CasaEngine/Framework/Rendering/Environment/` (`ColorPipelineSettings.cs`, `ColorPipelineMode.cs`, `TonemapOperator.cs`, `AntiAliasingMode.cs`), `CasaEngine/Framework/Application/Components/` (`StaticMeshRendererComponent.cs`, `SkinnedMeshRendererComponent.cs`), `CasaEngine/Framework/Application/CasaEngineGame.cs`, `CasaEngine/Framework/Scene/Entities/Components/LightComponent.cs`, `CasaEngine/Content/Shaders/`
@@ -155,7 +155,9 @@ The sky is drawn by `SkyPass` inside the static mesh flush, and `StaticMeshRende
 
 **Lights.** `WorldLightCollector.Collect` clears the view's `LightingContext` (`BeginCollection(cameraPosition, effective ambient)`) and visits every entity that is active in the world and visible in the hierarchy: its root component, its component list and its children recursively, calling `IRenderLightSource.AppendLights`. `LightComponent` is the implementation found. `LightingContext` keeps the first 8 directional lights and, for point and spot lights, the 8 best by score (intensity times colour weight divided by `1 + (distance / range)^2`). `RenderFrameFactory.From` puts the context in the `RenderFrame`; the renderers put it in the `RenderContext`; `ForwardLightBinder` binds it (S12).
 
-**Shadows.** `ShadowSettings` of the view (the environment override, else the world) → `RenderFrame.Shadows` → copied into `ForwardShadowResources.Settings` at each static flush → `ShadowPass`: `Clear`, return if disabled, find the first directional light with `CastShadows`, ensure the atlas, `CreateDirectionalShadowLight` (matrix, bias, linear depth), `AddVisibleLight`, bind the atlas, clear it to white, draw the casters (`EffectiveCastShadows`, queue below transparent) with `ShadowDepth.fx` → the atlas and the light matrix reach the lit shaders through `ForwardLightBinder`.
+**Shadows.** `ShadowSettings` of the view (the environment override, else the world) → `RenderFrame.Shadows` → copied into `ForwardShadowResources.Settings` at each static flush → `ShadowPass`: `Clear`, return if disabled, `TryCreateShadowLight` (first directional light with `CastShadows`, then `CreateDirectionalShadowLight`: matrix, bias, linear depth), ensure the atlas, `AddVisibleLight`, bind the atlas, clear it to white, draw the casters (`EffectiveCastShadows`, queue below transparent) with `ShadowDepth.fx`, first the items of the view and then the off-screen casters (`RenderContext.ShadowCasterItems`) → the atlas and the light matrix reach the lit shaders through `ForwardLightBinder`.
+
+**Off-screen casters.** After the frustum query, `World.Draw` asks `ShadowPass.TryCreateShadowLight` for the light of the view; if there is one, it queries the index with the volume of the map (widened with `DepthWarp.GetCullingBounds` when the depth warp is active) and calls `Entity.SubmitShadowCasters` on the entities the first query did not return. That walk visits the components `Draw` visits; only the mesh components submit, into lists of their own (`StaticMeshRendererComponent` as `ShadowCasterItems`, `SkinnedMeshRendererComponent` as shadow-only casters), which no colour, depth or transparent pass reads. The lists take no submission number and are emptied at the end of the view, or by `ClearSubmissions` when a flush throws. When the skinned renderer flushes before the static one, its casters stay in its own list and the `ViewTransparentQueue` only keeps the renderer as their source, until the static flush has drawn them ([ADR-0429](../decisions/0429-shadow-casters-are-queried-with-the-light-volume-and-kept-out-of-the-colour-passes.md)). The walk is internal: a game component cannot override it.
 
 **Colour.** `ColorPipelineSettings` → `EnvironmentResolver` → `ResolvedEnvironmentSettings` (mode, tonemapper, exposure, bloom, anti-aliasing, SSAO, image colour) → `ColorPipelinePlanner.Plan` → `RenderHdrView`. The planner returns "no HDR target" for `Legacy`, for an empty view rectangle and for a view that keeps its colour buffer (`ClearColorBuffer` false). Otherwise the destination is `RetainedTarget` or `SceneRt` when the capture plan uses the shared scene target, else `InitialTarget` for a back-buffer surface and `ViewSurface` for the others. The HDR target is used only if the tonemap shader is loaded (`HasTonemapShader`, logged once when missing).
 
@@ -222,7 +224,7 @@ Both settings types normalise on assignment (a negative or non-finite value is r
 - Programming errors: `SetTonemapEffect` and the other `Set...Effect` methods throw `ArgumentNullException` on a null effect. `BindHdrDestination` throws `InvalidOperationException` for a destination with no case.
 - Exceptions of the frame are caught and logged by `CasaEngineGame.Draw` (see [cameras-and-views.md](cameras-and-views.md)).
 - Statistics: `RenderStats.ClearCpuMilliseconds` is set and then zeroed by `RenderStats.Reset` a few lines later, and `TotalCpuMilliseconds` is added to and then overwritten, so the clear time is always 0 in the statistics of a view. See [the review](../audits/retrodoc-review-render-pipeline.md), D7.
-- Skinned shadow casters are written into the atlas at two places per view when a static renderer exists: the callback after the static shadow pass (`SkinnedMeshRendererComponent.LoadContent` registers it) and the start of the skinned `Flush` (`DrawShadowCasters`). The atlas is not cleared between the two, so the casters are drawn twice. See [the models review](../audits/retrodoc-review-models.md), D13.
+- Skinned shadow casters are written into the atlas at two places per view when a static renderer exists: the callback after the static shadow pass (`SkinnedMeshRendererComponent.LoadContent` registers it) and the start of the skinned `Flush` (`DrawShadowCasters`). The atlas is not cleared between the two, so the casters are drawn twice. The second draw happens only when the view also has a visible skinned mesh (`FlushForeground` returns first otherwise); the off-screen casters are then drawn twice too. See [the models review](../audits/retrodoc-review-models.md), D13.
 
 ## Extension points
 
@@ -249,7 +251,6 @@ Followed (AGENTS.md section 9.3, 9.4):
 Broken or unchecked ([the review](../audits/retrodoc-review-render-pipeline.md)):
 
 - `RenderPipeline.Render` builds the distinct worlds with `Select`/`Distinct` and the view order with `Where`/`Concat` and lambdas at every call (D1).
-- `ShadowPass.Execute` iterates the item list with `foreach` on an `IReadOnlyList<RenderItem>`; the other passes use `for` (D3).
 - `EnsureSceneRt` recreates a target per frame when two views of different sizes use it (D2).
 - `GraphicsStateGuard` reads the render targets at each capture; `RenderPipeline.Render` takes one per view and `ShadowPass.Execute` one per execution (see the S03 review, D14).
 - `ViewTransparentQueue.Add` can throw in the draw path (D5); the shadow atlas creation is retried each frame after a failure (D4).
@@ -277,7 +278,6 @@ Broken or unchecked ([the review](../audits/retrodoc-review-render-pipeline.md))
   - X7: the light direction and up vector are built twice in `ShadowPass`.
   - Candidate C1: `ShadowSettings` and `ColorPipelineSettings` read and normalise their values on the same template.
 - Two statements of the code that the comments contradict: `RenderPassType.OpaquePass` is documented as front-to-back while `SortKeyGenerator` does not encode depth for opaque items (D11); a comment in `StaticMeshRendererComponent.Flush` says instanced items are "removed from the regular draw list" while `OpaquePass` skips them (D8). The comments "Fully implemented in Phase 5" (`LightingContext`) and "Null until Phase 5" (`RenderContext.Lighting`) are stale phase markers: the code is complete and `StaticMeshRendererComponent.Flush` replaces a null lighting by `DefaultLighting`.
-- The shadow pass draws only the items submitted for the view, which come from the frustum query of `World.Draw`: a caster outside the camera frustum is not in the list. Read in the code, not run. See [the review](../audits/retrodoc-review-render-pipeline.md), D15.
 
 ## Related ADRs
 
@@ -294,5 +294,6 @@ Broken or unchecked ([the review](../audits/retrodoc-review-render-pipeline.md))
 - [ADR-0155](../decisions/0155-the-directional-shadow-can-be-projected-in-perspective-from-a-virtual-light.md): the perspective shadow map.
 - [ADR-0156](../decisions/0156-the-colour-pipeline-gains-brightness-contrast-and-colour-offset-settings.md): image colour settings.
 - [ADR-0262](../decisions/0262-the-lens-flare-is-occluded-by-an-occlusion-query.md): the scene depth query of the lens flare.
+- [ADR-0429](../decisions/0429-shadow-casters-are-queried-with-the-light-volume-and-kept-out-of-the-colour-passes.md): the shadow casters outside the camera frustum.
 
 The review of this system is [retrodoc-review-render-pipeline.md](../audits/retrodoc-review-render-pipeline.md).

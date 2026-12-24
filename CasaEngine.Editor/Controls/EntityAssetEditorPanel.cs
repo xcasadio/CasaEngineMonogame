@@ -35,6 +35,7 @@ public sealed class EntityAssetEditorPanel : IDisposable
     private EntityComponent _selectedComponent;
     private Entity _entity;
     private string _loadedRelativePath;
+    private Guid _loadedCatalogId;
     private string _historyContextId;
 
     internal EntityAssetEditorPanel(
@@ -106,6 +107,7 @@ public sealed class EntityAssetEditorPanel : IDisposable
 
         _entity = entity;
         _loadedRelativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
+        _loadedCatalogId = OpenAssetFile.CatalogIdOf(_loadedRelativePath);
         SetSelection(entity, null);
         RebuildPreviewWorld();
 
@@ -150,6 +152,11 @@ public sealed class EntityAssetEditorPanel : IDisposable
         if (!IsDirty)
         {
             return true;
+        }
+
+        if (!OpenAssetFile.TryFollow(_loadedCatalogId, ref _loadedRelativePath, out errorMessage))
+        {
+            return false;
         }
 
         try

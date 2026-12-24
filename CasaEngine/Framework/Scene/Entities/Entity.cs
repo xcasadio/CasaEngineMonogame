@@ -1452,6 +1452,33 @@ public class Entity : ObjectBase
         GameplayProxy?.Draw();
     }
 
+    /// <summary>
+    /// Submits the shadow casters of the entity and of its children, under the rules of <see cref="Draw(float, bool)"/>, and
+    /// nothing else: no colour submission, no <see cref="GameplayProxy"/>.
+    /// </summary>
+    internal void SubmitShadowCasters(bool drawHidden)
+    {
+        if (!IsActiveInWorld || (!drawHidden && !IsDrawnVisibleInHierarchy))
+        {
+            return;
+        }
+
+        RootComponent?.SubmitShadowCasters();
+
+        for (int i = 0; i < _components.Count; i++)
+        {
+            if (_components[i] is PrimitiveComponent sceneComponent)
+            {
+                sceneComponent.SubmitShadowCasters();
+            }
+        }
+
+        for (int i = 0; i < _children.Count; i++)
+        {
+            _children[i].SubmitShadowCasters(drawHidden);
+        }
+    }
+
     public void OnScreenResized(int width, int height)
     {
         RootComponent?.OnScreenResized(width, height);
