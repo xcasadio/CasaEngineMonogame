@@ -8657,6 +8657,10 @@ public partial class GameEditor : Game, IObservableUpdate
 
         using (EditorPerformanceProbe.BeginPhase("MGUI.Desktop.Update"))
         {
+            LeaveNavigationToGame(
+                _desktop,
+                _playModeService?.IsPlaySessionActive == true,
+                _worldViewportPanel?.MainView is { } mainView && _editorRuntime?.InputComponent.InputRouter?.KeyboardFocusViewId == mainView.Id);
             _desktop.Update();
             editorShellCapturesKeyboard = IsEditorShellCapturingKeyboard();
             editorShellBlocksViewportPointer = IsEditorShellBlockingViewportPointer(_desktop);
@@ -8844,6 +8848,19 @@ public partial class GameEditor : Game, IObservableUpdate
 
     private bool IsEditorShellCapturingKeyboard()
         => _desktop?.ShouldCaptureGameplayInput() == true;
+
+    /// <summary>
+    /// While the view that shows the game has the keyboard, Tab, the arrows, Enter and the pad buttons belong to the game: they must
+    /// neither move the focus of the editor, whose text boxes take the keyboard, nor press its focused button, which may be Play.
+    /// </summary>
+    internal static void LeaveNavigationToGame(MGDesktop desktop, bool isPlaying, bool isGameViewFocused)
+    {
+        bool isSuspended = isPlaying && isGameViewFocused && !desktop.ShouldCaptureGameplayInput();
+        if (desktop.IsNavigationInputSuspended != isSuspended)
+        {
+            desktop.IsNavigationInputSuspended = isSuspended;
+        }
+    }
 
     private static bool IsEditorShellBlockingViewportPointer(MGDesktop? desktop)
         => desktop?.ActiveContextMenu != null

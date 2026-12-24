@@ -282,6 +282,41 @@ public sealed class InspectorHistoryShortcutTests : IDisposable
         }
     }
 
+    [Fact]
+    public void WhileTheGameHasTheKeyboard_ItsKeysDoNotNavigateInTheEditor()
+    {
+        int presses = 0;
+        var button = new MGButton(_window, _ => presses++) { MinWidth = 100, MinHeight = 20 };
+        var search = new MGTextBox(_window) { MinWidth = 100 };
+        var panel = new MGStackPanel(_window, Orientation.Vertical);
+        panel.TryAddChild(button);
+        panel.TryAddChild(search);
+        _window.SetContent(panel);
+        Focus(button);
+        presses = 0;
+
+        GameEditor.LeaveNavigationToGame(_desktop, isPlaying: true, isGameViewFocused: true);
+        Press(Keys.Tab);
+        Assert.Same(button, _desktop.FocusedKeyboardHandler);
+        Press(Keys.Enter);
+        Assert.Equal(0, presses);
+
+        // The author clicked in a panel, or the session is over.
+        GameEditor.LeaveNavigationToGame(_desktop, isPlaying: true, isGameViewFocused: false);
+        Press(Keys.Enter);
+        Assert.Equal(1, presses);
+        GameEditor.LeaveNavigationToGame(_desktop, isPlaying: true, isGameViewFocused: true);
+        GameEditor.LeaveNavigationToGame(_desktop, isPlaying: false, isGameViewFocused: true);
+        Press(Keys.Tab);
+        Assert.Same(search, _desktop.FocusedKeyboardHandler);
+
+        // A menu of the editor open over the game keeps its keys.
+        var menu = MGContextMenu.CreateSimpleMenu(_window, "Actions", null, new MGSimpleContextMenuItem("open", "Open"));
+        Assert.True(_desktop.TryOpenContextMenu(menu, Point.Zero));
+        GameEditor.LeaveNavigationToGame(_desktop, isPlaying: true, isGameViewFocused: true);
+        Assert.False(_desktop.IsNavigationInputSuspended);
+    }
+
     private void PressEnter(string mode)
     {
         switch (mode)
