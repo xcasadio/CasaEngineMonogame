@@ -108,6 +108,7 @@ internal sealed class HeadlessGameRig
         SetComponent(new CellularLayerComponent(Game));
         SetComponent(new EffectQuadComponent(Game));
         SetComponent(new ScreenFeedbackComponent(Game));
+        SetComponent(new ScreenTransitionComponent(Game));
     }
 
     private void SetComponent(GameComponent component)
