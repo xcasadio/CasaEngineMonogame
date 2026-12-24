@@ -435,6 +435,11 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         }
     }
 
+    // Draw does not draw the children, so the shadow walk does not visit them either.
+    internal override void SubmitShadowCasters()
+    {
+    }
+
     public override void Draw(float elapsedTime)
     {
         if (CurrentAnimation != null)

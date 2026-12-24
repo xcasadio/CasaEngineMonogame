@@ -35,7 +35,7 @@ This page is the entry point. How layers are ordered against entities (`depth.*`
 - Static tiles, animated tiles (frame durations in milliseconds, advanced by the elapsed time) and auto tiles.
 - Horizontal and vertical flips per cell (not applied to auto tiles, D20).
 - Layer roles and passes from `depth.*` custom properties, so that layers sit behind or in front of entities; dynamically sorted layers; a sorted overlay of single tiles. Details in [tilemaps-gestion-profondeur.md](tilemaps-gestion-profondeur.md).
-- Tile collisions: `Blocked` solids and `NoContactResponse` sensors, from a per-tile volume or from the whole cell, with adjacent cells merged.
+- Tile collisions: `Blocked` solids and `NoContactResponse` sensors, from a per-tile volume or from the whole cell, with adjacent cells merged, except breakable cells, which have one body each.
 - Breakable tiles: a script reads the tile data of the touched cell and removes it.
 - Changing a map at run time: `SetTile`, `SetTileReference`, `SetTileFlags`, `RemoveTile`; chunks, auto tiles and collisions follow.
 - A rotated or scaled map: an axis-aligned fast path, and a path through the full world matrix when the map has a rotation.
@@ -182,7 +182,7 @@ The surface is the size of the map in pixels times `Zoom` (at most `MaximumSurfa
 
 ## Verified examples
 
-- `TileMapDemo` (title "Tile map demo") was run from a temporary copy of its output folder with the copy as current directory, with `CASAENGINE_START_DEMO="Tile map demo"` and a capture after 4 s. It showed the demo's copy of the map `map_1_1.tileMap` (`CasaEngine.Demos/Content/Maps/`, loaded by `TileMapDemo`; it is not the RPGDemo copy in `Projects/RPGDemo/Maps/`) with the animated character and the demo's HUD window. Rectangular outlines are drawn over part of the map: the physics debug draw, which `DemosGame` turns on in every demo (`DisplayPhysics = true`), outlines the merged collision boxes of the tiles.
+- `TileMapDemo` (title "Tile map demo") was run from a temporary copy of its output folder with the copy as current directory, with `CASAENGINE_START_DEMO="Tile map demo"` and a capture after 4 s. It showed the demo's copy of the map `map_1_1.tileMap` (`CasaEngine.Demos/Content/Maps/`, loaded by `TileMapDemo`; it is not the RPGDemo copy in `Projects/RPGDemo/Maps/`) with the animated character and the demo's HUD window. Rectangular outlines are drawn over part of the map: the physics debug draw, which `DemosGame` turns on in every demo (`DisplayPhysics = true`), outlines the merged collision boxes of the tiles (the capture predates the per-cell bodies of breakable tiles).
 - `CasaEngine.Tests/TileMap/` and the Tiled import tests (155 tests, all passed) exercise the data classes, chunks, collision lifecycle and merging, breakable tiles, depth offsets, dynamic sort, sorted overlay, culling and the surface invalidation. They ran; the samples above that were not run are marked "not compiled".
 - The two snippets from `ScriptPlayerWeapon.cs` and `TileMapSurfaceScreenDemo.cs` were read, not run: `TileMapSurfaceScreenDemo` and `TileMap3dDemo` were not launched for this page.
 
@@ -207,7 +207,8 @@ The editor opens a `.tileMap` asset in a document and reads it only: its inspect
 
 Defects of [the review](../audits/retrodoc-review-tilemaps.md) that touch the behaviour above. Nothing is corrected by this page.
 
-- **D1** (blocking): a collision rectangle made of several merged cells has one `TileCollisionManager` created for its top-left cell (`CreateCollisionObject(int, Rectangle, TileCollisionType)`). `RemoveTile` removes that cell and `GetTileData` reads that cell, whichever cell was touched. Merging does not compare tile ids or `IsBreakable`.
+- **Breakable cells cost one body each.** A cell with `is_breakable` and a collision has its own body, and its `TileCollisionManager` reads and removes that cell; a hit that touches several cells can remove several of them, one per physics step: removing a cell rebuilds the collision chunk and ends the other contacts, so a hit that lasts a single step removes one. A map with many breakable cells therefore has as many static bodies (RPGDemo has 58 in `map_1_1.tileMap`).
+- **D1, merged walls**: a rectangle made of several merged cells (none of them breakable) has one `TileCollisionManager`, created for its top-left cell. `GetTileData` reads that cell and `RemoveTile` removes it, whichever cell was touched.
 - **D2** (blocking): `TileCollisionManager.GetTileData` looks the tile id up in the first tileset only (`TileMapComponent.TileSetData`). On a cell whose tile source is 1 or more it answers the data of another tile, or `null`.
 - **D3** (blocking): an auto tile in a layer that uses dynamic sort (`depth.sortMode` or `depth.ySort`) makes `DrawDynamicSortedLayerTiles` call `AutoTile.GetCurrentSourceRectangle`, which throws `NotSupportedException`, at every draw. The sorted overlay refuses auto tiles when the tile is added; dynamic sort layers do not.
 - **D4**: the Tiled importer writes `z_offset = layer index * 0.1`, so the eleventh layer has 1.0, the step between two render passes (`RenderPassDepthOffset`). [ADR-0241](../decisions/0241-backfill-tilemap-depth-settings.md) (status Proposed) expects content `zOffset` below 1.
