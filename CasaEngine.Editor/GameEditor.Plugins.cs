@@ -147,21 +147,49 @@ public partial class GameEditor
         _editorSelection.Clear();
         _editorContext.ClearSelection();
         var gameManager = _editorRuntime.GameManager;
-        try
-        {
-            gameManager.CurrentWorld?.Clear();
-        }
-        catch (Exception exception)
-        {
-            // From the code of an entity that leaves: the world is replaced all the same.
-            Logs.WriteError($"The world could not be closed cleanly: {exception}");
-        }
+        ClearWorld(gameManager.CurrentWorld);
 
         var empty = new World { Name = "Empty" };
         gameManager.SetWorldToLoad((string)null);
         gameManager.SetWorldToLoad(empty);
         gameManager.UpdateWorld(new GameTime());
         return empty;
+    }
+
+    private static void ClearWorld(World world)
+    {
+        try
+        {
+            world?.Clear();
+        }
+        catch (Exception exception)
+        {
+            // From the code of an entity that leaves: the world is replaced all the same.
+            Logs.WriteError($"The world could not be closed cleanly: {exception}");
+        }
+    }
+
+    /// <summary>Shows a loaded world again after another one failed to replace it: its history and its selection are still good.</summary>
+    /// <returns>The same world.</returns>
+    private World ShowWorldAgain(World world)
+    {
+        var gameManager = _editorRuntime.GameManager;
+        if (!ReferenceEquals(gameManager.CurrentWorld, world))
+        {
+            ClearWorld(gameManager.CurrentWorld);
+        }
+
+        gameManager.RestoreWorld(world);
+        return world;
+    }
+
+    /// <summary>Drops the undo entries and the selection, which hold entities of a world that is replaced, then clears that world.</summary>
+    private void CloseReplacedWorld(World world)
+    {
+        _editorHistory.Clear(new EditorHistoryContext(EditorHistoryContextKind.World, EditorPanelIds.WorldViewport));
+        _editorSelection.Clear();
+        _editorContext.ClearSelection();
+        ClearWorld(world);
     }
 
     /// <summary>The editor exits, once its worlds are closed: the plugins are stopped, and their code goes with the process.</summary>

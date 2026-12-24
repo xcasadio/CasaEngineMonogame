@@ -1470,13 +1470,18 @@ public partial class GameEditor : Game, IObservableUpdate
             return ready;
         }
 
+        var shownWorld = _editorRuntime?.GameManager.CurrentWorld;
         if (!EditorScriptReloadCoordinator.IsRebuildConfigured
-            && _reloadedWorld.TryRetry(_editorRuntime?.GameManager.CurrentWorld, OpenWorldNow, ShowEmptyWorld, out string retryError))
+            && _reloadedWorld.TryRetry(shownWorld, OpenWorldNow, () => ShowWorldAgain(shownWorld), out string retryError))
         {
             // Nothing to build: the file of the world may have been repaired.
             if (retryError != null)
             {
                 ShowReloadedWorldError(retryError);
+            }
+            else
+            {
+                CloseReplacedWorld(shownWorld);
             }
 
             return retryError == null;
@@ -1517,7 +1522,12 @@ public partial class GameEditor : Game, IObservableUpdate
 
         // The empty world shown for one that did not open has nothing to keep.
         _reloadedWorld.Capture(gameManager.CurrentWorld);
-        if (!IsWorldWaiting)
+        if (IsWorldWaiting)
+        {
+            // It stays the one that stands for the waiting world, but may hold objects of the old code.
+            CloseReplacedWorld(gameManager.CurrentWorld);
+        }
+        else
         {
             PrepareWorldsForScriptReload(gameManager, () => _editorHistory.Clear(
                 new EditorHistoryContext(EditorHistoryContextKind.World, EditorPanelIds.WorldViewport)));
