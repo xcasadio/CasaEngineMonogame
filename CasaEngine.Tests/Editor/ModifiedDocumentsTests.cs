@@ -99,7 +99,8 @@ public class ModifiedDocumentsTests
         Assert.Throws<ArgumentNullException>(() => new EditorSavableDocument("p", "k", null, () => false, () => true));
         Assert.Throws<ArgumentNullException>(() => new EditorSavableDocument("p", "k", "t", null, () => true));
         Assert.Throws<ArgumentNullException>(() => new EditorSavableDocument("p", "k", "t", () => false, null));
-    }
+    }
+
     [Fact]
     public void DescribeProjectSave_WithNothingLeftModified_SaysTheProjectIsSaved()
     {
