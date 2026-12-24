@@ -58,7 +58,7 @@ Body creation rules (`PhysicsBaseComponent.CreatePhysicsObject`, `BuildFixtureGr
 - a `Dynamic` component accepts a single profile only (`InvalidOperationException` otherwise);
 - by `PhysicsType`: `Static` creates a static body, `Kinetic` a ghost, `Dynamic` a rigid body; a single fixture with an identity pose is created without a compound.
 
-The only `Dynamic` body writes the transform of the parent back (`PhysicsBaseComponent.Update`); `Static` and `Kinetic` are driven by gameplay (`Kinetic` reads the scene transform again, `SyncTransformFromScene`). The review notes that this write-back puts the body's world pose into the parent's local transform ([D34](../audits/retrodoc-review-sprites.md) of the sprite review).
+The only `Dynamic` body writes the transform of the parent back (`PhysicsBaseComponent.Update`); `Static` and `Kinetic` are driven by gameplay (`Kinetic` reads the scene transform again, `SyncTransformFromScene`). The write-back places the parent so that the component takes the pose of the body, whatever the parents of the entity ([ADR-0431](../decisions/0431-dynamic-body-driven-in-world-coordinates.md)).
 
 ### Channels, responses, named profiles
 

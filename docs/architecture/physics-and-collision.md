@@ -134,7 +134,7 @@ Transform synchronization, summarised (the rule the review of AGENTS.md section 
 |---|---|---|
 | `Static` | gameplay, through `SyncTransformFromScene` | on demand; with `UseExternalViewManagement` also on local position or orientation events |
 | `Kinetic` | the scene to the ghost | each `Update` |
-| `Dynamic` | the simulation to the **parent's local transform** | each `Update`, only with a parent (D34 of [the sprite review](../audits/retrodoc-review-sprites.md): the body's world pose is written to the parent's local pose; with no parent nothing moves; the component's own local pose is ignored; the code carries `TODO bug`) |
+| `Dynamic` | the simulation to the **parent component**, in world coordinates | each `Update`, only with a parent: the parent is turned then moved so that the component, with its local offset, takes the pose of the body ([ADR-0431](../decisions/0431-dynamic-body-driven-in-world-coordinates.md)); the scales are not written |
 | `Kinetic` with a velocity | `AdvanceKinematic(elapsedTime)`, called by a caller (`SteeringPhysicsBridgeComponent`) | adds `velocity * elapsedTime` to the parent's local position, in the parent's local frame |
 
 Writing a body's pose (`BepuBodyBackend.WorldTransform` setter) stores the pose, wakes a dynamic body and, for a static, changes the pose but not the broadphase bounds: `RefreshBodyAabb` does that, and the component calls it after `ApplyPhysicsWorldTransform`.

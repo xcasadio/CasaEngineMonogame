@@ -33,11 +33,12 @@ L'ordre est imposé : 1.1, 1.2, 1.3, puis 2.1.
 
 ## 2. Corps dynamique d'une entité enfant
 
-- [ ] ⏳ 2.1 S15-D34 : piloter le corps en coordonnées monde (décision 5). Commit : `fix(physics): drive a dynamic body of a child entity in world space`.
+- [x] ✅ 2.1 S15-D34 : piloter le corps en coordonnées monde (décision 5). Commit : `fix(physics): drive a dynamic body of a child entity in world space`.
   - Fichiers : `PhysicsBaseComponent.cs`.
   - Tests, nouveau `CasaEngine.Tests/Physics/ChildEntityDynamicBodyTests.cs` : entité enfant sous un parent déplacé puis tourné, après plusieurs pas `WorldMatrixNoScale` du composant est la pose du corps ; le parent ne bouge pas ; parent déplacé en cours de simulation, l'enfant reste où la simulation le met ; sous un parent mis à l'échelle, l'aller-retour rend la même pose et un corps au repos ne dérive pas ; entité de premier niveau sans décalage, mêmes valeurs qu'avant ; corps décalé d'une entité de premier niveau et d'une entité enfant, la racine ne saute pas et le décalage reste constant ; composant physique d'échelle 12, comme dans RPGDemo ; aucune allocation dans `Update`. Verts sans changement : `EntityShiftPhysicsTests`, `CollisionComponentLifecycleTests`, `PhysicsComponentReentryTests`, `BepuDynamicsTests`.
   - ADR « A dynamic body of a child entity is driven in world coordinates » (`Proposed`), index. Il cite la place et la taille des corps de la décision 3.
   - Docs : `docs/engine/physics-and-collision.md:258`, `docs/architecture/physics-and-collision.md:137`, `docs/engine/collision-2d-3d-architecture.md:61`.
+  - Fait le 2026-12-24. Rouge avant le correctif : 10 des 12 cas (entité enfant en mouvement et au repos, parent déplacé, corps décalé, échelle 12) ; les deux verts d'avance sont l'entité de premier niveau sans décalage et l'absence d'allocation. Vert après. ADR-0431.
 
 ## 3. Vérifications avant la fusion
 
