@@ -11,6 +11,11 @@ L'éditeur SHALL remplacer le binding d'une propriété quand une valeur lui est
 - **WHEN** l'utilisateur efface une propriété qui porte `{Binding A}`
 - **THEN** elle n'est plus écrite, et Annuler rend `{Binding A}`
 
+#### Scenario: Valeur écrite sur un élément de propriété
+
+- **WHEN** une valeur est affectée à `Content`, écrit `<Button.Content>…</Button.Content>`, puis annulée
+- **THEN** le contenu est de nouveau un élément, et non un attribut
+
 ### Requirement: Historique vidé au rechargement d'un écran
 
 L'éditeur SHALL vider l'historique d'annulation d'un écran quand son document est relu depuis ses fichiers.

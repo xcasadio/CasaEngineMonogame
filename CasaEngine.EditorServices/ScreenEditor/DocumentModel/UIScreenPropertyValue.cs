@@ -68,10 +68,12 @@ public sealed class UIScreenPropertyValue
         SerializedValue = Binding != null ? null : serializedValue;
     }
 
-    /// <summary>Puts back a literal value and a binding read from this property earlier, as they were: an undo does not
-    /// parse the value again, which would rewrite the text of a binding.</summary>
-    internal void Restore(string? serializedValue, UIScreenBindingValue? binding)
+    /// <summary>Puts back a literal value, a binding and a value type read from this property earlier, as they were: an
+    /// undo does not parse the value again, which would rewrite the text of a binding.</summary>
+    internal void Restore(string? serializedValue, UIScreenBindingValue? binding, string valueType)
     {
+        // A property element ("xaml") written over by a value must be an element again, not an attribute.
+        ValueType = valueType;
         SerializedValue = serializedValue;
         Binding = binding;
     }

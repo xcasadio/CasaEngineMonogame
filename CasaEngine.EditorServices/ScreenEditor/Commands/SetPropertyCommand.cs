@@ -12,6 +12,7 @@ public sealed class SetPropertyCommand : IUIScreenCommand
     private readonly string? _newValue;
     private readonly string? _previousValue;
     private readonly UIScreenBindingValue? _previousBinding;
+    private readonly string _previousValueType = "string";
 
     public string Description { get; }
 
@@ -26,11 +27,13 @@ public sealed class SetPropertyCommand : IUIScreenCommand
         {
             _previousValue = existing.SerializedValue;
             _previousBinding = existing.Binding;
+            _previousValueType = existing.ValueType;
         }
 
         Description = $"Set {propertyName} = {newValue ?? "(none)"}";
     }
 
     public void Execute()   => _node.SetProperty(_propertyName, _newValue);
-    public void Undo()      => _node.SetProperty(_propertyName, null).Restore(_previousValue, _previousBinding);
+    public void Undo()
+        => _node.SetProperty(_propertyName, null).Restore(_previousValue, _previousBinding, _previousValueType);
 }

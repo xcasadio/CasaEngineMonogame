@@ -35,6 +35,9 @@ Ajoutées après la relecture du 2026-12-24 (acceptée avec réserves, aucun blo
 - [x] ✅ 6. Mixeur audio. Commit : `fix(editor): save an open audio mixer to its current path`.
   - Fichiers : `AudioMixerDocument.cs` (`MoveTo`, ajout public), `AudioMixerPanel.cs`, `AudioMixerPanelTests.cs` ; spec `editor-documents`, `content-browser.md`.
   - Échec avant correctif (2026-12-24), suivi neutralisé dans le panneau : 3 tests sur 3 rouges (l'autre fichier écrasé, l'asset supprimé réécrit). Après : 1658/1658 sur `Editor.AudioMixer*` et `Audio`.
+- [x] ✅ 7. Annulation sur un élément de propriété. Commit : `fix(screen-editor): restore a property element on undo`.
+  - Fichiers : `UIScreenPropertyValue.cs` (`Restore` rend aussi `ValueType`), `SetPropertyCommand.cs`, `ApplyConstraintCommand.cs`, `UIScreenBindingPropertyTests.cs`.
+  - Échec avant correctif (2026-12-24) : 2 cas sur 2 rouges. Après : 163/163 sur `ScreenEditor.`. Sans enregistrement intermédiaire le fichier est identique octet pour octet ; avec, l'élément est recréé (mise en forme non garantie).
 
 ## Points ouverts
 

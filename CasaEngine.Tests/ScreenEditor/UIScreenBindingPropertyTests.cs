@@ -94,6 +94,39 @@ public class UIScreenBindingPropertyTests
         Assert.Equal(bound, Save(document));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Undo_OfAValueOverAPropertyElement_GivesTheElementBack(bool savedInBetween)
+    {
+        const string xaml =
+            "<Window xmlns=\"clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core\">\r\n" +
+            "  <Button Name=\"go\">\r\n" +
+            "    <Button.Content>\r\n" +
+            "      <TextBlock Text=\"Go\" />\r\n" +
+            "    </Button.Content>\r\n" +
+            "  </Button>\r\n" +
+            "</Window>\r\n";
+        var (document, button) = Open(xaml);
+        var command = new SetPropertyCommand(button, "Content", "x");
+        command.Execute();
+        if (savedInBetween)
+        {
+            Assert.Contains("Content=\"x\"", Save(document));
+        }
+
+        command.Undo();
+        string saved = Save(document);
+
+        Assert.DoesNotContain("Content=", saved);
+        Assert.Contains("<Button.Content>", saved);
+        Assert.Contains("<TextBlock Text=\"Go\"", saved);
+        if (!savedInBetween)
+        {
+            Assert.Equal(xaml, saved);
+        }
+    }
+
     [Fact]
     public void ADataBindingMarkup_StaysText()
     {
