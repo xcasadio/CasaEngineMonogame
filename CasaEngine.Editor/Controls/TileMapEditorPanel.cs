@@ -687,7 +687,7 @@ internal sealed class TileMapEditorPanel : IDisposable
                         continue;
                     }
 
-                    var collisionRectangle = GetCollisionRectangle(tileData, x, y, tileWidth, tileHeight);
+                    var collisionRectangle = GetCollisionRectangle(tileData, layer.GetTileFlags(tileIndex), x, y, tileWidth, tileHeight);
                     var color = tileData.CollisionType == TileCollisionType.NoContactResponse
                         ? new Color(255, 210, 86, 210)
                         : new Color(255, 72, 72, 220);
@@ -698,13 +698,29 @@ internal sealed class TileMapEditorPanel : IDisposable
         }
     }
 
-    private Rectangle GetCollisionRectangle(TileData tileData, int tileX, int tileY, int tileWidth, int tileHeight)
+    // Where the game puts the body: a flipped tile mirrors its volume inside its cell, an auto tile ignores the flags.
+    internal static Rectangle GetCollisionRectangle(TileData tileData, TileCellFlags flags, int tileX, int tileY, int tileWidth, int tileHeight)
     {
         if (tileData.CollisionShape?.Shape is ShapeRectangle rectangle && rectangle.Width > 0f && rectangle.Height > 0f)
         {
+            var left = tileData.CollisionShape.LocalPosition.X;
+            var top = tileData.CollisionShape.LocalPosition.Y;
+            if (tileData is not AutoTileData)
+            {
+                if ((flags & TileCellFlags.FlipHorizontal) != 0)
+                {
+                    left = tileWidth - left - rectangle.Width;
+                }
+
+                if ((flags & TileCellFlags.FlipVertical) != 0)
+                {
+                    top = tileHeight - top - rectangle.Height;
+                }
+            }
+
             return new Rectangle(
-                tileX * tileWidth + (int)MathF.Round(tileData.CollisionShape.LocalPosition.X),
-                tileY * tileHeight + (int)MathF.Round(tileData.CollisionShape.LocalPosition.Y),
+                tileX * tileWidth + (int)MathF.Round(left),
+                tileY * tileHeight + (int)MathF.Round(top),
                 (int)MathF.Round(rectangle.Width),
                 (int)MathF.Round(rectangle.Height));
         }

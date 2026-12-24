@@ -24,18 +24,32 @@ namespace CasaEngine.Editor.Runtime;
 
 internal sealed class EditorViewportGizmoController : IDisposable
 {
+    // The local pose of a scene component, the world values of anything else.
     private readonly record struct TransformSnapshot(ITransformableObject Transformable, Vector3 Position, Quaternion Orientation, Vector3 Scale);
     private static readonly EditorHistoryContext DefaultHistoryContext = new(EditorHistoryContextKind.World, EditorPanelIds.WorldViewport);
 
-    private sealed class ManipulationSession
+    // Open in the history from the press to the release (ADR-0441): whatever the history cancels, it gives the poses back.
+    private sealed class ManipulationSession : IEditorPointerGesture
     {
-        public ManipulationSession(string description, List<TransformSnapshot> initialSnapshots)
+        private readonly EditorViewportGizmoController _controller;
+
+        public ManipulationSession(EditorViewportGizmoController controller, string description, List<TransformSnapshot> initialSnapshots)
         {
+            _controller = controller;
             Description = description;
             InitialSnapshots = initialSnapshots;
         }
 
         public string Description { get; }
+
+        public void Cancel() => _controller.RestoreManipulation(this);
+
+        public void Suspend() => _controller.SuspendManipulation(this);
+
+        public void Resume() => _controller.ResumeManipulation(this);
+
+        /// <summary>The poses of the drag while it is suspended.</summary>
+        public List<TransformSnapshot> SuspendedSnapshots { get; set; }
 
         public List<TransformSnapshot> InitialSnapshots { get; }
     }
@@ -433,10 +447,11 @@ internal sealed class EditorViewportGizmoController : IDisposable
         SynchronizeHandle();
         bool isHandleSelected = _isHandleInGizmo;
         ViewportEscapeStep escape = EditorViewportGizmoInput.ReadEscape(
-            keyboardState, _previousKeyboardState, isKeyboardFocused, _isDraggingHandle, isHandleSelected, AllowSelectionPicking);
-        if (escape == ViewportEscapeStep.CancelHandleGesture)
+            keyboardState, _previousKeyboardState, isKeyboardFocused, _isDraggingHandle || _activeManipulation != null, isHandleSelected,
+            AllowSelectionPicking);
+        if (escape == ViewportEscapeStep.CancelGesture)
         {
-            CancelHandleDrag();
+            CancelManipulation();
         }
         else if (escape == ViewportEscapeStep.DeselectHandle)
         {
@@ -504,6 +519,13 @@ internal sealed class EditorViewportGizmoController : IDisposable
 
         if (!receivesInput)
         {
+            // A pointer that leaves a 2D view with the button down may come back, and the drag goes on. A release out there
+            // is not committed, so the drag is given up then.
+            if (mouseState.LeftButton == ButtonState.Released)
+            {
+                CancelManipulation();
+            }
+
             _gizmo.Gizmo.RefreshPresentation();
             _previousKeyboardState = keyboardState;
             _previousMouseState = mouseState;
@@ -525,6 +547,8 @@ internal sealed class EditorViewportGizmoController : IDisposable
         if (leftJustPressed && !BeginHandleDragIfNeeded(ref mouseState))
         {
             BeginManipulationIfNeeded(new Vector2(mouseState.X, mouseState.Y));
+            // A press the history refused closed the gate.
+            mouseState = _leftButtonGate.Filter(mouseState, out _);
         }
 
         if (selection.Pick == ViewportSelectionPick.OnPress)
@@ -798,10 +822,19 @@ internal sealed class EditorViewportGizmoController : IDisposable
             return;
         }
 
-        _gizmo.Gizmo.StartDrag(pointer);
-        _activeManipulation = new ManipulationSession(
+        var session = new ManipulationSession(
+            this,
             BuildManipulationDescription(_gizmo.Gizmo.ActiveMode, _gizmo.CurrentSelection.Count),
             CaptureSelectionSnapshots(_gizmo.CurrentSelection));
+        if (!EditorHistoryService.Current.BeginInteractiveEdit(session))
+        {
+            // The history takes no entry, during a play session: nothing may move.
+            _leftButtonGate.Close();
+            return;
+        }
+
+        _gizmo.Gizmo.StartDrag(pointer);
+        _activeManipulation = session;
     }
 
     private void CommitManipulationIfNeeded()
@@ -811,6 +844,8 @@ internal sealed class EditorViewportGizmoController : IDisposable
             return;
         }
 
+        // Closed first: the command below must not cancel it.
+        EditorHistoryService.Current.EndInteractiveEdit(_activeManipulation);
         var initialSnapshots = _activeManipulation.InitialSnapshots;
         string description = _activeManipulation.Description;
         var finalSnapshots = CaptureSnapshots(initialSnapshots);
@@ -834,7 +869,24 @@ internal sealed class EditorViewportGizmoController : IDisposable
     private void CancelManipulation()
     {
         CancelHandleDrag();
+        if (_activeManipulation is { } session)
+        {
+            EditorHistoryService.Current.EndInteractiveEdit(session);
+            session.Cancel();
+        }
+    }
+
+    // Puts the poses of the press back. The button is ignored until its release: the pointer still moves.
+    private void RestoreManipulation(ManipulationSession session)
+    {
+        if (!ReferenceEquals(_activeManipulation, session))
+        {
+            return;
+        }
+
         _activeManipulation = null;
+        _leftButtonGate.Close();
+        ApplySnapshots(session.InitialSnapshots);
     }
 
     private bool IsOwnerOfSelectedHandle(ITransformableObject transformable)
@@ -976,11 +1028,37 @@ internal sealed class EditorViewportGizmoController : IDisposable
         SynchronizeHandle();
     }
 
+    private void SuspendManipulation(ManipulationSession session)
+    {
+        if (ReferenceEquals(_activeManipulation, session))
+        {
+            session.SuspendedSnapshots = CaptureSnapshots(session.InitialSnapshots);
+            ApplySnapshots(session.InitialSnapshots);
+        }
+    }
+
+    private void ResumeManipulation(ManipulationSession session)
+    {
+        if (ReferenceEquals(_activeManipulation, session))
+        {
+            ApplySnapshots(session.SuspendedSnapshots);
+        }
+    }
+
     private void ApplySnapshots(IReadOnlyList<TransformSnapshot> snapshots)
     {
         for (int index = 0; index < snapshots.Count; index++)
         {
             var snapshot = snapshots[index];
+            if (snapshot.Transformable is SceneComponent component)
+            {
+                // Local values do not read the parent, which may not be restored yet.
+                component.LocalPosition = snapshot.Position;
+                component.LocalOrientation = snapshot.Orientation;
+                component.LocalScale = snapshot.Scale;
+                continue;
+            }
+
             snapshot.Transformable.Position = snapshot.Position;
             snapshot.Transformable.Orientation = snapshot.Orientation;
             snapshot.Transformable.Scale = snapshot.Scale;
@@ -994,8 +1072,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
         var snapshots = new List<TransformSnapshot>(selection.Count);
         for (int index = 0; index < selection.Count; index++)
         {
-            var transformable = selection[index];
-            snapshots.Add(new TransformSnapshot(transformable, transformable.Position, transformable.Orientation, transformable.Scale));
+            snapshots.Add(CaptureSnapshot(selection[index]));
         }
 
         return snapshots;
@@ -1006,12 +1083,16 @@ internal sealed class EditorViewportGizmoController : IDisposable
         var result = new List<TransformSnapshot>(snapshots.Count);
         for (int index = 0; index < snapshots.Count; index++)
         {
-            var transformable = snapshots[index].Transformable;
-            result.Add(new TransformSnapshot(transformable, transformable.Position, transformable.Orientation, transformable.Scale));
+            result.Add(CaptureSnapshot(snapshots[index].Transformable));
         }
 
         return result;
     }
+
+    private static TransformSnapshot CaptureSnapshot(ITransformableObject transformable)
+        => transformable is SceneComponent component
+            ? new TransformSnapshot(transformable, component.LocalPosition, component.LocalOrientation, component.LocalScale)
+            : new TransformSnapshot(transformable, transformable.Position, transformable.Orientation, transformable.Scale);
 
     private static bool HasTransformDifference(IReadOnlyList<TransformSnapshot> initialSnapshots, IReadOnlyList<TransformSnapshot> finalSnapshots)
     {

@@ -20,15 +20,21 @@ namespace CasaEngine.Framework.Rendering;
 /// <see cref="SamplerState.PointClamp"/> on the material displaying <see cref="Texture"/> to keep the
 /// tiles crisp.
 ///
-/// Limitation: the internal orthographic frame is built from the map position and scale only, so the
-/// routed <see cref="TileMapComponent"/> must be axis-aligned (identity rotation). A rotated map would
-/// be framed incorrectly and render skewed or empty in the surface — rotate the 3d quad displaying the
-/// texture instead of the map itself.
+/// The frame is built from the translation and the diagonal of the world matrix when it has no rotation
+/// (mirrors and half turns are framed, the layers keeping their order), and from the box
+/// of the four corners of the map otherwise, the target taking the size of that box. A map seen edge on, such
+/// as one laid on the ground, is not framed and leaves the texture empty.
 /// </summary>
 public sealed class TileMapSurfaceComponent : IDisposable
 {
     /// <summary>Largest render target dimension the surface will allocate.</summary>
     public const int MaximumSurfaceSize = 4096;
+
+    // A box side under this fraction of the largest one is flat: the map is seen edge on.
+    private const float FlatBoxRatio = 1e-4f;
+
+    // Keeps the single precision noise of a turn from adding a pixel to the target.
+    private const float SizeRounding = 1e-3f;
 
     // The orthographic camera sits in front of the map plane; near/far keep the layer z offsets of a
     // map authored in pixels well inside the depth range.
@@ -199,7 +205,7 @@ public sealed class TileMapSurfaceComponent : IDisposable
         {
             _surface.Apply(_graphicsDevice);
             _graphicsDevice.Clear(ClearOptions.Target | ClearOptions.DepthBuffer | ClearOptions.Stencil, ClearColor, 1.0f, 0);
-            tileMap.DrawTileMap();
+            tileMap.DrawTileMap(isSurfacePass: true);
 
             // Flushing here both paints the dynamic tiles into the surface and empties the sprite
             // queues, so the main world pass never sees sprites queued with the orthographic frame.
@@ -277,6 +283,20 @@ public sealed class TileMapSurfaceComponent : IDisposable
             return false;
         }
 
+        // A turned map is framed on the box of its corners: the target takes the size of that box, in map pixels.
+        var world = tileMap.WorldMatrixWithScale;
+        if (TryGetTurnedMapBounds(tileMap, in world, mapPixelWidth, mapPixelHeight, out var min, out var max))
+        {
+            var right = world.Right;
+            var up = world.Up;
+            var rightScale = right.Length();
+            var upScale = up.Length();
+            var scaleAcross = ScaleSeenAlong(right.X, rightScale, up.X, upScale);
+            var scaleDown = ScaleSeenAlong(right.Y, rightScale, up.Y, upScale);
+            mapPixelWidth = Math.Max(1, (int)MathF.Ceiling((max.X - min.X) / scaleAcross - SizeRounding));
+            mapPixelHeight = Math.Max(1, (int)MathF.Ceiling((max.Y - min.Y) / scaleDown - SizeRounding));
+        }
+
         var zoomedWidth = (long)mapPixelWidth * Math.Max(1, zoom);
         var zoomedHeight = (long)mapPixelHeight * Math.Max(1, zoom);
 
@@ -291,6 +311,53 @@ public sealed class TileMapSurfaceComponent : IDisposable
 
         width = (int)Math.Clamp(zoomedWidth, 1, MaximumSurfaceSize);
         height = (int)Math.Clamp(zoomedHeight, 1, MaximumSurfaceSize);
+        return true;
+    }
+
+    /// <summary>
+    /// The scale of the map as seen along one world axis: that of the local axis lying along it, or a mix of both, weighted
+    /// by how much each does. <paramref name="x"/> and <paramref name="y"/> are the components on that world axis of the
+    /// local axes, whose lengths are their scales.
+    /// </summary>
+    private static float ScaleSeenAlong(float x, float xScale, float y, float yScale)
+    {
+        var xShare = x / xScale;
+        var yShare = y / yScale;
+        return MathF.Sqrt((x * x + y * y) / (xShare * xShare + yShare * yShare));
+    }
+
+    /// <summary>
+    /// The world box of the four corners of a turned map, stretched to the depth offsets of its layers. False for a map without rotation, framed from its axes, and for
+    /// a map seen edge on, whose box is flat.
+    /// </summary>
+    private static bool TryGetTurnedMapBounds(TileMapComponent tileMap, in Matrix world, int mapPixelWidth, int mapPixelHeight, out Vector3 min, out Vector3 max)
+    {
+        min = default;
+        max = default;
+        if (TileMapComponent.IsDiagonalWorldMatrix(in world))
+        {
+            return false;
+        }
+
+        var topLeft = world.Translation;
+        var topRight = Vector3.Transform(new Vector3(mapPixelWidth, 0f, 0f), world);
+        var bottomLeft = Vector3.Transform(new Vector3(0f, -mapPixelHeight, 0f), world);
+        var bottomRight = Vector3.Transform(new Vector3(mapPixelWidth, -mapPixelHeight, 0f), world);
+        min = Vector3.Min(Vector3.Min(topLeft, topRight), Vector3.Min(bottomLeft, bottomRight));
+        max = Vector3.Max(Vector3.Max(topLeft, topRight), Vector3.Max(bottomLeft, bottomRight));
+
+        var largest = Math.Max(max.X - min.X, Math.Max(max.Y - min.Y, max.Z - min.Z));
+        if (max.X - min.X <= largest * FlatBoxRatio || max.Y - min.Y <= largest * FlatBoxRatio)
+        {
+            return false;
+        }
+
+        // Off the plane of a tilted map, a layer offset moves the layer across the picture.
+        tileMap.GetRenderedLayerLocalZRange(out var lowest, out var highest);
+        var below = world.Backward * lowest;
+        var above = world.Backward * highest;
+        min += Vector3.Min(below, above);
+        max += Vector3.Max(below, above);
         return true;
     }
 
@@ -316,9 +383,10 @@ public sealed class TileMapSurfaceComponent : IDisposable
         var mapPixelWidth = tileMap.TileMapData.MapSize.Width * tileMap.TileSetData.TileSize.Width;
         var mapPixelHeight = tileMap.TileMapData.MapSize.Height * tileMap.TileSetData.TileSize.Height;
 
-        // Framed as TileMapComponent draws it: an axis-aligned map takes the axes of its matrix.
+        // Framed where TileMapComponent draws it: a matrix without rotation gives the axes, against the world ones for a
+        // mirrored or half turned map.
         var world = tileMap.WorldMatrixWithScale;
-        var scale = TileMapComponent.IsAxisAlignedWorldMatrix(in world)
+        var scale = TileMapComponent.IsDiagonalWorldMatrix(in world)
             ? new Vector2(world.M11, world.M22)
             : tileMap.Scale.ToVector2();
         var position = world.Translation;
@@ -331,8 +399,28 @@ public sealed class TileMapSurfaceComponent : IDisposable
             position.Z);
         var cameraPosition = new Vector3(target.X, target.Y, target.Z + CameraDistance);
 
+        var farPlane = FarPlane;
+        if (TryGetTurnedMapBounds(tileMap, in world, mapPixelWidth, mapPixelHeight, out var min, out var max))
+        {
+            // The depth of a tilted map stays between the planes: the camera backs away by half of it.
+            var halfDepth = (max.Z - min.Z) * 0.5f;
+            target = (min + max) * 0.5f;
+            worldWidth = max.X - min.X;
+            worldHeight = max.Y - min.Y;
+            cameraPosition = new Vector3(target.X, target.Y, target.Z + CameraDistance + halfDepth);
+            farPlane += halfDepth * 2f;
+        }
+
+        // With the depth axis of the map turned away, the camera looks from the other side, so the upper layers stay in
+        // front. The horizontal axis seen from there is reversed, and so is the width.
+        if (world.M33 < 0f)
+        {
+            cameraPosition.Z = 2f * target.Z - cameraPosition.Z;
+            worldWidth = -worldWidth;
+        }
+
         var view = Matrix.CreateLookAt(cameraPosition, target, Vector3.Up);
-        var projection = Matrix.CreateOrthographic(worldWidth, worldHeight, NearPlane, FarPlane);
+        var projection = Matrix.CreateOrthographic(worldWidth, worldHeight, NearPlane, farPlane);
 
         return new RenderFrame(view, projection, cameraPosition, new Rectangle(0, 0, width, height));
     }
