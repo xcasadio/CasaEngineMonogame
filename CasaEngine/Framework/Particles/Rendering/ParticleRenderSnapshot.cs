@@ -1,4 +1,5 @@
 using CasaEngine.Framework.Particles.Runtime;
+using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.Particles.Rendering;
 
@@ -14,6 +15,7 @@ internal sealed class ParticleRenderSnapshot
     private readonly ParticleHeading[][] _headings;
     private readonly int[][] _aliveIndices;
     private readonly int[] _aliveCounts;
+    private readonly RibbonState[] _ribbons;
 
     public ParticleRenderSnapshot(ParticleRuntimeInstance instance)
     {
@@ -24,12 +26,14 @@ internal sealed class ParticleRenderSnapshot
         _headings = new ParticleHeading[emitters.Length][];
         _aliveIndices = new int[emitters.Length][];
         _aliveCounts = new int[emitters.Length];
+        _ribbons = new RibbonState[emitters.Length];
         for (int index = 0; index < emitters.Length; index++)
         {
             _particles[index] = new Particle[emitters[index].Capacity];
             _meshStates[index] = emitters[index].MeshStates != null ? new ParticleMeshState[emitters[index].Capacity] : null;
             _headings[index] = emitters[index].Headings != null ? new ParticleHeading[emitters[index].Capacity] : null;
             _aliveIndices[index] = new int[emitters[index].Capacity];
+            _ribbons[index].Items = emitters[index].Trails is { } trails ? new ParticleRibbon[trails.Capacity] : null;
         }
     }
 
@@ -67,6 +71,13 @@ internal sealed class ParticleRenderSnapshot
             }
 
             _aliveCounts[emitterIndex] = alive.Length;
+            if (emitter.Trails is { } trails)
+            {
+                ref RibbonState ribbons = ref _ribbons[emitterIndex];
+                ribbons.Count = trails.CopyRibbons(alive, ribbons.Items);
+                ribbons.Time = trails.Time;
+                ribbons.Shift = trails.Shift;
+            }
         }
     }
 
@@ -81,4 +92,19 @@ internal sealed class ParticleRenderSnapshot
 
     /// <summary>The motions of the particles of an emitter, by the same indices, or null for an emitter that does not read them.</summary>
     public ParticleHeading[] Headings(int emitterIndex) => _headings[emitterIndex];
+
+    /// <summary>The ribbons of an emitter that has some (ADR-0409): their points stay in the rings of the emitter, which keeps those of the step before.</summary>
+    public ParticleRibbons Ribbons(int emitterIndex)
+    {
+        ref readonly RibbonState state = ref _ribbons[emitterIndex];
+        return new ParticleRibbons(state.Items.AsSpan(0, state.Count), state.Time, state.Shift);
+    }
+
+    private struct RibbonState
+    {
+        public ParticleRibbon[] Items;
+        public int Count;
+        public double Time;
+        public Vector3 Shift;
+    }
 }

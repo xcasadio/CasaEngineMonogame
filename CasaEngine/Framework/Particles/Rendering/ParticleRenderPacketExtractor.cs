@@ -25,6 +25,10 @@ public static class ParticleRenderPacketExtractor
         for (int emitterIndex = 0; emitterIndex < runtimeInstance.Emitters.Length; emitterIndex++)
         {
             ParticleEmitterRuntime emitter = runtimeInstance.Emitters[emitterIndex];
+            if (emitter.Trails is { } trails)
+            {
+                ParticleRibbonExtractor.Extract(emitter, emitterIndex, trails.GetRibbons(emitter.AliveParticleIndices), runtimeInstance.WorldMatrix, in view, colorTint, colorScale, runtimeInstance.CameraOffsetOverride ?? emitter.Definition.Renderer.CameraOffset, destination, quads);
+            }
             ExtractEmitter(emitter, emitterIndex, emitter.AliveParticleIndices, emitter.Particles, emitter.MeshStates, emitter.Headings, runtimeInstance.WorldMatrix, in view, colorTint, colorScale, runtimeInstance.CameraOffsetOverride, destination, quads);
         }
 
@@ -46,6 +50,10 @@ public static class ParticleRenderPacketExtractor
         for (int emitterIndex = 0; emitterIndex < runtimeInstance.Emitters.Length; emitterIndex++)
         {
             ParticleEmitterRuntime emitter = runtimeInstance.Emitters[emitterIndex];
+            if (emitter.Trails != null)
+            {
+                ParticleRibbonExtractor.Extract(emitter, emitterIndex, snapshot.Ribbons(emitterIndex), worldMatrix, in view, colorTint, colorScale, runtimeInstance.CameraOffsetOverride ?? emitter.Definition.Renderer.CameraOffset, destination, quads);
+            }
             ExtractEmitter(emitter, emitterIndex, snapshot.AliveParticleIndices(emitterIndex), snapshot.Particles(emitterIndex), snapshot.MeshStates(emitterIndex), snapshot.Headings(emitterIndex), worldMatrix, in view, colorTint, colorScale, runtimeInstance.CameraOffsetOverride, destination, quads);
         }
 
@@ -54,6 +62,11 @@ public static class ParticleRenderPacketExtractor
 
     private static void ExtractEmitter(ParticleEmitterRuntime emitter, int emitterIndex, ReadOnlySpan<int> aliveParticleIndices, Particle[] particles, ParticleMeshState[] meshStates, ParticleHeading[] headings, Matrix worldMatrix, in ParticleView view, Color colorTint, Vector3 colorScale, float? cameraOffsetOverride, List<ParticleRenderPacket> destination, ParticleExplicitQuadBuffer quads)
     {
+        if (emitter.Definition.Trail is { DrawParticle: false })
+        {
+            return;
+        }
+
         bool localSpace = emitter.Definition.Simulation.SimulationSpace == ParticleSimulationSpace.Local;
         ParticleRendererModule renderer = emitter.Definition.Renderer;
         bool mesh = renderer.RenderMode == ParticleRenderMode.Mesh;
@@ -90,7 +103,7 @@ public static class ParticleRenderPacketExtractor
                         headings?[particleIndex].GetWorldDirection(localSpace, worldMatrix) ?? default, view.CameraRotation)
                     : (localSpace ? Quaternion.Concatenate(ParticleMeshResources.Yaw(particle.MeshYawDegrees), emitterRotation) : particle.WorldMeshOrientation)
                     : default,
-                Position = cameraOffset == 0.0f ? position : MoveTowardCamera(position, cameraDelta, cameraOffset),
+                Position = MoveTowardCamera(position, cameraDelta, cameraOffset),
                 Size = particle.Size,
                 BillboardPivot = renderer.BillboardPivot,
                 Rotation = particle.Rotation,
@@ -128,8 +141,13 @@ public static class ParticleRenderPacketExtractor
     }
 
     /// <summary>The position moved by <paramref name="offset"/> along the line to the eye (a negative offset moves it away). A particle at the eye does not move.</summary>
-    private static Vector3 MoveTowardCamera(Vector3 position, Vector3 cameraDelta, float offset)
+    internal static Vector3 MoveTowardCamera(Vector3 position, Vector3 cameraDelta, float offset)
     {
+        if (offset == 0.0f)
+        {
+            return position;
+        }
+
         float distanceSquared = cameraDelta.LengthSquared();
         if (distanceSquared <= 0.000001f)
         {

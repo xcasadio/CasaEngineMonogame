@@ -514,6 +514,14 @@ public class ParticleSystemComponent : SceneComponent
                         explicitQuads = checked(explicitQuads + emitter.Capacity);
                     }
                 }
+                if (emitter.Trails is { } trails)
+                {
+                    // One packet for each ribbon, one quad between two of its points (ADR-0409).
+                    int ribbonQuads = checked(trails.Capacity * (trails.MaxPoints - 1));
+                    packets = checked(packets + trails.Capacity);
+                    quads = checked(quads + ribbonQuads);
+                    explicitQuads = checked(explicitQuads + ribbonQuads);
+                }
             }
 
             _renderPackets.EnsureCapacity(packets);
