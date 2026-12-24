@@ -122,7 +122,7 @@ Not observed in the editor: no remote command opens this panel, and the preferen
 | New Project | Opens the project launcher on the recent list (same as Open Project, D12). |
 | Open Project | Opens the project launcher. |
 | Save | Saves the project (see Saving). |
-| Build Scripts | Rebuilds the gameplay scripts of the project and reloads them. Refused during Play: the log gets "Stop the play session before rebuilding the gameplay scripts." |
+| Build Scripts | Rebuilds the gameplay scripts and the plugins of the project and reloads them. Refused during Play: the log gets "Stop the play session before rebuilding the gameplay scripts." |
 | Exit | Closes the editor, after the question "Quit" if documents or the world are modified. The window close button does the same. |
 
 ### Edit menu
@@ -144,6 +144,7 @@ Duplicate, Cut, Copy and Paste are never greyed, and they do nothing when no scr
 |---|---|
 | Audio | Docks the Audio panel, or brings it to the front. |
 | Editor Preferences | Docks the Editor Preferences panel, or brings it to the front. |
+| One entry per plugin panel | Docks the panel, or brings it to the front. Present when the plugins of the project add panels ([editor-plugins.md](editor-plugins.md)). |
 | Save Layout | Writes the current layout (see Saved layouts). |
 | Load Layout | Reads the saved layout back. |
 | Reset Layout | Puts back the default layout. |
@@ -153,6 +154,7 @@ Duplicate, Cut, Copy and Paste are never greyed, and they do nothing when no scr
 | Entry | What it does |
 |---|---|
 | Remote Control (check box) | Checked while the remote-control server runs. Checking it starts the server, unchecking it stops it. Off by default. See [editor-remote-control.md](editor-remote-control.md). |
+| One submenu per plugin | The commands that the plugin adds ([editor-plugins.md](editor-plugins.md)). |
 
 ### Help menu
 

@@ -330,6 +330,8 @@ public class FirstScreenTests
 
         public Exception? PushFailure { get; set; }
 
+        public Action? Disposed { get; set; }
+
         public Action<IUIScreen>? OnPush { get; set; }
 
         public bool IsPointerOverUI => false;
@@ -374,8 +376,6 @@ public class FirstScreenTests
         {
         }
 
-        public void Dispose()
-        {
-        }
+        public void Dispose() => Disposed?.Invoke();
     }
 }

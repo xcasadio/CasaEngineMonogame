@@ -85,6 +85,14 @@ Projects/OrientedSpriteSample/*.pdb
 Projects/WalkMeshSample/*.dll
 Projects/WalkMeshSample/*.pdb
 
+# GameInstanceSample gameplay binaries (copied by CasaEngine.GameInstanceSample PostBuild) #
+Projects/GameInstanceSample/*.dll
+Projects/GameInstanceSample/*.pdb
+
+# Plugin modules of a project (ADR-0406), and the engine path the editor writes beside their csproj #
+Projects/*/Plugins/**/Binaries/
+CasaEngine.EnginePath.props
+
 # Derived cache of a project (ADR-0297): compiled effects, written again by the editor #
 #######################################################################################
 .cache/

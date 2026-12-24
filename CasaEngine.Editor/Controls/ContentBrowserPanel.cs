@@ -13,6 +13,7 @@ using CasaEngine.Editor.ContentBrowser.Models;
 using CasaEngine.Editor.ContentBrowser.Services;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.Editor.ContentBrowser.Views;
+using CasaEngine.Editor.Extensibility.Registries;
 using CasaEngine.Editor.Styling;
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.History;
@@ -203,6 +204,7 @@ public class ContentBrowserPanel
     private readonly List<string> _clipboardPaths = new();
     private bool _clipboardMoveOperation;
     private readonly Dictionary<ContentItemType, List<ContextMenuExtension>> _contextMenuExtensions = new();
+    private bool _pluginAssetTypesChanged;
 
     /// <summary>Raised when a file is selected (single click).</summary>
     public event Action<ContentItem> FileSelected;
@@ -374,6 +376,7 @@ public class ContentBrowserPanel
         EditorAssetCatalogService.AssetRenamed += OnAssetRenamed;
         EditorAssetCatalogService.AssetCleared += OnAssetCleared;
         EditorProjectAuthoringService.ProjectLoaded += OnProjectLoaded;
+        EditorExtensionRegistries.Current.AssetTypes.Changed += () => _pluginAssetTypesChanged = true;
 
         // Initial population
         RebuildTree();
@@ -517,6 +520,13 @@ public class ContentBrowserPanel
             RebuildTree();
         }
 
+        if (_pluginAssetTypesChanged)
+        {
+            _pluginAssetTypesChanged = false;
+            RefreshItemTypes(_rootItem);
+            RefreshAssetList();
+        }
+
         if (!string.IsNullOrEmpty(_pendingOperationError))
         {
             _messageBoxes.ShowMessage("Content Browser", _pendingOperationError);
@@ -527,6 +537,20 @@ public class ContentBrowserPanel
         {
             _messageBoxes.ShowMessage("Content Browser", _pendingOperationWarning);
             _pendingOperationWarning = string.Empty;
+        }
+    }
+
+    private static void RefreshItemTypes(ContentItem folder)
+    {
+        if (folder == null)
+        {
+            return;
+        }
+
+        foreach (var child in folder.Children)
+        {
+            child.RefreshType();
+            RefreshItemTypes(child);
         }
     }
 
@@ -940,6 +964,7 @@ public class ContentBrowserPanel
             () => OnCopyPathRequested(_currentFolder),
             OnPasteRequested,
             OnDeleteFolderRequested);
+        AppendPluginAssetCreation(menu, _currentFolder);
         _treeView.GetDesktop().TryOpenContextMenu(menu, e.Position);
     }
 
@@ -967,6 +992,11 @@ public class ContentBrowserPanel
         if (selected != null)
         {
             AppendContextMenuExtensions(menu, selected);
+        }
+
+        if (selected == null || selected.IsDirectory)
+        {
+            AppendPluginAssetCreation(menu, selected ?? _currentFolder);
         }
 
         var target = sender as MGElement ?? _contentViewHost;
@@ -2224,6 +2254,47 @@ public class ContentBrowserPanel
         foreach (var extension in extensions)
         {
             menu.AddButton(extension.Label, _ => extension.Action(item));
+        }
+    }
+
+    private void AppendPluginAssetCreation(MGContextMenu menu, ContentItem folder)
+    {
+        var isFirst = true;
+        foreach (var entry in EditorExtensionRegistries.Current.AssetTypes.Entries)
+        {
+            if (folder == null || entry.Contribution.CreateAsset == null)
+            {
+                continue;
+            }
+
+            if (isFirst)
+            {
+                menu.AddSeparator();
+                isFirst = false;
+            }
+
+            // The menu outlives the plugin until it opens again: it keeps the extension, not the entry.
+            var extension = entry.Contribution.Extension;
+            menu.AddButton(PluginAssetCreation.GetLabel(entry.Contribution), _ => CreatePluginAsset(EditorExtensionRegistries.Current.AssetTypes.Find(extension), folder));
+        }
+    }
+
+    private void CreatePluginAsset(PluginAssetTypeEntry entry, ContentItem folder)
+    {
+        if (entry == null)
+        {
+            return;
+        }
+
+        if (!PluginAssetCreation.TryCreate(entry, folder.FullPath, out var createdPath, out var error))
+        {
+            _messageBoxes.ShowMessage("Content Browser", error);
+        }
+        else if (createdPath != null)
+        {
+            _pendingCurrentFolderPath = folder.FullPath;
+            _pendingSelectionPaths = new List<string> { createdPath };
+            RebuildTree();
         }
     }
 
