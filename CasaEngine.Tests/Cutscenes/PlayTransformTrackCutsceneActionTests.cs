@@ -149,7 +149,7 @@ public sealed class PlayTransformTrackCutsceneActionTests
         rig.AddTrack("line", Line);
         rig.AddTrack("above", "\"position\":{\"keys\":[[0,0,5,0],[1,0,5,0]]}");
         var guest = rig.AddEntity("Guest");
-        rig.Play(Parallel(Track("line"), Track("above", entity: "Guest", relativeTo: "Stage")));
+        rig.Play(Track("line", wait: PlayClipWait.None), Track("above", entity: "Guest", relativeTo: "Stage"));
         rig.Updates(2);
 
         rig.World.ShiftEntities([rig.Hero.Owner, rig.Stage.Owner, guest.Owner], new Vector3(100f, 0f, 0f));

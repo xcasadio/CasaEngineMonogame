@@ -5,6 +5,7 @@ using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Cutscenes.Serialization;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Scene.Transform;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
 using Xunit;
@@ -623,6 +624,32 @@ public class OrientedSpriteSampleDataTests
 
         var project = JObject.Parse(File.ReadAllText(Path.Combine(ProjectPath(), "CutsceneWorldSample.json")));
         Assert.Equal("CutsceneWorld.world", (string?)project["FirstWorldLoaded"]);
+    }
+
+    [Fact]
+    public void TheCutsceneOfTheWalker_FollowsATrackRelativeToTheBox()
+    {
+        var action = Assert.Single(((RepeatCutsceneActionData)LoadWalkerCutscene().RootAction).Actions.OfType<PlayTransformTrackCutsceneActionData>());
+        Assert.Equal("walker", action.EntityName);
+        Assert.Equal("stage", action.RelativeToName);
+        Assert.Equal(PlayClipWait.End, action.Wait);
+        Assert.Contains("stage", CutsceneEntities().Keys);
+
+        var info = Assert.Single(Catalog(), entry => (string?)entry["name"] == action.TrackName);
+        Assert.Equal("transformtrack", (string?)info["asset_type"]);
+        var track = TransformTrackAsset.Load(Path.Combine(ProjectPath(), (string)info["file_name"]!));
+        Assert.True(track.HasPosition && track.HasRotation && track.HasScale);
+        Assert.Equal(4.9, track.DurationSeconds, 6);
+
+        // The walker is small when it jumps back to its start, and has its own size at both ends.
+        var cursor = new TransformTrackCursor();
+        var start = track.Sample(0, ref cursor);
+        Assert.Equal(Vector3.One, start.Scale);
+        Assert.Equal(0.1f, track.Sample(4.39, ref cursor).Scale.X);
+        var back = track.Sample(4.41, ref cursor);
+        Assert.True(back.HasJumped);
+        Assert.Equal(start.Position, back.Position);
+        Assert.Equal(Vector3.One, track.Sample(4.9, ref cursor).Scale);
     }
 
     private static JObject CutsceneWorld() => JObject.Parse(File.ReadAllText(Path.Combine(ProjectPath(), "CutsceneWorld.world")));

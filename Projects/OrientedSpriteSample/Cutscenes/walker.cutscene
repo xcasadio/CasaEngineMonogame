@@ -17,8 +17,11 @@
         "start_seconds": 0.0
       },
       {
-        "type": "Wait",
-        "seconds": 2.4
+        "type": "PlayTransformTrack",
+        "entity": "walker",
+        "track": "walker-path",
+        "relative_to": "stage",
+        "wait": "end"
       },
       {
         "type": "TintSprite",

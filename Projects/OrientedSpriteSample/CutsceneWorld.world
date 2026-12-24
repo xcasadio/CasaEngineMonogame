@@ -191,6 +191,56 @@
           "nodes": []
         }
       }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "903c65b5-e136-5332-93b5-22a295f3f5a5",
+        "name": "stage",
+        "root_component": {
+          "id": "06aeb10f-943b-5e6b-87c9-c0b2d9ce0a2f",
+          "name": "StaticModelComponent",
+          "type": "StaticModelComponent",
+          "coordinates": {
+            "position": {
+              "x": 0.0,
+              "y": 12.0,
+              "z": 0.0
+            },
+            "scale": {
+              "x": 24.0,
+              "y": 24.0,
+              "z": 24.0
+            },
+            "rotation": {
+              "x": 0.0,
+              "y": 0.25881904,
+              "z": 0.0,
+              "w": 0.9659258
+            }
+          },
+          "children_component": [],
+          "static_model_asset_id": "324a21d7-522e-4881-9580-2725cd1f8519",
+          "cast_shadows": false,
+          "receive_shadows": false,
+          "material_slot_overrides": [
+            {
+              "slot_name": "Mesh",
+              "slot_index": 0,
+              "material_asset_id": "5dc8b5d8-f725-483b-ae47-f7050a7969b5"
+            }
+          ]
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
     }
   ],
   "script_class_name": null,

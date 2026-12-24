@@ -10,19 +10,20 @@ Builds : `dotnet build CasaEngine.MonoGame.sln -m:4` et `dotnet build CasaEngine
 
 ## 1. Asset
 
-- [ ] 🧪 1.1 Créer l'asset `.transformtrack`, son chargeur et son échantillonnage (design, décisions 1 et 2). Validation : un test par erreur, valeurs avant, entre et après les clés, saut, arc le plus court, canaux inégaux, reprise après un saut en arrière, aucune allocation, mesure sur 5 000 clés ; build moteur.
+- [x] ✅ 1.1 Créer l'asset `.transformtrack`, son chargeur et son échantillonnage (design, décisions 1 et 2). Validation : un test par erreur, valeurs avant, entre et après les clés, saut, arc le plus court, canaux inégaux, reprise après un saut en arrière, aucune allocation, mesure sur 5 000 clés ; build moteur.
 
 ## 2. Action
 
-- [ ] 🧪 2.1 Ajouter `PlayTransformTrack` : données, type, lecture et écriture, validation, rôles, et pose par le directeur (décisions 3 à 6). Validation : aller-retour et erreurs ; pose locale et relative, référence tournée et mobile ; arrêt, échec, remplacement, entité ou référence retirée, asset rendu dans chaque cas ; 30/60/144 et horloge avancée par le jeu ; aucune allocation ; build moteur.
+- [x] ✅ 2.1 Ajouter `PlayTransformTrack` : données, type, lecture et écriture, validation, rôles, et pose par le directeur (décisions 3 à 6). Validation : aller-retour et erreurs ; pose locale et relative, référence tournée et mobile ; arrêt, échec, remplacement, entité ou référence retirée, asset rendu dans chaque cas ; 30/60/144 et horloge avancée par le jeu ; aucune allocation ; build moteur.
 
 ## 3. Éditeur
 
-- [ ] 🧪 3.1 Ajouter l'action aux services d'édition, au choix d'asset et à la timeline (décision 7). Validation : tests de `CasaEngine.Tests/EditorServices/Cutscenes/` étendus ; build éditeur.
+- [x] ✅ 3.1 Ajouter l'action aux services d'édition, au choix d'asset et à la timeline (décision 7). Validation : tests de `CasaEngine.Tests/EditorServices/Cutscenes/` étendus ; build éditeur.
 
 ## 4. Sample, documentation et ADR
 
-- [ ] ⏳ 4.1 Compléter la cinématique de `Projects/OrientedSpriteSample` : un personnage suit une piste relative à une entité du décor, avec un saut et une échelle animée. Validation : test des données ; sample lancé une fois. Reste 🧪 tant que l'auteur ne l'a pas vu.
+- [ ] 🧪 4.1 Compléter la cinématique de `Projects/OrientedSpriteSample` : un personnage suit une piste relative à une entité du décor, avec un saut et une échelle animée. Validation : test des données ; sample lancé une fois. Reste 🧪 tant que l'auteur ne l'a pas vu.
+  - Sample lancé le 2026-12-23, vérifié par la session sur dix captures : le personnage suit la piste autour de la boîte, rétrécit, puis saute à son départ. L'œil de l'auteur manque.
 - [ ] ⏳ 4.2 Écrire `docs/engine/transform-tracks.md` avec les mesures, mettre à jour les autres documents de la section « Documentation Impact », écrire l'ADR-0424 (`Proposed`) et les index. Validation : contrôle ciblé des liens et des index.
 
 ## 5. Intégration

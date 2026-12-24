@@ -135,7 +135,8 @@ public sealed class TransformTrackAssetTests
     }
 
     [Theory]
-    [InlineData("{", "invalid JSON")]
+    [InlineData("{", "the JSON ends too early")]
+    [InlineData("{\"version\":1,]", "invalid JSON")]
     [InlineData("[]", "not a JSON object")]
     [InlineData("{\"version\":1,\"position\":{\"keys\":[[0,0,0,0]]}", "ends too early")]
     [InlineData("{\"position\":{\"keys\":[[0,0,0,0]]}}", "invalid version: missing")]

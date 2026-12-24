@@ -299,6 +299,12 @@
       "name": "WalkerCutscene",
       "file_name": "Cutscenes\\walker.cutscene",
       "asset_type": "cutscene"
+    },
+    {
+      "id": "b99892df-391c-5413-b703-40a21086791d",
+      "name": "walker-path",
+      "file_name": "Tracks\\walker-path.transformtrack",
+      "asset_type": "transformtrack"
     }
   ]
 }

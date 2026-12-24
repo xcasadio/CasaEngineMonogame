@@ -69,7 +69,7 @@ What must hold at every moment: the face is seen when the camera is on the side 
 
 ## The cutscene of the walker
 
-`CutsceneWorld.world` starts `Cutscenes/walker.cutscene`, which plays the animations of a directional sprite and changes its colour, without a line of game code (ADR-0423). It has its own project file:
+`CutsceneWorld.world` starts `Cutscenes/walker.cutscene`, which plays the animations of a directional sprite, changes its colour and moves it along keys, without a line of game code (ADR-0423, ADR-0424). It has its own project file:
 
 ```bash
 dotnet run --project CasaEngine.Launcher -- "$PWD/Projects/OrientedSpriteSample/CutsceneWorldSample.json"
@@ -77,11 +77,11 @@ dotnet run --project CasaEngine.Launcher -- "$PWD/Projects/OrientedSpriteSample/
 
 The camera is the one of the worlds above. The cutscene repeats for ever:
 
-1. The walker walks (`walker`, which loops, `"wait": "none"`).
+1. The walker walks (`walker`, which loops, `"wait": "none"`) along `Tracks/walker-path.transformtrack`, whose keys are relative to the turned box `stage`: down one side of the box, a quarter turn, then across. It shrinks at the end of the second side, jumps to its start (a `"step"` key) and grows back.
 2. It turns orange in 0.6 s while it greets: `walker-greet` raises its lantern twice, once through, and the cutscene waits for its end.
 3. It turns white again and greets a second time, twice as fast.
 
-What must hold: the greeting is seen from the side the camera is on, and goes on when the view changes; the walk starts again as soon as the second greeting ends.
+What must hold: the greeting is seen from the side the camera is on, and goes on when the view changes; the walk starts again as soon as the second greeting ends; the path is parallel to the sides of the box, although the box is turned by 30 degrees; and the jump is a cut, with no image between its two places.
 
 ## Controls
 
