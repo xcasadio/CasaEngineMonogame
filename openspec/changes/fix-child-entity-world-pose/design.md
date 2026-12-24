@@ -122,6 +122,8 @@ Ne changent que pour un composant qui a un `Parent`, dans une entité enfant.
 
 `RPGDemo` : `Character.cs:62`, `EnemyDyingState.cs:16`, `ScriptEnemySpawner.cs:38-39`, `ThrowableWeapon.cs:60` et suivantes. `WalkMeshSample` : script, 243, 273, 325. `SandBoxGame` : 62, 164-166. Tous sur des entités de premier niveau d'après la lecture, sauf l'épée de RPGDemo.
 
+Relevé rejoué le 2026-12-24 avant la tâche 1.1, sur les lignes ajoutées depuis `b903bb613` (recherche textuelle, Serena ne répondait pas). Lecteurs apparus, tous des matrices avec échelle, donc touchés par la seule tâche 1.1 et seulement pour un composant enfant dans une entité enfant : `CameraOccluderSystem` (415, 453), `CameraOcclusionTargetComponent` (106, 124), `ParticleSystemComponent` 322, `VisualEffectRuntime` 1991, `CameraOccluderDemo` 220.
+
 ## À vérifier à l'écran
 
 | Projet ou démo | Pourquoi |

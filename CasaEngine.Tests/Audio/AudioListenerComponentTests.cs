@@ -87,9 +87,8 @@ public class AudioListenerComponentTests
     }
 
     [Fact]
-    public void AComponentInAChildEntity_GetsTheRootOfTheParentEntityTwiceWhenItHasAParent_AsTheEngineComputesIt()
+    public void AComponentInAChildEntity_GetsTheRootOfTheParentEntityOnce_WithOrWithoutAParentComponent()
     {
-        // Documented existing behaviour of SceneComponent.WorldMatrix* (plan O33), inherited by the audio and not corrected.
         var parentEntity = new Entity { RootComponent = new TransformComponent { LocalPosition = new Vector3(10f, 0f, 0f) } };
         var childEntity = new Entity { RootComponent = new TransformComponent() };
         var withParent = new TransformComponent { LocalPosition = new Vector3(1f, 0f, 0f) };
@@ -99,8 +98,8 @@ public class AudioListenerComponentTests
         // The root of the child entity itself: the parent root once.
         Assert.Equal(new NumericsVector3(10f, 0f, 0f), AudioScenePose.GetWorldPosition(childEntity.RootComponent));
 
-        // A component with a parent in the child entity: 1 + 10 (through its parent) + 10 (again, from its own owner).
-        Assert.Equal(new NumericsVector3(21f, 0f, 0f), AudioScenePose.GetWorldPosition(withParent));
+        // A component with a parent in the child entity: 1 + 10, through its parent only (ADR-0430).
+        Assert.Equal(new NumericsVector3(11f, 0f, 0f), AudioScenePose.GetWorldPosition(withParent));
     }
 
     // ---- registration (f), ADR-0257: OnEnable registers, OnDisable removes ----------------------------------

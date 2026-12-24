@@ -65,7 +65,7 @@ audio only (the sound and the gizmo would diverge, O30).
 - Music tracks get parameter bindings but are never spatialised; cutscene sounds are not spatialised; there is no
   cone, listener gain, per-source min/max gain or HRTF.
 - An emitter only follows its entity when the entity ticks; in a child entity, the parent entity's root is applied twice
-  by the engine's world matrix (existing behaviour, O33).
+  by the engine's world matrix (existing behaviour, O33). Replaced by [ADR-0430](0430-world-pose-follows-the-matrices.md): the parent is applied once.
 - Reverting the slice makes entities saved since with an emitter as root or child, or with an `AudioListenerComponent`,
   unreadable by the older engine; the old emitter form stays readable.
 - Open for the author: O29 (emitter overrides of spatial mode and Doppler), O30 (pose of entity-level components, an

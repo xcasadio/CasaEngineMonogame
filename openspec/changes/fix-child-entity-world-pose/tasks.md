@@ -10,21 +10,23 @@ L'ordre est imposé : 1.1, 1.2, 1.3, puis 2.1.
 
 ## 1. Pose monde des composants
 
-- [ ] ⏳ 1.1 S02-D3 : n'appliquer le parent qu'une fois (design, décision 1). Commit : `fix(scene): apply the parent entity once to the world pose`.
+- [x] ✅ 1.1 S02-D3 : n'appliquer le parent qu'une fois (design, décision 1). Commit : `fix(scene): apply the parent entity once to the world pose`.
   - Rejouer d'abord le relevé des lecteurs sur le `main` du jour, et compléter `design.md` si un lecteur est apparu.
   - Fichiers : `SceneComponent.cs` (les six membres), `RenderProjectionComponent.cs`, `ScreenTexelGrid.cs`, commentaire d'`AudioScenePose.cs`.
   - Tests : nouveau `CasaEngine.Tests/Scene/SceneComponentWorldPoseTests.cs` : composant à un puis deux niveaux dans une entité enfant ; les trois matrices, `Position` et `Scale` n'appliquent le parent qu'une fois ; sans parent, valeurs strictement égales. `AudioListenerComponentTests.cs:90` renommé, 21 devient 11. Un cas d'entité enfant dans `ScreenTexelGridTests` et un pour `RenderProjectionComponent`.
   - ADR « World pose follows the matrices » (skill `adr`, `Proposed`), index, et mention dans l'ADR-0064.
   - Docs : `docs/engine/world-and-entities.md:276, 289`, `docs/engine/audio-system.md:666`, `docs/architecture/world-and-entities.md:187, 301`, `docs/engine/rendering-2d-3d-spaces.md:458`, `docs/documentation-coverage.md`.
+  - Fait le 2026-12-24. Rouge avant le correctif : 7 échecs (matrices et `Position`/`Scale` à un et deux niveaux, grille de texels, projection de rendu, pose audio). Vert après : dossiers `Scene`, `Physics`, `Rendering` hors Graphics et pose audio, sauf `ScreenEffectComponentScreenLayerTests.AViewDrawnWithoutComposingItsScreenLayers_IsReportedAtTheNextUpdate_Once`, en échec dans ce passage et vert seul (49/49) ; il ne lit aucune pose. Les trois builds à 0 erreur. ADR-0430.
 - [ ] ⏳ 1.2 S02-D1 : composer les orientations (décision 2). Commit : `fix(scene): compose the parent orientation instead of adding it`.
   - Fichiers : `SceneComponent.cs`.
   - Tests, même classe : enfant à 90° sous un parent non tourné ; parent et enfant tournés sur deux axes ; égalité avec la rotation de `WorldMatrixNoScale` ; écrire puis relire ; norme 1 ; `Forward` et `Up`. Un test de `LightComponent.Direction` pour un spot enfant. Un test du gizmo : capturer puis rétablir l'instantané d'un déplacement laisse la rotation locale.
   - Docs : `docs/engine/world-and-entities.md:276`, `docs/architecture/world-editing.md:256`, `docs/engine/oriented-sprites.md:14`, `cutscene_commandes_sequentielles_async_coroutine.md:336`.
-- [ ] ⏳ 1.3 S02-D2 : lire et écrire la position par la matrice (décisions 3 et 4). Commit : `fix(scene): read and write the world position through the parent matrix`.
+- [ ] ⚠️ 1.3 S02-D2 : lire et écrire la position par la matrice (décisions 3 et 4). Commit : `fix(scene): read and write the world position through the parent matrix`.
   - Fichiers : `SceneComponent.cs`, commentaire de `World.ApplyEntityShift` (`World.cs:536`). Les collisions qui lisent `Position` suivent sans changement de code.
   - Tests, même classe : lumière à 10 en x sous un parent en (100, 0, 0) tourné de 90°, lue en (100, 10, 0) ; parent d'échelle 3, enfant à 10 lu à 30, comme la translation de `WorldMatrixWithScale` ; parent d'échelle nulle, écriture sans effet et sans valeur non finie ; la pose audio et un corps créé par `WorldMatrixNoScale` ne changent pas ; écrire puis relire ; même valeur avec et sans interpolation de rendu ; aucune allocation. Verts sans changement : `WorldEntityShiftTests`, `RenderInterpolationTransformTests`, `StaticSpriteWorldTransformTests`, `PerspectiveCameraComponentTests`, `Camera2dComponentTests`.
   - Test des collisions sous un parent mis à l'échelle, nouveau `CasaEngine.Tests/Physics/ScaledParentCollisionTests.cs` : enfant à 10 en x sous un parent à l'origine d'échelle 3 ; le corps d'un `StaticSpriteComponent`, le solide de `SolidRegistry`, la région de `GroundRegionSystem` et le personnage de `CharacterControllerComponent` sont à 30, comme le dessin ; le corps d'un `CollisionComponent` et celui d'un `AnimatedSpriteComponent` restent à 10 (limite connue) ; un personnage qui se déplace ne saute pas à la première mise à jour.
   - Docs : `docs/engine/world-and-entities.md:254, 276` (dont la limite de `Scale` et celle du son et des corps sous un parent mis à l'échelle), `docs/engine/physics-and-collision.md` et `docs/engine/audio-system.md` pour la même limite, `docs/engine/perspective-camera-component.md:15` ; chercher une entité enfant dans `docs/tutorials/`.
+  - Bloquée le 2026-12-24 : question à l'auteur, voir « Points ouverts » (P5).
 
 ## 2. Corps dynamique d'une entité enfant
 
@@ -95,3 +97,6 @@ Peut avancer à part, sans toucher au code :
 - Corrections dans les jeux, si 3.3 en trouve, avec l'accord de l'auteur.
 - Passage des deux ADR de `Proposed` à `Accepted`.
 - `openspec archive fix-child-entity-world-pose` après la fusion.
+- **P5 (bloque 1.3), question à l'auteur.** Quand un objet parent est agrandi, veux-tu que tous les corps physiques de ses enfants soient placés là où l'enfant est dessiné, et pas seulement ceux des sprites statiques et le déplacement du personnage ? Conseil : oui. Sinon un personnage marche à un endroit et son propre corps reste à un autre, et aucun monde ni exemple du dépôt ne change. La taille des corps resterait celle réglée sur chacun, et le son garderait sa place actuelle.
+  - À traiter avec la réponse, position de caméra donnée aux shaders : `RenderFrameFactory.cs:20,33,60` donne `camera.Position` aux shaders alors que la vue vient de `WorldMatrixNoScale` ; après 1.3 les deux diffèrent pour une caméra sous un parent agrandi (aussi le tri des lumières, `RenderPipeline.cs:505`, et `ReflectionProbeResolver.cs:17`). `design.md` dit le contraire.
+  - À traiter avec la réponse, enfant déplacé sans son parent : `World.cs` vers 541 fait `LocalPosition += offset` puis `OnEntityShifted` déplace le corps de `offset` ; sous un parent tourné ou agrandi, les deux divergent. `Position += offset` serait juste après 1.3.

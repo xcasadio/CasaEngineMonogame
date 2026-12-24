@@ -33,6 +33,12 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     public SceneComponent Parent { get; set; }
     public List<SceneComponent> Children { get; } = new();
 
+    /// <summary>
+    /// The one component this one is placed under: its parent component, else the root of the parent entity. Every world
+    /// value composes through it and nothing else, so the parent entity is applied once (ADR-0430).
+    /// </summary>
+    internal SceneComponent SpatialParent => Parent ?? Owner?.Parent?.RootComponent;
+
     public Matrix WorldMatrixWithScale => ComposeWorldMatrixWithScale(GetLocalMatrixWithScale());
 
     internal Matrix GetLocalMatrixWithScale() => TryGetPresentedLocalMatrix(out var presented)
@@ -41,14 +47,9 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
 
     internal Matrix ComposeWorldMatrixWithScale(Matrix local)
     {
-        if (Parent != null)
+        if (SpatialParent is { } parent)
         {
-            local *= Parent.WorldMatrixWithScale;
-        }
-
-        if (Owner?.Parent?.RootComponent != null)
-        {
-            local *= Owner.Parent.RootComponent.WorldMatrixWithScale;
+            local *= parent.WorldMatrixWithScale;
         }
 
         return local;
@@ -62,14 +63,9 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
                 ? Matrix.CreateScale(LocalScale) * presented
                 : LocalTransform.LocalMatrixWithScale;
 
-            if (Parent != null)
+            if (SpatialParent is { } parent)
             {
-                result *= Parent.WorldMatrixNoScale;
-            }
-
-            if (Owner?.Parent?.RootComponent != null)
-            {
-                result *= Owner.Parent.RootComponent.WorldMatrixNoScale;
+                result *= parent.WorldMatrixNoScale;
             }
 
             return result;
@@ -87,14 +83,9 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
 
     internal Matrix ComposeWorldMatrixNoScale(Matrix local)
     {
-        if (Parent != null)
+        if (SpatialParent is { } parent)
         {
-            local *= Parent.WorldMatrixNoScale;
-        }
-
-        if (Owner?.Parent?.RootComponent != null)
-        {
-            local *= Owner.Parent.RootComponent.WorldMatrixNoScale;
+            local *= parent.WorldMatrixNoScale;
         }
 
         return local;
@@ -131,33 +122,16 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
 
             var position = LocalPosition;
 
-            if (Parent != null)
+            if (SpatialParent is { } parent)
             {
-                position += Parent.Position;
-            }
-
-            if (Owner?.Parent?.RootComponent != null)
-            {
-                position += Owner.Parent.RootComponent.Position;
+                position += parent.Position;
             }
 
             return position;
         }
         set
         {
-            var position = Vector3.Zero;
-
-            if (Parent != null)
-            {
-                position += Parent.Position;
-            }
-
-            if (Owner?.Parent?.RootComponent != null)
-            {
-                position += Owner.Parent.RootComponent.Position;
-            }
-
-            LocalPosition = value - position;
+            LocalPosition = SpatialParent is { } parent ? value - parent.Position : value;
         }
     }
 
@@ -172,14 +146,9 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
 
             var orientation = LocalOrientation;
 
-            if (Parent != null)
+            if (SpatialParent is { } parent)
             {
-                orientation += Parent.Orientation;
-            }
-
-            if (Owner?.Parent?.RootComponent != null)
-            {
-                orientation += Owner.Parent.RootComponent.Orientation;
+                orientation += parent.Orientation;
             }
 
             return orientation;
@@ -188,14 +157,9 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
         {
             var orientation = Quaternion.Identity;
 
-            if (Parent != null)
+            if (SpatialParent is { } parent)
             {
-                orientation *= Quaternion.Inverse(Parent.Orientation);
-            }
-
-            if (Owner?.Parent?.RootComponent != null)
-            {
-                orientation *= Quaternion.Inverse(Owner.Parent.RootComponent.Orientation);
+                orientation *= Quaternion.Inverse(parent.Orientation);
             }
 
             LocalOrientation = value * orientation;
@@ -208,33 +172,16 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
         {
             var scale = LocalScale;
 
-            if (Parent != null)
+            if (SpatialParent is { } parent)
             {
-                scale *= Parent.Scale;
-            }
-
-            if (Owner?.Parent?.RootComponent != null)
-            {
-                scale *= Owner.Parent.RootComponent.Scale;
+                scale *= parent.Scale;
             }
 
             return scale;
         }
         set
         {
-            var scale = Vector3.One;
-
-            if (Parent != null)
-            {
-                scale *= Parent.Scale;
-            }
-
-            if (Owner?.Parent?.RootComponent != null)
-            {
-                scale *= Owner.Parent.RootComponent.Scale;
-            }
-
-            LocalScale = value / scale;
+            LocalScale = SpatialParent is { } parent ? value / parent.Scale : value;
         }
     }
 

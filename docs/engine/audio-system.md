@@ -664,7 +664,7 @@ bounded to ±1 octave. Only changes beyond small thresholds are sent. `SetVoiceP
 **Components.** The pose of a listener or an emitter is read from the world matrix without scale of the
 component (`WorldMatrixNoScale`), which composes the rotations of the parents. A component placed at the entity level
 (no parent) keeps its own matrix, like the editor gizmo; in a child entity, the root of the parent entity is applied
-twice by the engine (existing behaviour). An emitter follows its entity only if the entity is updated (tick policy).
+once ([ADR-0430](../decisions/0430-world-pose-follows-the-matrices.md)). An emitter follows its entity only if the entity is updated (tick policy).
 
 ---
 

@@ -86,17 +86,7 @@ public class RenderProjectionComponent : SceneComponent, IEntityPolicyDefaultsPr
         }
 
         //Everything WorldMatrixNoScale applies on top of the local matrix of this component.
-        var ambientMatrix = Matrix.Identity;
-
-        if (Parent != null)
-        {
-            ambientMatrix *= Parent.WorldMatrixNoScale;
-        }
-
-        if (Owner?.Parent?.RootComponent != null)
-        {
-            ambientMatrix *= Owner.Parent.RootComponent.WorldMatrixNoScale;
-        }
+        var ambientMatrix = SpatialParent?.WorldMatrixNoScale ?? Matrix.Identity;
 
         var newLocalPosition = Vector3.Transform(renderPosition, Matrix.Invert(ambientMatrix));
 
