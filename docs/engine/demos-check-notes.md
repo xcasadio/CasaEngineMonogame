@@ -624,6 +624,22 @@ panel of the interface. Space restarts the effect.
 - Check: the night does not move during the flashes; the panel keeps its colours during both and turns red with the scene at
   3.8 s; the picture after 6 s is the one of the start. The text at the top left is drawn by the demo over everything.
 
+## Entity transform track
+
+Launch it with `CASAENGINE_START_DEMO="Entity transform track"`, from `CasaEngine.Demos/`. One cutscene with the role `actor`
+plays on two characters, a small one that faces the camera and a big one (scale 1.4) that faces the right, each on its own game
+clock of 60 steps per second ([AnimateTransform](cutscene_commandes_sequentielles_async_coroutine.md#animatetransform-adr-0405),
+ADR-0405). Space restarts it.
+
+- From 0.5 s to 1.5 s a somersault: up with `decelerate`, down with `accelerate`, one turn about the side axis. The play parameter
+  `height` is 2.2 m for the small character and 3 m for the big one. Then a squash of 0.8 s with one value per axis, a hold of
+  0.4 s, and from 2.7 s a lunge of 1.5 m that is held until 3.7 s and given back at once (`at_end: restore`). The play starts again
+  1 s after its end.
+- `CASAENGINE_ENTITY_TRANSFORM_TRACK_DEMO_TIME` (seconds, invariant culture) steps the cutscene to that time once and stays there,
+  for a capture with `CASAENGINE_CAPTURE_SCREENSHOT_PATH` and `CASAENGINE_CAPTURE_SCREENSHOT_DELAY_MS`.
+- Check: at 1 s both characters are upside down at their highest, the big one higher; at 1.7 s both are flat and wide; at 3.2 s the
+  small one is nearer to the camera and the big one further to the right; at 4 s both are exactly where they started.
+
 ## World-attached UI demo
 
 Launch it with `CASAENGINE_START_DEMO="World-attached UI demo"`, from `CasaEngine.Demos/`. Two views side by side show the same

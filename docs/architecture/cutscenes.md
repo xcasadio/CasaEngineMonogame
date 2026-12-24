@@ -199,7 +199,7 @@ Duplicates found by the review, stated as facts:
 
 - The loop over the children of a container is written three times (X1): `CutsceneDirector.ReportMissingParameters`, `CutsceneDirector.ReportWorldTimeActions` and `CutsceneLoadFidelity.GetChildren`.
 - The "catalogued as this asset type" test exists twice (X2): in `ShowSprite` and in `GameManager.IsCataloguedAs`.
-- `FaceEntity`, `MoveRelative`, `MoveBy` and `RestoreTransform` repeat one interpolation loop (X3).
+- `FaceEntity`, `MoveRelative`, `MoveBy`, `RestoreTransform` and `AnimateTransform` repeat one interpolation loop (X3).
 - `MoveToCutsceneActionData` and `NavigateToCutsceneActionData` have the same four properties, and their reading, writing and validation are copied (X4).
 - `Wait` and `WaitFrames` differed on purpose (C1), and the review left `FadeScreen` and `FadeScreenFrames` (C2) open as a duplicate candidate; [ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md) removed both frame actions, and a version 1 `FadeScreenFrames` becomes the explicit `FadeScreen` in seconds. The colour-only and the explicit forms of `FadeScreen` still differ in the reading of `blend_mode` (D1).
 
