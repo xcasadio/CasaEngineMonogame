@@ -97,6 +97,8 @@ Relecture indépendante du 2026-12-24 sur `17e67f4a8..d0ae9ae9d`, à corriger av
   - `SteeringWallComponent` prend `PhysicsWorldMatrix` (place dessinée, longueurs réglées) ; `Follow2dCameraComponent` suit `Position` ; les trois appels qui donnent au gizmo la position de la caméra avec sa matrice de vue (`EditorViewportGizmoController`, deux, et `TransformGizmoComponent`) donnent l'oeil, `WorldMatrixNoScale.Translation`, `EyePosition` étant `internal` à `CasaEngine`.
   - Rouge avant le correctif : 5 échecs (mur, suivi, les trois appels du gizmo). Vert après : dossiers `AI`, `Editor`, `Scene`, `Application`, 3755/3755. Un premier passage a eu un échec unique, voir « Points ouverts ».
 
+- [x] ✅ 5.6 Défauts antérieurs relevés par la relecture, notés sans correctif. Commit : `docs(openspec): record the earlier defects found by the review`.
+
 ## Exécution en parallèle
 
 Demande de l'auteur du 2026-12-23. Règles communes :
@@ -136,6 +138,9 @@ Peut avancer à part, sans toucher au code :
 - Sprite statique sans parent spatial, lui-même tourné ou mis à l'échelle (antérieur au chantier, inchangé) : ses volumes restent placés le long des axes du monde sans suivre sa rotation, et la matrice passée au backend porte l'échelle (D5 de `docs/audits/retrodoc-review-physics-and-collision.md`).
 
 - Test instable, cause non établie : `MotionAndSteeringRegistrationTests.EveryExitPath_TakesTheSteeringComponentOutOfTheQueries` (cas `wall`, `world.ClearEntities`), un échec le 2026-12-24 dans un passage de 3755 tests (message non gardé), vert seul (71/71) et au passage suivant (3755/3755). L'entité du test n'a pas de parent : le changement de 5.5 n'y modifie aucune valeur.
+
+- Antérieur au chantier, non corrigé : annulation d'un geste du gizmo sous un parent dont une composante d'échelle est nulle. `EditorViewportGizmoController.ApplySnapshots` réécrit `Scale`, dont le setter divise par l'échelle du parent : l'échelle locale de l'enfant devient NaN ou infinie, même pour une simple rotation. `Position` est protégée, `Scale` non.
+- Antérieur au chantier, non corrigé : `PhysicsBaseComponent.AdvanceKinematic` ajoute la vitesse à la position locale du parent. Sous un parent tourné ou mis à l'échelle, le déplacement monde n'a ni la direction ni la longueur de la vitesse.
 
 ## Workflow follow-up
 
