@@ -4,7 +4,7 @@
 
 ### Requirement: Sprite face à la caméra
 
-`StaticSpriteComponent` SHALL offrir un mode de face à la caméra, désactivé par défaut. Actif, le sprite SHALL être dessiné dans chaque vue avec la rotation du monde de la caméra de cette vue à la place de sa propre rotation du monde ; sa position et son échelle du monde SHALL être gardées.
+`StaticSpriteComponent` SHALL offrir un mode de face à la caméra, désactivé par défaut. Actif, le sprite SHALL être dessiné dans chaque vue avec la rotation du monde de la caméra de cette vue à la place de sa propre rotation du monde ; sa position et son échelle du monde SHALL être gardées, miroirs des échelles compris (signes de l'échelle du composant et de ses parents, axe par axe, rotations écartées).
 
 Source du dessin actuel : `CasaEngine/Framework/Scene/Entities/Components/StaticSpriteComponent.cs:385-398`.
 
@@ -17,6 +17,11 @@ Source du dessin actuel : `CasaEngine/Framework/Scene/Entities/Components/Static
 
 - **WHEN** un sprite face à la caméra est sous un parent qui tourne
 - **THEN** sa position suit le parent et son orientation à l'écran ne change pas
+
+#### Scenario: Échelle négative
+
+- **WHEN** un sprite face à la caméra, ou un de ses parents, porte une échelle X ou Y négative
+- **THEN** chaque vue le montre en miroir sur cet axe ; deux miroirs montrent un demi-tour dans le plan de l'image
 
 #### Scenario: Mode désactivé
 

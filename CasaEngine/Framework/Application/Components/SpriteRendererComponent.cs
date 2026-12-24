@@ -95,7 +95,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         public bool MaskInvert;
 
         // ADR-0452: an entry drawn facing the camera of the view. At the flush its drawn matrix is QuadMatrix times the scale
-        // (the lengths of the axes of its world transform), the world rotation of the camera of the view and the translation of
+        // (the lengths of the axes of its world transform, negated on X or Y for a mirror), the world rotation of the camera of the view and the translation of
         // its world transform; WorldMatrix keeps the plain product for the sort key and the debug drawing. Assigned on every
         // entry, like DrawOrder.
         public bool FaceCamera;
@@ -1650,16 +1650,20 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
     /// <summary>
     /// The overload above, drawn facing the camera of each view (ADR-0452) when <paramref name="faceCamera"/> is true: at the
     /// flush the rotation of <paramref name="worldTransform"/> is replaced by the world rotation of the camera of the view; its
-    /// translation and the lengths of its axes are kept.
+    /// translation and the lengths of its axes are kept. A matrix does not say which axis a mirror was given on:
+    /// <paramref name="faceCameraMirrorX"/> and <paramref name="faceCameraMirrorY"/> say it, and the caller sets
+    /// <see cref="SubmissionTwoSided"/> when only one of them is true.
     /// </summary>
     internal void DrawSprite(Sprite sprite, in Matrix worldTransform, Color color, float colorScale, SpriteBlendMode blendMode,
-        int drawOrder, bool translucent, Rectangle scissorRectangle, bool drawDebug, object screenTexelOwner, bool faceCamera)
+        int drawOrder, bool translucent, Rectangle scissorRectangle, bool drawDebug, object screenTexelOwner, bool faceCamera,
+        bool faceCameraMirrorX = false, bool faceCameraMirrorY = false)
     {
         ValidateColorScale(colorScale);
         DrawSprite(sprite.Texture.Resource, sprite.SpriteData.PositionInTexture, sprite.SpriteData.Origin, Vector2.Zero, 0f, Vector2.One,
             color, 0f, SpriteEffects.None, scissorRectangle, drawDebug, hasSortKey: false, RenderSortKey2D.Default,
             hasWorldTransform: true, in worldTransform, blendMode: blendMode, drawOrder: drawOrder, translucent: translucent,
-            colorScale: colorScale, screenTexelOwner: screenTexelOwner, faceCamera: faceCamera);
+            colorScale: colorScale, screenTexelOwner: screenTexelOwner, faceCamera: faceCamera,
+            faceCameraMirrorX: faceCameraMirrorX, faceCameraMirrorY: faceCameraMirrorY);
 
         if (drawDebug && IsDrawCollisionsEnabled)
         {
@@ -1699,13 +1703,14 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
 
     /// <summary>The overload above, drawn facing the camera of each view (ADR-0452) when <paramref name="faceCamera"/> is true.</summary>
     internal void DrawSprite(Sprite sprite, in Matrix worldTransform, Color color, float colorScale, in RenderSortKey2D sortKey,
-        SpriteBlendMode blendMode, Rectangle scissorRectangle, bool drawDebug, object screenTexelOwner, bool faceCamera)
+        SpriteBlendMode blendMode, Rectangle scissorRectangle, bool drawDebug, object screenTexelOwner, bool faceCamera,
+        bool faceCameraMirrorX = false, bool faceCameraMirrorY = false)
     {
         ValidateColorScale(colorScale);
         DrawSprite(sprite.Texture.Resource, sprite.SpriteData.PositionInTexture, sprite.SpriteData.Origin, Vector2.Zero, 0f, Vector2.One,
             color, 0f, SpriteEffects.None, scissorRectangle, drawDebug, hasSortKey: true, in sortKey,
             hasWorldTransform: true, in worldTransform, blendMode: blendMode, colorScale: colorScale, screenTexelOwner: screenTexelOwner,
-            faceCamera: faceCamera);
+            faceCamera: faceCamera, faceCameraMirrorX: faceCameraMirrorX, faceCameraMirrorY: faceCameraMirrorY);
 
         if (drawDebug && IsDrawCollisionsEnabled)
         {
@@ -1800,7 +1805,8 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         Vector2 scale, Color color, float z, SpriteEffects effects, Rectangle scissorRectangle, bool drawDebug, bool hasSortKey, in RenderSortKey2D sortKey,
         bool hasWorldTransform = false, in Matrix worldTransform = default, SpriteBlendMode blendMode = SpriteBlendMode.Opaque, bool ignoresDepth = false,
         float alphaMin = NeutralAlphaMin, float alphaMax = NeutralAlphaMax, int drawOrder = 0, bool translucent = false,
-        float colorScale = 1f, object screenTexelOwner = null, bool faceCamera = false)
+        float colorScale = 1f, object screenTexelOwner = null, bool faceCamera = false,
+        bool faceCameraMirrorX = false, bool faceCameraMirrorY = false)
     {
         if (texture2d == null)
         {
@@ -1862,7 +1868,14 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         spriteDisplayData.TransitionMask = null;
         spriteDisplayData.SourceInTexture = sourceInTexture;
         spriteDisplayData.FaceCamera = faceCamera && hasWorldTransform;
-        spriteDisplayData.FaceCameraScale = spriteDisplayData.FaceCamera ? GetAxisScale3(in worldTransform) : Vector3.One;
+        var faceCameraScale = spriteDisplayData.FaceCamera ? GetAxisScale3(in worldTransform) : Vector3.One;
+        if (spriteDisplayData.FaceCamera)
+        {
+            faceCameraScale.X = faceCameraMirrorX ? -faceCameraScale.X : faceCameraScale.X;
+            faceCameraScale.Y = faceCameraMirrorY ? -faceCameraScale.Y : faceCameraScale.Y;
+        }
+
+        spriteDisplayData.FaceCameraScale = faceCameraScale;
         spriteDisplayData.FaceCameraPosition = spriteDisplayData.FaceCamera ? worldTransform.Translation : Vector3.Zero;
         spriteDisplayData.Submission = _spriteDatas.Count;
         _spriteDatas.Add(spriteDisplayData);

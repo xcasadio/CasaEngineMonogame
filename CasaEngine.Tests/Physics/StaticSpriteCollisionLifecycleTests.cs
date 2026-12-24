@@ -569,6 +569,46 @@ public class StaticSpriteCollisionLifecycleTests
         Assert.Equal(drawn.Max.Y, bounds.Max.Y, 2);
     }
 
+    // ADR-0452: the mode changes the drawing only; the body keeps the side the mirrors give it, which the drawing keeps too.
+    [Theory]
+    [InlineData(-1f, 1f, false)]
+    [InlineData(1f, -1f, false)]
+    [InlineData(-1f, -1f, false)]
+    [InlineData(-1f, 1f, true)]
+    [InlineData(1f, -1f, true)]
+    public void AMirroredFacingSprite_HasItsBodyOnTheSideOfItsPicture(float x, float y, bool fromParent)
+    {
+        var assets = new SpriteAssets();
+        assets.Data.CollisionShapes.RemoveAt(1);
+        assets.Data.PositionInTexture = new Microsoft.Xna.Framework.Rectangle(0, 0, 16, 16);
+        assets.Data.Origin = new Microsoft.Xna.Framework.Point(4, 4);
+        assets.Data.CollisionShapes[0].Shape = new ShapeRectangle(16f, 16f);
+        using var rig = new Rig(assets);
+        var sprite = new StaticSpriteComponent { SpriteAssetId = assets.SpriteId, Billboard = SpriteBillboardMode.FaceCamera };
+        var entity = new Entity { Name = "SpriteEntity", RootComponent = sprite };
+        if (fromParent)
+        {
+            var parent = new Entity
+            {
+                RootComponent = new TestSceneComponent { LocalScale = new Microsoft.Xna.Framework.Vector3(x, y, 1f) },
+            };
+            parent.AddChild(entity);
+            entity = parent;
+        }
+        else
+        {
+            sprite.LocalScale = new Microsoft.Xna.Framework.Vector3(x, y, 1f);
+        }
+
+        EditorWorldEditingService.AddEntityReference(rig.World, new EntityReference { AssetId = Guid.Empty, Entity = entity });
+        rig.Physics.Update(1f / 30f);
+
+        // The picture is 16 by 16 with its origin at (4, 4): its centre is 4 to the right and 4 under the origin.
+        var (_, bounds) = GetBody(rig, sprite);
+        Assert.Equal(4f * x, (bounds.Min.X + bounds.Max.X) / 2f, 2);
+        Assert.Equal(-4f * y, (bounds.Min.Y + bounds.Max.Y) / 2f, 2);
+    }
+
     [Fact]
     public void Entry_HoldsOneBodyPerCollisionShape()
     {

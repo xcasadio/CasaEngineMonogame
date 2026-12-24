@@ -450,11 +450,20 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     internal void Submit(Rectangle scissorRectangle)
     {
         Matrix worldTransform = WorldMatrixWithScale;
-        // As for a tile map (ADR-0440): a negative determinant winds the quad the other way.
-        _spriteRendererComponent.SubmissionTwoSided = worldTransform.Determinant() < 0f;
+        bool faceCamera = _billboard == SpriteBillboardMode.FaceCamera;
+        bool mirrorX = false;
+        bool mirrorY = false;
+        if (faceCamera)
+        {
+            GetScaleMirrors(out mirrorX, out mirrorY);
+        }
+
+        // As for a tile map (ADR-0440): a negative determinant winds the quad the other way. Facing the camera, the drawn
+        // matrix keeps the X and Y mirrors only: one of them alone winds the quad the other way.
+        _spriteRendererComponent.SubmissionTwoSided = faceCamera ? mirrorX != mirrorY : worldTransform.Determinant() < 0f;
         try
         {
-            Queue(in worldTransform, scissorRectangle);
+            Queue(in worldTransform, scissorRectangle, faceCamera, mirrorX, mirrorY);
         }
         finally
         {
@@ -462,19 +471,36 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         }
     }
 
-    private void Queue(in Matrix worldTransform, Rectangle scissorRectangle)
+    // The mirrors of the scales that the world matrix composes, axis by axis, rotations aside (ADR-0452). An attachment of
+    // absolute scale ends the chain: nothing above it scales what is under it.
+    private void GetScaleMirrors(out bool mirrorX, out bool mirrorY)
     {
-        bool faceCamera = _billboard == SpriteBillboardMode.FaceCamera;
+        mirrorX = false;
+        mirrorY = false;
+        for (SceneComponent component = this; component != null; component = component.SpatialParent)
+        {
+            var scale = component.LocalScale;
+            mirrorX ^= scale.X < 0f;
+            mirrorY ^= scale.Y < 0f;
+            if (component is BoneAttachmentComponent { AbsoluteScale: true })
+            {
+                break;
+            }
+        }
+    }
+
+    private void Queue(in Matrix worldTransform, Rectangle scissorRectangle, bool faceCamera, bool mirrorX, bool mirrorY)
+    {
         if (_depthSortable2DComponent != null)
         {
             var sortKey = _depthSortable2DComponent.BuildSortKey(Position, Owner.World.CurrentRenderFrame);
             _spriteRendererComponent.DrawSprite(_sprite, in worldTransform, Color, ColorScale, in sortKey, BlendMode, scissorRectangle,
-                drawDebug: true, ScreenTexelSnap ? this : null, faceCamera);
+                drawDebug: true, ScreenTexelSnap ? this : null, faceCamera, mirrorX, mirrorY);
             return;
         }
 
         _spriteRendererComponent.DrawSprite(_sprite, in worldTransform, Color, ColorScale, BlendMode, DrawOrder, Translucent, scissorRectangle,
-            drawDebug: true, ScreenTexelSnap ? this : null, faceCamera);
+            drawDebug: true, ScreenTexelSnap ? this : null, faceCamera, mirrorX, mirrorY);
     }
 
     protected override void OnEnable()

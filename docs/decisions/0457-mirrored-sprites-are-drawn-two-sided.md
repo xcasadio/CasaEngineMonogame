@@ -11,6 +11,7 @@ The sprite renderer culls back faces. A negative scale on one axis reverses the 
 ## Decision
 
 - A component sets the internal two-sided flag of `SpriteRendererComponent` around its own submission: a `StaticSpriteComponent` when the determinant of its drawn matrix is negative, an `AnimatedSpriteComponent` when `Scale.X * Scale.Y` is negative (the only scales its drawing applies).
+- A static sprite that faces the camera keeps only the X and Y mirrors of its scales (ADR-0452, amended): it is two sided when exactly one of the two is mirrored, whatever the determinant of its world matrix.
 - The public `DrawSprite` overloads do not change: a direct call keeps its culling.
 - A `StaticSpriteComponent` whose local scale is zero on an axis builds no body; it builds its bodies at the first update where the three axes are not zero. A body that exists keeps its shape when the scale becomes zero.
 

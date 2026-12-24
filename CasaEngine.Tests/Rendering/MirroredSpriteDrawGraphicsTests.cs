@@ -140,6 +140,35 @@ public sealed class MirroredSpriteDrawGraphicsTests
         });
     }
 
+    // ADR-0452: facing the camera, the sprite keeps the mirrors of its scale and of those of its parents, and drops every
+    // rotation, its own and theirs. Seen from the front and from behind, each camera shows the same picture.
+    [GpuFact]
+    public void AFacingSprite_KeepsTheMirrorsOfItsScales_ForEveryCamera()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var rig = new Rig();
+
+            foreach (var fromBehind in new[] { false, true })
+            foreach (var fromParent in new[] { false, true })
+            foreach (var sorted in new[] { false, true })
+            foreach (var snap in new[] { false, true })
+            foreach (var z in new[] { 1f, -1f })
+            foreach (var (x, y) in Signs)
+            {
+                var sprite = rig.CreateSprite(x, y, fromParent, sorted, z, parentRoll: fromParent ? 0.5f : 0f);
+                sprite.Billboard = SpriteBillboardMode.FaceCamera;
+                sprite.ScreenTexelSnap = snap;
+
+                var pixels = rig.Render(perspective: fromBehind, () => sprite.Submit(Rectangle.Empty), fromBehind);
+
+                Assert.False(rig.Harness.Renderer.SubmissionTwoSided);
+                AssertPixels(Expected(x, y), pixels,
+                    $"behind {fromBehind}, parent {fromParent}, sorted {sorted}, snap {snap}, scale {x} {y} {z}");
+            }
+        });
+    }
+
     // The flip about the world origin, in the middle of the target.
     private static Color[] Flipped(Color[] pixels, bool horizontally, bool vertically)
     {
@@ -220,7 +249,8 @@ public sealed class MirroredSpriteDrawGraphicsTests
 
         public Texture2D Picture { get; }
 
-        public StaticSpriteComponent CreateSprite(float scaleX, float scaleY, bool fromParent, bool sorted)
+        public StaticSpriteComponent CreateSprite(float scaleX, float scaleY, bool fromParent, bool sorted,
+            float scaleZ = 1f, float parentRoll = 0f)
         {
             var sprite = CreatePicture();
             var component = new StaticSpriteComponent();
@@ -236,13 +266,17 @@ public sealed class MirroredSpriteDrawGraphicsTests
 
             if (fromParent)
             {
-                var parent = new TransformComponent { LocalScale = new Vector3(scaleX, scaleY, 1f) };
+                var parent = new TransformComponent
+                {
+                    LocalScale = new Vector3(scaleX, scaleY, scaleZ),
+                    LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, parentRoll),
+                };
                 _ = new Entity { RootComponent = parent };
                 parent.Owner.AddChild(entity);
             }
             else
             {
-                component.LocalScale = new Vector3(scaleX, scaleY, 1f);
+                component.LocalScale = new Vector3(scaleX, scaleY, scaleZ);
             }
 
             return component;
@@ -275,15 +309,19 @@ public sealed class MirroredSpriteDrawGraphicsTests
             return component;
         }
 
-        public Color[] Render(bool perspective, Action submit)
+        public Color[] Render(bool perspective, Action submit, bool fromBehind = false)
         {
             CameraComponent camera;
             if (perspective)
             {
                 var perspectiveCamera = new PerspectiveCameraComponent();
                 // One pixel per world unit on the plane of the sprites.
-                perspectiveCamera.LocalPosition =
-                    new Vector3(0f, 0f, TargetSize / 2f / MathF.Tan(perspectiveCamera.FieldOfView * 0.5f));
+                var distance = TargetSize / 2f / MathF.Tan(perspectiveCamera.FieldOfView * 0.5f);
+                perspectiveCamera.LocalPosition = new Vector3(0f, 0f, fromBehind ? -distance : distance);
+                if (fromBehind)
+                {
+                    perspectiveCamera.LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathHelper.Pi);
+                }
                 camera = perspectiveCamera;
             }
             else
