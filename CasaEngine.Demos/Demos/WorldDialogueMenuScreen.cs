@@ -8,10 +8,11 @@ namespace CasaEngine.Demos.Demos;
 
 /// <summary>
 /// The menu of <see cref="WorldDialogueDemo"/>: a screen written in code that declares, through
-/// <see cref="IUIScreenInputPolicy"/> (ADR-0414), a vertical navigation, and the navigation suspended while it fades in.
+/// <see cref="IUIScreenInputPolicy"/> (ADR-0414), a vertical navigation, and the navigation suspended while it fades in. It
+/// closes on the UI cancel action (<see cref="IUIScreenCancelHandler"/>, ADR-0420), which reaches it only once the fade is over.
 /// Its tree lives in <c>Content/Screens/world-dialogue-menu.xaml</c>; it shows what it declares in <c>lblState</c>.
 /// </summary>
-internal sealed class WorldDialogueMenuScreen : XamlUIScreenBase
+internal sealed class WorldDialogueMenuScreen : XamlUIScreenBase, IUIScreenCancelHandler
 {
     private const double FadeSeconds = 1.5;
 
@@ -35,6 +36,13 @@ internal sealed class WorldDialogueMenuScreen : XamlUIScreenBase
     public override bool IsNavigationSuspended => _fadeElapsed < FadeSeconds;
 
     public override UIScreenNavigationDirections NavigationDirections => UIScreenNavigationDirections.Vertical;
+
+    /// <summary>Closes the menu, as its close button does. Called only while the fade is over: the navigation is suspended before.</summary>
+    public bool HandleCancel()
+    {
+        _requestClose();
+        return true;
+    }
 
     public override void Show()
     {

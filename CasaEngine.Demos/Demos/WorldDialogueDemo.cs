@@ -68,13 +68,14 @@ public sealed class WorldDialogueDemo : Demo
         "A dialogue bubble above a walking character, in a pixel world of 320 x 224 drawn at a whole factor: the bubble " +
         "follows him on screen with a tail at the same factor, types its line in a bitmap font, slows down and pauses where " +
         "the line says so, opens and closes with an animation, and goes on with the UI submit action. A menu written in " +
-        "code navigates vertically and waits while it fades in.";
+        "code navigates vertically, waits while it fades in, and closes on the UI cancel action.";
 
     public override IReadOnlyList<DemoControl> Controls { get; } = new DemoControl[]
     {
         new("Enter, Space or A", "show the whole line, go on, or close the bubble (the UI submit action)"),
         DemoControl.ForActions("open the bubble again (bubble and menu closed)", "WorldDialogue.Advance"),
         DemoControl.ForActions("open or close the menu written in code (bubble closed)", "WorldDialogue.Menu"),
+        new("B (gamepad)", "close the menu written in code (the UI cancel action); Escape and Back are also the UI cancel action, but leave the demo as well"),
         new("Mouse", "press the menu's buttons: nothing happens while it fades in"),
     };
 
