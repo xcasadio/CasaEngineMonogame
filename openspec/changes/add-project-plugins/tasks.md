@@ -315,10 +315,11 @@ Relecture de `ac43ebc09` par le coordinateur : neuf constats, vérifiés dans le
   - Validation : tests ciblés.
   - Commit : `fix(editor): delete an unused plugin folder that holds a link`
   > Validation (2026-12-24) : les deux tests neufs échouaient avant. La suppression récursive de .NET s'arrêtait sur un lien : le dossier restait, sa cible n'est pas touchée. Builds jeu, éditeur et tests : 0 erreur, sur l'état fusionné avec 336e25bd1. Tests ciblés (plugins, poignées, commandes distantes, détails, cycle de vie) : 1070/1071, l'échec étant une comparaison trop large d'un test neuf de 7.15, corrigée puis repassée.
-- [ ] ⏳ 7.15 Ne plus garder l'ancien code quand une commande distante lit les propriétés d'un composant de plugin (trouvé par 7.11).
+- [x] ✅ 7.15 Ne plus garder l'ancien code quand une commande distante lit les propriétés d'un composant de plugin (trouvé par 7.11).
   - Fichiers : `CasaEngine.Editor/Runtime/`, tests.
   - Validation : tests ciblés ; image mémoire.
   - Commit : `fix(editor): list the properties of a plugin component without holding its code`
+  > Validation (2026-12-24) : dans l'image mémoire de l'éditeur, une table statique de `TypeDescriptor` tenait `Spinner.SpinnerComponent`. `EditorPropertyRules.GetEditableProperties` l'y mettait, appelé seulement par les commandes distantes (`entity.get`, `property.set`, `entity_asset.*`). Les types déchargeables sont maintenant lus par réflexion. Le test neuf d'`EditorPluginUnloadTests` échouait avant et passe ; pour tous les composants du moteur, les deux lectures donnent les mêmes propriétés.
 
 ## Points ouverts
 
