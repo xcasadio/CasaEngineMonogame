@@ -532,9 +532,6 @@ public sealed class VisualEffectRenderClockTests
     private static readonly FieldInfo TrailRendererPackets
         = typeof(ParticleRendererComponent).GetField("_packets", BindingFlags.Instance | BindingFlags.NonPublic)!;
 
-    private static readonly FieldInfo TrailRendererQuadCount
-        = typeof(ParticleRendererComponent).GetField("_explicitQuadCount", BindingFlags.Instance | BindingFlags.NonPublic)!;
-
     // A trail on the root of the body, which MoveBody places at (1 + 0.5 k, 2, 3 - 0.25 k) at step k; the tip is 1 m along -z.
     private static VisualEffectTrailElement BodyTrail(int? end = null) => new()
     {
@@ -583,7 +580,7 @@ public sealed class VisualEffectRenderClockTests
         public void Clear()
         {
             Packets.Clear();
-            TrailRendererQuadCount.SetValue(Renderer, 0);
+            Renderer.ExplicitQuads.Clear();
         }
     }
 
