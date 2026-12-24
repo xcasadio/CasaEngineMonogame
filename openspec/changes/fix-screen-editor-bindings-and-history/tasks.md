@@ -23,7 +23,7 @@ Ajoutées avec l'accord de l'auteur le 2026-12-23, après la fusion de `fix/edit
 - [ ] 🧪 4. Sprite restauré sous un nom libre. Commit : `fix(editor): save an open sprite to its current path after a restore`.
   - Fichiers : `OpenAssetFile.cs` (nouveau) ; les inspecteurs sprite, animation 2D, cutscene, entité, matériau, particule, son, texture, modèle statique et effet visuel (défaut partagé, quelques lignes chacun).
   - Non corrigés alors (chemin gardé) : mixeur audio (corrigé par la tâche 6), écran d'UI (écrit le XAML chargé ; il ne demande que si un autre contenu occupe ce chemin). Les éditeurs de tilemap et d'animation clip n'ont pas cette écriture.
-  - Échec avant correctif (2026-12-24) : 3 tests de `SpriteAssetInspectorPanelTests` rouges. Après : 2193/2193 sur `CasaEngine.Tests.Editor.`, `*AssetInspectorPanel*` et `*DocumentPanel*`, hors `Graphics`. Les neuf autres panneaux n'ont pas de test propre à ce défaut.
+  - Échec avant correctif (2026-12-24) : 3 tests de `SpriteAssetInspectorPanelTests` rouges. Après : 2193/2193 sur `CasaEngine.Tests.Editor.`, `*AssetInspectorPanel*` et `*DocumentPanel*`, hors `Graphics`. Huit des neuf autres panneaux sont testés par la tâche 9.
   - 🧪 À la main : modifier un sprite, le supprimer, en créer un du même nom, annuler, Ctrl+S.
 - [ ] 🧪 5. Message « Project saved ». Commit : `fix(editor): log project saved only when everything was saved`.
   - Fichiers : `ModifiedDocuments.cs` (`DescribeProjectSave`), `GameEditor.cs` (`SaveCurrentProjectCore`). Le résultat de `SaveCurrentProject` et de `project.save` ne change pas.
@@ -42,6 +42,16 @@ Ajoutées après la relecture du 2026-12-24 (acceptée avec réserves, aucun blo
 - [x] ✅ 8. Spec et pièces OpenSpec après relecture. Commit : `docs(openspec): state the undo and save limits exactly`.
   - L'ordre des attributs n'est pas corrigé : tout attribut retiré puis réécrit après un enregistrement passe après les autres (`SetOrCreateAttribute`), ce n'est pas propre aux bindings ; garder la position demanderait de mémoriser l'ordre d'origine dans le modèle. La spec le dit.
 
+- [x] ✅ 9. Tests de chemin des autres documents. Commit : `test(editor): cover the followed asset path of eight documents`.
+  - Fichier : `OpenAssetPathFollowTests.cs` (asset déplacé et asset supprimé, pour animation 2D, cutscene, matériau, particule, son, modèle statique, texture, effet visuel). Sprite et mixeur ont leurs tests.
+  - Ajoutés après le correctif : 16 cas sur 16 rouges avec `OpenAssetFile.TryFollow` neutralisé à la main (2026-12-24), 16 sur 16 verts avec.
+  - Non couvert : le document d'entité. Son panneau exige le runtime hébergé de l'éditeur (`PreviewWorldDriver` refuse `null`) et son chargement construit un monde d'aperçu.
+
 ## Points ouverts
 
-Aucun.
+Relevés par la relecture du 2026-12-24, laissés au choix de l'auteur, rien n'est modifié.
+
+- **Réponse de `project.save`.** Elle répond `saved: true` quand un document autre qu'un écran n'a pas été écrit, asset supprimé et refusé compris, alors que la description de la commande annonce un échec. Piste de la relecture : construire l'erreur avec `GetModifiedDocumentTitles()` (`GameEditor.Remote.cs`), puis doc et spec.
+- **Second enfant d'un parent à contenu unique** (`Window`, `Border`, `ScrollViewer`, `Expander`, `Button`, `CheckBox`, `RadioButton`, `GroupBox`) : coller, ajouter et dupliquer le permettent ; coller sans sélection ou avec `Window` sélectionnée enveloppe `Window` dans un `StackPanel`, que le chargeur refuse. D'après la relecture, non reproduit.
+- **Défauts anciens ou mineurs non corrigés** (d'après la relecture, non reproduits) : hors sprite, la relecture d'un document (« Reload », rechargement à l'enregistrement d'un homonyme) ne suit pas toujours l'identifiant ; un asset ouvert hors catalogue puis ajouté sous le même chemin ne peut plus être enregistré ; glisser un élément dont `Margin`, `Width` ou `Height` est lié remplace le binding par un nombre.
+- **ADR.** « Le chemin d'un document ouvert vient de son identifiant de catalogue » mériterait-elle une ADR ?
