@@ -44,7 +44,7 @@ groups.RemoveTint(tint);
 ## Rules
 
 - **Law.** The colour of a texel is `texel x lerp(modulation, colour, amount)`, in display colours, before the decoding of the linear pipeline: the rule of the base tint of a skinned mesh ([ADR-0296](../decisions/0296-per-component-base-colour-tint-for-skinned-meshes.md)). The modulation is the tint of an unlit material, the vertex colour of a lit one (1 without vertex colours), the base colour factor of a PBR one. A skinned mesh takes the tint of its group after its own.
-- **An amount of 1 is not a flat colour.** It gives `texel x colour`: the texture stays visible unless the colour is black.
+- **An amount of 1 is not a flat colour.** It gives `texel x colour`: the texture stays visible unless the colour is black. On a `LitForward` material it gives `texel x colour x DiffuseColor`: `DiffuseColor` is a factor of the light, which the tint does not change.
 - **Added light stays.** Specular highlights, emission and reflections are added after the tint and are not tinted: a shiny object keeps its highlight on a black target. The reflectance of a PBR metal is its base colour, so its highlight takes the tint with it.
 - **Several tints on a group** apply one after the other, in the order in which they were added. Removing one gives back the picture without it, exactly. Nothing is saved nor written in a material.
 - **Render time.** A tint that belongs to a director with a render clock is drawn by step, with the bodies of the same step ([ADR-0378](../decisions/0378-visual-effects-drawn-at-the-render-time-of-their-clock.md)). A normal end leaves after its last step was drawn; a stop, a failure, a replacement or `World.Clear` leaves at once.
