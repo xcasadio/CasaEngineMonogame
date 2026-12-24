@@ -47,6 +47,11 @@ Ajoutées après la relecture du 2026-12-24 (acceptée avec réserves, aucun blo
   - Ajoutés après le correctif : 16 cas sur 16 rouges avec `OpenAssetFile.TryFollow` neutralisé à la main (2026-12-24), 16 sur 16 verts avec.
   - Non couvert : le document d'entité. Son panneau exige le runtime hébergé de l'éditeur (`PreviewWorldDriver` refuse `null`) et son chargement construit un monde d'aperçu.
 
+## Validation de la réunion
+
+- Vérifié sur la réunion `integration/screen-editor-and-shadows` (`d80145737` : `954519ad7` et `59c852d13`, sans conflit, MGUI `3bb259bbb`, aucun numéro d'ADR en double), le 2026-12-24 : les deux solutions et `CasaEngine.Tests` buildent (0 erreur) ; suite complète par `run-test-groups.sh`, tests graphiques compris et en série, de 4 h 46 à 5 h 05 : **15 904 tests, 15 904 réussis**, 0 échec, 0 ignoré, aucun hôte arrêté (`Diagnostics` n'a pas de test, d'où le code 1 du script) ; pics de l'hôte de test 18 objets USER et 16 GDI ; `openspec validate --all` 15/15 (avertissements de longueur). Contrôle des docs `--strict` : 0 violation, par `check_docs_fast.py` (portage rapide hors dépôt, pas le script `Tools/check-docs.sh`).
+- Restent les essais à la main des tâches 🧪.
+
 ## Points ouverts
 
 Relevés par la relecture du 2026-12-24, laissés au choix de l'auteur, rien n'est modifié.
