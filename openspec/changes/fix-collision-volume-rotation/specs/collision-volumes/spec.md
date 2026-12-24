@@ -22,8 +22,12 @@ L'import SHALL placer le volume d'un objet tourné là où Tiled le montre.
 - **THEN** le volume couvre x de -2 à 2 et y de 3 à 13
 
 ### Requirement: Rotation nulle inchangée
-Un volume sans rotation SHALL donner les mêmes corps, la même fusion de rectangles et les mêmes dessins qu'avant.
+Un volume sans rotation SHALL donner les mêmes corps, la même fusion de rectangles et les mêmes dessins qu'avant, sauf sur un sprite statique en miroir ou tourné : un miroir avec volume levait une exception et donne maintenant un corps, et le contour de débogage d'exécution suit ce corps.
 
 #### Scenario: Volume sans rotation
 - **WHEN** `Rotation` vaut 0
 - **THEN** pose et taille du corps sont celles d'avant
+
+#### Scenario: Sprite statique en miroir
+- **WHEN** un sprite statique d'échelle X négative porte un volume rectangle
+- **THEN** son corps se construit et le contour de débogage coïncide avec lui

@@ -13,12 +13,16 @@
 - The rotation of a rectangle volume is applied, **around the centre of the rectangle**.
 - It is in **degrees, clockwise on the image as it is drawn** (Y down).
 - A single flip or mirror of the image reverses its sense; two keep it (`Collision2d.GetDrawnRotation`).
-- The same rule holds for the bodies of static and animated sprites, the bodies of tiles with their own rectangle volume, and the collision drawings of the runtime and of the editor (`Collision2d.GetRectangleCorners`).
+- The same rule holds for the bodies of static sprites, the bodies of tiles with their own rectangle volume, and the collision drawings of the runtime and of the editor. The bodies of animated sprites do not come from these volumes: they come from the `ColliderFixture` volumes of the animation, which have their own rotation.
+- The debug outline of a sprite drawn by its world matrix is the outline of the box of its body, mirrors included.
 - The Tiled import keeps the angle and converts the position: Tiled turns a rectangle around its top left corner, so `location` is the top left corner which, turned around the centre, covers what Tiled shows.
 
 ## Consequences
 
-- A volume with a rotation of 0 gives the same body, the same merged rectangles and no new allocation.
+- A volume with a rotation of 0 gives the same body, the same merged rectangles and no new allocation, with one exception: a mirrored static sprite with a collision volume used to throw `ArgumentException` when its body was built (a shape needs a positive scale); it now has a body, sized by the absolute scale.
+- The debug outline of a mirrored or turned sprite drawn by its world matrix now follows the sprite, also at a rotation of 0: it used to take the scale without its sign and to stay along the world axes. Its size still takes the scale of the parents, which the body does not.
+- A static sprite builds its bodies again when the angle of a volume changes in play and changes their size (uneven scale). A tile reads the angle again only when its collision block is rebuilt.
+- The debug outline of a sprite drawn by a position and a scale (not by a world matrix), as for animated sprites, does not follow `SpriteEffects` nor the rotation of the draw.
 - Circle volumes are not concerned. The `ColliderFixture` volumes of animation keyframes have their own 3D rotation and do not change.
 - Under a scale which is not uniform, a rectangle turned by an angle which is not a multiple of 90 degrees becomes a parallelogram. The body is a box: it follows the width edge of the drawn rectangle.
 - The public `SpriteCollisionHelper.UpdateBodyTransformation` overload which takes a position, a rotation and a scale does not apply the rotation of the volume. The engine does not call it.
