@@ -70,6 +70,19 @@ public class SceneComponentWorldPoseTests
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
+    public void TheOrientation_AppliesTheParentEntityOnce_UnderAParentComponent(int levels)
+    {
+        var rig = CreateRig(levels);
+        rig.ChildRoot.LocalOrientation = AroundX;
+        rig.Leaf.LocalOrientation = AroundY;
+
+        AssertClose(Matrix.CreateFromQuaternion(rig.Leaf.Orientation),
+            Compose(rig.Chain, c => Matrix.CreateFromQuaternion(c.LocalOrientation)));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
     public void PositionAndScale_ApplyTheParentEntityOnce(int levels)
     {
         var rig = CreateRig(levels);
