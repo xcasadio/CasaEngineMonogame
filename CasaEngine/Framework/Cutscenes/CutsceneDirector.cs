@@ -707,6 +707,14 @@ public sealed class CutsceneDirector
             _lastValidation.AddError(path, $"Play parameter '{parameterName}' of cutscene '{asset.Name}' is not supplied, and {action.Type} reads it.");
         }
 
+        foreach (string trackParameter in CutscenePlayParameters.GetTrackParameterReferences(action))
+        {
+            if (!_playParameters.ContainsKey(trackParameter))
+            {
+                _lastValidation.AddError(path, $"Play parameter '{trackParameter}' of cutscene '{asset.Name}' is not supplied, and {action.Type} reads it.");
+            }
+        }
+
         if (action is CameraShotCutsceneActionData cameraShot)
         {
             ReportMissingShotParameters(asset, cameraShot.Eye, path);

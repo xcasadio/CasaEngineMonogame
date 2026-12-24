@@ -85,7 +85,8 @@ public sealed class CutsceneActionPropertyEditorTests
 
             // The eye, the focus, their blend and their orbit are nested objects: their rows are named by the path of their keys.
             var saved = Flatten((JObject)node["root_action"]!, string.Empty, type == CutsceneActionTypes.CameraShot)
-                .Where(name => name is not "type" and not "actions")
+                // The children of a group and the tracks of an AnimateTransform have their own editor, not a row.
+                .Where(name => name is not "type" and not "actions" and not "tracks")
                 .Order()
                 .ToArray();
             // A fully filled FadeScreen is in the explicit form, which writes no colour channel (ADR-0340).
@@ -402,7 +403,7 @@ public sealed class CutsceneActionPropertyEditorTests
             CutsceneActionTypes.StartCameraTrack,
             CutsceneActionTypes.PlaySound, CutsceneActionTypes.PlayMusic, CutsceneActionTypes.Event, CutsceneActionTypes.PlayClip, CutsceneActionTypes.FaceEntity, CutsceneActionTypes.MoveRelative,
             CutsceneActionTypes.MoveBy, CutsceneActionTypes.RestoreTransform, CutsceneActionTypes.SetVisible, CutsceneActionTypes.FadeEntity, CutsceneActionTypes.CameraShot,
-            CutsceneActionTypes.PlayEffect, CutsceneActionTypes.WaitSignal, CutsceneActionTypes.StopSound, CutsceneActionTypes.TintGroup,
+            CutsceneActionTypes.PlayEffect, CutsceneActionTypes.WaitSignal, CutsceneActionTypes.StopSound, CutsceneActionTypes.TintGroup, CutsceneActionTypes.AnimateTransform,
         ];
 
         foreach (string type in ActionTypes)

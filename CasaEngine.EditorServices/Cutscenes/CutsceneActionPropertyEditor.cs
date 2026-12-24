@@ -94,6 +94,7 @@ public static class CutsceneActionPropertyEditor
             CameraShotCutsceneActionData cameraShot => cameraShot.FormatErrors,
             PlayEffectCutsceneActionData playEffect => playEffect.FormatErrors,
             TintGroupCutsceneActionData tintGroup => tintGroup.FormatErrors,
+            AnimateTransformCutsceneActionData animateTransform => animateTransform.FormatErrors,
             _ => null,
         };
     }
@@ -324,6 +325,13 @@ public static class CutsceneActionPropertyEditor
                 NullableNumber<TintGroupCutsceneActionData>("amount", a => a.Amount, (a, v) => a.Amount = v).Within(0, 1),
                 Number<TintGroupCutsceneActionData>("seconds", a => a.Seconds, (a, v) => a.Seconds = v).Within(0),
                 Choice<TintGroupCutsceneActionData, CutsceneRampInterpolation>("interpolation", a => a.Interpolation, (a, v) => a.Interpolation = v).OmittedAtDefault(),
+            ],
+            // The tracks are not a row of text: they have their own key editor, as the children of a group have the tree.
+            [CutsceneActionTypes.AnimateTransform] =
+            [
+                Text<AnimateTransformCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
+                Choice<AnimateTransformCutsceneActionData, TransformOffsetAxes>("axes", a => a.Axes, (a, v) => a.Axes = v).OmittedAtDefault(),
+                Choice<AnimateTransformCutsceneActionData, AnimateTransformEnd>("at_end", a => a.AtEnd, (a, v) => a.AtEnd = v).OmittedAtDefault(),
             ],
             [CutsceneActionTypes.ExitOnInput] =
             [

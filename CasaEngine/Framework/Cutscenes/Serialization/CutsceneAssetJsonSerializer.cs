@@ -1,4 +1,6 @@
 using CasaEngine.Core.Serialization;
+using CasaEngine.Framework.Effects;
+using CasaEngine.Framework.Effects.Serialization;
 using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Rendering.ScreenEffects;
@@ -578,6 +580,10 @@ public static class CutsceneAssetJsonSerializer
 
                 break;
 
+            case AnimateTransformCutsceneActionData animateTransformAction:
+                SaveAnimateTransform(animateTransformAction, node);
+                break;
+
             case CameraShotCutsceneActionData cameraShotAction:
                 if (cameraShotAction.EntityName != null)
                 {
@@ -709,6 +715,7 @@ public static class CutsceneAssetJsonSerializer
             CutsceneActionTypes.FadeEntity => LoadFadeEntity(node),
             CutsceneActionTypes.CameraShot => LoadCameraShot(node),
             CutsceneActionTypes.TintGroup => LoadTintGroup(node),
+            CutsceneActionTypes.AnimateTransform => LoadAnimateTransform(node),
             _ => new UnknownCutsceneActionData(actionType)
         };
     }
@@ -1320,6 +1327,95 @@ public static class CutsceneAssetJsonSerializer
         action.Seconds = ReadNumber(node, "seconds", action.FormatErrors) ?? 0f;
         action.Interpolation = ReadRampInterpolation(node, action.FormatErrors);
         return action;
+    }
+
+    private static void SaveAnimateTransform(AnimateTransformCutsceneActionData action, JObject node)
+    {
+        if (action.EntityName != null)
+        {
+            node["entity"] = action.EntityName;
+        }
+
+        if (action.Axes == TransformOffsetAxes.Parent)
+        {
+            node["axes"] = "parent";
+        }
+
+        if (action.AtEnd == AnimateTransformEnd.Restore)
+        {
+            node["at_end"] = "restore";
+        }
+
+        var tracks = new JObject();
+        foreach (VisualEffectPropertyTrack track in action.Tracks)
+        {
+            tracks[VisualEffectProperties.GetName(track.Property)] = VisualEffectAssetJsonSerializer.SaveTrack(track.Property, track.Track);
+        }
+
+        node["tracks"] = tracks;
+    }
+
+    private static AnimateTransformCutsceneActionData LoadAnimateTransform(JObject node)
+    {
+        var action = new AnimateTransformCutsceneActionData();
+        action.EntityName = ReadString(node, "entity", action.FormatErrors);
+        action.Axes = ReadChoice(node, "axes", "entity", "parent", action.FormatErrors) ? TransformOffsetAxes.Parent : TransformOffsetAxes.Entity;
+        action.AtEnd = ReadChoice(node, "at_end", "keep", "restore", action.FormatErrors) ? AnimateTransformEnd.Restore : AnimateTransformEnd.Keep;
+        const string key = "tracks";
+        if (node[key] is not { } token)
+        {
+            return action;
+        }
+
+        if (token is not JObject tracks)
+        {
+            action.FormatErrors[key] = $"{key} must be an object of position, rotation and scale tracks, but is {token.ToString(Newtonsoft.Json.Formatting.None)}.";
+            return action;
+        }
+
+        // The tracks have the format and the messages of those of a visual effect (ADR-0405 D1).
+        var errors = new List<VisualEffectValidationMessage>();
+        foreach (JProperty property in tracks.Properties())
+        {
+            string trackPath = $"{key}.{property.Name}";
+            if (!VisualEffectProperties.TryParse(property.Name, out VisualEffectProperty effectProperty)
+                || !AnimateTransformCutsceneActionData.Properties.Contains(effectProperty))
+            {
+                errors.Add(new VisualEffectValidationMessage(trackPath, "is not a property of a transform: use position, rotation or scale."));
+            }
+            else if (property.Value is not JObject trackNode)
+            {
+                errors.Add(new VisualEffectValidationMessage(trackPath, $"must be an object, but is {property.Value.ToString(Newtonsoft.Json.Formatting.None)}."));
+            }
+            else
+            {
+                action.Tracks.Add(new VisualEffectPropertyTrack(effectProperty, VisualEffectAssetJsonSerializer.LoadTrack(effectProperty, trackNode, trackPath, errors)));
+            }
+        }
+
+        foreach (VisualEffectValidationMessage error in errors)
+        {
+            action.FormatErrors[error.Path] = $"{error.Path} {error.Message}";
+        }
+
+        return action;
+    }
+
+    /// <summary>True for <paramref name="other"/>, false for <paramref name="normal"/> or a missing key; anything else is a format error.</summary>
+    private static bool ReadChoice(JObject node, string key, string normal, string other, Dictionary<string, string> errors)
+    {
+        if (node[key] is not { } value)
+        {
+            return false;
+        }
+
+        string name = value.Type == JTokenType.String ? value.GetString() : null;
+        if (name != normal && name != other)
+        {
+            errors[key] = $"{key} must be \"{normal}\" or \"{other}\", but is {value.ToString(Newtonsoft.Json.Formatting.None)}.";
+        }
+
+        return name == other;
     }
 
     /// <summary>Three finite numbers, red, green and blue; anything else is a format error, a missing key reads as absent.</summary>

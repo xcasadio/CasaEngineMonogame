@@ -1,5 +1,6 @@
 using System.Globalization;
 using CasaEngine.Framework.Cutscenes;
+using CasaEngine.Framework.Effects;
 using Microsoft.Xna.Framework;
 
 namespace CasaEngine.EditorServices.Cutscenes;
@@ -60,6 +61,7 @@ public static class CutsceneActionSummary
             CameraShotCutsceneActionData cameraShot => $"{action.Type}  {Text(cameraShot.EntityName)}{CameraShotPointSuffix("eye", cameraShot.Eye)}{CameraShotPointSuffix("focus", cameraShot.Focus)}",
             SetVisibleCutsceneActionData setVisible => $"{action.Type}  {Text(setVisible.EntityName)} → {(setVisible.Visible is { } visible ? (visible ? "visible" : "hidden") : Unknown)}",
             TintGroupCutsceneActionData tintGroup => $"{action.Type}  {Text(tintGroup.Group)}{(tintGroup.Color is { } color ? $" → {Vector(color)}" : string.Empty)}{(tintGroup.Amount is { } amount ? $"  amount {Number(amount)}" : string.Empty)} over {Number(tintGroup.Seconds)} s",
+            AnimateTransformCutsceneActionData animate => $"{action.Type}  {Text(animate.EntityName)}  {TrackNames(animate)} over {Number((float)animate.DurationSeconds)} s{(animate.AtEnd == AnimateTransformEnd.Restore ? ", then back" : string.Empty)}",
             UnknownCutsceneActionData => $"{action.Type}  (unknown type)",
             _ => action.Type,
         };
@@ -123,6 +125,16 @@ public static class CutsceneActionSummary
             ? string.Empty
             : $"  orbit {Number(orbit.Degrees)}° {Number(orbit.DegreesPerSecond)}°/s {Number(orbit.Seconds)} s";
         return $"  {name} {source}{orbitText}{blend}";
+    }
+
+    /// <summary>The properties an AnimateTransform moves, in the order of the editor: "position, scale", "no track" when there is none.</summary>
+    private static string TrackNames(AnimateTransformCutsceneActionData animate)
+    {
+        string[] names = AnimateTransformCutsceneActionData.Properties
+            .Where(property => animate.FindTrack(property) != null)
+            .Select(VisualEffectProperties.GetName)
+            .ToArray();
+        return names.Length == 0 ? "no track" : string.Join(", ", names);
     }
 
     private static string LifetimeSuffix(CutsceneAudioLifetime lifetime) => lifetime == CutsceneAudioLifetime.World ? string.Empty : "  (game)";

@@ -101,6 +101,7 @@ public sealed class CutsceneActionPropertyMetadataTests
         ["FadeEntity.seconds"] = new(Minimum: 0),
         ["TintGroup.amount"] = new(Minimum: 0, Maximum: 1),
         ["TintGroup.seconds"] = new(Minimum: 0),
+        ["AnimateTransform.entity"] = new(CutsceneActionPropertySemantic.Entity),
         ["ExitOnInput.mapping"] = new(CutsceneActionPropertySemantic.ButtonsMapping),
         ["ExitOnInput.inputs"] = new(CutsceneActionPropertySemantic.InputList),
         ["ExitOnInput.next_cutscene"] = new(CutsceneActionPropertySemantic.Cutscene),

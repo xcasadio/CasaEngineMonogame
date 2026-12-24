@@ -159,6 +159,7 @@ public sealed class CutsceneActionCatalogTests
             ["FadeEntity"] = "FadeEntity  (none) → ? over 0 s",
             ["PlayEffect"] = "PlayEffect  (none)",
             ["TintGroup"] = "TintGroup  (none) over 0 s",
+            ["AnimateTransform"] = "AnimateTransform  (none)  no track over 0 s",
         };
 
         foreach (string type in AllTypes)

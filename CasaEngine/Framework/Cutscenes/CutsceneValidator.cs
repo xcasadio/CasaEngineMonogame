@@ -1,3 +1,4 @@
+using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Rendering.ScreenEffects;
 
 namespace CasaEngine.Framework.Cutscenes;
@@ -506,6 +507,10 @@ public static class CutsceneValidator
                 ValidateTintGroup(tintGroupAction, path, result);
                 break;
 
+            case AnimateTransformCutsceneActionData animateTransformAction:
+                ValidateAnimateTransform(animateTransformAction, path, result);
+                break;
+
             case SetVisibleCutsceneActionData setVisibleAction:
                 ValidateRequiredString(setVisibleAction.EntityName, "entity", setVisibleAction.FormatErrors, path, "SetVisible", result);
                 ValidateRequired(setVisibleAction.Visible, "visible", setVisibleAction.FormatErrors, path, "SetVisible", result);
@@ -809,6 +814,96 @@ public static class CutsceneValidator
         if (!action.FormatErrors.ContainsKey("seconds") && action.Seconds < 0f)
         {
             result.AddError(path, "TintGroup.seconds must be greater than or equal to zero.");
+        }
+    }
+
+    /// <summary>AnimateTransform (ADR-0405): one track at least among position, rotation and scale, each well formed, and a scale above zero.</summary>
+    private static void ValidateAnimateTransform(AnimateTransformCutsceneActionData action, string path, CutsceneValidationResult result)
+    {
+        const string actionName = "AnimateTransform";
+        ValidateRequiredString(action.EntityName, "entity", action.FormatErrors, path, actionName, result);
+        bool hasTrackError = false;
+        foreach ((string key, string message) in action.FormatErrors)
+        {
+            if (key != "entity")
+            {
+                hasTrackError |= key.StartsWith("tracks", StringComparison.Ordinal);
+                result.AddError(path, $"{actionName}.{message}");
+            }
+        }
+
+        if (action.Tracks.Count == 0 && !hasTrackError)
+        {
+            result.AddError(path, "AnimateTransform.tracks needs a position, a rotation or a scale track.");
+        }
+
+        for (int index = 0; index < action.Tracks.Count; index++)
+        {
+            VisualEffectPropertyTrack entry = action.Tracks[index];
+            string name = $"{actionName}.tracks.{VisualEffectProperties.GetName(entry.Property)}";
+            if (!AnimateTransformCutsceneActionData.Properties.Contains(entry.Property))
+            {
+                result.AddError(path, $"{name} is not a property of a transform: use position, rotation or scale.");
+                continue;
+            }
+
+            if (!ReferenceEquals(action.FindTrack(entry.Property), entry.Track))
+            {
+                result.AddError(path, $"{name} is given twice.");
+                continue;
+            }
+
+            ValidateTransformTrack(entry.Property, entry.Track, name, hasTrackError, path, result);
+        }
+    }
+
+    private static void ValidateTransformTrack(VisualEffectProperty property, EffectTrack track, string name, bool hasFormatError, string path, CutsceneValidationResult result)
+    {
+        bool isScale = property == VisualEffectProperty.Scale;
+        if (track.Kind != EffectTrackKind.Vector3 && !(isScale && track.Kind == EffectTrackKind.Number))
+        {
+            result.AddError(path, $"{name} must hold vectors{(isScale ? " or numbers" : string.Empty)}, but holds {track.Kind} values.");
+            return;
+        }
+
+        // A key the loader could not read is reported by the loader.
+        if (track.KeyCount == 0 && !hasFormatError)
+        {
+            result.AddError(path, $"{name} has no key.");
+        }
+
+        for (int index = 0; index < track.KeyCount; index++)
+        {
+            EffectTrackKey key = track.Keys[index];
+            if (key.Time < 0d)
+            {
+                result.AddError(path, $"{name}.keys[{index}].t must be greater than or equal to zero, but is {key.Time}.");
+            }
+
+            if (isScale && !(key.Value.X > 0f && (track.Kind == EffectTrackKind.Number || (key.Value.Y > 0f && key.Value.Z > 0f))))
+            {
+                result.AddError(path, $"{name}.keys[{index}].v must be above zero: an entity without size has no inverse transform. Use SetVisible or FadeEntity to make it disappear.");
+            }
+        }
+
+        if (track.ScaleByParameter != null && !CutscenePlayParameters.IsValidName(track.ScaleByParameter))
+        {
+            result.AddError(path, $"{name}.scale_by '{track.ScaleByParameter}' is not a parameter name: use ASCII letters, digits, '-' and '_'.");
+        }
+
+        if (track.Min is { } min && !float.IsFinite(min))
+        {
+            result.AddError(path, $"{name}.min must be a finite number.");
+        }
+
+        if (track.Max is { } max && !(float.IsFinite(max) && (!isScale || max > 0f)))
+        {
+            result.AddError(path, isScale ? $"{name}.max must be a finite number above zero." : $"{name}.max must be a finite number.");
+        }
+
+        if (track.Min > track.Max)
+        {
+            result.AddError(path, $"{name}.min ({track.Min}) is greater than its max ({track.Max}).");
         }
     }
 
