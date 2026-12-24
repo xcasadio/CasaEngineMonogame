@@ -4,6 +4,8 @@
 
 Un effet doit parfois soulever, creuser ou faire onduler le sol sur lequel il est joué, quel que soit ce sol. Il lui faut un maillage à lui, qui porte l'image du sol courant. Aujourd'hui un élément `mesh` d'un `.vfx` montre seulement la texture de son modèle : il faudrait un effet par décor, ou du code de jeu.
 
+Un effet doit aussi couper une entité en deux : son image, telle que le joueur la voit, est figée sur deux panneaux qui se séparent en une demi-seconde environ. Il lui faut l'image de l'entité seule, par la caméra de la vue, sans son décor.
+
 Équivalents modernes : `SceneCaptureComponent2D` d'Unreal avec sa liste `show_only_actors` ([API](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/SceneCaptureComponent2D)), une caméra d'Unity ou un `SubViewport` de Godot rendus dans une texture.
 
 **Règle moderne.** Toute décision suit cette règle : le moteur implémente les features comme un moteur de jeu moderne (Unity, Unreal, Godot). On ne reproduit pas le fonctionnement interne d'une plateforme d'origine ; on n'ajoute pas d'exception de feature qui ne soit pas « moderne » ; un jeu ne doit pas avoir à contourner les features du moteur dans son code de gameplay.
@@ -23,6 +25,8 @@ Un effet doit parfois soulever, creuser ou faire onduler le sol sur lequel il es
 ## What Changes
 
 - **`captures` dans le `.vfx`** : des images nommées, prises une fois. La source `entities` rend des entités désignées par une caméra orthographique déclarée.
+- **Deux choix explicites** par image : la caméra, `declared` (défaut) ou `view` ; le fond, opaque (défaut) ou transparent (`transparent: true`).
+- **`anchor: { "capture": … }` sur un `mesh`** : un panneau posé exactement là où la vue montrait l'entité.
 - **`texture_capture` sur un `mesh`** : le maillage montre cette image à la place de sa texture, pendant toute sa vie.
 - **`surface: opaque` sur un `mesh`** : le maillage écrit la profondeur, comme le décor qu'il remplace.
 - **Éditeur** : liste des captures, caméra, choix sur le `mesh`, vignette de l'image, annulation, enregistrement, aperçu.
@@ -33,8 +37,9 @@ Aucun changement incompatible : un fichier sans ces clés garde sa version, ses 
 ### Hors périmètre
 
 - Une capture refaite à chaque image (écran de surveillance, miroir, minicarte) et une capture posée sur une entité hors d'un effet.
-- Les ombres dynamiques, le brouillard et le ciel dans l'image ; un fond transparent.
-- Une projection perspective, et des entités désignées par un groupe de rendu.
+- Les ombres dynamiques et le ciel dans l'image ; le brouillard dans une image à caméra déclarée.
+- La découpe d'un modèle en géométrie réelle : les panneaux sont plats.
+- Une projection perspective déclarée, et des entités désignées par un groupe de rendu.
 - La déformation du maillage : chantier des éléments d'effet.
 - Cacher le vrai sol : une cutscene le fait avec `SetVisible`.
 
@@ -52,7 +57,7 @@ Les six fichiers `.vfx` : `VisualEffectAsset.cs`, `VisualEffectElements.cs`, `Vi
 
 **Ordre de fusion recommandé** : ce chantier passe en dernier, après l'ordre déjà fixé pour les autres (`world-attached-ui`, scène et cutscenes, éléments d'effet, particules). Versions du `.vfx`, réservées par le coordinateur : scène 11, éléments d'effet 12, particules 13, ce chantier 14, pour ses deux changements. La passe de capture (partie 1 des tâches) ne touche aucun fichier `.vfx` et s'écrit avant ces fusions.
 
-**Contrat avec le chantier des éléments d'effet** (son ADR-0414) : il expose `StaticModelEffectDraw.TextureOverride`, lue au dessin et substituée à la texture de tous les emplacements ; celui qui la pose garde la texture vivante. Ce chantier possède les clés `captures`, `texture_capture` et `surface`, et ajoute à côté l'indicateur interne `TextureOverrideIsLinear`.
+**Contrat avec le chantier des éléments d'effet** (son ADR-0414) : il expose `StaticModelEffectDraw.TextureOverride`, lue au dessin et substituée à la texture de tous les emplacements ; celui qui la pose garde la texture vivante. Ce chantier possède les clés `captures`, `texture_capture` et `surface`, et ajoute à côté les indicateurs internes `TextureOverrideIsLinear` et `TextureOverrideIsPremultiplied`. L'ADR-0414 dit encore qu'une image capturée est toujours opaque : l'ADR-0413 l'amende sur ce point. L'ancre `capture` réutilise le dessin hors index et la matrice au dessin de l'ancre `camera` (ADR-0412) : elle s'écrit après la fusion de ce chantier.
 
 ## Capabilities
 
@@ -66,14 +71,14 @@ Aucune.
 
 ## Impact
 
-- **Runtime** : nouveau dossier `CasaEngine/Framework/Rendering/Captures/`, `RenderPipeline.cs`, `CasaEngineGame.cs`, les quatre moteurs de rendu de composants (soumissions isolées), les fichiers de « Coordination ».
+- **Runtime** : nouveau dossier `CasaEngine/Framework/Rendering/Captures/`, `RenderPipeline.cs`, `CasaEngineGame.cs`, les quatre moteurs de rendu de composants (soumissions isolées), un shader `CaptureCoverage.fx`, les fichiers de « Coordination ».
 - **Éditeur** : `VisualEffectAssetInspectorPanel.cs`, `VisualEffectPreviewViewport.cs`, `CasaEngine.EditorServices/Effects/`.
 - **Tests** : `CasaEngine.Tests/Effects/`, `CasaEngine.Tests/Rendering/Captures/`, `CasaEngine.Tests/EditorServices/Effects/`.
 - `Entity.cs` et `CasaEngine/Framework/UI` ne sont pas modifiés. Aucune nouvelle dépendance.
 
 ## Documentation Impact
 
-- **Engine** : `docs/engine/visual-effects.md` (captures, formule des UV, limites), `docs/engine/render-pipeline.md`.
+- **Engine** : `docs/engine/visual-effects.md` (captures, formules des UV, entité coupée en panneaux, limites), `docs/engine/render-pipeline.md`.
 - **Editor** : la section de l'éditeur de `docs/engine/visual-effects.md`.
 - **Architecture** : `docs/architecture/render-pipeline.md` (passe de capture, soumissions isolées).
 - **Tutorials** : aucun ; la page moteur porte l'exemple.

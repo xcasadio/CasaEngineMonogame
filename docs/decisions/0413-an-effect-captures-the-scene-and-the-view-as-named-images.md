@@ -3,14 +3,15 @@
 - **Status**: Proposed
 - **Date**: 2026-12-24
 - **Source**: this chantier: the OpenSpec changes [add-visual-effect-scene-captures](../../openspec/changes/add-visual-effect-scene-captures/design.md) and [add-view-captures-and-post-process](../../openspec/changes/add-view-captures-and-post-process/design.md), branch `chantier/effect-captures`
-- **See also**: ADR-0086, ADR-0288, ADR-0289, ADR-0294, ADR-0322, ADR-0351, ADR-0378, ADR-0391, and ADR-0414 (amended for the colours of the run-time texture)
+- **See also**: ADR-0086, ADR-0288, ADR-0289, ADR-0294, ADR-0322, ADR-0351, ADR-0378, ADR-0391, ADR-0412, and ADR-0414 (amended for the colours and the opacity of the run-time texture)
 
 ## Context
 
-Two needs of a visual effect (`.vfx`) have no answer in the engine:
+Three needs of a visual effect (`.vfx`) have no answer in the engine:
 
 - An effect raises, digs or ripples the ground it is played on, whatever that ground is. A `mesh` element needs the picture of that ground, seen from above, instead of the texture of its model.
 - An effect reuses the picture the player sees, under the interface: a project shader distorts it, or a frozen copy is laid on meshes.
+- An effect cuts an entity in two: its picture, as the player sees it, is frozen on two panels that slide apart for about half a second. It needs the entity alone, without its scenery.
 
 Facts of the code at `b59012862`:
 
@@ -24,25 +25,30 @@ Modern engines answer the first need with a camera that renders a chosen set of 
 
 - **One notion.** A `.vfx` declares named images in `captures`. An image is taken once, at `start_seconds`, and kept until the effect was drawn for the last time. A `mesh` shows one with `texture_capture`.
 - **Two sources.**
-  - `entities`: the entities of `targets` (names or roles), descendants included, drawn by a declared orthographic camera. A named entity is drawn even when it is hidden; a descendant follows its own visibility. The request is served before any view of the next drawn frame, so the meshes that use it never wait.
+  - `entities`: the entities of `targets` (names or roles), descendants included, drawn by a declared orthographic camera, or by the camera of the view. A named entity is drawn even when it is hidden; a descendant follows its own visibility. The request is served before any view, in the first render that draws the step of `start_seconds`, so the image and the meshes that use it appear together.
   - `view`: the scene of the view, without the interface nor any screen-space layer. It exists at the end of that view, so its meshes appear on the next displayed frame.
-- **What a capture of entities holds.** Materials and world lights. No dynamic shadow, fog, depth warp, sky, ambient occlusion, bloom, camera occlusion or group tint: they depend on the player's view or on the moment.
-- **A captured image is opaque.** Its alpha is written to 1 at the end of the pass: the lit shaders write the alpha of the texture even for an opaque material, so it is not a coverage.
-- **Colours make the round trip.** Display colours in 8 bits when the view that decides (the active view of the world, else its first drawn view) uses the legacy pipeline; linear light in floating point, before the tone curve, when it uses the linear HDR one. An internal flag, set with the `TextureOverride` of ADR-0414, says that the image is linear: the effect shader then encodes the texel before its usual law, so any view, legacy or linear, reads it right and the tone curve applies once. This amends ADR-0414, which reads the run-time texture in display colours.
-- **Life of the targets.** Pooled, and freed by the rule of the HDR targets once unused. When the device loses the content, an image of entities is taken again once; an image of the view is not shown any more.
-- **Opaque effect meshes.** `surface: opaque` on a `mesh` puts it in the opaque queue with depth writes, an alpha cut at 0.5 and the depth warp of ADR-0322, so that its depth is the same in every pass. A stand-in for the ground sorted by its centre among the transparent draws would cover effects that stand on it.
+- **Camera of the view** (`camera.type: view`, `declared` by default). The capture gives a frame: a rectangle in metres, centred on its anchor and parallel to the image plane. The eye and the orientation are those of the view that decides the colours (the active view of the world, else its first drawn view), redrawn in that very render; the projection is off-centre, so that the frame fills the image exactly, whatever the field of view and the window.
+- **A `mesh` sits on that frame** with `anchor: { "capture": "<name>" }`: origin at its centre, x to the right, y up, z towards the eye, in metres, frozen in the world when the image is taken. The image is the projection of the entities on that rectangle from that eye, so a still panel covers the very pixels of the entity. The `position` track slides in the plane of the frame. In another view the panels are the same flat objects.
+- **What a capture of entities holds.** Materials and world lights. With a declared camera, no dynamic shadow, fog, depth warp, sky, ambient occlusion, bloom, camera occlusion or group tint: they depend on the player's view or on the moment. With the camera of the view the image stands for what that view shows, so fog, depth warp and group tint are kept; the rest stays out.
+- **A captured image is opaque by default.** Its alpha is written to 1 at the end of the pass: the lit shaders write the alpha of the texture even for an opaque material, so it is not a coverage.
+- **Transparent background on request** (`transparent: true`). The coverage is measured on the colours, never read from the shaders: the entities are drawn over black, then over white, and the coverage is one minus the difference. An opaque surface has the same colour on both, hence 1, whatever the alpha of its texture. The image is kept premultiplied, so that filtering does not darken its edges, and an internal flag makes the effect shader divide the filtered texel by its coverage before its usual law. An opaque image is never divided.
+- **Colours make the round trip.** Display colours in 8 bits when the view that decides (the active view of the world, else its first drawn view) uses the legacy pipeline; linear light in floating point, before the tone curve, when it uses the linear HDR one. An internal flag, set with the `TextureOverride` of ADR-0414, says that the image is linear: the effect shader then encodes the texel before its usual law, so any view, legacy or linear, reads it right and the tone curve applies once. This amends ADR-0414, which reads the run-time texture in display colours and says that a captured image is always opaque.
+- **Life of the targets.** Pooled, and freed by the rule of the HDR targets once unused. When the device loses the content, an image of entities is taken again once, by the same camera; an image of the view is not shown any more.
+- **Opaque effect meshes.** `surface: opaque` on a `mesh` puts it in the opaque queue with depth writes, an alpha cut at 0.5 and the depth warp of ADR-0322, so that its depth is the same in every pass. A stand-in for the ground sorted by its centre among the transparent draws would cover effects that stand on it. Refused with an image of the camera of the view, which already holds the warp, and with a transparent image.
 - **A `post_process` element.** A project effect redraws the image of the view as a screen-space layer at `ScreenLayerOrder.PostProcess` = 50: after the scene, before the veil, the 2D layer and the interface. One layer per view draws every active element. Its shader parameters follow tracks in seconds. It has no history: the result depends on the time of the effect alone.
 - **No new cutscene action.** `PlayEffect` starts both, on the clock of the world or of the game.
 - **ADR-0288 is unchanged.** It stays the pass for an effect that reads its own output, interface included, at the pace of the game.
 - **Format.** Additive, version 14 of `.vfx`. A file that uses none of these keys keeps its version and its bytes.
 
-Set aside: a catalogued render texture asset (shared between plays, one more asset to manage); a capture key on each `mesh` (the same picture taken several times); rendering during the update (the middle of a step, outside the render scope); one more scope on `ScreenFeedbackService` (single, stepped by the game, with a history); a render group as the source and a perspective camera (no need asks for them); a named image as an input of a `post_process` shader (linear light mixed with display colours).
+Set aside: a catalogued render texture asset (shared between plays, one more asset to manage); a capture key on each `mesh` (the same picture taken several times); rendering during the update (the middle of a step, outside the render scope); one more scope on `ScreenFeedbackService` (single, stepped by the game, with a history); a render group as the source and a declared perspective camera (no need asks for them); the whole picture of the view on panels anchored to the camera (the cut would not follow the entity, and the depth of the panels would be a guess); `facing: camera_plane` for the panels (their `position` track would follow the axes of the world); an alpha forced to 1 in the opaque shaders (it changes every material and misses the blended parts); a coverage read from the depth (blended parts write none); a named image as an input of a `post_process` shader (linear light mixed with display colours).
 
 ## Consequences
 
 - One effect works on any ground, and a game writes no rendering code for it.
 - The stand-in ground receives no shadow of the actors, and does not follow a tint of its group: it carries its own tint tracks.
 - The author of the model writes the UV that match the capture camera.
+- A transparent capture draws its entities twice, once per play. An additive or subtractive glow outside the silhouette has no coverage: it is not shown in linear light, and shows as an ordinary blend in display colours.
+- The panels hold no dynamic shadow: an entity that stands in a shadow brightens when they take over. They lie at the depth of the frame, and what stands out of the frame is cut.
 - A view drawn straight into the back buffer goes through the scene target while a `post_process` runs or a view capture waits. A view that keeps its colour from frame to frame cannot be read: one warning, no effect.
 - Under a 2D camera, a layer below order 100 makes the `BelowUI` veil a screen-space layer (ADR-0391) for as long as a `post_process` runs.
 - The editor composes inside the HDR target in the linear pipeline, so the preview of a `post_process` can differ there from the game.

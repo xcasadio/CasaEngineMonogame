@@ -6,7 +6,7 @@ Les faits lus sont dans `proposal.md`. La décision est l'ADR-0413, commune aux 
 
 ## Goals / Non-Goals
 
-**Goals :** un effet unique qui déforme le sol de n'importe quel décor ; une image prête à la première image où le maillage paraît ; aucune allocation par image due aux captures.
+**Goals :** un effet unique qui déforme le sol de n'importe quel décor ; l'image d'une entité vue par le joueur, coupée en panneaux qui se séparent ; une image prête à la première image où le maillage paraît ; aucune allocation par image due aux captures.
 
 **Non-Goals :** voir « Hors périmètre » de `proposal.md`.
 
@@ -58,11 +58,11 @@ Pour cette vue de dessus, un sommet au point `(x, z)` autour de l'ancre a les UV
 
 `pixel_width` et `pixel_height` vont de 16 à 4096. `background` est une couleur RVB, noire par défaut, montrée là où la caméra ne voit aucune des entités.
 
-*Rejetée :* une projection perspective. Aucun besoin ne la demande ; une clé `projection` pourra l'ajouter.
+Une caméra peut aussi être celle de la vue : voir D11. Une projection perspective **déclarée** reste hors périmètre : aucun besoin ne la demande.
 
 ### 4. Quand l'image est prise (D4)
 
-L'effet dépose une demande. `RenderPipeline.Render` la sert avant toute vue, à la première image dessinée qui suit, une seule fois. Les maillages qui l'utilisent sont donc prêts dès leur première image. La prise a lieu dans la portée de rendu : elle voit les poses dessinées. Elle passe après `DrawWorldUIToTextures` et `DrawTileMapSurfacesToTextures`, dont le sol peut porter les textures.
+L'effet dépose une demande. `RenderPipeline.Render` la sert avant toute vue, une seule fois, au premier rendu qui dessine le pas de `start_seconds` : celui où les maillages qui l'utilisent paraissent (« Instant de la prise », D13). La prise a lieu dans la portée de rendu : elle voit les poses dessinées. Elle passe après `DrawWorldUIToTextures` et `DrawTileMapSurfacesToTextures`, dont le sol peut porter les textures.
 
 *Rejeté :* rendre pendant la mise à jour. L'image serait prise au milieu d'un pas, avant la fin des autres actions, et hors de la portée de rendu.
 
@@ -70,9 +70,9 @@ La passe pose `World.CurrentRenderFrame`, que les composants lisent, et le remet
 
 ### 5. Ce que l'image contient (D5)
 
-Les matériaux et les lumières du monde, tels quels. Sont exclus : ombres dynamiques, brouillard, déformation de profondeur, ciel, occlusion ambiante, bloom, retrait devant la caméra (ADR-0394) et teinte de groupe (ADR-0404). Ces effets dépendent de la vue du joueur ou de l'instant ; figés dans l'image, ils seraient faux ensuite. Un maillage qui remplace un sol teinté porte ses propres pistes `tint_color` et `tint_amount`.
+Les matériaux et les lumières du monde, tels quels. Avec une caméra déclarée, sont exclus : ombres dynamiques, brouillard, déformation de profondeur, ciel, occlusion ambiante, bloom, retrait devant la caméra (ADR-0394) et teinte de groupe (ADR-0404). Ces effets dépendent de la vue du joueur ou de l'instant ; figés dans l'image, ils seraient faux ensuite. Un maillage qui remplace un sol teinté porte ses propres pistes `tint_color` et `tint_amount`.
 
-**L'image est opaque.** Les shaders éclairés écrivent l'alpha de la texture même pour un matériau opaque : ce n'est pas une couverture. La passe écrit donc un alpha de 1 partout, à la fin. Aucun lecteur n'a de cas particulier, et la vignette de l'éditeur est juste. La cible n'a pas de multi-échantillonnage : aucun bord n'a de couverture partielle.
+**L'image est opaque par défaut.** Les shaders éclairés écrivent l'alpha de la texture même pour un matériau opaque : ce n'est pas une couverture. La passe écrit donc un alpha de 1 partout, à la fin. Aucun lecteur n'a de cas particulier, et la vignette de l'éditeur est juste. Un fond transparent se demande (D12), et ne lit pas non plus l'alpha des shaders. La cible n'a pas de multi-échantillonnage : aucun bord n'a de couverture partielle.
 
 ### 6. Les couleurs font l'aller et retour (D6)
 
@@ -94,6 +94,7 @@ Un sol en file transparente serait trié par son centre : une flamme plus lointa
 `surface` vaut `transparent` (défaut, comportement actuel) ou `opaque` : file opaque, profondeur lue et écrite, pixels d'alpha inférieur à 0,5 rejetés. Avec une image capturée, aucun pixel n'est rejeté. Le maillage ne projette pas d'ombre et n'en reçoit pas. La clé vaut pour tout `mesh`, avec ou sans capture.
 
 - `blend`, les pistes `blend` et `opacity`, et `render_layer: background` (ADR-0415) sont refusés avec `opaque`.
+- Une image prise par la caméra de la vue, ou à fond transparent, est refusée avec `opaque` : la première contient déjà la déformation de profondeur (D11), la seconde a besoin du mélange.
 - `facing`, l'ancre `camera` (ADR-0412), `morph` (ADR-0410), `flipbook` et `uv_offset` (ADR-0414) sont permis.
 
 `SceneDepthPass` lit `ShadowMaskTexture`, que `StaticEffectMaterial` ne donne pas, et la transformation d'UV de l'item, pas celle de l'effet. La découpe de la profondeur doit utiliser la texture, le seuil et la transformation de la couleur. La déformation est dans le tampon de sommets (ADR-0410) : la passe de profondeur la dessine déjà.
@@ -110,16 +111,86 @@ La cible vient de `RenderTargetPool` à la prise et y retourne quand l'effet est
 
 ### 9. Format (D9)
 
-`captures`, `texture_capture` ou `surface: opaque` demandent la version 14 ; dans une version plus ancienne, ils sont refusés avec leur chemin. Un défaut n'est pas écrit. Aucune migration n'est nécessaire : les fichiers existants n'ont pas ces clés. Une source inconnue est une erreur de validation, ce qui laisse la place à d'autres sources.
+`captures`, `texture_capture` ou `surface: opaque` demandent la version 14 ; dans une version plus ancienne, ils sont refusés avec leur chemin. Un défaut n'est pas écrit. Les clés de D11 à D13 en font partie. Aucune migration n'est nécessaire : les fichiers existants n'ont pas ces clés. Une source inconnue est une erreur de validation, ce qui laisse la place à d'autres sources.
 
 ### 10. Éditeur et aperçu (D10)
 
 L'inspecteur gagne une section « Captures » : ajouter, dupliquer, renommer, supprimer, régler. Renommer met à jour les éléments qui citent l'image, dans la même entrée d'historique. Supprimer une image citée laisse une erreur de validation visible. Le `mesh` choisit son image dans une liste. Une vignette montre l'image prise par l'aperçu.
 
-L'aperçu lie les rôles des captures au sol témoin du chantier de la scène, visible, et le dit. Après un saut dans le temps, l'image est celle du moment où l'aperçu l'a dessinée.
+L'aperçu lie les rôles des captures au sol témoin du chantier de la scène, visible, et le dit. Après un saut dans le temps, l'image est celle du moment où l'aperçu l'a dessinée. Une caméra `view` y est celle de l'aperçu ; la vignette d'une image transparente est posée sur un damier.
+
+### 11. La caméra de la vue (D11)
+
+Besoin : une entité est coupée en deux. Son image, vue par le joueur, est montrée par deux panneaux qui se séparent en une demi-seconde environ.
+
+```json
+"captures": {
+  "cut": {
+    "source": "entities",
+    "targets": ["$target"],
+    "camera": { "type": "view", "anchor": { "target": "$target", "offset": { "x": 0, "y": 1, "z": 0 } }, "width": 3, "height": 3 },
+    "transparent": true,
+    "pixel_width": 512, "pixel_height": 512
+  }
+},
+"elements": [
+  { "type": "mesh", "name": "Upper half", "model": "…", "texture_capture": "cut", "anchor": { "capture": "cut" },
+    "tracks": { "position": "…" } }
+]
+```
+
+`camera.type` vaut `declared` (défaut, non écrit, D3) ou `view`. Avec `view`, `anchor`, `width` et `height` décrivent un **cadre** : un rectangle en mètres, centré sur le point de l'ancre, parallèle au plan de l'image de la vue. `rotation_degrees`, `near` et `far` y sont refusés : l'orientation et les plans sont ceux de la vue.
+
+**Projection.** L'œil et l'orientation sont ceux de la vue. La projection est décentrée pour que le cadre remplisse exactement l'image. Avec `c` le centre du cadre dans le repère de la vue, `d = −c.z` et `n` le plan proche, ses bords au plan proche sont `(c.x ± width / 2) × n / d` et `(c.y ± height / 2) × n / d`. Si la vue est orthographique, le facteur `n / d` disparaît. Le champ de vision, le format et la taille de la fenêtre n'interviennent pas.
+
+**Quelle vue.** Celle de D6 : la vue active si elle montre le monde de l'effet, sinon la première dessinée. Une seule vue donne la caméra, l'environnement et le mode de couleur. Pour `view`, elle doit être redessinée à ce rendu même : une vue ralentie ou à la demande fait attendre l'image, et les panneaux ne sont pas dessinés d'ici là. Dans les autres vues, les panneaux sont les mêmes objets plats, vus de biais.
+
+**Contenu.** L'image remplace ce que cette vue montre. Le brouillard, la déformation de profondeur et la teinte de groupe sont donc **gardés**, à l'inverse de D5 : les techniques transparentes d'effet ne les appliquent pas, il n'y a pas de double effet. Le centre du cadre est le point de l'ancre tel qu'il est dessiné (`DepthWarp.Apply`). Restent exclus : ombres dynamiques, ciel, occlusion ambiante, bloom et retrait devant la caméra.
+
+**Cas refusé.** Un centre qui n'est pas entre les plans proche et lointain : l'image n'est pas prise, le maillage n'est pas dessiné, un seul avertissement.
+
+*Rejetés :* l'image entière de la vue sur des panneaux ancrés à la caméra (`unit: view`, ADR-0412) : la ligne de coupe ne suivrait pas l'entité, la profondeur des panneaux serait à deviner, et la cible aurait la taille de la fenêtre. Un cadre calculé sur les limites de l'entité : il changerait avec la pose, et l'auteur du modèle ne pourrait pas écrire ses UV.
+
+### 12. Le fond transparent (D12)
+
+`transparent` vaut `false` par défaut, non écrit. `background` y est refusé. La clé vaut pour les deux caméras.
+
+**Couverture.** L'alpha écrit par un shader n'est pas une couverture (D5). Elle est donc mesurée sur les couleurs : la passe dessine deux fois les mêmes entités, sur fond noir puis sur fond blanc.
+
+- `couverture = 1 − moyenne(blanc − noir)`, bornée à [0, 1] ;
+- `couleur prémultipliée = noir`.
+
+Un pixel opaque a la même couleur sur les deux fonds : couverture de 1, quel que soit l'alpha de sa texture. Un pixel mélangé laisse passer une part du fond : la couverture est l'autre part. Aucun matériau ni aucun moteur de rendu ne change. Un petit shader (`CaptureCoverage.fx`) combine les deux images ; les deux cibles de travail retournent aussitôt à la réserve.
+
+**Bords.** L'image est gardée prémultipliée : le filtrage mélange alors la couleur et la couverture dans les mêmes proportions. Un second indicateur interne, `TextureOverrideIsPremultiplied`, dit au shader d'effet de diviser le texel **filtré** par sa couverture, avant l'encodage de D6 et la loi habituelle, qui le remultiplie. Couverture nulle : couleur nulle. Un bord n'est ainsi ni assombri ni éclairci, et la teinte et l'opacité gardent leur loi. Une image opaque ne porte pas l'indicateur : aucune division, aucun changement.
+
+**Limite.** Un rendu additif ou soustractif **hors** de la silhouette (lueur, particules) n'a pas de couverture. En lumière linéaire il n'est pas montré ; en couleurs d'affichage, le fond blanc sature et il paraît comme un mélange ordinaire. Sur la silhouette, il est juste.
+
+*Rejetés :* forcer l'alpha à 1 dans les shaders opaques : cela changerait tous les matériaux et ne donnerait pas la couverture d'un décalque posé dessus. Lire la profondeur : les parties transparentes n'y sont pas.
+
+### 13. Poser un panneau sur le cadre (D13)
+
+Une nouvelle source d'ancre d'un `mesh` : `"anchor": { "capture": "cut" }`. Le repère de l'élément est le cadre de la prise : origine au centre, x à droite, y en haut, z vers l'œil, en mètres. Il est **figé dans le monde** à l'instant de la prise.
+
+- **Exactitude.** L'image est la projection des entités sur ce rectangle, depuis cet œil. Un panneau de `width` × `height` posé dessus se projette donc sur les pixels mêmes de l'entité, pour tous ses points, proches ou lointains. L'image et les panneaux paraissent au même rendu, avec la même caméra.
+- **UV.** `u = 0,5 + x / width`, `v = 0,5 − y / height`, sur la pose de repos. Les deux moitiés sont deux modèles qui partagent les mêmes sommets sur la coupe : ni trou ni recouvrement avant la séparation.
+- **Glissement.** Les pistes `position` (mètres), `rotation` et `scale`, et `offset`, sont dans les axes du cadre. Avec `facing: camera_plane`, l'orientation serait juste, mais une piste `position` suit les axes du monde (ADR-0396) : le panneau sortirait de son plan.
+- **Ensuite.** Si la caméra bouge, les panneaux restent à leur place dans le monde.
+- **Refusés :** `facing`, `follow`, `end_anchor`, les autres clés d'ancre, une capture autre qu'une source `entities` à caméra `view`, et cette source sur un autre type d'élément.
+
+La pose est connue au rendu, pas au pas. Le mécanisme est celui de l'ancre `camera` de l'ADR-0412 : la pose de l'élément reste dans le repère, une matrice s'applique au dessin, et `World` dessine l'élément hors de l'index spatial. La matrice est celle du cadre au lieu de celle de la vue.
+
+**Instant de la prise.** Une demande est servie au premier rendu qui dessine le pas de `start_seconds`, celui où ses maillages paraissent. Sur une horloge interpolée (ADR-0378), ce rendu peut venir après la demande : prise plus tôt, l'image aurait une autre caméra que les panneaux. La règle vaut pour toutes les captures. Pour un relais sans image vide ni double, la cutscene cache l'entité au pas où elle joue l'effet, et l'entité est dessinée sur la même horloge que lui.
+
+**Contenu perdu.** La reprise de D8 garde l'œil et le cadre de la première prise ; la pose est celle du moment.
 
 ## Risks / Trade-offs
 
+- **Relais entité → panneaux** : une entité à l'ombre s'éclaire au relais, car l'image n'a pas d'ombre dynamique. Le grain peut changer si `pixel_width` est loin de la taille à l'écran.
+- **Profondeur des panneaux** : ils sont au plan du cadre, pas à celle de chaque point de l'entité. Un mur contre l'entité peut couper le haut d'un panneau quand la caméra plonge ; `offset` sur z le rapproche, au prix d'un léger grossissement.
+- **Cadre trop petit** : ce qui en dépasse est coupé. En perspective, une partie plus proche de l'œil que l'ancre demande un cadre un peu plus grand.
+- **Coût du fond transparent** : les entités désignées sont dessinées deux fois, une seule fois par lecture.
+- **Bords sans multi-échantillonnage** : si la vue en a, le contour de l'entité est un peu moins lisse après le relais.
 - **Ombres des personnages** : elles n'apparaissent pas sur le sol de remplacement. Acceptable pour un effet court ; documenté.
 - **Reflets** : le spéculaire est celui de la caméra de capture. Négligeable sur un sol mat.
 - **Mémoire** : 1024 × 1024 coûte 4 Mo en 8 bits et 8 Mo en virgule flottante, plus 4 Mo de profondeur, gardés avec l'image.
@@ -133,4 +204,4 @@ Additif. Retour en arrière : retirer les clés.
 
 ## Open Questions
 
-Aucune. Réponses du coordinateur (2026-12-24) : version 14 pour les deux changements ; `TextureOverride` au chantier des éléments d'effet, `captures`, `texture_capture` et `surface` à celui-ci ; sol désigné par `targets` ; ni `group`, ni perspective.
+Aucune. Réponses du coordinateur (2026-12-24) : version 14 pour les deux changements ; `TextureOverride` au chantier des éléments d'effet, `captures`, `texture_capture` et `surface` à celui-ci ; sol désigné par `targets` ; ni `group`, ni perspective déclarée. La caméra de la vue et le fond transparent (D11 à D13) sont ajoutés à sa demande, sous réserve de vérification.

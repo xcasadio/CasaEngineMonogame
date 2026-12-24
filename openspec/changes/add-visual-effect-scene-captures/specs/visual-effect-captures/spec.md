@@ -2,7 +2,7 @@
 
 ### Requirement: Image d'entités désignées
 
-Un `.vfx` SHALL accepter des images nommées dans `captures`. La source `entities` SHALL rendre une seule fois, par la caméra orthographique déclarée, les entités de `targets`, descendants compris, et rien d'autre. Une entité désignée MUST être dessinée même cachée ; un descendant MUST suivre sa propre visibilité. L'image MUST être opaque.
+Un `.vfx` SHALL accepter des images nommées dans `captures`. La source `entities` SHALL rendre une seule fois, par la caméra orthographique déclarée ou par celle de la vue, les entités de `targets`, descendants compris, et rien d'autre. Une entité désignée MUST être dessinée même cachée ; un descendant MUST suivre sa propre visibilité. L'image MUST être opaque, sauf si la capture demande un fond transparent.
 
 Source : ADR-0413 ; `CasaEngine/Framework/Rendering/RenderPipeline.cs`
 
@@ -36,6 +36,58 @@ Source : ADR-0413 ; `CasaEngine/Framework/Rendering/RenderPipeline.cs`
 - **WHEN** le jeu a soumis un maillage pendant sa mise à jour
 - **THEN** ce maillage n'est pas dans l'image et reste dessiné dans la vue
 
+### Requirement: Caméra de la vue et panneaux
+
+Une capture dont `camera.type` vaut `view` SHALL être prise depuis l'œil et avec l'orientation de la vue active si elle montre le monde de l'effet, sinon de la première vue dessinée, dans un cadre de `width` × `height` mètres centré sur son ancre. Un `mesh` ancré à cette capture SHALL être posé dans ce cadre, figé dans le monde à l'instant de la prise. Sans la clé, la caméra MUST être la caméra déclarée.
+
+Source : ADR-0413 ; `CasaEngine/Framework/Rendering/Captures/SceneCaptureCamera.cs`
+
+#### Scenario: Relais exact
+
+- **WHEN** un effet montre l'image d'une entité sans ombre ni lueur, contenue dans le cadre, sur deux panneaux immobiles qui couvrent le cadre, et que l'entité est cachée au même pas
+- **THEN** la vue ne change pas, au filtrage près, en perspective comme en orthographique, avec ou sans déformation de profondeur
+
+#### Scenario: Panneaux qui glissent
+
+- **WHEN** les pistes `position` écartent les deux panneaux pendant une demi-seconde
+- **THEN** chacun glisse dans le plan du cadre et garde l'image prise, même si l'entité ou la caméra bouge
+
+#### Scenario: Deux vues
+
+- **WHEN** deux vues montrent le monde et que la seconde est active
+- **THEN** l'image est prise par la caméra de la seconde, et les panneaux sont au même endroit du monde dans les deux
+
+#### Scenario: Horloge interpolée
+
+- **WHEN** l'effet démarre sur une horloge interpolée pendant un mouvement de caméra
+- **THEN** l'image est prise au rendu où les panneaux paraissent, avec la caméra de ce rendu
+
+#### Scenario: Ancre derrière la caméra
+
+- **WHEN** le centre du cadre est derrière l'œil
+- **THEN** aucune image n'est prise, les panneaux ne sont pas dessinés et un seul avertissement est écrit
+
+### Requirement: Fond transparent
+
+Une capture avec `transparent: true` SHALL avoir une couverture de 1 là où une surface opaque est visible, de 0 là où aucune entité n'est vue, et la part du fond cachée là où un mélange est visible. Cette couverture MUST ne pas dépendre de l'alpha écrit par les shaders. Sans la clé, l'image MUST rester celle d'une capture opaque.
+
+Source : ADR-0413 ; `CasaEngine/Framework/Rendering/Captures/SceneCapturePass.cs`
+
+#### Scenario: Matériau opaque à texture d'alpha partiel
+
+- **WHEN** l'entité a un matériau opaque dont la texture a un alpha de 0,5
+- **THEN** sa couverture est de 1 et sa couleur est celle du même matériau avec un alpha de 1
+
+#### Scenario: Partie transparente
+
+- **WHEN** une partie de l'entité est mélangée à 50 % sur le vide
+- **THEN** sa couverture est de 0,5, et le panneau posé sur un décor donne la couleur de l'entité dessinée sur ce décor
+
+#### Scenario: Bords
+
+- **WHEN** une entité claire est montrée sur un décor clair, par un panneau réduit de moitié
+- **THEN** aucun pixel du bord n'est plus sombre que le plus sombre des deux
+
 ### Requirement: Maillage qui montre une image
 
 Un élément `mesh` avec `texture_capture` SHALL montrer l'image nommée à la place de la texture de son modèle, pendant toute sa vie. Il MUST être dessiné dès sa première image quand la source est `entities`. Un nom inconnu MUST être une erreur de validation avec son chemin.
@@ -59,7 +111,7 @@ Source : ADR-0413 ; `CasaEngine/Framework/Rendering/Models/StaticModelEffectDraw
 
 ### Requirement: Surface opaque d'un maillage d'effet
 
-Un `mesh` avec `surface: opaque` SHALL lire et écrire la profondeur dans la file opaque, rejeter les pixels d'alpha inférieur à 0,5 et suivre la déformation de profondeur de la vue comme le décor. `blend`, les pistes `blend` et `opacity` et `render_layer: background` MUST y être refusés. Sans la clé, l'image MUST rester identique au bit près.
+Un `mesh` avec `surface: opaque` SHALL lire et écrire la profondeur dans la file opaque, rejeter les pixels d'alpha inférieur à 0,5 et suivre la déformation de profondeur de la vue comme le décor. `blend`, les pistes `blend` et `opacity`, `render_layer: background`, et une image prise par la caméra de la vue ou à fond transparent, MUST y être refusés. Sans la clé, l'image MUST rester identique au bit près.
 
 Source : ADR-0413 ; `CasaEngine/Framework/Materials/Runtime/StaticEffectMaterial.cs`
 
