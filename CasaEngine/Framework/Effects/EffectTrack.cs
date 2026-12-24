@@ -19,6 +19,9 @@ public enum EffectTrackKind
 
     /// <summary>An integer choice, such as a blend mode (component X, rounded). Always read as a step.</summary>
     Enum,
+
+    /// <summary>A vector of two numbers (components X, Y; ADR-0414).</summary>
+    Vector2,
 }
 
 /// <summary>How a track goes from one key to the next.</summary>
@@ -136,6 +139,8 @@ public sealed class EffectTrack
     }
 
     public void AddNumberKey(double time, float value) => AddKey(time, new Vector4(value, 0f, 0f, 0f));
+
+    public void AddVector2Key(double time, Vector2 value) => AddKey(time, new Vector4(value, 0f, 0f));
 
     public void AddVectorKey(double time, Vector3 value) => AddKey(time, new Vector4(value, 0f));
 
@@ -263,7 +268,7 @@ public sealed class EffectTrack
 
     private bool IsContinuousKind()
     {
-        return Kind is EffectTrackKind.Number or EffectTrackKind.Vector3 or EffectTrackKind.Color;
+        return Kind is EffectTrackKind.Number or EffectTrackKind.Vector2 or EffectTrackKind.Vector3 or EffectTrackKind.Color;
     }
 
     private Vector4 Apply(Vector4 value, float multiplier)
@@ -272,6 +277,10 @@ public sealed class EffectTrack
         if (Kind != EffectTrackKind.Number)
         {
             value.Y = ApplyComponent(value.Y, multiplier);
+        }
+
+        if (Kind is EffectTrackKind.Vector3 or EffectTrackKind.Color)
+        {
             value.Z = ApplyComponent(value.Z, multiplier);
         }
 

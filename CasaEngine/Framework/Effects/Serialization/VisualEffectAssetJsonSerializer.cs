@@ -261,9 +261,11 @@ public static class VisualEffectAssetJsonSerializer
     private static bool UsesParticleColor(VisualEffectElement element)
         => element is VisualEffectParticlesElement && element.FindTrack(VisualEffectProperty.Color) != null;
 
-    // ADR-0415: a mesh in the background layer.
+    // ADR-0415: a mesh in the background layer. ADR-0414: a texture offset track (on any element, so that the validator reports it
+    // where it is not allowed).
     private static bool UsesElementView(VisualEffectElement element)
-        => element is VisualEffectMeshElement mesh && (mesh.RenderLayer != MeshRenderLayer.Default || mesh.BackgroundPriority != 0);
+        => element is VisualEffectMeshElement mesh && (mesh.RenderLayer != MeshRenderLayer.Default || mesh.BackgroundPriority != 0)
+            || element.FindTrack(VisualEffectProperty.UvOffset) != null;
 
     // The keys of version 12, read from the file: a key at its default value is refused in an older version too, and a key on an
     // element that does not take it is reported instead of being ignored.
@@ -271,6 +273,10 @@ public static class VisualEffectAssetJsonSerializer
     {
         ValidateElementViewKey(elementNode, RenderLayerKey, path, version, errors, element is VisualEffectMeshElement, "mesh");
         ValidateElementViewKey(elementNode, BackgroundPriorityKey, path, version, errors, element is VisualEffectMeshElement, "mesh");
+        if (version < VisualEffectAsset.ElementViewVersion && element.FindTrack(VisualEffectProperty.UvOffset) != null)
+        {
+            AddError(errors, Join(path, "tracks.uv_offset"), "requires visual effect version 12.");
+        }
     }
 
     private static void ValidateElementViewKey(JObject node, string key, string path, int version, List<VisualEffectValidationMessage> errors, bool allowed, string allowedOn)
@@ -785,7 +791,7 @@ public static class VisualEffectAssetJsonSerializer
     private static JObject SaveTrack(VisualEffectProperty property, EffectTrack track)
     {
         var node = new JObject();
-        bool continuous = track.Kind is EffectTrackKind.Number or EffectTrackKind.Vector3 or EffectTrackKind.Color;
+        bool continuous = track.Kind is EffectTrackKind.Number or EffectTrackKind.Vector2 or EffectTrackKind.Vector3 or EffectTrackKind.Color;
         if (continuous && track.Interpolation != EffectTrackInterpolation.Linear)
         {
             node["interpolation"] = track.Interpolation == EffectTrackInterpolation.Step ? "step" : "ease";
@@ -825,6 +831,8 @@ public static class VisualEffectAssetJsonSerializer
     {
         switch (kind)
         {
+            case EffectTrackKind.Vector2:
+                return new JObject { ["x"] = value.X, ["y"] = value.Y };
             case EffectTrackKind.Vector3:
                 return SaveVector3(new Vector3(value.X, value.Y, value.Z));
             case EffectTrackKind.Color:
@@ -1535,6 +1543,17 @@ public static class VisualEffectAssetJsonSerializer
                 AddError(errors, valuePath, property == VisualEffectProperty.Scale && token is JObject
                     ? $"must be a number, the same kind as the other keys of the track (a scale track holds numbers or vectors, not both), but is {Describe(token)}."
                     : NumberMessage(token));
+                return false;
+            case EffectTrackKind.Vector2:
+                if (token is JObject pairNode
+                    && TryGetNumber(pairNode["x"], out double pairX)
+                    && TryGetNumber(pairNode["y"], out double pairY))
+                {
+                    value = new Vector4((float)pairX, (float)pairY, 0f, 0f);
+                    return true;
+                }
+
+                AddError(errors, valuePath, $"must be {{ \"x\", \"y\" }}, two finite numbers, but is {Describe(token)}.");
                 return false;
             case EffectTrackKind.Vector3:
                 if (token is JObject vectorNode

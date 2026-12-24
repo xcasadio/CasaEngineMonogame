@@ -743,6 +743,11 @@ public static class VisualEffectValidator
                 result.AddError(trackPath, $"a {DescribeType(element.Type)} element cannot animate {VisualEffectProperties.GetName(entry.Property)}.");
             }
 
+            if (entry.Property == VisualEffectProperty.UvOffset && element is VisualEffectMeshElement { Flipbook: not null })
+            {
+                result.AddError(trackPath, "a texture offset cannot be used with a flipbook: it would show the neighbouring cells.");
+            }
+
             ValidateTrack(asset, element.Type, entry.Property, entry.Track, trackPath, result);
         }
     }

@@ -64,6 +64,12 @@ public enum VisualEffectProperty
     /// model is placed at this pivot and grows and turns about it.
     /// </summary>
     Position,
+
+    /// <summary>
+    /// An offset added to the texture coordinates, a vector of two numbers in texture sizes: 1 is one full turn (meshes without a
+    /// flipbook only, ADR-0414).
+    /// </summary>
+    UvOffset,
 }
 
 /// <summary>A property and the track that animates it.</summary>
@@ -105,6 +111,7 @@ public static class VisualEffectProperties
             VisualEffectProperty.DissolveEdgeColor => "dissolve_edge_color",
             VisualEffectProperty.DissolveEdgeWidth => "dissolve_edge_width",
             VisualEffectProperty.Position => "position",
+            VisualEffectProperty.UvOffset => "uv_offset",
             _ => throw new ArgumentOutOfRangeException(nameof(property), property, "Unknown effect property."),
         };
     }
@@ -149,14 +156,15 @@ public static class VisualEffectProperties
             VisualEffectProperty.DissolveEdgeColor => EffectTrackKind.Color,
             VisualEffectProperty.DissolveEdgeWidth => EffectTrackKind.Number,
             VisualEffectProperty.Position => EffectTrackKind.Vector3,
+            VisualEffectProperty.UvOffset => EffectTrackKind.Vector2,
             _ => throw new ArgumentOutOfRangeException(nameof(property), property, "Unknown effect property."),
         };
     }
 
     /// <summary>
     /// True when an element of this type can animate the property: a mesh takes every property but the layering and the
-    /// dissolve (the rotation and the position only on a mesh, ADR-0384, ADR-0396); the meshes of an entity take every property
-    /// but the scale, the colour, the rotation and the position (a skinned mesh has the base tint, not a colour multiplier: use
+    /// dissolve (the rotation, the position and the texture offset only on a mesh, ADR-0384, ADR-0396, ADR-0414); the meshes of an entity take every property
+    /// but the scale, the colour, the rotation, the position and the texture offset (a skinned mesh has the base tint, not a colour multiplier: use
     /// <c>tint_color</c> and <c>tint_amount</c>),
     /// and they alone take the dissolve (ADR-0386); a particle element takes the scale, the visibility and the colour, a factor
     /// of the colour of its particles above 1 allowed (ADR-0397); a trail takes the
@@ -169,7 +177,7 @@ public static class VisualEffectProperties
             VisualEffectElementType.Mesh => property != VisualEffectProperty.Layering && !IsDissolve(property),
             VisualEffectElementType.Particles => property is VisualEffectProperty.Scale or VisualEffectProperty.Visible or VisualEffectProperty.Color,
             VisualEffectElementType.BoundMeshes => property is not (VisualEffectProperty.Scale or VisualEffectProperty.Color
-                or VisualEffectProperty.Rotation or VisualEffectProperty.Position),
+                or VisualEffectProperty.Rotation or VisualEffectProperty.Position or VisualEffectProperty.UvOffset),
             VisualEffectElementType.Trail => property is VisualEffectProperty.Color or VisualEffectProperty.Opacity
                 or VisualEffectProperty.Blend or VisualEffectProperty.Visible,
             _ => false,
