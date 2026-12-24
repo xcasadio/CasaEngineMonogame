@@ -237,11 +237,12 @@ Fichiers partagés : `tasks.md` (chaque tâche ne modifie que ses lignes). Chaqu
   - Validation : parcours suivi une fois depuis un projet neuf ; `bash Tools/check-docs.sh --strict`.
   - Commit : `docs(tutorials): add the project plugin tutorial`
   > Validation (2026-12-23) : tutoriel suivi une fois depuis une copie neuve d'`EmptyProject` (commande distante et plugin d'essai qui appuie sur `Build Scripts`, aucun clic à la souris), copie livrée lancée dans le launcher. Premier essai : le composant montait suivant Z, l'axe de la caméra par défaut, donc rien ne montait à l'écran ; il monte maintenant suivant Y, et le parcours a été refait. `Tools/check-docs.sh --strict` est lancé sur l'état final (6.4).
-- [ ] ⏳ 6.4 Validation finale : builds des deux solutions, suite de tests par groupes sous le chien de garde, `openspec validate --all`, relecture indépendante du code.
+- [ ] 🧪 6.4 Validation finale : builds des deux solutions, suite de tests par groupes sous le chien de garde, `openspec validate --all`, relecture indépendante du code.
   - Dépend de : toutes les tâches.
   - Fichiers : `tasks.md` seulement ; un défaut trouvé donne une tâche ajoutée ici.
   - Validation : résultats écrits ici.
   - Commit : `chore(openspec): record the final validation of project plugins`
+  > Validation (2026-12-24), sur 0eb00e215 (origin/main b15bc3589 fusionné, MGUI 83f8ea3d) : builds jeu, éditeur et tests, 0 erreur ; tests ciblés 1575/1575, `AllocationWindowGuardTests` compris ; `openspec validate --all` 18/18. Documents cités hors de `docs/` : aucun ne manque, vérifié avec la règle `MISSING-DOC` du script. `Tools/check-docs.sh --strict` : premier passage coupé par la limite de temps de l'agent, sans résultat ; second passage en cours au moment de ce commit. Restent au coordinateur : la suite complète et la relecture indépendante de l'état final.
 
 ## 7. Corrections de la relecture
 
@@ -341,4 +342,7 @@ Relecture de `ac43ebc09` par le coordinateur : neuf constats, vérifiés dans le
 
 ## Points ouverts
 
-Aucun.
+Aucune question ne bloque. Deux faits mesurés par 7.11 restent sans explication, sans perte de données, et ne sont plus cherchés sur décision du coordinateur :
+
+- la première ouverture puis fermeture de la liste d'une énumération de plugin dans une session garde une version de l'ancien code ;
+- la mémoire privée de l'éditeur monte d'environ 8,5 Mo par rechargement, alors que l'ancien code est libéré.
