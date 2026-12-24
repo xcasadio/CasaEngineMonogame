@@ -4,6 +4,9 @@ public sealed class Animation2dCompositionSampler
 {
     private readonly Animation2dCompositionData _composition;
 
+    //The playback is at its start and its events at 0 s are still to dispatch: the next update does it.
+    private bool _startEventsPending;
+
     public Animation2dCompositionRuntimeState RuntimeState { get; } = new();
 
     public event Action<AnimationEventAsset> AnimationEventTriggered;
@@ -57,12 +60,15 @@ public sealed class Animation2dCompositionSampler
     {
         CurrentTime = 0f;
         IsFinished = false;
+        _startEventsPending = true;
         RuntimeState.Reset(_composition);
         ApplyTracks(0f);
     }
 
+    /// <summary>Moves the time without dispatching any event, those at 0 s included, even when it goes back to 0.</summary>
     public void Seek(float timeSeconds)
     {
+        _startEventsPending = false;
         float actualTimeSeconds = MathF.Max(0f, timeSeconds);
         CurrentTime = NormalizeTime(actualTimeSeconds);
         IsFinished = !IsLooping
@@ -71,18 +77,30 @@ public sealed class Animation2dCompositionSampler
         ApplyTracks(CurrentTime);
     }
 
+    /// <summary>
+    /// Advances the time and dispatches the events it crosses, those at its new time included. The events at 0 s are dispatched
+    /// by the first update after <see cref="Reset"/>, whatever its elapsed time, and each time a loop returns to its start.
+    /// </summary>
     public bool Update(float elapsedTime)
     {
         LastUpdateLoopTurns = 0;
+        //Cleared first: a handler may reset this very playback.
+        var startEventsPending = _startEventsPending;
+        _startEventsPending = false;
         if (IsLooping)
         {
-            UpdateLooping(MathF.Max(0f, elapsedTime));
+            UpdateLooping(MathF.Max(0f, elapsedTime), startEventsPending);
             return false;
         }
 
         if (_composition.DurationSeconds <= 0f)
         {
             IsFinished = true;
+            if (startEventsPending)
+            {
+                DispatchStartEvents(AnimationEventTriggered);
+            }
+
             ApplyTracks(0f);
             return IsFinished;
         }
@@ -103,14 +121,25 @@ public sealed class Animation2dCompositionSampler
             IsFinished = true;
         }
 
-        DispatchEventRange(AnimationEventTriggered, previousTime, eventTime);
+        var handler = AnimationEventTriggered;
+        if (startEventsPending)
+        {
+            DispatchStartEvents(handler);
+        }
+
+        DispatchEventRange(handler, previousTime, eventTime);
         ApplyTracks(CurrentTime);
         return IsFinished;
     }
 
-    private void UpdateLooping(float elapsedTime)
+    private void UpdateLooping(float elapsedTime, bool startEventsPending)
     {
         var handler = AnimationEventTriggered;
+        if (startEventsPending)
+        {
+            DispatchStartEvents(handler);
+        }
+
         float restartTimeSeconds = _composition.DurationSeconds;
         if (restartTimeSeconds <= 0f)
         {
@@ -130,6 +159,7 @@ public sealed class Animation2dCompositionSampler
                 //Already at (or past) the duration, e.g. after Seek(Duration): the time wraps right away.
                 previousTime = 0f;
                 LastUpdateLoopTurns++;
+                DispatchStartEvents(handler);
                 continue;
             }
 
@@ -148,11 +178,29 @@ public sealed class Animation2dCompositionSampler
             remainingTime -= timeUntilRestart;
             previousTime = 0f;
             LastUpdateLoopTurns++;
+            DispatchStartEvents(handler);
         }
 
         CurrentTime = previousTime;
         IsFinished = false;
         ApplyTracks(CurrentTime);
+    }
+
+    private void DispatchStartEvents(Action<AnimationEventAsset>? handler)
+    {
+        if (handler == null)
+        {
+            return;
+        }
+
+        var events = _composition.Events;
+        for (var index = 0; index < events.Count; index++)
+        {
+            if (events[index].TimeSeconds == 0f)
+            {
+                handler(events[index]);
+            }
+        }
     }
 
     private void DispatchEventRange(Action<AnimationEventAsset>? handler, float startExclusive, float endInclusive)
