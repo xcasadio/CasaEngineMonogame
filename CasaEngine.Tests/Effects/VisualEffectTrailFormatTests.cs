@@ -406,6 +406,7 @@ public sealed class VisualEffectTrailFormatTests(ITestOutputHelper output)
         ["BackgroundSky.vfx"] = VisualEffectAsset.ElementViewVersion,
         ["TextureFlow.vfx"] = VisualEffectAsset.ElementViewVersion,
         ["MorphShapes.vfx"] = VisualEffectAsset.ElementViewVersion,
+        ["CameraFrame.vfx"] = VisualEffectAsset.ElementViewVersion,
         ["SkinWalkSparks.vfx"] = VisualEffectAsset.AnchorDrawVersion,
     };
 

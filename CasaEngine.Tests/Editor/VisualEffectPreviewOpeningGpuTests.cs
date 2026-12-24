@@ -766,6 +766,7 @@ public sealed class VisualEffectPreviewOpeningGpuTests
     [InlineData("BackgroundSky")]
     [InlineData("TextureFlow")]
     [InlineData("MorphShapes")]
+    [InlineData("CameraFrame")]
     public void ACataloguedElementSample_IsReadyAndShowsEveryElement(string name)
     {
         WithSample((viewport, sample, _) =>

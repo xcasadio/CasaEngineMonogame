@@ -558,6 +558,54 @@
       "name": "MorphShapes",
       "file_name": "Effects\\MorphShapes.vfx",
       "asset_type": "vfx"
+    },
+    {
+      "id": "b00f132f-64cd-51e2-b205-69d511a2d0d0",
+      "name": "effect-elements-halo-image",
+      "file_name": "Textures\\EffectElements\\halo.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "8b507d5d-a83c-58a9-9b20-3e970cd5f2a2",
+      "name": "effect-elements-halo",
+      "file_name": "Textures\\EffectElements\\halo.texture",
+      "asset_type": "texture"
+    },
+    {
+      "id": "1dc89043-66ea-578c-a1d9-a6f5bfe78645",
+      "name": "effect-elements-halo",
+      "file_name": "Models\\EffectElements\\halo.staticModel",
+      "asset_type": "staticmodel"
+    },
+    {
+      "id": "ccf01eee-1cba-5424-8eeb-1b0ff0010aa0",
+      "name": "effect-elements-veil-image",
+      "file_name": "Textures\\EffectElements\\veil.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "d19929df-1712-5705-8fa1-834914fab931",
+      "name": "effect-elements-veil",
+      "file_name": "Textures\\EffectElements\\veil.texture",
+      "asset_type": "texture"
+    },
+    {
+      "id": "55fab546-328b-5c30-b9b1-55730ffc58bc",
+      "name": "effect-elements-veil",
+      "file_name": "Models\\EffectElements\\veil.staticModel",
+      "asset_type": "staticmodel"
+    },
+    {
+      "id": "ac254980-62da-577c-ad2a-1f9339b088d0",
+      "name": "CameraFrameSparks",
+      "file_name": "Particles\\CameraFrameSparks.particle",
+      "asset_type": "particle"
+    },
+    {
+      "id": "a4c19299-d899-508a-888d-3ce9cecafb62",
+      "name": "CameraFrame",
+      "file_name": "Effects\\CameraFrame.vfx",
+      "asset_type": "vfx"
     }
   ]
 }

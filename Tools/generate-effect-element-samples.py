@@ -7,7 +7,8 @@ and written back unchanged. The effects are:
 - BackgroundSky.vfx: a sky and a turning tunnel in the background layer, that fade in and out behind the actor;
 - TextureFlow.vfx: two panels whose texture flows by an uv_offset track, at a constant speed then faster and faster;
 - MorphShapes.vfx: a shape that changes and holds, a waving grid, and a crystal that bursts while its colours change, from
-  glTF files with morph targets that this script writes too.
+  glTF files with morph targets that this script writes too;
+- CameraFrame.vfx: halos and a disc turned to the camera of each view, and a veil, an emblem and sparks in its frame.
 """
 
 import argparse
@@ -437,6 +438,114 @@ def morph_shapes(project):
     ])
 
 
+def halo_image():
+    """A soft ring with six rays, so that its turn shows; white, its alpha is the light."""
+    size = 128
+
+    def pixel(x, y):
+        dx, dy = (x - 63.5) / 63.5, (y - 63.5) / 63.5
+        distance = math.hypot(dx, dy)
+        ring = max(0.0, 1 - abs(distance - 0.6) / 0.12)
+        ray = max(0.0, math.cos(6 * math.atan2(dy, dx))) ** 12 * max(0.0, 1 - distance)
+        core = max(0.0, 1 - distance / 0.25) ** 2
+        return (255, 255, 255, int(255 * min(1.0, ring + ray + core)))
+
+    return png(size, size, pixel)
+
+
+def frame_image():
+    """A veil with a bright edge: the edge shows that the veil meets the border of the view."""
+    width, height = 256, 144
+
+    def pixel(x, y):
+        edge = min(x, y, width - 1 - x, height - 1 - y)
+        return (255, 210, 110, 255) if edge < 3 else (40, 70, 160, 110)
+
+    return png(width, height, pixel)
+
+
+def white_gradient(*alphas):
+    white = dict(r=255, g=255, b=255, a=255)
+    return dict(color_keys=[dict(time=0.0, color=white), dict(time=1.0, color=white)],
+                alpha_keys=[dict(time=float(time), alpha=float(alpha)) for time, alpha in alphas])
+
+
+def curve(value):
+    return dict(keys=[dict(time=0.0, value=float(value)), dict(time=1.0, value=float(value))])
+
+
+def particle(project, name, seed, rate, lifetime, speed, size, radius, space, color, texture_id):
+    """A plain looping spray of additive points, whose light rises then falls."""
+    path = Path("Particles") / f"{name}.particle"
+    particle_id = project.register(path, name, "particle")
+    start = white_gradient()
+    for color_key in start["color_keys"]:
+        color_key["color"] = dict(zip("rgba", color + (255,)))
+    write_document(project.root / path, dict(
+        id=particle_id, name=name, type="ParticleEffectAsset", version=6, schema_version=6, seed=seed,
+        emitters=[dict(
+            name=name, enabled=True, duration=2.0, looping=True, start_delay=0.0, max_particles=128,
+            emission=dict(rate_over_time=float(rate), bursts=[]),
+            shape=dict(shape_type="Sphere", size=vec(1, 1, 1), radius=radius, angle_degrees=25.0, emit_from_shell=False),
+            initial=dict(lifetime=dict(min=lifetime, max=lifetime), speed=dict(min=speed[0], max=speed[1]),
+                         rotation=dict(min=0.0, max=0.0), angular_velocity=dict(min=0.0, max=0.0),
+                         size=dict(min=dict(x=size, y=size), max=dict(x=size, y=size)), start_color=start),
+            simulation=dict(simulation_space=space, gravity=vec(0, -9.81, 0), gravity_scale=0.0, drag=0.0,
+                            size_over_lifetime=curve(1), alpha_over_lifetime=curve(1), velocity_over_lifetime=curve(1),
+                            color_over_lifetime=white_gradient((0, 0), (0.3, 1), (1, 0))),
+            renderer=dict(render_mode="Billboard", texture_asset_id=texture_id,
+                          flipbook=dict(columns=1, rows=1, frame_count=1, random_start_frame=False, frames_per_second=0.0,
+                                        frame_over_lifetime=curve(0)),
+                          blend_mode="Additive", sort_mode="None", depth_test=True, depth_write=False, render_queue=3000, layer=0,
+                          always_visible=False))]))
+    return particle_id
+
+
+SOFT_PARTICLE_TEXTURE = "2af8c1e7-8d4e-4a87-b146-8b84d888fff2"
+
+
+def halo_model(project):
+    return project.model("halo", project.texture("halo", halo_image()), *card())
+
+
+def camera_frame(project):
+    halo = halo_model(project)
+    veil = project.model("veil", project.texture("veil", frame_image(), texture_filter="Point"), *card())
+    sparks = particle(project, "CameraFrameSparks", 412, 24, 1.2, (0.05, 0.2), 0.05, 0.9, "Local", (150, 200, 255),
+                      SOFT_PARTICLE_TEXTURE)
+
+    def hand(side):
+        return dict(target="$actor", bone=f"mixamorig:{side}Hand")
+
+    def in_camera(distance, unit=None, offset=None):
+        camera = dict(distance=float(distance))
+        if unit:
+            camera["unit"] = unit
+        return dict(camera=camera, offset=offset) if offset else dict(camera=camera)
+
+    project.effect("CameraFrame", 2.0, [
+        # A turn about the Z axis of the model is a turn in the plane of the image, whatever the view.
+        dict(type="mesh", name="Turning halo", model=halo, blend="additive", anchor=hand("Left"), facing="camera_plane",
+             tracks=dict(color=track((0, [1.0, 0.7, 0.3])), scale=track((0, 0.7)),
+                         rotation=track((0, vec(0, 0, 0)), (2, vec(0, 0, 180))))),
+        dict(type="mesh", name="Halo turned to the eye", model=halo, blend="additive", anchor=hand("Right"),
+             facing="camera_position", tracks=dict(color=track((0, [0.3, 0.8, 1.0])), scale=track((0, 0.4), (1, 0.8), (2, 0.4)))),
+        # Upright whatever the pitch of the camera.
+        dict(type="mesh", name="Upright disc", model=halo, blend="additive",
+             anchor=dict(target="$actor", offset=vec(0, 2.2, 0)), facing="camera_yaw",
+             tracks=dict(color=track((0, [0.5, 1.0, 0.5])), scale=track((0, 0.7)))),
+        # One unit is the width of the view along X and its height along Y: the veil fills every view. The near plane of a camera is
+        # at one metre unless told otherwise, so the elements of its frame stay beyond.
+        dict(type="mesh", name="Full veil", model=veil, anchor=in_camera(1.5, "view"),
+             tracks=dict(opacity=track((0, 0), (0.6, 1), (1.4, 1), (2, 0)))),
+        # One unit is the height of the view in both directions, so a turn keeps the shape.
+        dict(type="mesh", name="Emblem of the view", model=halo, blend="additive",
+             anchor=in_camera(1.5, "view_height", vec(0, -0.34, 0.05)),
+             tracks=dict(scale=track((0, 0.24)), rotation=track((0, vec(0, 0, 0)), (2, vec(0, 0, -120))))),
+        dict(type="particles", name="Sparks before the camera", particle=sparks, anchor=in_camera(2.5)),
+    ])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("project", type=Path)
@@ -444,6 +553,7 @@ def main():
     background_sky(project)
     texture_flow(project)
     morph_shapes(project)
+    camera_frame(project)
     project.save()
 
 
