@@ -288,7 +288,7 @@ public sealed class GizmoGrazingAngleTests
     [InlineData(GizmoAxis.ZX, 1)]
     public void AtOrdinaryAngles_TheDragStaysOnTheUsualPlane(GizmoAxis axis, int normal)
     {
-        foreach (Vector3 toEye in new[] { new Vector3(5f, 6f, 7f), new Vector3(-4f, 3f, 6f), new Vector3(2f, 2f, -8f) })
+        foreach (Vector3 toEye in new[] { new Vector3(5f, 6f, 7f), new Vector3(-4f, 3f, 6f), new Vector3(4f, 2f, -8f) })
         {
             var start = new Vector3(3f, 2f, -4f);
             var item = new Item { Position = start };
@@ -317,6 +317,228 @@ public sealed class GizmoGrazingAngleTests
             };
             Assert.True(Vector3.Distance(expected, item.Position - start) < 1e-4f, $"Expected {expected}, got {item.Position - start}.");
         }
+    }
+
+    /// <summary>The scenario of the review: the camera looks down by 30 degrees, almost along X, and the hand is 30 degrees off the axis.</summary>
+    [Theory]
+    [InlineData(11f, -30f)]
+    [InlineData(11f, 30f)]
+    [InlineData(13f, -30f)]
+    [InlineData(13f, 0f)]
+    [InlineData(13f, 30f)]
+    [InlineData(19f, -30f)]
+    [InlineData(25f, -30f)]
+    public void PullingAnAxisNearItsDirectionOnTheScreen_MovesTheObjectThatWay(float yaw, float handDegrees)
+    {
+        (float sinYaw, float cosYaw) = MathF.SinCos(MathHelper.ToRadians(yaw));
+        (float sinPitch, float cosPitch) = MathF.SinCos(MathHelper.ToRadians(30f));
+        var item = new Item();
+        var scene = new Scene(item);
+        scene.LookFrom(new Vector3(-cosPitch * cosYaw, sinPitch, cosPitch * sinYaw));
+
+        float along = PullAlong(scene, item, GizmoAxis.X, handDegrees, 50f);
+
+        _output.WriteLine($"camera {yaw} deg off X, hand {handDegrees} deg off the axis: x{along:0.##}");
+        Assert.True(along > 0.5f, $"The object moved {along} times the pointer.");
+    }
+
+    /// <summary>
+    /// Below 20 degrees between the view and the usual plane, no direction of the hand reverses an axis. Above, the usual plane is
+    /// kept: the hand can only reverse the axis when it goes more than 35 degrees away from it.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnAxis_GoesTheWayOfTheHand(bool isOrthographic)
+    {
+        // The lower edges of the bands, in degrees between the view and the usual plane.
+        float[] bands = [0f, 2f, 10f, 20f, 30f, 45f];
+        var pulls = new int[bands.Length];
+        var reversed = new int[bands.Length];
+        var worst = new float[bands.Length];
+        int reversedNearTheAxis = 0;
+        foreach (GizmoAxis axis in new[] { GizmoAxis.X, GizmoAxis.Y, GizmoAxis.Z })
+        {
+            Vector3 usualNormal = axis == GizmoAxis.X ? Vector3.UnitZ : Vector3.UnitX;
+            for (float degrees = 1f; degrees <= 90f; degrees += 4f)
+            {
+                for (float turn = 3f; turn < 360f; turn += 15f)
+                {
+                    Vector3 toEye = Vector3.Normalize(ToEye(axis, degrees, turn));
+                    float facing = MathHelper.ToDegrees(MathF.Asin(MathF.Min(1f, MathF.Abs(Vector3.Dot(toEye, usualNormal)))));
+                    int band = Array.FindLastIndex(bands, edge => facing >= edge);
+                    for (float hand = -80f; hand <= 80f; hand += 10f)
+                    {
+                        var item = new Item();
+                        var scene = new Scene(item);
+                        scene.LookFrom(toEye, isOrthographic);
+                        float along = PullAlong(scene, item, axis, hand, 40f);
+                        pulls[band]++;
+                        if (along < 0f)
+                        {
+                            reversed[band]++;
+                            worst[band] = MathF.Max(worst[band], -along);
+                            reversedNearTheAxis += MathF.Abs(hand) < 35f ? 1 : 0;
+                        }
+                    }
+                }
+            }
+        }
+
+        for (int band = 0; band < bands.Length; band++)
+        {
+            _output.WriteLine($"{(isOrthographic ? "ortho" : "persp")} from {bands[band]} deg: {reversed[band]} of {pulls[band]} reversed ({100f * reversed[band] / pulls[band]:0.#} %), up to x{worst[band]:0.##}");
+        }
+
+        Assert.Equal(0, reversed[0] + reversed[1] + reversed[2]);
+        Assert.Equal(0, reversedNearTheAxis);
+    }
+
+    /// <summary>Presses the centre of the gizmo and pulls at an angle from the axis on the screen. The move along the axis, in moves of the pointer.</summary>
+    private static float PullAlong(Scene scene, Item item, GizmoAxis axis, float handDegrees, float pixels)
+    {
+        Vector3 start = item.Position;
+        Vector3 ahead = View.Project(start + DirectionOf(axis) * 0.01f, ProjectionOf(scene), ViewOf(scene), Matrix.Identity);
+        Vector3 behind = View.Project(start - DirectionOf(axis) * 0.01f, ProjectionOf(scene), ViewOf(scene), Matrix.Identity);
+        var direction = Vector2.Normalize(new Vector2(ahead.X - behind.X, ahead.Y - behind.Y));
+        (float sin, float cos) = MathF.SinCos(MathHelper.ToRadians(handDegrees));
+        var move = new Vector2(direction.X * cos - direction.Y * sin, direction.X * sin + direction.Y * cos) * pixels;
+        move = new Vector2(MathF.Round(move.X), MathF.Round(move.Y));
+        scene.Press(axis, Centre);
+        scene.MoveTo(Centre + move);
+        return Vector3.Dot(item.Position - start, DirectionOf(axis)) / (move.Length() * PixelSize);
+    }
+
+    [Theory]
+    [InlineData(GizmoAxis.X, 30f)]
+    [InlineData(GizmoAxis.X, 3f)]
+    [InlineData(GizmoAxis.ZX, 30f)]
+    [InlineData(GizmoAxis.ZX, 3f)]
+    public void TheCameraMovingDuringADrag_MovesTheObjectBySmallSteps(GizmoAxis axis, float degrees)
+    {
+        var item = new Item();
+        var scene = new Scene(item);
+        Vector3 eye = ToEye(axis, degrees, 37f) * EyeDistance;
+        scene.LookFrom(eye);
+        scene.Press(axis, Centre);
+        Matrix projection = ProjectionOf(scene);
+        Vector3 look = -Vector3.Normalize(eye);
+        const float CameraStep = 0.02f;
+        float widestStep = 0f;
+        for (int frame = 1; frame <= 100; frame++)
+        {
+            // Up, then forward, by steps of the camera, the pointer at rest.
+            eye += frame <= 50 ? Vector3.UnitY * CameraStep : look * CameraStep;
+            scene.Gizmo.UpdateCameraProperties(Matrix.CreateLookAt(eye, eye + look, Vector3.UnitY), projection, eye);
+            Vector3 previous = item.Position;
+            scene.MoveTo(Centre);
+            Assert.True(IsFinite(item.Position));
+            widestStep = MathF.Max(widestStep, Vector3.Distance(previous, item.Position) / CameraStep);
+        }
+
+        _output.WriteLine($"{axis} {degrees} deg: widest step x{widestStep:0.##} of the camera");
+        Assert.True(widestStep < 11.5f, $"A step of the camera moved the object {widestStep} times as far.");
+    }
+
+    [Theory]
+    [InlineData(GizmoAxis.X)]
+    [InlineData(GizmoAxis.ZX)]
+    public void SnappingAtAGrazingAngle_MovesByWholeSteps(GizmoAxis axis)
+    {
+        const float Snap = 0.25f;
+        var free = new Item();
+        var snapped = new Item();
+        foreach (Item item in new[] { free, snapped })
+        {
+            var scene = new Scene(item);
+            scene.Gizmo.SnapEnabled = item == snapped;
+            scene.Gizmo.TranslationSnapValue = Snap;
+            scene.LookFrom(ToEye(axis, 1f, 37f));
+            scene.Press(axis, Centre);
+            for (int pixel = 1; pixel <= 40; pixel++)
+            {
+                scene.MoveTo(Centre + new Vector2(pixel, -pixel));
+            }
+        }
+
+        Assert.True(snapped.Position.Length() >= Snap, $"Moved {snapped.Position}.");
+        foreach ((float value, float reference) in new[] { (snapped.Position.X, free.Position.X), (snapped.Position.Z, free.Position.Z) })
+        {
+            Assert.Equal(MathF.Round(value / Snap) * Snap, value, 4);
+            Assert.True(MathF.Abs(value - reference) < Snap + 1e-3f, $"Snapped at {value}, free at {reference}.");
+        }
+    }
+
+    [Fact]
+    public void ADragCutShort_LeavesNothingToTheNextOne()
+    {
+        var item = new Item();
+        var scene = new Scene(item);
+        scene.LookFrom(ToEye(GizmoAxis.ZX, 1f, 37f));
+        scene.Press(GizmoAxis.ZX, Centre);
+        scene.MoveTo(Centre + new Vector2(30f, -20f));
+
+        // As the host cancels: the start position comes back and the button counts as released, the pointer still moving.
+        item.Position = Vector3.Zero;
+        scene.Update(Centre + new Vector2(200f, 100f), ButtonState.Released);
+        Assert.Equal(Vector3.Zero, item.Position);
+
+        scene.Press(GizmoAxis.X, Centre + new Vector2(5f, 5f));
+        scene.MoveTo(Centre + new Vector2(5f, 5f));
+        Assert.Equal(Vector3.Zero, item.Position);
+    }
+
+    [Fact]
+    public void ChangingTheSelectionDuringADrag_MovesNothingWhileThePointerRests()
+    {
+        var first = new Item();
+        var second = new Item { Position = new Vector3(3f, 0f, -2f) };
+        var scene = new Scene(first);
+        scene.LookFrom(ToEye(GizmoAxis.ZX, 3f, 37f));
+        scene.Press(GizmoAxis.ZX, Centre);
+        Vector2 pointer = Centre + new Vector2(30f, -20f);
+        scene.MoveTo(pointer);
+        Vector3 reached = first.Position;
+
+        scene.Gizmo.RemoveFromSelection(first);
+        scene.Gizmo.AddToSelection(second);
+        scene.MoveTo(pointer);
+        scene.MoveTo(pointer);
+
+        Assert.Equal(reached, first.Position);
+        Assert.Equal(new Vector3(3f, 0f, -2f), second.Position);
+    }
+
+    /// <summary>The far end of an axis is seen at a smaller angle than its middle: the worst place to hold it.</summary>
+    [Fact]
+    public void HoldingTheFarEndOfAnAxis_StaysInProportion()
+    {
+        float worst = 0f;
+        for (float degrees = 1f; degrees <= 40f; degrees += 0.5f)
+        {
+            foreach (float turn in Turns)
+            {
+                foreach (int pixels in new[] { 3, 10 })
+                {
+                    for (int direction = 0; direction < 8; direction++)
+                    {
+                        var item = new Item();
+                        var scene = new Scene(item);
+                        scene.LookFrom(-ToEye(GizmoAxis.X, degrees, turn));
+                        Vector3 tip = View.Project(Vector3.UnitX * 4f * EyeDistance / 25f, ProjectionOf(scene), ViewOf(scene), Matrix.Identity);
+                        var press = new Vector2(MathF.Round(tip.X), MathF.Round(tip.Y));
+                        (float sin, float cos) = MathF.SinCos(direction * MathHelper.PiOver4);
+                        var move = new Vector2(MathF.Round(cos * pixels), MathF.Round(sin * pixels));
+                        scene.Press(GizmoAxis.X, press);
+                        scene.MoveTo(press + move);
+                        worst = MathF.Max(worst, item.Position.Length() / (move.Length() * PixelSize));
+                    }
+                }
+            }
+        }
+
+        _output.WriteLine($"far end: x{worst:0.##}");
+        Assert.True(worst < 9f, $"The object moved {worst} times the pointer.");
     }
 
     [Fact]
