@@ -14,6 +14,11 @@ Faits vérifiés à `main` = `2bbc62e3d` :
 - Le moteur lit déjà l'articulation dessinée dans deux cas voisins : le suivi d'une articulation par une caméra de cinématique au rendu (`CutsceneActionCoroutineFactory.cs:2120-2142`, ADR-0369) et le placement d'un modèle enfant par `BindDrawnJointXZ` (`SkinnedMeshComponent.GetSubmissionWorldMatrix`, `:778-793`, ADR-0370).
 - Le changement `add-world-space-bone-attachment-rule` note dans son suivi que l'attache lit la pose logique alors que le modèle est dessiné interpolé, et qu'aucun test ne mesure l'écart.
 
+Ajout de l'auteur le 2026-12-23, défaut d'entrée dans le monde, vérifié à `main` = `2bbc62e3d` :
+
+- `SkinnedMeshComponent.InitializeWithWorld` appelle d'abord `base.InitializeWithWorld` (`SkinnedMeshComponent.cs:600-602`), puis seulement acquiert son modèle par `SkinnedMeshAssetId` et crée son runtime d'animation (`:606-615`). `SceneComponent.InitializeWithWorld` initialise les enfants puis lit `WorldMatrixWithScale` (`SceneComponent.cs:809-818`) : l'attache, enfant du modèle, lit son os à son entrée alors que `CurrentModelPose` est encore `null`, et écrit une fois l'avertissement « has no animated pose » (`BoneAttachmentComponent.cs:213-221`), même pour un modèle qui joue un clip dès la mise à jour suivante. Un modèle affecté par le code avant l'entrée (propriété `SkinnedMesh`, `:84-98`) a déjà son runtime et n'est pas touché.
+- Le runtime crée sa pose dès sa construction (`SkinnedMeshAnimationRuntime.cs:51`, `ModelPose`, `:67`).
+
 Comment font les moteurs modernes (documentation officielle lue le 2026-12-23) :
 
 - **Unreal** : « Sockets are dedicated attach points within the hierarchy of your Skeleton » ; « Once set up, you can attach your objects, weapons, and other actors to the Socket » ([Skeletal Mesh Sockets](https://dev.epicgames.com/documentation/en-us/unreal-engine/skeletal-mesh-sockets-in-unreal-engine)). La page ne dit pas à quel moment de la frame l'objet attaché lit l'os. La page d'API `USceneComponent::GetSocketTransform` n'a pas pu être lue (contenu vide) : elle n'est pas citée.
@@ -26,6 +31,7 @@ Dans les trois moteurs, ce qui est attaché est dessiné dans le repère de ce q
 
 - **L'os de l'attache, dans la portée de rendu, est l'os dessiné.** `BoneAttachmentComponent.GetBoneMatrix` lit l'articulation par `TryGetDrawnJoint` quand la portée de rendu de l'horloge du modèle est ouverte, et garde la lecture actuelle (`CurrentModelPose`) sinon. Les trois matrices du monde, `Position`, `Orientation`, la règle « monde » (ADR-0402), les composants enfants et l'entité enfant attachée suivent sans autre changement, puisqu'ils passent tous par `GetBoneMatrix`.
 - **La logique ne change pas.** Hors de la portée de rendu (mises à jour, pas de physique, audio, cinématiques, effets émis, traces), l'attache rend exactement ce qu'elle rend aujourd'hui. Sans horloge, rien ne change du tout.
+- **Pose présente à l'entrée.** `SkinnedMeshComponent.InitializeWithWorld` acquiert son modèle et crée son runtime d'animation avant d'initialiser ses composants enfants : une attache chargée avec le monde trouve la pose du modèle à son entrée et n'écrit plus d'avertissement « pas de pose », comme un socket résolu une fois le modèle prêt.
 - **Repli explicite** quand l'articulation dessinée n'est pas lisible dans la portée (Q2), **aucune allocation** à la lecture, tests, démo, documentation et ADR-0413.
 - Aucune clé sérialisée, aucun changement de format, aucune API publique ajoutée (sous réserve de Q1 et Q3).
 
@@ -47,7 +53,7 @@ Aucune.
 
 ## Impact
 
-- **Runtime** : `CasaEngine/Framework/Scene/Entities/Components/BoneAttachmentComponent.cs` (`GetBoneMatrix` seulement). Aucun changement attendu dans `SkinnedMeshComponent` ni dans `SkinnedMeshRenderPose` (vérifié en tâche 1.1).
+- **Runtime** : `CasaEngine/Framework/Scene/Entities/Components/BoneAttachmentComponent.cs` (`GetBoneMatrix` seulement) ; `SkinnedMeshComponent.InitializeWithWorld` (ordre de l'entrée). Aucun changement attendu dans `SkinnedMeshComponent` ni dans `SkinnedMeshRenderPose` (vérifié en tâche 1.1).
 - **Éditeur** : aucun code ; vérification du gizmo et de l'éditeur hébergé, qui tournent dans la portée (ADR-0350), en tâche 1.1.
 - **Consommateurs** (détail dans `design.md`, décision 3) : composants sous l'attache, entité enfant attachée, règle « monde », éléments d'effets dessinés sur l'horloge de leur ancre (ADR-0378), suivi d'entité par une caméra au rendu ; inchangés : audio, physique, cinématiques et effets en logique, projection de rendu, boîtes englobantes.
 - **Tests** : `CasaEngine.Tests/Animation/BoneAttachmentComponentTests.cs`, `CasaEngine.Tests/Animation/EntityParentAttachmentTests.cs` (ou fichier voisin `BoneAttachmentRenderInterpolationTests.cs`), avec `BoneAttachmentTestRig`.

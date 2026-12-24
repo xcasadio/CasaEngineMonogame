@@ -599,8 +599,6 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
 
     public override void InitializeWithWorld(CasaEngine.Framework.Scene.World.World world)
     {
-        base.InitializeWithWorld(world);
-
         _skinnedMeshRendererComponent = Owner.World.Game.GetGameComponent<SkinnedMeshRendererComponent>();
 
         ReleaseSkinnedMeshHandle();
@@ -613,6 +611,10 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
         }
 
         EnsureAnimationRuntime();
+
+        // The children enter after the pose exists: a bone attachment under this mesh reads its bone at its entry (ADR-0413).
+        base.InitializeWithWorld(world);
+
         _eventSoundPlayer?.Preload(world?.Game?.AudioSystemComponent?.Service);
         RegisterSynchronousRenderPose();
         BindTextureFlipbooks();

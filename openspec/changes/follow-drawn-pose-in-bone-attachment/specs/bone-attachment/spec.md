@@ -61,3 +61,12 @@ La lecture des matrices du monde d'un composant d'attache dans la portée de ren
 
 - **WHEN** la matrice du monde de l'attache est lue à chaque image dans la portée de rendu, après la première image
 - **THEN** aucune allocation n'est mesurée
+
+### Requirement: Pose présente à l'entrée dans le monde
+
+Un composant de modèle à squelette qui entre dans un monde SHALL avoir créé son runtime d'animation, et donc sa pose, avant l'entrée de ses composants enfants ; un composant d'attache qui entre avec lui SHALL trouver cette pose et SHALL ne pas écrire l'avertissement « pas de pose ».
+
+#### Scenario: Modèle chargé à l'entrée
+
+- **WHEN** un modèle à squelette dont le modèle est chargé par son identifiant d'asset entre dans un monde avec une attache enfant
+- **THEN** à la fin de l'entrée, le statut de l'attache est « suit l'os » et aucun avertissement « pas de pose » n'a été écrit

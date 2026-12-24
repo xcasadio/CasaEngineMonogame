@@ -11,6 +11,8 @@
 - With a render interpolation clock (ADR-0350), the root of the mesh's entity is drawn interpolated inside the render scope, and the mesh is skinned from a pose blended between its two last steps. The bone of the attachment is not: what it holds is drawn with the interpolated root and the bone of the last step, up to one step away from the drawn hand, by an amount that changes from frame to frame.
 - `SkinnedMeshComponent.TryGetDrawnJoint` (ADR-0369) already returns, by value, the model-space joint of the drawn hierarchy inside the scope of the mesh's clock, and the logic joint outside it; it returns false when no drawn pose can be read (synchronous capture before the first render pose, an animation runtime that is not the one of the current model).
 
+- At world entry, `SkinnedMeshComponent.InitializeWithWorld` called its base first, which initializes the child components and reads their world matrices, and only then acquired its model by `SkinnedMeshAssetId` and created its animation runtime. A bone attachment under a mesh loaded with the world therefore read its bone before the pose existed and wrote its "no animated pose" warning once. The runtime creates its pose when it is built (`SkinnedMeshAnimationRuntime.ModelPose`).
+
 How modern engines do it: Unreal sockets are "dedicated attach points within the hierarchy of your Skeleton" to which objects and actors are attached (Skeletal Mesh Sockets). In Unity a bone is a `Transform`, and "Every Transform can have a parent, which allows you to apply position, rotation and scale hierarchically": a child of a bone follows the bone as it is drawn. In Godot, `BoneAttachment3D` "selects a bone in a Skeleton3D and attaches to it"; with physics interpolation "the child's inherited transform will still be interpolated if the parent is moving", while the ordinary global transform gives the current physics tick and `get_global_transform_interpolated()` is kept for special cases such as cameras (Advanced physics interpolation).
 
 ## Decision
@@ -20,6 +22,7 @@ How modern engines do it: Unreal sockets are "dedicated attach points within the
 - Always on (Q1): no serialized setting, no format change.
 - Fallback (Q2): when the drawn joint cannot be read inside the scope, the attachment takes the logic bone, with no error and no warning; `Status` stays `FollowingBone`.
 - No explicit logic reader (Q3): the rule of ADR-0350 applies, the same getters give the drawn state inside the scope and the exact state outside it; code that needs the exact state reads it outside `Draw`.
+- The pose exists before the children enter (author decision of 2026-12-23): `SkinnedMeshComponent.InitializeWithWorld` acquires its model and creates its animation runtime before it calls its base, which initializes the child components; the event sounds preload, the synchronous render pose registration and the texture flipbooks binding stay after it. An attachment loaded with the world finds the pose at its entry and writes no warning, as a socket is resolved once its mesh is ready.
 - Reading allocates nothing in steady state: the drawn hierarchy is computed once per scope version and alpha and shared with the palette of the mesh.
 
 ## Consequences

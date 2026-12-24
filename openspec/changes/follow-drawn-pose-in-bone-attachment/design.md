@@ -76,6 +76,17 @@ Quand `TryGetDrawnJoint` rend `false` dans la portée (capture synchrone avant l
 - En capture différée, `SyncRenderPose` peut créer la pose de rendu à la première lecture dans la portée si `Update` ne l'a pas encore fait ; c'est l'allocation, une fois, que fait déjà `SkinnedMeshComponent.Draw`. En régime établi, aucune allocation : mesurée par `AllocationWindow.Start()`.
 - La lecture dans la portée peut déclencher la capture différée d'un pas (`Flush`, `SkinnedMeshRenderPose.cs:510`), comme la lecture de la palette ; l'ordre « enfants dessinés avant le modèle » (`SkinnedMeshComponent.cs:728`) ne change donc pas la pose capturée (« The same read works before or after the mesh submits its draw », `docs/engine/render-interpolation.md`).
 
+### 6. Le runtime d'animation existe avant l'entrée des enfants (ajout du 2026-12-23)
+
+Dans `SkinnedMeshComponent.InitializeWithWorld`, l'acquisition du modèle par `SkinnedMeshAssetId`, son `Initialize` et `EnsureAnimationRuntime` passent avant `base.InitializeWithWorld(world)` ; le préchargement des sons d'événements, `RegisterSynchronousRenderPose` et `BindTextureFlipbooks` restent après, dans le même ordre. L'attache, initialisée par la base, lit donc une pose qui existe (la pose du runtime, avant toute mise à jour) et garde `Status` = `FollowingBone`.
+
+Ce que l'ordre change, lu dans le code :
+
+- `base.InitializeWithWorld` (`SceneComponent.cs:809-821`, `EntityComponent.InitializeWithWorld` vide) n'a besoin ni du modèle ni du runtime : il initialise les enfants, retient la matrice du monde du composant (qui ne dépend pas de la pose) et salit la boîte.
+- `EnsureAnimationRuntime` appelle `RegisterSynchronousRenderPose` quand il crée un runtime (`SkinnedMeshComponent.cs:1599-1602`) : la remise à zéro de la racine sur une horloge synchrone se fait alors avant l'entrée des enfants ; un modèle enfant (sous une attache) l'appelle à son tour à son entrée, et l'appel de `:617` reste après la base : l'état final est le même qu'avant. `ResetRenderPose` sur un enfant sans runtime ne fait rien (`:1188-1196`).
+- Une entrée qui échoue dans un enfant (attache mal placée) après l'acquisition du modèle : le retour arrière du monde détache tous les composants (`World.RollBackFailedEntry`, `World.cs:1444-1469`), donc `Detach` rend la prise sur le modèle (`SkinnedMeshComponent.Detach`).
+- Moteurs de référence : Godot résout le `BoneAttachment3D` sur son `Skeleton3D` ; Unreal attache à un socket du squelette du modèle. Les pages citées dans `proposal.md` ne décrivent pas l'ordre d'entrée ; la règle retenue (la pose existe avant que ce qui la lit entre) est celle de l'auteur.
+
 ## Risks / Trade-offs
 
 - [Un projet qui a une horloge voit ses objets tenus changer de place au dessin] → c'est la correction demandée ; hors de la portée, rien ne change ; sans horloge, rien ne change. Le changement est écrit dans l'ADR et la doc.
@@ -107,3 +118,4 @@ Le 2026-12-23, l'auteur a approuvé et lancé le changement avec les recommandat
 - Q3 : non, pas d'accesseur logique explicite ; la règle d'ADR-0350 s'applique.
 - Q4 : (b), la démo est une attache ajoutée à `RenderInterpolationDemo`.
 - Q5 : ADR-0413 amende ADR-0399 et ADR-0400.
+- Ajout du 2026-12-23 : la pose du modèle existe avant l'entrée de ses composants enfants (décision 6), tâche 2.3.
