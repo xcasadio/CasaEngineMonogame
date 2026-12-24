@@ -106,7 +106,7 @@ From the code (`Camera2dComponent`, `SpriteRendererComponent` core `DrawSprite`)
 
 ## Mirrors and zero size
 
-[ADR-0447](../decisions/0447-mirrored-sprites-are-drawn-two-sided.md), [ADR-0448](../decisions/0448-bodies-and-images-under-a-mirror-or-no-size.md).
+[ADR-0457](../decisions/0457-mirrored-sprites-are-drawn-two-sided.md), [ADR-0458](../decisions/0458-bodies-and-images-under-a-mirror-or-no-size.md).
 
 * **Mirror.** A negative X or Y scale, of the component or of a parent, shows the picture mirrored about the sprite origin, where its collision body and outline are, a turned sprite under a mirroring parent included. A sprite whose drawn matrix has a negative determinant is drawn without face culling, so it is visible from behind too. A sprite without a mirror seen from behind is not drawn.
 * **Mirror with a negative Z.** An X or Y mirror combined with a negative Z (on the component or a parent) gives a matrix of positive determinant, that of a half turn: the sprite is culled and not seen, as a tile map in the same case.

@@ -460,7 +460,7 @@ public class AnimatedSpriteCollisionTimelineTests
         component.Detach();
     }
 
-    // The place and the volume offset follow the mirror of the parent, as the image does (ADR-0448).
+    // The place and the volume offset follow the mirror of the parent, as the image does (ADR-0458).
     [Fact]
     public void OffsetSprite_UnderAMirroredParent_TheBodiesAreAtTheDrawnPlaceWithoutRotation()
     {
@@ -590,7 +590,7 @@ public class AnimatedSpriteCollisionTimelineTests
         component.Detach();
     }
 
-    // A volume off the origin and turned by 30 degrees, mirrored as the image is (ADR-0448).
+    // A volume off the origin and turned by 30 degrees, mirrored as the image is (ADR-0458).
     [Theory]
     [InlineData(-1f, 1f, -20f, 5f, -30f)]
     [InlineData(1f, -1f, 20f, -5f, -30f)]

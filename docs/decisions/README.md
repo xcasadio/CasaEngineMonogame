@@ -462,8 +462,8 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0454](0454-a-game-played-in-the-editor-leaves-the-real-saves-and-the-mute-alone.md) | A game played in the editor leaves the real saves and the audio mute alone | Accepted | 2026-12-24 |
 | [ADR-0455](0455-an-upright-free-quad-shows-the-texel-of-each-psx-pixel-and-never-leaves-its-window.md) | An upright free quad shows the texel of each PSX pixel, and no quad leaves its window | Accepted | 2026-12-24 |
 | [ADR-0456](0456-a-screen-transition-is-data-drawn-over-the-kept-image-and-the-game-owns-its-clock.md) | A screen transition is data drawn over the kept image, and the game owns its clock | Accepted | 2026-12-24 |
-| [ADR-0447](0447-mirrored-sprites-are-drawn-two-sided.md) | A mirrored sprite is drawn two sided, and a sprite of no size has no body | Accepted | 2026-12-24 |
-| [ADR-0448](0448-bodies-and-images-under-a-mirror-or-no-size.md) | Bodies and images follow a mirror, and no body is built at no size | Accepted | 2026-12-24 |
+| [ADR-0457](0457-mirrored-sprites-are-drawn-two-sided.md) | A mirrored sprite is drawn two sided, and a sprite of no size has no body | Accepted | 2026-12-24 |
+| [ADR-0458](0458-bodies-and-images-under-a-mirror-or-no-size.md) | Bodies and images follow a mirror, and no body is built at no size | Accepted | 2026-12-24 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 
@@ -517,3 +517,5 @@ Renumbering of 2026-12-24 (fourth, thirteenth origin/main integration): origin/m
 Renumbering of 2026-12-24 (integration of the three Alundra engine commits `edd6c8cc0`, `1d1885beb`, `87d1869d7`): the upright free quad record and the screen transition record were numbered ADR-0404 and ADR-0405 on their branch; origin/main had published the spline records under those numbers, so they are ADR-0444 and ADR-0445. Their commit messages keep the old numbers.
 
 Renumbering of 2026-12-24 (integration of play modes and Alundra sprites): origin/main then published ADR-0444 (an animation event can play a sound) and ADR-0445 (a model asset adds events to the clips it shows). The upright free quad record and the screen transition record, numbered ADR-0444 and ADR-0445 by the previous note, are ADR-0455 and ADR-0456; ADR-0454 belongs to the editor play modes. Their commit messages keep the old numbers.
+
+Renumbering of 2026-12-24 (integration of the mirrored sprites and bodies): the two records numbered ADR-0447 and ADR-0448 on their branches, where origin/main holds the design scale of every screen and the engine specs records, are ADR-0457 and ADR-0458. Their commit messages keep the old numbers.

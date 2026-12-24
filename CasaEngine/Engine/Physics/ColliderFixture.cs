@@ -56,7 +56,7 @@ public sealed class ColliderFixture
     }
 
     /// <summary>
-    /// The fixture mirrored on the axes whose sign is -1 (ADR-0448): its offset and its turn. Its shape is symmetric, so this
+    /// The fixture mirrored on the axes whose sign is -1 (ADR-0458): its offset and its turn. Its shape is symmetric, so this
     /// is its exact mirror image. This instance when it sits on the origin without a turn.
     /// </summary>
     internal ColliderFixture Mirrored(float signX, float signY, float signZ)

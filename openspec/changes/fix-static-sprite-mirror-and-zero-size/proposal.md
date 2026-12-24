@@ -31,7 +31,7 @@ Hors périmètre (relevé, non corrigé) : corps des sprites animés, des tuiles
 - Editor: aucun (même rendu, aucune interface changée).
 - Architecture: aucun.
 - Tutorials: aucun.
-- ADR: ADR-0447.
+- ADR: ADR-0457.
 - Screenshots: aucune.
 - Examples: aucun.
 - Documentation validation: `openspec validate --all`, contrôle des liens et des index.

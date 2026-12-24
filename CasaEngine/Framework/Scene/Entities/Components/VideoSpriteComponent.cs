@@ -458,7 +458,7 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
 
         var position = Position;
         var scale = Scale;
-        // A scale negative on one axis reverses the winding of the quad (ADR-0447).
+        // A scale negative on one axis reverses the winding of the quad (ADR-0457).
         _spriteRendererComponent.SubmissionTwoSided = scale.X * scale.Y < 0f;
         try
         {

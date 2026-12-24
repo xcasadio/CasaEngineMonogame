@@ -14,7 +14,7 @@ public class TileMapCollisionLifecycleTests
 {
     private static Entity OwnerOf(TileMapBreakableTileTests.TileMapFixture fixture) => fixture.Component.Owner!;
 
-    // ADR-0448: no body while the scale of the map is zero on an axis.
+    // ADR-0458: no body while the scale of the map is zero on an axis.
     [Theory]
     [InlineData(0f, 1f, 1f)]
     [InlineData(1f, 0f, 1f)]

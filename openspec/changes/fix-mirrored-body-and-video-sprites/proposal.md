@@ -35,7 +35,7 @@ La relecture de la première branche ajoute : le corps d'un sprite tourné sous 
 - Editor: aucun (aucune interface changée).
 - Architecture: `docs/architecture/physics-and-collision.md`, `docs/architecture/sprites.md`.
 - Tutorials: aucun.
-- ADR: ADR-0448.
+- ADR: ADR-0458.
 - Screenshots: aucune.
 - Examples: aucun.
 - Documentation validation: `openspec validate --all`, contrôle des liens et des index.

@@ -16,7 +16,7 @@ namespace CasaEngine.Tests.Rendering;
 
 /// <summary>
 /// A sprite mirrored by a negative scale, its own or of a parent, reverses the winding of its quad: it is drawn two sided
-/// (ADR-0447) and shows the mirror of its picture about its origin. A sprite without a mirror, and a direct call of the
+/// (ADR-0457) and shows the mirror of its picture about its origin. A sprite without a mirror, and a direct call of the
 /// renderer, keep their culling.
 /// </summary>
 [Collection(GpuDeviceCollection.Name)]

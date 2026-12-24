@@ -535,7 +535,7 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
 
     private void DrawComposedAnimation()
     {
-        // One negative scale of the two the parts are placed with winds their quads the other way (ADR-0447).
+        // One negative scale of the two the parts are placed with winds their quads the other way (ADR-0457).
         var scale = new Vector2(Scale.X, Scale.Y);
         _spriteRenderer.SubmissionTwoSided = scale.X * scale.Y < 0f;
         try
@@ -559,7 +559,7 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         var baseSortKey = BuildComposedAnimationBaseSortKey();
 
         // The quad is scaled before it is turned: under a single mirror the angle of a part is reversed to mirror it too
-        // (ADR-0448).
+        // (ADR-0458).
         var rotationSign = scale.X * scale.Y < 0f ? -1f : 1f;
 
         for (var drawIndex = 0; drawIndex < runtimeState.DrawPartIndices.Count; drawIndex++)

@@ -1,6 +1,6 @@
 ## Context
 
-`BepuShapeCache.ValidateScale` exige une échelle strictement positive sur chaque axe. Les formes (boîte, sphère, capsule, cylindre) sont symétriques : le miroir d'une fixture est le miroir de sa pose. ADR-0447 a traité le sprite statique.
+`BepuShapeCache.ValidateScale` exige une échelle strictement positive sur chaque axe. Les formes (boîte, sphère, capsule, cylindre) sont symétriques : le miroir d'une fixture est le miroir de sa pose. ADR-0457 a traité le sprite statique.
 
 ## Decisions
 

@@ -1,4 +1,4 @@
-# ADR-0447: A mirrored sprite is drawn two sided, and a sprite of no size has no body
+# ADR-0457: A mirrored sprite is drawn two sided, and a sprite of no size has no body
 
 - **Status**: Accepted
 - **Date**: 2026-12-24
@@ -19,4 +19,4 @@ The sprite renderer culls back faces. A negative scale on one axis reverses the 
 - A sprite that a negative scale hid is now visible.
 - A mirrored sprite is visible from behind too, as a mirrored tile map is. A sprite without a mirror seen from behind is still culled.
 - The test costs one determinant for each static sprite submitted.
-- Not covered here, and taken by [ADR-0448](0448-bodies-and-images-under-a-mirror-or-no-size.md): the volumes of an animated sprite, which threw on a zero scale or a negative root scale, and otherwise stayed on the unmirrored side of the mirrored image; the bodies of tile maps and collision components at such scales; a mirrored video sprite; the rotation of a part of a mirrored composed animation; the body of a turned sprite under a mirroring parent. Sprites cast no shadow, mirrored or not.
+- Not covered here, and taken by [ADR-0458](0458-bodies-and-images-under-a-mirror-or-no-size.md): the volumes of an animated sprite, which threw on a zero scale or a negative root scale, and otherwise stayed on the unmirrored side of the mirrored image; the bodies of tile maps and collision components at such scales; a mirrored video sprite; the rotation of a part of a mirrored composed animation; the body of a turned sprite under a mirroring parent. Sprites cast no shadow, mirrored or not.

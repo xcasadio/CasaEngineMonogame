@@ -253,7 +253,7 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
             return;
         }
 
-        //A shape cannot take a zero scale (ADR-0448).
+        //A shape cannot take a zero scale (ADR-0458).
         _awaitsSize = !HasSize();
         if (_awaitsSize)
         {
@@ -272,7 +272,7 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
 
         var worldMatrix = PhysicsWorldMatrix;
 
-        //A shape takes the size of the scale; a negative axis mirrors the poses of the fixtures (ADR-0448).
+        //A shape takes the size of the scale; a negative axis mirrors the poses of the fixtures (ADR-0458).
         var scale = LocalScale;
         var bodyScale = new Vector3(MathF.Abs(scale.X), MathF.Abs(scale.Y), MathF.Abs(scale.Z));
         var signs = new Vector3(MathF.Sign(scale.X), MathF.Sign(scale.Y), MathF.Sign(scale.Z));

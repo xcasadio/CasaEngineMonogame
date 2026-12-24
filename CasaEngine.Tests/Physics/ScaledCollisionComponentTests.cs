@@ -12,7 +12,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Physics;
 
 /// <summary>
-/// ADR-0448 for a collision component: its own scale sizes its bodies without its sign, a negative axis mirrors the pose of
+/// ADR-0458 for a collision component: its own scale sizes its bodies without its sign, a negative axis mirrors the pose of
 /// its fixtures, and a scale of zero on an axis gives no body until the axis has a size again.
 /// </summary>
 public class ScaledCollisionComponentTests
@@ -104,7 +104,7 @@ public class ScaledCollisionComponentTests
         Assert.Empty(component.Bodies);
     }
 
-    // ADR-0448: a mirror S turns a pose R into S R S, whatever the axis the fixture is turned around.
+    // ADR-0458: a mirror S turns a pose R into S R S, whatever the axis the fixture is turned around.
     [Fact]
     public void AMirroredFixture_HasTheMirrorOfItsOffsetAndOfItsTurnAroundAnyAxis()
     {

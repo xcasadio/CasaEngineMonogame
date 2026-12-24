@@ -710,7 +710,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     /// data or physics world (before the entry, after a <see cref="Detach"/>), while the component is not active in its world
     /// (ADR-0257: <see cref="OnEnable"/> builds them, <see cref="OnDisable"/> removes them), or when the bodies already exist
     /// (ADR-0250: never a second set). A sprite whose local scale is zero on an axis gets them at the first
-    /// <see cref="Update"/> where it is not (ADR-0447).
+    /// <see cref="Update"/> where it is not (ADR-0457).
     /// </summary>
     private void AddCollisions()
     {

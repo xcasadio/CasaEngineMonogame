@@ -1,8 +1,8 @@
-# ADR-0448: Bodies and images follow a mirror, and no body is built at no size
+# ADR-0458: Bodies and images follow a mirror, and no body is built at no size
 
 - **Status**: Accepted
 - **Date**: 2026-12-24
-- **Source**: this chantier: `openspec/changes/fix-mirrored-body-and-video-sprites`, author's request of 2026-12-24 and the review of [ADR-0447](0447-mirrored-sprites-are-drawn-two-sided.md)
+- **Source**: this chantier: `openspec/changes/fix-mirrored-body-and-video-sprites`, author's request of 2026-12-24 and the review of [ADR-0457](0457-mirrored-sprites-are-drawn-two-sided.md)
 
 ## Context
 

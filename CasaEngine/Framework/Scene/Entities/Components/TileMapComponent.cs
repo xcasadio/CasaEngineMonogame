@@ -1688,7 +1688,7 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
             return;
         }
 
-        //A shape cannot take a zero scale (ADR-0448).
+        //A shape cannot take a zero scale (ADR-0458).
         if (!HasBodySize())
         {
             _collisionsAwaitSize = true;
