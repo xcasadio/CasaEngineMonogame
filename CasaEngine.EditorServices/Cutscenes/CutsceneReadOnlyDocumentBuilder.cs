@@ -316,6 +316,17 @@ public static class CutsceneReadOnlyDocumentBuilder
                     node.AddProperty("follow", FormatBool(true));
                 }
 
+                // ADR-0419: the name of a held sound, only when given, as it is saved.
+                if (!string.IsNullOrEmpty(playSoundAction.Name))
+                {
+                    node.AddProperty("name", playSoundAction.Name);
+                }
+
+                break;
+
+            case StopSoundCutsceneActionData stopSoundAction:
+                node.AddProperty("name", stopSoundAction.Name ?? string.Empty);
+                node.AddProperty("fade_out_seconds", FormatNumber(stopSoundAction.FadeOutSeconds));
                 break;
 
             case UnknownCutsceneActionData unknownAction:

@@ -55,6 +55,16 @@ L'éditeur SHALL permettre d'ajouter, de régler et de retirer l'attache de l'é
 - **WHEN** un autre programme a changé un autre champ du `.uiscreen`, et que l'auteur accepte d'enregistrer une attache changée
 - **THEN** le `.uiscreen` porte la nouvelle attache et garde le champ changé par l'autre programme
 
+#### Scenario: Attache ajoutée par un autre programme
+
+- **WHEN** un autre programme a ajouté une attache, que l'éditeur n'en a changé aucune, et que l'auteur accepte d'enregistrer
+- **THEN** le document prend cette attache, et les enregistrements et les annulations suivants la gardent
+
+#### Scenario: Deux entrées du même élément
+
+- **WHEN** un renommage annulé ou rétabli reprend un nom qu'une entrée d'un autre programme porte, ou qu'un `.uiscreen` nomme deux fois un élément
+- **THEN** l'enregistrement n'écrit qu'une entrée par élément
+
 #### Scenario: Enregistrement par l'éditeur
 
 - **WHEN** l'éditeur vient d'écrire le `.uiscreen`
@@ -69,6 +79,16 @@ L'éditeur SHALL permettre d'ajouter, de régler et de retirer l'attache de l'é
 
 - **WHEN** l'auteur renomme un nœud attaché, puis annule
 - **THEN** `element` suit le nouveau nom, puis reprend l'ancien
+
+#### Scenario: Nom déjà porté par une attache
+
+- **WHEN** l'auteur renomme un autre nœud avec le nom d'un nœud attaché
+- **THEN** le renommage est refusé avec la raison ; une entrée sans nœud revient au nœud renommé avec son nom, et un nœud collé, dupliqué ou ajouté ne reçoit pas ce nom
+
+#### Scenario: Nœud attaché coupé puis collé
+
+- **WHEN** l'auteur coupe un nœud attaché puis le colle
+- **THEN** le nœud collé est attaché avec les mêmes réglages, sous le nom qu'il reçoit, et annuler retire l'attache
 
 #### Scenario: Nœud attaché supprimé
 

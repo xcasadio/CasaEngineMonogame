@@ -2,6 +2,7 @@ using System.Collections;
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.AI.Navigation;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Scene.Cameras;
 using CasaEngine.Framework.Scene.Entities;
@@ -67,9 +68,13 @@ public sealed class CutsceneDirector
     private readonly List<CutsceneSteppedScreenFade> _steppedScreenFades = new(4);
     private bool _effectPhaseDone = true;
 
+    // The named sounds of the play in progress, which end with it (ADR-0419).
+    private readonly CutsceneHeldSounds _heldSounds;
+
     public CutsceneDirector(World world)
     {
         _world = world ?? throw new ArgumentNullException(nameof(world));
+        _heldSounds = new CutsceneHeldSounds(world);
     }
 
     /// <summary>
@@ -246,6 +251,7 @@ public sealed class CutsceneDirector
             PoseCameraShots(delta);
             AdvanceEffects(delta);
             _effectPhaseDone = true;
+            RefreshHeldSounds();
             AdvancePlayClock(playToken, delta);
         }
         finally
@@ -732,8 +738,8 @@ public sealed class CutsceneDirector
 
     /// <summary>
     /// Why an action cannot run on a game-driven clock (ADR-0304 P4), or null when it can: its effect follows the world's
-    /// time or the world's frames, which the director's steps do not drive. PlaySound, PlayMusic and StopMusic only start
-    /// something at a step and are allowed; FadeMusic follows the steps of the director. PlayCameraTrack is allowed: the
+    /// time or the world's frames, which the director's steps do not drive. PlaySound, StopSound, PlayMusic and StopMusic only
+    /// start something at a step and are allowed; FadeMusic follows the steps of the director. PlayCameraTrack is allowed: the
     /// director poses its track at each step (ADR-0352), and so is FadeScreen (ADR-0398). StartCameraTrack is not: the track it starts outlives the cutscene.
     /// </summary>
     internal static string GetWorldTimeReason(CutsceneActionData action) => action switch
@@ -859,6 +865,7 @@ public sealed class CutsceneDirector
         StopPlayEffects(state);
         ReleaseGroupTints(state);
         FinishSteppedScreenFades();
+        _heldSounds.StopAll(letFadesFinish: state == CutsceneRuntimeState.Completed);
         _roleBindings.Clear();
         _playParameters.Clear();
         _rolePoses.Clear();
@@ -1413,6 +1420,62 @@ public sealed class CutsceneDirector
         }
 
         _groupTints.Clear();
+    }
+
+    /// <summary>
+    /// Holds a voice a named <c>PlaySound</c> of the play identified by <paramref name="playToken"/> just started (ADR-0419): it
+    /// ends with that play. The voice of a play that already ended is stopped at once.
+    /// </summary>
+    internal void HoldSound(AudioService audioService, AudioVoiceHandle voice, string name, Entity entity, int playToken)
+    {
+        if (playToken != _playToken || _endRaised)
+        {
+            audioService.Stop(voice);
+            return;
+        }
+
+        _heldSounds.Add(audioService, voice, name, entity);
+
+        // A sound that starts while the time of the play is stopped waits for it, at its first sample.
+        audioService.SetHeldByOwner(voice, IsTimeStopped);
+    }
+
+    /// <summary>
+    /// True while the held sounds are silent (ADR-0419): the world sleeps, or the play follows the time of the world and that
+    /// time is stopped. A held game-driven clock looks like a slow one, so the game pauses the audio service itself.
+    /// </summary>
+    private bool IsTimeStopped => _world.IsAsleep || (!IsManualClock && _world.RuntimeSystems.IsTimeStopped);
+
+    /// <summary>Gives the held sounds the pause of the moment, computed again and not deduced from a change.</summary>
+    internal void RefreshHeldSoundPause()
+    {
+        if (_heldSounds.Count > 0)
+        {
+            _heldSounds.SetPaused(IsTimeStopped);
+        }
+    }
+
+    /// <summary>Stops the held sounds of that name for a StopSound action of the play identified by <paramref name="playToken"/>.</summary>
+    internal void StopHeldSounds(string name, float fadeOutSeconds, int playToken)
+    {
+        if (playToken == _playToken && !_endRaised)
+        {
+            _heldSounds.Stop(name, fadeOutSeconds);
+        }
+    }
+
+    /// <summary>The number of voices the play in progress holds, the ones that fade out included.</summary>
+    internal int HeldSoundCount => _heldSounds.Count;
+
+    /// <summary>
+    /// The phase that follows the held sounds (ADR-0419): at the end of <see cref="Step"/> on a game-driven clock, and for a
+    /// director the world advances at the end of the update of the world, by <c>WorldRuntimeSystems.PoseCameraShots</c>.
+    /// Allocates nothing.
+    /// </summary>
+    internal void RefreshHeldSounds()
+    {
+        _heldSounds.Refresh();
+        RefreshHeldSoundPause();
     }
 
     private void EndCameraShots()

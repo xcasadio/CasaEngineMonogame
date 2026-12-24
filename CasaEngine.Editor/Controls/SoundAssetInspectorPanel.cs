@@ -85,6 +85,7 @@ public sealed class SoundAssetInspectorPanel : IDisposable
 
     private AudioWaveformResult _waveformResult;
     private MGTextBlock _waveformText;
+    private MGTextBlock _loopStartText;
 
 
     public SoundAssetInspectorPanel(MGWindow window)
@@ -471,7 +472,10 @@ public sealed class SoundAssetInspectorPanel : IDisposable
         if (rebuildInspector)
         {
             RefreshInspector();
+            return;
         }
+
+        RefreshLoopStartText();
     }
 
     /// <summary>The sound as the file holds it, plus the variation entries that are still empty: the file leaves them out, and
@@ -646,6 +650,15 @@ public sealed class SoundAssetInspectorPanel : IDisposable
             CreateProperty("Looped", () => _soundAsset.IsLooped, value => _soundAsset.IsLooped = value, Defaults.IsLooped),
             "Looped");
         playback.Property(
+            "loopstart",
+            CreateProperty("Loop start", () => _soundAsset.LoopStartSample, value => _soundAsset.LoopStartSample = value, Defaults.LoopStartSample)
+                .WithMetadata(new InspectorPropertyMetadata { Minimum = 0d })
+                .WithIsEnabled(() => _soundAsset.IsLooped),
+            "Loop start",
+            "The sample of the file a looped sound goes back to. What comes before it plays once.");
+        _loopStartText = CreateHelpText(DescribeLoopStart(_soundAsset, _waveformResult?.Waveform));
+        playback.CustomRow("loopstarthelp", _loopStartText);
+        playback.Property(
             "streaming",
             CreateProperty("Streaming", () => _soundAsset.IsStreaming, value => _soundAsset.IsStreaming = value, Defaults.IsStreaming),
             "Streaming",
@@ -794,6 +807,38 @@ public sealed class SoundAssetInspectorPanel : IDisposable
         {
             _waveformText.Text = DescribeWaveform(_waveformResult);
         }
+    }
+
+    private void RefreshLoopStartText()
+    {
+        if (_loopStartText != null)
+        {
+            _loopStartText.Text = DescribeLoopStart(_soundAsset, _waveformResult?.Waveform);
+        }
+    }
+
+    /// <summary>The line under the loop start (ADR-0419): when the loop starts in the main file, or that it starts past its end.</summary>
+    internal static string DescribeLoopStart(SoundAsset sound, AudioWaveform waveform)
+    {
+        if (!sound.IsLooped)
+        {
+            return "Used by a looped sound only.";
+        }
+
+        if (sound.LoopStartSample == 0)
+        {
+            return "The whole file loops.";
+        }
+
+        if (waveform == null)
+        {
+            return "The file plays once, then loops from this sample.";
+        }
+
+        double seconds = sound.LoopStartSample / (double)waveform.SampleRate;
+        return seconds < waveform.Duration.TotalSeconds
+            ? string.Create(CultureInfo.InvariantCulture, $"The file plays once, then loops from {seconds:0.000} s.")
+            : string.Create(CultureInfo.InvariantCulture, $"{seconds:0.000} s is past the end of the file: the whole file loops.");
     }
 
     /// <summary>The line under a drawing: duration, rate and channels, or why there is no drawing.</summary>

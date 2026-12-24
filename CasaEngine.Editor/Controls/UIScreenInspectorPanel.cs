@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using CasaEngine.Editor.Inspector;
 using CasaEngine.Editor.Styling;
 using CasaEngine.Framework.Assets;
@@ -352,12 +353,18 @@ public sealed class UIScreenInspectorPanel
 
     private bool IsAttached(UIScreenNode node) => _document?.FindWorldAttachment(node) != null;
 
-    /// <summary>Why an attached node cannot take <paramref name="newName"/>, by which its attachment would know it, or null.</summary>
+    /// <summary>
+    /// Why the node cannot take <paramref name="newName"/>, or null. An attachment knows its node by its name: an attached node
+    /// needs one of its own, and another node cannot take the name of an attached one, which could give it the attachment. An
+    /// entry no node has is free to take: that is how it is given an element again.
+    /// </summary>
     private string FindReasonToKeepName(UIScreenNode node, string newName)
     {
         if (!IsAttached(node))
         {
-            return null;
+            return !string.IsNullOrEmpty(newName) && _document?.FindFirstNamed(newName) != null && _document.WorldAttachments.Any(attachment => attachment.Element == newName)
+                ? $"'{newName}' is already an element of world_attachments: choose another name, or this element would take that attachment."
+                : null;
         }
 
         if (string.IsNullOrEmpty(newName))

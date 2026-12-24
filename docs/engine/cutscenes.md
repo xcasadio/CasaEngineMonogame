@@ -3,7 +3,7 @@
 > **Status:** Implemented
 > **Verified against:** `0d8e0c04b`; durations in seconds, the version 2 format and the upgrade of version 1 files (ADR-0392) against `5a4351c74`
 > **Verification:** code, build, tests, demo, manual check missing
-> **Summary:** How to make a game play a cutscene: the `.cutscene` asset, the 36 actions, roles and play parameters, starting, stopping and ending a play, how time is counted, what is checked at load and at play, and what the code does not do.
+> **Summary:** How to make a game play a cutscene: the `.cutscene` asset, the 37 actions, roles and play parameters, starting, stopping and ending a play, how time is counted, what is checked at load and at play, and what the code does not do.
 > **Code:** `CasaEngine/Framework/Cutscenes/` (`CutsceneDirector`, `CutsceneAsset`, `CutsceneActionData`, `CutsceneActionTypes`, `CutsceneValidator`, `CutsceneRoles`, `CutscenePlayParameters`, `ICutsceneEffectHost`, `CutsceneRuntimeState`, `CutsceneDebugSnapshot`, `Serialization/CutsceneAssetJsonSerializer`), `CasaEngine/Framework/Assets/Loaders/CutsceneAssetLoader.cs`, `CasaEngine/Framework/Scene/World/WorldRuntimeSystems.cs`, `CasaEngine/Framework/Scene/World/World.cs`, `CasaEngine/Framework/Scene/Entities/Components/CutsceneBindingComponent.cs`
 
 ## Objective
@@ -23,13 +23,13 @@ The requirements of the action set and of the file format are in the spec [cutsc
 
 ## Features
 
-The 36 action types are the constants of `CutsceneActionTypes`. Every duration is in seconds: the frame-counted `WaitFrames` and `FadeScreenFrames` are removed ([ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md)).
+The 37 action types are the constants of `CutsceneActionTypes`. Every duration is in seconds: the frame-counted `WaitFrames` and `FadeScreenFrames` are removed ([ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md)).
 
 | Family | Actions |
 |---|---|
 | Flow | `Sequence`, `Parallel`, `Repeat`, `At`, `Wait`, `WaitSignal`, `Event`, `ExitOnInput` |
 | Entity movement and animation | `MoveTo`, `NavigateTo`, `FaceEntity`, `MoveRelative`, `MoveBy`, `RestoreTransform`, `PlayClip`, `SetVisible`, `FadeEntity`, `PlayEffect` |
-| Audio | `PlaySound`, `PlayMusic`, `StopMusic`, `FadeMusic` |
+| Audio | `PlaySound`, `StopSound`, `PlayMusic`, `StopMusic`, `FadeMusic` |
 | Screen and world | `FadeScreen`, `TintGroup`, `OpenScreen`, `PlayVideo`, `ChangeWorld` |
 | Sprites, video and camera | `ShowSprite`, `HideSprite`, `MoveSprite`, `TintSprite`, `PlayVideoSprite`, `StartVideoSprite`, `PlayCameraTrack`, `StartCameraTrack`, `CameraShot` |
 
@@ -38,6 +38,7 @@ Other features:
 - **Roles and bindings:** `CutsceneDirector.Play(asset, roles)`; the roles must all be bound or the play is `Invalid`.
 - **Play parameters:** `CutsceneDirector.Play(asset, roles, parameters)`.
 - **Notifications:** events `ActionStarted`, `ActionEnded`, `EventRaised` (the `Event` action, for example an impact the game answers) and `Ended`.
+- **Held sounds:** a `PlaySound` with a `name` belongs to its play: `StopSound` stops it with a fade, and so does the end of the play ([reference](cutscene_commandes_sequentielles_async_coroutine.md#held-sounds-playsound-with-a-name-and-stopsound-adr-0419), [ADR-0419](../decisions/0419-cutscenes-hold-named-sounds-and-resident-sounds-loop-a-region.md)).
 - **Startup cutscene:** a world can play one when its play begins (`startup_cutscene_asset_id` in the `.world`; started by `World.BeginPlay`).
 - **Extra directors:** several cutscenes at once in one world.
 - **Game-driven clock:** a director that only the game advances, one step at a time.

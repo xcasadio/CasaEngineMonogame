@@ -10,8 +10,9 @@ using CasaEngine.Framework.Audio.Spatial;
 namespace CasaEngine.Editor.Remote;
 
 /// <summary>
-/// Sound commands (ADR-0093, plan T2.5). A sound has no undo history, like its inspector: <c>sound.set_property</c>
-/// marks the panel modified and <c>sound.save</c> writes it. Properties use the names of the <c>.sound</c> file and
+/// Sound commands (ADR-0093, plan T2.5). <c>sound.set_property</c> goes through the sound inspector, so it is one
+/// entry of the undo history of the sound when its panel has one; <c>undoable</c> stays false in the answer, because no remote
+/// command undoes it. <c>sound.save</c> writes the sound. Properties use the names of the <c>.sound</c> file and
 /// typed JSON values, inside the bounds of the inspector fields (plan P5).
 /// </summary>
 internal static class EditorRemoteSoundCommands
@@ -31,6 +32,7 @@ internal static class EditorRemoteSoundCommands
     {
         Number,
         Integer,
+        SampleIndex,
         Boolean,
         Text,
         AudioFile,
@@ -56,6 +58,7 @@ internal static class EditorRemoteSoundCommands
         new("exclusion_group", ValueKind.Text, 0f, 0f, (s, v) => s.ExclusionGroup = v.GetString()),
         new("exclusion_fade_seconds", ValueKind.Number, 0f, SoundAsset.MaxExclusionFadeSeconds, (s, v) => s.ExclusionFadeSeconds = v.GetSingle()),
         new("is_looped", ValueKind.Boolean, 0f, 0f, (s, v) => s.IsLooped = v.GetBoolean()),
+        new("loop_start_sample", ValueKind.SampleIndex, 0f, 0f, (s, v) => s.LoopStartSample = v.GetInt64()),
         new("is_streaming", ValueKind.Boolean, 0f, 0f, (s, v) => s.IsStreaming = v.GetBoolean()),
         new("bus_name", ValueKind.Bus, 0f, 0f, (s, v) => s.BusName = v.GetString()),
         new("spatial_mode", ValueKind.SpatialMode, 0f, 0f, (s, v) => s.SpatialMode = Enum.Parse<AudioSpatialMode>(v.GetString(), ignoreCase: true)),
@@ -124,6 +127,7 @@ internal static class EditorRemoteSoundCommands
                     exclusion_group = sound.ExclusionGroup,
                     exclusion_fade_seconds = sound.ExclusionFadeSeconds,
                     is_looped = sound.IsLooped,
+                    loop_start_sample = sound.LoopStartSample,
                     is_streaming = sound.IsStreaming,
                     bus_name = sound.BusName,
                     spatial_mode = sound.SpatialMode.ToString(),
@@ -140,7 +144,7 @@ internal static class EditorRemoteSoundCommands
 
         registry.Register(new EditorRemoteCommand(
             "sound.set_property",
-            "Sets one sound setting through its panel. NOT undoable (sounds have no history): the panel is marked modified until sound.save. " +
+            "Sets one sound setting through its panel. NOT undoable by history.undo (the editor undoes it): the panel is marked modified until sound.save. " +
             "property = a name of the .sound file (see sound.get keys); value = a typed JSON value inside the inspector bounds: numbers, " +
             "integers, true/false, a .wav/.ogg asset id of the catalog (or the empty GUID), an array of them, a bus of the project, an enum name.",
             "{\"type\":\"object\",\"properties\":{\"asset\":" + AssetArgument + ",\"property\":{\"type\":\"string\"},\"value\":{}},\"required\":[\"asset\",\"property\",\"value\"],\"additionalProperties\":false}",
@@ -215,6 +219,10 @@ internal static class EditorRemoteSoundCommands
                 }
 
                 return integer < key.Min || integer > key.Max ? $"'{key.Name}' must be within [{key.Min}, {key.Max}]." : null;
+            case ValueKind.SampleIndex:
+                return value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out long sample) && sample >= 0
+                    ? null
+                    : $"'{key.Name}' expects an integer greater than or equal to 0.";
             case ValueKind.Boolean:
                 return value.ValueKind is JsonValueKind.True or JsonValueKind.False ? null : $"'{key.Name}' expects true or false.";
             case ValueKind.Text:

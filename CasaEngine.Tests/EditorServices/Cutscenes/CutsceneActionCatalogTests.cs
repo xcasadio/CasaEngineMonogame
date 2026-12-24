@@ -130,6 +130,7 @@ public sealed class CutsceneActionCatalogTests
             ["Repeat"] = "Repeat  ×1",
             ["At"] = "At  0 s",
             ["PlaySound"] = "PlaySound  (none)  vol 1",
+            ["StopSound"] = "StopSound  (none)  fade out 0 s",
             ["PlayMusic"] = "PlayMusic  (none)  fade in 0 s",
             ["StopMusic"] = "StopMusic  fade out 0 s",
             ["FadeMusic"] = "FadeMusic  → 0 over 0 s",
@@ -192,6 +193,10 @@ public sealed class CutsceneActionCatalogTests
         Assert.Equal(
             "TintGroup  scenery → (0, 0.5, 0)  amount 0.75 over 2 s",
             CutsceneActionSummary.Describe(new TintGroupCutsceneActionData { Group = "scenery", Color = new Vector3(0f, 0.5f, 0f), Amount = 0.75f, Seconds = 2 }));
+        Assert.Equal(
+            "PlaySound  (none)  vol 1  held as charge  at orb",
+            CutsceneActionSummary.Describe(new PlaySoundCutsceneActionData { Name = "charge", EntityName = "orb" }));
+        Assert.Equal("StopSound  charge  fade out 0.5 s", CutsceneActionSummary.Describe(new StopSoundCutsceneActionData { Name = "charge", FadeOutSeconds = 0.5f }));
         Assert.Equal("ShowSprite  orb (spark)", CutsceneActionSummary.Describe(new ShowSpriteCutsceneActionData { EntityName = "orb", Sprite = "spark" }));
 
         var exit = new ExitOnInputCutsceneActionData { Mapping = "pad", NextCutscene = "loop" };
