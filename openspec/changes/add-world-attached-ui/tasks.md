@@ -45,6 +45,9 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 - [x] ✅ 6.2 R2 : un autre nœud ne peut pas prendre un nom porté par `world_attachments`.
   - Résultat (2026-12-24) : l'inspecteur refuse le renommage avec sa raison ; le collage, la duplication et l'ajout (`UIScreenNodeNames`) comptent ces noms comme pris. L'annulation rend les anciens noms et ne passe pas par ce contrôle. 2 tests échouaient avant la correction.
 
+- [x] ✅ 6.3 R3 : tests pour les mutations survivantes de la vérification.
+  - Résultat (2026-12-24) : tests pour les mutations 1 (mise en page avant le placement), 11 (`keep` relâche l'entité perdue), 28 (seul `preview_point` changé), 34 (mesh passé à une autre entité) et 37 (une nouvelle attache oublie le dernier point). Chaque mutation, réappliquée, fait échouer son test. Sans test : 15 et 16 (`UIRoot.Draw`), car un `UIRoot` demande un `CasaEngineGame` et `Desktop.Draw` une carte graphique ; la démo montre la mutation 16.
+
 ## Workflow follow-up
 
 - Recette de l'auteur : démo, aperçu et inspecteur. Recette du 2026-12-24 acceptée par le coordinateur sur captures, à revoir par l'auteur.

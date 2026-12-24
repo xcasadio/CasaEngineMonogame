@@ -234,6 +234,20 @@ public sealed class UIWorldAnchorReaderTests : IDisposable
     }
 
     [Fact]
+    public void AMeshPassedToAnotherEntity_IsLost()
+    {
+        var mesh = new SkinnedMeshComponent { SkinnedMesh = NewMesh() };
+        var former = AddEntity(Vector3.Zero, mesh);
+        var reader = Bind(UIWorldAnchor.FollowBone(former, "Head"));
+        AssertReady(reader, new Vector3(0, 5, 0));
+
+        former.RootComponent = new SkinnedMeshComponent();
+        AddEntity(Vector3.Zero, mesh);
+
+        Assert.Equal(UIWorldAnchorState.Lost, reader.Read(out _));
+    }
+
+    [Fact]
     public void ReadingAndBinding_AllocateNothing()
     {
         var entity = AddEntity(Vector3.Zero, new SkinnedMeshComponent { SkinnedMesh = NewMesh() });

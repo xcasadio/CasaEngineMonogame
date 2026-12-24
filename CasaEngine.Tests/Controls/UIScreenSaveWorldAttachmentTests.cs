@@ -76,6 +76,19 @@ public sealed class UIScreenSaveWorldAttachmentTests : IDisposable
     }
 
     [Fact]
+    public void AChangedPreviewPointAlone_IsWritten()
+    {
+        Load();
+        var changed = _panel.CurrentDocument!.WorldAttachments[0].Clone();
+        changed.PreviewPoint = new Vector2(0.25f, 0.75f);
+        _panel.CurrentDocument.SetWorldAttachments([changed]);
+
+        Assert.True(_panel.TrySaveDocument(out string error), error);
+
+        Assert.Equal(new Vector2(0.25f, 0.75f), ReadBack().WorldAttachments[0].PreviewPoint);
+    }
+
+    [Fact]
     public void TheLastAttachmentRemoved_RemovesTheKey()
     {
         Load();
