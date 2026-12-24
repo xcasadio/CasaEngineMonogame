@@ -63,6 +63,7 @@ In a world, a selected entity (or a selected particle component) with an effect 
 | **Play**, **Pause**, **Stop**, **Restart**, **Frame effect** | Toolbar above the preview | Plays, pauses, stops and clears, or restarts the preview; frames the view on the effect. They are not history entries. |
 | **Loop** check box | Inspector, preview status | Overrides the looping of the emitters in the preview, then restarts it. Until it is clicked, each emitter follows its own **Looping**; at load the box is ticked when at least one emitter loops. |
 | **Sim Speed** slider | Inspector, preview status | Speed of the preview, 0 to 3. |
+| **Background** list | Inspector, preview status | `Dark` (default), `Medium` or `Light` background of the preview. A `Subtractive` or `Multiply` emitter shows only on a light one. A state of the view: the asset stays unmodified. |
 | **Save** | Inspector, under the status | Writes the asset when it is modified (see "Saving"). |
 | **Reload** | Inspector, under the status | Reads the file again into the panel. Refused while the panel holds unsaved changes: the status then ends as "Unable to reload particle asset.". |
 | **Add Emitter** | **Emitters** category | Appends an emitter named `Emitter <n>` with the default values of a new emitter. |
@@ -115,7 +116,7 @@ Numbers typed or stepped are brought back into their range. The column "History 
 | Size Min, Size Max | Size Min, Size Max | two floats (X, Y), each 0 to 100000 |
 | Color | Color | one colour; it replaces the start gradient by a constant gradient of that colour. The row shows the colour of the gradient at time 0. |
 | Texture | Texture | selector of the texture assets of the catalog; the reset button clears it |
-| Blend | Blend | list: `Alpha`, `Additive`, `Multiply` |
+| Blend | Blend | list: `Alpha`, `Additive`, `Multiply`, `Subtractive` |
 | Flipbook Columns, Flipbook Rows | same | integer, 1 to 64 |
 | Flipbook Frames | Flipbook Frames | integer, 1 to 4096 |
 | Random Frame | Random Frame | check box |
@@ -176,7 +177,7 @@ Each change made through the Inspector is one entry of the editor history, in th
 - A save does not drop the entries: before the merge of `main`, after `particle.save`, `history.undo` still answered `Set Rate` and the panel became modified again.
 - A change that leaves the serialized asset identical records no entry.
 - When the panel has no history context, the change is applied without an entry (`ApplyChange`).
-- The playback buttons, **Loop** and **Sim Speed** are not part of the history.
+- The playback buttons, **Loop**, **Sim Speed** and **Background** are not part of the history.
 - A drop on an entity is an entry of the world history, not of the particle history: before the merge of `main`, `history.undo` with no context answered `Add Particle System Component` and removed the component.
 
 ## Limitations

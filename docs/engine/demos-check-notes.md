@@ -629,3 +629,12 @@ contrasted and pulled towards red. The settings have no effect in `Legacy`.
 ## Verification note (2026-12-23)
 
 Corrected against the code on this date, at `f041715a5`: the place of `log.txt` (the current folder of the launch: `DemosGame.Initialize` adds `new FileLogger("log.txt")`; seen by running the demos from a copy of their output folder), the folder to start from, and the difference between the gestures demo and the manual clock demo (`CutsceneGesturesDemo.CreateAsset`, `CutsceneManualClockDemo.CreateAsset`). The dated measurements of this page (pixel values, step counts, capture dates) were not measured again, and the keys of the other demos were not read again here.
+
+## Particle modules demo
+
+Launch it with `CASAENGINE_START_DEMO="Particle modules"`, from `CasaEngine.Demos/`. Each state shows one module of the particle
+emitters, with effects built in code; Space or A goes to the next state. `CASAENGINE_PARTICLE_MODULES_STATE=<number>` starts it
+in one state, for a capture.
+
+- **State 1, subtractive blend (ADR-0406).** Check: on the light background, the round quads on the left and the boxes on the
+  right darken what is behind them with a bluish tint, more where several overlap, and fade to nothing at the end of their life.
