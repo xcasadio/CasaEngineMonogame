@@ -44,6 +44,11 @@ public sealed class ParticleProjectFilesFormatTests(ITestOutputHelper output)
         "SkinnedAnimationSample/Particles/MeshMotionRows.particle",
         "SkinnedAnimationSample/Particles/AnchorAxesHdrSparks.particle",
         "SampleProject/Particles/DarkSmoke_Subtractive.particle",
+        "SampleProject/Particles/Inhale_Attraction.particle",
+        "SampleProject/Particles/Whirl_Vortex.particle",
+        "SampleProject/Particles/Ring_Orbit.particle",
+        "SampleProject/Particles/Converge_Radial.particle",
+        "SampleProject/Particles/Spiral_OrbitRadial.particle",
     ];
 
     [Fact]

@@ -5539,6 +5539,36 @@
       "asset_type": "particle"
     },
     {
+      "id": "6f0a3f52-1f0e-4a57-9c7d-2d0c6c1b7a01",
+      "name": "Inhale_Attraction",
+      "file_name": "Particles\\Inhale_Attraction.particle",
+      "asset_type": "particle"
+    },
+    {
+      "id": "6f0a3f52-1f0e-4a57-9c7d-2d0c6c1b7a02",
+      "name": "Whirl_Vortex",
+      "file_name": "Particles\\Whirl_Vortex.particle",
+      "asset_type": "particle"
+    },
+    {
+      "id": "6f0a3f52-1f0e-4a57-9c7d-2d0c6c1b7a03",
+      "name": "Ring_Orbit",
+      "file_name": "Particles\\Ring_Orbit.particle",
+      "asset_type": "particle"
+    },
+    {
+      "id": "6f0a3f52-1f0e-4a57-9c7d-2d0c6c1b7a04",
+      "name": "Converge_Radial",
+      "file_name": "Particles\\Converge_Radial.particle",
+      "asset_type": "particle"
+    },
+    {
+      "id": "6f0a3f52-1f0e-4a57-9c7d-2d0c6c1b7a05",
+      "name": "Spiral_OrbitRadial",
+      "file_name": "Particles\\Spiral_OrbitRadial.particle",
+      "asset_type": "particle"
+    },
+    {
       "id": "31f79cad-7d18-46a4-ba4c-af2d43d87f99",
       "name": "ryu",
       "file_name": "Spritesheets\\ryu.png",

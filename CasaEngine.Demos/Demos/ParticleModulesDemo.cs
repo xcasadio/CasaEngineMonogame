@@ -14,7 +14,8 @@ namespace CasaEngine.Demos.Demos;
 /// <summary>
 /// The motion and drawing modules of a particle emitter, one state per module, each effect built in code. State 1 is the
 /// subtractive blend (<see cref="ParticleBlendMode.Subtractive"/>, ADR-0406): a smoke of quads and a column of boxes that
-/// take light away from a light background, with a colour that differs per channel.
+/// take light away from a light background, with a colour that differs per channel. States 2 and 3 are the forces
+/// (<see cref="ParticleForce"/>, ADR-0407): the ones that accelerate, then the ones that move.
 /// </summary>
 /// <remarks>
 /// <c>CASAENGINE_PARTICLE_MODULES_STATE=&lt;state number&gt;</c> starts the demo in that state, for a capture
@@ -30,12 +31,24 @@ public sealed class ParticleModulesDemo : Demo
     private static readonly Guid Box = new("6a220bb5-1903-4943-a7ff-297fc87f4201");
 
     private static readonly Color LightBackground = new(214, 217, 223);
+    private static readonly Color DarkBackground = new(18, 20, 26);
 
     private sealed record State(string Label, Color Background, Action<ParticleModulesDemo> Build);
 
     private static readonly State[] States =
     {
         new("subtractive blend: quads on the left, boxes on the right", LightBackground, demo => demo.BuildSubtractive()),
+        new("forces that accelerate: an attraction on the left, a vortex on the right", DarkBackground, demo =>
+        {
+            demo.Play(new Vector3(-1.7f, 1.3f, 0f), CreateInhale());
+            demo.Play(new Vector3(1.7f, 0.2f, 0f), CreateWhirl());
+        }),
+        new("forces that move: a ring in orbit, a shell that converges, a rising spiral", DarkBackground, demo =>
+        {
+            demo.Play(new Vector3(-1.9f, 1.2f, 0f), CreateRing());
+            demo.Play(new Vector3(0f, 1.2f, 0f), CreateConverge());
+            demo.Play(new Vector3(1.9f, 0.1f, 0f), CreateSpiral());
+        }),
     };
 
     private readonly List<Entity> _entities = new();
@@ -46,7 +59,8 @@ public sealed class ParticleModulesDemo : Demo
 
     public override string Description =>
         "The modules of a particle emitter, one state each. The subtractive blend takes light away from what is behind the " +
-        "particles, for a dark smoke or a shadow that a normal blend cannot give.";
+        "particles, for a dark smoke or a shadow that a normal blend cannot give. The forces pull, turn, spread or gather the " +
+        "particles around a centre or an axis.";
 
     public override IReadOnlyList<DemoControl> Controls { get; } = new[]
     {
@@ -56,6 +70,8 @@ public sealed class ParticleModulesDemo : Demo
     public override IReadOnlyList<string> Highlights { get; } = new[]
     {
         "Subtractive blend: the quads and the boxes darken the light background; where they overlap, it gets darker again.",
+        "Attraction and vortex: the speed grows, so the sparks rush into the centre and whirl faster as they rise.",
+        "Orbit and radial: the ring keeps its size, the shell closes on its centre, and the spiral opens then closes.",
     };
 
     public override string DocumentationPath => "docs/engine/particle-system-features.md";
@@ -135,6 +151,108 @@ public sealed class ParticleModulesDemo : Demo
         boxes.Renderer.RenderMode = ParticleRenderMode.Mesh;
         boxes.Renderer.ModelAssetId = Box;
         Play(new Vector3(1.4f, 0.1f, 0f), boxes);
+    }
+
+    /// <summary>Soft light sprites without gravity or a start speed, so that only the forces move them.</summary>
+    private static ParticleEmitterDefinition CreateSpark(string name, Color color, float rate, float lifetime, float size)
+    {
+        var emitter = new ParticleEmitterDefinition { Name = name, Looping = true, Duration = 2f, MaxParticles = 256 };
+        emitter.Emission.RateOverTime = rate;
+        emitter.Shape.EmitFromShell = true;
+        emitter.Initial.Lifetime = FloatRange.Constant(lifetime);
+        emitter.Initial.Speed = FloatRange.Constant(0f);
+        emitter.Initial.UniformSize = true;
+        emitter.Initial.Size = Vector2Range.Constant(new Vector2(size));
+        emitter.Initial.StartColor = ColorGradient.Constant(color);
+        emitter.Simulation.Gravity = Vector3.Zero;
+        emitter.Simulation.AlphaOverLifetime = FloatCurve.Pulse();
+        emitter.Renderer.TextureAssetId = SoftParticle;
+        emitter.Renderer.BlendMode = ParticleBlendMode.Additive;
+        return emitter;
+    }
+
+    /// <summary>Born at rest on a sphere, the sparks fall faster and faster into its centre.</summary>
+    private static ParticleEmitterDefinition CreateInhale()
+    {
+        ParticleEmitterDefinition emitter = CreateSpark("Inhale", new Color(255, 170, 70), 90f, 0.85f, 0.16f);
+        emitter.Shape.ShapeType = ParticleShapeType.Sphere;
+        emitter.Shape.Radius = 1.3f;
+        emitter.Simulation.Forces.Add(new ParticleForce { Type = ParticleForceType.Attraction, Strength = new FloatRange(3f, 3.5f) });
+        return emitter;
+    }
+
+    /// <summary>A vortex speeds the sparks up around the axis while an attraction from the axis keeps them near it.</summary>
+    private static ParticleEmitterDefinition CreateWhirl()
+    {
+        ParticleEmitterDefinition emitter = CreateSpark("Whirl", new Color(110, 190, 255), 70f, 1.8f, 0.16f);
+        emitter.Shape.ShapeType = ParticleShapeType.Circle;
+        emitter.Shape.Radius = 0.7f;
+        emitter.Shape.RotationDegrees = new Vector3(90f, 0f, 0f);
+        emitter.Initial.VelocityAdd = Vector3Range.Constant(new Vector3(0f, 0.9f, 0f));
+        emitter.Simulation.Forces.Add(new ParticleForce { Type = ParticleForceType.Vortex, Strength = FloatRange.Constant(1.8f) });
+        emitter.Simulation.Forces.Add(new ParticleForce
+        {
+            Type = ParticleForceType.Attraction,
+            From = ParticleForceOrigin.Axis,
+            Strength = FloatRange.Constant(9f),
+        });
+        return emitter;
+    }
+
+    /// <summary>A tilted ring whose sparks all turn at the same rate, on a circle that never changes.</summary>
+    private static ParticleEmitterDefinition CreateRing()
+    {
+        ParticleEmitterDefinition emitter = CreateSpark("Ring", new Color(255, 220, 120), 40f, 1.8f, 0.18f);
+        emitter.Shape.ShapeType = ParticleShapeType.Circle;
+        emitter.Shape.Radius = 0.9f;
+        emitter.Shape.ArcDegrees = 40f;
+        emitter.Shape.RotationDegrees = new Vector3(-45f, 0f, 0f);
+        emitter.Simulation.Forces.Add(new ParticleForce
+        {
+            Type = ParticleForceType.Orbit,
+            Axis = new Vector3(0f, 1f, 1f),
+            Strength = FloatRange.Constant(200f),
+        });
+        return emitter;
+    }
+
+    /// <summary>A shell that closes on its centre: the curve makes it start slowly, and it stops at the centre.</summary>
+    private static ParticleEmitterDefinition CreateConverge()
+    {
+        ParticleEmitterDefinition emitter = CreateSpark("Converge", new Color(190, 130, 255), 0f, 1.6f, 0.14f);
+        emitter.Emission.Bursts.Add(new ParticleBurst { Time = 0f, CountMin = 120, CountMax = 120 });
+        emitter.Shape.ShapeType = ParticleShapeType.Sphere;
+        emitter.Shape.Radius = 1f;
+        emitter.Simulation.Forces.Add(new ParticleForce
+        {
+            Type = ParticleForceType.Radial,
+            Strength = FloatRange.Constant(-1.4f),
+            OverLifetime = FloatCurve.FadeIn(),
+        });
+        return emitter;
+    }
+
+    /// <summary>A rising spiral: an orbit turns the sparks while a radial force opens the spiral, then closes it.</summary>
+    private static ParticleEmitterDefinition CreateSpiral()
+    {
+        ParticleEmitterDefinition emitter = CreateSpark("Spiral", new Color(120, 255, 170), 45f, 2.2f, 0.16f);
+        emitter.Shape.ShapeType = ParticleShapeType.Circle;
+        emitter.Shape.Radius = 0.15f;
+        emitter.Shape.ArcDegrees = 1f;
+        emitter.Shape.RotationDegrees = new Vector3(90f, 0f, 0f);
+        emitter.Initial.VelocityAdd = Vector3Range.Constant(new Vector3(0f, 1.1f, 0f));
+        emitter.Simulation.Forces.Add(new ParticleForce { Type = ParticleForceType.Orbit, Strength = FloatRange.Constant(420f) });
+        var openThenClose = new FloatCurve();
+        openThenClose.AddKey(0f, 1f);
+        openThenClose.AddKey(1f, -1f);
+        emitter.Simulation.Forces.Add(new ParticleForce
+        {
+            Type = ParticleForceType.Radial,
+            From = ParticleForceOrigin.Axis,
+            Strength = FloatRange.Constant(1.2f),
+            OverLifetime = openThenClose,
+        });
+        return emitter;
     }
 
     private static ParticleEmitterDefinition CreateDarkSmoke(string name)
