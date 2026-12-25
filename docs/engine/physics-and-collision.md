@@ -1,7 +1,7 @@
 # Physics and collision
 
 > **Status:** Implemented
-> **Verified against:** `cd06e20b1`; the negative up axis of the height grid against `bf3293920` + this change
+> **Verified against:** `cd06e20b1`; the negative up axis of the height grid against `bf3293920` + this change; the unknown profile of a sprite volume against `f70755045` + this change
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How a game gives an entity a physics body (static, kinetic or dynamic), shapes it with collider fixtures, filters it with collision channels and profiles, reads its contacts and sweeps, picks the simulation space of a world, and shows the result with the physics debug view.
 > **Code:** `CasaEngine/Engine/Physics/` (`PhysicsDefinition`, `PhysicsType`, `ColliderFixture`, `CollisionProfiles.cs`, `SimulationSpacePolicy.cs`, `PhysicsEngineSettings`, `PhysicsQueryShape`), `CasaEngine/Framework/Physics/` (`Collision`, `ContactPoint`, `HitResult`), `CasaEngine/Framework/Application/Components/Physics/` (`IPhysicsWorld`, `PhysicsWorld`, `PhysicsSystemComponent`, `PhysicsDebugViewRendererComponent`), `CasaEngine/Framework/Scene/Entities/Components/` (`PhysicsBaseComponent`, `CollisionComponent`)
@@ -257,7 +257,7 @@ The editor serializes the component through `EditorEntityJsonSerializer`. The ed
 - Behaviours below come from [the review](../audits/retrodoc-review-physics-and-collision.md) (D numbers) and from the code. Nothing is corrected by this document.
 - **Dynamic without mass is static (D2).** `BepuPhysicsEngine.CreateRigidBody` makes the body dynamic only when `Mass` is not 0. A `Dynamic` component with a zero mass gets a static body; its `Velocity` write and `ApplyImpulse` are lost without a message. A negative mass is not rejected.
 - **Data errors lack the entity (D3).** `PhysicsBaseComponent` throws `InvalidOperationException` for a dynamic component with several profiles and for a fixture without shape, without naming the entity or the component. A `physics_definition` node that is missing makes `PhysicsDefinition.Load` throw a `NullReferenceException`.
-- **Unknown profile name throws (D27 of [the sprite review](../audits/retrodoc-review-sprites.md); [the physics review](../audits/retrodoc-review-physics-and-collision.md) adds the component and fixture callers).** A profile name that is not in the table throws `InvalidOperationException` ("Unknown collision profile") from `CollisionProfileTable.GetProfileId`, for a component (`PhysicsDefinition.ProfileName`, `ColliderFixture.ProfileName`), for a sprite volume and for a reload after a save. Only the debug colour of a sprite volume falls back to `Trigger`.
+- **Unknown profile name throws for a component (D27 of [the sprite review](../audits/retrodoc-review-sprites.md); [the physics review](../audits/retrodoc-review-physics-and-collision.md) adds the component and fixture callers).** A profile name that is not in the table throws `InvalidOperationException` ("Unknown collision profile") from `CollisionProfileTable.GetProfileId` for a component (`PhysicsDefinition.ProfileName`, `ColliderFixture.ProfileName`). A sprite volume does not throw: its body takes the `Trigger` profile and a warning names the unknown profile when the body is built.
 - **A dynamic body drives the parent of its component.** `Update` turns and moves the parent so that the component is where the body is drawn, with its local offset kept, under any parent entity ([ADR-0431](../decisions/0431-dynamic-body-driven-in-world-coordinates.md)). The scales are not written. A dynamic component with no parent component moves nothing, and moving the parent entity does not move a child whose body is dynamic.
 - **Dynamic definition rewritten at run time (D4).** `PhysicsWorld.AddStaticObject` sets `Mass = 0` on the component's own `PhysicsDefinition`, and `Planar2d` rewrites its factors; the editor serializer writes `PhysicsDefinition` back.
 - **`SimulatePhysics` (D11).** It is read only when bodies are created, is not serialized, and is not copied by the copy constructor. Changing it creates or destroys nothing. `DisablePhysics()` destroys the bodies and the next `OnEnable` rebuilds them.
@@ -288,7 +288,7 @@ The editor serializes the component through `EditorEntityJsonSerializer`. The ed
 
 - A dynamic component with mass 0: the body is static and ignores velocity and impulses.
 - A dynamic component at the root of an entity: nothing moves the entity (see Limitations).
-- A profile name with a typo: `InvalidOperationException: Unknown collision profile '<name>'` when the body is built.
+- A profile name with a typo in a component or a fixture: `InvalidOperationException: Unknown collision profile '<name>'` when the body is built. In a sprite volume: a warning and a `Trigger` body.
 - A dynamic component whose fixtures name two different profiles: `InvalidOperationException` ("must use a single collision profile").
 - A fixture with no shape: `InvalidOperationException` ("has no shape").
 - A cone or compound shape: `ArgumentOutOfRangeException` ("This kind of shape cannot be lowered to a Bepu shape").

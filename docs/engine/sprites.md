@@ -1,7 +1,7 @@
 # Sprites
 
 > **Status:** Implemented
-> **Verified against:** `be615027a`
+> **Verified against:** `be615027a`; the unknown profile of a sprite volume against `f70755045` + this change
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** Entry point of the sprite system: the `.sprite` asset, the `StaticSpriteComponent` that draws it in the world, the shared `SpriteRendererComponent` queue, draw ordering (z, draw order, translucent, sort key), blend modes, colour scale, screen texel snap, collision volumes, PSX semi-transparency and free quads; it links the detailed pages instead of repeating them.
 > **Code:** `CasaEngine/Framework/Assets/Sprites/`, `CasaEngine/Framework/Scene/Entities/Components/StaticSpriteComponent.cs`, `SpriteCollisionHelper.cs`, `DepthSortable2DComponent.cs`, `CasaEngine/Framework/Application/Components/SpriteRendererComponent.cs`, `CasaEngine/Framework/Rendering/Depth/`, `CasaEngine/Content/Shaders/SpriteBatch.fx`, `PsxQuad.fx`, `ScreenTexelSprite.fx`
@@ -233,7 +233,7 @@ Defects of [the review](../audits/retrodoc-review-sprites.md) that touch the beh
 - `StartMove` with a speed that is not a finite number above 0, or a non-finite target; `StartTint` with a negative or infinite duration; `ColorScale` outside 0..2: `ArgumentOutOfRangeException`.
 - Drawing a disposed texture: `ArgumentException` (`SpriteRendererComponent.DrawSprite`, `DrawPsxQuad`); a null one: `ArgumentNullException`.
 - An unknown `psx_semi_transparency` name: logged as an error and read as `None`. A name of a mode that is a number: see D16.
-- A collision volume whose `collision_profile` is a name that the project does not define: `InvalidOperationException` "Unknown collision profile '<name>'." (`CollisionProfiles.GetProfileId`, called by `SpriteCollisionHelper.ResolveProfileId` when `StaticSpriteComponent` builds its bodies). An empty name is the Trigger profile. The debug outline falls back to Trigger instead of throwing.
+- A collision volume whose `collision_profile` is a name that the project does not define: its body takes the `Trigger` profile and a warning names the profile each time the body is built (`SpriteCollisionHelper.CreateCollisionBody`). An empty name is the Trigger profile, without warning. The debug outline takes the Trigger color.
 - A snapped sprite without a screen grid: one warning per component, "screen_texel_snap is set but the sprite does not project to an axis-aligned rectangle with a constant texel size; it is drawn without the snap."
 - A `draw_order` on an entity that has a `DepthSortable2DComponent`: it is ignored, the sort key decides.
 

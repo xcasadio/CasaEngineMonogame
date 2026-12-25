@@ -1,7 +1,7 @@
 # Physics and collision architecture
 
 > **Status:** Implemented
-> **Verified against:** `cd06e20b1`; the negative up axis of the height grid against `bf3293920` + this change
+> **Verified against:** `cd06e20b1`; the negative up axis of the height grid against `bf3293920` + this change; the unknown profile of a sprite volume against `f70755045` + this change
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How the physics system is built: `IPhysicsWorld` and the bepuphysics2 backend behind it, the fixed step and the contact bookkeeping, who drives the transforms, how a component owns and releases its bodies, the collision profiles and fields, and the defects the review found.
 > **Code:** `CasaEngine/Engine/Physics/`, `CasaEngine/Framework/Physics/`, `CasaEngine/Framework/Physics/Bepu/` (`BepuPhysicsEngine`, `BepuBodyBackend`, `BepuNarrowPhaseCallbacks`, `BepuPoseIntegratorCallbacks`, `BepuShapeCache`, `BepuPhysicsDebugRenderer`), `CasaEngine/Framework/Application/Components/Physics/` (`IPhysicsWorld`, `PhysicsWorld`, `PhysicsSystemComponent`, `PhysicsDebugViewRendererComponent`, `PhysicsDebugDrawComponent`), `CasaEngine/Framework/Scene/Entities/Components/` (`PhysicsBaseComponent`, `CollisionComponent`, `SpriteCollisionHelper`)
@@ -201,7 +201,7 @@ Bodies have no asset of their own. The collision assets are the `.collisionMesh`
 The backend does not catch exceptions. What the code throws:
 
 - `PhysicsBaseComponent`: `InvalidOperationException` for a dynamic component with several profiles and for a fixture without a shape; neither names the entity (D3). `PhysicsDefinition.Load` throws a `NullReferenceException` when `physics_definition` is missing.
-- `CollisionProfileTable.GetProfileId`: `InvalidOperationException` "Unknown collision profile '<name>'" (D27 of [the sprite review](../audits/retrodoc-review-sprites.md); the physics review lists the component, fixture and `GetResolved(string)` callers). `BuildFixtureGroups` resolves every profile before the first body of the component is built, so no partial set of bodies stays; the groups already built stay in `_fixtureGroups` until the next build or `DestroyPhysicsObject`.
+- `CollisionProfileTable.GetProfileId`: `InvalidOperationException` "Unknown collision profile '<name>'" (D27 of [the sprite review](../audits/retrodoc-review-sprites.md); the physics review lists the component, fixture and `GetResolved(string)` callers). `BuildFixtureGroups` resolves every profile before the first body of the component is built, so no partial set of bodies stays. A sprite volume takes another path (`SpriteCollisionHelper.CreateCollisionBody`): an unknown name logs a warning and gives a `Trigger` body; the groups already built stay in `_fixtureGroups` until the next build or `DestroyPhysicsObject`.
 - `BepuShapeCache.ComputeDimensions`: `ArgumentOutOfRangeException` for a shape that is not box, sphere, capsule or cylinder; `ArgumentException` for a scale that is not strictly positive. `BepuPhysicsEngine.BuildFixtureShape`: `ArgumentException` for an empty fixture list.
 - `SimulationSpacePolicy.CreateByName`: `ArgumentException` for an unknown name; `Lower`: `NotSupportedException` for a 2D shape that is not a rectangle or a circle.
 - `BepuPhysicsEngine.GetBackend`: `InvalidOperationException` for a body of another backend.

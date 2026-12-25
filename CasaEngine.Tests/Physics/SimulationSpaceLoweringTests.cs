@@ -1,3 +1,4 @@
+using CasaEngine.Core.Logging;
 using CasaEngine.EditorServices;
 using CasaEngine.Engine.Geometry;
 using CasaEngine.Engine.Physics;
@@ -223,6 +224,62 @@ public class SimulationSpaceLoweringTests
         Assert.Equal(
             GameSettings.PhysicsEngineSettings.CollisionProfiles.GetResolved(CollisionProfileIds.Trigger).GroupBit,
             body.CollisionProfile.GroupBit);
+    }
+
+    [Fact]
+    public void SpriteBody_WithAnUnknownProfileName_UsesTheTriggerProfileAndWarnsOnce()
+    {
+        using var physicsWorldContext = new PhysicsWorld(useExternalViewManagement: true);
+        var component = new TestCollideableComponent();
+        var collision2d = new Collision2d { ProfileName = "NoSuchProfile_S15D27", Shape = new ShapeRectangle(1f, 1f) };
+        var logger = new WarningLogger("NoSuchProfile_S15D27");
+        Logs.AddLogger(logger);
+
+        using var body = SpriteCollisionHelper.CreateCollisionBody(
+            collision2d, Vector3.One, Matrix.Identity, physicsWorldContext, component);
+
+        Assert.Equal(
+            GameSettings.PhysicsEngineSettings.CollisionProfiles.GetResolved(CollisionProfileIds.Trigger).GroupBit,
+            body.CollisionProfile.GroupBit);
+        Assert.Single(logger.Warnings);
+    }
+
+    /// <summary>Keeps the warnings that name one thing: the logger stays registered for the whole test run.</summary>
+    private sealed class WarningLogger : ILogger
+    {
+        private readonly string _about;
+
+        public WarningLogger(string about) => _about = about;
+
+        public List<string> Warnings { get; } = new();
+
+        public void Close()
+        {
+        }
+
+        public void WriteTrace(string msg)
+        {
+        }
+
+        public void WriteDebug(string msg)
+        {
+        }
+
+        public void WriteInfo(string msg)
+        {
+        }
+
+        public void WriteWarning(string msg)
+        {
+            if (msg.Contains(_about))
+            {
+                Warnings.Add(msg);
+            }
+        }
+
+        public void WriteError(string msg)
+        {
+        }
     }
 
     /// <summary>
