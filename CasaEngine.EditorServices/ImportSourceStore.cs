@@ -9,8 +9,13 @@ namespace CasaEngine.EditorServices;
 /// <summary>A product of an import and the hash of what the import left in its file; empty for a part.</summary>
 public sealed record ImportSourceProduct(Guid AssetId, string Role, string SourceName, string Hash);
 
-/// <summary>What the project remembers of one imported source: the copy of the source, its option and its products.</summary>
-public sealed record ImportSourceRecord(Guid SourceId, string MaterialTemplate, IReadOnlyList<ImportSourceProduct> Products);
+/// <summary>
+/// What the project remembers of one imported source: the copy of the source, its option and its products.
+/// <paramref name="NextSlotIndex"/> is the material slot index a new part of the model takes, so that the index of a part that is
+/// gone is never given to another one; 0 when it is the highest index of the model plus one.
+/// </summary>
+public sealed record ImportSourceRecord(Guid SourceId, string MaterialTemplate, IReadOnlyList<ImportSourceProduct> Products,
+    int NextSlotIndex = 0);
 
 /// <summary>
 /// Remembers where an imported model comes from and what the import produced, by asset id, so that it can be imported
@@ -132,7 +137,8 @@ public static class ImportSourceStore
                         (string)product["name"]!,
                         (string)product["hash"]!))
                     .ToList();
-                read.Add(new ImportSourceRecord(Guid.Parse((string)source["id"]!), (string)source["material_template"]!, products));
+                read.Add(new ImportSourceRecord(Guid.Parse((string)source["id"]!), (string)source["material_template"]!, products,
+                    (int?)source["next_slot_index"] ?? 0));
             }
         }
         catch (Exception exception) when (exception is InvalidCastException or FormatException or ArgumentException
@@ -260,17 +266,26 @@ public static class ImportSourceStore
     {
         var sources = records
                 .OrderBy(record => record.SourceId.ToString(), StringComparer.Ordinal)
-                .Select(record => new JObject
+                .Select(record =>
                 {
-                    ["id"] = record.SourceId.ToString(),
-                    ["material_template"] = record.MaterialTemplate,
-                    ["products"] = new JArray(record.Products.Select(product => new JObject
+                    var source = new JObject
+                    {
+                        ["id"] = record.SourceId.ToString(),
+                        ["material_template"] = record.MaterialTemplate,
+                    };
+                    if (record.NextSlotIndex > 0)
+                    {
+                        source["next_slot_index"] = record.NextSlotIndex;
+                    }
+
+                    source["products"] = new JArray(record.Products.Select(product => new JObject
                     {
                         ["id"] = product.AssetId.ToString(),
                         ["role"] = product.Role,
                         ["name"] = product.SourceName,
                         ["hash"] = product.Hash,
-                    })),
+                    }));
+                    return source;
                 });
         return new JObject { ["version"] = Version, ["sources"] = new JArray(sources) };
     }

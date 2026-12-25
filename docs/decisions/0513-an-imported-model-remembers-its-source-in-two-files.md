@@ -13,6 +13,7 @@ Reimporting a model needs the file it came from and the assets the import produc
 - `ImportSources.json`, next to `AssetInfos.json`, is shared with the project: per source copy, its asset id, the material template and each product with its asset id, role, name in the source and the SHA-256 of what the import left in its file. A product of role `part` is the material the import gave to a part (name = slot name, no hash). Everything is found by asset id.
 - `.casaeditor/import-sources.editor.json`, local to the computer, maps the id of a source copy to the full path of the original file.
 - Before writing that path, the editor creates `.casaeditor/.gitignore` or adds the single line `import-sources.editor.json` to it, keeping its other lines and line ending. When the `.gitignore` cannot be written, the import succeeds with a warning and the path is not recorded.
+- A record may hold `next_slot_index`: the material slot number a new part of a static model takes, so that the number of a part that is gone is not given to another (ADR-0514). It is written only when it is higher than the highest number of the model plus one; without it, a reimport starts after the highest number of the model.
 - The editor writes both files at the end of a successful import of the Content Browser. `EditorAssetImportService.ImportFile` called by code writes neither.
 - A file that cannot be read, or whose `version` is newer than the editor knows, is never written over; the import succeeds with a warning.
 

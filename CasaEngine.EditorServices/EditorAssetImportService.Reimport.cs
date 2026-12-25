@@ -1,0 +1,690 @@
+using CasaEngine.EditorServices.Import;
+using CasaEngine.Engine.Environment;
+using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Assets.Loaders;
+using CasaEngine.Framework.Rendering.Models;
+using Microsoft.Xna.Framework.Graphics;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using System.Security.Cryptography;
+using System.Text;
+
+namespace CasaEngine.EditorServices;
+
+public static partial class EditorAssetImportService
+{
+    /// <summary>
+    /// Computes the reimport of a static model from <paramref name="originalPath"/>, without writing anything (ADR-0514). The model
+    /// keeps its files and asset ids; a material, a choice of material or an image the author changed is kept, and so is every file
+    /// the source no longer has. Null, with the reason in <paramref name="error"/>, when nothing can be reimported.
+    /// </summary>
+    /// <param name="sourceCopyId">The asset of the copy of the source in the project.</param>
+    /// <param name="originalPath">The file to read; it may be that copy.</param>
+    public static ModelReimportPlan? PlanStaticModelReimport(Guid sourceCopyId, string originalPath, out string? error,
+        ILegacyMaterialImportProfile? legacyMaterialImportProfile = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(originalPath);
+        LastModelImportRefusal = null;
+        LastModelImportWarning = null;
+        error = null;
+
+        string projectDirectory = EngineEnvironment.ProjectPath
+            ?? throw new InvalidOperationException("Project path is not configured.");
+        var source = AssetCatalog.Get(sourceCopyId);
+        if (source == null)
+        {
+            error = "The source of the model has no catalog entry.";
+            return null;
+        }
+
+        string copyPath = Path.Combine(projectDirectory, source.FileName);
+        string fileName = Path.GetFileName(originalPath);
+        if (!File.Exists(originalPath))
+        {
+            error = $"'{fileName}' is not reimported: the file does not exist.";
+            return null;
+        }
+
+        if (!ImportSourceStore.TryLoadRecords(projectDirectory, out var records, out string? recordError))
+        {
+            error = $"'{fileName}' is not reimported. {recordError}";
+            return null;
+        }
+
+        var record = records.FirstOrDefault(candidate => candidate.SourceId == sourceCopyId);
+        var modelEntry = record == null
+            ? AssetCatalog.GetByFileName(GetRelativeProjectPath(Path.ChangeExtension(copyPath, Constants.FileNameExtensions.StaticModel)))
+            : record.Products.Where(product => product.Role == ImportedProductRole.StaticModel)
+                .Select(product => AssetCatalog.Get(product.AssetId))
+                .FirstOrDefault(entry => entry != null);
+        if (modelEntry == null || !File.Exists(Path.Combine(projectDirectory, modelEntry.FileName)))
+        {
+            error = $"'{fileName}' is not reimported: the static model of '{source.FileName}' cannot be found.";
+            return null;
+        }
+
+        if (RefuseModelImport(originalPath, GltfExternalFiles.FindBroken(originalPath)))
+        {
+            error = LastModelImportRefusal;
+            return null;
+        }
+
+        var readErrors = new List<string>();
+        var riggedModel = ReadModelForImport(originalPath, out string? temporaryGlbPath, out string readFilePath, readErrors);
+        try
+        {
+            if (riggedModel == null)
+            {
+                RefuseUnreadModel(originalPath, readFilePath, readErrors);
+                error = LastModelImportRefusal;
+                return null;
+            }
+
+            if (IsRig(riggedModel))
+            {
+                RefuseModelImport(originalPath, ["it now has a skeleton or an animation, and a static model cannot become a rigged one"]);
+                error = LastModelImportRefusal;
+                return null;
+            }
+
+            var result = ConvertOrRefuse(riggedModel, originalPath, readFilePath, legacyMaterialImportProfile);
+            if (result == null)
+            {
+                error = LastModelImportRefusal;
+                return null;
+            }
+
+            return new StaticModelReimport(projectDirectory, source, copyPath, modelEntry, record, records, result)
+                .Plan(originalPath, LastModelImportWarning);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
+        {
+            error = $"'{fileName}' is not reimported: {exception.Message}";
+            return null;
+        }
+        finally
+        {
+            riggedModel?.Dispose();
+            if (temporaryGlbPath != null)
+            {
+                TryDeleteFile(temporaryGlbPath);
+            }
+        }
+    }
+
+    // A texture a material of the source uses.
+    private sealed record SourceTexture(int MaterialIndex, string Property, string Path, bool IsCube);
+
+    private sealed record Slot(int Index, Guid MaterialId);
+
+    // One reimport of a static model. Nothing here writes.
+    private sealed class StaticModelReimport
+    {
+        private readonly string _projectDirectory;
+        private readonly AssetInfo _source;
+        private readonly string _copyPath;
+        private readonly AssetInfo _model;
+        private readonly ImportSourceRecord? _record;
+        private readonly StaticModelImportResult _result;
+        private readonly ImportedMaterialTemplate _template;
+        private readonly string _directory;
+        private readonly string _baseName;
+
+        // The assets another source also produced: never written over, a reimport must not guess whose they are.
+        private readonly HashSet<Guid> _sharedIds;
+
+        private readonly Dictionary<string, FileContent> _files = new(StringComparer.OrdinalIgnoreCase);
+        private readonly List<AssetInfo> _added = new();
+        private readonly HashSet<string> _reserved = new(StringComparer.OrdinalIgnoreCase);
+        private readonly List<ImportSourceProduct> _products = new();
+        private readonly ModelReimportReport _report = new();
+        private readonly HashSet<Guid> _claimed = new();
+
+        public StaticModelReimport(string projectDirectory, AssetInfo source, string copyPath, AssetInfo model,
+            ImportSourceRecord? record, IReadOnlyList<ImportSourceRecord> records, StaticModelImportResult result)
+        {
+            _projectDirectory = projectDirectory;
+            _source = source;
+            _copyPath = copyPath;
+            _model = model;
+            _record = record;
+            _result = result;
+            _template = Enum.TryParse(record?.MaterialTemplate, out ImportedMaterialTemplate template)
+                ? template
+                : new EditorAssetImportOptions().MaterialTemplate;
+            _directory = Path.GetDirectoryName(copyPath)!;
+            _baseName = Path.GetFileNameWithoutExtension(copyPath);
+            _sharedIds = records.Where(other => other.SourceId != source.Id)
+                .SelectMany(other => other.Products)
+                .Where(product => product.Role != ImportedProductRole.Part)
+                .Select(product => product.AssetId)
+                .ToHashSet();
+        }
+
+        public ModelReimportPlan Plan(string originalPath, string? warning)
+        {
+            if (!IsSameFullPath(originalPath, _copyPath))
+            {
+                Write(_copyPath, File.ReadAllBytes(originalPath));
+            }
+
+            var oldModel = JObject.Parse(File.ReadAllText(FullPath(_model)));
+            var oldSlots = ReadSlots(oldModel);
+            var sourceMaterialIds = PlanMaterials(PlanTextures(oldModel, out var textureIds), textureIds, oldModel, oldSlots);
+            int nextSlotIndex = AssignSlots(sourceMaterialIds, oldSlots);
+            PlanModel(textureIds);
+            KeepAbsentProducts();
+
+            var record = new ImportSourceRecord(_source.Id, _template.ToString(), _products.Distinct().ToList(), nextSlotIndex);
+            if (_record != null && record.NextSlotIndex == _record.NextSlotIndex
+                && record.Products.ToHashSet().SetEquals(_record.Products))
+            {
+                // Nothing to remember that is new: the file of the records is left as it is.
+                record = _record;
+            }
+
+            return new ModelReimportPlan(_files.Values.ToList(), _added, record, _report, warning);
+        }
+
+        // ---- textures ----
+
+        private List<SourceTexture> ListTextures()
+        {
+            var textures = new List<SourceTexture>();
+            void Add(int materialIndex, string property, string? path, bool isCube = false)
+            {
+                if (!string.IsNullOrWhiteSpace(path))
+                {
+                    textures.Add(new SourceTexture(materialIndex, property, path, isCube));
+                }
+            }
+
+            foreach (var material in _result.Materials)
+            {
+                Add(material.MaterialIndex, "base_color_texture", material.DiffuseTextureFilePath);
+                Add(material.MaterialIndex, "normal_texture", material.NormalTextureFilePath);
+                if (_template == ImportedMaterialTemplate.LitPbr)
+                {
+                    Add(material.MaterialIndex, "metallic_roughness_texture", material.MetallicRoughnessTextureFilePath);
+                    Add(material.MaterialIndex, "occlusion_texture", material.OcclusionTextureFilePath);
+                    Add(material.MaterialIndex, "emissive_texture", material.EmissiveTextureFilePath);
+                }
+
+                if (material.UsesReflection)
+                {
+                    Add(material.MaterialIndex, "reflection_texture", material.ReflectionTextureFilePath, isCube: true);
+                }
+            }
+
+            return textures;
+        }
+
+        // The wrapper (or the cube image) each texture path of the source takes; textureIds by material and property.
+        private List<SourceTexture> PlanTextures(JObject oldModel, out Dictionary<(int, string), Guid> textureIds)
+        {
+            var textures = ListTextures();
+            textureIds = new Dictionary<(int, string), Guid>();
+            var idByPath = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
+            var oldMaterials = OldMaterialDocuments(oldModel);
+
+            foreach (var path in textures.Select(texture => texture.Path).Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                var uses = textures.Where(texture => string.Equals(texture.Path, path, StringComparison.OrdinalIgnoreCase)).ToList();
+                bool embedded = _result.EmbeddedImages.TryGetValue(path, out var embeddedImage);
+                if (!embedded && !File.Exists(path))
+                {
+                    continue;
+                }
+
+                byte[] content = embedded ? embeddedImage!.Content : File.ReadAllBytes(path);
+                string sourceName = embedded
+                    ? $"{_baseName}-image-{embeddedImage!.ImageIndex}{embeddedImage.Extension}"
+                    : Path.GetFileName(path);
+                if (PlanImage(sourceName, content, embedded, uses, oldMaterials) is { } id)
+                {
+                    idByPath[path] = id;
+                }
+            }
+
+            foreach (var texture in textures)
+            {
+                if (idByPath.TryGetValue(texture.Path, out var id))
+                {
+                    textureIds[(texture.MaterialIndex, texture.Property)] = id;
+                }
+            }
+
+            return textures;
+        }
+
+        private Guid? PlanImage(string sourceName, byte[] content, bool embedded, List<SourceTexture> uses,
+            Dictionary<int, JObject> oldMaterials)
+        {
+            bool isCube = uses.Any(use => use.IsCube);
+            var candidates = (_record?.Products ?? [])
+                .Where(product => product.Role == ImportedProductRole.Image && !_claimed.Contains(product.AssetId)
+                    && AssetCatalog.Get(product.AssetId) != null)
+                .ToList();
+
+            string contentHash = HashOf(content);
+            var match = candidates.FirstOrDefault(product => product.Hash == contentHash
+                                                          || SameContent(FullPath(AssetCatalog.Get(product.AssetId)!), content));
+            // The name of an embedded image holds its number in the file, which changes when an image is added before it.
+            match ??= embedded ? null : candidates.FirstOrDefault(product => string.Equals(product.SourceName, sourceName, StringComparison.OrdinalIgnoreCase));
+            match ??= MatchByUse(candidates, uses, oldMaterials);
+
+            if (match == null)
+            {
+                return AddImage(sourceName, content, isCube, null);
+            }
+
+            _claimed.Add(match.AssetId);
+            var image = AssetCatalog.Get(match.AssetId)!;
+            string path = FullPath(image);
+            byte[]? current = File.Exists(path) ? File.ReadAllBytes(path) : null;
+            string recordedHash = match.Hash;
+
+            if (current == null || current.AsSpan().SequenceEqual(content))
+            {
+                if (current == null)
+                {
+                    Write(path, content);
+                }
+
+                recordedHash = contentHash;
+            }
+            else if (_sharedIds.Contains(image.Id))
+            {
+                _claimed.Add(image.Id);
+                return AddImage(sourceName, content, isCube, image);
+            }
+            else if (HashOf(current) == match.Hash)
+            {
+                Write(path, content);
+                recordedHash = contentHash;
+            }
+            else
+            {
+                _report.Kept.Add(image.FileName);
+            }
+
+            _products.Add(new ImportSourceProduct(image.Id, ImportedProductRole.Image, sourceName, recordedHash));
+            if (isCube)
+            {
+                return image.Id;
+            }
+
+            return WrapperOf(image, sourceName);
+        }
+
+        private ImportSourceProduct? MatchByUse(List<ImportSourceProduct> candidates, List<SourceTexture> uses,
+            Dictionary<int, JObject> oldMaterials)
+        {
+            foreach (var use in uses)
+            {
+                if (!oldMaterials.TryGetValue(use.MaterialIndex, out var material)
+                    || material["properties"]?[use.Property]?["textureId"] is not { } token
+                    || !Guid.TryParse(token.Value<string>(), out var textureId))
+                {
+                    continue;
+                }
+
+                Guid imageId = use.IsCube ? textureId : ImageOfWrapper(textureId);
+                if (candidates.FirstOrDefault(product => product.AssetId == imageId) is { } found)
+                {
+                    return found;
+                }
+            }
+
+            return null;
+        }
+
+        private Guid ImageOfWrapper(Guid wrapperId)
+        {
+            var wrapper = AssetCatalog.Get(wrapperId);
+            if (wrapper == null || !File.Exists(FullPath(wrapper)))
+            {
+                return Guid.Empty;
+            }
+
+            return Guid.TryParse(JObject.Parse(File.ReadAllText(FullPath(wrapper)))["texture_asset_id"]?.Value<string>(), out var id)
+                ? id
+                : Guid.Empty;
+        }
+
+        // The .texture of an image is never written over: it keeps its sampler.
+        private Guid WrapperOf(AssetInfo image, string sourceName)
+        {
+            var recorded = (_record?.Products ?? [])
+                .Where(product => product.Role == ImportedProductRole.Texture && !_claimed.Contains(product.AssetId))
+                .FirstOrDefault(product => ImageOfWrapper(product.AssetId) == image.Id);
+            var wrapper = recorded != null ? AssetCatalog.Get(recorded.AssetId) : FindTextureWrapperOf(FullPath(image));
+            if (wrapper == null)
+            {
+                return AddWrapper(image.Id, FullPath(image), sourceName);
+            }
+
+            _claimed.Add(wrapper.Id);
+            _products.Add(new ImportSourceProduct(wrapper.Id, ImportedProductRole.Texture, sourceName,
+                recorded?.Hash ?? ImportSourceStore.ComputeHash(FullPath(wrapper))));
+            return wrapper.Id;
+        }
+
+        private Guid AddImage(string sourceName, byte[] content, bool isCube, AssetInfo? shared)
+        {
+            string path = FreePath(Path.Combine(_directory, sourceName));
+            var image = Register(path, $"{_baseName}_{Path.GetFileName(path)}");
+            Write(path, content);
+            _report.Added.Add(image.FileName);
+            if (shared != null)
+            {
+                _report.Notes.Add($"'{image.FileName}' was created: '{shared.FileName}' is also used by another imported model, and is left as it is.");
+            }
+
+            _products.Add(new ImportSourceProduct(image.Id, ImportedProductRole.Image, sourceName, HashOf(content)));
+            return isCube ? image.Id : AddWrapper(image.Id, path, sourceName);
+        }
+
+        private Guid AddWrapper(Guid imageId, string imagePath, string sourceName)
+        {
+            string path = FreePath(Path.ChangeExtension(imagePath, Constants.FileNameExtensions.Texture));
+            var wrapper = Register(path, $"{_baseName}_{Path.GetFileNameWithoutExtension(path)}");
+            byte[] content = Serialize(CreateTextureWrapperDocument(wrapper.Id, wrapper.Name, imageId));
+            Write(path, content);
+            _report.Added.Add(wrapper.FileName);
+            _products.Add(new ImportSourceProduct(wrapper.Id, ImportedProductRole.Texture, sourceName, HashOf(content)));
+            return wrapper.Id;
+        }
+
+        // ---- materials ----
+
+        // The material each material of the old model came from, by the number of the source material, for the images.
+        private Dictionary<int, JObject> OldMaterialDocuments(JObject oldModel)
+        {
+            var documents = new Dictionary<int, JObject>();
+            var oldSlots = ReadSlots(oldModel);
+            var meshes = _result.Model.Meshes;
+            foreach (var material in _result.Materials)
+            {
+                var record = RecordedMaterial(material.DisplayName, 0);
+                var id = record?.AssetId
+                    ?? meshes.Where(mesh => mesh.MaterialIndex == material.MaterialIndex)
+                        .Select(mesh => oldSlots.TryGetValue(mesh.SlotName, out var slot) ? slot.MaterialId : Guid.Empty)
+                        .FirstOrDefault(candidate => candidate != Guid.Empty);
+                var entry = AssetCatalog.Get(id);
+                if (entry != null && File.Exists(FullPath(entry)))
+                {
+                    documents[material.MaterialIndex] = JObject.Parse(File.ReadAllText(FullPath(entry)));
+                }
+            }
+
+            return documents;
+        }
+
+        private ImportSourceProduct? RecordedMaterial(string name, int order)
+        {
+            return (_record?.Products ?? [])
+                .Where(product => product.Role == ImportedProductRole.Material && product.SourceName == name)
+                .Skip(order)
+                .FirstOrDefault();
+        }
+
+        private Dictionary<int, Guid> PlanMaterials(List<SourceTexture> textures, Dictionary<(int, string), Guid> textureIds,
+            JObject oldModel, Dictionary<string, Slot> oldSlots)
+        {
+            var imported = new ImportedTextureAssets(
+                TexturesOf("base_color_texture", textureIds),
+                TexturesOf("normal_texture", textureIds),
+                TexturesOf("reflection_texture", textureIds),
+                TexturesOf("metallic_roughness_texture", textureIds),
+                TexturesOf("occlusion_texture", textureIds),
+                TexturesOf("emissive_texture", textureIds));
+            var ids = new Dictionary<int, Guid>();
+            var usedIds = new HashSet<Guid>();
+            var namesSeen = new Dictionary<string, int>(StringComparer.Ordinal);
+
+            foreach (var material in _result.Materials)
+            {
+                namesSeen.TryGetValue(material.DisplayName, out int order);
+                namesSeen[material.DisplayName] = order + 1;
+                if (order == 1)
+                {
+                    _report.Notes.Add($"The source has several materials named '{material.DisplayName}': they are matched in their order.");
+                }
+
+                var recorded = RecordedMaterial(material.DisplayName, order);
+                Guid matched = recorded?.AssetId ?? Guid.Empty;
+                if (_record == null)
+                {
+                    // Without a record, the material of a part that carries it.
+                    matched = _result.Model.Meshes.Where(mesh => mesh.MaterialIndex == material.MaterialIndex)
+                        .Select(mesh => oldSlots.TryGetValue(mesh.SlotName, out var slot) ? slot.MaterialId : Guid.Empty)
+                        .FirstOrDefault(id => id != Guid.Empty && !usedIds.Contains(id));
+                }
+
+                var entry = matched == Guid.Empty ? null : AssetCatalog.Get(matched);
+                ids[material.MaterialIndex] = entry == null
+                    ? AddMaterial(material, imported, null)
+                    : UpdateMaterial(material, imported, entry, recorded?.Hash ?? string.Empty);
+                usedIds.Add(ids[material.MaterialIndex]);
+            }
+
+            return ids;
+        }
+
+        private static Dictionary<int, Guid> TexturesOf(string property, Dictionary<(int, string), Guid> textureIds)
+        {
+            return textureIds.Where(pair => pair.Key.Item2 == property).ToDictionary(pair => pair.Key.Item1, pair => pair.Value);
+        }
+
+        private byte[] MaterialContent(StaticModelImportedMaterial material, ImportedTextureAssets textures, Guid id, string name)
+        {
+            MaterialAsset asset = _template == ImportedMaterialTemplate.LitPbr
+                ? CreateLitPbrMaterial(material, textures, name)
+                : CreateLitDiffuseMaterial(material, textures, name);
+            return Serialize(SerializeAsset(asset, id, name));
+        }
+
+        private Guid UpdateMaterial(StaticModelImportedMaterial material, ImportedTextureAssets textures, AssetInfo entry,
+            string recordedHash)
+        {
+            string path = FullPath(entry);
+            byte[] content = MaterialContent(material, textures, entry.Id, entry.Name);
+            byte[]? current = File.Exists(path) ? File.ReadAllBytes(path) : null;
+
+            if (current == null || current.AsSpan().SequenceEqual(content))
+            {
+                if (current == null)
+                {
+                    Write(path, content);
+                }
+
+                recordedHash = HashOf(content);
+            }
+            else if (recordedHash.Length > 0 && HashOf(current) == recordedHash && !_sharedIds.Contains(entry.Id))
+            {
+                Write(path, content);
+                recordedHash = HashOf(content);
+            }
+            else if (_sharedIds.Contains(entry.Id))
+            {
+                return AddMaterial(material, textures, entry);
+            }
+            else
+            {
+                _report.Kept.Add(entry.FileName);
+            }
+
+            _claimed.Add(entry.Id);
+            _products.Add(new ImportSourceProduct(entry.Id, ImportedProductRole.Material, material.DisplayName, recordedHash));
+            return entry.Id;
+        }
+
+        private Guid AddMaterial(StaticModelImportedMaterial material, ImportedTextureAssets textures, AssetInfo? shared)
+        {
+            string path = FreePath(Path.Combine(_directory, SanitizeFileName(material.DisplayName) + Constants.FileNameExtensions.Material));
+            var entry = Register(path, $"{_baseName}_{Path.GetFileNameWithoutExtension(path)}");
+            byte[] content = MaterialContent(material, textures, entry.Id, entry.Name);
+            Write(path, content);
+            _report.Added.Add(entry.FileName);
+            if (shared != null)
+            {
+                // The shared one leaves this record: the new one takes its name.
+                _claimed.Add(shared.Id);
+                _report.Notes.Add($"'{entry.FileName}' was created: '{shared.FileName}' is also used by another imported model, and is left as it is.");
+            }
+
+            _products.Add(new ImportSourceProduct(entry.Id, ImportedProductRole.Material, material.DisplayName, HashOf(content)));
+            return entry.Id;
+        }
+
+        // ---- parts and model ----
+
+        private static Dictionary<string, Slot> ReadSlots(JObject model)
+        {
+            var slots = new Dictionary<string, Slot>(StringComparer.OrdinalIgnoreCase);
+            foreach (var mesh in model["meshes"] as JArray ?? new JArray())
+            {
+                var parts = mesh["sub_meshes"] is JArray { Count: > 0 } subMeshes ? subMeshes.ToList() : [mesh];
+                foreach (var part in parts)
+                {
+                    Guid.TryParse((string?)part["material_asset_id"], out var material);
+                    slots.TryAdd((string?)part["slot_name"] ?? string.Empty, new Slot((int?)part["material_slot_index"] ?? -1, material));
+                }
+            }
+
+            return slots;
+        }
+
+        // A known part keeps its number and the material the author chose for it; a new one takes a number never used.
+        private int AssignSlots(Dictionary<int, Guid> sourceMaterialIds, Dictionary<string, Slot> oldSlots)
+        {
+            int highest = oldSlots.Count == 0 ? -1 : oldSlots.Values.Max(slot => slot.Index);
+            int next = Math.Max(_record?.NextSlotIndex ?? 0, highest + 1);
+
+            foreach (var mesh in _result.Model.Meshes)
+            {
+                Guid sourceMaterial = sourceMaterialIds.GetValueOrDefault(mesh.MaterialIndex);
+                Guid chosen = sourceMaterial;
+                if (oldSlots.TryGetValue(mesh.SlotName, out var old))
+                {
+                    mesh.MaterialSlotIndex = old.Index >= 0 ? old.Index : next++;
+                    var imported = _record?.Products.FirstOrDefault(product => product.Role == ImportedProductRole.Part
+                        && string.Equals(product.SourceName, mesh.SlotName, StringComparison.OrdinalIgnoreCase));
+                    if (imported == null || imported.AssetId != old.MaterialId)
+                    {
+                        chosen = old.MaterialId;
+                    }
+                }
+                else
+                {
+                    mesh.MaterialSlotIndex = next++;
+                }
+
+                mesh.MaterialAssetId = chosen;
+                if (sourceMaterial != Guid.Empty)
+                {
+                    _products.Add(new ImportSourceProduct(sourceMaterial, ImportedProductRole.Part, mesh.SlotName, string.Empty));
+                }
+            }
+
+            int highestNow = _result.Model.Meshes.Count == 0 ? -1 : _result.Model.Meshes.Max(mesh => mesh.MaterialSlotIndex);
+            return next > highestNow + 1 ? next : 0;
+        }
+
+        private void PlanModel(Dictionary<(int, string), Guid> textureIds)
+        {
+            var model = _result.Model;
+            ApplyDiffuseTextureSlots(model, TexturesOf("base_color_texture", textureIds));
+            model.Name = _model.Name;
+            model.FileName = _model.FileName;
+            byte[] content = Serialize(SerializeAsset(model, _model.Id, _model.Name));
+            Write(FullPath(_model), content);
+            _products.Add(new ImportSourceProduct(_model.Id, ImportedProductRole.StaticModel, _model.Name, HashOf(content)));
+        }
+
+        // What the source no longer has stays, and so does what is remembered of it.
+        private void KeepAbsentProducts()
+        {
+            var present = _products.Select(product => product.AssetId).ToHashSet();
+            foreach (var product in _record?.Products ?? [])
+            {
+                if (product.Role == ImportedProductRole.Part || present.Contains(product.AssetId) || _claimed.Contains(product.AssetId)
+                    || AssetCatalog.Get(product.AssetId) is not { } entry)
+                {
+                    continue;
+                }
+
+                _products.Add(product);
+                _report.Unused.Add(entry.FileName);
+            }
+        }
+
+        // ---- files ----
+
+        private string FullPath(AssetInfo entry) => Path.Combine(_projectDirectory, entry.FileName);
+
+        // A content the file does not hold yet.
+        private void Write(string path, byte[] content)
+        {
+            if (SameContent(path, content))
+            {
+                return;
+            }
+
+            bool exists = File.Exists(path);
+            _files[Path.GetFullPath(path)] = new FileContent(Path.GetFullPath(path), content);
+            if (exists)
+            {
+                _report.Updated.Add(Path.GetRelativePath(_projectDirectory, path));
+            }
+        }
+
+        private AssetInfo Register(string path, string name)
+        {
+            string relativePath = Path.GetRelativePath(_projectDirectory, path);
+            var entry = new AssetInfo(Guid.NewGuid())
+            {
+                Name = name,
+                FileName = relativePath,
+                AssetType = AssetInfo.InferAssetType(relativePath),
+            };
+            _added.Add(entry);
+            return entry;
+        }
+
+        // No file, no directory, no catalog entry and not already planned: the new file writes over nothing.
+        private string FreePath(string path)
+        {
+            string stem = Path.Combine(Path.GetDirectoryName(path)!, Path.GetFileNameWithoutExtension(path));
+            string extension = Path.GetExtension(path);
+            string candidate = path;
+            int suffix = 2;
+            while (File.Exists(candidate) || Directory.Exists(candidate)
+                   || AssetCatalog.GetByFileName(Path.GetRelativePath(_projectDirectory, candidate)) != null
+                   || !_reserved.Add(candidate))
+            {
+                candidate = $"{stem}_{suffix++}{extension}";
+            }
+
+            return candidate;
+        }
+
+        private static bool SameContent(string path, byte[] content)
+            => File.Exists(path) && File.ReadAllBytes(path).AsSpan().SequenceEqual(content);
+
+        private static string HashOf(byte[] content) => Convert.ToHexStringLower(SHA256.HashData(content));
+
+        // The bytes SaveDocument would write.
+        private static byte[] Serialize(JObject document)
+        {
+            var text = new StringWriter();
+            using (var writer = new JsonTextWriter(text) { Formatting = Formatting.Indented })
+            {
+                document.WriteTo(writer);
+            }
+
+            return new UTF8Encoding(false).GetBytes(text.ToString());
+        }
+    }
+}

@@ -1,0 +1,25 @@
+# ADR-0514: A model reimport follows the source and keeps what the author changed
+
+- **Status**: Accepted
+- **Date**: 2026-12-25
+- **Source**: this chantier: `openspec/changes/add-model-reimport/design.md` (D2), the author's answer Q1 of 2026-12-25, and the coordinator's answers of 2026-12-25 on part numbers and shared assets
+
+## Context
+
+A reimport writes over files of the project that the author may have changed: materials, the material chosen for a part, images. The import only records, per product, the hash of what it wrote (ADR-0513). The material of a part chosen in a world is found by slot name, then by slot number (`StaticModelMaterialSlots.FindMatchingOverride`). The names of embedded images hold their number in the source, which changes when an image is added before them.
+
+## Decision
+
+- "Changed by the author" means: the content of the file differs from the hash of the import. Without a record, every material and image present counts as changed.
+- A material or an image left alone follows the source; a changed one is kept whole. A `.texture` is never written over. No file is ever removed: what the source no longer has stays and is reported.
+- A part is known by its slot name. It keeps its slot number and the material the author chose; a new part takes a number that was never used.
+- A material is matched by its name in the source (in order for a name given twice), or without a record by the part that carries it. An image is matched by content, then by name for a file, then by the material and use that sample it, never by its number.
+- A material or an image that another record also holds is never written over: the new version goes to a new file with a free name, and the report says which file and why.
+- The static model itself (geometry, nodes, morph targets) always follows the source. A source that became rigged is refused.
+
+## Consequences
+
+- A material the author changed no longer follows the 3D software, and is named in the report.
+- A renamed material or part is seen as one gone and one new.
+- A product the author deleted is made again under its id.
+- The plan of a reimport is computed without writing (`EditorAssetImportService.PlanStaticModelReimport`) and written by `FileReplacement`, all or nothing and undoable.

@@ -1,0 +1,360 @@
+using CasaEngine.Editor.ContentBrowser.Services;
+using CasaEngine.EditorServices;
+using CasaEngine.Engine.Environment;
+using CasaEngine.Framework.Assets;
+using Newtonsoft.Json.Linq;
+using Xunit;
+
+namespace CasaEngine.Tests.ContentBrowser;
+
+/// <summary>A reimport of a static model keeps its asset ids and what the author changed (ADR-0514).</summary>
+[Collection(ProjectEnvironmentCollection.Name)]
+public sealed class StaticModelReimportTests : IDisposable
+{
+    private const string PngA = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
+    private const string PngB = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+
+    private sealed record Part(string Name, string Material, float Red = 0.5f, string? Image = null);
+
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "CasaEngineStaticReimport", Guid.NewGuid().ToString("N"));
+    private readonly string _source;
+    private readonly string _project;
+    private readonly string? _previousProjectPath = EngineEnvironment.ProjectPath;
+    private readonly FileOperationService _service = new();
+    private readonly List<string> _errors = new();
+
+    public StaticModelReimportTests()
+    {
+        _source = Directory.CreateDirectory(Path.Combine(_root, "source")).FullName;
+        _project = Directory.CreateDirectory(Path.Combine(_root, "project")).FullName;
+        EngineEnvironment.ProjectPath = _project;
+        EditorAssetCatalogService.Clear();
+        _service.SetRoot(FileSystemScanner.ScanDirectory(_project));
+        _service.ErrorOccurred += _errors.Add;
+    }
+
+    public void Dispose()
+    {
+        _service.Dispose();
+        EditorAssetCatalogService.Clear();
+        EngineEnvironment.ProjectPath = _previousProjectPath;
+        Directory.Delete(_root, true);
+    }
+
+    [Fact]
+    public void Reimport_OfAChangedGeometry_UpdatesTheModelAndKeepsEveryId()
+    {
+        string original = Import(new[] { new Part("Body", "Paint") });
+        var ids = Ids();
+        Write(original, new[] { new Part("Body", "Paint") }, height: 3);
+
+        var plan = Plan(original);
+
+        Assert.Contains("hero.staticModel", plan.Report.Updated);
+        Assert.Contains("hero.gltf", plan.Report.Updated);
+        Assert.Empty(plan.AddedEntries);
+        Apply(plan);
+        Assert.Equal(ids, Ids());
+        Assert.Equal(File.ReadAllBytes(original), File.ReadAllBytes(Full("hero.gltf")));
+        Assert.Equal(3f, (float)Model()["meshes"]![0]!["vertices"]![2]!["position"]!["y"]!);
+    }
+
+    [Fact]
+    public void Reimport_OfAnUnchangedSource_ChangesNothing()
+    {
+        string original = Import(new[] { new Part("Body", "Paint", Image: PngA) });
+
+        var plan = Plan(original);
+
+        Assert.Empty(plan.Files);
+        Assert.Empty(plan.AddedEntries);
+        Assert.Empty(plan.Report.Kept);
+        Assert.True(FileReplacement.TryApply(_project, plan.Files, plan.AddedEntries, plan.Record, out var replacement, out _));
+        Assert.False(replacement!.HasChanges);
+    }
+
+    [Fact]
+    public void Reimport_KeepsTheRetouchedMaterial_AndUpdatesTheOtherOne()
+    {
+        var parts = new[] { new Part("Body", "Paint", 0.2f), new Part("Wheel", "Rubber", 0.2f) };
+        string original = Import(parts);
+        var paint = Full("Paint.material");
+        File.WriteAllText(paint, File.ReadAllText(paint).Replace("\"name\"", "\"note\": 1,\n  \"name\""));
+        byte[] retouched = File.ReadAllBytes(paint);
+        byte[] rubber = File.ReadAllBytes(Full("Rubber.material"));
+        Write(original, new[] { new Part("Body", "Paint", 0.9f), new Part("Wheel", "Rubber", 0.9f) });
+
+        var plan = Plan(original);
+        Apply(plan);
+
+        Assert.Equal(retouched, File.ReadAllBytes(paint));
+        Assert.NotEqual(rubber, File.ReadAllBytes(Full("Rubber.material")));
+        Assert.Equal(new[] { "Paint.material" }, plan.Report.Kept);
+    }
+
+    [Fact]
+    public void Reimport_KeepsTheMaterialTheAuthorChoseForAPart()
+    {
+        var parts = new[] { new Part("Body", "Paint"), new Part("Wheel", "Rubber") };
+        string original = Import(parts);
+        var model = Model();
+        model["meshes"]![0]!["material_asset_id"] = (string)model["meshes"]![1]!["material_asset_id"]!;
+        File.WriteAllText(Full("hero.staticModel"), model.ToString());
+        Write(original, parts, height: 2);
+
+        Apply(Plan(original));
+
+        var meshes = (JArray)Model()["meshes"]!;
+        Assert.Equal((string)meshes[1]!["material_asset_id"]!, (string)meshes[0]!["material_asset_id"]!);
+    }
+
+    [Fact]
+    public void Reimport_WithANewPart_KeepsTheNumbersOfTheOthers_AndNeverGivesBackANumber()
+    {
+        var parts = new[] { new Part("Body", "Paint"), new Part("Wheel", "Paint") };
+        string original = Import(parts);
+        var before = SlotNumbers();
+
+        // Wheel goes, then another part comes.
+        Write(original, new[] { new Part("Body", "Paint") });
+        var removed = Plan(original);
+        Apply(removed);
+        Assert.Equal(before.Values.Max() + 1, removed.Record.NextSlotIndex);
+
+        Write(original, new[] { new Part("Wing", "Paint"), new Part("Body", "Paint") });
+        Apply(Plan(original));
+
+        var after = SlotNumbers();
+        var body = before.Keys.Single(name => name.Contains("Body"));
+        Assert.Equal(before[body], after[body]);
+        Assert.Equal(before.Values.Max() + 1, after.Single(pair => pair.Key.Contains("Wing")).Value);
+    }
+
+    [Fact]
+    public void Reimport_WithAnImageInsertedBeforeAnother_DoesNotSwapThem()
+    {
+        string original = Import(new[] { new Part("Body", "Paint", Image: DataUri(PngA)) });
+        var image = Single("hero-image-0.png");
+        var imageId = AssetCatalog.GetByFileName(image)!.Id;
+        Write(original, new[] { new Part("Wheel", "Rubber", Image: DataUri(PngB)), new Part("Body", "Paint", Image: DataUri(PngA)) });
+
+        var plan = Plan(original);
+        Apply(plan);
+
+        Assert.Equal(Convert.FromBase64String(PngA), File.ReadAllBytes(Full(image)));
+        Assert.Equal(imageId, AssetCatalog.GetByFileName(image)!.Id);
+        var added = plan.AddedEntries.Single(entry => entry.FileName.EndsWith(".png"));
+        Assert.Equal(Convert.FromBase64String(PngB), File.ReadAllBytes(Full(added.FileName)));
+        Assert.Contains(imageId.ToString(), File.ReadAllText(Full("hero-image-0.texture")));
+    }
+
+    [Fact]
+    public void Reimport_WithoutAMaterialOfBefore_KeepsItsFile()
+    {
+        string original = Import(new[] { new Part("Body", "Paint"), new Part("Wheel", "Rubber") });
+        Write(original, new[] { new Part("Body", "Paint") });
+
+        var plan = Plan(original);
+        Apply(plan);
+
+        Assert.True(File.Exists(Full("Rubber.material")));
+        Assert.Contains("Rubber.material", plan.Report.Unused);
+    }
+
+    [Fact]
+    public void Reimport_WithoutARecord_KeepsEveryMaterialThatIsThere()
+    {
+        var parts = new[] { new Part("Body", "Paint", 0.2f) };
+        string original = Import(parts);
+        File.Delete(ImportSourceStore.GetPath(_project));
+        byte[] paint = File.ReadAllBytes(Full("Paint.material"));
+        Write(original, new[] { new Part("Body", "Paint", 0.9f) }, height: 2);
+
+        var plan = Plan(original);
+        Apply(plan);
+
+        Assert.Equal(paint, File.ReadAllBytes(Full("Paint.material")));
+        Assert.Equal(new[] { "Paint.material" }, plan.Report.Kept);
+        Assert.Contains("hero.staticModel", plan.Report.Updated);
+        Assert.Single(Directory.GetFiles(_project, "*.material"));
+    }
+
+    [Fact]
+    public void Reimport_OfAMaterialAnotherSourceAlsoUses_LeavesItAndSaysWhichFileWasMade()
+    {
+        string original = Import(new[] { new Part("Body", "Paint", 0.2f) });
+        var record = Assert.Single(ImportSourceStore.FindRecords(_project, AssetCatalog.GetByFileName("hero.gltf")!.Id));
+        var other = record with { SourceId = Guid.NewGuid() };
+        Assert.True(FileReplacement.TryApply(_project, Array.Empty<FileContent>(), Array.Empty<AssetInfo>(), other, out _, out _));
+        byte[] paint = File.ReadAllBytes(Full("Paint.material"));
+        Write(original, new[] { new Part("Body", "Paint", 0.9f) });
+
+        var plan = Plan(original);
+        Apply(plan);
+
+        Assert.Equal(paint, File.ReadAllBytes(Full("Paint.material")));
+        Assert.True(File.Exists(Full("Paint_2.material")));
+        Assert.Contains(plan.Report.Notes, note => note.Contains("Paint_2.material") && note.Contains("Paint.material"));
+        Assert.Equal(AssetCatalog.GetByFileName("Paint_2.material")!.Id.ToString(), (string)Model()["meshes"]![0]!["material_asset_id"]!);
+    }
+
+    [Fact]
+    public void Reimport_OfASourceThatBecameRigged_IsRefused()
+    {
+        string original = Import(new[] { new Part("Body", "Paint") });
+        Write(original, new[] { new Part("Body", "Paint") }, animated: true);
+
+        Assert.Null(EditorAssetImportService.PlanStaticModelReimport(AssetCatalog.GetByFileName("hero.gltf")!.Id, original, out string? error));
+
+        Assert.StartsWith("'hero.gltf' is not imported: it now has a skeleton", error);
+    }
+
+    // ---- helpers ----
+
+    private string Import(Part[] parts)
+    {
+        string original = Path.Combine(_source, "hero.gltf");
+        Write(original, parts);
+        Assert.True(_service.TryImportOperation(new[] { original }, _project, out _), string.Join("|", _errors));
+        Assert.Empty(_errors);
+        return original;
+    }
+
+    private ModelReimportPlan Plan(string original)
+    {
+        var plan = EditorAssetImportService.PlanStaticModelReimport(AssetCatalog.GetByFileName("hero.gltf")!.Id, original, out string? error);
+        Assert.True(plan != null, error);
+        return plan!;
+    }
+
+    private void Apply(ModelReimportPlan plan)
+    {
+        Assert.True(FileReplacement.TryApply(_project, plan.Files, plan.AddedEntries, plan.Record, out _, out string? error), error);
+    }
+
+    private string Full(string relative) => Path.Combine(_project, relative);
+
+    private string Single(string name) => Path.GetRelativePath(_project, Assert.Single(Directory.GetFiles(_project, name)));
+
+    private JObject Model() => JObject.Parse(File.ReadAllText(Full("hero.staticModel")));
+
+    private Dictionary<string, int> SlotNumbers()
+        => Model()["meshes"]!.ToDictionary(mesh => (string)mesh["slot_name"]!, mesh => (int)mesh["material_slot_index"]!);
+
+    private List<(string, Guid)> Ids()
+        => AssetCatalog.AssetInfos.Select(info => (info.FileName, info.Id)).OrderBy(info => info.FileName).ToList();
+
+    private static string DataUri(string png) => "data:image/png;base64," + png;
+
+    // One node, mesh and material a part; an image is a data URI (embedded) or the base64 of a file beside the .gltf.
+    private void Write(string path, Part[] parts, float height = 1, bool animated = false)
+    {
+        var buffer = new MemoryStream();
+        using (var writer = new BinaryWriter(buffer, System.Text.Encoding.UTF8, leaveOpen: true))
+        {
+            foreach (float value in new[] { 0f, 0, 0, 1, 0, 0, 0, height, 0, 0, 0, 1, 0, 0, 1 })
+            {
+                writer.Write(value);
+            }
+
+            writer.Write(0f);
+            writer.Write(1f);
+        }
+
+        var images = new JArray();
+        var textures = new JArray();
+        var materials = new JArray();
+        var names = new List<string>();
+        foreach (var part in parts)
+        {
+            if (names.Contains(part.Material))
+            {
+                continue;
+            }
+
+            names.Add(part.Material);
+            var pbr = new JObject { ["baseColorFactor"] = new JArray(part.Red, 0.5f, 0.5f, 1f) };
+            if (part.Image != null)
+            {
+                string uri = part.Image;
+                if (!uri.StartsWith("data:", StringComparison.Ordinal))
+                {
+                    uri = part.Material + ".png";
+                    File.WriteAllBytes(Path.Combine(_source, uri), Convert.FromBase64String(part.Image));
+                }
+
+                pbr["baseColorTexture"] = new JObject { ["index"] = textures.Count };
+                textures.Add(new JObject { ["source"] = images.Count });
+                images.Add(new JObject { ["uri"] = uri });
+            }
+
+            materials.Add(new JObject { ["name"] = part.Material, ["pbrMetallicRoughness"] = pbr });
+        }
+
+        var meshes = new JArray(parts.Select(part => new JObject
+        {
+            ["name"] = part.Name,
+            ["primitives"] = new JArray(new JObject
+            {
+                ["attributes"] = new JObject { ["POSITION"] = 0, ["TEXCOORD_0"] = 1 },
+                ["material"] = names.IndexOf(part.Material),
+            }),
+        }));
+        var nodes = new JArray(parts.Select((part, i) => new JObject { ["name"] = part.Name, ["mesh"] = i }));
+        var root = new JObject
+        {
+            ["asset"] = new JObject { ["version"] = "2.0" },
+            ["scene"] = 0,
+            ["scenes"] = new JArray(new JObject { ["nodes"] = new JArray(Enumerable.Range(0, parts.Length)) }),
+            ["nodes"] = nodes,
+            ["meshes"] = meshes,
+            ["materials"] = materials,
+            ["buffers"] = new JArray(new JObject
+            {
+                ["byteLength"] = buffer.Length,
+                ["uri"] = "data:application/octet-stream;base64," + Convert.ToBase64String(buffer.ToArray()),
+            }),
+            ["bufferViews"] = new JArray(
+                new JObject { ["buffer"] = 0, ["byteOffset"] = 0, ["byteLength"] = 36 },
+                new JObject { ["buffer"] = 0, ["byteOffset"] = 36, ["byteLength"] = 24 }),
+            ["accessors"] = new JArray(
+                new JObject { ["bufferView"] = 0, ["componentType"] = 5126, ["count"] = 3, ["type"] = "VEC3", ["min"] = new JArray(0, 0, 0), ["max"] = new JArray(1, height, 0) },
+                new JObject { ["bufferView"] = 1, ["componentType"] = 5126, ["count"] = 3, ["type"] = "VEC2" }),
+        };
+        if (images.Count > 0)
+        {
+            root["images"] = images;
+            root["textures"] = textures;
+        }
+
+        if (animated)
+        {
+            var time = new MemoryStream();
+            using (var writer = new BinaryWriter(time, System.Text.Encoding.UTF8, leaveOpen: true))
+            {
+                foreach (float value in new[] { 0f, 1, 0, 0, 0, 1, 0, 0 })
+                {
+                    writer.Write(value);
+                }
+            }
+
+            ((JArray)root["buffers"]!).Add(new JObject
+            {
+                ["byteLength"] = time.Length,
+                ["uri"] = "data:application/octet-stream;base64," + Convert.ToBase64String(time.ToArray()),
+            });
+            ((JArray)root["bufferViews"]!).Add(new JObject { ["buffer"] = 1, ["byteOffset"] = 0, ["byteLength"] = 8 });
+            ((JArray)root["bufferViews"]!).Add(new JObject { ["buffer"] = 1, ["byteOffset"] = 8, ["byteLength"] = 24 });
+            ((JArray)root["accessors"]!).Add(new JObject { ["bufferView"] = 2, ["componentType"] = 5126, ["count"] = 2, ["type"] = "SCALAR", ["min"] = new JArray(0), ["max"] = new JArray(1) });
+            ((JArray)root["accessors"]!).Add(new JObject { ["bufferView"] = 3, ["componentType"] = 5126, ["count"] = 2, ["type"] = "VEC3" });
+            root["animations"] = new JArray(new JObject
+            {
+                ["name"] = "Move",
+                ["samplers"] = new JArray(new JObject { ["input"] = 2, ["output"] = 3 }),
+                ["channels"] = new JArray(new JObject { ["sampler"] = 0, ["target"] = new JObject { ["node"] = 0, ["path"] = "translation" } }),
+            });
+        }
+
+        File.WriteAllText(path, root.ToString());
+    }
+}

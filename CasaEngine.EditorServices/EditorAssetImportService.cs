@@ -19,7 +19,7 @@ using Size = CasaEngine.Core.Math.Size;
 
 namespace CasaEngine.EditorServices;
 
-public static class EditorAssetImportService
+public static partial class EditorAssetImportService
 {
     private const string InvalidImageReason = "an image of the file is empty or is not an image";
 
@@ -97,16 +97,7 @@ public static class EditorAssetImportService
         {
             if (riggedModel == null)
             {
-                // Whatever the reader's reason. It names the file it read, which is the temporary .glb of a converted source.
-                string reason = ReadReason(readErrors).Replace(readFilePath, sourceFilePath);
-                List<string> images = reason == InvalidImageReason ? GltfExternalFiles.FindNotImages(sourceFilePath) : [];
-                if (images.Count == 0 && IsTextureReason(reason))
-                {
-                    images = GltfExternalFiles.FindUnsupported(sourceFilePath);
-                }
-
-                RefuseModelImport(sourceFilePath, images.Count > 0 ? images : [reason]);
-
+                RefuseUnreadModel(sourceFilePath, readFilePath, readErrors);
                 return catalogChanged;
             }
 
@@ -123,20 +114,8 @@ public static class EditorAssetImportService
                 return true;
             }
 
-            var conversionErrors = new List<string>();
-            StaticModelImportResult? result;
-            using (Logs.CaptureErrors(conversionErrors))
-            {
-                result = RiggedModelToStaticModelConverter.Convert(riggedModel, readFilePath, legacyMaterialImportProfile);
-            }
-
-            if (result == null)
-            {
-                RefuseModelImport(sourceFilePath, [ReadReason(conversionErrors).Replace(readFilePath, sourceFilePath)]);
-                return catalogChanged;
-            }
-
-            return WriteStaticModel(result, destinationFilePath, options) || catalogChanged;
+            StaticModelImportResult? result = ConvertOrRefuse(riggedModel, sourceFilePath, readFilePath, legacyMaterialImportProfile);
+            return result == null ? catalogChanged : WriteStaticModel(result, destinationFilePath, options) || catalogChanged;
         }
         finally
         {
@@ -146,6 +125,37 @@ public static class EditorAssetImportService
                 TryDeleteFile(temporaryGlbPath);
             }
         }
+    }
+
+    // Whatever the reader's reason. It names the file it read, which is the temporary .glb of a converted source.
+    private static void RefuseUnreadModel(string sourceFilePath, string readFilePath, List<string> readErrors)
+    {
+        string reason = ReadReason(readErrors).Replace(readFilePath, sourceFilePath);
+        List<string> images = reason == InvalidImageReason ? GltfExternalFiles.FindNotImages(sourceFilePath) : [];
+        if (images.Count == 0 && IsTextureReason(reason))
+        {
+            images = GltfExternalFiles.FindUnsupported(sourceFilePath);
+        }
+
+        RefuseModelImport(sourceFilePath, images.Count > 0 ? images : [reason]);
+    }
+
+    private static StaticModelImportResult? ConvertOrRefuse(RiggedModel riggedModel, string sourceFilePath, string readFilePath,
+        ILegacyMaterialImportProfile? legacyMaterialImportProfile)
+    {
+        var conversionErrors = new List<string>();
+        StaticModelImportResult? result;
+        using (Logs.CaptureErrors(conversionErrors))
+        {
+            result = RiggedModelToStaticModelConverter.Convert(riggedModel, readFilePath, legacyMaterialImportProfile);
+        }
+
+        if (result == null)
+        {
+            RefuseModelImport(sourceFilePath, [ReadReason(conversionErrors).Replace(readFilePath, sourceFilePath)]);
+        }
+
+        return result;
     }
 
     // Whether the reader refuses for a texture, so that an image it does not support is the cause and is named instead of the
