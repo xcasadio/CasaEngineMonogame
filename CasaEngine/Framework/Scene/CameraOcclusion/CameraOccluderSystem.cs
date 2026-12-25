@@ -231,7 +231,7 @@ public sealed class CameraOccluderSystem
             CameraOccluderComponent occluder = _occluders[index];
             occluder.LastTestedHit = CameraOcclusionHit.None;
             Entity owner = occluder.Owner;
-            if (owner == null || !ReferenceEquals(owner.CameraOccluder, occluder) || !owner.IsDrawnVisibleInHierarchy)
+            if (owner == null || !ReferenceEquals(owner.CameraOccluder, occluder) || !owner.IsDrawnVisible)
             {
                 continue;
             }
