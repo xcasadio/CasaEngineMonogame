@@ -995,6 +995,7 @@ public partial class CasaEngineGame : Game, IObservableUpdate
             // From here the update runs at the simulated time: nothing while paused, one fixed step for a step (ADR-0486).
             gameTime = SimulationClock.BeginFrame(gameTime, GameSettings.PhysicsEngineSettings.FixedTimeStep);
             bool isHalted = SimulationClock.IsFrameHalted;
+            UpdateDebugInputCapture();
 
             // Fire MGUI PreviewUpdate so all ViewRenderHost instances refresh their input state.
             PreviewUpdate?.Invoke(this, gameTime.TotalGameTime);

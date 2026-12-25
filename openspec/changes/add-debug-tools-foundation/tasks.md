@@ -50,7 +50,8 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
 
 - [x] ✅ 3.1 Ajouter le point de vue de remplacement au rendu (M ; D5). Test rouge : `CasaEngine.Tests/Rendering/ViewpointOverrideTests.cs` (vue, œil, projection du jeu gardée, occulteurs du jeu, sonde choisie) et un `[GpuFact]`, en série : image déplacée, puis image d'origine au pixel près une fois retiré. Docs : `cameras-and-views.md` (engine et architecture), ADR 3. Commit : `feat(rendering): let a view be drawn from another viewpoint`
   - ADR-0490. Tests verts, GPU compris (2026-12-25).
-- [ ] ⏳ 3.2 Ajouter la caméra libre et ses outils `camera.*` (M ; D4, D5). Dépend de 2.4, 3.1. Test rouge : `FreeCameraTests.cs` (départ au point de vue du jeu, `RenderView.Camera` et conversion écran vers monde inchangées, monde suivant, vue à la demande redessinée, axe vertical du monde, position réglée puis relue, distance parcourue indépendante de la cadence). Docs : guide `debug-tools.md` du moteur. Contrôle visuel par l'auteur (V3). Commit : `feat(debug): add the free camera`
+- [ ] 🧪 3.2 Ajouter la caméra libre et ses outils `camera.*` (M ; D4, D5). Dépend de 2.4, 3.1. Test rouge : `FreeCameraTests.cs` (départ au point de vue du jeu, `RenderView.Camera` et conversion écran vers monde inchangées, monde suivant, vue à la demande redessinée, axe vertical du monde, position réglée puis relue, distance parcourue indépendante de la cadence). Docs : guide `debug-tools.md` du moteur. Contrôle visuel par l'auteur (V3). Commit : `feat(debug): add the free camera`
+  - Tests et builds verts (2026-12-25). La pose n'est réglable que caméra allumée, et la fin de session l'oublie. Pour 4.1 : la priorité du menu se règle dans `UpdateDebugInputCapture` et dans les périphériques donnés à `FreeCamera` (`CasaEngineGame.DebugTools.cs`). Reste : V3.
 
 ## 4. Menu en jeu
 
