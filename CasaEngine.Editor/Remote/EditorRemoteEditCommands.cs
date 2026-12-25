@@ -327,7 +327,7 @@ internal static class EditorRemoteEditCommands
 
         registry.Register(new EditorRemoteCommand(
             "history.undo",
-            "Undoes the last change of a history, whatever panel has the focus: the world (default) or the open panel of a material, particle, UI screen or entity asset (context = its asset id).",
+            "Undoes the last change of a history, whatever panel has the focus: the world (default), the open panel of a material, particle, UI screen or entity asset (context = its asset id), or the Content Browser (context content_browser: its file operations and reimports).",
             HistorySchema,
             readOnly: false,
             destructive: false,
@@ -335,7 +335,7 @@ internal static class EditorRemoteEditCommands
 
         registry.Register(new EditorRemoteCommand(
             "history.redo",
-            "Redoes the last undone change of a history: the world (default) or the open panel of a material, particle, UI screen or entity asset (context = its asset id).",
+            "Redoes the last undone change of a history: the world (default), the open panel of a material, particle, UI screen or entity asset (context = its asset id), or the Content Browser (context content_browser).",
             HistorySchema,
             readOnly: false,
             destructive: false,
@@ -372,7 +372,7 @@ internal static class EditorRemoteEditCommands
     }
 
     private const string HistorySchema =
-        "{\"type\":\"object\",\"properties\":{\"context\":{\"type\":\"string\",\"description\":\"'world' (default) or the asset id of an open material, particle, UI screen or entity asset panel.\"}},\"additionalProperties\":false}";
+        "{\"type\":\"object\",\"properties\":{\"context\":{\"type\":\"string\",\"description\":\"'world' (default), 'content_browser', or the asset id of an open material, particle, UI screen or entity asset panel.\"}},\"additionalProperties\":false}";
 
     private static void StepHistory(EditorRemoteCall call, IEditorRemoteHost host, bool undo)
     {
@@ -383,9 +383,13 @@ internal static class EditorRemoteEditCommands
         {
             context = WorldContext;
         }
+        else if (string.Equals(contextArgument, "content_browser", StringComparison.Ordinal))
+        {
+            context = EditorHistoryContext.ContentBrowser;
+        }
         else if (!Guid.TryParse(contextArgument, out Guid assetId))
         {
-            throw new EditorRemoteArgumentException("Argument 'context' must be 'world' or an asset id.");
+            throw new EditorRemoteArgumentException("Argument 'context' must be 'world', 'content_browser' or an asset id.");
         }
         else if (!host.TryGetAssetHistoryContext(assetId, out context))
         {
@@ -407,6 +411,7 @@ internal static class EditorRemoteEditCommands
         }
 
         string description = undo ? stack.UndoDescription : stack.RedoDescription;
+        host.TakeReimportStepResult();
         if (undo)
         {
             stack.Undo();
@@ -423,6 +428,19 @@ internal static class EditorRemoteEditCommands
         }
 
         host.RefreshAfterHistory(context);
+        if (host.TakeReimportStepResult() is { } step)
+        {
+            // A refused step leaves the files; a done one may still say that the model cannot be loaded.
+            string error = step.Error == null ? null : EditorRemoteReimportCommands.HidePaths(step.Error, host.ProjectDirectory, null);
+            if (!step.Done)
+            {
+                throw new EditorRemoteRefusedException(RemoteErrorReasons.Failed, error);
+            }
+
+            call.Succeed(new { done = true, description, warning = error });
+            return;
+        }
+
         call.Succeed(new { done = true, description });
     }
 

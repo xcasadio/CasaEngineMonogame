@@ -35,8 +35,11 @@ internal readonly record struct RemoteAssetReference(AssetInfo Info, string Full
 /// </summary>
 internal static class EditorRemoteAssets
 {
-    /// <summary>Resolves <paramref name="reference"/>; <paramref name="expectedType"/> null accepts any of the openable types.</summary>
-    public static RemoteAssetReference Resolve(string projectDirectory, string reference, string expectedType)
+    /// <summary>
+    /// Resolves <paramref name="reference"/>; <paramref name="expectedType"/> null accepts any of the openable types, or any
+    /// type with <paramref name="anyType"/>.
+    /// </summary>
+    public static RemoteAssetReference Resolve(string projectDirectory, string reference, string expectedType, bool anyType = false)
     {
         if (string.IsNullOrWhiteSpace(projectDirectory))
         {
@@ -82,7 +85,7 @@ internal static class EditorRemoteAssets
             throw new EditorRemoteArgumentException($"The catalog entry of '{reference}' has type '{info.AssetType}' but file '{info.FileName}'.");
         }
 
-        if (expectedType != null ? type != expectedType : !EditorRemoteAssetTypes.IsOpenable(type))
+        if (expectedType != null ? type != expectedType : !anyType && !EditorRemoteAssetTypes.IsOpenable(type))
         {
             throw new EditorRemoteArgumentException(expectedType != null
                 ? $"'{reference}' is a '{type}' asset, not a '{expectedType}'."

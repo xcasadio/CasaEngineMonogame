@@ -1,3 +1,6 @@
+using CasaEngine.Editor.History;
+using CasaEngine.EditorServices;
+using CasaEngine.EditorServices.History;
 using CasaEngine.Framework.DebugTools;
 using CasaEngine.Framework.Application;
 using CasaEngine.EditorServices.PlayMode;
@@ -21,6 +24,49 @@ internal sealed class RemoteTestHost : IEditorRemoteHost
     public string CurrentWorldName => CurrentWorld?.Name;
 
     public bool IsPlaySessionActive { get; set; }
+
+    public List<(string Title, string FullPath)> ModifiedReimportDocuments { get; } = new();
+
+    /// <summary>The history entry of the last reimport, as the Content Browser makes it.</summary>
+    public AppliedModelReimport ReimportEntry { get; private set; }
+
+    private (bool Done, string Error)? _reimportStep;
+
+    public ModelReimportHost ModelReimportHost => new()
+    {
+        IsPlaySessionActive = () => IsPlaySessionActive,
+        ModifiedDocuments = () => ModifiedReimportDocuments,
+        ReloadAssets = _ => { },
+    };
+
+    public void AddReimportToHistory(AppliedModelReimport applied)
+    {
+        ReimportEntry = applied;
+        bool executed = false;
+        EditorHistoryService.Current.Execute(EditorHistoryContext.ContentBrowser, new EditorDelegateCommand("Reimport",
+            () =>
+            {
+                if (executed)
+                {
+                    bool done = applied.TryRedo(ModelReimportHost, out string error);
+                    _reimportStep = (done, error);
+                }
+
+                executed = true;
+            },
+            () =>
+            {
+                bool done = applied.TryUndo(ModelReimportHost, out string error);
+                _reimportStep = (done, error);
+            }));
+    }
+
+    public (bool Done, string Error)? TakeReimportStepResult()
+    {
+        var result = _reimportStep;
+        _reimportStep = null;
+        return result;
+    }
 
     public bool HasUnsavedWorldChanges { get; set; }
 

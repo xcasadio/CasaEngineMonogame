@@ -56,6 +56,19 @@ public sealed class EditorMcpServerTests : IDisposable
         Assert.Equal("object", delete.InputSchema.GetProperty("type").GetString());
     }
 
+    [Fact]
+    public void Build_OffersTheReimportOfTheEditorAsATool()
+    {
+        using var control = new EditorRemoteControl(new RemoteTestHost(), Path.Combine(_directory, "discovery"));
+
+        var (tools, commandByTool) = EditorToolCatalog.Build(control.Registry.Describe().Commands);
+
+        Tool reimport = Assert.Single(tools, tool => tool.Name == "asset_reimport");
+        Assert.Equal("asset.reimport", commandByTool["asset_reimport"]);
+        Assert.False(reimport.Annotations!.ReadOnlyHint);
+        Assert.Contains("content_browser", Assert.Single(tools, tool => tool.Name == "history_undo").InputSchema.GetRawText());
+    }
+
     [Theory]
     [InlineData("editor.status", "editor_status")]
     [InlineData("history.undo", "history_undo")]

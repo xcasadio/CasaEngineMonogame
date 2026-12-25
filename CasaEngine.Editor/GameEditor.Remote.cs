@@ -616,6 +616,12 @@ public partial class GameEditor
             return panel.TryApplyRenderStates(states, out error);
         }
 
+        public ModelReimportHost ModelReimportHost => _editor._contentBrowserPanel?.ReimportHost;
+
+        public void AddReimportToHistory(AppliedModelReimport applied) => _editor._contentBrowserPanel.AddReimportToHistory(applied);
+
+        public (bool Done, string Error)? TakeReimportStepResult() => _editor._contentBrowserPanel?.TakeReimportStepResult();
+
         public void SaveAssetCatalog() => EditorAssetCatalogService.Save();
 
         /// <summary>The particle creation of the content browser, at a file the command reserved first (ADR-0093 P4).</summary>

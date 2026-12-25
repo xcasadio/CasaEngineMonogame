@@ -1274,7 +1274,6 @@ public class ContentBrowserPanel
             return;
         }
 
-        var undoViewState = CaptureViewState();
         if (!ModelReimport.TryApply(ReimportHost, target, plan, originalPath, out var applied, out string message))
         {
             _messageBoxes.ShowMessage("Reimport", message);
@@ -1283,18 +1282,37 @@ public class ContentBrowserPanel
 
         if (applied != null)
         {
-            var operation = new ReversibleFileOperation(
-                _ => ShowReimportSwitch(applied, applied.TryRedo(ReimportHost, out string redoError), redoError),
-                _ => ShowReimportSwitch(applied, applied.TryUndo(ReimportHost, out string undoError), undoError));
-            ExecuteHistoryOperation("Reimport", operation, CreateViewState(_currentFolder?.FullPath, []), undoViewState);
-            RefreshReimported(applied);
+            AddReimportToHistory(applied);
         }
 
         _messageBoxes.ShowMessage("Reimport", message);
     }
 
+    private (bool Done, string Error)? _reimportStep;
+
+    /// <summary>The history entry of a reimport just written, for the menu and for <c>asset.reimport</c>.</summary>
+    internal void AddReimportToHistory(AppliedModelReimport applied)
+    {
+        // The reimport moved nothing in the view: it is still as it was before it.
+        var undoViewState = CaptureViewState();
+        var operation = new ReversibleFileOperation(
+            _ => ShowReimportSwitch(applied, applied.TryRedo(ReimportHost, out string redoError), redoError),
+            _ => ShowReimportSwitch(applied, applied.TryUndo(ReimportHost, out string undoError), undoError));
+        ExecuteHistoryOperation("Reimport", operation, CreateViewState(_currentFolder?.FullPath, []), undoViewState);
+        RefreshReimported(applied);
+    }
+
+    /// <summary>What the last undo or redo of a reimport did, then forgotten.</summary>
+    internal (bool Done, string Error)? TakeReimportStepResult()
+    {
+        var step = _reimportStep;
+        _reimportStep = null;
+        return step;
+    }
+
     private bool ShowReimportSwitch(AppliedModelReimport applied, bool done, string error)
     {
+        _reimportStep = (done, error);
         if (done)
         {
             RefreshReimported(applied);
