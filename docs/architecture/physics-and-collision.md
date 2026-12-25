@@ -1,7 +1,7 @@
 # Physics and collision architecture
 
 > **Status:** Implemented
-> **Verified against:** `cd06e20b1`
+> **Verified against:** `cd06e20b1`; the negative up axis of the height grid against `bf3293920` + this change
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How the physics system is built: `IPhysicsWorld` and the bepuphysics2 backend behind it, the fixed step and the contact bookkeeping, who drives the transforms, how a component owns and releases its bodies, the collision profiles and fields, and the defects the review found.
 > **Code:** `CasaEngine/Engine/Physics/`, `CasaEngine/Framework/Physics/`, `CasaEngine/Framework/Physics/Bepu/` (`BepuPhysicsEngine`, `BepuBodyBackend`, `BepuNarrowPhaseCallbacks`, `BepuPoseIntegratorCallbacks`, `BepuShapeCache`, `BepuPhysicsDebugRenderer`), `CasaEngine/Framework/Application/Components/Physics/` (`IPhysicsWorld`, `PhysicsWorld`, `PhysicsSystemComponent`, `PhysicsDebugViewRendererComponent`, `PhysicsDebugDrawComponent`), `CasaEngine/Framework/Scene/Entities/Components/` (`PhysicsBaseComponent`, `CollisionComponent`, `SpriteCollisionHelper`)
@@ -236,7 +236,7 @@ AGENTS.md section 9.3 lists the hot paths and the forbidden constructs. As the c
 - **Reference-counted cache:** `BepuShapeCache`.
 - **Struct callbacks:** `BepuNarrowPhaseCallbacks`, `BepuPoseIntegratorCallbacks` and the sweep handlers are structs that Bepu calls.
 - **Descriptor kept outside the simulation:** `BepuBodyBackend` holds a body description and an optional handle, so a body can be removed and added again (ghosts of the animated sprite).
-- **Duplicates the review lists (facts):** the axis choice and component reading is written three times (`CollisionTriangleMesh`, `HeightGridCollisionField`, `CollisionTriangleMeshNeighbours`), and the height grid version ignores the sign of a negative up axis (X1, D1); the 12 edges of a box are drawn by two functions (X2); `ContactTolerance` is defined in the engine and in the debug renderer (X3); the two sweep handlers build the same `HitResult` and report a different point for a contact at t = 0 (X4, D14); `AddCollisionObject`, `AddRigidBody(PhysicsBody)` and their removals do the same thing (X5); the two triangle walks `TriangleMeshCollisionField.Move` and `TriangleMeshLocator.TryWalk` follow a point over the same mesh with different stop rules (C1). All are in [the review](../audits/retrodoc-review-physics-and-collision.md).
+- **Duplicates the review lists (facts):** the axis choice and component reading is written three times (`CollisionTriangleMesh`, `HeightGridCollisionField`, `CollisionTriangleMeshNeighbours`) (X1); the 12 edges of a box are drawn by two functions (X2); `ContactTolerance` is defined in the engine and in the debug renderer (X3); the two sweep handlers build the same `HitResult` and report a different point for a contact at t = 0 (X4, D14); `AddCollisionObject`, `AddRigidBody(PhysicsBody)` and their removals do the same thing (X5); the two triangle walks `TriangleMeshCollisionField.Move` and `TriangleMeshLocator.TryWalk` follow a point over the same mesh with different stop rules (C1). All are in [the review](../audits/retrodoc-review-physics-and-collision.md).
 - Dead code (D17), the `ContactPoint` hash that depends on the order of its colliders (D15), the box of `CollisionComponent` that always contains the origin (D16) and the sweep that skips kinematic bodies (D6) are in the same review.
 
 ## Related ADRs

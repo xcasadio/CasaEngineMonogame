@@ -21,7 +21,7 @@ Les voies A à I sont parallélisables : aucun fichier commun, sauf `tasks.md` e
 
 ## 4. Voie D : volumes de collision
 
-- [ ] ⏳ 4.1 S05-D1, axe vertical négatif. Test : grille de hauteurs en `-UnitY`, rouge avant ; `+UnitY` inchangé. Docs : `docs/engine/physics-and-collision.md`, `docs/architecture/physics-and-collision.md`. Commit : `fix(physics): honour a negative up axis in the height grid`
+- [x] ✅ 4.1 S05-D1, axe vertical négatif. Test : grille de hauteurs en `-UnitY`, rouge avant ; `+UnitY` inchangé. Docs : `docs/engine/physics-and-collision.md`, `docs/architecture/physics-and-collision.md`. Commit : `fix(physics): honour a negative up axis in the height grid`
 - [ ] ⏳ 4.2 S15-D27, profil de collision inconnu. Test : à côté de `SimulationSpaceLoweringTests`, profil absent : corps `Trigger`, un avertissement qui nomme le profil. Docs : les deux documents de 4.1, `docs/architecture/sprites.md`. Commit : `fix(physics): fall back to the trigger profile when a sprite names an unknown one`
 - [ ] ⏳ 4.3 S15-D1, cercle dessiné par l'éditeur. Test : centre dessiné égal au centre physique. Docs : `docs/editor/sprites-editor.md`, `docs/architecture/sprites.md`. Contrôle visuel par l'auteur. Commit : `fix(editor): draw the collision circle of a sprite where its body is`
 

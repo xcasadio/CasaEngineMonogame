@@ -1,7 +1,7 @@
 # Physics and collision
 
 > **Status:** Implemented
-> **Verified against:** `cd06e20b1`
+> **Verified against:** `cd06e20b1`; the negative up axis of the height grid against `bf3293920` + this change
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How a game gives an entity a physics body (static, kinetic or dynamic), shapes it with collider fixtures, filters it with collision channels and profiles, reads its contacts and sweeps, picks the simulation space of a world, and shows the result with the physics debug view.
 > **Code:** `CasaEngine/Engine/Physics/` (`PhysicsDefinition`, `PhysicsType`, `ColliderFixture`, `CollisionProfiles.cs`, `SimulationSpacePolicy.cs`, `PhysicsEngineSettings`, `PhysicsQueryShape`), `CasaEngine/Framework/Physics/` (`Collision`, `ContactPoint`, `HitResult`), `CasaEngine/Framework/Application/Components/Physics/` (`IPhysicsWorld`, `PhysicsWorld`, `PhysicsSystemComponent`, `PhysicsDebugViewRendererComponent`), `CasaEngine/Framework/Scene/Entities/Components/` (`PhysicsBaseComponent`, `CollisionComponent`)
@@ -26,7 +26,7 @@ Give entities solid, trigger and moving collision volumes, make them push each o
 - **Collision channel and profile** (`CollisionProfileTable`, `CollisionProfile`): a profile has a name, one channel (what the object is) and one response per channel (`Ignore`, `Overlap`, `Block`). A project has at most 32 channels. The engine reserves six channels and six profiles with the same names: `WorldStatic`, `WorldDynamic`, `Pawn`, `Trigger`, `AttackVolume`, `DamageableVolume`.
 - **Body** (`PhysicsBody`): the handle of one body in the physics world, with its resolved profile, pose and velocity. One component owns one body per collision profile its fixtures use (`PhysicsBaseComponent.Bodies`).
 - **Simulation space policy** (`SimulationSpacePolicy`): a world setting that says which axis is up, how 2D shapes become 3D shapes, which axes a body is locked to by default, and how a simulated position maps to a rendered position.
-- **Collision field** (`ICollisionField`): dense environment data (height grid, triangle mesh) sampled analytically. It is not a body and never enters the physics world. Pages: [triangle-collision-field.md](triangle-collision-field.md) and [walk-mesh.md](walk-mesh.md).
+- **Collision field** (`ICollisionField`): dense environment data (height grid, triangle mesh) sampled analytically. It is not a body and never enters the physics world. A height grid accepts a negative up axis (`-Vector3.UnitY`, or `-X`, `-Z`): heights and `GroundSample.GroundHeight` are then measured along that axis, so a positive cell height raises the ground toward its negative side, as for a triangle mesh. Pages: [triangle-collision-field.md](triangle-collision-field.md) and [walk-mesh.md](walk-mesh.md).
 
 ## Features
 
@@ -269,7 +269,6 @@ The editor serializes the component through `EditorEntityJsonSerializer`. The ed
 - **`NotImplementedException` members.** `IPhysicsWorld.WorldRayCast` and `NearBodyWorldRayCast` throw (D13); do not use them. Use `ShapeSweep` with a small shape for a ray test (the 3D demo does). `PhysicsDebugDrawComponent.Draw3dText` and `ReportErrorWarning` throw too; the engine never calls them.
 - **Sweeps.** A sweep reports the tag of the fixture only for a body with a single fixture (`HitResult.Tag` is null for a compound body). For a sweep that starts in contact, the point is the sweep origin for `ShapeSweep` and the world origin for `ShapeSweepPenetrating` (D14).
 - **Cone and compound shapes cannot be bodies.** `BepuShapeCache` accepts only box, sphere, capsule and cylinder; `Cone` and `Shape3dCompound` throw `ArgumentOutOfRangeException` when a body is built, and `ShapeLoader.LoadShape3d` rejects a `Cone` node. A body with several volumes uses several fixtures.
-- **Height grid with a negative up axis (D1).** `HeightGridCollisionField` accepts `-Vector3.UnitY` (or `-X`, `-Z`) and then reads the height without the sign: its ground answers are wrong for that axis. Only tests build one.
 - **`ContactPoint` hashing (D15)** is not consistent with its equality.
 - **Gravity (D8).** The default is -9.87, while the character settings and the particle emitter use 9.81 and [collision-2d-3d-architecture-design-notes.md](collision-2d-3d-architecture-design-notes.md) writes -9.81 in a proposed preset.
 - The dead code (D17) has no effect: `EventCollisionArgs`, `PhysicsBaseComponent.ReCreatePhysicsObject`, `PhysicsEngineFlags.CollisionsOnly`.
