@@ -933,7 +933,7 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
         return TryParseTextValue(propertyDefinition, trimmed, out value);
     }
 
-    private static bool TryLoadMaterialAsset(string fullPath, out MaterialAsset materialAsset)
+    internal static bool TryLoadMaterialAsset(string fullPath, out MaterialAsset materialAsset)
     {
         materialAsset = new MaterialAsset();
 
@@ -968,8 +968,9 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
 
             return true;
         }
-        catch
+        catch (Exception exception)
         {
+            Logs.WriteWarning($"Material '{fullPath}' cannot be loaded: {exception.Message}");
             return false;
         }
     }

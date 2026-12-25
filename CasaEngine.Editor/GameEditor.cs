@@ -8069,7 +8069,7 @@ public partial class GameEditor : Game, IObservableUpdate
         }
     }
 
-    private static bool TryLoadMaterialAsset(string fullPath, out MaterialAsset materialAsset)
+    internal static bool TryLoadMaterialAsset(string fullPath, out MaterialAsset materialAsset)
     {
         materialAsset = new MaterialAsset();
 
@@ -8104,8 +8104,9 @@ public partial class GameEditor : Game, IObservableUpdate
 
             return true;
         }
-        catch
+        catch (Exception exception)
         {
+            Logs.WriteWarning($"Material '{fullPath}' cannot be loaded: {exception.Message}");
             return false;
         }
     }

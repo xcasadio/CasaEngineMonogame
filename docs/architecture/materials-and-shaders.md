@@ -1,7 +1,7 @@
 # Materials and shaders architecture
 
 > **Status:** Implemented
-> **Verified against:** `b254d97dd`; the failed shader loads against `12d8f9b69` with the change that remembers them; the platform and the ownership of the built-in shader reload against `25a917204` with the change that fixes them (not seen in the running editor); the allocations of the variant lookup against `b8e45e99e` with the change that removes them; the retry of a repaired or added shader against `54022f395` with the change that makes it
+> **Verified against:** `b254d97dd`; the failed shader loads against `12d8f9b69` with the change that remembers them; the platform and the ownership of the built-in shader reload against `25a917204` with the change that fixes them (not seen in the running editor); the allocations of the variant lookup against `b8e45e99e` with the change that removes them; the retry of a repaired or added shader against `54022f395` with the change that makes it; the reports of a missing reference and of an unreadable material (D4) against `c1abd55e7` + this change
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** How a `.material` file becomes a drawn surface: definitions and assets, the compiler, the caches, the choice of effect and technique, the per-instance block, the hot reload paths and the project effect cache. Lists who owns what, the order of a draw and the defects of the code as it stands.
 > **Code:** `CasaEngine/Framework/Materials/`, `CasaEngine/Framework/Rendering/Shaders/`, `CasaEngine/Framework/Rendering/Draw/RenderPass.cs`, `CasaEngine/Framework/Assets/Loaders/`, `CasaEngine.Shaders/`, `CasaEngine.Editor/Runtime/`
@@ -214,7 +214,7 @@ There is no event bus in this system. Notifications are direct calls: `GameEdito
 
 - A read error on a `.material` is logged by `MaterialAssetLoader` and gives a missing material. One invalid property fails the whole asset (D8).
 - `MaterialRuntimeResolver.TryLoadRuntimeMaterial` logs the exception and returns false.
-- `MaterialCompiler` throws on a missing required value, a value of the wrong type, an unsupported definition. `ResolveTextureResource` and `ResolveTextureCubeResource` catch every exception and return null with no log (D4); `ResolveParent`, `GameEditor.TryLoadMaterialAsset` and the inspector do the same (D4).
+- `MaterialCompiler` throws on a missing required value, a value of the wrong type, an unsupported definition. A parent or a texture that cannot be loaded gives null and one warning per material and missing asset, kept in the compiler instance (`ReportMissingReference`, D4). `MaterialDependencyIndex`, `GameEditor.TryLoadMaterialAsset` and the inspector warn with the file and the cause when a `.material` cannot be read.
 - A shader id absent from the catalog is looked up and logged at every draw (D2, major). A missing technique logs a warning at every draw.
 - Compile errors of an effect throw `InvalidOperationException("Compile shader ...")` and are reported by the editor service. The temporary file of the compile is deleted only on the normal path, stdout and stderr are decoded as ASCII (a non-ASCII path in a `Dependency:` line is corrupted), and `ProjectEffectCache.Compile` catches only `InvalidOperationException` (D11).
 - `EffectLoader` fails with `InvalidOperationException` when the derived file is absent or stale; the runtime does not try to compile.

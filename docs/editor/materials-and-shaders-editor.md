@@ -1,7 +1,7 @@
 # Materials editor
 
 > **Status:** Implemented
-> **Verified against:** `de39d5746`; the texture holds of the material preview against `0db646e96` with the change that releases them
+> **Verified against:** `de39d5746`; the texture holds of the material preview against `0db646e96` with the change that releases them; the reports of a missing reference and of an unreadable material (D4) against `c1abd55e7` + this change
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** The document of a `.material` asset: a lit preview of the material on a sphere, and an Inspector that lists the properties of the material definition and edits them with undo, redo and save. Also how a material is set on the slot of a static model component, and the `material.*` remote commands.
 > **Code:** `CasaEngine.Editor/Controls/MaterialAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/MaterialPreviewViewport.cs`, `CasaEngine.Editor/Controls/MaterialHierarchyPanel.cs`, `CasaEngine.Editor/Controls/MaterialInspectorView.cs`, `CasaEngine.Editor/Inspector/MaterialInspectorProperties.cs`, `CasaEngine.EditorServices/Materials/MaterialDefinitionEditorRegistry.cs`, `CasaEngine.Editor/Controls/ComponentEditors/StaticModelComponentEditor.cs`, `CasaEngine.Editor/Remote/EditorRemoteMaterialCommands.cs`, `CasaEngine.Editor/GameEditor.cs` (`TryOpenMaterialAsset`, `TrySaveMaterialDocument`, `OnEditorAssetSaved`), `CasaEngine.Editor/GameEditor.Remote.cs`
@@ -24,7 +24,7 @@ Edit one material asset without leaving the editor. A material is a [definition]
 
 Opening a material that is already open activates its tab. The file is read again but the result is dropped, so unsaved changes stay (`TryOpenMaterialAsset` loads the file into the panel only when it creates the panel). The remote `asset.open` does the same without reading the file (`GameEditor.Remote.cs`, `OpenAsset`).
 
-If the file cannot be read, nothing opens and nothing says why (see "Limitations", D4).
+If the file cannot be read, nothing opens and the log says the file and the cause.
 
 ## Interface
 
@@ -217,7 +217,7 @@ Each change made outside a Play session is one entry of the editor history, in t
 
 ## Limitations
 
-- **D4.** A material that cannot be read does not open and nothing says why. `GameEditor.TryLoadMaterialAsset` catches every exception and returns `false`, and the double-click ignores the result. The remote commands answer "could not be opened: see logs.read", yet the path writes nothing to the log. Replayed: on the copy, `pillar.material` was given a property that the Lit definition does not have; `material.get` answered `'Models\pillar.material' could not be opened: see logs.read.` and the editor log (73 entries, none lost) held no entry about it. A parent or a texture that cannot be found while the preview compiles is also dropped without a trace: the sphere shows a material without texture or with the defaults. See [the review](../audits/retrodoc-review-materials-and-shaders.md).
+- **D4 (corrected).** A material that cannot be read does not open, and the log says the file and the cause; nothing shows on screen outside the log.
 - **D8.** One value the definition does not accept makes the whole file unreadable: the loader throws on an unknown property or an out-of-range value. The remote `material.set_property` compares an enum option exactly, the runtime ignores the case. See [the review](../audits/retrodoc-review-materials-and-shaders.md).
 - **D7.** A file of the old format, with a `type` key and no `definition_id`, passes the first check of the editor (`TryLoadMaterialAsset` accepts either key) but the loader then throws (`MaterialAssetJsonSerializer.Load`), so it does not open. See [the review](../audits/retrodoc-review-materials-and-shaders.md).
 - **D9.** The Inspector shows only the properties of the definition. The parent material, the shader, the queue, the transparency and shadow flags and the blend, depth, rasterizer and sampler states cannot be changed in this tool; they are kept as they are when the material is saved. See [the review](../audits/retrodoc-review-materials-and-shaders.md).
