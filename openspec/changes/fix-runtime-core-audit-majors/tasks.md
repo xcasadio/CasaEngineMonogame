@@ -40,7 +40,7 @@ Les voies A à G sont parallélisables : aucun fichier commun, sauf `tasks.md`, 
 ## 5. Voie E : entrées
 
 - [ ] ⚠️ 5.1 S04-D3 et S04-D4, clavier et souris pris par l'interface (M). Test : `PlayerInputTests`, manette branchée et clavier pris : la touche ne déclenche rien, le bouton de la manette oui ; clic sur l'interface, avec puis sans manette : l'action liée à la souris ne part pas ; clic hors de l'interface : elle part ; affichage plein écran non cliquable : elle part ; prise terminée, touche ou bouton tenu : pas de nouvel appui ; joueur sans vue attribuée : inchangé ; une recherche par lecture. Docs : `docs/engine/player-input.md`, `docs/engine/input.md`, `docs/architecture/input.md`. Commit : `fix(input): ignore the captured keyboard and mouse in the actions of a player`
-- [ ] ⏳ 5.2 S04-D5, fichier d'actions (S). Test : dans `Input`, touche inconnue et clé absente : le message nomme l'action, la clé et la valeur. Docs : `docs/engine/input.md`. Commit : `fix(input): name the action of a wrong binding`
+- [x] ✅ 5.2 S04-D5, fichier d'actions (S). Test : dans `Input`, touche inconnue et clé absente : le message nomme l'action, la clé et la valeur. Docs : `docs/engine/input.md`. Commit : `fix(input): name the action of a wrong binding`
 
 ## 6. Voie F : physique
 

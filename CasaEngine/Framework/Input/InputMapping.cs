@@ -118,17 +118,14 @@ public class InputMapping : ObjectBase
     {
         base.Load(element);
 
-        GamePadNumber = element["game_pad_number"].GetEnum<PlayerIndex>();
-        ButtonBehavior = element["button_behavior"].GetEnum<ButtonBehaviors>();
-        AnalogAxis = element["analog_axis"].GetEnum<AnalogAxis>();
-        Invert = element["invert"].GetBoolean();
-        DeadZone = element["dead_zone"].GetSingle();
+        GamePadNumber = ReadField(element, "game_pad_number", JsonHelper.GetEnum<PlayerIndex>);
+        ButtonBehavior = ReadField(element, "button_behavior", JsonHelper.GetEnum<ButtonBehaviors>);
+        AnalogAxis = ReadField(element, "analog_axis", JsonHelper.GetEnum<AnalogAxis>);
+        Invert = ReadField(element, "invert", JsonHelper.GetBoolean);
+        DeadZone = ReadField(element, "dead_zone", JsonHelper.GetSingle);
 
-        KeyButton = new();
-        KeyButton.Load((JObject)element["key_button"]);
-
-        AlternativeKeyButton = new();
-        AlternativeKeyButton.Load((JObject)element["alternative_key_button"]);
+        KeyButton = ReadStoredKeyButton(element, "key_button");
+        AlternativeKeyButton = ReadStoredKeyButton(element, "alternative_key_button");
 
         AxisDeadZone = ReadAxisDeadZone(element, "axis_dead_zone", AnalogAxis);
         if (AxisDeadZone != null && ButtonBehavior != ButtonBehaviors.AnalogInput)
@@ -137,6 +134,37 @@ public class InputMapping : ObjectBase
         }
 
         LoadAdditionalBindings(element);
+    }
+
+    private KeyButton ReadStoredKeyButton(JObject element, string name)
+    {
+        var button = ReadField(element, name, token => (JObject)token);
+        string location = name + ".";
+        return new KeyButton
+        {
+            Key = ReadField(button, "key", JsonHelper.GetEnum<Keys>, location),
+            GamePadButton = ReadField(button, "game_pad_button", JsonHelper.GetEnum<Buttons>, location),
+            MouseButton = ReadField(button, "mouse_button", JsonHelper.GetEnum<MouseButtons>, location),
+            InputDevice = ReadField(button, "input_device", JsonHelper.GetEnum<InputDevices>, location),
+        };
+    }
+
+    // A required field of the entry: an absent or unreadable one is reported with the action, the key and the value.
+    private T ReadField<T>(JObject container, string key, Func<JToken, T> read, string location = "")
+    {
+        if (container[key] is not { } token)
+        {
+            throw Invalid($"'{location}{key}' is missing.");
+        }
+
+        try
+        {
+            return read(token);
+        }
+        catch (Exception exception) when (exception is ArgumentException or FormatException or InvalidCastException or OverflowException)
+        {
+            throw Invalid($"'{location}{key}' is {token.ToString(Newtonsoft.Json.Formatting.None)}, which cannot be read.");
+        }
     }
 
     /// <summary>

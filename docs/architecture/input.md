@@ -200,7 +200,7 @@ Extension `.buttonsMapping` (`Constants.FileNameExtensions.ButtonsMapping`), cat
 - `InputMappingManager.GetButtonState` throws `InvalidOperationException` for an unknown name, from three lookups.
 - A digital `InputMapping` with a null `KeyButton` or `AlternativeKeyButton` throws a `NullReferenceException` in `InputMapping.Update`, on every call of `InputComponent.Update` (D12). `AddInputMapping` does not validate.
 - `KeyButton.IsPressed` throws `ArgumentOutOfRangeException` for an unknown `InputDevices`. `MouseManager.ButtonJustPressed` throws it for an unknown `MouseButtons`, while `ButtonPressed` returns the X2 button (D13). `GamePadManager.GetGamePad` throws it for a `PlayerIndex` outside 0 to 3.
-- `.buttonsMapping` load: missing keys and unknown enum names fail without naming the file, the entry or the key (D5); the repeat keys throw `InvalidDataException` with the key name. `FindButtonsMappingAsset` throws `InvalidOperationException` naming the missing asset.
+- `.buttonsMapping` load: a missing key or an unreadable value of an entry throws `InvalidDataException` naming the action, the key and the value (`InputMapping.ReadField`); the repeat keys throw `InvalidDataException` with the key name. `FindButtonsMappingAsset` throws `InvalidOperationException` naming the missing asset.
 - `KeyboardLayout` logs a warning once, when the table is built, if the layout cannot be read or the system is not Windows, and falls back to QWERTY positions (`Logs.WriteWarning`).
 - `InputComponent.SetFallbackInputSource` throws `InvalidOperationException` when there is no router and the source lacks the two state providers.
 - Nothing logs per frame in the input paths read.
