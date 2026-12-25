@@ -1,3 +1,4 @@
+using CasaEngine.Framework.Audio.Mixing;
 using CasaEngine.Framework.Rendering;
 using Microsoft.Xna.Framework;
 
@@ -8,7 +9,20 @@ public partial class CasaEngineGame
     private SimulationClock _simulationClock;
 
     /// <summary>Pauses, steps and slows this game, without writing its <c>TimeScale</c>.</summary>
-    public SimulationClock SimulationClock => _simulationClock ??= new SimulationClock();
+    public SimulationClock SimulationClock => _simulationClock ??= CreateSimulationClock();
+
+    /// <summary>True for the game of the editor while nothing is played.</summary>
+    internal bool IsEditorOutsideSession => ExecutionPolicy.UseExternalViewManagement && _session == null;
+
+    private SimulationClock CreateSimulationClock()
+    {
+        var clock = new SimulationClock();
+
+        // At once, not at the next update of the audio: a sound started in between is silent too. A step leaves it silent.
+        clock.PausedChanged += () => AudioSystemComponent?.Service.SetSuspended(
+            clock.IsPaused, ExecutionPolicy.UseExternalViewManagement ? AudioBusNames.Editor : null);
+        return clock;
+    }
 
     /// <summary>MonoGame drops the time it has to catch up; the clock drops the time it gave to this frame.</summary>
     private void DropElapsedTime()

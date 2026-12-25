@@ -144,6 +144,7 @@ public sealed class SimulationClock
     internal void DropFrameTime()
     {
         _simulated.ElapsedGameTime = TimeSpan.Zero;
+        RealElapsedSeconds = 0f;
         _drawElapsedSeconds = 0f;
     }
 

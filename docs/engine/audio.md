@@ -75,7 +75,7 @@ The service itself is reached through `game.AudioSystemComponent.Service` (a `Ga
 
 ### Suspension by a debug tool
 
-`AudioService` can silence a whole game for a debug tool (pause and frame step), with a reason of its own (`SetSuspended`, internal to the engine). Nothing in the game loop calls it yet.
+`AudioService` can silence a whole game for a debug tool (pause and frame step), with a reason of its own (`SetSuspended`, internal to the engine). The simulation clock calls it: a paused game is silent, after a step too ([debug-tools.md](debug-tools.md)). The `Editor` bus is preserved under the editor only.
 
 - Every voice, the music and the PlayStation SPU are silent, including a sound started while suspended. The voices of one preserved bus (the `Editor` bus, for the previews) keep playing and keep their fades.
 - Voice and bus fades do not advance: a fade continues for its remaining time at the resume.

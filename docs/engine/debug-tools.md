@@ -1,9 +1,9 @@
 # Debug tools
 
 > **Status:** Partial
-> **Verified against:** `17963dfca`
+> **Verified against:** `7fb1c8738`
 > **Verification:** code, build, tests, manual check missing
-> **Summary:** The debug tool registry of a game: what a tool is, how a game adds its own, and how a build leaves the tools out. One built-in tool, `physics.debug_draw`; no menu, panel or remote command yet.
+> **Summary:** The debug tool registry of a game: what a tool is, how a game adds its own, and how a build leaves the tools out. Built-in tools for the physics volumes and for time; no menu, panel or remote command yet.
 > **Code:** `CasaEngine/Framework/DebugTools/` (`DebugToolRegistry`, `DebugTool` and its six kinds), `CasaEngine/Framework/Application/CasaEngineGame.DebugTools.cs`, `Directory.Build.props`
 
 ## Objective
@@ -25,7 +25,16 @@ Give a game one place to declare what it lets a developer change or read while i
 - An exception of a tool is caught by the registry, logged once for that tool, and returned as an error. `Read` then gives a value of kind `Readout` with the error text.
 - `Unavailable`: a function that returns why the tool cannot be used now, or null.
 - At the end of a session the tools added during it are removed, and the other tools get back the values they had when the session began.
-- Time: `CasaEngineGame.SimulationClock` pauses, steps and slows the game ([application-and-game-loop.md](application-and-game-loop.md)). No debug tool drives it yet. While paused the game gets no new input and its interface is still ([input.md](input.md)); the sound is not suspended by the loop yet.
+- Time tools, which drive `CasaEngineGame.SimulationClock` ([application-and-game-loop.md](application-and-game-loop.md)). Under the editor they are unavailable while nothing is played.
+
+  | Tool | Kind | What it does |
+  |---|---|---|
+  | `time.pause` | toggle | Pauses or resumes. |
+  | `time.step` | action, 1 to 600 | Pauses, then runs that many frames of one physics step each. Pending until they are run. |
+  | `time.speed` | number, 0.05 to 1 | Slows the game; multiplies its `TimeScale`, without writing it. |
+  | `time.frame` | readout | The number of the last simulated frame. |
+
+  While paused the game gets no new input, its interface is still ([input.md](input.md)) and its sound is silent, after a step too ([audio.md](audio.md)); the previews of the editor still play. A slowed game keeps the sound at its normal speed.
 - `physics.debug_draw`: the physics debug view (`PhysicsDebugViewRendererComponent.DisplayPhysics`), off by default in a game; the editor turns it on. Unavailable before the game is initialized.
 
 ## Prerequisites
@@ -80,7 +89,7 @@ The editor play mode opens and closes the session scope, through `CasaEngineGame
 
 ## Limitations
 
-- No time or camera tool, in-game menu, editor panel or remote command yet (change `add-debug-tools-foundation`).
+- No camera tool, in-game menu, editor panel or remote command yet (change `add-debug-tools-foundation`).
 - A play session of the editor does not turn `physics.debug_draw` off when it starts: the volumes stay visible in play mode until a tool or the game turns them off.
 
 ## Performance
