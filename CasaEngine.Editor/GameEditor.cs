@@ -4771,6 +4771,30 @@ public partial class GameEditor : Game, IObservableUpdate
         return _textureDocumentPanels.TryGetValue(panelId, out texturePanel);
     }
 
+    /// <summary>
+    /// Shows the changed model files in the worlds and in the open documents (ADR-0515). Only the documents that depend on
+    /// one of them are read again, and a static model document with unsaved changes keeps its own copy. Not during Play.
+    /// </summary>
+    internal void ReloadModelAssets(IReadOnlyCollection<Guid> assetIds)
+    {
+        _editorRuntime.ReloadModelAssets(assetIds);
+
+        foreach (var staticModelPanel in _staticModelDocumentPanels.Values)
+        {
+            staticModelPanel.ApplyModelReload(assetIds, _editorRuntime.AssetContentManager);
+        }
+
+        foreach (var animationClipPreviewPanel in _animationClipPreviewPanels.Values)
+        {
+            animationClipPreviewPanel.ReloadModel(assetIds);
+        }
+
+        foreach (var assetPreviewPanel in _assetPreviewPanels.Values)
+        {
+            assetPreviewPanel.ReloadModel(assetIds);
+        }
+    }
+
     private bool TryGetStaticModelDocumentPanel(string panelId, out StaticModelAssetDocumentPanel staticModelPanel)
     {
         staticModelPanel = null!;
