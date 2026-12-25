@@ -10,16 +10,33 @@
 
 ## Decision
 
-- After the step of each world, `PhysicsSystemComponent` calls `World.ApplySteppedBodyPoses`, which writes the pose of the dynamic bodies to their entities and moves those entities in the spatial index. It covers the components updated in the frame, so the update policies of entities are unchanged. The rules of the write are those of `PhysicsBaseComponent.Update` (child entities, mirroring parents, offset of the component).
-- `PhysicsBaseComponent.Update` keeps its own write: scripts read the pose of the last step wherever their entity sits in the update.
-- What was posed from an entity during the update is posed again when a body moved: `Follow2dCameraComponent`, a `CameraTrackComponent` that follows a source, and a camera shot with a following point. Each one redoes the step of the frame from the same state: dead zones, damping, transitions and track time advance once a frame. A camera that something else moved since is left alone.
+- After each step of a world's physics, `PhysicsWorld` calls `World.ApplySteppedBodyPoses` (through an internal callback set when the context is created), so the game and a preview that steps its own physics behave alike. It writes the pose of the dynamic bodies of the components updated in the frame, parents before what hangs under them; the update policies of entities are unchanged. The rules of the write are those of `PhysicsBaseComponent.Update` (child entities, mirroring parents, offset of the component).
+- A write happens only when the pose of the body, the place of the component or the mirrors above it differ from the last write. `PhysicsBaseComponent.Update` follows the same rule: scripts read the pose of the last step wherever their entity sits in the update, and nothing is written twice.
+- Everything under a written component derives again what it had derived in `Update`: cached world matrices and bounds, `RenderProjectionComponent`, kinetic collision volumes, the collision bodies of static and animated sprites. The entities are then moved in the spatial index.
+- `Follow2dCameraComponent`, a `CameraTrackComponent` that follows a source and a camera shot with a following point are applied again **only when the write moved their own target**. Each redoes the step of the frame from the same state: dead zones, damping, transitions and track time advance once a frame. A camera that something else moved since is left alone, and a target moved by a script behaves as before.
 - There is no new public API and no new public update order.
+
+## Where each value derived from a place stands
+
+| Value | State |
+|---|---|
+| Attached cameras, attached components, bone attachments, lights, shadows | right: derived when read |
+| World matrices, normal matrices, bounds, spatial index | derived again after the step |
+| `RenderProjectionComponent` | derived again after the step |
+| Kinetic collision volumes, sprite collision bodies | derived again after the step |
+| `DepthSortable2DComponent` sort key, UI elements attached to the world, local-space particles | right: derived when drawn |
+| 2D follow camera, following camera track, following camera shot | applied again when their target was moved |
+| Audio listener and sound emitters | one step behind: they publish their position in `Update` |
+| World-space particles, visual effects and trails anchored on an entity, held cutscene sounds | one step behind |
+| Foot lock of a skinned mesh | one step behind: it runs with the animation in `Update` |
+| Last frame of a camera track whose follow ends on it | one step behind |
+| Orbit camera, camera shakes, neighbourhood and steering indexes | do not depend on it, or are prepared for the next frame |
 
 ## Consequences
 
-- The drawn frame, the audio listener and sources, shadows and attached components show the state of the step of that frame.
-- **What a script reads changes in one case.** A script updated before the physics component of an entity read the pose of the step before the last one (N-2); it now reads the pose of the last step (N-1). A script updated after it reads N-1, as before. The physics of the frame has not run yet when scripts run, so none of them reads step N.
-- A position written to a dynamic entity by a script without `SyncTransformFromScene` was overwritten at the next update of the component; it is now overwritten after the step of the same frame. To teleport a dynamic body, call `SyncTransformFromScene`.
-- A body that did not move since its last write (asleep, or no step in the frame) is not written again, and nothing is posed again when none moved. Paused frames run nothing. Nothing is allocated.
-- Not posed again, so still one step behind a dynamic anchor: visual effects and trails anchored on an entity, the positions of held cutscene sounds, and the last frame of a camera track whose follow ends on it. World UI is updated before the worlds and lags as it did.
+- The frame that is drawn shows the bodies, what hangs under them and the cameras that follow them at the step of that frame. Above the step rate, a frame without a step writes nothing and the camera and its target stay together.
+- **What a script reads changes in one case.** A script updated before the physics component of an entity read the pose of the step before the last one (N-2); it now reads the pose of the last step (N-1). A script updated after it reads N-1, as before. The physics of the frame has not run yet when scripts run, so none of them reads step N. Contact callbacks run before the write.
+- A position written to a dynamic entity without `SyncTransformFromScene` is overwritten, at the latest after the step of the same frame. To teleport a dynamic body, call `SyncTransformFromScene`.
+- **A camera posed by a script from a dynamic entity is one step behind it**, because the script reads N-1 and the frame shows N. To follow a dynamic entity, use `Follow2dCameraComponent`, a camera track or camera shot that follows it, or attach the camera to the entity.
+- Cost, measured with 4000 moving bodies on the development machine, Release build, median of a whole frame: 16 ms without the write after the step, 33 to 39 ms with a write in `Update` and another after the step, 14 to 16 ms with the single write kept here. A body asleep or a frame without a step costs a comparison per dynamic component. Nothing is allocated. Paused frames run nothing.
 - A director on a game-driven clock poses its shots at its own steps; a shot it posed during the update of the world is redone at the same step.

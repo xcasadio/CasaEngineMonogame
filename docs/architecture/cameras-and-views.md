@@ -123,7 +123,7 @@ flowchart TD
     P3 --> WU[window UI, ADR-0070]
 ```
 
-The physics steps after the update of the world, in `PhysicsSystemComponent`, a game component. When a dynamic body moved, `World.ApplySteppedBodyPoses` writes its entity again, then `Follow2dCameraComponent`, a following `CameraTrackComponent` and a following camera shot redo their step of the frame, from the state they started it with, so the camera and its target are drawn at the same instant ([ADR-0499](../decisions/0499-a-dynamic-body-pose-is-written-again-after-the-step.md)). A camera attached to an entity follows it through the transform hierarchy and needs nothing. `OrbitCameraComponent` orbits a point the game sets, and camera shakes depend on time only.
+The physics steps after the update of the world, in `PhysicsSystemComponent`, a game component. When a dynamic body moved, `World.ApplySteppedBodyPoses` writes its entity again, then `Follow2dCameraComponent`, a following `CameraTrackComponent` and a following camera shot whose own target was moved redo their step of the frame, from the state they started it with, so the camera and its target are drawn at the same instant ([ADR-0499](../decisions/0499-a-dynamic-body-pose-is-written-again-after-the-step.md)). A camera attached to an entity follows it through the transform hierarchy and needs nothing. `OrbitCameraComponent` orbits a point the game sets, and camera shakes depend on time only.
 
 Inside `RenderPipeline.Render(views, dt)` (`RenderPipeline.cs`):
 
