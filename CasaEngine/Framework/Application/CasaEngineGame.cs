@@ -4,6 +4,7 @@ using CasaEngine.Framework.Assets.Sprites;
 using CasaEngine.Framework.Application.Components.Physics;
 using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Rendering;
+using CasaEngine.Framework.Rendering.Captures;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Rendering.Shaders;
 using CasaEngine.Framework.UI;
@@ -183,6 +184,9 @@ public class CasaEngineGame : Game, IObservableUpdate
     /// the harness for its generation counters.
     /// </summary>
     public IblCache IblCache => _renderPipeline?.IblCache;
+
+    /// <summary>What takes the images of the visual effects (ADR-0413), or null before the render pipeline exists.</summary>
+    internal SceneCaptureService SceneCaptures => _renderPipeline?.SceneCaptures;
 
     // ---- Window-level UI (ADR-0070) ----
     private IUIViewRuntime _windowUI;

@@ -1,5 +1,6 @@
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Materials.Runtime;
+using CasaEngine.Framework.Rendering.Captures;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
@@ -26,6 +27,8 @@ public sealed class StaticModelEffectDraw
     private Vector3 _baseTintColor = Vector3.One;
     private bool _disposedOverrideReported;
     private Texture2D _textureOverride;
+    private SceneCapture _image;
+    private bool _showsImage;
 
     /// <summary>The UV transform that draws the whole texture: scale 1, offset 0.</summary>
     public static readonly Vector4 IdentityUvTransform = new(1f, 1f, 0f, 0f);
@@ -129,6 +132,16 @@ public sealed class StaticModelEffectDraw
     }
 
     /// <summary>
+    /// Shows <paramref name="image"/> on every slot of the model in place of its textures (ADR-0413). It is read at each draw, with the
+    /// colours it was taken in; the model is not drawn while there is none to show, nor ever when <paramref name="image"/> is null.
+    /// </summary>
+    internal void ShowImage(SceneCapture image)
+    {
+        _image = image;
+        _showsImage = true;
+    }
+
+    /// <summary>
     /// The drawn state of the effect element this draw belongs to, when the element is drawn at the render time of a clock
     /// (ADR-0378); null otherwise, and the values above are drawn as they are.
     /// </summary>
@@ -137,8 +150,8 @@ public sealed class StaticModelEffectDraw
     /// <summary>The values set on this object, as the logic left them.</summary>
     internal StaticModelEffectDrawValues LogicValues => new(BlendMode, _opacity, _colorMultiplier, _baseTintColor, _baseTintAmount, UvTransform, MorphTime);
 
-    /// <summary>False when the element is drawn on a clock and its drawn state hides it (ADR-0378).</summary>
-    internal bool IsDrawn => RenderState == null || RenderState.IsDrawnVisible;
+    /// <summary>False when the element is drawn on a clock and its drawn state hides it (ADR-0378), or while its image is missing (ADR-0413).</summary>
+    internal bool IsDrawn => (RenderState == null || RenderState.IsDrawnVisible) && (!_showsImage || _image?.Texture != null);
 
     /// <summary>
     /// The effect material that draws <paramref name="source"/> now: created at the first call for a material, then the same
@@ -175,7 +188,12 @@ public sealed class StaticModelEffectDraw
                 break;
         }
 
-        if (_textureOverride != null)
+        Texture2D image = _image?.Texture;
+        if (image != null)
+        {
+            texture = image;
+        }
+        else if (_textureOverride != null)
         {
             if (!_textureOverride.IsDisposed)
             {
@@ -190,11 +208,13 @@ public sealed class StaticModelEffectDraw
 
         StaticModelEffectDrawValues values = RenderState != null && RenderState.TryGetDrawnValues(out var drawn) ? drawn : LogicValues;
         material.BasColor = texture;
+        material.TextureIsLinear = image != null && _image.IsLinear;
+        material.TextureIsPremultiplied = image != null && _image.Description.Background == null;
         material.SamplerState = source.SamplerState;
         material.RasterizerState = DoubleSided ? RasterizerState.CullNone : source.RasterizerState;
         if (IsOpaque)
         {
-            material.SetOpaque();
+            material.SetOpaque(cutsOut: image == null);
             // The item carries the transform to the colour and the depth passes.
             material.UvScale = new Vector2(values.UvTransform.X, values.UvTransform.Y);
             material.UvOffset = new Vector2(values.UvTransform.Z, values.UvTransform.W);

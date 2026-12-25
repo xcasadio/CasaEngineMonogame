@@ -118,6 +118,9 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
     /// <summary>The screen veil of the element, removed when the element is released (ADR-0434). Null for every other element.</summary>
     public ScreenVeil Veil { get; init; }
 
+    /// <summary>The image the effect gives back when this state is released (ADR-0413). Null for every element.</summary>
+    public EffectCaptureState Capture { get; init; }
+
     /// <summary>The service that holds <see cref="Veil"/>.</summary>
     public ScreenEffectService VeilService { get; init; }
 
@@ -306,6 +309,7 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
             Veil.Opacity = 0f;
         }
 
+        Capture?.End();
         EndCommitCount = Clock.CommitCount;
         ClockWasInWorldAtEnd = IsClockInWorld();
     }
@@ -338,6 +342,7 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
         _world.RuntimeSystems.RenderGroups.RemoveTint(GroupTint);
         _world.RuntimeSystems.RenderGroups.Show(GroupHide);
         VeilService?.RemoveVeil(Veil);
+        Capture?.Release();
         ParticleHandle?.Dispose();
         ParticleHandle = null;
 

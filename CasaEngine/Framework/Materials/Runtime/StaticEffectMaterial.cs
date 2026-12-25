@@ -82,6 +82,12 @@ public sealed class StaticEffectMaterial : MaterialBase
         }
     }
 
+    /// <summary>True when <see cref="BasColor"/> holds linear light, as a captured image can (ADR-0413); false for display colours.</summary>
+    internal bool TextureIsLinear { get; set; }
+
+    /// <summary>True when the colour of <see cref="BasColor"/> is premultiplied by its alpha, as that of a transparent captured image (ADR-0413).</summary>
+    internal bool TextureIsPremultiplied { get; set; }
+
     /// <summary>True when <see cref="SetOpaque"/> was the last to choose how the material is drawn.</summary>
     public bool IsOpaque => !IsTransparent;
 
@@ -89,10 +95,11 @@ public sealed class StaticEffectMaterial : MaterialBase
     /// Draws the material as an opaque surface: it writes the depth, and cuts out a textured mesh in the colour and in the depth passes
     /// alike. Set after <see cref="BasColor"/>; the blend mode and the opacity are then not read.
     /// </summary>
-    internal void SetOpaque()
+    /// <param name="cutsOut">False keeps every pixel of the texture, whatever its alpha.</param>
+    internal void SetOpaque(bool cutsOut = true)
     {
         IsTransparent = false;
-        Queue = BasColor is null ? RenderQueue.Opaque : RenderQueue.AlphaTest;
+        Queue = BasColor is null || !cutsOut ? RenderQueue.Opaque : RenderQueue.AlphaTest;
         AlphaCutoff = OpaqueAlphaCutoff;
         BlendState = BlendState.Opaque;
         DepthStencilState = DepthStencilState.Default;
@@ -147,6 +154,7 @@ public sealed class StaticEffectMaterial : MaterialBase
         shader.SetParameter(ShaderParameterNames.EffectBaseTintAmount, BaseTintAmount);
         shader.SetParameter(ShaderParameterNames.EffectColorIntensity, ColorIntensity);
         shader.SetParameter(ShaderParameterNames.EffectUvTransform, UvTransform);
+        shader.SetParameter(ShaderParameterNames.EffectImage, new Vector2(TextureIsLinear ? 1.0f : 0.0f, TextureIsPremultiplied ? 1.0f : 0.0f));
         if (IsOpaque)
         {
             DepthWarpShaderBinder.Bind(shader, in context);

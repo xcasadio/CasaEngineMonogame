@@ -148,6 +148,10 @@ float  EffectColorIntensity = 1.0f;
 // shaders only; StaticEffectMaterial sets it at every bind.
 float4 EffectUvTransform = float4(1, 1, 0, 0);
 
+// An image captured while the game runs (ADR-0413): x is 1 when it holds linear light, y is 1 when its colour is premultiplied by its
+// coverage. Zero for every other texture, which is drawn as it always was. StaticEffectMaterial sets it at every bind.
+float2 EffectImage = float2(0, 0);
+
 struct VS_INPUT_VC
 {
     float3 Position : POSITION;
@@ -184,9 +188,46 @@ VS_OUTPUT_EFFECT VS_EffectVertexColor(VS_INPUT_VC input)
     return output;
 }
 
+// Linear light as display colours, the exact inverse of DecodeColor. A view in display colours shows nothing above 1.
+float3 EncodeImage(float3 light)
+{
+    float3 display = pow(abs(light), 1.0f / 2.2f);
+    return ColorPipelineIsLinear > 0.5f ? display : min(display, 1.0f);
+}
+
+float4 ShadeImage(float3 modulation, float vertexAlpha, float4 texel)
+{
+    float opacity = TintColor.a * vertexAlpha * Alpha;
+    bool isLinear = EffectImage.x > 0.5f;
+    float3 rgb = texel.rgb;
+    if (EffectImage.y > 0.5f)
+    {
+        if (isLinear == (ColorPipelineIsLinear > 0.5f))
+        {
+            // The view adds the light the image was taken in: the filtered texel is right as it is, the glow around a silhouette too.
+            return float4(rgb * DecodeColor(modulation) * EffectColorIntensity, texel.a) * opacity;
+        }
+
+        rgb = texel.a > 0.0f ? rgb / texel.a : float3(0.0f, 0.0f, 0.0f);
+    }
+
+    if (isLinear)
+    {
+        rgb = EncodeImage(rgb);
+    }
+
+    float alpha = texel.a * opacity;
+    return float4(DecodeColor(rgb * modulation) * EffectColorIntensity * alpha, alpha);
+}
+
 float4 ShadeEffect(float4 vertexColor, float4 texel)
 {
     float3 modulation = lerp(TintColor.rgb * vertexColor.rgb, EffectBaseTintColor, EffectBaseTintAmount);
+    if (EffectImage.x + EffectImage.y > 0.5f)
+    {
+        return ShadeImage(modulation, vertexColor.a, texel);
+    }
+
     float alpha = texel.a * TintColor.a * vertexColor.a * Alpha;
     float3 rgb = DecodeColor(texel.rgb * modulation) * EffectColorIntensity;
     return float4(rgb * alpha, alpha);
@@ -259,7 +300,7 @@ float4 PS_EffectOpaqueTextured(VS_OUTPUT_EFFECT_OPAQUE input) : SV_TARGET
     ClipCameraOcclusion(input.OcclusionClip);
     float4 texel = SAMPLE_TEXTURE(Texture, ApplyUvWrap(input.TexCoord));
     ApplyAlphaTest(texel.a);
-    return ShadeOpaqueEffect(input, texel.rgb);
+    return ShadeOpaqueEffect(input, EffectImage.x > 0.5f ? EncodeImage(texel.rgb) : texel.rgb);
 }
 
 float4 PS_EffectOpaqueColored(VS_OUTPUT_EFFECT_OPAQUE input) : SV_TARGET

@@ -37,7 +37,7 @@ namespace CasaEngine.Framework.Effects;
 /// its last step is drawn. Its logic does not change. The tint of a render group (ADR-0436), which has no anchor, is drawn on
 /// the clock of the director.
 /// </summary>
-public sealed class VisualEffectRuntime
+public sealed partial class VisualEffectRuntime
 {
     private const double InstantSnapSeconds = EffectTrack.StepSnapSeconds;
 
@@ -337,16 +337,13 @@ public sealed class VisualEffectRuntime
                 continue;
             }
 
-            string key = mesh.TextureCapture != null ? "texture_capture"
-                : mesh.Anchor?.Capture != null ? "anchor.capture"
-                : null;
-            if (key != null)
+            if (mesh.Anchor?.Capture != null)
             {
-                return $"elements[{index}].{key}";
+                return $"elements[{index}].anchor.capture";
             }
         }
 
-        return asset.Captures.Count > 0 ? $"captures.{asset.Captures[0].Name}" : null;
+        return null;
     }
 
     private static string DescribeErrors(VisualEffectValidationResult validation)
@@ -376,6 +373,11 @@ public sealed class VisualEffectRuntime
     private bool Build(EffectAnchorData actionAnchor, out string failure)
     {
         Vector3 up = CutsceneActionCoroutineFactory.ResolveUp(_world);
+        if (!ResolveCaptures(up, out failure))
+        {
+            return false;
+        }
+
         for (int index = 0; index < _asset.Elements.Count; index++)
         {
             VisualEffectElement element = _asset.Elements[index];
@@ -426,6 +428,7 @@ public sealed class VisualEffectRuntime
             }
         }
 
+        RequestCaptures();
         failure = null;
         return true;
     }
@@ -887,7 +890,7 @@ public sealed class VisualEffectRuntime
 
     private bool CreateEntity(ElementState state, SceneComponent root, string path, out string failure)
     {
-        var entity = new Entity { Name = $"Effect '{_label}' element {state.Index}", RootComponent = root };
+        var entity = new Entity { Name = $"Effect '{_label}' element {state.Index}", RootComponent = root, IsEffectElement = true };
         entity.IsEnabled = false;
         entity.IsVisible = false;
         state.Entity = entity;
@@ -1406,6 +1409,8 @@ public sealed class VisualEffectRuntime
                 _world.RefreshSpatialBounds(state.Entity);
             }
         }
+
+        UpdateCaptures(time);
     }
 
     private void UpdateElement(ElementState state, double time)
@@ -2156,6 +2161,7 @@ public sealed class VisualEffectRuntime
             EndElement(_elements[index], restore: true, deferDrawnElements);
         }
 
+        EndCaptures(deferDrawnElements);
         ReleaseAsset();
     }
 
@@ -2174,6 +2180,7 @@ public sealed class VisualEffectRuntime
             EndElement(_elements[index], restore: false, deferDrawnElement: false);
         }
 
+        EndCaptures(deferDrawnElements: false);
         ReleaseAsset();
     }
 

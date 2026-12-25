@@ -85,7 +85,7 @@ Les matériaux et les lumières du monde, tels quels. Avec une caméra déclaré
 
 **Mode de la prise.** Une image est en couleurs d'affichage, en 8 bits, ou en lumière linéaire, en virgule flottante et sans courbe de tons. Le mode est celui de la vue active si elle montre le monde de l'effet, sinon de la première vue dessinée de ce monde, d'après `RenderPipeline.ResolveColorPipelineMode`. Si la carte refuse les formats flottants, l'image est en couleurs d'affichage.
 
-**Lecture.** La même image peut être lue par des vues de modes différents. `StaticModelEffectDraw` reçoit, avec `TextureOverride` (ADR-0414), un indicateur interne `TextureOverrideIsLinear`. Une image linéaire est encodée à la lecture, avant la loi habituelle, dont le décodage est l'inverse exact :
+**Lecture.** La même image peut être lue par des vues de modes différents. `StaticModelEffectDraw` reçoit l'image elle-même (`ShowImage`), qui dit si elle est linéaire : à chaque dessin il lit sa texture du moment, à la place de `TextureOverride` (ADR-0414), et passe l'indicateur au shader. Sans image à montrer, le maillage n'est pas dessiné. Une image linéaire est encodée à la lecture, avant la loi habituelle, dont le décodage est l'inverse exact :
 
 | Image | Vue `Legacy` | Vue `LinearHdr` |
 |---|---|---|
@@ -193,7 +193,7 @@ Besoin : une entité est coupée en deux. Son image, vue par le joueur, est mont
 
 Un pixel opaque a la même couleur sur les deux fonds : couverture de 1, quel que soit l'alpha de sa texture. Un pixel mélangé laisse passer une part du fond : la couverture est l'autre part. Aucun matériau ni aucun moteur de rendu ne change. Un petit shader (`CaptureCoverage.fx`) combine les deux images. Chaque rendu vide sa profondeur. Les deux cibles de travail retournent aussitôt à la réserve et entrent dans le suivi d'éviction de D8 ; l'image finale n'a pas de profondeur.
 
-**Bords.** L'image est gardée prémultipliée : le filtrage mélange alors la couleur et la couverture dans les mêmes proportions. Un second indicateur interne, `TextureOverrideIsPremultiplied`, le dit au shader d'effet, qui lit le texel **filtré** :
+**Bords.** L'image est gardée prémultipliée : le filtrage mélange alors la couleur et la couverture dans les mêmes proportions. Un second indicateur, tiré lui aussi de l'image, le dit au shader d'effet, qui lit le texel **filtré** :
 
 | Image et vue | Lecture |
 |---|---|
@@ -226,7 +226,7 @@ Une nouvelle source d'ancre d'un `mesh` : `"anchor": { "capture": "cut" }`. Le r
 
 La pose est connue au rendu, pas au pas. Le mécanisme est celui de l'ancre `camera` de l'ADR-0412 : la pose de l'élément reste dans le repère, une matrice s'applique au dessin, et `World` dessine l'élément hors de l'index spatial. La matrice est celle du cadre au lieu de celle de la vue.
 
-**Instant de la prise.** Une demande est servie au premier rendu qui dessine le pas de `start_seconds`, celui où ses maillages paraissent. Sur une horloge interpolée (ADR-0378), ce rendu peut venir après la demande : prise plus tôt, l'image aurait une autre caméra que les panneaux. La règle vaut pour toutes les captures. Pour un relais sans image vide ni double, la cutscene cache l'entité au pas où elle joue l'effet. `SetVisible` l'attache à l'horloge de rendu du directeur (ADR-0463) : même un sol que rien ne bouge disparaît au rendu où l'image paraît.
+**Instant de la prise.** Une demande est servie au premier rendu qui dessine le pas de `start_seconds`, celui où ses maillages paraissent. Sur une horloge interpolée (ADR-0378), ce rendu peut venir après la demande : prise plus tôt, l'image aurait une autre caméra que les panneaux. La règle vaut pour toutes les captures : l'image suit l'horloge du premier maillage qui la montre, celle du directeur si aucun ne la montre. La caméra d'une image mise à jour est interpolée entre les deux derniers pas, comme les corps qu'elle filme. Pour un relais sans image vide ni double, la cutscene cache l'entité au pas où elle joue l'effet. `SetVisible` l'attache à l'horloge de rendu du directeur (ADR-0463) : même un sol que rien ne bouge disparaît au rendu où l'image paraît.
 
 **Contenu perdu.** La reprise de D8 garde l'œil et le cadre de la première prise ; la pose est celle du moment.
 
