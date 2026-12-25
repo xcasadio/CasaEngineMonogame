@@ -1,7 +1,7 @@
 # Environment and sky architecture
 
 > **Status:** Implemented
-> **Verified against:** `82f80707d`; the linear flags of the environment cubemaps against `df701394f` + this change
+> **Verified against:** `82f80707d`; the linear flags of the environment cubemaps against `df701394f` + this change; the missing panorama warning against `ccf3a9964` + this change
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How the environment block of a world becomes per-view resolved data, sky cubes, image-based-lighting textures and a background draw: the types that own each step, the cache, the order inside a frame, the GPU states, and the boundary with the render pipeline and the shaders.
 > **Code:** `CasaEngine/Framework/Rendering/Environment/` (`EnvironmentResolver`, `ResolvedEnvironmentCache`, `WorldEnvironmentSettings`, `EnvironmentAsset`, `EnvironmentAssetLookup`, `AcquiredAssetHandleCache`, `GeneratedAssetHandleCache`, `PanoramaEnvironmentGenerator`, `ProceduralSkyEnvironmentGenerator`, `PhysicalAtmosphereEnvironmentGenerator`, `ReflectionProbeResolver`, `ReflectionProbeSelector`, `IblCache`, `IblCubeGenerator`, `BrdfLookupTable`, `EnvironmentShaderBinder`, `SkyCubemapRenderer`), `CasaEngine/Framework/Rendering/` (`SkyBackgroundViewPipeline`, `SkySettings`, `ProceduralSkyCubeFactory`, `OpenGlSeamlessCubeMaps`, `LensFlareLayout`, `LensFlareOcclusion`, `RenderPipeline`, `ForwardRenderPipeline`, `DefaultViewPipeline`), `CasaEngine/Framework/Rendering/Draw/SkyPass.cs`, `CasaEngine/Framework/Application/Components/` (`LensFlareRendererComponent`, `StaticMeshRendererComponent`), `CasaEngine/Content/Shaders/` (`SkyCubemap.fx`, `IblConvolution.fx`, `LegacySkyCube.fx`)
@@ -166,7 +166,7 @@ No .NET event is declared by this system. Callbacks and registrations:
 ## Asset pipeline
 
 - Catalog cubes and `.environment` files: `EnvironmentAssetLookup.TryLoadAsset<T>` returns nothing for an empty id or an id absent from `AssetCatalog`; otherwise `AcquiredAssetHandleCache<T>` loads through `AssetContentManager.Acquire<T>` once and holds the handle; a load that throws is logged and remembered, so it is not retried (the lookup runs every frame for a probe).
-- Panoramas: `PanoramaEnvironmentGenerator.ResolvePanoramaPath` finds the catalog entry (runtime context first, then the catalog) and builds the path under the project; a missing catalog entry returns no cube and is not remembered; a missing file is remembered in `GeneratedAssetHandleCache<T>` without any message (D17 in [the review](../audits/retrodoc-review-environment-and-sky.md)); a decoding exception is remembered there and logged once.
+- Panoramas: `PanoramaEnvironmentGenerator.ResolvePanoramaPath` finds the catalog entry (runtime context first, then the catalog) and builds the path under the project; a missing catalog entry returns no cube and is not remembered; a missing file is logged once with its path and remembered in `GeneratedAssetHandleCache<T>`; a decoding exception is remembered there and logged once.
 - Generated cubes are registered in the `AssetContentManager` under a computed GUID (`Register`), replaced with `Replace` when stale. A stale cube is one that `IsDisposed`.
 - `AcquiredAssetHandleCache<T>.TryGetCached` does not check `IsDisposed`; whether a catalog cube can be disposed during a game (hot reload) was not checked (the review's reading limits).
 - Shaders: `SkyCubemap.fx` and `IblConvolution.fx` are loaded by content name through the `BuiltInShaderCatalog`. `LegacySkyCube.fx` is compiled by `Content.mgcb` but no C# code loads it (D10); two tests check its source (`ColorPipelineShaderCoverageTests`).
@@ -177,7 +177,7 @@ No .NET event is declared by this system. Callbacks and registrations:
 - A bad `environment` value in a world: no `try` in `WorldEnvironmentSettings.Load`; `GetEnum` and `GetGuid` throw the standard parse exceptions without the key or the world name; a non-object node for `procedural_sky`, `physical_atmosphere`, `shadows` or `color_pipeline` gives defaults silently; numbers are not bounded, and `EnvironmentLightingSanitizer` handles only NaN (not infinity) for the ambient values (D2, X6).
 - A bad `.environment` file: `EnvironmentAssetLoader` catches, logs with the file name, returns null.
 - IBL: a missing generator logs one warning (`[IblCache] The IblConvolution effect is not loaded...`) and keeps the requests; a failed generation is logged once with the exception message and the entry is never retried.
-- Panorama: a decoding failure is logged once and remembered; a missing file is remembered with no log (D17 in [the review](../audits/retrodoc-review-environment-and-sky.md)); the failure lasts for the life of the content manager.
+- Panorama: a decoding failure is logged once and remembered; a missing file is logged once with its path; the failure lasts for the life of the content manager.
 - `OpenGlSeamlessCubeMaps.Enable` catches `DllNotFoundException` and `EntryPointNotFoundException`, logs a warning, and continues; it only knows `opengl32.dll` (D13).
 - Per-frame logging: none in the draw paths (`Logs` calls are at load, generation and one-off failures).
 

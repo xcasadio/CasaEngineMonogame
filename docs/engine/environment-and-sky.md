@@ -1,7 +1,7 @@
 # Environment and sky
 
 > **Status:** Implemented
-> **Verified against:** `82f80707d`; the linear flags of the environment cubemaps against `df701394f` + this change
+> **Verified against:** `82f80707d`; the linear flags of the environment cubemaps against `df701394f` + this change; the missing panorama warning against `ccf3a9964` + this change
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** The environment block of a world (background, sky cubes, ambient and specular light, image-based lighting, reflection probes), the per-view override, the code-only gradient sky pipeline, the lens flare, what a game sets and where, and what the code does not do.
 > **Code:** `CasaEngine/Framework/Rendering/Environment/` (`WorldEnvironmentSettings`, `EnvironmentAsset`, `EnvironmentResolver`, `ResolvedEnvironmentSettings`, `ProceduralSkySettings`, `PhysicalAtmosphereSettings`, `ReflectionProbe`, `ReflectionProbeCollection`, `EnvironmentShaderBinder`, `SkyCubemapRenderer`), `CasaEngine/Framework/Rendering/SkySettings.cs`, `CasaEngine/Framework/Rendering/SkyBackgroundViewPipeline.cs`, `CasaEngine/Framework/Rendering/ProceduralSkyCubeFactory.cs`, `CasaEngine/Framework/Rendering/Draw/SkyPass.cs`, `CasaEngine/Framework/Scene/Entities/Components/LensFlareComponent.cs`, `CasaEngine/Framework/Application/Components/LensFlareRendererComponent.cs`, `CasaEngine.Demos/Demos/EnvironmentShowcaseDemo.cs`, `CasaEngine.Demos/Demos/LensFlareDemo.cs`, `CasaEngine.Demos/Demos/MaterialDemo.cs`
@@ -225,7 +225,7 @@ This document was written from the code and from the demos; the editor was not o
 - The occlusion measures of a lens flare are kept for views that are no longer rendered. D11 in [the review](../audits/retrodoc-review-environment-and-sky.md).
 - Two sky generators and two sky drawers coexist (`ProceduralSkyCubeFactory` with `SkySettings` against `ProceduralSkySettings` with the environment generator; `SkyBackgroundViewPipeline` against `SkyPass`): X1 and X2 in [the review](../audits/retrodoc-review-environment-and-sky.md).
 - The `.environment` asset can be loaded and referenced, but no code outside the tests writes one (`EnvironmentAssetJsonSerializer.Save` is called only by tests), so the file is written by hand. D15 in [the review](../audits/retrodoc-review-environment-and-sky.md).
-- A panorama whose file does not exist gives no cube and no message, and the failure is remembered for the life of the asset content manager (`PanoramaEnvironmentGenerator.BuildCubemap`); the background falls back to the clear colour without any log telling why. D17 in [the review](../audits/retrodoc-review-environment-and-sky.md).
+- A panorama whose file does not exist gives no cube and a warning with its path, once; the failure is remembered for the life of the asset content manager (`PanoramaEnvironmentGenerator.BuildCubemap`) and the background falls back to the clear colour. D17 in [the review](../audits/retrodoc-review-environment-and-sky.md).
 - Not verified: the image-based lighting itself (`IblConvolution.fx` and the PBR shader parts, which belong to the materials and shaders system), the look of the physical atmosphere and procedural cubes in a running view, the reflection probes in a running demo, and the editor panel (not opened).
 
 ## Performance
@@ -241,7 +241,7 @@ This document was written from the code and from the demos; the editor was not o
 - Changing `AmbientColor`, `BackgroundMode` or a cube from code and seeing no change: `MarkDirty()` was not called.
 - Choosing `EnvironmentBackgroundMode.Environment` and seeing the clear colour: no background cube was resolved (`type` `None` with no cube, an unknown or uncatalogued id, a panorama file that does not exist, a failed load). The renderer falls back to the clear colour.
 - A black or flat PBR ambient: the `IblConvolution` effect is not loaded, the generation failed for that cube (logged once: `[IblCache] The generation of the IBL textures failed ...`), or the cube is not yet generated (first frame).
-- A panorama that does not appear: a missing file is remembered per asset content manager and gives no message (D17 in [the review](../audits/retrodoc-review-environment-and-sky.md)); a decoding error is remembered the same way and logged once (`[PanoramaEnvironmentGenerator] Cannot create cubemap from panorama ...`). In both cases fixing the file takes effect only after the game or editor restarts. A panorama that is not in the catalog is not remembered and can be catalogued later.
+- A panorama that does not appear: a missing file is logged once with its path and remembered per asset content manager; a decoding error is remembered the same way and logged once (`[PanoramaEnvironmentGenerator] Cannot create cubemap from panorama ...`). In both cases fixing the file takes effect only after the game or editor restarts. A panorama that is not in the catalog is not remembered and can be catalogued later.
 - A world file with a wrong enumeration name or GUID in `environment` fails to load (see Limitations).
 - Lines along the edges of a cube on a non-Windows OpenGL context: see Limitations (D13).
 
