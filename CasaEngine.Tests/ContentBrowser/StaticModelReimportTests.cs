@@ -747,6 +747,36 @@ public sealed class StaticModelReimportTests : IDisposable
         Assert.Empty(second.AddedEntries);
     }
 
+    [Fact]
+    public void Reimport_WithoutARecord_OfATextureGivenAnotherImage_MakesNoOtherTexture()
+    {
+        var parts = new[] { new Part("Body", "Paint", Image: PngA), new Part("Wheel", "Rubber", Image: PngB) };
+        string original = Import(parts);
+        File.Delete(ImportSourceStore.GetPath(_project));
+        Retarget("Paint.texture", "Rubber.png");
+
+        var plan = Plan(original);
+
+        Assert.DoesNotContain(plan.AddedEntries, entry => entry.FileName.EndsWith(".texture", StringComparison.Ordinal));
+        Assert.Contains(plan.Report.Kept, name => name == "Paint.texture");
+    }
+
+    [Fact]
+    public void Reimport_WithANewMaterial_NeverGivesItTheTextureTheAuthorGaveItsImage()
+    {
+        var body = new Part("Body", "Paint", Image: DataUri(PngA));
+        string original = Import(new[] { body, new Part("Wheel", "Rubber", Image: DataUri(PngB)) });
+        Retarget("hero-image-0.texture", "hero-image-1.png");
+        // The author deleted the .texture of the second image: the redirected one is the only one that samples it.
+        Assert.True(EditorAssetCatalogService.TryRemoveEntry(AssetCatalog.GetByFileName("hero-image-1.texture")!.Id, out _));
+        File.Delete(Full("hero-image-1.texture"));
+        Write(original, new[] { body, new Part("Wheel", "Glass", Image: DataUri(PngB)) });
+
+        Apply(Plan(original));
+
+        Assert.DoesNotContain(IdOf("hero-image-0.texture"), File.ReadAllText(Full("Glass.material")));
+    }
+
     [Theory]
     [InlineData("hero.ply")]
     [InlineData("hero.stl")]

@@ -684,6 +684,138 @@ public sealed class RiggedModelReimportTests : IDisposable
         Assert.Null(Record.Exception(() => ModelReimportTarget.Find(Full("hero.model"))));
     }
 
+    [Theory]
+    [InlineData("hero.gltf", true)]
+    [InlineData("hero.gltf", false)]
+    [InlineData("hero.dae", true)]
+    [InlineData("hero.dae", false)]
+    public void Reimport_WithoutARecord_NextToAGlbImportedAsASource_IsRefusedAndWritesNothing(string second, bool hasItsOwnModel)
+    {
+        string glb = Path.Combine(_source, "hero.glb");
+        string draft = Path.Combine(_source, "draft.gltf");
+        Write(draft);
+        SharpGLTF.Schema2.ModelRoot.Load(draft).SaveGLB(glb);
+        Assert.True(_service.TryImportOperation(new[] { glb }, _project, out _), string.Join("|", _errors));
+        string original = Path.Combine(_source, second);
+        if (second.EndsWith(".dae", StringComparison.Ordinal))
+        {
+            WriteCollada(original, 1f);
+        }
+        else
+        {
+            Write(original);
+        }
+
+        if (hasItsOwnModel)
+        {
+            Assert.True(_service.TryImportOperation(new[] { original }, _project, out _), string.Join("|", _errors));
+        }
+        else
+        {
+            File.Copy(original, Full(second));
+            EditorAssetCatalogService.Add(new AssetInfo(Guid.NewGuid()) { Name = second, FileName = second, AssetType = AssetInfo.InferAssetType(second) });
+        }
+
+        File.Delete(ImportSourceStore.GetPath(_project));
+
+        AssertRefusedForTheGlb(second, original);
+    }
+
+    // The .glb packed from an animated .gltf carries no mark of the import: it cannot be told from a file of the author.
+    [Fact]
+    public void Reimport_WithoutARecord_OfAPackedGltf_IsRefusedAndSaysToImportAgain()
+    {
+        string original = Import(externalBuffer: true);
+        File.Delete(ImportSourceStore.GetPath(_project));
+
+        AssertRefusedForTheGlb("hero.gltf", original);
+    }
+
+    [Fact]
+    public void Reimport_WithoutARecord_OfAnAssimpConversion_WritesItsGlbAgain()
+    {
+        string original = ImportCollada();
+        File.Delete(ImportSourceStore.GetPath(_project));
+        byte[] before = File.ReadAllBytes(Full("hero.glb"));
+        WriteCollada(original, 3f);
+
+        var plan = PlanOf("hero.dae", original);
+        Apply(plan);
+
+        Assert.NotEqual(before, File.ReadAllBytes(Full("hero.glb")));
+        Assert.Equal(IdOf("hero.glb"), (string)Json("hero.model")["geometry_asset_id"]!);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Reimport_WithoutARecord_OfAGlbWithoutTheMarkOfTheConversion_IsRefused(bool readable)
+    {
+        string original = ImportCollada();
+        File.Delete(ImportSourceStore.GetPath(_project));
+        if (readable)
+        {
+            var converted = SharpGLTF.Schema2.ModelRoot.Load(Full("hero.glb"));
+            converted.Asset.Generator = "a 3D software";
+            converted.SaveGLB(Full("hero.glb"), new SharpGLTF.Schema2.WriteSettings { Validation = SharpGLTF.Validation.ValidationMode.Skip });
+        }
+        else
+        {
+            File.WriteAllText(Full("hero.glb"), "not a glb");
+        }
+
+        AssertRefusedForTheGlb("hero.dae", original);
+    }
+
+    [Fact]
+    public void Reimport_WithoutARecord_OfAMarkedGlbThatAnotherRecordHoldsAsItsSource_IsRefused()
+    {
+        string original = ImportCollada();
+        var record = Assert.Single(ImportSourceStore.FindRecords(_project, SourceId("hero.dae")));
+        File.Delete(ImportSourceStore.GetPath(_project));
+        var other = record with { SourceId = SourceId("hero.glb"), Products = [record.Products.Single(product => product.AssetId == SourceId("hero.glb"))] };
+        Assert.True(FileReplacement.TryApply(_project, Array.Empty<FileContent>(), Array.Empty<AssetInfo>(), other, out _, out _));
+
+        AssertRefusedForTheGlb("hero.dae", original);
+    }
+
+    [Fact]
+    public void Reimport_WithoutARecord_OfAGlbSourceNextToAGltf_IsRefused()
+    {
+        string original = Path.Combine(_source, "hero.glb");
+        string draft = Path.Combine(_source, "draft.gltf");
+        Write(draft);
+        SharpGLTF.Schema2.ModelRoot.Load(draft).SaveGLB(original);
+        Assert.True(_service.TryImportOperation(new[] { original }, _project, out _), string.Join("|", _errors));
+        File.Delete(ImportSourceStore.GetPath(_project));
+        Write(Full("hero.gltf"));
+
+        Assert.Null(EditorAssetImportService.PlanRiggedModelReimport(SourceId("hero.glb"), original, out string? error));
+
+        Assert.Contains("'hero.gltf'", error);
+    }
+
+    private string ImportCollada()
+    {
+        string original = Path.Combine(_source, "hero.dae");
+        WriteCollada(original, 1f);
+        Assert.True(_service.TryImportOperation(new[] { original }, _project, out _), string.Join("|", _errors));
+        return original;
+    }
+
+    private void AssertRefusedForTheGlb(string copy, string original)
+    {
+        string[] files = ["hero.glb", "hero.model", "hero.skeleton"];
+        var before = files.Select(file => File.ReadAllBytes(Full(file))).ToArray();
+
+        Assert.Null(EditorAssetImportService.PlanRiggedModelReimport(SourceId(copy), original, out string? error));
+
+        Assert.Contains($"'{copy}'", error);
+        Assert.Contains("'hero.glb'", error);
+        Assert.Contains("again", error);
+        Assert.Equal(before, files.Select(file => File.ReadAllBytes(Full(file))).ToArray());
+    }
+
     // One node that holds a triangle and moves along x.
     private static void WriteCollada(string path, float distance, string? image = null)
     {
