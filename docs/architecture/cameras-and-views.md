@@ -1,7 +1,7 @@
 # Cameras and views architecture
 
 > **Status:** Implemented
-> **Verified against:** `766750000`; the four view limit of the automatic layout against `e1068fa70` + this change; the requested size of a scaled render target against `5a30348af` + this change; the camera loading messages against `93c5daebf` + this change
+> **Verified against:** `766750000`; the four view limit of the automatic layout against `e1068fa70` + this change; the requested size of a scaled render target against `5a30348af` + this change; the camera loading messages against `93c5daebf` + this change; the removal of the back buffer presenter against `d71e1d9a5` + this change
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How a world reaches a surface: the camera components, `RenderView`, `ViewManager`, surfaces and hosts, presenters, the render target pool, the default view pipeline, the composition of the UI, the virtual resolution runtime, and who owns and disposes each object.
 > **Code:** `CasaEngine/Framework/Rendering/` (`RenderView.cs`, `ViewManager.cs`, `ViewDefinition.cs`, `ViewId.cs`, `IRenderSurface.cs`, `BackBufferSurface.cs`, `RenderTargetSurface.cs`, `RenderTargetPool.cs`, `IViewHost.cs`, `BackBufferHost.cs`, `RenderTargetHost.cs`, `IViewPresenter.cs`, `VirtualResolutionPresenter.cs`, `BackBufferPresenter.cs`, `TexturePresenter.cs`, `VirtualResolutionLayout.cs`, `SplitScreenLayout.cs`, `DefaultViewPipeline.cs`, `IViewRenderPipeline.cs`, `IScenePhaseViewPipeline.cs`, `IUICompositionService.cs`, `DefaultUICompositionService.cs`, `IPostUIOverlay.cs`, `DebugOverlay.cs`, `PixelPerfectDiagnostics.cs`, `GraphicsStateGuard.cs`), `CasaEngine/Framework/Scene/Cameras/`, `CasaEngine/Framework/Scene/Entities/Components/*Camera*.cs`, `CasaEngine/Framework/Application/` (`DefaultRuntimeViewBootstrapper.cs`, `VirtualResolutionRuntime.cs`, `ActiveCameraSearch.cs`, `GameManager.cs`, `CasaEngineGame.cs`)
@@ -68,7 +68,7 @@ flowchart LR
 | `IRenderSurface`: `BackBufferSurface`, `RenderTargetSurface` | Bind the target and viewport of a view (`Apply`, `Restore`) |
 | `RenderTargetPool` | Reuses `RenderTarget2D` by (width, height, surface format, depth format) |
 | `IViewHost`: `BackBufferHost`, `RenderTargetHost`, editor hosts | UI container of a view |
-| `IViewPresenter`: `VirtualResolutionPresenter`, `TexturePresenter`, `BackBufferPresenter` | Final step of a view after the pipeline |
+| `IViewPresenter`: `VirtualResolutionPresenter`, `TexturePresenter` | Final step of a view after the pipeline |
 | `VirtualResolutionLayout` | Pure arithmetic of the integer fit, the buffered presentation rectangle and the design-pixel fill |
 | `SplitScreenLayout` | Pure arithmetic of the split rectangles |
 | `IViewRenderPipeline`, `IScenePhaseViewPipeline`, `DefaultViewPipeline` | Draw the scene of a view, then its UI; the scene phase alone is used by the HDR path |
@@ -218,7 +218,6 @@ No thread, task or lock is used in the files of this system. `ViewId.Next` uses 
 - Layout: `SplitScreenLayout.Compute` clamps the count to 1..4; `ApplyBackBufferLayout` refuses more than four back-buffer views with an `InvalidOperationException` before it moves any view. `VirtualResolutionLayout.Compute` and `ComputePresentation` throw `ArgumentOutOfRangeException` for a size of 0 or less. A layout area that is not the whole window with a virtual resolution throws `InvalidOperationException` (`VirtualResolutionRuntime.ThrowIfLayoutAreaIsNotTheWindow`).
 - Rebinding: a view whose camera is inactive in a world with no active camera keeps its camera and logs a warning; a view moved is logged at information level.
 - `CasaEngineGame.Draw` catches every exception of the frame and logs it (`Logs.WriteException`), so an exception inside the pipeline does not stop the game.
-- `BackBufferPresenter` fills no letterbox bar and does not restore the GPU state (D3).
 
 ## Extension points
 
@@ -249,8 +248,7 @@ No thread, task or lock is used in the files of this system. `ViewId.Next` uses 
 - **RAII state guard.** `GraphicsStateGuard`.
 - Duplicates found by the review, stated as facts ([the review](../audits/retrodoc-review-cameras-and-views.md)):
   - X1: four places look up an entity by name in `world.Entities` with small differences (two camera components, the cutscene factory, the steering component).
-  - X2: the fit of an image in a rectangle with bands is computed in three places (`BackBufferPresenter.FitRect`, `VirtualResolutionLayout.ComputePresentation`, `ViewBackgroundRendererComponent.Flush`).
-  - X3: `BackBufferPresenter` and `VirtualResolutionPresenter` both copy a view target to the back buffer; only the second is used by the runtime.
+  - X2: the fit of an image in a rectangle with bands is computed in two places (`VirtualResolutionLayout.ComputePresentation`, `ViewBackgroundRendererComponent.Flush`).
   - X4: three places save and restore GPU state by hand next to `GraphicsStateGuard`.
   - X5: the yaw and pitch convention is written twice (`OrbitCameraComponent.ComputeOrientation`, `ViewportCameraNavigation.ComputeForward`).
   - X6: the selection of back-buffer views is repeated in `ViewManager.ApplyBackBufferLayout` and `CasaEngineGame.OnScreenResized`.
